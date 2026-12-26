@@ -39,10 +39,13 @@ import {
   TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer,
 } from './common.ts';
 import { renderTree, type RenderResult } from './markup.ts';
+import {
+  ClosedBoards, closedBoardItem, closedPostItem, listPrivateMessages, needPermissionTables, XENFORO_PERMISSION_TABLES, XenforoGuest,
+} from './privacy.ts';
 import { rows } from './sql-dump.ts';
 
 export const XENFORO_DEFAULT_PREFIX = 'xf_';
-const PASS1 = ['attachment_data', 'attachment', 'thread', 'node', 'user'] as const;
+const PASS1 = [...XENFORO_PERMISSION_TABLES, 'conversation_message', 'attachment_data', 'attachment', 'thread', 'node', 'user'] as const;
 const CORE = ['post', 'thread', 'user'] as const;
 const VISIBLE = 'visible';
 const NEWS_NAME = /announce|news|updates/i;
@@ -57,6 +60,8 @@ interface Collected {
   threads: Map<string, Thread>;
   attachments: RawAttachment[];
   data: Map<string, { filename: string; size: number }>;
+  guest: XenforoGuest;
+  privateMessages: number;
 }
 
 export function convertXenforoText(text: string): RenderResult {
@@ -76,7 +81,11 @@ export function xfSlug(title: string): string {
 }
 
 function emptyCollected(): Collected {
-  return { users: new Map(), nodes: new Map(), threads: new Map(), attachments: [], data: new Map() };
+  const nodes = new Map<string, Node>();
+  return {
+    users: new Map(), nodes, threads: new Map(), attachments: [], data: new Map(),
+    guest: new XenforoGuest((id) => nodes.get(id)?.parentId), privateMessages: 0,
+  };
 }
 
 function collect(c: Collected, suffix: string, row: Row): void {
@@ -97,6 +106,10 @@ function collect(c: Collected, suffix: string, row: Row): void {
     c.attachments.push({ id: str(row.attachment_id), dataId: str(row.data_id), postId: str(row.content_id) });
   } else if (suffix === 'attachment_data') {
     c.data.set(str(row.data_id), { filename: str(row.filename), size: num(row.file_size) });
+  } else if (suffix === 'conversation_message') {
+    c.privateMessages += 1;
+  } else {
+    c.guest.add(suffix, row);
   }
 }
 
@@ -122,6 +135,7 @@ async function firstPass(reopen: () => AsyncIterable<string>, options: ForumRead
     collect(c, where.suffix, row);
   }
   const prefix = pickPrefix(tables, CORE, XENFORO_DEFAULT_PREFIX, 'XenForo', options.prefix);
+  needPermissionTables(tables, prefix, [...XENFORO_PERMISSION_TABLES, 'node'], 'XenForo');
   const data = buckets.get(prefix) ?? emptyCollected();
   const base = siteBase(options.oldSiteUrl);
   const attachments = new Map<string, Attachment[]>();
@@ -173,8 +187,11 @@ export async function* readXenforo(reopen: () => AsyncIterable<string>, options:
     }
     return p;
   };
+  const closed = new ClosedBoards(data.nodes, (id, asParent) => data.guest.canRead(id, asParent));
+  listPrivateMessages(data.privateMessages, out);
   for (const n of data.nodes.values()) {
-    if (n.type === 'Forum') usePlace(n.id);
+    if (n.type === 'Forum' && closed.has(n.id)) out.missing(closedBoardItem(n.id, n.title));
+    else if (n.type === 'Forum') usePlace(n.id);
     else if (n.type === 'Page') out.missing({ kind: 'place', reason: 'unsupported', sourceId: n.id, place: n.title, detail: 'page' });
   }
   const orderer = new TopicOrderer();
@@ -185,6 +202,8 @@ export async function* readXenforo(reopen: () => AsyncIterable<string>, options:
     const thread = data.threads.get(str(row.thread_id));
     if (!thread) {
       out.missing({ kind: 'post', reason: 'unsupported', sourceId: id, detail: TOPIC_GONE_DETAIL });
+    } else if (closed.has(thread.nodeId)) {
+      out.missing(closedPostItem(id, data.nodes.get(thread.nodeId)?.title));
     } else {
       emit(convertPost(row, thread, usePlace(thread.nodeId), { members, attachments, orderer, out }));
     }

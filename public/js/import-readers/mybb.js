@@ -45,17 +45,20 @@ import {
   TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer,
 } from './common.js';
 import {             renderTree,                   } from './markup.js';
+import {
+  ClosedBoards, closedBoardItem, closedPostItem, listPrivateMessages, MYBB_PERMISSION_TABLES, MybbGuest, needPermissionTables,
+} from './privacy.js';
 import { rows } from './sql-dump.js';
 
 export const MYBB_DEFAULT_PREFIX = 'mybb_';
-const PASS1 = ['attachments', 'forums', 'threads', 'polls', 'users']         ;
+const PASS1 = [...MYBB_PERMISSION_TABLES, 'privatemessages', 'attachments', 'forums', 'threads', 'polls', 'users']         ;
 const CORE = ['posts', 'threads', 'users']         ;
 const VISIBLE = 1;
 const NEWS_NAME = /announce|news|updates/i;
 const BCRYPT = /^\$2[abxy]\$/;
 const VIDEO = /\[video=([a-z0-9_]+)\]([\s\S]*?)\[\/video\]/gi;
 
-                                                                                             
+                                                                                                            
                                                                                                                       
                                                                  
                      
@@ -65,6 +68,8 @@ const VIDEO = /\[video=([a-z0-9_]+)\]([\s\S]*?)\[\/video\]/gi;
                                          
                                            
                 
+                   
+                          
  
 
 /** MyBB's stored password, for sign-in with the old password later. */
@@ -107,7 +112,11 @@ export function convertMybbText(text        )           {
 }
 
 function emptyCollected()            {
-  return { users: new Map(), forums: new Map(), threads: new Map(), attachments: new Map(), hiddenAttachments: new Map(), polls: [] };
+  const forums = new Map               ();
+  return {
+    users: new Map(), forums, threads: new Map(), attachments: new Map(), hiddenAttachments: new Map(), polls: [],
+    guest: new MybbGuest((id) => forums.get(id)?.parentId), privateMessages: 0,
+  };
 }
 
 function collectUser(c           , row     )       {
@@ -144,6 +153,8 @@ function collect(c           , suffix        , row     , base                   
   } else if (suffix === 'forums') {
     c.forums.set(str(row.fid), {
       id: str(row.fid), name: str(row.name), parentId: str(row.pid), type: str(row.type), isLink: str(row.linkto).trim() !== '',
+      // Behind a password, or switched off for everyone.
+      shut: str(row.password) !== '' || str(row.active) === '0',
     });
   } else if (suffix === 'threads') {
     if (str(row.closed).startsWith('moved|')) return;
@@ -155,6 +166,10 @@ function collect(c           , suffix        , row     , base                   
     collectAttachment(c, row, base);
   } else if (suffix === 'polls') {
     c.polls.push({ id: str(row.pid), threadId: str(row.tid), question: str(row.question) });
+  } else if (suffix === 'privatemessages') {
+    c.privateMessages += 1;
+  } else {
+    c.guest.add(suffix, row);
   }
 }
 
@@ -175,26 +190,42 @@ async function firstPass(reopen                             , options           
     collect(c, where.suffix, row, base);
   }
   const prefix = pickPrefix(tables, CORE, MYBB_DEFAULT_PREFIX, 'MyBB', options.prefix);
+  needPermissionTables(tables, prefix, [...MYBB_PERMISSION_TABLES, 'forums'], 'MyBB');
   return { prefix, data: buckets.get(prefix) ?? emptyCollected() };
 }
 
 class Places {
                    sent = new Map                     ();
                    forums                            ;
-  constructor(forums                            ) {
+                   closed              ;
+  constructor(forums                            , guest           ) {
     this.forums = forums;
+    this.closed = new ClosedBoards(forums, (id, asParent) => forums.get(id)?.shut !== true && guest.canRead(id, asParent));
   }
 
-  /** All real forums up front, so empty ones still show in the report. */
+  isClosed(id        )          {
+    return this.closed.has(id);
+  }
+
+  name(id        )         {
+    return this.forums.get(id)?.name || `Forum ${id}`;
+  }
+
+  /** All real forums up front, so empty and private ones still show in the
+   *  report. */
   all(out         )       {
-    for (const f of this.forums.values()) if (f.type === 'f' && !f.isLink) this.use(f.id, out);
+    for (const f of this.forums.values()) {
+      if (f.type !== 'f' || f.isLink) continue;
+      if (this.isClosed(f.id)) out.missing(closedBoardItem(f.id, this.name(f.id)));
+      else this.use(f.id, out);
+    }
   }
 
   use(id        , out         )              {
     const known = this.sent.get(id);
     if (known) return known;
     const f = this.forums.get(id);
-    const name = f?.name || `Forum ${id}`;
+    const name = this.name(id);
     const parent = f ? this.forums.get(f.parentId) : undefined;
     const p              = {
       sourceId: id, name, kind: NEWS_NAME.test(name) ? 'announcements' : 'forum',
@@ -224,6 +255,10 @@ function threadStartExtras(t        )                      {
 function emitPolls(ctx         )       {
   for (const poll of ctx.data.polls) {
     const t = ctx.data.threads.get(poll.threadId);
+    if (t && ctx.places.isClosed(t.forumId)) {
+      ctx.out.missing({ kind: 'other', reason: 'private_place', sourceId: t.firstPostId, place: ctx.places.name(t.forumId), detail: 'poll' });
+      continue;
+    }
     const place = t ? ctx.places.use(t.forumId, ctx.out).name : undefined;
     ctx.out.missing({
       kind: 'other', reason: 'poll', sourceId: t?.firstPostId || `poll:${poll.id}`,
@@ -238,8 +273,9 @@ export async function* readMybb(reopen                             , options    
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
   const members = new MemberBook();
   for (const m of data.users.values()) members.add(m);
-  const places = new Places(data.forums);
+  const places = new Places(data.forums, data.guest);
   places.all(out);
+  listPrivateMessages(data.privateMessages, out);
   const orderer = new TopicOrderer();
   const ctx          = { data, members, places, orderer, out };
   emitPolls(ctx);
@@ -280,6 +316,10 @@ function replyTarget(row     , thread        , quoted                    )      
 function convertPost(row     , thread        , ctx         )               {
   const id = str(row.pid);
   const isFirst = id === thread.firstPostId;
+  if (ctx.places.isClosed(thread.forumId)) {
+    ctx.out.missing(closedPostItem(id, ctx.places.name(thread.forumId)));
+    return [];
+  }
   const place = ctx.places.use(thread.forumId, ctx.out);
   const extras = threadStartExtras(thread);
   const postHidden = row.visible !== undefined && row.visible !== null && num(row.visible) !== VISIBLE;

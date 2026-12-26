@@ -160,7 +160,7 @@ test('Flarum 1.x: tags to places, restricted tags and private discussions left o
   ]);
   assert.equal(byId(r, '1').placeId, 'tag:2', 'the child tag wins');
   assert.equal(byId(r, '9').placeId, 'untagged');
-  assert.equal(byId(r, '13').placeId, 'tag:5', 'restricted tag skipped, open tag used');
+  assert.equal(byId(r, '13').placeId, 'tag:5');
   assert.deepEqual(r.missing.filter((m) => m.kind === 'place'), [
     { kind: 'place', reason: 'private_place', sourceId: 'tag:3', place: 'Staff', detail: 'restricted tag' },
   ]);

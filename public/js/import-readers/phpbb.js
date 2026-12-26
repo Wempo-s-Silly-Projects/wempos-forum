@@ -44,6 +44,9 @@ import {
   TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer,
 } from './common.js';
 import { decodeEntities, renderTree,                   } from './markup.js';
+import {
+  ClosedBoards, closedBoardItem, closedPostItem, listPrivateMessages, needPermissionTables, PHPBB_PERMISSION_TABLES, PhpbbGuest,
+} from './privacy.js';
 import { rows } from './sql-dump.js';
 
 export const PHPBB_DEFAULT_PREFIX = 'phpbb_';
@@ -52,17 +55,19 @@ const USER_IGNORE = 2;
 const FORUM_POSTS = 1;
 const VISIBLE = 1;
 const GLOBAL_PLACE = '0';
-const PASS1 = ['attachments', 'forums', 'topics', 'users']         ;
+const PASS1 = [...PHPBB_PERMISSION_TABLES, 'attachments', 'privmsgs', 'forums', 'topics', 'users']         ;
 const CORE = ['posts', 'topics', 'users']         ;
 const NEWS_NAME = /announce|news|updates/i;
 
-                                                                            
+                                                                                               
                                                                                                                      
                      
                                                                        
                              
                              
                                          
+                    
+                          
  
 
 /** Converts one phpBB post_text (3.0 [b:uid] or 3.1+ s9e XML). */
@@ -80,7 +85,7 @@ function hidden(row     , kind                  )          {
 }
 
 function emptyCollected()            {
-  return { users: new Map(), forums: new Map(), topics: new Map(), attachments: new Map() };
+  return { users: new Map(), forums: new Map(), topics: new Map(), attachments: new Map(), guest: new PhpbbGuest(), privateMessages: 0 };
 }
 
 function collect(c           , suffix        , row     , base                    )       {
@@ -89,6 +94,7 @@ function collect(c           , suffix        , row     , base                   
   } else if (suffix === 'forums') {
     c.forums.set(str(row.forum_id), {
       id: str(row.forum_id), name: decodeEntities(str(row.forum_name)), parentId: str(row.parent_id), type: num(row.forum_type),
+      password: str(row.forum_password) !== '',
     });
   } else if (suffix === 'topics') {
     const type = num(row.topic_type);
@@ -106,6 +112,10 @@ function collect(c           , suffix        , row     , base                   
       url: base === undefined ? undefined : `${base}/download/file.php?id=${id}`,
     });
     c.attachments.set(postId, list);
+  } else if (suffix === 'privmsgs') {
+    c.privateMessages += 1;
+  } else {
+    c.guest.add(suffix, row);
   }
 }
 
@@ -126,14 +136,27 @@ async function firstPass(reopen                             , options           
     collect(c, where.suffix, row, base);
   }
   const prefix = pickPrefix(tables, CORE, PHPBB_DEFAULT_PREFIX, 'phpBB', options.prefix);
+  needPermissionTables(tables, prefix, PHPBB_PERMISSION_TABLES, 'phpBB');
   return { prefix, data: buckets.get(prefix) ?? emptyCollected() };
 }
 
 class Places {
                    sent = new Set        ();
                    forums                            ;
-  constructor(forums                            ) {
+                   closed              ;
+  constructor(forums                            , guest            ) {
     this.forums = forums;
+    this.closed = new ClosedBoards(forums, (id, asParent) => forums.get(id)?.password !== true && guest.canRead(id, asParent));
+  }
+
+  /** 3.0's global announcements show wherever a guest can read at all. */
+  isClosed(id        )          {
+    if (id !== GLOBAL_PLACE) return this.closed.has(id);
+    return ![...this.forums.values()].some((f) => f.type === FORUM_POSTS && !this.closed.has(f.id));
+  }
+
+  name(id        )         {
+    return this.make(id).name;
   }
 
           make(id        )              {
@@ -147,9 +170,14 @@ class Places {
     };
   }
 
-  /** All real forums up front, so empty ones still show in the report. */
+  /** All real forums up front, so empty and private ones still show in the
+   *  report. */
   all(out         )       {
-    for (const f of this.forums.values()) if (f.type === FORUM_POSTS) this.use(f.id, out);
+    for (const f of this.forums.values()) {
+      if (f.type !== FORUM_POSTS) continue;
+      if (this.isClosed(f.id)) out.missing(closedBoardItem(f.id, this.name(f.id)));
+      else this.use(f.id, out);
+    }
   }
 
   use(id        , out         )              {
@@ -181,8 +209,9 @@ export async function* readPhpbb(reopen                             , options   
       ...(u.joinedAt > 0 ? { joinedAt: u.joinedAt } : {}), ...(u.type === USER_IGNORE ? { isBot: true } : {}),
     });
   }
-  const places = new Places(data.forums);
+  const places = new Places(data.forums, data.guest);
   places.all(out);
+  listPrivateMessages(data.privateMessages, out);
   const orderer = new TopicOrderer();
   const emit = (posts              ) => posts.forEach((p) => out.post(p));
 
@@ -213,10 +242,6 @@ export async function* readPhpbb(reopen                             , options   
                
  
 
-function placeFor(topic       , ctx         )              {
-  return ctx.places.use(topic.forumId === '' ? GLOBAL_PLACE : topic.forumId, ctx.out);
-}
-
 function authorOf(row     , ctx         )         {
   const poster = str(row.poster_id);
   const name = decodeEntities(str(row.post_username));
@@ -227,7 +252,12 @@ function authorOf(row     , ctx         )         {
 function convertPost(row     , topic       , ctx         )               {
   const id = str(row.post_id);
   const isFirst = id === topic.firstPostId;
-  const place = placeFor(topic, ctx);
+  const placeId = topic.forumId === '' ? GLOBAL_PLACE : topic.forumId;
+  if (ctx.places.isClosed(placeId)) {
+    ctx.out.missing(closedPostItem(id, ctx.places.name(placeId)));
+    return [];
+  }
+  const place = ctx.places.use(placeId, ctx.out);
   const extras = topicStartExtras(topic);
   if (topic.hidden || hidden(row, 'post')) {
     ctx.out.missing({ kind: 'post', reason: 'unsupported', sourceId: id, place: place.name, detail: topic.hidden ? TOPIC_HIDDEN_DETAIL : HIDDEN_DETAIL });

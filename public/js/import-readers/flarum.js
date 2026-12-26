@@ -61,10 +61,11 @@ import {
   TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer,
 } from './common.js';
 import { convertFlarumText, flarumTime } from './flarum-markup.js';
+import { ClosedBoards, FLARUM_PERMISSION_TABLES, FlarumGuest, needPermissionTables } from './privacy.js';
 import { rows,               } from './sql-dump.js';
 
 export const FLARUM_DEFAULT_PREFIX = '';
-const PASS1 = ['fof_upload_file_posts', 'fof_upload_files', 'discussion_tag', 'discussions', 'polls', 'users', 'tags']         ;
+const PASS1 = [...FLARUM_PERMISSION_TABLES, 'fof_upload_file_posts', 'fof_upload_files', 'discussion_tag', 'discussions', 'polls', 'users', 'tags']         ;
 const CORE = ['posts', 'discussions', 'users']         ;
 const NEWS_NAME = /announce|news|updates/i;
 const UNTAGGED = 'untagged';
@@ -85,6 +86,7 @@ export const RESTRICTED_TAG_DETAIL = 'restricted tag';
                                  
                                                   
                                                                                   
+                     
  
 
                                  
@@ -93,7 +95,7 @@ const flagOn = (v      )          => v !== undefined && v !== null && num(v) ===
 const flagOff = (v      )          => v !== undefined && v !== null && num(v) === 0;
 
 function emptyCollected()            {
-  return { users: new Map(), tags: new Map(), discussionTags: new Map(), discussions: new Map(), files: new Map(), filePosts: [], polls: [] };
+  return { users: new Map(), tags: new Map(), discussionTags: new Map(), discussions: new Map(), files: new Map(), filePosts: [], polls: [], guest: new FlarumGuest() };
 }
 
 function collect(c           , suffix        , row     )       {
@@ -123,6 +125,8 @@ function collect(c           , suffix        , row     )       {
     c.filePosts.push({ fileId: str(row.file_id), postId: str(row.post_id) });
   } else if (suffix === 'polls') {
     c.polls.push({ id: str(row.id), discussionId: str(row.discussion_id), postId: str(row.post_id), question: str(row.question) });
+  } else if (suffix === 'group_permission') {
+    c.guest.add(row);
   }
 }
 
@@ -142,6 +146,7 @@ async function firstPass(reopen                             , options           
     collect(c, where.suffix, row);
   }
   const prefix = pickPrefix(tables, CORE, FLARUM_DEFAULT_PREFIX, 'Flarum', options.prefix);
+  needPermissionTables(tables, prefix, FLARUM_PERMISSION_TABLES, 'Flarum');
   return { prefix, data: buckets.get(prefix) ?? emptyCollected() };
 }
 
@@ -167,13 +172,16 @@ function uploadsByPost(data           , base                    )               
 class Places {
                    sent = new Map                     ();
                    tags                          ;
-  constructor(tags                          ) {
+                   guest             ;
+                   shut              ;
+  constructor(tags                          , guest             ) {
     this.tags = tags;
+    this.guest = guest;
+    this.shut = new ClosedBoards(tags, (id) => guest.canReadTag(id, tags.get(id)?.restricted ?? true));
   }
 
   closed(t     )          {
-    const parent = this.tags.get(t.parentId);
-    return t.restricted || (parent?.restricted ?? false);
+    return this.shut.has(t.id);
   }
 
   /** Open tags up front (empty ones still show); restricted ones listed. */
@@ -199,12 +207,13 @@ class Places {
     return p;
   }
 
-  /** The discussion's place, or null when every tag it has is restricted. */
+  /** The discussion's place, or null when a guest couldn't read it. Flarum
+   *  asks for every tag, so one restricted tag hides the discussion. */
   forDiscussion(tagIds                   , out         )                     {
+    if (tagIds.length === 0) return this.guest.canReadUntagged ? this.use(UNTAGGED, out) : null;
+    if (tagIds.some((id) => this.shut.has(id))) return null;
     const tags = tagIds.map((id) => this.tags.get(id)).filter((t)           => t !== undefined);
-    if (tags.length === 0) return this.use(UNTAGGED, out);
-    const open = tags.filter((t) => !this.closed(t));
-    const pick = open.find((t) => t.parentId !== '' && t.parentId !== '0') ?? open.find((t) => t.primary) ?? open[0];
+    const pick = tags.find((t) => t.parentId !== '' && t.parentId !== '0') ?? tags.find((t) => t.primary) ?? tags[0];
     return pick ? this.use(pick.id, out) : null;
   }
 }
@@ -249,7 +258,7 @@ export async function* readFlarum(reopen                             , options  
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
   const members = new MemberBook();
   addMembers(data, members);
-  const places = new Places(data.tags);
+  const places = new Places(data.tags, data.guest);
   places.all(out);
   const ctx          = {
     data, uploads: uploadsByPost(data, siteBase(options.oldSiteUrl)), members, places, orderer: new TopicOrderer(), out,
