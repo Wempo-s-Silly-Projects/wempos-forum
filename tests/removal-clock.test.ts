@@ -436,3 +436,12 @@ test("a removed profile picture can't be uploaded again as the same file", async
   const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array([1, 2])))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
   assert.equal(value(env, "SELECT COUNT(*) FROM ncii_hashes WHERE hash = ?", digest), 1);
 });
+
+test("a long run of made-up site names is read quickly, and other sites still don't count", () => {
+  const started = performance.now();
+  const hostile = readPlaces("ab.".repeat(22_000), "https://wempos-forum.com");
+  // About 7 seconds before the fix, a few milliseconds after it.
+  assert.ok(performance.now() - started < 1000);
+  assert.deepEqual(hostile.posts, []);
+  assert.deepEqual(readPlaces("x..evil.com/posts/5 see:wempos-forum.com/posts/6", "https://wempos-forum.com").posts, [6]);
+});

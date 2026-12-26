@@ -78,7 +78,9 @@ export interface NamedPlaces {
   readonly names: readonly string[];
 }
 
-const LINK = /(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,24}(?::[0-9]{1,5})?|localhost(?::[0-9]{1,5})?)?(\/(?:posts|users|api\/attachments|api\/gifs|api\/dm\/images|api\/emoji\/i|api\/avatars)\/[^\s<>"')\]]+)/gi;
+// A site name only starts at the start of a word. Without that check, a long
+// "a.a.a.a" is read again from every letter, and the CPU limit is gone.
+const LINK = /(?:https?:\/\/)?((?<![a-z0-9-]|[a-z0-9-]\.)(?:[a-z0-9-]+\.)+[a-z]{2,24}(?::[0-9]{1,5})?|localhost(?::[0-9]{1,5})?)?(\/(?:posts|users|api\/attachments|api\/gifs|api\/dm\/images|api\/emoji\/i|api\/avatars)\/[^\s<>"')\]]+)/gi;
 const unique = <T>(values: readonly T[], limit: number): T[] => [...new Set(values)].slice(0, limit);
 const numbers = (paths: readonly string[], pattern: RegExp): number[] =>
   unique(paths.flatMap((path) => pattern.exec(path)?.[1] ?? []).map(Number).filter((id) => Number.isSafeInteger(id) && id > 0), MAX_REMOVE_POSTS);
