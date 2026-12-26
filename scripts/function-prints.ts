@@ -285,27 +285,52 @@ export function toJavaScript(path: string, source: string): string | null {
   }
 }
 
-export interface Report { ends: ReadonlySet<number>; skipped: readonly (readonly [number, number])[] }
+// V8 can say for free which functions ran, but following branches as well makes
+// every test 60% slower. So each branch gets a marker as its first statement
+// instead: `__forumRan[123] = 1;`, no line break, in the copy of the module the
+// recorder loads. The numbers come from the file's content, so the recorder and
+// the reader agree on them without passing anything along. When two files share
+// a number, both branches count as run, which only runs more tests.
+export const MARKS = 2 ** 22;
+const markNumber = (hash: string, index: number): number => (Number.parseInt(hash.slice(0, 8), 16) + index) % MARKS;
+const markText = (hash: string, index: number): string => `__forumRan[${markNumber(hash, index)}]=1;`;
 
-// The scopes that ran, given what V8 reported: where the functions that ran
-// end, and the stretches in them that didn't. A function counts as run when
-// any function ending at the same place did, and so does everything around it.
-// The only way into a branch is its first statement, so it didn't run when that
-// was skipped; the last one is asked too, to be sure. (V8 cuts what it skipped
-// into pieces around a switch, so the whole branch may not be in one of them.)
-export function ranScopes(module: Module, { ends, skipped }: Report): string[] {
+interface Mark { at: number; text: string }
+function marksOf(module: Module, hash: string): Mark[] {
+  return module.scopes.flatMap(({ branch }, index) => (branch ? [{ at: branch[0], text: markText(hash, index) }] : [])).sort((a, b) => a.at - b.at);
+}
+
+// The code of a module with a marker in every branch. `hash` is its file's.
+export function markBranches(code: string, module: Module, hash: string): string {
+  let from = 0;
+  const parts = marksOf(module, hash).map(({ at, text }) => {
+    const part = code.slice(from, at) + text;
+    from = at;
+    return part;
+  });
+  return parts.join("") + code.slice(from);
+}
+
+// `ends` is where the functions that ran end, as V8 reports it. `marks` are the
+// numbers of the branches that ran; null when the code had no markers in it.
+export interface Report { ends: ReadonlySet<number>; marks: ReadonlySet<number> | null }
+
+// The scopes that ran. A function counts as run when any function ending at the
+// same place did, and so does everything around it. A branch counts when its
+// marker says so, or when nobody knows and what is around it ran.
+export function ranScopes(module: Module, hash: string, { ends, marks }: Report): string[] {
   const parentOf = (id: string): string => id.slice(0, id.lastIndexOf("."));
+  const added = marks === null ? [] : marksOf(module, hash);
+  const shifted = (end: number): number => added.reduce((sum, { at, text }) => (at < end ? sum + text.length : sum), end);
   const ran = new Set<string>([""]);
-  const wasSkipped = (at: number): boolean => skipped.some(([start, end]) => start <= at && at < end);
   for (const { id, end } of module.scopes) {
-    if (end < 0 || !ends.has(end)) continue;
+    if (end < 0 || !ends.has(shifted(end))) continue;
     const parts = id.split(".");
     parts.forEach((_, index) => ran.add(parts.slice(0, index + 1).join(".")));
   }
-  for (const { id, branch } of module.scopes) {
-    if (!branch || !ran.has(parentOf(id))) continue;
-    if (!wasSkipped(branch[0]) || !wasSkipped(branch[1] - 1)) ran.add(id);
-  }
+  module.scopes.forEach(({ id, branch }, index) => {
+    if (branch && (marks === null ? ran.has(parentOf(id)) : marks.has(markNumber(hash, index)))) ran.add(id);
+  });
   ran.delete("");
   return module.scopes.map(({ id }) => id).filter((id) => ran.has(id));
 }

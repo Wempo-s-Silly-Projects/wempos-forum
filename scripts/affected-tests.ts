@@ -49,14 +49,14 @@ import { stripTypeScriptTypes } from "node:module";
 import { availableParallelism } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { printOf, ranScopes, readModule, toJavaScript } from "./function-prints.ts";
-import type { Module, Report } from "./function-prints.ts";
+import { markBranches, printOf, ranScopes, readModule, toJavaScript } from "./function-prints.ts";
+import type { Module } from "./function-prints.ts";
 import { printOfSchema, readSchema } from "./schema-prints.ts";
 import type { Schema } from "./schema-prints.ts";
 import { EVERYTHING } from "./sql-words.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const RECORD_VERSION = 4;
+const RECORD_VERSION = 5;
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 // Node's own patterns for `node --test` (nodejs.org/api/test.html), so this
 // finds exactly the files `pnpm test` finds.
@@ -149,6 +149,24 @@ export class Hasher {
       renameSync(`${file}.${process.pid}`, file);
     }
     return module;
+  }
+
+  // Puts a copy of every module, with a marker in each branch, where the
+  // recorder looks for it. Only files that changed cost anything.
+  markModules(folder: string): void {
+    const files = this.#tree(this.root).filter((path) => /\.m?[jt]s$/.test(path) && !path.endsWith(".d.ts") && !path.includes("/vendor/"));
+    for (const path of files) {
+      const full = join(this.root, path);
+      if (!look(full)?.isFile()) continue;
+      const source = readFileSync(full);
+      const target = join(folder, `${createHash("sha256").update(source).digest("hex")}.marked.js`);
+      if (existsSync(target)) continue;
+      const code = toJavaScript(path, source.toString("utf8"));
+      const module = code === null ? null : this.module(path);
+      if (code === null || module === null) continue;
+      writeFileSync(`${target}.${process.pid}`, markBranches(code, module, sha(source)));
+      renameSync(`${target}.${process.pid}`, target);
+    }
   }
 
   // The repo file an import means; null for packages and anything unclear.
@@ -406,24 +424,25 @@ interface Input { kind: string; path: string; ran?: string }
 // ran in it, or its whole content when that isn't known for certain.
 export function readTrace(root: string, trace: string, hasher: Hasher): Input[] {
   const inputs: Input[] = [];
-  const loadedBy = new Map<string, Set<string>>();
-  const ran = new Map<string, Map<string, Report[]>>();
+  const loadedBy = new Map<string, Map<string, boolean>>(); // file -> process -> had markers
+  const ran = new Map<string, Map<string, Set<number>[]>>();
+  const marks = new Set<number>();
   const words = new Set<string>();
   const databases = new Set<string>();
   for (const line of new Set(trace.split("\n").filter(Boolean))) {
-    const [kind = "", target = "", pid = "", ends = "", skipped = ""] = line.split("\t");
-    const path = kind === "o" || kind === "s" || kind === "w" ? target : relative(root, target) || ".";
+    const [kind = "", target = "", pid = "", rest = ""] = line.split("\t");
+    const path = kind === "o" || kind === "s" || kind === "w" || kind === "r" ? target : relative(root, target) || ".";
     if (kind === "w") for (const word of target.split(",")) words.add(word);
     else if (kind === "q") databases.add(path);
-    else if (kind === "m") loadedBy.set(path, (loadedBy.get(path) ?? new Set()).add(pid));
+    else if (kind === "m") {
+      const loads = loadedBy.get(path) ?? new Map<string, boolean>();
+      // Loaded twice, once without markers: then its branches aren't known.
+      loadedBy.set(path, loads.set(pid, rest === "marked" && loads.get(pid) !== false));
+    } else if (kind === "r") for (const mark of target.split(",")) marks.add(Number(mark));
     else if (kind === "x") {
-      const reports = ran.get(path) ?? new Map<string, Report[]>();
-      const report = { ends: new Set(ends.split(",").map(Number)), skipped: skipped.split(",").filter(Boolean).map((range): [number, number] => {
-        const [start = 0, end = 0] = range.split("-").map(Number);
-        return [start, end];
-      }) };
+      const reports = ran.get(path) ?? new Map<string, Set<number>[]>();
       // A process can load a file more than once; every load has to be known.
-      reports.set(pid, [...(reports.get(pid) ?? []), ...(ends === "" ? [] : [report])]);
+      reports.set(pid, [...(reports.get(pid) ?? []), ...(rest === "" ? [] : [new Set(rest.split(",").map(Number))])]);
       ran.set(path, reports);
     }
     else inputs.push({ kind, path });
@@ -433,9 +452,10 @@ export function readTrace(root: string, trace: string, hasher: Hasher): Input[] 
   const sourceRead = inputs.some(({ kind }) => kind === "s");
   for (const [path, pids] of loadedBy) {
     if (whole.has(path)) continue;
-    const reports = [...pids].map((pid) => ran.get(path)?.get(pid) ?? []);
-    const module = sourceRead || reports.some((known) => known.length === 0) ? null : hasher.module(path);
-    const scopes = module && new Set(reports.flat().flatMap((report) => ranScopes(module, report)));
+    const reports = [...pids].map(([pid, marked]) => ({ marks: marked ? marks : null, loads: ran.get(path)?.get(pid) ?? [] }));
+    const module = sourceRead || reports.some(({ loads }) => loads.length === 0) ? null : hasher.module(path);
+    const hash = hasher.hash("c", path);
+    const scopes = module && new Set(reports.flatMap(({ marks: passed, loads }) => loads.flatMap((ends) => ranScopes(module, hash, { ends, marks: passed }))));
     inputs.push(scopes ? { kind: "f", path, ran: [...scopes].sort().join(",") } : { kind: "c", path });
   }
   return inputs.filter(({ kind }) => kind !== "s");
@@ -513,6 +533,7 @@ function runOne(options: Options, file: string, preload: string, tracePath: stri
 export async function runTests(options: Options, files: readonly string[], hasher: Hasher, onDone: (outcome: TestOutcome) => void = () => undefined, jobs = availableParallelism()): Promise<TestOutcome[]> {
   for (const dir of ["records", "stripped", "compiled"]) mkdirSync(join(options.cache, dir), { recursive: true });
   const preload = buildPreload(options.cache);
+  hasher.markModules(join(options.cache, "stripped"));
   const traces = mkdtempSync(join(options.cache, "run-"));
   const runStart = Date.now();
   // Longest first, so a slow file doesn't start last and hold everyone up.

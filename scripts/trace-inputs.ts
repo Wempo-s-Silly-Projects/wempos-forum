@@ -25,11 +25,12 @@
 //
 // A line is "<kind>\t<absolute path>":
 //   c  the file's content (or that it is missing)
-//   m  a module that was loaded, then a tab and the process that loaded it
+//   m  a module that was loaded, then a tab, the process that loaded it, a tab,
+//      and "marked" when it had a marker in every branch
 //   x  what of that module this process ran: a tab, the process, a tab, where
-//      each function that ran ends, a tab, the stretches inside those that
-//      didn't run. No x for an m (the process was killed) means nobody knows,
-//      so the whole file counts.
+//      each function that ran ends. No x for an m (the process was killed)
+//      means nobody knows, so the whole file counts.
+//   r  the numbers of the branch markers it passed (scripts/function-prints.ts)
 //   s  a function's source text was read, so every loaded file counts whole
 //   q  "migrations": the process opened a copy of the ready-made test database
 //   w  words of the SQL it ran, split by commas (scripts/schema-prints.ts)
@@ -39,8 +40,9 @@
 //   o  something no list of files can describe (a non-Node program, a write
 //      into the repo): the test then always runs. The path is a note.
 //
-// The load hook also keeps the type-stripped source of each .ts file, which
-// saves every test process from starting Node's TypeScript stripper.
+// The load hook takes modules from the copies the runner prepared, with types
+// stripped and markers in. A .ts file it has no copy of is stripped and kept,
+// which saves the next process from starting Node's TypeScript stripper.
 
 import childProcess from "node:child_process";
 import { createHash } from "node:crypto";
@@ -72,13 +74,13 @@ if (root && out && strip && !Reflect.has(process, started)) {
   recorder.schema = start(root, out, strip);
 }
 
-// Asks V8 which functions, and which branches in them, run from here on. Reading it is synchronous, so it
+// Asks V8 which functions run from here on. Reading it is synchronous, so it
 // also works in the last moment before the process ends.
 function watchFunctions(): () => Profiler.ScriptCoverage[] {
   const session = new Session();
   session.connect();
   session.post("Profiler.enable");
-  session.post("Profiler.startPreciseCoverage", { callCount: false, detailed: true });
+  session.post("Profiler.startPreciseCoverage", { callCount: false, detailed: false });
   return () => {
     let scripts: Profiler.ScriptCoverage[] = [];
     session.post("Profiler.takePreciseCoverage", (error, result) => { if (!error) scripts = result.result; });
@@ -207,15 +209,18 @@ function start(rootDir: string, outFile: string, stripDir: string): (prepare: ()
 
   // --- which functions ran ---------------------------------------------------
   const ranFunctions = watchFunctions();
+  const marks = new Uint8Array(2 ** 22); // MARKS in scripts/function-prints.ts
+  Object.defineProperty(globalThis, "__forumRan", { value: marks });
   const finish = (): void => {
+    const passed: number[] = [];
+    for (let at = marks.indexOf(1); at >= 0; at = marks.indexOf(1, at + 1)) passed.push(at);
+    if (passed.length > 0) write(`r\t${passed.join(",")}`);
     for (const { url, functions } of ranFunctions()) {
       const path = url.startsWith("file:") ? fileURLToPath(url) : null;
       if (path === null || !insideRepo(path)) continue;
       const ran = functions.filter(({ ranges }) => (ranges[0]?.count ?? 0) > 0);
       const ends = [...new Set(ran.flatMap(({ ranges }) => ranges.slice(0, 1).map(({ endOffset }) => endOffset)))];
-      const skipped = ran.flatMap(({ ranges }) => ranges.slice(1).filter((range) => range.count === 0 &&
-        !ranges.some((other) => other.count > 0 && other.startOffset >= range.startOffset && other.endOffset <= range.endOffset)));
-      write(`x\t${path}\t${process.pid}\t${ends.join(",")}\t${skipped.map(({ startOffset, endOffset }) => `${startOffset}-${endOffset}`).join(",")}`);
+      write(`x\t${path}\t${process.pid}\t${ends.join(",")}`);
     }
   };
   // Wrapping emit instead of listening for "exit": other listeners still run
@@ -239,6 +244,14 @@ function start(rootDir: string, outFile: string, stripDir: string): (prepare: ()
   });
 
   // --- imports and require() -------------------------------------------------
+  // The runner's copy with markers in it; null when it hasn't made one.
+  function marked(source: string | Buffer): string | null {
+    try {
+      return readFileSync(join(stripDir, `${createHash("sha256").update(source).digest("hex")}.marked.js`), "utf8");
+    } catch {
+      return null;
+    }
+  }
   function stripped(source: string): string {
     const file = join(stripDir, `${createHash("sha256").update(source).digest("hex")}.js`);
     try {
@@ -255,22 +268,27 @@ function start(rootDir: string, outFile: string, stripDir: string): (prepare: ()
     load(url, context, nextLoad) {
       const path = url.startsWith("file:") ? fileURLToPath(url) : null;
       if (path === null || !insideRepo(path)) return nextLoad(url, context);
-      write(`m\t${path}\t${process.pid}`);
       if (!path.endsWith(".ts")) {
         loading = path;
         try {
           const loaded = nextLoad(url, context);
           // Anything but a module (JSON, CommonJS) counts as a file read whole.
+          const source = loaded.format === "module" ? marked(readFileSync(path)) : null;
+          write(`m\t${path}\t${process.pid}${source === null ? "" : "\tmarked"}`);
           if (loaded.format !== "module") write(`c\t${path}`);
-          return loaded;
+          return source === null ? loaded : { ...loaded, source };
         } catch (error) {
+          write(`m\t${path}\t${process.pid}`);
           write(`c\t${path}`);
           throw error;
         } finally {
           loading = null;
         }
       }
-      return { format: "module", shortCircuit: true, source: stripped(readFileSync(path, "utf8")) };
+      const text = readFileSync(path, "utf8");
+      const source = marked(text);
+      write(`m\t${path}\t${process.pid}${source === null ? "" : "\tmarked"}`);
+      return { format: "module", shortCircuit: true, source: source ?? stripped(text) };
     },
   });
 
