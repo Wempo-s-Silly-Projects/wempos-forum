@@ -61,11 +61,15 @@ const LOCAL_ONLY = { server: "http://127.0.0.1:9", bypass: "localhost,*.localhos
 const isLocal = (url: string): boolean => /^(localhost|127\.0\.0\.1|.+\.localhost)$/.test(new URL(url).hostname);
 
 let browser: Browser | null = null;
+const unsaved = new Set<() => void>();
 export async function getBrowser(): Promise<Browser> {
   browser ??= await chromium.launch({ proxy: LOCAL_ONLY });
   return browser;
 }
 export async function closeBrowser(): Promise<void> {
+  // Specs that never close their people still count what those people did.
+  for (const save of unsaved) save();
+  unsaved.clear();
   await browser?.close();
   browser = null;
 }
@@ -111,6 +115,7 @@ export class Person {
     context.setDefaultTimeout(STEP_MS);
     const page = await context.newPage();
     const person = new Person(name, context, page);
+    unsaved.add(person.save);
     // What this person clicks and submits (tests/e2e/coverage.ts).
     await context.exposeBinding("e2eTouched", (_source, key: string) => { person.touched.push(key); });
     await context.addInitScript(() => {
@@ -256,10 +261,13 @@ export class Person {
     }
   }
 
+  private readonly save = (): void => { saveTouched(this.touched); };
+
   async close(): Promise<void> {
     if (this.closed) return;
     this.closed = true;
-    saveTouched(this.touched);
+    this.save();
+    unsaved.delete(this.save);
     await this.context.close();
   }
 }

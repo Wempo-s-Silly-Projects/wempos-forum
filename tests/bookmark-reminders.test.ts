@@ -157,6 +157,31 @@ test("a busy minute stays well under the query limit, and nobody's reminder is l
   assert.ok(people.every((who) => pings(env, who.id).length === 1));
 });
 
+test("a post deleted or a reminder cancelled mid-run is skipped, and everyone else's still goes out", async () => {
+  const { env, ann, bob, admin, post, reply } = await setup();
+  for (const [who, id] of [[ann, reply], [bob, post], [admin, post]] as const) {
+    await save(env, who, id);
+    await remind(env, who, id, nowSec() + 120);
+  }
+  // At the last moment, right before the batch runs.
+  const db = new Proxy(env.FORUM_DB, {
+    get(target, key) {
+      const value: unknown = Reflect.get(target, key, target);
+      if (typeof value !== "function") return value;
+      return (...args: unknown[]): unknown => {
+        if (key === "batch") {
+          env.__sqlite.prepare("DELETE FROM posts WHERE id = ?").run(reply);
+          env.__sqlite.prepare("DELETE FROM bookmark_reminders WHERE user_id = ?").run(admin.id);
+        }
+        return Reflect.apply(value, target, args);
+      };
+    },
+  });
+  await runDueBookmarkReminders({ ...env, FORUM_DB: db }, nowSec() + 200);
+  assert.deepEqual([ann, bob, admin].map((who) => pings(env, who.id).length), [0, 1, 0]);
+  assert.equal(pending(env), 0);
+});
+
 test("no reminders on posts you can't see; list limits and bad input", async () => {
   const { env, ann, bob, post } = await setup();
   await save(env, ann, post);

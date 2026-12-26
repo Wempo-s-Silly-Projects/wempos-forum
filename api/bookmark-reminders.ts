@@ -74,10 +74,13 @@ const DUE_SQL =
   `LEFT JOIN users u ON u.id = r.user_id AND NOT ${ACTIVE_BAN_SQL("u.id")} ` +
   "WHERE r.remind_at <= ? ORDER BY r.remind_at LIMIT ?";
 // One unread reminder per (member, post); the reply-dedupe guard of the
-// fan-out paths would swallow a reminder for a post that already pinged.
+// fan-out paths would swallow a reminder for a post that already pinged. The
+// reminder must still be there (it goes with its post): one failed insert
+// would hold up everyone else's in the batch.
 const INSERT_REMINDER_SQL =
   "INSERT INTO notifications (user_id, target_post_id, reply_id, created_at, label) SELECT ?, ?, ?, ?, ? " +
-  "WHERE NOT EXISTS (SELECT 1 FROM notifications WHERE user_id = ? AND reply_id = ? AND label = ? AND read_at IS NULL LIMIT 1)";
+  "WHERE NOT EXISTS (SELECT 1 FROM notifications WHERE user_id = ? AND reply_id = ? AND label = ? AND read_at IS NULL LIMIT 1) " +
+  "AND EXISTS (SELECT 1 FROM bookmark_reminders WHERE user_id = ? AND post_id = ? AND remind_at = ?)";
 
 const iso = (seconds: number): string => new Date(seconds * 1000).toISOString();
 
@@ -179,6 +182,7 @@ function reminderStatements(env: Env, row: DueRow, now: number): ForumStatement[
   return [
     db.prepare(INSERT_REMINDER_SQL).bind(
       row.user_id, row.root, row.post_id, now, BOOKMARK_REMINDER_LABEL, row.user_id, row.post_id, BOOKMARK_REMINDER_LABEL,
+      row.user_id, row.post_id, row.remind_at,
     ),
     db.prepare(PRUNE_NOTIFICATIONS_SQL).bind(row.user_id, row.user_id),
   ];

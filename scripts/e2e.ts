@@ -87,11 +87,24 @@ async function openForum(): Promise<{ forum: Forum; env: ForumEnv }> {
 
 async function runPhase(specs: readonly string[], concurrency: number, env: ForumEnv, deadline: number): Promise<number> {
   if (specs.length === 0) return 0;
-  return await new Promise<number>((resolveCode) => {
+  return await new Promise<number>((resolveCode, reject) => {
+    // Its own process group: killing only the test runner leaves its workers
+    // clicking on while the next phase starts.
     const run = spawn(process.execPath, ["--test", `--test-concurrency=${concurrency}`, ...specs],
-      { cwd: ROOT, stdio: "inherit", env: { ...process.env, ...env } });
-    const timer = setTimeout(() => { process.stderr.write("browser check ran past its time limit\n"); run.kill("SIGKILL"); }, deadline - Date.now());
-    run.on("exit", (status) => { clearTimeout(timer); resolveCode(status ?? 1); });
+      { cwd: ROOT, stdio: "inherit", env: { ...process.env, ...env }, detached: true });
+    let stopped: Error | null = null;
+    const killAll = () => { try { if (run.pid) process.kill(-run.pid, "SIGKILL"); } catch { /* already gone */ } };
+    const interrupt = () => { stopped = new Error("stopped"); killAll(); };
+    const timer = setTimeout(() => { process.stderr.write("browser check ran past its time limit\n"); killAll(); }, deadline - Date.now());
+    const tidy = () => {
+      clearTimeout(timer);
+      process.off("SIGINT", interrupt);
+      process.off("SIGTERM", interrupt);
+    };
+    process.once("SIGINT", interrupt);
+    process.once("SIGTERM", interrupt);
+    run.on("error", (error) => { tidy(); reject(error); });
+    run.on("exit", (status) => { tidy(); if (stopped) reject(stopped); else resolveCode(status ?? 1); });
   });
 }
 
