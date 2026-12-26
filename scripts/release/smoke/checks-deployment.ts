@@ -37,10 +37,11 @@ async function version({ client, target }: Context): Promise<string> {
   return "this commit is answering";
 }
 
-async function secrets({ client }: Context): Promise<string> {
+async function secrets({ client, empty }: Context): Promise<string> {
   const reply = await client.ask("/api/setup/status");
   const status = expectJson(reply);
   if (status.passwordSecurityConfigured !== true) fail(reply, "the password secret is missing or invalid");
+  if (empty && status.required === true) return "the password secret is set; this empty forum has no owner yet";
   if (status.required !== false) fail(reply, "the forum has no owner, so this is the wrong or an empty database");
   return "the password secret is set and the forum has its owner";
 }
