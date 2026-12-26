@@ -87,6 +87,12 @@ export function safeLegalUrl(raw         )         {
 
 export const COPYRIGHT_PATH = "/copyright";
 export const TAKE_IT_DOWN_PATH = "/take-it-down";
+export const ILLEGAL_REPORT_PATH = "/report-illegal";
+// The illegal-content form, with this post named when there is one.
+export function illegalReportHref(postId         )         {
+  const id = Number(postId);
+  return Number.isSafeInteger(id) && id > 0 ? ILLEGAL_REPORT_PATH + "?post=" + id : ILLEGAL_REPORT_PATH;
+}
 
 export const LEGAL_LINKS = Object.freeze([
   Object.freeze({ key: "tos_url", labelKey: "shell.terms" }),
@@ -95,7 +101,7 @@ export const LEGAL_LINKS = Object.freeze([
 ]);
 
 // paintLegalLinks(doc, label) adds " · terms · privacy · faq" (only the ones
-// set) plus " · copyright · report an intimate image" (always) to the footer line; label(key) translates. Safe to call again.
+// set) plus " · copyright · report an intimate image · report illegal content" (always) to the footer line; label(key) translates. Safe to call again.
 export function paintLegalLinks(doc           = globalThis.document, label                          = (key) => key)                         {
   const line = doc?.querySelector?.(".site-footer")?.querySelector?.("p");
   if (!line) return null;
@@ -127,6 +133,13 @@ export function paintLegalLinks(doc           = globalThis.document, label      
   takeItDown.setAttribute("href", TAKE_IT_DOWN_PATH);
   takeItDown.textContent = label("shell.takeItDown");
   holder.append(takeItDown);
+  // Illegal content (DSA Art. 16, UK Online Safety Act s. 20): anyone can
+  // report it from any page, so this link isn't an owner setting either.
+  holder.append(doc.createTextNode(" · "));
+  const illegal = doc.createElement("a");
+  illegal.setAttribute("href", ILLEGAL_REPORT_PATH);
+  illegal.textContent = label("shell.reportIllegal");
+  holder.append(illegal);
   line.append(holder);
   return holder;
 }
@@ -159,7 +172,7 @@ export function siteSetting                            (key   , doc             
 // stay open: someone signing up must be able to read what they agree to, and
 // a copyright owner must be able to find our agent (17 U.S.C. § 512(c)(2)). The worker does the same for a full
 // page load, so this only covers in-app navigation.
-export const GUEST_ROUTES = Object.freeze(["signin", "setup", "join", "terms", "privacy", "copyright", "take-it-down",
+export const GUEST_ROUTES = Object.freeze(["signin", "setup", "join", "terms", "privacy", "copyright", "take-it-down", "report-illegal",
   "kids-consent", "kids-setup", "kids-parent"]);
 
 export function guestMustSignIn(routeName        , session                                       , doc                       = globalThis.document)          {

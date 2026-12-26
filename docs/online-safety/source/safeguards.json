@@ -1,0 +1,5824 @@
+[
+  {
+    "id": "S-report-post",
+    "claim": "A signed-in member can report any post or reply they can see, except their own, and the report lands in the staff queue.",
+    "status": "live",
+    "surfaces": [
+      "posts"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [
+      "POST /api/posts/:id/reports",
+      "GET /api/admin/reports"
+    ],
+    "code": [
+      {
+        "file": "api/reports.ts",
+        "symbol": "handleReportCreateRoute"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "reporting a post puts it in the staff queue"
+    },
+    "proof": {
+      "file": "api/reports.ts",
+      "find": "const reportMatch = path.match(/^\\/api\\/posts\\/([0-9]+)\\/reports$/);",
+      "replace": "const reportMatch: RegExpMatchArray | null = null;"
+    }
+  },
+  {
+    "id": "S-report-profile",
+    "claim": "A signed-in member can report another member's profile, and the report lands in the staff queue.",
+    "status": "live",
+    "surfaces": [
+      "profiles"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [
+      "POST /api/users/:id/reports",
+      "GET /api/admin/profile-reports"
+    ],
+    "code": [
+      {
+        "file": "api/reports.ts",
+        "symbol": "handleProfileReportRoute"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "reporting a profile puts it in the staff queue"
+    },
+    "proof": {
+      "file": "api/reports.ts",
+      "find": "const reportMatch = path.match(/^\\/api\\/users\\/([0-9]+)\\/reports$/);",
+      "replace": "const reportMatch: RegExpMatchArray | null = null;"
+    }
+  },
+  {
+    "id": "S-report-hide",
+    "claim": "When staff act on a report, they can hide the post, so its page and text are closed to everyone except staff.",
+    "status": "live",
+    "surfaces": [
+      "posts",
+      "staff"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [
+      "POST /api/admin/reports/:id/resolve"
+    ],
+    "code": [
+      {
+        "file": "api/reports.ts",
+        "symbol": "handleReportResolveRoute"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "hiding a reported post takes it away from everyone but staff"
+    },
+    "proof": {
+      "file": "api/reports.ts",
+      "find": "\"UPDATE posts SET visibility = 'hidden' WHERE id = (\" +",
+      "replace": "\"UPDATE posts SET visibility = visibility WHERE id = (\" +"
+    }
+  },
+  {
+    "id": "S-hidden-post",
+    "claim": "A hidden post can't be opened by guests, other members or its own author. Staff can still open it, and its author still gets a copy in their own data export.",
+    "status": "live",
+    "surfaces": [
+      "posts"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [
+      "GET /api/posts/:id"
+    ],
+    "code": [
+      {
+        "file": "api/post-detail.ts",
+        "symbol": "canViewDetailRow"
+      },
+      {
+        "file": "api/core/visibility.ts",
+        "symbol": "canViewPost"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "a hidden post is a 404 for guests, members and its own author"
+    },
+    "proof": {
+      "file": "api/post-detail.ts",
+      "find": "(visibility === \"public\" || isStaff) && ",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-banned-author",
+    "claim": "While a member is banned, their posts are a 404 for everyone except staff.",
+    "status": "live",
+    "surfaces": [
+      "posts"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [
+      "GET /api/posts/:id"
+    ],
+    "code": [
+      {
+        "file": "api/post-detail.ts",
+        "symbol": "canViewDetailRow"
+      },
+      {
+        "file": "api/core/visibility.ts",
+        "symbol": "canViewPost"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "a banned member's posts are a 404 for everyone but staff until the ban ends"
+    },
+    "proof": {
+      "file": "api/post-detail.ts",
+      "find": "(isStaff || !isTrue(banned)) && ",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-visibility-lists",
+    "claim": "For members, the feed, search and notifications leave out hidden posts, and posts by banned authors or by anyone on either side of a block with them. Staff can still see more than members do.",
+    "status": "live",
+    "surfaces": [
+      "posts",
+      "profiles"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression",
+      "privacy"
+    ],
+    "routes": [
+      "GET /api/posts",
+      "GET /api/search",
+      "GET /api/me/notifications"
+    ],
+    "code": [
+      {
+        "file": "api/core/visibility.ts",
+        "symbol": "ACTIVE_BAN_SQL"
+      },
+      {
+        "file": "api/core/visibility.ts",
+        "symbol": "viewablePostSql"
+      }
+    ],
+    "test": {
+      "file": "tests/wave510-cross-route-visibility.test.ts",
+      "name": "wave 5.10 sweep: no hidden, banned, wiped, invisible, or block-paired content or identity on any route"
+    },
+    "proof": {
+      "file": "api/core/visibility.ts",
+      "find": "\" AND b.revoked_at IS NULL AND (b.expires_at IS NULL OR b.expires_at > \" +",
+      "replace": "\" AND 0 AND b.revoked_at IS NULL AND (b.expires_at IS NULL OR b.expires_at > \" +"
+    }
+  },
+  {
+    "id": "S-staff-only",
+    "claim": "The admin tools, and the staff-only information behind them, refuse guests and ordinary members.",
+    "status": "live",
+    "surfaces": [
+      "staff"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression",
+      "privacy"
+    ],
+    "routes": [
+      "GET /api/admin/reports"
+    ],
+    "code": [
+      {
+        "file": "api/core/auth.ts",
+        "symbol": "requireStaff"
+      }
+    ],
+    "test": {
+      "file": "tests/wave510-cross-route-visibility.test.ts",
+      "name": "wave 5.32 sweep: every staff-only read refuses guests and members and leaks nothing"
+    },
+    "proof": {
+      "file": "api/core/auth.ts",
+      "find": "if (session.user.role !== \"owner\" && session.user.role !== \"admin\") {",
+      "replace": "if (Number(session.user.id) < 0) {"
+    }
+  },
+  {
+    "id": "S-owner-only-roles",
+    "claim": "Only the owner can make a member an admin or take that away.",
+    "status": "live",
+    "surfaces": [
+      "staff"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression",
+      "privacy"
+    ],
+    "routes": [
+      "POST /api/admin/users/:id/promote",
+      "POST /api/admin/users/:id/demote"
+    ],
+    "code": [
+      {
+        "file": "api/core/auth.ts",
+        "symbol": "requireAdmin"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "only the owner can make or remove an admin"
+    },
+    "proof": {
+      "file": "api/core/auth.ts",
+      "find": "if (session.user.role !== \"owner\") throw new HttpError(403, \"only the owner can do that.\");",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-hide-recent",
+    "claim": "Staff can hide a member's recent posts in one go.",
+    "status": "live",
+    "surfaces": [
+      "posts",
+      "staff"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [
+      "POST /api/admin/users/:id/hide-recent"
+    ],
+    "code": [
+      {
+        "file": "api/mod-tools.ts",
+        "symbol": "handleHideRecentRoute"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "staff can hide a member's recent posts in one go"
+    },
+    "proof": {
+      "file": "api/mod-tools.ts",
+      "find": "UPDATE posts SET visibility = 'hidden' WHERE id IN (${inList}) AND author_id",
+      "replace": "UPDATE posts SET visibility = visibility WHERE id IN (${inList}) AND author_id"
+    }
+  },
+  {
+    "id": "S-hold-restore",
+    "claim": "Restoring a post another moderator hid takes an explicit tick and a reason. The restore tool refuses a post that is held by a case.",
+    "status": "live",
+    "surfaces": [
+      "posts",
+      "staff"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [
+      "POST /api/admin/posts/unhide"
+    ],
+    "code": [
+      {
+        "file": "api/mod-tools.ts",
+        "symbol": "handleRestoreRoute"
+      }
+    ],
+    "test": {
+      "file": "tests/moderation-v4.test.ts",
+      "name": "Restore: own staff hold releases; another moderator's hold needs a tick and a reason; case holds never"
+    },
+    "proof": {
+      "file": "api/mod-tools.ts",
+      "find": "const ticked = release.includes(hold.id) && hold.holderKind !== \"case\";",
+      "replace": "const ticked = true;"
+    }
+  },
+  {
+    "id": "S-lock",
+    "claim": "Staff can lock a post, and then members can't reply to it.",
+    "status": "live",
+    "surfaces": [
+      "posts",
+      "staff"
+    ],
+    "kinds": [
+      "hate",
+      "harassment",
+      "coercive-control",
+      "c-abuse-hate",
+      "c-bullying",
+      "other-illegal"
+    ],
+    "routes": [
+      "PUT /api/admin/threads/:id/lock",
+      "POST /api/posts/:id/replies"
+    ],
+    "code": [
+      {
+        "file": "api/thread-locks.ts",
+        "symbol": "assertThreadUnlocked"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "staff can lock a post so members can't reply"
+    },
+    "proof": {
+      "file": "api/thread-locks.ts",
+      "find": "if (hit) throw new HttpError(THREAD_LOCK_STATUS, THREAD_LOCK_REFUSAL);",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-slow-mode",
+    "claim": "Staff can put a post in slow mode, which refuses a member's new reply while an earlier reply of theirs there is too recent. Admins and the owner are exempt.",
+    "status": "live",
+    "surfaces": [
+      "posts",
+      "staff"
+    ],
+    "kinds": [
+      "hate",
+      "harassment",
+      "coercive-control",
+      "c-abuse-hate",
+      "c-bullying"
+    ],
+    "routes": [
+      "PUT /api/admin/threads/:id/slowmode",
+      "POST /api/posts/:id/replies"
+    ],
+    "code": [
+      {
+        "file": "api/admin-tools.ts",
+        "symbol": "assertSlowModeAllows"
+      }
+    ],
+    "test": {
+      "file": "tests/wave543-staff-tools.test.ts",
+      "name": "slow mode boundary on the web reply route: T-1 refused with 429 + slow_mode, T allowed"
+    },
+    "proof": {
+      "file": "api/admin-tools.ts",
+      "find": "if (hit) throw new HttpError(429, SLOW_MODE_REFUSAL);",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-staff-boards",
+    "claim": "Only staff can start posts on the Updates and Polls boards.",
+    "status": "live",
+    "surfaces": [
+      "posts"
+    ],
+    "kinds": [
+      "fraud",
+      "foreign-interference"
+    ],
+    "routes": [
+      "POST /api/posts"
+    ],
+    "code": [
+      {
+        "file": "api/boards.ts",
+        "symbol": "isStaffOnlyBoard"
+      }
+    ],
+    "test": {
+      "file": "tests/staff-only-boards.test.ts",
+      "name": "polls: a member cannot start a topic over HTTP (403, zero inserts)"
+    },
+    "proof": {
+      "file": "api/posts-write.ts",
+      "find": "if (isStaffOnlyBoard(board) &&",
+      "replace": "if (false && isStaffOnlyBoard(board) &&"
+    }
+  },
+  {
+    "id": "S-ban-publish",
+    "claim": "A banned member can't post, reply or write on a wall.",
+    "status": "live",
+    "surfaces": [
+      "posts",
+      "profiles"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [
+      "POST /api/posts",
+      "POST /api/posts/:id/replies",
+      "POST /api/users/:id/wall"
+    ],
+    "code": [
+      {
+        "file": "api/core/auth.ts",
+        "symbol": "assertNotBanned"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "a banned member can't post, reply or write on a wall"
+    },
+    "proof": {
+      "file": "api/core/auth.ts",
+      "find": "if (activeBan) throw new HttpError(403, \"this account is banned right now.\");",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-ban-sessions",
+    "claim": "A ban signs the member out of the forum on every device.",
+    "status": "live",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [
+      "POST /api/admin/cases"
+    ],
+    "code": [
+      {
+        "file": "api/cases.ts",
+        "symbol": "handleOpenRoute"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "a ban signs the member out everywhere"
+    },
+    "proof": {
+      "file": "api/cases.ts",
+      "find": "db.prepare(\"DELETE FROM sessions WHERE user_id = ?\").bind(targetId),",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-ban-network",
+    "claim": "When the owner adds a network ban, nobody can sign in or make a new account on the forum from the networks that member had signed in from, while the ban lasts.",
+    "status": "live",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [
+      "POST /api/auth/login",
+      "POST /api/auth/register"
+    ],
+    "code": [
+      {
+        "file": "api/core/auth.ts",
+        "symbol": "assertNetworkNotBanned"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "a banned network can't sign in or make a new account"
+    },
+    "proof": {
+      "file": "api/core/auth.ts",
+      "find": "if (row) throw new HttpError(403, \"this network is banned from the forum.\");",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-warning-gate",
+    "claim": "A member with an unread warning can't post, reply, write on walls or send forum messages until they say they've read it or staff take it back.",
+    "status": "live",
+    "surfaces": [
+      "posts",
+      "profiles"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [
+      "POST /api/posts",
+      "POST /api/posts/:id/replies",
+      "POST /api/me/cases/:id/acknowledge"
+    ],
+    "code": [
+      {
+        "file": "api/core/auth.ts",
+        "symbol": "assertNoUnackedWarning"
+      }
+    ],
+    "test": {
+      "file": "tests/moderation-v4.test.ts",
+      "name": "warning gate: publishing and contacting routes answer 403 warning_unacknowledged and write nothing"
+    },
+    "proof": {
+      "file": "api/core/auth.ts",
+      "find": "if (warning) throw new HttpError(403, WARNING_UNACKNOWLEDGED_MESSAGE);",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-case-record",
+    "claim": "A moderation case keeps the reason, the severity and a log entry. When it is about a post or message, it also keeps a copy of up to 4,750 characters of the text.",
+    "status": "live",
+    "surfaces": [
+      "staff"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [
+      "POST /api/admin/cases"
+    ],
+    "code": [
+      {
+        "file": "api/cases.ts",
+        "symbol": "handleOpenRoute"
+      }
+    ],
+    "test": {
+      "file": "tests/moderation-v4.test.ts",
+      "name": "warning: opens with a public id, snapshot, points and a mod-log row; off-ladder needs a staff note"
+    },
+    "proof": {
+      "file": "api/cases.ts",
+      "find": "plans[index]?.snapshot ?? null",
+      "replace": "null"
+    }
+  },
+  {
+    "id": "S-case-staff-target",
+    "claim": "A new case can't be opened against an admin or the owner, and members can't open one.",
+    "status": "live",
+    "surfaces": [
+      "staff"
+    ],
+    "kinds": [
+      "harassment",
+      "c-bullying"
+    ],
+    "routes": [
+      "POST /api/admin/cases"
+    ],
+    "code": [
+      {
+        "file": "api/cases.ts",
+        "symbol": "handleOpenRoute"
+      }
+    ],
+    "test": {
+      "file": "tests/moderation-v4.test.ts",
+      "name": "staff can't be the target; members can't open cases; 'other' needs details"
+    },
+    "proof": {
+      "file": "api/cases.ts",
+      "find": "if (isStaffRole(target.role)) throw new HttpError(403, \"admins and the owner can't be the target of a case. demote them first.\");",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-case-appeal",
+    "claim": "A member can appeal a moderation case. If the appeal is approved, the hidden post comes back, unless it was edited since or another hold still applies.",
+    "status": "live",
+    "surfaces": [
+      "posts",
+      "staff"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [
+      "POST /api/me/cases/:id/appeal",
+      "POST /api/admin/appeals/:id/approve"
+    ],
+    "code": [
+      {
+        "file": "api/cases.ts",
+        "symbol": "restoreIfUnheldStatement"
+      }
+    ],
+    "test": {
+      "file": "tests/moderation-v4.test.ts",
+      "name": "removal of a post: case hold, hidden, points, no ban, no write block, no acknowledgement; appeal approve restores"
+    },
+    "proof": {
+      "file": "api/cases.ts",
+      "find": "\"UPDATE posts SET visibility = 'public' WHERE id = ? AND visibility = 'hidden' AND staged_at IS NULL \" +",
+      "replace": "\"UPDATE posts SET visibility = visibility WHERE id = ? AND visibility = 'hidden' AND staged_at IS NULL \" +"
+    }
+  },
+  {
+    "id": "S-ban-appeal",
+    "claim": "While signed-out visitors can use the forum, a banned member can appeal without signing in, by proving the account is theirs with the password and any two-factor code. Each moderation case gets one appeal, so a ban that grew out of a case they already appealed can't be appealed again.",
+    "status": "live",
+    "surfaces": [
+      "staff",
+      "signup"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [
+      "POST /api/appeals"
+    ],
+    "code": [
+      {
+        "file": "api/appeals.ts",
+        "symbol": "handleBanAppealRoute"
+      }
+    ],
+    "test": {
+      "file": "tests/appeal-hardening.test.ts",
+      "name": "a banned 2FA account must give its code; a good code files the appeal"
+    },
+    "proof": {
+      "file": "api/appeals.ts",
+      "find": "if (!(await verifyCodeAnswer(db, user.id, liveSecret, code, totp.algorithm))) {",
+      "replace": "if (false) {"
+    }
+  },
+  {
+    "id": "S-automod-key",
+    "claim": "The outside AutoMod runner is refused without its key.",
+    "status": "switch-off",
+    "switch": "automod",
+    "surfaces": [
+      "staff"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression",
+      "privacy"
+    ],
+    "routes": [
+      "GET /api/automod/queue",
+      "POST /api/automod/action"
+    ],
+    "code": [
+      {
+        "file": "api/automod.ts",
+        "symbol": "requireAutoModKey"
+      }
+    ],
+    "test": {
+      "file": "tests/wave518-automod.test.ts",
+      "name": "wrong or missing bearer answers 401 and writes nothing"
+    },
+    "proof": {
+      "file": "api/automod.ts",
+      "find": "if (!match || !(await keyMatches(String(match[1]), String(env.AUTOMOD_KEY ?? \"\").trim()))) {",
+      "replace": "if (false) {"
+    }
+  },
+  {
+    "id": "S-automod-cap",
+    "claim": "When the outside AutoMod runner is connected it can hide posts, warn members and ban them by itself. Each ban it makes ends within 24 hours unless staff make it longer.",
+    "status": "switch-off",
+    "switch": "automod",
+    "surfaces": [
+      "staff"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [
+      "POST /api/automod/action"
+    ],
+    "code": [
+      {
+        "file": "api/automod.ts",
+        "symbol": "AUTOMOD_MAX_BAN_HOURS"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "the forum's AutoMod runner can't act on staff or ban for more than a day"
+    },
+    "proof": {
+      "file": "api/automod.ts",
+      "find": "enforced: Math.min(Math.floor(hours), AUTOMOD_MAX_BAN_HOURS)",
+      "replace": "enforced: Math.floor(hours)"
+    }
+  },
+  {
+    "id": "S-automod-staff",
+    "claim": "AutoMod is refused when it tries to act on an admin or the owner.",
+    "status": "switch-off",
+    "switch": "automod",
+    "surfaces": [
+      "staff"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [
+      "POST /api/automod/action"
+    ],
+    "code": [
+      {
+        "file": "api/automod.ts",
+        "symbol": "handleAction"
+      }
+    ],
+    "test": {
+      "file": "tests/wave518-automod.test.ts",
+      "name": "staff targets are refused with 403 for every action"
+    },
+    "proof": {
+      "file": "api/automod.ts",
+      "find": "if (isStaffRole(target.role)) throw new HttpError(403, \"AutoMod never acts on admins or the owner.\");",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-automod-dms",
+    "claim": "AutoMod only sees forum direct messages from a conversation someone reported.",
+    "status": "switch-off",
+    "switch": "automod",
+    "surfaces": [
+      "dms"
+    ],
+    "kinds": [
+      "csea-grooming",
+      "sexual-exploitation",
+      "coercive-control",
+      "harassment",
+      "cyberflashing",
+      "c-bullying",
+      "c-abuse-hate",
+      "privacy"
+    ],
+    "routes": [
+      "GET /api/automod/queue"
+    ],
+    "code": [
+      {
+        "file": "api/automod.ts",
+        "symbol": "handleQueue"
+      }
+    ],
+    "test": {
+      "file": "tests/wave518-automod.test.ts",
+      "name": "unreported DMs never appear; a reported conversation does"
+    },
+    "proof": {
+      "file": "api/automod.ts",
+      "find": "sql: \"SELECT r.id, r.thread_id, r.reason, r.created_at, u.id AS author_id, u.username, u.role \" +\n      \"FROM dm_reports r JOIN users u ON u.id = r.reporter_id WHERE",
+      "replace": "sql: \"SELECT r.id, r.thread_id, r.body AS reason, r.created_at, u.id AS author_id, u.username, u.role \" +\n      \"FROM dm_messages r JOIN users u ON u.id = r.user_id WHERE"
+    }
+  },
+  {
+    "id": "S-word-filter",
+    "claim": "Words on the forum's strong-language lists are masked with # for every reader when someone writes a post, reply or edit.",
+    "status": "live",
+    "surfaces": [
+      "posts"
+    ],
+    "kinds": [
+      "hate",
+      "harassment",
+      "c-abuse-hate",
+      "c-bullying"
+    ],
+    "routes": [
+      "POST /api/posts",
+      "POST /api/posts/:id/replies",
+      "PATCH /api/posts/:id"
+    ],
+    "code": [
+      {
+        "file": "api/filter.ts",
+        "symbol": "applyWordFilter"
+      },
+      {
+        "file": "api/filterstore.ts",
+        "symbol": "BUILTIN_FILTER_WORDS"
+      }
+    ],
+    "test": {
+      "file": "tests/strong-language-filter.test.ts",
+      "name": "a post body is stored masked; the desk editor never lists the built-in words"
+    },
+    "proof": {
+      "file": "api/filterstore.ts",
+      "find": "return desk ? desk + \"\\n\" + BUILTIN_FILTER_WORDS : BUILTIN_FILTER_WORDS;",
+      "replace": "return desk;"
+    }
+  },
+  {
+    "id": "S-silence",
+    "claim": "When switched on, staff can silence a member for a set time. The member can still read, but can't start posts or reply.",
+    "status": "switch-off",
+    "switch": "user-silence",
+    "surfaces": [
+      "posts",
+      "staff"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [
+      "POST /api/admin/silence",
+      "POST /api/posts",
+      "POST /api/posts/:id/replies"
+    ],
+    "code": [
+      {
+        "file": "api/core/auth.ts",
+        "symbol": "assertNotSilenced"
+      }
+    ],
+    "test": {
+      "file": "tests/staff-tools.test.ts",
+      "name": "silence: blocks posting, logs, refuses staff and double silences, lifts"
+    },
+    "proof": {
+      "file": "api/core/auth.ts",
+      "find": "if (!(await isModuleOn(env, SILENCE_MODULE_ID))) return;",
+      "replace": "return;"
+    }
+  },
+  {
+    "id": "S-bulk-hide",
+    "claim": "When switched on, staff can hide up to 50 members' posts at once. Posts by staff are skipped.",
+    "status": "switch-off",
+    "switch": "bulk-actions",
+    "surfaces": [
+      "posts",
+      "staff"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [
+      "POST /api/admin/bulk-hide"
+    ],
+    "code": [
+      {
+        "file": "api/bulk-actions.ts",
+        "symbol": "handleBulkRoutes"
+      }
+    ],
+    "test": {
+      "file": "tests/staff-tools.test.ts",
+      "name": "bulk hide: hides member posts under a staff hold, skips staff authors, logs, and unhide restores"
+    },
+    "proof": {
+      "file": "api/bulk-actions.ts",
+      "find": "UPDATE posts SET visibility = 'hidden' WHERE id IN (${inList})",
+      "replace": "UPDATE posts SET visibility = visibility WHERE id IN (${inList})"
+    }
+  },
+  {
+    "id": "S-unlist",
+    "claim": "Staff can take a post out of the feed and search without hiding it. Its link still works, and staff still see it in lists.",
+    "status": "switch-off",
+    "switch": "unlist",
+    "surfaces": [
+      "posts",
+      "staff"
+    ],
+    "kinds": [
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [
+      "PUT /api/admin/threads/:id/unlist",
+      "GET /api/posts",
+      "GET /api/search"
+    ],
+    "code": [
+      {
+        "file": "api/core/unlisted.ts",
+        "symbol": "unlistedFilterSql"
+      }
+    ],
+    "test": {
+      "file": "tests/unlist.test.ts",
+      "name": "an unlisted post leaves the feed for members and guests, but staff still see it"
+    },
+    "proof": {
+      "file": "api/core/unlisted.ts",
+      "find": "if (viewer && isStaff(viewer)) return \"\";",
+      "replace": "return \"\";"
+    }
+  },
+  {
+    "id": "S-ai-report-only",
+    "claim": "The built-in AI reviewer only files a report for staff. It doesn't hide posts or ban anyone.",
+    "status": "switch-off",
+    "switch": "wemposclaude",
+    "surfaces": [
+      "posts"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [],
+    "code": [
+      {
+        "file": "api/automod.ts",
+        "symbol": "runWemposClaudeAutoModReview"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "the built-in AI review reports a post and leaves it up for staff to decide"
+    },
+    "proof": {
+      "file": "api/automod.ts",
+      "find": "return wroteRow(logged) ? \"reported\" : \"already-reported\";",
+      "replace": "await forumDb(env).prepare(\"UPDATE posts SET visibility = 'hidden' WHERE id = ?\").bind(id).run();\n  return wroteRow(logged) ? \"reported\" : \"already-reported\";"
+    }
+  },
+  {
+    "id": "S-ai-not-dms",
+    "claim": "The nightly AI sweep reads public posts and chatroom messages, never private messages.",
+    "status": "switch-off",
+    "switch": "wemposclaude",
+    "surfaces": [
+      "posts",
+      "dms"
+    ],
+    "kinds": [
+      "privacy"
+    ],
+    "routes": [],
+    "code": [
+      {
+        "file": "api/automod.ts",
+        "symbol": "runWemposClaudeNightlyAutoMod"
+      }
+    ],
+    "test": {
+      "file": "tests/wave518-automod.test.ts",
+      "name": "nightly sweep reviews bounded public posts and Chatroom messages, never private DMs"
+    },
+    "proof": {
+      "file": "api/automod.ts",
+      "find": "AS publicly_visible FROM chat_messages c \" +",
+      "replace": "AS publicly_visible FROM dm_messages c \" +"
+    }
+  },
+  {
+    "id": "S-ai-region",
+    "claim": "The AI companions don't answer a message when the sender's connection is detected as being in New York.",
+    "status": "switch-off",
+    "switch": "wemposclaude",
+    "surfaces": [
+      "posts"
+    ],
+    "kinds": [
+      "suicide",
+      "self-harm",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating"
+    ],
+    "routes": [
+      "POST /api/posts"
+    ],
+    "code": [
+      {
+        "file": "api/core/ai-companion-regions.ts",
+        "symbol": "aiRepliesOffFor"
+      }
+    ],
+    "test": {
+      "file": "tests/ai-companion-regions.test.ts",
+      "name": "tagging WemposClaude in a post from New York: the post saves, the bot stays quiet"
+    },
+    "proof": {
+      "file": "api/core/ai-companion-regions.ts",
+      "find": "US: Object.freeze([\"NY\"]),",
+      "replace": "US: Object.freeze([]),"
+    }
+  },
+  {
+    "id": "S-clef-sorter",
+    "claim": "A second AI sorter checks some new public posts and replies by members who aren't staff. If it's confident one is spam or abuse, it files a report for staff.",
+    "status": "switch-off",
+    "switch": "clef-sorter",
+    "surfaces": [
+      "posts"
+    ],
+    "kinds": [
+      "hate",
+      "harassment",
+      "coercive-control",
+      "c-abuse-hate",
+      "c-bullying",
+      "fraud"
+    ],
+    "routes": [
+      "POST /api/posts",
+      "POST /api/posts/:id/replies"
+    ],
+    "code": [
+      {
+        "file": "api/ai/clef-sorter.ts",
+        "symbol": "shouldReport"
+      }
+    ],
+    "test": {
+      "file": "tests/clef-sorter.test.ts",
+      "name": "confident spam files one AutoMod report and stores the probabilities"
+    },
+    "proof": {
+      "file": "api/ai/clef-sorter.ts",
+      "find": "return sorted.verdict !== \"fine\" && sorted[sorted.verdict] >= CLEF_REPORT_THRESHOLDS[sorted.verdict];",
+      "replace": "return false;"
+    }
+  },
+  {
+    "id": "S-ai-no-log",
+    "claim": "When the forum uses AI to translate a post, it tells the AI gateway not to log the text. The gateway may keep the translation for up to 6 hours so it can be reused.",
+    "status": "live",
+    "surfaces": [
+      "posts"
+    ],
+    "kinds": [
+      "privacy"
+    ],
+    "routes": [],
+    "code": [
+      {
+        "file": "api/ai/gateway.ts",
+        "symbol": "cachedGatewayOptions"
+      }
+    ],
+    "test": {
+      "file": "tests/ai-gateway.test.ts",
+      "name": "cached options log nothing, carry the TTL, and hash the key so no post text is in it"
+    },
+    "proof": {
+      "file": "api/ai/gateway.ts",
+      "find": "collectLog: false, cacheKey",
+      "replace": "collectLog: true, cacheKey"
+    }
+  },
+  {
+    "id": "S-no-suggestions",
+    "claim": "Suggested posts are off until the owner turns them on.",
+    "status": "live",
+    "surfaces": [
+      "posts"
+    ],
+    "kinds": [
+      "terrorism",
+      "hate",
+      "foreign-interference",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [],
+    "code": [
+      {
+        "file": "api/core/modules.ts",
+        "symbol": "MODULES"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "suggested posts are off until the owner turns them on"
+    },
+    "proof": {
+      "file": "api/core/modules.ts",
+      "find": "descriptionKey: \"modules.desc.suggestedTopics\", default: MODULE_OFF",
+      "replace": "descriptionKey: \"modules.desc.suggestedTopics\", default: MODULE_ON"
+    }
+  },
+  {
+    "id": "S-captcha",
+    "claim": "A signed-out visitor to the forum's main pages and API is screened by a tool called Anubis. If it asks for a browser check, they have to pass it first.",
+    "status": "live",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "csea-urls",
+      "fraud",
+      "proceeds-of-crime",
+      "foreign-interference"
+    ],
+    "routes": [
+      "POST /api/auth/register"
+    ],
+    "code": [
+      {
+        "file": "api/core/anubis.ts",
+        "symbol": "anubisCheck"
+      }
+    ],
+    "test": {
+      "file": "tests/anubis.test.ts",
+      "name": "/api: a signed-out caller is checked (JSON 401 / 403), a signed-in member is not asked"
+    },
+    "proof": {
+      "file": "api/core/anubis.ts",
+      "find": "if (api) return jsonReply(401, ANUBIS_API_CHALLENGE_ERROR);",
+      "replace": "if (api) return null;"
+    }
+  },
+  {
+    "id": "S-signup-consent",
+    "claim": "The forum's sign-up form won't make an account until the person agrees to the terms and the privacy policy.",
+    "status": "live",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "privacy"
+    ],
+    "routes": [
+      "POST /api/auth/register"
+    ],
+    "code": [
+      {
+        "file": "api/core/signup-consent.ts",
+        "symbol": "readSignupConsent"
+      }
+    ],
+    "test": {
+      "file": "tests/signup-consent.test.ts",
+      "name": "combined countries: one box is enough, and no box means no account"
+    },
+    "proof": {
+      "file": "api/core/signup-consent.ts",
+      "find": "if (!agreed) throw new HttpError(400, CONSENT_REQUIRED_MESSAGE);",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-signup-consent-itemised",
+    "claim": "Someone who picks South Korea or China as their country at sign-up has to agree to each item separately. The country is guessed first, but the person can change it.",
+    "status": "live",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "privacy"
+    ],
+    "routes": [
+      "POST /api/auth/register"
+    ],
+    "code": [
+      {
+        "file": "api/core/signup-consent.ts",
+        "symbol": "consentModeFor"
+      }
+    ],
+    "test": {
+      "file": "tests/signup-consent.test.ts",
+      "name": "KR and CN: every item has to be ticked separately; one combined box isn't enough"
+    },
+    "proof": {
+      "file": "api/core/signup-consent.ts",
+      "find": "return ITEMIZED_CONSENT_COUNTRIES.includes(country) ? \"itemized\" : \"combined\";",
+      "replace": "return \"combined\";"
+    }
+  },
+  {
+    "id": "S-agent-names",
+    "claim": "The forum's own sign-up form refuses the AI assistants' names and near-identical spellings of them.",
+    "status": "live",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "fraud"
+    ],
+    "routes": [
+      "POST /api/auth/register"
+    ],
+    "code": [
+      {
+        "file": "api/core/username-rules.ts",
+        "symbol": "isAiAgentLookalike"
+      }
+    ],
+    "test": {
+      "file": "tests/username-rules.test.ts",
+      "name": "the AI agents' names and lookalikes are always refused at sign-up (2026-12-20)"
+    },
+    "proof": {
+      "file": "api/core/username-rules.ts",
+      "find": "if (isAiAgentLookalike(username)) throw new HttpError(400, \"that username isn't allowed.\");",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-reserved-names",
+    "claim": "The owner can list usernames that the forum's own sign-up form then refuses. Accounts that already have one keep it.",
+    "status": "switch-off",
+    "switch": "reserved_usernames",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "fraud",
+      "harassment"
+    ],
+    "routes": [
+      "PUT /api/admin/settings",
+      "POST /api/auth/register"
+    ],
+    "code": [
+      {
+        "file": "api/core/username-rules.ts",
+        "symbol": "isReserved"
+      }
+    ],
+    "test": {
+      "file": "tests/username-rules.test.ts",
+      "name": "reserved names, with * and any case, get the generic refusal"
+    },
+    "proof": {
+      "file": "api/core/username-rules.ts",
+      "find": "if (reserved && isReserved(username, reserved)) throw new HttpError(400, \"that username isn't allowed.\");",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-invite-only",
+    "claim": "The normal sign-up form can be closed to anyone without an invite code.",
+    "status": "switch-off",
+    "switch": "invite_only",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [
+      "POST /api/auth/register"
+    ],
+    "code": [
+      {
+        "file": "api/invite-codes.ts",
+        "symbol": "takeInviteUse"
+      }
+    ],
+    "test": {
+      "file": "tests/invite-only.test.ts",
+      "name": "on: no code, a junk code or an unknown code can't sign up"
+    },
+    "proof": {
+      "file": "api/session.ts",
+      "find": "if (!inviteKey) throw new HttpError(403, \"you need a working invite code to join right now.\");",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-login-required",
+    "claim": "The forum can be closed to guests, so reading posts and profiles needs an account. The sign-in, legal and report pages stay open.",
+    "status": "switch-off",
+    "switch": "login_required",
+    "surfaces": [
+      "posts"
+    ],
+    "kinds": [
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression",
+      "privacy"
+    ],
+    "routes": [
+      "GET /api/posts"
+    ],
+    "code": [
+      {
+        "file": "api/core/login-required.ts",
+        "symbol": "LOGIN_REQUIRED_SETTING"
+      }
+    ],
+    "test": {
+      "file": "tests/login-required.test.ts",
+      "name": "on: every content API refuses a guest with the coded 403"
+    },
+    "proof": {
+      "file": "api/core/login-required.ts",
+      "find": "if (await loginGate(request, env)) throw refusal();",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-password-min",
+    "claim": "Sign-up refuses a password shorter than the forum's minimum, 12 characters unless the owner raises it.",
+    "status": "live",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "privacy"
+    ],
+    "routes": [
+      "POST /api/auth/register"
+    ],
+    "code": [
+      {
+        "file": "api/core/password-policy.ts",
+        "symbol": "assertPasswordPolicy"
+      }
+    ],
+    "test": {
+      "file": "tests/signup-rules.test.ts",
+      "name": "min_password_length counts characters on sign-up"
+    },
+    "proof": {
+      "file": "api/core/password-policy.ts",
+      "find": "if (chars.length < minimum) {",
+      "replace": "if (false) {"
+    }
+  },
+  {
+    "id": "S-age-screen",
+    "claim": "Sign-up asks for a birth month and year and refuses an answer under 13 (14 in South Korea and China). If the owner turns on kid accounts, a child aged 9 to 12 in the US can join with a parent's consent.",
+    "status": "live",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression",
+      "csea-grooming",
+      "privacy"
+    ],
+    "routes": [
+      "POST /api/auth/register"
+    ],
+    "code": [
+      {
+        "file": "api/core/age-check.ts",
+        "symbol": "assertOldEnough"
+      }
+    ],
+    "test": {
+      "file": "tests/age-check.test.ts",
+      "name": "sign-up: no age is a 400, too young is one 403, and nothing is stored either way"
+    },
+    "proof": {
+      "file": "api/core/age-check.ts",
+      "find": "if (completedYears(birth, now) < minimumAgeFor(countries)) {",
+      "replace": "if (false) {"
+    }
+  },
+  {
+    "id": "S-age-kr-cn",
+    "claim": "The minimum age is 14 when either the picked country or the detected one is South Korea or China.",
+    "status": "live",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression",
+      "privacy"
+    ],
+    "routes": [
+      "POST /api/auth/register"
+    ],
+    "code": [
+      {
+        "file": "api/core/age-check.ts",
+        "symbol": "minimumAgeFor"
+      }
+    ],
+    "test": {
+      "file": "tests/age-check.test.ts",
+      "name": "minimum age: 13, or 14 when either country is KR or CN"
+    },
+    "proof": {
+      "file": "api/core/age-check.ts",
+      "find": "Object.freeze({ CN: 14, KR: 14 })",
+      "replace": "Object.freeze({})"
+    }
+  },
+  {
+    "id": "S-age-neutral",
+    "claim": "The age question starts blank and lists every year from this one back 120 years. The question itself doesn't say what the minimum age is.",
+    "status": "live",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [],
+    "code": [
+      {
+        "file": "src/client/age-check.ts",
+        "symbol": "birthDateField"
+      }
+    ],
+    "test": {
+      "file": "tests/age-check.test.ts",
+      "name": "the form is neutral: blank by default, every year from this one back, required"
+    },
+    "proof": {
+      "file": "public/js/age-check.js",
+      "find": "blank.value = \"\";",
+      "replace": "blank.value = \"1\";"
+    }
+  },
+  {
+    "id": "S-age-retry",
+    "claim": "After a refused age, the sign-up page saves a note in that browser that hides the form for a day.",
+    "status": "live",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [],
+    "code": [
+      {
+        "file": "src/client/age-check.ts",
+        "symbol": "startSignupHold"
+      }
+    ],
+    "test": {
+      "file": "tests/age-check.test.ts",
+      "name": "a refused age holds this browser's sign-up form for one day, then lets go"
+    },
+    "proof": {
+      "file": "public/js/age-check.js",
+      "find": "String(now + AGE_HOLD_MS)",
+      "replace": "String(now)"
+    }
+  },
+  {
+    "id": "S-age-group-only",
+    "claim": "The forum uses the birth month and year someone types once, to work out an age group such as 13-15, 16-17 or 18+. It stores the group, not the birth month and year.",
+    "status": "live",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "privacy"
+    ],
+    "routes": [
+      "POST /api/auth/register",
+      "POST /api/me/facts"
+    ],
+    "code": [
+      {
+        "file": "api/core/member-facts.ts",
+        "symbol": "storeMemberFacts"
+      }
+    ],
+    "test": {
+      "file": "tests/member-facts.test.ts",
+      "name": "sign-up: a country is required, the U.S. needs a state, only the age group is kept"
+    },
+    "proof": {
+      "file": "api/core/member-facts.ts",
+      "find": "return bracketForYears(completedYears(readBirthMonthYear(body, now), now), minimumAgeFor(countries));",
+      "replace": "return JSON.stringify(readBirthMonthYear(body, now)) as AgeBracket;"
+    }
+  },
+  {
+    "id": "S-age-not-shown",
+    "claim": "A member's profile and posts never show their age group to guests, members or admins. The owner sees a note on the profile when posting is locked because the answer was under the minimum age.",
+    "status": "live",
+    "surfaces": [
+      "profiles",
+      "posts"
+    ],
+    "kinds": [
+      "csea-grooming",
+      "privacy"
+    ],
+    "routes": [
+      "GET /api/users/:name",
+      "GET /api/posts"
+    ],
+    "code": [
+      {
+        "file": "api/profiles.ts",
+        "symbol": "handleProfileRoutes"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "a member's age group shows on no profile or post"
+    },
+    "proof": {
+      "file": "api/profiles.ts",
+      "find": "customCss: scopeProfileCss(user.approved_css || \"\"),",
+      "replace": "customCss: scopeProfileCss(user.approved_css || \"\"),\n      ageGroup: (await (await import(\"./core/member-facts.ts\")).readMemberFacts(forumDb(env), Number(user.id))).ageBracket,"
+    }
+  },
+  {
+    "id": "S-facts-required",
+    "claim": "An older account that hasn't given its age and country can read but can't post or reply until it answers.",
+    "status": "live",
+    "surfaces": [
+      "signup",
+      "posts"
+    ],
+    "kinds": [
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [
+      "POST /api/me/facts"
+    ],
+    "code": [
+      {
+        "file": "api/core/member-facts.ts",
+        "symbol": "assertFactsReady"
+      }
+    ],
+    "test": {
+      "file": "tests/member-facts.test.ts",
+      "name": "an existing member without facts can read but not post until the quick check is done"
+    },
+    "proof": {
+      "file": "api/core/member-facts.ts",
+      "find": "if (status.missing.length) throw new HttpError(403, FACTS_REQUIRED_MESSAGE, {}, { error: FACTS_REQUIRED_MESSAGE, code: \"facts_required\", missing: status.missing });",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-age-hold",
+    "claim": "An existing member whose answer is under the minimum age can't post, reply, write on walls or send forum messages until the owner lifts the hold.",
+    "status": "live",
+    "surfaces": [
+      "signup",
+      "posts"
+    ],
+    "kinds": [
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression",
+      "csea-grooming"
+    ],
+    "routes": [
+      "POST /api/me/facts",
+      "POST /api/posts",
+      "POST /api/posts/:id/replies",
+      "POST /api/admin/users/:id/age-hold"
+    ],
+    "code": [
+      {
+        "file": "api/core/member-facts.ts",
+        "symbol": "assertFactsReady"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "an age-held account can't post until the owner lifts the hold"
+    },
+    "proof": {
+      "file": "api/core/member-facts.ts",
+      "find": "if (status.held) throw new HttpError(403, AGE_HOLD_MESSAGE);",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-age-hold-report",
+    "claim": "An answer under the minimum files one report for staff, and the member can't answer again.",
+    "status": "live",
+    "surfaces": [
+      "signup",
+      "staff"
+    ],
+    "kinds": [
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [
+      "POST /api/me/facts"
+    ],
+    "code": [
+      {
+        "file": "api/member-facts.ts",
+        "symbol": "handleMemberFactsRoutes"
+      }
+    ],
+    "test": {
+      "file": "tests/member-facts.test.ts",
+      "name": "an answer under the minimum locks posting, files one staff report, and can't be re-answered"
+    },
+    "proof": {
+      "file": "api/member-facts.ts",
+      "find": "if (current.ageBracket === \"under\") throw new HttpError(403, AGE_HOLD_MESSAGE);",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-kid-consent",
+    "claim": "When someone in the US says they're 9 to 12, no account is made until a grown-up has agreed on a page sent to the email address they gave, and the owner has approved it.",
+    "status": "switch-off",
+    "switch": "kid_accounts_enabled",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression",
+      "privacy"
+    ],
+    "routes": [
+      "POST /api/auth/kid-request",
+      "POST /api/kids/consent",
+      "POST /api/admin/kid-requests/:id/approve",
+      "POST /api/auth/kid-setup"
+    ],
+    "code": [
+      {
+        "file": "api/kid-accounts.ts",
+        "symbol": "handleConsentRoutes"
+      }
+    ],
+    "test": {
+      "file": "tests/kid-accounts.test.ts",
+      "name": "consent: public posts must be ticked, then the form names the inbox"
+    },
+    "proof": {
+      "file": "api/kid-accounts.ts",
+      "find": "if (body.publicPosts !== true) throw new HttpError(400, KID_PUBLIC_POSTS_REQUIRED);",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-kid-review",
+    "claim": "Only the owner can approve a kid account. They have to type the request's code, and the parent has to have agreed first.",
+    "status": "switch-off",
+    "switch": "kid_accounts_enabled",
+    "surfaces": [
+      "signup",
+      "staff"
+    ],
+    "kinds": [
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression",
+      "privacy"
+    ],
+    "routes": [
+      "POST /api/admin/kid-requests/:id/approve"
+    ],
+    "code": [
+      {
+        "file": "api/kid-accounts.ts",
+        "symbol": "handleReviewRoutes"
+      }
+    ],
+    "test": {
+      "file": "tests/kid-accounts.test.ts",
+      "name": "review: owner only, needs the code, and only after the parent ticked"
+    },
+    "proof": {
+      "file": "api/kid-accounts.ts",
+      "find": "if (row.status === \"waiting\") {",
+      "replace": "if (false) {"
+    }
+  },
+  {
+    "id": "S-kid-limits",
+    "claim": "A kid account can't post in the forum's chatroom, upload pictures or write a bio, and has no direct messages unless the parent allowed them. A basic check refuses posts with things like email addresses or phone numbers in them.",
+    "status": "switch-off",
+    "switch": "kid_accounts_enabled",
+    "surfaces": [
+      "posts",
+      "dms",
+      "chat",
+      "profiles"
+    ],
+    "kinds": [
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression",
+      "csea-grooming",
+      "privacy"
+    ],
+    "routes": [
+      "POST /api/posts",
+      "POST /api/posts/:id/replies",
+      "PATCH /api/me",
+      "POST /api/me/avatar",
+      "POST /api/chat",
+      "POST /api/dm/threads"
+    ],
+    "code": [
+      {
+        "file": "api/core/kid-limits.ts",
+        "symbol": "assertKidText"
+      },
+      {
+        "file": "api/core/kid-limits.ts",
+        "symbol": "assertKidCanDm"
+      },
+      {
+        "file": "api/core/kid-limits.ts",
+        "symbol": "assertNotKidAccount"
+      }
+    ],
+    "test": {
+      "file": "tests/kid-accounts.test.ts",
+      "name": "limits: personal info, profile fields, lobby chat, DMs both ways, search"
+    },
+    "proof": {
+      "file": "api/core/kid-limits.ts",
+      "find": "if (await readKidAccount(forumDb(env), userId)) throw new HttpError(400, KID_PRIVATE_INFO_MESSAGE);",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-kid-pause",
+    "claim": "A parent can pause a kid account. While it's paused it can still read and react, but it can't post, reply or edit its posts.",
+    "status": "switch-off",
+    "switch": "kid_accounts_enabled",
+    "surfaces": [
+      "signup",
+      "posts"
+    ],
+    "kinds": [
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [
+      "POST /api/kids/parent/link",
+      "POST /api/kids/parent"
+    ],
+    "code": [
+      {
+        "file": "api/core/kid-limits.ts",
+        "symbol": "assertKidCanPublish"
+      }
+    ],
+    "test": {
+      "file": "tests/kid-accounts.test.ts",
+      "name": "parent dashboard: link by email, one change per link, pause stops posting"
+    },
+    "proof": {
+      "file": "api/core/kid-limits.ts",
+      "find": "if (kid?.status === \"suspended\") throw new HttpError(403, KID_SUSPENDED_MESSAGE);",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-kid-parent-delete",
+    "claim": "A parent can delete a kid account, and the private archive copies of its posts go too. The one exception is something the law makes us keep.",
+    "status": "switch-off",
+    "switch": "kid_accounts_enabled",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "privacy"
+    ],
+    "routes": [
+      "POST /api/kids/parent/link",
+      "POST /api/kids/parent"
+    ],
+    "code": [
+      {
+        "file": "api/kid-accounts.ts",
+        "symbol": "handleParentRoutes"
+      }
+    ],
+    "test": {
+      "file": "tests/kid-accounts.test.ts",
+      "name": "parent delete erases the account and closes the consent record"
+    },
+    "proof": {
+      "file": "api/kid-accounts.ts",
+      "find": "update(\"DELETE FROM post_archive WHERE author_id = ?\", userId),",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-kid-sealed-email",
+    "claim": "The forum's database stores the parent's email address sealed, not as readable text.",
+    "status": "switch-off",
+    "switch": "kid_accounts_enabled",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "privacy"
+    ],
+    "routes": [
+      "POST /api/auth/kid-request",
+      "POST /api/auth/kid-setup"
+    ],
+    "code": [
+      {
+        "file": "api/core/parent-email-box.ts",
+        "symbol": "sealParentEmail"
+      }
+    ],
+    "test": {
+      "file": "tests/kid-accounts.test.ts",
+      "name": "the request keeps only a sealed parent email and sends the direct notice"
+    },
+    "proof": {
+      "file": "api/kid-accounts.ts",
+      "find": "await sealParentEmail(env, boundToRequest(code), email), region",
+      "replace": "email, region"
+    }
+  },
+  {
+    "id": "S-kid-sweep",
+    "claim": "A daily clean-up deletes kid account requests that weren't approved within 14 days. Approved ones that nobody set up go 14 days after the approval.",
+    "status": "switch-off",
+    "switch": "kid_accounts_enabled",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "privacy"
+    ],
+    "routes": [],
+    "code": [
+      {
+        "file": "api/kid-accounts.ts",
+        "symbol": "pruneKidRequests"
+      }
+    ],
+    "test": {
+      "file": "tests/kid-accounts.test.ts",
+      "name": "the daily sweep drops requests older than 14 days"
+    },
+    "proof": {
+      "file": "api/kid-accounts.ts",
+      "find": "db.prepare(\"DELETE FROM kid_requests WHERE status <> 'approved' AND created_at < ?\").bind(now - KID_REQUEST_TTL_SECONDS),",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-image-approval",
+    "claim": "An image a member attaches to a post is visible only to them and staff until staff approve that file. Images from admins and the owner, and images brought in by the owner's import, skip this.",
+    "status": "live",
+    "surfaces": [
+      "images",
+      "posts"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-images",
+      "extreme-porn",
+      "intimate-image",
+      "animal-cruelty",
+      "cyberflashing",
+      "c-porn",
+      "c-self-harm",
+      "c-violence",
+      "c-violence-animals"
+    ],
+    "routes": [
+      "GET /api/attachments/:id",
+      "POST /api/admin/attachments/:id/approve"
+    ],
+    "code": [
+      {
+        "file": "api/attachments.ts",
+        "symbol": "handleAttachmentServingRoute"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "a member's image waits for staff before anyone else can open it"
+    },
+    "proof": {
+      "file": "api/attachments.ts",
+      "find": "if (viewer && (viewer.id === Number(row.created_by) || isStaff)) {",
+      "replace": "if (true) {"
+    }
+  },
+  {
+    "id": "S-image-revoke",
+    "claim": "Staff can take down an approved image, and other approved copies of the same file go with it.",
+    "status": "live",
+    "surfaces": [
+      "images",
+      "posts"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-images",
+      "extreme-porn",
+      "intimate-image",
+      "animal-cruelty",
+      "cyberflashing",
+      "c-porn",
+      "c-self-harm",
+      "c-violence",
+      "c-violence-animals"
+    ],
+    "routes": [
+      "POST /api/admin/attachments/:id/reject"
+    ],
+    "code": [
+      {
+        "file": "api/attachments.ts",
+        "symbol": "handleAttachmentRoutes"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "taking down an approved image takes down every copy of the same file"
+    },
+    "proof": {
+      "file": "api/attachments.ts",
+      "find": "db.prepare(\n        \"INSERT INTO revoked_attachment_hashes (hash, revoked_at, revoked_by) VALUES (?, ?, ?) \" +\n        \"ON CONFLICT(hash) DO UPDATE SET revoked_at = excluded.revoked_at, revoked_by = excluded.revoked_by\",\n      ).bind(target.hash, nowSeconds(), session.user.id),\n      db.prepare(\"DELETE FROM attachments WHERE hash = ? AND status = 'approved'\").bind(target.hash),",
+      "replace": "db.prepare(\"DELETE FROM attachments WHERE id = ?\").bind(attachmentId),"
+    }
+  },
+  {
+    "id": "S-image-block",
+    "claim": "After an image is removed under a take-it-down request, uploading that exact file to a post or reply again is refused.",
+    "status": "live",
+    "surfaces": [
+      "images",
+      "posts"
+    ],
+    "kinds": [
+      "intimate-image",
+      "csea-images"
+    ],
+    "routes": [
+      "POST /api/posts",
+      "POST /api/posts/:id/replies"
+    ],
+    "code": [
+      {
+        "file": "api/attachments.ts",
+        "symbol": "isNciiBlockedHash"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "a file taken down as an intimate image can't be posted again"
+    },
+    "proof": {
+      "file": "api/attachments.ts",
+      "find": "if (await isNciiBlockedHash(forumDb(env), hash)) throw new HttpError(400, \"this image can't be posted here.\");",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-image-type",
+    "claim": "An uploaded picture has to have the basic structure of a JPEG, PNG, WebP or GIF file, from its start to its end marker. Anything after the end is cut off.",
+    "status": "live",
+    "surfaces": [
+      "images"
+    ],
+    "kinds": [
+      "fraud",
+      "other-illegal"
+    ],
+    "routes": [
+      "POST /api/posts"
+    ],
+    "code": [
+      {
+        "file": "api/core/images.ts",
+        "symbol": "inspectImageUpload"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "a file that only starts like an image is refused"
+    },
+    "proof": {
+      "file": "api/core/images.ts",
+      "find": "  if (await detectedMime(bytes) !== mime) return null;\n  const sanitized = sanitizeImage(bytes);\n  if (!sanitized) return null;",
+      "replace": "  const sanitized = { bytes };"
+    }
+  },
+  {
+    "id": "S-image-metadata",
+    "claim": "When someone uploads a photo, its EXIF data is removed before the photo is stored. That's where phones and cameras save the location and camera details.",
+    "status": "live",
+    "surfaces": [
+      "images"
+    ],
+    "kinds": [
+      "privacy",
+      "harassment",
+      "coercive-control",
+      "csea-grooming"
+    ],
+    "routes": [
+      "POST /api/posts",
+      "POST /api/posts/:id/replies",
+      "POST /api/me/avatar",
+      "POST /api/gifs",
+      "POST /api/emoji"
+    ],
+    "code": [
+      {
+        "file": "api/core/images.ts",
+        "symbol": "sanitizeImage"
+      }
+    ],
+    "test": {
+      "file": "tests/upload-safety.test.ts",
+      "name": "worker: inspectImageUpload strips GPS EXIF and reports dimensions"
+    },
+    "proof": {
+      "file": "api/core/images.ts",
+      "find": ": mime === \"image/jpeg\" ? sanitizeJpeg(bytes)",
+      "replace": ": mime === \"image/jpeg\" ? bytes"
+    }
+  },
+  {
+    "id": "S-avatar-approval",
+    "claim": "A member's new profile picture is visible only to them and staff until staff approve it. Pictures from admins and the owner skip the wait.",
+    "status": "live",
+    "surfaces": [
+      "images",
+      "profiles"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-images",
+      "extreme-porn",
+      "intimate-image",
+      "animal-cruelty",
+      "cyberflashing",
+      "c-porn",
+      "c-self-harm",
+      "c-violence",
+      "c-violence-animals"
+    ],
+    "routes": [
+      "GET /api/avatars/:id",
+      "POST /api/me/avatar"
+    ],
+    "code": [
+      {
+        "file": "api/avatars.ts",
+        "symbol": "handleAvatarReadRoute"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "a new profile picture waits for staff before anyone else can see it"
+    },
+    "proof": {
+      "file": "api/avatars.ts",
+      "find": "if (viewer && (viewer.id === userId || isStaff)) {",
+      "replace": "if (true) {"
+    }
+  },
+  {
+    "id": "S-gif-approval",
+    "claim": "A new GIF a member adds to the library is visible only to them and staff until staff approve it. GIFs from admins and the owner skip the wait.",
+    "status": "live",
+    "surfaces": [
+      "images"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-images",
+      "extreme-porn",
+      "intimate-image",
+      "animal-cruelty",
+      "cyberflashing",
+      "c-porn",
+      "c-self-harm",
+      "c-violence",
+      "c-violence-animals"
+    ],
+    "routes": [
+      "POST /api/gifs",
+      "GET /api/gifs/:id"
+    ],
+    "code": [
+      {
+        "file": "api/gifs.ts",
+        "symbol": "handleGifServingRoute"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "a gallery GIF waits for staff before anyone else can open it"
+    },
+    "proof": {
+      "file": "api/gifs.ts",
+      "find": "if (viewer && (viewer.id === Number(row.uploader_id) || isStaff)) {",
+      "replace": "if (true) {"
+    }
+  },
+  {
+    "id": "S-emoji-approval",
+    "claim": "A custom emoji uploaded by a member who isn't staff is visible only to them and staff until staff approve it. Emoji that staff upload go live straight away.",
+    "status": "live",
+    "surfaces": [
+      "images"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-images",
+      "extreme-porn",
+      "intimate-image",
+      "animal-cruelty",
+      "cyberflashing",
+      "c-porn",
+      "c-self-harm",
+      "c-violence",
+      "c-violence-animals"
+    ],
+    "routes": [
+      "POST /api/emoji"
+    ],
+    "code": [
+      {
+        "file": "api/community-emoji.ts",
+        "symbol": "handleCommunityEmojiRoutes"
+      }
+    ],
+    "test": {
+      "file": "tests/community-emoji.test.ts",
+      "name": "a member's upload waits for review and is invisible to everyone else"
+    },
+    "proof": {
+      "file": "api/community-emoji.ts",
+      "find": "const status = autoApprove ? \"approved\" : \"pending\";",
+      "replace": "const status = \"approved\";"
+    }
+  },
+  {
+    "id": "S-css-approval",
+    "claim": "A member's custom profile styling shows to nobody else until staff approve it. Admins' and the owner's own styling goes live straight away.",
+    "status": "live",
+    "surfaces": [
+      "profiles"
+    ],
+    "kinds": [
+      "hate",
+      "harassment",
+      "c-abuse-hate"
+    ],
+    "routes": [
+      "POST /api/me/css",
+      "POST /api/admin/css/:id/approve"
+    ],
+    "code": [
+      {
+        "file": "api/profiles.ts",
+        "symbol": "handleProfileRoutes"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "custom profile CSS shows to nobody until staff approve it"
+    },
+    "proof": {
+      "file": "api/profiles.ts",
+      "find": "\"UPDATE users SET pending_css = ?, pending_css_version = ?, css_status = 'pending' WHERE id = ?\"",
+      "replace": "\"UPDATE users SET approved_css = ?, pending_css_version = ?, css_status = 'approved' WHERE id = ?\""
+    }
+  },
+  {
+    "id": "S-css-sandbox",
+    "claim": "Custom profile styling can't load files from other sites, and its rules only apply while that profile page is open.",
+    "status": "live",
+    "surfaces": [
+      "profiles"
+    ],
+    "kinds": [
+      "privacy",
+      "fraud"
+    ],
+    "routes": [],
+    "code": [
+      {
+        "file": "api/profile-css.ts",
+        "symbol": "scopeProfileCss"
+      }
+    ],
+    "test": {
+      "file": "tests/profile2-css-sandbox.test.ts",
+      "name": "the hostile corpus never escapes the sandbox"
+    },
+    "proof": {
+      "file": "api/profile-css.ts",
+      "find": "const output = sanitizeRuleList(ast).join(\"\\n\");",
+      "replace": "const output = generate(ast);"
+    }
+  },
+  {
+    "id": "S-block-posts",
+    "claim": "While both are signed in, a block hides each member's posts from the other on the forum's normal pages.",
+    "status": "live",
+    "surfaces": [
+      "posts"
+    ],
+    "kinds": [
+      "hate",
+      "harassment",
+      "coercive-control",
+      "c-abuse-hate",
+      "c-bullying",
+      "csea-grooming",
+      "sexual-exploitation"
+    ],
+    "routes": [
+      "POST /api/users/:id/block"
+    ],
+    "code": [
+      {
+        "file": "api/post-detail.ts",
+        "symbol": "canViewDetailRow"
+      },
+      {
+        "file": "api/core/visibility.ts",
+        "symbol": "canViewPost"
+      },
+      {
+        "file": "api/core/blocks.ts",
+        "symbol": "blockPairExists"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "a block hides each side's posts from the other and closes the wall"
+    },
+    "proof": {
+      "file": "api/post-detail.ts",
+      "find": " && !(checksBlocks && isTrue(pair))",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-block-wall",
+    "claim": "After a block, neither member can write on the other's wall.",
+    "status": "live",
+    "surfaces": [
+      "profiles"
+    ],
+    "kinds": [
+      "hate",
+      "harassment",
+      "coercive-control",
+      "c-abuse-hate",
+      "c-bullying",
+      "csea-grooming",
+      "sexual-exploitation"
+    ],
+    "routes": [
+      "POST /api/users/:id/block",
+      "POST /api/users/:id/wall"
+    ],
+    "code": [
+      {
+        "file": "api/wall.ts",
+        "symbol": "handleWallCreateRoute"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "a block hides each side's posts from the other and closes the wall"
+    },
+    "proof": {
+      "file": "api/wall.ts",
+      "find": "if (await blockPairExists(env, session.user.id, ownerId)) {",
+      "replace": "if (false) {"
+    }
+  },
+  {
+    "id": "S-block-mentions",
+    "claim": "After a block, neither member can ping the other with an @mention.",
+    "status": "live",
+    "surfaces": [
+      "posts"
+    ],
+    "kinds": [
+      "hate",
+      "harassment",
+      "coercive-control",
+      "c-abuse-hate",
+      "c-bullying"
+    ],
+    "routes": [
+      "POST /api/posts",
+      "POST /api/posts/:id/replies"
+    ],
+    "code": [
+      {
+        "file": "api/mentions.ts",
+        "symbol": "mentionFanOutStatements"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "a mention across a block writes no notification"
+    },
+    "proof": {
+      "file": "api/mentions.ts",
+      "find": "if (paired) continue;",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-block-follows",
+    "claim": "A block removes the follows between the two members.",
+    "status": "live",
+    "surfaces": [
+      "profiles"
+    ],
+    "kinds": [
+      "hate",
+      "harassment",
+      "coercive-control",
+      "c-abuse-hate",
+      "c-bullying"
+    ],
+    "routes": [
+      "POST /api/users/:id/block"
+    ],
+    "code": [
+      {
+        "file": "api/follows.ts",
+        "symbol": "unfollowPairStatement"
+      }
+    ],
+    "test": {
+      "file": "tests/wave539-folders-follows.test.ts",
+      "name": "F2 block: blocking removes follows in both directions"
+    },
+    "proof": {
+      "file": "api/follows.ts",
+      "find": "\"DELETE FROM user_follows WHERE (follower_id = ? AND followee_id = ?) OR (follower_id = ? AND followee_id = ?)\"",
+      "replace": "\"DELETE FROM user_follows WHERE 0 AND ((follower_id = ? AND followee_id = ?) OR (follower_id = ? AND followee_id = ?))\""
+    }
+  },
+  {
+    "id": "S-follow-lists-private",
+    "claim": "The forum never shows anyone who follows a member. The list of people you follow is only shown to you.",
+    "status": "live",
+    "surfaces": [
+      "profiles"
+    ],
+    "kinds": [
+      "csea-grooming",
+      "sexual-exploitation",
+      "coercive-control",
+      "harassment",
+      "c-bullying",
+      "privacy"
+    ],
+    "routes": [
+      "GET /api/me/following"
+    ],
+    "code": [
+      {
+        "file": "api/follows.ts",
+        "symbol": "handleFollowingList"
+      }
+    ],
+    "test": {
+      "file": "tests/wave539-folders-follows.test.ts",
+      "name": "F2 privacy: the Following list is your own; banned and block-paired followees drop; profiles expose no follow data"
+    },
+    "proof": {
+      "file": "api/follows.ts",
+      "find": "\"WHERE f.follower_id = ? AND NOT \"",
+      "replace": "\"WHERE (f.follower_id = ? OR 1) AND NOT \""
+    }
+  },
+  {
+    "id": "S-thread-mute",
+    "claim": "A member can mute a post, which stops its reply, mention and new-post notifications. Notices from staff still arrive.",
+    "status": "live",
+    "surfaces": [
+      "posts"
+    ],
+    "kinds": [
+      "hate",
+      "harassment",
+      "coercive-control",
+      "c-abuse-hate",
+      "c-bullying",
+      "suicide",
+      "self-harm",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating"
+    ],
+    "routes": [
+      "PUT /api/posts/:id/mute"
+    ],
+    "code": [
+      {
+        "file": "api/thread-mutes.ts",
+        "symbol": "handleThreadMuteRoutes"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "a muted post sends its author no more notifications"
+    },
+    "proof": {
+      "file": "api/notifications.ts",
+      "find": "\"JOIN thread_mutes tm ON tm.user_id = \"",
+      "replace": "\"JOIN thread_mutes tm ON 0 AND tm.user_id = \""
+    }
+  },
+  {
+    "id": "S-link-warning",
+    "claim": "On the forum's pages, clicking an outside link whose name mixes Latin letters with Cyrillic or Greek ones in the same part shows the real address and asks first.",
+    "status": "live",
+    "surfaces": [
+      "posts"
+    ],
+    "kinds": [
+      "fraud",
+      "csea-urls"
+    ],
+    "routes": [],
+    "code": [
+      {
+        "file": "src/client/link-safety.ts",
+        "symbol": "interceptSuspiciousLink"
+      }
+    ],
+    "test": {
+      "file": "tests/batchl-reader-safety.test.ts",
+      "name": "interceptSuspiciousLink: blocks a lookalike external link and shows the real host; lets safe links through"
+    },
+    "proof": {
+      "file": "public/js/link-safety.js",
+      "find": "if (!analysis.suspicious) return false;",
+      "replace": "return false;"
+    }
+  },
+  {
+    "id": "S-link-preview",
+    "claim": "Before fetching a link preview, the forum looks up the site's address and refuses if it's private or internal. It checks again at every redirect.",
+    "status": "live",
+    "surfaces": [
+      "posts"
+    ],
+    "kinds": [
+      "fraud",
+      "privacy"
+    ],
+    "routes": [
+      "GET /api/link-preview"
+    ],
+    "code": [
+      {
+        "file": "api/link-preview.ts",
+        "symbol": "isPublicAddress"
+      }
+    ],
+    "test": {
+      "file": "tests/batchl-link-preview.test.ts",
+      "name": "isPublicAddress: only public unicast passes (the SSRF address corpus)"
+    },
+    "proof": {
+      "file": "api/link-preview.ts",
+      "find": "return ipaddr.process(text).range() === \"unicast\";",
+      "replace": "return true;"
+    }
+  },
+  {
+    "id": "S-count-hiding",
+    "claim": "Visitors in Australia don't see like, dislike or view counts.",
+    "status": "live",
+    "surfaces": [
+      "posts"
+    ],
+    "kinds": [
+      "c-bullying",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [
+      "GET /api/posts"
+    ],
+    "code": [
+      {
+        "file": "api/core/feedback-counts.ts",
+        "symbol": "hidesFeedbackCounts"
+      }
+    ],
+    "test": {
+      "file": "tests/feedback-counts.test.ts",
+      "name": "API: the feed and a post page send no like/dislike/view counts to AU, unchanged elsewhere"
+    },
+    "proof": {
+      "file": "api/core/feedback-counts.ts",
+      "find": "Object.freeze([\"AU\", \"CX\", \"CC\", \"NF\", \"HM\"])",
+      "replace": "Object.freeze([])"
+    }
+  },
+  {
+    "id": "S-hide-profile",
+    "claim": "When the switch is on, a member can hide their profile page, so it shows other people only their name, picture and role. Staff can still see all of it.",
+    "status": "switch-off",
+    "switch": "allow_users_to_hide_profile",
+    "surfaces": [
+      "profiles"
+    ],
+    "kinds": [
+      "privacy",
+      "csea-grooming",
+      "sexual-exploitation",
+      "coercive-control",
+      "harassment"
+    ],
+    "routes": [
+      "PUT /api/me/hide-profile"
+    ],
+    "code": [
+      {
+        "file": "api/core/hidden-profile.ts",
+        "symbol": "HIDE_PROFILE_PATH"
+      }
+    ],
+    "test": {
+      "file": "tests/hide-profile.test.ts",
+      "name": "a hidden profile shows others only name, avatar and role; staff and self see it all"
+    },
+    "proof": {
+      "file": "api/core/hidden-profile.ts",
+      "find": "return Number(row?.hidden) === 1;",
+      "replace": "return false;"
+    }
+  },
+  {
+    "id": "S-tid-guest",
+    "claim": "Anyone, without an account, can ask for an intimate image to be removed. The request gets a 48-hour deadline and the owner is told inside the forum.",
+    "status": "live",
+    "surfaces": [
+      "images",
+      "posts"
+    ],
+    "kinds": [
+      "intimate-image",
+      "csea-images",
+      "c-porn"
+    ],
+    "routes": [
+      "POST /api/take-it-down"
+    ],
+    "code": [
+      {
+        "file": "api/take-it-down.ts",
+        "symbol": "submitRequest"
+      }
+    ],
+    "test": {
+      "file": "tests/take-it-down.test.ts",
+      "name": "a guest can file without an account, the owner is told, and the deadline is 48 hours"
+    },
+    "proof": {
+      "file": "api/take-it-down.ts",
+      "find": "now + TAKE_IT_DOWN_DEADLINE_SECONDS",
+      "replace": "now"
+    }
+  },
+  {
+    "id": "S-tid-owner",
+    "claim": "Only the owner can see take-it-down requests.",
+    "status": "live",
+    "surfaces": [
+      "staff"
+    ],
+    "kinds": [
+      "privacy",
+      "intimate-image"
+    ],
+    "routes": [
+      "GET /api/admin/take-it-down"
+    ],
+    "code": [
+      {
+        "file": "api/take-it-down.ts",
+        "symbol": "listRequests"
+      }
+    ],
+    "test": {
+      "file": "tests/take-it-down.test.ts",
+      "name": "only the owner can see or decide requests and holds"
+    },
+    "proof": {
+      "file": "api/take-it-down.ts",
+      "find": "async function listRequests(request: Request, env: Env): Promise<Response> {\n  await requireAdmin(request, env, false);",
+      "replace": "async function listRequests(request: Request, env: Env): Promise<Response> {"
+    }
+  },
+  {
+    "id": "S-tid-remove",
+    "claim": "When the owner approves a take-it-down request, the posts they pick are hidden. Exact copies of those posts' images are deleted from posts, the GIF library and custom emoji, unless a legal hold means one has to be kept.",
+    "status": "live",
+    "surfaces": [
+      "images",
+      "posts"
+    ],
+    "kinds": [
+      "intimate-image",
+      "csea-images",
+      "c-porn"
+    ],
+    "routes": [
+      "POST /api/admin/take-it-down/:id/remove"
+    ],
+    "code": [
+      {
+        "file": "api/take-it-down.ts",
+        "symbol": "removalStatements"
+      }
+    ],
+    "test": {
+      "file": "tests/take-it-down.test.ts",
+      "name": "removal hides the posts, deletes identical copies elsewhere and blocks the file"
+    },
+    "proof": {
+      "file": "api/take-it-down.ts",
+      "find": "db.prepare(`DELETE FROM attachments WHERE hash IN (${list}) AND ${NOT_HELD_SQL}`).bind(...hashes),",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-tid-cleanup",
+    "claim": "The requester's signature, contact and details are cleared a year after a take-it-down request is decided.",
+    "status": "live",
+    "surfaces": [
+      "staff"
+    ],
+    "kinds": [
+      "privacy"
+    ],
+    "routes": [],
+    "code": [
+      {
+        "file": "api/take-it-down.ts",
+        "symbol": "clearOldTakeItDownContacts"
+      }
+    ],
+    "test": {
+      "file": "tests/take-it-down.test.ts",
+      "name": "signature, contact and details are cleared a year after the decision, not while open"
+    },
+    "proof": {
+      "file": "api/take-it-down.ts",
+      "find": "UPDATE ncii_requests SET signature = NULL, contact = NULL, details = '', personal_cleared_at = ? ",
+      "replace": "UPDATE ncii_requests SET personal_cleared_at = ? "
+    }
+  },
+  {
+    "id": "S-legal-hold-post",
+    "claim": "The owner can put a legal hold on a post, and the database then refuses to delete the post.",
+    "status": "live",
+    "surfaces": [
+      "posts",
+      "staff"
+    ],
+    "kinds": [
+      "csea-images",
+      "csea-grooming",
+      "terrorism",
+      "intimate-image",
+      "other-illegal"
+    ],
+    "routes": [
+      "POST /api/admin/legal-holds"
+    ],
+    "code": [
+      {
+        "file": "migrations/0129_take_it_down.sql",
+        "symbol": "legal_hold_post_delete"
+      }
+    ],
+    "test": {
+      "file": "tests/take-it-down.test.ts",
+      "name": "a legal hold stops post delete, account delete, erase and cascades"
+    },
+    "proof": {
+      "file": "migrations/0129_take_it_down.sql",
+      "find": "BEFORE DELETE ON posts\nWHEN EXISTS (",
+      "replace": "BEFORE DELETE ON posts\nWHEN 0 AND EXISTS ("
+    }
+  },
+  {
+    "id": "S-legal-hold-account",
+    "claim": "The owner can put a legal hold on an account, and the database then refuses to delete the account.",
+    "status": "live",
+    "surfaces": [
+      "signup",
+      "staff"
+    ],
+    "kinds": [
+      "csea-images",
+      "csea-grooming",
+      "terrorism",
+      "intimate-image",
+      "other-illegal"
+    ],
+    "routes": [
+      "POST /api/admin/legal-holds"
+    ],
+    "code": [
+      {
+        "file": "migrations/0129_take_it_down.sql",
+        "symbol": "legal_hold_user_delete"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "a legal hold stops an account from being deleted"
+    },
+    "proof": {
+      "file": "migrations/0129_take_it_down.sql",
+      "find": "BEFORE DELETE ON users\nWHEN EXISTS (",
+      "replace": "BEFORE DELETE ON users\nWHEN 0 AND EXISTS ("
+    }
+  },
+  {
+    "id": "S-legal-hold-image",
+    "claim": "Images attached to a held post, or attached to posts by a held account, can't be deleted.",
+    "status": "live",
+    "surfaces": [
+      "images",
+      "staff"
+    ],
+    "kinds": [
+      "csea-images",
+      "csea-grooming",
+      "terrorism",
+      "intimate-image",
+      "other-illegal"
+    ],
+    "routes": [
+      "POST /api/admin/legal-holds"
+    ],
+    "code": [
+      {
+        "file": "migrations/0129_take_it_down.sql",
+        "symbol": "legal_hold_attachment_delete"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "a legal hold keeps a held account's images"
+    },
+    "proof": {
+      "file": "migrations/0129_take_it_down.sql",
+      "find": "BEFORE DELETE ON attachments\nWHEN EXISTS (",
+      "replace": "BEFORE DELETE ON attachments\nWHEN 0 AND EXISTS ("
+    }
+  },
+  {
+    "id": "S-signed-in-to-post",
+    "claim": "A guest can't post or reply.",
+    "status": "live",
+    "surfaces": [
+      "posts"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [
+      "POST /api/posts",
+      "POST /api/posts/:id/replies"
+    ],
+    "code": [
+      {
+        "file": "api/core/auth.ts",
+        "symbol": "requireUser"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "a guest can't post or reply"
+    },
+    "proof": {
+      "file": "api/core/auth.ts",
+      "find": "const session = await requireCsrf(request, env);\n  if (!hasUser(session)) throw new HttpError(401, \"sign in to do that!\");\n  return session;",
+      "replace": "const session = await requireCsrf(request, env);\n  return { ...session, user: session.user ?? { id: 1, username: \"mia\", role: \"member\" } } as SignedInSession;"
+    }
+  },
+  {
+    "id": "S-rate-limit",
+    "claim": "Posting and replying are rate limited, and a post or reply over the limit is refused.",
+    "status": "live",
+    "surfaces": [
+      "posts",
+      "signup",
+      "dms"
+    ],
+    "kinds": [
+      "csea-urls",
+      "fraud",
+      "proceeds-of-crime",
+      "foreign-interference",
+      "harassment",
+      "c-bullying"
+    ],
+    "routes": [
+      "POST /api/posts",
+      "POST /api/posts/:id/replies"
+    ],
+    "code": [
+      {
+        "file": "api/core/http-base.ts",
+        "symbol": "rateLimit"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "a used-up rate limit refuses the write, and a missing limiter refuses it too"
+    },
+    "proof": {
+      "file": "api/core/http-base.ts",
+      "find": "if (!success) {",
+      "replace": "if (false) {"
+    }
+  },
+  {
+    "id": "S-rate-limit-closed",
+    "claim": "If the rate limiter itself is missing, new posts, replies, sign-ups and sign-ins are refused, not let through.",
+    "status": "live",
+    "surfaces": [
+      "posts",
+      "signup"
+    ],
+    "kinds": [
+      "csea-urls",
+      "fraud",
+      "proceeds-of-crime",
+      "foreign-interference"
+    ],
+    "routes": [
+      "POST /api/posts",
+      "POST /api/posts/:id/replies",
+      "POST /api/auth/register",
+      "POST /api/auth/login"
+    ],
+    "code": [
+      {
+        "file": "api/core/http-base.ts",
+        "symbol": "rateLimit"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "a used-up rate limit refuses the write, and a missing limiter refuses it too"
+    },
+    "proof": {
+      "file": "api/core/http-base.ts",
+      "find": "throw new HttpError(503, \"rate limiting isn't set up for this endpoint.\");",
+      "replace": "return;"
+    }
+  },
+  {
+    "id": "S-csrf-token",
+    "claim": "A post, reply or profile change sent from a browser is refused without that session's own security token.",
+    "status": "live",
+    "surfaces": [
+      "posts",
+      "signup"
+    ],
+    "kinds": [
+      "privacy",
+      "fraud"
+    ],
+    "routes": [
+      "POST /api/posts",
+      "POST /api/posts/:id/replies",
+      "PATCH /api/me"
+    ],
+    "code": [
+      {
+        "file": "api/core/auth.ts",
+        "symbol": "requireCsrf"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "a write without the session's CSRF token is refused"
+    },
+    "proof": {
+      "file": "api/core/auth.ts",
+      "find": "if (!equalConstantTime(supplied, session.csrfToken)) {",
+      "replace": "if (false) {"
+    }
+  },
+  {
+    "id": "S-cross-site",
+    "claim": "Posts, replies, reports and password changes that another website tries to send for a member are refused.",
+    "status": "live",
+    "surfaces": [
+      "posts",
+      "signup"
+    ],
+    "kinds": [
+      "privacy",
+      "fraud"
+    ],
+    "routes": [
+      "POST /api/posts"
+    ],
+    "code": [
+      {
+        "file": "api/core/auth.ts",
+        "symbol": "assertSameOrigin"
+      }
+    ],
+    "test": {
+      "file": "tests/request-hardening.test.ts",
+      "name": "a cross-site write is refused 403 even with a valid origin and CSRF token"
+    },
+    "proof": {
+      "file": "api/core/auth.ts",
+      "find": "if (fetchSite !== null && !ALLOWED_FETCH_SITES.has(fetchSite.trim().toLowerCase())) {",
+      "replace": "if (false) {"
+    }
+  },
+  {
+    "id": "S-session-cookie",
+    "claim": "A session only counts from the cookie the browser locks to this exact site.",
+    "status": "live",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "privacy"
+    ],
+    "routes": [],
+    "code": [
+      {
+        "file": "api/core/auth.ts",
+        "symbol": "readSession"
+      }
+    ],
+    "test": {
+      "file": "tests/session-hardening.test.ts",
+      "name": "a bare wempo_session cookie (no __Host- prefix) is not a session"
+    },
+    "proof": {
+      "file": "api/core/auth.ts",
+      "find": "const token = cookieValue(request, \"__Host-wempo_session\");",
+      "replace": "const token = cookieValue(request, \"__Host-wempo_session\") || cookieValue(request, \"wempo_session\");"
+    }
+  },
+  {
+    "id": "S-session-hash",
+    "claim": "The database keeps only a hash of each session token, so the sessions in a copy of the database can't be used to sign in.",
+    "status": "live",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "privacy"
+    ],
+    "routes": [],
+    "code": [
+      {
+        "file": "api/core/auth.ts",
+        "symbol": "createSession"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "a session token is stored only as a hash"
+    },
+    "proof": {
+      "file": "api/core/auth.ts",
+      "find": "const token = randomToken();\n  const tokenHash = await sha256Hex(token);",
+      "replace": "const token = randomToken();\n  const tokenHash = token;"
+    }
+  },
+  {
+    "id": "S-ip-hash",
+    "claim": "The network address kept for bans is a keyed hash, not the address.",
+    "status": "live",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "privacy"
+    ],
+    "routes": [],
+    "code": [
+      {
+        "file": "api/core/auth.ts",
+        "symbol": "requestIpHash"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "network addresses are kept only as keyed hashes"
+    },
+    "proof": {
+      "file": "api/core/auth.ts",
+      "find": "return hashIpKey(networkKey(rawRequestIp(request)), env);",
+      "replace": "return networkKey(rawRequestIp(request));"
+    }
+  },
+  {
+    "id": "S-totp-replay",
+    "claim": "Once a two-factor code has been used to sign in, it's refused if someone tries it again.",
+    "status": "live",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "privacy"
+    ],
+    "routes": [
+      "POST /api/auth/totp"
+    ],
+    "code": [
+      {
+        "file": "api/twofa.ts",
+        "symbol": "verifyCodeAnswer"
+      }
+    ],
+    "test": {
+      "file": "tests/batchf-totp-upgrade.test.ts",
+      "name": "login: the same TOTP code is refused the second time (replay)"
+    },
+    "proof": {
+      "file": "api/twofa.ts",
+      "find": "\"WHERE excluded.last_step > totp_used_steps.last_step\"",
+      "replace": "\"WHERE 1\""
+    }
+  },
+  {
+    "id": "S-totp-limit",
+    "claim": "Guessing two-factor codes runs into a rate limit.",
+    "status": "live",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "privacy"
+    ],
+    "routes": [
+      "POST /api/auth/totp"
+    ],
+    "code": [
+      {
+        "file": "api/twofa.ts",
+        "symbol": "verifyCodeAnswer"
+      }
+    ],
+    "test": {
+      "file": "tests/batchf-totp-upgrade.test.ts",
+      "name": "the TOTP limiter refuses code guessing with 429"
+    },
+    "proof": {
+      "file": "api/twofa.ts",
+      "find": "await rateLimit(request, env, \"totp\", actor);",
+      "replace": "void actor;"
+    }
+  },
+  {
+    "id": "S-totp-sealed",
+    "claim": "When a member turns on two-factor sign-in, its secret is encrypted before it is stored.",
+    "status": "live",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "privacy"
+    ],
+    "routes": [
+      "POST /api/me/totp/setup"
+    ],
+    "code": [
+      {
+        "file": "api/core/totp-secret-box.ts",
+        "symbol": "sealTotpSecret"
+      }
+    ],
+    "test": {
+      "file": "tests/totp-secret-at-rest.test.ts",
+      "name": "enrollment stores only sealed secrets, and the sealed secret signs in"
+    },
+    "proof": {
+      "file": "api/twofa.ts",
+      "find": ".bind(await sealTotpSecret(env, session.user.id, secret), session.user.id),",
+      "replace": ".bind(secret, session.user.id),"
+    }
+  },
+  {
+    "id": "S-sign-out-others",
+    "claim": "A member can sign out of the forum on all their other devices at once. This also removes their saved passkeys.",
+    "status": "live",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "privacy",
+      "coercive-control"
+    ],
+    "routes": [
+      "POST /api/me/sessions/sign-out-others"
+    ],
+    "code": [
+      {
+        "file": "api/account-security.ts",
+        "symbol": "handleAccountSecurityRoutes"
+      }
+    ],
+    "test": {
+      "file": "tests/wave514-account-security.test.ts",
+      "name": "F2: deletes only the caller's OTHER sessions — this one, another member's and guest rows survive"
+    },
+    "proof": {
+      "file": "api/account-security.ts",
+      "find": "\"DELETE FROM sessions WHERE user_id = ? AND token_hash != ? RETURNING token_hash\"",
+      "replace": "\"DELETE FROM sessions WHERE 0 AND user_id = ? AND token_hash != ? RETURNING token_hash\""
+    }
+  },
+  {
+    "id": "S-reset-sessions",
+    "claim": "A password reset by email signs the account out of the forum on every device.",
+    "status": "live",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "privacy",
+      "coercive-control"
+    ],
+    "routes": [
+      "POST /api/auth/password/reset"
+    ],
+    "code": [
+      {
+        "file": "api/recovery-email.ts",
+        "symbol": "handleResetRoute"
+      }
+    ],
+    "test": {
+      "file": "tests/recovery-email.test.ts",
+      "name": "a reset sets the password, signs out everywhere, keeps 2FA + passkeys, and is single use"
+    },
+    "proof": {
+      "file": "api/recovery-email.ts",
+      "find": "db.prepare(\"DELETE FROM sessions WHERE user_id = ?\").bind(userId),",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-reset-no-oracle",
+    "claim": "The forgotten password form gives the same answer whether or not the account exists.",
+    "status": "live",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "privacy"
+    ],
+    "routes": [
+      "POST /api/auth/password/forgot"
+    ],
+    "code": [
+      {
+        "file": "api/recovery-email.ts",
+        "symbol": "handleForgotRoute"
+      }
+    ],
+    "test": {
+      "file": "tests/recovery-email.test.ts",
+      "name": "forgot answers the same for a match, no match, no email and a junk address"
+    },
+    "proof": {
+      "file": "api/recovery-email.ts",
+      "find": "return json(FORGOT_REPLY, 200, NO_STORE);",
+      "replace": "return json(await forumDb(env).prepare(\"SELECT 1 FROM users WHERE username_key = ?\").bind(identity.toLowerCase()).first() ? {} : FORGOT_REPLY, 200, NO_STORE);"
+    }
+  },
+  {
+    "id": "S-admin-host",
+    "claim": "The admin panel's sign-in ticket is refused to members and guests.",
+    "status": "live",
+    "surfaces": [
+      "staff"
+    ],
+    "kinds": [
+      "privacy"
+    ],
+    "routes": [
+      "GET /admin-handoff/issue"
+    ],
+    "code": [
+      {
+        "file": "api/admin-host.ts",
+        "symbol": "isStaffRow"
+      }
+    ],
+    "test": {
+      "file": "tests/admin-host.test.ts",
+      "name": "members, guests and cross-site trips never get a ticket"
+    },
+    "proof": {
+      "file": "api/admin-host.ts",
+      "find": "return role === \"owner\" || role === \"admin\";",
+      "replace": "return true;"
+    }
+  },
+  {
+    "id": "S-mcp-token",
+    "claim": "AI agents can read public posts, but can't write anything without a token.",
+    "status": "live",
+    "surfaces": [
+      "posts"
+    ],
+    "kinds": [
+      "csea-urls",
+      "fraud",
+      "proceeds-of-crime",
+      "foreign-interference",
+      "harassment"
+    ],
+    "routes": [
+      "POST /mcp"
+    ],
+    "code": [
+      {
+        "file": "api/mcp.ts",
+        "symbol": "callTool"
+      }
+    ],
+    "test": {
+      "file": "tests/mcp.test.ts",
+      "name": "every write tool without a token answers -32001 and inserts nothing"
+    },
+    "proof": {
+      "file": "api/mcp.ts",
+      "find": "if (!hasAgent(ctx)) return rpcError(id, RPC_UNAUTHORIZED, \"Unauthorized\");",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-chat-door",
+    "claim": "Wempo Chat's moderation tools in the admin panel refuse members and guests.",
+    "status": "live",
+    "surfaces": [
+      "staff",
+      "chat"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [],
+    "code": [
+      {
+        "file": "api/wempo-chat-mod.ts",
+        "symbol": "handleWempoChatModRoutes"
+      }
+    ],
+    "test": {
+      "file": "tests/wempo-chat-mod.test.ts",
+      "name": "wempo chat mod: members and guests are refused, nothing reaches chat"
+    },
+    "proof": {
+      "file": "api/wempo-chat-mod.ts",
+      "find": "const session = await requireStaff(request, env, writes);",
+      "replace": "const session = { user: { id: 1, role: \"owner\" } };"
+    }
+  },
+  {
+    "id": "S-export-own",
+    "claim": "A signed-in member can download a copy of their main data: profile, settings, posts, wall posts, messages, bookmarks and blocks. Long lists are cut at a limit, and some things, such as reactions and GIF uploads, aren't included.",
+    "status": "live",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "privacy"
+    ],
+    "routes": [
+      "GET /api/me/export"
+    ],
+    "code": [
+      {
+        "file": "api/export.ts",
+        "symbol": "buildExport"
+      }
+    ],
+    "test": {
+      "file": "tests/wave18.test.ts",
+      "name": "export carries the caller's own sections, own text unmasked"
+    },
+    "proof": {
+      "file": "api/export.ts",
+      "find": "\"WHERE author_id = ? ORDER BY id DESC\", [id], cap),\n  bookmarks",
+      "replace": "\"WHERE author_id = ? AND 0 ORDER BY id DESC\", [id], cap),\n  bookmarks"
+    }
+  },
+  {
+    "id": "S-export-others",
+    "claim": "The download has the member's own posts, messages and settings. It can name people they blocked or messaged, but leaves out other members' messages and replies.",
+    "status": "live",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "privacy"
+    ],
+    "routes": [
+      "GET /api/me/export"
+    ],
+    "code": [
+      {
+        "file": "api/export.ts",
+        "symbol": "buildExport"
+      }
+    ],
+    "test": {
+      "file": "tests/wave18.test.ts",
+      "name": "export never carries another member's data"
+    },
+    "proof": {
+      "file": "api/export.ts",
+      "find": "\"WHERE author_id = ? ORDER BY id DESC\", [id], cap),\n  bookmarks",
+      "replace": "\"WHERE author_id = ? OR 1 ORDER BY id DESC\", [id], cap),\n  bookmarks"
+    }
+  },
+  {
+    "id": "S-account-delete",
+    "claim": "A signed-in member can delete their account, unless a legal hold means it has to be kept. Their profile, posts and messages go, and staff keep a private copy of the deleted posts.",
+    "status": "live",
+    "surfaces": [
+      "signup"
+    ],
+    "kinds": [
+      "privacy"
+    ],
+    "routes": [
+      "POST /api/me/delete"
+    ],
+    "code": [
+      {
+        "file": "api/profiles.ts",
+        "symbol": "accountDeletionStatements"
+      }
+    ],
+    "test": {
+      "file": "tests/wave563-account-deletion.test.ts",
+      "name": "POST /api/me/delete wipes the member from every users-FK table and leaves no orphan"
+    },
+    "proof": {
+      "file": "api/profiles.ts",
+      "find": "db.prepare(\"DELETE FROM users WHERE id = ?\").bind(userId),",
+      "replace": "db.prepare(\"UPDATE users SET bio = bio WHERE id = ?\").bind(userId),"
+    }
+  },
+  {
+    "id": "S-owner-erase",
+    "claim": "The owner can erase a member's or admin's account, along with its posts and the private archive copies of them. An account or post under a legal hold can't be erased until the hold is lifted.",
+    "status": "live",
+    "surfaces": [
+      "signup",
+      "staff"
+    ],
+    "kinds": [
+      "privacy",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [
+      "POST /api/admin/users/:id/erase"
+    ],
+    "code": [
+      {
+        "file": "api/members-admin.ts",
+        "symbol": "handleEraseAccountRoute"
+      }
+    ],
+    "test": {
+      "file": "tests/age-check.test.ts",
+      "name": "owner erase removes the account, its posts AND its private archive rows; others' replies stay archived"
+    },
+    "proof": {
+      "file": "api/members-admin.ts",
+      "find": "db.prepare(\"DELETE FROM post_archive WHERE author_id = ?\").bind(targetId),",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-post-archive",
+    "claim": "When a member deletes a post or their own account, the server keeps a private copy of the post's text. No page or API shows the copies. An erase by the owner, or by a parent for a kid account, removes that member's copies.",
+    "status": "live",
+    "surfaces": [
+      "posts",
+      "staff"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [
+      "DELETE /api/posts/:id",
+      "POST /api/me/delete"
+    ],
+    "code": [
+      {
+        "file": "api/core/archive.ts",
+        "symbol": "archivePostRowsStatement"
+      }
+    ],
+    "test": {
+      "file": "tests/archive-removed.test.ts",
+      "name": "deleting a post still records it in post_archive"
+    },
+    "proof": {
+      "file": "api/core/archive.ts",
+      "find": "\"WHERE (\" + whereSql + \") AND NOT EXISTS (",
+      "replace": "\"WHERE 0 AND (\" + whereSql + \") AND NOT EXISTS ("
+    }
+  },
+  {
+    "id": "S-analytics-optout",
+    "claim": "The visit statistics staff see don't count browsers that send Do Not Track or Global Privacy Control.",
+    "status": "live",
+    "surfaces": [
+      "posts"
+    ],
+    "kinds": [
+      "privacy"
+    ],
+    "routes": [],
+    "code": [
+      {
+        "file": "api/analytics.ts",
+        "symbol": "optedOut"
+      }
+    ],
+    "test": {
+      "file": "tests/wave530-analytics.test.ts",
+      "name": "DNT, Sec-GPC, bots, HEAD, prefetch, API calls and unknown pages are never counted"
+    },
+    "proof": {
+      "file": "api/analytics.ts",
+      "find": "return request.headers.get(\"DNT\") === \"1\" || request.headers.get(\"Sec-GPC\") === \"1\";",
+      "replace": "return false;"
+    }
+  },
+  {
+    "id": "S-analytics-90",
+    "claim": "Each time staff open the visit statistics, a batch of counts older than 90 days is deleted.",
+    "status": "live",
+    "surfaces": [
+      "posts"
+    ],
+    "kinds": [
+      "privacy"
+    ],
+    "routes": [
+      "GET /api/admin/analytics"
+    ],
+    "code": [
+      {
+        "file": "api/analytics.ts",
+        "symbol": "RETENTION_DAYS"
+      }
+    ],
+    "test": {
+      "file": "tests/wave530-analytics.test.ts",
+      "name": "retention: rows older than 90 days are deleted on read, in bounded batches"
+    },
+    "proof": {
+      "file": "api/analytics.ts",
+      "find": "await db.batch(retentionStatements(db, utcDay(RETENTION_DAYS)));",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-chat-shut",
+    "claim": "The forum's own chatroom and direct messages stay shut unless the server's LEGACY_FORUM_CHAT setting is on, whatever the owner's switch says.",
+    "status": "live",
+    "surfaces": [
+      "chat",
+      "dms"
+    ],
+    "kinds": [
+      "csea-grooming",
+      "sexual-exploitation",
+      "coercive-control",
+      "harassment",
+      "cyberflashing",
+      "c-bullying",
+      "c-abuse-hate"
+    ],
+    "routes": [],
+    "code": [
+      {
+        "file": "api/core/modules.ts",
+        "symbol": "MODULES"
+      }
+    ],
+    "test": {
+      "file": "tests/online-safety-safeguards.test.ts",
+      "name": "the forum's own chatroom and DMs stay shut, whatever the owner's switch says"
+    },
+    "proof": {
+      "file": "api/core/modules.ts",
+      "find": "envAllows: (env) => String(Reflect.get(env, \"LEGACY_FORUM_CHAT\") ?? \"\") === MODULE_ON,",
+      "replace": "envAllows: () => true,"
+    }
+  },
+  {
+    "id": "S-dm-block",
+    "claim": "After a block, neither member can start a one-to-one forum conversation with the other, or send in one they already had.",
+    "status": "switch-off",
+    "switch": "chat",
+    "surfaces": [
+      "dms"
+    ],
+    "kinds": [
+      "csea-grooming",
+      "sexual-exploitation",
+      "coercive-control",
+      "harassment",
+      "cyberflashing",
+      "c-bullying",
+      "c-abuse-hate"
+    ],
+    "routes": [
+      "POST /api/dm/threads",
+      "POST /api/dm/threads/:id",
+      "POST /api/dm/threads/:id/images"
+    ],
+    "code": [
+      {
+        "file": "api/chat.ts",
+        "symbol": "handleThreadOpenRoute"
+      }
+    ],
+    "test": {
+      "file": "tests/chat.test.ts",
+      "name": "a block pair answers 403 in both directions"
+    },
+    "proof": {
+      "file": "api/chat.ts",
+      "find": "if (await blockPairExists(env, viewerId, targetId)) {",
+      "replace": "if (false) {"
+    }
+  },
+  {
+    "id": "S-dm-participants",
+    "claim": "Only the two members in a one-to-one forum conversation can write in it. If AI helpers are on, one can also reply there when a member tags it.",
+    "status": "switch-off",
+    "switch": "chat",
+    "surfaces": [
+      "dms"
+    ],
+    "kinds": [
+      "csea-grooming",
+      "sexual-exploitation",
+      "coercive-control",
+      "harassment",
+      "cyberflashing",
+      "c-bullying",
+      "c-abuse-hate",
+      "privacy"
+    ],
+    "routes": [
+      "POST /api/dm/threads/:id",
+      "POST /api/dm/threads/:id/images"
+    ],
+    "code": [
+      {
+        "file": "api/chat.ts",
+        "symbol": "threadParticipant"
+      }
+    ],
+    "test": {
+      "file": "tests/chat.test.ts",
+      "name": "DM send by a non-participant answers 403 and writes nothing"
+    },
+    "proof": {
+      "file": "api/chat.ts",
+      "find": "if (!threadParticipant(row, viewerId)) {\n    throw new HttpError(403, \"that conversation isn't available.\");\n  }\n  await assertCanPublish(env, viewerId);",
+      "replace": "await assertCanPublish(env, viewerId);"
+    }
+  },
+  {
+    "id": "S-dm-banned",
+    "claim": "While a member is banned, people reading a forum conversation don't see that member's messages. Staff can still see one-to-one messages in the admin panel.",
+    "status": "switch-off",
+    "switch": "chat",
+    "surfaces": [
+      "dms"
+    ],
+    "kinds": [
+      "csea-grooming",
+      "sexual-exploitation",
+      "coercive-control",
+      "harassment",
+      "cyberflashing",
+      "c-bullying",
+      "c-abuse-hate"
+    ],
+    "routes": [
+      "GET /api/dm/threads/:id"
+    ],
+    "code": [
+      {
+        "file": "api/chat.ts",
+        "symbol": "handleThreadReadRoute"
+      }
+    ],
+    "test": {
+      "file": "tests/chat.test.ts",
+      "name": "DM read hides messages by an actively-banned author"
+    },
+    "proof": {
+      "file": "api/chat.ts",
+      "find": "\"WHERE m.thread_id = ? AND \" + DM_VISIBLE_MESSAGE_SQL;",
+      "replace": "\"WHERE m.thread_id = ? AND (1 OR \" + DM_VISIBLE_MESSAGE_SQL + \")\";"
+    }
+  },
+  {
+    "id": "S-dm-report",
+    "claim": "Either person in a one-to-one forum conversation can report it to staff, unless they're banned. Nobody outside the conversation can use that report button.",
+    "status": "switch-off",
+    "switch": "chat",
+    "surfaces": [
+      "dms"
+    ],
+    "kinds": [
+      "csea-grooming",
+      "sexual-exploitation",
+      "coercive-control",
+      "harassment",
+      "cyberflashing",
+      "c-bullying",
+      "c-abuse-hate"
+    ],
+    "routes": [
+      "POST /api/dm/threads/:id/reports"
+    ],
+    "code": [
+      {
+        "file": "api/dm-reports.ts",
+        "symbol": "handleReportCreate"
+      }
+    ],
+    "test": {
+      "file": "tests/wave518-automod.test.ts",
+      "name": "DM report: participants only, no duplicate open report, needs CSRF"
+    },
+    "proof": {
+      "file": "api/dm-reports.ts",
+      "find": "if (!thread || (Number(thread.user_a) !== viewerId && Number(thread.user_b) !== viewerId)) {",
+      "replace": "if (!thread) {"
+    }
+  },
+  {
+    "id": "S-dm-image-private",
+    "claim": "Only the people in a forum conversation can open its images.",
+    "status": "switch-off",
+    "switch": "chat",
+    "surfaces": [
+      "dms",
+      "images"
+    ],
+    "kinds": [
+      "csea-grooming",
+      "sexual-exploitation",
+      "coercive-control",
+      "harassment",
+      "cyberflashing",
+      "c-bullying",
+      "c-abuse-hate",
+      "privacy",
+      "csea-images"
+    ],
+    "routes": [
+      "GET /api/dm/images/:id"
+    ],
+    "code": [
+      {
+        "file": "api/dm-images.ts",
+        "symbol": "handleImageServeRoute"
+      }
+    ],
+    "test": {
+      "file": "tests/dm-images.test.ts",
+      "name": "outsiders, guests, and unknown ids cannot fetch a DM image (IDOR)"
+    },
+    "proof": {
+      "file": "api/dm-images.ts",
+      "find": "\"AND (t.user_a = ? OR t.user_b = ?)",
+      "replace": "\"AND (1 OR t.user_a = ? OR t.user_b = ?)"
+    }
+  },
+  {
+    "id": "S-dm-image-revoked",
+    "claim": "If staff take down an approved image from a post, that exact file can't be sent as a forum message image unless staff approve it again.",
+    "status": "switch-off",
+    "switch": "chat",
+    "surfaces": [
+      "dms",
+      "images"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-images",
+      "extreme-porn",
+      "intimate-image",
+      "animal-cruelty",
+      "cyberflashing",
+      "c-porn",
+      "c-self-harm",
+      "c-violence",
+      "c-violence-animals"
+    ],
+    "routes": [
+      "POST /api/dm/threads/:id/images",
+      "POST /api/dm/groups/:id/images"
+    ],
+    "code": [
+      {
+        "file": "api/dm-images.ts",
+        "symbol": "handleThreadImageRoute"
+      }
+    ],
+    "test": {
+      "file": "tests/dm-images.test.ts",
+      "name": "upload refusals: outsider, guest, non-image bytes, oversize, revoked hash"
+    },
+    "proof": {
+      "file": "api/dm-images.ts",
+      "find": "if (revoked) throw new HttpError(400, \"that image can't be sent.\");",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-dm-group-block",
+    "claim": "A forum group conversation can't be made with two members who blocked each other.",
+    "status": "switch-off",
+    "switch": "chat",
+    "surfaces": [
+      "dms"
+    ],
+    "kinds": [
+      "csea-grooming",
+      "sexual-exploitation",
+      "coercive-control",
+      "harassment",
+      "cyberflashing",
+      "c-bullying",
+      "c-abuse-hate"
+    ],
+    "routes": [
+      "POST /api/dm/groups",
+      "POST /api/dm/groups/:id/members"
+    ],
+    "code": [
+      {
+        "file": "api/dm-groups.ts",
+        "symbol": "handleGroupCreateRoute"
+      }
+    ],
+    "test": {
+      "file": "tests/dm-groups.test.ts",
+      "name": "create refuses a block pair between the creator and an invitee, or between invitees"
+    },
+    "proof": {
+      "file": "api/dm-groups.ts",
+      "find": "if (await anyBlockPair(forumDb(env), memberIds)) {",
+      "replace": "if (false) {"
+    }
+  },
+  {
+    "id": "S-dm-group-cap",
+    "claim": "A forum group conversation has a member limit.",
+    "status": "switch-off",
+    "switch": "chat",
+    "surfaces": [
+      "dms"
+    ],
+    "kinds": [
+      "csea-grooming",
+      "sexual-exploitation",
+      "coercive-control",
+      "harassment",
+      "cyberflashing",
+      "c-bullying",
+      "c-abuse-hate"
+    ],
+    "routes": [
+      "POST /api/dm/groups",
+      "POST /api/dm/groups/:id/members"
+    ],
+    "code": [
+      {
+        "file": "api/dm-groups.ts",
+        "symbol": "handleGroupCreateRoute"
+      }
+    ],
+    "test": {
+      "file": "tests/dm-groups.test.ts",
+      "name": "create refusals: empty, self-only, unknown, banned, over-long name, over the cap"
+    },
+    "proof": {
+      "file": "api/dm-groups.ts",
+      "find": "if (invitees.size > DM_GROUP_MAX_MEMBERS - 1) throw inviteRangeError();",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-dm-group-leave",
+    "claim": "A signed-in member can leave any forum group conversation they're in.",
+    "status": "switch-off",
+    "switch": "chat",
+    "surfaces": [
+      "dms"
+    ],
+    "kinds": [
+      "csea-grooming",
+      "sexual-exploitation",
+      "coercive-control",
+      "harassment",
+      "cyberflashing",
+      "c-bullying",
+      "c-abuse-hate"
+    ],
+    "routes": [
+      "POST /api/dm/groups/:id/leave"
+    ],
+    "code": [
+      {
+        "file": "api/dm-groups.ts",
+        "symbol": "handleGroupLeaveRoute"
+      }
+    ],
+    "test": {
+      "file": "tests/dm-groups.test.ts",
+      "name": "leave: anyone can leave; the last member out deletes the group"
+    },
+    "proof": {
+      "file": "api/dm-groups.ts",
+      "find": "\"DELETE FROM dm_group_members WHERE group_id = ? AND user_id = ?\")\n      .bind(groupId, session.user.id),",
+      "replace": "\"DELETE FROM dm_group_members WHERE 0 AND group_id = ? AND user_id = ?\")\n      .bind(groupId, session.user.id),"
+    }
+  },
+  {
+    "id": "S-presence-private",
+    "claim": "The forum chat's online list leaves out members who chose to be invisible.",
+    "status": "switch-off",
+    "switch": "chat",
+    "surfaces": [
+      "chat"
+    ],
+    "kinds": [
+      "privacy",
+      "harassment",
+      "coercive-control"
+    ],
+    "routes": [
+      "GET /api/presence",
+      "POST /api/presence",
+      "GET /api/chat"
+    ],
+    "code": [
+      {
+        "file": "api/chat.ts",
+        "symbol": "handlePresenceReadRoute"
+      }
+    ],
+    "test": {
+      "file": "tests/chat.test.ts",
+      "name": "presence GET lists fresh visible members only, never invisible or stale, never last_seen"
+    },
+    "proof": {
+      "file": "api/chat.ts",
+      "find": "\"WHERE p.invisible = 0 AND \" + onlineSql(\"p\", \">=\", live)",
+      "replace": "\"WHERE \" + onlineSql(\"p\", \">=\", live)"
+    }
+  },
+  {
+    "id": "S-illegal-guest",
+    "claim": "Anyone, without an account, can report illegal content of any kind. They get a private code to follow the report with.",
+    "status": "live",
+    "surfaces": [
+      "posts",
+      "images",
+      "profiles"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal"
+    ],
+    "routes": [
+      "POST /api/illegal-reports"
+    ],
+    "code": [
+      {
+        "file": "api/illegal-reports.ts",
+        "symbol": "submitNotice"
+      }
+    ],
+    "test": {
+      "file": "tests/illegal-reports.test.ts",
+      "name": "a guest can file an illegal-content report without an account"
+    },
+    "proof": {
+      "file": "api/illegal-reports.ts",
+      "find": "if (path === \"/api/illegal-reports\") return only(\"POST\", () => submitNotice(request, env));",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-illegal-anonymous",
+    "claim": "A report about child sexual abuse never needs a name or an email address.",
+    "status": "live",
+    "surfaces": [
+      "posts",
+      "images",
+      "profiles"
+    ],
+    "kinds": [
+      "csea-images",
+      "csea-urls",
+      "csea-grooming"
+    ],
+    "routes": [
+      "POST /api/illegal-reports"
+    ],
+    "code": [
+      {
+        "file": "api/illegal-reports.ts",
+        "symbol": "cleanIllegalNotice"
+      }
+    ],
+    "test": {
+      "file": "tests/illegal-reports.test.ts",
+      "name": "a report about child sexual abuse never needs a name or email"
+    },
+    "proof": {
+      "file": "api/illegal-reports.ts",
+      "find": "if (typedEmail && !email) throw",
+      "replace": "if (!email) throw"
+    }
+  },
+  {
+    "id": "S-illegal-page",
+    "claim": "The report page tells people not to copy or send child sexual abuse material and links the official hotlines.",
+    "status": "live",
+    "surfaces": [
+      "posts",
+      "images",
+      "profiles"
+    ],
+    "kinds": [
+      "csea-images",
+      "csea-urls"
+    ],
+    "routes": [
+      "GET /api/illegal-reports/page"
+    ],
+    "code": [
+      {
+        "file": "api/core/illegal-report-notice.ts",
+        "symbol": "illegalReportMarkdown"
+      }
+    ],
+    "test": {
+      "file": "tests/illegal-reports.test.ts",
+      "name": "the page says not to send the material and links the hotlines, and says what's kept"
+    },
+    "proof": {
+      "file": "api/core/illegal-report-notice.ts",
+      "find": "**don't copy, save, share or send** the picture",
+      "replace": "please send us the picture"
+    }
+  },
+  {
+    "id": "S-illegal-urgent-first",
+    "claim": "In the staff queue, open reports marked as child sexual abuse come first, then terrorism, then the rest. Within each group the oldest come first.",
+    "status": "live",
+    "surfaces": [
+      "staff"
+    ],
+    "kinds": [
+      "csea-images",
+      "csea-urls",
+      "csea-grooming",
+      "terrorism"
+    ],
+    "routes": [
+      "GET /api/admin/illegal-reports"
+    ],
+    "code": [
+      {
+        "file": "api/illegal-reports.ts",
+        "symbol": "listNotices"
+      }
+    ],
+    "test": {
+      "file": "tests/illegal-reports.test.ts",
+      "name": "the staff queue puts child sexual abuse and terrorism first, then the oldest"
+    },
+    "proof": {
+      "file": "api/illegal-reports.ts",
+      "find": "ORDER BY (n.kind IN ('csea', 'terrorism')) DESC, ",
+      "replace": "ORDER BY "
+    }
+  },
+  {
+    "id": "S-illegal-staff-only",
+    "claim": "Guests and members can't read or decide these reports.",
+    "status": "live",
+    "surfaces": [
+      "staff"
+    ],
+    "kinds": [
+      "privacy"
+    ],
+    "routes": [
+      "GET /api/admin/illegal-reports"
+    ],
+    "code": [
+      {
+        "file": "api/illegal-reports.ts",
+        "symbol": "listNotices"
+      }
+    ],
+    "test": {
+      "file": "tests/illegal-reports.test.ts",
+      "name": "guests and members can't see or decide illegal-content reports"
+    },
+    "proof": {
+      "file": "api/illegal-reports.ts",
+      "find": "await requireStaff(request, env, false);",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-illegal-hide",
+    "claim": "When staff act on a report, the posts they choose are hidden with a staff hold, so nothing automatic brings them back.",
+    "status": "live",
+    "surfaces": [
+      "posts",
+      "staff"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal"
+    ],
+    "routes": [
+      "POST /api/admin/illegal-reports/:id/action"
+    ],
+    "code": [
+      {
+        "file": "api/illegal-reports.ts",
+        "symbol": "hideNoticePostsStatements"
+      }
+    ],
+    "test": {
+      "file": "tests/illegal-reports.test.ts",
+      "name": "action hides the named post with a staff hold and can't run twice"
+    },
+    "proof": {
+      "file": "api/illegal-reports.ts",
+      "find": "UPDATE posts SET visibility = 'hidden' WHERE id IN (${list})",
+      "replace": "UPDATE posts SET visibility = visibility WHERE id IN (${list})"
+    }
+  },
+  {
+    "id": "S-illegal-outcome",
+    "claim": "With the code, the person who reported can see whether action was taken and when. They can also read the reason, if staff gave one, for a year after the decision.",
+    "status": "live",
+    "surfaces": [
+      "posts"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal"
+    ],
+    "routes": [
+      "POST /api/illegal-reports/status"
+    ],
+    "code": [
+      {
+        "file": "api/illegal-reports.ts",
+        "symbol": "readStatus"
+      }
+    ],
+    "test": {
+      "file": "tests/illegal-reports.test.ts",
+      "name": "the reference code shows open, action taken or no action with the date and reason"
+    },
+    "proof": {
+      "file": "api/illegal-reports.ts",
+      "find": "reason: decided ? row.decision_note : \"\",",
+      "replace": "reason: \"\","
+    }
+  },
+  {
+    "id": "S-illegal-second-look",
+    "claim": "If the answer was no, the person can ask for a second look once, within a year of the decision. The report goes back in the queue.",
+    "status": "live",
+    "surfaces": [
+      "posts",
+      "staff"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal"
+    ],
+    "routes": [
+      "POST /api/illegal-reports/complaint"
+    ],
+    "code": [
+      {
+        "file": "api/illegal-reports.ts",
+        "symbol": "submitComplaint"
+      }
+    ],
+    "test": {
+      "file": "tests/illegal-reports.test.ts",
+      "name": "a complaint with the code reopens a no-action report once"
+    },
+    "proof": {
+      "file": "api/illegal-reports.ts",
+      "find": "UPDATE illegal_notices SET status = 'open', complaint = ?",
+      "replace": "UPDATE illegal_notices SET status = status, complaint = ?"
+    }
+  },
+  {
+    "id": "S-illegal-author-told",
+    "claim": "When acting on such a report hides a post, its author gets a notice. The notice doesn't say who reported it.",
+    "status": "live",
+    "surfaces": [
+      "posts"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "privacy"
+    ],
+    "routes": [
+      "POST /api/admin/illegal-reports/:id/action"
+    ],
+    "code": [
+      {
+        "file": "api/illegal-reports.ts",
+        "symbol": "hideNoticePostsStatements"
+      }
+    ],
+    "test": {
+      "file": "tests/illegal-reports.test.ts",
+      "name": "a removed post's author is told once, without who reported it; a report alone or a dismissal tells them nothing"
+    },
+    "proof": {
+      "file": "api/illegal-reports.ts",
+      "find": "AND p.visibility <> 'hidden' AND p.author_id IS NOT NULL",
+      "replace": "AND 1 = 0"
+    }
+  },
+  {
+    "id": "S-illegal-mail",
+    "claim": "If the person gave an email address and the forum's email is working, we send a receipt, up to a daily limit, and later the decision.",
+    "status": "live",
+    "surfaces": [
+      "posts"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal"
+    ],
+    "routes": [
+      "POST /api/illegal-reports",
+      "POST /api/admin/illegal-reports/:id/action",
+      "POST /api/admin/illegal-reports/:id/dismiss"
+    ],
+    "code": [
+      {
+        "file": "api/illegal-report-mail.ts",
+        "symbol": "mailReceipt"
+      }
+    ],
+    "test": {
+      "file": "tests/illegal-reports.test.ts",
+      "name": "with an email: a receipt goes out at once, then the decision and how to challenge it"
+    },
+    "proof": {
+      "file": "api/illegal-reports.ts",
+      "find": "if (clean.email) await mailReceipt(request, env, clean.email);",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-illegal-rate-limit",
+    "claim": "There's a limit on how fast illegal-content reports can be sent from one internet address.",
+    "status": "live",
+    "surfaces": [
+      "staff"
+    ],
+    "kinds": [
+      "other-illegal"
+    ],
+    "routes": [
+      "POST /api/illegal-reports"
+    ],
+    "code": [
+      {
+        "file": "api/illegal-reports.ts",
+        "symbol": "submitNotice"
+      }
+    ],
+    "test": {
+      "file": "tests/illegal-reports.test.ts",
+      "name": "reports are rate limited"
+    },
+    "proof": {
+      "file": "api/illegal-reports.ts",
+      "find": "await rateLimit(request, env, \"report\");\n  const clean",
+      "replace": "const clean"
+    }
+  },
+  {
+    "id": "S-illegal-code-hash",
+    "claim": "The forum's database keeps only a scrambled version of the report's code, and the code is never put in a web address.",
+    "status": "live",
+    "surfaces": [
+      "posts"
+    ],
+    "kinds": [
+      "privacy"
+    ],
+    "routes": [
+      "POST /api/illegal-reports"
+    ],
+    "code": [
+      {
+        "file": "api/illegal-reports.ts",
+        "symbol": "submitNotice"
+      }
+    ],
+    "test": {
+      "file": "tests/illegal-reports.test.ts",
+      "name": "only the hash of the reference code is stored"
+    },
+    "proof": {
+      "file": "api/illegal-reports.ts",
+      "find": ".bind(refHash, clean.kind",
+      "replace": ".bind(ref, clean.kind"
+    }
+  },
+  {
+    "id": "S-illegal-retention",
+    "claim": "The reporter's name, email and words are deleted a year after the last decision.",
+    "status": "live",
+    "surfaces": [
+      "posts"
+    ],
+    "kinds": [
+      "privacy"
+    ],
+    "routes": [],
+    "code": [
+      {
+        "file": "api/illegal-reports.ts",
+        "symbol": "clearOldIllegalNotices"
+      }
+    ],
+    "test": {
+      "file": "tests/illegal-reports.test.ts",
+      "name": "contact details and free text are cleared a year after the decision, not while open"
+    },
+    "proof": {
+      "file": "api/illegal-reports.ts",
+      "find": ".bind(now, now - NOTICE_RETENTION_SECONDS)",
+      "replace": ".bind(now, 0)"
+    }
+  },
+  {
+    "id": "S-reasons-every-decision",
+    "claim": "A test scans the server code for the usual database changes that hide, remove or restrict, and fails if one isn't on one list. Each entry either saves a statement of reasons or says why it doesn't.",
+    "status": "live",
+    "surfaces": [
+      "posts",
+      "profiles",
+      "images",
+      "staff"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [
+      "GET /api/me/statements"
+    ],
+    "code": [
+      {
+        "file": "api/core/statements.ts",
+        "symbol": "STATEMENT_SOURCES"
+      }
+    ],
+    "test": {
+      "file": "tests/statements-sweep.test.ts",
+      "name": "statements sweep: every restricting write in api/ is on the decision map"
+    },
+    "proof": {
+      "file": "api/bookmarks.ts",
+      "find": "async function handleBookmarkToggleRoute(request: Request, env: Env, url: URL, path: string, method: string) {\n",
+      "replace": "async function handleBookmarkToggleRoute(request: Request, env: Env, url: URL, path: string, method: string) {\n  await forumDb(env).prepare(\"UPDATE posts SET visibility = 'hidden' WHERE id = ?\").bind(0).run();\n"
+    }
+  },
+  {
+    "id": "S-reasons-hide",
+    "claim": "When staff hide someone else's post after a report, a statement of reasons is saved for its author.",
+    "status": "live",
+    "surfaces": [
+      "posts"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "c-porn",
+      "c-suicide",
+      "c-self-harm",
+      "c-eating",
+      "c-abuse-hate",
+      "c-bullying",
+      "c-violence",
+      "c-violence-animals",
+      "c-stunts",
+      "c-substances",
+      "c-body-stigma",
+      "c-depression"
+    ],
+    "routes": [
+      "POST /api/admin/reports/:id/resolve",
+      "GET /api/me/statements"
+    ],
+    "code": [
+      {
+        "file": "api/core/statements.ts",
+        "symbol": "postStatements"
+      }
+    ],
+    "test": {
+      "file": "tests/statements.test.ts",
+      "name": "statement of reasons: report_hide"
+    },
+    "proof": {
+      "file": "api/reports.ts",
+      "find": "postStatements(db, \"report_hide\", [postId]",
+      "replace": "postStatements(db, \"report_hide\", []"
+    }
+  },
+  {
+    "id": "S-reasons-illegal",
+    "claim": "When staff hide a post after a report sent through the illegal-content page, a statement of reasons is saved for its author. It never copies what the reporter wrote.",
+    "status": "live",
+    "surfaces": [
+      "posts"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal",
+      "privacy"
+    ],
+    "routes": [
+      "POST /api/illegal-reports",
+      "POST /api/admin/illegal-reports/:id/action",
+      "GET /api/me/statements"
+    ],
+    "code": [
+      {
+        "file": "api/illegal-reports.ts",
+        "symbol": "hideNoticePostsStatements"
+      }
+    ],
+    "test": {
+      "file": "tests/statements.test.ts",
+      "name": "statement of reasons: illegal_notice"
+    },
+    "proof": {
+      "file": "api/illegal-reports.ts",
+      "find": "postStatements(db, \"illegal_notice\", postIds",
+      "replace": "postStatements(db, \"illegal_notice\", []"
+    }
+  },
+  {
+    "id": "S-reasons-ban",
+    "claim": "When staff ban a member, a statement of reasons is saved for them.",
+    "status": "live",
+    "surfaces": [
+      "profiles"
+    ],
+    "kinds": [
+      "terrorism",
+      "csea-grooming",
+      "csea-images",
+      "csea-urls",
+      "hate",
+      "harassment",
+      "coercive-control",
+      "intimate-image",
+      "extreme-porn",
+      "sexual-exploitation",
+      "trafficking",
+      "immigration",
+      "fraud",
+      "proceeds-of-crime",
+      "drugs",
+      "firearms",
+      "suicide",
+      "self-harm",
+      "foreign-interference",
+      "animal-cruelty",
+      "cyberflashing",
+      "other-illegal"
+    ],
+    "routes": [
+      "POST /api/admin/users/:id/bans",
+      "GET /api/me/statements"
+    ],
+    "code": [
+      {
+        "file": "api/core/statements.ts",
+        "symbol": "memberStatement"
+      }
+    ],
+    "test": {
+      "file": "tests/statements.test.ts",
+      "name": "statement of reasons: ban"
+    },
+    "proof": {
+      "file": "api/bans.ts",
+      "find": "\"ban\", { userId: targetId",
+      "replace": "\"ban\", { userId: -1"
+    }
+  },
+  {
+    "id": "S-reasons-image",
+    "claim": "When staff turn down an image someone else attached to a post, a statement of reasons is saved for the person who uploaded it.",
+    "status": "live",
+    "surfaces": [
+      "images"
+    ],
+    "kinds": [
+      "csea-images",
+      "extreme-porn",
+      "intimate-image",
+      "c-porn",
+      "c-violence"
+    ],
+    "routes": [
+      "POST /api/admin/attachments/:id/reject",
+      "GET /api/me/statements"
+    ],
+    "code": [
+      {
+        "file": "api/core/statements.ts",
+        "symbol": "rowStatements"
+      }
+    ],
+    "test": {
+      "file": "tests/statements.test.ts",
+      "name": "statement of reasons: image_reject"
+    },
+    "proof": {
+      "file": "api/attachments.ts",
+      "find": "\"image_reject\", \"attachments\", \"id\", [String(attachmentId)]",
+      "replace": "\"image_reject\", \"attachments\", \"id\", []"
+    }
+  },
+  {
+    "id": "S-reasons-own-only",
+    "claim": "A signed-in member can read their own statements. The forum leaves out which staff member decided.",
+    "status": "live",
+    "surfaces": [
+      "profiles"
+    ],
+    "kinds": [
+      "privacy"
+    ],
+    "routes": [
+      "GET /api/me/statements"
+    ],
+    "code": [
+      {
+        "file": "api/statements.ts",
+        "symbol": "shapeStatement"
+      }
+    ],
+    "test": {
+      "file": "tests/statements.test.ts",
+      "name": "statements: the member reads their own, newest first, without who decided"
+    },
+    "proof": {
+      "file": "api/statements.ts",
+      "find": "facts: row.facts,",
+      "replace": "facts: row.facts, decidedBy: 1, source: row.source ?? 1,"
+    }
+  },
+  {
+    "id": "S-reasons-staff-view",
+    "claim": "Admins can filter the statements by member and kind. Members can't open that list.",
+    "status": "live",
+    "surfaces": [
+      "staff"
+    ],
+    "kinds": [
+      "privacy"
+    ],
+    "routes": [
+      "GET /api/admin/statements"
+    ],
+    "code": [
+      {
+        "file": "api/statements.ts",
+        "symbol": "listForStaff"
+      }
+    ],
+    "test": {
+      "file": "tests/statements.test.ts",
+      "name": "statements: admins filter by member and kind and see who decided; members get 403"
+    },
+    "proof": {
+      "file": "api/statements.ts",
+      "find": "await requireStaff(request, env, false);",
+      "replace": ""
+    }
+  },
+  {
+    "id": "S-reasons-retention",
+    "claim": "Statements are deleted six months after the restriction ends, and after three years at most.",
+    "status": "live",
+    "surfaces": [
+      "profiles"
+    ],
+    "kinds": [
+      "privacy"
+    ],
+    "routes": [],
+    "code": [
+      {
+        "file": "api/statements.ts",
+        "symbol": "pruneStatements"
+      }
+    ],
+    "test": {
+      "file": "tests/statements.test.ts",
+      "name": "statements: cleaned up 6 months after the restriction ends and 3 years at most"
+    },
+    "proof": {
+      "file": "api/statements.ts",
+      "find": "now - KEEP_AT_MOST_SECONDS, PRUNE_BATCH",
+      "replace": "0, PRUNE_BATCH"
+    }
+  }
+]

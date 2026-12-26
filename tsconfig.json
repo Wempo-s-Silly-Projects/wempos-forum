@@ -26,7 +26,7 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["worker-configuration.d.ts", "*.ts", "api/**/*.ts", "tests/**/*.ts", "scripts/**/*.ts"],
+  "include": ["worker-configuration.d.ts", "*.ts", "api/**/*.ts", "tests/**/*.ts", "scripts/**/*.ts", "deploy/**/*.ts"],
   // Browser modules the Worker imports are typed by the client project.
   "references": [{ "path": "./tsconfig.client.json" }],
   "exclude": ["node_modules", "public/js/vendor", "anubis/build"]

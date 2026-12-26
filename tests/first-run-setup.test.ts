@@ -132,3 +132,10 @@ test("every page says which language the owner picked, even on a members-only fo
 test("the language setting offers exactly the forum's languages", async () => {
   assert.deepEqual(settingByKey("default_locale")?.choices, ["", ...LOCALES.map((locale) => locale.code)]);
 });
+
+test("the setup page learns whether this copy runs on its own server", async () => {
+  for (const [flag, expected] of [[undefined, false], ["true", true]] as const) {
+    const env = makeEnv({ CAPTCHA: "off", SETUP_SECRET: CODE, SELF_HOSTED: flag });
+    assert.equal((await (await call(env, "/api/setup/status")).json<{ selfHosted: boolean }>()).selfHosted, expected);
+  }
+});
