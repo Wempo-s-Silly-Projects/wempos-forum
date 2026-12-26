@@ -23,12 +23,11 @@
 # account, no Docker, nothing to sign up for.
 #
 #   curl -fsSLO https://raw.githubusercontent.com/Wempo-s-Silly-Projects/wempos-forum/development/deploy/install.sh
-#   sudo bash install.sh                          # try it: http://<this computer>/
+#   sudo bash install.sh                          # try it: https://<this computer>/
 #   sudo bash install.sh --domain forum.example   # real site with HTTPS
 #
 # Options:
 #   --domain NAME     your site's domain; Caddy gets an HTTPS certificate for it
-#   --local-https     HTTPS with a certificate only this machine trusts (testing)
 #   --port N          the forum's internal port (default 8787)
 #   --ref NAME        git branch or tag to install (default: development)
 #   --source PATH     install from a source folder or .tar.gz instead of GitHub
@@ -44,7 +43,6 @@ SERVICE_USER="wempos-forum"
 CADDY_USER="wempos-forum-caddy"
 
 DOMAIN=""
-LOCAL_HTTPS=0
 PORT=8787
 REF="${FORUM_REF:-development}"
 SOURCE=""
@@ -57,12 +55,11 @@ trap 'die "install stopped at line $LINENO. Nothing you had was deleted; fix the
 while [ $# -gt 0 ]; do
   case "$1" in
     --domain) DOMAIN="${2:?--domain needs a name}"; shift 2 ;;
-    --local-https) LOCAL_HTTPS=1; shift ;;
     --port) PORT="${2:?--port needs a number}"; shift 2 ;;
     --ref) REF="${2:?--ref needs a name}"; shift 2 ;;
     --source) SOURCE="${2:?--source needs a path}"; shift 2 ;;
     --no-start) START=0; shift ;;
-    -h|--help) sed -n '22,36p' "$0"; exit 0 ;;
+    -h|--help) sed -n '22,35p' "$0"; exit 0 ;;
     *) die "unknown option: $1 (try --help)" ;;
   esac
 done
@@ -209,10 +206,8 @@ add_user "$SERVICE_USER" "$DATA_DIR"
 add_user "$CADDY_USER" "$CADDY_DATA"
 mkdir -p "$DATA_DIR/backups" "$CADDY_DATA"
 
-if [ -n "$DOMAIN" ]; then ORIGIN="https://$DOMAIN"
-elif [ "$LOCAL_HTTPS" = 1 ]; then ORIGIN="https://localhost"
-else ORIGIN=""
-fi
+ORIGIN=""
+if [ -n "$DOMAIN" ]; then ORIGIN="https://$DOMAIN"; fi
 if [ ! -f "$DATA_DIR/forum.env" ]; then
   cat > "$DATA_DIR/forum.env" <<EOF
 # Wempo's Forum settings. Edit, then run: sudo forumctl restart
@@ -229,15 +224,22 @@ else
 fi
 FORUM_APP="$RELEASE" FORUM_DATA="$DATA_DIR" node --no-warnings "$RELEASE/deploy/host/ctl.ts" init-secrets >/dev/null
 
-# Caddy: HTTPS for a domain, or plain HTTP on port 80 to try it out.
+# Caddy: a real HTTPS certificate for a domain. Without one, HTTPS with
+# Caddy's own local certificate (browsers warn once): sign-in cookies are
+# Secure-only, so the forum never runs over plain http.
 if [ -n "$DOMAIN" ]; then SITE="$DOMAIN"; TLS=""
-elif [ "$LOCAL_HTTPS" = 1 ]; then SITE="localhost, 127.0.0.1"; TLS="tls internal"
-else SITE=":80"; TLS=""
+else
+  SITE="localhost, 127.0.0.1"
+  for ip in $(hostname -I 2>/dev/null || true); do
+    if [[ "$ip" == *:* ]]; then SITE="$SITE, [$ip]"; else SITE="$SITE, $ip"; fi
+  done
+  TLS="tls internal"
 fi
 cat > "$DATA_DIR/Caddyfile" <<EOF
 # Made by the installer; rerun it with --domain to change the address.
 {
 	admin off
+	skip_install_trust
 	storage file_system $CADDY_DATA
 }
 $SITE {
@@ -285,8 +287,13 @@ if [ "$START" = 1 ]; then
 fi
 
 ADDR="$ORIGIN"
-[ -n "$ADDR" ] || ADDR="http://$(hostname -I 2>/dev/null | awk '{print $1}')"
-[ "$ADDR" != "http://" ] || ADDR="http://localhost"
+[ -n "$ADDR" ] || ADDR="https://$(hostname -I 2>/dev/null | awk '{print $1}')"
+[ "$ADDR" != "https://" ] || ADDR="https://localhost"
+CERT_NOTE=""
+[ -n "$DOMAIN" ] || CERT_NOTE="
+  No --domain, so the certificate is this machine's own: your browser warns
+  once. Click through it, or trust $CADDY_DATA/caddy/pki/authorities/local/root.crt.
+  For a real site, point a domain here and rerun with --domain your.domain"
 cat <<EOF
 
   Wempo's Forum is running.$([ "$HAS_SYSTEMD" = 1 ] || printf '  (No systemd here, so forumctl runs it in the background;\n  run "sudo forumctl start" after a reboot.)')
@@ -296,5 +303,6 @@ cat <<EOF
                    sudo forumctl setup-key )
   Your data:       $DATA_DIR  (backups go in $DATA_DIR/backups)
   Everything else: sudo forumctl help
+$CERT_NOTE
 
 EOF
