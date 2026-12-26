@@ -34,7 +34,7 @@ function forum(settings = {}) {
   const env = testEnv();
   env.FORUM_DB.migrate();
   for (const [key, value] of Object.entries(settings)) {
-    env.FORUM_DB.prepare("INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)").bind("setting." + key, JSON.stringify(value), NOW).runSync();
+    env.FORUM_DB.prepare("INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)").bind("setting." + key, typeof value === "string" ? value : JSON.stringify(value), NOW).runSync();
   }
   env.FORUM_DB.prepare("INSERT INTO users (id, username, username_key, password_salt, password_hash, created_at) VALUES (1, 'ann', 'ann', 's', 'h', ?)").bind(NOW).runSync();
   return env;
