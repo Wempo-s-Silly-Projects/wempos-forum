@@ -82,7 +82,7 @@ need=()
 for tool in curl tar xz gzip sha256sum sha512sum openssl runuser; do command -v "$tool" >/dev/null 2>&1 || need+=("$tool"); done
 if [ ! -e /etc/ssl/certs/ca-certificates.crt ] && [ ! -e /etc/pki/tls/certs/ca-bundle.crt ]; then need+=(ca-certificates); fi
 # Node.js needs libatomic, which minimal images leave out.
-if ! ldconfig -p 2>/dev/null | grep -q 'libatomic\.so\.1'; then need+=(libatomic); fi
+if ! grep -q 'libatomic\.so\.1' < <(ldconfig -p 2>/dev/null); then need+=(libatomic); fi
 if [ ${#need[@]} -gt 0 ]; then
   say "installing system tools: ${need[*]}"
   if command -v apt-get >/dev/null 2>&1; then
@@ -132,7 +132,7 @@ fi
 [ -f "$SRC/worker.ts" ] && [ -f "$SRC/deploy/host/start.ts" ] || die "that source has no self-host files (deploy/host/start.ts); pick a newer --ref."
 [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || COMMIT=""
 printf '%s\n' "$COMMIT" > "$SRC/COMMIT"
-# shellcheck source=versions.env
+# shellcheck disable=SC1091 # versions.env sits next to this script
 . "$SRC/deploy/versions.env"
 
 # ---- runtimes (checked against upstream checksums) ------------------------------

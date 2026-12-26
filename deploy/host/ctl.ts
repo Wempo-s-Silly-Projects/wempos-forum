@@ -124,7 +124,13 @@ function integrityOk(path: string): boolean {
 function initSecrets(): void {
   mkdirSync(DATA, { recursive: true });
   const path = join(DATA, "secrets.env");
-  const existing = existsSync(path) ? parseEnvFile(readFileSync(path, "utf8")) : {};
+  let current: string | null = null;
+  try {
+    current = readFileSync(path, "utf8");
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+  }
+  const existing = current === null ? {} : parseEnvFile(current);
   const wanted: Record<string, () => string> = {
     PASSWORD_PEPPER: () => randomBytes(32).toString("hex"),
     ANUBIS_SECRET: () => randomBytes(32).toString("hex"),
@@ -132,14 +138,18 @@ function initSecrets(): void {
     RELAY_TOKEN: () => randomBytes(32).toString("hex"),
   };
   const added: string[] = [];
-  const lines = existsSync(path) ? readFileSync(path, "utf8").replace(/\n*$/, "\n") : "# Made by the installer. Keep this file private and in your backups.\n# Losing PASSWORD_PEPPER means nobody can sign in with a password.\n";
+  const lines = current !== null ? current.replace(/\n*$/, "\n") : "# Made by the installer. Keep this file private and in your backups.\n# Losing PASSWORD_PEPPER means nobody can sign in with a password.\n";
   let text = lines;
   for (const [key, make] of Object.entries(wanted)) {
     if (existing[key]) continue;
     text += `${key}=${make()}\n`;
     added.push(key);
   }
-  writeFileSync(path, text, { mode: 0o600 });
+  if (added.length) {
+    const tmp = `${path}.${process.pid}.tmp`;
+    writeFileSync(tmp, text, { mode: 0o600, flag: "wx" });
+    renameSync(tmp, path);
+  }
   chmodSync(path, 0o600);
   say(added.length ? `made ${added.join(", ")} in ${path}` : `secrets already there (${path})`);
 }

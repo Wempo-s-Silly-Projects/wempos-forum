@@ -25,8 +25,12 @@ set -Eeuo pipefail
 
 HOME_DIR="/opt/wempos-forum"
 DATA_DIR="/var/lib/wempos-forum"
+
+# Paths in DIR matching GLOB, newest first, one per line.
+newest_first() {
+  find "$1" -mindepth 1 -maxdepth 1 -name "$2" -printf '%T@ %p\n' 2>/dev/null | sort -rn | cut -d' ' -f2-
+}
 SERVICE_USER="wempos-forum"
-CADDY_USER="wempos-forum-caddy"
 REPO="Wempo-s-Silly-Projects/wempos-forum"
 RUN_DIR="$DATA_DIR/run"
 NODE="$HOME_DIR/runtime/node/bin/node"
@@ -101,7 +105,7 @@ status() {
   echo "release: $(readlink "$APP")"
   echo "version: $(curl -fsS --max-time 3 "http://127.0.0.1:$p/api/version" 2>/dev/null || echo 'not answering')"
   echo "data:    $DATA_DIR ($(du -sh "$DATA_DIR" 2>/dev/null | cut -f1))"
-  ls -1t "$DATA_DIR/backups"/*.tar.gz 2>/dev/null | head -1 | sed 's/^/newest backup: /' || true
+  newest_first "$DATA_DIR/backups" "*.tar.gz" | head -1 | sed 's/^/newest backup: /' || true
 }
 
 logs() {
@@ -121,7 +125,7 @@ backup() {
     ctl backup
   fi
   # Keep the 14 newest automatic backups.
-  ls -1t "$DATA_DIR/backups"/forum-*.tar.gz 2>/dev/null | tail -n +15 | xargs -r rm -f
+  newest_first "$DATA_DIR/backups" "forum-*.tar.gz" | tail -n +15 | xargs -r -d '\n' rm -f
 }
 
 restore() {
@@ -178,7 +182,7 @@ update() {
   restart
   if wait_healthy "$want"; then
     say "updated to $(basename "$new")"
-    ls -1dt "$HOME_DIR/releases"/* | tail -n +4 | xargs -r rm -rf   # keep three releases
+    newest_first "$HOME_DIR/releases" "*" | tail -n +4 | xargs -r -d '\n' rm -rf   # keep three releases
     return 0
   fi
   say "the new version didn't come up healthy, so rolling back"
@@ -193,7 +197,7 @@ update() {
 rollback() {
   local prev; prev="$(cat "$HOME_DIR/previous" 2>/dev/null || true)"
   [ -n "$prev" ] && [ -d "$prev" ] || die "no previous release to go back to"
-  local newest; newest="$(ls -1t "$DATA_DIR/backups"/forum-*.tar.gz 2>/dev/null | head -1)"
+  local newest; newest="$(newest_first "$DATA_DIR/backups" "forum-*.tar.gz" | head -1)"
   stop
   ln -sfn "$prev" "$APP.new" && mv -Tf "$APP.new" "$APP"
   if [ "${1:-}" = "--with-data" ] && [ -n "$newest" ]; then ctl restore "$newest"; fi
