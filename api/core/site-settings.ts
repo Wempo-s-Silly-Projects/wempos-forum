@@ -268,6 +268,23 @@ export const SETTINGS = Object.freeze([
     default: "itswempo@wempos-forum.com", maxLength: 254,
     labelKey: "siteSettings.label.kidConsentInbox", descriptionKey: "siteSettings.desc.kidConsentInbox",
   }),
+  // GDPR article 8 ages, for optional things that rest on consent: only the
+  // recovery email today (api/core/eu-consent-ages.ts). Never an account.
+  setting({
+    key: "eu_consent_age_enforced", category: "users", type: SETTING_TYPES.BOOL, default: false,
+    labelKey: "siteSettings.label.euConsentAgeEnforced", descriptionKey: "siteSettings.desc.euConsentAgeEnforced",
+  }),
+  // Minimum ages for using social networks, new sign-ups only
+  // (api/core/national-minimum-ages.ts). Not public: the form gives no hint.
+  setting({
+    key: "national_minimum_age_enforced", category: "users", type: SETTING_TYPES.BOOL, default: false,
+    labelKey: "siteSettings.label.nationalMinimumAgeEnforced", descriptionKey: "siteSettings.desc.nationalMinimumAgeEnforced",
+  }),
+  // Visitors from GB get a 451 instead of the forum (api/core/uk-block.ts).
+  setting({
+    key: "uk_block_enabled", category: "users", type: SETTING_TYPES.BOOL, default: false,
+    labelKey: "siteSettings.label.ukBlockEnabled", descriptionKey: "siteSettings.desc.ukBlockEnabled",
+  }),
   setting({
     key: "min_password_length", category: "users", type: SETTING_TYPES.INT, default: 12, min: 12, max: 128,
     labelKey: "siteSettings.label.minPasswordLength", descriptionKey: "siteSettings.desc.minPasswordLength", public: true,
@@ -577,8 +594,8 @@ function decodeValue(entry: SettingEntry, raw: string): unknown {
 
 // Access switches that must not quietly open up when D1 hiccups: a failed
 // read treats them as on (a guest sees the sign-in page for a moment rather
-// than the whole forum).
-export const FAIL_CLOSED_ON_READ_ERROR = Object.freeze({ login_required: true, invite_only: true });
+// than the whole forum). uk_block_enabled only ever matters to a GB request.
+export const FAIL_CLOSED_ON_READ_ERROR = Object.freeze({ login_required: true, invite_only: true, uk_block_enabled: true });
 
 // The owner's stored rows, decoded. A failed read (rows === null) falls
 // back to the defaults, like the modules do, except the access switches

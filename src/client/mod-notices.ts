@@ -235,6 +235,86 @@ export function createModerationHistory(
   return section;
 }
 
+// Statements of reasons (GET /api/me/statements, api/statements.ts): every
+// decision that restricted this member, with what happened and why.
+export interface Statement {
+  id: string;
+  status?: string;
+  target?: { kind?: string; id?: string };
+  restriction?: string;
+  startsAt?: string | null;
+  endsAt?: string | null;
+  facts?: string;
+  origin?: string;
+  automatedDetection?: boolean;
+  automatedDecision?: boolean;
+  ground?: { kind?: string; reference?: string };
+  explanation?: string;
+  redress?: { kind?: string; caseId?: string | null; contact?: string };
+  reversedAt?: string | null;
+}
+export interface StatementsReply { statements?: Statement[] | null; nextBefore?: string | null }
+
+function restrictionLabel(restriction: string | undefined): string {
+  switch (restriction) {
+    case "visibility": return t("modnotice.restriction.visibility");
+    case "feature_limit": return t("modnotice.restriction.featureLimit");
+    case "account_suspension": return t("modnotice.outcome.ban");
+    case "account_termination": return t("modnotice.outcome.permanentBan");
+    default: return t("modnotice.outcome.removal");
+  }
+}
+
+function statementRow(document: Document, item: Statement): HTMLLIElement {
+  const row = document.createElement("li");
+  row.className = "mod-history-item";
+  const post = item.target?.kind === "post" || item.target?.kind === "reply" ? ` · #${item.target.id}` : "";
+  addText(document, row, "h4", restrictionLabel(item.restriction) + post);
+  if (item.reversedAt) addText(document, row, "p", t("modnotice.reversed", { when: when(item.reversedAt) }), "muted");
+  addText(document, row, "p", item.endsAt
+    ? t("modnotice.scope", { start: when(item.startsAt), end: when(item.endsAt) })
+    : t("modnotice.scopeOpen", { start: when(item.startsAt) }), "muted");
+  addText(document, row, "p", item.facts ?? "");
+  addText(document, row, "p", t("modnotice.reasons", {
+    list: [item.ground?.reference, item.explanation].filter(Boolean).join(" · "),
+  }));
+  const how = [t(item.origin === "notice" ? "modnotice.origin.notice" : "modnotice.origin.own")];
+  if (item.automatedDetection) how.push(t("modnotice.auto.detected"));
+  how.push(t(item.automatedDecision ? "modnotice.auto.decided" : "modnotice.auto.person"));
+  addText(document, row, "p", how.join(" · "), "muted");
+  if (item.status !== "reversed") addText(document, row, "p", t("modnotice.redress", { contact: item.redress?.contact ?? "" }), "muted");
+  return row;
+}
+
+// Adds the list under the cases; nothing at all when there are none.
+export async function appendStatements(section: HTMLElement, document: Document, request: CaseRequest = api): Promise<void> {
+  const load = (before = "") => request<StatementsReply | null>("/api/me/statements" + (before ? "?before=" + encodeURIComponent(before) : ""));
+  const first = await load().catch(() => null);
+  if (!first?.statements?.length) return;
+  section.querySelector(".empty-state")?.remove();
+  addText(document, section, "h3", t("modnotice.statementsTitle"));
+  const list = document.createElement("ul");
+  list.className = "mod-history-list";
+  const more = button(document, t("nav.more"));
+  let next: string | null = null;
+  const paint = (reply: StatementsReply | null): void => {
+    for (const item of reply?.statements ?? []) list.append(statementRow(document, item));
+    next = reply?.nextBefore ?? null;
+    if (!next) more.remove();
+  };
+  section.append(list, more);
+  more.addEventListener("click", async () => {
+    if (!next) return;
+    more.disabled = true;
+    try {
+      paint(await load(next));
+    } finally {
+      more.disabled = false;
+    }
+  });
+  paint(first);
+}
+
 // 2026-12-16: the panel goes in straight away (a loading line) and fills in
 // when the cases arrive, so the settings hub can file it under its own
 // "moderation" tab; appended late, it used to land outside every tab.
@@ -260,6 +340,7 @@ export function renderModerationHistory(
     section.querySelector("p")?.remove();
     addText(document, section, "p", t("common.unknownError"), "muted");
   };
-  const done = request<CasesReply | null>("/api/me/cases").then(fill, fail);
+  const done = request<CasesReply | null>("/api/me/cases").then(fill, fail)
+    .then(() => appendStatements(section, document, request));
   return { section, done };
 }

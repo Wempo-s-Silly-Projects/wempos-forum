@@ -51,6 +51,10 @@ import { revealTotpSecret } from "./core/totp-secret-box.ts";
 import { mailConfigured, sendMail } from "./core/mailer.ts";
 import { codeAnswer, verifyCodeAnswer } from "./twofa.ts";
 import { siteName } from "./branding.ts";
+import { canConsentAlone } from "./core/eu-consent-ages.ts";
+import { readMemberFacts } from "./core/member-facts.ts";
+import { visitorCountry } from "./core/signup-consent.ts";
+import { getSetting } from "./core/site-settings.ts";
 import { executionContextFor } from "./search-index.ts";
 import { wroteRow } from "./core/write-result.ts";
 
@@ -90,6 +94,17 @@ export function normalizeEmail(value: unknown): string {
 
 function requireMail(env: Env): void {
   if (!mailConfigured(env)) throw new HttpError(503, EMAIL_UNAVAILABLE);
+}
+
+// The recovery email is optional and rests on its own consent box, so with
+// eu_consent_age_enforced on (OFF by default) the member has to be old enough
+// to agree alone where they live (api/core/eu-consent-ages.ts). The answer is
+// the same as "not switched on here": it never mentions an age. Addresses that
+// are already saved stay, and can always be removed.
+async function mayAgreeAlone(request: Request, env: Env, userId: number): Promise<boolean> {
+  if (!(await getSetting(env, "eu_consent_age_enforced", request))) return true;
+  const facts = await readMemberFacts(forumDb(env), userId);
+  return canConsentAlone([facts.country, visitorCountry(request)], facts.ageBracket);
 }
 
 // Runs a mail task after the reply when the worker gave us a context, so a
@@ -279,11 +294,13 @@ async function handleSettingsRoutes(request: Request, env: Env, url: URL, path: 
     await rateLimit(request, env, "read", String(session.user.id));
     const userId = Number(session.user.id);
     const totp = await db.prepare("SELECT totp_enabled FROM users WHERE id = ? LIMIT 1").bind(userId).first();
+    const saved = await readRecoveryEmail(db, userId);
     return json({
-      available: mailConfigured(env),
+      // Off only while there's nothing saved, so a saved address can be removed.
+      available: mailConfigured(env) && (saved.email !== null || await mayAgreeAlone(request, env, userId)),
       // The settings form shows its 2FA code box only when it's needed.
       twoFactor: Number(totp?.totp_enabled) === 1,
-      ...(await readRecoveryEmail(db, userId)),
+      ...saved,
     }, 200, NO_STORE);
   }
   const session = await requireUser(request, env);
@@ -291,6 +308,7 @@ async function handleSettingsRoutes(request: Request, env: Env, url: URL, path: 
   const body = await readJson(request);
   if (method === "POST") {
     requireMail(env);
+    if (!(await mayAgreeAlone(request, env, userId))) throw new HttpError(403, EMAIL_UNAVAILABLE);
     const email = normalizeEmail(body.email);
     if (!email) throw new HttpError(400, "that doesn't look like an email address.");
     if (body.consent !== true) throw new HttpError(400, "tick the box to say we can use this address for resets and security notices.");

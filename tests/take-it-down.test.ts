@@ -23,6 +23,7 @@
 // copies with it and keeps the file out, and a hold stops every delete path.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import worker from "../worker.ts";
 import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
 import { cleanTakeItDownRequest, clearOldTakeItDownContacts, readPostIds, CONTACT_RETENTION_SECONDS, TAKE_IT_DOWN_DEADLINE_SECONDS } from "../api/take-it-down.ts";
@@ -181,6 +182,12 @@ test("signature, contact and details are cleared a year after the decision, not 
   const open = env.__sqlite.prepare("SELECT signature, details FROM ncii_requests WHERE id = ?").get(openId);
   assert.equal(open?.signature, "Sam Example");
   assert.equal(open?.details, "my ex posted it");
+  // The daily job runs the same clean-up.
+  const oldId = (await (await file(env, GOOD)).json<{ id: number }>()).id;
+  assert.equal((await call(env, `/api/admin/take-it-down/${oldId}/decline`, { method: "POST", session: owner.session })).status, 200);
+  env.__sqlite.prepare("UPDATE ncii_requests SET decided_at = decided_at - ? WHERE id = ?").run(CONTACT_RETENTION_SECONDS + 60, oldId);
+  await worker.scheduled({ cron: "17 3 * * *" } as ScheduledController, env);
+  assert.equal(env.__sqlite.prepare("SELECT signature FROM ncii_requests WHERE id = ?").get(oldId)?.signature, null);
 });
 
 test("client helpers: report-menu link, prefill, body and post ids", () => {
