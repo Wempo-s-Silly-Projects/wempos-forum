@@ -1,0 +1,192 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// Writes down every repo file a test process looks at, so
+// scripts/affected-tests.ts can tell which tests a change can reach. It is
+// loaded with --import before the test file and never changes what a test
+// sees: imports are recorded in a module load hook, reads by wrapping node:fs.
+//
+// A line is "<kind>\t<absolute path>":
+//   c  the file's content (or that it is missing)
+//   e  only whether it exists, and as what
+//   d  a folder's direct entries
+//   t  every path under a folder
+//   o  something no list of files can describe (a non-Node program, a write
+//      into the repo): the test then always runs. The path is a note.
+//
+// The load hook also keeps the type-stripped source of each .ts file, which
+// saves every test process from starting Node's TypeScript stripper.
+
+import childProcess from "node:child_process";
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import { registerHooks, stripTypeScriptTypes, syncBuiltinESMExports } from "node:module";
+import { join, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import workerThreads from "node:worker_threads";
+
+type Kind = "c" | "e" | "d" | "t";
+type Recorder = (args: readonly unknown[]) => void;
+
+const root = process.env.FORUM_TRACE_ROOT;
+const out = process.env.FORUM_TRACE_OUT;
+const strip = process.env.FORUM_TRACE_STRIP;
+
+if (root && out && strip) start(root, out, strip);
+
+function start(rootDir: string, outFile: string, stripDir: string): void {
+  const { readFileSync, writeFileSync, renameSync, openSync, writeSync } = fs;
+  // Appended line by line, so a test that is killed still leaves its trace.
+  const fd = openSync(outFile, "a");
+  const prefix = rootDir + sep;
+  const gitDir = join(rootDir, ".git");
+  const nodeModules = join(rootDir, "node_modules");
+  const seen = new Set<string>();
+
+  const under = (path: string, dir: string): boolean => path === dir || path.startsWith(dir + sep);
+  const insideRepo = (path: string): boolean => under(path, rootDir) && !under(path, nodeModules) && !under(path, gitDir);
+  const write = (line: string): void => {
+    if (seen.has(line)) return;
+    seen.add(line);
+    writeSync(fd, `${line}\n`);
+  };
+  const opaque = (why: string): void => write(`o\t${why.replace(/\s+/g, " ").slice(0, 200)}`);
+
+  function toPath(target: unknown): string | null {
+    if (typeof target === "string") return resolve(target);
+    if (target instanceof URL) return target.protocol === "file:" ? fileURLToPath(target.href) : null;
+    if (Buffer.isBuffer(target)) return resolve(target.toString());
+    return null;
+  }
+  function note(kind: Kind, target: unknown): void {
+    const path = toPath(target);
+    if (path === null) return;
+    // Git's own files change with every commit, so no list can cover them.
+    if (under(path, gitDir)) opaque("reads the .git folder");
+    else if (insideRepo(path)) write(`${kind}\t${path}`);
+  }
+
+  // --- node:fs ---------------------------------------------------------------
+  function wrap(owner: object, name: string, record: Recorder): void {
+    const original: unknown = Reflect.get(owner, name);
+    if (typeof original !== "function") return;
+    const wrapped = function wrapped(this: unknown, ...args: unknown[]): unknown {
+      record(args);
+      return Reflect.apply(original, this, args);
+    };
+    const custom: unknown = Reflect.get(original, promisify.custom);
+    const own = Object.entries(Object.getOwnPropertyDescriptors(original)); // string keys: name, length, native
+    Object.defineProperties(wrapped, Object.fromEntries(own));
+    if (typeof custom === "function") {
+      Object.defineProperty(wrapped, promisify.custom, {
+        configurable: true,
+        value(this: unknown, ...args: unknown[]) { record(args); return Reflect.apply(custom, this, args); },
+      });
+    }
+    Reflect.set(owner, name, wrapped);
+  }
+
+  const option = (args: readonly unknown[], key: string): unknown =>
+    args.map((arg) => (typeof arg === "object" && arg !== null ? Reflect.get(arg, key) : undefined)).find(Boolean);
+  const reads = (kind: Kind): Recorder => (args) => note(kind, args[0]);
+  const lists: Recorder = (args) => note(option(args, "recursive") ? "t" : "d", args[0]);
+  const globs: Recorder = (args) => note("t", option(args, "cwd") ?? process.cwd());
+  const changes = (index: number): Recorder => (args) => {
+    const path = toPath(args[index]);
+    if (path !== null && insideRepo(path)) opaque(`writes ${path.slice(prefix.length)}`);
+  };
+  const opens: Recorder = (args) => {
+    note("c", args[0]);
+    const flags = args[1];
+    const forWriting = typeof flags === "number" ? (flags & 3) !== 0 : typeof flags === "string" && /[wa+]/.test(flags);
+    if (forWriting) changes(0)(args);
+  };
+
+  // Each entry covers fs.X, fs.XSync and fs.promises.X.
+  const recorders: Record<string, Recorder> = {
+    readFile: reads("c"), createReadStream: reads("c"), openAsBlob: reads("c"), open: opens,
+    stat: reads("c"), lstat: reads("c"),
+    exists: reads("e"), access: reads("e"), realpath: reads("e"), readlink: reads("e"),
+    readdir: lists, opendir: lists, glob: globs,
+    copyFile: (args) => { note("c", args[0]); changes(1)(args); },
+    cp: (args) => { opaque("copies a folder"); changes(1)(args); },
+    rename: (args) => { changes(0)(args); changes(1)(args); },
+    symlink: changes(1), link: changes(1),
+  };
+  for (const name of ["writeFile", "appendFile", "createWriteStream", "mkdir", "rm", "rmdir", "unlink", "truncate", "utimes", "chmod"]) {
+    recorders[name] = changes(0);
+  }
+  for (const [name, record] of Object.entries(recorders)) {
+    wrap(fs, name, record);
+    wrap(fs, `${name}Sync`, record);
+    wrap(fs.promises, name, record);
+  }
+
+  // --- other programs --------------------------------------------------------
+  // A Node child gets this file through NODE_OPTIONS and adds to the same
+  // trace; anything else could read whatever it likes.
+  const preload = `--import=${import.meta.url}`;
+  if (!process.env.NODE_OPTIONS?.includes(preload)) {
+    process.env.NODE_OPTIONS = [process.env.NODE_OPTIONS, preload].filter(Boolean).join(" ");
+  }
+  const untraced = /^(-c|--check|--test.*|--permission.*)$/;
+  const runs: Recorder = (args) => {
+    const command = String(args[0]);
+    const list = Array.isArray(args[1]) ? args[1].map(String) : [];
+    const env = option(args, "env");
+    const traced = env === undefined || String(Reflect.get(Object(env), "NODE_OPTIONS")).includes(preload);
+    const node = command === process.execPath && !option(args, "shell") && !list.some((arg) => untraced.test(arg));
+    if (!node || !traced) opaque(`runs ${command} ${list.join(" ")}`);
+  };
+  for (const name of ["spawn", "spawnSync", "execFile", "execFileSync"]) wrap(childProcess, name, runs);
+  for (const name of ["exec", "execSync", "fork"]) wrap(childProcess, name, (args) => opaque(`runs ${String(args[0])}`));
+  const { Worker } = workerThreads;
+  workerThreads.Worker = class extends Worker {
+    constructor(...args: ConstructorParameters<typeof Worker>) {
+      opaque("starts a worker thread");
+      super(...args);
+    }
+  };
+  syncBuiltinESMExports();
+
+  // --- imports and require() -------------------------------------------------
+  function stripped(source: string): string {
+    const file = join(stripDir, `${createHash("sha256").update(source).digest("hex")}.js`);
+    try {
+      return readFileSync(file, "utf8");
+    } catch {
+      const code = stripTypeScriptTypes(source);
+      const draft = `${file}.${process.pid}`;
+      writeFileSync(draft, code);
+      renameSync(draft, file);
+      return code;
+    }
+  }
+  registerHooks({
+    load(url, context, nextLoad) {
+      const path = url.startsWith("file:") ? fileURLToPath(url) : null;
+      if (path === null || !insideRepo(path)) return nextLoad(url, context);
+      note("c", path);
+      if (!path.endsWith(".ts")) return nextLoad(url, context);
+      return { format: "module", shortCircuit: true, source: stripped(readFileSync(path, "utf8")) };
+    },
+  });
+}

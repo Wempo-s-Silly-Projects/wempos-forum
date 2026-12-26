@@ -1,0 +1,322 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// Runs the tests a change can reach, and only those.
+//
+//   node scripts/affected-tests.ts            run what changed, skip the rest
+//   node scripts/affected-tests.ts --all      run every test file
+//   node scripts/affected-tests.ts --list     say what would run, and why
+//   node scripts/affected-tests.ts --root DIR --cache DIR --json FILE
+//
+// How it knows: while a test file runs, scripts/trace-inputs.ts writes down
+// every repo file it imports, reads, lists or checks for. When the file passes,
+// that list is kept with a hash of each entry. Next time, a test whose whole
+// list still has the same hashes would run the same code on the same data, so
+// it is skipped. Anything else runs: a changed input, a new test, a test that
+// failed last time, a test that starts other programs, a record older than a
+// day (some tests look at the calendar). With no records it runs everything.
+//
+// Nobody has to declare inputs, and .js and .ts tests work the same way.
+
+import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, globSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
+import { availableParallelism } from "node:os";
+import { dirname, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const RECORD_VERSION = 1;
+const MAX_AGE_MS = 24 * 60 * 60 * 1000;
+// Node's own patterns for `node --test` (nodejs.org/api/test.html), so this
+// finds exactly the files `pnpm test` finds.
+const TEST_PATTERNS = [
+  "**/*.test.{js,mjs,cjs,ts,mts,cts}", "**/*-test.{js,mjs,cjs,ts,mts,cts}", "**/*_test.{js,mjs,cjs,ts,mts,cts}",
+  "**/test-*.{js,mjs,cjs,ts,mts,cts}", "**/test.{js,mjs,cjs,ts,mts,cts}", "**/test/**/*.{js,mjs,cjs,ts,mts,cts}",
+];
+const SKIPPED_DIRS = new Set(["node_modules", ".git"]);
+// Settings that change how any test runs, whatever its files say.
+const ALWAYS_ENV = ["CI", "TZ", "LANG", "LC_ALL", "NODE_OPTIONS"];
+const ENV_USE = /\bprocess\.env(?:\.([A-Za-z_]\w*)|\[\s*["']([A-Za-z_]\w*)["']\s*\])/g;
+
+const sha = (data: string | Buffer): string => createHash("sha256").update(data).digest("hex").slice(0, 24);
+
+export interface TestRecord { version: number; at: number; ms: number; inputs: string[] }
+export interface Choice { file: string; run: boolean; why: string }
+export interface TestOutcome { file: string; passed: boolean; ms: number; output: string }
+export interface Options { root: string; cache: string }
+
+export function defaultOptions(root = resolve(HERE, "..")): Options {
+  return { root, cache: join(root, "node_modules", ".cache", "forum-tests") };
+}
+
+export function findTests(root: string): string[] {
+  const exclude = (entry: string): boolean => SKIPPED_DIRS.has(entry.split(sep).at(-1) ?? "");
+  return [...new Set(globSync(TEST_PATTERNS, { cwd: root, exclude }))].sort();
+}
+
+// Hashes one entry of an input list. Results are kept for the whole run, so a
+// file edited while the tests run is recorded as it was, and runs again.
+export class Hasher {
+  readonly root: string;
+  readonly #known = new Map<string, string>();
+  readonly #env = new Map<string, readonly string[]>();
+
+  constructor(root: string) {
+    this.root = root;
+  }
+
+  hash(kind: string, path: string): string {
+    const key = `${kind}\t${path}`;
+    const known = this.#known.get(key);
+    if (known !== undefined) return known;
+    const value = this.#compute(kind, path);
+    this.#known.set(key, value);
+    return value;
+  }
+
+  // The environment variables a file's code asks for by name.
+  envNames(path: string): readonly string[] {
+    const known = this.#env.get(path);
+    if (known) return known;
+    let names: string[] = [];
+    try {
+      if (/\.[cm]?[jt]s$/.test(path)) names = [...readFileSync(join(this.root, path), "utf8").matchAll(ENV_USE)].map((m) => m[1] ?? m[2] ?? "");
+    } catch { /* missing file or folder: no names in it */ }
+    this.#env.set(path, names);
+    return names;
+  }
+
+  #compute(kind: string, path: string): string {
+    if (kind === "b") return baseKey(this.root);
+    if (kind === "v") return process.env[path] === undefined ? "unset" : sha(process.env[path]);
+    const full = join(this.root, path);
+    const info = lstatSync(full, { throwIfNoEntry: false });
+    if (!info) return "missing";
+    if (info.isSymbolicLink()) {
+      // Follow it, but notice when it points somewhere else.
+      const target = existsSync(full) ? this.hash(kind, relative(this.root, resolve(dirname(full), readlinkSync(full)))) : "broken";
+      return sha(`link ${readlinkSync(full)} ${target}`);
+    }
+    if (kind === "e") return info.isDirectory() ? "folder" : "file";
+    if (kind === "t") return info.isDirectory() ? sha(this.#tree(full).join("\n")) : "file";
+    if (info.isDirectory()) return kind === "d" ? sha(this.#entries(full).join("\n")) : "folder";
+    return sha(readFileSync(full));
+  }
+
+  #entries(dir: string): string[] {
+    return readdirSync(dir, { withFileTypes: true })
+      .filter((entry) => !SKIPPED_DIRS.has(entry.name))
+      .map((entry) => `${entry.name}${entry.isDirectory() ? "/" : ""}`).sort();
+  }
+
+  #tree(dir: string): string[] {
+    return this.#entries(dir).flatMap((name) => (name.endsWith("/") ? [name, ...this.#tree(join(dir, name)).map((below) => name + below)] : [name]));
+  }
+}
+
+// Files that steer how Node finds modules without a test ever opening them: a
+// package.json or node_modules in a folder below the root.
+function nestedPackages(root: string, below = ""): string[] {
+  return readdirSync(join(root, below), { withFileTypes: true }).flatMap((entry) => {
+    const path = join(below, entry.name);
+    if (entry.name === ".git" || path === "node_modules") return [];
+    if (entry.name === "node_modules") return [path];
+    if (entry.isDirectory()) return nestedPackages(root, path);
+    return below !== "" && entry.name === "package.json" ? [`${path}\0${readFileSync(join(root, path), "utf8")}`] : [];
+  }).sort();
+}
+
+// What every record depends on: the Node that ran it, the installed packages,
+// how package.json maps imports, and these two scripts.
+export function baseKey(root: string): string {
+  const optional = (path: string): string => { try { return readFileSync(path, "utf8"); } catch { return "missing"; } };
+  const pkg = JSON.parse(optional(join(root, "package.json")).replace(/^missing$/, "{}")) as Record<string, unknown>;
+  return sha(JSON.stringify([
+    process.version, process.platform, process.arch, pkg.type, pkg.imports, pkg.exports, nestedPackages(root),
+    optional(join(root, "pnpm-lock.yaml")), optional(join(root, "node_modules", ".pnpm", "lock.yaml")),
+    optional(join(HERE, "trace-inputs.ts")), optional(fileURLToPath(import.meta.url)),
+  ]));
+}
+
+const recordPath = (options: Options, file: string): string => join(options.cache, "records", `${file.replaceAll(sep, "+")}.json`);
+
+function readRecord(options: Options, file: string): TestRecord | null {
+  try {
+    const record = JSON.parse(readFileSync(recordPath(options, file), "utf8")) as TestRecord;
+    return record.version === RECORD_VERSION && Array.isArray(record.inputs) ? record : null;
+  } catch {
+    return null; // none yet, or damaged: the test runs
+  }
+}
+
+export function choose(options: Options, files: readonly string[], hasher: Hasher, now = Date.now()): Choice[] {
+  const base = `b\tbase\t${hasher.hash("b", "base")}`;
+  return files.map((file) => {
+    const record = readRecord(options, file);
+    if (!record) return { file, run: true, why: "no passing run on record" };
+    if (record.inputs[0] !== base) return { file, run: true, why: "Node, packages or the runner changed" };
+    if (now - record.at > MAX_AGE_MS || record.at > now) return { file, run: true, why: "last passed over a day ago" };
+    const changed = record.inputs.slice(1).find((line) => {
+      const [kind = "", path = "", hash] = line.split("\t");
+      return hasher.hash(kind, path) !== hash;
+    });
+    return changed === undefined ? { file, run: false, why: "nothing it reads changed" } : { file, run: true, why: `${changed.split("\t")[1]} changed` };
+  });
+}
+
+// True when a file (or, if it is gone, the folder it was in) was touched after
+// `since`: the test may have seen something else than what is there now.
+function touchedSince(root: string, path: string, since: number): boolean {
+  for (let full = join(root, path); full.startsWith(root); full = dirname(full)) {
+    const info = lstatSync(full, { throwIfNoEntry: false });
+    if (info) return Math.max(info.mtimeMs, info.ctimeMs) >= since;
+  }
+  return true;
+}
+
+function saveRecord(options: Options, file: string, tracePath: string, hasher: Hasher, runStart: number, ms: number): void {
+  const target = recordPath(options, file);
+  const lines = existsSync(tracePath) ? [...new Set(readFileSync(tracePath, "utf8").split("\n").filter(Boolean))] : [];
+  const inputs = lines.map((line) => {
+    const [kind = "", path = ""] = line.split("\t");
+    return { kind, path: kind === "o" ? path : relative(options.root, path) || "." };
+  });
+  const usable = inputs.some(({ path }) => path === file) && !inputs.some(({ kind }) => kind === "o") &&
+    !inputs.some(({ kind, path }) => kind !== "e" && touchedSince(options.root, path, runStart));
+  if (!usable) {
+    rmSync(target, { force: true });
+    return;
+  }
+  const env = new Set([...ALWAYS_ENV, ...inputs.flatMap(({ kind, path }) => (kind === "c" ? hasher.envNames(path) : []))]);
+  const record: TestRecord = {
+    version: RECORD_VERSION, at: runStart, ms,
+    inputs: [
+      `b\tbase\t${hasher.hash("b", "base")}`,
+      `c\t${file}\t${hasher.hash("c", file)}`, // first, so --list blames the test itself when it changed
+      ...[...env].sort().map((name) => `v\t${name}\t${hasher.hash("v", name)}`),
+      ...inputs.filter(({ path }) => path !== file).map(({ kind, path }) => `${kind}\t${path}\t${hasher.hash(kind, path)}`),
+    ],
+  };
+  writeFileSync(`${target}.${process.pid}`, JSON.stringify(record));
+  renameSync(`${target}.${process.pid}`, target);
+}
+
+// The recorder as plain JavaScript: as .ts, every test process would first
+// have to start Node's type stripper to load it.
+export function buildPreload(cache: string): string {
+  const source = readFileSync(join(HERE, "trace-inputs.ts"), "utf8");
+  const path = join(cache, `trace-inputs-${sha(source)}.mjs`);
+  if (!existsSync(path)) {
+    writeFileSync(`${path}.${process.pid}`, stripTypeScriptTypes(source));
+    renameSync(`${path}.${process.pid}`, path);
+  }
+  return pathToFileURL(path).href;
+}
+
+// The arguments and environment that run one test file with the recorder on.
+export function testProcess(options: Options, file: string, preload: string, tracePath: string): { args: string[]; env: NodeJS.ProcessEnv } {
+  return {
+    args: [`--import=${preload}`, "--test-reporter=spec", file],
+    env: {
+      ...process.env,
+      NODE_COMPILE_CACHE: join(options.cache, "compiled"),
+      FORUM_TRACE_ROOT: options.root, FORUM_TRACE_OUT: tracePath, FORUM_TRACE_STRIP: join(options.cache, "stripped"),
+    },
+  };
+}
+
+function runOne(options: Options, file: string, preload: string, tracePath: string): Promise<TestOutcome> {
+  return new Promise((done) => {
+    const started = performance.now();
+    const { args, env } = testProcess(options, file, preload, tracePath);
+    const child = spawn(process.execPath, args, { cwd: options.root, stdio: ["ignore", "pipe", "pipe"], env });
+    const chunks: Buffer[] = [];
+    child.stdout.on("data", (chunk: Buffer) => chunks.push(chunk));
+    child.stderr.on("data", (chunk: Buffer) => chunks.push(chunk));
+    const finish = (passed: boolean, extra = ""): void =>
+      done({ file, passed, ms: Math.round(performance.now() - started), output: Buffer.concat(chunks).toString("utf8") + extra });
+    child.on("error", (error) => finish(false, `\n${error.message}`));
+    child.on("close", (code, signal) => finish(code === 0, signal ? `\nstopped by ${signal}` : ""));
+  });
+}
+
+export async function runTests(options: Options, files: readonly string[], hasher: Hasher, onDone: (outcome: TestOutcome) => void = () => undefined, jobs = availableParallelism()): Promise<TestOutcome[]> {
+  for (const dir of ["records", "stripped", "compiled"]) mkdirSync(join(options.cache, dir), { recursive: true });
+  const preload = buildPreload(options.cache);
+  const traces = mkdtempSync(join(options.cache, "run-"));
+  const runStart = Date.now();
+  // Longest first, so a slow file doesn't start last and hold everyone up.
+  const cost = new Map(files.map((file) => [file, readRecord(options, file)?.ms ?? Infinity]));
+  const queue = [...files].sort((a, b) => (cost.get(b) ?? 0) - (cost.get(a) ?? 0) || a.localeCompare(b));
+  const outcomes: TestOutcome[] = [];
+  const worker = async (): Promise<void> => {
+    for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
+      const tracePath = join(traces, file.replaceAll(sep, "+"));
+      const outcome = await runOne(options, file, preload, tracePath);
+      if (outcome.passed) saveRecord(options, file, tracePath, hasher, runStart, outcome.ms);
+      else rmSync(recordPath(options, file), { force: true });
+      outcomes.push(outcome);
+      onDone(outcome);
+    }
+  };
+  try {
+    await Promise.all(Array.from({ length: Math.max(1, Math.min(jobs, files.length)) }, worker));
+  } finally {
+    rmSync(traces, { recursive: true, force: true });
+  }
+  return outcomes;
+}
+
+async function main(argv: readonly string[]): Promise<number> {
+  const value = (flag: string): string | undefined => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] : undefined);
+  const base = defaultOptions(value("--root") === undefined ? undefined : resolve(value("--root") ?? "."));
+  const options = { ...base, cache: resolve(value("--cache") ?? base.cache) };
+  const started = performance.now();
+  const hasher = new Hasher(options.root);
+  const files = findTests(options.root);
+  if (files.length === 0) {
+    process.stderr.write("affected-tests: found no test files, which can't be right\n");
+    return 1;
+  }
+  const choices = argv.includes("--all") ? files.map((file) => ({ file, run: true, why: "--all" })) : choose(options, files, hasher);
+  const selected = choices.filter((choice) => choice.run);
+  if (argv.includes("--list")) {
+    for (const { file, why } of selected) process.stdout.write(`${file}  (${why})\n`);
+    process.stdout.write(`${selected.length} of ${files.length} test files would run\n`);
+    return 0;
+  }
+  const outcomes = await runTests(options, selected.map(({ file }) => file), hasher, (outcome) => {
+    if (!outcome.passed) process.stdout.write(`\n✖ ${outcome.file}\n${outcome.output}\n`);
+  });
+  const failed = outcomes.filter((outcome) => !outcome.passed).map(({ file }) => file).sort();
+  const seconds = Math.round((performance.now() - started) / 100) / 10;
+  const json = value("--json");
+  if (json) writeFileSync(json, JSON.stringify({ seconds, total: files.length, ran: selected, failed }));
+  process.stdout.write(`affected-tests: ran ${selected.length} of ${files.length} test files in ${seconds} s, ${failed.length} failed` +
+    `${selected.length < files.length ? ` (${files.length - selected.length} skipped: nothing they read changed since they passed)` : ""}\n`);
+  for (const file of failed) process.stdout.write(`  ${file}\n`);
+  return failed.length > 0 ? 1 : 0;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exitCode = await main(process.argv.slice(2));
+}
