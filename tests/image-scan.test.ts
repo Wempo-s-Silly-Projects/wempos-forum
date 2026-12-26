@@ -31,7 +31,7 @@ import { checkUpload } from "../api/core/image-scan.ts";
 import { requestsPerImage } from "../api/import/jobs-drain.ts";
 import worker from "../worker.ts";
 
-type Answer = "no-known-match" | "csam" | "harmful-abusive-material" | "something-new" | "wrong-picture" | "throw" | number;
+type Answer = "no-known-match" | "csam" | "harmful-abusive-material" | "test" | "something-new" | "wrong-picture" | "throw" | number;
 interface Provider { answer: Answer; asked: { url: string; headers: Headers; bytes: Uint8Array }[]; mails: { to: string[]; text: string }[]; mailWorks: boolean }
 
 const hex = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
@@ -129,7 +129,7 @@ test("a clear answer lets every door through, and the provider gets the exact by
   for (const [door, res] of await everyDoor(env, member, other, png)) assert.ok(res.ok, door + " " + res.status);
   assert.equal(provider.asked.length, 5);
   const [first] = provider.asked;
-  assert.equal(first?.url, "https://shield.projectarachnid.com/v1/media/");
+  assert.equal(first?.url, "https://shield.projectarachnid.com/v1/media");
   assert.equal(first?.headers.get("Authorization"), "Basic " + Buffer.from("user:pass").toString("base64"));
   assert.equal(first?.headers.get("Content-Type"), "image/png");
   assert.deepEqual(first?.bytes, png());
@@ -138,7 +138,7 @@ test("a clear answer lets every door through, and the provider gets the exact by
 
 test("no clear answer means nothing is stored, for staff too", async () => {
   const { env, provider, member, admin, other } = await setup();
-  for (const answer of ["throw", 500, 401, 429, 415, "something-new", "wrong-picture"] as const) {
+  for (const answer of ["throw", 500, 401, 429, 415, "test", "something-new", "wrong-picture"] as const) {
     provider.answer = answer;
     for (const who of [member, admin]) {
       const res = await upload(env, who, "/api/gifs", "gif", png());

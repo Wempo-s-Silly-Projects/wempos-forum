@@ -21,7 +21,8 @@
 // The picture scanner: asks Shield by Project Arachnid (a free service for
 // sites) whether an uploaded picture is on its list of known abuse pictures.
 // Client reference: https://github.com/cdncentreforchildprotection/arachnid-shield-sdk-python
-// (read 2026-12-26). Setup and limits: docs/image-scanner.md.
+// API: https://shield.projectarachnid.com/openapi.json (1.1.0, both read
+// 2026-12-26). Setup and limits: docs/image-scanner.md.
 //
 // Off unless IMAGE_SCAN is "on", and then every step fails closed: with
 // anything missing, broken or unclear the upload is refused and nothing is
@@ -32,7 +33,7 @@ import { HttpError } from "./http.ts";
 import { mailConfigured, sendMail } from "./mailer.ts";
 import { REMOVED_IMAGE_MESSAGE, removeCopiesStatements } from "./removed-images.ts";
 
-const SHIELD_ENDPOINT = "https://shield.projectarachnid.com/v1/media/";
+const SHIELD_ENDPOINT = "https://shield.projectarachnid.com/v1/media";
 const SCAN_TIMEOUT_MS = 10_000;
 const HOLD_CHUNK_BYTES = 1_000_000;
 const MAX_ALERTS_PER_RUN = 5;
@@ -86,7 +87,8 @@ function readAnswer(body: unknown, hash: string): ScanAnswer {
   if (classification === "csam" || classification === "harmful-abusive-material") {
     return { verdict: "match", classification, matchType: typeof reply.match_type === "string" ? reply.match_type : null };
   }
-  // The answer has to be about the bytes we sent.
+  // The answer has to be about the bytes we sent. The provider's "test" class
+  // ends up as "unsure": refused, without a false alarm to the adults.
   const aboutOurs = typeof reply.sha256_hex === "string" && reply.sha256_hex.toLowerCase() === hash;
   return { verdict: classification === "no-known-match" && aboutOurs ? "clear" : "unsure" };
 }
