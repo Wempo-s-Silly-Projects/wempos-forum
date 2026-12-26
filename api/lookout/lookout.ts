@@ -109,17 +109,20 @@ export type Decision = { readonly kind: FlagKind; readonly score: number; readon
 export type TickResult = { status: "off" | "ran"; read: number; reported: number; pending: number; raid: boolean; neurons: number };
 
 const POST_COLUMNS =
-  "SELECT p.id, p.body, p.author_id, p.created_at, u.username, u.role, u.created_at AS user_created, " +
+  "SELECT p.id, p.body, p.author_id, p.created_at, p.staged_at, u.username, u.role, u.created_at AS user_created, " +
   "CASE WHEN " + publicChainSql("p") + " THEN 1 ELSE 0 END AS publicly_visible ";
 const FRESH_SQL = POST_COLUMNS + "FROM posts p JOIN users u ON u.id = p.author_id WHERE p.id > ? ORDER BY p.id LIMIT ?";
 // CROSS JOIN pins the join order: start from the small table, look each post
 // up by id. SQLite otherwise reads every post, every minute.
 export const QUEUED_SQL = POST_COLUMNS + "FROM lookout_queue q CROSS JOIN posts p ON p.id = q.post_id " +
   "JOIN users u ON u.id = p.author_id WHERE p.staged_at IS NULL ORDER BY q.queued_at LIMIT ?";
-const FROM_VERDICTS = POST_COLUMNS + "FROM lookout_verdicts v CROSS JOIN posts p ON p.id = v.post_id " +
+const FROM_VERDICTS = POST_COLUMNS + ", v.screen AS saved_screen, v.text_hash AS saved_hash FROM lookout_verdicts v CROSS JOIN posts p ON p.id = v.post_id " +
   "JOIN users u ON u.id = p.author_id WHERE " + publicChainSql("p") + " AND ";
 export const PENDING_SQL = FROM_VERDICTS + "v.ai_status = 'pending' ORDER BY v.post_id LIMIT ?";
 export const RETRY_SQL = FROM_VERDICTS + "v.read_at >= ? AND +v.ai_status = 'failed' ORDER BY v.read_at LIMIT ?";
+// Raid mode is about posts Lookout reads: public ones, by members.
+const BACKLOG_SQL = "SELECT COUNT(*) AS n FROM (SELECT p.id FROM posts p JOIN users u ON u.id = p.author_id " +
+  "WHERE p.id > ? AND u.role = 'member' AND " + publicChainSql("p") + " LIMIT ?)";
 // One report per post, except when an edit made since then brings a different
 // kind of problem than Lookout already flagged.
 const REPORT_SQL =
@@ -431,22 +434,23 @@ export async function runLookoutTick(env: LookoutEnv, at: number = nowSeconds())
   if (fresh?.length) await writeSetting(db, ATTEMPT_KEY, cursor + ":" + batch.size, at);
   const { results: queued } = await db.prepare(QUEUED_SQL).bind(QUEUE_MAX_POSTS).all<Row>();
 
-  let backlog = (fresh ?? []).length;
-  if (backlog >= batch.size) {
-    const count = await db.prepare("SELECT COUNT(*) AS n FROM (SELECT id FROM posts WHERE id > ? LIMIT ?)")
-      .bind(cursor, RAID_BACKLOG * 20).first<{ n?: unknown }>();
-    backlog = Number(count?.n) || backlog;
+  let backlog = 0;
+  if ((fresh ?? []).length >= batch.size) {
+    const count = await db.prepare(BACKLOG_SQL).bind(cursor, RAID_BACKLOG * 20).first<{ n?: unknown }>();
+    backlog = Number(count?.n) || 0;
   }
   result.raid = backlog > RAID_BACKLOG;
 
   const verdicts: Verdict[] = [];
-  for (const row of [...(fresh ?? []), ...(queued ?? [])]) {
+  // An edited new post can be in both lists: read it once, as the queue query
+  // (the later one) saw it.
+  const rows = new Map([...(fresh ?? []), ...(queued ?? [])].map((row) => [Number(row.id), row]));
+  for (const row of rows.values()) {
     if (!aiReviewEligible(row)) continue;
     verdicts.push(await buildVerdict(row, result.raid, at, verdicts.length < LANG_GUESSES_PER_TICK));
   }
-  const from = cursor;
   for (const row of fresh ?? []) cursor = Math.max(cursor, Number(row.id) || 0);
-  await queueStaged(db, from, cursor, at);
+  await queueStaged(db, (fresh ?? []).filter((row) => row.staged_at !== null).map((row) => Number(row.id)), at);
 
   await reuseKnown(db, verdicts);
   const budget = await Budget.load(env, at);
@@ -463,7 +467,12 @@ export async function runLookoutTick(env: LookoutEnv, at: number = nowSeconds())
     for (const row of waiting) {
       if (!aiReviewEligible(row) || justRead.has(Number(row.id))) continue;
       const verdict = await buildVerdict(row, false, at, false);
-      later.push({ ...verdict, postedAt: Number(row.created_at) || at });
+      // Already screened, only the judge is missing: don't pay for the screen again.
+      if (row.saved_screen !== null && row.saved_hash === verdict.hash) {
+        verdict.screen = Number(row.saved_screen);
+        verdict.aiStatus = "done";
+      }
+      later.push(verdict);
     }
     if (later.length) {
       await runAi(env, budget, later);
@@ -482,7 +491,7 @@ export async function runLookoutTick(env: LookoutEnv, at: number = nowSeconds())
       .bind(at, ...(queued ?? []).map((row) => Number(row.id))).run();
   }
   await writeSetting(db, CURSOR_KEY, String(cursor), at);
-  if (result.raid) await raidHeadsUp(db, fresh ?? [], backlog, at);
+  if (result.raid) await raidHeadsUp(db, (fresh ?? []).filter((row) => aiReviewEligible(row)), backlog, at);
   return result;
 }
 
@@ -501,11 +510,12 @@ async function raidHeadsUp(db: ForumDb, rows: readonly Row[], backlog: number, a
 
 // A post with an attachment stays hidden for the moment its upload takes
 // (staged_at is set), so the cursor can pass it before anyone could see it.
-// It waits in the queue and is read once it is up.
-async function queueStaged(db: ForumDb, from: number, to: number, at: number): Promise<void> {
-  if (to <= from) return;
-  await db.prepare("INSERT INTO lookout_queue (post_id, queued_at) SELECT id, ? FROM posts " +
-    "WHERE id > ? AND id <= ? AND staged_at IS NOT NULL ON CONFLICT(post_id) DO NOTHING").bind(at, from, to).run();
+// It waits in the queue and is read once it is up. Goes by what the fresh read
+// saw, since the upload may have finished in the meantime.
+async function queueStaged(db: ForumDb, ids: readonly number[], at: number): Promise<void> {
+  if (ids.length === 0) return;
+  await db.prepare("INSERT INTO lookout_queue (post_id, queued_at) SELECT id, ? FROM posts WHERE id IN (" +
+    ids.map(() => "?").join(", ") + ") ON CONFLICT(post_id) DO NOTHING").bind(at, ...ids).run();
 }
 
 // Edits call this so Lookout reads the new text. It rides waitUntil, does

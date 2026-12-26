@@ -248,6 +248,33 @@ test("an edit made while the AI reads the old text is read next time", async () 
   assert.equal(reports(id).length, 1);
 });
 
+test("a new post edited before its first read is read once", async () => {
+  switchOn();
+  const id = seedPost(db, { authorId: member, body: "nice clip, well played" });
+  await queueLookoutRead(env, null, id, now() - 1);
+  assert.equal((await runLookoutTick(env)).read, 1);
+  assert.deepEqual(calls.map((call) => call.ids.length), [1]);
+});
+
+test("an upload that finishes while Lookout is reading is still read", async () => {
+  switchOn();
+  const id = seedPost(db, { authorId: member, body: "free robux scam click here", visibility: "hidden" });
+  db.prepare("UPDATE posts SET staged_at = ? WHERE id = ?").run(now(), id);
+  // The attempt note is written right after the fresh read: publish then.
+  db.exec("CREATE TRIGGER publish_mid_run AFTER INSERT ON site_settings WHEN NEW.key = 'lookout.attempt' BEGIN " +
+    "UPDATE posts SET visibility = 'public', staged_at = NULL; END");
+  await runLookoutTick(env, now() - 30);
+  await runLookoutTick(env);
+  assert.equal(reports(id).length, 1);
+});
+
+test("staff posts never count towards a raid", async () => {
+  switchOn();
+  const admin = await seedUser(db, { username: "boss", role: "admin" });
+  for (let index = 0; index < 130; index += 1) seedPost(db, { authorId: admin, body: "announcement number " + index });
+  assert.equal((await runLookoutTick(env)).raid, false);
+});
+
 test("risky but no judge answer yet: waits, never counts as done", async () => {
   switchOn();
   const plain = env.AI as unknown as { run: (model: string, input: unknown) => Promise<unknown> };
@@ -259,8 +286,10 @@ test("risky but no judge answer yet: waits, never counts as done", async () => {
   await runLookoutTick(env);
   assert.equal(verdict(id)?.ai_status, "failed");
   env.AI = plain as never;
+  calls = [];
   await runLookoutTick(env);
   assert.equal(verdict(id)?.ai_status, "judged");
+  assert.deepEqual(calls.map((call) => call.model), [JUDGE_MODEL], "the saved screen score is reused");
   assert.equal(reports(id).length, 1);
 });
 
