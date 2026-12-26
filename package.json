@@ -60,7 +60,7 @@
     "twemoji:build": "node scripts/emoji/build.ts",
     "forumfont:build": "node scripts/forum-font/build.ts",
     "emoji:data": "node scripts/emoji-data.ts",
-    "preview:beta": "node scripts/build-anubis.ts && wrangler preview --env beta --var COMMIT_SHA:$(git rev-parse --short HEAD)"
+    "preview:beta": "node scripts/preview-beta.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
