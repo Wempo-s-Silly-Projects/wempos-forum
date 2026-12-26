@@ -197,11 +197,13 @@ test("a board's starting text lands in a member's composer when they pick the bo
       await board.selectOption(BOARD);
       assert.equal(await body.inputValue(), text);
       // What someone wrote is kept when they switch, until they ask.
-      await body.fill("my own words");
+      const DRAFT = /^\/api\/drafts\//;
+      await member.write("PUT", DRAFT, () => body.fill("my own words"));
       await board.selectOption("help");
       assert.equal(await body.inputValue(), "my own words");
       await board.selectOption(BOARD);
-      await reset.click();
+      // Back to the untouched template: their kept draft goes, it isn't theirs.
+      await member.write("DELETE", DRAFT, () => reset.click());
       assert.equal(await body.inputValue(), text, "reset to template (the page asks first)");
       const posted = await member.write("POST", /^\/api\/posts$/, () => page.click('form:has(#post-create-new-body) button:has-text("post message")'));
       assert.equal(posted.status, 201, posted.text);

@@ -18,8 +18,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Two things only accounts older than this year still meet: the upgrade to
-// Accounts v2 and the question for facts sign-up now asks. Nobody can make
+// Things only accounts older than this year still meet: the upgrade to
+// Accounts v2, the question for facts sign-up now asks, and the age check
+// that follows when somebody answers they're too young. Nobody can make
 // such an account any more, so the check ages a fresh one in the throwaway
 // forum's own database file. It runs alone, so nothing else is writing there.
 import assert from "node:assert/strict";
@@ -107,4 +108,38 @@ test("a member whose facts are missing is asked once, and can post after answeri
     await postAs(person, `now I may post ${username}`);
     await person.expectClean("the forum after answering");
   });
+});
+
+test("somebody who answers that they're too young can't post until the owner has checked", async () => {
+  const { person, username } = await freshMember("young");
+  const owner = await Person.open("owner-age-check", "owner");
+  await person.run("age-hold", async () => {
+    const page = person.page;
+    ageAccount(username,
+      "DELETE FROM member_facts WHERE user_id = (SELECT id FROM users WHERE username = ?)",
+      "DELETE FROM signup_consents WHERE user_id = (SELECT id FROM users WHERE username = ?)");
+    await person.goto("/");
+    const prompt = page.locator(".member-facts-prompt");
+    await page.selectOption("#facts-country", "US");
+    await page.locator("#facts-region").selectOption("ME");
+    await prompt.locator('select[id$="birth-month"]').selectOption({ index: 1 });
+    await prompt.locator('select[id$="birth-year"]').selectOption(String(new Date().getFullYear() - 9));
+    await saves(person, "answering too young", "POST", /^\/api\/me\/facts$/, () => prompt.locator("button[type=submit]").click());
+    await person.goto("/");
+    await prompt.getByText(say("errors.ageHold")).waitFor();
+    await refused(person, "posting while the age is unchecked", "POST", "/api/posts", { body: "let me in" }, 403);
+    await person.expectClean("a locked account can still read");
+
+    const form = owner.page.locator('form[data-form="admin-age-hold"]');
+    await owner.goto(`/users/${username}`);
+    await form.locator("select").selectOption("13-15");
+    await saves(owner, "unlocking after a check", "POST", /^\/api\/admin\/users\/[0-9]+\/age-hold$/, () => form.locator("button[type=submit]").click());
+    await expectStatus(owner, say("admin.msg.ageHoldCleared"));
+    await form.waitFor({ state: "detached" });
+    await person.goto("/");
+    await page.locator("article.post-card").first().waitFor();
+    assert.equal(await prompt.count(), 0, "the lock note is still there");
+    await postAs(person, `checked and welcome ${username}`);
+    await person.expectClean("the forum after the check");
+  }).finally(() => owner.close());
 });
