@@ -144,8 +144,11 @@ test("going invisible takes a member off the who's online list, going visible pu
       await other.expectClean("reading the who's online list");
     });
   } finally {
-    await callAs(me, "POST", "/api/presence", { invisible: false });
-    await me.close();
     await other.close();
+    // Seen again whatever happened above (run() has closed the first page).
+    const again = await Person.open(username, username);
+    await again.goto("/");
+    await callAs(again, "POST", "/api/presence", { invisible: false });
+    await again.close();
   }
 });
