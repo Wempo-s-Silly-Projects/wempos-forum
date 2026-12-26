@@ -67,7 +67,7 @@ export function memberNotice(forumUrl        , optOutBy      )         {
 
 /** Brand names for the source buttons: the same in every language. */
 const FORUM_NAMES                                         = [
-  ["phpbb", "phpBB"], ["xenforo", "XenForo"], ["discourse", "Discourse"], ["mybb", "MyBB"], ["flarum", "Flarum"], // i18n-ignore: brand names
+  ["phpbb", "phpBB"], ["xenforo", "XenForo"], ["discourse", "Discourse"], ["mybb", "MyBB"], ["flarum", "Flarum"], ["nodebb", "NodeBB"], // i18n-ignore: brand names
 ];
 
 /** Old-forum steps for a picked source (community-import-upload.ts). */

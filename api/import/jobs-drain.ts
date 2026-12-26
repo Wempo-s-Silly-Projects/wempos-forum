@@ -24,7 +24,8 @@
 // is left comes back as a Pending batch for the next tick.
 import { MAX_ATTACHMENT_BYTES } from "../attachments.ts";
 import { forumDb } from "../core/forum-db.ts";
-import type { ImportPost } from "./bundle.ts";
+import type { ImportPost, MissingItem } from "./bundle.ts";
+import type { ImportBatch } from "./discord/import.ts";
 import type { FetchImpl } from "./discord/client.ts";
 import { lookup } from "./batch.ts";
 import type { Pending, PendingStage } from "./jobs-store.ts";
@@ -94,6 +95,23 @@ export function discordImageFetcher(fetchImpl: FetchImpl, subrequests: Subreques
   };
 }
 
+/** Most pictures one post can bring: it has to fit in a single tick. */
+export const MAX_IMAGES_PER_POST = 40;
+
+/** Lists the pictures past that instead of waiting for a tick with room,
+ *  which would never come. */
+function capImages(batch: ImportBatch): ImportBatch {
+  if (!batch.posts.some((post) => (post.images?.length ?? 0) > MAX_IMAGES_PER_POST)) return batch;
+  const over = batch.posts.flatMap((post) => (post.images ?? []).slice(MAX_IMAGES_PER_POST).map((image): MissingItem => ({
+    kind: "image", reason: "unsupported", sourceId: image.sourceId, detail: "more than " + MAX_IMAGES_PER_POST + " pictures in one post",
+  })));
+  return {
+    ...batch,
+    posts: batch.posts.map((post) => ({ ...post, images: (post.images ?? []).slice(0, MAX_IMAGES_PER_POST) })),
+    missing: [...batch.missing, ...over],
+  };
+}
+
 /** How many posts from `index` fit in the subrequests left (images). */
 function postsThatFit(posts: readonly ImportPost[], index: number, left: number): number {
   let end = index;
@@ -151,7 +169,7 @@ async function runStage(ctx: DrainContext, pending: Pending): Promise<Pending | 
 
 /** Writes a pending batch as far as today allows. null = all written. */
 export async function drain(ctx: DrainContext, start: Pending): Promise<Pending | null> {
-  let pending: Pending | null = start;
+  let pending: Pending | null = { ...start, batch: capImages(start.batch) };
   while (pending) {
     const left = await runStage(ctx, pending);
     if (left) return left;

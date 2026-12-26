@@ -77,6 +77,8 @@ const SHA_FILE = /([0-9a-f]{40})\.[A-Za-z0-9]+$/i;
 const CORE = ['posts', 'topics', 'users'] as const;
 
 const REVIEW_PENDING = '0';
+/** queued_posts.state in Discourse before 2.3, which had no reviewables. */
+const QUEUE_NEW = '1';
 const WAITING_DETAIL = 'waiting for approval on old forum';
 
 const PASS1: CopyFilter = new Map([
@@ -87,6 +89,7 @@ const PASS1: CopyFilter = new Map([
   ['posts', new Set(['id', 'topic_id', 'post_number'])],
   ['permalinks', new Set(['url', 'topic_id', 'post_id'])],
   ['reviewables', new Set(['id', 'type', 'status'])],
+  ['queued_posts', new Set(['id', 'state'])],
   ['site_settings', new Set(['name', 'value'])],
 ]);
 const PASS2: CopyFilter = new Map([
@@ -114,7 +117,7 @@ interface Collected {
   filesBySha1: Map<string, string>;
   /** Addresses Discourse sent on to a topic or a post. */
   permalinks: { url: string; topicId: string; postId: string }[];
-  /** Ids of posts still waiting for a moderator. */
+  /** "reviewable:7" / "queued:7": posts still waiting for a moderator. */
   waiting: string[];
   /** The whole site was for members only. */
   loginRequired: boolean;
@@ -250,7 +253,9 @@ function collect(c: Collected, table: string, row: CopyRow): void {
     const url = s(row.url).replace(/^\/+|\/+$/g, '');
     if (url !== '') c.permalinks.push({ url, topicId: s(row.topic_id), postId: s(row.post_id) });
   } else if (table === 'reviewables') {
-    if (row.type === 'ReviewableQueuedPost' && s(row.status) === REVIEW_PENDING) c.waiting.push(s(row.id));
+    if (row.type === 'ReviewableQueuedPost' && s(row.status) === REVIEW_PENDING) c.waiting.push(`reviewable:${s(row.id)}`);
+  } else if (table === 'queued_posts') {
+    if (s(row.state) === QUEUE_NEW) c.waiting.push(`queued:${s(row.id)}`);
   } else if (table === 'site_settings') {
     if (row.name === 'login_required') c.loginRequired = bool(row.value);
   }
@@ -494,7 +499,7 @@ export async function* readDiscourse(reopen: () => AsyncIterable<Uint8Array>, op
   for (const m of data.users.values()) members.add(m);
   const places = new Places(data.categories, data.loginRequired);
   places.all(out);
-  for (const id of data.waiting) out.missing({ kind: 'other', reason: 'unsupported', sourceId: `reviewable:${id}`, detail: WAITING_DETAIL });
+  for (const id of data.waiting) out.missing({ kind: 'other', reason: 'unsupported', sourceId: id, detail: WAITING_DETAIL });
   const orderer = new TopicOrderer();
   const ctx: PostCtx = { data, members, places, orderer, out, aliases: topicAliases(data) };
   const emit = (posts: ImportPost[]) => posts.forEach((p) => out.post(p));

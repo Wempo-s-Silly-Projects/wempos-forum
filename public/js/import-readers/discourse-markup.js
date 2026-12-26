@@ -275,7 +275,9 @@ function html(s        )         {
     out += s.slice(i, lt);
     if (s.startsWith('<!--', lt)) {
       const close = s.indexOf('-->', lt + 4);
-      i = close < 0 ? s.length : close + 3;
+      // Never closed: Discourse shows it as plain text, so keep it.
+      if (close < 0) out += '<!--';
+      i = close < 0 ? lt + 4 : close + 3;
       continue;
     }
     HTML_TAG.lastIndex = lt;

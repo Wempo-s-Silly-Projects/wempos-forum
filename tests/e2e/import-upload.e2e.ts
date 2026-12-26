@@ -60,8 +60,17 @@ test("the owner uploads an old MyBB backup and its topics come in", async () => 
     await page.goto(start.headers().location ?? "", { waitUntil: "domcontentloaded" });
     await me.settle();
     const panel = page.locator(".community-import");
-    await panel.getByRole("button", { name: "MyBB" }).click();
     const form = panel.locator(".import-upload");
+    // NodeBB asks for an address instead of a file, and says what's wrong with one.
+    await panel.getByRole("button", { name: "NodeBB" }).click();
+    await form.locator("input[type=url]").fill("http://old.example.com");
+    for (const box of await form.locator("input[type=checkbox]").all()) await box.check();
+    me.allow({ method: "POST", path: /^\/api\/admin\/import\/nodebb\/start$/, status: 400 });
+    const refused = await me.write("POST", /^\/api\/admin\/import\/nodebb\/start$/, () => form.getByRole("button", { name: "start reading the forum" }).click());
+    assert.equal(refused.status, 400);
+    await form.getByText("real web address, starting with https://").waitFor();
+    if (process.env.IMPORT_SHOT) await page.screenshot({ path: process.env.IMPORT_SHOT, fullPage: true });
+    await panel.getByRole("button", { name: "MyBB" }).click();
     await form.locator("input[type=file]").setInputFiles(BACKUP);
     await form.locator("input[type=text], input:not([type])").first().fill("Old Place");
     for (const box of await form.locator("input[type=checkbox]").all()) await box.check();

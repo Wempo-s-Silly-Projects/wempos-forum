@@ -25,6 +25,8 @@
 //   POST /api/admin/import/discord/check   {token}       bot name + servers
 //   POST /api/admin/import/discord/start   {token, guildId, gapHours,
 //                                           optOut, optOutPolicy, consent}
+//   POST /api/admin/import/nodebb/start    {address, consent}  no token: read
+//                                           as a guest over its public API
 //   GET  /api/admin/import/status                        the newest job
 //   POST /api/admin/import/go | pause | resume {token?} | cancel
 //   GET  /api/admin/import/missing.csv                   what couldn't come
@@ -37,9 +39,12 @@ import { searchIndexOn } from "./batch.ts";
 import { databaseBytes, loadBudget } from "./budget.ts";
 import { DiscordClient, DiscordError, type FetchImpl } from "./discord/client.ts";
 import { estimateImport } from "./jobs-estimate.ts";
-import { handleUploadRoutes } from "./upload-routes.ts";
+import { newNodebbState } from "./jobs-nodebb.ts";
+import { oldSiteHost } from "./jobs-staged.ts";
+import { NodebbClient, NodebbError, normaliseBaseUrl } from "./nodebb/client.ts";
+import { handleUploadRoutes, readForumConsent } from "./upload-routes.ts";
 import {
-  hasActiveJob, isStagedSource, loadLatestJob, newRunnerState, sealBotToken, type JobRow, type JobStatus,
+  hasActiveJob, isStagedSource, loadLatestJob, newRunnerState, sealBotToken, type JobRow, type JobStatus, type RunnerState,
 } from "./jobs-store.ts";
 import { missingCsv, importReport } from "./report.ts";
 
@@ -164,10 +169,67 @@ async function start(request: Request, env: Env): Promise<Response> {
   return json({ ok: true, jobId }, 201, NO_STORE);
 }
 
+const NODEBB_MESSAGES: Readonly<Record<string, string>> = {
+  bad_address: "that has to be your forum's real web address, starting with https://.",
+  not_allowed: "that forum only opens for people who are signed in, so there's nothing public to bring over.",
+  not_nodebb: "that doesn't look like a NodeBB forum. use the address of its front page.",
+  moved: "that address sends people somewhere else. open it, then copy the address you end up on.",
+  forum_down: "couldn't reach that forum right now. check the address, or try again in a bit.",
+  rate_limited: "that forum asked us to slow down. wait a minute and try again.",
+};
+const ADDRESS_MAX = 500;
+const CONFIG_REQUESTS = 2;
+
+function nodebbFail(error: unknown): HttpError {
+  if (!(error instanceof NodebbError)) throw error;
+  const code = NODEBB_MESSAGES[error.code] ? error.code : "not_nodebb";
+  return fail(400, "import_forum_" + code, NODEBB_MESSAGES[code] as string);
+}
+
+/** The forum's address, once it has answered like a NodeBB forum does. */
+async function checkNodebb(raw: unknown, forumUrl: string): Promise<string> {
+  try {
+    const address = typeof raw === "string" ? raw.trim() : "";
+    if (address.length > ADDRESS_MAX || !oldSiteHost(address)) throw new NodebbError("bad_address", 0, "");
+    const baseUrl = normaliseBaseUrl(address);
+    const client = new NodebbClient({ baseUrl, fetchImpl: realFetch, forumUrl, requestCap: CONFIG_REQUESTS });
+    const config = await client.get("/api/config") as { relative_path?: unknown; siteTitle?: unknown } | null;
+    if (!config || typeof config !== "object" || typeof config.siteTitle !== "string") throw new NodebbError("not_nodebb", 200, "/api/config");
+    return baseUrl;
+  } catch (error) {
+    throw nodebbFail(error);
+  }
+}
+
+async function startNodebb(request: Request, env: Env, url: URL): Promise<Response> {
+  const ownerId = await owner(request, env, true);
+  const body = await readJson(request);
+  readForumConsent(body.consent);
+  const db = forumDb(env);
+  const busy = () => fail(409, "import_active", "an import is already going. finish or cancel it first.");
+  if (await hasActiveJob(db)) throw busy();
+  const oldSiteUrl = await checkNodebb(body.address, forumOrigin(env, url));
+  if (await hasActiveJob(db)) throw busy();
+  const now = Math.floor(Date.now() / 1000);
+  const inserted = await db.prepare(
+    "INSERT INTO import_jobs (source, status, community_name, settings_json, runner_json, created_at, updated_at) " +
+      "VALUES ('nodebb', 'scanning', '', ?, ?, ?, ?)",
+  ).bind(
+    JSON.stringify({ oldSiteUrl, createdBy: ownerId, consentAt: now }),
+    JSON.stringify({ ...newRunnerState(""), nodebb: newNodebbState(oldSiteUrl) }), now, now,
+  ).run();
+  return json({ ok: true, jobId: Number(inserted.meta.last_row_id) }, 201, NO_STORE);
+}
+
 /** Next 00:00 UTC after nowMs, as ISO text. */
 export function nextUtcMidnight(nowMs: number): string {
   const d = new Date(nowMs);
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1)).toISOString();
+}
+
+function scanProgress({ scan, nodebb }: RunnerState): Record<string, unknown> {
+  if (nodebb) return { phase: nodebb.scan.phase, places: nodebb.scan.plan.places.length, counted: nodebb.scan.catIndex, units: nodebb.scan.queue.length };
+  return { phase: scan.phase, places: scan.plan.places.length, counted: scan.countIndex, units: scan.plan.units.length };
 }
 
 async function describe(env: Env, db: ForumDb, job: JobRow, origin: string): Promise<Record<string, unknown>> {
@@ -190,7 +252,7 @@ async function describe(env: Env, db: ForumDb, job: JobRow, origin: string): Pro
     lastError: job.lastError,
     ...(staged ? { fileBytes: job.settings.fileBytes, oldSiteUrl: job.settings.oldSiteUrl } : {}),
     scan: summary,
-    scanProgress: job.status === "scanning" && !staged ? { phase: state.scan.phase, places: state.scan.plan.places.length, counted: state.scan.countIndex, units: state.scan.plan.units.length } : null,
+    scanProgress: job.status === "scanning" && !staged ? scanProgress(state) : null,
     estimate,
     progress: {
       phase: state.phase,
@@ -238,11 +300,27 @@ async function stagedControl(db: ForumDb, job: JobRow, action: string): Promise<
   }
 }
 
+/** Where a paused job goes on from. A scan that finished while the owner was
+ *  pausing still waits for their go: nothing is written before that. */
+function resumeTo({ scan, importCursor, nodebb, pending }: RunnerState): JobStatus {
+  if ((nodebb?.scan.phase ?? scan.phase) !== "done") return "scanning";
+  const started = nodebb ? nodebb.piece > 1 || nodebb.importCursor.started : importCursor.started;
+  return started || pending ? "importing" : "scanned";
+}
+
+/** NodeBB: nothing secret to paste, so resume just carries on where it was. */
+async function nodebbControl(db: ForumDb, job: JobRow, action: string): Promise<void> {
+  if (action === "pause") await move(db, ["scanning", "importing"], "paused");
+  else if (action === "resume") await move(db, ["paused"], resumeTo(job.state), ", last_error = NULL");
+  else await stagedControl(db, job, action);
+}
+
 async function control(request: Request, env: Env, action: string): Promise<Response> {
   await owner(request, env, true);
   const db = forumDb(env);
   const latest = await loadLatestJob(db);
   if (latest && isStagedSource(latest.source)) await stagedControl(db, latest, action);
+  else if (latest?.source === "nodebb") await nodebbControl(db, latest, action);
   else if (action === "go") await move(db, ["scanned"], "importing");
   else if (action === "pause") await move(db, ["scanning", "importing"], "paused");
   else if (action === "cancel") await move(db, ["scanning", "scanned", "importing", "paused"], "cancelled", ", bot_token_sealed = NULL");
@@ -250,7 +328,7 @@ async function control(request: Request, env: Env, action: string): Promise<Resp
     const body = await readJson(request);
     const job = await loadLatestJob(db);
     if (!job || job.status !== "paused") throw fail(409, "import_wrong_state", "the import isn't in a state where that works. reload the page?");
-    const back: JobStatus = job.state.scan.phase === "done" ? "importing" : "scanning";
+    const back = resumeTo(job.state);
     if (body.token !== undefined && body.token !== "") {
       const sealed = await sealBotToken(env, job.id, readToken(body.token));
       await move(db, ["paused"], back, ", bot_token_sealed = ?, last_error = NULL", [sealed]);
@@ -287,6 +365,7 @@ export async function handleImportRoutes(request: Request, env: Env, url: URL, p
   if (method !== "POST") return null;
   if (path === "/api/admin/import/discord/check") return check(request, env, url);
   if (path === "/api/admin/import/discord/start") return start(request, env);
+  if (path === "/api/admin/import/nodebb/start") return startNodebb(request, env, url);
   const action = path.match(CONTROL);
   return action ? control(request, env, action[1] as string) : null;
 }

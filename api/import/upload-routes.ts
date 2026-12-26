@@ -95,7 +95,7 @@ function readOldSite(value: unknown): string {
   return url;
 }
 
-function readConsent(value: unknown): void {
+export function readForumConsent(value: unknown): void {
   const c = value && typeof value === "object" ? value as Record<string, unknown> : {};
   if (c.ownerOfForum !== true || c.membersTold !== true) {
     throw fail(400, "consent_required", "tick both boxes first. they're what makes this ok to do.");
@@ -118,7 +118,7 @@ async function start(request: Request, env: Env): Promise<Response> {
   const source = readSource(body.source);
   const communityName = readName(body.communityName);
   const oldSiteUrl = readOldSite(body.oldSiteUrl);
-  readConsent(body.consent);
+  readForumConsent(body.consent);
   const db = forumDb(env);
   if (await hasActiveJob(db)) throw fail(409, "import_active", "an import is already going. finish or cancel it first.");
   const now = Math.floor(Date.now() / 1000);

@@ -181,6 +181,12 @@ Nothing is uploaded, and it never prints post text, email addresses or
 passwords. `missing.tsv` lists everything that can't come over; it can hold
 names of boards and files, so treat it as private.
 
+NodeBB is the exception: it needs no backup. Pick **NodeBB** on the import
+page, give your old forum's `https://` address, and your new forum reads it a
+bit every minute, the way a visitor who isn't signed in would. Boards that
+need a sign-in stay out and are listed. It goes best once people have stopped
+posting on the old one.
+
 You can do the whole import with one command too, which is handy for a big
 backup. On the import page, pick your old forum, fill in its name and
 address, tick the boxes, open **use one command instead** and make your

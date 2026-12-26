@@ -48,9 +48,10 @@ import type { FetchImage } from "./writer.ts";
 export const RECORDS_PER_TICK = 200;
 /** Stage rows deleted per cleanup page. */
 export const CLEANUP_ROWS = 200;
-const MIN_TICK_ROWS = 500;
+export const MIN_TICK_ROWS = 500;
 const MAX_TEXT = 2000;
-const MAX_IMAGES_PER_POST = 50;
+/** Read this many; past MAX_IMAGES_PER_POST (jobs-drain.ts) they're listed. */
+const MAX_IMAGE_RECORDS = 2000;
 const MAX_LIST = 200;
 const UNREADABLE = "unreadable line in upload";
 const FRAME_SLACK = 1024;
@@ -111,7 +112,7 @@ function post(v: Record<string, unknown>): ImportPost | null {
   return {
     sourceId, placeId: text(v.placeId, 200), authorId: text(v.authorId, 200), createdAt: time(v.createdAt) ?? 0,
     body: v.body, topicId,
-    images: list(v.images, MAX_IMAGES_PER_POST).map(image).filter((i): i is ImportImage => i !== null),
+    images: list(v.images, MAX_IMAGE_RECORDS).map(image).filter((i): i is ImportImage => i !== null),
     ...(editedAt ? { editedAt } : {}),
     ...(typeof v.replyToId === "string" && v.replyToId ? { replyToId: text(v.replyToId, 200) } : {}),
     ...(v.pinned === true ? { pinned: true } : {}),
@@ -293,7 +294,7 @@ export function stagedImageFetcher(
 
 // --------------------------------------------------------------- ticks
 
-async function cleanupTick(db: ForumDb, job: JobRow, nowMs: number): Promise<JobSave> {
+export async function cleanupTick(db: ForumDb, job: JobRow, nowMs: number): Promise<JobSave> {
   const budget = await loadBudget(db, job.id, nowMs);
   if (!canSpend(budget, Math.min(CLEANUP_ROWS, Math.floor(budget.limit / 10)))) {
     return { fromStatus: job.status, state: { ...job.state, waitingForBudget: true } };

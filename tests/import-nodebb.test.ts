@@ -174,7 +174,7 @@ test('scan: category pages are followed (2 topics a page) and pinned topics kept
   const fake = fakeNodebb(fx);
   const { cursor } = await scanAll(fake);
   const general = fake.calls.filter((c) => c.startsWith('/api/category/2/general'));
-  assert.deepEqual(general, ['/api/category/2/general?page=1', '/api/category/2/general?page=2']);
+  assert.deepEqual(general, ['/api/category/2/general?page=1&sort=recently_created', '/api/category/2/general?page=2&sort=recently_created']);
   const welcome = cursor.plan.units.find((u) => u.tid === 10);
   assert.equal(welcome?.pinned, true);
   assert.equal(welcome?.slug, '10/welcome-thread');

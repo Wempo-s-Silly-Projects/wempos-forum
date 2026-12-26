@@ -141,8 +141,11 @@ export class PhpbbGuest                       {
     }
   }
 
-  canRead(forumId        , asParent         )          {
-    const optionId = this.optionIds.get(asParent ? 'f_list' : 'f_read');
+  /** Only the board's own "can read" counts: viewtopic.php never looks at the
+   *  boards above it (phpBB 3.2 viewtopic.php 399-412), so a topic under a
+   *  closed parent was open to anyone with the link, search engines too. */
+  canRead(forumId        )          {
+    const optionId = this.optionIds.get('f_read');
     if (optionId === undefined) return false;
     const settings = (this.byForum.get(forumId) ?? [])
       .filter((e) => e.who === '' || this.groups.has(e.who))
@@ -184,11 +187,13 @@ export class MybbGuest                       {
     return this.group;
   }
 
-  canRead(forumId        , asParent         )          {
+  /** The board's own rights settle it (MyBB 1.8 showthread.php 126-160): a
+   *  row that opens a board counts even under a closed category. */
+  canRead(forumId        )          {
     const r = this.rights(forumId);
     // The group's own "can view" is for the whole site.
     if (this.group?.view !== true || !r?.view) return false;
-    return asParent || (r.threads && !r.ownOnly);
+    return r.threads && !r.ownOnly;
   }
 }
 

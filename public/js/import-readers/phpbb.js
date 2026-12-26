@@ -146,7 +146,7 @@ class Places {
                    closed              ;
   constructor(forums                            , guest            ) {
     this.forums = forums;
-    this.closed = new ClosedBoards(forums, (id, asParent) => forums.get(id)?.password !== true && guest.canRead(id, asParent));
+    this.closed = new ClosedBoards(forums, (id, asParent) => asParent || (forums.get(id)?.password !== true && guest.canRead(id)));
   }
 
   /** 3.0's global announcements show wherever a guest can read at all. */

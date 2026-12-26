@@ -25,6 +25,8 @@
 //                           owner's go on the import page)
 //   importing -> done      (reads pages, writes them inside the daily row
 //                           budget, then fixes Discord message links)
+//   (a NodeBB forum goes through jobs-nodebb.ts, an uploaded backup through
+//   jobs-staged.ts; neither has a token)
 //   paused    : Discord refused the token or a permission; the owner pastes
 //               a new token and resumes. Also when the owner pauses.
 //   failed    : something kept breaking (5 ticks in a row) or a bug.
@@ -39,9 +41,10 @@ import { importStep, type ImportBatch } from "./discord/import.ts";
 import { scanStep } from "./discord/scan.ts";
 import type { DiscordMessage } from "./discord/types.ts";
 import { discordImageFetcher, drain, TICK_SUBREQUESTS, type DrainContext, type Subrequests } from "./jobs-drain.ts";
+import { nodebbTick } from "./jobs-nodebb.ts";
 import { stagedImageFetcher, stagedTick } from "./jobs-staged.ts";
 import {
-  isStagedSource, loadRunnableJob, openBotToken, saveJob, takeLease,
+  countKilledTick, failure, isStagedSource, MAX_FAILURES, loadRunnableJob, openBotToken, saveJob, takeLease,
   type JobRow, type JobSave, type JobStatus, type Pending, type RunnerState,
 } from "./jobs-store.ts";
 import { fixupLinksPage, rewriteKnownLinks } from "./links.ts";
@@ -51,7 +54,6 @@ import type { ImportEnv } from "./writer.ts";
 
 /** Don't start a tick's writing with less than this left today. */
 export const MIN_TICK_ROWS = 500;
-export const MAX_FAILURES = 5;
 const LINK_PAGES_PER_TICK = 5;
 const LINK_ROWS_PER_PAGE = 300;
 const LINK_POSTS_PER_PAGE = 100;
@@ -145,7 +147,7 @@ export function discordErrorEffect(error: DiscordError): Pick<JobSave, "status" 
 async function scanTick(tick: Tick): Promise<JobSave> {
   const { job } = tick;
   const result = await scanStep(clientFor(tick), job.state.scan);
-  const state: RunnerState = { ...job.state, scan: result.cursor, summary: result.summary };
+  const state: RunnerState = { ...job.state, scan: result.cursor, summary: result.summary, failures: 0 };
   const base = { fromStatus: job.status, state };
   if (result.error) return { ...base, ...discordErrorEffect(result.error) };
   if (!result.done) return { ...base, lastError: null };
@@ -183,7 +185,7 @@ async function linksTick(tick: Tick): Promise<JobSave> {
 
 function drainContext(tick: Omit<Tick, "token">, userNames: Map<string, string>): DrainContext {
   const fetchImpl = tick.deps.fetchImpl ?? realFetch;
-  const fetchImage = isStagedSource(tick.job.source)
+  const fetchImage = tick.job.source !== "discord"
     ? stagedImageFetcher(tick.db, tick.job.id, tick.job.settings.oldSiteUrl, fetchImpl, tick.control.subrequests)
     : discordImageFetcher(fetchImpl, tick.control.subrequests);
   return {
@@ -198,11 +200,6 @@ async function loadUserNames(db: ForumDb, jobId: number): Promise<Map<string, st
     "SELECT m.source_id, u.username FROM import_members m JOIN users u ON u.id = m.user_id WHERE m.job_id = ? LIMIT 20000",
   ).bind(jobId).all<{ source_id: string; username: string }>();
   return new Map((result.results || []).map((row) => [String(row.source_id), String(row.username)]));
-}
-
-function failure(state: RunnerState, fromStatus: JobStatus, code: string): JobSave {
-  const failures = state.failures + 1;
-  return { fromStatus, state: { ...state, failures }, lastError: code, ...(failures >= MAX_FAILURES ? { status: "failed" as const } : {}) };
 }
 
 async function readTick(tick: Tick): Promise<JobSave> {
@@ -255,16 +252,25 @@ async function work(tick: Tick): Promise<JobSave> {
 /** One step of the active import job, if there is one. */
 export async function runImportTick(env: TickEnv, nowMs: number = Date.now(), deps: TickDeps = {}): Promise<TickOutcome> {
   const db = forumDb(env);
-  const job = await loadRunnableJob(db);
-  if (!job) return { ran: false };
+  const found = await loadRunnableJob(db);
+  if (!found) return { ran: false };
   const nowS = Math.floor(nowMs / 1000);
-  if (!(await takeLease(db, job.id, nowS))) return { ran: false, jobId: job.id, note: "busy" };
+  if (!(await takeLease(db, found.id, nowS))) return { ran: false, jobId: found.id, note: "busy" };
+  const job = await countKilledTick(db, found);
   let save: JobSave;
   try {
     const control = { stop: false, subrequests: { used: 0, cap: deps.subrequestCap ?? TICK_SUBREQUESTS } };
-    if (isStagedSource(job.source)) {
+    if (job.state.failures >= MAX_FAILURES) {
+      save = { fromStatus: job.status, state: job.state, status: "failed", lastError: "tick_failed" };
+    } else if (isStagedSource(job.source)) {
       const plain = { env, db, job, nowMs, deps, control };
       save = await stagedTick(db, job, drainContext(plain, await loadUserNames(db, job.id)), nowMs);
+    } else if (job.source === "nodebb") {
+      save = await nodebbTick({
+        db, job, nowMs, control, ctx: drainContext({ env, db, job, nowMs, deps, control }, await loadUserNames(db, job.id)),
+        fetchImpl: deps.fetchImpl ?? realFetch, forumUrl: configuredOrigin(env.SITE_ORIGIN) || FALLBACK_ORIGIN,
+        ...(deps.sleep ? { sleep: deps.sleep } : {}),
+      });
     } else {
       const token = await openBotToken(env, job.id, job.tokenSealed);
       save = token
@@ -275,6 +281,13 @@ export async function runImportTick(env: TickEnv, nowMs: number = Date.now(), de
     console.error("import tick failed:", error instanceof Error ? error.name : "unknown");
     save = failure(job.state, job.status, "tick_failed");
   }
-  await saveJob(db, job.id, save, nowS);
+  try {
+    await saveJob(db, job.id, save, nowS);
+  } catch (error) {
+    // Too big for one value, most likely. The old state still fits.
+    console.error("import tick save failed:", error instanceof Error ? error.name : "unknown");
+    save = failure(job.state, job.status, "tick_failed");
+    await saveJob(db, job.id, save, nowS);
+  }
   return { ran: true, jobId: job.id, status: save.status ?? job.status };
 }

@@ -302,8 +302,10 @@ function insertPostStatement(
   ).bind(member.userId, ...parent.binds, body, createdAt, lastActivity, editedAt, placement.board, pinnedAt, key);
 }
 
+// 0 is kept: an old forum with a broken clock showed 1970 too, and "now" would
+// put an ancient topic at the top of the feed as if it were new.
 const validTime = (value: unknown, fallback: number): number =>
-  typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : fallback;
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : fallback;
 
 async function buildPost(context: PostContext, post: ImportPost): Promise<BuiltPost> {
   const { db, jobId, nowS } = context.run;

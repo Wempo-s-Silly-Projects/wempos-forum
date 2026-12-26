@@ -91,6 +91,15 @@ function tick(document: Document, name: string, text: string): { name: string; b
   return { name, box, label };
 }
 
+/** The two agreements every old forum needs. */
+function forumConsent(document: Document): { box: HTMLElement; consent: () => { ownerOfForum: boolean; membersTold: boolean } } {
+  const owner = tick(document, "ownerOfForum", t("import.upload.ownerOfForum"));
+  const told = tick(document, "membersTold", t("import.consent.membersTold"));
+  const box = el(document, "fieldset", undefined, "import-consents");
+  box.append(el(document, "legend", t("import.upload.consent")), owner.label, told.label);
+  return { box, consent: () => ({ ownerOfForum: owner.box.checked, membersTold: told.box.checked }) };
+}
+
 export interface UploadSetupOptions {
   readonly source: ForumSource;
   readonly request?: ImportRequest;
@@ -112,6 +121,36 @@ export function failureText(error: unknown): string {
   if (e.code === "backup_unreadable") return t("import.upload.badFile");
   const why = Number(e.status) > 0 && typeof e.message === "string" && e.message ? e.message : t("import.error.generic");
   return t("import.upload.failed", { why });
+}
+
+/** NodeBB: no backup file. The forum's own cron reads the old forum over its
+ *  public API, so all it needs is the address and the two agreements. */
+export function createNodebbSetup(document: Document, request: ImportRequest, onStarted: () => void): HTMLElement {
+  const section = el(document, "section", undefined, "import-step import-upload");
+  const address = el(document, "input");
+  address.type = "url";
+  address.placeholder = "https://";
+  const { box, consent } = forumConsent(document);
+  const start = button(document, t("import.nodebb.start"));
+  const status = el(document, "p", undefined, "import-status");
+  status.setAttribute("role", "status");
+  start.addEventListener("click", async () => {
+    start.disabled = true;
+    status.textContent = "";
+    try {
+      await request("/api/admin/import/nodebb/start", { method: "POST", body: { address: address.value.trim(), consent: consent() } });
+      onStarted();
+    } catch (error) {
+      const e = error as { status?: unknown; message?: unknown };
+      status.textContent = Number(e?.status) > 0 && typeof e.message === "string" && e.message ? e.message : t("import.error.generic");
+      start.disabled = false;
+    }
+  });
+  section.append(
+    el(document, "h3", t("import.nodebb.title")), el(document, "p", t("import.nodebb.help"), "muted"),
+    labelled(document, t("import.nodebb.address"), address), box, start, status,
+  );
+  return section;
 }
 
 /** "use one command instead": makes the job and its one-time key, then shows
@@ -162,9 +201,7 @@ export function createUploadSetup(document: Document, options: UploadSetupOption
   oldSite.type = "url";
   oldSite.placeholder = "https://";
   oldSite.value = options.oldSiteUrl ?? "";
-  const ticks = [tick(document, "ownerOfForum", t("import.upload.ownerOfForum")), tick(document, "membersTold", t("import.consent.membersTold"))];
-  const consentBox = el(document, "fieldset", undefined, "import-consents");
-  consentBox.append(el(document, "legend", t("import.upload.consent")), ...ticks.map((item) => item.label));
+  const { box: consentBox, consent } = forumConsent(document);
   const start = button(document, t("import.upload.start"));
   const bar = el(document, "progress");
   bar.hidden = true;
@@ -172,7 +209,6 @@ export function createUploadSetup(document: Document, options: UploadSetupOption
   status.setAttribute("role", "status");
   let jobId = options.jobId;
   let fileBytes = options.fileBytes ?? 0;
-  const consent = () => ({ ownerOfForum: ticks[0]?.box.checked === true, membersTold: ticks[1]?.box.checked === true });
   start.addEventListener("click", async () => {
     const picked = file.files?.[0];
     if (!picked) { status.textContent = t("import.upload.file"); return; }

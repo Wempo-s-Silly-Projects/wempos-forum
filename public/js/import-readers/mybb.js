@@ -51,9 +51,11 @@ import {
 import { rows } from './sql-dump.js';
 
 export const MYBB_DEFAULT_PREFIX = 'mybb_';
-const PASS1 = [...MYBB_PERMISSION_TABLES, 'privatemessages', 'attachments', 'forums', 'threads', 'polls', 'users']         ;
+const PASS1 = [...MYBB_PERMISSION_TABLES, 'privatemessages', 'attachments', 'forums', 'threads', 'polls', 'users', 'google_seo']         ;
 const CORE = ['posts', 'threads', 'users']         ;
 const VISIBLE = 1;
+/** mybb_google_seo.idtype for a thread. */
+const SEO_THREAD = 4;
 const NEWS_NAME = /announce|news|updates/i;
 const BCRYPT = /^\$2[abxy]\$/;
 const VIDEO = /\[video=([a-z0-9_]+)\]([\s\S]*?)\[\/video\]/gi;
@@ -68,6 +70,8 @@ const VIDEO = /\[video=([a-z0-9_]+)\]([\s\S]*?)\[\/video\]/gi;
                                          
                                            
                 
+                                                                        
+                                  
                    
                           
  
@@ -114,7 +118,7 @@ export function convertMybbText(text        )           {
 function emptyCollected()            {
   const forums = new Map               ();
   return {
-    users: new Map(), forums, threads: new Map(), attachments: new Map(), hiddenAttachments: new Map(), polls: [],
+    users: new Map(), forums, threads: new Map(), attachments: new Map(), hiddenAttachments: new Map(), polls: [], seoNames: new Map(),
     guest: new MybbGuest((id) => forums.get(id)?.parentId), privateMessages: 0,
   };
 }
@@ -166,6 +170,9 @@ function collect(c           , suffix        , row     , base                   
     collectAttachment(c, row, base);
   } else if (suffix === 'polls') {
     c.polls.push({ id: str(row.pid), threadId: str(row.tid), question: str(row.question) });
+  } else if (suffix === 'google_seo') {
+    const id = str(row.id);
+    if (num(row.idtype) === SEO_THREAD && str(row.url) !== '') c.seoNames.set(id, [...(c.seoNames.get(id) ?? []), str(row.url)]);
   } else if (suffix === 'privatemessages') {
     c.privateMessages += 1;
   } else {
@@ -200,7 +207,7 @@ class Places {
                    closed              ;
   constructor(forums                            , guest           ) {
     this.forums = forums;
-    this.closed = new ClosedBoards(forums, (id, asParent) => forums.get(id)?.shut !== true && guest.canRead(id, asParent));
+    this.closed = new ClosedBoards(forums, (id, asParent) => forums.get(id)?.shut !== true && (asParent || guest.canRead(id)));
   }
 
   isClosed(id        )          {
@@ -237,8 +244,9 @@ class Places {
   }
 }
 
-function threadStartExtras(t        )                      {
+function threadStartExtras(t        , seoNames                    = [])                      {
   return {
+    ...(seoNames.length > 0 ? { sourceTopicAliases: seoNames.map((name) => `path:Thread-${name}`) } : {}),
     ...(t.pinned ? { pinned: true } : {}),
     oldPaths: [`/showthread.php?tid=${t.id}`, `/thread-${t.id}.html`],
   };
@@ -321,7 +329,7 @@ function convertPost(row     , thread        , ctx         )               {
     return [];
   }
   const place = ctx.places.use(thread.forumId, ctx.out);
-  const extras = threadStartExtras(thread);
+  const extras = threadStartExtras(thread, ctx.data.seoNames.get(thread.id));
   const postHidden = row.visible !== undefined && row.visible !== null && num(row.visible) !== VISIBLE;
   if (thread.hidden || postHidden) {
     ctx.out.missing({ kind: 'post', reason: 'unsupported', sourceId: id, place: place.name, detail: thread.hidden ? TOPIC_HIDDEN_DETAIL : HIDDEN_DETAIL });

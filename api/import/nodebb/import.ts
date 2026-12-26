@@ -34,6 +34,9 @@ import type { NbPost, NbTopicPage } from './types.ts';
 
 export type { ImportBatch, ImportSink };
 
+/** Answers that lose one topic, not the whole import. */
+const GONE: ReadonlySet<string> = new Set(['not_found', 'not_allowed', 'too_big']);
+
 export interface ImportCursor {
   /** Places and place-level missing items were handed to the sink. */
   started: boolean;
@@ -78,6 +81,10 @@ function placeName(plan: ImportPlan, unit: TopicUnit): string {
   return plan.places.find((p) => p.sourceId === unit.placeId)?.name ?? unit.placeId;
 }
 
+function topicGone(plan: ImportPlan, unit: TopicUnit, reason: 'private_place' | 'unsupported'): ImportBatch['missing'][number] {
+  return { kind: 'post', reason, sourceId: `topic:${unit.tid}`, place: placeName(plan, unit), detail: 'topic gone during import' };
+}
+
 interface Tally { read: number; posts: number }
 
 function convertTopicPage(plan: ImportPlan, unit: TopicUnit, c: ImportCursor, body: NbTopicPage, tally: Tally): { batch: ImportBatch; mainPid: string | null; topicStart: string | null } {
@@ -112,17 +119,22 @@ async function importPage(client: NodebbClient, plan: ImportPlan, c: ImportCurso
   try {
     body = (await client.get(topicPath(unit), { page: String(c.page), sort: 'oldest_to_newest' })) as NbTopicPage;
   } catch (err) {
-    if (!(err instanceof NodebbError) || (err.code !== 'not_found' && err.code !== 'not_allowed')) throw err;
-    // Gone or locked away between the scan and now: say so, move on.
+    if (!(err instanceof NodebbError) || !GONE.has(err.code)) throw err;
+    // Too long to read, gone or locked away between the scan and now: say so, move on.
     const reason = err.code === 'not_allowed' ? 'private_place' : 'unsupported';
-    await sink({ places: [], posts: [], members: [], missing: [{ kind: 'post', reason, sourceId: `topic:${unit.tid}`, place: placeName(plan, unit), detail: 'topic gone during import' }] });
+    await sink({ places: [], posts: [], members: [], missing: [topicGone(plan, unit, reason)] });
+    return nextUnit(c, plan.units.length);
+  }
+  // NodeBB answers "that moved" with a bare string, and an empty topic with
+  // no posts. Either way the scan counted them, so say they didn't come.
+  if (!Array.isArray(body?.posts) || body.posts.length === 0) {
+    await sink({ places: [], posts: [], members: [], missing: [topicGone(plan, unit, 'unsupported')] });
     return nextUnit(c, plan.units.length);
   }
   const { batch, mainPid, topicStart } = convertTopicPage(plan, unit, c, body ?? {}, tally);
   await sink(batch);
   const pageCount = Math.max(1, Number(body?.pagination?.pageCount) || 1);
-  const empty = !Array.isArray(body?.posts) || body.posts.length === 0;
-  if (empty || c.page >= pageCount) return nextUnit(c, plan.units.length);
+  if (c.page >= pageCount) return nextUnit(c, plan.units.length);
   return { ...c, page: c.page + 1, mainPid, topicStart };
 }
 

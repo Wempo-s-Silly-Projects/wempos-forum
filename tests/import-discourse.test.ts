@@ -105,6 +105,7 @@ function dumpSql(loginRequired = false): string {
     copyBlock('site_settings', ['id', 'name', 'data_type', 'value'], [[1, 'title', 1, 'Test'], ...(loginRequired ? [[2, 'login_required', 5, 't']] : [])]),
     copyBlock('permalinks', ['id', 'url', 'topic_id', 'post_id', 'category_id'], [[1, 'archive/topic/900', 100, null, null], [2, 'viewtopic.php?p=7', null, 1001, null], [3, 'c/old', null, null, 10]]),
     copyBlock('reviewables', ['id', 'type', 'status', 'payload'], [[7, 'ReviewableQueuedPost', 0, 'words'], [8, 'ReviewableQueuedPost', 1, 'words'], [9, 'ReviewableFlaggedPost', 0, 'words']]),
+    copyBlock('queued_posts', ['id', 'state', 'raw'], [[4, 1, 'words'], [5, 3, 'words']]),
     'CREATE INDEX idx ON public.posts USING btree (id);\n',
   ].join('');
 }
@@ -276,4 +277,10 @@ test('a bare .sql.gz (no uploads) imports the same posts and lists every image a
 test('files that are not a Discourse backup are refused with a clear message', async () => {
   await assert.rejects(readAll(Buffer.from('COPY public.other (id) FROM stdin;\n1\n\\.\n')), /Discourse tables \(posts, topics, users\)/);
   await assert.rejects(readAll(gzipSync(tarArchive([{ name: 'readme.txt', data: 'hi' }]))), /no dump\.sql\.gz/);
+});
+
+test('a post still waiting in the old queued_posts table is listed, a refused one is not', async () => {
+  const { missing } = flat(await readAll(backupTarGz()));
+  assert.equal(missingFor(missing, 'queued:4').length, 1);
+  assert.equal(missingFor(missing, 'queued:5').length, 0);
 });

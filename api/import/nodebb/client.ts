@@ -45,7 +45,11 @@
 // A 429 with a short Retry-After is slept through and tried once more; a
 // long one ends the tick with 'rate_limited'. 401/403/404 are never retried.
 
+import { readCapped } from '../jobs-drain.ts';
+
 export const DEFAULT_REQUEST_CAP = 40;
+/** Biggest answer read: a page of 20 long posts is well under 1 MB. */
+export const MAX_ANSWER_BYTES = 1_500_000;
 /** Longest rate-limit wait slept inside one tick. */
 export const DEFAULT_MAX_WAIT_MS = 2000;
 const MS_PER_SECOND = 1000;
@@ -56,6 +60,8 @@ export type NodebbErrorCode =
   | 'not_found'        // 404: gone (or not a NodeBB forum)
   | 'rate_limited'     // 429 with a long wait: try next tick
   | 'forum_down'       // 5xx or network failure
+  | 'moved'            // it sends us to another site
+  | 'too_big'          // an answer longer than any real page
   | 'not_nodebb'       // the answer wasn't JSON (a login page, a proxy page...)
   | 'invalid_request'; // any other 4xx: a bug on our side, never retried
 
@@ -123,6 +129,16 @@ function statusCode(status: number): NodebbErrorCode {
   return 'invalid_request';
 }
 
+function sameSite(location: string | null, from: string): string | null {
+  if (location === null) return null;
+  try {
+    const to = new URL(location, from);
+    return to.origin === new URL(from).origin ? to.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 function retryAfterMs(res: Response): number {
   const value = res.headers.get('retry-after');
   if (value === null) return MS_PER_SECOND;
@@ -169,14 +185,17 @@ export class NodebbClient {
     throw new NodebbError('rate_limited', 429, path, this.maxWaitMs);
   }
 
-  /** One request. Returns null after sleeping off a short 429. */
-  private async send(url: string, path: string): Promise<unknown> {
+  /** One request. Returns null after sleeping off a short 429. A redirect is
+   *  followed once, and only within the same site: the owner said yes for
+   *  this address, not for wherever it might point. */
+  private async send(url: string, path: string, hop = 0): Promise<unknown> {
     if (this.used >= this.cap) throw new BudgetSpent();
     this.used += 1;
     let res: Response;
     try {
       res = await this.fetchImpl(url, {
         method: 'GET',
+        redirect: 'manual',
         headers: { Accept: 'application/json', 'User-Agent': this.userAgent },
       });
     } catch {
@@ -188,11 +207,23 @@ export class NodebbClient {
       await this.sleep(wait);
       return null;
     }
+    if (res.status >= 300 && res.status < 400) {
+      const next = sameSite(res.headers.get('location'), url);
+      if (next === null || hop > 0) throw new NodebbError('moved', res.status, path);
+      return this.send(next, path, hop + 1);
+    }
     if (!res.ok) throw new NodebbError(statusCode(res.status), res.status, path);
     const type = res.headers.get('content-type') ?? '';
     if (!type.toLowerCase().includes('json')) throw new NodebbError('not_nodebb', res.status, path);
+    let bytes: Uint8Array | null;
     try {
-      return await res.json();
+      bytes = await readCapped(res, MAX_ANSWER_BYTES);
+    } catch {
+      throw new NodebbError('forum_down', res.status, path);
+    }
+    if (bytes === null || bytes.length > MAX_ANSWER_BYTES) throw new NodebbError('too_big', res.status, path);
+    try {
+      return JSON.parse(new TextDecoder().decode(bytes));
     } catch {
       throw new NodebbError('not_nodebb', res.status, path);
     }

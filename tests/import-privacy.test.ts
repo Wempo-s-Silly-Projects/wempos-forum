@@ -92,14 +92,14 @@ test('phpBB: only boards with a "yes, read" for guests come', async () => {
     [2, 3, 0, 17, 0],                    // members only
     [1, 4, 0, 17, 0], [1, 4, 20, 0, 0],  // "never" beats "yes"
     [6, 5, 0, 17, 0],                    // a group the guest only asked to join
-    [1, 6, 0, 17, 0], [1, 7, 0, 17, 0],  // password, and under it
-    [1, 8, 0, 17, 0],                    // readable, but its parent is not listed
+    [1, 6, 0, 17, 0], [1, 7, 0, 17, 0],  // password, and under it: a password covers one board
+    [1, 8, 0, 17, 0],                    // readable by its link, though its parent is closed
     [1, 9, 0, 15, 0],                    // may see it, may not read it
   ]);
-  assert.deepEqual(await openBoards(readPhpbb, tables, boards.map(([id]) => id)), ['1', '2']);
+  assert.deepEqual(await openBoards(readPhpbb, tables, boards.map(([id]) => id)), ['1', '2', '7', '8']);
 });
 
-test('phpBB: a parent only has to be visible, and guest-only user rights count', async () => {
+test('phpBB: a parent does not matter, and guest-only user rights count', async () => {
   const tables = phpbb([['1', '0'], ['2', '1'], ['3', '0']], [[1, 1, 0, 15, 0], [1, 2, 0, 17, 0], [1, 3, 0, 17, 0]], {
     phpbb_acl_users: { cols: 'user_id forum_id auth_option_id auth_role_id auth_setting', rows: [[1, 3, 20, 0, 0], [7, 2, 20, 0, 0]] },
   });
@@ -128,11 +128,11 @@ test('MyBB: board rights, inherited rights, passwords and switched-off boards', 
   ];
   const tables = mybb(boards, [
     [2, 1, 0, 0, 0],                  // staff room; 3 inherits it
-    [4, 1, 1, 1, 0],                  // opened again, but under 2
+    [4, 1, 1, 1, 0],                  // opened again, though under 2
     [5, 1, 1, 0, 0], [6, 1, 1, 1, 1], // titles only; own threads only
     [1, 2, 0, 0, 0],                  // another group's row says nothing here
   ]);
-  assert.deepEqual(await openBoards(readMybb, tables, boards.map((b) => b.id)), ['1']);
+  assert.deepEqual(await openBoards(readMybb, tables, boards.map((b) => b.id)), ['1', '4']);
 });
 
 test('MyBB: a site closed to guests has no public board, whatever a board says', async () => {
@@ -248,4 +248,12 @@ test('private messages are counted in one line, never read', async () => {
     ]);
     assert.ok(!JSON.stringify(r).includes('secretpm'));
   }
+});
+
+test('MyBB: Google SEO names come along for open topics only', async () => {
+  const r = await read(readMybb, mybb([{ id: '1' }, { id: '2' }], [[2, 1, 0, 0, 0]], [1, 1], {
+    mybb_google_seo: { cols: 'rowid idtype id url active', rows: [[1, 4, 1, 'New-name', 1], [2, 4, 1, 'Old-name', null], [3, 3, 1, 'A-board', 1], [4, 4, 2, 'secret2.', 1]] },
+  }));
+  assert.deepEqual(r.posts.map((p) => p.sourceTopicAliases), [['path:Thread-New-name', 'path:Thread-Old-name']]);
+  assert.ok(!JSON.stringify(r).includes('secret2.'));
 });

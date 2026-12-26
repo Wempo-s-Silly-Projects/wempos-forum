@@ -40,6 +40,17 @@ import { BudgetSpent, type NodebbClient, NodebbError } from './client.ts';
 import { isOn, type NbCategory, type NbCategoryPage, type NbConfig, type NbTopic } from './types.ts';
 
 export const DEFAULT_POSTS_PER_PAGE = 20;
+/** Newest topic first by when it was made (NodeBB 4), so a reply made during
+ *  the scan can't push a topic past a page we already read. Older versions
+ *  don't know the name and keep their own order. */
+const TOPIC_ORDER = 'recently_created';
+/** Topic ids kept to spot one that shows up again on a later tick's page. */
+const SEEN_TOPICS = 200;
+/** Topic starters kept for the member estimate, so the cursor stays small. */
+const MAX_AUTHORS = 20_000;
+/** The cursor sits in one database value, so boards and names are capped. */
+const MAX_CATEGORIES = 2000;
+const MAX_NAME = 200;
 const ANNOUNCEMENT_NAME = /announce|news|updates/i;
 
 /** One topic to page through in the import. */
@@ -78,6 +89,8 @@ export interface ScanCursor {
   catPage: number;
   stats: Record<string, PlaceStats>;
   authors: number[];
+  /** Pinned and latest topic ids already handed over by takeFound. */
+  seen: number[];
   missing: Partial<Record<MissingReason, number>>;
 }
 
@@ -98,6 +111,7 @@ export function newScanCursor(baseUrl: string): ScanCursor {
     catPage: 1,
     stats: {},
     authors: [],
+    seen: [],
     missing: {},
   };
 }
@@ -115,15 +129,18 @@ function asArray<T>(value: unknown): T[] {
   return Array.isArray(value) ? (value as T[]) : [];
 }
 
+/** '' = asked for by number instead. */
+const shortSlug = (slug: unknown): string => (typeof slug === 'string' && slug.length <= MAX_NAME * 2 ? slug : '');
+
 /** Flatten the category tree (subcategories under `children`). */
 export function flattenCategories(list: readonly NbCategory[], parent?: string, depth = 0): CategoryRef[] {
   const out: CategoryRef[] = [];
   for (const cat of list) {
     if (typeof cat?.cid !== 'number') continue;
-    const name = cat.name ?? String(cat.cid);
+    const name = String(cat.name ?? cat.cid).slice(0, MAX_NAME);
     const isLink = typeof cat.link === 'string' && cat.link.trim() !== '';
     if (!isLink && !isOn(cat.disabled)) {
-      out.push({ cid: cat.cid, slug: cat.slug ?? '', name, ...(parent !== undefined ? { parent } : {}) });
+      out.push({ cid: cat.cid, slug: shortSlug(cat.slug), name, ...(parent !== undefined ? { parent } : {}) });
     }
     if (depth < 20) out.push(...flattenCategories(asArray<NbCategory>(cat.children), name, depth + 1));
   }
@@ -153,7 +170,7 @@ function addPlace(c: ScanCursor, ref: CategoryRef): void {
 
 function readTopics(c: ScanCursor, ref: CategoryRef, topics: readonly NbTopic[], authors: Set<number>): void {
   const placeId = String(ref.cid);
-  const known = new Set(c.plan.units.map((u) => u.tid));
+  const known = new Set([...c.seen, ...c.plan.units.map((u) => u.tid)]);
   const stats = c.stats[placeId] ?? { posts: 0, imageBytes: 0, images: 0 };
   for (const t of topics) {
     if (typeof t?.tid !== 'number' || known.has(t.tid) || isOn(t.scheduled)) continue;
@@ -165,7 +182,7 @@ function readTopics(c: ScanCursor, ref: CategoryRef, topics: readonly NbTopic[],
       continue;
     }
     const posts = Math.max(0, Number(t.postcount) || 0);
-    c.plan.units.push({ tid: t.tid, slug: t.slug ?? '', placeId, title: t.title ?? '', pinned: isOn(t.pinned), posts });
+    c.plan.units.push({ tid: t.tid, slug: shortSlug(t.slug), placeId, title: String(t.title ?? '').slice(0, MAX_NAME * 2), pinned: isOn(t.pinned), posts });
     stats.posts += posts;
     if (typeof t.uid === 'number' && t.uid > 0) authors.add(t.uid);
   }
@@ -178,13 +195,17 @@ async function advance(client: NodebbClient, c: ScanCursor, authors: Set<number>
   switch (c.phase) {
     case 'config': {
       const config = (await client.get('/api/config')) as NbConfig;
-      c.plan.communityName = typeof config.siteTitle === 'string' ? config.siteTitle : '';
+      c.plan.communityName = typeof config?.siteTitle === 'string' ? config.siteTitle.slice(0, MAX_NAME) : '';
       c.phase = 'categories';
       return true;
     }
     case 'categories': {
       const body = (await client.get('/api/categories')) as { categories?: unknown };
-      c.queue = flattenCategories(asArray<NbCategory>(body.categories));
+      const all = flattenCategories(asArray<NbCategory>(body?.categories));
+      c.queue = all.slice(0, MAX_CATEGORIES);
+      for (const ref of all.slice(MAX_CATEGORIES)) {
+        addPlaceMissing(c, { kind: 'place', reason: 'unsupported', sourceId: String(ref.cid), place: ref.name, detail: 'too many boards' });
+      }
       c.phase = 'topics';
       return true;
     }
@@ -208,13 +229,14 @@ async function advanceTopics(client: NodebbClient, c: ScanCursor, authors: Set<n
   }
   let page: NbCategoryPage;
   try {
-    page = (await client.get(categoryPath(ref), { page: String(c.catPage) })) as NbCategoryPage;
+    page = (await client.get(categoryPath(ref), { page: String(c.catPage), sort: TOPIC_ORDER })) as NbCategoryPage;
+    // A bare string is NodeBB's "that moved".
+    if (page === null || typeof page !== 'object') throw new NodebbError('not_found', 200, categoryPath(ref));
   } catch (err) {
-    if (!(err instanceof NodebbError) || (err.code !== 'not_allowed' && err.code !== 'not_found')) throw err;
+    if (!(err instanceof NodebbError) || (err.code !== 'not_allowed' && err.code !== 'not_found' && err.code !== 'too_big')) throw err;
     const reason: MissingReason = err.code === 'not_allowed' ? 'private_place' : 'unsupported';
-    if (c.catPage === 1) {
-      addPlaceMissing(c, { kind: 'place', reason, sourceId: String(ref.cid), place: ref.name, ...(reason === 'unsupported' ? { detail: 'category gone' } : {}) });
-    }
+    const detail = c.catPage > 1 ? `the rest of it, from page ${c.catPage}` : reason === 'unsupported' ? 'category gone' : undefined;
+    addPlaceMissing(c, { kind: 'place', reason, sourceId: String(ref.cid), place: ref.name, ...(detail ? { detail } : {}) });
     nextCategory(c);
     return true;
   }
@@ -229,6 +251,9 @@ async function advanceTopics(client: NodebbClient, c: ScanCursor, authors: Set<n
   const topics = asArray<NbTopic>(page.topics);
   readTopics(c, ref, topics, authors);
   const pageCount = Math.max(1, Number(page.pagination?.pageCount) || 1);
+  if (topics.length === 0 && c.catPage < pageCount) {
+    addPlaceMissing(c, { kind: 'place', reason: 'unsupported', sourceId: String(ref.cid), place: ref.name, detail: `the rest of it, from page ${c.catPage}` });
+  }
   if (topics.length === 0 || c.catPage >= pageCount) nextCategory(c);
   else c.catPage += 1;
   return true;
@@ -254,6 +279,26 @@ export function summarise(c: ScanCursor): ScanSummary {
     images: 0,
     imageBytes: 0,
     missing: { ...emptyMissing(), ...c.missing },
+  };
+}
+
+/** What this tick's scan found. Kept outside the cursor (a big forum's topic
+ *  list doesn't fit in one database value). */
+export interface FoundTopics { units: TopicUnit[]; missing: MissingItem[] }
+
+/** Splits the found topics off the cursor. Never mutates it. */
+export function takeFound(cursor: ScanCursor): { cursor: ScanCursor; found: FoundTopics } {
+  const { units, placeMissing } = cursor.plan;
+  const pinned = units.filter((u) => u.pinned).map((u) => u.tid);
+  const latest = units.filter((u) => !u.pinned).map((u) => u.tid).reverse();
+  return {
+    cursor: {
+      ...cursor,
+      plan: { ...cursor.plan, units: [], placeMissing: [] },
+      seen: [...new Set([...pinned, ...latest, ...cursor.seen])].slice(0, SEEN_TOPICS),
+      authors: cursor.authors.slice(0, MAX_AUTHORS),
+    },
+    found: { units, missing: placeMissing },
   };
 }
 

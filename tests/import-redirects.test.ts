@@ -211,3 +211,12 @@ test("guests on a login-required forum are never redirected", async () => {
   assert.equal((await call(env, "/api/admin/settings", { method: "PUT", session, body: { key: "login_required", value: true } })).status, 200);
   assert.notEqual((await call(env, "/viewtopic.php?t=12")).status, 301);
 });
+
+test("MyBB Google SEO links open the topic, or the post they name", async () => {
+  const { env, topic, reply } = await seed("mybb");
+  env.__sqlite.prepare("INSERT INTO import_topics (job_id, source_topic_id, root_post_id) SELECT id, 'path:Thread-Caf\u00e9-times', ? FROM import_jobs").run(topic);
+  assert.equal(await locationOf(env, "/Thread-Caf%C3%A9-times"), "/posts/" + topic);
+  assert.equal(await locationOf(env, "/forum/Thread-Caf%C3%A9-times?page=2"), "/posts/" + topic);
+  assert.equal(await locationOf(env, "/Thread-Caf%C3%A9-times?pid=99"), "/posts/" + topic + "#reply-" + reply);
+  assert.equal(await locationOf(env, "/Thread-Someone-else"), 404);
+});

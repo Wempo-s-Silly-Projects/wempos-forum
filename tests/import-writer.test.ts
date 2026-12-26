@@ -455,3 +455,11 @@ test("CSV cells are quoted and can't run as formulas", () => {
   assert.equal(csvCell("=HYPERLINK(1)"), "'=HYPERLINK(1)");
   assert.equal(csvCell("@x"), "'@x");
 });
+
+test("a post the old forum dated 1970 stays there instead of jumping to today", async () => {
+  const { env, jobId } = await setup();
+  await writePosts(env, jobId, [post("old", { createdAt: 0 }), post("odd", { createdAt: -5 })], fetchImage, { nowMs: NOW_MS });
+  assert.equal(postFor(env, jobId, "old").created_at, 0);
+  assert.equal(postFor(env, jobId, "old").last_activity_at, 0);
+  assert.equal(postFor(env, jobId, "odd").created_at, Math.floor(NOW_MS / 1000));
+});

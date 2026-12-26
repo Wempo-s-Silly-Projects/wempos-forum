@@ -27,7 +27,7 @@ import { api } from "../api.js";
 import { t } from "../i18n.js";
 import { button, createImportSetup, el,                    } from "./community-import-setup.js";
 import { createClaimSection } from "./community-import-claim.js";
-import { createUploadSetup, FORUM_SOURCES,                  } from "./community-import-upload.js";
+import { createNodebbSetup, createUploadSetup, FORUM_SOURCES,                  } from "./community-import-upload.js";
 
 export const IMPORT_STATUS_PATH = "/api/admin/import/status";
 const POLL_MS = 10_000;
@@ -72,7 +72,8 @@ function estimateLines(document          , job           )                {
   if (!scan || !estimate) return [];
   const mb = Math.round(scan.imageBytes / MB);
   const lines = [
-    el(document, "p", t("import.estimate.found", { posts: num(scan.posts), members: num(scan.members), mb: num(mb) })),
+    // NodeBB only tells us about pictures and members as the posts come in.
+    el(document, "p", job.source === "nodebb" ? t("import.nodebb.found", { posts: num(scan.posts) }) : t("import.estimate.found", { posts: num(scan.posts), members: num(scan.members), mb: num(mb) })),
     el(document, "p", estimate.days <= 1 ? t("import.estimate.oneDay") : t("import.estimate.days", { days: num(estimate.days) })),
   ];
   if (!estimate.fits) lines.push(el(document, "p", t("import.estimate.tooBig", { mb: num(estimate.leftOutMb) }), "notice"));
@@ -80,6 +81,7 @@ function estimateLines(document          , job           )                {
 }
 
 function errorKey(code                           )         {
+  if (code === "forum_refused") return "import.problem.forumRefused";
   if (code === "bad_token" || code === "token_missing") return "import.problem.token";
   if (code === "missing_permission" || code === "not_found") return "import.problem.permission";
   if (code === "rate_limited" || code === "discord_down") return "import.problem.slow";
@@ -150,7 +152,7 @@ function jobView(view      , job           )                {
       return [title, el(document, "p", t("import.uploading"), "notice"), ...again, cancel(view)];
     }
     case "scanning":
-      return [title, el(document, "p", t("import.scanning", { done: num(job.scanProgress?.counted), total: num(job.scanProgress?.units) })),
+      return [title, el(document, "p", t(job.source === "nodebb" ? "import.nodebb.scanning" : "import.scanning", { done: num(job.scanProgress?.counted), total: num(job.scanProgress?.units) })),
         progressBar(document, job.scanProgress?.counted ?? 0, job.scanProgress?.units ?? 1), pause(view), cancel(view)];
     case "scanned":
       return [title, ...estimateLines(document, job),
@@ -171,8 +173,9 @@ function jobView(view      , job           )                {
       const label = el(document, "label", undefined, "import-field");
       label.append(el(document, "span", t("import.token.label")), token);
       // A backup import has no bot: nothing to paste to carry on.
-      const problem = isForum(job.source) && !job.lastError ? [] : [el(document, "p", t(errorKey(job.lastError)), "notice")];
-      return [title, ...problem, ...(isForum(job.source) ? [] : [label]),
+      const noBot = isForum(job.source) || job.source === "nodebb";
+      const problem = noBot && (!job.lastError || job.lastError === "forum_slow") ? [] : [el(document, "p", t(errorKey(job.lastError)), "notice")];
+      return [title, ...problem, ...(noBot ? [] : [label]),
         actionButton(view, t("import.resume"), "/api/admin/import/resume", () => (token.value ? { token: token.value } : {})), cancel(view)];
     }
     case "done": {
@@ -197,9 +200,10 @@ export function createImportPanel(data                                 , documen
   panel.append(el(document, "p", t("import.intro"), "muted"), body);
   const forumUrl = globalThis.location?.origin ?? "";
   let setupOpen = false;
-  const forumSteps = (source        )              => createUploadSetup(document, {
-    source: isForum(source) ? source : "phpbb", request, onStarted: () => { setupOpen = false; void view.refresh(); },
-  });
+  const started = ()       => { setupOpen = false; void view.refresh(); };
+  const forumSteps = (source        )              => (source === "nodebb"
+    ? createNodebbSetup(document, request, started)
+    : createUploadSetup(document, { source: isForum(source) ? source : "phpbb", request, onStarted: started }));
   const paint = (job                  )       => {
     if (setupOpen && (!job || ["done", "cancelled", "failed"].includes(job.status))) return;
     setupOpen = false;

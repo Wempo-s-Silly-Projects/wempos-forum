@@ -36,11 +36,14 @@ const VOID_TAGS = new Set(['br', 'img', 'hr', 'input', 'wbr', 'source', 'meta', 
 const SKIP_TAGS = new Set(['script', 'style', 'noscript', 'template', 'svg', 'math', 'button', 'textarea', 'select']);
 const EMBED_TAGS = new Set(['iframe', 'video', 'audio', 'object']);
 const FLATTEN = new Set(['THEAD', 'TBODY', 'TFOOT']);
-const TOKEN = /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<![^>]*>|<\/?([A-Za-z][A-Za-z0-9-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
+// Linear on purpose: the old forum's HTML is untrusted, so an unclosed
+// comment runs to the end (as in a browser), a tag name can't be split by
+// backtracking, and attributes stop at the next "<".
+const TOKEN = /<!--[\s\S]*?(?:-->|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|<![^>]*(?:>|$)|<\/?([A-Za-z][A-Za-z0-9-]*)(?![A-Za-z0-9-])((?:[^<>"']|"[^"]*"|'[^']*')*)>/g;
 const ATTR = /([^\s"'=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
 const SAID = /^\s*@([^\s:]+)\s+said(?:\s+in\s+[\s\S]*)?:\s*$/;
 const SAFE_LINK = /^(https?:\/\/|mailto:)/i;
-const MAX_DEPTH = 200;
+const MAX_DEPTH = 40;
 
 interface Raw { tag: string; attrs: Record<string, string>; children: MNode[] }
 
@@ -87,6 +90,8 @@ export function parseHtml(html: string): MNode[] {
       if (!m[0].endsWith('/>')) skipping = name;
       continue;
     }
+    // A paragraph can't hold another one: a new <p> ends the open one.
+    if (name === 'p' && top().tag === 'p') stack.pop();
     const el: Raw = { tag: name, attrs: parseAttrs(m[2] ?? ''), children: [] };
     top().children.push(el as unknown as MElement);
     if (!VOID_TAGS.has(name) && !m[0].endsWith('/>') && stack.length < MAX_DEPTH) stack.push(el);

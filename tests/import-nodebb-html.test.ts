@@ -23,6 +23,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { convertHtml, parseHtml } from '../api/import/nodebb/html.ts';
+import { MAX_POST_HTML } from '../api/import/nodebb/convert.ts';
 
 const ctx = { baseUrl: 'https://nbb.example.invalid', postId: '7', place: 'General' };
 const body = (html: string): string => convertHtml(html, ctx).body;
@@ -107,4 +108,16 @@ test('parseHtml never recurses past its depth cap', () => {
 
 test('no HTML survives: tags in text come out as text, never markup', () => {
   assert.equal(body('<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>'), '<script>alert(1)</script>');
+});
+
+test('hostile HTML is read in linear time', () => {
+  const ctx = { baseUrl: 'https://old.example.com', postId: '1', place: 'General' };
+  const nasty = ['<' + 'a'.repeat(200_000), '<!--'.repeat(50_000), '<!'.repeat(100_000), '<![CDATA['.repeat(20_000), '<a "'.repeat(50_000), `<a '"`.repeat(40_000), '<p>'.repeat(60_000), '<p><b>'.repeat(40_000), '<div>'.repeat(50_000), '<blockquote>'.repeat(25_000)];
+  for (const long of nasty) {
+    const html = long.slice(0, MAX_POST_HTML);
+    const began = performance.now();
+    convertHtml(html, ctx);
+    const took = performance.now() - began;
+    assert.ok(took < 1500, `${html.slice(0, 12)}... took ${Math.round(took)} ms`);
+  }
 });

@@ -97,6 +97,9 @@ const xenforo: Parser = (path, query) => {
 // /thread-12-lastpost.html, /printthread.php?tid=12, and the text archive's
 // /archive/index.php/thread-12.html (-2 = a later page).
 const mybb: Parser = (path, query) => {
+  // The Google SEO plugin: /Thread-some-title is a topic's other name
+  // (pathAliases), and ?pid=99 on it names the post.
+  if (/^\/Thread-[^/]+$/.test(path)) return post(queryId(query, "pid") ?? undefined);
   if (path === "/printthread.php") return topic(queryId(query, "tid") ?? undefined);
   if (path === "/showthread.php") {
     const pid = queryId(query, "pid");
@@ -174,13 +177,14 @@ export function parseOldPath(pathname: string, search: string): OldPathHit[] {
 // kept from an even older forum) can look like anything, so they are kept
 // whole, as a topic's other name.
 const MAX_ALIAS_PATH = 190;
+const ALIAS_SOURCES = ["discourse", "mybb"] as const; // also MyBB's Google SEO names
 function pathAliases(pathname: string, search: string): OldPathHit[] {
   let decoded: string;
   try { decoded = decodeURIComponent(pathname); } catch { return []; }
   return withoutPrefixes(decoded).map((path) => path.slice(1).replace(/\/$/, ""))
     .flatMap((path) => (search ? [path + search, path] : [path]))
     .filter((path) => path !== "" && path.length <= MAX_ALIAS_PATH)
-    .map((path) => ({ source: "discourse", kind: "topic" as const, id: "path:" + path }));
+    .flatMap((path) => ALIAS_SOURCES.map((source) => ({ source, kind: "topic" as const, id: "path:" + path })));
 }
 
 /** Our own post addresses never end in a slash and XenForo's always do, so

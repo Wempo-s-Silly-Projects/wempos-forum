@@ -32,6 +32,8 @@ import type { ImportBatch, ImportCursor } from "./discord/import.ts";
 import { newImportCursor } from "./discord/import.ts";
 import type { OptOutPolicy } from "./discord/convert.ts";
 import { newScanCursor, type ScanCursor } from "./discord/scan.ts";
+import type { ImportCursor as NodebbImportCursor } from "./nodebb/import.ts";
+import type { ScanCursor as NodebbScanCursor } from "./nodebb/scan.ts";
 
 export type JobStatus = "scanning" | "scanned" | "importing" | "paused" | "done" | "failed" | "cancelled";
 /** A job in one of these blocks a new one. */
@@ -43,6 +45,10 @@ export const LEASE_SECONDS = 120;
  *  of one of these in 'scanning' is still uploading: the runner skips it. */
 export const STAGED_SOURCES: readonly ImportSource[] = ["phpbb", "xenforo", "discourse", "mybb", "flarum"];
 export const isStagedSource = (source: string): boolean => (STAGED_SOURCES as readonly string[]).includes(source);
+/** Sources the cron reads by itself; the rest wait for the owner's upload. */
+export const FETCHED_SOURCES: readonly ImportSource[] = ["discord", "nodebb"];
+/** This many broken ticks in a row and the job fails. */
+export const MAX_FAILURES = 5;
 const TOKEN_BINDING = "import-bot-token:";
 
 export interface JobSettings {
@@ -91,10 +97,23 @@ export interface RunnerCounts {
   readonly linksOriginal: number;
 }
 
+/** Where a NodeBB import is (jobs-nodebb.ts). Its topic list lives in
+ *  import_stage, one piece per scan tick, numbered from 1. */
+export interface NodebbState {
+  readonly scan: NodebbScanCursor;
+  readonly importCursor: NodebbImportCursor;
+  /** Pieces written by the scan. */
+  readonly pieces: number;
+  /** The piece being imported. */
+  readonly piece: number;
+}
+
 export interface RunnerState {
   readonly scan: ScanCursor;
   readonly summary: ScanSummary | null;
   readonly importCursor: ImportCursor;
+  /** Only on a NodeBB import. */
+  readonly nodebb?: NodebbState;
   readonly pending: Pending | null;
   readonly phase: "read" | "links" | "cleanup";
   readonly stage: StageCursor;
@@ -181,7 +200,7 @@ const inList = (statuses: readonly JobStatus[]): string => statuses.map((s) => "
 export async function loadRunnableJob(db: ForumDb): Promise<JobRow | null> {
   return toJob(await db.prepare(
     "SELECT " + JOB_COLUMNS + " FROM import_jobs WHERE status IN (" + inList(RUNNABLE_STATUSES) + ") " +
-      "AND NOT (status = 'scanning' AND source <> 'discord') ORDER BY id LIMIT 1",
+      "AND NOT (status = 'scanning' AND source NOT IN (" + FETCHED_SOURCES.map((s) => "'" + s + "'").join(", ") + ")) ORDER BY id LIMIT 1",
   ).first<RawJob>());
 }
 
@@ -194,6 +213,15 @@ export async function hasActiveJob(db: ForumDb): Promise<boolean> {
   return Boolean(await db.prepare(
     "SELECT 1 AS hit FROM import_jobs WHERE status IN (" + inList(ACTIVE_STATUSES) + ") LIMIT 1",
   ).first());
+}
+
+/** A lease that ran out without being let go: that tick was killed (too much
+ *  CPU, say) before it could save. Counted, or it would be tried forever. */
+export async function countKilledTick(db: ForumDb, job: JobRow): Promise<JobRow> {
+  if (job.leaseUntil === 0) return job;
+  const state = { ...job.state, failures: job.state.failures + 1 };
+  await db.prepare("UPDATE import_jobs SET runner_json = json_set(runner_json, '$.failures', ?) WHERE id = ?").bind(state.failures, job.id).run();
+  return { ...job, state };
 }
 
 /** Takes the job for one tick. False when another tick holds it. */
@@ -227,6 +255,12 @@ export async function saveJob(db: ForumDb, jobId: number, save: JobSave, nowS: n
     JSON.stringify(save.state), save.fromStatus, status, keepError, save.lastError ?? null,
     save.communityName === undefined ? null : save.communityName.slice(0, 200), save.wipeToken ? 1 : 0, nowS, jobId,
   ).run();
+}
+
+/** A broken tick: try again next time, give up after a few in a row. */
+export function failure(state: RunnerState, fromStatus: JobStatus, code: string): JobSave {
+  const failures = state.failures + 1;
+  return { fromStatus, state: { ...state, failures }, lastError: code, ...(failures >= MAX_FAILURES ? { status: "failed" as const } : {}) };
 }
 
 type PepperEnv = Pick<Env, "PASSWORD_PEPPER">;

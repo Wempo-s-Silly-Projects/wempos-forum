@@ -79,12 +79,18 @@ function topicPaths(unit: TopicUnit): string[] {
   return text === '' ? [`/topic/${unit.tid}`] : [`/topic/${unit.tid}/${text}`, `/topic/${unit.tid}`];
 }
 
+/** NodeBB's own limit is 32,767 letters a post; its HTML is a bit longer. */
+export const MAX_POST_HTML = 150_000;
+
 /** Convert one post. If ctx.topicStart is null, this post starts the topic. */
 export function convertPost(post: NbPost, ctx: PostContext): PostResult {
   const pid = String(post.pid);
   const place = ctx.placeName;
   if (isOn(post.deleted)) {
     return { missing: [{ kind: 'post', reason: 'unsupported', sourceId: pid, place, detail: HIDDEN_DETAIL }] };
+  }
+  if ((post.content ?? '').length > MAX_POST_HTML) {
+    return { missing: [{ kind: 'post', reason: 'unsupported', sourceId: pid, place, detail: 'post too long to read' }] };
   }
   const html = convertHtml(post.content ?? '', { baseUrl: ctx.baseUrl, postId: pid, place });
   if (html.body.trim() === '' && html.images.length === 0) {

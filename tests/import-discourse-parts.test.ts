@@ -277,3 +277,8 @@ test('markup: uploads attached, remote images linked, HTML stripped, entities de
   ]);
   assert.deepEqual(r.remoteImages, ['https://img.example/r.png', 'javascript:alert', 'https://img.example/h.gif', 'https://img.example/bb.png']);
 });
+
+test('markup: an HTML comment that never closes keeps the words after it', () => {
+  assert.equal(convertDiscourseRaw('before <!-- never closed, still here').text, 'before <!-- never closed, still here');
+  assert.equal(convertDiscourseRaw('before <!-- gone -->after').text, 'before after');
+});
