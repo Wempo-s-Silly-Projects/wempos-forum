@@ -43,7 +43,9 @@ export interface ImportEstimate {
 export function estimateImport(
   summary: ScanSummary, options: { searchOn: boolean; dbBytes: number | null; dailyRows?: number; maxBytes?: number },
 ): ImportEstimate {
-  const perPost = ROWS.post + ROWS.map + (options.searchOn ? ROWS.searchPerPost : 0);
+  // Priced as a reply. A topic start skips the tally and adds a tag and a
+  // topic map row instead, which comes to about the same.
+  const perPost = ROWS.post + ROWS.replyTally + ROWS.map + (options.searchOn ? ROWS.searchPerPost : 0);
   const missing = Object.values(summary.missing).reduce((sum, n) => sum + (Number(n) || 0), 0);
   const chunks = summary.places.reduce((sum, p) => sum + Math.ceil(p.imageBytes / MAX_ATTACHMENT_CHUNK_BYTES), 0);
   const rows = summary.posts * perPost + summary.images * (ROWS.attachment + ROWS.dimensions) +

@@ -48,9 +48,10 @@ export interface WriteResult {
 
 // Written-row estimates. D1 counts each index entry as a written row, so
 // these include the table's indexes (see the migrations for each table).
+// replyTally is what the thread_reply_tally triggers (0151) add per reply.
 export const ROWS = Object.freeze({
-  post: 6, map: 1, threadTag: 2, missing: 2, attachment: 6, chunk: 2, dimensions: 1, permalink: 2,
-  rootBump: 3, searchPerPost: 12, user: 3, member: 1, tag: 3, place: 1, jobUpdate: 1,
+  post: 11, replyTally: 4, map: 1, threadTag: 2, missing: 2, attachment: 6, chunk: 2, dimensions: 1, permalink: 2,
+  rootBump: 4, searchPerPost: 12, user: 3, member: 1, tag: 3, place: 1, jobUpdate: 1,
 });
 export const MAX_BATCH_STATEMENTS = 90;
 export const MAX_BATCH_BYTES = 24 * 1024 * 1024;

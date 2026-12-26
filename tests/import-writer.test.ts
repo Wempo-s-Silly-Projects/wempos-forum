@@ -28,6 +28,7 @@ import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { seedUser } from "./helpers/seed.ts";
 import { verifyPassword } from "../api/core/passwords.ts";
 import type { ImportImage, ImportMember, ImportPlace, ImportPost } from "../api/import/bundle.ts";
+import { ROWS } from "../api/import/batch.ts";
 import { canSpend, utcDay } from "../api/import/budget.ts";
 import { baseUsername, tagSlug, usernameCandidate } from "../api/import/names.ts";
 import { csvCell, importReport, missingCsv } from "../api/import/report.ts";
@@ -319,6 +320,16 @@ test("budget stop + resume: stops before the limit, picks up the next day, ends 
   const tId = Number(postFor(env, jobId, "t").id);
   assert.equal(one(env, "SELECT COUNT(*) AS n FROM posts WHERE parent_id = ?", tId).n, 9, "every reply under its topic");
   assert.ok(Number(one(env, "SELECT rows_written_total AS n FROM import_jobs WHERE id = ?", jobId).n) > 0);
+});
+
+test("row costs count every index on the tables, so owners get honest day estimates", async () => {
+  const { env } = await setup();
+  const indexes = (table: string) => Number(one(env, "SELECT COUNT(*) AS n FROM pragma_index_list('" + table + "') WHERE origin <> 'pk'").n);
+  // A row costs one write, plus one for each index on its table.
+  assert.ok(ROWS.post >= 1 + indexes("posts"), "a new posts index has to go into ROWS.post");
+  // Each reply adds a tally row (and its indexes) and bumps the thread total.
+  assert.ok(ROWS.replyTally >= 1 + indexes("thread_reply_tally") + 1, "a new tally index has to go into ROWS.replyTally");
+  assert.ok(ROWS.attachment >= 1 + indexes("attachments"));
 });
 
 // ------------------------------------------------------------ images

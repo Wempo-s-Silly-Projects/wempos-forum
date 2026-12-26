@@ -334,7 +334,7 @@ async function buildPost(context: PostContext, post: ImportPost): Promise<BuiltP
     "INSERT OR IGNORE INTO import_posts (job_id, source_id, post_id, root_post_id) " +
       "SELECT ?, ?, p.id, " + root.sql + " FROM posts p WHERE p.author_id = ? AND p.idempotency_key = ?",
   ).bind(jobId, sourceId, ...root.binds, member.userId, key));
-  let estimate = ROWS.post + ROWS.map + (context.searchOn ? ROWS.searchPerPost : 0);
+  let estimate = ROWS.post + (isTopic ? 0 : ROWS.replyTally) + ROWS.map + (context.searchOn ? ROWS.searchPerPost : 0);
   if (isTopic && place?.tagId) {
     statements.push(db.prepare(
       "INSERT OR IGNORE INTO thread_tags (post_id, tag_id) SELECT post_id, ? FROM import_posts WHERE job_id = ? AND source_id = ?",
@@ -352,7 +352,7 @@ async function buildPost(context: PostContext, post: ImportPost): Promise<BuiltP
       { parent: followParent, board: placement.board }, null));
     const more = imageStatements(db, member.userId, moreKey, images.ready.slice(at, at + MAX_ATTACHMENT_FILES), nowS);
     statements.push(...more.statements);
-    estimate += ROWS.post + more.estimate;
+    estimate += ROWS.post + ROWS.replyTally + more.estimate;
     counts.followUps = (counts.followUps ?? 0) + 1;
   }
   // Old addresses are worked out by rule at visit time (redirects.ts) from
