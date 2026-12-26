@@ -47,7 +47,7 @@ test("passwords verify, refuse junk rows and unknown versions", async () => {
 });
 
 test("a current-version row is not re-hashed", async () => {
-  assert.equal(await upgradeStalePasswordHash(null, { password_version: 1 }, "x", PEPPER), false);
+  assert.equal(await upgradeStalePasswordHash(null, { password_version: 1, password_hash: "stored" }, "x", PEPPER), "stored");
 });
 
 test("password policy reads the stricter settings", async () => {

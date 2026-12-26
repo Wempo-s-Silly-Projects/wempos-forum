@@ -46,8 +46,8 @@
 // Case folding goes one UTF-16 unit at a time, because folding can lengthen
 // text ("İ" becomes "i" + U+0307); every folded and skeleton position maps
 // back to the original characters it came from.
-import { WordIndex, holdsStretched, letterRuns, likelyRegexes } from "./core/filter-lazy.js";
-import { REGEX_HINT, compileGlobEntry, compilePattern, compilePatternRegex, compileRegexEntry } from "./core/filter-patterns.js";
+import { REGEX_HINT, asciiPattern, compileGlobEntry, compilePatternRegex, compileRegexEntry, lazyPattern, patternsFor } from "./core/filter-patterns.js";
+import { hasStretchedWord, isStretchedWord, stretchedWords } from "./core/stretched-words.js";
 
 export { isPatternTooSlow } from "./core/filter-patterns.js";
 
@@ -76,7 +76,7 @@ const LEET_UNITS = Object.freeze({ "@": "a", $: "s", 0: "o", 1: "i", 3: "e", 4: 
 const isCombiningMark = (part) => part.charCodeAt(0) >= 0x0300 && part.charCodeAt(0) <= 0x036f;
 
 /** The lowercase a-z letters one original unit adds to a skeleton (maybe none, maybe several). */
-function unitLetters(unit) {
+function skeletonLetters(unit) {
   if (INVISIBLE_UNITS.has(unit)) return "";
   let lowered = unit.toLowerCase();
   if (lowered.charCodeAt(0) > 0x7f) {
@@ -90,10 +90,6 @@ function unitLetters(unit) {
   }
   return letters;
 }
-
-// Nearly every unit is plain ASCII, so those are worked out once.
-const ASCII_LETTERS = Array.from({ length: 128 }, (_, code) => unitLetters(String.fromCharCode(code)));
-const skeletonLetters = (unit) => ASCII_LETTERS[unit.charCodeAt(0)] ?? unitLetters(unit);
 
 function entrySkeleton(entry) {
   let out = "";
@@ -114,58 +110,55 @@ export function splitFilterEntries(wordsRaw) {
   });
 }
 
-function readList(wordsRaw) {
-  const words = [];
-  const entries = [];
-  const patterns = [];
-  const seen = new Set();
-  for (const entry of splitFilterEntries(wordsRaw)) {
-    const trimmed = entry.trim().replace(/\\,/g, ",");
-    if (!trimmed) continue;
-    const pattern = compileRegexEntry(trimmed) ||
-      (REGEX_HINT.test(trimmed) ? compilePattern(trimmed) : null) ||
-      (trimmed.includes("*") ? compileGlobEntry(trimmed) : null);
-    if (pattern) {
-      patterns.push(pattern);
-      continue;
-    }
-    const word = trimmed.toLowerCase();
-    words.push(word);
-    const skeleton = entrySkeleton(word);
-    if (skeleton.length < 2 || seen.has(skeleton)) continue;
-    seen.add(skeleton);
-    entries.push({ skeleton, ...letterRuns(skeleton) });
-  }
-  return { words, entries, patterns };
-}
+// An entry's pattern, or null for a plain word.
+const entryRegex = (entry) => compileRegexEntry(entry) ||
+  (REGEX_HINT.test(entry) ? compilePatternRegex(entry) : null) ||
+  (entry.includes("*") ? compileGlobEntry(entry) : null);
 
-// The built-in list sits at the end of nearly every list, so it's read once,
-// while the Worker starts, and not during somebody's first post.
-let prepared = null;
-export function prepareWordFilter(wordsRaw) {
-  prepared = { ending: "\n" + wordsRaw, list: readList(wordsRaw) };
-}
+const cleanEntries = (wordsRaw) => splitFilterEntries(wordsRaw).map((entry) => entry.trim().replace(/\\,/g, ",")).filter(Boolean);
 
 function compileFilter(wordsRaw) {
-  const raw = "\n" + wordsRaw;
-  if (!prepared || !raw.endsWith(prepared.ending)) {
-    const list = readList(wordsRaw);
-    return { ...list, index: new WordIndex(list.entries) };
+  const words = [];
+  const patterns = [];
+  for (const entry of cleanEntries(wordsRaw)) {
+    const regex = entryRegex(entry);
+    if (regex) patterns.push(lazyPattern(regex.source, () => regex));
+    else words.push(entry.toLowerCase());
   }
-  const own = readList(raw.slice(0, -prepared.ending.length));
-  const entries = [...own.entries, ...prepared.list.entries];
-  return {
-    words: [...own.words, ...prepared.list.words],
-    entries,
-    index: new WordIndex(entries),
-    patterns: [...own.patterns, ...prepared.list.patterns],
+  return { words, entries: stretchedWords(wordSkeletons(words)), patterns };
+}
+
+const wordSkeletons = (words) => new Set(words.map(entrySkeleton).filter((skeleton) => skeleton.length >= 2));
+
+let builtin = { raw: "", words: [], patterns: [] };
+
+/**
+ * Tells the filter about the list that ends every raw list. Its "/pattern/u"
+ * lines are known to be fine, so none of them is built before it's needed.
+ */
+export function useBuiltinEntries(raw) {
+  const [patterns, words] = [[], []];
+  for (const entry of cleanEntries(raw)) (entry.startsWith("/") ? patterns : words).push(entry);
+  builtin = {
+    raw,
+    words: words.map((word) => word.toLowerCase()),
+    patterns: patterns.map((entry) => lazyPattern(
+      entry.slice(1, entry.lastIndexOf("/")), () => compileRegexEntry(entry), () => compileRegexEntry(asciiPattern(entry)),
+    )),
   };
+}
+
+function compileWithBuiltin(wordsRaw) {
+  if (!builtin.raw || !(wordsRaw === builtin.raw || wordsRaw.endsWith("\n" + builtin.raw))) return compileFilter(wordsRaw);
+  const own = compileFilter(wordsRaw.slice(0, -builtin.raw.length));
+  const words = [...own.words, ...builtin.words];
+  return { words, entries: stretchedWords(wordSkeletons(words)), patterns: [...own.patterns, ...builtin.patterns] };
 }
 
 function compiledFilter(wordsRaw) {
   const cached = compileCache.get(wordsRaw);
   if (cached) return cached;
-  const compiled = compileFilter(wordsRaw);
+  const compiled = compileWithBuiltin(wordsRaw);
   if (compileCache.size >= COMPILE_CACHE_LIMIT) compileCache.clear();
   compileCache.set(wordsRaw, compiled);
   return compiled;
@@ -181,7 +174,7 @@ function buildSkeleton(text) {
   const spans = [];
   for (let i = 0; i < text.length; i++) {
     const unit = text.charAt(i);
-    if (unit === " " || /\s/.test(unit)) {
+    if (/\s/.test(unit)) {
       chars.push(" ");
       spans.push(null);
       continue;
@@ -206,10 +199,10 @@ function spanAt(spans, at) {
 
 const maskSkeleton = (masked, spans, from, to) => maskRange(masked, spanAt(spans, from)[0], spanAt(spans, to)[1]);
 
-function scrambledMatch(token, index) {
+function scrambledMatch(token, entries) {
   if (token.length < SCRAMBLE_MIN_TOKEN) return false;
   for (let deleted = 0; deleted < token.length; deleted++) {
-    if (index.has(token.slice(0, deleted) + token.slice(deleted + 1), SCRAMBLE_MIN_ENTRY)) return true;
+    if (isStretchedWord(token.slice(0, deleted) + token.slice(deleted + 1), entries, SCRAMBLE_MIN_ENTRY)) return true;
   }
   return false;
 }
@@ -227,7 +220,7 @@ function splitTokens(skeleton) {
 }
 
 function maskPatternsOnSkeleton(masked, skeleton, spans, patterns) {
-  for (const pattern of likelyRegexes(patterns, skeleton)) {
+  for (const pattern of patternsFor(skeleton, patterns)) {
     pattern.lastIndex = 0;
     for (let match = pattern.exec(skeleton); match; match = pattern.exec(skeleton)) {
       // Trim whitespace (no span) off both ends of the hit.
@@ -241,7 +234,7 @@ function maskPatternsOnSkeleton(masked, skeleton, spans, patterns) {
   }
 }
 
-function maskStitchedRuns(masked, skeleton, spans, tokens, index) {
+function maskStitchedRuns(masked, skeleton, spans, tokens, entries) {
   for (let runStart = 0; runStart < tokens.length;) {
     let runEnd = runStart;
     while (runEnd < tokens.length && tokens[runEnd].end - tokens[runEnd].start <= STITCH_MAX_TOKEN) runEnd += 1;
@@ -253,7 +246,7 @@ function maskStitchedRuns(masked, skeleton, spans, tokens, index) {
       let offset = run.slice(0, firstMin).reduce((sum, token) => sum + token.end - token.start, 0);
       for (let first = firstMin; first < run.length; first++) {
         if (first > firstMin) offset += run[first - 1].end - run[first - 1].start;
-        if (index.has(stitched.slice(offset))) {
+        if (isStretchedWord(stitched.slice(offset), entries)) {
           maskSkeleton(masked, spans, run[first].start, run[run.length - 1].end - 1);
           break;
         }
@@ -263,7 +256,8 @@ function maskStitchedRuns(masked, skeleton, spans, tokens, index) {
   }
 }
 
-function applySkeletonPasses(masked, text, index, patterns) {
+function applySkeletonPasses(masked, text, entries, patterns) {
+  if (entries.size === 0 && patterns.length === 0) return;
   const { skeleton, spans } = buildSkeleton(text);
   if (!skeleton) return;
   maskPatternsOnSkeleton(masked, skeleton, spans, patterns);
@@ -271,9 +265,9 @@ function applySkeletonPasses(masked, text, index, patterns) {
   for (const { start, end } of tokens) {
     if (end - start > TOKEN_MATCH_MAX_CHARS) continue;
     const token = skeleton.slice(start, end);
-    if (index.has(token) || scrambledMatch(token, index)) maskSkeleton(masked, spans, start, end - 1);
+    if (isStretchedWord(token, entries) || scrambledMatch(token, entries)) maskSkeleton(masked, spans, start, end - 1);
   }
-  maskStitchedRuns(masked, skeleton, spans, tokens, index);
+  maskStitchedRuns(masked, skeleton, spans, tokens, entries);
 }
 
 // The middle finger emoji (with any skin tone or presentation selector) is
@@ -305,7 +299,7 @@ function maskExactWords(masked, text, folded, origin, words) {
 }
 
 function maskPatternsOnText(masked, folded, origin, patterns) {
-  for (const pattern of likelyRegexes(patterns, folded)) {
+  for (const pattern of patternsFor(folded, patterns)) {
     pattern.lastIndex = 0;
     for (let match = pattern.exec(folded); match; match = pattern.exec(folded)) {
       maskRange(masked, origin[match.index] ?? 0, (origin[match.index + match[0].length - 1] ?? 0) + 1);
@@ -319,13 +313,13 @@ export function applyWordFilter(input, wordsRaw) {
   if (typeof input !== "string") return input;
   const text = maskBannedEmoji(input);
   if (typeof wordsRaw !== "string") return text;
-  const { words, index, patterns } = compiledFilter(wordsRaw);
+  const { words, entries, patterns } = compiledFilter(wordsRaw);
   if (words.length === 0 && patterns.length === 0) return text;
   const { folded, origin } = foldWithMap(text);
   const masked = text.split("");
   maskExactWords(masked, text, folded, origin, words);
   maskPatternsOnText(masked, folded, origin, patterns);
-  applySkeletonPasses(masked, text, index, patterns);
+  applySkeletonPasses(masked, text, entries, patterns);
   return masked.join("");
 }
 
@@ -341,10 +335,8 @@ export function containsFilteredWord(text, wordsRaw) {
   if (typeof wordsRaw !== "string" || !wordsRaw.trim()) return false;
   const lowered = String(text ?? "").toLowerCase();
   const { words, entries, patterns } = compiledFilter(wordsRaw);
-  if (words.some((piece) => lowered.includes(piece))) return true;
-  const { letters } = letterRuns(lowered);
-  if (entries.some((entry) => holdsStretched(lowered, letters, entry))) return true;
-  return likelyRegexes(patterns, lowered).some((pattern) => {
+  if (words.some((piece) => lowered.includes(piece)) || hasStretchedWord(lowered, entries)) return true;
+  return patternsFor(lowered, patterns).some((pattern) => {
     pattern.lastIndex = 0;
     return pattern.test(lowered);
   });

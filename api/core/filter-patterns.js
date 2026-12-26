@@ -21,8 +21,6 @@
 // Owner-written regex and glob entries for the word filter, compiled only
 // when they can't be made to backtrack for ages: the filter runs on every
 // post, so one slow pattern would price every post in CPU time.
-import { lazyPattern, patternNeedles, readyPattern } from "./filter-lazy.js";
-
 const MAX_PATTERN_QUANTIFIERS = 6;
 const MAX_GLOB_WILDCARDS = 4;
 const MAX_WIDE_QUANTIFIERS = 2;
@@ -168,21 +166,10 @@ export function compilePatternRegex(body, ownerFlags = "") {
   }
 }
 
-// A plain pattern (letters and a few wildcards) is built when a text could
-// match it; every other one now, to know whether it's valid and fast enough.
-export function compilePattern(body, ownerFlags = "") {
-  const needles = patternNeedles(body, ownerFlags);
-  if (needles && !(unboundedQuantifiers(body) > 1 && isPatternTooSlow(body))) {
-    return lazyPattern(needles, body, ownerFlags.replace("i", "") + "ig");
-  }
-  const regex = compilePatternRegex(body, ownerFlags);
-  return regex && readyPattern(regex);
-}
-
 /** "/body/flags" entries. */
 export function compileRegexEntry(word) {
   const match = word.match(/^\/(.+)\/([a-z]*)$/);
-  return match ? compilePattern(match[1], match[2]) : null;
+  return match ? compilePatternRegex(match[1], match[2]) : null;
 }
 
 const escapeRegexUnit = (unit) => unit.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -200,5 +187,90 @@ export function compileGlobEntry(word) {
       pattern += unit === "*" ? "\\S*" : escapeRegexUnit(unit);
     }
   }
-  return compilePattern(pattern);
+  return compilePatternRegex(pattern, "");
+}
+
+// Building a pattern and trying it the first time takes about a millisecond,
+// and the list has hundreds. Nearly all need some piece of plain text to be
+// there, so a text without that piece never touches the pattern.
+
+// Upper case last: it brings "ſ" and "s", or "ς" and "σ", to one letter, as
+// the "i" flag does.
+const caseless = (text) => text.toLowerCase().toUpperCase();
+
+/** The longest plain text every match has to hold, or "" when it isn't clear. */
+export function requiredText(pattern) {
+  if (topLevelBranches(pattern).length > 1) return "";
+  let best = "";
+  let run = "";
+  let depth = 0;
+  const endRun = () => {
+    if (run.length > best.length) best = run;
+    run = "";
+  };
+  for (let i = 0; i < pattern.length; i++) {
+    let unit = String.fromCodePoint(pattern.codePointAt(i));
+    if (unit === "[") {
+      endRun();
+      i = classEnd(pattern, i);
+      continue;
+    }
+    if (unit === "\\") {
+      unit = pattern[i + 1] ?? "";
+      i += 1;
+      if (/[dDwWsSbB]/.test(unit)) {
+        endRun();
+        continue;
+      }
+      // Any other letter or number starts something longer, like \u0041.
+      if (!/^[!-/:-@[-`{-~]$/.test(unit)) break;
+    } else if ("()".includes(unit)) {
+      endRun();
+      depth += unit === "(" ? 1 : -1;
+      continue;
+    } else if (unit === "{") {
+      endRun();
+      const end = pattern.indexOf("}", i);
+      if (end === -1) break;
+      i = end;
+      continue;
+    } else if (".^$+*?|}]".includes(unit)) {
+      endRun();
+      continue;
+    } else {
+      i += unit.length - 1;
+    }
+    if (depth > 0) continue;
+    const next = pattern[i + 1];
+    if (next !== "?" && next !== "*" && next !== "{") run += unit;
+    if (next === "?" || next === "*" || next === "{" || next === "+") endRun();
+  }
+  endRun();
+  return best;
+}
+
+// "Any letter or number" is most of what building one of our patterns costs,
+// because it takes in all of Unicode. In a plain ASCII text it can only be one of these.
+const ANY_LETTER = "[\\p{L}\\p{N}]";
+const ASCII_LETTER = "[a-z0-9]";
+const isAscii = (text) => !/[^\0-\x7f]/.test(text);
+
+/** The same pattern for texts that are all ASCII: same hits, ten times cheaper to build. */
+export const asciiPattern = (source) => source.replaceAll(ANY_LETTER, ASCII_LETTER);
+
+/** One pattern of the list: the text it needs, and the regex, built when it's first needed. */
+export function lazyPattern(source, build, buildAscii = null) {
+  let regex;
+  let ascii;
+  return {
+    needs: caseless(requiredText(source)),
+    regex: (forAscii) => (forAscii && buildAscii ? ascii ??= buildAscii() : regex ??= build()),
+  };
+}
+
+/** The regexes that could match this text at all. */
+export function patternsFor(text, patterns) {
+  const folded = caseless(text);
+  const ascii = isAscii(text);
+  return patterns.filter(({ needs }) => folded.includes(needs)).map(({ regex }) => regex(ascii));
 }

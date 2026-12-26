@@ -23,7 +23,7 @@
 // anyone out. Each time step is spent once (a code can't be replayed), and
 // backup codes burn on use. Seeds are sealed at rest (totp-secret-box.js).
 import { db, nowSeconds, wroteRow } from "./core/db.js";
-import { assertNetworkNotBanned, createSession, requireCsrf, requireUser } from "./core/auth.js";
+import { assertNetworkNotBanned, createSession, requireGuestCsrf, requireUser } from "./core/auth.js";
 import { randomToken, sha256Hex } from "./core/crypto.js";
 import { HttpError } from "./core/errors.js";
 import { json, rateLimit, readJson } from "./core/http.js";
@@ -84,13 +84,17 @@ export async function verifyCodeAnswer(database, userId, secret, code, algorithm
   return wroteRow(burned);
 }
 
-/** Mints the short-lived token the password step hands to the code step. */
-export async function issueTotpChallenge(database, userId) {
+/**
+ * Mints the short-lived token the password step hands to the code step, or
+ * null when the password isn't the one that was checked any more.
+ */
+export async function issueTotpChallenge(database, userId, passwordHash) {
   const token = randomToken(24);
   const now = nowSeconds();
-  await database.prepare("INSERT INTO totp_challenges (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)")
-    .bind(await sha256Hex(token), userId, now, now + CHALLENGE_TTL_SECONDS).run();
-  return token;
+  const added = await database.prepare("INSERT INTO totp_challenges (token_hash, user_id, created_at, expires_at) " +
+    "SELECT ?, id, ?, ? FROM users WHERE id = ? AND password_hash = ?")
+    .bind(await sha256Hex(token), now, now + CHALLENGE_TTL_SECONDS, userId, passwordHash).run();
+  return wroteRow(added) ? token : null;
 }
 
 // A signed-in 2FA settings call: CSRF, the totp limiter, the JSON body.
@@ -195,7 +199,7 @@ async function generateBackups(request, env) {
 // challenge token, and a code. The challenge is spent only after the code
 // checks out, and the new session is minted only while the member is unbanned.
 async function signInWithCode(request, env) {
-  const guest = await requireCsrf(request, env);
+  const guest = await requireGuestCsrf(request, env);
   await assertNetworkNotBanned(request, env);
   await rateLimit(request, env, "totp", "");
   const body = await readJson(request);
@@ -210,7 +214,7 @@ async function signInWithCode(request, env) {
   const userId = Number(challenge.user_id);
   await rateLimit(request, env, "totp", "user:" + userId);
   const keyRow = await db(env).prepare(
-    "SELECT u.username_key, u.totp_enabled, u.totp_secret, a.algorithm FROM users u LEFT JOIN totp_algorithms a ON a.user_id = u.id WHERE u.id = ? LIMIT 1",
+    "SELECT u.username_key, u.password_hash, u.totp_enabled, u.totp_secret, a.algorithm FROM users u LEFT JOIN totp_algorithms a ON a.user_id = u.id WHERE u.id = ? LIMIT 1",
   ).bind(userId).first();
   if (!keyRow || Number(keyRow.totp_enabled) !== 1 || !keyRow.totp_secret) throw new HttpError(401, RAN_OUT);
   const user = await userByUsernameKey(env, String(keyRow.username_key));
@@ -220,7 +224,7 @@ async function signInWithCode(request, env) {
   if (!(await verifyCodeAnswer(db(env), userId, secret, code, keyRow.algorithm))) throw new HttpError(401, "that code isn't right.");
   const consumed = await db(env).prepare("DELETE FROM totp_challenges WHERE token_hash = ? AND expires_at > ?").bind(tokenHash, nowSeconds()).run();
   if (!wroteRow(consumed)) throw new HttpError(401, RAN_OUT);
-  const session = await createSession(request, env, userId, guest.tokenHash, true);
+  const session = await createSession(request, env, userId, guest.tokenHash, true, keyRow.password_hash);
   if (!session) throw new HttpError(403, "this account is banned right now.");
   return json({ user: publicUser(user), csrfToken: session.csrfToken }, 200, { "Set-Cookie": session.setCookie });
 }

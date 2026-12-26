@@ -25,7 +25,7 @@ import { unreadCount } from "./notifications.js";
 import { applyWordFilter, containsFilteredWord, normalizeUsernameForFilter } from "./filter.js";
 import { deskFilterWords, filterWords } from "./filterstore.js";
 import {
-  assertNetworkNotBanned, createSession, isUsedGuest, MEMBER_APPROVAL_MODULE, PENDING_APPROVAL_MESSAGE, readSession, requireCsrf, requireUser, SESSION_COOKIE,
+  assertNetworkNotBanned, createSession, isUsedGuest, MEMBER_APPROVAL_MODULE, PASSWORD_JUST_CHANGED, PENDING_APPROVAL_MESSAGE, readSession, requireCsrf, requireGuestCsrf, requireUser, SESSION_COOKIE,
 } from "./core/auth.js";
 import { isModuleOn } from "./core/modules.js";
 import { assertMaintenanceLoginAllowed } from "./core/maintenance-state.js";
@@ -210,7 +210,7 @@ function firstRunChoices(env, body) {
 
 // The very first account becomes the owner, gated on the SETUP_SECRET.
 async function firstOwnerSetup(request, env) {
-  const guest = await requireCsrf(request, env);
+  const guest = await requireGuestCsrf(request, env);
   await rateLimit(request, env, "setup");
   if (!(await setupRequired(env))) throw new HttpError(409, SETUP_DONE);
   if (!isValidSetupSecret(env.SETUP_SECRET)) {
@@ -256,7 +256,7 @@ async function assertSignupAge(env, request, body, consent) {
 // Every check runs before anything is stored. If storing fails part-way, the
 // invite use and the network's sign-up slot are handed back.
 async function register(request, env) {
-  const guest = await requireCsrf(request, env);
+  const guest = await requireGuestCsrf(request, env);
   await rateLimit(request, env, "register");
   await assertNetworkNotBanned(request, env);
   if (await setupRequired(env)) throw new HttpError(403, "This forum isn't open yet: its owner still has to set it up.");
@@ -322,22 +322,26 @@ async function login(request, env) {
   const user = await userByUsernameKey(env, username.toLowerCase());
   if (!(await passwordMatches(env, user, password))) throw new HttpError(401, "that username or password isn't right.");
   const userId = Number(user.id);
-  await upgradeStalePasswordHash(db(env), user, password, env.PASSWORD_PEPPER);
+  const passwordHash = await upgradeStalePasswordHash(db(env), user, password, env.PASSWORD_PEPPER);
   await assertNoActiveBan(env, userId);
   await assertMaintenanceLoginAllowed(env, userId);
-  return sessionOrTotpChallenge(request, env, user, guest.tokenHash);
+  return sessionOrTotpChallenge(request, env, user, passwordHash, guest.tokenHash);
 }
 
 /**
  * The last step of a first-factor sign-in: members with 2FA get a challenge
  * for the code step (twofa.js); everyone else gets a session, minted only
- * while they're unbanned.
+ * while they're unbanned and the password is still the one just checked.
  */
-export async function sessionOrTotpChallenge(request, env, user, guestTokenHash) {
+async function sessionOrTotpChallenge(request, env, user, passwordHash, guestTokenHash) {
   const userId = Number(user.id);
   const hasTotp = await db(env).prepare("SELECT totp_secret FROM users WHERE id = ? AND totp_enabled = 1 AND totp_secret IS NOT NULL LIMIT 1").bind(userId).first();
-  if (hasTotp) return json({ totpRequired: true, challenge: await issueTotpChallenge(db(env), userId) });
-  const session = await createSession(request, env, userId, guestTokenHash, true);
+  if (hasTotp) {
+    const challenge = await issueTotpChallenge(db(env), userId, passwordHash);
+    if (!challenge) throw new HttpError(401, PASSWORD_JUST_CHANGED);
+    return json({ totpRequired: true, challenge });
+  }
+  const session = await createSession(request, env, userId, guestTokenHash, true, passwordHash);
   if (!session) throw new HttpError(403, BANNED);
   return signedIn(user, session);
 }

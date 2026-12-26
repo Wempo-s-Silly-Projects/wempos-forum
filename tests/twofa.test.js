@@ -113,19 +113,23 @@ test("2FA: setup needs the password, confirm needs a real code, codes can't be r
   await rejects(call(handleTotpRoutes, env, 1, "/api/me/totp/disable", "POST", { code }), 401);
 
   // Sign-in with a challenge: a backup code works once, the challenge is spent.
-  const challenge = await issueTotpChallenge(env.FORUM_DB, 1);
+  const { password_hash: storedHash } = run("SELECT password_hash FROM users WHERE id = 1").results[0];
+  const challenge = await issueTotpChallenge(env.FORUM_DB, 1, storedHash);
   await rejects(call(handleTotpRoutes, env, null, "/api/auth/totp", "POST", { challenge, code: "" }), 400);
   await rejects(call(handleTotpRoutes, env, null, "/api/auth/totp", "POST", { challenge: "nope", code: codes[0] }), 401);
   const signedIn = await call(handleTotpRoutes, env, null, "/api/auth/totp", "POST", { challenge, code: codes[0].toLowerCase() });
   assert.equal(signedIn.body.user.username, "ann");
   assert.ok(signedIn.headers.get("Set-Cookie"));
   await rejects(call(handleTotpRoutes, env, null, "/api/auth/totp", "POST", { challenge, code: codes[1] }), 401);
-  const again = await issueTotpChallenge(env.FORUM_DB, 1);
+  const again = await issueTotpChallenge(env.FORUM_DB, 1, storedHash);
   await rejects(call(handleTotpRoutes, env, null, "/api/auth/totp", "POST", { challenge: again, code: codes[0] }), 401);
+
+  // The code step belongs to the password it came after.
+  assert.equal(await issueTotpChallenge(env.FORUM_DB, 1, "an older password's hash"), null);
 
   // A banned member can't finish signing in, and the challenge stays unspent-safe.
   run("INSERT INTO bans (user_id, reason, created_at) VALUES (1, 'x', ?)", NOW);
-  const banned = await issueTotpChallenge(env.FORUM_DB, 1);
+  const banned = await issueTotpChallenge(env.FORUM_DB, 1, storedHash);
   await rejects(call(handleTotpRoutes, env, null, "/api/auth/totp", "POST", { challenge: banned, code: codes[2] }), 403);
   run("DELETE FROM bans WHERE user_id = 1");
 

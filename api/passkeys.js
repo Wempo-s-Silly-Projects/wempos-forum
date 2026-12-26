@@ -26,7 +26,7 @@ import {
   generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse,
 } from "@simplewebauthn/server";
 import { db, nowSeconds, wroteRow } from "./core/db.js";
-import { assertNetworkNotBanned, createSession, requireCsrf, requireSignedInRead, requireUser } from "./core/auth.js";
+import { assertNetworkNotBanned, createSession, requireCsrf, requireGuestCsrf, requireSignedInRead, requireUser } from "./core/auth.js";
 import { sha256Hex } from "./core/crypto.js";
 import { HttpError } from "./core/errors.js";
 import { json, rateLimit, readJson } from "./core/http.js";
@@ -203,7 +203,7 @@ async function signInOptions(request, env, url) {
 
 async function findPasskey(env, response) {
   const passkey = await db(env).prepare(
-    "SELECT p.id, p.user_id, p.credential_id, p.public_key, p.counter, p.transports, u.username_key " +
+    "SELECT p.id, p.user_id, p.credential_id, p.public_key, p.counter, p.transports, u.username_key, u.password_hash " +
       "FROM passkeys p JOIN users u ON u.id = p.user_id WHERE p.credential_id = ? LIMIT 1",
   ).bind(response.id).first();
   if (!passkey) throw new HttpError(401, UNRECOGNISED);
@@ -215,7 +215,7 @@ async function findPasskey(env, response) {
 
 async function signInVerify(request, env, url) {
   await assertNetworkNotBanned(request, env);
-  const guest = await requireCsrf(request, env);
+  const guest = await requireGuestCsrf(request, env);
   await rateLimit(request, env, "login");
   const response = readCeremonyResponse(await readJson(request));
   if (!response) throw new HttpError(401, EXPIRED_SIGN_IN);
@@ -237,7 +237,7 @@ async function signInVerify(request, env, url) {
   const user = await userByUsernameKey(env, String(passkey.username_key));
   if (!user) throw new HttpError(401, UNRECOGNISED);
   await assertMaintenanceLoginAllowed(env, userId);
-  const session = await createSession(request, env, userId, guest.tokenHash, true);
+  const session = await createSession(request, env, userId, guest.tokenHash, true, passkey.password_hash);
   if (!session) throw new HttpError(403, "this account is banned right now.");
   return json({ user: publicUser(user), csrfToken: session.csrfToken }, 200, { "Set-Cookie": session.setCookie });
 }

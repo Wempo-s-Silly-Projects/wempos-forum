@@ -86,6 +86,7 @@ async function changePassword(request, env) {
     db(env).prepare(`DELETE FROM sessions WHERE user_id = ? AND token_hash != ? AND ${landed}`).bind(user.id, tokenHash, user.id, salt, hash),
     db(env).prepare(`DELETE FROM passkeys WHERE user_id = ? AND ${landed}`).bind(user.id, user.id, salt, hash),
     db(env).prepare(`DELETE FROM email_tokens WHERE user_id = ? AND ${landed}`).bind(user.id, user.id, salt, hash),
+    db(env).prepare(`DELETE FROM totp_challenges WHERE user_id = ? AND ${landed}`).bind(user.id, user.id, salt, hash),
     db(env).prepare(`DELETE FROM ownership_offers WHERE from_id = ? AND ${landed}`).bind(user.id, user.id, salt, hash),
   ]);
   requireRowChanged(changed);

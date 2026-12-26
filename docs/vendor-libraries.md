@@ -10,12 +10,11 @@ owner decided this on 2026-12-13. Every file is:
   a sha384 hash before it runs or applies it, and refuses a file that differs
   by a single byte.
 
-The list lives in [`public/js/vendor-cdn.js`](../public/js/vendor-cdn.js): one
-row per file with its path under `/js/vendor/`, its
-`<package>@<version>/<file>` on the npm registry, its SRI hash and its SPDX
-licence. Each hash was checked against the exact file in that version's
-registry tarball, and every file is byte for byte the copy the forum used to
-host itself.
+The list is the import map in [`public/index.html`](../public/index.html): each
+file's path under `/js/vendor/`, its jsDelivr address with the exact version, and
+its SRI hash. The four stylesheets are listed the same way in
+[`public/js/core/vendor.js`](../public/js/core/vendor.js), because an import map
+only takes scripts. The licences are in the table at the end of this page.
 
 ## What visitors' browsers send to jsDelivr
 
@@ -47,7 +46,7 @@ shorter form.
 
 ## How it is wired
 
-- **ES modules** still import `./vendor/…` paths. The inline
+- **ES modules** import `/js/vendor/…` paths. The inline
   `<script type="importmap">` in `public/index.html` points each of those
   paths at its jsDelivr URL and lists each file's integrity hash, so static
   and dynamic `import()` are both checked. A vendor module's own relative
@@ -55,24 +54,19 @@ shorter form.
   siblings, which are listed too.
 - **Bare package specifiers.** Some ES modules import their dependencies by
   package name (node-vibrant 4's browser entry imports `@vibrant/core`,
-  `@vibrant/image-browser` and six more). A row may carry a fifth column, the
-  bare specifier, and the import map then also maps that name to the row's
-  file, which must be the package's ESM entry (`exports["."].import`). Every
-  file the import graph reaches, including each package's internal relative
-  imports, has its own row and so its own integrity entry;
-  `tests/vendor-cdn.test.ts` walks the graph from the cached files and fails
-  if any import lands on an unpinned file. jsDelivr's `+esm` bundles are never
-  used: they are rebuilt by jsDelivr, not registry files, so their hashes
-  can't be checked against a tarball.
-- **Classic scripts and stylesheets** are created through
-  `pinVendorElement()`, which sets the pinned URL, `integrity` and
-  `crossorigin="anonymous"`.
-- **JSON data**, if a pinned file is ever JSON, goes through `api()`, which
-  swaps in the pinned URL and passes the integrity to `fetch`.
-- **CSP** (`api/core/http.ts`): `script-src`, `style-src`, `font-src` (KaTeX's
+  `@vibrant/image-browser` and six more). The import map then also maps that
+  name to the file, which must be the package's ESM entry
+  (`exports["."].import`). Every file the import graph reaches, including each
+  package's internal relative imports, has its own integrity entry. jsDelivr's
+  `+esm` bundles are never used: they are rebuilt by jsDelivr, not registry
+  files, so their hashes can't be checked against a tarball.
+- **Classic scripts and stylesheets** go through `vendorScript()` and
+  `vendorStylesheet()` in `public/js/core/vendor.js`, which set the pinned URL,
+  `integrity` and `crossorigin="anonymous"`.
+- **CSP** (`api/core/http.js`): `script-src`, `style-src`, `font-src` (KaTeX's
   fonts) and `connect-src` admit `https://cdn.jsdelivr.net/npm/` only, the
   registry path, not the whole host. `script-src` also admits the import map
-  by its exact sha256 hash (`VENDOR_IMPORT_MAP_HASH` in `constants.ts`).
+  by its exact sha256 hash (`VENDOR_IMPORT_MAP_HASH` in `api/core/config.js`).
   There is still no `'unsafe-inline'` and no `'unsafe-eval'`.
 
 Import-map integrity needs Chrome 127, Firefox 138 or Safari 18 or newer.
@@ -82,49 +76,36 @@ modules. Classic scripts and stylesheets are checked everywhere.
 ### Self-hosted exceptions
 
 Three files have no byte-identical copy on jsDelivr, or can't be used from
-another origin, so they stay in the repo and ship with the forum
-(`SELF_HOSTED_VENDOR`):
+another origin, so they stay in the repo and ship with the forum:
 
 | File | Why it stays |
 |---|---|
 | `prism.js` | Prism's custom download build (every language plus 16 plugins); not published anywhere |
-| `core-js.js` | a `core-js-builder` bundle built by `scripts/build-core-js.ts` |
+| `core-js.js` | a `core-js-builder` bundle for old browsers |
 | `plyr.svg` | Plyr draws its icons with `<use>`, which browsers refuse across origins |
-
-## The local cache (tests)
-
-The Node test suite imports and hashes the library files, so
-`scripts/vendor-fetch.ts` downloads them from the npm registry into
-`public/js/vendor/` before every `pnpm test`. It checks each tarball against
-the registry's own sha512 and each file against its pinned sha384, writes
-nothing it couldn't verify, and makes no requests once the cache is warm. The
-cache is git-ignored and listed in `public/.assetsignore`, so it is never
-committed or deployed. (`pnpm vendor:fetch` runs it on its own.)
 
 ## Changing or adding a library
 
 1. Pick the exact version and file on the npm registry, and check that its
    licence is compatible with AGPL-3.0-or-later.
-2. Add or edit its row in `public/js/vendor-cdn.js`. Compute the hash from the
-   registry file itself, e.g.
+2. Add or edit its lines in the import map in `public/index.html` (a stylesheet:
+   in `public/js/core/vendor.js`), and its row in the table below. Compute the
+   hash from the registry file itself, e.g.
    `curl -sL https://cdn.jsdelivr.net/npm/<package>@<version>/<file> | openssl dgst -sha384 -binary | openssl base64 -A`
    and check it against the tarball.
-3. Run `pnpm vendor:importmap`. It rewrites the import map in
-   `public/index.html` and `VENDOR_IMPORT_MAP_HASH` in `constants.ts`.
-4. Run `pnpm test`. `tests/vendor-cdn.test.ts` fails if the import map, the
-   CSP hash, the cache or any `/js/vendor/` reference is out of step.
+3. Changed the import map? Its text has a new sha256, so update
+   `VENDOR_IMPORT_MAP_HASH` in `api/core/config.js`. The browser refuses the whole
+   map when that hash is wrong.
+4. Run `pnpm preloads`, then `pnpm test`, then open a page that uses the library
+   and look for refused files in the browser's console.
 
 ## SVGKit icons from Iconify
 
-SVGKit's Iconify-filled icons don't load from jsDelivr or the Iconify API.
-`pnpm icons` (`scripts/iconify-icons.ts`) copies each row of
-`src/client/svgkit-lucide.ts` from its pinned `@iconify-json/<set>` dev
-dependency (Lucide, ISC; Tabler, MIT, only if added) into
-`public/icons/svgkit/`, and writes the CSS mask rules, REUSE entries and the
-catalogue + licence manifest `docs/svgkit-icons.md`. The SVGs are committed
-and served same-origin, so nothing about visitors reaches Iconify. Only
-ISC/MIT sets on SVGKit's 24px / 2px-stroke grid are accepted, and an SVG body
-with scripts, event handlers, links or `url()` is refused.
+SVGKit's icons don't load from jsDelivr or the Iconify API. They were copied from
+the pinned `@iconify-json/lucide` dev dependency (Lucide, ISC) into
+`public/icons/svgkit/`, and are committed and served same-origin, so nothing
+about visitors reaches Iconify. The list and the licence manifest are in
+[svgkit-icons.md](svgkit-icons.md).
 
 ## Pinned libraries
 
