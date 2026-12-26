@@ -34,10 +34,9 @@ import { forumDb, intList, type ForumDb } from "./core/forum-db.ts";
 import { attachPostNotices } from "./post-notices.ts";
 import { edgeCachedJson, guestQueryKey } from "./core/edge-cache.ts";
 import { attachmentRowsForView } from "./attachments.ts";
-import { bookmarkFlagForViewer, withBookmarkFlags } from "./bookmarks.ts";
-import { subscriberFlagForViewer, withSubscriptionFlags } from "./subscriptions.ts";
-import { threadMuteFlagForViewer } from "./thread-mutes.ts";
-import { pollPayload } from "./polls.ts";
+import { withBookmarkFlags } from "./bookmarks.ts";
+import { withSubscriptionFlags } from "./subscriptions.ts";
+import { canViewDetailRow, detailFlags, detailPoll, detailReplies, detailRowById } from "./post-detail.ts";
 import {
   SUGGESTION_SCORE_SQL,
   SUGGESTIONS_BOARD,
@@ -53,9 +52,8 @@ import {
 } from "./core/db.ts";
 import { readSession } from "./core/auth.ts";
 import { HttpError, json } from "./core/http.ts";
-import { POST_SELECT, postById, publicPost, VIEW_INCREMENT_SQL } from "./core/shapers.ts";
+import { POST_SELECT, publicPost, VIEW_INCREMENT_SQL } from "./core/shapers.ts";
 import { viewerBlockFilterSql } from "./core/blocks.ts";
-import { canViewPost } from "./core/visibility.ts";
 import { FEED_PAGE_SIZE } from "../constants.ts";
 import { maskedExcerpt } from "./core/spoilers.ts";
 import { unlistedFilterSql } from "./core/unlisted.ts";
@@ -730,38 +728,6 @@ function scheduleViewIncrement(env: Env, ctx: ExecutionContext | null | undefine
   }
 }
 
-// The detail's direct replies with their sub-reply counts. The detail post's
-// id folds into the replies page's single attachments lookup, so the whole
-// detail read pays one attachments query; the counts use the same batched
-// pattern as the replies page (attachSubReplyCounts).
-async function repliesWithCounts(env: Env, row: Row, viewer: Viewer, showAll: boolean, detailDepth: number) {
-  const viewerId = viewer ? viewer.id : null;
-  const replyPage = await listReplies(env, Number(row.id), viewer, showAll, null,
-    detailDepth + 1, [Number(row.id)]);
-  const replies = await attachSubReplyCounts(env, replyPage.replies, { showAll, viewerId, viewer });
-  return { ...replyPage, replies };
-}
-
-// The viewer's per-thread flags, read concurrently. Thread subscriptions (C1):
-// root-only dimension, replies read false without a query. Bookmarks (C4):
-// members only (guests carry no field). Thread mutes (v5.46.0): a member's
-// own state on a ROOT, one PK probe. Polls (C3): the poll rides the ROOT's
-// detail read; results are always visible, the viewer's own option for members.
-async function viewerFlags(env: Env, row: Row, viewer: Viewer) {
-  const viewerId = viewer ? viewer.id : null;
-  const postId = Number(row.id);
-  const isRoot = !row.parent_id;
-  const canManagePoll = Boolean(viewer && (viewer.id === Number(row.author_id) ||
-    viewer.role === "owner" || viewer.role === "admin"));
-  const [subscribed, viewerBookmarked, viewerMuted, poll] = await Promise.all([
-    subscriberFlagForViewer(forumDb(env), viewerId, row),
-    viewerId !== null ? bookmarkFlagForViewer(forumDb(env), viewerId, postId) : undefined,
-    viewerId !== null && isRoot ? threadMuteFlagForViewer(forumDb(env), viewerId, postId) : undefined,
-    isRoot ? pollPayload(forumDb(env), postId, viewerId, canManagePoll) : null,
-  ]);
-  return { subscribed, viewerBookmarked, viewerMuted, poll };
-}
-
 // Everything in a detail read after the post row itself, as plain JSON so a
 // guest's copy can sit in the edge cache. `post` is only read (its id, author
 // and date feed the notice check); the notice comes back as a field.
@@ -780,12 +746,17 @@ async function detailTail(
   env: Env, row: Row, viewer: Viewer, showAll: boolean, detailDepth: number,
   post: Readonly<Record<string, unknown>>,
 ): Promise<DetailTail> {
-  // Perf: the replies page and the viewer flags are independent reads, so
-  // they are issued together.
-  const [replyPage, flags] = await Promise.all([
-    repliesWithCounts(env, row, viewer, showAll, detailDepth),
-    viewerFlags(env, row, viewer),
+  // The flags ride the post row (api/post-detail.ts); the replies page and
+  // the poll (roots that have one) are independent reads, issued together.
+  const viewerId = viewer ? viewer.id : null;
+  const isRoot = !row.parent_id;
+  const canManagePoll = Boolean(viewer && (viewer.id === Number(row.author_id) ||
+    viewer.role === "owner" || viewer.role === "admin"));
+  const [replyPage, poll] = await Promise.all([
+    detailReplies(env, row, viewer, showAll, detailDepth),
+    isRoot && Number(row.has_poll) === 1 ? detailPoll(env, Number(row.id), viewerId, canManagePoll) : null,
   ]);
+  const flags = detailFlags(row, viewer);
   // Post notices (A9): the post and its replies, one bounded read. A copy of
   // the post takes the notice so the caller's object is left alone.
   const postCopy: Record<string, unknown> = { ...post };
@@ -797,7 +768,7 @@ async function detailTail(
     subscribed: flags.subscribed,
     ...(flags.viewerBookmarked !== undefined ? { viewerBookmarked: flags.viewerBookmarked } : {}),
     ...(flags.viewerMuted !== undefined ? { viewerMuted: flags.viewerMuted } : {}),
-    ...(flags.poll ? { poll: flags.poll } : {}),
+    ...(poll ? { poll } : {}),
     ...(postCopy.notice ? { notice: postCopy.notice } : {}),
   };
 }
@@ -809,10 +780,10 @@ export async function handlePostDetailRoute(request: Request, env: Env, url: URL
     if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
     const session = await readSession(request, env);
     const viewer = session && session.user ? session.user : null;
-    const viewerId = viewer ? viewer.id : null;
     const showAll = Boolean(viewer && viewer.role === "owner");
-    const row = await postById(env, postId, viewerId);
-    if (!row || !(await canViewPost(env, row, viewer))) throw new HttpError(404, "couldn't find that post.");
+    // One statement answers the post row, canViewPost and the viewer's flags.
+    const row = await detailRowById(env, postId, viewer);
+    if (!row || !canViewDetailRow(row, viewer)) throw new HttpError(404, "couldn't find that post.");
     // View counter (v2.4.3, raw impressions): every non-author detail read is
     // one view. RETURNING keeps the payload's count fresh; a failed/0-change
     // increment (post deleted mid-request) just keeps the stale read value.
