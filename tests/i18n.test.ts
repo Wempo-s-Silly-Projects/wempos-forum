@@ -29,7 +29,7 @@ import { CASE_REASONS, SEVERITY_POINTS } from "../api/cases.ts";
 import { CASE_OUTCOMES } from "../api/cases.ts";
 import {
   DEFAULT_LOCALE, LOCALES, applyDocumentLocale, createTranslator, detectLocale,
-  interpolate, localeDir,
+  FSI, PDI, interpolate, localeDir,
 } from "#client/i18n.js";
 import { findCopy } from "./helpers/string-literals.ts";
 import { GROUP_ORDER } from "#client/emoji-picker.js";
@@ -93,7 +93,7 @@ test("tn picks key.one / key.other through Intl.PluralRules and passes count", (
 
 test("tn on the two-form tables: only PluralRules 'one' takes key.one, few/many/two fall to key.other", () => {
   const table = { "x.n.one": "one {count}", "x.n.other": "other {count}" };
-  const pick = (code: string, n: number) => createTranslator(code, table, table).tn("x.n", n);
+  const pick = (code: string, n: number) => createTranslator(code, table, table).tnPlain("x.n", n);
   for (const code of ["cs", "sk", "hr", "sr"]) {
     assert.equal(pick(code, 1), "one 1", code);
     assert.equal(pick(code, 3), "other 3", code);
@@ -132,6 +132,21 @@ test("tn honours key.few / key.many when the table has them, else falls back to 
     "a few/many form is taken only from the active locale, never from the English fallback");
 });
 
+test("tn honours key.zero / key.two for languages that have them (Arabic, Hebrew)", () => {
+  const table = {
+    "x.n.zero": "zero {count}", "x.n.one": "one {count}", "x.n.two": "two {count}",
+    "x.n.few": "few {count}", "x.n.many": "many {count}", "x.n.other": "other {count}",
+  };
+  const pick = (code: string, n: number) => createTranslator(code, table, {}).tnPlain("x.n", n);
+  assert.equal(pick("ar", 0), "zero 0");
+  assert.equal(pick("ar", 2), "two 2");
+  assert.equal(pick("ar", 3), "few 3");
+  assert.equal(pick("ar", 11), "many 11");
+  assert.equal(pick("ar", 100), "other 100");
+  assert.equal(pick("he", 2), "two 2");
+  assert.equal(pick("en", 0), "other 0", "English has no zero category");
+});
+
 test("RTL: ar, he, fa, ur and dv switch the document to dir=rtl, every other locale stays ltr", () => {
   assert.deepEqual(LOCALES.filter((locale) => locale.dir === "rtl").map((locale) => locale.code), RTL_CODES);
   for (const { code } of LOCALES) {
@@ -141,6 +156,31 @@ test("RTL: ar, he, fa, ur and dv switch the document to dir=rtl, every other loc
     assert.equal(doc.documentElement.dir, RTL_CODES.includes(code) ? "rtl" : "ltr", code);
   }
   assert.equal(localeDir("unknown"), "ltr");
+});
+
+test("RTL bidi: every filled-in value is wrapped in FSI ... PDI so Latin names and numbers can't reorder the sentence", () => {
+  const table = { "a.by": "بواسطة {name} قبل {n}", "a.c.one": "{count} رد", "a.c.other": "{count} ردود" };
+  for (const code of RTL_CODES) {
+    const { t, tn, tPlain, tnPlain } = createTranslator(code, table, table);
+    assert.equal(t("a.by", { name: "wempo_99", n: 3 }), `بواسطة ${FSI}wempo_99${PDI} قبل ${FSI}3${PDI}`, code);
+    assert.equal(tn("a.c", 5), `${FSI}5${PDI} ${tnPlain("a.c", 5).split(" ")[1]}`, code);
+    assert.equal(tPlain("a.by", { name: "wempo_99", n: 3 }), "بواسطة wempo_99 قبل 3", "tPlain adds no isolates");
+    assert.ok(!/[\u2068\u2069]/u.test(tnPlain("a.c", 5)), "tnPlain adds no isolates");
+  }
+  const rtl = createTranslator("ar", { "a.k": "{x}" }, {});
+  assert.equal(rtl.t("a.k"), "{x}", "an unknown placeholder stays as written, unwrapped");
+  assert.equal(rtl.t("a.none"), "a.none", "a key with no placeholders gets no isolates");
+});
+
+test("LTR locales stay byte-identical: no isolates outside ar, he, fa, ur and dv", () => {
+  const table = { "a.by": "by {name} ({n})", "a.c.one": "{count} reply", "a.c.other": "{count} replies" };
+  for (const { code } of LOCALES.filter((locale) => locale.dir === "ltr")) {
+    const { t, tn } = createTranslator(code, table, table);
+    assert.equal(t("a.by", { name: "Ann", n: 2 }), "by Ann (2)", code);
+    assert.ok(!/[\u2068\u2069]/u.test(tn("a.c", 4)), code);
+  }
+  assert.equal(interpolate("{a}", { a: "x" }), "x");
+  assert.equal(interpolate("{a}", { a: "x" }, true), `${FSI}x${PDI}`);
 });
 
 test("every listed locale has a table on disk, and nothing unlisted ships", () => {
@@ -165,12 +205,27 @@ test("en.json is a flat table of non-empty strings with paired plural keys", () 
 for (const { code } of LOCALES.filter((locale) => locale.code !== DEFAULT_LOCALE)) {
   test(`${code}: exactly the en.json key set, same {placeholders}, real translations`, () => {
     const table = readLocale(code);
-    assert.deepEqual(Object.keys(table).sort(), enKeys);
+    // A locale may add key.zero/.two/.few/.many for a plural pair, but only
+    // for CLDR categories its language has (tn() reads them from the table).
+    const categories = new Set<string>(new Intl.PluralRules(code).resolvedOptions().pluralCategories);
+    const extras = Object.keys(table).filter((key) => {
+      const match = /^(.+)\.(zero|two|few|many)$/.exec(key);
+      return !(key in en) && match !== null && `${match[1]}.other` in en && categories.has(match[2] ?? "");
+    });
+    for (const key of extras) {
+      assert.deepEqual(placeholders(table[key] ?? ""), placeholders(en[key.replace(/\.\w+$/, ".other")] ?? ""), `${code} ${key} placeholders`);
+    }
+    assert.deepEqual(Object.keys(table).filter((key) => !extras.includes(key)).sort(), enKeys);
     let sameAsEnglish = 0;
     for (const key of enKeys) {
       assert.equal(typeof table[key], "string", `${code} ${key}`);
       assert.ok((table[key] ?? "").trim().length > 0, `${code} ${key} is empty`);
-      assert.deepEqual(placeholders(table[key] ?? ""), placeholders(en[key] ?? ""), `${code} ${key} placeholders`);
+      // tn() always passes {count}, so a .one form may show it even where the
+      // English .one doesn't (French "one" also covers 0).
+      const expected = placeholders(en[key] ?? "");
+      const extraCount = key.endsWith(".one") && !expected.includes("count")
+        && (en[`${key.slice(0, -4)}.other`] ?? "").includes("{count}") && (table[key] ?? "").includes("{count}");
+      assert.deepEqual(placeholders(table[key] ?? ""), extraCount ? [...expected, "count"].sort() : expected, `${code} ${key} placeholders`);
       if (table[key] === en[key]) sameAsEnglish += 1;
     }
     assert.ok(sameAsEnglish / enKeys.length <= MAX_ENGLISH_SHARE,

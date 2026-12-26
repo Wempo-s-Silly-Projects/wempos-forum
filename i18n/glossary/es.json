@@ -1,0 +1,197 @@
+{
+ "address": "informal 'tú' everywhere (tu/tus/te), never 'usted'; neutral Spanish (no vosotros; 'ustedes' only when addressing two people)",
+ "voice": "relaxed forum Spanish: short, warm, everyday words (vuelve a intentarlo, ¡listo!), opening ¡ ¿ kept, lowercase starts like the English, ':3' kept, no bureaucratic phrasing",
+ "confidence": "high",
+ "terms": {
+  "password": {
+   "use": [
+    "contraseña"
+   ],
+   "avoid": [
+    "frase de contraseña"
+   ]
+  },
+  "passphrase": {
+   "use": [
+    "frase de acceso"
+   ],
+   "avoid": []
+  },
+  "secret": {
+   "use": [
+    "clave secreta",
+    "secreto"
+   ],
+   "avoid": []
+  },
+  "passkey": {
+   "use": [
+    "llave de acceso"
+   ],
+   "avoid": []
+  },
+  "recovery code": {
+   "use": [
+    "código de recuperación"
+   ],
+   "avoid": [
+    "código de respaldo"
+   ]
+  },
+  "backup code": {
+   "use": [
+    "código de respaldo",
+    "códigos de respaldo"
+   ],
+   "avoid": [
+    "código de recuperación"
+   ]
+  },
+  "two-factor": {
+   "use": [
+    "verificación en dos pasos",
+    "2FA"
+   ],
+   "avoid": []
+  },
+  "sign in": {
+   "use": [
+    "iniciar sesión",
+    "inicia sesión"
+   ],
+   "avoid": [
+    "registrarse",
+    "loguear"
+   ]
+  },
+  "sign out": {
+   "use": [
+    "cerrar sesión"
+   ],
+   "avoid": []
+  },
+  "account": {
+   "use": [
+    "cuenta"
+   ],
+   "avoid": []
+  },
+  "post": {
+   "use": [
+    "publicación"
+   ],
+   "avoid": []
+  },
+  "reply": {
+   "use": [
+    "respuesta",
+    "responder"
+   ],
+   "avoid": []
+  },
+  "board": {
+   "use": [
+    "foro",
+    "sección"
+   ],
+   "avoid": []
+  },
+  "admin": {
+   "use": [
+    "admin"
+   ],
+   "avoid": []
+  },
+  "owner": {
+   "use": [
+    "dueño",
+    "propietario"
+   ],
+   "avoid": []
+  },
+  "ban": {
+   "use": [
+    "banear",
+    "baneo",
+    "baneado"
+   ],
+   "avoid": []
+  },
+  "report": {
+   "use": [
+    "reporte",
+    "reportar"
+   ],
+   "avoid": [
+    "informe"
+   ]
+  },
+  "block": {
+   "use": [
+    "bloquear"
+   ],
+   "avoid": []
+  },
+  "mute": {
+   "use": [
+    "silenciar"
+   ],
+   "avoid": []
+  },
+  "profile": {
+   "use": [
+    "perfil"
+   ],
+   "avoid": []
+  },
+  "draft": {
+   "use": [
+    "borrador"
+   ],
+   "avoid": []
+  },
+  "notification": {
+   "use": [
+    "notificación"
+   ],
+   "avoid": []
+  },
+  "bookmark": {
+   "use": [
+    "guardados",
+    "guardar"
+   ],
+   "avoid": []
+  },
+  "forum": {
+   "use": [
+    "foro"
+   ],
+   "avoid": []
+  },
+  "member": {
+   "use": [
+    "miembro"
+   ],
+   "avoid": []
+  },
+  "guest": {
+   "use": [
+    "invitado"
+   ],
+   "avoid": []
+  },
+  "link": {
+   "use": [
+    "enlace"
+   ],
+   "avoid": []
+  },
+  "CAPTCHA": {
+   "use": [
+    "CAPTCHA"
+   ],
+   "avoid": []
+  }
+ }
+}

@@ -1,0 +1,207 @@
+{
+  "address": "informal 'du' throughout (lowercase du/dein inside sentences)",
+  "voice": "friendly forum German: short sentences, everyday words (klappt, kurz, nochmal), du-form, light exclamation marks and :3 kept; nouns stay capitalised, no Amtsdeutsch or passive chains",
+  "confidence": "high",
+  "terms": {
+    "password": {
+      "use": [
+        "Passwort"
+      ],
+      "avoid": [
+        "kennwort",
+        "passphrase"
+      ]
+    },
+    "passphrase": {
+      "use": [
+        "Passphrase"
+      ],
+      "avoid": [
+        "kennwort"
+      ]
+    },
+    "secret": {
+      "use": [
+        "Geheimschlüssel"
+      ],
+      "avoid": [
+        "geheimnis"
+      ]
+    },
+    "passkey": {
+      "use": [
+        "Passkey"
+      ],
+      "avoid": [
+        "hauptschlüssel"
+      ]
+    },
+    "recovery code": {
+      "use": [
+        "Wiederherstellungscode"
+      ],
+      "avoid": [
+        "backup-code"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "Backup-Code"
+      ],
+      "avoid": [
+        "wiederherstellungscode"
+      ]
+    },
+    "two-factor": {
+      "use": [
+        "Zwei-Faktor"
+      ],
+      "avoid": [
+        "zweistufig"
+      ]
+    },
+    "sign in": {
+      "use": [
+        "anmelden",
+        "Anmeldung"
+      ],
+      "avoid": [
+        "einloggen"
+      ]
+    },
+    "sign out": {
+      "use": [
+        "abmelden"
+      ],
+      "avoid": [
+        "ausloggen"
+      ]
+    },
+    "account": {
+      "use": [
+        "Konto"
+      ],
+      "avoid": [
+        "account-konto"
+      ]
+    },
+    "post": {
+      "use": [
+        "Beitrag",
+        "posten"
+      ],
+      "avoid": []
+    },
+    "reply": {
+      "use": [
+        "Antwort",
+        "antworten"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "Bereich"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "Admin"
+      ],
+      "avoid": [
+        "verwalter"
+      ]
+    },
+    "owner": {
+      "use": [
+        "Inhaber",
+        "Besitzer"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "Sperre",
+        "sperren"
+      ],
+      "avoid": [
+        "verbannt"
+      ]
+    },
+    "report": {
+      "use": [
+        "Meldung",
+        "melden"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "blockieren"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "stummschalten"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "Profil"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "Entwurf"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "Benachrichtigung"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "Lesezeichen",
+        "gespeichert"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "Forum"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "Mitglied"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "Gast"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "Link"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}

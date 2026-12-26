@@ -1,0 +1,196 @@
+{
+  "address": "informal 'tu' throughout",
+  "voice": "plain, warm Aragonese (Academia de l'Aragonés spelling) with Aragonese articles o/a/os/as, 'ye', 'i hai', 'ta', 'agora', 'garra'; never fall back to Spanish forms (el/la/los, es, está, para, ahora, contraseña)",
+  "confidence": "low",
+  "terms": {
+    "password": {
+      "use": [
+        "clau"
+      ],
+      "avoid": [
+        "contraseña"
+      ]
+    },
+    "passphrase": {
+      "use": [
+        "frase de paso"
+      ],
+      "avoid": [
+        "contraseña"
+      ]
+    },
+    "secret": {
+      "use": [
+        "secreto"
+      ],
+      "avoid": [
+        "contraseña"
+      ]
+    },
+    "passkey": {
+      "use": [
+        "passkey"
+      ],
+      "avoid": [
+        "contraseña"
+      ]
+    },
+    "recovery code": {
+      "use": [
+        "codigo de recuperación"
+      ],
+      "avoid": [
+        "codigo de respaldo"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "codigo de respaldo"
+      ],
+      "avoid": [
+        "codigo de recuperación"
+      ]
+    },
+    "two-factor": {
+      "use": [
+        "dos factors"
+      ],
+      "avoid": [
+        "dos pasos"
+      ]
+    },
+    "sign in": {
+      "use": [
+        "dentrar"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "salir"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "cuenta"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "mensache"
+      ],
+      "avoid": [
+        "publicación"
+      ]
+    },
+    "reply": {
+      "use": [
+        "respuesta",
+        "responder"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "taulero"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "administrador"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "propietario"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "vetar",
+        "veto"
+      ],
+      "avoid": []
+    },
+    "report": {
+      "use": [
+        "denunciar",
+        "denuncia"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "bloqueyar"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "silenciar"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "perfil"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "borrador"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "aviso"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "marcador"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "foro"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "miembro"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "convidau"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "vinclo"
+      ],
+      "avoid": [
+        "enlace"
+      ]
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}

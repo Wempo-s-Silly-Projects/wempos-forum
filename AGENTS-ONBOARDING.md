@@ -27,7 +27,7 @@ For the bigger picture read [docs/architecture.md](docs/architecture.md).
 | `src/client/` | Browser source, in TypeScript. `app.ts` boots, `router.ts` maps paths to views, `routes/` holds the page views, `desk/` the moderation desk, `api.ts` the fetch wrapper, `i18n.ts` translations, plus one small module per feature. |
 | `public/js/` | The committed browser output of `pnpm build:client` (same paths and lines as `src/client/`). Don't edit it by hand. |
 | `public/js/vendor-cdn.js` | The pinned jsDelivr browser libraries (version + SRI hash + licence per file); `public/js/vendor/` is a git-ignored cache of them for tests, plus three self-hosted files. See [docs/vendor-libraries.md](docs/vendor-libraries.md). |
-| `public/locales/*.json` | 65 translation tables; `en.json` is the source. |
+| `public/locales/*.json` | 74 translation tables (English + 73); `en.json` is the source. Checked by `pnpm i18n:check` (ledger and glossaries in `i18n/`). |
 | `public/styles.css`, `public/responsive.css` | All styling. |
 | `anubis/` | The CAPTCHA: stock Anubis's policy file and the three Go shim files `scripts/build-anubis.ts` adds when it compiles upstream to WebAssembly (`anubis/build/`, git-ignored). The Worker's side is `api/core/anubis.ts`. |
 | `migrations/` | Numbered D1 migrations, applied in order. Never edit one that has shipped; add a new one, numbered one above the highest file here. |

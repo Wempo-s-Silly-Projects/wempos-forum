@@ -1,0 +1,193 @@
+{
+  "address": "informal 'je/jij' throughout",
+  "voice": "relaxed Dutch forum tone: short, direct, je-form, everyday words (lukt, even, nog een keer), lowercase where Dutch allows, :3 kept; no u-form or stiff officialese",
+  "confidence": "high",
+  "terms": {
+    "password": {
+      "use": [
+        "wachtwoord"
+      ],
+      "avoid": [
+        "passphrase",
+        "toegangscode"
+      ]
+    },
+    "passphrase": {
+      "use": [
+        "wachtzin"
+      ],
+      "avoid": []
+    },
+    "secret": {
+      "use": [
+        "geheime sleutel"
+      ],
+      "avoid": [
+        "geheimpje"
+      ]
+    },
+    "passkey": {
+      "use": [
+        "passkey"
+      ],
+      "avoid": []
+    },
+    "recovery code": {
+      "use": [
+        "herstelcode"
+      ],
+      "avoid": [
+        "back-upcode"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "back-upcode"
+      ],
+      "avoid": [
+        "herstelcode"
+      ]
+    },
+    "two-factor": {
+      "use": [
+        "tweestaps"
+      ],
+      "avoid": []
+    },
+    "sign in": {
+      "use": [
+        "inloggen"
+      ],
+      "avoid": [
+        "aanmelden"
+      ]
+    },
+    "sign out": {
+      "use": [
+        "uitloggen"
+      ],
+      "avoid": [
+        "afmelden"
+      ]
+    },
+    "account": {
+      "use": [
+        "account"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "bericht",
+        "posten"
+      ],
+      "avoid": []
+    },
+    "reply": {
+      "use": [
+        "reactie",
+        "reageren"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "board"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "admin"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "eigenaar"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "ban",
+        "verbannen"
+      ],
+      "avoid": []
+    },
+    "report": {
+      "use": [
+        "melding",
+        "melden"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "blokkeren"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "dempen"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "profiel"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "concept"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "melding"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "bladwijzer",
+        "opgeslagen"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "forum"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "lid"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "gast"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "link"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}

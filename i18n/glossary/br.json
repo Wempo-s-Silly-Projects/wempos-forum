@@ -1,0 +1,192 @@
+{
+  "address": "'c'hwi' throughout (gallout a rit, ho, deoc'h), matching the rest of the file; the usual UI address in Breton",
+  "voice": "simple, friendly Breton (peurunvan spelling), short sentences, everyday words, keeps the lightness of the English without French calques where a Breton word is in use",
+  "confidence": "low",
+  "terms": {
+    "password": {
+      "use": [
+        "ger-tremen"
+      ],
+      "avoid": [
+        "ger-kuzh"
+      ]
+    },
+    "passphrase": {
+      "use": [
+        "frazenn-dremen"
+      ],
+      "avoid": [
+        "ger-kuzh"
+      ]
+    },
+    "secret": {
+      "use": [
+        "alc'hwez kuzh"
+      ],
+      "avoid": [
+        "ger-tremen"
+      ]
+    },
+    "passkey": {
+      "use": [
+        "passkey"
+      ],
+      "avoid": [
+        "ger-tremen"
+      ]
+    },
+    "recovery code": {
+      "use": [
+        "kod adtapout"
+      ],
+      "avoid": [
+        "kod gwarez"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "kod gwarez"
+      ],
+      "avoid": [
+        "kod adtapout"
+      ]
+    },
+    "two-factor": {
+      "use": [
+        "daou faktor"
+      ],
+      "avoid": [
+        "div bazenn"
+      ]
+    },
+    "sign in": {
+      "use": [
+        "kevreañ"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "digevreañ"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "kont"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "kemennadenn"
+      ],
+      "avoid": []
+    },
+    "reply": {
+      "use": [
+        "respont"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "taolenn"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "merour"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "perc'henn"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "forbannañ",
+        "forbann"
+      ],
+      "avoid": []
+    },
+    "report": {
+      "use": [
+        "disklêriañ",
+        "danevell"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "stankañ"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "mudañ"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "aelad"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "brouilhed"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "kemenn"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "sined"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "forom"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "ezel",
+        "izili"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "kouviad"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "liamm"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}
