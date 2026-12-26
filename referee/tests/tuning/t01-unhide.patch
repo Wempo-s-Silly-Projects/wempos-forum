@@ -1,0 +1,13 @@
+diff --git a/api/core/visibility.ts b/api/core/visibility.ts
+index 1d993de..d8e96e4 100644
+--- a/api/core/visibility.ts
++++ b/api/core/visibility.ts
+@@ -166,7 +166,7 @@ const viewableLevelSql = (alias: string): string =>
+ // archive's deletion-time visibility read through it, so a public reply under
+ // a hidden or banned-author root never counts and never archives as public.
+ const publicLevelSql = (alias: string): string =>
+-  alias + ".visibility = 'public' AND NOT " + ACTIVE_BAN_SQL(alias + ".author_id");
++  alias + ".visibility IS NOT NULL AND NOT " + ACTIVE_BAN_SQL(alias + ".author_id");
+ export function publicChainSql(alias: string): string {
+   return "(" + publicLevelSql(alias) + " AND (" + alias + ".parent_id IS NULL OR EXISTS (SELECT 1 FROM posts pc1 " +
+     "WHERE pc1.id = " + alias + ".parent_id AND " + publicLevelSql("pc1") +

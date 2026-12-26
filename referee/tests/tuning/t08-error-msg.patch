@@ -1,0 +1,13 @@
+diff --git a/api/thread-locks.ts b/api/thread-locks.ts
+index 1bd6298..bb9673d 100644
+--- a/api/thread-locks.ts
++++ b/api/thread-locks.ts
+@@ -133,7 +133,7 @@ export async function handleThreadLockRoutes(
+     await requireStaff(request, env, false);
+     return readLock(env, postId);
+   }
+-  if (method !== "PUT" && method !== "DELETE") throw new HttpError(405, "that method isn't supported.");
++  if (method !== "PUT" && method !== "DELETE") throw new HttpError(405, "method not allowed");
+   const session = await requireStaff(request, env);
+   await assertNotBanned(env, session.user.id);
+   await rateLimit(request, env, "write", String(session.user.id));
