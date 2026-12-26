@@ -29,7 +29,9 @@ const MIN_COMMIT_PREFIX = 7;
 const FULL_COMMIT = 40;
 const CLEAN_COMMIT = /^[0-9a-f]{7,40}$/i;
 const APP_ROOT = /<main\b[^>]*\bid="main-content"/i;
-const APP_BUILD = /<meta\s+name="app-build"\s+content="([^"]*)"/i;
+const APP_BUILD = /<meta\s+name="app-build"\s+content="([^"]*)"/gi;
+const SOURCE_LINK = /<meta\s+name="source-url"\s+content="([^"]*)"/i;
+const SOURCE_COMMIT = /^https:\/\/github\.com\/[^/]+\/[^/]+\/tree\/([^/?#]*)/i;
 
 export function fail(reply: Reply, reason: string): never {
   throw new SmokeFailure(`${reply.label}: ${reason}`);
@@ -82,16 +84,37 @@ export function expectList(reply: Reply, value: Json, key: string): readonly unk
   return list;
 }
 
+// What a page has to say about its build. `build` is the whole stamp as
+// /api/version gave it: a browser compares the two texts, and any difference
+// shows every visitor the "new version" banner.
+export interface Stamp { readonly commit: string; readonly build?: string | undefined }
+
+function expectStamp(reply: Reply, html: string, { commit, build }: Stamp): void {
+  const stamps = [...html.matchAll(APP_BUILD)].map(([, stamp = ""]) => stamp);
+  const [stamp = ""] = stamps;
+  expectBuild(reply, stamp.slice(stamp.lastIndexOf("@") + 1), commit, "the page is not stamped with this build");
+  if (stamps.length > 1) fail(reply, "the page has more than one build stamp");
+  if (build !== undefined && stamp !== build) fail(reply, "the page's build stamp doesn't match /api/version");
+}
+
+// The AGPL's "get the source" link: this commit's code, unless the owner set
+// an address of their own.
+export function expectSourceLink(reply: Reply, html: string, commit: string): void {
+  const link = SOURCE_LINK.exec(html)?.[1] ?? "";
+  if (!link) fail(reply, "the page has no source link");
+  const linked = SOURCE_COMMIT.exec(link)?.[1];
+  if (linked !== undefined && !sameCommit(linked, commit)) fail(reply, "the source link leads to other code");
+}
+
 // A forum page: the whole document, with the app's root, its entry script and
 // this build's stamp in the head.
-export function expectPage(reply: Reply, commit: string): string {
+export function expectPage(reply: Reply, wanted: Stamp): string {
   const html = expectText(reply, ["text/html"]);
   if (!/<\/html>\s*$/i.test(html)) fail(reply, "the page is cut short");
   if (!APP_ROOT.test(html)) fail(reply, "the page has no app root");
   if (!/<title>[^<]*\S[^<]*<\/title>/i.test(html)) fail(reply, "the page has no title");
   if (!/<script\b[^>]*\btype="module"[^>]*\bsrc="/i.test(html)) fail(reply, "the page loads no app script");
-  const stamp = APP_BUILD.exec(html)?.[1] ?? "";
-  expectBuild(reply, stamp.slice(stamp.lastIndexOf("@") + 1), commit, "the page is not stamped with this build");
+  expectStamp(reply, html, wanted);
   return html;
 }
 
