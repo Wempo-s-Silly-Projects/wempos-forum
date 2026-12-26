@@ -62,12 +62,18 @@ async function longThread(env: TestEnv, replies: number): Promise<{ root: number
   return { root, sessions: { guest: undefined, member: forgeSession(env.__sqlite, member), owner: forgeSession(env.__sqlite, owner) } };
 }
 
+// A warm isolate, so every count starts equal: the settings copy and the
+// word filter are read already.
+async function warmUp(env: TestEnv): Promise<void> {
+  env.__sqlite.prepare("INSERT INTO site_settings (key, value, updated_at) VALUES ('filtered_words', 'zzbadword', ?)").run(now());
+  await call(env, "/api/posts");
+}
+
 for (const viewer of ["guest", "member", "owner"]) {
   test("a long thread with a poll takes at most " + MAX_STATEMENTS + " statements for a " + viewer, async () => {
     const env = makeEnv();
     const { root, sessions } = await longThread(env, 130);
-    env.__sqlite.prepare("INSERT INTO site_settings (key, value, updated_at) VALUES ('filtered_words', 'zzbadword', ?)").run(now());
-    await call(env, "/api/posts"); // a warm isolate: settings and filter words are read already
+    await warmUp(env);
     const count = await statementsFor(env, "/api/posts/" + root, sessions[viewer]);
     assert.ok(count <= MAX_STATEMENTS, viewer + " took " + count + " statements");
   });
@@ -77,6 +83,7 @@ test("a longer thread costs no more statements than a short one", async () => {
   const cost = async (replies: number) => {
     const env = makeEnv();
     const { root, sessions } = await longThread(env, replies);
+    await warmUp(env);
     return statementsFor(env, "/api/posts/" + root, sessions.member);
   };
   assert.equal(await cost(90), await cost(3));
