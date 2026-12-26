@@ -151,16 +151,20 @@ test("install, run, ban, stop, back up, restore", async (t) => {
   await t.test("the keys are made once, private, and never printed", () => {
     const first = ctlOk(data, ["init-secrets"]);
     const path = join(data, "secrets.env");
-    const file = openSync(path);
-    const text = readFileSync(file, "utf8");
-    assert.equal(fstatSync(file).mode & 0o777, 0o600);
-    closeSync(file);
+    const readKeys = () => {
+      const file = openSync(path);
+      const read = { text: readFileSync(file, "utf8"), mode: fstatSync(file).mode & 0o777 };
+      closeSync(file);
+      return read;
+    };
+    const { text, mode } = readKeys();
+    assert.equal(mode, 0o600);
     for (const key of ["PASSWORD_PEPPER", "ANUBIS_SECRET", "SETUP_SECRET", "RELAY_TOKEN"]) {
       const [, value] = new RegExp(`^${key}=(\\S{32,})$`, "m").exec(text);
       assert.ok(!first.includes(value), key + " was printed");
     }
     assert.match(ctlOk(data, ["init-secrets"]), /already there/);
-    assert.equal(readFileSync(path, "utf8"), text);
+    assert.equal(readKeys().text, text);
   });
 
   await t.test("the owner signs up and posts a picture, which comes back whole", async () => {

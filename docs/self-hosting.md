@@ -88,7 +88,9 @@ sudo forumctl make-owner yourname
 ```
 
 the CAPTCHA turns away headless and automated browsers on purpose, so use a
-normal browser for the setup page, or `make-owner`.
+normal browser for the setup page, or `make-owner`. from a script, that's
+`printf '%s\n' "$PASSWORD" | sudo forumctl make-owner yourname`. don't run that
+line with shell tracing on (`set -x`): it would print the password.
 
 before anyone posts for the first time, the owner included, the forum asks a
 **quick check** at the top of the page: country, and birth month and year.
@@ -133,6 +135,11 @@ way.
 
 no systemd (a container, say)? `forumctl` runs the forum in the background.
 run `sudo forumctl start` after a reboot, and schedule your own backups.
+
+some log lines look scarier than they are. `Session terminated, killing shell`
+is a normal stop or restart without systemd. the CAPTCHA (Anubis) also warns
+that it has no geoip database: it still runs, but its two rules that are
+stricter with some countries and networks do nothing without one.
 
 ### settings
 
@@ -332,6 +339,12 @@ some things lean on services a copy on your machine doesn't have:
 - signing in with Wempo Accounts or Wempo Chat. your copy uses the forum's own
   sign-in.
 - there's no visitor country, so country-based consent uses the default.
+
+the running forum never contacts Cloudflare itself. your visitors' browsers do
+need the internet: they download a few small libraries from jsDelivr, a public
+file host that runs partly on Cloudflare, so pages don't fully load on a network
+that's cut off from it. [vendor-libraries.md](vendor-libraries.md) lists them
+and what jsDelivr can see.
 
 ## why SQLite, not Postgres
 

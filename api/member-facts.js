@@ -48,12 +48,27 @@ async function read(request, env) {
   return ownFacts(env, user.id, { usStates: US_STATES });
 }
 
+// What a refused answer still needs, for programs; the page has its own form.
+const FIELDS_BY_CODE = Object.freeze({
+  country_required: ["country"], state_required: ["region"], age_required: ["age.birthYear", "age.birthMonth"],
+});
+
+function mergeAnswer(current, body, request) {
+  try {
+    return mergeFactsAnswer(current, body, request);
+  } catch (error) {
+    const fields = FIELDS_BY_CODE[error?.code];
+    if (!fields) throw error;
+    throw new HttpError(error.status, error.message, { payload: { error: error.message, code: error.code, fields } });
+  }
+}
+
 async function answer(request, env) {
   const { user } = await requireUser(request, env);
   await rateLimit(request, env, "write", String(user.id));
   const current = await readMemberFacts(db(env), user.id);
   if (current.ageBracket === "under") throw new HttpError(403, AGE_HOLD_MESSAGE);
-  const facts = mergeFactsAnswer(current, await readJson(request), request);
+  const facts = mergeAnswer(current, await readJson(request), request);
   const statements = [fillFactsStatement(db(env), user.id, facts, current.ageBracket)];
   if (facts.ageBracket === "under") {
     // Only when the answer above was the one that counted.
