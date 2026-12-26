@@ -69,7 +69,7 @@ test("client constants mirror constants.ts", () => {
 
 test("the sealed page's one inline script matches POLYTORIA_SANDBOX_SCRIPT_HASH", () => {
   const html = read(SANDBOX_HTML);
-  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)];
   assert.equal(scripts.length, 1, "exactly one script");
   assert.equal(scripts[0]?.[1], "", "inline, no src or attributes");
   const hash = "sha256-" + createHash("sha256").update(scripts[0]?.[2] ?? "", "utf8").digest("base64");
