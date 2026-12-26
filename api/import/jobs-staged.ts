@@ -98,6 +98,9 @@ function image(raw: unknown): ImportImage | null {
   };
 }
 
+/** Each one is a written row, so a topic can't carry a pile of them. */
+const MAX_TOPIC_ALIASES = 20;
+
 function post(v: Record<string, unknown>): ImportPost | null {
   const sourceId = text(v.sourceId, 200);
   if (!sourceId || typeof v.body !== "string") return null;
@@ -114,6 +117,8 @@ function post(v: Record<string, unknown>): ImportPost | null {
     ...(v.pinned === true ? { pinned: true } : {}),
     ...(reactions.length ? { reactions } : {}),
     ...(topicId === null && text(v.sourceTopicId, 200) ? { sourceTopicId: text(v.sourceTopicId, 200) } : {}),
+    ...(topicId === null && Array.isArray(v.sourceTopicAliases)
+      ? { sourceTopicAliases: list(v.sourceTopicAliases, MAX_TOPIC_ALIASES).map((a) => text(a, 200)).filter(Boolean) } : {}),
     ...(Array.isArray(v.oldPaths) ? { oldPaths: list(v.oldPaths, 10).map((p) => text(p, 500)).filter(Boolean) } : {}),
   };
 }
@@ -226,25 +231,30 @@ function hostIsFine(host: string): boolean {
   return host.includes(".");
 }
 
+const WEB: ReadonlySet<string> = new Set(["https:", "http:"]);
+
 /** The old forum's host, when the address is one we'd ever fetch from:
- *  https, no login or port, a real domain name (no IP literal, no
- *  localhost or .local/.internal names). */
+ *  http(s), no login or port, a real domain name (no IP literal, no
+ *  localhost or .local/.internal names). Plenty of old forums never got
+ *  https, so plain http is fine here. */
 export function oldSiteHost(raw: string): string | null {
   let url: URL;
   try { url = new URL(raw); } catch { return null; }
-  if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
+  if (!WEB.has(url.protocol) || url.username || url.password || url.port) return null;
   const host = url.hostname.toLowerCase();
   return hostIsFine(host) ? host : null;
 }
 
 /** Fetches a picture for an uploaded backup: "stage-image:n" from the
- *  upload itself, an https url only from the old forum's own host, never
+ *  upload itself, a web address only from the old forum's own host (http
+ *  only when the owner gave an http address), never
  *  following redirects (SSRF guard). Everything else is refused (null =
  *  image_fetch_failed). Each read counts as one subrequest. */
 export function stagedImageFetcher(
   db: ForumDb, jobId: number, oldSiteUrl: string, fetchImpl: FetchImpl, subrequests: Subrequests,
 ): FetchImage {
   const allowedHost = oldSiteUrl ? oldSiteHost(oldSiteUrl) : null;
+  const plainHttp = allowedHost !== null && new URL(oldSiteUrl).protocol === "http:";
   return async (url) => {
     const n = stageImageNumber(url);
     if (n !== null) {
@@ -261,7 +271,8 @@ export function stagedImageFetcher(
     if (!allowedHost) return null;
     let parsed: URL;
     try { parsed = new URL(url); } catch { return null; }
-    if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port) return null;
+    if (parsed.protocol !== "https:" && !(plainHttp && parsed.protocol === "http:")) return null;
+    if (parsed.username || parsed.password || parsed.port) return null;
     if (parsed.hostname.toLowerCase() !== allowedHost) return null;
     subrequests.used += 1;
     let res: Response;

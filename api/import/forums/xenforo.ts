@@ -45,7 +45,7 @@ import {
 import { rows } from './sql-dump.ts';
 
 export const XENFORO_DEFAULT_PREFIX = 'xf_';
-const PASS1 = [...XENFORO_PERMISSION_TABLES, 'conversation_message', 'attachment_data', 'attachment', 'thread', 'node', 'user'] as const;
+const PASS1 = [...XENFORO_PERMISSION_TABLES, 'conversation_message', 'thread_redirect', 'attachment_data', 'attachment', 'thread', 'node', 'user'] as const;
 const CORE = ['post', 'thread', 'user'] as const;
 const VISIBLE = 'visible';
 const NEWS_NAME = /announce|news|updates/i;
@@ -60,6 +60,8 @@ interface Collected {
   threads: Map<string, Thread>;
   attachments: RawAttachment[];
   data: Map<string, { filename: string; size: number }>;
+  /** thread id -> ids of stubs left behind when it moved. */
+  stubs: Map<string, string[]>;
   guest: XenforoGuest;
   privateMessages: number;
 }
@@ -83,7 +85,7 @@ export function xfSlug(title: string): string {
 function emptyCollected(): Collected {
   const nodes = new Map<string, Node>();
   return {
-    users: new Map(), nodes, threads: new Map(), attachments: [], data: new Map(),
+    users: new Map(), nodes, threads: new Map(), attachments: [], data: new Map(), stubs: new Map(),
     guest: new XenforoGuest((id) => nodes.get(id)?.parentId), privateMessages: 0,
   };
 }
@@ -106,6 +108,9 @@ function collect(c: Collected, suffix: string, row: Row): void {
     c.attachments.push({ id: str(row.attachment_id), dataId: str(row.data_id), postId: str(row.content_id) });
   } else if (suffix === 'attachment_data') {
     c.data.set(str(row.data_id), { filename: str(row.filename), size: num(row.file_size) });
+  } else if (suffix === 'thread_redirect') {
+    const to = /^thread-(\d+)-/.exec(str(row.redirect_key))?.[1];
+    if (to) c.stubs.set(to, [...(c.stubs.get(to) ?? []), str(row.thread_id)]);
   } else if (suffix === 'conversation_message') {
     c.privateMessages += 1;
   } else {
@@ -161,9 +166,11 @@ function placeOf(node: Node | undefined, nodes: ReadonlyMap<string, Node>, id: s
   };
 }
 
-function threadStartExtras(t: Thread): Partial<ImportPost> {
+function threadStartExtras(t: Thread, stubs: Collected['stubs']): Partial<ImportPost> {
   const slug = xfSlug(t.title);
+  const aliases = stubs.get(t.id);
   return {
+    ...(aliases ? { sourceTopicAliases: aliases } : {}),
     ...(t.pinned ? { pinned: true } : {}),
     oldPaths: [...(slug === '' ? [] : [`/threads/${slug}.${t.id}/`]), `/threads/${t.id}/`],
   };
@@ -205,14 +212,14 @@ export async function* readXenforo(reopen: () => AsyncIterable<string>, options:
     } else if (closed.has(thread.nodeId)) {
       out.missing(closedPostItem(id, data.nodes.get(thread.nodeId)?.title));
     } else {
-      emit(convertPost(row, thread, usePlace(thread.nodeId), { members, attachments, orderer, out }));
+      emit(convertPost(row, thread, usePlace(thread.nodeId), { members, attachments, stubs: data.stubs, orderer, out }));
     }
     const full = out.take();
     if (full) yield full;
   }
   emit(orderer.finish((threadId) => {
     const t = data.threads.get(threadId);
-    return { title: t?.title ?? '', extras: t ? threadStartExtras(t) : {} };
+    return { title: t?.title ?? '', extras: t ? threadStartExtras(t, data.stubs) : {} };
   }));
   const last = out.take(true);
   if (last) yield last;
@@ -221,6 +228,7 @@ export async function* readXenforo(reopen: () => AsyncIterable<string>, options:
 interface PostCtx {
   members: MemberBook;
   attachments: ReadonlyMap<string, Attachment[]>;
+  stubs: Collected['stubs'];
   orderer: TopicOrderer;
   out: Batcher;
 }
@@ -228,7 +236,7 @@ interface PostCtx {
 function convertPost(row: Row, thread: Thread, place: ImportPlace, ctx: PostCtx): ImportPost[] {
   const id = str(row.post_id);
   const isFirst = id === thread.firstPostId;
-  const extras = threadStartExtras(thread);
+  const extras = threadStartExtras(thread, ctx.stubs);
   if (thread.hidden || str(row.message_state || VISIBLE) !== VISIBLE) {
     ctx.out.missing({ kind: 'post', reason: 'unsupported', sourceId: id, place: place.name, detail: thread.hidden ? TOPIC_HIDDEN_DETAIL : HIDDEN_DETAIL });
     return isFirst ? ctx.orderer.firstGone(thread.id, thread.title, extras) : [];

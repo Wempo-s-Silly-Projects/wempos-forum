@@ -32,11 +32,13 @@
 //
 // What maps where:
 //   category -> ImportPlace (its parent's name in `category`). A category
-//     (or its parent) that's read_restricted is never read: the place and
-//     every post in it are listed as private_place.
+//     that's read_restricted, or under one, is never read: the place and
+//     every post in it are listed as private_place. The same goes for the
+//     whole site when it was set to login_required.
 //   private messages (archetype private_message) and whispers (post_type 4)
-//     -> private_place. Moderator actions, small actions (post_type 2, 3)
-//     and posts by the "system" user (id -1) -> system_message.
+//     -> private_place. Small actions (post_type 3: "closed
+//     this") -> system_message; type 2 is a written post in staff colours. The "system" user's own posts (the "About" topic
+//     of a category) are posts like any other.
 //   deleted or hidden topics and posts -> unsupported, "hidden on old forum".
 //   pinned_at -> pinned topic start. reply_to_post_number -> replyToId.
 //   upload://<base62> images -> ImportImage with url `backup-file:<path in
@@ -49,6 +51,7 @@ import {
 } from './common.js';
 import { convertDiscourseRaw,                                      } from './discourse-markup.js';
 import {                                copyRows } from './pg-copy.js';
+import { ClosedBoards, needPermissionTables } from './privacy.js';
 import { bytesToText } from './sql-dump.js';
 import { gunzipIfNeeded, looksLikeTar, prepend, readTar } from './tar.js';
 
@@ -65,9 +68,7 @@ export const PRIVATE_MESSAGES = 'private messages';
 
 const TAR_HEADER = 512;
 const DUMP_NAME = /(^|\/)dump\.sql(\.gz)?$/i;
-const SYSTEM_USER = '-1';
 const POST_REGULAR = 1;
-const POST_MODERATOR_ACTION = 2;
 const POST_SMALL_ACTION = 3;
 const POST_WHISPER = 4;
 const UNCATEGORIZED = 'uncategorized';
@@ -75,12 +76,18 @@ const NEWS_NAME = /announce|news|updates/i;
 const SHA_FILE = /([0-9a-f]{40})\.[A-Za-z0-9]+$/i;
 const CORE = ['posts', 'topics', 'users']         ;
 
+const REVIEW_PENDING = '0';
+const WAITING_DETAIL = 'waiting for approval on old forum';
+
 const PASS1             = new Map([
   ['users', new Set(['id', 'username', 'name', 'created_at'])],
   ['categories', new Set(['id', 'name', 'parent_category_id', 'read_restricted'])],
   ['topics', new Set(['id', 'title', 'slug', 'category_id', 'archetype', 'visible', 'deleted_at', 'pinned_at'])],
   ['uploads', new Set(['id', 'url', 'original_filename', 'filesize', 'extension', 'sha1'])],
   ['posts', new Set(['id', 'topic_id', 'post_number'])],
+  ['permalinks', new Set(['url', 'topic_id', 'post_id'])],
+  ['reviewables', new Set(['id', 'type', 'status'])],
+  ['site_settings', new Set(['name', 'value'])],
 ]);
 const PASS2             = new Map([
   ['posts', new Set([
@@ -105,12 +112,18 @@ const PASS2             = new Map([
                                                         
                             
                                    
+                                                          
+                                                                 
+                                                    
+                    
+                                             
+                         
  
 
 function emptyCollected()            {
   return {
     users: new Map(), categories: new Map(), topics: new Map(), uploadsBySha1: new Map(), uploadsByPath: new Map(),
-    postIds: new Map(), files: null, filesBySha1: new Map(),
+    postIds: new Map(), files: null, filesBySha1: new Map(), permalinks: [], waiting: [], loginRequired: false,
   };
 }
 
@@ -233,6 +246,13 @@ function collect(c           , table        , row         )       {
       c.postIds.set(topic, list);
     }
     list[num] = n(row.id);
+  } else if (table === 'permalinks') {
+    const url = s(row.url).replace(/^\/+|\/+$/g, '');
+    if (url !== '') c.permalinks.push({ url, topicId: s(row.topic_id), postId: s(row.post_id) });
+  } else if (table === 'reviewables') {
+    if (row.type === 'ReviewableQueuedPost' && s(row.status) === REVIEW_PENDING) c.waiting.push(s(row.id));
+  } else if (table === 'site_settings') {
+    if (row.name === 'login_required') c.loginRequired = bool(row.value);
   }
 }
 
@@ -252,6 +272,8 @@ async function firstPass(reopen                                 )               
   if (lost.length > 0) {
     throw new Error(`This backup doesn't have the Discourse tables (${lost.join(', ')}). Is it the right file?`);
   }
+  // Nothing else says which categories, or the whole site, were closed.
+  needPermissionTables(seen, '', ['categories', 'site_settings'], 'Discourse');
   return c;
 }
 
@@ -260,14 +282,17 @@ async function firstPass(reopen                                 )               
 class Places {
                    sent = new Set        ();
                    cats                               ;
-  constructor(cats                               ) {
+                   loginRequired         ;
+                   closed              ;
+  constructor(cats                               , loginRequired         ) {
     this.cats = cats;
+    this.loginRequired = loginRequired;
+    this.closed = new ClosedBoards(cats, (id) => !loginRequired && cats.get(id)?.restricted === false);
   }
 
+  /** A topic with no category is uncategorized, which is open. */
   restricted(id        )          {
-    const c = this.cats.get(id);
-    if (!c) return false;
-    return c.restricted || (this.cats.get(c.parentId)?.restricted ?? false);
+    return id === '' ? this.loginRequired : this.closed.has(id);
   }
 
   name(id        )         {
@@ -312,17 +337,38 @@ class Places {
                  
                         
                
+                                                     
+                                         
  
 
 function slugOf(t       )         {
   return t.slug.trim() === '' ? 'topic' : t.slug.trim();
 }
 
-function topicStartExtras(t       )                      {
+function topicStartExtras(t       , aliases                               )                      {
+  const names = aliases.get(t.id);
   return {
+    ...(names ? { sourceTopicAliases: names } : {}),
     ...(t.pinned ? { pinned: true } : {}),
     oldPaths: [`/t/${slugOf(t)}/${t.id}`, `/t/${t.id}`],
   };
+}
+
+/** Permalinks by topic; one that names a post opens the post's topic. */
+function topicAliases(data           )                        {
+  const wanted = new Set(data.permalinks.map((p) => p.postId).filter((id) => id !== ''));
+  const topicOf = new Map                ();
+  if (wanted.size > 0) {
+    for (const [topicId, ids] of data.postIds) {
+      for (const id of ids) if (id !== undefined && wanted.has(String(id))) topicOf.set(String(id), topicId);
+    }
+  }
+  const out = new Map                  ();
+  for (const p of data.permalinks) {
+    const topicId = p.topicId || topicOf.get(p.postId);
+    if (topicId) out.set(topicId, [...(out.get(topicId) ?? []), `path:${p.url}`]);
+  }
+  return out;
 }
 
 function firstPostOf(data           , topicId        )         {
@@ -396,8 +442,7 @@ function skipReason(row         , topic       , ctx         )                   
   if (row.deleted_at !== null || bool(row.hidden)) return { reason: 'unsupported', place, detail: HIDDEN_DETAIL };
   const type = n(row.post_type) || POST_REGULAR;
   if (type === POST_WHISPER) return { reason: 'private_place', place };
-  if (type === POST_MODERATOR_ACTION || type === POST_SMALL_ACTION) return { reason: 'system_message', place };
-  if (s(row.user_id) === SYSTEM_USER) return { reason: 'system_message', place };
+  if (type === POST_SMALL_ACTION) return { reason: 'system_message', place };
   return null;
 }
 
@@ -405,7 +450,7 @@ function convertPost(row         , topic       , ctx         )               {
   const id = s(row.id);
   const firstId = firstPostOf(ctx.data, topic.id);
   const isFirst = id === firstId;
-  const extras = topicStartExtras(topic);
+  const extras = topicStartExtras(topic, ctx.aliases);
   const skip = skipReason(row, topic, ctx);
   if (skip) {
     ctx.out.missing({ kind: 'post', sourceId: id, ...skip });
@@ -447,10 +492,11 @@ export async function* readDiscourse(reopen                                 , op
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
   const members = new MemberBook();
   for (const m of data.users.values()) members.add(m);
-  const places = new Places(data.categories);
+  const places = new Places(data.categories, data.loginRequired);
   places.all(out);
+  for (const id of data.waiting) out.missing({ kind: 'other', reason: 'unsupported', sourceId: `reviewable:${id}`, detail: WAITING_DETAIL });
   const orderer = new TopicOrderer();
-  const ctx          = { data, members, places, orderer, out };
+  const ctx          = { data, members, places, orderer, out, aliases: topicAliases(data) };
   const emit = (posts              ) => posts.forEach((p) => out.post(p));
 
   for await (const { row } of copyRows(dumpText(reopen(), null, () => undefined), PASS2)) {
@@ -465,7 +511,7 @@ export async function* readDiscourse(reopen                                 , op
   }
   emit(orderer.finish((topicId) => {
     const t = data.topics.get(topicId);
-    return { title: t?.title ?? '', extras: t ? topicStartExtras(t) : {} };
+    return { title: t?.title ?? '', extras: t ? topicStartExtras(t, ctx.aliases) : {} };
   }));
   const last = out.take(true);
   if (last) yield last;

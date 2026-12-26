@@ -66,6 +66,33 @@ test("every source's old path shapes parse to a topic or post id", () => {
     ["nodebb", "/topic/12/slug/5", "topic:12"],
     ["nodebb", "/topic/12", "topic:12"],
     ["nodebb", "/post/99", "post:99"],
+    ["phpbb", "/viewtopic.php?f=3&amp;t=12", "topic:12"],
+    ["phpbb", "/some-old-title-t12.html", "topic:12"],
+    ["phpbb", "/a-board-f3/some-old-title-t12-15.html", "topic:12"],
+    ["phpbb", "/topic12.html", "topic:12"],
+    ["phpbb", "/post99.html", "post:99"],
+    ["xenforo", "/threads/my-slug.12/latest", "topic:12"],
+    ["xenforo", "/threads/my-slug.12/unread", "topic:12"],
+    ["xenforo", "/community/goto/post?id=99", "post:99"],
+    ["xenforo", "/index.php?goto/post&id=99", "post:99"],
+    ["mybb", "/thread-12-lastpost.html", "topic:12"],
+    ["mybb", "/thread-12-newpost.html", "topic:12"],
+    ["mybb", "/printthread.php?tid=12", "topic:12"],
+    ["mybb", "/forum/archive/index.php/thread-12.html", "topic:12"],
+    ["mybb", "/forum/archive/index.php/thread-12-2.html", "topic:12"],
+    ["mybb", "/archive/index.php?thread-12.html", "topic:12"],
+    ["mybb", "/archive/index.php?thread-12-2.html", "topic:12"],
+    ["mybb", "/showthread.php?tid=12&amp;pid=99", "post:99"],
+    ["flarum", "/d/12-slug/reply", "topic:12"],
+    ["discourse", "/t/12/3", "topic:12"],
+    ["discourse", "/forum/t/12/3", "topic:12"],
+    ["discourse", "/t/2024-news/12/3", "topic:12"],
+    ["discourse", "/t/-/12", "topic:12"],
+    ["discourse", "/t/slug/12/last", "topic:12"],
+    ["discourse", "/t/slug/12.rss", "topic:12"],
+    ["discourse", "/t/12.json", "topic:12"],
+    ["discourse", "/p/99", "post:99"],
+    ["discourse", "/p/99/4", "post:99"],
   ];
   for (const [source, path, want] of cases) assert.deepEqual(parsed(path, source).slice(0, 1), [want], source + " " + path);
 });
@@ -128,6 +155,31 @@ test("each reader's source redirects its own shapes", async () => {
     const { env, topic, reply } = await seed(source);
     assert.equal(await locationOf(env, path), want === "topic" ? "/posts/" + topic : "/posts/" + topic + "#reply-" + reply, source + " " + path);
   }
+});
+
+test("XenForo's /posts/99/ is an old link only when an import knows it; ours never end in a slash", async () => {
+  const { env, topic, reply } = await seed("xenforo");
+  assert.equal(await locationOf(env, "/posts/99/"), "/posts/" + topic + "#reply-" + reply);
+  assert.notEqual((await call(env, "/posts/" + topic)).status, 301);
+  assert.notEqual((await call(env, "/posts/99")).status, 301);
+  assert.notEqual((await call(env, "/posts/12345/")).status, 301);
+  const other = await seed("phpbb");
+  assert.notEqual((await call(other.env, "/posts/99/")).status, 301);
+});
+
+test("a topic's other names redirect: moved stubs and addresses the old forum passed on", async () => {
+  const xf = await seed("xenforo");
+  xf.env.__sqlite.prepare("INSERT INTO import_topics (job_id, source_topic_id, root_post_id) SELECT job_id, '17', root_post_id FROM import_topics WHERE source_topic_id = '12'").run();
+  assert.equal(await locationOf(xf.env, "/threads/moved.17/"), "/posts/" + xf.topic);
+  const dc = await seed("discourse");
+  const add = dc.env.__sqlite.prepare("INSERT INTO import_topics (job_id, source_topic_id, root_post_id) SELECT job_id, ?, root_post_id FROM import_topics WHERE source_topic_id = '12'");
+  add.run("path:archive/topic/900");
+  add.run("path:viewtopic.php?p=7");
+  assert.equal(await locationOf(dc.env, "/archive/topic/900"), "/posts/" + dc.topic);
+  assert.equal(await locationOf(dc.env, "/forum/archive/topic/900/?x=1"), "/posts/" + dc.topic);
+  assert.equal(await locationOf(dc.env, "/viewtopic.php?p=7"), "/posts/" + dc.topic);
+  assert.equal(await locationOf(dc.env, "/viewtopic.php?p=8"), 404);
+  assert.equal(await locationOf(xf.env, "/archive/topic/900"), 404, "another forum's names");
 });
 
 test("unknown ids, other sources, unfinished jobs and hidden posts stay a normal 404", async () => {

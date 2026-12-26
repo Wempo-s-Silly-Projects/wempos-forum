@@ -109,6 +109,10 @@ export interface ImportPost {
    *  thread_id...), when it differs from the first post's id. Old topic
    *  links are redirected through it (api/import/redirects.ts). */
   sourceTopicId?: string;
+  /** On a topic start: other names old links used for the topic: the id of
+   *  a moved-topic stub, or "path:archive/topic/900" for an address the old
+   *  forum itself sent on to it. */
+  sourceTopicAliases?: string[];
 }
 
 /** Why something couldn't come. Kept short and stable: the report and the

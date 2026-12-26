@@ -53,6 +53,7 @@ function discourseBackup(): Uint8Array {
       [1002, 2, 100, 3, "gone", "", at, at, null, at, false, 1],
     ]),
     copyBlock("categories", ["id", "name", "slug", "parent_category_id", "read_restricted"], [[10, "General", "general", null, false]]),
+    copyBlock("site_settings", ["id", "name", "data_type", "value"], [[1, "title", 1, "Test"]]),
     copyBlock("topics", ["id", "title", "slug", "category_id", "archetype", "visible", "deleted_at", "pinned_at"], [[100, "Hello", "hello", 10, "regular", true, null, null]]),
     copyBlock("uploads", ["id", "user_id", "original_filename", "filesize", "url", "sha1", "extension"], [[1, 1, "cat.png", PNG.length, "/" + PICTURE, SHA, "png"]]),
     copyBlock("users", ["id", "username", "name", "created_at", "staged", "active"], [[1, "alice", "Alice", at, false, true], [2, "bob", null, at, false, true]]),
@@ -202,8 +203,8 @@ test("upload routes: owner only, consent, real address, gzip, piece numbers", as
   }), (e: { status?: number }) => e.status === 409, "says when pieces are missing");
 });
 
-test("pictures are only fetched from the old forum's own https address", async () => {
-  for (const bad of ["http://old.example.com", "https://localhost", "https://10.0.0.1", "https://a.internal", "https://old.example.com:8443", "https://u:p@old.example.com", "https://[::1]"]) {
+test("pictures are only fetched from the old forum's own address", async () => {
+  for (const bad of ["ftp://old.example.com", "http://localhost", "http://10.0.0.1", "https://localhost", "https://10.0.0.1", "https://a.internal", "https://old.example.com:8443", "https://u:p@old.example.com", "https://[::1]"]) {
     assert.equal(oldSiteHost(bad), null, bad);
   }
   const env = makeEnv();
@@ -216,6 +217,14 @@ test("pictures are only fetched from the old forum's own https address", async (
   assert.equal(await fetcher("http://old.example.com/a.png"), null);
   assert.ok(await fetcher("https://old.example.com/a.png"));
   assert.deepEqual(asked, ["https://old.example.com/a.png manual"]);
+  // A forum that never got https: its own host only, http or https.
+  assert.equal(oldSiteHost("http://old.example.com/forum"), "old.example.com");
+  const plain = stagedImageFetcher(forumDb(env), 1, "http://old.example.com/forum", async (url) => { asked.push(url); return new Response(PNG); }, { used: 0, cap: 40 });
+  assert.equal(await plain("http://evil.example.net/a.png"), null);
+  assert.equal(await plain("http://old.example.com:8080/a.png"), null);
+  assert.ok(await plain("http://old.example.com/forum/a.png"));
+  assert.ok(await plain("https://old.example.com/a.png"));
+  assert.deepEqual(asked.slice(1), ["http://old.example.com/forum/a.png", "https://old.example.com/a.png"]);
 });
 
 test("a line that can't be read is listed, never dropped", () => {

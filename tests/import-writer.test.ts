@@ -391,14 +391,14 @@ test("size guard: pictures stop once the database would pass the ceiling", async
 
 // -------------------------------------------------- permalinks + search
 
-test("topic starts map their source topic id (one row); no permalink rows are written", async () => {
+test("topic starts map their source topic id and other names (a row each); no permalink rows are written", async () => {
   const { env, jobId } = await setup();
   await writePosts(env, jobId, [
-    post("t", { sourceTopicId: "77", oldPaths: ["/viewtopic.php?t=77"] }),
+    post("t", { sourceTopicId: "77", sourceTopicAliases: ["80", "path:old/way", "77"], oldPaths: ["/viewtopic.php?t=77"] }),
     post("r", { topicId: "t", sourceTopicId: "nope", oldPaths: ["/viewtopic.php?p=2"] }),
   ], fetchImage, { nowMs: NOW_MS });
-  assert.deepEqual(all(env, "SELECT source_topic_id, root_post_id FROM import_topics WHERE job_id = ?", jobId).map((row) => ({ ...row })),
-    [{ source_topic_id: "77", root_post_id: Number(postFor(env, jobId, "t").id) }]);
+  assert.deepEqual(all(env, "SELECT source_topic_id, root_post_id FROM import_topics WHERE job_id = ? ORDER BY source_topic_id", jobId).map((row) => ({ ...row })),
+    ["77", "80", "path:old/way"].map((source_topic_id) => ({ source_topic_id, root_post_id: Number(postFor(env, jobId, "t").id) })));
   assert.equal(one(env, "SELECT COUNT(*) AS n FROM site_settings WHERE key LIKE 'permalink.%'").n, 0);
 });
 

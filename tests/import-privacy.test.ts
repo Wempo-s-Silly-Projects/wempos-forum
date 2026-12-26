@@ -181,6 +181,13 @@ test('XenForo: private nodes, Never, and what children inherit', async () => {
   assert.deepEqual(await openBoards(readXenforo, tables, boards.map(([id]) => id)), ['1', '6']);
 });
 
+test('XenForo: the address of a moved thread stays with the thread', async () => {
+  const r = await read(readXenforo, xenforo([['1', '0'], ['2', '0']], [], SITE, {
+    xf_thread_redirect: { cols: 'thread_id target_url redirect_key', rows: [[17, 'x', 'thread-1-3-'], [18, 'x', 'thread-1-2-'], [19, 'x', '']] },
+  }));
+  assert.deepEqual(r.posts.map((p) => p.sourceTopicAliases), [['17', '18'], undefined]);
+});
+
 test('XenForo: a site closed to guests has no public board', async () => {
   assert.deepEqual(await openBoards(readXenforo, xenforo([['1', '0']], [], SITE.slice(1)), ['1']), []);
 });

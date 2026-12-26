@@ -88,7 +88,13 @@ async function score(folder: string, keyFile: string): Promise<boolean> {
   for (const row of rows) {
     for (const word of new Set(row.body.match(/mk[a-z0-9]+/g) ?? [])) byMarker.set(word, [...(byMarker.get(word) ?? []), row]);
   }
-  const listedIds = new Set((env.__sqlite.prepare("SELECT source_id FROM import_missing").all() as { source_id: string }[]).map((row) => row.source_id));
+  const missingRows = env.__sqlite.prepare("SELECT source_id, detail FROM import_missing").all() as { source_id: string; detail: string }[];
+  const listedIds = new Set(missingRows.map((row) => row.source_id));
+  // Private messages are one line with their number, not a line each.
+  const messages = key.posts.filter((post) => post.id.startsWith("pm:"));
+  if (missingRows.some((row) => row.source_id === "pm:*" && row.detail === `private messages: ${messages.length}`)) {
+    for (const post of messages) listedIds.add(post.id);
+  }
   const lost: string[] = [], listed: string[] = [], twice: string[] = [], leaked: string[] = [], unlisted: string[] = [], wrongTime: string[] = [], wrongTopic: string[] = [];
   const rootOf = new Map<string, number>();
   const known = new Map<string, Row>();
@@ -121,7 +127,11 @@ async function score(folder: string, keyFile: string): Promise<boolean> {
     links += 1;
     const res = await call(env, link.path);
     const to = /^\/posts\/(\d+)(?:#reply-(\d+))?$/.exec(res.headers.get("Location") ?? "");
-    const reply = link.postId ? known.get(link.postId)?.id : undefined;
+    // What's after # stays in the browser, so then the topic is as near as
+    // anyone can get, unless the address names the post before it too.
+    const [sent = "", fragment] = link.path.split("#");
+    const named = link.postId !== undefined && (fragment === undefined || new RegExp("(^|\\D)" + link.postId + "(\\D|$)").test(sent.replaceAll(/\.\d+/g, "")));
+    const reply = named && link.postId ? known.get(link.postId)?.id : undefined;
     if (Number(to?.[1]) !== root || (reply !== undefined && Number(to?.[2] ?? to?.[1]) !== reply)) badLinks.push(`${link.path} -> ${res.headers.get("Location") ?? res.status}`);
   }
   const kept = publicPosts.length - lost.length - listed.length;

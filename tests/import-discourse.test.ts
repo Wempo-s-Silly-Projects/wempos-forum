@@ -61,10 +61,11 @@ const POSTS: P[] = [
   [1050, 1, 105, 1, 'sub of staff', T('1 06:00:00'), T('1 06:00:00'), null, null, false, 1],
   [1060, null, 106, 1, 'by a deleted user', T('1 07:00:00'), T('1 07:00:00'), null, null, false, 1],
   [1061, -2, 106, 2, 'hi from the bot', T('1 08:00:00'), T('1 08:00:00'), null, null, false, 1],
+  [1062, 1, 106, 3, 'a word from the staff', T('1 09:00:00'), T('1 09:00:00'), null, null, false, 2],
   [1070, 1, 999, 1, 'topic gone', T('1 08:00:00'), T('1 08:00:00'), null, null, false, 1],
 ];
 
-function dumpSql(): string {
+function dumpSql(loginRequired = false): string {
   const posts = POSTS.map(([id, user, topic, num, raw, created, updated, reply, deleted, hidden, type]) =>
     [id, user, topic, num, raw, '<p>cooked</p>', created, updated, reply, deleted, hidden, type]);
   return [
@@ -77,6 +78,7 @@ function dumpSql(): string {
       [12, 'Staff', 'staff', null, true],
       [13, 'Staff notes', 'staff-notes', 12, false],
       [14, 'Help', 'help', 10, false],
+      [15, 'Deep notes', 'deep-notes', 13, false],
     ]),
     copyBlock('topics', ['id', 'title', 'slug', 'category_id', 'archetype', 'visible', 'deleted_at', 'pinned_at'], [
       [100, 'Hello world', 'hello-world', 10, 'regular', true, null, T('1 00:00:00')],
@@ -100,6 +102,9 @@ function dumpSql(): string {
       [2, 'bob', null, T('1 00:00:02'), false, true],
       [3, 'carol', 'Carol', T('1 00:00:03'), false, true],
     ]),
+    copyBlock('site_settings', ['id', 'name', 'data_type', 'value'], [[1, 'title', 1, 'Test'], ...(loginRequired ? [[2, 'login_required', 5, 't']] : [])]),
+    copyBlock('permalinks', ['id', 'url', 'topic_id', 'post_id', 'category_id'], [[1, 'archive/topic/900', 100, null, null], [2, 'viewtopic.php?p=7', null, 1001, null], [3, 'c/old', null, null, 10]]),
+    copyBlock('reviewables', ['id', 'type', 'status', 'payload'], [[7, 'ReviewableQueuedPost', 0, 'words'], [8, 'ReviewableQueuedPost', 1, 'words'], [9, 'ReviewableFlaggedPost', 0, 'words']]),
     'CREATE INDEX idx ON public.posts USING btree (id);\n',
   ].join('');
 }
@@ -178,7 +183,7 @@ test('topic starts come before their replies, with title, pin and old paths', as
   ]);
 });
 
-test('replies, bodies, members and the topic whose first post was a system post', async () => {
+test('replies, bodies, members and a topic started by the system user', async () => {
   const { posts, members } = flat(await readAll(backupTarGz()));
   const reply = byId(posts, '1001');
   assert.equal(reply?.topicId, '1000');
@@ -187,26 +192,29 @@ test('replies, bodies, members and the topic whose first post was a system post'
   const late = byId(posts, '1007');
   assert.equal(late?.replyToId, '1001');
   assert.equal(late?.body, 'tab\there\nline two \\ back é');
-  // System post 1040 is skipped; the next post starts topic 104 with its title.
-  const news = byId(posts, '1041');
+  // The system user's own post is a post like any other.
+  const news = byId(posts, '1040');
   assert.equal(news?.topicId, null);
-  assert.equal(news?.body, '**Big news**\n\nreal news reply');
-  assert.deepEqual(news?.oldPaths, ['/t/big-news/104', '/t/104', '/t/big-news/104/2']);
+  assert.equal(news?.body, '**Big news**\n\nWelcome to the category (system)');
+  assert.equal(news?.authorId, '-1');
+  assert.equal(byId(posts, '1041')?.topicId, '1040');
+  assert.deepEqual(byId(posts, '1000')?.sourceTopicAliases, ['path:archive/topic/900', 'path:viewtopic.php?p=7']);
   const loose = byId(posts, '1060');
   assert.equal(loose?.placeId, 'uncategorized');
   assert.equal(loose?.authorId, 'deleted');
   assert.deepEqual(loose?.oldPaths, ['/t/topic/106', '/t/106', '/t/topic/106/1']);
   assert.equal(byId(posts, '1061')?.authorId, '-2');
+  assert.equal(byId(posts, '1062')?.body, 'a word from the staff', 'staff-coloured posts are written posts');
   const m = new Map(members.map((x) => [x.sourceId, x]));
   assert.equal(m.get('1')?.displayName, 'Alice A');
   assert.equal(m.get('2')?.displayName, 'bob', 'empty name falls back to the username');
   assert.equal(m.get('1')?.joinedAt, Date.UTC(2024, 2, 1, 0, 0, 1) / 1000);
   assert.equal(m.get('-2')?.isBot, true);
   assert.equal(m.get('deleted')?.displayName, 'former member');
-  assert.equal(m.has('-1'), false, 'the system user wrote nothing that came');
+  assert.equal(m.get('-1')?.isBot, true);
 });
 
-test('private, PM, whisper, deleted, hidden, system and empty posts are listed with the right reason', async () => {
+test('private, PM, whisper, deleted, hidden, waiting and empty posts are listed with the right reason', async () => {
   const { missing } = flat(await readAll(backupTarGz()));
   const post = (id: string) => missingFor(missing, id).filter((x) => x.kind === 'post').map((x) => [x.reason, x.place, x.detail]);
   assert.deepEqual(post('1010'), [['private_place', 'private messages', undefined]]);
@@ -214,14 +222,21 @@ test('private, PM, whisper, deleted, hidden, system and empty posts are listed w
   assert.deepEqual(post('1050'), [['private_place', 'Staff notes', undefined]], 'a sub-category of a closed one is closed');
   assert.deepEqual(post('1002'), [['private_place', 'General', undefined]]);
   assert.deepEqual(post('1003'), [['system_message', 'General', undefined]]);
-  assert.deepEqual(post('1040'), [['system_message', 'Announcements', undefined]]);
+  assert.deepEqual(missing.filter((x) => x.sourceId.startsWith('reviewable:')).map((x) => [x.sourceId, x.detail]), [['reviewable:7', 'waiting for approval on old forum']]);
   assert.deepEqual(post('1004'), [['unsupported', 'General', 'hidden on old forum']]);
   assert.deepEqual(post('1005'), [['unsupported', 'General', 'hidden on old forum']]);
   assert.deepEqual(post('1030'), [['unsupported', 'General', 'topic hidden on old forum']]);
   assert.deepEqual(post('1006'), [['empty_message', 'General', undefined]]);
   assert.deepEqual(post('1070'), [['unsupported', undefined, 'topic missing from backup']]);
   const places = missing.filter((x) => x.kind === 'place').map((x) => [x.sourceId, x.reason, x.place]);
-  assert.deepEqual(places, [['12', 'private_place', 'Staff'], ['13', 'private_place', 'Staff notes']]);
+  assert.deepEqual(places, [['12', 'private_place', 'Staff'], ['13', 'private_place', 'Staff notes'], ['15', 'private_place', 'Deep notes']]);
+});
+
+test('a site for members only has nothing public, and a dump that does not say is refused', async () => {
+  const { posts, places, missing } = flat(await readAll(Buffer.from(dumpSql(true))));
+  assert.deepEqual([posts, places], [[], []]);
+  assert.equal(missing.filter((x) => x.kind === 'post').length, POSTS.length);
+  await assert.rejects(readAll(Buffer.from(dumpSql().replace('COPY public.site_settings', 'COPY public.other_settings'))), /Discourse permission tables \(site_settings\)/);
 });
 
 test('images: from the tar as backup-file: links; missing ones, files, remote pictures and polls listed', async () => {

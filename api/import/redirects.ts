@@ -70,40 +70,55 @@ const topic = (id: string | undefined) => (id ? { kind: "topic" as const, id: St
 const post = (id: string | undefined) => (id ? { kind: "post" as const, id: String(Number(id)) } : null);
 
 // phpBB: /viewtopic.php?t=12 (&f=3, &start=50 = a later page), ?p=99 (a post).
+// The "SEO URL" extension: /some-title-t12.html, /some-title-t12-15.html
+// (a later page), /topic12.html, /post99.html.
 const phpbb: Parser = (path, query) => {
-  if (path !== "/viewtopic.php") return null;
+  if (path !== "/viewtopic.php") {
+    const pretty = new RegExp("^/(?:topic|[^/]*-t)" + ID + "(?:-\\d+)?\\.html$").exec(path);
+    return pretty ? topic(pretty[1]) : post(new RegExp("^/post" + ID + "\\.html$").exec(path)?.[1]);
+  }
   const p = queryId(query, "p");
   if (p) return post(p);
   return topic(queryId(query, "t") ?? undefined);
 };
 
-// XenForo: /threads/slug.12/ (/page-3, /post-99), /threads/12/, /posts/99/.
+// XenForo: /threads/slug.12/ (/page-3, /post-99, /latest, /unread),
+// /threads/12/, /posts/99/, /goto/post?id=99.
 // Without friendly URLs: /index.php?threads/slug.12/.
-const xenforo: Parser = (path) => {
-  const thread = match(path, "/threads/(?:[^/]*\\.)?" + ID + "(?:/page-\\d+|/post-" + ID + ")?");
+const xenforo: Parser = (path, query) => {
+  if (match(path, "/goto/post")) return post(queryId(query, "id") ?? undefined);
+  const thread = match(path, "/threads/(?:[^/]*\\.)?" + ID + "(?:/page-\\d+|/post-" + ID + "|/latest|/unread)?");
   if (thread) return thread[2] ? post(thread[2]) : topic(thread[1]);
   return post(match(path, "/posts/" + ID)?.[1]);
 };
 
 // MyBB: /showthread.php?tid=12 (&pid=99), /showthread.php?pid=99,
-// /thread-12.html, /thread-12-page-2.html, /thread-12-post-99.html, /post-99.html.
+// /thread-12.html, /thread-12-page-2.html, /thread-12-post-99.html, /post-99.html,
+// /thread-12-lastpost.html, /printthread.php?tid=12, and the text archive's
+// /archive/index.php/thread-12.html (-2 = a later page).
 const mybb: Parser = (path, query) => {
+  if (path === "/printthread.php") return topic(queryId(query, "tid") ?? undefined);
   if (path === "/showthread.php") {
     const pid = queryId(query, "pid");
     return pid ? post(pid) : topic(queryId(query, "tid") ?? undefined);
   }
-  const thread = new RegExp("^/thread-" + ID + "(?:-page-\\d+|-post-" + ID + ")?\\.html$").exec(path);
+  const thread = new RegExp("^/thread-" + ID + "(?:-page-\\d+|-post-" + ID + "|-lastpost|-newpost|-\\d+)?\\.html$").exec(path);
   if (thread) return thread[2] ? post(thread[2]) : topic(thread[1]);
   return post(new RegExp("^/post-" + ID + "\\.html$").exec(path)?.[1]);
 };
 
-// Flarum: /d/12-slug, /d/12, /d/12-slug/3 (post number 3: the topic).
-const flarum: Parser = (path) => topic(match(path, "/d/" + ID + "(?:-[^/]*)?(?:/\\d+)?")?.[1]);
+// Flarum: /d/12-slug, /d/12, /d/12-slug/3 (post number 3: the topic), /d/12-slug/reply.
+const flarum: Parser = (path) => topic(match(path, "/d/" + ID + "(?:-[^/]*)?(?:/(?:\\d+|reply))?")?.[1]);
 
 // Discourse: /t/slug/12, /t/12, /t/slug/12/3 (post number 3: the topic; the
-// import keeps post ids, not numbers).
-const discourse: Parser = (path) =>
-  topic((match(path, "/t/[^/]+/" + ID + "(?:/\\d+)?") ?? match(path, "/t/" + ID + "(?:/\\d+)?"))?.[1]);
+// import keeps post ids, not numbers), /p/99 (a post; /p/99/7 = shared by
+// member 7). Discourse never makes a slug of digits alone, so /t/12/3 is
+// topic 12. /last, /print, /summary, .rss and .json hang off any of them.
+const discourse: Parser = (path) => {
+  const share = match(path, "/p/" + ID + "(?:/\\d+)?");
+  if (share) return post(share[1]);
+  return topic(match(path, "/t/(?:[^/]*[^/\\d][^/]*/)?" + ID + "(?:/(?:\\d+|last|print|summary|unread))?(?:\\.(?:rss|json))?")?.[1]);
+};
 
 // NodeBB: /topic/12/slug (/5 = post index: the topic), /topic/12, /post/99.
 const nodebb: Parser = (path) => {
@@ -112,8 +127,7 @@ const nodebb: Parser = (path) => {
   return post(match(path, "/post/" + ID)?.[1]);
 };
 
-/** Parsers by import source. mybb and flarum have no reader yet; their
- *  rules are here so a reader only has to add its source name. */
+/** Parsers by import source. */
 export const OLD_PATH_PARSERS: Readonly<Record<string, Parser>> = Object.freeze({
   phpbb, xenforo, mybb, flarum, discourse, nodebb,
 });
@@ -132,12 +146,15 @@ function withoutPrefixes(path: string): string[] {
  *  Every source whose rules match, nearest-to-the-root match first. */
 export function parseOldPath(pathname: string, search: string): OldPathHit[] {
   let path = pathname;
-  let query = new URLSearchParams(search);
+  // Links copied out of a page's source keep "&amp;" between the keys.
+  const plain = search.replaceAll("&amp;", "&");
+  let query = new URLSearchParams(plain);
   // XenForo without friendly URLs carries the route as the first query key.
-  const route = /^\?((?:threads|posts)\/[^&=]*)/.exec(search);
+  // MyBB's text archive does the same with thread-12.html.
+  const route = /^\?((?:threads|posts|goto)\/[^&=]*|thread-[\d-]+\.html)/.exec(plain);
   if (route && /(^|\/)index\.php$/.test(pathname)) {
     path = pathname.replace(/index\.php$/, "") + route[1];
-    query = new URLSearchParams();
+    query = new URLSearchParams(plain.slice(route[0].length));
   }
   let decoded: string;
   try { decoded = decodeURIComponent(path); } catch { return []; }
@@ -152,6 +169,23 @@ export function parseOldPath(pathname: string, search: string): OldPathHit[] {
   }
   return hits;
 }
+
+// Addresses the old forum itself sent on to a topic (Discourse permalinks,
+// kept from an even older forum) can look like anything, so they are kept
+// whole, as a topic's other name.
+const MAX_ALIAS_PATH = 190;
+function pathAliases(pathname: string, search: string): OldPathHit[] {
+  let decoded: string;
+  try { decoded = decodeURIComponent(pathname); } catch { return []; }
+  return withoutPrefixes(decoded).map((path) => path.slice(1).replace(/\/$/, ""))
+    .flatMap((path) => (search ? [path + search, path] : [path]))
+    .filter((path) => path !== "" && path.length <= MAX_ALIAS_PATH)
+    .map((path) => ({ source: "discourse", kind: "topic" as const, id: "path:" + path }));
+}
+
+/** Our own post addresses never end in a slash and XenForo's always do, so
+ *  "/posts/99/" is an old link when a finished import knows post 99. */
+export const isXenforoPostPath = (pathname: string): boolean => /^\/posts\/\d{1,15}\/$/.test(pathname);
 
 interface Found {
   readonly id: unknown; readonly root_post_id: unknown; readonly author_id: unknown;
@@ -177,7 +211,8 @@ const LOOKUP_SQL =
  *  "/posts/<topic>#reply-<id>" (the client's reply anchor,
  *  src/client/reply-anchor.ts), or null for the normal 404. */
 export async function importRedirectLocation(request: Request, env: Env, url: URL): Promise<string | null> {
-  const hits = parseOldPath(url.pathname, url.search);
+  const rules = parseOldPath(url.pathname, url.search);
+  const hits = isXenforoPostPath(url.pathname) ? rules : [...rules, ...pathAliases(url.pathname, url.search)];
   if (hits.length === 0) return null;
   const found = await forumDb(env).prepare(LOOKUP_SQL).bind(JSON.stringify(hits)).first<Found>();
   if (!found) return null;

@@ -45,7 +45,7 @@ import { loginGate } from "./core/login-required.ts";
 import { isModuleOn } from "./core/modules.ts";
 import { canViewPost } from "./core/visibility.ts";
 import { routeForPath } from "../src/client/router.ts";
-import { importRedirectLocation } from "./import/redirects.ts";
+import { importRedirectLocation, isXenforoPostPath } from "./import/redirects.ts";
 
 export const PERMALINKS_MODULE = "permalinks";
 export const PERMALINK_PREFIX = "permalink.";
@@ -226,10 +226,11 @@ const moved = (location: string): Response =>
 export async function permalinkRedirect(request: Request, env: Env, url: URL) {
   if (request.method !== "GET" && request.method !== "HEAD") return null;
   const source = cleanPath(url.pathname);
-  if (!source || isReserved(source) || isPage(source)) return null;
+  const oldPost = isXenforoPostPath(url.pathname);
+  if (!source || isReserved(source) || (isPage(source) && !oldPost)) return null;
   try {
     if (await loginGate(request, env)) return null;
-    if (await isModuleOn(env, PERMALINKS_MODULE, request)) {
+    if (!oldPost && await isModuleOn(env, PERMALINKS_MODULE, request)) {
       const target = await readPermalink(env, source);
       const location = target ? await locationFor(request, env, target) : null;
       if (location) return moved(withQuery(location, url.search, url.origin));

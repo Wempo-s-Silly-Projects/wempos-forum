@@ -356,12 +356,14 @@ async function buildPost(context: PostContext, post: ImportPost): Promise<BuiltP
     counts.followUps = (counts.followUps ?? 0) + 1;
   }
   // Old addresses are worked out by rule at visit time (redirects.ts) from
-  // import_posts; a topic start also maps its source topic id (one row).
-  if (isTopic && post.sourceTopicId !== undefined && post.sourceTopicId !== null && String(post.sourceTopicId) !== "") {
+  // import_posts; a topic start also maps its source topic id and its
+  // other old names (one row each).
+  const topicNames = isTopic ? [post.sourceTopicId, ...(post.sourceTopicAliases ?? [])].map((name) => String(name ?? "")).filter(Boolean) : [];
+  for (const name of new Set(topicNames)) {
     statements.push(db.prepare(
       "INSERT OR IGNORE INTO import_topics (job_id, source_topic_id, root_post_id) " +
         "SELECT ?, ?, post_id FROM import_posts WHERE job_id = ? AND source_id = ?",
-    ).bind(jobId, String(post.sourceTopicId), jobId, sourceId));
+    ).bind(jobId, name, jobId, sourceId));
     estimate += ROWS.map;
   }
   const missing = placement.missing ? [placement.missing, ...images.missing] : images.missing;

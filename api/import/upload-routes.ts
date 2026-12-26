@@ -82,7 +82,7 @@ function readOldSite(value: unknown): string {
   if (value === undefined || value === null || value === "") return "";
   const url = typeof value === "string" ? value.trim() : "";
   if (url.length > URL_MAX || !oldSiteHost(url)) {
-    throw fail(400, "import_old_site", "the old forum's address has to start with https:// and be its real web address.");
+    throw fail(400, "import_old_site", "the old forum's address has to be its real web address, starting with https:// or http://.");
   }
   return url;
 }
