@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "ez dago bat datorrenik.",
   "siteSettings.default": "lehenetsia: {value}",
   "siteSettings.blank": "(hutsik)",
+  "siteLock.link": "gunearen blokeoa",
   "siteSettings.reset": "berrezarri lehenetsira",
   "siteSettings.category.basic": "oinarriak",
   "siteSettings.category.posting": "argitaratzea",

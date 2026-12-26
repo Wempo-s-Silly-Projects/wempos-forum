@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "Бер нәмә лә тап килмәй.",
   "siteSettings.default": "Ғәҙәттәгесә: {value}",
   "siteSettings.blank": "(Буш)",
+  "siteLock.link": "site lock",
   "siteSettings.reset": "Ғәҙәттәгегә ҡайтарырға",
   "siteSettings.category.basic": "Нигеҙҙәр",
   "siteSettings.category.posting": "Яҙыу",

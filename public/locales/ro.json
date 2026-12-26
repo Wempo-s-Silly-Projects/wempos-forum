@@ -2141,6 +2141,7 @@
   "siteSettings.empty": "nimic nu se potrivește.",
   "siteSettings.default": "implicit: {value}",
   "siteSettings.blank": "(gol)",
+  "siteLock.link": "blocarea site-ului",
   "siteSettings.reset": "resetează la implicit",
   "siteSettings.category.basic": "de bază",
   "siteSettings.category.posting": "postare",

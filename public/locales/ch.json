@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "Taya' parehu.",
   "siteSettings.default": "Normal: {value}",
   "siteSettings.blank": "(Båsio)",
+  "siteLock.link": "site lock",
   "siteSettings.reset": "Na'bira gi normal",
   "siteSettings.category.basic": "Siha i basiko",
   "siteSettings.category.posting": "Manmangge",

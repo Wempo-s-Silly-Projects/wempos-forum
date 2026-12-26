@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "nyns eus travyth a dhesedh.",
   "siteSettings.default": "defowt: {value}",
   "siteSettings.blank": "(gwag)",
+  "siteLock.link": "site lock",
   "siteSettings.reset": "dassettya dhe'n defowt",
   "siteSettings.category.basic": "selyow",
   "siteSettings.category.posting": "postya",

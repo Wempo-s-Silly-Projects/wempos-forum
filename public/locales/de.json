@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "Dazu passt nichts.",
   "siteSettings.default": "Standard: {value}",
   "siteSettings.blank": "(leer)",
+  "siteLock.link": "Website-Sperre",
   "siteSettings.reset": "Auf Standard zurücksetzen",
   "siteSettings.category.basic": "Grundlagen",
   "siteSettings.category.posting": "Beiträge",

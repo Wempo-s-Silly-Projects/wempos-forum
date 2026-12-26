@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "ոչինչ չի համընկնում։",
   "siteSettings.default": "կանխադրված՝ {value}",
   "siteSettings.blank": "(դատարկ)",
+  "siteLock.link": "կայքի կողպեք",
   "siteSettings.reset": "վերադարձնել կանխադրվածին",
   "siteSettings.category.basic": "հիմունքներ",
   "siteSettings.category.posting": "հրապարակում",

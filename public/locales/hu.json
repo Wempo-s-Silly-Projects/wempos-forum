@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "semmi sem egyezik.",
   "siteSettings.default": "alapértelmezett: {value}",
   "siteSettings.blank": "(üres)",
+  "siteLock.link": "oldalzár",
   "siteSettings.reset": "visszaállítás alapértelmezettre",
   "siteSettings.category.basic": "alapok",
   "siteSettings.category.posting": "bejegyzések",

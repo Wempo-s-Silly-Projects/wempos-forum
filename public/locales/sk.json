@@ -2142,6 +2142,7 @@
   "siteSettings.empty": "nič nezodpovedá.",
   "siteSettings.default": "predvolené: {value}",
   "siteSettings.blank": "(prázdne)",
+  "siteLock.link": "zámok webu",
   "siteSettings.reset": "obnoviť predvolené",
   "siteSettings.category.basic": "základy",
   "siteSettings.category.posting": "príspevky",

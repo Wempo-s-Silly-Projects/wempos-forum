@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "Щибго данде гьечӏо.",
   "siteSettings.default": "Гӏадатияб: {value}",
   "siteSettings.blank": "(чӏобого)",
+  "siteLock.link": "site lock",
   "siteSettings.reset": "Гӏадатиялде буссинабизе",
   "siteSettings.category.basic": "basics",
   "siteSettings.category.posting": "Хъвай",

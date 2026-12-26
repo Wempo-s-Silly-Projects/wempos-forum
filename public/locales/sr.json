@@ -2143,6 +2143,7 @@
   "siteSettings.empty": "ништа се не поклапа.",
   "siteSettings.default": "подразумевано: {value}",
   "siteSettings.blank": "(празно)",
+  "siteLock.link": "закључавање сајта",
   "siteSettings.reset": "врати на подразумевано",
   "siteSettings.category.basic": "основе",
   "siteSettings.category.posting": "објављивање",

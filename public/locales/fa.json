@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "چیزی مطابقت ندارد.",
   "siteSettings.default": "پیش‌فرض: {value}",
   "siteSettings.blank": "(خالی)",
+  "siteLock.link": "قفل سایت",
   "siteSettings.reset": "بازگشت به پیش‌فرض",
   "siteSettings.category.basic": "پایه",
   "siteSettings.category.posting": "ارسال",

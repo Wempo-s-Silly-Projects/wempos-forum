@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "heç nə uyğun gəlmir.",
   "siteSettings.default": "standart: {value}",
   "siteSettings.blank": "(boş)",
+  "siteLock.link": "sayt kilidi",
   "siteSettings.reset": "standarta qaytar",
   "siteSettings.category.basic": "əsaslar",
   "siteSettings.category.posting": "paylaşım",

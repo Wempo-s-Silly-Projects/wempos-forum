@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "একো নিমিলে।",
   "siteSettings.default": "ডিফল্ট: {value}",
   "siteSettings.blank": "(খালী)",
+  "siteLock.link": "site lock",
   "siteSettings.reset": "ডিফল্টলৈ ঘূৰাই নিয়ক",
   "siteSettings.category.basic": "মৌলিক",
   "siteSettings.category.posting": "পোষ্ট কৰা",

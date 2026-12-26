@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "mikään ei täsmää.",
   "siteSettings.default": "oletus: {value}",
   "siteSettings.blank": "(tyhjä)",
+  "siteLock.link": "sivuston lukko",
   "siteSettings.reset": "palauta oletus",
   "siteSettings.category.basic": "perusasiat",
   "siteSettings.category.posting": "julkaiseminen",

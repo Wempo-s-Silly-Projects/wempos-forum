@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "inget matchar.",
   "siteSettings.default": "standard: {value}",
   "siteSettings.blank": "(tom)",
+  "siteLock.link": "webbplatslås",
   "siteSettings.reset": "återställ till standard",
   "siteSettings.category.basic": "grunder",
   "siteSettings.category.posting": "inlägg",

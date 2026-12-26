@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "I no gat samting i stret.",
   "siteSettings.default": "Standa: {value}",
   "siteSettings.blank": "(Emti)",
+  "siteLock.link": "site lock",
   "siteSettings.reset": "Putum bak long standa",
   "siteSettings.category.basic": "Ol stamba samting",
   "siteSettings.category.posting": "Postem",

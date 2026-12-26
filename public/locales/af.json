@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "niks pas nie.",
   "siteSettings.default": "verstek: {value}",
   "siteSettings.blank": "(leeg)",
+  "siteLock.link": "werfslot",
   "siteSettings.reset": "terugstel na verstek",
   "siteSettings.category.basic": "basiese goed",
   "siteSettings.category.posting": "plasings",

@@ -2143,6 +2143,7 @@
   "siteSettings.empty": "ništa ne odgovara.",
   "siteSettings.default": "zadano: {value}",
   "siteSettings.blank": "(prazno)",
+  "siteLock.link": "zaključavanje stranice",
   "siteSettings.reset": "vrati na zadano",
   "siteSettings.category.basic": "osnove",
   "siteSettings.category.posting": "objavljivanje",

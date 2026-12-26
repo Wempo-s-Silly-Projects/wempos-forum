@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "intet passer.",
   "siteSettings.default": "standard: {value}",
   "siteSettings.blank": "(tom)",
+  "siteLock.link": "sidelås",
   "siteSettings.reset": "nulstil til standard",
   "siteSettings.category.basic": "grundlæggende",
   "siteSettings.category.posting": "opslag",

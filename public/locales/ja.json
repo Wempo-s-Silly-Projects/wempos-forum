@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "一致するものはありません。",
   "siteSettings.default": "既定: {value}",
   "siteSettings.blank": "(空)",
+  "siteLock.link": "サイトのロック",
   "siteSettings.reset": "既定に戻す",
   "siteSettings.category.basic": "基本",
   "siteSettings.category.posting": "投稿",

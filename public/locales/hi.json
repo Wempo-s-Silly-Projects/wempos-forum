@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "कुछ मेल नहीं खाता।",
   "siteSettings.default": "डिफ़ॉल्ट: {value}",
   "siteSettings.blank": "(खाली)",
+  "siteLock.link": "साइट का ताला",
   "siteSettings.reset": "डिफ़ॉल्ट पर रीसेट करें",
   "siteSettings.category.basic": "बुनियादी",
   "siteSettings.category.posting": "पोस्ट करना",

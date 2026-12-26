@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "hakuna kinacholingana.",
   "siteSettings.default": "chaguo-msingi: {value}",
   "siteSettings.blank": "(tupu)",
+  "siteLock.link": "kufuli ya tovuti",
   "siteSettings.reset": "rudisha chaguo-msingi",
   "siteSettings.category.basic": "misingi",
   "siteSettings.category.posting": "kuchapisha",

@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "کچھ میل نہیں کھاتا۔",
   "siteSettings.default": "طے شدہ: {value}",
   "siteSettings.blank": "(خالی)",
+  "siteLock.link": "سائٹ کا تالا",
   "siteSettings.reset": "طے شدہ پر واپس کریں",
   "siteSettings.category.basic": "بنیادی",
   "siteSettings.category.posting": "پوسٹ کرنا",

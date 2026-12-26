@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "asgjë nuk përputhet.",
   "siteSettings.default": "parazgjedhja: {value}",
   "siteSettings.blank": "(bosh)",
+  "siteLock.link": "kyçja e faqes",
   "siteSettings.reset": "rikthe parazgjedhjen",
   "siteSettings.category.basic": "bazat",
   "siteSettings.category.posting": "postimi",

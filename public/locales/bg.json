@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "нищо не съвпада.",
   "siteSettings.default": "по подразбиране: {value}",
   "siteSettings.blank": "(празно)",
+  "siteLock.link": "заключване на сайта",
   "siteSettings.reset": "върни по подразбиране",
   "siteSettings.category.basic": "основни",
   "siteSettings.category.posting": "публикуване",

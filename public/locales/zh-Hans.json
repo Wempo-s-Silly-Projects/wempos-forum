@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "没有匹配的内容。",
   "siteSettings.default": "默认：{value}",
   "siteSettings.blank": "（空）",
+  "siteLock.link": "网站锁",
   "siteSettings.reset": "恢复默认",
   "siteSettings.category.basic": "基础",
   "siteSettings.category.posting": "发帖",

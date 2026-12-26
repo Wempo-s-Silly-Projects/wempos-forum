@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "non corrisponde niente.",
   "siteSettings.default": "predefinito: {value}",
   "siteSettings.blank": "(vuoto)",
+  "siteLock.link": "blocco del sito",
   "siteSettings.reset": "ripristina il predefinito",
   "siteSettings.category.basic": "base",
   "siteSettings.category.posting": "pubblicazione",

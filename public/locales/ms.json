@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "tiada yang sepadan.",
   "siteSettings.default": "lalai: {value}",
   "siteSettings.blank": "(kosong)",
+  "siteLock.link": "kunci laman",
   "siteSettings.reset": "set semula ke lalai",
   "siteSettings.category.basic": "asas",
   "siteSettings.category.posting": "membuat siaran",

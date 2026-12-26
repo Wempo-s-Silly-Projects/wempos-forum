@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "Цхьа а нийса ца догӀу.",
   "siteSettings.default": "Ӏадатан: {value}",
   "siteSettings.blank": "(Деса)",
+  "siteLock.link": "site lock",
   "siteSettings.reset": "Ӏадатан тӀе юхаялийта",
   "siteSettings.category.basic": "Коьртаниг",
   "siteSettings.category.posting": "Яздар",

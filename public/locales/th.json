@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "ไม่มีอะไรตรงกัน",
   "siteSettings.default": "ค่าเริ่มต้น: {value}",
   "siteSettings.blank": "(ว่าง)",
+  "siteLock.link": "ล็อกเว็บไซต์",
   "siteSettings.reset": "รีเซ็ตเป็นค่าเริ่มต้น",
   "siteSettings.category.basic": "พื้นฐาน",
   "siteSettings.category.posting": "การโพสต์",

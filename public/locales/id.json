@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "tidak ada yang cocok.",
   "siteSettings.default": "bawaan: {value}",
   "siteSettings.blank": "(kosong)",
+  "siteLock.link": "kunci situs",
   "siteSettings.reset": "kembalikan ke bawaan",
   "siteSettings.category.basic": "dasar",
   "siteSettings.category.posting": "memposting",
