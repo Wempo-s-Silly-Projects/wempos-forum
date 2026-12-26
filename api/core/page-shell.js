@@ -21,13 +21,16 @@
 // The app's page on its way out: honest 404s, the sign-in wall, and what the
 // browser needs before its first request, written into the head as metas (the
 // build, the forum's name, switched-off features, changed settings).
+import { adminOrigin } from "../admin-host.js";
+import { withBootAnswers } from "../boot-island.js";
 import { readStoredBranding } from "../branding.js";
+import { hasSaturdayFools } from "../saturday-fools.js";
 import { MCP_SETUP_PATH, pageAt, pageModule } from "../../public/js/shared/routes.js";
 import { emojiStylesheet } from "./emoji-set.js";
 import { GUEST_ROUTES, loginGate, settingsForVisitor } from "./login-required.js";
 import { offClientModuleIds, optInClientModuleIds } from "./modules.js";
 import { publicSettings } from "./settings.js";
-import { accountsOrigin, sourceUrl } from "./site.js";
+import { accountsOrigin, configuredOrigin, sourceUrl } from "./site.js";
 
 // Files of their own that happen to be HTML.
 const OWN_PAGES = new Set(["/offline", "/offline.html", "/maintenance", "/maintenance.html"]);
@@ -58,14 +61,19 @@ export function honestStatus(file, url) {
   return new Response(file.body, { status: 404, statusText: "not found", headers: file.headers });
 }
 
-function pageMetas(env, { branding, off, on, settings }) {
+function pageMetas(env, { branding, off, on, settings, fools }) {
+  const admin = adminOrigin(env);
   const metas = {
     "app-build": env.VERSION ? [env.VERSION, env.COMMIT_SHA].filter(Boolean).join("@") : "",
     "accounts-origin": accountsOrigin(env),
+    // Both only while the admin panel has an address of its own.
+    "admin-origin": admin,
+    "site-origin": admin && configuredOrigin(env.SITE_ORIGIN),
     "site-name": branding.name,
     "site-tagline": branding.tagline,
     "site-footer": branding.footer,
     "source-url": sourceUrl(env),
+    "saturday-fools": fools ? "on" : "",
     "site-modules-off": off.join(","),
     "site-modules-on": on.join(","),
     // Tabs open a live connection only where the hub exists; else they poll.
@@ -86,18 +94,23 @@ function fillPage(html, env, facts) {
     .replace("</head>", () => pageMetas(env, facts) + "</head>");
 }
 
-/** A page (after honestStatus) with this forum's facts in it. Other files pass through. */
-export async function stampPage(file, env, request, url) {
+/**
+ * A page (after honestStatus) with this forum's facts in it. Other files pass
+ * through. `answer(request)` asks this Worker, for the start-up answers.
+ */
+export async function stampPage(file, env, request, url, answer) {
   if (!isHtml(file)) return file;
-  const { name } = pageAt(url.pathname, url.search);
+  const page = pageAt(url.pathname, url.search);
+  const { name } = page;
   const guest = await loginGate(request, env);
   if (guest && file.status === 200 && name !== "not-found" && !GUEST_ROUTES.includes(name)) {
     await file.body?.cancel();
     return new Response(null, { status: 302, headers: { Location: "/signin", "Cache-Control": "no-store", "X-Robots-Tag": NOINDEX } });
   }
-  const [html, branding, off, on, settings] = await Promise.all([
+  const [html, branding, off, on, settings, fools] = await Promise.all([
     file.text(), readStoredBranding(env), offClientModuleIds(env, request), optInClientModuleIds(env, request),
     publicSettings(env, request).then((all) => settingsForVisitor(request, env, all)),
+    hasSaturdayFools(env),
   ]);
   const headers = new Headers(file.headers);
   for (const header of ["Content-Length", "ETag", "Last-Modified"]) headers.delete(header);
@@ -105,7 +118,10 @@ export async function stampPage(file, env, request, url) {
   if (guest) headers.set("X-Robots-Tag", NOINDEX);
   // A switched-off feature's page is a 404 that still opens the app.
   const switchedOff = file.status === 200 && off.includes(pageModule(name));
-  return new Response(fillPage(html, env, { branding, off, on, settings }), {
+  const filled = fillPage(html, env, { branding, off, on, settings, fools });
+  const ready = file.status === 200 && !switchedOff ? await withBootAnswers(filled, request, page, answer) : { html: filled, cookies: [] };
+  for (const cookie of ready.cookies) headers.append("Set-Cookie", cookie);
+  return new Response(ready.html, {
     status: switchedOff ? 404 : file.status, statusText: switchedOff ? "not found" : file.statusText, headers,
   });
 }
