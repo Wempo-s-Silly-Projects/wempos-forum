@@ -19,9 +19,9 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // The boot island (request budget, docs/request-budget.md): one Worker
-// request per page view. The reads every page makes on start-up (setup
-// status, build stamp, session, community emoji, who's online, moderation
-// notices, the page's own posts) used to be 6-10 separate Worker requests
+// request per page view, two on feed pages. The reads every page makes on
+// start-up (setup status, build stamp, session, community emoji, who's
+// online, moderation notices, a thread page's own post) used to be 6-10 separate Worker requests
 // after the document. Now the document request answers them in-process,
 // through the SAME answerRequest path a browser fetch takes (maintenance,
 // Anubis, login_required, feedback counts all apply), and ships the answers
@@ -34,7 +34,7 @@
 // member's answers can never reach anyone else; guest JSON keeps using its
 // guest-only edge cache inside the API handlers (api/core/edge-cache.ts).
 
-import { BOOT_ISLAND_ID, PRESENCE_BEAT_KEY, homeFeedPath } from "../src/client/early-fetch.ts";
+import { BOOT_ISLAND_ID, PRESENCE_BEAT_KEY } from "../src/client/early-fetch.ts";
 import { robotUserAgent } from "./core/crawler-budget.ts";
 
 // The island goes right before this tag, so it is parsed before
@@ -46,7 +46,7 @@ export { BOOT_ISLAND_ID, PRESENCE_BEAT_KEY };
 export type AnswerRequest = (request: Request) => Promise<Response>;
 export interface IslandEntry { readonly s: number; readonly t: string; readonly b: string }
 export interface BootIsland { readonly entries: Readonly<Record<string, IslandEntry>>; readonly setCookies: readonly string[] }
-interface RouteLike { readonly name: string; readonly id?: unknown; readonly board?: unknown; readonly view?: unknown }
+interface RouteLike { readonly name: string; readonly id?: unknown }
 
 // Robots never run the page's scripts, so building answers for them would
 // only spend D1 rows (docs/crawler-budget.md). HEAD has no body to carry it.
@@ -72,18 +72,12 @@ export function commonBootPaths(url: URL): string[] {
   return paths;
 }
 
-// The page's own first read (routes/feed.ts, routes/post.ts). null: the route
-// fetches nothing predictable (or the top-menu module may pick the view).
-export function routeDataPath(url: URL, route: RouteLike, modulesOn: readonly string[]): string | null {
-  if (route.name === "home") {
-    const doc = { querySelector: () => ({ getAttribute: () => modulesOn.join(",") }) };
-    return homeFeedPath(url, doc);
-  }
-  if (route.name === "category" && typeof route.board === "string") {
-    return "/api/posts?board=" + encodeURIComponent(route.board) + (route.view === "new" ? "&sort=new" : "");
-  }
-  if (route.name === "post" && Number.isSafeInteger(route.id)) return "/api/posts/" + String(route.id);
-  return null;
+// The page's own first read, when it fits. Everything in the island shares the
+// document's per-request limits (Workers Free: 50 D1 queries, 10 ms CPU). A
+// thread takes about 5 queries, so it rides along; a feed takes about 30, so
+// the page still asks for it on its own (early-fetch.ts starts it at once).
+export function routeDataPath(route: RouteLike): string | null {
+  return route.name === "post" && Number.isSafeInteger(route.id) ? "/api/posts/" + String(route.id) : null;
 }
 
 function subRequest(request: Request, path: string, init: { method?: string; body?: string; csrf?: string } = {}): Request {
@@ -145,7 +139,7 @@ function threadTagPaths(post: Record<string, unknown> | null, viewer: Record<str
 }
 
 export async function buildBootIsland(
-  request: Request, url: URL, route: RouteLike, modulesOn: readonly string[], answer: AnswerRequest,
+  request: Request, url: URL, route: RouteLike, answer: AnswerRequest,
 ): Promise<BootIsland> {
   const entries: Record<string, IslandEntry> = {};
   const setCookies: string[] = [];
@@ -154,7 +148,7 @@ export async function buildBootIsland(
     if (entry) entries[path] = entry;
     return entry;
   };
-  const dataPath = routeDataPath(url, route, modulesOn);
+  const dataPath = routeDataPath(route);
   const common = commonBootPaths(url);
   const [, sessionEntry, dataEntry] = await Promise.all([
     Promise.all(common.filter((path) => path !== "/api/session").map(get)),

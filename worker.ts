@@ -268,7 +268,7 @@ async function stampedAssetResponse(
   // The boot island (api/boot-island.ts): start-up reads answered in this
   // request. Built per request into a no-store document, never cached.
   if (answer && assetResponse.status === 200 && !moduleOff && wantsBootIsland(request, page)) {
-    const island = await buildBootIsland(request, url, route, optInModules, answer);
+    const island = await buildBootIsland(request, url, route, answer);
     page = page.replace(BOOT_ISLAND_ANCHOR, () => islandScript(island.entries) + BOOT_ISLAND_ANCHOR);
     for (const cookie of island.setCookies) headers.append("Set-Cookie", cookie);
   }
