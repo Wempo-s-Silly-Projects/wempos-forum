@@ -46,6 +46,8 @@ import { wroteRow } from "./core/write-result.ts";
 
 export const POST_TIMERS_MODULE = "topic-timers";
 export const POST_TIMER_PREFIX = "topic_timer.";
+// The first key past every "topic_timer." key ("/" sorts right after ".").
+const POST_TIMER_KEY_END = "topic_timer/";
 export const POST_TIMER_KINDS = Object.freeze(["close", "open"]);
 export const MIN_TIMER_LEAD_SECONDS = 60;
 export const MAX_TIMER_LEAD_SECONDS = 366 * 24 * 60 * 60;
@@ -211,16 +213,18 @@ function fireTimer(env: Env, row: TimerRow, postId: number, kind: TimerKind, tim
 }
 
 // runDuePostTimers(env, now) -> { fired, skipped }: one bounded batch of due
-// timers. Does nothing (one settings read) while the module is off.
+// timers. Fires nothing while the module is off.
 export async function runDuePostTimers(env: Env, now: number = nowSeconds()): Promise<{ fired: number; skipped: number }> {
   const outcome = { fired: 0, skipped: 0 };
-  if (!(await isModuleOn(env, POST_TIMERS_MODULE))) return outcome;
+  // The timer rows first, by a key range the primary key answers (only the
+  // timer rows are read), then the module switch only when something is due:
+  // this runs 1,440 times a day. The old substr() test read every site_settings row on every tick.
   const { results = [] } = await forumDb(env).prepare(
-    "SELECT key, value FROM site_settings WHERE substr(key, 1, ?) = ? " +
+    "SELECT key, value FROM site_settings WHERE key >= ? AND key < ? " +
     "AND CASE WHEN json_valid(value) THEN CAST(json_extract(value, '$.at') AS INTEGER) END <= ? " +
     "ORDER BY CAST(json_extract(value, '$.at') AS INTEGER), key LIMIT ?",
-  ).bind(POST_TIMER_PREFIX.length, POST_TIMER_PREFIX, now, TIMER_BATCH).all<TimerRow>();
-  if (!results.length) return outcome;
+  ).bind(POST_TIMER_PREFIX, POST_TIMER_KEY_END, now, TIMER_BATCH).all<TimerRow>();
+  if (!results.length || !(await isModuleOn(env, POST_TIMERS_MODULE))) return outcome;
   // One batch() for all of them: it counts as a single query against the free
   // plan's 50 per run, and a timer fires and goes in the same transaction.
   // They come in the order they were set for, so the later of a close and an

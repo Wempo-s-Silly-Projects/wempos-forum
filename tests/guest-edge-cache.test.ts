@@ -216,3 +216,84 @@ test("sitemap: cached for guests, and hiding a post rebuilds it at once", async 
     fake.remove();
   }
 });
+
+// The three pages that read every post (2026-12-26): one shared copy for
+// everyone who would get the guests' answer, live builds for the rest.
+const turnOn = (env: TestEnv, ...ids: string[]) => {
+  for (const id of ids) env.__sqlite.prepare("INSERT OR REPLACE INTO instance_modules (id, enabled, updated_at, updated_by) VALUES (?, 1, 1, NULL)").run(id);
+};
+const block = (env: TestEnv, from: number, to: number) =>
+  env.__sqlite.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, 1)").run(from, to);
+
+for (const path of ["/api/leaderboard", "/api/user-directory"]) {
+  test(path + ": members share the guests' copy, but a blocked pair never does", async () => {
+    const fake = installFakeCache();
+    try {
+      const env = makeEnv();
+      const { sqlite, authorId, replierId } = await seedThread(env);
+      const plain = await seedUser(sqlite, { username: "cache_plain" });
+      turnOn(env, "user-directory");
+      block(env, replierId, authorId);
+      const guest = await (await call(env, path)).text();
+      assert.match(guest, /cache_author/);
+      const postReads = spyPostReads(env);
+      const member = await (await call(env, path, { session: forgeSession(sqlite, plain) })).text();
+      assert.equal(member, guest);
+      assert.equal(postReads(), 0, "a member with no blocks reads no posts");
+      // Both sides of the block are left out of each other's list.
+      const blocker = await (await call(env, path, { session: forgeSession(sqlite, replierId) })).text();
+      const blocked = await (await call(env, path, { session: forgeSession(sqlite, authorId) })).text();
+      assert.doesNotMatch(blocker, /cache_author/);
+      assert.doesNotMatch(blocked, /cache_replier/);
+      // And neither of those live answers became the shared copy.
+      assert.equal(await (await call(env, path)).text(), guest);
+      // A ban takes the member out at once.
+      seedBan(sqlite, authorId);
+      assert.doesNotMatch(await (await call(env, path, { session: forgeSession(sqlite, plain) })).text(), /cache_author/);
+    } finally {
+      fake.remove();
+    }
+  });
+}
+
+test("member list: hiding a profile takes it out of the shared copy at once; the member and staff still see it", async () => {
+  const fake = installFakeCache();
+  try {
+    const env = makeEnv();
+    const { sqlite, authorId } = await seedThread(env);
+    const plain = await seedUser(sqlite, { username: "cache_plain" });
+    const boss = await seedUser(sqlite, { username: "cache_boss", role: "admin" });
+    turnOn(env, "user-directory");
+    sqlite.prepare("INSERT INTO site_settings (key, value, updated_at) VALUES ('setting.allow_users_to_hide_profile', 'true', 1)").run();
+    const path = "/api/user-directory";
+    assert.match(await (await call(env, path)).text(), /cache_author/);
+    const own = forgeSession(sqlite, authorId);
+    const saved = await call(env, "/api/me/hide-profile", { method: "PUT", session: own, body: { hidden: true } });
+    assert.equal(saved.status, 200);
+    assert.doesNotMatch(await (await call(env, path)).text(), /cache_author/);
+    assert.doesNotMatch(await (await call(env, path, { session: forgeSession(sqlite, plain) })).text(), /cache_author/);
+    assert.match(await (await call(env, path, { session: own })).text(), /cache_author/);
+    assert.match(await (await call(env, path, { session: forgeSession(sqlite, boss) })).text(), /cache_author/);
+  } finally {
+    fake.remove();
+  }
+});
+
+test("about page: the counts are one shared copy, and a hidden post leaves them at once", async () => {
+  const fake = installFakeCache();
+  try {
+    const env = makeEnv();
+    const { sqlite, rootId, authorId } = await seedThread(env);
+    turnOn(env, "about");
+    const topics = async (session?: ReturnType<typeof forgeSession>) =>
+      (await (await call(env, "/api/about", session ? { session } : {})).json<{ stats: { topics: number } }>()).stats.topics;
+    assert.equal(await topics(), 1);
+    const postReads = spyPostReads(env);
+    assert.equal(await topics(forgeSession(sqlite, authorId)), 1);
+    assert.equal(postReads(), 0);
+    sqlite.prepare("UPDATE posts SET visibility = 'hidden' WHERE id = ?").run(rootId);
+    assert.equal(await topics(), 0);
+  } finally {
+    fake.remove();
+  }
+});

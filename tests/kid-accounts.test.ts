@@ -156,8 +156,10 @@ test("the request keeps only a sealed parent email and sends the direct notice",
   assert.deepEqual(firstMail().to, ["parent@example.com"]);
   assert.match(firstMail().text, /\/kids\/consent#token=/);
   assert.match(firstMail().text, new RegExp(String(body.code)));
-  // No birthdate anywhere in the database.
-  const dump = JSON.stringify(db.prepare("SELECT * FROM kid_requests").all());
+  // No birthdate anywhere in the database. The time is checked on its own: its
+  // digits hold the birth year by luck now and then (1798320155 has a 2015).
+  assert.ok(Math.abs(Number(row.created_at) - Date.now() / 1000) < 60);
+  const dump = JSON.stringify(db.prepare("SELECT * FROM kid_requests").all().map((kept) => ({ ...kept, created_at: null })));
   assert.ok(!dump.includes(String(KID_AGE.birthYear)));
   assert.equal((await kidRequest({ parentEmail: "nope" })).status, 400);
 });

@@ -35,14 +35,13 @@ import { ERROR_CODES } from "./core/error-codes.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { ACTIVE_BAN_SQL } from "./core/visibility.ts";
 import { BOARD_VALUES } from "./boards.ts";
-import { mutedKindSql, mutedThreadSql } from "./notifications.ts";
+import { mutedKindSql, mutedThreadSql, pruneBellsSql } from "./notifications.ts";
 
 export const BOARD_WATCH_MODULE = "category-notification-levels";
 export const BOARD_WATCH_LEVELS = Object.freeze(["watch", "first", "mute"]);
 export const BOARD_WATCH_LABEL_PREFIX = "boardwatch:";
 export const BOARD_WATCH_FANOUT_CAP = 500;
 export const BOARD_WATCH_REPLY_CAP = 100;
-const NOTIFICATIONS_PER_USER = 50;
 const ROUTE = "/api/board-watch";
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -91,10 +90,7 @@ const NEW_POST_INSERT_SQL =
   " AND NOT " + mutedThreadSql("e.user_id", "p.id");
 
 // Keeps each watcher's bell at its 50-row cap. Binds (4): the watchers'.
-const NEW_POST_PRUNE_SQL =
-  "DELETE FROM notifications WHERE user_id IN (" + NEW_POST_WATCHERS_SQL + ") AND id NOT IN (" +
-  "SELECT n2.id FROM notifications n2 WHERE n2.user_id = notifications.user_id ORDER BY n2.id DESC LIMIT " +
-  NOTIFICATIONS_PER_USER + ")";
+const NEW_POST_PRUNE_SQL = pruneBellsSql(NEW_POST_WATCHERS_SQL, "user_id");
 
 // The new-post pings, for the post-create route (only while the module is on).
 export function boardWatchNewPostStatements(

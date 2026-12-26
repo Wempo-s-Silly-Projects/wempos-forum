@@ -27,11 +27,10 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import worker from "../worker.ts";
 import {
-  FLUSH_EVERY_REQUESTS, classifyRequest, crawlerBudgetSnapshot, dailyLimits, resetCrawlerBudget,
+  FLUSH_EVERY_REQUESTS, classifyRequest, crawlerBudgetSnapshot, dailyLimits, resetCrawlerBudget, robotUserAgent,
   secondsUntilUtcMidnight, settleCrawlerBudget, utcDay,
 } from "../api/core/crawler-budget.ts";
 import { ANUBIS_CHECK_PATH } from "../api/core/anubis.ts";
-import { CRAWLER_EDGE_TTL_SECONDS, edgeCachedGuestText, markCrawlerRequest } from "../api/core/edge-cache.ts";
 import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { ORIGIN, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
 
@@ -243,40 +242,40 @@ test("the per-IP limiter turns a hammering bot away with 429, never a member", a
   assert.equal((await fetchVia(env, req("/robots.txt", { "User-Agent": CRAWLER, Cookie: session.cookie }))).status, 200);
 });
 
-test("crawler copies in the edge cache skip guest_cache_gen and never mix with people's copies", async () => {
-  const store = new Map<string, { body: string; cacheControl: string | null }>();
+test("a hide takes a post out of feeds, the sitemap and crawler reads at once, cache or not", async () => {
+  const store = new Map<string, string>();
   const globals = globalThis as unknown as { caches?: unknown };
   globals.caches = { default: {
     async match(request: Request) {
       const hit = store.get(request.url);
-      return hit ? new Response(hit.body) : undefined;
+      return hit === undefined ? undefined : new Response(hit);
     },
-    async put(request: Request, response: Response) {
-      store.set(request.url, { body: await response.text(), cacheControl: response.headers.get("Cache-Control") });
-    },
+    async put(request: Request, response: Response) { store.set(request.url, await response.text()); },
   } };
   try {
     const env = budgetEnv();
-    let genReads = 0;
-    const db = env.FORUM_DB as unknown as { prepare: (sql: string) => unknown };
-    const prepare = db.prepare.bind(db);
-    db.prepare = (sql: string) => { if (sql.includes("guest_cache_gen")) genReads += 1; return prepare(sql); };
-    const bot = req("/sitemap.xml", { "User-Agent": CRAWLER });
-    markCrawlerRequest(bot);
-    let builds = 0;
-    const build = async () => { builds += 1; return "doc"; };
-    assert.equal(await edgeCachedGuestText(bot, env, "/sitemap.xml", build), "doc");
-    assert.equal(await edgeCachedGuestText(bot, env, "/sitemap.xml", build), "doc");
-    assert.equal(builds, 1);
-    assert.equal(genReads, 0, "a crawler hit reads no D1 at all");
-    const keys = [...store.keys()];
-    assert.ok(keys.every((key) => key.includes("/__edge-text/crawler/")), keys.join(","));
-    assert.equal(store.get(keys[0] ?? "")?.cacheControl, "public, max-age=" + CRAWLER_EDGE_TTL_SECONDS);
-    // A person's request still keys on the generation and builds its own copy.
-    await edgeCachedGuestText(req("/sitemap.xml", { "User-Agent": BROWSER }), env, "/sitemap.xml", build);
-    assert.equal(genReads, 1);
-    assert.equal(builds, 2);
+    const author = await seedUser(env.__sqlite, { username: "hider" });
+    const id = seedPost(env.__sqlite, { authorId: author, body: "zebra soup recipe" });
+    const reads: [string, Record<string, string>, string][] = [
+      ["/feed.xml", { "User-Agent": BROWSER }, "zebra soup"],
+      ["/feed.xml", { "User-Agent": CRAWLER }, "zebra soup"],
+      ["/sitemap.xml", { "User-Agent": BROWSER }, "/posts/" + id],
+      ["/", { "User-Agent": BROWSER, Accept: "text/markdown" }, "zebra soup"],
+      ["/api/posts", { "User-Agent": CRAWLER }, "zebra soup"],
+    ];
+    const seen = async () => Promise.all(reads.map(async ([path, headers, needle]) =>
+      (await (await fetchVia(env, req(path, headers))).text()).includes(needle)));
+    assert.deepEqual(await seen(), reads.map(() => true), "readable, and now cached");
+    assert.ok(store.size > 0, "the reads above filled the cache");
+    env.__sqlite.prepare("UPDATE posts SET visibility = 'hidden' WHERE id = ?").run(id);
+    assert.deepEqual(await seen(), reads.map(() => false), "gone from every one of them");
   } finally {
     delete globals.caches;
+  }
+});
+
+test("Cloudflare's AI Search crawler counts as a robot, browser-looking name or not", () => {
+  for (const ua of ["Cloudflare-AI-Search-External/1.0", "Mozilla/5.0 (compatible; Cloudflare-AI-Search-External)"]) {
+    assert.equal(robotUserAgent(req("/", { "User-Agent": ua })), true, ua);
   }
 });
