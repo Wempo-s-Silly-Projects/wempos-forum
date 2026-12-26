@@ -21,6 +21,14 @@ a changed copy for other people, you must
   leave `sudo` off every command on this page.
 - about 2 GB of RAM (recommended) and 3 GB of free disk.
 - an internet connection while installing and updating.
+- `curl`, for the download below. most systems have it, but a bare Debian or
+  Ubuntu doesn't. get it with:
+
+  ```sh
+  sudo apt-get update && sudo apt-get install -y curl ca-certificates
+  ```
+
+  the installer gets everything else it needs by itself.
 - a domain is optional. without one you can still try everything.
 
 ### install
@@ -108,7 +116,7 @@ way.
 | `sudo forumctl verify FILE` | check a backup without touching anything |
 | `sudo forumctl restore FILE` | replace the forum's data with a backup |
 | `sudo forumctl update [REF]` | install a newer version |
-| `sudo forumctl rollback [--with-data]` | go back to the release before the last update |
+| `sudo forumctl rollback [--with-data]` | go back one release (up to two) |
 | `sudo forumctl counts` | how many tables, rows, users and posts |
 | `sudo forumctl setup-key` | the key for the `/setup` page |
 | `sudo forumctl make-owner NAME` | make the owner account without a browser |
@@ -160,7 +168,9 @@ sudo forumctl restore /root/forum-backup.tar.gz
 
 restore checks the backup, takes a safety backup of what's there now, stops the
 forum, swaps the data in, checks every table against the backup and starts
-again. the files it replaced stay in `/var/lib/wempos-forum/before-restore/`
+again. your address and port (`SITE_ORIGIN` and `PORT`) stay as they are on
+this machine; every other setting comes from the backup. the files it replaced
+stay in `/var/lib/wempos-forum/before-restore/`
 (they hold secrets too; delete them when you're sure).
 
 **moving to a new machine:** install there first, copy the backup over, then
@@ -182,6 +192,8 @@ a rerun of `install.sh` or an `update` keeps the `--domain` and `--port` you
 installed with (they're saved in `/var/lib/wempos-forum/install.conf`).
 
 `sudo forumctl rollback` goes back one release by hand and keeps your data.
+the last two releases stay on the machine, so you can run it twice. an update
+that failed and undid itself doesn't count as one.
 `--with-data` also restores the **newest** backup, so anything posted after that
 backup is gone.
 

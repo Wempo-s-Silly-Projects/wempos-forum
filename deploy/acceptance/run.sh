@@ -439,6 +439,11 @@ backup_and_restore() {
   forumctl stop
   forumctl backup "$W/acceptance-backup.tar.gz" >/dev/null
   forumctl verify "$W/acceptance-backup.tar.gz" >/dev/null || die "the fresh backup did not verify"
+  # Checking a damaged backup says no and leaves the data folder alone.
+  local listing; listing="$(find "$DATA" | sort)"
+  head -c 5000 "$W/acceptance-backup.tar.gz" > "$W/damaged.tar.gz"
+  if forumctl verify "$W/damaged.tar.gz" >/dev/null 2>&1; then die "a damaged backup passed verify"; fi
+  [ "$(find "$DATA" | sort)" = "$listing" ] || die "verify left something in the data folder"
   fingerprint "$DATA" > "$W/source.json"
   # The backup file itself has to hold every table exactly, no exceptions.
   mkdir "$W/unpacked"
@@ -446,10 +451,11 @@ backup_and_restore() {
   fingerprint "$(dirname "$(find "$W/unpacked" -name forum.sqlite)")" > "$W/backup.json"
   cmp -s "$W/source.json" "$W/backup.json" || die "the backup file does not match the forum it was made from"
   # Wipe: the data folder goes away entirely and a fresh install makes an
-  # empty one (new secrets, empty databases).
+  # empty one (new secrets, empty databases), on another port like a new
+  # machine might: the restore has to leave that alone or HTTPS stops working.
   mv "$DATA" "$W/source-data"
   meter_pause
-  bash "$SRC/deploy/install.sh" --source "$SRC" > "$W/reinstall.log" 2>&1 || { tail -40 "$W/reinstall.log" >&2; die "reinstall into an empty data folder failed"; }
+  bash "$SRC/deploy/install.sh" --source "$SRC" --port 8790 > "$W/reinstall.log" 2>&1 || { tail -40 "$W/reinstall.log" >&2; die "reinstall into an empty data folder failed"; }
   meter_resume
   [ "$(counts | jq -r '.users')" = 0 ] || die "the reinstalled data folder is not empty"
   forumctl restore "$W/acceptance-backup.tar.gz" > "$W/restore.log" 2>&1 || { cat "$W/restore.log" >&2; die "forumctl restore failed"; }
@@ -478,6 +484,7 @@ backup_and_restore() {
   tables="$(jq 'length' "$W/restored.json")"
   say "restore matches the source: $tables tables, row counts and checksums"
   forumctl start >/dev/null
+  grep -qx 'PORT=8790' "$DATA/forum.env" || die "the restore changed this machine's port"
   whoami_is owner "$OWNER"
   whoami_is member "$MEMBER"
   req reader GET "/api/posts/$POST_ID"
@@ -492,6 +499,10 @@ update_forum() {
   local old new before after
   old="$(readlink -f "$APP_HOME/current")"
   before="$(state_snapshot)"
+  # Leftovers of failed updates, newer than any real release: cleaning up
+  # after this update must not cost us the release to roll back to.
+  mkdir "$APP_HOME/releases/failed-1" "$APP_HOME/releases/failed-2" "$APP_HOME/releases/failed-3"
+  touch -d '+1 day' "$APP_HOME"/releases/failed-*
   sleep 1 # release folders are named by the second
   meter_pause
   forumctl update --source "$SRC" > "$W/update.log" 2>&1 || { tail -40 "$W/update.log" >&2; die "forumctl update failed"; }
@@ -508,6 +519,18 @@ update_forum() {
   [ "$(fetch_attachment_sha)" = "$IMAGE_SHA" ] || die "attachment bytes differ after update"
   req reader GET "/api/search?q=$WORD"
   jq -e --argjson id "$POST_ID" '[.posts[]?.id] | map(tostring) | index($id | tostring)' <<<"$BODY" >/dev/null || die "search lost the post across the update"
+  [ -z "$(find "$APP_HOME/releases" -maxdepth 1 -name 'failed-*')" ] || die "the update left failed releases behind"
+}
+
+roll_back_by_hand() {
+  local from before; from="$(readlink -f "$APP_HOME/current")"
+  before="$(state_snapshot)"
+  forumctl rollback > "$W/rollback.log" 2>&1 || { tail -40 "$W/rollback.log" >&2; die "forumctl rollback failed"; }
+  [ "$(readlink -f "$APP_HOME/current")" != "$from" ] || die "rollback stayed on the same release"
+  [ "$(state_snapshot)" = "$before" ] || die "rollback changed data"
+  whoami_is owner "$OWNER"
+  req reader GET "/api/posts/$POST_ID"
+  expect 200 "post after rollback"
 }
 
 zero_cloudflare() {
@@ -536,4 +559,5 @@ step "notifications delivered, timed jobs run" jobs_and_notifications
 step "restarting every service loses no state" restart_everything
 step "backup, restore into an empty data folder, verify" backup_and_restore
 step "forumctl update applies with data intact" update_forum
+step "forumctl rollback goes back one release, data kept" roll_back_by_hand
 step "zero Cloudflare calls" zero_cloudflare

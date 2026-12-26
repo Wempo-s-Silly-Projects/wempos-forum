@@ -91,7 +91,7 @@ test("backup, verify and restore bring back exactly what was there", () => {
   ok("migrate");
   sql("forum.sqlite", "INSERT INTO users VALUES (1, 'wempo'); INSERT INTO posts VALUES (1, 'héllo :3', x'00ff'), (2, 'two', NULL); INSERT INTO pairs VALUES ('x', 'y')");
   sql("search.sqlite", "INSERT INTO docs (body) VALUES ('hello')");
-  writeFileSync(join(data, "forum.env"), "PORT=8787\n");
+  writeFileSync(join(data, "forum.env"), "SITE_ORIGIN=https://old.example\nPORT=8787\nCAPTCHA=off\n");
   const secrets = readFileSync(join(data, "secrets.env"), "utf8");
   const before = ok("counts");
 
@@ -100,12 +100,15 @@ test("backup, verify and restore bring back exactly what was there", () => {
   assert.match(ok("verify", archive), /backup ok: .*1 users, 2 posts/);
 
   sql("forum.sqlite", "DELETE FROM posts; INSERT INTO users VALUES (2, 'later')");
-  writeFileSync(join(data, "forum.env"), "PORT=1\n");
+  // A new machine, installed with its own address, port and settings.
+  writeFileSync(join(data, "forum.env"), "SITE_ORIGIN=https://new.example\nPORT=9100\nCAPTCHA=anubis\n");
   writeFileSync(join(data, "secrets.env"), "PASSWORD_PEPPER=changed\n");
   assert.match(ok("restore", archive), /every table matches/);
 
   assert.equal(ok("counts"), before);
-  assert.equal(readFileSync(join(data, "forum.env"), "utf8"), "PORT=8787\n");
+  // The web server in front points at this machine's address and port, so
+  // those two stay; every other setting comes from the backup.
+  assert.deepEqual(readWithMode(join(data, "forum.env")), { text: "SITE_ORIGIN=https://new.example\nPORT=9100\nCAPTCHA=off\n", mode: 0o600 });
   assert.deepEqual(readWithMode(join(data, "secrets.env")), { text: secrets, mode: 0o600 });
   // The replaced files are kept.
   assert.equal(readdirSync(join(data, "before-restore")).length, 1);
@@ -117,6 +120,26 @@ test("backup, verify and restore bring back exactly what was there", () => {
   const tables = (file: string): unknown =>
     (JSON.parse(execFileSync("tar", ["-xzOf", file, "manifest.json"], { encoding: "utf8" })) as { tables: unknown }).tables;
   assert.deepEqual(tables(again), tables(archive));
+});
+
+test("a machine that never set an address or port doesn't get the backup's", () => {
+  writeFileSync(join(data, "forum.env"), "# SITE_ORIGIN=https://comment.example\nCAPTCHA=anubis\n");
+  ok("restore", archive);
+  assert.equal(readFileSync(join(data, "forum.env"), "utf8"), "CAPTCHA=off\n");
+  // Nothing here yet to keep: the backup's own settings are used as they are.
+  rmSync(join(data, "forum.env"));
+  ok("restore", archive);
+  assert.match(readFileSync(join(data, "forum.env"), "utf8"), /^SITE_ORIGIN=https:\/\/old\.example\nPORT=8787$/m);
+});
+
+test("verify unpacks in FORUM_SCRATCH, so a read-only data folder is fine", () => {
+  const scratch = join(dir, "scratch");
+  mkdirSync(scratch);
+  const result = spawnSync(process.execPath, ["--no-warnings", CTL, "verify", archive], {
+    env: { ...env, FORUM_DATA: join(dir, "not-there"), FORUM_SCRATCH: scratch } as unknown as NodeJS.ProcessEnv, encoding: "utf8",
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(readdirSync(scratch), []);
 });
 
 // Unpacks the good backup, changes it, and packs it again.

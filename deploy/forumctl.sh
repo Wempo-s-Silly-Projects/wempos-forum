@@ -89,7 +89,7 @@ stop() { if systemd; then systemctl stop wempos-forum-caddy wempos-forum; else b
 restart() { stop; start; }
 
 # Healthy = the forum answers /api/version (with the expected commit, when given)
-# and serves the home page through Caddy.
+# and serves the home page.
 wait_healthy() {
   local want="${1:-}" p body
   p="$(port)"
@@ -138,19 +138,32 @@ backup() {
   newest_first "$DATA_DIR/backups" "forum-*.tar.gz" | tail -n +15 | xargs -r -d '\n' rm -f
 }
 
+# verify works in a private folder outside the data folder, and removes it
+# however the check ends (a backup holds the secret keys).
+verify() {
+  local file="${1:?usage: forumctl verify <backup.tar.gz>}"
+  [ -f "$file" ] || die "no file $file"
+  local scratch; scratch="$(mktemp -d -p /var/tmp wempos-forum-verify-XXXXXX)"
+  # shellcheck disable=SC2064 # expand now: scratch is local, and die exits
+  trap "rm -rf '$scratch'" EXIT
+  cp "$file" "$scratch/backup.tar.gz" && chown -R "$SERVICE_USER:$SERVICE_USER" "$scratch"
+  FORUM_SCRATCH="$scratch" ctl verify "$scratch/backup.tar.gz" || die "that backup didn't pass its checks"
+}
+
 restore() {
   local file="${1:?usage: forumctl restore <backup.tar.gz>}"
   [ -f "$file" ] || die "no file $file"
   local staged="$DATA_DIR/backups/.restore-$$.tar.gz"
+  # shellcheck disable=SC2064 # expand now: staged is local, and die exits
+  trap "rm -f '$staged'" EXIT
   cp "$file" "$staged" && chown "$SERVICE_USER:$SERVICE_USER" "$staged"
-  ctl verify "$staged" || { rm -f "$staged"; die "that backup didn't pass its checks; nothing was changed"; }
+  ctl verify "$staged" || die "that backup didn't pass its checks; nothing was changed"
   local safety; safety="$DATA_DIR/backups/forum-before-restore-$(date -u +%Y%m%dT%H%M%SZ).tar.gz"
   say "taking a safety backup of what's here now"
-  ctl backup "$safety" >/dev/null || { rm -f "$staged"; die "couldn't take a safety backup first; nothing was changed"; }
+  ctl backup "$safety" >/dev/null || die "couldn't take a safety backup first; nothing was changed"
   say "stopping the forum"
   stop
   if ! ctl restore "$staged"; then
-    rm -f "$staged"
     say "that restore failed; putting back what was here before"
     ctl restore "$safety" || die "putting the old data back failed too. It's safe in $safety; try: sudo forumctl restore $safety"
     start
@@ -160,6 +173,34 @@ restore() {
   start
   wait_healthy || die "the forum didn't come back after the restore; see: sudo forumctl logs"
   say "restored and running"
+}
+
+# The releases to go back to, oldest first, in $HOME_DIR/previous: the
+# installer adds the one it replaces, a rollback takes the last one off.
+HISTORY="$HOME_DIR/previous"
+KEEP_PREVIOUS=2
+
+switch_to() { ln -sfn "$1" "$APP.new" && mv -Tf "$APP.new" "$APP"; }
+
+# Recorded releases that are still here and aren't the running one.
+past_releases() {
+  local current dir; current="$(readlink -f "$APP")"
+  [ -f "$HISTORY" ] || return 0
+  while IFS= read -r dir; do
+    if [ -n "$dir" ] && [ -d "$dir" ] && [ "$(readlink -f "$dir")" != "$current" ]; then printf '%s\n' "$dir"; fi
+  done < "$HISTORY"
+}
+
+# Keeps the running release and the ones a rollback can still reach. Goes by
+# that list, not by folder dates: failed updates leave newer folders behind.
+prune_releases() {
+  local keep dir; keep="$(past_releases | tail -n "$KEEP_PREVIOUS")"
+  printf '%s\n' "$keep" > "$HISTORY"
+  keep="$keep"$'\n'"$(readlink -f "$APP")"
+  for dir in "$HOME_DIR"/releases/*/; do
+    dir="${dir%/}"
+    grep -qxF -- "$dir" <<<"$keep" || rm -rf "$dir"
+  done
 }
 
 # update: fetch a newer version, keep a backup, switch, and roll back by
@@ -173,7 +214,7 @@ update() {
       *) ref="$1"; shift ;;
     esac
   done
-  local old; old="$(readlink -f "$APP")"
+  local old past; old="$(readlink -f "$APP")"; past="$(past_releases)"
   say "backing up before the update"
   local pre; pre="$(ctl backup | sed -n 's/^backup written: \([^ ]*\) .*/\1/p')"
   [ -n "$pre" ] || die "couldn't take the safety backup; update cancelled"
@@ -199,12 +240,15 @@ update() {
   restart
   if wait_healthy "$want"; then
     say "updated to $(basename "$new")"
-    newest_first "$HOME_DIR/releases" "*" | tail -n +4 | xargs -r -d '\n' rm -rf   # keep three releases
+    prune_releases
     return 0
   fi
   say "the new version didn't come up healthy, so rolling back"
   stop
-  ln -sfn "$old" "$APP.new" && mv -Tf "$APP.new" "$APP"
+  switch_to "$old"
+  # The failed release never counts as one to go back to.
+  printf '%s\n' "$past" > "$HISTORY"
+  [ "$new" = "$old" ] || rm -rf "$new"
   ctl restore "$pre" >/dev/null
   start
   wait_healthy || die "rollback started but the forum isn't answering; see: sudo forumctl logs"
@@ -212,11 +256,12 @@ update() {
 }
 
 rollback() {
-  local prev; prev="$(cat "$HOME_DIR/previous" 2>/dev/null || true)"
-  [ -n "$prev" ] && [ -d "$prev" ] || die "no previous release to go back to"
+  local past prev; past="$(past_releases)"; prev="$(tail -n 1 <<<"$past")"
+  [ -n "$prev" ] || die "no previous release to go back to"
   local newest; newest="$(newest_first "$DATA_DIR/backups" "forum-*.tar.gz" | head -1)"
   stop
-  ln -sfn "$prev" "$APP.new" && mv -Tf "$APP.new" "$APP"
+  switch_to "$prev"
+  sed '$d' <<<"$past" > "$HISTORY"
   if [ "${1:-}" = "--with-data" ] && [ -n "$newest" ]; then ctl restore "$newest"; fi
   start
   wait_healthy || die "rolled back but the forum isn't answering; see: sudo forumctl logs"
@@ -284,7 +329,7 @@ case "${1:-help}" in
   logs) logs "${2:-200}" ;;
   wait-healthy) wait_healthy "${2:-}" ;;
   backup) backup "${2:-}" ;;
-  verify) [ -n "${2:-}" ] || die "usage: forumctl verify <backup.tar.gz>"; cp "$2" "$DATA_DIR/backups/.v-$$.tar.gz"; chown "$SERVICE_USER" "$DATA_DIR/backups/.v-$$.tar.gz"; ctl verify "$DATA_DIR/backups/.v-$$.tar.gz"; rm -f "$DATA_DIR/backups/.v-$$.tar.gz" ;;
+  verify) verify "${2:-}" ;;
   restore) restore "${2:-}" ;;
   import) import_d1 "${2:-}" ;;
   update) shift; update "$@" ;;
@@ -303,12 +348,14 @@ forumctl: run your Wempo's Forum
   backup [FILE]       back up everything (database, settings, secrets);
                       without FILE it goes in /var/lib/wempos-forum/backups
   verify FILE         check a backup without touching anything
-  restore FILE        replace this forum's data with a backup (keeps a copy)
+  restore FILE        replace this forum's data with a backup (keeps a copy,
+                      and this machine's own address and port)
   import FILE.sql     replace this forum's data with a Cloudflare D1 export,
                       to move a live forum here (backs up first)
   update [REF]        install a newer version (default: development branch);
                       backs up first and rolls back by itself if it fails
-  rollback [--with-data]  go back to the release before the last update
+  rollback [--with-data]  go back to the release before this one (up to two
+                      back); keeps your data unless you say --with-data
   counts              how many tables, rows, users and posts
   setup-key           the one-time key for making the owner account
   make-owner NAME     make the owner account here, no browser needed

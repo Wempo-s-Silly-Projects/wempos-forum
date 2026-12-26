@@ -47,6 +47,9 @@ const config = loadConfig(APP);
 const DATA = config.dataDir;
 const DB_FILES = ["forum.sqlite", "search.sqlite"] as const;
 const SETTINGS = ["forum.env", "secrets.env"] as const;
+// Where this machine's web server sends visitors. A restore never changes
+// these: Caddy keeps pointing at the port and address the installer set.
+const ADDRESS_KEYS = ["SITE_ORIGIN", "PORT"] as const;
 const FORMAT = "wempos-forum-backup/1";
 
 const say = (line: string): void => { process.stdout.write(line + "\n"); };
@@ -219,7 +222,8 @@ interface Manifest {
 
 function unpack(file: string): { dir: string; manifest: Manifest } {
   if (!existsSync(file)) fail(`no backup at ${file}`);
-  const dir = scratchDir(join(DATA, ".restore-"));
+  // forumctl verify points FORUM_SCRATCH outside the data folder.
+  const dir = scratchDir(join(process.env.FORUM_SCRATCH || DATA, ".restore-"));
   execFileSync("tar", ["-xzf", file, "-C", dir, "--no-same-owner", "--no-same-permissions"]);
   for (const name of readdirSync(dir)) {
     if (name.includes("/") || name.includes("..")) fail(`unsafe name in backup: ${name}`);
@@ -248,6 +252,17 @@ function verify(file: string): void {
   say(`backup ok: ${Object.keys(manifest.files).length} files, checksums match, ${forum.users?.rows ?? 0} users, ${forum.posts?.rows ?? 0} posts`);
 }
 
+// The backup's forum.env text with the address lines of this machine's own.
+function keepAddress(restored: string, mine: string): string {
+  const isAddress = (line: string): boolean => ADDRESS_KEYS.some((key) => line.startsWith(key + "="));
+  const own = mine.split("\n").filter(isAddress);
+  const lines = restored.split("\n");
+  const at = lines.findIndex(isAddress);
+  const others = lines.filter((line) => !isAddress(line));
+  const position = at === -1 ? 0 : at;
+  return [...others.slice(0, position), ...own, ...others.slice(position)].join("\n");
+}
+
 function restore(file: string): void {
   const { dir, manifest } = unpack(resolve(file));
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
@@ -261,6 +276,10 @@ function restore(file: string): void {
       copyFileSync(join(dir, name), join(DATA, name));
       if (SETTINGS.includes(name as typeof SETTINGS[number])) chmodSync(join(DATA, name), 0o600);
     }
+  }
+  const [settings, replaced] = [join(DATA, "forum.env"), join(keep, "forum.env")];
+  if (existsSync(settings) && existsSync(replaced)) {
+    writeFileSync(settings, keepAddress(readFileSync(settings, "utf8"), readFileSync(replaced, "utf8")));
   }
   rmSync(dir, { recursive: true, force: true });
   // Prove the restored files match the backup, table by table.

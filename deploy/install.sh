@@ -297,7 +297,8 @@ ln -sfn "$NODE_DIR" "$HOME_DIR/runtime/node"
 ln -sfn "$CADDY_BIN" "$HOME_DIR/runtime/caddy"
 install -m 0755 "$RELEASE/deploy/forumctl.sh" "$HOME_DIR/bin/forumctl"
 ln -sfn "$HOME_DIR/bin/forumctl" /usr/local/bin/forumctl
-if [ -n "$PREVIOUS" ] && [ "$PREVIOUS" != "$RELEASE" ]; then printf '%s\n' "$PREVIOUS" > "$HOME_DIR/previous"; fi
+# What `forumctl rollback` goes back to, oldest first (see deploy/forumctl.sh).
+if [ -n "$PREVIOUS" ] && [ "$PREVIOUS" != "$RELEASE" ]; then printf '%s\n' "$PREVIOUS" >> "$HOME_DIR/previous"; fi
 
 if [ "$HAS_SYSTEMD" = 1 ]; then
   for unit in wempos-forum.service wempos-forum-caddy.service wempos-forum-backup.service wempos-forum-backup.timer; do
