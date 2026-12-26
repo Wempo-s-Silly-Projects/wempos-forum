@@ -27,6 +27,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import worker from "../worker.ts";
 import { makeEnv } from "./helpers/d1.ts";
+import { flushCounts, pendingKeys, resetCounts } from "../api/core/write-behind.ts";
 import { forgeSession, makeRequest, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
 
 const QUERY_DELAY_MS = 5;
@@ -106,72 +107,44 @@ test("thread HTML: the visibility law holds with concurrent reads (hidden post -
   }
 });
 
-test("GET /api/posts/:id: the view-count UPDATE rides waitUntil, never the response path", { timeout: 5000 }, async () => {
+test("GET /api/posts/:id: the view is held in memory, never written on the response path", async () => {
+  resetCounts();
   const w = await world();
-  // The UPDATE is held open until released: the response must not wait on it.
-  let release = () => {};
-  const held = new Promise<void>((resolve) => { release = resolve; });
-  const original = w.env.FORUM_DB;
-  const holding = new Proxy(original, {
-    get(target, key) {
-      if (key === "prepare") {
-        return (sql: string) => {
-          const statement = target.prepare(sql);
-          if (!/UPDATE posts SET view_count/.test(sql)) return statement;
-          return { bind: (...values: unknown[]) => ({ first: async () => { await held; return statement.bind(...values).first(); } }) };
-        };
-      }
-      const value = bagOf(target)[key];
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
   const tasks: Promise<unknown>[] = [];
-  const res = await worker.fetch(makeRequest("/api/posts/" + w.root), { ...w.env, FORUM_DB: holding },
-    ctx((task) => tasks.push(task)));
-  assert.equal(res.status, 200, "the response returned while the UPDATE was still held");
+  const res = await worker.fetch(makeRequest("/api/posts/" + w.root), w.env, ctx((task) => tasks.push(task)));
+  assert.equal(res.status, 200);
   const body = await res.json<{ viewCount: number }>();
   assert.equal(body.viewCount, 1, "the payload still counts this view");
-  assert.ok(tasks.length >= 1, "the increment was handed to waitUntil");
-  assert.equal(w.sqlite.prepare("SELECT view_count AS n FROM posts WHERE id = ?").get(w.root)?.n, 0);
-  release();
   await Promise.all(tasks);
+  assert.equal(w.sqlite.prepare("SELECT view_count AS n FROM posts WHERE id = ?").get(w.root)?.n, 0);
+  await flushCounts(w.env);
   assert.equal(w.sqlite.prepare("SELECT view_count AS n FROM posts WHERE id = ?").get(w.root)?.n, 1);
+  resetCounts();
 });
 
-test("GET /api/posts/:id: an author's own view schedules no increment; a failed increment is logged, not thrown", async () => {
+test("GET /api/posts/:id: an author's own view counts nothing; a failed flush is logged and kept", async () => {
+  resetCounts();
   const w = await world();
-  const tasks: Promise<unknown>[] = [];
   const own = await worker.fetch(makeRequest("/api/posts/" + w.root, { session: forgeSession(w.sqlite, w.alice) }),
-    w.env, ctx((task) => tasks.push(task)));
+    w.env, ctx());
   assert.equal(own.status, 200);
-  await Promise.all(tasks);
-  assert.equal(w.sqlite.prepare("SELECT view_count AS n FROM posts WHERE id = ?").get(w.root)?.n, 0);
+  assert.equal(pendingKeys(), 0, "an author's own view holds nothing");
 
-  const original = w.env.FORUM_DB;
-  const failing = new Proxy(original, {
-    get(target, key) {
-      if (key === "prepare") {
-        return (sql: string) => (/UPDATE posts SET view_count/.test(sql)
-          ? { bind: () => ({ first: async () => { throw new Error("simulated D1 outage"); } }) }
-          : target.prepare(sql));
-      }
-      const value = bagOf(target)[key];
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
+  assert.equal((await worker.fetch(makeRequest("/api/posts/" + w.root), w.env, ctx())).status, 200);
+  const failing = { ...w.env, FORUM_DB: { ...w.env.FORUM_DB, batch: async () => { throw new Error("simulated D1 outage"); } } };
   const logged: string[] = [];
   const originalError = console.error;
   console.error = (...args) => logged.push(args.join(" "));
   try {
-    const later: Promise<unknown>[] = [];
-    const res = await worker.fetch(makeRequest("/api/posts/" + w.root), { ...w.env, FORUM_DB: failing },
-      ctx((task) => later.push(task)));
-    assert.equal(res.status, 200);
-    await Promise.all(later);
+    assert.equal(await flushCounts(failing as unknown as typeof w.env), 0);
   } finally {
     console.error = originalError;
   }
-  assert.ok(logged.some((line) => /view count/i.test(line)), "the failure is logged");
+  assert.ok(logged.some((line) => /flush failed/i.test(line)), "the failure is logged");
+  assert.equal(pendingKeys(), 1, "the view is kept for the next flush");
+  await flushCounts(w.env);
+  assert.equal(w.sqlite.prepare("SELECT view_count AS n FROM posts WHERE id = ?").get(w.root)?.n, 1);
+  resetCounts();
 });
 
 test("wrangler.toml turns on Smart Placement; the example offers it opt-in (top level, before [vars])", () => {

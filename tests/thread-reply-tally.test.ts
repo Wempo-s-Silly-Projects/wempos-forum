@@ -31,11 +31,15 @@
 //      and the owner.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import type { SQLInputValue } from "node:sqlite";
 import { makeEnv } from "./helpers/d1.ts";
 import { now, seedPost, seedUser } from "./helpers/seed.ts";
 import { replyCountsBinds, replyCountsSql, tallyReplyCounts } from "../api/posts-feed.ts";
 import { viewerBlockFilterSql } from "../api/core/blocks.ts";
+import { startLocalD1 } from "../scripts/cost/workerd-d1.ts";
 
 type Viewer = { id: number; role: string } | null;
 type Row = Record<string, unknown>;
@@ -152,5 +156,40 @@ test("reply tally triggers and tallyReplyCounts match the old count under random
           "root " + id + " for viewer " + JSON.stringify(viewer) + " after step " + step);
       }
     }
+  }
+});
+
+// Counted by D1 itself, because the test fake has no row meter. The limit is
+// far under one pass over any of the tables filled here.
+test("hiding or deleting a post reads its own thread, not every thread, bell and bookmark", async () => {
+  const THREADS = 300;
+  const LIMIT = 200;
+  const env = makeEnv();
+  const db = env.__sqlite;
+  const [ann, bob, cat] = [await seedUser(db, { username: "ann" }), await seedUser(db, { username: "bob" }), await seedUser(db, { username: "cat" })];
+  const nested: number[] = [];
+  const bell = db.prepare("INSERT INTO notifications (user_id, target_post_id, reply_id, created_at) VALUES (?, ?, ?, 1)");
+  const bookmark = db.prepare("INSERT INTO bookmarks (user_id, post_id, created_at) VALUES (?, ?, 1)");
+  for (let i = 0; i < THREADS; i += 1) {
+    const root = seedPost(db, { authorId: ann, body: "root" });
+    const reply = seedPost(db, { authorId: bob, body: "reply", parentId: root });
+    nested.push(seedPost(db, { authorId: cat, body: "nested", parentId: reply }));
+    bell.run(ann, root, reply);
+    bookmark.run(cat, root);
+  }
+  const dir = mkdtempSync(join(tmpdir(), "tally-"));
+  db.exec("VACUUM INTO '" + join(dir, "forum.sqlite") + "'");
+  const local = await startLocalD1(resolve(import.meta.dirname, ".."), join(dir, "forum.sqlite"), join(dir, "d1"));
+  try {
+    const cost = async (sql: string, id: number | undefined) => Number((await local.db.prepare(sql).bind(id ?? 0).run()).meta.rows_read);
+    const hide = await cost("UPDATE posts SET visibility = 'hidden' WHERE id = ?", nested[5]);
+    const remove = await cost("DELETE FROM posts WHERE id = ?", nested[9]);
+    assert.ok(hide < LIMIT, "a hide read " + hide + " rows");
+    assert.ok(remove < LIMIT, "a delete read " + remove + " rows");
+    const { results } = await local.db.prepare(REBUILD_SQL).all();
+    assert.deepEqual((await local.db.prepare("SELECT root_id, lvl, a_id, b_id, n FROM thread_reply_tally ORDER BY root_id, lvl, a_id, b_id").all()).results, results);
+  } finally {
+    await local.dispose();
+    rmSync(dir, { recursive: true, force: true });
   }
 });
