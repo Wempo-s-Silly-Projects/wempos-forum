@@ -78,10 +78,12 @@
     },
     "post": {
       "use": [
-        "viesti",
-        "postaus"
+        "viesti"
       ],
-      "avoid": []
+      "avoid": [
+        "postaus",
+        "ketju"
+      ]
     },
     "reply": {
       "use": [
@@ -91,12 +93,12 @@
     },
     "board": {
       "use": [
-        "alue",
-        "palsta"
+        "alue"
       ],
       "avoid": [
         "lauta",
-        "laudan"
+        "laudan",
+        "palsta"
       ]
     },
     "admin": {
@@ -195,6 +197,28 @@
         "CAPTCHA"
       ],
       "avoid": []
+    },
+    "poll": {
+      "use": [
+        "kysely"
+      ],
+      "avoid": []
+    },
+    "silence": {
+      "use": [
+        "hiljentää"
+      ],
+      "avoid": [
+        "mykist"
+      ]
+    },
+    "policy": {
+      "use": [
+        "käytäntö"
+      ],
+      "avoid": [
+        "sääntö"
+      ]
     }
   }
 }

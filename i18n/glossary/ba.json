@@ -1,5 +1,5 @@
 {
- "address": "polite 'һеҙ' everywhere (-ығыҙ / -егеҙ), including the kids pages; a few older strings still use 'һин'",
+ "address": "polite 'һеҙ' everywhere (-ығыҙ / -егеҙ), including the kids pages; no 'һин' anywhere",
  "voice": "short, friendly, spoken Bashkir; sentences start with a capital like the rest of the file; ':3' kept, no office language",
  "confidence": "medium",
  "terms": {
@@ -30,6 +30,10 @@
   "member": {"use": ["ағза"], "avoid": []},
   "guest": {"use": ["ҡунаҡ"], "avoid": []},
   "link": {"use": ["һылтанма"], "avoid": []},
+  "policy": {"use": ["сәйәсәт"], "avoid": []},
+  "privacy": {"use": ["конфиденциаллек"], "avoid": ["шәхсилек"]},
+  "whisper": {"use": ["шыбырлау"], "avoid": []},
+  "silence": {"use": ["яҙыуҙы ваҡытлыса тыйыу"], "avoid": ["һаҡлау", "тындырыу"]},
   "CAPTCHA": {"use": ["CAPTCHA"], "avoid": []}
  }
 }

@@ -1,6 +1,6 @@
 {
   "address": "not verified; the existing text uses singular 'atu'",
-  "voice": "no writer with real knowledge of this language has worked on this file. Terms below are only what the file already uses, NOT verified. New or changed strings stay in English until a fluent speaker writes them",
+  "voice": "no writer with real knowledge of this language has worked on this file. Terms below are only what the file already uses, NOT verified. New or changed strings stay in English until a fluent speaker writes them. 'reply' and 'search' were checked against Parker's English-Afar Dictionary (Dunwoody Press, public A-C preview, read 2026-12-26); 'geyto' there means an accusation",
   "confidence": "low",
   "terms": {
     "password": {
@@ -27,10 +27,10 @@
     },
     "passkey": {
       "use": [
-        "culmo furtitte"
+        "passkey"
       ],
       "avoid": [
-        "sirri-yab"
+        "culmo furtitte"
       ]
     },
     "recovery code": {
@@ -51,9 +51,11 @@
     },
     "two-factor": {
       "use": [
-        "nammay gita culmo"
+        "two-factor"
       ],
-      "avoid": []
+      "avoid": [
+        "nammay gita culmo"
+      ]
     },
     "sign in": {
       "use": [
@@ -81,10 +83,13 @@
     },
     "reply": {
       "use": [
+        "gacsa",
+        "gacis"
+      ],
+      "avoid": [
         "gaxsa",
         "gaxis"
-      ],
-      "avoid": []
+      ]
     },
     "board": {
       "use": [
@@ -106,27 +111,35 @@
     },
     "ban": {
       "use": [
-        "kalo"
+        "ban"
       ],
-      "avoid": []
+      "avoid": [
+        "kalo"
+      ]
     },
     "report": {
       "use": [
-        "cabsi"
+        "report"
       ],
-      "avoid": []
+      "avoid": [
+        "cabsi"
+      ]
     },
     "block": {
       "use": [
-        "alif"
+        "block"
       ],
-      "avoid": []
+      "avoid": [
+        "alif"
+      ]
     },
     "mute": {
       "use": [
-        "xiqsis"
+        "mute"
       ],
-      "avoid": []
+      "avoid": [
+        "xiqsis"
+      ]
     },
     "profile": {
       "use": [
@@ -181,6 +194,15 @@
         "CAPTCHA"
       ],
       "avoid": []
+    },
+    "search": {
+      "use": [
+        "gorris"
+      ],
+      "avoid": [
+        "geyto",
+        "gurrus"
+      ]
     }
   }
 }

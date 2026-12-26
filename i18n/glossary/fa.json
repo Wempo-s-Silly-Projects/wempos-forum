@@ -1,5 +1,5 @@
 {
-  "address": "informal singular 'تو' (بساز، امتحان کن) for a friendly community forum; note: about 335 older strings outside this repair still use plural 'شما' and need a later pass",
+  "address": "informal singular 'تو' (بساز، امتحان کن) in the whole file; never 'شما' for the reader",
   "voice": "plain, friendly written Persian close to how people talk online, short sentences, no English sentence structure or slang pasted in; :3 kept; security, privacy and safety text stays exact",
   "confidence": "medium",
   "terms": {
@@ -184,6 +184,22 @@
         "CAPTCHA"
       ],
       "avoid": []
+    },
+    "silence": {
+      "use": [
+        "ساکت"
+      ],
+      "avoid": [
+        "بی‌صدا"
+      ]
+    },
+    "policy post": {
+      "use": [
+        "خط‌مشی"
+      ],
+      "avoid": [
+        "قانون"
+      ]
     }
   }
 }

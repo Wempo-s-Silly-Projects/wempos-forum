@@ -15,7 +15,7 @@
     "account": {"use": ["اکاؤنٹ"], "avoid": []},
     "post": {"use": ["پوسٹ"], "avoid": []},
     "reply": {"use": ["جواب"], "avoid": []},
-    "board": {"use": ["سیکشن"], "avoid": []},
+    "board": {"use": ["بورڈ"], "avoid": []},
     "admin": {"use": ["ایڈمن"], "avoid": []},
     "owner": {"use": ["مالک"], "avoid": []},
     "ban": {"use": ["پابندی", "بین"], "avoid": []},

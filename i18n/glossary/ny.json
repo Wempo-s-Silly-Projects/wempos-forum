@@ -7,7 +7,9 @@
       "use": [
         "chinsinsi"
       ],
-      "avoid": []
+      "avoid": [
+        "mawu achinsinsi"
+      ]
     },
     "passphrase": {
       "use": [
@@ -69,9 +71,12 @@
     },
     "post": {
       "use": [
-        "positi"
+        "positi",
+        "mapositi"
       ],
-      "avoid": []
+      "avoid": [
+        "maposti"
+      ]
     },
     "reply": {
       "use": [
@@ -81,15 +86,20 @@
     },
     "board": {
       "use": [
-        "bolodi"
+        "bolodi",
+        "mabolodi"
       ],
       "avoid": []
     },
     "admin": {
       "use": [
-        "woyang'anira"
+        "woyang'anira",
+        "oyang'anira"
       ],
-      "avoid": []
+      "avoid": [
+        "wamkulu",
+        "akuluakulu"
+      ]
     },
     "owner": {
       "use": [
@@ -99,9 +109,12 @@
     },
     "ban": {
       "use": [
-        "letsa"
+        "letsa",
+        "chiletso"
       ],
-      "avoid": []
+      "avoid": [
+        "tsekerez"
+      ]
     },
     "report": {
       "use": [
@@ -111,15 +124,18 @@
     },
     "block": {
       "use": [
-        "letsa"
+        "tsekereza"
       ],
       "avoid": []
     },
     "mute": {
       "use": [
-        "tseka mawu"
+        "zimitsa zidziwitso (post, board, chat)",
+        "tseka mawu (video sound)"
       ],
-      "avoid": []
+      "avoid": [
+        "kulemba"
+      ]
     },
     "profile": {
       "use": [
@@ -131,7 +147,9 @@
       "use": [
         "zolemba zosatumizidwa"
       ],
-      "avoid": []
+      "avoid": [
+        "kalata"
+      ]
     },
     "notification": {
       "use": [
@@ -174,6 +192,68 @@
         "CAPTCHA"
       ],
       "avoid": []
+    },
+    "unblock": {
+      "use": [
+        "siyani kutsekereza"
+      ],
+      "avoid": [
+        "chotsani chiletso"
+      ]
+    },
+    "silence": {
+      "use": [
+        "imitsa kulemba"
+      ],
+      "avoid": [
+        "letsa chete",
+        "zimitsa zidziwitso"
+      ]
+    },
+    "setup secret": {
+      "use": [
+        "kiyi yobisika yokonzera"
+      ],
+      "avoid": [
+        "chinsinsi"
+      ]
+    },
+    "staff": {
+      "use": [
+        "ogwira ntchito"
+      ],
+      "avoid": []
+    },
+    "appeal": {
+      "use": [
+        "pempho"
+      ],
+      "avoid": []
+    },
+    "terms of service": {
+      "use": [
+        "migwirizano yogwiritsira ntchito"
+      ],
+      "avoid": [
+        "malamulo"
+      ]
+    },
+    "rules": {
+      "use": [
+        "malamulo"
+      ],
+      "avoid": [
+        "migwirizano"
+      ]
+    },
+    "reaction": {
+      "use": [
+        "chizindikiro",
+        "zizindikiro"
+      ],
+      "avoid": [
+        "zoyankha"
+      ]
     }
   }
 }

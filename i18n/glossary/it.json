@@ -143,6 +143,14 @@
    ],
    "avoid": []
   },
+  "silence": {
+   "use": [
+    "togliere la parola"
+   ],
+   "avoid": [
+    "silenzi"
+   ]
+  },
   "profile": {
    "use": [
     "profilo"

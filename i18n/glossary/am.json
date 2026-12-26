@@ -30,6 +30,10 @@
     "member": { "use": ["አባል"], "avoid": [] },
     "guest": { "use": ["እንግዳ"], "avoid": [] },
     "link": { "use": ["አገናኝ"], "avoid": [] },
-    "CAPTCHA": { "use": ["CAPTCHA", "የሰው ማረጋገጫ"], "avoid": [] }
+    "reaction": { "use": ["ስሜት"], "avoid": [] },
+    "like": { "use": ["መውደድ", "ወደድኩት"], "avoid": ["ላይክ"] },
+    "tag": { "use": ["ታግ"], "avoid": [] },
+    "silence": { "use": ["ዝም አሰኝ"], "avoid": [] },
+    "CAPTCHA": { "use": ["CAPTCHA"], "avoid": [] }
   }
 }

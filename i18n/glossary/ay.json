@@ -119,10 +119,12 @@
     },
     "report": {
       "use": [
+        "report"
+      ],
+      "avoid": [
         "qhanancht'aña",
         "qhanancht'awi"
-      ],
-      "avoid": []
+      ]
     },
     "block": {
       "use": [
@@ -183,13 +185,33 @@
       "use": [
         "link"
       ],
-      "avoid": []
+      "avoid": [
+        "chinu"
+      ]
     },
     "CAPTCHA": {
       "use": [
         "CAPTCHA"
       ],
       "avoid": []
+    },
+    "silence": {
+      "use": [
+        "silence"
+      ],
+      "avoid": [
+        "amukt'ayaña"
+      ]
+    },
+    "reaction": {
+      "use": [
+        "reacción",
+        "reaccionanaka"
+      ],
+      "avoid": [
+        "amuyu",
+        "kutt'ayawi"
+      ]
     }
   }
 }

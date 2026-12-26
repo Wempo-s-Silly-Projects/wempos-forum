@@ -1,43 +1,63 @@
 {
   "aa": {
     "level": "cant-verify",
-    "reason": "Nobody on this project can write or check Afar. Text that had gone out of date is shown in English instead of a guess."
+    "reason": "Nobody here can vouch for Afar, and a sample check still found mistakes. Sign-in, safety, privacy and moderation messages are all in English; the rest needs a native speaker."
   },
   "ab": {
     "level": "cant-verify",
-    "reason": "No reader here is confident in Abkhaz. Safety text we could not vouch for stays in English until a native speaker checks it."
+    "reason": "Nobody here can vouch for Abkhaz, and a sample check still found mistakes. Sign-in, safety, privacy and moderation messages are all in English; the rest needs a native speaker."
   },
   "ak": {
     "level": "cant-verify",
     "reason": "No reader here is confident in Twi. Safety text we could not vouch for stays in English until a native speaker checks it."
   },
+  "an": {
+    "level": "partly",
+    "reason": "Checked twice, but only by a reader who knows Aragonese partly. The meaning was compared with the English; tone and fine grammar still need a native speaker."
+  },
+  "as": {
+    "level": "partly",
+    "reason": "Checked twice, but only by a reader who knows Assamese partly. The meaning was compared with the English; tone and fine grammar still need a native speaker."
+  },
   "av": {
     "level": "cant-verify",
-    "reason": "No reader here is confident in Avar. Safety text we could not vouch for stays in English until a native speaker checks it."
+    "reason": "Nobody here can vouch for Avar, and a sample check still found mistakes. Sign-in, safety, privacy and moderation messages are all in English; the rest needs a native speaker."
   },
   "ay": {
     "level": "cant-verify",
     "reason": "No reader here is confident in Aymara. Safety text we could not vouch for stays in English until a native speaker checks it."
   },
+  "bi": {
+    "level": "partly",
+    "reason": "Checked twice, but only by a reader who knows Bislama partly. The meaning was compared with the English; tone and fine grammar still need a native speaker."
+  },
   "bm": {
     "level": "cant-verify",
     "reason": "No reader here is confident in Bambara. Safety text we could not vouch for stays in English until a native speaker checks it."
   },
+  "br": {
+    "level": "partly",
+    "reason": "Checked twice, but only by a reader who knows Breton partly. The meaning was compared with the English; tone and fine grammar still need a native speaker."
+  },
   "ce": {
     "level": "cant-verify",
-    "reason": "No reader here is confident in Chechen. Safety text we could not vouch for stays in English until a native speaker checks it."
+    "reason": "Nobody here can vouch for Chechen, and a sample check still found mistakes. Sign-in, safety, privacy and moderation messages are all in English; the rest needs a native speaker."
   },
   "ch": {
     "level": "cant-verify",
-    "reason": "No reader here is confident in Chamorro. Safety text we could not vouch for stays in English until a native speaker checks it."
+    "reason": "Nobody here can vouch for Chamorro, and a sample check still found mistakes. Sign-in, safety, privacy and moderation messages are all in English; the rest needs a native speaker."
+  },
+  "co": {
+    "level": "partly",
+    "reason": "Checked twice, but only by a reader who knows Corsican partly. The meaning was compared with the English; tone and fine grammar still need a native speaker."
   },
   "cr": {
     "level": "cant-verify",
-    "reason": "Nobody on this project can write or check Cree. Text that had gone out of date is shown in English instead of a guess."
+    "reason": "Nobody here can vouch for Cree, and a sample check still found mistakes. Sign-in, safety, privacy and moderation messages are all in English; the rest needs a native speaker."
   },
   "cv": {
     "level": "cant-verify",
-    "reason": "No reader here is confident in Chuvash. Safety text we could not vouch for stays in English until a native speaker checks it."
+    "reason": "Nobody here can vouch for Chuvash, and a sample check still found mistakes. Sign-in, safety, privacy and moderation messages are all in English; the rest needs a native speaker."
   },
   "dv": {
     "level": "cant-verify",
@@ -51,8 +71,28 @@
     "level": "cant-verify",
     "reason": "No reader here is confident in Ewe. Safety text we could not vouch for stays in English until a native speaker checks it."
   },
+  "eu": {
+    "level": "partly",
+    "reason": "Checked twice, but only by a reader who knows Basque partly. The meaning was compared with the English; tone and fine grammar still need a native speaker."
+  },
+  "hy": {
+    "level": "partly",
+    "reason": "Checked twice, but only by a reader who knows Armenian partly. The meaning was compared with the English; tone and fine grammar still need a native speaker."
+  },
   "kw": {
     "level": "cant-verify",
     "reason": "No reader here is confident in Cornish. Safety text we could not vouch for stays in English until a native speaker checks it."
+  },
+  "my": {
+    "level": "partly",
+    "reason": "Checked twice, but only by a reader who knows Burmese partly. The meaning was compared with the English; tone and fine grammar still need a native speaker."
+  },
+  "ny": {
+    "level": "partly",
+    "reason": "Checked twice, but only by a reader who knows Chichewa partly. The meaning was compared with the English; tone and fine grammar still need a native speaker."
+  },
+  "sq": {
+    "level": "partly",
+    "reason": "Checked twice, but only by a reader who knows Albanian partly. The meaning was compared with the English; tone and fine grammar still need a native speaker."
   }
 }

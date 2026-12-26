@@ -67,9 +67,11 @@
     },
     "account": {
       "use": [
-        "ᐑᐦᐅᐏᐣ"
+        "account"
       ],
-      "avoid": []
+      "avoid": [
+        "ᐑᐦᐅᐏᐣ"
+      ]
     },
     "post": {
       "use": [

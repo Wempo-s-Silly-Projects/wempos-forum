@@ -22,6 +22,8 @@
     "report": {"use": ["raporto", "raporti"], "avoid": ["denunc"]},
     "block": {"use": ["bloki"], "avoid": []},
     "mute": {"use": ["silentigi"], "avoid": []},
+    "silence": {"use": ["malpermesi afiŝadon"], "avoid": ["silentig"]},
+    "flair": {"use": ["titoleto"], "avoid": ["insigno"]},
     "profile": {"use": ["profilo"], "avoid": []},
     "draft": {"use": ["malneto"], "avoid": []},
     "notification": {"use": ["sciigo"], "avoid": []},

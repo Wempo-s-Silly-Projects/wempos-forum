@@ -1,6 +1,6 @@
 {
   "address": "informal 'ty' throughout",
-  "voice": "plain, friendly Cornish in the Standard Written Form, short sentences, everyday words; technical words kept simple or borrowed where Cornish has no settled term",
+  "voice": "plain, friendly Cornish in the Standard Written Form, short sentences, everyday words; technical words kept simple or borrowed where Cornish has no settled term. Words checked against the Akademi Kernewek dictionary PDF (2020-12).",
   "confidence": "low",
   "terms": {
     "password": {
@@ -132,9 +132,11 @@
     },
     "mute": {
       "use": [
-        "taweshe"
+        "tawesi"
       ],
-      "avoid": []
+      "avoid": [
+        "taweshe"
+      ]
     },
     "profile": {
       "use": [
@@ -190,6 +192,33 @@
         "CAPTCHA"
       ],
       "avoid": []
+    },
+    "appeal": {
+      "use": [
+        "appel",
+        "appelyow"
+      ],
+      "avoid": [
+        "pysadow"
+      ]
+    },
+    "approve": {
+      "use": [
+        "komendya",
+        "komendys"
+      ],
+      "avoid": [
+        "aprevi",
+        "aprevys"
+      ]
+    },
+    "authenticator": {
+      "use": [
+        "app authenticator"
+      ],
+      "avoid": [
+        "app dilysa"
+      ]
     }
   }
 }

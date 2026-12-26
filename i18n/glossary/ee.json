@@ -101,7 +101,7 @@
       "use": [
         "mɔxexe"
       ],
-      "avoid": []
+      "avoid": ["(block)"]
     },
     "report": {
       "use": [
@@ -111,7 +111,7 @@
     },
     "block": {
       "use": [
-        "xe mɔ ɖe ame ŋu"
+        "xe mɔ (block) ɖe ame ŋu"
       ],
       "avoid": []
     },

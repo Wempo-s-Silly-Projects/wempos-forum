@@ -21,7 +21,7 @@
     "ban": {"use": ["ndalim", "i ndaluar"], "avoid": []},
     "report": {"use": ["raportim", "raporto"], "avoid": ["denoncim"]},
     "block": {"use": ["blloko", "bllokim"], "avoid": []},
-    "mute": {"use": ["hesht", "i heshtur"], "avoid": []},
+    "mute": {"use": ["heshto", "i heshtur"], "avoid": []},
     "profile": {"use": ["profil"], "avoid": []},
     "draft": {"use": ["draft"], "avoid": []},
     "notification": {"use": ["njoftim"], "avoid": ["lajmërim"]},

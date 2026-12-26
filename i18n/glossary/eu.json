@@ -79,10 +79,11 @@
     },
     "post": {
       "use": [
-        "bidalketa",
-        "argitalpena"
+        "bidalketa"
       ],
-      "avoid": []
+      "avoid": [
+        "argitalpen"
+      ]
     },
     "reply": {
       "use": [
@@ -92,8 +93,7 @@
     },
     "board": {
       "use": [
-        "taula",
-        "atala"
+        "taula"
       ],
       "avoid": []
     },
@@ -158,10 +158,12 @@
     },
     "bookmark": {
       "use": [
-        "gordetakoak",
-        "laster-marka"
+        "gorde",
+        "gordetakoak"
       ],
-      "avoid": []
+      "avoid": [
+        "laster-marka"
+      ]
     },
     "forum": {
       "use": [
@@ -195,6 +197,28 @@
         "CAPTCHA"
       ],
       "avoid": []
+    },
+    "silence": {
+      "use": [
+        "argitaratzea galarazi"
+      ],
+      "avoid": [
+        "isilaraz"
+      ]
+    },
+    "like": {
+      "use": [
+        "atsegitea"
+      ],
+      "avoid": []
+    },
+    "pin": {
+      "use": [
+        "finkatu"
+      ],
+      "avoid": [
+        "ainguratu"
+      ]
     }
   }
 }
