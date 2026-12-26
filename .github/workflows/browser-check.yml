@@ -22,11 +22,15 @@ permissions:
   contents: read
 
 jobs:
-  # The release train reads this check run by name on the commit it ships.
-  # Keep the name, and add no path filter or `if`: GitHub counts a skipped
-  # job as passed.
-  browser-check:
-    name: Browser check
+  # The specs shared out over five machines, each with a forum of its own
+  # (tests/e2e/parts.ts), so the whole check fits in ten minutes.
+  parts:
+    name: Browser part ${{ matrix.part }}
+    strategy:
+      # One red part shouldn't hide what the others find.
+      fail-fast: false
+      matrix:
+        part: ["1/5", "2/5", "3/5", "4/5", "5/5"]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -43,12 +47,29 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Chromium only: a free-software browser (AGENTS.md "Browsers").
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm e2e
+      - run: pnpm e2e --part "$PART"
+        env:
+          PART: ${{ matrix.part }}
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: browser-check-failures
+          name: browser-check-failures-${{ strategy.job-index }}
           path: .e2e-out/
           # The folder's name starts with a dot, which upload-artifact skips.
           include-hidden-files: true
           retention-days: 7
+
+  # The release train reads this check run by name on the commit it ships.
+  # Keep the name, and add no path filter. `if: always()` has to stay: without
+  # it a red part would skip this job, and GitHub counts a skipped job as passed.
+  browser-check:
+    name: Browser check
+    needs: parts
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part passed
+        env:
+          RESULT: ${{ needs.parts.result }}
+        run: test "$RESULT" = success

@@ -25,6 +25,7 @@
 // the run. Never points at beta or the live site.
 //   pnpm e2e                 every spec
 //   pnpm e2e posts           only specs whose file name contains "posts"
+//   pnpm e2e --part 2/5      the second of five shares (GitHub runs all five at once)
 // Writing a check? Keep one forum running and re-run a spec in seconds:
 //   pnpm e2e --serve me      starts a forum and leaves it up (Ctrl+C stops it)
 //   pnpm e2e --use me posts  runs specs against it
@@ -34,6 +35,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { parseArgs } from "node:util";
 import { readCoverage } from "../tests/e2e/coverage.ts";
+import { partOf } from "../tests/e2e/parts.ts";
 import { ROOT, startForum, type Forum } from "../tests/e2e/server.ts";
 
 const TIME_LIMIT_MS = 9 * 60_000;
@@ -157,10 +159,10 @@ async function serve(name: string): Promise<number> {
 
 async function main(): Promise<number> {
   const started = Date.now();
-  const { values, positionals } = parseArgs({ options: { serve: { type: "string" }, use: { type: "string" } }, allowPositionals: true });
+  const { values, positionals } = parseArgs({ options: { serve: { type: "string" }, use: { type: "string" }, part: { type: "string" } }, allowPositionals: true });
   if (values.serve) return await serve(values.serve);
   const filter = positionals[0] ?? "";
-  const specs = specsFor(filter);
+  const specs = values.part === undefined ? specsFor(filter) : partOf(specsFor(filter), values.part);
   let code: number;
   if (values.use) {
     const env = JSON.parse(readFileSync(join(OUT_DIR, `serve-${values.use}.json`), "utf8")) as ForumEnv;

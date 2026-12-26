@@ -116,7 +116,7 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 - "which U.S. state?" only shows up when you pick the United States now. It
   used to stay on screen for every country.
-- Anything marked hidden really is hidden now, on every page. Some boxes with
+- Boxes that are meant to be hidden stay hidden now, on every page. Some with
   their own layout used to stay on screen.
 - Approving a ban appeal that was already denied doesn't lift the ban anymore.
   It used to say "already decided" and unban them anyway.
@@ -126,6 +126,8 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 - The admin desk stays on the page you're on after you handle a report, a ban
   or a picture. It used to jump back to the overview.
 - The leaderboard has its heading again.
+- Lifting a block tells you it worked. The message used to vanish at once.
+- The ban screen counts down again when a ban has an end.
 - Admins don't see the "block their networks" box on a ban anymore. Only the
   owner can use it, so for admins it always failed.
 - One bad moment at 03:17 UTC counted twice towards the automatic maintenance
