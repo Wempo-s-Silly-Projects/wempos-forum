@@ -156,6 +156,9 @@ export function sqliteToPg(sql: string): PgSql {
     /strftime\(\s*'([^']+)'\s*,\s*([A-Za-z_][\w.]*)\s*,\s*'unixepoch'\s*\)/gi,
     (_all, format: string, column: string) => `to_char(to_timestamp(${column}) AT TIME ZONE 'UTC', '${pgFormat(format)}')`,
   );
+  // SQLite's INDEXED BY is a planner hint only (same rows either way);
+  // Postgres has no hints, so it is dropped.
+  text = text.replace(/\s+INDEXED\s+BY\s+[A-Za-z_]\w*/gi, "");
   text = text.replace(/\binstr\s*\(/gi, "strpos(");
   // SQLite LIKE ignores case (for ASCII); Postgres LIKE does not.
   text = text.replace(/\bLIKE\b/g, "ILIKE").replace(/\blike\b/g, "ILIKE");
