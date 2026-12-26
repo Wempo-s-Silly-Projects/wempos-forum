@@ -150,3 +150,14 @@ export function viewablePostSql(idExpr) {
     `${viewableLevelSql("vp1")} AND (vp1.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts vp2 WHERE vp2.id = vp1.parent_id AND ` +
     `${viewableLevelSql("vp2")})))))`;
 }
+
+/**
+ * A NOT EXISTS clause that drops posts whose author (alias.author_id, or a
+ * bare author_id with no alias) is banned right now. Binds nothing.
+ */
+export function banFilterSql(alias) {
+  const prefix = alias ? alias + "." : "";
+  return "NOT EXISTS (SELECT 1 FROM bans b WHERE b.user_id = " + prefix + "author_id " +
+    "AND b.revoked_at IS NULL AND (b.expires_at IS NULL OR b.expires_at > " +
+    "CAST(strftime('%s','now') AS INTEGER)))";
+}
