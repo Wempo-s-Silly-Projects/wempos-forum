@@ -64,6 +64,12 @@ function totalChanges(db: DatabaseSync): number {
   return Number(row?.n ?? 0);
 }
 
+// D1 allows at most 100 bound parameters per query
+// (https://developers.cloudflare.com/d1/platform/limits/, read 2026-12-26).
+// Plain SQLite allows 32766, which hid "too many SQL variables" errors on
+// long threads from the whole suite.
+const MAX_BOUND_PARAMETERS = 100;
+
 class D1Statement {
   readonly db: DatabaseSync;
   readonly sql: string;
@@ -88,6 +94,9 @@ class D1Statement {
   // sqlite3_changes(), which leaves trigger rows out, and that difference
   // hid the false "your post didn't go up" error from the whole suite.
   execute(): D1TestResult {
+    if (this.params.length > MAX_BOUND_PARAMETERS) {
+      throw new Error("D1_ERROR: too many SQL variables at offset 0: SQLITE_ERROR");
+    }
     const statement = this.db.prepare(this.sql);
     const before = totalChanges(this.db);
     if (statement.columns().length > 0) {

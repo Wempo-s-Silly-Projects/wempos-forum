@@ -1,0 +1,54 @@
+name: Browser check
+
+# Actions people take on the forum (tests/e2e/*.e2e.ts), clicked through
+# in Chromium against a throwaway local copy of the forum on the real local
+# D1 engine (`pnpm e2e`, scripts/e2e.ts). Never touches beta or the live site.
+on:
+  pull_request:
+  push:
+    branches:
+      - development
+      - production
+      # Release commits are pushed here first, so they are checked before
+      # production moves to them.
+      - "release/**"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # The release train reads this check run by name on the commit it ships.
+  # Keep the name, and add no path filter or `if`: GitHub counts a skipped
+  # job as passed.
+  browser-check:
+    name: Browser check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Chromium only: a free-software browser (AGENTS.md "Browsers").
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm e2e
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-check-failures
+          path: .e2e-out/
+          # The folder's name starts with a dot, which upload-artifact skips.
+          include-hidden-files: true
+          retention-days: 7

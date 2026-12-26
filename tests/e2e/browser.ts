@@ -1,0 +1,220 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// Browser side of the check: one Chromium per test file, one context per
+// person, and an oracle that every step runs through. A person is "clean"
+// when no request failed that the step didn't expect (any 5xx, any 4xx on
+// /api/), the page threw nothing, the console logged no error and the
+// forum's own error line (#error-message) is empty. A false "your post
+// didn't go up" after a post that went up fails here even when the test
+// forgot to look for it.
+//
+// Nothing leaves the machine: requests to jsDelivr are answered from the
+// pinned, hash-checked vendor cache (scripts/vendor-fetch.ts) and every
+// other outside request is refused and counted as a problem. Same bytes
+// every run, no network, no live site.
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { chromium, type Browser, type BrowserContext, type Page, type Response } from "playwright";
+import { VENDOR_PINS } from "../../src/client/vendor-cdn.ts";
+import { ROOT } from "./server.ts";
+
+export const BASE_URL = process.env.E2E_BASE_URL ?? "";
+export const ADMIN_URL = process.env.E2E_ADMIN_URL ?? "";
+export const SETUP_SECRET = process.env.E2E_SETUP_SECRET ?? "";
+export const PASSWORD = "correct horse battery staple 42";
+// Each wait is bounded; a step that needs longer is a fault, not a flake.
+export const STEP_MS = 10_000;
+
+const CDN = "https://cdn.jsdelivr.net/npm/";
+const VENDOR_DIR = join(ROOT, "public", "js", "vendor");
+const cdnFiles = new Map<string, string>(
+  (VENDOR_PINS as readonly (readonly string[])[]).map(([file, spec]) => [CDN + spec, join(VENDOR_DIR, file as string)]),
+);
+const TYPES: Record<string, string> = {
+  js: "text/javascript", mjs: "text/javascript", css: "text/css", json: "application/json", wasm: "application/wasm",
+};
+
+let browser: Browser | null = null;
+export async function getBrowser(): Promise<Browser> {
+  browser ??= await chromium.launch();
+  return browser;
+}
+export async function closeBrowser(): Promise<void> {
+  await browser?.close();
+  browser = null;
+}
+
+// Where the world step keeps each person's signed-in browser state.
+export function stateFile(who: string): string {
+  const dir = process.env.E2E_STATE_DIR ?? "";
+  assert.ok(dir, "E2E_STATE_DIR is not set: run the check with `pnpm e2e`");
+  return join(dir, `${who}.json`);
+}
+
+// One write's answer, read before the page could move on.
+export interface Answer { status: number; ok: boolean; text: string; json(): unknown }
+
+export interface Expected { method?: string; path: RegExp; status: number }
+
+export class Person {
+  readonly name: string;
+  readonly context: BrowserContext;
+  readonly page: Page;
+  readonly problems: string[] = [];
+  private allowed: Expected[] = [];
+
+  private constructor(name: string, context: BrowserContext, page: Page) {
+    this.name = name;
+    this.context = context;
+    this.page = page;
+  }
+
+  // Opens a fresh browser profile. With a name from the world step
+  // (owner, member_a, ...), it starts signed in as that person.
+  static async open(name: string, signedInAs?: string): Promise<Person> {
+    assert.ok(BASE_URL, "E2E_BASE_URL is not set: run the check with `pnpm e2e`");
+    const storageState = signedInAs ? stateFile(signedInAs) : undefined;
+    const context = await (await getBrowser()).newContext({ locale: "en-US", timezoneId: "UTC", reducedMotion: "reduce", ...(storageState ? { storageState } : {}) });
+    context.setDefaultTimeout(STEP_MS);
+    const page = await context.newPage();
+    const person = new Person(name, context, page);
+    await context.route(() => true, async (route) => {
+      const url = route.request().url();
+      if (url.startsWith(BASE_URL) || (ADMIN_URL && url.startsWith(ADMIN_URL)) || url.startsWith("data:") || url.startsWith("blob:")) {
+        return route.fallback();
+      }
+      const file = cdnFiles.get(url.split("?")[0] as string);
+      if (file && existsSync(file)) {
+        const ext = file.split(".").pop() ?? "";
+        return route.fulfill({
+          status: 200, body: readFileSync(file),
+          headers: { "content-type": TYPES[ext] ?? "application/octet-stream", "access-control-allow-origin": "*" },
+        });
+      }
+      person.problems.push(`outside request refused: ${url}`);
+      return route.abort("blockedbyclient");
+    });
+    page.on("dialog", (dialog) => { void dialog.accept(); });
+    page.on("pageerror", (error) => person.problems.push(`page error: ${error.message}`));
+    page.on("console", (message) => {
+      if (message.type() !== "error") return;
+      const text = message.text();
+      // The browser logs every failed request too; those are judged by status below.
+      if (/^Failed to load resource/.test(text)) return;
+      person.problems.push(`console error: ${text.slice(0, 300)}`);
+    });
+    page.on("response", (response) => person.judge(response));
+    return person;
+  }
+
+  private judge(response: Response): void {
+    const url = new URL(response.url());
+    const status = response.status();
+    const method = response.request().method();
+    const isApi = url.pathname.startsWith("/api/");
+    if (status < 400 || (!isApi && status < 500)) return;
+    const index = this.allowed.findIndex((rule) =>
+      rule.status === status && rule.path.test(url.pathname) && (!rule.method || rule.method === method));
+    if (index >= 0) {
+      this.allowed.splice(index, 1);
+      return;
+    }
+    this.problems.push(`${method} ${url.pathname} answered ${status}`);
+  }
+
+  // The next matching answer is expected (say a 403 a member must get).
+  allow(rule: Expected): void {
+    this.allowed.push(rule);
+  }
+
+  async goto(path: string): Promise<void> {
+    await this.page.goto(BASE_URL + path, { waitUntil: "domcontentloaded" });
+    await this.settle();
+  }
+
+  // Waits for the network to go quiet (bounded) so judged answers are in.
+  async settle(): Promise<void> {
+    await this.page.waitForLoadState("networkidle", { timeout: STEP_MS }).catch(() => {
+      this.problems.push(`page still busy after ${STEP_MS} ms at ${this.page.url()}`);
+    });
+  }
+
+  // Runs one step and waits for the write it sends; returns that answer.
+  async write(method: string, path: RegExp, step: () => Promise<unknown>): Promise<Answer> {
+    const [response] = await Promise.all([
+      this.page.waitForResponse((r) => r.request().method() === method && path.test(new URL(r.url()).pathname), { timeout: STEP_MS }),
+      step(),
+    ]);
+    // Read the body now: a page that navigates after the write drops it.
+    const text = await response.text().catch(() => "");
+    await this.settle();
+    return { status: response.status(), ok: response.ok(), text, json: () => JSON.parse(text) as unknown };
+  }
+
+  async errorLine(): Promise<string> {
+    return (await this.page.locator("#error-message").textContent().catch(() => ""))?.trim() ?? "";
+  }
+
+  async statusLine(): Promise<string> {
+    return (await this.page.locator("#status-message").textContent().catch(() => ""))?.trim() ?? "";
+  }
+
+  // The oracle. Call after every action.
+  async expectClean(step: string): Promise<void> {
+    const line = await this.errorLine();
+    const problems = [...this.problems, ...(line ? [`error shown to ${this.name}: "${line}"`] : [])];
+    this.problems.length = 0;
+    const leftover = this.allowed.map((rule) => `expected ${rule.method ?? ""} ${rule.path} ${rule.status} never came`);
+    this.allowed = [];
+    assert.deepEqual([...problems, ...leftover], [], `${this.name}, ${step}`);
+  }
+
+  async saveState(who: string): Promise<void> {
+    await this.context.storageState({ path: stateFile(who) });
+  }
+
+  // Screenshot + page text for a failed step, in .e2e-out/ (git-ignored).
+  async snapshot(label: string): Promise<void> {
+    const dir = join(ROOT, ".e2e-out");
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, `${this.name}-${label}`.replace(/[^a-z0-9_-]+/gi, "-"));
+    await this.page.screenshot({ path: `${file}.png`, fullPage: true }).catch(() => undefined);
+    writeFileSync(`${file}.txt`, `${this.page.url()}\n\n${await this.page.locator("body").innerText().catch(() => "")}`);
+    writeFileSync(`${file}.html`, await this.page.content().catch(() => ""));
+  }
+
+  // Runs a test body as this person, saving a snapshot if it fails.
+  async run(label: string, body: () => Promise<void>): Promise<void> {
+    try {
+      await body();
+    } catch (error) {
+      await this.snapshot(label);
+      throw error;
+    } finally {
+      await this.close();
+    }
+  }
+
+  async close(): Promise<void> {
+    await this.context.close();
+  }
+}
