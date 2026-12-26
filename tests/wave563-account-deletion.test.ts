@@ -85,6 +85,9 @@ const SEEDS: Record<string, Seed | null> = {
   chat_link_codes: ({ a, t }) => [`INSERT INTO chat_link_codes (code_hash, state_hash, user_id, expires_at) VALUES (?, ?, ?, ?)`, ["c".repeat(64), "s".repeat(64), a, t + 60]],
   // Sign-up consent record (migration 0107), gone with the account.
   member_facts: ({ a, t }) => [`INSERT OR REPLACE INTO member_facts (user_id, country, region, age_bracket, updated_at) VALUES (?, 'US', 'NY', '16-17', ?)`, [a, t]],
+  // Phone notifications (migration 0133), gone with the account.
+  push_subscriptions: ({ a, t }) => [`INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, label, created_at) VALUES (?, 'https://fcm.googleapis.com/fcm/send/x', 'k', 'a', 'phone', ?)`, [a, t]],
+  push_prefs: ({ a, t }) => [`INSERT INTO push_prefs (user_id, updated_at) VALUES (?, ?)`, [a, t]],
   signup_consents: ({ a, t }) => [`INSERT INTO signup_consents (user_id, country, detected_country, mode, items, notice_version, created_at) VALUES (?, 'KR', 'KR', 'itemized', 'terms,privacy,overseas', '2026-12-17', ?)`, [a, t]],
   // Optional recovery email (migration 0128), gone with the account.
   kid_tokens: ({ a, t }) => [`INSERT INTO kid_tokens (token_hash, purpose, user_id, created_at, expires_at) VALUES (?, 'parent', ?, ?, ?)`, ["k".repeat(64), a, t, t + 60]],

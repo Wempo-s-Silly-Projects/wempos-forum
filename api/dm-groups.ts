@@ -36,6 +36,7 @@ import { bodyCapFor, jsonBytesFor, publicRole } from "./core/roles.ts";
 import { applyWordFilter } from "./filter.ts";
 import { filterWords } from "./filterstore.ts";
 import { scheduleAiMentionReplies } from "./ai/mention-replies.ts";
+import { scheduleDmPush } from "./push.ts";
 import { DM_MAX_BODY_CHARS, dmMessageShape, isoTime } from "./chat.ts";
 import {
   DM_GROUP_LIST_LIMIT, DM_GROUP_MAX_MEMBERS, DM_GROUP_NAME_MAX_CHARS, DM_IMAGE_TOKEN_PATTERN,
@@ -319,6 +320,7 @@ async function handleGroupSendRoute(request: Request, env: Env, url: URL, path: 
   void scheduleAiMentionReplies(env, request, {
     kind: "group_dm", id: Number(inserted?.meta?.last_row_id), body: message,
   });
+  void scheduleDmPush(env, request, { senderId: Number(viewerId), senderUsername: session.user.username, groupId: Number(group.id), body: message });
   return json({
     message: {
       id: Number(inserted?.meta?.last_row_id),
