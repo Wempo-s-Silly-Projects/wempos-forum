@@ -127,6 +127,19 @@ test("timers: an admin's timer locks and unlocks, unless something changed", asy
   assert.equal(run("SELECT key FROM site_settings WHERE key = 'topic_timer.1.close'").length, 0);
 });
 
+test("timers: when more are due than one run takes, the oldest go first", async () => {
+  const { env, post, switchOn, run, admin } = await forum();
+  switchOn("topic-timers");
+  const now = Math.floor(Date.now() / 1000);
+  for (let id = 9; id <= 24; id += 1) {
+    post(id, ANN);
+    await admin(`admin/post-timers?post=${id}&kind=close`, "PUT", { at: now + (id === 9 ? 400 : 500) });
+  }
+  assert.equal(await runDueTimers(env, now + 501), 15);
+  assert.equal(run("SELECT 1 FROM thread_locks WHERE post_id = 9").length, 1);
+  assert.equal(await runDueTimers(env, now + 501), 1);
+});
+
 test("assigning: only to staff, only up to the limit, and members never see it", async () => {
   const { post, switchOn, setting, run, ann, admin, owner } = await forum();
   switchOn("discourse-assign");

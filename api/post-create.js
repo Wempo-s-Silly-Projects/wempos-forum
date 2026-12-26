@@ -171,6 +171,15 @@ async function createPost(request, env, ctx) {
 
 // ---- a new reply ------------------------------------------------------------------
 
+// Only a real ban is called one. Anything else, a block say, reads like a post
+// that isn't there, as on the post's own page.
+async function refuseReply(env, targetId) {
+  const banned = await db(env).prepare(
+    `SELECT 1 FROM posts t LEFT JOIN posts p ON p.id = t.parent_id WHERE t.id = ? AND (${ACTIVE_BAN_SQL("t.author_id")} OR ${ACTIVE_BAN_SQL("p.author_id")})`,
+  ).bind(targetId).first();
+  return banned ? fail(400, "replies_closed_banned") : fail(404, "post_not_found");
+}
+
 /** { target, rootId, board }: what is being answered, and the post it all hangs under. */
 async function findTarget(env, user, targetId) {
   const target = await db(env).prepare(
@@ -182,7 +191,7 @@ async function findTarget(env, user, targetId) {
     throw new HttpError(400, "replies go on a public post, not on another reply.");
   }
   if (nested && target.grandparent_id !== null) fail(400, "replies_one_level");
-  if (!(await canViewPost(env, target, user))) fail(400, "replies_closed_banned");
+  if (!(await canViewPost(env, target, user))) await refuseReply(env, targetId);
   return nested
     ? { target, rootId: Number(target.parent_id), board: target.parent_board || GENERAL_BOARD }
     : { target, rootId: targetId, board: target.board || GENERAL_BOARD };
