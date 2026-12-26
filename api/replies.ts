@@ -236,7 +236,7 @@ export async function handleReplyCreateRoute(request: Request, env: Env, url: UR
     // succeeds. The row id is always the new reply, not its bump target.
     if (hasAttachments) {
       await persistStagedPostAttachments(db, replyId, session.user.id, files, gifEntries, {
-        bumpTargetId,
+        bumpTargetId, env,
       });
     } else {
       await insertAttachments(db, replyId, session.user.id, files, gifEntries);

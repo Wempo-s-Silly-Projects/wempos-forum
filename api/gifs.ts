@@ -25,7 +25,7 @@
 // via the per-hash UNIQUE index, a duplicate of already-approved bytes
 // returns the EXISTING gif instead of new storage). Posts attach approved
 // gifs by reference — no byte copies; use_count tracks popularity.
-import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
+import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertCanPublish, assertNotBanned, readSession, requireStaff, requireUser } from "./core/auth.ts";
 import { assertNotKidAccount } from "./core/kid-limits.ts";
 import { isAdminOrOwner } from "./core/roles.ts";
@@ -33,8 +33,9 @@ import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, isMultipartRequest, json, rateLimit, readLimitedBody } from "./core/http.ts";
 import { wroteRow } from "./core/write-result.ts";
 import {
-  blobToUint8Array, createAvatarVersion, imageDimensionsStatement, imageResponse, inspectImageUpload, sniffImageMime,
+  createAvatarVersion, imageDimensionsStatement, imageResponse, inspectImageUpload, sniffImageMime,
 } from "./core/images.ts";
+import { d1GifBytes, gifBytes, gifStoreStatements } from "./gif-media.ts";
 
 export const GIF_FIELD = "gifIds";
 
@@ -42,7 +43,6 @@ export const MAX_GIF_BYTES = 10 * 1024 * 1024;
 const GIFS_LIST_LIMIT = 100;
 export const GIF_ID_ROUTE = /^\/api\/gifs\/([0-9a-f-]{36})$/;
 const GIF_ADMIN_ROUTE = /^\/api\/admin\/gifs\/([0-9a-f-]{36})\/(approve|reject)$/;
-const GIF_CHUNK_BYTES = 2_000_000 - 100_000;
 
 export async function handleGifRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
   const serving = await handleGifServingRoute(request, env, path, method);
@@ -70,7 +70,7 @@ export async function handleGifServingRoute(request: Request, env: Env, path: st
   if (!row) throw new HttpError(404, "couldn't find that GIF.");
 
   if (row.status === "approved") {
-    const bytes = await assembledGifBytes(forumDb(env), row.id);
+    const bytes = await gifBytes(env, row.id);
     if (!bytes) throw new HttpError(404, "couldn't find that GIF.");
     // Egress re-verification: bytes must still sniff as the claimed image
     // type (mismatch fails safe to the shared 404) + the defensive headers.
@@ -83,7 +83,7 @@ export async function handleGifServingRoute(request: Request, env: Env, path: st
     const viewer = session && session.user;
     const isStaff = viewer && (viewer.role === "owner" || viewer.role === "admin");
     if (viewer && (viewer.id === Number(row.uploader_id) || isStaff)) {
-      const bytes = await assembledGifBytes(forumDb(env), row.id);
+      const bytes = await gifBytes(env, row.id);
       if (bytes) {
         const response = imageResponse(bytes, row.mime, "private, max-age=300");
         if (response) return response;
@@ -148,7 +148,7 @@ export async function handleGifUploadRoute(request: Request, env: Env, path: str
     "AND NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = gifs.hash) LIMIT 1",
   ).bind(hash).first();
   if (existing) {
-    const storedBytes = await assembledGifBytes(db, existing.id);
+    const storedBytes = await gifBytes(env, existing.id);
     if (storedBytes && bytesEqual(storedBytes, bytes)) {
       return json({ id: existing.id, reuse: true });
     }
@@ -156,10 +156,12 @@ export async function handleGifUploadRoute(request: Request, env: Env, path: str
     // Migration 0027 historically left approved metadata rows without bytes.
     // The upload's SHA-256 matches this approved row, so these exact bytes are
     // safe to use to restore its canonical chunk set instead of deduping into
-    // another unusable reference. Replace any partial set atomically.
+    // another unusable reference. Replace any partial set atomically; the
+    // R2 copy and its ledger row are refreshed (or dropped) in the same batch.
+    const replacement = await gifStoreStatements(env, db, existing.id, bytes, hash, true);
     const restore = [
       db.prepare("DELETE FROM gif_chunks WHERE gif_id = ?").bind(existing.id),
-      ...gifChunkInsertStatements(db, existing.id, bytes),
+      ...replacement.statements,
     ];
     await db.batch(restore);
     return json({ id: existing.id, reuse: true, restored: true });
@@ -169,13 +171,14 @@ export async function handleGifUploadRoute(request: Request, env: Env, path: str
   // Admins and the owner skip the review queue: their upload lands approved,
   // unless an admin revoked these exact bytes earlier (that stays a desk call).
   const autoApprove = isAdminOrOwner(session.user.role);
+  const stored = await gifStoreStatements(env, db, id, bytes, hash, false);
   const statements = [
     db.prepare(
       "INSERT INTO gifs (id, hash, uploader_id, mime, status, version, created_at) " +
       "SELECT ?, ?, ?, ?, CASE WHEN ? = 1 AND NOT EXISTS (" +
       "SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = ?) THEN 'approved' ELSE 'pending' END, ?, ?",
     ).bind(id, hash, session.user.id, mime, autoApprove ? 1 : 0, hash, createAvatarVersion(), now),
-    ...gifChunkInsertStatements(db, id, bytes),
+    ...stored.statements,
   ];
   const dimensions = imageDimensionsStatement(db, hash, inspected);
   if (dimensions) statements.push(dimensions);
@@ -210,17 +213,6 @@ function approvedGifByHash(db: ForumDb, hash: string): Promise<Record<string, un
   ).bind(hash).first();
 }
 
-function gifChunkInsertStatements(db: ForumDb, id: unknown, bytes: Uint8Array): ForumStatement[] {
-  const statements: ForumStatement[] = [];
-  for (let seq = 0, offset = 0; offset < bytes.length; seq += 1, offset += GIF_CHUNK_BYTES) {
-    statements.push(
-      db.prepare("INSERT INTO gif_chunks (gif_id, seq, data) VALUES (?, ?, ?)")
-        .bind(id, seq, bytes.subarray(offset, offset + GIF_CHUNK_BYTES)),
-    );
-  }
-  return statements;
-}
-
 function bytesEqual(left: Uint8Array, right: Uint8Array): boolean {
   if (left.length !== right.length) return false;
   for (let index = 0; index < left.length; index += 1) {
@@ -251,23 +243,12 @@ export async function handleGifListRoute(request: Request, env: Env, path: strin
   });
 }
 
-// Concatenates a GIF's chunks in seq order — null when the set is empty
-// (callers turn that into the shared 404, fail-safe). Used by the serve route
-// AND by attachments.mjs's content-addressed resolve (marketplace canonical).
-export async function assembledGifBytes(db: ForumDb, gifId: unknown): Promise<Uint8Array | null> {
-  const result = await db.prepare(
-    "SELECT data FROM gif_chunks WHERE gif_id = ? ORDER BY seq",
-  ).bind(gifId).all();
-  const chunks = (result.results || []).map((row) => blobToUint8Array(row.data));
-  if (chunks.length === 0) return null;
-  const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.length;
-  }
-  return bytes;
+// A GIF's D1 chunk bytes in seq order (hex read), null when the set is
+// empty or only the R2 marker (callers turn that into the shared 404). Kept
+// for attachments.ts's content-addressed resolve; it never reads R2, so that
+// caller should move to gifBytes(env, id) from ./gif-media.ts.
+export function assembledGifBytes(db: ForumDb, gifId: unknown): Promise<Uint8Array | null> {
+  return d1GifBytes(db, gifId);
 }
 
 // mod desk for the library: mirrors the attachments queue.

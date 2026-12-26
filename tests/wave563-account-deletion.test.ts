@@ -48,6 +48,8 @@ const SEEDS: Record<string, Seed | null> = {
   profile_reports: ({ a, b, t }) => [`INSERT INTO profile_reports (profile_user_id, reporter_id, reason, created_at) VALUES (?, ?, 'r', ?), (?, ?, 'r', ?)`, [a, b, t, b, a, t]],
   revoked_attachment_hashes: ({ a, t }) => [`INSERT INTO revoked_attachment_hashes (hash, revoked_at, revoked_by) VALUES ('h1', ?, ?)`, [t, a]],
   gifs: ({ a, t }) => [`INSERT INTO gifs (id, hash, uploader_id, mime, version, created_at) VALUES ('g1', 'h', ?, 'image/gif', 'v', ?)`, [a, t]],
+  // Avatar bytes in R2 (0145): the ledger row goes with the account and its key is queued for deletion.
+  r2_avatar_objects: ({ a, t }) => [`INSERT INTO r2_avatar_objects (user_id, version, size, sha256, stored_at) VALUES (?, 'v1', 1, ?, ?)`, [a, "a".repeat(64), t]],
   presence: ({ a, t }) => [`INSERT INTO presence (user_id, last_seen) VALUES (?, ?)`, [a, t]],
   chat_messages: ({ a, t }) => [`INSERT INTO chat_messages (user_id, body, created_at) VALUES (?, 'hi', ?)`, [a, t]],
   dm_threads: ({ a, b, t }) => [`INSERT INTO dm_threads (id, user_a, user_b, created_at) VALUES (1, ?, ?, ?)`, [Math.min(a, b), Math.max(a, b), t]],
