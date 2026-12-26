@@ -32,11 +32,10 @@ Keep these files when you strip a gag:
 | File | Role |
 |---|---|
 | `api/saturday-fools.js` | Env mode, owner switch, shell meta, `/api/admin/saturday-fools` |
-| `constants.ts` (`SATURDAY_FOOLS_*`) | Modes, default, settings key |
-| `worker.ts` (`saturday-fools` meta) | Stamps the meta into the shell |
+| `api/core/page-shell.js` (`saturday-fools` meta) | Stamps the meta into the shell |
 | `public/js/fun/index.js` | Meta on + local Saturday → import |
 | `public/js/fun/fools.js` | The gag list (can be empty), dated pick, midnight auto-off, reduced motion, banner |
-| `public/js/desk/saturday-fools.js` | Owner-only desk switch |
+| `public/js/desk/look.js` | Owner-only desk switch |
 | `public/styles.css` (`.fools-banner`) | Banner styles |
 | `fools.banner`, `desk.fools.*`, `admin.msg.foolsSaved` | Framework strings |
 | `tests/fun.test.js` | Framework tests (they run with zero gags) |
