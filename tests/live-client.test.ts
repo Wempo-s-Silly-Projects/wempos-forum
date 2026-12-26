@@ -22,7 +22,7 @@
 // connects, how it comes back, and when the pollers may rest.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createLive, earliestTimer, HIDDEN_CLOSE_MS, SETTLE_MS, SILENCE_MS, missingReplies } from "#client/live.js";
+import { createLive, HIDDEN_CLOSE_MS, SETTLE_MS, SILENCE_MS, missingReplies, soonestTimer } from "#client/live.js";
 import type { LiveSocket } from "#client/live.js";
 
 class Socket implements LiveSocket {
@@ -43,13 +43,12 @@ function tab({ enabled = true, random = 1 } = {}) {
   let serial = 0;
   const page = { hidden: false };
   const sockets: Socket[] = [];
-  const env: Parameters<typeof createLive>[0] = {
+  const live = createLive({
     enabled, open: () => { const socket = new Socket(); sockets.push(socket); return socket; },
     hidden: () => page.hidden, now: () => clock, random: () => random,
     setTimeout: (run, ms) => { serial += 1; timers.push({ at: clock + ms, id: serial, run }); return serial; },
     clearTimeout: (id) => { timers = timers.filter((timer) => timer.id !== id); },
-  };
-  const live = createLive(env);
+  });
   const advance = (ms: number) => {
     const end = clock + ms;
     for (;;) {
@@ -62,25 +61,8 @@ function tab({ enabled = true, random = 1 } = {}) {
     clock = end;
   };
   const show = (visible: boolean) => { page.hidden = !visible; live.visibilityChanged(); };
-  return { live, sockets, advance, show, env, last: () => sockets.at(-1) as Socket };
+  return { live, sockets, advance, show, last: () => sockets.at(-1) as Socket };
 }
-
-test("a reply that comes in while a spread-out catch-up waits is shown at its own, earlier time", () => {
-  const { env, advance } = tab();
-  let runs = 0;
-  const within = earliestTimer(() => { runs += 1; }, env);
-  within(5_000); // the hello said something may have been missed
-  advance(1_000);
-  within(20); // a reply
-  within(3_000); // later news doesn't push it back
-  advance(20);
-  assert.equal(runs, 1);
-  advance(10_000);
-  assert.equal(runs, 1, "one read covers both");
-  within(50);
-  advance(50);
-  assert.equal(runs, 2);
-});
 
 test("connected only once the hub has said hello, and what it brought is passed on", () => {
   const { live, last } = tab();
@@ -218,4 +200,20 @@ test("only replies that aren't on screen are added, and older ones stay behind t
   assert.deepEqual(missingReplies(fresh, [5, 8], true).map((r) => r.id), [9]);
   assert.deepEqual(missingReplies(fresh, [5, 8], false).map((r) => r.id), [3, 9]);
   assert.deepEqual(missingReplies(fresh, [], true).map((r) => r.id), [3, 5, 8, 9]);
+});
+
+test("a reply doesn't wait behind the slow catch-up read, and nothing runs twice", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  let runs = 0;
+  const soon = soonestTimer(() => { runs += 1; });
+  soon(5_000);
+  soon(40);
+  soon(3_000);
+  t.mock.timers.tick(40);
+  assert.equal(runs, 1);
+  t.mock.timers.tick(10_000);
+  assert.equal(runs, 1);
+  soon(10);
+  t.mock.timers.tick(10);
+  assert.equal(runs, 2);
 });

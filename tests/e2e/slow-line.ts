@@ -89,7 +89,8 @@ function fromForum(target: URL, request: http2.Http2ServerRequest, whole: boolea
     .filter(([name]) => !name.startsWith(":") && !HOP_HEADERS.has(name) && !(whole && CONDITIONAL.has(name))));
   return new Promise((resolve, reject) => {
     const upstream = http.request({
-      host: target.hostname, port: target.port, method: request.method, path: request.url,
+      // Node can't look up *.localhost names; the forum is always on this machine.
+      host: "127.0.0.1", port: target.port, method: request.method, path: request.url,
       // The forum checks a write's Origin against its own address, not this front's.
       headers: { ...headers, host: target.host, "accept-encoding": "identity", ...(headers.origin ? { origin: target.origin } : {}) },
     }, (reply) => {

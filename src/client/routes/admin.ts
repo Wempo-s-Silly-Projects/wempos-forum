@@ -590,7 +590,7 @@ async function submitReportResolution(form: HTMLFormElement): Promise<void> {
     method: "POST",
     body: { action: form.dataset.action },
   });
-  await state.renderRoute?.({ name: "admin" });
+  await state.renderRoute?.(state.activeRoute);
   setMessage(t("admin.msg.reportUpdated"));
 }
 
@@ -623,7 +623,7 @@ async function submitBanForm(form: HTMLFormElement, text: FieldText): Promise<vo
     method: "POST",
     body,
   });
-  await state.renderRoute?.({ name: "admin" });
+  await state.renderRoute?.(state.activeRoute);
   setMessage(hours > 0
     ? t("admin.msg.bannedTimed")
     : t("admin.msg.banned"));
@@ -634,7 +634,7 @@ async function submitUnbanForm(form: HTMLFormElement, text: FieldText): Promise<
     method: "DELETE",
     body: { reason: text("reason") },
   });
-  await state.renderRoute?.({ name: "admin" });
+  await state.renderRoute?.(state.activeRoute);
   setMessage(t("admin.msg.unbanned"));
 }
 
@@ -681,7 +681,7 @@ async function submitAvatarModeration(form: HTMLFormElement, action: string): Pr
     // queue showed; a 409 means the member replaced it — rerender re-fetches.
     body: form.dataset.pendingVersion ? { pendingVersion: form.dataset.pendingVersion } : {},
   });
-  await state.renderRoute?.({ name: "admin" });
+  await state.renderRoute?.(state.activeRoute);
   setMessage(action === "approve" ? t("admin.msg.avatarApproved") : t("admin.msg.avatarRejected"));
 }
 
@@ -692,7 +692,7 @@ async function submitAttachmentModeration(form: HTMLFormElement, action: string)
   await api("/api/admin/attachments/" + form.dataset.attachmentId + "/" + action, {
     method: "POST",
   });
-  await state.renderRoute?.({ name: "admin" });
+  await state.renderRoute?.(state.activeRoute);
   setMessage(action === "approve" ? t("admin.msg.imageApproved") : t("admin.msg.imageRejected"));
 }
 export const FORM_HANDLERS = {

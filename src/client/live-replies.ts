@@ -25,7 +25,7 @@
 import { api } from "./api.ts";
 import { element, mainContent } from "./dom.ts";
 import { tn } from "./i18n.ts";
-import { earliestTimer, missingReplies, onLive, watchPost } from "./live.ts";
+import { missingReplies, onLive, soonestTimer, watchPost } from "./live.ts";
 import type { LiveReply } from "./live.ts";
 import { createSubRepliesButton, createSubReplyContainer } from "./render.ts";
 import type { RenderPost } from "./render.ts";
@@ -58,6 +58,8 @@ let waiting = new Map<number, LiveReply>();
 let readAgain = false;
 let busy = false;
 let retries = 0;
+// After a failed read, nothing reads again before this.
+let pausedUntil = 0;
 
 const isOpen = (page: OpenThread | null): page is OpenThread => page !== null && page.version === state.renderVersion;
 const cardIn = (main: HTMLElement, id: number): HTMLElement | null => main.querySelector<HTMLElement>(`article[data-post-id="${id}"]`);
@@ -179,7 +181,6 @@ async function run(): Promise<void> {
   const everything = readAgain;
   waiting = new Map();
   readAgain = false;
-  let nextIn = 0;
   try {
     await catchUp(page, news, everything);
     retries = 0;
@@ -189,21 +190,17 @@ async function run(): Promise<void> {
       retries += 1;
       for (const reply of news) waiting.set(reply.id, reply);
       readAgain ||= everything;
-      nextIn = RETRY_MS * retries;
+      pausedUntil = Date.now() + RETRY_MS * retries;
     }
   } finally {
     busy = false;
-    soon(nextIn);
+    soon(0);
   }
 }
 
-const runWithin = earliestTimer(() => void run(), {
-  now: () => Date.now(),
-  setTimeout: (handler, ms) => setTimeout(handler, ms),
-  clearTimeout: (id) => clearTimeout(id as number),
-});
+const schedule = soonestTimer(() => void run());
 function soon(delayMs: number): void {
-  if (waiting.size > 0 || readAgain) runWithin(delayMs);
+  if (waiting.size > 0 || readAgain) schedule(Math.max(delayMs, pausedUntil - Date.now()));
 }
 
 onLive("reply", (reply) => {
@@ -223,6 +220,7 @@ export function startLiveReplies(page: LiveThread): void {
   thread = { ...page, version: state.renderVersion };
   readAgain = false;
   retries = 0;
+  pausedUntil = 0;
   watchPost(page.postId);
   soon(0);
 }

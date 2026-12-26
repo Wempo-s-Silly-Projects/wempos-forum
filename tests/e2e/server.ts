@@ -43,6 +43,8 @@ export interface Forum {
   // The admin panel's own host (api/admin-host.ts): same server, another
   // origin, so the sign-in handoff runs like on the real site.
   readonly adminUrl: string;
+  // For Node: not every system resolves *.localhost, only browsers always do.
+  readonly loopbackUrl: string;
   readonly setupSecret: string;
   readonly persistDir: string;
   readonly configPath: string;
@@ -111,14 +113,20 @@ export async function startForum({ commit = "", seed }: ForumOptions = {}): Prom
 
   const port = await freePort();
   const inspector = await freePort();
+  // Two hosts of one site, like wempos-forum.com and admin.wempos-forum.com:
+  // the admin sign-in handoff refuses a trip between unrelated sites.
+  // Chromium sends every *.localhost name to this machine by itself.
+  const baseUrl = `http://forum.localhost:${port}`;
+  const adminUrl = `http://admin.forum.localhost:${port}`;
+  const loopbackUrl = `http://127.0.0.1:${port}`;
   const setupSecret = randomBytes(32).toString("hex");
   const vars: Record<string, string> = {
     PASSWORD_PEPPER: randomBytes(32).toString("hex"),
     SETUP_SECRET: setupSecret,
     RELAY_TOKEN: randomBytes(32).toString("hex"),
     CAPTCHA: "off",
-    SITE_ORIGIN: `http://127.0.0.1:${port}`,
-    ADMIN_ORIGIN: `http://localhost:${port}`,
+    SITE_ORIGIN: baseUrl,
+    ADMIN_ORIGIN: adminUrl,
     ...(commit ? { COMMIT_SHA: commit } : {}),
   };
   const varArgs = Object.entries(vars).flatMap(([key, value]) => ["--var", `${key}:${value}`]);
@@ -132,7 +140,6 @@ export async function startForum({ commit = "", seed }: ForumOptions = {}): Prom
   const keep = (chunk: Buffer) => { output = (output + chunk.toString()).slice(-20_000); };
   child.stdout?.on("data", keep);
   child.stderr?.on("data", keep);
-  const baseUrl = `http://127.0.0.1:${port}`;
   const stop = async () => {
     if (child.exitCode === null && child.pid) {
       try { process.kill(-child.pid, "SIGTERM"); } catch { /* already gone */ }
@@ -142,10 +149,10 @@ export async function startForum({ commit = "", seed }: ForumOptions = {}): Prom
     rmSync(persistDir, { recursive: true, force: true });
   };
   try {
-    await waitUntilUp(baseUrl, child, () => output);
+    await waitUntilUp(loopbackUrl, child, () => output);
   } catch (error) {
     await stop();
     throw error;
   }
-  return { baseUrl, adminUrl: `http://localhost:${port}`, setupSecret, persistDir, configPath, stop };
+  return { baseUrl, adminUrl, loopbackUrl, setupSecret, persistDir, configPath, stop };
 }

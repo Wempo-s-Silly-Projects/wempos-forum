@@ -195,7 +195,9 @@ before(async () => {
   await a.close();
   await b.close();
   await closeBrowser();
-  liveCommit = String((await (await fetch(BASE_URL + "/api/version")).json<{ commit?: unknown }>()).commit);
+  // By address: Node can't look up *.localhost names.
+  const version = `http://127.0.0.1:${new URL(BASE_URL).port}/api/version`;
+  liveCommit = String((await (await fetch(version)).json<{ commit?: unknown }>()).commit);
   assert.match(liveCommit, /^[0-9a-f]{7,}$/, "the forum must be stamped like a deploy");
   line = await startSlowLine(BASE_URL);
   tunnel = await startLineTunnel(line.port);

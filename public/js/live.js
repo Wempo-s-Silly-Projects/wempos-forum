@@ -76,22 +76,6 @@ function parse(data         )                                 {
   }
 }
 
-// One timer for "do this within so long": asked again while it waits, it keeps
-// the earlier moment. A catch-up spread over seconds never holds back a reply
-// that comes in meanwhile.
-export function earliestTimer(run            , env                                                      )                            {
-  let waiting                                                        = null;
-  return (delayMs) => {
-    const due = env.now() + delayMs;
-    if (waiting && waiting.due <= due) return;
-    if (waiting) env.clearTimeout(waiting.id);
-    waiting = { due, id: env.setTimeout(() => {
-      waiting = null;
-      run();
-    }, delayMs) };
-  };
-}
-
                        
                                                                                  
                        
@@ -312,4 +296,23 @@ export const followLive = (user                                              , r
 export function missingReplies                                    (fresh              , shown                   , hasOlder         )      {
   const oldest = shown.length > 0 && hasOlder ? Math.min(...shown) : 0;
   return fresh.filter((reply) => Number(reply.id) > oldest && !shown.includes(Number(reply.id)));
+}
+
+// One timer for many askers: whoever wants it soonest wins. A reply must not
+// wait behind the slow catch-up read that a fresh connection starts.
+export function soonestTimer(run            )                            {
+  let timer                                       = null;
+  let due = 0;
+  return (delayMs) => {
+    const at = Date.now() + delayMs;
+    if (timer !== null) {
+      if (at >= due) return;
+      clearTimeout(timer);
+    }
+    due = at;
+    timer = setTimeout(() => {
+      timer = null;
+      run();
+    }, delayMs);
+  };
 }

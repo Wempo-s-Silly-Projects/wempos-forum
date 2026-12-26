@@ -92,7 +92,7 @@ function forumDatabase(persistDir: string): DatabaseSync {
 async function openTab(forum: Forum, member: Member): Promise<Tab> {
   // Node's WebSocket takes headers; the DOM type doesn't know.
   const Socket = WebSocket as unknown as new (url: string, init: { headers: Record<string, string> }) => WebSocket;
-  const socket = new Socket(forum.baseUrl.replace("http", "ws") + "/api/live", { headers: { Cookie: member.cookie, Origin: forum.baseUrl } });
+  const socket = new Socket(forum.loopbackUrl.replace("http", "ws") + "/api/live", { headers: { Cookie: member.cookie, Origin: forum.loopbackUrl } });
   const tab: Tab = { member, frames: [], closed: false, socket };
   return await new Promise((resolve, reject) => {
     socket.addEventListener("message", (event) => {
@@ -130,9 +130,9 @@ async function soak(): Promise<void> {
 
     const delays: number[] = [];
     for (let i = 0; i < REPLIES; i += 1) {
-      const answer = await fetch(`${forum.baseUrl}/api/posts/${POST_ID}/replies`, {
+      const answer = await fetch(`${forum.loopbackUrl}/api/posts/${POST_ID}/replies`, {
         method: "POST", body: JSON.stringify({ body: "soak reply " + i }),
-        headers: { "Content-Type": "application/json", Cookie: author.cookie, Origin: forum.baseUrl, "X-CSRF-Token": author.csrf },
+        headers: { "Content-Type": "application/json", Cookie: author.cookie, Origin: forum.loopbackUrl, "X-CSRF-Token": author.csrf },
       });
       const savedAt = Date.now();
       assert.equal(answer.status, 201, await answer.clone().text());
