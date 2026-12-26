@@ -205,7 +205,7 @@ export function latestRepliesForRootSql(showAll: boolean, viewer: Viewer = null)
     " ORDER BY r.created_at DESC, r.id DESC LIMIT 3";
 }
 
-// Feed-card reply counts from the stored tallies (migration 0135), with
+// Feed-card reply counts from the stored tallies (migration 0151), with
 // replyCountsSql's exact rule (free-plan cost work, 2026-12-26). The rule:
 // a level-1 reply counts when public and its author is neither actively
 // banned nor in a block pair with the viewer (and the root's author is not

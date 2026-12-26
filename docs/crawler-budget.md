@@ -13,7 +13,7 @@ lost the forum too.
 
 code: `api/core/crawler-budget.ts`, wired in `worker.ts` (`withCrawlerBudget`
 wraps every request), the crawler copies in `api/core/edge-cache.ts`, table
-`crawler_budget` (migration 0136), setting `crawler_share_percent`, tests in
+`crawler_budget` (migration 0152), setting `crawler_share_percent`, tests in
 `tests/crawler-budget.test.ts`.
 
 ## who counts as what

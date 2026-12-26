@@ -1,4 +1,4 @@
--- 0136_crawler_budget.sql: the daily crawler budget (api/core/crawler-budget.ts).
+-- 0152_crawler_budget.sql: the daily crawler budget (api/core/crawler-budget.ts).
 -- One row per UTC day: how many Worker requests and D1 rows read went to
 -- crawlers and AI agents (no signed-in session, and a robot user agent or an
 -- agent surface like /feed.xml, /sitemap.xml, /mcp or a markdown page), and

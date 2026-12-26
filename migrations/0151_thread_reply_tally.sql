@@ -1,4 +1,4 @@
--- 0135: stored reply tallies for the feed cards' reply counts (free-plan
+-- 0151: stored reply tallies for the feed cards' reply counts (free-plan
 -- cost work, 2026-12-26).
 --
 -- A feed card's replyCount used to be counted live from every reply of the

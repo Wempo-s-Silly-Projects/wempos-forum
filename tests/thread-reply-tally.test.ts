@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Free-plan cost work (2026-12-26): reply counts now come from the
-// thread_reply_tally / thread_reply_totals tables (migration 0135) that
+// thread_reply_tally / thread_reply_totals tables (migration 0151) that
 // triggers keep up to date, instead of recounting every reply per page.
 // This test hammers the triggers with random writes (new replies, deletes,
 // hide/unhide, moves, author changes, bans, blocks) and checks after every

@@ -151,7 +151,7 @@ export type MarkdownTarget = { kind: "home" } | { kind: "board"; board: string }
 // Cost work (2026-12): left alone, SQLite picked idx_posts_feed, computed
 // both reply counts for EVERY public root and sorted them all (~5,000 rows
 // read per feed). INDEXED BY pins the (parent_id, visibility[, board],
-// last_activity_at DESC, id DESC) index from migration 0134: SQLite walks
+// last_activity_at DESC, id DESC) index from migration 0150: SQLite walks
 // it in feed order, filters as it goes, stops at LIMIT, and computes the
 // correlated reply counts only for the rows it returns. Same WHERE, same
 // ORDER BY, same binds ([board,] limit), so the same rows in the same order.
