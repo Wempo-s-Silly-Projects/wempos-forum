@@ -76,6 +76,22 @@ function parse(data         )                                 {
   }
 }
 
+// One timer for "do this within so long": asked again while it waits, it keeps
+// the earlier moment. A catch-up spread over seconds never holds back a reply
+// that comes in meanwhile.
+export function earliestTimer(run            , env                                                      )                            {
+  let waiting                                                        = null;
+  return (delayMs) => {
+    const due = env.now() + delayMs;
+    if (waiting && waiting.due <= due) return;
+    if (waiting) env.clearTimeout(waiting.id);
+    waiting = { due, id: env.setTimeout(() => {
+      waiting = null;
+      run();
+    }, delayMs) };
+  };
+}
+
                        
                                                                                  
                        
