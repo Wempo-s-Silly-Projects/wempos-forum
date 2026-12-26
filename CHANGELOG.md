@@ -24,6 +24,10 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   sign-ups only) and **close the forum to the UK** (`uk_block_enabled`, with a
   dated log of every change). What they do and don't do is in
   [docs/site-settings.md](docs/site-settings.md#the-country-switches).
+- Releases go through a release train now. A new version gets tested before
+  anybody sees it, and the old one comes back by itself if the site breaks.
+  `GET /api/version/schema` says which migrations the database has. How it
+  works is in `docs/release-train.md`.
 
 ### Changed
 
@@ -107,6 +111,12 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 - The **emoji picker** is gone from the post composer and both chat boxes.
   Your keyboard's own emoji picker still works everywhere. Its library
   (picmo) and the emoji data it loaded from jsDelivr are gone too.
+
+### Fixed
+
+- One bad moment at 03:17 UTC counted twice towards the automatic maintenance
+  page, because the minute job and the daily job both check the site then. It
+  counts once now.
 
 ## [5.97.7] - 2026-12-16
 

@@ -4299,7 +4299,7 @@
   },
   {
     "id": "S-export-own",
-    "claim": "A signed-in member can download a copy of their main data: profile, settings, posts, wall posts, messages, bookmarks, blocks and moderation decisions. Long lists are cut at a limit, and some things, such as reactions and GIF uploads, aren't included.",
+    "claim": "A signed-in member can download a copy of their main data: profile, settings, posts, wall posts, messages, bookmarks and blocks. Long lists are cut at a limit, and some things, such as reactions and GIF uploads, aren't included.",
     "status": "live",
     "surfaces": [
       "signup"

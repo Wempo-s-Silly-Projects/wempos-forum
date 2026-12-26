@@ -13,7 +13,7 @@ Reflex card (AGENTS.md is the source of law):
 - **Autonomy (Section A)**: the lead triggers and drives test → review → commit → push → deploy → verify with no human step; only an owner interruption stops a lane. Hard pins below survive it.
 - **Board first**: every task = a row in `.team/taskboard.json` (gitignored). Claim before dispatch; update on completion. Log hand-offs to `.team/interactions.log` as `<UTC ISO> <seat> → lead: …`.
 - **Briefs**: Section Q echoed verbatim + the 5-line report contract (STATUS/EVIDENCE/BLOCKERS/NEXT_ACTIONS/OWNER_GATED). `.claude/agents/` is empty — seats are generic/`ecc:*` agents with the charter in the brief.
-- **Deploys**: `pnpm run deploy` ONLY (`wrangler deploy --keep-vars --var COMMIT_SHA:$(git rev-parse --short HEAD)`). A bare `wrangler deploy` leaves `commit:""` on `/api/version` and an unstamped `<meta name="app-build">`, so stale tabs never get the reload offer. Ship chain: push `development` → `.team/tools/release-gate.sh` GATE GREEN (needs the lead's `.team/review/<sha>.ok`) → fast-forward `production` → `pnpm run deploy` LAST from a checkout at that SHA; a push to `development` deploys only beta; Workers Builds watches `production` only (AGENTS.md branch model).
+- **Deploys**: `pnpm run deploy` ONLY; it is the release train (docs/release-train.md), and Workers Builds runs it when `production` or `development` moves. A bare `wrangler deploy` skips the train and leaves `commit:""` on `/api/version`. The ship chain is in AGENTS.md (branch model).
 - **Cache model**: HTML is stamped `VERSION@COMMIT_SHA` and served `Cache-Control: no-store` (worker.ts `stampedAssetResponse`); there is no `?v=` bundle cache-buster.
 - **Verify green at the pushed SHA**: `git worktree add --detach <scratch>/verify <sha>`, `pnpm test` there, then push. Never `| grep` a git chain.
 - **D1**: one shared DB (`wempo-forum-data`, binding `FORUM_DB`) for forum + Accounts (`wa_` tables). Seats never write prod D1; the lead applies remote migrations only under wempos-forum-ritual.
@@ -22,5 +22,5 @@ Reflex card (AGENTS.md is the source of law):
 - **Package manager**: pnpm/pnpx only, never npm/npx.
 - **Repo is PUBLIC**: AGPLv3 everywhere, 17-line headers (.js `//`, .css `/* */`, pinned by `tests/license-headers.test.ts`); `public/js/vendor/**` keeps its VERBATIM banner. (Kitskey byte-parity is dead.)
 - **Briefing**: `/fleet-sync` (`.claude/commands/fleet-sync.md`).
-- **Churn signature**: `/api/version` `commit` ≠ pushed short SHA (or empty) → rerun `pnpm run deploy` from the development tip.
+- **Churn signature**: `/api/version` `commit` ≠ pushed short SHA (or empty) → read the Workers Builds log first: the train may have stopped or rolled back on purpose.
 - **Load**: no idle bulk spawns; max 2 heavy agents and one test suite at a time on this Mac.

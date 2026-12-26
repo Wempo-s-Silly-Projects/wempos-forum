@@ -187,7 +187,7 @@ nothing in the forum edits or deletes those rows. the owner's
 - a UK member's download has their uploaded pictures listed, but not the
   picture files, because images are blocked. they can email for those.
 - it goes by where the connection comes from, so it can be wrong about someone.
-- it doesn't replace the UK paperwork for the time the forum was open there.
+- it doesn't change the rules for the time before it was switched on.
 
 if the settings can't be read, UK requests are blocked until they can. new
 routes are blocked for the UK by default: the allowlist is in

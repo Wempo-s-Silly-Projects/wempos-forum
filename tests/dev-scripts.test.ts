@@ -109,7 +109,10 @@ test("setup:local never overwrites an existing .dev.vars", () => {
 test("package scripts expose the local-dev flow", () => {
   const { scripts } = JSON.parse(readFileSync(new URL("package.json", ROOT), "utf8"));
   assert.equal(scripts.dev, "node scripts/build-anubis.ts --optional && wrangler dev --local --infer-origin-from-routes=false");
-  assert.ok(scripts.deploy.startsWith("node scripts/build-anubis.ts && "), "a deploy builds stock Anubis first");
+  // One program and no `&&`: the train has to hear a stop signal itself.
+  assert.equal(scripts.deploy, "node scripts/release/deploy.ts");
+  const deploy = readFileSync(new URL("scripts/release/deploy.ts", ROOT), "utf8");
+  assert.match(deploy, /buildAnubis\(root\);\n {2}const why/, "a deploy builds stock Anubis first");
   assert.equal(scripts["setup:local"], "node scripts/setup-local.ts");
   assert.equal(scripts["db:migrate:local"], "node scripts/migrate-local.ts");
   assert.equal(scripts.check, "pnpm run lint && pnpm run typecheck && pnpm test");

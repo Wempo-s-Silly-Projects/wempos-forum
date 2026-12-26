@@ -192,7 +192,7 @@ const PAGE = `<!doctype html>
   <body>
     <main id="main" class="panel offline-page">
       <h1>wempo's forum isn't available in the UK right now</h1>
-      <p>sorry:( the UK's Online Safety Act asks every forum people there can use, even tiny ones, to finish a set of safety checks and paperwork. ours isn't finished, so for now the forum is closed to visitors from the UK. it's not about anything you did.</p>
+      <p>sorry:( the UK's Online Safety Act sets rules for every forum people there can use, even tiny ones. for now the forum is closed to visitors from the UK because of it. it's not about anything you did.</p>
       <p><strong>already have an account?</strong> it's still yours. <a href="/signin">sign in</a>, then go to <a href="/?settings">your settings</a> to download your data or delete your account.</p>
       <p><strong>need to report something?</strong> you can still <a href="/report-illegal">report illegal content</a> or <a href="/take-it-down">ask us to take down an intimate image</a>, no account needed.</p>
       <p>you can also read the <a href="/privacy">privacy policy</a> and the <a href="/terms">terms</a>. for anything else, email <a href="mailto:${LEGAL_CONTACT}">${LEGAL_CONTACT}</a>.</p>

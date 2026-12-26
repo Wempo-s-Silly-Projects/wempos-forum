@@ -50,6 +50,7 @@ const GUEST_API_PATHS = new Set([
   "/api/setup",
   "/api/setup/status",
   "/api/version",
+  "/api/version/schema",
   "/api/branding",
   "/api/vitals",
   "/api/client-errors",
