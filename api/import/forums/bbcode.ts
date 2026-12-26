@@ -1,0 +1,219 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// Parsers that turn stored old-forum text into the MNode tree
+// (api/import/forums/markup.ts):
+//
+//   parseBbcode(text)            XenForo 2: [B], [URL=..], [QUOTE="a, post: 1"]
+//   parseBbcode(text, { uid })   phpBB 3.0: [b:uid] tags, HTML-escaped text,
+//                                smilies and magic links as HTML comments
+//   parseS9e(xml)                phpBB 3.1+: <r><B><s>[b]</s>..<e>[/b]</e></B></r>
+//
+// A tag that never closes, or closes without opening, stays as typed.
+import { decodeEntities, type MElement, type MNode } from './markup.ts';
+
+const KNOWN = new Set([
+  'B', 'I', 'U', 'S', 'STRIKE', 'COLOR', 'SIZE', 'FONT', 'URL', 'EMAIL', 'IMG', 'QUOTE',
+  'CODE', 'ICODE', 'PHP', 'HTML', 'PLAIN', 'LIST', '*', 'LI', 'LEFT', 'CENTER', 'RIGHT',
+  'JUSTIFY', 'INDENT', 'SPOILER', 'ISPOILER', 'MEDIA', 'ATTACH', 'ATTACHMENT', 'USER',
+  'HEADING', 'TABLE', 'TR', 'TD', 'TH', 'SUB', 'SUP', 'FLASH', 'YOUTUBE', 'HR', 'ALIGN',
+]);
+/** Their content is kept as typed, tags and all. */
+const RAW = new Set(['CODE', 'ICODE', 'PHP', 'HTML', 'PLAIN']);
+
+export interface BbcodeOptions {
+  /** phpBB 3.0 bbcode_uid: only [tag:uid] counts, and text is HTML-escaped. */
+  uid?: string;
+}
+
+interface Open extends MElement {
+  raw: string;
+}
+
+function parseOptions(opt: string, decode: (s: string) => string): { value: string; attrs: Record<string, string> } {
+  const attrs: Record<string, string> = {};
+  let value = '';
+  let rest = opt;
+  if (rest.startsWith('=')) {
+    const m = /^=\s*("([^"]*)"|'([^']*)'|([^\s]*))/.exec(rest);
+    // An unquoted [url=...] value runs to the end (it may hold spaces).
+    const quoted = m?.[2] ?? m?.[3];
+    value = quoted !== undefined ? quoted : rest.slice(1).trim();
+    rest = quoted !== undefined && m ? rest.slice(m[0].length) : '';
+  }
+  for (const m of rest.matchAll(/([A-Za-z_][A-Za-z0-9_-]*)\s*=\s*("([^"]*)"|'([^']*)'|(\S+))/g)) {
+    attrs[(m[1] ?? '').toLowerCase()] = decode(m[3] ?? m[4] ?? m[5] ?? '');
+  }
+  return { value: decode(value), attrs };
+}
+
+/** phpBB 3.0 stores smilies and auto-links as HTML; keep their text. */
+function cleanPhpbb3Html(s: string): string {
+  return s
+    .replace(/<!-- s(\S*?) --><img [^>]*?\/?><!-- s\1 -->/g, (_m, code: string) => code)
+    .replace(/<!-- [mlw] --><a [^>]*?href="([^"]*)"[^>]*>[\s\S]*?<\/a><!-- [mlw] -->/g, (_m, href: string) => href)
+    .replace(/<!-- e --><a [^>]*>([\s\S]*?)<\/a><!-- e -->/g, (_m, text: string) => text)
+    .replace(/<!-- ia\d+ -->/g, '')
+    .replace(/<!--[\s\S]*?-->/g, '');
+}
+
+interface Token {
+  raw: string;
+  close: boolean;
+  name: string;
+  opt: string;
+  index: number;
+}
+
+function tokenPattern(uid: string | undefined): RegExp {
+  if (uid !== undefined) {
+    const u = uid.replace(/[^A-Za-z0-9]/g, '');
+    return new RegExp(`\\[(/?)(\\*|[A-Za-z][A-Za-z0-9]*)([^\\[\\]]*?)(?::[mou])?:${u}\\]`, 'g');
+  }
+  return /\[(\/?)(\*|[A-Za-z][A-Za-z0-9]*)((?:=|\s)[^[\]]*?)?\]/g;
+}
+
+function tokens(text: string, uid: string | undefined): Token[] {
+  const out: Token[] = [];
+  for (const m of text.matchAll(tokenPattern(uid))) {
+    const name = (m[2] ?? '').toUpperCase();
+    if (uid === undefined && !KNOWN.has(name)) continue;
+    let opt = m[3] ?? '';
+    if (m[1] === '/' && uid !== undefined) opt = '';
+    out.push({ raw: m[0], close: m[1] === '/', name: name === '*' ? 'LI' : name, opt, index: m.index });
+  }
+  return out;
+}
+
+/** Parse BBCode into the markup tree. */
+export function parseBbcode(input: string, options: BbcodeOptions = {}): MNode[] {
+  const uid = options.uid !== undefined && options.uid !== '' ? options.uid : undefined;
+  const decode = uid !== undefined ? decodeEntities : (s: string) => s;
+  const text = uid !== undefined ? cleanPhpbb3Html(input) : input;
+  const root: Open = { tag: '', value: '', attrs: {}, children: [], raw: '' };
+  const stack: Open[] = [root];
+  const top = (): Open => stack[stack.length - 1] ?? root;
+  const toks = tokens(text, uid);
+  let at = 0;
+  let k = 0;
+  while (k < toks.length) {
+    const t = toks[k] as Token;
+    if (t.index < at) {
+      k += 1;
+      continue;
+    }
+    if (t.index > at) top().children.push(decode(text.slice(at, t.index)));
+    at = t.index + t.raw.length;
+    k += 1;
+    if (!t.close) {
+      if (t.name === 'LI' && top().tag === 'LI') stack.pop();
+      const { value, attrs } = parseOptions(t.opt, decode);
+      const el: Open = { tag: t.name, value, attrs, children: [], raw: t.raw };
+      top().children.push(el);
+      if (RAW.has(t.name)) {
+        const closeAt = toks.findIndex((c, i) => i >= k && c.close && c.name === t.name);
+        if (closeAt === -1) {
+          el.children.push(decode(text.slice(at)));
+          at = text.length;
+          break;
+        }
+        const close = toks[closeAt] as Token;
+        el.children.push(decode(text.slice(at, close.index)));
+        at = close.index + close.raw.length;
+        k = closeAt + 1;
+        continue;
+      }
+      stack.push(el);
+      continue;
+    }
+    const depth = stack.map((s) => s.tag).lastIndexOf(t.name);
+    if (depth <= 0) {
+      if (t.name !== 'LI') top().children.push(decode(t.raw));
+      continue;
+    }
+    stack.length = depth;
+  }
+  if (at < text.length) top().children.push(decode(text.slice(at)));
+  // Unclosed tags (other than list items) go back to plain text.
+  while (stack.length > 1) {
+    const el = stack.pop() as Open;
+    if (el.tag === 'LI') continue;
+    const parent = top();
+    const i = parent.children.lastIndexOf(el);
+    parent.children.splice(i, 1, decode(el.raw), ...el.children);
+  }
+  return strip(root.children);
+}
+
+/** Drop the parser-only `raw` field. */
+function strip(nodes: MNode[]): MNode[] {
+  return nodes.map((n) => {
+    if (typeof n === 'string') return n;
+    return { tag: n.tag, value: n.value, attrs: n.attrs, children: strip(n.children) };
+  });
+}
+
+// ---------------------------------------------------------------- s9e XML
+
+/** Does this look like phpBB 3.1+ stored text? */
+export function isS9e(text: string): boolean {
+  return /^\s*<([rt])[\s>][\s\S]*<\/\1>\s*$/.test(text) || /^\s*<[rt]\/>\s*$/.test(text);
+}
+
+/** <s>, <e> hold the typed BBCode itself; <i> holds ignored text. */
+const S9E_HIDDEN = new Set(['s', 'e', 'i']);
+
+/** Parse phpBB 3.1+ s9e XML into the markup tree. */
+export function parseS9e(xml: string): MNode[] {
+  const root: MElement = { tag: '', value: '', attrs: {}, children: [] };
+  const stack: { el: MElement; name: string; hidden: boolean }[] = [{ el: root, name: '', hidden: false }];
+  const pattern = /<(\/?)([A-Za-z0-9_*]+)((?:\s+[A-Za-z0-9_:-]+="[^"]*")*)\s*(\/?)>/g;
+  let at = 0;
+  const cur = () => stack[stack.length - 1] ?? { el: root, name: '', hidden: false };
+  const addText = (s: string) => {
+    if (s !== '' && !cur().hidden) cur().el.children.push(decodeEntities(s));
+  };
+  for (const m of xml.matchAll(pattern)) {
+    addText(xml.slice(at, m.index));
+    at = m.index + m[0].length;
+    const name = m[2] ?? '';
+    if (m[1] === '/') {
+      const idx = stack.map((s) => s.name).lastIndexOf(name);
+      if (idx > 0) stack.length = idx;
+      continue;
+    }
+    if (name === 'br') {
+      if (xml[at] !== '\n') addText('\n');
+      continue;
+    }
+    if (name === 'r' || name === 't') continue;
+    const attrs: Record<string, string> = {};
+    for (const a of (m[3] ?? '').matchAll(/([A-Za-z0-9_:-]+)="([^"]*)"/g)) {
+      attrs[(a[1] ?? '').toLowerCase()] = decodeEntities(a[2] ?? '');
+    }
+    const hidden = cur().hidden || S9E_HIDDEN.has(name);
+    const tag = name === '*' ? 'LI' : name.toUpperCase();
+    const el: MElement = { tag, value: '', attrs, children: [] };
+    if (!hidden) cur().el.children.push(el);
+    if (m[4] !== '/') stack.push({ el, name, hidden });
+  }
+  addText(xml.slice(at));
+  return root.children;
+}
