@@ -53,7 +53,7 @@ async function readPicture(request, env) {
   const picture = await inspectImageUpload(raw);
   if (!picture) throw new HttpError(400, "couldn't read that image. try saving it again and re-sending?");
   const hash = await sha256Hex(picture.bytes);
-  const revoked = await db(env).prepare("SELECT 1 FROM revoked_attachment_hashes WHERE hash = ?").bind(hash).first();
+  const revoked = await db(env).prepare("SELECT 1 FROM revoked_attachment_hashes WHERE hash = ?1 UNION ALL SELECT 1 FROM ncii_hashes WHERE hash = ?1").bind(hash).first();
   if (revoked) throw new HttpError(400, "that image can't be sent.");
   return { ...picture, mime, hash };
 }

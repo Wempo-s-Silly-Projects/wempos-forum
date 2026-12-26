@@ -21,10 +21,12 @@
 // Profile pictures: serving, uploading, and the admin review queue. A member's
 // upload waits in the pending_* columns until an admin approves it; only the
 // uploader and admins see a pending picture. Admins and the owner skip review.
+import { isTakenDownHash } from "./attachments.js";
 import { assertCanPublish, assertNotBanned, readSession, requireStaff, requireUser } from "./core/auth.js";
+import { sha256Hex } from "./core/crypto.js";
 import { db, nowSeconds, wroteRow } from "./core/db.js";
 import { HttpError } from "./core/errors.js";
-import { isMultipartRequest, json, rateLimit, readJson, readLimitedBody, requireRowChanged } from "./core/http.js";
+import { fail, isMultipartRequest, json, rateLimit, readJson, readLimitedBody, requireRowChanged } from "./core/http.js";
 import {
   blobToUint8Array, cachedImageResponse, createAvatarVersion, imageResponse, inspectImageUpload, sniffImageMime,
 } from "./core/images.js";
@@ -121,6 +123,7 @@ async function uploadAvatar(request, env) {
   if (!mime) throw new HttpError(415, "only JPEG, PNG and WebP images work here.");
   const inspected = await inspectImageUpload(bytes);
   if (!inspected) throw new HttpError(400, "couldn't read that image. try saving it again and re-uploading?");
+  if (await isTakenDownHash(env, await sha256Hex(inspected.bytes))) fail(400, "image_blocked");
   const version = createAvatarVersion();
   const autoApprove = isAdminOrOwner(session.user.role);
   // Every allowed upload writes a new version, so no change here means banned.
@@ -180,6 +183,15 @@ export async function resolveAvatarPending(database, userId, approve, pendingVer
     : "that avatar isn't waiting for review.");
 }
 
+// Members' rows hold no hash of their picture, so the waiting one is only read
+// when there is a take-down list to compare it with.
+async function assertNotTakenDown(env, userId) {
+  const waiting = await db(env).prepare(
+    "SELECT pending_avatar_data AS data FROM users WHERE id = ? AND avatar_status = 'pending' AND EXISTS (SELECT 1 FROM ncii_hashes)",
+  ).bind(userId).first();
+  if (waiting?.data && await isTakenDownHash(env, await sha256Hex(blobToUint8Array(waiting.data)))) fail(409, "image_blocked");
+}
+
 async function moderateAvatar(request, env, userId, action) {
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
@@ -194,6 +206,7 @@ async function moderateAvatar(request, env, userId, action) {
   }
   const approve = action === "approve";
   const pendingVersion = approve && typeof body?.pendingVersion === "string" && body.pendingVersion ? body.pendingVersion : null;
+  if (approve) await assertNotTakenDown(env, userId);
   await resolveAvatarPending(db(env), userId, approve, pendingVersion);
   return json({ ok: true });
 }

@@ -70,6 +70,10 @@ test("hiding a profile needs the setting and hides it from members only", async 
   assert.deepEqual(await (await call(env, handleHideProfileRoutes, "/api/me/hide-profile", "PUT", { hidden: true })).json(), { allowed: true, hidden: true });
   assert.equal(await profileHiddenFrom(env, { id: 9, role: "member" }, 1), true);
   assert.equal(await profileHiddenFrom(env, { id: 9, role: "admin" }, 1), false);
+  // The shared copies can't be dropped: then the choice isn't saved either.
+  env.FORUM_DB.prepare("ALTER TABLE guest_cache_gen RENAME TO guest_cache_gen_gone").runSync();
+  await assert.rejects(call(env, handleHideProfileRoutes, "/api/me/hide-profile", "PUT", { hidden: false }));
+  assert.equal(await profileHiddenFrom(env, { id: 9, role: "member" }, 1), true);
   assert.equal(await applyDefaultHideProfile(env, 2), false);
   assert.equal(await applyDefaultHideProfile(forum({ default_hide_profile: true }), 2), true);
 });

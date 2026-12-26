@@ -81,6 +81,22 @@ test("the session read: visitors get a guest session, members get their facts", 
   assert.equal(handleAuthRoutes(new Request(ORIGIN), env, null, "/api/session", "POST"), null);
 });
 
+test("a guest cookie that already signed somebody in is replaced, so that browser can try again", async () => {
+  const { env, run } = forum();
+  await addMember(env, run, 1, "ann");
+  const guest = await createSession(new Request(ORIGIN), env, null);
+  const Cookie = guest.setCookie.split(";")[0];
+  const ask = (method, path, body) => handleAuthRoutes(new Request(ORIGIN + path, {
+    method, headers: { ...BASE_HEADERS, Cookie, "X-CSRF-Token": guest.csrfToken }, body: body && JSON.stringify(body),
+  }), env, new URL(ORIGIN + path), path, method);
+  assert.equal((await ask("GET", "/api/session")).headers.get("Set-Cookie"), null, "a fresh one is kept");
+  assert.equal((await ask("POST", "/api/auth/login", { username: "ann", password: PASSWORD })).status, 200);
+  // The answer got lost: the browser still has the old cookie.
+  const renewed = (await ask("GET", "/api/session")).headers.get("Set-Cookie")?.split(";")[0];
+  assert.match(renewed, /^__Host-wempo_session=/);
+  assert.notEqual(renewed, Cookie);
+});
+
 test("first-time setup: locked without a secret, checks the key, makes one owner", async () => {
   const locked = forum();
   assert.equal((await call(locked.env, undefined, "GET", "/api/setup/status")).body.required, true);
