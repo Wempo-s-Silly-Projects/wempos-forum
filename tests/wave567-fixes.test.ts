@@ -104,6 +104,7 @@ const RETURN_PROJECTION = /^SELECT (.+) FROM users WHERE id = \? LIMIT 1$/;
 
 async function registerAndCapture() {
   const base = makeEnv();
+  await seedUser(base.__sqlite, { username: "forumowner", role: "admin" });
   const guest = forgeGuestSession(base.__sqlite);
   const { seen, env } = captureSql(base);
   const response = await call(env, "/api/auth/register", {

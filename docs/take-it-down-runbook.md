@@ -45,6 +45,26 @@ and the report packet stay with the owner.
   "Requests by email" below). Until then they only reach the `itswempo@`
   inbox: enter them by hand through the same form.
 
+### What still needs somebody to read the inbox
+
+A request sent with the form never waits for email: it's saved, rings the bell
+on the forum and is hidden after 24 hours, even when no alert email or phone is
+set up. These do depend on a person reading `itswempo@`:
+
+- **A request sent by email, until "Requests by email" below is set up.** No
+  clock runs and nobody is alerted until somebody reads it.
+- **After that, a mail without "take it down" in the subject.** The Zoho filter
+  doesn't copy it, so it only sits in the inbox.
+- **While the forum is in maintenance.** The form is closed then, so email is
+  the only way in. Check the inbox every day for as long as it lasts.
+
+The 48 hours start when the mail **arrived**, but a request entered by hand
+gets a new clock that starts when you send the form. So the time on the screen
+is too late by as long as the mail was waiting. Decide it right away.
+
+For alerts, don't use `itswempo@` unless it's open on somebody's phone all day.
+Use an address or a phone that makes a sound.
+
 ### What the forum does by itself after 24 hours
 
 If nobody decided within 24 hours, the forum hides the posts the request

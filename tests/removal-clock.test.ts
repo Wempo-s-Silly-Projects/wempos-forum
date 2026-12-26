@@ -445,3 +445,22 @@ test("a long run of made-up site names is read quickly, and other sites still do
   assert.deepEqual(hostile.posts, []);
   assert.deepEqual(readPlaces("x..evil.com/posts/5 see:wempos-forum.com/posts/6", "https://wempos-forum.com").posts, [6]);
 });
+
+test("with no alert email, no push and nobody reading any inbox, the clock still rings the bell and hides", async () => {
+  const env = makeEnv({ CAPTCHA: "off", SITE_ORIGIN: "https://wempos-forum.com" });
+  const owner = await person(env, "admin");
+  const member = await person(env, "member");
+  const post = seedPost(env.__sqlite, { authorId: member.id, body: "pic" });
+  attach(env, 1, post, member.id, hash("a"));
+  const { id } = await fileRemovalRequest(env, null, filing(`/posts/${post}`), START);
+  const bells = () => Number(value(env, "SELECT COUNT(*) FROM notifications WHERE user_id = ?", owner.id));
+  assert.equal(bells(), 1, "the bell rings at once");
+  for (let hour = 1; hour < 24; hour += 1) await runRemovalClock(env, START + hour * HOUR);
+  assert.ok(bells() > 1, "and again later");
+  assert.equal(visibility(env, post), "public");
+  await runRemovalClock(env, START + 24 * HOUR);
+  assert.equal(visibility(env, post), "hidden");
+  assert.equal(revoked(env, hash("a")), 1);
+  assert.equal(value(env, "SELECT status FROM ncii_requests WHERE id = ?", id), "open", "a person still decides");
+  assert.equal((await queue(env, owner)).alerts.unreachable, true, "and the screen says nobody can be reached outside the forum");
+});

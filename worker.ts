@@ -37,8 +37,10 @@ import { handleThreadLockRoutes } from "./api/thread-locks.ts";
 import { handlePasskeyRoutes } from "./api/passkeys.ts";
 import { anubisCheck, anubisProxy } from "./api/core/anubis.ts";
 import { withCrawlerBudget } from "./api/core/crawler-budget.ts";
+import { LIVE_PATH, openLiveConnection, pokeAfterWrite } from "./api/live/live.ts";
 import { adminHostRouting, adminOrigin, handleAdminHandoff, markAdminHost } from "./api/admin-host.ts";
-import { handleEmojiStylesheet } from "./api/core/emoji-set.ts";
+import { EMOJI_SETS, emojiSetFor, handleEmojiStylesheet } from "./api/core/emoji-set.ts";
+import { BOOT_ISLAND_ANCHOR, buildBootIsland, islandScript, wantsBootIsland, type AnswerRequest } from "./api/boot-island.ts";
 import { handlePollRoutes } from "./api/polls.ts";
 import { handleBookmarkRoutes } from "./api/bookmarks.ts";
 import { handleGifRoutes } from "./api/gifs.ts";
@@ -158,7 +160,7 @@ import {
 import { attributeEscape, withPageHead } from "./api/seo.ts";
 import { accountsOrigin, configuredOrigin } from "./api/core/site.ts";
 import { sourceUrl } from "./api/core/source-url.ts";
-import { isAutoMaintenanceActive, recordMaintenanceHealth } from "./api/core/maintenance.ts";
+import { isAutoMaintenanceActive, healthCheckedLately, recordMaintenanceHealth } from "./api/core/maintenance.ts";
 import { GUARD_EVERY_MINUTES, runTursoUsageGuard } from "./api/core/turso-usage.ts";
 import { MCP_SETUP_PATH, routeForPath, routeModuleId } from "./src/client/router.ts";
 import { textSizeAttribute } from "./src/client/site-settings.ts";
@@ -182,6 +184,7 @@ export {
 } from "./api/core/images.ts";
 export { rateLimit } from "./api/core/http.ts";
 export { AnubisRuntime } from "./api/core/anubis.ts";
+export { LiveHub } from "./api/live/hub.ts";
 export { createUserBan } from "./api/moderation.ts";
 export { fanOutStatements, notificationBatchStatements, unreadCount } from "./api/notifications.ts";
 function notFound(request: Request, env: Env, url: URL, path: string): never {
@@ -209,6 +212,8 @@ function shellMetas(
     ["site-name", branding.name], ["site-tagline", branding.tagline], ["site-footer", branding.footer],
     ["source-url", sourceUrl(env)], ["saturday-fools", fools], ["site-modules-off", offModules.join(",")],
     ["site-modules-on", optInModules.join(",")],
+    // Tabs open a live connection only where the hub exists; else they poll.
+    ["live-connection", env.LIVE_HUB ? "1" : ""],
     // Public site settings the owner changed (api/core/site-settings.ts), as JSON.
     ["site-settings", Object.keys(settings ?? {}).length ? JSON.stringify(settings) : ""],
   ]
@@ -217,13 +222,26 @@ function shellMetas(
     .join("");
 }
 
-async function stampedAssetResponse(assetResponse: Response, env: Env, request: Request, url: URL): Promise<Response> {
+// The document links the emoji set's own stylesheet (an edge asset under
+// /fonts/) instead of /emoji.css, so the page view costs no Worker request
+// for it; /emoji.css still answers for anyone who asks.
+const EMOJI_LINK = '<link rel="stylesheet" href="/emoji.css">';
+export function withEmojiStylesheet(html: string, env: Env): string {
+  if (!html.includes(EMOJI_LINK)) return html;
+  const source = EMOJI_SETS[emojiSetFor(env)];
+  return html.replace(EMOJI_LINK, () => (source ? `<link rel="stylesheet" href="${attributeEscape(source)}">` : ""));
+}
+
+async function stampedAssetResponse(
+  assetResponse: Response, env: Env, request: Request, url: URL, answer: AnswerRequest | null = null,
+): Promise<Response> {
   const type = assetResponse.headers.get("Content-Type") || "";
   if (!type.includes("text/html")) return assetResponse;
   // login_required: a guest gets the sign-in page's head (never a post's)
   // and is sent to /signin from any other page (api/core/login-required.ts).
   const guest = await loginGate(request, env);
-  const routeName = routeForPath(url.pathname, url.search).name;
+  const route = routeForPath(url.pathname, url.search);
+  const routeName = route.name;
   if (guest && assetResponse.status === 200 && !GUEST_ROUTES.includes(routeName) && routeName !== "not-found") {
     await assetResponse.body?.cancel();
     return new Response(null, {
@@ -254,7 +272,15 @@ async function stampedAssetResponse(assetResponse: Response, env: Env, request: 
   // size; theme-preload.js drops it for an explicit "default".
   const textSize = textSizeAttribute(String(settings?.default_text_size));
   const sized = textSize ? html.replace("<html", () => `<html data-text-size="${textSize}"`) : html;
-  return new Response(sized.includes("</head>") ? sized.replace("</head>", () => stamp + "</head>") : sized, {
+  let page = withEmojiStylesheet(sized.includes("</head>") ? sized.replace("</head>", () => stamp + "</head>") : sized, env);
+  // The boot island (api/boot-island.ts): start-up reads answered in this
+  // request. Built per request into a no-store document, never cached.
+  if (answer && assetResponse.status === 200 && !moduleOff && wantsBootIsland(request, page)) {
+    const island = await buildBootIsland(request, url, route, answer);
+    page = page.replace(BOOT_ISLAND_ANCHOR, () => islandScript(island.entries) + BOOT_ISLAND_ANCHOR);
+    for (const cookie of island.setCookies) headers.append("Set-Cookie", cookie);
+  }
+  return new Response(page, {
     status: moduleOff ? 404 : assetResponse.status,
     statusText: moduleOff ? "not found" : assetResponse.statusText,
     headers,
@@ -289,6 +315,7 @@ const MAINTENANCE_API_EXEMPT = new Set([
   "/api/client-errors",
   "/api/vitals",
   "/api/version",
+  "/api/version/schema",
   // Wempo Accounts' sign out everywhere and password reset: relay-token
   // gated, they end sessions and never start one, so maintenance mustn't
   // block them.
@@ -354,6 +381,8 @@ async function routeApi(request: Request, env: Env, ctx: ExecutionContext): Prom
   if (!response) throw new HttpError(404, "that API endpoint doesn't exist!");
   return response;
 }
+
+const DAILY_CRON = "17 3 * * *";
 
 async function applicationHealthCheck(env: Env) {
   if (!forumDb(env) || !env.ASSETS) return false;
@@ -516,9 +545,13 @@ export default {
         console.error("2FA secret sealing sweep failed:", error instanceof Error ? error.name : "unknown");
       }
     }
+    // Both crons fire at 03:17. Only one may count, or one bad moment is two
+    // of the three strikes that put the maintenance page up.
     try {
-      const healthy = await applicationHealthCheck(env);
-      await recordMaintenanceHealth(env, healthy);
+      if (_controller?.cron !== DAILY_CRON || !(await healthCheckedLately(env))) {
+        const healthy = await applicationHealthCheck(env);
+        await recordMaintenanceHealth(env, healthy);
+      }
     } catch (error) {
       console.error("automatic maintenance monitor could not update state:", error instanceof Error ? error.name : "unknown");
     }
@@ -588,7 +621,10 @@ export default {
     // The daily crawler budget (api/core/crawler-budget.ts): members and
     // guests go straight through; crawlers are counted, and refused once
     // their share is spent. It never skips Anubis or any check below.
-    return withCrawlerBudget(request, requestEnv, ctx, (env) => answerRequest(request, env, ctx));
+    const response = await withCrawlerBudget(request, requestEnv, ctx, (env) => answerRequest(request, env, ctx));
+    // Open tabs hear about it over the live connection (api/live/).
+    pokeAfterWrite(request, response, requestEnv, ctx);
+    return response;
   },
 
 };
@@ -610,6 +646,7 @@ async function answerRequest(request: Request, env: Env, ctx: ExecutionContext):
       const refused = await anubisCheck(request, env);
       if (refused) return negotiateApiError(request, refused);
       await requireLoginForApi(request, env, url.pathname);
+      if (url.pathname === LIVE_PATH) return await openLiveConnection(request, env);
       // Australian visitors get no feedback counts (api/core/feedback-counts.ts).
       return await negotiateApiError(request, await withoutFeedbackCounts(request, await privateWhenLoginRequired(await routeApi(request, env, ctx), request, env)));
     } catch (error) {
@@ -659,7 +696,10 @@ async function answerRequest(request: Request, env: Env, ctx: ExecutionContext):
   if (!env.ASSETS) return json({ error: "static assets are not configured." }, 503);
   try {
     const page = markAdminHost(withDiscoveryHeaders(
-      secureResponse(await stampedAssetResponse(honestAssetResponse(await env.ASSETS.fetch(unconditional(request)), url), env, request, url)),
+      secureResponse(await stampedAssetResponse(
+        honestAssetResponse(await env.ASSETS.fetch(unconditional(request)), url), env, request, url,
+        (sub) => answerRequest(sub, env, ctx),
+      )),
       url.pathname,
     ), env, url);
     // Permalinks (G6): only a path that ended up a 404 is looked up.
