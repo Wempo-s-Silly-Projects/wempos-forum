@@ -158,7 +158,7 @@ function loadWorker({ build = X, caches = fakeCaches(), deploy, liveClients = []
   };
   const context = vm.createContext({
     self, caches, fetch: fetchImpl ?? deployFetch(deploy), URL, Response, Request, Headers, Promise, console,
-    TextDecoder, DecompressionStream, crypto: webcrypto, btoa, Uint8Array, Array, Set, Map, String, Object, JSON, Error, TypeError, setTimeout,
+    TextDecoder, DecompressionStream, crypto: webcrypto, btoa, Uint8Array, Array, Set, Map, String, Object, JSON, Error, TypeError, setTimeout, AbortController,
   });
   vm.runInContext(read("public/sw.js"), context);
   const fire = async (type: string, fields: Record<string, unknown> = {}): Promise<Response | null> => {
@@ -264,6 +264,34 @@ test("the rest of the build follows after start-up; only then is it good for off
   assert.match(await text(await restarted.fire("fetch", nav("/posts/1", "off"))), /\/offline/);
   assert.equal(await text(await restarted.fire("fetch", sub("/js/icons.js", "off"))), "packed icons of " + X);
   assert.equal(await text(await restarted.fire("fetch", sub("/styles.css", "off"))), "packed css of " + X);
+});
+
+test("opening a page stops the background download; the page asks for it again and gets it all", async () => {
+  const deploy: Deploy = { build: X, online: true, fetched: [], packed: packs(X) };
+  const answer = deployFetch(deploy);
+  let slow = true;
+  const stopped: string[] = [];
+  const worker = loadWorker({ deploy, fetchImpl: (input: Request | string, init?: RequestInit) => {
+    const path = new URL(typeof input === "string" ? input : input.url, ORIGIN).pathname;
+    if (!slow || typeof input === "string" || path !== "/js/app-pack-rest.bin") return answer(input, init);
+    return new Promise<Response>((_, reject) => {
+      input.signal.addEventListener("abort", () => { stopped.push(path); reject(new Error("stopped")); });
+    });
+  } });
+  await worker.fire("install");
+  assert.equal(await buildReady(worker, X, "tab"), true);
+  const first = worker.fire("message", { origin: ORIGIN, data: { type: "finish-build" } });
+  await new Promise((resolve) => { setTimeout(resolve, 20); });
+  assert.deepEqual(stopped, [], "it was still running");
+  await worker.fire("fetch", nav("/posts/1", "next"));
+  await first;
+  assert.deepEqual(stopped, ["/js/app-pack-rest.bin"]);
+  const store = need(worker.caches.stores.get(CACHE(X)), "cache");
+  assert.equal(store.has(ORIGIN + "/__forum-sw/complete"), false);
+  assert.equal(await text(await worker.fire("fetch", sub("/js/app.js", "tab"))), "packed app of " + X, "the start-up half still works");
+  slow = false;
+  await worker.fire("message", { origin: ORIGIN, data: { type: "finish-build" } });
+  assert.equal(store.has(ORIGIN + "/__forum-sw/complete"), true);
 });
 
 test("keeping the page's language asks for nothing when an archive already holds it", async () => {

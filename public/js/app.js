@@ -489,7 +489,7 @@ async function renderRoute(route          )                {
     filter: () => renderFilterRoute(route, context, version),
     top: () => renderTopRoute(route, context, version),
     "published-page": () => renderPublishedPageRoute(route, version),
-    "mcp-setup": () => renderMcpSetupRoute(),
+    "mcp-setup": () => renderMcpSetupRoute(version),
     tags: () => renderTagsRoute(context, version),
     tag: () => renderTagRoute(route, context, version),
     category: () => renderCategoryRoute(route, context, version),

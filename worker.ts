@@ -164,6 +164,7 @@ import {
   acceptLanguages, firstScreenPath, localeStrings, readsNothing, renderFirstScreen, type PageChrome,
 } from "./api/first-screen.ts";
 import { DEFAULT_SITE_NAME, createTranslator, detectLocale } from "./src/client/i18n.ts";
+import { MEMBER_PATHS } from "./api/first-screen-lists.ts";
 import { isFirstScreenRead, markFirstScreenRead } from "./api/core/first-screen-read.ts";
 import { accountsOrigin, configuredOrigin } from "./api/core/site.ts";
 import { sourceUrl } from "./api/core/source-url.ts";
@@ -265,8 +266,8 @@ async function stampedAssetResponse(
   const shellRead = assetResponse.text();
   // The boot island (api/boot-island.ts): start-up reads answered in this
   // request. Built per request into a no-store document, never cached.
-  const islandRead = Promise.all([shellRead, offRead]).then(([shell, off]) =>
-    answer && assetResponse.status === 200 && !pageOff(off) && wantsBootIsland(request, shell) ? buildBootIsland(request, url, route, answer) : null);
+  const islandRead = Promise.all([shellRead, offRead, optInRead]).then(([shell, off, optIn]) =>
+    answer && assetResponse.status === 200 && !pageOff(off) && wantsBootIsland(request, shell) ? buildBootIsland(request, url, route, answer, optIn) : null);
   // First screen: only a real 200 page the visitor may see gets one.
   // Staff get none: their reads can hold the desk view (hidden posts, banned
   // members' replies), and a saved copy of a page must never hold those.
@@ -275,9 +276,13 @@ async function stampedAssetResponse(
     : Promise.all([optInRead, notStaff(request, env)])
       .then(([optIn, allowed]) => allowed ? firstScreenPath(route, url, optIn) : null);
   const firstScreenRead = firstScreenPathRead.then(async (path) => {
-    // A thread is already in the island: paint that answer, don't read twice.
-    const answered = path !== null && path === routeDataPath(route) ? (await islandRead)?.entries[path] : undefined;
-    return answered ? firstScreenFromIsland(path, answered) : readFirstScreen(request, env, ctx, path);
+    // A thread (or a small page) is already in the island: paint that answer,
+    // don't read twice.
+    const shared = path !== null && path === routeDataPath(route, await optInRead);
+    const answered = shared ? (await islandRead)?.entries[path] : undefined;
+    if (answered) return firstScreenFromIsland(path, answered);
+    // Robots get no island; only threads are worth a read of their own to them.
+    return shared && routeName !== "post" ? null : readFirstScreen(request, env, ctx, path);
   });
   const chromeRead = firstScreenRead.then((read) => read
     ? optInRead.then((optIn) => readPageChrome(request, env, ctx, url, optIn, brandingRead, !read.path.startsWith("/api/posts/"))) : null);
@@ -446,6 +451,7 @@ async function notStaff(request: Request, env: Env): Promise<boolean> {
 }
 
 function firstScreenFromIsland(path: string | null, entry: IslandEntry): FirstScreenRead | null {
+  if (path && entry.s === 401 && MEMBER_PATHS.has(path)) return { path, data: { signedOut: true } };
   if (!path || entry.s !== 200) return null;
   try {
     return { path, data: JSON.parse(entry.b) as unknown };
@@ -470,6 +476,10 @@ async function readFirstScreen(request: Request, env: Env, ctx: ExecutionContext
     headers.delete("If-None-Match");
     headers.delete("If-Modified-Since");
     const response = await apiResponse(markFirstScreenRead(new Request(apiUrl, { method: "GET", headers })), env, ctx, apiUrl);
+    if (response.status === 401 && MEMBER_PATHS.has(path)) {
+      await response.body?.cancel();
+      return { path, data: { signedOut: true } };
+    }
     if (response.status !== 200 || !(response.headers.get("Content-Type") || "").includes("application/json")) {
       await response.body?.cancel();
       return null;
@@ -515,6 +525,7 @@ async function readPageChrome(
     });
     return {
       t: (key, vars) => translator.t(key, vars),
+      translator, origin: url.origin,
       guest: !(session && session.user),
       view: url.searchParams.get("view") === "new" ? "new" : "latest",
     };

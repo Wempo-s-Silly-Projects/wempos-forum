@@ -643,10 +643,14 @@ export async function handlePostFeedRoute(request: Request, env: Env, url: URL, 
     // identity comes from the session only, never a spoofable param. Guests
     // asking for a private view are refused before any database work.
     const viewer = session && session.user ? session.user : null;
+    // The painted first screen shows no reply previews, and one query per
+    // card would take a member's page past the free plan's 50. Guests
+    // keep them: their answer is cached for the page's own read.
+    const noPreviews = viewer !== null && isFirstScreenRead(request);
     const buildFeed = () => listRootPosts(
       env, viewer,
       mineOnly
-        ? { before, authorId: Number(session?.user?.id) }
+        ? { before, authorId: Number(session?.user?.id), ...(noPreviews ? { previews: false } : {}) }
         : {
           before,
           ...(board ? { board } : {}),
@@ -655,10 +659,7 @@ export async function handlePostFeedRoute(request: Request, env: Env, url: URL, 
           // score cursor reached the activity keyset).
           ...(discovery.sortNew || isSuggestions ? {} : { byActivity: true }),
           ...(discovery.unanswered ? { unanswered: true } : {}),
-          // The painted first screen shows no reply previews, and one query per
-          // card would take a member's page past the free plan's 50. Guests
-          // keep them: their answer is cached for the page's own read.
-          ...(viewer && isFirstScreenRead(request) ? { previews: false } : {}),
+          ...(noPreviews ? { previews: false } : {}),
         },
     );
     // Guests (and agents) share one cached page per query string for 60 s;

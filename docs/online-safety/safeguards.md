@@ -176,8 +176,9 @@ Every server module, what member content it carries and the paths named in it.
 | [api/feeds.ts](../../api/feeds.ts) | Public posts as RSS and plain text. | posts | `/c/:x/feed.xml`<br>`/llms.txt` |
 | [api/filter.ts](../../api/filter.ts) | The word filter. Changes text, stores none. | posts | none |
 | [api/filterstore.ts](../../api/filterstore.ts) | The word filter's list. | staff | `/api/admin/filter`<br>`/api/admin/filter/entries` |
+| [api/first-screen-lists.ts](../../api/first-screen-lists.ts) | The same for tags, members, top lists, notifications, saved posts, rules and legal pages. | posts, profiles | `/api/about`<br>`/api/illegal-reports/page`<br>`/api/leaderboard`<br>`/api/legal/`<br>`/api/list-filter`<br>`/api/me/bookmarks`<br>`/api/me/notifications`<br>`/api/rules`<br>`/api/tags`<br>`/api/tags/`<br>`/api/user-directory` |
 | [api/first-screen-pages.ts](../../api/first-screen-pages.ts) | The same for search, profiles, boards, sign-in and settings. | posts, profiles | none |
-| [api/first-screen.ts](../../api/first-screen.ts) | Draws a page's first posts from the same answer its API route gives this visitor. Reads and stores nothing itself. | posts, profiles | `/api/posts/`<br>`/api/users/` |
+| [api/first-screen.ts](../../api/first-screen.ts) | Draws a page's first posts from the same answer its API route gives this visitor. Reads and stores nothing itself. | posts, profiles | `/api/posts`<br>`/api/posts/`<br>`/api/users/` |
 | [api/flag-auto-hide.ts](../../api/flag-auto-hide.ts) | Hides a post after several reports. | posts | none |
 | [api/follows.ts](../../api/follows.ts) | Who a member follows, shown only to that member. | profiles | `/api/me/following`<br>`/api/users/:x/follow` |
 | [api/full-search.ts](../../api/full-search.ts) | Full-text search of public posts. | posts | `/api/search/backfill`<br>`/api/search/full` |

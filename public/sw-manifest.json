@@ -177,6 +177,7 @@
     "/js/not-found.js",
     "/js/notification-days.js",
     "/js/notification-filter.js",
+    "/js/notification-list.js",
     "/js/notification-prefs.js",
     "/js/notifications.js",
     "/js/offline-app.js",

@@ -211,7 +211,7 @@ test("first screen: no link or avatar can leave the site dressed as a local path
   }
 });
 
-test("first screen: only the plain home feed and a thread get one, matching the client's own read", () => {
+test("first screen: each page reads what the client's own render reads", () => {
   const at = (path: string, modules: string[] = []) => {
     const url = new URL("https://forum.test" + path);
     return firstScreenPath(routeForPath(url.pathname, url.search), url, modules);
@@ -230,7 +230,9 @@ test("first screen: only the plain home feed and a thread get one, matching the 
   assert.equal(at("/users/%C3%A9%2F"), "/api/users/%C3%A9%2F");
   assert.equal(at("/users/%E0%A4%A"), null);
   assert.equal(at("/?settings=security"), "/?settings=security");
-  assert.equal(at("/tags"), null);
+  assert.equal(at("/tags"), "/api/tags");
+  assert.equal(at("/admin"), null);
+  assert.equal(at("/setup"), null);
   assert.equal(renderFirstScreen("/api/posts", { posts: [] }), "", "an empty feed keeps the plain shell");
 });
 

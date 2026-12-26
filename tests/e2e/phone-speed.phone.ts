@@ -58,7 +58,14 @@ const TARGETS: readonly Target[] = [
   { name: "thread, member", path: () => `/posts/${thread}`, shows: POST, member: true },
   { name: "100 replies", path: () => `/posts/${longThread}`, shows: POST },
   { name: "profile", path: () => "/users/member_a", shows: ".profile-card h1, [data-first-screen] h1" },
-  { name: "settings, member", path: () => "/?settings", shows: ".settings-hub h1, [data-first-screen] h1", member: true, requests: 42 }, // every tab's own data
+  { name: "rules", path: () => "/rules", shows: "main h2" },
+  { name: "terms", path: () => "/terms", shows: ".legal-draft ~ .post-body" },
+  { name: "tags", path: () => "/tags", shows: ".tag-index" },
+  { name: "leaderboard", path: () => "/leaderboard", shows: ".leaderboard-row" },
+  { name: "notifications, member", path: () => "/notifications", shows: ".notification-item", member: true },
+  { name: "saved posts, member", path: () => "/bookmarks", shows: POST, member: true },
+  { name: "own posts, member", path: () => "/mine", shows: POST, member: true },
+  { name: "settings, member", path: () => "/?settings", shows: ".settings-hub h1, [data-first-screen] h1", member: true, requests: 40 }, // every tab's own data
 ];
 
 let line: SlowLine;
@@ -183,6 +190,8 @@ before(async () => {
   }
   for (let index = 0; index < 12; index += 1) await write(index, `/api/posts/${thread}/replies`, { body: `reply ${index} ${FILLER}` });
   for (let index = 0; index < LONG_THREAD_REPLIES; index += 1) await write(index, `/api/posts/${longThread}/replies`, { body: `reply ${index} ${FILLER}` });
+  const saved = await callAs(a, "PUT", `/api/posts/${thread}/bookmark`, {});
+  assert.ok(saved.status < 300, `saving a post: ${JSON.stringify(saved.data)}`);
   await a.close();
   await b.close();
   await closeBrowser();
@@ -222,6 +231,26 @@ for (const engine of (process.env.E2E_BROWSERS ?? "chromium").split(",")) {
           await context.close();
         }
       });
+    }
+  });
+
+  test(`${engine}: coming back while the offline copy is still downloading is fast too`, async () => {
+    const browser = await launch(engine);
+    const context = await phone(browser);
+    try {
+      const { page, errors } = await openPage(context, POST);
+      const from = line.log.length;
+      await page.goto(line.origin + "/", { waitUntil: "commit" });
+      await appIsUp(page);
+      const deadline = performance.now() + WAIT_MS;
+      // The line notes a file when it starts to send it.
+      while (!line.log.slice(from).some((entry) => entry.path.startsWith("/js/app-pack-rest.bin")) && performance.now() < deadline) await page.waitForTimeout(50);
+      const back = await visit(page, `/posts/${thread}`, 1000);
+      report(`\n${engine}: back during the offline download: ${back.content} ms`);
+      assert.deepEqual(errors, []);
+      assert.ok(back.content <= WARM_CONTENT_MS, `took ${back.content} ms, limit ${WARM_CONTENT_MS}`);
+    } finally {
+      await context.close();
     }
   });
 

@@ -444,8 +444,25 @@ async function handlePushRoute(request: Request, env: Env, path: string, method:
   return json({ prefs });
 }
 
+// The code may be live before migration 0134 is: then notifications are simply
+// not set up yet. (A session or users error still surfaces as itself.)
+const isTableMissing = (error: unknown): boolean =>
+  /no such table: (?:main\.)?push_(?:subscriptions|prefs|daily)\b/.test(String((error as Error)?.message ?? error));
+
+const PREFS_WITHOUT_A_ROW = Object.freeze({ reply: true, mention: true, dm: true, dmPreview: "none" });
+
 export async function handlePushRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
-  if (path === "/api/admin/push-stats" && method === "GET") return handleStats(request, env, url);
-  if (path !== "/api/me/push" && !path.startsWith("/api/me/push/")) return null;
-  return await handlePushRoute(request, env, path, method);
+  const stats = path === "/api/admin/push-stats" && method === "GET";
+  if (!stats && path !== "/api/me/push" && !path.startsWith("/api/me/push/")) return null;
+  try {
+    return stats ? await handleStats(request, env, url) : await handlePushRoute(request, env, path, method);
+  } catch (error) {
+    if (!isTableMissing(error)) throw error;
+    // Reads got past their sign-in or staff check before touching the tables.
+    if (stats) return json({ configured: false, days: Number(url.searchParams.get("days") ?? "7"), membersOn: 0, membersSignedIn: 0, daily: [] });
+    if (path === "/api/me/push") {
+      return json({ configured: false, privateMessages: false, publicKey: null, prefs: PREFS_WITHOUT_A_ROW, devices: [] });
+    }
+    throw new HttpError(503, NOT_SET_UP);
+  }
 }

@@ -35,6 +35,8 @@
 // guest-only edge cache inside the API handlers (api/core/edge-cache.ts).
 
 import { BOOT_ISLAND_ID } from "../src/client/early-fetch.ts";
+import type { AppRoute } from "../src/client/state.ts";
+import { listPageIslandPath } from "./first-screen-lists.ts";
 import { robotUserAgent } from "./core/crawler-budget.ts";
 
 // The island goes right before this tag, the last one in the body: after the
@@ -48,7 +50,6 @@ export { BOOT_ISLAND_ID };
 export type AnswerRequest = (request: Request) => Promise<Response>;
 export interface IslandEntry { readonly s: number; readonly t: string; readonly b: string }
 export interface BootIsland { readonly entries: Readonly<Record<string, IslandEntry>>; readonly setCookies: readonly string[] }
-interface RouteLike { readonly name: string; readonly id?: unknown }
 
 // Robots never run the page's scripts, so building answers for them would
 // only spend D1 rows (docs/crawler-budget.md). HEAD has no body to carry it.
@@ -68,8 +69,10 @@ export function commonBootPaths(url: URL): string[] {
 // document's per-request limits (Workers Free: 50 D1 queries, 10 ms CPU). A
 // thread takes about 5 queries, so it rides along; a feed takes about 30, so
 // the page still asks for it on its own (early-fetch.ts starts it at once).
-export function routeDataPath(route: RouteLike): string | null {
-  return route.name === "post" && Number.isSafeInteger(route.id) ? "/api/posts/" + String(route.id) : null;
+// So do the small pages first-screen-lists.ts paints (rules, tags, members).
+export function routeDataPath(route: AppRoute, optInModules: readonly string[]): string | null {
+  if (route.name === "post") return Number.isSafeInteger(route.id) ? "/api/posts/" + String(route.id) : null;
+  return listPageIslandPath(route, optInModules);
 }
 
 function subRequest(request: Request, path: string): Request {
@@ -123,7 +126,7 @@ function threadTagPaths(post: Record<string, unknown> | null, viewer: Record<str
 }
 
 export async function buildBootIsland(
-  request: Request, url: URL, route: RouteLike, answer: AnswerRequest,
+  request: Request, url: URL, route: AppRoute, answer: AnswerRequest, optInModules: readonly string[] = [],
 ): Promise<BootIsland> {
   const entries: Record<string, IslandEntry> = {};
   const setCookies: string[] = [];
@@ -132,7 +135,7 @@ export async function buildBootIsland(
     if (entry) entries[path] = entry;
     return entry;
   };
-  const dataPath = routeDataPath(route);
+  const dataPath = routeDataPath(route, optInModules);
   const common = commonBootPaths(url);
   const [, sessionEntry, dataEntry] = await Promise.all([
     Promise.all(common.filter((path) => path !== "/api/session").map(get)),

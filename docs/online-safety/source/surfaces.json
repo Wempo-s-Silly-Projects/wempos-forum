@@ -316,6 +316,10 @@
     ],
     "content": "The word filter's list."
   },
+  "api/first-screen-lists.ts": {
+    "surfaces": ["posts", "profiles"],
+    "content": "The same for tags, members, top lists, notifications, saved posts, rules and legal pages."
+  },
   "api/first-screen-pages.ts": {
     "surfaces": [
       "posts",

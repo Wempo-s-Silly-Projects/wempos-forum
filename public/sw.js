@@ -177,8 +177,8 @@ async function unpack(response) {
   }
 }
 
-async function fetchPack(url) {
-  const response = await fetch(new Request(new URL(url, self.location.origin).href, { cache: "reload", credentials: "same-origin" }));
+async function fetchPack(url, signal) {
+  const response = await fetch(new Request(new URL(url, self.location.origin).href, { cache: "reload", credentials: "same-origin", ...(signal ? { signal } : {}) }));
   const copy = response.clone();
   const pack = await unpack(response);
   if (!pack) return null;
@@ -298,11 +298,11 @@ async function installBuild() {
 
 // The second half, once the page is running (js/sw-register.js asks). If it
 // can't finish, the build stays "ready" and the next page load asks again.
-async function downloadRest() {
+async function downloadRest(signal) {
   const opened = await openBuild(BUILD);
   if (!opened || (await completeCache(BUILD))) return;
   const { cache } = opened;
-  const rest = await fetchPack(REST_PACK);
+  const rest = await fetchPack(REST_PACK, signal);
   if (!rest) return;
   const { manifest, files } = rest.pack;
   const locales = wantedLocales(manifest).filter((path) => path !== "/locales/en.json");
@@ -327,10 +327,21 @@ async function downloadRest() {
 }
 
 let finishing = null;
+let finishingStop = null;
 function finishBuild() {
-  finishing ??= downloadRest().finally(() => { finishing = null; });
+  if (finishing) return finishing;
+  const stop = new AbortController();
+  finishingStop = stop;
+  finishing = downloadRest(stop.signal).finally(() => {
+    finishing = null;
+    if (finishingStop === stop) finishingStop = null;
+  });
   return finishing;
 }
+
+// Opening a page always goes first: on a slow phone this archive would take
+// half the line. The new page asks for it again once it is running.
+const yieldToPage = () => finishingStop?.abort();
 
 // A deploy without archives: every file by itself.
 async function precacheBuild() {
@@ -545,6 +556,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
   if (request.mode === "navigate") {
     event.respondWith(navigate(event));
+    yieldToPage();
     return;
   }
   if (isBuildFile(url)) {

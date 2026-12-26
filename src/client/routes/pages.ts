@@ -28,27 +28,29 @@ import { addText } from "../forms.ts";
 import { state } from "../state.ts";
 import { renderBodyBlocks } from "../render.ts";
 import { t, currentLocale } from "../i18n.ts";
-import { GAMIFICATION_MODULE, createLeaderboardTable, createPeriodTabs, createPointsLine, leaderboardApiPath, readLeaderboardReply } from "../leaderboard-table.ts";
 import { createLoadMoreTag, createTagIndex, createTagPage, createTagThreadRows, tagListingPath } from "../tags.ts";
 import { rememberSearch } from "../recent-searches.ts";
 import { fullSearchPagePath, searchPagePath } from "../search-filters.ts";
 import { siteModuleOn, siteModuleOptedIn } from "../site-modules.ts";
 import { HASHTAGS_MODULE } from "../markdown.ts";
-import { createAboutPage } from "../about.ts";
-import { createMcpSetupPage } from "../mcp-setup.ts";
-import { USER_DIRECTORY_MODULE, createAllMembersLink, createUserDirectory, directoryApiPath, directoryPagePath } from "../user-directory.ts";
-import { cleanFilterQuery, createFilterPage, filterApiPath, filterPagePath } from "../list-filter.ts";
-import { cleanTopPeriod, createTopPage, topApiPath } from "../top-lists.ts";
 import { createPublishedPage, publishedPageApiPath, readPublishedPage } from "../published-pages.ts";
 import type { AboutData } from "../about.ts";
 import { renderKidConsentPage, renderKidParentPage, renderKidReviewPage, renderKidSetupPage } from "../kid-pages.ts";
 import { createTakeItDownForm, createTakeItDownOwnerPanel, prefilledLocation, takeItDownBody, takeItDownReceipt } from "../safety-notices.ts";
-import {
-  createIllegalReportForm, createIllegalResultBox, createIllegalStatusForm, illegalReportBody, illegalReportReceipt, illegalStatusBody, illegalStatusView,
-} from "../illegal-report.ts";
+
+// Each of these serves one page, so it loads with that page: a phone opening
+// the rules doesn't also fetch the member directory.
+const aboutModule = () => import("../about.ts");
+const directoryModule = () => import("../user-directory.ts");
+const filterModule = () => import("../list-filter.ts");
+const illegalReportModule = () => import("../illegal-report.ts");
+const leaderboardModule = () => import("../leaderboard-table.ts");
+const mcpSetupModule = () => import("../mcp-setup.ts");
+const topModule = () => import("../top-lists.ts");
 
 type FieldText = (name: string) => string;
-type DirectoryReply = Parameters<typeof createUserDirectory>[1];
+type DirectoryReply = Parameters<Awaited<ReturnType<typeof directoryModule>>["createUserDirectory"]>[1];
+type LeaderboardReply = ReturnType<Awaited<ReturnType<typeof leaderboardModule>>["readLeaderboardReply"]>;
 
 interface SlugRoute {
   slug?: unknown;
@@ -116,7 +118,9 @@ async function renderTakeItDownRoute(version: number): Promise<void> {
 // Illegal content (DSA Art. 16, UK Online Safety Act): the page's text
 // (api/illegal-reports.ts), the report form for anyone, and "check a report".
 async function renderIllegalReportRoute(version: number): Promise<void> {
-  await renderLegalRoute("report-illegal", version, "/api/illegal-reports/page");
+  const [{ createIllegalReportForm, createIllegalStatusForm, createIllegalResultBox }] = await Promise.all([
+    illegalReportModule(), renderLegalRoute("report-illegal", version, "/api/illegal-reports/page"),
+  ]);
   if (version !== state.renderVersion) return;
   mainContent().append(
     createIllegalReportForm(document, prefilledLocation(location.search, location.origin)),
@@ -129,6 +133,7 @@ type FormValues = { get(name: string): unknown } | undefined;
 
 async function submitIllegalReport(form: HTMLFormElement, values: FormValues): Promise<void> {
   if (!values) return;
+  const { illegalReportBody, illegalReportReceipt } = await illegalReportModule();
   const reply = await api("/api/illegal-reports", { method: "POST", body: illegalReportBody(values) });
   const receipt = illegalReportReceipt(document, reply);
   form.replaceWith(receipt);
@@ -136,6 +141,7 @@ async function submitIllegalReport(form: HTMLFormElement, values: FormValues): P
 }
 
 async function showIllegalStatus(code: string): Promise<void> {
+  const { illegalStatusBody, illegalStatusView } = await illegalReportModule();
   const reply = await api("/api/illegal-reports/status", { method: "POST", body: illegalStatusBody(code) });
   document.querySelector(".illegal-report-result")?.replaceChildren(illegalStatusView(document, reply, code));
 }
@@ -169,7 +175,7 @@ async function submitTakeItDown(form: HTMLFormElement, values: { get(name: strin
 // About page (Discourse-parity D12): only reachable while the about module
 // is on (router.js MODULE_ROUTES); the body is built in about.js.
 async function renderAboutRoute(context: unknown, version: number): Promise<void> {
-  const data = await api<AboutData>("/api/about");
+  const [data, { createAboutPage }] = await Promise.all([api<AboutData>("/api/about"), aboutModule()]);
   if (version !== state.renderVersion) return;
   mainContent().append(createAboutPage(document, data));
 }
@@ -187,6 +193,7 @@ async function renderPublishedPageRoute(route: SlugRoute, version: number): Prom
 // worker already 404s the page while the module is off.
 async function renderUsersRoute(route: UsersRoute, context: unknown, version: number): Promise<void> {
   const query = { order: route.order, period: route.period, page: route.page, name: route.query };
+  const { createUserDirectory, directoryApiPath } = await directoryModule();
   const data = await api<DirectoryReply>(directoryApiPath(query));
   if (version !== state.renderVersion) return;
   const main = mainContent();
@@ -197,6 +204,7 @@ async function renderUsersRoute(route: UsersRoute, context: unknown, version: nu
 // Filter query language (/filter, A28): the worker already 404s the page
 // while the module is off.
 async function renderFilterRoute(route: { query?: unknown; page?: unknown }, context: unknown, version: number): Promise<void> {
+  const { cleanFilterQuery, createFilterPage, filterApiPath } = await filterModule();
   const query = { q: cleanFilterQuery(route.query), page: Number(route.page) || 0 };
   const data = await api<unknown>(filterApiPath(query));
   if (version !== state.renderVersion) return;
@@ -207,6 +215,7 @@ async function renderFilterRoute(route: { query?: unknown; page?: unknown }, con
 
 // Top lists (/top, A16): the worker already 404s the page while the module is off.
 async function renderTopRoute(route: { period?: unknown; page?: unknown }, context: unknown, version: number): Promise<void> {
+  const { cleanTopPeriod, createTopPage, topApiPath } = await topModule();
   const query = { period: cleanTopPeriod(route.period), page: Number(route.page) || 0 };
   const data = await api<unknown>(topApiPath(query));
   if (version !== state.renderVersion) return;
@@ -216,19 +225,22 @@ async function renderTopRoute(route: { period?: unknown; page?: unknown }, conte
 }
 
 // MCP setup (/.well-known/mcp-setup): static, nothing to fetch.
-function renderMcpSetupRoute(): void {
+async function renderMcpSetupRoute(version: number): Promise<void> {
+  const { createMcpSetupPage } = await mcpSetupModule();
+  if (version !== state.renderVersion) return;
   mainContent().append(createMcpSetupPage(document, location.origin));
 }
 
 async function renderLeaderboardRoute(context: unknown, version: number): Promise<void> {
   // Points and leaderboards (C10): with the module on there are month / year /
   // all-time tabs and the owner's point values; off, it is the plain board.
+  const { GAMIFICATION_MODULE, createLeaderboardTable, createPeriodTabs, createPointsLine, leaderboardApiPath, readLeaderboardReply } = await leaderboardModule();
   const gamified = siteModuleOptedIn(GAMIFICATION_MODULE, document);
   const first = readLeaderboardReply(await api<unknown>(gamified ? leaderboardApiPath("all") : "/api/leaderboard"));
   if (version !== state.renderVersion) return;
   const main = mainContent();
   addHeading(main, t("pages.leaderboardTitle"), 2);
-  const paint = (into: HTMLElement, reply: ReturnType<typeof readLeaderboardReply>): void => {
+  const paint = (into: HTMLElement, reply: LeaderboardReply): void => {
     into.replaceChildren();
     if (reply.weights) into.append(createPointsLine(document, reply.weights));
     const { rows } = reply;
@@ -251,7 +263,9 @@ async function renderLeaderboardRoute(context: unknown, version: number): Promis
     }), body);
     paint(body, first);
   }
-  if (siteModuleOptedIn(USER_DIRECTORY_MODULE, document)) main.append(createAllMembersLink(document));
+  if (!siteModuleOptedIn("user-directory", document)) return;
+  const { createAllMembersLink } = await directoryModule();
+  if (version === state.renderVersion) main.append(createAllMembersLink(document));
 }
 
 // Thread tags (v5.44): /tag/<slug> — the tagged threads, newest first, for
@@ -296,16 +310,27 @@ async function submitSiteSearch(text: FieldText): Promise<void> {
   // links back to the classic people-and-threads search.
   state.router?.navigate(siteModuleOn("search") ? fullSearchPagePath(query) : searchPagePath(query));
 }
+
+async function openFilter(typed: string): Promise<void> {
+  const { cleanFilterQuery, filterPagePath } = await filterModule();
+  state.router?.navigate(filterPagePath({ q: cleanFilterQuery(typed), page: 0 }));
+}
+
+async function openDirectory(query: { order: string; period: string; page: number; name: string }): Promise<void> {
+  const { directoryPagePath } = await directoryModule();
+  state.router?.navigate(directoryPagePath(query));
+}
+
 export const FORM_HANDLERS = {
   "take-it-down": (form: HTMLFormElement, _text: FieldText, values?: { get(name: string): unknown }) => submitTakeItDown(form, values),
   "report-illegal": (form: HTMLFormElement, _text: FieldText, values?: { get(name: string): unknown }) => submitIllegalReport(form, values),
   "report-illegal-status": (_form: HTMLFormElement, text: FieldText) => showIllegalStatus(text("ref")),
   "report-illegal-complaint": (_form: HTMLFormElement, text: FieldText) => submitIllegalComplaint(text),
-  "list-filter": (form: HTMLFormElement, text: FieldText) => state.router?.navigate(filterPagePath({ q: cleanFilterQuery(text("q")), page: 0 })),
+  "list-filter": (form: HTMLFormElement, text: FieldText) => openFilter(text("q")),
   "site-search": (form: HTMLFormElement, text: FieldText) => submitSiteSearch(text),
-  "user-directory-search": (form: HTMLFormElement, text: FieldText) => state.router?.navigate(directoryPagePath({
+  "user-directory-search": (form: HTMLFormElement, text: FieldText) => openDirectory({
     order: text("order"), period: text("period"), page: 0, name: text("name"),
-  })),
+  }),
 };
 
 export const ACTIONS = {

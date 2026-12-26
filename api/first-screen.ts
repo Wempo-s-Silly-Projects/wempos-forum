@@ -35,10 +35,13 @@
 //
 // Escaping: every text and attribute value goes through attributeEscape.
 import { attributeEscape } from "./seo.ts";
+import { MARKUP_DOCUMENT } from "./core/markup-dom.ts";
 import { maskSpoilers } from "./core/spoilers.ts";
 import { isSafeLinkUrl, parseBlocks, parseInline, type MarkdownBlock } from "../src/client/markdown.ts";
 import { boardFeedPath, homeFeedPath, profilePath, searchPath } from "../src/client/early-fetch.ts";
 import { PAGE_KEYS, boardMarkup, profileMarkup, searchMarkup, settingsMarkup, signInMarkup } from "./first-screen-pages.ts";
+import { LIST_KEYS, LIST_KEY_PREFIXES, MINE_PATH, listPagePath, listPageMarkup, readsNothingHere } from "./first-screen-lists.ts";
+import type { Translator } from "../src/client/i18n.ts";
 import type { AppRoute } from "../src/client/state.ts";
 
 type Json = Record<string, unknown>;
@@ -50,12 +53,15 @@ const CARD_TEXT_MAX = 600;
 const THREAD_TEXT_MAX = 2400;
 const CARD_BLOCKS_MAX = 4;
 const THREAD_BLOCKS_MAX = 16;
+// A rules or legal page: a few phone screens of text.
+const PAGE_TEXT_MAX = 6000;
+const PAGE_BLOCKS_MAX = 40;
 
 // The sign-in page reads nothing: its screen is only the form.
 export const SIGN_IN_SCREEN = "/signin";
 // Settings read nothing here either: "/?settings=<open tab>".
 const SETTINGS_SCREEN = "/?settings=";
-export const readsNothing = (path: string): boolean => path === SIGN_IN_SCREEN || path.startsWith(SETTINGS_SCREEN);
+export const readsNothing = (path: string): boolean => path === SIGN_IN_SCREEN || path.startsWith(SETTINGS_SCREEN) || readsNothingHere(path);
 
 // firstScreenPath(route, url, optInModules) -> the API path the client's first
 // render reads for this page, or null when this page gets no first screen.
@@ -70,53 +76,20 @@ export function firstScreenPath(route: AppRoute, url: URL, optInModules: readonl
   if (route.name === "settings") return SETTINGS_SCREEN + encodeURIComponent(url.searchParams.get("settings") ?? "");
   if (route.name === "profile") return profilePath(url);
   if (route.name === "category") return boardFeedPath(url);
-  if (route.name !== "home") return null;
+  if (route.name !== "home") return listPagePath(route, optInModules);
   const modulesOn = optInModules.join(",");
   return homeFeedPath(url, { querySelector: () => ({ getAttribute: () => modulesOn }) });
 }
 
-// A tiny string DOM, just enough for markdown.ts's parseInline (which builds
-// <a>, <strong>, <em>, <code>, <del>, <img>, <span> and text nodes), so the
-// first screen's text breaks into lines exactly like the client's render.
-// Every text and attribute value is escaped on the way out.
-type ShimNode = ShimElement | ShimText;
-class ShimText {
-  readonly text: string;
-  constructor(text: string) { this.text = text; }
-  toHtml(): string { return attributeEscape(this.text); }
-}
-const SAFE_ATTRIBUTES = new Set(["class", "href", "rel", "target", "src", "alt", "role", "tabindex", "aria-expanded", "aria-label", "data-kind"]);
-const SAFE_TAGS = new Set(["a", "strong", "em", "code", "del", "img", "span"]);
-class ShimElement {
-  readonly attributes = new Map<string, string>();
-  readonly tagName: string;
-  text = "";
-  constructor(tagName: string) { this.tagName = tagName; }
-  setAttribute(name: string, value: unknown): void { this.attributes.set(name.toLowerCase(), String(value)); }
-  set textContent(value: unknown) { this.text = String(value ?? ""); }
-  get textContent(): string { return this.text; }
-  set href(value: unknown) { this.setAttribute("href", value); }
-  set className(value: unknown) { this.setAttribute("class", value); }
-  toHtml(): string {
-    const tag = this.tagName.toLowerCase();
-    if (!SAFE_TAGS.has(tag)) return attributeEscape(this.text);
-    const attributes = [...this.attributes]
-      .filter(([name, value]) => SAFE_ATTRIBUTES.has(name) && (name !== "href" && name !== "src" || isSafeLinkUrl(value)))
-      .map(([name, value]) => ` ${name}="${attributeEscape(value)}"`).join("");
-    return tag === "img" ? `<img${attributes}>` : `<${tag}${attributes}>${attributeEscape(this.text)}</${tag}>`;
-  }
-}
+// markdown.ts's parseInline builds into the string DOM (core/markup-dom.ts), so
+// the first screen's text breaks into lines exactly like the client's render.
 // No site modules are read here (hashtags stay plain text until the client
 // renders); spoilers are masked before parsing, so none reach parseInline.
-const SHIM_DOCUMENT = {
-  createElement: (tag: string) => new ShimElement(tag),
-  createTextNode: (text: string) => new ShimText(String(text)),
-  querySelector: () => null,
-} as unknown as Parameters<typeof parseInline>[0];
+const DOCUMENT = MARKUP_DOCUMENT as Parameters<typeof parseInline>[0];
 
 function inlineHtml(text: string): string {
   try {
-    return (parseInline(SHIM_DOCUMENT, text) as unknown as ShimNode[]).map((node) => node.toHtml()).join("");
+    return (parseInline(DOCUMENT, text) as unknown as { toHtml(): string }[]).map((node) => node.toHtml()).join("");
   } catch {
     return attributeEscape(text);
   }
@@ -182,10 +155,16 @@ export const CHROME_KEYS = Object.freeze([
   "feed.introTitle", "intro.welcome", "intro.interestOnline", "intro.interestThemes", "intro.interestFlairs",
   "intro.interestBanners", "intro.interestMore", "auth.doorTitle", "auth.signInBody", "common.signIn",
   "security.passkeySignIn", "feed.recentActivity", "feed.viewLabel", "feed.viewActive", "feed.viewNewest",
-  "post.repliesTitle", "post.noReplies", ...PAGE_KEYS,
+  "post.repliesTitle", "post.noReplies", ...PAGE_KEYS, ...LIST_KEYS,
 ]);
+const CHROME_KEY_SET = new Set(CHROME_KEYS);
+const isChromeKey = (key: string): boolean => CHROME_KEY_SET.has(key) || LIST_KEY_PREFIXES.some((prefix) => key.startsWith(prefix));
 export type Translate = (key: string, vars?: Record<string, string>) => string;
-export interface PageChrome { readonly t: Translate; readonly guest: boolean; readonly view: "latest" | "new" }
+export interface PageChrome {
+  readonly t: Translate; readonly guest: boolean; readonly view: "latest" | "new";
+  // For the pages painted by the app's own builders (first-screen-lists.ts).
+  readonly translator?: Translator; readonly origin?: string;
+}
 
 function homeChromeTop(chrome: PageChrome): string {
   const { t } = chrome;
@@ -218,6 +197,9 @@ function holdsHidden(value: unknown, depth = 0): boolean {
 
 const screen = (markup: string): string => `<div class="first-screen" data-first-screen>${markup}</div>`;
 
+const feedCards = (posts: unknown): string => asPosts(posts)
+  .slice(0, FEED_CARDS_MAX).map((post) => postCard(post, CARD_TEXT_MAX, CARD_BLOCKS_MAX)).join("");
+
 // renderFirstScreen(path, data, chrome) -> the markup for <main>, or "" for
 // nothing. Every top-level piece carries data-first-screen.
 export function renderFirstScreen(path: string, data: unknown, chrome: PageChrome | null = null): string {
@@ -241,11 +223,15 @@ export function renderFirstScreen(path: string, data: unknown, chrome: PageChrom
     const profile = chrome ? profileMarkup(json, chrome.t) : "";
     return profile && screen(profile);
   }
-  const cards = asPosts(json.posts).slice(0, FEED_CARDS_MAX).map((post) => postCard(post, CARD_TEXT_MAX, CARD_BLOCKS_MAX)).join("");
+  const cards = feedCards(json.posts);
   if (path.startsWith("/api/search?")) return chrome ? screen(searchMarkup(path, json, chrome.t, cards)) : "";
   if (path.startsWith("/api/posts?board=")) {
     const board = chrome ? boardMarkup(path, chrome.t, cards) : "";
     return board && screen(board);
+  }
+  if (!path.startsWith("/api/posts") || path === MINE_PATH) {
+    const page = chrome ? listPageMarkup(path, json, chrome, { body: (text) => bodyBlocks(text, PAGE_TEXT_MAX, PAGE_BLOCKS_MAX), cards: feedCards }) : "";
+    return page && screen(page);
   }
   if (!cards) return "";
   return `<div class="first-screen" data-first-screen>${chrome ? homeChromeTop(chrome) : ""}<div class="post-list">${cards}</div></div>`;
@@ -262,7 +248,7 @@ export function acceptLanguages(header: string | null): string[] {
     .sort((a, b) => b.q - a.q || a.index - b.index).map((entry) => entry.tag).slice(0, 8);
 }
 
-// The few home strings of one locale file, kept per isolate (the files only
+// The strings first screens use from one locale file, kept per isolate (the files only
 // change with a deploy, which starts new isolates).
 const LOCALE_KEYS = new Map<string, Promise<Record<string, string>>>();
 export function localeStrings(assets: Fetcher | undefined, code: string): Promise<Record<string, string>> {
@@ -273,10 +259,8 @@ export function localeStrings(assets: Fetcher | undefined, code: string): Promis
     const response = await assets.fetch(new Request("https://assets.local/locales/" + code + ".json"));
     if (!response.ok) { await response.body?.cancel(); return {}; }
     const table = await response.json<Record<string, unknown>>();
-    return Object.fromEntries(CHROME_KEYS.flatMap((key) => {
-      const text = table[key];
-      return typeof text === "string" ? [[key, text]] : [];
-    }));
+    return Object.fromEntries(Object.entries(table)
+      .filter((entry): entry is [string, string] => typeof entry[1] === "string" && isChromeKey(entry[0])));
   })().catch(() => {
     LOCALE_KEYS.delete(code);
     return {};

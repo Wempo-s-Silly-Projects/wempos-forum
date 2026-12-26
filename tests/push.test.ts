@@ -212,6 +212,43 @@ test("no keys: GET says not configured, subscribing is a 503, nothing is stored 
   assert.equal(count(w.db, "push_subscriptions WHERE user_id = ?", w.id.alice ?? 0), 1);
 });
 
+// Beta or the live site may run this code before the owner has said yes to the
+// migration: everything else carries on, and notifications say "not set up".
+for (const keys of [false, true]) {
+  test(`before migration 0134 (keys ${keys ? "set" : "not set"}): nothing breaks, notifications aren't set up yet`, async () => {
+    const w = await world({ keys });
+    for (const table of ["push_subscriptions", "push_prefs", "push_daily"]) w.db.exec("DROP TABLE " + table);
+    w.db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(w.id.carol ?? 0);
+    const alice = w.session("alice");
+
+    const settings = await call(w.env, "/api/me/push", { session: alice });
+    assert.equal(settings.status, 200);
+    const data = await settings.json<{ configured: boolean; devices: unknown[] }>();
+    assert.equal(data.configured, false);
+    assert.deepEqual(data.devices, []);
+    assert.equal((await call(w.env, "/api/me/push")).status, 401, "guests are still refused");
+
+    const stats = await call(w.env, "/api/admin/push-stats?days=7", { session: w.session("carol") });
+    assert.equal(stats.status, 200);
+    assert.deepEqual((await stats.json<{ daily: unknown[] }>()).daily, []);
+    assert.equal((await call(w.env, "/api/admin/push-stats?days=7", { session: alice })).status, 403);
+
+    const prefs = { reply: true, mention: true, dm: true, dmPreview: "none" };
+    assert.equal((await call(w.env, "/api/me/push/prefs", { method: "PUT", body: prefs, session: alice })).status, 503);
+    assert.equal((await call(w.env, "/api/me/push/unsubscribe",
+      { method: "POST", body: { endpoint: "https://fcm.googleapis.com/fcm/send/z" }, session: alice })).status, 503);
+
+    const root = seedPost(w.db, { authorId: w.id.alice ?? 0, body: "hi" });
+    const reply = await call(w.env, `/api/posts/${root}/replies`,
+      { method: "POST", body: { body: "hi @alice" }, session: w.session("bob"), context: w.context });
+    assert.equal(reply.status, 201);
+    await w.settle();
+    assert.equal(w.service.sent.length, 0);
+    assert.equal((await call(w.env, "/api/me/export", { session: alice })).status, 200);
+    assert.equal((await call(w.env, "/api/auth/logout", { method: "POST", body: {}, session: alice })).status, 204);
+  });
+}
+
 test("subscribe auth: guest 401, no Origin 403, bad CSRF 403, banned 403, limited 429; good one 201", async () => {
   const w = await world();
   const browser = await fakeBrowser("https://fcm.googleapis.com/fcm/send/auth");

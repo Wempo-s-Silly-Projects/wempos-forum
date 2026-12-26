@@ -99,7 +99,7 @@ test("every page stays under 50 database queries", async () => {
   // A feed of 20 cards, each one a query if the page read reply previews.
   for (let i = 0; i < 25; i += 1) seedPost(env.__sqlite, { authorId: 1, body: "thread " + i });
   for (const session of [undefined, alice]) {
-    for (const path of ["/", "/posts/" + root, "/?q=thread", "/c/general", "/users/alice"]) {
+    for (const path of ["/", "/posts/" + root, "/?q=thread", "/c/general", "/users/alice", "/rules", "/privacy", "/tags", "/leaderboard", "/notifications", "/bookmarks", "/mine"]) {
       count = 0;
       await open(env, path, session ? { session } : {});
       assert.ok(count <= MAX_QUERIES, path + " took " + count + " queries");
