@@ -22,9 +22,11 @@
 // is refused by the route filter; this covers the way around it, a local
 // answer that redirects outside. example.com is reserved for examples.
 import { createServer } from "node:http";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
-import { Person } from "./browser.ts";
+import { Person, closeBrowser } from "./browser.ts";
+
+after(closeBrowser);
 
 test("a redirect to an outside address never leaves this machine", async () => {
   const visitor = await Person.open("local-only");
@@ -42,7 +44,7 @@ test("a redirect to an outside address never leaves this machine", async () => {
     const port = typeof address === "object" && address ? address.port : 0;
     await visitor.context.route(`http://out.localhost:${port}/`, (route) => route.continue());
     await assert.rejects(visitor.page.goto(`http://out.localhost:${port}/`), /ERR_PROXY_CONNECTION_FAILED/);
-    assert.ok(!seen.includes("example.com"), "the outside page answered");
+    assert.deepEqual(seen.filter((host) => !host.endsWith(".localhost")), [], "no outside page answered");
     assert.deepEqual(visitor.problems, ["redirected outside: https://example.com/"]);
   } finally {
     server.close();
