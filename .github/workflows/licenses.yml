@@ -10,6 +10,7 @@ on:
   push:
     branches:
       - development
+      - production
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
