@@ -10,6 +10,15 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ## [Unreleased]
 
+### Added
+
+- Three new owner switches in the site settings, all **off**: **EU ages for
+  optional consent** (`eu_consent_age_enforced`, only covers the recovery
+  email), **national minimum ages** (`national_minimum_age_enforced`, new
+  sign-ups only) and **close the forum to the UK** (`uk_block_enabled`, with a
+  dated log of every change). What they do and don't do is in
+  [docs/site-settings.md](docs/site-settings.md#the-country-switches).
+
 ### Changed
 
 - The forum's MCP endpoint (`/mcp`) speaks the new stateless MCP 2026-07-28
