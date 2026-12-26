@@ -268,6 +268,9 @@ export function makeEnv(overrides: Readonly<Record<string, unknown>> = {}): Test
     // Off by default; suites that test the CAPTCHA set CAPTCHA: "anubis" and
     // hand in a fake ANUBIS binding (tests/anubis.test.ts).
     CAPTCHA: "off",
+    // Off by default too: test requests carry no user agent, which the
+    // crawler budget counts as a robot. tests/crawler-budget.test.ts turns it on.
+    CRAWLER_BUDGET: "off",
     RELAY_TOKEN: TEST_RELAY_TOKEN,
     AGENT_TOKENS: "",
     VERSION: "9.9.9-test",

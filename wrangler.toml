@@ -214,6 +214,16 @@ namespace_id = "614202610141012"
 limit = 5
 period = 60
 
+# Crawler budget (api/core/crawler-budget.ts): requests the budget puts in
+# the bot class, per client IP. Per colo and approximate, like every
+# [[ratelimits]] binding; the daily share is the real cap.
+[[ratelimits]]
+name = "BOT_RATE_LIMITER"
+namespace_id = "614202610141014"
+[ratelimits.simple]
+limit = 60
+period = 60
+
 [[services]]
 binding = "ACCOUNTS_WORKER"
 service = "accounts"
@@ -398,6 +408,16 @@ namespace_id = "614202610143012"
 limit = 5
 period = 60
 
+# Crawler budget (api/core/crawler-budget.ts): requests the budget puts in
+# the bot class, per client IP. Per colo and approximate, like every
+# [[ratelimits]] binding; the daily share is the real cap.
+[[env.beta.ratelimits]]
+name = "BOT_RATE_LIMITER"
+namespace_id = "614202610143014"
+[env.beta.ratelimits.simple]
+limit = 60
+period = 60
+
 # No Wempo Accounts on beta (security audit 2026-12-17, owner-approved):
 # Accounts signs in against PRODUCTION's users table, but beta has its own
 # D1, so a redeemed prod user id could open a different beta account, and
@@ -546,6 +566,16 @@ namespace_id = "614202610144012"
 limit = 5
 period = 60
 
+# Crawler budget (api/core/crawler-budget.ts): requests the budget puts in
+# the bot class, per client IP. Per colo and approximate, like every
+# [[ratelimits]] binding; the daily share is the real cap.
+[[env.beta.previews.ratelimits]]
+name = "BOT_RATE_LIMITER"
+namespace_id = "614202610144014"
+[env.beta.previews.ratelimits.simple]
+limit = 60
+period = 60
+
 # Named preview environment: uses its own D1 database and rate-limit
 # namespaces. It deliberately does not declare production's SEARCH_DB,
 # Workers AI, Accounts service binding, or production feature flags.
@@ -657,6 +687,16 @@ name = "IMAGE_UPLOAD_RATE_LIMITER"
 namespace_id = "614202610142012"
 [env.preview.ratelimits.simple]
 limit = 5
+period = 60
+
+# Crawler budget (api/core/crawler-budget.ts): requests the budget puts in
+# the bot class, per client IP. Per colo and approximate, like every
+# [[ratelimits]] binding; the daily share is the real cap.
+[[env.preview.ratelimits]]
+name = "BOT_RATE_LIMITER"
+namespace_id = "614202610142014"
+[env.preview.ratelimits.simple]
+limit = 60
 period = 60
 
 [[env.preview.ratelimits]]

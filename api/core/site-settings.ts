@@ -359,6 +359,14 @@ export const SETTINGS = Object.freeze([
   // members' posts, replies and edits. There are no trust levels, so "new"
   // is an account younger than newuser_period_days (0 = nobody is new).
   // Staff are never limited. api/newuser-limits.ts checks them.
+  // The daily crawler budget (api/core/crawler-budget.ts): the percent of the
+  // free plan's daily Worker requests and D1 rows read that crawlers and AI
+  // agents may use before they get a 503 until 00:00 UTC. Members are never
+  // counted or blocked. 0 turns every crawler away; 100 lets them use all of it.
+  setting({
+    key: "crawler_share_percent", category: "spam", type: SETTING_TYPES.INT, default: 20, min: 0, max: 100,
+    labelKey: "siteSettings.label.crawlerShare", descriptionKey: "siteSettings.desc.crawlerShare",
+  }),
   setting({
     key: "newuser_period_days", category: "spam", type: SETTING_TYPES.INT, default: 1, min: 0, max: 365,
     labelKey: "siteSettings.label.newuserPeriodDays", descriptionKey: "siteSettings.desc.newuserPeriodDays",

@@ -134,6 +134,9 @@ const mcpCall = (name: string, args: Record<string, unknown>): Pick<Probe, "path
 
 // The requests a viewer's page loads make, plus the server-rendered pages.
 // `next:` paths are filled from an earlier response's cursor at run time.
+export const CRAWL_UA = "Mozilla/5.0 (compatible; ExampleBot/1.0; +https://example.com/bot)";
+export const BROWSER_UA = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0";
+
 export function probesFor(roots: number[], usernames: string[]): Probe[] {
   const recent = roots.slice(-1)[0] ?? 1;
   const busy = roots[Math.floor(roots.length * 0.9)] ?? 1;
@@ -179,6 +182,16 @@ export function probesFor(roots: number[], usernames: string[]): Probe[] {
     { name: "mcp-get-post", ...mcpCall("get_post", { id: busy }) },
     { name: "tag-page", path: "/api/tags/help/posts" },
     { name: "user-directory", path: "/api/user-directory" },
+    // A crawl (docs/crawler-budget.md): a robot user agent on pages and agent
+    // surfaces, plus a browser on the same post page for comparison. With a
+    // viewer's cookie these show that members are not counted.
+    { name: "crawl-html-home", path: "/", headers: { "User-Agent": CRAWL_UA, Accept: "text/html" } },
+    { name: "crawl-html-post", path: "/posts/" + busy, headers: { "User-Agent": CRAWL_UA, Accept: "text/html" } },
+    { name: "browser-html-post", path: "/posts/" + busy, headers: { "User-Agent": BROWSER_UA, Accept: "text/html" } },
+    { name: "crawl-md-post", path: "/posts/" + old, headers: { "User-Agent": CRAWL_UA, Accept: "text/markdown" } },
+    { name: "crawl-api-post", path: "/api/posts/" + old, headers: { "User-Agent": "python-requests/2.32" } },
+    { name: "crawl-feed", path: "/feed.xml", headers: { "User-Agent": CRAWL_UA } },
+    { name: "crawl-sitemap", path: "/sitemap.xml", headers: { "User-Agent": CRAWL_UA } },
   ];
   for (const name of usernames) list.push({ name: "profile-" + name, path: "/api/users/" + name });
   return list;
@@ -209,10 +222,12 @@ export async function measure(root: string, sqliteFile: string, outDir: string) 
       if (!path) continue;
       const counter: Counter = { rowsRead: 0, rowsWritten: 0, statements: 0 };
       const verbose = process.env.COST_LOG && (process.env.COST_LOG === probe.name + ":" + viewer);
-      const env = makeEnv({ FORUM_DB: countingDb(db, counter, verbose ? (sql, rows) => console.log(String(rows).padStart(7), sql.replace(/\s+/g, " ")) : undefined) });
+      // The crawler budget runs as in production (COST_CRAWLER_BUDGET=off to compare without).
+      const env = makeEnv({ CRAWLER_BUDGET: process.env.COST_CRAWLER_BUDGET ?? "on", FORUM_DB: countingDb(db, counter, verbose ? (sql, rows) => console.log(String(rows).padStart(7), sql.replace(/\s+/g, " ")) : undefined) });
       const pending: Promise<unknown>[] = [];
       const ctx = { waitUntil: (p: Promise<unknown>) => { pending.push(p); }, passThroughOnException() {} } as unknown as ExecutionContext;
-      const headers = new Headers(probe.headers ?? {});
+      // People's requests come from a browser; crawl probes set their own user agent.
+      const headers = new Headers({ "User-Agent": BROWSER_UA, ...probe.headers });
       if (cookie) headers.set("Cookie", cookie);
       const response = await fetchHandler(new Request("https://wempos-forum.com" + path, { headers, method: probe.method ?? "GET", ...(probe.body === undefined ? {} : { body: probe.body }) }), env, ctx);
       const body = await response.text();
