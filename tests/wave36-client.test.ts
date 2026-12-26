@@ -32,6 +32,7 @@ import {
 import { groupRoster, paintRosterGroups } from "#client/who-online-groups.js";
 import { makeEnv } from "./helpers/d1.ts";
 import { call, now, seedUser } from "./helpers/seed.ts";
+import { mayKeepEnglish } from "./helpers/i18n-expectations.ts";
 
 const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const NEW_KEYS = [
@@ -197,7 +198,7 @@ test("wave 36: every new key is in en.json and translated in all 20 locales", ()
     for (const name of others) {
       const messages = JSON.parse(readFileSync(new URL(name, dir), "utf8"));
       assert.equal(typeof messages[key], "string", name + " " + key);
-      assert.notEqual(messages[key], en[key], name + " " + key + " is untranslated");
+      if (!mayKeepEnglish(name, key)) assert.notEqual(messages[key], en[key], name + " " + key + " is untranslated");
       for (const slot of en[key].match(/\{\w+\}/g) || []) assert.ok(messages[key].includes(slot), name + " " + key + " " + slot);
     }
   }

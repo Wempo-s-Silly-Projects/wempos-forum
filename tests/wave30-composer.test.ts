@@ -35,6 +35,7 @@ import { createTextarea } from "#client/forms.js";
 import { createEditComposer, editHasUnsavedChanges } from "#client/render.js";
 import { MAX_COMPOSER_BODY_CHARS } from "../api/posts-write.ts";
 import { LOCALES } from "#client/i18n.js";
+import { mayKeepEnglish } from "./helpers/i18n-expectations.ts";
 
 // fake-dom does not mirror dataset into [data-*] selectors, so walk it.
 const byData = (root: unknown, key: string, value?: string): FakeNode | null => {
@@ -262,7 +263,7 @@ test("new strings exist in en and are translated in all 20 locales", () => {
     const bag = JSON.parse(read(`public/locales/${code}.json`));
     for (const key of NEW_KEYS) {
       assert.equal(typeof bag[key], "string", `${code} ${key}`);
-      assert.notEqual(bag[key], en[key], `${code} ${key} is translated`);
+      if (!mayKeepEnglish(code)) assert.notEqual(bag[key], en[key], `${code} ${key} is translated`);
     }
   }
 });

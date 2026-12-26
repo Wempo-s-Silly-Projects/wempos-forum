@@ -69,7 +69,7 @@
   },
   "ee": {
     "level": "cant-verify",
-    "reason": "No reader here is confident in Ewe. Safety text we could not vouch for stays in English until a native speaker checks it."
+    "reason": "Nobody here can vouch for Ewe, and a sample check still found mistakes. Sign-in, safety, privacy and moderation messages are all in English; the rest needs a native speaker."
   },
   "eu": {
     "level": "partly",
@@ -81,7 +81,7 @@
   },
   "kw": {
     "level": "cant-verify",
-    "reason": "No reader here is confident in Cornish. Safety text we could not vouch for stays in English until a native speaker checks it."
+    "reason": "Nobody here can vouch for Cornish, and a sample check still found mistakes. Sign-in, safety, privacy and moderation messages are all in English; the rest needs a native speaker."
   },
   "my": {
     "level": "partly",

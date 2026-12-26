@@ -2384,7 +2384,7 @@
   "mcpSetup.serverCard": "MCP-сервералъул карточка",
   "mcpSetup.agentCard": "A2A агенталъул карточка",
   "mcpSetup.skills": "агентазул махщалил каталог",
-  "mcpSetup.llms": "AIялъе гьабураб текстияб нухмалъи",
+  "mcpSetup.llms": "AI-ялъе гьабураб текстияб нухмалъи",
   "maintenance.movingTitle": "{siteName} is moving your data to a fresh new home:3",
   "maintenance.movingBody": "i'm carefully moving posts, accounts, and data to our new data provider. {siteName} will be back shortly:3",
   "maintenance.checkBack": "Check back soon.",
