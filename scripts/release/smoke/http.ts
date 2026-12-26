@@ -69,6 +69,17 @@ export class SmokeFailure extends Error {
   override readonly name = "SmokeFailure";
 }
 
+// Another build answered. Right after a release that's only the old one, still
+// going at some Cloudflare location.
+export class OtherBuild extends SmokeFailure {}
+
+// Only our own messages are known to be safe to print.
+export function failure(error: unknown): { readonly detail: string; readonly otherBuild?: boolean } {
+  if (error instanceof OtherBuild) return { detail: error.message, otherBuild: true };
+  if (error instanceof SmokeFailure) return { detail: error.message };
+  return { detail: `could not be checked (${error instanceof Error ? error.name : "error"})` };
+}
+
 export interface ClientOptions {
   readonly origin: string;
   readonly headers: Readonly<Record<string, string>>;
