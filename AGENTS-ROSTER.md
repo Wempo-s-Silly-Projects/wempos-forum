@@ -6,7 +6,7 @@ Seats are spawned per task and dissolved afterwards; nothing idles. There are
 no committed seat agents (no `.claude/agents/` folder), so when you field a
 seat, put its charter and the Section Q laws in the brief.
 
-Routing: generic lanes go to `ecc:*` agents; fleet governance (taskboard,
+Routing: generic lanes go to the built-in generic agents; fleet governance (taskboard,
 ritual, compliance, roster) goes to these seats.
 
 | Group | Seats |
