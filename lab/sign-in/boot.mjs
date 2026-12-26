@@ -69,7 +69,8 @@ export function resolveRoots(source = process.env.LAB_SOURCE || "worktree") {
   if (source === "worktree") return { ...REPOS, nodeModules: {} };
   if (source !== "head") throw new Error(`LAB_SOURCE must be worktree or head, not ${source}`);
   const roots = { nodeModules: {} };
-  const cache = join(tmpdir(), "signin-lab-src");
+  // Inside the checkout, not the shared temp dir, where others could plant files.
+  const cache = join(FORUM_ROOT, "node_modules", ".cache", "signin-lab-src");
   for (const [name, repo] of Object.entries(REPOS)) {
     const sha = execFileSync("git", ["-C", repo, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
     const dir = join(cache, `${name}-${sha}`);
