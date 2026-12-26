@@ -1,0 +1,76 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// An owner brings an old forum in through the real page: the reader runs in
+// the browser, the pieces go up, the every-minute cron writes them in, and
+// an old topic link lands on the imported post.
+import assert from "node:assert/strict";
+import { after, test } from "node:test";
+import { join } from "node:path";
+import { ADMIN_URL, BASE_URL, closeBrowser, Person } from "./browser.ts";
+import { ROOT } from "./server.ts";
+
+const BACKUP = join(ROOT, "tests", "fixtures", "import-mybb", "mybb18-phpmyadmin.sql");
+const MAX_TICKS = 20;
+
+after(closeBrowser);
+
+const cronTick = async (): Promise<void> => {
+  const answer = await fetch(`${BASE_URL}/cdn-cgi/handler/scheduled?cron=*+*+*+*+*`);
+  assert.equal(answer.status, 200, `cron: ${answer.status} ${await answer.text()}`);
+};
+
+test("the owner uploads an old MyBB backup and its topics come in", async () => {
+  const me = await Person.open("owner", "owner");
+  await me.run("import-upload", async () => {
+    const { page } = me;
+    // The panel's host keeps its own session. On the real site both hosts are
+    // one site; 127.0.0.1 and localhost aren't, so the forum refuses a trip
+    // that starts by a click there (Sec-Fetch-Site). Open its second step.
+    const start = await page.request.get(`${ADMIN_URL}/admin-handoff/start?next=/admin/import`, { maxRedirects: 0 });
+    await page.goto(start.headers().location ?? "", { waitUntil: "domcontentloaded" });
+    await me.settle();
+    const panel = page.locator(".community-import");
+    await panel.getByRole("button", { name: "MyBB" }).click();
+    const form = panel.locator(".import-upload");
+    await form.locator("input[type=file]").setInputFiles(BACKUP);
+    await form.locator("input[type=text], input:not([type])").first().fill("Old Place");
+    for (const box of await form.locator("input[type=checkbox]").all()) await box.check();
+    await form.locator("button").click();
+    await panel.locator("h3", { hasText: "Old Place" }).waitFor();
+    await me.expectClean("uploading the backup");
+
+    const started = await me.write("POST", /^\/api\/admin\/import\/go$/, () => panel.locator("button.button").first().click());
+    assert.ok(started.ok, `starting: ${started.status} ${started.text}`);
+    const forumLink = panel.locator("a[href='/']");
+    for (let tick = 0; tick < MAX_TICKS && await forumLink.count() === 0; tick += 1) {
+      await cronTick();
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await panel.locator("h3").first().waitFor();
+    }
+    assert.equal(await forumLink.count(), 1, `not done after ${MAX_TICKS} ticks: ${await panel.innerText()}`);
+    await me.expectClean("importing");
+
+    await me.goto("/showthread.php?tid=1");
+    assert.match(page.url(), /\/posts\/\d+/, "the old topic link redirects");
+    await page.locator("article.post-card").first().waitFor();
+    await me.expectClean("following an old link");
+  });
+});

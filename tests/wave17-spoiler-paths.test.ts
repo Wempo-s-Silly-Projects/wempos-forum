@@ -174,6 +174,7 @@ const NOT_A_SPOILER_SURFACE = new Map([
   ["api/dm-groups.ts:GROUP_PREVIEW_MAX_CHARS", "group DM preview (chat never renders spoilers)"],
   ["api/dm-groups.ts:maxChars", "stored-length clamp on write (member DM_MAX_BODY_CHARS or the staff cap)"],
   ["api/wall.ts:WALL_MAX_CHARS", "stored-length clamp on write"],
+  ["api/import/jobs-staged.ts:max", "stored-length clamp on uploaded import records, never a preview"],
   ["api/list-filter.ts:FILTER_MAX_TOKENS", "caps how many typed filter tokens count, not a post body"],
   ["api/list-filter.ts:FILTER_MAX_CHARS","caps the typed filter query, not a post body (result excerpts go through maskedExcerpt)"],
   ["public/js/chat-widget-threads.js:MESSAGE_PREVIEW_MAX", "chat thread-list preview (chat never renders spoilers)"],
