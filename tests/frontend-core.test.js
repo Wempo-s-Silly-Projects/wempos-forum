@@ -28,6 +28,7 @@ import { readMenuLinks, safeMenuHref } from "../public/js/core/menu-links.js";
 import { wordsInPath } from "../public/js/core/not-found.js";
 import { createRegistry } from "../public/js/core/pages.js";
 import { compareCells } from "../public/js/core/polish.js";
+import { durationText, fullTime, shortTimeAgo, timeAgo } from "../public/js/core/time.js";
 import { errorReport } from "../public/js/core/telemetry.js";
 import { readEmoji } from "../public/js/core/emoji.js";
 import { importsOf, withPreloads } from "../scripts/preloads.js";
@@ -110,6 +111,19 @@ test("shortcuts: one key, two keys in time, and too late", () => {
 test("tables sort numbers by size and words by the alphabet", () => {
   assert.deepEqual(["1,200", "30", "4"].sort(compareCells), ["4", "30", "1,200"]);
   assert.deepEqual(["bob", "Ann"].sort(compareCells), ["Ann", "bob"]);
+});
+
+test("times read like people say them", () => {
+  const now = Date.UTC(2026, 5, 20, 12);
+  const at = { now, locale: "en" };
+  const [minute, hour, day] = [60_000, 3_600_000, 86_400_000];
+  assert.deepEqual([-minute, 20_000, 59.9 * minute, 23.9 * hour, 6.9 * day].map((ago) => timeAgo(now - ago, at)),
+    ["now", "now", "59 minutes ago", "23 hours ago", "6 days ago"]);
+  assert.equal(timeAgo(now - 7 * day, at), "Jun 13, 2026");
+  assert.equal(shortTimeAgo(now - 5 * minute, at), "5m ago");
+  assert.equal(shortTimeAgo(now - 20 * day, at), "3w ago");
+  assert.deepEqual([timeAgo("nope", at), shortTimeAgo(null, at), fullTime(undefined, "en")], ["", "", ""]);
+  assert.deepEqual([3 * day + 14 * minute, 2 * hour, 59_000, -5, NaN].map((left) => durationText(left, "en")), ["3d 0h 14m", "2h 0m", "0m", "0m", "0m"]);
 });
 
 test("a page that isn't there offers the words in its address", () => {

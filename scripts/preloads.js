@@ -34,6 +34,8 @@ const BLOCK = /( *)<!-- modulepreload:start -->[\s\S]*?<!-- modulepreload:end --
 const ENTRY = /<script type="module"[^>]* src="([^"]+)"/g;
 // The pages people land on most; they're fetched along with the first scripts.
 const HOT_PAGES = ["/js/read/feed.js", "/js/read/post.js"];
+// Loaded late on purpose (the page works without), but nearly every page has it.
+const HOT_LIBRARIES = ["/js/vendor/minidenticons.js"];
 const STATIC_IMPORT = /^(?:import|export)\b[^;]*?from\s*"([^"]+)"|^import\s*"([^"]+)"/gm;
 
 const read = (path) => readFileSync(new URL(path.slice(1), PUBLIC), "utf8");
@@ -54,7 +56,7 @@ export function moduleGraph(starts, readSource = read) {
 export function preloadList(html) {
   const entries = [...html.matchAll(ENTRY)].map(([, path]) => path);
   const hot = HOT_PAGES.filter((path) => existsSync(new URL(path.slice(1), PUBLIC)));
-  return moduleGraph([...entries, ...hot]).filter((path) => !entries.includes(path));
+  return moduleGraph([...entries, ...hot, ...HOT_LIBRARIES]).filter((path) => !entries.includes(path));
 }
 
 const { imports, integrity } = JSON.parse(readFileSync(INDEX, "utf8").match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
