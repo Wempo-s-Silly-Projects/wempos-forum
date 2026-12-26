@@ -243,6 +243,8 @@ routes = [
 
 [env.beta.vars]
 SITE_ORIGIN = "https://beta.wempos-forum.com"
+# Unannounced removal drills (api/removal-drill.ts). Beta only, never production.
+REMOVAL_DRILLS = "on"
 ADMIN_ORIGIN = "https://admin.beta.wempos-forum.com"
 
 CAPTCHA = "anubis"
@@ -303,6 +305,13 @@ migrations_dir = "migrations-search"
 
 [env.beta.ai]
 binding = "AI"
+
+# Scales a stored picture down for its fingerprint (api/image-copies.ts), once
+# per picture. Free plan: 5,000 different transformations a month, then an
+# error, never a bill: https://developers.cloudflare.com/images/pricing/
+# Beta first; production gets the same block once this one is proven.
+[env.beta.images]
+binding = "IMAGES"
 
 [[env.beta.r2_buckets]]
 binding = "MEDIA"

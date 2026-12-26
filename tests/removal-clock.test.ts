@@ -1,0 +1,438 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// The 48-hour removal clock (api/removal-clock.ts, removal-desk.ts,
+// removal-people.ts, image-copies.ts): alerts, second responders, the
+// 24-hour safety hide, altered copies, and undoing all of it.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
+import { ALERT_HOURS, alertDue, alertWords, clockHolderId, fileRemovalRequest, hideWaiting, nextAlertAt, readPlaces, runRemovalClock, type RemovalFiling } from "../api/removal-clock.ts";
+import { deletePictureStatements, pictureWork, pruneOrphanPrints, scaledShape } from "../api/image-copies.ts";
+import { makePrint, sealPrint } from "../api/core/image-print.ts";
+import { forumDb } from "../api/core/forum-db.ts";
+
+const HOUR = 3600;
+const START = 1_800_000_000;
+const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const hash = (letter: string) => letter.repeat(64);
+interface Mail { readonly to: string; readonly subject: string; readonly text: string }
+
+let counter = 0;
+async function person(env: TestEnv, role: string) {
+  counter += 1;
+  const username = `clk${counter}`;
+  const id = await seedUser(env.__sqlite, { username, role });
+  return { id, username, session: forgeSession(env.__sqlite, id) };
+}
+type Person = Awaited<ReturnType<typeof person>>;
+
+async function setup() {
+  const mails: Mail[] = [];
+  const env = makeEnv({
+    CAPTCHA: "off", SITE_ORIGIN: "https://wempos-forum.com", ALERT_MAIL_FROM: "alerts@wempos-forum.com",
+    ALERT_EMAIL: { send: async (mail: Mail) => { mails.push(mail); return { messageId: "1" }; } },
+  });
+  const owner = await person(env, "admin");
+  env.__sqlite.prepare("INSERT INTO removal_responders (user_id, alert_email, added_by, created_at) VALUES (?, 'owner@example.com', ?, 0)").run(owner.id, owner.id);
+  return { env, mails, owner, member: await person(env, "member") };
+}
+const filing = (locations: string, more: Partial<RemovalFiling> = {}): RemovalFiling => ({
+  locations, details: "", actingFor: "self", signature: "Sam Example", contact: "sam@example.com", source: "form", missing: [], mailKey: null, drill: false, ...more,
+});
+const attach = (env: TestEnv, n: number, postId: number, by: number, key: string) =>
+  env.__sqlite.prepare("INSERT INTO attachments (id, post_id, created_by, created_at, mime, version, status, source_kind, hash) VALUES (?, ?, ?, 0, 'image/png', 'v1', 'approved', 'upload', ?)").run(uuid(n), postId, by, key);
+const value = (env: TestEnv, sql: string, ...args: (string | number)[]) => Object.values(env.__sqlite.prepare(sql).get(...args) ?? {})[0];
+const visibility = (env: TestEnv, id: number) => value(env, "SELECT visibility FROM posts WHERE id = ?", id);
+const revoked = (env: TestEnv, key: string) => Number(value(env, "SELECT COUNT(*) FROM revoked_attachment_hashes WHERE hash = ?", key));
+const act = (env: TestEnv, who: Person, id: number, what: string, body: unknown = {}) =>
+  call(env, `/api/admin/take-it-down/${id}/${what}`, { method: "POST", session: who.session, body });
+interface Listed { id: number; posts: { id: number; url: string }[]; pictures: { key: string }[]; copies: { key: string; verdict: string; places: { kind: string; url: string | null }[] }[]; ackedBy: string | null; heldAt: string | null }
+interface Queue { owner: boolean; requests: Listed[]; alerts: { unreachable: boolean; people: { userId: number; email: string | null }[] }; search: { working: boolean } }
+const queue = async (env: TestEnv, who: Person): Promise<Queue> => (await call(env, "/api/admin/take-it-down", { session: who.session })).json<Queue>();
+
+// A picture with enough going on to fingerprint: soft blobs, seeded.
+function pixels(seed: number, width = 200, height = 150, gain = 1): Uint8Array {
+  const wave = (n: number) => { const x = Math.sin(seed * 91.7 + n * 47.3) * 43758.5; return x - Math.floor(x); };
+  const blobs = Array.from({ length: 60 }, (_, n) => ({ x: wave(n) * 200, y: wave(n + 100) * 150, r: 4 + wave(n + 200) * 14, v: wave(n + 300) * 200 - 100 }));
+  const rgba = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) {
+    const px = (x * 200) / width; const py = (y * 150) / height;
+    const light = blobs.reduce((sum, b) => sum + b.v * Math.exp(-((px - b.x) ** 2 + (py - b.y) ** 2) / (b.r * b.r)), 128) * gain;
+    rgba.fill(Math.max(0, Math.min(255, light)), (y * width + x) * 4, (y * width + x) * 4 + 3);
+    rgba[(y * width + x) * 4 + 3] = 255;
+  }
+  return rgba;
+}
+const savePrint = (env: TestEnv, key: string, rgba: Uint8Array, width = 200, height = 150) => {
+  const print = makePrint(rgba, width, height);
+  assert.ok(print);
+  env.__sqlite.prepare("INSERT OR REPLACE INTO image_prints (image_key, state, print, sealed, created_at) VALUES (?, 'done', ?, ?, 0)").run(key, print, sealPrint(print));
+  env.__sqlite.prepare("DELETE FROM print_queue WHERE image_key = ?").run(key);
+};
+async function work(env: TestEnv, now: number) {
+  for (let i = 0; i < 30 && await pictureWork(env, now); i += 1);
+}
+
+test("links in free text: replies, pictures, profiles, and other sites are skipped", () => {
+  const places = readPlaces(
+    `look: https://wempos-forum.com/posts/15#reply-20, /posts/7 and https://evil.example/posts/99 https://wempos-forum.com/api/attachments/${uuid(3)}?v=1 https://www.wempos-forum.com/users/Sam%20B`,
+    "https://wempos-forum.com",
+  );
+  assert.deepEqual(places.posts, [20, 7]);
+  assert.deepEqual(places.attachments, [uuid(3)]);
+  assert.deepEqual(places.names, ["sam b"]);
+});
+
+test("alerts get closer together near the deadline and never stop by themselves", () => {
+  let at = START;
+  const hours: number[] = [];
+  for (let i = 0; i < ALERT_HOURS.length + 2; i += 1) { hours.push((at - START) / HOUR); at = nextAlertAt(START, at, false); }
+  assert.deepEqual(hours, [...ALERT_HOURS, 50, 52]);
+  assert.equal(nextAlertAt(START, START + HOUR, true), START + 24 * HOUR, "'i'm on it' only quiets the first day");
+  assert.equal(nextAlertAt(START, START + 40 * HOUR, true), START + 42 * HOUR);
+  const text = alertWords([{ open: true, dueAt: START + 3 * HOUR, held: true }], START);
+  assert.match(text.title, /3 hours left/);
+  assert.match(alertWords([{ open: true, dueAt: START - 1, held: false }], START).title, /OVERDUE/);
+});
+
+test("filing alerts people outside the forum at once, and a repeated email doesn't", async () => {
+  const { env, mails, member } = await setup();
+  const post = seedPost(env.__sqlite, { authorId: member.id, body: "secret title" });
+  const mail = filing(`/posts/${post}`, { source: "email", mailKey: "m1" });
+  const first = await fileRemovalRequest(env, null, mail, START);
+  assert.equal(first.dueAt, START + 48 * HOUR);
+  assert.equal(mails.length, 1);
+  assert.doesNotMatch(JSON.stringify(mails), /sam@|Sam Example|secret|posts\//, "nothing from the request leaves the forum");
+  assert.equal(value(env, "SELECT first_alert_at FROM ncii_requests WHERE id = ?", first.id), START);
+  assert.equal((await fileRemovalRequest(env, null, mail, START + 60)).duplicate, true);
+  assert.equal(await alertDue(env, START + 60), 0);
+  assert.equal(mails.length, 1);
+  assert.equal(await alertDue(env, START + HOUR), 1);
+  assert.equal(await alertDue(env, START + HOUR), 0, "claimed once");
+  assert.equal(mails.length, 2);
+});
+
+test("an alert nobody took is tried again after 10 minutes", async () => {
+  const { env } = await setup();
+  let tries = 0;
+  Object.assign(env, { ALERT_EMAIL: { send: async () => { tries += 1; throw new Error("refused"); } } });
+  const { id } = await fileRemovalRequest(env, null, filing("somewhere"), START);
+  assert.equal(value(env, "SELECT first_alert_at FROM ncii_requests WHERE id = ?", id), null);
+  await alertDue(env, START + 9 * 60);
+  assert.equal(tries, 1);
+  await alertDue(env, START + 10 * 60);
+  assert.equal(tries, 2);
+});
+
+test("a flood of requests doesn't become a flood of alerts", async () => {
+  const { env, mails } = await setup();
+  for (let i = 0; i < 30; i += 1) await fileRemovalRequest(env, null, filing(`somewhere ${i}`), START + i * 20);
+  assert.ok(mails.length <= 7, String(mails.length));
+  for (let minute = 10; minute < 40; minute += 1) await alertDue(env, START + minute * 60);
+  assert.equal(value(env, "SELECT COUNT(*) FROM ncii_requests WHERE first_alert_at IS NULL"), 0, "but every one of them is alerted");
+});
+
+test("at 24 hours the forum hides what was reported, and declining puts it all back", async () => {
+  const { env, owner, member } = await setup();
+  const post = seedPost(env.__sqlite, { authorId: member.id, body: "pic" });
+  const other = seedPost(env.__sqlite, { authorId: member.id, body: "same pic" });
+  const already = seedPost(env.__sqlite, { authorId: member.id, body: "hidden before http://x" });
+  attach(env, 1, post, member.id, hash("a"));
+  attach(env, 2, other, member.id, hash("a"));
+  env.__sqlite.prepare("UPDATE posts SET visibility = 'hidden' WHERE id = ?").run(already);
+  env.__sqlite.prepare("INSERT INTO mod_holds (target_kind, target_id, holder_kind, holder_id, created_at) VALUES ('post', ?, 'staff', ?, 0)").run(already, owner.id);
+  const { id } = await fileRemovalRequest(env, null, filing(`/posts/${post} /posts/${already}`), START);
+  assert.deepEqual(await hideWaiting(env, START + 24 * HOUR - 1), []);
+  await runRemovalClock(env, START + 24 * HOUR);
+  assert.equal(visibility(env, post), "hidden");
+  assert.equal(revoked(env, hash("a")), 1, "the same picture elsewhere stops being served");
+  assert.equal(value(env, "SELECT COUNT(*) FROM attachments"), 2, "nothing is deleted");
+  assert.deepEqual(await hideWaiting(env, START + 25 * HOUR), [], "once");
+  assert.equal((await act(env, owner, id, "decline")).status, 200);
+  assert.equal(visibility(env, post), "public");
+  assert.equal(visibility(env, already), "hidden", "somebody else's hold stays");
+  assert.equal(revoked(env, hash("a")), 0);
+  assert.equal(value(env, "SELECT COUNT(*) FROM mod_holds WHERE holder_id = ? AND released_at IS NULL", clockHolderId(id)), 0);
+  assert.equal(value(env, "SELECT next_alert_at FROM ncii_requests WHERE id = ?", id), null);
+});
+
+test("declining one request keeps what another open one still hides", async () => {
+  const { env, owner, member } = await setup();
+  const post = seedPost(env.__sqlite, { authorId: member.id, body: "pic" });
+  attach(env, 1, post, member.id, hash("a"));
+  const one = await fileRemovalRequest(env, null, filing(`/posts/${post}`), START);
+  const two = await fileRemovalRequest(env, null, filing(`/posts/${post} again`), START);
+  await hideWaiting(env, START + 24 * HOUR);
+  await act(env, owner, one.id, "decline");
+  assert.equal(visibility(env, post), "hidden");
+  assert.equal(revoked(env, hash("a")), 1);
+  await act(env, owner, two.id, "decline");
+  assert.equal(visibility(env, post), "public");
+  assert.equal(revoked(env, hash("a")), 0);
+});
+
+test("an incomplete emailed request is never hidden by itself", async () => {
+  const { env, member } = await setup();
+  const post = seedPost(env.__sqlite, { authorId: member.id, body: "http://pic" });
+  await fileRemovalRequest(env, null, filing(`/posts/${post}`, { source: "email", mailKey: "x", missing: ["signature"] }), START);
+  assert.deepEqual(await hideWaiting(env, START + 30 * HOUR), []);
+  assert.equal(visibility(env, post), "public");
+});
+
+test("altered copies are found, shown to a person, and removed with the original", async () => {
+  const { env, owner, member } = await setup();
+  const post = seedPost(env.__sqlite, { authorId: member.id, body: "original" });
+  const copy = seedPost(env.__sqlite, { authorId: member.id, body: "smaller, darker" });
+  const unrelated = seedPost(env.__sqlite, { authorId: member.id, body: "something else" });
+  attach(env, 1, post, member.id, hash("a"));
+  attach(env, 2, copy, member.id, hash("b"));
+  attach(env, 3, unrelated, member.id, hash("c"));
+  savePrint(env, hash("a"), pixels(1));
+  savePrint(env, hash("b"), pixels(1, 160, 120, 0.9), 160, 120);
+  savePrint(env, hash("c"), pixels(2));
+  const { id } = await fileRemovalRequest(env, null, filing(`/posts/${post}`), START);
+  await work(env, START + 60);
+  const before = await queue(env, owner);
+  const request = before.requests[0];
+  assert.deepEqual(request?.posts.map((row) => row.id), [post]);
+  assert.deepEqual(request?.copies.map((row) => [row.key, row.verdict, row.places[0]?.url]), [[hash("b"), "copy", `/posts/${copy}`]]);
+  assert.equal((await act(env, owner, id, "remove", { postIds: [post], pictures: [hash("c")] })).status, 400, "only pictures of this request");
+  const done = await act(env, owner, id, "remove", { postIds: [post], pictures: [hash("b")] });
+  assert.equal(done.status, 200);
+  assert.deepEqual(env.__sqlite.prepare("SELECT hash FROM attachments").all().map((row) => row.hash), [hash("c")]);
+
+  assert.equal(value(env, "SELECT COUNT(*) FROM image_prints WHERE image_key IN (?, ?)", hash("a"), hash("b")), 0, "no thumbnail outlives a removed picture");
+  assert.equal(value(env, "SELECT COUNT(*) FROM removal_targets WHERE print IS NOT NULL AND blocked = 1"), 2);
+
+  // Another altered copy uploaded a week later wakes its people again.
+  const late = seedPost(env.__sqlite, { authorId: member.id, body: "back again" });
+  attach(env, 4, late, member.id, hash("d"));
+  await pruneOrphanPrints(env);
+  savePrint(env, hash("d"), pixels(1, 180, 135), 180, 135);
+  await work(env, START + 170 * HOUR);
+  assert.equal(revoked(env, hash("d")), 1, "not served while a person looks");
+  assert.equal(await alertDue(env, START + 170 * HOUR), 1);
+  assert.equal((await act(env, owner, id, "copies", { keep: [hash("d")] })).status, 200);
+  assert.equal(revoked(env, hash("d")), 0);
+  assert.equal(value(env, "SELECT next_alert_at FROM ncii_requests WHERE id = ?", id), null);
+});
+
+test("undecided maybe-copies keep their reminder, and 'not a copy' frees a hidden one", async () => {
+  const { env, owner, member } = await setup();
+  const post = seedPost(env.__sqlite, { authorId: member.id, body: "original" });
+  const near = seedPost(env.__sqlite, { authorId: member.id, body: "near" });
+  attach(env, 1, post, member.id, hash("a"));
+  attach(env, 2, near, member.id, hash("b"));
+  const { id } = await fileRemovalRequest(env, null, filing(`/posts/${post}`), START);
+  env.__sqlite.prepare("INSERT INTO removal_suspects (request_id, image_key, verdict, score, created_at) VALUES (?, ?, 'copy', 1, 0), (?, ?, 'maybe', 0.5, 0)").run(id, hash("b"), id, hash("e"));
+  await hideWaiting(env, START + 24 * HOUR);
+  assert.equal(revoked(env, hash("b")), 1);
+  assert.equal((await act(env, owner, id, "remove", { postIds: [post], keep: [hash("b")] })).status, 200);
+  assert.equal(revoked(env, hash("b")), 0);
+  assert.ok(Number(value(env, "SELECT next_alert_at FROM ncii_requests WHERE id = ?", id)) > 0);
+  assert.equal((await act(env, owner, id, "copies", { remove: [hash("e")] })).status, 200);
+  assert.equal(value(env, "SELECT next_alert_at FROM ncii_requests WHERE id = ?", id), null);
+});
+
+test("only the owner names responders; a responder can work the queue but nothing else", async () => {
+  const { env, owner, member } = await setup();
+  const admin = await person(env, "moderator");
+  const add = (who: Person, body: unknown) => call(env, "/api/admin/removal-responders", { method: "POST", session: who.session, body });
+  assert.equal((await call(env, "/api/admin/take-it-down", { session: admin.session })).status, 403);
+  assert.equal((await add(admin, { username: admin.username })).status, 403);
+  assert.equal((await add(owner, { username: member.username })).status, 400, "not an admin");
+  env.__sqlite.prepare("INSERT OR REPLACE INTO member_facts (user_id, age_bracket, updated_at) VALUES (?, '16-17', 0)").run(admin.id);
+  assert.equal((await add(owner, { username: admin.username })).status, 400, "under 18");
+  env.__sqlite.prepare("INSERT OR REPLACE INTO member_facts (user_id, age_bracket, updated_at) VALUES (?, '18+', 0)").run(admin.id);
+  assert.equal((await add(owner, { username: admin.username, email: "nope" })).status, 400);
+  assert.equal((await add(owner, { username: admin.username, email: "second@example.com" })).status, 201);
+  const { id } = await fileRemovalRequest(env, null, filing("x"), START);
+  const seen = await queue(env, admin);
+  assert.equal(seen.owner, false);
+  assert.equal(seen.alerts.people.find((row) => row.userId === owner.id)?.email, null, "the owner's address stays private");
+  assert.equal((await act(env, admin, id, "ack")).status, 200);
+  assert.equal((await queue(env, owner)).requests[0]?.ackedBy, admin.username);
+  assert.equal((await call(env, "/api/admin/legal-holds", { method: "POST", session: admin.session, body: { kind: "user", target: member.username } })).status, 403);
+  assert.equal((await act(env, member, id, "decline")).status, 403);
+  env.__sqlite.prepare("UPDATE users SET role = 'member' WHERE id = ?").run(admin.id);
+  assert.equal((await call(env, "/api/admin/take-it-down", { session: admin.session })).status, 403, "no longer an admin, no longer a responder");
+});
+
+test("picture previews: this request's only, never cached, never from private messages", async () => {
+  const { env, owner, member } = await setup();
+  const post = seedPost(env.__sqlite, { authorId: member.id, body: "original" });
+  attach(env, 1, post, member.id, hash("a"));
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  env.__sqlite.prepare("INSERT INTO attachment_chunks (attachment_id, kind, seq, data) VALUES (?, 'approved', 0, ?)").run(uuid(1), png);
+  const { id } = await fileRemovalRequest(env, null, filing(`/posts/${post}`), START);
+  env.__sqlite.prepare("INSERT INTO removal_suspects (request_id, image_key, verdict, score, created_at) VALUES (?, ?, 'copy', 1, 0)").run(id, hash("f"));
+  const show = (key: string, who = owner) => call(env, `/api/admin/take-it-down/${id}/picture?key=${key}`, { session: who.session });
+  const shown = await show(hash("a"));
+  assert.equal(shown.status, 200);
+  assert.match(String(shown.headers.get("cache-control")), /no-store/);
+  assert.equal(Buffer.from(await shown.arrayBuffer()).equals(png), true);
+  assert.equal((await show(hash("b"))).status, 404);
+  assert.equal((await show(hash("f"))).status, 403);
+  assert.equal((await show(hash("a"), member)).status, 403);
+});
+
+test("a queued picture is fingerprinted through the Images binding, and a spent quota waits", async () => {
+  const { env, member } = await setup();
+  const post = seedPost(env.__sqlite, { authorId: member.id, body: "x" });
+  attach(env, 1, post, member.id, hash("a"));
+  // Only the header matters to the forum: a 200 x 150 PNG.
+  const header = Buffer.alloc(33);
+  Buffer.from("89504e470d0a1a0a0000000d49484452", "hex").copy(header);
+  header.writeUInt32BE(200, 16); header.writeUInt32BE(150, 20);
+  env.__sqlite.prepare("INSERT INTO attachment_chunks (attachment_id, kind, seq, data) VALUES (?, 'approved', 0, ?)").run(uuid(1), header);
+  let fail = true;
+  const chain = { transform: () => chain, output: async () => { if (fail) throw new Error("9422: quota"); return { response: () => new Response(pixels(1) as Uint8Array<ArrayBuffer>) }; } };
+  Object.assign(env, { IMAGES: { input: () => chain } });
+  assert.equal(await pictureWork(env, START), "retry");
+  assert.equal(await pictureWork(env, START + HOUR), null, "waits hours, not minutes");
+  fail = false;
+  assert.equal(await pictureWork(env, START + 7 * HOUR), "done");
+  assert.equal(value(env, "SELECT state FROM image_prints WHERE image_key = ?", hash("a")), "done");
+  assert.deepEqual(scaledShape(256 * 192, 4000, 3000), { width: 256, height: 192 });
+  assert.equal(scaledShape(12345, 4000, 3000), null);
+});
+
+test("a legal hold keeps the row, but the picture is never served again", async () => {
+  const { env, owner, member } = await setup();
+  const post = seedPost(env.__sqlite, { authorId: member.id, body: "x" });
+  attach(env, 1, post, member.id, hash("a"));
+  env.__sqlite.prepare("INSERT INTO legal_holds (target_kind, target_id, created_at, created_by) VALUES ('user', ?, 0, ?)").run(member.id, owner.id);
+  const db = forumDb(env);
+  const { id } = await fileRemovalRequest(env, null, filing(`/posts/${post}`), START);
+  await db.batch(deletePictureStatements(db, [hash("a")], id, owner.id, START));
+  assert.equal(value(env, "SELECT COUNT(*) FROM attachments"), 1);
+  assert.equal(revoked(env, hash("a")), 1);
+});
+
+test("no query joins more than five parts with UNION (D1 refuses six; the test database doesn't)", () => {
+  const dir = new URL("../api/", import.meta.url);
+  for (const name of readdirSync(dir).filter((file) => file.endsWith(".ts"))) {
+    for (const [, sql = ""] of readFileSync(new URL(name, dir), "utf8").matchAll(/prepare\(([\s\S]*?)\)\s*\.?(?:bind|all|first|run|,)/g)) {
+      assert.ok((sql.match(/\bUNION\b/g) ?? []).length < 5, `${name}: ${sql.slice(0, 120)}`);
+    }
+  }
+});
+
+test("a removal with nothing picked doesn't stop the clock while a named picture is still up", async () => {
+  const { env, owner, member } = await setup();
+  const post = seedPost(env.__sqlite, { authorId: member.id, body: "x" });
+  attach(env, 1, post, member.id, hash("a"));
+  const { id } = await fileRemovalRequest(env, null, filing(`/posts/${post}`), START);
+  assert.equal((await act(env, owner, id, "remove", { postIds: [] })).status, 400);
+  assert.equal(value(env, "SELECT status FROM ncii_requests WHERE id = ?", id), "open");
+});
+
+const linkPost = (env: TestEnv, by: number) => seedPost(env.__sqlite, { authorId: by, body: "https://example.com/x" });
+
+test("a remove that a decline overtakes deletes nothing", async () => {
+  const { env, owner, member } = await setup();
+  const post = seedPost(env.__sqlite, { authorId: member.id, body: "x" });
+  attach(env, 1, post, member.id, hash("a"));
+  const { id } = await fileRemovalRequest(env, null, filing(`/posts/${post}`), START);
+  const [removed, declined] = await Promise.all([act(env, owner, id, "remove", { postIds: [post] }), act(env, owner, id, "decline")]);
+  assert.equal([removed.status, declined.status].filter((status) => status === 200).length, 1, "exactly one decision wins");
+  const gone = Number(value(env, "SELECT COUNT(*) FROM attachments")) === 0;
+  assert.equal(gone, removed.status === 200);
+  assert.equal(value(env, "SELECT status FROM ncii_requests WHERE id = ?", id), removed.status === 200 ? "removed" : "declined");
+});
+
+test("somebody else's claim holds for a minute, and a dead one doesn't lock the request", async () => {
+  const { env, owner, member } = await setup();
+  const post = linkPost(env, member.id);
+  const { id } = await fileRemovalRequest(env, null, filing(`/posts/${post}`), START);
+  const real = Math.floor(Date.now() / 1000);
+  env.__sqlite.prepare("UPDATE ncii_requests SET deciding_at = ?").run(real);
+  assert.equal((await act(env, owner, id, "remove", { postIds: [post] })).status, 409);
+  assert.deepEqual([value(env, "SELECT visibility FROM posts WHERE id = ?", post), value(env, "SELECT status FROM ncii_requests")], ["public", "open"]);
+  env.__sqlite.prepare("UPDATE ncii_requests SET deciding_at = ?").run(real - 61);
+  assert.equal((await act(env, owner, id, "remove", { postIds: [post] })).status, 200);
+});
+
+test("huge junk requests can't use up the room of a small one, and skipped ones don't block the line", async () => {
+  const { env, member } = await setup();
+  for (let round = 0; round < 6; round += 1) {
+    const ids = Array.from({ length: 20 }, () => linkPost(env, member.id));
+    await fileRemovalRequest(env, null, filing(ids.map((post) => `/posts/${post}`).join(" ")), START + round);
+  }
+  const real = await fileRemovalRequest(env, null, filing(`/posts/${linkPost(env, member.id)}`), START + 6);
+  for (let minute = 0; minute < 5; minute += 1) await hideWaiting(env, START + 25 * HOUR + minute * 60);
+  assert.ok(value(env, "SELECT held_at FROM ncii_requests WHERE id = ?", real.id));
+  assert.equal(value(env, "SELECT COUNT(*) FROM posts WHERE visibility = 'hidden'"), 61);
+});
+
+test("profile pictures count toward the daily limit, and an emoji waits for a person", async () => {
+  const { env, member } = await setup();
+  for (let round = 0; round < 4; round += 1) {
+    const names = [];
+    for (let n = 0; n < 20; n += 1) {
+      const one = await person(env, "member");
+      env.__sqlite.prepare("UPDATE users SET avatar_data = x'00', avatar_mime = 'image/png', avatar_updated_at = 1, avatar_version = '1', avatar_status = 'approved' WHERE id = ?").run(one.id);
+      names.push(`/users/${one.username}`);
+    }
+    await fileRemovalRequest(env, null, filing(names.join(" ")), START + round);
+  }
+  for (let minute = 0; minute < 5; minute += 1) await hideWaiting(env, START + 25 * HOUR + minute * 60);
+  assert.equal(value(env, "SELECT COUNT(*) FROM revoked_attachment_hashes"), 60);
+  env.__sqlite.prepare("INSERT INTO community_emoji (id, name, mime, data, hash, version, uploader_id, created_at) VALUES (9, 'wave', 'image/png', x'00', ?, 'v1', ?, 0)").run(hash("c"), member.id);
+  const emoji = await fileRemovalRequest(env, null, filing("/api/emoji/i/9"), START);
+  await hideWaiting(env, START + 26 * HOUR);
+  assert.deepEqual([value(env, "SELECT held_at FROM ncii_requests WHERE id = ?", emoji.id), value(env, "SELECT COUNT(*) FROM revoked_attachment_hashes WHERE hash = ?", hash("c"))], [null, 0]);
+});
+
+test("declining keeps a block staff put on the same picture", async () => {
+  const { env, owner, member } = await setup();
+  const post = seedPost(env.__sqlite, { authorId: member.id, body: "x" });
+  attach(env, 1, post, member.id, hash("a"));
+  const { id } = await fileRemovalRequest(env, null, filing(`/posts/${post}`), START);
+  await hideWaiting(env, START + 25 * HOUR);
+  env.__sqlite.prepare("UPDATE revoked_attachment_hashes SET revoked_by = ?").run(owner.id);
+  assert.equal((await act(env, owner, id, "decline")).status, 200);
+  assert.equal(value(env, "SELECT COUNT(*) FROM revoked_attachment_hashes"), 1);
+});
+
+test("a real request behind a pile of junk is still listed, and rings with the pile", async () => {
+  const { env, owner } = await setup();
+  for (let n = 0; n < 60; n += 1) await fileRemovalRequest(env, null, filing("junk"), START + n);
+  const real = await fileRemovalRequest(env, null, filing("the real one"), START + 100);
+  type Page = { openCount: number; next: number | null; requests: { id: number }[] };
+  const first = await (await call(env, "/api/admin/take-it-down", { session: owner.session })).json<Page>();
+  assert.deepEqual([first.openCount, first.next, first.requests.length], [61, 50, 50]);
+  const second = await (await call(env, "/api/admin/take-it-down?skip=50", { session: owner.session })).json<Page>();
+  assert.deepEqual([second.next, second.requests.some((one) => one.id === real.id)], [null, true]);
+  await alertDue(env, START + 13 * HOUR);
+  assert.equal(value(env, "SELECT COUNT(*) FROM ncii_requests WHERE next_alert_at <= ?", START + 13 * HOUR), 0);
+});
+
+test("a removed profile picture can't be uploaded again as the same file", async () => {
+  const { env, owner, member } = await setup();
+  env.__sqlite.prepare("UPDATE users SET avatar_data = x'0102', avatar_mime = 'image/png', avatar_updated_at = 1, avatar_version = '1', avatar_status = 'approved' WHERE id = ?").run(member.id);
+  const { id } = await fileRemovalRequest(env, null, filing(`/users/${member.username}`), START);
+  assert.equal((await act(env, owner, id, "remove", { pictures: [`avatar:${member.id}:1`] })).status, 200);
+  const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array([1, 2])))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  assert.equal(value(env, "SELECT COUNT(*) FROM ncii_hashes WHERE hash = ?", digest), 1);
+});

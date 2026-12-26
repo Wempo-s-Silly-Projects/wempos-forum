@@ -58,6 +58,19 @@ interface ForumEnvExtras {
   readonly MAIL_REPLY_TO?: string | undefined;
   // Test-only hook: tests swap the mail provider's fetch for a fake.
   readonly MAIL_FETCH?: typeof fetch | undefined;
+  // Removal clock alerts (api/removal-people.ts): the free Email Routing
+  // binding and its From address; phone push keys (owner-held secrets).
+  readonly ALERT_EMAIL?: SendEmail | undefined;
+  readonly ALERT_MAIL_FROM?: string | undefined;
+  readonly VAPID_PUBLIC_KEY?: string | undefined;
+  readonly VAPID_PRIVATE_KEY?: string | undefined;
+  readonly VAPID_SUBJECT?: string | undefined;
+  // Test-only hook: tests swap the push service's fetch for a fake.
+  readonly PUSH_FETCH?: typeof fetch | undefined;
+  // "on" on beta only: unannounced drills (api/removal-drill.ts).
+  readonly REMOVAL_DRILLS?: string | undefined;
+  // Picture decoding for the copy search (api/image-copies.ts).
+  readonly IMAGES?: ImagesBinding | undefined;
   // Test-only hook: tests swap the link preview's network fetch for a fake.
   readonly LINK_PREVIEW_FETCH?: typeof fetch | undefined;
 }

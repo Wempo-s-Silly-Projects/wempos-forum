@@ -42,6 +42,9 @@ const json = async (res: Response) => await res.json<{ deleted: boolean }>();
 // One INSERT per users-FK table; `a` is the member being deleted, `b` a
 // bystander. Every users column that can hold `a` does.
 const SEEDS: Record<string, Seed | null> = {
+  removal_responders: ({ a, t }) => [`INSERT INTO removal_responders (user_id, alert_email, added_by, created_at) VALUES (?, 'x@example.com', ?, ?)`, [a, a, t]],
+  removal_alerts: ({ a, t }) => [`INSERT INTO ncii_requests (id, locations, acting_for, good_faith, created_at, due_at, acked_by) VALUES (77, 'x', 'self', 1, ?, ?, ?);
+     INSERT INTO removal_alerts (request_id, step, user_id, channel, ok, created_at) VALUES (77, 0, ?, 'email', 1, ?)`, [t, t, a, a, t]],
   sessions: null, // forgeSession seeds it
   bans: ({ a, b, t }) => [`INSERT INTO bans (user_id, reason, created_at, created_by, revoked_by) VALUES (?, 'r', ?, ?, ?)`, [b, t, a, a]],
   post_archive: ({ a, t }) => [`INSERT INTO post_archive (original_post_id, author_id, author_name, body, created_at, deleted_at, deleted_because, deleted_by_user_id) VALUES (999, ?, 'alice', 'x', ?, ?, 'post-delete', ?)`, [a, t, t, a]],

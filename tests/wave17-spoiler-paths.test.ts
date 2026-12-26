@@ -193,6 +193,9 @@ const NOT_A_SPOILER_SURFACE = new Map([
   ["api/mod-tools.ts:500", "moderator's typed release reason, not a post body"],
   ["public/js/markup-extras.js:mark", "checklist tick splices the author's whole body back together to save it, never a preview"],
   ["public/js/safety-notices.js:MAX_REMOVE_POSTS", "caps how many /posts/N numbers prefill the owner's take-down form, not a post body"],
+  ["api/removal-email.ts:limit", "stored-length clamp on an emailed removal request (the sender's own mail, not a post)"],
+  ["api/removal-email.ts:4096", "the top of an incoming mail, read to spot auto-replies, never shown"],
+  ["api/removal-email.ts:to", "finds the line around a link in an incoming mail, not a post"],
   ["api/watched-words.ts:offset", "watched-word link swap checks whether a match sits inside a URL or link, never shown"],
 ]);
 

@@ -42,7 +42,7 @@ import { cleanTopPeriod, createTopPage, topApiPath } from "../top-lists.ts";
 import { createPublishedPage, publishedPageApiPath, readPublishedPage } from "../published-pages.ts";
 import type { AboutData } from "../about.ts";
 import { renderKidConsentPage, renderKidParentPage, renderKidReviewPage, renderKidSetupPage } from "../kid-pages.ts";
-import { createTakeItDownForm, createTakeItDownOwnerPanel, prefilledLocation, takeItDownBody, takeItDownReceipt } from "../safety-notices.ts";
+import { createTakeItDownForm, prefilledLocation, takeItDownBody, takeItDownReceipt } from "../safety-notices.ts";
 
 type FieldText = (name: string) => string;
 type DirectoryReply = Parameters<typeof createUserDirectory>[1];
@@ -101,13 +101,18 @@ async function renderLegalRoute(id: LegalId, version: number): Promise<void> {
 }
 
 // TAKE IT DOWN (47 USC 223a): the notice (legal document "take-it-down"),
-// the request form for anyone (guests too), and the owner's panel under it.
+// the request form for anyone (guests too), and under it the removal desk for
+// the owner and second responders (admins; the server says which ones).
 async function renderTakeItDownRoute(version: number): Promise<void> {
   await renderLegalRoute("take-it-down", version);
   if (version !== state.renderVersion) return;
   const main = mainContent();
   main.append(createTakeItDownForm(document, prefilledLocation(location.search, location.origin)));
-  if (state.currentUser?.role === "owner") main.append(createTakeItDownOwnerPanel(document));
+  const role = state.currentUser?.role;
+  if (role !== "owner" && role !== "admin") return;
+  const { openRemovalDesk } = await import("../removal-desk.ts");
+  const desk = await openRemovalDesk(document, role);
+  if (desk && version === state.renderVersion) main.append(desk);
 }
 
 // Kid accounts with a parent's ok (docs/kid-accounts.md). The token rides the

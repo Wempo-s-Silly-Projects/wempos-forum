@@ -35,6 +35,9 @@ import {
 } from "./core/images.ts";
 import { assembledGifBytes, GIF_FIELD } from "./gifs.ts";
 import { wroteRow } from "./core/write-result.ts";
+import { isNciiBlockedHash } from "./core/blocked-pictures.ts";
+
+export { isNciiBlockedHash };
 
 export const MAX_ATTACHMENT_FILES = 3;
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
@@ -236,12 +239,6 @@ async function gifReferenceEntries(db: ForumDb, gifIds: readonly string[], repla
 export async function sha256Hex(bytes: BufferSource): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-// Hashes removed under a TAKE IT DOWN request (api/take-it-down.ts).
-export async function isNciiBlockedHash(db: ForumDb, hash: unknown): Promise<boolean> {
-  if (typeof hash !== "string" || !hash) return false;
-  return Boolean(await db.prepare("SELECT 1 FROM ncii_hashes WHERE hash = ? LIMIT 1").bind(hash).first());
 }
 
 // Content-addressed lookup (v2.5): finds existing approved content by hash.
