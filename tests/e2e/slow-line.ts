@@ -165,12 +165,15 @@ export async function startSlowLine(forumUrl: string, profile: LineProfile = SLO
 }
 
 // For a browser without Chromium's host rules (Firefox): a proxy that sends
-// jsDelivr to the slow line and refuses every other outside host.
-export async function startCdnTunnel(linePort: number): Promise<{ port: number; stop(): Promise<void> }> {
+// jsDelivr to the slow line and refuses every other outside host. Playwright's
+// Firefox asks its proxy for localhost too, so the line's own address passes.
+// `cdn: false` refuses jsDelivr as well.
+export async function startLineTunnel(linePort: number, { cdn = true } = {}): Promise<{ port: number; stop(): Promise<void> }> {
+  const open = new Set([`localhost:${linePort}`, ...(cdn ? [`${CDN_HOST}:443`] : [])]);
   const server = http.createServer((_request, response) => { response.writeHead(403).end(); });
   const sockets = new Set<Duplex>();
   server.on("connect", (request, socket) => {
-    if (request.url !== `${CDN_HOST}:443`) { socket.end("HTTP/1.1 403 Forbidden\r\n\r\n"); return; }
+    if (!open.has(request.url ?? "")) { socket.end("HTTP/1.1 403 Forbidden\r\n\r\n"); return; }
     const upstream = connect(linePort, "127.0.0.1", () => {
       socket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
       upstream.pipe(socket).pipe(upstream);

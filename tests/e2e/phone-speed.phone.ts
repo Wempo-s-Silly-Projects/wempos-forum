@@ -32,7 +32,7 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import { chromium, devices, firefox, type Browser, type BrowserContext, type Page } from "playwright";
 import { BASE_URL, Person, closeBrowser, stateFile } from "./browser.ts";
 import { callAs } from "./people.ts";
-import { fromCdn, startCdnTunnel, startSlowLine, type Answer, type SlowLine } from "./slow-line.ts";
+import { fromCdn, startLineTunnel, startSlowLine, type Answer, type SlowLine } from "./slow-line.ts";
 
 const COLD_CONTENT_MS = 2000;
 const WARM_CONTENT_MS = 1000;
@@ -189,8 +189,8 @@ before(async () => {
   liveCommit = String((await (await fetch(BASE_URL + "/api/version")).json<{ commit?: unknown }>()).commit);
   assert.match(liveCommit, /^[0-9a-f]{7,}$/, "the forum must be stamped like a deploy");
   line = await startSlowLine(BASE_URL);
-  tunnel = await startCdnTunnel(line.port);
-  blockedTunnel = await startCdnTunnel(1); // nothing listens there
+  tunnel = await startLineTunnel(line.port);
+  blockedTunnel = await startLineTunnel(line.port, { cdn: false });
 });
 
 after(async () => {
