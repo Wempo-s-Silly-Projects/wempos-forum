@@ -52,7 +52,7 @@ import type { ComposerForm } from "../composer-paste.ts";
 import { funSwitchOn, loadFunExtras } from "../fun-gate.ts";
 import { createDraftNotice } from "../draft-notice.ts";
 import { attachServerDrafts, clearServerDraft, discardServerDraft, serverDraftKey, serverDraftsOn } from "../server-drafts.ts";
-import { attachPollHelpers, duplicatePollSlots, refreshPollHelpers } from "../poll-preview.ts";
+import { attachPollHelpers, duplicatePollSlots } from "../poll-preview.ts";
 import { createCapsGuard } from "../caps-guard.ts";
 import { createComposerToolbar } from "../composer-toolbar.ts";
 import { cannedRepliesAllowed } from "../canned-replies.ts";
@@ -514,6 +514,7 @@ function connectedComposer(form: ComposerDraftForm | null): ComposerDraftForm | 
 // Poll dialog (C3): open stashes the calling composer; confirm reads the
 // question + up to 4 options (blank slots skipped) and rides the draft on the
 // form as composerPoll until the post's create submit lands the poll.
+let pollAdded = false;
 const pollDialog = (): HTMLDialogElement | null => document.querySelector<HTMLDialogElement>("#poll-dialog");
 
 function openPollDialog(button: HTMLElement): void {
@@ -521,6 +522,9 @@ function openPollDialog(button: HTMLElement): void {
   const dialog = pollDialog();
   if (!form || !dialog) return;
   activePollComposerForm = form;
+  // A poll that was added is on its post now; cancelled words are kept.
+  if (pollAdded) dialog.querySelector("form")?.reset();
+  pollAdded = false;
   attachPollHelpers(dialog, document);
   dialog.showModal();
 }
@@ -553,8 +557,10 @@ function confirmPollDialog(): void {
     ? { question, options }
     : { question, options, closesIn: Number(closesValue) };
   activePollComposerForm = null;
-  dialog.querySelector("form")?.reset();
-  refreshPollHelpers(dialog, document);
+  pollAdded = true;
+  // The answers stay until the dialog opens again: this runs on the submit
+  // button's click, and emptying the required fields here made the browser
+  // refuse the submit that follows ("invalid form control is not focusable").
   dialog.close();
   setMessage(t("composer.pollAttached"));
 }

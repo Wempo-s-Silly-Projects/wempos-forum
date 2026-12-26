@@ -57,7 +57,7 @@ import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, isMultipartRequest, json, rateLimit, requiredText } from "./core/http.ts";
 import { normalizeBodyText } from "./core/text.ts";
 import { postById } from "./core/shapers.ts";
-import { canViewPost } from "./core/visibility.ts";
+import { canViewPost, replyRefusal } from "./core/visibility.ts";
 import { syncSearchPosts } from "./search-index.ts";
 import { scheduleWemposClaude } from "./wemposclaude.ts";
 import { scheduleWemposClaudeAutoModReview } from "./automod.ts";
@@ -174,7 +174,7 @@ export async function handleReplyCreateRoute(request: Request, env: Env, url: UR
     // and admins still pass. The depth refusal above stays authoritative; this
     // check runs after it so its own message is not shadowed.
     if (!(await canViewPost(env, target, session.user))) {
-      throw new HttpError(400, "replies are closed while this post's author is banned.");
+      throw await replyRefusal(env, Number(target.id));
     }
     // Thread lock (v5.51): one primary-key lookup on the conversation root;
     // staff are exempt. Refuses with 423 before anything is written.
