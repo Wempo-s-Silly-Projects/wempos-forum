@@ -109,6 +109,11 @@ async function world({ keys = true, status }: { keys?: boolean; status?: (url: s
   const settle = async () => { while (tasks.length) await tasks.shift(); };
   return { env, db, id, session, service, context, settle };
 }
+// One more signed-in browser for this member: what a device row belongs to.
+function signIn(db: Db, userId: number): string {
+  forgeSession(db, userId);
+  return String((db.prepare("SELECT token_hash FROM sessions WHERE user_id = ? ORDER BY rowid DESC LIMIT 1").get(userId) as { token_hash: string }).token_hash);
+}
 type World = Awaited<ReturnType<typeof world>>;
 
 const DEVICES = "/api/me/push/subscriptions";
@@ -197,8 +202,8 @@ test("no keys: GET says not configured, subscribing is a 503, nothing is stored 
   assert.equal((await call(w.env, DEVICES, { method: "POST", body: browser.json, session: w.session("alice") })).status, 503);
   assert.equal((await call(w.env, "/api/me/push/test", { method: "POST", session: w.session("alice") })).status, 503);
   // Even with a device row left over, nothing is sent.
-  w.db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, created_at) VALUES (?, ?, ?, ?, ?)")
-    .run(w.id.alice ?? 0, browser.endpoint, browser.json.keys.p256dh, browser.json.keys.auth, now());
+  w.db.prepare("INSERT INTO push_subscriptions (user_id, session_hash, endpoint, p256dh, auth, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+    .run(w.id.alice ?? 0, signIn(w.db, w.id.alice ?? 0), browser.endpoint, browser.json.keys.p256dh, browser.json.keys.auth, now());
   const root = seedPost(w.db, { authorId: w.id.alice ?? 0, body: "hi" });
   await call(w.env, `/api/posts/${root}/replies`, { method: "POST", body: { body: "yo" }, session: w.session("bob"), context: w.context });
   await w.settle();
@@ -361,8 +366,8 @@ test("one event sends to at most MAX_PUSH_SENDS_PER_EVENT devices", async () => 
   for (let i = 0; i < MAX_PUSH_SENDS_PER_EVENT + 5; i += 1) {
     const uid = await seedUser(w.db, { username: "sub" + i });
     const browser = await fakeBrowser("https://fcm.googleapis.com/fcm/send/s" + i);
-    w.db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, created_at) VALUES (?, ?, ?, ?, ?)")
-      .run(uid, browser.endpoint, browser.json.keys.p256dh, browser.json.keys.auth, now());
+    w.db.prepare("INSERT INTO push_subscriptions (user_id, session_hash, endpoint, p256dh, auth, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+    .run(uid, signIn(w.db, uid), browser.endpoint, browser.json.keys.p256dh, browser.json.keys.auth, now());
     w.db.prepare("INSERT INTO notifications (user_id, target_post_id, reply_id, created_at) VALUES (?, ?, ?, ?)").run(uid, root, reply, now());
   }
   await schedulePostPush(w.env, null, { postId: reply, actorId: w.id.bob ?? 0, actorUsername: "bob" });
@@ -374,8 +379,8 @@ test("404/410 from the push service deletes that device; other failures keep it"
   const a = w.id.alice ?? 0;
   for (const tag of ["gone", "missing", "flaky"]) {
     const browser = await fakeBrowser(`https://fcm.googleapis.com/fcm/send/${tag}`);
-    w.db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, created_at) VALUES (?, ?, ?, ?, ?)")
-      .run(a, browser.endpoint, browser.json.keys.p256dh, browser.json.keys.auth, now());
+    w.db.prepare("INSERT INTO push_subscriptions (user_id, session_hash, endpoint, p256dh, auth, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+    .run(a, signIn(w.db, a), browser.endpoint, browser.json.keys.p256dh, browser.json.keys.auth, now());
   }
   const res = await call(w.env, "/api/me/push/test", { method: "POST", session: w.session("alice") });
   assert.equal(res.status, 200);
@@ -587,4 +592,69 @@ test("a reply an agent makes through /mcp buzzes like anyone's", async () => {
   assert.equal(w.service.sent.length, 1, await res.text());
   const payload = await phone.decrypt((w.service.sent[0] ?? assert.fail("sent")).body);
   assert.deepEqual([payload.type, payload.actor, payload.url], ["reply", "bob", `/posts/${root}`]);
+});
+
+test("a browser stops getting anything when the sign-in it was turned on in ends", async () => {
+  const w = await world();
+  const alice = w.id.alice ?? 0;
+  const root = seedPost(w.db, { authorId: alice, body: "t" });
+  const buzz = async () => {
+    const reply = seedPost(w.db, { authorId: w.id.bob ?? 0, body: "r", parentId: root });
+    w.db.prepare("INSERT INTO notifications (user_id, target_post_id, reply_id, created_at) VALUES (?, ?, ?, ?)").run(alice, root, reply, now());
+    const before = w.service.sent.length;
+    await schedulePostPush(w.env, null, { postId: reply, actorId: w.id.bob ?? 0, actorUsername: "bob" });
+    return w.service.sent.length - before;
+  };
+  await subscribe(w, "alice");
+  assert.equal(await buzz(), 1);
+  const ban = Number(w.db.prepare("INSERT INTO bans (user_id, reason, created_by, created_at) VALUES (?, 'x', ?, ?)").run(alice, w.id.carol ?? 0, now()).lastInsertRowid);
+  assert.equal(await buzz(), 0, "banned");
+  w.db.prepare("DELETE FROM bans WHERE id = ?").run(ban);
+  w.db.prepare("UPDATE sessions SET expires_at = ? WHERE user_id = ?").run(now() - 1, alice);
+  assert.equal(await buzz(), 0, "expired");
+  w.db.prepare("UPDATE sessions SET expires_at = ? WHERE user_id = ?").run(now() + 60, alice);
+  assert.equal(await buzz(), 1);
+  // Password reset, "sign out everywhere", a ban, staff removal: all of them delete sessions.
+  w.db.prepare("DELETE FROM sessions WHERE user_id = ?").run(alice);
+  assert.equal(count(w.db, "push_subscriptions WHERE user_id = ?", alice), 0);
+  assert.equal(await buzz(), 0);
+});
+
+test("the send limit reaches people before second devices, and the people it's about first", async () => {
+  const w = await world();
+  const alice = w.id.alice ?? 0;
+  const root = seedPost(w.db, { authorId: alice, body: "t" });
+  const reply = seedPost(w.db, { authorId: w.id.bob ?? 0, body: "r", parentId: root });
+  const device = async (userId: number, tag: string) => {
+    const browser = await fakeBrowser("https://fcm.googleapis.com/fcm/send/" + tag);
+    w.db.prepare("INSERT INTO push_subscriptions (user_id, session_hash, endpoint, p256dh, auth, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(userId, signIn(w.db, userId), browser.endpoint, browser.json.keys.p256dh, browser.json.keys.auth, now());
+  };
+  const tell = (userId: number, label: string | null = null) => w.db.prepare(
+    "INSERT INTO notifications (user_id, target_post_id, reply_id, label, created_at) VALUES (?, ?, ?, ?, ?)").run(userId, root, reply, label, now());
+  for (let i = 0; i < MAX_PUSH_SENDS_PER_EVENT; i += 1) {
+    const follower = await seedUser(w.db, { username: "follower" + i });
+    await device(follower, "follower-" + i);
+    await device(follower, "second-" + i);
+    tell(follower);
+  }
+  await device(alice, "author");
+  tell(alice);
+  await device(w.id.carol ?? 0, "mentioned");
+  tell(w.id.carol ?? 0, "You were mentioned by bob");
+  await schedulePostPush(w.env, null, { postId: reply, actorId: w.id.bob ?? 0, actorUsername: "bob" });
+  const sent = w.service.sent.map((push) => push.url.split("/").pop() ?? "");
+  assert.equal(sent.length, MAX_PUSH_SENDS_PER_EVENT);
+  assert.deepEqual(sent.slice(0, 2).sort(), ["author", "mentioned"]);
+  assert.equal(new Set(sent.map((tag) => tag.split("-").pop())).size, sent.length, "one device each");
+});
+
+test("a device that moves to an account with ten others stays", async () => {
+  const w = await world();
+  const moving = await subscribe(w, "bob");
+  for (let i = 0; i < 10; i += 1) await subscribe(w, "alice");
+  w.db.prepare("UPDATE push_subscriptions SET created_at = created_at - 60").run();
+  await call(w.env, DEVICES, { method: "POST", body: moving.json, session: w.session("alice") });
+  assert.equal(count(w.db, "push_subscriptions WHERE endpoint = ? AND user_id = ?", moving.endpoint, w.id.alice ?? 0), 1);
+  assert.equal(count(w.db, "push_subscriptions WHERE user_id = ?", w.id.alice ?? 0), 10);
 });

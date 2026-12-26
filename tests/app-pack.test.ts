@@ -91,7 +91,7 @@ test("every deploy, preview and local run makes them; git and the file list leav
 // jsDelivr libraries (public/js/vendor/ is git-ignored). 2026-12-26: beta's
 // build failed on exactly that while every test here passed.
 test("a fresh checkout, with only the files git tracks, makes the same archives", () => {
-  const root = fileURLToPath(new URL("../", import.meta.url));
+  const root = fileURLToPath(new URL("../", import.meta.url) as unknown as string);
   const copy = mkdtempSync(join(tmpdir(), "app-pack-"));
   try {
     const tracked = execFileSync("git", ["ls-files", "-z", "public", "src", "scripts", "package.json", "wrangler.toml"], { cwd: root, encoding: "utf8" })

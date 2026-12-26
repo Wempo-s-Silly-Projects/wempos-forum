@@ -592,6 +592,7 @@ self.addEventListener("sync", (event) => {
 // ===========================================================================
 const PUSH_WORDS_CACHE = "forum-push-strings";
 const PUSH_WORDS_KEY = "/__forum-push-strings.json";
+const PUSH_OWNER_KEY = "/__forum-push-owner.json";
 const PUSH_WORD_NAMES = ["title", "reply", "mention", "thread", "dm", "dmFrom", "picture", "test"];
 const PUSH_FALLBACK_WORDS = {
   title: "Wempo's Forum",
@@ -677,10 +678,11 @@ async function pushShow(event) {
 
 // A write from the worker itself: it asks for the member's CSRF token first,
 // like a page does at start-up. Signed out or offline: nothing happens.
-async function pushPost(path, body) {
-  const session = await fetch("/api/session", { credentials: "same-origin", cache: "no-store" });
-  const token = session.ok ? (await session.json()).csrfToken : "";
-  if (!token) return null;
+async function pushPost(path, body, mayUse = () => true) {
+  const response = await fetch("/api/session", { credentials: "same-origin", cache: "no-store" });
+  const session = response.ok ? await response.json() : {};
+  const token = session.csrfToken;
+  if (!token || !(await mayUse(session.user))) return null;
   return fetch(path, {
     method: "POST",
     credentials: "same-origin",
@@ -705,6 +707,14 @@ function pushKeyBytes(value) {
 
 // The browser threw its subscription away or swapped it by itself. Tell the
 // forum the new one, or the phone would just go quiet.
+async function pushIsOwner(user) {
+  const cache = await caches.open(PUSH_WORDS_CACHE);
+  const stored = await cache.match(PUSH_OWNER_KEY);
+  return Boolean(user && stored && (await stored.json()) === user.id);
+}
+
+// Only for the member who turned notifications on here: anyone else signed in
+// now never asked for them.
 async function pushRenew(event) {
   let next = event.newSubscription || await self.registration.pushManager.getSubscription();
   if (!next) {
@@ -714,7 +724,7 @@ async function pushRenew(event) {
     next = await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKeyBytes(info.publicKey) });
   }
   const old = event.oldSubscription ? event.oldSubscription.endpoint : undefined;
-  await pushPost("/api/me/push/subscriptions", { ...next.toJSON(), replaces: old });
+  await pushPost("/api/me/push/subscriptions", { ...next.toJSON(), replaces: old }, pushIsOwner);
 }
 
 async function pushOpen(path) {
@@ -750,8 +760,10 @@ self.addEventListener("message", (event) => {
   const message = event.data;
   if (!message || message.type !== "forum-push-strings") return;
   const words = pushCleanWords(message.strings);
-  event.waitUntil(caches.open(PUSH_WORDS_CACHE).then((cache) => cache.put(PUSH_WORDS_KEY, new Response(JSON.stringify(words), {
-    headers: { "Content-Type": "application/json" },
-  }))));
+  const kept = (value) => new Response(JSON.stringify(value), { headers: { "Content-Type": "application/json" } });
+  event.waitUntil(caches.open(PUSH_WORDS_CACHE).then((cache) => Promise.all([
+    cache.put(PUSH_WORDS_KEY, kept(words)),
+    cache.put(PUSH_OWNER_KEY, kept(Number.isSafeInteger(message.owner) ? message.owner : 0)),
+  ])));
 });
 // ===== end of push notifications =====

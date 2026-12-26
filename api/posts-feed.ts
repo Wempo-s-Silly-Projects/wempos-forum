@@ -66,6 +66,8 @@ export { POST_SELECT };
 type Viewer = { readonly id?: unknown; readonly role?: unknown } | null | undefined;
 type Row = Readonly<Record<string, unknown>>;
 type FeedOptions = {
+  // false: no latest-reply previews (one query per card).
+  previews?: boolean;
   readonly before?: ActivityCursor | ScoreCursor | number | null;
   readonly board?: string | null;
   readonly byActivity?: boolean;
@@ -275,7 +277,7 @@ export async function tallyReplyCounts(
   return counts;
 }
 
-export async function withReplyMetadata<T extends { readonly id?: unknown }>(db: ForumDb, viewer: Viewer, posts: T[]) {
+export async function withReplyMetadata<T extends { readonly id?: unknown }>(db: ForumDb, viewer: Viewer, posts: T[], previews = true) {
   if (!posts.length) return posts;
   const ids = [...new Set(posts.map((post) => Number(post.id)))];
   // Nuke rule (v3.0.1): reply metadata never counts hidden/banned content —
@@ -292,7 +294,7 @@ export async function withReplyMetadata<T extends { readonly id?: unknown }>(db:
   // then the level-1 r.author_id filter), first set right after the
   // sub-count's viewer bind per SQL text order.
   const latestSql = latestRepliesForRootSql(showAll, viewer);
-  const latestStatements = ids.map((id) => db.prepare(latestSql)
+  const latestStatements = (previews ? ids : []).map((id) => db.prepare(latestSql)
     .bind(...(showAll ? [id] : [-1, ...blockBinds, id, -1, ...blockBinds])));
   const rootAuthors = new Map<number, number>();
   for (const post of posts) {
@@ -301,7 +303,7 @@ export async function withReplyMetadata<T extends { readonly id?: unknown }>(db:
   }
   const [replyCounts, latestResults] = await Promise.all([
     tallyReplyCounts(db, viewer, ids, rootAuthors),
-    db.batch(latestStatements),
+    latestStatements.length ? db.batch(latestStatements) : [],
   ]);
   const latestByRoot = new Map<number, unknown[]>();
   for (const result of latestResults) {
@@ -476,7 +478,7 @@ export async function listRootPosts(env: Env, viewer: Viewer, options: FeedOptio
     return {
       // Root queries only (parent_id IS NULL): every shown row is a level-0 root.
       posts: await withSubscriptionFlags(forumDb(env), viewer, await withBookmarkFlags(forumDb(env), viewer, await withReplyMetadata(forumDb(env), viewer,
-        await withAttachments(forumDb(env), viewer, shown.map((row) => publicPost(row, 0)))))),
+        await withAttachments(forumDb(env), viewer, shown.map((row) => publicPost(row, 0))), options.previews))),
       nextBefore: hasMore && last
         ? encodeActivityCursor(last)
         : null,
@@ -508,7 +510,7 @@ export async function listRootPosts(env: Env, viewer: Viewer, options: FeedOptio
       // latestReplies, attachments, and publicLevel annotate every card
       // unchanged — the board filter never touches the decoration SQL.
       posts: await withSubscriptionFlags(forumDb(env), viewer, await withBookmarkFlags(forumDb(env), viewer, await withReplyMetadata(forumDb(env), viewer,
-        await withAttachments(forumDb(env), viewer, shown.map((row) => publicPost(row, 0)))))),
+        await withAttachments(forumDb(env), viewer, shown.map((row) => publicPost(row, 0))), options.previews))),
       // The cursor's score half comes from the row's own like/dislike counts —
       // the identical tally the ORDER BY expression computes, so the emitted
       // cursor always sorts exactly where the row was shown.
@@ -546,7 +548,7 @@ export async function listRootPosts(env: Env, viewer: Viewer, options: FeedOptio
   const hasMore = rows.length > FEED_PAGE_SIZE;
   const shown = rows.slice(0, FEED_PAGE_SIZE).map((row) => publicPost(row, 0));
   const posts = await withSubscriptionFlags(forumDb(env), viewer, await withBookmarkFlags(forumDb(env), viewer, await withReplyMetadata(forumDb(env), viewer,
-    await withAttachments(forumDb(env), viewer, shown))));
+    await withAttachments(forumDb(env), viewer, shown), options.previews)));
   return { posts, nextBefore: hasMore && shown.length ? shown[shown.length - 1]?.id : null };
 }
 
@@ -653,6 +655,10 @@ export async function handlePostFeedRoute(request: Request, env: Env, url: URL, 
           // score cursor reached the activity keyset).
           ...(discovery.sortNew || isSuggestions ? {} : { byActivity: true }),
           ...(discovery.unanswered ? { unanswered: true } : {}),
+          // The painted first screen shows no reply previews, and one query per
+          // card would take a member's page past the free plan's 50. Guests
+          // keep them: their answer is cached for the page's own read.
+          ...(viewer && isFirstScreenRead(request) ? { previews: false } : {}),
         },
     );
     // Guests (and agents) share one cached page per query string for 60 s;

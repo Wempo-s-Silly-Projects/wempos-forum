@@ -107,9 +107,37 @@ async function registration(nav: Nav, doc: Document): Promise<ServiceWorkerRegis
   return nav.serviceWorker.ready;
 }
 
+// Who is signed in here: the id, and a fingerprint of this sign-in.
+export interface PushMember { readonly id: number; readonly signIn: string }
+let member: PushMember | null = null;
+export async function pushMember(id: unknown, csrfToken: unknown): Promise<PushMember> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(csrfToken)));
+  return { id: Number(id), signIn: Array.from(new Uint8Array(digest).slice(0, 8), (byte) => byte.toString(16).padStart(2, "0")).join("") };
+}
+
+// Which member turned notifications on in this browser, and in which sign-in.
+const OWNER_KEY = "wempo-push-owner";
+function readOwner(win: Window): PushMember | null {
+  try {
+    const raw: unknown = JSON.parse(win.localStorage.getItem(OWNER_KEY) ?? "null");
+    const id = Number(fieldOf(raw, "id"));
+    return id > 0 ? { id, signIn: String(fieldOf(raw, "signIn") ?? "") } : null;
+  } catch {
+    return null;
+  }
+}
+function writeOwner(win: Window, owner: PushMember | null): void {
+  try {
+    if (owner) win.localStorage.setItem(OWNER_KEY, JSON.stringify(owner));
+    else win.localStorage.removeItem(OWNER_KEY);
+  } catch { /* no storage: the next start-up turns this browser off again */ }
+}
+
+// The service worker gets the owner too: it must not hand a renewed
+// subscription to whoever happens to be signed in then.
 function handStrings(reg: ServiceWorkerRegistration | null | undefined): void {
   const worker = reg?.active ?? reg?.waiting ?? reg?.installing;
-  worker?.postMessage({ type: PUSH_STRINGS_MESSAGE, strings: pushStrings() });
+  worker?.postMessage({ type: PUSH_STRINGS_MESSAGE, strings: pushStrings(), owner: member?.id ?? 0 });
 }
 
 const prefsFrom = (value: unknown): Prefs => {
@@ -198,6 +226,11 @@ function createDeviceList(doc: Document, devices: Device[], remove: (id: number)
   return wrap;
 }
 
+async function register(sub: PushSubscription, nav: Nav, win: Window, apiFn: PushApi): Promise<void> {
+  await apiFn(DEVICES_PATH, { method: "POST", body: { ...sub.toJSON(), label: deviceLabel(String(nav.userAgent || "")) } });
+  writeOwner(win, member);
+}
+
 // Turns this browser on: permission (only now), subscribe, tell the server.
 async function turnOn(nav: Nav, doc: Document, win: Window, publicKey: string, apiFn: PushApi): Promise<"ok" | "denied"> {
   const NotificationApi = (win as Window & { Notification: typeof Notification }).Notification;
@@ -213,12 +246,13 @@ async function turnOn(nav: Nav, doc: Document, win: Window, publicKey: string, a
     sub = null;
   }
   sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
-  await apiFn(DEVICES_PATH, { method: "POST", body: { ...sub.toJSON(), label: deviceLabel(String(nav.userAgent || "")) } });
+  await register(sub, nav, win, apiFn);
   handStrings(reg);
   return "ok";
 }
 
-async function turnOff(nav: Nav, apiFn: PushApi): Promise<void> {
+async function turnOff(nav: Nav, win: Window, apiFn: PushApi): Promise<void> {
+  writeOwner(win, null);
   const reg = await nav.serviceWorker.getRegistration("/");
   const sub = await reg?.pushManager.getSubscription();
   if (!sub) return;
@@ -234,17 +268,33 @@ async function thisBrowserIsOn(nav: Nav, win: Window): Promise<ServiceWorkerRegi
   return (await reg?.pushManager.getSubscription()) ? reg ?? null : null;
 }
 
-// At start-up, for a member whose browser has notifications on: the words the
-// service worker shows follow the language the page is in now.
-export async function keepPushFresh(nav: Nav = navigator, win: Window = window): Promise<void> {
-  handStrings(await thisBrowserIsOn(nav, win));
+// At start-up, once it's known who is signed in. The forum only sends to a
+// browser while the sign-in that turned notifications on is good, so:
+// - the same member in a new sign-in: this browser is registered again;
+// - someone else (or nobody we know): it's turned off, it wasn't their pick;
+// - nobody signed in: nothing, the forum has already stopped sending.
+// The service worker's words follow the language the page is in now.
+export async function keepPushFresh(who: PushMember | null, nav: Nav = navigator, win: Window = window, apiFn: PushApi = api): Promise<void> {
+  member = who;
+  const reg = await thisBrowserIsOn(nav, win);
+  const sub = await reg?.pushManager.getSubscription();
+  if (!reg || !sub) return;
+  const owner = readOwner(win);
+  if (!who ? !owner : owner?.id !== who.id) {
+    writeOwner(win, null);
+    await sub.unsubscribe();
+    return;
+  }
+  if (!who) return;
+  if (owner?.signIn !== who.signIn) await register(sub, nav, win, apiFn);
+  handStrings(reg);
 }
 
 const SIGN_OUT_WAIT_MS = 3000;
 // Before a sign-out: this browser stops getting the member's notifications,
 // so the next person using it never sees them. Never holds the sign-out up.
 export async function forgetPushDevice(nav: Nav = navigator, win: Window = window, apiFn: PushApi = api): Promise<void> {
-  const forget = async (): Promise<void> => { if (await thisBrowserIsOn(nav, win)) await turnOff(nav, apiFn); };
+  const forget = async (): Promise<void> => { if (await thisBrowserIsOn(nav, win)) await turnOff(nav, win, apiFn); };
   await Promise.race([forget().catch(() => {}), new Promise<void>((done) => { setTimeout(done, SIGN_OUT_WAIT_MS); })]);
 }
 
@@ -291,7 +341,7 @@ async function fillPanel(panel: HTMLElement, doc: Document, data: unknown, { win
         toggle.checked = result === "ok";
         say(result === "ok" ? "push.turnedOn" : "push.denied");
       } else {
-        await turnOff(nav, apiFn);
+        await turnOff(nav, win, apiFn);
         say("push.turnedOff");
       }
       showDevices(fieldOf(await apiFn(PUSH_PATH, {}), "devices"));

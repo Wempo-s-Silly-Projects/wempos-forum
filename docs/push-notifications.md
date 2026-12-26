@@ -105,6 +105,12 @@ lying on a table shouldn't tell anyone who you're talking to.
 
 - Sending runs after the response, in `ctx.waitUntil`, and never fails or
   slows the post or message.
+- A browser only gets notifications while the sign-in that turned them on is
+  good. Signing out, "sign out everywhere", a password reset, a ban or 30 days
+  all end that. Signing in again with the same account in the same browser
+  turns them back on; another account signing in there turns them off.
+- When an event has more devices than it can send to, everyone's newest device
+  goes first, and people who were mentioned or replied to go before followers.
 - At most 10 devices per member (the oldest is dropped), and at most 10
   pushes per event (`MAX_PUSH_SENDS_PER_EVENT`). Each event costs 2 database
   calls and up to 10 outbound requests, inside the free plan's 50.

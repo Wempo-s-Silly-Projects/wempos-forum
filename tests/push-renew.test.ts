@@ -28,12 +28,12 @@ import vm from "node:vm";
 import { readFileSync } from "node:fs";
 import { asFake, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { createInstallPanel } from "../src/client/install-app.ts";
-import { forgetPushDevice, keepPushFresh, PUSH_STRINGS_MESSAGE } from "../src/client/push-settings.ts";
+import { forgetPushDevice, keepPushFresh, PUSH_STRINGS_MESSAGE, pushMember } from "../src/client/push-settings.ts";
 
 const ORIGIN = "https://wempos-forum.com";
 interface Asked { path: string; method: string; body: unknown; csrf: string | null }
 
-function pushWorker({ pushManager = {}, session = { csrfToken: "tok" } }: { pushManager?: unknown; session?: unknown } = {}) {
+function pushWorker({ pushManager = {}, session = { csrfToken: "tok", user: { id: 7 } }, owner = 7 }: { pushManager?: unknown; session?: unknown; owner?: number } = {}) {
   const asked: Asked[] = [];
   const opened: string[] = [];
   const listeners: Record<string, ((event: unknown) => void)[]> = {};
@@ -52,7 +52,7 @@ function pushWorker({ pushManager = {}, session = { csrfToken: "tok" } }: { push
     return Response.json(path === "/api/session" ? session : path === "/api/me/push" ? { publicKey: "AQAB" } : {});
   };
   vm.runInContext(readFileSync(new URL("../public/sw.js", import.meta.url), "utf8"), vm.createContext({
-    self, fetch: fetchImpl, caches: {}, URL, Response, Request, Headers, TextDecoder, atob, btoa, Uint8Array, setTimeout,
+    self, fetch: fetchImpl, caches: { open: async () => ({ match: async (key: string) => (key.includes("owner") ? Response.json(owner) : undefined) }) }, URL, Response, Request, Headers, TextDecoder, atob, btoa, Uint8Array, setTimeout,
   }));
   const fire = async (type: string, fields: Record<string, unknown>) => {
     const waits: Promise<unknown>[] = [];
@@ -99,20 +99,28 @@ test("a dropped or swapped subscription is renewed and handed to the forum", asy
   const swapped = pushWorker({ pushManager: { getSubscription: async () => assert.fail("the browser already gave the new one") } });
   await swapped.fire("pushsubscriptionchange", { newSubscription: sub, oldSubscription: null });
   assert.deepEqual(swapped.asked.at(-1)?.body, device);
+  const someoneElse = pushWorker({ owner: 8 });
+  await someoneElse.fire("pushsubscriptionchange", { newSubscription: sub, oldSubscription: null });
+  assert.deepEqual(someoneElse.asked.map((entry) => entry.method), ["GET"], "never handed to another member's account");
 });
 
 // ---- the page side -----------------------------------------------------------
 
-function browser(permission: string) {
+function browser(permission: string, owner: unknown = null) {
   const log: string[] = [];
   const sent: unknown[] = [];
-  const sub = { endpoint: "https://fcm.googleapis.com/x", unsubscribe: async () => { log.push("unsubscribe"); return true; } };
+  const store = new Map<string, string>(owner ? [["wempo-push-owner", JSON.stringify(owner)]] : []);
+  const localStorage = {
+    getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => { store.set(key, value); },
+    removeItem: (key: string) => { store.delete(key); },
+  };
+  const sub = { toJSON: () => ({ endpoint: "x" }), endpoint: "https://fcm.googleapis.com/x", unsubscribe: async () => { log.push("unsubscribe"); return true; } };
   const reg = { pushManager: { getSubscription: async () => sub }, active: { postMessage: (message: unknown) => sent.push(message) } };
   const apiFn = async (path: string, options: { body?: unknown }) => { log.push(path + " " + JSON.stringify(options.body)); return {}; };
   return {
-    log, sent, apiFn,
+    log, sent, apiFn, store,
     nav: { serviceWorker: { getRegistration: async () => reg } } as never,
-    win: { Notification: { permission } } as never,
+    win: { Notification: { permission }, localStorage } as never,
   };
 }
 
@@ -127,13 +135,25 @@ test("signing out takes this browser off the list; one without notifications doe
   await forgetPushDevice(broken.nav, broken.win, async () => { throw new Error("offline"); });
 });
 
-test("start-up hands the service worker its words, only where notifications are on", async () => {
-  const on = browser("granted");
-  await keepPushFresh(on.nav, on.win);
-  assert.deepEqual(on.sent.map((message) => (message as { type: string }).type), [PUSH_STRINGS_MESSAGE]);
-  const off = browser("denied");
-  await keepPushFresh(off.nav, off.win);
-  assert.deepEqual(off.sent, []);
+test("start-up: words for the same sign-in, a new registration after signing in again, off for anyone else", async () => {
+  const alice = await pushMember(7, "token-1");
+  assert.match(alice.signIn, /^[0-9a-f]{16}$/);
+  const start = async (permission: string, owner: unknown, who: typeof alice | null) => {
+    const page = browser(permission, owner);
+    await keepPushFresh(who, page.nav, page.win, page.apiFn);
+    return { log: page.log.map((line) => line.split(" ")[0]), owner: JSON.parse(page.store.get("wempo-push-owner") ?? "null") as unknown,
+      sent: page.sent.map((message) => (({ type, owner: id }) => [type, id])(message as { type: string; owner: number })) };
+  };
+  const words = [[PUSH_STRINGS_MESSAGE, 7]];
+  assert.deepEqual(await start("granted", alice, alice), { log: [], owner: alice, sent: words });
+  const again = await pushMember(7, "token-2");
+  assert.deepEqual(await start("granted", alice, again), { log: ["/api/me/push/subscriptions"], owner: again, sent: words });
+  const off = { log: ["unsubscribe"], owner: null, sent: [] };
+  assert.deepEqual(await start("granted", alice, await pushMember(8, "token-3")), off, "another member");
+  assert.deepEqual(await start("granted", null, alice), off, "nobody we know");
+  assert.deepEqual(await start("granted", null, null), off);
+  assert.deepEqual(await start("granted", alice, null), { log: [], owner: alice, sent: [] }, "signed out: the forum stopped already");
+  assert.deepEqual(await start("denied", alice, alice), { log: [], owner: alice, sent: [] });
 });
 
 const ANDROID = { userAgent: "Mozilla/5.0 (Linux; Android 16) Chrome/140" };

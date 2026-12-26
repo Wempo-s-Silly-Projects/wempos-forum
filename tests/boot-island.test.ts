@@ -73,6 +73,16 @@ test("a thread page carries its start-up reads and the thread itself", async () 
   }
 });
 
+// boot-loader.js copies only scripts with a src out of the template, and
+// getElementById never looks inside one.
+test("the island sits after the painted posts and outside the template of scripts", async () => {
+  const { env, root } = await forum();
+  const { html } = await open(env, "/posts/" + root);
+  const island = html.indexOf('id="boot-data"');
+  assert.ok(island > html.lastIndexOf("</template>") && island > html.indexOf("</main>"));
+  assert.ok(island < html.indexOf('<script src="/js/boot-loader.js">'));
+});
+
 test("a feed page leaves the feed to its own request", async () => {
   const { env, alice } = await forum();
   const { island } = await open(env, "/", { session: alice });
@@ -86,8 +96,10 @@ test("every page stays under 50 database queries", async () => {
   const real = db.prepare.bind(db);
   let count = 0;
   db.prepare = (sql: string) => { count += 1; return real(sql); };
+  // A feed of 20 cards, each one a query if the page read reply previews.
+  for (let i = 0; i < 25; i += 1) seedPost(env.__sqlite, { authorId: 1, body: "thread " + i });
   for (const session of [undefined, alice]) {
-    for (const path of ["/", "/posts/" + root]) {
+    for (const path of ["/", "/posts/" + root, "/?q=thread", "/c/general", "/users/alice"]) {
       count = 0;
       await open(env, path, session ? { session } : {});
       assert.ok(count <= MAX_QUERIES, path + " took " + count + " queries");

@@ -47,6 +47,8 @@
 //   post never buzzes anyone's lock screen;
 // - private messages: the other member(s) of the conversation, never across
 //   a block pair, never from an actively banned sender.
+// - either way, only to a browser whose own sign-in is still good (the row
+//   goes with its session, migration 0134) and never to a banned member.
 // Lock-screen privacy: a private message shows no sender and no text unless
 // the member picked "who it's from" or "who and the text" (dm_preview).
 import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
@@ -151,6 +153,14 @@ function detach(request: Request | null, label: string, work: () => Promise<unkn
   return task;
 }
 
+// Only a device whose own sign-in is still good, and never a banned member's.
+// Everyone's newest device goes before anyone's second one, so one person's
+// ten devices can't use up an event's sends.
+const LIVE_DEVICE_SQL = "JOIN sessions live ON live.token_hash = s.session_hash AND live.user_id = s.user_id " +
+  "AND live.expires_at > CAST(strftime('%s','now') AS INTEGER) ";
+const NOT_BANNED_SQL = "NOT " + ACTIVE_BAN_SQL("s.user_id");
+const DEVICE_TURN_SQL = "ROW_NUMBER() OVER (PARTITION BY s.user_id ORDER BY s.id DESC) AS turn";
+
 // The notification rows a new post/reply just made, joined to the
 // recipients' devices, re-checked against the visibility law per recipient.
 // Binds: post id, actor id, limit.
@@ -158,14 +168,15 @@ export const POST_PUSH_SQL =
   "SELECT s.id, s.endpoint, s.p256dh, s.auth, n.target_post_id, " +
   "CASE WHEN n.label IS NOT NULL THEN 'mention' " +
   "WHEN EXISTS (SELECT 1 FROM posts tp WHERE tp.id = n.target_post_id AND tp.author_id = n.user_id) THEN 'reply' " +
-  "ELSE 'thread' END AS kind " +
-  "FROM notifications n JOIN " + TABLE + " s ON s.user_id = n.user_id " +
+  "ELSE 'thread' END AS kind, " + DEVICE_TURN_SQL + " " +
+  "FROM notifications n JOIN " + TABLE + " s ON s.user_id = n.user_id " + LIVE_DEVICE_SQL +
   "LEFT JOIN push_prefs pp ON pp.user_id = n.user_id " +
   "WHERE n.reply_id = ?1 AND n.user_id <> ?2 AND n.read_at IS NULL AND (" +
   "(n.label IS NULL AND COALESCE(pp.reply, 1) = 1) OR " +
   "(n.label LIKE '" + MENTION_LABEL_PREFIX + "%' AND COALESCE(pp.mention, 1) = 1)) AND " +
-  viewablePostForViewerSql("n.reply_id", "n.user_id") +
-  " ORDER BY s.id LIMIT ?3";
+  NOT_BANNED_SQL + " AND " + viewablePostForViewerSql("n.reply_id", "n.user_id") +
+  // Then the people it's about first: mentioned, replied to, following.
+  " ORDER BY turn, CASE kind WHEN 'mention' THEN 0 WHEN 'reply' THEN 1 ELSE 2 END, s.id LIMIT ?3";
 
 // After a new public post or reply and its notification fan-out.
 export function schedulePostPush(env: Env, request: Request | null,
@@ -189,18 +200,19 @@ const DM_SENDER_OK_SQL = (senderExpr: string, recipientExpr: string): string =>
   "NOT " + ACTIVE_BAN_SQL(senderExpr) + " AND NOT EXISTS (SELECT 1 FROM blocks bk WHERE " +
   "(bk.blocker_id = " + senderExpr + " AND bk.blocked_id = " + recipientExpr + ") OR " +
   "(bk.blocked_id = " + senderExpr + " AND bk.blocker_id = " + recipientExpr + "))";
-const DM_SELECT = "SELECT s.id, s.endpoint, s.p256dh, s.auth, COALESCE(pp.dm_preview, 'none') AS preview " +
-  "FROM " + TABLE + " s LEFT JOIN push_prefs pp ON pp.user_id = s.user_id WHERE COALESCE(pp.dm, 1) = 1 AND ";
+const DM_SELECT = "SELECT s.id, s.endpoint, s.p256dh, s.auth, COALESCE(pp.dm_preview, 'none') AS preview, " + DEVICE_TURN_SQL + " " +
+  "FROM " + TABLE + " s " + LIVE_DEVICE_SQL + "LEFT JOIN push_prefs pp ON pp.user_id = s.user_id WHERE COALESCE(pp.dm, 1) = 1 AND " +
+  NOT_BANNED_SQL + " AND ";
 // Binds: sender, thread id, limit.
 export const DM_THREAD_PUSH_SQL = DM_SELECT +
   "s.user_id = (SELECT CASE WHEN t.user_a = ?1 THEN t.user_b ELSE t.user_a END FROM dm_threads t " +
   "WHERE t.id = ?2 AND (t.user_a = ?1 OR t.user_b = ?1)) AND " + DM_SENDER_OK_SQL("?1", "s.user_id") +
-  " ORDER BY s.id LIMIT ?3";
+  " ORDER BY turn, s.id LIMIT ?3";
 // Binds: sender, group id, limit.
 export const DM_GROUP_PUSH_SQL = DM_SELECT +
   "s.user_id IN (SELECT gm.user_id FROM dm_group_members gm WHERE gm.group_id = ?2 AND gm.user_id <> ?1) " +
   "AND EXISTS (SELECT 1 FROM dm_group_members me WHERE me.group_id = ?2 AND me.user_id = ?1) AND " +
-  DM_SENDER_OK_SQL("?1", "s.user_id") + " ORDER BY s.id LIMIT ?3";
+  DM_SENDER_OK_SQL("?1", "s.user_id") + " ORDER BY turn, s.id LIMIT ?3";
 
 const IMAGE_BODY = /^\[img:[0-9a-f-]{36}\]$/i;
 
@@ -261,7 +273,7 @@ async function readPushPrefs(env: Env, userId: number) {
 // The member's devices: label and times only (never the endpoint or keys).
 export async function readPushDevices(env: Env, userId: number) {
   const rows = (await forumDb(env).prepare(
-    "SELECT id, label, created_at, last_success_at FROM " + TABLE + " WHERE user_id = ? ORDER BY id LIMIT ?",
+    "SELECT s.id, s.label, s.created_at, s.last_success_at FROM " + TABLE + " s " + LIVE_DEVICE_SQL + "WHERE s.user_id = ? ORDER BY s.id LIMIT ?",
   ).bind(userId, MAX_PUSH_DEVICES_PER_MEMBER).all<Row>()).results || [];
   return rows.map((row) => ({
     id: Number(row.id), label: String(row.label ?? ""),
@@ -301,7 +313,7 @@ function readPrefsBody(body: Readonly<Record<string, unknown>>) {
   return { reply, mention, dm, dmPreview };
 }
 
-async function handleAddDevice(request: Request, env: Env, userId: number) {
+async function handleAddDevice(request: Request, env: Env, userId: number, sessionHash: string) {
   if (!pushKeys(env)) throw new HttpError(503, NOT_SET_UP);
   const device = readDevice(await readJson(request));
   const db = forumDb(env);
@@ -313,13 +325,13 @@ async function handleAddDevice(request: Request, env: Env, userId: number) {
   // last), then keep only this member's newest MAX devices.
   await db.batch([
     db.prepare(
-      "INSERT INTO " + TABLE + " (user_id, endpoint, p256dh, auth, label, created_at) VALUES (?, ?, ?, ?, ?, ?) " +
-      "ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth, " +
+      "INSERT INTO " + TABLE + " (user_id, session_hash, endpoint, p256dh, auth, label, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) " +
+      "ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, session_hash = excluded.session_hash, p256dh = excluded.p256dh, auth = excluded.auth, " +
       "label = excluded.label, created_at = excluded.created_at, last_success_at = NULL",
-    ).bind(userId, device.endpoint, device.p256dh, device.auth, label, nowSeconds()),
+    ).bind(userId, sessionHash, device.endpoint, device.p256dh, device.auth, label, nowSeconds()),
     db.prepare(
       "DELETE FROM " + TABLE + " WHERE user_id = ? AND id NOT IN (" +
-      "SELECT id FROM " + TABLE + " WHERE user_id = ? ORDER BY id DESC LIMIT " + MAX_PUSH_DEVICES_PER_MEMBER + ")",
+      "SELECT id FROM " + TABLE + " WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT " + MAX_PUSH_DEVICES_PER_MEMBER + ")",
     ).bind(userId, userId),
   ]);
   return json({ devices: await readPushDevices(env, userId) }, 201);
@@ -329,7 +341,7 @@ async function handleTest(env: Env, userId: number) {
   const keys = pushKeys(env);
   if (!keys) throw new HttpError(503, NOT_SET_UP);
   const rows = (await forumDb(env).prepare(
-    "SELECT id, endpoint, p256dh, auth FROM " + TABLE + " WHERE user_id = ? ORDER BY id LIMIT ?",
+    "SELECT s.id, s.endpoint, s.p256dh, s.auth FROM " + TABLE + " s " + LIVE_DEVICE_SQL + "WHERE s.user_id = ? ORDER BY s.id LIMIT ?",
   ).bind(userId, MAX_PUSH_SENDS_PER_EVENT).all<Row>()).results || [];
   const result = await deliver(env, keys, rows, () => ({ type: "test", url: "/?settings", tag: "test" }));
   return json({ ...result, devices: await readPushDevices(env, userId) });
@@ -359,7 +371,7 @@ async function handleStats(request: Request, env: Env, url: URL) {
     db.prepare("DELETE FROM push_daily WHERE day < ?").bind(utcDay(RETENTION_DAYS)),
     db.prepare("SELECT day, SUM(sent) AS sent, SUM(failed + gone) AS failed, SUM(opened) AS opened FROM push_daily " +
       "WHERE day >= ? GROUP BY day ORDER BY day LIMIT ?").bind(utcDay(days - 1), days + 1),
-    db.prepare("SELECT COUNT(DISTINCT user_id) AS n FROM " + TABLE),
+    db.prepare("SELECT COUNT(DISTINCT s.user_id) AS n FROM " + TABLE + " s " + LIVE_DEVICE_SQL),
     db.prepare("SELECT COUNT(DISTINCT user_id) AS n FROM sessions WHERE user_id IS NOT NULL AND expires_at > ?").bind(nowSeconds()),
   ]);
   return json({
@@ -421,7 +433,7 @@ async function handlePushRoute(request: Request, env: Env, path: string, method:
   }
   if (path === "/api/me/push/opened") return handleOpened(request, env);
   await assertNotBanned(env, userId);
-  if (path === "/api/me/push/subscriptions") return handleAddDevice(request, env, userId);
+  if (path === "/api/me/push/subscriptions") return handleAddDevice(request, env, userId, session.tokenHash);
   if (path === "/api/me/push/test") return handleTest(env, userId);
   const prefs = readPrefsBody(await readJson(request));
   await db.prepare(

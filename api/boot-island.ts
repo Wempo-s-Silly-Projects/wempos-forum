@@ -37,10 +37,12 @@
 import { BOOT_ISLAND_ID } from "../src/client/early-fetch.ts";
 import { robotUserAgent } from "./core/crawler-budget.ts";
 
-// The island goes right before this tag, so it is parsed before
-// early-fetch.js can run; documents without it (offline, maintenance, static
-// pages) get no island.
-export const BOOT_ISLAND_ANCHOR = '<script type="module" async src="/js/early-fetch.js"></script>';
+// The island goes right before this tag, the last one in the body: after the
+// painted first posts, so it never delays them, and before boot-loader.js
+// starts early-fetch.js, which reads it. Never inside <template
+// id="boot-modules">, where getElementById can't see it. Documents without the
+// tag (offline, maintenance, static pages) get no island.
+export const BOOT_ISLAND_ANCHOR = '<script src="/js/boot-loader.js"></script>';
 export { BOOT_ISLAND_ID };
 
 export type AnswerRequest = (request: Request) => Promise<Response>;
