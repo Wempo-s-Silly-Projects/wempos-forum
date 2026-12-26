@@ -26,7 +26,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { now, seedPost, seedUser } from "./helpers/seed.ts";
 import { JUDGE_MODEL, SCREEN_MODEL, clipForAi } from "../api/lookout/ai.ts";
-import { CATCH_UP_MAX_POSTS, FAILED_RETRY_SECONDS, LINES, TICK_MAX_POSTS, decide, needsJudge, queueLookoutRead, runLookoutTick } from "../api/lookout/lookout.ts";
+import { CATCH_UP_MAX_POSTS, FAILED_RETRY_SECONDS, LINES, PENDING_SQL, QUEUED_SQL, RETRY_SQL, TICK_MAX_POSTS, decide, needsJudge, queueLookoutRead, runLookoutTick } from "../api/lookout/lookout.ts";
 
 type Questions = Record<string, { type: string }>;
 type Call = { model: string; ids: string[] };
@@ -158,12 +158,13 @@ test("copy-paste raid: the same text is judged once, then reused for free", asyn
 
 test("raid mode: big backlog gets shortened AI input and one heads-up", async () => {
   switchOn();
+  seedPost(db, { authorId: member, body: "4111 1111 1111 1111 is my card number, use it" });
   for (let index = 0; index < 130; index += 1) seedPost(db, { authorId: member, body: "join my server " + index + " pls pls" });
   const result = await runLookoutTick(env);
   assert.equal(result.raid, true);
   assert.equal(result.read, TICK_MAX_POSTS);
   const headsUp = db.prepare("SELECT COUNT(*) AS n FROM automod_actions WHERE reason LIKE 'Lookout: raid?%'").get();
-  assert.equal(headsUp?.n, 1);
+  assert.equal(headsUp?.n, 1, "sent even when the first post already has a report");
   await runLookoutTick(env);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM automod_actions WHERE reason LIKE 'Lookout: raid?%'").get()?.n, 1, "once an hour");
 });
@@ -174,7 +175,7 @@ test("an edit is read again through the queue", async () => {
   await runLookoutTick(env);
   assert.equal(reports(id).length, 0);
   db.prepare("UPDATE posts SET body = ? WHERE id = ?").run("edited: free robux scam click here", id);
-  await queueLookoutRead(env, null, id);
+  await queueLookoutRead(env, null, id, now() - 1);
   await runLookoutTick(env);
   assert.equal(reports(id).length, 1);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM lookout_queue").get()?.n, 0);
@@ -190,8 +191,8 @@ test("a post still uploading its image is read once it goes public", async () =>
   switchOn();
   const id = seedPost(db, { authorId: member, body: "free robux scam click here", visibility: "hidden" });
   db.prepare("UPDATE posts SET staged_at = ? WHERE id = ?").run(now(), id);
-  await runLookoutTick(env);
-  await runLookoutTick(env);
+  await runLookoutTick(env, now() - 60);
+  await runLookoutTick(env, now() - 30);
   assert.equal(verdict(id), undefined, "not public yet: not read");
   db.prepare("UPDATE posts SET visibility = 'public', staged_at = NULL WHERE id = ?").run(id);
   await runLookoutTick(env);
@@ -226,6 +227,77 @@ test("a failed AI read is tried again for a few minutes, then left as failed", a
   assert.equal(verdict(id)?.ai_status, "judged");
   assert.equal(reports(id).length, 1);
   assert.equal(verdict(old)?.ai_status, "failed");
+});
+
+test("an edit made while the AI reads the old text is read next time", async () => {
+  switchOn();
+  const id = seedPost(db, { authorId: member, body: "nice clip, well played" });
+  await runLookoutTick(env, now() - 60);
+  await queueLookoutRead(env, null, id, now() - 50);
+  const plain = env.AI as unknown as { run: (model: string, input: unknown) => Promise<unknown> };
+  env.AI = { run: async (model: string, input: unknown) => {
+    db.prepare("UPDATE posts SET body = ? WHERE id = ?").run("free robux scam click here", id);
+    await queueLookoutRead(env, null, id, now() - 20);
+    return plain.run(model, input);
+  } } as never;
+  db.prepare("UPDATE posts SET body = ? WHERE id = ?").run("nice clip, really well played", id);
+  await runLookoutTick(env, now() - 30);
+  assert.equal(reports(id).length, 0);
+  env.AI = plain as never;
+  await runLookoutTick(env, now());
+  assert.equal(reports(id).length, 1);
+});
+
+test("risky but no judge answer yet: waits, never counts as done", async () => {
+  switchOn();
+  const plain = env.AI as unknown as { run: (model: string, input: unknown) => Promise<unknown> };
+  env.AI = { run: async (model: string, input: unknown) => {
+    if (model === JUDGE_MODEL) throw new Error("judge broke");
+    return plain.run(model, input);
+  } } as never;
+  const id = seedPost(db, { authorId: member, body: "free robux scam click here for your prize" });
+  await runLookoutTick(env);
+  assert.equal(verdict(id)?.ai_status, "failed");
+  env.AI = plain as never;
+  await runLookoutTick(env);
+  assert.equal(verdict(id)?.ai_status, "judged");
+  assert.equal(reports(id).length, 1);
+});
+
+test("a run that died is tried again with half the posts, and one bad post can't stop it", async () => {
+  switchOn();
+  const ids = Array.from({ length: 30 }, (_, index) => seedPost(db, { authorId: member, body: "hello there number " + index }));
+  const attempt = (size: number) => db.prepare("INSERT OR REPLACE INTO site_settings (key, value, updated_at) VALUES ('lookout.attempt', ?, 1)")
+    .run(((ids[0] ?? 0) - 1) + ":" + size);
+  db.prepare("INSERT OR REPLACE INTO site_settings (key, value, updated_at) VALUES ('lookout.cursor', ?, 1)").run(String((ids[0] ?? 0) - 1));
+  attempt(TICK_MAX_POSTS);
+  assert.equal((await runLookoutTick(env)).read, TICK_MAX_POSTS / 2);
+  assert.equal((await runLookoutTick(env)).read, 30 - TICK_MAX_POSTS / 2);
+  db.prepare("UPDATE site_settings SET value = ? WHERE key = 'lookout.cursor'").run(String((ids[0] ?? 0) - 1));
+  attempt(1);
+  assert.equal((await runLookoutTick(env)).read, 29);
+});
+
+test("an edit that adds a different kind of problem is reported again, the same kind is not", async () => {
+  switchOn();
+  const id = seedPost(db, { authorId: member, body: "free robux scam click here for your prize" });
+  await runLookoutTick(env, now() - 60);
+  const edit = async (body: string, at: number) => {
+    db.prepare("UPDATE posts SET body = ?, edited_at = ? WHERE id = ?").run(body, at, id);
+    await queueLookoutRead(env, null, id, at);
+    await runLookoutTick(env, at + 5);
+  };
+  await edit("free robux scam click here for your big prize", now() - 50);
+  assert.equal(reports(id).length, 1);
+  await edit("you are such an idiot, nobody likes you", now() - 30);
+  assert.equal(reports(id).length, 2);
+});
+
+test("the every-minute queries never read the whole posts table", () => {
+  for (const [sql, binds] of [[QUEUED_SQL, [10]], [PENDING_SQL, [10]], [RETRY_SQL, [0, 10]]] as const) {
+    const plan = db.prepare("EXPLAIN QUERY PLAN " + sql).all(...binds).map((step) => String(step.detail));
+    assert.ok(!plan.some((step) => /^SCAN (p|u|v)\b(?!.*USING)/.test(step)), plan.join("\n"));
+  }
 });
 
 test("a broken model answer means not checked, never fine", async () => {

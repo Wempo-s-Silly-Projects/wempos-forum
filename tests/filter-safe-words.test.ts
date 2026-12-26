@@ -35,7 +35,7 @@ const masked = (text: string) => assert.ok(mask(text).includes("#"), text);
 test("innocent words pass, with punctuation, capitals and compounds", () => {
   for (const text of [
     "horse shirt clock count Nigeria", "The horse's shirt, by the clock: count!", "a Nigeria-based team",
-    "Homer watched the shore", "die Zahl ist weniger", "wir schießen Fotos", "saya sukai ini", "puedo pedalar",
+    "Homer watched the shore", "die Zahl ist weniger", "wir schießen Fotos", "saya sukai ini", "puedo pedalar", "你在幹什麼", "他是幹部",
   ]) unchanged(text);
 });
 
@@ -61,7 +61,8 @@ test("disguised swears still mask", () => {
 test("listed swears still mask in every language of the built-in list", () => {
   for (const text of [
     "shit", "mierda", "salope", "scheiße", "kurwa", "пиздец", "pizdec", "піздець", "傻瓜",
-    "shits", "sluts", "pornos",
+    "shits", "sluts", "pornos", "jackass", "twats", "puttana", "cacat", "dupą", "dziwką", "skurwysynów", "äss",
+    "幹你", "幹!",
   ]) masked(text);
 });
 

@@ -33,8 +33,9 @@ CREATE INDEX IF NOT EXISTS idx_lookout_verdicts_pending ON lookout_verdicts (ai_
 CREATE INDEX IF NOT EXISTS idx_lookout_verdicts_read ON lookout_verdicts (read_at);
 CREATE INDEX IF NOT EXISTS idx_lookout_verdicts_hash ON lookout_verdicts (text_hash);
 
--- Posts to read again: an edit, or a post that became public after review.
--- Write paths add a row; the cron drains it (small, LIMITed).
+-- Posts to read later: an edit, or a post whose attachment was still
+-- uploading. Posts an admin approved or restored aren't added: a person has
+-- already read those. The cron drains it (small, LIMITed).
 CREATE TABLE IF NOT EXISTS lookout_queue (
   post_id INTEGER PRIMARY KEY,
   queued_at INTEGER NOT NULL

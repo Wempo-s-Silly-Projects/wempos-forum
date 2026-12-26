@@ -59,6 +59,13 @@ export const CATCH_UP_MAX_POSTS = 24;
 // A read whose AI call broke is tried again for this long after the first read,
 // then left as failed, so one bad post can't eat the daily cap.
 export const FAILED_RETRY_SECONDS = 600;
+// No catch-up with less than this left today: enough for a screen and a judge
+// call, so posts are never screened again just to find no money for the judge.
+export const CATCH_UP_MIN_NEURONS = 100;
+// Guessing the language costs about 0.5 ms of CPU a post, ten times the rule
+// checks, and the free plan gives a cron run 10 ms. It only feeds the
+// per-language counts, so a busy minute guesses this many; the rest say "und".
+export const LANG_GUESSES_PER_TICK = 6;
 // More unread posts than this and Lookout is in raid mode: shorter AI input,
 // one "raid?" heads-up report per hour.
 export const RAID_BACKLOG = 120;
@@ -72,6 +79,7 @@ export const FIRST_RUN_LOOKBACK_SECONDS = 86400;
 export const LINES = Object.freeze({ ruleReport: 0.85, ruleEscalate: 0.5, screenEscalate: 0.3, judgeReport: 0.6 });
 
 const CURSOR_KEY = "lookout.cursor";
+const ATTEMPT_KEY = "lookout.attempt";
 const RAID_KEY = "lookout.raid_alert_at";
 const SPENT_PREFIX = "lookout.neurons_day.";
 const MIN_TEXT_CHARS = 8;
@@ -100,18 +108,34 @@ export type Verdict = {
 export type Decision = { readonly kind: FlagKind; readonly score: number; readonly why: string } | null;
 export type TickResult = { status: "off" | "ran"; read: number; reported: number; pending: number; raid: boolean; neurons: number };
 
-const POST_SELECT =
+const POST_COLUMNS =
   "SELECT p.id, p.body, p.author_id, p.created_at, u.username, u.role, u.created_at AS user_created, " +
-  "CASE WHEN " + publicChainSql("p") + " THEN 1 ELSE 0 END AS publicly_visible FROM posts p " +
-  "JOIN users u ON u.id = p.author_id ";
+  "CASE WHEN " + publicChainSql("p") + " THEN 1 ELSE 0 END AS publicly_visible ";
+const FRESH_SQL = POST_COLUMNS + "FROM posts p JOIN users u ON u.id = p.author_id WHERE p.id > ? ORDER BY p.id LIMIT ?";
+// CROSS JOIN pins the join order: start from the small table, look each post
+// up by id. SQLite otherwise reads every post, every minute.
+export const QUEUED_SQL = POST_COLUMNS + "FROM lookout_queue q CROSS JOIN posts p ON p.id = q.post_id " +
+  "JOIN users u ON u.id = p.author_id WHERE p.staged_at IS NULL ORDER BY q.queued_at LIMIT ?";
+const FROM_VERDICTS = POST_COLUMNS + "FROM lookout_verdicts v CROSS JOIN posts p ON p.id = v.post_id " +
+  "JOIN users u ON u.id = p.author_id WHERE " + publicChainSql("p") + " AND ";
+export const PENDING_SQL = FROM_VERDICTS + "v.ai_status = 'pending' ORDER BY v.post_id LIMIT ?";
+export const RETRY_SQL = FROM_VERDICTS + "v.read_at >= ? AND +v.ai_status = 'failed' ORDER BY v.read_at LIMIT ?";
+// One report per post, except when an edit made since then brings a different
+// kind of problem than Lookout already flagged.
 const REPORT_SQL =
   "INSERT INTO automod_actions (actor, action, target_type, target_id, target_user_id, reason, created_at) " +
   "SELECT 'AutoMod', 'report', 'post', ?, ?, ?, ? WHERE NOT EXISTS (" +
-  "SELECT 1 FROM automod_actions WHERE action = 'report' AND target_type = 'post' AND target_id = ?)";
+  "SELECT 1 FROM automod_actions WHERE action = 'report' AND target_type = 'post' AND target_id = ? AND NOT (" +
+  "created_at < COALESCE((SELECT edited_at FROM posts WHERE id = automod_actions.target_id), 0) AND NOT EXISTS (" +
+  "SELECT 1 FROM lookout_verdicts v WHERE v.post_id = automod_actions.target_id AND v.flagged_kind = ?)))";
+const HEADS_UP_SQL =
+  "INSERT INTO automod_actions (actor, action, target_type, target_id, target_user_id, reason, created_at) " +
+  "VALUES ('AutoMod', 'report', 'post', ?, NULL, ?, ?)";
 const VERDICT_SQL =
   "INSERT INTO lookout_verdicts (post_id, author_id, lang, text_hash, rules, screen, judge, ai_status, flagged_kind, " +
   "flag_score, reported, raid, version, posted_at, read_at, flagged_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
-  "ON CONFLICT(post_id) DO UPDATE SET lang = excluded.lang, text_hash = excluded.text_hash, rules = excluded.rules, " +
+  "ON CONFLICT(post_id) DO UPDATE SET " +
+  "lang = CASE WHEN excluded.lang = 'und' THEN lookout_verdicts.lang ELSE excluded.lang END, text_hash = excluded.text_hash, rules = excluded.rules, " +
   "screen = excluded.screen, judge = excluded.judge, ai_status = excluded.ai_status, " +
   "flagged_kind = COALESCE(excluded.flagged_kind, lookout_verdicts.flagged_kind), " +
   "flag_score = COALESCE(excluded.flag_score, lookout_verdicts.flag_score), " +
@@ -297,12 +321,17 @@ export async function runAi(env: LookoutEnv, budget: Budget, verdicts: Verdict[]
       if (answer) { verdict.judge = answer; verdict.aiStatus = "judged"; }
     }
   }
+  // Risky but not judged is unfinished, never "done": it waits for the budget
+  // or gets the failed retries.
+  for (const verdict of risky) {
+    if (verdict.judge === null) verdict.aiStatus = stopped === "ok" ? "failed" : "pending";
+  }
   return stopped;
 }
 
 // ---------------------------------------------------------------- the tick
 
-async function buildVerdict(row: Row, raid: boolean, at: number): Promise<Verdict> {
+async function buildVerdict(row: Row, raid: boolean, at: number, guessLanguage: boolean): Promise<Verdict> {
   const text = String(row.body ?? "");
   const userCreated = Number(row.user_created);
   const ageDays = Number.isFinite(userCreated) ? Math.max(0, (at - userCreated) / 86400) : undefined;
@@ -311,7 +340,7 @@ async function buildVerdict(row: Row, raid: boolean, at: number): Promise<Verdic
   const plain = text.replace(/:[a-z0-9_+-]{1,40}:/gi, " ").replace(/\s+/g, " ").trim();
   return {
     postId: Number(row.id), authorId: Number.isSafeInteger(Number(row.author_id)) ? Number(row.author_id) : null,
-    lang: detectLanguage(text), hash: await sha256Hex(text), rules, screen: null, judge: null,
+    lang: guessLanguage ? detectLanguage(text) : "und", hash: await sha256Hex(text), rules, screen: null, judge: null,
     aiStatus: [...plain].length < MIN_TEXT_CHARS && rules.length === 0 ? "skipped" : "pending",
     postedAt: Number(row.created_at) || at, text, raid,
   };
@@ -334,7 +363,7 @@ async function settle(db: ForumDb, verdicts: readonly Verdict[], at: number): Pr
     let filed = false;
     if (decision) {
       const result = await db.prepare(REPORT_SQL)
-        .bind(verdict.postId, verdict.authorId, reportReason(verdict, decision, at), at, verdict.postId).run();
+        .bind(verdict.postId, verdict.authorId, reportReason(verdict, decision, at), at, verdict.postId, decision.kind).run();
       filed = Number(result?.meta?.changes) === 1;
       if (filed) reported += 1;
     }
@@ -372,6 +401,18 @@ async function startCursor(db: ForumDb, at: number): Promise<number> {
   return Math.max(0, Number(row?.start) || 0);
 }
 
+// The attempt row still naming this cursor means the last run died before it
+// finished (out of CPU, most likely): try half as many posts. One post that
+// kills a run all by itself is skipped, so it can't stop the reading for good.
+async function nextBatch(db: ForumDb, cursor: number): Promise<{ cursor: number; size: number }> {
+  const [from, size] = String(await readSetting(db, ATTEMPT_KEY) ?? "").split(":").map(Number);
+  if (from !== cursor || !size) return { cursor, size: TICK_MAX_POSTS };
+  if (size > 1) return { cursor, size: Math.floor(size / 2) };
+  const row = await db.prepare("SELECT MIN(id) AS id FROM posts WHERE id > ?").bind(cursor).first<{ id?: unknown }>();
+  console.error("lookout: skipped a post that kept stopping the run", row?.id);
+  return { cursor: Number(row?.id) || cursor, size: TICK_MAX_POSTS };
+}
+
 export async function lookoutOn(env: LookoutEnv): Promise<boolean> {
   return Boolean(await isModuleOn(env, "lookout", null));
 }
@@ -384,14 +425,14 @@ export async function runLookoutTick(env: LookoutEnv, at: number = nowSeconds())
   const stored = await readSetting(db, CURSOR_KEY);
   let cursor = stored === null ? await startCursor(db, at) : Number(stored) || 0;
 
-  const { results: fresh } = await db.prepare(POST_SELECT + "WHERE p.id > ? ORDER BY p.id LIMIT ?")
-    .bind(cursor, TICK_MAX_POSTS).all<Row>();
-  const { results: queued } = await db.prepare(
-    POST_SELECT + "JOIN lookout_queue q ON q.post_id = p.id WHERE p.staged_at IS NULL ORDER BY q.queued_at LIMIT ?",
-  ).bind(QUEUE_MAX_POSTS).all<Row>();
+  const batch = await nextBatch(db, cursor);
+  cursor = batch.cursor;
+  const { results: fresh } = await db.prepare(FRESH_SQL).bind(cursor, batch.size).all<Row>();
+  if (fresh?.length) await writeSetting(db, ATTEMPT_KEY, cursor + ":" + batch.size, at);
+  const { results: queued } = await db.prepare(QUEUED_SQL).bind(QUEUE_MAX_POSTS).all<Row>();
 
   let backlog = (fresh ?? []).length;
-  if (backlog >= TICK_MAX_POSTS) {
+  if (backlog >= batch.size) {
     const count = await db.prepare("SELECT COUNT(*) AS n FROM (SELECT id FROM posts WHERE id > ? LIMIT ?)")
       .bind(cursor, RAID_BACKLOG * 20).first<{ n?: unknown }>();
     backlog = Number(count?.n) || backlog;
@@ -401,7 +442,7 @@ export async function runLookoutTick(env: LookoutEnv, at: number = nowSeconds())
   const verdicts: Verdict[] = [];
   for (const row of [...(fresh ?? []), ...(queued ?? [])]) {
     if (!aiReviewEligible(row)) continue;
-    verdicts.push(await buildVerdict(row, result.raid, at));
+    verdicts.push(await buildVerdict(row, result.raid, at, verdicts.length < LANG_GUESSES_PER_TICK));
   }
   const from = cursor;
   for (const row of fresh ?? []) cursor = Math.max(cursor, Number(row.id) || 0);
@@ -413,16 +454,15 @@ export async function runLookoutTick(env: LookoutEnv, at: number = nowSeconds())
   await runAi(env, budget, verdicts);
 
   // Spare budget and a quiet minute: catch up posts whose AI part waited.
-  if (!result.raid && verdicts.length < TICK_MAX_POSTS / 2) {
-    const { results: waiting } = await db.prepare(
-      POST_SELECT + "JOIN lookout_verdicts v ON v.post_id = p.id WHERE (v.ai_status = 'pending' OR " +
-      "(v.ai_status = 'failed' AND v.read_at >= ?)) AND " + publicChainSql("p") + " ORDER BY v.post_id LIMIT ?",
-    ).bind(at - FAILED_RETRY_SECONDS, CATCH_UP_MAX_POSTS).all<Row>();
+  if (env.AI && !result.raid && verdicts.length < TICK_MAX_POSTS / 2 && budget.allows(CATCH_UP_MIN_NEURONS)) {
+    const { results: pending } = await db.prepare(PENDING_SQL).bind(CATCH_UP_MAX_POSTS).all<Row>();
+    const { results: broken } = await db.prepare(RETRY_SQL).bind(at - FAILED_RETRY_SECONDS, CATCH_UP_MAX_POSTS).all<Row>();
+    const waiting = [...(pending ?? []), ...(broken ?? [])].slice(0, CATCH_UP_MAX_POSTS);
     const later: Verdict[] = [];
     const justRead = new Set(verdicts.map((verdict) => verdict.postId));
-    for (const row of waiting ?? []) {
+    for (const row of waiting) {
       if (!aiReviewEligible(row) || justRead.has(Number(row.id))) continue;
-      const verdict = await buildVerdict(row, false, at);
+      const verdict = await buildVerdict(row, false, at, false);
       later.push({ ...verdict, postedAt: Number(row.created_at) || at });
     }
     if (later.length) {
@@ -435,9 +475,11 @@ export async function runLookoutTick(env: LookoutEnv, at: number = nowSeconds())
   result.read = verdicts.length;
   result.pending = verdicts.filter((verdict) => verdict.aiStatus === "pending").length;
   result.neurons = budget.spent - before;
+  // Only rows from before this run: an edit made while the AI was reading
+  // the old text stays queued and is read next time.
   if ((queued ?? []).length) {
-    await db.prepare("DELETE FROM lookout_queue WHERE post_id IN (" + (queued ?? []).map(() => "?").join(", ") + ")")
-      .bind(...(queued ?? []).map((row) => Number(row.id))).run();
+    await db.prepare("DELETE FROM lookout_queue WHERE queued_at < ? AND post_id IN (" + (queued ?? []).map(() => "?").join(", ") + ")")
+      .bind(at, ...(queued ?? []).map((row) => Number(row.id))).run();
   }
   await writeSetting(db, CURSOR_KEY, String(cursor), at);
   if (result.raid) await raidHeadsUp(db, fresh ?? [], backlog, at);
@@ -451,9 +493,9 @@ async function raidHeadsUp(db: ForumDb, rows: readonly Row[], backlog: number, a
   if (at - last < RAID_ALERT_EVERY_SECONDS) return;
   const first = rows[0];
   if (!first) return;
-  await db.prepare(REPORT_SQL).bind(Number(first.id), null,
+  await db.prepare(HEADS_UP_SQL).bind(Number(first.id),
     "Lookout: raid? " + backlog + "+ new posts are waiting to be read. Every post still gets the free rule checks; " +
-    "AI checks are shortened and may run out today. Report only, an admin decides.", at, Number(first.id)).run();
+    "AI checks are shortened and may run out today. Report only, an admin decides.", at).run();
   await writeSetting(db, RAID_KEY, String(at), at);
 }
 

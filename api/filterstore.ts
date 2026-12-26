@@ -91,9 +91,14 @@ const BUILTIN_LISTS = [badWordsEn, badWordsEs, badWordsFr, badWordsDe, badWordsP
 const SPACELESS_LISTS = new Set(["ch"]);
 const WORD_CHAR = "[\\p{L}\\p{N}]";
 
+// "幹" is a swear on its own or aimed at someone, and plain "to do" in words
+// such as 幹什麼 and 幹部, so only the insult shapes mask.
+const INSULT_GAN = "/幹(?=[你妳您他她恁])|(?<!\\p{Script=Han})幹(?!\\p{Script=Han})/u";
+
 function builtinEntry(word: unknown, spaceless: boolean): string | null {
   let entry = String(word ?? "").trim().toLowerCase();
   if (!entry) return null;
+  if (entry === "*幹*") return INSULT_GAN;
   if (!spaceless && !entry.includes("*") && /^[a-z0-9 _+'.-]+$/.test(entry)) {
     return entry.replace(/\+/g, "").replace(/_/g, " ");
   }

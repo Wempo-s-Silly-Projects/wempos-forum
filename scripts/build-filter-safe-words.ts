@@ -55,7 +55,8 @@ const KEEP_MASKED = words(`
   pussys putada putas putita raped raper rapes salauds salopes scheisse sexxy sexys shits shitter
   shitty skanks skanky skurwiela skurwiele skurwieli skurwielu skurwysyna skurwysynu skurwysyny sluts
   slutty spermaa sperman spermát spermă sucka swingers tapettes tittie titties titsy turds vergas
-  vibratore vibratori vibrátor whores`);
+  vibratore vibratori vibrátor whores jackass jackasses twat twats cacat căcat cacar dicka dupą dziwką
+  skurwysynów áss äss ăšs puţa puţă puttana puttane anál nutten nippeln negere negrer negře threesomes`);
 
 // Innocent words that a built-in wildcard such as *ni+g+er* swallows whole.
 const PATTERN_COLLISIONS = words(`
