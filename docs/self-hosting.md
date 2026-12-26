@@ -305,6 +305,20 @@ with spoilers masked, and every result is checked against your main database
 before anyone sees it. you can delete the search database and rebuild it at
 any time.
 
+## live updates
+
+with the `LIVE_HUB` binding from `wrangler.example.toml`, new replies and the
+notification bell show up in open tabs right away over one WebSocket per tab.
+it's optional: delete the binding (and its `v2` migration block, if you never
+deployed it) and tabs check every minute instead. `LIVE_HUB` runs on the free
+plan; [request-budget.md](request-budget.md) has the numbers.
+
+adding it to a copy you already deployed needs one normal `pnpm run deploy`,
+because `wrangler versions upload` can't create a new Durable Object.
+
+to switch it off later, remove only the binding and keep the `v2` migration
+block: without that block, wrangler tries to apply `v1` a second time.
+
 ## moving off Cloudflare entirely
 
 this page is about running the forum on Cloudflare. the long-term plan is

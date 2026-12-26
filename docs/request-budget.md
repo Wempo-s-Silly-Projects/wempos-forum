@@ -4,6 +4,31 @@ The free Workers plan allows **100,000 requests a day for the whole account**, a
 
 Counted from the code in `src/client/` (timers with `setInterval`/`setTimeout` that end in an `api()` call). One-off requests made when a page loads aren't covered here, only the repeating ones.
 
+## The live connection
+
+Since the live connection (`api/live/`, `src/client/live.ts`), a visible tab holds **one WebSocket** to one Durable Object, the hub, and the timers below stand still while it's up. The hub tells the tab when a reply, a notification or a chat message lands, who's online, and which build is running. A signal carries ids and counts, never text: the page then asks the normal routes, which apply every privacy rule again. When the socket can't open or goes quiet, every timer below starts again by itself, so the rest of this page is what the **fallback** costs.
+
+| Viewer, one visible tab | Polling, req/h | Live, Worker req/h |
+|---|---|---|
+| Guest | 72 | about 0.3 |
+| Member, chat off | 72 | about 0.3 |
+| Member, chat on, panel closed | 192 | about 0.3 |
+
+The 0.3 is the socket being renewed every 3 to 4 hours. On top of that come one connect per full page load, one when a tab comes back after more than 5 minutes hidden, one read per tab that has the post open when a reply lands there, and one hub request per write on the forum. With the chat panel open it still checks now and then: conversations every 30 s and the lobby every 60 s, instead of 5 s and 15 s.
+
+**500 idle tabs, all day**, against the free plan's limits:
+
+| Free limit, per day | Polling (chat off) | Live |
+|---|---|---|
+| 100,000 Worker requests | 864,000 | about 3,500 |
+| 100,000 Durable Object requests | 0 | about 5,300 (connects, plus a heartbeat every 50 s) |
+| 13,000 GB-s of Durable Object time | 0 | at most 11,060, and that's if it never slept |
+| 5,000,000 D1 rows read, for the hub | | about 17,000 for heartbeats, at most 1,450,000 for the roster |
+
+The roster figure is with 500 different members online all day. It's read about every 5 minutes at that size, and more often when fewer are online.
+
+Measured on 2026-12-26 with `node scripts/live-soak.ts` (local Workers engine, real D1 meter): 500 members connected in 3 s and none dropped. With 249 of them reading one post, each reply reached every one of them within 8 ms of being saved. A heartbeat read 10 rows and a new reply 18. In a real browser the reply was on the other screen 98 to 209 ms after it was saved (`tests/e2e/live.e2e.ts`). Those are local times; the internet adds its own.
+
 ## Every repeating request
 
 | Timer | Where | Interval | Who | Paused when hidden? | Visible tab, req/h | Hidden tab, req/h |
