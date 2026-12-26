@@ -22,7 +22,7 @@
 // page, everything it names, and every module behind its script.
 import type { Check, Context } from "../smoke/context.ts";
 import { describe, SmokeFailure, type Client, type Reply } from "../smoke/http.ts";
-import { pageAssets, parses } from "../smoke/checks-assets.ts";
+import { pageAssets, parses, withoutComments } from "../smoke/checks-assets.ts";
 import { expectText, fail } from "../smoke/judge.ts";
 import { linkModules } from "./link.ts";
 
@@ -58,7 +58,7 @@ function homeHtml({ homeHtml: html }: Context): string {
 }
 
 export function pageImages(html: string): readonly string[] {
-  const tags = html.replace(/<!--[\s\S]*?-->/g, "").match(/<img\b[^>]*>|<link\b[^>]*\brel="(?:[^"]*\s)?icon"[^>]*>/gi) ?? [];
+  const tags = withoutComments(html).match(/<img\b[^>]*>|<link\b[^>]*\brel="(?:[^"]*\s)?icon"[^>]*>/gi) ?? [];
   const paths = tags.map((tag) => /\s(?:src|href)="([^"]*)"/i.exec(tag)?.[1] ?? "");
   return [...new Set(paths)].filter((path) => path.startsWith("/") && !path.startsWith("//"));
 }

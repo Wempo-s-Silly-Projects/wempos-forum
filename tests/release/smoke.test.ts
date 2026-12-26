@@ -29,14 +29,17 @@ import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import { smoke } from "../../scripts/release/smoke.ts";
+import { pageAssets } from "../../scripts/release/smoke/checks-assets.ts";
 import type { CheckResult, SmokeTarget } from "../../scripts/release/types.ts";
 
 const PUBLIC = fileURLToPath(new URL("../../public", import.meta.url).href);
 const SHELL = readFileSync(PUBLIC + "/index.html", "utf8");
 // The same page with only the files the breaking tests break: parsing every
 // script again for each of them would take the suite half a minute.
+const withoutOther = (part: string): string =>
+  (/^<script\b[^>]*src="\/js\/(?!app\.js|theme-preload\.js)/.test(part) ? part.split("</script>").slice(1).join("</script>") : part);
 const SLIM = SHELL.replace(/<link rel="modulepreload" href="(?!\/js\/routes\/post\.js)[^>]*>/g, "")
-  .replace(/<script\b[^>]*src="\/js\/(?!app\.js|theme-preload\.js)[^>]*><\/script>/g, "");
+  .split(/(?=<script\b)/).map(withoutOther).join("");
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";
 const MIGRATIONS = ["0001_a.sql", "0002_b.sql"];
 const SECRET_TEXT = "zz-member-words-zz";
@@ -241,4 +244,9 @@ test("a broken connection is tried once more; a 5xx is not", async () => {
   const down = await forum({ "/api/posts/7": boom });
   await smoke(target(down.origin, { depth: "light" }));
   assert.equal(down.seen.filter((request) => request.url === "/api/posts/7").length, 1);
+});
+
+test("files named only in a comment aren't part of the page", () => {
+  const css = (name: string): string => `<link rel="stylesheet" href="/${name}.css">`;
+  assert.deepEqual(pageAssets(`${css("a")}<!-- ${css("b")} -->${css("c")}<!--${css("d")}`).styles, ["/a.css", "/c.css"]);
 });

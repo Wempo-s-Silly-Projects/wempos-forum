@@ -37,8 +37,14 @@ interface Script { readonly path: string; readonly module: boolean }
 const attribute = (tag: string, name: string): string => new RegExp(`\\s${name}="([^"]*)"`, "i").exec(tag)?.[1] ?? "";
 const onSite = (path: string): boolean => path.startsWith("/") && !path.startsWith("//");
 
+// As a browser reads it: a comment that never ends hides the rest of the page.
+export function withoutComments(html: string): string {
+  const [start = "", ...rest] = html.split("<!--");
+  return start + rest.map((part) => part.split("-->").slice(1).join("-->")).join("");
+}
+
 export function pageAssets(html: string): { styles: string[]; scripts: Script[]; modules: Script[] } {
-  const page = html.replace(/<!--[\s\S]*?-->/g, "");
+  const page = withoutComments(html);
   const links = [...page.matchAll(/<link\b[^>]*>/gi)].map(([tag]) => ({ rel: attribute(tag, "rel"), path: attribute(tag, "href") }));
   const linked = (rel: string) => links.filter((link) => link.rel === rel && onSite(link.path)).map((link) => link.path);
   const scripts = [...page.matchAll(/<script\b[^>]*>/gi)]
