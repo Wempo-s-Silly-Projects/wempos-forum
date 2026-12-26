@@ -17,6 +17,7 @@
 // see <https://www.gnu.org/licenses/>.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
+
 import { after, test } from "node:test";
 import { closeBrowser, Person } from "./browser.ts";
 
