@@ -55,6 +55,7 @@ export const PUBLIC_SETTING_DEFAULTS = Object.freeze({
   self_wiki_allowed_groups: "staff",
   discourse_reactions_enabled_reactions: "❤️ 👍 😆 😮 👏 🎊 🤗",
   discourse_reactions_reaction_for_like: "❤️",
+  translation_on_device: false,
 });
 
 // Discourse-parity G15: default_text_size (Discourse's names) -> the

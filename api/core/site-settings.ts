@@ -473,6 +473,15 @@ export const SETTINGS = Object.freeze([
     key: "translation_use_gemma", category: "localization", type: SETTING_TYPES.BOOL, default: false,
     labelKey: "siteSettings.label.translationUseGemma", descriptionKey: "siteSettings.desc.translationUseGemma",
   }),
+  // On-device translation (api/translate-models.ts, owner OK 2026-12-26,
+  // development only): readers' browsers translate posts themselves with
+  // Firefox's open models, served same-origin from R2; no daily cap, and the
+  // post never leaves the device. Off by default. Public: the client reads
+  // it, and the page's CSP admits WebAssembly only while it is on.
+  setting({
+    key: "translation_on_device", category: "localization", type: SETTING_TYPES.BOOL, default: false,
+    labelKey: "siteSettings.label.translationOnDevice", descriptionKey: "siteSettings.desc.translationOnDevice", public: true,
+  }),
 ]);
 
 const BY_KEY = new Map(SETTINGS.map((entry) => [entry.key, entry]));

@@ -116,6 +116,24 @@ export function forumDocumentSecurityHeaders(headers: HeadersInit = new Headers(
   return result;
 }
 
+// On-device translation (translation_on_device, off by default): the reader's
+// browser compiles Firefox's translation engine, which is WebAssembly, and
+// CSP blocks that without 'wasm-unsafe-eval'. Only while the setting is on,
+// and only on the page shell and the translation worker's own script, does
+// script-src gain that one token (it allows compiling WebAssembly, not
+// eval). The models come from this origin, so connect-src stays as it is.
+// Off, the policy is byte for byte the document policy above.
+export const ON_DEVICE_WORKER_PATH = "/js/on-device-translate-worker.js";
+const WASM_SCRIPT_SRC = "script-src 'self' ";
+
+export function withWasmCompile(headers: Headers): Headers {
+  const csp = headers.get("Content-Security-Policy") ?? "";
+  if (!csp.includes(WASM_SCRIPT_SRC) || csp.includes("'wasm-unsafe-eval'")) return headers;
+  const result = new Headers(headers);
+  result.set("Content-Security-Policy", csp.replace(WASM_SCRIPT_SRC, WASM_SCRIPT_SRC + "'wasm-unsafe-eval' "));
+  return result;
+}
+
 // The config-bound half: the forum's limiter map, the shared JSON cap, and
 // (since v5.71.2) the document header set above for the static leg.
 const app = makeHttp({

@@ -102,6 +102,19 @@ precedence = "override"
 SPDX-FileCopyrightText = "2017 Sam Potts"
 SPDX-License-Identifier = "MIT"
 
+# Firefox's translation engine glue (Bergamot, built from
+# https://github.com/mozilla/translations, BERGAMOT_VERSION_FULL
+# "v0.6.0+eea6e5a8"), kept byte for byte with its own MPL-2.0 header as
+# public/translate/bergamot-translator.js for on-device translation
+# (api/translate-models.ts). MPL-2.0 is file-level copyleft and compatible
+# with AGPL-3.0-or-later (MPL-2.0 section 3.3); the sha256 is pinned by
+# tests/on-device-translate.test.ts.
+[[annotations]]
+path = "public/translate/bergamot-translator.js"
+precedence = "override"
+SPDX-FileCopyrightText = "Mozilla Foundation and the Bergamot project contributors"
+SPDX-License-Identifier = "MPL-2.0"
+
 [[annotations]]
 path = "public/icons/lucide/**"
 precedence = "override"

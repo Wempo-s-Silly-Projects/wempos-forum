@@ -97,6 +97,7 @@ two kinds of row share the list:
 | `send_welcome_message` | users | bool | on | new members get one welcome notification right after sign-up (the `welcome` module). same name as Discourse's |
 | `welcome_message_text` | users | string (200) | empty | one line of plain text for the welcome notification; empty uses the built-in, translated one |
 | `translation_use_gemma` | localization | bool | off | the `translate` module uses Workers AI's `@cf/google/gemma-4-26b-a4b-it` instead of `@cf/meta/m2m100-1.2b`. did better than m2m100 on 6 of 10 sample sentences in a small side-by-side (2026-12-17; it still garbles the rarest languages), about the same neurons. opt-in until a bigger, blind test says otherwise. still Cloudflare-hosted with zero data retention. flipping it translates posts afresh (the model is part of the cache hash). not a Discourse setting |
+| `translation_on_device` | localization | bool | off | readers' browsers translate posts themselves with Firefox's open translation models (Bergamot engine and models, MPL-2.0). the forum serves the engine and models from its own address (`/translate-models/`, stored in the `MEDIA` R2 bucket under `translate-models/`, fetched once from Mozilla and checked against the registry's sha256), so readers' devices never contact Mozilla and the post never leaves the device. no daily cap. a language pair with no on-device model still uses the server translator. while on, the page's CSP adds `'wasm-unsafe-eval'` to `script-src`. not a Discourse setting |
 
 ## naming (for people coming from Discourse)
 

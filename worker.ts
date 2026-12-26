@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 import { forumDb, withRequestDb } from "./api/core/forum-db.ts";
-import { HttpError, json, secureResponse, securityHeaders, unconditional } from "./api/core/http.ts";
+import { HttpError, json, ON_DEVICE_WORKER_PATH, secureResponse, securityHeaders, unconditional, withWasmCompile } from "./api/core/http.ts";
 import { sealLegacyTotpSecrets } from "./api/core/totp-secret-box.ts";
 import { withoutFeedbackCounts } from "./api/core/feedback-counts.ts";
 import { STATIC_HTML_PAGES } from "./constants.ts";
@@ -144,7 +144,8 @@ import { handleFullSearchRoutes } from "./api/full-search.ts";
 import { handlePostTranslationRoutes } from "./api/post-translations.ts";
 import { rememberExecutionContext } from "./api/search-index.ts";
 import { gateModulePath, offClientModuleIds, optInClientModuleIds } from "./api/core/modules.ts";
-import { publicSettings } from "./api/core/site-settings.ts";
+import { getSetting, publicSettings } from "./api/core/site-settings.ts";
+import { handleTranslateModelRoutes, ON_DEVICE_SETTING } from "./api/translate-models.ts";
 import {
   GUEST_ROUTES, loginGate, loginRequiredAgentResponse, privateWhenLoginRequired, requireLoginForApi, settingsForVisitor,
 } from "./api/core/login-required.ts";
@@ -252,6 +253,16 @@ async function stampedAssetResponse(assetResponse: Response, env: Env, request: 
     statusText: moduleOff ? "not found" : assetResponse.statusText,
     headers,
   });
+}
+
+// translation_on_device (api/translate-models.ts): the page shell and the
+// translation worker's script may compile WebAssembly while it is on. Other
+// assets never read the setting (no extra D1 read per file).
+async function withOnDeviceCsp(page: Response, env: Env, request: Request, url: URL): Promise<Response> {
+  const html = (page.headers.get("Content-Type") || "").includes("text/html");
+  if (!html && url.pathname !== ON_DEVICE_WORKER_PATH) return page;
+  if ((await getSetting(env, ON_DEVICE_SETTING, request)) !== true) return page;
+  return new Response(page.body, { status: page.status, statusText: page.statusText, headers: withWasmCompile(page.headers) });
 }
 
 const PLAIN_404_PREFIXES = ["/.well-known/", "/locales/"];
@@ -575,6 +586,12 @@ export default {
     if (loginWall) return loginWall;
     const emojiSheet = await handleEmojiStylesheet(request, env, url.pathname);
     if (emojiSheet) return emojiSheet;
+    try {
+      const modelFile = await handleTranslateModelRoutes(request, env, url.pathname);
+      if (modelFile) return modelFile;
+    } catch (error) {
+      return errorReply(error, "translation file request failed:");
+    }
     if (url.pathname === "/mcp") {
       try {
         return await handleMcp(request, env);
@@ -611,10 +628,10 @@ export default {
     }
     if (!env.ASSETS) return json({ error: "static assets are not configured." }, 503);
     try {
-      const page = markAdminHost(withDiscoveryHeaders(
+      const page = await withOnDeviceCsp(markAdminHost(withDiscoveryHeaders(
         secureResponse(await stampedAssetResponse(honestAssetResponse(await env.ASSETS.fetch(unconditional(request)), url), env, request, url)),
         url.pathname,
-      ), env, url);
+      ), env, url), env, request, url);
       // Permalinks (G6): only a path that ended up a 404 is looked up.
       if (page.status === 404) {
         const moved = await permalinkRedirect(request, env, url);
