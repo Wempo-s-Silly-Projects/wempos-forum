@@ -33,6 +33,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import worker from "../worker.ts";
 import { LEGAL_CONTACT } from "../api/legal.ts";
+import { forgetConfigCache } from "../api/core/config-cache.ts";
 import { getSetting } from "../api/core/site-settings.ts";
 import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { forgeSession, makeRequest, seedPost, seedUser, type RequestOptions } from "./helpers/seed.ts";
@@ -44,6 +45,7 @@ const ADMIN = "https://admin.wempos-forum.com";
 function setBlock(env: TestEnv, on: boolean): void {
   env.__sqlite.prepare("INSERT OR REPLACE INTO site_settings (key, value, updated_at) VALUES ('setting.uk_block_enabled', ?, 0)")
     .run(on ? "true" : "false");
+  forgetConfigCache(); // the desk's write does this
 }
 
 function blockedEnv(overrides: Readonly<Record<string, unknown>> = {}): TestEnv {

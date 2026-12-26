@@ -329,6 +329,19 @@
     ],
     "content": "Shared images members upload, and staff review of them."
   },
+  "api/illegal-report-mail.ts": {
+    "surfaces": [
+      "staff"
+    ],
+    "content": "The receipt and decision mails for those reports. No member content."
+  },
+  "api/illegal-reports.ts": {
+    "surfaces": [
+      "posts",
+      "staff"
+    ],
+    "content": "Reports of illegal content from anyone, and the staff queue for them."
+  },
   "api/import/batch.ts": {
     "surfaces": [],
     "content": "Groups an import's writes. No text of its own."
@@ -730,6 +743,12 @@
     ],
     "content": "Which admin handles a post."
   },
+  "api/post-detail.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "One post with its replies, poll and images."
+  },
   "api/post-emoji-reactions.ts": {
     "surfaces": [
       "posts"
@@ -932,6 +951,13 @@
       "posts"
     ],
     "content": "Which reply solved a post."
+  },
+  "api/statements.ts": {
+    "surfaces": [
+      "profiles",
+      "staff"
+    ],
+    "content": "Statements of reasons: a member's own, and the staff list."
   },
   "api/subscriptions.ts": {
     "surfaces": [

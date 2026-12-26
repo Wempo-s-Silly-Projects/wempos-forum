@@ -30,6 +30,7 @@ import { AGE_BLOCKED_MESSAGE } from "../api/core/age-check.ts";
 import { ERROR_CODES } from "../api/core/error-codes.ts";
 import { canConsentAlone, EU_CONSENT_AGES } from "../api/core/eu-consent-ages.ts";
 import { barredByNationalLaw, NATIONAL_MINIMUM_AGES } from "../api/core/national-minimum-ages.ts";
+import { forgetConfigCache } from "../api/core/config-cache.ts";
 import { getSetting, SETTINGS } from "../api/core/site-settings.ts";
 import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, makeRequest, seedFacts, seedUser, type ForgedSession, type RequestOptions } from "./helpers/seed.ts";
@@ -37,8 +38,10 @@ import { call, forgeSession, makeRequest, seedFacts, seedUser, type ForgedSessio
 const EU_27 = ["AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL",
   "PL", "PT", "RO", "SK", "SI", "ES", "SE"];
 const PASSWORD = "correct-horse-battery";
-const turnOn = (env: TestEnv, key: string) =>
+const turnOn = (env: TestEnv, key: string) => {
   env.__sqlite.prepare("INSERT INTO site_settings (key, value, updated_at) VALUES (?, 'true', 0)").run("setting." + key);
+  forgetConfigCache(); // the desk's write does this
+};
 
 function fetchFrom(env: TestEnv, path: string, country: string | undefined, options: RequestOptions) {
   const request = makeRequest(path, options);
