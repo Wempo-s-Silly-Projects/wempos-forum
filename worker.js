@@ -26,11 +26,15 @@
 // behaviour reference.
 
 /* global Response, URL, console */
+import { anubisCheck, anubisProxy } from "./api/core/anubis.js";
 import { HttpError, dispatch, errorReply, json, negotiateApiError, secureResponse, unconditional } from "./api/core/http.js";
 import { boundDb } from "./api/core/db.js";
 import { gateModulePath } from "./api/core/modules.js";
 import { configuredOrigin } from "./api/core/site.js";
 import { handleVersionRoutes } from "./api/version.js";
+
+// The Durable Object that runs Anubis (wrangler.toml binds ANUBIS to it).
+export { AnubisRuntime } from "./api/core/anubis.js";
 
 const API_HANDLERS = [handleVersionRoutes];
 
@@ -65,11 +69,17 @@ export default {
     }
     if (url.pathname.startsWith("/api/")) {
       try {
+        const refused = await anubisCheck(request, env);
+        if (refused) return negotiateApiError(request, refused);
         return await negotiateApiError(request, await routeApi(request, env, ctx));
       } catch (error) {
         return negotiateApiError(request, errorReply(error));
       }
     }
+    const anubisPage = await anubisProxy(request, env);
+    if (anubisPage) return anubisPage;
+    const gated = await anubisCheck(request, env);
+    if (gated) return gated;
     return serveStatic(request, env);
   },
 

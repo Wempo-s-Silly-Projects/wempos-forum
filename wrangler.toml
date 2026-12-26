@@ -81,7 +81,7 @@ not_found_handling = "single-page-application"
 run_worker_first = ["/*", "!/js/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fun.css", "!/img/*", "!/fonts/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
 
 # Stock Anubis (the CAPTCHA): upstream's Go program, compiled to WebAssembly
-# by scripts/build-anubis.ts, runs in this Durable Object (api/core/anubis.ts).
+# by scripts/build-anubis.js, runs in this Durable Object (api/core/anubis.js).
 # Works on the free plan.
 [[durable_objects.bindings]]
 name = "ANUBIS"

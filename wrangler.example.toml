@@ -229,7 +229,7 @@ service = "accounts"  # CHANGE ME to your Wempo Accounts worker name
 # twh maintenance page. unset it or set it to "off" to return to auto mode.
 
 # --- Anubis (the CAPTCHA) ---------------------------------------------------
-# stock Anubis, compiled to WebAssembly by scripts/build-anubis.ts (it runs
+# stock Anubis, compiled to WebAssembly by scripts/build-anubis.js (it runs
 # before every deploy and needs Go installed), running in a Durable Object.
 # works on the free plan. delete these three blocks to run with no CAPTCHA.
 [[durable_objects.bindings]]

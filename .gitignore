@@ -38,7 +38,7 @@ coverage/
 !/public/js/vendor/plyr.svg
 !/public/js/vendor/prism.js
 
-# Stock Anubis compiled to WebAssembly by scripts/build-anubis.ts.
+# Stock Anubis compiled to WebAssembly by scripts/build-anubis.js.
 /anubis/build/
 
 # Emoji font build scratch (scripts/emoji/build.ts)

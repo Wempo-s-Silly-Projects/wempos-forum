@@ -14,7 +14,7 @@
   },
   "packageManager": "pnpm@12.29.0",
   "scripts": {
-    "dev": "wrangler dev --local --infer-origin-from-routes=false",
+    "dev": "node scripts/build-anubis.js --optional && wrangler dev --local --infer-origin-from-routes=false",
     "test": "node --test",
     "test:watch": "node --test --watch",
     "lint": "pnpm run lint:js && pnpm run lint:licenses",
