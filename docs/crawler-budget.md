@@ -35,7 +35,7 @@ a session cookie or an `Authorization` header (one D1 read, about 2 rows).
 a browser on a normal page costs the budget nothing at all.
 
 not counted at all: the server-to-server paths with their own secrets
-(`/api/automod/`, `/api/relay/`, `/api/chat-link/`, `/api/key/`), the same list
+(`/api/automod/`, `/api/relay/`, `/api/key/`), the same list
 Anubis skips.
 
 ## the share

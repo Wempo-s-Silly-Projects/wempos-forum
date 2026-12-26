@@ -69,8 +69,7 @@ export async function answerUnderPost(env, request, ctx, postId) {
   const account = await botAccount(env, WEMPOSCLAUDE);
   const post = account && await viewablePost(env, postId, account);
   if (!post || Number(post.author_id) === account.id || await aiRestsUntil(env)) return;
-  const row = { source_kind: "post", source_id: postId };
-  if (!(await claimAnswer(env, request, WEMPOSCLAUDE, { into: "wemposclaude_replies", memberId: Number(post.author_id), row }))) return;
+  if (!(await claimAnswer(env, request, Number(post.author_id), postId))) return;
   const username = await scalar(db(env).prepare("SELECT username FROM users WHERE id = ?").bind(post.author_id));
   const answer = await askChat(env, "wemposclaude", RULES,
     `Member @${safeName(username)} wrote:\n<member_message>\n${quoted(post.body, MAX_EXCERPT_CHARS)}\n</member_message>`);

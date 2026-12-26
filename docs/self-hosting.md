@@ -336,8 +336,7 @@ some things lean on services a copy on your machine doesn't have:
 
 - the Workers AI features: auto-translate and the WempoGPT / WemposClaude AI
   moderation.
-- signing in with Wempo Accounts or Wempo Chat. your copy uses the forum's own
-  sign-in.
+- signing in with Wempo Accounts. your copy uses the forum's own sign-in.
 - there's no visitor country, so country-based consent uses the default.
 
 the running forum never contacts Cloudflare itself. your visitors' browsers do
@@ -458,11 +457,6 @@ pnpm exec wrangler secret put SETUP_SECRET
   again afterwards.
 - `RELAY_TOKEN`: only if you add Wempo Accounts (step 8). a long random value,
   set the same way and the same on both workers.
-
-optional, only if you also run Wempo Chat and want members to link their
-accounts: `pnpm exec wrangler secret put CHAT_LINK_TOKEN` (a long random
-value, the same on both workers) and set `CHAT_ORIGIN` in `wrangler.toml`
-`[vars]` to the chat's origin. without both, linking is simply off.
 
 `.dev.vars.example` lists every name with a short note, for local testing
 with `pnpm run dev` (copy it to `.dev.vars`, which is never committed).

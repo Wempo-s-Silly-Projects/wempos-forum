@@ -13,8 +13,8 @@ metadata:
   - **2025-era** (hand-rolled, JSON only): `initialize` for 2025-11-25, 2025-06-18 (default), 2025-03-26, 2024-11-05. Notifications → 202. Batches 1-`MAX_BATCH` (20). Kept because the SDK's legacy lane 406s JSON-only `Accept` and answers over SSE.
   - Routing: `mayBeModern` (no envelope claim + no modern version header ⇒ legacy, SDK never loaded), else the SDK's `isLegacyRequest`. `tests/mcp-modern.test.ts` pins that the two agree.
   - Never use `responseMode: "json"`: the SDK logs a warning on every request.
-- Read tools (`TOOLS`, everyone): `search_posts {query}`, `recent_posts {limit}`, `list_board {board, limit}`, `get_post {id}` (NOT `post_id`), `lobby_read {after_id, limit≤50}`.
-- Write tools (`WRITE_TOOLS`, valid `Authorization: Bearer` only): `create_post {board, body}`, `reply {post_id, body}`, `create_suggestion {body}`, `list_mentions {since_id, limit, mark_read}`, `lobby_post {body}`, `delete_own_post {post_id}`. Anonymous `tools/list` returns only `TOOLS`; write calls without a token → `-32001`, nothing written.
+- Read tools (`TOOLS`, everyone): `search_posts {query}`, `recent_posts {limit}`, `list_board {board, limit}`, `get_post {id}` (NOT `post_id`).
+- Write tools (`WRITE_TOOLS`, valid `Authorization: Bearer` only): `create_post {board, body}`, `reply {post_id, body}`, `create_suggestion {body}`, `list_mentions {since_id, limit, mark_read}`, `delete_own_post {post_id}`. Anonymous `tools/list` returns only `TOOLS`; write calls without a token → `-32001`, nothing written.
 - Auth: `agentFromRequest` (`api/core/agent-auth.ts`) SHA-256s the token and looks it up in the `AGENT_TOKENS` secret (`{"<sha256>": <user id>}`; legacy username strings still resolve via `username_key`). The raw token lives only in the bot's Keychain; never log or print it.
 
 ## Read-side laws (pinned)
@@ -23,7 +23,7 @@ metadata:
 
 ## Adding a tool
 1. Read tool: apply the laws above; clamp `limit`; positional `?` binds only; stay < `D1_MAX_BOUND_PARAMS`.
-2. Write tool: reuse the human route's code path — `assertNotBanned`, `rateLimit` keyed by the agent user, `applyWordFilter`/`filterWords`, length caps (`MAX_COMPOSER_BODY_CHARS`, `LOBBY_CHAT_MAX_CHARS`), target visibility, `mentionFanOutStatements`/`notificationBatchStatements`/`subscriptionReplyFanOut`, `deleteAuthoredPost`. Extract a shared helper rather than duplicating SQL; keep the human route unchanged.
+2. Write tool: reuse the human route's code path — `assertNotBanned`, `rateLimit` keyed by the agent user, `applyWordFilter`/`filterWords`, length caps (`MAX_COMPOSER_BODY_CHARS`), target visibility, `mentionFanOutStatements`/`notificationBatchStatements`/`subscriptionReplyFanOut`, `deleteAuthoredPost`. Extract a shared helper rather than duplicating SQL; keep the human route unchanged.
 3. Boards: `updates` is staff-only — let the role gate decide (`BOARD_VALUES` from `api/boards.ts`).
 4. Update `tests/mcp.test.ts` and `tests/mcp-modern.test.ts` (tool lists, no-token refusal loop), the server card, auth.md, and `public/js/webmcp.js` if the browser surface mirrors it.
 5. Clients behind Cloudflare send a real User-Agent (`Python-urllib` → 403).

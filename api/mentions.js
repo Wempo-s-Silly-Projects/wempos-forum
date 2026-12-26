@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// @name in a post, reply or chat message.
+// @name in a post or reply.
 import { blockPairSql } from "./core/blocks.js";
 import { db, rows } from "./core/db.js";
 

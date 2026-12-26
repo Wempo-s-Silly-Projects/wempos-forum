@@ -53,11 +53,6 @@ test("a module whose dependency is off is off too", () => {
   assert.deepEqual(dependentsOf("fun"), ["saturday-fools"]);
 });
 
-test("forum chat stays off unless the emergency switch is set", () => {
-  assert.equal(resolveModules({}).get("chat").enabled, false);
-  assert.equal(resolveModules({ LEGACY_FORUM_CHAT: "on" }).get("chat").enabled, true);
-});
-
 test("paths map to their module", () => {
   assert.equal(moduleForPath("/api/posts/12/poll"), "polls");
   assert.equal(moduleForPath("/api/search/posts"), "search");

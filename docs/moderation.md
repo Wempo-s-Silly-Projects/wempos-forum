@@ -18,7 +18,6 @@ the desk is split into sections:
 - **word filter** and **rules**: the filter list and the house rules.
 - **images**, **avatars**, **profile CSS** and **GIF library**: uploads and
   profile styling that wait for approval.
-- **Chat log** and **DM log**.
 
 ## working a report
 

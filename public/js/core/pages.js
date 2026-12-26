@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Who draws which page and who answers which button. Every area (read, write,
-// members, desk, chat, fun) lists its modules and the names in them; a module
+// members, desk, online, fun) lists its modules and the names in them; a module
 // is fetched the first time one of its names is needed.
 //
 // An area's index.js:

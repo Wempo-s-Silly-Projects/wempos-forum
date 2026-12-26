@@ -35,7 +35,7 @@ the entry. its sections:
   cleans up a spam run (1–50 of their newest public posts) in one step.
   - **claim** a post report so other admins know you're handling it ("claimed
     by @name"); anyone who’s an admin can release it, and resolving or dismissing
-    the report clears the claim. profile and DM reports can't be claimed yet.
+    the report clears the claim. profile reports can't be claimed yet.
   - **admin notes**: inside **recent activity** you can add short notes
     about the user (up to 500 characters) and delete them. only admins ever
     see them: not on profiles, feeds, search, exports, agent tools or page
@@ -52,9 +52,6 @@ the entry. its sections:
 - **images**, **avatars**, **profile CSS** and **GIF library** — uploads and
   profile styling waiting for approval. nothing a user uploads goes public
   until it's approved here.
-- **Chat log** and **DM log**.
-- **DM reports** — DMs a user reported with **report
-  conversation**. read them in the DM log, then resolve.
 - **AutoMod** — everything AutoMod did, with its reason. restore a hide right
   there; lift an AutoMod ban from **bans & users** like any other ban.
 - **tags** — create the tags people can add to their posts (up to 50 in
@@ -110,14 +107,12 @@ every request sends `Authorization: Bearer <AUTOMOD_KEY>`. a wrong or missing
 key gets 401. AutoMod has no account, no cookies and no session.
 
 - `GET /api/automod/queue?after=<cursor>&limit=<1-50>` lists new posts,
-  replies, Lobby messages, wall posts, profile edits and **reported** DM
-  conversations, oldest first, and returns the next `cursor`. leave out
-  `after` to start from now. nothing written by an admin or the owner ever appears, and no
-  DM appears unless one of its two members reported it.
+  replies, wall posts and profile edits, oldest first, and returns the next
+  `cursor`. leave out `after` to start from now. nothing written by an admin
+  or the owner ever appears.
 - `POST /api/automod/action` with
   `{"type", "id", "action", "reason", "ban_hours"}`. `type` is one of `post`,
-  `reply`, `lobby`, `wall`, `profile` or `dm` (a DM message in a reported
-  conversation). `action` is one of:
+  `reply`, `wall` or `profile`. `action` is one of:
   - `hide` hides a post or reply, the same way admins hide one.
   - `ban` bans the author. bans last at most 24 hours (longer requests are
     cut to 24), and the member can appeal like any other ban.

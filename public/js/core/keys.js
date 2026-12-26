@@ -18,16 +18,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Keyboard shortcuts that work on every page: g h goes home, g c opens or
-// closes the chat, / goes to the search box, ? shows them all. They're single
-// letters, so there's a switch to turn them off (WCAG 2.1.4).
+// Keyboard shortcuts that work on every page: g h goes home, / goes to
+// the search box, ? shows them all. They're single keys, so there's a switch to turn them off (WCAG 2.1.4).
 import { el, isPickingWord, isTyping } from "./dom.js";
 import { t } from "./i18n.js";
 import { device } from "./storage.js";
 
 const PREF = "forum-global-keys";
 const SECOND_KEY_MS = 1000;
-const GLOBAL_ROWS = ["ux.keysHome", "ux.keysChat", "ux.keysSearch", "ux.keysHelp"];
+const GLOBAL_ROWS = ["ux.keysHome", "ux.keysSearch", "ux.keysHelp"];
 const PAGE_ROWS = ["shortcuts.posts", "shortcuts.submit", "shortcuts.images", "shortcuts.mentions", "shortcuts.close"];
 
 const keysOn = () => device.get(PREF) !== "off";
@@ -79,7 +78,6 @@ export function createKeyReader(shortcuts) {
 export function startKeys({ navigate }) {
   const shortcuts = {
     "g h": () => navigate("/"),
-    "g c": () => document.querySelector(".chat-widget-launcher")?.click(),
     "/": toSearch,
     "?": showHelp,
   };

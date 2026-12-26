@@ -26,10 +26,8 @@ import { MEMBER_MAX_CHARS as BODY_CHARS } from "../post-text.js";
 const BOARD_NAMES = Object.freeze(Object.keys(BOARDS));
 /** The smallest, largest and usual "limit" of each list. */
 export const POST_LIMIT = Object.freeze({ most: 25, usual: 10 });
-export const LOBBY_LIMIT = Object.freeze({ most: 50, usual: 30 });
 export const MENTION_LIMIT = Object.freeze({ most: 50, usual: 20 });
 export const QUERY_CHARS = 100;
-const LOBBY_CHARS = 500;
 export { BODY_CHARS };
 
 const tool = (name, title, description, properties, required = []) => Object.freeze({
@@ -55,12 +53,6 @@ export const READ_TOOLS = Object.freeze([
   tool("recent_posts", "Recent posts", "The newest public topic posts across all boards.", { limit: POSTS }),
   tool("list_board", "List board", "The newest public topic posts on one board.", { board: board("Board to list."), limit: POSTS }, ["board"]),
   tool("get_post", "Get post", "One public post (full body) plus its public replies.", { id: whole(1, "Post id.") }, ["id"]),
-  tool("lobby_read", "Read lobby chat",
-    "Public lobby chat messages, oldest-first: those after after_id, or the newest `limit`. Also the visible online count and the latest message id (the next after_id).",
-    {
-      after_id: whole(0, "Only messages with an id above this (poll cursor)."),
-      limit: limit(LOBBY_LIMIT, `Maximum messages (1-${LOBBY_LIMIT.most}).`),
-    }),
 ]);
 
 /** For the forum's own bot: listed for, and run by, a valid agent token only. */
@@ -76,9 +68,6 @@ export const WRITE_TOOLS = Object.freeze([
       limit: limit(MENTION_LIMIT),
       mark_read: { type: "boolean", default: false, description: "Mark the returned notifications read." },
     }),
-  tool("lobby_post", "Post to lobby chat",
-    "Send a message to the public lobby chat as the authenticated agent account (word-filtered; @mentions notify).",
-    { body: text(LOBBY_CHARS, `Message text (1-${LOBBY_CHARS} characters after trimming).`) }, ["body"]),
   tool("delete_own_post", "Delete own post",
     "Delete a post or reply the authenticated agent account wrote (archived like a member's own delete; deleting a topic removes its replies).",
     { post_id: whole(1, "Id of a post the agent account authored.") }, ["post_id"]),

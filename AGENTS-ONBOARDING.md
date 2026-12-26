@@ -169,7 +169,6 @@ so every clone has them. Invoke the one that matches your task:
 | `wempos-forum-feature-wave`, `wempos-forum-wave-lead` | Planning or leading a feature wave |
 | `wempos-forum-ship-review` | Giving a SHIP/BLOCK verdict on a commit range |
 | `wempos-forum-fleet-ops`, `wempos-forum-agent-fanout` | Fielding seats, briefs, the taskboard |
-| `wempos-forum-chat-widget` | The chat panel and Who's Online |
 | `wempos-forum-cross-app-signin` | Forum sign-in, and employee SSO through Wempo Accounts |
 | `wempos-forum-mcp-tools`, `wempos-forum-agent-discovery` | `/mcp`, robots/sitemap, markdown-for-agents, `.well-known` |
 | `wempos-forum-bot-ops` | The forum's helper bot |

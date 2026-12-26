@@ -51,10 +51,10 @@ paths to feature handlers, one module per area:
 | Posts and threads | `posts.mjs`, `posts-feed.mjs`, `posts-write.mjs`, `replies.mjs`, `boards.mjs`, `polls.mjs`, `traditions.mjs`, `tags.mjs`, `thread-locks.mjs`, `thread-mutes.mjs` |
 | People | `profiles.mjs` (also recent threads, header style), `profile-pin.mjs`, `profile-css.mjs`, `pronouns.mjs`, `user-status.mjs`, `avatars.mjs`, `wall.mjs`, `blocks.mjs`, `follows.mjs`, `leaderboard.mjs` |
 | Sign-in and accounts | `session.mjs`, `accounts.mjs`, `relay.mjs`, `twofa.mjs`, `account-security.mjs` (signed-in devices), `invites.mjs`, `export.mjs` |
-| Chat | `chat.mjs`, `dm-groups.mjs`, `dm-images.mjs`, `dm-reactions.mjs`, `dm-reports.mjs`, `conversation-search.mjs` |
+| Who's online | `presence.js` |
 | Notifications and saving | `notifications.mjs` (also the notification-type settings), `mentions.mjs`, `subscriptions.mjs`, `bookmarks.mjs`, `bookmark-folders.mjs`, `search.mjs` |
 | Media | `attachments.mjs`, `gifs.mjs` |
-| Moderation | `moderation.mjs`, `mod-tools.mjs`, `staff-tools.mjs` (staff notes, report claims, slow mode), `reports.mjs`, `bans.mjs`, `appeals.mjs`, `members-admin.mjs`, `filter.mjs`, `filterstore.mjs`, `modlogs.mjs`, `archive.mjs`, `rules.mjs`, `automod.mjs` (the optional AutoMod API) |
+| Moderation | `moderation.mjs`, `mod-tools.mjs`, `staff-tools.mjs` (staff notes, report claims, slow mode), `reports.mjs`, `bans.mjs`, `appeals.mjs`, `members-admin.mjs`, `filter.mjs`, `filterstore.mjs`, `archive.mjs`, `rules.mjs`, `automod.mjs` (the optional AutoMod API) |
 | Site | `branding.mjs` (forum name, tagline, footer), `analytics.mjs` (private visit totals and the desk's Visits page) |
 | Machine readers | `discovery.mjs` (sitemap, OpenAPI, `.well-known`), `feeds.mjs` (RSS feeds, `/llms.txt`), `seo.mjs` (per-page titles, descriptions, link-preview tags and structured data), `mcp.mjs` (the `/mcp` tool server) |
 

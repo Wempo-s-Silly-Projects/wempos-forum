@@ -25,9 +25,8 @@
 import { inBackground } from "../core/background.js";
 import { HttpError } from "../core/errors.js";
 import { answerUnderPost } from "../wemposclaude.js";
-import { BOTS, WEMPOSCLAUDE, isTagged } from "./bots.js";
+import { WEMPOSCLAUDE, isTagged } from "./bots.js";
 import { sortNew } from "./clef-sorter.js";
-import { answerInConversation, isConversation } from "./mention-replies.js";
 import { hasAi } from "./model.js";
 import { reviewEdited, reviewNew } from "./post-review.js";
 import { isAiResting } from "./quota.js";
@@ -38,27 +37,12 @@ const run = (ctx, label, work) => inBackground(ctx, label, () => work().catch((e
   if (!isAiResting(error) && !(error instanceof HttpError)) throw error;
 }));
 
-function answerTags(env, request, ctx, message) {
-  if (botsStayQuietFor(request)) return;
-  if (isConversation(message.kind)) {
-    const tagged = BOTS.filter((bot) => isTagged(bot, message.body));
-    // One after the other, so their answers always come in the same order.
-    tagged.reduce((earlier, bot) => run(ctx, "an AI answer in a conversation", async () => {
-      await earlier;
-      await answerInConversation(env, request, bot, message);
-    }), null);
-  } else if (isTagged(WEMPOSCLAUDE, message.body)) {
-    run(ctx, "an AI answer under a post", () => answerUnderPost(env, request, ctx, message.id));
-  }
-}
-
-/** For { kind: "post" | "chat" | "dm" | "group_dm", id, body }. Private messages are only read when they tag a bot. */
-export function aiAfterWrite(env, request, ctx, message) {
+/** For a new post or reply: { id, body }. */
+export function aiAfterWrite(env, request, ctx, { id, body }) {
   if (!hasAi(env)) return;
-  answerTags(env, request, ctx, message);
-  if (message.kind !== "post" && message.kind !== "chat") return;
-  run(ctx, "an AI review", () => reviewNew(env, request, message));
-  run(ctx, "sorting a new message", () => sortNew(env, request, message));
+  if (isTagged(WEMPOSCLAUDE, body) && !botsStayQuietFor(request)) run(ctx, "an AI answer under a post", () => answerUnderPost(env, request, ctx, id));
+  run(ctx, "an AI review", () => reviewNew(env, request, id));
+  run(ctx, "sorting a new post", () => sortNew(env, request, id));
 }
 
 /** For a post whose text changed: { id, editorId }. */

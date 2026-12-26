@@ -220,8 +220,8 @@
 html {
   min-width: 320px;
   scroll-behavior: smooth;
-  /* Focus not obscured (WCAG 2.4.11, v5.96.0): the fixed 52px chat launcher
-     (16px off the bottom edge) must never hide a focused control. */
+  /* Focus not obscured (WCAG 2.4.11, v5.96.0): what sits fixed at the bottom of
+     the screen must never hide a focused control. */
   scroll-padding-bottom: calc(52px + 1.5rem + env(safe-area-inset-bottom, 0px));
 }
 
@@ -598,7 +598,7 @@ img {
 }
 
 /* Owner crown: a little gold crown (our own SVG, public/icons/crown.svg)
-   tilted on the owner's avatar (post cards, profile heading, chat circles).
+   tilted on the owner's avatar (post cards, profile heading).
    Purely decorative ::after with empty content, so screen readers skip it;
    the Owner role badge already says it in words. Sized in em, so font-size
    scales it per spot. */
@@ -608,8 +608,7 @@ img {
   flex: 0 0 auto;
   line-height: 0;
 }
-.avatar-crowned::after,
-.chat-widget-avatar.role-badge-owner::after {
+.avatar-crowned::after {
   content: "";
   position: absolute;
   top: -0.6em;
@@ -622,8 +621,6 @@ img {
   pointer-events: none;
 }
 .profile-heading .avatar-crowned::after { font-size: 1.6rem; top: -0.65em; }
-.chat-widget-avatar.role-badge-owner { position: relative; overflow: visible; }
-.chat-widget-avatar.role-badge-owner::after { font-size: 0.8rem; top: -0.75em; }
 
 .post-time {
   flex: 0 0 auto;
@@ -659,8 +656,7 @@ textarea,
 .post-body,
 .post-heading,
 .post-quote,
-.md-list-item,
-.chat-widget-message-body { unicode-bidi: plaintext; }
+.md-list-item { unicode-bidi: plaintext; }
 
 .post-actions,
 .form-actions {
@@ -2519,161 +2515,6 @@ mark.search-hit {
   margin: 0;
 }
 
-/* Live chat + online presence (v3.1): the header's count chip and the
-   slide-over panel. The panel is fixed to the right edge, above the mobile
-   bar; its stream lives outside <main> so route renders never wipe it. */
-/* The header's chat toggle (owner's call): a QUIET control — no button
-   chrome, no box; the glyph with the online count riding beside it. The
-   boxed icon-button look squeezed the glyph flat once the count joined it,
-   and the quiet look keeps the header calm. */
-.chat-button {
-  width: auto;
-  min-width: 2.5rem;
-  padding: 0 0.4rem;
-  background: none;
-  border: 0;
-  color: var(--muted);
-  text-decoration: none;
-}
-.chat-button:hover {
-  color: var(--ink);
-}
-.chat-button svg {
-  flex-shrink: 0;
-}
-.chat-count {
-  margin-inline-start: 0.25rem;
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: 0.72rem;
-  font-weight: 700;
-}
-.chat-page {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-.chat-head {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-.chat-online { color: var(--muted); font-size: 0.85rem; }
-.chat-lurk { font-size: 0.85rem; color: var(--muted); }
-.chat-messages {
-  height: 26rem;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  border: 1px solid var(--line);
-  border-radius: var(--button-radius);
-  padding: 0.5rem;
-}
-.chat-message {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-  padding-bottom: 0.35rem;
-  border-bottom: 1px solid var(--line);
-}
-.chat-message-head {
-  display: flex;
-  align-items: baseline;
-  gap: 0.35rem;
-  margin: 0;
-  font-size: 0.8rem;
-}
-.chat-message-author { font-weight: 700; }
-.chat-message-head time { margin-inline-start: auto; color: var(--muted); font-size: 0.72rem; }
-.chat-message-body {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.chat-message-delete {
-  align-self: flex-end;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  cursor: pointer;
-  font-size: 0.85rem;
-  padding: 0;
-}
-.chat-message-delete:hover { color: #b3261e; }
-/* Lobby reply (v4.11): a quiet text button under another member's row. */
-.chat-message-reply {
-  align-self: flex-start;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  cursor: pointer;
-  font: inherit;
-  font-size: 0.75rem;
-  padding: 0;
-}
-.chat-message-reply:hover,
-.chat-message-reply:focus-visible { color: var(--ink); text-decoration: underline; }
-.chat-page form { display: flex; gap: 0.4rem; }
-.chat-page form input[type="text"] { flex: 1; min-width: 0; }
-.chat-guest-note { color: var(--muted); margin: 0; }
-/* DMs (v3.1): the conversation list and thread view inside the panel, plus
-   the desk's chat/DM log rows. */
-.chat-tabs { margin: 0.25rem 0; }
-.dm-thread-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  overflow-y: auto;
-}
-.dm-thread-row {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.15rem;
-  padding: 0.5rem 0.6rem;
-  border: 1px solid var(--line);
-  border-radius: var(--button-radius);
-  background: none;
-  cursor: pointer;
-  text-align: start;
-}
-.dm-thread-name { font-weight: 700; }
-.dm-thread-preview {
-  color: var(--muted);
-  font-size: 0.85rem;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.dm-thread-view {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  min-height: 0;
-}
-.dm-thread-view h3 { margin: 0; }
-[data-chat-dms][hidden] { display: none; }
-[data-chat-room][hidden] { display: none; }
-.chat-log-row {
-  border: 1px solid var(--line);
-  border-radius: var(--button-radius);
-  padding: 0.6rem 0.75rem;
-  margin-bottom: 0.6rem;
-}
-.chat-log-head {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  margin: 0 0 0.2rem;
-  flex-wrap: wrap;
-}
-.chat-log-pair { font-weight: 700; }
-.chat-log-banned { color: #b3261e; font-size: 0.8rem; font-weight: 700; }
-.chat-log-body { margin: 0.2rem 0 0.6rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-
 /* Appeals: the desk's appeal cards (auto-mod appeal styles went away with
    the auto-mod removal in v4.2; the appeal body quotes are blockquote-styled
    without inheriting the blockquote accent). */
@@ -2720,88 +2561,7 @@ mark.search-hit {
 .wall-post-body .post-body { margin: 0.25rem 0; }
 .profile-wall form { margin-bottom: 0.4rem; }
 
-/* Chat + DM polish (v4.2): unread badges, ping pulse, and message bubbles.
-   The ROOM keeps the shared-ledger look (it is a hallway); DM THREADS get
-   bubbles — own messages fill right. */
-.chat-button { position: relative; }
-.chat-unread-dot {
-  position: absolute;
-  top: -0.25rem;
-  inset-inline-end: -0.35rem;
-  width: 0.6rem;
-  height: 0.6rem;
-  border-radius: 50%;
-  background: var(--coral);
-  border: 2px solid var(--paper);
-}
-.chat-unread-pulse { animation: chat-unread-pulse 0.6s ease-out 3; }
-@keyframes chat-unread-pulse {
-  0% { transform: scale(0.6); opacity: 0.4; }
-  60% { transform: scale(1.4); opacity: 1; }
-  100% { transform: scale(1); opacity: 1; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .chat-unread-pulse { animation: none; }
-}
-
-/* DM thread view: chat bubbles. Own messages align to the end in the filled
-   bubble; other messages stay on the paper card. v5.73 (B1): a bubble is as
-   wide as its text (fit-content) up to the 78% cap, and its width depends on
-   content only, never on hover, focus or selection. */
-.dm-thread-view .chat-message-body {
-  display: block;
-  width: fit-content;
-  max-inline-size: 78%;
-  padding: 0.45rem 0.7rem;
-  border-radius: var(--button-radius);
-  background: var(--field);
-  border: 1px solid var(--line);
-  margin: 0;
-}
-.chat-message { align-items: flex-start; }
-.chat-message-head time { margin-inline-start: 0.5rem; }
-.dm-thread-view .chat-message.chat-mine {
-  align-items: flex-end;
-  text-align: end;
-}
-.dm-thread-view .chat-message.chat-mine .chat-message-author { color: var(--muted); }
-.dm-thread-view .chat-message.chat-mine .chat-message-body {
-  align-self: end;
-  background: var(--green);
-  color: #fff;
-  border-color: transparent;
-}
-.dm-thread-view .chat-message.chat-mine .chat-message-head time { color: var(--muted); }
-.dm-thread-view .chat-message { padding-bottom: 0.55rem; border-bottom: 0; }
-
 /* Conversation rows: unread count badge + bold-unread thread name. */
-.dm-thread-row { position: relative; }
-.dm-thread-badge {
-  position: absolute;
-  top: -0.45rem;
-  inset-inline-end: -0.45rem;
-  min-width: 1.25rem;
-  padding: 0 0.3rem;
-  border-radius: 999px;
-  background: var(--coral);
-  color: #fff;
-  font-size: 0.72rem;
-  font-weight: 700;
-  line-height: 1.25rem;
-  text-align: center;
-}
-.dm-thread-row.dm-thread-unread { border-color: var(--coral); }
-.dm-thread-row.dm-thread-unread .dm-thread-name::after {
-  content: "";
-  display: inline-block;
-  width: 0.45rem;
-  height: 0.45rem;
-  margin-inline-start: 0.35rem;
-  border-radius: 50%;
-  background: var(--coral);
-}
-.chat-lurk input { margin-inline-end: 0.3rem; }
-.dm-thread-list { padding: 0.6rem 0.4rem; }
 
 /* Flagged-content snapshot on the appeals cards (v4.2). */
 .flagged-content {
@@ -2984,15 +2744,6 @@ mark.search-hit {
 }
 .blocked-name { font-weight: 700; }
 
-/* Who's online roster (v4.4): the named list under the chat page count. */
-.chat-roster {
-  font-size: 0.85rem;
-  color: var(--muted);
-  margin: 0.4rem 0 0;
-}
-.chat-online-name { font-weight: 700; color: var(--green-dark); text-decoration: none; }
-.chat-online-name:hover { text-decoration: underline; }
-
 /* Backup codes (v4.8.1): the one-look block in the account settings —
    monospace, wrap-safe, sitting beside its Done action. */
 .backup-codes {
@@ -3015,256 +2766,6 @@ mark.search-hit {
   height: auto;
   margin: 0.6rem 0;
 }
-
-/* Chat widget + Who's Online roster: the floating launcher and its panel ride
-   fixed positioning above the page chrome (native dialogs live in the top
-   layer, so nothing needs to out-z them); both surfaces reuse the site's
-   light/dark theme tokens and sleep while the tab is hidden. The panel keeps
-   its 360x560 design size but clamps to the viewport on narrow screens, and
-   the floating layer's motion disappears under prefers-reduced-motion. */
-.chat-widget-launcher {
-  position: fixed;
-  inset-inline-end: 16px;
-  bottom: 16px;
-  z-index: 40;
-  width: 52px;
-  height: 52px;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: var(--green);
-  color: #fff;
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.chat-widget-launcher:hover { background: var(--green-dark); }
-.chat-widget-launcher:focus-visible { outline: 2px solid var(--focus); }
-.chat-widget-glyph { line-height: 1; display: inline-flex; }
-.chat-widget-glyph svg { width: 22px; height: 22px; }
-.chat-widget-badge {
-  position: absolute;
-  top: -4px;
-  inset-inline-end: -4px;
-  min-width: 20px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--coral);
-  color: #fff;
-  font-size: 0.72rem;
-  font-weight: 700;
-  line-height: 20px;
-  text-align: center;
-}
-
-.chat-widget-panel {
-  position: fixed;
-  inset-inline-end: 16px;
-  bottom: 80px;
-  z-index: 40;
-  width: min(360px, calc(100% - 16px));
-  height: min(560px, calc(100vh - 96px));
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--line);
-  border-radius: var(--button-radius);
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: 0 10px 30px rgb(0 0 0 / 0.3);
-  overflow: hidden;
-}
-.chat-widget-threads,
-.chat-widget-conversation {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  flex: 1;
-}
-.chat-widget-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.55rem 0.75rem;
-  border-bottom: 1px solid var(--line);
-}
-.chat-widget-title { font-weight: 800; }
-.chat-widget-close,
-.chat-widget-back {
-  background: none;
-  border: none;
-  color: var(--muted);
-  cursor: pointer;
-  font: inherit;
-  font-size: 0.9rem;
-}
-.chat-widget-close { font-size: 1.2rem; line-height: 1; padding: 0 0.2rem; }
-.chat-widget-close:hover { color: var(--ink); }
-.chat-widget-threads > .chat-widget-thread,
-.chat-widget-empty {
-  padding: 0.55rem 0.75rem;
-}
-.chat-widget-empty { color: var(--muted); font-size: 0.9rem; }
-.chat-widget-thread {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: baseline;
-  gap: 0.4rem;
-  background: none;
-  border: none;
-  border-bottom: 1px solid var(--line);
-  cursor: pointer;
-  font: inherit;
-  text-align: start;
-  width: 100%;
-}
-.chat-widget-thread:hover { background: var(--field); }
-.chat-widget-thread-name { font-weight: 600; }
-.chat-widget-thread-name.has-unread { font-weight: 800; }
-.chat-widget-thread-preview {
-  color: var(--muted);
-  font-size: 0.85rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.chat-widget-thread-time { color: var(--muted); font-size: 0.8rem; }
-.chat-widget-peer {
-  display: block;
-  padding: 0.55rem 0.75rem;
-  border-bottom: 1px solid var(--line);
-  font-weight: 800;
-}
-.chat-widget-back {
-  align-self: flex-start;
-  padding: 0.4rem 0.75rem 0.1rem;
-}
-.chat-widget-messages {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  padding: 0.6rem 0.75rem;
-}
-.chat-widget-message {
-  width: fit-content;
-  max-inline-size: 85%;
-  padding: 0.45rem 0.6rem;
-  border: 1px solid var(--line);
-  border-radius: var(--button-radius);
-  background: var(--field);
-  align-self: flex-start;
-}
-.chat-widget-message.mine {
-  align-self: flex-end;
-  background: var(--green);
-  color: #fff;
-}
-.chat-widget-message-who {
-  display: block;
-  font-size: 0.72rem;
-  font-weight: 800;
-  color: var(--muted);
-  margin: 0 0 0.1rem;
-}
-.chat-widget-message-body { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-.chat-widget-message-time {
-  display: block;
-  font-size: 0.72rem;
-  color: var(--muted);
-  text-align: end;
-}
-.chat-widget-message.mine .chat-widget-message-time { color: rgb(255 255 255 / 0.8); }
-.chat-widget-message.mine .chat-widget-message-who { display: none; }
-.chat-widget-older {
-  align-self: center;
-  background: none;
-  border: 1px solid var(--line);
-  border-radius: var(--button-radius);
-  color: var(--muted);
-  font: inherit;
-  font-size: 0.8rem;
-  padding: 0.25rem 0.6rem;
-  cursor: pointer;
-}
-.chat-widget-composer {
-  display: flex;
-  gap: 0.4rem;
-  padding: 0.5rem 0.75rem;
-  border-top: 1px solid var(--line);
-}
-.chat-widget-input {
-  flex: 1;
-  min-height: 0;
-  max-height: 6rem;
-  resize: none;
-  font: inherit;
-  color: var(--ink);
-  background: var(--field);
-  border: 1px solid var(--line);
-  border-radius: var(--button-radius);
-  padding: 0.4rem 0.5rem;
-}
-.chat-widget-send:disabled { opacity: 0.6; cursor: default; }
-.chat-widget-send-error {
-  margin: 0;
-  padding: 0.4rem 0.75rem;
-  color: var(--coral);
-  font-size: 0.85rem;
-}
-
-/* Day-2 widget wave: the compact New-chat strip rides ABOVE the thread rows
-   but OUTSIDE the repainted rows container (a half-typed username survives
-   the 5s poll repaint); the refusal line reuses the slot idiom. */
-.chat-widget-list {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-}
-.chat-widget-new {
-  display: flex;
-  gap: 0.4rem;
-  padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid var(--line);
-}
-.chat-widget-new-input {
-  flex: 1;
-  min-width: 0;
-  font: inherit;
-  color: var(--ink);
-  background: var(--field);
-  border: 1px solid var(--line);
-  border-radius: var(--button-radius);
-  padding: 0.35rem 0.5rem;
-}
-.chat-widget-new-send { flex-shrink: 0; }
-/* Chat list quick filter (v4.11): one search box above the rows. */
-.chat-widget-filter {
-  display: block;
-  box-sizing: border-box;
-  width: calc(100% - 1.5rem);
-  margin: 0.4rem 0.75rem;
-  font: inherit;
-  color: var(--ink);
-  background: var(--field);
-  border: 1px solid var(--line);
-  border-radius: var(--button-radius);
-  padding: 0.3rem 0.5rem;
-}
-.chat-widget-new-send:disabled { opacity: 0.6; cursor: default; }
-/* v4.32 "Unread only": a labelled checkbox under the chat-list filter box. */
-.chat-widget-unread-only {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  margin: 0 0.75rem 0.4rem;
-  font-size: 0.85rem;
-  color: var(--muted);
-  cursor: pointer;
-}
 /* v4.42 "Unread only" on the Notifications page. */
 .notifications-unread-only {
   display: inline-flex;
@@ -3275,165 +2776,9 @@ mark.search-hit {
   color: var(--muted);
   cursor: pointer;
 }
-.chat-widget-new-error {
-  margin: 0;
-  padding: 0.4rem 0.75rem;
-  color: var(--coral);
-  font-size: 0.85rem;
-}
-
-/* Old-UI revival (lobby-frontend lane): the widget's interior becomes the old
-   /chat page's two tabs — the Lobby stream rides the .chat-message family
-   that survived for the desk's log, and the DM rail grows its polish
-   (avatar initial circles, role-colored seats). The Lobby tab stays hidden
-   until its own boot probe succeeds (the degrade law), and the flex surfaces
-   carry explicit [hidden] guards — an author display rule beats the UA's
-   hidden attribute otherwise. */
-.chat-widget-tabs {
-  display: flex;
-  gap: 0.25rem;
-  margin-inline-start: 0.4rem;
-}
-.chat-widget-tab {
-  background: none;
-  border: 1px solid transparent;
-  border-radius: var(--button-radius);
-  color: var(--muted);
-  cursor: pointer;
-  font: inherit;
-  font-size: 0.8rem;
-  font-weight: 700;
-  padding: 0.15rem 0.55rem;
-}
-.chat-widget-tab[aria-selected="true"] {
-  border-color: var(--line);
-  background: var(--field);
-  color: var(--ink);
-}
-.chat-widget-lobby {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-}
-.chat-widget-lobby[hidden],
-.chat-widget-list[hidden],
-.chat-widget-conversation[hidden],
-.chat-widget-tab[hidden] {
-  display: none;
-}
-.chat-widget-lobby-online {
-  color: var(--muted);
-  font-size: 0.85rem;
-  margin: 0;
-  padding: 0.35rem 0.75rem 0.25rem;
-}
-.chat-widget-lobby .chat-messages {
-  flex: 1;
-  min-height: 0;
-  height: auto;
-  border: 0;
-  border-radius: 0;
-  border-bottom: 1px solid var(--line);
-  padding: 0.5rem 0.75rem;
-}
-.chat-widget-lobby .chat-message.chat-mine .chat-message-body {
-  color: var(--muted);
-}
-.chat-widget-lobby-send {
-  display: flex;
-  gap: 0.4rem;
-  padding: 0.5rem 0.75rem;
-}
-.chat-widget-lobby-send input[type="text"] {
-  flex: 1;
-  min-width: 0;
-  font: inherit;
-  color: var(--ink);
-  background: var(--field);
-  border: 1px solid var(--line);
-  border-radius: var(--button-radius);
-  padding: 0.35rem 0.5rem;
-}
-.chat-widget-lobby-send-button { flex-shrink: 0; }
-.chat-widget-lobby-error {
-  margin: 0;
-  padding: 0.4rem 0.75rem;
-  color: var(--coral);
-  font-size: 0.85rem;
-}
-.chat-widget-avatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: var(--green-ink);
-  color: #fff;
-  font-size: 0.75rem;
-  font-weight: 800;
-}
-/* v4.10 pinned chats + older groups. */
-.chat-widget-pin,
-.chat-widget-mute {
-  align-self: flex-end;
-  margin: 0.3rem 0.75rem 0;
-  background: none;
-  border: 1px solid var(--line);
-  border-radius: var(--button-radius);
-  color: var(--muted);
-  font: inherit;
-  font-size: 0.75rem;
-  padding: 0.15rem 0.5rem;
-  cursor: pointer;
-}
-.chat-widget-pin[aria-pressed="true"],
-.chat-widget-mute[aria-pressed="true"] { color: var(--ink); border-color: var(--ink); font-weight: 700; }
-.chat-widget-pin:disabled,
-.chat-widget-mute:disabled { cursor: not-allowed; opacity: 0.6; }
 /* v4.13: the label no longer flips, so a pressed pin shows a check (silent to
    screen readers, which hear aria-pressed); a full list explains itself. */
-.chat-widget-pin[aria-pressed="true"]::before,
-.chat-widget-mute[aria-pressed="true"]::before { content: "\2713\00a0" / ""; }
-.chat-widget-pin-note { align-self: flex-end; margin: 0.15rem 0.75rem 0; color: var(--muted); font-size: 0.7rem; }
-.chat-widget-thread-pin { display: inline-flex; margin-inline-start: 0.3rem; color: var(--muted); vertical-align: middle; }
-.chat-widget-thread-pin svg { width: 0.8rem; height: 0.8rem; fill: none; stroke: currentColor; stroke-width: 2; }
-.chat-widget-older-groups { display: block; margin: 0.5rem auto; }
 /* Wave 5.9 F1: the "New messages" line above the first unread message. */
-.chat-widget-new-divider {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0.4rem 0;
-  color: var(--muted);
-  font-size: 0.75rem;
-}
-.chat-widget-new-divider::before,
-.chat-widget-new-divider::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
-/* v4.31 muted chats: the quiet row mark (the badge skips these rows). */
-.chat-widget-thread-muted { margin-inline-start: 0.35rem; color: var(--muted); font-size: 0.7rem; font-weight: 400; }
-.chat-widget-avatar.role-badge-owner { background: #8d690f; }
-.chat-widget-avatar.role-badge-admin { background: var(--green-ink); }
-.chat-widget-thread {
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
-  align-items: center;
-}
-.chat-widget-message-who {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-}
-.chat-widget-message-who .chat-widget-avatar {
-  width: 18px;
-  height: 18px;
-  font-size: 0.6rem;
-}
-.chat-widget-message-who-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 
 /* Who's Online: its own bottom-left surface — a light public card; hidden
    entirely when the presence read fails, and simply absent on narrow phones. */
@@ -3499,8 +2844,6 @@ mark.search-hit {
   .who-online { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .chat-widget-launcher,
-  .chat-widget-panel,
   .who-online { transition: none; }
 }
 
@@ -3511,36 +2854,6 @@ mark.search-hit {
   border-color: var(--green);
   color: var(--green-dark);
 }
-
-/* chat-gifs lane: GIFs in the chat widget (Lobby + DMs). A body that is
-   exactly a [gif:<id>] token renders the library image; the GIF button's grid
-   floats above its composer. */
-.chat-widget-composer,
-.chat-widget-lobby-send { position: relative; }
-.chat-gif-body { line-height: 0; }
-.chat-gif {
-  display: block;
-  max-width: 100%;
-  max-height: 200px;
-  height: auto;
-  border-radius: 6px;
-}
-/* Wave 5.73.1: under prefers-reduced-motion the GIF is a still canvas in a
-   play/pause toggle. The button adds no chrome and keeps one box in both
-   states (canvas and image share the .chat-gif size). */
-.chat-gif-toggle {
-  display: inline-block;
-  max-width: 100%;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  line-height: 0;
-  cursor: pointer;
-}
-.chat-gif-toggle:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.chat-gif-loading { visibility: hidden; }
 /* Reduced-motion GIFs in posts and the gallery (shared still-gif.js): the
    frame canvas takes the image's own class/size; post GIF attachments get a
    small play/pause badge beside the expand button. */
@@ -3576,39 +2889,6 @@ mark.search-hit {
   width: auto;
   display: block;
 }
-.chat-widget-gif-button { flex-shrink: 0; font-weight: 700; font-size: 0.75rem; }
-.chat-widget-gif-grid {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 100%;
-  z-index: 2;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-  gap: 0.3rem;
-  max-height: 220px;
-  overflow-y: auto;
-  padding: 0.4rem;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-}
-.chat-widget-gif-grid[hidden] { display: none; }
-.chat-widget-gif-pick {
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  aspect-ratio: 1;
-}
-.chat-widget-gif-pick img,
-.chat-widget-gif-pick canvas {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 4px;
-}
-.chat-widget-gif-note { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 0.8rem; }
 
 /* @mention autocomplete (wave 2026-11-21 F2): the composer's suggestion
    listbox, painted under the textarea from theme tokens only. */
@@ -3814,59 +3094,7 @@ mark.search-hit {
   border-radius: var(--button-radius);
   cursor: pointer;
 }
-
-/* v4.7 DMs (wave 2026-11-21-2): group DMs, images in DMs, and the opt-in
-   Message effects. Theme tokens only. */
-.chat-dm-image-body { line-height: 0; }
-.chat-dm-image {
-  display: block;
-  max-width: 100%;
-  max-height: 240px;
-  height: auto;
-  border-radius: 6px;
-}
-.chat-dm-image-missing { line-height: 1.4; color: var(--muted); font-style: italic; font-size: 0.85rem; }
-.chat-widget-image-button {
-  flex-shrink: 0;
-  padding: 0 0.4rem;
-  background: none;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  cursor: pointer;
-}
-.chat-widget-new-group,
-.chat-widget-effects { display: block; margin: 0.25rem 0.5rem; font-size: 0.85rem; }
-.chat-widget-new-group-summary { cursor: pointer; color: var(--muted); }
-.chat-widget-new-group-form { display: grid; gap: 0.3rem; margin-top: 0.3rem; }
-.chat-widget-effects { color: var(--muted); cursor: pointer; }
-.chat-widget-effects-box { margin-inline-end: 0.35rem; }
-.chat-widget-avatar.is-group { border-radius: 30%; }
-.chat-widget-group-manage { margin: 0.25rem 0; font-size: 0.85rem; }
-.chat-widget-group-count { cursor: pointer; color: var(--muted); }
-.chat-widget-group-members { list-style: none; margin: 0.3rem 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.3rem; }
-.chat-widget-group-member {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.2rem;
-  padding: 0.1rem 0.45rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-}
-.chat-widget-group-remove { padding: 0 0.15rem; background: none; border: 0; color: var(--muted); cursor: pointer; }
-.chat-widget-group-add { display: flex; gap: 0.3rem; margin: 0.3rem 0; }
-.chat-widget-group-add-input { flex: 1; min-width: 0; }
 /* v4.31 group rename (creator only). */
-.chat-widget-group-rename { display: flex; gap: 0.3rem; margin: 0.3rem 0; }
-.chat-widget-group-rename-input { flex: 1; min-width: 0; }
-.chat-emoji-jumbo { font-size: 2.4rem; line-height: 1.15; }
-.chat-emoji-pop { animation: chat-emoji-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) 1; }
-@keyframes chat-emoji-pop {
-  from { transform: scale(0.4); opacity: 0; }
-  to { transform: scale(1); opacity: 1; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .chat-emoji-pop { animation: none; }
-}
 
 /* Spoiler tags (wave 2026-11-21-3): blacked out until the reader reveals. */
 /* Shortcode pictures (":trans_flag:", ":owo:"): emoji-sized. */
@@ -3938,8 +3166,7 @@ mark.search-hit {
    reading-comfort.js and preloaded by theme-preload.js. Form controls don't
    inherit letter/word spacing, so they are named. Line height 1.8 is above
    every base body-text value; the Relaxed/Spacious line spacing below still
-   wins (higher specificity). Image, GIF and jumbo-emoji chat bodies keep
-   their own line boxes. No font change. */
+   wins (higher specificity). No font change. */
 :root.easy-reading body,
 :root.easy-reading :where(input, textarea, select, button) {
   letter-spacing: 0.12em;
@@ -3948,22 +3175,19 @@ mark.search-hit {
 :root.easy-reading body {
   line-height: 1.8;
 }
-:root.easy-reading :where(p, li, dd, blockquote, h1, h2, h3, h4, h5, h6, label, summary, td, th, textarea, .post-body, .chat-message-body):not(.chat-gif-body, .chat-dm-image-body, .chat-emoji-jumbo) {
+:root.easy-reading :where(p, li, dd, blockquote, h1, h2, h3, h4, h5, h6, label, summary, td, th, textarea, .post-body) {
   line-height: 1.8;
 }
 :root.easy-reading :where(p, li, blockquote) {
   margin-block-end: 2em;
 }
-
-/* Reading comfort (wave 5.27 F1): line spacing on post bodies, chat
-   messages and the text boxes you write in; image/GIF/jumbo-emoji chat
-   bodies keep their tight line boxes. Plus always-underlined links (button-
-   styled links stay buttons). Both set by reading-comfort.js and preloaded by
-   theme-preload.js. */
-:root[data-line-spacing="relaxed"] :is(.post-body, .chat-message-body:not(.chat-gif-body, .chat-dm-image-body, .chat-emoji-jumbo), textarea) {
+/* Reading comfort (wave 5.27 F1): line spacing on post bodies and the text
+   boxes you write in. Plus always-underlined links (button-styled links stay
+   buttons). Both set by reading-comfort.js and preloaded by theme-preload.js. */
+:root[data-line-spacing="relaxed"] :is(.post-body, textarea) {
   line-height: 2;
 }
-:root[data-line-spacing="spacious"] :is(.post-body, .chat-message-body:not(.chat-gif-body, .chat-dm-image-body, .chat-emoji-jumbo), textarea) {
+:root[data-line-spacing="spacious"] :is(.post-body, textarea) {
   line-height: 2.4;
 }
 :root[data-link-underline="on"] a:not(.button) {
@@ -4414,8 +3638,7 @@ mark.search-hit {
 @media print {
   *, *::before, *::after { background: transparent !important; color: #000 !important; box-shadow: none !important; text-shadow: none !important; }
   body { color: #000 !important; background: #fff !important; }
-  .site-header, .mobile-bar, .status-bar, .skip-link, nav, form, button, dialog,
-  .chat-widget-launcher, .chat-widget-panel, .who-online, .post-actions, .reading-progress, #version-tag, .beta-banner { display: none !important; }
+  .site-header, .mobile-bar, .status-bar, .skip-link, nav, form, button, dialog, .who-online, .post-actions, .reading-progress, #version-tag, .beta-banner { display: none !important; }
   .site-footer p { visibility: hidden; }
   .site-footer [data-source-link] { visibility: visible; }
   .post-card { break-inside: avoid; border: 1px solid #000; }
@@ -4500,28 +3723,6 @@ mark.search-hit {
   cursor: pointer;
 }
 .recent-searches-clear { margin-inline-start: auto; font-size: 0.85rem; }
-.chat-widget-search { flex: 1 1 100%; margin: 0.25rem 0; }
-.chat-widget-search-input { width: 100%; }
-.chat-widget-search-results { display: flex; flex-direction: column; gap: 0.2rem; max-height: 12rem; overflow-y: auto; }
-.chat-widget-search-hit {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 0.5rem;
-  padding: 0.3rem 0.5rem;
-  border: 1px solid var(--line);
-  border-radius: 0.4rem;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: 0.85rem;
-  text-align: start;
-  cursor: pointer;
-}
-.chat-widget-search-who { font-weight: 700; }
-.chat-widget-search-time { color: var(--muted); }
-.chat-widget-search-excerpt { flex: 1 1 100%; overflow-wrap: anywhere; }
-.chat-widget-search-empty { margin: 0.2rem 0; color: var(--muted); font-size: 0.85rem; }
-.chat-widget-message-hit { outline: 3px solid var(--yellow); outline-offset: 2px; }
 
 /* v5.43 staff tools: report claim, staff notes in the member peek, thread slow mode. */
 .report-claim { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.25rem 0; }
@@ -4555,15 +3756,6 @@ mark.search-hit {
 .tag-manager-list { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
 .tag-manager-item { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .tag-manager-label { overflow-wrap: anywhere; }
-
-/* DM message reactions (v5.44): the like/dislike pair under a 1:1 bubble. */
-.dm-reactions { display: flex; gap: 0.25rem; margin-top: 0.2rem; }
-.dm-reaction { display: inline-flex; align-items: center; gap: 0.2rem; min-height: 1.75rem; padding: 0.1rem 0.4rem; border: 1px solid transparent; border-radius: 999px; background: transparent; color: inherit; font-size: 0.8rem; cursor: pointer; }
-.dm-reaction svg { width: 0.95rem; height: 0.95rem; fill: none; stroke: currentColor; stroke-width: 2; }
-.dm-reaction:hover { border-color: var(--line); }
-.dm-reaction-active { border-color: currentColor; }
-
-
 
 /* Thread page declutter (v5.55, docs/ia-map.md): the root card's row keeps
    Like, Dislike, Share and More; open panels drop below the row at full width
@@ -4893,7 +4085,7 @@ th[aria-sort="descending"]::after { content: " \2193"; }
 .link-preview-title { font-weight: 700; overflow-wrap: anywhere; }
 .link-preview-description { margin: 0.25rem 0; }
 .link-preview-site, .link-preview-unavailable { margin: 0; font-size: 0.85rem; }
-/* Batch H (composer and chat input): formatting toolbar, emoji popover,
+/* Batch H (composer): formatting toolbar, emoji popover,
    side-by-side preview, and textareas that grow with their text. */
 .composer-toolbar {
   position: relative;
@@ -4918,16 +4110,7 @@ th[aria-sort="descending"]::after { content: " \2193"; }
 .composer-tool:hover { border-color: var(--focus); }
 .composer-tool:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
 .composer-tool[aria-expanded="true"] { border-color: var(--focus); }
-.chat-widget-composer,
-.chat-widget-lobby-send { position: relative; }
-.chat-widget-lobby-send .mention-picker {
-  position: absolute;
-  z-index: 30;
-  bottom: 100%;
-  inset-inline-start: 0.75rem;
-}
-form[data-form] .form-field textarea[name="body"],
-.chat-widget-input {
+form[data-form] .form-field textarea[name="body"] {
   field-sizing: content;
 }
 form[data-form] .form-field textarea[name="body"] {

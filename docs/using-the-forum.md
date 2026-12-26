@@ -218,27 +218,10 @@ and has an **unread only** checkbox.
 you choose which kinds can reach you under **settings → notifications**.
 decisions about your account, like appeal results, always arrive.
 
-## Chat
-
-when you're signed in, the chat button in the bottom-right corner opens the
-chat panel. say hi!
-
-- **Lobby**: one public room for everyone.
-- **messages**: private direct messages, one-to-one or in groups of up to 10
-  people. you can send images in DMs.
-- in a one-to-one conversation, either of you can like or dislike a message
-  (press it again to take it back). group chats don't have reactions yet.
-- **search this conversation** from the box in the chat header finds
-  messages in that DM or group; pick a result to jump to it. searches are
-  not saved.
-- pin up to 5 chats to the top, mute a chat so it stops counting toward the
-  unread badge, filter your chat list, or tick **unread only**.
-- whoever made a group chat can rename it.
-- **message effects** (optional) make emoji-only messages big and bouncy, on
-  your device only.
+## who's online
 
 the **Who's Online** card in the bottom-left lists who's around, split into
-admins and members. more detail: [chat and who's online](chat-widget.md).
+admins and members.
 
 ## your profile
 
@@ -315,8 +298,8 @@ translated, so write in whatever language you like.)
 
 **download my data** saves a file with what you wrote and set: your profile,
 posts and replies, saved posts, followed posts, blocks, wall posts you wrote,
-the direct messages you sent, your reactions on direct messages, your private
-notes, any saved searches you made before that feature was removed and the
+the chat and direct messages you sent back when the forum had those, your
+reactions on direct messages, your private notes, any saved searches you made before that feature was removed and the
 TL;DR summaries you wrote back when posts had them. it never
 includes passwords, two-factor secrets, sign-in sessions, network addresses,
 image files, or anything other members wrote (notes others keep about you
@@ -375,8 +358,8 @@ any website you open. it gets no cookies, no page address and nothing you
 write. details are in [vendor-libraries.md](vendor-libraries.md).
 
 if the forum runs the **WemposClaude** helper bot (an optional module that
-is off unless the owner turns it on), tagging `@WemposClaude` in a post, a
-reply or a lobby message sends that text (with spoilers hidden, cut to 1,500
+is off unless the owner turns it on), tagging `@WemposClaude` in a post or
+a reply sends that text (with spoilers hidden, cut to 1,500
 characters) and your username to Cloudflare Workers AI, the same provider
 that already hosts the forum, so the bot can answer. nothing is sent when you
 don't tag it. the forum only notes which post was answered, who asked and the

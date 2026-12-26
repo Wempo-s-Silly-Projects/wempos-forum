@@ -43,7 +43,6 @@ import { updateSearchIndex } from "./search-index.js";
 const STAFF_ROLES = Object.freeze([ROLE_OWNER_DB, ROLE_ADMIN_DB]);
 const NOT_STAFF_SQL = `u.role NOT IN ('${STAFF_ROLES.join("', '")}')`;
 const QUEUE_PAGE = 50;
-const DM_CONTEXT = 30;
 const MAX_REASON = 480;
 const MAX_DETAILS = 500;
 const LONGEST_BAN_HOURS = 24;
@@ -61,8 +60,9 @@ async function requireKey(request, env) {
 
 // ---- the queue: what members wrote ----------------------------------------------------
 //
-// Five sources, each read in the order of its own ids. The cursor holds how
-// far every one of them got: p<post>.l<lobby>.w<wall>.u<profile edit>.d<report>.
+// Three sources, each read in the order of its own ids. The cursor holds how
+// far every one of them got: p<post>.w<wall>.u<profile edit>.
+// A cursor from before chat went also has an l<message> and a d<report>, which are skipped.
 
 const from = (table, by) => `FROM ${table} m JOIN users u ON u.id = m.${by} WHERE m.id > ?`;
 
@@ -75,10 +75,6 @@ const SOURCES = Object.freeze([
     }),
   },
   {
-    key: "l", table: "chat_messages", columns: "m.body", sql: `${from("chat_messages", "user_id")} AND ${NOT_STAFF_SQL}`,
-    shape: ({ id, body }) => ({ type: "lobby", id: Number(id), body }),
-  },
-  {
     key: "w", table: "wall_posts", columns: "m.owner_id, m.body", sql: `${from("wall_posts", "author_id")} AND ${NOT_STAFF_SQL}`,
     shape: ({ id, owner_id: ownerId, body }) => ({ type: "wall", id: Number(id), wallOwnerId: Number(ownerId), body }),
   },
@@ -89,14 +85,10 @@ const SOURCES = Object.freeze([
       type: "profile", id: Number(userId), body: [bio, flair, banner].filter((text) => text?.trim()).join("\n"),
     }),
   },
-  {
-    // Private messages come along only once somebody in the conversation reported it.
-    key: "d", table: "dm_reports", columns: "m.thread_id, m.reason", sql: from("dm_reports", "reporter_id"),
-    shape: ({ id, thread_id: threadId, reason }) => ({ type: "dm", id: Number(id), threadId: Number(threadId), reason, messages: [] }),
-  },
 ]);
 
 const CURSOR = new RegExp(`^${SOURCES.map(({ key }) => `${key}([0-9]{1,15})`).join("\\.")}$`);
+const OLD_CHAT = /\.[ld][0-9]{1,15}/g;
 const NEWEST_SQL = `SELECT ${SOURCES.map(({ key, table }) => `(SELECT COALESCE(MAX(id), 0) FROM ${table}) AS ${key}`).join(", ")}`;
 
 const cursorText = (places) => SOURCES.map(({ key }, index) => key + places[index]).join(".");
@@ -106,7 +98,7 @@ function queuePage(params) {
   const limit = params.get("limit");
   if (limit !== null && (!/^[0-9]{1,4}$/.test(limit) || Number(limit) < 1)) throw bad("that limit is invalid.");
   const after = params.get("after");
-  const match = after ? CURSOR.exec(after) : null;
+  const match = after ? CURSOR.exec(after.replace(OLD_CHAT, "")) : null;
   if (after && !match) throw bad("that queue cursor is invalid.");
   return { limit: Math.min(Number(limit ?? QUEUE_PAGE), QUEUE_PAGE), places: match && match.slice(1).map(Number) };
 }
@@ -124,15 +116,6 @@ function oldestFirst(lists, limit) {
   return taken;
 }
 
-async function reportedMessages(database, threadIds) {
-  if (!threadIds.length) return [];
-  return rows(database.prepare(
-    "SELECT * FROM (SELECT m.id, m.thread_id, m.body, m.created_at, u.id AS author_id, u.username, u.role, " +
-      "ROW_NUMBER() OVER (PARTITION BY m.thread_id ORDER BY m.id DESC) AS nth FROM dm_messages m JOIN users u ON u.id = m.user_id " +
-      `WHERE m.thread_id IN (${threadIds.map(() => "?").join(", ")})) WHERE nth <= ${DM_CONTEXT} ORDER BY thread_id, id`,
-  ).bind(...threadIds));
-}
-
 async function queue(request, env, url) {
   await rateLimit(request, env, "read", "automod");
   const database = db(env);
@@ -146,13 +129,8 @@ async function queue(request, env, url) {
   ).bind(places[index], limit)));
   const taken = oldestFirst(results.map(({ results: list }) => list ?? []), limit);
   const items = taken.map(({ source, row }) => ({ ...SOURCES[source].shape(row), author: authorOf(row), createdAt: isoTime(row.created_at) }));
-  const messages = await reportedMessages(database, [...new Set(items.filter(({ type }) => type === "dm").map(({ threadId }) => threadId))]);
   return json({
-    items: items.map((item) => (item.type !== "dm" ? item : {
-      ...item,
-      messages: messages.filter((row) => Number(row.thread_id) === item.threadId)
-        .map((row) => ({ id: Number(row.id), body: row.body, author: authorOf(row), createdAt: isoTime(row.created_at) })),
-    })),
+    items,
     cursor: cursorText(places.map((place, index) => Number(taken.findLast(({ source }) => source === index)?.row.id ?? place))),
   });
 }
@@ -163,10 +141,8 @@ const BY_AUTHOR = (table, column) => `SELECT m.${column} AS user_id, u.role FROM
 
 const TARGET_SQL = Object.freeze({
   post: BY_AUTHOR("posts", "author_id"),
-  lobby: BY_AUTHOR("chat_messages", "user_id"),
   wall: BY_AUTHOR("wall_posts", "author_id"),
   profile: BY_AUTHOR("users", "id"),
-  dm: `${BY_AUTHOR("dm_messages", "user_id")} AND EXISTS (SELECT 1 FROM dm_reports r WHERE r.thread_id = m.thread_id)`,
 });
 
 /** What is asked: { type, contentKind, id, action, reason } plus the raw rest. */

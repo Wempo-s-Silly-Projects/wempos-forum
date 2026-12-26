@@ -28,7 +28,7 @@ import { count, muted } from "./parts.js";
 import { DASHBOARD, MOVED, sectionsFor } from "./sections.js";
 
 const QUEUES = Object.freeze({
-  reports: [["reports", "reports"], ["profile-reports", "profileReports"], ["dm-reports", "dmReports"]],
+  reports: [["reports", "reports"], ["profile-reports", "profileReports"]],
   appeals: [["appeals", "appeals"]],
   media: [["attachments", "attachments"], ["avatars", "avatars"], ["gifs", "gifs"], ["emoji", "emoji"]],
   css: [["css", "cssSubmissions"]],

@@ -1,6 +1,6 @@
 # Request budget: what an open tab costs
 
-The free Workers plan allows **100,000 requests a day for the whole account**, and Wempo Chat uses the same allowance. Every timer that calls the Worker counts against it, so this page lists them all, what each costs per hour, and what changed on 2026-12-26.
+The free Workers plan allows **100,000 requests a day for the whole account**. Every timer that calls the Worker counts against it, so this page lists them all, what each costs per hour, and what changed on 2026-12-26.
 
 Counted from the code in `src/client/` (timers with `setInterval`/`setTimeout` that end in an `api()` call). One-off requests made when a page loads aren't covered here, only the repeating ones.
 
@@ -36,9 +36,6 @@ Measured on 2026-12-26 on the TypeScript version (local Workers engine, real D1 
 | Who's online roster (`GET /api/presence`) | `who-online.ts` | 60 s | everyone | yes | 60 | 0 |
 | Presence heartbeat (`POST /api/presence`) | `who-online.ts` | 60 s | members | yes | 60 → **0** (folded into the roster call) | 0 |
 | Stale-build check (`GET /api/version`) | `app.ts` (`fillVersionTag`) | 5 min, stops once the reload banner shows | everyone | yes | 12 | 0 |
-| Chat unread badge (`GET /api/dm/threads`) | `chat-widget.ts` | 30 s while the chat panel is closed | members, with the `chat` module on | yes | 120 | 0 |
-| Chat panel refresh (`GET /api/dm/threads`, plus the open thread) | `chat-widget.ts` | 5 s while the panel is open | members | yes | 720 to 1,440 | 0 |
-| Lobby stream (`GET /api/chat`) | `chat-widget.ts` | 15 s while the panel is open | members | yes | 240 | 0 |
 
 Timers that never call the Worker (left alone): the ban countdown (`banned.ts`, 1 s, text only), draft autosave debounce (`server-drafts.ts`, runs only while typing), search and mention debounces, tooltip and copy-button timers, the Saturday Fools midnight timer.
 
@@ -79,7 +76,6 @@ Making intervals longer would trade freshness for requests. That's your call, so
 | Change | Freshness | Saves per visible member-hour |
 |---|---|---|
 | Who's online 60 s → 120 s (heartbeat too; the 300 s "online" window still covers it) | list up to 2 min old | 30 |
-| Chat unread badge 30 s → 60 s | badge up to 1 min late | 60 |
 | Stale-build check 5 min → 15 min | reload banner up to 15 min late | 8 |
 | All three | | 98 (192 → 94 with chat on, 72 → 34 with chat off) |
 
