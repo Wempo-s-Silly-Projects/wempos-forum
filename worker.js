@@ -89,6 +89,7 @@ import { handleSearchRoutes } from "./api/search.js";
 import { handleFullSearchRoutes } from "./api/full-search.js";
 import { handleAttachmentRoutes } from "./api/attachments.js";
 import { handleGifRoutes } from "./api/gifs.js";
+import { handleChatRoutes } from "./api/chat.js";
 import { handleCommunityEmojiRoutes } from "./api/community-emoji.js";
 import { handleLinkPreviewRoutes } from "./api/link-preview.js";
 import { handlePinOptionsRoutes } from "./api/pin-options.js";
@@ -154,7 +155,7 @@ const API_HANDLERS = [
   handleSharedDraftRoutes, handleServerDraftRoutes, handleCannedReplyRoutes, handleBoardTemplateRoutes, handleComposerHintRoutes,
   handleMoveBoardRoutes, handleMoveReplyRoutes, handleTagRoutes, handleSuggestedPostRoutes, handlePostListRoutes,
   handlePublishedPageRoutes, handlePermalinkRoutes, handleBookmarkFolderRoutes, handleBookmarkReminderRoutes,
-  handleDmThreadRoutes, handleDmGroupRoutes, handleDmImageRoutes, handleDmReportRoutes, handleDmSearchRoutes,
+  handleChatRoutes, handleDmThreadRoutes, handleDmGroupRoutes, handleDmImageRoutes, handleDmReportRoutes, handleDmSearchRoutes,
   handleReportRoutes, handleDsaReportRoutes, handleCaseRoutes, handleAppealRoutes, handleBanRoutes,
   handleStaffPostRoutes, handleMemberAdminRoutes, handleMemberFactsRoutes, handleOwnershipRoutes, handleModLogRoutes, handleSilenceRoutes, handleBlockRoutes,
 ];

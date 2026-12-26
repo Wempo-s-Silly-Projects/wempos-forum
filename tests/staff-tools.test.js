@@ -158,7 +158,7 @@ test("the lobby log goes back a page at a time", async () => {
   assert.equal((await admin("admin/chat?before=x")).status, 400);
   assert.equal((await ann("chat/1", "DELETE")).status, 403);
   assert.equal((await admin("chat/1", "DELETE")).status, 200);
-  assert.equal((await admin("chat/1", "DELETE")).status, 404);
+  assert.equal((await admin("chat/1", "DELETE")).status, 200, "a second press is harmless");
 });
 
 test("staff see and delete private messages of reported conversations only", async () => {
@@ -223,6 +223,13 @@ test("the quick check fills blanks only, and a missing answer keeps you from pos
   assert.match(headers["cache-control"] ?? headers.get?.("cache-control"), /no-store/);
   assert.equal((await ann("posts", "POST", { body: "hi" })).body.code, "facts_required");
   const answer = (more) => ann("me/facts", "POST", { country: "US", region: "CA", age: AGE(1990), ...more });
+  const refused = async (body) => {
+    const { status, body: said } = await ann("me/facts", "POST", body);
+    return [status, said.code, said.fields];
+  };
+  assert.deepEqual(await refused({}), [400, "country_required", ["country"]]);
+  assert.deepEqual(await refused({ country: "US" }), [400, "state_required", ["region"]]);
+  assert.deepEqual(await refused({ country: "CA", age: 30 }), [400, "age_required", ["age.birthYear", "age.birthMonth"]]);
   assert.equal((await answer({ country: "" })).status, 400);
   assert.equal((await answer({ region: "XX" })).status, 400);
   assert.deepEqual((await answer()).body, { missing: [], held: false });

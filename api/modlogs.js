@@ -21,7 +21,6 @@
 // The desk's logs of the old lobby chat and of private messages.
 //
 //   GET    /api/admin/chat?before=     every lobby message, newest first
-//   DELETE /api/chat/:id               staff
 //   GET    /api/admin/dms?before=      private messages of reported conversations
 //   DELETE /api/dm-messages/:id        your own, or (staff) one in a reported conversation
 //
@@ -35,7 +34,7 @@ import { isAdminOrOwner, publicRole } from "./core/roles.js";
 import { routesFrom } from "./core/routes.js";
 import { noteStaffAction } from "./core/staff-log.js";
 import { ACTIVE_BAN_SQL } from "./core/visibility.js";
-import { startMemberWrite, startStaffWrite } from "./core/writers.js";
+import { startMemberWrite } from "./core/writers.js";
 
 const PAGE = 100;
 const WAS_REPORTED = "EXISTS (SELECT 1 FROM dm_reports r WHERE r.thread_id = m.thread_id)";
@@ -77,13 +76,6 @@ async function messageLog(request, env) {
   }, (row) => ({ threadId: Number(row.thread_id), between: [row.name_a, row.name_b] }));
 }
 
-async function deleteChat(request, env, ctx, idText) {
-  await startStaffWrite(request, env, "");
-  const gone = await db(env).prepare("DELETE FROM chat_messages WHERE id = ?").bind(Number(idText)).run();
-  if (!wroteRow(gone)) fail(404, "message_not_found");
-  return json({ ok: true });
-}
-
 async function deleteMessage(request, env, ctx, idText) {
   const user = await startMemberWrite(request, env, "");
   const remove = async (whose, ...binds) =>
@@ -99,6 +91,5 @@ async function deleteMessage(request, env, ctx, idText) {
 export const handleModLogRoutes = routesFrom([
   { path: /^\/api\/admin\/chat$/, GET: chatLog },
   { path: /^\/api\/admin\/dms$/, GET: messageLog },
-  { path: /^\/api\/chat\/(\d{1,15})$/, DELETE: deleteChat, strict: true },
   { path: /^\/api\/dm-messages\/(\d{1,15})$/, DELETE: deleteMessage, strict: true },
 ]);

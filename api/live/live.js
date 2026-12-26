@@ -92,13 +92,17 @@ async function describeVisitor(request, env) {
   return { userId, staff: isAdminOrOwner(user.role), key: "member:" + userId, blocked, unread };
 }
 
-// A connected tab sends no heartbeat, so connecting is its one. A banned
-// member gets no presence row.
-const markPresent = (env, userId) => db(env).prepare(
+/**
+ * Notes that a member is here. A connected tab sends no heartbeat, so
+ * connecting is its one. Answers { invisible }, or null for a banned member,
+ * who gets no presence row. With no `invisible` (1 or 0) the setting stays.
+ */
+export const markPresent = (env, userId, invisible = null) => db(env).prepare(
   `INSERT INTO presence (user_id, last_seen, invisible)
-   SELECT ?1, ?2, EXISTS (SELECT 1 FROM site_settings WHERE key = 'setting.default_hide_presence' AND value = 'true')
-   WHERE NOT ${ACTIVE_BAN_SQL("?1")} ON CONFLICT(user_id) DO UPDATE SET last_seen = excluded.last_seen`,
-).bind(userId, nowSeconds()).run();
+   SELECT ?1, ?2, COALESCE(?3, CASE WHEN EXISTS (SELECT 1 FROM site_settings WHERE key = 'setting.default_hide_presence' AND value = 'true') THEN 1 ELSE 0 END)
+   WHERE NOT ${ACTIVE_BAN_SQL("?1")}
+   ON CONFLICT(user_id) DO UPDATE SET last_seen = excluded.last_seen, invisible = COALESCE(?3, presence.invisible) RETURNING invisible`,
+).bind(userId, nowSeconds(), invisible).first();
 
 const READING = new Set(["GET", "HEAD", "OPTIONS"]);
 // Writes that can't change anything a live tab shows.
