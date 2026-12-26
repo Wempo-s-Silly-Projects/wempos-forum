@@ -245,7 +245,7 @@ for (const engine of (process.env.E2E_BROWSERS ?? "chromium").split(",")) {
       const plain = await bare.newPage();
       await plain.goto(line.origin + "/", { waitUntil: "commit" });
       await until(plain, `document.querySelector("#boot-notice")?.hidden === false`);
-      assert.match(await plain.locator("#boot-notice").innerText(), /cdn\.jsdelivr\.net/);
+      assert.equal(await plain.locator("#boot-notice strong").innerText(), "cdn.jsdelivr.net", "it names what is blocked");
     } finally {
       line.rewrite = null;
       await context.close();
