@@ -500,10 +500,24 @@ export function serverCard(env: Env, origin: string) {
   };
 }
 
-// Accounts unset (a self-hosted copy that has not configured ACCOUNTS_ORIGIN
-// yet) names no address rather than someone else's.
+// Accounts unset (a self-hosted copy): people sign in on the forum itself, so
+// the section describes that and never mentions Wempo Accounts.
+function peopleSignIn(origin: string, accounts: string): string {
+  if (!accounts) {
+    return `## People: sign in on this forum
+
+Humans sign in at ${origin}/signin with the forum's own accounts. Posting,
+reacting, and every other write needs that browser session.`;
+  }
+  return `## People: sign in through Wempo Accounts
+
+Humans sign in at Wempo Accounts (${accounts}). After sign-in, Accounts
+sends the browser back to the forum with a one-time code that the forum
+redeems for its own session cookie. Posting, reacting, and every other write
+needs that browser session.`;
+}
+
 export function authMarkdown(origin: string, accounts: string): string {
-  const accountsAt = accounts ? "Wempo Accounts (" + accounts + ")" : "Wempo Accounts";
   return `# Wempo's Forum auth.md
 
 How authentication works on ${origin}, for people and for automated agents.
@@ -531,12 +545,7 @@ Public, unauthenticated read surfaces:
 
 Hidden posts and content by banned members are never served on any of these.
 
-## People: sign in through Wempo Accounts
-
-Humans sign in at ${accountsAt}. After sign-in, Accounts
-sends the browser back to the forum with a one-time code that the forum
-redeems for its own session cookie. Posting, reacting, and every other write
-needs that browser session.
+${peopleSignIn(origin, accounts)}
 
 ## Agent registration and provisioning
 
