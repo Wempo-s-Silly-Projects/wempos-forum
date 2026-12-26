@@ -686,7 +686,7 @@
   "errors.rateLimited": "おっと、ちょっとペースを落としてください！少し待ってからもう一度どうぞ。",
   "errors.consentRequired": "参加するには、必須と書かれた項目すべてにチェックしてください。",
   "errors.ageRequired": "参加するには、生まれた年と月を教えてください。",
-  "errors.ageBlocked": "ごめんなさい、Wempo's Forum ではアカウントを作れません。",
+  "errors.ageBlocked": "ごめんなさい、wempo's forum ではアカウントを作れません。",
   "errors.countryRequired": "住んでいる国を選んでください。",
   "errors.stateRequired": "住んでいるアメリカの州を選んでください。",
   "errors.factsRequired": "投稿する前に、ページ上部のかんたんチェックを済ませてください。",
