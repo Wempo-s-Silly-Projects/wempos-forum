@@ -35,6 +35,7 @@ import { applyMigrations } from "./migrate.ts";
 import { makeAssets, servedDirectly } from "./assets.ts";
 import { makeLimiter, readLimitRules, requireLimiters } from "./limiter.ts";
 import { admit, capBody, makeGuard, readFloodSettings } from "./guard.ts";
+import { installCaches } from "./cache.ts";
 
 interface WorkerModule {
   default: {
@@ -141,6 +142,7 @@ export interface RunningForum {
 
 export async function startForum(appDir: string): Promise<RunningForum> {
   const config = loadConfig(appDir);
+  installCaches();
   mkdirSync(config.dataDir, { recursive: true });
   if (!config.vars.PASSWORD_PEPPER) {
     throw new Error(`no PASSWORD_PEPPER in ${join(config.dataDir, "secrets.env")}: run the installer (deploy/install.sh) or deploy/forumctl.sh init first.`);
