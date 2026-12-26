@@ -27,6 +27,7 @@ import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { cloudflarePlatform, doctor, type CloudflareOptions, type Run } from "../../scripts/release/platform-cf.ts";
+import { UNKNOWN_MIGRATION } from "../../scripts/release/cloudflare/config.ts";
 import { runChild } from "../../scripts/release/cloudflare/run.ts";
 import { createScrubber } from "../../scripts/release/cloudflare/scrub.ts";
 import { uploadedVersionId } from "../../scripts/release/cloudflare/wrangler.ts";
@@ -551,6 +552,7 @@ test("blockedBy() compares the build's Durable Object migrations with the live t
   assert.match(await blocked(v2) ?? "", /not applied yet: v2/);
   scripts = [{ id: "shop", migration_tag: "v7" }];
   assert.match(await blocked() ?? "", /at Durable Object migration v7/);
+  assert.ok((await blocked() ?? "").includes(UNKNOWN_MIGRATION));
   scripts = [{ id: "shop" }];
   assert.match(await blocked() ?? "", /not applied yet: v1/);
   assert.equal(await blocked('name = "shop"\n'), null);

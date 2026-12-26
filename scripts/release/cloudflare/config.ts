@@ -59,6 +59,9 @@ export async function readWorkerConfig(root: string, worker: string, env: string
   };
 }
 
+// The one block an ordinary deploy can't get past either.
+export const UNKNOWN_MIGRATION = "which this build doesn't know";
+
 // Why this build needs an ordinary deploy, or null. `applied` is the tag the
 // Worker is at (null: none, undefined: no such Worker yet).
 export function migrationBlock(config: WorkerConfig, applied: string | null | undefined): string | null {
@@ -66,7 +69,7 @@ export function migrationBlock(config: WorkerConfig, applied: string | null | un
   if (config.hasDurableExports) return "it declares Durable Object classes in `exports`, which only an ordinary deploy applies";
   const tags = config.migrationTags;
   const at = applied === null ? -1 : tags.indexOf(applied);
-  if (applied !== null && at === -1) return `the live Worker is at Durable Object migration ${applied}, which this build doesn't know`;
+  if (applied !== null && at === -1) return `the live Worker is at Durable Object migration ${applied}, ${UNKNOWN_MIGRATION}`;
   const pending = tags.slice(at + 1);
   return pending.length === 0 ? null : `Durable Object migrations not applied yet: ${pending.join(", ")}`;
 }

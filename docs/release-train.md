@@ -123,6 +123,11 @@ itself after a direct release.
   removes one without releasing it to everybody. Put `Release-Direct: <why>`
   in the last paragraph of the release commit. The gate still has to be green
   and the site is tested right after, but nothing rolls back by itself.
+- **Switching a Durable Object feature off again** (like the live connection's
+  `LIVE_HUB`). Take out only its binding and name it in
+  `RELEASE_ALLOW_REMOVED`. Keep the class and its `[[migrations]]` block: once
+  a tag is live, Cloudflare wants it in every later deploy, and the train stops
+  a build that lost it. `release:rollback` can't go back past that release.
 - **Beta** gets the same upload, test and rollback, and is watched for one
   minute. A red GitHub check or a migration that isn't applied yet only prints
   a warning there.

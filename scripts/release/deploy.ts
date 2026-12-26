@@ -42,6 +42,7 @@ import { parseArgs } from "node:util";
 import { checkAfterDeploy } from "./after-deploy.ts";
 import { createGate, identityList, isGreen } from "./gate.ts";
 import { createGit, resolveCommit } from "./gate/git.ts";
+import { UNKNOWN_MIGRATION } from "./cloudflare/config.ts";
 import { cloudflarePlatform, doctor, type CloudflareOptions } from "./platform-cf.ts";
 import { acknowledged, directReason, isOurs, plainDeploy, readIdentity, SITES, type Site } from "./route.ts";
 import { smoke } from "./smoke.ts";
@@ -232,7 +233,9 @@ async function releaseDirect(site: Site, root: string, cloudflare: CloudflareOpt
   const live = (await platform.live()).find(({ percentage }) => percentage > 0);
   const liveCommit = live ? (await platform.version(live.versionId)).vars["COMMIT_SHA"] ?? "" : "";
   // Its pages carry its own stamp, not the one of this build.
-  if (!(await platform.blockedBy()) && !(await liveIsBroken(smoke, { ...target, commit: liveCommit, depth: "light" }))) {
+  const blocked = await platform.blockedBy();
+  if (blocked?.includes(UNKNOWN_MIGRATION)) throw new Error(`${blocked}. Put its [[migrations]] block back in wrangler.toml`);
+  if (!blocked && !(await liveIsBroken(smoke, { ...target, commit: liveCommit, depth: "light" }))) {
     throw new Error("the live site is fine and this build can go through the train; take Release-Direct out of the commit");
   }
   const gate = await gateFor(site, root)({ app, root, commit, liveCommit });
