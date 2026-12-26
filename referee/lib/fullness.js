@@ -168,7 +168,16 @@ export function seedEdges(sqlite, log, now) {
   add("user_approvals", { user_id: 20, status: "rejected", created_at: now - DAY, decided_by: 1, decided_at: now - HOUR });
 }
 
-const BUSY = 130;
+// Texts of every awkward shape: short, long, cut mid-space, many lines.
+const BODIES = [
+  (i) => `busy thread ${i} about snacks @alice`,
+  () => "a b ".repeat(200),
+  () => ` ${"b a ".repeat(200)}`,
+  (i) => `line one ${i}\n\n\n  line   two\t\tline three\n> a quote\n- a list\n||a spoiler||`,
+  () => `x${"\u{1F600}".repeat(300)}`,
+  () => "w".repeat(900),
+];
+const BUSY = 210;
 const BUSY_FIRST_USER = 1001;
 const BUSY_FIRST_POST = 2001;
 
@@ -180,6 +189,16 @@ export function seedBusy(sqlite, log, now) {
   const user = (i) => BUSY_FIRST_USER + i;
   const post = (i) => BUSY_FIRST_POST + i;
   sqlite.exec("BEGIN");
+  // Things that happened on the exact second a day, month or year turns, or
+  // a week or month ends: a "<" that became "<=" counts them twice.
+  const day = now - (now % DAY);
+  const date = new Date(now * 1000);
+  const month = (back) => Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - back, 1) / 1000;
+  [day, day - DAY, now - DAY, now - 7 * DAY, now - 30 * DAY, month(0), month(1), month(date.getUTCMonth()), now - 365 * DAY].forEach((at, i) => {
+    const id = BUSY_FIRST_POST + 3 * BUSY + 2 * i;
+    add("posts", { id, author_id: 3, body: `right on the line ${i}`, visibility: "public", created_at: at, last_activity_at: at, board: "general" }, { id: id + 1, author_id: 4, parent_id: id, body: "me too", visibility: "public", created_at: at, last_activity_at: at, board: "general" });
+    add("reactions", { post_id: id, user_id: 4, value: "like", created_at: at }, { post_id: id + 1, user_id: 3, value: "like", created_at: at });
+  });
   each((i, at) => {
     const name = `busy${String(i).padStart(3, "0")}`;
     add("users", { id: user(i), username: name, username_key: name, password_salt: "0".repeat(32), password_hash: "0".repeat(64), role: i < 60 ? "moderator" : "member", created_at: at - 40 * DAY, bio: "" });
@@ -189,10 +208,10 @@ export function seedBusy(sqlite, log, now) {
   each((i, at) => {
     const board = i % 3 === 0 ? "suggestions" : "general";
     const hidden = i % 17 === 0;
-    add("posts", { id: post(i), author_id: i % 2 ? 3 : user(i), body: `busy thread ${i} about snacks @alice`, visibility: hidden ? "hidden" : "public", created_at: at, last_activity_at: at, board, view_count: (i * 37) % 101 });
+    add("posts", { id: post(i), author_id: i % 2 ? 3 : user(i), body: BODIES[i % BODIES.length](i), visibility: hidden ? "hidden" : "public", created_at: at, last_activity_at: at, board, view_count: (i * 37) % 101 });
   });
   each((i, at) => {
-    add("posts", { id: post(BUSY + i), author_id: i % 2 ? 4 : user(i), parent_id: 1, body: `busy reply ${i}`, visibility: "public", created_at: at, last_activity_at: at, board: "general" });
+    add("posts", { id: post(BUSY + i), author_id: i % 2 ? 4 : user(i), parent_id: 1, body: BODIES[(i + 1) % BODIES.length](i), visibility: "public", created_at: at, last_activity_at: at, board: "general" });
     add("bookmarks", { user_id: 3, post_id: post(i), created_at: at });
     add("bookmark_folder_items", { folder_id: 1, post_id: post(i), added_at: at });
     add("bookmark_reminders", { user_id: 3, post_id: post(i), remind_at: now + DAY + i, set_at: at });
@@ -212,6 +231,7 @@ export function seedBusy(sqlite, log, now) {
   });
   each((i, at) => {
     add("chat_messages", { user_id: i % 2 ? 3 : user(i), created_at: at, body: `lobby line ${i} @alice` });
+    add("user_drafts", { user_id: 3, draft_key: `reply:${post(i)}`, body: `draft ${i}`, updated_at: at });
     add("dm_messages", { thread_id: 1, user_id: i % 2 ? 3 : 4, created_at: at, body: `dm line ${i}` });
     add("dm_threads", { user_a: 3, user_b: user(i), created_at: at, unread_a: i % 2, unread_b: 0 });
     add("dm_group_messages", { group_id: 1, user_id: i % 2 ? 3 : 4, created_at: at, body: `group line ${i}` });

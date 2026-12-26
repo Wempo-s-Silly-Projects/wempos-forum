@@ -216,12 +216,22 @@ export function templateName(world) {
   return variant || "base";
 }
 
+// Free-text settings, by the shape their editor accepts.
+const TEXT_BY_KEY = {
+  reserved_usernames: "root|mod*|*bot|sn*ck*s",
+  discourse_reactions_enabled_reactions: "🎊 👍 😮",
+  discourse_reactions_reaction_for_like: "👍",
+  top_menu: "categories|latest",
+};
+const TEXT_BY_FORMAT = { email: "someone-else@example.test", url: "https://example.test/page" };
+
 // A legal value that is not the default, or null to leave a setting alone.
 function flipped(entry) {
   if (/^(login_required|invite_only)$/.test(entry.key)) return null;
   if (typeof entry.default === "boolean") return String(!entry.default);
   if (typeof entry.default === "number") return String(entry.default + 1 <= entry.max ? entry.default + 1 : entry.min);
   if (Array.isArray(entry.choices)) return entry.choices.find((choice) => choice !== entry.default) ?? null;
+  if (entry.type === "string") return TEXT_BY_KEY[entry.key] ?? TEXT_BY_FORMAT[entry.format] ?? `referee text for ${entry.key}`;
   return null;
 }
 

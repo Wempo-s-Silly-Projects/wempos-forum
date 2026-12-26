@@ -76,6 +76,11 @@ export function scriptedRequests() {
     ask("guest-session", "POST", "/api/auth/register", { ...newcomer, ...change }, { ...connected, ...only, headers: { "CF-IPCountry": "US" } });
     ask("guest-session", "POST", "/api/auth/register", { ...newcomer, ...change }, { world: "settings-flipped", ...only, headers: { "CF-IPCountry": "US" } });
   }
+  for (const username of ["root", "Root", "roots", "moderatorr", "mo", "xbot", "bott", "snacks", "sneaky_ck_s", "snack", "wemposclaude", "WempoGP7", "alicee", "a_b", "9lives", "with space", "é-name", "x".repeat(20), "x".repeat(21), "x".repeat(40), "zorkblocked"]) {
+    for (const world of ["default", "settings-flipped"]) {
+      ask("guest-session", "POST", "/api/auth/register", { ...newcomer, username }, { ...only, world, headers: { "CF-IPCountry": "US" } });
+    }
+  }
   ask("guest", "GET", "/api/setup", null, { ...only, world: "empty" });
   ask("guest", "GET", "/api/session", null, { ...only, world: "empty" });
   ask("guest-session", "POST", "/api/setup", { username: "founder", password: NEW_PASSWORD, setupKey: LINK_TOKENS.setup, age, consent: { agree: true, country: "US" } }, { ...only, world: "empty" });
@@ -234,6 +239,17 @@ export function scriptedRequests() {
     ask("member", "POST", "/api/dm/threads/1/messages", { body: "x".repeat(length) }, only);
     ask("member", "POST", "/api/chat/messages", { body: "x".repeat(length) }, only);
     ask("member", "PATCH", "/api/me/profile", { bio: "x".repeat(length) }, only);
+  }
+  // Retried posts: the first one deleted since, a key that isn't valid, and
+  // the same key for something else. The first new post is number 23.
+  const key = { "Idempotency-Key": "referee-retry-key-0002" };
+  for (const path of ["/api/posts", "/api/posts/1/replies"]) {
+    const body = JSON.stringify({ body: "sent twice", board: "general" });
+    const first = { viewer: "member", method: "POST", path, body, headers: key };
+    ask("member", "POST", path, body, { ...only, headers: key, before: [first, { viewer: "member", method: "DELETE", path: "/api/posts/23", body: null, headers: {} }] });
+    ask("member", "POST", path, { body: "something else", board: "general" }, { ...only, headers: key, before: [first] });
+    ask("member-2", "POST", path, body, { ...only, headers: key, before: [first] });
+    ask("member", "POST", path, body, { ...only, headers: { "Idempotency-Key": "short" } });
   }
   // Search by every kind of match: name, bio only, post text, author, order.
   for (const world of ["default", "settings-flipped", "busy"]) {

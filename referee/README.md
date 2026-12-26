@@ -2,7 +2,7 @@
 
 A black-box behaviour referee for Wempo's Forum. It records what a build
 (by default `development`) does on every route it can find, as every kind of
-viewer, in eight worlds, then replays the very same requests against another
+viewer, in a dozen different worlds, then replays the very same requests against another
 build (the Project Multiverse rebuild, a hand-written 6.0, a self-hosted
 runtime) and prints a scoreboard per ledger phase plus a readable list of
 every difference. Plain JS, `node:test` friendly, no network.
@@ -10,16 +10,20 @@ every difference. Plain JS, `node:test` friendly, no network.
 ## The one command
 
 ```sh
-node referee/bin/referee.js check --candidate claude/project-thread-sbwztt
+node referee/bin/referee.js check --candidate claude/project-thread-d14gsv
 ```
 
 `check` with no `--candidate` replays development against itself (the
-self-test: it must report zero differences). Exit code 1 means open
-differences. Reports land in `~/.cache/wempo-referee/reports/<stamp>/report.md`.
+self-test: it must report zero differences; the second run plays the checks
+back to front, so a check that depends on another shows up). Exit code 1
+means open differences or routes that aren't built yet. Reports land in `~/.cache/wempo-referee/reports/<stamp>/report.md`.
 
 Other commands: `prepare`, `record --build <ref|dir> --name <run>`,
 `compare <runA> <runB>`, `spec` (plain-words spec per phase),
 `mutants --patches <dir> [--quiet]` (seeded-change hunt, prints caught/total).
+`node referee/bin/old-tests.js` samples the old tests and writes, for each, a
+one-line server change that makes it fail, ready for `mutants`.
+The referee's own tests: `node --test referee/tests/`.
 
 ## How it works
 
@@ -29,17 +33,25 @@ Other commands: `prepare`, `record --build <ref|dir> --name <run>`,
 - **Real requests** (`data/harvested.jsonl`): 8,756 requests captured by
   running development's old test suite with `worker.fetch` wrapped
   (6,252 distinct, real bodies, 710 route+method shapes).
-- **The database is the referee's** (`lib/d1.js`, `lib/world.js`): it
-  applies the baseline's migrations, seeds a cast of 15 viewers (owner,
-  admin, member, member without facts, kid, paused kid, banned, silenced,
-  pending approval, blocked pair, hidden profile, 2FA, agent key, API key)
-  plus guest, guest session and relay token, and a small forum. Template
-  files are built once; every build gets byte-identical copies, so the
-  second build never seeds anything.
-- **Worlds**: default, all modules on, all modules off, login required,
-  DB maintenance, every limiter refusing, site-down maintenance, admin host.
+- **Twists on them** (`lib/cases.js`): the same write twice, the same write
+  retried with the same retry key, text wrapped in spaces, every field and
+  every query parameter with odd values, and every kind of viewer.
+- **Stories** (`lib/features.js`, `lib/scripted.js`): features that only do
+  something once something exists, played step by step.
+- **The database is the referee's** (`lib/d1.js`, `lib/world.js`,
+  `lib/fullness.js`): it applies the baseline's migrations, seeds a cast of
+  23 accounts (owner, admins, members, kids, banned, silenced, waiting for
+  approval, a blocked pair, a hidden profile, 2FA, newcomers, and accounts
+  whose ban, silence or session ends this very second) plus guest, guest
+  session and relay token, and a forum with a row in nearly every table.
+  Template files are built once; every build gets byte-identical copies, so
+  the second build never seeds anything.
+- **Worlds** (`WORLDS` in `lib/world.js`): the defaults, every module on, every
+  module off, every setting off its default, login required, maintenance,
+  every limiter refusing, the admin host, connected to the other apps, an
+  empty forum, and lists longer than a page (modules off and on).
 - **Determinism** (`lib/determinism.js`): frozen clock, seeded randomness
-  per case, fake network (outbound fetches recorded), fake AI and mail.
+  per case (SQL's own `random()` too), fake network (outbound fetches recorded), fake AI and mail.
 - **Recording** (`lib/runner.js`): status, all headers, body (JSON parsed),
   rate-limit calls with keys, outbound calls, and a row-level database diff
   after every write. Fresh database copy after any write.
@@ -47,16 +59,9 @@ Other commands: `prepare`, `record --build <ref|dir> --name <run>`,
   cookies by name + attributes, JSON deep diff, DB diff per table.
   `triage.json` holds reviewed intended differences (each with a reason).
 
-## Results so far
+## Keeping the hidden set hidden
 
-- development vs development: two full `check` runs at 7674edd3
-  (2026-12-26), each with 0 differences in 84,631 cases, 330 / 330 route
-  patterns recorded. "Reached past the router" is a lenient measure: page
-  routes always answer through the single-page fallback.
-- Tuning set (`tests/tuning/`, visible to builders): 6 of 7 fair changes
-  caught at 5476a2db. `t01` is left out: its patch makes invalid SQL, so the
-  page just crashes. The miss is `t07`, a page size that is off by one: no seeded account has enough
-  bookmarks to fill a page, so the seeded forum needs bigger lists.
-- Held-out seeded changes: written by a separate agent to
-  `/mnt/project-files/multiverse-referee/heldout/` (not read by builders);
-  score with `mutants --patches <that dir> --quiet`. **Not run yet.**
+`/mnt/project-files/multiverse-referee/heldout/` holds seeded changes written
+by someone who didn't build the referee. Whoever tunes the referee never opens
+them and scores with `--quiet`. Once a miss from that set is used to improve
+the referee, the set is spent and a new one has to be written.

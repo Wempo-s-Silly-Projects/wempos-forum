@@ -72,8 +72,10 @@ function harvestShapes(harvest) {
 }
 
 const ODD_VALUES = ["", "-1", "0", "2", "1.5", "999999999", "abc", " 1 "];
+const ODD_FIELD_VALUES = [undefined, null, "", "   ", 0, -1, 1.5, true, [], "x".repeat(6000)];
 const RECENT_POSTS = ["16", "19", "20", "22"];
 const EVERY_POST = Array.from({ length: 22 }, (_, i) => i + 1).join(",");
+const RETRY_KEY = "referee-retry-key-0001";
 const TWIST_SOURCES = new Set(["harvest", "scripted", "features"]);
 const TWIST_VIEWERS = new Set(["member", "owner", "guest-session", "relay"]);
 
@@ -91,6 +93,16 @@ export function withSpaces(body) {
     return changed ? out : null;
   } catch {
     return null;
+  }
+}
+
+// A JSON object body as fields; anything else has none.
+function plainObject(body) {
+  try {
+    const value = JSON.parse(body);
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  } catch {
+    return {};
   }
 }
 
@@ -112,10 +124,13 @@ export function buildCatalogue(baselineDir, harvestFile, { full = true } = {}) {
   //    cast for writes (empty JSON body: auth, method and validation gates).
   for (const [patternId, paths] of pathsByPattern) {
     for (const path of paths) {
-      for (const viewer of VIEWERS) add({ source: "matrix", pattern: patternId, world: "default", viewer, method: "GET", path });
+      for (const world of ["default", "modules-on", "settings-flipped"]) {
+        for (const viewer of VIEWERS) add({ source: "matrix", pattern: patternId, world, viewer, method: "GET", path });
+      }
       if (!full) continue;
       for (const method of WRITE_METHODS) {
         for (const viewer of WRITE_VIEWERS) add({ source: "matrix", pattern: patternId, world: "default", viewer, method, path, body: "{}" });
+        for (const viewer of ["guest", "member", "owner"]) add({ source: "matrix", pattern: patternId, world: "modules-on", viewer, method, path, body: "{}" });
       }
     }
   }
@@ -142,7 +157,9 @@ export function buildCatalogue(baselineDir, harvestFile, { full = true } = {}) {
     const route = `${shape.method} ${shape.path.split("?")[0].replace(/\d+/g, ":n")}`;
     if (shape.method === "GET" || seenRoutes.has(route)) continue;
     seenRoutes.add(route);
-    for (const viewer of EDGE_VIEWERS) add({ source: "edge", world: "default", viewer, method: shape.method, path: shape.path, host: shape.host, headers: shape.headers, body: shape.body });
+    // Caps and trims only show when everything is full.
+    for (const viewer of ["member", "owner"]) add({ source: "edge", world: "busy-modules", viewer, method: shape.method, path: shape.path, host: shape.host, headers: shape.headers, body: shape.body });
+    for (const world of ["default", "modules-on"]) for (const viewer of EDGE_VIEWERS) add({ source: "edge", world, viewer, method: shape.method, path: shape.path, host: shape.host, headers: shape.headers, body: shape.body });
   }
   // The same write twice in a row, and its text wrapped in spaces.
   for (const testCase of [...cases]) {
@@ -153,8 +170,28 @@ export function buildCatalogue(baselineDir, harvestFile, { full = true } = {}) {
     delete rest.id;
     const again = { viewer: testCase.viewer, method: testCase.method, path: testCase.path, body: testCase.body };
     add({ ...rest, source: "twice", before: [...before, again] });
+    // A retry after a lost answer: same key, so it must not happen twice.
+    const headers = { ...rest.headers, "Idempotency-Key": RETRY_KEY };
+    add({ ...rest, source: "retry", headers, before: [...before, { ...again, headers }] });
     const spaced = withSpaces(testCase.body);
     if (spaced) add({ ...rest, source: "spaced", before, body: spaced });
+  }
+  // Every field of every write once with each odd value, or left out.
+  const twistedFields = new Set();
+  for (const shape of shapes) {
+    if (shape.method === "GET" || !shape.body) continue;
+    const fields = plainObject(shape.body);
+    for (const name of Object.keys(fields)) {
+      const key = `${shape.method} ${shape.path.split("?")[0].replace(/\d+/g, ":n")} ${name}`;
+      if (twistedFields.has(key)) continue;
+      twistedFields.add(key);
+      for (const value of ODD_FIELD_VALUES) {
+        const body = JSON.stringify({ ...fields, [name]: value });
+        for (const viewer of shape.viewers.size && ![...shape.viewers].some((who) => /guest|relay/.test(who)) ? ["member", "owner"] : ["guest-session", "member"]) {
+          add({ source: "odd-field", world: "modules-on", viewer, method: shape.method, path: shape.path, host: shape.host, headers: shape.headers, body });
+        }
+      }
+    }
   }
   // Every query parameter once with each odd value, and id lists that reach
   // the newest posts (some rules only hold for a post's first minutes).
