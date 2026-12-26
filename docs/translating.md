@@ -30,9 +30,8 @@ works by opening pull requests.
   `"{author} — hidden post (until {when})"`, your text must contain
   `{author}` and `{when}`, spelled the same. move them wherever your grammar
   needs them, but never rename, translate or drop them.
-- **values must really be translated.** the test suite rejects a locale
-  where more than 8% of the values are identical to English (the
-  `MAX_ENGLISH_SHARE` check in `tests/i18n.test.ts`). some identical values
+- **values must really be translated.** `pnpm i18n:check` counts the
+  values that are identical to English in each locale. some identical values
   are fine, such as brand names or "GIF". a copied English file is not.
 - **plurals.** countable text has a `.one` key and an `.other` key, for
   example `counts.threads.one` and `counts.threads.other`. `tn()` picks the
@@ -46,15 +45,13 @@ works by opening pull requests.
   `.one` doesn't.
 - **serbian has two files.** `sr.json` is cyrillic and is the one to edit.
   `sr-Latn.json` is the latin form, generated from `sr.json` by
-  transliteration (`tests/helpers/serbian-script.ts`). never edit
-  `sr-Latn.json` by hand. `tests/serbian-scripts.test.ts` fails if it
-  drifts from `sr.json`.
+  transliteration. never edit `sr-Latn.json` by hand.
 
-run the tests before you open a pull request:
+run the checker before you open a pull request:
 
 ```sh
 pnpm install
-pnpm test
+pnpm i18n:check
 ```
 
 ## style
@@ -63,7 +60,7 @@ pnpm test
   talk on a small community forum in your language, not a legal document.
   keep one form of address (for example informal *ti* or formal *vi*)
   across the whole file. the review found pages that switch mid-screen.
-- **don't translate brand names.** "Wempo's Forum", "Wempo Accounts",
+- **don't translate brand names.** "Wempo's Forum", "Wempo's Blog",
   "WemposClaude", "GIF", "YouTube" and file format names stay as they are.
 - **don't change `{placeholder}` names.** see above.
 - **security wording must be precise.** these are different things, and
@@ -86,8 +83,7 @@ pnpm test
 `pnpm i18n:check` checks every string of every locale against `en.json`
 and prints a table (errors, warnings, stale, same-as-English per locale).
 `pnpm i18n:check --locale de` lists every issue for one language.
-`tests/i18n-quality.test.ts` runs the same checker in CI and fails on any
-error.
+any error has to be fixed before the change is merged.
 
 what it proves (errors): the key set, `{placeholders}`, HTML tags, broken
 braces, plural forms (see above), letters from the wrong script, bidi
@@ -152,9 +148,7 @@ Weblate:
 - **`sr-Latn` stays out of Weblate.** it is generated from `sr.json` by
   transliteration, so translators edit only `sr`. a maintainer regenerates
   `sr-Latn.json` when `sr.json` changes.
-- **Weblate's pull requests go through the same CI as any other.** the full
-  `pnpm test` suite must pass, including the key-set, placeholder
-  and `MAX_ENGLISH_SHARE` checks in `tests/i18n.test.ts` and the serbian
-  script check. merge only green pull requests.
+- **Weblate's pull requests go through the same CI as any other.** the tests
+  and `pnpm i18n:check` must pass. merge only green pull requests.
 - turn off any Weblate add-on that removes or reorders keys. the key set is
   owned by `en.json` in this repository.

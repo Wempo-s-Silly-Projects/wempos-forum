@@ -34,9 +34,9 @@ secrets, no live site. It works from a fresh clone in a cloud session.
      -H 'origin: https://evil.example' -d '{}' http://localhost:8787/api/posts
    ```
 
-5. Flows that need a signed-in member: drive the real handlers in a test with
-   `forgeSession` (skill `wempos-forum-test-harness`), including one member who
-   must not see or do it.
+5. Flows that need a signed-in member: ask the real Worker in a test with
+   `forum()` (skill `wempos-forum-test-harness`), including one member who
+   must not see or do it. In a browser: `pnpm e2e`.
 6. Stop the server you started, then run `bash scripts/check.sh`.
 
 Report the commands you ran and what came back, with the screenshot if there

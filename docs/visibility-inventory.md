@@ -1,5 +1,12 @@
 # Visibility inventory (v5.62)
 
+**This is a record, not a map of today's code.** It describes v5.62, from before
+the forum was rewritten in plain JavaScript, and it's kept as it was. File
+names, line numbers and test names in it are that version's. The law
+itself lives in `api/core/visibility.js`, `api/core/post-access.js` and
+`api/core/blocks.js` now; AGENTS-ONBOARDING.md ("The visibility law") says how
+to follow it.
+
 Every server path that returns or renders post text, member names or
 member-derived data, with the visibility-law filters it applies and the test
 that pins it. The law itself: `api/core/visibility.ts` and

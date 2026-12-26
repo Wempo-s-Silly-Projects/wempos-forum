@@ -1,5 +1,10 @@
 # Feature map (information architecture)
 
+**This is a record, not a map of today's code.** It describes v5.54 to v5.62, from before
+the forum was rewritten in plain JavaScript, and it's kept as it was. File
+names, line numbers and test names in it are that version's. Each area's
+`index.js` in `public/js/` shows today's pages.
+
 Where every user-facing control lives today, who sees it, and how many clicks
 deep it is. Written for v5.55 (ORGANIZE #1, owner order 2026-11-22) as the
 input for the organize waves that follow. File:line references are against the
