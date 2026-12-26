@@ -514,7 +514,7 @@
   "suggestedTopics.title": "ဆက်ဖတ်ပါ",
   "suggestedTopics.untitled": "ပို့စ်တစ်ခု",
   "suggestedTopics.by": "{name} ရေးတာ",
-  "fastEdit.prompt": "ဒီနေရာမှာ ဘာလို့ ပြောင်းရေးချင်လဲ?",
+  "fastEdit.prompt": "ဒါကို ဘယ်လို ပြောင်းရေးချင်လဲ?",
   "fastEdit.useFullEditor": "အဲဒီအပိုင်းကို တိတိကျကျ ရှာမတွေ့လို့ တည်းဖြတ်စနစ် အပြည့်ကို ဖွင့်ထားပါတယ်။",
   "counts.posts.one": "ပို့စ် {count} ခု",
   "counts.posts.other": "ပို့စ် {count} ခု",
