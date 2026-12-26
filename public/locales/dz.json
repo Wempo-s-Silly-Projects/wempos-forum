@@ -219,6 +219,7 @@
   "auth.doorTitle": "གྲོས་བསྡུར་ནང་ཞུགས!",
   "auth.lockedBody": "this forum still needs a SETUP_SECRET and a PASSWORD_PEPPER, each at least 32 characters long. add them in Cloudflare, in your Worker's settings under Variables and Secrets, then reload this page.",
   "auth.lockedBodyServer": "བདག་པོའི་རྩིས་ཐོ་དང་པ་གསར་བསྐྲུན་མ་འབད་བའི་ཧེ་མ་ སར་བར་འཛིན་སྐྱོང་འཐབ་མི་གིས་ སར་བར་གྱི་སྒྲིག་སྟངས་ནང་ SETUP_SECRET དང་ PASSWORD_PEPPER གི་གནས་གོང་ནུས་ལྡན་ཚུ་ རིམ་སྒྲིག་འབད་དགོ།",
+  "auth.lockedCode": "this forum needs a SETUP_SECRET that's at least 32 characters long and hard to guess, like random letters and numbers. add it in Cloudflare, in your Worker's settings under Variables and Secrets, then reload this page.",
   "auth.lockedTitle": "ཐེངས་དང་པའི་གཞི་སྒྲིག་ལྡེ་མིག་བརྐྱབ་ཡོད།",
   "auth.ownerCreated": "བདག་པོའི་ Wempo རྩིས་ཐོ་གསར་བསྐྲུན་འབད་ཡི!",
   "auth.ownerUsername": "བདག་པོའི་ལག་ལེན་པའི་མིང་།",

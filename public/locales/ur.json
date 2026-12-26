@@ -219,6 +219,7 @@
   "auth.doorTitle": "آئیں، گفتگو میں شامل ہوں!",
   "auth.lockedBody": "اس فورم کو ابھی SETUP_SECRET اور PASSWORD_PEPPER چاہییں، دونوں کم از کم 32 حروف کے۔ انہیں Cloudflare میں اپنے Worker کی سیٹنگز میں \"Variables and Secrets\" کے نیچے شامل کریں، پھر یہ صفحہ دوبارہ لوڈ کریں۔",
   "auth.lockedBodyServer": "پہلا مالک اکاؤنٹ بنانے سے پہلے سرور چلانے والے کو سرور کی سیٹنگز میں درست SETUP_SECRET اور PASSWORD_PEPPER کی قدریں ترتیب دینی ہوں گی۔",
+  "auth.lockedCode": "اس فورم کو ایسا SETUP_SECRET چاہیے جو کم از کم 32 حروف کا ہو اور جس کا اندازہ لگانا مشکل ہو، جیسے بے ترتیب حروف اور ہندسے۔ اسے Cloudflare میں اپنے Worker کی سیٹنگز میں \"Variables and Secrets\" کے نیچے شامل کریں، پھر یہ صفحہ دوبارہ لوڈ کریں۔",
   "auth.lockedTitle": "ابتدائی سیٹ اپ مقفل ہے",
   "auth.ownerCreated": "مالک کا Wempo اکاؤنٹ بن گیا!",
   "auth.ownerUsername": "مالک کا صارف نام",

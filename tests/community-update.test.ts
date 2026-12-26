@@ -25,7 +25,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { applyUpdate } from "../scripts/community-deploy.ts";
-import { mergeConfig, pepperStep, planUpdate, unknownMigrations } from "../scripts/community-rules.ts";
+import { listHashes, mergeConfig, pepperStep, planUpdate, unknownMigrations } from "../scripts/community-rules.ts";
 
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 const put = (root: string, path: string, text: string) => {
@@ -33,15 +33,16 @@ const put = (root: string, path: string, text: string) => {
   writeFileSync(join(root, path), text);
 };
 
-interface Release { version: string; files: Record<string, string>; config?: Record<string, unknown> }
+interface Release { version: string; oldFormat?: boolean; files: Record<string, string>; config?: Record<string, unknown> }
 
-function writeRelease(root: string, { version, files, config = {} }: Release): void {
+function writeRelease(root: string, { version, oldFormat = false, files, config = {} }: Release): void {
   const settings = { "wrangler.jsonc": { name: "my-forum", vars: { VERSION: version }, ...config }, "package.json": { version } };
+  const hashes = Object.fromEntries(Object.entries(files).map(([path, text]) => [path, hash(text)]));
   for (const [path, text] of Object.entries(files)) put(root, path, text);
   for (const [path, value] of Object.entries(settings)) put(root, path, JSON.stringify(value));
   put(root, "community.json", JSON.stringify({
     commit: version.repeat(8), version, settings,
-    files: Object.fromEntries(Object.entries(files).map(([path, text]) => [path, hash(text)])),
+    files: oldFormat ? hashes : listHashes(hashes),
   }));
 }
 
@@ -59,8 +60,8 @@ function withCopy(before: Release, after: Release, run: (copy: string, incoming:
 const ONE: Release = { version: "1.0.0", files: { "worker.ts": "one", "old.ts": "old", "logo.svg": "logo" } };
 const TWO: Release = { version: "2.0.0", files: { "worker.ts": "two", "logo.svg": "logo", "migrations/0002.sql": "sql" } };
 
-test("an update brings new files, drops old ones and keeps the owner's", () => {
-  withCopy(ONE, TWO, (copy, incoming) => {
+for (const oldFormat of [false, true]) test(`an update brings new files, drops old ones and keeps the owner's${oldFormat ? " (first manifest format)" : ""}`, () => {
+  withCopy({ ...ONE, oldFormat }, TWO, (copy, incoming) => {
     put(copy, "logo.svg", "my logo");
     put(copy, "notes.md", "mine");
     put(copy, "wrangler.jsonc", '// my notes\n{ "name": "cat-club", "vars": { "VERSION": "1.0.0" } }');

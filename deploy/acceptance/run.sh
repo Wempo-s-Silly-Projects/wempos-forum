@@ -401,16 +401,18 @@ jobs_and_notifications() {
     sleep 1
   done
   [ "$found" = 1 ] || die "the member got no notification from the owner's reply: HTTP $CODE ${BODY:0:400}"
-  # Timed jobs: the every-minute job records a health check. Wait for it to
-  # write a newer one than what is there now.
-  local db="$DATA/forum.sqlite" before after
-  before="$(sql "$db" "SELECT COALESCE(MAX(last_checked_at), '') FROM automatic_maintenance_state")"
+  # Timed jobs: the every-minute job records a health check, but on a calm
+  # forum only once the stored one is five minutes old. Make it old, then wait
+  # for a newer one.
+  local db="$DATA/forum.sqlite" before="2000-01-01T00:00:00.000Z" after
+  runuser -u "$SERVICE_USER" -- sqlite3 -batch -cmd '.timeout 5000' "$db" \
+    "UPDATE automatic_maintenance_state SET last_checked_at = '$before'"
   for _ in $(seq 1 80); do
     after="$(sql "$db" "SELECT COALESCE(MAX(last_checked_at), '') FROM automatic_maintenance_state")"
     if [ -n "$after" ] && [ "$after" != "$before" ]; then break; fi
     sleep 1
   done
-  [ -n "$after" ] && [ "$after" != "$before" ] || die "the every-minute job did not run within 80 s (last check: ${before:-never})"
+  [ -n "$after" ] && [ "$after" != "$before" ] || die "the every-minute job did not run within 80 s"
   [ "$(sql "$db" "SELECT active = 0 AND failure_streak = 0 FROM automatic_maintenance_state WHERE id = 1")" = 1 ] \
     || die "the every-minute health check did not record a healthy forum"
 }

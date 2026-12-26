@@ -219,6 +219,7 @@
   "auth.doorTitle": "快來一起聊聊吧！",
   "auth.lockedBody": "這個論壇還缺少 SETUP_SECRET 和 PASSWORD_PEPPER，每個至少 32 個字元。請在 Cloudflare 裡打開你的 Worker 設定，在「Variables and Secrets」下新增它們，然後重新載入本頁。",
   "auth.lockedBodyServer": "伺服器管理員必須先在伺服器設定中設定有效的 SETUP_SECRET 和 PASSWORD_PEPPER，才能建立第一個站長帳號。",
+  "auth.lockedCode": "這個論壇需要一個至少 32 個字元、不容易猜到的 SETUP_SECRET，例如隨機的字母和數字。請在 Cloudflare 裡打開你的 Worker 設定，在「Variables and Secrets」下新增它，然後重新載入本頁。",
   "auth.lockedTitle": "首次設定已鎖定",
   "auth.ownerCreated": "站長 Wempo 帳號已建立！",
   "auth.ownerUsername": "站長使用者名稱",

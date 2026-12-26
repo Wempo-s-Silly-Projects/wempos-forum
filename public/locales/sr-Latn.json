@@ -222,6 +222,7 @@
   "auth.doorTitle": "dođi i uključi se u razgovor!",
   "auth.lockedBody": "Ovom forumu još trebaju SETUP_SECRET i PASSWORD_PEPPER, svaki od najmanje 32 znaka. Dodaj ih u Cloudflare-u, u podešavanjima svog Worker-a pod „Variables and Secrets“, pa ponovo učitaj ovu stranicu.",
   "auth.lockedBodyServer": "Onaj ko vodi server mora da podesi ispravne vrednosti SETUP_SECRET i PASSWORD_PEPPER u podešavanjima servera pre nego što se napravi prvi vlasnički nalog.",
+  "auth.lockedCode": "Ovom forumu treba SETUP_SECRET od najmanje 32 znaka koji je teško pogoditi, na primer nasumična slova i brojevi. Dodaj ga u Cloudflare-u, u podešavanjima svog Worker-a pod „Variables and Secrets“, pa ponovo učitaj ovu stranicu.",
   "auth.lockedTitle": "Prvo podešavanje je zaključano",
   "auth.ownerCreated": "Vlasnički Wempo nalog je napravljen!",
   "auth.ownerUsername": "Korisničko ime vlasnika",

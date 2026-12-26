@@ -219,6 +219,7 @@
   "auth.doorTitle": "ይምጡ፣ ውይይቱን ይቀላቀሉ!",
   "auth.lockedBody": "ይህ መድረክ ገና SETUP_SECRET እና PASSWORD_PEPPER ያስፈልጉታል፤ እያንዳንዳቸው ቢያንስ 32 ቁምፊዎች ሊኖራቸው ይገባል። በCloudflare ውስጥ፣ በWorker ቅንብሮችዎ \"Variables and Secrets\" ሥር ያክሏቸው፣ ከዚያ ይህን ገጽ እንደገና ይጫኑ።",
   "auth.lockedBodyServer": "የመጀመሪያው የባለቤት መለያ ከመፈጠሩ በፊት ሰርቨሩን የሚያስተዳድረው ሰው ትክክለኛ የSETUP_SECRET እና PASSWORD_PEPPER እሴቶችን በሰርቨሩ ቅንብሮች ውስጥ ማዋቀር አለበት።",
+  "auth.lockedCode": "ይህ መድረክ ቢያንስ 32 ቁምፊዎች ያሉት እና ለመገመት አስቸጋሪ የሆነ SETUP_SECRET ያስፈልገዋል፤ ለምሳሌ የዘፈቀደ ፊደላትና ቁጥሮች። በCloudflare ውስጥ፣ በWorker ቅንብሮችዎ \"Variables and Secrets\" ሥር ያክሉት፣ ከዚያ ይህን ገጽ እንደገና ይጫኑ።",
   "auth.lockedTitle": "የመጀመሪያ ጊዜ ማዋቀር ተቆልፏል",
   "auth.ownerCreated": "የባለቤት Wempo Account ተፈጥሯል!",
   "auth.ownerUsername": "የባለቤት የተጠቃሚ ስም",

@@ -219,6 +219,7 @@
   "auth.doorTitle": "Deuit da gemer perzh er gaoz!",
   "auth.lockedBody": "Ezhomm en deus c'hoazh ar forum-mañ eus ur SETUP_SECRET hag ur PASSWORD_PEPPER, 32 arouezenn da nebeutañ pep hini. Ouzhpennit anezho e Cloudflare, e arventennoù ho Worker dindan \"Variables and Secrets\", ha goude adkargit ar bajenn-mañ.",
   "auth.lockedBodyServer": "An hini a ra war-dro ar servijer a rank lakaat talvoudoù SETUP_SECRET ha PASSWORD_PEPPER mat e arventennoù ar servijer a-raok ma c'hello bezañ krouet ar gont perc'henn kentañ.",
+  "auth.lockedCode": "Ezhomm en deus ar forum-mañ eus ur SETUP_SECRET a 32 arouezenn da nebeutañ ha diaes da zivinout, evel lizherennoù ha sifroù dre zegouezh. Ouzhpennit anezhañ e Cloudflare, e arventennoù ho Worker dindan \"Variables and Secrets\", ha goude adkargit ar bajenn-mañ.",
   "auth.lockedTitle": "Prennet eo ar c'hefluniadur kentañ",
   "auth.ownerCreated": "Krouet eo bet Wempo Account ar perc'henn!",
   "auth.ownerUsername": "Anv implijer ar perc'henn",

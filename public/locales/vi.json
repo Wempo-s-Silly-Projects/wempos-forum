@@ -219,6 +219,7 @@
   "auth.doorTitle": "vào trò chuyện cùng mọi người nào!",
   "auth.lockedBody": "Diễn đàn này còn thiếu SETUP_SECRET và PASSWORD_PEPPER, mỗi mã dài ít nhất 32 ký tự. Hãy thêm chúng trong Cloudflare, ở phần cài đặt Worker của bạn, mục \"Variables and Secrets\", rồi tải lại trang này.",
   "auth.lockedBodyServer": "Người vận hành máy chủ phải cấu hình giá trị SETUP_SECRET và PASSWORD_PEPPER hợp lệ trong cài đặt máy chủ trước khi có thể tạo tài khoản chủ sở hữu đầu tiên.",
+  "auth.lockedCode": "Diễn đàn này cần một SETUP_SECRET dài ít nhất 32 ký tự và khó đoán, chẳng hạn chữ và số ngẫu nhiên. Hãy thêm nó trong Cloudflare, ở phần cài đặt Worker của bạn, mục \"Variables and Secrets\", rồi tải lại trang này.",
   "auth.lockedTitle": "Thiết lập lần đầu đang bị khoá",
   "auth.ownerCreated": "Đã tạo Wempo Account chủ sở hữu!",
   "auth.ownerUsername": "Tên người dùng của chủ sở hữu",

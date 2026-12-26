@@ -219,6 +219,7 @@
   "auth.doorTitle": "come join the conversation!",
   "auth.lockedBody": "this forum still needs a SETUP_SECRET and a PASSWORD_PEPPER, each at least 32 characters long. add them in Cloudflare, in your Worker's settings under Variables and Secrets, then reload this page.",
   "auth.lockedBodyServer": "ᐅᑎᐯᔨᐦᒋᑫᐤ ᐱᑯ ᑲᐅᔭᐢᑖᐟ SETUP_SECRET ᒦᓇ PASSWORD_PEPPER server ᐅᐦᒋ, ᐹᒷᔦᐢ ᓂᐢᑕᒼ ᐅᑎᐯᔨᐦᒋᑫᐤ account ᑲᐅᓰᐦᒋᑳᑌᐠ᙮",
+  "auth.lockedCode": "this forum needs a SETUP_SECRET that's at least 32 characters long and hard to guess, like random letters and numbers. add it in Cloudflare, in your Worker's settings under Variables and Secrets, then reload this page.",
   "auth.lockedTitle": "first-time setup is locked",
   "auth.ownerCreated": "owner Wempo Account created!",
   "auth.ownerUsername": "owner username",
