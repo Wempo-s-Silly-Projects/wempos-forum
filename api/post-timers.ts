@@ -34,6 +34,7 @@
 // manual lock wins). The timer row is removed only if it is unchanged, so a
 // double run or a timer replaced mid-run is harmless.
 // Off by default (the "topic-timers" module).
+import { LOCK_SOURCES, postStatements, reverseStatements } from "./core/statements.ts";
 import { forumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertNotBanned, readSession, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -190,19 +191,28 @@ const SETTER_ALLOWED = `EXISTS (SELECT 1 FROM users u WHERE u.id = ? AND u.role 
 // The timer still stands as it was read: not cancelled or moved since.
 const TIMER_UNCHANGED = "EXISTS (SELECT 1 FROM site_settings WHERE key = ? AND value = ?)";
 
-function fireStatement(env: Env, row: TimerRow, postId: number, kind: TimerKind, timer: StoredTimer, now: number): ForumStatement {
+// The lock change first, then the member's statement of reasons, which is only
+// written (or lifted) when the change right before it did something.
+function fireTimer(env: Env, row: TimerRow, postId: number, kind: TimerKind, timer: StoredTimer, now: number): ForumStatement[] {
+  const db = forumDb(env);
   if (kind === "close") {
-    return forumDb(env).prepare(
-      "INSERT INTO thread_locks (post_id, locked_by, reason, locked_at) SELECT ?, ?, ?, ? " +
-      `WHERE ${ROOT_EXISTS} AND ${SETTER_ALLOWED} AND ${TIMER_UNCHANGED} ON CONFLICT(post_id) DO NOTHING`,
-    ).bind(postId, timer.setBy, SCHEDULED_CLOSE_REASON, now, postId, timer.setBy, row.key, row.value);
+    return [
+      db.prepare(
+        "INSERT INTO thread_locks (post_id, locked_by, reason, locked_at) SELECT ?, ?, ?, ? " +
+        `WHERE ${ROOT_EXISTS} AND ${SETTER_ALLOWED} AND ${TIMER_UNCHANGED} ON CONFLICT(post_id) DO NOTHING`,
+      ).bind(postId, timer.setBy, SCHEDULED_CLOSE_REASON, now, postId, timer.setBy, row.key, row.value),
+      ...postStatements(db, "scheduled_lock", [postId], { decidedBy: Number(timer.setBy), now }, "chained"),
+    ];
   }
   // A lock a close timer made can always be lifted by an open timer (so
   // "close in 1 hour, reopen tomorrow" works); a manual lock placed after
   // this timer was set wins.
-  return forumDb(env).prepare(
-    `DELETE FROM thread_locks WHERE post_id = ? AND (locked_at <= ? OR reason = ?) AND ${SETTER_ALLOWED} AND ${TIMER_UNCHANGED}`,
-  ).bind(postId, timer.setAt, SCHEDULED_CLOSE_REASON, timer.setBy, row.key, row.value);
+  return [
+    db.prepare(
+      `DELETE FROM thread_locks WHERE post_id = ? AND (locked_at <= ? OR reason = ?) AND ${SETTER_ALLOWED} AND ${TIMER_UNCHANGED}`,
+    ).bind(postId, timer.setAt, SCHEDULED_CLOSE_REASON, timer.setBy, row.key, row.value),
+    reverseStatements(db, LOCK_SOURCES, "post", postId, "lifted", now),
+  ];
 }
 
 // runDuePostTimers(env, now) -> { fired, skipped }: one bounded batch of due
@@ -224,11 +234,17 @@ export async function runDuePostTimers(env: Env, now: number = nowSeconds()): Pr
     const match = /^topic_timer\.([1-9][0-9]{0,14})\.(close|open)$/.exec(row.key);
     const timer = decodeTimer(row.value);
     return match && timer && isKind(match[2])
-      ? [fireStatement(env, row, Number(match[1]), match[2], timer, now)] : [];
+      ? [fireTimer(env, row, Number(match[1]), match[2], timer, now)] : [];
   });
   // Only the exact rows we read go: a timer replaced meanwhile stays.
   const clears = results.map((row) => forumDb(env).prepare("DELETE FROM site_settings WHERE key = ? AND value = ?").bind(row.key, row.value));
-  const written = await forumDb(env).batch([...fires, ...clears]);
-  const fired = written.slice(0, fires.length).filter((result) => wroteRow(result)).length;
+  const written = await forumDb(env).batch([...fires.flat(), ...clears]);
+  // Each timer's first statement is the lock change itself.
+  let at = 0;
+  let fired = 0;
+  for (const statements of fires) {
+    if (wroteRow(written[at])) fired += 1;
+    at += statements.length;
+  }
   return { fired, skipped: results.length - fired };
 }

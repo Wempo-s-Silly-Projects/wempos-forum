@@ -203,6 +203,27 @@ export class Person {
     await this.page.waitForLoadState("networkidle", { timeout: STEP_MS }).catch(() => {
       this.problems.push(`page still busy after ${STEP_MS} ms at ${this.page.url()}`);
     });
+    await this.checkHidden();
+  }
+
+  // Anything marked hidden has to be gone from the screen. A CSS display rule
+  // beats the browser's own [hidden] rule, and then it quietly stays there.
+  // The emoji credit shows on purpose (public/fonts/twemoji/twemoji.css).
+  // A page that moves on while it is being read gets read again once it's there.
+  private async checkHidden(looksLeft = 3): Promise<void> {
+    if (this.page.isClosed()) return;
+    const shown = await this.page.locator('[hidden]:not([hidden="until-found"], [data-emoji-credit])').evaluateAll((elements) =>
+      elements.filter((element) => (element as unknown as { getClientRects(): { length: number } }).getClientRects().length > 0)
+        .map((element) => (element as unknown as { cloneNode(deep: boolean): { outerHTML: string } }).cloneNode(false).outerHTML.slice(0, 160)))
+      .catch((error: unknown) => {
+        if (looksLeft > 1 && String(error).includes("Execution context was destroyed")) return null;
+        throw error;
+      });
+    if (!shown) {
+      await this.page.waitForLoadState("networkidle", { timeout: STEP_MS });
+      return this.checkHidden(looksLeft - 1);
+    }
+    for (const element of new Set(shown)) this.problems.push(`${element} is marked hidden but still shows at ${this.page.url()}`);
   }
 
   // Runs one step and waits for the write it sends; returns that answer.
@@ -227,6 +248,7 @@ export class Person {
 
   // The oracle. Call after every action.
   async expectClean(step: string): Promise<void> {
+    await this.checkHidden();
     const line = await this.errorLine();
     const problems = [...this.problems, ...(line ? [`error shown to ${this.name}: "${line}"`] : [])];
     this.problems.length = 0;

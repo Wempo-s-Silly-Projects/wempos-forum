@@ -4,24 +4,47 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 SPDX-FileCopyrightText: 2026 ItsWempo
 -->
 
-# deploy: rebuild the forum on any Linux box
+# deploy: run the forum on your own Linux machine
 
-**status: skeleton.** the forum still runs as a Cloudflare Worker. these
-files are the target shape from [docs/off-cloudflare.md](../docs/off-cloudflare.md),
-kept here so any host can rebuild it. nothing in here is bought or running.
+how to use it: [docs/self-hosting.md](../docs/self-hosting.md). the short
+version is `sudo bash install.sh`, then `sudo forumctl help`.
 
-## the plan in 6 steps (once the images exist)
+## what's here
 
-1. rent or borrow a Debian/Fedora server, turn on unattended upgrades
-2. install Docker (or Podman) and clone this repo
-3. copy `.env.example` to `.env` and fill in the secrets (never commit it)
-4. `docker compose up -d`
-5. restore the newest backup (below), then open your domain
-6. enable the systemd timer for `backup.sh`
+| file | what it is |
+|---|---|
+| `install.sh` | the one-command installer (and what `forumctl update` runs) |
+| `forumctl.sh` | installed as `forumctl`: status, logs, backup, restore, update, rollback |
+| `versions.env` | pinned Node, pnpm, Caddy and Go versions |
+| `../Dockerfile` | the container image: same runtime as `install.sh`, built from source |
+| `compose.yaml` | Docker: the forum image plus Caddy for HTTPS (`docker compose up -d --build`) |
+| `Caddyfile` | Caddy's settings for `compose.yaml` (the installer writes its own) |
+| `container/forumctl.sh` | `forumctl` inside the image: start, backup, verify, restore, counts |
+| `container/update.sh` | Docker update: back up, build, switch, roll back by itself |
+| `systemd/` | the forum and Caddy services, and the nightly backup timer |
+| `host/start.ts` | entry point: registers the loaders and starts the forum |
+| `host/server.ts` | HTTP server in front of the unchanged `worker.ts`, plus the timed jobs |
+| `host/sqlite-d1.ts` | D1-compatible database over Node's built-in SQLite |
+| `host/migrate.ts` | applies `migrations/` and `migrations-search/` by name |
+| `host/assets.ts` | serves `public/` the way Workers Static Assets does |
+| `host/limiter.ts` | the rate limits, from the rules in `wrangler.toml` |
+| `host/guard.ts` | per-address flood limits and body size cap |
+| `host/cache.ts` | the Cache API Workers would supply |
+| `host/config.ts` | reads `forum.env`, `secrets.env` and the environment |
+| `host/ctl.ts` | secrets, backup, verify, restore, counts, migrate |
+| `host/loader-hooks.ts` | lets Node import `.wasm` and `.yaml` like Wrangler does |
+| `exit-tests.md` | log of the drills we ran, failures included |
 
-## backup and restore
+## old sketch, not used
 
-`backup.sh` writes a custom-format `pg_dump` per night and keeps 14 days.
-restore with `pg_restore -U postgres -d forum --clean --if-exists FILE`
-into an empty database. a backup that hasn't been restored is not a
-backup: see the exit tests in docs/off-cloudflare.md.
+`backup.sh` (`pg_dump`) is from the earlier Docker + Postgres idea in
+[docs/off-cloudflare.md](../docs/off-cloudflare.md). nothing uses it; it's
+kept for reference. (`compose.yaml` and `Caddyfile` from that sketch were
+replaced by the runnable Docker setup above, which uses SQLite and the
+forum's own sign-in.)
+
+## test it
+
+```sh
+node --test tests/selfhost-*.test.ts
+```
