@@ -121,6 +121,28 @@ function prepare(root: string, state: { lock: string }): void {
   if (fetcher) execFileSync(process.execPath, [fetcher], { cwd: root, stdio: "pipe" });
 }
 
+// Older commits have a database helper that doesn't tell the recorder when it
+// is only preparing a database, so their migrations would count file by file.
+// Say it for them. The full run uses the same helper, so the two still compare.
+const TELLS = `
+export function loadSchema(...args) {
+  const recorder = Reflect.get(process, Symbol.for("forum.trace-inputs"));
+  const schema = Reflect.get(Object(recorder), "schema");
+  if (args.length > 0 || typeof schema !== "function") return loadSchemaAsWritten(...args);
+  const made = schema(() => loadSchemaAsWritten());
+  const lookAtAll = (value) => { for (const file of readdirSync(MIGRATIONS_DIR)) readFileSync(join(MIGRATIONS_DIR, file)); return value; };
+  return { ...made, get files() { return lookAtAll(made.files); }, get skipped() { return lookAtAll(made.skipped); } };
+}
+`;
+
+function teachHelper(root: string): void {
+  for (const path of ["tests/helpers/d1.ts", "tests/helpers/d1.mjs"].map((name) => join(root, name))) {
+    const text = existsSync(path) ? readFileSync(path, "utf8") : "";
+    if (!text.includes("export function loadSchema(") || text.includes("forum.trace-inputs")) continue;
+    writeFileSync(path, text.replace("export function loadSchema(", "function loadSchemaAsWritten(") + TELLS);
+  }
+}
+
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error)).slice(0, 500);
 
 async function replay(options: Options, shard: readonly string[], report: (line: object) => void): Promise<void> {
@@ -133,6 +155,7 @@ async function replay(options: Options, shard: readonly string[], report: (line:
       git(root, "checkout", "--force", "--detach", commit);
       git(root, "clean", "-fd");
       prepare(root, state);
+      teachHelper(root);
       if (index === 0) await fastFailures(options, findTests(root)); // the records a session would already have
       else report({ commit, ...await compare(options) });
     } catch (error) {
