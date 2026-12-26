@@ -24,7 +24,7 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, fstatSync, mkdirSync, openSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -66,8 +66,10 @@ const archive = join(dir, "backup.tar.gz");
 test("init-secrets makes a private file, once", () => {
   const first = ok("init-secrets");
   const path = join(data, "secrets.env");
-  const text = readFileSync(path, "utf8");
-  assert.equal(statSync(path).mode & 0o777, 0o600);
+  const fd = openSync(path, "r");
+  const text = readFileSync(fd, "utf8");
+  assert.equal(fstatSync(fd).mode & 0o777, 0o600);
+  closeSync(fd);
   for (const key of ["PASSWORD_PEPPER", "ANUBIS_SECRET", "SETUP_SECRET", "RELAY_TOKEN"]) {
     const value = new RegExp(`^${key}=(\\S{32,})$`, "m").exec(text)?.[1];
     assert.ok(value, key);
