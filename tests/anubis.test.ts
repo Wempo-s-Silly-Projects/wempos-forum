@@ -26,10 +26,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { gzipSync } from "node:zlib";
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import worker, { AnubisRuntime } from "../worker.ts";
-import { ANUBIS_API_CHALLENGE_ERROR, ANUBIS_CHECK_PATH, anubisEnv, anubisProxy, anubisRequestParts } from "../api/core/anubis.ts";
+import { ANUBIS_API_CHALLENGE_ERROR, ANUBIS_CHECK_PATH, anubisEnv, anubisProxy, anubisRequestParts, anubisResponse } from "../api/core/anubis.ts";
 import { CAPTCHA_REQUIRED_ERROR, shouldReloadForCAPTCHA } from "#client/api.js";
 import { makeEnv } from "./helpers/d1.ts";
 import { forgeSession, makeRequest, seedUser } from "./helpers/seed.ts";
@@ -252,6 +253,31 @@ test("a pass is tied to the browser's User-Agent, not the visitor's address", as
   assert.match(env.ED25519_PRIVATE_KEY_HEX ?? "", /^[0-9a-f]{64}$/);
   const bare = await anubisEnv({});
   assert.equal(bare.JWT_RESTRICTION_HEADER, "User-Agent", "set even with no secret or origin");
+});
+
+// Anubis answers one in 64 challenges with "please ensure your browser is up
+// to date" when the request doesn't accept gzip.
+test("Anubis always hears that the visitor takes gzip, and its packed answer is unpacked", async () => {
+  const heard: (string | null)[] = [];
+  const runtime = { fetch: async (request: Request) => { heard.push(request.headers.get("Accept-Encoding")); return new Response("ok"); } };
+  for (const accepts of ["br", "identity", null]) {
+    await anubisProxy(new Request("https://forum.example.org/.within.website/", { headers: accepts ? { "Accept-Encoding": accepts } : {} }),
+      { SITE_ORIGIN: "https://forum.example.org", ANUBIS: { getByName: () => runtime } } as unknown as Env);
+  }
+  assert.deepEqual(heard, ["gzip", "gzip", "gzip"]);
+
+  const text = "challenge page ".repeat(50);
+  const packed = anubisResponse({
+    status: 200, body: new Uint8Array(gzipSync(text)),
+    headers: [["Content-Encoding", "gzip"], ["Content-Length", "9"], ["Set-Cookie", "a=1"], ["Set-Cookie", "b=2"]],
+  });
+  assert.equal(await packed.text(), text);
+  assert.equal(packed.headers.get("Content-Encoding"), null);
+  assert.equal(packed.headers.get("Content-Length"), null);
+  assert.deepEqual(packed.headers.getSetCookie(), ["a=1", "b=2"]);
+  const plain = anubisResponse({ status: 401, body: new Uint8Array(), headers: [] });
+  assert.equal(plain.status, 401);
+  assert.equal(await plain.text(), "");
 });
 
 test("a forum with no SITE_ORIGIN never lets the bot check send a visitor to another site", async () => {

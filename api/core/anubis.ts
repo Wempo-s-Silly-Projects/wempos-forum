@@ -282,6 +282,17 @@ export function anubisRequestParts(request: Request): [url: string, pairs: Heade
   return [url, pairs];
 }
 
+// Anubis's answer as a Response, unpacked when Anubis compressed it.
+export function anubisResponse(answer: Awaited<ReturnType<AnubisSend>>): Response {
+  const headers = new Headers();
+  for (const [name, value] of answer.headers) headers.append(name, value);
+  const packed = headers.get("Content-Encoding") === "gzip";
+  if (packed) for (const name of ["Content-Encoding", "Content-Length"]) headers.delete(name);
+  const bytes = answer.body.byteLength ? answer.body : null;
+  const body = packed && bytes ? new Response(bytes).body?.pipeThrough(new DecompressionStream("gzip")) : bytes;
+  return new Response(body ?? null, { status: answer.status, headers });
+}
+
 let running: Promise<AnubisSend> | undefined;
 
 // The Durable Object that runs the one Anubis for the whole forum, so its
@@ -323,9 +334,7 @@ export class AnubisRuntime {
       running = undefined;
       throw error;
     }
-    const headers = new Headers();
-    for (const [name, value] of answer.headers) headers.append(name, value);
-    return new Response(answer.body.byteLength ? answer.body : null, { status: answer.status, headers });
+    return anubisResponse(answer);
   }
 }
 
@@ -341,8 +350,10 @@ async function ask(request: Request, env: Env, path: string, withBody = false): 
   headers.set("X-Forwarded-Host", url.host);
   headers.set("X-Forwarded-Uri", url.pathname + url.search);
   headers.set("X-Original-Uri", url.pathname + url.search);
-  // Anubis answers uncompressed; Cloudflare compresses for the visitor.
-  headers.delete("Accept-Encoding");
+  // Anubis turns away one in 64 challenges from anyone who can't take gzip
+  // (lib/http.go), so it always hears gzip; AnubisRuntime unpacks the answer
+  // and Cloudflare compresses it again for the visitor.
+  headers.set("Accept-Encoding", "gzip");
   const init: RequestInit = {
     method: request.method, headers, redirect: "manual", signal: AbortSignal.timeout(ASK_TIMEOUT_MS),
   };
