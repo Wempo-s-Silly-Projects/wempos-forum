@@ -25,6 +25,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { asFake, makeFakeDocument, toDom, type FakeNode } from "./helpers/fake-dom.ts";
+import { mayKeepEnglish } from "./helpers/i18n-expectations.ts";
 
 if (Reflect.get(globalThis, "speechSynthesis") === undefined) Reflect.set(globalThis, "speechSynthesis", { speak() {}, cancel() {}, getVoices: () => [] });
 if (Reflect.get(globalThis, "SpeechSynthesisUtterance") === undefined) Reflect.set(globalThis, "SpeechSynthesisUtterance", function Utterance() {});
@@ -385,7 +386,7 @@ test("the new labels exist in en and every locale, translated", () => {
       assert.equal(typeof table[name], "string", file + " " + name);
       assert.ok(table[name].trim(), file + " " + name);
       assert.doesNotMatch(table[name], /\p{Extended_Pictographic}/u, file + " " + name + " has no emoji");
-      if (file !== "en.json") assert.notEqual(table[name], en[name], file + " " + name + " is translated");
+      if (file !== "en.json" && !mayKeepEnglish(file, name)) assert.notEqual(table[name], en[name], file + " " + name + " is translated");
     }
   }
 });

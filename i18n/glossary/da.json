@@ -1,0 +1,212 @@
+{
+  "address": "informal 'du' throughout",
+  "voice": "easygoing Danish forum tone: short sentences, du-form, everyday words (prøv igen, lige), lowercase where natural, :3 kept; no stiff myndigheds-dansk",
+  "confidence": "medium-high",
+  "terms": {
+    "password": {
+      "use": [
+        "adgangskode"
+      ],
+      "avoid": [
+        "passphrase"
+      ]
+    },
+    "passphrase": {
+      "use": [
+        "adgangssætning"
+      ],
+      "avoid": []
+    },
+    "secret": {
+      "use": [
+        "hemmelig nøgle"
+      ],
+      "avoid": [
+        "hemmelighed"
+      ]
+    },
+    "passkey": {
+      "use": [
+        "adgangsnøgle"
+      ],
+      "avoid": []
+    },
+    "recovery code": {
+      "use": [
+        "gendannelseskode"
+      ],
+      "avoid": [
+        "backupkode"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "backupkode"
+      ],
+      "avoid": [
+        "gendannelseskode"
+      ]
+    },
+    "two-factor": {
+      "use": [
+        "tofaktor"
+      ],
+      "avoid": []
+    },
+    "sign in": {
+      "use": [
+        "logge ind"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "logge ud"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "konto"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "opslag"
+      ],
+      "avoid": [
+        "indlæg"
+      ]
+    },
+    "reply": {
+      "use": [
+        "svar"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "board"
+      ],
+      "avoid": [
+        "tavle",
+        "bræt",
+        "forumsektion"
+      ]
+    },
+    "admin": {
+      "use": [
+        "admin"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "ejer"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "udelukkelse",
+        "udelukket"
+      ],
+      "avoid": [
+        "forvist"
+      ]
+    },
+    "appeal": {
+      "use": [
+        "anke"
+      ],
+      "avoid": [
+        "klage"
+      ]
+    },
+    "leaderboard": {
+      "use": [
+        "topliste"
+      ],
+      "avoid": [
+        "rangliste"
+      ]
+    },
+    "report": {
+      "use": [
+        "anmeldelse",
+        "anmelde",
+        "rapport"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "blokere"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "slå lyden fra",
+        "skjule"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "profil"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "kladde"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "notifikation"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "bogmærke",
+        "gemt"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "forum"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "medlem"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "gæst"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "link"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}

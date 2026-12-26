@@ -1,0 +1,201 @@
+{
+  "address": "informal 'jy/jou' throughout",
+  "voice": "everyday spoken Afrikaans, short and friendly, lowercase sentence starts like the English, plain words over formal/legal ones; avoid Dutch spellings and Anglicisms where a common Afrikaans word exists",
+  "confidence": "medium",
+  "terms": {
+    "password": {
+      "use": [
+        "wagwoord"
+      ],
+      "avoid": [
+        "wachtwoord"
+      ]
+    },
+    "passphrase": {
+      "use": [
+        "wagfrase"
+      ],
+      "avoid": [
+        "wachtwoord"
+      ]
+    },
+    "secret": {
+      "use": [
+        "geheim"
+      ],
+      "avoid": [
+        "geheim wagwoord",
+        "toegangsleutel"
+      ]
+    },
+    "passkey": {
+      "use": [
+        "toegangsleutel"
+      ],
+      "avoid": [
+        "wagsleutel",
+        "wagwoordsleutel"
+      ]
+    },
+    "recovery code": {
+      "use": [
+        "herstelkode"
+      ],
+      "avoid": [
+        "rugsteunkode"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "rugsteunkode"
+      ],
+      "avoid": [
+        "herstelkode"
+      ]
+    },
+    "two-factor": {
+      "use": [
+        "tweefaktor"
+      ],
+      "avoid": [
+        "twee-faktor"
+      ]
+    },
+    "sign in": {
+      "use": [
+        "meld aan",
+        "aanmeld"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "meld af",
+        "afmeld"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "rekening"
+      ],
+      "avoid": [
+        "jou account",
+        "die account",
+        "'n account",
+        "kid account"
+      ]
+    },
+    "post": {
+      "use": [
+        "plasing",
+        "plaas"
+      ],
+      "avoid": []
+    },
+    "reply": {
+      "use": [
+        "antwoord"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "bord"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "admin"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "eienaar"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "verban"
+      ],
+      "avoid": []
+    },
+    "report": {
+      "use": [
+        "rapporteer",
+        "verslag"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "blokkeer"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "demp"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "profiel"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "konsep"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "kennisgewing"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "boekmerk"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "forum"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "lid",
+        "lede"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "gas"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "skakel"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}

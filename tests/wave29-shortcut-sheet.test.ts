@@ -27,6 +27,7 @@ import { readFileSync } from "node:fs";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 import { SHORTCUT_ROWS, createShortcutSheet } from "#client/shortcut-sheet.js";
 import { LOCALES } from "#client/i18n.js";
+import { mayKeepEnglish } from "./helpers/i18n-expectations.ts";
 
 const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const NEW_KEYS = ["shortcuts.title", ...SHORTCUT_ROWS];
@@ -85,7 +86,7 @@ test("new strings exist in en and are translated in all 20 locales", () => {
     const bag = JSON.parse(read(`public/locales/${code}.json`));
     for (const key of NEW_KEYS) {
       assert.equal(typeof bag[key], "string", `${code} ${key}`);
-      assert.notEqual(bag[key], en[key], `${code} ${key} is translated`);
+      if (!mayKeepEnglish(code)) assert.notEqual(bag[key], en[key], `${code} ${key} is translated`);
     }
   }
 });
