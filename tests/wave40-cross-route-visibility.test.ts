@@ -254,5 +254,7 @@ test("server HTML thread text: hidden, banned-author and block-paired threads le
   // A self-hosted name/tagline (branding stamp) still leaves the marker live.
   db.prepare("INSERT INTO site_settings (key, value, updated_at) VALUES ('site_name', 'Cat Club', 1), ('site_tagline', 'Meow', 1)").run();
   const branded = await html("/posts/" + visible);
-  assert.match(branded, /<h1 class="server-thread-title">SSRTITLEOK/, "injection survives custom branding");
+  // Page speed 2026-12-26: with the first screen painted, the title <h1>
+  // doubles as the page heading (worker.ts withFirstScreen).
+  assert.match(branded, /<h1 class="server-thread-title(?: page-heading)?">SSRTITLEOK/, "injection survives custom branding");
 });

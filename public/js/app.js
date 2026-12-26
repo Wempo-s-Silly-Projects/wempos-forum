@@ -21,6 +21,7 @@
 import { loadCommunityEmoji, onCommunityEmojiChange, upgradeCommunityShortcodes } from "./community-emoji.js";
 import { isServerOnlyPath, otherHostUrl } from "./admin-host.js";
 import { api, fieldOf, setCsrfToken } from "./api.js";
+import { holdFirstScreen } from "./first-screen.js";
 import { i18nReady, t } from "./i18n.js";
 import { createVersionProbe, reloadIfStaleBuild } from "./build-guard.js";
 import { prepareRouteModule } from "./route-preparation.js";
@@ -415,7 +416,9 @@ async function renderRoute(route          )                {
   // v5.84: a profile theme can only be applied once routes/profile.js has
   // loaded; before that there is nothing to clear.
   (loadedRouteModule("profile")                             )?.clearProfileTheme();
-  main.replaceChildren();
+  // First screen: the server's painted posts stay until this render's own
+  // content goes in (first-screen.ts), instead of a blank main meanwhile.
+  if (!holdFirstScreen(main)) main.replaceChildren();
   setMessage();
 
   // A deploy can happen while this tab is open. Check its build stamp
