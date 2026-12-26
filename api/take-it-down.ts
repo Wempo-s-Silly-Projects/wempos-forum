@@ -218,8 +218,8 @@ async function removeForRequest(request: Request, env: Env, requestId: number): 
     : [];
   const copies = hashes.length && postIds.length
     ? Number((await db.prepare(
-      `SELECT COUNT(DISTINCT post_id) AS n FROM attachments WHERE hash IN (${marks(hashes.length)}) AND post_id NOT IN (${marks(postIds.length)})`,
-    ).bind(...hashes, ...postIds).first<Row>())?.n) || 0
+      `SELECT COUNT(DISTINCT post_id) AS n FROM attachments WHERE hash IN (SELECT value FROM json_each(?)) AND post_id NOT IN (SELECT value FROM json_each(?))`,
+    ).bind(JSON.stringify(hashes), JSON.stringify(postIds)).first<Row>())?.n) || 0
     : 0;
   const now = nowSeconds();
   const ownerId = Number(session.user.id);
