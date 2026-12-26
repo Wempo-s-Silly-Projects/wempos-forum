@@ -22,6 +22,7 @@
 import worker from "../../worker.js";
 import { createSession } from "../../api/core/auth.js";
 import { forgetOwnerConfig } from "../../api/core/owner-config.js";
+import { resetCounts } from "../../api/core/write-behind.js";
 import { testEnv } from "./d1.js";
 
 export const NOW = Math.floor(Date.now() / 1000);
@@ -50,6 +51,7 @@ export const [OWNER, ADMIN, ANN, BOB, BANNED, BLOCKED] = [1, 2, 3, 4, 5, 6];
  * makes one more asker with a fresh session (null for a guest).
  */
 export async function forum() {
+  resetCounts();
   const env = testEnv();
   env.FORUM_DB.migrate();
   const run = (sql, ...binds) => env.FORUM_DB.prepare(sql).bind(...binds).runSync().results;

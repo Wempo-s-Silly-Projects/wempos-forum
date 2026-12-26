@@ -116,10 +116,9 @@ const SEND_SQL =
 
 /** Sends what's due in one batch. A reminder moved to another time meanwhile stays. */
 export async function sendDueReminders(env, now = nowSeconds()) {
-  if (!(await isModuleOn(env, MODULE))) return;
   const due = await rows(db(env).prepare("SELECT user_id, post_id, remind_at FROM bookmark_reminders WHERE remind_at <= ? ORDER BY remind_at LIMIT ?")
     .bind(now, SENT_PER_RUN));
-  if (!due.length) return;
+  if (!due.length || !(await isModuleOn(env, MODULE))) return;
   const sent = JSON.stringify(due.map((row) => [row.user_id, row.post_id, row.remind_at]));
   const members = [...new Set(due.map((row) => row.user_id))];
   await db(env).batch([

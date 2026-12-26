@@ -27,6 +27,7 @@ import { db } from "./core/db.js";
 import { pruneStaffActions } from "./core/staff-log.js";
 import { sealLegacyTotpSecrets } from "./core/totp-secret-box.js";
 import { runTursoUsageGuard } from "./core/turso-usage.js";
+import { flushCounts } from "./core/write-behind.js";
 import { pruneKidRequests } from "./kids/index.js";
 import { runDueTimers } from "./post-timers.js";
 import { pruneEmailTokens } from "./recovery-email.js";
@@ -45,8 +46,9 @@ async function fileWorks(env, path, type) {
 /** Can the forum read its database, serve its page and answer the API? */
 export async function forumWorks(env, answerApi) {
   try {
-    // Plain reads: a batch would open a write transaction on Turso.
-    await Promise.all(["SELECT key FROM site_settings LIMIT 1", "SELECT id FROM users LIMIT 1"].map((sql) => db(env).prepare(sql).first()));
+    // Plain reads: a batch would open a write transaction on Turso. With
+    // WHERE 0 a missing table still fails, but no row is read.
+    await Promise.all(["SELECT key FROM site_settings WHERE 0 LIMIT 1", "SELECT id FROM users WHERE 0 LIMIT 1"].map((sql) => db(env).prepare(sql).first()));
     if (!(await fileWorks(env, "/", "text/html")) || !(await fileWorks(env, "/js/app.js", "javascript"))) return false;
     const version = await answerApi(new Request("https://health.internal/api/version"), env);
     await version.body?.cancel();
@@ -78,6 +80,7 @@ const JOBS = Object.freeze([
   { name: "take-it-down contacts clean-up", when: daily, run: clearOldTakeItDownContacts },
   { name: "sealing old 2FA secrets", when: daily, run: sealLegacyTotpSecrets },
   { name: "staff action log clean-up", when: daily, run: pruneStaffActions },
+  { name: "saving counts", when: always, run: (env) => flushCounts(env) },
   { name: "health check", when: always, run: checkHealth },
   { name: "post timers", when: everyMinute, run: (env) => runDueTimers(env) },
   { name: "bookmark reminders", when: everyMinute, run: (env) => sendDueReminders(env) },

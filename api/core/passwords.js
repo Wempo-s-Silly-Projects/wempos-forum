@@ -40,17 +40,34 @@ export const isValidPassword = (value) => typeof value === "string" && value.len
 export const isValidPasswordPepper = (value) => typeof value === "string" && value.length >= 32 && value.length <= 256;
 
 // Whoever types the setup secret first owns the forum, so one that anybody
-// would try isn't enough: a few characters or a word over and over, or
-// counting ("12345...", "abcde...").
+// would try isn't enough: a few characters, a word over and over (with a
+// counter in it or not), or walking along the alphabet, the numbers or a
+// keyboard ("12345...", "abcde...", "qwerty...", "1qaz2wsx...").
 const MIN_SECRET_VARIETY = 8;
+const MIN_REPEATING_LETTERS = 16;
+// A random secret stays under 0.65, an easy one gets 0.86 or more.
+const MAX_WALKED_SHARE = 0.7;
+const KEYBOARD_WALKS = "qwertyuiopasdfghjklzxcvbnm 1qaz2wsx3edc4rfv5tgb6yhn7ujm8ik9ol0p";
 
-function isEasyToGuess(secret) {
-  if (new Set(secret).size < MIN_SECRET_VARIETY) return true;
-  const half = Math.floor(secret.length / 2);
-  // The shift where the secret first lines up with itself is its repeating part.
-  const repeats = Array.from({ length: half }, (_, index) => index + 1).some((shift) => secret.startsWith(secret.slice(shift)));
-  const steps = [...secret.slice(1)].filter((_, index) => Math.abs(secret.charCodeAt(index + 1) - secret.charCodeAt(index)) <= 1);
-  return repeats || steps.length > half;
+// The shift where text first lines up with itself is its repeating part.
+const repeats = (text) =>
+  Array.from({ length: Math.floor(text.length / 2) }, (_, index) => index + 1).some((shift) => text.startsWith(text.slice(shift)));
+
+const isOneStep = (a, b) =>
+  Math.abs(a.codePointAt(0) - b.codePointAt(0)) <= 1 || KEYBOARD_WALKS.includes(a + b) || KEYBOARD_WALKS.includes(b + a);
+
+/** How many characters are one step from the one `apart` places before (2 finds two walks woven together). */
+function stepsWalked(text, apart) {
+  const characters = [...text];
+  return characters.slice(apart).filter((character, index) => isOneStep(characters[index], character)).length;
+}
+
+function isEasyToGuess(value) {
+  const secret = value.toLowerCase();
+  if (new Set(secret).size < MIN_SECRET_VARIETY || repeats(secret)) return true;
+  const letters = secret.replace(/\d+/g, "");
+  if (letters.length >= MIN_REPEATING_LETTERS && repeats(letters)) return true;
+  return Math.max(stepsWalked(secret, 1), stepsWalked(secret, 2)) > secret.length * MAX_WALKED_SHARE;
 }
 
 export const isValidSetupSecret = (value) =>

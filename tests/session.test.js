@@ -109,7 +109,8 @@ test("the first-run form can name the forum and pick its language", async () => 
 });
 
 test("a setup secret anybody would try isn't one", () => {
-  const easy = ["a".repeat(40), "abc".repeat(12), "letmeinplease".repeat(3), "1234567890".repeat(4), "abcdefghijklmnopqrstuvwxyz0123456789", "short"];
+  const easy = ["a".repeat(40), "abc".repeat(12), "letmeinplease".repeat(3), "1234567890".repeat(4), "abcdefghijklmnopqrstuvwxyz0123456789", "short",
+    "qwertyuiopasdfghjklzxcvbnm123456789", "1qaz2wsx3edc4rfv5tgb6yhn7ujm8ik9ol", "frogpond1frogpond2frogpond3frogpond4", "a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7"];
   for (const secret of easy) assert.equal(isValidSetupSecret(secret), false, secret);
   for (const secret of [SETUP_SECRET, createHash("sha256").update("setup").digest("hex")]) assert.equal(isValidSetupSecret(secret), true, secret);
 });
