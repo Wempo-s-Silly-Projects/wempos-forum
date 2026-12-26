@@ -63,7 +63,6 @@
     "image-dimensions": "^2.6.0",
     "ipaddr.js": "^2.5.0",
     "secure-json-parse": "^4.1.1",
-    "serialize-error": "^13.1.0",
     "strip-bom": "^5.0.0"
   }
 }
