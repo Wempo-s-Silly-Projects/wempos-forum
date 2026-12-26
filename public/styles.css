@@ -737,6 +737,7 @@ img {
   gap: 0.35rem;
   margin-block: 0.85rem;
 }
+.form-field[hidden] { display: none; }
 
 .form-field label,
 dialog label {

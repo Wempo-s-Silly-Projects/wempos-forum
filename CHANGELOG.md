@@ -43,6 +43,8 @@ what's new in 5.1XTENDED! :3
   editing, deleting, deleting your account and a bunch of staff tools could
   say they failed when they had actually worked. they worked all along, the
   forum just read the database's answer wrong. now it reads it right.
+- **"which u.s. state?" only shows up if you pick the united states.** it was
+  stuck on screen for every country before.
 - a weird bit of custom profile CSS can't get the server stuck anymore.
 - your profile status isn't squished to two letters a line anymore.
 - on phones, the open section on the admin desk is readable again

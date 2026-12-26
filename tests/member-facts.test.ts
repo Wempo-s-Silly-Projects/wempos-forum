@@ -27,6 +27,7 @@
 // what's missing; the export holds the member's own facts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedUser } from "./helpers/seed.ts";
 import { asFake, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
@@ -187,4 +188,11 @@ test("the quick check bar asks only for what's missing, and a held account just 
   const held = asFake(createFactsPrompt(toDom(document), { missing: [], held: true }) ?? assert.fail("no bar"));
   assert.equal(held.querySelectorAll("select").length, 0);
   assert.equal(held.querySelectorAll("form").length, 0);
+});
+
+// The state picker hides itself with the hidden attribute, but .form-field sets
+// display: grid, which wins over the browser's own [hidden] rule.
+test("a hidden form field stays hidden, so only people in the U.S. are asked for a state", () => {
+  const css = readFileSync(new URL("../public/styles.css", import.meta.url), "utf8");
+  assert.match(css, /^\.form-field\[hidden\] \{ display: none; \}$/m);
 });
