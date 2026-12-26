@@ -7,14 +7,12 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-    # Same 7-day wait as npm: GitHub's default is 3 days (blog, 2026-07-23).
     cooldown:
-      default-days: 7
+      default-days: 3
     commit-message:
       prefix: "ci"
-    # Dependabot's own default is 3 days; match the npm/pnpm 7-day wait.
     cooldown:
-      default-days: 7
+      default-days: 3
 
   - package-ecosystem: "npm"
     directory: "/"
@@ -27,7 +25,6 @@ updates:
     # Same 7-day wait as pnpm-workspace.yaml's minimumReleaseAge.
     cooldown:
       default-days: 7
-    open-pull-requests-limit: 10
     versioning-strategy: increase
     groups:
       cloudflare:
