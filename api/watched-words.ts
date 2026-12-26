@@ -100,7 +100,8 @@ export function parseReplacement(action: WatchedAction, raw: unknown): string | 
   return "";
 }
 
-const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&");
+// "-" stays as it is: outside [] it means nothing, and a "u" pattern refuses "\-".
+const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 
 // One literal alternation per action, longest words first so phrases win.
 export function watchedPattern(words: readonly string[]): RegExp | null {

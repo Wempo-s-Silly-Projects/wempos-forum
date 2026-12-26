@@ -670,7 +670,10 @@ textarea,
   gap: 0.55rem;
 }
 
-.button[hidden] {
+/* Hidden means gone. A class that sets display beats the browser's own rule
+   for the hidden attribute, and the thing quietly stays on screen. Kept
+   low in specificity so the emoji font's stylesheet can show its credit. */
+[hidden]:where(:not([hidden="until-found"])) {
   display: none !important;
 }
 

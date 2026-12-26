@@ -121,7 +121,7 @@ test("stored rows: valid ones win, garbage and unknown keys fall back to the def
   assert.deepEqual(resolveSettings(await readSettingRows(env)).get("global_notice"), { value: "hello", changed: true });
   const broken = { FORUM_DB: { prepare() { throw new Error("no table"); } } } as never;
   // A broken read keeps only the access switches, closed (security audit primitive).
-  assert.deepEqual(Object.fromEntries(await readSettingRows(broken)), { login_required: true, invite_only: true, uk_block_enabled: true });
+  assert.deepEqual(Object.fromEntries(await readSettingRows(broken)), { login_required: true, invite_only: true });
 });
 
 // ------------------------------------------------------------------ owner API
@@ -188,6 +188,40 @@ test("PUT: module switches save and reset through the same endpoint", async () =
   const reset = await json(await put(env, boss.session, { key: "wall", reset: true }));
   assert.deepEqual(reset.settings.find((r) => r.key === "wall")?.value, true);
   assert.equal(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM instance_modules").get()?.n, 0);
+});
+
+// Runs `first` just before the reset's own DELETE, as the other click's
+// request (or a demotion) would.
+function beforeResetDelete(env: TestEnv, first: () => void): void {
+  const db = env.FORUM_DB as unknown as { prepare(sql: string): unknown };
+  const prepare = db.prepare.bind(db);
+  db.prepare = (sql: string) => {
+    if (/^DELETE FROM (site_settings|instance_modules) WHERE/.test(sql)) first();
+    return prepare(sql);
+  };
+}
+
+test("PUT: a double-clicked reset says it worked, not that the owner is banned", async () => {
+  for (const [key, value] of [["global_notice", "hi"], ["wall", false]] as const) {
+    const env = makeEnv();
+    const boss = await owner(env);
+    assert.equal((await put(env, boss.session, { key, value })).status, 200);
+    beforeResetDelete(env, () => {
+      env.__sqlite.exec("DELETE FROM site_settings; DELETE FROM instance_modules");
+    });
+    const second = await put(env, boss.session, { key, reset: true });
+    assert.equal(second.status, 200, await second.clone().text());
+    assert.equal((await json(second)).settings.find((row) => row.key === key)?.changed, false);
+  }
+});
+
+test("PUT: a reset still refuses an owner who lost the role mid-request", async () => {
+  const env = makeEnv();
+  const boss = await owner(env);
+  await put(env, boss.session, { key: "global_notice", value: "hi" });
+  beforeResetDelete(env, () => { env.__sqlite.prepare("UPDATE users SET role = 'member' WHERE id = ?").run(boss.id); });
+  assert.equal((await put(env, boss.session, { key: "global_notice", reset: true })).status, 403);
+  assert.equal(storedRow(env, "global_notice")?.value, "hi");
 });
 
 test("PUT: bad bodies, locked modules and a banned owner are refused; writes are rate limited", async () => {

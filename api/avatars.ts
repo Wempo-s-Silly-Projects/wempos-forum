@@ -23,8 +23,6 @@
 // (handleAvatarReadRoute), and the moderation queue lives
 // here (queue + resolve + approve/reject routes, from moderation.mjs). All
 // bodies moved verbatim; sources re-import through this module.
-import { memberStatement, type StatementInput } from "./core/statements.ts";
-import { readStatementReason } from "./statements.ts";
 import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertCanPublish, assertNotBanned, readSession, requireStaff, requireUser } from "./core/auth.ts";
 import { assertNotKidAccount } from "./core/kid-limits.ts";
@@ -202,7 +200,6 @@ async function handleAvatarQueueRoute(request: Request, env: Env, url: URL, path
 
 export async function resolveAvatarPending(
   db: ForumDb, userId: unknown, approve: boolean, pendingVersion: string | null = null,
-  told: Omit<StatementInput, "now"> = {},
 ): Promise<void> {
   if (approve) {
     // Copy the pending set into the approved set and clear pending in one
@@ -236,15 +233,13 @@ export async function resolveAvatarPending(
   // public serving; a first-upload has nothing left, so status returns to
   // the never-uploaded NULL. One statement with a CASE (documented choice
   // over a two-statement batch) keeps the guard and the transition atomic.
-  const [result] = await db.batch([db.prepare(
+  const result = await db.prepare(
     "UPDATE users SET " +
       "pending_avatar_mime = NULL, pending_avatar_data = NULL, " +
       "pending_avatar_updated_at = NULL, pending_avatar_version = NULL, " +
       "avatar_status = CASE WHEN avatar_mime IS NOT NULL THEN 'approved' ELSE NULL END " +
       "WHERE id = ? AND avatar_status = 'pending'",
-  ).bind(userId),
-  memberStatement(db, "avatar_reject", { userId: Number(userId), kind: "avatar", id: Number(userId) },
-    { ...told, now: nowSeconds() }, { chained: true })]);
+  ).bind(userId).run();
   if (!wroteRow(result)) {
     throw new HttpError(409, "that avatar isn't waiting for review.");
   }
@@ -285,8 +280,7 @@ async function handleAvatarModerationRoute(request: Request, env: Env, url: URL,
     const digest = waiting?.bytes ? await crypto.subtle.digest("SHA-256", blobToUint8Array(waiting.bytes)) : null;
     if (digest && await isNciiBlockedHash(db, hex(new Uint8Array(digest)))) throw new HttpError(409, "this image was removed on request, so it can't be approved. reject it instead.");
   }
-  await resolveAvatarPending(db, userId, match[2] === "approve", pendingVersion,
-    { ...readStatementReason(body, env), decidedBy: session.user.id });
+  await resolveAvatarPending(db, userId, match[2] === "approve", pendingVersion);
   return json({ ok: true });
 }
 
