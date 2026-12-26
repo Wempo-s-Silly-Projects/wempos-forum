@@ -510,7 +510,7 @@ async function submitForm(form: HTMLFormElement) {
     ...wallFormHandlers,
     ...passkeyFormHandlers,
     ...recoveryEmailFormHandlers,
-    "accounts-v2-upgrade": (_form: HTMLFormElement, formText: (name: string) => string) => submitAccountsV2Upgrade(formText, {
+    "accounts-v2-upgrade": (form: HTMLFormElement, formText: (name: string) => string) => submitAccountsV2Upgrade(form, formText, {
       rerender: () => state.renderRoute?.(state.activeRoute),
       setMessage,
     }),

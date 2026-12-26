@@ -17,7 +17,7 @@
 // see <https://www.gnu.org/licenses/>.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
-/* global process, console, Buffer, Headers, URLSearchParams, setTimeout */
+/* global process, console, Buffer, Headers, Response, URL, URLSearchParams, setTimeout */
 
 // The sign-in lab: forum + accounts + blog + chat booted together in real
 // workerd (Miniflare, from the forum's own wrangler), each bundled from its
@@ -160,6 +160,15 @@ function probeBindings(bundles) {
   return out;
 }
 
+// Nothing in the lab may reach the internet: the Workers know the real host
+// names, so a plain fetch() would land on the live sites. Every outgoing
+// request stops here and is written down (lab.outbound).
+function refuseNetwork(state, worker, request) {
+  const { origin, pathname } = new URL(request.url);
+  state.outbound.push({ worker, method: request.method, url: origin + pathname });
+  return new Response("the lab has no network", { status: 503 });
+}
+
 function workerOptions(name, state) {
   const { bundles, strict, keys, env, legacyTokens, assetsDirs } = state;
   const spec = workersFor(state.roots)[name];
@@ -173,6 +182,7 @@ function workerOptions(name, state) {
     d1Databases: D1[name],
     ratelimits: rateLimits(name, strict),
     serviceBindings: serviceBindings(name, bundles),
+    outboundService: (request) => refuseNetwork(state, name, request),
     assets: {
       directory: assetsDirs[name],
       binding: "ASSETS",
@@ -294,6 +304,7 @@ export async function bootLab(options = {}) {
     keys: options.keys ?? defaultKeys(1),
     env: { forum: {}, accounts: {}, blog: {}, chat: {}, ...(options.env ?? {}) },
     logs: [],
+    outbound: [],
   };
   const mf = new Miniflare(miniflareOptions(state));
   const url = await mf.ready;
@@ -303,6 +314,8 @@ export async function bootLab(options = {}) {
     state,
     url,
     logs: state.logs,
+    // Requests the Workers tried to send to the internet; all were refused.
+    outbound: state.outbound,
     // Named entrypoints the checked-out code does not export yet.
     missing: Object.entries(DOORS)
       .filter(([, { worker, entrypoint }]) => !bundles[worker].exports.includes(entrypoint))

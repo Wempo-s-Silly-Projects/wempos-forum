@@ -21,7 +21,7 @@
 // Which forum-owned columns does Wempo Accounts read or write? Derived from
 // Accounts' own source (every SQL string it sends to the shared database)
 // plus the foreign keys its migrations point at forum tables. Used by
-// drift.test.mjs to catch a forum migration that changes one of them.
+// drift.lab.mjs to catch a forum migration that changes one of them.
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";

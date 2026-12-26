@@ -27,10 +27,11 @@
 // browser resolves every *.wempos-forum.com name to it.
 
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
-import { missingRepos } from "./bindings.mjs";
+import { FORUM_ROOT, missingRepos } from "./bindings.mjs";
 import { bootLab } from "./boot.mjs";
 
 const PLAYWRIGHT = process.env.LAB_PLAYWRIGHT || "/opt/node-tools/node_modules/playwright";
@@ -42,6 +43,24 @@ function loadPlaywright() {
   } catch {
     return null;
   }
+}
+
+// The page loads its libraries from jsDelivr. The browser can't reach it, so
+// they come from the verified copies scripts/vendor-fetch.ts keeps for the
+// test suite (run `node scripts/vendor-fetch.ts` once if they're missing).
+async function serveVendorFiles(context) {
+  const html = readFileSync(join(FORUM_ROOT, "public", "index.html"), "utf8");
+  const local = new Map([...html.matchAll(/"(\/js\/vendor\/[^"]+)":\s*"(https:\/\/cdn\.jsdelivr\.net\/[^"]+)"/g)].map((m) => [m[2], m[1]]));
+  await context.route("https://cdn.jsdelivr.net/**", (route) => {
+    const path = local.get(route.request().url());
+    const file = path && join(FORUM_ROOT, "public", path);
+    if (!file || !existsSync(file)) return route.abort();
+    return route.fulfill({
+      body: readFileSync(file),
+      contentType: file.endsWith(".css") ? "text/css" : "text/javascript",
+      headers: { "Access-Control-Allow-Origin": "*" },
+    });
+  });
 }
 
 const absent = missingRepos();
@@ -66,7 +85,7 @@ describe("sign-in lab: browser smoke (Chromium)", { skip: SKIP }, () => {
       env,
       args: [
         "--no-proxy-server",
-        `--host-resolver-rules=MAP wempos-forum.com 127.0.0.1:${port}, MAP *.wempos-forum.com 127.0.0.1:${port}, EXCLUDE localhost`,
+        `--host-resolver-rules=MAP wempos-forum.com 127.0.0.1:${port}, MAP *.wempos-forum.com 127.0.0.1:${port}, MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1`,
       ],
     });
   });
@@ -100,6 +119,42 @@ describe("sign-in lab: browser smoke (Chromium)", { skip: SKIP }, () => {
         throw new Error(`stuck at ${page.url()}: ${text}`, { cause: error });
       });
       assert.ok(await page.getByText("write a new post").isVisible());
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("staff change their password in settings: the form asks for the 2FA code, then takes it", async () => {
+    const staff = await lab.seedUser({ username: "browser_2fa", role: "admin" });
+    const totp = await lab.enrolTotp(staff.client, staff.password);
+    const context = await browser.newContext({ ignoreHTTPSErrors: true });
+    await serveVendorFiles(context);
+    await context.addCookies([...staff.client.cookies].map(([name, value]) => ({
+      name, value, url: "https://wempos-forum.com/", secure: true, httpOnly: true,
+    })));
+    const page = await context.newPage();
+    try {
+      const version = await (await page.goto("https://wempos-forum.com/api/version"))?.json().catch(() => null);
+      assert.equal(version?.version, "lab", "not served by the lab; refusing to continue");
+      await page.goto("https://wempos-forum.com/?settings=security");
+      const form = page.locator('form[data-form="password"]');
+      await form.locator('input[name="currentPassword"]').fill(staff.password, { timeout: 15_000 }).catch(async (error) => {
+        const text = (await page.locator("body").innerText().catch(() => "")).slice(0, 600);
+        throw new Error(`no password form at ${page.url()}: ${text}`, { cause: error });
+      });
+      await form.locator('input[name="newPassword"]').fill("a-new-lab-password-5678");
+      assert.equal(await form.locator('input[name="totpCode"]').count(), 0, "no code field before the forum asks");
+      await form.locator("button[type=submit]").click();
+      const code = form.locator('input[name="totpCode"]');
+      await code.waitFor({ timeout: 15_000 });
+      if (process.env.LAB_SHOTS) await form.screenshot({ path: `${process.env.LAB_SHOTS}/staff-code.png` });
+      await code.fill(await totp.next());
+      const saved = page.waitForResponse((res) => res.url().endsWith("/api/me/password"));
+      await form.locator("button[type=submit]").click();
+      assert.equal((await saved).status(), 200);
+      const fresh = await lab.forumGuest();
+      const old = await fresh.post("/api/auth/login", { username: staff.username, password: staff.password });
+      assert.equal(old.status, 401, "the old password is gone");
     } finally {
       await context.close();
     }

@@ -37,6 +37,7 @@ import {
   setMessage,
 } from "../dom.ts";
 import { addText, createInput } from "../forms.ts";
+import { sendWithStaffCode } from "../staff-code.ts";
 import { state } from "../state.ts";
 import { UPLOAD_AVATAR_TARGET_MAX_MB, prepareImageUpload } from "../upload-prep.ts";
 import { formatBanCountdown } from "../banned.ts";
@@ -543,11 +544,11 @@ async function submitAvatarForm(values: FormData): Promise<void> {
   setMessage(t("profile.pictureUpdated"));
 }
 
-async function submitPasswordForm(text: FieldText): Promise<void> {
-  await api("/api/me/password", {
+async function submitPasswordForm(form: HTMLFormElement, text: FieldText): Promise<void> {
+  await sendWithStaffCode(form, (code) => api("/api/me/password", {
     method: "PATCH",
-    body: { currentPassword: text("currentPassword"), newPassword: text("newPassword") },
-  });
+    body: { currentPassword: text("currentPassword"), newPassword: text("newPassword"), ...code },
+  }));
   await state.renderRoute?.({ name: "home" });
   setMessage(t("profile.passwordChanged"));
 }
@@ -636,7 +637,7 @@ function appendProfileSocials(profile: Profile, isOwnProfile: boolean): void {
 export const FORM_HANDLERS = {
   "profile-editor": (form: HTMLFormElement, text: FieldText) => submitProfileEditorForm(form, text),
   avatar: (form: HTMLFormElement, text: FieldText, values: FormData) => submitAvatarForm(values),
-  password: (form: HTMLFormElement, text: FieldText) => submitPasswordForm(text),
+  password: (form: HTMLFormElement, text: FieldText) => submitPasswordForm(form, text),
   // v5.38.0 F2: the custom status; "today" ends at the browser's midnight.
   "profile-status": async (form: HTMLFormElement, text: FieldText) => {
     await api("/api/me/status", {

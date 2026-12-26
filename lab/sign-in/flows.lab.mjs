@@ -20,7 +20,7 @@
 /* global process */
 
 // End-to-end sign-in flows across forum, accounts, blog and chat, in real
-// workerd. Run: node --test lab/sign-in/   (see README.md)
+// workerd. Run: node --test 'lab/sign-in/*.lab.mjs'   (see README.md)
 
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";

@@ -415,17 +415,27 @@ async function handleResetRoute(request: Request, env: Env) {
   if (!token) throw new HttpError(400, LINK_INVALID);
   if (!isValidPassword(body.password)) throw new HttpError(400, "password must be 12–128 characters long.");
   await assertPasswordPolicy(env, request, body.password);
-  const claimed = await db.prepare(
-    "DELETE FROM email_tokens WHERE token_hash = ? AND purpose = 'reset' AND expires_at > ? RETURNING user_id",
-  ).bind(await sha256Hex(token), nowSeconds()).first();
-  if (!claimed) throw new HttpError(400, LINK_INVALID);
-  const userId = Number(claimed.user_id);
-  // New password through the one writer: every session gone, any other
-  // reset link gone. Passkeys, 2FA and backup codes stay (see the header).
+  const link = [await sha256Hex(token), nowSeconds()] as const;
+  const owner = await db.prepare(
+    "SELECT user_id FROM email_tokens WHERE token_hash = ? AND purpose = 'reset' AND expires_at > ? LIMIT 1",
+  ).bind(...link).first();
+  if (!owner) throw new HttpError(400, LINK_INVALID);
+  const userId = Number(owner.user_id);
+  // A refused staff code leaves the link usable, so code guesses need their
+  // own cap, keyed by member and not by address.
+  await rateLimit(request, env, "totp", "user:" + userId);
+  // New password through the one writer: every session gone, every reset
+  // link gone. Passkeys, 2FA and backup codes stay (see the header). The link
+  // is spent in the same batch as the write, and the write only lands while
+  // the link is still there, so it works once.
   const { written } = await setPassword(env, {
     userId,
     password: body.password,
     secondProof: body.totpCode,
+    extraWhere: {
+      sql: "EXISTS (SELECT 1 FROM email_tokens WHERE token_hash = ? AND purpose = 'reset' AND expires_at > ? AND user_id = users.id)",
+      binds: link,
+    },
     alsoRun: [db.prepare("DELETE FROM email_tokens WHERE user_id = ? AND purpose = 'reset'").bind(userId)],
   });
   if (!written) throw new HttpError(400, LINK_INVALID);

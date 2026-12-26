@@ -31,6 +31,12 @@ const ROOT = new URL("..", import.meta.url).pathname;
 const SKIP_DIRS = new Set(["node_modules", ".git", "tests", "lab", "public", "docs", ".wrangler", "dist", "migrations", "migrations-search"]);
 const WRITER = "api/core/set-password.ts";
 const REHASH = "api/core/passwords.ts";
+// Imported members get an account nobody can sign in to: a fixed placeholder
+// that is no hash at all. The test below pins that it stays one.
+const IMPORT_PLACEHOLDERS = "api/import/writer.ts";
+// Fills a throwaway local database for cost measurements; never deployed.
+const LOCAL_SEED = "scripts/cost/seed-forum.ts";
+const ALLOWED = new Set([WRITER, REHASH, IMPORT_PLACEHOLDERS, LOCAL_SEED]);
 
 function sourceFiles(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -63,7 +69,14 @@ test("the scan sees the writer and the route modules", () => {
 
 test("no module but set-password.ts writes password_hash (passwords.ts may only rehash)", () => {
   const writers = files.filter((name) => writesPasswordHash(readFileSync(join(ROOT, name), "utf8")));
-  assert.deepEqual(writers.filter((name) => name !== WRITER && name !== REHASH), []);
+  assert.deepEqual(writers.filter((name) => !ALLOWED.has(name)), []);
+});
+
+test("the importer only ever writes the placeholder, never a password", () => {
+  const text = readFileSync(join(ROOT, IMPORT_PLACEHOLDERS), "utf8");
+  assert.equal(text.match(/password_hash/g)?.length, 1);
+  assert.match(text, /\.bind\(username, username\.toLowerCase\(\), PLACEHOLDER_SECRET, PLACEHOLDER_SECRET,/);
+  assert.doesNotMatch(text, /hashPassword/);
 });
 
 test("passwords.ts's only write is the same-password rehash, guarded on the old hash", () => {

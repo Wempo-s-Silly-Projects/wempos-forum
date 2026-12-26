@@ -154,6 +154,51 @@ test("staff second proof also guards the email reset and the direct writer", asy
   assert.equal((await signIn(env, "ownerreset", PASSWORD)).status, 200);
 });
 
+test("a staff reset with a missing or wrong code keeps the link; the right code spends it once", async () => {
+  const env = makeEnv();
+  const id = await seedUser(env.__sqlite, { username: "modreset", role: "moderator", password: PASSWORD });
+  const secret = await with2fa(env, id);
+  const token = "reset-token-for-tests-222222222222222222";
+  env.__sqlite.prepare("INSERT INTO email_tokens (token_hash, user_id, purpose, created_at, expires_at) VALUES (?, ?, 'reset', ?, ?)")
+    .run(sha256(token), id, now(), now() + 3600);
+  const links = () => env.__sqlite.prepare("SELECT COUNT(*) AS n FROM email_tokens WHERE user_id = ?").get(id)?.n;
+  const reset = (extra: Record<string, unknown>) => call(env, "/api/auth/password/reset", {
+    method: "POST", session: forgeSession(env.__sqlite, null), body: { token, password: NEW_PASSWORD, ...extra },
+  });
+  for (const extra of [{}, { totpCode: "000000" }]) {
+    const refused = await reset(extra);
+    assert.equal(refused.status, 403);
+    assert.equal((await refused.json<{ code: string }>()).code, "staff_password_code");
+    assert.equal(links(), 1, "the link is still good");
+    assert.equal(epoch(env, id), 0);
+  }
+  const ok = await reset({ totpCode: await totpAt(secret, now()) });
+  assert.equal(ok.status, 200, await ok.clone().text());
+  assert.equal(links(), 0);
+  assert.equal(epoch(env, id), 1);
+  assert.equal((await reset({ totpCode: await totpAt(secret, now() + 30) })).status, 400, "the link is spent");
+  assert.equal(epoch(env, id), 1);
+});
+
+test("staff reset codes ride the per-member code limit, whatever the address", async () => {
+  const keys: string[] = [];
+  const env = makeEnv({ TOTP_RATE_LIMITER: { limit: async ({ key }: { key: string }) => { keys.push(key); return { success: false }; } } });
+  const id = await seedUser(env.__sqlite, { username: "limited", role: "moderator", password: PASSWORD });
+  await with2fa(env, id);
+  const token = "reset-token-for-tests-333333333333333333";
+  env.__sqlite.prepare("INSERT INTO email_tokens (token_hash, user_id, purpose, created_at, expires_at) VALUES (?, ?, 'reset', ?, ?)")
+    .run(sha256(token), id, now(), now() + 3600);
+  for (const address of ["198.51.100.1", "203.0.113.9"]) {
+    const response = await call(env, "/api/auth/password/reset", {
+      method: "POST", session: forgeSession(env.__sqlite, null), headers: { "CF-Connecting-IP": address },
+      body: { token, password: NEW_PASSWORD, totpCode: "123456" },
+    });
+    assert.equal(response.status, 429);
+  }
+  assert.equal(keys.length, 2);
+  assert.equal(keys[0], keys[1], "one bucket per member, not per address");
+});
+
 test("members need no second proof; first-time setup creates the owner without one", async () => {
   const env = makeEnv();
   const id = await seedUser(env.__sqlite, { username: "plainmember", password: PASSWORD });
