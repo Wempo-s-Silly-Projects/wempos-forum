@@ -142,7 +142,7 @@ export async function restore(argv: readonly string[]): Promise<Snapshot> {
     const d1Sql = flag(args, "d1-sql");
     if (d1Sql) {
       const made = writeRemoteSql(forumPath, resolve(d1Sql));
-      say("  wrote " + d1Sql + ": " + made.statements + " statements, " + made.split + " big rows split (load it by hand, RUNBOOK step 7)");
+      say("  wrote " + d1Sql + ": " + made.statements + " statements, " + made.split + " big rows split (load it by hand, RUNBOOK step 9)");
     }
     say("3/5 applying newer migrations locally ...");
     wrangler(["d1", "migrations", "apply", FORUM_DB_NAME, "--local", "--persist-to", persist]);

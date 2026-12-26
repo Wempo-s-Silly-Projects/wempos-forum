@@ -25,7 +25,7 @@
 //   --dev-vars              write them into this checkout's .dev.vars, so the
 //                           local copy accepts real members' passwords
 //   --wrangler [--env beta] send each one to `wrangler secret put` on stdin,
-//                           for a redeploy (RUNBOOK step 8). Production needs
+//                           for a redeploy (RUNBOOK step 9). Production needs
 //                           Wempo's OK, or the hand-over trigger in SECRETS.md.
 //   --names                 list the names inside (never the values)
 //   --show-notes            print the account recovery notes (for a human)
