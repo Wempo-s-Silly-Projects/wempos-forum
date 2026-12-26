@@ -24,7 +24,7 @@
 // only ever hand back an https:// URL or their fallback.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { isValidUsername } from "../api/core/shapers.ts";
 import { routeForPath } from "#client/router.js";
 import {
@@ -88,16 +88,16 @@ function assertHttpsOrFallback(value: unknown, fallback: string) {
   assert.equal(parsed.password, "");
 }
 
-test("fuzz isValidUsername: any value → boolean, true only for the documented shape", () => {
-  fc.assert(fc.property(fc.oneof(fc.anything(), fc.string(), fc.string({ unit: "binary" })), (value) => {
+test("fuzz isValidUsername: any value → boolean, true only for the documented shape", async () => {
+  await fc.assert(fc.property(fc.oneof(fc.anything(), fc.string(), fc.string({ unit: "binary" })), (value) => {
     const valid = isValidUsername(value);
     assert.equal(typeof valid, "boolean");
     if (valid) assert.ok(typeof value === "string" && USERNAME_PATTERN.test(value));
   }), FUZZ);
 });
 
-test("fuzz routeForPath: any path/search → a known route object, never a throw", () => {
-  fc.assert(fc.property(pathish, searchish, (pathname, search) => {
+test("fuzz routeForPath: any path/search → a known route object, never a throw", async () => {
+  await fc.assert(fc.property(pathish, searchish, (pathname, search) => {
     const route = routeForPath(pathname, search);
     assert.equal(typeof route, "object");
     assert.ok(ROUTE_NAMES.has(route.name), JSON.stringify(route));
@@ -107,8 +107,8 @@ test("fuzz routeForPath: any path/search → a known route object, never a throw
   }), FUZZ);
 });
 
-test("fuzz normalizeTotpAlgorithm: only the exact string SHA256 opts in, all else is SHA1", () => {
-  fc.assert(fc.property(fc.oneof(fc.anything(), fc.constantFrom("sha256", "SHA-256", " SHA256", "SHA512")), (value) => {
+test("fuzz normalizeTotpAlgorithm: only the exact string SHA256 opts in, all else is SHA1", async () => {
+  await fc.assert(fc.property(fc.oneof(fc.anything(), fc.constantFrom("sha256", "SHA-256", " SHA256", "SHA512")), (value) => {
     const algorithm = normalizeTotpAlgorithm(value);
     assert.equal(algorithm, value === "SHA256" ? "SHA256" : "SHA1");
   }), FUZZ);
@@ -147,13 +147,13 @@ test("fuzz verifyTotpCode: the current code always verifies for any secret and a
   ), { ...FUZZ, numRuns: 60 });
 });
 
-test("fuzz httpsUrlOrEmpty: any value → '' or a credential-free https:// URL", () => {
-  fc.assert(fc.property(fc.oneof(fc.anything(), urlish), (value) => {
+test("fuzz httpsUrlOrEmpty: any value → '' or a credential-free https:// URL", async () => {
+  await fc.assert(fc.property(fc.oneof(fc.anything(), urlish), (value) => {
     assertHttpsOrFallback(httpsUrlOrEmpty(value), "");
   }), FUZZ);
 });
 
-test("fuzz sourceUrl: any env → '' or a credential-free https:// URL", () => {
+test("fuzz sourceUrl: any env → '' or a credential-free https:// URL", async () => {
   const envish = fc.oneof(
     fc.anything(),
     fc.record({
@@ -161,20 +161,20 @@ test("fuzz sourceUrl: any env → '' or a credential-free https:// URL", () => {
       COMMIT_SHA: fc.oneof(fc.anything(), fc.string(), fc.stringMatching(/^[0-9a-fA-F]{5,42}$/)),
     }, { requiredKeys: [] }),
   );
-  fc.assert(fc.property(envish, (env) => {
+  await fc.assert(fc.property(envish, (env) => {
     // Fuzzing on purpose with values outside the declared env shape.
     assertHttpsOrFallback(sourceUrl(env as Parameters<typeof sourceUrl>[0]), "");
   }), FUZZ);
 });
 
-test("fuzz safeSourceUrl: any value → the fallback or a credential-free https:// URL", () => {
-  fc.assert(fc.property(fc.oneof(fc.anything(), urlish), (value) => {
+test("fuzz safeSourceUrl: any value → the fallback or a credential-free https:// URL", async () => {
+  await fc.assert(fc.property(fc.oneof(fc.anything(), urlish), (value) => {
     assertHttpsOrFallback(safeSourceUrl(value), DEFAULT_SOURCE_URL);
   }), FUZZ);
 });
 
-test("fuzz maskedExcerpt: bounded length, no split surrogate, a prefix of the masked text", () => {
-  fc.assert(fc.property(
+test("fuzz maskedExcerpt: bounded length, no split surrogate, a prefix of the masked text", async () => {
+  await fc.assert(fc.property(
     fc.oneof(fc.string({ maxLength: 400 }), fc.string({ unit: "binary", maxLength: 400 }),
       fc.string({ unit: fc.constantFrom("|", "a", " ", "\n", "`", "\uD83D", "\uDE00", "*"), maxLength: 400 })),
     fc.integer({ min: 1, max: 500 }),
@@ -197,10 +197,10 @@ test("fuzz maskedExcerpt: bounded length, no split surrogate, a prefix of the ma
   ), FUZZ);
 });
 
-test("fuzz maskedExcerpt: a ||spoiler|| between plain words never leaks a secret character", () => {
+test("fuzz maskedExcerpt: a ||spoiler|| between plain words never leaks a secret character", async () => {
   const plain = fc.string({ unit: fc.constantFrom("a", "b", " ", "1", ".", "\n"), maxLength: 80 });
   const secret = fc.string({ unit: fc.integer({ min: 0x4e00, max: 0x9dff }).map((code) => String.fromCharCode(code)), minLength: 1, maxLength: 40 });
-  fc.assert(fc.property(plain, secret, plain, fc.integer({ min: 1, max: 200 }), (before, hidden, after, max) => {
+  await fc.assert(fc.property(plain, secret, plain, fc.integer({ min: 1, max: 200 }), (before, hidden, after, max) => {
     const excerpt = maskedExcerpt(before + " ||" + hidden + "|| " + after, max);
     for (const ch of hidden) assert.ok(!excerpt.includes(ch), "leaked " + ch);
   }), FUZZ);
