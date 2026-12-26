@@ -386,8 +386,11 @@ async function goLive(run: Run, versions: Versions, baseline: ErrorRate | null):
 }
 
 // A site that is already broken can fail the very release that repairs it.
-async function blameTheLiveSite(run: Run): Promise<void> {
-  const failed = (await test(run, null, "light")).filter(({ name, ok }) => !ok && name !== run.options.versionCheck);
+// Pages carry the stamp of their own build, so the live ones are held to theirs.
+async function blameTheLiveSite(run: Run, stable: VersionInfo): Promise<void> {
+  const target = { ...targetFor(run, null, "light"), commit: stable.vars[STAMP_VAR] ?? "" };
+  const results = await orInterrupted(run, run.deps.smoke(target));
+  const failed = results.filter(({ name, ok }) => !ok && name !== run.options.versionCheck);
   if (failed.length === 0) return;
   warnOnce(run, "live", `the version that is live now fails too: ${failed.map(({ name }) => name).join(", ")}. If this release is the repair, docs/release-train.md has Release-Direct`);
 }
@@ -409,7 +412,7 @@ async function ride(run: Run): Promise<void> {
   try {
     await fullSmoke(run, versions.probe, "smoke at 0%");
   } catch (error) {
-    if (!run.deps.signal?.aborted) await blameTheLiveSite(run);
+    if (!run.deps.signal?.aborted) await blameTheLiveSite(run, stable);
     throw error;
   }
   const baseline = await readErrors(run, stable.versionId, run.deps.now() - BASELINE_WINDOW_MS);

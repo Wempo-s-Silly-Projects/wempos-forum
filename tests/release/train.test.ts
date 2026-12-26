@@ -355,6 +355,20 @@ test("a live site that is broken already is named, and still nothing is skipped"
   assert.match(report.warnings.join(), /live now fails too: thread view.*Release-Direct/);
 });
 
+test("the live site is held to its own stamp, not the new one", async () => {
+  const seen: string[] = [];
+  const report = await ship(new World(), {
+    smoke: async ({ headers, commit }) => {
+      if (headers["x-version"]) return [bad];
+      seen.push(commit);
+      return [{ ...ok, ok: commit === "0000000" }];
+    },
+  });
+  assert.equal(report.outcome, "stopped");
+  assert.deepEqual(seen, ["0000000"]);
+  assert.deepEqual(report.warnings.filter((text) => /live now fails/.test(text)), []);
+});
+
 test("crons that weren't updated are part of the answer", async () => {
   const world = new World();
   world.applyTriggers = async () => { throw new Error("no"); };

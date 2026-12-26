@@ -228,11 +228,12 @@ async function releaseDirect(site: Site, root: string, cloudflare: CloudflareOpt
   const target = { app, origin, headers: {}, commit, migrations };
   print(`direct release: ${why}`);
   const platform = cloudflarePlatform(cloudflare);
-  if (!(await platform.blockedBy()) && !(await liveIsBroken(smoke, { ...target, depth: "light" }))) {
-    throw new Error("the live site is fine and this build can go through the train; take Release-Direct out of the commit");
-  }
   const [live] = await platform.live();
   const liveCommit = live ? (await platform.version(live.versionId)).vars["COMMIT_SHA"] ?? "" : "";
+  // Its pages carry its own stamp, not the one of this build.
+  if (!(await platform.blockedBy()) && !(await liveIsBroken(smoke, { ...target, commit: liveCommit, depth: "light" }))) {
+    throw new Error("the live site is fine and this build can go through the train; take Release-Direct out of the commit");
+  }
   const gate = await gateFor(site, root)({ app, root, commit, liveCommit });
   printChecks(gate);
   if (!isGreen(gate)) {
