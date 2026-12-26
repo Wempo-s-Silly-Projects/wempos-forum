@@ -21,6 +21,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { applyWordFilter, containsFilteredWord, isPatternTooSlow, normalizeUsernameForFilter, splitFilterEntries } from "../api/filter.js";
+import { BUILTIN_FILTER_WORDS } from "../api/filterstore.js";
+import { compileRegexEntry, lazyPattern, patternsFor, requiredText } from "../api/core/filter-patterns.js";
 
 test("exact pass masks whole words only, keeping length", () => {
   assert.equal(applyWordFilter("ill but not chill, my_ill", "ill"), "### but not chill, my_###");
@@ -62,4 +64,27 @@ test("the slow-pattern check can't be hung itself", () => {
   isPatternTooSlow("[^" + "\\a".repeat(2000));
   isPatternTooSlow("[" + "\\a".repeat(2000));
   assert.ok(performance.now() - started < 200);
+});
+
+test("every built-in entry is a pattern the filter can build", () => {
+  const patterns = splitFilterEntries(BUILTIN_FILTER_WORDS).filter((entry) => entry.startsWith("/"));
+  assert.ok(patterns.length > 500);
+  assert.deepEqual(patterns.filter((entry) => !compileRegexEntry(entry)), []);
+});
+
+test("an ordinary text only builds the patterns it could match", () => {
+  const built = [];
+  const patterns = splitFilterEntries(BUILTIN_FILTER_WORDS).filter((entry) => entry.startsWith("/"))
+    .map((entry) => lazyPattern(entry.slice(1, entry.lastIndexOf("/")), () => built.push(entry)));
+  patternsFor("hello everyone, today i made a new map and it is really cool", patterns);
+  assert.ok(built.length < patterns.length / 20, `${built.length} of ${patterns.length}`);
+});
+
+test("the text a pattern needs is only ever text every match has", () => {
+  const needs = {
+    "colou?r": "colo", "k+?lm": "lm", "(?:one|two) three": " three", "x|yy": "", "\\u0041bcd": "", "ab{2}cde": "cde",
+    "[^a]bcz": "bcz", "\u{1F600}?hi": "hi", "qu\\*x": "qu*x", "\\bend\\d+": "end", "a{3": "", "(?<![\\p{L}])fuk+er(?![\\p{L}])": "fuk", "\\p{L}abc": "",
+  };
+  for (const [pattern, text] of Object.entries(needs)) assert.equal(requiredText(pattern), text, pattern);
+  assert.equal(applyWordFilter("a \u017Fhout and a STRA\u1E9EE", "/shout/u\n/stra\u00DFe/u"), "a ##### and a ######");
 });

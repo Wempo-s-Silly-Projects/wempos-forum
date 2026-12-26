@@ -127,26 +127,28 @@ export async function verifyPassword(password, salt, expectedHash, pepper, versi
 
 /**
  * Re-hashes a verified password at the current version. Guarded on the old
- * salt and hash, so a password change racing this write always wins.
+ * salt and hash, so a password change racing this write always wins. Returns
+ * the hash that is stored now, or null when the change won.
  */
 export async function rehashPasswordRow(db, row, password, pepper) {
   const next = await hashPassword(password, pepper);
   const result = await db.prepare(
     "UPDATE users SET password_salt = ?, password_hash = ?, password_version = ? WHERE id = ? AND password_salt = ? AND password_hash = ?",
   ).bind(next.salt, next.hash, next.version, Number(row.id), row.password_salt, row.password_hash).run();
-  return wroteRow(result);
+  return wroteRow(result) ? next.hash : null;
 }
 
 /**
  * Call ONLY after verifyPassword said yes for this exact row. Never throws:
- * a failed upgrade must not block the sign-in; the next one retries.
+ * a failed upgrade must not block the sign-in; the next one retries. Returns
+ * the stored hash this password goes with.
  */
 export async function upgradeStalePasswordHash(db, row, password, pepper) {
-  if (!passwordNeedsRehash(row.password_version)) return false;
+  if (!passwordNeedsRehash(row.password_version)) return row.password_hash;
   try {
-    return await rehashPasswordRow(db, row, password, pepper);
+    return (await rehashPasswordRow(db, row, password, pepper)) ?? row.password_hash;
   } catch (error) {
     console.error("password hash upgrade failed", error instanceof Error ? error.message : String(error));
-    return false;
+    return row.password_hash;
   }
 }

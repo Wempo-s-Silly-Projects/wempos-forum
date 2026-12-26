@@ -84,6 +84,7 @@ async function setPassword(request, env, body) {
     db(env).prepare(`DELETE FROM sessions WHERE user_id = ${theirs}`).bind(key),
     db(env).prepare(`DELETE FROM passkeys WHERE user_id = ${theirs}`).bind(key),
     db(env).prepare(`DELETE FROM email_tokens WHERE user_id = ${theirs}`).bind(key),
+    db(env).prepare(`DELETE FROM totp_challenges WHERE user_id = ${theirs}`).bind(key),
     db(env).prepare(`DELETE FROM ownership_offers WHERE from_id = ${theirs}`).bind(key),
   ]);
   if (!wroteRow(changed)) throw new HttpError(404, "no such user.");
