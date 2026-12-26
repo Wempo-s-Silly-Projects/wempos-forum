@@ -32,7 +32,7 @@ const LEAST_CONTRAST = 4.5;
 const STEP = 0.02;
 const MAX_STEPS = 50;
 // An accent is text on the paper of both themes (--paper in styles.css); a banner has white text on it.
-export const PAPER = Object.freeze({ light: "#fffaf0", dark: "#1d2836" });
+const PAPER = Object.freeze({ light: "#fffaf0", dark: "#1d2836" });
 const WHITE = "#ffffff";
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 const FIELD = "profile2-colour-field";
