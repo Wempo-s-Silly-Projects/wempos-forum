@@ -86,12 +86,23 @@ function mixedUp(config: Table): readonly string[] {
   });
 }
 
+// One page of the forum loads about 150 scripts. Sent through the Worker they
+// eat the free plan's 100,000 requests a day: that and a crawler took the site
+// down on 2026-12-16. Wempo Accounts has only a handful of files.
+function scriptsThroughWorker(config: Table): readonly string[] {
+  if (config.name !== "wempos-forum") return [];
+  const first = isTable(config.assets) ? config.assets.run_worker_first : undefined;
+  const all = first === true || (Array.isArray(first) && first.includes("/*") && !first.includes("!/js/*"));
+  return all ? ["run_worker_first sends every script through the Worker; keep \"!/js/*\" in it"] : [];
+}
+
 export function settingsProblems(config: Table): readonly string[] {
   const vars = isTable(config.vars) ? config.vars : {};
   const version = vars.VERSION;
   return [
     ...(typeof version === "string" && version.trim() ? [] : ["top-level VERSION is empty"]),
     ...(vars.MAINTENANCE_MODE === undefined ? [] : ["MAINTENANCE_MODE is set; the site would ship closed"]),
+    ...scriptsThroughWorker(config),
     ...mixedUp(config),
   ];
 }

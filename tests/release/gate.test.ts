@@ -113,6 +113,8 @@ const CONFIG_CASES: readonly (readonly [string, string, string, string, RegExp])
   ["another database", '"prod-id"', '"new-id"', "same worker", /top-level d1/],
   ["an empty version", 'VERSION = "6.0 Alpha 3"\n\n[[d1', 'VERSION = " "\n\n[[d1', "release settings", /VERSION is empty/],
   ["maintenance mode", "[vars]\n", '[vars]\nMAINTENANCE_MODE = "on"\n', "release settings", /MAINTENANCE_MODE/],
+  ["every script through the Worker", "[vars]\n", '[assets]\nrun_worker_first = true\n\n[vars]\n', "release settings", /run_worker_first/],
+  ["a route list without the scripts", "[vars]\n", '[assets]\nrun_worker_first = ["/*", "!/fonts/*"]\n\n[vars]\n', "release settings", /run_worker_first/],
   ["maintenance mode set to off", "[vars]\n", '[vars]\nMAINTENANCE_MODE = "off"\n', "release settings", /MAINTENANCE_MODE/],
 ];
 for (const [what, from, to, name, detail] of CONFIG_CASES) {

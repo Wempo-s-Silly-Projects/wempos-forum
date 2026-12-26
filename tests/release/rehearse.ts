@@ -112,22 +112,15 @@ function summary(seen: VisitorReport, candidate: string | null, liveAtEnd: reado
   };
 }
 
-async function rehearse(): Promise<object> {
-  const oldRoot = checkout(values.old, "old");
-  const newRoot = checkout(values.new, "new");
-  const commit = execFileSync("git", ["-C", newRoot, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-  await using cloud = await startLocalCloud({
-    source: oldRoot, captcha: values.captcha, propagationMs: Number(values.spread),
-    // What production can see of its own errors: only the uncaught ones.
-    errorsAre: "exceptions",
-  });
+async function rehearse(cloud: LocalCloud, root: string): Promise<object> {
+  const commit = execFileSync("git", ["-C", root, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
   const { threads } = await cloud.seed();
-  if (values.migrate === "all") await cloud.applyMigrations(newRoot);
+  if (values.migrate === "all") await cloud.applyMigrations(root);
   const secrets = Object.fromEntries(values["remove-secret"].map((name) => [name, null]));
   const vars = Object.fromEntries(values.var.map(splitVar));
   if (Object.keys({ ...secrets, ...vars }).length) await cloud.changeSettings({ secrets, vars });
-  cloud.setSource(newRoot);
-  const release: Release = { cloud, root: newRoot, commit, stamp: values.stamp ?? commit.slice(0, 8) };
+  cloud.setSource(root);
+  const release: Release = { cloud, root, commit, stamp: values.stamp ?? commit.slice(0, 8) };
   const crowd = cloud.crowd({ paths: ["/", `/api/posts/${threads[0]}`, "/api/posts", `/posts/${threads[0]}`], everyMs: VISIT_EVERY_MS });
   const started = Date.now();
   const report = values.way === "direct" ? null : await byTrain(release);
@@ -141,4 +134,15 @@ async function rehearse(): Promise<object> {
   };
 }
 
-process.stdout.write(`${JSON.stringify(await rehearse())}\n`);
+const oldRoot = checkout(values.old, "old");
+const newRoot = checkout(values.new, "new");
+const cloud = await startLocalCloud({
+  source: oldRoot, captcha: values.captcha, propagationMs: Number(values.spread),
+  // What production can see of its own errors: only the uncaught ones.
+  errorsAre: "exceptions",
+});
+try {
+  process.stdout.write(`${JSON.stringify(await rehearse(cloud, newRoot))}\n`);
+} finally {
+  await cloud.stop();
+}
