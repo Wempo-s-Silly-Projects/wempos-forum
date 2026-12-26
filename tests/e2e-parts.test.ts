@@ -23,6 +23,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { judgeCoverage } from "./e2e/judge-coverage.ts";
 import { partOf } from "./e2e/parts.ts";
+import { e2eConfigText } from "./e2e/server.ts";
 
 const workflow = readFileSync(new URL("../.github/workflows/browser-check.yml", import.meta.url), "utf8");
 const specs = readdirSync(new URL("./e2e/", import.meta.url)).filter((name) => name.endsWith(".e2e.ts")).sort();
@@ -65,4 +66,14 @@ test("an action no part tried fails the check unless its reason is written down"
   assert.deepEqual(verdict.lines, ["touched write: 2 of 4", "touched form: 1 of 1"]);
   assert.deepEqual(judgeCoverage(parts, { "write b": " ", "write c": "ok" }).unexplained, ["write b"], "an empty reason isn't one");
   assert.throws(() => judgeCoverage([], {}), /no part left/);
+});
+
+test("the check's forum has the live connection beta has, once, whatever wrangler.toml says", () => {
+  const toml = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
+  const topLevel = (text: string) => text.slice(0, text.search(/^\[env\./m));
+  const made = e2eConfigText(toml);
+  assert.equal([...topLevel(made).matchAll(/^name = "LIVE_HUB"$/gm)].length, 1);
+  assert.equal([...topLevel(made).matchAll(/^new_sqlite_classes = \["LiveHub"\]$/gm)].length, 1);
+  assert.equal(e2eConfigText(made), made, "a site that already has it is left alone");
+  assert.throws(() => e2eConfigText("name = \"x\"\n"), /no top-level v1 migration/);
 });

@@ -25,7 +25,8 @@
 // Secrets are random per run; the Anubis check is off (CAPTCHA=off) like in
 // `pnpm dev`, because a browser check can't solve a proof-of-work captcha
 // in a fixed time. Rate limits are raised so one machine can play many
-// members at once; everything else is the top-level (production) config.
+// members at once; everything else is the top-level (production) config
+// plus beta's live connection.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -51,10 +52,21 @@ export interface Forum {
   stop(): Promise<void>;
 }
 
-// wrangler.toml with every [ratelimits.simple] limit raised; same file
-// otherwise, written next to it so relative paths (main, assets) still work.
+// wrangler.toml with every [ratelimits.simple] limit raised, written next to
+// it so relative paths (main, assets) still work.
+// The live connection is on for beta only, and beta is what development ships
+// to, so the check's forum gets it as well. live.e2e.ts also cuts it, and then
+// the page polls like the live site does.
 export function e2eConfigText(toml: string): string {
-  return toml.replace(/^(\s*limit\s*=\s*)\d+/gm, `$1${E2E_RATE_LIMIT}`);
+  return withLiveHub(toml).replace(/^(\s*limit\s*=\s*)\d+/gm, `$1${E2E_RATE_LIMIT}`);
+}
+
+function withLiveHub(toml: string): string {
+  if (/^\[\[durable_objects\.bindings\]\]\nname = "LIVE_HUB"/m.test(toml)) return toml;
+  const first = /^\[\[migrations\]\]\ntag = "v1"\nnew_sqlite_classes = .*\n/m;
+  if (!first.test(toml)) throw new Error("wrangler.toml: no top-level v1 migration to put the live hub next to");
+  return toml.replace(first, (v1) => '[[durable_objects.bindings]]\nname = "LIVE_HUB"\nclass_name = "LiveHub"\n\n' +
+    v1 + '\n[[migrations]]\ntag = "v2"\nnew_sqlite_classes = ["LiveHub"]\n');
 }
 
 async function freePort(): Promise<number> {
