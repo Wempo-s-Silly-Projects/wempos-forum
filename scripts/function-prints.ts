@@ -26,7 +26,7 @@
 //   "#name"   a top-level function, or a constant that only holds plain data
 //             or a function: loading it does nothing by itself
 //   "x.0"     the first function body or branch inside scope x, and so on down.
-//             A branch is what an if or a case holds, or everything after an
+//             A branch is what an if, a case or a catch holds, or everything after an
 //             if that returns or throws: most of a handler comes after its
 //             "not my page" check
 // A scope's hash covers its own tokens. Scopes inside it show up as a
@@ -42,7 +42,7 @@
 import { createHash } from "node:crypto";
 import { stripTypeScriptTypes } from "node:module";
 import { parse } from "acorn";
-import type { AnyNode, Expression, ModuleDeclaration, Pattern, Program, Statement, Token } from "acorn";
+import type { AnyNode, CallExpression, Expression, ModuleDeclaration, Pattern, Program, Statement, Token } from "acorn";
 
 export interface Scope {
   id: string;
@@ -80,22 +80,50 @@ function everyNode(node: AnyNode, visit: (node: AnyNode) => void): void {
 const PLAIN_OPERATORS = new Set(["+", "-", "*", "/", "%", "**", "|", "&", "^", "<<", ">>", ">>>"]);
 const PLAIN_NAMES = new Set(["undefined", "NaN", "Infinity"]);
 
-// Whether working out this value can't do, notice or break anything. `known`
-// are the plain names declared above it.
-function isPlain(node: Expression, known: ReadonlySet<string>): boolean {
+// What the plain names declared so far hold, and every name the file declares
+// at the top or imports: one of those can stand in for a built-in.
+interface Names { plain: Map<string, Expression | null>; own: ReadonlySet<string> }
+
+function isText(node: Expression, known: Names): boolean {
+  if (node.type === "Literal") return typeof node.value === "string";
+  if (node.type === "TemplateLiteral") return isPlain(node, known);
+  if (node.type === "BinaryExpression") return node.operator === "+" && node.left.type !== "PrivateIdentifier" && isText(node.left, known) && isText(node.right, known);
+  const value = node.type === "Identifier" ? known.plain.get(node.name) : null;
+  return value ? isText(value, known) : false;
+}
+
+// "text".length, ["a", "b"].join(" ") and Object.freeze([...]): worked out
+// from what is written right there, without touching anything else.
+function isPlainCall(node: CallExpression, known: Names): boolean {
+  const { callee, arguments: [first, ...more] } = node;
+  if (callee.type !== "MemberExpression" || callee.computed || callee.property.type !== "Identifier" || !first || first.type === "SpreadElement" || more.length > 0) return false;
+  if (callee.property.name === "join") {
+    return callee.object.type === "ArrayExpression" && isText(first, known) &&
+      callee.object.elements.every((item) => item !== null && item.type !== "SpreadElement" && isText(item, known));
+  }
+  // Freezing a list by its name would change what the rest of the file sees.
+  return callee.property.name === "freeze" && callee.object.type === "Identifier" && callee.object.name === "Object" && !known.own.has("Object") &&
+    (first.type === "ArrayExpression" || first.type === "ObjectExpression" || (first.type === "NewExpression" && first.arguments.length > 0)) && isPlain(first, known);
+}
+
+// Whether working out this value can't do, notice or break anything.
+function isPlain(node: Expression, known: Names): boolean {
   const plain = (value: Expression): boolean => isPlain(value, known);
   switch (node.type) {
     case "Literal": return node.bigint === undefined || node.bigint === null;
     case "ArrowFunctionExpression": case "FunctionExpression": return true;
-    case "Identifier": return known.has(node.name) || PLAIN_NAMES.has(node.name);
-    case "TemplateLiteral": return node.expressions.every((part) => part.type === "Literal" && plain(part));
+    case "Identifier": return known.plain.has(node.name) || PLAIN_NAMES.has(node.name);
+    case "TemplateLiteral": return node.expressions.every((part) => (part.type === "Literal" && plain(part)) || isText(part, known));
     case "UnaryExpression": return ["-", "+", "!"].includes(node.operator) && node.argument.type === "Literal" && plain(node.argument);
     case "BinaryExpression": return PLAIN_OPERATORS.has(node.operator) && node.left.type !== "PrivateIdentifier" && plain(node.left) && plain(node.right);
     case "ArrayExpression": return node.elements.every((item) => item !== null && item.type !== "SpreadElement" && plain(item));
     case "ObjectExpression": return node.properties.every((item) => item.type === "Property" && !item.computed && plain(item.value));
+    case "MemberExpression":
+      return !node.computed && node.property.type === "Identifier" && node.property.name === "length" && node.object.type !== "Super" && isText(node.object, known);
+    case "CallExpression": return isPlainCall(node, known);
     case "NewExpression": {
       const [list, ...more] = node.arguments;
-      if (node.callee.type !== "Identifier" || more.length > 0) return false;
+      if (node.callee.type !== "Identifier" || known.own.has(node.callee.name) || more.length > 0) return false;
       if (list === undefined) return ["Set", "Map"].includes(node.callee.name);
       if (list.type !== "ArrayExpression" || !plain(list)) return false;
       return node.callee.name === "Set" || (node.callee.name === "Map" && list.elements.every((item) => item?.type === "ArrayExpression"));
@@ -105,13 +133,13 @@ function isPlain(node: Expression, known: ReadonlySet<string>): boolean {
 }
 
 // The name a top-level statement declares, when loading it does nothing else.
-function plainName(statement: TopLevel, known: ReadonlySet<string>): { name: string; data: boolean } | null {
+function plainName(statement: TopLevel, known: Names): { name: string; value: Expression | null } | null {
   const node = statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
-  if (node?.type === "FunctionDeclaration") return { name: node.id.name, data: false };
+  if (node?.type === "FunctionDeclaration") return { name: node.id.name, value: null };
   if (node?.type !== "VariableDeclaration" || node.kind !== "const" || node.declarations.length !== 1) return null;
   const [{ id, init } = { id: undefined, init: undefined }] = node.declarations;
   if (id?.type !== "Identifier" || !init || !isPlain(init, known)) return null;
-  return { name: id.name, data: init.type !== "ArrowFunctionExpression" && init.type !== "FunctionExpression" };
+  return { name: id.name, value: init.type === "ArrowFunctionExpression" || init.type === "FunctionExpression" ? null : init };
 }
 
 const nameOf = (node: { type: string }): string => String(Reflect.get(node, "name") ?? Reflect.get(node, "value"));
@@ -126,6 +154,39 @@ function exportedNames(statement: TopLevel): string[] {
   return declaration.type === "VariableDeclaration" ? declaration.declarations.map(({ id }) => declared(id)) : [declaration.id.name];
 }
 
+// The properties code takes from the variable a whole module sits in; null
+// when it does anything else with it, like passing it on.
+function propertiesOf(program: Program, name: string): string[] | null {
+  let mentions = 0;
+  const taken: string[] = [];
+  everyNode(program, (node) => {
+    if (node.type === "Identifier" && node.name === name) mentions += 1;
+    if (node.type === "MemberExpression" && !node.computed && node.object.type === "Identifier" && node.object.name === name) taken.push(nameOf(node.property));
+  });
+  return mentions === taken.length + 1 ? taken : null; // one mention declares it
+}
+
+// Which exports `await import("...")` is asked for: `const { a } = await ...`,
+// `(await ...).a` or `const m = await ...` with only m.a after it.
+function awaitedNames(program: Program): Map<AnyNode, string[]> {
+  const found = new Map<AnyNode, string[]>();
+  const note = (value: AnyNode | null | undefined, names: string[] | null): void => {
+    if (names && value?.type === "AwaitExpression" && value.argument.type === "ImportExpression") found.set(value.argument, names);
+  };
+  everyNode(program, (node) => {
+    if (node.type === "MemberExpression" && !node.computed) note(node.object, [nameOf(node.property)]);
+    if (node.type !== "VariableDeclarator") return;
+    if (node.id.type === "Identifier" && node.init?.type === "AwaitExpression") note(node.init, propertiesOf(program, node.id.name));
+    if (node.id.type !== "ObjectPattern") return;
+    const keys = node.id.properties.map((item) => (item.type === "Property" && !item.computed ? nameOf(item.key) : null));
+    note(node.init, keys.every((key) => key !== null) ? keys : null);
+  });
+  return found;
+}
+
+// Code handed over as text can import anything without it showing here.
+const CODE_AS_TEXT = new Set(["-e", "--eval", "-p", "--print", "-pe"]);
+
 function readImports(program: Program): Pick<Module, "imports" | "names" | "whole"> {
   const imports: string[] = [];
   const names: ImportedName[] = [];
@@ -136,7 +197,9 @@ function readImports(program: Program): Pick<Module, "imports" | "names" | "whol
       imports.push(from);
       for (const item of node.specifiers) {
         const name = item.type === "ImportSpecifier" ? nameOf(item.imported) : item.type === "ImportDefaultSpecifier" ? "default" : "*";
-        if (name === "*") whole.add(from);
+        const taken = name === "*" ? propertiesOf(program, item.local.name) : [];
+        if (taken === null) whole.add(from);
+        else names.push(...taken.map((property) => ({ from, name: property, local: "" })));
         names.push({ from, name, local: item.local.name });
       }
     } else if ((node.type === "ExportNamedDeclaration" || node.type === "ExportAllDeclaration") && node.source) {
@@ -146,8 +209,16 @@ function readImports(program: Program): Pick<Module, "imports" | "names" | "whol
       else for (const { local } of node.specifiers) names.push({ from, name: nameOf(local), local: "" });
     }
   }
+  const awaited = awaitedNames(program);
   everyNode(program, (node) => {
-    if (node.type === "ImportExpression") whole.add(node.source.type === "Literal" ? String(node.source.value) : "*");
+    if (node.type === "ImportExpression") {
+      const from = node.source.type === "Literal" ? String(node.source.value) : "*";
+      const taken = from === "*" ? undefined : awaited.get(node);
+      if (taken) names.push(...taken.map((name) => ({ from, name, local: "" })));
+      else whole.add(from);
+    }
+    if (node.type === "Literal" && typeof node.value === "string" && (CODE_AS_TEXT.has(node.value) || node.value.startsWith("--input-type"))) whole.add("*");
+    if (node.type === "Property" && nameOf(node.key) === "eval") whole.add("*");
     if (node.type === "Identifier" && (node.name === "require" || node.name === "createRequire")) whole.add("*");
   });
   return { imports, names, whole: [...whole] };
@@ -161,7 +232,8 @@ function cut(code: string, tokens: readonly Token[], pieces: readonly Piece[], k
   const open = [top];
   let next = 0;
   let last = 0;
-  for (const token of tokens) {
+  const brackets: string[] = [];
+  for (const [index, token] of tokens.entries()) {
     while ((open.at(-1)?.end ?? Infinity) <= token.start) open.pop();
     for (let piece = pieces[next]; piece && piece.start <= token.start; piece = pieces[++next]) {
       const parent = open.at(-1) ?? top;
@@ -177,8 +249,14 @@ function cut(code: string, tokens: readonly Token[], pieces: readonly Piece[], k
     const scope = open.at(-1) ?? top;
     const text = code.slice(token.start, token.end);
     if (text === "" && token.start === code.length) break; // the end-of-file mark
-    // A line break can end a statement, so it counts; how many doesn't.
-    scope.hash.update(`\0${last === 0 || code.slice(last, token.start).includes("\n") ? "\n" : " "}${text}`);
+    // A line break can end a statement, so it counts; how many doesn't. Inside
+    // round and square brackets it can't, and neither does a last comma there.
+    const inside = brackets.at(-1) === "(" || brackets.at(-1) === "[";
+    const breaks = !inside && (last === 0 || code.slice(last, token.start).includes("\n"));
+    const { label } = token.type;
+    if ([")", "]", "}"].includes(label)) brackets.pop();
+    if (["(", "[", "{", "${"].includes(label)) brackets.push(label);
+    if (label !== "," || tokens[index + 1]?.type.label !== ")") scope.hash.update(`\0${breaks ? "\n" : " "}${text}`);
     if (known.has(text)) scope.words.add(text);
     last = token.end;
   }
@@ -228,6 +306,7 @@ function findBranches(program: Program, tokens: readonly Token[], code: string):
     if (node.type === "IfStatement") {
       for (const branch of [node.consequent, node.alternate]) if (branch?.type === "BlockStatement") add(branch.body, "branch", inside, false);
     }
+    if (node.type === "CatchClause") add(node.body.body, "catch", inside, false);
     if (node.type === "SwitchCase") add(node.consequent, "case", inside, true);
     if (node.type === "BlockStatement") {
       node.body.forEach((statement, index) => {
@@ -240,6 +319,13 @@ function findBranches(program: Program, tokens: readonly Token[], code: string):
   return pieces;
 }
 
+function topNames(statement: TopLevel): string[] {
+  if (statement.type === "ImportDeclaration") return statement.specifiers.map(({ local }) => local.name);
+  const node = statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
+  if (node?.type === "VariableDeclaration") return node.declarations.flatMap(({ id }) => boundNames(id));
+  return node?.type === "FunctionDeclaration" || node?.type === "ClassDeclaration" ? [node.id.name] : [];
+}
+
 // `code` is plain JavaScript; null when it doesn't parse as a module.
 export function readModule(code: string): Module | null {
   const tokens: Token[] = [];
@@ -249,7 +335,8 @@ export function readModule(code: string): Module | null {
   } catch {
     return null;
   }
-  const known = new Set<string>();
+  const own = new Set(program.body.flatMap(topNames));
+  const known: Names = { plain: new Map(), own };
   const data: string[] = [];
   const pieces: Piece[] = [];
   for (const statement of program.body) {
@@ -260,9 +347,9 @@ export function readModule(code: string): Module | null {
     }
     const plain = plainName(statement, known);
     if (!plain) continue;
-    known.add(plain.name);
+    known.plain.set(plain.name, plain.value);
     pieces.push({ id: `#${plain.name}`, start, end, functionEnd: -1 });
-    if (plain.data && statement.type === "ExportNamedDeclaration") data.push(plain.name);
+    if (plain.value && statement.type === "ExportNamedDeclaration") data.push(plain.name);
   }
   everyNode(program, (node) => {
     if (node.type !== "FunctionDeclaration" && node.type !== "FunctionExpression" && node.type !== "ArrowFunctionExpression") return;
@@ -271,7 +358,7 @@ export function readModule(code: string): Module | null {
   pieces.push(...findBranches(program, tokens, code));
   pieces.sort((a, b) => a.start - b.start || b.end - a.end);
   const imported = readImports(program);
-  const words = new Set([...known, ...imported.names.map(({ local }) => local)]);
+  const words = new Set([...known.plain.keys(), ...imported.names.map(({ local }) => local)]);
   const scopes = cut(code, tokens, pieces, words).filter(({ id }) => id !== "import");
   return { scopes, data, exports: program.body.flatMap(exportedNames), ...imported };
 }

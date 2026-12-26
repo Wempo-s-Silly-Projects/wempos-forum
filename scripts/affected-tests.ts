@@ -56,7 +56,12 @@ import type { Schema } from "./schema-prints.ts";
 import { EVERYTHING } from "./sql-words.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const RECORD_VERSION = 5;
+const RECORD_VERSION = 6;
+// What is kept of a cut-up module belongs to this version of the cutter:
+// another one numbers the branches differently.
+const CUTTER = createHash("sha256").update(readFileSync(join(HERE, "function-prints.ts"))).digest("hex").slice(0, 12);
+const MODULES = `modules-${CUTTER}`;
+const STRIPPED = `stripped-${CUTTER}`;
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 // Node's own patterns for `node --test` (nodejs.org/api/test.html), so this
 // finds exactly the files `pnpm test` finds.
@@ -125,7 +130,7 @@ export class Hasher {
   // know later what a file looked like when a test last passed.
   constructor({ root, cache }: Options) {
     this.root = root;
-    this.#kept = join(cache, "modules-2");
+    this.#kept = join(cache, MODULES);
     mkdirSync(this.#kept, { recursive: true });
     const imports = readPackage(root).imports ?? {};
     this.#aliases = Object.entries(imports).flatMap(([from, to]) => {
@@ -204,7 +209,7 @@ export class Hasher {
     if (kind !== "f") return this.hash(kind, path) === hash;
     if (this.hash("c", path) === hash) return true;
     const change = this.#change(path, hash);
-    if (change === null || !this.#samePrint(path, hash, ran)) return false;
+    if (change === null || !this.#samePrint(path, hash, ran, this.#dataRead(path, hash, loaded))) return false;
     // An import of a module the test never loaded would run new code. A new
     // export only shows to code that holds the whole module as one object.
     return change.imports.every((file) => loaded.has(file)) &&
@@ -240,14 +245,42 @@ export class Hasher {
     return schema;
   }
 
-  #samePrint(path: string, hash: string, ran: string): boolean {
-    const key = `f\t${path}\t${hash}\t${ran}`;
+  // The exported data of a module that other loaded files take. All of it when
+  // one of them holds the whole module, or when it isn't clear who loaded it.
+  #dataRead(path: string, hash: string, loaded: ReadonlySet<string>): readonly string[] {
+    const data = this.keptModule(hash)?.data ?? [];
+    if (data.length === 0) return data;
+    const taken = new Set<string>();
+    for (const file of loaded) {
+      if (this.#holdsWhole(file, path)) return data;
+      for (const name of this.#namesTaken(file, path)) taken.add(name);
+    }
+    return taken.size === 0 ? data : data.filter((name) => taken.has(name));
+  }
+
+  readonly #taken = new Map<string, Map<string, string[]>>();
+  #namesTaken(file: string, target: string): readonly string[] {
+    let byFile = this.#taken.get(file);
+    if (byFile === undefined) {
+      byFile = new Map();
+      const names = /\.[cm]?[jt]s$/.test(file) && !file.includes("/vendor/") ? this.module(file)?.names ?? [] : [];
+      for (const { from, name } of names) {
+        const source = this.resolve(from, file);
+        if (source !== null) byFile.set(source, [...byFile.get(source) ?? [], name]);
+      }
+      this.#taken.set(file, byFile);
+    }
+    return byFile.get(target) ?? [];
+  }
+
+  #samePrint(path: string, hash: string, ran: string, data: readonly string[]): boolean {
+    const key = `f\t${path}\t${hash}\t${ran}\t${data.join(",")}`;
     const known = this.#known.get(key);
     if (known !== undefined) return known === "same";
     const [before, now] = [this.keptModule(hash), this.module(path)];
     const scopes = ran.split(",").filter(Boolean);
-    const print = before && printOf(before, scopes, before.data);
-    const same = before !== null && print !== null && now !== null && printOf(now, scopes, before.data) === print;
+    const print = before && printOf(before, scopes, data);
+    const same = before !== null && print !== null && now !== null && printOf(now, scopes, data) === print;
     this.#known.set(key, same ? "same" : "changed");
     return same;
   }
@@ -529,7 +562,7 @@ export function testProcess(options: Options, file: string, preload: string, tra
     env: {
       ...process.env,
       NODE_COMPILE_CACHE: join(options.cache, "compiled"),
-      FORUM_TRACE_ROOT: options.root, FORUM_TRACE_OUT: tracePath, FORUM_TRACE_STRIP: join(options.cache, "stripped"),
+      FORUM_TRACE_ROOT: options.root, FORUM_TRACE_OUT: tracePath, FORUM_TRACE_STRIP: join(options.cache, STRIPPED),
     },
   };
 }
@@ -550,9 +583,9 @@ function runOne(options: Options, file: string, preload: string, tracePath: stri
 }
 
 export async function runTests(options: Options, files: readonly string[], hasher: Hasher, onDone: (outcome: TestOutcome) => void = () => undefined, jobs = availableParallelism()): Promise<TestOutcome[]> {
-  for (const dir of ["records", "stripped", "compiled"]) mkdirSync(join(options.cache, dir), { recursive: true });
+  for (const dir of ["records", STRIPPED, "compiled"]) mkdirSync(join(options.cache, dir), { recursive: true });
   const preload = buildPreload(options.cache);
-  hasher.markModules(join(options.cache, "stripped"));
+  hasher.markModules(join(options.cache, STRIPPED));
   const traces = mkdtempSync(join(options.cache, "run-"));
   const runStart = Date.now();
   // Longest first, so a slow file doesn't start last and hold everyone up.

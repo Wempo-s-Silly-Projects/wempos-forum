@@ -171,6 +171,11 @@ const EDITS: readonly { name: string; edit: (lib: string) => string; back: reado
   { name: "a new export", edit: (lib) => `${lib}\nexport const MORE = 1;`, back: ["tests/whole.test.ts"] },
   { name: "a removed export", edit: (lib) => lib.replace("export const LIMITS", "const LIMITS"), back: [IDLE, USED] },
   { name: "code that runs on load", edit: (lib) => `${lib}\nglobalThis.name = "x";`, back: [IDLE, USED] },
+  { name: "a list wrapped over lines, with a last comma", edit: (lib) => lib.replaceAll("(text: string)", "(\n  text: string,\n)"), back: [] },
+  { name: "constants worked out from plain text", edit: (lib) => `${lib}\nconst A = "a";\nconst B = \`${"$"}{A}b\`.length + A.length;\nconst C = Object.freeze({ list: Object.freeze([B]), all: [A, "x"].join(" ") });`, back: [] },
+  { name: "a constant frozen from outside", edit: (lib) => `${lib}\nconst frozen = Object.freeze(LIMITS);`, back: [IDLE, USED] },
+  { name: "a constant from something named like a built-in", edit: (lib) => `${lib}\nconst Set = shout;\nconst made = new Set([1]);`, back: [IDLE, USED] },
+  { name: "a line break that ends a statement", edit: (lib) => lib.replace("return String(text)", "return\n String(text)"), back: [USED] },
   { name: "a constant that has to be worked out", edit: (lib) => `${lib}\nconst now = Date.now();`, back: [IDLE, USED] },
   { name: "an import of a module they already load", edit: (lib) => `import { side } from "./side.ts";\n${lib}`, back: [] },
   { name: "an import of a name that isn't there", edit: (lib) => `import { gone } from "./side.ts";\n${lib}`, back: [IDLE, USED] },
@@ -200,6 +205,33 @@ test("an edit to a shared module brings back only the tests whose code it can ch
   assert.deepEqual(repo.selected(), []);
 });
 
+// Four ways to load a module, and which of its exports each one can see.
+const DATA = "export const ONE = 1;\nexport const TWO = 2;\nexport function three(): number { return 3; }\n";
+const NAMED = "tests/named.test.ts";
+const LAZY = "tests/lazy.test.ts";
+const SPACE = "tests/space.test.ts";
+const PASSED_ON = "tests/passed-on.test.ts";
+const TYPED = "tests/typed.test.ts";
+
+test("exported data brings back the tests that can read it", async (t) => {
+  const repo = makeRepo(t, {
+    "src/data.ts": DATA,
+    [NAMED]: `${HEAD} import { ONE } from "../src/data.ts"; test("n", () => { assert.equal(ONE, 1); });`,
+    [LAZY]: `${HEAD} test("l", async () => { const { ONE } = await import("../src/data.ts"); assert.equal(ONE + (await import("../src/data.ts")).three(), 4); });`,
+    [SPACE]: `${HEAD} import * as data from "../src/data.ts"; test("s", async () => { const again = await import("../src/data.ts"); assert.equal(data.ONE + again.three(), 4); });`,
+    [PASSED_ON]: `${HEAD} import * as data from "../src/data.ts"; test("p", () => { assert.equal(Object.values(data).length, 3); });`,
+    [TYPED]: `${HEAD} import { execFileSync } from "node:child_process"; import { ONE } from "../src/data.ts"; test("t", () => { assert.ok(execFileSync(process.execPath, ["--input-type=module", "-e", 'import { TWO } from "./src/data.ts"; console.log(TWO)'])); assert.ok(ONE); });`,
+  });
+  assert.deepEqual((await repo.run()).failed, []);
+  assert.deepEqual(repo.selected(), []);
+  repo.write("src/data.ts", DATA.replace("ONE = 1", "ONE = 10"));
+  assert.deepEqual(repo.selected(), [LAZY, NAMED, PASSED_ON, SPACE, TYPED].sort());
+  repo.write("src/data.ts", DATA.replace("TWO = 2", "TWO = 20"));
+  assert.deepEqual(repo.selected(), [PASSED_ON, TYPED]);
+  repo.write("src/data.ts", `${DATA}export const FOUR = 4;\n`);
+  assert.deepEqual(repo.selected(), [PASSED_ON, TYPED]);
+});
+
 test("what ran is believed only when it is known: a killed process or a read of source text counts whole files", async (t) => {
   const lib = "export function used(): number { return 1; }\nexport function unused(): number { return 2; }\n";
   const repo = makeRepo(t, {
@@ -225,6 +257,11 @@ export function handle(path: string, late: boolean): string | null {
   if (late) {
     return "late".slice(0, limit);
   }
+  try {
+    path.at(0);
+  } catch {
+    return "broken";
+  }
   switch (path) {
     case "/other": return "never";
     default: break;
@@ -239,6 +276,7 @@ const BRANCH_EDITS: readonly { name: string; from: string; to: string; back: rea
   { name: "the part after the check", from: '"answer"', to: '"changed"', back: [STAYS] },
   { name: "a new line in that part", from: "  const answer", to: "  const more = 1;\n  const answer", back: [STAYS] },
   { name: "a branch nobody takes", from: '"late".slice', to: '"later".slice', back: [] },
+  { name: "a catch nobody needed", from: '"broken"', to: '"fixed"', back: [] },
   { name: "a case nobody reaches", from: '"never"', to: '"ever"', back: [] },
   { name: "the check itself", from: '"/mine"', to: '"/ours"', back: [PASSES, STAYS] },
   { name: "code before the check", from: 'Number("3")', to: 'Number("4")', back: [PASSES, STAYS] },

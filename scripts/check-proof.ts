@@ -158,16 +158,27 @@ const message = (error: unknown): string => (error instanceof Error ? error.mess
 async function replay(options: Options, shard: readonly string[], report: (line: object) => void): Promise<void> {
   const { root } = options;
   const state = { lock: "" };
-  const [first] = shard;
-  if (first === undefined) return;
-  for (const [index, commit] of [`${first}^`, ...shard].entries()) {
+  const go = (commit: string): void => {
+    git(root, "checkout", "--force", "--detach", commit);
+    git(root, "clean", "-fd");
+    prepare(root, state);
+    teachHelper(root);
+  };
+  let at = "";
+  for (const commit of shard) {
     try {
-      git(root, "checkout", "--force", "--detach", commit);
-      git(root, "clean", "-fd");
-      prepare(root, state);
-      teachHelper(root);
-      if (index === 0) await fastFailures(options, findTests(root)); // the records a session would already have
-      else report({ commit, ...await compare(options) });
+      // The records a session would have before this change. Branches run side
+      // by side in the history, so the last commit isn't always the parent.
+      const [parent = "", ...others] = git(root, "log", "-1", "--format=%P", commit).split(" ");
+      if (at !== parent) {
+        go(parent);
+        await fastFailures(options, findTests(root));
+      }
+      at = "";
+      go(commit);
+      const files = git(root, "diff", "--name-only", parent, commit).split("\n").length;
+      report({ commit, files, merge: others.length > 0, ...await compare(options) });
+      at = commit;
     } catch (error) {
       report({ commit, error: message(error) });
     }
