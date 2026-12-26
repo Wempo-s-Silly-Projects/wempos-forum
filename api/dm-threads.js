@@ -152,16 +152,17 @@ async function markRead(request, env, ctx, id) {
 async function startReacting(request, env, messageId) {
   const user = await startMemberWrite(request, env, "", "reaction");
   const message = await db(env).prepare(
-    `SELECT ${blockPairSql("t.user_a", "t.user_b")} AS blocked FROM dm_messages m JOIN dm_threads t ON t.id = m.thread_id
-     WHERE m.id = ? AND ? IN (t.user_a, t.user_b) AND NOT ${ACTIVE_BAN_SQL("m.user_id")}`,
+    `SELECT CASE WHEN t.user_a = ?2 THEN t.user_b ELSE t.user_a END AS other_id, ${blockPairSql("t.user_a", "t.user_b")} AS blocked FROM dm_messages m JOIN dm_threads t ON t.id = m.thread_id
+     WHERE m.id = ?1 AND ?2 IN (t.user_a, t.user_b) AND NOT ${ACTIVE_BAN_SQL("m.user_id")}`,
   ).bind(messageId, user.id).first();
   if (!message) fail(404, "message_not_found");
   if (Number(message.blocked)) fail(403, "conversation_unavailable");
-  return user;
+  return { user, otherId: Number(message.other_id) };
 }
 
 async function react(request, env, ctx, id) {
-  const user = await startReacting(request, env, Number(id));
+  const { user, otherId } = await startReacting(request, env, Number(id));
+  await assertKidDmPair(env, user.id, [otherId]);
   const { value } = await readJson(request);
   if (!REACTIONS.includes(value)) throw new HttpError(400, "pick like or dislike.");
   await db(env).prepare(
@@ -172,7 +173,7 @@ async function react(request, env, ctx, id) {
 }
 
 async function unreact(request, env, ctx, id) {
-  const user = await startReacting(request, env, Number(id));
+  const { user } = await startReacting(request, env, Number(id));
   await db(env).prepare("DELETE FROM dm_message_reactions WHERE message_id = ? AND user_id = ?").bind(Number(id), user.id).run();
   return json({ ok: true, mine: null });
 }

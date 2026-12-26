@@ -39,11 +39,12 @@ import {
 } from "./core/conversations.js";
 import { db, isoTime, nowSeconds, rows, wroteRow } from "./core/db.js";
 import { HttpError, fail, json, readJson } from "./core/http.js";
-import { assertKidDmPair, assertKidGroupDm, assertKidText } from "./core/kid-limits.js";
+import { assertKidCanDm, assertKidDmPair, assertKidGroupDm, assertKidText } from "./core/kid-limits.js";
 import { routesFrom } from "./core/routes.js";
 import { ACTIVE_BAN_SQL } from "./core/visibility.js";
 
 const MAX_MEMBERS = 10;
+const ALREADY_IN_MESSAGE = "that member's already in this group.";
 const MAX_NAME_CHARS = 60;
 const GROUPS_PER_PAGE = 50;
 const MESSAGES_PER_PAGE = 50;
@@ -163,6 +164,7 @@ async function create(request, env) {
   await assertCanMessage(request, env, user);
   const body = await readJson(request);
   const name = readName(env, body.name);
+  await assertKidText(env, user.id, name);
   const names = Array.isArray(body.usernames) ? body.usernames : [];
   const assertSize = (count, most) => {
     if (count < 1 || count > most) throw new HttpError(400, `add between 1 and ${MAX_MEMBERS - 1} members.`);
@@ -201,6 +203,8 @@ async function rename(request, env, ctx, id) {
   const body = await readJson(request);
   if (typeof body.name !== "string") throw new HttpError(400, "give the group a name.");
   const name = readName(env, body.name);
+  await assertKidCanDm(env, user.id);
+  await assertKidText(env, user.id, name);
   const renamed = await db(env).prepare(
     "UPDATE dm_groups SET name = ?1 WHERE id = ?2 AND creator_id = ?3 AND EXISTS (SELECT 1 FROM dm_group_members WHERE group_id = ?2 AND user_id = ?3)",
   ).bind(name, group.id, user.id).run();
@@ -215,16 +219,18 @@ async function addMember(request, env, ctx, id) {
   await assertKidGroupDm(env, invitee.id, group.id);
   const memberIds = (await rows(db(env).prepare("SELECT user_id FROM dm_group_members WHERE group_id = ?").bind(group.id)))
     .map((row) => Number(row.user_id));
-  if (memberIds.includes(invitee.id)) throw new HttpError(400, "that member's already in this group.");
+  if (memberIds.includes(invitee.id)) throw new HttpError(400, ALREADY_IN_MESSAGE);
   if (await hasBlockBetween(env, [invitee.id], memberIds)) throw new HttpError(403, "that member can't join this group.");
   // Two adds at once can't overfill it, and one can't bring back a group its maker just left.
   const added = await db(env).prepare(
-    `INSERT INTO dm_group_members (group_id, user_id, joined_at) SELECT ?1, ?2, ?3
+    `INSERT OR IGNORE INTO dm_group_members (group_id, user_id, joined_at) SELECT ?1, ?2, ?3
      WHERE EXISTS (SELECT 1 FROM dm_group_members WHERE group_id = ?1 AND user_id = ?4)
        AND (SELECT COUNT(*) FROM dm_group_members WHERE group_id = ?1) < ${MAX_MEMBERS}`,
   ).bind(group.id, invitee.id, nowSeconds(), user.id).run();
   if (!wroteRow(added)) {
     await requireGroup(env, group.id, user.id);
+    const isIn = await db(env).prepare("SELECT 1 FROM dm_group_members WHERE group_id = ? AND user_id = ?").bind(group.id, invitee.id).first();
+    if (isIn) throw new HttpError(400, ALREADY_IN_MESSAGE);
     throw new HttpError(400, `groups can have up to ${MAX_MEMBERS} members.`);
   }
   return json({ ok: true, member: invitee });

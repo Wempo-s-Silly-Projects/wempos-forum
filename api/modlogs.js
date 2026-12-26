@@ -28,6 +28,7 @@
 // members reported. For any other, the answer is the same as for a message
 // that doesn't exist. Deleting is for good: no copy is kept.
 import { assertNotBanned, assertStaffTwoFactor, requireStaff } from "./core/auth.js";
+import { PICTURE_ID_SQL } from "./core/conversations.js";
 import { db, isoTime, rows, wroteRow } from "./core/db.js";
 import { HttpError, fail, json } from "./core/http.js";
 import { isAdminOrOwner, publicRole } from "./core/roles.js";
@@ -68,7 +69,8 @@ async function chatLog(request, env) {
 }
 
 async function messageLog(request, env) {
-  await requireStaff(request, env, false);
+  const { user } = await requireStaff(request, env, false);
+  await assertNotBanned(env, user.id);
   return page(request, env, {
     columns: "m.thread_id, a.username AS name_a, b.username AS name_b,",
     from: "dm_messages m JOIN dm_threads t ON t.id = m.thread_id JOIN users a ON a.id = t.user_a JOIN users b ON b.id = t.user_b",
@@ -76,10 +78,27 @@ async function messageLog(request, env) {
   }, (row) => ({ threadId: Number(row.thread_id), between: [row.name_a, row.name_b] }));
 }
 
+/** Deletes message `id` if `whose` allows it, with its picture and its place among the unread ones. */
+async function removeMessage(env, id, whose, ...binds) {
+  const database = db(env);
+  const run = (sql) => database.prepare(sql).bind(id, ...binds);
+  const results = await database.batch([
+    // The other member's unread messages are the newest so many of this author's.
+    run(`UPDATE dm_threads SET unread_a = unread_a - (gone.user_id = user_b AND gone.place <= unread_a),
+        unread_b = unread_b - (gone.user_id = user_a AND gone.place <= unread_b)
+      FROM (SELECT m.thread_id, m.user_id, (SELECT COUNT(*) FROM dm_messages n
+          WHERE n.thread_id = m.thread_id AND n.user_id = m.user_id AND n.id >= m.id) AS place
+        FROM dm_messages m WHERE m.id = ? AND ${whose}) gone WHERE dm_threads.id = gone.thread_id`),
+    run(`DELETE FROM dm_images WHERE (id, thread_id, uploader_id) = (SELECT ${PICTURE_ID_SQL}, m.thread_id, m.user_id
+      FROM dm_messages m WHERE m.id = ? AND ${whose})`),
+    run(`DELETE FROM dm_messages AS m WHERE m.id = ? AND ${whose}`),
+  ]);
+  return wroteRow(results.at(-1));
+}
+
 async function deleteMessage(request, env, ctx, idText) {
   const user = await startMemberWrite(request, env, "");
-  const remove = async (whose, ...binds) =>
-    wroteRow(await db(env).prepare(`DELETE FROM dm_messages AS m WHERE m.id = ? AND ${whose}`).bind(Number(idText), ...binds).run());
+  const remove = (whose, ...binds) => removeMessage(env, Number(idText), whose, ...binds);
   if (await remove("m.user_id = ?", user.id)) return json({ ok: true });
   // Somebody else's: a staff tool from here on.
   assertStaffTwoFactor(user);

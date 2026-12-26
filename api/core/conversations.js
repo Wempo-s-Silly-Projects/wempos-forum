@@ -42,6 +42,9 @@ const PICTURE_MESSAGE = /^\[img:[0-9a-f-]{36}\]$/;
 /** The body of a message that is a picture. Only an upload may write one. */
 export const pictureMessage = (id) => `[img:${id}]`;
 
+/** The id of the picture that message m shows, or null. */
+export const PICTURE_ID_SQL = "CASE WHEN m.body = '[img:' || substr(m.body, 6, 36) || ']' THEN substr(m.body, 6, 36) END";
+
 /** "?1 may read message m". */
 export const READABLE_SQL = `NOT ${ACTIVE_BAN_SQL("m.user_id")} AND NOT ${blockPairSql("?1", "m.user_id")}`;
 
@@ -150,20 +153,25 @@ export async function readMessageText(request, env, user) {
   return text;
 }
 
+/** "Member ?2 is in group ?1". */
+export const IN_GROUP_SQL = "EXISTS (SELECT 1 FROM dm_group_members WHERE group_id = ?1 AND user_id = ?2)";
+
 /** Stores a message and counts it as unread for the others: the first statement returns its id. */
 export const threadMessageStatements = (database, thread, userId, body, now) => [
   database.prepare("INSERT INTO dm_messages (thread_id, user_id, body, created_at) VALUES (?, ?, ?, ?) RETURNING id").bind(thread.id, userId, body, now),
   database.prepare(`UPDATE dm_threads SET ${thread.theirUnread} = ${thread.theirUnread} + 1 WHERE id = ?`).bind(thread.id),
 ];
 
+/** The same for a group. Somebody taken out of it meanwhile sends nothing. */
 export const groupMessageStatements = (database, group, userId, body, now) => [
-  database.prepare("INSERT INTO dm_group_messages (group_id, user_id, body, created_at) VALUES (?, ?, ?, ?) RETURNING id").bind(group.id, userId, body, now),
-  database.prepare("UPDATE dm_group_members SET unread = unread + 1 WHERE group_id = ? AND user_id <> ?").bind(group.id, userId),
+  database.prepare(`INSERT INTO dm_group_messages (group_id, user_id, body, created_at) SELECT ?1, ?2, ?3, ?4 WHERE ${IN_GROUP_SQL} RETURNING id`)
+    .bind(group.id, userId, body, now),
+  database.prepare(`UPDATE dm_group_members SET unread = unread + 1 WHERE group_id = ?1 AND user_id <> ?2 AND ${IN_GROUP_SQL}`).bind(group.id, userId),
 ];
 
 /** Runs those statements, after any that belong with them, and answers with the message. */
 export async function sendMessage(env, user, body, now, messageStatements, first = []) {
   const results = await db(env).batch([...first, ...messageStatements]);
-  const { id } = results[first.length].results[0];
+  const { id } = results[first.length].results[0] ?? fail(404, "conversation_missing");
   return { message: shapeMessage({ id, body, user_id: user.id, author_username: user.username, created_at: now }, user.id) };
 }

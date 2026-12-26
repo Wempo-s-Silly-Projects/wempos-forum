@@ -25,7 +25,7 @@
 //   POST /api/admin/dm-reports/:id/resolve
 import { applyWordFilter } from "./filter.js";
 import { filterWords } from "./filterstore.js";
-import { requireStaff } from "./core/auth.js";
+import { assertNotBanned, requireStaff } from "./core/auth.js";
 import { findThread } from "./core/conversations.js";
 import { db, isoTime, nowSeconds, rows, wroteRow } from "./core/db.js";
 import { HttpError, fail, json, readJson, requiredText } from "./core/http.js";
@@ -48,7 +48,8 @@ async function report(request, env, ctx, id) {
 }
 
 async function openReports(request, env) {
-  await requireStaff(request, env, false);
+  const { user } = await requireStaff(request, env, false);
+  await assertNotBanned(env, user.id);
   const found = await rows(db(env).prepare(
     `SELECT r.id, r.thread_id, r.reason, r.created_at, reporter.username AS reporter, other.username AS other
      FROM dm_reports r JOIN dm_threads t ON t.id = r.thread_id JOIN users reporter ON reporter.id = r.reporter_id

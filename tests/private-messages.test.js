@@ -39,6 +39,12 @@ const picture = (bytes = png({ text: "taken at home" })) => {
 };
 const count = (run, table) => run(`SELECT COUNT(*) AS n FROM ${table}`)[0].n;
 
+function makeKid(run, userId) {
+  const needed = run("SELECT name, type FROM pragma_table_info('kid_accounts') WHERE \"notnull\" = 1 AND dflt_value IS NULL");
+  const row = { ...Object.fromEntries(needed.map(({ name, type }) => [name, type === "INTEGER" ? 1 : "x"])), user_id: userId, status: "live", dms_allowed: 1 };
+  run(`INSERT INTO kid_accounts (${Object.keys(row)}) VALUES (${Object.keys(row).map(() => "?")})`, ...Object.values(row));
+}
+
 async function annAndBob() {
   const place = await chatty();
   const { body } = await place.ann("dm/threads", "POST", { username: " BOB " });
@@ -239,9 +245,7 @@ test("somebody who left a group can't open its pictures any more", async () => {
 
 test("a kid account's grown-up decides about private messages", async () => {
   const { chat, run, ann, bob } = await annAndBob();
-  const needed = run("SELECT name, type FROM pragma_table_info('kid_accounts') WHERE \"notnull\" = 1 AND dflt_value IS NULL");
-  const row = { ...Object.fromEntries(needed.map(({ name, type }) => [name, type === "INTEGER" ? 1 : "x"])), user_id: BOB, status: "live", dms_allowed: 1 };
-  run(`INSERT INTO kid_accounts (${Object.keys(row)}) VALUES (${Object.keys(row).map(() => "?")})`, ...Object.values(row));
+  makeKid(run, BOB);
   assert.equal((await bob(chat, "POST", { body: "hi" })).status, 201);
   assert.equal((await bob(chat, "POST", { body: "call 555 123 4567" })).status, 400);
   assert.equal((await bob(`${chat}/images`, "POST", picture())).status, 403);
@@ -249,6 +253,73 @@ test("a kid account's grown-up decides about private messages", async () => {
   assert.match((await bob(chat, "POST", { body: "hi" })).body.error, /direct messages are off/);
   assert.match((await ann(chat, "POST", { body: "hi" })).body.error, /can't get direct messages/);
   assert.match((await ann("dm/groups", "POST", { usernames: ["bob"] })).body.error, /can't get direct messages/);
+  for (const asker of [ann, bob]) assert.equal((await asker("dm/messages/1/reaction", "PUT", { value: "like" })).status, 403);
+  assert.equal((await bob("dm/messages/1/reaction", "DELETE")).status, 200);
+});
+
+test("a kid account's group names follow the same rules as its messages", async () => {
+  const { run, ann, bob } = await annAndBob();
+  makeKid(run, BOB);
+  assert.equal((await bob("dm/groups", "POST", { name: "call 555 123 4567", usernames: ["ann"] })).status, 400);
+  const { body } = await bob("dm/groups", "POST", { name: "club", usernames: ["ann"] });
+  const rename = async (name) => (await bob(`dm/groups/${body.id}`, "PATCH", { name })).status;
+  assert.deepEqual([await rename("me@example.com"), await rename("chess")], [400, 200]);
+  run("UPDATE kid_accounts SET dms_allowed = 0");
+  assert.equal(await rename("games"), 403);
+  assert.equal((await ann("dm/threads")).body.groups[0].name, "chess");
+});
+
+test("deleting a message takes its picture and its unread mark along", async () => {
+  const { chat, run, ann, bob } = await annAndBob();
+  const say = async (asker, body) => (await asker(chat, "POST", { body })).body.message.id;
+  const unread = async () => (await bob("dm/threads")).body.dmUnread;
+  const old = await say(ann, "read already");
+  await bob(`${chat}/read`, "POST");
+  const own = await say(bob, "mine");
+  const { id, body } = (await ann(`${chat}/images`, "POST", picture())).body.message;
+  const newest = await say(ann, "unread");
+  const path = `dm/images/${body.slice(5, -1)}`;
+  const remove = async (asker, which) => (await asker(`dm-messages/${which}`, "DELETE")).status;
+  assert.deepEqual([await unread(), await remove(bob, id), (await bob(path)).status], [2, 404, 200]);
+  assert.deepEqual([await remove(ann, old), await unread()], [200, 2]);
+  assert.deepEqual([await remove(bob, own), await unread()], [200, 2]);
+  assert.deepEqual([await remove(ann, id), await unread(), (await bob(path)).status, (await ann(path)).status], [200, 1, 404, 404]);
+  assert.deepEqual([count(run, "dm_images"), count(run, "dm_image_chunks")], [0, 0]);
+  assert.equal(await remove(ann, newest), 200);
+  assert.equal(run("SELECT unread_a + unread_b AS n FROM dm_threads")[0].n, 0);
+});
+
+test("a picture without its message can't be opened, and words can't delete one", async () => {
+  const { chat, run, ann, bob } = await annAndBob();
+  const { id, body } = (await ann(`${chat}/images`, "POST", picture())).body.message;
+  const words = (await ann(chat, "POST", { body: `look:${body.slice(5, -1)}` })).body.message.id;
+  assert.equal((await ann(`dm-messages/${words}`, "DELETE")).status, 200);
+  const see = async () => (await bob(`dm/images/${body.slice(5, -1)}`)).status;
+  assert.equal(await see(), 200);
+  run("UPDATE dm_messages SET body = 'gone' WHERE id = ?", id);
+  assert.equal(await see(), 404);
+});
+
+test("somebody taken out of a group while sending sends nothing", async () => {
+  const { group, env, run, ann, bob } = await annsGroup();
+  for (const [path, body] of [[group, { body: "hi" }], [`${group}/images`, picture()]]) {
+    justBefore(env, "INSERT INTO dm_group_messages", () => ann(`${group}/members/${BOB}`, "DELETE"));
+    const answer = await bob(path, "POST", body);
+    assert.deepEqual([answer.status, answer.body.code], [404, "conversation_missing"]);
+    assert.deepEqual(["dm_group_messages", "dm_images", "dm_image_chunks"].map((table) => count(run, table)), [0, 0, 0]);
+    assert.equal(run("SELECT SUM(unread) AS n FROM dm_group_members")[0].n, 0);
+    assert.equal((await ann(`${group}/members`, "POST", { username: "bob" })).status, 200);
+  }
+});
+
+test("adding somebody twice at once adds them once", async () => {
+  const { group, run, ann } = await annsGroup();
+  await ann(`${group}/members/${BOB}`, "DELETE");
+  const add = () => ann(`${group}/members`, "POST", { username: "bob" });
+  const answers = await Promise.all([add(), add()]);
+  assert.deepEqual(answers.map(({ status }) => status).sort(), [200, 400]);
+  assert.match(answers.find(({ status }) => status === 400).body.error, /already in this group/);
+  assert.equal(count(run, "dm_group_members"), 3);
 });
 
 test("search finds words, not patterns, and never opens a spoiler", async () => {
@@ -257,6 +328,7 @@ test("search finds words, not patterns, and never opens a spoiler", async () => 
   const find = async (words) => (await bob(`${chat}/search?q=${encodeURIComponent(words)}`)).body.results;
   assert.deepEqual((await find("0%")).map((hit) => hit.maskedExcerpt), ["100% sure"]);
   assert.equal((await find("100")).length, 2);
+  assert.equal((await find("LONG ".repeat(19))).length, 1);
   const [hit] = await find("hidden");
   assert.doesNotMatch(hit.maskedExcerpt, /hidden/);
   assert.equal((await bob(`${chat}/search?q=x`)).status, 400);

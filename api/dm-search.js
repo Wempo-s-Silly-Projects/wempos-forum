@@ -61,11 +61,12 @@ const search = (table, column, find) => async (request, env, ctx, id) => {
   await rateLimit(request, env, "read", `conversation-search:${user.id}`);
   const query = (new URL(request.url).searchParams.get("q") || "").trim();
   if (query.length < 2 || query.length > 100) throw new HttpError(400, "search must be 2–100 characters long.");
+  // Not LIKE: D1 takes only short patterns there.
   const conversation = await find(env, id, user.id);
   const found = await rows(db(env).prepare(
     `SELECT m.id, m.body, m.created_at, u.username FROM ${table} m JOIN users u ON u.id = m.user_id
-     WHERE m.${column} = ?2 AND ${READABLE_SQL} AND m.body LIKE ?3 ESCAPE '\\' ORDER BY m.id DESC LIMIT ${MAX_HITS}`,
-  ).bind(user.id, conversation.id, `%${query.replace(/[\\%_]/g, "\\$&")}%`));
+     WHERE m.${column} = ?2 AND ${READABLE_SQL} AND instr(lower(m.body), lower(?3)) > 0 ORDER BY m.id DESC LIMIT ${MAX_HITS}`,
+  ).bind(user.id, conversation.id, query));
   return json({
     results: found.map((row) => ({
       id: Number(row.id), authorUsername: row.username, createdAt: isoTime(row.created_at), maskedExcerpt: matchExcerpt(row.body, query),

@@ -30,7 +30,7 @@ import { joinedChunks } from "./attachments.js";
 import { requireSignedInRead, requireUser } from "./core/auth.js";
 import { blockPairSql } from "./core/blocks.js";
 import {
-  assertCanMessage, groupMessageStatements, pictureMessage, requireGroup, requireThread, sendMessage, threadMessageStatements,
+  IN_GROUP_SQL, assertCanMessage, groupMessageStatements, pictureMessage, requireGroup, requireThread, sendMessage, threadMessageStatements,
 } from "./core/conversations.js";
 import { sha256Hex } from "./core/crypto.js";
 import { db, nowSeconds } from "./core/db.js";
@@ -65,11 +65,13 @@ async function sendPicture(request, env, user, where, messageStatements) {
   const id = crypto.randomUUID();
   const now = nowSeconds();
   const store = [
-    database.prepare("INSERT INTO dm_images (id, uploader_id, thread_id, group_id, mime, hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-      .bind(id, user.id, where.threadId ?? null, where.groupId ?? null, picture.mime, picture.hash, now),
+    database.prepare(`INSERT INTO dm_images (group_id, uploader_id, id, thread_id, mime, hash, created_at)
+      SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7 WHERE ?1 IS NULL OR ${IN_GROUP_SQL}`)
+      .bind(where.groupId ?? null, user.id, id, where.threadId ?? null, picture.mime, picture.hash, now),
     imageDimensionsStatement(database, picture.hash, picture),
     ...imageChunks(picture.bytes).map((bytes, seq) =>
-      database.prepare("INSERT INTO dm_image_chunks (image_id, seq, data) VALUES (?, ?, ?)").bind(id, seq, bytes)),
+      database.prepare("INSERT INTO dm_image_chunks (image_id, seq, data) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM dm_images WHERE id = ?1)")
+        .bind(id, seq, bytes)),
   ].filter(Boolean);
   const body = pictureMessage(id);
   return json(await sendMessage(env, user, body, now, messageStatements(database, body, now), store), 201);
@@ -96,16 +98,18 @@ async function sendToGroup(request, env, ctx, id) {
     (database, body, now) => groupMessageStatements(database, group, user.id, body, now));
 }
 
-// Whatever the reason somebody can't see a picture, it's the same 404.
+// Whatever the reason somebody can't see a picture, it's the same 404. In a
+// chat of two its message can be deleted, and the picture is gone with it.
 async function serve(request, env, ctx, id) {
   const { user } = await requireSignedInRead(request, env);
   const row = await db(env).prepare(
     `SELECT i.mime FROM dm_images i WHERE i.id = ?2
-       AND (EXISTS (SELECT 1 FROM dm_threads t WHERE t.id = i.thread_id AND ?1 IN (t.user_a, t.user_b))
+       AND ((EXISTS (SELECT 1 FROM dm_threads t WHERE t.id = i.thread_id AND ?1 IN (t.user_a, t.user_b))
+           AND (SELECT 1 FROM dm_messages m WHERE m.thread_id = i.thread_id AND m.body = ?3 ORDER BY m.id DESC LIMIT 1))
          OR EXISTS (SELECT 1 FROM dm_group_members gm WHERE gm.group_id = i.group_id AND gm.user_id = ?1))
        AND NOT ${ACTIVE_BAN_SQL("i.uploader_id")} AND NOT ${blockPairSql("?1", "i.uploader_id")}
        AND NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = i.hash)`,
-  ).bind(user.id, id).first();
+  ).bind(user.id, id, pictureMessage(id)).first();
   const bytes = row && await joinedChunks(db(env).prepare("SELECT data FROM dm_image_chunks WHERE image_id = ? ORDER BY seq").bind(id));
   const answer = bytes && imageResponse(bytes, row.mime, PRIVATE_PICTURE);
   if (!answer) throw new HttpError(404, "Image not found.");
