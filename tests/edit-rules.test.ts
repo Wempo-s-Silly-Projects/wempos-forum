@@ -27,6 +27,7 @@ import assert from "node:assert/strict";
 import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { changedCharacters } from "../api/core/edit-rules.ts";
+import { forgetConfigCache } from "../api/core/config-cache.ts";
 
 let counter = 0;
 async function person(env: TestEnv, role = "member") {
@@ -107,6 +108,7 @@ test("a small fix inside the grace window is quiet: no history row, no edited st
 test("a quiet edit still gets read again by Lookout", async () => {
   const { env, author, postId } = await setup({ editing_grace_period: 300 });
   env.__sqlite.prepare("INSERT OR REPLACE INTO instance_modules (id, enabled, updated_at, updated_by) VALUES ('lookout', 1, 1, NULL)").run();
+  forgetConfigCache();
   assert.equal((await edit(env, author, postId, "hello world, first draft!")).status, 200);
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.equal(history(env, postId).length, 0);
