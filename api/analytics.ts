@@ -37,6 +37,7 @@ import { requireStaff } from "./core/auth.ts";
 import { HttpError, json } from "./core/http.ts";
 import { isModuleOn } from "./core/modules.ts";
 import { configuredOrigin } from "./core/site.ts";
+import { addCount } from "./core/write-behind.ts";
 import { routeForPath } from "../src/client/router.ts";
 
 export const REFERRER_HOST_CAP = 200;
@@ -109,24 +110,23 @@ export function pageViewPlan(
   return { day: utcDay(), route: String(route).slice(0, MAX_ROUTE_LENGTH), referrer: referrerHost(request, url, env) };
 }
 
-export async function recordPageView(env: Env, { day, route, referrer }: PageViewPlan): Promise<void> {
-  const statements = [
-    forumDb(env).prepare(
-      "INSERT INTO page_view_counts (day, route, views) VALUES (?, ?, 1) " +
-      "ON CONFLICT(day, route) DO UPDATE SET views = views + 1",
-    ).bind(day, route),
-  ];
-  if (referrer) {
-    // A host already counted today keeps counting; a new host is added only
-    // while the day holds fewer than REFERRER_HOST_CAP distinct hosts.
-    statements.push(forumDb(env).prepare(
-      "INSERT INTO referrer_counts (day, referrer_host, views) SELECT ?, ?, 1 " +
-      "WHERE EXISTS (SELECT 1 FROM referrer_counts WHERE day = ? AND referrer_host = ?) " +
-      "OR (SELECT COUNT(*) FROM referrer_counts WHERE day = ?) < ? " +
-      "ON CONFLICT(day, referrer_host) DO UPDATE SET views = views + 1",
-    ).bind(day, referrer, day, referrer, day, REFERRER_HOST_CAP));
-  }
-  await forumDb(env).batch(statements);
+// Held in this isolate and written in one batch later (write-behind.ts):
+// a page view writes no row of its own. The referrer cap is checked when
+// the batch goes in, as it was per view.
+export function recordPageView(_env: Env, { day, route, referrer }: PageViewPlan): void {
+  addCount("page:" + day + "\u0000" + route, (db, views) => db.prepare(
+    "INSERT INTO page_view_counts (day, route, views) VALUES (?, ?, ?) " +
+    "ON CONFLICT(day, route) DO UPDATE SET views = views + excluded.views",
+  ).bind(day, route, views));
+  if (!referrer) return;
+  // A host already counted today keeps counting; a new host is added only
+  // while the day holds fewer than REFERRER_HOST_CAP distinct hosts.
+  addCount("referrer:" + day + "\u0000" + referrer, (db, views) => db.prepare(
+    "INSERT INTO referrer_counts (day, referrer_host, views) SELECT ?, ?, ? " +
+    "WHERE EXISTS (SELECT 1 FROM referrer_counts WHERE day = ? AND referrer_host = ?) " +
+    "OR (SELECT COUNT(*) FROM referrer_counts WHERE day = ?) < ? " +
+    "ON CONFLICT(day, referrer_host) DO UPDATE SET views = views + excluded.views",
+  ).bind(day, referrer, views, day, referrer, day, REFERRER_HOST_CAP));
 }
 
 // Never throws and never delays the response: the write goes to waitUntil,

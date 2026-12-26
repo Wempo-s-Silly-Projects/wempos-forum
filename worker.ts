@@ -75,7 +75,7 @@ import { handleDmReportRoutes } from "./api/dm-reports.ts";
 import { handleBrandingRoutes, readStoredBranding } from "./api/branding.ts";
 import { handleSaturdayFoolsRoutes, saturdayFoolsMeta } from "./api/saturday-fools.ts";
 import { handleAnalyticsRoutes, scheduleCount } from "./api/analytics.ts";
-import { handleVitalsRoutes } from "./api/vitals.ts";
+import { handleVitalsRoutes, pruneVitals } from "./api/vitals.ts";
 import { handleClientErrorRoutes, pruneClientErrors } from "./api/client-errors.ts";
 import { handleMaintenanceRoutes, maintenanceEnabled } from "./api/maintenance.ts";
 import { readSession } from "./api/core/auth.ts";
@@ -125,6 +125,7 @@ import { handleTutorialRoutes } from "./api/tutorial.ts";
 import { handleUserDirectoryRoutes } from "./api/user-directory.ts";
 import { handleWikiPostRoutes } from "./api/wiki-posts.ts";
 import { handleBookmarkReminderRoutes, runDueBookmarkReminders } from "./api/bookmark-reminders.ts";
+import { flushCounts, maybeFlushCounts } from "./api/core/write-behind.ts";
 import { handlePostVoteRoutes } from "./api/post-votes.ts";
 import { handlePublishedPageRoutes } from "./api/published-pages.ts";
 import { handleMemberApprovalRoutes } from "./api/member-approval.ts";
@@ -388,8 +389,11 @@ async function applicationHealthCheck(env: Env) {
     const db = await forumDb(env).prepare("SELECT 1 AS ok").first();
     if (Number(db?.ok) !== 1) return false;
 
-    await forumDb(env).prepare("SELECT key, value FROM site_settings LIMIT 1").first();
-    await forumDb(env).prepare("SELECT id FROM users LIMIT 1").first();
+    // The tables must answer, but no row needs reading: WHERE 0 compiles
+    // the query against the schema (a missing table still fails) and reads
+    // 0 rows, so the every-minute check costs nothing on the free plan.
+    await forumDb(env).prepare("SELECT key, value FROM site_settings WHERE 0 LIMIT 1").first();
+    await forumDb(env).prepare("SELECT id FROM users WHERE 0 LIMIT 1").first();
 
     const checkAsset = async (path: string, expectedType: string): Promise<boolean> => {
       const response = await env.ASSETS.fetch(new Request(new URL(path, "https://health.internal")));
@@ -523,6 +527,12 @@ export default {
       } catch (error) {
         console.error("fediverse prune failed:", error instanceof Error ? error.name : "unknown");
       }
+      // Web vitals retention (the beacon no longer sweeps on every sample).
+      try {
+        await pruneVitals(env);
+      } catch (error) {
+        console.error("web vitals retention sweep failed:", error instanceof Error ? error.name : "unknown");
+      }
       // TAKE IT DOWN requests: signature, contact and details go a year after the decision.
       try {
         await clearOldTakeItDownContacts(env);
@@ -536,6 +546,13 @@ export default {
       } catch (error) {
         console.error("2FA secret sealing sweep failed:", error instanceof Error ? error.name : "unknown");
       }
+    }
+    // Counts held by this isolate (view counts, page views, vitals; see
+    // api/core/write-behind.ts) go out in one batch; nothing when none.
+    try {
+      await flushCounts(env);
+    } catch (error) {
+      console.error("write-behind flush failed:", error instanceof Error ? error.name : "unknown");
     }
     // Both crons fire at 03:17. Only one may count, or one bad moment is two
     // of the three strikes that put the maintenance page up.
@@ -558,7 +575,7 @@ export default {
       }
     }
     // Post timers (A5): due close/open timers fire on the minute tick (one
-    // settings read and nothing else while the module is off).
+    // small index read and nothing else when none is due).
     if (_controller?.cron === "* * * * *") {
       try {
         const timers = await runDuePostTimers(env);
@@ -575,7 +592,7 @@ export default {
         console.error("fediverse sweep failed:", error instanceof Error ? error.message : "unknown");
       }
       // Bookmark reminders (A29): due reminders become notifications (one
-      // settings read and nothing else while the module is off).
+      // small index read and nothing else when none is due).
       try {
         const reminders = await runDueBookmarkReminders(env);
         if (reminders.sent || reminders.dropped) console.info("bookmark reminders", reminders);
@@ -626,6 +643,8 @@ export default {
     // guests go straight through; crawlers are counted, and refused once
     // their share is spent. It never skips Anubis or any check below.
     const response = await withCrawlerBudget(request, requestEnv, ctx, (env) => answerRequest(request, env, ctx));
+    // Held counts go out only when old or many (api/core/write-behind.ts).
+    maybeFlushCounts(requestEnv, ctx);
     // Open tabs hear about it over the live connection (api/live/).
     pokeAfterWrite(request, response, requestEnv, ctx);
     return response;

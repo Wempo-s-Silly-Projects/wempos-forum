@@ -25,6 +25,7 @@
 // than in the profiles topic; core never imports a topic module). Imports only
 // the roles leaf.
 import { forumDb } from "./forum-db.ts";
+import { addCount, pendingCount } from "./write-behind.ts";
 import { NEW_MEMBER_WINDOW_SECONDS } from "../../constants.ts";
 import { publicRole } from "./roles.ts";
 import { ACTIVE_BAN_SQL } from "./visibility.ts";
@@ -84,10 +85,16 @@ export const POST_SELECT =
 
 // View counting (v2.4.3, raw impressions): one view per detail read by a
 // NON-author, applied server-side on the existing GET so no extra network
-// request exists. RETURNING keeps the serialized payload's count fresh —
-// the same request that counts a view also reports the new total.
-export const VIEW_INCREMENT_SQL =
-  "UPDATE posts SET view_count = view_count + 1 WHERE id = ? RETURNING view_count";
+// request exists. Since 2026-12-26 the view is held in this isolate
+// (api/core/write-behind.ts) and written with the others in one batch, so a
+// reader writes no row; publicPost adds what is still held, so the count a
+// page shows includes the view at once, as RETURNING used to.
+export const viewCountKey = (postId: unknown): string => "view:" + String(postId);
+
+export function countPostView(postId: number): void {
+  addCount(viewCountKey(postId), (db, amount) =>
+    db.prepare("UPDATE posts SET view_count = view_count + ? WHERE id = ?").bind(amount, postId));
+}
 
 type Row = Readonly<Record<string, unknown>>;
 type Palette = Readonly<Record<string, string>>;
@@ -270,9 +277,9 @@ export function publicPost(row: Row, publicLevel?: unknown) {
     // POST /api/posts/:id/suggestion-status).
     suggestionStatus: row.suggestion_status || null,
     // View counter (v2.4.3, migration 0009): raw impressions, display-only.
-    // The detail route overrides this with the RETURNING value when it
-    // counted a fresh view, so the payload never reads stale by one.
-    viewCount: Number(row.view_count || 0),
+    // Plus the views this isolate holds and hasn't written yet, so the
+    // payload never reads stale by the views it just counted.
+    viewCount: Number(row.view_count || 0) + pendingCount(viewCountKey(row.id)),
     createdAt: new Date(Number(row.created_at) * 1000).toISOString(),
     lastActivityAt: row.last_activity_at === null || row.last_activity_at === undefined
       ? null
