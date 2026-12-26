@@ -297,3 +297,22 @@ export function missingReplies                                    (fresh        
   const oldest = shown.length > 0 && hasOlder ? Math.min(...shown) : 0;
   return fresh.filter((reply) => Number(reply.id) > oldest && !shown.includes(Number(reply.id)));
 }
+
+// One timer for many askers: whoever wants it soonest wins. A reply must not
+// wait behind the slow catch-up read that a fresh connection starts.
+export function soonestTimer(run            )                            {
+  let timer                                       = null;
+  let due = 0;
+  return (delayMs) => {
+    const at = Date.now() + delayMs;
+    if (timer !== null) {
+      if (at >= due) return;
+      clearTimeout(timer);
+    }
+    due = at;
+    timer = setTimeout(() => {
+      timer = null;
+      run();
+    }, delayMs);
+  };
+}

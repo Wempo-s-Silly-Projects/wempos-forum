@@ -25,7 +25,7 @@
 import { api } from "./api.js";
 import { element, mainContent } from "./dom.js";
 import { tn } from "./i18n.js";
-import { missingReplies, onLive, watchPost } from "./live.js";
+import { missingReplies, onLive, soonestTimer, watchPost } from "./live.js";
                                            
 import { createSubRepliesButton, createSubReplyContainer } from "./render.js";
                                               
@@ -56,7 +56,6 @@ const MAX_RETRIES = 3;
 let thread                    = null;
 let waiting = new Map                   ();
 let readAgain = false;
-let timer                                       = null;
 let busy = false;
 let retries = 0;
 
@@ -172,7 +171,6 @@ async function catchUp(page            , news                      , everything 
 }
 
 async function run()                {
-  timer = null;
   const page = thread;
   // A hidden tab catches up when it shows; a page still being drawn when it's done.
   if (busy || document.hidden || !isOpen(page) || (waiting.size === 0 && !readAgain)) return;
@@ -181,6 +179,7 @@ async function run()                {
   const everything = readAgain;
   waiting = new Map();
   readAgain = false;
+  let nextTryMs = 0;
   try {
     await catchUp(page, news, everything);
     retries = 0;
@@ -190,17 +189,17 @@ async function run()                {
       retries += 1;
       for (const reply of news) waiting.set(reply.id, reply);
       readAgain ||= everything;
-      soon(RETRY_MS * retries);
+      nextTryMs = RETRY_MS * retries;
     }
   } finally {
     busy = false;
-    soon(0);
+    soon(nextTryMs);
   }
 }
 
+const schedule = soonestTimer(() => void run());
 function soon(delayMs        )       {
-  if (timer !== null || (waiting.size === 0 && !readAgain)) return;
-  timer = setTimeout(() => void run(), delayMs);
+  if (waiting.size > 0 || readAgain) schedule(delayMs);
 }
 
 onLive("reply", (reply) => {

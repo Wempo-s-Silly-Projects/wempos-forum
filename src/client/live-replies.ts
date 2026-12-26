@@ -25,7 +25,7 @@
 import { api } from "./api.ts";
 import { element, mainContent } from "./dom.ts";
 import { tn } from "./i18n.ts";
-import { missingReplies, onLive, watchPost } from "./live.ts";
+import { missingReplies, onLive, soonestTimer, watchPost } from "./live.ts";
 import type { LiveReply } from "./live.ts";
 import { createSubRepliesButton, createSubReplyContainer } from "./render.ts";
 import type { RenderPost } from "./render.ts";
@@ -56,7 +56,6 @@ interface OpenThread extends LiveThread { readonly version: number }
 let thread: OpenThread | null = null;
 let waiting = new Map<number, LiveReply>();
 let readAgain = false;
-let timer: ReturnType<typeof setTimeout> | null = null;
 let busy = false;
 let retries = 0;
 
@@ -172,7 +171,6 @@ async function catchUp(page: OpenThread, news: readonly LiveReply[], everything:
 }
 
 async function run(): Promise<void> {
-  timer = null;
   const page = thread;
   // A hidden tab catches up when it shows; a page still being drawn when it's done.
   if (busy || document.hidden || !isOpen(page) || (waiting.size === 0 && !readAgain)) return;
@@ -181,6 +179,7 @@ async function run(): Promise<void> {
   const everything = readAgain;
   waiting = new Map();
   readAgain = false;
+  let nextTryMs = 0;
   try {
     await catchUp(page, news, everything);
     retries = 0;
@@ -190,17 +189,17 @@ async function run(): Promise<void> {
       retries += 1;
       for (const reply of news) waiting.set(reply.id, reply);
       readAgain ||= everything;
-      soon(RETRY_MS * retries);
+      nextTryMs = RETRY_MS * retries;
     }
   } finally {
     busy = false;
-    soon(0);
+    soon(nextTryMs);
   }
 }
 
+const schedule = soonestTimer(() => void run());
 function soon(delayMs: number): void {
-  if (timer !== null || (waiting.size === 0 && !readAgain)) return;
-  timer = setTimeout(() => void run(), delayMs);
+  if (waiting.size > 0 || readAgain) schedule(delayMs);
 }
 
 onLive("reply", (reply) => {
