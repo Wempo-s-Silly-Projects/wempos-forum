@@ -26,7 +26,7 @@
 // private key is never printed: keep the folder out of git, chat and logs,
 // and delete it once both secrets are in.
 import { generateKeyPairSync } from "node:crypto";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -41,14 +41,19 @@ const b64url = (buffer: Buffer): string => buffer.toString("base64url");
 export function makeVapidKeys(dir: string): VapidFiles {
   const publicPath = join(dir, "public.txt");
   const privatePath = join(dir, "private.txt");
-  if (existsSync(privatePath)) throw new Error(privatePath + " already exists; move it away first (never overwrite a live key).");
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
   const jwk = privateKey.export({ format: "jwk" });
   const raw = publicKey.export({ format: "der", type: "spki" }).subarray(-65); // 0x04 || x || y
   const publicB64 = b64url(Buffer.from(raw));
+  // "wx" refuses an existing file in the same step that makes it.
+  try {
+    writeFileSync(privatePath, String(jwk.d), { mode: 0o600, flag: "wx" });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    throw new Error(privatePath + " already exists; move it away first (never overwrite a live key).", { cause: error });
+  }
   writeFileSync(publicPath, publicB64, { mode: 0o644 });
-  writeFileSync(privatePath, String(jwk.d), { mode: 0o600 });
   return { publicKey: publicB64, publicPath, privatePath };
 }
 

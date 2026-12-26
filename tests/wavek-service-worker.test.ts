@@ -43,7 +43,7 @@ const CACHE = (build: string) => "forum-static-" + build;
 const MANIFEST = {
   version: 1,
   build: ["/js/app.js", "/js/icons.js", "/offline.html", "/styles.css"],
-  locales: ["/locales/de.json", "/locales/en.json", "/locales/fr.json"],
+  locales: ["/locales/de.json", "/locales/en.json", "/locales/es.json", "/locales/fr.json"],
   cdn: [] as { url: string; integrity: string }[],
 };
 const escapeAttr = (value: string) => value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -124,7 +124,13 @@ function loadWorker({ build = X, caches = fakeCaches(), deploy, liveClients = []
   deploy ??= { build, online: true, fetched: [] };
   const listeners: Record<string, ((event: unknown) => void)[]> = {};
   const posted: unknown[] = [];
+  const shown: { title: string; body: string; url: string; tag: string }[] = [];
   const self = {
+    registration: {
+      showNotification: async (title: string, options: { body: string; tag: string; data: { url: string } }) => {
+        shown.push({ title, body: options.body, tag: options.tag, url: options.data.url });
+      },
+    },
     location: new URL(`${ORIGIN}/sw.js?build=${encodeURIComponent(build)}`),
     navigator: { languages: ["fr-FR", "en"] },
     addEventListener: (type: string, fn: (event: unknown) => void) => { (listeners[type] ??= []).push(fn); },
@@ -152,7 +158,7 @@ function loadWorker({ build = X, caches = fakeCaches(), deploy, liveClients = []
     for (let index = 0; index < waits.length; index += 1) await waits[index];
     return response;
   };
-  return { fire, caches, deploy, posted };
+  return { fire, caches, deploy, posted, shown };
 }
 
 const nav = (path: string, resultingClientId = "") => ({ request: { url: new URL(path, ORIGIN).href, method: "GET", mode: "navigate" }, resultingClientId, clientId: "" });
@@ -294,11 +300,24 @@ test("Background Sync wakes the open tabs to send the reply outbox", async () =>
 test("a language picked later joins this build's cache under the same version check", async () => {
   const caches = fakeCaches({ [CACHE(X)]: { ...complete(X), "/sw-manifest.json": JSON.stringify(MANIFEST) } });
   const worker = loadWorker({ caches });
-  await worker.fire("message", { data: { type: "cache-locale", code: "de" } });
-  await worker.fire("message", { data: { type: "cache-locale", code: "../evil" } });
+  await worker.fire("message", { origin: ORIGIN, data: { type: "cache-locale", code: "de" } });
+  await worker.fire("message", { origin: "https://evil.test", data: { type: "cache-locale", code: "es" } });
+  await worker.fire("message", { origin: ORIGIN, data: { type: "cache-locale", code: "../evil" } });
   const paths = [...need(caches.stores.get(CACHE(X)), "x").keys()].map((url) => new URL(url).pathname);
   assert.ok(paths.includes("/locales/de.json"));
   assert.ok(!paths.some((path) => path.includes("evil")));
+  assert.ok(!paths.includes("/locales/es.json"), "another origin's message is ignored");
+});
+
+test("a safety push shows its own words and opens its own page, never another site", async () => {
+  const worker = loadWorker();
+  const push = (data: unknown) => worker.fire("push", { data: { json: () => data } });
+  await push({ type: "safety", text: "a removal deadline is close", url: "/?admin", tag: "safety-1" });
+  await push({ type: "safety", text: "x", url: "https://evil.test/", tag: "safety-2" });
+  assert.deepEqual(worker.shown, [
+    { title: "Wempo's Forum", body: "a removal deadline is close", url: "/?admin", tag: "safety-1" },
+    { title: "Wempo's Forum", body: "x", url: "/", tag: "safety-2" },
+  ]);
 });
 
 test("registration waits for a build stamp and versions the worker URL with it", async () => {

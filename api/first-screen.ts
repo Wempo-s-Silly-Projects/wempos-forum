@@ -88,7 +88,7 @@ class ShimElement {
     const tag = this.tagName.toLowerCase();
     if (!SAFE_TAGS.has(tag)) return attributeEscape(this.text);
     const attributes = [...this.attributes]
-      .filter(([name, value]) => SAFE_ATTRIBUTES.has(name) && (name !== "href" && name !== "src" || value.startsWith("/") && !value.startsWith("//") || isSafeLinkUrl(value)))
+      .filter(([name, value]) => SAFE_ATTRIBUTES.has(name) && (name !== "href" && name !== "src" || isSafeLinkUrl(value)))
       .map(([name, value]) => ` ${name}="${attributeEscape(value)}"`).join("");
     return tag === "img" ? `<img${attributes}>` : `<${tag}${attributes}>${attributeEscape(this.text)}</${tag}>`;
   }
@@ -135,7 +135,7 @@ function authorBlock(author: unknown): string {
   const who = author && typeof author === "object" ? author as Json : null;
   const name = who && typeof who.username === "string" ? who.username : "";
   if (!name) return `<div class="post-author"><span class="author-name"></span></div>`;
-  const avatar = typeof who?.avatarUrl === "string" && /^\/[^/]/.test(who.avatarUrl)
+  const avatar = typeof who?.avatarUrl === "string" && who.avatarUrl.startsWith("/") && isSafeLinkUrl(who.avatarUrl)
     ? `<img class="avatar" src="${attributeEscape(who.avatarUrl)}" alt="">`
     : `<span class="avatar" aria-hidden="true"></span>`;
   return `<div class="post-author">${avatar}<a class="author-name" href="/users/${attributeEscape(encodeURIComponent(name))}">${attributeEscape(name)}</a></div>`;

@@ -177,6 +177,17 @@ test("first screen: member text and names are escaped", () => {
   assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/);
 });
 
+test("first screen: no link or avatar can leave the site dressed as a local path", () => {
+  // Browsers read "/\\host" and "/<tab>/host" as "//host" (another site).
+  for (const target of ["//evil.test", "/\\evil.test", "/\t/evil.test"]) {
+    const html = renderFirstScreen("/api/posts/7", {
+      id: 7, body: `[x](${target})`, createdAt: "2026-01-01T00:00:00.000Z", author: { username: "a", avatarUrl: target + "/a.png" },
+    });
+    assert.ok(html.includes("post-card"));
+    assert.doesNotMatch(html, /(?:href|src)="[^"]*evil/, JSON.stringify(target));
+  }
+});
+
 test("first screen: only the plain home feed and a thread get one, matching the client's own read", () => {
   const at = (path: string, modules: string[] = []) => {
     const url = new URL("https://forum.test" + path);

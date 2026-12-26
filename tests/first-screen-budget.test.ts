@@ -49,7 +49,7 @@ const BLOCKING_REQUEST_BUDGET = 7;
 
 function blockingAssets(): string[] {
   const sheets = [...head.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1] ?? "");
-  const scripts = [...head.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1] ?? "");
+  const scripts = [...head.matchAll(/<script src="([^"]+)">/g)].map((m) => m[1] ?? "");
   return [...sheets, ...scripts];
 }
 

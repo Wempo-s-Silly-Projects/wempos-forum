@@ -371,6 +371,7 @@ self.addEventListener("fetch", (event) => {
 // ---- messages and Background Sync (offline reply outbox) -------------------
 
 self.addEventListener("message", (event) => {
+  if (event.origin !== self.location.origin) return;
   const data = event.data || {};
   if (data.type === "cache-locale" && typeof data.code === "string" && /^[A-Za-z-]{2,12}$/.test(data.code)) {
     event.waitUntil(addLocale(data.code).catch(() => {}));
@@ -458,6 +459,11 @@ function pushText(data, words) {
       return { title: words.title, body: actor ? pushFill(words.dmFrom, actor) : words.dm };
     case "test":
       return { title: words.title, body: words.test };
+    // Removal-deadline alerts for the owner and the second responder only
+    // (the server picks who). It writes the words, and they never say
+    // anything about the request itself.
+    case "safety":
+      return { title: words.title, body: text };
     default:
       return { title: words.title, body: words.dm };
   }
@@ -501,15 +507,9 @@ self.addEventListener("notificationclick", (event) => {
 // The settings page hands over the notification words in the member's
 // language. Same-origin pages only; known names, short strings.
 self.addEventListener("message", (event) => {
+  if (event.origin !== self.location.origin) return;
   const message = event.data;
   if (!message || message.type !== "forum-push-strings") return;
-  let sameOrigin;
-  try {
-    sameOrigin = Boolean(event.source && new URL(event.source.url).origin === self.location.origin);
-  } catch {
-    sameOrigin = false;
-  }
-  if (!sameOrigin) return;
   const words = pushCleanWords(message.strings);
   event.waitUntil(caches.open(PUSH_WORDS_CACHE).then((cache) => cache.put(PUSH_WORDS_KEY, new Response(JSON.stringify(words), {
     headers: { "Content-Type": "application/json" },
