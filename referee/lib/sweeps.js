@@ -32,7 +32,7 @@ const IDS = [...FIRST_IDS, 31, 32, ...OUTCAST_POSTS];
 const PICTURE_IDS = Array.from({ length: 11 }, (_, i) => uuid(i + 1));
 const NAMES = CAST.map((member) => member.name);
 const READERS = ["guest", "member", "member-2", "blocked", "banned", "kid", "admin", "owner"];
-const WRITERS = ["member", "member-2", "owner"];
+const WRITERS = ["member", "member-2", "kid", "admin", "owner"];
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 
 const valuesFor = (value) => {
@@ -99,9 +99,9 @@ export function sweepRequests(patterns, shapes) {
     const key = `${shape.method} ${routeOf(shape.path)}`;
     if (writes.has(key)) continue;
     writes.add(key);
-    const { method, headers, body, path } = shape;
+    const { method, headers, body, path, before } = shape;
     const asks = [...sweepPath(path).map((next) => ({ path: next, body })), ...sweepBody(body).map((next) => ({ path, body: next }))];
-    for (const ask of asks) for (const viewer of WRITERS) out.push({ world: "modules-on", viewer, method, headers, ...ask });
+    for (const ask of asks) for (const viewer of WRITERS) out.push({ world: shape.ownWorld ?? "modules-on", viewer, method, headers, before, ...ask });
   }
   return out;
 }

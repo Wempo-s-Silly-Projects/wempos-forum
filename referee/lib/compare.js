@@ -114,6 +114,33 @@ function firstTextDifference(a, b) {
   return { at: i, before: a.slice(Math.max(0, i - 40), i + 80), after: b.slice(Math.max(0, i - 40), i + 80) };
 }
 
+// A page in two parts: what is on it, and the scripts it asks for. Comments
+// and spacing are neither, and a rebuilt page may load its code differently.
+const SCRIPT_TAGS = /<script\b[^>]*>[\s\S]*?<\/script\s*>|<link\b[^>]*rel="modulepreload"[^>]*>/gi;
+export function pageParts(html) {
+  const bare = html.replace(/<!--[\s\S]*?-->/g, "");
+  const scripts = (bare.match(SCRIPT_TAGS) ?? []).map((tag) => tag.replace(/\s+/g, " ")).sort();
+  // Data for the page and structured data are content, not code.
+  const isData = (tag) => /type="application\/(ld\+json|json)"/i.test(tag);
+  return {
+    content: bare.replace(SCRIPT_TAGS, (tag) => (isData(tag) ? tag : "")).replace(/\s+/g, " ").trim(),
+    scripts: scripts.filter((tag) => !isData(tag)).join("\n"),
+  };
+}
+const isPage = (text) => /^\s*<!doctype html/i.test(text);
+
+function diffTexts(before, after, path, out) {
+  if (before === after) return;
+  if (!isPage(before) || !isPage(after)) {
+    out.push({ path, kind: "text", ...firstTextDifference(before, after) });
+    return;
+  }
+  const a = pageParts(before);
+  const b = pageParts(after);
+  if (a.content !== b.content) out.push({ path, kind: "text", ...firstTextDifference(a.content, b.content) });
+  if (a.scripts !== b.scripts) out.push({ path: `${path} scripts`, kind: "text", ...firstTextDifference(a.scripts, b.scripts) });
+}
+
 function diffBodies(before, after, path, out) {
   const ba = before ?? { kind: "none" };
   const bb = after ?? { kind: "none" };
@@ -122,7 +149,7 @@ function diffBodies(before, after, path, out) {
   } else if (ba.kind === "json") {
     jsonDiff(ba.value, bb.value, path, out);
   } else if (ba.kind === "text") {
-    if (ba.value !== bb.value) out.push({ path, kind: "text", ...firstTextDifference(ba.value, bb.value) });
+    diffTexts(ba.value, bb.value, path, out);
   } else if (ba.kind === "bytes") {
     if (ba.sha256 !== bb.sha256) out.push({ path, kind: "bytes", before: `${ba.length} bytes`, after: `${bb.length} bytes` });
   }
@@ -166,9 +193,11 @@ export function diffRecordings(before, after) {
   }
   // Which limiter was asked, and with whose key: a dropped limiter, or one
   // whole site sharing a bucket, is a change members would feel.
+  // The AI jobs behind one request run side by side, so their order says nothing.
   for (const [field, path] of [["rateLimits", "rate limits"], ["ai", "AI calls"]]) {
-    const x = before[field] ?? [];
-    const y = after[field] ?? [];
+    const inOrder = (calls = []) => (field === "ai" ? calls.map((call) => JSON.stringify(call)).sort() : calls);
+    const x = inOrder(before[field]);
+    const y = inOrder(after[field]);
     if (JSON.stringify(x) !== JSON.stringify(y)) out.push({ path, kind: "value", before: x, after: y });
   }
   const oa = JSON.stringify(before.outbound ?? []);

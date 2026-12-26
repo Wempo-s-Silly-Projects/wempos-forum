@@ -22,10 +22,11 @@
 // Builds on disk, and the recorder that runs a build in parallel runner
 // processes and merges their recordings in catalogue order.
 import { execFileSync, spawn } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, openSync, rmSync, symlinkSync, writeFileSync, writeSync } from "node:fs";
+import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readdirSync, rmSync, symlinkSync, writeFileSync, writeSync } from "node:fs";
 import { cpus, homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { applyMigrations, migrationsIn, openDatabase } from "./d1.js";
 import { readJsonLines, readLines } from "./lines.js";
 import { mergeCoverage } from "./coverage.js";
 
@@ -99,6 +100,26 @@ function mergeShards(files, out) {
   }
   closeSync(fd);
   return total;
+}
+
+// The seeded databases as the build would find them after its deploy: with
+// the migrations it brings that the base doesn't have. Without any, the
+// base's own databases will do.
+export function templatesFor({ baseDir, buildDir, templatesDir, outDir }) {
+  const known = new Set(migrationsIn(join(baseDir, "migrations")));
+  const extra = migrationsIn(join(buildDir, "migrations")).filter((file) => !known.has(file));
+  if (!extra.length) return { templatesDir, extra };
+  const upgraded = join(outDir, "templates");
+  mkdirSync(upgraded, { recursive: true });
+  for (const file of readdirSync(templatesDir)) {
+    copyFileSync(join(templatesDir, file), join(upgraded, file));
+    if (!file.endsWith(".sqlite") || file.endsWith(".search.sqlite")) continue;
+    const sqlite = openDatabase(join(upgraded, file));
+    const { skipped } = applyMigrations(sqlite, join(buildDir, "migrations"), extra);
+    sqlite.close();
+    if (skipped.length) throw new Error(`${file}: ${skipped[0].file} failed: ${skipped[0].error}`);
+  }
+  return { templatesDir: upgraded, extra };
 }
 
 export async function record({ buildDir, templatesDir, casesFile, outDir, reverse = false, coverage = false, shards = Math.max(1, Math.min(cpus().length, 8)) }) {

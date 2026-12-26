@@ -19,11 +19,13 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { applyTriage, diffRecordings } from "../lib/compare.js";
+import { openDatabase } from "../lib/d1.js";
+import { templatesFor } from "../lib/record.js";
 import { readJsonLines, readLines, recordingId, writeLines } from "../lib/lines.js";
 import { notBuiltYet } from "../lib/report.js";
 import { totpCode } from "../lib/scripted.js";
@@ -63,6 +65,39 @@ test("a different write, rate limit, AI call or outbound fetch is noticed", () =
   assert.deepEqual(paths({ rateLimits: ["WRITE 3"] }, {}), ["rate limits"]);
   assert.deepEqual(paths({}, { ai: ["model"] }), ["AI calls"]);
   assert.deepEqual(paths({ outbound: ["GET https://a.test/"] }, {}), ["outbound fetches"]);
+});
+
+test("AI jobs that run side by side may start in any order", () => {
+  assert.deepEqual(paths({ ai: ["one", "two"] }, { ai: ["two", "one"] }), []);
+});
+
+test("a page's comments don't count, its words and its scripts do, apart from each other", () => {
+  const page = (inside) => ({ body: { kind: "text", value: `<!DOCTYPE html>\n<title>hi</title>${inside}` } });
+  assert.deepEqual(paths(page("<!-- old -->  <p>a</p>"), page(" <!-- new --><p>a</p>")), []);
+  assert.deepEqual(paths(page("<p>a</p>"), page("<p>b</p>")), ["body"]);
+  assert.deepEqual(paths(page('<script src="/a.js"></script>'), page('<script src="/b.js"></script>')), ["body scripts"]);
+  assert.deepEqual(paths(page('<script type="application/ld+json">{"a":1}</script>'), page('<script type="application/ld+json">{"a":2}</script>')), ["body"]);
+});
+
+test("a build is recorded with the migrations it brings", () => {
+  const dir = mkdtempSync(join(tmpdir(), "referee-"));
+  try {
+    for (const [build, files] of [["base", ["0001_a.sql"]], ["new", ["0001_a.sql", "0002_b.sql"]]]) {
+      mkdirSync(join(dir, build, "migrations"), { recursive: true });
+      for (const file of files) writeFileSync(join(dir, build, "migrations", file), `CREATE TABLE t${file.slice(0, 4)} (id INTEGER);`);
+    }
+    mkdirSync(join(dir, "templates"));
+    openDatabase(join(dir, "templates", "base.sqlite")).close();
+    const where = { baseDir: join(dir, "base"), templatesDir: join(dir, "templates"), outDir: join(dir, "out") };
+    assert.equal(templatesFor({ ...where, buildDir: join(dir, "base") }).templatesDir, join(dir, "templates"));
+    const own = templatesFor({ ...where, buildDir: join(dir, "new") });
+    assert.deepEqual(own.extra, ["0002_b.sql"]);
+    const sqlite = openDatabase(join(own.templatesDir, "base.sqlite"));
+    assert.deepEqual(sqlite.prepare("SELECT name FROM sqlite_master").all().map((row) => row.name), ["t0002"]);
+    sqlite.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("triage only accepts the difference it names", () => {

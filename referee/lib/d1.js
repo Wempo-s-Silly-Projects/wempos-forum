@@ -165,9 +165,10 @@ export function splitSql(text) {
 
 // Applies <dir>/*.sql in order; one transaction per file. Returns the
 // statements SQLite refused (D1-only syntax), which the template records.
-export function applyMigrations(sqlite, dir) {
+export const migrationsIn = (dir) => readdirSync(dir).filter((name) => name.endsWith(".sql")).sort();
+
+export function applyMigrations(sqlite, dir, files = migrationsIn(dir)) {
   const skipped = [];
-  const files = readdirSync(dir).filter((name) => name.endsWith(".sql")).sort();
   for (const file of files) {
     sqlite.exec("BEGIN");
     for (const statement of splitSql(readFileSync(join(dir, file), "utf8"))) {

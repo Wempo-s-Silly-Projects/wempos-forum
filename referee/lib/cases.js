@@ -21,10 +21,11 @@
 /* global URL */
 // The case catalogue: what gets asked, by whom, in which world. Made once
 // from the baseline build (its route inventory) plus the request specimens
-// mined from development's old test suite (data/harvested.jsonl), then
-// saved, so every build answers exactly the same list in the same order.
+// mined from development's old test suite (data/harvested.jsonl) and the
+// writes development said yes to (data/working.jsonl), then saved, so every build answers exactly the same list in the same order.
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { dirname, join } from "node:path";
 import { examplesFor, scanRoutes } from "./inventory.js";
 import { phaseOf } from "./phases.js";
 import { featureRequests } from "./features.js";
@@ -33,6 +34,7 @@ import { placeRequests } from "./places.js";
 import { scriptedRequests } from "./scripted.js";
 import { settingRequests } from "./settings.js";
 import { sweepRequests } from "./sweeps.js";
+import { declaredLimits, ladenReads, loadWorking, pageRequests, workingRequests, workingShapes } from "./working.js";
 import { VIEWERS } from "./world.js";
 
 const WRITE_METHODS = ["POST", "PUT", "PATCH", "DELETE"];
@@ -163,7 +165,14 @@ export function buildCatalogue(baselineDir, harvestFile, { full = true } = {}) {
   for (const request of cornerRequests()) add({ source: "corners", ...request });
   for (const request of placeRequests()) add({ source: "places", ...request });
   for (const request of settingRequests(baselineDir)) add({ source: "settings", ...request });
-  for (const request of sweepRequests(patterns, shapes)) add({ source: "sweep", ...request });
+  // One that works goes first wherever a write is asked only once.
+  const working = workingShapes(loadWorking(join(dirname(harvestFile), "working.jsonl")));
+  const tried = [...working, ...shapes];
+  const limits = declaredLimits(baselineDir);
+  for (const request of sweepRequests(patterns, tried)) add({ source: "sweep", ...request });
+  for (const request of workingRequests(working, limits, { fieldPlaces, withValueAt })) add({ source: "working", ...request });
+  for (const request of pageRequests(shapes, limits)) add({ source: "pages", ...request });
+  for (const request of ladenReads([...pathsByPattern.values()].flat())) add({ source: "laden", ...request });
   // Half the forum is behind module switches: the real requests again with
   // every module on, and once more with every setting off its default.
   for (const world of ["modules-on", "settings-flipped"]) {
@@ -173,13 +182,13 @@ export function buildCatalogue(baselineDir, harvestFile, { full = true } = {}) {
     }
   }
   const seenRoutes = new Set();
-  for (const shape of shapes) {
+  for (const shape of tried) {
     const route = `${shape.method} ${shape.path.split("?")[0].replace(/\d+/g, ":n")}`;
     if (shape.method === "GET" || seenRoutes.has(route)) continue;
     seenRoutes.add(route);
     // Caps and trims only show when everything is full.
-    for (const viewer of ["member", "owner"]) add({ source: "edge", world: "busy-modules", viewer, method: shape.method, path: shape.path, host: shape.host, headers: shape.headers, body: shape.body });
-    for (const world of ["default", "modules-on"]) for (const viewer of EDGE_VIEWERS) add({ source: "edge", world, viewer, method: shape.method, path: shape.path, host: shape.host, headers: shape.headers, body: shape.body });
+    for (const viewer of ["member", "owner"]) add({ source: "edge", world: "busy-modules", viewer, method: shape.method, path: shape.path, host: shape.host, headers: shape.headers, body: shape.body, before: shape.before });
+    for (const world of ["default", "modules-on"]) for (const viewer of EDGE_VIEWERS) add({ source: "edge", world: shape.ownWorld ?? world, viewer, method: shape.method, path: shape.path, host: shape.host, headers: shape.headers, body: shape.body, before: shape.before });
   }
   // The same write twice in a row, and its text wrapped in spaces.
   for (const testCase of [...cases]) {
@@ -198,7 +207,7 @@ export function buildCatalogue(baselineDir, harvestFile, { full = true } = {}) {
   }
   // Every field of every write once with each odd value, or left out.
   const twistedFields = new Set();
-  for (const shape of shapes) {
+  for (const shape of tried) {
     if (shape.method === "GET" || !shape.body) continue;
     const fields = parsed(shape.body);
     for (const place of fieldPlaces(fields)) {
@@ -209,7 +218,7 @@ export function buildCatalogue(baselineDir, harvestFile, { full = true } = {}) {
       for (const value of ODD_FIELD_VALUES) {
         const body = JSON.stringify(withValueAt(fields, place, value));
         for (const viewer of shape.viewers.size && ![...shape.viewers].some((who) => /guest|relay/.test(who)) ? ["member", "owner"] : ["guest-session", "member"]) {
-          add({ source: "odd-field", world: "modules-on", viewer, method: shape.method, path: shape.path, host: shape.host, headers: shape.headers, body });
+          add({ source: "odd-field", world: shape.ownWorld ?? "modules-on", viewer, method: shape.method, path: shape.path, host: shape.host, headers: shape.headers, body, before: shape.before });
         }
       }
     }

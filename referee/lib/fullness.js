@@ -186,10 +186,11 @@ const BUSY_FIRST_USER = 1001;
 const BUSY_FIRST_POST = 2001;
 
 // More rows than any page holds. alice (3) owns the personal lists. Times
-// tie in pairs on purpose: a dropped tie-break reorders the page.
+// tie in sevens on purpose, so hardly any page ends between two times: a
+// dropped tie-break reorders the page or loses a row at its edge.
 export function seedBusy(sqlite, log, now) {
   const add = inserter(sqlite, log);
-  const each = (fn) => { for (let i = 0; i < BUSY; i += 1) fn(i, now - DAY - Math.floor(i / 2) * 600); };
+  const each = (fn) => { for (let i = 0; i < BUSY; i += 1) fn(i, now - DAY - Math.floor(i / 7) * 600); };
   const user = (i) => BUSY_FIRST_USER + i;
   const post = (i) => BUSY_FIRST_POST + i;
   sqlite.exec("BEGIN");

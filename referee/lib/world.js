@@ -30,6 +30,7 @@ import { pathToFileURL } from "node:url";
 import { applyMigrations, openDatabase } from "./d1.js";
 import { EPOCH_MS, installDeterminism, resetDeterminism } from "./determinism.js";
 import { LINK_TOKENS, seedBusy, seedDetails, seedEdges } from "./fullness.js";
+import { seedLaden } from "./laden.js";
 
 export const NOW = Math.floor(EPOCH_MS / 1000);
 export const DAY = 86400;
@@ -203,6 +204,8 @@ export const WORLDS = {
   "site-down": { db: [], env: { MAINTENANCE_MODE: "on" } },
   "busy-modules": { db: ["modules-on", "busy"], env: {}, search: true },
   busy: { db: ["busy"], env: {} },
+  // Every feature in use, every capped list full (lib/laden.js).
+  laden: { db: ["modules-on", "laden"], env: { AUTOMOD_ENABLED: "true", AUTOMOD_KEY: "referee-automod-key", ANALYTICS_ENABLED: "true" }, search: true },
   // Mail, Wempo Chat, Wempo Accounts and the kid switch all hooked up.
   connected: {
     db: ["kids-on"], services: true, search: true,
@@ -262,6 +265,7 @@ function applyVariant(sqlite, variant, { moduleIds, settings }, log) {
     run(sqlite, log, "INSERT INTO site_settings (key, value, updated_at) VALUES ('experiment.running', ?, ?)", JSON.stringify({ on: true, share: 50, started: NOW - 3 * DAY }), NOW - 3 * DAY);
   }
   if (variant === "busy") seedBusy(sqlite, log, NOW);
+  if (variant === "laden") seedLaden(sqlite, log, NOW);
   if (variant === "login-required") {
     run(sqlite, log, "INSERT OR REPLACE INTO site_settings (key, value, updated_at) VALUES ('setting.login_required', 'true', ?)", NOW - DAY);
   }

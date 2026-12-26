@@ -312,5 +312,13 @@ export function scriptedRequests() {
   for (const path of ["accounts", "lobby", "reports"]) ask("owner", "GET", `/api/admin/wempo-chat/${path}`, null, connected);
   ask("owner", "POST", "/api/admin/wempo-chat/accounts", { username: "x", disabled: true }, connected);
   for (const id of ["test-ready", "twemoji"]) ask("owner", "PUT", `/api/admin/experiments/${id}`, { on: true }, connected);
+  // Leaving after a wiki edit of somebody else's post: the edit history still
+  // names the leaver, and nothing in the database clears that by itself.
+  for (const viewer of ["member-2", "new-member", "kid", "admin", "owner"]) {
+    for (const id of [201, 206]) {
+      const edit = { viewer, method: "PATCH", path: `/api/posts/${id}`, body: JSON.stringify({ body: "a wiki edit by somebody else" }) };
+      ask(viewer, "POST", "/api/me/delete", null, { world: "laden", before: [edit] });
+    }
+  }
   return out;
 }

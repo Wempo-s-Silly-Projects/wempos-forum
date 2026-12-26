@@ -23,7 +23,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildCatalogue } from "../lib/cases.js";
-import { WORK, REFEREE_DIR, materialize, record } from "../lib/record.js";
+import { WORK, REFEREE_DIR, materialize, record, templatesFor } from "../lib/record.js";
 import { buildTemplates } from "../lib/world.js";
 import { RealDate } from "../lib/determinism.js";
 import { compareRuns, writeReport } from "../lib/report.js";
@@ -66,8 +66,9 @@ export async function prepare(base, quick) {
 export async function recordBuild(prepared, buildRef, name, { reverse = false, coverage = false } = {}) {
   const build = materialize(buildRef);
   const outDir = join(WORK, "runs", name);
-  const stats = await record({ buildDir: build.dir, templatesDir: join(prepared.dir, "templates"), casesFile: join(prepared.dir, "cases.jsonl"), outDir, reverse, coverage });
-  writeFileSync(join(outDir, "run.json"), JSON.stringify({ build: build.label, prepared: prepared.dir, ...stats }, null, 1));
+  const { templatesDir, extra } = templatesFor({ baseDir: prepared.build.dir, buildDir: build.dir, templatesDir: join(prepared.dir, "templates"), outDir });
+  const stats = await record({ buildDir: build.dir, templatesDir, casesFile: join(prepared.dir, "cases.jsonl"), outDir, reverse, coverage });
+  writeFileSync(join(outDir, "run.json"), JSON.stringify({ build: build.label, prepared: prepared.dir, ownMigrations: extra, ...stats }, null, 1));
   return { outDir, build, stats };
 }
 
