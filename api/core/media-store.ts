@@ -221,6 +221,21 @@ export async function guardedPutVerified(env: Env, bucket: MediaBucket, key: str
   return false;
 }
 
+// For an upload whose D1 write threw. D1 can report an error for a batch that
+// did commit, and from step 4 the object may then be the only copy, so it is
+// deleted only once D1 answers that no row names it (`namedSql` finds one).
+// If D1 can't say, the object stays: a stray object costs less than an image.
+export async function dropUnnamedObject(
+  db: ForumDb, bucket: MediaBucket, key: string, namedSql: string, binds: readonly unknown[],
+): Promise<void> {
+  try {
+    if (await db.prepare(namedSql).bind(...binds).first()) return;
+    await bucket.delete(key);
+  } catch (error) {
+    console.error("r2 cleanup skipped, object kept:", error instanceof Error ? error.message : "unknown");
+  }
+}
+
 export async function guardedHeadMatches(env: Env, bucket: MediaBucket, key: string, size: number, sha256: string): Promise<boolean> {
   if (!(await r2Allows(env, "B"))) return false;
   try {

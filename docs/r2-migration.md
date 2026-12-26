@@ -1,109 +1,90 @@
 # Moving image storage from D1 to R2
 
-> **Being rewritten (2026-12-26).** The details below describe the first,
-> attachments-only version. What the code does now: one switch, `MEDIA_STEP`
-> (0 off, 1 copy and verify, 2 new uploads to both, 3 read R2 first,
-> 4 R2 only), replaces `MEDIA_COPY_JOB`; `MEDIA_RESTORE = "yes"` at steps 1-3
-> copies images back into D1. The migrations are 0142 (attachments),
-> 0143 (usage guard), 0144 (GIFs) and 0145 (avatars), not 0133. They must be
-> on a database before that environment runs this code with `MEDIA` bound.
+**Status (2026-12-26): the code is written and tested against fakes, and does
+nothing until `MEDIA_STEP` is set.** Production has no `MEDIA` binding, so
+every image there stays in D1. Beta binds `MEDIA` to the bucket
+`wempos-forum-r2`.
 
-**Status (2026-12-26): the code for post and reply attachments is in, and does
-nothing until R2 is switched on.** Production has no `MEDIA` binding (the
-`[[r2_buckets]]` block in `wrangler.toml` is commented out), so every image
-there stays in D1 exactly as before. Beta already binds `MEDIA` to the bucket
-`wempos-forum-r2`, so on beta new uploads go to R2 as soon as this code and
-migration 0133 are there.
+Why: the D1 database is capped at 5 GB on the free plan. It was about 165 MB
+on 2026-12-26, and about 160 MB of that was image bytes. R2 has its own free
+10 GB.
 
-Why: the D1 database has a 5 GB cap on the free plan. It was 164 MB on
-2026-12-17 and growing, and most of that growth is image bytes stored in
-pieces (`attachment_chunks`). R2 has its own free 10 GB.
+It covers post and reply attachments, gallery GIFs and avatars.
 
-## What Wempo needs to do
+## The one switch: `MEDIA_STEP`
 
-Nothing has been switched on. These are your decisions and clicks:
+Set under `[vars]` (production) or `[env.beta.vars]` (beta). Unset, or without
+the `MEDIA` binding, it is 0.
 
-1. **Check whether R2 is already on for your account.** Cloudflare dashboard →
-   **Storage & databases** → **R2 object storage** → **Overview**. If you see a
-   bucket list (beta's `wempos-forum-r2` should be there, since `wrangler.toml`
-   binds it for beta), R2 is already on and step 2 is done.
-2. **If R2 is not on yet, decide whether to turn it on.** R2 needs a payment
-   method (card or PayPal) on the account before it can be activated, even if
-   you only ever use the free amount (Cloudflare Community answer,
-   2026-12-07: https://community.cloudflare.com/t/r2-free-tier-is-a-payment-method-required-on-the-free-plan/987997 ;
-   "A primary payment method is required to purchase Cloudflare products",
-   https://developers.cloudflare.com/billing/get-started/create-billing-profile/ ,
-   checked 2026-12-26). This is **not** the Workers Paid plan; Workers stays on
-   Free. But be clear on this: R2 has **no spending cap**. Anything over the
-   free amount (10 GB-month storage, 1 million Class A and 10 million Class B
-   operations a month, https://developers.cloudflare.com/r2/pricing/ , checked
-   2026-12-26) is billed to that card every 30 days. The numbers below stay
-   far under it, but a card on file is the price of entry. To turn it on:
-   **R2 object storage** → **Overview** → the subscribe / purchase R2 button →
-   add the payment method → confirm (it shows $0 for the free tier).
-3. **Make the production bucket.** **R2 object storage** → **Create bucket** →
-   name `wempos-forum-media`, location **Automatic**, default storage class
-   **Standard** (never *Infrequent Access*: it has no free tier) → **Create**.
-   (Or tell an agent "make the bucket" and it runs
-   `pnpm exec wrangler r2 bucket create wempos-forum-media`.)
-4. **Optional but smart:** **Billing** → **Notifications** (or **Manage
-   account → Notifications**) → add a usage-based billing alert for R2, so you
-   hear about it long before any charge.
-5. **Say go, in your own words.** Then an agent: applies migration 0133 to the
-   production database under the NAME-PRESENCE ritual, uncomments the three
-   `[[r2_buckets]]` lines in `wrangler.toml`, and ships it the normal way
-   (release gate, `pnpm run deploy`). From then on new uploads go to R2.
-6. **Later, a separate go for the old images.** Set `MEDIA_COPY_JOB = "copy"`
-   under `[vars]` (copies and verifies, keeps the D1 bytes), and once that has
-   run clean for a while, `MEDIA_COPY_JOB = "move"` (also deletes the D1 bytes
-   after verifying each object). Only "move" shrinks the database.
+| Step | What happens | Way back |
+|---|---|---|
+| 0 | images live in D1, as always; queued R2 deletions still drain | |
+| 1 | the minute cron copies old images to R2 and checks each one; D1 keeps everything | set 0 |
+| 2 | new uploads are written to both D1 and R2 | set 1 |
+| 3 | reads try R2 first, then D1 | set 2 |
+| 4 | new uploads go to R2 only, and the cron swaps D1 bytes for a zero-length marker after a fresh check | set 3 with `MEDIA_RESTORE = "yes"` |
+
+**Leaving step 4:** go to step 3 (2 and 1 also work) with
+`MEDIA_RESTORE = "yes"`. Images that only live in R2 keep being served from R2
+while the cron writes them back into D1. Don't go to step 0, and don't remove
+the `MEDIA` binding, until the restore is done: at 0 an image that has only
+its marker left is a 404.
+
+## Before each step
+
+1. Migrations 0142 to 0145 must be on that environment's database **before**
+   it runs this code with `MEDIA` bound (NAME-PRESENCE ritual).
+2. Move up one step at a time, only after the last one has finished its pass
+   and an audit found no mismatch: every image's SHA-256 in R2 equals the one
+   in D1.
+3. Step 4 waits until `r2_usage.d1_fallbacks` stops growing at step 3, and
+   until there is a backup of the image bytes. It is the only step that
+   deletes anything.
+4. **Production:** each switch needs Wempo's OK in his own words. R2 bills
+   anything over the free allowance instead of blocking it.
 
 ## How it works
 
-All in `api/attachment-media.ts`, `api/attachments.ts` and migration 0133.
+| Kind | Code | R2 key | Ledger table |
+|---|---|---|---|
+| Attachments | `api/attachment-media.ts` | `attachments/<id>` | `r2_attachment_objects` (0142) |
+| GIFs | `api/gif-media.ts` | `gifs/<id>` | `r2_gif_objects` (0144) |
+| Avatars | `api/avatar-media.ts` | `avatars/<user id>/v/<version>` | `r2_avatar_objects` (0145) |
 
-| Piece | Without `MEDIA` | With `MEDIA` |
-|---|---|---|
-| New upload (`insertAttachments`) | bytes in `attachment_chunks`, as before | `put` to R2 key `attachments/<attachment id>` with the image's SHA-256 (R2 refuses a mismatch), then `head` must show the same size and SHA-256. D1 gets the metadata row as before, ONE zero-length chunk row (the marker) and an `r2_attachment_objects` row (size, sha256). If R2 fails or doesn't verify, that file goes into D1 chunks as before. |
-| Serving `GET /api/attachments/:id` | D1 chunks, as before | R2 first, then the D1 chunks, then the usual 404. Same row check, same visibility (pending: author and staff only), same `imageResponse` headers and edge cache, so the response is byte-identical. |
-| Admin attachment desk | old SQL | size and chunk count come from `r2_attachment_objects` when only the marker is in D1, so the numbers shown don't change |
-| Deletes | as before | every way an attachment row disappears (post or account deleted, reject, revoke, TAKE IT DOWN) cascades to `r2_attachment_objects`; a trigger queues the key in `r2_deletions`; the every-minute cron deletes it from R2 within a minute or so, and only if the attachment row is really gone (a table rebuild in a future migration must never cost an image) |
-| Copy job | does nothing | runs only when `MEDIA_COPY_JOB` is `copy` or `move`, see below |
+- **Ledger:** a row means R2 holds this image, with the size and SHA-256 that
+  R2 itself confirmed after the upload. Nothing is ever read from R2 without
+  one, because an old bucket can hold stale objects. Keys named
+  `avatars/<user id>` without `/v/` are old, and are never touched.
+- **Marker:** when the bytes live only in R2, D1 keeps one zero-length chunk
+  (or a zero-length avatar), so every "does this have an image" check, the
+  approve step and the delete cascade work as before.
+- **Reading bytes:** `attachmentBytes`, `gifBytes` and `fetchAvatarBytes` are
+  the only functions that fetch bytes. Don't read the chunk tables directly:
+  at step 4 they hold only markers. Who may see an image is decided before
+  these are called, from D1 rows.
+- **Deleting:** removing the D1 row in any way removes the ledger row, and a
+  trigger queues the object in `r2_deletions`. The cron deletes it within a
+  minute or so, and only if nothing in D1 names it any more.
+- **Failed writes:** after a failed D1 write, an uploaded object is removed
+  only once D1 confirms no row names it. D1 can report an error for a write
+  that went through, and from step 4 the object may be the only copy.
+- **The cron job** (`api/media-tick.ts`) handles a few images a minute, keeps
+  its place in the `r2_*copy_state` tables, and rests a day after a full pass.
+  That daily pass also picks up images the community importer writes to D1.
+  Changing the step starts a new pass at once.
 
-The marker row is why nothing else had to change: every "does this attachment
-still have bytes" check (`attachmentRowsForView`, `lookupCanonicalByHash`, the
-desk), the approve relabel (pending → approved) and the delete cascade all work
-on `attachment_chunks` as they always did. The marker holds zero bytes.
+## The usage guard
 
-### The copy job (old images)
+The Worker counts its own R2 calls in `r2_usage` (0143) and stops at 80% of
+the free allowance: 800,000 writes and 8,000,000 reads a month, 8 GB stored.
+`R2_MAX_CLASS_A`, `R2_MAX_CLASS_B` and `R2_MAX_BYTES` change the limits. Over
+them, uploads stay in D1 and reads fall back to D1. At step 4 there is no D1
+copy to fall back to, so over the read limit R2-only images are 404 until the
+next month or a higher limit.
 
-Every minute, when `MEDIA` is bound and `MEDIA_COPY_JOB` is set:
-
-1. Reads its cursor from `r2_copy_state` and the next 24 chunk rows after it
-   (keyset on the primary key, so a tick reads a handful of rows, never the
-   table).
-2. For up to 3 attachments (and about 8 MiB, always at least one): loads the
-   chunks, `put`s them with the stored SHA-256 (R2 checks it, so the job never
-   hashes 10 MiB itself), then `head`s the object. Size and SHA-256 must match,
-   or the object is deleted again and the D1 bytes stay.
-3. `copy`: records it in `r2_attachment_objects`, D1 bytes stay.
-   `move`: in one batch, records it, deletes the D1 chunks and writes the
-   zero-length marker. A copy that was already verified is not uploaded again
-   (just `head`ed).
-4. When it reaches the end, it rests for a day, then makes one more pass for
-   anything new (for example uploads made while R2 was down).
-
-Re-running is safe at every point: already-moved attachments (marker only) are
-skipped, `copy` skips anything already in `r2_attachment_objects`, and the
-ledger upsert never deletes (an `INSERT OR REPLACE` would fire the delete
-trigger). If an attachment is deleted halfway, the ledger's foreign key fails
-the batch and the upload is removed again.
-
-Free-plan limits per tick: about 5 subrequests per attachment (well under
-1,000), D1 rows read about 24 plus the chunks of 3 attachments, CPU is one copy
-of the bytes. An attachment near the 10 MiB cap is the one case that may brush
-the 10 ms CPU limit; if a tick is cut off, nothing was deleted yet and the next
-tick retries.
+The count is close, not exact: each Worker instance keeps a few calls in
+memory before writing them down. A billing alert for R2 in the Cloudflare
+dashboard is a sensible second net.
 
 ## Expected R2 use at 500 active members a day
 
@@ -122,9 +103,6 @@ edge cache, so most views never reach R2).
 | Deletes | free | | | |
 | **Total** | | | **~17,000 A, ~3,021,000 B** | 1M A, 10M B |
 
-Old D1-only images also cost one `get` each (a miss) until they're moved;
-that's inside the view row above.
-
 **Storage is the limit to watch.** 164 MB of today's database moves over
 first. New images at, say, 100 uploads a day of ~300 KB each add about 0.9 GB a
 month, so 10 GB lasts most of a year; the worst case above (500 a day at the
@@ -133,32 +111,20 @@ month, so 10 GB lasts most of a year; the worst case above (500 a day at the
 Not R2, but related: every image view is also a Worker request (the free plan
 has 100,000 a day). The year-long `immutable` cache is what keeps that down.
 
-## What is still in D1
-
-This change moves post and reply attachments only. Still stored in D1, same
-pattern later if needed:
+## What stays in D1
 
 | Content | Where | Size cap |
 |---|---|---|
-| GIF gallery | `gif_chunks` (`api/gifs.ts`) | 10 MiB |
-| Avatars | `users.avatar_data`, `users.pending_avatar_data` (`api/avatars.ts`) | 1 MiB |
 | Community emoji | `community_emoji.data` (`api/community-emoji.ts`) | 128 KiB, 1,000 max |
 | DM group images | `dm_image_chunks` (migration 0044) | chunked |
 
-## Rolling back
+Both were empty on beta on 2026-12-26. `gc_attachment_chunks` is left over
+from the old group chat; nothing in this repo reads it.
 
-- Commenting the binding back out brings back the old D1-only behaviour for
-  everything still in D1. But images uploaded while R2 was on live only in R2
-  (D1 holds the zero-length marker), so they 404 until the binding returns.
-  Don't do it lightly.
-- After `move`: the D1 bytes of moved images are gone, so R2 must stay bound.
-  Turning the binding off would make those images 404 until it's back.
-- Migration 0133 only adds tables; nothing reads them without `MEDIA`.
+## Production, when it's time
 
-## Order of shipping (for the lead)
-
-Migration 0133 must be applied to a database **before** that environment has
-both this code and a `MEDIA` binding: uploads write `r2_attachment_objects`
-and would fail without it. Beta binds `MEDIA` today, so apply 0133 to beta's
-database before this reaches `development`. Production (no binding) runs the
-old SQL everywhere and does not need 0133 until R2 is switched on.
+1. Settle the bucket name. An unused `wempo-forum-media` already exists with
+   152 objects of unknown origin: don't touch it.
+2. Wempo's OK, in his own words, for switching R2 on.
+3. Apply 0142 to 0145, bind the bucket as `MEDIA`, ship at step 0, then go up
+   the steps as on beta.

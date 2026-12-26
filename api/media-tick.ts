@@ -36,7 +36,7 @@ function busy(counts: Counts): boolean {
   return Object.values(counts).some((value) => value > 0);
 }
 
-export async function runMediaTick(env: Env): Promise<Record<string, Counts>> {
+export async function runMediaTick(env: Env, now = new Date()): Promise<Record<string, Counts>> {
   const report: Record<string, Counts> = {};
   if (!mediaBucket(env)) return report;
   const kinds: ReadonlyArray<readonly [string, (env: Env) => Promise<Counts>]> = [
@@ -52,10 +52,11 @@ export async function runMediaTick(env: Env): Promise<Record<string, Counts>> {
       console.error(name + " media tick failed:", error instanceof Error ? error.message : "unknown");
     }
   }
-  // The stored total feeds the guard's bytes cap. At step 0 nothing new is
-  // written, so only the counters are flushed.
+  // The stored total feeds the guard's bytes cap. Adding it up reads every
+  // ledger row, so that happens after a tick that did something and otherwise
+  // once an hour. At step 0 nothing new is written: only counters are flushed.
   let stored: number | null = null;
-  if (mediaStep(env) >= 1) {
+  if (mediaStep(env) >= 1 && (Object.keys(report).length > 0 || now.getUTCMinutes() === 0)) {
     try {
       const row = await forumDb(env).prepare(
         "SELECT " + LEDGERS.map((table) => "(SELECT COALESCE(SUM(size), 0) FROM " + table + ")").join(" + ") + " AS total",

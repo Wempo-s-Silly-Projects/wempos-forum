@@ -33,7 +33,7 @@
 import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import {
-  copiesOldImages, guardedGet, guardedHeadMatches, guardedPutVerified, joinedHexRows, mediaBucket, r2Allows, r2Only,
+  copiesOldImages, dropUnnamedObject, guardedGet, guardedHeadMatches, guardedPutVerified, joinedHexRows, mediaBucket, r2Allows, r2Only,
   restoreRequested, sha256Hex, writesToR2, type MediaBucket,
 } from "./core/media-store.ts";
 import { MAX_ATTACHMENT_CHUNK_BYTES } from "./attachments.ts";
@@ -96,6 +96,11 @@ export async function readAttachmentFromR2(env: Env, attachmentId: unknown, size
   if (!bucket) return null;
   const bytes = await guardedGet(env, bucket, attachmentKey(attachmentId));
   return bytes && bytes.length === size ? bytes : null;
+}
+
+// After a failed D1 batch: deletes the object unless the attachment exists.
+export function dropUnusedAttachmentObject(db: ForumDb, bucket: MediaBucket, attachmentId: string): Promise<void> {
+  return dropUnnamedObject(db, bucket, attachmentKey(attachmentId), "SELECT 1 AS ok FROM attachments WHERE id = ?", [attachmentId]);
 }
 
 // Every-minute cron entry point (worker.ts scheduled).
@@ -245,8 +250,8 @@ async function copyOne(env: Env, db: ForumDb, bucket: MediaBucket, id: string, k
   try {
     await db.batch(statements);
   } catch (error) {
-    // The attachment went away meanwhile (the ledger's foreign key fails).
-    await bucket.delete(attachmentKey(id)).catch(() => undefined);
+    // Usually the attachment went away meanwhile (the ledger's foreign key fails).
+    await dropUnusedAttachmentObject(db, bucket, id);
     throw error;
   }
   if (alsoMove) tick.moved += 1;

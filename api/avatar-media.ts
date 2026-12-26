@@ -36,7 +36,7 @@ import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { wroteRow } from "./core/write-result.ts";
 import {
-  copiesOldImages, guardedGet, guardedHeadMatches, guardedPutVerified, joinedHexRows, mediaBucket, noteR2,
+  copiesOldImages, dropUnnamedObject, guardedGet, guardedHeadMatches, guardedPutVerified, joinedHexRows, mediaBucket, noteR2,
   r2Only, readsFromR2, restoreRequested, sha256Hex, writesToR2, type MediaBucket,
 } from "./core/media-store.ts";
 
@@ -140,14 +140,15 @@ export function avatarLedgerStatement(db: ForumDb, userId: number, version: stri
   ).bind(userId, version, ledger.size, ledger.sha256, nowSeconds(), userId, version, version);
 }
 
-// An object whose D1 write never landed (ban guard refused, batch failed):
-// nothing names it, so it goes now. Deletes are free; never throws.
+// After an avatar write that threw or changed no row: deletes the object
+// unless the users row names this version after all.
 export async function dropUnrecordedAvatarObject(env: Env, userId: number, version: string): Promise<void> {
   const bucket = mediaBucket(env);
   if (!bucket) return;
-  await bucket.delete(avatarKey(userId, version)).catch((error: unknown) => {
-    console.error("r2 avatar cleanup failed:", error instanceof Error ? error.message : "unknown");
-  });
+  await dropUnnamedObject(
+    forumDb(env), bucket, avatarKey(userId, version),
+    "SELECT 1 AS ok FROM users WHERE id = ? AND (avatar_version = ? OR pending_avatar_version = ?)", [userId, version, version],
+  );
 }
 
 // ---- minute tick -----------------------------------------------------------

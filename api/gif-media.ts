@@ -31,7 +31,7 @@
 import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import {
-  guardedGet, guardedHeadMatches, guardedPutVerified, joinedHexRows, mediaBucket, mediaStep,
+  dropUnnamedObject, guardedGet, guardedHeadMatches, guardedPutVerified, joinedHexRows, mediaBucket, mediaStep,
   noteR2, readsFromR2, restoreRequested, r2Only, sha256Hex, writesToR2,
   type MediaBucket,
 } from "./core/media-store.ts";
@@ -147,11 +147,11 @@ export async function gifStoreStatements(
   return { statements: replacing ? [...chunks, ledgerDelete(db, gifId)] : chunks, inR2: false };
 }
 
-// For intake: the batch that would have pointed at a fresh upload failed, so
-// no gifs row refers to it (only for brand-new ids). Deletes are free.
+// For intake: the batch that would have pointed at a fresh upload failed.
+// Deletes the object unless a gifs row with this id exists after all.
 export async function discardNewGifObject(env: Env, gifId: unknown): Promise<void> {
   const bucket = mediaBucket(env);
-  if (bucket) await bucket.delete(gifKey(gifId)).catch(() => undefined);
+  if (bucket) await dropUnnamedObject(forumDb(env), bucket, gifKey(gifId), "SELECT 1 AS ok FROM gifs WHERE id = ?", [gifId]);
 }
 
 // ---- minute cron -----------------------------------------------------------

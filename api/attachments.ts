@@ -41,7 +41,7 @@ import { GIF_FIELD } from "./gifs.ts";
 import { gifBytes } from "./gif-media.ts";
 import { wroteRow } from "./core/write-result.ts";
 import {
-  attachmentKey, ledgerSize, ledgerUpsert, readAttachmentFromR2, storeUploadInR2,
+  dropUnusedAttachmentObject, ledgerSize, ledgerUpsert, readAttachmentFromR2, storeUploadInR2,
 } from "./attachment-media.ts";
 import { joinedHexRows, mediaBucket, noteR2, r2Only, readsFromR2 } from "./core/media-store.ts";
 
@@ -286,7 +286,7 @@ export async function insertAttachments(
   env: Env | null = null,
 ) {
   if (files.length === 0 && gifEntries.length === 0) return [];
-  const uploadedKeys: string[] = [];
+  const uploadedIds: string[] = [];
   const ids: string[] = [];
   const useStats: unknown[] = [];
   const referenceInsertIndexes: number[] = [];
@@ -311,7 +311,7 @@ export async function insertAttachments(
     if (dimensions) statements.push(dimensions);
     const inR2 = env !== null && await storeUploadInR2(env, id, file.bytes, file.hash);
     if (inR2) {
-      uploadedKeys.push(attachmentKey(id));
+      uploadedIds.push(id);
       statements.push(ledgerUpsert(db, id, file.bytes.length, file.hash));
     }
     if (inR2 && env !== null && r2Only(env)) {
@@ -359,9 +359,8 @@ export async function insertAttachments(
   try {
     results = await db.batch(statements);
   } catch (error) {
-    // Nothing in D1 points at the R2 uploads now.
     const bucket = mediaBucket(env);
-    if (bucket && uploadedKeys.length > 0) await bucket.delete(uploadedKeys).catch(() => undefined);
+    if (bucket) for (const uploaded of uploadedIds) await dropUnusedAttachmentObject(db, bucket, uploaded);
     // A selected library GIF may be revoked or rejected after validation but
     // before this batch runs. The reference INSERT deliberately emits an
     // invalid status in that case, tripping the attachments.status CHECK and
@@ -397,7 +396,9 @@ export async function insertAttachments(
 // row query already joined it (null: no ledger row), undefined to look it up
 // here. Everything else, and any R2 refusal or miss, reads the D1 chunk set
 // of `kind` (a D1 read for a row with a ledger row counts as a fallback).
-async function attachmentBytes(env: Env, attachmentId: unknown, kind: string, r2Size?: unknown): Promise<Uint8Array | null> {
+// Below step 3, a set that holds only the marker is read from R2, so stepping
+// back from 4 keeps serving while the restore job runs.
+export async function attachmentBytes(env: Env, attachmentId: unknown, kind: string, r2Size?: unknown): Promise<Uint8Array | null> {
   const db = forumDb(env);
   if (readsFromR2(env)) {
     const size = r2Size === undefined ? await ledgerSize(db, attachmentId) : r2Size == null ? null : Number(r2Size);
@@ -407,7 +408,13 @@ async function attachmentBytes(env: Env, attachmentId: unknown, kind: string, r2
       await noteR2(env, "fallback");
     }
   }
-  return assembledChunkBytes(db, attachmentId, kind);
+  const fromD1 = await assembledChunkBytes(db, attachmentId, kind);
+  if (fromD1 || readsFromR2(env) || !mediaBucket(env)) return fromD1;
+  const marker = await db.prepare(
+    "SELECT o.size FROM r2_attachment_objects o JOIN attachment_chunks c ON c.attachment_id = o.attachment_id " +
+    "WHERE o.attachment_id = ? AND c.kind = ? LIMIT 1",
+  ).bind(attachmentId, kind).first();
+  return marker ? readAttachmentFromR2(env, attachmentId, Number(marker.size)) : null;
 }
 
 // Concatenates an attachment's chunk set in seq order (read as hex, the cheap

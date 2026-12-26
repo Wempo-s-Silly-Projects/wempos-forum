@@ -26,6 +26,7 @@ import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import worker from "../worker.ts";
+import { runMediaTick } from "../api/media-tick.ts";
 import { runAttachmentMediaTick, type MediaTick } from "../api/attachment-media.ts";
 import { flushR2Usage, resetR2UsageForTests } from "../api/core/media-store.ts";
 import { ROLE_ADMIN_DB } from "../api/core/roles.ts";
@@ -518,4 +519,107 @@ test("the deletion queue only deletes objects whose attachment is gone, and leav
   assert.ok(bucket.objects.has("attachments/" + id));
   assert.ok(bucket.objects.has(gifKey), "a queued gif object is left alone");
   assert.deepEqual(env.__sqlite.prepare("SELECT key FROM r2_deletions").all().map((r) => (r as { key: string }).key), [gifKey]);
+});
+
+// D1 can commit a batch and still report an error (a dropped connection).
+function commitThenThrow(env: TestEnv, when: RegExp) {
+  const db = (env as unknown as { FORUM_DB: { batch(statements: unknown[]): Promise<unknown>; prepare(sql: string): unknown } }).FORUM_DB;
+  const seen: string[] = [];
+  const prepare = db.prepare.bind(db);
+  const batch = db.batch.bind(db);
+  db.prepare = (sql: string) => { seen.push(sql); return prepare(sql); };
+  db.batch = async (statements: unknown[]) => {
+    const result = await batch(statements);
+    if (seen.splice(0).some((sql) => when.test(sql))) throw new Error("Network connection lost.");
+    return result;
+  };
+  return () => { db.prepare = prepare; db.batch = batch; };
+}
+
+test("step 4 move: a batch that commits but reports an error never costs the R2 copy", async () => {
+  const { env, author, admin } = await world();
+  const bucket = fakeBucket();
+  setBucket(env, bucket);
+  const id = await upload(env, author, 90);
+  await approve(env, admin, id);
+  setStep(env, 4);
+  const restore = commitThenThrow(env, /UPDATE attachment_chunks SET data = X''/);
+  const tick = await runAttachmentMediaTick(env);
+  restore();
+  assert.equal(tick.failed, 1);
+  assert.equal(hasD1Bytes(env, id), false, "the swap did commit");
+  assert.ok(bucket.objects.has("attachments/" + id), "R2 holds the only copy");
+  assert.equal(servedSha(await serve(env, id)), storedHash(env, id));
+});
+
+test("step 4 upload: a batch that commits but reports an error keeps the R2 object", async () => {
+  const { env, author } = await world();
+  const bucket = fakeBucket();
+  setBucket(env, bucket);
+  setStep(env, 4);
+  const restore = commitThenThrow(env, /INSERT INTO r2_attachment_objects/);
+  await assert.rejects(upload(env, author, 91));
+  restore();
+  const kept = env.__sqlite.prepare("SELECT id FROM attachments").all() as { id: string }[];
+  for (const { id } of kept) assert.ok(bucket.objects.has("attachments/" + id), "an attachment row lost its only copy");
+});
+
+test("stepping back from 4 to 1 or 2 without a restore still serves marker-only attachments", async () => {
+  const { env, author, admin } = await world();
+  setBucket(env, fakeBucket());
+  setStep(env, 4);
+  const id = await upload(env, author, 92);
+  assert.equal(servedSha(await serve(env, id, author)), storedHash(env, id), "pending");
+  await approve(env, admin, id);
+  for (const step of [2, 1]) {
+    setStep(env, step);
+    assert.equal(servedSha(await serve(env, id)), storedHash(env, id), "step " + step);
+  }
+});
+
+test("deleting the attachments row directly (the removal clock's path) queues and deletes the R2 object", async () => {
+  const { env, author } = await world();
+  const bucket = fakeBucket();
+  setBucket(env, bucket);
+  setStep(env, 4);
+  const id = await upload(env, author, 93);
+  env.__sqlite.prepare("DELETE FROM attachment_chunks WHERE attachment_id = ?").run(id);
+  env.__sqlite.prepare("DELETE FROM attachments WHERE id = ?").run(id);
+  assert.equal((await runAttachmentMediaTick(env)).deleted, 1);
+  assert.equal(bucket.objects.size, 0);
+});
+
+test("the media tick adds up stored bytes after work and hourly, not every minute", async () => {
+  const { env, author } = await world();
+  setBucket(env, fakeBucket());
+  await upload(env, author, 94);
+  setStep(env, 1);
+  const at = (minute: number) => new Date(Date.UTC(2026, 11, 26, 12, minute));
+  const stored = () => count(env, "SELECT COALESCE(MAX(bytes), 0) AS n FROM r2_usage");
+  await runMediaTick(env, at(5));
+  const total = count(env, "SELECT SUM(size) AS n FROM r2_attachment_objects");
+  assert.equal(stored(), total);
+  env.__sqlite.prepare("UPDATE r2_usage SET bytes = 1").run();
+  await runMediaTick(env, at(6));
+  assert.equal(stored(), 1, "an idle minute leaves the total alone");
+  await runMediaTick(env, at(0));
+  assert.equal(stored(), total);
+});
+
+test("step 2: an image on a reply goes to R2 too", async () => {
+  const { env, author, admin } = await world();
+  const bucket = fakeBucket();
+  setBucket(env, bucket);
+  await approve(env, admin, await upload(env, author, 95));
+  const post = env.__sqlite.prepare("SELECT id FROM posts ORDER BY rowid DESC LIMIT 1").get() as { id: string };
+  setStep(env, 2);
+  const form = new FormData();
+  form.append("body", "me too");
+  form.append("images", new File([png(96)], "pic.png", { type: "image/png" }));
+  const headers = new Headers({ Cookie: author.cookie, Origin: ORIGIN, "X-CSRF-Token": author.csrf });
+  const response = await worker.fetch(
+    new Request(ORIGIN + "/api/posts/" + post.id + "/replies", { method: "POST", headers, body: form }), env, ctx);
+  assert.equal(response.status, 201, await response.clone().text());
+  assert.equal(bucket.objects.size, 1);
+  assert.equal(count(env, "SELECT COUNT(*) AS n FROM r2_attachment_objects"), 1);
 });
