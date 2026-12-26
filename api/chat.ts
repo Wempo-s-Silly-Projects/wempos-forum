@@ -255,8 +255,31 @@ function dmMessageShape(row: Row, viewerId: unknown) {
   };
 }
 
+// The roster read GET /api/presence answers, shared with the folded
+// heartbeat below. Guests read; the window and the invisible flag live
+// entirely in the statement, and the payload carries roles but never a
+// last_seen timestamp. Wave 5.10: a signed-in non-staff viewer never sees a
+// block-paired member online (both directions; guests and staff bind nothing
+// extra).
+async function readPresenceRoster(env: Env, viewer: Parameters<typeof viewerBlockFilterSql>[0]) {
+  const blocks = viewerBlockFilterSql(viewer, "p.user_id");
+  const now = nowSeconds();
+  const rows = (await forumDb(env).prepare(PRESENCE_SELECT_SQL + blocks.trim() + " " + PRESENCE_ORDER_SQL)
+    .bind(now - PRESENCE_WINDOW, ...(blocks ? [viewer?.id, viewer?.id] : [])).all()).results || [];
+  return {
+    now,
+    online: rows.map((row) => ({
+      id: Number(row.id), username: row.username, role: publicRole(String(row.role ?? "")),
+    })),
+  };
+}
+
 // POST /api/presence — the heartbeat. Signed-in only: a guest has no
-// presence to keep alive.
+// presence to keep alive. Request budget (docs/request-budget.md): with
+// { roster: true } the answer also carries the roster, read BEFORE the
+// heartbeat writes — exactly what the old client's GET (sent just before
+// this POST) saw — so a signed-in tab makes one request a minute, not two.
+// Any other roster value is ignored and the answer stays { ok, invisible }.
 async function handlePresenceWriteRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path !== "/api/presence" || method !== "POST") return null;
   const session = await requireUser(request, env);
@@ -268,16 +291,18 @@ async function handlePresenceWriteRoute(request: Request, env: Env, url: URL, pa
       body.invisible === false || body.invisible === 0 ? 0 : null;
     if (invisible === null) throw new HttpError(400, "that presence flag is not valid.");
   }
+  const roster = body.roster === true ? await readPresenceRoster(env, session.user) : null;
+  const reply = (ack: { ok: true; invisible: number }) => json(roster ? { ...ack, ...roster } : ack);
   // Wave 40 F2: an actively-banned member keeps no presence row (every read
   // already hides them); the ping answers without writing.
   const banned = await forumDb(env).prepare(
     "SELECT 1 AS banned WHERE " + ACTIVE_BAN_SQL("?"),
   ).bind(session.user.id).first();
-  if (banned) return json({ ok: true, invisible: invisible ?? 0 });
+  if (banned) return reply({ ok: true, invisible: invisible ?? 0 });
   if (invisible !== null) {
     await forumDb(env).prepare(PRESENCE_UPSERT_SQL)
       .bind(session.user.id, nowSeconds(), invisible).run();
-    return json({ ok: true, invisible });
+    return reply({ ok: true, invisible });
   }
   await forumDb(env).prepare(PRESENCE_KEEP_SQL)
     .bind(session.user.id, nowSeconds()).run();
@@ -285,28 +310,15 @@ async function handlePresenceWriteRoute(request: Request, env: Env, url: URL, pa
     "SELECT invisible FROM presence WHERE user_id = ? LIMIT 1",
   ).bind(session.user.id).first();
   if (!row) throw new Error("the presence row could not be read back");
-  return json({ ok: true, invisible: Number(row.invisible) });
+  return reply({ ok: true, invisible: Number(row.invisible) });
 }
 
-// GET /api/presence — the roster. Guests read; the window and the invisible
-// flag live entirely in the statement, and the payload carries roles but
-// never a last_seen timestamp. Wave 5.10: a signed-in non-staff viewer
-// never sees a block-paired member online (both directions; guests and
-// staff bind nothing extra).
+// GET /api/presence — the roster (readPresenceRoster above).
 async function handlePresenceReadRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path !== "/api/presence" || method !== "GET") return null;
   const session = await readSession(request, env);
   const viewer = session && session.user ? session.user : null;
-  const blocks = viewerBlockFilterSql(viewer, "p.user_id");
-  const now = nowSeconds();
-  const rows = (await forumDb(env).prepare(PRESENCE_SELECT_SQL + blocks.trim() + " " + PRESENCE_ORDER_SQL)
-    .bind(now - PRESENCE_WINDOW, ...(blocks ? [viewer?.id, viewer?.id] : [])).all()).results || [];
-  return json({
-    now,
-    online: rows.map((row) => ({
-      id: Number(row.id), username: row.username, role: publicRole(String(row.role ?? "")),
-    })),
-  });
+  return json(await readPresenceRoster(env, viewer));
 }
 
 // The viewer's whole DM unread total (every 1:1 thread and every group, not
