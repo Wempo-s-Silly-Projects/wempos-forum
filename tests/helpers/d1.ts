@@ -437,3 +437,22 @@ export function makeEnv(overrides: Readonly<Record<string, unknown>> = {}): Test
   // The fakes only cover what the worker touches, so they are cast once here.
   return env as unknown as TestEnv;
 }
+
+// countQueries(env) -> { watched, queries }: the same env, counting what a run
+// spends of D1's queries-per-invocation limit. A batch() is one query, however
+// many statements it holds (developers.cloudflare.com/d1/platform/limits/, 2026-12-26).
+export function countQueries(env: TestEnv): { watched: TestEnv; queries: () => number } {
+  let count = 0;
+  const db = new Proxy(env.FORUM_DB, {
+    get(target, key) {
+      const value: unknown = Reflect.get(target, key, target);
+      if (typeof value !== "function") return value;
+      return (...args: unknown[]): unknown => {
+        if (key === "prepare") count += 1;
+        if (key === "batch") count += 1 - (args[0] as unknown[]).length; // its statements counted when prepared
+        return Reflect.apply(value, target, args);
+      };
+    },
+  });
+  return { watched: { ...env, FORUM_DB: db }, queries: () => count };
+}

@@ -25,9 +25,6 @@
 // actively banned members stay visible for review) and the two delete routes
 // the logs' in-place cleanup buttons ride. Chat and DMs remain ephemeral:
 // no archive copy, deletion permanent.
-import { rowStatements } from "./core/statements.ts";
-import { optionalStatementReason } from "./statements.ts";
-import { nowSeconds } from "./core/crypto.ts";
 import { wroteRow } from "./core/write-result.ts";
 import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireStaff, requireUser } from "./core/auth.ts";
@@ -84,12 +81,9 @@ async function handleChatDeleteRoute(request: Request, env: Env, url: URL, path:
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write");
-  const messageId = Number(match[1]);
-  const why = { ...(await optionalStatementReason(request, env)), decidedBy: session.user.id, now: nowSeconds() };
-  const db = forumDb(env);
-  const statements = rowStatements(db, "chat_delete", "chat_messages", "id", [messageId], why);
-  const deleted = await db.batch([...statements, db.prepare("DELETE FROM chat_messages WHERE id = ?").bind(messageId)]);
-  if (!wroteRow(deleted[statements.length])) throw new HttpError(404, "couldn't find that message.");
+  const deleted = await forumDb(env).prepare("DELETE FROM chat_messages WHERE id = ?")
+    .bind(Number(match[1])).run();
+  if (!wroteRow(deleted)) throw new HttpError(404, "couldn't find that message.");
   return json({ ok: true });
 }
 
@@ -111,13 +105,7 @@ async function handleDmMessageDeleteRoute(request: Request, env: Env, url: URL, 
   const isAuthor = Number(row.user_id) === Number(session.user.id);
   const isStaff = session.user.role === "owner" || session.user.role === "admin";
   if (!isAuthor && !isStaff) throw new HttpError(403, "only the author or admins can delete that message.");
-  const db = forumDb(env);
-  // Deleting your own message is just that; an admin's delete is a decision.
-  const why = isAuthor ? {} : await optionalStatementReason(request, env);
-  await db.batch([
-    ...(isAuthor ? [] : rowStatements(db, "dm_delete", "dm_messages", "id", [messageId], { ...why, decidedBy: session.user.id, now: nowSeconds() })),
-    db.prepare("DELETE FROM dm_messages WHERE id = ?").bind(messageId),
-  ]);
+  await forumDb(env).prepare("DELETE FROM dm_messages WHERE id = ?").bind(messageId).run();
   return json({ ok: true });
 }
 

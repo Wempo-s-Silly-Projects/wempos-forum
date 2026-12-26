@@ -59,7 +59,7 @@ export const searchFilters = (params: URLSearchParams): { since?: string; sort?:
 export const ROUTE_NAMES = Object.freeze([
   "setup", "home", "admin", "notifications", "bookmarks", "category", "mine", "leaderboard",
   "rules", "join", "tags", "tag", "signin", "post", "profile", "search", "settings", "full-search",
-  "about", "mcp-setup", "users", "filter", "top", "published-page", "terms", "privacy", "copyright", "take-it-down", "report-illegal", "not-found",
+  "about", "mcp-setup", "users", "filter", "top", "published-page", "terms", "privacy", "copyright", "take-it-down", "not-found",
 ]);
 
 // Page routes a module owns: route name → module id (docs/modules.md). While
@@ -138,8 +138,6 @@ export const routeForPath = (pathname: string, search = ""): AppRoute => {
   if (pathname === "/copyright") return { name: "copyright" };
   // TAKE IT DOWN notice + request form (api/take-it-down.ts).
   if (pathname === "/take-it-down") return { name: "take-it-down" };
-  // Illegal-content reports from anyone (api/illegal-reports.ts).
-  if (pathname === "/report-illegal") return { name: "report-illegal" };
   // Kid accounts with a parent's ok (docs/kid-accounts.md): the parent's consent
   // page, the kid's setup page, the parent dashboard and the owner's queue.
   if (pathname === "/kids/consent") return { name: "kids-consent" };

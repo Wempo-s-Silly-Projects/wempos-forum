@@ -31,8 +31,6 @@
 //     past approval) and GHSA-x7jh-mx5q-6f9q (SSO invites skipped approval;
 //     staff invites were auto-approved): the hold sits in createSession, which
 //     every sign-in path goes through, and invite codes don't skip it.
-import { memberStatement, reverseStatements } from "./core/statements.ts";
-import { optionalStatementReason } from "./statements.ts";
 import { wroteRow } from "./core/write-result.ts";
 import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireStaff } from "./core/auth.ts";
@@ -92,20 +90,15 @@ async function decide(request: Request, env: Env, userId: number, decision: Appr
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write", "member-approvals:" + session.user.id);
-  const told = await optionalStatementReason(request, env);
-  const now = nowSeconds();
   const status = DECISIONS[decision];
   const from = decision === "approve" ? "status IN ('pending', 'rejected')" : "status = 'pending'";
   const statements = [
     forumDb(env).prepare(
       "UPDATE user_approvals SET status = ?, decided_by = ?, decided_at = ? WHERE user_id = ? AND " + from,
-    ).bind(status, session.user.id, now, userId),
+    ).bind(status, session.user.id, nowSeconds(), userId),
   ];
-  if (decision === "approve") {
-    statements.push(reverseStatements(forumDb(env), ["member_reject"], "account", userId, "lifted", now));
-  } else {
-    statements.push(memberStatement(forumDb(env), "member_reject", { userId, kind: "account", id: userId },
-      { ...told, decidedBy: session.user.id, now }, { chained: true }), forumDb(env).prepare(
+  if (decision === "reject") {
+    statements.push(forumDb(env).prepare(
       "DELETE FROM sessions WHERE user_id = ? AND EXISTS " +
         "(SELECT 1 FROM user_approvals WHERE user_id = ? AND status = 'rejected')",
     ).bind(userId, userId));
