@@ -1,0 +1,7 @@
+# Checked by hand 2026-12-26: paging cursors and throwaway kid-account test
+# tokens that our own test runs made. The scan reads every branch, so these
+# four turned it red everywhere. Exact findings only, never a whole file.
+abd80eafb744ff40c9bce8195783bad16aa58ad0:referee/data/harvested.jsonl:facebook-access-token:3929
+abd80eafb744ff40c9bce8195783bad16aa58ad0:referee/data/harvested.jsonl:facebook-access-token:4159
+abd80eafb744ff40c9bce8195783bad16aa58ad0:referee/data/harvested.jsonl:generic-api-key:1821
+abd80eafb744ff40c9bce8195783bad16aa58ad0:referee/data/harvested.jsonl:generic-api-key:1830
