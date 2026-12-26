@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "eşleşen bir şey yok.",
   "siteSettings.default": "varsayılan: {value}",
   "siteSettings.blank": "(boş)",
+  "siteLock.link": "site kilidi",
   "siteSettings.reset": "varsayılana sıfırla",
   "siteSettings.category.basic": "temel",
   "siteSettings.category.posting": "gönderiler",

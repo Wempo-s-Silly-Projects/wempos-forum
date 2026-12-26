@@ -2174,6 +2174,7 @@
   "siteSettings.empty": "нічого не збігається.",
   "siteSettings.default": "типово: {value}",
   "siteSettings.blank": "(порожньо)",
+  "siteLock.link": "замок сайту",
   "siteSettings.reset": "скинути до типового",
   "siteSettings.category.basic": "основне",
   "siteSettings.category.posting": "публікації",

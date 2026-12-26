@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "τίποτα δεν ταιριάζει.",
   "siteSettings.default": "προεπιλογή: {value}",
   "siteSettings.blank": "(κενό)",
+  "siteLock.link": "κλείδωμα ιστότοπου",
   "siteSettings.reset": "επαναφορά στην προεπιλογή",
   "siteSettings.category.basic": "βασικά",
   "siteSettings.category.posting": "δημοσιεύσεις",

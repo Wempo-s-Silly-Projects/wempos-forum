@@ -2236,6 +2236,7 @@
   "siteSettings.empty": "لا شيء يطابق ذلك.",
   "siteSettings.default": "الافتراضي: {value}",
   "siteSettings.blank": "(فارغ)",
+  "siteLock.link": "قفل الموقع",
   "siteSettings.reset": "إعادة إلى الافتراضي",
   "siteSettings.category.basic": "الأساسيات",
   "siteSettings.category.posting": "النشر",

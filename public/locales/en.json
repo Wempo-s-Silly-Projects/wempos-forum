@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "nothing matches that.",
   "siteSettings.default": "default: {value}",
   "siteSettings.blank": "(empty)",
+  "siteLock.link": "site lock",
   "siteSettings.reset": "reset to default",
   "siteSettings.category.basic": "basics",
   "siteSettings.category.posting": "posting",

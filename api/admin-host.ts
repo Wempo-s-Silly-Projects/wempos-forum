@@ -89,7 +89,7 @@ function redirect(location: string, extraHeaders: readonly HeaderPair[] = []): R
 }
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
-const isLocalHost = (hostname: string): boolean => LOCAL_HOSTS.has(hostname) || hostname.endsWith(".localhost");
+export const isLocalHost = (hostname: string): boolean => LOCAL_HOSTS.has(hostname) || hostname.endsWith(".localhost");
 
 // `wrangler dev` runs with the live site's config, so on this machine a desk
 // page used to redirect to the REAL admin panel. A forum opened at a local

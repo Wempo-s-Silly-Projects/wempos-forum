@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "沒有符合的內容。",
   "siteSettings.default": "預設：{value}",
   "siteSettings.blank": "（空）",
+  "siteLock.link": "網站鎖",
   "siteSettings.reset": "恢復預設",
   "siteSettings.category.basic": "基礎",
   "siteSettings.category.posting": "發文",

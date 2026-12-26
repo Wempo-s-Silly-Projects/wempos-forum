@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "walang tumutugma.",
   "siteSettings.default": "default: {value}",
   "siteSettings.blank": "(walang laman)",
+  "siteLock.link": "kandado ng site",
   "siteSettings.reset": "ibalik sa default",
   "siteSettings.category.basic": "mga pangunahing setting",
   "siteSettings.category.posting": "pag-post",

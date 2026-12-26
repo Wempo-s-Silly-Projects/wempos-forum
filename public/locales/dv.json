@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "އެއްވެސް އެއްޗެއް ދިމައެއް ނުވޭ.",
   "siteSettings.default": "ޑިފޯލްޓް: {value}",
   "siteSettings.blank": "(ހުސް)",
+  "siteLock.link": "site lock",
   "siteSettings.reset": "ޑިފޯލްޓަށް ރީސެޓްކުރޭ",
   "siteSettings.category.basic": "އަސާސީ",
   "siteSettings.category.posting": "ޕޯސްޓްކުރުން",

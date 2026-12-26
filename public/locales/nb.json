@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "ingenting passer.",
   "siteSettings.default": "standard: {value}",
   "siteSettings.blank": "(tom)",
+  "siteLock.link": "sidelås",
   "siteSettings.reset": "tilbakestill til standard",
   "siteSettings.category.basic": "grunnleggende",
   "siteSettings.category.posting": "innlegg",

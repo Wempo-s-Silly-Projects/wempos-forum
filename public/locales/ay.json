@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "Janiw kunas kikipäkiti.",
   "siteSettings.default": "Kunjamatixa: {value}",
   "siteSettings.blank": "(Ch'usa)",
+  "siteLock.link": "site lock",
   "siteSettings.reset": "Kunjamatixar kutt'ayaña",
   "siteSettings.category.basic": "Qalltawinaka",
   "siteSettings.category.posting": "Qillqt'aña",

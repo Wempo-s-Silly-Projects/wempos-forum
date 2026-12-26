@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "ག་ནི་ཡང་མི་མཐུན།",
   "siteSettings.default": "སྔོན་སྒྲིག: {value}",
   "siteSettings.blank": "(སྟོངམ)",
+  "siteLock.link": "site lock",
   "siteSettings.reset": "སྔོན་སྒྲིག་ལུ་ལོག་གཞི་སྒྲིག",
   "siteSettings.category.basic": "གཞི་རྟེན།",
   "siteSettings.category.posting": "བཙུགས་ནི།",

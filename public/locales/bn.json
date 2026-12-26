@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "কিছুই মেলে না।",
   "siteSettings.default": "ডিফল্ট: {value}",
   "siteSettings.blank": "(খালি)",
+  "siteLock.link": "সাইটের তালা",
   "siteSettings.reset": "ডিফল্টে ফেরান",
   "siteSettings.category.basic": "মৌলিক",
   "siteSettings.category.posting": "পোস্ট করা",

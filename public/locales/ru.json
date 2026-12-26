@@ -2174,6 +2174,7 @@
   "siteSettings.empty": "ничего не подходит.",
   "siteSettings.default": "по умолчанию: {value}",
   "siteSettings.blank": "(пусто)",
+  "siteLock.link": "замок сайта",
   "siteSettings.reset": "сбросить по умолчанию",
   "siteSettings.category.basic": "основное",
   "siteSettings.category.posting": "публикации",

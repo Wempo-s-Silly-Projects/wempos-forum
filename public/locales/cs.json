@@ -2174,6 +2174,7 @@
   "siteSettings.empty": "nic neodpovídá.",
   "siteSettings.default": "výchozí: {value}",
   "siteSettings.blank": "(prázdné)",
+  "siteLock.link": "zámek webu",
   "siteSettings.reset": "obnovit výchozí",
   "siteSettings.category.basic": "základy",
   "siteSettings.category.posting": "příspěvky",

@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "Palibe chofanana.",
   "siteSettings.default": "Wamba: {value}",
   "siteSettings.blank": "(Palibe kanthu)",
+  "siteLock.link": "site lock",
   "siteSettings.reset": "Bwezerani ku wamba",
   "siteSettings.category.basic": "Zoyambira",
   "siteSettings.category.posting": "Kutumiza",

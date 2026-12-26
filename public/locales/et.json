@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "miski ei sobi.",
   "siteSettings.default": "vaikimisi: {value}",
   "siteSettings.blank": "(tühi)",
+  "siteLock.link": "saidi lukk",
   "siteSettings.reset": "lähtesta vaikeväärtusele",
   "siteSettings.category.basic": "põhiseaded",
   "siteSettings.category.posting": "postitamine",

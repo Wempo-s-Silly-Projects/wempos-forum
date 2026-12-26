@@ -2174,6 +2174,7 @@
   "siteSettings.empty": "нічога не супадае.",
   "siteSettings.default": "па змаўчанні: {value}",
   "siteSettings.blank": "(пуста)",
+  "siteLock.link": "замок сайта",
   "siteSettings.reset": "вярнуць стандартнае значэнне",
   "siteSettings.category.basic": "асноўнае",
   "siteSettings.category.posting": "публікацыі",

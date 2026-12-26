@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "ကိုက်ညီတာ ဘာမှ မရှိပါ။",
   "siteSettings.default": "မူလ: {value}",
   "siteSettings.blank": "(ဗလာ)",
+  "siteLock.link": "ဆိုက်သော့ခတ်မှု",
   "siteSettings.reset": "မူလအတိုင်း ပြန်ထားရန်",
   "siteSettings.category.basic": "အခြေခံ",
   "siteSettings.category.posting": "ပို့စ်တင်ခြင်း",

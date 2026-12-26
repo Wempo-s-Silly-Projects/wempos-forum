@@ -2174,6 +2174,7 @@
   "siteSettings.empty": "nic nie pasuje.",
   "siteSettings.default": "domyślnie: {value}",
   "siteSettings.blank": "(puste)",
+  "siteLock.link": "blokada strony",
   "siteSettings.reset": "przywróć domyślne",
   "siteSettings.category.basic": "podstawy",
   "siteSettings.category.posting": "publikowanie",

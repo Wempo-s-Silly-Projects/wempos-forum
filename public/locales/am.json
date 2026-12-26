@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "ምንም አይዛመድም።",
   "siteSettings.default": "ነባሪ፦ {value}",
   "siteSettings.blank": "(ባዶ)",
+  "siteLock.link": "የጣቢያ ቁልፍ",
   "siteSettings.reset": "ወደ ነባሪ መልስ",
   "siteSettings.category.basic": "መሠረታዊ",
   "siteSettings.category.posting": "መለጠፍ",

@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "niets komt overeen.",
   "siteSettings.default": "standaard: {value}",
   "siteSettings.blank": "(leeg)",
+  "siteLock.link": "siteslot",
   "siteSettings.reset": "terugzetten naar standaard",
   "siteSettings.category.basic": "basis",
   "siteSettings.category.posting": "berichten",

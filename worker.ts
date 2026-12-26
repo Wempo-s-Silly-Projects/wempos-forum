@@ -38,6 +38,7 @@ import { handlePasskeyRoutes } from "./api/passkeys.ts";
 import { anubisCheck, anubisProxy } from "./api/core/anubis.ts";
 import { withCrawlerBudget } from "./api/core/crawler-budget.ts";
 import { LIVE_PATH, openLiveConnection, pokeAfterWrite } from "./api/live/live.ts";
+import { siteLock } from "./api/site-lock.js";
 import { adminHostRouting, adminOrigin, envForHost, handleAdminHandoff, markAdminHost } from "./api/admin-host.ts";
 import { EMOJI_SETS, emojiSetFor, handleEmojiStylesheet } from "./api/core/emoji-set.ts";
 import { BOOT_ISLAND_ANCHOR, buildBootIsland, islandScript, wantsBootIsland, type AnswerRequest } from "./api/boot-island.ts";
@@ -631,6 +632,9 @@ async function answerRequest(request: Request, env: Env, ctx: ExecutionContext):
   }
   const scene = await hardMaintenanceScene(env);
   if (scene) return maintenanceResponse(request, env, scene);
+  // Beta's site code comes before every page, file and API below.
+  const locked = await siteLock(request, env, url);
+  if (locked) return locked;
   const otherHost = adminHostRouting(request, env, url);
   if (otherHost) return otherHost;
   if (url.pathname.startsWith("/api/")) {

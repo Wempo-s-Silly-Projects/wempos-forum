@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "Нимӗн те килӗшмест.",
   "siteSettings.default": "Яланхи: {value}",
   "siteSettings.blank": "(Пушӑ)",
+  "siteLock.link": "site lock",
   "siteSettings.reset": "Яланхине тавӑр",
   "siteSettings.category.basic": "Никӗс",
   "siteSettings.category.posting": "Ҫыру",

@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "Biribiara nhyia.",
   "siteSettings.default": "Nea ɛwɔ hɔ dedaw: {value}",
   "siteSettings.blank": "(Hwee nni mu)",
+  "siteLock.link": "site lock",
   "siteSettings.reset": "San kɔ nea ɛwɔ hɔ dedaw",
   "siteSettings.category.basic": "Nnyinaso",
   "siteSettings.category.posting": "Nkyerɛwee",

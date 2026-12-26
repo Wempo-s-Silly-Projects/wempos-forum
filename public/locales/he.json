@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "שום דבר לא תואם.",
   "siteSettings.default": "ברירת מחדל: {value}",
   "siteSettings.blank": "(ריק)",
+  "siteLock.link": "נעילת האתר",
   "siteSettings.reset": "איפוס לברירת המחדל",
   "siteSettings.category.basic": "בסיס",
   "siteSettings.category.posting": "פרסום",

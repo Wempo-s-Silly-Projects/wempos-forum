@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "no hi ha cap coincidència.",
   "siteSettings.default": "per defecte: {value}",
   "siteSettings.blank": "(buit)",
+  "siteLock.link": "bloqueig del lloc",
   "siteSettings.reset": "restableix el valor per defecte",
   "siteSettings.category.basic": "bàsics",
   "siteSettings.category.posting": "publicar",

@@ -2112,6 +2112,7 @@
   "siteSettings.empty": "Акгьы иақәшәом.",
   "siteSettings.default": "Истандарту: {value}",
   "siteSettings.blank": "(иҭацәуп)",
+  "siteLock.link": "site lock",
   "siteSettings.reset": "Истандарту ахь ахынҳәра",
   "siteSettings.category.basic": "Ахәҭақәа хадақәа",
   "siteSettings.category.posting": "Ацҳамҭақәа",
