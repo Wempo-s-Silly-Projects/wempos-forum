@@ -16,5 +16,7 @@ mkdir -p "$(dirname "$log")"
   pnpm handover:backup
   # The drill opens the backup with Wempo's own age key.
   pnpm handover:drill --identity "$HOME/.wempos-forum/owner.key"
-  ls -t "$HOME"/wempos-forum-backups/wempos-forum-production-*.tar.age 2>/dev/null | tail -n +9 | xargs -r rm -f
+  # Names carry a UTC timestamp, so the glob lists the oldest first.
+  backups=("$HOME"/wempos-forum-backups/wempos-forum-production-*.tar.age)
+  for ((i = 0; i < ${#backups[@]} - 8; i++)); do rm -f -- "${backups[$i]}"; done
 } >> "$log" 2>&1

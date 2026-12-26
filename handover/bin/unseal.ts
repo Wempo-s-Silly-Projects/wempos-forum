@@ -32,10 +32,23 @@
 // Like seal, it refuses to run inside an AI agent's shell, except on a
 // rehearsal envelope (*.rehearsal.age, holding fake values).
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { closeSync, constants, existsSync, fchmodSync, ftruncateSync, openSync, readFileSync, writeSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { ageDecrypt, isRehearsalPath, mergeDevVars, parseEnvelope } from "./envelope.ts";
 import { ROOT, fail, flag, has, insideAgent, isMain, parseArgs, say, wranglerBin } from "./lib.ts";
+
+/** Merges secrets into a .dev.vars file through one open handle, and makes it owner-only even if it already existed. */
+export function writeDevVars(path: string, secrets: Readonly<Record<string, string>>): void {
+  const fd = openSync(path, constants.O_RDWR | constants.O_CREAT, 0o600);
+  try {
+    fchmodSync(fd, 0o600);
+    const merged = mergeDevVars(readFileSync(fd, "utf8") || "CAPTCHA=off\n", secrets);
+    ftruncateSync(fd, 0);
+    writeSync(fd, merged, 0, "utf8");
+  } finally {
+    closeSync(fd);
+  }
+}
 
 export async function unseal(argv: readonly string[]): Promise<void> {
   const args = parseArgs(argv);
@@ -55,8 +68,7 @@ export async function unseal(argv: readonly string[]): Promise<void> {
   }
   if (args.flags.get("dev-vars") === true) {
     const path = join(ROOT, ".dev.vars");
-    const before = existsSync(path) ? readFileSync(path, "utf8") : "CAPTCHA=off\n";
-    writeFileSync(path, mergeDevVars(before, envelope.secrets), { mode: 0o600 });
+    writeDevVars(path, envelope.secrets);
     say("Wrote " + Object.keys(envelope.secrets).length + " secret(s) into .dev.vars (git-ignored). Restart pnpm dev to use them.");
   }
   if (args.flags.get("wrangler") === true) {

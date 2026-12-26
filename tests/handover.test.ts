@@ -23,13 +23,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { MAX_STATEMENT_BYTES, digests, health, loadDump, snapshot, writeRemoteSql } from "../handover/bin/dump.ts";
 import { SECRETS, makeEnvelope, mergeDevVars, parseEnvelope, isRehearsalPath } from "../handover/bin/envelope.ts";
 import { ROOT, insideAgent, parseArgs } from "../handover/bin/lib.ts";
+import { writeDevVars } from "../handover/bin/unseal.ts";
 import { readRecipients } from "../handover/bin/backup.ts";
 import { compareTables } from "../handover/bin/restore.ts";
 
@@ -79,6 +80,16 @@ test("envelopes round-trip, reject unknown names, and merge into .dev.vars", () 
   assert.equal(mergeDevVars("CAPTCHA=off\nPASSWORD_PEPPER=old\n", { PASSWORD_PEPPER: "new" }), "CAPTCHA=off\nPASSWORD_PEPPER=new\n");
   assert.throws(() => mergeDevVars("", { PASSWORD_PEPPER: "a\nb" }), /line break/);
   assert.ok(isRehearsalPath("x.rehearsal.age") && !isRehearsalPath("x.age"));
+});
+
+test("writing secrets into .dev.vars replaces old values and locks the file down", () => {
+  const path = join(mkdtempSync(join(tmpdir(), "handover-vars-")), ".dev.vars");
+  writeDevVars(path, { PASSWORD_PEPPER: "a-much-longer-first-value" });
+  assert.equal(readFileSync(path, "utf8"), "CAPTCHA=off\nPASSWORD_PEPPER=a-much-longer-first-value\n");
+  chmodSync(path, 0o644);
+  writeDevVars(path, { PASSWORD_PEPPER: "new" });
+  assert.equal(readFileSync(path, "utf8"), "CAPTCHA=off\nPASSWORD_PEPPER=new\n");
+  assert.equal(statSync(path).mode & 0o777, 0o600);
 });
 
 test("recipient files keep only public keys", () => {
