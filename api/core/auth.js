@@ -208,6 +208,8 @@ async function guestBeingUsed(request, env, tokenHash, now) {
   };
 }
 
+const SIGNED_IN_ELSEWHERE = "this sign-in finished in another tab. reload to keep going.";
+
 // A guest session is a one-time capability: it's used up in the same batch
 // that inserts the signed-in session, and the insert only happens while it's
 // still unused. Two tabs racing can't both rotate the same guest cookie; the
@@ -220,7 +222,7 @@ async function rotateGuestSession(request, env, fields, oldTokenHash, conditions
   ).bind(tokenHash, userId, csrfToken, now, expiresAt, ...guest.binds, ...conditions.binds);
   const [inserted] = await db(env).batch([insert, guest.useUp(tokenHash)]);
   if (wroteRow(inserted)) return true;
-  if (await guest.isUsed()) throw new HttpError(409, "this sign-in finished in another tab. reload to keep going.");
+  if (await guest.isUsed()) throw new HttpError(409, SIGNED_IN_ELSEWHERE);
   return false;
 }
 
@@ -285,6 +287,16 @@ export async function requireCsrf(request, env) {
   }
   // Refused here, before a used cookie can make an account or spend an invite.
   if (await isUsedGuest(request, env, session)) throw new HttpError(401, SESSION_RAN_OUT);
+  return session;
+}
+
+/**
+ * For making an account or finishing a sign-in, before anything is stored:
+ * someone who is already signed in can't get a second session out of it.
+ */
+export async function requireGuestCsrf(request, env) {
+  const session = await requireCsrf(request, env);
+  if (session.user) throw new HttpError(409, SIGNED_IN_ELSEWHERE);
   return session;
 }
 

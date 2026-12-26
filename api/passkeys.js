@@ -26,7 +26,7 @@ import {
   generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse,
 } from "@simplewebauthn/server";
 import { db, nowSeconds, wroteRow } from "./core/db.js";
-import { assertNetworkNotBanned, createSession, requireCsrf, requireSignedInRead, requireUser } from "./core/auth.js";
+import { assertNetworkNotBanned, createSession, requireCsrf, requireGuestCsrf, requireSignedInRead, requireUser } from "./core/auth.js";
 import { sha256Hex } from "./core/crypto.js";
 import { HttpError } from "./core/errors.js";
 import { json, rateLimit, readJson } from "./core/http.js";
@@ -215,7 +215,7 @@ async function findPasskey(env, response) {
 
 async function signInVerify(request, env, url) {
   await assertNetworkNotBanned(request, env);
-  const guest = await requireCsrf(request, env);
+  const guest = await requireGuestCsrf(request, env);
   await rateLimit(request, env, "login");
   const response = readCeremonyResponse(await readJson(request));
   if (!response) throw new HttpError(401, EXPIRED_SIGN_IN);
