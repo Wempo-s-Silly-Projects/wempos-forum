@@ -21,6 +21,6 @@ always Important.
 
 - A claim about behavior needs a file and a line as evidence.
 - If a bug is part of a pattern, say so once and list the places.
-- Skip `pnpm-lock.yaml`, `public/js/vendor/**`, `worker-configuration.d.ts`,
-  `docs/archive/**` and anything ESLint, TypeScript or REUSE already checks.
+- Skip `pnpm-lock.yaml`, `public/js/vendor/**`, `docs/archive/**` and anything
+  ESLint or REUSE already checks.
 - Style and naming are a Nit. Report five of those at most.

@@ -13,7 +13,7 @@
     "JavaScript": {
       "tab_size": 2,
       "formatter": [],
-      "language_servers": ["eslint", "typescript-language-server"],
+      "language_servers": ["eslint", "..."],
       "code_actions_on_format": {
         "source.fixAll.eslint": true
       }

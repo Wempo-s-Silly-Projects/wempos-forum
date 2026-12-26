@@ -35,8 +35,6 @@
 /REVIEW.md                     @ItsWempo
 /lefthook.yml                  @ItsWempo
 /eslint.config.js              @ItsWempo
-/tsconfig.json                 @ItsWempo
-/tsconfig.client.json          @ItsWempo
 /tests/*security-pins*         @ItsWempo
 /tests/*visibility*            @ItsWempo
 
