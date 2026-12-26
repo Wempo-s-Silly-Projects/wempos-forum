@@ -176,7 +176,8 @@ export function createClient({ origin, headers, totalMs, requestMs = REQUEST_TIM
   }
 
   async function ask(path: string, options: AskOptions = {}): Promise<Reply> {
-    const label = options.label ?? `${options.method ?? "GET"} ${path.split("?")[0]}`;
+    // Some paths come out of the page itself, so they get no line breaks here.
+    const label = (options.label ?? `${options.method ?? "GET"} ${path.split("?")[0]}`).replace(/[^\x20-\x7e]/g, "?");
     for (let attempt = 1; ; attempt += 1) {
       if (msLeft() === 0) throw new SmokeFailure(`${label}: not sent, the smoke test ran out of time`);
       try {

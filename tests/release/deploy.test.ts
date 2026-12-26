@@ -20,8 +20,9 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { betaGate, parseRequest, parseSteps, requireIntent, summary } from "../../scripts/release/deploy.ts";
-import { directReason, isOurs, plainArguments, readIdentity, SITES } from "../../scripts/release/route.ts";
+import { betaGate, liveIsBroken, parseRequest, parseSteps, requireIntent, summary } from "../../scripts/release/deploy.ts";
+import { acknowledged, directReason, isOurs, plainArguments, readIdentity, SITES } from "../../scripts/release/route.ts";
+import { VERSION_CHECK } from "../../scripts/release/smoke/checks-deployment.ts";
 import type { CheckResult, TrainReport } from "../../scripts/release/types.ts";
 
 const check = (name: string, ok: boolean): CheckResult => ({ name, ok, ms: 0, detail: "why" });
@@ -57,8 +58,18 @@ test("the summary says who got the new version", () => {
     app: "forum", commit: "c", outcome: "rolled-back", reason: "thread view (500)", stable: "old", candidate: "new",
     peakPercentage: 10, warnings: ["look here"], events: [],
   };
-  assert.match(summary(report), /^ROLLED BACK: up to 10% .*\nreason: thread view \(500\)\nold version: old\nnew version: new\nwarning: look here$/s);
+  assert.match(summary(report), /^ROLLED BACK: up to 10% .*\nreason: thread view \(500\)\nold version: old\nnew version: new\nwarning: look here\nwarning: the newest upload is the build that failed.*$/s);
   assert.match(summary({ ...report, outcome: "stopped", candidate: null }), /no visitor ever got[^]*never uploaded/);
+});
+
+test("a release whose crons stayed behind says so", () => {
+  const report: TrainReport = {
+    app: "forum", commit: "c", outcome: "shipped", reason: "", stable: "old", candidate: "new",
+    peakPercentage: 100, triggersBehind: true, warnings: [], events: [],
+  };
+  assert.match(summary(report), /^SHIPPED, BUT the crons/);
+  assert.match(summary({ ...report, triggersBehind: false }), /^SHIPPED: /);
+  assert.doesNotMatch(summary(report), /newest upload/);
 });
 
 const ROOT = new URL("../../", import.meta.url).pathname;
@@ -87,6 +98,21 @@ test("only a trailer in the commit's last paragraph allows a direct release", ()
   assert.equal(directReason("release\n\nRelease-Direct: mentioned here\n\nSession: x"), null);
   assert.equal(directReason("release\n\nRelease-Direct:"), null);
   assert.equal(directReason("release"), null);
+});
+
+test("only a live site that fails twice counts as broken", async () => {
+  const target = { app: "forum", origin: "https://forum.test", headers: {}, commit: "c", migrations: [], depth: "light" } as const;
+  const answers = (...all: readonly (readonly CheckResult[])[]) => { const left = [...all]; return async () => left.shift() ?? []; };
+  const broken = [check("thread view", false)];
+  assert.equal(await liveIsBroken(answers(broken, broken), target), true);
+  assert.equal(await liveIsBroken(answers(broken, [check("thread view", true)]), target), false);
+  assert.equal(await liveIsBroken(answers([check(VERSION_CHECK.name, false)]), target), false);
+});
+
+test("settings that change on purpose are named in the commit", () => {
+  assert.equal(acknowledged("release\n\nRelease-Ack: name, routes\nSession: x"), "name, routes");
+  assert.equal(acknowledged("release\n\nRelease-Ack: routes\n\nSession: x"), undefined);
+  assert.equal(acknowledged("release"), undefined);
 });
 
 test("Accounts is released from its own folder and its own branch", () => {

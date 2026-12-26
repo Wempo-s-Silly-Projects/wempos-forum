@@ -129,6 +129,8 @@ export interface TrainReport {
   // The most visitors, in percent, the candidate ever got.
   readonly peakPercentage: number;
   // Things a person should look at although the outcome stands.
+  // Shipped, but the crons, routes and log settings are still the old ones.
+  readonly triggersBehind?: boolean;
   readonly warnings: readonly string[];
   readonly events: readonly TrainEvent[];
 }

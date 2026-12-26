@@ -33,25 +33,29 @@
 // --by-hand as well, so nobody releases by running the wrong file.
 // Somebody else's forum (their own names, database and address in
 // wrangler.toml) and `--env preview` get a plain, stamped deploy instead.
-// Exit code: 0 shipped, 1 stopped or rolled back, 2 stuck (look right now).
+// Exit code: 0 shipped, 1 stopped, rolled back or incomplete, 2 stuck (look right now).
 import { execFileSync } from "node:child_process";
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { checkAfterDeploy } from "./after-deploy.ts";
-import { createGate, isGreen } from "./gate.ts";
+import { createGate, identityList, isGreen } from "./gate.ts";
 import { createGit, resolveCommit } from "./gate/git.ts";
 import { cloudflarePlatform, doctor, type CloudflareOptions } from "./platform-cf.ts";
-import { directReason, isOurs, plainDeploy, readIdentity, SITES, type Site } from "./route.ts";
+import { acknowledged, directReason, isOurs, plainDeploy, readIdentity, SITES, type Site } from "./route.ts";
 import { smoke } from "./smoke.ts";
 import { VERSION_CHECK } from "./smoke/checks-deployment.ts";
 import { runTrain, type TrainOptions } from "./train.ts";
-import type { CheckResult, Gate, TrainEvent, TrainReport } from "./types.ts";
+import type { CheckResult, Gate, Smoke, SmokeTarget, TrainEvent, TrainReport } from "./types.ts";
 
 // Workers Builds stops a build after 20 minutes, so all of this together has
 // to stay well below that.
 const SECOND = 1000;
+// The clock starts when this program does; installing and building Anubis come
+// before it. Cut off after that, nobody would be left to roll back.
+const BUDGET_MS = 15 * 60 * SECOND;
+const BETA_WATCH_MS = 60 * SECOND;
 const TIMES = { stepWatchMs: 90 * SECOND, watchMs: 180 * SECOND, pollMs: 15 * SECOND, settleMs: 90 * SECOND };
 // Percentage steps need a Transform Rule on the zone that sets
 // Cloudflare-Workers-Version-Key, so one visitor keeps one version. Put
@@ -59,14 +63,17 @@ const TIMES = { stepWatchMs: 90 * SECOND, watchMs: 180 * SECOND, pollMs: 15 * SE
 const STEPS_VAR = "RELEASE_STEPS";
 // On beta only these stop a deploy; the rest of the gate is printed there.
 const BETA_GATE = ["commit", "checkout", "release settings"];
-// For Accounts the push to `main` starts the tests and this at the same time.
-const ACCOUNTS_GATE_WAIT_MS = 240 * SECOND;
-// The live commit, for the one release that finds a live version without a
-// stamp (Accounts' first). A stamp always wins over it.
+// A push straight to the live branch (a revert, or Accounts' `main`) starts the
+// tests and this at the same time.
+const GATE_WAIT_MS = 300 * SECOND;
+// The live commit, for a release that finds a live version without a stamp
+// (Accounts' first) or with one that isn't in the repository.
 const LIVE_COMMIT_VAR = "RELEASE_LIVE_COMMIT";
 const DIRECT_WAIT_MS = 180 * SECOND;
 const EXIT = { shipped: 0, stopped: 1, "rolled-back": 1, stuck: 2 } as const;
 
+const STUCK = "STUCK: look at the live site right now. docs/release-train.md says how to roll back by hand.";
+const STARTED = Date.now();
 const OWN_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -122,12 +129,13 @@ export function betaGate(gate: Gate, note: (text: string) => void): Gate {
 }
 
 function gateFor(site: Site, root: string): Gate {
-  const gate = createGate({ ...(site.beta ? { required: [] } : {}), waitMs: site.app === "accounts" ? ACCOUNTS_GATE_WAIT_MS : 0 });
+  const acknowledge = identityList(acknowledged(git(root, "log", "-1", "--format=%B")));
+  const gate = createGate({ waitMs: site.beta ? 0 : GATE_WAIT_MS, acknowledge });
   const resolved: Gate = async (input) => {
     fullHistory(root);
-    const said = input.liveCommit || (process.env[LIVE_COMMIT_VAR] ?? "");
-    const live = said ? await resolveCommit(createGit(root), said) : null;
-    return await gate({ ...input, liveCommit: live ?? said });
+    const find = async (name: string): Promise<string | null> => (name ? await resolveCommit(createGit(root), name) : null);
+    const live = await find(input.liveCommit) ?? await find(process.env[LIVE_COMMIT_VAR] ?? "");
+    return await gate({ ...input, liveCommit: live ?? input.liveCommit });
   };
   return site.beta ? betaGate(resolved, print) : resolved;
 }
@@ -144,11 +152,12 @@ function cloudflareOptions(site: Site, root: string): CloudflareOptions {
 }
 
 function trainOptions(site: Site, root: string): TrainOptions {
-  if (site.beta) print("beta: a migration that isn't applied yet doesn't stop the deploy; production stops for it");
+  const searchFolder = join(root, "migrations-search");
+  if (existsSync(searchFolder)) print("not checked here: whether migrations-search/ is applied (docs/release-checklist.md)");
   return {
     app: site.app, root, commit: git(root, "rev-parse", "HEAD"), stamp: git(root, "rev-parse", "--short", "HEAD"),
-    origin: site.origin, migrations: site.beta ? [] : migrationNames(root), steps: parseSteps(process.env[STEPS_VAR]),
-    ...TIMES, versionCheck: VERSION_CHECK.name,
+    origin: site.origin, migrations: migrationNames(root), steps: parseSteps(process.env[STEPS_VAR]),
+    ...TIMES, ...(site.beta ? { watchMs: BETA_WATCH_MS, warnOnly: ["migrations"] } : {}), deadline: STARTED + BUDGET_MS, versionCheck: VERSION_CHECK.name,
     allowRemoved: (process.env["RELEASE_ALLOW_REMOVED"] ?? "").split(",").map((name) => name.trim()).filter(Boolean),
   };
 }
@@ -161,6 +170,10 @@ function interruptSignal(): AbortSignal {
       controller.abort();
     });
   }
+  setTimeout(() => {
+    print("out of time: putting the old version back first");
+    controller.abort();
+  }, Math.max(0, STARTED + BUDGET_MS - Date.now())).unref();
   return controller.signal;
 }
 
@@ -171,12 +184,17 @@ function printChecks(results: readonly CheckResult[]): boolean {
 
 export function summary(report: TrainReport): string {
   const headline = {
-    shipped: "SHIPPED: every visitor has the new version.",
+    shipped: report.triggersBehind
+      ? "SHIPPED, BUT the crons, routes and log settings are still the old ones. Run this build again."
+      : "SHIPPED: every visitor has the new version.",
     stopped: "STOPPED: no visitor ever got the new version.",
     "rolled-back": `ROLLED BACK: up to ${report.peakPercentage}% of visitors had the new version; the old one is back.`,
-    stuck: "STUCK: look at the live site right now. docs/release-train.md says how to roll back by hand.",
+    stuck: STUCK,
   }[report.outcome];
-  const warnings = report.warnings.map((warning) => `warning: ${warning}`);
+  const warnings: string[] = report.warnings.map((warning) => `warning: ${warning}`);
+  if (report.candidate && report.outcome !== "shipped") {
+    warnings.push("warning: the newest upload is the build that failed. Don't change a setting or secret in the Cloudflare dashboard before a good release: it may put that build live.");
+  }
   return [headline, `reason: ${report.reason}`, `old version: ${report.stable || "unknown"}`,
     `new version: ${report.candidate ?? "never uploaded"}`, ...warnings].join("\n");
 }
@@ -193,25 +211,46 @@ async function release(site: Site, root: string, cloudflare: CloudflareOptions):
   });
 }
 
-// What Cloudflare won't release in steps goes out at once, behind the same
-// gate and with the same test right after. Nothing can roll it back past a
-// new Durable Object class, so a failed test needs a person.
+// Is the live site itself broken? Asked twice, so a hiccup doesn't count.
+export async function liveIsBroken(look: Smoke, target: SmokeTarget): Promise<boolean> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const results = await look({ ...target, headers: {}, depth: "light" });
+    if (!results.some(({ ok, name }) => !ok && name !== VERSION_CHECK.name)) return false;
+  }
+  return true;
+}
+
+// Everything at once, behind the same gate and with the same test right after:
+// for what Cloudflare won't release in steps, and for repairing a site that is
+// too broken to test on. Nothing comes back by itself here.
 async function releaseDirect(site: Site, root: string, cloudflare: CloudflareOptions, why: string): Promise<number> {
-  const { app, commit, stamp, origin, migrations } = trainOptions(site, root);
+  const { app, commit, stamp, origin, migrations, warnOnly = [] } = trainOptions(site, root);
+  const target = { app, origin, headers: {}, commit, migrations };
   print(`direct release: ${why}`);
   const platform = cloudflarePlatform(cloudflare);
-  if (!(await platform.blockedBy())) throw new Error("this build can go through the train; take Release-Direct out of the commit");
+  if (!(await platform.blockedBy()) && !(await liveIsBroken(smoke, { ...target, depth: "light" }))) {
+    throw new Error("the live site is fine and this build can go through the train; take Release-Direct out of the commit");
+  }
   const [live] = await platform.live();
   const liveCommit = live ? (await platform.version(live.versionId)).vars["COMMIT_SHA"] ?? "" : "";
   const gate = await gateFor(site, root)({ app, root, commit, liveCommit });
   printChecks(gate);
-  if (!isGreen(gate)) return EXIT.stopped;
-  if (!plainDeploy(root, stamp, site.beta ? "beta" : undefined)) return EXIT.stuck;
+  if (!isGreen(gate)) {
+    print("STOPPED: no visitor ever got the new version.");
+    return EXIT.stopped;
+  }
+  if (!plainDeploy(root, stamp, site.beta ? "beta" : undefined)) {
+    print(STUCK);
+    return EXIT.stuck;
+  }
   const results = await checkAfterDeploy({
-    target: { app, origin, headers: {}, commit, migrations }, smoke, waitMs: DIRECT_WAIT_MS,
+    target, smoke, waitMs: DIRECT_WAIT_MS,
     now: () => Date.now(), sleep: (ms) => new Promise((done) => { setTimeout(done, ms); }),
   });
-  return printChecks(results) ? EXIT.shipped : EXIT.stuck;
+  printChecks(results);
+  const healthy = isGreen(results.filter(({ name }) => !warnOnly.includes(name)));
+  print(healthy ? "SHIPPED: every visitor has the new version." : STUCK);
+  return healthy ? EXIT.shipped : EXIT.stuck;
 }
 
 interface Request {
@@ -254,14 +293,17 @@ async function main(args: readonly string[]): Promise<number> {
   if (why) return await releaseDirect(site, root, cloudflareOptions(site, root), why);
   const report = await release(site, root, cloudflareOptions(site, root));
   print(summary(report));
-  return EXIT[report.outcome];
+  return report.triggersBehind ? EXIT.stopped : EXIT[report.outcome];
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  let code: number;
   try {
-    process.exitCode = await main(process.argv.slice(2));
+    code = await main(process.argv.slice(2));
   } catch (error) {
     print(`STOPPED before anything changed: ${error instanceof Error ? error.message : "unknown error"}`);
-    process.exitCode = 1;
+    code = 1;
   }
+  // A test that was cut short may still be waiting for an answer.
+  process.exit(code);
 }

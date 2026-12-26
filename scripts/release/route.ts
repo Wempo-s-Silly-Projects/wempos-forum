@@ -85,10 +85,17 @@ export function plainDeploy(root: string, stamp: string, env: string | undefined
   return spawnSync(process.execPath, [wrangler, ...plainArguments(stamp, env)], { cwd: root, stdio: "inherit" }).status === 0;
 }
 
-// A commit that says `Release-Direct: <why>` may skip the steps. It's for what
-// Cloudflare refuses to release in steps (new Durable Object classes), and it
-// stands in the commit Wempo approves.
-export function directReason(message: string): string | null {
+function trailer(message: string, key: string): string | null {
   const lastParagraph = message.trim().split(/\n\s*\n/).at(-1) ?? "";
-  return /^Release-Direct:[ \t]*(\S.*)$/m.exec(lastParagraph)?.[1]?.trim() ?? null;
+  const line = lastParagraph.split("\n").find((text) => text.startsWith(`${key}:`));
+  return line?.slice(key.length + 1).trim() || null;
 }
+
+// A commit that says `Release-Direct: <why>` may skip the steps. It's for what
+// Cloudflare refuses to release in steps (new Durable Object classes) and for
+// repairing a site that is too broken to test on. It stands in the commit
+// Wempo approves.
+export const directReason = (message: string): string | null => trailer(message, "Release-Direct");
+
+// `Release-Ack: name, routes, d1`: these settings change on purpose.
+export const acknowledged = (message: string): string | undefined => trailer(message, "Release-Ack") ?? undefined;

@@ -55,6 +55,15 @@ for (const status of ["queued", "in_progress", "waiting", "requested"]) {
   });
 }
 
+test("a second run that is still going doesn't undo a finished one", async () => {
+  const twice = (conclusion: string) => fakeGitHub(() => [
+    ...GREEN.map((run) => ({ ...run, conclusion })),
+    ...GREEN.map((run) => ({ ...run, status: "in_progress" })),
+  ]);
+  assert.deepEqual(states(await ask({ fetch: twice("success") })), ["green", "green"]);
+  assert.deepEqual(states(await ask({ fetch: twice("failure") })), ["no", "no"]);
+});
+
 const IMPOSTORS: readonly (readonly [string, readonly FakeRun[]])[] = [
   ["nothing at all", []],
   ["another app", [{ name: "check", workflow: CHECK, appId: 1 }]],

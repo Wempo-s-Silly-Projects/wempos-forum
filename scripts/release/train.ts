@@ -53,6 +53,11 @@ export interface TrainOptions {
   readonly versionCheck: string;
   // Secrets, bindings and vars this release removes on purpose, by name.
   readonly allowRemoved: readonly string[];
+  // Checks that are reported here but don't stop anything (beta's migrations).
+  readonly warnOnly?: readonly string[];
+  // When whoever runs this gets cut off. Nobody gets the new version unless
+  // there's time left to watch it and to take it back.
+  readonly deadline?: number;
 }
 
 export interface TrainDeps {
@@ -72,12 +77,18 @@ const MAINTENANCE_VAR = "MAINTENANCE_MODE";
 const STAMP_VAR = "COMMIT_SHA";
 const RESTORE_ATTEMPTS = 6;
 const RESTORE_WAIT_MS = 5_000;
+// What the full test and a rollback need on top of the waiting times.
+const SPARE_MS = 60_000;
+// Unreadable looks at the live split in a row before that counts as broken.
+const MAX_BLIND_LOOKS = 2;
 // An error rate counts as bad from this many errors, above this share, and
 // above this many times what the old version had just before.
 const MIN_ERRORS = 5;
 const MAX_ERROR_SHARE = 0.02;
 const BASELINE_FACTOR = 3;
 const BASELINE_WINDOW_MS = 30 * 60_000;
+
+const INTERRUPTED = "the release was interrupted";
 
 // Ends the release; the message is the reason in the report.
 class Halt extends Error {}
@@ -122,15 +133,50 @@ export function maintenanceIsOn(vars: Readonly<Record<string, string>>): boolean
   return value !== "" && !["off", "false", "0", "no"].includes(value);
 }
 
-function requireAll(stage: string, results: readonly CheckResult[]): void {
+function blocking(run: Run, results: readonly CheckResult[]): readonly CheckResult[] {
+  return results.filter(({ ok, name }) => !ok && !run.options.warnOnly?.includes(name));
+}
+
+function requireAll(run: Run, stage: string, results: readonly CheckResult[]): void {
   if (results.length === 0) throw new Halt(`${stage}: no check ran`);
-  const failed = results.filter((result) => !result.ok);
+  for (const { ok, name, detail } of results) {
+    if (!ok && run.options.warnOnly?.includes(name)) warnOnce(run, stage, `${name}: ${detail}`);
+  }
+  const failed = blocking(run, results);
   if (failed.length === 0) return;
   throw new Halt(`${stage}: ${failed.map((result) => `${result.name} (${result.detail})`).join("; ")}`);
 }
 
 function stopIfAborted(run: Run): void {
-  if (run.deps.signal?.aborted) throw new Halt("the release was interrupted");
+  if (run.deps.signal?.aborted) throw new Halt(INTERRUPTED);
+}
+
+// Waiting and testing end the moment we're told to stop, because nobody says
+// how long we have left then. Changes to the live site are never cut short.
+async function orInterrupted<T>(run: Run, work: Promise<T>): Promise<T> {
+  const { signal } = run.deps;
+  if (!signal) return await work;
+  stopIfAborted(run);
+  let stop: () => void = () => undefined;
+  const interrupted = new Promise<never>((_, reject) => { stop = () => { reject(new Halt(INTERRUPTED)); }; });
+  signal.addEventListener("abort", stop, { once: true });
+  try {
+    return await Promise.race([work, interrupted]);
+  } finally {
+    signal.removeEventListener("abort", stop);
+  }
+}
+
+const pause = (run: Run, ms: number): Promise<void> => orInterrupted(run, run.deps.sleep(ms));
+
+const test = (run: Run, versionId: string | null, depth: SmokeTarget["depth"]): Promise<readonly CheckResult[]> =>
+  orInterrupted(run, run.deps.smoke(targetFor(run, versionId, depth)));
+
+function requireTime(run: Run, watchMs: number): void {
+  const { deadline, settleMs } = run.options;
+  if (deadline !== undefined && deadline - run.deps.now() < settleMs + watchMs + SPARE_MS) {
+    throw new Halt("not enough time left in this build to watch the new version; run it again");
+  }
 }
 
 // What the new version lost compared with the live one, by name.
@@ -155,7 +201,9 @@ async function findStable(run: Run): Promise<VersionInfo> {
   const shares = await run.deps.platform.live();
   const serving = shares.filter((share) => share.percentage > 0);
   const [only] = serving;
-  if (!only || serving.length > 1) throw new Halt("another release is halfway: the live site is split between versions");
+  if (!only || serving.length > 1) {
+    throw new Halt("another release is halfway: the live site is split between versions. If nothing is running, put one back with release:rollback");
+  }
   run.stable = only.versionId;
   run.expected = shares;
   run.known.add(only.versionId);
@@ -227,23 +275,26 @@ async function settle(run: Run, versionId: string | null, stage: string): Promis
   const deadline = run.deps.now() + run.options.settleMs;
   for (let brokenInARow = 0; ;) {
     stopIfAborted(run);
-    const results = await run.deps.smoke(targetFor(run, versionId, "light"));
-    if (results.length > 0 && results.every((result) => result.ok)) return;
+    const results = await test(run, versionId, "light");
+    if (results.length > 0 && blocking(run, results).length === 0) return;
     const arrived = results.some((result) => result.name === run.options.versionCheck && result.ok);
     brokenInARow = arrived ? brokenInARow + 1 : 0;
-    if (brokenInARow >= 2 || run.deps.now() >= deadline) requireAll(stage, results);
-    await run.deps.sleep(run.options.pollMs);
+    if (brokenInARow >= 2 || run.deps.now() >= deadline) requireAll(run, stage, results);
+    await pause(run, run.options.pollMs);
   }
 }
 
 // One lost request must not undo a good release, so a failure gets a second
 // look. Anything still wrong then, the same thing or another, counts.
 async function smokeTwice(run: Run, versionId: string | null, depth: SmokeTarget["depth"], stage: string): Promise<number> {
-  const first = await run.deps.smoke(targetFor(run, versionId, depth));
-  const failed = first.filter(({ ok }) => !ok);
-  if (first.length > 0 && failed.length === 0) return first.length;
-  const second = await run.deps.smoke(targetFor(run, versionId, depth));
-  requireAll(stage, second);
+  const first = await test(run, versionId, depth);
+  const failed = blocking(run, first);
+  if (first.length > 0 && failed.length === 0) {
+    requireAll(run, stage, first);
+    return first.length;
+  }
+  const second = await test(run, versionId, depth);
+  requireAll(run, stage, second);
   warnOnce(run, stage, `failed once, fine right after: ${failed.map(({ name, detail }) => `${name} (${detail})`).join(", ")}`);
   return second.length;
 }
@@ -278,10 +329,17 @@ interface Watch {
 
 async function watch(run: Run, { stage, versions, smokeVersion, baseline, forMs }: Watch): Promise<void> {
   const started = run.deps.now();
+  let blind = 0;
   while (run.deps.now() - started < forMs) {
-    await run.deps.sleep(run.options.pollMs);
-    stopIfAborted(run);
-    await requireOurSplit(run);
+    await pause(run, run.options.pollMs);
+    try {
+      await requireOurSplit(run);
+      blind = 0;
+    } catch (error) {
+      blind += 1;
+      if (error instanceof Halt || blind > MAX_BLIND_LOOKS) throw error;
+      say(run, stage, `couldn't read the live split: ${reasonOf(error)}`);
+    }
     await smokeTwice(run, smokeVersion, "light", stage);
     const rate = await readErrors(run, versions.candidate, started);
     if (!rate) {
@@ -303,6 +361,7 @@ async function climb(run: Run, versions: Versions, baseline: ErrorRate | null): 
     return;
   }
   for (const percentage of wanted) {
+    requireTime(run, stepWatchMs);
     await shift(run, [
       { versionId: versions.stable.versionId, percentage: 100 - percentage },
       { versionId: versions.candidate, percentage },
@@ -318,6 +377,7 @@ async function goLive(run: Run, versions: Versions, baseline: ErrorRate | null):
   const inMaintenance = versions.probe !== versions.candidate;
   const all: Share[] = [{ versionId: versions.candidate, percentage: 100 }];
   if (inMaintenance) all.push({ versionId: versions.probe, percentage: 0 });
+  requireTime(run, watchMs);
   await shift(run, all, `release ${stamp}: 100%`);
   say(run, "live", "100% of visitors");
   const smokeVersion = inMaintenance ? versions.probe : null;
@@ -325,11 +385,18 @@ async function goLive(run: Run, versions: Versions, baseline: ErrorRate | null):
   await watch(run, { stage: "watch", versions, smokeVersion, baseline, forMs: watchMs });
 }
 
+// A site that is already broken can fail the very release that repairs it.
+async function blameTheLiveSite(run: Run): Promise<void> {
+  const failed = (await test(run, null, "light")).filter(({ name, ok }) => !ok && name !== run.options.versionCheck);
+  if (failed.length === 0) return;
+  warnOnce(run, "live", `the version that is live now fails too: ${failed.map(({ name }) => name).join(", ")}. If this release is the repair, docs/release-train.md has Release-Direct`);
+}
+
 async function ride(run: Run): Promise<void> {
   const { platform, gate } = run.deps;
   const { app, root, commit, stamp } = run.options;
   const stable = await findStable(run);
-  requireAll("gate", await gate({ app, root, commit, liveCommit: stable.vars[STAMP_VAR] ?? "" }));
+  requireAll(run, "gate", await gate({ app, root, commit, liveCommit: stable.vars[STAMP_VAR] ?? "" }));
   say(run, "gate", "green");
   const blocked = await platform.blockedBy();
   if (blocked) throw new Halt(`this build can't be released in steps: ${blocked}`);
@@ -339,7 +406,12 @@ async function ride(run: Run): Promise<void> {
   await shift(run, [
     { versionId: stable.versionId, percentage: 100 }, { versionId: versions.probe, percentage: 0 },
   ], `release ${stamp}: smoke test at 0%`);
-  await fullSmoke(run, versions.probe, "smoke at 0%");
+  try {
+    await fullSmoke(run, versions.probe, "smoke at 0%");
+  } catch (error) {
+    if (!run.deps.signal?.aborted) await blameTheLiveSite(run);
+    throw error;
+  }
   const baseline = await readErrors(run, stable.versionId, run.deps.now() - BASELINE_WINDOW_MS);
   await climb(run, versions, baseline);
   await goLive(run, versions, baseline);
@@ -357,7 +429,11 @@ async function restore(run: Run): Promise<Restored> {
   const { platform, sleep } = run.deps;
   for (let attempt = 1; attempt <= RESTORE_ATTEMPTS; attempt += 1) {
     try {
-      const before = await platform.live();
+      // When only reading fails, a rollback may still get through.
+      const before = await platform.live().catch((error: unknown) => {
+        if (attempt === 1) throw error;
+        return [];
+      });
       // Somebody else's version is live: undoing that isn't ours to do.
       if (before.some((share) => share.percentage > 0 && !run.known.has(share.versionId))) return "foreign";
       await platform.deploy([{ versionId: run.stable, percentage: 100 }], `roll back ${run.options.stamp}`);
@@ -384,12 +460,14 @@ async function undo(run: Run, reason: string): Promise<{ outcome: Outcome; reaso
   return { outcome: run.peak > 0 ? "rolled-back" : "stopped", reason };
 }
 
-async function finish(run: Run): Promise<void> {
+async function finish(run: Run): Promise<boolean> {
   try {
     await run.deps.platform.applyTriggers();
+    return true;
   } catch (error) {
     // The version itself is healthy; only the schedule or routes are behind.
     warnOnce(run, "triggers", `crons and routes were not updated: ${reasonOf(error)}`);
+    return false;
   }
 }
 
@@ -398,11 +476,11 @@ export async function runTrain(options: TrainOptions, deps: TrainDeps): Promise<
     options, deps, events: [], warnings: [], known: new Set(), stable: "", candidate: null, peak: 0, touched: false,
     expected: [],
   };
-  let end: { outcome: Outcome; reason: string };
+  let end: { outcome: Outcome; reason: string; triggersBehind?: boolean };
   try {
     await ride(run);
-    await finish(run);
-    end = { outcome: "shipped", reason: "every check passed" };
+    const complete = await finish(run);
+    end = { outcome: "shipped", reason: complete ? "every check passed" : "every check passed, but the crons and routes are still the old ones", triggersBehind: !complete };
   } catch (error) {
     end = await undo(run, reasonOf(error));
   }

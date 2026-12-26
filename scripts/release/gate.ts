@@ -174,7 +174,7 @@ export async function askLiveCommit(app: AppName, git: Git, fetcher: typeof fetc
   return full;
 }
 
-function identityList(text: string | undefined): readonly Identity[] {
+export function identityList(text: string | undefined): readonly Identity[] {
   const names = (text ?? "").split(",").map((name) => name.trim()).filter(Boolean);
   return names.map((name) => {
     const known = IDENTITY.find((key) => key === name);

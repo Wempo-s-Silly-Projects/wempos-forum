@@ -150,9 +150,12 @@ export function judge(
   // Two real runs of one check that disagree are not a green check.
   const red = runs.find((run) => run.status === "completed" && run.conclusion !== "success");
   if (red) return { name, state: "no", detail: `${String(red.conclusion)}: ${String(red.html_url)}` };
+  // Moving `production` to a commit that is already green starts every check
+  // again. One full success is an answer; the second run needn't finish.
+  const done = runs.filter((run) => run.status === "completed");
   const open = runs.find((run) => run.status !== "completed");
-  if (open) return { name, state: "pending", detail: `still ${String(open.status)}: ${String(open.html_url)}` };
-  return { name, state: "green", detail: `success: ${runs.map((run) => String(run.html_url)).join(" ")}` };
+  if (open && done.length === 0) return { name, state: "pending", detail: `still ${String(open.status)}: ${String(open.html_url)}` };
+  return { name, state: "green", detail: `success: ${done.map((run) => String(run.html_url)).join(" ")}` };
 }
 
 async function look(options: GitHubOptions, sha: string, required: readonly RequiredCheck[]): Promise<readonly CheckVerdict[]> {

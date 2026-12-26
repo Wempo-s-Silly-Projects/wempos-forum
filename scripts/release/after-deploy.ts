@@ -40,22 +40,32 @@ const MINUTE_MS = 60_000;
 // Every look costs a few of the free plan's 100,000 requests a day.
 const POLL_MS = 45_000;
 const DEFAULT_WAIT_MINUTES = 25;
+// Longer than the train watches a new version (deploy.ts, TIMES).
+const CONFIRM_MS = 7 * MINUTE_MS;
 
 export interface AfterDeploy {
   readonly target: Omit<SmokeTarget, "depth">;
   readonly smoke: Smoke;
   readonly waitMs: number;
+  // Look once more after this long: the train may still take it back.
+  readonly confirmMs?: number;
   readonly now: () => number;
   readonly sleep: (ms: number) => Promise<void>;
 }
 
 // Waits for the commit to arrive, then runs the full test. When it never
 // arrives, the last quick look says what answered instead.
-export async function checkAfterDeploy({ target, smoke: run, waitMs, now, sleep }: AfterDeploy): Promise<readonly CheckResult[]> {
+export async function checkAfterDeploy({ target, smoke: run, waitMs, confirmMs = 0, now, sleep }: AfterDeploy): Promise<readonly CheckResult[]> {
   const deadline = now() + waitMs;
   for (;;) {
     const quick = await run({ ...target, depth: "light" });
-    if (quick.some(({ name, ok }) => name === VERSION_CHECK.name && ok)) return await run({ ...target, depth: "full" });
+    if (quick.some(({ name, ok }) => name === VERSION_CHECK.name && ok)) {
+      const full = await run({ ...target, depth: "full" });
+      if (confirmMs === 0 || full.some(({ ok }) => !ok)) return full;
+      await sleep(confirmMs);
+      const later = await run({ ...target, depth: "light" });
+      return [...full, ...later.map((result) => ({ ...result, name: `${result.name}, later` }))];
+    }
     if (now() >= deadline) {
       const arrived = { name: "the commit is live", ok: false, ms: waitMs, detail: `not after ${Math.round(waitMs / MINUTE_MS)} minutes` };
       return [arrived, ...quick];
@@ -77,7 +87,7 @@ async function main(args: readonly string[]): Promise<boolean> {
   const migrations = readdirSync(join(root, "migrations")).filter((name) => name.endsWith(".sql")).sort();
   const results = await checkAfterDeploy({
     target: { app: "forum", origin: values.origin ?? LIVE, headers: {}, commit, migrations },
-    smoke, waitMs: minutes * MINUTE_MS, now: () => Date.now(), sleep: (ms) => new Promise((done) => { setTimeout(done, ms); }),
+    smoke, waitMs: minutes * MINUTE_MS, confirmMs: CONFIRM_MS, now: () => Date.now(), sleep: (ms) => new Promise((done) => { setTimeout(done, ms); }),
   });
   for (const { name, ok, detail } of results) process.stdout.write(`${ok ? "ok  " : "FAIL"} ${name}: ${detail}\n`);
   return results.length > 0 && results.every(({ ok }) => ok);

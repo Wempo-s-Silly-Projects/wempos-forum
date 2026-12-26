@@ -289,6 +289,80 @@ test("a release that finds a split already running stops", async () => {
   assert.equal(world.history.length, 0);
 });
 
+test("a check that only warns never stops or undoes a release", async () => {
+  const world = new World();
+  const report = await ship(world, { smoke: async () => [ok, { ...bad, name: "migrations" }] }, { warnOnly: ["migrations"] });
+  assert.equal(report.outcome, "shipped", report.reason);
+  assert.match(report.warnings.join(), /migrations: 500/);
+  const strict = await ship(new World(), { smoke: async () => [ok, { ...bad, name: "migrations" }] });
+  assert.equal(strict.outcome, "stopped");
+});
+
+test("without time left to watch, nobody gets the new version", async () => {
+  const world = new World();
+  const report = await ship(world, {}, { deadline: 100_000, steps: [] });
+  assert.equal(report.outcome, "stopped");
+  assert.match(report.reason, /not enough time/);
+  assert.equal(world.worstNewShare, 0);
+  assert.equal((await ship(new World(), {}, { deadline: 10_000_000 })).outcome, "shipped");
+});
+
+test("one or two unreadable looks don't undo a healthy release; three do", async () => {
+  for (const [unreadable, outcome] of [[2, "shipped"], [3, "rolled-back"]] as const) {
+    const world = new World();
+    const read = world.live.bind(world);
+    let left = unreadable;
+    world.live = async () => {
+      if (world.shareOf("new-1") === 100 && left > 0 && world.clock > 0) { left -= 1; throw new Error("API is down"); }
+      return await read();
+    };
+    const report = await ship(world, {}, { steps: [] });
+    assert.equal(report.outcome, outcome, report.reason);
+  }
+});
+
+test("a rollback goes out even when the live split can't be read", async () => {
+  const world = new World();
+  world.live = async () => {
+    if (world.history.length > 1) throw new Error("API is down");
+    return world.shares;
+  };
+  const report = await ship(world, { smoke: async () => [world.shareOf("new-1") === 100 ? bad : ok] }, { steps: [] });
+  assert.equal(world.shareOf(OLD), 100);
+  assert.notEqual(report.outcome, "shipped");
+});
+
+test("an interruption doesn't wait for a hanging test or a long pause", async () => {
+  for (const hang of ["smoke", "sleep"] as const) {
+    const world = new World();
+    const stop = new AbortController();
+    const forever = async (): Promise<never> => { setImmediate(() => { stop.abort(); }); return await new Promise(() => undefined); };
+    const isLive = (): boolean => world.shareOf("new-1") === 100 && !stop.signal.aborted;
+    const report = await ship(world, {
+      signal: stop.signal,
+      smoke: async () => (hang === "smoke" && isLive() ? await forever() : [ok]),
+      sleep: async (ms) => { if (hang === "sleep" && isLive()) await forever(); world.clock += ms; },
+    }, { steps: [] });
+    assert.equal(report.outcome, "rolled-back", hang);
+    assert.equal(world.shareOf(OLD), 100);
+  }
+});
+
+test("a live site that is broken already is named, and still nothing is skipped", async () => {
+  const world = new World();
+  const report = await ship(world, { smoke: async () => [bad] });
+  assert.equal(report.outcome, "stopped");
+  assert.match(report.warnings.join(), /live now fails too: thread view.*Release-Direct/);
+});
+
+test("crons that weren't updated are part of the answer", async () => {
+  const world = new World();
+  world.applyTriggers = async () => { throw new Error("no"); };
+  const report = await ship(world);
+  assert.equal(report.outcome, "shipped");
+  assert.equal(report.triggersBehind, true);
+});
+
 test("small helpers", () => {
   assert.equal(maintenanceIsOn({}), false);
   assert.equal(maintenanceIsOn({ MAINTENANCE_MODE: "off" }), false);

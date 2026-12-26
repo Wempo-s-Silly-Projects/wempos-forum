@@ -23,17 +23,26 @@ sure that what he approved arrives whole, or not at all.
 6. **100%, then watch.** The same test again on the real address, and again for
    three minutes. If it fails, the old version goes back by itself.
 
-It ends one of four ways:
+If the build runs out of time or is cancelled on the way, the train puts the
+old version back first. It doesn't start step 6 without time left to finish it.
+
+It ends one of these ways:
 
 | the build says | what visitors saw | what to do |
 |---|---|---|
 | `SHIPPED` | the new version | nothing |
+| `SHIPPED, BUT` | the new version, with the old crons and routes | run the build again |
 | `STOPPED` | never the new version | read the reason, fix it, release again |
 | `ROLLED BACK` | the new version for a moment, the old one now | same |
 | `STUCK` | unclear | look at the site now, then roll back by hand |
 
+After `STOPPED` or `ROLLED BACK`, the build that failed is still the newest
+upload. Don't change a setting or secret in the Cloudflare dashboard before the
+next good release: Cloudflare may build that change on the newest upload and put
+it live.
+
 After `production` moves, the GitHub workflow **Live site after deploy** checks
-the live site on its own. It also turns red when a build never ran or somebody
+the live site on its own, and once more seven minutes later. It also turns red when a build never ran or somebody
 deployed around the train.
 
 ## Making a release
@@ -70,9 +79,36 @@ version, **Rollback**.
   release, once no live code uses it.
 - **The next push deploys again.** Revert the bad commit on `production` with a
   new commit; never move the branch backwards.
+- **Keep the migration file when you revert.** Once a migration has shipped,
+  the gate refuses a commit without it. Revert the code around it.
+- **Only the code goes back.** Crons, routes and log settings stay as the last
+  finished release left them.
+- **Builds wait in line.** The account runs one at a time, so cancel a build
+  that is still going before you count on a new one.
 - **A new Durable Object class is a wall.** Cloudflare can't roll back past it.
 
+## When the live site is already broken
+
+Roll back first, it's the fastest way out. If that doesn't help, the repair has
+to be a release. The train tests the new version on the same database, so what
+is broken there can fail the repair too. The log then says which checks the
+live version fails as well.
+
+Put `Release-Direct: <why>` in the last paragraph of the repair commit. That
+skips the test at 0%, and only works while the live site really fails its test.
+The gate still has to be green, `Browser check` too. Nothing rolls back by
+itself after a direct release.
+
 ## Special cases
+
+- **Changing the Worker's name, routes or databases on purpose.** The gate stops
+  that. Put `Release-Ack: routes` (or `name`, `d1`; several with commas) in the
+  last paragraph of the release commit.
+- **A live version whose commit nobody knows.** Set the build variable
+  `RELEASE_LIVE_COMMIT` to the commit that is live. It is only used when the
+  version's own stamp can't be found in the repository.
+- **Search migrations.** The train doesn't check whether `migrations-search/` is
+  applied, it only says so. Do that part from the checklist.
 
 - **Percentage steps.** Script files have the same address in every version, so
   a visitor who gets the old page and the new scripts sees a broken site. Steps
@@ -85,8 +121,9 @@ version, **Rollback**.
   removes one without releasing it to everybody. Put `Release-Direct: <why>`
   in the last paragraph of the release commit. The gate still has to be green
   and the site is tested right after, but nothing rolls back by itself.
-- **Beta** gets the same upload, test and rollback. A red GitHub check or a
-  migration that isn't applied yet only prints a warning there.
+- **Beta** gets the same upload, test and rollback, and is watched for one
+  minute. A red GitHub check or a migration that isn't applied yet only prints
+  a warning there.
 - **Wempo Accounts** rides the same train. `release.mjs` in its repository
   fetches one pinned commit of this one and runs `deploy.ts --app accounts
   --root <its folder>` when its `main` moves. A change to the train reaches

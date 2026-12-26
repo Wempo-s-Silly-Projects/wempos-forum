@@ -52,3 +52,12 @@ test("a commit that never goes live is a failure", async () => {
   assert.match(first?.detail ?? "", /10 minutes/);
   assert.ok(!state.depths.includes("full"));
 });
+
+test("a version that is taken back a few minutes later is a failure", async () => {
+  const { state, options } = world(0);
+  const smoke = async (seen: SmokeTarget) => { state.depths.push(seen.depth); return [version(state.clock < 60_000)]; };
+  const results = await checkAfterDeploy({ ...options, smoke, confirmMs: 420_000 });
+  assert.deepEqual(results.map(({ ok }) => ok), [true, false]);
+  assert.match(results[1]?.name ?? "", /later/);
+  assert.ok((await checkAfterDeploy({ ...world(0).options, confirmMs: 420_000 })).every(({ ok }) => ok));
+});
