@@ -134,11 +134,18 @@ restore() {
   local staged="$DATA_DIR/backups/.restore-$$.tar.gz"
   cp "$file" "$staged" && chown "$SERVICE_USER:$SERVICE_USER" "$staged"
   ctl verify "$staged" || { rm -f "$staged"; die "that backup didn't pass its checks; nothing was changed"; }
+  local safety; safety="$DATA_DIR/backups/forum-before-restore-$(date -u +%Y%m%dT%H%M%SZ).tar.gz"
   say "taking a safety backup of what's here now"
-  ctl backup >/dev/null || true
+  ctl backup "$safety" >/dev/null || { rm -f "$staged"; die "couldn't take a safety backup first; nothing was changed"; }
   say "stopping the forum"
   stop
-  if ! ctl restore "$staged"; then rm -f "$staged"; start; die "restore failed; the old data is back in place"; fi
+  if ! ctl restore "$staged"; then
+    rm -f "$staged"
+    say "that restore failed; putting back what was here before"
+    ctl restore "$safety" || die "putting the old data back failed too. It's safe in $safety; try: sudo forumctl restore $safety"
+    start
+    die "restore failed; the old data is back in place"
+  fi
   rm -f "$staged"
   start
   wait_healthy || die "the forum didn't come back after the restore; see: sudo forumctl logs"

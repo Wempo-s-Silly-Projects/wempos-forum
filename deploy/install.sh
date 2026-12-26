@@ -44,6 +44,8 @@ CADDY_USER="wempos-forum-caddy"
 
 DOMAIN=""
 PORT=8787
+DOMAIN_SET=0
+PORT_SET=0
 REF="${FORUM_REF:-development}"
 SOURCE=""
 START=1
@@ -54,8 +56,8 @@ trap 'die "install stopped at line $LINENO. Nothing you had was deleted; fix the
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --domain) DOMAIN="${2:?--domain needs a name}"; shift 2 ;;
-    --port) PORT="${2:?--port needs a number}"; shift 2 ;;
+    --domain) DOMAIN="${2:?--domain needs a name}"; DOMAIN_SET=1; shift 2 ;;
+    --port) PORT="${2:?--port needs a number}"; PORT_SET=1; shift 2 ;;
     --ref) REF="${2:?--ref needs a name}"; shift 2 ;;
     --source) SOURCE="${2:?--source needs a path}"; shift 2 ;;
     --no-start) START=0; shift ;;
@@ -71,6 +73,12 @@ case "$(uname -m)" in
   aarch64|arm64) ARCH=arm64; GOARCH=arm64; CADDYARCH=arm64 ;;
   *) die "unsupported processor $(uname -m); x86_64 and arm64 work." ;;
 esac
+# A rerun (or forumctl update) without --domain/--port keeps what the last
+# install chose, so updating never turns a real HTTPS site back into localhost.
+if [ -f "$DATA_DIR/install.conf" ]; then
+  if [ "$DOMAIN_SET" = 0 ]; then DOMAIN="$(sed -n 's/^DOMAIN=//p' "$DATA_DIR/install.conf" | head -1)"; fi
+  if [ "$PORT_SET" = 0 ]; then PORT="$(sed -n 's/^PORT=//p' "$DATA_DIR/install.conf" | head -1)"; PORT="${PORT:-8787}"; fi
+fi
 [[ "$PORT" =~ ^[0-9]+$ ]] || die "--port must be a number"
 if [ -n "$DOMAIN" ] && ! [[ "$DOMAIN" =~ ^[A-Za-z0-9.-]+$ ]]; then die "--domain must be a plain host name like forum.example.com"; fi
 
@@ -226,6 +234,7 @@ else
   if [ -n "$ORIGIN" ]; then sed -i "s|^SITE_ORIGIN=.*|SITE_ORIGIN=$ORIGIN|" "$DATA_DIR/forum.env"; fi
   sed -i "s|^PORT=.*|PORT=$PORT|" "$DATA_DIR/forum.env"
 fi
+printf '# What install.sh last used; reruns and updates keep it.\nDOMAIN=%s\nPORT=%s\n' "$DOMAIN" "$PORT" > "$DATA_DIR/install.conf"
 FORUM_APP="$RELEASE" FORUM_DATA="$DATA_DIR" node --no-warnings "$RELEASE/deploy/host/ctl.ts" init-secrets >/dev/null
 
 # Caddy: a real HTTPS certificate for a domain. Without one, HTTPS with

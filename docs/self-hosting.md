@@ -159,10 +159,8 @@ you name), restarts and checks the forum. if the new version doesn't come up
 healthy, it **rolls back by itself**: old code, and data as it was in the
 backup taken just before.
 
-> **heads up:** right now `update` doesn't remember `--domain` or `--port`, and
-> rewrites the web server config without them. if you use either, run
-> `sudo bash install.sh --domain forum.example.org` (with your own values)
-> after updating.
+a rerun of `install.sh` or an `update` keeps the `--domain` and `--port` you
+installed with (they're saved in `/var/lib/wempos-forum/install.conf`).
 
 `sudo forumctl rollback` goes back one release by hand and keeps your data.
 `--with-data` also restores the **newest** backup, so anything posted after that
