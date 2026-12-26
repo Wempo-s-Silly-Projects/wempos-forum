@@ -31,7 +31,9 @@
 // Polling while the panel is open refreshes the thread list and the open
 // conversation every 5s; while closed, an unread-counter refresh rides every
 // 30s. Every timer sleeps while document.hidden — background tabs make no
-// requests. Sends are single-flight: the in-flight flag and the disabled
+// requests. With a live connection (live.ts) the badge isn't polled at all and
+// an open panel only double-checks now and then: a new message says so itself.
+// Sends are single-flight: the in-flight flag and the disabled
 // button both gate the action, so Enter and a double click can never queue
 // two POSTs for one message (the 11-12 double-send defect, killed at the UI).
 // Split by feature (wave 2026-11-21-5): this module keeps the boot law, the
@@ -52,15 +54,53 @@ import {
 import { openThread, paintConversation } from "./chat-widget-composer.js";
 import { sessionKnown, state } from "./state.js";
 import { startSharedPoll } from "./shared-poll.js";
+import { liveConnected, onLive } from "./live.js";
 
 const PANEL_POLL_MS = 5_000;
 const UNREAD_POLL_MS = 30_000;
 const LOBBY_POLL_MS = 15_000;
+// How often an open panel still asks while the live connection is up (read
+// marks, deleted messages and the online line have no signal of their own).
+const LIVE_PANEL_POLL_MS = 30_000;
+const LIVE_LOBBY_POLL_MS = 60_000;
 
 let launcher                           = null;
 let panel                        = null;
 let panelTimer                                        = null;
 let lobbyTimer                                        = null;
+let missedWhileHidden = false;
+
+// A timer tick counts only every liveMs while connected, every time otherwise.
+const paced = (liveMs        )                  => {
+  let last = Date.now();
+  return () => {
+    if (liveConnected() && Date.now() - last < liveMs) return false;
+    last = Date.now();
+    return true;
+  };
+};
+
+// The badge, the list and the open conversation, from the server.
+const refreshDms = ()       => {
+  const refresh = [refreshUnread().catch(() => { /* keep painted data */ })];
+  if (ui.open && ui.activeThread) refresh.push(openThread(ui.activeThread, { silent: true }));
+  Promise.all(refresh).catch(() => { /* next tick retries */ });
+};
+
+const listenLive = ()       => {
+  const dmsChanged = () => {
+    if (document.hidden) missedWhileHidden = true;
+    else refreshDms();
+  };
+  onLive("dm", dmsChanged);
+  onLive("hello", ({ gap }) => { if (gap) dmsChanged(); });
+  onLive("lobby", () => { if (ui.open && ui.lobbyAvailable && !document.hidden) pollLobbySafely(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || !missedWhileHidden) return;
+    missedWhileHidden = false;
+    refreshDms();
+  });
+};
 
 // Locale-aware stamp (wave 2026-11-21-3); the keyed short forms below stay
 // only for runtimes without Intl.RelativeTimeFormat.
@@ -140,8 +180,9 @@ const boot = async () => {
       if (ui.open && !ui.activeThread) paintThreadList();
     },
     primed: { value: booted },
-    paused: () => ui.open,
+    paused: () => ui.open || liveConnected(),
   });
+  listenLive();
 };
 
 const togglePanel = () => {
@@ -227,17 +268,15 @@ const openPanel = async () => {
   // the staff delete arm); the poll below only appends past lobbyLastId.
   paintLobbyLog();
   paintThreadList();
+  const panelDue = paced(LIVE_PANEL_POLL_MS);
   panelTimer = setInterval(() => {
-    if (document.hidden) return;
-    const refresh = [refreshUnread().catch(() => { /* keep painted data */ })];
-    if (ui.activeThread) refresh.push(openThread(ui.activeThread, { silent: true }));
-    Promise.all(refresh).catch(() => { /* next tick retries */ });
+    if (!document.hidden && panelDue()) refreshDms();
   }, PANEL_POLL_MS);
   if (ui.lobbyAvailable) {
     lobbyTab.hidden = false;
+    const lobbyDue = paced(LIVE_LOBBY_POLL_MS);
     lobbyTimer = setInterval(() => {
-      if (document.hidden) return;
-      pollLobbySafely();
+      if (!document.hidden && lobbyDue()) pollLobbySafely();
     }, LOBBY_POLL_MS);
   }
   showTab(ui.lobbyAvailable ? "lobby" : "dms");

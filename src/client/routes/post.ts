@@ -49,7 +49,7 @@ import { createShortcutSheet } from "../shortcut-sheet.ts";
 import {
   createFirstPostJump, createLatestReplyJump, createMyReplyJump, createNextAuthorReplyJump,
 } from "../latest-reply.ts";
-import { createReplyFilter, refreshReplyFilter } from "../reply-filter.ts";
+import { createReplyFilter } from "../reply-filter.ts";
 import { selectedQuoteText } from "../quote-selection.ts";
 import { openLightbox } from "../lightbox.ts";
 import { anchorReplyCard, bindReplyHashChange, highlightReplyFromHash } from "../reply-anchor.ts";
@@ -72,6 +72,9 @@ import { createTagChips, createTagEditor, postTagsPath } from "../tags.ts";
 import { createThreadOutline } from "../thread-outline.ts";
 import { organizeThreadActions, placeInThreadHeader } from "../thread-actions.ts";
 import { organizePostActions } from "../post-more.ts";
+import { createReplyCards, finishReplyCards } from "../reply-cards.ts";
+import type { RepliesPage } from "../reply-cards.ts";
+import { startLiveReplies } from "../live-replies.ts";
 import { createSuggestedList, suggestedPath, suggestedTopicsOn } from "../suggested-topics.ts";
 import { askFastEdit, fastEditOn, planFastEdit } from "../fast-edit.ts";
 import { attachComposerMessages, composerMessagesOn } from "../composer-messages.ts";
@@ -86,11 +89,6 @@ interface ThreadPost extends RenderPost {
 interface PostDetail extends ThreadPost {
   replies: ThreadPost[];
   repliesNextBefore?: unknown;
-}
-
-interface RepliesPage {
-  replies: ThreadPost[];
-  nextBefore?: unknown;
 }
 
 interface PostViewer {
@@ -175,6 +173,7 @@ async function renderPostRoute(route: { id: unknown }, context: PostRouteContext
   }
   addHeading(main, t("post.repliesTitle"), 2);
   let replyList: HTMLElement | null = null;
+  let emptyNote: HTMLElement | null = null;
   if (post.replies.length) {
     // J/K post navigation (wave 2026-11-21-8 F3): hint shown only with replies.
     main.append(createPostKeysHint(document));
@@ -224,7 +223,7 @@ async function renderPostRoute(route: { id: unknown }, context: PostRouteContext
     if (starterId) replyList.dataset.starterId = String(starterId);
     markThreadStarterReplies(document, replyList, post.replies, starterId);
   } else {
-    addText(document, main, "p", t("post.noReplies"), "empty-state");
+    emptyNote = addText(document, main, "p", t("post.noReplies"), "empty-state");
   }
   bindPostKeys(main, [rootCard, replyList]);
   // Emoji reactions (C5, module discourse-reactions): one read, not awaited.
@@ -260,6 +259,8 @@ async function renderPostRoute(route: { id: unknown }, context: PostRouteContext
     // Composer nudges (Discourse-parity A25, opt-in): one read on first keystroke.
     if (!post.parent && composerMessagesOn(document)) void attachComposerMessages({ panel: replyPanel, postId: post.id });
   }
+  // New replies show up by themselves from here on (the live connection).
+  startLiveReplies({ postId: Number(post.id), starterId: threadStarterId(post), locked: lockedForViewer, emptyNote });
   // A #reply-<id> hash lands on that reply when it is on this page; else no-op.
   highlightReplyFromHash(main, location.hash);
   bindReplyHashChange(window, () => main);
@@ -423,24 +424,9 @@ async function loadOlderReplies(button: HTMLElement): Promise<void> {
   const older = await api<RepliesPage>("/api/posts/" + postId + "/replies?before=" + String(button.dataset.before));
   const replyList = main.querySelector<HTMLElement>('.replies-list[data-replies-for="' + postId + '"]');
   if (!replyList) throw new Error(t("post.replyListGone"));
-  const fragment = document.createDocumentFragment();
-  const olderCards: ReturnType<typeof createPostCard>[] = [];
-  for (const reply of older.replies) {
-    const card = createPostCard(reply, document, state.currentUser);
-    anchorReplyCard(document, card, postId);
-    organizePostActions(document, card);
-    olderCards.push(card);
-    fragment.append(card);
-  }
-  attachEmojiReactions(olderCards, document, state.currentUser).catch(() => {});
-  attachWikiControls(olderCards, document).catch(() => {});
-  attachBookmarkReminders(olderCards, document).catch(() => {});
-  replyList.prepend(fragment);
-  const rootCard = main.querySelector<HTMLElement>(`article[data-post-id="${postId}"]`);
-  if (rootCard) attachSolvedControls(rootCard, replyList.children, document).catch(() => {});
-  if (replyList.dataset.locked === "true") stripReplyControls(replyList);
-  markThreadStarterReplies(document, replyList, older.replies, Number(replyList.dataset.starterId));
-  refreshReplyFilter(replyList);
+  const olderCards = createReplyCards(document, older.replies, postId);
+  replyList.prepend(...olderCards);
+  finishReplyCards(document, replyList, olderCards, older.replies, main.querySelector<HTMLElement>(`article[data-post-id="${postId}"]`));
   if (older.nextBefore) button.dataset.before = String(older.nextBefore);
   else button.remove();
 }

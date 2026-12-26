@@ -37,6 +37,7 @@ import { handleThreadLockRoutes } from "./api/thread-locks.ts";
 import { handlePasskeyRoutes } from "./api/passkeys.ts";
 import { anubisCheck, anubisProxy } from "./api/core/anubis.ts";
 import { withCrawlerBudget } from "./api/core/crawler-budget.ts";
+import { LIVE_PATH, openLiveConnection, pokeAfterWrite } from "./api/live/live.ts";
 import { adminHostRouting, adminOrigin, handleAdminHandoff, markAdminHost } from "./api/admin-host.ts";
 import { handleEmojiStylesheet } from "./api/core/emoji-set.ts";
 import { handlePollRoutes } from "./api/polls.ts";
@@ -178,6 +179,7 @@ export {
 } from "./api/core/images.ts";
 export { rateLimit } from "./api/core/http.ts";
 export { AnubisRuntime } from "./api/core/anubis.ts";
+export { LiveHub } from "./api/live/hub.ts";
 export { createUserBan } from "./api/moderation.ts";
 export { fanOutStatements, notificationBatchStatements, unreadCount } from "./api/notifications.ts";
 function notFound(request: Request, env: Env, url: URL, path: string): never {
@@ -205,6 +207,8 @@ function shellMetas(
     ["site-name", branding.name], ["site-tagline", branding.tagline], ["site-footer", branding.footer],
     ["source-url", sourceUrl(env)], ["saturday-fools", fools], ["site-modules-off", offModules.join(",")],
     ["site-modules-on", optInModules.join(",")],
+    // Tabs open a live connection only where the hub exists; else they poll.
+    ["live-connection", env.LIVE_HUB ? "1" : ""],
     // Public site settings the owner changed (api/core/site-settings.ts), as JSON.
     ["site-settings", Object.keys(settings ?? {}).length ? JSON.stringify(settings) : ""],
   ]
@@ -561,7 +565,10 @@ export default {
     // The daily crawler budget (api/core/crawler-budget.ts): members and
     // guests go straight through; crawlers are counted, and refused once
     // their share is spent. It never skips Anubis or any check below.
-    return withCrawlerBudget(request, requestEnv, ctx, (env) => answerRequest(request, env, ctx));
+    const response = await withCrawlerBudget(request, requestEnv, ctx, (env) => answerRequest(request, env, ctx));
+    // Open tabs hear about it over the live connection (api/live/).
+    pokeAfterWrite(request, response, requestEnv, ctx);
+    return response;
   },
 
 };
@@ -583,6 +590,7 @@ async function answerRequest(request: Request, env: Env, ctx: ExecutionContext):
       const refused = await anubisCheck(request, env);
       if (refused) return negotiateApiError(request, refused);
       await requireLoginForApi(request, env, url.pathname);
+      if (url.pathname === LIVE_PATH) return await openLiveConnection(request, env);
       // Australian visitors get no feedback counts (api/core/feedback-counts.ts).
       return await negotiateApiError(request, await withoutFeedbackCounts(request, await privateWhenLoginRequired(await routeApi(request, env, ctx), request, env)));
     } catch (error) {

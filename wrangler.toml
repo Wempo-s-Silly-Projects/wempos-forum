@@ -87,9 +87,20 @@ run_worker_first = ["/*", "!/js/*", "!/locales/*", "!/icons/*", "!/styles.css", 
 name = "ANUBIS"
 class_name = "AnubisRuntime"
 
+# The live connection's hub (api/live/hub.ts): holds every open tab's
+# WebSocket, so tabs don't have to poll. Works on the free plan
+# (docs/request-budget.md). Without it, tabs poll.
+[[durable_objects.bindings]]
+name = "LIVE_HUB"
+class_name = "LiveHub"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["AnubisRuntime"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["LiveHub"]
 
 # Lets the Worker import Anubis's policy file as text.
 [[rules]]
@@ -288,6 +299,10 @@ service = "wempo-chat"
 [[env.beta.durable_objects.bindings]]
 name = "ANUBIS"
 class_name = "AnubisRuntime"
+
+[[env.beta.durable_objects.bindings]]
+name = "LIVE_HUB"
+class_name = "LiveHub"
 
 [[env.beta.d1_databases]]
 binding = "FORUM_DB"

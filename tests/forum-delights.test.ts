@@ -76,7 +76,10 @@ test("markThreadStarterReplies chips the starter's replies once, with a hover hi
 test("post.js chips the starter's replies on first paint, older pages, and sub-replies", () => {
   const source = read("public/js/routes/post.js");
   assert.match(source, /from "\.\.\/thread-starter\.js"/);
-  assert.equal((source.match(/markThreadStarterReplies\(/g) || []).length, 3);
+  assert.equal((source.match(/markThreadStarterReplies\(/g) || []).length, 2);
+  // Older replies, and new ones that arrive live, go through the shared helper.
+  assert.match(source, /finishReplyCards\(document, replyList, olderCards/);
+  assert.match(read("public/js/reply-cards.js"), /markThreadStarterReplies\(document, list, replies/);
   assert.match(source, /dataset\.starterId/);
   assert.match(read("public/styles.css"), /\.role-badge-op\b/);
 });

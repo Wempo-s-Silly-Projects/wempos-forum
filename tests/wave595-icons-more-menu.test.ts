@@ -295,7 +295,8 @@ test("lists, sub-reply cascades and thread replies get the menu; the thread root
   assert.ok(cascade.querySelector(".post-more"), "sub-reply has More");
   const route = read("public/js/routes/post.js");
   assert.match(route, /import \{ organizePostActions \} from "\.\.\/post-more\.js";/);
-  assert.equal(route.match(/organizePostActions\(document, card\)/g)?.length, 2, "both reply-card paths");
+  assert.equal(route.match(/organizePostActions\(document, card\)/g)?.length, 1, "first paint");
+  assert.match(read("public/js/reply-cards.js"), /organizePostActions\(document, card\)/, "older and live replies");
   assert.match(route, /if \(post\.parent\) organizePostActions\(document, rootCard\)/);
 });
 

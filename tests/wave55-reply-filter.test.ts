@@ -145,7 +145,7 @@ test("page view only: no storage, no network, no innerHTML; post.js wires it", (
   const post = read("public/js/routes/post.js");
   assert.match(post, /from "\.\.\/reply-filter\.js"/);
   assert.match(post, /createReplyFilter\(document, replyList, knownReplyTotal\(post\)\)/);
-  assert.match(post, /refreshReplyFilter\(replyList\)/);
+  assert.match(read("public/js/reply-cards.js"), /refreshReplyFilter\(list\)/);
   assert.match(read("public/styles.css"), /\[data-filtered-out\]/);
   assert.match(read("public/index.html"), /<link rel="modulepreload" href="\/js\/reply-filter\.js">/);
 });
