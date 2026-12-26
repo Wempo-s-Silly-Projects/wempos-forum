@@ -22,7 +22,7 @@
 // the cron firing rules, and the post-page notices and admin panel.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { countQueries, makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
 import { asFake, makeFakeDocument } from "./helpers/fake-dom.ts";
 import {
@@ -197,23 +197,11 @@ test("cron: a full batch of timers costs a handful of queries, not a few each", 
   const { env, admin, member } = await setup();
   const posts = Array.from({ length: TIMER_BATCH }, () => seedPost(env.__sqlite, { authorId: member.id, body: "busy day" }));
   for (const post of posts) dueTimer(env, post, "close", admin.id);
-  let queries = 0;
-  const counted = (db: object): object => new Proxy(db, {
-    get(target, key) {
-      const value: unknown = Reflect.get(target, key, target);
-      if (typeof value !== "function") return value;
-      return (...args: unknown[]): unknown => {
-        if (key === "prepare" || key === "batch") queries += 1;
-        if (key === "batch") queries -= (args[0] as unknown[]).length; // its statements were counted when prepared
-        return Reflect.apply(value, target, args);
-      };
-    },
-  });
-  const watched = { ...env, FORUM_DB: counted(env.FORUM_DB) } as typeof env;
+  const { watched, queries } = countQueries(env);
   assert.deepEqual(await runDuePostTimers(watched), { fired: TIMER_BATCH, skipped: 0 });
   assert.ok(posts.every((post) => locked(env, post)));
   assert.equal(timerRows(env).length, 0);
-  assert.ok(queries > 0 && queries <= 5, `used ${queries} queries`);
+  assert.ok(queries() > 0 && queries() <= 5, `used ${queries()} queries`);
 });
 
 test("cron: only the row it read is removed, so a timer replaced mid-run stays", async () => {
