@@ -116,16 +116,30 @@ function firstTextDifference(a, b) {
 
 // A page in two parts: what is on it, and the scripts it asks for. Comments
 // and spacing are neither, and a rebuilt page may load its code differently.
-const SCRIPT_TAGS = /<script\b[^>]*>[\s\S]*?<\/script\s*>|<link\b[^>]*rel="modulepreload"[^>]*>/gi;
 export function pageParts(html) {
-  const bare = html.replace(/<!--[\s\S]*?-->/g, "");
-  const scripts = (bare.match(SCRIPT_TAGS) ?? []).map((tag) => tag.replace(/\s+/g, " ")).sort();
-  // Data for the page and structured data are content, not code.
-  const isData = (tag) => /type="application\/(ld\+json|json)"/i.test(tag);
-  return {
-    content: bare.replace(SCRIPT_TAGS, (tag) => (isData(tag) ? tag : "")).replace(/\s+/g, " ").trim(),
-    scripts: scripts.filter((tag) => !isData(tag)).join("\n"),
-  };
+  const lower = html.toLowerCase();
+  const past = (text, from) => { const at = lower.indexOf(text, from); return at < 0 ? html.length : at + text.length; };
+  const content = [];
+  const scripts = [];
+  let done = 0;
+  while (done < html.length) {
+    const at = html.indexOf("<", done);
+    if (at < 0) break;
+    content.push(html.slice(done, at));
+    if (lower.startsWith("<!--", at)) {
+      done = past("-->", at + 4);
+      continue;
+    }
+    const opening = lower.slice(at, past(">", at));
+    const isScript = /^<script[\s>]/.test(opening);
+    done = isScript ? past(">", past("</script", at)) : at + opening.length;
+    // Data for the page and structured data are content, not code.
+    const isCode = isScript ? !/type="application\/(ld\+json|json)"/.test(opening) : opening.startsWith("<link") && opening.includes('rel="modulepreload"');
+    (isCode ? scripts : content).push(html.slice(at, done));
+  }
+  content.push(html.slice(done));
+  const oneSpaced = (text) => text.replace(/\s+/g, " ").trim();
+  return { content: oneSpaced(content.join("")), scripts: scripts.map(oneSpaced).sort().join("\n") };
 }
 const isPage = (text) => /^\s*<!doctype html/i.test(text);
 
