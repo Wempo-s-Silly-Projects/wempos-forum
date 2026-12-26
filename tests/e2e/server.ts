@@ -51,10 +51,25 @@ export interface Forum {
   stop(): Promise<void>;
 }
 
-// wrangler.toml with every [ratelimits.simple] limit raised; same file
-// otherwise, written next to it so relative paths (main, assets) still work.
+// The live connection is on for beta only (wrangler.toml, env.beta), and this
+// forum runs the top level. live.e2e.ts needs it, so it is switched on here.
+const LIVE_HUB_CONFIG = `
+[[durable_objects.bindings]]
+name = "LIVE_HUB"
+class_name = "LiveHub"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["LiveHub"]
+`;
+const HAS_TOP_LEVEL_LIVE_HUB = /^\[\[durable_objects\.bindings\]\]\s*name\s*=\s*"LIVE_HUB"/m;
+
+// wrangler.toml with every [ratelimits.simple] limit raised and the live
+// connection on; same file otherwise, written next to it so relative paths
+// (main, assets) still work.
 export function e2eConfigText(toml: string): string {
-  return toml.replace(/^(\s*limit\s*=\s*)\d+/gm, `$1${E2E_RATE_LIMIT}`);
+  const raised = toml.replace(/^(\s*limit\s*=\s*)\d+/gm, `$1${E2E_RATE_LIMIT}`);
+  return HAS_TOP_LEVEL_LIVE_HUB.test(raised) ? raised : `${raised}\n${LIVE_HUB_CONFIG}`;
 }
 
 async function freePort(): Promise<number> {
