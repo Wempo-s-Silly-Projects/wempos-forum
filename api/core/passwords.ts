@@ -19,11 +19,11 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // v4.0 core leaf: password hashing and credential-length validation — the
-// HMAC-peppered PBKDF2 pipeline (capped at the Workers Web Crypto iteration
-// ceiling, PBKDF2_ITERATIONS in constants.ts). Plaintext passwords are
+// HMAC-peppered PBKDF2 pipeline, one iteration count per hash version
+// (PBKDF2_ITERATIONS / PBKDF2_ITERATIONS_V2 in constants.ts). Plaintext passwords are
 // never persisted; the pepper never leaves this derivation path.
 import { wroteRow } from "./write-result.ts";
-import { PBKDF2_ITERATIONS } from "../../constants.ts";
+import { PBKDF2_ITERATIONS, PBKDF2_ITERATIONS_V2 } from "../../constants.ts";
 import { equalConstantTime, fromHex, hex } from "./crypto.ts";
 import type { ForumDb } from "./forum-db.ts";
 import { HttpError } from "./http.ts";
@@ -66,7 +66,11 @@ export function isValidSetupSecret(value: unknown): value is string {
   return typeof value === "string" && value.length >= 32 && value.length <= 4096;
 }
 
-async function derivePassword(password: string, saltHex: string, pepper: unknown): Promise<string> {
+// HMAC-SHA-256 with the pepper, then PBKDF2-SHA-256 over the result. Every
+// version so far is this pipeline at a different iteration count.
+async function derivePepperedPbkdf2(
+  password: string, saltHex: string, pepper: unknown, iterations: number,
+): Promise<string> {
   if (!isValidPasswordPepper(pepper)) {
     throw new HttpError(503, "password security is not configured. set PASSWORD_PEPPER using Wrangler.");
   }
@@ -91,7 +95,7 @@ async function derivePassword(password: string, saltHex: string, pepper: unknown
     ["deriveBits"],
   );
   const bits = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", salt: fromHex(saltHex), iterations: PBKDF2_ITERATIONS, hash: "SHA-256" },
+    { name: "PBKDF2", salt: fromHex(saltHex), iterations, hash: "SHA-256" },
     key,
     256,
   );
@@ -103,11 +107,18 @@ async function derivePassword(password: string, saltHex: string, pepper: unknown
 // without a flag day: new hashes carry PASSWORD_HASH_VERSION, a sign-in with
 // an older version re-hashes the (just verified) password at the current one.
 // Rows from before 0130, and Wempo Accounts' placeholder rows, read as 1.
-//   1 = HMAC-SHA-256 pepper, then PBKDF2-SHA-256 at PBKDF2_ITERATIONS
+//   1 = HMAC-SHA-256 pepper, then PBKDF2-SHA-256 at PBKDF2_ITERATIONS (100,000)
+//   2 = the same pipeline at PBKDF2_ITERATIONS_V2 (30,000), sized for the
+//       Workers Free 10 ms CPU limit. The pepper lives only in the Worker's
+//       secrets, so a leaked users table alone can't be guessed against; the
+//       iteration count is the second wall, for when the pepper leaks too.
 // To add a version: add its deriver below, then bump PASSWORD_HASH_VERSION.
 type PasswordDeriver = (password: string, saltHex: string, pepper: unknown) => Promise<string>;
-const PASSWORD_DERIVERS: Readonly<Record<number, PasswordDeriver>> = { 1: derivePassword };
-export const PASSWORD_HASH_VERSION = 1;
+const PASSWORD_DERIVERS: Readonly<Record<number, PasswordDeriver>> = {
+  1: (password, saltHex, pepper) => derivePepperedPbkdf2(password, saltHex, pepper, PBKDF2_ITERATIONS),
+  2: (password, saltHex, pepper) => derivePepperedPbkdf2(password, saltHex, pepper, PBKDF2_ITERATIONS_V2),
+};
+export const PASSWORD_HASH_VERSION = 2;
 
 // NULL, missing or junk version values fold to 1, the only scheme that ever
 // existed before the column did.

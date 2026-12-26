@@ -39,7 +39,9 @@
 import { forumDb } from "./core/forum-db.ts";
 import { equalConstantTime } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
-import { hashPassword, isValidPassword, upgradeStalePasswordHash, verifyPassword } from "./core/passwords.ts";
+import {
+  hashPassword, isValidPassword, PASSWORD_HASH_VERSION, upgradeStalePasswordHash, verifyPassword,
+} from "./core/passwords.ts";
 import { assertPasswordPolicy } from "./core/password-policy.ts";
 import { isValidUsername, publicUser, userByUsernameKey } from "./core/shapers.ts";
 import { revealTotpSecret } from "./core/totp-secret-box.ts";
@@ -90,7 +92,7 @@ export async function handleRelayRoutes(
       user ? user.password_salt : DUMMY_SALT,
       user ? user.password_hash : DUMMY_HASH,
       env.PASSWORD_PEPPER,
-      user ? user.password_version : 1,
+      user ? user.password_version : PASSWORD_HASH_VERSION,
     );
 
     if (!user || !valid) {
