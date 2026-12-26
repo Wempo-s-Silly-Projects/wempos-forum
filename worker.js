@@ -42,6 +42,7 @@ import { handleBrandingRoutes } from "./api/branding.js";
 import { handlePronounsRoutes } from "./api/pronouns.js";
 import { handleStatusRoutes } from "./api/user-status.js";
 import { handleProfilePinRoutes } from "./api/profile-pin.js";
+import { handleAvatarRoutes } from "./api/avatars.js";
 import { handleNotificationsRoutes } from "./api/notifications.js";
 import { handleFilterAdminRoutes } from "./api/filterstore.js";
 import { handleInviteCodeRoutes } from "./api/invite-codes.js";
@@ -55,7 +56,7 @@ export { AnubisRuntime } from "./api/core/anubis.js";
 const API_HANDLERS = [
   handleVersionRoutes, handleAuthRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleAccountSecurityRoutes, handleTotpRoutes, handlePasskeyRoutes, handleBrandingRoutes, handleNotificationsRoutes,
   handleFilterAdminRoutes, handleInviteCodeRoutes, handleInviteRoutes, handleWelcomeRoutes,
-  handleAutoTranslateRoutes, handleHideProfileRoutes, handlePronounsRoutes, handleStatusRoutes, handleProfilePinRoutes,
+  handleAutoTranslateRoutes, handleHideProfileRoutes, handlePronounsRoutes, handleStatusRoutes, handleProfilePinRoutes, handleAvatarRoutes,
 ];
 
 const answerApi = dispatch(API_HANDLERS, () => {
