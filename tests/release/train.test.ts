@@ -399,3 +399,41 @@ test("small helpers", () => {
   assert.deepEqual(lostSettings(info({ A: "1", B: "1" }), info({ A: "2" }), []), ["var B"]);
   assert.deepEqual(lostSettings(info({ A: "1", B: "1" }), info({ A: "2" }), ["B"]), []);
 });
+
+// Beta, 2026-12-26 21:14: /api/version came from the new build and the home
+// page still from the old one, twice in a row, and a good release was undone.
+test("an answer from another build means wait, not broken", async () => {
+  const elsewhere: CheckResult = { ...bad, name: "home page", otherBuild: true };
+  const version: CheckResult = { ...ok, name: OPTIONS.versionCheck };
+  const spreading = (until: number) => async (world: World, { headers }: SmokeTarget) =>
+    [version, !Object.keys(headers).length && world.clock < until ? elsewhere : ok];
+  const slow = new World();
+  const shipped = await ship(slow, { smoke: async (target) => await spreading(25_000)(slow, target) }, { steps: [] });
+  assert.equal(shipped.outcome, "shipped", shipped.reason);
+  const never = new World();
+  const undone = await ship(never, { smoke: async (target) => await spreading(Infinity)(never, target) }, { steps: [] });
+  assert.equal(undone.outcome, "rolled-back");
+  assert.match(undone.reason, /home page/);
+});
+
+test("the full test waits for a straggler too", async () => {
+  const world = new World();
+  let answers = 0;
+  const report = await ship(world, {
+    smoke: async ({ depth, headers }) => {
+      if (Object.keys(headers).length || (depth !== "full" && answers === 0)) return [ok];
+      answers += 1;
+      return [answers <= 3 ? { ...bad, otherBuild: true } : ok];
+    },
+  }, { steps: [] });
+  assert.equal(report.outcome, "shipped", report.reason);
+});
+
+test("a straggler doesn't use up the patience for hiccups", async () => {
+  const world = new World();
+  const looks: CheckResult[] = [bad, ok, bad, ok, { ...bad, otherBuild: true }];
+  const report = await ship(world, {
+    smoke: async ({ depth, headers }) => [Object.keys(headers).length || depth === "full" || world.clock < 10_000 ? ok : looks.shift() ?? ok],
+  }, { steps: [] });
+  assert.deepEqual([report.outcome, looks.length], ["shipped", 0], report.reason);
+});

@@ -30,7 +30,7 @@
 // while the train is watching shouldn't undo a healthy Accounts release.
 import { VERSION_CHECK } from "./smoke/checks-deployment.ts";
 import type { Check, Context } from "./smoke/context.ts";
-import { createClient, SmokeFailure, type Client } from "./smoke/http.ts";
+import { createClient, failure, type Client } from "./smoke/http.ts";
 import { API_CHECKS, SESSION_CHECK } from "./smoke-accounts/checks-api.ts";
 import { PAGE_CHECK, PAGE_CHECKS } from "./smoke-accounts/checks-page.ts";
 import type { CheckResult, Smoke } from "./types.ts";
@@ -41,12 +41,11 @@ const ALL_CHECKS: readonly Check[] = [VERSION_CHECK, PAGE_CHECK, SESSION_CHECK, 
 
 async function timed(check: Check, context: Context): Promise<CheckResult> {
   const started = performance.now();
-  const result = (ok: boolean, detail: string): CheckResult => ({ name: check.name, ok, ms: Math.round(performance.now() - started), detail });
+  const ms = () => Math.round(performance.now() - started);
   try {
-    return result(true, await check.run(context));
+    return { name: check.name, ok: true, detail: await check.run(context), ms: ms() };
   } catch (error) {
-    // Only our own messages are known to be safe to print.
-    return result(false, error instanceof SmokeFailure ? error.message : `could not be checked (${error instanceof Error ? error.name : "error"})`);
+    return { name: check.name, ok: false, ...failure(error), ms: ms() };
   }
 }
 
