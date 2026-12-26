@@ -23,24 +23,27 @@
 // properly. None of them needs a token or an account.
 import { randomBytes } from "node:crypto";
 import { describe, errorCode, SmokeFailure } from "./http.ts";
-import { expectJson, expectList, expectPage, fail, sameCommit } from "./judge.ts";
-import type { Check, Context } from "./context.ts";
+import { expectBuild, expectJson, expectList, expectPage, fail } from "./judge.ts";
+import { stampOf, type Check, type Context } from "./context.ts";
 
 const NAMES_SHOWN = 5;
 
-async function version({ client, target }: Context): Promise<string> {
+async function version(context: Context): Promise<string> {
+  const { client, target } = context;
   const reply = await client.ask("/api/version");
   const { version: name, commit } = expectJson(reply);
   if (typeof commit !== "string" || !commit) fail(reply, "the build stamp is empty");
-  if (!sameCommit(commit, target.commit)) fail(reply, "another commit is answering");
+  expectBuild(reply, commit, target.commit, "another commit is answering");
   if (typeof name !== "string" || !name) fail(reply, "the version name is empty");
+  context.build = `${name}@${commit}`;
   return "this commit is answering";
 }
 
-async function secrets({ client }: Context): Promise<string> {
+async function secrets({ client, empty }: Context): Promise<string> {
   const reply = await client.ask("/api/setup/status");
   const status = expectJson(reply);
   if (status.passwordSecurityConfigured !== true) fail(reply, "the password secret is missing or invalid");
+  if (empty && status.required === true) return "the password secret is set; this empty forum has no owner yet";
   if (status.required !== false) fail(reply, "the forum has no owner, so this is the wrong or an empty database");
   return "the password secret is set and the forum has its owner";
 }
@@ -69,8 +72,8 @@ async function migrations({ client, target }: Context): Promise<string> {
   return `all ${target.migrations.length} migrations of this build are applied`;
 }
 
-async function signInPage({ client, target }: Context): Promise<string> {
-  expectPage(await client.ask("/signin", { headers: { Accept: "text/html" } }), target.commit);
+async function signInPage(context: Context): Promise<string> {
+  expectPage(await context.client.ask("/signin", { headers: { Accept: "text/html" } }), stampOf(context));
   return "the sign-in page loads";
 }
 

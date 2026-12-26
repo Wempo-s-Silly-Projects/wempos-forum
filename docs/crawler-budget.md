@@ -12,7 +12,7 @@ about 800 page requests read 5M rows (error 7500, site down). both times members
 lost the forum too.
 
 code: `api/core/crawler-budget.ts`, wired in `worker.ts` (`withCrawlerBudget`
-wraps every request), the crawler copies in `api/core/edge-cache.ts`, table
+wraps every request), table
 `crawler_budget` (migration 0152), setting `crawler_share_percent`, tests in
 `tests/crawler-budget.test.ts`.
 
@@ -83,17 +83,14 @@ a `429` before it can eat the whole share in minutes. like every
 and a crawler that spreads over many addresses walks right past it. the daily
 share is the real cap. members never meet it.
 
-## crawler copies in the edge cache
+## crawlers and the edge cache
 
-guest documents (markdown pages, feeds, sitemap) and guest JSON are cached per
-colo with `guest_cache_gen` in the key, so a hide or ban drops them at once.
-but every new post bumps the generation too, so on a busy day each bump made the
-next crawler request per colo rebuild a 4-5k-row sitemap or feed. bot requests
-now get their own copy that ignores the generation and lives 60 seconds
-(`CRAWLER_EDGE_TTL_SECONDS`), with no D1 read on a hit. people never read or
-write these copies. trade-off: a post hidden by moderation can stay in the
-crawler copy for up to 60 s (the documents already say `max-age=60` to
-everyone downstream).
+crawlers get the same cached guest documents (markdown pages, feeds, sitemap)
+and guest JSON as everyone else, with `guest_cache_gen` in the key, so a hide,
+ban, delete or unlist drops them at once. for a few hours on 2026-12-26 beta
+gave them their own 60-second copies that ignored the generation, and signed-out
+people reading a feed got those too: a hidden post could stay readable for a
+minute. never again. the daily share is what keeps the rebuilds affordable.
 
 ## what it can't do
 

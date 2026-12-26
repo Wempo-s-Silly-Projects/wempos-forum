@@ -25,6 +25,7 @@
 //   PUT /api/admin/settings   owner only (CSRF): {key, value} saves one value;
 //                             {key, reset: true} puts it back to its default.
 // A module key is the module id; a typed setting key is its registry key.
+import { dropGuestCopies } from "./core/edge-cache.ts";
 import { forumDb } from "./core/forum-db.ts";
 import { requireAdmin } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -40,6 +41,7 @@ import {
 import type { SettingEntry, SettingState } from "./core/site-settings.ts";
 import { ROLE_OWNER_DB } from "./core/roles.ts";
 import { ACTIVE_BAN_SQL } from "./core/visibility.ts";
+import { siteLockUrl } from "./site-lock.js";
 
 // Every write lands only while the caller is still an unbanned owner (stored
 // role literal; never user input), so a demotion or ban between the session
@@ -126,6 +128,8 @@ async function settingsPayload(env: Env, request: Request) {
   return {
     categories: SETTING_CATEGORIES.filter((category) => used.has(category.id)),
     settings: rows,
+    // Only a site that can be locked (beta) says where its code is changed.
+    ...siteLockUrl(env, new URL(request.url)),
   };
 }
 
@@ -197,6 +201,7 @@ async function saveAdminSetting(request: Request, env: Env) {
   else if (entry) await settingWrite(env, request, entry, reset, value, session.user.id);
   forgetModuleStates(request);
   forgetSettingStates(request);
+  await dropGuestCopies(forumDb(env));
   return json({ saved: true, ...(await settingsPayload(env, request)) });
 }
 

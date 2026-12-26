@@ -88,3 +88,32 @@ test("a longer thread costs no more statements than a short one", async () => {
   };
   assert.equal(await cost(90), await cost(3));
 });
+
+test("a page of replies costs the same few statements however many there are", async () => {
+  const cost = async (replies: number) => {
+    const env = makeEnv();
+    const { root, sessions } = await longThread(env, replies);
+    await warmUp(env);
+    return statementsFor(env, "/api/posts/" + root + "/replies", sessions.member);
+  };
+  const long = await cost(130);
+  assert.equal(long, await cost(3));
+  assert.ok(long <= MAX_STATEMENTS, "took " + long + " statements");
+});
+
+interface RepliesBody { replies: { id: number; subReplyCount?: number }[]; nextBefore: number | null }
+
+test("the replies page counts sub-replies on direct replies only, and pages back with before", async () => {
+  const env = makeEnv();
+  const { root } = await longThread(env, 130);
+  const first = await (await call(env, "/api/posts/" + root + "/replies")).json<RepliesBody>();
+  assert.equal(first.replies.length, 100);
+  const older = await (await call(env, "/api/posts/" + root + "/replies?before=" + first.nextBefore)).json<RepliesBody>();
+  assert.equal(older.replies.length, 30);
+  assert.equal(older.nextBefore, null);
+  const direct = older.replies[0];
+  assert.equal(direct?.subReplyCount, 1);
+  const subs = await (await call(env, "/api/posts/" + direct?.id + "/replies")).json<RepliesBody>();
+  assert.equal(subs.replies.length, 1);
+  assert.equal("subReplyCount" in (subs.replies[0] ?? {}), false);
+});

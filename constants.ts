@@ -152,6 +152,8 @@ export const EXPORT_SECTION_CAPS = Object.freeze({
   policies: 1000,
   boardWatches: 50,
   menuLinks: 10,
+  // Phone notification devices (0134): label and times only.
+  pushDevices: 10,
 });
 
 export const CODE_LINE_NUMBERS_MIN_LINES = 5;
@@ -182,7 +184,8 @@ export const VITALS_BUCKET_COUNT = VITALS_MS_EDGES.length + 1;
 export const vitalsBucketEdges = (metric: unknown): readonly number[] => (metric === "CLS" ? VITALS_CLS_EDGES : VITALS_MS_EDGES);
 export const VITALS_MAX_BODY_BYTES = 512;
 export const VITALS_RETENTION_DAYS = 90;
-export const VITALS_RETENTION_DELETE_LIMIT = 100;
+// More than a day can add (every route x metric), since the sweep is daily.
+export const VITALS_RETENTION_DELETE_LIMIT = 1000;
 export const VITALS_WINDOWS = Object.freeze({ week: 7, month: 28 });
 export const QUOTE_CARD_WIDTH = 1200;
 export const QUOTE_CARD_HEIGHT = 630;

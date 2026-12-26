@@ -36,7 +36,7 @@ import {
   setMessage,
 } from "../dom.ts";
 import { state } from "../state.ts";
-import { renderHomeAccess } from "./auth.ts";
+import { renderHomeAccess, type SetupLock } from "./auth.ts";
 import { renderTotpSettings } from "./twofa.ts";
 import { renderAccountSecurity } from "../account-security.ts";
 import { renderRecoveryEmailSettings } from "../recovery-email.ts";
@@ -44,7 +44,9 @@ import { createAccountsV2Panel } from "../accounts-v2.ts";
 import { renderPasskeySettings } from "../passkeys.ts";
 import { renderBlockedSettings } from "./blocks.ts";
 import { renderFollowingSettings } from "../follows.ts";
+import { createInstallPanel } from "../install-app.ts";
 import { renderNotificationPrefs } from "../notification-prefs.ts";
+import { createPushPanel } from "../push-settings.ts";
 import { createFolderFilter, createFolderManage, decorateSavedCards, folderAdder, folderItemsPath, FOLDERS_PATH } from "../bookmark-folders.ts";
 import { createComposer } from "./composer.ts";
 // The §4b door-swap: the guests' sign-in prompts (mine/bookmarks gates) are
@@ -146,7 +148,7 @@ interface FeedSession {
 interface FeedContext {
   readonly session: FeedSession;
   readonly setupRequired?: unknown;
-  readonly setupConfigured?: unknown;
+  readonly setupLock?: SetupLock;
   readonly selfHosted?: unknown;
 }
 interface FeedRoute extends AppRoute {
@@ -285,6 +287,10 @@ function renderAccountSettings(
   void renderNotificationPrefs(account, {
     extras: [createTabUnreadToggle(document, storage, () => state.unreadNotifications)],
   });
+  // The forum as an app, with its own icon and window.
+  account.append(createInstallPanel(document));
+  // Phone notifications (Web Push): off until the member taps the switch.
+  account.append(createPushPanel(document));
   // Welcome tips (v5.96.0 Part D): the first-week onboarding cards' switch,
   // kept in this browser's per-account dismiss map.
   account.append(createOnboardingPanel(document, session.user));
@@ -435,7 +441,7 @@ function renderHome(context: FeedContext, data: HomeData, route: FeedRoute) {
   renderIntroduction();
   renderHomeAccess(session, {
     setupRequired: Boolean(context.setupRequired),
-    setupConfigured: Boolean(context.setupConfigured),
+    setupLock: context.setupLock,
     selfHosted: Boolean(context.selfHosted),
   });
   renderHomeContent(session, data, route);

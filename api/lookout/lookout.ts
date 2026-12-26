@@ -416,8 +416,11 @@ async function nextBatch(db: ForumDb, cursor: number): Promise<{ cursor: number;
   return { cursor: Number(row?.id) || cursor, size: TICK_MAX_POSTS };
 }
 
+// Asked every minute, day and night: while Lookout is off (it starts off, so a
+// missing row means off) this reads one row by its key, not every module's.
 export async function lookoutOn(env: LookoutEnv): Promise<boolean> {
-  return Boolean(await isModuleOn(env, "lookout", null));
+  const row = await forumDb(env).prepare("SELECT enabled FROM instance_modules WHERE id = 'lookout'").first<{ enabled?: unknown }>();
+  return Number(row?.enabled) === 1 && isModuleOn(env, "lookout", null);
 }
 
 export async function runLookoutTick(env: LookoutEnv, at: number = nowSeconds()): Promise<TickResult> {

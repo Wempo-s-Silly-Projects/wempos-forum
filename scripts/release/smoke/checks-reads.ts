@@ -23,13 +23,18 @@
 // look fine for a minute on the old one's copy. Wherever the API takes a
 // cursor these ask with one nobody has used, which has to be built fresh.
 import { record, SmokeFailure, type Reply } from "./http.ts";
-import { expectJson, expectList, expectPage, expectText, fail, readPost, type Post } from "./judge.ts";
-import { thread, type Check, type Context } from "./context.ts";
+import { expectJson, expectList, expectPage, expectSourceLink, expectText, fail, readPost, type Post } from "./judge.ts";
+import { mostDifferent } from "./variety.ts";
+import { stampOf, thread, type Check, type Context } from "./context.ts";
 
 const HTML = { Accept: "text/html" };
 // Later than any activity (year 2100): the cursor matches the whole feed.
 const FAR_FUTURE = 4_102_444_800;
 const FAR_REPLY = 900_000_000_000_000;
+const DAY_S = 86_400;
+// How far back to look for old threads, and how many more threads to open.
+const LOOK_BACK_DAYS = [30, 365];
+const MORE_THREADS = 10;
 
 const freshFeed = (salt: number) => `/api/posts?before=1_${FAR_FUTURE}_${salt}`;
 
@@ -45,12 +50,23 @@ async function home(context: Context): Promise<string> {
   const reply = await context.client.ask("/", { headers: HTML });
   // Kept before it is judged: a page with a wrong stamp still names its files.
   context.homeHtml = expectText(reply, ["text/html"]);
-  expectPage(reply, context.target.commit);
-  return "the page has the app's root, script and build stamp";
+  expectSourceLink(reply, expectPage(reply, stampOf(context)), context.target.commit);
+  return "the page has the app's root, script and build stamp, and links to its source";
 }
 
 // Fresh first, then what the home page itself asks for, then older pages,
 // until there is a thread with replies to open.
+// An empty feed alone could be a broken feed, so another part of the app that
+// asks the database its own question has to agree: no owner, or no threads in
+// the sitemap (kept for 5 minutes, so right after a wipe only the first helps).
+async function isEmpty({ client }: Context): Promise<boolean> {
+  if (expectJson(await client.ask("/api/setup/status")).required === true) return true;
+  const reply = await client.ask("/sitemap.xml");
+  const xml = expectText(reply, ["application/xml", "text/xml"]);
+  if (!/<\/urlset>\s*$/.test(xml)) fail(reply, "not a whole sitemap");
+  return !/<loc>[^<]*\/posts\/\d/.test(xml);
+}
+
 async function feed(context: Context): Promise<string> {
   const { client, salt, target } = context;
   const fresh = readPosts(await client.ask(freshFeed(salt), { label: "GET /api/posts (fresh)" }));
@@ -64,6 +80,10 @@ async function feed(context: Context): Promise<string> {
   if (!hasReplies() && fresh.next) {
     const older = readPosts(await client.ask(`/api/posts?before=${encodeURIComponent(fresh.next)}`, { label: "GET /api/posts (older)" }));
     context.threads = [...context.threads, ...older.posts];
+  }
+  if (!context.threads.length && target.mayBeEmpty && await isEmpty(context)) {
+    context.empty = true;
+    return "no threads, and this forum really is empty";
   }
   if (!context.threads.length) throw new SmokeFailure("GET /api/posts: no threads, so the thread view can't be checked");
   return `${new Set(context.threads.map((post) => post.id)).size} threads listed`;
@@ -82,15 +102,50 @@ async function threadView(context: Context): Promise<string> {
   const reply = await context.client.ask(`/api/posts/${wanted.id}`);
   const value = expectJson(reply);
   if (readPost(reply, value).id !== wanted.id) fail(reply, "another thread");
-  if (!wanted.replyCount) throw new SmokeFailure("no thread on the feed has replies, so they can't be checked");
-  checkReplies(reply, expectList(reply, value, "replies"), wanted);
+  const replies = expectList(reply, value, "replies");
+  if (!wanted.replyCount) {
+    if (!context.target.mayBeEmpty) throw new SmokeFailure("no thread on the feed has replies, so they can't be checked");
+    if (replies.length) fail(reply, "has replies the feed doesn't count");
+    return `thread ${wanted.id} opens; no thread has replies yet`;
+  }
+  checkReplies(reply, replies, wanted);
   return `thread ${wanted.id} opens with its replies`;
+}
+
+async function openThread(context: Context, wanted: Post): Promise<void> {
+  const { client } = context;
+  const { id, replyCount } = wanted;
+  const label = "/posts/<another thread>";
+  const reply = await client.ask(`/api/posts/${id}`, { label: `GET /api${label}` });
+  const value = expectJson(reply);
+  if (readPost(reply, value).id !== id) fail(reply, "another thread");
+  const replies = expectList(reply, value, "replies");
+  if (replyCount > 0 || replies.length) checkReplies(reply, replies, wanted);
+  expectPage(await client.ask(`/posts/${id}`, { headers: HTML, label: `GET ${label}` }), stampOf(context));
+}
+
+// One broken kind of thread is enough to stop a release.
+async function manyThreads(context: Context): Promise<string> {
+  const { client, salt } = context;
+  const now = Math.floor(Date.now() / 1000);
+  const older: Post[] = [];
+  for (const days of LOOK_BACK_DAYS) {
+    older.push(...readPosts(await client.ask(`/api/posts?before=1_${now - days * DAY_S}_${salt}`, { label: "GET /api/posts (long ago)" })).posts);
+  }
+  const opened = thread(context);
+  const others = new Map([...context.threads, ...older].filter(({ id }) => id !== opened.id).map((post) => [post.raw, post]));
+  const unique = [...new Map([...others.keys()].map((raw) => [raw.id, raw])).values()];
+  const chosen = mostDifferent(unique, MORE_THREADS, [opened.raw]).map((raw) => others.get(raw)).filter((post) => post !== undefined);
+  for (const post of chosen) await openThread(context, post);
+  return `${chosen.length} more threads of different kinds open`;
 }
 
 async function threadReplies(context: Context): Promise<string> {
   const wanted = thread(context);
   const reply = await context.client.ask(`/api/posts/${wanted.id}/replies?before=${FAR_REPLY + context.salt}`);
-  checkReplies(reply, expectList(reply, expectJson(reply), "replies"), wanted);
+  const replies = expectList(reply, expectJson(reply), "replies");
+  if (!wanted.replyCount && context.target.mayBeEmpty && !replies.length) return "no thread has replies yet; the empty list loads";
+  checkReplies(reply, replies, wanted);
   return `the replies of thread ${wanted.id} load on their own`;
 }
 
@@ -99,7 +154,7 @@ async function threadReplies(context: Context): Promise<string> {
 async function threadPage(context: Context): Promise<string> {
   const { id } = thread(context);
   const reply = await context.client.ask(`/posts/${id}`, { headers: HTML });
-  const html = expectPage(reply, context.target.commit);
+  const html = expectPage(reply, stampOf(context));
   if (!new RegExp(`<link\\b[^>]*rel="canonical"[^>]*href="[^"]*/posts/${id}["/?-]`, "i").test(html)) {
     fail(reply, "the page doesn't know its thread");
   }
@@ -133,8 +188,17 @@ async function board(context: Context): Promise<string> {
   const { posts } = readPosts(reply);
   if (posts.some((post) => post.board !== slug)) fail(reply, "a thread from another board");
   const page = await context.client.ask(`/c/${encodeURIComponent(slug)}`, { headers: HTML, label: "GET /c/<board>" });
-  expectPage(page, context.target.commit);
+  expectPage(page, stampOf(context));
   return `the board's list (${posts.length}) and page load`;
+}
+
+// Pages an empty forum has too, and that no owner can switch off: the page of
+// a module that is off is a 404 (MODULE_ROUTES in src/client/router.ts).
+export const OTHER_PAGES = ["/rules", "/privacy", "/notifications", "/mine"];
+
+async function otherPages(context: Context): Promise<string> {
+  for (const path of OTHER_PAGES) expectPage(await context.client.ask(path, { headers: HTML }), stampOf(context));
+  return `${OTHER_PAGES.length} other pages load with this build's stamp`;
 }
 
 async function suggestions(context: Context): Promise<string> {
@@ -173,9 +237,11 @@ export const READ_CHECKS: readonly Check[] = [
   { name: "thread view", light: true, run: threadView },
   { name: "thread replies", run: threadReplies },
   { name: "thread page", run: threadPage },
+  { name: "other threads", run: manyThreads },
   { name: "profile", run: profile },
   { name: "search", run: search },
   { name: "board", run: board },
+  { name: "other pages", run: otherPages },
   { name: "suggestions board", run: suggestions },
   { name: "rss", run: rss },
   { name: "robots.txt", run: robots },

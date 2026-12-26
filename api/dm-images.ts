@@ -42,6 +42,7 @@ import {
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_CHUNK_BYTES, sha256Hex } from "./attachments.ts";
 import { activeBanSql, groupMessageStatements, loadGroupForMember } from "./dm-groups.ts";
 import { isoTime } from "./chat.ts";
+import { scheduleDmPush } from "./push.ts";
 
 const IMAGE_FIELD = "image";
 // One image plus the multipart envelope.
@@ -80,8 +81,8 @@ async function readDmImage(request: Request, env: Env) {
   if (!inspected) throw new HttpError(400, "couldn't read that image. try saving it again and re-sending?");
   const hash = await sha256Hex(inspected.bytes);
   const revoked = await forumDb(env).prepare(
-    "SELECT 1 FROM revoked_attachment_hashes WHERE hash = ? LIMIT 1",
-  ).bind(hash).first();
+    "SELECT 1 FROM revoked_attachment_hashes WHERE hash = ? UNION ALL SELECT 1 FROM ncii_hashes WHERE hash = ? LIMIT 1",
+  ).bind(hash, hash).first();
   if (revoked) throw new HttpError(400, "that image can't be sent.");
   return { mime, bytes: inspected.bytes, hash, width: inspected.width, height: inspected.height };
 }
@@ -155,6 +156,7 @@ async function handleThreadImageRoute(request: Request, env: Env, url: URL, path
       .bind(Number(thread.id)),
   );
   const results = await db.batch(statements);
+  void scheduleDmPush(env, request, { senderId: viewerId, senderUsername: session.user.username, threadId: Number(thread.id), body });
   return createdMessage(session, Number(results[messageIndex]?.meta?.last_row_id), body, now);
 }
 
@@ -179,6 +181,7 @@ async function handleGroupImageRoute(request: Request, env: Env, url: URL, path:
   const messageIndex = statements.length;
   statements.push(...groupMessageStatements(db, Number(group.id), viewerId, body, now));
   const results = await db.batch(statements);
+  void scheduleDmPush(env, request, { senderId: viewerId, senderUsername: session.user.username, groupId: Number(group.id), body });
   return createdMessage(session, Number(results[messageIndex]?.meta?.last_row_id), body, now);
 }
 

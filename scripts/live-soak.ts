@@ -107,11 +107,11 @@ async function openTab(forum: Forum, member: Member): Promise<Tab> {
 
 async function soak(): Promise<void> {
   let members: Member[] = [];
-  const forum = await startForum((persistDir) => {
+  const forum = await startForum({ seed: (persistDir) => {
     const db = forumDatabase(persistDir);
     members = seedMembers(db);
     db.close();
-  });
+  } });
   try {
     const [author, ...readers] = members as [Member, ...Member[]];
     const started = Date.now();

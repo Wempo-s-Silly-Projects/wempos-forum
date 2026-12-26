@@ -86,6 +86,8 @@ mkdirSync(cache, { recursive: true });
 const placeholder = process.argv.includes("--placeholder");
 if (placeholder || !hasGo()) {
   if (!placeholder && !process.argv.includes("--optional")) throw new Error("Go is needed to build Anubis (https://go.dev/dl/).");
+  // Without the stamp no later build can take the placeholders for the real one.
+  rmSync(stampFile, { force: true });
   // An empty module and empty glue: the Worker bundles, Anubis fails to
   // start, and the forum serves without the CAPTCHA (it fails open).
   writeFileSync(wasm, Uint8Array.of(0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00));

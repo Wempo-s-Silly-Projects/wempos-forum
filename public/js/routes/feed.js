@@ -36,7 +36,7 @@ import {
   setMessage,
 } from "../dom.js";
 import { state } from "../state.js";
-import { renderHomeAccess } from "./auth.js";
+import { renderHomeAccess,                } from "./auth.js";
 import { renderTotpSettings } from "./twofa.js";
 import { renderAccountSecurity } from "../account-security.js";
 import { renderRecoveryEmailSettings } from "../recovery-email.js";
@@ -44,7 +44,9 @@ import { createAccountsV2Panel } from "../accounts-v2.js";
 import { renderPasskeySettings } from "../passkeys.js";
 import { renderBlockedSettings } from "./blocks.js";
 import { renderFollowingSettings } from "../follows.js";
+import { createInstallPanel } from "../install-app.js";
 import { renderNotificationPrefs } from "../notification-prefs.js";
+import { createPushPanel } from "../push-settings.js";
 import { createFolderFilter, createFolderManage, decorateSavedCards, folderAdder, folderItemsPath, FOLDERS_PATH } from "../bookmark-folders.js";
 import { createComposer } from "./composer.js";
 // The §4b door-swap: the guests' sign-in prompts (mine/bookmarks gates) are
@@ -146,7 +148,7 @@ import { createSavedSearch } from "../saved-search.js";
                        
                                 
                                    
-                                     
+                                 
                                 
  
                                       
@@ -285,6 +287,10 @@ function renderAccountSettings(
   void renderNotificationPrefs(account, {
     extras: [createTabUnreadToggle(document, storage, () => state.unreadNotifications)],
   });
+  // The forum as an app, with its own icon and window.
+  account.append(createInstallPanel(document));
+  // Phone notifications (Web Push): off until the member taps the switch.
+  account.append(createPushPanel(document));
   // Welcome tips (v5.96.0 Part D): the first-week onboarding cards' switch,
   // kept in this browser's per-account dismiss map.
   account.append(createOnboardingPanel(document, session.user));
@@ -435,7 +441,7 @@ function renderHome(context             , data          , route           ) {
   renderIntroduction();
   renderHomeAccess(session, {
     setupRequired: Boolean(context.setupRequired),
-    setupConfigured: Boolean(context.setupConfigured),
+    setupLock: context.setupLock,
     selfHosted: Boolean(context.selfHosted),
   });
   renderHomeContent(session, data, route);

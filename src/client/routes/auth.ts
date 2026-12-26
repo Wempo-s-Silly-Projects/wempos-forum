@@ -49,7 +49,7 @@ interface SignInContext {
 
 interface SetupContext {
   setupRequired?: boolean;
-  setupConfigured?: boolean;
+  setupLock?: SetupLock | undefined;
   selfHosted?: boolean;
 }
 
@@ -418,18 +418,27 @@ function setupForm(selfHosted = false): HTMLElement {
   return panel;
 }
 
-function renderSetupLocked(selfHosted = false): void {
+// What keeps the setup form shut: "open" means nothing does, "code" means only
+// the SETUP_SECRET does (missing, short or easy to guess).
+export type SetupLock = "open" | "code" | "secrets";
+
+function lockedReason({ setupLock, selfHosted }: SetupContext): string {
+  if (selfHosted) return t("auth.lockedBodyServer");
+  return setupLock === "code" ? t("auth.lockedCode") : t("auth.lockedBody");
+}
+
+function renderSetupLocked(setup: SetupContext): void {
   const panel = createPanel(
     t("auth.lockedTitle"),
-    t(selfHosted ? "auth.lockedBodyServer" : "auth.lockedBody"),
+    lockedReason(setup),
   );
   mainContent().append(panel);
 }
 
 // The first-run form, or what is missing before it can open.
-function renderFirstRun({ setupConfigured, selfHosted }: SetupContext): void {
-  if (setupConfigured) mainContent().append(setupForm(selfHosted));
-  else renderSetupLocked(selfHosted);
+function renderFirstRun(setup: SetupContext): void {
+  if (setup.setupLock === "open") mainContent().append(setupForm(setup.selfHosted));
+  else renderSetupLocked(setup);
 }
 
 function renderHomeAccess(session: { user?: unknown }, setup: SetupContext): void {

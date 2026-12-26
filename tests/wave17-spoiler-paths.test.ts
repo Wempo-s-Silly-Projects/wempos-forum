@@ -195,6 +195,7 @@ const NOT_A_SPOILER_SURFACE = new Map([
   ["public/js/safety-notices.js:MAX_REMOVE_POSTS", "caps how many /posts/N numbers prefill the owner's take-down form, not a post body"],
   ["api/lookout/detectors.ts:MAX_CHARS", "Lookout's rule checks read the whole post, spoilers included, to find abuse hidden in them; never shown (evidence is masked separately)"],
   ["api/lookout/lang.ts:LANG_MAX_CHARS", "language-guess sample, never shown"],
+  ["public/js/offline-outbox.js:OUTBOX_ERROR_MAX", "the server's refusal message kept on a failed queued reply, not a post body"],
   ["api/watched-words.ts:offset", "watched-word link swap checks whether a match sits inside a URL or link, never shown"],
 ]);
 

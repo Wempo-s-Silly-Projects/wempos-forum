@@ -20,8 +20,8 @@
 
 // What the checks share: the site, what earlier checks learned (a real thread
 // to open, the home page's HTML), and the shape of a check.
-import { SmokeFailure, type Client } from "./http.ts";
-import type { Post } from "./judge.ts";
+import { NotChecked, SmokeFailure, type Client } from "./http.ts";
+import type { Post, Stamp } from "./judge.ts";
 import type { SmokeTarget } from "../types.ts";
 
 export interface Context {
@@ -32,8 +32,14 @@ export interface Context {
   readonly salt: number;
   // Found along the way; a check that needs one that is missing fails.
   homeHtml?: string;
+  // The whole build stamp, "<version>@<commit>", as /api/version gives it.
+  build?: string;
   threads: readonly Post[];
+  // Beta, and two answers agree that it has no threads.
+  empty?: boolean;
 }
+
+export const stampOf = ({ target, build }: Context): Stamp => ({ commit: target.commit, build });
 
 export interface Check {
   readonly name: string;
@@ -46,6 +52,7 @@ export interface Check {
 // The thread the later checks open: the last one with replies. The feed is
 // newest first, so the last is the least likely to sit in a cache.
 export function thread(context: Context): Post {
+  if (context.empty) throw new NotChecked("not checked: this forum is empty");
   const found = context.threads.findLast((post) => post.replyCount > 0) ?? context.threads.at(-1);
   if (!found) throw new SmokeFailure("not checked: no thread was found on the feed");
   return found;
