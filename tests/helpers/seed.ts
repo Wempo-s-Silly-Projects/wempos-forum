@@ -42,10 +42,11 @@ export interface SeedUserOptions { username: string; role?: string; password?: s
 export async function seedUser(sqlite: DatabaseSync, { username, role = "member", password = null, facts = true }: SeedUserOptions): Promise<number> {
   const hashed = password
     ? await hashPassword(password, TEST_PEPPER)
-    : { salt: "0".repeat(32), hash: "0".repeat(64) };
+    : { salt: "0".repeat(32), hash: "0".repeat(64), version: 1 };
   const info = sqlite.prepare(
-    "INSERT INTO users (username, username_key, password_salt, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-  ).run(username, username.toLowerCase(), hashed.salt, hashed.hash, role, now());
+    "INSERT INTO users (username, username_key, password_salt, password_hash, password_version, role, created_at) " +
+      "VALUES (?, ?, ?, ?, ?, ?, ?)",
+  ).run(username, username.toLowerCase(), hashed.salt, hashed.hash, hashed.version, role, now());
   const id = Number(info.lastInsertRowid);
   if (facts) seedFacts(sqlite, id);
   return id;

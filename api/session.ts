@@ -35,7 +35,8 @@ import { sessionCookie } from "./core/cookies.ts";
 import { equalConstantTime, nowSeconds, sha256Hex } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson, securityHeaders } from "./core/http.ts";
 import {
-  isValidPassword, isValidPasswordPepper, isValidSetupSecret, upgradeStalePasswordHash, verifyPassword,
+  isValidPassword, isValidPasswordPepper, isValidSetupSecret, PASSWORD_HASH_VERSION,
+  upgradeStalePasswordHash, verifyPassword,
 } from "./core/passwords.ts";
 import { assertPasswordPolicy } from "./core/password-policy.ts";
 import { newAccountStatement } from "./core/set-password.ts";
@@ -384,7 +385,7 @@ async function handleLoginRoute(request: Request, env: Env, url: URL, path: stri
       user ? user.password_salt : DUMMY_SALT,
       user ? user.password_hash : DUMMY_HASH,
       env.PASSWORD_PEPPER,
-      user ? user.password_version : 1,
+      user ? user.password_version : PASSWORD_HASH_VERSION,
     );
     if (!user || !valid) throw new HttpError(401, "that username or password isn't right.");
     // Re-hash an older-version password now that it is known to be right

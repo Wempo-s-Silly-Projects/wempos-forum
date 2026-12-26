@@ -35,7 +35,7 @@
 import { forumDb } from "./core/forum-db.ts";
 import { bumpAuthEpoch } from "./core/auth-epoch.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
-import { upgradeStalePasswordHash, verifyPassword } from "./core/passwords.ts";
+import { PASSWORD_HASH_VERSION, upgradeStalePasswordHash, verifyPassword } from "./core/passwords.ts";
 import { isValidUsername, publicUser, userByUsernameKey } from "./core/shapers.ts";
 import { checkMemberCode, codeAnswer } from "./twofa.ts";
 
@@ -73,7 +73,7 @@ export async function relayPasswordVerify(request: Request, env: Env): Promise<R
     user ? user.password_salt : DUMMY_SALT,
     user ? user.password_hash : DUMMY_HASH,
     env.PASSWORD_PEPPER,
-    user ? user.password_version : 1,
+    user ? user.password_version : PASSWORD_HASH_VERSION,
   );
 
   if (!user || !valid) {
