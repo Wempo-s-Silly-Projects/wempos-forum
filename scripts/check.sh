@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # The checks that have to pass before a PR: ESLint, dependency licences,
-# TypeScript and the whole test suite. The Stop hook
+# TypeScript and the whole test suite, on the Workers fakes and again on the
+# self-host runtime's pieces (pnpm run test:server). The Stop hook
 # (.claude/hooks/on-stop.sh) and CI (.github/workflows/check.yml) both run it.
 # Works from a fresh clone, needs no secrets and touches nothing remote.
 # Left to CI because they need their own tools: REUSE, Semgrep, Gitleaks,
@@ -18,7 +19,7 @@ fi
 
 # They don't depend on each other, so they run side by side. The output of
 # each comes out in one piece, in this order.
-checks=("pnpm run lint" "pnpm run typecheck" "pnpm test")
+checks=("pnpm run lint" "pnpm run typecheck" "pnpm test" "pnpm run test:server")
 logs=$(mktemp -d)
 trap 'rm -rf "$logs"' EXIT
 pids=()

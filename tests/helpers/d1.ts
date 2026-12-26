@@ -30,6 +30,10 @@ import type { SQLInputValue, SQLOutputValue } from "node:sqlite";
 import { createClient } from "@libsql/client";
 import { RATE_LIMIT_BINDINGS } from "../../constants.ts";
 import { LibsqlForumDb } from "../../api/core/forum-db-libsql.ts";
+import { SqliteD1 } from "../../deploy/host/sqlite-d1.ts";
+import { applyMigrations } from "../../deploy/host/migrate.ts";
+import { makeLimiter, readLimitRules, requireLimiters } from "../../deploy/host/limiter.ts";
+import { installCaches } from "../../deploy/host/cache.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const MIGRATIONS_DIR = join(ROOT, "migrations");
@@ -272,9 +276,57 @@ function libsqlSchema() {
   return { ...schema, db: new LibsqlForumDb(client) };
 }
 
+// FORUM_TEST_RUNTIME=server (`pnpm test:server`) runs the same suite on the
+// plain-server runtime's own pieces (deploy/host/): FORUM_DB is the SqliteD1
+// adapter with the schema laid down by the real migration runner, and the
+// rate limiters are the in-process ones built from wrangler.toml's bindings.
+// Default: the fakes above.
+// - The limiters keep wrangler.toml's windows but SERVER_LIMIT_SCALE times
+//   its counts: the suite isn't about limits and drives one key hard (the
+//   fakes always say yes). Exact enforcement is tests/selfhost-abuse.test.ts.
+// - caches.default stays absent, like the default run: the suite reads its
+//   own writes at once and the guest edge cache is allowed to be up to 60 s /
+//   5 min stale by design (api/core/edge-cache.ts). FORUM_TEST_EDGE_CACHE=on
+//   adds the host's MemoryCache (deploy/host/cache.ts) to every env anyway;
+//   the shim itself is tests/selfhost-cache.test.ts.
+export const SERVER_MODE = process.env.FORUM_TEST_RUNTIME === "server" && !LIBSQL_MODE;
+const SERVER_EDGE_CACHE = SERVER_MODE && process.env.FORUM_TEST_EDGE_CACHE === "on";
+const SERVER_LIMIT_SCALE = 1000;
+
+function serverSchema() {
+  const db = new SqliteD1(":memory:");
+  const { total } = applyMigrations(db, MIGRATIONS_DIR);
+  const files = readdirSync(MIGRATIONS_DIR).filter((name) => name.endsWith(".sql")).sort();
+  if (total !== files.length) throw new Error(`migration runner saw ${total} files, expected ${files.length}`);
+  return { sqlite: db.sqlite, db, skipped: [] as SkippedStatement[], files };
+}
+
+let serverRules: Map<string, { limit: number; period: number }> | null = null;
+
+function serverLimiters(): Record<string, unknown> {
+  if (serverRules === null) {
+    const rules = readLimitRules(readFileSync(join(ROOT, "wrangler.toml"), "utf8"));
+    requireLimiters(rules, Object.values(RATE_LIMIT_BINDINGS));
+    serverRules = rules;
+  }
+  return Object.fromEntries([...serverRules].map(([name, rule]) => [
+    name, makeLimiter({ limit: rule.limit * SERVER_LIMIT_SCALE, period: rule.period }),
+  ]));
+}
+
+// A fresh store per env, unless a test put its own `caches` in place.
+let installedCaches: unknown = null;
+function serverCaches(): void {
+  const current = Reflect.get(globalThis, "caches");
+  if (current !== undefined && current !== installedCaches) return;
+  installCaches();
+  installedCaches = Reflect.get(globalThis, "caches");
+}
+
 export function makeEnv(overrides: Readonly<Record<string, unknown>> = {}): TestEnv {
-  const schema = overrides.FORUM_DB ? null : LIBSQL_MODE ? libsqlSchema() : loadSchema();
-  const { bindings } = makeLimiters();
+  if (SERVER_EDGE_CACHE) serverCaches();
+  const schema = overrides.FORUM_DB ? null : LIBSQL_MODE ? libsqlSchema() : SERVER_MODE ? serverSchema() : loadSchema();
+  const bindings = SERVER_MODE ? serverLimiters() : makeLimiters().bindings;
   const env = {
     FORUM_DB: schema ? schema.db : undefined,
     ...bindings,
@@ -293,6 +345,7 @@ export function makeEnv(overrides: Readonly<Record<string, unknown>> = {}): Test
     // suites still run against it until that code is deleted.
     LEGACY_FORUM_CHAT: "on",
     ASSETS: makeAssets(),
+    ...(SERVER_MODE ? { SELF_HOSTED: "true" } : {}),
     ...overrides,
     ...(schema ? { __sqlite: schema.sqlite, __skipped: schema.skipped } : {}),
   };

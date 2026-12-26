@@ -1,0 +1,14 @@
+# Copyright 2026 ItsWempo
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 ItsWempo
+# Installed by deploy/install.sh.
+[Unit]
+Description=Back up Wempo's Forum every night
+
+[Timer]
+OnCalendar=*-*-* 04:30:00
+RandomizedDelaySec=15m
+Persistent=true
+
+[Install]
+WantedBy=timers.target
