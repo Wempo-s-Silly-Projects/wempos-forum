@@ -28,7 +28,7 @@ import assert from "node:assert/strict";
 import worker from "../worker.ts";
 import { makeAssets, makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedPost, seedUser } from "./helpers/seed.ts";
-import { recordMaintenanceHealth } from "../api/core/maintenance.ts";
+import { healthCheckedLately, recordMaintenanceHealth } from "../api/core/maintenance.ts";
 import { resetCounts } from "../api/core/write-behind.ts";
 
 const MINUTE = { cron: "* * * * *", scheduledTime: Date.now() } as unknown as ScheduledController;
@@ -127,6 +127,21 @@ test("health monitor: three back-to-back failures switch maintenance on; calm su
   assert.equal(state(env).active, 1, "the third failure in a row turns maintenance on");
   for (const minute of [5, 6, 7]) await recordMaintenanceHealth(env, true, t0 + minute * 60_000);
   assert.equal(state(env).active, 0, "three successes in a row turn it off again");
+});
+
+// The daily cron skips its own check when the minute one ran lately. If the
+// stored time only moved on a failure, that guard would never hold.
+test("health monitor: on a calm day the stored check time stays recent, with a write every five minutes", async () => {
+  const env = makeEnv();
+  const t0 = Date.now();
+  await recordMaintenanceHealth(env, true, t0);
+  const before = changes(env);
+  for (let minute = 1; minute <= 60; minute++) {
+    const at = t0 + minute * 60_000;
+    assert.equal(await healthCheckedLately(env, at), true, `minute ${minute}`);
+    await recordMaintenanceHealth(env, true, at);
+  }
+  assert.equal(changes(env) - before, 12);
 });
 
 test("health monitor: the stored row decides, so a success after another isolate's failures or outage still counts", async () => {

@@ -25,6 +25,9 @@ const FAILURE_THRESHOLD = 3;
 const RECOVERY_THRESHOLD = 3;
 const CACHE_TTL_MS = 5_000;
 const CHECKED_LATELY_MS = 10 * 60_000;
+// How old the stored check time may get on a calm forum. Well under
+// CHECKED_LATELY_MS, so healthCheckedLately() keeps seeing the minute cron.
+const CALM_WRITE_MS = 5 * 60_000;
 const READ_STATE_SQL = `
   SELECT active, failure_streak, success_streak, last_checked_at, last_transition_at, quota_hold
   FROM automatic_maintenance_state
@@ -154,12 +157,13 @@ export async function recordMaintenanceHealth(
   const database = env?.FORUM_DB;
   if (!database) return null;
   // A healthy check on a calm forum (page off, no failure streak) changes
-  // nothing, so it writes nothing (cost work 2026-12-26: the monitor wrote
-  // its row 1,440 times a day). The stored row decides, never this isolate's
+  // only the check time, so it writes every five minutes (cost work
+  // 2026-12-26: the monitor wrote its row 1,440 times a day). The stored row decides, never this isolate's
   // memory: another isolate may have counted a failure or put the page up.
   if (healthy) {
     const stored = await readState(database);
-    if (stored.lastCheckedAt && !stored.monitorActive && stored.failureStreak === 0) return stored;
+    const fresh = stored.lastCheckedAt !== null && now - Date.parse(stored.lastCheckedAt) < CALM_WRITE_MS;
+    if (fresh && !stored.monitorActive && stored.failureStreak === 0) return stored;
   }
 
   const checkedAt = new Date(now).toISOString();
