@@ -34,16 +34,15 @@
 import { assertNotBanned, readSession, requireStaff } from "./core/auth.js";
 import { db, nowSeconds, rows, wroteRow } from "./core/db.js";
 import { HttpError, fail, json } from "./core/http.js";
-import { blobToUint8Array, cachedImageResponse, createAvatarVersion, imageResponse } from "./core/images.js";
+import { PRIVATE_PICTURE, blobToUint8Array, cachedImageResponse, createAvatarVersion, imageResponse } from "./core/images.js";
 import { isStaffViewer } from "./core/roles.js";
 
 const QUEUE_LIMIT = 100;
 const FOREVER = "public, max-age=31536000, immutable";
-const FIVE_MINUTES_PRIVATE = "private, max-age=300";
 
 // ---- the bytes ------------------------------------------------------------------
 
-async function joinedChunks(statement) {
+export async function joinedChunks(statement) {
   const chunks = (await rows(statement)).map(({ data }) => blobToUint8Array(data));
   if (!chunks.length) return null;
   const bytes = new Uint8Array(chunks.reduce((sum, { length }) => sum + length, 0));
@@ -96,7 +95,7 @@ const seesPending = (viewer, row) => Boolean(viewer) && (viewer.id === Number(ro
 async function pendingPicture(request, env, row) {
   if (!seesPending((await readSession(request, env))?.user, row)) return null;
   const bytes = await attachmentBytes(env, row.id, "pending");
-  return bytes && imageResponse(bytes, row.mime, FIVE_MINUTES_PRIVATE);
+  return bytes && imageResponse(bytes, row.mime, PRIVATE_PICTURE);
 }
 
 const NOT_REVOKED_SQL = "NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = attachments.hash)";

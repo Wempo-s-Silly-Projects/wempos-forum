@@ -45,10 +45,11 @@ export async function assertKidCanPublish(env, userId) {
 
 // A backstop, not the safety plan (reports and staff review are): text that
 // looks like an email, a phone number, a street address or a social handle.
-const EMAIL_LIKE = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
-const PHONE_LIKE = /(?:\+?\d[\s().-]*){7,}/;
-const ADDRESS_LIKE = /\b\d{1,6}\s+(?:[a-z0-9.'-]+\s+){0,4}(?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr|court|ct|way|place|pl|circle|cir|terrace|parkway|pkwy|highway|hwy)\b/i;
-const HANDLE_LIKE = /(?:^|[\s(])@[a-z0-9_.]{3,30}\b|\b(?:instagram|insta|tiktok|snapchat|snap|discord|roblox|twitter|telegram|whatsapp|kik|facebook)\b\s*[:@-]/i;
+// Every repeat has an upper bound, so the work grows no faster than the text.
+const EMAIL_LIKE = /[^\s@]@[^\s@]{1,255}\.[a-z]{2}/i;
+const PHONE_LIKE = /(?:\+?\d[\s().-]{0,20}){7}/;
+const ADDRESS_LIKE = /\b\d{1,6}\s{1,10}(?:[a-z0-9.'-]{1,40}\s{1,10}){0,4}(?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr|court|ct|way|place|pl|circle|cir|terrace|parkway|pkwy|highway|hwy)\b/i;
+const HANDLE_LIKE = /(?:^|[\s(])@[a-z0-9_.]{3,30}\b|\b(?:instagram|insta|tiktok|snapchat|snap|discord|roblox|twitter|telegram|whatsapp|kik|facebook)\b\s{0,20}[:@-]/i;
 const SOCIAL_LINK = /\b(?:instagram\.com|tiktok\.com|snapchat\.com|discord\.(?:gg|com)|t\.me|wa\.me|facebook\.com|kik\.me)\b/i;
 const PERSONAL_INFO = Object.freeze([EMAIL_LIKE, PHONE_LIKE, ADDRESS_LIKE, HANDLE_LIKE, SOCIAL_LINK]);
 
@@ -78,10 +79,11 @@ export const NOT_KID_SQL = (alias) => `NOT EXISTS (SELECT 1 FROM kid_accounts k 
 // so nobody learns which accounts are kid accounts.
 export async function assertKidDmPair(env, senderId, recipientIds) {
   await assertKidCanDm(env, senderId);
-  for (const id of recipientIds) {
-    if (Number(id) === Number(senderId)) continue;
-    if (dmsOff(await readKidAccount(db(env), id))) throw new HttpError(403, KID_DM_RECIPIENT_MESSAGE);
-  }
+  const others = recipientIds.map(Number).filter((id) => id !== Number(senderId));
+  const refuses = others.length && await db(env).prepare(
+    "SELECT 1 FROM kid_accounts WHERE user_id IN (SELECT value FROM json_each(?)) AND (status = 'suspended' OR dms_allowed <> 1) LIMIT 1",
+  ).bind(JSON.stringify(others)).first();
+  if (refuses) throw new HttpError(403, KID_DM_RECIPIENT_MESSAGE);
 }
 
 /** Group DMs: everyone else in the group counts as a recipient. */

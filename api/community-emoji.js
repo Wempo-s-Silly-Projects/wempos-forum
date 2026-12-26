@@ -36,7 +36,7 @@ import { actAsStaff, assertCanPublish, assertNotBanned, readSession, requireSign
 import { sha256Hex } from "./core/crypto.js";
 import { db, isoTime, nowSeconds, rows, wroteRow } from "./core/db.js";
 import { fail, isMultipartRequest, json, rateLimit, readUploadForm } from "./core/http.js";
-import { blobToUint8Array, cachedImageResponse, createAvatarVersion, imageResponse, inspectImageUpload } from "./core/images.js";
+import { PRIVATE_PICTURE, blobToUint8Array, cachedImageResponse, createAvatarVersion, imageResponse, inspectImageUpload } from "./core/images.js";
 import { assertNotKidAccount } from "./core/kid-limits.js";
 import { isAdminOrOwner, isStaffViewer } from "./core/roles.js";
 import { routesFrom } from "./core/routes.js";
@@ -87,7 +87,7 @@ async function serve(request, env, ctx, id) {
     // A waiting one shows only to whoever added it, and to staff.
     const viewer = (await readSession(request, env))?.user;
     const allowed = viewer && (viewer.id === Number(row.uploader_id) || isStaffViewer(viewer));
-    answer = allowed ? await picture(env, row, "private, max-age=300") : null;
+    answer = allowed ? await picture(env, row, PRIVATE_PICTURE) : null;
   }
   return answer ?? fail(404, "emoji_not_found");
 }

@@ -35,7 +35,7 @@ import { sha256Hex } from "./core/crypto.js";
 import { db, isoTime, nowSeconds, rows, wroteRow } from "./core/db.js";
 import { HttpError, fail, isMultipartRequest, json, rateLimit, readLimitedBody, readUploadForm } from "./core/http.js";
 import {
-  cachedImageResponse, createAvatarVersion, imageChunks, imageDimensionsStatement, imageResponse, inspectImageUpload, sniffImageMime,
+  PRIVATE_PICTURE, cachedImageResponse, createAvatarVersion, imageChunks, imageDimensionsStatement, imageResponse, inspectImageUpload, sniffImageMime,
 } from "./core/images.js";
 import { assertNotKidAccount } from "./core/kid-limits.js";
 import { isAdminOrOwner, isStaffViewer } from "./core/roles.js";
@@ -66,7 +66,7 @@ async function picture(env, row, cacheControl) {
 async function waitingPicture(request, env, row) {
   const viewer = (await readSession(request, env))?.user;
   if (!viewer || (viewer.id !== Number(row.uploader_id) && !isStaffViewer(viewer))) return null;
-  return picture(env, row, "private, max-age=300");
+  return picture(env, row, PRIVATE_PICTURE);
 }
 
 async function serve(request, env, ctx, id) {

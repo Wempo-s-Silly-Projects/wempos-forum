@@ -108,6 +108,11 @@ import { handlePermalinkRoutes, permalinkRedirect } from "./api/permalinks.js";
 import { handleBookmarkFolderRoutes } from "./api/bookmark-folders.js";
 import { handleBookmarkReminderRoutes } from "./api/bookmark-reminders.js";
 import { handleReportRoutes } from "./api/reports.js";
+import { handleDmGroupRoutes } from "./api/dm-groups.js";
+import { handleDmImageRoutes } from "./api/dm-images.js";
+import { handleDmReportRoutes } from "./api/dm-reports.js";
+import { handleDmSearchRoutes } from "./api/dm-search.js";
+import { handleDmThreadRoutes } from "./api/dm-threads.js";
 import { handleDsaReportRoutes } from "./api/dsa-reports.js";
 import { handleCaseRoutes } from "./api/cases.js";
 import { handleAppealRoutes } from "./api/appeals.js";
@@ -149,6 +154,7 @@ const API_HANDLERS = [
   handleSharedDraftRoutes, handleServerDraftRoutes, handleCannedReplyRoutes, handleBoardTemplateRoutes, handleComposerHintRoutes,
   handleMoveBoardRoutes, handleMoveReplyRoutes, handleTagRoutes, handleSuggestedPostRoutes, handlePostListRoutes,
   handlePublishedPageRoutes, handlePermalinkRoutes, handleBookmarkFolderRoutes, handleBookmarkReminderRoutes,
+  handleDmThreadRoutes, handleDmGroupRoutes, handleDmImageRoutes, handleDmReportRoutes, handleDmSearchRoutes,
   handleReportRoutes, handleDsaReportRoutes, handleCaseRoutes, handleAppealRoutes, handleBanRoutes,
   handleStaffPostRoutes, handleMemberAdminRoutes, handleMemberFactsRoutes, handleOwnershipRoutes, handleModLogRoutes, handleSilenceRoutes, handleBlockRoutes,
 ];

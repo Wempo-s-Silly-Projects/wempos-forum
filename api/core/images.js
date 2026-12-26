@@ -268,6 +268,9 @@ export function imageDimensionsStatement(database, hash, image) {
     .bind(hash, image.width, image.height);
 }
 
+/** For a picture only some people may see: ask again every time. */
+export const PRIVATE_PICTURE = "private, no-store";
+
 /** Stored bytes as an image reply, or null when they no longer sniff as the saved type. */
 export function imageResponse(bytes, claimedMime, cacheControl) {
   const sniffed = sniffImageMime(bytes);
