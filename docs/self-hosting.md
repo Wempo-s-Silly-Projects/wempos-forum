@@ -316,6 +316,9 @@ plan; [request-budget.md](request-budget.md) has the numbers.
 adding it to a copy you already deployed needs one normal `pnpm run deploy`,
 because `wrangler versions upload` can't create a new Durable Object.
 
+to switch it off later, remove only the binding and keep the `v2` migration
+block: without that block, wrangler tries to apply `v1` a second time.
+
 ## moving off Cloudflare entirely
 
 this page is about running the forum on Cloudflare. the long-term plan is
