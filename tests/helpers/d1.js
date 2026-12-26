@@ -1,0 +1,122 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// A D1 stand-in for tests, backed by Node's built-in SQLite. It keeps D1's
+// shape: prepare().bind().first()/all()/run(), batch() as one transaction,
+// exec(). Migrations can be loaded so tests run against the real schema.
+
+import { readFileSync, readdirSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import { join } from "node:path";
+
+const MIGRATIONS = new URL("../../migrations/", import.meta.url);
+
+function normalize(value) {
+  if (typeof value === "boolean") return value ? 1 : 0;
+  if (value === undefined) return null;
+  return value;
+}
+
+class Statement {
+  constructor(database, sql, values = []) {
+    this.database = database;
+    this.sql = sql;
+    this.values = values;
+  }
+
+  bind(...values) {
+    return new Statement(this.database, this.sql, values.map(normalize));
+  }
+
+  #prepared() {
+    return this.database.prepare(this.sql);
+  }
+
+  async first(column) {
+    const row = this.#prepared().get(...this.values);
+    if (!row) return null;
+    return column ? row[column] ?? null : { ...row };
+  }
+
+  async all() {
+    const results = this.#prepared().all(...this.values).map((row) => ({ ...row }));
+    return { success: true, results, meta: { rows_read: results.length } };
+  }
+
+  async run() {
+    const info = this.#prepared().run(...this.values);
+    return {
+      success: true,
+      results: [],
+      meta: { changes: Number(info.changes), last_row_id: Number(info.lastInsertRowid) },
+    };
+  }
+
+  runSync() {
+    return this.#prepared().run(...this.values);
+  }
+}
+
+export class TestD1 {
+  constructor() {
+    this.database = new DatabaseSync(":memory:");
+    this.database.exec("PRAGMA foreign_keys = ON");
+  }
+
+  prepare(sql) {
+    return new Statement(this.database, sql);
+  }
+
+  async batch(statements) {
+    this.database.exec("BEGIN");
+    try {
+      const results = [];
+      for (const statement of statements) {
+        const isRead = /^\s*(SELECT|WITH)\b/i.test(statement.sql) && !/\bRETURNING\b/i.test(statement.sql);
+        results.push(isRead ? await statement.all() : await statement.run());
+      }
+      this.database.exec("COMMIT");
+      return results;
+    } catch (error) {
+      this.database.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  async exec(sql) {
+    this.database.exec(sql);
+    return { count: 1 };
+  }
+
+  /** Applies every migration file in order (or up to `through`, inclusive). */
+  migrate(through = Infinity) {
+    const files = readdirSync(MIGRATIONS).filter((name) => /^\d{4}_.*\.sql$/.test(name)).sort();
+    for (const name of files) {
+      if (Number(name.slice(0, 4)) > through) break;
+      this.database.exec(readFileSync(join(MIGRATIONS.pathname, name), "utf8"));
+    }
+    return this;
+  }
+}
+
+/** A minimal env with a fresh database and any extra bindings. */
+export function testEnv(extra = {}) {
+  return { FORUM_DB: new TestD1(), ...extra };
+}

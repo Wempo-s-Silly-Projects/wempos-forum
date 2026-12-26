@@ -1,5 +1,5 @@
 name = "wempos-forum"
-main = "worker.ts"
+main = "worker.js"
 upload_source_maps = true
 minify = true
 compatibility_date = "2026-12-08"

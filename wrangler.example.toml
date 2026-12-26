@@ -8,7 +8,7 @@
 # your worker's name. Wempo Account's FORUM_WORKER service binding must name
 # this same worker.
 name = "wempos-forum"  # CHANGE ME if you like
-main = "worker.ts"
+main = "worker.js"
 upload_source_maps = true
 compatibility_date = "2026-12-08"
 # teh forum answers on <name>.<your-subdomain>.workers.dev. to use your own

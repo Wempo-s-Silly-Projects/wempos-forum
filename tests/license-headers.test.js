@@ -1,0 +1,39 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { test } from "node:test";
+
+// Every JavaScript file carries the AGPL notice and both SPDX lines (the
+// first 19 lines of worker.js are the template). Vendored libraries keep
+// their own banners.
+// Compared word by word, so a notice wrapped at a different column still counts.
+const words = (text) => text.split("\n").slice(0, 19).join(" ").replace(/\/\/|\/\*|\*\//g, " ").split(/\s+/).filter(Boolean).join(" ");
+const TEMPLATE = words(readFileSync(new URL("../worker.js", import.meta.url), "utf8"));
+
+test("every .js and .mjs file starts with the licence template", () => {
+  const files = execFileSync("git", ["ls-files", "*.js", "*.mjs", "*.cjs"], { encoding: "utf8" })
+    .split("\n")
+    .filter((file) => file && !file.startsWith("public/js/vendor/") && !file.endsWith(".cjs"));
+  const missing = files.filter((file) => words(readFileSync(file, "utf8")) !== TEMPLATE);
+  assert.deepEqual(missing, []);
+});

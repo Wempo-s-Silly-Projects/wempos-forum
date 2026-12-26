@@ -1,0 +1,85 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// The forum's Worker. Every request comes through here: /api routes, the
+// agent surfaces and the static files (the app shell and its assets).
+//
+// The rebuild adds each piece back as its phase lands (see
+// /mnt/project-files/multiverse-ledger.md); beta's worker.ts is the
+// behaviour reference.
+
+/* global Response, URL, console */
+import { HttpError, dispatch, errorReply, json, negotiateApiError, secureResponse, unconditional } from "./api/core/http.js";
+import { boundDb } from "./api/core/db.js";
+import { handleVersionRoutes } from "./api/version.js";
+
+const API_HANDLERS = [handleVersionRoutes];
+
+const answerApi = dispatch(API_HANDLERS, () => {
+  throw new HttpError(404, "that API endpoint doesn't exist!");
+});
+
+/** The canonical origin from SITE_ORIGIN, or "" when it isn't a valid URL. */
+export function configuredOrigin(value) {
+  if (typeof value !== "string" || !value) return "";
+  try {
+    return new URL(value).origin;
+  } catch {
+    return "";
+  }
+}
+
+async function routeApi(request, env, ctx) {
+  const url = new URL(request.url);
+  if (!boundDb(env)) throw new HttpError(503, "the forum database is not configured");
+  return answerApi(request, env, url, url.pathname, request.method.toUpperCase(), ctx);
+}
+
+async function serveStatic(request, env) {
+  if (!env.ASSETS) return json({ error: "static assets are not configured." }, 503);
+  try {
+    return secureResponse(await env.ASSETS.fetch(unconditional(request)));
+  } catch (error) {
+    console.error("static asset request failed:", error instanceof Error ? error.name : "unknown");
+    return json({ error: "the requested page could not be loaded:(" }, 500);
+  }
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    const canonical = configuredOrigin(env?.SITE_ORIGIN);
+    if (canonical && url.hostname.endsWith(".workers.dev") && url.origin !== canonical) {
+      return Response.redirect(canonical + url.pathname + url.search, 301);
+    }
+    if (url.pathname.startsWith("/api/")) {
+      try {
+        return await negotiateApiError(request, await routeApi(request, env, ctx));
+      } catch (error) {
+        return negotiateApiError(request, errorReply(error));
+      }
+    }
+    return serveStatic(request, env);
+  },
+
+  async scheduled() {
+    // Crons come back with their features (guard, sweeps, pruning).
+  },
+};
