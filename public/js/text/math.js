@@ -1,0 +1,68 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// Math: $…$ in a line and $$…$$ on its own. Until KaTeX is there, or when it
+// isn't coming, the reader sees what was typed.
+import { el } from "../core/dom.js";
+
+export const MAX_MATH = 2000;
+
+const isSpace = (char) => char === undefined || /\s/.test(char);
+const usable = (tex) => tex.trim() !== "" && tex.length <= MAX_MATH && !tex.includes("||");
+
+function display(text, start) {
+  const close = text.indexOf("$$", start + 2);
+  const tex = text.slice(start + 2, close);
+  return close !== -1 && usable(tex) ? { tex, display: true, raw: `$$${tex}$$` } : null;
+}
+
+// "$5 and $10" is money: there's a space before the second $, or a number after it.
+function inLine(text, start) {
+  if (isSpace(text[start + 1]) || text[start + 1] === "$") return null;
+  for (let close = text.indexOf("$", start + 1); close !== -1 && close - start - 1 <= MAX_MATH; close = text.indexOf("$", close + 1)) {
+    const tex = text.slice(start + 1, close);
+    if (tex.includes("\n")) return null;
+    if (isSpace(text[close - 1]) || text[close - 1] === "\\" || /\d/.test(text[close + 1] ?? "")) continue;
+    return usable(tex) ? { tex, display: false, raw: `$${tex}$` } : null;
+  }
+  return null;
+}
+
+/** "so $x^2$ is" -> ["so ", { tex: "x^2", display: false, raw: "$x^2$" }, " is"]. Not in `code`, spoilers or after a backslash. */
+export function splitMath(text) {
+  if (!text.includes("$")) return [text];
+  const parts = [];
+  const marks = /`[^`]+`|\|\||\\[\s\S]|\$\$?/g;
+  let from = 0;
+  let inSpoiler = false;
+  for (let mark = marks.exec(text); mark; mark = marks.exec(text)) {
+    if (mark[0] === "||") inSpoiler = !inSpoiler;
+    if (mark[0][0] !== "$" || inSpoiler) continue;
+    const math = (mark[0] === "$$" ? display : inLine)(text, mark.index);
+    if (!math) continue;
+    if (mark.index > from) parts.push(text.slice(from, mark.index));
+    parts.push(math);
+    from = marks.lastIndex = mark.index + math.raw.length;
+  }
+  if (from < text.length) parts.push(text.slice(from));
+  return parts;
+}
+
+export const mathNode = ({ raw, display: own }) => el("span", { class: own ? "math-display" : "math-inline", text: raw });
