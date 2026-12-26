@@ -57,7 +57,14 @@ const root = process.env.FORUM_TRACE_ROOT;
 const out = process.env.FORUM_TRACE_OUT;
 const strip = process.env.FORUM_TRACE_STRIP;
 
-if (root && out && strip) start(root, out, strip);
+// A traced test that itself runs traced tests hands its own copy of this file
+// down as well. One recorder per process is enough, and V8 reports a function
+// to only one of two.
+const started = Symbol.for("forum.trace-inputs");
+if (root && out && strip && !Reflect.has(process, started)) {
+  Object.defineProperty(process, started, { value: true });
+  start(root, out, strip);
+}
 
 // Asks V8 which functions run from here on. Reading it is synchronous, so it
 // also works in the last moment before the process ends.
