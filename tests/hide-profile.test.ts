@@ -194,3 +194,15 @@ test("settings panel: disabled until the server answers; the answer sets the box
   assert.equal(box.checked, true, "a failed save puts the box back");
   assert.notEqual(status.textContent, "");
 });
+
+test("hiding is saved together with dropping the shared copies, or not at all", async () => {
+  const { env, shy } = await setup();
+  const gen = () => Number((env.__sqlite.prepare("SELECT gen FROM guest_cache_gen WHERE id = 1").get() as { gen: number }).gen);
+  const before = gen();
+  assert.equal((await choose(env, shy, true)).status, 200);
+  assert.equal(gen(), before + 1);
+  assert.equal((await choose(env, shy, false)).status, 200);
+  env.__sqlite.exec("ALTER TABLE guest_cache_gen RENAME TO guest_cache_gen_gone");
+  assert.equal((await choose(env, shy, true)).status, 500);
+  assert.deepEqual(await (await call(env, HIDE_PROFILE_PATH, { session: shy.session })).json(), { allowed: true, hidden: false });
+});
