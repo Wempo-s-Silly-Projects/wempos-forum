@@ -394,7 +394,7 @@ async function renderAdminRoute(route            , context              , versio
   }
   // Dashboard: count every work queue and surface what actually needs eyes —
   // status cards first, then the queue tiles.
-  const [reports, appeals, attachments, avatars, gifs, css, profileReports, hidden, dmReports, emoji, illegal] = await Promise.all([
+  const [reports, appeals, attachments, avatars, gifs, css, profileReports, hidden, dmReports, emoji] = await Promise.all([
     api("/api/admin/reports"),
     api("/api/admin/appeals"),
     api("/api/admin/attachments"),
@@ -405,11 +405,9 @@ async function renderAdminRoute(route            , context              , versio
     api("/api/admin/hidden"),
     api("/api/admin/dm-reports"),
     api("/api/admin/emoji"),
-    api("/api/admin/illegal-reports"),
   ])     
                                                                                                                       
                                                                                                      
-                                                        
    ;
   if (version !== state.renderVersion) return;
   addHeading(content, t("admin.section.dashboard"), 1);
@@ -417,8 +415,7 @@ async function renderAdminRoute(route            , context              , versio
     t("admin.overviewLede"), "page-lede");
   // v5.92: a merged tab's tile counts every queue it holds.
   const counts                         = {
-    "reports": reports.reports.length + profileReports.profileReports.length + dmReports.dmReports.length +
-      illegal.illegalReports.filter((report) => report.status === "open").length,
+    "reports": reports.reports.length + profileReports.profileReports.length + dmReports.dmReports.length,
     "appeals": appeals.appeals.filter((a) => a.status === "pending").length,
     "media": attachments.attachments.length + avatars.avatars.length + gifs.gifs.length + emoji.emoji.length,
     "css": css.cssSubmissions.length,
