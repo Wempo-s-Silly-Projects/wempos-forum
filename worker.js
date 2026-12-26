@@ -32,6 +32,8 @@ import { isSignedIn } from "./api/core/agent-auth.js";
 import { recordStaffAction } from "./api/core/staff-log.js";
 import { serveEmojiStylesheet } from "./api/core/emoji-set.js";
 import { withCrawlerBudget } from "./api/core/crawler-budget.js";
+import { withoutFeedbackCounts } from "./api/core/feedback-counts.js";
+import { honestStatus, stampPage } from "./api/core/page-shell.js";
 import { boundDb, withRequestDb } from "./api/core/db.js";
 import { privateWhenLoginRequired, requireLoginForApi } from "./api/core/login-required.js";
 import { gateModulePath } from "./api/core/modules.js";
@@ -178,12 +180,12 @@ async function routeApi(request, env, ctx) {
 async function serveStatic(request, env) {
   if (!env.ASSETS) return json({ error: "static assets are not configured." }, 503);
   try {
-    const file = await env.ASSETS.fetch(unconditional(request));
-    // An address with no file of its own gets the app's page, or a 404.
-    const isFile = file.status !== 404 && !(file.headers.get("Content-Type") ?? "").toLowerCase().includes("text/html");
-    const moved = isFile ? null : await permalinkRedirect(request, env, new URL(request.url));
-    if (moved) await file.body?.cancel();
-    return secureResponse(moved ?? file);
+    const url = new URL(request.url);
+    const page = await stampPage(honestStatus(await env.ASSETS.fetch(unconditional(request)), url), env, request, url);
+    // An old address may have moved; only a 404 is looked up.
+    const moved = page.status === 404 ? await permalinkRedirect(request, env, url) : null;
+    if (moved) await page.body?.cancel();
+    return secureResponse(moved ?? page);
   } catch (error) {
     console.error("static asset request failed:", error instanceof Error ? error.name : "unknown");
     return json({ error: "the requested page could not be loaded:(" }, 500);
@@ -197,7 +199,7 @@ async function answerApiRequest(request, env, ctx, path) {
     await requireLoginForApi(request, env, path);
     if (path === LIVE_PATH) return await openLiveConnection(request, env);
     const answer = await privateWhenLoginRequired(await routeApi(request, env, ctx), request, env);
-    return await negotiateApiError(request, answer);
+    return await negotiateApiError(request, await withoutFeedbackCounts(request, answer));
   } catch (error) {
     return negotiateApiError(request, errorReply(error));
   }

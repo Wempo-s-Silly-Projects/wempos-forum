@@ -61,6 +61,7 @@ test("workers.dev redirects to the canonical origin", async () => {
 
 test("static files ride the page security headers", async () => {
   const env = testEnv({ ASSETS: { fetch: async () => new Response("<html></html>", { headers: { "Content-Type": "text/html" } }) } });
+  env.FORUM_DB.migrate();
   const response = await worker.fetch(new Request("https://forum.test/"), env, {});
   assert.equal(response.status, 200);
   assert.ok(cspSources(response, "script-src").some((source) => source === "https://cdn.jsdelivr.net/npm/"));
