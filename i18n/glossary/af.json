@@ -21,18 +21,20 @@
     },
     "secret": {
       "use": [
-        "geheime sleutel"
+        "geheim"
       ],
       "avoid": [
-        "geheim wagwoord"
+        "geheim wagwoord",
+        "toegangsleutel"
       ]
     },
     "passkey": {
       "use": [
-        "wagsleutel"
+        "toegangsleutel"
       ],
       "avoid": [
-        "wachtwoord"
+        "wagsleutel",
+        "wagwoordsleutel"
       ]
     },
     "recovery code": {
@@ -53,10 +55,10 @@
     },
     "two-factor": {
       "use": [
-        "twee-faktor"
+        "tweefaktor"
       ],
       "avoid": [
-        "tweestaps"
+        "twee-faktor"
       ]
     },
     "sign in": {
@@ -78,7 +80,10 @@
         "rekening"
       ],
       "avoid": [
-        "account"
+        "jou account",
+        "die account",
+        "'n account",
+        "kid account"
       ]
     },
     "post": {

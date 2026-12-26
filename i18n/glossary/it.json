@@ -96,9 +96,11 @@
   },
   "board": {
    "use": [
-    "bacheca"
+    "sezione"
    ],
-   "avoid": []
+   "avoid": [
+    "bacheca"
+   ]
   },
   "admin": {
    "use": [

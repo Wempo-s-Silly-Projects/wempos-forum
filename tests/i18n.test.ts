@@ -38,6 +38,9 @@ const ROOT = new URL("../", import.meta.url);
 const LOCALE_DIR = new URL("public/locales/", ROOT);
 const JS_DIR = new URL("public/js/", ROOT).pathname;
 const RTL_CODES = ["ar", "he", "fa", "ur", "dv"];
+const CONFIDENCE = JSON.parse(
+  readFileSync(new URL("../i18n/confidence.json", import.meta.url), "utf8"),
+) as Record<string, { level: string; reason: string } | undefined>;
 // A translation may share a value with English (brand names, "GIF"), but a
 // locale where more than this share of values equals English is a copy.
 const MAX_ENGLISH_SHARE = 0.08;
@@ -228,6 +231,10 @@ for (const { code } of LOCALES.filter((locale) => locale.code !== DEFAULT_LOCALE
       assert.deepEqual(placeholders(table[key] ?? ""), extraCount ? [...expected, "count"].sort() : expected, `${code} ${key} placeholders`);
       if (table[key] === en[key]) sameAsEnglish += 1;
     }
+    // A language nobody here can check keeps English on purpose rather than a
+    // guess. It has to say so, with a reason, in i18n/confidence.json.
+    const label = CONFIDENCE[code];
+    if (label?.level === "cant-verify" && label.reason.trim().length > 0) return;
     assert.ok(sameAsEnglish / enKeys.length <= MAX_ENGLISH_SHARE,
       `${code}: ${sameAsEnglish}/${enKeys.length} values are untranslated English`);
   });

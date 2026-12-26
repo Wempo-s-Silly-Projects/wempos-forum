@@ -1,0 +1,186 @@
+{
+  "address": "not verified; the existing text uses singular 'atu'",
+  "voice": "no writer with real knowledge of this language has worked on this file. Terms below are only what the file already uses, NOT verified. New or changed strings stay in English until a fluent speaker writes them",
+  "confidence": "low",
+  "terms": {
+    "password": {
+      "use": [
+        "sirri-yab"
+      ],
+      "avoid": []
+    },
+    "passphrase": {
+      "use": [
+        "passphrase"
+      ],
+      "avoid": [
+        "sirri-yab"
+      ]
+    },
+    "secret": {
+      "use": [
+        "sirri"
+      ],
+      "avoid": [
+        "backup koodu"
+      ]
+    },
+    "passkey": {
+      "use": [
+        "culmo furtitte"
+      ],
+      "avoid": [
+        "sirri-yab"
+      ]
+    },
+    "recovery code": {
+      "use": [
+        "recovery code"
+      ],
+      "avoid": [
+        "backup koodu"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "backup koodu"
+      ],
+      "avoid": [
+        "sirri-yab"
+      ]
+    },
+    "two-factor": {
+      "use": [
+        "nammay gita culmo"
+      ],
+      "avoid": []
+    },
+    "sign in": {
+      "use": [
+        "cul"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "ewqi"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "akaawuntu"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "kitbat"
+      ],
+      "avoid": []
+    },
+    "reply": {
+      "use": [
+        "gaxsa",
+        "gaxis"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "boord"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "admin"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "abba"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "kalo"
+      ],
+      "avoid": []
+    },
+    "report": {
+      "use": [
+        "cabsi"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "alif"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "xiqsis"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "profayl"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "draft"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "kassiisa"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "bookmark"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "foorum"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "num"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "marti"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "link"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}

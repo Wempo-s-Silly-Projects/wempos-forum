@@ -1,0 +1,184 @@
+{
+  "address": "not verified; the existing text uses singular 'ᑭᔭ'",
+  "voice": "no writer with real knowledge of this language has worked on this file. Terms below are only what the file already uses, NOT verified. New or changed strings stay in English until a fluent speaker writes them (western Cree syllabics, y-dialect)",
+  "confidence": "low",
+  "terms": {
+    "password": {
+      "use": [
+        "ᑮᒨᒋᐲᑭᐢᑵᐏᐣ"
+      ],
+      "avoid": []
+    },
+    "passphrase": {
+      "use": [
+        "passphrase"
+      ],
+      "avoid": [
+        "ᑮᒨᒋᐲᑭᐢᑵᐏᐣ"
+      ]
+    },
+    "secret": {
+      "use": [
+        "ᑮᒨᒋᑭᐢᑭᓇᐚᒋᐦᒋᑲᐣ"
+      ],
+      "avoid": []
+    },
+    "passkey": {
+      "use": [
+        "ᐲᐦᑐᑵᐏᐋᐱᐦᑯᓂᑲᐣ"
+      ],
+      "avoid": [
+        "ᐊᐢᐸᐦᒋᑫᐏᑭᐢᑭᓇᐚᒋᐦᒋᑲᐣ"
+      ]
+    },
+    "recovery code": {
+      "use": [
+        "recovery code"
+      ],
+      "avoid": [
+        "ᐊᐢᐸᐦᒋᑫᐏᑭᐢᑭᓇᐚᒋᐦᒋᑲᐣ"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "ᐊᐢᐸᐦᒋᑫᐏᑭᐢᑭᓇᐚᒋᐦᒋᑲᐣ"
+      ],
+      "avoid": [
+        "ᑮᒨᒋᐲᑭᐢᑵᐏᐣ"
+      ]
+    },
+    "two-factor": {
+      "use": [
+        "ᓃᓱᐃᓯ ᐲᐦᑐᑵᐏᐣ"
+      ],
+      "avoid": []
+    },
+    "sign in": {
+      "use": [
+        "ᐲᐦᑐᑵ"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "ᐘᔭᐑ"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "ᐑᐦᐅᐏᐣ"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "ᒪᓯᓇᐦᐃᑲᐣ"
+      ],
+      "avoid": []
+    },
+    "reply": {
+      "use": [
+        "ᓇᐢᑵᐘᓯᐦᑕ",
+        "ᓇᐢᑵᐘᓯᒧᐏᐣ"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "board"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "ᐅᑭᒫᐤ"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "ᐅᑎᐯᔨᐦᒋᑫᐤ"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "ᓇᑭᓂᑫᐏᐣ"
+      ],
+      "avoid": []
+    },
+    "report": {
+      "use": [
+        "ᐑᐦᑕᒫᑫᐏᐣ"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "ᑭᐸᐦᐤ"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "ᑭᐱᐦᑐᐍᐦᑕ"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "ᐃᓯᓈᑯᓯᐏᐣ"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "draft"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "ᑭᐢᑫᔨᐦᑕᒧᐦᐃᐍᐏᐣ"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "bookmark"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "ᒫᒪᐕᐱᐏᐣ"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "ᐑᒉᐚᑲᐣ"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "guest"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "ᑭᑲᒧᐦᒋᑲᐣ"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}

@@ -8,7 +8,8 @@
         "clau"
       ],
       "avoid": [
-        "contraseña"
+        "contraseña",
+        "clau d'acceso"
       ]
     },
     "passphrase": {
@@ -24,7 +25,8 @@
         "secreto"
       ],
       "avoid": [
-        "contraseña"
+        "contraseña",
+        "passkey"
       ]
     },
     "passkey": {
@@ -32,7 +34,9 @@
         "passkey"
       ],
       "avoid": [
-        "contraseña"
+        "contraseña",
+        "claus d'acceso",
+        "clau d'acceso"
       ]
     },
     "recovery code": {
@@ -40,12 +44,12 @@
         "codigo de recuperación"
       ],
       "avoid": [
-        "codigo de respaldo"
+        "codigo de reserva"
       ]
     },
     "backup code": {
       "use": [
-        "codigo de respaldo"
+        "codigo de reserva"
       ],
       "avoid": [
         "codigo de recuperación"
@@ -53,10 +57,10 @@
     },
     "two-factor": {
       "use": [
-        "dos factors"
+        "dos pasos"
       ],
       "avoid": [
-        "dos pasos"
+        "dos factors"
       ]
     },
     "sign in": {
@@ -79,11 +83,9 @@
     },
     "post": {
       "use": [
-        "mensache"
-      ],
-      "avoid": [
         "publicación"
-      ]
+      ],
+      "avoid": []
     },
     "reply": {
       "use": [
@@ -150,7 +152,7 @@
     },
     "notification": {
       "use": [
-        "aviso"
+        "notificación"
       ],
       "avoid": []
     },

@@ -21,10 +21,11 @@
     },
     "secret": {
       "use": [
-        "salavõti"
+        "saladus"
       ],
       "avoid": [
-        "salafraas"
+        "salafraas",
+        "pääsuvõti"
       ]
     },
     "passkey": {
@@ -92,9 +93,12 @@
     },
     "board": {
       "use": [
-        "rubriik"
+        "alafoorum"
       ],
-      "avoid": []
+      "avoid": [
+        "tahvel",
+        "tahvl"
+      ]
     },
     "admin": {
       "use": [
@@ -120,7 +124,7 @@
     "report": {
       "use": [
         "kaebus",
-        "teata"
+        "kaeba"
       ],
       "avoid": [
         "aruanne"
@@ -130,9 +134,7 @@
       "use": [
         "blokeerima"
       ],
-      "avoid": [
-        "bänn"
-      ]
+      "avoid": []
     },
     "mute": {
       "use": [

@@ -21,10 +21,11 @@
     },
     "secret": {
       "use": [
-        "salainen avain"
+        "salaisuus"
       ],
       "avoid": [
-        "tunnuslause"
+        "tunnuslause",
+        "pääsyavain"
       ]
     },
     "passkey": {
@@ -77,11 +78,10 @@
     },
     "post": {
       "use": [
+        "viesti",
         "postaus"
       ],
-      "avoid": [
-        "posti"
-      ]
+      "avoid": []
     },
     "reply": {
       "use": [
@@ -91,9 +91,13 @@
     },
     "board": {
       "use": [
-        "alue"
+        "alue",
+        "palsta"
       ],
-      "avoid": []
+      "avoid": [
+        "lauta",
+        "laudan"
+      ]
     },
     "admin": {
       "use": [
@@ -113,23 +117,23 @@
         "porttikielto"
       ],
       "avoid": [
-        "esto"
+        "estett"
       ]
     },
     "report": {
       "use": [
-        "ilmianto",
-        "ilmianna"
+        "ilmoitus",
+        "ilmoita",
+        "ilmianto"
       ],
       "avoid": []
     },
     "block": {
       "use": [
-        "estää"
+        "estää",
+        "esto"
       ],
-      "avoid": [
-        "porttikiel"
-      ]
+      "avoid": []
     },
     "mute": {
       "use": [

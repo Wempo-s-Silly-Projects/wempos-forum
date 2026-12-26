@@ -49,7 +49,7 @@
     },
     "two-factor": {
       "use": [
-        "totrins"
+        "tofaktor"
       ],
       "avoid": []
     },

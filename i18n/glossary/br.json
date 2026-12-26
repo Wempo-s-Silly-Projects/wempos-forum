@@ -21,18 +21,20 @@
     },
     "secret": {
       "use": [
-        "alc'hwez kuzh"
+        "sekred"
       ],
       "avoid": [
-        "ger-tremen"
+        "frazenn-dremen",
+        "alc'hwez tremen"
       ]
     },
     "passkey": {
       "use": [
-        "passkey"
+        "alc'hwez tremen",
+        "alc'hwezioù tremen"
       ],
       "avoid": [
-        "ger-tremen"
+        "frazenn-dremen"
       ]
     },
     "recovery code": {
@@ -40,12 +42,13 @@
         "kod adtapout"
       ],
       "avoid": [
-        "kod gwarez"
+        "kod sikour"
       ]
     },
     "backup code": {
       "use": [
-        "kod gwarez"
+        "kod sikour",
+        "kodoù sikour"
       ],
       "avoid": [
         "kod adtapout"
@@ -53,11 +56,10 @@
     },
     "two-factor": {
       "use": [
+        "daou gam",
         "daou faktor"
       ],
-      "avoid": [
-        "div bazenn"
-      ]
+      "avoid": []
     },
     "sign in": {
       "use": [
@@ -97,7 +99,8 @@
     },
     "admin": {
       "use": [
-        "merour"
+        "merour",
+        "merourien"
       ],
       "avoid": []
     },
@@ -109,10 +112,13 @@
     },
     "ban": {
       "use": [
-        "forbannañ",
-        "forbann"
+        "berzañ",
+        "berzadenn",
+        "berzet"
       ],
-      "avoid": []
+      "avoid": [
+        "forbann"
+      ]
     },
     "report": {
       "use": [
@@ -135,13 +141,13 @@
     },
     "profile": {
       "use": [
-        "aelad"
+        "profil"
       ],
       "avoid": []
     },
     "draft": {
       "use": [
-        "brouilhed"
+        "brudlevr"
       ],
       "avoid": []
     },

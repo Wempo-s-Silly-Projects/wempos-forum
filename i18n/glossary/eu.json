@@ -1,0 +1,202 @@
+{
+  "address": "informal-neutral 'zu' everywhere (imperatives like idatzi, saiatu berriro; never hika, never berori)",
+  "voice": "warm, everyday batua like a regular on a small forum; short sentences, plain words, lowercase where it reads naturally, no administrative Basque; security and consent text stays exact",
+  "confidence": "medium",
+  "terms": {
+    "password": {
+      "use": [
+        "pasahitza"
+      ],
+      "avoid": [
+        "pasaesaldi"
+      ]
+    },
+    "passphrase": {
+      "use": [
+        "pasaesaldia"
+      ],
+      "avoid": [
+        "pasahitz"
+      ]
+    },
+    "secret": {
+      "use": [
+        "sekretua"
+      ],
+      "avoid": [
+        "pasaesaldi",
+        "sarbide-gako"
+      ]
+    },
+    "passkey": {
+      "use": [
+        "sarbide-gakoa"
+      ],
+      "avoid": [
+        "pasahitz-gako",
+        "sekretu"
+      ]
+    },
+    "recovery code": {
+      "use": [
+        "berreskuratze-kodea"
+      ],
+      "avoid": [
+        "babeskopia"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "babeskopia-kodea"
+      ],
+      "avoid": [
+        "berreskuratze"
+      ]
+    },
+    "two-factor": {
+      "use": [
+        "bi urratseko egiaztapena"
+      ],
+      "avoid": []
+    },
+    "sign in": {
+      "use": [
+        "hasi saioa"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "amaitu saioa"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "kontua"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "bidalketa",
+        "argitalpena"
+      ],
+      "avoid": []
+    },
+    "reply": {
+      "use": [
+        "erantzuna"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "taula",
+        "atala"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "administratzailea",
+        "admin"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "jabea"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "debekua",
+        "debekatu"
+      ],
+      "avoid": [
+        "blokeatuta zaude"
+      ]
+    },
+    "report": {
+      "use": [
+        "salaketa",
+        "salatu"
+      ],
+      "avoid": [
+        "txosten"
+      ]
+    },
+    "block": {
+      "use": [
+        "blokeatu"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "isilarazi"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "profila"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "zirriborroa"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "jakinarazpena"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "gordetakoak",
+        "laster-marka"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "foroa"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "kidea"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "gonbidatua",
+        "bisitaria"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "esteka"
+      ],
+      "avoid": [
+        "lotura"
+      ]
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}

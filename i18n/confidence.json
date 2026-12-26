@@ -1,0 +1,10 @@
+{
+  "aa": {
+    "level": "cant-verify",
+    "reason": "Nobody on this project can write or check Afar. Text that had gone out of date is shown in English instead of a guess."
+  },
+  "cr": {
+    "level": "cant-verify",
+    "reason": "Nobody on this project can write or check Cree. Text that had gone out of date is shown in English instead of a guess."
+  }
+}

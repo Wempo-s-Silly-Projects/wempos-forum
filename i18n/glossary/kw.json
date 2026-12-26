@@ -21,23 +21,25 @@
     },
     "secret": {
       "use": [
-        "alhwedh kevrinek"
+        "kevrin"
       ],
       "avoid": [
-        "ger-tremena"
+        "lavar-tremena",
+        "alhwedh-tremena"
       ]
     },
     "passkey": {
       "use": [
-        "passkey"
+        "alhwedh-tremena",
+        "alhwedhow-tremena"
       ],
       "avoid": [
-        "ger-tremena"
+        "lavar-tremena"
       ]
     },
     "recovery code": {
       "use": [
-        "kod dascafos"
+        "kod daskavos"
       ],
       "avoid": [
         "kod gwith"
@@ -45,10 +47,11 @@
     },
     "backup code": {
       "use": [
-        "kod gwith"
+        "kod gwith",
+        "kodow gwith"
       ],
       "avoid": [
-        "kod dascafos"
+        "kod daskavos"
       ]
     },
     "two-factor": {
@@ -98,7 +101,8 @@
     },
     "admin": {
       "use": [
-        "menyster"
+        "menystrer",
+        "menystroryon"
       ],
       "avoid": []
     },
@@ -140,7 +144,7 @@
     },
     "draft": {
       "use": [
-        "kynskrif"
+        "draght"
       ],
       "avoid": []
     },

@@ -1,0 +1,195 @@
+{
+  "address": "informal 'juma' (imperative -m, possessive -ma)",
+  "voice": "short plain sentences, mostly lowercase, 'jaja', 'atatay', 'yuspajara' for warmth; common Spanish loans (link, chat, cuenta, perfil, borrador). Legal, consent, link-safety and account-deletion text stays in English until a fluent speaker writes it",
+  "confidence": "low",
+  "terms": {
+    "password": {
+      "use": [
+        "imantat aru"
+      ],
+      "avoid": [
+        "imat chimpu"
+      ]
+    },
+    "passphrase": {
+      "use": [
+        "jach'a imantat aru"
+      ],
+      "avoid": [
+        "imantat chimpu"
+      ]
+    },
+    "secret": {
+      "use": [
+        "imantat chimpu"
+      ],
+      "avoid": [
+        "imat chimpu"
+      ]
+    },
+    "passkey": {
+      "use": [
+        "mantañ llave"
+      ],
+      "avoid": [
+        "imantat aru"
+      ]
+    },
+    "recovery code": {
+      "use": [
+        "kutt'ayañ chimpu"
+      ],
+      "avoid": [
+        "imat chimpu",
+        "imantat chimpu"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "imat chimpu"
+      ],
+      "avoid": [
+        "imantat chimpu"
+      ]
+    },
+    "two-factor": {
+      "use": [
+        "pä thakin mantaña"
+      ],
+      "avoid": []
+    },
+    "sign in": {
+      "use": [
+        "mantaña"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "mistuña"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "cuenta"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "qillqata"
+      ],
+      "avoid": []
+    },
+    "reply": {
+      "use": [
+        "jaysawi",
+        "jaysaña"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "tabla",
+        "t'aqa"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "admin"
+      ],
+      "avoid": [
+        "apnaqirinak"
+      ]
+    },
+    "owner": {
+      "use": [
+        "uywiri"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "jark'aña",
+        "jark'awi"
+      ],
+      "avoid": []
+    },
+    "report": {
+      "use": [
+        "qhanancht'aña",
+        "qhanancht'awi"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "sayt'ayaña"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "amukt'ayaña"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "perfil"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "borrador"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "yatiyawi"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "imata qillqata"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "foro"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "jaqi",
+        "miembro"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "jutiri"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "link"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}

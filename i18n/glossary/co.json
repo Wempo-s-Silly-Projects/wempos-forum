@@ -5,10 +5,11 @@
   "terms": {
     "password": {
       "use": [
-        "parolla d'accessu"
+        "parolla d'ordine"
       ],
       "avoid": [
-        "password"
+        "password",
+        "parolla d'accessu"
       ]
     },
     "passphrase": {
@@ -21,15 +22,16 @@
     },
     "secret": {
       "use": [
-        "chjave secreta"
+        "sicretu"
       ],
       "avoid": [
-        "password"
+        "password",
+        "chjave d'accessu"
       ]
     },
     "passkey": {
       "use": [
-        "passkey"
+        "chjave d'accessu"
       ],
       "avoid": [
         "password"
@@ -53,7 +55,7 @@
     },
     "two-factor": {
       "use": [
-        "dui fattori"
+        "doppia autenticazione"
       ],
       "avoid": [
         "due fattori"
@@ -76,9 +78,7 @@
       "use": [
         "contu"
       ],
-      "avoid": [
-        "account"
-      ]
+      "avoid": []
     },
     "post": {
       "use": [
@@ -97,7 +97,7 @@
     },
     "board": {
       "use": [
-        "tavula"
+        "sezzione"
       ],
       "avoid": []
     },
@@ -117,8 +117,8 @@
     },
     "ban": {
       "use": [
-        "scaccià",
-        "bandu"
+        "bandu",
+        "bandatu"
       ],
       "avoid": []
     },
@@ -151,7 +151,7 @@
     },
     "draft": {
       "use": [
-        "bruttacopia"
+        "bozza"
       ],
       "avoid": []
     },

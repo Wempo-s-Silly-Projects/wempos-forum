@@ -27,10 +27,11 @@
     },
     "passkey": {
       "use": [
-        "nyckel för inloggning",
-        "passkey"
+        "lösennyckel"
       ],
-      "avoid": []
+      "avoid": [
+        "hemlig nyckel"
+      ]
     },
     "recovery code": {
       "use": [
@@ -50,7 +51,7 @@
     },
     "two-factor": {
       "use": [
-        "tvåfaktors"
+        "tvåfaktor"
       ],
       "avoid": []
     },
