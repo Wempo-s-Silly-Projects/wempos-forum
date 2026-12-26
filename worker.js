@@ -25,7 +25,6 @@
 // /mnt/project-files/multiverse-ledger.md); beta's worker.ts is the
 // behaviour reference.
 
-/* global Response, URL, console */
 import { anubisCheck, anubisProxy } from "./api/core/anubis.js";
 import { HttpError, dispatch, errorReply, json, negotiateApiError, secureResponse, unconditional } from "./api/core/http.js";
 import { agentFromRequest, isSignedIn } from "./api/core/agent-auth.js";
