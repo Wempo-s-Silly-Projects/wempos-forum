@@ -187,19 +187,22 @@ export async function handlePostTimerRoutes(request: Request, env: Env, url: URL
 const SETTER_ALLOWED = `EXISTS (SELECT 1 FROM users u WHERE u.id = ? AND u.role IN ('${ROLE_OWNER_DB}', '${ROLE_ADMIN_DB}') ` +
   `AND NOT ${ACTIVE_BAN_SQL("u.id")})`;
 
-function fireStatement(env: Env, postId: number, kind: TimerKind, timer: StoredTimer, now: number): ForumStatement {
+// The timer still stands as it was read: not cancelled or moved since.
+const TIMER_UNCHANGED = "EXISTS (SELECT 1 FROM site_settings WHERE key = ? AND value = ?)";
+
+function fireStatement(env: Env, row: TimerRow, postId: number, kind: TimerKind, timer: StoredTimer, now: number): ForumStatement {
   if (kind === "close") {
     return forumDb(env).prepare(
       "INSERT INTO thread_locks (post_id, locked_by, reason, locked_at) SELECT ?, ?, ?, ? " +
-      `WHERE ${ROOT_EXISTS} AND ${SETTER_ALLOWED} ON CONFLICT(post_id) DO NOTHING`,
-    ).bind(postId, timer.setBy, SCHEDULED_CLOSE_REASON, now, postId, timer.setBy);
+      `WHERE ${ROOT_EXISTS} AND ${SETTER_ALLOWED} AND ${TIMER_UNCHANGED} ON CONFLICT(post_id) DO NOTHING`,
+    ).bind(postId, timer.setBy, SCHEDULED_CLOSE_REASON, now, postId, timer.setBy, row.key, row.value);
   }
   // A lock a close timer made can always be lifted by an open timer (so
   // "close in 1 hour, reopen tomorrow" works); a manual lock placed after
   // this timer was set wins.
   return forumDb(env).prepare(
-    `DELETE FROM thread_locks WHERE post_id = ? AND (locked_at <= ? OR reason = ?) AND ${SETTER_ALLOWED}`,
-  ).bind(postId, timer.setAt, SCHEDULED_CLOSE_REASON, timer.setBy);
+    `DELETE FROM thread_locks WHERE post_id = ? AND (locked_at <= ? OR reason = ?) AND ${SETTER_ALLOWED} AND ${TIMER_UNCHANGED}`,
+  ).bind(postId, timer.setAt, SCHEDULED_CLOSE_REASON, timer.setBy, row.key, row.value);
 }
 
 // runDuePostTimers(env, now) -> { fired, skipped }: one bounded batch of due
@@ -210,15 +213,18 @@ export async function runDuePostTimers(env: Env, now: number = nowSeconds()): Pr
   const { results = [] } = await forumDb(env).prepare(
     "SELECT key, value FROM site_settings WHERE substr(key, 1, ?) = ? " +
     "AND CASE WHEN json_valid(value) THEN CAST(json_extract(value, '$.at') AS INTEGER) END <= ? " +
-    "ORDER BY key LIMIT ?",
+    "ORDER BY CAST(json_extract(value, '$.at') AS INTEGER), key LIMIT ?",
   ).bind(POST_TIMER_PREFIX.length, POST_TIMER_PREFIX, now, TIMER_BATCH).all<TimerRow>();
   if (!results.length) return outcome;
   // One batch() for all of them: it counts as a single query against the free
   // plan's 50 per run, and a timer fires and goes in the same transaction.
+  // They come in the order they were set for, so the later of a close and an
+  // open on the same post wins.
   const fires = results.flatMap((row) => {
     const match = /^topic_timer\.([1-9][0-9]{0,14})\.(close|open)$/.exec(row.key);
     const timer = decodeTimer(row.value);
-    return match && timer && isKind(match[2]) ? [fireStatement(env, Number(match[1]), match[2], timer, now)] : [];
+    return match && timer && isKind(match[2])
+      ? [fireStatement(env, row, Number(match[1]), match[2], timer, now)] : [];
   });
   // Only the exact rows we read go: a timer replaced meanwhile stays.
   const clears = results.map((row) => forumDb(env).prepare("DELETE FROM site_settings WHERE key = ? AND value = ?").bind(row.key, row.value));

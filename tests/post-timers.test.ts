@@ -204,6 +204,37 @@ test("cron: a full batch of timers costs a handful of queries, not a few each", 
   assert.ok(queries() > 0 && queries() <= 5, `used ${queries()} queries`);
 });
 
+test("cron: an open and a close due together fire in the order they were set for", async () => {
+  const { env, admin, post } = await setup();
+  dueTimer(env, post, "open", admin.id, { at: now() - 60 });
+  dueTimer(env, post, "close", admin.id, { at: now() - 5 });
+  await runDuePostTimers(env);
+  assert.equal(lockOf(env, post)?.reason, SCHEDULED_CLOSE_REASON, "the later close wins");
+  dueTimer(env, post, "close", admin.id, { at: now() - 60 });
+  dueTimer(env, post, "open", admin.id, { at: now() - 5 });
+  await runDuePostTimers(env);
+  assert.equal(lockOf(env, post), null, "the later open wins");
+});
+
+test("cron: a timer cancelled or moved after the run read it doesn't fire", async () => {
+  const { env, admin, post } = await setup();
+  dueTimer(env, post, "close", admin.id);
+  // Moves the timer an hour out at the last moment: right before the batch runs.
+  const db = new Proxy(env.FORUM_DB, {
+    get(target, key) {
+      const value: unknown = Reflect.get(target, key, target);
+      if (typeof value !== "function") return value;
+      return (...args: unknown[]): unknown => {
+        if (key === "batch") dueTimer(env, post, "close", admin.id, { at: now() + 3600 });
+        return Reflect.apply(value, target, args);
+      };
+    },
+  });
+  assert.deepEqual(await runDuePostTimers({ ...env, FORUM_DB: db }), { fired: 0, skipped: 1 });
+  assert.equal(lockOf(env, post), null);
+  assert.equal(timerRows(env).length, 1, "the moved timer is still there");
+});
+
 test("cron: only the row it read is removed, so a timer replaced mid-run stays", async () => {
   const { env, admin, post } = await setup();
   dueTimer(env, post, "close", admin.id);

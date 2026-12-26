@@ -109,11 +109,16 @@ async function runSpecs(specs: readonly string[], env: ForumEnv, limitMs: number
     // Every phase runs even after a failure, so one run shows all of them.
     let code = await runPhase(asShipped, CONCURRENCY, { ...env, E2E_COVERAGE_DIR: coverageDir }, deadline);
     if (extras.length + solo.length > 0) {
-      asPeople("switchExtras(true)", env);
-      code = await runPhase(extras, CONCURRENCY, { ...env, E2E_COVERAGE_DIR: coverageDir }, deadline) || code;
-      code = await runPhase(solo, 1, { ...env, E2E_COVERAGE_DIR: coverageDir }, deadline) || code;
-      if (usedForum) asPeople("switchExtras(false)", env);
+      try {
+        asPeople("switchExtras(true)", env);
+        code = await runPhase(extras, CONCURRENCY, { ...env, E2E_COVERAGE_DIR: coverageDir }, deadline) || code;
+        code = await runPhase(solo, 1, { ...env, E2E_COVERAGE_DIR: coverageDir }, deadline) || code;
+      } finally {
+        // A kept forum goes back to how it ships, also when a switch failed.
+        if (usedForum) asPeople("switchExtras(false)", env);
+      }
     }
+    // Written once, while the forum's people were set up; no run adds to it.
     const worldTouched = join(env.E2E_STATE_DIR ?? "", "touched");
     const coverage = readCoverage([coverageDir, worldTouched].filter((dir) => existsSync(dir)));
     for (const { kind, touched, total } of coverage.tallies) process.stdout.write(`touched ${kind}: ${touched} of ${total}\n`);
