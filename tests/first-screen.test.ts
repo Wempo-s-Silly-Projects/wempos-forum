@@ -323,7 +323,7 @@ test("first screen: every board paints its own name and only its visible posts",
   for (const { slug } of BOARDS) {
     const body = main((await page(w, "/c/" + slug)).html);
     const key = slug.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase());
-    assert.ok(body.includes(`<h2>${(table[`boards.${key}Label`] ?? "?").replace("&", "&amp;")}</h2>`), slug);
+    assert.ok(body.includes(`<h2>${(table[`boards.${key}Label`] ?? "?").replaceAll("&", "&amp;")}</h2>`), slug);
     assert.match(body, new RegExp(`href="/c/${slug}" data-app-link aria-selected="true"`));
     assert.equal(body.includes("VISIBLEOKTXT"), slug === "general", slug);
     assert.doesNotMatch(body, /HIDDENROOTTXT|BANNEDTXT/);

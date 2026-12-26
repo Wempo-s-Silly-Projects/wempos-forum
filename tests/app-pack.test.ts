@@ -23,7 +23,11 @@
 // exactly once, the same code line for line, with everything a page starts with in the first.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { tokenizer } from "acorn";
 import { BOOT_PACK_URL, REST_PACK_URL, blankComments, buildPacks, packBytes } from "../scripts/app-pack.ts";
@@ -81,4 +85,24 @@ test("every deploy, preview and local run makes them; git and the file list leav
   assert.ok(!buildManifest().build.some((path) => path.endsWith(".bin")));
   const worker = read("public/sw.js");
   assert.ok(worker.includes(`"${BOOT_PACK_URL}"`) && worker.includes(`"${REST_PACK_URL}"`));
+});
+
+// A deploy builds from a fresh checkout, which has no local copies of the
+// jsDelivr libraries (public/js/vendor/ is git-ignored). 2026-12-26: beta's
+// build failed on exactly that while every test here passed.
+test("a fresh checkout, with only the files git tracks, makes the same archives", () => {
+  const root = fileURLToPath(new URL("../", import.meta.url));
+  const copy = mkdtempSync(join(tmpdir(), "app-pack-"));
+  try {
+    const tracked = execFileSync("git", ["ls-files", "-z", "public", "src", "scripts", "package.json", "wrangler.toml"], { cwd: root, encoding: "utf8" })
+      .split("\0").filter((path) => path && existsSync(join(root, path)));
+    for (const path of tracked) cpSync(join(root, path), join(copy, path));
+    symlinkSync(join(root, "node_modules"), join(copy, "node_modules"));
+    assert.ok(!existsSync(join(copy, "public/js/vendor/nanoevents.js")));
+    execFileSync(process.execPath, ["scripts/app-pack.ts"], { cwd: copy, stdio: "pipe" });
+    const made = JSON.parse(gunzipSync(readFileSync(join(copy, "public", BOOT_PACK_URL))).toString("utf8")) as { files: Record<string, string> };
+    assert.deepEqual(Object.keys(made.files).sort(), Object.keys(boot.files).sort());
+  } finally {
+    rmSync(copy, { recursive: true, force: true });
+  }
 });
