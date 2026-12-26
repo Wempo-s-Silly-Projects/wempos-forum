@@ -85,7 +85,8 @@ function deployCopy(cloud: Cloud, databaseId = EMPTY_ID): Outcome {
     chmodSync(join(copy, "bin/pnpm"), 0o755);
     const run = spawnSync(process.execPath, [join(copy, "scripts/community-deploy.ts")], {
       encoding: "utf8",
-      env: { PATH: join(copy, "bin") + delimiter + (process.env.PATH ?? ""), STAND_IN_DIR: base, FORUM_UPDATES: "off", HOME: base },
+      // Only these, so a real Cloudflare token in the environment can't get in.
+      env: { PATH: join(copy, "bin") + delimiter + (process.env.PATH ?? ""), STAND_IN_DIR: base, FORUM_UPDATES: "off", HOME: base } as unknown as NodeJS.ProcessEnv,
     });
     const log = join(base, "calls.jsonl");
     const calls = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line) as Call) : [];
