@@ -28,6 +28,8 @@ import { addText, createForm, createInput, createSelect } from "../forms.ts";
 import { api, fieldOf, setCsrfToken } from "../api.ts";
 import { createPanel, element, mainContent, setMessage } from "../dom.ts";
 import { state } from "../state.ts";
+import { renderBannedScreen } from "../banned.ts";
+import { focusPageHeading } from "../focus-utils.ts";
 import { LOCALES, t } from "../i18n.ts";
 import { FORUM_SIGN_IN_PATH, SSO_TOTP_CHALLENGE_KEY, markSsoStarted, wempoAccountsOrigin, wempoAccountsSignInUrl } from "../sso.ts";
 import { passkeySignInButton } from "../passkeys.ts";
@@ -48,6 +50,7 @@ interface SignInContext {
 interface SetupContext {
   setupRequired?: boolean;
   setupConfigured?: boolean;
+  selfHosted?: boolean;
 }
 
 // The home route's guest rung: a short door panel that sends people to the
@@ -299,10 +302,25 @@ function finishSignIn(result: unknown): void {
 }
 
 async function submitSignIn(form: HTMLFormElement, text: FieldText): Promise<void> {
-  const result = await api("/api/auth/login", {
-    method: "POST",
-    body: { username: text("username"), password: text("password") },
-  });
+  const username = text("username");
+  const password = text("password");
+  let result;
+  try {
+    result = await api("/api/auth/login", { method: "POST", body: { username, password } });
+  } catch (error) {
+    // The right password on a banned account: show why, until when, and the
+    // appeal form. This is the only way in to it for a password sign-in.
+    if (fieldOf(error, "banned") !== true) throw error;
+    const main = mainContent();
+    main.replaceChildren();
+    renderBannedScreen(main, {
+      reason: fieldOf(error, "reason"), expiresAt: fieldOf(error, "expiresAt"), caseId: fieldOf(error, "caseId"),
+      username, password,
+    });
+    setMessage();
+    focusPageHeading(main);
+    return;
+  }
   const challenge = fieldOf(result, "challenge");
   if (fieldOf(result, "totpRequired") && typeof challenge === "string") {
     pendingChallenge = challenge;
@@ -368,7 +386,8 @@ async function submitSignUp(form: HTMLFormElement, text: FieldText): Promise<voi
   finishSignIn(result);
 }
 
-function setupForm(): HTMLElement {
+// A copy on its own server gets its key from forumctl, not from Cloudflare.
+function setupForm(selfHosted = false): HTMLElement {
   const panel = createPanel(t("auth.setupTitle"), t("auth.setupIntro"));
   panel.append(createForm(document, "setup", [
     createInput(document, {
@@ -389,7 +408,7 @@ function setupForm(): HTMLElement {
     createInput(document, {
       id: "setup-key", name: "setupKey", label: t("auth.setupSecret"), type: "password",
       autoComplete: "off", required: true, minLength: 32, maxLength: 4096,
-      description: t("auth.setupSecretHelp"),
+      description: t(selfHosted ? "auth.setupSecretHelpServer" : "auth.setupSecretHelp"),
     }),
   ], t("auth.createOwner")));
   // Batch F: client-only strength meter on the new password; it never
@@ -399,18 +418,23 @@ function setupForm(): HTMLElement {
   return panel;
 }
 
-function renderSetupLocked(): void {
+function renderSetupLocked(selfHosted = false): void {
   const panel = createPanel(
     t("auth.lockedTitle"),
-    t("auth.lockedBody"),
+    t(selfHosted ? "auth.lockedBodyServer" : "auth.lockedBody"),
   );
   mainContent().append(panel);
 }
 
-function renderHomeAccess(session: { user?: unknown }, setupRequired: boolean, setupConfigured: boolean): void {
-  if (setupRequired) {
-    if (setupConfigured) mainContent().append(setupForm());
-    else renderSetupLocked();
+// The first-run form, or what is missing before it can open.
+function renderFirstRun({ setupConfigured, selfHosted }: SetupContext): void {
+  if (setupConfigured) mainContent().append(setupForm(selfHosted));
+  else renderSetupLocked(selfHosted);
+}
+
+function renderHomeAccess(session: { user?: unknown }, setup: SetupContext): void {
+  if (setup.setupRequired) {
+    renderFirstRun(setup);
     return;
   }
   if (!session.user) doorPanel();
@@ -418,8 +442,7 @@ function renderHomeAccess(session: { user?: unknown }, setupRequired: boolean, s
 
 function renderSetupRoute(context: SetupContext): void {
   if (context.setupRequired) {
-    if (context.setupConfigured) mainContent().append(setupForm());
-    else renderSetupLocked();
+    renderFirstRun(context);
     return;
   }
   addText(document, mainContent(), "p", t("auth.setupDone"), "empty-state");

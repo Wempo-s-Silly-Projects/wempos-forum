@@ -30,7 +30,7 @@
 // https://developers.cloudflare.com/workers/versions-and-deployments/deployment-management/
 import { setTimeout as delay } from "node:timers/promises";
 import { createApi, type Api, type FetchLike, type Sleep, type TokenGetter } from "./cloudflare/api.ts";
-import { migrationBlock, readWorkerConfig } from "./cloudflare/config.ts";
+import { migrationBlock, readWorkerConfig, slotBlock, UNKNOWN_MIGRATION } from "./cloudflare/config.ts";
 import { createDeployment, readDeployment } from "./cloudflare/deploy.ts";
 import { examine } from "./cloudflare/doctor.ts";
 import { readErrorRate } from "./cloudflare/error-rate.ts";
@@ -132,7 +132,17 @@ async function applyTriggers(ctx: Context): Promise<void> {
 async function blockedBy(ctx: Context): Promise<string | null> {
   const config = await readWorkerConfig(ctx.options.root, ctx.options.worker, ctx.options.env);
   const scripts = await ctx.api.repeat("GET", `${ctx.account}/workers/scripts`, "list Workers");
-  return migrationBlock(config, appliedMigrationTag(scripts, ctx.options.worker));
+  const { worker } = ctx.options;
+  const applied = appliedMigrationTag(scripts, worker);
+  const blocked = migrationBlock(config, applied);
+  if (!blocked || blocked.includes(UNKNOWN_MIGRATION)) return blocked;
+  try {
+    return await slotBlock(ctx.api, ctx.account, worker, config, applied) ?? blocked;
+  } catch (error) {
+    // Cloudflare refuses the deploy by itself then; nobody gets a broken site.
+    ctx.note(`couldn't count the account's Durable Objects: ${error instanceof Error ? error.message : "unknown error"}`);
+    return blocked;
+  }
 }
 
 async function errorRate(ctx: Context, versionId: string, since: Date): Promise<ErrorRate | null> {

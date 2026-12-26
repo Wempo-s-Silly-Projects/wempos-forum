@@ -29,6 +29,7 @@
 // revoking by hand, so the read-time unhide semantics for the member's posts
 // come for free. Appeal bodies run the word filter like every other stored
 // member-written text.
+import { BAN_SOURCES, reverseStatements } from "./core/statements.ts";
 import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertNotBanned, assertSameOrigin, requireStaff } from "./core/auth.ts";
 import { overturnCase } from "./cases.ts";
@@ -49,7 +50,7 @@ import { filterWords } from "./filterstore.ts";
 // shared builder in notifications.mjs (migration 0036 made the targets
 // nullable; the local NULL-binding copy here 500'd every decision batch on
 // the old NOT NULL target column, which was the reported "appeals no worky").
-import { notifyStatement } from "./notifications.ts";
+import { notifyStatement, notifyStatementIf } from "./notifications.ts";
 import { wroteRow } from "./core/write-result.ts";
 
 export const MAX_APPEAL_BODY_CHARS = 1000;
@@ -65,17 +66,18 @@ async function decideAppeal(
   if (appeal.kind === "case" && appeal.case_id !== null && appeal.case_id !== undefined) {
     return decideCaseAppeal(db, appeal, decision, moderatorId, env, request, now);
   }
+  // Everything here only happens while the appeal still waits, and settling it
+  // comes last. A second decision used to answer 409 and still lift the ban.
+  const waiting = { sql: "EXISTS (SELECT 1 FROM appeals WHERE id = ? AND status = 'pending')", binds: [Number(appeal.id)] };
+  const settle = (status: "approved" | "denied") => db.prepare(
+    "UPDATE appeals SET status = ?, decided_at = ?, decided_by = ? WHERE id = ? AND status = 'pending'",
+  ).bind(status, now, moderatorId, appeal.id);
   if (decision === "deny") {
     const results = await db.batch([
-      db.prepare(
-        "UPDATE appeals SET status = 'denied', decided_at = ?, decided_by = ? " +
-          "WHERE id = ? AND status = 'pending'",
-      ).bind(now, moderatorId, appeal.id),
-      notifyStatement(db, Number(appeal.user_id), "Your appeal was reviewed and denied."),
+      notifyStatementIf(db, Number(appeal.user_id), "Your appeal was reviewed and denied.", waiting),
+      settle("denied"),
     ]);
-    if (!wroteRow(results[0])) {
-      throw new HttpError(409, "that appeal was already decided.");
-    }
+    if (!wroteRow(results.at(-1))) throw new HttpError(409, "that appeal was already decided.");
     return json({ denied: true, id: appeal.id });
   }
 
@@ -84,19 +86,15 @@ async function decideAppeal(
   // and clears the ban's IP rows, like a hand unban (v3.1).
   const results = await db.batch([
     db.prepare(
-      "UPDATE appeals SET status = 'approved', decided_at = ?, decided_by = ? " +
-        "WHERE id = ? AND status = 'pending'",
-    ).bind(now, moderatorId, appeal.id),
-    db.prepare(
-      "UPDATE bans SET revoked_at = ?, revoked_by = ? WHERE id = ? AND revoked_at IS NULL",
-    ).bind(now, moderatorId, Number(appeal.ban_id)),
-    db.prepare("DELETE FROM banned_ips WHERE ban_id = ?").bind(Number(appeal.ban_id)),
-    notifyStatement(db, Number(appeal.user_id),
-      "Your ban appeal was approved. You can sign in again."),
+      `UPDATE bans SET revoked_at = ?, revoked_by = ? WHERE id = ? AND revoked_at IS NULL AND ${waiting.sql}`,
+    ).bind(now, moderatorId, Number(appeal.ban_id), ...waiting.binds),
+    // Only runs when the ban right above was lifted.
+    reverseStatements(db, BAN_SOURCES, "account", Number(appeal.user_id), "appeal", now),
+    db.prepare(`DELETE FROM banned_ips WHERE ban_id = ? AND ${waiting.sql}`).bind(Number(appeal.ban_id), ...waiting.binds),
+    notifyStatementIf(db, Number(appeal.user_id), "Your ban appeal was approved. You can sign in again.", waiting),
+    settle("approved"),
   ]);
-  if (!wroteRow(results[0])) {
-    throw new HttpError(409, "that appeal was already decided.");
-  }
+  if (!wroteRow(results.at(-1))) throw new HttpError(409, "that appeal was already decided.");
   return json({ approved: true, id: appeal.id });
 }
 

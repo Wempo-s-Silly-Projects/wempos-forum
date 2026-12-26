@@ -22,7 +22,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.ts";
 import type { TestEnv } from "./helpers/d1.ts";
-import { call, forgeSession, seedUser } from "./helpers/seed.ts";
+import { call, forgeSession, seedUser, seedPost } from "./helpers/seed.ts";
 import type { ForgedSession, RequestOptions } from "./helpers/seed.ts";
 import { FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { API_KEYS_MODULE, API_KEYS_PATH, KEY_SCOPES, MAX_KEYS_PER_USER, MAX_KEY_NAME_CHARS, parseKeyName, parseKeyScopes } from "../api/api-keys.ts";
@@ -108,6 +108,17 @@ test("a key answers whoami and unread, and remembers when it was used", async ()
   assert.equal(typeof (await unread.json<{ unread: number }>()).unread, "number");
   const used = s.env.__sqlite.prepare("SELECT last_used_at FROM api_keys WHERE id = ?").get(made.id) as { last_used_at: number | null };
   assert.ok((used.last_used_at ?? 0) > 0);
+});
+
+test("an admin's key counts the same unread rows their bell does", async () => {
+  const s = await setup(true);
+  const made = await make(s);
+  s.env.__sqlite.prepare("UPDATE users SET role = 'moderator' WHERE id = ?").run(s.memberId); // the stored admin tier
+  const post = seedPost(s.env.__sqlite, { authorId: s.memberId, body: "hidden one" });
+  s.env.__sqlite.prepare("UPDATE posts SET visibility = 'hidden' WHERE id = ?").run(post);
+  s.env.__sqlite.prepare("INSERT INTO notifications (user_id, target_post_id, reply_id, created_at, label) VALUES (?, ?, ?, 1, 'x')").run(s.memberId, post, post);
+  assert.deepEqual(await (await bearer(s, "/api/key/unread", made.token)).json(), { unread: 1 });
+  assert.equal((await (await bearer(s, "/api/key/whoami", made.token)).json<{ role: string }>()).role, "admin");
 });
 
 test("a key only does what its scopes say", async () => {
