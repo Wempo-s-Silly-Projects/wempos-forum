@@ -21,6 +21,7 @@
 // The scheduled jobs (wrangler.toml [triggers]): one tick every minute, one
 // daily run at 03:17 UTC. Each job fails on its own, so one broken job never
 // stops the rest. Jobs come back here as their features land.
+import { sendDueReminders } from "./bookmark-reminders.js";
 import { recordMaintenanceHealth } from "./core/auto-maintenance.js";
 import { db } from "./core/db.js";
 import { sealLegacyTotpSecrets } from "./core/totp-secret-box.js";
@@ -65,6 +66,7 @@ const JOBS = Object.freeze([
   { name: "sealing old 2FA secrets", when: daily, run: sealLegacyTotpSecrets },
   { name: "health check", when: everyMinute, run: async (env, answerApi) => recordMaintenanceHealth(env, await forumWorks(env, answerApi)) },
   { name: "post timers", when: everyMinute, run: (env) => runDueTimers(env) },
+  { name: "bookmark reminders", when: everyMinute, run: (env) => sendDueReminders(env) },
   { name: "turso usage guard", when: everyQuarterHour, run: (env) => runTursoUsageGuard(env) },
 ]);
 

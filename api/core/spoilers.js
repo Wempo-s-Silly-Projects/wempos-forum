@@ -20,4 +20,14 @@
 
 // Server-side spoiler masking: the worker uses the browser's own markdown
 // core, so every output path hides exactly what the post page renders hidden.
+import { maskSpoilers, maskedExcerpt } from "../../public/js/shared/markdown-core.js";
+
 export { maskSpoilers, maskedExcerpt, SPOILER_MASK } from "../../public/js/shared/markdown-core.js";
+
+const TITLE_CHARS = 100;
+
+/** What a post is called where a title is needed: its first line with words on it. */
+export function postTitle({ id, body }) {
+  const line = maskSpoilers(body).split("\n").map((text) => text.trim()).find(Boolean);
+  return line ? maskedExcerpt(line, TITLE_CHARS) : `Post #${id}`;
+}

@@ -44,3 +44,16 @@ export function normalizeBodyText(value) {
 export const isRefusedChar = (code) =>
   code < 0x20 || (code >= 0x7f && code <= 0x9f) || code === 0x2028 || code === 0x2029 ||
   (code >= 0x202a && code <= 0x202e) || (code >= 0x2066 && code <= 0x2069);
+
+/**
+ * Ready-made composer text (canned replies, board templates): line breaks as
+ * LF, no control characters but tabs, no blank lines in front or space at the
+ * end. "" when nothing is left.
+ */
+export const cleanComposerText = (value) => String(value ?? "").replace(LINE_BREAKS, "\n").replace(/[^\P{Cc}\n\t]/gu, "")
+  .replace(/^\n+/, "").trimEnd();
+
+const MAX_REASON_CHARS = 500;
+
+/** Why a staff member did something, for the staff log. null when they didn't say. */
+export const staffReason = (value) => (typeof value === "string" ? value.normalize("NFC").trim().slice(0, MAX_REASON_CHARS) : "") || null;

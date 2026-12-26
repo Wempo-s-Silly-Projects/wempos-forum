@@ -33,7 +33,7 @@ import { updateSearchIndex } from "./search-index.js";
 import { screenPost } from "./screened-urls.js";
 import { applyWatchedWords } from "./watched-words.js";
 
-const MEMBER_MAX_CHARS = 4750;
+export const MEMBER_MAX_CHARS = 4750;
 
 /**
  * { body, hold, flagged }: the text to store, whether it waits for staff, and

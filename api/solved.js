@@ -41,7 +41,7 @@ import { publicChainSql } from "./core/visibility.js";
 import { startMemberWrite } from "./core/writers.js";
 import { fanOutStatements } from "./notifications.js";
 
-export const SOLVED_PREFIX = "solved.";
+const SOLVED_PREFIX = "solved.";
 const BOARD = "help";
 const MAX_POSTS = 50;
 
@@ -51,6 +51,10 @@ const markedPostSql = (alias) => `CAST(substr(${alias}.key, ${SOLVED_PREFIX.leng
 const answerCountsSql = (alias) =>
   `EXISTS (SELECT 1 FROM posts a WHERE a.id = ${inMark(alias, "answer")} AND a.author_id = ${inMark(alias, "author")} ` +
   `AND a.parent_id = ${markedPostSql(alias)} AND a.visibility = 'public')`;
+
+/** "This post has an answer that counts", over a posts alias. */
+export const solvedSql = (alias) =>
+  `EXISTS (SELECT 1 FROM site_settings s WHERE s.key = '${SOLVED_PREFIX}' || ${alias}.id AND ${answerCountsSql("s")})`;
 
 const canBeSolved = async (env, post) =>
   !isReply(post) && ((post.board || "general") === BOARD || (await getSetting(env, "allow_solved_on_all_topics")) === true);
@@ -83,8 +87,7 @@ async function readMany(env, list) {
   const ids = [...new Set(list.split(",").map((part) => sentPostId(part.trim(), "send post ids, separated by commas.")))];
   if (ids.length > MAX_POSTS) throw new HttpError(400, "that's too many posts at once.");
   const solved = await rows(db(env).prepare(
-    `SELECT p.id FROM json_each(?) j JOIN posts p ON p.id = j.value JOIN site_settings s ON s.key = '${SOLVED_PREFIX}' || p.id ` +
-      `WHERE ${answerCountsSql("s")} AND ${publicChainSql("p")} ORDER BY p.id`,
+    `SELECT p.id FROM json_each(?) j JOIN posts p ON p.id = j.value WHERE ${solvedSql("p")} AND ${publicChainSql("p")} ORDER BY p.id`,
   ).bind(JSON.stringify(ids)));
   return json({ solved: solved.map(({ id }) => Number(id)) });
 }
@@ -136,6 +139,12 @@ async function unmark(request, env, url) {
 export const forgetHiddenAnswer = (database, replyId) => database.prepare(
   `DELETE FROM site_settings AS s WHERE substr(s.key, 1, ${SOLVED_PREFIX.length}) = '${SOLVED_PREFIX}' AND ${inMark("s", "answer")} = ?1 ` +
     "AND EXISTS (SELECT 1 FROM posts WHERE id = ?1 AND visibility = 'hidden')",
+).bind(replyId);
+
+/** Batch this right after a reply moved to another post: it stops being the old one's answer. */
+export const forgetMovedAnswer = (database, replyId) => database.prepare(
+  `DELETE FROM site_settings AS s WHERE substr(s.key, 1, ${SOLVED_PREFIX.length}) = '${SOLVED_PREFIX}' AND ${inMark("s", "answer")} = ?1 ` +
+    `AND EXISTS (SELECT 1 FROM posts WHERE id = ?1 AND parent_id <> ${markedPostSql("s")})`,
 ).bind(replyId);
 
 const METHODS = Object.freeze({ GET: read, PUT: mark, DELETE: unmark });

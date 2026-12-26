@@ -19,33 +19,17 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // The boards, and the one check every board name goes through.
+import { BOARDS } from "../../public/js/shared/boards.js";
 import { HttpError } from "./errors.js";
 import { ACTIVE_BAN_SQL } from "./visibility.js";
+
+export { BOARDS };
 
 export const GENERAL_BOARD = "general";
 export const SUGGESTIONS_BOARD = "suggestions";
 
-// The English name and description the server writes into /c/<board> pages.
-// The browser has its own translations in public/locales.
-export const BOARDS = Object.freeze({
-  general: { label: "general chatter", blurb: "everyday chatter. talk about whatever's on your mind :3" },
-  suggestions: {
-    label: "ideas & suggestions",
-    blurb: "got an idea for the forum? drop it here! sorted by likes, and admins mark them resolved or declined.",
-  },
-  "game-dev": { label: "game dev stuff", blurb: "devlogs, works in progress and hangout builds. come see what everyone's cooking!" },
-  showcase: { label: "show & tell", blurb: "made something cool? show it off! games, art, sites, anything goes." },
-  help: { label: "help & bugs", blurb: "something broke or you're stuck? ask here and we'll figure it out!" },
-  updates: {
-    label: "forum news",
-    blurb: "what's new on the forum, straight from the admins. everyone can reply, only admins can post.",
-    staffOnly: true,
-  },
-  polls: { label: "polls", blurb: "vote on stuff and help decide what changes on the forum!", staffOnly: true },
-});
-
 // Own keys only, so a name like "constructor" is never a board.
-const boardNamed = (name) => (typeof name === "string" && Object.hasOwn(BOARDS, name) ? BOARDS[name] : null);
+export const boardNamed = (name) => (typeof name === "string" && Object.hasOwn(BOARDS, name) ? BOARDS[name] : null);
 
 /** Everyone reads and replies there, but only staff start posts. */
 export const isStaffOnlyBoard = (name) => boardNamed(name)?.staffOnly === true;

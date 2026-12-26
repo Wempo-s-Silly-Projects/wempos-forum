@@ -49,8 +49,8 @@ const NOTHING = Object.freeze({ sql: "", binds: [] });
 /** Joins { sql, binds } pieces, so the binds can't drift from their question marks. */
 const joined = (...parts) => ({ sql: parts.map(({ sql }) => sql).join(""), binds: parts.flatMap(({ binds }) => binds) });
 
-// Every post (not reply) this viewer may find in a list.
-function listedPosts(viewer) {
+/** Every post (not reply) this viewer may find in a list, over posts `p`. */
+export function listedPosts(viewer) {
   return {
     sql: `p.parent_id IS NULL AND p.visibility = 'public' AND ${banFilterSql("p")}` +
       `${unlistedFilterSql("p.id", viewer)}${viewerBlockFilterSql(viewer, "p.author_id")}`,

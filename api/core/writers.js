@@ -24,7 +24,8 @@
 import { assertNotBanned, requireStaff, requireUser } from "./auth.js";
 import { rateLimit } from "./http.js";
 
-const startWith = (signIn) => async (request, env, actorPrefix, scope = "write") => {
+/** Makes a start check out of one of auth.js's sign-in checks. */
+export const startWith = (signIn) => async (request, env, actorPrefix, scope = "write") => {
   const { user } = await signIn(request, env);
   await assertNotBanned(env, user.id);
   await rateLimit(request, env, scope, actorPrefix + user.id);

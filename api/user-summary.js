@@ -27,7 +27,7 @@ import { db } from "./core/db.js";
 import { HttpError, json, rateLimit } from "./core/http.js";
 import { unlistedFilterSql } from "./core/post-flags.js";
 import { memberNameFrom, readGatedMember, viewerOrGuest } from "./core/profile-gate.js";
-import { publicChainSql } from "./core/visibility.js";
+import { ACTIVE_BAN_SQL, publicChainSql } from "./core/visibility.js";
 
 const PREFIX = "/api/user-summary/";
 export const SUMMARY_TOP_LIMIT = 5;
@@ -39,9 +39,10 @@ export const rootIdSql = (alias) =>
 /** "Anyone could open this post and it isn't unlisted", over a posts alias. */
 export const publicFaceSql = (alias) => publicChainSql(alias) + unlistedFilterSql(rootIdSql(alias));
 
-/** How many other members liked a post, over a posts alias. */
+/** How many other members liked a post, over a posts alias. Like every like count, without banned members' likes. */
 export const likesOfSql = (alias) =>
-  `(SELECT COUNT(*) FROM reactions lr WHERE lr.post_id = ${alias}.id AND lr.value = 'like' AND lr.user_id <> ${alias}.author_id)`;
+  `(SELECT COUNT(*) FROM reactions lr WHERE lr.post_id = ${alias}.id AND lr.value = 'like' AND lr.user_id <> ${alias}.author_id ` +
+    `AND NOT ${ACTIVE_BAN_SQL("lr.user_id")})`;
 
 const FACE = publicFaceSql("p");
 
@@ -50,7 +51,7 @@ const countPostsSql = (parent) =>
 
 const countLikesSql = (whose) =>
   `(SELECT COUNT(*) FROM reactions r JOIN posts p ON p.id = r.post_id WHERE ${whose} = ?1 ` +
-    `AND r.value = 'like' AND r.user_id <> p.author_id AND ${FACE})`;
+    `AND r.value = 'like' AND r.user_id <> p.author_id AND NOT ${ACTIVE_BAN_SQL("r.user_id")} AND ${FACE})`;
 
 const STATS_SQL =
   `SELECT ${countPostsSql("NULL")} AS posts, ${countPostsSql("NOT NULL")} AS replies, ` +

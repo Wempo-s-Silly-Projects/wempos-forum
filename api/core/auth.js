@@ -263,8 +263,8 @@ async function requireRole(request, env, mutating, allowed, message) {
 }
 
 /** Admins and the owner. Writes (the default) also pass the CSRF check. */
-export const requireStaff = (request, env, mutating = true) =>
-  requireRole(request, env, mutating, ["owner", "admin"], "only admins can do that.");
+export const requireStaff = (request, env, mutating = true, refusal = "only admins can do that.") =>
+  requireRole(request, env, mutating, ["owner", "admin"], refusal);
 
 /** The owner only. */
 export const requireAdmin = (request, env, mutating = true) =>

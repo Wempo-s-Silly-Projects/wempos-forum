@@ -32,6 +32,9 @@ export function postIdFrom(text, missing = "post_not_found") {
   return postId;
 }
 
+/** A post id sent as a JSON number. */
+export const isPostId = (value) => Number.isSafeInteger(value) && value >= 1;
+
 /** A post id sent as a parameter or in the body. */
 export function sentPostId(value, message = "send the post's id.", status = 400) {
   const text = String(value ?? "");

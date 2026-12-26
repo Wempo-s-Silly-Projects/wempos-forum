@@ -88,6 +88,20 @@ import { handleFullSearchRoutes } from "./api/full-search.js";
 import { handleAttachmentRoutes } from "./api/attachments.js";
 import { handlePinOptionsRoutes } from "./api/pin-options.js";
 import { handlePostNoticeRoutes } from "./api/post-notices.js";
+import { handleSharedDraftRoutes } from "./api/shared-drafts.js";
+import { handleServerDraftRoutes } from "./api/server-drafts.js";
+import { handleCannedReplyRoutes } from "./api/canned-replies.js";
+import { handleBoardTemplateRoutes } from "./api/board-templates.js";
+import { handleComposerHintRoutes } from "./api/composer-hints.js";
+import { handleMoveBoardRoutes } from "./api/move-board.js";
+import { handleMoveReplyRoutes } from "./api/move-reply.js";
+import { handleTagRoutes } from "./api/tags.js";
+import { handleSuggestedPostRoutes } from "./api/suggested-posts.js";
+import { handlePostListRoutes } from "./api/post-lists.js";
+import { handlePublishedPageRoutes } from "./api/published-pages.js";
+import { handlePermalinkRoutes, permalinkRedirect } from "./api/permalinks.js";
+import { handleBookmarkFolderRoutes } from "./api/bookmark-folders.js";
+import { handleBookmarkReminderRoutes } from "./api/bookmark-reminders.js";
 import { LIVE_PATH, openLiveConnection, pokeAfterWrite } from "./api/live/live.js";
 import { runScheduledJobs } from "./api/scheduled.js";
 import { handleAvatarRoutes } from "./api/avatars.js";
@@ -115,6 +129,9 @@ const API_HANDLERS = [
   handleBannerRoutes, handleWhisperRoutes, handleUnlistRoutes,
   handlePostFeedRoutes, handlePostPageRoutes, handlePostMarkRoutes, handlePollRoutes, handleSavedPostRoutes,
   handleAttachmentRoutes, handlePinOptionsRoutes, handlePostNoticeRoutes, handleSearchRoutes, handleFullSearchRoutes,
+  handleSharedDraftRoutes, handleServerDraftRoutes, handleCannedReplyRoutes, handleBoardTemplateRoutes, handleComposerHintRoutes,
+  handleMoveBoardRoutes, handleMoveReplyRoutes, handleTagRoutes, handleSuggestedPostRoutes, handlePostListRoutes,
+  handlePublishedPageRoutes, handlePermalinkRoutes, handleBookmarkFolderRoutes, handleBookmarkReminderRoutes,
 ];
 
 const answerApi = dispatch(API_HANDLERS, () => {
@@ -133,7 +150,12 @@ async function routeApi(request, env, ctx) {
 async function serveStatic(request, env) {
   if (!env.ASSETS) return json({ error: "static assets are not configured." }, 503);
   try {
-    return secureResponse(await env.ASSETS.fetch(unconditional(request)));
+    const file = await env.ASSETS.fetch(unconditional(request));
+    // An address with no file of its own gets the app's page, or a 404.
+    const isFile = file.status !== 404 && !(file.headers.get("Content-Type") ?? "").toLowerCase().includes("text/html");
+    const moved = isFile ? null : await permalinkRedirect(request, env, new URL(request.url));
+    if (moved) await file.body?.cancel();
+    return secureResponse(moved ?? file);
   } catch (error) {
     console.error("static asset request failed:", error instanceof Error ? error.name : "unknown");
     return json({ error: "the requested page could not be loaded:(" }, 500);

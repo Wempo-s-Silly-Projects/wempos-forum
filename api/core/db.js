@@ -127,6 +127,19 @@ export function nowSeconds() {
   return Math.floor(Date.now() / 1000);
 }
 
+/** Seconds as an ISO time; null stays null. */
+export const isoTime = (seconds) => (seconds === null || seconds === undefined ? null : new Date(Number(seconds) * 1000).toISOString());
+
+/** The object a site_settings row holds, or {} for a row that can't be read. */
+export function parsedRow(value) {
+  try {
+    const data = JSON.parse(value);
+    return data !== null && typeof data === "object" ? data : {};
+  } catch {
+    return {};
+  }
+}
+
 /** Saves one site_settings row, new or not. A statement, so it can go in a batch. */
 export const saveSettingRow = (database, key, value, now = nowSeconds()) => database.prepare(
   "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +

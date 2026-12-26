@@ -31,7 +31,7 @@
 // whether whoever set it is still staff, a close never replaces a lock, and an
 // open leaves a lock alone that somebody placed by hand after setting it.
 import { readSession, requireStaff } from "./core/auth.js";
-import { db, nowSeconds, rows, saveSettingRow, wroteRow } from "./core/db.js";
+import { db, nowSeconds, parsedRow, rows, saveSettingRow, wroteRow } from "./core/db.js";
 import { HttpError, fail, json, rateLimit, readJson } from "./core/http.js";
 import { isModuleOn } from "./core/modules.js";
 import { isReply, sentPostId, viewablePost } from "./core/post-access.js";
@@ -50,18 +50,9 @@ const LOCK_REASON = "scheduled close (post timer)";
 const timerKey = (postId, kind) => `${PREFIX}${postId}.${kind}`;
 const toIso = (seconds) => new Date(seconds * 1000).toISOString();
 
-// A row that can't be read is no timer.
-function parsed(value) {
-  try {
-    return JSON.parse(value) ?? {};
-  } catch {
-    return {};
-  }
-}
-
 function readTimer({ key, value }) {
   const [, postId, kind] = /^topic_timer\.([1-9][0-9]{0,14})\.(close|open)$/.exec(key) ?? [];
-  const { at, setBy, setAt } = parsed(value);
+  const { at, setBy, setAt } = parsedRow(value);
   const valid = kind && [at, setBy, setAt].every((number) => Number.isSafeInteger(number)) && at > 0 && setBy > 0;
   return valid ? { postId: Number(postId), kind, at, setBy, setAt } : null;
 }

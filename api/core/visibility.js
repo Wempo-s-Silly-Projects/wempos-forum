@@ -136,19 +136,19 @@ export function publicChainSql(alias) {
     `${publicLevelSql("pc2")})))))`;
 }
 
-const viewableLevelSql = (alias) =>
-  `${publicLevelSql(alias)} AND NOT EXISTS (SELECT 1 FROM blocks bk WHERE (bk.blocker_id = ? AND bk.blocked_id = ` +
-  `${alias}.author_id) OR (bk.blocked_id = ? AND bk.blocker_id = ${alias}.author_id))`;
+const viewableLevelSql = (alias, viewer) =>
+  `${publicLevelSql(alias)} AND NOT EXISTS (SELECT 1 FROM blocks bk WHERE (bk.blocker_id = ${viewer} AND bk.blocked_id = ` +
+  `${alias}.author_id) OR (bk.blocked_id = ${viewer} AND bk.blocker_id = ${alias}.author_id))`;
 
 // canViewPost for a signed-in NON-STAFF viewer, as one EXISTS over a post id
 // expression. Binds the viewer id VIEWABLE_POST_BINDS times, in text order.
-// Staff callers skip it.
+// Staff callers skip it. With a column as the viewer it binds nothing.
 export const VIEWABLE_POST_BINDS = 6;
-export function viewablePostSql(idExpr) {
-  return `EXISTS (SELECT 1 FROM posts vp0 WHERE vp0.id = ${idExpr} AND ${viewableLevelSql("vp0")} ` +
+export function viewablePostSql(idExpr, viewer = "?") {
+  return `EXISTS (SELECT 1 FROM posts vp0 WHERE vp0.id = ${idExpr} AND ${viewableLevelSql("vp0", viewer)} ` +
     "AND (vp0.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts vp1 WHERE vp1.id = vp0.parent_id AND " +
-    `${viewableLevelSql("vp1")} AND (vp1.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts vp2 WHERE vp2.id = vp1.parent_id AND ` +
-    `${viewableLevelSql("vp2")})))))`;
+    `${viewableLevelSql("vp1", viewer)} AND (vp1.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts vp2 WHERE vp2.id = vp1.parent_id AND ` +
+    `${viewableLevelSql("vp2", viewer)})))))`;
 }
 
 /** canViewPost for any viewer (null: a guest) on a posts alias, as { sql, binds }. */
