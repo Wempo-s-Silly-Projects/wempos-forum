@@ -19,10 +19,12 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 import { type ForumDb } from "./forum-db.ts";
+import { LibsqlForumDb } from "./forum-db-libsql.ts";
 
 const FAILURE_THRESHOLD = 3;
 const RECOVERY_THRESHOLD = 3;
 const CACHE_TTL_MS = 5_000;
+const CHECKED_LATELY_MS = 10 * 60_000;
 const READ_STATE_SQL = `
   SELECT active, failure_streak, success_streak, last_checked_at, last_transition_at, quota_hold
   FROM automatic_maintenance_state
@@ -103,12 +105,15 @@ export async function setQuotaHold(env: MaintenanceEnv, hold: boolean): Promise<
   return changed;
 }
 
+// On Turso every request has its own view of one shared handle.
+const cacheKey = (database: ForumDb): ForumDb => database instanceof LibsqlForumDb ? database.origin : database;
+
 export async function isAutoMaintenanceActive(env: MaintenanceEnv): Promise<boolean> {
   const database = env?.FORUM_DB;
   if (!database) return false;
 
   const now = Date.now();
-  if (cachedDatabase === database && cachedState && now < cachedUntil) {
+  if (cachedDatabase === cacheKey(database) && cachedState && now < cachedUntil) {
     return cachedState.active;
   }
 
@@ -118,7 +123,7 @@ export async function isAutoMaintenanceActive(env: MaintenanceEnv): Promise<bool
     // A scheduled update may have completed while this read was in flight.
     // Do not let that older read repopulate the cache after invalidation.
     if (generation === cacheGeneration) {
-      cachedDatabase = database;
+      cachedDatabase = cacheKey(database);
       cachedState = state;
       cachedUntil = now + CACHE_TTL_MS;
     }
@@ -128,6 +133,15 @@ export async function isAutoMaintenanceActive(env: MaintenanceEnv): Promise<bool
     // override remains available if the monitor table cannot be read.
     return false;
   }
+}
+
+// Is another cron already checking every minute? A copy of the forum may have
+// only the daily one, and that one has to do it then.
+export async function healthCheckedLately(env: MaintenanceEnv, now: number = Date.now()): Promise<boolean> {
+  const database = env?.FORUM_DB;
+  if (!database) return false;
+  const { lastCheckedAt } = await readState(database);
+  return lastCheckedAt !== null && now - Date.parse(lastCheckedAt) < CHECKED_LATELY_MS;
 }
 
 export async function recordMaintenanceHealth(

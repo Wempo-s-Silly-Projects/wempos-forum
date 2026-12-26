@@ -1,0 +1,244 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// XenForo 2.x database export (phpMyAdmin / cPanel / mysqldump) -> bundle
+// batches. Same two-pass shape as phpbb.ts:
+//   pass 1: xf_user, xf_node, xf_thread, xf_attachment, xf_attachment_data
+//   pass 2: xf_post, streamed; each row out as one ImportPost or one
+//           MissingItem of kind 'post'
+//
+//   node_type_id 'Forum' -> ImportPlace (parent 'Category' name as category);
+//   'Page' nodes -> missing place (their text isn't a post); links skipped.
+//   sticky -> pinned topic start; redirect threads have no posts.
+//   discussion_state / message_state other than 'visible' -> missing,
+//   "hidden on old forum".
+//   user_id 0 (guest or deleted member) -> a guest member by post username.
+//   Attachments -> images from <oldSiteUrl>/attachments/<attachment_id>/.
+import type { ImportPlace, ImportPost } from '../bundle.ts';
+import { parseBbcode } from './bbcode.ts';
+import {
+  type Attachment, attachmentParts, Batcher, DEFAULT_BATCH_SIZE, type ForumBatch, type ForumReaderOptions, guestId,
+  HIDDEN_DETAIL, markupMissing, MemberBook, num, pickPrefix, type Row, siteBase, splitTable, str,
+  TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer,
+} from './common.ts';
+import { renderTree, type RenderResult } from './markup.ts';
+import { rows } from './sql-dump.ts';
+
+export const XENFORO_DEFAULT_PREFIX = 'xf_';
+const PASS1 = ['attachment_data', 'attachment', 'thread', 'node', 'user'] as const;
+const CORE = ['post', 'thread', 'user'] as const;
+const VISIBLE = 'visible';
+const NEWS_NAME = /announce|news|updates/i;
+const SLUG_MAX = 80;
+
+interface Node { id: string; title: string; parentId: string; type: string }
+interface Thread { id: string; nodeId: string; title: string; firstPostId: string; pinned: boolean; hidden: boolean }
+interface RawAttachment { id: string; dataId: string; postId: string }
+interface Collected {
+  users: Map<string, { name: string; joinedAt: number }>;
+  nodes: Map<string, Node>;
+  threads: Map<string, Thread>;
+  attachments: RawAttachment[];
+  data: Map<string, { filename: string; size: number }>;
+}
+
+export function convertXenforoText(text: string): RenderResult {
+  return renderTree(parseBbcode(text));
+}
+
+/** XenForo-style URL slug: "My First Thread!" -> "my-first-thread". */
+export function xfSlug(title: string): string {
+  return title
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, SLUG_MAX)
+    .replace(/-+$/, '');
+}
+
+function emptyCollected(): Collected {
+  return { users: new Map(), nodes: new Map(), threads: new Map(), attachments: [], data: new Map() };
+}
+
+function collect(c: Collected, suffix: string, row: Row): void {
+  if (suffix === 'user') {
+    c.users.set(str(row.user_id), { name: str(row.username), joinedAt: num(row.register_date) });
+  } else if (suffix === 'node') {
+    c.nodes.set(str(row.node_id), {
+      id: str(row.node_id), title: str(row.title), parentId: str(row.parent_node_id), type: str(row.node_type_id),
+    });
+  } else if (suffix === 'thread') {
+    if (str(row.discussion_type) === 'redirect') return;
+    c.threads.set(str(row.thread_id), {
+      id: str(row.thread_id), nodeId: str(row.node_id), title: str(row.title), firstPostId: str(row.first_post_id),
+      pinned: num(row.sticky) === 1, hidden: str(row.discussion_state || VISIBLE) !== VISIBLE,
+    });
+  } else if (suffix === 'attachment') {
+    if (str(row.content_type) !== 'post' || num(row.unassociated) === 1) return;
+    c.attachments.push({ id: str(row.attachment_id), dataId: str(row.data_id), postId: str(row.content_id) });
+  } else if (suffix === 'attachment_data') {
+    c.data.set(str(row.data_id), { filename: str(row.filename), size: num(row.file_size) });
+  }
+}
+
+interface FirstPass {
+  prefix: string;
+  data: Collected;
+  attachments: Map<string, Attachment[]>;
+}
+
+async function firstPass(reopen: () => AsyncIterable<string>, options: ForumReaderOptions): Promise<FirstPass> {
+  const tables = new Set<string>();
+  const buckets = new Map<string, Collected>();
+  const want = (t: string) => splitTable(t, PASS1, options.prefix) !== null;
+  for await (const { table, row } of rows(reopen(), want, { onCreateTable: (t) => tables.add(t) })) {
+    tables.add(table);
+    const where = splitTable(table, PASS1, options.prefix);
+    if (!where) continue;
+    let c = buckets.get(where.prefix);
+    if (!c) {
+      c = emptyCollected();
+      buckets.set(where.prefix, c);
+    }
+    collect(c, where.suffix, row);
+  }
+  const prefix = pickPrefix(tables, CORE, XENFORO_DEFAULT_PREFIX, 'XenForo', options.prefix);
+  const data = buckets.get(prefix) ?? emptyCollected();
+  const base = siteBase(options.oldSiteUrl);
+  const attachments = new Map<string, Attachment[]>();
+  for (const a of data.attachments) {
+    const d = data.data.get(a.dataId);
+    const list = attachments.get(a.postId) ?? [];
+    list.push({
+      id: a.id, filename: d?.filename ?? `attachment-${a.id}`, size: d?.size ?? 0, mime: '',
+      url: base === undefined ? undefined : `${base}/attachments/${a.id}/`,
+    });
+    attachments.set(a.postId, list);
+  }
+  data.attachments = [];
+  return { prefix, data, attachments };
+}
+
+function placeOf(node: Node | undefined, nodes: ReadonlyMap<string, Node>, id: string): ImportPlace {
+  const name = node?.title || `Forum ${id}`;
+  const parent = node ? nodes.get(node.parentId) : undefined;
+  return {
+    sourceId: id, name, kind: NEWS_NAME.test(name) ? 'announcements' : 'forum',
+    ...(parent ? { category: parent.title } : {}),
+  };
+}
+
+function threadStartExtras(t: Thread): Partial<ImportPost> {
+  const slug = xfSlug(t.title);
+  return {
+    ...(t.pinned ? { pinned: true } : {}),
+    oldPaths: [...(slug === '' ? [] : [`/threads/${slug}.${t.id}/`]), `/threads/${t.id}/`],
+  };
+}
+
+/** Stream a XenForo 2 export as bundle batches. */
+export async function* readXenforo(reopen: () => AsyncIterable<string>, options: ForumReaderOptions = {}): AsyncGenerator<ForumBatch> {
+  const { prefix, data, attachments } = await firstPass(reopen, options);
+  const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
+  const members = new MemberBook();
+  for (const [id, u] of data.users) {
+    members.add({ sourceId: id, displayName: u.name, sourceUsername: u.name, ...(u.joinedAt > 0 ? { joinedAt: u.joinedAt } : {}) });
+  }
+  const sentPlaces = new Map<string, ImportPlace>();
+  const usePlace = (id: string): ImportPlace => {
+    let p = sentPlaces.get(id);
+    if (!p) {
+      p = placeOf(data.nodes.get(id), data.nodes, id);
+      sentPlaces.set(id, p);
+      out.place(p);
+    }
+    return p;
+  };
+  for (const n of data.nodes.values()) {
+    if (n.type === 'Forum') usePlace(n.id);
+    else if (n.type === 'Page') out.missing({ kind: 'place', reason: 'unsupported', sourceId: n.id, place: n.title, detail: 'page' });
+  }
+  const orderer = new TopicOrderer();
+  const emit = (posts: ImportPost[]) => posts.forEach((p) => out.post(p));
+
+  for await (const { row } of rows(reopen(), new Set([`${prefix}post`]))) {
+    const id = str(row.post_id);
+    const thread = data.threads.get(str(row.thread_id));
+    if (!thread) {
+      out.missing({ kind: 'post', reason: 'unsupported', sourceId: id, detail: TOPIC_GONE_DETAIL });
+    } else {
+      emit(convertPost(row, thread, usePlace(thread.nodeId), { members, attachments, orderer, out }));
+    }
+    const full = out.take();
+    if (full) yield full;
+  }
+  emit(orderer.finish((threadId) => {
+    const t = data.threads.get(threadId);
+    return { title: t?.title ?? '', extras: t ? threadStartExtras(t) : {} };
+  }));
+  const last = out.take(true);
+  if (last) yield last;
+}
+
+interface PostCtx {
+  members: MemberBook;
+  attachments: ReadonlyMap<string, Attachment[]>;
+  orderer: TopicOrderer;
+  out: Batcher;
+}
+
+function convertPost(row: Row, thread: Thread, place: ImportPlace, ctx: PostCtx): ImportPost[] {
+  const id = str(row.post_id);
+  const isFirst = id === thread.firstPostId;
+  const extras = threadStartExtras(thread);
+  if (thread.hidden || str(row.message_state || VISIBLE) !== VISIBLE) {
+    ctx.out.missing({ kind: 'post', reason: 'unsupported', sourceId: id, place: place.name, detail: thread.hidden ? TOPIC_HIDDEN_DETAIL : HIDDEN_DETAIL });
+    return isFirst ? ctx.orderer.firstGone(thread.id, thread.title, extras) : [];
+  }
+  const rendered = convertXenforoText(str(row.message));
+  const { images, missing } = attachmentParts(ctx.attachments.get(id) ?? [], id, place.name);
+  const extra = [...missing, ...markupMissing(rendered, id, place.name)];
+  if (rendered.text === '' && images.length === 0 && !isFirst) {
+    ctx.out.missing({ kind: 'post', reason: 'empty_message', sourceId: id, place: place.name });
+    extra.forEach((m) => ctx.out.missing(m));
+    return [];
+  }
+  extra.forEach((m) => ctx.out.missing(m));
+  const userId = str(row.user_id);
+  const name = str(row.username);
+  const authorId = userId === '' || userId === '0'
+    ? ctx.members.use(guestId(name), name || 'Guest', ctx.out)
+    : ctx.members.use(userId, name, ctx.out);
+  const editedAt = num(row.last_edit_date);
+  const post: ImportPost = {
+    sourceId: id,
+    placeId: place.sourceId,
+    authorId,
+    createdAt: num(row.post_date),
+    body: rendered.text,
+    topicId: null,
+    images,
+    oldPaths: [`/posts/${id}/`],
+    ...(editedAt > 0 ? { editedAt } : {}),
+  };
+  return ctx.orderer.add(thread.id, thread.firstPostId, post, thread.title, extras);
+}
