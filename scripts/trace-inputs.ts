@@ -31,6 +31,8 @@
 //      didn't run. No x for an m (the process was killed) means nobody knows,
 //      so the whole file counts.
 //   s  a function's source text was read, so every loaded file counts whole
+//   q  "migrations": the process opened a copy of the ready-made test database
+//   w  words of the SQL it ran, split by commas (scripts/schema-prints.ts)
 //   e  only whether it exists, and as what
 //   d  a folder's direct entries
 //   t  every path under a folder
@@ -49,6 +51,7 @@ import { registerHooks, stripTypeScriptTypes, syncBuiltinESMExports } from "node
 import { join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { EVERYTHING, wordsOf } from "./sql-words.ts";
 import workerThreads from "node:worker_threads";
 
 type Kind = "c" | "e" | "d" | "t";
@@ -63,8 +66,10 @@ const strip = process.env.FORUM_TRACE_STRIP;
 // to only one of two.
 const started = Symbol.for("forum.trace-inputs");
 if (root && out && strip && !Reflect.has(process, started)) {
-  Object.defineProperty(process, started, { value: true });
-  start(root, out, strip);
+  // tests/helpers/d1.ts looks this up to say that it is preparing a database.
+  const recorder: { schema?: (prepare: () => unknown) => unknown } = {};
+  Object.defineProperty(process, started, { value: recorder });
+  recorder.schema = start(root, out, strip);
 }
 
 // Asks V8 which functions, and which branches in them, run from here on. Reading it is synchronous, so it
@@ -81,7 +86,7 @@ function watchFunctions(): () => Profiler.ScriptCoverage[] {
   };
 }
 
-function start(rootDir: string, outFile: string, stripDir: string): void {
+function start(rootDir: string, outFile: string, stripDir: string): (prepare: () => unknown) => unknown {
   const { readFileSync, writeFileSync, renameSync, openSync, writeSync } = fs;
   // Appended line by line, so a test that is killed still leaves its trace.
   const fd = openSync(outFile, "a");
@@ -92,8 +97,9 @@ function start(rootDir: string, outFile: string, stripDir: string): void {
 
   const under = (path: string, dir: string): boolean => path === dir || path.startsWith(dir + sep);
   const insideRepo = (path: string): boolean => under(path, rootDir) && !under(path, nodeModules) && !under(path, gitDir);
+  let preparing = false;
   const write = (line: string): void => {
-    if (seen.has(line)) return;
+    if (preparing || seen.has(line)) return;
     seen.add(line);
     writeSync(fd, `${line}\n`);
   };
@@ -267,4 +273,45 @@ function start(rootDir: string, outFile: string, stripDir: string): void {
       return { format: "module", shortCircuit: true, source: stripped(readFileSync(path, "utf8")) };
     },
   });
+
+  // --- the test database -----------------------------------------------------
+  // Each test database starts as a copy of one with every migration in it.
+  // What `prepare` reads and runs to make the copy is the same for every test,
+  // so it isn't recorded; the SQL that runs on it from then on is.
+  let watching = false;
+  return (prepare) => {
+    const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
+    if (!watching) {
+      watching = true;
+      watchSql(DatabaseSync.prototype, () => !preparing, write);
+    }
+    write(`q\t${join(rootDir, "migrations")}`);
+    preparing = true;
+    try {
+      return prepare();
+    } finally {
+      preparing = false;
+    }
+  };
+}
+
+function watchSql(database: object, awake: () => boolean, write: (line: string) => void): void {
+  const known = new Set<string>();
+  const add = (sql: unknown): void => {
+    if (!awake()) return;
+    const fresh = wordsOf(String(sql)).filter((word) => !known.has(word));
+    for (const word of fresh) known.add(word);
+    if (fresh.length > 0) write(`w\t${fresh.join(",")}`);
+  };
+  const replace = (name: string, before: (args: readonly unknown[]) => void): void => {
+    const original: unknown = Reflect.get(database, name);
+    if (typeof original !== "function") return;
+    Object.defineProperty(database, name, {
+      configurable: true, writable: true,
+      value: function watched(this: unknown, ...args: unknown[]): unknown { before(args); return Reflect.apply(original, this, args); },
+    });
+  };
+  for (const name of ["prepare", "exec"]) replace(name, ([sql]) => add(sql));
+  // These see the database as a whole, or run SQL this doesn't get to read.
+  for (const name of ["serialize", "createSession", "applyChangeset", "createTagStore", "loadExtension"]) replace(name, () => write(`w\t${EVERYTHING}`));
 }

@@ -244,7 +244,7 @@ export function replayMigrations(path = ":memory:") {
 const TEMPLATE_DIR = join(ROOT, "node_modules", ".cache", "forum-test-db");
 const CLOCK_ROWS = "UPDATE mod_v4_reset SET cutoff = CAST(strftime('%s', 'now') AS INTEGER), armed_at = CAST(strftime('%s', 'now') AS INTEGER) WHERE completed_at IS NULL";
 
-interface SchemaTemplate { path: string; files: string[] }
+interface SchemaTemplate { path: string }
 let template: SchemaTemplate | null = null;
 
 function schemaTemplate(): SchemaTemplate {
@@ -266,8 +266,17 @@ function schemaTemplate(): SchemaTemplate {
     }
     renameSync(draft, path);
   }
-  template = { path, files };
+  template = { path };
   return template;
+}
+
+// When scripts/trace-inputs.ts is watching, a test is tied to the tables its
+// SQL can reach instead of to every migration, so a new table only brings back
+// the tests that use it. Reads in `prepare` are the same for every test.
+function prepareDatabase<T>(prepare: () => T): T {
+  const recorder: unknown = Reflect.get(process, Symbol.for("forum.trace-inputs"));
+  const schema: unknown = Reflect.get(Object(recorder), "schema");
+  return typeof schema === "function" ? schema(prepare) as T : prepare();
 }
 
 const COPY_ROOT = existsSync("/dev/shm") ? "/dev/shm" : tmpdir();
@@ -277,7 +286,15 @@ let copies = 0;
 // without one it lives in a file that is unlinked as soon as it is open, so it
 // goes away with the connection, the way an in-memory database does.
 export function loadSchema(path?: string) {
-  const { path: source, files } = schemaTemplate();
+  // A database left at a path can be opened by something nobody watches, so
+  // then every migration counts.
+  if (path === undefined) return prepareDatabase(() => copyTemplate());
+  for (const file of migrationFiles()) readFileSync(join(MIGRATIONS_DIR, file));
+  return copyTemplate(path);
+}
+
+function copyTemplate(path?: string) {
+  const source = schemaTemplate().path;
   copies += 1;
   const target = path ?? join(COPY_ROOT, `forum-test-${process.pid}-${copies}-${Math.random().toString(36).slice(2)}.sqlite`);
   copyFileSync(source, target);
@@ -289,7 +306,8 @@ export function loadSchema(path?: string) {
   sqlite.exec("PRAGMA foreign_keys = ON");
   sqlite.exec(CLOCK_ROWS);
   const skipped: SkippedStatement[] = [];
-  return { sqlite, db: new D1Database(sqlite), skipped, files };
+  // Looked up when asked for: a test that wants the list depends on all of it.
+  return { sqlite, db: new D1Database(sqlite), skipped, get files() { return migrationFiles(); } };
 }
 
 // Limiter shape api/core/http-base.ts rateLimit expects: env[binding].limit({key})

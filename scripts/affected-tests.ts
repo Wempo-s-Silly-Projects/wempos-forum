@@ -36,7 +36,8 @@
 // Code counts function by function: the list says which functions of a module
 // the test ran. An edit inside a function or branch it never entered, or a new helper
 // that nothing it ran mentions, doesn't bring it back
-// (scripts/function-prints.ts). A file read as text counts whole.
+// (scripts/function-prints.ts). A file read as text counts whole. Migrations
+// count table by table (scripts/schema-prints.ts).
 //
 // Nobody has to declare inputs, and .js and .ts tests work the same way.
 
@@ -50,9 +51,12 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { printOf, ranScopes, readModule, toJavaScript } from "./function-prints.ts";
 import type { Module, Report } from "./function-prints.ts";
+import { printOfSchema, readSchema } from "./schema-prints.ts";
+import type { Schema } from "./schema-prints.ts";
+import { EVERYTHING } from "./sql-words.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const RECORD_VERSION = 3;
+const RECORD_VERSION = 4;
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 // Node's own patterns for `node --test` (nodejs.org/api/test.html), so this
 // finds exactly the files `pnpm test` finds.
@@ -162,6 +166,7 @@ export class Hasher {
   // touched back then.
   same(line: string, loaded: ReadonlySet<string>): boolean {
     const [kind = "", path = "", hash = "", ran = ""] = line.split("\t");
+    if (kind === "q") return this.schemaHash(path, ran) === hash;
     if (kind !== "f") return this.hash(kind, path) === hash;
     if (this.hash("c", path) === hash) return true;
     const change = this.#change(path, hash);
@@ -170,6 +175,35 @@ export class Hasher {
     // export only shows to code that holds the whole module as one object.
     return change.imports.every((file) => loaded.has(file)) &&
       (!change.exports || ![...loaded].some((file) => this.#holdsWhole(file, path)));
+  }
+
+  // The part of the database that SQL with these words can reach. The finished
+  // schema is kept too, so only a changed migration costs a rebuild.
+  #schema: Schema | null | undefined;
+  schemaHash(folder: string, words: string): string {
+    const schema = this.#schema === undefined ? (this.#schema = this.#readSchema(folder)) : this.#schema;
+    const key = `q\t${folder}\t${words}`;
+    const known = this.#known.get(key);
+    if (known !== undefined) return known;
+    const value = schema === null ? `unreadable ${Math.random()}` : printOfSchema(schema, words.split(","));
+    this.#known.set(key, value);
+    return value;
+  }
+
+  #readSchema(folder: string): Schema | null {
+    const full = join(this.root, folder);
+    if (!look(full)?.isDirectory()) return null;
+    const names = this.#entries(full);
+    const file = join(this.#kept, `schema-${sha(names.map((name) => `${name} ${this.hash("c", join(folder, name))}`).join("\n"))}.json`);
+    try {
+      return JSON.parse(readFileSync(file, "utf8")) as Schema;
+    } catch { /* not built yet */ }
+    const schema = readSchema(full);
+    if (schema !== null) {
+      writeFileSync(`${file}.${process.pid}`, JSON.stringify(schema));
+      renameSync(`${file}.${process.pid}`, file);
+    }
+    return schema;
   }
 
   #samePrint(path: string, hash: string, ran: string): boolean {
@@ -318,7 +352,7 @@ export function baseKey(root: string): string {
   return sha(JSON.stringify([
     process.version, process.platform, process.arch, pkg.type, pkg.imports, pkg.exports, nestedPackages(root),
     optional(join(root, "pnpm-lock.yaml")), optional(join(root, "node_modules", ".pnpm", "lock.yaml")),
-    optional(join(HERE, "trace-inputs.ts")), optional(join(HERE, "function-prints.ts")), optional(fileURLToPath(import.meta.url)),
+    optional(join(HERE, "trace-inputs.ts")), optional(join(HERE, "function-prints.ts")), optional(join(HERE, "schema-prints.ts")), optional(join(HERE, "sql-words.ts")), optional(fileURLToPath(import.meta.url)),
   ]));
 }
 
@@ -357,6 +391,15 @@ function touchedSince(root: string, path: string, since: number): boolean {
   return true;
 }
 
+function filesOf(root: string, kind: string, path: string): string[] {
+  if (kind !== "q") return [path];
+  try {
+    return [path, ...readdirSync(join(root, path)).map((name) => join(path, name))];
+  } catch {
+    return [path];
+  }
+}
+
 interface Input { kind: string; path: string; ran?: string }
 
 // Turns a trace into the inputs to keep. A module becomes the functions that
@@ -365,10 +408,14 @@ export function readTrace(root: string, trace: string, hasher: Hasher): Input[] 
   const inputs: Input[] = [];
   const loadedBy = new Map<string, Set<string>>();
   const ran = new Map<string, Map<string, Report[]>>();
+  const words = new Set<string>();
+  const databases = new Set<string>();
   for (const line of new Set(trace.split("\n").filter(Boolean))) {
     const [kind = "", target = "", pid = "", ends = "", skipped = ""] = line.split("\t");
-    const path = kind === "o" || kind === "s" ? target : relative(root, target) || ".";
-    if (kind === "m") loadedBy.set(path, (loadedBy.get(path) ?? new Set()).add(pid));
+    const path = kind === "o" || kind === "s" || kind === "w" ? target : relative(root, target) || ".";
+    if (kind === "w") for (const word of target.split(",")) words.add(word);
+    else if (kind === "q") databases.add(path);
+    else if (kind === "m") loadedBy.set(path, (loadedBy.get(path) ?? new Set()).add(pid));
     else if (kind === "x") {
       const reports = ran.get(path) ?? new Map<string, Report[]>();
       const report = { ends: new Set(ends.split(",").map(Number)), skipped: skipped.split(",").filter(Boolean).map((range): [number, number] => {
@@ -381,6 +428,7 @@ export function readTrace(root: string, trace: string, hasher: Hasher): Input[] 
     }
     else inputs.push({ kind, path });
   }
+  for (const path of databases) inputs.push({ kind: "q", path, ran: words.has(EVERYTHING) ? EVERYTHING : [...words].sort().join(",") });
   const whole = new Set(inputs.filter(({ kind }) => kind === "c").map(({ path }) => path));
   const sourceRead = inputs.some(({ kind }) => kind === "s");
   for (const [path, pids] of loadedBy) {
@@ -397,7 +445,7 @@ function saveRecord(options: Options, file: string, tracePath: string, hasher: H
   const target = recordPath(options, file);
   const inputs = existsSync(tracePath) ? readTrace(options.root, readFileSync(tracePath, "utf8"), hasher) : [];
   const usable = inputs.some(({ path }) => path === file) && !inputs.some(({ kind }) => kind === "o") &&
-    !inputs.some(({ kind, path }) => kind !== "e" && touchedSince(options.root, path, runStart));
+    !inputs.some(({ kind, path }) => kind !== "e" && filesOf(options.root, kind, path).some((name) => touchedSince(options.root, name, runStart)));
   if (!usable) {
     rmSync(target, { force: true });
     return;
@@ -410,7 +458,7 @@ function saveRecord(options: Options, file: string, tracePath: string, hasher: H
       `c\t${file}\t${hasher.hash("c", file)}`, // first, so --list blames the test itself when it changed
       ...[...env].sort().map((name) => `v\t${name}\t${hasher.hash("v", name)}`),
       ...inputs.filter(({ path }) => path !== file).map(({ kind, path, ran }) =>
-        `${kind}\t${path}\t${hasher.hash(kind === "f" ? "c" : kind, path)}${ran === undefined ? "" : `\t${ran}`}`),
+        `${kind}\t${path}\t${kind === "q" ? hasher.schemaHash(path, ran ?? "") : hasher.hash(kind === "f" ? "c" : kind, path)}${ran === undefined ? "" : `\t${ran}`}`),
     ],
   };
   writeFileSync(`${target}.${process.pid}`, JSON.stringify(record));
@@ -420,13 +468,19 @@ function saveRecord(options: Options, file: string, tracePath: string, hasher: H
 // The recorder as plain JavaScript: as .ts, every test process would first
 // have to start Node's type stripper to load it.
 export function buildPreload(cache: string): string {
-  const source = readFileSync(join(HERE, "trace-inputs.ts"), "utf8");
-  const path = join(cache, `trace-inputs-${sha(source)}.mjs`);
+  const words = keepScript(cache, "sql-words", readFileSync(join(HERE, "sql-words.ts"), "utf8"));
+  const source = readFileSync(join(HERE, "trace-inputs.ts"), "utf8").replace('"./sql-words.ts"', JSON.stringify(`./${words}`));
+  return pathToFileURL(join(cache, keepScript(cache, "trace-inputs", source))).href;
+}
+
+function keepScript(cache: string, name: string, source: string): string {
+  const file = `${name}-${sha(source)}.mjs`;
+  const path = join(cache, file);
   if (!existsSync(path)) {
     writeFileSync(`${path}.${process.pid}`, stripTypeScriptTypes(source));
     renameSync(`${path}.${process.pid}`, path);
   }
-  return pathToFileURL(path).href;
+  return file;
 }
 
 // The arguments and environment that run one test file with the recorder on.

@@ -29,6 +29,7 @@ import test from "node:test";
 import type { TestContext } from "node:test";
 import { choose, findTests, Hasher, runTests } from "../scripts/affected-tests.ts";
 import type { Options } from "../scripts/affected-tests.ts";
+import { wordsOf } from "../scripts/sql-words.ts";
 
 const HEAD = 'import test from "node:test"; import assert from "node:assert/strict";';
 
@@ -277,4 +278,68 @@ test("a .js module is known by what ran of it too, unless the test reads its tex
   repo.write("public/lib.js", lib);
   repo.write("old.cjs", "exports.used = () => 1;\nexports.unused = () => 3;\n");
   assert.deepEqual(repo.selected(), ["tests/old.test.ts"]);
+});
+
+// What the forum's own helper (tests/helpers/d1.ts) does, in short.
+const DATABASE = `
+import { DatabaseSync } from "node:sqlite";
+import { readdirSync, readFileSync } from "node:fs";
+export function open(): DatabaseSync {
+  const db = new DatabaseSync(":memory:");
+  const build = (): void => { for (const file of readdirSync("migrations").sort()) db.exec(readFileSync("migrations/" + file, "utf8")); };
+  Reflect.get(process, Symbol.for("forum.trace-inputs")).schema(build);
+  return db;
+}
+`;
+const BASE = `
+CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT);
+CREATE TABLE posts (id INTEGER PRIMARY KEY, author INTEGER REFERENCES users(id) ON DELETE CASCADE, body TEXT);
+CREATE TABLE tally (n INTEGER);
+CREATE TABLE stamps (at INTEGER);
+INSERT INTO tally VALUES (0);
+INSERT INTO stamps VALUES (CAST(strftime('%s', 'now') AS INTEGER));
+CREATE TRIGGER count_posts AFTER INSERT ON posts BEGIN UPDATE tally SET n = n + 1; END;
+`;
+const [ASKS, POSTS, STAMPS, USERS] = ["tests/asks.test.ts", "tests/posts.test.ts", "tests/stamps.test.ts", "tests/users.test.ts"];
+const MIGRATIONS: readonly { name: string; sql: string; back: readonly string[] }[] = [
+  { name: "a new table", sql: "CREATE TABLE polls (id INTEGER PRIMARY KEY);", back: [ASKS] },
+  { name: "a new table whose rows go with a user", sql: "CREATE TABLE polls (id INTEGER PRIMARY KEY, owner INTEGER REFERENCES users(id) ON DELETE CASCADE);", back: [ASKS] },
+  { name: "the same, with a row in it already", sql: "INSERT INTO users VALUES (9, 'z'); CREATE TABLE polls (owner INTEGER REFERENCES users(id)); INSERT INTO polls VALUES (9);", back: [ASKS, POSTS, USERS] },
+  { name: "a new table that points at a column SQLite can't use", sql: "CREATE TABLE polls (owner TEXT REFERENCES users(name));", back: [ASKS, POSTS, USERS] },
+  { name: "a new table one test already asked for", sql: "CREATE TABLE drafts (id INTEGER PRIMARY KEY);", back: [ASKS, STAMPS] },
+  { name: "a column", sql: "ALTER TABLE posts ADD COLUMN title TEXT;", back: [ASKS, POSTS] },
+  { name: "a column of a parent table", sql: "ALTER TABLE users ADD COLUMN age INTEGER;", back: [ASKS, POSTS, USERS] },
+  { name: "an index", sql: "CREATE INDEX by_author ON posts (author);", back: [ASKS, POSTS] },
+  { name: "a trigger", sql: "CREATE TRIGGER shout AFTER INSERT ON users BEGIN UPDATE users SET name = upper(name); END;", back: [ASKS, POSTS, USERS] },
+  { name: "a row a trigger works on", sql: "UPDATE tally SET n = 5;", back: [ASKS, POSTS] },
+  { name: "nothing but a comment", sql: "-- nothing", back: [] },
+  { name: "a mistake", sql: "CREATE TABL oops;", back: [ASKS, POSTS, STAMPS, USERS] },
+];
+
+test("a migration brings back only the tests whose SQL can reach what it changed", async (t) => {
+  const head = `${HEAD} import { open } from "../db.ts"; const db = open();`;
+  const repo = makeRepo(t, {
+    "db.ts": DATABASE,
+    "migrations/1.sql": BASE,
+    [ASKS]: `${head} test("a", () => { assert.ok(db.prepare("SELECT count(*) AS n FROM sqlite_master").get()); });`,
+    [POSTS]: `${head} test("p", () => { db.exec("INSERT INTO posts (body) VALUES ('hi')"); });`,
+    [STAMPS]: `${head} test("s", () => { assert.ok(db.prepare("SELECT at FROM stamps").get()); assert.throws(() => db.prepare("SELECT * FROM drafts")); });`,
+    [USERS]: `${head} test("u", () => { db.exec("DELETE FROM users"); });`,
+  });
+  assert.deepEqual((await repo.run()).failed, []);
+  assert.deepEqual(repo.selected(), []);
+  for (const { name, sql, back } of MIGRATIONS) {
+    repo.write("migrations/2.sql", sql);
+    assert.deepEqual(repo.selected(), back, name);
+  }
+});
+
+test("only SQL that names its tables is tied to them", () => {
+  assert.deepEqual(wordsOf('SELECT u."Name" FROM users u -- x'), ["select", "u", "name", "from", "users", "x"]);
+  assert.deepEqual(wordsOf("PRAGMA foreign_keys = ON"), ["pragma", "foreign_keys", "on"]);
+  assert.deepEqual(wordsOf("PRAGMA table_info(users)"), ["pragma", "table_info", "users"]);
+  assert.deepEqual(wordsOf("SELECT * FROM pragma_table_info('users')"), ["select", "from", "pragma_table_info", "users"]);
+  for (const sql of ["PRAGMA table_list", "PRAGMA foreign_key_check", "PRAGMA main.user_version", "SELECT * FROM pragma_table_list", "VACUUM", "select * from SQLITE_SCHEMA", "ATTACH 'x' AS y"]) {
+    assert.deepEqual(wordsOf(sql), ["*"], sql);
+  }
 });
