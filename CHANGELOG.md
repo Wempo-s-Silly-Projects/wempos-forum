@@ -10,6 +10,13 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ## [Unreleased]
 
+### Added
+
+- Releases go through a release train now. A new version gets tested before
+  anybody sees it, and the old one comes back by itself if the site breaks.
+  `GET /api/version/schema` says which migrations the database has. How it
+  works is in `docs/release-train.md`.
+
 ### Changed
 
 - The forum's MCP endpoint (`/mcp`) speaks the new stateless MCP 2026-07-28

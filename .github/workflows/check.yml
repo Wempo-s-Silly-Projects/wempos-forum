@@ -9,6 +9,8 @@ on:
     branches:
       - development
       - production
+      # Release commits wait here for their checks before production moves.
+      - "release/**"
   workflow_dispatch:
 
 concurrency:

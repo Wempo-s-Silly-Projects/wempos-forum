@@ -1,0 +1,244 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// The release smoke test against a small fake forum over real HTTP: the
+// healthy one passes, and every way we know a build can be broken fails the
+// check that is there for it. The page is the real public/index.html and the
+// files are the real ones, so the shell and the smoke can't drift apart.
+import { after, test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { createServer, type IncomingMessage } from "node:http";
+import type { AddressInfo } from "node:net";
+import { fileURLToPath } from "node:url";
+import { smoke } from "../../scripts/release/smoke.ts";
+import type { CheckResult, SmokeTarget } from "../../scripts/release/types.ts";
+
+const PUBLIC = fileURLToPath(new URL("../../public", import.meta.url).href);
+const SHELL = readFileSync(PUBLIC + "/index.html", "utf8");
+// The same page with only the files the breaking tests break: parsing every
+// script again for each of them would take the suite half a minute.
+const SLIM = SHELL.replace(/<link rel="modulepreload" href="(?!\/js\/routes\/post\.js)[^>]*>/g, "")
+  .replace(/<script\b[^>]*src="\/js\/(?!app\.js|theme-preload\.js)[^>]*><\/script>/g, "");
+const COMMIT = "0123456789abcdef0123456789abcdef01234567";
+const MIGRATIONS = ["0001_a.sql", "0002_b.sql"];
+const SECRET_TEXT = "zz-member-words-zz";
+const TYPES: Record<string, string> = { js: "text/javascript", css: "text/css", json: "application/json" };
+
+interface Answer { status?: number; type?: string; body?: string; headers?: Record<string, string>; drop?: boolean; hang?: boolean }
+type Route = (request: IncomingMessage, url: URL) => Answer;
+type Overrides = Readonly<Record<string, Answer | Route>>;
+
+const json = (value: unknown, status = 200, headers = {}): Answer => ({ status, type: "application/json; charset=utf-8", body: JSON.stringify(value), headers });
+const boom = json({ error: SECRET_TEXT }, 500);
+const maintenance = json({ error: "down", code: "maintenance_mode" }, 503);
+const page = (path = "/", stamp = "6.0@01234567", shell = SLIM): Answer => ({
+  type: "text/html; charset=utf-8",
+  body: shell.replace("</head>", `<meta name="app-build" content="${stamp}"><link rel="canonical" href="https://forum.example${path}"></head>`),
+});
+const post = (id: number, more = {}) => ({
+  id, body: SECRET_TEXT, board: "general", createdAt: "2026-12-01T00:00:00.000Z", author: { id: 1, username: "Ann_1" }, replyCount: 0, parent: null, ...more,
+});
+const FEED = { posts: [post(9), post(7, { replyCount: 1 }), post(5)], nextBefore: null };
+const REPLIES = [post(8, { parent: { id: 7 } })];
+
+const healthy: Overrides = {
+  "/": page(), "/posts/7": page("/posts/7"), "/c/general": page("/c/general"), "/signin": page("/signin"),
+  "/api/version": json({ version: "6.0", commit: "01234567" }),
+  "/api/version/schema": json({ migrations: ["0000_older.sql", ...MIGRATIONS] }),
+  "/api/setup/status": json({ required: false, secretConfigured: false, passwordSecurityConfigured: true }),
+  "/api/relay/password-verify": json({ error: "relay refused." }, 403),
+  "/api/posts": (_request, url) => (url.searchParams.get("board") === "suggestions" ? json({ posts: [], nextBefore: null }) : json(FEED)),
+  "/api/posts/7": json({ ...post(7), replies: REPLIES }),
+  "/api/posts/7/replies": json({ replies: REPLIES, nextBefore: null }),
+  "/api/users/Ann_1": json({ id: 1, username: "Ann_1", postsCount: 3 }),
+  "/api/search": json({ users: [{ id: 1, username: "Ann_1" }], posts: [] }),
+  "/api/session": json({ user: null, csrfToken: "token-1" }, 200, { "Set-Cookie": "__Host-wempo_session=s1; Path=/; Secure; HttpOnly" }),
+  "/api/auth/login": (request) => (request.headers.cookie?.includes("s1") && request.headers["x-csrf-token"] === "token-1" && request.headers.origin
+    ? json({ error: "no", code: "bad_credentials" }, 401)
+    : json({ error: "ran out", code: "session_expired" }, 401)),
+  "/feed.xml": { type: "application/rss+xml; charset=utf-8", body: '<?xml version="1.0"?><rss version="2.0"><channel><item></item></channel></rss>\n' },
+  "/robots.txt": { type: "text/plain", body: "User-agent: *\nAllow: /\n" },
+  "/emoji.css": { type: "text/css", body: "a{}" },
+};
+
+function answerFor(overrides: Overrides, request: IncomingMessage): Answer {
+  const url = new URL(request.url ?? "/", "http://fake");
+  const route = overrides[url.pathname] ?? healthy[url.pathname];
+  if (route) return typeof route === "function" ? route(request, url) : route;
+  if (url.pathname.startsWith("/api/")) return json({ error: "that API endpoint doesn't exist!" }, 404);
+  const file = PUBLIC + url.pathname;
+  const type = TYPES[url.pathname.split(".").at(-1) ?? ""];
+  // Like the real one: a missing file is the home page.
+  return type && existsSync(file) ? { type, body: readFileSync(file, "utf8") } : page(url.pathname);
+}
+
+const servers = new Set<ReturnType<typeof createServer>>();
+after(() => { for (const server of servers) { server.closeAllConnections(); server.close(); } });
+
+async function forum(overrides: Overrides = {}) {
+  const seen: IncomingMessage[] = [];
+  const server = createServer((request, response) => {
+    seen.push(request);
+    const answer = answerFor(overrides, request);
+    if (answer.drop) return void request.socket.destroy();
+    if (answer.hang) return;
+    response.writeHead(answer.status ?? 200, { "Content-Type": answer.type ?? "text/plain", ...answer.headers });
+    response.end(answer.body ?? "");
+  });
+  servers.add(server);
+  await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
+  return { seen, origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
+}
+
+const target = (origin: string, more: Partial<SmokeTarget> = {}): SmokeTarget => ({
+  app: "forum", origin, headers: { "X-Override": "candidate" }, commit: COMMIT, migrations: MIGRATIONS, depth: "full", ...more,
+});
+const failed = (results: readonly CheckResult[]) => results.filter((result) => !result.ok).map((result) => result.name);
+async function failures(overrides: Overrides, more: Partial<SmokeTarget> = {}) {
+  const { origin } = await forum(overrides);
+  const results = await smoke(target(origin, more));
+  for (const { detail } of results) assert.doesNotMatch(detail, new RegExp(`${SECRET_TEXT}|Ann_1|token-1|s1;`), "details are safe to print");
+  return failed(results);
+}
+
+test("a healthy forum passes, in few requests, each with the override header", async () => {
+  for (const [depth, most] of [["full", 40], ["light", 8]] as const) {
+    const { seen, origin } = await forum({ "/": page("/", "6.0@01234567", SHELL) });
+    const results = await smoke(target(origin, { depth }));
+    assert.deepEqual(results.filter((result) => !result.ok), [], depth);
+    assert.ok(seen.length <= most, `${depth}: ${seen.length} requests`);
+    assert.ok(seen.every((request) => request.headers["x-override"] === "candidate"));
+    assert.ok(seen.every((request) => /wempos-release-smoke/.test(request.headers["user-agent"] ?? "")));
+    const posted = seen.filter((request) => request.method !== "GET").map((request) => request.url);
+    assert.deepEqual(posted, depth === "full" ? ["/api/relay/password-verify", "/api/auth/login"] : ["/api/relay/password-verify"]);
+  }
+});
+
+test("the feed is asked with a cursor no cache has seen, a new one every run", async () => {
+  const { seen, origin } = await forum();
+  await smoke(target(origin, { depth: "light" }));
+  await smoke(target(origin, { depth: "light" }));
+  const cursors = seen.map((request) => request.url ?? "").filter((url) => url.startsWith("/api/posts?"));
+  assert.equal(cursors.length, 2);
+  assert.equal(new Set(cursors).size, 2);
+});
+
+test("the build stamp has to be this commit", async () => {
+  const stamped = (commit: unknown): Overrides => ({ "/api/version": json({ version: "6.0", commit }) });
+  assert.deepEqual(await failures(stamped(COMMIT), { depth: "light" }), []);
+  for (const commit of ["", "0123", "0123456", "fffffff", undefined, null, COMMIT + "0", COMMIT + "-dirty"]) {
+    const wanted = commit === "0123456" ? [] : ["version"];
+    assert.deepEqual(await failures(stamped(commit), { depth: "light" }), wanted, String(commit));
+  }
+  assert.ok((await failures({}, { commit: "", depth: "light" })).includes("version"), "no commit to compare with");
+  assert.deepEqual(await failures({ "/": page("/", "6.0@fffffff") }, { depth: "light" }), ["home page"]);
+  assert.deepEqual(await failures({ "/": page("/", "6.0") }), ["home page"], "and the files are still checked");
+});
+
+test("maintenance left on, for the whole site, its API or its pages", async () => {
+  const everything = new Proxy({}, { get: (_target, path) => (String(path).startsWith("/api/") ? maintenance : { status: 503, type: "text/html", body: '<link rel="stylesheet" href="/maintenance.css">' }) });
+  assert.ok((await failures(everything)).includes("maintenance"));
+  assert.ok((await failures(everything, { depth: "light" })).includes("maintenance"));
+  assert.ok((await failures({ "/api/posts": maintenance }, { depth: "light" })).includes("maintenance"));
+  const pageOnly = { "/": { type: "text/html", body: '<html><head><title>x</title><link rel="stylesheet" href="/maintenance.css"></head></html>' } };
+  assert.ok((await failures(pageOnly, { depth: "light" })).includes("maintenance"), "even with a 200");
+});
+
+test("a missing relay secret, password secret or owner", async () => {
+  const relay = { "/api/relay/password-verify": json({ error: "relay is not configured." }, 503) };
+  assert.deepEqual(await failures(relay), ["relay secret"]);
+  assert.deepEqual(await failures(relay, { depth: "light" }), ["relay secret"]);
+  assert.deepEqual(await failures({ "/api/relay/password-verify": json({ valid: false }) }), ["relay secret"], "an open relay");
+  assert.deepEqual(await failures({ "/api/setup/status": json({ required: false, passwordSecurityConfigured: false }) }), ["secrets"]);
+  assert.deepEqual(await failures({ "/api/setup/status": json({ required: true, passwordSecurityConfigured: true }) }), ["secrets"]);
+});
+
+test("a migration of this build that isn't applied, or can't be read", async () => {
+  assert.deepEqual(await failures({ "/api/version/schema": json({ migrations: ["0001_a.sql"] }) }), ["migrations"]);
+  assert.deepEqual(await failures({ "/api/version/schema": boom }), ["migrations"]);
+  assert.deepEqual(await failures({ "/api/version/schema": json({}) }), ["migrations"]);
+  assert.deepEqual(await failures({}, { migrations: [] }), ["migrations"], "nothing to check for is not a pass");
+});
+
+test("a forum with no threads, or none with replies, is a failure and never a pass", async () => {
+  const empty = await failures({ "/api/posts": json({ posts: [], nextBefore: null }) });
+  for (const name of ["feed", "thread view", "thread page", "profile", "search", "rss"]) assert.ok(empty.includes(name), name);
+  assert.ok((await failures({ "/api/posts": json({ posts: [post(9)], nextBefore: null }), "/api/posts/9": json({ ...post(9), replies: [] }) }, { depth: "light" })).includes("thread view"));
+});
+
+test("bots being out of allowance for the day is not a broken build, a 503 of another kind is", async () => {
+  const body = "crawlers and bots have used up their share of today's free allowance here. members are fine; please come back after 00:00 UTC.\n";
+  const spent = { status: 503, type: "text/plain; charset=utf-8", body };
+  assert.deepEqual(await failures({ "/feed.xml": spent, "/robots.txt": spent }), []);
+  assert.deepEqual(await failures({ "/feed.xml": { ...spent, body: "down\n" } }), ["rss"]);
+});
+
+// One broken read at a time. Every one fails its own check whatever the way
+// it breaks: a 500, an error or a page with a 200, an empty body.
+const READS: Readonly<Record<string, string>> = {
+  "/": "home page", "/api/posts": "feed", "/api/posts/7": "thread view", "/api/posts/7/replies": "thread replies", "/posts/7": "thread page",
+  "/api/users/Ann_1": "profile", "/api/search": "search", "/c/general": "board", "/feed.xml": "rss", "/robots.txt": "robots.txt", "/signin": "sign-in page",
+  "/api/session": "bad sign-in", "/api/auth/login": "bad sign-in", "/styles.css": "stylesheets", "/emoji.css": "stylesheets",
+  "/js/app.js": "scripts", "/js/theme-preload.js": "scripts", "/js/routes/post.js": "scripts", "/locales/en.json": "texts",
+  "/api/setup/status": "secrets", "/api/release-smoke-no-such-endpoint": "unknown endpoint",
+};
+const BREAKS: Readonly<Record<string, Answer>> = {
+  "a 500": boom, "an error with a 200": json({ error: SECRET_TEXT }), "an empty body": { type: "text/html", body: "" },
+  "another page": { type: "text/html", body: "<!doctype html><html><title>hi</title><body>nope</body></html>" }, "a redirect": { status: 302, headers: { Location: "https://elsewhere.example/" } },
+};
+for (const [path, check] of Object.entries(READS)) {
+  test(`${path} broken fails "${check}"`, async () => {
+    for (const [name, answer] of Object.entries(BREAKS)) assert.ok((await failures({ [path]: answer })).includes(check), name);
+  });
+}
+
+test("answers that look right but aren't", async () => {
+  const cases: readonly (readonly [Overrides, string])[] = [
+    [{ "/api/posts/7": json({ ...post(7), replies: [] }) }, "thread view"],
+    [{ "/api/posts/7": json({ ...post(9), replies: REPLIES }) }, "thread view"],
+    [{ "/api/posts/7": json({ ...post(7), replies: [{ id: 8 }] }) }, "thread view"],
+    [{ "/posts/7": page("/posts/70") }, "thread page"],
+    [{ "/api/users/Ann_1": json({ id: 2, username: "Bob" }) }, "profile"],
+    [{ "/api/search": json({ users: [], posts: [] }) }, "search"],
+    [{ "/js/app.js": { type: "text/javascript", body: "import {" } }, "scripts"],
+    [{ "/api/auth/login": json({ user: { id: 1 } }) }, "bad sign-in"],
+    [{ "/api/session": json({ user: { id: 1 }, csrfToken: "token-1" }) }, "bad sign-in"],
+    [{ "/": { type: "text/html", body: page().body?.replace(/<main[\s\S]*<\/main>/, "") ?? "" } }, "home page"],
+    [{ "/": { type: "text/html", body: page().body?.slice(0, -40) ?? "" } }, "home page"],
+  ];
+  for (const [overrides, check] of cases) assert.deepEqual(await failures(overrides), [check], check);
+});
+
+test("an app without a smoke test, and a site that isn't there, both fail", async () => {
+  const accounts = await smoke(target("http://127.0.0.1:9", { app: "accounts", depth: "light" }));
+  assert.deepEqual(failed(accounts), ["version", "sign-in page", "session lookup"]);
+  assert.deepEqual(failed(await smoke(target("not an address"))), ["smoke"]);
+  assert.ok(failed(await smoke(target("http://127.0.0.1:9"))).includes("way in (Anubis)"));
+});
+
+test("a broken connection is tried once more; a 5xx is not", async () => {
+  let drops = 0;
+  const flaky = await forum({ "/api/version": () => (++drops === 1 ? { drop: true } : healthy["/api/version"] as Answer) });
+  assert.deepEqual(failed(await smoke(target(flaky.origin, { depth: "light" }))), []);
+  const down = await forum({ "/api/posts/7": boom });
+  await smoke(target(down.origin, { depth: "light" }));
+  assert.equal(down.seen.filter((request) => request.url === "/api/posts/7").length, 1);
+});

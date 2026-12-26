@@ -1,0 +1,34 @@
+name: After deploy
+
+# Looks at the live site once `production` has moved: is this commit what
+# visitors get, and is it healthy? Read-only and without secrets. The release
+# train (scripts/release/deploy.ts, run by Workers Builds) does the releasing
+# and the rolling back; this is the second pair of eyes.
+on:
+  push:
+    branches:
+      - production
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  after-deploy:
+    name: Live site after deploy
+    if: github.ref == 'refs/heads/production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      # No install: this script only uses Node itself.
+      - run: node scripts/release/after-deploy.ts "$GITHUB_SHA"

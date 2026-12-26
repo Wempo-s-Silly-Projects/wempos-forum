@@ -52,10 +52,14 @@ test("the api never names the Cloudflare D1 types directly", () => {
   assert.deepEqual(offenders, [], "use ForumDb / ForumStatement / ForumResult");
 });
 
+// These talk about Cloudflare's API to a fake `fetch` they hand in themselves.
+const FAKE_CLOUDFLARE = ["tests/release/platform-cf.test.ts", "tests/release/rollback.test.ts"];
+
 test("tests never touch a remote D1 database", () => {
   const offenders = walk(join(ROOT, "tests"))
     .filter((path) => path.endsWith(".ts") && !path.endsWith("forum-db-port.test.ts"))
     .filter((path) => /--remote|CLOUDFLARE_API_TOKEN|api\.cloudflare\.com/.test(readFileSync(path, "utf8")))
-    .map((path) => relative(ROOT, path));
+    .map((path) => relative(ROOT, path))
+    .filter((path) => !FAKE_CLOUDFLARE.includes(path));
   assert.deepEqual(offenders, [], "the suite runs on the local node:sqlite D1 fake only");
 });
