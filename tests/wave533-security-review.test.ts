@@ -67,7 +67,8 @@ test("M1: $-patterns in a thread's first line stay literal in the head", async (
   assert.equal(metaContent(head, "name", "description"), DOLLARS + " — a discussion in general chatter on Wempo's Forum");
   assert.equal(metaContent(head, "property", "og:title"), DOLLARS + " — Wempo's Forum");
   // v5.96.0 B1: the body <h1> uses a function replacer too.
-  const h1 = html.match(/<h1 class="server-thread-title">([^<]*)<\/h1>/);
+  // (Page speed 2026-12-26: it doubles as the page heading under a first screen.)
+  const h1 = html.match(/<h1 class="server-thread-title(?: page-heading)?">([^<]*)<\/h1>/);
   assert.ok(h1, "server thread title present");
   assert.equal(decode(h1[1] ?? ""), DOLLARS);
   const ld = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1] ?? ""));

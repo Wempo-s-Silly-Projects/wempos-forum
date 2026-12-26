@@ -149,6 +149,11 @@ import {
   GUEST_ROUTES, loginGate, loginRequiredAgentResponse, privateWhenLoginRequired, requireLoginForApi, settingsForVisitor,
 } from "./api/core/login-required.ts";
 import { attributeEscape, withPageHead } from "./api/seo.ts";
+import {
+  acceptLanguages, firstScreenPath, localeStrings, renderFirstScreen, type PageChrome,
+} from "./api/first-screen.ts";
+import { DEFAULT_SITE_NAME, createTranslator, detectLocale } from "./src/client/i18n.ts";
+import { markFirstScreenRead } from "./api/core/first-screen-read.ts";
 import { accountsOrigin, configuredOrigin } from "./api/core/site.ts";
 import { sourceUrl } from "./api/core/source-url.ts";
 import { isAutoMaintenanceActive, recordMaintenanceHealth } from "./api/core/maintenance.ts";
@@ -210,7 +215,7 @@ function shellMetas(
     .join("");
 }
 
-async function stampedAssetResponse(assetResponse: Response, env: Env, request: Request, url: URL): Promise<Response> {
+async function stampedAssetResponse(assetResponse: Response, env: Env, request: Request, url: URL, ctx: ExecutionContext): Promise<Response> {
   const type = assetResponse.headers.get("Content-Type") || "";
   if (!type.includes("text/html")) return assetResponse;
   // login_required: a guest gets the sign-in page's head (never a post's)
@@ -226,14 +231,27 @@ async function stampedAssetResponse(assetResponse: Response, env: Env, request: 
   }
   const headUrl = guest ? new URL("/signin", url) : url;
   const brandingRead = readStoredBranding(env);
-  const [branding, offModules, fools, settings, html, optInModules] = await Promise.all([
+  const optInRead = optInClientModuleIds(env, request);
+  // First screen: only a real 200 page the visitor may see gets one.
+  // Staff get none: their reads can hold the desk view (hidden posts, banned
+  // members' replies), and a saved copy of a page must never hold those.
+  const firstScreenPathRead = guest || assetResponse.status !== 200 ? Promise.resolve(null)
+    : Promise.all([optInRead, notStaff(request, env)])
+      .then(([optIn, allowed]) => allowed ? firstScreenPath(routeForPath(url.pathname, url.search), url, optIn) : null);
+  const firstScreenRead = firstScreenPathRead.then((path) => readFirstScreen(request, env, ctx, path));
+  const chromeRead = firstScreenRead.then((read) => read
+    ? optInRead.then((optIn) => readPageChrome(request, env, ctx, url, optIn, brandingRead, !read.path.startsWith("/api/posts/"))) : null);
+  const [branding, offModules, fools, settings, shellHtml, optInModules, firstScreen, chrome] = await Promise.all([
     brandingRead,
     offClientModuleIds(env, request),
     saturdayFoolsMeta(env),
     publicSettings(env, request).then((all) => settingsForVisitor(request, env, all)),
     assetResponse.text().then((shell) => withPageHead(shell, request, env, headUrl, brandingRead)),
-    optInClientModuleIds(env, request),
+    optInRead,
+    firstScreenRead,
+    chromeRead,
   ]);
+  const html = withFirstScreen(shellHtml, firstScreen, chrome);
   const stamp = shellMetas(env, branding, fools, offModules, settings, optInModules);
   const headers = new Headers(assetResponse.headers);
   headers.delete("Content-Length");
@@ -346,6 +364,116 @@ async function routeApi(request: Request, env: Env, ctx: ExecutionContext): Prom
   const response = await answerApiRoute(request, env, url, path, method, ctx);
   if (!response) throw new HttpError(404, "that API endpoint doesn't exist!");
   return response;
+}
+
+// Every /api/ request, and the first screen's own read (below), go through
+// this one pipeline: maintenance, Anubis, login_required, the route, then the
+// private/feedback-count shaping.
+async function apiResponse(request: Request, env: Env, ctx: ExecutionContext, url: URL): Promise<Response> {
+  try {
+    const maintenance = await maintenanceApiResponse(request, env, url.pathname);
+    if (maintenance) return negotiateApiError(request, maintenance);
+    const refused = await anubisCheck(request, env);
+    if (refused) return negotiateApiError(request, refused);
+    await requireLoginForApi(request, env, url.pathname);
+    // Australian visitors get no feedback counts (api/core/feedback-counts.ts).
+    return await negotiateApiError(request, await withoutFeedbackCounts(request, await privateWhenLoginRequired(await routeApi(request, env, ctx), request, env)));
+  } catch (error) {
+    return negotiateApiError(request, codedErrorReply(error, "forum request failed:"));
+  }
+}
+
+interface FirstScreenRead { readonly path: string; readonly data: unknown }
+
+// A guest, or a signed-in member who isn't staff (a failed read counts as
+// staff: no first screen, the page loads as before).
+async function notStaff(request: Request, env: Env): Promise<boolean> {
+  if (!request.headers.get("Cookie")) return true;
+  try {
+    const session = await readSession(request, env);
+    return !session?.user || session.user.role === "member";
+  } catch {
+    return false;
+  }
+}
+
+// The first screen (api/first-screen.ts): the page's own first API read, made
+// here with the visitor's own request headers (cookies included) through the
+// same pipeline, so it answers exactly what the client would get. Anything
+// but a 200 JSON answer means no first screen (the page loads as before).
+async function readFirstScreen(request: Request, env: Env, ctx: ExecutionContext, path: string | null): Promise<FirstScreenRead | null> {
+  if (!path || request.method !== "GET") return null;
+  try {
+    const apiUrl = new URL(path, request.url);
+    const headers = new Headers(request.headers);
+    headers.set("Accept", "application/json");
+    headers.delete("If-None-Match");
+    headers.delete("If-Modified-Since");
+    const response = await apiResponse(markFirstScreenRead(new Request(apiUrl, { method: "GET", headers })), env, ctx, apiUrl);
+    if (response.status !== 200 || !(response.headers.get("Content-Type") || "").includes("application/json")) {
+      await response.body?.cancel();
+      return null;
+    }
+    return { path, data: await response.json() };
+  } catch (error) {
+    console.error("first screen read failed; serving the plain shell:", error instanceof Error ? error.name : "unknown");
+    return null;
+  }
+}
+
+// Where the first screen goes: in place of the shell's "loading" line (and,
+// on a thread, of the B1 title/excerpt seo.ts put there for crawlers).
+const SHELL_LOADING = /<p data-i18n="shell\.loading">[\s\S]*?<\/p>/;
+const SERVER_THREAD_TEXT = /<h1 class="server-thread-title">[\s\S]*?<\/h1><p class="server-thread-excerpt">[\s\S]*?<\/p>/;
+
+// The page's own copy (api/first-screen.ts PageChrome), translated the way
+// i18n.ts would for a first visit: the browser's languages, the owner's site
+// texts when that module is on, and the saved branding.
+async function readPageChrome(
+  request: Request, env: Env, ctx: ExecutionContext, url: URL, optInModules: readonly string[], branding: Promise<ShellBranding>,
+  home: boolean,
+): Promise<PageChrome | null> {
+  try {
+    const code = detectLocale(null, acceptLanguages(request.headers.get("Accept-Language")));
+    const siteTexts = optInModules.includes("site-texts")
+      ? readFirstScreen(request, env, ctx, "/api/site-texts?locale=" + encodeURIComponent(code))
+      : Promise.resolve(null);
+    const [english, own, texts, brand, session] = await Promise.all([
+      localeStrings(env.ASSETS, "en"),
+      code === "en" ? Promise.resolve(null) : localeStrings(env.ASSETS, code),
+      siteTexts,
+      branding,
+      home && request.headers.get("Cookie") ? readSession(request, env).catch(() => null) : Promise.resolve(null),
+    ]);
+    const table = (value: unknown): Record<string, string> => value && typeof value === "object"
+      ? Object.fromEntries(Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === "string")) : {};
+    const custom = texts && texts.data && typeof texts.data === "object" ? texts.data as { texts?: unknown; fallback?: unknown } : {};
+    const fallback = { ...english, ...table(custom.fallback) };
+    const messages = { ...(own ?? fallback), ...table(custom.texts) };
+    const translator = createTranslator(code, messages, fallback, {
+      siteName: brand.name || DEFAULT_SITE_NAME, tagline: brand.tagline || "", footer: brand.footer || "",
+    });
+    return {
+      t: (key) => translator.t(key),
+      guest: !(session && session.user),
+      view: url.searchParams.get("view") === "new" ? "new" : "latest",
+    };
+  } catch (error) {
+    console.error("first screen copy failed; serving the feed alone:", error instanceof Error ? error.name : "unknown");
+    return null;
+  }
+}
+
+function withFirstScreen(html: string, read: FirstScreenRead | null, chrome: PageChrome | null): string {
+  if (!read) return html;
+  const markup = renderFirstScreen(read.path, read.data, chrome);
+  if (!markup || !SHELL_LOADING.test(html)) return html;
+  // A thread keeps seo.ts's title <h1> (styled as the page heading) and drops
+  // its excerpt line: the card below carries the opening text.
+  const titled = html.replace(SERVER_THREAD_TEXT, (text) => text
+    .replace('<h1 class="server-thread-title">', '<h1 class="server-thread-title page-heading">')
+    .replace(/<p class="server-thread-excerpt">[\s\S]*?<\/p>/, ""));
+  return titled.replace(SHELL_LOADING, () => markup);
 }
 
 async function applicationHealthCheck(env: Env) {
@@ -556,19 +684,7 @@ export default {
     if (scene) return maintenanceResponse(request, env, scene);
     const otherHost = adminHostRouting(request, env, url);
     if (otherHost) return otherHost;
-    if (url.pathname.startsWith("/api/")) {
-      try {
-        const maintenance = await maintenanceApiResponse(request, env, url.pathname);
-        if (maintenance) return negotiateApiError(request, maintenance);
-        const refused = await anubisCheck(request, env);
-        if (refused) return negotiateApiError(request, refused);
-        await requireLoginForApi(request, env, url.pathname);
-        // Australian visitors get no feedback counts (api/core/feedback-counts.ts).
-        return await negotiateApiError(request, await withoutFeedbackCounts(request, await privateWhenLoginRequired(await routeApi(request, env, ctx), request, env)));
-      } catch (error) {
-        return negotiateApiError(request, codedErrorReply(error, "forum request failed:"));
-      }
-    }
+    if (url.pathname.startsWith("/api/")) return apiResponse(request, env, ctx, url);
     const maintenanceSurface = await maintenancePublicResponse(request, env, url.pathname);
     if (maintenanceSurface) return maintenanceSurface;
     const loginWall = await loginRequiredAgentResponse(request, env, url.pathname, wantsMarkdown(request));
@@ -612,7 +728,7 @@ export default {
     if (!env.ASSETS) return json({ error: "static assets are not configured." }, 503);
     try {
       const page = markAdminHost(withDiscoveryHeaders(
-        secureResponse(await stampedAssetResponse(honestAssetResponse(await env.ASSETS.fetch(unconditional(request)), url), env, request, url)),
+        secureResponse(await stampedAssetResponse(honestAssetResponse(await env.ASSETS.fetch(unconditional(request)), url), env, request, url, ctx)),
         url.pathname,
       ), env, url);
       // Permalinks (G6): only a path that ended up a 404 is looked up.

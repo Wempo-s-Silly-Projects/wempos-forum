@@ -82,12 +82,24 @@ export function homeFeedPath(
   return modulesOn.split(",").map((id) => id.trim()).includes("top-menu") ? null : "/api/posts";
 }
 
+// Thread pages (page speed 2026-12-26): the server already painted the
+// opening post (api/first-screen.ts); the app's own read of it starts here
+// too, so it paints its full card without one more wait. Exactly the path
+// renderPostRoute asks for.
+export function threadPath(loc                                                   )                {
+  const match = /^\/posts\/(\d+)$/.exec(loc?.pathname ?? "");
+  const id = match ? Number(match[1]) : NaN;
+  return Number.isSafeInteger(id) && id > 0 ? "/api/posts/" + String(id) : null;
+}
+
 function readStoredLocale()                {
   try { return globalThis.localStorage?.getItem("wempo-locale") ?? null; } catch { return null; }
 }
 
 if (typeof globalThis.document !== "undefined" && typeof globalThis.fetch === "function") {
   startEarly(bootPaths(globalThis.location, readStoredLocale()));
+  const thread = threadPath(globalThis.location);
+  if (thread) startEarly([thread]);
   // The worker stamps its metas just before </head>, below this script, so
   // the feed waits for the parse to end. readyState turns "interactive"
   // before deferred modules (app.js) run, so api() still finds it.
