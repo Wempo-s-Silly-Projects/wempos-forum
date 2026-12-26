@@ -220,6 +220,7 @@
   "auth.createOwner": "Stvori vlasnika",
   "auth.doorTitle": "dođi i uključi se u razgovor!",
   "auth.lockedBody": "Ovom forumu još trebaju SETUP_SECRET i PASSWORD_PEPPER, svaki od najmanje 32 znaka. Dodaj ih u Cloudflareu, u postavkama svog Workera pod „Variables and Secrets”, pa ponovno učitaj ovu stranicu.",
+  "auth.lockedCode": "Ovom forumu treba SETUP_SECRET od najmanje 32 znaka koji je teško pogoditi, na primjer nasumična slova i brojevi. Dodaj ga u Cloudflareu, u postavkama svog Workera pod „Variables and Secrets”, pa ponovno učitaj ovu stranicu.",
   "auth.lockedTitle": "Prvo postavljanje je zaključano",
   "auth.ownerCreated": "Vlasnički Wempo račun je stvoren!",
   "auth.ownerUsername": "Korisničko ime vlasnika",

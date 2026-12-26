@@ -217,6 +217,7 @@
   "auth.createOwner": "Inhaber anlegen",
   "auth.doorTitle": "komm, mach mit bei der Unterhaltung!",
   "auth.lockedBody": "Diesem Forum fehlen noch ein SETUP_SECRET und ein PASSWORD_PEPPER, jeweils mindestens 32 Zeichen lang. Füg sie in Cloudflare in den Einstellungen deines Workers unter „Variables and Secrets“ hinzu und lade diese Seite dann neu.",
+  "auth.lockedCode": "Dieses Forum braucht ein SETUP_SECRET, das mindestens 32 Zeichen lang und schwer zu erraten ist, zum Beispiel zufällige Buchstaben und Zahlen. Füg es in Cloudflare in den Einstellungen deines Workers unter „Variables and Secrets“ hinzu und lade diese Seite dann neu.",
   "auth.lockedTitle": "Die Ersteinrichtung ist gesperrt",
   "auth.ownerCreated": "Inhaber-Wempo-Account angelegt!",
   "auth.ownerUsername": "Benutzername des Inhabers",

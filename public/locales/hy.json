@@ -217,6 +217,7 @@
   "auth.createOwner": "ստեղծել սեփականատիրոջ հաշիվը",
   "auth.doorTitle": "արի միացիր զրույցին!",
   "auth.lockedBody": "Այս ֆորումին դեռ պետք են SETUP_SECRET և PASSWORD_PEPPER, յուրաքանչյուրն առնվազն 32 նիշ։ Ավելացրեք դրանք Cloudflare-ում՝ ձեր Worker-ի կարգավորումներում, «Variables and Secrets» բաժնում, ապա վերաբեռնեք այս էջը։",
+  "auth.lockedCode": "Այս ֆորումին պետք է առնվազն 32 նիշանոց և դժվար գուշակելի SETUP_SECRET, օրինակ՝ պատահական տառեր և թվեր։ Ավելացրեք այն Cloudflare-ում՝ ձեր Worker-ի կարգավորումներում, «Variables and Secrets» բաժնում, ապա վերաբեռնեք այս էջը։",
   "auth.lockedTitle": "Առաջնային կարգավորումը կողպված է",
   "auth.ownerCreated": "Սեփականատիրոջ Wempo Account-ը ստեղծված է։",
   "auth.ownerUsername": "Սեփականատիրոջ օգտանունը",

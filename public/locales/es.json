@@ -217,6 +217,7 @@
   "auth.createOwner": "Crear propietario",
   "auth.doorTitle": "¡únete a la conversación!",
   "auth.lockedBody": "A este foro todavía le faltan un SETUP_SECRET y un PASSWORD_PEPPER, cada uno de al menos 32 caracteres. Agrégalos en Cloudflare, en la configuración de tu Worker, en \"Variables and Secrets\", y luego recarga esta página.",
+  "auth.lockedCode": "A este foro le falta un SETUP_SECRET de al menos 32 caracteres y difícil de adivinar, como letras y números al azar. Agrégalo en Cloudflare, en la configuración de tu Worker, en \"Variables and Secrets\", y luego recarga esta página.",
   "auth.lockedTitle": "La configuración inicial está bloqueada",
   "auth.ownerCreated": "¡Cuenta Wempo de propietario creada!",
   "auth.ownerUsername": "Nombre de usuario del propietario",

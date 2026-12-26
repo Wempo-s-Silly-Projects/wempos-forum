@@ -217,6 +217,7 @@
   "auth.createOwner": "Creà u pruprietariu",
   "auth.doorTitle": "venite à chjachjarà cun noi!",
   "auth.lockedBody": "Stu forum hà sempre bisognu di un SETUP_SECRET è di un PASSWORD_PEPPER, di almenu 32 caratteri ognunu. Aghjunghjiteli in Cloudflare, in i parametri di u vostru Worker, sottu à \"Variables and Secrets\", è dopu ricaricate sta pagina.",
+  "auth.lockedCode": "Stu forum hà bisognu di un SETUP_SECRET di almenu 32 caratteri è difficiule à induvinà, cum'è lettere è numeri à casu. Aghjunghjitelu in Cloudflare, in i parametri di u vostru Worker, sottu à \"Variables and Secrets\", è dopu ricaricate sta pagina.",
   "auth.lockedTitle": "A cunfigurazione iniziale hè bluccata",
   "auth.ownerCreated": "Contu Wempo di pruprietariu creatu!",
   "auth.ownerUsername": "Nome d'utilizatore di u pruprietariu",

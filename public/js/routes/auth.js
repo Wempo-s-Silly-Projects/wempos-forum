@@ -47,7 +47,7 @@ import { createKidRequestPanel, isKidConsentError } from "../kid-pages.js";
 
                         
                           
-                            
+                        
  
 
 // The home route's guest rung: a short door panel that sends people to the
@@ -399,18 +399,22 @@ function setupForm()              {
   return panel;
 }
 
-function renderSetupLocked()       {
+// What keeps the setup form shut: "open" means nothing does, "code" means only
+// the SETUP_SECRET does (missing, short or easy to guess).
+                                                    
+
+function renderSetupLocked(lock                       )       {
   const panel = createPanel(
     t("auth.lockedTitle"),
-    t("auth.lockedBody"),
+    lock === "code" ? t("auth.lockedCode") : t("auth.lockedBody"),
   );
   mainContent().append(panel);
 }
 
-function renderHomeAccess(session                    , setupRequired         , setupConfigured         )       {
+function renderHomeAccess(session                    , setupRequired         , lock                       )       {
   if (setupRequired) {
-    if (setupConfigured) mainContent().append(setupForm());
-    else renderSetupLocked();
+    if (lock === "open") mainContent().append(setupForm());
+    else renderSetupLocked(lock);
     return;
   }
   if (!session.user) doorPanel();
@@ -418,8 +422,8 @@ function renderHomeAccess(session                    , setupRequired         , s
 
 function renderSetupRoute(context              )       {
   if (context.setupRequired) {
-    if (context.setupConfigured) mainContent().append(setupForm());
-    else renderSetupLocked();
+    if (context.setupLock === "open") mainContent().append(setupForm());
+    else renderSetupLocked(context.setupLock);
     return;
   }
   addText(document, mainContent(), "p", t("auth.setupDone"), "empty-state");

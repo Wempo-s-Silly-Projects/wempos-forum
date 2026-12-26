@@ -217,6 +217,7 @@
   "auth.createOwner": "Създай собственик",
   "auth.doorTitle": "ела и се включи в разговора!",
   "auth.lockedBody": "На този форум още му трябват SETUP_SECRET и PASSWORD_PEPPER, всеки поне 32 знака. Добави ги в Cloudflare, в настройките на твоя Worker, под „Variables and Secrets“, и после презареди тази страница.",
+  "auth.lockedCode": "На този форум му трябва SETUP_SECRET, който е поне 32 знака и е труден за отгатване, например случайни букви и цифри. Добави го в Cloudflare, в настройките на твоя Worker, под „Variables and Secrets“, и после презареди тази страница.",
   "auth.lockedTitle": "Първоначалната настройка е заключена",
   "auth.ownerCreated": "Wempo акаунтът на собственика е създаден!",
   "auth.ownerUsername": "Потребителско име на собственика",

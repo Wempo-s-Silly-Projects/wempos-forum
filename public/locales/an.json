@@ -217,6 +217,7 @@
   "auth.createOwner": "Creyar propietario",
   "auth.doorTitle": "viene a charrar con nusatros!",
   "auth.lockedBody": "A iste foro encara le fan falta un SETUP_SECRET y un PASSWORD_PEPPER, de 32 caracters u más cadagún. Adhibe-los en Cloudflare, en os achustes d'o tuyo Worker, en \"Variables and Secrets\", y dimpués recarga ista pachina.",
+  "auth.lockedCode": "A iste foro le fa falta un SETUP_SECRET de 32 caracters u más y dificil d'adevinar, como letras y numeros a l'azar. Adhibe-lo en Cloudflare, en os achustes d'o tuyo Worker, en \"Variables and Secrets\", y dimpués recarga ista pachina.",
   "auth.lockedTitle": "A configuración inicial ye bloqueyada",
   "auth.ownerCreated": "Wempo Account de propietario creyada!",
   "auth.ownerUsername": "Nombre d'usuario d'o propietario",

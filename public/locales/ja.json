@@ -217,6 +217,7 @@
   "auth.createOwner": "オーナーを作成",
   "auth.doorTitle": "会話に参加しませんか？",
   "auth.lockedBody": "このフォーラムにはまだ SETUP_SECRET と PASSWORD_PEPPER が必要です。どちらも 32 文字以上にしてください。Cloudflare で Worker の設定を開き、「Variables and Secrets」に追加してから、このページを再読み込みしてください。",
+  "auth.lockedCode": "このフォーラムには、32 文字以上で推測されにくい SETUP_SECRET が必要です（ランダムな英数字など）。Cloudflare で Worker の設定を開き、「Variables and Secrets」に追加してから、このページを再読み込みしてください。",
   "auth.lockedTitle": "初期セットアップはロックされています",
   "auth.ownerCreated": "オーナー用 Wempo Account を作成しました！",
   "auth.ownerUsername": "オーナーのユーザー名",

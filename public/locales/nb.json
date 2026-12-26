@@ -217,6 +217,7 @@
   "auth.createOwner": "Opprett eier",
   "auth.doorTitle": "kom og bli med i samtalen!",
   "auth.lockedBody": "Dette forumet mangler fortsatt en SETUP_SECRET og en PASSWORD_PEPPER, hver på minst 32 tegn. Legg dem til i Cloudflare, i innstillingene for Workeren din under «Variables and Secrets», og last så inn denne siden på nytt.",
+  "auth.lockedCode": "Dette forumet trenger en SETUP_SECRET på minst 32 tegn som er vanskelig å gjette, for eksempel tilfeldige bokstaver og tall. Legg den til i Cloudflare, i innstillingene for Workeren din under «Variables and Secrets», og last så inn denne siden på nytt.",
   "auth.lockedTitle": "Førstegangsoppsettet er låst",
   "auth.ownerCreated": "Eierkonto for Wempo opprettet!",
   "auth.ownerUsername": "Eierens brukernavn",

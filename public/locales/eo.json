@@ -217,6 +217,7 @@
   "auth.createOwner": "Krei posedanton",
   "auth.doorTitle": "venu kaj aliĝu al la konversacio!",
   "auth.lockedBody": "Ĉi tiu forumo ankoraŭ bezonas SETUP_SECRET kaj PASSWORD_PEPPER, ĉiun almenaŭ 32 signojn longa. Aldonu ilin en Cloudflare, en la agordoj de via Worker sub \"Variables and Secrets\", kaj poste reŝargu ĉi tiun paĝon.",
+  "auth.lockedCode": "Ĉi tiu forumo bezonas SETUP_SECRET, kiu estas almenaŭ 32 signojn longa kaj malfacile divenebla, ekzemple hazardajn literojn kaj ciferojn. Aldonu ĝin en Cloudflare, en la agordoj de via Worker sub \"Variables and Secrets\", kaj poste reŝargu ĉi tiun paĝon.",
   "auth.lockedTitle": "La unua agordo estas ŝlosita",
   "auth.ownerCreated": "Wempo-konto de posedanto kreita!",
   "auth.ownerUsername": "Uzantnomo de la posedanto",

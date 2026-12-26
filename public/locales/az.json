@@ -217,6 +217,7 @@
   "auth.createOwner": "Sahib yarat",
   "auth.doorTitle": "gəl, söhbətə qoşul!",
   "auth.lockedBody": "Bu foruma hələ SETUP_SECRET və PASSWORD_PEPPER lazımdır, hər biri ən azı 32 simvol olmalıdır. Onları Cloudflare-də, Worker-inin ayarlarında \"Variables and Secrets\" bölməsinə əlavə et, sonra bu səhifəni yenilə.",
+  "auth.lockedCode": "Bu foruma ən azı 32 simvolluq və təxmin edilməsi çətin olan SETUP_SECRET lazımdır, məsələn, təsadüfi hərflər və rəqəmlər. Onu Cloudflare-də, Worker-inin ayarlarında \"Variables and Secrets\" bölməsinə əlavə et, sonra bu səhifəni yenilə.",
   "auth.lockedTitle": "İlkin quraşdırma kilidlidir",
   "auth.ownerCreated": "Sahib Wempo Account yaradıldı!",
   "auth.ownerUsername": "Sahibin istifadəçi adı",

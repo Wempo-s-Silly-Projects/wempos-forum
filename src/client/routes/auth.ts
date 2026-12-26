@@ -47,7 +47,7 @@ interface SignInContext {
 
 interface SetupContext {
   setupRequired?: boolean;
-  setupConfigured?: boolean;
+  setupLock?: SetupLock;
 }
 
 // The home route's guest rung: a short door panel that sends people to the
@@ -399,18 +399,22 @@ function setupForm(): HTMLElement {
   return panel;
 }
 
-function renderSetupLocked(): void {
+// What keeps the setup form shut: "open" means nothing does, "code" means only
+// the SETUP_SECRET does (missing, short or easy to guess).
+export type SetupLock = "open" | "code" | "secrets";
+
+function renderSetupLocked(lock: SetupLock | undefined): void {
   const panel = createPanel(
     t("auth.lockedTitle"),
-    t("auth.lockedBody"),
+    lock === "code" ? t("auth.lockedCode") : t("auth.lockedBody"),
   );
   mainContent().append(panel);
 }
 
-function renderHomeAccess(session: { user?: unknown }, setupRequired: boolean, setupConfigured: boolean): void {
+function renderHomeAccess(session: { user?: unknown }, setupRequired: boolean, lock: SetupLock | undefined): void {
   if (setupRequired) {
-    if (setupConfigured) mainContent().append(setupForm());
-    else renderSetupLocked();
+    if (lock === "open") mainContent().append(setupForm());
+    else renderSetupLocked(lock);
     return;
   }
   if (!session.user) doorPanel();
@@ -418,8 +422,8 @@ function renderHomeAccess(session: { user?: unknown }, setupRequired: boolean, s
 
 function renderSetupRoute(context: SetupContext): void {
   if (context.setupRequired) {
-    if (context.setupConfigured) mainContent().append(setupForm());
-    else renderSetupLocked();
+    if (context.setupLock === "open") mainContent().append(setupForm());
+    else renderSetupLocked(context.setupLock);
     return;
   }
   addText(document, mainContent(), "p", t("auth.setupDone"), "empty-state");

@@ -217,6 +217,7 @@
   "auth.createOwner": "ပိုင်ရှင်အကောင့် ဖန်တီးရန်",
   "auth.doorTitle": "စကားဝိုင်းထဲ လာပါဝင်လိုက်ပါ!",
   "auth.lockedBody": "ဤဖိုရမ်တွင် SETUP_SECRET နှင့် PASSWORD_PEPPER လိုအပ်နေသေးသည်။ တစ်ခုစီသည် အနည်းဆုံး စာလုံး 32 လုံး ရှိရမည်။ Cloudflare ရှိ သင့် Worker ၏ ဆက်တင်များတွင် \"Variables and Secrets\" အောက်၌ ထည့်ပြီးနောက် ဤစာမျက်နှာကို ပြန်ဖွင့်ပါ။",
+  "auth.lockedCode": "ဤဖိုရမ်တွင် အနည်းဆုံး စာလုံး 32 လုံးရှိပြီး ခန့်မှန်းရခက်သော SETUP_SECRET လိုအပ်သည်။ ဥပမာ ကျပန်း စာလုံးနှင့် ဂဏန်းများ။ Cloudflare ရှိ သင့် Worker ၏ ဆက်တင်များတွင် \"Variables and Secrets\" အောက်၌ ထည့်ပြီးနောက် ဤစာမျက်နှာကို ပြန်ဖွင့်ပါ။",
   "auth.lockedTitle": "ပထမဆုံးပြင်ဆင်မှုကို လော့ခ်ချထားပါတယ်",
   "auth.ownerCreated": "ပိုင်ရှင် Wempo Account ဖန်တီးပြီးပါပြီ!",
   "auth.ownerUsername": "ပိုင်ရှင်အသုံးပြုသူအမည်",

@@ -217,6 +217,7 @@
   "auth.createOwner": "Tulajdonos létrehozása",
   "auth.doorTitle": "gyere, csatlakozz a beszélgetéshez!",
   "auth.lockedBody": "Ennek a fórumnak még kell egy SETUP_SECRET és egy PASSWORD_PEPPER, mindkettő legalább 32 karakter hosszú. Add hozzá őket a Cloudflare-ben, a Workered beállításainál a „Variables and Secrets” alatt, aztán töltsd újra ezt az oldalt.",
+  "auth.lockedCode": "Ennek a fórumnak olyan SETUP_SECRET kell, ami legalább 32 karakter hosszú és nehéz kitalálni, például véletlenszerű betűk és számok. Add hozzá a Cloudflare-ben, a Workered beállításainál a „Variables and Secrets” alatt, aztán töltsd újra ezt az oldalt.",
   "auth.lockedTitle": "Az első beállítás zárolva van",
   "auth.ownerCreated": "Tulajdonosi Wempo Account létrehozva!",
   "auth.ownerUsername": "Tulajdonos felhasználóneve",

@@ -217,6 +217,7 @@
   "auth.createOwner": "Sortu jabea",
   "auth.doorTitle": "zatoz elkarrizketara!",
   "auth.lockedBody": "Foro honek SETUP_SECRET eta PASSWORD_PEPPER behar ditu oraindik, bakoitza gutxienez 32 karakterekoa. Gehitu itzazu Cloudflare-n, zure Worker-aren ezarpenetan, \"Variables and Secrets\" atalean, eta gero kargatu berriro orri hau.",
+  "auth.lockedCode": "Foro honek gutxienez 32 karaktereko eta asmatzeko zaila den SETUP_SECRET bat behar du, adibidez ausazko letrak eta zenbakiak. Gehitu ezazu Cloudflare-n, zure Worker-aren ezarpenetan, \"Variables and Secrets\" atalean, eta gero kargatu berriro orri hau.",
   "auth.lockedTitle": "Lehen konfigurazioa blokeatuta dago",
   "auth.ownerCreated": "Jabearen Wempo Account sortu da!",
   "auth.ownerUsername": "Jabearen erabiltzaile-izena",

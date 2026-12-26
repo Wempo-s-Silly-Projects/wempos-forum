@@ -36,7 +36,7 @@ import {
   setMessage,
 } from "../dom.js";
 import { state } from "../state.js";
-import { renderHomeAccess } from "./auth.js";
+import { renderHomeAccess,                } from "./auth.js";
 import { renderTotpSettings } from "./twofa.js";
 import { renderAccountSecurity } from "../account-security.js";
 import { renderRecoveryEmailSettings } from "../recovery-email.js";
@@ -146,7 +146,7 @@ import { createSavedSearch } from "../saved-search.js";
                        
                                 
                                    
-                                     
+                                 
  
                                       
                          
@@ -421,7 +421,7 @@ async function renderSettingsRoute(context             , version        ) {
   renderAccountSettings({ user: context.session.user }, (fun?.createFunExtrasPanel ?? null)                   , profileSettings);
 }
 
-function renderHome(session             , setupRequired         , setupConfigured         , data          , route           ) {
+function renderHome(session             , setupRequired         , setupLock                       , data          , route           ) {
   const main = mainContent();
   if (route.name === "home") {
     // Welcome banner (Discourse-parity D11): guests and new members only;
@@ -431,7 +431,7 @@ function renderHome(session             , setupRequired         , setupConfigure
     void loadWelcomeBanner({ doc: document, slot: welcomeSlot });
   }
   renderIntroduction();
-  renderHomeAccess(session, setupRequired, setupConfigured);
+  renderHomeAccess(session, setupRequired, setupLock);
   renderHomeContent(session, data, route);
   // v5.56: where the collapsed settings used to sit, one link into the hub.
   if (session.user) main.append(createSettingsLinkPanel(document));
@@ -529,7 +529,7 @@ async function renderHomeRoute(givenRoute           , context             , vers
     ? { search: await api(searchApiPath(route)) }
     : { feed: await api("/api/posts" + (feedViewQuery(route.view) ? "?" + feedViewQuery(route.view) : "")) })                       ;
   if (version !== state.renderVersion) return;
-  renderHome(context.session, Boolean(context.setupRequired), Boolean(context.setupConfigured), data, route);
+  renderHome(context.session, Boolean(context.setupRequired), context.setupLock, data, route);
 }
 
 // Suggestions board route (v2.4.1): the existing feed UI, pointed at

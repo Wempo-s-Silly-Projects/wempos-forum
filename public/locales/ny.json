@@ -217,6 +217,7 @@
   "auth.createOwner": "Pangani mwini",
   "auth.doorTitle": "bwerani mudzacheze nafe!",
   "auth.lockedBody": "Bwalo ili likufunikabe SETUP_SECRET ndi PASSWORD_PEPPER, iliyonse ya zilembo zosachepera 32. Ziwonjezereni mu Cloudflare, mu zokonda za Worker yanu pansi pa \"Variables and Secrets\", kenako tsegulaninso tsambali.",
+  "auth.lockedCode": "Bwalo ili likufunika SETUP_SECRET ya zilembo zosachepera 32 komanso yovuta kuganizira, monga zilembo ndi manambala osakanikirana. Iwonjezereni mu Cloudflare, mu zokonda za Worker yanu pansi pa \"Variables and Secrets\", kenako tsegulaninso tsambali.",
   "auth.lockedTitle": "Kukonza koyamba kwatsekedwa",
   "auth.ownerCreated": "Wempo Account ya mwini yapangidwa!",
   "auth.ownerUsername": "Dzina la mwini",

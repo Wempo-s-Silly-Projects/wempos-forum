@@ -25,6 +25,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
+import { parseManifest } from "../scripts/community-rules.ts";
 import { buildCommunityTree } from "../scripts/community-template.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -92,12 +93,15 @@ test("builds a tree with community settings and without our own", () => {
     assert.equal(config.vars.ACCOUNTS_ORIGIN, "");
 
     // The manifest lets a later update tell our files from the owner's edits.
-    const community = JSON.parse(read("community.json"));
+    const written = JSON.parse(read("community.json"));
+    const community = parseManifest(read("community.json"));
     assert.equal(community.commit, SHA);
     assert.equal(community.branch, "community");
     assert.equal(community.version, "1.2.3");
     assert.deepEqual(community.settings, { "wrangler.jsonc": config, "package.json": manifest });
     assert.deepEqual(Object.keys(community.files), [".dev.vars.example", "README.md", "docs/self-hosting.md", "pnpm-workspace.yaml", "worker.ts"]);
+    // One "<path> <checksum>" line each, so no scanner takes a checksum for a key.
+    for (const line of written.files) assert.match(line, /^\S.* [0-9a-f]{64}$/);
   });
 });
 

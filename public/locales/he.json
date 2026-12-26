@@ -217,6 +217,7 @@
   "auth.createOwner": "יצירת בעלים",
   "auth.doorTitle": "בואו להצטרף לשיחה!",
   "auth.lockedBody": "לפורום הזה עדיין חסרים SETUP_SECRET ו־PASSWORD_PEPPER, כל אחד באורך 32 תווים לפחות. הוסיפו אותם ב־Cloudflare, בהגדרות של ה־Worker שלכם תחת \"Variables and Secrets\", ואז טענו מחדש את הדף.",
+  "auth.lockedCode": "הפורום הזה צריך SETUP_SECRET באורך 32 תווים לפחות שקשה לנחש, למשל אותיות ומספרים אקראיים. הוסיפו אותו ב־Cloudflare, בהגדרות של ה־Worker שלכם תחת \"Variables and Secrets\", ואז טענו מחדש את הדף.",
   "auth.lockedTitle": "ההגדרה הראשונית נעולה",
   "auth.ownerCreated": "חשבון ה־Wempo של הבעלים נוצר!",
   "auth.ownerUsername": "שם המשתמש של הבעלים",

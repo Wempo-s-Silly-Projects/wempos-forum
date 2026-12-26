@@ -217,6 +217,7 @@
   "auth.createOwner": "สร้างบัญชีเจ้าของ",
   "auth.doorTitle": "มาร่วมวงคุยกันเถอะ!",
   "auth.lockedBody": "ฟอรัมนี้ยังต้องมี SETUP_SECRET และ PASSWORD_PEPPER ยาวอย่างน้อยค่าละ 32 ตัวอักษร เพิ่มได้ใน Cloudflare ที่การตั้งค่า Worker ของคุณ ใต้ \"Variables and Secrets\" แล้วโหลดหน้านี้ใหม่",
+  "auth.lockedCode": "ฟอรัมนี้ต้องมี SETUP_SECRET ที่ยาวอย่างน้อย 32 ตัวอักษรและเดายาก เช่น ตัวอักษรและตัวเลขแบบสุ่ม เพิ่มได้ใน Cloudflare ที่การตั้งค่า Worker ของคุณ ใต้ \"Variables and Secrets\" แล้วโหลดหน้านี้ใหม่",
   "auth.lockedTitle": "การตั้งค่าครั้งแรกถูกล็อก",
   "auth.ownerCreated": "สร้าง Wempo Account เจ้าของแล้ว!",
   "auth.ownerUsername": "ชื่อผู้ใช้ของเจ้าของ",

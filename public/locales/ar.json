@@ -229,6 +229,7 @@
   "auth.createOwner": "إنشاء المالك",
   "auth.doorTitle": "تعال وانضم إلى الحديث!",
   "auth.lockedBody": "ما زال هذا المنتدى يحتاج إلى SETUP_SECRET وPASSWORD_PEPPER، لا يقل طول كل منهما عن 32 حرفًا. أضفهما في Cloudflare، ضمن إعدادات Worker الخاص بك تحت \"Variables and Secrets\"، ثم أعد تحميل هذه الصفحة.",
+  "auth.lockedCode": "يحتاج هذا المنتدى إلى SETUP_SECRET لا يقل طوله عن 32 حرفًا ويصعب تخمينه، مثل حروف وأرقام عشوائية. أضفه في Cloudflare، ضمن إعدادات Worker الخاص بك تحت \"Variables and Secrets\"، ثم أعد تحميل هذه الصفحة.",
   "auth.lockedTitle": "الإعداد الأولي مقفل",
   "auth.ownerCreated": "تم إنشاء حساب Wempo للمالك!",
   "auth.ownerUsername": "اسم مستخدم المالك",

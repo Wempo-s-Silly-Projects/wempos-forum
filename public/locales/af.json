@@ -217,6 +217,7 @@
   "auth.createOwner": "Skep eienaar",
   "auth.doorTitle": "kom gesels saam!",
   "auth.lockedBody": "Hierdie forum het nog 'n SETUP_SECRET en 'n PASSWORD_PEPPER nodig, elkeen minstens 32 karakters lank. Voeg hulle by in Cloudflare, in jou Worker se instellings onder \"Variables and Secrets\", en herlaai dan hierdie bladsy.",
+  "auth.lockedCode": "Hierdie forum het 'n SETUP_SECRET nodig wat minstens 32 karakters lank is en moeilijk is om te raai, soos lukrake letters en syfers. Voeg dit by in Cloudflare, in jou Worker se instellings onder \"Variables and Secrets\", en herlaai dan hierdie bladsy.",
   "auth.lockedTitle": "Eerste opstelling is gesluit",
   "auth.ownerCreated": "Eienaar se Wempo-rekening geskep!",
   "auth.ownerUsername": "Eienaar se gebruikersnaam",

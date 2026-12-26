@@ -217,6 +217,7 @@
   "auth.createOwner": "创建站长账号",
   "auth.doorTitle": "快来一起聊聊吧！",
   "auth.lockedBody": "这个论坛还缺少 SETUP_SECRET 和 PASSWORD_PEPPER，每个至少 32 个字符。请在 Cloudflare 里打开你的 Worker 设置，在“Variables and Secrets”下添加它们，然后重新加载本页。",
+  "auth.lockedCode": "这个论坛需要一个至少 32 个字符、不容易猜到的 SETUP_SECRET，比如随机的字母和数字。请在 Cloudflare 里打开你的 Worker 设置，在“Variables and Secrets”下添加它，然后重新加载本页。",
   "auth.lockedTitle": "首次设置已锁定",
   "auth.ownerCreated": "站长 Wempo 账号已创建！",
   "auth.ownerUsername": "站长用户名",
