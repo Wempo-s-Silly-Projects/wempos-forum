@@ -21,6 +21,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
+import { judgeCoverage } from "./e2e/judge-coverage.ts";
 import { partOf } from "./e2e/parts.ts";
 
 const workflow = readFileSync(new URL("../.github/workflows/browser-check.yml", import.meta.url), "utf8");
@@ -45,4 +46,23 @@ test("the job the release train reads always runs and fails unless every part pa
   assert.match(job, /\n {4}if: always\(\)\n/);
   assert.match(job, /RESULT: \$\{\{ needs\.parts\.result \}\}/);
   assert.match(job, /test "\$RESULT" = success/);
+});
+
+test("the last job counts as many lists as there are parts", () => {
+  const parts = /^ +part: \[(.+)\]$/m.exec(workflow)?.[1]?.split(",").length;
+  assert.match(workflow, new RegExp(`e2e-coverage\\.ts covered ${parts}\\n`));
+});
+
+test("an action no part tried fails the check unless its reason is written down", () => {
+  const tallies = [{ kind: "write", total: 4 }, { kind: "form", total: 1 }];
+  const parts = [
+    { tallies, missing: ["write a", "write b", "write c", "form f"] },
+    { tallies, missing: ["write b", "write c", "write d"] },
+  ];
+  const verdict = judgeCoverage(parts, { "write c": "needs a real phone", "write a": "old line" });
+  assert.deepEqual(verdict.unexplained, ["write b"]);
+  assert.deepEqual(verdict.outdated, ["write a"]);
+  assert.deepEqual(verdict.lines, ["touched write: 2 of 4", "touched form: 1 of 1"]);
+  assert.deepEqual(judgeCoverage(parts, { "write b": " ", "write c": "ok" }).unexplained, ["write b"], "an empty reason isn't one");
+  assert.throws(() => judgeCoverage([], {}), /no part left/);
 });
