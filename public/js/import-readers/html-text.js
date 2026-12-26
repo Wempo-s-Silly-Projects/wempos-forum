@@ -50,6 +50,8 @@ const HIDDEN_CLASS = /(?:^|\s)(?:hidden|hide|d-none|display-none|invisible)(?:\s
 const HIDDEN_STYLE = /(?:^|;)(?:display:none|visibility:(?:hidden|collapse)|content-visibility:hidden|color:transparent|opacity:0(?:\.0*)?(?:%|!|;|$)|font-size:0(?:\.0*)?(?:[a-z%]|!|;|$))/;
 /** Pushed off the page, or squeezed to nothing. */
 const OFF_PAGE = /(?:^|;)(?:left|top|right|text-indent|margin-left|margin-top):-\d{3,}|(?:^|;)clip:rect\(0/;
+/** What a second "display" or "visibility" must say to win over a hidden one. */
+const SHOWS = { display: /^(?:block|inline|inline-block|flex|inline-flex|grid|inline-grid|flow-root|list-item|contents|table(?:-[a-z]+)*)$/, visibility: /^visible$/ };
 const SQUEEZED = /(?:^|;)(?:max-)?(?:height|width):0(?:px)?(?:!|;|$)/;
 
 function at(re, s, index) {
@@ -81,16 +83,31 @@ function readTag(s, index) {
   }
 }
 
+/** In a style the last word on a property counts, "!important" before that.
+ *  Drops a "display" or "visibility" that a later one switched back on. One
+ *  the browser wouldn't know changes nothing, and with quotes, brackets or
+ *  escapes in it the style stays as it is: those can hide a ";". */
+function lastWord(style) {
+  if (/["'()\\]/.test(style)) return style;
+  const parts = style.split(";").map((part) => /^(display|visibility):(.*?)(!important)?$/.exec(part) ?? part);
+  const back = Object.keys(SHOWS).filter((name) => {
+    const own = parts.filter((part) => part[1] === name && Array.isArray(part));
+    const last = own.findLast((part) => part[3]) ?? own.at(-1);
+    return last !== undefined && SHOWS[name].test(last[2]);
+  });
+  return parts.filter((part) => !Array.isArray(part) || !back.includes(part[1])).map((part) => (Array.isArray(part) ? part[0] : part)).join(";");
+}
+
 function isHidden(tag) {
   if (UNSEEN.has(tag.name) || tag.attrs.has("hidden") || tag.attrs.has("popover")) return true;
   if (tag.name === "dialog" && !tag.attrs.has("open")) return true;
   if (tag.name === "input" && tag.attrs.get("type")?.toLowerCase() === "hidden") return true;
   if (HIDDEN_CLASS.test(tag.attrs.get("class") ?? "")) return true;
-  const style = (tag.attrs.get("style") ?? "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, "").toLowerCase();
+  const style = lastWord((tag.attrs.get("style") ?? "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, "").toLowerCase());
   return HIDDEN_STYLE.test(style) || OFF_PAGE.test(style) || (style.includes("overflow:hidden") && SQUEEZED.test(style));
 }
 
-/** Where a comment, <!...> or <?...> that starts at `index` ends. */
+/** Where a comment, <!...>, <?...> or </ ...> that starts at `index` ends. */
 function commentEnd(s, index) {
   if (!s.startsWith("<!--", index)) {
     const close = s.indexOf(">", index);
@@ -105,7 +122,8 @@ function commentEnd(s, index) {
   return m ? m.index + m[0].length : s.length;
 }
 
-const isComment = (s, index) => s[index + 1] === "!" || s[index + 1] === "?";
+/** An end tag has to start with a letter; "</ like this>" is a comment too. */
+const isComment = (s, index) => /^<(?:[!?]|\/[^A-Za-z])/.test(s.slice(index, index + 3));
 
 function rawTextEnd(s, tag) {
   const close = new RegExp(`</${tag.name}(?=[\\s/>])[^<>]*>`, "gi");

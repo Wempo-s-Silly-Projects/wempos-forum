@@ -120,8 +120,10 @@ export function parseOldPath(pathname, search) {
   const [whole, inQuery] = (/(^|\/)(?:index\.php)?$/.test(pathname) && /^\?([a-z][a-z0-9_-]*\/[^&=]*|thread-[\d-]+\.html)/i.exec(plain)) || [""];
   const path = decoded(inQuery ? pathname.replace(/index\.php$/, "") + inQuery : pathname);
   if (path === null) return [];
+  // MyBB's plain-text copy of every topic: only what follows says which one.
+  const short = path.replace(/^.*\/archive\/index\.php(?=\/thread-)/, "");
   const query = new URLSearchParams(plain.slice(whole.length));
-  const hits = [RULES, RENAMED].flatMap((sources) => withoutFolders(path).flatMap((shorter) =>
+  const hits = [RULES, RENAMED].flatMap((sources) => withoutFolders(short).flatMap((shorter) =>
     Object.entries(sources).map(([source, rules]) => ({ source, ...applyRules(rules, shorter, query) })))).filter((hit) => hit.id);
   return [...new Map(hits.map((hit) => [`${hit.source}:${hit.kind}:${hit.id}`, hit])).values()];
 }

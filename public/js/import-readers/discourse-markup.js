@@ -215,6 +215,7 @@ function blocks(s, ctx) {
     ctx.polls++;
     return `\n\n${trimBlock(inner)}\n\n`;
   });
+  out = unwrap(out, "wrap", (_v, inner) => inner);
   return out;
 }
 
@@ -236,6 +237,9 @@ function finish(s, ctx) {
     .trim()
     .replace(new RegExp(`${CODE_MARK}(\\d+)${CODE_MARK}`, "g"), (_m, i) => ctx.code[Number(i)] ?? "");
 }
+
+/** Words for browsers that can't show the tag they are in. */
+const FALLBACK = /(<(rp|audio|video)\b[^<>]*>)[^<>]+(<\/\2\s*>)/gi;
 
 /** Discourse drops a script with its text; other tags only lose the tag. */
 const SCRIPT = /<script\b[^<>]*>[\s\S]*?(?:<\/script\b[^<>]*>|$)/gi;
@@ -260,8 +264,11 @@ function inHtmlBlock(s, at) {
  * HTML comments out, before pictures and links are collected. One that never
  * closes hides the rest of the post when it is raw HTML (Discourse's
  * sanitizer drops it all), and is plain words in the middle of a sentence.
+ * `page` is what the old page showed: a comment that Discourse didn't take for
+ * one ("--" or an empty line in it) stands there in full.
  */
-function withoutComments(s, ctx) {
+function withoutComments(s, ctx, page) {
+  const onPage = (text) => page !== undefined && wordsOf(text).length > 0 && wordsOf(text).every((word) => page.includes(word));
   let out = "";
   let i = 0;
   for (;;) {
@@ -269,6 +276,13 @@ function withoutComments(s, ctx) {
     if (open < 0) return out + s.slice(i);
     out += s.slice(i, open);
     const close = s.indexOf("-->", open + 4);
+    const whole = close < 0 ? "" : s.slice(open, close + 3);
+    const empty = /^<!---?>/.exec(whole)?.[0].length ?? 0;
+    if (onPage(whole) && (empty > 0 || page.includes("<!--"))) {
+      out += whole.slice(empty);
+      i = close + 3;
+      continue;
+    }
     if (close >= 0) {
       ctx.hidden += 1;
       i = close + 3;
@@ -407,7 +421,8 @@ export function convertDiscourseRaw(raw, html = false, options = {}) {
   } else {
     s = splitFences(s, ctx);
     s = protectInlineCode(s, ctx);
-    s = withoutComments(s, ctx).replace(SCRIPT, () => { ctx.hidden += 1; return ""; });
+    s = withoutComments(s, ctx, options.cooked === undefined ? undefined : pageWords(options.cooked)).replace(SCRIPT, () => { ctx.hidden += 1; return ""; })
+      .replace(FALLBACK, (_m, open, _tag, close) => { ctx.hidden += 1; return open + close; });
     if (typeof options.hideBoxes === "number") s = withoutHideBoxes(s, options.hideBoxes, ctx);
     if (options.footnotes !== false) s = withoutUnusedFootnotes(s, ctx);
     s = withoutDefinitions(s, ctx);
@@ -437,6 +452,26 @@ const LONE_LINK = /^[>\s]*https?:\/\/\S*?([^\s/?=&#]+)\/?\s*$/i;
 const plain = (s) => s.normalize("NFKC").toLowerCase();
 const wordsOf = (s) => plain(s.replace(/&#?\w+;/g, " ")).match(WORD) ?? [];
 
+/** Everything a visitor could read on the page, for looking words up in. Twice:
+ *  a tag can stand between two words or in the middle of one. */
+function pageWords(cooked) {
+  const parts = shownParts(cooked).map(decodeEntities);
+  return plain(`${parts.join(" ")} ${parts.join("")}`);
+}
+
+const CODE_NAME = /^\[([a-z-]+)/i;
+const DATE_CODES = new Set(["date", "date-range", "timezones"]);
+const DATE_PARTS = /\d{4}-\d{2}-\d{2}(?:T[\d:]+)?|\b\d{1,2}:\d{2}(?::\d{2})?\b|(?<=\btimezone=["']?)[\w/+-]+/g;
+
+/** The settings of a code never stood on the page as typed. A date keeps its
+ *  day, time and place; the rest goes. */
+function withoutSettings(line, page) {
+  return line.replace(SETTINGS, (code) => {
+    if (wordsOf(code).every((word) => page.includes(word))) return code;
+    return DATE_CODES.has((CODE_NAME.exec(code)?.[1] ?? "").toLowerCase()) ? (code.match(DATE_PARTS) ?? []).join(" ") : "";
+  });
+}
+
 /** true: every word is on the page; false: one isn't; null: no words to go by. */
 function isOnPage(line, page, source) {
   const inSource = FENCE_LINE.test(line) ? line : LONE_LINK.exec(line)?.[1];
@@ -454,15 +489,16 @@ function uploadOnPage(ref, cooked) {
 /** What convertDiscourseRaw made, without what the page didn't show:
  *  everything from the first such line to the last. */
 export function asPageShowed(rendered, cooked) {
-  const page = plain(shownParts(cooked).map(decodeEntities).join(" "));
+  const page = pageWords(cooked);
   const source = plain(decodeEntities(cooked));
-  const lines = rendered.text.split("\n");
-  const seen = lines.map((line) => isOnPage(line, page, source));
+  const typed = rendered.text.split("\n");
+  const seen = typed.map((line) => isOnPage(line, page, source));
+  const lines = typed.map((line) => withoutSettings(line, page));
   let from = seen.indexOf(false);
   let to = seen.lastIndexOf(false);
   const uploads = rendered.uploads.filter((ref) => uploadOnPage(ref, cooked));
   const remoteImages = rendered.remoteImages.filter((url) => source.includes(plain(url)));
-  if (from < 0) return { ...rendered, uploads, remoteImages, hiddenParts: rendered.hiddenParts + (uploads.length < rendered.uploads.length ? 1 : 0) };
+  if (from < 0) return { ...rendered, text: lines.join("\n").trim(), uploads, remoteImages, hiddenParts: rendered.hiddenParts + (uploads.length < rendered.uploads.length ? 1 : 0) };
   // Lines too short to check go with the hidden ones they touch.
   while (seen[from - 1] === null) from -= 1;
   while (seen[to + 1] === null) to += 1;

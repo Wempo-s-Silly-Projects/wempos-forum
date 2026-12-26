@@ -55,6 +55,13 @@ test("what a browser shows of a piece of HTML", () => {
     ['a<span data-style="display:none">b</span>', 'a<span data-style="display:none">b</span>'], ["1 < 2 and 3 > 2", "1 < 2 and 3 > 2"],
     ['<span style="font-size:0.9em;opacity:0.5">b</span>', '<span style="font-size:0.9em;opacity:0.5">b</span>'],
     ['a<span style="display&#58;none">s</span>b', "ab"], ['<video src="v">old browser</video>b', '<video src="v"></video>b'],
+    // Not an end tag, so a comment.
+    ["a</ s >b", "ab"], ["a</>b", "ab"], ["a</3 s>b", "ab"], ["a <b>s</b> </", "a <b>s</b> </"],
+    // The last word in a style counts, if a browser knows it.
+    ['<b style="display:none;display:block">b</b>', '<b style="display:none;display:block">b</b>'], ['a<b style="display:block;display:none">s</b>b', "ab"],
+    ['<b style="display:block !important;display:none">b</b>', '<b style="display:block !important;display:none">b</b>'],
+    ['a<b style="display:none!important;display:block">s</b>b', "ab"], ['a<b style="display:none;display:blok">s</b>b', "ab"],
+    ['a<b style="display:none;display:block;visibility:hidden">s</b>b', "ab"], ['a<b style="display:none;x:\'y;display:block\'">s</b>b', "ab"],
   ];
   for (const [html, shown] of cases) assert.equal(visibleHtml(html).text, shown, html);
   assert.equal(htmlToMarkup('<input value="a > s">b'), "b");
@@ -288,8 +295,26 @@ test("a Discourse post keeps only what its old page showed, whatever the add-on 
     ["```sql\nselect one\n```", '<pre><code class="lang-sql">select one</code></pre>'],
     ["https://www.youtube.com/watch?v=dQ-KETTLE_1", '<div class="lazy-video-container" data-video-id="dQ-KETTLE_1"></div>'],
     ["**bold** w<b>or</b>ld &hearts; [link](https://a.example/x)", '<p><strong>bold</strong> w<b>or</b>ld ♥ <a href="https://a.example/x">link</a></p>'],
-    ['see you [date=2024-01-02 timezone="Europe/Rome"]', '<p>see you <span class="discourse-local-date" data-date="2024-01-02">2024-01-02T00:00:00Z</span></p>'],
   ]) assert.deepEqual(read(raw, cooked), convertDiscourseRaw(raw), raw);
+});
+
+test("Discourse: the settings of a code stay behind, a date keeps its day, time and place", () => {
+  const read = (raw, cooked) => asPageShowed(convertDiscourseRaw(raw, false, { cooked }), cooked).text;
+  assert.equal(read('[wrap=card note="secret"]\nsizes\n[/wrap]', '<div class="d-wrap" data-note="secret" data-wrap="card"><p>sizes</p></div>'), "sizes");
+  assert.equal(read('hi [event name="secret" start="2024-01-02"] all', '<p>hi <span data-name="secret"></span> all</p>'), "hi  all");
+  assert.equal(read('see you [date=2024-01-02 time=10:00:00 timezone="Europe/Rome" note="secret"]', "<p>see you <span>2024-01-02T09:00:00Z</span></p>"), "see you 2024-01-02 10:00:00 Europe/Rome");
+  assert.equal(read("type `[wrap=card]` first", "<p>type <code>[wrap=card]</code> first</p>"), "type `[wrap=card]` first");
+});
+
+test("Discourse: a comment its page printed in full is text, words for old browsers are not", () => {
+  const read = (raw, cooked) => asPageShowed(convertDiscourseRaw(raw, false, { cooked }), cooked).text;
+  assert.equal(read("so <!-- one -- two --> it is", "<p>so &lt;!-- one – two → it is</p>"), "so <!-- one -- two --> it is");
+  assert.equal(read("so <!-- one\n\ntwo --> it is", "<p>so &lt;!-- one</p><p>two → it is</p>"), "so <!-- one\n\ntwo --> it is");
+  assert.equal(read("<!-->empty, the rest shows -->", "empty, the rest shows --&gt;"), "empty, the rest shows -->");
+  assert.equal(read("so <!-- secret --> it is", "<p>so  it is</p>"), "so  it is");
+  assert.equal(read("`<!--` so <!-- secret --> it is", "<p><code>&lt;!--</code> so  it is</p>"), "`<!--` so  it is");
+  assert.equal(read("<ruby>word<rp>(secret</rp><rt>sound</rt></ruby>", "<p><ruby>word<rp>(secret</rp><rt>sound</rt></ruby></p>"), "wordsound");
+  assert.equal(read("so <audio controls>secret</audio> it goes", '<p>so <audio controls="">secret</audio> it goes</p>'), "so  it goes");
 });
 
 test("a picture the old page didn't show stays behind too", () => {

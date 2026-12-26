@@ -444,6 +444,7 @@ function convertPost(row, topic, ctx) {
   const place = ctx.places.use(topic.categoryId, ctx.out);
   const typed = convertDiscourseRaw(s(row.raw), n(row.cook_method) === COOK_RAW_HTML, {
     hideBoxes: ctx.data.hidesBoxes ? ctx.data.hideBoxes.get(id) ?? 0 : null, footnotes: ctx.data.footnotes,
+    cooked: row.cooked === undefined ? undefined : s(row.cooked),
   });
   const rendered = row.cooked === undefined ? typed : asPageShowed(typed, s(row.cooked));
   const { images, missing } = uploadParts(rendered.uploads, ctx.data, id, place.name);

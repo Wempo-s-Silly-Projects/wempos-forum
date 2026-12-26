@@ -104,6 +104,10 @@ export const PHPBB_PERMISSION_TABLES = ["acl_groups", "acl_options", "acl_roles_
 
 export class PhpbbGuest {
   groups = new Set();
+  /** Groups the guest account leads, and groups whose rights skip their
+   *  leaders (phpBB 3.3 auth.php, acl_raw_data_single_user). */
+  leads = new Set();
+  skipLeaders = new Set();
   optionIds = new Map();
   roles = new Map();
   byForum = new Map();
@@ -114,7 +118,9 @@ export class PhpbbGuest {
 
   add(suffix, row) {
     if (suffix === "user_group") {
-      if (str(row.user_id) === ANONYMOUS && !on(row.user_pending)) this.groups.add(str(row.group_id));
+      if (str(row.user_id) === ANONYMOUS && !on(row.user_pending)) (on(row.group_leader) ? this.leads : this.groups).add(str(row.group_id));
+    } else if (suffix === "groups") {
+      if (on(row.group_skip_auth)) this.skipLeaders.add(str(row.group_id));
     } else if (suffix === "acl_options") {
       this.optionIds.set(str(row.auth_option), str(row.auth_option_id));
     } else if (suffix === "acl_roles_data") {
@@ -157,7 +163,7 @@ export class PhpbbGuest {
     const optionId = this.optionIds.get(option);
     if (optionId === undefined) return false;
     const settings = (this.byForum.get(forumId) ?? [])
-      .filter((e) => e.who === "" || this.groups.has(e.who))
+      .filter((e) => e.who === "" || this.groups.has(e.who) || (this.leads.has(e.who) && !this.skipLeaders.has(e.who)))
       .map((e) => (e.roleId !== "" && e.roleId !== "0" ? this.roles.get(e.roleId)?.get(optionId) : e.optionId === optionId ? e.setting : undefined));
     return settings.includes(YES) && !settings.includes(NEVER);
   }

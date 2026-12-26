@@ -80,6 +80,7 @@ test("every source's old path shapes parse to a topic or post id", () => {
     ["mybb", "/printthread.php?tid=12", "topic:12"],
     ["mybb", "/forum/archive/index.php/thread-12.html", "topic:12"],
     ["mybb", "/forum/archive/index.php/thread-12-2.html", "topic:12"],
+    ["mybb", "/our/old/forum/archive/index.php/thread-12-2.html", "topic:12"],
     ["mybb", "/archive/index.php?thread-12.html", "topic:12"],
     ["mybb", "/archive/index.php?thread-12-2.html", "topic:12"],
     ["mybb", "/showthread.php?tid=12&amp;pid=99", "post:99"],

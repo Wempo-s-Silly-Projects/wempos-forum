@@ -52,7 +52,7 @@ const USER_IGNORE = 2;
 const FORUM_POSTS = 1;
 const VISIBLE = 1;
 const GLOBAL_PLACE = "0";
-const PASS1 = [...PHPBB_PERMISSION_TABLES, "attachments", "privmsgs", "bbcode_permissions", "bbcodes", "ext", "forums", "topics", "users"];
+const PASS1 = [...PHPBB_PERMISSION_TABLES, "groups", "attachments", "privmsgs", "bbcode_permissions", "bbcodes", "ext", "forums", "topics", "users"];
 const CORE = ["posts", "topics", "users"];
 const ADDONS = { topic: ["topic_id"], post: ["post_id"], known: new Set([...PASS1, ...CORE]) };
 /** Columns of the forum's own that the reader judges itself. */
@@ -134,8 +134,8 @@ async function firstPass(reopen, options) {
     collect(c, where.suffix, row, base);
   }
   const prefix = pickPrefix(tables, CORE, PHPBB_DEFAULT_PREFIX, "phpBB", options.prefix);
-  needPermissionTables(tables, prefix, PHPBB_PERMISSION_TABLES, "phpBB");
   const data = buckets.get(prefix) ?? emptyCollected();
+  needPermissionTables(tables, prefix, [...PHPBB_PERMISSION_TABLES, ...(data.guest.leads.size > 0 ? ["groups"] : [])], "phpBB");
   options.onAddons?.(tables.has(`${prefix}ext`) ? data.addons : null);
   hideMarked(data.topics, marks.marked("topic", prefix));
   data.markedPosts = marks.marked("post", prefix);

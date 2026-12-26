@@ -94,6 +94,17 @@ test('phpBB: only boards with a "yes, read" for guests come', async () => {
   assert.deepEqual(await openBoards(readPhpbb, tables, boards.map(([id]) => id)), ["1", "2", "7", "8"]);
 });
 
+test("phpBB: a group can keep its rights from its own leaders", async () => {
+  const boards = [["1", "0"], ["2", "0"], ["3", "0"]];
+  // Board 1: only through group 8. Board 2: guests may, group 8 says never. Board 3: only through group 9.
+  const acl = [[8, 1, 0, 17, 0], [1, 2, 0, 17, 0], [8, 2, 20, 0, 0], [9, 3, 0, 17, 0]];
+  const groups = { cols: "group_id group_skip_auth", rows: [[1, 0], [8, 1], [9, 0]] };
+  const members = (leader) => ({ cols: "group_id user_id group_leader user_pending", rows: [[1, 1, 0, 0], [8, 1, leader, 0], [9, 1, leader, 0]] });
+  assert.deepEqual(await openBoards(readPhpbb, phpbb(boards, acl, { phpbb_groups: groups, phpbb_user_group: members(1) }), ["1", "2", "3"]), ["2", "3"]);
+  assert.deepEqual(await openBoards(readPhpbb, phpbb(boards, acl, { phpbb_groups: groups, phpbb_user_group: members(0) }), ["1", "2", "3"]), ["1", "3"]);
+  await assert.rejects(openBoards(readPhpbb, phpbb(boards, acl, { phpbb_user_group: members(1) }), ["1"]), /phpbb_groups/);
+});
+
 test("phpBB: a parent does not matter, and guest-only user rights count", async () => {
   const tables = phpbb([["1", "0"], ["2", "1"], ["3", "0"]], [[1, 1, 0, 15, 0], [1, 2, 0, 17, 0], [1, 3, 0, 17, 0]], {
     phpbb_acl_users: { cols: "user_id forum_id auth_option_id auth_role_id auth_setting", rows: [[1, 3, 20, 0, 0], [7, 2, 20, 0, 0]] },
