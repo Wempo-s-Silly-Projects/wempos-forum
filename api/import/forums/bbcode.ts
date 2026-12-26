@@ -174,6 +174,22 @@ function hiddenEnds(toks: readonly Token[], closes: readonly number[], hides: (t
   return ends;
 }
 
+/** Unclosed tags (other than list items) go back to plain text. An open tag is
+ *  always its parent's last child, so going outside in moves each node once. */
+function unwindOpen(stack: readonly Open[], decode: (s: string) => string): void {
+  let into = stack[0];
+  for (const el of stack.slice(1)) {
+    if (into === undefined) return;
+    if (el.tag === 'LI') {
+      into = el;
+      continue;
+    }
+    into.children.pop();
+    into.children.push(decode(el.raw));
+    for (const child of el.children) into.children.push(child);
+  }
+}
+
 /** Parse BBCode into the markup tree. */
 export function parseBbcode(input: string, options: BbcodeOptions = {}): MNode[] {
   const uid = options.uid !== undefined && options.uid !== '' ? options.uid : undefined;
@@ -207,7 +223,7 @@ export function parseBbcode(input: string, options: BbcodeOptions = {}): MNode[]
       if (codes?.hides(t.name) === true && (close || options.openHides)) {
         const end = close?.index ?? text.length;
         // Kept as a tree: the pictures named inside must go too.
-        el.children.push(...parseBbcode(text.slice(at, end), { ...(uid !== undefined ? { uid } : {}), raw: NO_RAW }));
+        el.children = parseBbcode(text.slice(at, end), { ...(uid !== undefined ? { uid } : {}), raw: NO_RAW });
         top().children.push(el);
         at = end + (close?.raw.length ?? 0);
         k = close ? closeAt + 1 : toks.length;
@@ -237,14 +253,7 @@ export function parseBbcode(input: string, options: BbcodeOptions = {}): MNode[]
     stack.length = depth;
   }
   if (at < text.length) top().children.push(decode(text.slice(at)));
-  // Unclosed tags (other than list items) go back to plain text.
-  while (stack.length > 1) {
-    const el = stack.pop() as Open;
-    if (el.tag === 'LI') continue;
-    const parent = top();
-    const i = parent.children.lastIndexOf(el);
-    parent.children.splice(i, 1, decode(el.raw), ...el.children);
-  }
+  unwindOpen(stack, decode);
   return strip(root.children);
 }
 

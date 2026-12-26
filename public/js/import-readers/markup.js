@@ -221,10 +221,15 @@ function renderElement(el          , ctx     )         {
 
 function renderNodes(nodes                  , ctx     )         {
   let out = '';
+  // Asking `out` itself how it ends would copy the whole post for every node.
+  let last = '';
   for (const n of nodes) {
-    if (typeof n !== 'string') out += renderElement(n, ctx);
+    let piece        ;
+    if (typeof n !== 'string') piece = renderElement(n, ctx);
     // Text right after a block (quote, list, code) starts its line clean.
-    else out += out.endsWith('\n') ? n.replaceAll(CODE_MARK, '').replace(/^[ \t]+/, '') : n.replaceAll(CODE_MARK, '');
+    else piece = last.endsWith('\n') ? n.replaceAll(CODE_MARK, '').replace(/^[ \t]+/, '') : n.replaceAll(CODE_MARK, '');
+    out += piece;
+    if (piece !== '') last = piece;
   }
   return out;
 }

@@ -87,6 +87,13 @@ test('hostile codes are read in linear time, however deep', () => {
   }
 });
 
+test('tags left open in a huge post come out as typed, in order', () => {
+  const huge = '[code][b]'.repeat(150_000);
+  assert.equal(convertXenforoText(huge).text.replaceAll('\\', '').length, huge.length);
+  assert.equal(convertXenforoText('a[b]c[i]d[u]e[/u]f').text, 'a[b]c[i]def');
+  assert.match(convertXenforoText('[b]x[list][*]one[i]two[*]three').text, /one\[i\]two[\s\S]*three/);
+});
+
 test('phpBB: add-on hide boxes and custom codes that swallow their text', () => {
   const codes = phpbbCodes(
     ['aside', '[aside]{TEXT}[/aside]', '<span style="display:none">{TEXT}</span>'], ['glaze=', '[glaze={TEXT1}]{TEXT2}[/glaze]', '<i title="{TEXT1}">{TEXT2}</i>'],
