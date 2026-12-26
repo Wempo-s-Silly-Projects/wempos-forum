@@ -26,7 +26,7 @@ import assert from "node:assert/strict";
 import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
 import { cleanTakeItDownRequest, clearOldTakeItDownContacts, readPostIds, CONTACT_RETENTION_SECONDS, TAKE_IT_DOWN_DEADLINE_SECONDS } from "../api/take-it-down.ts";
-import { isNciiBlockedHash } from "../api/attachments.ts";
+import { isNciiBlockedHash } from "../api/core/removed-images.ts";
 import { postIdsIn, prefilledLocation, takeItDownBody, takeItDownHref } from "#client/safety-notices.js";
 
 const GOOD = { locations: "https://wempos-forum.com/posts/1", actingFor: "self", goodFaith: true, details: "", signature: "Sam Example", contact: "sam@example.com" };

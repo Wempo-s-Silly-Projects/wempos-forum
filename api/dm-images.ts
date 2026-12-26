@@ -80,8 +80,8 @@ async function readDmImage(request: Request, env: Env) {
   if (!inspected) throw new HttpError(400, "couldn't read that image. try saving it again and re-sending?");
   const hash = await sha256Hex(inspected.bytes);
   const revoked = await forumDb(env).prepare(
-    "SELECT 1 FROM revoked_attachment_hashes WHERE hash = ? LIMIT 1",
-  ).bind(hash).first();
+    "SELECT 1 FROM revoked_attachment_hashes WHERE hash = ? UNION ALL SELECT 1 FROM ncii_hashes WHERE hash = ? LIMIT 1",
+  ).bind(hash, hash).first();
   if (revoked) throw new HttpError(400, "that image can't be sent.");
   return { mime, bytes: inspected.bytes, hash, width: inspected.width, height: inspected.height };
 }

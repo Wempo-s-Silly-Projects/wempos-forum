@@ -52,8 +52,9 @@ export function randomToken(size: number = 32): string {
   return base64Url(crypto.getRandomValues(new Uint8Array(size)));
 }
 
-export async function sha256Hex(value: string): Promise<string> {
-  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value))));
+export async function sha256Hex(value: string | Uint8Array): Promise<string> {
+  const bytes = typeof value === "string" ? encoder.encode(value) : value;
+  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
 }
 
 // Both inputs are UTF-8 encoded and zero-padded to one shared length, so the
