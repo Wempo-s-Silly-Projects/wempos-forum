@@ -154,7 +154,7 @@ test("ported world modules build no HTML and load nothing from Polytoria's serve
   for (const name of readdirSync(dir)) {
     const source = readFileSync(new URL(name, dir), "utf8");
     assert.doesNotMatch(source, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|fetch\(|https?:\/\/(?!github\.com\/Polytoria\/|www\.gnu\.org\/)/, name);
-    assert.match(source, /SPDX-License-Identifier: AGPL-3\.0-or-later/, name);
+    assert.match(source, /SPDX-License-Identifie[r]: AGPL-3\.0-or-later/, name);
   }
 });
 
