@@ -91,36 +91,57 @@ async function prepareBuild(container                        , build        )   
   return Boolean(worker && await whenActive(worker) && await askBuildReady(worker, build));
 }
 
+// A deploy can land between this page's HTML and its scripts. Then the worker
+// can't hold this build any more and one page would be made of two: start over
+// on the new one instead. Once per live build, so a stale copy of the page
+// can't reload forever.
+const RESTART_KEY = "forum-boot-restart";
+async function restartIfStale(build        )                   {
+  try {
+    const response = await fetch("/api/version", { cache: "no-store" });
+    if (!response.ok) return false;
+    const info                                          = await response.json();
+    const live = [info.version, info.commit].filter(Boolean).join("@");
+    if (!live || live === build || sessionStorage.getItem(RESTART_KEY) === live) return false;
+    sessionStorage.setItem(RESTART_KEY, live);
+    location.reload();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function bootWhenReady(doc          , win         , nav           )       {
+  // Only a deploy has a commit in its stamp; local dev runs without a worker.
+  const build = doc.querySelector                 ('meta[name="app-build"]')?.content ?? "";
   let started = false;
   const start = () => {
     if (started) return;
     started = true;
-    startBootModules(doc, win);
+    startBootModules(doc, win, build.includes("@") ? () => { void restartIfStale(build); } : null);
   };
-  // Only a deploy has a commit in its stamp; local dev runs without a worker.
-  const build = doc.querySelector                 ('meta[name="app-build"]')?.content ?? "";
   const container = nav.serviceWorker                                      ;
   if (!container || !build.includes("@") || typeof MessageChannel !== "function") {
     start();
     return;
   }
   setTimeout(start, BOOT_WAIT_MS);
-  prepareBuild(container, build).then((held) => {
+  void prepareBuild(container, build).catch(() => false).then(async (held) => {
     // This page's scripts can only come from its own build now, so the app's
     // start-up version check would tell it nothing (build-guard.ts).
     if (held && !started) doc.documentElement.dataset.heldBuild = build;
-    start();
-  }, start);
+    if (held || started || !(await restartIfStale(build))) start();
+  });
 }
 
-function startBootModules(doc         , win         )       {
+function startBootModules(doc         , win         , failed                     )       {
   const template = doc.getElementById("boot-modules")                              ;
   if (!template || !template.content) return;
   const later                = [];
   for (const node of Array.from(template.content.children)) {
     const copy = bootCopy(doc, node);
     if (!copy) continue;
+    if (failed && copy.tagName === "SCRIPT") copy.addEventListener("error", failed);
     if (node.getAttribute("data-boot") === "later") later.push(copy);
     else doc.head.append(copy);
   }

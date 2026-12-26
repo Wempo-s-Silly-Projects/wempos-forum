@@ -208,13 +208,15 @@ function readSetupStatus()                       {
   });
 }
 
+const servedBuild = ()         => document.querySelector                 ('meta[name="app-build"]')?.content || "";
+
 async function prepareRouteContext(version         )                               {
   const [sessionReply, setup, staleBuild] = await Promise.all([
     api("/api/session"),
     readSetupStatus(),
     reloadIfStaleBuild({
       api: versionProbe,
-      servedBuild: document.querySelector                 ('meta[name="app-build"]')?.content || "",
+      servedBuild: servedBuild(),
       reload: () => location.reload(),
     }),
   ]);
@@ -770,6 +772,9 @@ async function boot() {
       renderRoute(route).finally(() => bar?.done()).catch(async (error) => {
         // No signal: a saved thread (or the saved list) instead of an error.
         if (await renderOfflineFallback(route, error).catch(() => false)) return;
+        // A deploy landed under this tab and sw.js refused the new build's
+        // module: start over on the new build. Asked fresh, not from the probe.
+        if (await reloadIfStaleBuild({ api, servedBuild: servedBuild(), reload: () => location.reload() })) return;
         reportClientError("route-render", error, route.name);
         setMessage(error.message, true);
         const main = mainContent();

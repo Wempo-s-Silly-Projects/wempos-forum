@@ -158,7 +158,7 @@ function loadWorker({ build = X, caches = fakeCaches(), deploy, liveClients = []
   };
   const context = vm.createContext({
     self, caches, fetch: fetchImpl ?? deployFetch(deploy), URL, Response, Request, Headers, Promise, console,
-    TextDecoder, DecompressionStream, crypto: webcrypto, btoa, Uint8Array, Array, Set, Map, String, Object, JSON, Error, TypeError,
+    TextDecoder, DecompressionStream, crypto: webcrypto, btoa, Uint8Array, Array, Set, Map, String, Object, JSON, Error, TypeError, setTimeout,
   });
   vm.runInContext(read("public/sw.js"), context);
   const fire = async (type: string, fields: Record<string, unknown> = {}): Promise<Response | null> => {
@@ -215,6 +215,22 @@ test("with archives, install takes one download and the page starts from it", as
   const restarted = loadWorker({ deploy, caches: worker.caches });
   assert.equal(await text(await restarted.fire("fetch", sub("/js/app.js", "tab"))), "packed app of " + X);
   assert.equal(deploy.fetched.length, 1);
+});
+
+test("a module the page's build hasn't stored yet is refused once another build is live", async () => {
+  const deploy: Deploy = { build: X, online: true, fetched: [], packed: packs(X) };
+  const worker = loadWorker({ deploy });
+  await worker.fire("install");
+  assert.equal(await buildReady(worker, X, "tab"), true);
+  const before = await Promise.all(["/js/late-a.js", "/js/late-b.js"].map((path) => worker.fire("fetch", sub(path, "tab"))));
+  assert.deepEqual(before.map((answer) => answer?.ok), [true, true]);
+  assert.equal(deploy.fetched.filter((row) => row.url === "/api/version").length, 1, "files asked together share one check");
+  deploy.build = Y;
+  const after = need(await worker.fire("fetch", sub("/js/late-c.js", "tab")), "late-c.js");
+  assert.equal(after.type, "error", "a failed import, never the new build's module");
+  const plain = await worker.fire("fetch", sub("/js/boot-loader.js", "tab", { mode: "no-cors" }));
+  assert.equal(plain?.ok, true, "the plain script that starts the page over always loads");
+  assert.equal(await text(await worker.fire("fetch", sub("/js/app.js", "tab"))), "packed app of " + X, "what it has still works");
 });
 
 test("small icons come out of the archive; one it lacks is fetched and kept as before", async () => {
@@ -331,7 +347,7 @@ test("a file build X's cache lacks never comes from build Y's cache; an unknown 
   const worker = loadWorker({ build: Y, caches, deploy });
   await worker.fire("fetch", sub("/js/new.js", "tab-x"));
   await worker.fire("fetch", sub("/js/app.js", "stranger"));
-  assert.deepEqual(deploy.fetched.map((row) => [row.url, row.cache]), [["/js/new.js", "no-cache"], ["/js/app.js", "no-cache"]]);
+  assert.deepEqual(deploy.fetched.map((row) => [row.url, row.cache]), [["/js/new.js", "no-cache"], ["/api/version", "no-store"], ["/js/app.js", "no-cache"]]);
   deploy.online = false;
   await assert.rejects(worker.fire("fetch", sub("/js/new.js", "tab-x")), "offline + missing = error, never Y's copy");
   // an unfinished install (no complete mark) is never served either

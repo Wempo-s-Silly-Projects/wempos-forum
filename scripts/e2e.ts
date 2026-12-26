@@ -24,8 +24,9 @@
 // tests/e2e/*.e2e.ts file against it in Chromium. Any failed action fails
 // the run. Never points at beta or the live site.
 //   pnpm e2e                 every spec
+//   pnpm e2e:phone           the slow-phone gate (tests/e2e/*.phone.ts)
 //   pnpm e2e posts           only specs whose file name contains "posts"
-import { spawnSync, spawn } from "node:child_process";
+import { execFileSync, spawnSync, spawn } from "node:child_process";
 import { mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT, startForum } from "../tests/e2e/server.ts";
@@ -38,18 +39,25 @@ function step(label: string, command: string, args: string[]): void {
   if (result.status !== 0) throw new Error(`${label} failed`);
 }
 
+const headCommit = (): string =>
+  execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim();
+
 async function main(): Promise<number> {
   const started = Date.now();
-  const filter = process.argv[2] ?? "";
+  // The slow-phone gate wants the machine to itself and a stamped forum (that
+  // turns the service worker on), so it is its own run.
+  const phone = process.argv[2] === "--phone";
+  const ending = phone ? ".phone.ts" : ".e2e.ts";
+  const filter = process.argv[phone ? 3 : 2] ?? "";
   const specs = readdirSync(join(ROOT, "tests", "e2e"))
-    .filter((name) => name.endsWith(".e2e.ts") && name.includes(filter))
+    .filter((name) => name.endsWith(ending) && name.includes(filter))
     .sort()
     .map((name) => join("tests", "e2e", name));
   if (specs.length === 0) throw new Error(`no spec matches "${filter}"`);
 
   step("vendor cache", process.execPath, ["scripts/vendor-fetch.ts"]);
   step("anubis build", process.execPath, ["scripts/build-anubis.ts", "--optional"]);
-  const forum = await startForum();
+  const forum = await startForum(phone ? { commit: headCommit() } : {});
   const stateDir = join(forum.persistDir, "people");
   mkdirSync(stateDir, { recursive: true });
   const env = {

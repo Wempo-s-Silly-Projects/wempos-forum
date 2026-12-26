@@ -29,9 +29,10 @@ import { X509Certificate, createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import http from "node:http";
 import http2 from "node:http2";
-import type { AddressInfo } from "node:net";
+import { connect, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Duplex } from "node:stream";
 import { gzipSync } from "node:zlib";
 import { VENDOR_PINS } from "../../src/client/vendor-cdn.ts";
 import { ROOT } from "./server.ts";
@@ -47,6 +48,8 @@ export interface SlowLine {
   // keeps the HTTP cache on; ignoring certificate errors altogether turns it off.
   readonly certificateKey: string;
   readonly log: LineEntry[];
+  // Changes an answer on its way out (a pretend deploy); null leaves all as is.
+  rewrite: ((path: string, answer: Answer) => Answer) | null;
   stop(): Promise<void>;
 }
 
@@ -64,7 +67,7 @@ function makeCertificate(dir: string): { key: Buffer; cert: Buffer } {
   return { key: readFileSync(key), cert: readFileSync(cert) };
 }
 
-interface Answer { status: number; headers: http.OutgoingHttpHeaders; body: Buffer }
+export interface Answer { status: number; headers: http.OutgoingHttpHeaders; body: Buffer }
 
 const cdnFiles = new Map<string, string>((VENDOR_PINS as readonly (readonly string[])[])
   .map(([file, spec]) => ["/npm/" + spec, join(ROOT, "public", "js", "vendor", file as string)]));
@@ -78,8 +81,12 @@ function fromCdn(path: string): Answer {
   };
 }
 
-function fromForum(target: URL, request: http2.Http2ServerRequest): Promise<Answer> {
-  const headers = Object.fromEntries(Object.entries(request.headers).filter(([name]) => !name.startsWith(":") && !HOP_HEADERS.has(name)));
+// `whole`: ask for the full file even if the browser has a copy. A pretend
+// deploy changes files the forum itself would call unchanged.
+const CONDITIONAL = new Set(["if-none-match", "if-modified-since"]);
+function fromForum(target: URL, request: http2.Http2ServerRequest, whole: boolean): Promise<Answer> {
+  const headers = Object.fromEntries(Object.entries(request.headers)
+    .filter(([name]) => !name.startsWith(":") && !HOP_HEADERS.has(name) && !(whole && CONDITIONAL.has(name))));
   return new Promise((resolve, reject) => {
     const upstream = http.request({
       host: target.hostname, port: target.port, method: request.method, path: request.url,
@@ -113,10 +120,12 @@ export async function startSlowLine(forumUrl: string, profile: LineProfile = SLO
   };
   const answer = async (request: http2.Http2ServerRequest, response: http2.Http2ServerResponse) => {
     const host = String(request.headers[":authority"] ?? request.headers.host ?? "").replace(/:\d+$/, "");
-    const [reply] = await Promise.all([
-      host === CDN_HOST ? Promise.resolve(fromCdn(request.url)) : fromForum(target, request),
+    const rewrite = host === CDN_HOST ? null : line.rewrite;
+    const [plain] = await Promise.all([
+      host === CDN_HOST ? Promise.resolve(fromCdn(request.url)) : fromForum(target, request, rewrite !== null),
       sleep(profile.delayMs),
     ]);
+    const reply = rewrite ? rewrite(request.url, plain) : plain;
     const zip = reply.body.length > 512 && COMPRESSIBLE.test(String(reply.headers["content-type"] ?? ""));
     const body = zip ? gzipSync(reply.body, { level: 6 }) : reply.body;
     log.push({ at: performance.now(), host, path: request.url, bytes: body.length, status: reply.status });
@@ -143,13 +152,41 @@ export async function startSlowLine(forumUrl: string, profile: LineProfile = SLO
   });
   await new Promise<void>((ready) => { server.listen(0, "127.0.0.1", ready); });
   const { port } = server.address() as AddressInfo;
-  return {
-    origin: `https://localhost:${port}`, port, log,
+  const line: SlowLine = {
+    origin: `https://localhost:${port}`, port, log, rewrite: null,
     certificateKey: createHash("sha256").update(publicKey).digest("base64"),
     stop: async () => {
       for (const session of sessions) session.destroy();
       await new Promise<void>((done) => { server.close(() => done()); });
       rmSync(dir, { recursive: true, force: true });
+    },
+  };
+  return line;
+}
+
+// For a browser without Chromium's host rules (Firefox): a proxy that sends
+// jsDelivr to the slow line and refuses every other outside host.
+export async function startCdnTunnel(linePort: number): Promise<{ port: number; stop(): Promise<void> }> {
+  const server = http.createServer((_request, response) => { response.writeHead(403).end(); });
+  const sockets = new Set<Duplex>();
+  server.on("connect", (request, socket) => {
+    if (request.url !== `${CDN_HOST}:443`) { socket.end("HTTP/1.1 403 Forbidden\r\n\r\n"); return; }
+    const upstream = connect(linePort, "127.0.0.1", () => {
+      socket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
+      upstream.pipe(socket).pipe(upstream);
+    });
+    for (const end of [socket, upstream]) {
+      sockets.add(end);
+      end.on("error", () => { socket.destroy(); upstream.destroy(); });
+      end.on("close", () => sockets.delete(end));
+    }
+  });
+  await new Promise<void>((ready) => { server.listen(0, "127.0.0.1", ready); });
+  return {
+    port: (server.address() as AddressInfo).port,
+    stop: async () => {
+      for (const socket of sockets) socket.destroy();
+      await new Promise<void>((done) => { server.close(() => done()); });
     },
   };
 }

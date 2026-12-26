@@ -45,7 +45,11 @@ function fakeWorker(build: string, state: string, ready: FakeWorker["ready"]) {
 }
 type Fake = ReturnType<typeof fakeWorker>;
 
-function boot({ build = BUILD, controller = null, register }: { build?: string; controller?: Fake | null; register?: (() => Promise<unknown>) | null }) {
+interface BootOptions { build?: string; live?: string; restarted?: string; controller?: Fake | null; register?: (() => Promise<unknown>) | null }
+function boot({ build = BUILD, live = build, restarted = "", controller = null, register }: BootOptions) {
+  const failures: Listener[] = [];
+  const stored = new Map(restarted ? [["forum-boot-restart", restarted]] : []);
+  let reloads = 0;
   const started: string[] = [];
   const registered: string[] = [];
   const timers: { fn: Listener; ms: number }[] = [];
@@ -55,7 +59,7 @@ function boot({ build = BUILD, controller = null, register }: { build?: string; 
     documentElement: { dataset: {} as { heldBuild?: string } },
     getElementById: () => ({ content: { children: [entry] } }),
     querySelector: () => ({ content: build }),
-    createElement: () => ({}),
+    createElement: () => ({ tagName: "SCRIPT", addEventListener: (_type: string, fn: Listener) => { failures.push(fn); } }),
     head: { append: (node: { src: string }) => { started.push(node.src); } },
   };
   class MessageChannel {
@@ -67,9 +71,12 @@ function boot({ build = BUILD, controller = null, register }: { build?: string; 
   };
   vm.runInNewContext(SOURCE, {
     document, navigator, MessageChannel, window: { addEventListener: () => {} }, Promise, Array, encodeURIComponent,
+    fetch: async () => { const [version, commit] = live.split("@"); return Response.json({ version, commit }); },
+    sessionStorage: { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => { stored.set(key, value); } },
+    location: { reload: () => { reloads += 1; } },
     setTimeout: (fn: Listener, ms: number) => { timers.push({ fn, ms }); return timers.length; }, clearTimeout: () => {},
   });
-  return { started, registered, held: () => document.documentElement.dataset.heldBuild, expire: () => { for (const timer of timers.splice(0)) timer.fn(); } };
+  return { started, registered, reloads: () => reloads, fail: () => { for (const fn of failures) fn(); }, held: () => document.documentElement.dataset.heldBuild, expire: () => { for (const timer of timers.splice(0)) timer.fn(); } };
 }
 const settle = () => new Promise((done) => { setTimeout(done, 5); });
 
@@ -126,4 +133,30 @@ test("a refused registration, a failed install or a silent worker still starts t
   silent.expire();
   await settle();
   assert.deepEqual(silent.started, ["/js/app.js"]);
+});
+
+test("a deploy that lands before the page's scripts: the page starts over on the new build, once", async () => {
+  const failing = async () => { throw new Error("the live build moved on"); };
+  const page = boot({ live: "6.0 Alpha 3@bbb2222", register: failing });
+  await settle();
+  assert.equal(page.reloads(), 1);
+  assert.deepEqual(page.started, [], "no module of another build ran");
+  const again = boot({ live: "6.0 Alpha 3@bbb2222", restarted: "6.0 Alpha 3@bbb2222", register: failing });
+  await settle();
+  assert.equal(again.reloads(), 0, "never a reload loop");
+  assert.deepEqual(again.started, ["/js/app.js"]);
+});
+
+test("a start-up module that fails to load reloads only when another build is live", async () => {
+  const page = boot({ live: "6.0 Alpha 3@bbb2222", controller: fakeWorker(BUILD, "activated", true) });
+  await settle();
+  assert.deepEqual(page.started, ["/js/app.js"]);
+  page.fail();
+  await settle();
+  assert.equal(page.reloads(), 1);
+  const same = boot({ controller: fakeWorker(BUILD, "activated", true) });
+  await settle();
+  same.fail();
+  await settle();
+  assert.equal(same.reloads(), 0);
 });

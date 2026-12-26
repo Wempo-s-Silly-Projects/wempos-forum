@@ -39,7 +39,7 @@ import {
 import { createRouteProgress } from "#client/route-progress.js";
 import { TOOLTIP_SELECTOR, hideTooltip, prepareTooltipTrigger, showTooltip } from "#client/tooltips.js";
 import { createThreadOutline, pickActiveReply } from "#client/thread-outline.js";
-import { animateLists, motionTargets } from "#client/route-enhance.js";
+import { animateLists, firstTouch, motionTargets } from "#client/route-enhance.js";
 import { SORTABLE_TABLE_SELECTOR, makeTablesSortable } from "#client/route-enhance.js";
 import { countUpStats } from "#client/route-enhance.js";
 import { HEADROOM_QUERY, initHeadroom } from "#client/header-headroom.js";
@@ -438,6 +438,17 @@ test("Headroom only on small screens, frozen while focus is inside, still under 
   const still = new FakeNode("header");
   initHeadroom(toDom(still), { Headroom: Headroom, win: { matchMedia: () => ({ matches: true }) } as never });
   assert.equal(still.classList.contains("headroom-still"), true);
+});
+
+test("list motion waits for the reader's first touch or key", async () => {
+  const target = new EventTarget();
+  let ready = false;
+  const waiting = firstTouch(target).then(() => { ready = true; });
+  await Promise.resolve();
+  assert.equal(ready, false);
+  target.dispatchEvent(new Event("pointerdown"));
+  await waiting;
+  assert.equal(ready, true);
 });
 
 test("the shortcut library loads at once with a mouse around, and on a phone only after a first key", async () => {

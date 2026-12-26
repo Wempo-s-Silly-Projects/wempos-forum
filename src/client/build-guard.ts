@@ -25,7 +25,7 @@ export const VERSION_PROBE_MAX_AGE_MS = 60_000;
 // a minute: boot, the route guard and the stale-build timer share it. A
 // failed probe isn't kept, so the next caller asks again. `held` is the build
 // the service worker serves this whole page from (boot-loader.ts): that page
-// can't mix builds, so its own stamp is the first minute's answer.
+// can't mix builds (sw.js refuses another build's module), so its own stamp is the first minute's answer.
 /**
  * @param {{ api: (path: string) => Promise<unknown>, now?: () => number, maxAgeMs?: number, held?: string }} options
  * @returns {() => Promise<unknown>}

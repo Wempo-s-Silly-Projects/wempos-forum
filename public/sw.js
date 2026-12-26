@@ -410,7 +410,24 @@ async function buildFile(event) {
   }
   // Unknown page or file: the network, past the HTTP cache. Never another
   // build's copy, and nothing stored (only install writes a build cache).
-  return fetch(new Request(request, { cache: "no-cache" }));
+  const response = await fetch(new Request(request, { cache: "no-cache" }));
+  // A tab opened just before a deploy may not have its whole build yet: a new
+  // build's module must not join it. The import fails, and the page reloads.
+  // Modules only (mode "cors"): js/boot-loader.js, a plain script, does that.
+  if (build && response.ok && request.mode === "cors" && request.url.endsWith(".js") && !(await stillLive(build))) return Response.error();
+  return response;
+}
+
+// Asked after the file came in, so a deploy in between shows. Files that come
+// in together share one question. No answer: the file is used as before.
+let liveQuestion = null;
+async function stillLive(build) {
+  liveQuestion ??= new Promise((wake) => { setTimeout(wake, 50); }).then(() => {
+    liveQuestion = null;
+    return liveBuild();
+  });
+  const live = await liveQuestion.catch(() => "");
+  return !live || live === build;
 }
 
 async function anyCompleteShell() {

@@ -34,6 +34,7 @@
     "db:migrate:remote": "wrangler d1 migrations apply ${D1_DATABASE:-wempo-forum-data} --remote",
     "test": "node scripts/vendor-fetch.ts && node --test",
     "e2e": "node scripts/e2e.ts",
+    "e2e:phone": "node scripts/e2e.ts --phone",
     "test:watch": "node scripts/vendor-fetch.ts && node --test --watch",
     "lint": "pnpm run lint:js && pnpm run lint:licenses",
     "lint:fix": "pnpm run lint:js:fix && pnpm run lint:css:fix",
