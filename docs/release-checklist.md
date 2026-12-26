@@ -65,7 +65,7 @@ There's a separate `preview` environment in `wrangler.toml` with its own databas
 
 ```sh
 pnpm exec wrangler d1 migrations apply wempo-forum-preview --env preview --remote
-pnpm run deploy -- --env preview
+pnpm run deploy --env preview
 ```
 
 Preview needs its own `SETUP_SECRET` and `PASSWORD_PEPPER`, set as Cloudflare secrets for that environment. Anubis gets a signing key derived from that pepper (HKDF with a fixed label, never used raw), or from an optional `ANUBIS_SECRET`. Never reuse the production values.

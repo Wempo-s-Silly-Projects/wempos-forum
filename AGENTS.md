@@ -1,27 +1,15 @@
 # Wempo’s Forum: rules for AI agents
 
-This file is for AI agents working in this repo. Contributors: read
-[CONTRIBUTING.md](CONTRIBUTING.md) instead.
+Contributors: read [CONTRIBUTING.md](CONTRIBUTING.md) instead. Repo layout,
+conventions and test helpers are in
+[AGENTS-ONBOARDING.md](AGENTS-ONBOARDING.md); read it when you need them.
+Claude Code setup: [claude-setup](https://github.com/Wempo-s-Silly-Projects/claude-setup)
+(`.claude/hooks/claude-setup.sh` installs it when you have none of your own;
+`WEMPO_CLAUDE_SETUP=off` stops that).
 
-Also read AGENTS-ONBOARDING.md: it covers the repo layout, conventions and
-how to test. This file covers the rules.
+## Section Q: strict anti-waste protocol
 
-Recommended Claude Code setup for this repo (instructions, the GLM-Flash
-output style, coding rules, plugin list):
-[claude-setup](https://github.com/Wempo-s-Silly-Projects/claude-setup).
-Install it into `~/.claude` with
-`git clone https://github.com/Wempo-s-Silly-Projects/claude-setup ~/claude-setup && bash ~/claude-setup/install.sh`
-(it backs up existing files first). Project skills, commands and guard rules
-are already in `.claude/`. A SessionStart hook
-(`.claude/hooks/claude-setup.sh`) installs that setup for you the first time
-you open the repo in Claude Code when you have no Claude Code config of your
-own yet; if you do, it leaves yours alone and tells you once how to opt in.
-`WEMPO_CLAUDE_SETUP=off` turns the hook off.
-
-Every teammate and subagent inherits the anti-waste protocol below. Echo it
-verbatim into any brief you hand to another agent.
-
-## STRICT ANTI-WASTE PROTOCOL (Section Q)
+Copy these four laws word for word into every brief you give another agent.
 
 1. **Time-Boxed Foreman** — finish the task you were given; no open-ended exploration: read only the files the task targets. Blocked or unfinished → stop and report state immediately, don't ramble.
 2. **Code-Only Enforcer** — zero chatter, no status essays, no architectural monologues. Reports are terse: counts, file:line references, exact diff shapes. No polite filler between agents.
@@ -37,137 +25,68 @@ own words, `development` (beta) merges don't; pnpm/pnpx only and deploy only wit
 ritual; secrets never printed or committed. Also keep the branch, the task
 goal, files changed and test results.
 
-## Standing rules
+## Hard rules
 
-### Tooling and deploys
+- **pnpm/pnpx only, never npm/npx.**
+- **NO Workers Paid, ever.** Free plan only: fix the traffic instead.
+- **No innerHTML**, outerHTML, insertAdjacentHTML or document.write: build
+  elements and set `textContent`.
+- **Deploy only with `pnpm run deploy`, never a bare `wrangler deploy`**: that
+  ships an empty build stamp, which breaks the stale-build banner and the
+  `?v=` cache-buster.
+- **A deploy without `--env beta` goes to the LIVE site.** Beta by hand is
+  `pnpm run deploy --env beta`, with no extra `--`: pnpm passes that on and
+  Wrangler then ignores `--env`.
+- **`development` is beta, `production` is live.** Production pushes, deploys
+  and tags need Wempo's OK in his own words. Ship chain: push `development` →
+  `.team/tools/release-gate.sh <sha> <pushed-at>` prints GATE GREEN →
+  `git push origin <sha>:refs/heads/production` (never `--force`; rejected
+  means STOP) → `pnpm run deploy` last, from a checkout at that SHA. Workers
+  Builds also deploys each of the two branches on push. Roll back with a
+  revert commit.
+- **Secrets are never printed or committed**: `.dev.vars`, `.env*`,
+  `TENOR_API_KEY`, `PASSWORD_PEPPER`. They go in over stdin only. The repo is
+  PUBLIC, so a push to `development` publishes the source.
+- **Remote D1 writes and migrations, beta too, need Wempo's OK in his own words
+  and the NAME-PRESENCE ritual**: check each migration by NAME in `d1_migrations` before and after, never by
+  row count (`wempos-forum-ritual` skill). Local migrations floor: 0017.
+- **Data lives in D1 and R2 only, no KV.** The forum and Wempo Accounts share
+  one database. R2 is for images (`docs/r2-migration.md`).
+- **Free-software browsers only**: Playwright with Firefox (preferred),
+  Chromium or WebKit. Never Chrome, Edge, Safari, Opera, Vivaldi or Brave.
+- **Never touch `public/js/vendor/**`** (third-party files, own banner).
+- **Browser libraries** load from jsDelivr, pinned with SRI: add or bump one
+  only as a row in `public/js/vendor-cdn.js`, then `pnpm vendor:importmap`.
+  Never a bare CDN URL, a range or `latest` (`docs/vendor-libraries.md`).
+- **Everything is AGPLv3-or-later**, third-party code must be compatible. Every
+  `.ts`, `.js` and `.mjs` file starts with the 19-line notice from
+  `src/client/api.ts` and a blank line; `.css` has the same in `/* */`. Files
+  that can't hold comments go in `REUSE.toml`; `reuse lint` must exit 0.
+- **Parity claims carry a source URL and a date.**
+- **Commits and PRs always carry an attribution trailer** (owner, 2026-11-24).
 
-- **pnpm/pnpx only — never npm/npx.**
-- **Deploy only with `pnpm run deploy`.** The script runs
-  `wrangler deploy --keep-vars --var COMMIT_SHA:$(git rev-parse --short HEAD)`
-  (see `package.json`), which stamps the build with the commit. NEVER run a bare
-  `wrangler deploy` / `pnpx wrangler deploy`: it ships an empty stamp
-  (`build:""` on `/api/version`), disables the stale-build banner, and breaks
-  the client's `?v=` script cache-buster. (This bit the fleet on 2026-11-17:
-  seven bare deploys went out before the cause was found.)
-- **Branch model (since 2026-11-23):** `development` is beta; `production` is
-  the live site. Ship chain: push `development` → `.team/tools/release-gate.sh <sha>
-  <pushed-at>` prints GATE GREEN → fast-forward `production` to that exact SHA
-  (`git push origin <sha>:refs/heads/production`; never `--force` — a rejected
-  non-fast-forward means STOP) → `pnpm run deploy` last, from a checkout at
-  that SHA. Cloudflare Workers Builds now watches `production` only and runs
-  `pnpm run deploy` (stamped), so a push to `development` deploys only beta. Rollback =
-  move `production` forward to a revert commit, never backwards with force.
+**Done means `bash scripts/check.sh` passes** (the Stop hook and CI run it too).
+For a change people can see, also follow `.claude/skills/verify/SKILL.md`.
 
-- **Beta deploys need `--env beta`:** the top level of `wrangler.toml` is the
-  live site, so a plain `pnpm run deploy` ships to production from whatever is
-  checked out. Beta by hand is `pnpm run deploy -- --env beta`.
-- **Done means `bash scripts/check.sh` passes.** The Stop hook (cloud sessions)
-  and the `check` job in CI run the same script. For a change people can see,
-  also follow `.claude/skills/verify/SKILL.md`.
+## Section A: autonomous operation (owner order, 2026-11-17)
 
-### The repo is PUBLIC
+- The lead session runs fleet work end to end (test → review → commit → push →
+  deploy → verify) with no human step in between, until Wempo interrupts.
+  Silence is not a stop signal.
+- Agents claim work on the shared, git-ignored `.team/taskboard.json`. Seats
+  are in [AGENTS-ROSTER.md](AGENTS-ROSTER.md); spawn them per task, with their
+  charter and Section Q in the brief.
+- "NO LAWS" means no ceremony between steps. It never lifts a hard rule above.
+  Report faithfully, never fake green. Wempo's orders word for word are in
+  [docs/decisions.md](docs/decisions.md).
 
-- Pushes to `development` publish the source immediately (but deploys the beta worker at beta.wempos-forum.com; see the branch model above).
-- Never commit `.dev.vars`, `.env` or `.env.*`. They are git-ignored, hold real
-  credentials, and are never printed or committed.
+## Wempo's voice
 
-### License: AGPLv3 everywhere
-
-- Everything is AGPLv3-or-later. All third-party code must be
-  AGPLv3-compatible.
-- Every `.ts` / `.js` / `.mjs` file starts with the 17-line `//` license notice, the
-  two SPDX lines (license identifier + copyright), then a blank line (copy all
-  19 lines from any existing file, e.g. `src/client/api.ts`). Every `.css` file
-  carries the same notice and SPDX lines in `/* */` comments.
-  `tests/license-headers.test.ts` enforces this. Uncommentable files are
-  covered by `REUSE.toml`; `reuse lint` (CI) must exit 0.
-- Vendored-verbatim files (`public/js/vendor/**`, when present) are exempt from
-  the template: they keep their own VENDORED VERBATIM banner, and swapping in
-  the template would break that banner contract.
-- Browser libraries load from jsDelivr at pinned versions with SRI hashes
-  (owner decision 2026-12-13): add or bump one only through a row in
-  `public/js/vendor-cdn.js`, then `pnpm vendor:importmap`. Never a bare CDN
-  URL, a version range or `latest` (see `docs/vendor-libraries.md`).
-
-### Never-touch files
-
-- `api/vendor/` is gone (owner order, 2026-12-16: "remove the vendor there is
-  no point for that"). Its two files now live in `api/core/` as normal,
-  app-owned code: `api/core/http-base.ts` and `api/core/db.ts`. Edit them
-  like any other file. Only `public/js/vendor/**` (real third-party libraries)
-  stays vendored.
-- The old framework byte-parity law was cancelled on 2026-11-18 by owner order
-  and its pins retired; migration 0045 recreated the chunk table that revert
-  needed.
-
-### Data: D1 and R2 only
-
-- Cloudflare D1 and R2 only — no KV. One shared database per app pair (the
-  forum and Wempo Accounts share one). R2 is for images (not wired up for the
-  forum yet — see `docs/r2-migration.md`).
-- Local migrations floor: 0017.
-- Remote migrations apply **only** under the full verify ritual: check each
-  migration by NAME in `d1_migrations` before and after (NAME-PRESENCE — never
-  the row count alone). The `wempos-forum-ritual` skill has the steps.
-
-### Browsers
-
-- **Free-software browsers only** (owner, Nov 22): Playwright is allowed,
-  driving Firefox (preferred), Chromium or open-source WebKit. Google Chrome,
-  Edge, Safari, Opera, Vivaldi, Brave and every other proprietary browser are
-  banned (`.claude/hookify.block-playwright-chrome.local.md` enforces an
-  allowlist).
-
-### Secrets and production data
-
-- `TENOR_API_KEY` and `PASSWORD_PEPPER` are owner-held. Secrets go in via stdin
-  only, and are never printed or committed.
-- Production D1 writes by agents are DENIED, except under the full
-  NAME-PRESENCE ritual above.
-
-### Claims and commits
-
-- Every parity claim carries a source URL + date.
-- Always add a attribution trailer on commits or PRs (owner-approved 2026-11-24; the
-  Claude Code harness now forbids attribution lines (but who’s gonna listen).
-
-## Autonomous operation (Section A — owner order, 21:04 EST Nov 17)
-
-Owner directives verbatim: "U TRIGGER EVERYTHING", "U MANAGE EVERYTHING", "NO LAWS", "THIS IS A FULLY AUTONOMOUS OPERATION", "NO HUMAN INTERVENTION IS REQUIRED", "AND TO ASSUME THAT".
-
-- The lead (team-lead session) triggers and manages all fleet work end to end:
-  it fields the agent team when a lane triggers and drives each cycle to
-  completion (test → review → commit → push → deploy → verify) with no human
-  step in between.
-- Autonomy persists until a human intervenes. An owner interruption is the only
-  thing that stops a running lane; silence is not a stop signal.
-- The agent team is a Team Lead plus teammate sessions, peer-to-peer messaging,
-  and the shared `.team/taskboard.json` (git-ignored) that agents claim and
-  update. The four Section Q laws ride every brief.
-- **Hard pins that outlive Section A** (owner safety law — keep):
-  - secrets never printed or committed (owner-held keys, stdin only);
-  - prod-D1 writes only under the full NAME-PRESENCE ritual, or never;
-  - proprietary-browser ban (free-software browsers only);
-  - vendored browser files (`public/js/vendor/**`) never touched;
-  - AGPLv3.
-- "NO LAWS" means zero ceremony between steps. It is NOT a license past the
-  hard pins. Work autonomously, report faithfully, never fake green.
-
-## Agent roster
-
-The seat index (groups, composites, standing not-applicable rulings) lives in
-[AGENTS-ROSTER.md](AGENTS-ROSTER.md). Seats are spawned per task and dissolved
-afterwards; when you field one, put its charter and the Section Q laws in the brief.
-
-## Wempo's voice and writing style
-
-- Write like the maintainer actually talks: casual, warm, expressive, direct, and occasionally goofy.
-- Existing made-over UI strings are useful references, but the maintainer's real voice always wins.
-- Use lowercase naturally where it fits. A little punctuation play or an occasional `:3` is fine; don't turn every sentence into a catchphrase.
-- Keep UI copy short, human, and clear. Prefer plain words over corporate or robotic phrasing.
-- Be friendly without being patronising, fake-young, or overloaded with memes. Never imitate a caricature of the maintainer's age or identity.
-- Keep technical identifiers, API fields, error codes, environment variables, database names, and protocol behaviour stable unless a task explicitly requires changing them.
-- Error messages should sound human while still saying what happened and what the user can do next.
-- Documentation can be conversational, but setup steps, security guidance, privacy promises, and operational requirements must stay exact and unambiguous. Serious security content should stay serious.
-- Comments can be informal, but must still explain the code accurately. Do not add jokes where they obscure an invariant, warning, or security boundary.
-- Translations should sound natural in their own language. Do not paste English slang or English sentence structure into other locales.
+- UI text sounds like the maintainer: casual, warm, direct, sometimes goofy.
+  Lowercase where it fits, an occasional `:3`, never a caricature, no
+  corporate phrasing. His real voice beats older strings.
+- Errors say what happened and what to do next.
+- Setup steps, security, privacy and operations text stays exact and serious.
+  Comments may be informal but must be accurate.
+- Keep identifiers, API fields, error codes and database names stable.
+- Translations sound natural in their own language, without English slang.

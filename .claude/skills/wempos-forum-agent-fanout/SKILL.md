@@ -23,7 +23,7 @@ Then route by this table:
 
 Hard caps (override any YES):
 - No seat without a board row — the row is the waste receipt.
-- `.claude/agents/` is EMPTY: seats are generic/`ecc:*` agents with the seat
+- `.claude/agents/` is EMPTY: seats are generic agents with the seat
   charter (AGENTS.md index line) pasted into the brief.
 - Never spawn past the seats the lane needs; re-verify (suite, probes) is the
   lead's job, not a new spawn. No idle bulk spawns; max 2 heavy agents and one
