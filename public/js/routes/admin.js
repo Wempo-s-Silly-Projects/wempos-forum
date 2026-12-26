@@ -63,6 +63,7 @@ import { createChatAccountList, createChatAccountRow, createChatMessages } from 
                                                                       
 import { createSettingsPanel } from "../desk/settings.js";
 import { createExperimentsPanel, experimentsPath } from "../desk/experiments.js";
+import { createImportPanel, IMPORT_STATUS_PATH,                   } from "../desk/community-import.js";
 import { createCasesPanel, createReleaseHoldsForm } from "../desk/cases.js";
                                                              
                                                               
@@ -172,6 +173,8 @@ const DESK_SECTIONS                         = [
   { slug: "site-health", labelKey: "admin.section.siteHealth" },
   // A/B experiments (api/experiments.ts): owner only (aggregate results, switches).
   { slug: "experiments", labelKey: "admin.section.experiments", ownerOnly: true },
+  // Bring your community in (api/import/routes.ts): owner only.
+  { slug: "import", labelKey: "admin.section.import", ownerOnly: true },
   // Owner only (docs/site-settings.md): every module switch and typed
   // setting for this forum, Discourse-style. Replaced the Modules page.
   { slug: "settings", labelKey: "admin.section.siteSettings", ownerOnly: true },
@@ -339,6 +342,11 @@ const DESK_BUILDERS                              = {
     ledeKey: "admin.lede.experiments",
     load: () => api                                      (experimentsPath()),
     build: (data, user) => createExperimentsPanel(data, document, user),
+  }),
+  "import": desk({
+    ledeKey: "admin.lede.import",
+    load: () => api              (IMPORT_STATUS_PATH),
+    build: (data) => createImportPanel(data, document),
   }),
   "settings": desk({
     ledeKey: "admin.lede.siteSettings",

@@ -1,0 +1,18 @@
+{
+  "scripts": {
+    "deploy": "node scripts/build-anubis.ts && wrangler d1 migrations apply FORUM_DB --remote && wrangler deploy --keep-vars --var COMMIT_SHA:$(git rev-parse --short HEAD)"
+  },
+  "cloudflare": {
+    "bindings": {
+      "FORUM_DB": {
+        "description": "Your forum's database. It holds posts, members and settings. Leave the suggested choice (create a new one)."
+      },
+      "PASSWORD_PEPPER": {
+        "description": "A long random phrase of at least 32 characters. It protects your members' passwords. Save a copy somewhere safe and never change it, or nobody can sign in."
+      },
+      "SETUP_SECRET": {
+        "description": "Your one-time owner code, at least 32 characters. You type it once on your forum's /setup page to become the owner. Save a copy."
+      }
+    }
+  }
+}
