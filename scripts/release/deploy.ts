@@ -159,7 +159,7 @@ export function trainOptions(site: Site, root: string): TrainOptions {
   return {
     app: site.app, root, commit: git(root, "rev-parse", "HEAD"), stamp: git(root, "rev-parse", "--short", "HEAD"),
     origin: site.origin, migrations: migrationNames(root), steps: parseSteps(process.env[STEPS_VAR]),
-    ...TIMES, ...(site.beta ? { watchMs: BETA_WATCH_MS, warnOnly: ["migrations"], mayBeEmpty: true } : {}), deadline: STARTED + BUDGET_MS, versionCheck: VERSION_CHECK.name,
+    ...TIMES, ...(site.beta ? { watchMs: BETA_WATCH_MS, warnOnly: ["migrations"], mayBeEmpty: true, mayBeLocked: true } : {}), deadline: STARTED + BUDGET_MS, versionCheck: VERSION_CHECK.name,
     allowRemoved: (process.env["RELEASE_ALLOW_REMOVED"] ?? "").split(",").map((name) => name.trim()).filter(Boolean),
   };
 }
@@ -237,8 +237,8 @@ async function testBehindMaintenance(site: Site, root: string, cloudflare: Cloud
 // for what Cloudflare won't release in steps, and for repairing a site that is
 // too broken to test on. Nothing comes back by itself here.
 async function releaseDirect(site: Site, root: string, cloudflare: CloudflareOptions, why: string): Promise<number> {
-  const { app, commit, stamp, origin, migrations, warnOnly = [], mayBeEmpty = false } = trainOptions(site, root);
-  const target = { app, origin, headers: {}, commit, migrations, mayBeEmpty };
+  const { app, commit, stamp, origin, migrations, warnOnly = [], mayBeEmpty = false, mayBeLocked = false } = trainOptions(site, root);
+  const target = { app, origin, headers: {}, commit, migrations, mayBeEmpty, mayBeLocked };
   print(`direct release: ${why}`);
   const platform = cloudflarePlatform(cloudflare);
   const live = (await platform.live()).find(({ percentage }) => percentage > 0);

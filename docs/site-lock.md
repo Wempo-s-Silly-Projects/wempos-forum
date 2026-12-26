@@ -32,18 +32,22 @@ visitor types it, there is nothing to see. the code is in
 
 the maintenance page still comes first. nothing gets past the lock: no header,
 no token, no signed-in account. the release train checks a locked beta by the
-answers above.
+answers above (`scripts/release/smoke/checks-locked.js`). it can't look at posts,
+migrations or secrets then, and its report says so.
 
 ## how it holds
 
 - the code is hashed like a password (salt, `PASSWORD_PEPPER`, PBKDF2) and only
   the hash is stored. there is no way to read it back.
 - the cookie is signed over the stored hash, so it dies with the code.
-- five tries a minute for one network (a whole IPv6 /64 counts as one).
+- about five tries a minute for one network (a whole IPv6 /64 counts as one), at
+  each Cloudflare location.
 - only a site whose `SITE_ORIGIN` is beta's can be locked. the live site and
   self-hosted copies ignore the row.
 - a changed code reaches every server within about 2 seconds. tabs that were
   already open keep what they show, and their live connection (ids and "there's
   news" signals, never text) can last up to 4 hours.
+- **rolling beta back to a build from before the lock opens beta**, because that
+  build doesn't know the lock.
 - worker previews (`*.workers.dev`) have no `SITE_ORIGIN`, so no lock.
   Cloudflare Access guards those.
