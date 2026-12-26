@@ -44,6 +44,7 @@ const json = async (res: Response) => await res.json<{ deleted: boolean }>();
 const SEEDS: Record<string, Seed | null> = {
   sessions: null, // forgeSession seeds it
   bans: ({ a, b, t }) => [`INSERT INTO bans (user_id, reason, created_at, created_by, revoked_by) VALUES (?, 'r', ?, ?, ?)`, [b, t, a, a]],
+  moderation_statements: ({ a, b, t }) => [`INSERT INTO moderation_statements (public_id, user_id, source, target_kind, target_id, restriction, starts_at, facts, origin, ground, ground_ref, explanation, redress, decided_by, created_at) VALUES ('aaaaaaaaaaaaaaaa', ?, 'ban', 'account', '1', 'account_termination', ?, 'f', 'own_initiative', 'house_rule', 'r', 'e', 'ban_appeal', ?, ?), ('bbbbbbbbbbbbbbbb', ?, 'ban', 'account', '2', 'account_termination', ?, 'f', 'own_initiative', 'house_rule', 'r', 'e', 'ban_appeal', ?, ?)`, [a, t, b, t, b, t, a, t]],
   post_archive: ({ a, t }) => [`INSERT INTO post_archive (original_post_id, author_id, author_name, body, created_at, deleted_at, deleted_because, deleted_by_user_id) VALUES (999, ?, 'alice', 'x', ?, ?, 'post-delete', ?)`, [a, t, t, a]],
   profile_reports: ({ a, b, t }) => [`INSERT INTO profile_reports (profile_user_id, reporter_id, reason, created_at) VALUES (?, ?, 'r', ?), (?, ?, 'r', ?)`, [a, b, t, b, a, t]],
   revoked_attachment_hashes: ({ a, t }) => [`INSERT INTO revoked_attachment_hashes (hash, revoked_at, revoked_by) VALUES ('h1', ?, ?)`, [t, a]],

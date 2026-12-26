@@ -25,7 +25,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { FakeNode, asFake, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { readFileSync } from "node:fs";
-import { createModerationHistory, createModerationNotices } from "#client/mod-notices.js";
+import { appendStatements, createModerationHistory, createModerationNotices } from "#client/mod-notices.js";
 import { createCaseDetail, createCasesPanel, createReleaseHoldsForm } from "#client/desk/cases.js";
 import { renderBannedScreen } from "#client/banned.js";
 
@@ -222,4 +222,46 @@ test("the Cases desk and the member notices load lazily", () => {
   assert.match(read("public/js/routes/admin.js"), /from "\.\.\/desk\/cases\.js"/, "the desk route (itself lazy) owns the Cases page");
   assert.match(read("public/js/routes/feed.js"), /from "\.\.\/mod-notices\.js"/, "the settings route renders the history");
   assert.match(read("public/js/routes/admin.js"), /\{ slug: "cases", labelKey: "admin\.section\.cases" \}/);
+});
+
+test("moderation history: the statement wording names the rule, the contact and a court", () => {
+  const en = JSON.parse(readFileSync("public/locales/en.json", "utf8")) as Record<string, string>;
+  assert.match(en["modnotice.reasons"] ?? "", /\{list\}/);
+  assert.match(en["modnotice.redress"] ?? "", /appeal.*\{contact\}.*court/);
+});
+
+test("moderation history: statements of reasons show what, why, how it was found and how to challenge it", async () => {
+  const doc = makeFakeDocument();
+  const section = createModerationHistory({ cases: [] }, doc, noRequest);
+  assert.ok(section.querySelector(".empty-state"));
+  const statement = {
+    id: "ab".repeat(8), status: "active", target: { kind: "post", id: "41" }, restriction: "feature_limit", startsAt: "2026-12-26T00:00:00.000Z", endsAt: null,
+    facts: "FACTS", origin: "own_initiative", automatedDetection: true, automatedDecision: true,
+    ground: { kind: "house_rule", reference: "RULE" }, explanation: "BECAUSE", redress: { contact: "a@b.c" }, reversedAt: null,
+  };
+  const { calls, request } = recorder((path) => (path.includes("before=")
+    ? { statements: [{ ...statement, facts: "OLDER" }], nextBefore: null }
+    : { statements: [statement], nextBefore: "cd".repeat(8) }));
+  await appendStatements(section, doc, request);
+  assert.equal(section.querySelector(".empty-state"), null, "no \"nothing here\" above a decision");
+  for (const part of ["#41", "FACTS", "modnotice.reasons", "modnotice.auto.detected", "modnotice.auto.decided", "modnotice.redress"]) assert.ok(section.textContent.includes(part), part);
+  await plainButton(section).fire("click");
+  await tick();
+  assert.deepEqual(calls.map(([path]) => path), ["/api/me/statements", "/api/me/statements?before=" + "cd".repeat(8)]);
+  assert.ok(section.textContent.includes("OLDER"));
+  assert.equal(buttons(section).length, 0);
+});
+
+test("moderation history: a reversed statement says so and drops the appeal line; none or a failure adds nothing", async () => {
+  const doc = makeFakeDocument();
+  const paint = async (request: FakeRequest) => {
+    const section = doc.createElement("section");
+    await appendStatements(section, doc, request);
+    return section.textContent ?? "";
+  };
+  const reversed = await paint(recorder({ statements: [{ status: "reversed", reversedAt: "2026-12-26T00:00:00.000Z", facts: "FACTS" }], nextBefore: null }).request);
+  assert.match(reversed, /modnotice\.reversed/);
+  assert.doesNotMatch(reversed, /modnotice\.redress/);
+  assert.equal(await paint(recorder({ statements: [] }).request), "");
+  assert.equal(await paint((() => Promise.reject(new Error("offline")))), "");
 });

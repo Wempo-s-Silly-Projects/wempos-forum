@@ -154,6 +154,7 @@ export const EXPORT_SECTION_CAPS = Object.freeze({
   policies: 1000,
   boardWatches: 50,
   menuLinks: 10,
+  moderationStatements: 500,
 });
 
 export const CODE_LINE_NUMBERS_MIN_LINES = 5;

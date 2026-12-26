@@ -46,6 +46,7 @@ import { requireCsrf, requireStaff } from "./core/auth.ts";
 import { nowSeconds, sha256Hex } from "./core/crypto.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
 import { ILLEGAL_PAGE_UPDATED, illegalReportMarkdown } from "./core/illegal-report-notice.ts";
+import { postStatements, type StatementInput } from "./core/statements.ts";
 import { ROLE_ADMIN_DB, ROLE_OWNER_DB } from "./core/roles.ts";
 import { wroteRow } from "./core/write-result.ts";
 import { DSA_LABELS } from "./dsa-reports.ts";
@@ -54,6 +55,7 @@ import { LEGAL_CONTACT } from "./legal.ts";
 import { notifyStatement } from "./notifications.ts";
 import { normalizeEmail } from "./recovery-email.ts";
 import { syncSearchPosts } from "./search-index.ts";
+import { readStatementReason } from "./statements.ts";
 
 export const NOTICE_RETENTION_SECONDS = 365 * 24 * 60 * 60;
 export const MAX_NOTICE_TEXT = 2000;
@@ -284,10 +286,15 @@ const STILL_OPEN_SQL = "EXISTS (SELECT 1 FROM illegal_notices n WHERE n.id = ? A
 // ordinary report's hide (api/reports.ts hidePostForOpenReport), so the
 // staff hold keeps anything from auto-restoring them. Each author hears that
 // their post was hidden and how to appeal, never who reported it or what they
-// wrote; a post that was already hidden gets no second notice. Does nothing
+// wrote; a post that was already hidden gets no second notice. The same goes
+// for the statement of reasons: `reason` is only what the admin typed for the
+// member, never the reporter's own words or law. Does nothing
 // once the report is decided, so run it in the batch BEFORE the decision's
 // UPDATE. The caller syncs the search index afterwards.
-export function hideNoticePostsStatements(db: ForumDb, postIds: readonly number[], staffId: number, noticeId: number, now: number): ForumStatement[] {
+export function hideNoticePostsStatements(
+  db: ForumDb, postIds: readonly number[], staffId: number, noticeId: number, now: number,
+  reason: Pick<StatementInput, "explanation" | "rule" | "law"> = {},
+): ForumStatement[] {
   if (!postIds.length) return [];
   const list = marks(postIds.length);
   return [
@@ -296,6 +303,8 @@ export function hideNoticePostsStatements(db: ForumDb, postIds: readonly number[
         "SELECT p.author_id, NULL, NULL, ?, ? || p.id || ':' FROM posts p " +
         `WHERE p.id IN (${list}) AND p.visibility <> 'hidden' AND p.author_id IS NOT NULL AND ${STILL_OPEN_SQL}`,
     ).bind(now, DSA_LABELS.hidden, ...postIds, noticeId),
+    // Before the hide: "public" is how it knows this report is what hides it.
+    ...postStatements(db, "illegal_notice", postIds, { ...reason, decidedBy: staffId, now }, "public", { sql: STILL_OPEN_SQL, binds: [noticeId] }),
     db.prepare(`UPDATE posts SET visibility = 'hidden' WHERE id IN (${list}) AND ${STILL_OPEN_SQL}`).bind(...postIds, noticeId),
     db.prepare(
       "INSERT OR IGNORE INTO mod_holds (target_kind, target_id, target_field, holder_kind, holder_id, created_at) " +
@@ -336,6 +345,7 @@ async function actOnNotice(request: Request, env: Env, id: number): Promise<Resp
   const db = forumDb(env);
   const notice = await requireOpenNotice(db, id);
   const note = readNote(body.reason);
+  const forMember = readStatementReason(body, env);
   const wanted = body.postIds === undefined ? storedPostIds(notice.post_ids) : readPostIds(body.postIds);
   // Something that isn't a post (a profile, an image) is handled with its own
   // tool; then the note has to say what was done.
@@ -349,7 +359,7 @@ async function actOnNotice(request: Request, env: Env, id: number): Promise<Resp
   const now = nowSeconds();
   const staffId = Number(session.user.id);
   const results = await db.batch([
-    ...hideNoticePostsStatements(db, wanted, staffId, id, now),
+    ...hideNoticePostsStatements(db, wanted, staffId, id, now, forMember),
     decideStatement(db, id, "actioned", staffId, note, wanted.length, now),
   ]);
   if (!wroteRow(results[results.length - 1])) throw new HttpError(409, "another admin already resolved this report.");

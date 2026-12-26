@@ -23,6 +23,8 @@
 // profile-css.mjs (Task 1 consumes its sandbox here); report routes moved to
 // reports.mjs in Task 4. Everything else — profile read/update, password,
 // account deletion — stays here this plan.
+import { memberStatement } from "./core/statements.ts";
+import { optionalStatementReason } from "./statements.ts";
 import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { PROFILE_HEADER_STYLES } from "../constants.ts";
 import { archivePostRowsStatement } from "./core/archive.ts";
@@ -516,12 +518,15 @@ async function handleCssAdminRoutes(request: Request, env: Env, url: URL, path: 
       }
       return json({ approved: true, id: userId });
     }
+    const told = await optionalStatementReason(request, env);
     const reviewedCss = String(current.pending_css);
     const rejected = await db.batch([
       db.prepare(
         "UPDATE users SET pending_css = NULL, pending_css_version = NULL, css_status = 'none' " +
         "WHERE id = ? AND css_status = 'pending' AND pending_css = ? AND pending_css_version = ?",
       ).bind(userId, reviewedCss, expectedVersion),
+      memberStatement(db, "css_reject", { userId, kind: "profile_css", id: userId },
+        { ...told, decidedBy: session.user.id, now: nowSeconds() }, { chained: true }),
     ]);
     if (!wroteRow(rejected[0])) {
       throw new HttpError(409, "this CSS submission changed while you were rejecting it. refresh the moderation queue.");
@@ -653,6 +658,8 @@ export function accountDeletionStatements(db: ForumDb, userId: number, { archive
     ).bind(userId),
     db.prepare("DELETE FROM known_ips WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM bans WHERE user_id = ?").bind(userId),
+    // Statements of reasons (0251) go with the rest of the moderation record.
+    db.prepare("DELETE FROM moderation_statements WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId),
     // Recovery email (0128): the address, any open links and the send count.
     // They cascade off the user row too; deleted explicitly so the erase
