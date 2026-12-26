@@ -89,7 +89,8 @@ test("someone else's forum and the preview environment get a plain, stamped depl
   assert.equal(isOurs({ name: "my-forum", origin: "https://forum.example.org", databases: ["their-database"] }), false);
   assert.equal(isOurs({ name: "my-forum", origin: undefined, databases: [] }), false);
   assert.equal(isOurs(await readIdentity(ROOT, "preview")), false);
-  assert.deepEqual(plainArguments("abc1234", undefined), ["deploy", "--keep-vars", "--var", "COMMIT_SHA:abc1234"]);
+  assert.deepEqual(plainArguments("abc1234", undefined), ["deploy", "--keep-vars", "--durable-objects-code-update-mode", "immediate", "--var", "COMMIT_SHA:abc1234"]);
+  assert.deepEqual(plainArguments("abc1234", undefined, { MAINTENANCE_MODE: "on" }).slice(-2), ["--var", "MAINTENANCE_MODE:on"]);
   assert.deepEqual(plainArguments("abc1234", "preview").slice(-2), ["--env", "preview"]);
 });
 

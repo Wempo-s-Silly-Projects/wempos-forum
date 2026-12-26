@@ -23,6 +23,7 @@
 // member anything but the liveness.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { makeEnv } from "./helpers/d1.ts";
 import { ORIGIN, call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
 import type { ForgedSession } from "./helpers/seed.ts";
@@ -158,4 +159,15 @@ test("the page is told about live connections only where the hub exists", async 
   const { env } = await world();
   assert.match(await (await call(env, "/")).text(), /<meta name="live-connection" content="1">/);
   assert.doesNotMatch(await (await call(makeEnv(), "/")).text(), /live-connection/);
+});
+
+test("beta has the live connection; the live site polls and needs no new Durable Object class", async () => {
+  const { unstable_readConfig: readConfig } = await import("wrangler");
+  const config = join(import.meta.dirname, "..", "wrangler.toml");
+  const settings = (env: string) => readConfig({ config, env }, { hideWarnings: true });
+  const names = (env: string) => settings(env).durable_objects.bindings.map(({ name }) => name);
+  const tags = (env: string) => settings(env).migrations.map(({ tag }) => tag);
+  // "" is the live site. Its Worker is at v1, so only v1 can be tested before anybody gets it.
+  assert.deepEqual([names(""), tags("")], [["ANUBIS"], ["v1"]]);
+  assert.deepEqual([names("beta"), tags("beta")], [["ANUBIS", "LIVE_HUB"], ["v1", "v2"]]);
 });
