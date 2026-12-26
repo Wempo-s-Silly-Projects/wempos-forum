@@ -28,7 +28,7 @@ import test from "node:test";
 import worker from "../worker.ts";
 import {
   FLUSH_EVERY_REQUESTS, classifyRequest, crawlerBudgetSnapshot, dailyLimits, resetCrawlerBudget, robotUserAgent,
-  secondsUntilUtcMidnight, settleCrawlerBudget, utcDay,
+  secondsUntilUtcMidnight, settleCrawlerBudget, utcDay, withCrawlerBudget,
 } from "../api/core/crawler-budget.ts";
 import { ANUBIS_CHECK_PATH } from "../api/core/anubis.ts";
 import { makeEnv, type TestEnv } from "./helpers/d1.ts";
@@ -160,6 +160,28 @@ test("past the share, bots get 503 + Retry-After until 00:00 UTC and read no D1"
   const mcp = await fetchVia(env, new Request(ORIGIN + "/mcp", { method: "POST", headers: { "User-Agent": "agent/1" }, body: "{}" }));
   assert.equal(mcp.status, 503);
   assert.equal((await mcp.json<{ jsonrpc: string }>()).jsonrpc, "2.0");
+});
+
+test("bots that arrive together are counted before they are answered, so a burst stops at the share", async () => {
+  resetCrawlerBudget();
+  const LEFT = 3;
+  const BURST = 20;
+  const env = budgetEnv({ BOT_RATE_LIMITER: { limit: async () => ({ success: true }) } });
+  setShare(env, 1);
+  spentToday(env, dailyLimits(1).requests - LEFT - 1, 0);
+  // One request on its own teaches the isolate the day's total.
+  await fetchVia(env, req("/robots.txt", { "User-Agent": CRAWLER }));
+  let answered = 0;
+  const context = ctx();
+  const responses = await Promise.all(Array.from({ length: BURST }, () =>
+    withCrawlerBudget(req("/robots.txt", { "User-Agent": CRAWLER }), env, context, async () => {
+      answered += 1;
+      await new Promise((resolve) => { setTimeout(resolve, 5); });
+      return new Response("ok");
+    })));
+  await Promise.allSettled(context.pending);
+  assert.equal(answered, LEFT);
+  assert.equal(responses.filter((response) => response.status === 503).length, BURST - LEFT);
 });
 
 test("the rows share cuts off too, and share 0 turns every crawler away", async () => {
