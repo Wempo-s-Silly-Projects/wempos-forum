@@ -42,25 +42,28 @@ goal, files changed and test results.
 ### Tooling and deploys
 
 - **pnpm/pnpx only — never npm/npx.**
-- **Deploy only with `pnpm run deploy`.** The script runs
-  `wrangler deploy --keep-vars --var COMMIT_SHA:$(git rev-parse --short HEAD)`
-  (see `package.json`), which stamps the build with the commit. NEVER run a bare
-  `wrangler deploy` / `pnpx wrangler deploy`: it ships an empty stamp
-  (`build:""` on `/api/version`), disables the stale-build banner, and breaks
-  the client's `?v=` script cache-buster. (This bit the fleet on 2026-11-17:
-  seven bare deploys went out before the cause was found.)
+- **Deploy only with `pnpm run deploy`.** It is the release train
+  ([docs/release-train.md](docs/release-train.md)): gate, upload, test at 0%,
+  100%, watch, roll back by itself. NEVER run a bare `wrangler deploy` /
+  `pnpx wrangler deploy`: it skips all of that and ships an empty build stamp
+  (`build:""` on `/api/version`), which disables the stale-build banner and
+  breaks the client's `?v=` script cache-buster. (This bit the fleet on
+  2026-11-17: seven bare deploys went out before the cause was found.)
 - **Branch model (since 2026-11-23):** `development` is beta; `production` is
-  the live site. Ship chain: push `development` → `.team/tools/release-gate.sh <sha>
-  <pushed-at>` prints GATE GREEN → fast-forward `production` to that exact SHA
-  (`git push origin <sha>:refs/heads/production`; never `--force` — a rejected
-  non-fast-forward means STOP) → `pnpm run deploy` last, from a checkout at
-  that SHA. Cloudflare Workers Builds now watches `production` only and runs
-  `pnpm run deploy` (stamped), so a push to `development` deploys only beta. Rollback =
-  move `production` forward to a revert commit, never backwards with force.
+  the live site. Ship chain: `pnpm run release:prepare` builds the release
+  commit → push it to `release/<name>` and wait for GitHub's checks →
+  `pnpm run release:gate <sha>` is green → Wempo's OK in his own words →
+  fast-forward `production` to that exact SHA
+  (`git push origin <sha>:refs/heads/production`; never `--force`: a rejected
+  non-fast-forward means STOP). Workers Builds then runs the train for
+  `production`; a push to `development` runs it for beta. Don't deploy by hand
+  on top. Roll back with `pnpm run release:rollback`, then move `production`
+  forward to a revert commit, never backwards with force.
 
 - **Beta deploys need `--env beta`:** the top level of `wrangler.toml` is the
-  live site, so a plain `pnpm run deploy` ships to production from whatever is
-  checked out. Beta by hand is `pnpm run deploy -- --env beta`.
+  live site. The train refuses a build whose branch doesn't fit the site, and
+  anything outside Workers Builds without `--by-hand`. Beta by hand is
+  `pnpm run deploy --env beta --by-hand`.
 - **Done means `bash scripts/check.sh` passes.** The Stop hook (cloud sessions)
   and the `check` job in CI run the same script. For a change people can see,
   also follow `.claude/skills/verify/SKILL.md`.
