@@ -32,6 +32,7 @@ import type { IncomingMessage } from "node:http";
 import { RATE_LIMIT_BINDINGS } from "../constants.ts";
 import { makeLimiter, readLimitRules, requireLimiters } from "../deploy/host/limiter.ts";
 import { addressKey, capBody, makeGuard, readFloodSettings } from "../deploy/host/guard.ts";
+import { parseTrustProxy } from "../deploy/host/config.ts";
 
 register("../deploy/host/loader-hooks.ts", import.meta.url);
 const { clientAddress, startForum, toRequest } = await import("../deploy/host/server.ts");
@@ -117,6 +118,32 @@ test("forged address headers are ignored", () => {
   const request = toRequest(fakeIncoming("198.51.100.7", forged), config);
   assert.equal(request.headers.get("CF-Connecting-IP"), "198.51.100.7");
   for (const name of ["x-real-ip", "true-client-ip", "forwarded", "x-forwarded-for"]) assert.equal(request.headers.get(name), null, name);
+});
+
+test("a container proxy is believed only from its own address", () => {
+  const trust = parseTrustProxy("172.31.240.2");
+  const viaCaddy = { host: "localhost", "x-forwarded-for": "6.6.6.6, 198.51.100.9", "x-forwarded-proto": "https" };
+  assert.equal(clientAddress(fakeIncoming("172.31.240.2", viaCaddy), trust), "198.51.100.9");
+  assert.equal(clientAddress(fakeIncoming("::ffff:172.31.240.2", viaCaddy), trust), "198.51.100.9");
+  // Another container on the same network, or loopback, is not the proxy.
+  assert.equal(clientAddress(fakeIncoming("172.31.240.3", viaCaddy), trust), "172.31.240.3");
+  assert.equal(clientAddress(fakeIncoming("127.0.0.1", viaCaddy), trust), "127.0.0.1");
+  const config = { trustProxy: trust, port: 80 } as Parameters<typeof toRequest>[1];
+  assert.equal(toRequest(fakeIncoming("172.31.240.2", viaCaddy), config).url, "https://localhost/api/x");
+  assert.equal(toRequest(fakeIncoming("172.31.240.3", viaCaddy), config).url, "http://localhost/api/x");
+  const subnet = parseTrustProxy("10.9.0.0/24, fd00::/8");
+  assert.equal(clientAddress(fakeIncoming("10.9.0.77", viaCaddy), subnet), "198.51.100.9");
+  assert.equal(clientAddress(fakeIncoming("10.9.1.77", viaCaddy), subnet), "10.9.1.77");
+  assert.equal(clientAddress(fakeIncoming("fd00::5", viaCaddy), subnet), "198.51.100.9");
+});
+
+test("an unreadable TRUST_PROXY falls back to loopback, never to everybody", () => {
+  for (const raw of ["10.0.0.0/33", "not-an-ip", "10.0.0.1/8/1", "*", "", undefined]) {
+    assert.equal(parseTrustProxy(raw), "loopback", String(raw));
+  }
+  assert.equal(parseTrustProxy("all"), "all");
+  assert.equal(parseTrustProxy("none"), "none");
+  assert.deepEqual(parseTrustProxy(" 172.31.240.2 "), ["172.31.240.2"]);
 });
 
 test("a body over the limit is cut off", async () => {

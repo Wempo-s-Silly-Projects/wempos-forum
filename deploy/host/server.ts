@@ -25,7 +25,7 @@
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { isIP } from "node:net";
+import { BlockList, isIP } from "node:net";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { loadConfig } from "./config.ts";
@@ -64,12 +64,38 @@ function isLoopback(address: string): boolean {
   return address === "127.0.0.1" || address === "::1" || address === "::ffff:127.0.0.1";
 }
 
+const proxyLists = new WeakMap<readonly string[], BlockList>();
+
+function proxyList(entries: readonly string[]): BlockList {
+  let list = proxyLists.get(entries);
+  if (!list) {
+    list = new BlockList();
+    for (const entry of entries) {
+      const [address = "", prefix] = entry.split("/");
+      const family = isIP(address) === 6 ? "ipv6" : "ipv4";
+      if (prefix === undefined) list.addAddress(address, family);
+      else list.addSubnet(address, Number(prefix), family);
+    }
+    proxyLists.set(entries, list);
+  }
+  return list;
+}
+
+// Is this connection from the reverse proxy we were told to believe?
+function fromTrustedProxy(remoteAddress: string, trust: HostConfig["trustProxy"]): boolean {
+  if (trust === "all") return true;
+  if (trust === "none") return false;
+  if (trust === "loopback") return isLoopback(remoteAddress);
+  const peer = remoteAddress.replace(/^::ffff:/, "");
+  const family = isIP(peer);
+  return family !== 0 && proxyList(trust).check(peer, family === 6 ? "ipv6" : "ipv4");
+}
+
 // The visitor's real address. Headers a visitor could forge are only
-// believed when they come from the reverse proxy on this same machine.
+// believed when they come from the reverse proxy (TRUST_PROXY).
 export function clientAddress(request: IncomingMessage, trust: HostConfig["trustProxy"]): string {
   const peer = (request.socket.remoteAddress || "").replace(/^::ffff:/, "");
-  const believe = trust === "all" || (trust === "loopback" && isLoopback(request.socket.remoteAddress || ""));
-  if (believe) {
+  if (fromTrustedProxy(request.socket.remoteAddress || "", trust)) {
     const forwarded = String(request.headers["x-forwarded-for"] || "").split(",").map((part) => part.trim()).filter(Boolean);
     const last = forwarded.at(-1);
     if (last && isIP(last)) return last;
@@ -80,7 +106,7 @@ export function clientAddress(request: IncomingMessage, trust: HostConfig["trust
 const STRIP = /^(cf-|x-forwarded-|x-real-ip$|true-client-ip$|forwarded$)/i;
 
 export function toRequest(incoming: IncomingMessage, config: HostConfig): Request {
-  const viaProxy = config.trustProxy === "all" || (config.trustProxy === "loopback" && isLoopback(incoming.socket.remoteAddress || ""));
+  const viaProxy = fromTrustedProxy(incoming.socket.remoteAddress || "", config.trustProxy);
   const proto = viaProxy && incoming.headers["x-forwarded-proto"] === "https" ? "https" : "http";
   const host = String(incoming.headers.host || `localhost:${config.port}`);
   const url = new URL(incoming.url || "/", `${proto}://${host}`);
