@@ -233,7 +233,9 @@ test("points add up to a suggestion", async () => {
   assert.deepEqual((await admin("admin/moderation/member?username=BOB")).body, history);
 });
 
-test("changing a case: a warning becomes a ban, then a warning again that has to be read", async () => {
+test("changing a case: a warning becomes a ban, then a warning again that has to be read", async (t) => {
+  // A second ticking over between two readings would make the ban look one short.
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   const { admin, bob, run, one } = await setup();
   const made = await opened(admin, caseAgainst("bob", "warning", [spam()]));
   assert.equal((await bob("me/cases")).body.blockingWarning, made.id);

@@ -33,6 +33,7 @@ import { HttpError, json, readJson } from "./core/http.js";
 import { isPostId } from "./core/post-access.js";
 import { staffReason } from "./core/text.js";
 import { startStaffWrite } from "./core/writers.js";
+import { updateSearchIndex } from "./search-index.js";
 
 const HISTORY = 20;
 const MOST_POSTS_COUNTED = 5000;
@@ -79,7 +80,7 @@ async function movePost(env, post, to, { staffId, reason }) {
   if (!noted.results?.length) throw new HttpError(409, "that post moved while you were looking. reload and try again.");
 }
 
-async function move(request, env) {
+async function move(request, env, ctx) {
   const user = await startStaffWrite(request, env, "move-board:");
   const sent = await readJson(request);
   if (!isPostId(sent.postId)) throw new HttpError(400, "send the post to move.");
@@ -91,6 +92,7 @@ async function move(request, env) {
   if (!post) throw new HttpError(404, "couldn't find that post.");
   if (post.board === sent.board) throw new HttpError(409, "it's already on that board.");
   await movePost(env, post, sent.board, { staffId: user.id, reason: staffReason(sent.reason) });
+  updateSearchIndex(env, request, ctx, [post.id]);
   return json({ ok: true, postId: post.id, from: post.board, to: sent.board });
 }
 
@@ -127,9 +129,9 @@ async function list(request, env) {
   return json({ moves: moves.map(readMove), since: SINCE, boards: await readScores(env) });
 }
 
-export function handleMoveBoardRoutes(request, env, url, path, method) {
+export function handleMoveBoardRoutes(request, env, url, path, method, ctx) {
   if (path !== "/api/admin/move-board") return null;
   if (method === "GET") return list(request, env);
-  if (method === "POST") return move(request, env);
+  if (method === "POST") return move(request, env, ctx);
   throw new HttpError(405, "that doesn't work here.");
 }

@@ -39,6 +39,7 @@ import { tagNamed } from "./tags.js";
 import { pageAt } from "../public/js/shared/routes.js";
 
 const DESCRIPTION_CHARS = 150;
+const DEFAULT_DESCRIPTION = "A friendly forum for the Polytoria community and friends. Post topics, chat with members and meet new people.";
 // A post shorter than this doesn't describe itself.
 const DESCRIPTION_LEAST = 40;
 const BODY_CHARS = 300;
@@ -193,7 +194,9 @@ function siteOf(stored, html) {
   const name = stored.name || BRANDING_DEFAULTS.name;
   const title = `${name}: ${stored.tagline || BRANDING_DEFAULTS.tagline}`;
   const written = PAGE_DESCRIPTION.exec(html)?.[1];
-  return { name, title, description: written === undefined ? title : unescapeAttribute(written) };
+  // A page without its own (offline.html).
+  const unwritten = name === BRANDING_DEFAULTS.name ? DEFAULT_DESCRIPTION : title;
+  return { name, title, description: written === undefined ? unwritten : unescapeAttribute(written) };
 }
 
 /** OG_IMAGE_URL when it is a web address, else the forum's own card. */

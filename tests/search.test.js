@@ -128,6 +128,24 @@ test("only the owner rebuilds the index, and it holds only what everyone may rea
   assert.equal((await owner("search/backfill", "POST", { after: -1 })).status, 400);
 });
 
+test("moving a post to another board refreshes it in the word search", async () => {
+  const { post, owner, indexed, switchOn, run, env } = await wordSearch();
+  switchOn("move-board");
+  post(1, BOB, { body: "cat" });
+  post(2, BOB, { body: "cat" });
+  await owner("search/backfill", "POST", {});
+  run("UPDATE posts SET visibility = 'hidden' WHERE id = 1");
+  await env.SEARCH_DB.exec("DELETE FROM post_search WHERE rowid = 2");
+  for (const postId of [1, 2]) assert.equal((await owner("admin/move-board", "POST", { postId, board: "help" })).status, 200);
+  assert.deepEqual(indexed(), [2]);
+});
+
+test("a search asks no rate limiter, so a shared network can keep searching", async () => {
+  const { guest, env } = await forum();
+  env.READ_RATE_LIMITER = { limit: async () => ({ success: false }) };
+  assert.equal((await find(guest, "q=cat")).users.length, 0);
+});
+
 test("word search checks every hit again, so a stale index gives nothing away", async () => {
   const { run, post, owner, guest, ann } = await wordSearch();
   post(1, BOB, { body: "cat one" });
