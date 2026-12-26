@@ -98,7 +98,7 @@ function wrapInline(inner: string, mark: string): string {
 /** Collapse blank-line runs and put code bodies back. */
 function finish(s: string, ctx: Ctx): string {
   return s
-    .replace(/[ \t]+\n/g, '\n')
+    .replace(/(?<![ \t])[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
     .replace(new RegExp(`${CODE_MARK}(\\d+)${CODE_MARK}`, 'g'), (_m, i: string) => ctx.code[Number(i)] ?? '');

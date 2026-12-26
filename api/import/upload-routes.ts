@@ -52,7 +52,7 @@ import {
 } from "./forums/upload-format.ts";
 import { estimateImport } from "./jobs-estimate.ts";
 import { oldSiteHost } from "./jobs-staged.ts";
-import { hasActiveJob, isStagedSource, loadLatestJob, newRunnerState, type JobRow } from "./jobs-store.ts";
+import { isStagedSource, loadLatestJob, newRunnerState, startJob, type JobRow } from "./jobs-store.ts";
 import { hasImportKey, jobForKey, newImportKey } from "./upload-key.ts";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -67,6 +67,7 @@ export const MAX_UPLOAD_DATABASE_BYTES = 300 * 1024 * 1024;
 
 const fail = (status: number, code: string, message: string): HttpError =>
   new HttpError(status, message, {}, { error: message, code });
+export const importActive = (): HttpError => fail(409, "import_active", "an import is already going. finish or cancel it first.");
 
 async function owner(request: Request, env: Env): Promise<{ id: number; tokenHash: string }> {
   const session = await requireAdmin(request, env, true);
@@ -120,16 +121,13 @@ async function start(request: Request, env: Env): Promise<Response> {
   const oldSiteUrl = readOldSite(body.oldSiteUrl);
   readForumConsent(body.consent);
   const db = forumDb(env);
-  if (await hasActiveJob(db)) throw fail(409, "import_active", "an import is already going. finish or cancel it first.");
   const now = Math.floor(Date.now() / 1000);
   const fileBytes = sizeOf(body.fileBytes);
   const made = body.command === true ? await newImportKey(now, by.tokenHash) : null;
   const settings = { staged: true, oldSiteUrl, fileBytes: made ? 0 : fileBytes, createdBy: by.id, consentAt: now, ...made?.settings };
-  const inserted = await db.prepare(
-    "INSERT INTO import_jobs (source, status, community_name, settings_json, runner_json, created_at, updated_at) " +
-      "VALUES (?, 'scanning', ?, ?, ?, ?, ?)",
-  ).bind(source, communityName, JSON.stringify(settings), JSON.stringify(newRunnerState("")), now, now).run();
-  return json({ ok: true, jobId: Number(inserted.meta.last_row_id), ...(made ? { key: made.key } : {}) }, 201, NO_STORE);
+  const jobId = await startJob(db, { source, communityName, settings, state: newRunnerState("") });
+  if (jobId === null) throw importActive();
+  return json({ ok: true, jobId, ...(made ? { key: made.key } : {}) }, 201, NO_STORE);
 }
 
 const sizeOf = (value: unknown): number => (Number.isSafeInteger(value) && Number(value) > 0 ? Number(value) : 0);

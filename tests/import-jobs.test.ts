@@ -247,6 +247,24 @@ test("start needs all three consent ticks, a server, and no other import running
   assert.equal((await runImportTick(w.env, NOW, w.deps)).ran, false);
 });
 
+test("two starts at the same moment make one import", async () => {
+  const w = await world();
+  const press = () => call(w.env, "/api/admin/import/discord/start", { method: "POST", session: w.owner, body: startBody() });
+  const answers = await Promise.all([press(), press(), press()]);
+  assert.deepEqual(answers.map((answer) => answer.status).sort(), [201, 409, 409]);
+  assert.equal(count(w.env, "SELECT COUNT(*) AS n FROM import_jobs"), 1);
+});
+
+test("an import that gives up forgets the bot token", async () => {
+  const w = await world();
+  assert.equal((await call(w.env, "/api/admin/import/discord/start", { method: "POST", session: w.owner, body: startBody() })).status, 201);
+  const refuse = { ...w.deps, fetchImpl: async () => new Response("{}", { status: 400 }) };
+  assert.equal((await runImportTick(w.env, NOW, refuse)).status, "failed");
+  const row = one(w.env, "SELECT status, bot_token_sealed FROM import_jobs");
+  assert.equal(row.status, "failed");
+  assert.equal(row.bot_token_sealed, null);
+});
+
 test("only the owner gets in: members and admins get 403, guests 401", async () => {
   const w = await world();
   const member = forgeSession(w.env.__sqlite, await seedUser(w.env.__sqlite, { username: "mem", role: "member" }));

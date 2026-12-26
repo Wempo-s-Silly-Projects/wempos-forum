@@ -27,6 +27,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { ImportPost, MissingItem } from '../api/import/bundle.ts';
 import type { ForumBatch, ForumReaderOptions } from '../api/import/forums/common.ts';
+import { parseBbcode } from '../api/import/forums/bbcode.ts';
+import { convertDiscourseRaw } from '../api/import/forums/discourse-markup.ts';
+import { renderTree } from '../api/import/forums/markup.ts';
 import { convertPhpbbText, readPhpbb } from '../api/import/forums/phpbb.ts';
 import { rows } from '../api/import/forums/sql-dump.ts';
 import { convertXenforoText, readXenforo, xfSlug } from '../api/import/forums/xenforo.ts';
@@ -270,4 +273,13 @@ test('xfSlug', () => {
   assert.equal(xfSlug('My First Thread!'), 'my-first-thread');
   assert.equal(xfSlug('Café & Crème'), 'cafe-creme');
   assert.equal(xfSlug('!!!'), '');
+});
+
+test('a post that is one long run of spaces converts quickly', () => {
+  const body = 'a' + ' '.repeat(100_000) + 'b  \nc';
+  const started = performance.now();
+  const { text } = renderTree(parseBbcode(body));
+  assert.ok(text.endsWith('b\nc'), 'spaces before a line end still go');
+  assert.ok(convertDiscourseRaw(body).text.endsWith('b\nc'));
+  assert.ok(performance.now() - started < 1500, 'the slow version took seconds');
 });

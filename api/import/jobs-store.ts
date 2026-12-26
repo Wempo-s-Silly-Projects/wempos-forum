@@ -215,6 +215,24 @@ export async function hasActiveJob(db: ForumDb): Promise<boolean> {
   ).first());
 }
 
+export interface JobStart {
+  readonly source: ImportSource;
+  readonly communityName?: string;
+  readonly settings: Readonly<Record<string, unknown>>;
+  readonly state: RunnerState;
+}
+
+/** Starts a job, or answers null when another one is going. One statement, so
+ *  two starts at the same moment can't both get in. */
+export async function startJob(db: ForumDb, { source, communityName = "", settings, state }: JobStart): Promise<number | null> {
+  const now = Math.floor(Date.now() / 1000);
+  const row = await db.prepare(
+    "INSERT INTO import_jobs (source, status, community_name, settings_json, runner_json, created_at, updated_at) " +
+      "SELECT ?, 'scanning', ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM import_jobs WHERE status IN (" + inList(ACTIVE_STATUSES) + ")) RETURNING id",
+  ).bind(source, communityName, JSON.stringify(settings), JSON.stringify(state), now, now).first<{ id: number }>();
+  return row ? Number(row.id) : null;
+}
+
 /** A lease that ran out without being let go: that tick was killed (too much
  *  CPU, say) before it could save. Counted, or it would be tried forever. */
 export async function countKilledTick(db: ForumDb, job: JobRow): Promise<JobRow> {
@@ -240,20 +258,21 @@ export interface JobSave {
   readonly status?: JobStatus;
   readonly lastError?: string | null;
   readonly communityName?: string;
-  readonly wipeToken?: boolean;
 }
 
-/** Saves a tick's work and lets the lease go. */
+/** Saves a tick's work and lets the lease go. A job that ends here, well or
+ *  badly, has no use for its bot token any more, so that goes too. */
 export async function saveJob(db: ForumDb, jobId: number, save: JobSave, nowS: number): Promise<void> {
   const status = save.status ?? save.fromStatus;
   const keepError = save.lastError === undefined ? 1 : 0;
+  const ends = status === "done" || status === "failed" ? 1 : 0;
   await db.prepare(
     "UPDATE import_jobs SET runner_json = ?, status = CASE WHEN status = ? THEN ? ELSE status END, " +
       "last_error = CASE WHEN ? = 1 THEN last_error ELSE ? END, community_name = COALESCE(?, community_name), " +
-      "bot_token_sealed = CASE WHEN ? = 1 THEN NULL ELSE bot_token_sealed END, lease_until = 0, updated_at = ? WHERE id = ?",
+      "bot_token_sealed = CASE WHEN ? = 1 AND status = ? THEN NULL ELSE bot_token_sealed END, lease_until = 0, updated_at = ? WHERE id = ?",
   ).bind(
     JSON.stringify(save.state), save.fromStatus, status, keepError, save.lastError ?? null,
-    save.communityName === undefined ? null : save.communityName.slice(0, 200), save.wipeToken ? 1 : 0, nowS, jobId,
+    save.communityName === undefined ? null : save.communityName.slice(0, 200), ends, save.fromStatus, nowS, jobId,
   ).run();
 }
 

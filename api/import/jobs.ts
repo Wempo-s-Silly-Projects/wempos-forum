@@ -178,7 +178,7 @@ async function linksTick(tick: Tick): Promise<JobSave> {
         linksOriginal: state.counts.linksOriginal + result.counts.original,
       },
     };
-    if (result.done) return { fromStatus: job.status, state, status: "done", lastError: null, wipeToken: true };
+    if (result.done) return { fromStatus: job.status, state, status: "done", lastError: null };
   }
   return { fromStatus: job.status, state };
 }

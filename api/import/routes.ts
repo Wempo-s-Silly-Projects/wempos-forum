@@ -42,9 +42,9 @@ import { estimateImport } from "./jobs-estimate.ts";
 import { newNodebbState } from "./jobs-nodebb.ts";
 import { oldSiteHost } from "./jobs-staged.ts";
 import { NodebbClient, NodebbError, normaliseBaseUrl } from "./nodebb/client.ts";
-import { handleUploadRoutes, readForumConsent } from "./upload-routes.ts";
+import { handleUploadRoutes, importActive, readForumConsent } from "./upload-routes.ts";
 import {
-  hasActiveJob, isStagedSource, loadLatestJob, newRunnerState, sealBotToken, type JobRow, type JobStatus, type RunnerState,
+  hasActiveJob, isStagedSource, loadLatestJob, newRunnerState, sealBotToken, startJob, type JobRow, type JobStatus, type RunnerState,
 } from "./jobs-store.ts";
 import { missingCsv, importReport } from "./report.ts";
 
@@ -157,14 +157,10 @@ async function start(request: Request, env: Env): Promise<Response> {
   if (!optOutPolicy) throw fail(400, "import_opt_out_policy", "pick what happens to people who opted out.");
   readConsent(body.consent);
   const db = forumDb(env);
-  if (await hasActiveJob(db)) throw fail(409, "import_active", "an import is already going. finish or cancel it first.");
   const now = Math.floor(Date.now() / 1000);
   const settings = { guildId, gapHours, optOutIds: optOut.ids, optOutNames: optOut.names, optOutPolicy, createdBy: ownerId, consentAt: now };
-  const inserted = await db.prepare(
-    "INSERT INTO import_jobs (source, status, community_name, settings_json, runner_json, created_at, updated_at) " +
-      "VALUES ('discord', 'scanning', '', ?, ?, ?, ?)",
-  ).bind(JSON.stringify(settings), JSON.stringify(newRunnerState(guildId)), now, now).run();
-  const jobId = Number(inserted.meta.last_row_id);
+  const jobId = await startJob(db, { source: "discord", settings, state: newRunnerState(guildId) });
+  if (jobId === null) throw importActive();
   await db.prepare("UPDATE import_jobs SET bot_token_sealed = ? WHERE id = ?").bind(await sealBotToken(env, jobId, token), jobId).run();
   return json({ ok: true, jobId }, 201, NO_STORE);
 }
@@ -206,19 +202,14 @@ async function startNodebb(request: Request, env: Env, url: URL): Promise<Respon
   const body = await readJson(request);
   readForumConsent(body.consent);
   const db = forumDb(env);
-  const busy = () => fail(409, "import_active", "an import is already going. finish or cancel it first.");
-  if (await hasActiveJob(db)) throw busy();
+  if (await hasActiveJob(db)) throw importActive(); // before asking the old forum anything
   const oldSiteUrl = await checkNodebb(body.address, forumOrigin(env, url));
-  if (await hasActiveJob(db)) throw busy();
-  const now = Math.floor(Date.now() / 1000);
-  const inserted = await db.prepare(
-    "INSERT INTO import_jobs (source, status, community_name, settings_json, runner_json, created_at, updated_at) " +
-      "VALUES ('nodebb', 'scanning', '', ?, ?, ?, ?)",
-  ).bind(
-    JSON.stringify({ oldSiteUrl, createdBy: ownerId, consentAt: now }),
-    JSON.stringify({ ...newRunnerState(""), nodebb: newNodebbState(oldSiteUrl) }), now, now,
-  ).run();
-  return json({ ok: true, jobId: Number(inserted.meta.last_row_id) }, 201, NO_STORE);
+  const jobId = await startJob(db, {
+    source: "nodebb", settings: { oldSiteUrl, createdBy: ownerId, consentAt: Math.floor(Date.now() / 1000) },
+    state: { ...newRunnerState(""), nodebb: newNodebbState(oldSiteUrl) },
+  });
+  if (jobId === null) throw importActive();
+  return json({ ok: true, jobId }, 201, NO_STORE);
 }
 
 /** Next 00:00 UTC after nowMs, as ISO text. */
