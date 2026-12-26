@@ -621,7 +621,7 @@ export function settingStates(env: SettingsEnv, request: Request | null = null):
   const key = request && typeof request === "object" ? request : null;
   const cached = key ? requestCache.get(key) : undefined;
   if (cached) return cached;
-  const pending = cachedRawConfig(env).then((raw) => resolveSettings(decodeSettingRows(raw.settings)));
+  const pending = cachedRawConfig(env, key).then((raw) => resolveSettings(decodeSettingRows(raw.settings)));
   if (key) requestCache.set(key, pending);
   return pending;
 }

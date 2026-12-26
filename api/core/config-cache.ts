@@ -90,8 +90,14 @@ export async function readRawConfig(env: ConfigEnv): Promise<RawConfig> {
   }
 }
 
-interface Entry { readonly at: number; readonly generation: number; readonly pending: Promise<RawConfig> }
-const copies = new WeakMap<object, Entry>();
+interface Copy { readonly at: number; readonly generation: number; readonly raw: RawConfig }
+interface Pending { readonly generation: number; readonly read: Promise<RawConfig> }
+const copies = new WeakMap<object, Copy>();
+// Reads still running, per request. Only a finished copy is ever shared
+// between requests: Workers ties a running D1 read to the request that
+// started it, so a second request waiting on it could hang when the first
+// one is cancelled.
+const pendingByRequest = new WeakMap<Request, Pending>();
 let generation = 0;
 
 // Every desk write calls this (through forgetSettingStates/forgetModuleStates).
@@ -99,21 +105,31 @@ export function forgetConfigCache(): void {
   generation += 1;
 }
 
-const failed = (raw: RawConfig): boolean => raw.settings === null || raw.modules === null;
+function freshCopy(key: object, now: number): RawConfig | null {
+  const copy = copies.get(key);
+  // `now >= copy.at` also drops a copy if the clock ever steps backwards.
+  const usable = copy && copy.generation === generation && now >= copy.at && now - copy.at < CONFIG_CACHE_TTL_MS;
+  return usable ? copy.raw : null;
+}
 
-export function cachedRawConfig(env: ConfigEnv): Promise<RawConfig> {
+async function readAndKeep(env: ConfigEnv, key: object, startedAt: number): Promise<RawConfig> {
+  const startedIn = generation;
+  const raw = await readRawConfig(env);
+  const complete = raw.settings !== null && raw.modules !== null;
+  // Aged from the moment the read STARTED, so a slow read can't outlive the TTL.
+  if (complete && startedIn === generation) copies.set(key, { at: startedAt, generation: startedIn, raw });
+  return raw;
+}
+
+export async function cachedRawConfig(env: ConfigEnv, request: Request | null = null): Promise<RawConfig> {
   const key = env?.FORUM_DB;
   if (!key || typeof key !== "object") return readRawConfig(env);
   const now = Date.now();
-  const hit = copies.get(key);
-  // `now >= hit.at` also drops a copy if the clock ever steps backwards.
-  if (hit && hit.generation === generation && now >= hit.at && now - hit.at < CONFIG_CACHE_TTL_MS) return hit.pending;
-  const entry: Entry = { at: now, generation, pending: readRawConfig(env) };
-  copies.set(key, entry);
-  entry.pending.then((raw) => {
-    if (failed(raw) && copies.get(key) === entry) copies.delete(key);
-  }, () => {
-    if (copies.get(key) === entry) copies.delete(key);
-  });
-  return entry.pending;
+  const copy = freshCopy(key, now);
+  if (copy) return copy;
+  const running = request ? pendingByRequest.get(request) : undefined;
+  if (running && running.generation === generation) return running.read;
+  const read = readAndKeep(env, key, now);
+  if (request) pendingByRequest.set(request, { generation, read });
+  return read;
 }

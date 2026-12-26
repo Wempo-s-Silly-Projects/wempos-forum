@@ -718,7 +718,7 @@ export function moduleStates(env: ModuleEnv | null | undefined, request: Request
   const key = request && typeof request === "object" ? request : null;
   const cached = key ? requestCache.get(key) : undefined;
   if (cached) return cached;
-  const pending = cachedRawConfig(env).then((raw) => resolveModules(env, decodeModuleRows(raw.modules)));
+  const pending = cachedRawConfig(env, key).then((raw) => resolveModules(env, decodeModuleRows(raw.modules)));
   if (key) requestCache.set(key, pending);
   return pending;
 }

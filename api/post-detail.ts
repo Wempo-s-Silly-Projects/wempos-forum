@@ -28,14 +28,13 @@
 //      whether a poll rides it;
 //   2. the direct replies, each with its sub-reply count, and the parent's
 //      body bound once instead of looked up per reply;
-//   3. the attachments of the post and its replies (one per 100 ids: D1
-//      takes at most 100 bound values);
+//   3. the attachments of the post and its replies;
 //   4. the poll, only when there is one.
 // Every rule is the one the old reads applied (canViewPost, listReplies,
 // attachSubReplyCounts, subscriberFlagForViewer, bookmarkFlagForViewer,
 // threadMuteFlagForViewer, pollPayload): the responses are byte-for-byte the
 // same (scripts/cost/compare.ts, tests/post-detail-budget.test.ts).
-import { forumDb, type ForumDb } from "./core/forum-db.ts";
+import { forumDb } from "./core/forum-db.ts";
 import { attachmentRowsForView } from "./attachments.ts";
 import { deadlinePassed } from "./polls.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -55,8 +54,6 @@ if (!POST_SELECT.startsWith(SELECT_PREFIX) || !POST_SELECT.includes(PARENT_BODY_
   throw new Error("api/post-detail.ts: POST_SELECT changed shape; update the detail splices");
 }
 const POST_COLUMNS = POST_SELECT.slice(SELECT_PREFIX.length);
-// The attachments lookup binds one value per id; D1 allows 100 per statement.
-export const D1_MAX_BINDS = 100;
 
 const staffViewer = (viewer: Viewer): boolean => Boolean(viewer && (viewer.role === "owner" || viewer.role === "admin"));
 const isTrue = (value: unknown): boolean => Number(value) === 1;
@@ -129,15 +126,6 @@ function subReplyCountSql(showAll: boolean, viewer: Viewer): string {
     ") AS sub_reply_count";
 }
 
-async function attachmentsFor(db: ForumDb, ids: readonly number[], viewer: Viewer) {
-  const merged = new Map<unknown, Record<string, unknown>[]>();
-  for (let start = 0; start < ids.length; start += D1_MAX_BINDS) {
-    const part = await attachmentRowsForView(db, ids.slice(start, start + D1_MAX_BINDS), viewer);
-    for (const [id, rows] of part) merged.set(id, rows);
-  }
-  return merged;
-}
-
 // listReplies (first page, newest 100 shown oldest first) + its attachments
 // lookup with the detail post folded in + attachSubReplyCounts, in one
 // replies statement. Nuke rule (v3.0.1) as in listReplies: the author bypass
@@ -163,7 +151,7 @@ export async function detailReplies(env: Env, row: Row, viewer: Viewer, showAll:
   const nextBefore = hasMore && shown.length ? Number(shown[shown.length - 1]?.id) : null;
   const subCounts = new Map(shown.map((reply) => [Number(reply.id), Number(reply.sub_reply_count || 0)]));
   const replies = shown.map((reply) => publicPost(reply, detailDepth + 1)).reverse();
-  const attachments = await attachmentsFor(db, [...new Set([...replies.map((reply) => reply.id), postId])], viewer);
+  const attachments = await attachmentRowsForView(db, [...new Set([...replies.map((reply) => reply.id), postId])], viewer);
   return {
     replies: replies.map((reply) => ({
       ...reply,

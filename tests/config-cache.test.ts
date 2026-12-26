@@ -137,6 +137,30 @@ test("a read still in flight when the owner writes is never served afterwards", 
   assert.equal(reads, 2);
 });
 
+test("two requests never wait on the same running read, but one request reads only once", async () => {
+  let reads = 0;
+  const releases: (() => void)[] = [];
+  const env = {
+    FORUM_DB: {
+      prepare: () => ({
+        all: () => {
+          reads += 1;
+          return new Promise((resolve) => { releases.push(() => resolve({ results: [] })); });
+        },
+      }),
+    },
+  } as unknown as Parameters<typeof cachedRawConfig>[0];
+  const first = new Request("https://forum.test/a");
+  const second = new Request("https://forum.test/b");
+  void cachedRawConfig(env, first); // its request is cancelled: this read never ends
+  const twin = [cachedRawConfig(env, second), cachedRawConfig(env, second)];
+  assert.equal(reads, 2, "one read per request");
+  releases[1]?.();
+  await Promise.all(twin);
+  await cachedRawConfig(env, new Request("https://forum.test/c"));
+  assert.equal(reads, 2, "the finished copy serves the next request");
+});
+
 test("modules: an owner's switch lands at once in the same isolate", async () => {
   const env = makeEnv();
   const boss = await ownerOf(env);
