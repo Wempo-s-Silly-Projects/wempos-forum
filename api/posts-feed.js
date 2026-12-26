@@ -75,7 +75,8 @@ async function finishPage(env, viewer, ids, cursorFor, select) {
   const shown = found.slice(0, FEED_PAGE_SIZE);
   return {
     posts: await postCards(env, viewer, shown),
-    nextBefore: found.length > FEED_PAGE_SIZE ? cursorFor(shown.at(-1)) : null,
+    // Counted on the ids: a post deleted between the two reads mustn't end the list early.
+    nextBefore: ids.length > FEED_PAGE_SIZE && shown.length ? cursorFor(shown.at(-1)) : null,
   };
 }
 

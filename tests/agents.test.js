@@ -29,7 +29,7 @@ import {
   settleCrawlerBudget, utcDay,
 } from "../api/core/crawler-budget.js";
 import { sha256Hex } from "../api/core/crypto.js";
-import { CRAWLER_EDGE_TTL_SECONDS, edgeCachedGuestText, edgeCachedJson, markCrawlerRequest } from "../api/core/edge-cache.js";
+import { EDGE_TEXT_TTL_SECONDS, dropGuestCopies, edgeCachedGuestText, edgeCachedJson } from "../api/core/edge-cache.js";
 import { parseKeyName, parseKeyScopes } from "../api/api-keys.js";
 import { testEnv } from "./helpers/d1.js";
 import { forgetOwnerConfig } from "../api/core/owner-config.js";
@@ -237,7 +237,7 @@ test("crawler budget: the math", () => {
   assert.equal(secondsUntilUtcMidnight(Date.UTC(2026, 11, 26)), 86_400);
 });
 
-test("crawler copies in the edge cache skip the generation and never mix with people's", async () => {
+test("guest copies in the edge cache are shared until something changes for guests", async () => {
   const store = new Map();
   globalThis.caches = { default: {
     match: async (request) => (store.has(request.url) ? new Response(store.get(request.url).body) : undefined),
@@ -246,17 +246,15 @@ test("crawler copies in the edge cache skip the generation and never mix with pe
   try {
     const { env } = forum();
     let builds = 0;
-    const build = async () => { builds += 1; return "doc"; };
-    const bot = new Request(ORIGIN + "/sitemap.xml");
-    markCrawlerRequest(bot);
-    await edgeCachedGuestText(bot, env, "/sitemap.xml", build);
-    await edgeCachedGuestText(bot, env, "/sitemap.xml", build);
+    const sitemap = () => edgeCachedGuestText(new Request(ORIGIN + "/sitemap.xml"), env, "/sitemap.xml", async () => { builds += 1; return "doc"; });
+    await sitemap();
+    await sitemap();
     assert.equal(builds, 1);
-    assert.deepEqual([...store.values()].map((copy) => copy.cache), ["public, max-age=" + CRAWLER_EDGE_TTL_SECONDS]);
-    await edgeCachedGuestText(new Request(ORIGIN + "/sitemap.xml"), env, "/sitemap.xml", build);
-    assert.equal(builds, 2, "a person gets their own copy");
-    assert.deepEqual(await edgeCachedJson(bot, env, "/api/posts", async () => ({ a: 1 })), { a: 1 });
-    assert.ok([...store.keys()].some((key) => key.endsWith("/__edge-text/crawler/json/api/posts")));
+    assert.deepEqual([...store.values()].map((copy) => copy.cache), ["public, max-age=" + EDGE_TEXT_TTL_SECONDS]);
+    await dropGuestCopies(env.FORUM_DB);
+    await sitemap();
+    assert.equal(builds, 2);
+    assert.deepEqual(await edgeCachedJson(new Request(ORIGIN), env, "/api/posts", async () => ({ a: 1 })), { a: 1 });
   } finally {
     delete globalThis.caches;
   }

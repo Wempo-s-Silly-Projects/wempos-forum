@@ -24,9 +24,9 @@
 // (you always see yourself). Counts are the public face only, like the
 // summary. The "user-directory" module (off by default) 404s it.
 //
-// Each count is one grouped pass, not a count per member, and guests share
-// an edge-cached answer: D1's daily read allowance is the limit that bites.
-import { viewerBlockFilterSql } from "./core/blocks.js";
+// Each count is one grouped pass, not a count per member, and everyone who
+// would get the same page as a guest shares one edge-cached answer: D1's daily read allowance is the limit that bites.
+import { hasBlockPairs, viewerBlockFilterSql } from "./core/blocks.js";
 import { db, nowSeconds, rows } from "./core/db.js";
 import { edgeCachedGuestText } from "./core/edge-cache.js";
 import { HttpError, json, rateLimit } from "./core/http.js";
@@ -111,13 +111,21 @@ async function readDirectory(env, query, viewer) {
   return { ...query, members: found.slice(0, PAGE_SIZE).map(toMember), more: found.length > PAGE_SIZE };
 }
 
+/** Would this viewer's page differ from a guest's? Staff see hidden profiles, you see your own, and blocks filter. */
+async function needsOwnPage(env, viewer) {
+  if (!viewer) return false;
+  if (isStaffViewer(viewer)) return true;
+  const hidden = await db(env).prepare(`SELECT ${hiddenProfileSql("u.id")} AS hidden FROM users u WHERE u.id = ?`).bind(viewer.id).first();
+  return Boolean(hidden?.hidden) || hasBlockPairs(env, viewer);
+}
+
 export async function handleUserDirectoryRoutes(request, env, url, path, method) {
   if (path !== DIRECTORY_PATH) return null;
   if (method !== "GET") throw new HttpError(405, "that doesn't work here.");
   await rateLimit(request, env, "read");
   const query = parseDirectoryQuery(url);
   const viewer = await viewerOrGuest(request, env);
-  if (viewer) return json(await readDirectory(env, query, viewer));
+  if (await needsOwnPage(env, viewer)) return json(await readDirectory(env, query, viewer));
   const key = "/user-directory?" + new URLSearchParams(query);
   return json(JSON.parse(await edgeCachedGuestText(request, env, key, async () => JSON.stringify(await readDirectory(env, query, null)))));
 }

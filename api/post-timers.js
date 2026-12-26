@@ -139,15 +139,15 @@ function fire(database, { key, value }, { postId, kind, setBy, setAt }, now) {
 
 /** Runs the timers that are due and says how many locked or unlocked something. */
 export async function runDueTimers(env, now = nowSeconds()) {
-  if (!(await isModuleOn(env, "topic-timers"))) return 0;
   const database = db(env);
   const due = await rows(database.prepare(
-    `SELECT key, value FROM site_settings WHERE substr(key, 1, ${PREFIX.length}) = '${PREFIX}' ` +
+    `SELECT key, value FROM site_settings WHERE key >= '${PREFIX}' AND key < 'topic_timer/' ` +
       "AND CASE WHEN json_valid(value) THEN CAST(json_extract(value, '$.at') AS INTEGER) END <= ? " +
       // Oldest first, so of two on one post the later one has the last word.
       "ORDER BY CAST(json_extract(value, '$.at') AS INTEGER), key LIMIT ?",
   ).bind(now, TIMERS_PER_RUN));
-  if (due.length === 0) return 0;
+  // The switch is only read when something is due: most minutes nothing is.
+  if (due.length === 0 || !(await isModuleOn(env, "topic-timers"))) return 0;
   const firing = due.map((row) => ({ row, timer: readTimer(row) })).filter(({ timer }) => timer);
   const results = await database.batch([
     ...firing.map(({ row, timer }) => fire(database, row, timer, now)),

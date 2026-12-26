@@ -52,6 +52,12 @@ export async function blockedIdList(env, viewerId) {
   return (result.results || []).map((row) => Number(row.id));
 }
 
+/** Does this viewer have any block, either way? Never for guests and staff: nothing is filtered for them. */
+export async function hasBlockPairs(env, viewer) {
+  if (!viewer?.id || isStaffViewer(viewer)) return false;
+  return Boolean(await db(env).prepare("SELECT 1 FROM blocks WHERE blocker_id = ?1 OR blocked_id = ?1 LIMIT 1").bind(Number(viewer.id)).first());
+}
+
 // "" for guests (nothing to filter) and for staff (they bypass), otherwise
 // blockFilterSql. Every list caller goes through here.
 export function viewerBlockFilterSql(viewer, column) {

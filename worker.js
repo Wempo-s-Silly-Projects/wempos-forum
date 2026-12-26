@@ -35,6 +35,7 @@ import { withCrawlerBudget } from "./api/core/crawler-budget.js";
 import { withoutFeedbackCounts } from "./api/core/feedback-counts.js";
 import { honestStatus, stampPage } from "./api/core/page-shell.js";
 import { boundDb, withRequestDb } from "./api/core/db.js";
+import { maybeFlushCounts } from "./api/core/write-behind.js";
 import { loginRequiredAgentResponse, privateWhenLoginRequired, requireLoginForApi } from "./api/core/login-required.js";
 import { gateModulePath } from "./api/core/modules.js";
 import { configuredOrigin } from "./api/core/site.js";
@@ -133,6 +134,13 @@ import { handleOwnershipRoutes } from "./api/ownership.js";
 import { handleModLogRoutes } from "./api/modlogs.js";
 import { handleSilenceRoutes } from "./api/silence.js";
 import { handleBlockRoutes } from "./api/blocks.js";
+import { handleKidRoutes } from "./api/kids/index.js";
+import { handleTakeItDownRoutes } from "./api/take-it-down.js";
+import { handleLegalHoldRoutes } from "./api/legal-holds.js";
+import { handleMemberApprovalRoutes } from "./api/member-approval.js";
+import { handleRulesRoutes } from "./api/rules.js";
+import { handleAboutRoutes } from "./api/about.js";
+import { handleLegalRoutes } from "./api/legal.js";
 import { LIVE_PATH, openLiveConnection, pokeAfterWrite } from "./api/live/live.js";
 import { runScheduledJobs } from "./api/scheduled.js";
 import { handleAvatarRoutes } from "./api/avatars.js";
@@ -166,6 +174,7 @@ const API_HANDLERS = [
   handleChatRoutes, handleDmThreadRoutes, handleDmGroupRoutes, handleDmImageRoutes, handleDmReportRoutes, handleDmSearchRoutes,
   handleReportRoutes, handleDsaReportRoutes, handleCaseRoutes, handleAppealRoutes, handleBanRoutes, handleAutoModRoutes, handlePostTranslationRoutes,
   handleStaffPostRoutes, handleMemberAdminRoutes, handleMemberFactsRoutes, handleOwnershipRoutes, handleModLogRoutes, handleSilenceRoutes, handleBlockRoutes,
+  handleKidRoutes, handleTakeItDownRoutes, handleLegalHoldRoutes, handleMemberApprovalRoutes, handleRulesRoutes, handleAboutRoutes, handleLegalRoutes,
 ];
 
 const answerApi = dispatch(API_HANDLERS, () => {
@@ -257,6 +266,7 @@ export default {
     const response = await withCrawlerBudget(request, requestEnv, ctx, (env) => answerRequest(request, env, ctx));
     // Open tabs hear about a write over the live connection.
     pokeAfterWrite(request, response, requestEnv, ctx);
+    maybeFlushCounts(requestEnv, ctx);
     return response;
   },
 

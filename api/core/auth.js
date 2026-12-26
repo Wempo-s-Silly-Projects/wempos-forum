@@ -26,6 +26,7 @@ import { db, nowSeconds, wroteRow } from "./db.js";
 import { HttpError, fail } from "./errors.js";
 import { cookieValue, sessionCookie } from "./cookies.js";
 import { equalConstantTime, hex, randomToken, sha256Hex } from "./crypto.js";
+import { isGuestToken, newGuestToken, readGuestToken } from "./guest-token.js";
 import { isModuleOn } from "./modules.js";
 import { isAdminOrOwner, publicRole } from "./roles.js";
 import { noteStaffAction } from "./staff-log.js";
@@ -111,6 +112,7 @@ function sessionUser(row) {
 export async function readSession(request, env) {
   const token = cookieValue(request, SESSION_COOKIE);
   if (!token || !SESSION_TOKEN_PATTERN.test(token)) return null;
+  if (isGuestToken(token)) return readGuestToken(env, token, SESSION_TTL_SECONDS);
   const row = await db(env).prepare(
     "SELECT s.token_hash, s.user_id, s.csrf_token, s.expires_at, " +
       "u.username, u.role, u.bio, u.avatar_status, u.avatar_mime, u.avatar_updated_at, u.avatar_version, " +
@@ -157,26 +159,56 @@ async function rememberNetwork(request, env, userId) {
   }
 }
 
-// A guest session is a one-time capability: it's consumed in the same batch
-// that inserts the signed-in session, and the insert only happens while the
-// guest row still exists. Two tabs racing can't both rotate the same guest
-// cookie; the loser gets a 409 instead of overwriting the winner's cookie.
-async function rotateGuestSession(env, fields, oldTokenHash, requireUnbanned) {
+const SESSION_RAN_OUT = "your session ran out. reload the page and sign in again.";
+
+// A used unstored guest token leaves a marker row, so it can't sign anybody in
+// again. "used:" keeps the marker from ever being read as a session.
+const usedGuestKey = (tokenHash) => "used:" + tokenHash;
+
+async function wasGuestTokenUsed(env, tokenHash) {
+  return Boolean(await db(env).prepare("SELECT 1 FROM sessions WHERE token_hash = ? LIMIT 1").bind(usedGuestKey(tokenHash)).first());
+}
+
+/** The two ways a guest session is still unused, and how each is used up. */
+async function guestBeingUsed(request, env, tokenHash, now) {
+  const token = cookieValue(request, SESSION_COOKIE);
+  if (!isGuestToken(token)) {
+    const isThere = "EXISTS (SELECT 1 FROM sessions WHERE token_hash = ? AND user_id IS NULL AND expires_at > ?)";
+    return {
+      unusedSql: isThere,
+      binds: [tokenHash, now],
+      useUp: (newHash) => db(env).prepare("DELETE FROM sessions WHERE token_hash = ? AND EXISTS (SELECT 1 FROM sessions WHERE token_hash = ?)")
+        .bind(tokenHash, newHash),
+      isUsed: async () => !(await db(env).prepare(`SELECT 1 WHERE ${isThere}`).bind(tokenHash, now).first()),
+    };
+  }
+  const guest = await readGuestToken(env, token, SESSION_TTL_SECONDS, now);
+  if (guest?.tokenHash !== tokenHash) throw new HttpError(401, SESSION_RAN_OUT);
+  return {
+    unusedSql: "NOT EXISTS (SELECT 1 FROM sessions WHERE token_hash = ?)",
+    binds: [usedGuestKey(tokenHash)],
+    useUp: (newHash) => db(env).prepare(
+      "INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) SELECT ?, NULL, ?, ?, ? " +
+        "WHERE EXISTS (SELECT 1 FROM sessions WHERE token_hash = ?) ON CONFLICT DO NOTHING",
+    ).bind(usedGuestKey(tokenHash), randomToken(24), now, guest.expiresAt, newHash),
+    isUsed: () => wasGuestTokenUsed(env, tokenHash),
+  };
+}
+
+// A guest session is a one-time capability: it's used up in the same batch
+// that inserts the signed-in session, and the insert only happens while it's
+// still unused. Two tabs racing can't both rotate the same guest cookie; the
+// loser gets a 409 instead of overwriting the winner's cookie.
+async function rotateGuestSession(request, env, fields, oldTokenHash, requireUnbanned) {
   const { tokenHash, userId, csrfToken, now, expiresAt } = fields;
   const banPredicate = requireUnbanned ? ` AND NOT EXISTS (SELECT 1 FROM bans WHERE ${ACTIVE_BAN_WHERE})` : "";
+  const guest = await guestBeingUsed(request, env, oldTokenHash, now);
   const insert = db(env).prepare(
-    "INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) SELECT ?, ?, ?, ?, ? WHERE " +
-      "EXISTS (SELECT 1 FROM sessions WHERE token_hash = ? AND user_id IS NULL AND expires_at > ?)" + banPredicate,
-  ).bind(tokenHash, userId, csrfToken, now, expiresAt, oldTokenHash, now, ...(requireUnbanned ? [userId, now] : []));
-  const consume = db(env).prepare(
-    "DELETE FROM sessions WHERE token_hash = ? AND EXISTS (SELECT 1 FROM sessions WHERE token_hash = ?)",
-  ).bind(oldTokenHash, tokenHash);
-  const [inserted] = await db(env).batch([insert, consume]);
+    `INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) SELECT ?, ?, ?, ?, ? WHERE ${guest.unusedSql}${banPredicate}`,
+  ).bind(tokenHash, userId, csrfToken, now, expiresAt, ...guest.binds, ...(requireUnbanned ? [userId, now] : []));
+  const [inserted] = await db(env).batch([insert, guest.useUp(tokenHash)]);
   if (wroteRow(inserted)) return true;
-  const guestStillThere = await db(env).prepare(
-    "SELECT 1 FROM sessions WHERE token_hash = ? AND user_id IS NULL AND expires_at > ? LIMIT 1",
-  ).bind(oldTokenHash, now).first();
-  if (!guestStillThere) throw new HttpError(409, "this sign-in finished in another tab. reload to keep going.");
+  if (await guest.isUsed()) throw new HttpError(409, "this sign-in finished in another tab. reload to keep going.");
   return false;
 }
 
@@ -189,11 +221,16 @@ export async function createSession(request, env, userId = null, oldTokenHash = 
     await assertApproved(env, userId, request);
     await rememberNetwork(request, env, userId);
   }
-  const token = randomToken();
   const now = nowSeconds();
+  const guestToken = userId === null && !oldTokenHash ? newGuestToken(env, now) : null;
+  if (guestToken) {
+    const { tokenHash, csrfToken } = await readGuestToken(env, guestToken, SESSION_TTL_SECONDS, now);
+    return { tokenHash, csrfToken, setCookie: sessionCookie(SESSION_COOKIE, guestToken, SESSION_TTL_SECONDS) };
+  }
+  const token = randomToken();
   const fields = { tokenHash: await sha256Hex(token), userId, csrfToken: randomToken(24), now, expiresAt: now + SESSION_TTL_SECONDS };
   if (oldTokenHash) {
-    if (!(await rotateGuestSession(env, fields, oldTokenHash, requireUnbanned))) return null;
+    if (!(await rotateGuestSession(request, env, fields, oldTokenHash, requireUnbanned))) return null;
   } else {
     const values = [fields.tokenHash, userId, fields.csrfToken, now, fields.expiresAt];
     const insert = requireUnbanned
@@ -223,9 +260,13 @@ export function assertSameOrigin(request) {
 export async function requireCsrf(request, env) {
   assertSameOrigin(request);
   const session = await readSession(request, env);
-  if (!session) throw new HttpError(401, "your session ran out. reload the page and sign in again.");
+  if (!session) throw new HttpError(401, SESSION_RAN_OUT);
   if (!equalConstantTime(request.headers.get("X-CSRF-Token") || "", session.csrfToken)) {
     throw new HttpError(403, "your security token is out of date. reload the page and try again.");
+  }
+  // Refused here, before a used cookie can make an account or spend an invite.
+  if (isGuestToken(cookieValue(request, SESSION_COOKIE)) && await wasGuestTokenUsed(env, session.tokenHash)) {
+    throw new HttpError(401, SESSION_RAN_OUT);
   }
   return session;
 }
