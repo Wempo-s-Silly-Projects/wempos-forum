@@ -25,7 +25,11 @@
 // never as a score to reach. The examiner builds its own, different forum.
 //
 // Usage: node scripts/cost/seed-forum.ts <out.sqlite> [--threads N]
-//        [--replies N] [--users N] [--seed N]
+//        [--replies N] [--users N] [--seed N] [--long N]
+// --long N adds one more thread with N level-1 replies (plus sub-replies,
+// hidden and banned/blocked authors, reactions and a poll) for the thread-
+// view probes; its id goes in .viewers.json as "long". It uses its own random
+// stream and runs last, so the rest of the forum is the same with or without.
 // Writes <out.sqlite> and <out.sqlite>.viewers.json (session cookies for the
 // five viewer kinds: guest, member, blocker, admin, owner).
 import { existsSync, rmSync, writeFileSync } from "node:fs";
@@ -61,7 +65,40 @@ function sentence(rand: () => number, words: number): string {
   return out.join(" ");
 }
 
-export function seedForum(out: string, opts: { threads: number; replies: number; users: number; seed: number }) {
+// One long thread: `replies` level-1 replies, a third of them with a few
+// sub-replies, 3% hidden, and authors drawn from everyone (so banned members
+// and the blocker's block list show up). A poll and some votes ride the root.
+function seedLongThread(sqlite: ReturnType<typeof loadSchema>["sqlite"], userIds: readonly number[], replies: number, seed: number, nowSec: number): number {
+  const rand = rng(seed + 7919);
+  const who = () => userIds[Math.floor(rand() * Math.min(userIds.length, 60))] as number;
+  const insPost = sqlite.prepare(
+    "INSERT INTO posts (author_id, parent_id, body, visibility, created_at, last_activity_at, board) VALUES (?, ?, ?, ?, ?, ?, ?)");
+  let at = nowSec - 3 * DAY;
+  const root = Number(insPost.run(userIds[16] ?? userIds[0] ?? 1, null, "the long thread " + sentence(rand, 30), "public", at, at, "general").lastInsertRowid);
+  const insReact = sqlite.prepare("INSERT OR IGNORE INTO reactions (post_id, user_id, value, created_at) VALUES (?, ?, ?, ?)");
+  for (let i = 0; i < replies; i += 1) {
+    at += 1 + Math.floor(rand() * 1500);
+    const vis = rand() < 0.03 ? "hidden" : "public";
+    const l1 = Number(insPost.run(who(), root, sentence(rand, 4 + Math.floor(rand() * 30)), vis, at, at, "general").lastInsertRowid);
+    if (rand() < 0.35) {
+      const subs = 1 + Math.floor(rand() * 4);
+      for (let j = 0; j < subs; j += 1) {
+        at += 1 + Math.floor(rand() * 300);
+        insPost.run(who(), l1, sentence(rand, 4 + Math.floor(rand() * 20)), rand() < 0.03 ? "hidden" : "public", at, at, "general");
+      }
+    }
+    for (let k = Math.floor(rand() * 4); k > 0; k -= 1) insReact.run(l1, who(), rand() < 0.85 ? "like" : "dislike", at);
+  }
+  sqlite.prepare("UPDATE posts SET last_activity_at = ? WHERE id = ?").run(Math.min(at, nowSec - 60), root);
+  const poll = Number(sqlite.prepare("INSERT INTO polls (post_id, question, created_at) VALUES (?, 'which one?', ?)").run(root, nowSec - 3 * DAY).lastInsertRowid);
+  const options = ["this", "that", "both"].map((label, position) =>
+    Number(sqlite.prepare("INSERT INTO poll_options (poll_id, label, position) VALUES (?, ?, ?)").run(poll, label, position).lastInsertRowid));
+  const insVote = sqlite.prepare("INSERT OR IGNORE INTO poll_votes (poll_id, user_id, option_id, voted_at) VALUES (?, ?, ?, ?)");
+  for (let i = 0; i < 40; i += 1) insVote.run(poll, who(), options[Math.floor(rand() * options.length)] ?? 0, nowSec - DAY);
+  return root;
+}
+
+export function seedForum(out: string, opts: { threads: number; replies: number; users: number; seed: number; long?: number }) {
   for (const suffix of ["", "-wal", "-shm"]) if (existsSync(out + suffix)) rmSync(out + suffix);
   const { sqlite } = loadSchema(out);
   const rand = rng(opts.seed);
@@ -140,6 +177,7 @@ export function seedForum(out: string, opts: { threads: number; replies: number;
   // Presence: a handful online.
   const insPresence = sqlite.prepare("INSERT OR REPLACE INTO presence (user_id, last_seen, invisible) VALUES (?, ?, ?)");
   for (let i = 0; i < 25; i += 1) insPresence.run(author(), nowSec - Math.floor(rand() * 600), rand() < 0.1 ? 1 : 0);
+  const long = opts.long ? seedLongThread(sqlite, userIds, opts.long, opts.seed, nowSec) : null;
   sqlite.exec("COMMIT");
   const viewers = {
     guest: null,
@@ -150,13 +188,13 @@ export function seedForum(out: string, opts: { threads: number; replies: number;
   };
   sqlite.exec("PRAGMA journal_mode = DELETE");
   sqlite.close();
-  writeFileSync(out + ".viewers.json", JSON.stringify({ viewers, roots: roots.map((r) => r.id) }, null, 1));
+  writeFileSync(out + ".viewers.json", JSON.stringify({ viewers, roots: roots.map((r) => r.id), ...(long ? { long } : {}) }, null, 1));
   return { viewers };
 }
 
 if (import.meta.main) {
   const out = process.argv[2];
   if (!out) throw new Error("usage: node scripts/cost/seed-forum.ts <out.sqlite> [--threads N] [--replies N] [--users N] [--seed N]");
-  seedForum(out, { threads: arg("threads", 1500), replies: arg("replies", 12000), users: arg("users", 300), seed: arg("seed", 1) });
+  seedForum(out, { threads: arg("threads", 1500), replies: arg("replies", 12000), users: arg("users", 300), seed: arg("seed", 1), long: arg("long", 0) });
   console.error("seeded " + out);
 }
