@@ -30,6 +30,7 @@ import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import { smoke } from "../../scripts/release/smoke.ts";
 import { pageAssets } from "../../scripts/release/smoke/checks-assets.ts";
+import { mostDifferent } from "../../scripts/release/smoke/variety.ts";
 import type { CheckResult, SmokeTarget } from "../../scripts/release/types.ts";
 
 const PUBLIC = fileURLToPath(new URL("../../public", import.meta.url).href);
@@ -59,10 +60,11 @@ const page = (path = "/", stamp = "6.0@01234567", shell = SLIM): Answer => ({
 const post = (id: number, more = {}) => ({
   id, body: SECRET_TEXT, board: "general", createdAt: "2026-12-01T00:00:00.000Z", author: { id: 1, username: "Ann_1" }, replyCount: 0, parent: null, ...more,
 });
-const FEED = { posts: [post(9), post(7, { replyCount: 1 }), post(5)], nextBefore: null };
+const FEED = { posts: [post(9), post(7, { replyCount: 1 }), post(5, { locked: true })], nextBefore: null };
 const REPLIES = [post(8, { parent: { id: 7 } })];
 
 const healthy: Overrides = {
+  ...Object.fromEntries([5, 9].flatMap((id) => [[`/api/posts/${id}`, json({ ...post(id), replies: [] })], [`/posts/${id}`, page(`/posts/${id}`)]])),
   "/": page(), "/posts/7": page("/posts/7"), "/c/general": page("/c/general"), "/signin": page("/signin"),
   "/api/version": json({ version: "6.0", commit: "01234567" }),
   "/api/version/schema": json({ migrations: ["0000_older.sql", ...MIGRATIONS] }),
@@ -123,7 +125,7 @@ async function failures(overrides: Overrides, more: Partial<SmokeTarget> = {}) {
 }
 
 test("a healthy forum passes, in few requests, each with the override header", async () => {
-  for (const [depth, most] of [["full", 40], ["light", 8]] as const) {
+  for (const [depth, most] of [["full", 46], ["light", 8]] as const) {
     const { seen, origin } = await forum({ "/": page("/", "6.0@01234567", SHELL) });
     const results = await smoke(target(origin, { depth }));
     assert.deepEqual(results.filter((result) => !result.ok), [], depth);
@@ -142,6 +144,17 @@ test("the feed is asked with a cursor no cache has seen, a new one every run", a
   const cursors = seen.map((request) => request.url ?? "").filter((url) => url.startsWith("/api/posts?"));
   assert.equal(cursors.length, 2);
   assert.equal(new Set(cursors).size, 2);
+});
+
+test("one broken kind of thread is enough, and the kinds are looked for", async () => {
+  // Thread 5 is the only locked one; thread 7 is the one every check opens.
+  assert.deepEqual(await failures({ "/api/posts/5": boom }), ["other threads"]);
+  assert.deepEqual(await failures({ "/posts/5": { status: 500, type: "text/html", body: "oops" } }), ["other threads"]);
+  const long = (id: number, more = {}) => post(id, { body: "x", ...more });
+  const many = [...Array.from({ length: 50 }, (_, at) => long(100 + at)), long(3, { poll: { closed: true } }), long(2, { body: "![a](b)" }), long(1, { createdAt: "2019-01-01T00:00:00Z" })];
+  const chosen = mostDifferent(many, 4).map(({ id }) => id);
+  assert.deepEqual([...chosen].sort(), [1, 2, 3], "the three odd ones, and no more of the same");
+  assert.deepEqual(mostDifferent([], 4), []);
 });
 
 test("the build stamp has to be this commit", async () => {

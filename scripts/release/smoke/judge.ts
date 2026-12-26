@@ -91,6 +91,8 @@ export interface Post {
   readonly author: string;
   readonly board: string;
   readonly replyCount: number;
+  // Everything the forum sent about it, to tell kinds of threads apart.
+  readonly raw: Json;
 }
 
 // One post as every list and thread sends it.
@@ -102,5 +104,5 @@ export function readPost(reply: Reply, value: unknown): Post {
       Number.isNaN(Date.parse(String(post.createdAt)))) {
     fail(reply, "a post without its text, author, board or date");
   }
-  return { id: post.id, author: username, board: post.board, replyCount: typeof post.replyCount === "number" ? post.replyCount : 0 };
+  return { id: post.id, author: username, board: post.board, replyCount: typeof post.replyCount === "number" ? post.replyCount : 0, raw: post };
 }

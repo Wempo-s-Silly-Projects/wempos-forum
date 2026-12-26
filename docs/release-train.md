@@ -142,6 +142,10 @@ itself after a direct release.
   --root <its folder>` when its `main` moves. A change to the train reaches
   Accounts when `FORUM_COMMIT` there moves. Roll back by hand with
   `pnpm run release:rollback --app accounts`.
+- **Practise a release** on your own computer, with nothing real touched:
+  `node tests/release/rehearse.ts --old <checkout> --new <checkout>`. Add
+  `--checks --watch 180` to also run the checks GitHub requires and to watch as
+  long as a real release does.
 - **By hand.** Outside Workers Builds the train wants `--by-hand`, so nobody
   releases by accident.
 - **Your own copy of the forum.** If the name, address and databases in
