@@ -19,7 +19,8 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // "bring your community in", part 1: the setup steps an owner who has
-// never used a command line can follow on one page. Pick Discord, make
+// never used a command line can follow on one page. Pick the source (an
+// old forum swaps in community-import-upload.ts's steps). Discord: make
 // your own bot (exact clicks), paste its token, pick the server, tell the
 // members (ready-made notice), tick the three agreements, start.
                                             
@@ -64,14 +65,30 @@ export function memberNotice(forumUrl        , optOutBy      )         {
   return t("import.notice.text", { url: forumUrl, date: optOutBy.toLocaleDateString() });
 }
 
-function sourceStep(document          )              {
+/** Brand names for the source buttons: the same in every language. */
+const FORUM_NAMES                                         = [
+  ["phpbb", "phpBB"], ["xenforo", "XenForo"], ["discourse", "Discourse"], ["mybb", "MyBB"], ["flarum", "Flarum"], // i18n-ignore: brand names
+];
+
+/** Old-forum steps for a picked source (community-import-upload.ts). */
+                                                         
+
+function sourceStep(document          , choose                          , forums         )              {
   const section = el(document, "section", undefined, "import-step");
   section.append(el(document, "h3", t("import.source.title")));
   const list = el(document, "div", undefined, "import-sources");
-  const discord = button(document, t("import.source.discord"));
-  discord.setAttribute("aria-pressed", "true");
-  list.append(discord);
-  section.append(list, el(document, "p", t("import.source.soon"), "muted"));
+  const choices                     = [["discord", t("import.source.discord")], ...(forums ? FORUM_NAMES.map(([id, name]) => [id, name]                    ) : [])];
+  const buttons = choices.map(([id, label]) => {
+    const b = button(document, label);
+    b.setAttribute("aria-pressed", id === "discord" ? "true" : "false");
+    b.addEventListener("click", () => {
+      for (const other of buttons) other.setAttribute("aria-pressed", other === b ? "true" : "false");
+      choose(id);
+    });
+    return b;
+  });
+  list.append(...buttons);
+  section.append(list);
   return section;
 }
 
@@ -216,8 +233,16 @@ function agreeParts(
   ];
 }
 
-export function createImportSetup(document          , request               , forumUrl        , onStarted            )              {
+export function createImportSetup(
+  document          , request               , forumUrl        , onStarted            , forumSteps             ,
+)              {
   const setup = el(document, "div", undefined, "import-setup");
-  setup.append(sourceStep(document), botStep(document), connectStep(document, request, forumUrl, onStarted));
+  const rest = el(document, "div");
+  const discord = ()                => [botStep(document), connectStep(document, request, forumUrl, onStarted)];
+  rest.append(...discord());
+  const choose = (source        )       => {
+    rest.replaceChildren(...(source === "discord" || !forumSteps ? discord() : [forumSteps(source)]));
+  };
+  setup.append(sourceStep(document, choose, Boolean(forumSteps)), rest);
   return setup;
 }

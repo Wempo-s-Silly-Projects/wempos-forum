@@ -39,8 +39,9 @@ import { importStep, type ImportBatch } from "./discord/import.ts";
 import { scanStep } from "./discord/scan.ts";
 import type { DiscordMessage } from "./discord/types.ts";
 import { discordImageFetcher, drain, TICK_SUBREQUESTS, type DrainContext, type Subrequests } from "./jobs-drain.ts";
+import { stagedImageFetcher, stagedTick } from "./jobs-staged.ts";
 import {
-  loadRunnableJob, openBotToken, saveJob, takeLease,
+  isStagedSource, loadRunnableJob, openBotToken, saveJob, takeLease,
   type JobRow, type JobSave, type JobStatus, type Pending, type RunnerState,
 } from "./jobs-store.ts";
 import { fixupLinksPage, rewriteKnownLinks } from "./links.ts";
@@ -173,11 +174,14 @@ async function linksTick(tick: Tick): Promise<JobSave> {
   return { fromStatus: job.status, state };
 }
 
-function drainContext(tick: Tick, userNames: Map<string, string>): DrainContext {
+function drainContext(tick: Omit<Tick, "token">, userNames: Map<string, string>): DrainContext {
   const fetchImpl = tick.deps.fetchImpl ?? realFetch;
+  const fetchImage = isStagedSource(tick.job.source)
+    ? stagedImageFetcher(tick.db, tick.job.id, tick.job.settings.oldSiteUrl, fetchImpl, tick.control.subrequests)
+    : discordImageFetcher(fetchImpl, tick.control.subrequests);
   return {
     env: tick.env, jobId: tick.job.id, nowMs: tick.nowMs, creatorId: tick.job.settings.createdBy,
-    fetchImage: discordImageFetcher(fetchImpl, tick.control.subrequests), subrequests: tick.control.subrequests,
+    fetchImage, subrequests: tick.control.subrequests,
     userNames, budgetHit: false, requestsHit: false,
   };
 }
@@ -250,12 +254,15 @@ export async function runImportTick(env: TickEnv, nowMs: number = Date.now(), de
   if (!(await takeLease(db, job.id, nowS))) return { ran: false, jobId: job.id, note: "busy" };
   let save: JobSave;
   try {
-    const token = await openBotToken(env, job.id, job.tokenSealed);
-    if (!token) {
-      save = { fromStatus: job.status, state: job.state, status: "paused", lastError: "token_missing" };
+    const control = { stop: false, subrequests: { used: 0, cap: deps.subrequestCap ?? TICK_SUBREQUESTS } };
+    if (isStagedSource(job.source)) {
+      const plain = { env, db, job, nowMs, deps, control };
+      save = await stagedTick(db, job, drainContext(plain, await loadUserNames(db, job.id)), nowMs);
     } else {
-      const control = { stop: false, subrequests: { used: 0, cap: deps.subrequestCap ?? TICK_SUBREQUESTS } };
-      save = await work({ env, db, job, token, nowMs, deps, control });
+      const token = await openBotToken(env, job.id, job.tokenSealed);
+      save = token
+        ? await work({ env, db, job, token, nowMs, deps, control })
+        : { fromStatus: job.status, state: job.state, status: "paused", lastError: "token_missing" };
     }
   } catch (error) {
     console.error("import tick failed:", error instanceof Error ? error.name : "unknown");

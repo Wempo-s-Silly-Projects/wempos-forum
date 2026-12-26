@@ -28,6 +28,7 @@
 //   GET  /api/admin/import/status                        the newest job
 //   POST /api/admin/import/go | pause | resume {token?} | cancel
 //   GET  /api/admin/import/missing.csv                   what couldn't come
+//   /api/admin/import/upload/*: old-forum backups (upload-routes.ts)
 import { assertNotBanned, requireAdmin } from "../core/auth.ts";
 import { forumDb, type ForumDb } from "../core/forum-db.ts";
 import { HttpError, json, rateLimit, readJson } from "../core/http.ts";
@@ -35,8 +36,9 @@ import { configuredOrigin } from "../core/site.ts";
 import { databaseBytes, loadBudget } from "./budget.ts";
 import { DiscordClient, DiscordError, type FetchImpl } from "./discord/client.ts";
 import { estimateImport } from "./jobs-estimate.ts";
+import { handleUploadRoutes } from "./upload-routes.ts";
 import {
-  hasActiveJob, loadLatestJob, newRunnerState, sealBotToken, type JobRow, type JobStatus,
+  hasActiveJob, isStagedSource, loadLatestJob, newRunnerState, sealBotToken, type JobRow, type JobStatus,
 } from "./jobs-store.ts";
 import { missingCsv, importReport } from "./report.ts";
 
@@ -175,15 +177,19 @@ async function describe(env: Env, db: ForumDb, job: JobRow, origin: string): Pro
     ? estimateImport(summary, { searchOn: Boolean((env as { SEARCH_DB?: unknown }).SEARCH_DB), dbBytes: await databaseBytes(db) })
     : null;
   const report = job.status === "scanning" || job.status === "scanned" ? null : await importReport(db, job.id);
+  const staged = isStagedSource(job.source);
   return {
     id: job.id,
-    status: job.status,
+    source: job.source,
+    // An old-forum upload still coming in is 'scanning' in the table.
+    status: staged && job.status === "scanning" ? "uploading" : job.status,
     communityName: job.communityName || summary?.communityName || "",
     createdAt: job.createdAt,
     updatedAt: job.updatedAt,
     lastError: job.lastError,
+    ...(staged ? { fileBytes: job.settings.fileBytes } : {}),
     scan: summary,
-    scanProgress: job.status === "scanning" ? { phase: state.scan.phase, places: state.scan.plan.places.length, counted: state.scan.countIndex, units: state.scan.plan.units.length } : null,
+    scanProgress: job.status === "scanning" && !staged ? { phase: state.scan.phase, places: state.scan.plan.places.length, counted: state.scan.countIndex, units: state.scan.plan.units.length } : null,
     estimate,
     progress: {
       phase: state.phase,
@@ -219,10 +225,24 @@ async function move(db: ForumDb, from: readonly JobStatus[], to: JobStatus, extr
   return job;
 }
 
+/** Uploaded backups: pause only while importing, resume needs no token,
+ *  and a cancel drops the staged pieces right away. */
+async function stagedControl(db: ForumDb, job: JobRow, action: string): Promise<void> {
+  if (action === "go") await move(db, ["scanned"], "importing");
+  else if (action === "pause") await move(db, ["importing"], "paused");
+  else if (action === "resume") await move(db, ["paused"], "importing", ", last_error = NULL");
+  else {
+    await move(db, ["scanning", "scanned", "importing", "paused"], "cancelled");
+    await db.prepare("DELETE FROM import_stage WHERE job_id = ?").bind(job.id).run();
+  }
+}
+
 async function control(request: Request, env: Env, action: string): Promise<Response> {
   await owner(request, env, true);
   const db = forumDb(env);
-  if (action === "go") await move(db, ["scanned"], "importing");
+  const latest = await loadLatestJob(db);
+  if (latest && isStagedSource(latest.source)) await stagedControl(db, latest, action);
+  else if (action === "go") await move(db, ["scanned"], "importing");
   else if (action === "pause") await move(db, ["scanning", "importing"], "paused");
   else if (action === "cancel") await move(db, ["scanning", "scanned", "importing", "paused"], "cancelled", ", bot_token_sealed = NULL");
   else {
@@ -262,6 +282,7 @@ export async function handleImportRoutes(request: Request, env: Env, url: URL, p
   if (!path.startsWith("/api/admin/import/")) return null;
   if (path === "/api/admin/import/status") return method === "GET" ? status(request, env, url) : null;
   if (path === "/api/admin/import/missing.csv") return method === "GET" ? missingList(request, env) : null;
+  if (path.startsWith("/api/admin/import/upload/")) return handleUploadRoutes(request, env, url, path, method);
   if (method !== "POST") return null;
   if (path === "/api/admin/import/discord/check") return check(request, env, url);
   if (path === "/api/admin/import/discord/start") return start(request, env);

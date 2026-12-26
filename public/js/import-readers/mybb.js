@@ -1,0 +1,315 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// MyBB 1.8 database export (phpMyAdmin / cPanel / mysqldump) -> bundle
+// batches. Same two-pass shape as phpbb.ts:
+//   pass 1: users, forums, threads, attachments, polls (small) into maps
+//   pass 2: posts, streamed; each row out as exactly one ImportPost or one
+//           MissingItem of kind 'post'
+//
+// What maps where:
+//   forums type 'f' -> ImportPlace, parent 'c' category name as `category`;
+//   forums with a `linkto` address are links, skipped.
+//   threads sticky -> pinned topic start; "moved|N" redirect threads have no
+//   posts and are skipped. visible 0 (unapproved) / -1 (soft deleted) on a
+//   thread or post -> missing, "hidden on old forum".
+//   uid 0 (guest or deleted member) -> a guest member by post username.
+//   usergroup 7 (banned) members still come: their posts are history.
+//   posts.replyto, or the first [quote pid=N] in the same thread -> replyToId.
+//   attachments -> images from <oldSiteUrl>/attachment.php?aid=N.
+//   polls -> one MissingItem 'poll' per poll.
+//   password + salt -> passwordHash 'mybb-md5' (md5(md5(salt) . md5(pw)));
+//   a "$2y$" hash (newer installs / password_algorithm) -> 'bcrypt'.
+                                                                                              
+import { parseBbcode } from './bbcode.js';
+import {
+                   attachmentParts, Batcher, DEFAULT_BATCH_SIZE,                                           guestId,
+  HIDDEN_DETAIL, markupMissing, MemberBook, num, pickPrefix,           siteBase, splitTable, str,
+  TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer,
+} from './common.js';
+import {             renderTree,                   } from './markup.js';
+import { rows } from './sql-dump.js';
+
+export const MYBB_DEFAULT_PREFIX = 'mybb_';
+const PASS1 = ['attachments', 'forums', 'threads', 'polls', 'users']         ;
+const CORE = ['posts', 'threads', 'users']         ;
+const VISIBLE = 1;
+const NEWS_NAME = /announce|news|updates/i;
+const BCRYPT = /^\$2[abxy]\$/;
+const VIDEO = /\[video=([a-z0-9_]+)\]([\s\S]*?)\[\/video\]/gi;
+
+                                                                                             
+                                                                                                                      
+                                                                 
+                     
+                                   
+                             
+                               
+                                         
+                                           
+                
+ 
+
+/** MyBB's stored password, for sign-in with the old password later. */
+export function mybbPasswordHash(row     )                                 {
+  const hash = str(row.password);
+  if (hash === '') return undefined;
+  const algo = str(row.password_algorithm).toLowerCase();
+  if (BCRYPT.test(hash) || algo.includes('bcrypt')) return { scheme: 'bcrypt', hash };
+  const salt = str(row.salt);
+  return { scheme: 'mybb-md5', hash, ...(salt !== '' ? { salt } : {}) };
+}
+
+/** First [quote pid=N] in the post: the post it answers. */
+function quotedPid(nodes                  )                     {
+  for (const n of nodes) {
+    if (typeof n === 'string') continue;
+    if (n.tag === 'QUOTE' && /^\d+$/.test(n.attrs.pid ?? '')) return n.attrs.pid;
+  }
+  return undefined;
+}
+
+                                                
+                                                                     
+                     
+ 
+
+/** Converts one MyBB message (MyCode). [video=site]url[/video] becomes the
+ *  plain link, listed as an embed. */
+export function convertMybbText(text        )           {
+  const videos           = [];
+  const pre = text.replace(/\r\n?/g, '\n').replace(VIDEO, (_m, site        , url        ) => {
+    const u = url.trim();
+    videos.push(/^https?:\/\//i.test(u) ? u : `${site.toLowerCase()}:${u}`);
+    return /^https?:\/\//i.test(u) ? `\n${u}\n` : '';
+  });
+  const tree = parseBbcode(pre);
+  const r = renderTree(tree);
+  const pid = quotedPid(tree);
+  return { ...r, embeds: [...videos, ...r.embeds], ...(pid !== undefined ? { quotedPid: pid } : {}) };
+}
+
+function emptyCollected()            {
+  return { users: new Map(), forums: new Map(), threads: new Map(), attachments: new Map(), hiddenAttachments: new Map(), polls: [] };
+}
+
+function collectUser(c           , row     )       {
+  const id = str(row.uid);
+  const name = str(row.username);
+  const joinedAt = num(row.regdate);
+  const passwordHash = mybbPasswordHash(row);
+  c.users.set(id, {
+    sourceId: id, displayName: name, sourceUsername: name,
+    ...(joinedAt > 0 ? { joinedAt } : {}), ...(passwordHash ? { passwordHash } : {}),
+  });
+}
+
+function collectAttachment(c           , row     , base                    )       {
+  const postId = str(row.pid);
+  if (postId === '' || postId === '0') return;
+  const filename = str(row.filename);
+  if (row.visible !== undefined && row.visible !== null && num(row.visible) !== VISIBLE) {
+    c.hiddenAttachments.set(postId, [...(c.hiddenAttachments.get(postId) ?? []), filename]);
+    return;
+  }
+  const id = str(row.aid);
+  const list = c.attachments.get(postId) ?? [];
+  list.push({
+    id, filename, size: num(row.filesize), mime: str(row.filetype),
+    url: base === undefined ? undefined : `${base}/attachment.php?aid=${id}`,
+  });
+  c.attachments.set(postId, list);
+}
+
+function collect(c           , suffix        , row     , base                    )       {
+  if (suffix === 'users') {
+    collectUser(c, row);
+  } else if (suffix === 'forums') {
+    c.forums.set(str(row.fid), {
+      id: str(row.fid), name: str(row.name), parentId: str(row.pid), type: str(row.type), isLink: str(row.linkto).trim() !== '',
+    });
+  } else if (suffix === 'threads') {
+    if (str(row.closed).startsWith('moved|')) return;
+    c.threads.set(str(row.tid), {
+      id: str(row.tid), forumId: str(row.fid), title: str(row.subject), firstPostId: str(row.firstpost),
+      pinned: num(row.sticky) === 1, hidden: row.visible !== undefined && row.visible !== null && num(row.visible) !== VISIBLE,
+    });
+  } else if (suffix === 'attachments') {
+    collectAttachment(c, row, base);
+  } else if (suffix === 'polls') {
+    c.polls.push({ id: str(row.pid), threadId: str(row.tid), question: str(row.question) });
+  }
+}
+
+async function firstPass(reopen                             , options                    )                                               {
+  const tables = new Set        ();
+  const buckets = new Map                   ();
+  const base = siteBase(options.oldSiteUrl);
+  const want = (t        ) => splitTable(t, PASS1, options.prefix) !== null;
+  for await (const { table, row } of rows(reopen(), want, { onCreateTable: (t) => tables.add(t) })) {
+    tables.add(table);
+    const where = splitTable(table, PASS1, options.prefix);
+    if (!where) continue;
+    let c = buckets.get(where.prefix);
+    if (!c) {
+      c = emptyCollected();
+      buckets.set(where.prefix, c);
+    }
+    collect(c, where.suffix, row, base);
+  }
+  const prefix = pickPrefix(tables, CORE, MYBB_DEFAULT_PREFIX, 'MyBB', options.prefix);
+  return { prefix, data: buckets.get(prefix) ?? emptyCollected() };
+}
+
+class Places {
+                   sent = new Map                     ();
+                   forums                            ;
+  constructor(forums                            ) {
+    this.forums = forums;
+  }
+
+  /** All real forums up front, so empty ones still show in the report. */
+  all(out         )       {
+    for (const f of this.forums.values()) if (f.type === 'f' && !f.isLink) this.use(f.id, out);
+  }
+
+  use(id        , out         )              {
+    const known = this.sent.get(id);
+    if (known) return known;
+    const f = this.forums.get(id);
+    const name = f?.name || `Forum ${id}`;
+    const parent = f ? this.forums.get(f.parentId) : undefined;
+    const p              = {
+      sourceId: id, name, kind: NEWS_NAME.test(name) ? 'announcements' : 'forum',
+      ...(parent ? { category: parent.name } : {}),
+    };
+    this.sent.set(id, p);
+    out.place(p);
+    return p;
+  }
+}
+
+function threadStartExtras(t        )                      {
+  return {
+    ...(t.pinned ? { pinned: true } : {}),
+    oldPaths: [`/showthread.php?tid=${t.id}`, `/thread-${t.id}.html`],
+  };
+}
+
+                   
+                  
+                      
+                 
+                        
+               
+ 
+
+function emitPolls(ctx         )       {
+  for (const poll of ctx.data.polls) {
+    const t = ctx.data.threads.get(poll.threadId);
+    const place = t ? ctx.places.use(t.forumId, ctx.out).name : undefined;
+    ctx.out.missing({
+      kind: 'other', reason: 'poll', sourceId: t?.firstPostId || `poll:${poll.id}`,
+      ...(place !== undefined ? { place } : {}), detail: poll.question.slice(0, 200),
+    });
+  }
+}
+
+/** Stream a MyBB 1.8 export as bundle batches. */
+export async function* readMybb(reopen                             , options                     = {})                             {
+  const { prefix, data } = await firstPass(reopen, options);
+  const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
+  const members = new MemberBook();
+  for (const m of data.users.values()) members.add(m);
+  const places = new Places(data.forums);
+  places.all(out);
+  const orderer = new TopicOrderer();
+  const ctx          = { data, members, places, orderer, out };
+  emitPolls(ctx);
+  const emit = (posts              ) => posts.forEach((p) => out.post(p));
+
+  for await (const { row } of rows(reopen(), new Set([`${prefix}posts`]))) {
+    const id = str(row.pid);
+    const thread = data.threads.get(str(row.tid));
+    if (!thread) {
+      out.missing({ kind: 'post', reason: 'unsupported', sourceId: id, detail: TOPIC_GONE_DETAIL });
+    } else {
+      emit(convertPost(row, thread, ctx));
+    }
+    const full = out.take();
+    if (full) yield full;
+  }
+  emit(orderer.finish((threadId) => {
+    const t = data.threads.get(threadId);
+    return { title: t?.title ?? '', extras: t ? threadStartExtras(t) : {} };
+  }));
+  const last = out.take(true);
+  if (last) yield last;
+}
+
+function authorOf(row     , ctx         )         {
+  const uid = str(row.uid);
+  const name = str(row.username);
+  if (uid === '' || uid === '0') return ctx.members.use(guestId(name), name || 'Guest', ctx.out);
+  return ctx.members.use(uid, name, ctx.out);
+}
+
+function replyTarget(row     , thread        , quoted                    )                     {
+  const replyto = str(row.replyto);
+  if (replyto !== '' && replyto !== '0' && replyto !== thread.firstPostId) return replyto;
+  return quoted !== undefined && quoted !== str(row.pid) && quoted !== thread.firstPostId ? quoted : undefined;
+}
+
+function convertPost(row     , thread        , ctx         )               {
+  const id = str(row.pid);
+  const isFirst = id === thread.firstPostId;
+  const place = ctx.places.use(thread.forumId, ctx.out);
+  const extras = threadStartExtras(thread);
+  const postHidden = row.visible !== undefined && row.visible !== null && num(row.visible) !== VISIBLE;
+  if (thread.hidden || postHidden) {
+    ctx.out.missing({ kind: 'post', reason: 'unsupported', sourceId: id, place: place.name, detail: thread.hidden ? TOPIC_HIDDEN_DETAIL : HIDDEN_DETAIL });
+    return isFirst ? ctx.orderer.firstGone(thread.id, thread.title, extras) : [];
+  }
+  const rendered = convertMybbText(str(row.message));
+  const { images, missing } = attachmentParts(ctx.data.attachments.get(id) ?? [], id, place.name);
+  const hiddenFiles = (ctx.data.hiddenAttachments.get(id) ?? [])
+    .map((f) => ({ kind: 'file'         , reason: 'unsupported'         , sourceId: id, place: place.name, detail: `${f} (${HIDDEN_DETAIL})` }));
+  const extra = [...missing, ...hiddenFiles, ...markupMissing(rendered, id, place.name)];
+  extra.forEach((m) => ctx.out.missing(m));
+  if (rendered.text === '' && images.length === 0 && !isFirst) {
+    ctx.out.missing({ kind: 'post', reason: 'empty_message', sourceId: id, place: place.name });
+    return [];
+  }
+  const editedAt = num(row.edittime);
+  const replyToId = isFirst ? undefined : replyTarget(row, thread, rendered.quotedPid);
+  const post             = {
+    sourceId: id,
+    placeId: place.sourceId,
+    authorId: authorOf(row, ctx),
+    createdAt: num(row.dateline),
+    body: rendered.text,
+    topicId: null,
+    images,
+    oldPaths: [`/showthread.php?pid=${id}`, `/post-${id}.html`],
+    ...(editedAt > 0 ? { editedAt } : {}),
+    ...(replyToId !== undefined ? { replyToId } : {}),
+  };
+  return ctx.orderer.add(thread.id, thread.firstPostId, post, thread.title, extras);
+}
