@@ -37,8 +37,14 @@
 //   e  only whether it exists, and as what
 //   d  a folder's direct entries
 //   t  every path under a folder
-//   o  something no list of files can describe (a non-Node program, a write
-//      into the repo): the test then always runs. The path is a note.
+//   p  the id of a process this recorder is in
+//   u  something this can't see: a process id, a tab, and what. Only the trace
+//      of system calls (scripts/program-trace.ts) can tell which files that
+//      read, and without one the test always runs. The id is empty for another
+//      program, the process itself when its own reads can't all be seen here,
+//      and * when that goes for every process.
+//   o  something no list of files can describe (a write into the repo): the
+//      test then always runs. The path is a note.
 //
 // The load hook takes modules from the copies the runner prepared, with types
 // stripped and markers in. A .ts file it has no copy of is stripped and kept,
@@ -50,7 +56,7 @@ import fs from "node:fs";
 import { Session } from "node:inspector";
 import type { Profiler } from "node:inspector";
 import { registerHooks, stripTypeScriptTypes, syncBuiltinESMExports } from "node:module";
-import { join, resolve, sep } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { EVERYTHING, wordsOf } from "./sql-words.ts";
@@ -65,9 +71,13 @@ const strip = process.env.FORUM_TRACE_STRIP;
 
 // A traced test that itself runs traced tests hands its own copy of this file
 // down as well. One recorder per process is enough, and V8 reports a function
-// to only one of two.
+// to only one of two. The last one named is the one whose runner reads the
+// trace, and it may be another version than this.
 const started = Symbol.for("forum.trace-inputs");
-if (root && out && strip && !Reflect.has(process, started)) {
+const NAMED = /--import=\S*\/trace-inputs-\w+\.mjs/g;
+const named = [process.env.NODE_OPTIONS ?? "", ...process.execArgv].join(" ").match(NAMED)?.at(-1);
+const mine = named === undefined || named === `--import=${import.meta.url}`;
+if (root && out && strip && mine && !Reflect.has(process, started)) {
   // tests/helpers/d1.ts looks this up to say that it is preparing a database.
   const recorder: { schema?: (prepare: () => unknown) => unknown } = {};
   Object.defineProperty(process, started, { value: recorder });
@@ -105,7 +115,14 @@ function start(rootDir: string, outFile: string, stripDir: string): (prepare: ()
     seen.add(line);
     writeSync(fd, `${line}\n`);
   };
-  const opaque = (why: string): void => write(`o\t${why.replace(/\s+/g, " ").slice(0, 200)}`);
+  const tidy = (why: string): string => why.replace(/\s+/g, " ").slice(0, 200);
+  const opaque = (why: string): void => write(`o\t${tidy(why)}`);
+  const unseen = (whose: string, why: string): void => write(`u\t${whose}\t${tidy(why)}`);
+  const me = String(process.pid);
+  // These make Node read files without running the code in them.
+  const untraced = /^(-c|--check|--test.*|--permission.*)$/;
+  write(`p\t${me}`);
+  if (process.execArgv.some((arg) => untraced.test(arg) && !/^--test-/.test(arg))) unseen(me, "a Node that only checks or starts others");
 
   function toPath(target: unknown): string | null {
     if (typeof target === "string") return resolve(target);
@@ -120,7 +137,7 @@ function start(rootDir: string, outFile: string, stripDir: string): (prepare: ()
     const path = toPath(target);
     if (path === null || path === loading) return;
     // Git's own files change with every commit, so no list can cover them.
-    if (under(path, gitDir)) opaque("reads the .git folder");
+    if (under(path, gitDir)) unseen(me, "reads the .git folder");
     else if (insideRepo(path)) write(`${kind}\t${path}`);
   }
 
@@ -167,9 +184,15 @@ function start(rootDir: string, outFile: string, stripDir: string): (prepare: ()
     exists: reads("e"), access: reads("e"), realpath: reads("e"), readlink: reads("e"),
     readdir: lists, opendir: lists, glob: globs,
     copyFile: (args) => { note("c", args[0]); changes(1)(args); },
-    cp: (args) => { opaque("copies a folder"); changes(1)(args); },
+    cp: (args) => { unseen(me, "copies a folder"); changes(1)(args); },
     rename: (args) => { changes(0)(args); changes(1)(args); },
-    symlink: changes(1), link: changes(1),
+    symlink: (args) => {
+      const [target, link] = [args[0], toPath(args[1])];
+      // Whoever goes through the link looks at the repo under another name.
+      if (link !== null && target !== undefined && insideRepo(resolve(dirname(link), toPath(typeof target === "string" ? resolve(dirname(link), target) : target) ?? ""))) unseen("*", "links to the repo");
+      changes(1)(args);
+    },
+    link: changes(1),
   };
   for (const name of ["writeFile", "appendFile", "createWriteStream", "mkdir", "rm", "rmdir", "unlink", "truncate", "utimes", "chmod"]) {
     recorders[name] = changes(0);
@@ -182,26 +205,28 @@ function start(rootDir: string, outFile: string, stripDir: string): (prepare: ()
 
   // --- other programs --------------------------------------------------------
   // A Node child gets this file through NODE_OPTIONS and adds to the same
-  // trace; anything else could read whatever it likes.
+  // trace; anything else could read whatever it likes, and only the trace of
+  // system calls can tell what.
   const preload = `--import=${import.meta.url}`;
   if (!process.env.NODE_OPTIONS?.includes(preload)) {
     process.env.NODE_OPTIONS = [process.env.NODE_OPTIONS, preload].filter(Boolean).join(" ");
   }
-  const untraced = /^(-c|--check|--test.*|--permission.*)$/;
   const runs: Recorder = (args) => {
     const command = String(args[0]);
     const list = Array.isArray(args[1]) ? args[1].map(String) : [];
     const env = option(args, "env");
     const traced = env === undefined || String(Reflect.get(Object(env), "NODE_OPTIONS")).includes(preload);
     const node = command === process.execPath && !option(args, "shell") && !list.some((arg) => untraced.test(arg));
-    if (!node || !traced) opaque(`runs ${command} ${list.join(" ")}`);
+    const another = list.join(" ").match(NAMED)?.some((name) => name !== preload); // that one records it instead
+    if (!node || !traced || another) unseen("", `runs ${command} ${list.join(" ")}`);
   };
   for (const name of ["spawn", "spawnSync", "execFile", "execFileSync"]) wrap(childProcess, name, runs);
-  for (const name of ["exec", "execSync", "fork"]) wrap(childProcess, name, (args) => opaque(`runs ${String(args[0])}`));
+  for (const name of ["exec", "execSync", "fork"]) wrap(childProcess, name, (args) => unseen("", `runs ${String(args[0])}`));
+  wrap(process, "execve", (args) => unseen(me, `turns into ${String(args[0])}`));
   const { Worker } = workerThreads;
   workerThreads.Worker = class extends Worker {
     constructor(...args: ConstructorParameters<typeof Worker>) {
-      opaque("starts a worker thread");
+      unseen(me, "starts a worker thread");
       super(...args);
     }
   };

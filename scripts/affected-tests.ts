@@ -30,8 +30,12 @@
 // that list is kept with a hash of each entry. Next time, a test whose whole
 // list still has the same hashes would run the same code on the same data, so
 // it is skipped. Anything else runs: a changed input, a new test, a test that
-// failed last time, a test that starts other programs, a record older than a
-// day (some tests look at the calendar). With no records it runs everything.
+// failed last time, a record older than a day (some tests look at the calendar).
+// With no records it runs everything.
+//
+// A test that starts git, a shell script or another program runs under strace
+// from its second time on, which adds every path those looked at
+// (scripts/program-trace.ts). Without strace such a test always runs.
 //
 // Code counts function by function: the list says which functions of a module
 // the test ran. An edit inside a function or branch it never entered, or a new helper
@@ -53,10 +57,11 @@ import { markBranches, printOf, ranScopes, readModule, toJavaScript } from "./fu
 import type { Module } from "./function-prints.ts";
 import { printOfSchema, readSchema } from "./schema-prints.ts";
 import type { Schema } from "./schema-prints.ts";
+import { canFollow, readProgramTrace, STRACE } from "./program-trace.ts";
 import { EVERYTHING } from "./sql-words.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const RECORD_VERSION = 6;
+const RECORD_VERSION = 7;
 // What is kept of a cut-up module belongs to this version of the cutter:
 // another one numbers the branches differently.
 const CUTTER = createHash("sha256").update(readFileSync(join(HERE, "function-prints.ts"))).digest("hex").slice(0, 12);
@@ -72,6 +77,12 @@ const TEST_PATTERNS = [
 const SKIPPED_DIRS = new Set(["node_modules", ".git"]);
 // Settings that change how any test runs, whatever its files say.
 const ALWAYS_ENV = ["CI", "TZ", "LANG", "LC_ALL", "NODE_OPTIONS"];
+// Other programs can read every setting. These change from session to session
+// and mean nothing to them; a script here that names one still counts.
+const SESSION_ENV = /^(?:_|PWD|OLDPWD|SHLVL|(?:CLAUDE|ANTHROPIC)\w*)$/;
+const ALL_ENV = "*";
+const FOLLOW_LIMIT_MS = 5 * 60 * 1000;
+const SHELL_ENV_USE = /\$\{?([A-Za-z_]\w*)/g;
 const ENV_USE = /\bprocess\.env(?:\.([A-Za-z_]\w*)|\[\s*["']([A-Za-z_]\w*)["']\s*\])/g;
 
 const sha = (data: string | Buffer): string => createHash("sha256").update(data).digest("hex").slice(0, 24);
@@ -358,7 +369,8 @@ export class Hasher {
     if (known) return known;
     let names: string[] = [];
     try {
-      if (/\.[cm]?[jt]s$/.test(path)) names = [...readFileSync(join(this.root, path), "utf8").matchAll(ENV_USE)].map((m) => m[1] ?? m[2] ?? "");
+      const use = /\.[cm]?[jt]s$/.test(path) ? ENV_USE : /\.(?:ba)?sh$/.test(path) ? SHELL_ENV_USE : null;
+      if (use) names = [...readFileSync(join(this.root, path), "utf8").matchAll(use)].map((m) => m[1] ?? m[2] ?? "");
     } catch { /* missing file or folder: no names in it */ }
     this.#env.set(path, names);
     return names;
@@ -366,6 +378,9 @@ export class Hasher {
 
   #compute(kind: string, path: string): string {
     if (kind === "b") return baseKey(this.root);
+    if (kind === "v" && path === ALL_ENV) {
+      return sha(JSON.stringify(Object.entries(process.env).filter(([name]) => !SESSION_ENV.test(name)).sort(([a], [b]) => (a < b ? -1 : 1))));
+    }
     if (kind === "v") return process.env[path] === undefined ? "unset" : sha(process.env[path]);
     const full = join(this.root, path);
     const link = linkTarget(full);
@@ -422,7 +437,7 @@ export function baseKey(root: string): string {
   return sha(JSON.stringify([
     process.version, process.platform, process.arch, pkg.type, pkg.imports, pkg.exports, nestedPackages(root),
     optional(join(root, "pnpm-lock.yaml")), optional(join(root, "node_modules", ".pnpm", "lock.yaml")),
-    optional(join(HERE, "trace-inputs.ts")), optional(join(HERE, "function-prints.ts")), optional(join(HERE, "schema-prints.ts")), optional(join(HERE, "sql-words.ts")), optional(fileURLToPath(import.meta.url)),
+    optional(join(HERE, "trace-inputs.ts")), optional(join(HERE, "function-prints.ts")), optional(join(HERE, "schema-prints.ts")), optional(join(HERE, "sql-words.ts")), optional(join(HERE, "program-trace.ts")), optional(fileURLToPath(import.meta.url)),
   ]));
 }
 
@@ -441,7 +456,10 @@ export function choose(options: Options, files: readonly string[], hasher: Hashe
   const base = `b\tbase\t${hasher.hash("b", "base")}`;
   return files.map((file) => {
     const record = readRecord(options, file);
-    if (!record) return { file, run: true, why: "no passing run on record" };
+    if (!record) {
+      const reason = contentOf(programsPath(options, file))?.toString("utf8").split("\n")[1];
+      return { file, run: true, why: reason ? `can't tell what it reads: ${reason}` : "no passing run on record" };
+    }
     if (record.inputs[0] !== base) return { file, run: true, why: "Node, packages or the runner changed" };
     if (now - record.at > MAX_AGE_MS || record.at > now) return { file, run: true, why: "last passed over a day ago" };
     const inputs = record.inputs.slice(1);
@@ -471,18 +489,33 @@ function filesOf(root: string, kind: string, path: string): string[] {
 }
 
 interface Input { kind: string; path: string; ran?: string }
+const NEEDS_PROGRAMS = "u";
+
+function inputsOfPrograms(root: string, programs: string | null, covered: ReadonlySet<string>, unseen: ReadonlyMap<string, string>): Input[] {
+  if (programs === null) return [...unseen.values()].map((path) => ({ kind: NEEDS_PROGRAMS, path }));
+  const known = unseen.has("*") ? [] : [...covered].filter((pid) => !unseen.has(pid));
+  const read = readProgramTrace(programs, root, new Set(known));
+  if (typeof read === "string") return [{ kind: "o", path: read }];
+  return [{ kind: "v", path: ALL_ENV }, ...read.map(({ kind, path }) => ({ kind, path: relative(root, path) || "." }))];
+}
 
 // Turns a trace into the inputs to keep. A module becomes the functions that
-// ran in it, or its whole content when that isn't known for certain.
-export function readTrace(root: string, trace: string, hasher: Hasher): Input[] {
+// ran in it, or its whole content when that isn't known for certain. `programs`
+// is the trace of system calls, if the test ran with one.
+export function readTrace(root: string, trace: string, hasher: Hasher, programs: string | null = null): Input[] {
   const inputs: Input[] = [];
   const loadedBy = new Map<string, Map<string, boolean>>(); // file -> process -> had markers
   const ran = new Map<string, Map<string, Set<number>[]>>();
   const marks = new Set<number>();
   const words = new Set<string>();
   const databases = new Set<string>();
+  const covered = new Set<string>();
+  const unseen = new Map<string, string>();
   for (const line of new Set(trace.split("\n").filter(Boolean))) {
     const [kind = "", target = "", pid = "", rest = ""] = line.split("\t");
+    if (kind === "p") covered.add(target);
+    if (kind === "u") unseen.set(target, pid);
+    if (kind === "p" || kind === "u") continue;
     const path = kind === "o" || kind === "s" || kind === "w" || kind === "r" ? target : relative(root, target) || ".";
     if (kind === "w") for (const word of target.split(",")) words.add(word);
     else if (kind === "q") databases.add(path);
@@ -499,6 +532,7 @@ export function readTrace(root: string, trace: string, hasher: Hasher): Input[] 
     }
     else inputs.push({ kind, path });
   }
+  if (unseen.size > 0) inputs.push(...inputsOfPrograms(root, programs, covered, unseen));
   for (const path of databases) inputs.push({ kind: "q", path, ran: words.has(EVERYTHING) ? EVERYTHING : [...words].sort().join(",") });
   const whole = new Set(inputs.filter(({ kind }) => kind === "c").map(({ path }) => path));
   const sourceRead = inputs.some(({ kind }) => kind === "s");
@@ -513,16 +547,33 @@ export function readTrace(root: string, trace: string, hasher: Hasher): Input[] 
   return inputs.filter(({ kind }) => kind !== "s");
 }
 
+// Next to the record of a test that starts other programs: whether to follow
+// those with strace ("follow"), or that the test doesn't pass that way ("alone").
+// A second line says why there is no record, for --list.
+type Programs = "follow" | "alone";
+const programsPath = (options: Options, file: string): string => `${recordPath(options, file)}.programs`;
+
+function programsOf(options: Options, file: string): Programs | null {
+  const kept = contentOf(programsPath(options, file))?.toString("utf8").split("\n")[0];
+  return kept === "follow" || kept === "alone" ? kept : null;
+}
+
 function saveRecord(options: Options, file: string, tracePath: string, hasher: Hasher, runStart: number, ms: number): void {
   const target = recordPath(options, file);
-  const inputs = readTrace(options.root, contentOf(tracePath)?.toString("utf8") ?? "", hasher);
-  const usable = inputs.some(({ path }) => path === file) && !inputs.some(({ kind }) => kind === "o") &&
+  const programs = contentOf(`${tracePath}.programs`)?.toString("utf8") ?? null;
+  const all = readTrace(options.root, contentOf(tracePath)?.toString("utf8") ?? "", hasher, programs);
+  const inputs = all.filter(({ kind }) => kind !== "v");
+  const settings = all.filter(({ kind }) => kind === "v").map(({ path }) => path);
+  const needsPrograms = inputs.some(({ kind }) => kind === NEEDS_PROGRAMS);
+  const reason = inputs.find(({ kind }) => kind === "o" || kind === NEEDS_PROGRAMS)?.path;
+  if (needsPrograms || programs !== null) writeFileSync(programsPath(options, file), `${programsOf(options, file) ?? "follow"}\n${reason ?? ""}`);
+  const usable = inputs.some(({ path }) => path === file) && !needsPrograms && !inputs.some(({ kind }) => kind === "o") &&
     !inputs.some(({ kind, path }) => kind !== "e" && filesOf(options.root, kind, path).some((name) => touchedSince(options.root, name, runStart)));
   if (!usable) {
     rmSync(target, { force: true });
     return;
   }
-  const env = new Set([...ALWAYS_ENV, ...inputs.flatMap(({ kind, path }) => (kind === "c" || kind === "f" ? hasher.envNames(path) : []))]);
+  const env = new Set([...ALWAYS_ENV, ...settings, ...inputs.flatMap(({ kind, path }) => (kind === "c" || kind === "f" ? hasher.envNames(path) : []))]);
   const record: TestRecord = {
     version: RECORD_VERSION, at: runStart, ms,
     inputs: [
@@ -567,19 +618,39 @@ export function testProcess(options: Options, file: string, preload: string, tra
   };
 }
 
-function runOne(options: Options, file: string, preload: string, tracePath: string): Promise<TestOutcome> {
+function runOne(options: Options, file: string, preload: string, tracePath: string, follow: boolean): Promise<TestOutcome> {
   return new Promise((done) => {
     const started = performance.now();
     const { args, env } = testProcess(options, file, preload, tracePath);
-    const child = spawn(process.execPath, args, { cwd: options.root, stdio: ["ignore", "pipe", "pipe"], env });
+    const [program, all] = follow ? ["strace", [...STRACE, "-o", `${tracePath}.programs`, process.execPath, ...args]] : [process.execPath, args];
+    const child = spawn(program, all, { cwd: options.root, stdio: ["ignore", "pipe", "pipe"], env });
+    // strace also waits for a program the test left behind; the test itself doesn't.
+    const limit = follow ? setTimeout(() => child.kill(), FOLLOW_LIMIT_MS) : undefined;
     const chunks: Buffer[] = [];
     child.stdout.on("data", (chunk: Buffer) => chunks.push(chunk));
     child.stderr.on("data", (chunk: Buffer) => chunks.push(chunk));
-    const finish = (passed: boolean, extra = ""): void =>
+    const finish = (passed: boolean, extra = ""): void => {
+      clearTimeout(limit);
       done({ file, passed, ms: Math.round(performance.now() - started), output: Buffer.concat(chunks).toString("utf8") + extra });
+    };
     child.on("error", (error) => finish(false, `\n${error.message}`));
     child.on("close", (code, signal) => finish(code === 0, signal ? `\nstopped by ${signal}` : ""));
   });
+}
+
+// Runs one test file and keeps what it learned. Following programs makes them
+// slower, so a test that fails that way gets a normal run, and that one counts.
+async function runAndRecord(options: Options, file: string, preload: string, tracePath: string, hasher: Hasher, runStart: number, follows: () => boolean): Promise<TestOutcome> {
+  const follow = programsOf(options, file) === "follow" && follows();
+  let outcome = await runOne(options, file, preload, tracePath, follow);
+  if (follow && !outcome.passed) {
+    for (const path of [tracePath, `${tracePath}.programs`]) rmSync(path, { force: true });
+    outcome = await runOne(options, file, preload, tracePath, false);
+    if (outcome.passed) writeFileSync(programsPath(options, file), "alone");
+  }
+  if (outcome.passed) saveRecord(options, file, tracePath, hasher, runStart, outcome.ms);
+  else rmSync(recordPath(options, file), { force: true });
+  return outcome;
 }
 
 export async function runTests(options: Options, files: readonly string[], hasher: Hasher, onDone: (outcome: TestOutcome) => void = () => undefined, jobs = availableParallelism()): Promise<TestOutcome[]> {
@@ -592,12 +663,12 @@ export async function runTests(options: Options, files: readonly string[], hashe
   const cost = new Map(files.map((file) => [file, readRecord(options, file)?.ms ?? Infinity]));
   const queue = [...files].sort((a, b) => (cost.get(b) ?? 0) - (cost.get(a) ?? 0) || a.localeCompare(b));
   const outcomes: TestOutcome[] = [];
+  let followable: boolean | null = null;
+  const follows = (): boolean => (followable ??= canFollow());
   const worker = async (): Promise<void> => {
     for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
       const tracePath = join(traces, file.replaceAll(sep, "+"));
-      const outcome = await runOne(options, file, preload, tracePath);
-      if (outcome.passed) saveRecord(options, file, tracePath, hasher, runStart, outcome.ms);
-      else rmSync(recordPath(options, file), { force: true });
+      const outcome = await runAndRecord(options, file, preload, tracePath, hasher, runStart, follows);
       outcomes.push(outcome);
       onDone(outcome);
     }

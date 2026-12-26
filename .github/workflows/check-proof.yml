@@ -21,8 +21,7 @@ on:
     branches:
       - claude/project-thread-ifcpz8
     paths:
-      - .github/workflows/check-proof.yml
-      - scripts/check-proof.ts
+      - .github/check-proof-start # only when asked to: it takes hours
 
 concurrency:
   group: ${{ github.workflow }}
@@ -38,7 +37,7 @@ jobs:
     timeout-minutes: 350
     strategy:
       fail-fast: false
-      max-parallel: 10 # leaves room for everyone else's checks
+      max-parallel: 4 # the whole account shares 20, and other checks wait in line
       matrix:
         kind: [replay]
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
@@ -62,7 +61,9 @@ jobs:
           node-version: 26
           cache: pnpm
       # The harness stays at this commit while the clone moves through history.
+      # strace lets it follow tests that start other programs.
       - run: |
+          sudo apt-get install --yes --quiet strace
           pnpm install --frozen-lockfile
           git clone --quiet . "$RUNNER_TEMP/scratch"
       - env:

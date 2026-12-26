@@ -29,6 +29,7 @@ import test from "node:test";
 import type { TestContext } from "node:test";
 import { choose, findTests, Hasher, runTests } from "../scripts/affected-tests.ts";
 import type { Options } from "../scripts/affected-tests.ts";
+import { canFollow } from "../scripts/program-trace.ts";
 import { wordsOf } from "../scripts/sql-words.ts";
 
 const HEAD = 'import test from "node:test"; import assert from "node:assert/strict";';
@@ -98,7 +99,9 @@ test("a new test, an edited test and a nested package.json always run what they 
   assert.equal(repo.selected().length, 3);
 });
 
-test("what a Node child process reads counts; any other program makes the test always run", async (t) => {
+test("what a Node child process reads counts; without strace any other program makes the test always run", async (t) => {
+  process.env.FORUM_FOLLOW_PROGRAMS = "off";
+  t.after(() => { Reflect.deleteProperty(process.env, "FORUM_FOLLOW_PROGRAMS"); });
   const repo = makeRepo(t, {
     "data.txt": "1",
     "child.js": 'import { readFileSync } from "node:fs"; readFileSync("data.txt");',
@@ -110,6 +113,44 @@ test("what a Node child process reads counts; any other program makes the test a
   assert.deepEqual(repo.selected(), ["tests/bare.test.js", "tests/shell.test.js"]);
   repo.write("data.txt", "2");
   assert.deepEqual(repo.selected(), ["tests/bare.test.js", "tests/child.test.js", "tests/shell.test.js"]);
+});
+
+// Each test starts something the recorder can't look into. Where strace doesn't
+// work they all run every time, which is safe too.
+const PROGRAMS: Record<string, string> = {
+  bare: 'execFileSync(process.execPath, ["child.js"], { env: {} });',
+  shell: 'execFileSync("sh", ["-c", "cat data.txt"]);',
+  looks: 'execFileSync("sh", ["-c", "test ! -e missing.txt"]);',
+  lists: 'execFileSync("ls", ["folder"]);',
+  link: 'const dir = mkdtempSync(join(tmpdir(), "link-")); symlinkSync(process.cwd(), join(dir, "repo")); execFileSync("sh", ["-c", "test ! -e repo/missing.txt"], { cwd: dir }); rmSync(dir, { recursive: true });',
+  worker: 'return new Promise((done) => { new Worker("./child.js").on("exit", done); });',
+  idle: 'execFileSync("true");',
+  writes: 'execFileSync("sh", ["-c", "echo 1 > written.txt"]);',
+};
+
+test("with strace, what any program looks at counts", async (t) => {
+  const imports = 'import { execFileSync } from "node:child_process"; import { mkdtempSync, rmSync, symlinkSync } from "node:fs"; import { tmpdir } from "node:os"; import { join } from "node:path"; import { Worker } from "node:worker_threads";';
+  const files = Object.entries(PROGRAMS).map(([name, code]) => [`tests/${name}.test.js`, `${HEAD} ${imports} test("p", () => { ${code} });`]);
+  const repo = makeRepo(t, {
+    "data.txt": "1", "folder/a.txt": "1", "unused.txt": "1",
+    "child.js": 'import { readFileSync } from "node:fs"; readFileSync("data.txt");',
+    ...Object.fromEntries(files),
+  });
+  const everyone = Object.keys(PROGRAMS).map((name) => `tests/${name}.test.js`).sort();
+  await repo.run(); // the first run finds out which tests need it
+  assert.deepEqual(repo.selected(), everyone);
+  await repo.run();
+  const back = (...names: string[]): string[] => (canFollow() ? [...names, "writes"].map((name) => `tests/${name}.test.js`).sort() : everyone);
+  assert.deepEqual(repo.selected(), back());
+  repo.write("unused.txt", "2");
+  assert.deepEqual(repo.selected(), back());
+  repo.write("data.txt", "2");
+  assert.deepEqual(repo.selected(), back("bare", "shell", "worker"));
+  await repo.run();
+  repo.write("missing.txt", "here");
+  assert.deepEqual(repo.selected(), back("link", "looks"));
+  repo.write("folder/b.txt", "1");
+  assert.deepEqual(repo.selected(), back("link", "lists", "looks"));
 });
 
 test("a changed environment variable the code asks for, and a day going by, bring a test back", async (t) => {
