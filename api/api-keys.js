@@ -129,7 +129,7 @@ async function keyHolder(request, env) {
   if (row.last_used_at === null || Number(row.last_used_at) < now - TOUCH_EVERY_SECONDS) {
     await db(env).prepare("UPDATE api_keys SET last_used_at = ? WHERE id = ?").bind(now, Number(row.key_id)).run();
   }
-  return { userId: Number(row.user_id), username: String(row.username), role: String(row.role), scopes: storedScopes(row.scopes) };
+  return { userId: Number(row.user_id), username: String(row.username), role: publicRole(row.role), scopes: storedScopes(row.scopes) };
 }
 
 async function answerKey(request, env, scope, method) {
@@ -138,7 +138,7 @@ async function answerKey(request, env, scope, method) {
   const holder = await keyHolder(request, env);
   if (!holder.scopes.includes(scope)) throw new HttpError(403, "that key can't do that.");
   if (scope === "unread") return json({ unread: await unreadCount(env, holder.userId, holder.role) }, 200, NO_STORE);
-  return json({ id: holder.userId, username: holder.username, role: publicRole(holder.role), scopes: holder.scopes }, 200, NO_STORE);
+  return json({ id: holder.userId, username: holder.username, role: holder.role, scopes: holder.scopes }, 200, NO_STORE);
 }
 
 export async function handleApiKeyRoutes(request, env, url, path, method) {
