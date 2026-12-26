@@ -55,6 +55,8 @@ export interface TrainOptions {
   readonly allowRemoved: readonly string[];
   // Checks that are reported here but don't stop anything (beta's migrations).
   readonly warnOnly?: readonly string[];
+  // Beta may have no threads or owner yet.
+  readonly mayBeEmpty?: boolean;
   // When whoever runs this gets cut off. Nobody gets the new version unless
   // there's time left to watch it and to take it back.
   readonly deadline?: number;
@@ -267,9 +269,9 @@ async function shift(run: Run, shares: readonly Share[], message: string): Promi
 }
 
 function targetFor(run: Run, versionId: string | null, depth: SmokeTarget["depth"]): SmokeTarget {
-  const { app, origin, commit, migrations } = run.options;
+  const { app, origin, commit, migrations, mayBeEmpty = false } = run.options;
   const headers = versionId ? run.deps.platform.overrideHeaders(versionId) : {};
-  return { app, origin, headers, commit, migrations, depth };
+  return { app, origin, headers, commit, migrations, depth, mayBeEmpty };
 }
 
 // A deployment takes a moment to reach every Cloudflare location, and until then
@@ -292,7 +294,7 @@ async function settle(run: Run, versionId: string | null, stage: string): Promis
 
 // One lost request must not undo a good release, so a failure gets a second
 // look. Anything still wrong then, the same thing or another, counts.
-async function smokeTwice(run: Run, versionId: string | null, depth: SmokeTarget["depth"], stage: string): Promise<number> {
+async function smokeTwice(run: Run, versionId: string | null, depth: SmokeTarget["depth"], stage: string): Promise<readonly CheckResult[]> {
   let first = await test(run, versionId, depth);
   // The old build answering somewhere isn't a fault: wait for it, then look.
   if (first.some(({ otherBuild }) => otherBuild)) {
@@ -302,7 +304,7 @@ async function smokeTwice(run: Run, versionId: string | null, depth: SmokeTarget
   const failed = blocking(run, first);
   if (first.length > 0 && failed.length === 0) {
     requireAll(run, stage, first);
-    return first.length;
+    return first;
   }
   // A site that keeps failing every other look isn't having a hiccup.
   if (run.forgiven >= MAX_FORGIVEN) requireAll(run, stage, first);
@@ -310,12 +312,14 @@ async function smokeTwice(run: Run, versionId: string | null, depth: SmokeTarget
   const second = await test(run, versionId, depth);
   requireAll(run, stage, second);
   warnOnce(run, stage, `failed once, fine right after: ${failed.map(({ name, detail }) => `${name} (${detail})`).join(", ")}`);
-  return second.length;
+  return second;
 }
 
 async function fullSmoke(run: Run, versionId: string | null, stage: string): Promise<void> {
   await settle(run, versionId, stage);
-  say(run, stage, `${await smokeTwice(run, versionId, "full", stage)} checks passed`);
+  const results = await smokeTwice(run, versionId, "full", stage);
+  const skipped = results.filter((result) => result.skipped).length;
+  say(run, stage, `${results.length - skipped} checks passed${skipped ? `, ${skipped} not checked: the forum is empty` : ""}`);
 }
 
 async function readErrors(run: Run, versionId: string, since: number): Promise<ErrorRate | null> {

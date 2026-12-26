@@ -56,6 +56,17 @@ async function home(context: Context): Promise<string> {
 
 // Fresh first, then what the home page itself asks for, then older pages,
 // until there is a thread with replies to open.
+// An empty feed alone could be a broken feed, so another part of the app that
+// asks the database its own question has to agree: no owner, or no threads in
+// the sitemap (kept for 5 minutes, so right after a wipe only the first helps).
+async function isEmpty({ client }: Context): Promise<boolean> {
+  if (expectJson(await client.ask("/api/setup/status")).required === true) return true;
+  const reply = await client.ask("/sitemap.xml");
+  const xml = expectText(reply, ["application/xml", "text/xml"]);
+  if (!/<\/urlset>\s*$/.test(xml)) fail(reply, "not a whole sitemap");
+  return !/<loc>[^<]*\/posts\/\d/.test(xml);
+}
+
 async function feed(context: Context): Promise<string> {
   const { client, salt, target } = context;
   const fresh = readPosts(await client.ask(freshFeed(salt), { label: "GET /api/posts (fresh)" }));
@@ -69,6 +80,10 @@ async function feed(context: Context): Promise<string> {
   if (!hasReplies() && fresh.next) {
     const older = readPosts(await client.ask(`/api/posts?before=${encodeURIComponent(fresh.next)}`, { label: "GET /api/posts (older)" }));
     context.threads = [...context.threads, ...older.posts];
+  }
+  if (!context.threads.length && target.mayBeEmpty && await isEmpty(context)) {
+    context.empty = true;
+    return "no threads, and this forum really is empty";
   }
   if (!context.threads.length) throw new SmokeFailure("GET /api/posts: no threads, so the thread view can't be checked");
   return `${new Set(context.threads.map((post) => post.id)).size} threads listed`;
@@ -87,8 +102,13 @@ async function threadView(context: Context): Promise<string> {
   const reply = await context.client.ask(`/api/posts/${wanted.id}`);
   const value = expectJson(reply);
   if (readPost(reply, value).id !== wanted.id) fail(reply, "another thread");
-  if (!wanted.replyCount) throw new SmokeFailure("no thread on the feed has replies, so they can't be checked");
-  checkReplies(reply, expectList(reply, value, "replies"), wanted);
+  const replies = expectList(reply, value, "replies");
+  if (!wanted.replyCount) {
+    if (!context.target.mayBeEmpty) throw new SmokeFailure("no thread on the feed has replies, so they can't be checked");
+    if (replies.length) fail(reply, "has replies the feed doesn't count");
+    return `thread ${wanted.id} opens; no thread has replies yet`;
+  }
+  checkReplies(reply, replies, wanted);
   return `thread ${wanted.id} opens with its replies`;
 }
 
@@ -122,7 +142,9 @@ async function manyThreads(context: Context): Promise<string> {
 async function threadReplies(context: Context): Promise<string> {
   const wanted = thread(context);
   const reply = await context.client.ask(`/api/posts/${wanted.id}/replies?before=${FAR_REPLY + context.salt}`);
-  checkReplies(reply, expectList(reply, expectJson(reply), "replies"), wanted);
+  const replies = expectList(reply, expectJson(reply), "replies");
+  if (!wanted.replyCount && context.target.mayBeEmpty && !replies.length) return "no thread has replies yet; the empty list loads";
+  checkReplies(reply, replies, wanted);
   return `the replies of thread ${wanted.id} load on their own`;
 }
 
