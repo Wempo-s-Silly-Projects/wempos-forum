@@ -107,3 +107,44 @@ sealed or fresh-session run). Empty forum (0 users, 0 posts).
 - Whole drill: 171 s.
 - Not covered yet: an update that fails and rolls back, a restore with real
   data and pictures, a `--domain` install (needs a real domain and DNS).
+
+## 2026-12-26 16:05 UTC: rehearsal on the real Dec 17 export (`ce9b2e0`)
+
+Private, on this build machine only (the export holds member data; it was not
+copied anywhere else, and no rows are quoted here). Builder-run, not sealed.
+
+- `ctl import-d1` on the 323 MB export: 15.8 s. 136 users, 992 posts, 32 newer
+  migrations applied on top, 0 broken links between rows, 777 public posts put
+  in search.
+- `ctl backup` → 160 MB file → `ctl restore` into an empty data folder: **every
+  table's row count and checksum matched** (183 tables, picture chunk tables
+  included).
+- Served the restored copy and asked for all 135 pictures: 129 served, every
+  one with bytes; where a hash is stored, it matched (100 of 100). The 6 that
+  weren't served have no bytes in the export itself (5 GIFs whose `gif_chunks`
+  rows are missing, 1 legacy picture with no chunks), so the live site can't
+  serve them either. Home, post list, sitemap and search all answered 200.
+
+## 2026-12-26 16:08 UTC: an update that fails and rolls back (`ce9b2e0`)
+
+Same container as the 16:00 drill. A copy of the source with
+`throw new Error(...)` added to the end of `worker.ts`, then
+`forumctl update --source <that copy>`.
+
+- A good update first: passed.
+- The broken update: installed, restarted, failed its health check, **rolled
+  back by itself** to the release before it, and exited non-zero with a clear
+  message. 133 s. Same release afterwards, home page 200, row counts
+  unchanged.
+
+## 2026-12-26: browser walkthrough (`deploy/e2e/walkthrough.mjs`, Chromium)
+
+Builder-side agent, on a clean install in a container. All steps passed: real
+Anubis CAPTCHA solve, owner setup with the key, sign out, member sign-up, post
+with a picture, owner reply, picture shows (labelled "awaiting review" for
+member uploads), search finds the post, password sign-in again, admin panel,
+change a setting and see it. Screenshots: `/mnt/project-files/self-host/screens/`.
+Forum issues it found (not self-host bugs, same on Cloudflare): the `/setup`
+owner has no country/age stored, so their first post asks for them via the top
+banner; the setup page's help text mentions Wrangler; sign-ups work before an
+owner exists.
