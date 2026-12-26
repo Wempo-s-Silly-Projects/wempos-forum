@@ -82,16 +82,18 @@ export async function handleLeaderboardRoutes(request, env, url, path, method) {
   // A board reads every post and reaction, so everyone who would see the
   // guests' board shares one copy. Only a block makes yours different.
   const isOwn = await hasBlockPairs(env, viewer);
+  // Built as a guest: a block made since that check must not get into the copy.
+  const boardViewer = isOwn ? viewer : null;
   const share = (key, build) => (isOwn ? build() : edgeCachedJson(request, env, "/leaderboard/" + key, build, EDGE_TEXT_TTL_SECONDS));
   if (!(await isModuleOn(env, "discourse-gamification", request))) {
-    return json({ allTime: { leaderboard: await share("plain", () => readBoard(env, viewer, PLAIN_WEIGHTS)) } });
+    return json({ allTime: { leaderboard: await share("plain", () => readBoard(env, boardViewer, PLAIN_WEIGHTS)) } });
   }
   const asked = url.searchParams.get("period");
   const period = Object.hasOwn(PERIOD_SECONDS, asked ?? "") ? asked : "all";
   const weights = await ownerWeights(env, request);
   const build = async () => {
     const length = PERIOD_SECONDS[period];
-    const leaderboard = await readBoard(env, viewer, weights, length ? nowSeconds() - length : 0);
+    const leaderboard = await readBoard(env, boardViewer, weights, length ? nowSeconds() - length : 0);
     return { period, weights, board: { leaderboard } };
   };
   // The weights are in the key, so a change shows at once.

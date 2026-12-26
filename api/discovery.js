@@ -28,7 +28,7 @@ import {
 import { siteName } from "./branding.js";
 import { ANUBIS_RESERVED_PREFIX as CHALLENGE_PAGE } from "./core/anubis.js";
 import { MARKDOWN, PLAIN_TEXT, documentReply, jsonDocument } from "./core/documents.js";
-import { accountsOrigin, siteOrigin } from "./core/site.js";
+import { siteOrigin } from "./core/site.js";
 import { answerFeed } from "./feeds.js";
 import { answerMarkdownPage, markdownPageAt, markdownReply, wantsMarkdown } from "./markdown-pages.js";
 import { openApiDocument } from "./openapi.js";
@@ -41,7 +41,7 @@ const HOME_LINKS = '</.well-known/api-catalog>; rel="api-catalog", ' +
 
 const DOCUMENTS = Object.freeze({
   "/robots.txt": (request, env, origin) => documentReply(request, robotsText(origin), PLAIN_TEXT),
-  "/auth.md": (request, env, origin) => documentReply(request, authMarkdown(origin, accountsOrigin(env)), MARKDOWN),
+  "/auth.md": (request, env, origin) => documentReply(request, authMarkdown(origin), MARKDOWN),
   "/openapi.json": async (request, env, origin) =>
     jsonDocument(request, openApiDocument(env, origin, await siteName(env)), "application/openapi+json"),
   "/.well-known/api-catalog": (request, env, origin) => jsonDocument(request, apiCatalog(origin), "application/linkset+json"),

@@ -23,7 +23,6 @@ import chat from "./chat/index.js";
 import { startServiceWorker, watchBuild } from "./core/build.js";
 import { on } from "./core/bus.js";
 import { ACTIONS as questionActions } from "./core/dialogs.js";
-import { main } from "./core/dom.js";
 import { forgetCustomEmoji, loadCustomEmoji, onCustomEmoji, upgradeEmoji } from "./core/emoji.js";
 import { i18nReady } from "./core/i18n.js";
 import { forgetInvite } from "./core/invite.js";
@@ -33,9 +32,8 @@ import { setUnread, signOut, startNav } from "./core/nav.js";
 import { createRegistry } from "./core/pages.js";
 import { startHidingHeader } from "./core/polish.js";
 import { forgetPolls } from "./core/poll.js";
-import { navigate, showAlone, showStartFailure, startHandlers, startPages } from "./core/router.js";
+import { navigate, showStartFailure, startHandlers, startPages } from "./core/router.js";
 import { loadBanner, paintBetaStrip, paintLegalLinks, paintNotice, paintSourceLink, startSkipLink } from "./core/shell.js";
-import { redeemTicket, refusedPanel } from "./core/sign-in-ticket.js";
 import { state } from "./core/state.js";
 import { startIconBadge, startTabSync } from "./core/tabs.js";
 import { reportError, startVitals, watchErrors } from "./core/telemetry.js";
@@ -90,16 +88,6 @@ async function start() {
   quietly(watchBuild());
   quietly(startServiceWorker());
   areas.tell("onStart");
-  const { outcome, error } = await redeemTicket();
-  if (outcome === "banned") {
-    const { reason, expiresAt, caseId } = error;
-    await showAlone("banned", { reason, expiresAt, caseId });
-    return;
-  }
-  if (outcome === "refused") {
-    main().replaceChildren(refusedPanel());
-    return;
-  }
   onCustomEmoji(() => upgradeEmoji(document));
   loadCustomEmoji();
   startPages();

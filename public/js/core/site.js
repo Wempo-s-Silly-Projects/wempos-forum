@@ -28,7 +28,6 @@ const meta = (name) => globalThis.document?.querySelector(`meta[name="${name}"]`
 const ids = (name) => meta(name).split(",").map((id) => id.trim());
 
 export const servedBuild = () => meta("app-build");
-export const accountsOrigin = () => meta("accounts-origin");
 export const sourceUrl = () => meta("source-url");
 export const liveConnectionOn = () => meta("live-connection") === "1";
 export const brand = () => ({ siteName: meta("site-name") || DEFAULT_SITE_NAME, tagline: meta("site-tagline"), footer: meta("site-footer") });

@@ -22,13 +22,9 @@
 // the owner's forum and anyone else's copy.
 //   SITE_ORIGIN       the canonical origin. Unset: pages name the request's
 //                     own origin and *.workers.dev isn't redirected.
-//   ACCOUNTS_ORIGIN   Wempo Accounts, where sign-in links go.
-//   RELAY_WORKER_NAME this worker's name on the Accounts redeem call.
 //   SOURCE_URL        AGPL section 13: where network users get the source.
 
 export const DEFAULT_SOURCE_REPO = "https://github.com/Wempo-s-Silly-Projects/wempos-forum";
-const DEFAULT_RELAY_WORKER_NAME = "wempos-forum";
-const WORKER_NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const COMMIT_SHA = /^[0-9a-f]{7,40}$/i;
 
 /** "https://host[:port]" from an http(s) URL, or "" when it isn't one. */
@@ -45,15 +41,6 @@ export function configuredOrigin(value) {
 /** SITE_ORIGIN, else the request's own origin. */
 export function siteOrigin(env, request) {
   return configuredOrigin(env?.SITE_ORIGIN) || new URL(request.url).origin;
-}
-
-export function accountsOrigin(env) {
-  return configuredOrigin(env?.ACCOUNTS_ORIGIN);
-}
-
-export function relayWorkerName(env) {
-  const name = typeof env?.RELAY_WORKER_NAME === "string" ? env.RELAY_WORKER_NAME.trim() : "";
-  return WORKER_NAME.test(name) ? name : DEFAULT_RELAY_WORKER_NAME;
 }
 
 /** A trimmed absolute https:// URL without credentials, or "". */

@@ -52,5 +52,5 @@ export async function renderJoinPage({ main, route, user, navigate }) {
   }
   main.append(el("section", { class: "panel join-panel" },
     el("h1", { text: t("join.title") }), el("p", { text: t("join.body") }),
-    el("a", { class: "button sso-entry-button", href: SIGN_IN_PATH, text: t("join.signUp") })));
+    el("a", { class: "button", href: SIGN_IN_PATH, text: t("join.signUp") })));
 }

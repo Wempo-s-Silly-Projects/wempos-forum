@@ -83,20 +83,8 @@ Sitemap: ${origin}/sitemap.xml
 
 // ---- auth.md --------------------------------------------------------------------
 
-const signInHere = (origin) => `## People: sign in on this forum
-
-Humans sign in at ${origin}/signin with the forum's own accounts. Posting,
-reacting, and every other write needs that browser session.`;
-
-const signInAtAccounts = (accounts) => `## People: sign in through Wempo Accounts
-
-Humans sign in at Wempo Accounts (${accounts}). After sign-in, Accounts
-sends the browser back to the forum with a one-time code that the forum
-redeems for its own session cookie. Posting, reacting, and every other write
-needs that browser session.`;
-
-/** How signing in works. Without an accounts address people sign in on the forum itself. */
-export const authMarkdown = (origin, accounts) => `# Wempo's Forum auth.md
+/** How signing in works. */
+export const authMarkdown = (origin) => `# Wempo's Forum auth.md
 
 How authentication works on ${origin}, for people and for automated agents.
 
@@ -123,7 +111,10 @@ Public, unauthenticated read surfaces:
 
 Hidden posts and content by banned members are never served on any of these.
 
-${accounts ? signInAtAccounts(accounts) : signInHere(origin)}
+## People: sign in on this forum
+
+Humans sign in at ${origin}/signin with the forum's own accounts. Posting,
+reacting, and every other write needs that browser session.
 
 ## Agent registration and provisioning
 
