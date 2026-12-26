@@ -87,7 +87,7 @@ test("members get accounts nobody can sign in to, and a taken name gets a number
   assert.deepEqual([made[2].is_bot, made[2].created_at, made[0].created_at], [1, 5, NOW_MS / 1000]);
   for (const row of made) {
     assert.equal(row.role, "member");
-    assert.equal(await verifyPassword("!", row.password_salt, row.password_hash, env.PASSWORD_PEPPER), false);
+    assert.equal(await verifyPassword("!", row.password_salt, row.password_hash, "p".repeat(40)), false);
   }
   const again = await writeMembers(env, jobId, members, at);
   assert.deepEqual([again.counts.alreadyThere, again.counts.created, again.rowsWritten], [3, 0, 0]);
