@@ -873,7 +873,7 @@
   },
   {
     "id": "S-ban-network",
-    "claim": "When the owner adds a network ban, nobody can sign in or make a new account on the forum from the networks that member had signed in from, while the ban lasts. People already signed in there stay signed in.",
+    "claim": "When the owner adds a network ban, nobody can sign in or make a new account on the forum from the networks that member had signed in from, while the ban lasts.",
     "status": "live",
     "surfaces": [
       "signup"
@@ -2394,7 +2394,7 @@
   },
   {
     "id": "S-facts-required",
-    "claim": "An older account that hasn't given its age and country can read but can't post or reply until it answers. It can still change its bio.",
+    "claim": "An older account that hasn't given its age and country can read but can't post or reply until it answers.",
     "status": "live",
     "surfaces": [
       "signup",
@@ -2912,7 +2912,7 @@
   },
   {
     "id": "S-image-type",
-    "claim": "An uploaded picture has to have the basic structure of a JPEG, PNG, WebP or GIF file, from its start to its end marker. Anything after the end is cut off. It isn't checked that the file holds a real picture.",
+    "claim": "An uploaded picture has to have the basic structure of a JPEG, PNG, WebP or GIF file, from its start to its end marker. Anything after the end is cut off.",
     "status": "live",
     "surfaces": [
       "images"
@@ -3155,7 +3155,7 @@
   },
   {
     "id": "S-block-posts",
-    "claim": "While both are signed in, a block hides each member's posts from the other on the forum's normal pages. It doesn't hide them in the public RSS feeds or the plain-text versions of pages, from someone who signs out, or from admins and the owner.",
+    "claim": "While both are signed in, a block hides each member's posts from the other on the forum's normal pages.",
     "status": "live",
     "surfaces": [
       "posts"
