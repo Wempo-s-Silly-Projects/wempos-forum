@@ -153,10 +153,17 @@ function updateFirst(): boolean {
   const before = readManifest(ROOT).commit;
   const incoming = fetchTemplate();
   try {
+    // A version from before --update would deploy itself from here, with a
+    // new empty database. Only versions that know --update write a branch.
+    const next = readManifest(incoming);
+    if (!next.branch) throw new Stop("That version is too old for this forum to switch to. Nothing was deployed.");
     // The new version's own script does the merge: the one in this repository
-    // is as old as the copy, so a mistake in it could never be fixed.
+    // is as old as the copy, so a mistake in it could never be fixed. It runs
+    // with this copy's node_modules, so it (and community-rules.ts) may only
+    // import wrangler and what Node has built in.
     symlinkSync(join(ROOT, "node_modules"), join(incoming, "node_modules"), "dir");
     run("node", [join(incoming, "scripts", "community-deploy.ts"), "--update", ROOT]);
+    if (readManifest(ROOT).commit !== next.commit) throw new Stop("The new version didn't get in. Nothing was deployed.");
   } finally {
     rmSync(incoming, { recursive: true, force: true });
   }

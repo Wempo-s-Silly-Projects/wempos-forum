@@ -20,7 +20,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: community-template
+  # One group per branch: a trial build must not cancel the live one.
+  group: community-template-${{ (inputs.ref || 'production') == 'production' }}
   cancel-in-progress: true
 
 jobs:

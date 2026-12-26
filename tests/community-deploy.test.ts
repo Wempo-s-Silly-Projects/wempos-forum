@@ -202,6 +202,26 @@ test("FORUM_VERSION stays on that version, not on the repository's older one", {
   assert.deepEqual(bad.did, []);
 });
 
+test("a version from before self-updating is refused, not run", { skip: windows }, () => {
+  const { status, did } = deployCopy({ secrets: ["PASSWORD_PEPPER"], members: 9 }, REAL_ID, (base) => {
+    const { upstream } = publishTwo(base);
+    const git = (...args: string[]) => execFileSync("git", ["-C", upstream, "-c", "user.name=t", "-c", "user.email=t@example.org", ...args]);
+    const path = join(upstream, "community.json");
+    writeFileSync(path, readFileSync(path, "utf8").replace('"branch":"community",', ""));
+    git("commit", "--quiet", "-am", "old");
+    return { FORUM_UPSTREAM: upstream };
+  });
+  assert.equal(status, 1);
+  assert.deepEqual(did, []);
+});
+
+test("the update script imports only what every older copy already has installed", () => {
+  for (const name of ["community-deploy.ts", "community-rules.ts"]) {
+    const sources = [...readFileSync(join(ROOT, "scripts", name), "utf8").matchAll(/^(?:import|export) .*?from "([^"]+)"/gms)].map(([, from]) => from);
+    for (const from of sources) assert.match(from ?? "", /^node:|^wrangler$|^\.\/community-rules\.ts$/, `${name} imports ${from}`);
+  }
+});
+
 test("an owner's own edit changes the version stamp, so browsers fetch it", { skip: windows }, () => {
   const stamp = (text: string) => deployCopy({}, REAL_ID, (_base, copy) => {
     writeFileSync(join(copy, "migrations/0001_first.sql"), text);
