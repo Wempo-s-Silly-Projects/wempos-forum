@@ -735,7 +735,7 @@ async function main(argv: readonly string[]): Promise<number> {
   const failed = outcomes.filter((outcome) => !outcome.passed).map(({ file }) => file).sort();
   const seconds = Math.round((performance.now() - started) / 100) / 10;
   const json = value("--json");
-  if (json) writeFileSync(json, JSON.stringify({ seconds, total: files.length, ran: selected, failed }));
+  if (json) writeFileSync(json, JSON.stringify({ seconds, total: files.length, ran: selected, failed, ms: Object.fromEntries(outcomes.map(({ file, ms }) => [file, ms])) }));
   process.stdout.write(`affected-tests: ran ${selected.length} of ${files.length} test files in ${seconds} s, ${failed.length} failed` +
     `${selected.length < files.length ? ` (${files.length - selected.length} skipped: nothing they read changed since they passed)` : ""}\n`);
   for (const file of failed) process.stdout.write(`  ${file}\n`);
