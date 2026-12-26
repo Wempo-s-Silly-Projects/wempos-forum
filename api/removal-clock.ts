@@ -39,7 +39,6 @@ import { nowSeconds } from "./core/crypto.ts";
 import { configuredOrigin } from "./core/site.ts";
 import { notifyStatement } from "./notifications.ts";
 import { executionContextFor, syncSearchPosts } from "./search-index.ts";
-import { postStatements, settleClockPosts, TAKE_IT_DOWN_LAW } from "./core/statements.ts";
 import { pictureWork, revokeStatements, targetStatements, unrevokeStatements } from "./image-copies.ts";
 import { removalPeople, responderUrl, sendAlert, type RemovalPerson } from "./removal-people.ts";
 
@@ -316,10 +315,6 @@ export function holdPostStatements(db: ForumDb, requestId: number, postIds: read
         "OR EXISTS (SELECT 1 FROM attachments a WHERE a.post_id = p.id))) OR (p.visibility = 'hidden' AND EXISTS (SELECT 1 FROM mod_holds h " +
         "WHERE h.target_kind IN ('post', 'reply') AND h.target_id = p.id AND h.released_at IS NULL)))",
     ).bind(holder, now, list),
-    ...postStatements(db, "removal_clock_hide", postIds, { law: TAKE_IT_DOWN_LAW, now }, "public", {
-      sql: "EXISTS (SELECT 1 FROM mod_holds h WHERE h.target_kind IN ('post', 'reply') AND h.target_id = p.id AND h.holder_kind = 'automod' AND h.holder_id = ? AND h.released_at IS NULL)",
-      binds: [holder],
-    }),
     db.prepare(
       "UPDATE posts SET visibility = 'hidden' WHERE id IN (SELECT value FROM json_each(?)) AND visibility = 'public' AND EXISTS (SELECT 1 FROM mod_holds h " +
         "WHERE h.target_kind IN ('post', 'reply') AND h.target_id = posts.id AND h.holder_kind = 'automod' AND h.holder_id = ? AND h.released_at IS NULL)",
@@ -339,7 +334,6 @@ export function releasePostStatements(db: ForumDb, requestId: number, keepHidden
         "AND NOT EXISTS (SELECT 1 FROM mod_holds h WHERE h.target_kind IN ('post', 'reply') AND h.target_id = posts.id AND h.released_at IS NULL " +
         "AND NOT (h.holder_kind = 'automod' AND h.holder_id = ?1))",
     ).bind(holder, kept),
-    settleClockPosts(db, holder, keepHidden, now),
     db.prepare(
       "UPDATE mod_holds SET released_at = ?, released_by = ?, release_reason = 'removal request decided' " +
         "WHERE holder_kind = 'automod' AND holder_id = ? AND released_at IS NULL",
@@ -358,12 +352,11 @@ export async function foundKeys(db: ForumDb, requestId: number): Promise<{ targe
 
 // One decision at a time. Without this a remove and a decline that cross each
 // other would both do their work, and deleted pictures don't come back.
-// null when it wasn't free; `held` says if the clock had hidden things by then.
-export async function claimRequest(db: ForumDb, requestId: number, now: number): Promise<{ readonly held: boolean } | null> {
+export async function claimRequest(db: ForumDb, requestId: number, now: number): Promise<boolean> {
   const row = await db.prepare(
-    "UPDATE ncii_requests SET deciding_at = ?1 WHERE id = ?2 AND status = 'open' AND (deciding_at IS NULL OR deciding_at <= ?1 - ?3) RETURNING held_at",
+    "UPDATE ncii_requests SET deciding_at = ?1 WHERE id = ?2 AND status = 'open' AND (deciding_at IS NULL OR deciding_at <= ?1 - ?3) RETURNING id",
   ).bind(now, requestId, CLAIM_SECONDS).first<Row>();
-  return row && { held: row.held_at !== null };
+  return row !== null;
 }
 
 // An emoji, or a library GIF many posts use, only goes when a person says so:
@@ -440,8 +433,8 @@ export async function undoClockStatements(
   const back = (keys: readonly string[]) => keys.filter((key) => !keep.keys.includes(key));
   return [
     ...releasePostStatements(db, requestId, keep.postIds, actorId, now),
-    ...unrevokeStatements(db, "removal_targets", requestId, back(targets), now),
-    ...unrevokeStatements(db, "removal_suspects", requestId, back(suspects), now),
+    ...unrevokeStatements(db, "removal_targets", requestId, back(targets)),
+    ...unrevokeStatements(db, "removal_suspects", requestId, back(suspects)),
   ];
 }
 

@@ -349,12 +349,6 @@
     ],
     "content": "Reports of illegal content from anyone, and the staff queue for them."
   },
-  "api/image-copies.ts": {
-    "surfaces": [
-      "images"
-    ],
-    "content": "Finds and removes copies of pictures named in a removal request."
-  },
   "api/import/batch.ts": {
     "surfaces": [],
     "content": "Groups an import's writes. No text of its own."
@@ -879,46 +873,6 @@
       "signup"
     ],
     "content": "Checks credentials for Wempo Accounts."
-  },
-  "api/removal-clock.ts": {
-    "surfaces": [
-      "images",
-      "posts",
-      "staff"
-    ],
-    "content": "The 48-hour clock on removal requests: alerts, and the hide after 24 hours."
-  },
-  "api/removal-desk.ts": {
-    "surfaces": [
-      "images",
-      "posts",
-      "staff"
-    ],
-    "content": "The queue where removal requests are decided."
-  },
-  "api/removal-drill.ts": {
-    "surfaces": [
-      "staff"
-    ],
-    "content": "Test removal requests, on beta only."
-  },
-  "api/removal-email.ts": {
-    "surfaces": [
-      "staff"
-    ],
-    "content": "Removal requests that arrive by email."
-  },
-  "api/removal-packet.ts": {
-    "surfaces": [
-      "staff"
-    ],
-    "content": "The facts for a report to NCMEC, for the owner only. It sends nothing."
-  },
-  "api/removal-people.ts": {
-    "surfaces": [
-      "staff"
-    ],
-    "content": "Who decides removal requests, and how they're alerted."
   },
   "api/replies.ts": {
     "surfaces": [

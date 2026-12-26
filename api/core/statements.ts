@@ -108,18 +108,10 @@ export const STATEMENT_SOURCES = Object.freeze({
     explanation: "an admin decided it broke the house rules.",
   },
   take_it_down: {
-    sites: ["api/image-copies.ts#deletePictureStatements", "api/removal-desk.ts#hidePostStatements"], issuedBy: "api/removal-desk.ts#hidePostStatements",
+    sites: ["api/take-it-down.ts#removalStatements"], issuedBy: "api/take-it-down.ts#removalStatements",
     restriction: "removal", origin: "notice", ...BY_HAND, redress: "contact", hidesPost: true,
     facts: "we got a valid legal removal request that covers this, and took it down.",
     explanation: "intimate images shared without consent are illegal and have to come down, copies included.",
-  },
-  // The 24-hour hide, and near-certain copies that turn up later. Nobody
-  // decided yet, so the text says so.
-  removal_clock_hide: {
-    sites: ["api/removal-clock.ts#holdPostStatements", "api/image-copies.ts#revokeStatements"], issuedBy: "api/removal-clock.ts#holdPostStatements",
-    restriction: "visibility", origin: "notice", automatedDetection: false, automatedDecision: true, redress: "contact", hidesPost: true,
-    facts: "a legal removal request covers this, or it looks almost exactly like a picture in one. the forum hid it on its own until an admin decides.",
-    explanation: "intimate images shared without consent have to come down within 48 hours, so the forum doesn't wait for an admin. if the request turns out to be wrong, this comes back.",
   },
   unlist: {
     sites: ["api/unlist.ts#unlist"], issuedBy: "api/unlist.ts#unlist",
@@ -246,9 +238,6 @@ export const STATEMENT_SOURCES = Object.freeze({
   },
 } as const satisfies Record<string, StatementRule>);
 
-// The ground named on every statement about a take-it-down request.
-export const TAKE_IT_DOWN_LAW = "TAKE IT DOWN Act (US, 47 U.S.C. 223a)";
-
 export type StatementSource = keyof typeof STATEMENT_SOURCES;
 
 // Paths that write to the same tables, or refuse something, with no statement.
@@ -267,7 +256,6 @@ export const EXEMPT_PATHS: readonly ExemptPath[] = Object.freeze([
     why: "the member's own upload or their own clearing of something." },
   { sites: ["api/user-fields.ts#deleteField"], why: "the owner removes a whole profile question for everyone; nobody's answer is judged." },
   { sites: ["api/admin-tools.ts#setSlowMode"], why: "slow mode is a pace limit on a whole thread, for every member alike, and the refusal says so." },
-  { sites: ["api/removal-drill.ts"], why: "beta only: the drill makes its own test posts and pictures and clears them away again." },
   { sites: ["api/unlist.ts#relist", "api/core/unlisted.ts#UNLISTED_PREFIX", "api/core/unlisted.ts#unlistedFilterSql", "api/core/unlisted.ts#unlistedFlagSql"],
     why: "relisting undoes the restriction, and the rest only reads it." },
   { sites: ["api/appeals.ts#decideAppeal", "api/cases.ts#overturnCase"], why: "these lift restrictions and mark the statement reversed." },
@@ -404,47 +392,24 @@ const OWNED_ROWS = Object.freeze({
   community_emoji: { owner: "uploader_id", kind: "emoji" },
   chat_messages: { owner: "user_id", kind: "lobby" },
   dm_messages: { owner: "user_id", kind: "dm" },
-  dm_images: { owner: "uploader_id", kind: "image" },
-  users: { owner: "id", kind: "avatar" },
 } as const);
-// "avatar" is the key a profile picture has in api/image-copies.ts.
-const ROW_KEYS = Object.freeze({ hash: "r.hash", avatar: "'avatar:' || r.id || ':' || r.avatar_version" } as const);
 
 export function rowStatements(
   db: ForumDb, source: StatementSource, table: keyof typeof OWNED_ROWS,
   column: "id" | "hash", values: readonly (string | number)[], input: StatementInput, status: "pending" | "approved" | null = null,
 ): ForumStatement[] {
-  if (!values.length) return [];
   const { owner, kind } = OWNED_ROWS[table];
-  // One statement whatever the length: a request can name 200 pictures, and
-  // the free plan allows 50 queries per invocation.
-  return [insertStatement(db, source, input, {
-    user: `r.${owner}`, kind: `'${kind}'`, id: "r.id",
-    from: `${table} r WHERE r.${column} IN (SELECT value FROM json_each(?)) AND r.${owner} <> ifnull(?, 0)` +
-      (status ? " AND r.status = ?" : ""),
-    binds: [JSON.stringify(values), input.decidedBy ?? null, ...(status ? [status] : [])],
-  })];
-}
-
-// Everybody whose picture is one of these keys (a SHA-256, or
-// avatar:<id>:<version>), wherever it is. One statement, five parts: D1
-// refuses a sixth. `onlyIf` sees the picture as r.key.
-export function pictureStatements(
-  db: ForumDb, source: StatementSource, keys: readonly string[], input: StatementInput, onlyIf: ExtraCondition = { sql: "1", binds: [] },
-): ForumStatement[] {
-  if (!keys.length) return [];
-  const list = JSON.stringify(keys);
-  const tables = ["attachments", "gifs", "community_emoji", "dm_images", "users"] as const;
-  const parts = tables.map((table) => {
-    const { owner, kind } = OWNED_ROWS[table];
-    const key = table === "users" ? ROW_KEYS.avatar : ROW_KEYS.hash;
-    return `SELECT r.${owner} AS owner, '${kind}' AS kind, r.id AS id, ${key} AS key FROM ${table} r WHERE ${key} IN (SELECT value FROM json_each(?))`;
-  });
-  return [insertStatement(db, source, input, {
-    user: "r.owner", kind: "r.kind", id: "r.id",
-    from: `(${parts.join(" UNION ALL ")}) r WHERE r.owner <> ifnull(?, 0) AND ${onlyIf.sql}`,
-    binds: [...tables.map(() => list), input.decidedBy ?? null, ...onlyIf.binds],
-  })];
+  const chunks: ForumStatement[] = [];
+  for (let at = 0; at < values.length; at += IDS_PER_STATEMENT) {
+    const some = values.slice(at, at + IDS_PER_STATEMENT);
+    chunks.push(insertStatement(db, source, input, {
+      user: `r.${owner}`, kind: `'${kind}'`, id: "r.id",
+      from: `${table} r WHERE r.${column} IN (${some.map(() => "?").join(", ")}) AND r.${owner} <> ifnull(?, 0)` +
+        (status ? " AND r.status = ?" : ""),
+      binds: [...some, input.decidedBy ?? null, ...(status ? [status] : [])],
+    }));
+  }
+  return chunks;
 }
 
 // ---- reversals ---------------------------------------------------------------
@@ -461,38 +426,6 @@ export function reversePostStatements(db: ForumDb, postId: number, reversal: Rev
     `${REVERSE_SQL}s.target_id = ? AND s.target_kind IN ('post', 'reply') AND s.source IN (${quoted(HIDING_SOURCES)}) ` +
       "AND s.reversed_at IS NULL AND EXISTS (SELECT 1 FROM posts p WHERE p.id = ? AND p.visibility = 'public')",
   ).bind(now, reversal, String(postId), postId);
-}
-
-// The removal clock lets go of its posts: over for the ones that are public
-// again, replaced for the ones a person just took down. Anything another
-// request's clock still holds stays live. Goes AFTER the restore and BEFORE
-// the holds are released.
-export function settleClockPosts(db: ForumDb, holderId: number, takenDown: readonly number[], now: number): ForumStatement {
-  return db.prepare(
-    "UPDATE moderation_statements AS s SET reversed_at = ?1, reversal = CASE WHEN EXISTS (SELECT 1 FROM posts p " +
-      "WHERE p.id = CAST(s.target_id AS INTEGER) AND p.visibility = 'public') THEN 'restored' ELSE 'replaced' END " +
-      `WHERE s.target_kind IN ('post', 'reply') AND s.source IN (${quoted(HIDING_SOURCES)}) AND s.reversed_at IS NULL ` +
-      "AND s.target_id IN (SELECT CAST(h.target_id AS TEXT) FROM mod_holds h WHERE h.holder_kind = 'automod' AND h.holder_id = ?2 " +
-      "AND h.target_kind IN ('post', 'reply') AND h.released_at IS NULL) " +
-      "AND (EXISTS (SELECT 1 FROM posts p WHERE p.id = CAST(s.target_id AS INTEGER) AND p.visibility = 'public') " +
-      "OR (s.source = 'removal_clock_hide' AND (s.target_id IN (SELECT CAST(value AS TEXT) FROM json_each(?3)) " +
-      "OR NOT EXISTS (SELECT 1 FROM mod_holds o WHERE o.holder_kind = 'automod' AND o.holder_id <= -1000 AND o.holder_id <> ?2 " +
-      "AND o.target_kind IN ('post', 'reply') AND o.target_id = CAST(s.target_id AS INTEGER) AND o.released_at IS NULL))))",
-  ).bind(now, holderId, JSON.stringify(takenDown));
-}
-
-// The same for pictures the clock stopped. "restored" goes AFTER the block is
-// lifted (and skips what is still blocked); "replaced" BEFORE the rows go.
-export function settleClockPictures(db: ForumDb, keys: readonly string[], reversal: "restored" | "replaced", now: number): ForumStatement {
-  const listed = "(SELECT value FROM json_each(?3)" +
-    (reversal === "restored" ? " WHERE value NOT IN (SELECT hash FROM revoked_attachment_hashes))" : ")");
-  const ids = (kind: string, table: string, key: string) =>
-    `(s.target_kind = '${kind}' AND s.target_id IN (SELECT CAST(r.id AS TEXT) FROM ${table} r WHERE ${key} IN ${listed}))`;
-  return db.prepare(
-    "UPDATE moderation_statements AS s SET reversed_at = ?1, reversal = ?2 WHERE s.source = 'removal_clock_hide' AND s.reversed_at IS NULL AND (" +
-      [ids("image", "attachments", ROW_KEYS.hash), ids("image", "dm_images", ROW_KEYS.hash), ids("gif", "gifs", ROW_KEYS.hash),
-        ids("emoji", "community_emoji", ROW_KEYS.hash), ids("avatar", "users", ROW_KEYS.avatar)].join(" OR ") + ")",
-  ).bind(now, reversal, JSON.stringify(keys));
 }
 
 export const BAN_SOURCES: readonly StatementSource[] = ["ban", "case_ban", "automod_ban"];

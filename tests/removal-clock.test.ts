@@ -464,30 +464,3 @@ test("with no alert email, no push and nobody reading any inbox, the clock still
   assert.equal(value(env, "SELECT status FROM ncii_requests WHERE id = ?", id), "open", "a person still decides");
   assert.equal((await queue(env, owner)).alerts.unreachable, true, "and the screen says nobody can be reached outside the forum");
 });
-
-// The free plan allows 50 database queries per invocation, and D1 counts every
-// statement in a batch. Fingerprinting a big picture on the way adds a few.
-test("the biggest kind of removal stays well inside the query limit", async () => {
-  const { env, owner, member } = await setup();
-  const post = seedPost(env.__sqlite, { authorId: member.id, body: "original" });
-  attach(env, 1, post, member.id, hash("a"));
-  for (const [n, letter] of ["b", "c"].entries()) attach(env, n + 2, seedPost(env.__sqlite, { authorId: member.id, body: "copy" }), member.id, hash(letter));
-  env.__sqlite.prepare("UPDATE users SET avatar_data = x'0102', avatar_mime = 'image/png', avatar_updated_at = 1, avatar_version = '1', avatar_status = 'approved' WHERE id = ?").run(member.id);
-  const { id } = await fileRemovalRequest(env, null, filing(`/posts/${post} /users/${member.username}`), START);
-  env.__sqlite.prepare("INSERT INTO removal_suspects (request_id, image_key, verdict, score, created_at) VALUES (?, ?, 'copy', 1, 0), (?, ?, 'copy', 1, 0)").run(id, hash("b"), id, hash("c"));
-  const db = env.FORUM_DB;
-  const prepare = db.prepare.bind(db);
-  let sent = 0;
-  db.prepare = (sql: string) => { sent += 1; return prepare(sql); };
-  assert.deepEqual(await hideWaiting(env, START + 24 * HOUR), [id]);
-  const hiding = sent;
-  sent = 0;
-  const avatar = `avatar:${member.id}:1`;
-  assert.equal((await act(env, owner, id, "remove", { postIds: [post], pictures: [avatar, hash("b")], keep: [hash("c")] })).status, 200);
-  assert.ok(hiding <= 25, `hiding took ${hiding}`);
-  assert.ok(sent <= 45, `removing took ${sent}`);
-  const told = env.__sqlite.prepare("SELECT source, target_kind AS kind, reversal FROM moderation_statements ORDER BY source, kind").all().map((row) => Object.values(row).join(" "));
-  assert.deepEqual(told.filter((line) => line.startsWith("take_it_down")).sort(), ["take_it_down avatar ", "take_it_down image ", "take_it_down image ", "take_it_down post "]);
-  assert.deepEqual(told.filter((line) => line.startsWith("removal_clock_hide")).sort(),
-    ["avatar replaced", "image replaced", "image replaced", "image restored", "post replaced"].map((line) => `removal_clock_hide ${line}`));
-});

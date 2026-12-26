@@ -33,7 +33,6 @@
 // https://developers.cloudflare.com/images/pricing/, read 2026-12-26). Each
 // picture is done once, one per minute tick, after everything urgent.
 // Without the binding, pictures stay queued and the panel says so.
-import { pictureStatements, settleClockPictures, TAKE_IT_DOWN_LAW } from "./core/statements.ts";
 import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { fromHex, nowSeconds } from "./core/crypto.ts";
 import { imageDimensions } from "./core/images.ts";
@@ -228,7 +227,6 @@ export async function scanNext(env: Env, now: number = nowSeconds()): Promise<Sc
   // Already hidden or removed: a near-certain copy goes down at once, and a
   // removed request wakes its people again (they decided before it showed up).
   const hideNow = Boolean(target.blocked) || Boolean(target.held_at);
-  const down = hideNow ? found.filter((hit) => hit.verdict === "copy").map((hit) => hit.key) : [];
   await db.batch([
     db.prepare("UPDATE removal_targets SET scan_cursor = ? WHERE request_id = ? AND image_key = ?").bind(last.id, requestId, target.image_key),
     ...found.flatMap((hit) => [
@@ -241,8 +239,8 @@ export async function scanNext(env: Env, now: number = nowSeconds()): Promise<Sc
       ...(target.status === "open" ? [] : [db.prepare(
         "UPDATE ncii_requests SET next_alert_at = ? WHERE id = ? AND changes() = 1",
       ).bind(now, requestId)]),
+      ...(hideNow && hit.verdict === "copy" ? revokeStatements(db, "removal_suspects", requestId, [hit.key], now) : []),
     ]),
-    ...revokeStatements(db, "removal_suspects", requestId, down, now),
   ]);
   return { compared: results.length, found: found.length };
 }
@@ -288,12 +286,6 @@ export function revokeStatements(db: ForumDb, table: FoundTable, requestId: numb
       `UPDATE ${table} SET revoked = 1 WHERE request_id = ?1 AND image_key IN ${LISTED} ` +
         "AND NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = image_key)",
     ).bind(requestId, list),
-    // Everybody whose picture this stops is told, unless it was blocked already.
-    ...pictureStatements(db, "removal_clock_hide", keys, { law: TAKE_IT_DOWN_LAW, now, automatedDetection: table === "removal_suspects" }, {
-      sql: `EXISTS (SELECT 1 FROM ${table} f WHERE f.request_id = ? AND f.image_key = r.key AND f.revoked = 1) ` +
-        "AND NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes b WHERE b.hash = r.key)",
-      binds: [requestId],
-    }),
     db.prepare(
       "INSERT OR IGNORE INTO revoked_attachment_hashes (hash, revoked_at) " +
         `SELECT image_key, ?3 FROM ${table} WHERE request_id = ?1 AND revoked = 1 AND image_key IN ${LISTED}`,
@@ -303,13 +295,13 @@ export function revokeStatements(db: ForumDb, table: FoundTable, requestId: numb
 
 // Put back the pictures this request's clock stopped. If another request's
 // clock still wants one down, the block is handed to that request instead.
-export function unrevokeStatements(db: ForumDb, table: FoundTable, requestId: number, keys: readonly string[], now: number): ForumStatement[] {
+export function unrevokeStatements(db: ForumDb, table: FoundTable, requestId: number, keys: readonly string[]): ForumStatement[] {
   if (!keys.length) return [];
   const list = JSON.stringify(keys);
   const ours = `(SELECT o.image_key FROM ${table} o WHERE o.request_id = ?1 AND o.revoked = 1 AND o.image_key IN ${LISTED})`;
   const waiting = "request_id <> ?1 AND request_id IN (SELECT id FROM ncii_requests WHERE status = 'open' AND held_at IS NOT NULL)";
   const elsewhere = (other: FoundTable) => `NOT EXISTS (SELECT 1 FROM ${other} x WHERE x.image_key = hash AND x.request_id <> ?1 AND x.revoked = 1)`;
-  return [...[
+  return [
     db.prepare(`UPDATE removal_targets SET revoked = 1 WHERE image_key IN ${ours} AND ${waiting}`),
     db.prepare(`UPDATE removal_suspects SET revoked = 1 WHERE image_key IN ${ours} AND verdict = 'copy' AND state = 'open' AND ${waiting}`),
     db.prepare(
@@ -317,7 +309,7 @@ export function unrevokeStatements(db: ForumDb, table: FoundTable, requestId: nu
         `AND ${elsewhere("removal_targets")} AND ${elsewhere("removal_suspects")}`,
     ),
     db.prepare(`UPDATE ${table} SET revoked = 0 WHERE request_id = ?1 AND image_key IN ${LISTED}`),
-  ].map((statement) => statement.bind(requestId, list)), settleClockPictures(db, keys, "restored", now)];
+  ].map((statement) => statement.bind(requestId, list));
 }
 
 const notHeldUser = (column: string): string =>
@@ -331,10 +323,6 @@ export function deletePictureStatements(db: ForumDb, keys: readonly string[], re
   const listed = "(SELECT value FROM json_each(?))";
   const avatarOwners = keys.flatMap((key) => AVATAR_KEY.exec(key)?.[1] ?? []).map(Number);
   return [
-    // Every uploader gets a statement naming the law, never the request or who
-    // made it. Written first: the uploads are deleted below.
-    settleClockPictures(db, keys, "replaced", now),
-    ...pictureStatements(db, "take_it_down", keys, { law: TAKE_IT_DOWN_LAW, decidedBy: actorId, now }),
     db.prepare(
       "INSERT INTO revoked_attachment_hashes (hash, revoked_at, revoked_by) SELECT value, ?, ? FROM json_each(?) WHERE true " +
         "ON CONFLICT(hash) DO UPDATE SET revoked_at = excluded.revoked_at, revoked_by = excluded.revoked_by",
