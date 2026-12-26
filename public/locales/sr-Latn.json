@@ -2552,6 +2552,7 @@
   "import.cancelled": "ovaj uvoz je otkazan. ono što je prešlo ostaje.",
   "import.again": "uvezi još jedan",
   "import.doneText": "gotovo! evo šta je prešlo:",
+  "import.claim.help": "vrati stare članove: nađi ime, kopiraj link i pošalji ga privatno samo toj osobi. radi jednom, u roku od 14 dana, i preko njega bira novu lozinku.",
   "import.report.counts": "prešlo je {posts} objava i {members} članova. {missing} stvari nije moglo da pređe:",
   "import.report.download": "preuzmi ceo spisak [CSV]",
   "import.problem.token": "Diskord više ne prihvata token bota. kopiraj novi sa stranice [Bot] ([Reset Token]) i nalepi ga ovde.",

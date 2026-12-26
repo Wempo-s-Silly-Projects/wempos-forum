@@ -133,7 +133,12 @@ export async function verifyPassword(
 ): Promise<boolean> {
   // Malformed stored values (and non-hex junk) answer invalid instead of
   // throwing — the login route's 401 copy is the correct UX for a bad row.
-  if (!isValidSaltHex(salt) || !isValidHashHex(expectedHash)) return false;
+  if (!isValidSaltHex(salt) || !isValidHashHex(expectedHash)) {
+    // Same work as a real check: a fast "no" would tell a stranger which
+    // names are accounts nobody has a password for yet (imported members).
+    await derivePassword(password, "0".repeat(SALT_HEX_LENGTH), pepper);
+    return false;
+  }
   // A version this build doesn't know (a row written by a newer deploy that
   // was rolled back) fails closed instead of guessing a scheme.
   const derive = PASSWORD_DERIVERS[normalizePasswordVersion(version)];

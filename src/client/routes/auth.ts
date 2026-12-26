@@ -97,6 +97,10 @@ function signInPanel(): HTMLElement {
 // token rides the fragment, so it never reaches a server log or a Referer.
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{20,128}$/;
 let pendingResetToken = "";
+// #claim=<token>: an old member's link into their imported account
+// (api/import/claim.ts). Same form as a reset, another address.
+const CLAIM_PATTERN = /^[A-Za-z0-9_.-]{30,400}$/;
+let pendingClaimToken = "";
 
 function forgotLinkSlot(): HTMLElement {
   const slot = element("p", "forgot-password");
@@ -129,8 +133,8 @@ function forgotPanel(): HTMLElement {
   return panel;
 }
 
-function resetPanel(): HTMLElement {
-  const panel = createPanel(t("auth.resetTitle"), t("auth.resetBody"));
+function resetPanel(body = t("auth.resetBody")): HTMLElement {
+  const panel = createPanel(t("auth.resetTitle"), body);
   panel.append(createForm(document, "password-reset", [
     createInput(document, {
       id: "reset-password", name: "password", label: t("feed.newPassword"),
@@ -143,12 +147,13 @@ function resetPanel(): HTMLElement {
   return panel;
 }
 
-// Reads and clears a #reset= / #verify= fragment, once.
-function linkFromHash(): { kind: "reset" | "verify"; token: string } | null {
-  const match = /^#(reset|verify)=(.+)$/.exec(location.hash);
+// Reads and clears a #reset= / #verify= / #claim= fragment, once.
+function linkFromHash(): { kind: "reset" | "verify" | "claim"; token: string } | null {
+  const match = /^#(reset|verify|claim)=(.+)$/.exec(location.hash);
   if (!match) return null;
   history.replaceState(history.state, "", location.pathname + location.search);
   const token = match[2] ?? "";
+  if (match[1] === "claim") return CLAIM_PATTERN.test(token) ? { kind: "claim", token } : null;
   return TOKEN_PATTERN.test(token) ? { kind: match[1] === "reset" ? "reset" : "verify", token } : null;
 }
 
@@ -169,6 +174,17 @@ async function submitForgot(_form: HTMLFormElement, text: FieldText): Promise<vo
 }
 
 async function submitReset(form: HTMLFormElement, text: FieldText): Promise<void> {
+  if (pendingClaimToken) {
+    // An imported account's first password: say which name it goes with.
+    const claimed = await api<{ username: string }>("/api/auth/claim", { method: "POST", body: { token: pendingClaimToken, password: text("password") } });
+    pendingClaimToken = "";
+    const panel = signInPanel();
+    form.closest?.(".panel")?.replaceWith(panel);
+    const name = panel.querySelector<HTMLInputElement>("#signin-username");
+    if (name) name.value = claimed.username;
+    setMessage(t("auth.resetDone"));
+    return;
+  }
   await api("/api/auth/password/reset", { method: "POST", body: { token: pendingResetToken, password: text("password") } });
   pendingResetToken = "";
   form.closest?.(".panel")?.replaceWith(signInPanel());
@@ -259,6 +275,12 @@ function employeeLink(): HTMLElement | "" {
 
 function renderSignInRoute(context: SignInContext): void {
   const link = linkFromHash();
+  if (link) {
+    // One link at a time: a claim left open in this tab must never take the
+    // password typed for a later reset link, or the other way round.
+    pendingClaimToken = "";
+    pendingResetToken = "";
+  }
   if (link?.kind === "verify") {
     // Works signed in or out: the token alone proves the inbox.
     const signedIn = Boolean(context.session.user);
@@ -266,6 +288,11 @@ function renderSignInRoute(context: SignInContext): void {
       setMessage(String(fieldOf(error, "message") || t("errors.emailLinkInvalid")), true);
     });
     if (signedIn) return;
+  }
+  if (link?.kind === "claim" && !context.session.user) {
+    pendingClaimToken = link.token;
+    mainContent().append(resetPanel(""));
+    return;
   }
   if (link?.kind === "reset" && !context.session.user) {
     pendingResetToken = link.token;

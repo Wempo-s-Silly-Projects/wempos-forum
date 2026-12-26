@@ -126,7 +126,7 @@ test("username collisions get _2, _3 (existing users and within the import)", as
   assert.deepEqual(names.map((row) => row.username), ["sam_2", "Sam_3", "Zoe"]);
   for (const row of names) {
     assert.equal(row.role, "member");
-    assert.equal(await verifyPassword("!", row.password_salt, row.password_hash, "pepper"), false, "placeholders can't sign in");
+    assert.equal(await verifyPassword("!", row.password_salt, row.password_hash, "p".repeat(32)), false, "placeholders can't sign in");
   }
 });
 

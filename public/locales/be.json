@@ -2552,6 +2552,7 @@
   "import.cancelled": "this import was cancelled. what came over so far stays.",
   "import.again": "bring in another one",
   "import.doneText": "all done! here's what came over:",
+  "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
   "import.report.counts": "{posts} posts and {members} members came over. {missing} things couldn't come:",
   "import.report.download": "download the full list (CSV)",
   "import.problem.token": "Discord doesn't take the bot token anymore. copy a new one from the Bot page (Reset Token) and paste it here.",

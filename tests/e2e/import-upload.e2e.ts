@@ -24,7 +24,7 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { join } from "node:path";
-import { ADMIN_URL, BASE_URL, closeBrowser, Person } from "./browser.ts";
+import { ADMIN_URL, BASE_URL, closeBrowser, PASSWORD, Person } from "./browser.ts";
 import { ROOT } from "./server.ts";
 
 const BACKUP = join(ROOT, "tests", "fixtures", "import-mybb", "mybb18-phpmyadmin.sql");
@@ -67,6 +67,29 @@ test("the owner uploads an old MyBB backup and its topics come in", async () => 
     }
     assert.equal(await forumLink.count(), 1, `not done after ${MAX_TICKS} ticks: ${await panel.innerText()}`);
     await me.expectClean("importing");
+
+    // An old member gets their account back through the owner's link.
+    const claims = panel.locator(".import-claim");
+    await claims.locator("input[type=search]").fill("bob");
+    await claims.getByRole("button", { name: "search" }).click();
+    const row = claims.locator("li", { hasText: "Bob" });
+    await row.getByRole("button", { name: "copy link" }).click();
+    await row.locator("input:visible").waitFor();
+    const link = await row.locator("input").inputValue();
+    await me.expectClean("making a member link");
+    const bob = await Person.open("bob");
+    await bob.run("import-claim", async () => {
+      const at = new URL(link);
+      await bob.goto(at.pathname + at.hash);
+      await bob.page.fill("#reset-password", PASSWORD);
+      const claimed = await bob.write("POST", /^\/api\/auth\/claim$/, () => bob.page.locator("form:has(#reset-password) button[type=submit]").click());
+      assert.equal(claimed.status, 200, claimed.text);
+      assert.equal(await bob.page.inputValue("#signin-username"), "Bob", "the name is filled in for them");
+      await bob.page.fill("#signin-password", PASSWORD);
+      const signedIn = await bob.write("POST", /^\/api\/auth\/login$/, () => bob.page.click('form:has(#signin-username) button:has-text("sign in")'));
+      assert.equal(signedIn.status, 200, signedIn.text);
+      await bob.expectClean("claiming an old account");
+    });
 
     await me.goto("/showthread.php?tid=1");
     assert.match(page.url(), /\/posts\/\d+/, "the old topic link redirects");

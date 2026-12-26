@@ -26,6 +26,7 @@
 import { api } from "../api.ts";
 import { t } from "../i18n.ts";
 import { button, createImportSetup, el, type ImportRequest } from "./community-import-setup.ts";
+import { createClaimSection } from "./community-import-claim.ts";
 import { createUploadSetup, FORUM_SOURCES, type ForumSource } from "./community-import-upload.ts";
 
 export const IMPORT_STATUS_PATH = "/api/admin/import/status";
@@ -176,7 +177,7 @@ function jobView(view: View, job: ImportJob): HTMLElement[] {
       forum.href = "/";
       const again = button(document, t("import.again"), "button-link");
       again.addEventListener("click", view.showSetup);
-      return [title, el(document, "p", t("import.doneText")), ...(job.report ? [reportList(document, job.report)] : []), downloadLink(document), forum, again];
+      return [title, el(document, "p", t("import.doneText")), ...(job.report ? [reportList(document, job.report)] : []), downloadLink(document), createClaimSection(document, view.request), forum, again];
     }
     default: {
       const again = button(document, t("import.again"), "button-link");
@@ -219,7 +220,7 @@ export function createImportPanel(data: ImportStatus | null | undefined, documen
   paint(data?.job ?? null);
   const timer = setInterval(() => {
     if (!panel.isConnected) { clearInterval(timer); return; }
-    if (document.visibilityState === "visible" && !setupOpen && body.querySelector(".import-setup, .import-upload") === null) void view.refresh();
+    if (document.visibilityState === "visible" && !setupOpen && body.querySelector(".import-setup, .import-upload, .import-claim") === null) void view.refresh();
   }, POLL_MS);
   return panel;
 }

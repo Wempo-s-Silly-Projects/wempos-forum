@@ -2552,6 +2552,7 @@
   "import.cancelled": "deze import is geannuleerd. wat al mee is gekomen, blijft.",
   "import.again": "nog een binnenhalen",
   "import.doneText": "helemaal klaar! dit is er meegekomen:",
+  "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
   "import.report.counts": "{posts} berichten en {members} leden zijn meegekomen. {missing} dingen konden niet mee:",
   "import.report.download": "download de volledige lijst (CSV)",
   "import.problem.token": "Discord accepteert de bottoken niet meer. kopieer een nieuwe op de Bot-pagina (Reset Token) en plak hem hier.",
