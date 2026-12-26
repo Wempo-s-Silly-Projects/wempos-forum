@@ -5462,9 +5462,9 @@
       "name": "statements sweep: every restricting write in api/ is on the decision map"
     },
     "proof": {
-      "file": "api/unlist.ts",
-      "find": "async function relist(request: Request, env: Env, postId: number): Promise<Response> {\n",
-      "replace": "async function relist(request: Request, env: Env, postId: number): Promise<Response> {\n  await forumDb(env).prepare(\"UPDATE posts SET visibility = 'hidden' WHERE id = ?\").bind(postId).run();\n"
+      "file": "api/bookmarks.ts",
+      "find": "async function handleBookmarkToggleRoute(request: Request, env: Env, url: URL, path: string, method: string) {\n",
+      "replace": "async function handleBookmarkToggleRoute(request: Request, env: Env, url: URL, path: string, method: string) {\n  await forumDb(env).prepare(\"UPDATE posts SET visibility = 'hidden' WHERE id = ?\").bind(0).run();\n"
     }
   },
   {
