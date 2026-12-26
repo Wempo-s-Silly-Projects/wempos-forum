@@ -56,7 +56,8 @@ const SEEDS: Record<string, Seed | null> = {
   posts: null, // seeded in seedEverything
   reactions: ({ a, p, t }) => [`INSERT INTO reactions (post_id, user_id, value, created_at) VALUES (?, ?, 'like', ?)`, [p.bob, a, t]],
   reports: ({ a, b, p, t }) => [`INSERT INTO reports (post_id, reporter_id, reason, created_at, resolved_by) VALUES (?, ?, 'r', ?, NULL), (?, ?, 'r', ?, ?)`, [p.bob, a, t, p.bob2, b, t, a]],
-  post_edits: ({ a, p, t }) => [`INSERT INTO post_edits (post_id, editor_id, body, edited_at) VALUES (?, ?, 'old', ?)`, [p.alice, a, t]],
+  // alice edited her own post and bob's wiki post: bob's history has to stay.
+  post_edits: ({ a, p, t }) => [`INSERT INTO post_edits (post_id, editor_id, body, edited_at) VALUES (?, ?, 'old', ?), (?, ?, 'bob before', ?)`, [p.alice, a, t, p.bob, a, t]],
   thread_subscriptions: ({ a, p, t }) => [`INSERT INTO thread_subscriptions (user_id, post_id, created_at) VALUES (?, ?, ?)`, [a, p.bob, t]],
   bookmarks: ({ a, p, t }) => [`INSERT INTO bookmarks (user_id, post_id, created_at) VALUES (?, ?, ?)`, [a, p.bob, t]],
   attachments: ({ a, p, t }) => [`INSERT INTO attachments (id, post_id, created_by, created_at, mime, version) VALUES ('at1', ?, ?, ?, 'image/png', 'v')`, [p.alice, a, t]],
@@ -239,6 +240,9 @@ test("POST /api/me/delete wipes the member from every users-FK table and leaves 
   assert.equal(rows("SELECT COUNT(*) AS n FROM posts WHERE id IN (?, ?)", p.bob, p.bob2), 2);
   assert.equal(rows("SELECT COUNT(*) AS n FROM posts WHERE id = ?", p.replyInAlice), 0);
   assert.equal(rows("SELECT COUNT(*) AS n FROM post_archive WHERE original_post_id = ?", p.replyInAlice), 1);
+  // The edit alice made to bob's post stays in his history, under his name.
+  assert.deepEqual({ ...sqlite.prepare("SELECT post_id, editor_id, body FROM post_edits").get() }, { post_id: p.bob, editor_id: b, body: "bob before" });
+  assert.equal(rows("SELECT COUNT(*) AS n FROM post_edits"), 1);
   assert.equal(rows("SELECT COUNT(*) AS n FROM dm_messages WHERE id = 2"), 0); // the DM thread cascaded
   assert.equal(rows("SELECT COUNT(*) AS n FROM dm_groups WHERE id = 1"), 1); // creator SET NULL keeps the group
 });

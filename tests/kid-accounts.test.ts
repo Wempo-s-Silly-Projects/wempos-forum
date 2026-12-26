@@ -24,7 +24,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv, type TestEnv } from "./helpers/d1.ts";
-import { call, forgeSession, seedUser, type ForgedSession } from "./helpers/seed.ts";
+import { call, forgeSession, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { storedKey } from "../api/core/site-settings.ts";
 import { looksLikePersonalInfo } from "../api/core/kid-limits.ts";
 import { kidConsentEligible } from "../api/core/age-check.ts";
@@ -237,6 +237,10 @@ test("parent dashboard: link by email, one change per link, pause stops posting"
 test("parent delete erases the account and closes the consent record", async () => {
   switchOn();
   const kid = await makeKid();
+  // The kid once edited a grownup's wiki post: that must not block the delete.
+  const grownup = await seedUser(db, { username: "wikigrownup" });
+  const wiki = seedPost(db, { authorId: grownup, body: "after the edit" });
+  db.prepare("INSERT INTO post_edits (post_id, editor_id, body, edited_at) VALUES (?, ?, 'before the edit', 1)").run(wiki, kid.id);
   await post("/api/kids/parent/link", { username: "littlewempo" });
   const token = tokenIn(sent.at(-1), "/kids/parent");
   assert.equal((await post("/api/kids/parent", { token, action: "delete", confirm: false })).status, 400);
@@ -244,6 +248,7 @@ test("parent delete erases the account and closes the consent record", async () 
   const fresh = tokenIn(sent.at(-1), "/kids/parent");
   assert.equal((await post("/api/kids/parent", { token: fresh, action: "delete", confirm: true })).status, 200);
   assert.equal(one("SELECT id FROM users WHERE id = ?", kid.id), undefined);
+  assert.equal(mustRow("SELECT editor_id FROM post_edits WHERE post_id = ?", wiki).editor_id, grownup);
   assert.ok(mustRow("SELECT closed_at FROM parental_consents").closed_at, "consent record closed, kept as proof");
 });
 

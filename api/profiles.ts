@@ -679,6 +679,14 @@ export function accountDeletionStatements(db: ForumDb, userId: number, { archive
       "UPDATE forum_tags SET created_by = (" + TAG_HEIR_SQL + ") " +
       "WHERE created_by = ? AND EXISTS (" + TAG_HEIR_SQL + ")",
     ).bind(userId, userId, userId),
+    // Wiki edits: post_edits.editor_id has no ON DELETE action, so one edit to
+    // someone else's post would refuse the user DELETE. That history belongs
+    // to the post's author, so it moves to them; edits on the member's own
+    // posts cascade with the posts.
+    db.prepare(
+      "UPDATE post_edits SET editor_id = (SELECT p.author_id FROM posts p WHERE p.id = post_edits.post_id) " +
+      "WHERE editor_id = ? AND post_id NOT IN (SELECT id FROM posts WHERE author_id = ?)",
+    ).bind(userId, userId),
     db.prepare("DELETE FROM users WHERE id = ?").bind(userId),
   ];
 }

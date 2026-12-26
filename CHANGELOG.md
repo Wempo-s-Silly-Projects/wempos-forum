@@ -108,6 +108,8 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   can't have.
 - `/users`, `/top`, `/filter` and `/pub/...` say "page not found" while their
   feature is off, not "something went wrong".
+- Deleting an account works again for members who edited someone else's wiki
+  post. The post keeps its edit history.
 - The composer hides the poll button while polls are switched off, and a
   refused invite code says why.
 - Making or deleting a bookmark folder and saving the rules show their message
