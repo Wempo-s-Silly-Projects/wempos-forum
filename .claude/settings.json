@@ -20,14 +20,6 @@
             "timeout": 10
           }
         ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "verity baseline capture"
-          }
-        ]
       }
     ],
     "Stop": [
@@ -41,16 +33,6 @@
             ]
           }
         ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "verity analyze",
-            "timeout": 120,
-            "statusMessage": "Running Verity analysis"
-          }
-        ]
       }
     ],
     "PreCompact": [
@@ -60,49 +42,6 @@
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/forum-rules.sh\"",
             "timeout": 10
-          }
-        ]
-      }
-    ],
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "verity intent capture"
-          }
-        ]
-      }
-    ],
-    "PostCompact": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "verity compact"
-          }
-        ]
-      }
-    ],
-    "SessionEnd": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "verity session end"
-          }
-        ]
-      }
-    ],
-    "PreToolUse": [
-      {
-        "matcher": "Bash|WebFetch",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "verity guard --on commit,push",
-            "timeout": 300,
-            "statusMessage": "Running Verity git-moment review"
           }
         ]
       }
