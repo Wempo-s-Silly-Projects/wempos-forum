@@ -36,6 +36,7 @@ import { settingByKey } from "../api/core/site-settings.ts";
 import { modelLanguage } from "#client/translate-languages.js";
 import { applyTranslation, attachAutoTranslate, fetchTranslation, languageName } from "#client/post-translate.js";
 import { resolveModules } from "../api/core/modules.ts";
+import { forgetConfigCache } from "../api/core/config-cache.ts";
 import { t } from "#client/i18n.js";
 
 type Translation = { body: string; from: string; to: string };
@@ -352,10 +353,15 @@ test("route: parallel misses can't overspend the daily cap", async () => {
 
 // ---- Gemma 4 instead of m2m100 (translation_use_gemma, off by default) ---------
 
-const useGemma = (db: DatabaseSync, on = true) => db.prepare(
-  "INSERT INTO site_settings (key, value, updated_at) VALUES ('setting.translation_use_gemma', ?, ?) " +
-  "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-).run(on ? "true" : "false", now());
+// A direct row write stands in for the owner's desk write, which also drops
+// the isolate's copy of the switchboard (api/core/config-cache.ts).
+const useGemma = (db: DatabaseSync, on = true) => {
+  db.prepare(
+    "INSERT INTO site_settings (key, value, updated_at) VALUES ('setting.translation_use_gemma', ?, ?) " +
+    "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+  ).run(on ? "true" : "false", now());
+  forgetConfigCache();
+};
 
 test("setting: translation_use_gemma exists, is a localization bool and is off by default", () => {
   const entry = need(settingByKey("translation_use_gemma"), "setting");
