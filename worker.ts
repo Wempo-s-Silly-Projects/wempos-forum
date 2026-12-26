@@ -509,7 +509,8 @@ export default {
     // Turso usage guard: a Platform API read every 15 minutes, no DB reads.
     if (_controller?.cron === "* * * * *" && new Date().getUTCMinutes() % GUARD_EVERY_MINUTES === 0) {
       try {
-        await runTursoUsageGuard(env);
+        // withRequestDb() blanked the URL in env; the guard needs it to know Turso is on.
+        await runTursoUsageGuard({ ...env, TURSO_DATABASE_URL: sharedEnv.TURSO_DATABASE_URL });
       } catch (error) {
         console.error("turso usage guard failed:", error instanceof Error ? error.name : "unknown");
       }

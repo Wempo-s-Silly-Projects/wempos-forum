@@ -93,3 +93,17 @@ test("a database from before migration 0124 still answers the maintenance check"
   await db.exec("INSERT INTO automatic_maintenance_state (id, active) VALUES (1, 1)");
   assert.equal(await isAutoMaintenanceActive(env), true);
 });
+
+test("the minute cron really asks Turso for its usage when the forum runs on Turso", async (t) => {
+  // withRequestDb() blanks TURSO_DATABASE_URL for the run; the guard still has to see it.
+  t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 0, 1, 12, 0) });
+  t.mock.method(console, "error", () => {});
+  const asked: string[] = [];
+  t.mock.method(globalThis, "fetch", async (input: string | URL | Request) => {
+    asked.push(input instanceof Request ? input.url : String(input));
+    throw new TypeError("offline");
+  });
+  const env = { ...makeEnv(), ...CONFIG, TURSO_DATABASE_URL: "https://db.example.invalid", TURSO_AUTH_TOKEN: "t" };
+  await worker.scheduled({ cron: "* * * * *" } as ScheduledController, env);
+  assert.ok(asked.includes("https://api.turso.tech/v1/organizations/wempo/usage"), "the usage API was never asked");
+});
