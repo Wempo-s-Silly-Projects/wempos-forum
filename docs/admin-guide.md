@@ -163,3 +163,20 @@ hiding is the forum's main tool, and it's always reversible:
   publicly.
 - releases and database changes are handled by the maintainers; see the
   [release checklist](release-checklist.md).
+
+## Trying an old-forum import before you do it
+
+The **bring your community in** page in the admin panel counts everything in
+your backup before you press go. If you're comfortable with a command line,
+you can run the same check on your own computer first, from a copy of this
+repository:
+
+```
+pnpm import:check phpbb backup.sql --list missing.tsv
+```
+
+Use `phpbb`, `xenforo`, `discourse`, `mybb` or `flarum`. It says how much
+would come over, what can't, and how many days it takes on the free plan.
+Nothing is uploaded, and it never prints post text, email addresses or
+passwords. `missing.tsv` lists everything that can't come over; it can hold
+names of boards and files, so treat it as private.
