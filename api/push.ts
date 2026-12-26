@@ -1,0 +1,357 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// Phone notifications (Web Push) for members who turn them on in Settings.
+// docs/push-notifications.md is the owner's guide; migration 0133 the tables.
+//
+//   GET    /api/me/push                    set up? the public key, my prefs, my devices
+//   PUT    /api/me/push/prefs              {reply, mention, dm, dmPreview}
+//   POST   /api/me/push/subscriptions      {endpoint, keys: {p256dh, auth}, label}
+//   DELETE /api/me/push/subscriptions/:id  remove one of my devices
+//   POST   /api/me/push/unsubscribe        {endpoint} (this browser turned it off)
+//   POST   /api/me/push/test               a test buzz to my devices
+//
+// Inert without the owner's VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY /
+// VAPID_SUBJECT Worker secrets: GET says configured:false, subscribing is a
+// 503, and the senders return before touching the database.
+//
+// Sending is detached (ctx.waitUntil) and never blocks or fails the write
+// that caused it. Each event costs at most 2 database calls (one SELECT, one
+// batch for cleanup + last-success) and MAX_PUSH_SENDS_PER_EVENT fetches,
+// well inside the free plan's per-invocation limits.
+//
+// Who gets a buzz (checked again at send time, in the SELECT):
+// - replies/mentions ride the notification rows the write just made, so the
+//   recipient's notification mutes, thread mutes and blocks already apply;
+//   on top, the post must pass the visibility law for that recipient (public
+//   chain, unbanned authors, no block pair) — staff included, so a hidden
+//   post never buzzes anyone's lock screen;
+// - private messages: the other member(s) of the conversation, never across
+//   a block pair, never from an actively banned sender.
+// Lock-screen privacy: a private message shows no sender and no text unless
+// the member picked "who it's from" or "who and the text" (dm_preview).
+import { forumDb, type ForumStatement } from "./core/forum-db.ts";
+import { assertNotBanned, requireSignedInRead, requireUser } from "./core/auth.ts";
+import { nowSeconds } from "./core/crypto.ts";
+import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
+import { maskedExcerpt } from "./core/spoilers.ts";
+import { ACTIVE_BAN_SQL, viewablePostForViewerSql } from "./core/visibility.ts";
+import { isAllowedPushEndpoint, sendWebPush, vapidKeysFrom, type VapidKeys } from "./core/web-push.ts";
+import { executionContextFor } from "./search-index.ts";
+
+export const MAX_PUSH_DEVICES_PER_MEMBER = 10;
+// Free plan: 50 subrequests per invocation, shared with the request itself.
+export const MAX_PUSH_SENDS_PER_EVENT = 10;
+export const DM_PREVIEW_CHARS = 100;
+export const DM_PREVIEWS: readonly string[] = Object.freeze(["none", "sender", "text"]);
+const LABEL_MAX = 60;
+const MENTION_LABEL_PREFIX = "You were mentioned by ";
+const TABLE = "push_subscriptions";
+
+type Row = Readonly<Record<string, unknown>>;
+export interface PushPayload {
+  readonly type: "reply" | "mention" | "thread" | "dm" | "test";
+  readonly actor?: string;
+  readonly text?: string;
+  readonly picture?: boolean;
+  readonly url: string;
+  readonly tag: string;
+}
+
+export const pushKeys = (env: Env): VapidKeys | null => vapidKeysFrom(env);
+
+// ---- sending ----------------------------------------------------------------
+
+async function deliver(env: Env, keys: VapidKeys, rows: readonly Row[], payloadFor: (row: Row) => PushPayload,
+  options: { urgency?: "normal" | "high"; topic?: string } = {}): Promise<{ sent: number; removed: number }> {
+  const fetchFn = env.PUSH_FETCH ?? fetch;
+  const results = await Promise.all(rows.slice(0, MAX_PUSH_SENDS_PER_EVENT).map(async (row) => ({
+    id: Number(row.id),
+    status: await sendWebPush(
+      { endpoint: String(row.endpoint), p256dh: String(row.p256dh), auth: String(row.auth) },
+      payloadFor(row), keys, { fetchFn, urgency: options.urgency ?? "normal", ...(options.topic ? { topic: options.topic } : {}) },
+    ),
+  })));
+  // 404/410 = the browser dropped this device: forget it.
+  const gone = results.filter((r) => r.status === 404 || r.status === 410).map((r) => r.id);
+  const ok = results.filter((r) => r.status >= 200 && r.status < 300).map((r) => r.id);
+  const db = forumDb(env);
+  const statements: ForumStatement[] = [];
+  if (gone.length > 0) {
+    statements.push(db.prepare("DELETE FROM " + TABLE + " WHERE id IN (SELECT value FROM json_each(?))")
+      .bind(JSON.stringify(gone)));
+  }
+  if (ok.length > 0) {
+    statements.push(db.prepare("UPDATE " + TABLE + " SET last_success_at = ? WHERE id IN (SELECT value FROM json_each(?))")
+      .bind(nowSeconds(), JSON.stringify(ok)));
+  }
+  if (statements.length > 0) await db.batch(statements);
+  return { sent: ok.length, removed: gone.length };
+}
+
+// Runs `work` detached on the request's ExecutionContext. Returns the task
+// (always resolves) so tests can await it; callers must not await it.
+function detach(request: Request | null, label: string, work: () => Promise<unknown>): Promise<void> {
+  const task = Promise.resolve().then(work).then(() => undefined, (error: unknown) => {
+    console.error("Push " + label + " failed (the write itself succeeded):", error);
+  });
+  try {
+    executionContextFor(request)?.waitUntil?.(task);
+  } catch (error) {
+    console.error("Push " + label + " could not be scheduled:", error);
+  }
+  return task;
+}
+
+// The notification rows a new post/reply just made, joined to the
+// recipients' devices, re-checked against the visibility law per recipient.
+// Binds: post id, actor id, limit.
+export const POST_PUSH_SQL =
+  "SELECT s.id, s.endpoint, s.p256dh, s.auth, n.target_post_id, " +
+  "CASE WHEN n.label IS NOT NULL THEN 'mention' " +
+  "WHEN EXISTS (SELECT 1 FROM posts tp WHERE tp.id = n.target_post_id AND tp.author_id = n.user_id) THEN 'reply' " +
+  "ELSE 'thread' END AS kind " +
+  "FROM notifications n JOIN " + TABLE + " s ON s.user_id = n.user_id " +
+  "LEFT JOIN push_prefs pp ON pp.user_id = n.user_id " +
+  "WHERE n.reply_id = ?1 AND n.user_id <> ?2 AND n.read_at IS NULL AND (" +
+  "(n.label IS NULL AND COALESCE(pp.reply, 1) = 1) OR " +
+  "(n.label LIKE '" + MENTION_LABEL_PREFIX + "%' AND COALESCE(pp.mention, 1) = 1)) AND " +
+  viewablePostForViewerSql("n.reply_id", "n.user_id") +
+  " ORDER BY s.id LIMIT ?3";
+
+// After a new public post or reply and its notification fan-out.
+export function schedulePostPush(env: Env, request: Request | null,
+  { postId, actorId, actorUsername }: { postId: number; actorId: number; actorUsername: unknown }): Promise<void> {
+  const keys = pushKeys(env);
+  if (!keys || !Number.isSafeInteger(postId) || postId < 1) return Promise.resolve();
+  return detach(request, "post", async () => {
+    const rows = (await forumDb(env).prepare(POST_PUSH_SQL)
+      .bind(postId, actorId, MAX_PUSH_SENDS_PER_EVENT).all<Row>()).results || [];
+    if (rows.length === 0) return;
+    await deliver(env, keys, rows, (row) => ({
+      type: row.kind === "mention" ? "mention" : row.kind === "reply" ? "reply" : "thread",
+      actor: String(actorUsername ?? ""),
+      url: "/posts/" + Number(row.target_post_id),
+      tag: "post-" + postId,
+    }));
+  });
+}
+
+const DM_SENDER_OK_SQL = (senderExpr: string, recipientExpr: string): string =>
+  "NOT " + ACTIVE_BAN_SQL(senderExpr) + " AND NOT EXISTS (SELECT 1 FROM blocks bk WHERE " +
+  "(bk.blocker_id = " + senderExpr + " AND bk.blocked_id = " + recipientExpr + ") OR " +
+  "(bk.blocked_id = " + senderExpr + " AND bk.blocker_id = " + recipientExpr + "))";
+const DM_SELECT = "SELECT s.id, s.endpoint, s.p256dh, s.auth, COALESCE(pp.dm_preview, 'none') AS preview " +
+  "FROM " + TABLE + " s LEFT JOIN push_prefs pp ON pp.user_id = s.user_id WHERE COALESCE(pp.dm, 1) = 1 AND ";
+// Binds: sender, thread id, limit.
+export const DM_THREAD_PUSH_SQL = DM_SELECT +
+  "s.user_id = (SELECT CASE WHEN t.user_a = ?1 THEN t.user_b ELSE t.user_a END FROM dm_threads t " +
+  "WHERE t.id = ?2 AND (t.user_a = ?1 OR t.user_b = ?1)) AND " + DM_SENDER_OK_SQL("?1", "s.user_id") +
+  " ORDER BY s.id LIMIT ?3";
+// Binds: sender, group id, limit.
+export const DM_GROUP_PUSH_SQL = DM_SELECT +
+  "s.user_id IN (SELECT gm.user_id FROM dm_group_members gm WHERE gm.group_id = ?2 AND gm.user_id <> ?1) " +
+  "AND EXISTS (SELECT 1 FROM dm_group_members me WHERE me.group_id = ?2 AND me.user_id = ?1) AND " +
+  DM_SENDER_OK_SQL("?1", "s.user_id") + " ORDER BY s.id LIMIT ?3";
+
+const IMAGE_BODY = /^\[img:[0-9a-f-]{36}\]$/i;
+
+// What a private message may show on the lock screen, per the member's pick.
+export function dmPayload(preview: unknown, senderName: string, body: string, tag: string): PushPayload {
+  const base = { type: "dm" as const, url: "/", tag };
+  if (preview === "sender") return { ...base, actor: senderName };
+  if (preview === "text") {
+    if (IMAGE_BODY.test(body.trim())) return { ...base, actor: senderName, picture: true };
+    return { ...base, actor: senderName, text: maskedExcerpt(body, DM_PREVIEW_CHARS) };
+  }
+  return base; // 'none' and anything unexpected: no sender, no text.
+}
+
+export interface DmPushEvent {
+  readonly senderId: number;
+  readonly senderUsername: unknown;
+  readonly threadId?: number | null;
+  readonly groupId?: number | null;
+  readonly body: string;
+}
+
+// After a private message (1:1 thread or group) was stored.
+export function scheduleDmPush(env: Env, request: Request | null, event: DmPushEvent): Promise<void> {
+  const keys = pushKeys(env);
+  const threadId = event.threadId ?? null;
+  const groupId = event.groupId ?? null;
+  if (!keys || (threadId === null) === (groupId === null)) return Promise.resolve();
+  return detach(request, "dm", async () => {
+    const sql = threadId !== null ? DM_THREAD_PUSH_SQL : DM_GROUP_PUSH_SQL;
+    const rows = (await forumDb(env).prepare(sql)
+      .bind(event.senderId, threadId ?? groupId, MAX_PUSH_SENDS_PER_EVENT).all<Row>()).results || [];
+    if (rows.length === 0) return;
+    const tag = threadId !== null ? "dm-" + threadId : "dmg-" + String(groupId);
+    await deliver(env, keys, rows, (row) => dmPayload(row.preview, String(event.senderUsername ?? ""), event.body, tag),
+      { urgency: "high", topic: tag });
+  });
+}
+
+// ---- routes -----------------------------------------------------------------
+
+const NOT_SET_UP = "phone notifications aren't set up on this forum yet.";
+const BAD_DEVICE = "that push device info doesn't look right.";
+const isoOrNull = (seconds: unknown): string | null =>
+  seconds === null || seconds === undefined ? null : new Date(Number(seconds) * 1000).toISOString();
+
+async function readPushPrefs(env: Env, userId: number) {
+  const row = await forumDb(env).prepare("SELECT reply, mention, dm, dm_preview FROM push_prefs WHERE user_id = ? LIMIT 1")
+    .bind(userId).first<Row>();
+  return {
+    reply: row ? Number(row.reply) === 1 : true,
+    mention: row ? Number(row.mention) === 1 : true,
+    dm: row ? Number(row.dm) === 1 : true,
+    dmPreview: row && DM_PREVIEWS.includes(String(row.dm_preview)) ? String(row.dm_preview) : "none",
+  };
+}
+
+// The member's devices: label and times only (never the endpoint or keys).
+export async function readPushDevices(env: Env, userId: number) {
+  const rows = (await forumDb(env).prepare(
+    "SELECT id, label, created_at, last_success_at FROM " + TABLE + " WHERE user_id = ? ORDER BY id LIMIT ?",
+  ).bind(userId, MAX_PUSH_DEVICES_PER_MEMBER).all<Row>()).results || [];
+  return rows.map((row) => ({
+    id: Number(row.id), label: String(row.label ?? ""),
+    createdAt: isoOrNull(row.created_at), lastSuccessAt: isoOrNull(row.last_success_at),
+  }));
+}
+
+const cleanLabel = (value: unknown): string =>
+  // eslint-disable-next-line no-control-regex -- strip control characters from a device label
+  (typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, "").trim() : "").slice(0, LABEL_MAX);
+
+function readDevice(body: Readonly<Record<string, unknown>>) {
+  const endpoint = body.endpoint;
+  const keys = body.keys && typeof body.keys === "object" ? body.keys as Record<string, unknown> : null;
+  const p256dh = keys?.p256dh;
+  const auth = keys?.auth;
+  if (!isAllowedPushEndpoint(endpoint) || typeof p256dh !== "string" || typeof auth !== "string" ||
+    !/^[A-Za-z0-9_-]{86,88}={0,2}$/.test(p256dh) || !/^[A-Za-z0-9_-]{22,24}={0,2}$/.test(auth)) {
+    throw new HttpError(400, BAD_DEVICE);
+  }
+  return {
+    endpoint: String(endpoint), p256dh: p256dh.replace(/=+$/, ""), auth: auth.replace(/=+$/, ""),
+    label: cleanLabel(body.label),
+  };
+}
+
+function readPrefsBody(body: Readonly<Record<string, unknown>>) {
+  const { reply, mention, dm, dmPreview } = body;
+  if (typeof reply !== "boolean" || typeof mention !== "boolean" || typeof dm !== "boolean" ||
+    typeof dmPreview !== "string" || !DM_PREVIEWS.includes(dmPreview)) {
+    throw new HttpError(400, "send reply, mention and dm as true/false and a dmPreview.");
+  }
+  return { reply, mention, dm, dmPreview };
+}
+
+async function handleAddDevice(request: Request, env: Env, userId: number) {
+  if (!pushKeys(env)) throw new HttpError(503, NOT_SET_UP);
+  const device = readDevice(await readJson(request));
+  const db = forumDb(env);
+  // Upsert on the endpoint (the device follows the account that said yes
+  // last), then keep only this member's newest MAX devices.
+  await db.batch([
+    db.prepare(
+      "INSERT INTO " + TABLE + " (user_id, endpoint, p256dh, auth, label, created_at) VALUES (?, ?, ?, ?, ?, ?) " +
+      "ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth, " +
+      "label = excluded.label, created_at = excluded.created_at, last_success_at = NULL",
+    ).bind(userId, device.endpoint, device.p256dh, device.auth, device.label, nowSeconds()),
+    db.prepare(
+      "DELETE FROM " + TABLE + " WHERE user_id = ? AND id NOT IN (" +
+      "SELECT id FROM " + TABLE + " WHERE user_id = ? ORDER BY id DESC LIMIT " + MAX_PUSH_DEVICES_PER_MEMBER + ")",
+    ).bind(userId, userId),
+  ]);
+  return json({ devices: await readPushDevices(env, userId) }, 201);
+}
+
+async function handleTest(env: Env, userId: number) {
+  const keys = pushKeys(env);
+  if (!keys) throw new HttpError(503, NOT_SET_UP);
+  const rows = (await forumDb(env).prepare(
+    "SELECT id, endpoint, p256dh, auth FROM " + TABLE + " WHERE user_id = ? ORDER BY id LIMIT ?",
+  ).bind(userId, MAX_PUSH_SENDS_PER_EVENT).all<Row>()).results || [];
+  const result = await deliver(env, keys, rows, () => ({ type: "test", url: "/?settings", tag: "test" }));
+  return json({ ...result, devices: await readPushDevices(env, userId) });
+}
+
+async function handleGet(request: Request, env: Env) {
+  const { user } = await requireSignedInRead(request, env);
+  const keys = pushKeys(env);
+  return json({
+    configured: Boolean(keys),
+    publicKey: keys ? keys.publicKey : null,
+    prefs: await readPushPrefs(env, Number(user.id)),
+    devices: await readPushDevices(env, Number(user.id)),
+  });
+}
+
+const WRITE_ROUTES: Readonly<Record<string, string>> = Object.freeze({
+  "/api/me/push/prefs": "PUT",
+  "/api/me/push/subscriptions": "POST",
+  "/api/me/push/unsubscribe": "POST",
+  "/api/me/push/test": "POST",
+});
+
+async function handlePushRoute(request: Request, env: Env, path: string, method: string): Promise<Response | null> {
+  if (path === "/api/me/push") {
+    if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
+    return handleGet(request, env);
+  }
+  const deleteOne = path.match(/^\/api\/me\/push\/subscriptions\/([0-9]{1,15})$/);
+  const expected = deleteOne ? "DELETE" : Object.hasOwn(WRITE_ROUTES, path) ? WRITE_ROUTES[path] : null;
+  if (!expected) return null;
+  if (method !== expected) throw new HttpError(405, "that method isn't supported.");
+  // requireUser = signed in + Origin + CSRF, like every other write.
+  const session = await requireUser(request, env);
+  const userId = Number(session.user.id);
+  await rateLimit(request, env, "write", String(userId));
+  const db = forumDb(env);
+  // Removing your own device always works (banned members too).
+  if (deleteOne) {
+    await db.prepare("DELETE FROM " + TABLE + " WHERE id = ? AND user_id = ?").bind(Number(deleteOne[1]), userId).run();
+    return json({ devices: await readPushDevices(env, userId) });
+  }
+  if (path === "/api/me/push/unsubscribe") {
+    const endpoint = (await readJson(request)).endpoint;
+    if (typeof endpoint !== "string" || endpoint.length > 1024) throw new HttpError(400, BAD_DEVICE);
+    await db.prepare("DELETE FROM " + TABLE + " WHERE endpoint = ? AND user_id = ?").bind(endpoint, userId).run();
+    return json({ devices: await readPushDevices(env, userId) });
+  }
+  await assertNotBanned(env, userId);
+  if (path === "/api/me/push/subscriptions") return handleAddDevice(request, env, userId);
+  if (path === "/api/me/push/test") return handleTest(env, userId);
+  const prefs = readPrefsBody(await readJson(request));
+  await db.prepare(
+    "INSERT INTO push_prefs (user_id, reply, mention, dm, dm_preview, updated_at) VALUES (?, ?, ?, ?, ?, ?) " +
+    "ON CONFLICT(user_id) DO UPDATE SET reply = excluded.reply, mention = excluded.mention, dm = excluded.dm, " +
+    "dm_preview = excluded.dm_preview, updated_at = excluded.updated_at",
+  ).bind(userId, prefs.reply ? 1 : 0, prefs.mention ? 1 : 0, prefs.dm ? 1 : 0, prefs.dmPreview, nowSeconds()).run();
+  return json({ prefs });
+}
+
+export async function handlePushRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
+  if (path !== "/api/me/push" && !path.startsWith("/api/me/push/")) return null;
+  return await handlePushRoute(request, env, path, method);
+}

@@ -152,6 +152,8 @@ export const EXPORT_SECTION_CAPS = Object.freeze({
   policies: 1000,
   boardWatches: 50,
   menuLinks: 10,
+  // Phone notification devices (0133): label and times only.
+  pushDevices: 10,
 });
 
 export const CODE_LINE_NUMBERS_MIN_LINES = 5;

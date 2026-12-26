@@ -155,10 +155,10 @@ export const ACTIVE_BAN_SQL = (column: string): string =>
   " AND b.revoked_at IS NULL AND (b.expires_at IS NULL OR b.expires_at > " +
   "CAST(strftime('%s','now') AS INTEGER)))";
 
-const viewableLevelSql = (alias: string): string =>
+const viewableLevelSql = (alias: string, viewer = "?"): string =>
   alias + ".visibility = 'public' AND NOT " + ACTIVE_BAN_SQL(alias + ".author_id") +
-  " AND NOT EXISTS (SELECT 1 FROM blocks bk WHERE (bk.blocker_id = ? AND bk.blocked_id = " +
-  alias + ".author_id) OR (bk.blocked_id = ? AND bk.blocker_id = " + alias + ".author_id))";
+  " AND NOT EXISTS (SELECT 1 FROM blocks bk WHERE (bk.blocker_id = " + viewer + " AND bk.blocked_id = " +
+  alias + ".author_id) OR (bk.blocked_id = " + viewer + " AND bk.blocker_id = " + alias + ".author_id))";
 
 // Wave 5.10: canViewPost for a GUEST as one bind-free predicate on a posts
 // alias — the row, its parent and the root each public and by an author with
@@ -181,9 +181,16 @@ export function publicChainSql(alias: string): string {
 // skip it (their reads bypass, as canViewPost does).
 export const VIEWABLE_POST_BINDS = 6;
 export function viewablePostSql(idExpr: string): string {
-  return "EXISTS (SELECT 1 FROM posts vp0 WHERE vp0.id = " + idExpr + " AND " + viewableLevelSql("vp0") +
+  return viewablePostForViewerSql(idExpr, "?");
+}
+
+// The same predicate with the viewer as a column (or "?"), for one query over
+// many recipients: push notifications check every recipient's view of the
+// post at send time (api/push.ts). Binds nothing when `viewerExpr` is a column.
+export function viewablePostForViewerSql(idExpr: string, viewerExpr: string): string {
+  return "EXISTS (SELECT 1 FROM posts vp0 WHERE vp0.id = " + idExpr + " AND " + viewableLevelSql("vp0", viewerExpr) +
     " AND (vp0.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts vp1 WHERE vp1.id = vp0.parent_id AND " +
-    viewableLevelSql("vp1") +
+    viewableLevelSql("vp1", viewerExpr) +
     " AND (vp1.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts vp2 WHERE vp2.id = vp1.parent_id AND " +
-    viewableLevelSql("vp2") + ")))))";
+    viewableLevelSql("vp2", viewerExpr) + ")))))";
 }

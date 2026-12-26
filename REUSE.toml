@@ -16,6 +16,7 @@ path = [
   "public/index.html",
   "public/offline.html",
   "public/sw-manifest.json",
+  "public/manifest.webmanifest",
   "public/.assetsignore",
   "public/_headers",
   "public/.well-known/**",

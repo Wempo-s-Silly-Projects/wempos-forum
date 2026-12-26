@@ -30,6 +30,7 @@
     "turso:check": "node scripts/turso.ts check",
     "libsql:keys": "node scripts/libsql-token.ts keys",
     "libsql:token": "node scripts/libsql-token.ts token",
+    "vapid:keys": "node scripts/vapid-keys.ts",
     "db:migrate:remote": "wrangler d1 migrations apply ${D1_DATABASE:-wempo-forum-data} --remote",
     "test": "node scripts/vendor-fetch.ts && node --test",
     "test:watch": "node scripts/vendor-fetch.ts && node --test --watch",
