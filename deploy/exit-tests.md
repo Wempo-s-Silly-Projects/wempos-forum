@@ -64,21 +64,27 @@ port), drill 2 (full deployment recovery), and the fresh-agent run.
 
 **not** a clean-machine drill: the installer and `forumctl` were not run.
 Local data in temp folders only. Node 22.24.0 (the installer pins 26.15.1).
+The results below are from two runs; the second is after rebasing on `d5a0a5a`.
 
-- `node --test tests/selfhost-*.test.ts` (the four files added today: database,
-  migrations, assets, ctl): **20/20 pass**. The first run had 2 failures, both
-  real bugs, now fixed: `raw()` dropped a repeated column name, and a refused
-  backup left its unpacked copy (secrets included) in the data folder.
-- `bash scripts/check.sh`: **FAILS**. Lint passes. 3886 tests: 3877 pass, 4
+First run, on `3667ff5`:
+
+- the four test files added today (database, migrations, assets, ctl): 18 of
+  20 passed. Both failures were real bugs, now fixed: `raw()` dropped a
+  repeated column name, and a refused backup left its unpacked copy (secrets
+  included) in the data folder. Then 20/20.
+- `shellcheck deploy/*.sh`: **failed** (SC2337 in install.sh; SC2034 and
+  SC2012 in forumctl.sh).
+
+Second run, on `d5a0a5a` plus these changes:
+
+- `bash scripts/check.sh`: **FAILS**. Lint passes. 3906 tests: 3897 pass, 4
   fail, 5 skipped. The 4 failures (`fuzz-handlers`, `fuzz-validators`,
   `profile2-css-sandbox`: no default export from `fast-check`; `iconify-icons`:
   `docs/svgkit-icons.md` out of date) fail the same way on
-  `origin/development`. Typecheck had 49 `fast-check` errors, the same count as
-  `origin/development`, plus one in a new test file, fixed after that run.
-- `reuse lint`: compliant (1965/1965 files).
-- `shellcheck deploy/install.sh deploy/forumctl.sh deploy/backup.sh`:
-  **FAILS** (SC2337 in install.sh; SC2034 and SC2012 in forumctl.sh). Not fixed
-  here; the CI ShellCheck job would report them.
+  `origin/development`. Typecheck has 49 errors, all from `fast-check`, the
+  same count as `origin/development`.
+- `reuse lint`: compliant (1970/1970 files).
+- `shellcheck deploy/*.sh`: clean.
 - Found by reading, not by running: `forumctl update` calls the installer
   without `--domain` or `--port`, so it rewrites the web server config without
   them. Open.

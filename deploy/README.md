@@ -23,6 +23,8 @@ version is `sudo bash install.sh`, then `sudo forumctl help`.
 | `host/migrate.ts` | applies `migrations/` and `migrations-search/` by name |
 | `host/assets.ts` | serves `public/` the way Workers Static Assets does |
 | `host/limiter.ts` | the rate limits, from the rules in `wrangler.toml` |
+| `host/guard.ts` | per-address flood limits and body size cap |
+| `host/cache.ts` | the Cache API Workers would supply |
 | `host/config.ts` | reads `forum.env`, `secrets.env` and the environment |
 | `host/ctl.ts` | secrets, backup, verify, restore, counts, migrate |
 | `host/loader-hooks.ts` | lets Node import `.wasm` and `.yaml` like Wrangler does |

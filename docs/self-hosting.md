@@ -108,6 +108,9 @@ edit `/var/lib/wempos-forum/forum.env`, then `sudo forumctl restart`.
 - `ANALYTICS_ENABLED`: the private [visit counts](#11-visit-counts-optional).
   **on** by default here; set `"false"` to count nothing.
 - `SOURCE_URL`: where the footer's **source code** link points.
+- `FLOOD_PER_MINUTE`, `FLOOD_BURST`, `FLOOD_CONCURRENT`: flood limits for one
+  visitor address. the commented lines in `forum.env` show the usual values;
+  0 turns one off.
 
 search already has its own database; turn the **search** module on in the
 desk's **modules** page, then open `/search` and build the index once.
