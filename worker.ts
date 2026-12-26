@@ -37,7 +37,7 @@ import { handleThreadLockRoutes } from "./api/thread-locks.ts";
 import { handlePasskeyRoutes } from "./api/passkeys.ts";
 import { anubisCheck, anubisProxy } from "./api/core/anubis.ts";
 import { withCrawlerBudget } from "./api/core/crawler-budget.ts";
-import { adminHostRouting, adminOrigin, handleAdminHandoff, markAdminHost } from "./api/admin-host.ts";
+import { adminHostRouting, adminOrigin, envForHost, handleAdminHandoff, markAdminHost } from "./api/admin-host.ts";
 import { handleEmojiStylesheet } from "./api/core/emoji-set.ts";
 import { handlePollRoutes } from "./api/polls.ts";
 import { handleBookmarkRoutes } from "./api/bookmarks.ts";
@@ -566,8 +566,9 @@ export default {
 
 };
 
-async function answerRequest(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+async function answerRequest(request: Request, configuredEnv: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
+  const env = envForHost(configuredEnv, url);
   const canonicalOrigin = configuredOrigin(env && env.SITE_ORIGIN);
   if (canonicalOrigin && url.hostname.endsWith(".workers.dev") && url.origin !== canonicalOrigin) {
     return Response.redirect(`${canonicalOrigin}${url.pathname}${url.search}`, 301);

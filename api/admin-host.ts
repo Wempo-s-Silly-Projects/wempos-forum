@@ -88,6 +88,17 @@ function redirect(location: string, extraHeaders: readonly HeaderPair[] = []): R
   return new Response(null, { status: 302, headers });
 }
 
+const LOCAL_HOST = /^(?:localhost|.+\.localhost|127(?:\.\d{1,3}){3}|\[::1\])$/;
+
+// `wrangler dev` runs with the live site's config, so on this machine a desk
+// page used to redirect to the REAL admin panel. A forum opened at a local
+// address keeps the desk to itself unless its admin host is local too.
+export function envForHost(env: Env, url: URL): Env {
+  const admin = configuredOrigin(env && env.ADMIN_ORIGIN);
+  if (!admin || !LOCAL_HOST.test(url.hostname) || LOCAL_HOST.test(new URL(admin).hostname)) return env;
+  return Object.assign({}, env, { ADMIN_ORIGIN: "" });
+}
+
 // adminHostRouting(request, env, url) -> a Response for page requests that
 // belong on the other host, or null. Runs for non-API paths only.
 export function adminHostRouting(request: Request, env: Env, url: URL) {
