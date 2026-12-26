@@ -186,6 +186,11 @@ export const MODULES = Object.freeze([
   parity("post-notices", "posting", "postNotices", { paths: paths("/api/admin/post-notices/") }),
   parity("composer-messages", "posting", "composerMessages", { paths: paths("/api/composer-messages") }),
   parity("top-menu", "basic", "topMenu"),
+  // "Bring your community in": the page, the one-command version and the timer.
+  // Old links and accounts of an import that already ran keep working.
+  module("community-import", "basic", "admin.section.import", "admin.lede.import", MODULE_OFF, {
+    client: true, optIn: true, paths: paths("/api/admin/import/"),
+  }),
   module("emoji-picker", "posting", "modules.label.emojiPicker", "modules.desc.emojiPicker", MODULE_ON, { client: true }),
 ]);
 

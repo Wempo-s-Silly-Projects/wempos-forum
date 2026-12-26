@@ -50,13 +50,18 @@ before(async () => {
   // Admin tools open only for an owner with two-factor sign-in.
   ({ secret } = await owner.expectStatus(200, "POST", "/api/me/totp/setup", { currentPassword: PASSWORD }));
   await owner.expectStatus(200, "POST", "/api/me/totp/confirm", { code: await codeAt(0) });
+  // The whole import ships switched off.
+  await owner.expectStatus(404, "GET", "/api/admin/import/status");
+  await switchImport(true);
 });
 after(async () => {
+  await switchImport(false);
   // The next file signs in as the owner too, without a code.
   await owner.expectStatus(200, "POST", "/api/me/totp/disable", { currentPassword: PASSWORD, code: await codeAt(TOTP_STEP) });
   await closeBrowser();
 });
 
+const switchImport = (enabled) => owner.expectStatus(200, "PUT", "/api/admin/modules", { id: "community-import", enabled });
 const panel = () => owner.page.locator(".community-import");
 
 async function openImportPage() {

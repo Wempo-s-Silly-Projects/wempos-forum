@@ -25,11 +25,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fakeDiscord, loadFixture } from "./fixtures/import-discord/fake-discord.js";
+import { moduleById } from "../api/core/modules.js";
 import { runImportTick } from "../api/import/tick.js";
 import { openBotToken } from "../api/import/bot-token.js";
 import { replaceTokens } from "../api/import/links.js";
 import { parseOptOut } from "../api/import/routes.js";
-import { call, makeEnv, seedUser, session } from "./helpers/import.js";
+import { call, makeEnv, row, seedUser, session, switchImport } from "./helpers/import.js";
 
 const NOW = Date.UTC(2026, 11, 26, 12, 0, 0);
 const DAY = 86_400_000;
@@ -308,4 +309,27 @@ test("link tokens: in a [label](token) link only the address changes; unknown on
 test("opt-out list: ids and names, one per line", () => {
   assert.deepEqual(parseOptOut("123456789012345678\n@Carol\n\n  bob  "), { ids: ["123456789012345678"], names: ["carol", "bob"] });
   assert.deepEqual(parseOptOut(undefined), { ids: [], names: [] });
+});
+
+test("one switch keeps the page, the command and the timer off", async () => {
+  const env = makeEnv();
+  const owner = await session(env, seedUser(env, { username: "owner", role: "admin" }));
+  const start = { source: "mybb", communityName: "Old place", command: true, consent: { ownerOfForum: true, membersTold: true } };
+  const { key } = await (await call(env, "/api/admin/import/upload/start", { method: "POST", headers: owner, body: start })).json();
+  assert.ok(key);
+  row(env, "UPDATE import_jobs SET status = 'importing'");
+  switchImport(env, false);
+  for (const [method, path, headers] of [["GET", "status", owner], ["POST", "go", owner], ["POST", "discord/start", owner], ["POST", "nodebb/start", owner],
+    ["POST", "upload/start", owner], ["POST", "upload/attach", { "X-Import-Key": key }], ["PUT", "upload/chunk?seq=0&kind=records", { "X-Import-Key": key }]]) {
+    assert.equal((await call(env, `/api/admin/import/${path}`, { method, headers, ...(method === "GET" ? {} : { body: {} }) })).status, 404, path);
+  }
+  assert.equal((await runImportTick(env, NOW)).note, "off");
+  assert.equal(row(env, "SELECT status FROM import_jobs").status, "importing", "it waits where it was");
+  switchImport(env, true);
+  assert.equal((await call(env, "/api/admin/import/status", { headers: owner })).status, 200);
+  assert.equal((await runImportTick(env, NOW)).ran, true);
+});
+
+test("the import ships switched off", () => {
+  assert.equal(moduleById("community-import").default, "off");
 });

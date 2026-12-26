@@ -65,7 +65,7 @@ export const SECTIONS = Object.freeze([
   page("site-health", () => import("./health.js"), "siteHealth"),
   page("staff-log", () => import("./staff-log.js"), "staffLog", OWNER),
   page("experiments", () => import("./experiments.js"), "experiments", OWNER),
-  page("import", () => import("./import.js"), "communityImport", { ...OWNER, label: "admin.section.import", lede: "admin.lede.import" }),
+  page("import", () => import("./import.js"), "communityImport", { ...OWNER, module: "community-import", label: "admin.section.import", lede: "admin.lede.import" }),
   page("settings", () => import("./settings.js"), "settings", { ...OWNER, label: "admin.section.siteSettings", lede: "admin.lede.siteSettings" }),
 ]);
 

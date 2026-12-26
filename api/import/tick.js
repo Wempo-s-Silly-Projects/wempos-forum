@@ -26,6 +26,7 @@
 // today's rows are spent, the job waits for the next UTC day.
 import { updateSearchIndex } from "../search-index.js";
 import { db } from "../core/db.js";
+import { isModuleOn } from "../core/modules.js";
 import { configuredOrigin } from "../core/site.js";
 import { openBotToken } from "./bot-token.js";
 import { ROWS, chargeBudget, loadBudget, searchIndexOn, worthStarting } from "./budget.js";
@@ -108,6 +109,8 @@ export async function runImportTick(env, nowMs = Date.now(), deps = {}) {
   const now = Math.floor(nowMs / 1000);
   const found = await runnableJob(database);
   if (!found) return { ran: false };
+  // Switched off part way: the job waits where it is.
+  if (!(await isModuleOn(env, "community-import"))) return { ran: false, jobId: found.id, note: "off" };
   if (!(await takeLease(database, found.id, now))) return { ran: false, jobId: found.id, note: "busy" };
   const job = await countKilledTick(database, found);
   const tick = {

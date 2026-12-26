@@ -43,7 +43,14 @@ export function makeEnv(extra = {}) {
   forgetOwnerConfig();
   const env = testEnv({ PASSWORD_PEPPER: "p".repeat(40), CAPTCHA: "off", ASSETS, ...extra });
   env.FORUM_DB.migrate();
+  switchImport(env, true);
   return env;
+}
+
+/** The owner's switch for the whole import. It ships off. */
+export function switchImport(env, isOn) {
+  row(env, "INSERT INTO instance_modules (id, enabled, updated_at) VALUES ('community-import', ?, ?) ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled", isOn ? 1 : 0, now());
+  forgetOwnerConfig();
 }
 
 export function seedUser(env, { username, role = "member" }) {
