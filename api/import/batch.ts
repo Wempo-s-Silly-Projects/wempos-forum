@@ -22,11 +22,12 @@
 // phases (members, places, posts, missing items). A phase builds one
 // "unit" per item (all statements for that item), and addUnit puts units
 // into one D1 batch until it's full or today's budget would run out.
-import { forumDb, type ForumDb, type ForumDbEnv, type ForumResult, type ForumStatement } from "../core/forum-db.ts";
+import { forumDb, type ForumDb, type ForumResult, type ForumStatement } from "../core/forum-db.ts";
+import type { ImageScanEnv } from "../core/image-scan.ts";
 import type { MissingItem } from "./bundle.ts";
 import { canSpend, loadBudget, rowsWritten, saveBudget, sizeAfter, spend, type ImportBudget } from "./budget.ts";
 
-export type ImportEnv = ForumDbEnv & { readonly SEARCH_DB?: ForumDb | undefined };
+export type ImportEnv = ImageScanEnv & { readonly SEARCH_DB?: ForumDb | undefined };
 /** Fetches an image's bytes, or null when the source won't give them. */
 export type FetchImage = (url: string) => Promise<Uint8Array | null>;
 

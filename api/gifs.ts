@@ -32,6 +32,7 @@ import { isAdminOrOwner } from "./core/roles.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, isMultipartRequest, json, rateLimit, readLimitedBody } from "./core/http.ts";
 import { isNciiBlockedHash, isRemovedUpload, REMOVED_IMAGE_MESSAGE } from "./core/removed-images.ts";
+import { assertUploadScanned } from "./core/image-scan.ts";
 import { wroteRow } from "./core/write-result.ts";
 import {
   blobToUint8Array, createAvatarVersion, imageDimensionsStatement, imageResponse, inspectImageUpload, sniffImageMime,
@@ -142,6 +143,7 @@ export async function handleGifUploadRoute(request: Request, env: Env, path: str
     throw new HttpError(400, "couldn't read that image. try saving it again and re-uploading?");
   }
   if (await isRemovedUpload(db, inspected)) throw new HttpError(400, REMOVED_IMAGE_MESSAGE);
+  await assertUploadScanned(env, inspected, { source: "gif", uploaderId: Number(session.user.id) });
   bytes = inspected.bytes;
   const hash = bytesToHex(await crypto.subtle.digest("SHA-256", bytes));
   const existing = await db.prepare(

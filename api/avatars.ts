@@ -30,6 +30,7 @@ import { isAdminOrOwner } from "./core/roles.ts";
 import { nowSeconds, sha256Hex } from "./core/crypto.ts";
 import { HttpError, isMultipartRequest, json, rateLimit, readJson, readLimitedBody, requireMutationApplied } from "./core/http.ts";
 import { isNciiBlockedHash, isRemovedUpload, REMOVED_IMAGE_MESSAGE } from "./core/removed-images.ts";
+import { assertUploadScanned } from "./core/image-scan.ts";
 import { wroteRow } from "./core/write-result.ts";
 import {
   blobToUint8Array, cachedImageResponse, createAvatarVersion, imageResponse, inspectImageUpload, sniffImageMime,
@@ -138,6 +139,7 @@ async function handleAvatarUploadRoute(request: Request, env: Env, url: URL, pat
       throw new HttpError(400, "couldn't read that image. try saving it again and re-uploading?");
     }
     if (await isRemovedUpload(db, inspected)) throw new HttpError(400, REMOVED_IMAGE_MESSAGE);
+    await assertUploadScanned(env, inspected, { source: "avatar", uploaderId: Number(session.user.id) });
     const clean = inspected.bytes;
     const updatedAt = nowSeconds();
     const avatarVersion = createAvatarVersion();

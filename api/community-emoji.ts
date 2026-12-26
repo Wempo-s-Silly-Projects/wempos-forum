@@ -36,6 +36,7 @@ import {
   blobToUint8Array, cachedImageResponse, createAvatarVersion, imageResponse, inspectImageUpload,
 } from "./core/images.ts";
 import { isNciiBlockedHash, isRemovedUpload, REMOVED_IMAGE_MESSAGE } from "./core/removed-images.ts";
+import { assertUploadScanned } from "./core/image-scan.ts";
 import { shortcodeSrc } from "../src/client/twemoji-flags.ts";
 import { wroteRow } from "./core/write-result.ts";
 
@@ -185,6 +186,7 @@ async function upload(request: Request, env: Env) {
   }
   const db = forumDb(env);
   if (await isRemovedUpload(db, inspected)) throw new HttpError(400, REMOVED_IMAGE_MESSAGE);
+  await assertUploadScanned(env, inspected, { source: "emoji", uploaderId: Number(session.user.id) });
   const autoApprove = isAdminOrOwner(session.user.role);
   if (!autoApprove) {
     const pending = await db.prepare(
