@@ -95,6 +95,11 @@ test("every source's old path shapes parse to a topic or post id", () => {
     ["discourse", "/p/99/4", "post:99"],
     ["phpbb", "/some-old-title-t12-s30.html", "topic:12"],
     ["xenforo", "/brews/my-slug.12/", "topic:12"],
+    ["xenforo", "/posts/99/permalink", "post:99"],
+    ["flarum", "/blog/12-slug", "topic:12"],
+    ["discourse", "/n/slug/12/3", "topic:12"],
+    ["mybb", "/Thread-some-title?pid=99", "post:99"],
+    ["mybb", "/topic/board/some_title/?pid=99", "post:99"],
     ["xenforo", "/brews/12/", "topic:12"],
     ["xenforo", "/brews/my-slug.12/post-99", "post:99"],
   ];

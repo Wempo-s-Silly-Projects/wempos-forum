@@ -120,6 +120,10 @@ export class PhpbbGuest implements GuestRules {
   private readonly optionIds = new Map<string, string>();
   private readonly roles = new Map<string, Map<string, number>>();
   private readonly byForum = new Map<string, AclEntry[]>();
+  /** kasimi/bbcodepermissions: code -> the right to see it in a post. */
+  private readonly codeRights = new Map<string, string>();
+  private codeRightsOff = false;
+  private readonly closedCodesOf = new Map<string, ReadonlySet<string>>();
 
   add(suffix: string, row: Row): void {
     if (suffix === 'user_group') {
@@ -129,6 +133,10 @@ export class PhpbbGuest implements GuestRules {
     } else if (suffix === 'acl_roles_data') {
       const role = this.roles.get(str(row.role_id)) ?? new Map<string, number>();
       this.roles.set(str(row.role_id), role.set(str(row.auth_option_id), num(row.auth_setting)));
+    } else if (suffix === 'bbcode_permissions') {
+      if (str(row.permission_mode) === 'post_view') this.codeRights.set(str(row.bbcode_tag).toUpperCase(), `f_bbcode_permission_${str(row.permission_id)}_post_view`);
+    } else if (suffix === 'ext') {
+      if (str(row.ext_name) === 'kasimi/bbcodepermissions') this.codeRightsOff = !on(row.ext_active);
     } else if (suffix === 'acl_groups' || (suffix === 'acl_users' && str(row.user_id) === ANONYMOUS)) {
       const forumId = str(row.forum_id);
       const entry: AclEntry = {
@@ -145,7 +153,21 @@ export class PhpbbGuest implements GuestRules {
    *  boards above it (phpBB 3.2 viewtopic.php 399-412), so a topic under a
    *  closed parent was open to anyone with the link, search engines too. */
   canRead(forumId: string): boolean {
-    const optionId = this.optionIds.get('f_read');
+    return this.allowed(forumId, 'f_read');
+  }
+
+  /** Codes the bbcodepermissions add-on cuts out of a visitor's posts here
+   *  (its helper/text_helper.php, process_xml). */
+  closedCodes(forumId: string): ReadonlySet<string> {
+    const known = this.closedCodesOf.get(forumId);
+    if (known) return known;
+    const closed = new Set(this.codeRightsOff ? [] : [...this.codeRights].filter(([, right]) => !this.allowed(forumId, right)).map(([tag]) => tag));
+    this.closedCodesOf.set(forumId, closed);
+    return closed;
+  }
+
+  private allowed(forumId: string, option: string): boolean {
+    const optionId = this.optionIds.get(option);
     if (optionId === undefined) return false;
     const settings = (this.byForum.get(forumId) ?? [])
       .filter((e) => e.who === '' || this.groups.has(e.who))
@@ -249,21 +271,29 @@ export class XenforoGuest implements GuestRules {
 
 const FLARUM_GUESTS = '2';
 export const FLARUM_PERMISSION_TABLES = ['group_permission'] as const;
-// viewForum was called viewDiscussions before Flarum 1.3.
+// Flarum 1.0 renamed viewDiscussions to viewForum (its migration
+// 2021_05_10_000000_rename_permissions.php); a version asks for one only.
 const FLARUM_VIEW = ['viewForum', 'viewDiscussions'] as const;
 
 export class FlarumGuest {
   private readonly granted = new Set<string>();
+  private view: readonly string[] = FLARUM_VIEW;
+
+  /** settings.version, such as "0.1.0-beta.13" or "1.7.1". */
+  setVersion(version: string): void {
+    const major = /^v?(\d+)\./.exec(version.trim())?.[1];
+    if (major !== undefined) this.view = [major === '0' ? 'viewDiscussions' : 'viewForum'];
+  }
 
   add(row: Row): void {
     if (str(row.group_id) === FLARUM_GUESTS) this.granted.add(str(row.permission));
   }
 
   get canReadUntagged(): boolean {
-    return FLARUM_VIEW.some((p) => this.granted.has(p));
+    return this.view.some((p) => this.granted.has(p));
   }
 
   canReadTag(tagId: string, restricted: boolean): boolean {
-    return restricted ? FLARUM_VIEW.some((p) => this.granted.has(`tag${tagId}.${p}`)) : this.canReadUntagged;
+    return restricted ? this.view.some((p) => this.granted.has(`tag${tagId}.${p}`)) : this.canReadUntagged;
   }
 }

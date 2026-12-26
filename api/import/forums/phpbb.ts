@@ -56,7 +56,7 @@ const USER_IGNORE = 2;
 const FORUM_POSTS = 1;
 const VISIBLE = 1;
 const GLOBAL_PLACE = '0';
-const PASS1 = [...PHPBB_PERMISSION_TABLES, 'attachments', 'privmsgs', 'bbcodes', 'forums', 'topics', 'users'] as const;
+const PASS1 = [...PHPBB_PERMISSION_TABLES, 'attachments', 'privmsgs', 'bbcode_permissions', 'bbcodes', 'ext', 'forums', 'topics', 'users'] as const;
 const CORE = ['posts', 'topics', 'users'] as const;
 const NEWS_NAME = /announce|news|updates/i;
 
@@ -73,8 +73,8 @@ interface Collected {
 }
 
 /** Converts one phpBB post_text (3.0 [b:uid] or 3.1+ s9e XML). */
-export function convertPhpbbText(text: string, bbcodeUid: string, codes: CustomCodes = new CustomCodes()): RenderResult {
-  const { tree, count, files } = withoutHidden(isS9e(text) ? parseS9e(text) : parseBbcode(text, { uid: bbcodeUid, codes }), codes);
+export function convertPhpbbText(text: string, bbcodeUid: string, codes: CustomCodes = new CustomCodes(), cut?: ReadonlySet<string>): RenderResult {
+  const { tree, count, files } = withoutHidden(isS9e(text) ? parseS9e(text) : parseBbcode(text, { uid: bbcodeUid, codes }), codes, cut);
   return { ...renderTree(tree), hiddenParts: count, hiddenFiles: files };
 }
 
@@ -267,7 +267,7 @@ function convertPost(row: Row, topic: Topic, ctx: PostCtx): ImportPost[] {
     ctx.out.missing({ kind: 'post', reason: 'unsupported', sourceId: id, place: place.name, detail: topic.hidden ? TOPIC_HIDDEN_DETAIL : HIDDEN_DETAIL });
     return isFirst ? ctx.orderer.firstGone(topic.id, topic.title, extras) : [];
   }
-  const rendered = convertPhpbbText(str(row.post_text), str(row.bbcode_uid), ctx.data.codes);
+  const rendered = convertPhpbbText(str(row.post_text), str(row.bbcode_uid), ctx.data.codes, ctx.data.guest.closedCodes(placeId));
   const { images, missing } = attachmentParts(ctx.data.attachments.get(id) ?? [], id, place.name, rendered.hiddenFiles);
   const extra = [...missing, ...markupMissing(rendered, id, place.name)];
   if (rendered.text === '' && images.length === 0 && !isFirst) {

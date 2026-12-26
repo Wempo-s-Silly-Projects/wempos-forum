@@ -352,9 +352,88 @@ function withoutDefinitions(s        , ctx     )         {
   });
 }
 
+const HIDE_OPEN = /^\[hide(?:[=\s][^\]\n]*)?\]/i;
+const HIDE_CLOSE = '[/hide]';
+
+/** discourse-hide's boxes out. Only a [hide] that starts its line is one:
+ *  the text ends on the same line, or at a line that is just [/hide]. When
+ *  the forum itself cut more boxes than are found here, everything from the
+ *  first tag to the last goes. */
+function withoutHideBoxes(s        , expected        , ctx     )         {
+  const lines = s.split('\n');
+  const bare = lines.map((line) => line.replace(LINE_MARKS, '').trim());
+  const nextClose = new Array        (lines.length).fill(-1);
+  const waiting           = [];
+  bare.forEach((line, i) => {
+    if (line.toLowerCase() === HIDE_CLOSE) {
+      const open = waiting.pop();
+      if (open !== undefined) nextClose[open] = i;
+    } else if (HIDE_OPEN.exec(line)?.[0].length === line.length && line !== '') waiting.push(i);
+  });
+  const out           = [];
+  let found = 0;
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = bare[i] ?? '';
+    const close = nextClose[i] ?? -1;
+    const oneLine = HIDE_OPEN.test(line) && line.toLowerCase().endsWith(HIDE_CLOSE);
+    if (close < 0 && !oneLine) {
+      out.push(lines[i] ?? '');
+      continue;
+    }
+    found += 1;
+    out.push('');
+    if (close >= 0) i = close;
+  }
+  const left = out.join('\n');
+  ctx.hidden += found;
+  if (found >= expected) return left;
+  const from = left.search(/\[hide[=\s\]]/i);
+  const to = left.toLowerCase().lastIndexOf(HIDE_CLOSE);
+  if (from < 0) return left;
+  ctx.hidden += 1;
+  return left.slice(0, from) + (to < from ? '' : left.slice(to + HIDE_CLOSE.length));
+}
+
+// [^name]: text. Shown at the end of the post, but only when something in
+// the post points at it.
+const FOOTNOTE = /^ {0,3}\[\^([^\]\s]+)\]:/;
+
+function withoutUnusedFootnotes(s        , ctx     )         {
+  if (!s.includes('[^')) return s;
+  const used = new Set        ();
+  const lines = s.split('\n');
+  for (const line of lines) {
+    const own = FOOTNOTE.exec(line)?.[0].length ?? 0;
+    for (const m of line.slice(own).matchAll(/\[\^([^\]\s]{1,200})\]/g)) used.add(m[1] ?? '');
+  }
+  const out           = [];
+  let cutting = false;
+  let blank = false;
+  for (const line of lines) {
+    const name = FOOTNOTE.exec(line)?.[1];
+    if (name !== undefined) {
+      cutting = !used.has(name);
+      if (cutting) ctx.hidden += 1;
+    } else if (cutting && blank && !/^(?: {4}|\t|\s*$)/.test(line)) {
+      // After an empty line only an indented one still belongs to the note.
+      cutting = false;
+    }
+    blank = line.trim() === '';
+    if (!cutting) out.push(line);
+  }
+  return out.join('\n');
+}
+
+                                       
+                                                                          
+                            
+                                                                 
+                      
+ 
+
 /** Converts one Discourse post `raw`. `html`: the post is one piece of raw
  *  HTML (cook_method 2: blog and feed topics), with no markdown in it. */
-export function convertDiscourseRaw(raw        , html = false)                  {
+export function convertDiscourseRaw(raw        , html = false, options                       = {})                  {
   const ctx      = { uploads: [], remoteImages: [], polls: 0, code: [], hidden: 0 };
   let s = raw.replace(/\r\n?/g, '\n').replaceAll(CODE_MARK, '');
   if (html) {
@@ -365,6 +444,8 @@ export function convertDiscourseRaw(raw        , html = false)                  
     s = splitFences(s, ctx);
     s = protectInlineCode(s, ctx);
     s = withoutComments(s, ctx).replace(SCRIPT, () => { ctx.hidden += 1; return ''; });
+    if (typeof options.hideBoxes === 'number') s = withoutHideBoxes(s, options.hideBoxes, ctx);
+    if (options.footnotes !== false) s = withoutUnusedFootnotes(s, ctx);
     s = withoutDefinitions(s, ctx);
     s = blocks(s, ctx);
     s = images(s, ctx, false);

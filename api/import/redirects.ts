@@ -83,7 +83,7 @@ const phpbb: Parser = (path, query) => {
 };
 
 // XenForo: /threads/slug.12/ (/page-3, /post-99, /latest, /unread),
-// /threads/12/, /posts/99/, /goto/post?id=99.
+// /threads/12/, /posts/99/ (1.x: /posts/99/permalink), /goto/post?id=99.
 // Without friendly URLs: /index.php?threads/slug.12/.
 const XF_TAIL = "(?:/page-\\d+|/post-" + ID + "|/latest|/unread)?";
 const XF_ROUTES = "(?!(?:account|albums|attachments|categories|conversations|direct-messages|find-new|forums|goto|help|link-forums|login|logout|" +
@@ -92,7 +92,7 @@ const xenforo: Parser = (path, query) => {
   if (match(path, "/goto/post")) return post(queryId(query, "id") ?? undefined);
   const thread = match(path, "/threads/(?:[^/]*\\.)?" + ID + XF_TAIL);
   if (thread) return thread[2] ? post(thread[2]) : topic(thread[1]);
-  return post(match(path, "/posts/" + ID)?.[1]);
+  return post(match(path, "/posts/" + ID + "(?:/permalink)?")?.[1]);
 };
 
 // A route filter can rename "threads" to anything ("/brews/slug.12/"), so any
@@ -109,9 +109,6 @@ const xenforoRenamed: Parser = (path) => {
 // /thread-12-lastpost.html, /printthread.php?tid=12, and the text archive's
 // /archive/index.php/thread-12.html (-2 = a later page).
 const mybb: Parser = (path, query) => {
-  // The Google SEO plugin: /Thread-some-title is a topic's other name
-  // (pathAliases), and ?pid=99 on it names the post.
-  if (/^\/Thread-[^/]+$/.test(path)) return post(queryId(query, "pid") ?? undefined);
   if (path === "/printthread.php") return topic(queryId(query, "tid") ?? undefined);
   if (path === "/showthread.php") {
     const pid = queryId(query, "pid");
@@ -119,22 +116,26 @@ const mybb: Parser = (path, query) => {
   }
   const thread = new RegExp("^/thread-" + ID + "(?:-page-\\d+|-post-" + ID + "|-lastpost|-newpost|-\\d+)?\\.html$").exec(path);
   if (thread) return thread[2] ? post(thread[2]) : topic(thread[1]);
-  return post(new RegExp("^/post-" + ID + "\\.html$").exec(path)?.[1]);
+  const alone = new RegExp("^/post-" + ID + "\\.html$").exec(path);
+  if (alone) return post(alone[1]);
+  // The Google SEO plugin: /Thread-some-title, or any shape the owner set, is
+  // a topic's other name (pathAliases), and ?pid=99 on it names the post.
+  return path.endsWith(".php") ? null : post(queryId(query, "pid") ?? undefined);
 };
 
-// Flarum: /d/12-slug, /d/12, /d/12-slug/3 (post number 3: the topic), /d/12-slug/reply.
-const flarum: Parser = (path) => topic(match(path, "/d/" + ID + "(?:-[^/]*)?(?:/(?:\\d+|reply))?")?.[1]);
+// Flarum: /d/12-slug (/blog/12-slug with the blog add-on), /d/12, /d/12-slug/3 (post number 3: the topic), /d/12-slug/reply.
+const flarum: Parser = (path) => topic(match(path, "/(?:d|blog)/" + ID + "(?:-[^/]*)?(?:/(?:\\d+|reply))?")?.[1]);
 
 // Discourse: /t/slug/12, /t/12, /t/slug/12/3 (post number 3: the topic; the
 // import keeps post ids, not numbers), /p/99 (a post; /p/99/7 = shared by
 // member 7). Discourse never makes a slug of digits alone, so /t/12/3 is
-// topic 12. /last, /print, /summary, .rss and .json hang off any of them.
+// topic 12. /n/ is the nested view of the same topic. /last, /print, /summary, .rss and .json hang off any of them.
 const discourse: Parser = (path) => {
   // Named by another system's id: one of the topic's other names.
   if (path.startsWith("/t/external_id/")) return null;
   const share = match(path, "/p/" + ID + "(?:/\\d+)?");
   if (share) return post(share[1]);
-  return topic(match(path, "/t/(?:[^/]*[^/\\d][^/]*/)?" + ID + "(?:/(?:\\d+|last|print|summary|unread))?(?:\\.(?:rss|json))?")?.[1]);
+  return topic(match(path, "/[tn]/(?:[^/]*[^/\\d][^/]*/)?" + ID + "(?:/(?:\\d+|last|print|summary|unread))?(?:\\.(?:rss|json))?")?.[1]);
 };
 
 // NodeBB: /topic/12/slug (/5 = post index: the topic), /topic/12, /post/99.
@@ -201,6 +202,8 @@ function pathAliases(pathname: string, search: string): OldPathHit[] {
   try { decoded = decodeURIComponent(pathname); } catch { return []; }
   return withoutPrefixes(decoded).map((path) => path.slice(1).replace(/\/$/, ""))
     .flatMap((path) => (search ? [path + search, path] : [path]))
+    // Google SEO can put its addresses in lower case; old links may not be.
+    .flatMap((path) => [...new Set([path, path.toLowerCase()])])
     .filter((path) => path !== "" && path.length <= MAX_ALIAS_PATH)
     .flatMap((path) => ALIAS_SOURCES.map((source) => ({ source, kind: "topic" as const, id: "path:" + path })));
 }

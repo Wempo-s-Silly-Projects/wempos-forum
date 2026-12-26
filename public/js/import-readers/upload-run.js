@@ -32,11 +32,11 @@
 // reload) never doubles anything.
                                                                           
                                               
+import { sqlTextOpener } from './archive.js';
 import { BACKUP_FILE_PREFIX, readDiscourse } from './discourse.js';
 import { readFlarum } from './flarum.js';
 import { readMybb } from './mybb.js';
 import { readPhpbb } from './phpbb.js';
-import { bytesToText } from './sql-dump.js';
 import { gunzipIfNeeded, readTar } from './tar.js';
 import {
   encodeImageFrame, gzipBytes, imageSeq, MAX_UPLOAD_PIECE_BYTES, RECORDS_PIECE_TEXT_BYTES, recordLines, STAGE_IMAGE_PREFIX,
@@ -139,8 +139,7 @@ const SQL_READERS = { phpbb: readPhpbb, xenforo: readXenforo, mybb: readMybb, fl
 function readerFor(source              , reopen                                 , oldSiteUrl                    )                             {
   if (source === 'discourse') return readDiscourse(reopen);
   const options = oldSiteUrl ? { oldSiteUrl } : {};
-  const text = () => bytesToText(reopen());
-  return SQL_READERS[source](text, options);
+  return SQL_READERS[source](sqlTextOpener(reopen), options);
 }
 
 /** Numbers each Discourse backup picture the first time a post uses it. */

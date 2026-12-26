@@ -117,3 +117,19 @@ test('bytesToText: plain and gzip, in odd-sized chunks, multi-byte safe', async 
     assert.deepEqual(got, EXPECTED);
   }
 });
+
+test('values written as a function call', async () => {
+  const one = async (value: string): Promise<unknown> => (await all([`INSERT INTO t (a) VALUES (${value});`], new Set(['t'])))[0]?.row.a;
+  assert.equal(await one("UNHEX('436166C3A9')"), 'Caf\u00e9');
+  assert.equal(await one("FROM_BASE64('Q2Fmw6k=')"), 'Caf\u00e9');
+  assert.equal(await one("CONVERT('x' USING utf8mb4)"), 'x');
+  assert.equal(await one("CAST('5' AS SIGNED)"), '5');
+  assert.equal(await one('NOW()'), null);
+  assert.equal(await one('UNHEX(NULL)'), null);
+  await assert.rejects(one("AES_DECRYPT('x', 'y')"), /AES_DECRYPT\(\), which can't be read here/);
+});
+
+test('names in "ansi" quotes, and what follows the rows', async () => {
+  const got = await all([`CREATE TABLE "t" (\n  "a" int,\n  "b" text\n);\nINSERT INTO "t" ("a", "b") VALUES (1,'x'),(2,'y') ON DUPLICATE KEY UPDATE "b" = VALUES("b");\nINSERT INTO "t" VALUES (3,'z');`], new Set(['t']));
+  assert.deepEqual(got.map((r) => [r.row.a, r.row.b]), [[1, 'x'], [2, 'y'], [3, 'z']]);
+});

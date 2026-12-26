@@ -32,11 +32,11 @@
 // reload) never doubles anything.
 import type { ImportMember, ImportPost, MissingItem } from '../bundle.ts';
 import type { ForumBatch } from './common.ts';
+import { sqlTextOpener } from './archive.ts';
 import { BACKUP_FILE_PREFIX, readDiscourse } from './discourse.ts';
 import { readFlarum } from './flarum.ts';
 import { readMybb } from './mybb.ts';
 import { readPhpbb } from './phpbb.ts';
-import { bytesToText } from './sql-dump.ts';
 import { gunzipIfNeeded, readTar } from './tar.ts';
 import {
   encodeImageFrame, gzipBytes, imageSeq, MAX_UPLOAD_PIECE_BYTES, RECORDS_PIECE_TEXT_BYTES, recordLines, STAGE_IMAGE_PREFIX,
@@ -139,8 +139,7 @@ const SQL_READERS = { phpbb: readPhpbb, xenforo: readXenforo, mybb: readMybb, fl
 function readerFor(source: UploadSource, reopen: () => AsyncIterable<Uint8Array>, oldSiteUrl: string | undefined): AsyncGenerator<ForumBatch> {
   if (source === 'discourse') return readDiscourse(reopen);
   const options = oldSiteUrl ? { oldSiteUrl } : {};
-  const text = () => bytesToText(reopen());
-  return SQL_READERS[source](text, options);
+  return SQL_READERS[source](sqlTextOpener(reopen), options);
 }
 
 /** Numbers each Discourse backup picture the first time a post uses it. */

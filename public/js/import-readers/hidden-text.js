@@ -27,11 +27,13 @@
 // text that wouldn't show there is hidden. Codes from add-ons are not in a
 // table, so the ones known for hiding are named here.
 import { showsToken } from './html-text.js';
-import {                            textOf } from './markup.js';
+import { decodeEntities,                            textOf } from './markup.js';
 import { num,           str } from './common.js';
 
 /** Hide/log-in add-ons for phpBB, XenForo, MyBB and Flarum. */
 const HIDING_NAME = /^(?:hide|hidden|showto|login|loggedin|membersonly|registeredonly)|2see$|hide$/;
+/** The names add-ons use; [oldhide] only sounds like one. */
+const ADDON_NAME = /^(?:hide|hidden|showto|login|loggedin|membersonly|registeredonly)|2see$/;
 const HIDING = new Set(['REPLY', 'REPLYTHANKS', 'LIKE', 'LIKES', 'THANKS', 'POSTS', 'DAYS', 'CLUB', 'USERS', 'USERIDS', 'USERGROUP', 'USERGROUPS', 'GUEST', 'GUESTS', 'REG', 'REGISTERED', 'MEMBER', 'MEMBERS']);
 const TOKEN = '\u0002';
 
@@ -49,7 +51,7 @@ const tagName = (name        )         => name.replace(/=.*$/s, '').trim().toUpp
 /** A box you click open is a spoiler: a visitor could read it. */
                                             
 const RANK                        = { text: 0, spoiler: 1, nothing: 2 };
-const CLICKABLE = /\son(?:click|toggle|focus|mouse\w+)\s*=|<(?:button|label)\b/i;
+const CLICKABLE = /\son(?:click|toggle|focus|mouse\w+)\s*=|<(?:button|label)\b|\sdata-(?:show|hide|toggle|bs-toggle)\s*=|\sclass\s*=\s*["'][^"']*(?:spoil|btn|button|toggle|collaps|accordion)/i;
 const HIDERS = /\s(?:style|class|hidden)(?:\s*=\s*(?:"[^"]*"|'[^']*'))?(?=[\s/>])/gi;
 
 function howShown(html        , token        )        {
@@ -62,6 +64,10 @@ const worst = (all                  )        => all.reduce       ((a, b) => (RAN
 export class CustomCodes {
   /** Code -> what a visitor saw of its text. */
                    codes = new Map               ();
+  /** Codes known to hide nothing: switched off, or read by their own rule. */
+                   plain = new Set        ();
+  /** MyBB's MGW Hide add-on: its tags, exactly as typed. */
+                   boxes           = [];
   /** Hiding MyBB codes that aren't a plain [tag]text[/tag]. */
            patterns           = [];
 
@@ -78,6 +84,7 @@ export class CustomCodes {
   hides(tag        )          {
     const own = this.codes.get(tag);
     if (own === 'nothing') return true;
+    if (this.plain.has(tag)) return false;
     const plain = tag.replace(/[^A-Z0-9]/g, '').toLowerCase();
     if (HIDING_NAME.test(plain)) return true;
     // The forum's own [club] box, defined to show its text, is no add-on.
@@ -88,26 +95,60 @@ export class CustomCodes {
     return this.codes.get(tag) === 'spoiler';
   }
 
+  /** A code that is switched off shows as typed. One with an add-on's name
+   *  may be off because the add-on took over, so that one still hides. */
+          switchedOff(name        )       {
+    const tag = tagName(name);
+    if (tag !== '' && !ADDON_NAME.test(tag.replace(/[^A-Z0-9]/g, '').toLowerCase())) this.plain.add(tag);
+  }
+
+  /** The caller knows these tags show their text. */
+  showAlways(tags                   )       {
+    for (const tag of tags) this.plain.add(tagName(tag));
+  }
+
+  /** A row of mgw_hide_tags. The add-on cuts [tag]...[/tag] before anything
+   *  else is read, code blocks too, and nothing but that exact form. */
+  addMgwHide(row     )       {
+    const tag = str(row.tag_name);
+    if (tag === '') return;
+    this.plain.add(tagName(tag));
+    if (num(row.is_active) === 1) this.boxes.push(tag.toLowerCase());
+  }
+
+  /** The add-on's own switch: off means its tags show as typed. */
+  mgwHideOff()       {
+    this.boxes.length = 0;
+  }
+
+  /** The text without what MGW Hide cuts, in the add-on's order. */
+  withoutBoxes(text        )                                     {
+    return [...this.boxes].sort().reduce                                    ((so, tag) => {
+      const next = cutBoxes(so.text, tag);
+      return { text: next.text, hidden: [...so.hidden, ...next.hidden] };
+    }, { text, hidden: [] });
+  }
+
   addPhpbb(row     )       {
-    const html = str(row.bbcode_tpl);
+    const html = forVisitor(str(row.bbcode_tpl));
     const match = str(row.bbcode_match);
     const inside = match.slice(match.indexOf(']') + 1).match(/\{[A-Z_]+\d*\}/g) ?? [];
-    // A template that asks who is looking may show a visitor less.
+    // A question we can't answer may show a visitor less.
     const asks = /<xsl:(?:if|when)\b[^<>]*\$|<!--\s*(?:ELSE)?IF\b/i.test(html);
     this.set(str(row.bbcode_tag), asks ? 'nothing' : worst(inside.map((token) => howShown(html, token))));
   }
 
   addXenforo(row     )       {
-    if (row.active !== undefined && row.active !== null && num(row.active) === 0) return;
+    if (row.active !== undefined && row.active !== null && num(row.active) === 0) return this.switchedOff(str(row.bb_code_id));
     const html = str(row.replace_html).replaceAll(/\{text\}/gi, TOKEN);
     // A code run by PHP can't be looked into.
     this.set(str(row.bb_code_id), str(row.bb_code_mode) === 'callback' ? 'nothing' : howShown(html, TOKEN));
   }
 
   addMybb(row     )       {
-    if (num(row.active) === 0) return;
     const regex = str(row.regex);
     const name = PLAIN_MYCODE.exec(regex)?.[1];
+    if (num(row.active) === 0) return name === undefined ? undefined : this.switchedOff(name);
     const shows = mycodeShows(regex, str(row.replacement));
     if (name !== undefined) this.set(name, shows);
     else if (shows === 'nothing') this.patterns.push(mycodePattern(regex, str(row.title)));
@@ -121,6 +162,92 @@ export class CustomCodes {
     return { text: out, hidden };
   }
 }
+
+/** phpBB's template questions, as a visitor's page answers them (s9e
+ *  renderer.php): not signed in, not a bot. null: anything else. */
+function visitorAnswer(test        )                 {
+  const words = decodeEntities(test).match(/\$\w+|not(?=\s*\()|and\b|or\b|[()]|[^\s()$]+/g) ?? [];
+  let i = 0;
+  const one = ()                 => {
+    const word = words[i++];
+    if (word === 'not') {
+      const inner = one();
+      return inner === null ? null : !inner;
+    }
+    if (word === '(') {
+      const inner = any();
+      return words[i++] === ')' ? inner : null;
+    }
+    return word === '$S_USER_LOGGED_IN' || word === '$S_IS_BOT' ? false : null;
+  };
+  const joined = (next                      , by        , wins         )                 => {
+    const parts = [next()];
+    while (words[i] === by) {
+      i += 1;
+      parts.push(next());
+    }
+    // One unknown part makes the whole answer unknown.
+    return parts.includes(null) ? null : parts.includes(wins) ? wins : !wins;
+  };
+  const all = ()                 => joined(one, 'and', false);
+  const any = ()                 => joined(all, 'or', true);
+  const answer = words.length > MAX_TEST_WORDS ? null : any();
+  return i === words.length ? answer : null;
+}
+
+const MAX_TEST_WORDS = 40;
+const MAX_QUESTIONS = 50;
+const INNER = '((?:(?!<xsl:(?:if|choose)\\b)[\\s\\S])*?)';
+const XSL_QUESTION = new RegExp(`<xsl:if\\s+test="([^"]*)"\\s*>${INNER}</xsl:if>|<xsl:choose\\s*>${INNER}</xsl:choose>`);
+const BRANCH = '((?:(?!<xsl:(?:when|otherwise)\\b)[\\s\\S])*?)';
+const XSL_ANSWER = new RegExp(`<xsl:when\\s+test="([^"]*)"\\s*>${BRANCH}</xsl:when>|<xsl:otherwise\\s*>${BRANCH}</xsl:otherwise>`, 'g');
+
+/** The template with the questions we can answer worked out, inside first. */
+function forVisitor(html        )         {
+  let out = html;
+  for (let n = 0; n < MAX_QUESTIONS; n += 1) {
+    const m = XSL_QUESTION.exec(out);
+    if (!m) return out;
+    let shown = '';
+    if (m[1] !== undefined) {
+      const answer = visitorAnswer(m[1]);
+      if (answer === null) return out;
+      shown = answer ? m[2] ?? '' : '';
+    } else {
+      for (const branch of (m[3] ?? '').matchAll(XSL_ANSWER)) {
+        const answer = branch[1] === undefined ? true : visitorAnswer(branch[1]);
+        if (answer === null) return out;
+        if (!answer) continue;
+        shown = branch[2] ?? branch[3] ?? '';
+        break;
+      }
+    }
+    out = out.slice(0, m.index) + shown + out.slice(m.index + m[0].length);
+  }
+  return out;
+}
+
+/** Every [tag]...[/tag], shortest first; a scan, so a wall of open tags
+ *  costs no more than its length. */
+function cutBoxes(text        , tag        )                                     {
+  const open = `[${tag}]`;
+  const close = `[/${tag}]`;
+  const plain = asciiLower(text);
+  const hidden           = [];
+  let out = '';
+  let at = 0;
+  for (;;) {
+    const from = plain.indexOf(open, at);
+    const end = from < 0 ? -1 : plain.indexOf(close, from + open.length);
+    if (end < 0) return { text: out + text.slice(at), hidden };
+    out += text.slice(at, from);
+    at = end + close.length;
+    hidden.push(text.slice(from, at));
+  }
+}
+
+/** Lower case that never changes the length ("İ" would). */
+const asciiLower = (s        )         => s.replace(/[A-Z]+/g, (m) => m.toLowerCase());
 
 /** \[name(=...)\]...\[/name\] and nothing around it. */
 const PLAIN_MYCODE = /^\\\[([A-Za-z0-9_-]+)(?:[=\s(\\](?:(?!\\?\]).)*)?\\?\](?:(?!\\\[).)*\\\[\\?\/\1\\?\]$/is;
@@ -163,7 +290,7 @@ function mycodePattern(regex        , title        )         {
 
 const FILE_TAGS = new Set(['ATTACH', 'ATTACHMENT', 'IMG', 'UPL_IMAGE_PREVIEW', 'UPL_IMAGE', 'UPL_FILE']);
 
-function noteFiles(el          , files             )       {
+export function noteFiles(el          , files             )       {
   // A plain link to a file: only its address names it.
   if (el.tag === 'URL') for (const name of [el.attrs.url, el.value]) if (name) files.add(name);
   if (FILE_TAGS.has(el.tag)) {
@@ -177,13 +304,16 @@ function noteFiles(el          , files             )       {
   for (const child of el.children) if (typeof child !== 'string') noteFiles(child, files);
 }
 
-/** The tree without the parts a visitor never saw. */
-export function withoutHidden(nodes                  , codes             )              {
+const NONE                      = new Set();
+
+/** The tree without the parts a visitor never saw. `cut`: codes this board
+ *  keeps from visitors. */
+export function withoutHidden(nodes                  , codes             , cut                      = NONE)              {
   const files = new Set        ();
   let count = 0;
   const walk = (list                  )          => list.flatMap((node)          => {
     if (typeof node === 'string') return [node];
-    if (!codes.hides(node.tag)) return [{ ...node, tag: codes.isSpoiler(node.tag) ? 'SPOILER' : node.tag, children: walk(node.children) }];
+    if (!codes.hides(node.tag) && !cut.has(node.tag)) return [{ ...node, tag: codes.isSpoiler(node.tag) ? 'SPOILER' : node.tag, children: walk(node.children) }];
     count += 1;
     noteFiles(node, files);
     return [];

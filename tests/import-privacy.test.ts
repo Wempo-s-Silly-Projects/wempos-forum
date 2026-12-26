@@ -229,6 +229,29 @@ test('Flarum: a site closed to guests keeps only tags opened to them', async () 
   assert.deepEqual(await openBoards(readFlarum, tables, ['1', '5', '7']), ['5']);
 });
 
+test('Flarum: the version says which permission counts', async () => {
+  const ids = ['1', '5'];
+  const at = (version: string, permission: string): Tables => ({
+    ...flarum(TAGS, [[1, 11], [5, 14]], [[2, 'viewForum'], [2, 'viewDiscussions'], [2, `tag14.${permission}`]], ids),
+    settings: { cols: 'key value', rows: [['version', version]] },
+  });
+  for (const [version, permission, open] of [
+    ['0.1.0-beta.13', 'viewForum', ['1']], ['0.1.0-beta.13', 'viewDiscussions', ids], ['1.7.1', 'viewForum', ids], ['v1.0.0', 'viewDiscussions', ['1']],
+  ] as const) assert.deepEqual(await openBoards(readFlarum, at(version, permission), ids), open, `${version} ${permission}`);
+});
+
+test('Flarum: a blog article nobody approved stays behind', async () => {
+  const tables = (enabled: string | null): Tables => ({
+    ...flarum(TAGS, [[1, 11], [5, 11]], [[2, 'viewForum']], ['1', '5']),
+    blog_meta: { cols: 'id discussion_id is_pending_review', rows: [[1, 1, 0], [2, 5, 1]] },
+    ...(enabled === null ? {} : { settings: { cols: 'key value', rows: [['extensions_enabled', enabled]] } }),
+  });
+  const came = async (enabled: string | null): Promise<string[]> => (await read(readFlarum, tables(enabled))).posts.map((p) => p.sourceId);
+  assert.deepEqual(await came('["v17development-blog"]'), ['1']);
+  assert.deepEqual(await came(null), ['1']);
+  assert.deepEqual(await came('["flarum-tags"]'), ['1', '5']);
+});
+
 // ------------------------------------------------------------------ all
 
 const OPEN: [string, Reader, Tables, string][] = [
@@ -288,4 +311,31 @@ test('MyBB: Google SEO names survive a topic whose first post is gone', async ()
   threads.rows = [['1', '1', 'title', 99, 1, '', 0]];
   const r = await read(readMybb, tables);
   assert.deepEqual(r.posts.map((p) => p.sourceTopicAliases), [['path:Thread-A-name']]);
+});
+
+test('MyBB: Google SEO addresses follow the shape the owner set', async () => {
+  const shaped = async (settings: Cell[][]): Promise<string[] | undefined> => (await read(readMybb, mybb([{ id: '1' }], [], [1, 1], {
+    mybb_google_seo: { cols: 'rowid idtype id url active', rows: [[1, 4, 1, 'Boletes/First_find$&', 1]] },
+    mybb_settings: { cols: 'name value', rows: settings },
+  }))).posts[0]?.sourceTopicAliases;
+  assert.deepEqual(await shaped([['google_seo_url_threads', 'topic/{url}/']]), ['path:topic/Boletes/First_find$&']);
+  assert.deepEqual(await shaped([['google_seo_url_threads', 'topic/{url}/'], ['google_seo_url_lowercase', '1']]), ['path:topic/boletes/first_find$&']);
+  assert.deepEqual(await shaped([['google_seo_url_threads', 'broken']]), ['path:Thread-Boletes/First_find$&']);
+});
+
+test('phpBB: a code this board closes to visitors is cut there only', async () => {
+  // Board 1 lets visitors see [note], board 2 doesn't.
+  const base = phpbb([['1', '0'], ['2', '0']], [[1, 1, 0, 17, 0], [1, 2, 0, 17, 0], [1, 1, 900, 0, 1]]);
+  const posts = base.phpbb_posts;
+  const options = base.phpbb_acl_options;
+  assert.ok(posts && options);
+  const textAt = posts.cols.split(' ').indexOf('post_text');
+  posts.rows = posts.rows.map((row) => row.map((v, i) => (i === textAt ? '<r>a <NOTE><s>[note]</s>members<e>[/note]</e></NOTE></r>' : v)));
+  options.rows.push(options.cols.split(' ').map((c) => (c === 'auth_option_id' ? 900 : c === 'auth_option' ? 'f_bbcode_permission_3_post_view' : 0)));
+  const rights = { cols: 'permission_id bbcode_tag permission_mode', rows: [[3, 'note', 'post_view']] as Cell[][] };
+  const seen = async (active: number): Promise<boolean[]> => (await read(readPhpbb, {
+    ...base, phpbb_bbcode_permissions: rights, phpbb_ext: { cols: 'ext_name ext_active', rows: [['kasimi/bbcodepermissions', active]] },
+  })).posts.map((p) => p.body.includes('members'));
+  assert.deepEqual(await seen(1), [true, false]);
+  assert.deepEqual(await seen(0), [true, true]);
 });

@@ -53,7 +53,7 @@ import { convertDiscourseRaw, type DiscourseRender, type UploadRef } from './dis
 import { type CopyFilter, type CopyRow, copyRows } from './pg-copy.ts';
 import { ClosedBoards, needPermissionTables } from './privacy.ts';
 import { bytesToText } from './sql-dump.ts';
-import { gunzipIfNeeded, looksLikeTar, prepend, readTar } from './tar.ts';
+import { gunzipIfNeeded, looksLikeTar, peek, prepend, readTar } from './tar.ts';
 
 export interface DiscourseReaderOptions {
   /** Posts per batch. Default 500. */
@@ -93,6 +93,7 @@ const PASS1: CopyFilter = new Map([
   ['reviewables', new Set(['id', 'type', 'status'])],
   ['queued_posts', new Set(['id', 'state'])],
   ['site_settings', new Set(['name', 'value'])],
+  ['post_custom_fields', new Set(['post_id', 'name', 'value'])],
 ]);
 const PASS2: CopyFilter = new Map([
   ['posts', new Set([
@@ -123,12 +124,17 @@ interface Collected {
   waiting: string[];
   /** The whole site was for members only. */
   loginRequired: boolean;
+  /** discourse-hide: post id -> how many [hide] boxes it cut out. */
+  hideBoxes: Map<string, number>;
+  /** Is that add-on on this forum at all? */
+  hidesBoxes: boolean;
+  footnotes: boolean;
 }
 
 function emptyCollected(): Collected {
   return {
     users: new Map(), categories: new Map(), topics: new Map(), uploadsBySha1: new Map(), uploadsByPath: new Map(),
-    postIds: new Map(), files: null, filesBySha1: new Map(), permalinks: [], waiting: [], loginRequired: false,
+    postIds: new Map(), files: null, filesBySha1: new Map(), permalinks: [], waiting: [], loginRequired: false, hideBoxes: new Map(), hidesBoxes: false, footnotes: true,
   };
 }
 
@@ -187,22 +193,7 @@ async function* tarDump(entries: AsyncGenerator<{ name: string; body: AsyncItera
  *  `onFile`, the rest of the tar is walked so every file name is seen. */
 async function* dumpText(bytes: AsyncIterable<Uint8Array>, onFile: ((name: string) => void) | null, onTar: () => void): AsyncGenerator<string> {
   const it = gunzipIfNeeded(bytes)[Symbol.asyncIterator]();
-  const head: Uint8Array[] = [];
-  let got = 0;
-  while (got < TAR_HEADER) {
-    const next = await it.next();
-    if (next.done) break;
-    head.push(next.value);
-    got += next.value.length;
-  }
-  const first = new Uint8Array(Math.min(got, TAR_HEADER));
-  let at = 0;
-  for (const h of head) {
-    if (at >= first.length) break;
-    const part = h.subarray(0, first.length - at);
-    first.set(part, at);
-    at += part.length;
-  }
+  const { head, first } = await peek(it, TAR_HEADER);
   const all = prepend(head, it);
   if (looksLikeTar(first)) {
     onTar();
@@ -260,6 +251,22 @@ function collect(c: Collected, table: string, row: CopyRow): void {
     if (s(row.state) === QUEUE_NEW) c.waiting.push(`queued:${s(row.id)}`);
   } else if (table === 'site_settings') {
     if (row.name === 'login_required') c.loginRequired = bool(row.value);
+    if (row.name === 'discourse_hide_enabled') c.hidesBoxes = bool(row.value) || c.hidesBoxes;
+    if (row.name === 'enable_markdown_footnotes') c.footnotes = bool(row.value);
+  } else if (table === 'post_custom_fields') {
+    if (row.name !== 'hide_blocks') return;
+    c.hidesBoxes = true;
+    c.hideBoxes.set(s(row.post_id), boxCount(s(row.value)));
+  }
+}
+
+/** hide_blocks is a JSON list of the cut texts; a broken one is one box. */
+function boxCount(json: string): number {
+  try {
+    const list: unknown = JSON.parse(json);
+    return Array.isArray(list) ? list.length : 1;
+  } catch {
+    return 1;
   }
 }
 
@@ -467,7 +474,9 @@ function convertPost(row: CopyRow, topic: Topic, ctx: PostCtx): ImportPost[] {
     return isFirst ? ctx.orderer.firstGone(topic.id, topic.title, extras) : [];
   }
   const place = ctx.places.use(topic.categoryId, ctx.out);
-  const rendered = convertDiscourseRaw(s(row.raw), n(row.cook_method) === COOK_RAW_HTML);
+  const rendered = convertDiscourseRaw(s(row.raw), n(row.cook_method) === COOK_RAW_HTML, {
+    hideBoxes: ctx.data.hidesBoxes ? ctx.data.hideBoxes.get(id) ?? 0 : null, footnotes: ctx.data.footnotes,
+  });
   const { images, missing } = uploadParts(rendered.uploads, ctx.data, id, place.name);
   const extra = [...missing, ...renderMissing(rendered, id, place.name)];
   if (rendered.text === '' && images.length === 0 && !isFirst) {

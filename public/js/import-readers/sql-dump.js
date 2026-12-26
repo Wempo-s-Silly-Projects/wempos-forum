@@ -33,7 +33,8 @@
 //   INSERT / REPLACE [IGNORE] INTO t [(cols)] VALUES (...),(...)
 //   'strings' and "strings" with \' \" \\ \n \r \t \0 \Z \b escapes and ''
 //   doubling, NULL, numbers, 0x.. and X'..' hex, b'..' bits, _binary / _utf8mb4
-//   introducers, `backtick` and db.table names
+//   introducers, UNHEX('..') and a few more calls, `backtick`, "ansi" and
+//   db.table names; what follows the rows (ON DUPLICATE KEY ...) is ignored
 //   -- and # line comments, /* */ and /*!40101 ... */ comments (skipped:
 //   dumps only put SET and ALTER statements in those)
 // Statements may be cut anywhere by the chunking.
@@ -205,18 +206,20 @@ class Lexer {
     return { text: this.src.slice(start, this.pos), touchesEnd: this.pos >= this.src.length };
   }
 
-  /** A `quoted` or bare identifier; null if unfinished or absent. */
+  /** A `quoted`, "quoted" (--compatible=ansi) or bare identifier; null if
+   *  unfinished or absent. */
   ident()                                               {
     this.space();
-    if (this.src[this.pos] === '`') {
+    const q = this.src[this.pos];
+    if (q === '`' || q === '"') {
       let name = '';
       let at = this.pos + 1;
       for (;;) {
-        const close = this.src.indexOf('`', at);
+        const close = this.src.indexOf(q, at);
         if (close === -1) return null;
         name += this.src.slice(at, close);
-        if (this.src[close + 1] === '`') {
-          name += '`';
+        if (this.src[close + 1] === q) {
+          name += q;
           at = close + 2;
         } else {
           this.pos = close + 1;
@@ -284,6 +287,10 @@ function hexToText(hex        )         {
   return hexDecoder.decode(bytes);
 }
 
+function base64ToText(text        )         {
+  return hexDecoder.decode(Uint8Array.from(atob(text.replace(/\s+/g, '')), (c) => c.charCodeAt(0)));
+}
+
 function numberValue(text        )           {
   const n = Number(text);
   if (Number.isNaN(n)) return text;
@@ -325,8 +332,28 @@ function readValue(lx       )           {
   if (upper === 'FALSE') return 0;
   // _binary 'x', _utf8mb4'x': a character set introducer before a string.
   if (w.startsWith('_') && /['"xX0]/.test(lx.peek())) return readValue(lx);
+  if (lx.eat('(')) return callValue(lx, upper);
   return w;
 }
+
+/** Adminer and HeidiSQL write some bytes and dates as a function call. The
+ *  first argument is the value; what else is inside is skipped. */
+function callValue(lx       , name        )           {
+  const first = lx.peek() === ')' ? null : readValue(lx);
+  while (lx.peek() !== ')' && lx.peek() !== '') {
+    if (lx.eat(',')) readValue(lx);
+    else if (lx.word().text === '') lx.expect(')');
+  }
+  lx.expect(')');
+  if (name === 'UNHEX') return first === null ? null : hexToText(String(first).replace(/[^0-9a-fA-F]/g, ''));
+  if (name === 'FROM_BASE64') return first === null ? null : base64ToText(String(first));
+  if (VALUE_CALLS.has(name)) return first;
+  throw new Error(`This backup writes values with ${name}(), which can't be read here. Export again with mysqldump or phpMyAdmin.`);
+}
+
+/** Calls whose first argument is the value itself, or that say nothing a
+ *  forum post needs (the time of the restore, an address). */
+const VALUE_CALLS = new Set(['CONVERT', 'CAST', 'BINARY', 'DATE', 'TIMESTAMP', 'INET6_ATON', 'INET_ATON', 'NOW', 'CURRENT_TIMESTAMP', 'UNIX_TIMESTAMP', 'UUID']);
 
 // ---------------------------------------------------------------- statements
 
@@ -376,7 +403,7 @@ function parseCreate(sql        )                                              {
   if (!name || !lx.eat('(')) return null;
   const columns           = [];
   for (;;) {
-    const quoted = lx.peek() === '`';
+    const quoted = lx.peek() === '`' || lx.peek() === '"';
     const id = lx.ident();
     if (id && (quoted || !KEY_WORDS.has(id.name.toUpperCase()))) columns.push(id.name);
     if (!skipDefinition(lx)) break;

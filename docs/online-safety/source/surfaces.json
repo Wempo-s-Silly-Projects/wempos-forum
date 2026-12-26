@@ -402,6 +402,10 @@
     "surfaces": [],
     "content": "Shapes of Discord's data. No text."
   },
+  "api/import/forums/archive.ts": {
+    "surfaces": [],
+    "content": "Finds the SQL file inside a zipped or packed backup."
+  },
   "api/import/forums/bbcode.ts": {
     "surfaces": [
       "posts"

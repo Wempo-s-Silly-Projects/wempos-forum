@@ -193,7 +193,7 @@ export function createUploadSetup(document          , options                   
   section.append(el(document, "h3", t("import.upload.title")), el(document, "p", t("import.upload.help"), "muted"));
   const file = el(document, "input");
   file.type = "file";
-  file.accept = ".sql,.gz,.tgz,.tar";
+  file.accept = ".sql,.gz,.tgz,.tar,.zip";
   const name = el(document, "input");
   name.maxLength = 200;
   name.value = options.communityName ?? "";

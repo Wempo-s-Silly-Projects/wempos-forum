@@ -53,11 +53,12 @@ import {
 import { rows } from './sql-dump.js';
 
 export const MYBB_DEFAULT_PREFIX = 'mybb_';
-const PASS1 = [...MYBB_PERMISSION_TABLES, 'privatemessages', 'attachments', 'mycode', 'forums', 'threads', 'polls', 'users', 'google_seo']         ;
+const PASS1 = [...MYBB_PERMISSION_TABLES, 'privatemessages', 'attachments', 'mycode', 'forums', 'threads', 'polls', 'users', 'google_seo', 'mgw_hide_tags', 'settings']         ;
 const CORE = ['posts', 'threads', 'users']         ;
 const VISIBLE = 1;
 /** mybb_google_seo.idtype for a thread. */
 const SEO_THREAD = 4;
+const SEO_SCHEME = 'Thread-{url}';
 const NEWS_NAME = /announce|news|updates/i;
 const BCRYPT = /^\$2[abxy]\$/;
 const VIDEO = /\[video=([a-z0-9_]+)\]((?:(?!\[video=)[\s\S])*?)\[\/video\]/gi;
@@ -75,6 +76,12 @@ const VIDEO = /\[video=([a-z0-9_]+)\]((?:(?!\[video=)[\s\S])*?)\[\/video\]/gi;
                                                                         
                                   
                      
+                                                       
+                      
+                                                             
+                    
+                                                                          
+                        
                    
                           
  
@@ -105,6 +112,8 @@ function quotedPid(nodes                  )                     {
 
 const CODE_TAG = /\[(\/?)(code|php)\]/gi;
 const RAW_TAGS                      = new Set(['CODE', 'PHP']);
+/** MyBB lets no page through with these; it prints them (class_parser.php). */
+const PRINTED_TAGS = /<(\/?(?:base|meta|script|style)[^<>]*)>/gi;
 const CODE_KEEP = '\u0003';
 const ATTACHMENT_ID = /\[attachment=(\d+)\]/gi;
 
@@ -144,12 +153,13 @@ function withoutCode(input        )                                             
  *  plain link, listed as an embed. */
 export function convertMybbText(text        , options                  = {})           {
   const codes = options.codes ?? new CustomCodes();
-  const code = withoutCode(text.replace(/\r\n?/g, '\n'));
+  const boxes = codes.withoutBoxes(text.replace(/\r\n?/g, '\n'));
+  const code = withoutCode(boxes.text);
   // A board with HTML switched on: what a browser showed of it, as markup.
-  const page = options.html ? visibleHtml(code.text) : { text: code.text, hidden: [] };
+  const page = options.html ? visibleHtml(code.text.replace(PRINTED_TAGS, '&lt;$1&gt;')) : { text: code.text, hidden: [] };
   const shown = codes.withoutPatterns(options.html ? htmlToMarkup(page.text) : page.text);
   const { tree, count, files } = withoutHidden(parseBbcode(code.back(shown.text), { codes, raw: RAW_TAGS }), codes);
-  const cut = [...page.hidden, ...shown.hidden];
+  const cut = [...boxes.hidden, ...page.hidden, ...shown.hidden];
   for (const part of cut) for (const m of part.matchAll(ATTACHMENT_ID)) files.add(m[1] ?? '');
   const videos           = [];
   const withLinks = (s        )         => s.replace(VIDEO, (_m, site        , url        ) => {
@@ -170,7 +180,7 @@ function emptyCollected()            {
   const forums = new Map               ();
   return {
     users: new Map(), forums, threads: new Map(), attachments: new Map(), hiddenAttachments: new Map(), polls: [], seoNames: new Map(), codes: new CustomCodes(),
-    guest: new MybbGuest((id) => forums.get(id)?.parentId), privateMessages: 0,
+    guest: new MybbGuest((id) => forums.get(id)?.parentId), privateMessages: 0, mgwHideOff: false, seoScheme: SEO_SCHEME, seoLowercase: false,
   };
 }
 
@@ -227,6 +237,12 @@ function collect(c           , suffix        , row     , base                   
     if (num(row.idtype) === SEO_THREAD && str(row.url) !== '') c.seoNames.set(id, [...(c.seoNames.get(id) ?? []), str(row.url)]);
   } else if (suffix === 'mycode') {
     c.codes.addMybb(row);
+  } else if (suffix === 'mgw_hide_tags') {
+    c.codes.addMgwHide(row);
+  } else if (suffix === 'settings') {
+    if (str(row.name) === 'mgw_hide_enabled') c.mgwHideOff = num(row.value) !== 1;
+    if (str(row.name) === 'google_seo_url_lowercase') c.seoLowercase = num(row.value) === 1;
+    if (str(row.name) === 'google_seo_url_threads' && str(row.value).includes('{url}')) c.seoScheme = str(row.value);
   } else if (suffix === 'privatemessages') {
     c.privateMessages += 1;
   } else {
@@ -252,7 +268,9 @@ async function firstPass(reopen                             , options           
   }
   const prefix = pickPrefix(tables, CORE, MYBB_DEFAULT_PREFIX, 'MyBB', options.prefix);
   needPermissionTables(tables, prefix, [...MYBB_PERMISSION_TABLES, 'forums'], 'MyBB');
-  return { prefix, data: buckets.get(prefix) ?? emptyCollected() };
+  const data = buckets.get(prefix) ?? emptyCollected();
+  if (data.mgwHideOff) data.codes.mgwHideOff();
+  return { prefix, data };
 }
 
 class Places {
@@ -312,9 +330,10 @@ class Places {
   }
 }
 
-function threadStartExtras(t        , seoNames                    = [])                      {
+function threadStartExtras(t        , data           )                      {
+  const seoPaths = (data.seoNames.get(t.id) ?? []).map((name) => data.seoScheme.replaceAll('{url}', () => (data.seoLowercase ? name.toLowerCase() : name)).replace(/^\/+|\/+$/g, ''));
   return {
-    ...(seoNames.length > 0 ? { sourceTopicAliases: seoNames.map((name) => `path:Thread-${name}`) } : {}),
+    ...(seoPaths.length > 0 ? { sourceTopicAliases: seoPaths.map((path) => `path:${path}`) } : {}),
     ...(t.pinned ? { pinned: true } : {}),
     oldPaths: [`/showthread.php?tid=${t.id}`, `/thread-${t.id}.html`],
   };
@@ -370,7 +389,7 @@ export async function* readMybb(reopen                             , options    
   }
   emit(orderer.finish((threadId) => {
     const t = data.threads.get(threadId);
-    return { title: t?.title ?? '', extras: t ? threadStartExtras(t, data.seoNames.get(t.id)) : {} };
+    return { title: t?.title ?? '', extras: t ? threadStartExtras(t, data) : {} };
   }));
   const last = out.take(true);
   if (last) yield last;
@@ -397,7 +416,7 @@ function convertPost(row     , thread        , ctx         )               {
     return [];
   }
   const place = ctx.places.use(thread.forumId, ctx.out);
-  const extras = threadStartExtras(thread, ctx.data.seoNames.get(thread.id));
+  const extras = threadStartExtras(thread, ctx.data);
   const postHidden = row.visible !== undefined && row.visible !== null && num(row.visible) !== VISIBLE;
   if (thread.hidden || postHidden) {
     ctx.out.missing({ kind: 'post', reason: 'unsupported', sourceId: id, place: place.name, detail: thread.hidden ? TOPIC_HIDDEN_DETAIL : HIDDEN_DETAIL });

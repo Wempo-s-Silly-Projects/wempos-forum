@@ -35,7 +35,7 @@
 // Older 1.x posts wrote mentions as @username#12; the attributes win, the
 // text is only a fallback.
 import { isS9e, parseS9e } from './bbcode.js';
-import { CustomCodes, withoutHidden } from './hidden-text.js';
+import { CustomCodes, noteFiles, withoutHidden } from './hidden-text.js';
 import {                            renderTree,                    textOf } from './markup.js';
 
                                                   
@@ -48,12 +48,64 @@ import {                            renderTree,                    textOf } from
                         
                                                                        
                                      
+                                                                     
+                        
+                                       
+                    
  
+
+                               
+                                                                  
+                                     
+                
+                  
+                                                                
+                         
+                                                     
+                            
+ 
+
+const OPEN               = { links: 'shown', code: false, images: false, letters: null, boxesInFirstOnly: false };
+const LOGIN_ADDON = /login2?see|login-to-see|hide/;
+/** login2seeplus's own default when the setting was never saved. */
+const DEFAULT_LETTERS = 100;
+
+/** The extensions that are switched on, or null when the backup doesn't say. */
+export function enabledExtensions(settings                             )                  {
+  try {
+    const list          = JSON.parse(settings.get('extensions_enabled') ?? 'null');
+    return Array.isArray(list) ? list.map(String) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** login2seeplus (its src/HideContentInPosts.php) hides links, code and
+ *  pictures by setting; irony/login2see hides [login] in opening posts. */
+export function flarumHiding(settings                             )               {
+  const login = (enabledExtensions(settings) ?? []).filter((name) => LOGIN_ADDON.test(name));
+  const plus = login.find((name) => name.endsWith('-login2seeplus'));
+  const boxesInFirstOnly = login.length === 1 && login[0] === 'irony-login2see';
+  if (plus === undefined) return { ...OPEN, boxesInFirstOnly };
+  const read = (key        )                     => settings.get(`${plus.replace(/-login2seeplus$/, '')}.login2seeplus.${key}`);
+  const isOn = (key        )          => !['', '0', 'false'].includes(read(key) ?? '');
+  const letters = Math.trunc(Number(read('post') ?? DEFAULT_LETTERS)) || 0;
+  const link = Number(read('link') ?? 0);
+  return {
+    links: link === 1 ? 'all' : link === 2 ? 'address' : 'shown',
+    code: isOn('code') || isOn('php'), images: isOn('image'), letters: letters === -1 ? null : Math.max(0, letters), boxesInFirstOnly,
+  };
+}
 
 /** Flarum keeps no table of codes: only the add-ons' names are known. */
 const CODES = new CustomCodes();
+const CODES_IN_REPLIES = new CustomCodes();
+CODES_IN_REPLIES.showAlways(['LOGIN', 'LOGIN2SEE']);
+const LINK_TAGS = new Set(['URL', 'EMAIL', 'USERMENTION', 'TAGMENTION']);
+const CODE_TAGS = new Set(['CODE', 'C', 'ICODE']);
 const HEADING = /^H([1-6])$/;
 const UPLOAD_IMAGE = new Set(['UPL_IMAGE_PREVIEW', 'UPL_IMAGE']);
+const IMAGE_TAGS = new Set(['IMG', ...UPLOAD_IMAGE]);
 /** Extension tags with dashes (UPL-IMAGE-PREVIEW); parseS9e reads only
  *  [A-Za-z0-9_*] names, so dashes become underscores first. */
 const DASHED_TAG = /<(\/?)([A-Za-z][A-Za-z0-9_]*(?:-[A-Za-z0-9_]+)+)(?=[\s/>])/g;
@@ -98,16 +150,51 @@ function rewrite(el          , w      )        {
   return { ...el, children };
 }
 
+/** A player (s9e's media embed): a tag whose only text is its address. */
+const isPlayer = (el          )          => /^https?:\/\/\S+$/i.test(textOf(el.children).trim()) && el.children.every((c) => typeof c === 'string');
+
+                                                                 
+
+/** The tree as login2seeplus showed it to a visitor. */
+function asVisitor(nodes                  , hiding              , cut     )          {
+  return nodes.flatMap((node)          => {
+    if (typeof node === 'string') {
+      const shown = node.slice(0, cut.left);
+      if (shown.length < node.length) cut.count += 1;
+      cut.left -= shown.length;
+      return shown === '' ? [] : [shown];
+    }
+    const link = LINK_TAGS.has(node.tag);
+    const gone = cut.left <= 0
+      || (hiding.links === 'all' && (link || (!IMAGE_TAGS.has(node.tag) && !CODE_TAGS.has(node.tag) && isPlayer(node))))
+      || (hiding.code && CODE_TAGS.has(node.tag))
+      || (hiding.images && IMAGE_TAGS.has(node.tag));
+    if (gone) {
+      cut.count += 1;
+      noteFiles(node, cut.files);
+      return [];
+    }
+    const children = asVisitor(node.children, hiding, cut);
+    if (hiding.links === 'address' && (node.tag === 'URL' || node.tag === 'EMAIL')) {
+      cut.count += 1;
+      return children;
+    }
+    return [{ ...node, children }];
+  });
+}
+
 /** Converts one Flarum comment's stored content. */
 export function convertFlarumText(content        , options                    = {})             {
   const all          = isS9e(content)
     ? parseS9e(content.replace(DASHED_TAG, (_m, close        , name        ) => `<${close}${name.replaceAll('-', '_')}`))
     : [content];
-  const { tree, count, files } = withoutHidden(all, CODES);
+  const hiding = options.hiding ?? OPEN;
+  const boxes = withoutHidden(all, hiding.boxesInFirstOnly && options.isFirst === false ? CODES_IN_REPLIES : CODES);
+  const cut      = { count: boxes.count, files: boxes.files, left: hiding.letters ?? Infinity };
   const w       = { options };
-  const rewritten = tree.map((n) => (typeof n === 'string' ? n : rewrite(n, w)));
+  const rewritten = asVisitor(boxes.tree, hiding, cut).map((n) => (typeof n === 'string' ? n : rewrite(n, w)));
   const r = renderTree(rewritten);
-  return { ...r, hiddenParts: count, hiddenFiles: files, ...(w.replyToId !== undefined ? { replyToId: w.replyToId } : {}) };
+  return { ...r, hiddenParts: cut.count, hiddenFiles: cut.files, ...(w.replyToId !== undefined ? { replyToId: w.replyToId } : {}) };
 }
 
 /** Flarum DATETIME ("2024-03-01 12:00:00", stored UTC) -> unix seconds. */

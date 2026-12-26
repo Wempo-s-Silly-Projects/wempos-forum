@@ -191,6 +191,7 @@ Every server module, what member content it carries and the paths named in it.
 | [api/import/discord/markup.ts](../../api/import/discord/markup.ts) | Turns Discord formatting into the forum's. | posts | none |
 | [api/import/discord/scan.ts](../../api/import/discord/scan.ts) | Counts what a Discord server holds before an import. | staff | none |
 | [api/import/discord/types.ts](../../api/import/discord/types.ts) | Shapes of Discord's data. No text. | none | none |
+| [api/import/forums/archive.ts](../../api/import/forums/archive.ts) | Finds the SQL file inside a zipped or packed backup. | none | none |
 | [api/import/forums/bbcode.ts](../../api/import/forums/bbcode.ts) | Parses old forum text. | posts | none |
 | [api/import/forums/common.ts](../../api/import/forums/common.ts) | Members and posts read from an old forum's backup. | posts | none |
 | [api/import/forums/discourse-markup.ts](../../api/import/forums/discourse-markup.ts) | Turns Discourse text into the forum's. | posts | none |

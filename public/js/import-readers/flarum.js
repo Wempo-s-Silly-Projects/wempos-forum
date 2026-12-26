@@ -60,12 +60,12 @@ import {
   HIDDEN_DETAIL, markupMissing, MemberBook, num, pickPrefix,           siteBase, splitTable, str,
   TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer,
 } from './common.js';
-import { convertFlarumText, flarumTime } from './flarum-markup.js';
+import { convertFlarumText, enabledExtensions,                    flarumHiding, flarumTime } from './flarum-markup.js';
 import { ClosedBoards, FLARUM_PERMISSION_TABLES, FlarumGuest, listPrivateMessages, needPermissionTables } from './privacy.js';
 import { rows,               } from './sql-dump.js';
 
 export const FLARUM_DEFAULT_PREFIX = '';
-const PASS1 = [...FLARUM_PERMISSION_TABLES, 'dialog_messages', 'fof_upload_file_posts', 'fof_upload_files', 'discussion_tag', 'discussions', 'polls', 'users', 'tags']         ;
+const PASS1 = [...FLARUM_PERMISSION_TABLES, 'dialog_messages', 'fof_upload_file_posts', 'fof_upload_files', 'discussion_tag', 'discussions', 'polls', 'users', 'tags', 'settings', 'blog_meta']         ;
 const CORE = ['posts', 'discussions', 'users']         ;
 const NEWS_NAME = /announce|news|updates/i;
 const UNTAGGED = 'untagged';
@@ -87,6 +87,9 @@ export const RESTRICTED_TAG_DETAIL = 'restricted tag';
                                                   
                                                                                   
                      
+                                
+                                                                           
+                                  
                                                                 
                           
  
@@ -97,7 +100,7 @@ const flagOn = (v      )          => v !== undefined && v !== null && num(v) ===
 const flagOff = (v      )          => v !== undefined && v !== null && num(v) === 0;
 
 function emptyCollected()            {
-  return { users: new Map(), tags: new Map(), discussionTags: new Map(), discussions: new Map(), files: new Map(), filePosts: [], polls: [], guest: new FlarumGuest(), privateMessages: 0 };
+  return { users: new Map(), tags: new Map(), discussionTags: new Map(), discussions: new Map(), files: new Map(), filePosts: [], polls: [], guest: new FlarumGuest(), settings: new Map(), unapprovedArticles: new Set(), privateMessages: 0 };
 }
 
 function collect(c           , suffix        , row     )       {
@@ -131,6 +134,21 @@ function collect(c           , suffix        , row     )       {
     c.privateMessages += 1;
   } else if (suffix === 'group_permission') {
     c.guest.add(row);
+  } else if (suffix === 'settings') {
+    c.settings.set(str(row.key), str(row.value));
+    if (str(row.key) === 'version') c.guest.setVersion(str(row.value));
+  } else if (suffix === 'blog_meta') {
+    if (flagOn(row.is_pending_review)) c.unapprovedArticles.add(str(row.discussion_id));
+  }
+}
+
+/** The blog add-on hides articles that wait for approval (its
+ *  Access/ScopeDiscussionVisibility.php); without it they are plain topics. */
+function hideUnapproved(c           )       {
+  if (enabledExtensions(c.settings)?.some((name) => name.endsWith('-blog')) === false) return;
+  for (const id of c.unapprovedArticles) {
+    const d = c.discussions.get(id);
+    if (d) c.discussions.set(id, { ...d, hidden: true });
   }
 }
 
@@ -151,7 +169,9 @@ async function firstPass(reopen                             , options           
   }
   const prefix = pickPrefix(tables, CORE, FLARUM_DEFAULT_PREFIX, 'Flarum', options.prefix);
   needPermissionTables(tables, prefix, FLARUM_PERMISSION_TABLES, 'Flarum');
-  return { prefix, data: buckets.get(prefix) ?? emptyCollected() };
+  const data = buckets.get(prefix) ?? emptyCollected();
+  hideUnapproved(data);
+  return { prefix, data };
 }
 
 /** Upload files per post, as attachments (relative urls need the site). */
@@ -231,6 +251,7 @@ function startExtras(d            )                      {
 
                    
                   
+                       
                                              
                       
                  
@@ -266,7 +287,7 @@ export async function* readFlarum(reopen                             , options  
   places.all(out);
   listPrivateMessages(data.privateMessages, out);
   const ctx          = {
-    data, uploads: uploadsByPost(data, siteBase(options.oldSiteUrl)), members, places, orderer: new TopicOrderer(), out,
+    data, hiding: flarumHiding(data.settings), uploads: uploadsByPost(data, siteBase(options.oldSiteUrl)), members, places, orderer: new TopicOrderer(), out,
   };
   emitPolls(ctx);
   const emit = (posts              ) => posts.forEach((p) => out.post(p));
@@ -318,7 +339,7 @@ function convertPost(row     , d            , ctx         )               {
   }
   const atts = ctx.uploads.get(id) ?? [];
   const rendered = convertFlarumText(str(row.content), {
-    discussionId: d.id, uploadedUrls: new Set(atts.map((a) => a.url).filter((u)              => u !== undefined)),
+    discussionId: d.id, hiding: ctx.hiding, isFirst, uploadedUrls: new Set(atts.map((a) => a.url).filter((u)              => u !== undefined)),
   });
   const { images, missing } = attachmentParts(atts, id, place.name, rendered.hiddenFiles);
   [...missing, ...markupMissing(rendered, id, place.name)].forEach((m) => ctx.out.missing(m));

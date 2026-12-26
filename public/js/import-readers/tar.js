@@ -51,7 +51,7 @@ const TYPE_PAX = 'x';
 const TYPE_PAX_GLOBAL = 'g';
 
 /** Pulls exact byte counts out of a chunk stream. */
-class ByteReader {
+export class ByteReader {
                    it                           ;
           chunk             = new Uint8Array(0);
           pos = 0;
@@ -245,28 +245,11 @@ export async function* readTar(src                           )                  
   }
 }
 
-/** Gunzips the stream when it starts with the gzip magic, else passes it on. */
-export async function* gunzipIfNeeded(src                           )                             {
+/** A gzip or raw deflate stream, unpacked. */
+export async function* unpack(src                           , format                        )                             {
   const it = src[Symbol.asyncIterator]();
-  const head = await it.next();
-  if (head.done) return;
-  const first = head.value;
-  if (first[0] !== GZIP_MAGIC_0 || first[1] !== GZIP_MAGIC_1) {
-    yield first;
-    for (;;) {
-      const n = await it.next();
-      if (n.done) return;
-      yield n.value;
-    }
-  }
-  let sentFirst = false;
   const source = new ReadableStream            ({
     async pull(controller) {
-      if (!sentFirst) {
-        sentFirst = true;
-        controller.enqueue(first);
-        return;
-      }
       const next = await it.next();
       if (next.done) controller.close();
       else controller.enqueue(next.value);
@@ -275,7 +258,7 @@ export async function* gunzipIfNeeded(src                           )           
       await it.return?.();
     },
   });
-  const reader = source.pipeThrough(new DecompressionStream('gzip')).getReader();
+  const reader = source.pipeThrough(new DecompressionStream(format)).getReader();
   try {
     for (;;) {
       const { done, value } = await reader.read();
@@ -285,6 +268,31 @@ export async function* gunzipIfNeeded(src                           )           
   } finally {
     await reader.cancel().catch(() => undefined);
   }
+}
+
+/** Gunzips the stream when it starts with the gzip magic, else passes it on. */
+export async function* gunzipIfNeeded(src                           )                             {
+  const it = src[Symbol.asyncIterator]();
+  const { head, first } = await peek(it, 2);
+  const all = prepend(head, it);
+  yield* first[0] === GZIP_MAGIC_0 && first[1] === GZIP_MAGIC_1 ? unpack(all, 'gzip') : all;
+}
+
+/** The first `size` bytes (fewer if the stream is shorter), and the chunks
+ *  they came in, for prepend(). */
+export async function peek(it                           , size        )                                                     {
+  const head               = [];
+  const first = new Uint8Array(size);
+  let got = 0;
+  while (got < size) {
+    const next = await it.next();
+    if (next.done) break;
+    head.push(next.value);
+    const part = next.value.subarray(0, size - got);
+    first.set(part, got);
+    got += part.length;
+  }
+  return { head, first: first.subarray(0, got) };
 }
 
 /** Puts already-read bytes back in front of the rest of a stream. */
