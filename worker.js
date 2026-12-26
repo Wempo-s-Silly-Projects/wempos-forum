@@ -63,6 +63,15 @@ import { handleSiteTextRoutes } from "./api/site-texts.js";
 import { handlePostMarkRoutes } from "./api/post-marks.js";
 import { handlePollRoutes } from "./api/polls.js";
 import { handlePostFeedRoutes } from "./api/posts-feed.js";
+import { handlePostCreateRoutes } from "./api/post-create.js";
+import { handlePostEditRoutes } from "./api/post-edit.js";
+import { handlePostApprovalRoutes } from "./api/post-approvals.js";
+import { handleWatchedWordRoutes } from "./api/watched-words.js";
+import { handleScreenedUrlRoutes } from "./api/screened-urls.js";
+import { handleThreadGateRoutes } from "./api/thread-gates.js";
+import { handleBoardWatchRoutes } from "./api/board-watch.js";
+import { handleWikiPostRoutes } from "./api/wiki-posts.js";
+import { handleFeaturedLinkRoutes } from "./api/featured-link.js";
 import { handlePostPageRoutes } from "./api/post-page.js";
 import { handleSavedPostRoutes } from "./api/saved-posts.js";
 import { handleSearchRoutes } from "./api/search.js";
@@ -88,6 +97,8 @@ const API_HANDLERS = [
   handleAutoTranslateRoutes, handleHideProfileRoutes, handlePronounsRoutes, handleStatusRoutes, handleProfilePinRoutes, handleAvatarRoutes, handleProfileRoutes, handleProfileThemeRoutes, handleProfileReportRoutes, handleApiKeyRoutes,
   handleWallRoutes, handleFollowRoutes, handleUserCardRoutes, handleUserSummaryRoutes, handleUserFieldRoutes, handleUserDirectoryRoutes,
   handleRecoveryEmailRoutes, handleExportRoutes, handleMaintenanceRoutes, handleSiteSettingsRoutes, handleSiteTextRoutes,
+  handlePostCreateRoutes, handlePostEditRoutes, handlePostApprovalRoutes, handleWatchedWordRoutes, handleScreenedUrlRoutes,
+  handleThreadGateRoutes, handleBoardWatchRoutes, handleWikiPostRoutes, handleFeaturedLinkRoutes,
   handlePostFeedRoutes, handlePostPageRoutes, handlePostMarkRoutes, handlePollRoutes, handleSavedPostRoutes,
   handleAttachmentRoutes, handlePinOptionsRoutes, handlePostNoticeRoutes, handleSearchRoutes, handleFullSearchRoutes,
 ];

@@ -52,7 +52,7 @@ export function randomToken(size = 32) {
 }
 
 export async function sha256Hex(value) {
-  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value))));
+  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", typeof value === "string" ? encoder.encode(value) : value)));
 }
 
 // Workers have crypto.subtle.timingSafeEqual; Node (tests) falls back to an

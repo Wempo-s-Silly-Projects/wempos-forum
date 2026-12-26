@@ -26,18 +26,18 @@ import { POST_SELECT } from "./shapers.js";
 import { viewableBySql } from "./visibility.js";
 
 /** The number in the path, or a 404. */
-export function postIdFrom(text) {
+export function postIdFrom(text, missing = "post_not_found") {
   const postId = Number(text);
-  if (!Number.isSafeInteger(postId) || postId < 1) fail(404, "post_not_found");
+  if (!Number.isSafeInteger(postId) || postId < 1) fail(404, missing);
   return postId;
 }
 
 export const isReply = (post) => post.parent_id !== null && post.parent_id !== undefined;
 
 /** The post's row, or a 404 when it's missing or hidden from this viewer (null: a guest). */
-export async function requireViewablePost(env, idText, user) {
+export async function requireViewablePost(env, idText, user, missing = "post_not_found") {
   const viewable = viewableBySql("p", user);
   const post = await db(env).prepare(`${POST_SELECT}WHERE p.id = ? AND ${viewable.sql} LIMIT 1`)
-    .bind(user?.id ?? -1, postIdFrom(idText), ...viewable.binds).first();
-  return post ?? fail(404, "post_not_found");
+    .bind(user?.id ?? -1, postIdFrom(idText, missing), ...viewable.binds).first();
+  return post ?? fail(404, missing);
 }

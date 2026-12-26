@@ -22,9 +22,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createSession } from "../api/core/auth.js";
 import { HttpError } from "../api/core/errors.js";
-import { followerFanOutStatements, FOLLOWING_MAX, handleFollowRoutes, unfollowPairStatement } from "../api/follows.js";
+import { FOLLOWING_MAX, handleFollowRoutes, newPostFollowers, newPostLabel, unfollowPairStatement } from "../api/follows.js";
 import { bioExcerpt, BIO_EXCERPT_LENGTH, handleUserCardRoutes } from "../api/user-cards.js";
 import { handleUserDirectoryRoutes, parseDirectoryQuery } from "../api/user-directory.js";
+import { pingMany } from "../api/notifications.js";
 import { handleUserFieldRoutes } from "../api/user-fields.js";
 import { handleUserSummaryRoutes } from "../api/user-summary.js";
 import { handleWallRoutes } from "../api/wall.js";
@@ -180,7 +181,7 @@ test("a new thread tells each follower once, and never those who muted it", asyn
   post(1, ANN);
   post(2, ANN, null, "hidden");
   const send = (postId) => env.FORUM_DB.batch(
-    followerFanOutStatements(env.FORUM_DB, { authorId: ANN, postId, username: "Ann", now: NOW, skipMutedBoards: true }),
+    pingMany(env.FORUM_DB, newPostFollowers(ANN, postId), { targetPostId: postId, replyId: postId, now: NOW, label: newPostLabel("Ann") }),
   );
   await send(2);
   await send(1);

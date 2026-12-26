@@ -181,6 +181,28 @@ export function fanOutStatements(database, recipientIds, { targetPostId, replyId
 }
 
 /**
+ * One ping about a post or reply for a whole list of members, in two
+ * statements however long the list. `who` is a query with one user_id column
+ * and its binds. Anyone already told about this post, or who muted it, is
+ * left out. Nothing goes out while the post isn't public.
+ */
+export function pingMany(database, who, { targetPostId, replyId, now, label = null, except = null }) {
+  return [
+    database.prepare(
+      "INSERT INTO notifications (user_id, target_post_id, reply_id, created_at, label) " +
+        `SELECT e.user_id, ?, p.id, ?, ? FROM posts p JOIN (${who.sql}) e WHERE p.id = ? AND p.visibility = 'public' ` +
+        `AND e.user_id IS NOT ? AND NOT ${ACTIVE_BAN_SQL("p.author_id")} ` +
+        "AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.user_id = e.user_id AND n.reply_id = p.id) " +
+        `AND NOT ${mutedThreadSql("e.user_id", "p.id")}`,
+    ).bind(targetPostId, now, label, ...who.binds, replyId, except),
+    database.prepare(
+      `DELETE FROM notifications WHERE user_id IN (SELECT user_id FROM (${who.sql})) AND id NOT IN (` +
+        `SELECT n2.id FROM notifications n2 WHERE n2.user_id = notifications.user_id ORDER BY n2.id DESC LIMIT ${NOTIFICATIONS_PER_USER})`,
+    ).bind(...who.binds),
+  ];
+}
+
+/**
  * A label-only row with no post target. With a kind it respects the
  * recipient's mute; without one it's a safety notice that always lands.
  */

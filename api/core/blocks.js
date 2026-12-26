@@ -35,6 +35,10 @@ export async function blockPairExists(env, viewerId, otherId) {
 
 // Leaves out every author (column) on either side of a block pair with the
 // viewer. Binds the viewer id twice.
+/** "These two have a block between them", either way. Takes columns or numbered binds. */
+export const blockPairSql = (a, b) =>
+  `EXISTS (SELECT 1 FROM blocks bk WHERE (bk.blocker_id = ${a} AND bk.blocked_id = ${b}) OR (bk.blocker_id = ${b} AND bk.blocked_id = ${a}))`;
+
 export function blockFilterSql(column) {
   return ` AND ${column} NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ? ` +
     "UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?)";

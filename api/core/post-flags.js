@@ -31,7 +31,7 @@
 // this one clause, RSS and the sitemap included).
 //
 // Link posts (Discourse's featured link): one outside link per root post. URL
-// rules: public/js/featured-link-url.js (GHSA-695w-7fv8-mxg3).
+// rules: public/js/shared/featured-link.js (GHSA-695w-7fv8-mxg3).
 //
 // Hide my profile (Discourse's allow_users_to_hide_profile): while staff allow
 // it, a member can hide their profile from everyone but staff and themselves.

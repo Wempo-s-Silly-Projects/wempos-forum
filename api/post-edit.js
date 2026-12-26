@@ -1,0 +1,196 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// Changing a post that is already there:
+//   PATCH  /api/posts/:id                     { body }   the author, or anyone who may edit wikis
+//   GET    /api/posts/:id/edits               every earlier version, for whoever can read the post
+//   DELETE /api/posts/:id                     the author
+//   PUT    /api/posts/:id/reaction            { value: "like" | "dislike" }
+//   DELETE /api/posts/:id/reaction
+//   POST   /api/posts/:id/suggestion-status   { status }  staff
+//
+// Staff can't edit or delete someone's post here; hiding one is moderation.
+import { archivePostsStatement } from "./core/archive.js";
+import { assertCanPublish, assertNotBanned, readSession, requireStaff, requireUser } from "./core/auth.js";
+import { GENERAL_BOARD, SUGGESTIONS_BOARD } from "./core/boards.js";
+import { db, nowSeconds, rows, wroteRow } from "./core/db.js";
+import { isEditWindowOpen, tooOldToEdit, tryQuietEdit } from "./core/edit-rules.js";
+import { HttpError, fail, json, rateLimit, readJson, requireRowChanged } from "./core/http.js";
+import { isReply, postIdFrom, requireViewablePost } from "./core/post-access.js";
+import { jsonBytesFor } from "./core/roles.js";
+import { postById } from "./core/shapers.js";
+import { ACTIVE_BAN_SQL } from "./core/visibility.js";
+import { assertNewUserLimits } from "./newuser-limits.js";
+import { afterTextStored, readPostText, reportWatchedWords } from "./post-text.js";
+import { updateSearchIndex } from "./search-index.js";
+import { canEditAsWiki, openWikiSql } from "./wiki-posts.js";
+
+const toIso = (seconds) => (seconds === null ? null : new Date(Number(seconds) * 1000).toISOString());
+
+// Authors reach their own post even while it's hidden, so this doesn't ask
+// whether they can view it.
+const findPost = async (env, user, idText) => (await postById(env, postIdFrom(idText), user.id)) ?? fail(404, "post_not_found");
+
+async function countWrite(request, env, user) {
+  await rateLimit(request, env, "write");
+  await rateLimit(request, env, "post-write", String(user.id));
+}
+
+// ---- editing ----------------------------------------------------------------------
+
+/** Keeps the old version and stores the new one, in one step. False: the post is gone, or no longer a wiki. */
+async function saveEdit(env, editor, post, body, now, asWiki) {
+  const database = db(env);
+  const wiki = asWiki ? ` AND ${openWikiSql("posts")}` : "";
+  const binds = [Number(post.id), Number(post.author_id)];
+  const [, saved] = await database.batch([
+    // Each version is dated from when it became the current one.
+    database.prepare(
+      "INSERT INTO post_edits (post_id, editor_id, body, edited_at) SELECT posts.id, ?, posts.body, COALESCE(posts.edited_at, posts.created_at) " +
+        `FROM posts WHERE posts.id = ? AND posts.author_id = ?${wiki}`,
+    ).bind(editor.id, ...binds),
+    // An edit never moves the post up the feed.
+    database.prepare(`UPDATE posts SET body = ?, edited_at = ? WHERE id = ? AND author_id = ?${wiki}`).bind(body, now, ...binds),
+  ]);
+  return wroteRow(saved);
+}
+
+async function edit(request, env, ctx, idText) {
+  const { user } = await requireUser(request, env);
+  await assertCanPublish(env, user.id);
+  await countWrite(request, env, user);
+  const post = await findPost(env, user, idText);
+  const postId = Number(post.id);
+  const isAuthor = Number(post.author_id) === user.id;
+  const asWiki = await canEditAsWiki(env, request, post, user);
+  if (!isAuthor && !asWiki) fail(403, "only_author_edit");
+  if (!asWiki && !(await isEditWindowOpen(env, request, post.created_at))) throw tooOldToEdit();
+  const { body, flagged } = await readPostText(env, request, user, await readJson(request, jsonBytesFor(user.role)));
+  await assertNewUserLimits(env, request, user, { body });
+  // Somebody else's edit always shows in the history.
+  const quiet = isAuthor && await tryQuietEdit(env, request, post, body);
+  const now = nowSeconds();
+  if (!quiet && !(await saveEdit(env, user, post, body, now, asWiki))) fail(404, "post_not_found");
+  await reportWatchedWords(env, { postId, authorId: post.author_id, words: flagged });
+  afterTextStored(env, request, ctx, { postId, body });
+  return json({ id: postId, editedAt: toIso(quiet ? post.edited_at : now) });
+}
+
+async function history(request, env, ctx, idText) {
+  const post = await requireViewablePost(env, idText, (await readSession(request, env))?.user ?? null);
+  // All of them: a limit would let somebody push the original out of sight.
+  const edits = await rows(db(env).prepare("SELECT body, edited_at FROM post_edits WHERE post_id = ? ORDER BY edited_at DESC, id DESC").bind(post.id));
+  return json({ edits: edits.map((version) => ({ body: version.body, editedAt: toIso(version.edited_at) })) });
+}
+
+// ---- deleting ---------------------------------------------------------------------
+
+/**
+ * Deletes a member's own post or reply. A post takes all its replies with it.
+ * A reply doesn't: the ones under it move up to the post, so nobody else's
+ * words are lost. What goes is copied to the archive first.
+ */
+export async function deleteOwnPost(env, user, idText) {
+  const post = await findPost(env, user, idText);
+  if (Number(post.author_id) !== user.id) fail(403, "only_author_delete");
+  const postId = Number(post.id);
+  const reply = isReply(post);
+  const database = db(env);
+  const results = await database.batch([
+    archivePostsStatement(database, {
+      where: reply ? "p.id = ?" : "p.id = ? OR p.parent_id = ? OR p.parent_id IN (SELECT id FROM posts WHERE parent_id = ?)",
+      binds: reply ? [postId] : [postId, postId, postId],
+      reason: "post-delete", at: nowSeconds(), byId: user.id, byName: user.username,
+    }),
+    // Before the delete, or the database would remove them along with it.
+    ...(reply ? [database.prepare("UPDATE posts SET parent_id = ? WHERE parent_id = ?").bind(post.parent_id, postId)] : []),
+    database.prepare("DELETE FROM posts WHERE id = ? AND author_id = ?").bind(postId, user.id),
+  ]);
+  if (!wroteRow(results.at(-1))) fail(404, "post_not_found");
+  return postId;
+}
+
+async function remove(request, env, ctx, idText) {
+  const { user } = await requireUser(request, env);
+  await assertNotBanned(env, user.id);
+  await countWrite(request, env, user);
+  updateSearchIndex(env, request, ctx, [await deleteOwnPost(env, user, idText)]);
+  return json({ deleted: true });
+}
+
+// ---- likes and dislikes -------------------------------------------------------------
+
+async function reactionTarget(request, env, idText) {
+  const { user } = await requireUser(request, env);
+  await assertNotBanned(env, user.id);
+  await rateLimit(request, env, "reaction", String(user.id));
+  return { user, post: await requireViewablePost(env, idText, user) };
+}
+
+async function react(request, env, ctx, idText) {
+  const { user, post } = await reactionTarget(request, env, idText);
+  const { value } = await readJson(request);
+  if (value !== "like" && value !== "dislike") throw new HttpError(400, "pick like or dislike.");
+  requireRowChanged(await db(env).prepare(
+    `INSERT INTO reactions (post_id, user_id, value, created_at) SELECT ?, ?, ?, ? WHERE NOT ${ACTIVE_BAN_SQL("?")} ` +
+      "ON CONFLICT(post_id, user_id) DO UPDATE SET value = excluded.value, created_at = excluded.created_at",
+  ).bind(post.id, user.id, value, nowSeconds(), user.id).run());
+  return json({ ok: true });
+}
+
+async function unreact(request, env, ctx, idText) {
+  const { user, post } = await reactionTarget(request, env, idText);
+  await db(env).prepare("DELETE FROM reactions WHERE post_id = ? AND user_id = ?").bind(post.id, user.id).run();
+  return json({ ok: true });
+}
+
+// ---- suggestions --------------------------------------------------------------------
+
+async function decideSuggestion(request, env, ctx, idText) {
+  const { user } = await requireStaff(request, env);
+  await assertCanPublish(env, user.id);
+  await rateLimit(request, env, "write");
+  const post = await findPost(env, user, idText);
+  if (isReply(post)) fail(404, "post_not_found");
+  if ((post.board || GENERAL_BOARD) !== SUGGESTIONS_BOARD) throw new HttpError(400, "only suggestions can be marked resolved or declined.");
+  const { status } = await readJson(request);
+  if (status === undefined) throw new HttpError(400, "pick a suggestion status.");
+  if (!["open", "resolved", "declined"].includes(status)) throw new HttpError(400, "pick resolved, declined or open.");
+  const decision = status === "open" ? [null, null, null] : [status, user.id, nowSeconds()];
+  await db(env).prepare("UPDATE posts SET suggestion_status = ?, suggestion_decided_by = ?, suggestion_decided_at = ? WHERE id = ?")
+    .bind(...decision, post.id).run();
+  return json({ ok: true, suggestionStatus: decision[0] });
+}
+
+const ACTIONS = Object.freeze({
+  "": { PATCH: edit, DELETE: remove },
+  edits: { GET: history },
+  reaction: { PUT: react, DELETE: unreact },
+  "suggestion-status": { POST: decideSuggestion },
+});
+const ONLY_THESE_METHODS = Object.freeze(["reaction", "suggestion-status"]);
+
+export function handlePostEditRoutes(request, env, url, path, method, ctx) {
+  const match = /^\/api\/posts\/([0-9]+)(?:\/(edits|reaction|suggestion-status))?$/.exec(path);
+  if (!match) return null;
+  const [, idText, what = ""] = match;
+  if (Object.hasOwn(ACTIONS[what], method)) return ACTIONS[what][method](request, env, ctx, idText);
+  return ONLY_THESE_METHODS.includes(what) ? fail(405, "method_not_supported") : null;
+}

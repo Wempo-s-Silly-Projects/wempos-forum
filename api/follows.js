@@ -22,61 +22,35 @@
 // or counts are ever served. Following a missing or banned member, or anyone
 // across a block, gives the same 404, so a refusal never says which it was.
 import { assertNotBanned, requireSignedInRead, requireUser } from "./core/auth.js";
-import { blockPairExists } from "./core/blocks.js";
+import { blockPairExists, blockPairSql } from "./core/blocks.js";
 import { db, nowSeconds, rows, scalar, wroteRow } from "./core/db.js";
 import { HttpError, json, rateLimit } from "./core/http.js";
 import { isStaffViewer } from "./core/roles.js";
 import { userByUsernameKey } from "./core/shapers.js";
 import { ACTIVE_BAN_SQL } from "./core/visibility.js";
-import { mutedBoardSql, mutedKindSql, mutedThreadSql } from "./notifications.js";
+import { mutedBoardSql, mutedKindSql } from "./notifications.js";
 
 export const FOLLOW_FANOUT_CAP = 500;
 export const FOLLOWING_MAX = 200;
-const NOTIFICATIONS_PER_USER = 50;
 
-export const followThreadLabel = (username) => "New thread from " + username;
+export const newPostLabel = (username) => "New thread from " + username;
 
 const notFound = () => new HttpError(404, "couldn't find that member.");
 const tooMany = () => new HttpError(400, `you can follow up to ${FOLLOWING_MAX} members.`);
 
-const blockPairSql = (a, b) =>
-  `EXISTS (SELECT 1 FROM blocks bk WHERE (bk.blocker_id = ${a} AND bk.blocked_id = ${b}) OR (bk.blocker_id = ${b} AND bk.blocked_id = ${a}))`;
+// ---- the bell for a new post ------------------------------------------------
 
-// ---- the bell for a new thread ----------------------------------------------
-
-// One author's followers who can be told, earliest first. Anyone who muted
-// this kind isn't in it, so they never use up the cap. Binds the author once.
-const ELIGIBLE_FOLLOWERS_SQL =
-  "SELECT f.follower_id FROM user_follows f WHERE f.followee_id = ? AND f.follower_id <> f.followee_id " +
-    `AND NOT ${ACTIVE_BAN_SQL("f.follower_id")} AND NOT ${blockPairSql("f.follower_id", "f.followee_id")} ` +
-    `AND NOT ${mutedKindSql("f.follower_id", "follow_thread")} ORDER BY f.created_at ASC, f.follower_id ASC LIMIT ${FOLLOW_FANOUT_CAP}`;
-
-// Only for the author's own public root post, and never a second row for
-// someone the post already told (an @mention). Binds: now, label, author,
-// post, author.
-const FANOUT_SQL =
-  "INSERT INTO notifications (user_id, target_post_id, reply_id, created_at, label) " +
-    `SELECT e.follower_id, p.id, p.id, ?, ? FROM posts p JOIN (${ELIGIBLE_FOLLOWERS_SQL}) e ` +
-    "WHERE p.id = ? AND p.author_id = ? AND p.parent_id IS NULL AND p.visibility = 'public' " +
-    `AND NOT ${ACTIVE_BAN_SQL("p.author_id")} ` +
-    "AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.user_id = e.follower_id AND n.reply_id = p.id) " +
-    `AND NOT ${mutedThreadSql("e.follower_id", "p.id")}`;
-const FANOUT_SKIP_MUTED_BOARDS_SQL = `${FANOUT_SQL} AND NOT ${mutedBoardSql("e.follower_id", "p.id")}`;
-
-// Keeps every notified follower's bell at its cap. Binds the author once.
-const PRUNE_SQL =
-  `DELETE FROM notifications WHERE user_id IN (${ELIGIBLE_FOLLOWERS_SQL}) AND id NOT IN (` +
-    `SELECT n2.id FROM notifications n2 WHERE n2.user_id = notifications.user_id ORDER BY n2.id DESC LIMIT ${NOTIFICATIONS_PER_USER})`;
-
-/** Tells followers about a new thread. Goes in the batch that saves the post. */
-export function followerFanOutStatements(database, { authorId, postId, username, now, skipMutedBoards = false }) {
-  const author = Number(authorId);
-  return [
-    database.prepare(skipMutedBoards ? FANOUT_SKIP_MUTED_BOARDS_SQL : FANOUT_SQL)
-      .bind(now, followThreadLabel(username), author, Number(postId), author),
-    database.prepare(PRUNE_SQL).bind(author),
-  ];
-}
+/**
+ * One author's followers who hear about a new post, earliest first, for
+ * pingMany. With `boardMutesFor` (a post id), those who muted its board don't.
+ */
+export const newPostFollowers = (authorId, boardMutesFor = null) => ({
+  sql: "SELECT f.follower_id AS user_id FROM user_follows f JOIN (SELECT ? AS id) post WHERE f.followee_id = ? " +
+    `AND f.follower_id <> f.followee_id AND NOT ${ACTIVE_BAN_SQL("f.follower_id")} AND NOT ${blockPairSql("f.follower_id", "f.followee_id")} ` +
+    `AND NOT ${mutedKindSql("f.follower_id", "follow_thread")} AND NOT ${mutedBoardSql("f.follower_id", "post.id")} ` +
+    `ORDER BY f.created_at, f.follower_id LIMIT ${FOLLOW_FANOUT_CAP}`,
+  binds: [boardMutesFor === null ? null : Number(boardMutesFor), Number(authorId)],
+});
 
 /** A new block ends the pair's follows, both ways. */
 export const unfollowPairStatement = (database, a, b) => database.prepare(
