@@ -214,3 +214,62 @@ Same setup, new container. All 12 checks, 2 min 1 s: install 39 s, restore
 matched the source on all 142 tables, update kept everything. The running
 forum sent 0 packets to Cloudflare or to its blocked names. Downloads made by
 the installer aren't in that count (see off-cloudflare.md).
+
+## 2026-12-26: acceptance runs since
+
+Builder-run, a new debian:13 container each time, made-up data only.
+
+| commit | result |
+|---|---|
+| `845e662` | 12 of 12 |
+| `7d0469b` (test made stricter: rollback, own port kept, damaged backups) | 13 of 13 |
+| `75a2776` | 13 of 13 |
+| `1c045c6` (47 newer development commits merged in) | 13 of 13 |
+| `762f762` (25 more) | 13 of 13 |
+| `29a74ff` | 13 of 13 |
+
+Also a builder rehearsal on `7d0469b`: three broken updates in a row were each
+undone and left the right release running, a good update followed, `rollback`
+went back twice and politely refused a third time.
+
+## 2026-12-26: sealed tests
+
+Written and run by a separate helper. The builders only get pass or fail and
+what a user would see.
+
+- **Run 1, `845e662`: FAILED, 68 of 75.** Four real problems: a clean Debian has
+  no `curl` and the guide didn't say so; `verify` left a file in the data
+  folder; a restore on a new machine overwrote its port and address; `rollback`
+  refused after a failed update. Fixed in `7d0469b`. The rest failed only
+  because `development` didn't have the package yet (the plain download address
+  and plain `forumctl update`).
+- **Run 2, `7d0469b`: passed, 78 of 78**, with the branch named in place of
+  `development`.
+- **Run 3, `29a74ff`: passed, 83 of 83** (five new tests for promises the guide
+  had gained, none loosened).
+- Left to retest once `development` has the package: the plain download address
+  and plain `forumctl update`. Both work with the branch or commit named.
+- Not tested: a real domain's certificate, arm64, other distributions than
+  debian:13, tampered downloads, the nightly backup firing by itself (its
+  schedule was checked and the job run by hand), a real Cloudflare export (the
+  sealed test uses a made-up one; the builder rehearsed the real one above).
+
+## 2026-12-26: rebuilds by fresh sessions
+
+Each one: a new session that had only `docs/self-hosting.md` and a bare debian:13
+container. Install, owner, first post, backup and verify, second post, restore,
+update, status. The bar is two in a row with zero questions and no fixes in
+between. The guide copy named the branch where the real one says
+`development`.
+
+| run | commit | steps | first post | questions | counts? |
+|---|---|---|---|---|---|
+| trial 1 | `7d0469b` | 8 of 8 | 107 s | 2: the name and password rules, and what `<your forum>` is | no |
+| trial 2 | `762f762` | 8 of 8 | 84 s | 1: which version a plain `update` takes (the test copy had lost the word `development`) | no |
+| **1** | `29a74ff` | 8 of 8 | 130 s | none | **yes** |
+| **2** | `29a74ff` | 8 of 8 | 105 s | none | **yes** |
+
+Most of the time to the first post went on working out the forum's API with
+curl. Not covered by these: `/setup` in a browser, `--domain` (needs real DNS),
+systemd, and an update to different code (the branch hadn't moved; the
+acceptance and sealed tests cover updates).
