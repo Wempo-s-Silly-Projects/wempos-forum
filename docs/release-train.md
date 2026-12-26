@@ -18,7 +18,7 @@ sure that what he approved arrives whole, or not at all.
    there on the new one, by name. Values are never printed.
 4. **Test at 0%.** The train visits the new version with a header that only
    picks a version: build stamp, maintenance mode, migrations, pages, a thread,
-   the scripts, the sign-in link to Accounts.
+   the scripts.
 5. **Steps** (off for now, see below).
 6. **100%, then watch.** The same test again on the real address, and again for
    three minutes. If it fails, the old version goes back by itself.
@@ -147,8 +147,8 @@ itself after a direct release.
   believed when there is no owner or the sitemap has no threads either. The
   live site always refuses an empty forum.
 - **Wempo Accounts** rides the same train. `release.mjs` in its repository
-  fetches one pinned commit of this one and runs `deploy.ts --app accounts
-  --root <its folder>` when its `main` moves. A change to the train reaches
+  fetches one pinned commit of this one and runs the train on its own
+  folder with `--app accounts` when its `main` moves. A change to the train reaches
   Accounts when `FORUM_COMMIT` there moves. Roll back by hand with
   `pnpm run release:rollback --app accounts`.
 - **Practise a release** on your own computer, with nothing real touched:

@@ -87,30 +87,26 @@ rejection.
   and no new runtime dependencies. the files in `public/js/` are exactly what
   the browser runs.
 - in the browser, make requests through the `api()` helper in
-  `public/js/api.js`.
+  `public/js/core/api.js`.
 - put user text on the page with `textContent`, never `innerHTML`.
 - anything that shows posts, replies or members to other people has to respect
-  hidden posts, bans and blocks. use the helpers in `api/core/visibility.ts`
-  and `api/core/blocks.ts`.
+  hidden posts, bans and blocks. use the helpers in `api/core/visibility.js`
+  and `api/core/blocks.js`.
 - database changes go in a **new** numbered file in `migrations/`. never edit
   a migration that has already been released.
 
 ### coding standards
 
-the code is TypeScript, checked strictly (`pnpm typecheck`, see
-[docs/typescript.md](docs/typescript.md)). the style guide is ESLint's
-**recommended** rule set (`@eslint/js` `configs.recommended`) plus
-typescript-eslint's recommended rules and a few type-aware ones (no unawaited
-promises, no throwing non-errors, no casts that do nothing), configured in
-[`eslint.config.js`](eslint.config.js) with the right globals for each
-runtime (browser, Workers, Node for tests). on top of that:
+the style guide is ESLint's **recommended** rule set (`@eslint/js`
+`configs.recommended`), configured in [`eslint.config.js`](eslint.config.js)
+with the right globals for each runtime (browser, Workers, Node for tests). on
+top of that:
 
 - the project rules above (no framework or bundler, `textContent` only, the
   shared visibility helpers, the `api()` wrapper);
 - every file runs in strict mode, because it's an ES module;
-- no `any`, no `!` non-null assertions, and no `@ts-nocheck`;
 - shell scripts must pass [ShellCheck](https://www.shellcheck.net/);
-- every `.ts`, `.js` and `.css` file starts with the license header (see
+- every `.js` and `.css` file starts with the license header (see
   below).
 
 these are enforced automatically. `pnpm lint` (ESLint), ShellCheck,
@@ -150,10 +146,10 @@ automated review bots. there isn't a second human reviewer yet.
 Wempo's Forum is licensed under the GNU AGPL, version 3 or later. By
 contributing, you agree your contribution is licensed the same way.
 
-Every new `.ts` or `.js` file must start with the 17-line license notice,
+Every new `.js` file must start with the 17-line license notice,
 then the two SPDX lines (the license identifier and the copyright line),
 then a blank line. Copy all 19 lines from the top of any existing file, such
-as `src/client/api.ts`. New `.css` files carry the same notice and SPDX lines
+as `public/js/core/api.js`. New `.css` files carry the same notice and SPDX lines
 in `/* ... */` comments (copy them from `public/styles.css`). The test suite
 checks this.
 
@@ -176,7 +172,7 @@ people see:
    `--translations <file.json>` with `{ "<locale>": "<text>" }` to fill in
    the translations too); `pnpm i18n:remove <key>` undoes it.
 3. in code, show it with `t("your.key")` (or `tn("your.key", count)` for
-   plurals) from `public/js/i18n.js`. don't hard-code English text.
+   plurals) from `public/js/core/i18n.js`. don't hard-code English text.
 
 the test suite fails if a visible string isn't translated or a key is missing.
 
