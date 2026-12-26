@@ -137,6 +137,7 @@ interface SetupStatus {
   readonly required?: unknown;
   readonly secretConfigured?: unknown;
   readonly passwordSecurityConfigured?: unknown;
+  readonly selfHosted?: unknown;
 }
 interface SessionUser {
   readonly id?: number | string;
@@ -156,6 +157,7 @@ interface RouteContext {
   readonly session: Session;
   readonly setupRequired: unknown;
   readonly setupConfigured: unknown;
+  readonly selfHosted: unknown;
 }
 // The render function each ROUTE_OWNERS module exports (route-modules.ts).
 interface RouteViews extends RouteModule {
@@ -257,6 +259,7 @@ async function prepareRouteContext(version: unknown): Promise<RouteContext | nul
     session,
     setupRequired: setup.required,
     setupConfigured: setup.secretConfigured && setup.passwordSecurityConfigured,
+    selfHosted: setup.selfHosted === true,
   };
 }
 

@@ -137,6 +137,7 @@ const versionProbe = createVersionProbe({ api })                                
                               
                                       
                                                 
+                                
  
                        
                                 
@@ -156,6 +157,7 @@ const versionProbe = createVersionProbe({ api })                                
                             
                                   
                                     
+                               
  
 // The render function each ROUTE_OWNERS module exports (route-modules.ts).
                                           
@@ -257,6 +259,7 @@ async function prepareRouteContext(version         )                            
     session,
     setupRequired: setup.required,
     setupConfigured: setup.secretConfigured && setup.passwordSecurityConfigured,
+    selfHosted: setup.selfHosted === true,
   };
 }
 
