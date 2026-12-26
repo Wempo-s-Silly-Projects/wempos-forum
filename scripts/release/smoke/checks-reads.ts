@@ -23,9 +23,9 @@
 // look fine for a minute on the old one's copy. Wherever the API takes a
 // cursor these ask with one nobody has used, which has to be built fresh.
 import { record, SmokeFailure, type Reply } from "./http.ts";
-import { expectJson, expectList, expectPage, expectText, fail, readPost, type Post } from "./judge.ts";
+import { expectJson, expectList, expectPage, expectSourceLink, expectText, fail, readPost, type Post } from "./judge.ts";
 import { mostDifferent } from "./variety.ts";
-import { thread, type Check, type Context } from "./context.ts";
+import { stampOf, thread, type Check, type Context } from "./context.ts";
 
 const HTML = { Accept: "text/html" };
 // Later than any activity (year 2100): the cursor matches the whole feed.
@@ -50,8 +50,8 @@ async function home(context: Context): Promise<string> {
   const reply = await context.client.ask("/", { headers: HTML });
   // Kept before it is judged: a page with a wrong stamp still names its files.
   context.homeHtml = expectText(reply, ["text/html"]);
-  expectPage(reply, context.target.commit);
-  return "the page has the app's root, script and build stamp";
+  expectSourceLink(reply, expectPage(reply, stampOf(context)), context.target.commit);
+  return "the page has the app's root, script and build stamp, and links to its source";
 }
 
 // Fresh first, then what the home page itself asks for, then older pages,
@@ -112,7 +112,8 @@ async function threadView(context: Context): Promise<string> {
   return `thread ${wanted.id} opens with its replies`;
 }
 
-async function openThread({ client, target }: Context, wanted: Post): Promise<void> {
+async function openThread(context: Context, wanted: Post): Promise<void> {
+  const { client } = context;
   const { id, replyCount } = wanted;
   const label = "/posts/<another thread>";
   const reply = await client.ask(`/api/posts/${id}`, { label: `GET /api${label}` });
@@ -120,7 +121,7 @@ async function openThread({ client, target }: Context, wanted: Post): Promise<vo
   if (readPost(reply, value).id !== id) fail(reply, "another thread");
   const replies = expectList(reply, value, "replies");
   if (replyCount > 0 || replies.length) checkReplies(reply, replies, wanted);
-  expectPage(await client.ask(`/posts/${id}`, { headers: HTML, label: `GET ${label}` }), target.commit);
+  expectPage(await client.ask(`/posts/${id}`, { headers: HTML, label: `GET ${label}` }), stampOf(context));
 }
 
 // One broken kind of thread is enough to stop a release.
@@ -153,7 +154,7 @@ async function threadReplies(context: Context): Promise<string> {
 async function threadPage(context: Context): Promise<string> {
   const { id } = thread(context);
   const reply = await context.client.ask(`/posts/${id}`, { headers: HTML });
-  const html = expectPage(reply, context.target.commit);
+  const html = expectPage(reply, stampOf(context));
   if (!new RegExp(`<link\\b[^>]*rel="canonical"[^>]*href="[^"]*/posts/${id}["/?-]`, "i").test(html)) {
     fail(reply, "the page doesn't know its thread");
   }
@@ -187,8 +188,17 @@ async function board(context: Context): Promise<string> {
   const { posts } = readPosts(reply);
   if (posts.some((post) => post.board !== slug)) fail(reply, "a thread from another board");
   const page = await context.client.ask(`/c/${encodeURIComponent(slug)}`, { headers: HTML, label: "GET /c/<board>" });
-  expectPage(page, context.target.commit);
+  expectPage(page, stampOf(context));
   return `the board's list (${posts.length}) and page load`;
+}
+
+// Pages an empty forum has too, and that no owner can switch off: the page of
+// a module that is off is a 404 (MODULE_ROUTES in src/client/router.ts).
+export const OTHER_PAGES = ["/rules", "/privacy", "/notifications", "/mine"];
+
+async function otherPages(context: Context): Promise<string> {
+  for (const path of OTHER_PAGES) expectPage(await context.client.ask(path, { headers: HTML }), stampOf(context));
+  return `${OTHER_PAGES.length} other pages load with this build's stamp`;
 }
 
 async function suggestions(context: Context): Promise<string> {
@@ -231,6 +241,7 @@ export const READ_CHECKS: readonly Check[] = [
   { name: "profile", run: profile },
   { name: "search", run: search },
   { name: "board", run: board },
+  { name: "other pages", run: otherPages },
   { name: "suggestions board", run: suggestions },
   { name: "rss", run: rss },
   { name: "robots.txt", run: robots },

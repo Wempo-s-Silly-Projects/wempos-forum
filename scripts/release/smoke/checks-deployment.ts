@@ -24,16 +24,18 @@
 import { randomBytes } from "node:crypto";
 import { describe, errorCode, SmokeFailure } from "./http.ts";
 import { expectBuild, expectJson, expectList, expectPage, fail } from "./judge.ts";
-import type { Check, Context } from "./context.ts";
+import { stampOf, type Check, type Context } from "./context.ts";
 
 const NAMES_SHOWN = 5;
 
-async function version({ client, target }: Context): Promise<string> {
+async function version(context: Context): Promise<string> {
+  const { client, target } = context;
   const reply = await client.ask("/api/version");
   const { version: name, commit } = expectJson(reply);
   if (typeof commit !== "string" || !commit) fail(reply, "the build stamp is empty");
   expectBuild(reply, commit, target.commit, "another commit is answering");
   if (typeof name !== "string" || !name) fail(reply, "the version name is empty");
+  context.build = `${name}@${commit}`;
   return "this commit is answering";
 }
 
@@ -70,8 +72,8 @@ async function migrations({ client, target }: Context): Promise<string> {
   return `all ${target.migrations.length} migrations of this build are applied`;
 }
 
-async function signInPage({ client, target }: Context): Promise<string> {
-  expectPage(await client.ask("/signin", { headers: { Accept: "text/html" } }), target.commit);
+async function signInPage(context: Context): Promise<string> {
+  expectPage(await context.client.ask("/signin", { headers: { Accept: "text/html" } }), stampOf(context));
   return "the sign-in page loads";
 }
 

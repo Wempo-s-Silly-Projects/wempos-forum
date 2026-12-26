@@ -31,7 +31,9 @@ import { fileURLToPath } from "node:url";
 import { smoke } from "../../scripts/release/smoke.ts";
 import { pageAssets } from "../../scripts/release/smoke/checks-assets.ts";
 import { edgeFilesPage } from "../../scripts/release/smoke/checks-locked.js";
+import { OTHER_PAGES } from "../../scripts/release/smoke/checks-reads.ts";
 import { mostDifferent } from "../../scripts/release/smoke/variety.ts";
+import { MODULE_ROUTES, routeForPath } from "../../src/client/router.ts";
 import type { CheckResult, SmokeTarget } from "../../scripts/release/types.ts";
 
 const PUBLIC = fileURLToPath(new URL("../../public", import.meta.url).href);
@@ -54,9 +56,10 @@ type Overrides = Readonly<Record<string, Answer | Route>>;
 const json = (value: unknown, status = 200, headers = {}): Answer => ({ status, type: "application/json; charset=utf-8", body: JSON.stringify(value), headers });
 const boom = json({ error: SECRET_TEXT }, 500);
 const maintenance = json({ error: "down", code: "maintenance_mode" }, 503);
-const page = (path = "/", stamp = "6.0@01234567", shell = SLIM): Answer => ({
+const SOURCE = "https://github.com/Wempo-s-Silly-Projects/wempos-forum/tree/01234567";
+const page = (path = "/", stamp = "6.0@01234567", shell = SLIM, source = SOURCE): Answer => ({
   type: "text/html; charset=utf-8",
-  body: shell.replace("</head>", `<meta name="app-build" content="${stamp}"><link rel="canonical" href="https://forum.example${path}"></head>`),
+  body: shell.replace("</head>", `<meta name="app-build" content="${stamp}"><meta name="source-url" content="${source}"><link rel="canonical" href="https://forum.example${path}"></head>`),
 });
 const post = (id: number, more = {}) => ({
   id, body: SECRET_TEXT, board: "general", createdAt: "2026-12-01T00:00:00.000Z", author: { id: 1, username: "Ann_1" }, replyCount: 0, parent: null, ...more,
@@ -126,7 +129,7 @@ async function failures(overrides: Overrides, more: Partial<SmokeTarget> = {}) {
 }
 
 test("a healthy forum passes, in few requests, each with the override header", async () => {
-  for (const [depth, most] of [["full", 46], ["light", 8]] as const) {
+  for (const [depth, most] of [["full", 50], ["light", 8]] as const) {
     const { seen, origin } = await forum({ "/": page("/", "6.0@01234567", SHELL) });
     const results = await smoke(target(origin, { depth }));
     assert.deepEqual(results.filter((result) => !result.ok), [], depth);
@@ -168,8 +171,40 @@ test("a page or version from another build says so; a missing or odd stamp doesn
   for (const commit of ["", "0123456789-dirty", "main"]) assert.deepEqual(await other(stamped(commit)), [], commit);
 });
 
+// The browser compares the whole text, so a page that says it differently from
+// /api/version shows every visitor the "new version" banner, or reloads.
+test("the whole stamp has to match /api/version, on every kind of page", async () => {
+  for (const stamp of ["5.9@01234567", "01234567", "@01234567", " 6.0@01234567", `6.0@${COMMIT}`]) {
+    assert.deepEqual(await failures({ "/": page("/", stamp) }, { depth: "light" }), ["home page"], stamp);
+  }
+  assert.deepEqual(await failures({ "/signin": page("/signin", "5.9@01234567") }), ["sign-in page"]);
+  assert.deepEqual(await failures({ "/rules": page("/rules", "5.9@01234567") }), ["other pages"]);
+  const twice = page();
+  const doubled = { ...twice, body: (twice.body ?? "").replace("</head>", '<meta name="app-build" content="6.0@01234567"></head>') };
+  assert.deepEqual(await failures({ "/": doubled }, { depth: "light" }), ["home page"], "two stamps");
+});
+
+test("no owner can switch off a page every release has to have", () => {
+  for (const path of OTHER_PAGES) {
+    const { name } = routeForPath(path, "");
+    assert.notEqual(name, "not-found", path);
+    assert.ok(!Object.hasOwn(MODULE_ROUTES, name), path);
+  }
+});
+
+test("the source link has to lead to this commit, or to the owner's own address", async () => {
+  const linked = (source: string) => failures({ "/": page("/", undefined, undefined, source) }, { depth: "light" });
+  assert.deepEqual(await linked("https://example.org/my-fork"), []);
+  for (const wrong of ["", SOURCE.replace("01234567", "7654321"), SOURCE.replace("01234567", "main")]) {
+    assert.deepEqual(await linked(wrong), ["home page"], wrong);
+  }
+});
+
 test("the build stamp has to be this commit", async () => {
-  const stamped = (commit: unknown): Overrides => ({ "/api/version": json({ version: "6.0", commit }) });
+  // One deploy sets both, so a good stamp is on the page in the same length.
+  const stamped = (commit: unknown): Overrides => ({
+    "/api/version": json({ version: "6.0", commit }), ...([COMMIT, "0123456"].includes(String(commit)) ? { "/": page("/", `6.0@${String(commit)}`) } : {}),
+  });
   assert.deepEqual(await failures(stamped(COMMIT), { depth: "light" }), []);
   for (const commit of ["", "0123", "0123456", "fffffff", undefined, null, COMMIT + "0", COMMIT + "-dirty"]) {
     const wanted = commit === "0123456" ? [] : ["version"];
