@@ -189,20 +189,20 @@ function reminderStatements(env: Env, row: DueRow, now: number): ForumStatement[
 }
 
 // runDueBookmarkReminders(env, now) -> { sent, dropped }: one bounded batch
-// of due reminders, read through the remind_at index. Does nothing (one
-// settings read) while the module is off, so the table is never touched on a
-// database that hasn't had 0110 yet.
+// of due reminders, read through the remind_at index. Sends nothing while the
+// module is off.
 export async function runDueBookmarkReminders(
   env: Env, now: number = nowSeconds(),
 ): Promise<{ sent: number; dropped: number }> {
   const outcome = { sent: 0, dropped: 0 };
-  if (!(await isModuleOn(env, BOOKMARK_REMINDERS_MODULE))) return outcome;
+  // Due rows first (idx_bookmark_reminders_due), then the module switch
+  // only when something is due: this runs 1,440 times a day.
   const { results = [] } = await forumDb(env).prepare(DUE_SQL).bind(now, REMINDER_BATCH).all<DueRow>();
+  if (!results.length || !(await isModuleOn(env, BOOKMARK_REMINDERS_MODULE))) return outcome;
   // The visibility check costs up to 4 queries per member, so one run serves a
   // few members (oldest reminders first) and the next minute takes the rest.
   const members = [...new Set(results.map((row) => Number(row.user_id)))].slice(0, MEMBERS_PER_RUN);
   const due = results.filter((row) => members.includes(Number(row.user_id)));
-  if (!due.length) return outcome;
   const sending: DueRow[] = [];
   for (const member of members) sending.push(...await sendable(env, due.filter((row) => Number(row.user_id) === member)));
   // Only the exact rows we read go: a reminder moved meanwhile stays.
