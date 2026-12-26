@@ -17,21 +17,40 @@ You need two free accounts:
 1. Press the button above and sign in.
 2. Pick a name for your forum. It becomes part of your web address.
 3. Keep the suggested database (a new one).
-4. Fill in the two secrets. Each needs **at least 32 characters**. Typing six
-   or more random words is an easy way. Use a different phrase for each, and
-   save both somewhere safe, like a password manager.
-   - `PASSWORD_PEPPER` protects your members' passwords. Never change it.
-   - `SETUP_SECRET` is your one-time owner code.
+4. Type a `SETUP_SECRET`. It's your one-time owner code and needs **at least
+   32 characters**: six or more random words is an easy way. Keep a copy.
 5. Press **Deploy** and wait. The first time takes a few minutes.
-6. Open your forum's address and add `/setup` to the end. Type your
-   `SETUP_SECRET`, then choose your username and password. You're the owner.
-7. Write your first post.
+6. Open your forum's address. Name your forum, pick its language, choose your
+   username and password, and type your `SETUP_SECRET`. You're the owner.
+
+## Getting updates
+
+In the Cloudflare dashboard, open your Worker, then **Deployments**, then
+**View build history**. Open the menu next to the latest build and press
+**Retry build**. Each build fetches the newest version of the forum, updates
+your database and keeps your settings. If an update can't be done safely it
+stops, and your forum keeps running as it was.
+
+To stay on the version you have, add a build variable named `FORUM_UPDATES`
+with the value `off`.
+
+If you changed the forum's own files, an update keeps your changes, unless the
+new version changes the same file. Then it stops and tells you which file.
+
+## Your members' passwords
+
+The first build makes a secret called `PASSWORD_PEPPER`, which protects your
+members' passwords. Never change or delete it: nobody could sign in anymore.
+Cloudflare doesn't show secrets again after they're saved. If you want to be
+able to move your forum to another account or host later, set your own
+`PASSWORD_PEPPER` (at least 32 characters) in your Worker's settings, under
+**Variables and Secrets**, **before** you finish step 6, and keep a copy.
 
 ## If something goes wrong
 
 Open your Worker in the Cloudflare dashboard and look at the latest build log.
-The last few lines usually say what happened. If the setup page says setup is
-locked, your `SETUP_SECRET` is shorter than 32 characters.
+The last few lines say what happened. If your forum says setup is locked, your
+`SETUP_SECRET` is missing or shorter than 32 characters.
 
 ## Licence
 
