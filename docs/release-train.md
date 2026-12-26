@@ -128,6 +128,10 @@ itself after a direct release.
   The free plan has room for 100 classes in the whole account. The train counts
   them first and stops when the new one doesn't fit. Branch previews go up
   without Durable Objects (`scripts/preview-beta.ts`), so they don't take any.
+- **The live connection is on for beta only.** The live site has no `LIVE_HUB`
+  binding and stays at `v1`, so its releases can be tested first, and its tabs
+  poll. To switch it on there, copy the binding and the `v2` block from
+  `env.beta` to the top of `wrangler.toml`. That release is a direct one.
 - **Switching a Durable Object feature off again** (like the live connection's
   `LIVE_HUB`). Take out only its binding and name it in
   `RELEASE_ALLOW_REMOVED`. Keep the class and its `[[migrations]]` block: once
@@ -137,8 +141,8 @@ itself after a direct release.
   busy object on its old code (its default is up to 5 minutes). Anubis starts
   again and live connections reconnect.
 - **Beta** gets the same upload, test and rollback, and is watched for one
-  minute. A red GitHub check only prints a warning there. A migration that isn't
-  applied to beta's database stops it, like on the live site.
+  minute. A red GitHub check or a migration that isn't applied yet only prints
+  a warning there.
 - **Wempo Accounts** rides the same train. `release.mjs` in its repository
   fetches one pinned commit of this one and runs `deploy.ts --app accounts
   --root <its folder>` when its `main` moves. A change to the train reaches

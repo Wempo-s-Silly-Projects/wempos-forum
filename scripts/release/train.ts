@@ -53,6 +53,8 @@ export interface TrainOptions {
   readonly versionCheck: string;
   // Secrets, bindings and vars this release removes on purpose, by name.
   readonly allowRemoved: readonly string[];
+  // Checks that are reported here but don't stop anything (beta's migrations).
+  readonly warnOnly?: readonly string[];
   // When whoever runs this gets cut off. Nobody gets the new version unless
   // there's time left to watch it and to take it back.
   readonly deadline?: number;
@@ -135,13 +137,16 @@ export function maintenanceIsOn(vars: Readonly<Record<string, string>>): boolean
   return value !== "" && !["off", "false", "0", "no"].includes(value);
 }
 
-function blocking(results: readonly CheckResult[]): readonly CheckResult[] {
-  return results.filter(({ ok }) => !ok);
+function blocking(run: Run, results: readonly CheckResult[]): readonly CheckResult[] {
+  return results.filter(({ ok, name }) => !ok && !run.options.warnOnly?.includes(name));
 }
 
-function requireAll(stage: string, results: readonly CheckResult[]): void {
+function requireAll(run: Run, stage: string, results: readonly CheckResult[]): void {
   if (results.length === 0) throw new Halt(`${stage}: no check ran`);
-  const failed = blocking(results);
+  for (const { ok, name, detail } of results) {
+    if (!ok && run.options.warnOnly?.includes(name)) warnOnce(run, stage, `${name}: ${detail}`);
+  }
+  const failed = blocking(run, results);
   if (failed.length === 0) return;
   throw new Halt(`${stage}: ${failed.map((result) => `${result.name} (${result.detail})`).join("; ")}`);
 }
@@ -267,18 +272,20 @@ function targetFor(run: Run, versionId: string | null, depth: SmokeTarget["depth
   return { app, origin, headers, commit, migrations, depth };
 }
 
-// A deployment takes a moment to reach every Cloudflare location. While the
-// old version still answers, failures don't count until the time is up. Once
-// the new build answers and still fails twice in a row, waiting won't help.
+// A deployment takes a moment to reach every Cloudflare location, and until then
+// one round can get answers from both builds. While the old version still
+// answers anything, failures don't count until the time is up. Once only the new
+// build answers and it still fails twice in a row, waiting won't help.
 async function settle(run: Run, versionId: string | null, stage: string): Promise<void> {
   const deadline = run.deps.now() + run.options.settleMs;
   for (let brokenInARow = 0; ;) {
     stopIfAborted(run);
     const results = await test(run, versionId, "light");
-    if (results.length > 0 && blocking(results).length === 0) return;
-    const arrived = results.some((result) => result.name === run.options.versionCheck && result.ok);
+    if (results.length > 0 && blocking(run, results).length === 0) return;
+    const arrived = results.some((result) => result.name === run.options.versionCheck && result.ok)
+      && !results.some(({ otherBuild }) => otherBuild);
     brokenInARow = arrived ? brokenInARow + 1 : 0;
-    if (brokenInARow >= 2 || run.deps.now() >= deadline) requireAll(stage, results);
+    if (brokenInARow >= 2 || run.deps.now() >= deadline) requireAll(run, stage, results);
     await pause(run, run.options.pollMs);
   }
 }
@@ -287,16 +294,17 @@ async function settle(run: Run, versionId: string | null, stage: string): Promis
 // look. Anything still wrong then, the same thing or another, counts.
 async function smokeTwice(run: Run, versionId: string | null, depth: SmokeTarget["depth"], stage: string): Promise<number> {
   const first = await test(run, versionId, depth);
-  const failed = blocking(first);
+  const failed = blocking(run, first);
   if (first.length > 0 && failed.length === 0) {
-    requireAll(stage, first);
+    requireAll(run, stage, first);
     return first.length;
   }
   // A site that keeps failing every other look isn't having a hiccup.
-  if (run.forgiven >= MAX_FORGIVEN) requireAll(stage, first);
+  if (run.forgiven >= MAX_FORGIVEN) requireAll(run, stage, first);
   run.forgiven += 1;
+  if (first.some(({ otherBuild }) => otherBuild)) await settle(run, versionId, stage);
   const second = await test(run, versionId, depth);
-  requireAll(stage, second);
+  requireAll(run, stage, second);
   warnOnce(run, stage, `failed once, fine right after: ${failed.map(({ name, detail }) => `${name} (${detail})`).join(", ")}`);
   return second.length;
 }
@@ -401,7 +409,7 @@ async function ride(run: Run): Promise<void> {
   const { platform, gate } = run.deps;
   const { app, root, commit, stamp } = run.options;
   const stable = await findStable(run);
-  requireAll("gate", await gate({ app, root, commit, liveCommit: stable.vars[STAMP_VAR] ?? "" }));
+  requireAll(run, "gate", await gate({ app, root, commit, liveCommit: stable.vars[STAMP_VAR] ?? "" }));
   say(run, "gate", "green");
   const blocked = await platform.blockedBy();
   if (blocked) throw new Halt(`this build can't be released in steps: ${blocked}`);

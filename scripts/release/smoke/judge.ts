@@ -21,12 +21,13 @@
 // What a good answer looks like, whatever the page: the generic checks every
 // smoke check goes through first. Each throws a SmokeFailure whose text holds
 // a label, a status or a field name, and never anything the site sent.
-import { describe, isChallenge, isMaintenance, jsonValue, record, SmokeFailure, type Reply } from "./http.ts";
+import { describe, isChallenge, isMaintenance, jsonValue, OtherBuild, record, SmokeFailure, type Reply } from "./http.ts";
 
 export type Json = Readonly<Record<string, unknown>>;
 
 const MIN_COMMIT_PREFIX = 7;
 const FULL_COMMIT = 40;
+const CLEAN_COMMIT = /^[0-9a-f]{7,40}$/i;
 const APP_ROOT = /<main\b[^>]*\bid="main-content"/i;
 const APP_BUILD = /<meta\s+name="app-build"\s+content="([^"]*)"/i;
 
@@ -41,6 +42,14 @@ export function sameCommit(a: string, b: string): boolean {
   const [short, long] = [a.trim().toLowerCase(), b.trim().toLowerCase()].sort((x, y) => x.length - y.length) as [string, string];
   if (short.length < MIN_COMMIT_PREFIX || !long.startsWith(short)) return false;
   return long.length === short.length || (long.length <= FULL_COMMIT && /^[0-9a-f]+$/.test(long.slice(short.length)));
+}
+
+// Fails unless `stamp` is this build's. A clean stamp of another commit is another
+// build answering; an empty or odd one is this build being wrong.
+export function expectBuild(reply: Reply, stamp: string, commit: string, reason: string): void {
+  if (sameCommit(stamp, commit)) return;
+  if (CLEAN_COMMIT.test(stamp.trim())) throw new OtherBuild(`${reply.label}: ${reason}`);
+  fail(reply, reason);
 }
 
 function expectAnswer(reply: Reply, status: number, types: readonly string[]): void {
@@ -82,7 +91,7 @@ export function expectPage(reply: Reply, commit: string): string {
   if (!/<title>[^<]*\S[^<]*<\/title>/i.test(html)) fail(reply, "the page has no title");
   if (!/<script\b[^>]*\btype="module"[^>]*\bsrc="/i.test(html)) fail(reply, "the page loads no app script");
   const stamp = APP_BUILD.exec(html)?.[1] ?? "";
-  if (!sameCommit(stamp.slice(stamp.lastIndexOf("@") + 1), commit)) fail(reply, "the page is not stamped with this build");
+  expectBuild(reply, stamp.slice(stamp.lastIndexOf("@") + 1), commit, "the page is not stamped with this build");
   return html;
 }
 

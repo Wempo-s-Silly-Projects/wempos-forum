@@ -157,6 +157,14 @@ test("one broken kind of thread is enough, and the kinds are looked for", async 
   assert.deepEqual(mostDifferent([], 4), []);
 });
 
+test("a page or version from another build says so; a missing or odd stamp doesn't", async () => {
+  const other = async (overrides: Overrides) =>
+    (await smoke(target((await forum(overrides)).origin, { depth: "light" }))).filter(({ otherBuild }) => otherBuild).map(({ name }) => name);
+  const stamped = (commit: string): Overrides => ({ "/": page("/", `6.0@${commit}`), "/api/version": json({ version: "6.0", commit }) });
+  assert.deepEqual(await other(stamped("db230a1")), ["version", "home page"]);
+  for (const commit of ["", "0123456789-dirty", "main"]) assert.deepEqual(await other(stamped(commit)), [], commit);
+});
+
 test("the build stamp has to be this commit", async () => {
   const stamped = (commit: unknown): Overrides => ({ "/api/version": json({ version: "6.0", commit }) });
   assert.deepEqual(await failures(stamped(COMMIT), { depth: "light" }), []);

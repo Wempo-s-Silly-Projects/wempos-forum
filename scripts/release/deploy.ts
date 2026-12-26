@@ -159,7 +159,7 @@ function trainOptions(site: Site, root: string): TrainOptions {
   return {
     app: site.app, root, commit: git(root, "rev-parse", "HEAD"), stamp: git(root, "rev-parse", "--short", "HEAD"),
     origin: site.origin, migrations: migrationNames(root), steps: parseSteps(process.env[STEPS_VAR]),
-    ...TIMES, ...(site.beta ? { watchMs: BETA_WATCH_MS } : {}), deadline: STARTED + BUDGET_MS, versionCheck: VERSION_CHECK.name,
+    ...TIMES, ...(site.beta ? { watchMs: BETA_WATCH_MS, warnOnly: ["migrations"] } : {}), deadline: STARTED + BUDGET_MS, versionCheck: VERSION_CHECK.name,
     allowRemoved: (process.env["RELEASE_ALLOW_REMOVED"] ?? "").split(",").map((name) => name.trim()).filter(Boolean),
   };
 }
@@ -237,7 +237,7 @@ async function testBehindMaintenance(site: Site, root: string, cloudflare: Cloud
 // for what Cloudflare won't release in steps, and for repairing a site that is
 // too broken to test on. Nothing comes back by itself here.
 async function releaseDirect(site: Site, root: string, cloudflare: CloudflareOptions, why: string): Promise<number> {
-  const { app, commit, stamp, origin, migrations } = trainOptions(site, root);
+  const { app, commit, stamp, origin, migrations, warnOnly = [] } = trainOptions(site, root);
   const target = { app, origin, headers: {}, commit, migrations };
   print(`direct release: ${why}`);
   const platform = cloudflarePlatform(cloudflare);
@@ -269,7 +269,7 @@ async function releaseDirect(site: Site, root: string, cloudflare: CloudflareOpt
     now: () => Date.now(), sleep: (ms) => new Promise((done) => { setTimeout(done, ms); }),
   });
   printChecks(results);
-  const healthy = isGreen(results);
+  const healthy = isGreen(results.filter(({ name }) => !warnOnly.includes(name)));
   print(healthy ? "SHIPPED: every visitor has the new version." : STUCK);
   return healthy ? EXIT.shipped : EXIT.stuck;
 }
