@@ -32,7 +32,7 @@ import { totpAt } from "../../api/core/totp.js";
 import { ROOT } from "./server.js";
 import { PASSWORD, closeBrowser, openBrowser, signUp, visitor } from "./visitor.js";
 
-before(openBrowser);
+before(() => openBrowser());
 after(closeBrowser);
 
 const codeFor = (secret) => totpAt(secret, Math.floor(Date.now() / 1000));
