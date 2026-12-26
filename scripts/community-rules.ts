@@ -49,6 +49,21 @@ export interface CommunityManifest {
   readonly settings: Readonly<Record<string, Config>>;
 }
 
+// In community.json the files are a list of "<path> <SHA-256>" lines. Written as
+// { "<path>": "<SHA-256>" }, secret scanners take the checksum of a file such as
+// api/core/auth.ts for a key. The first copies were made that way, so both read.
+export const listHashes = (files: Hashes): string[] => Object.entries(files).map(([path, hash]) => `${path} ${hash}`);
+
+export function parseManifest(text: string): CommunityManifest {
+  const raw = JSON.parse(text) as Omit<CommunityManifest, "files"> & { readonly files: Hashes | readonly string[] };
+  if (!Array.isArray(raw.files)) return raw as CommunityManifest;
+  const lines = raw.files as readonly string[];
+  return { ...raw, files: Object.fromEntries(lines.map((line) => {
+    const at = line.lastIndexOf(" ");
+    return [line.slice(0, at), line.slice(at + 1)];
+  })) };
+}
+
 const isObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
