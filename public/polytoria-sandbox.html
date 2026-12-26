@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- SPDX-FileCopyrightText: 2026 ItsWempo -->
+<!-- The sealed box a posted script preview runs in. The forum loads it in an
+     iframe with sandbox="allow-scripts" (no same-origin: no cookies, no
+     storage, no access to the page). Its own policy (POLYTORIA_SANDBOX_CSP in
+     api/core/http.ts) also sandboxes it, blocks every network request and
+     admits only the script below (by its hash), blob: workers and WebAssembly.
+     The script's sha256 is POLYTORIA_SANDBOX_SCRIPT_HASH in constants.ts:
+     change one byte between the script tags and the test asks for the new hash. -->
+<html lang="en">
+<meta charset="utf-8">
+<title>preview sandbox</title>
+<body>
+<script>
+"use strict";
+{
+  let worker = null;
+  let url = null;
+  const parentWin = window.parent;
+  const halt = () => {
+    if (worker) worker.terminate();
+    worker = null;
+    if (url) URL.revokeObjectURL(url);
+    url = null;
+  };
+  addEventListener("message", (event) => {
+    if (parentWin === window || event.source !== parentWin) return;
+    const msg = event.data && typeof event.data === "object" ? event.data : {};
+    if (msg.type === "stop") {
+      halt();
+      return;
+    }
+    if (msg.type !== "run" || typeof msg.code !== "string" || !msg.job || typeof msg.job !== "object") return;
+    halt();
+    url = URL.createObjectURL(new Blob([msg.code], { type: "text/javascript" }));
+    worker = new Worker(url);
+    worker.onmessage = (e) => parentWin.postMessage(e.data, "*");
+    worker.onerror = () => parentWin.postMessage({ type: "done", exitReason: "crash" }, "*");
+    worker.postMessage(msg.job);
+  });
+  if (parentWin !== window) parentWin.postMessage({ type: "ready" }, "*");
+}
+</script>
+</body>
+</html>

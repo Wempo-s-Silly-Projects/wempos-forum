@@ -45,6 +45,8 @@ import { formatFullTime, formatPostTime } from "./reltime.js";
 import { createCopyLinkButton } from "./copy-link.js";
 import { createCopyCodeButton } from "./copy-code.js";
 import { codeBlockPlan, highlightCodeBlocks } from "./code-highlight.js";
+import { createPolytoriaPanel, isPolytoriaFence } from "./polytoria-panel.js";
+import { createPolyWorldCard, POLY_WORLD_MIME } from "./embeds/poly-world-card.js";
 import { COMMAND_LINE_LANGUAGE, COMMAND_PROMPT, commandLinePlan } from "./command-line.js";
 import { createMathNode, splitMath } from "./math.js";
 import { createJsonTreeToggle, enhanceRenderedBody, isAnsiFence, isMermaidFence, jsonTreePlan } from "./rich-blocks.js";
@@ -184,6 +186,11 @@ const renderAttachments = (post            , document          , article        
   const strip = createElement(document, "div", "post-attachments");
   const total = attachments.length;
   for (const [index, attachment] of attachments.entries()) {
+    // `.poly` worlds: an "open in 3D" card instead of an image.
+    if (attachment.mime === POLY_WORLD_MIME) {
+      strip.append(createPolyWorldCard(document, { url: attachmentUrl(attachment), awaiting: Boolean(attachment.awaiting) }));
+      continue;
+    }
     const image = createElement(document, "img", "post-attachment");
     image.src = attachmentUrl(attachment);
     image.alt = "";
@@ -292,7 +299,9 @@ function createCodeBlock(document          , block           , work          ) {
     if (source) work.mermaid.push({ pre, source });
   }
   if (ansi) work.ansi.push({ code, source: text });
-  return { pre, code: plan.highlight ? code : null };
+  // ```polytoria: a Run button and output panel under the block (lazy).
+  const panel = isPolytoriaFence(block.info) ? createPolytoriaPanel(document, () => text) : null;
+  return { pre, code: plan.highlight ? code : null, panel };
 }
 
 // options.checklist ({ postId, body }): only for the post's own author, so
@@ -340,9 +349,10 @@ function appendMarkup(
 function appendBlocks(document          , article         , body        , highlightable               , work          ) {
   for (const block of parseBlocks(body)) {
     if (block.kind === "code") {
-      const { pre, code } = createCodeBlock(document, block, work);
+      const { pre, code, panel } = { panel: null, ...createCodeBlock(document, block, work) };
       if (code) highlightable.push(code);
       article.append(pre);
+      if (panel) article.append(panel);
       continue;
     }
     if (block.kind === "heading") {

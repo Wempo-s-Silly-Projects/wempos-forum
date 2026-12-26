@@ -19,10 +19,10 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 import { forumDb, withRequestDb } from "./api/core/forum-db.ts";
-import { HttpError, json, secureResponse, securityHeaders, unconditional } from "./api/core/http.ts";
+import { HttpError, json, polytoriaSandboxHeaders, secureResponse, securityHeaders, unconditional } from "./api/core/http.ts";
 import { sealLegacyTotpSecrets } from "./api/core/totp-secret-box.ts";
 import { withoutFeedbackCounts } from "./api/core/feedback-counts.ts";
-import { STATIC_HTML_PAGES } from "./constants.ts";
+import { POLYTORIA_SANDBOX_PATH, STATIC_HTML_PAGES } from "./constants.ts";
 import { dispatch, errorReply } from "./api/core/http-base.ts";
 import { codedErrorReply } from "./api/core/error-codes.ts";
 import { negotiateApiError } from "./api/core/problem-details.ts";
@@ -256,6 +256,27 @@ async function stampedAssetResponse(assetResponse: Response, env: Env, request: 
 
 const PLAIN_404_PREFIXES = ["/.well-known/", "/locales/"];
 const PLAIN_404_CACHE = "public, max-age=60";
+
+// The Polytoria preview's sealed page: the static file as it is (never the
+// app shell, never stamped) under its own policy (api/core/http.ts). Both
+// spellings answer.
+async function polytoriaSandboxResponse(request: Request, env: Env, url: URL): Promise<Response | null> {
+  if (url.pathname !== POLYTORIA_SANDBOX_PATH && url.pathname !== POLYTORIA_SANDBOX_PATH + ".html") return null;
+  if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "that method isn't supported." }, 405);
+  if (!env.ASSETS) return json({ error: "static assets are not configured." }, 503);
+  // The binding may answer the .html spelling with a redirect to the bare path.
+  let asset = await env.ASSETS.fetch(new Request(new URL(POLYTORIA_SANDBOX_PATH + ".html", url), { method: "GET", redirect: "manual" }));
+  if (asset.status >= 300 && asset.status < 400) {
+    await asset.body?.cancel();
+    asset = await env.ASSETS.fetch(new Request(new URL(POLYTORIA_SANDBOX_PATH, url), { method: "GET" }));
+  }
+  const type = asset.headers.get("Content-Type") || "";
+  if (asset.status !== 200 || !type.includes("text/html")) {
+    await asset.body?.cancel();
+    return new Response("not found\n", { status: 404, headers: polytoriaSandboxHeaders({ "Content-Type": "text/plain; charset=utf-8" }) });
+  }
+  return new Response(request.method === "HEAD" ? null : asset.body, { status: 200, headers: polytoriaSandboxHeaders(asset.headers) });
+}
 
 function honestAssetResponse(assetResponse: Response, url: URL): Response {
   const type = assetResponse.headers.get("Content-Type") || "";
@@ -608,6 +629,12 @@ export default {
       if (handoff) return secureResponse(handoff);
     } catch (error) {
       return errorReply(error, "admin handoff failed:");
+    }
+    try {
+      const sandbox = await polytoriaSandboxResponse(request, env, url);
+      if (sandbox) return sandbox;
+    } catch (error) {
+      return errorReply(error, "preview sandbox request failed:");
     }
     if (!env.ASSETS) return json({ error: "static assets are not configured." }, 503);
     try {

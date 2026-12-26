@@ -19,6 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 import { t } from "./i18n.ts";
+import { isComposerWorldFile } from "./attachments.ts";
 import type { CompressionOptions } from "./vendor/browser-image-compression.mjs";
 import type { GpsOutput } from "./vendor/exifr/lite.esm.mjs";
 
@@ -184,6 +185,7 @@ export async function prepareImageUploads(
   options: UploadOptions = {},
 ): Promise<File[]> {
   const prepared: File[] = [];
-  for (const file of files ?? []) prepared.push(await prepareImageUpload(file, options));
+  // `.poly` worlds are not images: they go up as chosen (the server checks them).
+  for (const file of files ?? []) prepared.push(isComposerWorldFile(file) ? file : await prepareImageUpload(file, options));
   return prepared;
 }

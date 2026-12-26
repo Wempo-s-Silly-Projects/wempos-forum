@@ -78,7 +78,7 @@ not_found_handling = "single-page-application"
 # Negative patterns win over "/*", so these never invoke the Worker or count
 # against the free plan's daily request cap. Docs, 2026-12-17:
 # https://developers.cloudflare.com/workers/static-assets/binding/#run_worker_first
-run_worker_first = ["/*", "!/js/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fun.css", "!/img/*", "!/fonts/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
+run_worker_first = ["/*", "!/js/*", "!/polytoria/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fun.css", "!/img/*", "!/fonts/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
 
 # Stock Anubis (the CAPTCHA): upstream's Go program, compiled to WebAssembly
 # by scripts/build-anubis.ts, runs in this Durable Object (api/core/anubis.ts).
@@ -267,7 +267,7 @@ not_found_handling = "single-page-application"
 # Negative patterns win over "/*", so these never invoke the Worker or count
 # against the free plan's daily request cap. Docs, 2026-12-17:
 # https://developers.cloudflare.com/workers/static-assets/binding/#run_worker_first
-run_worker_first = ["/*", "!/js/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fun.css", "!/img/*", "!/fonts/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
+run_worker_first = ["/*", "!/js/*", "!/polytoria/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fun.css", "!/img/*", "!/fonts/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
 
 # Wempo Chat for admin-panel moderation (same live chat as production; beta's
 # CHAT_LINK_TOKEN holds the same value, so beta admins can moderate it too).
@@ -558,7 +558,7 @@ not_found_handling = "single-page-application"
 # 100k/day cap (12-16 outage: a crawler x every JS module counted); their
 # security headers come from public/_headers. The Worker still handles API,
 # pages, /emoji.css, feeds, discovery, maintenance and honest 404s.
-run_worker_first = ["/*", "!/js/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fonts/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
+run_worker_first = ["/*", "!/js/*", "!/polytoria/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fonts/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
 
 [[env.preview.d1_databases]]
 binding = "FORUM_DB"

@@ -4872,6 +4872,88 @@ th[aria-sort="descending"]::after { content: " \2193"; }
   border-radius: var(--button-radius);
 }
 .embed-audio .plyr { --plyr-audio-controls-background: var(--field); --plyr-audio-control-color: var(--ink); }
+/* Polytoria script preview (polytoria-panel.js): Run under a ```polytoria
+   block, output painted line by line. Honest "not supported yet" lines get
+   a dashed rule and bold ink so nobody mistakes them for script output. */
+.polytoria-preview { margin: -0.25rem 0 1rem; display: grid; gap: 0.4rem; }
+.polytoria-preview-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.polytoria-status { font-size: 0.85rem; color: var(--muted); }
+.polytoria-preview-note { margin: 0; font-size: 0.8rem; color: var(--muted); }
+.polytoria-output {
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  max-block-size: 24rem;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--button-radius);
+  background: var(--field);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+}
+.polytoria-line-warn { color: var(--coral-dark); }
+.polytoria-line-error { color: var(--error-ink); font-weight: 600; }
+.polytoria-line-note { color: var(--muted); font-style: italic; }
+.polytoria-line-unsupported {
+  display: block;
+  color: var(--green-ink);
+  font-weight: 700;
+  border-inline-start: 3px dashed var(--green-ink);
+  padding-inline-start: 0.5rem;
+}
+.polytoria-sandbox-frame { display: none; }
+/* `.poly` worlds: the "open in 3D" card, then the viewer and explorer. */
+.embed-world-stage {
+  position: relative;
+  min-block-size: 10rem;
+  border: 1px solid var(--line);
+  border-radius: var(--button-radius);
+  overflow: hidden;
+  background: var(--field);
+}
+.embed-world-load {
+  inline-size: 100%;
+  min-block-size: 10rem;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 1rem;
+  border: 0;
+  background: linear-gradient(135deg, var(--soft-green), var(--field));
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.embed-world-load:hover:not(:disabled) { background: var(--soft-green); }
+.embed-world-load:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.embed-world-load:disabled { cursor: progress; opacity: 0.7; }
+.embed-world-action { font-weight: 700; color: var(--green-ink); }
+.embed-world-name { font-size: 0.85rem; overflow-wrap: anywhere; }
+.embed-world-note { font-style: italic; }
+.embed-world-status { margin: 0; padding: 0.5rem 0.75rem; font-size: 0.85rem; color: var(--muted); }
+.embed-world-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(12rem, 18rem);
+  block-size: min(60vh, 32rem);
+}
+.embed-world-view { min-block-size: 0; }
+.embed-world-side { display: flex; flex-direction: column; min-block-size: 0; border-inline-start: 1px solid var(--line); }
+.embed-world-tree,
+.embed-world-props { flex: 1; overflow: auto; padding: 0.4rem 0.5rem; font-size: 0.8rem; }
+.embed-world-props { border-block-start: 1px solid var(--line); }
+.embed-world-tree ul { list-style: none; margin: 0; padding-inline-start: 0.75rem; }
+.embed-world-tree button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 0.1rem 0.2rem; }
+.embed-world-tree .selected { background: var(--green-ink); color: var(--field); border-radius: 3px; }
+.embed-world-props table { border-collapse: collapse; inline-size: 100%; }
+.embed-world-props th,
+.embed-world-props td { border-block-end: 1px solid var(--line); padding: 0.15rem 0.3rem; text-align: start; vertical-align: top; overflow-wrap: anywhere; font-weight: 400; }
+.embed-world-props th { color: var(--muted); inline-size: 40%; }
+@media (max-width: 720px) {
+  .embed-world-layout { grid-template-columns: minmax(0, 1fr); block-size: auto; }
+  .embed-world-view { block-size: 50vh; }
+  .embed-world-side { max-block-size: 40vh; border-inline-start: 0; border-block-start: 1px solid var(--line); }
+}
 /* Batch L reader safety: the lookalike-link warning and the text-only link
    preview card. */
 .link-warning {

@@ -74,7 +74,9 @@ test("addComposerFiles still refuses oversize files and a fourth file", () => {
 });
 
 test("isComposerImageType mirrors COMPOSER_ACCEPT exactly", () => {
-  for (const type of COMPOSER_ACCEPT.split(",")) assert.equal(isComposerImageType({ type }), true, type);
+  // ".poly" in the list is a file extension for world files, which have no
+  // MIME type (isComposerWorldFile, tests/polytoria-preview.test.ts).
+  for (const type of COMPOSER_ACCEPT.split(",").filter((entry) => entry.includes("/"))) assert.equal(isComposerImageType({ type }), true, type);
   for (const type of ["", "image/svg+xml", "image/heic", "text/plain", undefined]) {
     assert.equal(isComposerImageType({ type }), false, String(type));
   }

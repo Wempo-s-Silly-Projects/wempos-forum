@@ -213,7 +213,17 @@ export const WAVESURFER_STYLE_HASH = "sha256-x/KmdM/SGREoWmRNaCGscEMcg0v66RABBc4
 // its /npm/ path, and the hash of the inline import map in public/index.html
 // (rewritten by scripts/vendor-importmap.ts, pinned by tests/vendor-cdn.test.ts).
 export const VENDOR_CDN_SOURCE = "https://cdn.jsdelivr.net/npm/";
-export const VENDOR_IMPORT_MAP_HASH = "sha256-Rzu8DUWX75JKbWMXumsmT5HUDrv2YJ+9JY+6ybNc7sc=";
+export const VENDOR_IMPORT_MAP_HASH = "sha256-e7i/bVDi1nOH2UFfve145GY/MyP7ZW3PnEHXl71BFmM=";
+
+// The Polytoria script preview's sealed page (public/polytoria-sandbox.html)
+// and the sha256 of its one inline script, the only script its policy admits
+// (POLYTORIA_SANDBOX_CSP in api/core/http.ts; pinned by
+// tests/polytoria-preview.test.ts). `.poly` world files may be attached to
+// posts up to 2 MB; they are stored and served under POLY_WORLD_MIME.
+export const POLYTORIA_SANDBOX_PATH = "/polytoria-sandbox";
+export const POLYTORIA_SANDBOX_SCRIPT_HASH = "sha256-TSJhphnscsMkeTFmkCjztNEIfX7mowhmefJPXc/OINs=";
+export const POLY_WORLD_MIME = "application/x-poly-world";
+export const MAX_POLY_WORLD_BYTES = 2 * 1024 * 1024;
 
 export const STATIC_HTML_PAGES = Object.freeze(["/offline.html", "/maintenance.html"]);
 

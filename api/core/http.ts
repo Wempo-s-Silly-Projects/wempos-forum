@@ -32,7 +32,7 @@
 import { parse as parseMediaType } from "content-type";
 import secureJson from "secure-json-parse";
 import {
-  RATE_LIMIT_BINDINGS, VENDOR_CDN_SOURCE, VENDOR_IMPORT_MAP_HASH, WAVESURFER_STYLE_HASH, YOUTUBE_EMBED_ORIGIN,
+  POLYTORIA_SANDBOX_SCRIPT_HASH, RATE_LIMIT_BINDINGS, VENDOR_CDN_SOURCE, VENDOR_IMPORT_MAP_HASH, WAVESURFER_STYLE_HASH, YOUTUBE_EMBED_ORIGIN,
 } from "../../constants.ts";
 import {
   HttpError,
@@ -100,7 +100,10 @@ const DOCUMENT_CSP_SPLICES: ReadonlyArray<readonly [from: string, to: string]> =
   ["style-src 'self';", "style-src 'self' '" + WAVESURFER_STYLE_HASH + "' " + VENDOR_CDN_SOURCE + ";"],
   ["img-src 'self' data:;", "img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' " + VENDOR_CDN_SOURCE + ";"],
   ["connect-src 'self';", "connect-src 'self' blob: " + VENDOR_CDN_SOURCE + ";"],
-  ["object-src 'none';", "frame-src " + YOUTUBE_EMBED_ORIGIN + "; object-src 'none';"],
+  // 'self' is for the Polytoria preview's sealed page only: every other
+  // same-origin document answers frame-ancestors 'none' and X-Frame-Options
+  // DENY, so it is the one page a forum document can actually frame.
+  ["object-src 'none';", "frame-src 'self' " + YOUTUBE_EMBED_ORIGIN + "; object-src 'none';"],
 ];
 
 export function forumDocumentSecurityHeaders(headers: HeadersInit = new Headers()): Headers {
@@ -113,6 +116,30 @@ export function forumDocumentSecurityHeaders(headers: HeadersInit = new Headers(
     "Content-Security-Policy",
     DOCUMENT_CSP_SPLICES.reduce((policy, [from, to]) => policy.replace(from, to), csp),
   );
+  return result;
+}
+
+// The Polytoria script preview's sealed page (public/polytoria-sandbox.html,
+// served at POLYTORIA_SANDBOX_PATH). Its own policy, never the forum's:
+// the one inline script by its exact hash, blob: workers (the script engine
+// runs in one) and 'wasm-unsafe-eval' (the engine is WebAssembly). Nothing
+// else loads and nothing connects anywhere (connect-src 'none'). sandbox
+// keeps it an opaque origin even when opened directly, and only a forum page
+// may frame it (frame-ancestors 'self'). This is the only response anywhere
+// that admits 'wasm-unsafe-eval' or blob: scripts.
+export const POLYTORIA_SANDBOX_CSP =
+  "default-src 'none'; script-src '" + POLYTORIA_SANDBOX_SCRIPT_HASH + "' blob: 'wasm-unsafe-eval'; " +
+  "worker-src blob:; connect-src 'none'; img-src 'none'; style-src 'none'; font-src 'none'; " +
+  "media-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'; " +
+  "frame-ancestors 'self'; sandbox allow-scripts";
+
+export function polytoriaSandboxHeaders(headers: HeadersInit = new Headers()): Headers {
+  const result = securityHeaders(headers);
+  result.set("Content-Security-Policy", POLYTORIA_SANDBOX_CSP);
+  result.set("X-Frame-Options", "SAMEORIGIN");
+  result.set("Referrer-Policy", "no-referrer");
+  result.set("X-Robots-Tag", "noindex, nofollow");
+  result.set("Cache-Control", "no-cache");
   return result;
 }
 

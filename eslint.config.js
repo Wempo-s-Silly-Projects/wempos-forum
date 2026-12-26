@@ -38,6 +38,7 @@ export default defineConfig([
     '.wrangler/**',
     'docs/**',
     'worker-configuration.d.ts',
+    'public/polytoria/runner.js', // emscripten build output (REUSE.toml)
   ]),
   js.configs.recommended,
   {
@@ -47,6 +48,13 @@ export default defineConfig([
   {
     files: ['public/js/**/*.{js,mjs}'],
     languageOptions: { globals: { ...globals.browser } },
+  },
+  {
+    // The Polytoria preview's world modules and worker glue, ported as-is
+    // from the reference implementation (page, module worker, blob worker).
+    files: ['public/polytoria/**/*.js'],
+    languageOptions: { globals: { ...globals.browser, ...globals.worker, createPolyRunner: 'readonly' } },
+    rules: { 'no-useless-escape': 'off' },
   },
   {
     files: ['public/sw.js'],

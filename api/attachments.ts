@@ -34,6 +34,9 @@ import {
   sniffImageMime,
 } from "./core/images.ts";
 import { assembledGifBytes, GIF_FIELD } from "./gifs.ts";
+import {
+  isPolyWorldName, MAX_POLY_WORLD_BYTES, POLY_WORLD_MIME, polyWorldResponse, sniffPolyWorld,
+} from "./core/poly-world.ts";
 
 export const MAX_ATTACHMENT_FILES = 3;
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
@@ -137,6 +140,12 @@ export async function readComposedBody(request: Request, env: Env, options: Comp
       if (value.size > MAX_ATTACHMENT_BYTES) {
         throw new HttpError(413, "each image has to be 10 MiB or smaller.");
       }
+      // `.poly` worlds (2 MB cap) ride the same field and the same review
+      // queue; the name picks the path, the bytes still have to agree.
+      if (isPolyWorldName(value.name)) {
+        files.push(await readPolyWorld(env, value, options));
+        continue;
+      }
       const bytes = new Uint8Array(await value.arrayBuffer());
       const mime = sniffImageMime(bytes);
       if (!mime) {
@@ -185,6 +194,31 @@ export async function readComposedBody(request: Request, env: Env, options: Comp
   }
   const gifEntries = await gifReferenceEntries(forumDb(env), gifIds, options.replayPostId);
   return { fields, files, gifIds, gifEntries };
+}
+
+// One `.poly` world part, checked (size, opening bytes, TAKE IT DOWN list)
+// and hashed like an image; it has no dimensions and no metadata to strip.
+async function readPolyWorld(env: Env, value: File, options: ComposeOptions): Promise<ComposedFile> {
+  if (value.size > MAX_POLY_WORLD_BYTES) {
+    throw new HttpError(413, "each world file has to be 2 MB or smaller.");
+  }
+  const bytes = new Uint8Array(await value.arrayBuffer());
+  if (!sniffPolyWorld(bytes)) {
+    throw new HttpError(400, "that .poly file doesn't look like a world.");
+  }
+  const hash = await sha256Hex(bytes);
+  if (await isNciiBlockedHash(forumDb(env), hash)) throw new HttpError(400, "this file can't be posted here.");
+  const canonical = await lookupCanonicalByHash(forumDb(env), hash);
+  return {
+    mime: POLY_WORLD_MIME, bytes, hash,
+    preApproved: Boolean(canonical) || options.autoApprove === true,
+    width: null, height: null,
+  };
+}
+
+// Egress for any stored attachment: worlds by their own rules, images by theirs.
+function storedAttachmentResponse(bytes: Uint8Array, mime: unknown, cacheControl: string): Response | null {
+  return mime === POLY_WORLD_MIME ? polyWorldResponse(bytes, cacheControl) : imageResponse(bytes, mime, cacheControl);
 }
 
 // Resolves library-gif ids to their approved rows ({ id, hash, mime } each):
@@ -413,7 +447,7 @@ async function handleAttachmentServingRoute(request: Request, env: Env, path: st
     if (viewer && (viewer.id === Number(row.created_by) || isStaff)) {
       const bytes = await assembledChunkBytes(forumDb(env), row.id, "pending");
       if (bytes) {
-        const response = imageResponse(bytes, row.mime, "private, max-age=300");
+        const response = storedAttachmentResponse(bytes, row.mime, "private, max-age=300");
         if (response) return response;
       }
     }
@@ -446,7 +480,7 @@ async function approvedAttachmentResponse(env: Env, row: Row) {
   // claimed MIME, and the response carries the defensive header set (sniffed
   // Content-Type, nosniff, Content-Disposition). Mismatch is fail-safe — the
   // shared 404, never a best-guess serve.
-  return imageResponse(bytes, mime, "public, max-age=31536000, immutable");
+  return storedAttachmentResponse(bytes, mime, "public, max-age=31536000, immutable");
 }
 
 // mod desk for pending attachments: the oldest-first queue, then the

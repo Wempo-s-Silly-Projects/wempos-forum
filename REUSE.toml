@@ -346,3 +346,16 @@ path = "scripts/forum-font/unicode-coverage.json"
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Unicode, Inc."
 SPDX-License-Identifier = "Unicode-3.0"
+
+# The Polytoria script preview's engine, committed as built output.
+# runner.js is one emscripten file (WebAssembly inlined) compiled from
+# upstream Luau 0.720 (MIT, Roblox) plus the forum's host (AGPL-3.0-or-later
+# AND MPL-2.0: it follows Polytoria's MPL-2.0 engine behaviour). prelude.luau
+# is the generated script prelude, built from Polytoria's MPL-2.0 API data.
+# Neither can be rebuilt at deploy: that needs emsdk and a Luau checkout,
+# which the Workers Builds image does not have (unlike Go for Anubis).
+[[annotations]]
+path = ["public/polytoria/runner.js", "public/polytoria/prelude.luau"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 ItsWempo", "2019-2025 Roblox Corporation", "Polytoria contributors"]
+SPDX-License-Identifier = "AGPL-3.0-or-later AND MPL-2.0 AND MIT"

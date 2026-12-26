@@ -96,7 +96,7 @@ test("the HTML leg loosens nothing beyond the pinned splices", () => {
   assert.equal(got(html, "style-src")[2], VENDOR_CDN_SOURCE);
   assert.deepEqual(html.get("font-src"), ["'self'", VENDOR_CDN_SOURCE]);
   assert.deepEqual(html.get("connect-src"), ["'self'", "blob:", VENDOR_CDN_SOURCE]);
-  assert.deepEqual(html.get("frame-src"), ["https://www.youtube-nocookie.com"]);
+  assert.deepEqual(html.get("frame-src"), ["'self'", "https://www.youtube-nocookie.com"]);
   for (const name of ["default-src", "script-src", "style-src"]) {
     for (const source of got(html, name)) assert.doesNotMatch(source, /unsafe-|^\*$|^https?:$|^https?:\/\/\*|^data:$|^blob:$/, `${name} ${source}`);
   }
