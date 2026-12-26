@@ -31,7 +31,7 @@ import { rateLimit } from "../core/http.js";
 import { isUploaded, latestJob } from "./jobs.js";
 import { refuse } from "./refusals.js";
 
-const HEADER = "X-Import-Key";
+export const IMPORT_KEY_HEADER = "X-Import-Key";
 const DAY_SECONDS = 86_400;
 
 export async function newImportKey(sessionHash) {
@@ -39,7 +39,7 @@ export async function newImportKey(sessionHash) {
   return { key, settings: { keyHash: await sha256Hex(key), keyUntil: nowSeconds() + DAY_SECONDS, keySession: sessionHash } };
 }
 
-export const hasImportKey = (request) => request.headers.has(HEADER);
+export const hasImportKey = (request) => request.headers.has(IMPORT_KEY_HEADER);
 
 async function opens(database, job, key) {
   if (!/^[A-Za-z0-9_-]{43}$/.test(key) || !job || !isUploaded(job.source) || !["scanning", "scanned"].includes(job.status)) return false;
@@ -55,7 +55,7 @@ async function opens(database, job, key) {
 export async function jobForKey(request, env) {
   await rateLimit(request, env, "write");
   const job = await latestJob(db(env));
-  if (!(await opens(db(env), job, request.headers.get(HEADER) ?? ""))) {
+  if (!(await opens(db(env), job, request.headers.get(IMPORT_KEY_HEADER) ?? ""))) {
     refuse(401, "import_key", "that key doesn't work (anymore). sign in, cancel this import on the import page and make a new command.");
   }
   await assertNotBanned(env, job.settings.createdBy);
