@@ -63,6 +63,7 @@ import { createChatAccountList, createChatAccountRow, createChatMessages } from 
 import type { ChatAccount, ChatMessage } from "../desk/wempo-chat.ts";
 import { createSettingsPanel } from "../desk/settings.ts";
 import { createExperimentsPanel, experimentsPath } from "../desk/experiments.ts";
+import { createImportPanel, IMPORT_STATUS_PATH, type ImportStatus } from "../desk/community-import.ts";
 import { createCasesPanel, createReleaseHoldsForm } from "../desk/cases.ts";
 import type { CasesData, HeldEntry } from "../desk/cases.ts";
 import type { MemberPeekData } from "../desk/member-tools.ts";
@@ -172,6 +173,8 @@ const DESK_SECTIONS: readonly DeskSection[] = [
   { slug: "site-health", labelKey: "admin.section.siteHealth" },
   // A/B experiments (api/experiments.ts): owner only (aggregate results, switches).
   { slug: "experiments", labelKey: "admin.section.experiments", ownerOnly: true },
+  // Bring your community in (api/import/routes.ts): owner only.
+  { slug: "import", labelKey: "admin.section.import", ownerOnly: true },
   // Owner only (docs/site-settings.md): every module switch and typed
   // setting for this forum, Discourse-style. Replaced the Modules page.
   { slug: "settings", labelKey: "admin.section.siteSettings", ownerOnly: true },
@@ -339,6 +342,11 @@ const DESK_BUILDERS: Record<string, DeskBuilder> = {
     ledeKey: "admin.lede.experiments",
     load: () => api<First<typeof createExperimentsPanel>>(experimentsPath()),
     build: (data, user) => createExperimentsPanel(data, document, user),
+  }),
+  "import": desk({
+    ledeKey: "admin.lede.import",
+    load: () => api<ImportStatus>(IMPORT_STATUS_PATH),
+    build: (data) => createImportPanel(data, document),
   }),
   "settings": desk({
     ledeKey: "admin.lede.siteSettings",

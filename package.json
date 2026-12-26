@@ -49,6 +49,7 @@
     "i18n:remove": "node scripts/i18n-key.ts remove",
     "vendor:fetch": "node scripts/vendor-fetch.ts",
     "vendor:importmap": "node scripts/vendor-importmap.ts",
+    "community:template": "node scripts/community-template.ts",
     "icons": "node scripts/iconify-icons.ts",
     "modulepreload": "node scripts/modulepreloads.ts",
     "twemoji:build": "node scripts/emoji/build.ts",

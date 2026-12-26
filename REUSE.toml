@@ -358,3 +358,27 @@ path = "api/filter-safe-words.ts"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2016-2018 Hermit Dave and FrequencyWords contributors"
 SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# Settings for the "Deploy to Cloudflare" community copy (deploy/community/),
+# and the same files once scripts/community-template.ts moves them to the root.
+[[annotations]]
+path = ["deploy/community/**", "wrangler.jsonc"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 ItsWempo"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# Made-up MySQL dumps the old-forum import tests read
+# (tests/import-forums*.test.ts). No real forum data.
+[[annotations]]
+path = "tests/fixtures/import-forums/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 ItsWempo"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# Made-up MyBB and Flarum dumps the import tests read
+# (tests/import-mybb*.test.ts, tests/import-flarum*.test.ts). No real forum data.
+[[annotations]]
+path = ["tests/fixtures/import-mybb/**", "tests/fixtures/import-flarum/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 ItsWempo"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
