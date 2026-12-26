@@ -24,12 +24,8 @@
 // routes and the composer stay in posts.mjs.
 //
 // Module seam (the only one with replies.mjs, Task 4): replies.mjs consumes
-// { withReplyMetadata, attachSubReplyCounts, listReplies, banFilterSql }
-// — listReplies lives HERE (not replies.mjs as the plan first sketched: its
-// body is pure read decoration — POST_SELECT/banFilter/publicPost/
-// attachmentRowsForView — and hosting it in the reply-write module would
-// need a second, reversed seam; resolved at implementation, recorded in the
-// plan-2 ledger). This keeps the posts-feed → replies edge one-directional.
+// { withReplyMetadata, banFilterSql }. Both take a page of replies from
+// post-detail.ts (detailReplies).
 import { forumDb, intList, type ForumDb } from "./core/forum-db.ts";
 import { attachPostNotices } from "./post-notices.ts";
 import { edgeCachedJson, guestQueryKey } from "./core/edge-cache.ts";
@@ -101,8 +97,8 @@ export function replySnippet(body: unknown): string {
 
 // One query for every root on the page. Level-1 replies join their root
 // directly (r.parent_id = root); sub-replies join through their level-1 parent
-// (l1.parent_id = root). Viewer visibility mirrors listReplies +
-// attachSubReplyCounts' member clause ((public AND not banned), or the
+// (l1.parent_id = root). Viewer visibility mirrors detailReplies'
+// member clause ((public AND not banned), or the
 // viewer's own reply), and
 // the level-2 rows additionally require a viewable level-1 parent — the
 // remaining canViewPost ancestor (the root) is guaranteed public by the feed's
@@ -152,7 +148,7 @@ export function replyCountsBinds(ids: readonly unknown[], showAll: boolean, bloc
 // Per root, at most the 3 most recent level-1 replies, ranked in SQL. Each row
 // also carries its sub-reply count with the same visibility semantics the
 // replies page exposes — INCLUDING the block pair filter (v4.4), matching
-// attachSubReplyCounts on the detail page. Bind order follows SQL text order
+// detailReplies on the thread page. Bind order follows SQL text order
 // for members: sub-count viewer id, sub-count block binds, then the root ids,
 // then the level-1 viewer id, then the level-1 block pair binds last.
 export function latestRepliesSql(ids: readonly unknown[], showAll: boolean, viewer: Viewer = null): string {
@@ -549,50 +545,6 @@ export async function listRootPosts(env: Env, viewer: Viewer, options: FeedOptio
   return { posts, nextBefore: hasMore && shown.length ? shown[shown.length - 1]?.id : null };
 }
 
-export async function listReplies(env: Env, postId: unknown, viewer: { readonly id?: unknown; readonly role?: unknown } | null | undefined, showAll = false, before: number | null = null,
-  childPublicLevel?: unknown, extraAttachmentIds: unknown = null) {
-  const viewerId = viewer ? viewer.id : null;
-  const visibilityFilter = showAll
-    ? ""
-    : "AND ((p.visibility = 'public' AND " + banFilterSql("p") + ") OR p.author_id = ?) ";
-  const blockFilter = showAll ? "" : viewerBlockFilterSql(viewer, "p.author_id");
-  const cursorFilter = before === null ? "" : "AND p.id < ? ";
-  const sql = POST_SELECT + "WHERE p.parent_id = ? " + cursorFilter +
-    visibilityFilter + blockFilter + "ORDER BY p.id DESC LIMIT 101";
-  const values: unknown[] = [viewerId || -1, postId];
-  if (before !== null) values.push(before);
-  // Nuke rule (v3.0.1): the author bypass binds -1 (never a real author id),
-  // so the member clause reduces to "public and unbanned" for every viewer.
-  if (!showAll) values.push(-1);
-  if (blockFilter) values.push(viewerId, viewerId);
-  const result = await forumDb(env).prepare(sql).bind(...values).all();
-  const rows = result.results || [];
-  const hasMore = rows.length > 100;
-  const shown = rows.slice(0, 100);
-  const nextBefore = hasMore && shown.length ? Number(shown[shown.length - 1]?.id) : null;
-  // Children of a known-depth target are target depth + 1 (root children are
-  // level-1 replies, level-1 children are level-2 replies). When the caller
-  // does not pass a level the field is omitted, keeping clients conservative.
-  const replies = shown.map((row) => publicPost(row, childPublicLevel)).reverse();
-  // ONE attachments lookup covers the whole reply page; callers may fold extra
-  // ids in (the detail read folds its parent post in), so a detail response
-  // pays exactly one attachments query for the post and all of its replies.
-  const attachmentIdSet = new Set(replies.map((reply) => reply.id));
-  if (extraAttachmentIds !== null && extraAttachmentIds !== undefined) {
-    for (const id of extraAttachmentIds as Iterable<unknown>) attachmentIdSet.add(Number(id));
-  }
-  const attachments = await attachmentRowsForView(
-    forumDb(env),
-    [...attachmentIdSet],
-    viewer,
-  );
-  return {
-    replies: replies.map((reply) => ({ ...reply, attachments: attachments.get(reply.id) || [] })),
-    nextBefore,
-    attachments,
-  };
-}
-
 // The only query params the guest feed reads (mine=1 needs a session).
 const GUEST_FEED_PARAMS = ["board", "before", "sort", "unanswered"] as const;
 
@@ -683,35 +635,6 @@ function readDiscoveryParams(params: URLSearchParams, { mineOnly, isSuggestions 
     throw new HttpError(400, "the newest sort isn't available on Suggestions.");
   }
   return { unanswered, sortNew };
-}
-
-// Per-reply sub-reply counts go out as ONE D1 batch (one subrequest) — a
-// per-reply query loop can exceed the Workers subrequest cap on busy roots.
-// Viewer visibility mirrors listReplies: admins see every child, everyone else
-// counts only public or their own. Results map back by statement order.
-export async function attachSubReplyCounts<T extends { readonly id?: unknown }>(
-  env: Env, replies: T[], { showAll, viewerId, viewer = null }: { showAll: boolean; viewerId: unknown; viewer?: { readonly id?: unknown; readonly role?: unknown } | null | undefined },
-) {
-  if (!replies.length) return replies;
-  const blockFilter = showAll ? "" : viewerBlockFilterSql(viewer, "author_id");
-  const countSql = "SELECT COUNT(*) AS sub_reply_count FROM posts WHERE parent_id = ?" +
-    (showAll ? "" : " AND ((visibility = 'public' AND " + banFilterSql("") + ") OR author_id = ?)" + blockFilter);
-  const countResults = await forumDb(env).batch(
-    replies.map((reply) => forumDb(env).prepare(countSql)
-      .bind(...(showAll
-        ? [reply.id]
-        : blockFilter ? [reply.id, -1, viewerId, viewerId] : [reply.id, -1]))),
-  );
-  return replies.map((reply, index) => {
-    const result = countResults[index];
-    const countRow = result && result.results
-      ? (result.results[0] as Row | undefined)
-      : null;
-    return {
-      ...reply,
-      subReplyCount: countRow ? Number(countRow.sub_reply_count || 0) : 0,
-    };
-  });
 }
 
 // Everything in a detail read after the post row itself, as plain JSON so a
