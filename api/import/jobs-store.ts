@@ -26,7 +26,7 @@
 // when the job is done or cancelled.
 import type { ForumDb } from "../core/forum-db.ts";
 import { openParentEmail, sealParentEmail } from "../core/parent-email-box.ts";
-import type { ScanSummary } from "./bundle.ts";
+import type { ImportSource, ScanSummary } from "./bundle.ts";
 import { readSettings } from "./budget.ts";
 import type { ImportBatch, ImportCursor } from "./discord/import.ts";
 import { newImportCursor } from "./discord/import.ts";
@@ -39,6 +39,10 @@ export const ACTIVE_STATUSES: readonly JobStatus[] = ["scanning", "scanned", "im
 /** The runner only works on these. */
 export const RUNNABLE_STATUSES: readonly JobStatus[] = ["scanning", "importing"];
 export const LEASE_SECONDS = 120;
+/** Sources whose bundle the owner's browser uploads (migration 0161). A job
+ *  of one of these in 'scanning' is still uploading: the runner skips it. */
+export const STAGED_SOURCES: readonly ImportSource[] = ["phpbb", "xenforo", "discourse", "mybb", "flarum"];
+export const isStagedSource = (source: string): boolean => (STAGED_SOURCES as readonly string[]).includes(source);
 const TOKEN_BINDING = "import-bot-token:";
 
 export interface JobSettings {
@@ -51,6 +55,12 @@ export interface JobSettings {
   /** The owner who started it (tags are made in their name). */
   readonly createdBy: number;
   readonly consentAt: number;
+  /** Old forum address (uploaded backups): pictures are fetched from this
+   *  host only. "" when not given. */
+  readonly oldSiteUrl: string;
+  /** Size of the backup file being uploaded, so carrying on with another
+   *  file is refused instead of mixing two backups. 0 = not known. */
+  readonly fileBytes: number;
 }
 
 export type PendingStage = "places" | "members" | "posts" | "missing";
@@ -60,6 +70,13 @@ export interface Pending {
   readonly batch: ImportBatch;
   readonly stage: PendingStage;
   readonly index: number;
+}
+
+/** Where the staged drain is: the records piece being read (0 = none yet)
+ *  and how many of its lines are already handed to the writer. */
+export interface StageCursor {
+  readonly seq: number;
+  readonly offset: number;
 }
 
 export interface RunnerCounts {
@@ -73,7 +90,8 @@ export interface RunnerState {
   readonly summary: ScanSummary | null;
   readonly importCursor: ImportCursor;
   readonly pending: Pending | null;
-  readonly phase: "read" | "links";
+  readonly phase: "read" | "links" | "cleanup";
+  readonly stage: StageCursor;
   readonly linksAfter: number;
   readonly counts: RunnerCounts;
   readonly waitingForBudget: boolean;
@@ -82,6 +100,7 @@ export interface RunnerState {
 
 export interface JobRow {
   readonly id: number;
+  readonly source: ImportSource;
   readonly status: JobStatus;
   readonly communityName: string;
   readonly settings: JobSettings;
@@ -95,7 +114,7 @@ export interface JobRow {
 
 export function newRunnerState(guildId: string): RunnerState {
   return {
-    scan: newScanCursor(guildId), summary: null, importCursor: newImportCursor(), pending: null, phase: "read",
+    scan: newScanCursor(guildId), summary: null, importCursor: newImportCursor(), pending: null, phase: "read", stage: { seq: 0, offset: 0 },
     linksAfter: 0, counts: { messages: 0, linksRewritten: 0, linksOriginal: 0 }, waitingForBudget: false, failures: 0,
   };
 }
@@ -112,6 +131,8 @@ export function parseJobSettings(raw: unknown): JobSettings {
     optOutPolicy: s.optOutPolicy === "skip" ? "skip" : "anonymise",
     createdBy: Number(s.createdBy) || 0,
     consentAt: Number(s.consentAt) || 0,
+    oldSiteUrl: typeof s.oldSiteUrl === "string" ? s.oldSiteUrl : "",
+    fileBytes: Number(s.fileBytes) || 0,
   };
 }
 
@@ -121,24 +142,24 @@ function parseState(raw: unknown, guildId: string): RunnerState {
   try {
     const parsed = JSON.parse(raw) as Partial<RunnerState> | null;
     if (!parsed || typeof parsed !== "object" || !parsed.scan || !parsed.importCursor) return fresh;
-    return { ...fresh, ...parsed, counts: { ...fresh.counts, ...(parsed.counts ?? {}) } };
+    return { ...fresh, ...parsed, counts: { ...fresh.counts, ...(parsed.counts ?? {}) }, stage: { ...fresh.stage, ...(parsed.stage ?? {}) } };
   } catch {
     return fresh;
   }
 }
 
 interface RawJob {
-  id: number; status: string; community_name: string; settings_json: string; runner_json: string | null;
+  id: number; source: string; status: string; community_name: string; settings_json: string; runner_json: string | null;
   bot_token_sealed: string | null; last_error: string | null; created_at: number; updated_at: number; lease_until: number;
 }
 
-const JOB_COLUMNS = "id, status, community_name, settings_json, runner_json, bot_token_sealed, last_error, created_at, updated_at, lease_until";
+const JOB_COLUMNS = "id, source, status, community_name, settings_json, runner_json, bot_token_sealed, last_error, created_at, updated_at, lease_until";
 
 function toJob(row: RawJob | null): JobRow | null {
   if (!row) return null;
   const settings = parseJobSettings(row.settings_json);
   return {
-    id: Number(row.id), status: row.status as JobStatus, communityName: String(row.community_name ?? ""), settings,
+    id: Number(row.id), source: String(row.source ?? "discord") as ImportSource, status: row.status as JobStatus, communityName: String(row.community_name ?? ""), settings,
     state: parseState(row.runner_json, settings.guildId), tokenSealed: row.bot_token_sealed ?? null,
     lastError: row.last_error ?? null, createdAt: Number(row.created_at), updatedAt: Number(row.updated_at),
     leaseUntil: Number(row.lease_until) || 0,
@@ -147,10 +168,11 @@ function toJob(row: RawJob | null): JobRow | null {
 
 const inList = (statuses: readonly JobStatus[]): string => statuses.map((s) => "'" + s + "'").join(", ");
 
-/** The oldest job the runner should work on. */
+/** The oldest job the runner should work on (not an upload still coming in). */
 export async function loadRunnableJob(db: ForumDb): Promise<JobRow | null> {
   return toJob(await db.prepare(
-    "SELECT " + JOB_COLUMNS + " FROM import_jobs WHERE status IN (" + inList(RUNNABLE_STATUSES) + ") ORDER BY id LIMIT 1",
+    "SELECT " + JOB_COLUMNS + " FROM import_jobs WHERE status IN (" + inList(RUNNABLE_STATUSES) + ") " +
+      "AND NOT (status = 'scanning' AND source <> 'discord') ORDER BY id LIMIT 1",
   ).first<RawJob>());
 }
 

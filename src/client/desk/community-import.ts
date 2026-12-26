@@ -26,6 +26,7 @@
 import { api } from "../api.ts";
 import { t } from "../i18n.ts";
 import { button, createImportSetup, el, type ImportRequest } from "./community-import-setup.ts";
+import { createUploadSetup, FORUM_SOURCES, type ForumSource } from "./community-import-upload.ts";
 
 export const IMPORT_STATUS_PATH = "/api/admin/import/status";
 const POLL_MS = 10_000;
@@ -36,6 +37,8 @@ interface Report { posts: number; members: number; missingTotal: number; missing
 export interface ImportJob {
   id: number;
   status: string;
+  source?: string;
+  fileBytes?: number;
   communityName?: string;
   lastError?: string | null;
   scan?: { posts: number; members: number; images: number; imageBytes: number } | null;
@@ -107,6 +110,8 @@ function downloadLink(document: Document): HTMLAnchorElement {
 
 interface View { readonly document: Document; readonly request: ImportRequest; readonly refresh: () => Promise<void>; readonly showSetup: () => void }
 
+const isForum = (source: unknown): source is ForumSource => FORUM_SOURCES.includes(source as ForumSource);
+
 function actionButton(view: View, text: string, path: string, body: () => Record<string, unknown> = () => ({}), className = "button"): HTMLButtonElement {
   const b = button(view.document, text, className);
   b.addEventListener("click", async () => {
@@ -135,6 +140,13 @@ function jobView(view: View, job: ImportJob): HTMLElement[] {
   const { document } = view;
   const title = el(document, "h3", job.communityName || t("admin.section.import"));
   switch (job.status) {
+    case "uploading": {
+      // Cut off part way (page closed): the same file again carries on.
+      const again = isForum(job.source)
+        ? [createUploadSetup(document, { source: job.source, request: view.request, onStarted: () => void view.refresh(), jobId: job.id, communityName: job.communityName ?? "", fileBytes: job.fileBytes ?? 0 })]
+        : [];
+      return [title, el(document, "p", t("import.uploading"), "notice"), ...again, cancel(view)];
+    }
     case "scanning":
       return [title, el(document, "p", t("import.scanning", { done: num(job.scanProgress?.counted), total: num(job.scanProgress?.units) })),
         progressBar(document, job.scanProgress?.counted ?? 0, job.scanProgress?.units ?? 1), pause(view), cancel(view)];
@@ -181,10 +193,13 @@ export function createImportPanel(data: ImportStatus | null | undefined, documen
   panel.append(el(document, "p", t("import.intro"), "muted"), body);
   const forumUrl = globalThis.location?.origin ?? "";
   let setupOpen = false;
+  const forumSteps = (source: string): HTMLElement => createUploadSetup(document, {
+    source: isForum(source) ? source : "phpbb", request, onStarted: () => { setupOpen = false; void view.refresh(); },
+  });
   const paint = (job: ImportJob | null): void => {
     if (setupOpen && (!job || ["done", "cancelled", "failed"].includes(job.status))) return;
     setupOpen = false;
-    body.replaceChildren(...(job ? jobView(view, job) : [createImportSetup(document, request, forumUrl, () => { setupOpen = false; void view.refresh(); })]));
+    body.replaceChildren(...(job ? jobView(view, job) : [createImportSetup(document, request, forumUrl, () => { setupOpen = false; void view.refresh(); }, forumSteps)]));
   };
   const view: View = {
     document,
@@ -198,13 +213,13 @@ export function createImportPanel(data: ImportStatus | null | undefined, documen
     },
     showSetup: () => {
       setupOpen = true;
-      body.replaceChildren(createImportSetup(document, request, forumUrl, () => { setupOpen = false; void view.refresh(); }));
+      body.replaceChildren(createImportSetup(document, request, forumUrl, () => { setupOpen = false; void view.refresh(); }, forumSteps));
     },
   };
   paint(data?.job ?? null);
   const timer = setInterval(() => {
     if (!panel.isConnected) { clearInterval(timer); return; }
-    if (document.visibilityState === "visible" && !setupOpen && body.querySelector(".import-setup") === null) void view.refresh();
+    if (document.visibilityState === "visible" && !setupOpen && body.querySelector(".import-setup, .import-upload") === null) void view.refresh();
   }, POLL_MS);
   return panel;
 }

@@ -126,7 +126,10 @@ async function sendFresh(path        , { method, body, idempotencyKey, signal, i
   }
   const headers                         = { Accept: "application/json" };
   const mutating = !["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase());
-  if (body !== undefined && !(body instanceof FormData)) {
+  // A Blob goes as raw bytes with its own type (import upload pieces).
+  const raw = typeof Blob !== "undefined" && body instanceof Blob;
+  if (raw) headers["Content-Type"] = body.type || "application/octet-stream";
+  else if (body !== undefined && !(body instanceof FormData)) {
     headers["Content-Type"] = "application/json";
   }
   if (mutating && csrfToken) headers["X-CSRF-Token"] = csrfToken;
@@ -141,7 +144,7 @@ async function sendFresh(path        , { method, body, idempotencyKey, signal, i
     // null and a missing value mean the same to fetch(): no signal, no body.
     signal: signal ?? null,
     body: body === undefined ? null :
-      body instanceof FormData ? body : JSON.stringify(body),
+      raw || body instanceof FormData ? body             : JSON.stringify(body),
   });
 }
 

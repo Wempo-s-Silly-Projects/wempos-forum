@@ -26,6 +26,7 @@
 import { api } from "../api.js";
 import { t } from "../i18n.js";
 import { button, createImportSetup, el,                    } from "./community-import-setup.js";
+import { createUploadSetup, FORUM_SOURCES,                  } from "./community-import-upload.js";
 
 export const IMPORT_STATUS_PATH = "/api/admin/import/status";
 const POLL_MS = 10_000;
@@ -36,6 +37,8 @@ const MB = 1024 * 1024;
                             
              
                  
+                  
+                     
                          
                             
                                                                                        
@@ -107,6 +110,8 @@ function downloadLink(document          )                    {
 
                                                                                                                                                       
 
+const isForum = (source         )                        => FORUM_SOURCES.includes(source               );
+
 function actionButton(view      , text        , path        , body                                = () => ({}), className = "button")                    {
   const b = button(view.document, text, className);
   b.addEventListener("click", async () => {
@@ -135,6 +140,13 @@ function jobView(view      , job           )                {
   const { document } = view;
   const title = el(document, "h3", job.communityName || t("admin.section.import"));
   switch (job.status) {
+    case "uploading": {
+      // Cut off part way (page closed): the same file again carries on.
+      const again = isForum(job.source)
+        ? [createUploadSetup(document, { source: job.source, request: view.request, onStarted: () => void view.refresh(), jobId: job.id, communityName: job.communityName ?? "", fileBytes: job.fileBytes ?? 0 })]
+        : [];
+      return [title, el(document, "p", t("import.uploading"), "notice"), ...again, cancel(view)];
+    }
     case "scanning":
       return [title, el(document, "p", t("import.scanning", { done: num(job.scanProgress?.counted), total: num(job.scanProgress?.units) })),
         progressBar(document, job.scanProgress?.counted ?? 0, job.scanProgress?.units ?? 1), pause(view), cancel(view)];
@@ -181,10 +193,13 @@ export function createImportPanel(data                                 , documen
   panel.append(el(document, "p", t("import.intro"), "muted"), body);
   const forumUrl = globalThis.location?.origin ?? "";
   let setupOpen = false;
+  const forumSteps = (source        )              => createUploadSetup(document, {
+    source: isForum(source) ? source : "phpbb", request, onStarted: () => { setupOpen = false; void view.refresh(); },
+  });
   const paint = (job                  )       => {
     if (setupOpen && (!job || ["done", "cancelled", "failed"].includes(job.status))) return;
     setupOpen = false;
-    body.replaceChildren(...(job ? jobView(view, job) : [createImportSetup(document, request, forumUrl, () => { setupOpen = false; void view.refresh(); })]));
+    body.replaceChildren(...(job ? jobView(view, job) : [createImportSetup(document, request, forumUrl, () => { setupOpen = false; void view.refresh(); }, forumSteps)]));
   };
   const view       = {
     document,
@@ -198,13 +213,13 @@ export function createImportPanel(data                                 , documen
     },
     showSetup: () => {
       setupOpen = true;
-      body.replaceChildren(createImportSetup(document, request, forumUrl, () => { setupOpen = false; void view.refresh(); }));
+      body.replaceChildren(createImportSetup(document, request, forumUrl, () => { setupOpen = false; void view.refresh(); }, forumSteps));
     },
   };
   paint(data?.job ?? null);
   const timer = setInterval(() => {
     if (!panel.isConnected) { clearInterval(timer); return; }
-    if (document.visibilityState === "visible" && !setupOpen && body.querySelector(".import-setup") === null) void view.refresh();
+    if (document.visibilityState === "visible" && !setupOpen && body.querySelector(".import-setup, .import-upload") === null) void view.refresh();
   }, POLL_MS);
   return panel;
 }

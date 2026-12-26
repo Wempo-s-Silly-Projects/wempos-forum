@@ -48,6 +48,14 @@ export const OUT_DIR = join(ROOT, "public", "js");
 const VENDOR_DIR = join(OUT_DIR, "vendor");
 // Classic (non-module) scripts that must parse as plain ES5 on browsers below
 // the floor, so they stay hand-written JS in public/js, like public/sw.js.
+// Server folders the browser runs as they are, copied the same 1:1 way:
+// the old-forum readers, so the owner's browser can read a backup file
+// itself and upload only the converted bundle (community import). Their
+// relative imports stay inside the folder; type-only imports of the rest
+// of api/ vanish with the types.
+export const SHARED_TREES: readonly { readonly src: string; readonly out: string }[] = [
+  { src: join(ROOT, "api", "import", "forums"), out: join(OUT_DIR, "import-readers") },
+];
 export const PLAIN_SCRIPTS = new Set(["legacy-notice.js", "polyfill-loader.js"].map((name) => join(OUT_DIR, name)));
 const NOCHECK_LINE = 20;
 // `from "./x.ts"`, `import "./x.ts"` and `import("./x.ts")`: relative only.
@@ -87,14 +95,17 @@ export function buildSource(code: string): string {
 }
 
 export function outputPathFor(sourcePath: string): string {
-  return join(OUT_DIR, relative(SRC_DIR, sourcePath)).replace(/\.ts$/, ".js");
+  const tree = SHARED_TREES.find((shared) => sourcePath.startsWith(shared.src + sep));
+  const base = tree ? join(tree.out, relative(tree.src, sourcePath)) : join(OUT_DIR, relative(SRC_DIR, sourcePath));
+  return base.replace(/\.ts$/, ".js");
 }
 
 /** Compare every source with its output; returns repo-relative paths. */
 export interface BuildCheck { sources: string[]; stale: string[]; missing: string[]; orphans: string[] }
 
 export function checkBuild(): BuildCheck {
-  const sources = walk(SRC_DIR, (name) => name.endsWith(".ts") && !name.endsWith(".d.ts"));
+  const isSource = (name: string): boolean => name.endsWith(".ts") && !name.endsWith(".d.ts");
+  const sources = [SRC_DIR, ...SHARED_TREES.map((tree) => tree.src)].flatMap((dir) => walk(dir, isSource));
   const expected = new Set(sources.map(outputPathFor));
   const stale: string[] = [];
   const missing: string[] = [];

@@ -58,7 +58,7 @@ export interface DrainContext {
 const NEXT: Readonly<Record<PendingStage, PendingStage | null>> = { places: "members", members: "posts", posts: "missing", missing: null };
 
 /** Reads at most `cap` bytes (one more tells the writer it was too big). */
-async function readCapped(res: Response, cap: number): Promise<Uint8Array | null> {
+export async function readCapped(res: Response, cap: number): Promise<Uint8Array | null> {
   if (!res.body) return new Uint8Array(await res.arrayBuffer()).subarray(0, cap + 1);
   const reader = res.body.getReader();
   const parts: Uint8Array[] = [];
