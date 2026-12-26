@@ -122,12 +122,12 @@ interface WorkerOptions {
 
 function loadWorker({ build = X, caches = fakeCaches(), deploy, liveClients = [], fetchImpl = null }: WorkerOptions = {}) {
   deploy ??= { build, online: true, fetched: [] };
-  const listeners: Record<string, (event: unknown) => void> = {};
+  const listeners: Record<string, ((event: unknown) => void)[]> = {};
   const posted: unknown[] = [];
   const self = {
     location: new URL(`${ORIGIN}/sw.js?build=${encodeURIComponent(build)}`),
     navigator: { languages: ["fr-FR", "en"] },
-    addEventListener: (type: string, fn: (event: unknown) => void) => { listeners[type] = fn; },
+    addEventListener: (type: string, fn: (event: unknown) => void) => { (listeners[type] ??= []).push(fn); },
     skipWaiting: async () => {},
     clients: {
       claim: async () => {},
@@ -147,7 +147,7 @@ function loadWorker({ build = X, caches = fakeCaches(), deploy, liveClients = []
       respondWith: (promise: Response | Promise<Response>) => { box.responded = Promise.resolve(promise); },
       waitUntil: (promise: Promise<unknown>) => { waits.push(promise); },
     };
-    (listeners[type] ?? assert.fail(type))(event);
+    for (const listener of listeners[type] ?? assert.fail(type)) listener(event);
     const response = box.responded ? await box.responded : null;
     for (let index = 0; index < waits.length; index += 1) await waits[index];
     return response;

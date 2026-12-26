@@ -385,6 +385,7 @@ self.addEventListener("sync", (event) => {
     .then((windows) => { for (const client of windows) client.postMessage({ type: "outbox-flush" }); }));
 });
 
+// ---- push notifications ----------------------------------------------------
 // ===========================================================================
 // Push notifications (phone notifications, api/push.ts). Self-contained:
 // keep this whole section at the END of the file and don't reuse anything
