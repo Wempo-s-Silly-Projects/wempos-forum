@@ -94,6 +94,8 @@ export interface CheckResult {
   readonly ms: number;
   // Safe to print: a status, a path, a reason. Never a body or a token.
   readonly detail: string;
+  // The answer came from another build than the one being tested.
+  readonly otherBuild?: boolean;
 }
 
 export type Smoke = (target: SmokeTarget) => Promise<readonly CheckResult[]>;

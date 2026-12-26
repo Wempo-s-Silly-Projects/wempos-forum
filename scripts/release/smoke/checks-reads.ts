@@ -24,12 +24,17 @@
 // cursor these ask with one nobody has used, which has to be built fresh.
 import { record, SmokeFailure, type Reply } from "./http.ts";
 import { expectJson, expectList, expectPage, expectText, fail, readPost, type Post } from "./judge.ts";
+import { mostDifferent } from "./variety.ts";
 import { thread, type Check, type Context } from "./context.ts";
 
 const HTML = { Accept: "text/html" };
 // Later than any activity (year 2100): the cursor matches the whole feed.
 const FAR_FUTURE = 4_102_444_800;
 const FAR_REPLY = 900_000_000_000_000;
+const DAY_S = 86_400;
+// How far back to look for old threads, and how many more threads to open.
+const LOOK_BACK_DAYS = [30, 365];
+const MORE_THREADS = 10;
 
 const freshFeed = (salt: number) => `/api/posts?before=1_${FAR_FUTURE}_${salt}`;
 
@@ -85,6 +90,33 @@ async function threadView(context: Context): Promise<string> {
   if (!wanted.replyCount) throw new SmokeFailure("no thread on the feed has replies, so they can't be checked");
   checkReplies(reply, expectList(reply, value, "replies"), wanted);
   return `thread ${wanted.id} opens with its replies`;
+}
+
+async function openThread({ client, target }: Context, wanted: Post): Promise<void> {
+  const { id, replyCount } = wanted;
+  const label = "/posts/<another thread>";
+  const reply = await client.ask(`/api/posts/${id}`, { label: `GET /api${label}` });
+  const value = expectJson(reply);
+  if (readPost(reply, value).id !== id) fail(reply, "another thread");
+  const replies = expectList(reply, value, "replies");
+  if (replyCount > 0 || replies.length) checkReplies(reply, replies, wanted);
+  expectPage(await client.ask(`/posts/${id}`, { headers: HTML, label: `GET ${label}` }), target.commit);
+}
+
+// One broken kind of thread is enough to stop a release.
+async function manyThreads(context: Context): Promise<string> {
+  const { client, salt } = context;
+  const now = Math.floor(Date.now() / 1000);
+  const older: Post[] = [];
+  for (const days of LOOK_BACK_DAYS) {
+    older.push(...readPosts(await client.ask(`/api/posts?before=1_${now - days * DAY_S}_${salt}`, { label: "GET /api/posts (long ago)" })).posts);
+  }
+  const opened = thread(context);
+  const others = new Map([...context.threads, ...older].filter(({ id }) => id !== opened.id).map((post) => [post.raw, post]));
+  const unique = [...new Map([...others.keys()].map((raw) => [raw.id, raw])).values()];
+  const chosen = mostDifferent(unique, MORE_THREADS, [opened.raw]).map((raw) => others.get(raw)).filter((post) => post !== undefined);
+  for (const post of chosen) await openThread(context, post);
+  return `${chosen.length} more threads of different kinds open`;
 }
 
 async function threadReplies(context: Context): Promise<string> {
@@ -173,6 +205,7 @@ export const READ_CHECKS: readonly Check[] = [
   { name: "thread view", light: true, run: threadView },
   { name: "thread replies", run: threadReplies },
   { name: "thread page", run: threadPage },
+  { name: "other threads", run: manyThreads },
   { name: "profile", run: profile },
   { name: "search", run: search },
   { name: "board", run: board },

@@ -73,7 +73,7 @@ export interface TrainDeps {
   readonly signal?: AbortSignal;
 }
 
-const MAINTENANCE_VAR = "MAINTENANCE_MODE";
+export const MAINTENANCE_VAR = "MAINTENANCE_MODE";
 const STAMP_VAR = "COMMIT_SHA";
 const RESTORE_ATTEMPTS = 6;
 const RESTORE_WAIT_MS = 5_000;
@@ -272,16 +272,18 @@ function targetFor(run: Run, versionId: string | null, depth: SmokeTarget["depth
   return { app, origin, headers, commit, migrations, depth };
 }
 
-// A deployment takes a moment to reach every Cloudflare location. While the
-// old version still answers, failures don't count until the time is up. Once
-// the new build answers and still fails twice in a row, waiting won't help.
+// A deployment takes a moment to reach every Cloudflare location, and until then
+// one round can get answers from both builds. While the old version still
+// answers anything, failures don't count until the time is up. Once only the new
+// build answers and it still fails twice in a row, waiting won't help.
 async function settle(run: Run, versionId: string | null, stage: string): Promise<void> {
   const deadline = run.deps.now() + run.options.settleMs;
   for (let brokenInARow = 0; ;) {
     stopIfAborted(run);
     const results = await test(run, versionId, "light");
     if (results.length > 0 && blocking(run, results).length === 0) return;
-    const arrived = results.some((result) => result.name === run.options.versionCheck && result.ok);
+    const arrived = results.some((result) => result.name === run.options.versionCheck && result.ok)
+      && !results.some(({ otherBuild }) => otherBuild);
     brokenInARow = arrived ? brokenInARow + 1 : 0;
     if (brokenInARow >= 2 || run.deps.now() >= deadline) requireAll(run, stage, results);
     await pause(run, run.options.pollMs);
@@ -291,7 +293,12 @@ async function settle(run: Run, versionId: string | null, stage: string): Promis
 // One lost request must not undo a good release, so a failure gets a second
 // look. Anything still wrong then, the same thing or another, counts.
 async function smokeTwice(run: Run, versionId: string | null, depth: SmokeTarget["depth"], stage: string): Promise<number> {
-  const first = await test(run, versionId, depth);
+  let first = await test(run, versionId, depth);
+  // The old build answering somewhere isn't a fault: wait for it, then look.
+  if (first.some(({ otherBuild }) => otherBuild)) {
+    await settle(run, versionId, stage);
+    first = await test(run, versionId, depth);
+  }
   const failed = blocking(run, first);
   if (first.length > 0 && failed.length === 0) {
     requireAll(run, stage, first);

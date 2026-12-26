@@ -218,6 +218,7 @@
   "auth.doorTitle": "vem participar da conversa!",
   "auth.lockedBody": "Este fórum ainda precisa de um SETUP_SECRET e de um PASSWORD_PEPPER, cada um com pelo menos 32 caracteres. Adicione os dois no Cloudflare, nas configurações do seu Worker, em \"Variables and Secrets\", e depois recarregue esta página.",
   "auth.lockedBodyServer": "Quem administra o servidor precisa configurar valores válidos de SETUP_SECRET e PASSWORD_PEPPER nas configurações do servidor antes que a primeira conta de dono possa ser criada.",
+  "auth.lockedCode": "Este fórum precisa de um SETUP_SECRET com pelo menos 32 caracteres e difícil de adivinhar, como letras e números aleatórios. Adicione no Cloudflare, nas configurações do seu Worker, em \"Variables and Secrets\", e depois recarregue esta página.",
   "auth.lockedTitle": "A configuração inicial está bloqueada",
   "auth.ownerCreated": "Conta Wempo de dono criada!",
   "auth.ownerUsername": "Nome de usuário do dono",

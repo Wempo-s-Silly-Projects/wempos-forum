@@ -23,7 +23,7 @@
 // properly. None of them needs a token or an account.
 import { randomBytes } from "node:crypto";
 import { describe, errorCode, SmokeFailure } from "./http.ts";
-import { expectJson, expectList, expectPage, fail, sameCommit } from "./judge.ts";
+import { expectBuild, expectJson, expectList, expectPage, fail } from "./judge.ts";
 import type { Check, Context } from "./context.ts";
 
 const NAMES_SHOWN = 5;
@@ -32,7 +32,7 @@ async function version({ client, target }: Context): Promise<string> {
   const reply = await client.ask("/api/version");
   const { version: name, commit } = expectJson(reply);
   if (typeof commit !== "string" || !commit) fail(reply, "the build stamp is empty");
-  if (!sameCommit(commit, target.commit)) fail(reply, "another commit is answering");
+  expectBuild(reply, commit, target.commit, "another commit is answering");
   if (typeof name !== "string" || !name) fail(reply, "the version name is empty");
   return "this commit is answering";
 }

@@ -218,6 +218,7 @@
   "auth.doorTitle": "আসুন, আড্ডায় যোগ দিন!",
   "auth.lockedBody": "এই ফোরামের এখনও একটি SETUP_SECRET আর একটি PASSWORD_PEPPER দরকার, প্রতিটি অন্তত 32 অক্ষরের। Cloudflare-এ আপনার Worker-এর সেটিংসে \"Variables and Secrets\"-এর নিচে এগুলো যোগ করুন, তারপর এই পেজ রিলোড করুন।",
   "auth.lockedBodyServer": "প্রথম মালিকের অ্যাকাউন্ট তৈরির আগে যিনি সার্ভার চালান তাঁকে সার্ভারের সেটিংসে বৈধ SETUP_SECRET ও PASSWORD_PEPPER মান ঠিক করে দিতে হবে।",
+  "auth.lockedCode": "এই ফোরামের এমন একটি SETUP_SECRET দরকার যা অন্তত 32 অক্ষরের এবং অনুমান করা কঠিন, যেমন এলোমেলো অক্ষর আর সংখ্যা। Cloudflare-এ আপনার Worker-এর সেটিংসে \"Variables and Secrets\"-এর নিচে এটি যোগ করুন, তারপর এই পেজ রিলোড করুন।",
   "auth.lockedTitle": "প্রথমবারের সেটআপ বন্ধ আছে",
   "auth.ownerCreated": "মালিকের Wempo Account তৈরি হয়েছে!",
   "auth.ownerUsername": "মালিকের ইউজারনেম",
