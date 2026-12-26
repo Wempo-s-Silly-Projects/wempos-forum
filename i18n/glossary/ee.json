@@ -1,0 +1,179 @@
+{
+  "address": "singular informal 'wò' / è-, à-",
+  "voice": "plain short Ewe sentences, everyday loanwords (akɔnta, forum, GIF, bot), warm and direct",
+  "confidence": "low",
+  "terms": {
+    "password": {
+      "use": [
+        "nyagbe ɣaɣla"
+      ],
+      "avoid": []
+    },
+    "passphrase": {
+      "use": [
+        "passphrase"
+      ],
+      "avoid": [
+        "nyagbe ɣaɣla"
+      ]
+    },
+    "secret": {
+      "use": [
+        "nya ɣaɣla (secret)"
+      ],
+      "avoid": []
+    },
+    "passkey": {
+      "use": [
+        "passkey"
+      ],
+      "avoid": []
+    },
+    "recovery code": {
+      "use": [
+        "gbugbɔgaɖoanyi xexlẽdzesi"
+      ],
+      "avoid": [
+        "nyagbe ɣaɣla"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "xexlẽdzesi si wodzra ɖo ɖe megbe"
+      ],
+      "avoid": []
+    },
+    "two-factor": {
+      "use": [
+        "kpɔkpɔ eve"
+      ],
+      "avoid": []
+    },
+    "sign in": {
+      "use": [
+        "ge ɖe eme"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "do go"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "akɔnta"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "nuŋɔŋlɔ"
+      ],
+      "avoid": []
+    },
+    "reply": {
+      "use": [
+        "ŋuɖoɖo"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "board"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "dɔdzikpɔla"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "nutɔ"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "mɔxexe"
+      ],
+      "avoid": ["(block)"]
+    },
+    "report": {
+      "use": [
+        "nutsotso"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "xe mɔ (block) ɖe ame ŋu"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "zi gbe"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "ŋutinya"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "nuŋɔŋlɔ si womeɖo ɖa o"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "gbeƒãɖeɖe"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "nu siwo nèdzra ɖo"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "forum"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "ha me tɔ"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "amedzro"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "kadodo"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}

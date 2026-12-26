@@ -1,0 +1,183 @@
+{
+  "address": "သင် where a pronoun is needed (the form already used across the file), otherwise dropped; sentence-final ပါ / နော် for a friendly tone instead of formal written သည်/၏ where possible",
+  "voice": "plain, friendly spoken-style Burmese (ပြောဟန်) a forum mod would type: short sentences, common loanwords (ပို့စ်, လင့်ခ်), soft particles for the goofy bits, :3 kept",
+  "confidence": "low",
+  "terms": {
+    "password": {
+      "use": [
+        "စကားဝှက်"
+      ],
+      "avoid": []
+    },
+    "passphrase": {
+      "use": [
+        "စကားဝှက်စာစု"
+      ],
+      "avoid": []
+    },
+    "secret": {
+      "use": [
+        "လျှို့ဝှက်ကုဒ်"
+      ],
+      "avoid": [
+        "လျှို့ဝှက်ချက်"
+      ]
+    },
+    "passkey": {
+      "use": [
+        "ပတ်စ်ကီး"
+      ],
+      "avoid": []
+    },
+    "recovery code": {
+      "use": [
+        "ပြန်ယူကုဒ်"
+      ],
+      "avoid": []
+    },
+    "backup code": {
+      "use": [
+        "အရန်ကုဒ်"
+      ],
+      "avoid": []
+    },
+    "two-factor": {
+      "use": [
+        "နှစ်ဆင့်အတည်ပြုခြင်း",
+        "2FA"
+      ],
+      "avoid": []
+    },
+    "sign in": {
+      "use": [
+        "ဝင်ရောက်"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "ထွက်"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "အကောင့်"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "ပို့စ်"
+      ],
+      "avoid": [
+        "စာတိုက်"
+      ]
+    },
+    "reply": {
+      "use": [
+        "ပြန်စာ"
+      ],
+      "avoid": [
+        "ပြန်ကြားချက်",
+        "အကြောင်းပြန်ချက်"
+      ]
+    },
+    "board": {
+      "use": [
+        "ဘုတ်"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "အက်ဒမင်"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "ပိုင်ရှင်"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "ပိတ်ပင်"
+      ],
+      "avoid": []
+    },
+    "report": {
+      "use": [
+        "တိုင်ကြား"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "ဘလော့"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "အသံပိတ်"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "ပရိုဖိုင်"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "မူကြမ်း"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "အသိပေးချက်"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "စာမှတ်"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "ဖိုရမ်"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "အဖွဲ့ဝင်"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "ဧည့်သည်"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "လင့်ခ်"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}
