@@ -224,6 +224,7 @@
   "auth.doorTitle": "dołącz do rozmowy!",
   "auth.lockedBody": "To forum potrzebuje jeszcze SETUP_SECRET i PASSWORD_PEPPER, każdy o długości co najmniej 32 znaków. Dodaj je w Cloudflare, w ustawieniach swojego Workera w sekcji „Variables and Secrets”, a potem odśwież tę stronę.",
   "auth.lockedBodyServer": "Zanim powstanie pierwsze konto właściciela, osoba prowadząca serwer musi ustawić w ustawieniach serwera poprawne wartości SETUP_SECRET i PASSWORD_PEPPER.",
+  "auth.lockedCode": "To forum potrzebuje SETUP_SECRET o długości co najmniej 32 znaków, trudnego do odgadnięcia, na przykład losowych liter i cyfr. Dodaj go w Cloudflare, w ustawieniach swojego Workera w sekcji „Variables and Secrets”, a potem odśwież tę stronę.",
   "auth.lockedTitle": "Pierwsza konfiguracja jest zablokowana",
   "auth.ownerCreated": "Konto właściciela Wempo Account utworzone!",
   "auth.ownerUsername": "Nazwa użytkownika właściciela",

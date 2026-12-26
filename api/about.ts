@@ -31,6 +31,7 @@
 // numbers as everyone else.
 import { forumDb } from "./core/forum-db.ts";
 import { siteName } from "./branding.ts";
+import { edgeCachedJson, EDGE_TEXT_TTL_SECONDS } from "./core/edge-cache.ts";
 import { json } from "./core/http.ts";
 import { publicRole } from "./core/roles.ts";
 import { getSetting } from "./core/site-settings.ts";
@@ -70,7 +71,10 @@ export async function handleAboutRoutes(
     siteName(env),
     getSetting(env, "site_description", request),
     forumDb(env).prepare(STAFF_SQL).all<Record<string, unknown>>(),
-    forumDb(env).prepare(STATS_SQL).bind(weekAgo).first(),
+    // The counts read every post, and they're the same for every viewer, so
+    // everyone shares one copy (a ban, hide or unlist drops it at once).
+    edgeCachedJson(request, env, "/about/stats",
+      () => forumDb(env).prepare(STATS_SQL).bind(weekAgo).first(), EDGE_TEXT_TTL_SECONDS),
   ]);
   return json({
     name,

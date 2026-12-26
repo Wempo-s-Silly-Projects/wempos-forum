@@ -33,6 +33,7 @@ import { readFileSync } from "node:fs";
 import worker from "../worker.ts";
 import { asEnv, makeAssets, makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, seedPost, seedUser } from "./helpers/seed.ts";
+import { flushCounts } from "../api/core/write-behind.ts";
 import { AUTOMOD_MAX_BAN_HOURS } from "../api/automod.ts";
 
 const ROOT = new URL("../", import.meta.url);
@@ -111,6 +112,7 @@ async function visit(env: TestEnv, referer: string) {
   const ctx = { waitUntil: (promise: Promise<unknown>) => { pending.push(promise); } } as unknown as ExecutionContext;
   await worker.fetch(new Request("https://wempos-forum.com/", { headers: { "User-Agent": BROWSER, Referer: referer } }), env, ctx);
   await Promise.allSettled(pending);
+  await flushCounts(env);
 }
 const hosts = (env: TestEnv) => env.__sqlite.prepare("SELECT referrer_host FROM referrer_counts ORDER BY referrer_host").all()
   .map((row) => row.referrer_host);

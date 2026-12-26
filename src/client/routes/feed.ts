@@ -36,7 +36,7 @@ import {
   setMessage,
 } from "../dom.ts";
 import { state } from "../state.ts";
-import { renderHomeAccess } from "./auth.ts";
+import { renderHomeAccess, type SetupLock } from "./auth.ts";
 import { renderTotpSettings } from "./twofa.ts";
 import { renderAccountSecurity } from "../account-security.ts";
 import { renderRecoveryEmailSettings } from "../recovery-email.ts";
@@ -148,7 +148,7 @@ interface FeedSession {
 interface FeedContext {
   readonly session: FeedSession;
   readonly setupRequired?: unknown;
-  readonly setupConfigured?: unknown;
+  readonly setupLock?: SetupLock;
   readonly selfHosted?: unknown;
 }
 interface FeedRoute extends AppRoute {
@@ -441,7 +441,7 @@ function renderHome(context: FeedContext, data: HomeData, route: FeedRoute) {
   renderIntroduction();
   renderHomeAccess(session, {
     setupRequired: Boolean(context.setupRequired),
-    setupConfigured: Boolean(context.setupConfigured),
+    setupLock: context.setupLock,
     selfHosted: Boolean(context.selfHosted),
   });
   renderHomeContent(session, data, route);

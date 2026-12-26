@@ -34,6 +34,7 @@ import { acceptLanguages, firstScreenPath, renderFirstScreen, SIGN_IN_SCREEN } f
 import { routeForPath } from "#client/router.js";
 import { searchPath } from "#client/early-fetch.js";
 import { searchApiPath } from "#client/search-filters.js";
+import { flushCounts, resetCounts } from "../api/core/write-behind.ts";
 
 const SHELL = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 const localeFile = (code: string) => {
@@ -161,15 +162,18 @@ test("a reply under a post with 100 followers still rings their bells (D1's 100 
 
 test("first screen: the worker's read counts no view; the client's own read does", async () => {
   const w = await world();
+  resetCounts();
   const views = () => Number(w.db.prepare("SELECT view_count FROM posts WHERE id = ?").get(w.publicRoot)?.view_count ?? 0);
   const before = views();
   const waits: Promise<unknown>[] = [];
   const context = { waitUntil: (task: Promise<unknown>) => { waits.push(task); }, passThroughOnException() {} } as unknown as ExecutionContext;
   await (await call(w.env, "/posts/" + w.publicRoot, { context })).text();
   await Promise.all(waits);
+  await flushCounts(w.env);
   assert.equal(views(), before, "the HTML's first screen read is not a view");
   await (await call(w.env, "/api/posts/" + w.publicRoot, { context })).text();
   await Promise.all(waits);
+  await flushCounts(w.env);
   assert.equal(views(), before + 1);
 });
 
