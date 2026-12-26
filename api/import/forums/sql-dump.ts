@@ -390,7 +390,7 @@ function classify(head: string, complete: boolean, want: (t: string) => boolean)
 
 function parseCreate(sql: string): { table: string; columns: string[] } | null {
   const lx = new Lexer(sql);
-  lx.word(); // CREATE
+  if (lx.word().text.toUpperCase() !== 'CREATE') return null;
   let w = lx.word().text.toUpperCase();
   if (w === 'TEMPORARY') w = lx.word().text.toUpperCase();
   if (w !== 'TABLE') return null;
@@ -494,18 +494,19 @@ export async function* rows(
 ): AsyncGenerator<TableRow> {
   const want = makeTest(wantTables);
   const columns = new Map<string, readonly string[]>();
-  const splitter = new StatementSplitter((head, complete) => classify(head, complete, want));
+  // A CREATE is read right here: `want` may go by its columns, and the
+  // INSERT after it can sit in the same chunk.
+  const splitter = new StatementSplitter((head, complete) => {
+    const decision = classify(head, complete, want);
+    const created = complete && decision === 'keep' ? parseCreate(head) : null;
+    if (created === null) return decision;
+    columns.set(created.table, created.columns);
+    options.onCreateTable?.(created.table, created.columns);
+    return 'skip';
+  });
   function* handle(statements: string[]): Generator<TableRow> {
     for (const sql of statements) {
-      const lx = new Lexer(sql);
-      if (lx.word().text.toUpperCase() === 'CREATE') {
-        const created = parseCreate(sql);
-        if (created) {
-          columns.set(created.table, created.columns);
-          options.onCreateTable?.(created.table, created.columns);
-        }
-        continue;
-      }
+      if (new Lexer(sql).word().text.toUpperCase() === 'CREATE') continue;
       const parsed = parseInsert(sql, columns);
       for (const row of parsed.rows) yield { table: parsed.table, row };
     }

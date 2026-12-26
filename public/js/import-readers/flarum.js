@@ -55,6 +55,7 @@
 // are read. Missing optional columns (nickname, is_approved, is_private)
 // read as "not set".
                                                             
+import { AddonMarks, hideMarked, saysHidden } from './addon-marks.js';
 import {
                    attachmentParts, Batcher, DEFAULT_BATCH_SIZE,                                          
   HIDDEN_DETAIL, markupMissing, MemberBook, num, pickPrefix,           siteBase, splitTable, str,
@@ -67,6 +68,9 @@ import { rows,               } from './sql-dump.js';
 export const FLARUM_DEFAULT_PREFIX = '';
 const PASS1 = [...FLARUM_PERMISSION_TABLES, 'dialog_messages', 'fof_upload_file_posts', 'fof_upload_files', 'discussion_tag', 'discussions', 'polls', 'users', 'tags', 'settings', 'blog_meta']         ;
 const CORE = ['posts', 'discussions', 'users']         ;
+const ADDONS = { topic: ['discussion_id'], post: ['post_id'], known: new Set        ([...PASS1, ...CORE]) };
+/** Columns of the forum's own that the reader judges itself. */
+const OWN_COLUMNS                      = new Set(['hidden_at', 'is_private', 'is_approved']);
 const NEWS_NAME = /announce|news|updates/i;
 const UNTAGGED = 'untagged';
 const DELETED_USER = 'deleted';
@@ -92,6 +96,8 @@ export const RESTRICTED_TAG_DETAIL = 'restricted tag';
                                   
                                                                 
                           
+                                                           
+                                   
  
 
                                  
@@ -100,7 +106,7 @@ const flagOn = (v      )          => v !== undefined && v !== null && num(v) ===
 const flagOff = (v      )          => v !== undefined && v !== null && num(v) === 0;
 
 function emptyCollected()            {
-  return { users: new Map(), tags: new Map(), discussionTags: new Map(), discussions: new Map(), files: new Map(), filePosts: [], polls: [], guest: new FlarumGuest(), settings: new Map(), unapprovedArticles: new Set(), privateMessages: 0 };
+  return { users: new Map(), tags: new Map(), discussionTags: new Map(), discussions: new Map(), files: new Map(), filePosts: [], polls: [], guest: new FlarumGuest(), settings: new Map(), unapprovedArticles: new Set(), privateMessages: 0, markedPosts: new Set() };
 }
 
 function collect(c           , suffix        , row     )       {
@@ -119,7 +125,7 @@ function collect(c           , suffix        , row     )       {
   } else if (suffix === 'discussions') {
     c.discussions.set(str(row.id), {
       id: str(row.id), title: str(row.title), slug: str(row.slug), firstPostId: str(row.first_post_id),
-      pinned: flagOn(row.is_sticky), hidden: isSet(row.hidden_at) || flagOff(row.is_approved), isPrivate: flagOn(row.is_private),
+      pinned: flagOn(row.is_sticky), hidden: isSet(row.hidden_at) || flagOff(row.is_approved) || saysHidden(row, OWN_COLUMNS), isPrivate: flagOn(row.is_private),
     });
   } else if (suffix === 'fof_upload_files') {
     c.files.set(str(row.id), {
@@ -155,9 +161,15 @@ function hideUnapproved(c           )       {
 async function firstPass(reopen                             , options                    )                                               {
   const tables = new Set        ();
   const buckets = new Map                   ();
-  const want = (t        ) => splitTable(t, PASS1, options.prefix) !== null;
-  for await (const { table, row } of rows(reopen(), want, { onCreateTable: (t) => tables.add(t) })) {
+  const marks = new AddonMarks(ADDONS);
+  const want = (t        ) => splitTable(t, PASS1, options.prefix) !== null || marks.wants(t);
+  const onCreateTable = (t        , columns                   ) => {
+    tables.add(t);
+    marks.create(t, columns);
+  };
+  for await (const { table, row } of rows(reopen(), want, { onCreateTable })) {
     tables.add(table);
+    marks.add(table, row);
     const where = splitTable(table, PASS1, options.prefix);
     if (!where) continue;
     let c = buckets.get(where.prefix);
@@ -170,6 +182,8 @@ async function firstPass(reopen                             , options           
   const prefix = pickPrefix(tables, CORE, FLARUM_DEFAULT_PREFIX, 'Flarum', options.prefix);
   needPermissionTables(tables, prefix, FLARUM_PERMISSION_TABLES, 'Flarum');
   const data = buckets.get(prefix) ?? emptyCollected();
+  hideMarked(data.discussions, marks.marked('topic', prefix));
+  data.markedPosts = marks.marked('post', prefix);
   hideUnapproved(data);
   return { prefix, data };
 }
@@ -309,11 +323,11 @@ export async function* readFlarum(reopen                             , options  
 }
 
 /** Why this post can't come, before its text is read; null if it can. */
-function skipReason(row     , d            , place                    )                                                                                         {
+function skipReason(row     , d            , place                    , marked                     )                                                                                         {
   if (d.isPrivate) return { reason: 'private_place', detail: PRIVATE_DISCUSSION_DETAIL };
   if (place === null) return { reason: 'private_place', detail: RESTRICTED_TAG_DETAIL };
   if (d.hidden) return { reason: 'unsupported', detail: TOPIC_HIDDEN_DETAIL };
-  if (isSet(row.hidden_at) || flagOff(row.is_approved)) return { reason: 'unsupported', detail: HIDDEN_DETAIL };
+  if (isSet(row.hidden_at) || flagOff(row.is_approved) || marked.has(str(row.id)) || saysHidden(row, OWN_COLUMNS)) return { reason: 'unsupported', detail: HIDDEN_DETAIL };
   if (flagOn(row.is_private)) return { reason: 'private_place', detail: PRIVATE_DISCUSSION_DETAIL };
   const type = str(row.type) || 'comment';
   if (type !== 'comment') return { reason: 'system_message', detail: type.slice(0, 60) };
@@ -331,7 +345,7 @@ function convertPost(row     , d            , ctx         )               {
   const isFirst = id === d.firstPostId;
   const place = ctx.places.forDiscussion(ctx.data.discussionTags.get(d.id) ?? [], ctx.out);
   const extras = startExtras(d);
-  const skip = skipReason(row, d, place);
+  const skip = skipReason(row, d, place, ctx.data.markedPosts);
   if (skip !== null || place === null) {
     const s = skip ?? { reason: 'private_place'          };
     ctx.out.missing({ kind: 'post', reason: s.reason, sourceId: id, ...(place ? { place: place.name } : {}), ...(s.detail ? { detail: s.detail } : {}) });

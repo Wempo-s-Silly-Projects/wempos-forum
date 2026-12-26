@@ -339,3 +339,58 @@ test('phpBB: a code this board closes to visitors is cut there only', async () =
   assert.deepEqual(await seen(1), [true, false]);
   assert.deepEqual(await seen(0), [true, true]);
 });
+
+// ------------------------------------------------------------------ add-ons nobody here has read
+
+/** Six open topics with one post each; an add-on's tables on top. */
+const SIX = ['1', '2', '3', '4', '5', '6'];
+const ADDON_KINDS: [string, Reader, Tables, { prefix: string; topic: string; post: string }][] = [
+  ['phpBB', readPhpbb, phpbb(SIX.map((id) => [id, '0']), SIX.map((id) => [1, Number(id), 0, 17, 0])), { prefix: 'phpbb_', topic: 'topic_id', post: 'post_id' }],
+  ['MyBB', readMybb, mybb(SIX.map((id) => ({ id })), []), { prefix: 'mybb_', topic: 'tid', post: 'pid' }],
+  ['XenForo', readXenforo, xenforo(SIX.map((id) => [id, '0']), []), { prefix: 'xf_', topic: 'thread_id', post: 'post_id' }],
+  ['Flarum', readFlarum, flarum(TAGS, SIX.map((id) => [Number(id), 11]), [[2, 'viewForum']], SIX), { prefix: '', topic: 'discussion_id', post: 'post_id' }],
+];
+
+test('an unknown add-on that says private, pending or not approved keeps the item back', async () => {
+  for (const [label, reader, tables, { prefix, topic, post }] of ADDON_KINDS) {
+    const r = await read(reader, {
+      ...tables,
+      [`${prefix}zz_vault`]: { cols: `id ${topic} is_private`, rows: [[1, 1, 1], [2, 2, 0]] },
+      [`${prefix}zz_queue`]: { cols: `id ${topic} ${post} approved`, rows: [[1, 6, 3, 0], [2, 6, 2, 1]] },
+      [`${prefix}zz_field`]: { cols: `${post} field_id field_value`, rows: [[4, 'staff_hidden', '1'], [5, 'colour', '1'], [6, 'private_note', '0']] },
+      // The row about the add-on itself was thrown away, not the post.
+      [`${prefix}zz_party`]: { cols: `${post} deleted_at`, rows: [[2, '2024-01-01 00:00:00']] },
+    });
+    assert.deepEqual(r.posts.map((p) => p.sourceId).sort(), ['2', '5', '6'], label);
+    assert.deepEqual(r.missing.filter((m) => m.kind === 'post').map((m) => m.sourceId).sort(), ['1', '3', '4'], `${label}: listed`);
+    for (const id of ['1', '3', '4']) assert.ok(!JSON.stringify(r.posts).includes(`"secret${id}.`), `${label}: words of ${id}`);
+  }
+});
+
+test('an add-on column on the topic or post itself counts the same', async () => {
+  const own: Record<string, [string, string]> = {
+    phpBB: ['phpbb_topics', 'phpbb_posts'], MyBB: ['mybb_threads', 'mybb_posts'], XenForo: ['xf_thread', 'xf_post'], Flarum: ['discussions', 'posts'],
+  };
+  for (const [label, reader, tables] of ADDON_KINDS) {
+    const [topics, posts] = own[label] ?? ['', ''];
+    const flag = (name: string, column: string, id: string) => {
+      const t = tables[name] ?? { cols: '', rows: [] };
+      return { [name]: { cols: `${t.cols} ${column}`, rows: t.rows.map((row) => [...row, String(row[0]) === id ? 1 : 0]) } };
+    };
+    const r = await read(reader, { ...tables, ...flag(topics, 'zz_members_only', '1'), ...flag(posts, 'zz_is_secret', '3') });
+    assert.deepEqual(r.posts.map((p) => p.sourceId).sort(), ['2', '4', '5', '6'], label);
+  }
+});
+
+test('XenForo: add-ons that point at content by its type', async () => {
+  const r = await read(readXenforo, {
+    ...xenforo(SIX.map((id) => [id, '0']), []),
+    xf_zz_lock: { cols: 'content_type content_id is_hidden', rows: [['thread', 1, 1], ['post', 3, 1], ['media', 5, 1], ['post', 2, 0]] },
+  });
+  assert.deepEqual(r.posts.map((p) => p.sourceId).sort(), ['2', '4', '5', '6']);
+});
+
+test('the net only listens to tables of the forum being read', async () => {
+  const r = await read(readPhpbb, { ...phpbb(SIX.map((id) => [id, '0']), SIX.map((id) => [1, Number(id), 0, 17, 0])), old_zz_vault: { cols: 'topic_id is_private', rows: [[1, 1]] } });
+  assert.equal(r.posts.length, 6);
+});

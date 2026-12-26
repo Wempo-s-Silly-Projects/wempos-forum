@@ -156,7 +156,7 @@ function decodeRow(line        , columns                          , only        
 
 /** Every row of the wanted tables, in file order. `onTable` hears every
  *  COPY block's table, wanted or not (so an empty table still counts). */
-export async function* copyRows(chunks                       , want            , onTable                          )                               {
+export async function* copyRows(chunks                       , want            , onTable                                                                )                               {
   let carry = '';
   let block               = null;
   function* line(text        )                          {
@@ -171,8 +171,9 @@ export async function* copyRows(chunks                       , want            ,
     if (!text.startsWith('COPY ') && !text.startsWith('copy ')) return;
     const head = parseCopyHead(text);
     if (!head) return;
-    onTable?.(head.table);
-    const wanted = want.has(head.table);
+    // onTable can ask for a table the filter doesn't name.
+    const asked = onTable?.(head.table, head.columns ?? []) === true;
+    const wanted = asked || want.has(head.table);
     block = { table: head.table, columns: head.columns, wanted, only: wanted ? (want.get(head.table) ?? null) : null };
   }
   for await (const chunk of chunks) {

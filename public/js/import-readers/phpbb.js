@@ -38,6 +38,7 @@
 //   Attachments -> images fetched from <oldSiteUrl>/download/file.php?id=N.
                                                             
 import { isS9e, parseBbcode, parseS9e } from './bbcode.js';
+import { AddonMarks, hideMarked, saysHidden } from './addon-marks.js';
 import {
                    attachmentParts, Batcher, DEFAULT_BATCH_SIZE,                                           guestId,
   HIDDEN_DETAIL, markupMissing, MemberBook, num, pickPrefix,           siteBase, splitTable, str,
@@ -58,6 +59,9 @@ const VISIBLE = 1;
 const GLOBAL_PLACE = '0';
 const PASS1 = [...PHPBB_PERMISSION_TABLES, 'attachments', 'privmsgs', 'bbcode_permissions', 'bbcodes', 'ext', 'forums', 'topics', 'users']         ;
 const CORE = ['posts', 'topics', 'users']         ;
+const ADDONS = { topic: ['topic_id'], post: ['post_id'], known: new Set        ([...PASS1, ...CORE]) };
+/** Columns of the forum's own that the reader judges itself. */
+const OWN_COLUMNS                      = new Set(['topic_approved', 'topic_posts_approved', 'topic_posts_unapproved', 'topic_posts_softdeleted', 'post_approved']);
 const NEWS_NAME = /announce|news|updates/i;
 
                                                                                                
@@ -70,6 +74,8 @@ const NEWS_NAME = /announce|news|updates/i;
                      
                     
                           
+                                                           
+                                   
  
 
 /** Converts one phpBB post_text (3.0 [b:uid] or 3.1+ s9e XML). */
@@ -87,7 +93,7 @@ function hidden(row     , kind                  )          {
 }
 
 function emptyCollected()            {
-  return { users: new Map(), forums: new Map(), topics: new Map(), attachments: new Map(), codes: new CustomCodes(), guest: new PhpbbGuest(), privateMessages: 0 };
+  return { users: new Map(), forums: new Map(), topics: new Map(), attachments: new Map(), codes: new CustomCodes(), guest: new PhpbbGuest(), privateMessages: 0, markedPosts: new Set() };
 }
 
 function collect(c           , suffix        , row     , base                    )       {
@@ -102,7 +108,7 @@ function collect(c           , suffix        , row     , base                   
     const type = num(row.topic_type);
     c.topics.set(str(row.topic_id), {
       id: str(row.topic_id), forumId: str(row.forum_id), title: decodeEntities(str(row.topic_title)),
-      firstPostId: str(row.topic_first_post_id), pinned: type >= 1 && type <= 3, hidden: hidden(row, 'topic'),
+      firstPostId: str(row.topic_first_post_id), pinned: type >= 1 && type <= 3, hidden: hidden(row, 'topic') || saysHidden(row, OWN_COLUMNS),
     });
   } else if (suffix === 'attachments') {
     if (num(row.is_orphan) === 1 || num(row.in_message) === 1) return;
@@ -127,9 +133,15 @@ async function firstPass(reopen                             , options           
   const tables = new Set        ();
   const buckets = new Map                   ();
   const base = siteBase(options.oldSiteUrl);
-  const want = (t        ) => splitTable(t, PASS1, options.prefix) !== null;
-  for await (const { table, row } of rows(reopen(), want, { onCreateTable: (t) => tables.add(t) })) {
+  const marks = new AddonMarks(ADDONS);
+  const want = (t        ) => splitTable(t, PASS1, options.prefix) !== null || marks.wants(t);
+  const onCreateTable = (t        , columns                   ) => {
+    tables.add(t);
+    marks.create(t, columns);
+  };
+  for await (const { table, row } of rows(reopen(), want, { onCreateTable })) {
     tables.add(table);
+    marks.add(table, row);
     const where = splitTable(table, PASS1, options.prefix);
     if (!where) continue;
     let c = buckets.get(where.prefix);
@@ -141,7 +153,10 @@ async function firstPass(reopen                             , options           
   }
   const prefix = pickPrefix(tables, CORE, PHPBB_DEFAULT_PREFIX, 'phpBB', options.prefix);
   needPermissionTables(tables, prefix, PHPBB_PERMISSION_TABLES, 'phpBB');
-  return { prefix, data: buckets.get(prefix) ?? emptyCollected() };
+  const data = buckets.get(prefix) ?? emptyCollected();
+  hideMarked(data.topics, marks.marked('topic', prefix));
+  data.markedPosts = marks.marked('post', prefix);
+  return { prefix, data };
 }
 
 class Places {
@@ -263,7 +278,7 @@ function convertPost(row     , topic       , ctx         )               {
   }
   const place = ctx.places.use(placeId, ctx.out);
   const extras = topicStartExtras(topic);
-  if (topic.hidden || hidden(row, 'post')) {
+  if (topic.hidden || hidden(row, 'post') || ctx.data.markedPosts.has(id) || saysHidden(row, OWN_COLUMNS)) {
     ctx.out.missing({ kind: 'post', reason: 'unsupported', sourceId: id, place: place.name, detail: topic.hidden ? TOPIC_HIDDEN_DETAIL : HIDDEN_DETAIL });
     return isFirst ? ctx.orderer.firstGone(topic.id, topic.title, extras) : [];
   }

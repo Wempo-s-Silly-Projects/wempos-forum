@@ -156,7 +156,7 @@ interface Block {
 
 /** Every row of the wanted tables, in file order. `onTable` hears every
  *  COPY block's table, wanted or not (so an empty table still counts). */
-export async function* copyRows(chunks: AsyncIterable<string>, want: CopyFilter, onTable?: (table: string) => void): AsyncGenerator<CopyTableRow> {
+export async function* copyRows(chunks: AsyncIterable<string>, want: CopyFilter, onTable?: (table: string, columns: readonly string[]) => boolean | void): AsyncGenerator<CopyTableRow> {
   let carry = '';
   let block: Block | null = null;
   function* line(text: string): Generator<CopyTableRow> {
@@ -171,8 +171,9 @@ export async function* copyRows(chunks: AsyncIterable<string>, want: CopyFilter,
     if (!text.startsWith('COPY ') && !text.startsWith('copy ')) return;
     const head = parseCopyHead(text);
     if (!head) return;
-    onTable?.(head.table);
-    const wanted = want.has(head.table);
+    // onTable can ask for a table the filter doesn't name.
+    const asked = onTable?.(head.table, head.columns ?? []) === true;
+    const wanted = asked || want.has(head.table);
     block = { table: head.table, columns: head.columns, wanted, only: wanted ? (want.get(head.table) ?? null) : null };
   }
   for await (const chunk of chunks) {

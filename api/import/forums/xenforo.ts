@@ -32,6 +32,7 @@
 //   user_id 0 (guest or deleted member) -> a guest member by post username.
 //   Attachments -> images from <oldSiteUrl>/attachments/<attachment_id>/.
 import type { ImportPlace, ImportPost } from '../bundle.ts';
+import { AddonMarks, hideMarked, saysHidden } from './addon-marks.ts';
 import { parseBbcode } from './bbcode.ts';
 import {
   type Attachment, attachmentParts, Batcher, DEFAULT_BATCH_SIZE, type ForumBatch, type ForumReaderOptions, guestId,
@@ -48,6 +49,9 @@ import { rows } from './sql-dump.ts';
 export const XENFORO_DEFAULT_PREFIX = 'xf_';
 const PASS1 = [...XENFORO_PERMISSION_TABLES, 'conversation_message', 'bb_code', 'thread_redirect', 'attachment_data', 'attachment', 'thread', 'node', 'user'] as const;
 const CORE = ['post', 'thread', 'user'] as const;
+const ADDONS = { topic: ['thread_id'], post: ['post_id'], known: new Set<string>([...PASS1, ...CORE]), types: { topic: 'thread', post: 'post' } };
+/** Columns of the forum's own that the reader judges itself. */
+const OWN_COLUMNS: ReadonlySet<string> = new Set([]);
 const VISIBLE = 'visible';
 const NEWS_NAME = /announce|news|updates/i;
 const SLUG_MAX = 80;
@@ -66,6 +70,8 @@ interface Collected {
   codes: CustomCodes;
   guest: XenforoGuest;
   privateMessages: number;
+  /** Posts an add-on we don't know keeps from visitors. */
+  markedPosts: ReadonlySet<string>;
 }
 
 export function convertXenforoText(text: string, codes: CustomCodes = new CustomCodes()): RenderResult {
@@ -89,7 +95,7 @@ function emptyCollected(): Collected {
   const nodes = new Map<string, Node>();
   return {
     users: new Map(), nodes, threads: new Map(), attachments: [], data: new Map(), stubs: new Map(), codes: new CustomCodes(),
-    guest: new XenforoGuest((id) => nodes.get(id)?.parentId), privateMessages: 0,
+    guest: new XenforoGuest((id) => nodes.get(id)?.parentId), privateMessages: 0, markedPosts: new Set(),
   };
 }
 
@@ -104,7 +110,7 @@ function collect(c: Collected, suffix: string, row: Row): void {
     if (str(row.discussion_type) === 'redirect') return;
     c.threads.set(str(row.thread_id), {
       id: str(row.thread_id), nodeId: str(row.node_id), title: str(row.title), firstPostId: str(row.first_post_id),
-      pinned: num(row.sticky) === 1, hidden: str(row.discussion_state || VISIBLE) !== VISIBLE,
+      pinned: num(row.sticky) === 1, hidden: str(row.discussion_state || VISIBLE) !== VISIBLE || saysHidden(row, OWN_COLUMNS),
     });
   } else if (suffix === 'attachment') {
     if (str(row.content_type) !== 'post' || num(row.unassociated) === 1) return;
@@ -132,9 +138,15 @@ interface FirstPass {
 async function firstPass(reopen: () => AsyncIterable<string>, options: ForumReaderOptions): Promise<FirstPass> {
   const tables = new Set<string>();
   const buckets = new Map<string, Collected>();
-  const want = (t: string) => splitTable(t, PASS1, options.prefix) !== null;
-  for await (const { table, row } of rows(reopen(), want, { onCreateTable: (t) => tables.add(t) })) {
+  const marks = new AddonMarks(ADDONS);
+  const want = (t: string) => splitTable(t, PASS1, options.prefix) !== null || marks.wants(t);
+  const onCreateTable = (t: string, columns: readonly string[]) => {
+    tables.add(t);
+    marks.create(t, columns);
+  };
+  for await (const { table, row } of rows(reopen(), want, { onCreateTable })) {
     tables.add(table);
+    marks.add(table, row);
     const where = splitTable(table, PASS1, options.prefix);
     if (!where) continue;
     let c = buckets.get(where.prefix);
@@ -147,6 +159,8 @@ async function firstPass(reopen: () => AsyncIterable<string>, options: ForumRead
   const prefix = pickPrefix(tables, CORE, XENFORO_DEFAULT_PREFIX, 'XenForo', options.prefix);
   needPermissionTables(tables, prefix, [...XENFORO_PERMISSION_TABLES, 'node'], 'XenForo');
   const data = buckets.get(prefix) ?? emptyCollected();
+  hideMarked(data.threads, marks.marked('topic', prefix));
+  data.markedPosts = marks.marked('post', prefix);
   const base = siteBase(options.oldSiteUrl);
   const attachments = new Map<string, Attachment[]>();
   for (const a of data.attachments) {
@@ -217,7 +231,7 @@ export async function* readXenforo(reopen: () => AsyncIterable<string>, options:
     } else if (closed.has(thread.nodeId)) {
       out.missing(closedPostItem(id, data.nodes.get(thread.nodeId)?.title));
     } else {
-      emit(convertPost(row, thread, usePlace(thread.nodeId), { members, attachments, stubs: data.stubs, codes: data.codes, orderer, out }));
+      emit(convertPost(row, thread, usePlace(thread.nodeId), { members, attachments, stubs: data.stubs, codes: data.codes, markedPosts: data.markedPosts, orderer, out }));
     }
     const full = out.take();
     if (full) yield full;
@@ -235,6 +249,7 @@ interface PostCtx {
   attachments: ReadonlyMap<string, Attachment[]>;
   stubs: Collected['stubs'];
   codes: CustomCodes;
+  markedPosts: ReadonlySet<string>;
   orderer: TopicOrderer;
   out: Batcher;
 }
@@ -243,7 +258,7 @@ function convertPost(row: Row, thread: Thread, place: ImportPlace, ctx: PostCtx)
   const id = str(row.post_id);
   const isFirst = id === thread.firstPostId;
   const extras = threadStartExtras(thread, ctx.stubs);
-  if (thread.hidden || str(row.message_state || VISIBLE) !== VISIBLE) {
+  if (thread.hidden || str(row.message_state || VISIBLE) !== VISIBLE || ctx.markedPosts.has(id) || saysHidden(row, OWN_COLUMNS)) {
     ctx.out.missing({ kind: 'post', reason: 'unsupported', sourceId: id, place: place.name, detail: thread.hidden ? TOPIC_HIDDEN_DETAIL : HIDDEN_DETAIL });
     return isFirst ? ctx.orderer.firstGone(thread.id, thread.title, extras) : [];
   }

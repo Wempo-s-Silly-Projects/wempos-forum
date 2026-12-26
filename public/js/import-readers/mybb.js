@@ -38,6 +38,7 @@
 //   password + salt -> passwordHash 'mybb-md5' (md5(md5(salt) . md5(pw)));
 //   a "$2y$" hash (newer installs / password_algorithm) -> 'bcrypt'.
                                                                                               
+import { AddonMarks, hideMarked, saysHidden } from './addon-marks.js';
 import { parseBbcode } from './bbcode.js';
 import {
                    attachmentParts, Batcher, DEFAULT_BATCH_SIZE,                                           guestId,
@@ -55,6 +56,9 @@ import { rows } from './sql-dump.js';
 export const MYBB_DEFAULT_PREFIX = 'mybb_';
 const PASS1 = [...MYBB_PERMISSION_TABLES, 'privatemessages', 'attachments', 'mycode', 'forums', 'threads', 'polls', 'users', 'google_seo', 'mgw_hide_tags', 'settings']         ;
 const CORE = ['posts', 'threads', 'users']         ;
+const ADDONS = { topic: ['tid', 'thread_id'], post: ['pid', 'post_id'], known: new Set        ([...PASS1, ...CORE]) };
+/** Columns of the forum's own that the reader judges itself. */
+const OWN_COLUMNS                      = new Set(['visible', 'unapprovedposts', 'deletedposts']);
 const VISIBLE = 1;
 /** mybb_google_seo.idtype for a thread. */
 const SEO_THREAD = 4;
@@ -84,6 +88,8 @@ const VIDEO = /\[video=([a-z0-9_]+)\]((?:(?!\[video=)[\s\S])*?)\[\/video\]/gi;
                         
                    
                           
+                                                           
+                                   
  
 
 /** MyBB's stored password, for sign-in with the old password later. */
@@ -180,7 +186,7 @@ function emptyCollected()            {
   const forums = new Map               ();
   return {
     users: new Map(), forums, threads: new Map(), attachments: new Map(), hiddenAttachments: new Map(), polls: [], seoNames: new Map(), codes: new CustomCodes(),
-    guest: new MybbGuest((id) => forums.get(id)?.parentId), privateMessages: 0, mgwHideOff: false, seoScheme: SEO_SCHEME, seoLowercase: false,
+    guest: new MybbGuest((id) => forums.get(id)?.parentId), privateMessages: 0, markedPosts: new Set(), mgwHideOff: false, seoScheme: SEO_SCHEME, seoLowercase: false,
   };
 }
 
@@ -225,7 +231,7 @@ function collect(c           , suffix        , row     , base                   
     if (str(row.closed).startsWith('moved|')) return;
     c.threads.set(str(row.tid), {
       id: str(row.tid), forumId: str(row.fid), title: str(row.subject), firstPostId: str(row.firstpost),
-      pinned: num(row.sticky) === 1, hidden: row.visible !== undefined && row.visible !== null && num(row.visible) !== VISIBLE,
+      pinned: num(row.sticky) === 1, hidden: (row.visible !== undefined && row.visible !== null && num(row.visible) !== VISIBLE) || saysHidden(row, OWN_COLUMNS),
       byGuest: str(row.uid) === '0',
     });
   } else if (suffix === 'attachments') {
@@ -254,9 +260,15 @@ async function firstPass(reopen                             , options           
   const tables = new Set        ();
   const buckets = new Map                   ();
   const base = siteBase(options.oldSiteUrl);
-  const want = (t        ) => splitTable(t, PASS1, options.prefix) !== null;
-  for await (const { table, row } of rows(reopen(), want, { onCreateTable: (t) => tables.add(t) })) {
+  const marks = new AddonMarks(ADDONS);
+  const want = (t        ) => splitTable(t, PASS1, options.prefix) !== null || marks.wants(t);
+  const onCreateTable = (t        , columns                   ) => {
+    tables.add(t);
+    marks.create(t, columns);
+  };
+  for await (const { table, row } of rows(reopen(), want, { onCreateTable })) {
     tables.add(table);
+    marks.add(table, row);
     const where = splitTable(table, PASS1, options.prefix);
     if (!where) continue;
     let c = buckets.get(where.prefix);
@@ -269,6 +281,8 @@ async function firstPass(reopen                             , options           
   const prefix = pickPrefix(tables, CORE, MYBB_DEFAULT_PREFIX, 'MyBB', options.prefix);
   needPermissionTables(tables, prefix, [...MYBB_PERMISSION_TABLES, 'forums'], 'MyBB');
   const data = buckets.get(prefix) ?? emptyCollected();
+  hideMarked(data.threads, marks.marked('topic', prefix));
+  data.markedPosts = marks.marked('post', prefix);
   if (data.mgwHideOff) data.codes.mgwHideOff();
   return { prefix, data };
 }
@@ -417,7 +431,8 @@ function convertPost(row     , thread        , ctx         )               {
   }
   const place = ctx.places.use(thread.forumId, ctx.out);
   const extras = threadStartExtras(thread, ctx.data);
-  const postHidden = row.visible !== undefined && row.visible !== null && num(row.visible) !== VISIBLE;
+  const postHidden = (row.visible !== undefined && row.visible !== null && num(row.visible) !== VISIBLE)
+    || ctx.data.markedPosts.has(id) || saysHidden(row, OWN_COLUMNS);
   if (thread.hidden || postHidden) {
     ctx.out.missing({ kind: 'post', reason: 'unsupported', sourceId: id, place: place.name, detail: thread.hidden ? TOPIC_HIDDEN_DETAIL : HIDDEN_DETAIL });
     return isFirst ? ctx.orderer.firstGone(thread.id, thread.title, extras) : [];

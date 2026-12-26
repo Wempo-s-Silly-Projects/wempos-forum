@@ -49,6 +49,7 @@ import {
   Batcher, DEFAULT_BATCH_SIZE, type ForumBatch, HIDDEN_DETAIL, hiddenPartItems, imageType, MemberBook, TOPIC_GONE_DETAIL,
   TOPIC_HIDDEN_DETAIL, TopicOrderer,
 } from './common.ts';
+import { AddonMarks, hideMarked } from './addon-marks.ts';
 import { convertDiscourseRaw, type DiscourseRender, type UploadRef } from './discourse-markup.ts';
 import { type CopyFilter, type CopyRow, copyRows } from './pg-copy.ts';
 import { ClosedBoards, needPermissionTables } from './privacy.ts';
@@ -95,6 +96,11 @@ const PASS1: CopyFilter = new Map([
   ['site_settings', new Set(['name', 'value'])],
   ['post_custom_fields', new Set(['post_id', 'name', 'value'])],
 ]);
+/** Discourse's own tables where such a column is about something else. */
+const ADDONS = {
+  topic: ['topic_id'], post: ['post_id'],
+  known: new Set([...PASS1.keys()].filter((t) => t !== 'post_custom_fields').concat('post_revisions', 'post_actions', 'topic_users', 'topic_links', 'user_histories', 'drafts')),
+};
 const PASS2: CopyFilter = new Map([
   ['posts', new Set([
     'id', 'user_id', 'topic_id', 'post_number', 'raw', 'created_at', 'updated_at', 'deleted_at', 'hidden',
@@ -129,12 +135,14 @@ interface Collected {
   /** Is that add-on on this forum at all? */
   hidesBoxes: boolean;
   footnotes: boolean;
+  /** Posts a plugin we don't know keeps from visitors. */
+  markedPosts: ReadonlySet<string>;
 }
 
 function emptyCollected(): Collected {
   return {
     users: new Map(), categories: new Map(), topics: new Map(), uploadsBySha1: new Map(), uploadsByPath: new Map(),
-    postIds: new Map(), files: null, filesBySha1: new Map(), permalinks: [], waiting: [], loginRequired: false, hideBoxes: new Map(), hidesBoxes: false, footnotes: true,
+    postIds: new Map(), files: null, filesBySha1: new Map(), permalinks: [], waiting: [], loginRequired: false, hideBoxes: new Map(), hidesBoxes: false, footnotes: true, markedPosts: new Set(),
   };
 }
 
@@ -280,8 +288,18 @@ function addFile(c: Collected, name: string): void {
 async function firstPass(reopen: () => AsyncIterable<Uint8Array>): Promise<Collected> {
   const c = emptyCollected();
   const seen = new Set<string>();
+  const marks = new AddonMarks(ADDONS);
   const text = dumpText(reopen(), (name) => addFile(c, name), () => { c.files ??= new Set(); });
-  for await (const { table, row } of copyRows(text, PASS1, (t) => seen.add(t))) collect(c, table, row);
+  for await (const { table, row } of copyRows(text, PASS1, (t, columns) => {
+    seen.add(t);
+    marks.create(t, columns);
+    return marks.wants(t);
+  })) {
+    marks.add(table, row);
+    collect(c, table, row);
+  }
+  hideMarked(c.topics, marks.marked('topic', ''));
+  c.markedPosts = marks.marked('post', '');
   const lost = CORE.filter((t) => !seen.has(t));
   if (lost.length > 0) {
     throw new Error(`This backup doesn't have the Discourse tables (${lost.join(', ')}). Is it the right file?`);
@@ -456,7 +474,7 @@ function skipReason(row: CopyRow, topic: Topic, ctx: PostCtx): Omit<MissingItem,
   const place = ctx.places.name(topic.categoryId);
   if (ctx.places.restricted(topic.categoryId)) return { reason: 'private_place', place };
   if (topic.hidden) return { reason: 'unsupported', place, detail: TOPIC_HIDDEN_DETAIL };
-  if (row.deleted_at !== null || bool(row.hidden)) return { reason: 'unsupported', place, detail: HIDDEN_DETAIL };
+  if (row.deleted_at !== null || bool(row.hidden) || ctx.data.markedPosts.has(s(row.id))) return { reason: 'unsupported', place, detail: HIDDEN_DETAIL };
   const type = n(row.post_type) || POST_REGULAR;
   if (type === POST_WHISPER) return { reason: 'private_place', place };
   if (type === POST_SMALL_ACTION) return { reason: 'system_message', place };

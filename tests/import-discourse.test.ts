@@ -291,3 +291,20 @@ test('a post still waiting in the old queued_posts table is listed, a refused on
   assert.equal(missingFor(missing, 'queued:4').length, 1);
   assert.equal(missingFor(missing, 'queued:5').length, 0);
 });
+
+test('a plugin nobody here has read: what it calls private or hidden stays behind', async () => {
+  const more = [
+    copyBlock('topic_custom_fields', ['id', 'topic_id', 'name', 'value'], [[1, 104, 'private_replies', 't'], [2, 106, 'colour', 'red'], [3, 100, 'private_replies', 'f']]),
+    copyBlock('zz_vault_posts', ['id', 'post_id', 'secret'], [[1, 1001, true], [2, 1000, false]]),
+    copyBlock('zz_parties', ['id', 'post_id', 'deleted_at'], [[1, 1007, T('1 00:00:00')]]),
+    copyBlock('post_custom_fields', ['id', 'post_id', 'name', 'value'], [[1, 1060, 'is_hidden', 'true']]),
+  ].join('');
+  const ids = async (sql: string) => flat(await readAll(new TextEncoder().encode(sql)));
+  const before = await ids(dumpSql());
+  const after = await ids(dumpSql() + more);
+  const kept = after.posts.map((p) => p.sourceId);
+  const gone = before.posts.map((p) => p.sourceId).filter((id) => !kept.includes(id)).sort();
+  const own = POSTS.filter(([id, , topic]) => (topic === 104 || id === 1001 || id === 1060) && byId(before.posts, String(id))).map(([id]) => String(id)).sort();
+  assert.deepEqual(gone, own);
+  for (const id of gone) assert.equal(missingFor(after.missing, id).filter((m) => m.kind === 'post').length, 1, `${id} is listed`);
+});
