@@ -30,7 +30,7 @@ import { call, forgeSession, makeRequest, now as realNow, seedPost, seedUser, ty
 import { inspectImageUpload } from "../api/core/images.ts";
 import { makePrint, printMatcher, sealPrint } from "../api/core/image-print.ts";
 import { pictureWork } from "../api/image-copies.ts";
-import { DRILL_CLEAN_AFTER_SECONDS, DRILL_RETRY_SECONDS, drillPictures, drillReport, fireDrill, handleRemovalDrillRoutes, runRemovalDrills } from "../api/removal-drill.ts";
+import { DRILL_CLEAN_AFTER_SECONDS, DRILL_RETRY_SECONDS, drillPictures, drillReport, fireDrill, handleRemovalDrillRoutes, runRemovalDrills, secureRandom } from "../api/removal-drill.ts";
 
 const DAY = 86400;
 const START = 1_800_000_000;
@@ -308,4 +308,12 @@ test("without the bot the owner posts it, and a legal hold stops the cleaning", 
   env.__sqlite.exec("DELETE FROM legal_holds");
   assert.equal(await runRemovalDrills(env, at + 2 * DAY), "cleaned");
   assert.equal(value(env, "SELECT COUNT(*) FROM posts"), 0);
+});
+
+test("the drill's random numbers stay from 0 up to 1 and spread evenly", () => {
+  const rolls = Array.from({ length: 20_000 }, secureRandom);
+  assert.ok(rolls.every((roll) => roll >= 0 && roll < 1));
+  const tenths = rolls.reduce<readonly number[]>((counts, roll) => counts.map((count, at) => (at === Math.floor(roll * 10) ? count + 1 : count)), Array<number>(10).fill(0));
+  // 2,000 each on average; 300 off is seven times the usual wobble.
+  assert.ok(tenths.every((count) => Math.abs(count - 2000) < 300), tenths.join(" "));
 });

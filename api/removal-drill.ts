@@ -57,7 +57,13 @@ export const DRILL_CLEAN_AFTER_SECONDS = DAY;
 const SETUP_SECONDS = MINUTE;
 
 const drillsOn = (env: Env): boolean => env.REMOVAL_DRILLS === "on";
-const secureRandom: Random = () => (crypto.getRandomValues(new Uint32Array(1))[0] ?? 0) / 2 ** 32;
+// 52 random bits become the fraction of a number from 1 up to 2, so every value
+// is equally likely and nothing is divided or rounded.
+export const secureRandom: Random = () => {
+  const view = new DataView(crypto.getRandomValues(new Uint8Array(8)).buffer);
+  view.setUint16(0, 0x3ff0 | (view.getUint16(0) & 0x000f));
+  return view.getFloat64(0) - 1;
+};
 const pick = <T>(random: Random, from: readonly [T, ...T[]]): T => from[Math.floor(random() * from.length)] ?? from[0];
 const between = (random: Random, low: number, high: number): number => low + random() * (high - low);
 
