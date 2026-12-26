@@ -32,11 +32,24 @@ import { boundDb, withRequestDb } from "./api/core/db.js";
 import { gateModulePath } from "./api/core/modules.js";
 import { configuredOrigin } from "./api/core/site.js";
 import { handleVersionRoutes } from "./api/version.js";
+import { handleAuthRoutes } from "./api/session.js";
+import { handleTotpRoutes } from "./api/twofa.js";
+import { handleBrandingRoutes } from "./api/branding.js";
+import { handleNotificationsRoutes } from "./api/notifications.js";
+import { handleFilterAdminRoutes } from "./api/filterstore.js";
+import { handleInviteCodeRoutes } from "./api/invite-codes.js";
+import { handleInviteRoutes } from "./api/invites.js";
+import { handleWelcomeRoutes } from "./api/welcome.js";
+import { handleAutoTranslateRoutes, handleHideProfileRoutes } from "./api/core/member-prefs.js";
 
 // The Durable Object that runs Anubis (wrangler.toml binds ANUBIS to it).
 export { AnubisRuntime } from "./api/core/anubis.js";
 
-const API_HANDLERS = [handleVersionRoutes];
+const API_HANDLERS = [
+  handleVersionRoutes, handleAuthRoutes, handleTotpRoutes, handleBrandingRoutes, handleNotificationsRoutes,
+  handleFilterAdminRoutes, handleInviteCodeRoutes, handleInviteRoutes, handleWelcomeRoutes,
+  handleAutoTranslateRoutes, handleHideProfileRoutes,
+];
 
 const answerApi = dispatch(API_HANDLERS, () => {
   throw new HttpError(404, "that API endpoint doesn't exist!");

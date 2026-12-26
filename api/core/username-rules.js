@@ -23,6 +23,18 @@
 // Sign-up checks (length limits, AI-agent lookalikes) live with sign-up.
 
 import { HttpError } from "./errors.js";
+import { getNumberSetting, getSetting } from "./settings.js";
+import { normalizeUsernameForFilter } from "../filter.js";
+
+// The forum's AI agents wear the "AI" badge, so nobody may sign up as them or
+// as a lookalike, whatever reserved_usernames says. Compared by skeleton: the
+// word filter's normalizer (case, invisible characters, homoglyphs, leet),
+// separators dropped, and l folded into i. Only runs at sign-up.
+export const AI_AGENT_USERNAMES = Object.freeze(["WemposClaude", "WempoGPT"]);
+const agentSkeleton = (value) => normalizeUsernameForFilter(value).replace(/[^\p{L}\p{N}]/gu, "").replace(/l/g, "i");
+const AI_AGENT_SKELETONS = new Set(AI_AGENT_USERNAMES.map(agentSkeleton));
+
+export const isAiAgentLookalike = (username) => AI_AGENT_SKELETONS.has(agentSkeleton(username));
 
 // One entry: letters, numbers, _ and *.
 export const RESERVED_ENTRY = /^[A-Za-z0-9_*]{1,24}$/;
@@ -69,4 +81,18 @@ function globMatch(pattern, name) {
 export function isReserved(username, list) {
   const name = String(username).toLowerCase();
   return String(list).split("|").filter(Boolean).some((entry) => globMatch(entry, name));
+}
+
+/** The owner's sign-up name rules (length range, reserved list, AI lookalikes). */
+export async function assertUsernameRules(env, request, username) {
+  const [minimum, maximum, reserved] = await Promise.all([
+    getNumberSetting(env, "min_username_length", request),
+    getNumberSetting(env, "max_username_length", request),
+    getSetting(env, "reserved_usernames", request),
+  ]);
+  const length = String(username).length;
+  const ceiling = Math.max(minimum, maximum);
+  if (length < minimum || length > ceiling) throw new HttpError(400, `usernames here need ${minimum}–${ceiling} characters.`);
+  if (isAiAgentLookalike(username)) throw new HttpError(400, "that username isn't allowed.");
+  if (reserved && isReserved(username, reserved)) throw new HttpError(400, "that username isn't allowed.");
 }

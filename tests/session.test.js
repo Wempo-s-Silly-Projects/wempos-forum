@@ -1,0 +1,148 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { handleAuthRoutes } from "../api/session.js";
+import { handleTotpRoutes } from "../api/twofa.js";
+import { createSession } from "../api/core/auth.js";
+import { HttpError } from "../api/core/errors.js";
+import { hashPassword } from "../api/core/passwords.js";
+import { testEnv } from "./helpers/d1.js";
+
+const NOW = Math.floor(Date.now() / 1000);
+const ORIGIN = "https://forum.test";
+const PEPPER = "p".repeat(40);
+const SETUP_SECRET = "s".repeat(40);
+const PASSWORD = "correct horse battery";
+const BASE_HEADERS = Object.freeze({ Origin: ORIGIN, "Sec-Fetch-Site": "same-origin", "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113.5" });
+
+function forum(extra = {}) {
+  const env = testEnv({ PASSWORD_PEPPER: PEPPER, ...extra });
+  env.FORUM_DB.migrate();
+  const run = (sql, ...binds) => env.FORUM_DB.prepare(sql).bind(...binds).runSync();
+  const one = (sql, ...binds) => env.FORUM_DB.prepare(sql).bind(...binds).first();
+  return { env, run, one };
+}
+
+async function addMember(env, run, id, name, role = "member") {
+  const { salt, hash } = await hashPassword(PASSWORD, PEPPER);
+  run("INSERT INTO users (id, username, username_key, password_salt, password_hash, created_at, role) VALUES (?, ?, ?, ?, ?, ?, ?)", id, name, name.toLowerCase(), salt, hash, NOW, role);
+}
+
+// who: undefined = no cookie at all, null = a guest session, a number = that member.
+async function call(env, who, method, path, body) {
+  const headers = { ...BASE_HEADERS };
+  if (who !== undefined) {
+    const minted = await createSession(new Request(ORIGIN), env, who);
+    Object.assign(headers, { Cookie: minted.setCookie.split(";")[0], "X-CSRF-Token": minted.csrfToken });
+  }
+  const request = new Request(ORIGIN + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const response = await handleAuthRoutes(request, env, new URL(request.url), path, method);
+  const text = await response.text();
+  return { status: response.status, body: text ? JSON.parse(text) : null, cookie: response.headers.get("Set-Cookie") };
+}
+
+const rejects = (promise, status, check = () => true) => assert.rejects(promise, (e) => e instanceof HttpError && e.status === status && check(e));
+const adult = (extra = {}) => ({ username: "newbie", password: PASSWORD, age: { birthYear: 1990, birthMonth: 1 }, consent: { country: "CA", agree: true }, ...extra });
+
+test("the session read: visitors get a guest session, members get their facts", async () => {
+  const { env, run } = forum();
+  const fresh = await call(env, undefined, "GET", "/api/session");
+  assert.equal(fresh.body.user, null);
+  assert.match(fresh.cookie, /^__Host-wempo_session=/);
+  const guest = await call(env, null, "GET", "/api/session");
+  assert.deepEqual([guest.body.user, guest.cookie], [null, null]);
+  await addMember(env, run, 1, "ann");
+  const member = (await call(env, 1, "GET", "/api/session")).body;
+  assert.equal(member.user.username, "ann");
+  assert.equal(member.unreadNotifications, 0);
+  assert.ok(member.user.onboarding);
+  assert.deepEqual(Object.keys(member.user.facts).sort(), ["held", "missing"]);
+  assert.equal(handleAuthRoutes(new Request(ORIGIN), env, null, "/api/session", "POST"), null);
+});
+
+test("first-time setup: locked without a secret, checks the key, makes one owner", async () => {
+  const locked = forum();
+  assert.equal((await call(locked.env, undefined, "GET", "/api/setup/status")).body.required, true);
+  await rejects(call(locked.env, null, "POST", "/api/setup", { username: "wempo", password: PASSWORD, setupKey: "x" }), 503);
+  const { env, one } = forum({ SETUP_SECRET });
+  await rejects(call(env, null, "POST", "/api/setup", { username: "wempo", password: PASSWORD, setupKey: "wrong" }), 403);
+  await rejects(call(env, null, "POST", "/api/setup", { username: "wempo", password: "short", setupKey: SETUP_SECRET }), 400);
+  const made = await call(env, null, "POST", "/api/setup", { username: "wempo", password: PASSWORD, setupKey: SETUP_SECRET });
+  assert.equal(made.status, 201);
+  assert.ok(made.cookie);
+  assert.deepEqual({ ...(await one("SELECT role, account_version FROM users WHERE username_key = 'wempo'")) }, { role: "admin", account_version: 2 });
+  await rejects(call(env, null, "POST", "/api/setup", { username: "other", password: PASSWORD, setupKey: SETUP_SECRET }), 409);
+  assert.equal((await call(env, undefined, "GET", "/api/setup/status")).body.required, false);
+});
+
+test("sign-up: consent, age, name rules, invite-only and approval holds", async () => {
+  const { env, run, one } = forum();
+  await rejects(call(env, null, "POST", "/api/auth/register", adult({ consent: {} })), 400);
+  await rejects(call(env, null, "POST", "/api/auth/register", adult({ age: { birthYear: new Date().getUTCFullYear() - 5, birthMonth: 1 } })), 403);
+  await rejects(call(env, null, "POST", "/api/auth/register", adult({ username: "Wempo_GPT" })), 400, (e) => e.message === "that username isn't allowed.");
+  await rejects(call(env, null, "POST", "/api/auth/register", adult({ consent: { country: "US", agree: true } })), 400);
+  const made = await call(env, null, "POST", "/api/auth/register", adult());
+  assert.equal(made.status, 201);
+  assert.equal(made.body.user.username, "newbie");
+  const row = await one("SELECT id, account_version FROM users WHERE username_key = 'newbie'");
+  assert.equal(row.account_version, 2);
+  assert.ok(await one("SELECT 1 AS ok FROM signup_consents WHERE user_id = ?", row.id));
+  await rejects(call(env, null, "POST", "/api/auth/register", adult({ username: "NEWBIE" })), 409);
+
+  run("INSERT INTO site_settings (key, value, updated_at) VALUES ('setting.invite_only', 'true', ?)", NOW);
+  await rejects(call(env, null, "POST", "/api/auth/register", adult({ username: "second" })), 403);
+  assert.equal(await one("SELECT id FROM users WHERE username_key = 'second'"), null);
+  run("DELETE FROM site_settings WHERE key = 'setting.invite_only'");
+
+  run("INSERT INTO instance_modules (id, enabled, updated_at) VALUES ('must-approve-users', 1, ?)", NOW);
+  const held = await call(env, null, "POST", "/api/auth/register", adult({ username: "waiting" }));
+  assert.deepEqual([held.status, held.body.approval, held.cookie], [202, "pending", null]);
+  assert.equal((await one("SELECT status FROM user_approvals a JOIN users u ON u.id = a.user_id WHERE u.username_key = 'waiting'")).status, "pending");
+});
+
+test("sign-in: wrong or unknown is one answer, bans say why, 2FA gets a challenge, sign-out ends it", async () => {
+  const { env, run, one } = forum();
+  await addMember(env, run, 1, "ann");
+  await rejects(call(env, null, "POST", "/api/auth/login", { username: "ann", password: "not the password" }), 401);
+  await rejects(call(env, null, "POST", "/api/auth/login", { username: "ghost", password: PASSWORD }), 401, (e) => e.message === "that username or password isn't right.");
+  await rejects(call(env, null, "POST", "/api/auth/login", { username: "a", password: PASSWORD }), 400);
+  const ok = await call(env, null, "POST", "/api/auth/login", { username: "ANN", password: PASSWORD });
+  assert.deepEqual([ok.status, ok.body.user.username], [200, "ann"]);
+
+  run("INSERT INTO bans (user_id, reason, created_at, expires_at) VALUES (1, 'spam', ?, ?)", NOW, NOW + 3600);
+  await rejects(call(env, null, "POST", "/api/auth/login", { username: "ann", password: PASSWORD }), 403,
+    (e) => e.payload.banned === true && e.payload.reason === "spam" && e.payload.expiresAt === NOW + 3600);
+  run("DELETE FROM bans");
+
+  run("UPDATE users SET totp_enabled = 1, totp_secret = 'x' WHERE id = 1");
+  const twoStep = await call(env, null, "POST", "/api/auth/login", { username: "ann", password: PASSWORD });
+  assert.deepEqual([twoStep.body.totpRequired, typeof twoStep.body.challenge, twoStep.cookie], [true, "string", null]);
+  assert.ok(handleTotpRoutes);
+  run("UPDATE users SET totp_enabled = 0, totp_secret = NULL WHERE id = 1");
+
+  const before = (await one("SELECT COUNT(*) AS n FROM sessions WHERE user_id = 1")).n;
+  const out = await call(env, 1, "POST", "/api/auth/logout");
+  assert.equal(out.status, 204);
+  assert.match(out.cookie, /Max-Age=0/);
+  assert.equal((await one("SELECT COUNT(*) AS n FROM sessions WHERE user_id = 1")).n, before);
+  await rejects(call(env, null, "POST", "/api/auth/logout"), 401);
+});

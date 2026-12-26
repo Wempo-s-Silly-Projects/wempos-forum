@@ -55,3 +55,21 @@ test("static files ride the page security headers", async () => {
   assert.equal(response.status, 200);
   assert.match(response.headers.get("Content-Security-Policy"), /cdn\.jsdelivr\.net/);
 });
+
+test("the sign-in routes answer through the worker: guest session, then a bad login is 401", async () => {
+  const env = testEnv({ PASSWORD_PEPPER: "p".repeat(40) });
+  env.FORUM_DB.migrate();
+  const first = await worker.fetch(new Request("https://forum.test/api/session"), env, {});
+  assert.equal(first.status, 200);
+  const { csrfToken } = await first.json();
+  const cookie = first.headers.get("Set-Cookie").split(";")[0];
+  const login = await worker.fetch(new Request("https://forum.test/api/auth/login", {
+    method: "POST",
+    headers: { Cookie: cookie, "X-CSRF-Token": csrfToken, Origin: "https://forum.test", "Sec-Fetch-Site": "same-origin", "Content-Type": "application/json" },
+    body: JSON.stringify({ username: "nobody", password: "whatever whatever" }),
+  }), env, {});
+  assert.equal(login.status, 401);
+  assert.equal((await login.json()).error, "that username or password isn't right.");
+  const branding = await worker.fetch(new Request("https://forum.test/api/branding"), env, {});
+  assert.equal((await branding.json()).name, "Wempo's Forum");
+});
