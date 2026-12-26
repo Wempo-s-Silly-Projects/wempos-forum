@@ -19,6 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { handleAuthRoutes } from "../api/session.js";
 import { handleTotpRoutes } from "../api/twofa.js";
@@ -110,7 +111,7 @@ test("the first-run form can name the forum and pick its language", async () => 
 test("a setup secret anybody would try isn't one", () => {
   const easy = ["a".repeat(40), "abc".repeat(12), "letmeinplease".repeat(3), "1234567890".repeat(4), "abcdefghijklmnopqrstuvwxyz0123456789", "short"];
   for (const secret of easy) assert.equal(isValidSetupSecret(secret), false, secret);
-  for (const secret of [SETUP_SECRET, "9f3c0a7be1d24856b7c9e05f1a3d8842"]) assert.equal(isValidSetupSecret(secret), true, secret);
+  for (const secret of [SETUP_SECRET, createHash("sha256").update("setup").digest("hex")]) assert.equal(isValidSetupSecret(secret), true, secret);
 });
 
 test("sign-up: consent, age, name rules, invite-only and approval holds", async () => {
