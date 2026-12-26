@@ -256,29 +256,49 @@ function bbcodeInline(s: string): string {
 
 const INLINE_MARKS: Record<string, string> = { b: '**', strong: '**', i: '*', em: '*', s: '~~', del: '~~', strike: '~~' };
 
-/** Apply a stripping pass until nothing changes, so nested leftovers like "<scr<script>ipt>" can't survive. */
-function untilStable(s: string, pass: (t: string) => string): string {
-  let prev = s;
-  for (let i = 0; i < 20; i++) {
-    const next = pass(prev);
-    if (next === prev) return next;
-    prev = next;
-  }
-  return prev.replace(/</g, '‹');
-}
+const HTML_TAG = /<(\/?)([A-Za-z][A-Za-z0-9-]*)(\s[^<>]*)?\/?>/y;
+const BLOCK_TAGS = new Set(['p', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ul', 'ol', 'li', 'table', 'tr']);
 
+/**
+ * Leftover HTML in a cooked/raw post -> forum markup, by scanning tags one at
+ * a time (links become markdown links, line breaks and blocks become new
+ * lines, bold/italic/strike become marks, comments and every other tag go).
+ * The result is forum markup that the client renders as text, never HTML.
+ */
 function html(s: string): string {
-  return untilStable(s, htmlPass);
-}
-
-function htmlPass(s: string): string {
-  return s
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi, (_m, attrs: string, text: string) => safeLink(text, attr(attrs, 'href')))
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<(\/?)(b|strong|i|em|s|del|strike)\b[^>]*>/gi, (_m, _close: string, tag: string) => INLINE_MARKS[tag.toLowerCase()] ?? '')
-    .replace(/<\/?(p|div|h[1-6]|blockquote|ul|ol|li|table|tr)\b[^>]*>/gi, '\n')
-    .replace(/<\/?[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]*)?\/?>/g, '');
+  let out = '';
+  let link: { href: string; start: number } | null = null;
+  let i = 0;
+  while (i < s.length) {
+    const lt = s.indexOf('<', i);
+    if (lt < 0) return out + s.slice(i);
+    out += s.slice(i, lt);
+    if (s.startsWith('<!--', lt)) {
+      const close = s.indexOf('-->', lt + 4);
+      i = close < 0 ? s.length : close + 3;
+      continue;
+    }
+    HTML_TAG.lastIndex = lt;
+    const m = HTML_TAG.exec(s);
+    if (!m) {
+      out += '<';
+      i = lt + 1;
+      continue;
+    }
+    i = lt + m[0].length;
+    const closing = m[1] === '/';
+    const tag = (m[2] ?? '').toLowerCase();
+    if (tag === 'a') {
+      if (!closing) link = { href: attr(m[3] ?? '', 'href'), start: out.length };
+      else if (link) {
+        out = out.slice(0, link.start) + safeLink(out.slice(link.start), link.href);
+        link = null;
+      }
+    } else if (tag === 'br') out += '\n';
+    else if (INLINE_MARKS[tag] !== undefined) out += INLINE_MARKS[tag];
+    else if (BLOCK_TAGS.has(tag)) out += '\n';
+  }
+  return out;
 }
 
 function finish(s: string, ctx: Ctx): string {

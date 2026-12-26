@@ -65,25 +65,38 @@ function parseOptions(opt: string, decode: (s: string) => string): { value: stri
 }
 
 /** phpBB 3.0 stores smilies and auto-links as HTML; keep their text. */
-function cleanPhpbb3Html(s: string): string {
-  // Repeat until stable so a split marker like "<!<!---->--" can't rebuild itself.
-  let prev = s;
-  for (let i = 0; i < 20; i++) {
-    const next = cleanPhpbb3HtmlPass(prev);
-    if (next === prev) return next;
-    prev = next;
-  }
-  return prev.replace(/<!--/g, '');
+const PHPBB3_SMILIE = /<!-- s(\S*?) --><img [^>]*?\/?><!-- s\1 -->/y;
+const PHPBB3_AUTOLINK = /<!-- [mlw] --><a [^>]*?href="([^"]*)"[^>]*>[\s\S]*?<\/a><!-- [mlw] -->/y;
+const PHPBB3_EMAIL = /<!-- e --><a [^>]*>([\s\S]*?)<\/a><!-- e -->/y;
+
+function matchAt(re: RegExp, s: string, at: number): RegExpExecArray | null {
+  re.lastIndex = at;
+  return re.exec(s);
 }
 
-function cleanPhpbb3HtmlPass(s: string): string {
-  return s
-    .replace(/<!-- s(\S*?) --><img [^>]*?\/?><!-- s\1 -->/g, (_m, code: string) => code)
-    .replace(/<!-- [mlw] --><a [^>]*?href="([^"]*)"[^>]*>[\s\S]*?<\/a><!-- [mlw] -->/g, (_m, href: string) => href)
-    .replace(/<!-- e --><a [^>]*>([\s\S]*?)<\/a><!-- e -->/g, (_m, text: string) => text)
-    .replace(/<!-- ia\d+ -->/g, '')
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<!--/g, '');
+/**
+ * A scan, not a replace chain: every "<!--" either matches one of phpBB's
+ * wrappers (smilie code, auto-link href, e-mail text are kept) or starts a
+ * comment that is skipped up to its "-->". Body text is forum markup, never
+ * HTML, so nothing here is a security boundary.
+ */
+function cleanPhpbb3Html(s: string): string {
+  let out = '';
+  let i = 0;
+  while (i < s.length) {
+    const at = s.indexOf('<!--', i);
+    if (at < 0) return out + s.slice(i);
+    out += s.slice(i, at);
+    const m = matchAt(PHPBB3_SMILIE, s, at) ?? matchAt(PHPBB3_AUTOLINK, s, at) ?? matchAt(PHPBB3_EMAIL, s, at);
+    if (m) {
+      out += m[1] ?? '';
+      i = at + m[0].length;
+      continue;
+    }
+    const close = s.indexOf('-->', at + 4);
+    i = close < 0 ? s.length : close + 3;
+  }
+  return out;
 }
 
 interface Token {
