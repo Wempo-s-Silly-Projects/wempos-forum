@@ -1,4 +1,4 @@
--- 0134: hard usage guard for R2 (docs/r2-migration.md, api/core/media-store.ts).
+-- 0143: hard usage guard for R2 (docs/r2-migration.md, api/core/media-store.ts).
 -- R2 bills anything over its free allowance instead of blocking it, so the
 -- Worker counts its own R2 operations per calendar month (UTC) and stops
 -- calling R2 at 80% of the free amount. bytes is the total stored in R2 as

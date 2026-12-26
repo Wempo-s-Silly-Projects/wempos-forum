@@ -37,7 +37,8 @@ import {
   cachedImageResponse, createAvatarVersion, imageDimensionsStatement, imageResponse, inspectImageUpload,
   sniffImageMime,
 } from "./core/images.ts";
-import { assembledGifBytes, GIF_FIELD } from "./gifs.ts";
+import { GIF_FIELD } from "./gifs.ts";
+import { gifBytes } from "./gif-media.ts";
 import { wroteRow } from "./core/write-result.ts";
 import {
   attachmentKey, ledgerSize, ledgerUpsert, readAttachmentFromR2, storeUploadInR2,
@@ -489,7 +490,7 @@ async function approvedAttachmentResponse(env: Env, row: Row) {
       : null;
     if (canonical) {
       bytes = canonical.table === "gifs"
-        ? await assembledGifBytes(forumDb(env), canonical.id)
+        ? await gifBytes(env, canonical.id)
         : await attachmentBytes(env, canonical.id, "approved");
       mime = canonical.mime;
     }

@@ -458,7 +458,6 @@ test("library-gif references in posts keep serving at steps 0 to 3", async () =>
 });
 
 test("library-gif references serve at step 4", {
-  todo: "needs api/attachments.ts approvedAttachmentResponse to call gifBytes(env, canonical.id)",
 }, async () => {
   const { env, author, admin } = await world();
   const bucket = fakeBucket();
