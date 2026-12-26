@@ -37,6 +37,7 @@ import { handleAccountsRoutes } from "./api/accounts.js";
 import { handleAccountsV2Routes } from "./api/accounts-v2.js";
 import { handleAccountSecurityRoutes } from "./api/account-security.js";
 import { handleTotpRoutes } from "./api/twofa.js";
+import { handlePasskeyRoutes } from "./api/passkeys.js";
 import { handleBrandingRoutes } from "./api/branding.js";
 import { handleNotificationsRoutes } from "./api/notifications.js";
 import { handleFilterAdminRoutes } from "./api/filterstore.js";
@@ -49,7 +50,7 @@ import { handleAutoTranslateRoutes, handleHideProfileRoutes } from "./api/core/m
 export { AnubisRuntime } from "./api/core/anubis.js";
 
 const API_HANDLERS = [
-  handleVersionRoutes, handleAuthRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleAccountSecurityRoutes, handleTotpRoutes, handleBrandingRoutes, handleNotificationsRoutes,
+  handleVersionRoutes, handleAuthRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleAccountSecurityRoutes, handleTotpRoutes, handlePasskeyRoutes, handleBrandingRoutes, handleNotificationsRoutes,
   handleFilterAdminRoutes, handleInviteCodeRoutes, handleInviteRoutes, handleWelcomeRoutes,
   handleAutoTranslateRoutes, handleHideProfileRoutes,
 ];
