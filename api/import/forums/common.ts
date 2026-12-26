@@ -180,7 +180,8 @@ interface TopicState {
 
 /** Topic starts before replies. Posts come in with topicId null; out they
  *  go with topicId set. The start gets the bold title and `extras`
- *  (pinned; extras.oldPaths go in front of the post's own). */
+ *  (pinned; extras.oldPaths go in front of the post's own), and keeps the
+ *  old topic id so old topic links can redirect. */
 export class TopicOrderer {
   private readonly topics = new Map<string, TopicState>();
 
@@ -193,11 +194,11 @@ export class TopicOrderer {
     return s;
   }
 
-  private start(s: TopicState, first: ImportPost, title: string, extras: Partial<ImportPost>): ImportPost[] {
+  private start(topic: string, s: TopicState, first: ImportPost, title: string, extras: Partial<ImportPost>): ImportPost[] {
     s.started = first.sourceId;
     const oldPaths = [...(extras.oldPaths ?? []), ...(first.oldPaths ?? [])];
     const head: ImportPost = {
-      ...first, ...extras, body: withTitle(first.body, title), topicId: null,
+      ...first, ...extras, body: withTitle(first.body, title), topicId: null, sourceTopicId: topic,
       ...(oldPaths.length > 0 ? { oldPaths } : {}),
     };
     const rest = s.waiting
@@ -210,7 +211,7 @@ export class TopicOrderer {
   add(topic: string, firstPostId: string, post: ImportPost, title: string, extras: Partial<ImportPost>): ImportPost[] {
     const s = this.state(topic);
     if (s.started !== null) return [{ ...post, topicId: s.started }];
-    if (post.sourceId === firstPostId || s.firstGone) return this.start(s, post, title, extras);
+    if (post.sourceId === firstPostId || s.firstGone) return this.start(topic, s, post, title, extras);
     s.waiting.push(post);
     return [];
   }
@@ -222,7 +223,7 @@ export class TopicOrderer {
     s.firstGone = true;
     if (s.started !== null || s.waiting.length === 0) return [];
     const [first] = sortPosts(s.waiting);
-    return first ? this.start(s, first, title, extras) : [];
+    return first ? this.start(topic, s, first, title, extras) : [];
   }
 
   /** End of file: topics whose first post never came start with their
@@ -235,7 +236,7 @@ export class TopicOrderer {
       const [first] = s.waiting;
       if (!first) continue;
       const { title, extras } = info(topic);
-      out.push(...this.start(s, first, title, extras));
+      out.push(...this.start(topic, s, first, title, extras));
     }
     return out;
   }

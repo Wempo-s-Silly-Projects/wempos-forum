@@ -71,6 +71,8 @@ function assertAccounted(r: Result, rowCount: number): void {
 }
 
 function assertOrdered(r: Result): void {
+  // Topic starts keep the old topic id, or old topic links can't redirect.
+  assert.ok(r.posts.every((p) => (p.topicId === null) === (typeof p.sourceTopicId === 'string' && p.sourceTopicId !== '')));
   const started = new Set<string>();
   const members = new Set<string>();
   const places = new Set<string>();
