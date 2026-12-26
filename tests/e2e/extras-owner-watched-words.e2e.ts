@@ -26,7 +26,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import type { Locator } from "playwright";
 import { closeBrowser, Person } from "./browser.ts";
-import { card, freshMember, unique } from "./kit.ts";
+import { card, freshMember, postAs, unique } from "./kit.ts";
 import { cleanUp, deskPage, ownerAtDesk, pressAndSee } from "./owner-kit.ts";
 import { callAs } from "./people.ts";
 
@@ -55,6 +55,7 @@ test("each watched-word action does what it says to a member's post, and stops o
   const owner = await ownerAtDesk("owner-watched");
   const { person: member } = await freshMember("watched");
   const reader = await Person.open("member_b", "member_b");
+  const admin = await Person.open("admin_c", "admin_c");
   const [block, hold, flag, swap, link] = [word("blockme"), word("holdme"), word("flagme"), word("swapme"), word("linkme")];
   const swappedTo = `nicer ${word("words")}`;
   const address = `https://example.com/${word("page")}`;
@@ -92,7 +93,12 @@ test("each watched-word action does what it says to a member's post, and stops o
       await seen.getByText(tag).waitFor();
       const text = await seen.innerText();
       assert.ok(text.includes(swappedTo) && !text.includes(swap), `the word was swapped: ${text}`);
-      assert.equal(await seen.locator(`a[href="${address}"]`).count(), 1, "the word became the link");
+      // A new account's links are there to read, not to click (src/client/plain-links.ts).
+      assert.equal(await seen.locator(".plain-link", { hasText: address }).count(), 1, `the word shows its address: ${text}`);
+      assert.equal(await seen.locator(`a[href="${address}"]`).count(), 0, "a new member's link can't be clicked");
+      const fromAdmin = await postAs(admin, `${unique("admin says")} ${link}`);
+      await reader.goto(`/posts/${fromAdmin}`);
+      await card(reader, fromAdmin).locator(`a[href="${address}"]`).waitFor();
       await reader.expectClean("reading a post with watched words");
 
       // flag: staff see it in the AutoMod log (hold falls back to a flag).
@@ -118,7 +124,7 @@ test("each watched-word action does what it says to a member's post, and stops o
       await member.expectClean("posting once the words are off the list");
     });
   } finally {
-    for (const person of [member, reader, owner]) await person.close();
+    for (const person of [member, reader, admin, owner]) await person.close();
     await cleanUp(async (owner) => {
       for (const [action, term] of added) await callAs(owner, "DELETE", `/api/admin/watched-words?action=${action}&word=${term}`);
     });

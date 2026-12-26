@@ -122,8 +122,10 @@ test("the writer ticks and unticks a checklist, and others can only look", async
 test("the writer puts a link on a post, a bad link is explained, and a blank one takes it off", async () => {
   const author = await Person.open("member_a", "member_a");
   const other = await Person.open("member_b", "member_b");
+  const admin = await Person.open("admin_c", "admin_c");
   const postId = await postAs(author, `${unique("link")} look at this`);
   const chip = (person: Person) => card(person, postId).locator("a.featured-link");
+  const plain = (person: Person) => card(person, postId).locator(".plain-link", { hasText: "example.org" });
   try {
     await author.run("extras-posts-link", async () => {
       const button = () => cardControl(author, postId, '[data-action="featured-link-edit"]');
@@ -134,9 +136,10 @@ test("the writer puts a link on a post, a bad link is explained, and a blank one
       await saves(author, "adding a link", "PUT", /featured-link/, () =>
         answering(author, ["https://example.org/page"], async () => (await button()).click()));
       await expectStatus(author, "link saved.");
+      // A new account's link is there to read, not to click (src/client/plain-links.ts).
       await other.goto(`/posts/${postId}`);
-      await chip(other).waitFor();
-      assert.equal(await chip(other).getAttribute("href"), "https://example.org/page");
+      await plain(other).waitFor();
+      assert.equal(await chip(other).count(), 0, "a new member's link can't be clicked");
       assert.equal(await card(other, postId).locator('[data-action="featured-link-edit"]').count(), 0, "others can't change it");
       await refused(other, "someone else changes the link", "PUT", `/api/posts/${postId}/featured-link`, { url: "https://example.org/other" }, 403);
       await author.goto(`/posts/${postId}`);
@@ -144,11 +147,22 @@ test("the writer puts a link on a post, a bad link is explained, and a blank one
       await expectStatus(author, "link removed.");
       await other.goto(`/posts/${postId}`);
       await card(other, postId).waitFor();
-      assert.equal(await chip(other).count(), 0, "the link is gone");
+      assert.equal(await plain(other).count(), 0, "the link is gone");
+      // An admin's link works right away.
+      const adminPost = await postAs(admin, `${unique("admin link")} look at this`);
+      await admin.goto(`/posts/${adminPost}`);
+      await saves(admin, "an admin adding a link", "PUT", /featured-link/, () =>
+        answering(admin, ["https://example.org/page"], async () => (await cardControl(admin, adminPost, '[data-action="featured-link-edit"]')).click()));
+      await admin.expectClean("an admin adding a link");
+      await other.goto(`/posts/${adminPost}`);
+      const working = card(other, adminPost).locator("a.featured-link");
+      await working.waitFor();
+      assert.equal(await working.getAttribute("href"), "https://example.org/page");
       await other.expectClean("reading a post without its link");
       await author.expectClean("removing a link");
     });
   } finally {
+    await admin.close();
     await other.close();
   }
 });

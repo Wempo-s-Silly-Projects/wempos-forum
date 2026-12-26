@@ -21,14 +21,36 @@
 // A member's own profile: the editor and the status. What's saved must be there after a reload and be what others see.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { closeBrowser } from "./browser.ts";
+import { closeBrowser, Person } from "./browser.ts";
 import { expectStatus, freshMember, saves } from "./kit.ts";
 import { openSettings, say, seenBy } from "./account-kit.ts";
+import { callAs } from "./people.ts";
 
 after(closeBrowser);
 
 const EDITOR = 'form[data-form="profile-editor"]';
 const STATUS = 'form[data-form="profile-status"]';
+
+test("a link on an admin's profile can be clicked", async () => {
+  const admin = await Person.open("admin_c", "admin_c");
+  const setGithub = (github: string | null) => callAs(admin, "PATCH", "/api/me", { socials: { github } });
+  try {
+    const saved = await setGithub("wempo-e2e-admin");
+    assert.equal(saved.status, 200, JSON.stringify(saved));
+    await seenBy("member_a", "admin-profile-link", async (reader) => {
+      await reader.goto("/users/admin_c");
+      const socials = reader.page.locator(".socials-details").first();
+      await socials.locator("summary").click();
+      const link = socials.locator("a.social-handle", { hasText: "wempo-e2e-admin" });
+      await link.waitFor();
+      assert.equal(await link.getAttribute("href"), "https://github.com/wempo-e2e-admin");
+      await reader.expectClean("reading an admin's links");
+    });
+  } finally {
+    await setGithub(null);
+    await admin.close();
+  }
+});
 
 test("a member edits their profile, and it stays and shows to others", async () => {
   const { person, username } = await freshMember("prof");
@@ -61,9 +83,9 @@ test("a member edits their profile, and it stays and shows to others", async () 
       await other.page.locator(".profile-banner-text", { hasText: "all aboard" }).first().waitFor();
       const socials = other.page.locator(".socials-details").first();
       await socials.locator("summary").click();
-      const link = socials.locator("a.social-handle", { hasText: "wempo-e2e" });
-      await link.waitFor();
-      assert.equal(await link.getAttribute("href"), "https://github.com/wempo-e2e");
+      // A new account's links are there to read, not to click (src/client/plain-links.ts).
+      await socials.locator("span.social-handle", { hasText: "wempo-e2e" }).waitFor();
+      assert.equal(await socials.locator("a.social-handle").count(), 0, "a new member's link can't be clicked");
       assert.equal(await other.page.locator(EDITOR).count(), 0, "somebody else's profile offers its editor");
       await other.expectClean("reading an edited profile");
     });
