@@ -51,9 +51,9 @@ export function createPlainLink(document          , text        )               
 export function plainOutboundLinks(document          , roots                    )       {
   for (const root of roots) {
     for (const link of Array.from(root.querySelectorAll("a"))) {
-      const href = String(link.getAttribute("href") ?? link.href ?? "");
+      const href = String(link.getAttribute("href") ?? link.href);
       if (href.startsWith("#") || (href.startsWith("/") && !href.startsWith("//"))) continue;
-      link.replaceWith(createPlainLink(document, plainLinkText(link.textContent ?? "", href)));
+      link.replaceWith(createPlainLink(document, plainLinkText(link.textContent, href)));
     }
   }
 }
