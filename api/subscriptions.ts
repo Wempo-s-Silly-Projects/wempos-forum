@@ -122,8 +122,7 @@ export async function subscriptionReplyFanOut(
   // SELECT's; no per-subscriber loop.
   const replyAuthorId = Number(context.replyAuthorId);
   if (Number.isSafeInteger(replyAuthorId) && replyAuthorId > 0) {
-    // One JSON bind: D1 refuses more than 100 bound values in one query, and
-    // the list alone can hold 100.
+    // One JSON bind: up to 200 ids here, and D1 takes 100 bound parameters.
     const kept = (await db.prepare(
       "SELECT id FROM users WHERE id IN (SELECT value FROM json_each(?)) AND NOT EXISTS (" +
       "SELECT 1 FROM blocks bk WHERE (bk.blocker_id = ? AND bk.blocked_id = users.id) " +

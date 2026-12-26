@@ -63,6 +63,8 @@
     "/js/desk/board-templates.js",
     "/js/desk/canned-replies.js",
     "/js/desk/cases.js",
+    "/js/desk/community-import-setup.js",
+    "/js/desk/community-import.js",
     "/js/desk/dsa-reports.js",
     "/js/desk/experiments.js",
     "/js/desk/filter.js",

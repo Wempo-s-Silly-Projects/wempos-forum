@@ -45,6 +45,7 @@ import { loginGate } from "./core/login-required.ts";
 import { isModuleOn } from "./core/modules.ts";
 import { canViewPost } from "./core/visibility.ts";
 import { routeForPath } from "../src/client/router.ts";
+import { importRedirectLocation } from "./import/redirects.ts";
 
 export const PERMALINKS_MODULE = "permalinks";
 export const PERMALINK_PREFIX = "permalink.";
@@ -213,22 +214,28 @@ async function locationFor(request: Request, env: Env, target: PermalinkTarget):
   return (await canViewPost(env, post, viewer)) ? "/posts/" + Number(post.id) : null;
 }
 
+const moved = (location: string): Response =>
+  new Response(null, { status: 301, headers: { Location: location, "Cache-Control": "no-store" } });
+
 // permalinkRedirect(request, env, url) -> a 301, or null to carry on to the
 // normal (404) page. Never throws: a broken lookup is just a 404.
+// Staff permalinks first (pathname only, needs the module); then old links
+// from a community import (api/import/redirects.ts: path + query, on
+// whenever the forum has a finished import). The import's query is used up
+// by the lookup, so it isn't passed on.
 export async function permalinkRedirect(request: Request, env: Env, url: URL) {
   if (request.method !== "GET" && request.method !== "HEAD") return null;
   const source = cleanPath(url.pathname);
   if (!source || isReserved(source) || isPage(source)) return null;
   try {
-    if (!(await isModuleOn(env, PERMALINKS_MODULE, request))) return null;
     if (await loginGate(request, env)) return null;
-    const target = await readPermalink(env, source);
-    const location = target ? await locationFor(request, env, target) : null;
-    if (!location) return null;
-    return new Response(null, {
-      status: 301,
-      headers: { Location: withQuery(location, url.search, url.origin), "Cache-Control": "no-store" },
-    });
+    if (await isModuleOn(env, PERMALINKS_MODULE, request)) {
+      const target = await readPermalink(env, source);
+      const location = target ? await locationFor(request, env, target) : null;
+      if (location) return moved(withQuery(location, url.search, url.origin));
+    }
+    const imported = await importRedirectLocation(request, env, url);
+    return imported ? moved(imported) : null;
   } catch {
     return null;
   }

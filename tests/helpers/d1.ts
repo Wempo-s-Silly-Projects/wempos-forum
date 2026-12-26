@@ -51,8 +51,6 @@ export type TestEnv = Env & {
   __skipped: SkippedStatement[];
 };
 
-const D1_MAX_BINDS = 100;
-
 // D1 binds: undefined is a D1_TYPE_ERROR; booleans bind as 1/0.
 function normalizeBind(value: unknown): SQLInputValue {
   if (value === undefined) throw new TypeError("D1_TYPE_ERROR: Type 'undefined' not supported for value 'undefined'");
@@ -64,6 +62,12 @@ function totalChanges(db: DatabaseSync): number {
   const row = db.prepare("SELECT total_changes() AS n").get() as { n: number | bigint } | undefined;
   return Number(row?.n ?? 0);
 }
+
+// D1 allows at most 100 bound parameters per query
+// (https://developers.cloudflare.com/d1/platform/limits/, read 2026-12-26).
+// Plain SQLite allows 32766, which hid "too many SQL variables" errors on
+// long threads from the whole suite.
+const MAX_BOUND_PARAMETERS = 100;
 
 class D1Statement {
   readonly db: DatabaseSync;
@@ -77,9 +81,6 @@ class D1Statement {
   }
 
   bind(...values: unknown[]): D1Statement {
-    // node:sqlite allows 32766; D1 stops at 100 (its "Maximum bound parameters
-    // per query" limit), which broke threads with 100 replies unseen.
-    if (values.length > D1_MAX_BINDS) throw new Error(`D1_ERROR: too many SQL variables: ${values.length}, D1 allows ${D1_MAX_BINDS}`);
     return new D1Statement(this.db, this.sql, values.map(normalizeBind));
   }
 
@@ -92,6 +93,9 @@ class D1Statement {
   // sqlite3_changes(), which leaves trigger rows out, and that difference
   // hid the false "your post didn't go up" error from the whole suite.
   execute(): D1TestResult {
+    if (this.params.length > MAX_BOUND_PARAMETERS) {
+      throw new Error("D1_ERROR: too many SQL variables at offset 0: SQLITE_ERROR");
+    }
     const statement = this.db.prepare(this.sql);
     const before = totalChanges(this.db);
     if (statement.columns().length > 0) {
