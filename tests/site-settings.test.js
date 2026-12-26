@@ -65,6 +65,17 @@ test("the owner changes a setting, saves it again unchanged, and resets it", asy
   for (const who of [admin, guest]) assert.ok([401, 403].includes((await who(SETTINGS, "PUT", { key, value: true })).status));
 });
 
+test("a double-clicked reset works both times", async () => {
+  const { owner } = await forum();
+  const [key, id] = ["allow_users_to_hide_profile", "site-texts"];
+  await owner(SETTINGS, "PUT", { key, value: true });
+  await owner(SETTINGS, "PUT", { key: id, value: true });
+  for (const one of [key, id]) {
+    const both = await Promise.all([1, 2].map(() => owner(SETTINGS, "PUT", { key: one, reset: true })));
+    assert.deepEqual(both.map(({ status }) => status), [200, 200]);
+  }
+});
+
 test("a module switch shows on /api/site; one set on the server is locked", async () => {
   const { owner, guest } = await forum({ MODULE_POLLS: "off" });
   assert.ok(!(await guest("/api/site")).modules.includes("site-texts"));

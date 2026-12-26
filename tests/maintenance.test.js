@@ -114,7 +114,7 @@ test("the maintenance page still loads its own files, and works without any", as
   assert.match(await plain.text(), /down for maintenance/);
 });
 
-test("the minute tick checks health; only the daily run cleans up", async () => {
+test("the minute tick checks health; the daily run cleans up and counts no second check", async () => {
   const { env, run } = await forum();
   run("INSERT INTO email_tokens (token_hash, user_id, purpose, created_at, expires_at) VALUES ('t', ?, 'reset', 1, 2)", MEMBER);
   const answer = async () => new Response("{}");
@@ -125,14 +125,25 @@ test("the minute tick checks health; only the daily run cleans up", async () => 
   await runScheduledJobs("* * * * *", env, answer);
   assert.deepEqual(look(), { links: 1, failures: 1 });
   await runScheduledJobs("17 3 * * *", env, answer);
-  assert.deepEqual(look(), { links: 0, failures: 2 });
+  assert.deepEqual(look(), { links: 0, failures: 1 });
 });
 
 test("a broken job doesn't stop the ones after it", async () => {
   const { env, run } = await forum();
   run("DROP TABLE email_sends");
-  await runScheduledJobs("17 3 * * *", env, async () => new Response("{}"));
+  // By hand, with no cron name: everything runs.
+  await runScheduledJobs(undefined, env, async () => new Response("{}"));
   assert.ok(env.FORUM_DB.prepare("SELECT last_checked_at FROM automatic_maintenance_state").runSync().results[0].last_checked_at);
+});
+
+test("requests to Turso share one maintenance read", async () => {
+  const { env: onD1 } = await forum();
+  const { sql } = onD1.FORUM_DB.prepare("SELECT sql FROM sqlite_master WHERE name = 'automatic_maintenance_state'").runSync().results[0];
+  const turso = new LibsqlForumDb(createClient({ url: ":memory:", intMode: "number" }));
+  await turso.exec(sql + "; INSERT INTO automatic_maintenance_state (id, active) VALUES (1, 0)");
+  const before = turso.roundTrips;
+  for (let i = 0; i < 5; i++) assert.equal(await isAutoMaintenanceActive({ FORUM_DB: LibsqlForumDb.requestView(turso) }), false);
+  assert.equal(turso.roundTrips - before, 1);
 });
 
 test("the usage guard holds at 95%, lets go below 90%, and never guesses", async () => {

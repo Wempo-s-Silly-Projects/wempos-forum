@@ -53,15 +53,19 @@ async function readState(database) {
   };
 }
 
+// Turso requests each get their own handle around one shared client; D1 hands
+// every request the same binding.
+const sourceOf = (database) => database.client ?? database;
+
 export async function isAutoMaintenanceActive(env) {
   const database = boundDb(env);
   if (!database) return false;
-  if (cached?.database === database && Date.now() < cached.until) return cached.active;
+  if (cached?.source === sourceOf(database) && Date.now() < cached.until) return cached.active;
   const started = generation;
   try {
     const { active } = await readState(database);
     // A check that finished while this read was on its way wins.
-    if (started === generation) cached = { database, active, until: Date.now() + CACHE_MS };
+    if (started === generation) cached = { source: sourceOf(database), active, until: Date.now() + CACHE_MS };
     return active;
   } catch {
     // The monitor's own row must never take the forum down.

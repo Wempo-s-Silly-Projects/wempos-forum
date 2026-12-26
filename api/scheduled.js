@@ -28,6 +28,7 @@ import { runTursoUsageGuard } from "./core/turso-usage.js";
 import { pruneEmailTokens } from "./recovery-email.js";
 
 const EVERY_MINUTE = "* * * * *";
+const DAILY = "17 3 * * *";
 const USAGE_GUARD_MINUTES = 15;
 
 async function fileWorks(env, path, type) {
@@ -39,10 +40,8 @@ async function fileWorks(env, path, type) {
 /** Can the forum read its database, serve its page and answer the API? */
 export async function forumWorks(env, answerApi) {
   try {
-    await db(env).batch([
-      db(env).prepare("SELECT key FROM site_settings LIMIT 1"),
-      db(env).prepare("SELECT id FROM users LIMIT 1"),
-    ]);
+    // Plain reads: a batch would open a write transaction on Turso.
+    await Promise.all(["SELECT key FROM site_settings LIMIT 1", "SELECT id FROM users LIMIT 1"].map((sql) => db(env).prepare(sql).first()));
     if (!(await fileWorks(env, "/", "text/html")) || !(await fileWorks(env, "/js/app.js", "javascript"))) return false;
     const version = await answerApi(new Request("https://health.internal/api/version"), env);
     await version.body?.cancel();
@@ -56,12 +55,14 @@ export async function forumWorks(env, answerApi) {
 // Only a cron that says it's the minute tick skips the daily jobs: a run by
 // hand has no cron name and does everything.
 const daily = ({ cron }) => cron !== EVERY_MINUTE;
+// Both crons fire at 03:17, and that minute must count as one check, not two.
+const everyMinute = ({ cron }) => cron !== DAILY;
 const everyQuarterHour = ({ cron, now }) => cron === EVERY_MINUTE && now.getUTCMinutes() % USAGE_GUARD_MINUTES === 0;
 
 const JOBS = Object.freeze([
   { name: "recovery email clean-up", when: daily, run: pruneEmailTokens },
   { name: "sealing old 2FA secrets", when: daily, run: sealLegacyTotpSecrets },
-  { name: "health check", when: () => true, run: async (env, answerApi) => recordMaintenanceHealth(env, await forumWorks(env, answerApi)) },
+  { name: "health check", when: everyMinute, run: async (env, answerApi) => recordMaintenanceHealth(env, await forumWorks(env, answerApi)) },
   { name: "turso usage guard", when: everyQuarterHour, run: (env) => runTursoUsageGuard(env) },
 ]);
 

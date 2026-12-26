@@ -60,6 +60,8 @@ import { handleExportRoutes } from "./api/export.js";
 import { handleMaintenanceRoutes, maintenancePage, maintenanceRefusal, maintenanceScene } from "./api/maintenance.js";
 import { handleSiteSettingsRoutes } from "./api/site-settings.js";
 import { handleSiteTextRoutes } from "./api/site-texts.js";
+import { handlePostMarkRoutes } from "./api/post-marks.js";
+import { handlePollRoutes } from "./api/polls.js";
 import { runScheduledJobs } from "./api/scheduled.js";
 import { handleAvatarRoutes } from "./api/avatars.js";
 import { handleNotificationsRoutes } from "./api/notifications.js";
@@ -78,6 +80,7 @@ const API_HANDLERS = [
   handleAutoTranslateRoutes, handleHideProfileRoutes, handlePronounsRoutes, handleStatusRoutes, handleProfilePinRoutes, handleAvatarRoutes, handleProfileRoutes, handleProfileThemeRoutes, handleProfileReportRoutes, handleApiKeyRoutes,
   handleWallRoutes, handleFollowRoutes, handleUserCardRoutes, handleUserSummaryRoutes, handleUserFieldRoutes, handleUserDirectoryRoutes,
   handleRecoveryEmailRoutes, handleExportRoutes, handleMaintenanceRoutes, handleSiteSettingsRoutes, handleSiteTextRoutes,
+  handlePostMarkRoutes, handlePollRoutes,
 ];
 
 const answerApi = dispatch(API_HANDLERS, () => {
@@ -141,6 +144,8 @@ export default {
   },
 
   async scheduled(controller, sharedEnv) {
-    await runScheduledJobs(controller?.cron, withRequestDb(sharedEnv), routeApi);
+    // The minute it was due, not the minute it ran: a late tick still does its jobs.
+    const due = controller?.scheduledTime ? new Date(controller.scheduledTime) : new Date();
+    await runScheduledJobs(controller?.cron, withRequestDb(sharedEnv), routeApi, due);
   },
 };

@@ -27,7 +27,7 @@
 //
 // A module's key is its id, a setting's is its registry key.
 import { requireAdmin } from "./core/auth.js";
-import { db, nowSeconds } from "./core/db.js";
+import { db, nowSeconds, wroteRow } from "./core/db.js";
 import { HttpError, fail, json, rateLimit, readJson, requireRowChanged } from "./core/http.js";
 import { settingsForVisitor } from "./core/login-required.js";
 import {
@@ -45,6 +45,13 @@ const OWNER = `FROM users u WHERE u.id = ? AND u.role = '${ROLE_OWNER_DB}' AND N
 
 async function writeAsOwner(env, sql, ...binds) {
   requireRowChanged(await db(env).prepare(sql).bind(...binds).run());
+}
+
+// Taking a saved row away. No row removed is fine when somebody (or a double
+// click) got there first, as long as the caller may still do this.
+async function removeAsOwner(env, sql, key, ownerId) {
+  if (wroteRow(await db(env).prepare(`${sql} AND EXISTS (SELECT 1 ${OWNER})`).bind(key, ownerId).run())) return;
+  if (!(await db(env).prepare(`SELECT 1 AS yes ${OWNER}`).bind(ownerId).first())) fail(403, "account_banned");
 }
 
 const saveModule = (env, id, enabled, ownerId) => writeAsOwner(env,
@@ -116,13 +123,13 @@ async function changeModule(env, request, module, { reset, value }, ownerId) {
   }
   // Already on its default: nothing to undo.
   if (state.stored === null) return undefined;
-  return writeAsOwner(env, `DELETE FROM instance_modules WHERE id = ? AND EXISTS (SELECT 1 ${OWNER})`, module.id, ownerId);
+  return removeAsOwner(env, "DELETE FROM instance_modules WHERE id = ?", module.id, ownerId);
 }
 
 async function changeSetting(env, request, entry, { reset, value }, ownerId) {
   if (!reset) return saveSetting(env, entry, cleanValue(entry, value), ownerId);
   if (!(await settingStates(env, request)).get(entry.key).changed) return undefined;
-  return writeAsOwner(env, `DELETE FROM site_settings WHERE key = ? AND EXISTS (SELECT 1 ${OWNER})`, storedKey(entry.key), ownerId);
+  return removeAsOwner(env, "DELETE FROM site_settings WHERE key = ?", storedKey(entry.key), ownerId);
 }
 
 async function saveFromSettingsPage(env, request, ownerId) {
