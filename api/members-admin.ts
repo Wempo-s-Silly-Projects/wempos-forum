@@ -27,6 +27,7 @@ import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, readJson } from "./core/http.ts";
 import { publicRole, ROLE_ADMIN_DB, ROLE_MEMBER_DB } from "./core/roles.ts";
 import { accountDeletionStatements } from "./profiles.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 // Promotion is strictly an admin operation. Role transitions carry a
 // role guard in the UPDATE itself (changes-checked), and admins are
@@ -73,7 +74,7 @@ async function handleRoleChangeRoute(request: Request, env: Env, url: URL, path:
   const result = await db.prepare(
     "UPDATE users SET role = ? WHERE id = ? AND role = ?",
   ).bind(nextRole, targetId, storedRole).run();
-  if (Number(result.meta?.changes) !== 1) {
+  if (!wroteRow(result)) {
     // The role changed between the read and the write; report the stale-role
     // conflict rather than pretending the promotion happened.
     throw new HttpError(409, ROLE_UNCHANGED_409);
@@ -120,7 +121,7 @@ async function handleEraseAccountRoute(request: Request, env: Env, url: URL, pat
   ];
   const results = await db.batch(statements);
   // The users DELETE is second to last; it must change exactly one row.
-  if (Number(results[results.length - 2]?.meta?.changes) !== 1) {
+  if (!wroteRow(results[results.length - 2])) {
     throw new HttpError(404, "couldn't find that member.");
   }
   return json({ erased: true });

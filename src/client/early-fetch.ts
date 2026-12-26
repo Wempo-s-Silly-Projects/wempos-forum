@@ -34,6 +34,33 @@ const LOCALE_CODE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/;
 export const EARLY_TTL_MS = 15_000;
 const started = new Map<string, { readonly at: number; readonly reply: Promise<Response | null> }>();
 
+// The boot island (api/boot-island.ts): the document request already
+// answered the start-up reads and put them in
+// <script type="application/json" id="boot-data">, keyed by path. Each answer is handed out once like an
+// early read, so a page view costs one Worker request.
+export const BOOT_ISLAND_ID = "boot-data";
+const NULL_BODY = new Set([204, 205, 304]);
+interface IslandDoc { getElementById(id: string): { readonly textContent: string | null } | null }
+
+export function seedFromIsland(doc: IslandDoc | null | undefined, now: number = Date.now()): string[] {
+  let entries: unknown;
+  try {
+    entries = JSON.parse(doc?.getElementById(BOOT_ISLAND_ID)?.textContent ?? "null");
+  } catch {
+    return [];
+  }
+  if (!entries || typeof entries !== "object") return [];
+  const seeded: string[] = [];
+  for (const [key, entry] of Object.entries(entries as Record<string, unknown>)) {
+    const { s, t, b } = (entry ?? {}) as { s?: unknown; t?: unknown; b?: unknown };
+    if (started.has(key) || typeof b !== "string" || !Number.isInteger(s) || (s as number) < 200 || (s as number) > 599 || NULL_BODY.has(s as number)) continue;
+    const headers = { "Content-Type": typeof t === "string" && t ? t : "application/json" };
+    started.set(key, { at: now, reply: Promise.resolve(new Response(b, { status: s as number, headers })) });
+    seeded.push(key);
+  }
+  return seeded;
+}
+
 type FetchJson = (path: string) => Promise<Response>;
 const fetchJson: FetchJson = (path) => fetch(path, { headers: { Accept: "application/json" }, credentials: "same-origin" });
 
@@ -87,6 +114,8 @@ function readStoredLocale(): string | null {
 }
 
 if (typeof globalThis.document !== "undefined" && typeof globalThis.fetch === "function") {
+  // Already answered by the document: startEarly skips those paths.
+  seedFromIsland(globalThis.document);
   startEarly(bootPaths(globalThis.location, readStoredLocale()));
   // The worker stamps its metas just before </head>, below this script, so
   // the feed waits for the parse to end. readyState turns "interactive"

@@ -33,6 +33,7 @@
 // easily! 💚"); the move is logged to mod_staff_events (who, what, when) and
 // the GET lists the latest ones for the desk. The guest edge cache is bumped
 // by hand: its triggers (0116) don't watch the board column.
+import { wroteRow } from "./core/write-result.ts";
 import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -99,7 +100,7 @@ async function moveBoard(request: Request, env: Env): Promise<Response> {
       "(SELECT 1 FROM posts WHERE id = ? AND board = ?)").bind(to, post.id, post.id, post.id, to),
     db.prepare("UPDATE guest_cache_gen SET gen = gen + 1 WHERE id = 1"),
   ]);
-  if (Number(moved?.meta?.changes) !== 1) throw new HttpError(409, "that post moved while you were looking. reload and try again.");
+  if (!wroteRow(moved)) throw new HttpError(409, "that post moved while you were looking. reload and try again.");
   const writes = [
     db.prepare(
       "INSERT INTO mod_staff_events (actor_id, action, reason, before_json, after_json, created_at) VALUES (?, 'move', ?, ?, ?, ?)",

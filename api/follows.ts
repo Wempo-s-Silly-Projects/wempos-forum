@@ -34,6 +34,7 @@
 // banned followers, block pairs and anyone already holding a row for the post
 // (an @mention); the bell's read-time filter re-checks the post afterwards,
 // so a later hide, ban or block drops the row with no write.
+import { wroteRow } from "./core/write-result.ts";
 import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertNotBanned, requireSignedInRead, requireUser } from "./core/auth.ts";
 import { blockPairExists } from "./core/blocks.ts";
@@ -147,7 +148,7 @@ async function follow(env: Env, userId: number, target: Record<string, unknown>)
     "INSERT INTO user_follows (follower_id, followee_id, created_at) SELECT ?, ?, ? " +
     "WHERE (SELECT COUNT(*) FROM user_follows WHERE follower_id = ?) < " + FOLLOWING_MAX + " ON CONFLICT DO NOTHING",
   ).bind(userId, targetId, nowSeconds(), userId).run();
-  if (Number(inserted.meta?.changes) !== 1 && !(await followState(env, userId, targetId))) {
+  if (!wroteRow(inserted) && !(await followState(env, userId, targetId))) {
     throw new HttpError(400, "you can follow up to " + FOLLOWING_MAX + " members.");
   }
   return json({ following: true });

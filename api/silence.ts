@@ -34,6 +34,7 @@ import { assertNotBanned, requireStaff } from "./core/auth.ts";
 export { assertNotSilenced } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 export const SILENCE_MODULE = "user-silence"; // keep in step with SILENCE_MODULE_ID in core/auth.ts
 export const SILENCE_PATH = "/api/admin/silence";
@@ -95,7 +96,7 @@ async function createSilence(request: Request, env: Env): Promise<Response> {
       "SELECT ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM user_silences WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?)",
     ).bind(target.id, reason, me, now, expires, target.id, now),
   ]);
-  if (Number(inserted?.meta?.changes) !== 1) throw new HttpError(409, "that member is already silenced. lift it first to change it.");
+  if (!wroteRow(inserted)) throw new HttpError(409, "that member is already silenced. lift it first to change it.");
   await db.prepare(
     "INSERT INTO mod_staff_events (actor_id, action, reason, before_json, after_json, created_at) VALUES (?, 'silence', ?, NULL, ?, ?)",
   ).bind(me, reason, JSON.stringify({ userId: Number(target.id), hours, expiresAt: expires }), now).run();

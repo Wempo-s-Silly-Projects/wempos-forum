@@ -41,6 +41,7 @@ import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { isValidUsername } from "./core/shapers.ts";
 import { ACTIVE_BAN_SQL } from "./core/visibility.ts";
 import { inviteJoinLabel, notifyStatement } from "./notifications.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 // The newcomer window (public/js/newcomer.js NEWCOMER_WINDOW_MS): an account
 // older than the welcome card cannot pick up an inviter after the fact.
@@ -89,7 +90,7 @@ async function claimInvite(request: Request, env: Env) {
   if (!inviter) return json({ inviter: null });
   const inserted = await forumDb(env).prepare(INSERT_INVITE_SQL).bind(me.id, Number(inviter.id), now).run();
   // Lost a race with a parallel claim: the other request owns the ping.
-  if (Number(inserted.meta?.changes) !== 1) return json({ inviter: null });
+  if (!wroteRow(inserted)) return json({ inviter: null });
   await notifyStatement(forumDb(env), Number(inviter.id), inviteJoinLabel(me.username), "invite_joined").run();
   return json({ inviter: String(inviter.username) });
 }

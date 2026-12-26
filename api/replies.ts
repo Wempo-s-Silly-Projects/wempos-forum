@@ -58,7 +58,7 @@ import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, isMultipartRequest, json, rateLimit, requiredText } from "./core/http.ts";
 import { normalizeBodyText } from "./core/text.ts";
 import { postById } from "./core/shapers.ts";
-import { canViewPost } from "./core/visibility.ts";
+import { canViewPost, replyRefusal } from "./core/visibility.ts";
 import { syncSearchPosts } from "./search-index.ts";
 import { scheduleWemposClaude } from "./wemposclaude.ts";
 import { scheduleWemposClaudeAutoModReview } from "./automod.ts";
@@ -67,6 +67,7 @@ import { scheduleScreenPost } from "./screened-urls.ts";
 import { attachPostNotices, scheduleAutoNotice } from "./post-notices.ts";
 import { assertSlowModeAllows, withSlowModeGuard } from "./admin-tools.ts";
 import { assertThreadUnlocked } from "./thread-locks.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 export async function handleRepliesReadRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const repliesReadMatch = path.match(/^\/api\/posts\/([0-9]+)\/replies$/);
@@ -181,7 +182,7 @@ export async function handleReplyCreateRoute(request: Request, env: Env, url: UR
     // and admins still pass. The depth refusal above stays authoritative; this
     // check runs after it so its own message is not shadowed.
     if (!(await canViewPost(env, target, session.user))) {
-      throw new HttpError(400, "replies are closed while this post's author is banned.");
+      throw await replyRefusal(env, Number(target.id));
     }
     // Thread lock (v5.51): one primary-key lookup on the conversation root;
     // staff are exempt. Refuses with 423 before anything is written.
@@ -215,7 +216,7 @@ export async function handleReplyCreateRoute(request: Request, env: Env, url: UR
       if (replay) return replay;
       throw error;
     }
-    if (Number(results[0]?.meta?.changes) !== 1) {
+    if (!wroteRow(results[0])) {
       // The atomic archive guard can reject a retry whose original post was
       // deleted after the earlier lookup. Re-read the archive to return 410.
       await throwIfArchivedIdempotencyKey(db, session.user.id, idempotencyKey);

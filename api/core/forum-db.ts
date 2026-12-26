@@ -106,3 +106,15 @@ export function forumDb(env: ForumDbEnv): ForumDb {
   tursoByUrl.set(key, db);
   return db;
 }
+
+// An id list written straight into the SQL, for `IN (...)`. Safe because every
+// value must be a whole number. Bound parameters stop at 100 per D1 query,
+// and json_each(?) bills extra rows read for every id.
+export const intList = (values: Iterable<number>): string => {
+  const out: string[] = [];
+  for (const value of values) {
+    if (!Number.isSafeInteger(value)) throw new Error("expected an integer id, got " + String(value));
+    out.push(String(value));
+  }
+  return out.join(", ");
+};

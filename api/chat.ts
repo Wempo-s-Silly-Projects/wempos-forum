@@ -27,11 +27,14 @@
 // word-filtered at intake, ban-hidden at read time, block-pair gated both
 // directions, and the unread counters are the canonical thread row's own —
 // a send bumps the OTHER side, a read zeroes the viewer's own.
+import { wroteRow } from "./core/write-result.ts";
 import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertCanPublish, assertNoUnackedWarning, assertNotBanned, readSession, requireSignedInRead, requireStaff, requireUser } from "./core/auth.ts";
 import { blockPairExists, viewerBlockFilterSql } from "./core/blocks.ts";
 import { ACTIVE_BAN_SQL } from "./core/visibility.ts";
 import { nowSeconds } from "./core/crypto.ts";
+import { liveMemberIds, pokeLiveHub } from "./live/live.ts";
+import { executionContextFor } from "./search-index.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { normalizeBodyText } from "./core/text.ts";
 import { bodyCapFor, jsonBytesFor, publicRole } from "./core/roles.ts";
@@ -113,13 +116,20 @@ async function lobbyMessageRows(db: ForumDb, after: number | null, limit: number
   return after === null ? rows.slice().reverse() : rows;
 }
 
+// Online = a heartbeat inside the window, or an open live connection (those
+// tabs send no heartbeat, api/live/). Binds the window start, then liveBind.
+const onlineSql = (table: string, compare: ">" | ">=", live: readonly number[]): string =>
+  live.length === 0 ? `${table}.last_seen ${compare} ?`
+    : `(${table}.last_seen ${compare} ? OR ${table}.user_id IN (SELECT value FROM json_each(?)))`;
+const liveBind = (live: readonly number[]): string[] => (live.length === 0 ? [] : [JSON.stringify(live)]);
+
 // The visible online count: presence window, invisible excluded, banned excluded.
-async function lobbyOnlineCount(db: ForumDb) {
+async function lobbyOnlineCount(db: ForumDb, live: readonly number[] = []) {
   const onlineRow = await db.prepare(
-    "SELECT COUNT(*) AS online FROM presence WHERE invisible = 0 AND last_seen > ? " +
+    "SELECT COUNT(*) AS online FROM presence WHERE invisible = 0 AND " + onlineSql("presence", ">", live) + " " +
     "AND NOT EXISTS (SELECT 1 FROM bans b WHERE b.user_id = presence.user_id AND b.revoked_at IS NULL " +
     "AND (b.expires_at IS NULL OR b.expires_at > CAST(strftime('%s','now') AS INTEGER)))",
-  ).bind(nowSeconds() - LOBBY_PRESENCE_WINDOW_SECONDS).first();
+  ).bind(nowSeconds() - LOBBY_PRESENCE_WINDOW_SECONDS, ...liveBind(live)).first();
   return Number(onlineRow?.online || 0);
 }
 
@@ -221,9 +231,9 @@ const PRESENCE_KEEP_SQL =
   "INSERT INTO presence (user_id, last_seen, invisible) VALUES (?, ?, " +
   "EXISTS (SELECT 1 FROM site_settings WHERE key = 'setting.default_hide_presence' AND value = 'true')) " +
   "ON CONFLICT(user_id) DO UPDATE SET last_seen = excluded.last_seen";
-const PRESENCE_SELECT_SQL =
+const presenceSelectSql = (live: readonly number[]): string =>
   "SELECT u.id, u.username, u.role FROM presence p JOIN users u ON u.id = p.user_id " +
-  "WHERE p.invisible = 0 AND p.last_seen >= ? " +
+  "WHERE p.invisible = 0 AND " + onlineSql("p", ">=", live) + " " +
   // Wave 39: actively-banned members drop at read time, like the lobby count
   // (expired/revoked bans don't count; an unban restores with no write).
   "AND NOT EXISTS (SELECT 1 FROM bans b WHERE b.user_id = p.user_id AND b.revoked_at IS NULL " +
@@ -255,8 +265,32 @@ function dmMessageShape(row: Row, viewerId: unknown) {
   };
 }
 
+// The roster read GET /api/presence answers, shared with the folded
+// heartbeat below. Guests read; the window and the invisible flag live
+// entirely in the statement, and the payload carries roles but never a
+// last_seen timestamp. Wave 5.10: a signed-in non-staff viewer never sees a
+// block-paired member online (both directions; guests and staff bind nothing
+// extra).
+async function readPresenceRoster(env: Env, viewer: Parameters<typeof viewerBlockFilterSql>[0]) {
+  const blocks = viewerBlockFilterSql(viewer, "p.user_id");
+  const now = nowSeconds();
+  const live = await liveMemberIds(env);
+  const rows = (await forumDb(env).prepare(presenceSelectSql(live) + blocks.trim() + " " + PRESENCE_ORDER_SQL)
+    .bind(now - PRESENCE_WINDOW, ...liveBind(live), ...(blocks ? [viewer?.id, viewer?.id] : [])).all()).results || [];
+  return {
+    now,
+    online: rows.map((row) => ({
+      id: Number(row.id), username: row.username, role: publicRole(String(row.role ?? "")),
+    })),
+  };
+}
+
 // POST /api/presence — the heartbeat. Signed-in only: a guest has no
-// presence to keep alive.
+// presence to keep alive. Request budget (docs/request-budget.md): with
+// { roster: true } the answer also carries the roster, read BEFORE the
+// heartbeat writes — exactly what the old client's GET (sent just before
+// this POST) saw — so a signed-in tab makes one request a minute, not two.
+// Any other roster value is ignored and the answer stays { ok, invisible }.
 async function handlePresenceWriteRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path !== "/api/presence" || method !== "POST") return null;
   const session = await requireUser(request, env);
@@ -268,16 +302,21 @@ async function handlePresenceWriteRoute(request: Request, env: Env, url: URL, pa
       body.invisible === false || body.invisible === 0 ? 0 : null;
     if (invisible === null) throw new HttpError(400, "that presence flag is not valid.");
   }
+  const roster = body.roster === true ? await readPresenceRoster(env, session.user) : null;
+  const reply = (ack: { ok: true; invisible: number }) => json(roster ? { ...ack, ...roster } : ack);
   // Wave 40 F2: an actively-banned member keeps no presence row (every read
   // already hides them); the ping answers without writing.
   const banned = await forumDb(env).prepare(
     "SELECT 1 AS banned WHERE " + ACTIVE_BAN_SQL("?"),
   ).bind(session.user.id).first();
-  if (banned) return json({ ok: true, invisible: invisible ?? 0 });
+  if (banned) return reply({ ok: true, invisible: invisible ?? 0 });
   if (invisible !== null) {
     await forumDb(env).prepare(PRESENCE_UPSERT_SQL)
       .bind(session.user.id, nowSeconds(), invisible).run();
-    return json({ ok: true, invisible });
+    // Live tabs get a fresh roster soon, not at their next change.
+    const poke = pokeLiveHub(env, true);
+    if (poke) executionContextFor(request)?.waitUntil?.(poke);
+    return reply({ ok: true, invisible });
   }
   await forumDb(env).prepare(PRESENCE_KEEP_SQL)
     .bind(session.user.id, nowSeconds()).run();
@@ -285,28 +324,15 @@ async function handlePresenceWriteRoute(request: Request, env: Env, url: URL, pa
     "SELECT invisible FROM presence WHERE user_id = ? LIMIT 1",
   ).bind(session.user.id).first();
   if (!row) throw new Error("the presence row could not be read back");
-  return json({ ok: true, invisible: Number(row.invisible) });
+  return reply({ ok: true, invisible: Number(row.invisible) });
 }
 
-// GET /api/presence — the roster. Guests read; the window and the invisible
-// flag live entirely in the statement, and the payload carries roles but
-// never a last_seen timestamp. Wave 5.10: a signed-in non-staff viewer
-// never sees a block-paired member online (both directions; guests and
-// staff bind nothing extra).
+// GET /api/presence — the roster (readPresenceRoster above).
 async function handlePresenceReadRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path !== "/api/presence" || method !== "GET") return null;
   const session = await readSession(request, env);
   const viewer = session && session.user ? session.user : null;
-  const blocks = viewerBlockFilterSql(viewer, "p.user_id");
-  const now = nowSeconds();
-  const rows = (await forumDb(env).prepare(PRESENCE_SELECT_SQL + blocks.trim() + " " + PRESENCE_ORDER_SQL)
-    .bind(now - PRESENCE_WINDOW, ...(blocks ? [viewer?.id, viewer?.id] : [])).all()).results || [];
-  return json({
-    now,
-    online: rows.map((row) => ({
-      id: Number(row.id), username: row.username, role: publicRole(String(row.role ?? "")),
-    })),
-  });
+  return json(await readPresenceRoster(env, viewer));
 }
 
 // The viewer's whole DM unread total (every 1:1 thread and every group, not
@@ -561,7 +587,8 @@ async function handleLobbyChatReadRoute(request: Request, env: Env, url: URL, pa
   }
   const session = await readSession(request, env).catch(() => null);
   const messages = await lobbyMessageRows(db, after, LOBBY_CHAT_PAGE_LIMIT, session?.user || null);
-  const online = await lobbyOnlineCount(db);
+  const live = await liveMemberIds(env);
+  const online = await lobbyOnlineCount(db, live);
   // Who's online: the same window, naming the visible (non-lurking) members
   // so the lobby can list them. Invisible members stay off the list, exactly
   // matching the count; the count itself is uncapped, the roster is not.
@@ -571,11 +598,11 @@ async function handleLobbyChatReadRoute(request: Request, env: Env, url: URL, pa
   const onlineMemberRows = (await db.prepare(
     "SELECT p.user_id AS id, u.username, u.role " +
     "FROM presence p JOIN users u ON u.id = p.user_id " +
-    "WHERE p.invisible = 0 AND p.last_seen > ? " +
+    "WHERE p.invisible = 0 AND " + onlineSql("p", ">", live) + " " +
     "AND NOT EXISTS (SELECT 1 FROM bans b WHERE b.user_id = u.id AND b.revoked_at IS NULL " +
     "AND (b.expires_at IS NULL OR b.expires_at > CAST(strftime('%s','now') AS INTEGER)))" + rosterBlocks +
     " ORDER BY u.username LIMIT " + LOBBY_ONLINE_ROSTER_LIMIT,
-  ).bind(nowSeconds() - LOBBY_PRESENCE_WINDOW_SECONDS,
+  ).bind(nowSeconds() - LOBBY_PRESENCE_WINDOW_SECONDS, ...liveBind(live),
     ...(rosterBlocks ? [session?.user?.id, session?.user?.id] : [])).all()).results || [];
   let dmUnread = 0;
   let bellUnread = 0;
@@ -631,7 +658,7 @@ async function handleLobbyChatDeleteRoute(request: Request, env: Env, url: URL, 
   await rateLimit(request, env, "write");
   const deleted = await forumDb(env).prepare("DELETE FROM chat_messages WHERE id = ?")
     .bind(Number(match[1])).run();
-  if (Number(deleted.meta?.changes) !== 1) throw new HttpError(404, "couldn't find that message.");
+  if (!wroteRow(deleted)) throw new HttpError(404, "couldn't find that message.");
   return json({ ok: true });
 }
 

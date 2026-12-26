@@ -32,6 +32,7 @@
 //
 // Visibility: a held post is just a hidden post, so canViewPost and every
 // list predicate already keep it from everyone but staff.
+import { wroteRow } from "./core/write-result.ts";
 import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertNotBanned, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -173,7 +174,7 @@ async function decide(request: Request, env: Env, postId: number, decision: Post
     );
   }
   const [changed] = await db.batch(statements);
-  if (Number(changed?.meta?.changes) !== 1) throw new HttpError(404, ERROR_CODES.not_found);
+  if (!wroteRow(changed)) throw new HttpError(404, ERROR_CODES.not_found);
   return json({ ok: true, id: postId, status });
 }
 

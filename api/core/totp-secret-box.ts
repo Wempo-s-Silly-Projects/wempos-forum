@@ -34,6 +34,7 @@
 // get sealed on first use (revealTotpSecret), and the daily cron seals any
 // dormant ones (sealLegacyTotpSecrets). The Wempo Accounts worker reads the
 // same column and must learn openTotpSecret before this reaches prod.
+import { wroteRow } from "./write-result.ts";
 import { forumDb } from "./forum-db.ts";
 import { isValidPasswordPepper } from "./passwords.ts";
 
@@ -125,7 +126,7 @@ export async function revealTotpSecret(
     const result = await forumDb(env).prepare(
       `UPDATE users SET ${column} = ? WHERE id = ? AND ${column} = ?`,
     ).bind(box, userId, stored).run();
-    return { secret, stored: Number(result.meta?.changes) === 1 ? box : stored };
+    return { secret, stored: wroteRow(result) ? box : stored };
   } catch (error) {
     // The verify still runs on the plain seed; the daily sweep retries the seal.
     console.error("could not seal a legacy 2FA secret:", error instanceof Error ? error.name : "unknown");

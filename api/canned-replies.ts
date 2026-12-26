@@ -31,6 +31,7 @@
 // members never see it. Bodies are plain Markdown text that goes into the
 // composer; nothing here is ever rendered as HTML.
 // Off by default (the "discourse-templates" module).
+import { wroteRow } from "./core/write-result.ts";
 import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireSignedInRead, requireStaff, requireUser } from "./core/auth.ts";
 import { hex, nowSeconds } from "./core/crypto.ts";
@@ -185,7 +186,7 @@ async function useReply(request: Request, env: Env, id: string): Promise<Respons
     "UPDATE site_settings SET value = json_set(value, '$.uses', COALESCE(json_extract(value, '$.uses'), 0) + 1) " +
     "WHERE key = ? AND json_valid(value)",
   ).bind(CANNED_REPLY_PREFIX + id).run();
-  if (Number(result?.meta?.changes) !== 1) throw new HttpError(404, "that reply is gone.");
+  if (!wroteRow(result)) throw new HttpError(404, "that reply is gone.");
   return json({ ok: true });
 }
 

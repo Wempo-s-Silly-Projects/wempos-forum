@@ -39,6 +39,7 @@ import { assertNotBanned, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 export const SITE_TEXTS_MODULE = "site-texts";
 export const SITE_TEXTS_ROUTE = "/api/site-texts";
@@ -150,7 +151,7 @@ async function saveText(request: Request, env: Env): Promise<Response> {
   const result = await forumDb(env).prepare(SAVE_SQL).bind(
     rowKey, value, nowSeconds(), SITE_TEXT_PREFIX, SITE_TEXT_PREFIX + RANGE_END, MAX_SITE_TEXTS, rowKey,
   ).run();
-  if (Number(result?.meta?.changes) !== 1) {
+  if (!wroteRow(result)) {
     throw new HttpError(409, `you've already changed ${MAX_SITE_TEXTS} texts. reset some first.`);
   }
   return json({ locale, key, value });
@@ -164,7 +165,7 @@ async function resetText(request: Request, env: Env, url: URL): Promise<Response
   const key = parseTextKey(url.searchParams.get("key"));
   if (!locale || !key) throw new HttpError(400, "that text name or language doesn't look right.");
   const result = await forumDb(env).prepare("DELETE FROM site_settings WHERE key = ?").bind(siteTextKey(locale, key)).run();
-  if (Number(result?.meta?.changes) !== 1) throw new HttpError(404, ERROR_CODES.not_found);
+  if (!wroteRow(result)) throw new HttpError(404, ERROR_CODES.not_found);
   return json({ ok: true });
 }
 

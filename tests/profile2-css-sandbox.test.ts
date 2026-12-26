@@ -25,7 +25,7 @@
 // expression()/behavior/-moz-binding, no fixed overlays, no z-index.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import parse from "css-tree/parser";
 import walk from "css-tree/walker";
 import { scopeProfileCss } from "../api/profile-css.ts";
@@ -172,16 +172,16 @@ test("unknown properties are dropped, cosmetic ones are kept", () => {
   assert.doesNotMatch(out, /pointer-events|content/);
 });
 
-test("fuzz: arbitrary text and css-shaped noise always yield a sandboxed sheet", () => {
+test("fuzz: arbitrary text and css-shaped noise always yield a sandboxed sheet", async () => {
   const atoms = fc.constantFrom(
     "{", "}", ";", ":", "(", ")", "'", "\"", "\\", "/*", "*/", "@import ", "@media ", "@keyframes k",
     "url(", "https://evil.example", "//", "body", ".a", ",", " ", "color", "red", "position", "fixed",
     "z-index", "9", "expression(", "&", ":root", "<", "!important", "\n",
   );
-  fc.assert(fc.property(fc.array(atoms, { maxLength: 40 }), (parts) => {
+  await fc.assert(fc.property(fc.array(atoms, { maxLength: 40 }), (parts) => {
     assertSandboxed(scopeProfileCss(parts.join("")));
   }), { numRuns: 400, seed: 20261122 });
-  fc.assert(fc.property(fc.string({ maxLength: 200 }), (text) => {
+  await fc.assert(fc.property(fc.string({ maxLength: 200 }), (text) => {
     assertSandboxed(scopeProfileCss(text));
   }), { numRuns: 300, seed: 1122 });
 });

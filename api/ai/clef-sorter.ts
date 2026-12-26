@@ -45,6 +45,7 @@ import { executionContextFor } from "../search-index.ts";
 import { aiReviewEligible, loadAiReviewTarget } from "../automod.ts";
 import { gatewayOptions } from "./gateway.ts";
 import { aiRestingUntil, estimateNeurons, guardAiCall, isAiResting, tokensForChars, usageTokens } from "./quota.ts";
+import { wroteRow } from "../core/write-result.ts";
 
 export const CLEF_MODEL = "@cf/cloudflare/clef-flash";
 export const CLEF_SORTER_DAILY_CAP = 300;
@@ -225,7 +226,7 @@ export async function runClefSort(env: ClefEnv, request: Request | null, source:
   const day = Math.floor(at / 86400);
   const claim = await forumDb(env).prepare(CLAIM_SQL)
     .bind(kind, id, authorId, day, at, day, CLEF_SORTER_DAILY_CAP).run();
-  if (Number(claim?.meta?.changes) !== 1) return "capped-or-seen";
+  if (!wroteRow(claim)) return "capped-or-seen";
 
   const aiEnv = { ...env, AI: env.AI };
   const body = String(row.body ?? "");
@@ -258,7 +259,7 @@ export async function runClefSort(env: ClefEnv, request: Request | null, source:
   }
   const logged = await forumDb(env).prepare(REPORT_SQL)
     .bind(target, id, reportedUser, reason, nowSeconds(), target, id).run();
-  return Number(logged?.meta?.changes) === 1 ? "reported" : "already-reported";
+  return wroteRow(logged) ? "reported" : "already-reported";
 }
 
 // Fire-and-forget from the post, reply and chatroom writes: the work runs in

@@ -37,6 +37,7 @@ import { assertNotBanned, requireSignedInRead, requireUser } from "./core/auth.t
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { STAFF_BODY_MAX_CHARS, STAFF_JSON_BYTES, isAdminOrOwner } from "./core/roles.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 export const SHARED_DRAFTS_MODULE = "shared-drafts";
 export const SHARED_DRAFTS_PATH = "/api/shared-drafts";
@@ -117,7 +118,7 @@ async function createDraft(request: Request, env: Env): Promise<Response> {
   const { body, board } = await readFields(request);
   const at = nowSeconds();
   const result = await forumDb(env).prepare(CREATE_SQL).bind(userId, body, board, at, at, MAX_SHARED_DRAFTS).run();
-  if (Number(result?.meta?.changes) !== 1) throw new HttpError(409, `the draft list is full (${MAX_SHARED_DRAFTS}). publish or delete one first.`);
+  if (!wroteRow(result)) throw new HttpError(409, `the draft list is full (${MAX_SHARED_DRAFTS}). publish or delete one first.`);
   return json({ id: Number(result.meta.last_row_id) }, 201, NO_STORE);
 }
 
@@ -128,7 +129,7 @@ async function updateDraft(request: Request, env: Env, path: string): Promise<Re
   const result = await forumDb(env).prepare(
     "UPDATE shared_drafts SET body = ?, board = ?, updated_at = ? WHERE id = ?",
   ).bind(body, board, nowSeconds(), id).run();
-  if (Number(result?.meta?.changes) !== 1) throw new HttpError(404, NOT_FOUND);
+  if (!wroteRow(result)) throw new HttpError(404, NOT_FOUND);
   return json({ ok: true }, 200, NO_STORE);
 }
 
@@ -140,7 +141,7 @@ async function claimDraft(request: Request, env: Env, path: string): Promise<Res
   const result = await forumDb(env).prepare(
     "UPDATE shared_drafts SET claimed_at = ? WHERE id = ? AND (claimed_at IS NULL OR claimed_at < ?)",
   ).bind(at, id, at - CLAIM_LEASE_SECONDS).run();
-  if (Number(result?.meta?.changes) !== 1) {
+  if (!wroteRow(result)) {
     const exists = await forumDb(env).prepare("SELECT 1 AS one FROM shared_drafts WHERE id = ?").bind(id).first();
     throw exists ? new HttpError(409, "someone else is publishing that draft right now.") : new HttpError(404, NOT_FOUND);
   }
@@ -152,7 +153,7 @@ async function claimDraft(request: Request, env: Env, path: string): Promise<Res
 async function deleteDraft(request: Request, env: Env, path: string): Promise<Response> {
   await staff(request, env, true);
   const result = await forumDb(env).prepare("DELETE FROM shared_drafts WHERE id = ?").bind(idOf(path)).run();
-  if (Number(result?.meta?.changes) !== 1) throw new HttpError(404, NOT_FOUND);
+  if (!wroteRow(result)) throw new HttpError(404, NOT_FOUND);
   return json({ ok: true }, 200, NO_STORE);
 }
 

@@ -34,9 +34,11 @@
 // A stored value is validated again when read; anything that no longer fits
 // (a removed choice, an out-of-range number) falls back to the default.
 import { boundForumDb, type ForumDb } from "./forum-db.ts";
+import { cachedRawConfig, forgetConfigCache, SETTING_ROWS_SQL, type SettingRow } from "./config-cache.ts";
 import { cleanReservedList } from "./username-rules.ts";
 import { HttpError } from "./http.ts";
 import { safeLegalUrl } from "../../src/client/site-settings.ts";
+import { LOCALES } from "../../src/client/i18n.ts";
 import { cleanTopMenu } from "../../src/client/top-menu.ts";
 import { cleanEmojiList, DEFAULT_MAIN_REACTION, DEFAULT_REACTION_SET, isSingleEmoji, MAX_REACTION_SET } from "../../src/client/reaction-set.ts";
 
@@ -220,6 +222,14 @@ export const SETTINGS = Object.freeze([
     key: "default_hide_profile", category: "users", type: SETTING_TYPES.BOOL, default: false,
     labelKey: "siteSettings.label.defaultHideProfile", descriptionKey: "siteSettings.desc.defaultHideProfile",
   }),
+  // Named after Discourse's default_locale (read 2026-12-26,
+  // https://github.com/discourse/discourse/blob/main/config/site_settings.yml): the language everyone starts in until they pick
+  // their own. "" follows each visitor's browser. The first-run form sets it.
+  setting({
+    key: "default_locale", category: "localization", type: SETTING_TYPES.ENUM,
+    choices: Object.freeze(["", ...LOCALES.map((locale) => locale.code)]),
+    default: "", labelKey: "siteSettings.label.defaultLocale", descriptionKey: "siteSettings.desc.defaultLocale", public: true,
+  }),
   setting({
     key: "default_text_size", category: "users", type: SETTING_TYPES.ENUM, choices: Object.freeze(["normal", "larger", "largest"]),
     default: "normal", labelKey: "siteSettings.label.defaultTextSize", descriptionKey: "siteSettings.desc.defaultTextSize", public: true,
@@ -359,6 +369,14 @@ export const SETTINGS = Object.freeze([
   // members' posts, replies and edits. There are no trust levels, so "new"
   // is an account younger than newuser_period_days (0 = nobody is new).
   // Staff are never limited. api/newuser-limits.ts checks them.
+  // The daily crawler budget (api/core/crawler-budget.ts): the percent of the
+  // free plan's daily Worker requests and D1 rows read that crawlers and AI
+  // agents may use before they get a 503 until 00:00 UTC. Members are never
+  // counted or blocked. 0 turns every crawler away; 100 lets them use all of it.
+  setting({
+    key: "crawler_share_percent", category: "spam", type: SETTING_TYPES.INT, default: 20, min: 0, max: 100,
+    labelKey: "siteSettings.label.crawlerShare", descriptionKey: "siteSettings.desc.crawlerShare",
+  }),
   setting({
     key: "newuser_period_days", category: "spam", type: SETTING_TYPES.INT, default: 1, min: 0, max: 365,
     labelKey: "siteSettings.label.newuserPeriodDays", descriptionKey: "siteSettings.desc.newuserPeriodDays",
@@ -571,27 +589,37 @@ function decodeValue(entry: SettingEntry, raw: string): unknown {
 // than the whole forum).
 export const FAIL_CLOSED_ON_READ_ERROR = Object.freeze({ login_required: true, invite_only: true });
 
-// The owner's stored rows, decoded. A failed read logs and falls back to the
-// defaults, like the modules do, except the access switches above, which
-// fail closed. No D1 at all (tests, health probes) is plain defaults.
+// The owner's stored rows, decoded. A failed read (rows === null) falls
+// back to the defaults, like the modules do, except the access switches
+// above, which fail closed.
+export function decodeSettingRows(rows: readonly SettingRow[] | null): Map<string, unknown> {
+  const decoded = new Map<string, unknown>();
+  if (rows === null) {
+    for (const [key, value] of Object.entries(FAIL_CLOSED_ON_READ_ERROR)) decoded.set(key, value);
+    return decoded;
+  }
+  for (const row of rows) {
+    const entry = settingByKey(String(row.key).slice(SETTING_KEY_PREFIX.length));
+    if (!entry) continue;
+    const value = decodeValue(entry, String(row.value ?? ""));
+    if (value !== undefined) decoded.set(entry.key, value);
+  }
+  return decoded;
+}
+
+// A fresh read of the owner's rows (no cache). A failed read logs and fails
+// closed (decodeSettingRows). No D1 at all (tests, health probes) is plain
+// defaults.
 export async function readSettingRows(env: SettingsEnv): Promise<Map<string, unknown>> {
-  const rows = new Map<string, unknown>();
   const db = boundForumDb(env);
-  if (!db) return rows;
+  if (!db) return new Map();
   try {
-    const { results } = await db
-      .prepare("SELECT key, value FROM site_settings WHERE key LIKE 'setting.%'").all<{ key: unknown; value: unknown }>();
-    for (const row of results || []) {
-      const entry = settingByKey(String(row.key).slice(SETTING_KEY_PREFIX.length));
-      if (!entry) continue;
-      const value = decodeValue(entry, String(row.value ?? ""));
-      if (value !== undefined) rows.set(entry.key, value);
-    }
+    const { results } = await db.prepare(SETTING_ROWS_SQL).all<SettingRow>();
+    return decodeSettingRows(results || []);
   } catch (error) {
     console.error("Could not read the site settings; using the defaults (access switches closed):", error);
-    for (const [key, value] of Object.entries(FAIL_CLOSED_ON_READ_ERROR)) rows.set(key, value);
+    return decodeSettingRows(null);
   }
-  return rows;
 }
 
 // resolveSettings(rows) -> Map<key, { value, changed }>
@@ -601,19 +629,25 @@ export function resolveSettings(rows: ReadonlyMap<string, unknown> = new Map()):
     : [entry.key, { value: entry.default, changed: false }])));
 }
 
-// Per-request cache: one D1 read per request, however many callers ask.
+// Per-request cache: one answer per request, however many callers ask. It
+// sits on the isolate copy (api/core/config-cache.ts: one D1 read per few
+// seconds per isolate, dropped at once by a desk write, never kept after a
+// failed read, so login_required/invite_only fail closed).
 const requestCache = new WeakMap<Request, Promise<SettingStates>>();
 
 export function settingStates(env: SettingsEnv, request: Request | null = null): Promise<SettingStates> {
   const key = request && typeof request === "object" ? request : null;
   const cached = key ? requestCache.get(key) : undefined;
   if (cached) return cached;
-  const pending = readSettingRows(env).then(resolveSettings);
+  const pending = cachedRawConfig(env, key).then((raw) => resolveSettings(decodeSettingRows(raw.settings)));
   if (key) requestCache.set(key, pending);
   return pending;
 }
 
+// After a desk write: this request reads the new state, and so does every
+// later request in this isolate.
 export function forgetSettingStates(request: Request | null | undefined): void {
+  forgetConfigCache();
   if (request && typeof request === "object") requestCache.delete(request);
 }
 

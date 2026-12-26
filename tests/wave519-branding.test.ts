@@ -241,7 +241,11 @@ test("every locale: same keys as en.json, no hard-coded site name, every {siteNa
   assert.equal(files.length, LOCALES.length);
   for (const { code } of LOCALES) {
     const table = readLocale(code);
-    assert.deepEqual(Object.keys(table).sort(), enKeys, code);
+    // extra plural forms beside an English .other are allowed (docs/translating.md);
+    // tests/i18n.test.ts checks each language only uses forms it has
+    const isPluralExtra = (key: string): boolean => !(key in en) && /\.(zero|two|few|many)$/.test(key) && key.replace(/[^.]+$/, "other") in en;
+    const keys = Object.keys(table).filter((key) => !isPluralExtra(key));
+    assert.deepEqual(keys.sort(), enKeys, code);
     for (const [key, value] of Object.entries(table)) {
       assert.ok(!value.includes("Wempo's Forum"), `${code} ${key} still hard-codes the site name`);
     }

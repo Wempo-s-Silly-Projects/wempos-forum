@@ -37,6 +37,7 @@ import { assertNotBanned, readSession, requireUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { isAdminOrOwner } from "./core/roles.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 export const SIDEBAR_LINKS_MODULE = "custom-sidebar-sections";
 export const SIDEBAR_LINKS_PATH = "/api/sidebar-links";
@@ -140,7 +141,7 @@ async function createLink(request: Request, env: Env): Promise<Response> {
   const owner = scope === "community" ? null : viewer.id;
   const cap = scope === "community" ? MAX_COMMUNITY_LINKS : MAX_MY_LINKS;
   const result = await forumDb(env).prepare(CREATE_SQL).bind(owner, label, href, owner, nowSeconds(), owner, cap).run();
-  if (Number(result?.meta?.changes) !== 1) throw new HttpError(409, `that list is full (${cap} links). remove one first.`);
+  if (!wroteRow(result)) throw new HttpError(409, `that list is full (${cap} links). remove one first.`);
   return json({ id: Number(result.meta.last_row_id), label, href }, 201, NO_STORE);
 }
 
@@ -153,7 +154,7 @@ async function deleteLink(request: Request, env: Env, path: string): Promise<Res
   const result = await forumDb(env).prepare(
     "DELETE FROM sidebar_links WHERE id = ? AND (user_id = ? OR (user_id IS NULL AND ? = 1))",
   ).bind(id, viewer.id, isAdminOrOwner(viewer.role) ? 1 : 0).run();
-  if (Number(result?.meta?.changes) !== 1) throw new HttpError(404, NOT_FOUND);
+  if (!wroteRow(result)) throw new HttpError(404, NOT_FOUND);
   return json({ ok: true }, 200, NO_STORE);
 }
 

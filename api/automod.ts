@@ -51,6 +51,7 @@ import {
   WEMPOSCLAUDE_AUTOMOD_DAILY_CAP, WEMPOSCLAUDE_MAX_INPUT_CHARS,
 } from "../constants.ts";
 import { ROLE_ADMIN_DB, ROLE_OWNER_DB, publicRole } from "./core/roles.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 export const AUTOMOD_MAX_BAN_HOURS = 24;
 export const AUTOMOD_QUEUE_MAX = 50;
@@ -393,7 +394,7 @@ async function runReport(db: ForumDb, target: Row, request: ParsedAction): Promi
       "SELECT 'AutoMod', 'report', ?, ?, ?, ?, ? WHERE NOT EXISTS (" +
       "SELECT 1 FROM automod_actions WHERE action = 'report' AND target_type = ? AND target_id = ?)",
   ).bind(request.type, request.id, Number(target.user_id), request.reason, nowSeconds(), request.type, request.id).run();
-  return Number(result.meta?.changes) === 1 ? {} : { already: true };
+  return wroteRow(result) ? {} : { already: true };
 }
 
 async function handleAction(request: Request, env: Env) {
@@ -536,7 +537,7 @@ export async function runWemposClaudeAutoModReview(env: Env, request: Request | 
   const claim = await forumDb(env).prepare(AI_REVIEW_CLAIM_SQL).bind(
     kind, -id, authorId, day, day, WEMPOSCLAUDE_AUTOMOD_DAILY_CAP,
   ).run();
-  if (Number(claim?.meta?.changes) !== 1) return "capped-or-seen";
+  if (!wroteRow(claim)) return "capped-or-seen";
   try {
     return await reviewClaimedTarget(env, kind, id, row, authorId);
   } catch (error) {
@@ -573,7 +574,7 @@ async function reviewClaimedTarget(env: Env, kind: unknown, id: number, row: Row
     "SELECT 'AutoMod', 'report', ?, ?, ?, ?, ? WHERE NOT EXISTS (" +
     "SELECT 1 FROM automod_actions WHERE action = 'report' AND target_type = ? AND target_id = ?)",
   ).bind(targetType, id, authorId, reason, nowSeconds(), targetType, id).run();
-  return Number(logged?.meta?.changes) === 1 ? "reported" : "already-reported";
+  return wroteRow(logged) ? "reported" : "already-reported";
 }
 
 // An edit can turn a clean post into one that needs a look, so the post's old

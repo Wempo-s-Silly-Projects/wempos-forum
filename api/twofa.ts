@@ -40,6 +40,7 @@ import { generateTotpSecret, normalizeTotpAlgorithm, otpauthUri, totpMatchStep, 
 import { assertMaintenanceLoginAllowed } from "./core/maintenance-state.ts";
 import { revealTotpSecret, sealTotpSecret } from "./core/totp-secret-box.ts";
 import { siteName } from "./branding.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 // Backup codes (v4.8.1): the Discord-style single-use sign-in codes used
 // INSTEAD of the authenticator code when the app is lost or renamed. Since
@@ -83,7 +84,7 @@ export async function verifyCodeAnswer(
     const burned = await db.prepare(
       "DELETE FROM totp_backup_codes WHERE user_id = ? AND code_hash = ? AND used_at IS NULL",
     ).bind(userId, await sha256Hex(backup)).run();
-    return Number(burned.meta?.changes) === 1;
+    return wroteRow(burned);
   }
   return false;
 }
@@ -98,7 +99,7 @@ async function claimTotpStep(db: ForumDb, userId: unknown, step: number): Promis
       "ON CONFLICT(user_id) DO UPDATE SET last_step = excluded.last_step " +
       "WHERE excluded.last_step > totp_used_steps.last_step",
   ).bind(userId, step).run();
-  return Number(claimed.meta?.changes) === 1;
+  return wroteRow(claimed);
 }
 
 // Batch F recovery codes: 10 base32 characters shown as two groups of five
@@ -202,7 +203,7 @@ async function handleTotpRoutes(request: Request, env: Env, url: URL, path: stri
       "UPDATE users SET totp_secret = totp_pending_secret, totp_pending_secret = NULL, totp_enabled = 1 " +
         "WHERE id = ? AND totp_enabled = 0 AND totp_pending_secret = ?",
     ).bind(session.user.id, pending.stored).run();
-    if (Number(result.meta?.changes) !== 1) {
+    if (!wroteRow(result)) {
       throw new HttpError(409, "two-factor setup already finished in another tab.");
     }
     return json({ totpEnabled: true });
@@ -352,7 +353,7 @@ async function handleTotpRoutes(request: Request, env: Env, url: URL, path: stri
     const consumed = await db.prepare(
       "DELETE FROM totp_challenges WHERE token_hash = ? AND expires_at > ?",
     ).bind(await sha256Hex(token), nowSeconds()).run();
-    if (Number(consumed.meta?.changes) !== 1) {
+    if (!wroteRow(consumed)) {
       throw new HttpError(401, "this verification ran out. sign in again.");
     }
     // createSession's requireUnbanned insert re-checks an active ban, so a

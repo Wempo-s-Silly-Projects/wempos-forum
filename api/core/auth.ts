@@ -32,6 +32,7 @@ import { equalConstantTime, nowSeconds, randomToken, sha256Hex } from "./crypto.
 import { HttpError } from "./http.ts";
 import { isModuleOn } from "./modules.ts";
 import { publicRole } from "./roles.ts";
+import { wroteRow } from "./write-result.ts";
 
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
 
@@ -278,7 +279,7 @@ export async function createSession(
           "SELECT 1 FROM sessions WHERE token_hash = ?)",
       ).bind(oldTokenHash, tokenHash),
     ]);
-    if (Number(results[0]?.meta?.changes) !== 1) {
+    if (!wroteRow(results[0])) {
       const guestStillExists = await forumDb(env).prepare(
         "SELECT 1 FROM sessions WHERE token_hash = ? AND user_id IS NULL AND expires_at > ? LIMIT 1",
       ).bind(oldTokenHash, now).first();
@@ -295,7 +296,7 @@ export async function createSession(
         "INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) VALUES (?, ?, ?, ?, ?)",
       ).bind(tokenHash, userId, csrfToken, now, expiresAt);
     const result = await insert.run();
-    if (requireUnbanned && Number(result.meta?.changes) !== 1) return null;
+    if (requireUnbanned && !wroteRow(result)) return null;
   }
 
   await forumDb(env).prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now).run();

@@ -29,6 +29,7 @@ import { assertNotKidAccount } from "./core/kid-limits.ts";
 import { isAdminOrOwner } from "./core/roles.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, isMultipartRequest, json, rateLimit, readJson, readLimitedBody, requireMutationApplied } from "./core/http.ts";
+import { wroteRow } from "./core/write-result.ts";
 import {
   blobToUint8Array, cachedImageResponse, createAvatarVersion, imageResponse, inspectImageUpload, sniffImageMime,
 } from "./core/images.ts";
@@ -218,7 +219,7 @@ export async function resolveAvatarPending(
         "WHERE id = ? AND avatar_status = 'pending'" +
         (requiresVersion ? " AND pending_avatar_version = ?" : ""),
     ).bind(...(requiresVersion ? [userId, pendingVersion] : [userId])).run();
-    if (Number(result.meta?.changes) !== 1) {
+    if (!wroteRow(result)) {
       throw new HttpError(409, requiresVersion
         ? "That avatar changed since it was reviewed — reload the desk and review the current upload."
         : "that avatar isn't waiting for review.");
@@ -236,7 +237,7 @@ export async function resolveAvatarPending(
       "avatar_status = CASE WHEN avatar_mime IS NOT NULL THEN 'approved' ELSE NULL END " +
       "WHERE id = ? AND avatar_status = 'pending'",
   ).bind(userId).run();
-  if (Number(result.meta?.changes) !== 1) {
+  if (!wroteRow(result)) {
     throw new HttpError(409, "that avatar isn't waiting for review.");
   }
 }

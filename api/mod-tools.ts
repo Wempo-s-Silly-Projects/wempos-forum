@@ -118,7 +118,7 @@ export async function hidePostsBatch(
   // The visibility guard keeps a concurrent hide from being double-counted.
   const results = await db.batch([
     db.prepare(
-      `UPDATE posts SET visibility = 'hidden' WHERE id IN (${inList}) AND author_id = ? AND visibility = 'public'`,
+      `UPDATE posts SET visibility = 'hidden' WHERE id IN (${inList}) AND author_id = ? AND visibility = 'public' RETURNING id`,
     ).bind(...ids, authorId),
     // Moderation v4: each hide writes its owner's hold in the same batch
     // (staff = the resolver; AutoMod outside a case when resolverId is null).
@@ -131,7 +131,8 @@ export async function hidePostsBatch(
       `DELETE FROM report_claims WHERE report_id IN (SELECT id FROM reports WHERE post_id IN (${inList}) AND status <> 'open')`,
     ).bind(...ids),
   ]);
-  return Number(results[0]?.meta?.changes) || 0;
+  // RETURNING, not meta.changes: D1 also counts the guest-cache trigger rows.
+  return results[0]?.results?.length ?? 0;
 }
 
 async function handleHideRecentRoute(request: Request, env: Env, path: string, method: string) {
