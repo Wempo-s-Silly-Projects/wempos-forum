@@ -153,7 +153,7 @@ test("a body over the limit is cut off", async () => {
 });
 
 const data = mkdtempSync(join(tmpdir(), "forum-abuse-"));
-writeFileSync(join(data, "secrets.env"), `PASSWORD_PEPPER=${"ab".repeat(32)}\nSETUP_SECRET=${"test-setup-".repeat(4)}\n`);
+writeFileSync(join(data, "secrets.env"), `PASSWORD_PEPPER=${"ab".repeat(32)}\nSETUP_SECRET=${"setup key made up for these tests only"}\n`);
 writeFileSync(join(data, "forum.env"), "CAPTCHA=off\nFLOOD_BURST=40\nFLOOD_PER_MINUTE=1\n");
 process.env.FORUM_DATA = data;
 process.env.PORT = "0";
@@ -193,7 +193,7 @@ const account = (username: string) => ({
 
 test("an IP ban holds, whatever headers the banned visitor sends", async () => {
   const owner = await arrive("192.0.2.10");
-  const setup = await call(owner, "/api/setup", { ...account("ownerperson"), setupKey: "test-setup-".repeat(4) });
+  const setup = await call(owner, "/api/setup", { ...account("ownerperson"), setupKey: "setup key made up for these tests only" });
   assert.equal(setup.status, 201, setup.reply.error);
   const troll = await arrive("192.0.2.66");
   const joined = await call(troll, "/api/auth/register", account("trollperson"));

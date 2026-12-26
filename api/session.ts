@@ -48,7 +48,8 @@ import { invitedBy } from "./invites.ts";
 import { blockFilterSql } from "./core/blocks.ts";
 import { ACTIVE_BAN_SQL } from "./core/visibility.ts";
 import { accountsV2Status, readAccountVersion } from "./core/accounts-v2.ts";
-import { getSetting } from "./core/site-settings.ts";
+import { cleanValue, forgetSettingStates, getSetting, settingByKey, storedKey } from "./core/site-settings.ts";
+import { settingWrite, siteNameField, siteNameWrite } from "./branding.ts";
 import { applyDefaultHideProfile } from "./core/hidden-profile.ts";
 import { readAutoTranslate } from "./core/auto-translate-pref.ts";
 import { giveInviteUseBack, takeInviteUse } from "./invite-codes.ts";
@@ -244,9 +245,22 @@ async function handleSetupStatusRoute(request: Request, env: Env, url: URL, path
       required: await setupRequired(env),
       secretConfigured: isValidSetupSecret(env.SETUP_SECRET),
       passwordSecurityConfigured: isValidPasswordPepper(env.PASSWORD_PEPPER),
+      selfHosted: env.SELF_HOSTED === "true",
     });
   }
   return null;
+}
+
+// The forum's name and language from the first-run form, checked before the
+// owner is made. Both are optional and can be changed in the admin panel.
+function firstRunWrites(env: Env, body: Record<string, unknown>) {
+  const name = siteNameField(env, body.siteName);
+  const entry = settingByKey("default_locale");
+  const locale = entry && body.locale !== undefined ? String(cleanValue(entry, body.locale)) : "";
+  return [
+    ...(name ? [siteNameWrite(env, name)] : []),
+    ...(locale ? [settingWrite(env, storedKey("default_locale"), locale)] : []),
+  ];
 }
 
 async function handleFirstAdminSetupRoute(request: Request, env: Env, url: URL, path: string, method: string) {
@@ -271,6 +285,12 @@ async function handleFirstAdminSetupRoute(request: Request, env: Env, url: URL, 
     const suppliedKeyHash = await sha256Hex(suppliedKey);
     if (!equalConstantTime(suppliedKeyHash, expectedKeyHash)) {
       throw new HttpError(403, "the setup secret is not correct.");
+    }
+    // Saved before the owner is made: if this fails, the form can be sent again.
+    const writes = firstRunWrites(env, body);
+    if (writes.length > 0) {
+      await forumDb(env).batch(writes);
+      forgetSettingStates(request);
     }
     let user;
     try {
@@ -300,6 +320,8 @@ async function handleRegistrationRoute(request: Request, env: Env, url: URL, pat
     // IP bans (v3.1): no new accounts from a banned network — before any
     // credential work, so the response carries no oracle.
     await assertNetworkNotBanned(request, env);
+    // Nobody joins a brand-new forum before its owner does.
+    if (await setupRequired(env)) throw new HttpError(403, "This forum isn't open yet: its owner still has to set it up.");
     const body = await readJson(request);
     const credentials = validateNewCredentials(body);
     // Sign-up consent (0107): checked before anything is counted or made.
