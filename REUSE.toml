@@ -27,6 +27,7 @@ path = [
   "tsconfig.json",
   "tsconfig.client.json",
   "tests/typescript-nocheck*.json",
+  "tests/e2e/files/**",
   "worker-configuration.d.ts",
   ".dev.vars.example",
   ".gitignore",

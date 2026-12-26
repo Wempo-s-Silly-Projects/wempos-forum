@@ -26,13 +26,20 @@
 // The presence BEACON belongs to this module alone (the chat widget must not
 // double-send it): when a signed-in session exists, one POST /api/presence on
 // boot and every 60s after, sleeping while document.hidden.
+// Request budget (docs/request-budget.md): a signed-in tab's heartbeat asks
+// for the roster back ({ roster: true }: the roster as it was just before
+// the heartbeat, what the old separate GET saw), so it is one request a
+// minute, not two. Every open tab of this browser shares that one request
+// (shared-poll.ts), and hidden tabs make none.
 import { api, fieldOf } from "./api.ts";
 import { i18nReady, t } from "./i18n.ts";
 import { sessionKnown, state } from "./state.ts";
 import { paintRosterGroups } from "./who-online-groups.ts";
+import { startSharedPoll, type PollResult } from "./shared-poll.ts";
 
+// The roster refresh and the heartbeat share one 60s timer (same interval as
+// before); lengthening it is Wempo's call (docs/request-budget.md).
 const ROSTER_REFRESH_MS = 60_000;
-const BEACON_INTERVAL_MS = 60_000;
 const ROSTER_NAME_MAX = 12;
 
 let card: HTMLElement | null = null;
@@ -68,16 +75,32 @@ const paintRoster = (online: unknown[]): void => {
   card.hidden = false;
 };
 
-const refreshRoster = async () => {
-  if (document.hidden) return;
+// GET /api/presence: the roster alone (guests, and the fallback below).
+const readRoster = async (): Promise<unknown[]> => {
+  const online = fieldOf(await api("/api/presence"), "online");
+  return Array.isArray(online) ? online : [];
+};
+
+// Signed in: the heartbeat carries the roster back. When the heartbeat fails
+// (rate limit, a stale Worker that answers without a roster) the roster
+// still comes from the plain GET, as when they were two requests.
+const beatAndReadRoster = async (): Promise<unknown[]> => {
   try {
-    const data = await api("/api/presence");
-    if (!card) mount();
-    const online = fieldOf(data, "online");
-    paintRoster(Array.isArray(online) ? online : []);
+    const online = fieldOf(await api("/api/presence", { method: "POST", body: { roster: true } }), "online");
+    if (Array.isArray(online)) return online;
   } catch {
-    hideRoster();
+    // the next tick re-acks
   }
+  return await readRoster();
+};
+
+const applyRoster = (result: PollResult<unknown[]>): void => {
+  if (!result.ok) {
+    hideRoster();
+    return;
+  }
+  if (!card) mount();
+  paintRoster(result.value);
 };
 
 const mount = () => {
@@ -101,15 +124,14 @@ const boot = async () => {
   if (document.querySelector(".who-online")) return;
   await i18nReady();
   const signedIn = await probeSession();
-  await refreshRoster();
-  setInterval(() => refreshRoster().catch(() => { /* the card keeps its last paint */ }), ROSTER_REFRESH_MS);
-  if (!signedIn) return;
-  const beacon = () => {
-    if (document.hidden) return;
-    api("/api/presence", { method: "POST", body: {} }).catch(() => { /* the next tick re-acks */ });
-  };
-  beacon();
-  setInterval(beacon, BEACON_INTERVAL_MS);
+  // One shared poll per viewer: the roster depends on who is asking (blocks).
+  const viewer = signedIn ? "member:" + String(state.currentUser?.id ?? "") : "guest";
+  startSharedPoll({
+    key: "presence:" + viewer,
+    intervalMs: ROSTER_REFRESH_MS,
+    load: signedIn ? beatAndReadRoster : readRoster,
+    apply: applyRoster,
+  });
 };
 
 await boot();

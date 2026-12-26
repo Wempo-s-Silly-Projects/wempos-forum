@@ -96,7 +96,9 @@ test("a blocking member's full feed page binds < 100 params on every statement",
   assert.ok(body.nextBefore, "the extra roots page on");
   const worst = Math.max(...spied.counts);
   assert.ok(worst < D1_MAX_BOUND_PARAMS, "worst-case bind count " + worst);
-  assert.equal(worst, 2 * FEED_PAGE_SIZE + 11, "the reply-count rollup is the widest statement");
+  // Since the 2026-12-26 cost work the feed no longer runs the one-query
+  // rollup; nothing it runs may be wider than that rollup was.
+  assert.ok(worst <= 2 * FEED_PAGE_SIZE + 11, "no statement is wider than the old rollup: " + worst);
 });
 
 test("listRootPosts ignores a caller-supplied limit; every branch caps at FEED_PAGE_SIZE", async () => {
@@ -132,7 +134,7 @@ test("discovery variants (unanswered, sort=new) bind < 100 params at a full page
     assert.equal(body.posts.length, FEED_PAGE_SIZE, query);
     const worst = Math.max(...spied.counts);
     assert.ok(worst < D1_MAX_BOUND_PARAMS, query + " worst-case bind count " + worst);
-    assert.equal(worst, 2 * FEED_PAGE_SIZE + 11, query + ": the rollup stays the widest statement");
+    assert.ok(worst <= 2 * FEED_PAGE_SIZE + 11, query + ": no statement is wider than the old rollup: " + worst);
   }
 });
 
@@ -163,7 +165,7 @@ test("Suggestions (score sort, both pages, unanswered) bind < 100 params", async
     assert.equal(body.posts.length, FEED_PAGE_SIZE, query);
     const worst = Math.max(...spied.counts);
     assert.ok(worst < D1_MAX_BOUND_PARAMS, query + " worst-case bind count " + worst);
-    assert.equal(worst, 2 * FEED_PAGE_SIZE + 11, query + ": the rollup stays the widest statement");
+    assert.ok(worst <= 2 * FEED_PAGE_SIZE + 11, query + ": no statement is wider than the old rollup: " + worst);
   }
 });
 
@@ -189,7 +191,7 @@ test("filtered search (since, sort, by, in=replies) binds < 100 params at a full
     assert.equal(body.posts.length, FEED_PAGE_SIZE, query);
     const worst = Math.max(...spied.counts);
     assert.ok(worst < D1_MAX_BOUND_PARAMS, query + " worst-case bind count " + worst);
-    assert.equal(worst, 2 * FEED_PAGE_SIZE + 11, query + ": the rollup stays the widest statement");
+    assert.ok(worst <= 2 * FEED_PAGE_SIZE + 11, query + ": no statement is wider than the old rollup: " + worst);
   }
 });
 

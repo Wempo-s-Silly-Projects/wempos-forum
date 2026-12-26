@@ -64,6 +64,7 @@ import { AI_REGION_OFF_STATUS, aiRepliesOffFor } from "./core/ai-companion-regio
 import { publicRole } from "./core/roles.ts";
 import { maskedExcerpt } from "./core/spoilers.ts";
 import { ACTIVE_BAN_SQL, canViewPost } from "./core/visibility.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 const DAY_SECONDS = 86400;
 const BOT_KEY = WEMPOSCLAUDE_USERNAME.toLowerCase();
@@ -182,7 +183,7 @@ async function claim(env: Env, request: Request, kind: unknown, row: Row): Promi
     kind, Number(row.id), requester, day, day, day, WEMPOSCLAUDE_DAILY_GLOBAL_CAP,
     day, requester, day, requester, WEMPOSCLAUDE_DAILY_MEMBER_CAP,
   ).run();
-  return Number(result?.meta?.changes) === 1 ? "claimed" : "capped";
+  return wroteRow(result) ? "claimed" : "capped";
 }
 
 // Where the answer goes: under the tagged post, or under its level-1 parent
@@ -215,7 +216,7 @@ async function postReply(env: Env, request: Request, bot: Bot, row: Row, text: s
     bot.id, parentId, text, now, now, board, null, null, null,
     parentId, bot.id, now, null, bot.id, null], bot, rootId, now);
   const results = await db.batch([db.prepare(insertSql).bind(...insertValues)]);
-  if (Number(results[0]?.meta?.changes) !== 1) return "refused";
+  if (!wroteRow(results[0])) return "refused";
   const replyId = Number(results[0]?.meta.last_row_id);
   await bumpThreadForReply(db, now, rootId, replyId);
   try {

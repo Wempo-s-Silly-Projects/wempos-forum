@@ -33,6 +33,7 @@ import { requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, readJson, requiredText } from "./core/http.ts";
 import { publicRole } from "./core/roles.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 async function handleBanListRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = forumDb(env);
@@ -90,7 +91,7 @@ export async function applyUserBan(
         "AND (expires_at IS NULL OR expires_at > ?))",
     ).bind(targetId, targetId, now),
   ]);
-  if (Number(results[1]?.meta?.changes) !== 1) {
+  if (!wroteRow(results[1])) {
     throw new HttpError(409, "this member is already banned.");
   }
   // IP bans (v3.1, opt-in per ban form): copy the member's KNOWN network
@@ -159,7 +160,7 @@ async function revokeUserBan(db: ForumDb, targetId: number, modId: number, reque
   const now = nowSeconds();
   const result = await db.prepare(UNBAN_ACTIVE_UPDATE_SQL)
     .bind(now, modId, reason, Number(active.id), targetId, now).run();
-  if (Number(result.meta?.changes) !== 1) {
+  if (!wroteRow(result)) {
     throw new HttpError(409, "another admin already lifted this ban.");
   }
   // IP bans (v3.1): unban restores network access too — but only the rows THIS

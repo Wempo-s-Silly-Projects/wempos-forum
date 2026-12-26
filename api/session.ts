@@ -57,6 +57,7 @@ import { consentRegionReply, readSignupConsent, storeSignupConsent } from "./cor
 import { assertOldEnough, KID_CONSENT_MESSAGE, kidConsentEligible } from "./core/age-check.ts";
 import { kidAccountsActive } from "./core/kid-switch.ts";
 import { readFactsStatus, readSignupFacts, storeMemberFacts } from "./core/member-facts.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 // Onboarding cards (v5.96.0 Part D): for an account's first 9 days (days
 // 0..8) the session carries the few facts the home page's cards decide from:
@@ -145,7 +146,7 @@ export async function storeUser(
     } else {
       result = await insert.run();
     }
-    if (role === "owner" && Number(result.meta?.changes) !== 1) {
+    if (role === "owner" && !wroteRow(result)) {
       throw new HttpError(409, "First-time setup has already been completed.");
     }
     const row = await forumDb(env).prepare(

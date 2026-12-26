@@ -30,6 +30,7 @@ import { filterWords } from "./filterstore.ts";
 import { assertNotBanned, requireStaff, requireUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson, requiredText } from "./core/http.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 const REPORT_ROUTE = /^\/api\/dm\/threads\/([0-9]{1,15})\/reports$/;
 const RESOLVE_ROUTE = /^\/api\/admin\/dm-reports\/([0-9]{1,15})\/resolve$/;
@@ -51,7 +52,7 @@ async function handleReportCreate(request: Request, env: Env, threadId: number):
   const result = await db.prepare(
     "INSERT OR IGNORE INTO dm_reports (thread_id, reporter_id, reason, status, created_at) VALUES (?, ?, ?, 'open', ?)",
   ).bind(threadId, viewerId, reason, nowSeconds()).run();
-  if (Number(result.meta?.changes) !== 1) {
+  if (!wroteRow(result)) {
     throw new HttpError(409, "you already have an open report on this conversation.");
   }
   return json({ ok: true }, 201);
@@ -84,7 +85,7 @@ async function handleDeskResolve(request: Request, env: Env, reportId: number): 
   const result = await forumDb(env).prepare(
     "UPDATE dm_reports SET status = 'resolved', resolved_at = ? WHERE id = ? AND status = 'open'",
   ).bind(nowSeconds(), reportId).run();
-  if (Number(result.meta?.changes) !== 1) throw new HttpError(404, "couldn't find that open report.");
+  if (!wroteRow(result)) throw new HttpError(404, "couldn't find that open report.");
   return json({ ok: true });
 }
 
