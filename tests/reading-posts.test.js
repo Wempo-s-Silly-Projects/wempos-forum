@@ -21,6 +21,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { noteNewOrReturning } from "../api/post-notices.js";
+import { flushCounts } from "../api/core/write-behind.js";
 import { ANN, BANNED, BLOCKED, BOB, NOW, forum } from "./helpers/forum.js";
 
 const DAY = 86400;
@@ -145,10 +146,11 @@ test("a hidden post is a 404, and so is a reply under one; the owner still opens
 });
 
 test("opening a post counts a view, except your own", async () => {
-  const { run, post, guest, bob } = await forum();
+  const { env, run, post, guest, bob } = await forum();
   post(1, BOB);
   assert.equal((await guest("posts/1")).body.viewCount, 1);
   assert.equal((await bob("posts/1")).body.viewCount, 1);
+  await flushCounts(env);
   assert.equal(run("SELECT view_count FROM posts WHERE id = 1")[0].view_count, 1);
 });
 

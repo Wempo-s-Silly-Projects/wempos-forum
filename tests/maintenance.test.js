@@ -166,3 +166,15 @@ test("the usage guard holds at 95%, lets go below 90%, and never guesses", async
   assert.equal(await runTursoUsageGuard({ ...onD1, ...keys }), "off");
   assert.equal(parseUsage({ anything: 1 }), null);
 });
+
+test("a calm forum's health check is written every five minutes, anything else at once", async () => {
+  const env = testEnv();
+  env.FORUM_DB.migrate();
+  const start = Date.parse("2026-12-26T12:00:00Z");
+  const checked = async (healthy, seconds) => Date.parse((await recordMaintenanceHealth(env, healthy, start + seconds * 1000)).lastCheckedAt) - start;
+  assert.deepEqual([await checked(true, 0), await checked(true, 60), await checked(true, 299), await checked(true, 300)], [0, 0, 0, 300_000]);
+  assert.equal(await checked(false, 301), 301_000);
+  assert.equal(await checked(true, 302), 302_000, "a good check after a bad one clears the streak");
+  for (const seconds of [310, 320, 330]) await checked(false, seconds);
+  assert.equal(await checked(true, 340), 340_000, "and the way back up is counted check by check");
+});

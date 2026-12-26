@@ -23,6 +23,7 @@
 // signal carries text. A missing or broken hub costs only the liveness.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { HEARTBEAT_MS, MAX_SOCKETS_PER_KEY, SOCKET_MAX_AGE_MS } from "../api/live/hub.js";
 import { pokeAfterWrite } from "../api/live/live.js";
 import { ADMIN, ANN, BANNED, BLOCKED, BOB, NOW, forum } from "./helpers/forum.js";
@@ -339,4 +340,15 @@ test("only finished requests that can change something wake the hub", async () =
   assert.equal(await pokesFor("/api/vitals"), 0);
   assert.equal(await pokesFor("/api/posts", "GET"), 0);
   assert.equal(await pokesFor("/api/posts", "POST", 403), 0);
+});
+
+test("beta has the live connection; the live site polls and needs no new Durable Object class", async () => {
+  const { unstable_readConfig: readConfig } = await import("wrangler");
+  const settings = (env) => {
+    const { durable_objects: { bindings }, migrations } = readConfig({ config: fileURLToPath(new URL("../wrangler.toml", import.meta.url)), env }, { hideWarnings: true });
+    return [bindings.map(({ name }) => name), migrations.map(({ tag }) => tag)];
+  };
+  // "" is the live site. Only a class its Worker already has can be tested before everybody gets it.
+  assert.deepEqual(settings(""), [["ANUBIS"], ["v1"]]);
+  assert.deepEqual(settings("beta"), [["ANUBIS", "LIVE_HUB"], ["v1", "v2"]]);
 });

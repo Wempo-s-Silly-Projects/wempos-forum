@@ -32,6 +32,7 @@ import { RETENTION_DAYS, utcDay } from "./core/daily-counts.js";
 import { db, rows } from "./core/db.js";
 import { json } from "./core/http.js";
 import { routesFrom } from "./core/routes.js";
+import { addCount } from "./core/write-behind.js";
 
 const BODY_MAX_BYTES = 512;
 const ROW_LIMIT = 1000;
@@ -65,18 +66,18 @@ function columnFor(name, value) {
 }
 
 // All of a report or nothing.
-async function keep(env, body) {
+function keep(env, body) {
   if (!hasExactly(body, ["metrics", "route"]) || !isPageName(body.route) || !body.metrics || typeof body.metrics !== "object") return;
   const measured = Object.entries(body.metrics);
   if (!measured.length || !measured.every(isMeasured)) return;
   const day = utcDay();
-  await db(env).batch(measured.map(([name, value]) => {
+  for (const [name, value] of measured) {
     const column = columnFor(name, value);
-    return db(env).prepare(
-      `INSERT INTO web_vitals_daily (day, route, metric, count, ${column}) VALUES (?, ?, ?, 1, 1) ` +
-        `ON CONFLICT(day, route, metric) DO UPDATE SET count = count + 1, ${column} = ${column} + 1`,
-    ).bind(day, body.route, name);
-  }));
+    addCount(`vital:${day} ${body.route} ${name} ${column}`, (database, times) => database.prepare(
+      `INSERT INTO web_vitals_daily (day, route, metric, count, ${column}) VALUES (?1, ?2, ?3, ?4, ?4) ` +
+        `ON CONFLICT(day, route, metric) DO UPDATE SET count = count + ?4, ${column} = ${column} + ?4`,
+    ).bind(day, body.route, name, times));
+  }
 }
 
 /** The upper edge of the bucket three in four visits fit under. */

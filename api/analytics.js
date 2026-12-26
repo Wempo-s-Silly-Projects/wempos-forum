@@ -35,6 +35,7 @@ import { HttpError, json } from "./core/http.js";
 import { isModuleOn } from "./core/modules.js";
 import { routesFrom } from "./core/routes.js";
 import { configuredOrigin } from "./core/site.js";
+import { addCount } from "./core/write-behind.js";
 
 const REFERRERS_PER_DAY = 200;
 const TOP_LIMIT = 20;
@@ -58,20 +59,20 @@ function referrerHost(request, url, env) {
   return ours.includes(from.hostname) ? "" : from.hostname;
 }
 
-async function saveView(env, page, referrer) {
+function addView(page, referrer) {
   const day = utcDay();
-  const view = db(env).prepare(
-    "INSERT INTO page_view_counts (day, route, views) VALUES (?, ?, 1) ON CONFLICT(day, route) DO UPDATE SET views = views + 1",
-  ).bind(day, page);
+  addCount(`page:${day} ${page}`, (database, views) => database.prepare(
+    "INSERT INTO page_view_counts (day, route, views) VALUES (?, ?, ?) ON CONFLICT(day, route) DO UPDATE SET views = views + excluded.views",
+  ).bind(day, page, views));
+  if (!referrer) return;
   // A new site is only added while the day has room, so a flood of made-up
   // referrers can't fill the table.
-  const site = db(env).prepare(
-    "INSERT INTO referrer_counts (day, referrer_host, views) SELECT ?1, ?2, 1 " +
+  addCount(`referrer:${day} ${referrer}`, (database, views) => database.prepare(
+    "INSERT INTO referrer_counts (day, referrer_host, views) SELECT ?1, ?2, ?3 " +
       "WHERE EXISTS (SELECT 1 FROM referrer_counts WHERE day = ?1 AND referrer_host = ?2) " +
       `OR (SELECT COUNT(*) FROM referrer_counts WHERE day = ?1) < ${REFERRERS_PER_DAY} ` +
-      "ON CONFLICT(day, referrer_host) DO UPDATE SET views = views + 1",
-  ).bind(day, referrer);
-  await db(env).batch(referrer ? [view, site] : [view]);
+      "ON CONFLICT(day, referrer_host) DO UPDATE SET views = views + excluded.views",
+  ).bind(day, referrer, views));
 }
 
 /** Counts one opened page, after the reply. `response` is the page as it goes out. */
@@ -82,7 +83,7 @@ export function countPageView(request, env, url, response, ctx) {
   if (name === "not-found") return;
   const count = async () => {
     try {
-      if (await isModuleOn(env, "analytics", request)) await saveView(env, name, referrerHost(request, url, env));
+      if (await isModuleOn(env, "analytics", request)) addView(name, referrerHost(request, url, env));
     } catch (error) {
       console.error("page view not counted:", error instanceof Error ? error.name : "unknown");
     }

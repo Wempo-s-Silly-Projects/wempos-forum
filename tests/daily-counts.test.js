@@ -23,6 +23,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { RETENTION_DAYS, pruneDailyCounts, utcDay } from "../api/core/daily-counts.js";
+import { flushCounts } from "../api/core/write-behind.js";
 import { percentileOf } from "../api/vitals.js";
 import worker from "../worker.js";
 import { forum } from "./helpers/forum.js";
@@ -37,6 +38,7 @@ async function countedForum(extra = {}) {
     const work = [];
     await worker.fetch(new Request("https://forum.test" + path, { method, headers: { "User-Agent": BROWSER, ...headers } }), site.env, { waitUntil: (task) => work.push(task) });
     await Promise.all(work);
+    await flushCounts(site.env);
   };
   const views = () => Object.fromEntries(site.run("SELECT route, views FROM page_view_counts").map((row) => [row.route, row.views]));
   return { ...site, open, views };
@@ -87,7 +89,7 @@ test("only staff read the numbers", async () => {
 });
 
 test("page speed: whole reports only, shown as the 75th percentile", async () => {
-  const { guest, admin, run } = await forum();
+  const { env, guest, admin, run } = await forum();
   const send = (body, extra) => guest("vitals", "POST", body, extra);
   for (const LCP of [900, 1000, 4500, 4600]) assert.equal((await send({ route: "home", metrics: { LCP, CLS: 0.02 } })).status, 204);
   for (const bad of [
@@ -95,6 +97,7 @@ test("page speed: whole reports only, shown as the 75th percentile", async () =>
     { route: "home", metrics: { LCP: "1" } }, { route: "home", metrics: {} }, { route: "home", metrics: { LCP: 1 }, userId: 1 }, [], null,
   ]) assert.equal((await send(bad)).status, 204);
   assert.equal((await send({ route: "home", metrics: { LCP: 1 } }, { "Sec-Fetch-Site": "cross-site" })).status, 204);
+  assert.equal(await flushCounts(env), 3);
   assert.equal(run("SELECT SUM(count) AS n FROM web_vitals_daily")[0].n, 8);
   const { rows } = (await admin("admin/site-health")).body;
   assert.deepEqual(rows, [

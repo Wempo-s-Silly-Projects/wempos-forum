@@ -28,7 +28,7 @@
 // With the "discourse-gamification" module on, the owner picks what each thing
 // is worth and ?period= can be month, year or all.
 import { readSession } from "./core/auth.js";
-import { viewerBlockFilterSql } from "./core/blocks.js";
+import { hasBlockPairs, viewerBlockFilterSql } from "./core/blocks.js";
 import { db, nowSeconds, rows } from "./core/db.js";
 import { EDGE_TEXT_TTL_SECONDS, edgeCachedJson } from "./core/edge-cache.js";
 import { json } from "./core/http.js";
@@ -79,8 +79,12 @@ async function readBoard(env, viewer, weights, since = 0) {
 export async function handleLeaderboardRoutes(request, env, url, path, method) {
   if (path !== "/api/leaderboard" || method !== "GET") return null;
   const viewer = (await readSession(request, env))?.user ?? null;
+  // A board reads every post and reaction, so everyone who would see the
+  // guests' board shares one copy. Only a block makes yours different.
+  const isOwn = await hasBlockPairs(env, viewer);
+  const share = (key, build) => (isOwn ? build() : edgeCachedJson(request, env, "/leaderboard/" + key, build, EDGE_TEXT_TTL_SECONDS));
   if (!(await isModuleOn(env, "discourse-gamification", request))) {
-    return json({ allTime: { leaderboard: await readBoard(env, viewer, PLAIN_WEIGHTS) } });
+    return json({ allTime: { leaderboard: await share("plain", () => readBoard(env, viewer, PLAIN_WEIGHTS)) } });
   }
   const asked = url.searchParams.get("period");
   const period = Object.hasOwn(PERIOD_SECONDS, asked ?? "") ? asked : "all";
@@ -90,8 +94,6 @@ export async function handleLeaderboardRoutes(request, env, url, path, method) {
     const leaderboard = await readBoard(env, viewer, weights, length ? nowSeconds() - length : 0);
     return { period, weights, board: { leaderboard } };
   };
-  if (viewer) return json(await build());
-  // Guests share one copy. The weights are in its key, so a change shows at once.
-  const key = `/leaderboard/${period}/${weights.thread}-${weights.reply}-${weights.reaction}`;
-  return json(await edgeCachedJson(request, env, key, build, EDGE_TEXT_TTL_SECONDS));
+  // The weights are in the key, so a change shows at once.
+  return json(await share(`${period}/${weights.thread}-${weights.reply}-${weights.reaction}`, build));
 }

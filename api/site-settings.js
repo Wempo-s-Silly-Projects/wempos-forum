@@ -28,6 +28,7 @@
 // A module's key is its id, a setting's is its registry key.
 import { requireAdmin } from "./core/auth.js";
 import { db, nowSeconds, wroteRow } from "./core/db.js";
+import { dropGuestCopies } from "./core/edge-cache.js";
 import { HttpError, fail, json, rateLimit, readJson, requireRowChanged } from "./core/http.js";
 import { settingsForVisitor } from "./core/login-required.js";
 import {
@@ -180,5 +181,6 @@ export async function handleSiteSettingsRoutes(request, env, url, path, method) 
   await page.save(env, request, user.id);
   forgetModuleStates(request);
   forgetSettingStates(request);
+  await dropGuestCopies(db(env));
   return json({ saved: true, ...(await page.read(env, request)) });
 }

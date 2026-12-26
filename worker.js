@@ -35,6 +35,7 @@ import { withCrawlerBudget } from "./api/core/crawler-budget.js";
 import { withoutFeedbackCounts } from "./api/core/feedback-counts.js";
 import { honestStatus, stampPage } from "./api/core/page-shell.js";
 import { boundDb, withRequestDb } from "./api/core/db.js";
+import { maybeFlushCounts } from "./api/core/write-behind.js";
 import { privateWhenLoginRequired, requireLoginForApi } from "./api/core/login-required.js";
 import { gateModulePath } from "./api/core/modules.js";
 import { configuredOrigin } from "./api/core/site.js";
@@ -270,6 +271,7 @@ export default {
     const response = await withCrawlerBudget(request, requestEnv, ctx, (env) => answerRequest(request, env, ctx));
     // Open tabs hear about a write over the live connection.
     pokeAfterWrite(request, response, requestEnv, ctx);
+    maybeFlushCounts(requestEnv, ctx);
     return response;
   },
 

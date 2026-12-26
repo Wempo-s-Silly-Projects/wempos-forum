@@ -35,7 +35,7 @@
 // anubis/botPolicies.yaml (keep the header and `DENY: 403`), and deploy.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -120,6 +120,8 @@ async function main() {
   mkdirSync(cache, { recursive: true });
   if (!hasGo()) {
     if (!process.argv.includes("--optional")) throw new Error("Go is needed to build Anubis (https://go.dev/dl/).");
+    // No later build may take the placeholders for the real one.
+    rmSync(stampFile, { force: true });
     // The Worker still bundles; Anubis fails to start and the forum serves
     // without the CAPTCHA (it fails open).
     writeFileSync(wasm, EMPTY_WASM);

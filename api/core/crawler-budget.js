@@ -40,7 +40,6 @@ import { SESSION_COOKIE } from "./auth.js";
 import { cookieValue } from "./cookies.js";
 import { sha256Hex } from "./crypto.js";
 import { boundDb, db } from "./db.js";
-import { markCrawlerRequest } from "./edge-cache.js";
 import { json } from "./http.js";
 import { getSetting } from "./settings.js";
 
@@ -64,7 +63,7 @@ const BROWSER = /Mozilla|Opera/;
 const ROBOT = new RegExp([
   "bot", "crawl", "spider", "slurp", "scrap", "archiver", "externalhit", "fetcher", "headless", "phantom",
   "python", "curl", "wget", "httpclient", "okhttp", "go-http", "java/", "libwww", "axios", "node-fetch",
-  "undici", "aiohttp", "perplexity", "anthropic", "openai", "bytespider", "ccbot", "autorag",
+  "undici", "aiohttp", "perplexity", "anthropic", "openai", "bytespider", "ccbot", "autorag", "ai-search",
 ].join("|"), "i");
 
 // ---- who is asking ---------------------------------------------------------
@@ -291,19 +290,22 @@ export async function withCrawlerBudget(request, env, ctx, answer) {
   const path = new URL(request.url).pathname;
   if (UNCOUNTED_PREFIXES.some((prefix) => path.startsWith(prefix))) return answer(env);
   if ((await classifyRequest(request, env, path)) !== "bot") return answer(env);
-  markCrawlerRequest(request);
   const now = Date.now();
   rollDay(now);
-  const status = shareIsSpent() ? 503 : (await hammering(request, env)) ? 429 : null;
-  if (status) {
+  const refuse = (status) => {
     count("blocked", 1);
     flushWhenDue(env, ctx, now);
     return refusal(path, now, status);
-  }
+  };
+  if (shareIsSpent()) return refuse(503);
+  if (await hammering(request, env)) return refuse(429);
+  // Others may have come in during that wait. From this check to the count
+  // nothing waits, so bots that arrive together can't all slip through.
+  if (shareIsSpent()) return refuse(503);
+  count("requests", 1);
   try {
     return await answer(countingEnv(env));
   } finally {
-    count("requests", 1);
     flushWhenDue(env, ctx, Date.now());
   }
 }

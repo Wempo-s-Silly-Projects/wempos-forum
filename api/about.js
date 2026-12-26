@@ -24,6 +24,7 @@
 // nothing hidden, unlisted or by a banned member. A staff row is only an id, a
 // name and a role, and banned staff aren't on the list.
 import { db, nowSeconds, rows } from "./core/db.js";
+import { EDGE_TEXT_TTL_SECONDS, edgeCachedJson } from "./core/edge-cache.js";
 import { json } from "./core/http.js";
 import { unlistedFilterSql } from "./core/post-flags.js";
 import { publicRole } from "./core/roles.js";
@@ -50,18 +51,24 @@ const COUNTS_SQL = `SELECT ${countPosts(TOPIC, "p.id")} AS topics, ${countPosts(
   `${countPosts(REPLY, ROOT_OF_REPLY)} AS replies, ${countPosts(`${REPLY} AND ${THIS_WEEK}`, ROOT_OF_REPLY)} AS repliesWeek, ` +
   `(SELECT COUNT(*) FROM users u WHERE u.role IN ('member', 'moderator', 'admin') AND NOT ${ACTIVE_BAN_SQL("u.id")}) AS members`;
 
+const readCounts = async (env) => {
+  const counts = await db(env).prepare(COUNTS_SQL).bind(nowSeconds() - WEEK).first();
+  return Object.fromEntries(["topics", "topicsWeek", "replies", "repliesWeek", "members"].map((key) => [key, Number(counts[key])]));
+};
+
 async function readAbout(request, env) {
-  const [name, description, staff, counts] = await Promise.all([
+  const [name, description, staff, stats] = await Promise.all([
     siteName(env),
     getSetting(env, "site_description", request),
     rows(db(env).prepare(STAFF_SQL)),
-    db(env).prepare(COUNTS_SQL).bind(nowSeconds() - WEEK).first(),
+    // The same numbers for everyone, so everyone shares one copy.
+    edgeCachedJson(request, env, "/about/stats", () => readCounts(env), EDGE_TEXT_TTL_SECONDS),
   ]);
   return json({
     name,
     description,
     staff: staff.map((row) => ({ id: Number(row.id), username: row.username, role: publicRole(row.role) })),
-    stats: Object.fromEntries(["topics", "topicsWeek", "replies", "repliesWeek", "members"].map((key) => [key, Number(counts[key])])),
+    stats,
   });
 }
 
