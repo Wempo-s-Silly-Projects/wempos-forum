@@ -25,7 +25,7 @@
 // and migrations/0003_attachments.sql for the pre-chunk history) — D1 caps a
 // single BLOB/row at 2,000,000 bytes, so any attachment above that size is
 // split across rows. R2 is not enabled on this account.
-import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
+import { forumDb, intList, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertNotBanned, readSession, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, isMultipartRequest, json, readLimitedBody, readJson } from "./core/http.ts";
@@ -586,14 +586,15 @@ export async function attachmentRowsForView(
   const byPost = new Map();
   if (!Array.isArray(postIds) || postIds.length === 0) return byPost;
   const ids = [...new Set(postIds.map(Number))];
-  const placeholders = ids.map(() => "?").join(", ");
+  // Not bound: a full reply page plus its parent is 101 ids, and D1 takes at
+  // most 100 bound parameters per query.
   const result = await db.prepare(
     "SELECT id, post_id, status, created_by, version, mime, " +
       // Migration 0080: header width/height by content hash (null when the
       // intake predates it or the header carried none).
       "(SELECT d.width FROM image_dimensions d WHERE d.hash = attachments.hash) AS width, " +
       "(SELECT d.height FROM image_dimensions d WHERE d.hash = attachments.hash) AS height " +
-      "FROM attachments WHERE post_id IN (" + placeholders + ") " +
+      "FROM attachments WHERE post_id IN (" + intList(ids) + ") " +
       "AND (status <> 'approved' OR NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = attachments.hash)) " +
       // Byte-existence filter (2026-11-19 full-DB read found legacy debris: a
       // metadata row committed before intake was fully batched can carry zero
@@ -616,7 +617,7 @@ export async function attachmentRowsForView(
       // UUID breaks ties — stable even as row ordering never matters to
       // correctness but must not shuffle between reads).
       "ORDER BY created_at ASC, id ASC",
-  ).bind(...ids).all();
+  ).all();
   const isStaff = Boolean(viewer &&
     (viewer.role === "owner" || viewer.role === "admin"));
   const viewerId = viewer ? Number(viewer.id) : NaN;

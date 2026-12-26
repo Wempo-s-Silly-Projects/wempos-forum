@@ -220,10 +220,10 @@ binding = "ACCOUNTS_WORKER"
 service = "accounts"
 
 # Wempo Chat, for moderating it from the admin panel (api/wempo-chat-mod.ts).
-# Its Worker keeps the name wempos-chat-beta although chat is live.
+# The plain-JS rebuild (repo wempo-chat) took over this door on 2026-12-26.
 [[services]]
 binding = "CHAT"
-service = "wempos-chat-beta"
+service = "wempo-chat"
 
 # ---------------------------------------------------------------------------
 # BETA (beta.wempos-forum.com, built from development by Workers Builds with
@@ -285,7 +285,7 @@ run_worker_first = ["/*", "!/js/*", "!/locales/*", "!/icons/*", "!/styles.css", 
 # CHAT_LINK_TOKEN holds the same value, so beta admins can moderate it too).
 [[env.beta.services]]
 binding = "CHAT"
-service = "wempos-chat-beta"
+service = "wempo-chat"
 
 [[env.beta.durable_objects.bindings]]
 name = "ANUBIS"
