@@ -63,6 +63,7 @@ export async function handleMaintenanceRoutes(request, env, url, path, method) {
 
 const ALWAYS_OPEN = new Set([
   "/api/admin/maintenance", "/api/admin/client-errors", "/api/client-errors", "/api/vitals", "/api/version",
+  "/api/version/schema",
   // Wempo Accounts' "sign out everywhere" and password reset end sessions and
   // never start one.
   "/api/relay/session-revoke-all", "/api/relay/password-set",

@@ -24,6 +24,13 @@ import worker from "../worker.js";
 import { cspSources } from "./helpers/csp.js";
 import { testEnv } from "./helpers/d1.js";
 
+test("GET /api/version/schema names the migrations this database has had", async () => {
+  const env = testEnv();
+  env.FORUM_DB.exec("CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY, name TEXT); INSERT INTO d1_migrations (name) VALUES ('0002_b.sql'), ('0001_a.sql')");
+  const response = await worker.fetch(new Request("https://forum.test/api/version/schema"), env, {});
+  assert.deepEqual(await response.json(), { migrations: ["0001_a.sql", "0002_b.sql"] });
+});
+
 test("GET /api/version answers the build stamp", async () => {
   const env = testEnv({ VERSION: "5.2XTENDED", COMMIT_SHA: "abc1234" });
   const response = await worker.fetch(new Request("https://forum.test/api/version"), env, {});

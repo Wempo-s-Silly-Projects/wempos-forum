@@ -22,7 +22,7 @@
 // daily run at 03:17 UTC. Each job fails on its own, so one broken job never
 // stops the rest. Jobs come back here as their features land.
 import { sendDueReminders } from "./bookmark-reminders.js";
-import { recordMaintenanceHealth } from "./core/auto-maintenance.js";
+import { healthCheckedLately, recordMaintenanceHealth } from "./core/auto-maintenance.js";
 import { db } from "./core/db.js";
 import { sealLegacyTotpSecrets } from "./core/totp-secret-box.js";
 import { runTursoUsageGuard } from "./core/turso-usage.js";
@@ -57,14 +57,22 @@ export async function forumWorks(env, answerApi) {
 // Only a cron that says it's the minute tick skips the daily jobs: a run by
 // hand has no cron name and does everything.
 const daily = ({ cron }) => cron !== EVERY_MINUTE;
-// Both crons fire at 03:17, and that minute must count as one check, not two.
 const everyMinute = ({ cron }) => cron !== DAILY;
 const everyQuarterHour = ({ cron, now }) => cron === EVERY_MINUTE && now.getUTCMinutes() % USAGE_GUARD_MINUTES === 0;
+
+const always = () => true;
+
+// Both crons fire at 03:17, and that minute must count as one check, not two.
+// A copy of the forum with only the daily cron still gets its check.
+async function checkHealth(env, answerApi, cron) {
+  if (cron === DAILY && await healthCheckedLately(env)) return;
+  await recordMaintenanceHealth(env, await forumWorks(env, answerApi));
+}
 
 const JOBS = Object.freeze([
   { name: "recovery email clean-up", when: daily, run: pruneEmailTokens },
   { name: "sealing old 2FA secrets", when: daily, run: sealLegacyTotpSecrets },
-  { name: "health check", when: everyMinute, run: async (env, answerApi) => recordMaintenanceHealth(env, await forumWorks(env, answerApi)) },
+  { name: "health check", when: always, run: checkHealth },
   { name: "post timers", when: everyMinute, run: (env) => runDueTimers(env) },
   { name: "bookmark reminders", when: everyMinute, run: (env) => sendDueReminders(env) },
   { name: "turso usage guard", when: everyQuarterHour, run: (env) => runTursoUsageGuard(env) },
@@ -74,7 +82,7 @@ const JOBS = Object.freeze([
 export async function runScheduledJobs(cron, env, answerApi, now = new Date()) {
   for (const job of JOBS.filter(({ when }) => when({ cron, now }))) {
     try {
-      await job.run(env, answerApi);
+      await job.run(env, answerApi, cron);
     } catch (error) {
       console.error(`scheduled job "${job.name}" failed:`, error instanceof Error ? error.name + ": " + error.message : "unknown");
     }

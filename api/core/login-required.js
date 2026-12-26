@@ -40,7 +40,7 @@ export const LOGIN_REQUIRED_SETTING = "login_required";
 // the chat link, AutoMod's key), the terms a new member agrees to, and
 // TAKE IT DOWN requests, which the law says anyone can send.
 const GUEST_API_PATHS = new Set([
-  "/api/session", "/api/setup", "/api/setup/status", "/api/version", "/api/branding", "/api/vitals",
+  "/api/session", "/api/setup", "/api/setup/status", "/api/version", "/api/version/schema", "/api/branding", "/api/vitals",
   "/api/client-errors", "/api/take-it-down",
 ]);
 const GUEST_API_PREFIXES = ["/api/auth/", "/api/relay/", "/api/chat-link/", "/api/automod/", "/api/key/", "/api/legal/"];

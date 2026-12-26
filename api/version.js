@@ -18,13 +18,26 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// GET /api/version: the build's version name and commit, for the client's
-// stale-build banner and for status checks.
+// What's running here.
+//
+//   GET /api/version          { version, commit }   for the client's stale-build banner and status checks
+//   GET /api/version/schema   { migrations }        the names of the migrations this database has had
+//
+// The names are the public file names in migrations/, so a release check can
+// spot a missing one from outside.
+import { db, rows } from "./core/db.js";
+import { json, rateLimit } from "./core/http.js";
 
-import { json } from "./core/http.js";
+async function readSchema(request, env) {
+  await rateLimit(request, env, "read");
+  const applied = await rows(db(env).prepare("SELECT name FROM d1_migrations ORDER BY name"));
+  return json({ migrations: applied.map(({ name }) => String(name)) });
+}
 
 export function handleVersionRoutes(request, env, url, path, method) {
-  if (path !== "/api/version" || method !== "GET") return null;
+  if (method !== "GET") return null;
+  if (path === "/api/version/schema") return readSchema(request, env);
+  if (path !== "/api/version") return null;
   return json({
     version: typeof env.VERSION === "string" ? env.VERSION : "",
     commit: typeof env.COMMIT_SHA === "string" ? env.COMMIT_SHA : "",

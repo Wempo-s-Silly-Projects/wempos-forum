@@ -26,6 +26,7 @@ import { boundDb, wroteRow } from "./db.js";
 
 const CHECKS_TO_FLIP = 3;
 const CACHE_MS = 5000;
+const CHECKED_LATELY_MS = 10 * 60_000;
 
 const EMPTY_STATE = Object.freeze({
   active: false, quotaHold: false, failureStreak: 0, successStreak: 0, lastCheckedAt: null, lastTransitionAt: null,
@@ -87,6 +88,14 @@ const RECORD_CHECK = `
     failure_streak = CASE WHEN old.active = 0 AND excluded.failure_streak = 1 AND NOT ${FLIPS} THEN old.failure_streak + 1 ELSE 0 END,
     success_streak = CASE WHEN old.active = 1 AND excluded.success_streak = 1 AND NOT ${FLIPS} THEN old.success_streak + 1 ELSE 0 END,
     last_checked_at = excluded.last_checked_at`;
+
+/** Has some check run in the last few minutes? */
+export async function healthCheckedLately(env, now = Date.now()) {
+  const database = boundDb(env);
+  if (!database) return false;
+  const { lastCheckedAt } = await readState(database);
+  return lastCheckedAt !== null && now - Date.parse(lastCheckedAt) < CHECKED_LATELY_MS;
+}
 
 /** Records one health check and returns the new state. */
 export async function recordMaintenanceHealth(env, healthy, now = Date.now()) {

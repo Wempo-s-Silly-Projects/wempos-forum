@@ -125,7 +125,10 @@ test("the minute tick checks health; the daily run cleans up and counts no secon
   await runScheduledJobs("* * * * *", env, answer);
   assert.deepEqual(look(), { links: 1, failures: 1 });
   await runScheduledJobs("17 3 * * *", env, answer);
-  assert.deepEqual(look(), { links: 0, failures: 1 });
+  assert.deepEqual(look(), { links: 0, failures: 1 }, "the minute cron just checked");
+  run("UPDATE automatic_maintenance_state SET last_checked_at = '2026-01-01T00:00:00.000Z'");
+  await runScheduledJobs("17 3 * * *", env, answer);
+  assert.equal(look().failures, 2, "a copy with only the daily cron is still checked");
 });
 
 test("a broken job doesn't stop the ones after it", async () => {
