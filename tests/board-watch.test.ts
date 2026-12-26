@@ -26,11 +26,17 @@
 // ride the export.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { makeEnv } from "./helpers/d1.ts";
 import type { TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedUser } from "./helpers/seed.ts";
 import type { ForgedSession } from "./helpers/seed.ts";
-import { BOARD_WATCH_MODULE, boardWatchLabel, parseBoard, parseLevel } from "../api/board-watch.ts";
+import { BOARD_WATCH_MODULE, boardWatchLabel, boardWatchNewPostStatements, parseBoard, parseLevel } from "../api/board-watch.ts";
+import { followerFanOutStatements } from "../api/follows.ts";
+import { forumDb } from "../api/core/forum-db.ts";
+import { startLocalD1 } from "../scripts/cost/workerd-d1.ts";
 import { buildExport } from "../api/export.ts";
 import { boardFromLabel, levelFor } from "#client/board-watch.js";
 import { notificationItemView } from "#client/notifications.js";
@@ -156,4 +162,55 @@ test("levels ride the export; client helpers read labels and levels", async () =
   assert.equal(levelFor(null, "help"), "normal");
   const view = notificationItemView({ id: 1, targetPostId: 5, replyId: 5, read: false, label: "boardwatch:help", postPreview: "" } as unknown as Parameters<typeof notificationItemView>[0]);
   assert.ok(!String(view.label).includes("boardwatch:"));
+});
+
+// Every bell row used to look up its member's newest 50 again, so one post
+// with 500 followers read millions of rows. Counted by D1 itself, because
+// the test fake has no row meter.
+test("a new post trims full bells to 50 without rereading them for every row", async () => {
+  const MEMBERS = 40;
+  const FULL = 50;
+  const { env, ann, bob } = await setup();
+  const old = await newPost(env, bob, "general");
+  const post = await newPost(env, ann, "general");
+  const db = env.__sqlite;
+  const bell = db.prepare("INSERT INTO notifications (user_id, target_post_id, reply_id, created_at) VALUES (?, ?, ?, 1)");
+  const follow = db.prepare("INSERT INTO user_follows (follower_id, followee_id, created_at) VALUES (?, ?, 1)");
+  const watch = db.prepare("INSERT INTO board_watches (user_id, board, level, updated_at) VALUES (?, 'general', 'first', 1)");
+  const fill = (id: number, rows: number) => { for (let i = 0; i < rows; i += 1) bell.run(id, old, old); };
+  for (let i = 0; i < MEMBERS; i += 1) {
+    const { id } = await person(env);
+    fill(id, FULL);
+    if (i % 2 === 0) follow.run(id, ann.id);
+    else watch.run(id);
+  }
+  // Over the cap, under the cap, and someone who hears nothing.
+  const [over, under, bystander] = [await person(env), await person(env), await person(env)];
+  fill(over.id, FULL + 7); follow.run(over.id, ann.id);
+  fill(under.id, 3); watch.run(under.id);
+  fill(bystander.id, FULL + 7);
+  const dir = mkdtempSync(join(tmpdir(), "bells-"));
+  db.exec("VACUUM INTO '" + join(dir, "forum.sqlite") + "'");
+  const local = await startLocalD1(resolve(import.meta.dirname, ".."), join(dir, "forum.sqlite"), join(dir, "d1"));
+  try {
+    const d1 = forumDb({ ...env, FORUM_DB: local.db });
+    const about = { authorId: ann.id, postId: post, now: now() };
+    let rowsRead = 0;
+    for (const statement of [
+      ...followerFanOutStatements(d1, { ...about, username: ann.name }),
+      ...boardWatchNewPostStatements(d1, { ...about, board: "general" }),
+    ]) rowsRead += Number((await statement.run()).meta.rows_read);
+    const bells = async (id: number) => (await local.db.prepare("SELECT reply_id FROM notifications WHERE user_id = ? ORDER BY id DESC").bind(id)
+      .all<{ reply_id: number }>()).results.map((row) => row.reply_id);
+    assert.deepEqual(await bells(over.id), [post, ...Array<number>(FULL - 1).fill(old)], "newest 50 stay, the new ping first");
+    assert.deepEqual(await bells(under.id), [post, old, old, old]);
+    assert.equal((await bells(bystander.id)).length, FULL + 7, "nobody else's bell is touched");
+    const { results } = await local.db.prepare("SELECT MAX(n) AS most FROM (SELECT COUNT(*) AS n FROM notifications WHERE user_id <> ? GROUP BY user_id)")
+      .bind(bystander.id).all<{ most: number }>();
+    assert.equal(results[0]?.most, FULL);
+    assert.ok(rowsRead < MEMBERS * FULL * 5, "read " + rowsRead + " rows");
+  } finally {
+    await local.dispose();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
