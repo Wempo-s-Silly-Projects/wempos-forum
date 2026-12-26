@@ -52,6 +52,7 @@ import { mailConfigured, sendMail } from "./core/mailer.ts";
 import { codeAnswer, verifyCodeAnswer } from "./twofa.ts";
 import { siteName } from "./branding.ts";
 import { executionContextFor } from "./search-index.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 export const VERIFY_TTL_SECONDS = 24 * 60 * 60;
 export const RESET_TTL_SECONDS = 30 * 60;
@@ -428,7 +429,7 @@ async function handleResetRoute(request: Request, env: Env) {
     db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM email_tokens WHERE user_id = ? AND purpose = 'reset'").bind(userId),
   ]);
-  if (Number(results[0]?.meta?.changes) !== 1) throw new HttpError(400, LINK_INVALID);
+  if (!wroteRow(results[0])) throw new HttpError(400, LINK_INVALID);
   const row = await db.prepare(
     "SELECT u.username, e.email FROM users u JOIN account_emails e ON e.user_id = u.id WHERE u.id = ? LIMIT 1",
   ).bind(userId).first();

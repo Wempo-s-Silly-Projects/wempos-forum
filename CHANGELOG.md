@@ -39,6 +39,10 @@ what's new in 5.1XTENDED! :3
 
 ### Fixed
 
+- **no more fake "your post didn't go up" errors.** posting with a picture,
+  editing, deleting, deleting your account and a bunch of staff tools could
+  say they failed when they had actually worked. they worked all along, the
+  forum just read the database's answer wrong. now it reads it right.
 - a weird bit of custom profile CSS can't get the server stuck anymore.
 - your profile status isn't squished to two letters a line anymore.
 - on phones, the open section on the admin desk is readable again

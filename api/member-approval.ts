@@ -31,6 +31,7 @@
 //     past approval) and GHSA-x7jh-mx5q-6f9q (SSO invites skipped approval;
 //     staff invites were auto-approved): the hold sits in createSession, which
 //     every sign-in path goes through, and invite codes don't skip it.
+import { wroteRow } from "./core/write-result.ts";
 import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireStaff } from "./core/auth.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
@@ -103,7 +104,7 @@ async function decide(request: Request, env: Env, userId: number, decision: Appr
     ).bind(userId, userId));
   }
   const [changed] = await forumDb(env).batch(statements);
-  if (Number(changed?.meta?.changes) !== 1) throw new HttpError(404, ERROR_CODES.not_found);
+  if (!wroteRow(changed)) throw new HttpError(404, ERROR_CODES.not_found);
   return json({ ok: true, id: userId, status });
 }
 

@@ -28,6 +28,7 @@
 // normal password change). It never touches posts, profile or anything else.
 // Upgrading is open before AND after the deadline: missing Feb 1 only means
 // v2-only features stay off until the member upgrades.
+import { wroteRow } from "./core/write-result.ts";
 import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireSignedInRead, requireUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -100,7 +101,7 @@ export async function handleAccountsV2Routes(
     ]);
     // Nothing written: either the other upgrade won (settle quietly, same
     // as the already-upgraded answer above) or a ban landed (the shared 403).
-    if (Number(results[0]?.meta?.changes) !== 1 &&
+    if (!wroteRow(results[0]) &&
       (await readAccountVersion(env, session.user.id)) === ACCOUNT_VERSION_V2) {
       return json(accountsV2Status(ACCOUNT_VERSION_V2, now));
     }
