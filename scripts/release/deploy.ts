@@ -52,9 +52,10 @@ import type { CheckResult, Gate, Smoke, SmokeTarget, TrainEvent, TrainReport } f
 // Workers Builds stops a build after 20 minutes, so all of this together has
 // to stay well below that.
 const SECOND = 1000;
-// The clock starts when this program does; installing and building Anubis come
-// before it. Cut off after that, nobody would be left to roll back.
-const BUDGET_MS = 15 * 60 * SECOND;
+// The clock starts when this program does. A whole build, install and all, took
+// 1 to 3 minutes in December 2026, so that fits in front of it. Cut off by
+// Cloudflare, nobody would be left to roll back.
+const BUDGET_MS = 14 * 60 * SECOND;
 const BETA_WATCH_MS = 60 * SECOND;
 const TIMES = { stepWatchMs: 90 * SECOND, watchMs: 180 * SECOND, pollMs: 15 * SECOND, settleMs: 90 * SECOND };
 // Percentage steps need a Transform Rule on the zone that sets
@@ -228,7 +229,7 @@ async function releaseDirect(site: Site, root: string, cloudflare: CloudflareOpt
   const target = { app, origin, headers: {}, commit, migrations };
   print(`direct release: ${why}`);
   const platform = cloudflarePlatform(cloudflare);
-  const [live] = await platform.live();
+  const live = (await platform.live()).find(({ percentage }) => percentage > 0);
   const liveCommit = live ? (await platform.version(live.versionId)).vars["COMMIT_SHA"] ?? "" : "";
   // Its pages carry its own stamp, not the one of this build.
   if (!(await platform.blockedBy()) && !(await liveIsBroken(smoke, { ...target, commit: liveCommit, depth: "light" }))) {
@@ -281,15 +282,24 @@ export function parseRequest(args: readonly string[]): Request {
   };
 }
 
+// The CAPTCHA is part of the bundle. Built from here and not in package.json:
+// `a && b` leaves a shell in between, and a cancelled build would then end
+// that shell and not wait until the old version is back.
+function buildAnubis(root: string): void {
+  execFileSync(process.execPath, [join(root, "scripts", "build-anubis.ts")], { cwd: root, stdio: "inherit" });
+}
+
 async function main(args: readonly string[]): Promise<number> {
   const { env, doctor: examine, byHand, accounts, root } = parseRequest(args);
   if (!isOurs(await readIdentity(root, env))) {
+    if (!accounts) buildAnubis(root);
     return plainDeploy(root, git(root, "rev-parse", "--short", "HEAD"), env) ? EXIT.shipped : EXIT.stopped;
   }
   if (env !== undefined && env !== "beta") throw new Error("--env knows only beta; leave it out for production");
   const site = SITES[accounts ? "accounts" : env === "beta" ? "beta" : "production"];
   if (examine) return printChecks(await doctor(cloudflareOptions(site, root))) ? 0 : 1;
   requireIntent(process.env, site.beta, byHand, site.branch);
+  if (!accounts) buildAnubis(root);
   const why = directReason(git(root, "log", "-1", "--format=%B"));
   if (why) return await releaseDirect(site, root, cloudflareOptions(site, root), why);
   const report = await release(site, root, cloudflareOptions(site, root));

@@ -22,7 +22,7 @@
   "scripts": {
     "setup:local": "node scripts/setup-local.ts",
     "dev": "node scripts/build-anubis.ts --optional && wrangler dev --local --infer-origin-from-routes=false",
-    "deploy": "node scripts/build-anubis.ts && node scripts/release/deploy.ts",
+    "deploy": "node scripts/release/deploy.ts",
     "release:prepare": "node scripts/release/prepare.ts",
     "release:gate": "node scripts/release/gate.ts",
     "release:migrations": "node scripts/release/migration-rules.ts",

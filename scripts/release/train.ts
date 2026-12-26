@@ -81,6 +81,8 @@ const RESTORE_WAIT_MS = 5_000;
 const SPARE_MS = 60_000;
 // Unreadable looks at the live split in a row before that counts as broken.
 const MAX_BLIND_LOOKS = 2;
+// Hiccups one release may have.
+const MAX_FORGIVEN = 2;
 // An error rate counts as bad from this many errors, above this share, and
 // above this many times what the old version had just before.
 const MIN_ERRORS = 5;
@@ -114,6 +116,8 @@ interface Run {
   candidate: string | null;
   peak: number;
   touched: boolean;
+  // Looks that failed once and were fine right after.
+  forgiven: number;
   // The split this release last asked for.
   expected: readonly Share[];
 }
@@ -293,6 +297,9 @@ async function smokeTwice(run: Run, versionId: string | null, depth: SmokeTarget
     requireAll(run, stage, first);
     return first.length;
   }
+  // A site that keeps failing every other look isn't having a hiccup.
+  if (run.forgiven >= MAX_FORGIVEN) requireAll(run, stage, first);
+  run.forgiven += 1;
   const second = await test(run, versionId, depth);
   requireAll(run, stage, second);
   warnOnce(run, stage, `failed once, fine right after: ${failed.map(({ name, detail }) => `${name} (${detail})`).join(", ")}`);
@@ -476,7 +483,7 @@ async function finish(run: Run): Promise<boolean> {
 
 export async function runTrain(options: TrainOptions, deps: TrainDeps): Promise<TrainReport> {
   const run: Run = {
-    options, deps, events: [], warnings: [], known: new Set(), stable: "", candidate: null, peak: 0, touched: false,
+    options, deps, events: [], warnings: [], known: new Set(), stable: "", candidate: null, peak: 0, touched: false, forgiven: 0,
     expected: [],
   };
   let end: { outcome: Outcome; reason: string; triggersBehind?: boolean };

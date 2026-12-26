@@ -23,8 +23,10 @@ sure that what he approved arrives whole, or not at all.
 6. **100%, then watch.** The same test again on the real address, and again for
    three minutes. If it fails, the old version goes back by itself.
 
-If the build runs out of time or is cancelled on the way, the train puts the
-old version back first. It doesn't start step 6 without time left to finish it.
+The train doesn't start step 6 without time left to finish it, and puts the old
+version back when time runs out anyway. Don't count on that when you cancel a
+build in the Cloudflare dashboard: it does the same if it hears about it, but
+nobody has tested whether Cloudflare tells it. Look at the live version after.
 
 It ends one of these ways:
 

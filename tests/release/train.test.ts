@@ -355,6 +355,16 @@ test("a live site that is broken already is named, and still nothing is skipped"
   assert.match(report.warnings.join(), /live now fails too: thread view.*Release-Direct/);
 });
 
+test("a build that fails every other look goes back", async () => {
+  const world = new World();
+  let looks = 0;
+  const report = await ship(world, { smoke: async () => (world.shareOf("new-1") === 100 ? [(looks += 1) % 2 ? ok : bad] : [ok]) }, { steps: [], watchMs: 180_000 });
+  assert.equal(report.outcome, "rolled-back");
+  let hiccups = 2;
+  const healthy = await ship(new World(), { smoke: async ({ depth }) => (depth === "light" && hiccups-- > 0 ? [bad] : [ok]) }, { steps: [] });
+  assert.equal(healthy.outcome, "shipped", healthy.reason);
+});
+
 test("the live site is held to its own stamp, not the new one", async () => {
   const seen: string[] = [];
   const report = await ship(new World(), {
