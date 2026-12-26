@@ -296,6 +296,8 @@ test("with every extra switched on: the pages, reactions, the answer and staff's
   assert.match(await page.locator("#main-content").textContent(), /tomorrow/);
 
   for (const id of EXTRAS) await owner.expectStatus(200, "PUT", "/api/admin/modules", { id, enabled: false });
+  // The other specs sign in as the owner too, without a second step.
+  await owner.expectStatus(200, "POST", "/api/me/totp/disable", { code: await totpAt(secret, Math.floor(Date.now() / 1000)) });
   await owner.close();
   assert.deepEqual(troubles, []);
 });
