@@ -28,8 +28,24 @@ export const RATE_LIMIT_BINDINGS = Object.freeze({
   "guest-session": "GUEST_SESSION_RATE_LIMITER",
   register: "REGISTER_RATE_LIMITER",
   login: "LOGIN_RATE_LIMITER",
+  appeal: "LOGIN_RATE_LIMITER",
+  totp: "TOTP_RATE_LIMITER",
   setup: "SETUP_RATE_LIMITER",
+  "post-write": "POST_WRITE_RATE_LIMITER",
+  "password-change": "PASSWORD_CHANGE_RATE_LIMITER",
+  report: "REPORT_RATE_LIMITER",
+  "avatar-upload": "AVATAR_UPLOAD_RATE_LIMITER",
+  "image-upload": "IMAGE_UPLOAD_RATE_LIMITER",
+  reaction: "REACTION_RATE_LIMITER",
+  vitals: "READ_RATE_LIMITER",
+  "link-preview": "WRITE_RATE_LIMITER",
+  "full-search": "READ_RATE_LIMITER",
+  wemposclaude: "WRITE_RATE_LIMITER",
+  wempogpt: "WRITE_RATE_LIMITER",
 });
+
+// An account younger than this (strictly) wears the new-member chip.
+export const NEW_MEMBER_WINDOW_SECONDS = 7 * 24 * 60 * 60;
 
 // Browser libraries come from jsDelivr, pinned with SRI
 // (public/js/vendor-cdn.js). Only its /npm/ path is admitted.
