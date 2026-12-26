@@ -248,7 +248,7 @@ export async function runShard({ buildDir, templatesDir, cases, out, baseline = 
       record.status = response.status;
       record.headers = headersOf(response);
       record.body = await readBody(response);
-      const nextPath = testCase.world === "busy" ? nextPagePath(testCase.path, record.body) : null;
+      const nextPath = testCase.world.startsWith("busy") ? nextPagePath(testCase.path, record.body) : null;
       if (nextPath) {
         const next = await worker.fetch(buildRequest({ ...testCase, path: nextPath }), env, ctx);
         record.next = { path: nextPath, status: next.status, body: await readBody(next) };
@@ -290,6 +290,30 @@ export async function runShard({ buildDir, templatesDir, cases, out, baseline = 
   rmSync(scratch, { recursive: true, force: true });
 }
 
+// Hunting stops at the first difference, so play the routes the changed files
+// serve first, then the rest in shuffled blocks (a block keeps its world, so
+// databases aren't reopened for every case). The verdict is the same in any
+// order; only the time to reach it changes.
+const SHUFFLE_BLOCK = 64;
+
+export function mostLikelyFirst(cases, touched, inventoryFile) {
+  const served = JSON.parse(readFileSync(inventoryFile, "utf8")).filter((p) => p.files.some((file) => touched.includes(file)));
+  const strings = new Set(served.filter((p) => p.kind === "string").map((p) => p.path));
+  const regexes = served.filter((p) => p.kind === "regex").map((p) => new RegExp(p.source, p.flags));
+  const first = [];
+  const blocks = [];
+  let rest = 0;
+  for (const testCase of cases) {
+    const path = testCase.path.split("?")[0];
+    if (strings.has(path) || regexes.some((re) => re.test(path))) { first.push(testCase); continue; }
+    if (rest % SHUFFLE_BLOCK === 0) blocks.push([]);
+    blocks[blocks.length - 1].push(testCase);
+    rest += 1;
+  }
+  const shuffled = blocks.map((block) => [caseSeed(block[0].id), block]).sort((x, y) => x[0] - y[0]);
+  return [...first, ...shuffled.flatMap(([, block]) => block)];
+}
+
 // Child entry: node lib/runner.js <job.json>
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const job = JSON.parse(readFileSync(process.argv[2], "utf8"));
@@ -304,6 +328,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
   }
   if (job.reverse) cases.reverse();
+  if (job.touched) cases.splice(0, cases.length, ...mostLikelyFirst(cases, job.touched, job.inventory));
   await runShard({ buildDir: job.buildDir, templatesDir: job.templatesDir, cases, out: job.out, baseline });
   if (job.reverse) writeLines(job.out, [...readLines(job.out)].reverse());
   process.exit(existsSync(job.out + ".first-diff.json") ? 3 : 0);

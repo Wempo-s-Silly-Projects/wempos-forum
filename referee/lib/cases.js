@@ -37,7 +37,7 @@ const HARVEST_VIEWERS = ["guest", "member", "member-2", "blocked", "banned", "ki
 const WORLD_VIEWERS = ["guest", "member", "admin", "owner"];
 // Asked every read, and one real request per write route: enough to show who
 // is let in on the edge of a ban, a silence, a session or a staff rule.
-const EDGE_VIEWERS = ["admin-without-2fa", "ban-just-ended", "silence-just-ended", "session-just-ended", "approval-rejected", "silenced", "pending-approval", "2fa"];
+const EDGE_VIEWERS = ["admin-without-2fa", "ban-just-ended", "silence-just-ended", "session-just-ended", "approval-rejected", "silenced", "pending-approval", "2fa", "new-member", "member-one-week"];
 const ROLE_TO_VIEWER = { member: "member", moderator: "admin", admin: "owner", "guest-session": "guest-session" };
 
 function shortHash(text) {
@@ -69,6 +69,29 @@ function harvestShapes(harvest) {
     if (specimen.file) shape.files.add(specimen.file);
   }
   return [...shapes.values()];
+}
+
+const ODD_VALUES = ["", "-1", "0", "2", "1.5", "999999999", "abc", " 1 "];
+const RECENT_POSTS = ["16", "19", "20", "22"];
+const EVERY_POST = Array.from({ length: 22 }, (_, i) => i + 1).join(",");
+const TWIST_SOURCES = new Set(["harvest", "scripted", "features"]);
+const TWIST_VIEWERS = new Set(["member", "owner", "guest-session", "relay"]);
+
+// Every text in a JSON body with spaces around it, or null if there is none.
+export function withSpaces(body) {
+  let changed = false;
+  const pad = (value) => {
+    if (typeof value === "string") { changed = true; return `  ${value} `; }
+    if (Array.isArray(value)) return value.map(pad);
+    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, pad(inner)]));
+    return value;
+  };
+  try {
+    const out = JSON.stringify(pad(JSON.parse(body)));
+    return changed ? out : null;
+  } catch {
+    return null;
+  }
 }
 
 export function buildCatalogue(baselineDir, harvestFile, { full = true } = {}) {
@@ -121,17 +144,48 @@ export function buildCatalogue(baselineDir, harvestFile, { full = true } = {}) {
     seenRoutes.add(route);
     for (const viewer of EDGE_VIEWERS) add({ source: "edge", world: "default", viewer, method: shape.method, path: shape.path, host: shape.host, headers: shape.headers, body: shape.body });
   }
+  // The same write twice in a row, and its text wrapped in spaces.
+  for (const testCase of [...cases]) {
+    if (testCase.method === "GET" || !testCase.body || testCase.upload || !TWIST_SOURCES.has(testCase.source) || !TWIST_VIEWERS.has(testCase.viewer)) continue;
+    if (!/^(default|modules-on|connected)$/.test(testCase.world)) continue;
+    const before = testCase.before ?? [];
+    const rest = { ...testCase };
+    delete rest.id;
+    const again = { viewer: testCase.viewer, method: testCase.method, path: testCase.path, body: testCase.body };
+    add({ ...rest, source: "twice", before: [...before, again] });
+    const spaced = withSpaces(testCase.body);
+    if (spaced) add({ ...rest, source: "spaced", before, body: spaced });
+  }
+  // Every query parameter once with each odd value, and id lists that reach
+  // the newest posts (some rules only hold for a post's first minutes).
+  const twistedParams = new Set();
+  for (const shape of shapes) {
+    if (shape.method !== "GET" || !shape.path.includes("?")) continue;
+    const url = new URL(shape.path, "https://referee.invalid");
+    for (const name of new Set(url.searchParams.keys())) {
+      const key = `${url.pathname.replace(/\d+/g, ":n")} ${name}`;
+      if (twistedParams.has(key)) continue;
+      twistedParams.add(key);
+      for (const value of [...ODD_VALUES, ...(name === "posts" ? [EVERY_POST] : name === "post" ? RECENT_POSTS : [])]) {
+        const twisted = new URL(url);
+        twisted.searchParams.set(name, value);
+        for (const world of ["modules-on", "settings-flipped"]) {
+          for (const viewer of ["member", "member-2", "owner"]) add({ source: "odd-query", world, viewer, method: "GET", path: twisted.pathname + twisted.search, host: shape.host });
+        }
+      }
+    }
+  }
   // Every real read again where every list is longer than a page.
   for (const shape of shapes) {
     if (shape.method !== "GET" || Object.keys(shape.headers).length) continue;
-    for (const viewer of WORLD_VIEWERS) add({ source: "harvest", world: "busy", viewer, method: "GET", path: shape.path, host: shape.host });
+    for (const world of ["busy", "busy-modules"]) for (const viewer of WORLD_VIEWERS) add({ source: "harvest", world, viewer, method: "GET", path: shape.path, host: shape.host });
   }
   // 3. The other worlds: reads of every route as the four main viewers;
   //    in the rate-limited world every real write too (a missing limiter
   //    shows as a write that still goes through).
-  for (const world of ["modules-on", "modules-off", "login-required", "maintenance", "site-down", "admin-host", "rate-limited", "busy", "connected", "settings-flipped", "empty"]) {
+  for (const world of ["modules-on", "modules-off", "login-required", "maintenance", "site-down", "admin-host", "rate-limited", "busy", "busy-modules", "connected", "settings-flipped", "empty"]) {
     for (const [patternId, paths] of pathsByPattern) {
-      for (const path of paths.slice(0, world === "busy" ? 3 : 1)) {
+      for (const path of paths.slice(0, world.startsWith("busy") ? 3 : 1)) {
         for (const viewer of WORLD_VIEWERS) add({ source: "world", pattern: patternId, world, viewer, method: "GET", path, host: world === "admin-host" ? "admin" : undefined });
       }
     }

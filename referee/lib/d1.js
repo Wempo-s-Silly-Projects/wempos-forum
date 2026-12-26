@@ -185,6 +185,10 @@ export function applyMigrations(sqlite, dir) {
 export function openDatabase(path) {
   const sqlite = new DatabaseSync(path);
   sqlite.exec("PRAGMA foreign_keys = ON");
+  // SQL's own dice follow the case's seed too (deterministic must stay off,
+  // or SQLite would reuse one answer for the whole statement).
+  sqlite.function("random", () => (BigInt(Math.floor(Math.random() * 2 ** 32)) << 31n) - (1n << 62n));
+  sqlite.function("randomblob", (length) => globalThis.crypto.getRandomValues(new Uint8Array(Math.max(1, Number(length)))));
   return sqlite;
 }
 

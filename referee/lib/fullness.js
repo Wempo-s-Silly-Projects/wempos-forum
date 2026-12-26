@@ -108,12 +108,13 @@ export function seedDetails(sqlite, log, now) {
   add("post_translations", { post_id: 1, source_lang: "en", target_lang: "es", body_hash: sha("welcome"), body: "hola a todos", created_at: at(DAY) });
   add("post_archive", { id: 1, original_post_id: 900, author_id: 3, author_name: "alice", body: "a deleted post", board: "general", created_at: at(30 * DAY), deleted_at: at(9 * DAY), deleted_because: "post-delete", deleted_by_user_id: 3, deleted_by_name: "alice", visibility: "public" });
   add("link_previews", { url: "https://example.com/", ok: 1, title: "Example", description: "an example", site_name: "example.com", fetched_at: at(HOUR) });
-  add("attachments", { id: 1, post_id: 1, created_by: 3, created_at: at(9 * DAY), mime: "image/png", version: "attachv1", status: "approved", hash: sha("png"), source_kind: "upload" }, { id: 2, post_id: 2, created_by: 4, created_at: at(DAY), mime: "image/png", version: "attachv2", status: "pending", hash: sha("png2"), source_kind: "upload" });
-  add("attachment_chunks", { attachment_id: 1, kind: "approved", seq: 0, data: PNG }, { attachment_id: 2, kind: "pending", seq: 0, data: PNG });
+  add("attachments", { id: 1, post_id: 1, created_by: 3, created_at: at(9 * DAY), mime: "image/png", version: "attachv1", status: "approved", hash: sha("png"), source_kind: "upload" }, { id: 2, post_id: 2, created_by: 4, created_at: at(DAY), mime: "image/png", version: "attachv2", status: "pending", hash: sha("png2"), source_kind: "upload" }, { id: 3, post_id: 19, created_by: 3, created_at: at(3 * DAY), mime: "image/png", version: "attachv3", status: "pending", hash: sha("png3"), source_kind: "upload" }, { id: 4, post_id: 19, created_by: 3, created_at: at(3 * DAY), mime: "image/png", version: "attachv4", status: "approved", hash: sha("png4"), source_kind: "upload" });
+  add("attachment_chunks", { attachment_id: 3, kind: "pending", seq: 0, data: PNG }, { attachment_id: 4, kind: "approved", seq: 0, data: PNG }, { attachment_id: 1, kind: "approved", seq: 0, data: PNG }, { attachment_id: 2, kind: "pending", seq: 0, data: PNG });
   add("gifs", { id: 1, hash: sha("gif1"), uploader_id: 3, mime: "image/gif", status: "approved", version: "gifv1", use_count: 3, created_at: at(9 * DAY) }, { id: 2, hash: sha("gif2"), uploader_id: 4, mime: "image/gif", status: "pending", version: "gifv2", use_count: 0, created_at: at(DAY) });
   add("gif_chunks", { gif_id: 1, seq: 0, data: PNG }, { gif_id: 2, seq: 0, data: PNG });
   add("community_emoji", { id: 1, name: "blobwave", uploader_id: 3, mime: "image/png", data: PNG, hash: sha("emoji1"), status: "approved", version: "emojiv1", created_at: at(9 * DAY), decided_by: 1, decided_at: at(8 * DAY) }, { id: 2, name: "blobnope", uploader_id: 4, mime: "image/png", data: PNG, hash: sha("emoji2"), status: "pending", version: "emojiv2", created_at: at(DAY) });
 
+  add("site_settings", { key: "dsa_report.1", value: JSON.stringify({ law: "defamation", goodFaith: true, at: at(2 * DAY), postId: 5 }), updated_at: at(2 * DAY) });
   // One blocked word, and a saved reply for the staff desk.
   add("site_settings", { key: "filtered_words", value: "zorkblocked", updated_at: at(DAY) });
   add("site_settings", { key: `canned_reply.${CANNED_REPLY}`, value: JSON.stringify({ title: "hello", body: "hi and welcome!", uses: 2, createdAt: at(DAY), updatedAt: at(DAY) }), updated_at: at(DAY) });
@@ -216,7 +217,7 @@ export function seedBusy(sqlite, log, now) {
     add("dm_group_messages", { group_id: 1, user_id: i % 2 ? 3 : 4, created_at: at, body: `group line ${i}` });
     add("dm_groups", { id: 100 + i, creator_id: 3, name: `club ${i}`, created_at: at });
     add("dm_group_members", { group_id: 100 + i, user_id: 3, joined_at: at, unread: 0 }, { group_id: 100 + i, user_id: 4, joined_at: at, unread: 0 });
-    add("reports", { post_id: post(i), reporter_id: user((i + 1) % BUSY), reason: `report ${i}`, status: i % 5 ? "open" : "dismissed", created_at: at });
+    add("reports", { id: 100 + i, post_id: post(i), reporter_id: user((i + 1) % BUSY), reason: `report ${i}`, status: i % 5 ? "open" : "dismissed", created_at: at });
     add("dm_reports", { thread_id: 1, reporter_id: user(i), reason: `dm report ${i}`, status: "open", created_at: at });
     add("profile_reports", { profile_user_id: user(i), reporter_id: 3, reason: `profile report ${i}`, status: "open", created_at: at });
     add("bans", { user_id: 11, reason: `old ban ${i}`, created_at: at - 30 * DAY, created_by: 2, expires_at: at - 29 * DAY });
@@ -234,6 +235,14 @@ export function seedBusy(sqlite, log, now) {
     add("ncii_requests", { status: "open", locations: `https://wempos-forum.com/post/${post(i)}`, details: "", acting_for: "self", good_faith: 1, created_at: at, due_at: at + 2 * DAY });
     add("kid_requests", { code: `BUSYKID${i}`, parent_email: `parent${i}@example.test`, region: "FL", status: "parent_ticked", created_at: at, ticked_at: at });
     add("page_view_counts", { day: new Date((now - i * DAY) * 1000).toISOString().slice(0, 10), route: `/busy/${i % 30}`, views: i });
+    add("policy_acceptances", { post_id: 3, user_id: user(i), version: 1, accepted_at: at });
+    add("post_emoji_reactions", { post_id: 1, user_id: user(i), emoji: ["👍", "👏", "😮"][i % 3], created_at: at });
+    add("poll_votes", { poll_id: 1, user_id: user(i), option_id: 1 + (i % 2), voted_at: at });
+    // Features that keep their rows in the settings table.
+    const setting = (key, value) => add("site_settings", { key, value: typeof value === "string" ? value : JSON.stringify(value), updated_at: at });
+    setting(`dsa_report.${100 + i}`, { law: "copyright", goodFaith: true, at, postId: post(i) });
+    setting(`canned_reply.${String(i).padStart(12, "0")}`, { title: `reply ${i % 40}`, body: `text ${i}`, uses: i % 7, createdAt: at, updatedAt: at });
+    setting(`wiki.${post(i)}`, "1");
     add("client_errors_daily", { day: new Date((now - (i % 20) * DAY) * 1000).toISOString().slice(0, 10), route: "/", kind: "error", fingerprint: `busy${i}`, count: i });
   });
   sqlite.exec("COMMIT");

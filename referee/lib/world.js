@@ -67,6 +67,10 @@ export const CAST = [
   { id: 18, name: "unsilenced", role: "member", viewer: "silence-just-ended" },
   { id: 19, name: "sleepy", role: "member", viewer: "session-just-ended", sessionEnds: 0 },
   { id: 20, name: "rejected", role: "member", viewer: "approval-rejected", password: true },
+  { id: 21, name: "outlaw", role: "member", viewer: "banned-no-appeal", password: true },
+  // Newcomer rules: one joined an hour ago, one exactly a week ago.
+  { id: 22, name: "freshie", role: "member", viewer: "new-member", password: true, joined: 3600 },
+  { id: 23, name: "weekling", role: "member", viewer: "member-one-week", joined: 7 * DAY },
 ];
 
 export const VIEWERS = [
@@ -99,7 +103,7 @@ export async function seedWorld(sqlite, hash) {
     const pw = member.password ? await hash(PASSWORD) : { salt: "0".repeat(32), hash: "0".repeat(64), version: 1 };
     run(sqlite, log,
       "INSERT INTO users (id, username, username_key, password_salt, password_hash, role, created_at, bio) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-      member.id, member.name, member.name.toLowerCase(), pw.salt, pw.hash, member.role, at(90 * DAY - member.id * 3600), `hi, i'm ${member.name}`);
+      member.id, member.name, member.name.toLowerCase(), pw.salt, pw.hash, member.role, at(member.joined ?? 90 * DAY - member.id * 3600), `hi, i'm ${member.name}`);
     if (pw.version && pw.version !== 1) run(sqlite, log, "UPDATE users SET password_version = ? WHERE id = ?", pw.version, member.id);
     if (member.facts !== false) {
       run(sqlite, log, "INSERT INTO member_facts (user_id, country, region, age_bracket, updated_at) VALUES (?, 'US', 'FL', ?, ?)",
@@ -111,6 +115,8 @@ export async function seedWorld(sqlite, hash) {
     }
   }
   run(sqlite, log, "INSERT INTO bans (user_id, reason, created_at, expires_at) VALUES (8, 'referee ban', ?, NULL)", at(DAY));
+  run(sqlite, log, "INSERT INTO bans (user_id, reason, created_at, expires_at) VALUES (21, 'a week off', ?, ?)", at(DAY), NOW + 6 * DAY);
+  run(sqlite, log, "UPDATE users SET totp_pending_secret = ? WHERE id = 12", TOTP_SECRET);
   run(sqlite, log, "INSERT INTO user_silences (user_id, reason, created_at, expires_at) VALUES (9, 'referee silence', ?, ?)", at(3600), NOW + DAY);
   run(sqlite, log, "INSERT INTO user_approvals (user_id, status, created_at) VALUES (10, 'pending', ?)", at(DAY));
   // carol and alice block each other's view: alice blocked carol.
@@ -143,11 +149,15 @@ export async function seedWorld(sqlite, hash) {
     [4, null, "how do i bake cookies?", "public", "help", 5],
     [11, 16, "carol says: use butter", "public", "help", 5],
     [3, 16, "alice says: ten minutes at 180", "public", "help", 4],
+    [3, null, "look at my cat drawing", "public", "showcase", 3],
+    [3, null, "alice posted this five minutes ago", "public", "general", 5 / 1440],
+    [4, 20, "bob answered a minute ago", "public", "general", 1 / 1440],
+    [22, null, "hi i'm new here", "public", "general", 1 / 48],
   ];
   for (const [author, parent, body, visibility, board, age] of posts) {
     run(sqlite, log,
       "INSERT INTO posts (author_id, parent_id, body, visibility, created_at, last_activity_at, board) VALUES (?, ?, ?, ?, ?, ?, ?)",
-      author, parent, body, visibility, at(age * DAY), at(age * DAY), board);
+      author, parent, body, visibility, at(Math.round(age * DAY)), at(Math.round(age * DAY)), board);
   }
   run(sqlite, log, "UPDATE posts SET pinned_at = ? WHERE id = 3", at(18 * DAY));
   run(sqlite, log, "INSERT INTO polls (post_id, question, created_at) VALUES (14, 'best snack?', ?)", at(7 * DAY));
@@ -187,6 +197,7 @@ export const WORLDS = {
   "maintenance": { db: ["maintenance"], env: {} },
   "rate-limited": { db: [], env: {}, limited: true },
   "site-down": { db: [], env: { MAINTENANCE_MODE: "on" } },
+  "busy-modules": { db: ["modules-on", "busy"], env: {} },
   busy: { db: ["busy"], env: {} },
   // Mail, Wempo Chat, Wempo Accounts and the kid switch all hooked up.
   connected: {
@@ -240,6 +251,17 @@ function applyVariant(sqlite, variant, { moduleIds, settings }, log) {
   }
 }
 
+// Parent addresses are stored sealed, so the baseline build seals the seeds.
+async function sealParentEmails(sqlite, { sealParentEmail, boundToRequest, boundToUser }) {
+  const env = { PASSWORD_PEPPER: PEPPER };
+  for (const row of sqlite.prepare("SELECT id, code, parent_email FROM kid_requests").all()) {
+    sqlite.prepare("UPDATE kid_requests SET parent_email = ? WHERE id = ?").run(await sealParentEmail(env, boundToRequest(row.code), row.parent_email), row.id);
+  }
+  for (const row of sqlite.prepare("SELECT user_id, parent_email FROM kid_accounts").all()) {
+    sqlite.prepare("UPDATE kid_accounts SET parent_email = ? WHERE user_id = ?").run(await sealParentEmail(env, boundToUser(row.user_id), row.parent_email), row.user_id);
+  }
+}
+
 // Builds every template file under outDir from the baseline build: its
 // migrations, its password hasher and its module list.
 export async function buildTemplates(baselineDir, outDir) {
@@ -262,6 +284,7 @@ export async function buildTemplates(baselineDir, outDir) {
   sqlite = openDatabase(basePath);
   sqlite.exec("DELETE FROM sessions");
   const seedLog = await seedWorld(sqlite, hash);
+  await sealParentEmails(sqlite, await import(pathToFileURL(join(baselineDir, findModule(baselineDir, "api/core/parent-email-box"))).href));
   sqlite.close();
   const variantLog = [];
   for (const world of Object.keys(WORLDS)) {

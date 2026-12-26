@@ -107,6 +107,9 @@ export function scriptedRequests() {
     ask(["guest-session", "member"], "POST", "/api/auth/email/verify", { token }, { ...connected, ...only });
   }
 
+  // hidey is halfway through setting up two-factor.
+  for (const answer of [code, "000000", totpCode(TOTP_SECRET, NOW - 30), totpCode(TOTP_SECRET, NOW - 90)]) ask("hidden-profile", "POST", "/api/me/totp/confirm", { code: answer }, only);
+
   // Kid accounts, with the owner's switch on.
   const us = { headers: { "CF-IPCountry": "US" } };
   ask("guest-session", "POST", "/api/auth/kid-request", { age: { birthYear: 2015, birthMonth: 1 }, country: "US", region: "FL", parentEmail: "parent@example.test" }, { ...connected, ...us, ...only });
@@ -144,7 +147,7 @@ export function scriptedRequests() {
   ask(["member-2", "blocked"], "GET", "/api/dm/images/1");
 
   // Appeals and cases.
-  for (const username of ["banned", "alice", "nobody"]) ask("guest-session", "POST", "/api/appeals", { username, password: PASSWORD, body: "please let me back in" }, only);
+  for (const username of ["banned", "outlaw", "alice", "nobody"]) ask("guest-session", "POST", "/api/appeals", { username, password: PASSWORD, body: "please let me back in" }, only);
   for (const caseId of ["ABCDEF0123", "00000000AA", "0000000001"]) {
     ask(["owner", "member-2", "banned"], "GET", `/api/me/cases/${caseId}`);
     ask("owner", "GET", `/api/admin/cases/${caseId}`);
@@ -232,6 +235,21 @@ export function scriptedRequests() {
     ask("member", "POST", "/api/chat/messages", { body: "x".repeat(length) }, only);
     ask("member", "PATCH", "/api/me/profile", { bio: "x".repeat(length) }, only);
   }
+  // Search by every kind of match: name, bio only, post text, author, order.
+  for (const world of ["default", "settings-flipped", "busy"]) {
+    for (const query of ["q=hidey", "q=i'm+hidey", "q=hi,+i'm", "q=alice", "q=thread", "q=a&in=replies", "q=thread&by=hidey", "q=thread&by=nobody", "q=thread&since=week", "q=thread&since=month&sort=new"]) {
+      ask(["member", "hidden-profile", "owner"], "GET", `/api/search?${query}`, null, { world });
+    }
+  }
+  // Fresh posts: edit windows, undo windows, a first post by a newcomer.
+  for (const world of ["default", "modules-on", "settings-flipped"]) {
+    for (const id of [19, 20, 21, 22]) {
+      ask(["member-2", "new-member", "owner"], "GET", `/api/posts/${id}`, null, { world });
+      ask(["member-2", "new-member", "owner"], "PATCH", `/api/posts/${id}`, { body: "edited quickly" }, { world });
+      ask(["member-2", "new-member", "owner"], "DELETE", `/api/posts/${id}`, null, { world });
+    }
+    ask(["new-member", "member-one-week"], "POST", "/api/me/invite", { ref: "alice" }, { world });
+  }
   for (const length of [279, 280, 281]) ask("member", "POST", "/api/users/bob/wall", { body: "x".repeat(length) }, only);
   for (const length of [500, 501]) ask("member", "POST", "/api/posts/2/reports", { reason: "x".repeat(length) }, only);
   ask("member-2", "PUT", "/api/posts/14/poll", { optionId: 1 });
@@ -266,7 +284,7 @@ export function scriptedRequests() {
   ask("relay", "POST", "/api/relay/password-verify", { username: "alice", password: PASSWORD });
   ask("relay", "POST", "/api/relay/password-verify", { username: "alice", password: "wrong password here" }, only);
   ask("relay", "POST", "/api/relay/password-verify", { username: "banned", password: PASSWORD }, only);
-  ask("relay", "POST", "/api/relay/password-set", { username: "relayed", password: NEW_PASSWORD });
+  ask("relay", "POST", "/api/relay/password-set", { username: "alice", password: NEW_PASSWORD });
   ask("relay", "POST", "/api/relay/session-revoke-all", { userId: 3 });
   for (const answer of [code, "000000", BACKUP_CODE]) ask("relay", "POST", "/api/relay/totp-verify", { userId: 13, code: answer });
   ask("guest-session", "POST", "/api/auth/sso/redeem", { wt: "a".repeat(64) }, { ...connected, ...only });

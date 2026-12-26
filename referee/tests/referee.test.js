@@ -1,0 +1,109 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { applyTriage, diffRecordings } from "../lib/compare.js";
+import { readJsonLines, readLines, recordingId, writeLines } from "../lib/lines.js";
+import { notBuiltYet } from "../lib/report.js";
+import { totpCode } from "../lib/scripted.js";
+import { featureRequests } from "../lib/features.js";
+
+const recording = (extra = {}) => ({ id: "x", status: 200, headers: {}, body: { kind: "json", value: { ok: true } }, ...extra });
+const paths = (a, b) => diffRecordings(recording(a), recording(b)).map((diff) => diff.path);
+
+test("identical recordings have no differences", () => {
+  assert.deepEqual(paths({}, {}), []);
+});
+
+test("order inside a CSP directive, a Vary list or an object doesn't matter", () => {
+  const a = { headers: { "content-security-policy": "script-src 'self' https://a.test; img-src *", vary: "Cookie, Accept" }, body: { kind: "json", value: { a: 1, b: 2 } } };
+  const b = { headers: { "content-security-policy": "img-src *; script-src https://a.test 'self'", vary: "accept, cookie" }, body: { kind: "json", value: { b: 2, a: 1 } } };
+  assert.deepEqual(paths(a, b), []);
+});
+
+test("a changed status, header, field, list order and next page are each named", () => {
+  assert.deepEqual(paths({}, { status: 201 }), ["status"]);
+  assert.deepEqual(paths({ headers: { "cache-control": "no-store" } }, {}), ["header cache-control"]);
+  assert.deepEqual(paths({}, { body: { kind: "json", value: { ok: false } } }), ["body.ok"]);
+  assert.deepEqual(paths({ body: { kind: "json", value: [1, 2] } }, { body: { kind: "json", value: [2, 1] } }), ["body[0]", "body[1]"]);
+  assert.deepEqual(paths({ next: { path: "/a?before=1", status: 200 } }, { next: { path: "/a?before=2", status: 200 } }), ["next page"]);
+});
+
+test("a cookie's secret value is ignored but its flags are not", () => {
+  const cookie = (value, flags) => ({ headers: { "set-cookie": [`sid=${value}; ${flags}`] } });
+  assert.deepEqual(paths(cookie("one", "Path=/; HttpOnly"), cookie("two", "HttpOnly; Path=/")), []);
+  assert.deepEqual(paths(cookie("one", "Path=/; HttpOnly"), cookie("one", "Path=/")), ["header set-cookie sid"]);
+});
+
+test("a different write, rate limit, AI call or outbound fetch is noticed", () => {
+  const row = (body) => ({ db: { posts: { added: [{ id: 1, body }], removed: [] } } });
+  assert.deepEqual(paths(row("a"), row("b")), ["db posts"]);
+  assert.deepEqual(paths({ rateLimits: ["WRITE 3"] }, {}), ["rate limits"]);
+  assert.deepEqual(paths({}, { ai: ["model"] }), ["AI calls"]);
+  assert.deepEqual(paths({ outbound: ["GET https://a.test/"] }, {}), ["outbound fetches"]);
+});
+
+test("triage only accepts the difference it names", () => {
+  const diffs = [{ path: "body.code" }, { path: "status" }];
+  const { open, accepted } = applyTriage("default|guest|GET /api/nope|1", diffs, [{ case: "/api/nope", path: "^body\\.code$", reason: "wanted" }]);
+  assert.deepEqual([open.map((d) => d.path), accepted.map((d) => d.reason)], [["status"], ["wanted"]]);
+});
+
+test("a missing route counts as not built only when the baseline has it", () => {
+  const missing = recording({ status: 404, body: { kind: "json", value: { code: "api_not_found" } } });
+  const old = recording({ status: 404, body: { kind: "json", value: { error: "that API endpoint doesn't exist!" } } });
+  const notFound = recording({ status: 404, body: { kind: "json", value: { error: "couldn't find that post." } } });
+  assert.equal(notBuiltYet(recording(), missing), true);
+  assert.equal(notBuiltYet(old, missing), false);
+  assert.equal(notBuiltYet(recording(), notFound), false);
+});
+
+test("lines longer than one read chunk survive, and ids read without parsing", () => {
+  const dir = mkdtempSync(join(tmpdir(), "referee-lines-"));
+  try {
+    const file = join(dir, "a.jsonl");
+    const rows = [{ id: "a|b", text: "é".repeat(900_000) }, { id: "c", text: "short" }];
+    writeLines(file, rows.map((row) => JSON.stringify(row)));
+    assert.deepEqual([...readJsonLines(file)], rows);
+    assert.deepEqual([...readLines(file)].map(recordingId), ["a|b", "c"]);
+    writeFileSync(file, "");
+    assert.deepEqual([...readLines(file)], []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("two-factor codes match RFC 6238's published SHA-1 vectors", () => {
+  const secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"; // "12345678901234567890"
+  assert.equal(totpCode(secret, 59), "287082");
+  assert.equal(totpCode(secret, 1111111109), "081804");
+  assert.equal(totpCode(secret, 20000000000), "353130");
+});
+
+test("each step of a feature story carries the steps before it", () => {
+  const requests = featureRequests();
+  const last = requests.find((r) => r.method === "DELETE" && r.path === "/api/solved?post=16" && r.viewer === "member-2");
+  assert.equal(last.before.length, 5);
+  assert.ok(last.before.every((earlier) => earlier.viewer && earlier.method && earlier.path));
+});

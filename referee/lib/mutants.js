@@ -53,9 +53,10 @@ export async function hunt({ baseDir, templatesDir, casesFile, baselineRun, patc
     return { status: "patch did not apply", detail: String(error.stderr ?? error).slice(0, 300) };
   }
   const started = Date.now();
+  const touched = [...readFileSync(patchFile, "utf8").matchAll(/^\+\+\+ b\/(\S+)/gm)].map((match) => match[1]);
   const children = [];
   for (let shard = 0; shard < shards; shard += 1) {
-    const job = { buildDir, templatesDir, casesFile, shard, shards, out: join(workDir, `shard-${shard}.jsonl`), baseline: join(baselineRun, "recordings.jsonl") };
+    const job = { buildDir, templatesDir, casesFile, shard, shards, touched, inventory: join(dirname(casesFile), "inventory.json"), out: join(workDir, `shard-${shard}.jsonl`), baseline: join(baselineRun, "recordings.jsonl") };
     const jobFile = join(workDir, `shard-${shard}.job.json`);
     writeFileSync(jobFile, JSON.stringify(job));
     children.push({ job, ...runChild(jobFile) });
@@ -77,6 +78,8 @@ export async function hunt({ baseDir, templatesDir, casesFile, baselineRun, patc
     }
   });
   rmSync(buildDir, { recursive: true, force: true });
+  // Close to a gigabyte per missed change: nobody reads these again.
+  for (const { job } of children) rmSync(job.out, { force: true });
   return { ...result, seconds: (Date.now() - started) / 1000 };
 }
 
@@ -84,16 +87,23 @@ export function patchesIn(dir) {
   return readdirSync(dir).filter((name) => name.endsWith(".patch")).sort().map((name) => join(dir, name));
 }
 
+// A change that only makes the page blow up is an easy catch, so it is
+// counted apart: the first difference is a new 500 or an exception.
+export function isCrash(first) {
+  return Boolean(first?.diffs.some((diff) => (diff.path === "status" && diff.after === 500 && diff.before !== 500) || (diff.path === "threw" && diff.after !== null)));
+}
+
 export async function huntAll({ patchDir, quiet, ...common }) {
   const results = [];
   for (const patchFile of patchesIn(patchDir)) {
     const id = patchFile.split("/").pop().replace(/\.patch$/, "");
     const result = await hunt({ ...common, patchFile, workDir: join(common.workRoot, id) });
-    results.push({ id, ...result });
-    const line = quiet ? `${id} ${result.status}` : `${id} ${result.status}${result.first ? ` at ${result.first.case.id} :: ${result.first.diffs[0].path}` : ""}${result.detail ? " :: " + result.detail : ""}`;
+    results.push({ id, ...result, crashed: isCrash(result.first) });
+    const line = quiet ? `${id} ${result.status}${isCrash(result.first) ? " (crash)" : ""}` : `${id} ${result.status}${result.first ? ` at ${result.first.case.id} :: ${result.first.diffs[0].path}` : ""}${result.detail ? " :: " + result.detail : ""}`;
     console.log(line);
   }
   const scored = results.filter((r) => r.status === "caught" || r.status === "missed");
   const caught = scored.filter((r) => r.status === "caught").length;
-  return { results, caught, scored: scored.length, rate: scored.length ? caught / scored.length : 0 };
+  const crashes = scored.filter((r) => r.crashed).length;
+  return { results, caught, crashes, scored: scored.length, rate: scored.length ? caught / scored.length : 0 };
 }

@@ -99,7 +99,7 @@ async function main() {
     const report = compareRuns(a.outDir, b.outDir);
     const out = writeReport(report, join(WORK, "reports", `check-${stamp}`));
     console.log(report.text + `\nfull report: ${out}`);
-    process.exitCode = report.totals.open > 0 ? 1 : 0;
+    process.exitCode = report.totals.open + report.totals.notBuilt > 0 ? 1 : 0;
   } else if (command === "spec") {
     const prepared = await prepare(arg("base", "development"), flag("quick"));
     const name = rest.find((x) => !x.startsWith("--")) ?? `baseline-${prepared.dir.split("/").pop()}`;
@@ -117,7 +117,7 @@ async function main() {
       templatesDir: join(prepared.dir, "templates"), casesFile: join(prepared.dir, "cases.jsonl"),
       baselineRun, workRoot: join(WORK, "mutants"),
     });
-    console.log(`caught ${summary.caught}/${summary.scored} (${(100 * summary.rate).toFixed(1)}%)`);
+    console.log(`caught ${summary.caught}/${summary.scored} (${(100 * summary.rate).toFixed(1)}%), ${summary.crashes} of them plain crashes`);
     if (arg("json")) writeFileSync(arg("json"), JSON.stringify(summary, null, 1));
   } else {
     console.log(HELP);

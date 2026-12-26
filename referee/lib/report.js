@@ -36,6 +36,14 @@ export function loadTriage() {
 
 const API_404 = /that API endpoint doesn't exist|couldn't find that|"code":"api_not_found"/;
 
+// The candidate has no such API route yet, though the baseline answers it.
+// Counted on its own: during a rebuild it is a to-do, not a broken promise.
+export function notBuiltYet(before, after) {
+  const missing = (rec) => rec?.status === 404 && rec.body?.kind === "json" &&
+    (rec.body.value?.code === "api_not_found" || rec.body.value?.error === "that API endpoint doesn't exist!");
+  return missing(after) && !missing(before);
+}
+
 // A pattern is "reached" when some recording of it got past the router.
 export function coverageCounter(preparedDir) {
   const patterns = JSON.parse(readFileSync(join(preparedDir, "inventory.json"), "utf8"));
@@ -78,9 +86,10 @@ export function compareRuns(runA, runB) {
   const b = recordingsOf(runB);
   const covered = coverageCounter(metaA.prepared);
   const triage = loadTriage();
-  const phases = Object.fromEntries(PHASES.map((p) => [p, { cases: 0, match: 0, accepted: 0, open: 0 }]));
+  const phases = Object.fromEntries(PHASES.map((p) => [p, { cases: 0, match: 0, accepted: 0, notBuilt: 0, open: 0 }]));
   const differences = [];
   const kinds = {};
+  const notBuilt = new Map(); // route -> cases
   for (const testCase of cases) {
     const phase = phases[testCase.phase] ?? phases["pages and agents"];
     phase.cases += 1;
@@ -90,6 +99,12 @@ export function compareRuns(runA, runB) {
     covered.add(testCase, before);
     const diffs = diffRecordings(before, after);
     if (!diffs.length) { phase.match += 1; continue; }
+    if (notBuiltYet(before, after)) {
+      phase.notBuilt += 1;
+      const route = `${testCase.method} ${testCase.pattern ?? testCase.path.split("?")[0]}`;
+      notBuilt.set(route, (notBuilt.get(route) ?? 0) + 1);
+      continue;
+    }
     const { open, accepted } = applyTriage(testCase.id, diffs, triage);
     if (!open.length) { phase.accepted += 1; continue; }
     phase.open += 1;
@@ -99,22 +114,26 @@ export function compareRuns(runA, runB) {
     }
     differences.push({ case: testCase, diffs: open, accepted });
   }
-  const totals = Object.values(phases).reduce((t, p) => ({ cases: t.cases + p.cases, match: t.match + p.match, accepted: t.accepted + p.accepted, open: t.open + p.open }), { cases: 0, match: 0, accepted: 0, open: 0 });
+  const totals = { cases: 0, match: 0, accepted: 0, notBuilt: 0, open: 0 };
+  for (const phase of Object.values(phases)) for (const key of Object.keys(totals)) totals[key] += phase[key];
   const cov = covered.summary();
-  const pct = (n, d) => (d ? ((100 * n) / d).toFixed(1) : "0.0") + "%";
+  const pct = (n, d) => (d ? ((100 * n) / d).toFixed(1) + "%" : "-");
+  const row = (name, p) => [name.padEnd(18), String(p.cases).padStart(7), String(p.notBuilt).padStart(10), String(p.cases - p.notBuilt).padStart(8),
+    pct(p.match + p.accepted, p.cases - p.notBuilt).padStart(7), String(p.accepted).padStart(9), String(p.open).padStart(7)].join(" ");
   const lines = [
     `wempo referee: ${metaA.build}  vs  ${metaB.build}`,
     `routes: ${cov.recorded}/${cov.patterns} recorded, ${cov.reached}/${cov.patterns} reached past the router, ${cov.routeMethods} route+method pairs answered`,
     "",
-    "phase                cases    pass   reviewed   differ",
-    ...Object.entries(phases).map(([name, p]) => `${name.padEnd(18)} ${String(p.cases).padStart(7)} ${pct(p.match + p.accepted, p.cases).padStart(7)} ${String(p.accepted).padStart(10)} ${String(p.open).padStart(8)}`),
-    `${"total".padEnd(18)} ${String(totals.cases).padStart(7)} ${pct(totals.match + totals.accepted, totals.cases).padStart(7)} ${String(totals.accepted).padStart(10)} ${String(totals.open).padStart(8)}`,
+    "phase                 checks  not built    built    pass  reviewed  differ",
+    ...Object.entries(phases).map(([name, p]) => row(name, p)),
+    row("total", totals),
+    "pass is the share of the built part that behaves the same or differs on purpose (reviewed).",
   ];
   if (differences.length) {
     lines.push("", "most common differences:");
     for (const [kind, n] of Object.entries(kinds).sort((x, y) => y[1] - x[1]).slice(0, 12)) lines.push(`  ${String(n).padStart(6)}  ${kind}`);
   }
-  return { a: metaA, b: metaB, phases, totals, coverage: cov, kinds, differences, text: lines.join("\n") };
+  return { a: metaA, b: metaB, phases, totals, coverage: cov, kinds, notBuilt: Object.fromEntries(notBuilt), differences, text: lines.join("\n") };
 }
 
 function describe(diff) {
@@ -139,7 +158,9 @@ export function writeReport(report, dir) {
     const first = entries[0];
     md.push(`### ${first.method} ${first.path} (${first.phase})`, "", `seen in ${entries.length} case(s), e.g. ${entries.slice(0, 4).map((c) => `${c.viewer}/${c.world}`).join(", ")}`, "", ...diffs.slice(0, 12).map(describe), "");
   }
+  const missing = Object.entries(report.notBuilt).sort((x, y) => y[1] - x[1]);
+  if (missing.length) md.push(`## Not built yet (${missing.length} routes)`, "", ...missing.map(([route, n]) => `- ${route} (${n} checks)`), "");
   writeFileSync(join(dir, "report.md"), md.join("\n"));
-  writeFileSync(join(dir, "report.json"), JSON.stringify({ a: report.a, b: report.b, phases: report.phases, totals: report.totals, coverage: report.coverage, kinds: report.kinds, differences: report.differences.slice(0, 5000) }));
+  writeFileSync(join(dir, "report.json"), JSON.stringify({ a: report.a, b: report.b, phases: report.phases, totals: report.totals, coverage: report.coverage, kinds: report.kinds, notBuilt: report.notBuilt, differences: report.differences.slice(0, 5000) }));
   return join(dir, "report.md");
 }
