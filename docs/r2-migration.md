@@ -1,5 +1,13 @@
 # Moving image storage from D1 to R2
 
+> **Being rewritten (2026-12-26).** The details below describe the first,
+> attachments-only version. What the code does now: one switch, `MEDIA_STEP`
+> (0 off, 1 copy and verify, 2 new uploads to both, 3 read R2 first,
+> 4 R2 only), replaces `MEDIA_COPY_JOB`; `MEDIA_RESTORE = "yes"` at steps 1-3
+> copies images back into D1. The migrations are 0142 (attachments),
+> 0143 (usage guard), 0144 (GIFs) and 0145 (avatars), not 0133. They must be
+> on a database before that environment runs this code with `MEDIA` bound.
+
 **Status (2026-12-26): the code for post and reply attachments is in, and does
 nothing until R2 is switched on.** Production has no `MEDIA` binding (the
 `[[r2_buckets]]` block in `wrangler.toml` is commented out), so every image

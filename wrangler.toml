@@ -119,9 +119,9 @@ binding = "AI"
 # [[r2_buckets]]
 # binding = "MEDIA"
 # bucket_name = "wempos-forum-media"
-# The copy job that moves OLD images out of D1 is a separate switch, off unless
-# set under [vars]: MEDIA_COPY_JOB = "copy" (copy + verify, D1 keeps its bytes)
-# or "move" (copy + verify, then the D1 bytes are deleted).
+# Which step of the move runs is MEDIA_STEP under [vars] ("0" to "4", see
+# docs/r2-migration.md); unset or without MEDIA it is 0, today's behaviour.
+# MEDIA_RESTORE = "yes" at steps 1-3 copies R2-only images back into D1.
 
 [[ratelimits]]
 name = "READ_RATE_LIMITER"

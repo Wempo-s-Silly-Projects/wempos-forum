@@ -27,9 +27,10 @@ import { forumDb } from "./core/forum-db.ts";
 import { flushR2Usage, mediaBucket, mediaStep } from "./core/media-store.ts";
 import { runAttachmentMediaTick } from "./attachment-media.ts";
 import { runGifMediaTick } from "./gif-media.ts";
+import { runAvatarMediaTick } from "./avatar-media.ts";
 
 type Counts = Readonly<Record<string, number>>;
-const LEDGERS = ["r2_attachment_objects", "r2_gif_objects"] as const;
+const LEDGERS = ["r2_attachment_objects", "r2_gif_objects", "r2_avatar_objects"] as const;
 
 function busy(counts: Counts): boolean {
   return Object.values(counts).some((value) => value > 0);
@@ -41,6 +42,7 @@ export async function runMediaTick(env: Env): Promise<Record<string, Counts>> {
   const kinds: ReadonlyArray<readonly [string, (env: Env) => Promise<Counts>]> = [
     ["attachments", runAttachmentMediaTick],
     ["gifs", runGifMediaTick],
+    ["avatars", runAvatarMediaTick],
   ];
   for (const [name, tick] of kinds) {
     try {
