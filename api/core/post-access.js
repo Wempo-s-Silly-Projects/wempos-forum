@@ -21,7 +21,7 @@
 // Finding the post a request is about. A post the viewer can't see answers
 // exactly like one that doesn't exist.
 import { db } from "./db.js";
-import { fail } from "./errors.js";
+import { HttpError, fail } from "./errors.js";
 import { POST_SELECT } from "./shapers.js";
 import { viewableBySql } from "./visibility.js";
 
@@ -32,12 +32,22 @@ export function postIdFrom(text, missing = "post_not_found") {
   return postId;
 }
 
+/** A post id sent as a parameter or in the body. */
+export function sentPostId(value, message = "send the post's id.", status = 400) {
+  const text = String(value ?? "");
+  if (!/^[1-9][0-9]{0,14}$/.test(text)) throw new HttpError(status, message);
+  return Number(text);
+}
+
 export const isReply = (post) => post.parent_id !== null && post.parent_id !== undefined;
 
-/** The post's row, or a 404 when it's missing or hidden from this viewer (null: a guest). */
-export async function requireViewablePost(env, idText, user, missing = "post_not_found") {
+/** The post's row, or null when it's missing or hidden from this viewer (null: a guest). */
+export function viewablePost(env, postId, user) {
   const viewable = viewableBySql("p", user);
-  const post = await db(env).prepare(`${POST_SELECT}WHERE p.id = ? AND ${viewable.sql} LIMIT 1`)
-    .bind(user?.id ?? -1, postIdFrom(idText, missing), ...viewable.binds).first();
-  return post ?? fail(404, missing);
+  return db(env).prepare(`${POST_SELECT}WHERE p.id = ? AND ${viewable.sql} LIMIT 1`)
+    .bind(user?.id ?? -1, postId, ...viewable.binds).first();
 }
+
+/** The same, but a 404 instead of null. */
+export const requireViewablePost = async (env, idText, user, missing = "post_not_found") =>
+  await viewablePost(env, postIdFrom(idText, missing), user) ?? fail(404, missing);

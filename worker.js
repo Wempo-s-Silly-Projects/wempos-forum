@@ -72,6 +72,15 @@ import { handleThreadGateRoutes } from "./api/thread-gates.js";
 import { handleBoardWatchRoutes } from "./api/board-watch.js";
 import { handleWikiPostRoutes } from "./api/wiki-posts.js";
 import { handleFeaturedLinkRoutes } from "./api/featured-link.js";
+import { handlePostVoteRoutes } from "./api/post-votes.js";
+import { handleEmojiReactionRoutes } from "./api/emoji-reactions.js";
+import { handleSolvedRoutes } from "./api/solved.js";
+import { handlePolicyRoutes } from "./api/policy.js";
+import { handlePostTimerRoutes } from "./api/post-timers.js";
+import { handlePostAssignRoutes } from "./api/post-assign.js";
+import { handleBannerRoutes } from "./api/banner.js";
+import { handleWhisperRoutes } from "./api/whispers.js";
+import { handleUnlistRoutes } from "./api/unlist.js";
 import { handlePostPageRoutes } from "./api/post-page.js";
 import { handleSavedPostRoutes } from "./api/saved-posts.js";
 import { handleSearchRoutes } from "./api/search.js";
@@ -99,6 +108,8 @@ const API_HANDLERS = [
   handleRecoveryEmailRoutes, handleExportRoutes, handleMaintenanceRoutes, handleSiteSettingsRoutes, handleSiteTextRoutes,
   handlePostCreateRoutes, handlePostEditRoutes, handlePostApprovalRoutes, handleWatchedWordRoutes, handleScreenedUrlRoutes,
   handleThreadGateRoutes, handleBoardWatchRoutes, handleWikiPostRoutes, handleFeaturedLinkRoutes,
+  handlePostVoteRoutes, handleEmojiReactionRoutes, handleSolvedRoutes, handlePolicyRoutes, handlePostTimerRoutes, handlePostAssignRoutes,
+  handleBannerRoutes, handleWhisperRoutes, handleUnlistRoutes,
   handlePostFeedRoutes, handlePostPageRoutes, handlePostMarkRoutes, handlePollRoutes, handleSavedPostRoutes,
   handleAttachmentRoutes, handlePinOptionsRoutes, handlePostNoticeRoutes, handleSearchRoutes, handleFullSearchRoutes,
 ];

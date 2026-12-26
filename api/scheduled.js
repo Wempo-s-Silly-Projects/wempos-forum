@@ -25,6 +25,7 @@ import { recordMaintenanceHealth } from "./core/auto-maintenance.js";
 import { db } from "./core/db.js";
 import { sealLegacyTotpSecrets } from "./core/totp-secret-box.js";
 import { runTursoUsageGuard } from "./core/turso-usage.js";
+import { runDueTimers } from "./post-timers.js";
 import { pruneEmailTokens } from "./recovery-email.js";
 
 const EVERY_MINUTE = "* * * * *";
@@ -63,6 +64,7 @@ const JOBS = Object.freeze([
   { name: "recovery email clean-up", when: daily, run: pruneEmailTokens },
   { name: "sealing old 2FA secrets", when: daily, run: sealLegacyTotpSecrets },
   { name: "health check", when: everyMinute, run: async (env, answerApi) => recordMaintenanceHealth(env, await forumWorks(env, answerApi)) },
+  { name: "post timers", when: everyMinute, run: (env) => runDueTimers(env) },
   { name: "turso usage guard", when: everyQuarterHour, run: (env) => runTursoUsageGuard(env) },
 ]);
 
