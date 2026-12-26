@@ -68,3 +68,15 @@ test("a new account's profile links are text too", () => {
   assert.equal(linksOf(renderProfileSocials(makeFakeDocument(), { ...profile, isNew: true })).length, 0);
   assert.equal(linksOf(renderProfileSocials(makeFakeDocument(), { ...profile, isNew: false })).length, 1);
 });
+
+test("a new account's JSON block has no tree button, because the tree draws its own links", () => {
+  const body = "```json\n" + JSON.stringify(Object.fromEntries(Array.from({ length: 20 }, (_, n) => ["k" + n, "https://bad.example/" + n])), null, 2) + "\n```";
+  const buttons = (author: unknown) => {
+    const doc = makeFakeDocument();
+    const card = doc.createElement("article");
+    renderBodyBlocks({ body, author }, doc, card as unknown as Element);
+    return Array.from(asFake(card).querySelectorAll("button")).length;
+  };
+  assert.equal(buttons(NEW), 1, "just copy");
+  assert.equal(buttons({ isNew: false, role: "member" }), 2, "copy and tree");
+});

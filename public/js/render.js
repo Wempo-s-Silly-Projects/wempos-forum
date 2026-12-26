@@ -285,7 +285,8 @@ function createCodeBlock(document          , block           , work          ) {
   code.textContent = text;
   const tools = createCopyCodeButton(document, () => code.textContent);
   const tree = jsonTreePlan(block.info, text);
-  if (tree) tools.append(createJsonTreeToggle(document, pre, code, tree.value));
+  // The tree draws its own links, so plain-links posts go without it.
+  if (tree && !work.plainLinks) tools.append(createJsonTreeToggle(document, pre, code, tree.value));
   pre.append(tools, code);
   if (isMermaidFence(block.info)) work.mermaid.push({ pre, source: text });
   // ```graphviz / ```dot (B5, opt-in): DOT turned into a Mermaid flowchart;
