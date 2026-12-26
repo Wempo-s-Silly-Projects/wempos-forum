@@ -120,16 +120,17 @@ test("a reset link works once, changes the password and signs the account out", 
   await refuses(ann("GET", "/api/me/email"), 401);
 });
 
-test("a new password clears every waiting link, however it was changed", async () => {
+test("a new password clears every waiting link and half-done sign-in, however it was changed", async () => {
   for (const how of ["reset", "settings"]) {
-    const { as, one, saveEmail, linkToken } = await forum();
+    const { as, run, one, saveEmail, linkToken } = await forum();
     saveEmail(ANN, "ann@mail.co");
+    run("INSERT INTO totp_challenges (token_hash, user_id, created_at, expires_at) VALUES ('half', ?, ?, ?)", ANN, NOW, NOW + 300);
     const [ann, guest] = [await as(ANN), await as(null)];
     await ann("POST", "/api/me/email", { email: "other@mail.co", consent: true, currentPassword: PASSWORD });
     await guest("POST", forgot, { identity: "ann" });
     if (how === "reset") await guest("POST", reset, { token: linkToken("reset"), password: NEW_PASSWORD });
     else await ann("PATCH", "/api/me/password", { currentPassword: PASSWORD, newPassword: NEW_PASSWORD });
-    assert.equal((await one("SELECT COUNT(*) AS n FROM email_tokens")).n, 0, how);
+    assert.equal((await one("SELECT (SELECT COUNT(*) FROM email_tokens) + (SELECT COUNT(*) FROM totp_challenges) AS n")).n, 0, how);
   }
 });
 

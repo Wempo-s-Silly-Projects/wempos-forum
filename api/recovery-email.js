@@ -307,6 +307,7 @@ async function resetPassword(request, env, ctx) {
     db(env).prepare("UPDATE users SET password_salt = ?, password_hash = ?, password_version = ? WHERE id = ?").bind(salt, hash, version, userId),
     db(env).prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId),
     db(env).prepare("DELETE FROM email_tokens WHERE user_id = ?").bind(userId),
+    db(env).prepare("DELETE FROM totp_challenges WHERE user_id = ?").bind(userId),
     db(env).prepare("DELETE FROM ownership_offers WHERE from_id = ?").bind(userId),
   ]);
   if (!wroteRow(changed)) throw linkInvalid();

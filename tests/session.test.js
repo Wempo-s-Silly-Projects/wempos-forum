@@ -187,3 +187,29 @@ test("sign-in: wrong or unknown is one answer, bans say why, 2FA gets a challeng
   assert.equal((await one("SELECT COUNT(*) AS n FROM sessions WHERE user_id = 1")).n, before);
   await rejects(call(env, null, "POST", "/api/auth/logout"), 401);
 });
+
+// Runs `other` once, right before the first statement (alone or in a batch)
+// whose SQL contains `part`.
+function rightBefore(env, part, other) {
+  const { prepare, batch } = env.FORUM_DB;
+  const once = async () => {
+    Object.assign(env.FORUM_DB, { prepare, batch });
+    await other();
+  };
+  env.FORUM_DB.batch = async (statements) => {
+    if (statements.some(({ sql }) => sql.includes(part))) await once();
+    return batch.call(env.FORUM_DB, statements);
+  };
+}
+
+test("a sign-in still under way with the old password ends when the password changes", async () => {
+  const { env, run, one } = forum();
+  await addMember(env, run, 1, "ann");
+  const changed = await hashPassword("a whole new password", PEPPER);
+  const change = () => run("UPDATE users SET password_salt = ?, password_hash = ? WHERE id = 1", changed.salt, changed.hash);
+  rightBefore(env, "INSERT INTO sessions", change);
+  await rejects(call(env, null, "POST", "/api/auth/login", { username: "ann", password: PASSWORD }), 401);
+  assert.equal((await one("SELECT COUNT(*) AS n FROM sessions WHERE user_id = 1")).n, 0);
+  const now = await call(env, null, "POST", "/api/auth/login", { username: "ann", password: "a whole new password" });
+  assert.equal(now.status, 200);
+});
