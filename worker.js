@@ -136,6 +136,20 @@ import { handleInviteCodeRoutes } from "./api/invite-codes.js";
 import { handleInviteRoutes } from "./api/invites.js";
 import { handleWelcomeRoutes } from "./api/welcome.js";
 import { handleAutoTranslateRoutes, handleHideProfileRoutes } from "./api/core/member-prefs.js";
+import { adminHostRouting, envForHost, handleAdminHandoff, markAdminHost } from "./api/admin-host.js";
+import { countPageView, handleAnalyticsRoutes } from "./api/analytics.js";
+import { handleChatLinkRoutes } from "./api/chat-link.js";
+import { handleClientErrorRoutes } from "./api/client-errors.js";
+import { handleExperimentRoutes } from "./api/experiments.js";
+import { handleLeaderboardRoutes } from "./api/leaderboard.js";
+import { handleRelayRoutes } from "./api/relay.js";
+import { handleRewindRoutes } from "./api/rewind.js";
+import { handleSaturdayFoolsRoutes } from "./api/saturday-fools.js";
+import { handleSidebarLinkRoutes } from "./api/sidebar-links.js";
+import { handleTraditionRoutes } from "./api/traditions.js";
+import { handleTutorialRoutes } from "./api/tutorial.js";
+import { handleVitalsRoutes } from "./api/vitals.js";
+import { handleWempoChatModRoutes } from "./api/wempo-chat-mod.js";
 
 // The Durable Objects wrangler.toml binds: ANUBIS runs the bot check, LIVE_HUB
 // holds the open tabs' live connections.
@@ -160,6 +174,9 @@ const API_HANDLERS = [
   handleChatRoutes, handleDmThreadRoutes, handleDmGroupRoutes, handleDmImageRoutes, handleDmReportRoutes, handleDmSearchRoutes,
   handleReportRoutes, handleDsaReportRoutes, handleCaseRoutes, handleAppealRoutes, handleBanRoutes,
   handleStaffPostRoutes, handleMemberAdminRoutes, handleMemberFactsRoutes, handleOwnershipRoutes, handleModLogRoutes, handleSilenceRoutes, handleBlockRoutes,
+  handleLeaderboardRoutes, handleTraditionRoutes, handleTutorialRoutes, handleRewindRoutes, handleSidebarLinkRoutes, handleExperimentRoutes,
+  handleAnalyticsRoutes, handleClientErrorRoutes, handleVitalsRoutes, handleSaturdayFoolsRoutes,
+  handleRelayRoutes, handleChatLinkRoutes, handleWempoChatModRoutes,
 ];
 
 const answerApi = dispatch(API_HANDLERS, () => {
@@ -177,15 +194,17 @@ async function routeApi(request, env, ctx) {
   return answer;
 }
 
-async function serveStatic(request, env) {
+async function serveStatic(request, env, ctx) {
   if (!env.ASSETS) return json({ error: "static assets are not configured." }, 503);
   try {
     const url = new URL(request.url);
-    const page = await stampPage(honestStatus(await env.ASSETS.fetch(unconditional(request)), url), env, request, url);
+    const file = honestStatus(await env.ASSETS.fetch(unconditional(request)), url);
+    const page = await stampPage(file, env, request, url, (read) => answerRequest(read, env, ctx));
     // An old address may have moved; only a 404 is looked up.
     const moved = page.status === 404 ? await permalinkRedirect(request, env, url) : null;
     if (moved) await page.body?.cancel();
-    return secureResponse(moved ?? page);
+    else countPageView(request, env, url, page, ctx);
+    return moved ? secureResponse(moved) : markAdminHost(secureResponse(page), env, url);
   } catch (error) {
     console.error("static asset request failed:", error instanceof Error ? error.name : "unknown");
     return json({ error: "the requested page could not be loaded:(" }, 500);
@@ -205,6 +224,15 @@ async function answerApiRequest(request, env, ctx, path) {
   }
 }
 
+async function adminHandoff(request, env, url) {
+  try {
+    const step = await handleAdminHandoff(request, env, url);
+    return step && secureResponse(step);
+  } catch (error) {
+    return errorReply(error, "admin handoff failed:");
+  }
+}
+
 async function answerRequest(request, env, ctx) {
   const url = new URL(request.url);
   const canonical = configuredOrigin(env?.SITE_ORIGIN);
@@ -213,6 +241,8 @@ async function answerRequest(request, env, ctx) {
   }
   const scene = await maintenanceScene(env);
   if (scene) return maintenancePage(request, env, scene);
+  const otherHost = adminHostRouting(request, env, url);
+  if (otherHost) return otherHost;
   if (url.pathname.startsWith("/api/")) return answerApiRequest(request, env, ctx, url.pathname);
   const closed = await maintenanceRefusal(request, env, url.pathname);
   if (closed) return closed;
@@ -221,14 +251,14 @@ async function answerRequest(request, env, ctx) {
   if (anubisPage) return anubisPage;
   const gated = await anubisCheck(request, env);
   if (gated) return gated;
-  return serveStatic(request, env);
+  return (await adminHandoff(request, env, url)) ?? serveStatic(request, env, ctx);
 }
 
 export default {
   // Members and guests go straight through; crawlers are counted, and refused
   // once their share of the day is spent (api/core/crawler-budget.js).
   async fetch(request, sharedEnv, ctx) {
-    const requestEnv = withRequestDb(sharedEnv);
+    const requestEnv = withRequestDb(envForHost(sharedEnv, new URL(request.url)));
     const response = await withCrawlerBudget(request, requestEnv, ctx, (env) => answerRequest(request, env, ctx));
     // Open tabs hear about a write over the live connection.
     pokeAfterWrite(request, response, requestEnv, ctx);

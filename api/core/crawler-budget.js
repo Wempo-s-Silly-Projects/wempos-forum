@@ -69,9 +69,13 @@ const ROBOT = new RegExp([
 
 // ---- who is asking ---------------------------------------------------------
 
-function looksLikeRobot(request, path) {
+export function robotUserAgent(request) {
   const agent = request.headers.get("User-Agent") || "";
-  if (!BROWSER.test(agent) || ROBOT.test(agent)) return true;
+  return !BROWSER.test(agent) || ROBOT.test(agent);
+}
+
+function looksLikeRobot(request, path) {
+  if (robotUserAgent(request)) return true;
   if (AGENT_PATHS.has(path) || BOARD_FEED.test(path) || path.startsWith("/.well-known/")) return true;
   // Browsers never ask for markdown; agents do.
   return (request.headers.get("Accept") || "").toLowerCase().includes("text/markdown");
