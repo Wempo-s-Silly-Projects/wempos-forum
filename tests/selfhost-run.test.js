@@ -23,7 +23,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, fstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -151,8 +151,10 @@ test("install, run, ban, stop, back up, restore", async (t) => {
   await t.test("the keys are made once, private, and never printed", () => {
     const first = ctlOk(data, ["init-secrets"]);
     const path = join(data, "secrets.env");
-    const text = readFileSync(path, "utf8");
-    assert.equal(statSync(path).mode & 0o777, 0o600);
+    const file = openSync(path);
+    const text = readFileSync(file, "utf8");
+    assert.equal(fstatSync(file).mode & 0o777, 0o600);
+    closeSync(file);
     for (const key of ["PASSWORD_PEPPER", "ANUBIS_SECRET", "SETUP_SECRET", "RELAY_TOKEN"]) {
       const [, value] = new RegExp(`^${key}=(\\S{32,})$`, "m").exec(text);
       assert.ok(!first.includes(value), key + " was printed");
