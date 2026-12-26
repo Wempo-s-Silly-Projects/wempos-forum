@@ -833,6 +833,19 @@ const OPENAPI_PATHS = {
       },
     },
   },
+  "/api/version/schema": {
+    get: {
+      operationId: "getSchemaVersion",
+      summary: "Names of the database migrations applied on this forum",
+      responses: {
+        200: okJson({
+          type: "object",
+          required: ["migrations"],
+          properties: { migrations: { type: "array", items: { type: "string" } } },
+        }),
+      },
+    },
+  },
 };
 
 export function openApiDocument(env: Env, origin: string, name: string) {

@@ -46,6 +46,7 @@ path = [
   "translator.yml",
   "wempos-forum.sublime-project",
   ".gitleaks.toml",
+  ".gitleaksignore",
   ".mcp.json",
   ".bestpractices.json",
   ".semgrepignore",
