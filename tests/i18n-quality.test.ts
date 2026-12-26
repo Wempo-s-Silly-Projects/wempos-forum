@@ -107,7 +107,10 @@ test("planted errors in a copy of the locale files are all caught", () => {
       plant(code, key, (table(code)[key] ?? "").replace(/\{(\w+)\}/, "{$1"), ["placeholder"], "broken brace");
       if (withTag.length) {
         [code, key] = fresh(all, withTag);
-        plant(code, key, (table(code)[key] ?? "").replace(/<\/?[a-z]+[^>]*>/i, ""), ["html-tag"], "lost tag");
+        const text = table(code)[key] ?? "";
+        const tag = /<\/?[a-z]+[^>]*>/i.exec(text)?.[0] ?? "";
+        const at = text.indexOf(tag);
+        plant(code, key, text.slice(0, at) + text.slice(at + tag.length), ["html-tag"], "lost tag");
       }
       [code, key] = fresh(["fr", "pt", "ru", "uk", "hr"], plurals);
       plant(code, key, (table(code)[key] ?? "").replace(/\{count\}\s*/, ""), ["plural", "placeholder"], ".one without {count}");
