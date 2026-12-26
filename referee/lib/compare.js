@@ -131,7 +131,7 @@ export function pageParts(html) {
       continue;
     }
     const opening = lower.slice(at, past(">", at));
-    const isScript = /^<script[\s>]/.test(opening);
+    const isScript = opening.startsWith("<script") && " \n\t>".includes(opening[7]);
     done = isScript ? past(">", past("</script", at)) : at + opening.length;
     // Data for the page and structured data are content, not code.
     const isCode = isScript ? !/type="application\/(ld\+json|json)"/.test(opening) : opening.startsWith("<link") && opening.includes('rel="modulepreload"');
