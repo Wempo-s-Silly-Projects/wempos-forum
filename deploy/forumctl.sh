@@ -153,10 +153,12 @@ verify() {
 restore() {
   local file="${1:?usage: forumctl restore <backup.tar.gz>}"
   [ -f "$file" ] || die "no file $file"
-  local staged="$DATA_DIR/backups/.restore-$$.tar.gz"
-  # shellcheck disable=SC2064 # expand now: staged is local, and die exits
-  trap "rm -f '$staged'" EXIT
-  cp "$file" "$staged" && chown "$SERVICE_USER:$SERVICE_USER" "$staged"
+  # Its own folder, so messages can call the backup by its real name.
+  local staging="$DATA_DIR/backups/.restore-$$" staged
+  staged="$staging/$(basename "$file")"
+  # shellcheck disable=SC2064 # expand now: staging is local, and die exits
+  trap "rm -rf '$staging'" EXIT
+  mkdir "$staging" && cp "$file" "$staged" && chown -R "$SERVICE_USER:$SERVICE_USER" "$staging"
   ctl verify "$staged" || die "that backup didn't pass its checks; nothing was changed"
   local safety; safety="$DATA_DIR/backups/forum-before-restore-$(date -u +%Y%m%dT%H%M%SZ).tar.gz"
   say "taking a safety backup of what's here now"
@@ -169,7 +171,7 @@ restore() {
     start
     die "restore failed; the old data is back in place"
   fi
-  rm -f "$staged"
+  rm -rf "$staging"
   start
   wait_healthy || die "the forum didn't come back after the restore; see: sudo forumctl logs"
   say "restored and running"
@@ -303,6 +305,7 @@ make_owner() {
   local domain host
   domain="$(sed -n 's/^DOMAIN=//p' "$DATA_DIR/install.conf" 2>/dev/null | head -1)"
   host="${domain:-127.0.0.1}"
+  local address="${domain:-$(hostname -I 2>/dev/null | awk '{print $1}')}"
   local tmp; tmp="$(mktemp -d)"; chmod 700 "$tmp"
   # shellcheck disable=SC2064 # expand now: tmp is local, and die exits
   trap "rm -rf '$tmp'" EXIT
@@ -315,7 +318,7 @@ make_owner() {
   local code
   code="$("${web[@]}" -o "$tmp/reply" -w '%{http_code}' -H "Content-Type: application/json" -H "X-CSRF-Token: $token" --data-binary "@$tmp/body" "https://$host/api/setup")"
   if [ "$code" = 201 ]; then
-    say "owner $name made. sign in at https://$host/ (the first post asks for country and birth month once)"
+    say "owner $name made. sign in at https://${address:-localhost}/ (the first post asks for country and birth month once)"
   else
     die "the forum said no ($code): $("$NODE" -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).error))}catch{process.stdout.write(s.slice(0,200))}})' < "$tmp/reply")"
   fi

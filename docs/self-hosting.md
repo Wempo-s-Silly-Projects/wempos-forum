@@ -48,8 +48,12 @@ sudo bash install.sh --domain forum.example.org
 other options: `--port N` (the forum's internal port, default 8787),
 `--ref NAME` (another branch or tag), `--source PATH` (install from a folder
 or `.tar.gz` you already have), `--no-start`. running the installer again keeps
-your data and secrets; pass the same `--domain` and `--port` every time, since
-it rewrites those from the options you give it.
+your data, secrets, domain and port; pass `--domain` or `--port` again only to
+change them.
+
+when it's done it prints your forum's address. with a domain that's
+`https://forum.example.org`; without one it's the machine's own IP address,
+and `https://localhost` works too if you're on that machine.
 
 ### what the installer does
 
@@ -65,7 +69,8 @@ it rewrites those from the options you give it.
 
 ### make the owner account
 
-open `https://<your forum>/setup`. it asks for a setup key; get it with:
+open `/setup` at the address the installer printed (for example
+`https://localhost/setup`). it asks for a setup key; get it with:
 
 ```sh
 sudo forumctl setup-key
@@ -75,7 +80,8 @@ don't share that key. the setup page only works while the forum has no owner.
 
 no browser on hand, or setting up from a script? make the owner from the
 command line instead. it asks for the password (or reads one line from
-stdin) and runs the same checks as the setup page:
+stdin) and runs the same checks as the setup page. names are 3 to 24 letters,
+numbers or underscores, passwords 12 to 128 characters:
 
 ```sh
 sudo forumctl make-owner yourname
@@ -115,6 +121,7 @@ way.
 | `sudo forumctl backup [FILE]` | back up everything now |
 | `sudo forumctl verify FILE` | check a backup without touching anything |
 | `sudo forumctl restore FILE` | replace the forum's data with a backup |
+| `sudo forumctl import FILE.sql` | bring in [a forum from Cloudflare](#moving-a-forum-from-cloudflare) |
 | `sudo forumctl update [REF]` | install a newer version |
 | `sudo forumctl rollback [--with-data]` | go back one release (up to two) |
 | `sudo forumctl counts` | how many tables, rows, users and posts |
@@ -327,7 +334,7 @@ some things lean on services a copy on your machine doesn't have:
 
 - the forum's code already speaks SQLite (Cloudflare D1 is SQLite), so it runs
   unchanged.
-- all 107 migrations apply with no changes.
+- every database migration applies with no changes.
 - the database is a plain file, so backup and restore are simple and exact:
   every table is checksummed on the way in and on the way out.
 - when we tried translating to Postgres, it accepted 928 of 978 statements, and

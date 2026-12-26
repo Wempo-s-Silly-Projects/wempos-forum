@@ -314,8 +314,13 @@ if [ "$START" = 1 ]; then
   forumctl wait-healthy || die "the forum didn't come up; see: sudo forumctl logs"
 fi
 
+if [ "$START" != 1 ]; then
+  say "everything is in place; --no-start, so nothing was started or restarted"
+  exit 0
+fi
+
 ADDR="$ORIGIN"
-[ -n "$ADDR" ] || ADDR="https://$(hostname -I 2>/dev/null | awk '{print $1}')"
+[ -n "$ADDR" ] || ADDR="https://$({ hostname -I 2>/dev/null || true; } | awk '{print $1}')"
 [ "$ADDR" != "https://" ] || ADDR="https://localhost"
 CERT_NOTE=""
 [ -n "$DOMAIN" ] || CERT_NOTE="
@@ -323,7 +328,7 @@ CERT_NOTE=""
   once. Click through it, or trust $CADDY_DATA/pki/authorities/local/root.crt.
   For a real site, point a domain here and rerun with --domain your.domain"
 OWNER_NOTE="  Owner account:   already made"
-if [ "$START" != 1 ] || grep -q '"required":true' < <(curl -fsS "http://127.0.0.1:$PORT/api/setup/status" 2>/dev/null); then
+if grep -q '"required":true' < <(curl -fsS "http://127.0.0.1:$PORT/api/setup/status" 2>/dev/null); then
   OWNER_NOTE="  Make the owner:  $ADDR/setup   (it asks for a setup key; get it with:
                    sudo forumctl setup-key )
                    or, without a browser: sudo forumctl make-owner NAME"
