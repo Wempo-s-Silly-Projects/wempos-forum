@@ -49,6 +49,7 @@ test("every source's old path shapes parse to a topic or post id", () => {
     ["xenforo", "/threads/my-slug.12/post-99", "post:99"],
     ["xenforo", "/posts/99/", "post:99"],
     ["xenforo", "/community/index.php?threads/my-slug.12/", "topic:12"],
+    ["xenforo", "/community/?threads/my-slug.12/", "topic:12"],
     ["mybb", "/showthread.php?tid=12", "topic:12"],
     ["mybb", "/showthread.php?tid=12&pid=99", "post:99"],
     ["mybb", "/thread-12.html", "topic:12"],

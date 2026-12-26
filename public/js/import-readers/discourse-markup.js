@@ -35,7 +35,7 @@
 //   inline HTML                               -> tags dropped, text kept
 // Code (fences and `spans`) is never touched. Pure string work: the result
 // is text for the post body, never HTML.
-import { htmlToMarkup, safeLink, visibleHtml } from "./html-text.js";
+import { htmlToMarkup, safeLink, shownParts, visibleHtml } from "./html-text.js";
 import { decodeEntities } from "./markup.js";
 
 const BASE62 = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -418,4 +418,54 @@ export function convertDiscourseRaw(raw, html = false, options = {}) {
   }
   s = decodeEntities(htmlToMarkup(s));
   return { text: finish(s, ctx), uploads: ctx.uploads, remoteImages: ctx.remoteImages, polls: ctx.polls, hiddenParts: ctx.hidden };
+}
+
+// --- only what the old forum's own page showed ---
+// `cooked` is the page Discourse made of a post, as visitors got it. An add-on
+// that hides text takes it out there, whatever the add-on or its tags are
+// called, so a line with words that aren't on the page stays behind.
+
+const WORD = /[\p{L}\p{N}]{3,}/gu;
+/** Codes whose settings Discourse turns into something else to look at. */
+const SETTINGS = /\[(?:date|date-range|timezones|wrap|event|calendar|chat|policy|grid|poll|quote)\b[^\]\n]*\]/gi;
+/** The page names the quoted member by username, we by the name in the quote. */
+const QUOTED_NAME = /^(?:> ?)+@[^\n]*?: /;
+const FENCE_LINE = /^[>\s]*(?:`{3,}|~{3,})/;
+/** A link on its own line can turn into a player or a preview. */
+const LONE_LINK = /^[>\s]*https?:\/\/\S*?([^\s/?=&#]+)\/?\s*$/i;
+
+const plain = (s) => s.normalize("NFKC").toLowerCase();
+const wordsOf = (s) => plain(s.replace(/&#?\w+;/g, " ")).match(WORD) ?? [];
+
+/** true: every word is on the page; false: one isn't; null: no words to go by. */
+function isOnPage(line, page, source) {
+  const inSource = FENCE_LINE.test(line) ? line : LONE_LINK.exec(line)?.[1];
+  const words = wordsOf(inSource ?? line.replace(QUOTED_NAME, "").replace(SETTINGS, " ").replace(/\(image(?=[:)])/g, "("));
+  if (words.length === 0) return null;
+  return words.every((word) => (inSource === undefined ? page : source).includes(word));
+}
+
+/** Is this upload on the page, under any of its names? */
+function uploadOnPage(ref, cooked) {
+  const names = [ref.sha1, ref.sha1 && base62FromSha1(ref.sha1), ref.url?.split("/").pop()].filter(Boolean);
+  return names.some((name) => cooked.includes(name));
+}
+
+/** What convertDiscourseRaw made, without what the page didn't show:
+ *  everything from the first such line to the last. */
+export function asPageShowed(rendered, cooked) {
+  const page = plain(shownParts(cooked).map(decodeEntities).join(" "));
+  const source = plain(decodeEntities(cooked));
+  const lines = rendered.text.split("\n");
+  const seen = lines.map((line) => isOnPage(line, page, source));
+  let from = seen.indexOf(false);
+  let to = seen.lastIndexOf(false);
+  const uploads = rendered.uploads.filter((ref) => uploadOnPage(ref, cooked));
+  const remoteImages = rendered.remoteImages.filter((url) => source.includes(plain(url)));
+  if (from < 0) return { ...rendered, uploads, remoteImages, hiddenParts: rendered.hiddenParts + (uploads.length < rendered.uploads.length ? 1 : 0) };
+  // Lines too short to check go with the hidden ones they touch.
+  while (seen[from - 1] === null) from -= 1;
+  while (seen[to + 1] === null) to += 1;
+  const text = [...lines.slice(0, from), "", ...lines.slice(to + 1)].join("\n").trim();
+  return { ...rendered, text, uploads, remoteImages, hiddenParts: rendered.hiddenParts + 1 };
 }

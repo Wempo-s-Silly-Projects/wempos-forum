@@ -64,7 +64,7 @@ const POSTS = [
 
 function dumpSql(loginRequired = false) {
   const posts = POSTS.map(([id, user, topic, num, raw, created, updated, reply, deleted, hidden, type]) =>
-    [id, user, topic, num, raw, "<p>cooked</p>", created, updated, reply, deleted, hidden, type]);
+    [id, user, topic, num, raw, `<p>${raw}</p>`, created, updated, reply, deleted, hidden, type]);
   return [
     "--\n-- PostgreSQL database dump\n--\n\nSET statement_timeout = 0;\n",
     "CREATE TABLE public.posts (\n    id integer NOT NULL\n);\n\n",

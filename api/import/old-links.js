@@ -116,8 +116,8 @@ function decoded(path) {
 /** Everything the address may mean, best guess first: [{ source, kind, id }]. */
 export function parseOldPath(pathname, search) {
   const plain = search.replaceAll("&amp;", "&"); // copied out of a page's source
-  // XenForo and MyBB's archive can hold the path in the query: /index.php?threads/slug.12/
-  const [whole, inQuery] = (/(^|\/)index\.php$/.test(pathname) && /^\?([a-z][a-z0-9_-]*\/[^&=]*|thread-[\d-]+\.html)/i.exec(plain)) || [""];
+  // XenForo and MyBB's archive can hold the path in the query: /index.php?threads/slug.12/, "index.php" or not
+  const [whole, inQuery] = (/(^|\/)(?:index\.php)?$/.test(pathname) && /^\?([a-z][a-z0-9_-]*\/[^&=]*|thread-[\d-]+\.html)/i.exec(plain)) || [""];
   const path = decoded(inQuery ? pathname.replace(/index\.php$/, "") + inQuery : pathname);
   if (path === null) return [];
   const query = new URLSearchParams(plain.slice(whole.length));

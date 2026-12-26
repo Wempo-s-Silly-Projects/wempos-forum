@@ -67,7 +67,7 @@ async function readAll(source, file, oldSiteUrl, addons) {
       return Promise.resolve({});
     },
   };
-  await runUpload(file, { source, communityName: "dry run", oldSiteUrl, consent: { ownerOfForum: true, membersTold: true }, harmlessAddons: addons.map(({ id }) => id) }, io);
+  await runUpload(file, { source, communityName: "dry run", oldSiteUrl, consent: { ownerOfForum: true, membersTold: true }, harmlessAddons: addons.map(({ id }) => id), sampleMatches: true }, io);
   if (!summary) throw new Error("the reader stopped before the end");
   return { summary, missing, addons, estimate: estimateImport(summary, { searchOn: false, dbBytes: null }) };
 }
@@ -84,7 +84,8 @@ export function addonLines(addons) {
   if (addons.length === 0) return [];
   return ["", "check this first. a backup doesn't say what an add-on kept from visitors, and these could have hidden posts, links or pictures:",
     ...addons.map(({ name }) => `  ${name || "the backup has no list of its add-ons, so think back: did any of them hide things?"}`),
-    "if one of them did, don't bring this backup in: what it hid would show. the import asks you about them before it sends anything."];
+    "if one of them did, don't bring this backup in: what it hid would show. the import asks you about them before it sends anything.",
+    ...(addons.some(({ name }) => !name) ? ["it also gives you a few posts from every board to compare with your old forum."] : [])];
 }
 
 export function reportText({ summary, estimate, missing, addons }) {

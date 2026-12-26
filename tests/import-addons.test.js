@@ -24,6 +24,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mybbPlugins, needKnownAddons, UnknownAddonsError } from "../public/js/import-readers/addons.js";
+import { SampleNeededError, SamplePicker } from "../public/js/import-readers/sample.js";
 import { runUpload } from "../public/js/import-readers/upload-run.js";
 import { dryRun, reportText } from "../scripts/import-check.js";
 import { readFileSync } from "node:fs";
@@ -44,14 +45,15 @@ const FORUMS = [
 ];
 
 /** Runs the upload and says what went out, and what the owner got asked. */
-async function attempt(source, text, harmlessAddons = []) {
+async function attempt(source, text, harmlessAddons = [], more = {}) {
   let pieces = 0;
   const io = { json: async () => ({ jobId: 1 }), put: async () => { pieces += 1; return {}; } };
   const consent = { ownerOfForum: true, membersTold: true };
   try {
-    await runUpload(fileOf(text), { source, communityName: "x", consent, harmlessAddons }, io);
+    await runUpload(fileOf(text), { source, communityName: "x", consent, harmlessAddons, ...more }, io);
     return { pieces, asked: [] };
   } catch (error) {
+    if (error instanceof SampleNeededError) return { pieces, sample: error.sample };
     if (!(error instanceof UnknownAddonsError)) throw error;
     return { pieces, asked: error.addons };
   }
@@ -90,4 +92,37 @@ test("the dry run names them", async () => {
   assert.ok(run.summary.posts > 0);
   assert.match(reportText(run), new RegExp(`check this first[\\s\\S]*${name}`));
   assert.doesNotMatch(reportText({ ...run, addons: [] }), /check this first/);
+});
+
+test("no list of add-ons: a sample has to be compared before anything is sent", async () => {
+  const first = await attempt("phpbb", PHPBB, ["*"], { oldSiteUrl: "https://old.example/" });
+  assert.equal(first.pieces, 0, "nothing was sent");
+  assert.ok(first.sample.length > 0);
+  for (const { board, posts } of first.sample) {
+    assert.ok(board);
+    assert.ok(posts.length > 0 && posts.length <= 3);
+    for (const post of posts) assert.match(post.url, /^https:\/\/old\.example\/viewtopic\.php\?t=\d+$/);
+  }
+  const second = await attempt("phpbb", PHPBB, ["*"], { sampleMatches: true });
+  assert.deepEqual(second.asked, []);
+  assert.ok(second.pieces > 0);
+});
+
+test("the sample: newest, oldest and a code nobody knows, from every board", () => {
+  const picker = new SamplePicker("https://old.example");
+  const post = (id, placeId, createdAt, body, topicId = null) => ({ sourceId: id, placeId, createdAt, body, topicId, oldPaths: [`/p/${id}`], images: [] });
+  picker.add({ places: [{ sourceId: "1", name: "one" }, { sourceId: "2", name: "two" }], posts: [
+    post("a", "1", 20, "middle"), post("b", "1", 10, "first"), post("c", "1", 30, "last"), post("d", "1", 31, "re", "c"),
+    post("e", "1", 32, `${"long ".repeat(100)}[members-box]psst[/members-box]`, "a"), post("f", "2", 5, "alone"),
+  ] });
+  const [one, two] = picker.sample();
+  assert.deepEqual(one.posts.map(({ url, replies, reply }) => [url, replies, reply]), [
+    ["https://old.example/p/e", 0, true], ["https://old.example/p/c", 1, false], ["https://old.example/p/b", 0, false],
+  ]);
+  assert.match(one.posts[0].text, /members-box/, "the excerpt shows the odd part");
+  assert.deepEqual(two, { board: "two", posts: [{ url: "https://old.example/p/f", text: "alone", replies: 0, reply: false }] });
+  const many = new SamplePicker("");
+  many.add({ places: [], posts: Array.from({ length: 300 }, (_, i) => post(String(i), String(i % 150), i, "x")) });
+  assert.equal(many.sample().length, 150, "every board, however many");
+  assert.ok(many.sample().every(({ posts }) => posts.length === 1));
 });

@@ -30,12 +30,13 @@
 // piece is held at a time. Pieces are numbered, and the server keeps the
 // first copy of each number, so a retry (or picking the file again after a
 // reload) never doubles anything.
-import { needKnownAddons, UnknownAddonsError } from "./addons.js";
+import { needKnownAddons, UNLISTED_ADDONS, UnknownAddonsError } from "./addons.js";
 import { sqlTextOpener } from "./archive.js";
 import { BACKUP_FILE_PREFIX, readDiscourse } from "./discourse.js";
 import { readFlarum } from "./flarum.js";
 import { readMybb } from "./mybb.js";
 import { readPhpbb } from "./phpbb.js";
+import { SampleNeededError, SamplePicker } from "./sample.js";
 import { gunzipIfNeeded, readTar } from "./tar.js";
 import {
   encodeImageFrame, gzipBytes, imageSeq, MAX_UPLOAD_PIECE_BYTES, RECORDS_PIECE_TEXT_BYTES, recordLines, STAGE_IMAGE_PREFIX,
@@ -216,7 +217,9 @@ async function readImage(body, size) {
 const mimeOf = (name) => MIME[(name.split(".").pop() ?? "").toLowerCase()] ?? "application/octet-stream";
 
 /** Start (or carry on) an upload, send everything, and say it's done.
- *  The server then shows the estimate and waits for the owner's go. */
+ *  The server then shows the estimate and waits for the owner's go. Stops
+ *  before anything is sent with UnknownAddonsError or SampleNeededError; the
+ *  owner's answers go in `harmlessAddons` and `sampleMatches` the next time. */
 export async function runUpload(file, request, io, onProgress = () => {}) {
   const jobId = request.jobId ?? Number((await io.json("/api/admin/import/upload/start", {
     source: request.source, communityName: request.communityName, oldSiteUrl: request.oldSiteUrl ?? "", fileBytes: file.size, consent: request.consent,
@@ -237,6 +240,16 @@ export async function runUpload(file, request, io, onProgress = () => {}) {
     bytesRead = 0;
     return fileBytes(file, (n) => { bytesRead += n; });
   };
+  // No list of add-ons: the owner compares a sample before anything is sent.
+  if (request.harmlessAddons?.includes(UNLISTED_ADDONS) && !request.sampleMatches) {
+    const picker = new SamplePicker(request.oldSiteUrl);
+    for await (const batch of guarded(readerFor(request, reopen))) {
+      picker.add(batch);
+      tallyBatch(tally, batch);
+      report();
+    }
+    throw new SampleNeededError(picker.sample());
+  }
   const book = new PictureBook();
   for await (const raw of guarded(readerFor(request, reopen))) {
     const members = raw.members.map(withoutPassword);

@@ -23,7 +23,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { attachmentParts } from "../public/js/import-readers/common.js";
-import { convertDiscourseRaw } from "../public/js/import-readers/discourse-markup.js";
+import { asPageShowed, convertDiscourseRaw } from "../public/js/import-readers/discourse-markup.js";
 import { convertFlarumText, flarumHiding } from "../public/js/import-readers/flarum-markup.js";
 import { CustomCodes } from "../public/js/import-readers/hidden-text.js";
 import { htmlToMarkup, visibleHtml } from "../public/js/import-readers/html-text.js";
@@ -44,6 +44,8 @@ function mycodes(...rows) {
 
 test("what a browser shows of a piece of HTML", () => {
   const cases = [
+    ["a<input list=x><datalist id=x><option>s</datalist>b", "a<input list=x>b"], ["a<ruby>b<rp>s</rp></ruby>", "a<ruby>b</ruby>"], ["a<div popover>s</div>b", "ab"],
+    ["a<svg><desc>s</desc></svg>b", "a<svg></svg>b"], ["a<meter value=1>s</meter>b", "a<meter value=1></meter>b"], ["a<b style='color: transparent'>s</b>b", "ab"],
     ["a<!-- s -->b", "ab"], ["a<!--> b", "a b"], ["a<!-- s --!>b", "ab"], ["a<!-- s", "a"], ["a<!--[if IE]>s<![endif]-->b", "ab"],
     ["a<![if !IE]>b<![endif]>c", "abc"], ['a<div style="display:none">s<div>s</div>s</div>b', "ab"], ["a<span STYLE='color:red; Display : /**/ none !important'>s</span>b", "ab"],
     ["a<p hidden>s<b>s</b></p>b", "ab"], ["a<p hidden>s<div>b</div>", "a<div>b</div>"], ['a<span class="x d-none">s</span>b', "ab"],
@@ -271,4 +273,29 @@ test("walls of half-open footnotes and template questions are read in linear tim
   convertDiscourseRaw("[^".repeat(100_000));
   phpbbCodes(["x", "[x]{TEXT}[/x]", `<xsl:choose>${'<xsl:when test="$S_IS_BOT">'.repeat(100_000)}</xsl:choose>`]);
   assert.ok(performance.now() - start < 5000);
+});
+
+test("a Discourse post keeps only what its old page showed, whatever the add-on is called", () => {
+  const read = (raw, cooked) => asPageShowed(convertDiscourseRaw(raw), cooked);
+  const boxed = read("found the spot\n\n[some-box]\n42\n\nsecret hill\n[/some-box]\n\nbring boots", '<p>found the spot</p><div class="box-placeholder" data-n="0"></div><p>bring boots</p>');
+  assert.equal(boxed.text, "found the spot\n\nbring boots");
+  assert.equal(boxed.hiddenParts, 1);
+  assert.equal(read('by hand\n\n<div class="some-box">\n\nplace: secret\n\n</div>', "<p>by hand</p><div></div>").text, "by hand");
+  assert.equal(read("all secret", "<p>log in to read this</p>").text, "");
+  // Things that look different on the page, but were all there.
+  for (const [raw, cooked] of [
+    ['[quote="Zoë Bright, post:2, topic:3, username:zoe"]\nhello there\n[/quote]\n\nagreed', '<aside data-username="zoe"><div>zoe:</div><blockquote><p>hello there</p></blockquote></aside><p>agreed</p>'],
+    ["```sql\nselect one\n```", '<pre><code class="lang-sql">select one</code></pre>'],
+    ["https://www.youtube.com/watch?v=dQ-KETTLE_1", '<div class="lazy-video-container" data-video-id="dQ-KETTLE_1"></div>'],
+    ["**bold** w<b>or</b>ld &hearts; [link](https://a.example/x)", '<p><strong>bold</strong> w<b>or</b>ld ♥ <a href="https://a.example/x">link</a></p>'],
+    ['see you [date=2024-01-02 timezone="Europe/Rome"]', '<p>see you <span class="discourse-local-date" data-date="2024-01-02">2024-01-02T00:00:00Z</span></p>'],
+  ]) assert.deepEqual(read(raw, cooked), convertDiscourseRaw(raw), raw);
+});
+
+test("a picture the old page didn't show stays behind too", () => {
+  const sha = "1111111111111111111111111111111111111111";
+  const raw = `look\n\n![](/uploads/default/original/1X/${sha}.png)`;
+  assert.equal(asPageShowed(convertDiscourseRaw(raw), `<p>look</p><img src="//cdn.example/optimized/1X/${sha}_2_690x388.png">`).uploads.length, 1);
+  const hidden = asPageShowed(convertDiscourseRaw(raw), "<p>look</p>");
+  assert.deepEqual([hidden.uploads.length, hidden.hiddenParts], [0, 1]);
 });

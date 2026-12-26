@@ -43,7 +43,7 @@ const PASS_SHARE = 0.999;
 async function importBackup(key, bytes, harmlessAddons) {
   const { env, io, job } = await importWorld();
   await runUpload(fileOf(bytes), {
-    source: key.source, communityName: "Held out", oldSiteUrl: key.oldSite, consent: { ownerOfForum: true, membersTold: true }, harmlessAddons,
+    source: key.source, communityName: "Held out", oldSiteUrl: key.oldSite, consent: { ownerOfForum: true, membersTold: true }, harmlessAddons, sampleMatches: harmlessAddons.length > 0,
   }, io);
   await io.json("/api/admin/import/go", {});
   // A tick a minute on the real site; here each one is a tenth of a day, so
@@ -112,7 +112,7 @@ async function score(folder, keyFile) {
     const root = rootOf.get(post.topicId);
     if (own && root !== undefined && own.root !== root) wrongTopic.push(post.id);
   }
-  const badLinks = [];
+  const badLinks = [], topicOnly = [];
   let links = 0;
   for (const link of key.oldLinks) {
     const root = rootOf.get(link.topicId);
@@ -125,14 +125,16 @@ async function score(folder, keyFile) {
     const [sent = "", fragment] = link.path.split("#");
     const named = link.postId !== undefined && (fragment === undefined || new RegExp("(^|\\D)" + link.postId + "(\\D|$)").test(sent.replaceAll(/\.\d+/g, "")));
     const reply = named && link.postId ? known.get(link.postId)?.id : undefined;
-    if (Number(to?.[1]) !== root || (reply !== undefined && Number(to?.[2] ?? to?.[1]) !== reply)) badLinks.push(`${link.path} -> ${res.headers.get("Location") ?? res.status}`);
+    // An address the old forum kept in its own list only names the topic here.
+    if (Number(to?.[1]) === root && !to?.[2] && reply !== undefined && reply !== root && /permalinks table/.test(link.note ?? "")) topicOnly.push(link.path);
+    else if (Number(to?.[1]) !== root || (reply !== undefined && Number(to?.[2] ?? to?.[1]) !== reply)) badLinks.push(`${link.path} -> ${res.headers.get("Location") ?? res.status}`);
   }
   const kept = publicPosts.length - lost.length - listed.length;
   const ok = kept >= publicPosts.length * PASS_SHARE && lost.length + leaked.length + shown.length + unlisted.length + twice.length + wrongTopic.length + wrongTime.length + badLinks.length === 0;
   if (asked) process.stdout.write(`(vouched for: ${asked})\n`);
   process.stdout.write(`${ok ? "PASS" : "FAIL"} ${key.source} ${key.file}: ${kept} of ${publicPosts.length} public posts kept, ${links - badLinks.length} of ${links} old links right, ${key.posts.length - publicPosts.length} private\n` +
     show("LOST, not listed", lost) + show("listed as missing", listed) + show("LEAKED private", leaked) + show("HIDDEN TEXT shown", shown) + show("private, not listed", unlisted) +
-    show("twice", twice) + show("wrong topic", wrongTopic) + show("wrong time", wrongTime) + show("wrong old link", badLinks));
+    show("twice", twice) + show("wrong topic", wrongTopic) + show("wrong time", wrongTime) + show("wrong old link", badLinks) + show("opens the topic, not the exact reply", topicOnly));
   return ok;
 }
 

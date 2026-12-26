@@ -34,17 +34,20 @@ const TAG_NAME = /<(\/?)([A-Za-z][^\s/>]*)/y;
 const GAP = /[\s/]*/y;
 const ATTR = /([^\s/>=][^\s/>=]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>][^\s>]*)))?/y;
 const VOID = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"]);
-/** Never shown as text by a browser that runs scripts. */
-const UNSEEN = new Set(["script", "style", "template", "noscript", "noframes", "noembed", "title", "head"]);
+/** Never shown as text by a browser that runs scripts: the HTML standard's
+ *  "Hidden elements" (15.3.1, read 2026-12-26), and the parts of SVG and
+ *  MathML that only describe or define something. */
+const UNSEEN = new Set(["script", "style", "template", "noscript", "noframes", "noembed", "title", "head", "datalist", "rp",
+  "defs", "desc", "metadata", "symbol", "clippath", "mask", "pattern", "marker", "annotation", "annotation-xml", "mphantom"]);
 /** These show themselves; the words inside are for browsers that can't. */
-const PLAYERS = new Set(["iframe", "object", "audio", "video", "canvas"]);
+const PLAYERS = new Set(["iframe", "object", "audio", "video", "canvas", "progress", "meter"]);
 const PLAYER_PARTS = /<(?:source|embed)\b[^<>]*>/gi;
 /** Inside these only their own end tag counts. */
 const RAW_TEXT = new Set(["script", "style", "noscript", "noframes", "noembed", "iframe", "title"]);
 /** A <p> ends where one of these starts. */
 const ENDS_P = new Set(["address", "article", "aside", "blockquote", "div", "dl", "fieldset", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "main", "nav", "ol", "p", "pre", "section", "table", "ul"]);
 const HIDDEN_CLASS = /(?:^|\s)(?:hidden|hide|d-none|display-none|invisible)(?:\s|$)/i;
-const HIDDEN_STYLE = /(?:^|;)(?:display:none|visibility:(?:hidden|collapse)|opacity:0(?:\.0*)?(?:%|!|;|$)|font-size:0(?:\.0*)?(?:[a-z%]|!|;|$))/;
+const HIDDEN_STYLE = /(?:^|;)(?:display:none|visibility:(?:hidden|collapse)|content-visibility:hidden|color:transparent|opacity:0(?:\.0*)?(?:%|!|;|$)|font-size:0(?:\.0*)?(?:[a-z%]|!|;|$))/;
 /** Pushed off the page, or squeezed to nothing. */
 const OFF_PAGE = /(?:^|;)(?:left|top|right|text-indent|margin-left|margin-top):-\d{3,}|(?:^|;)clip:rect\(0/;
 const SQUEEZED = /(?:^|;)(?:max-)?(?:height|width):0(?:px)?(?:!|;|$)/;
@@ -79,7 +82,7 @@ function readTag(s, index) {
 }
 
 function isHidden(tag) {
-  if (UNSEEN.has(tag.name) || tag.attrs.has("hidden")) return true;
+  if (UNSEEN.has(tag.name) || tag.attrs.has("hidden") || tag.attrs.has("popover")) return true;
   if (tag.name === "dialog" && !tag.attrs.has("open")) return true;
   if (tag.name === "input" && tag.attrs.get("type")?.toLowerCase() === "hidden") return true;
   if (HIDDEN_CLASS.test(tag.attrs.get("class") ?? "")) return true;
@@ -177,22 +180,26 @@ export function visibleHtml(s) {
 
 const SHOWN_ATTRS = new Set(["src", "data-src", "href", "title", "alt", "value", "placeholder", "label", "poster", "data", "content"]);
 
-/** Would a reader see `token` in this HTML? As text, or as the picture,
- *  address or tip of a tag that shows. */
-export function showsToken(html, token) {
+/** Everything a reader would see of this HTML: its text, and the pictures,
+ *  addresses and tips of the tags that show. */
+export function shownParts(html) {
   const { text } = visibleHtml(html);
+  const parts = [];
   let i = 0;
   while (i < text.length) {
     const lt = text.indexOf("<", i);
-    if (text.slice(i, lt < 0 ? text.length : lt).includes(token)) return true;
-    if (lt < 0) return false;
+    parts.push(text.slice(i, lt < 0 ? text.length : lt));
+    if (lt < 0) break;
     const read = readTag(text, lt);
     const tag = typeof read === "string" ? null : read;
-    if (tag && [...tag.attrs].some(([name, value]) => SHOWN_ATTRS.has(name) && value.includes(token))) return true;
+    if (tag) for (const [name, value] of tag.attrs) if (SHOWN_ATTRS.has(name)) parts.push(value);
     i = tag ? tag.end : lt + 1;
   }
-  return false;
+  return parts;
 }
+
+/** Would a reader see `token` in this HTML? */
+export const showsToken = (html, token) => shownParts(html).some((part) => part.includes(token));
 
 const SAFE_LINK = /^(https?:\/\/|mailto:)/i;
 

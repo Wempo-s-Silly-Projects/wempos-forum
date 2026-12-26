@@ -46,7 +46,7 @@
 //     on a later pass. Images that aren't in the tar -> image_fetch_failed.
 import { Batcher, DEFAULT_BATCH_SIZE, HIDDEN_DETAIL, hiddenPartItems, imageType, MemberBook, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
 import { AddonMarks, hideMarked } from "./addon-marks.js";
-import { convertDiscourseRaw } from "./discourse-markup.js";
+import { asPageShowed, convertDiscourseRaw } from "./discourse-markup.js";
 import { copyRows } from "./pg-copy.js";
 import { ClosedBoards, needPermissionTables } from "./privacy.js";
 import { bytesToText } from "./sql-dump.js";
@@ -94,7 +94,7 @@ const ADDONS = {
 };
 const PASS2 = new Map([
   ["posts", new Set([
-    "id", "user_id", "topic_id", "post_number", "raw", "created_at", "updated_at", "deleted_at", "hidden",
+    "id", "user_id", "topic_id", "post_number", "raw", "cooked", "created_at", "updated_at", "deleted_at", "hidden",
     "post_type", "reply_to_post_number", "cook_method",
   ])],
 ]);
@@ -442,9 +442,10 @@ function convertPost(row, topic, ctx) {
     return isFirst ? ctx.orderer.firstGone(topic.id, topic.title, extras) : [];
   }
   const place = ctx.places.use(topic.categoryId, ctx.out);
-  const rendered = convertDiscourseRaw(s(row.raw), n(row.cook_method) === COOK_RAW_HTML, {
+  const typed = convertDiscourseRaw(s(row.raw), n(row.cook_method) === COOK_RAW_HTML, {
     hideBoxes: ctx.data.hidesBoxes ? ctx.data.hideBoxes.get(id) ?? 0 : null, footnotes: ctx.data.footnotes,
   });
+  const rendered = row.cooked === undefined ? typed : asPageShowed(typed, s(row.cooked));
   const { images, missing } = uploadParts(rendered.uploads, ctx.data, id, place.name);
   const extra = [...missing, ...renderMissing(rendered, id, place.name)];
   if (rendered.text === "" && images.length === 0 && !isFirst) {

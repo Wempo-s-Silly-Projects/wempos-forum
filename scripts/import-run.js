@@ -30,6 +30,7 @@ import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
 import { pathToFileURL } from "node:url";
 import { UnknownAddonsError } from "../public/js/import-readers/addons.js";
+import { SampleNeededError } from "../public/js/import-readers/sample.js";
 import { BackupUnreadableError, runUpload } from "../public/js/import-readers/upload-run.js";
 import { IMPORT_KEY_HEADER } from "../api/import/upload-key.js";
 
@@ -62,6 +63,31 @@ function keyedIo(origin, key, fetchImpl) {
   };
 }
 
+/** Uploads, asking the owner what the backup can't say. Null when they aren't sure. */
+async function answered(upload, { say, hidNothing, looksTheSame }) {
+  const answers = {};
+  for (;;) {
+    try {
+      return await upload(answers);
+    } catch (error) {
+      if (error instanceof UnknownAddonsError) {
+        say("one check first. a backup doesn't say what an add-on kept from visitors, and anything it hid would show on your new forum.");
+        for (const addon of error.addons) if (!(await hidNothing(addon))) return null;
+        answers.harmlessAddons = error.addons.map(({ id }) => id);
+      } else if (error instanceof SampleNeededError) {
+        say("now compare a few posts. open each link on your old forum while signed out (a private window works), and check it shows the same text to a visitor.");
+        say("this is only a sample, so it can miss something. if you know of a hidden place that isn't here, look there too.");
+        for (const line of sampleLines(error.sample)) say(line);
+        if (!(await looksTheSame())) return null;
+        answers.sampleMatches = true;
+      } else throw error;
+    }
+  }
+}
+
+export const sampleLines = (sample) => sample.flatMap(({ board, posts }) => ["", `${board}:`, ...posts.flatMap(({ url, text, replies, reply }) => [
+  `  ${url || "(no old address)"}${reply ? "" : ` (${replies} ${replies === 1 ? "reply" : "replies"})`}`, `    ${text.replace(/\s+/g, " ")}`])]);
+
 /** Sends the backup and starts the import. False when the person said no. */
 export async function runImport(options) {
   const { file, say } = options;
@@ -70,21 +96,16 @@ export async function runImport(options) {
   let counted = null;
   if (job.status === "scanning") {
     say(`reading ${job.communityName} (${job.source})...`);
-    const upload = (harmlessAddons) => runUpload(file, {
+    const upload = (answers) => runUpload(file, {
       source: job.source, communityName: job.communityName, oldSiteUrl: job.oldSiteUrl, jobId: job.jobId,
-      consent: { ownerOfForum: true, membersTold: true }, harmlessAddons,
+      consent: { ownerOfForum: true, membersTold: true }, ...answers,
     }, io, (progress) => {
       options.onProgress?.(progress);
       if (progress.pass === progress.passes) counted = progress;
     });
-    const sent = await upload([]).catch(async (error) => {
-      if (!(error instanceof UnknownAddonsError)) throw error;
-      say("one check first. a backup doesn't say what an add-on kept from visitors, and anything it hid would show on your new forum.");
-      for (const addon of error.addons) if (!(await options.hidNothing(addon))) return null;
-      return upload(error.addons.map(({ id }) => id));
-    });
+    const sent = await answered(upload, options);
     if (!sent) {
-      say("ok, then this backup can't come over: the hidden things would be public. nothing was sent. you can cancel it on the import page.");
+      say("ok, then this backup can't come over: hidden things could turn public. nothing was sent. you can cancel it on the import page.");
       return false;
     }
     const { estimate: plan } = sent;
@@ -139,6 +160,7 @@ async function main() {
       hidNothing: async ({ name }) => /^y(es)?$/i.test((await prompt.ask(name
         ? `are you sure "${name}" never hid posts, links or pictures from visitors? (y/n) `
         : "this backup has no list of its add-ons. are you sure none of them hid posts, links or pictures from visitors? (y/n) ")).trim()),
+      looksTheSame: async () => /^y(es)?$/i.test((await prompt.ask("does a signed-out visitor see all of that on the old forum? if you're not sure, say n. (y/n) ")).trim()),
       confirm: async () => /^y(es)?$/i.test((await prompt.ask("bring it in? (y/n) ")).trim()),
     });
     return 0;
