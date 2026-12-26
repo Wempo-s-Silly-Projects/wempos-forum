@@ -45,6 +45,7 @@
     "types:worker": "wrangler types",
     "check": "pnpm run lint && pnpm run typecheck && pnpm test",
     "i18n:add": "node scripts/i18n-key.ts add",
+    "i18n:check": "node scripts/i18n-check.ts",
     "i18n:remove": "node scripts/i18n-key.ts remove",
     "vendor:fetch": "node scripts/vendor-fetch.ts",
     "vendor:importmap": "node scripts/vendor-importmap.ts",

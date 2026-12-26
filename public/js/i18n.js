@@ -30,7 +30,7 @@ export const DEFAULT_LOCALE = "en";
 export const STORAGE_KEY = "wempo-locale";
 const PLURAL_ONE = "one";
 const PLURAL_OTHER = "other";
-const EXTRA_PLURALS = new Set(["few", "many"]);
+const EXTRA_PLURALS = new Set(["zero", "two", "few", "many"]);
 
 /** A loaded string table (en.json and friends): key -> template. */
                                                          
@@ -224,7 +224,8 @@ function pluralRulesFor(locale        )                   {
 }
 
 // key.one / key.other come in pairs in every locale. A locale may also carry
-// key.few / key.many (Slavic counts); those are read from the active table
+// key.zero / key.two / key.few / key.many (Arabic, Hebrew, Slavic counts),
+// one per CLDR category the language has; those are read from the active table
 // only, never from the English fallback, and a missing one falls to key.other.
 function pluralTemplate(
   category        ,
