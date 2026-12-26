@@ -149,6 +149,7 @@ import { handlePostTranslationRoutes } from "./api/post-translations.ts";
 import { rememberExecutionContext } from "./api/search-index.ts";
 import { gateModulePath, offClientModuleIds, optInClientModuleIds } from "./api/core/modules.ts";
 import { publicSettings } from "./api/core/site-settings.ts";
+import { ukBlockResponse } from "./api/core/uk-block.ts";
 import {
   GUEST_ROUTES, loginGate, loginRequiredAgentResponse, privateWhenLoginRequired, requireLoginForApi, settingsForVisitor,
 } from "./api/core/login-required.ts";
@@ -583,6 +584,11 @@ async function answerRequest(request: Request, env: Env, ctx: ExecutionContext):
   if (scene) return maintenanceResponse(request, env, scene);
   const otherHost = adminHostRouting(request, env, url);
   if (otherHost) return otherHost;
+  // The UK block (api/core/uk-block.ts, owner switch, off by default). It has
+  // to stay above everything that can answer with forum content, caches
+  // included: tests/uk-block.test.ts pins what may come before it.
+  const ukBlocked = await ukBlockResponse(request, env, url, wantsMarkdown(request));
+  if (ukBlocked) return ukBlocked;
   if (url.pathname.startsWith("/api/")) {
     try {
       const maintenance = await maintenanceApiResponse(request, env, url.pathname);
