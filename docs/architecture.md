@@ -155,6 +155,7 @@ OWASP ZAP) and how to run each one are listed in
 
 ## Deploys
 
-`pnpm run deploy` deploys the worker and stamps it with the current commit,
-which `/api/version` reports. The browser uses that stamp to notice when new
+`pnpm run deploy` sends the worker through the
+[release train](release-train.md) and stamps it with the current commit, which
+`/api/version` reports. The browser uses that stamp to notice when new
 code is live and load fresh scripts.
