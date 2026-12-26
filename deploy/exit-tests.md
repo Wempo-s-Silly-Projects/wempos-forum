@@ -87,4 +87,23 @@ Second run, on `d5a0a5a` plus these changes:
 - `shellcheck deploy/*.sh`: clean.
 - Found by reading, not by running: `forumctl update` calls the installer
   without `--domain` or `--port`, so it rewrites the web server config without
-  them. Open.
+  them. Fixed in `171ac32` (see the next entry).
+
+## 2026-12-26 16:00 UTC: reinstall, backup, restore, update drill (`171ac32`)
+
+Clean-machine container (debian:13, an earlier install already on it), source
+copied in with `git archive`, written and run by the builder (so it is **not** a
+sealed or fresh-session run). Empty forum (0 users, 0 posts).
+
+- `install.sh --source … --port 8790` over the existing install: 42 s, exit 0.
+- Rerun with no options: `PORT=8790` kept in `forum.env`, `install.conf` and
+  the Caddyfile. (Before `171ac32` this would have dropped back to 8787.)
+- `forumctl backup`: 127 tables, 42 KB, then `forumctl restore` of that file:
+  every table matched, forum healthy again.
+- `forumctl restore` of a junk file: refused by verify, nothing changed, home
+  page still 200.
+- `forumctl update --source …`: new release, restart, health check passed,
+  home 200, port still 8790.
+- Whole drill: 171 s.
+- Not covered yet: an update that fails and rolls back, a restore with real
+  data and pictures, a `--domain` install (needs a real domain and DNS).
