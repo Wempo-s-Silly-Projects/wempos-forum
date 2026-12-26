@@ -49,6 +49,8 @@ interface ForumEnvExtras {
   // the upkeep scene, "moving" the database-move scene (Blaxel carrying boxes).
   readonly MAINTENANCE_MODE?: string | undefined;
   readonly SOURCE_URL?: string | undefined;
+  // "true" on a copy that runs on its own server (deploy/host/server.ts sets it).
+  readonly SELF_HOSTED?: string | undefined;
   // Turso (libSQL) database for the 5.x to 6.x move off D1; unset = D1.
   readonly TURSO_DATABASE_URL?: string | undefined;
   readonly TURSO_AUTH_TOKEN?: string | undefined;

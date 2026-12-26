@@ -25,7 +25,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/d1.ts";
 import type { TestEnv } from "./helpers/d1.ts";
-import { ORIGIN, call, seedBan, seedUser, sha256 } from "./helpers/seed.ts";
+import { ORIGIN, call, forgeSession, seedBan, seedUser, sha256 } from "./helpers/seed.ts";
 import { generateTotpSecret, totpAt } from "../api/core/totp.ts";
 
 const PASSWORD = "correct horse battery";
@@ -66,4 +66,52 @@ test("appeal guesses spend the account's login counter (the login route's own ke
   await appeal(env, { username: "Shared", password: "nope nope" });
   // api/session.ts: rateLimit(request, env, "login", "account:" + username.toLowerCase())
   assert.ok(seen.includes(sha256("login:account:shared")), "same bucket as sign-in");
+});
+
+test("deciding an appeal twice changes nothing the second time", async () => {
+  for (const second of ["approve", "deny"]) {
+    const env = makeEnv();
+    const db = env.__sqlite;
+    const admin = await seedUser(db, { username: "boss", role: "moderator" });
+    const member = await seedUser(db, { username: "banned", password: PASSWORD });
+    seedBan(db, member);
+    assert.equal((await appeal(env, { username: "banned", password: PASSWORD })).status, 201);
+    const id = Number(db.prepare("SELECT id FROM appeals").get()?.id);
+    const decide = (decision: string) => call(env, `/api/admin/appeals/${id}/${decision}`, { method: "POST", session: forgeSession(db, admin), body: {} });
+    const notices = () => db.prepare("SELECT label FROM notifications WHERE user_id = ?").all(member).map((row) => row.label);
+    assert.equal((await decide("deny")).status, 200);
+    assert.equal((await decide(second)).status, 409);
+    assert.equal(db.prepare("SELECT revoked_at FROM bans WHERE user_id = ?").get(member)?.revoked_at, null, `${second}: the ban stands`);
+    assert.deepEqual(notices(), ["Your appeal was reviewed and denied."], `${second}: told once`);
+  }
+});
+
+test("approving a waiting appeal lifts the ban and its networks, and says so once", async () => {
+  const env = makeEnv();
+  const db = env.__sqlite;
+  const admin = await seedUser(db, { username: "boss", role: "moderator" });
+  const member = await seedUser(db, { username: "banned", password: PASSWORD });
+  seedBan(db, member);
+  const ban = Number(db.prepare("SELECT id FROM bans").get()?.id);
+  db.prepare("INSERT INTO banned_ips (ban_id, ip_hash, created_at) VALUES (?, 'x', 1)").run(ban);
+  assert.equal((await appeal(env, { username: "banned", password: PASSWORD })).status, 201);
+  const id = Number(db.prepare("SELECT id FROM appeals").get()?.id);
+  const response = await call(env, `/api/admin/appeals/${id}/approve`, { method: "POST", session: forgeSession(db, admin), body: {} });
+  assert.equal(response.status, 200);
+  assert.equal(db.prepare("SELECT status FROM appeals").get()?.status, "approved");
+  assert.notEqual(db.prepare("SELECT revoked_at FROM bans").get()?.revoked_at, null);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM banned_ips").get()?.n, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ?").get(member)?.n, 1);
+});
+
+test("deleting an account takes its appeals along, and nobody else's", async () => {
+  const env = makeEnv();
+  const db = env.__sqlite;
+  const gone = await seedUser(db, { username: "leaving", password: PASSWORD });
+  const stays = await seedUser(db, { username: "staying", password: PASSWORD });
+  for (const user of [gone, stays]) {
+    db.prepare("INSERT INTO appeals (user_id, ban_id, kind, body, created_at) VALUES (?, 1, 'ban', 'my side of it', 1)").run(user);
+  }
+  assert.equal((await call(env, "/api/me/delete", { method: "POST", session: forgeSession(db, gone), body: {} })).status, 200);
+  assert.deepEqual(db.prepare("SELECT user_id FROM appeals").all().map((row) => row.user_id), [stays]);
 });

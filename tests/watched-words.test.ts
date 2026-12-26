@@ -85,6 +85,27 @@ test("the pattern is literal: regex-looking input never runs as a regex", () => 
   assert.equal(linked, "read the [faq](https://forum.example/faq) or https://x.example/faq");
 });
 
+test("every printable symbol a watched word can hold still makes a working pattern", () => {
+  const symbols = Array.from({ length: 0x7e - 0x21 + 1 }, (_, i) => String.fromCharCode(0x21 + i)).filter((c) => !/[a-z0-9]/i.test(c));
+  for (const symbol of symbols) {
+    const word = parseWatchedWord(`za${symbol}p`);
+    if (word) assert.deepEqual(findWatched(`a ${word} here`, [word]), [word], `watched word ${word}`);
+  }
+});
+
+test("a watched word with a hyphen is caught, and other posts, replies and edits still go up", async () => {
+  const { env, admin, member } = await setup();
+  assert.equal((await save(env, admin, "block", "zip-zap")).status, 200);
+  const clean = await post(env, member, "a clean post");
+  assert.equal(clean.status, 201);
+  const id = await idOf(clean);
+  assert.equal((await reply(env, member, id, "a clean reply")).status, 201);
+  assert.equal((await edit(env, member, id, "a clean edit")).status, 200);
+  assert.equal((await post(env, member, "this has Zip-Zap in it")).status, 422);
+  assert.equal((await reply(env, member, id, "zip-zap back")).status, 422);
+  assert.equal((await edit(env, member, id, "now with zip-zap")).status, 422);
+});
+
 test("off by default: the watched-words route is a 404 and posts are untouched", async () => {
   const { env, owner, member } = await setup({ on: false });
   assert.equal((await call(env, ROUTE, { session: owner.session })).status, 404);

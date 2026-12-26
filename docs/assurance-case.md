@@ -43,7 +43,8 @@ devices. These limits are stated in
    never to supply code. Queries are parameterized, and stored values are
    still treated as data when rendered.
 3. **Forum worker ↔ Wempo Accounts worker.** These talk over a private
-   service binding, authenticated with a shared secret (`api/relay.ts`).
+   service binding, to a named entrypoint, each caller with its own key
+   (`api/internal-entrypoints.ts`).
    Accounts never sees password hashes.
 4. **Worker ↔ outbound internet.** Cloudflare Turnstile is retired
    (v5.80.0) and ALTCHA was removed (Dec 2026); the CAPTCHA is stock Anubis,

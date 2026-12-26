@@ -24,12 +24,14 @@
 // /api/auth/totp when 2FA is on; POST /api/auth/register for new accounts).
 // Wempo Accounts is employee-only now: the page keeps one small link to it,
 // and a `?wt` ticket from it still redeems at boot (sso.js, called from app.js).
-import { addText, createForm, createInput } from "../forms.ts";
+import { addText, createForm, createInput, createSelect } from "../forms.ts";
 import { api, fieldOf, setCsrfToken } from "../api.ts";
 import { createPanel, element, mainContent, setMessage } from "../dom.ts";
 import { sendWithStaffCode } from "../staff-code.ts";
 import { state } from "../state.ts";
-import { t } from "../i18n.ts";
+import { renderBannedScreen } from "../banned.ts";
+import { focusPageHeading } from "../focus-utils.ts";
+import { LOCALES, t } from "../i18n.ts";
 import { FORUM_SIGN_IN_PATH, SSO_TOTP_CHALLENGE_KEY, markSsoStarted, wempoAccountsOrigin, wempoAccountsSignInUrl } from "../sso.ts";
 import { passkeySignInButton } from "../passkeys.ts";
 import { attachStrengthMeter } from "../password-strength.ts";
@@ -49,6 +51,7 @@ interface SignInContext {
 interface SetupContext {
   setupRequired?: boolean;
   setupConfigured?: boolean;
+  selfHosted?: boolean;
 }
 
 // The home route's guest rung: a short door panel that sends people to the
@@ -302,10 +305,25 @@ function finishSignIn(result: unknown): void {
 }
 
 async function submitSignIn(form: HTMLFormElement, text: FieldText): Promise<void> {
-  const result = await api("/api/auth/login", {
-    method: "POST",
-    body: { username: text("username"), password: text("password") },
-  });
+  const username = text("username");
+  const password = text("password");
+  let result;
+  try {
+    result = await api("/api/auth/login", { method: "POST", body: { username, password } });
+  } catch (error) {
+    // The right password on a banned account: show why, until when, and the
+    // appeal form. This is the only way in to it for a password sign-in.
+    if (fieldOf(error, "banned") !== true) throw error;
+    const main = mainContent();
+    main.replaceChildren();
+    renderBannedScreen(main, {
+      reason: fieldOf(error, "reason"), expiresAt: fieldOf(error, "expiresAt"), caseId: fieldOf(error, "caseId"),
+      username, password,
+    });
+    setMessage();
+    focusPageHeading(main);
+    return;
+  }
   const challenge = fieldOf(result, "challenge");
   if (fieldOf(result, "totpRequired") && typeof challenge === "string") {
     pendingChallenge = challenge;
@@ -371,9 +389,17 @@ async function submitSignUp(form: HTMLFormElement, text: FieldText): Promise<voi
   finishSignIn(result);
 }
 
-function setupForm(): HTMLElement {
+// A copy on its own server gets its key from forumctl, not from Cloudflare.
+function setupForm(selfHosted = false): HTMLElement {
   const panel = createPanel(t("auth.setupTitle"), t("auth.setupIntro"));
   panel.append(createForm(document, "setup", [
+    createInput(document, {
+      id: "setup-site-name", name: "siteName", label: t("desk.branding.nameLabel"), autoComplete: "off", maxLength: 60,
+    }),
+    createSelect(document, {
+      id: "setup-locale", name: "locale", label: t("auth.forumLanguage"), description: t("auth.forumLanguageHelp"),
+      options: [{ value: "", label: t("auth.forumLanguageAuto") }, ...LOCALES.map(({ code, name }) => ({ value: code, label: name }))],
+    }),
     createInput(document, {
       id: "setup-username", name: "username", label: t("auth.ownerUsername"),
       autoComplete: "username", required: true, minLength: 3, maxLength: 24,
@@ -385,7 +411,7 @@ function setupForm(): HTMLElement {
     createInput(document, {
       id: "setup-key", name: "setupKey", label: t("auth.setupSecret"), type: "password",
       autoComplete: "off", required: true, minLength: 32, maxLength: 4096,
-      description: t("auth.setupSecretHelp"),
+      description: t(selfHosted ? "auth.setupSecretHelpServer" : "auth.setupSecretHelp"),
     }),
   ], t("auth.createOwner")));
   // Batch F: client-only strength meter on the new password; it never
@@ -395,18 +421,23 @@ function setupForm(): HTMLElement {
   return panel;
 }
 
-function renderSetupLocked(): void {
+function renderSetupLocked(selfHosted = false): void {
   const panel = createPanel(
     t("auth.lockedTitle"),
-    t("auth.lockedBody"),
+    t(selfHosted ? "auth.lockedBodyServer" : "auth.lockedBody"),
   );
   mainContent().append(panel);
 }
 
-function renderHomeAccess(session: { user?: unknown }, setupRequired: boolean, setupConfigured: boolean): void {
-  if (setupRequired) {
-    if (setupConfigured) mainContent().append(setupForm());
-    else renderSetupLocked();
+// The first-run form, or what is missing before it can open.
+function renderFirstRun({ setupConfigured, selfHosted }: SetupContext): void {
+  if (setupConfigured) mainContent().append(setupForm(selfHosted));
+  else renderSetupLocked(selfHosted);
+}
+
+function renderHomeAccess(session: { user?: unknown }, setup: SetupContext): void {
+  if (setup.setupRequired) {
+    renderFirstRun(setup);
     return;
   }
   if (!session.user) doorPanel();
@@ -414,8 +445,7 @@ function renderHomeAccess(session: { user?: unknown }, setupRequired: boolean, s
 
 function renderSetupRoute(context: SetupContext): void {
   if (context.setupRequired) {
-    if (context.setupConfigured) mainContent().append(setupForm());
-    else renderSetupLocked();
+    renderFirstRun(context);
     return;
   }
   addText(document, mainContent(), "p", t("auth.setupDone"), "empty-state");
@@ -428,9 +458,17 @@ async function submitSetupForm(_form: HTMLFormElement, text: FieldText): Promise
       username: text("username"),
       password: text("password"),
       setupKey: text("setupKey"),
+      siteName: text("siteName"),
+      locale: text("locale"),
     },
   });
   setCsrfToken(result.csrfToken);
+  // The forum's name and language are stamped into the page by the worker, so
+  // a full load shows them.
+  if (text("siteName").trim() || text("locale")) {
+    location.assign("/");
+    return;
+  }
   state.router?.navigate("/");
   setMessage(t("auth.ownerCreated"));
 }

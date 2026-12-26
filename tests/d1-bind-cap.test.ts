@@ -24,7 +24,7 @@
 // the cap now; these are the pages that went over it (2026-12-26).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { makeEnv, SERVER_MODE, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedPost, seedUser } from "./helpers/seed.ts";
 
 const REPLIES_PER_PAGE = 100;
@@ -41,12 +41,14 @@ function follow(env: TestEnv, userId: number, postId: number): void {
 const notified = (env: TestEnv, replyId: number): number =>
   Number(env.__sqlite.prepare("SELECT COUNT(DISTINCT user_id) AS n FROM notifications WHERE reply_id = ?").get(replyId)?.n);
 
-test("the D1 fake refuses more than 100 bound parameters, like D1 does", async () => {
+test("the database refuses more than 100 bound parameters on D1, and takes them on a plain server", async () => {
   const env = makeEnv();
-  const select = (n: number) => env.FORUM_DB.prepare("SELECT 1 WHERE 1 IN (" + Array(n).fill("?").join(", ") + ")")
-    .bind(...Array.from({ length: n }, (_, i) => i)).all();
-  await select(100);
-  await assert.rejects(select(101), /too many SQL variables/);
+  const select = async (n: number) => (await env.FORUM_DB.prepare("SELECT 1 WHERE 1 IN (" + Array(n).fill("?").join(", ") + ")")
+    .bind(...Array.from({ length: n }, (_, i) => i)).all()).results.length;
+  assert.equal(await select(100), 1);
+  // A self-hosted copy runs on SQLite itself, which has no 100-parameter cap.
+  if (SERVER_MODE) assert.equal(await select(101), 1);
+  else await assert.rejects(select(101), /too many SQL variables/);
 });
 
 test("a thread with 100 or more direct replies opens for guests, members and staff", async () => {

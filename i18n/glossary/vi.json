@@ -1,0 +1,217 @@
+{
+  "address": "friendly neutral 'bạn' for the reader; 'chúng mình' for the forum team",
+  "voice": "chatty everyday Vietnamese with light particles (nhé, nha, rồi), short lowercase sentences like the English; no stiff 'quý khách' or 'vui lòng' in casual lines, exact plain wording for security and legal text",
+  "confidence": "medium",
+  "terms": {
+    "password": {
+      "use": [
+        "mật khẩu"
+      ],
+      "avoid": [
+        "mật mã"
+      ]
+    },
+    "passphrase": {
+      "use": [
+        "cụm mật khẩu"
+      ],
+      "avoid": [
+        "mật mã"
+      ]
+    },
+    "secret": {
+      "use": [
+        "mã bí mật",
+        "secret"
+      ],
+      "avoid": [
+        "khóa truy cập",
+        "mã khôi phục"
+      ]
+    },
+    "passkey": {
+      "use": [
+        "khóa truy cập"
+      ],
+      "avoid": [
+        "mã bí mật"
+      ]
+    },
+    "recovery code": {
+      "use": [
+        "mã khôi phục"
+      ],
+      "avoid": [
+        "mã dự phòng"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "mã dự phòng"
+      ],
+      "avoid": [
+        "mã khôi phục"
+      ]
+    },
+    "two-factor": {
+      "use": [
+        "xác thực hai lớp"
+      ],
+      "avoid": []
+    },
+    "sign in": {
+      "use": [
+        "đăng nhập"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "đăng xuất"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "tài khoản"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "bài viết",
+        "bài đăng",
+        "đăng"
+      ],
+      "avoid": []
+    },
+    "reply": {
+      "use": [
+        "trả lời",
+        "phản hồi"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "chuyên mục"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "quản trị viên"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "chủ sở hữu",
+        "chủ"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "cấm"
+      ],
+      "avoid": []
+    },
+    "report": {
+      "use": [
+        "báo cáo"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "chặn"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "tắt tiếng"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "hồ sơ"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "bản nháp"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "thông báo"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "bài đã lưu",
+        "lưu"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "diễn đàn"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "thành viên"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "khách"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "liên kết"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    },
+    "silence": {
+      "use": [
+        "khóa đăng bài",
+        "khóa quyền đăng bài"
+      ],
+      "avoid": [
+        "tắt tiếng"
+      ]
+    },
+    "reaction": {
+      "use": [
+        "cảm xúc"
+      ],
+      "avoid": [
+        "phản ứng"
+      ]
+    },
+    "staff": {
+      "use": [
+        "ban quản trị"
+      ],
+      "avoid": []
+    }
+  }
+}

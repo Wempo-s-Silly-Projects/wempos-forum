@@ -37,6 +37,7 @@
 // review never breaks on a member block.
 import { forumDb } from "./forum-db.ts";
 import { blockPairExists } from "./blocks.ts";
+import { HttpError } from "./http.ts";
 interface VisibilityRow {
   readonly visibility?: unknown;
   readonly author_id?: unknown;
@@ -154,6 +155,19 @@ export const ACTIVE_BAN_SQL = (column: string): string =>
   "EXISTS (SELECT 1 FROM bans b WHERE b.user_id = " + column +
   " AND b.revoked_at IS NULL AND (b.expires_at IS NULL OR b.expires_at > " +
   "CAST(strftime('%s','now') AS INTEGER)))";
+
+// Why a reply on a post canViewPost refused can't be written. Only a real ban
+// is called one; anything else (a block, say) reads like a missing post, the
+// same answer the post's own page gives.
+export async function replyRefusal(env: Env, postId: number): Promise<HttpError> {
+  const banned = await forumDb(env).prepare(
+    "SELECT 1 FROM posts p LEFT JOIN posts parent ON parent.id = p.parent_id WHERE p.id = ? AND (" +
+    ACTIVE_BAN_SQL("p.author_id") + " OR " + ACTIVE_BAN_SQL("parent.author_id") + ") LIMIT 1",
+  ).bind(postId).first();
+  return banned
+    ? new HttpError(400, "replies are closed while this post's author is banned.")
+    : new HttpError(404, "couldn't find that post.");
+}
 
 const viewableLevelSql = (alias: string): string =>
   alias + ".visibility = 'public' AND NOT " + ACTIVE_BAN_SQL(alias + ".author_id") +

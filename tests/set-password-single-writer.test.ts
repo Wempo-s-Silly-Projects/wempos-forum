@@ -36,7 +36,11 @@ const REHASH = "api/core/passwords.ts";
 const IMPORT_PLACEHOLDERS = "api/import/writer.ts";
 // Fills a throwaway local database for cost measurements; never deployed.
 const LOCAL_SEED = "scripts/cost/seed-forum.ts";
-const ALLOWED = new Set([WRITER, REHASH, IMPORT_PLACEHOLDERS, LOCAL_SEED]);
+// Load test on a forum it starts and throws away itself.
+const LOCAL_SOAK = "scripts/live-soak.ts";
+// Made-up members for a public demo: SQL with a placeholder, like the importer.
+const DEMO_PLACEHOLDERS = "scripts/demo-content.ts";
+const ALLOWED = new Set([WRITER, REHASH, IMPORT_PLACEHOLDERS, LOCAL_SEED, LOCAL_SOAK, DEMO_PLACEHOLDERS]);
 
 function sourceFiles(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -77,6 +81,16 @@ test("the importer only ever writes the placeholder, never a password", () => {
   assert.equal(text.match(/password_hash/g)?.length, 1);
   assert.match(text, /\.bind\(username, username\.toLowerCase\(\), PLACEHOLDER_SECRET, PLACEHOLDER_SECRET,/);
   assert.doesNotMatch(text, /hashPassword/);
+});
+
+test("the demo's members can't sign in, and the load test only uses a forum of its own", () => {
+  const demo = readFileSync(join(ROOT, DEMO_PLACEHOLDERS), "utf8");
+  assert.match(demo, /export const NO_PASSWORD = "!";/);
+  assert.equal(demo.match(/password_hash/g)?.length, 1);
+  assert.match(demo, /\$\{sqlText\(NO_PASSWORD\)\}, \$\{sqlText\(NO_PASSWORD\)\}/);
+  const soak = readFileSync(join(ROOT, LOCAL_SOAK), "utf8");
+  assert.match(soak, /import \{ ROOT, startForum \} from "\.\.\/tests\/e2e\/server\.ts";/);
+  assert.doesNotMatch(soak, /wempos-forum\.com/);
 });
 
 test("passwords.ts's only write is the same-password rehash, guarded on the old hash", () => {

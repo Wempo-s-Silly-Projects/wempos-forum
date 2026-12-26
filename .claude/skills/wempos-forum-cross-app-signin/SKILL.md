@@ -13,8 +13,8 @@ Members and staff (Accounts v2, since 2026-12-15): forum `/signin` → `POST /ap
 Employee SSO flow: forum → `https://accounts.wempos-forum.com/?return=https://wempos-forum.com` → Accounts verifies the password by calling the FORUM over its `FORUM_WORKER` service binding → mints a one-time ticket → back to the forum with `?wt=` → forum `POST /api/auth/sso/redeem` (`api/accounts.ts`, calls Accounts' `/api/sso/redeem` over the `ACCOUNTS_WORKER` binding) → `__Host-wempo_session` cookie.
 
 ## The relay is load-bearing
-- Accounts never holds `PASSWORD_PEPPER` or sees hashes; it calls the forum's `api/relay.ts`: `POST /api/relay/password-verify`, `/password-set`, `/session-revoke-all`, gated by the shared `RELAY_TOKEN` secret (constant-time compare). Tests: `tests/relay.test.ts`.
-- Deleting or unrouting relay.mjs (or dropping `handleRelayRoutes` from `API_HANDLERS` in worker.ts) breaks ALL sign-ins (happened 2026-11-20). Probe: unauthenticated `curl -X POST https://wempos-forum.com/api/relay/password-verify` must be 403 JSON (verified 2026-11-21) — a 404 means the relay is gone.
+- Accounts never holds `PASSWORD_PEPPER` or sees hashes; it calls the forum's `SignInRelay` entrypoint (`api/internal-entrypoints.ts`, handlers in `api/relay.ts`): `/password-verify`, `/totp-verify`, `/sessions-end`. The binding's `props.caller` names the caller and each caller has its own key (`RELAY_KEYS_ACCOUNTS` is a space-separated list, so keys rotate). Tests: `tests/relay.test.ts`, `tests/service-entrypoints.test.ts`, and the local lab in `lab/sign-in/`.
+- Dropping the `SignInRelay` export from worker.ts breaks ALL Accounts sign-ins (the relay went missing once, 2026-11-20). It is never on the internet: `curl -X POST https://wempos-forum.com/api/relay/password-verify` must be a 404.
 
 ## Sessions
 - Session rows store `sha256(token)` + `csrf_token` (`api/core/auth.ts`). Writes go through `requireUser` → `requireCsrf` → `assertSameOrigin` (Origin checked before the session) + `X-CSRF-Token`.

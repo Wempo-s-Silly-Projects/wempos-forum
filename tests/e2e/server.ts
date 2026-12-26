@@ -43,6 +43,8 @@ export interface Forum {
   // The admin panel's own host (api/admin-host.ts): same server, another
   // origin, so the sign-in handoff runs like on the real site.
   readonly adminUrl: string;
+  // For Node: not every system resolves *.localhost, only browsers always do.
+  readonly loopbackUrl: string;
   readonly setupSecret: string;
   readonly persistDir: string;
   readonly configPath: string;
@@ -94,7 +96,8 @@ async function waitUntilUp(baseUrl: string, child: ChildProcess, log: () => stri
   throw new Error(`the forum did not answer within ${timeoutMs} ms:\n${log()}`);
 }
 
-export async function startForum(): Promise<Forum> {
+// seed: fills the migrated database before the Worker starts (scripts/live-soak.ts).
+export async function startForum(seed?: (persistDir: string) => void): Promise<Forum> {
   const persistDir = mkdtempSync(join(tmpdir(), "wempos-e2e-"));
   const configPath = join(ROOT, `.wrangler-e2e-${process.pid}.toml`);
   writeFileSync(configPath, e2eConfigText(readFileSync(join(ROOT, "wrangler.toml"), "utf8")));
@@ -103,17 +106,24 @@ export async function startForum(): Promise<Forum> {
     .filter((name, index, all) => all.indexOf(name) === index)
     .slice(0, 2); // top level: FORUM_DB and SEARCH_DB; [env.beta] comes later
   for (const name of names) migrate(configPath, persistDir, name);
+  seed?.(persistDir);
 
   const port = await freePort();
   const inspector = await freePort();
+  // Two hosts of one site, like wempos-forum.com and admin.wempos-forum.com:
+  // the admin sign-in handoff refuses a trip between unrelated sites.
+  // Chromium sends every *.localhost name to this machine by itself.
+  const baseUrl = `http://forum.localhost:${port}`;
+  const adminUrl = `http://admin.forum.localhost:${port}`;
+  const loopbackUrl = `http://127.0.0.1:${port}`;
   const setupSecret = randomBytes(32).toString("hex");
   const vars: Record<string, string> = {
     PASSWORD_PEPPER: randomBytes(32).toString("hex"),
     SETUP_SECRET: setupSecret,
-    RELAY_TOKEN: randomBytes(32).toString("hex"),
+    RELAY_KEYS_ACCOUNTS: randomBytes(32).toString("hex"),
     CAPTCHA: "off",
-    SITE_ORIGIN: `http://127.0.0.1:${port}`,
-    ADMIN_ORIGIN: `http://localhost:${port}`,
+    SITE_ORIGIN: baseUrl,
+    ADMIN_ORIGIN: adminUrl,
   };
   const varArgs = Object.entries(vars).flatMap(([key, value]) => ["--var", `${key}:${value}`]);
   let output = "";
@@ -126,7 +136,6 @@ export async function startForum(): Promise<Forum> {
   const keep = (chunk: Buffer) => { output = (output + chunk.toString()).slice(-20_000); };
   child.stdout?.on("data", keep);
   child.stderr?.on("data", keep);
-  const baseUrl = `http://127.0.0.1:${port}`;
   const stop = async () => {
     if (child.exitCode === null && child.pid) {
       try { process.kill(-child.pid, "SIGTERM"); } catch { /* already gone */ }
@@ -136,10 +145,10 @@ export async function startForum(): Promise<Forum> {
     rmSync(persistDir, { recursive: true, force: true });
   };
   try {
-    await waitUntilUp(baseUrl, child, () => output);
+    await waitUntilUp(loopbackUrl, child, () => output);
   } catch (error) {
     await stop();
     throw error;
   }
-  return { baseUrl, adminUrl: `http://localhost:${port}`, setupSecret, persistDir, configPath, stop };
+  return { baseUrl, adminUrl, loopbackUrl, setupSecret, persistDir, configPath, stop };
 }
