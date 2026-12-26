@@ -42,8 +42,10 @@ const reactionCountSql = (value) =>
 // Binds one value: the viewer's id (or -1) for viewer_reaction. Everything
 // else is bind-free; join times and upgrade stamps never leave the server,
 // only the booleans worked out from them.
-export const POST_SELECT = [
-  "SELECT p.id, p.author_id, p.parent_id, p.body, p.visibility, p.created_at, p.last_activity_at, p.edited_at, p.board, p.view_count, p.pinned_at",
+// pinSql swaps in the pin as this viewer sees it (api/core/pins.js).
+export const postSelect = (pinSql = "p.pinned_at") => [
+  "SELECT p.id, p.author_id, p.parent_id, p.body, p.visibility, p.created_at, p.last_activity_at, p.edited_at, p.board, p.view_count",
+  `${pinSql} AS pinned_at`,
   "u.username AS author_username, u.avatar_mime AS author_avatar_mime",
   "u.avatar_updated_at AS author_avatar_updated_at, u.avatar_version AS author_avatar_version",
   "u.flair AS author_flair, u.profile_accent AS author_accent",
@@ -63,6 +65,7 @@ export const POST_SELECT = [
   `${reactionCountSql("dislike")} AS dislike_count`,
   "(SELECT r.value FROM reactions r WHERE r.post_id = p.id AND r.user_id = ?) AS viewer_reaction ",
 ].join(", ") + "FROM posts p JOIN users u ON u.id = p.author_id ";
+export const POST_SELECT = postSelect();
 
 // One view per detail read by someone other than the author. RETURNING keeps
 // the payload's count fresh in the same request.

@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Finding the post a request is about. A post the member can't see answers
+// Finding the post a request is about. A post the viewer can't see answers
 // exactly like one that doesn't exist.
 import { fail } from "./errors.js";
 import { postById } from "./shapers.js";
@@ -33,9 +33,9 @@ export function postIdFrom(text) {
 
 export const isReply = (post) => post.parent_id !== null && post.parent_id !== undefined;
 
-/** The post's row, or a 404 when it's missing or hidden from this member. */
+/** The post's row, or a 404 when it's missing or hidden from this viewer (null: a guest). */
 export async function requireViewablePost(env, idText, user) {
-  const post = await postById(env, postIdFrom(idText), user.id);
+  const post = await postById(env, postIdFrom(idText), user?.id);
   if (!post || !(await canViewPost(env, post, user))) fail(404, "post_not_found");
   return post;
 }

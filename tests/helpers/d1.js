@@ -105,11 +105,13 @@ export class TestD1 {
     return new Statement(this.database, sql);
   }
 
+  // Runs without a pause, so two batches sent together can't end up inside
+  // each other's transaction (D1 runs them one after the other).
   async batch(statements) {
     this.database.exec("BEGIN");
     try {
       const results = [];
-      for (const statement of statements) results.push(await statement.all());
+      for (const statement of statements) results.push(statement.runSync());
       this.database.exec("COMMIT");
       return results;
     } catch (error) {
