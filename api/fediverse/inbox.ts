@@ -184,7 +184,7 @@ async function onFollow(env: Env, origin: string, actor: RemoteActor, activity: 
   const follower = actor.shared_inbox || actor.inbox;
   const signer = target && board ? boardActorId(origin, board) : target && target.startsWith(origin + "/ap/") ? target : siteActorId(origin);
   const reply = withContext({
-    id: activityId(origin, board ? "accept" : "reject", String(Date.now()) + "-" + Math.random().toString(36).slice(2, 10)),
+    id: activityId(origin, board ? "accept" : "reject", String(Date.now()) + "-" + crypto.randomUUID().slice(0, 8)),
     type: board ? "Accept" : "Reject", actor: signer, object: activity,
   });
   if (board) {
@@ -316,7 +316,7 @@ async function onCreate(env: Env, origin: string, actor: RemoteActor, activity: 
     isThread ? (title || maskSpoilers(text).split("\n")[0] || "").slice(0, MAX_REMOTE_TITLE) : title, text || title, status, now).run();
   if (status === "visible") {
     const inner = JSON.parse(raw) as Json;
-    await announceToBoard(env, origin, board, inner, "r" + now + "-" + Math.random().toString(36).slice(2, 8));
+    await announceToBoard(env, origin, board, inner, "r" + now + "-" + crypto.randomUUID().slice(0, 8));
   }
 }
 

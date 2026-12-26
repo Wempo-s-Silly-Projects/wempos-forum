@@ -351,7 +351,7 @@ async function addBlock(request: Request, env: Env): Promise<Response> {
         // Tell them: Mastodon and Lemmy both drop the follow on a Block.
         for (const board of BOARD_VALUES) {
           await enqueueDelivery(env, withContext({
-            id: activityId(origin, "block", board + "-" + nowSeconds() + "-" + Math.random().toString(36).slice(2, 8)),
+            id: activityId(origin, "block", board + "-" + nowSeconds() + "-" + crypto.randomUUID().slice(0, 8)),
             type: "Block", actor: boardActorId(origin, board), object: actorId,
           }), boardActorId(origin, board), [known.inbox]);
         }
