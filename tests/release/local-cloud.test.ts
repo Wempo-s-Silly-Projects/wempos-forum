@@ -24,7 +24,7 @@
 // and compare the commit in RELEASE_REHEARSAL_OLD with this checkout.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { after, type TestContext } from "node:test";
@@ -242,6 +242,10 @@ test("a crowd notices a build that was live only for a moment", async (t) => {
   assert.deepEqual(report.broken, []);
 });
 
+test("cheap mode can't run a second app beside the source", async () => {
+  await assert.rejects(startLocalCloud({ source: says("old"), beside: ROOT }), /cheap mode/);
+});
+
 // On real workerd ---------------------------------------------------------
 
 const scratch = REAL ? mkdtempSync(join(tmpdir(), "wempos-cloud-test-")) : "";
@@ -352,4 +356,52 @@ test("with the CAPTCHA on, a visitor meets Anubis and seeding still works", { sk
   assert.equal(page?.status, 307, "sent to the challenge");
   assert.deepEqual([api?.status, api?.excerpt], [401, '{"error":"captcha required"}']);
   assert.doesNotMatch(cloud.log(), /Anubis could not be reached/);
+});
+
+// Stands in for Accounts: asks the forum over its binding, reads its own table.
+const RELAY_USER = `export default { async fetch(request, env) {
+  const answer = await env.FORUM_WORKER.fetch("https://relay.internal/api/relay/password-verify", {
+    method: "POST", headers: { "Content-Type": "application/json", "X-Relay-Token": env.RELAY_TOKEN }, body: "{}",
+  });
+  const { rows } = await env.FORUM_DB.prepare("SELECT count(*) AS rows FROM wa_little").first();
+  return Response.json({ relay: answer.status, rows });
+} };`;
+
+function relayUser(): string {
+  const dir = mkdtempSync(join(scratch, "little-"));
+  const databaseId = /database_name = "wempo-forum-data"\ndatabase_id = "([^"]+)"/.exec(readFileSync(join(ROOT, "wrangler.toml"), "utf8"))?.[1];
+  mkdirSync(join(dir, "migrations"));
+  writeFileSync(join(dir, "migrations", "0001_wa_little.sql"), "CREATE TABLE wa_little (user_id INTEGER REFERENCES users(id));");
+  writeFileSync(join(dir, "worker.mjs"), RELAY_USER);
+  writeFileSync(join(dir, "wrangler.toml"), `name = "little"
+main = "worker.mjs"
+compatibility_date = "2026-10-13"
+[[d1_databases]]
+binding = "FORUM_DB"
+database_name = "wempo-forum-data"
+database_id = "${databaseId}"
+[[services]]
+binding = "FORUM_WORKER"
+service = "wempos-forum"
+`);
+  return dir;
+}
+
+test("an app with the forum beside it reaches the forum over its binding, on one database", { skip: !REAL }, async (t) => {
+  const cloud = await startLocalCloud({ source: relayUser(), beside: checkoutOf("HEAD", "beside") });
+  t.after(() => cloud.stop());
+  const [live] = await cloud.live();
+  const stable = live?.versionId ?? "";
+  // 400: the forum took the token and refused the empty body.
+  assert.equal((await cloud.visitor(["/"])).sightings[0]?.excerpt, '{"relay":400,"rows":0}');
+  assert.deepEqual((await cloud.version(stable)).secretNames, ["RELAY_TOKEN"]);
+  const migrations = await cloud.appliedMigrations();
+  assert.equal(migrations.at(-1), "0001_wa_little.sql");
+  assert.ok(migrations.length > 1, "the forum's are there too");
+
+  await cloud.changeSettings({ secrets: { RELAY_TOKEN: "wrong" } });
+  const candidate = await cloud.upload(release("new1234"));
+  await cloud.deploy(split(stable, candidate, 0), "0%");
+  assert.equal((await overrideSees(cloud, candidate, "/")).excerpt, '{"relay":403,"rows":0}');
+  assert.equal((await cloud.visitor(["/"])).sightings[0]?.excerpt, '{"relay":400,"rows":0}');
 });

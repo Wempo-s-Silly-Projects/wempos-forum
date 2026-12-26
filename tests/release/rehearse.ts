@@ -30,6 +30,9 @@
 //     --migrate all|none        none forgets the new migrations
 //     --captcha                 with the real Anubis
 //     --spread <ms>             how long a deployment takes to arrive (3000)
+//     --app accounts --forum <checkout>
+//                               releases Wempo Accounts instead; the forum
+//                               runs beside it and answers its FORUM_WORKER
 //
 // The gate needs GitHub and the live site, so here it always says yes. That
 // makes the rehearsal harder than a real release, not easier. The last line
@@ -41,13 +44,16 @@ import { parseArgs } from "node:util";
 import { smoke } from "../../scripts/release/smoke.ts";
 import { VERSION_CHECK } from "../../scripts/release/smoke/checks-deployment.ts";
 import { runTrain } from "../../scripts/release/train.ts";
-import type { TrainReport } from "../../scripts/release/types.ts";
+import type { AppName, TrainReport } from "../../scripts/release/types.ts";
 import { startLocalCloud, type LocalCloud, type VisitorReport } from "./local-cloud.ts";
 
 const SECOND = 1000;
 const TIMES = { stepWatchMs: 10 * SECOND, watchMs: 15 * SECOND, pollMs: 3 * SECOND, settleMs: 40 * SECOND };
 const DIRECT_WATCH_MS = 15 * SECOND;
 const VISIT_EVERY_MS = 250;
+// Sign-in says "wrong password" when the forum can't be asked, so the last one
+// stands in for people who sign in.
+const ACCOUNTS_PATHS = ["/", "/api/me", "/js/accounts.js", "/?return=https%3A%2F%2Fwempos-forum.com", "/api/version/relay"];
 
 const { values } = parseArgs({
   options: {
@@ -55,11 +61,19 @@ const { values } = parseArgs({
     "remove-secret": { type: "string", multiple: true, default: [] }, var: { type: "string", multiple: true, default: [] },
     stamp: { type: "string" }, migrate: { type: "string", default: "all" },
     captcha: { type: "boolean", default: false }, spread: { type: "string", default: "3000" },
+    app: { type: "string", default: "forum" }, forum: { type: "string" },
   },
 });
 
 function note(text: string): void {
   process.stderr.write(`${text}\n`);
+}
+
+function appToRelease(): AppName {
+  const { app, forum } = values;
+  if (app !== "forum" && app !== "accounts") throw new Error("--app knows forum and accounts");
+  if ((app === "accounts") !== (forum !== undefined)) throw new Error("--app accounts and --forum <checkout> belong together");
+  return app;
 }
 
 function checkout(path: string | undefined, name: string): string {
@@ -85,7 +99,7 @@ interface Release {
 
 async function byTrain({ cloud, root, commit, stamp }: Release): Promise<TrainReport> {
   return await runTrain({
-    app: "forum", root, commit, stamp, origin: cloud.origin, migrations: migrationNames(root), steps: [],
+    app, root, commit, stamp, origin: cloud.origin, migrations: migrationNames(root), steps: [],
     ...TIMES, versionCheck: VERSION_CHECK.name, allowRemoved: [],
   }, {
     platform: cloud, smoke, affinity: async () => false,
@@ -112,16 +126,22 @@ function summary(seen: VisitorReport, candidate: string | null, liveAtEnd: reado
   };
 }
 
+async function pagesToRead(cloud: LocalCloud): Promise<readonly string[]> {
+  if (app === "accounts") return ACCOUNTS_PATHS;
+  const { threads } = await cloud.seed();
+  return ["/", `/api/posts/${threads[0]}`, "/api/posts", `/posts/${threads[0]}`];
+}
+
 async function rehearse(cloud: LocalCloud, root: string): Promise<object> {
   const commit = execFileSync("git", ["-C", root, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-  const { threads } = await cloud.seed();
+  const paths = await pagesToRead(cloud);
   if (values.migrate === "all") await cloud.applyMigrations(root);
   const secrets = Object.fromEntries(values["remove-secret"].map((name) => [name, null]));
   const vars = Object.fromEntries(values.var.map(splitVar));
   if (Object.keys({ ...secrets, ...vars }).length) await cloud.changeSettings({ secrets, vars });
   cloud.setSource(root);
   const release: Release = { cloud, root, commit, stamp: values.stamp ?? commit.slice(0, 8) };
-  const crowd = cloud.crowd({ paths: ["/", `/api/posts/${threads[0]}`, "/api/posts", `/posts/${threads[0]}`], everyMs: VISIT_EVERY_MS });
+  const crowd = cloud.crowd({ paths, everyMs: VISIT_EVERY_MS });
   const started = Date.now();
   const report = values.way === "direct" ? null : await byTrain(release);
   const candidate = report ? report.candidate : await straightOut(release);
@@ -134,10 +154,11 @@ async function rehearse(cloud: LocalCloud, root: string): Promise<object> {
   };
 }
 
+const app = appToRelease();
 const oldRoot = checkout(values.old, "old");
 const newRoot = checkout(values.new, "new");
 const cloud = await startLocalCloud({
-  source: oldRoot, captcha: values.captcha, propagationMs: Number(values.spread),
+  source: oldRoot, ...(app === "accounts" ? { beside: checkout(values.forum, "forum") } : {}), captcha: values.captcha, propagationMs: Number(values.spread),
   // What production can see of its own errors: only the uncaught ones.
   errorsAre: "exceptions",
 });
