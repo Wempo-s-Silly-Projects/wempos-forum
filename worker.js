@@ -29,6 +29,7 @@
 import { HttpError, dispatch, errorReply, json, negotiateApiError, secureResponse, unconditional } from "./api/core/http.js";
 import { boundDb } from "./api/core/db.js";
 import { gateModulePath } from "./api/core/modules.js";
+import { configuredOrigin } from "./api/core/site.js";
 import { handleVersionRoutes } from "./api/version.js";
 
 const API_HANDLERS = [handleVersionRoutes];
@@ -36,16 +37,6 @@ const API_HANDLERS = [handleVersionRoutes];
 const answerApi = dispatch(API_HANDLERS, () => {
   throw new HttpError(404, "that API endpoint doesn't exist!");
 });
-
-/** The canonical origin from SITE_ORIGIN, or "" when it isn't a valid URL. */
-export function configuredOrigin(value) {
-  if (typeof value !== "string" || !value) return "";
-  try {
-    return new URL(value).origin;
-  } catch {
-    return "";
-  }
-}
 
 async function routeApi(request, env, ctx) {
   const url = new URL(request.url);
