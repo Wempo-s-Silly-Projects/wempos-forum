@@ -57,8 +57,18 @@
   "triggers": { "crons": ["17 3 * * *", "* * * * *"] },
 
   // Anubis, the bot check that protects your forum. Works on the free plan.
-  "durable_objects": { "bindings": [{ "name": "ANUBIS", "class_name": "AnubisRuntime" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AnubisRuntime"] }],
+  // LIVE_HUB is the live connection: new replies and the bell show up in open
+  // tabs right away. Also free.
+  "durable_objects": {
+    "bindings": [
+      { "name": "ANUBIS", "class_name": "AnubisRuntime" },
+      { "name": "LIVE_HUB", "class_name": "LiveHub" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["AnubisRuntime"] },
+    { "tag": "v2", "new_sqlite_classes": ["LiveHub"] }
+  ],
   "rules": [{ "type": "Text", "globs": ["**/*.yaml"], "fallthrough": true }],
 
   // Lets the optional helper bot use Cloudflare's AI. It stays off until you

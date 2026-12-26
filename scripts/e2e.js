@@ -37,7 +37,8 @@ function specFiles(filter) {
 
 function runSpecs(specs, env) {
   return new Promise((done) => {
-    const run = spawn(process.execPath, ["--test", ...specs], { cwd: ROOT, stdio: "inherit", env });
+    // One at a time, in order: the specs share a forum, and identity sets it up.
+    const run = spawn(process.execPath, ["--test", "--test-concurrency=1", ...specs], { cwd: ROOT, stdio: "inherit", env });
     const timer = setTimeout(() => run.kill("SIGKILL"), TIME_LIMIT_MS);
     run.once("exit", (code) => {
       clearTimeout(timer);

@@ -1,0 +1,85 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// A member in a real browser page, for the browser checks.
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+
+export const BASE_URL = process.env.E2E_BASE_URL;
+export const PASSWORD = "correct horse battery staple 42";
+let browser;
+
+export async function openBrowser() {
+  assert.ok(BASE_URL, "run this with `pnpm e2e`");
+  browser = await chromium.launch();
+}
+export const closeBrowser = () => browser?.close();
+
+// A member in their own browser context, so cookies never mix.
+export async function visitor() {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(BASE_URL + "/api/version");
+  const send = async (method, path, body, upload) => page.evaluate(async (call) => {
+    const session = await (await fetch("/api/session")).json();
+    const headers = { "X-CSRF-Token": session.csrfToken };
+    let payload;
+    if (call.upload) {
+      const bytes = Uint8Array.from(atob(call.upload.base64), (char) => char.charCodeAt(0));
+      payload = new FormData();
+      payload.append(call.upload.field, new File([bytes], "pic.png", { type: "image/png" }));
+    } else if (call.body !== undefined) {
+      headers["Content-Type"] = "application/json";
+      payload = JSON.stringify(call.body);
+    }
+    const reply = await fetch(call.path, { method: call.method, headers, body: payload });
+    const text = await reply.text();
+    let data = null;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      // an empty or non-JSON answer
+    }
+    return { status: reply.status, data, text };
+  }, { method, path, body, upload });
+  const expectStatus = async (status, method, path, body, upload) => {
+    const reply = await send(method, path, body, upload);
+    assert.equal(reply.status, status, `${method} ${path} answered ${reply.status}: ${reply.text.slice(0, 300)}`);
+    return reply.data;
+  };
+  const get = (path) => page.evaluate(async (where) => (await fetch(where)).json(), path);
+  return { page, expectStatus, get, close: () => context.close() };
+}
+
+export async function signUp(member, username) {
+  const made = await member.expectStatus(201, "POST", "/api/auth/register", {
+    username, password: PASSWORD, age: { birthYear: 1990, birthMonth: 5 }, consent: { country: "CA", agree: true },
+  });
+  assert.equal(made.user.username, username);
+}
+
+// Nobody can sign up before there's an owner. For specs that run on their own.
+export async function ownerIsSetUp() {
+  const owner = await visitor();
+  if ((await owner.get("/api/setup/status")).required) {
+    await owner.expectStatus(201, "POST", "/api/setup", { username: "e2eowner", password: PASSWORD, setupKey: process.env.E2E_SETUP_SECRET });
+  }
+  await owner.close();
+}

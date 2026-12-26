@@ -88,6 +88,7 @@ import { handleFullSearchRoutes } from "./api/full-search.js";
 import { handleAttachmentRoutes } from "./api/attachments.js";
 import { handlePinOptionsRoutes } from "./api/pin-options.js";
 import { handlePostNoticeRoutes } from "./api/post-notices.js";
+import { LIVE_PATH, openLiveConnection, pokeAfterWrite } from "./api/live/live.js";
 import { runScheduledJobs } from "./api/scheduled.js";
 import { handleAvatarRoutes } from "./api/avatars.js";
 import { handleNotificationsRoutes } from "./api/notifications.js";
@@ -97,8 +98,10 @@ import { handleInviteRoutes } from "./api/invites.js";
 import { handleWelcomeRoutes } from "./api/welcome.js";
 import { handleAutoTranslateRoutes, handleHideProfileRoutes } from "./api/core/member-prefs.js";
 
-// The Durable Object that runs Anubis (wrangler.toml binds ANUBIS to it).
+// The Durable Objects wrangler.toml binds: ANUBIS runs the bot check, LIVE_HUB
+// holds the open tabs' live connections.
 export { AnubisRuntime } from "./api/core/anubis.js";
+export { LiveHub } from "./api/live/hub.js";
 
 const API_HANDLERS = [
   handleVersionRoutes, handleAuthRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleAccountSecurityRoutes, handleTotpRoutes, handlePasskeyRoutes, handleBrandingRoutes, handleNotificationsRoutes,
@@ -142,6 +145,7 @@ async function answerApiRequest(request, env, ctx, path) {
     const refused = (await maintenanceRefusal(request, env, path)) ?? (await anubisCheck(request, env, isSignedIn));
     if (refused) return negotiateApiError(request, refused);
     await requireLoginForApi(request, env, path);
+    if (path === LIVE_PATH) return await openLiveConnection(request, env);
     const answer = await privateWhenLoginRequired(await routeApi(request, env, ctx), request, env);
     return await negotiateApiError(request, answer);
   } catch (error) {
@@ -171,7 +175,11 @@ export default {
   // Members and guests go straight through; crawlers are counted, and refused
   // once their share of the day is spent (api/core/crawler-budget.js).
   async fetch(request, sharedEnv, ctx) {
-    return withCrawlerBudget(request, withRequestDb(sharedEnv), ctx, (env) => answerRequest(request, env, ctx));
+    const requestEnv = withRequestDb(sharedEnv);
+    const response = await withCrawlerBudget(request, requestEnv, ctx, (env) => answerRequest(request, env, ctx));
+    // Open tabs hear about a write over the live connection.
+    pokeAfterWrite(request, response, requestEnv, ctx);
+    return response;
   },
 
   async scheduled(controller, sharedEnv) {

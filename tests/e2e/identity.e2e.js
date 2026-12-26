@@ -28,64 +28,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { chromium } from "playwright";
 import { totpAt } from "../../api/core/totp.js";
 import { ROOT } from "./server.js";
+import { PASSWORD, closeBrowser, openBrowser, signUp, visitor } from "./visitor.js";
 
-const BASE_URL = process.env.E2E_BASE_URL;
-const PASSWORD = "correct horse battery staple 42";
-let browser;
-
-before(async () => {
-  assert.ok(BASE_URL, "run this with `pnpm e2e`");
-  browser = await chromium.launch();
-});
-after(() => browser?.close());
-
-// A member in their own browser context, so cookies never mix.
-async function visitor() {
-  const context = await browser.newContext();
-  const page = await context.newPage();
-  await page.goto(BASE_URL + "/api/version");
-  const send = async (method, path, body, upload) => page.evaluate(async (call) => {
-    const session = await (await fetch("/api/session")).json();
-    const headers = { "X-CSRF-Token": session.csrfToken };
-    let payload;
-    if (call.upload) {
-      const bytes = Uint8Array.from(atob(call.upload.base64), (char) => char.charCodeAt(0));
-      payload = new FormData();
-      payload.append(call.upload.field, new File([bytes], "pic.png", { type: "image/png" }));
-    } else if (call.body !== undefined) {
-      headers["Content-Type"] = "application/json";
-      payload = JSON.stringify(call.body);
-    }
-    const reply = await fetch(call.path, { method: call.method, headers, body: payload });
-    const text = await reply.text();
-    let data = null;
-    try {
-      data = JSON.parse(text);
-    } catch {
-      // an empty or non-JSON answer
-    }
-    return { status: reply.status, data, text };
-  }, { method, path, body, upload });
-  const expectStatus = async (status, method, path, body, upload) => {
-    const reply = await send(method, path, body, upload);
-    assert.equal(reply.status, status, `${method} ${path} answered ${reply.status}: ${reply.text.slice(0, 300)}`);
-    return reply.data;
-  };
-  const get = (path) => page.evaluate(async (where) => (await fetch(where)).json(), path);
-  return { expectStatus, get, close: () => context.close() };
-}
+before(openBrowser);
+after(closeBrowser);
 
 const codeFor = (secret) => totpAt(secret, Math.floor(Date.now() / 1000));
-
-async function signUp(member, username) {
-  const made = await member.expectStatus(201, "POST", "/api/auth/register", {
-    username, password: PASSWORD, age: { birthYear: 1990, birthMonth: 5 }, consent: { country: "CA", agree: true },
-  });
-  assert.equal(made.user.username, username);
-}
 
 test("first-time setup makes one owner, and only with the right key", async () => {
   const owner = await visitor();
