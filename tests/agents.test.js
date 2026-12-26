@@ -264,12 +264,13 @@ test("crawler copies in the edge cache skip the generation and never mix with pe
 
 test("a key counts the bells its owner sees: an admin's hidden replies too, a member's not", async () => {
   const { post, run, switchOn, admin, bob, guest } = await smallForum();
-  switchOn("api-keys");
+  switchOn("user-api-keys");
   post(1, BOB);
   post(2, ANN, { parent: 1, visibility: "hidden" });
   for (const id of [ADMIN, BOB]) run("INSERT INTO notifications (user_id, target_post_id, reply_id, created_at) VALUES (?, 1, 2, ?)", id, NOW);
   const unread = async (member) => {
-    const { token } = (await member("api-keys", "POST", { name: "bells", scopes: ["unread"] })).body;
+    const made = await member("api-keys", "POST", { name: "bells", scopes: ["unread"] });
+    const { token } = made.body;
     return (await guest("key/unread", "GET", undefined, { Authorization: "Bearer " + token })).body.unread;
   };
   assert.deepEqual([await unread(admin), await unread(bob)], [1, 0]);
