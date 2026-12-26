@@ -95,7 +95,9 @@ async function lift(request, env, ctx, idText) {
   return json({ ok: true });
 }
 
+const NOT_HERE = "that doesn't work here.";
+
 export const handleSilenceRoutes = routesFrom([
-  { path: /^\/api\/admin\/silence$/, GET: list, POST: silence, strict: true },
-  { path: /^\/api\/admin\/silence\/(\d{1,12})$/, DELETE: lift, strict: true },
+  { path: /^\/api\/admin\/silence$/, GET: list, POST: silence, strict: NOT_HERE },
+  { path: /^\/api\/admin\/silence\/(\d{1,12})$/, DELETE: lift, strict: NOT_HERE },
 ]);

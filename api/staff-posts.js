@@ -235,7 +235,7 @@ export const handleStaffPostRoutes = routesFrom([
   { path: /^\/api\/admin\/hidden$/, GET: hidden },
   { path: /^\/api\/admin\/users\/(\d{1,15})\/recent-posts$/, GET: peek },
   { path: /^\/api\/admin\/users\/(\d{1,15})\/hide-recent$/, POST: hideRecent },
-  { path: /^\/api\/admin\/bulk-hide$/, POST: bulkHide, strict: true },
+  { path: /^\/api\/admin\/bulk-hide$/, POST: bulkHide, strict: "that doesn't work here." },
   { path: /^\/api\/admin\/posts\/unhide$/, POST: unhide },
   { path: /^\/api\/admin\/threads\/(\d+)\/pin$/, POST: setPin(true) },
   { path: /^\/api\/admin\/threads\/(\d+)\/unpin$/, POST: setPin(false) },
