@@ -23,7 +23,7 @@
 // be the lock's, the lock page has to be stamped with this build, and the
 // files at Cloudflare's edge have to load. Only a target with `mayBeLocked`
 // (beta) gets here; on the live site a lock is a failure like any other.
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { ASSET_CHECKS, pageAssets } from "./checks-assets.ts";
 import { VERSION_CHECK } from "./checks-deployment.ts";
@@ -35,6 +35,7 @@ import { expectBuild } from "./judge.ts";
 /** @typedef {import("./http.ts").Reply} Reply */
 
 const PUBLIC = fileURLToPath(new URL("../../../public", import.meta.url));
+const WRITTEN_BY_WORKER = new Set(["/emoji.css"]);
 const LOCKED = "site_locked";
 const LOCK_PAGE = /<meta\s+name="site-lock"\s+content="1">/i;
 const LOCK_BUILD = /<meta\s+name="app-build"\s+content="[^"@]*@([^"]*)"/i;
@@ -77,17 +78,17 @@ async function siteLock({ client, target, salt }) {
 }
 
 // The home page names the files to load, and nobody sees it here. This build's
-// own copy names the same ones; what isn't a file is written by the Worker,
-// so it is behind the lock too.
-/** @returns {string} */
-function edgeFilesPage() {
-  const { styles, scripts, modules } = pageAssets(readFileSync(PUBLIC + "/index.html", "utf8"));
+// own copy names the same ones. The few the Worker writes are behind the lock;
+// everything else is asked for, also when this checkout has no such file.
+/** @param {string} [html] @returns {string} */
+export function edgeFilesPage(html = readFileSync(PUBLIC + "/index.html", "utf8")) {
+  const { styles, scripts, modules } = pageAssets(html);
   /** @param {string} path */
-  const isFile = (path) => existsSync(PUBLIC + new URL(path, "https://forum.example").pathname);
+  const atEdge = (path) => !WRITTEN_BY_WORKER.has(new URL(path, "https://forum.example").pathname);
   return [
-    ...styles.filter(isFile).map((path) => `<link rel="stylesheet" href="${path}">`),
-    ...scripts.filter(({ path }) => isFile(path)).map(({ path, module }) => `<script${module ? ' type="module"' : ""} src="${path}"></script>`),
-    ...modules.filter(({ path }) => isFile(path)).map(({ path }) => `<link rel="modulepreload" href="${path}">`),
+    ...styles.filter(atEdge).map((path) => `<link rel="stylesheet" href="${path}">`),
+    ...scripts.filter(({ path }) => atEdge(path)).map(({ path, module }) => `<script${module ? ' type="module"' : ""} src="${path}"></script>`),
+    ...modules.filter(({ path }) => atEdge(path)).map(({ path }) => `<link rel="modulepreload" href="${path}">`),
   ].join("\n");
 }
 

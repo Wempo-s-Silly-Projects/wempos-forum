@@ -40,9 +40,8 @@ import {
 } from "./core/site-settings.ts";
 import type { SettingEntry, SettingState } from "./core/site-settings.ts";
 import { ROLE_OWNER_DB } from "./core/roles.ts";
-import { configuredOrigin } from "./core/site.ts";
 import { ACTIVE_BAN_SQL } from "./core/visibility.ts";
-import { SITE_LOCK_PATH, siteCanLock } from "./site-lock.js";
+import { siteLockUrl } from "./site-lock.js";
 
 // Every write lands only while the caller is still an unbanned owner (stored
 // role literal; never user input), so a demotion or ban between the session
@@ -130,7 +129,7 @@ async function settingsPayload(env: Env, request: Request) {
     categories: SETTING_CATEGORIES.filter((category) => used.has(category.id)),
     settings: rows,
     // Only a site that can be locked (beta) says where its code is changed.
-    ...(siteCanLock(env) ? { siteLockUrl: configuredOrigin(env.SITE_ORIGIN) + SITE_LOCK_PATH } : {}),
+    ...siteLockUrl(env, new URL(request.url)),
   };
 }
 

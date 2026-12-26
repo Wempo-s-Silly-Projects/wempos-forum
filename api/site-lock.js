@@ -37,6 +37,7 @@
 // The code is stored like a password (salt, pepper, PBKDF2) in one
 // site_settings row. The cookie is signed over that row, so a new code, even
 // the same one again, ends every cookie given out before.
+import { isLocalHost } from "./admin-host.ts";
 import { assertSameOrigin, readSession, requestIpHash } from "./core/auth.ts";
 import { cookieValue } from "./core/cookies.ts";
 import { equalConstantTime, hex, nowSeconds, randomToken } from "./core/crypto.ts";
@@ -58,6 +59,7 @@ const MAX_FORM_BYTES = 8 * 1024;
 const MIN_CODE_LENGTH = 10;
 const MAX_CODE_LENGTH = 100;
 const MIN_DIFFERENT_CHARACTERS = 5;
+const EASY_LINES = ["abcdefghijklmnopqrstuvwxyz", "1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"];
 const KEY_INFO = "wempos-forum site lock v1";
 const COOKIE_SHAPE = /^([0-9]{1,12})\.([0-9a-f]{64})$/;
 // eslint-disable-next-line no-control-regex -- matching control characters is the point
@@ -70,6 +72,15 @@ const encoder = new TextEncoder();
 
 /** @param {Env} env */
 export const siteCanLock = (env) => configuredOrigin(env.SITE_ORIGIN) === LOCKABLE_ORIGIN;
+
+// Where the owner changes the code, for the admin settings; nothing on a site
+// that can't lock. A local copy runs with beta's config, and its link has to
+// stay on this machine instead of opening the real beta.
+/** @param {Env} env @param {URL} url @returns {{ siteLockUrl?: string }} */
+export function siteLockUrl(env, url) {
+  if (!siteCanLock(env)) return {};
+  return { siteLockUrl: (isLocalHost(url.hostname) ? url.origin : LOCKABLE_ORIGIN) + SITE_LOCK_PATH };
+}
 
 // --- the stored code --------------------------------------------------------
 
@@ -114,6 +125,21 @@ async function removeLock(env, userId) {
     "DELETE FROM site_settings WHERE key = ? AND EXISTS (SELECT 1 FROM users u WHERE " + OWNER_SQL + ")",
   ).bind(SITE_LOCK_SETTING, userId).run();
   cache.delete(forumDb(env));
+  // Never "it's off" while it's on: the owner may have been demoted just now.
+  if (await readLock(env)) throw new HttpError(409, "that didn't work, so the lock is still on. reload the page and try again.");
+}
+
+// How many characters don't just follow the one before: "1234567890",
+// "aaaa" and "qwerty" are one step each, however long they are.
+/** @param {string} code */
+function surprises(code) {
+  const text = code.toLowerCase();
+  /** @param {string} line @param {number} i */
+  const next = (line, i) => {
+    const [before, now] = [line.indexOf(text.charAt(i - 1)), line.indexOf(text.charAt(i))];
+    return before >= 0 && now >= 0 && Math.abs(now - before) <= 1;
+  };
+  return [...Array(text.length).keys()].filter((i) => i === 0 || !(text[i] === text[i - 1] || EASY_LINES.some((line) => next(line, i)))).length;
 }
 
 /** @param {string} code */
@@ -121,7 +147,7 @@ function codeProblem(code) {
   if (code.length < MIN_CODE_LENGTH) return `make it at least ${MIN_CODE_LENGTH} characters, so nobody can guess it.`;
   if (code.length > MAX_CODE_LENGTH) return `keep it to ${MAX_CODE_LENGTH} characters or fewer.`;
   if (CONTROL_CHARACTERS.test(code)) return "keep it to one line of plain text.";
-  if (new Set(code.toLowerCase()).size < MIN_DIFFERENT_CHARACTERS) return "that's too easy to guess. mix in more different characters.";
+  if (new Set(code.toLowerCase()).size < MIN_DIFFERENT_CHARACTERS || surprises(code) < MIN_DIFFERENT_CHARACTERS) return "that's too easy to guess. mix in more different characters.";
   return "";
 }
 

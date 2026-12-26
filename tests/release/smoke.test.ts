@@ -30,6 +30,7 @@ import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import { smoke } from "../../scripts/release/smoke.ts";
 import { pageAssets } from "../../scripts/release/smoke/checks-assets.ts";
+import { edgeFilesPage } from "../../scripts/release/smoke/checks-locked.js";
 import { mostDifferent } from "../../scripts/release/smoke/variety.ts";
 import type { CheckResult, SmokeTarget } from "../../scripts/release/types.ts";
 
@@ -288,6 +289,13 @@ test("one real answer behind the lock fails the release, and so does a lock that
   assert.ok((await failures(lockedBeta({ "/api/version": unsure }), BETA)).includes("version"));
   assert.ok((await failures(lockedBeta({ "/api/version": healthy["/api/version"] as Answer }), BETA)).includes("home page"), "locked pages, open API");
   assert.ok((await failures({ "/": lockPage() }, BETA)).includes("home page"));
+});
+
+test("behind a lock, a file the home page names but this build lacks is still asked for", () => {
+  const page = edgeFilesPage('<link rel="stylesheet" href="/gone.css?v=1"><link rel="stylesheet" href="/emoji.css"><script type="module" src="/js/gone.js"></script>');
+  assert.match(page, /\/gone\.css/);
+  assert.match(page, /\/js\/gone\.js/);
+  assert.doesNotMatch(page, /emoji/, "the Worker writes that one, so it is behind the lock");
 });
 
 test("a locked beta still has to be this build, with its files", async () => {

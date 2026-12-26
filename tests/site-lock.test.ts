@@ -233,12 +233,25 @@ test("only the owner can set the code, and only from the site's own form", async
 test("a code has to be hard enough to guess", async () => {
   const env = betaEnv();
   const boss = await owner(env);
-  for (const bad of ["", "short", "aaaaaaaaaaaa", "x".repeat(200), "line\nbreak-here"]) {
+  for (const bad of ["", "short", "aaaaaaaaaaaa", "x".repeat(200), "line\nbreak-here", "1234567890", "0987654321", "qwertyuiop", "abcdefghijkl", "Abcdef123456", "asdfghjkl1234"]) {
     const answer = await save(env, boss, bad);
     assert.equal(answer.status, 400, bad);
     assert.match(await answer.text(), /role="alert"/);
     assert.equal(stored(env), undefined);
   }
+  assert.equal((await save(env, boss, "purple-otter-2048")).status, 200);
+});
+
+test("the page never says the lock is off while it's still on", async () => {
+  const { env, who, pass } = await lockedBeta();
+  // What an owner who was demoted a moment ago gets: nothing is deleted.
+  env.__sqlite.exec("CREATE TRIGGER keep_lock BEFORE DELETE ON site_settings BEGIN SELECT RAISE(IGNORE); END");
+  const off = await ask(env, BETA + "/site-lock", form({ action: "off", csrf: who.csrf }, { Cookie: who.cookie + "; " + pass }));
+  assert.equal(off.status, 409);
+  const page = await off.text();
+  assert.match(page, /role="alert"/);
+  assert.doesNotMatch(page, /the lock is off/);
+  assert.ok(stored(env));
 });
 
 test("the owner can take the lock off again", async () => {
@@ -304,4 +317,9 @@ test("the admin settings link to the lock on beta, and only there", async () => 
     const link = findByClass(asFake(panel), "button") as { href?: string } | null;
     assert.equal(link?.href, wanted);
   }
+  // A local copy runs with beta's config; its link must not open the real beta.
+  const env = betaEnv();
+  const boss = await owner(env);
+  const local = await (await ask(env, "http://localhost:8787/api/admin/settings", { headers: { Cookie: boss.cookie } })).json<{ siteLockUrl?: string }>();
+  assert.equal(local.siteLockUrl, "http://localhost:8787/site-lock");
 });
