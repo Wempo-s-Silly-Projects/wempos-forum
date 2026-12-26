@@ -49,6 +49,7 @@ export const PUBLIC_SETTING_DEFAULTS = Object.freeze({
   password_unique_characters: 0,
   top_menu: "latest|new|unread|hot|categories",
   default_homepage: "",
+  default_locale: "",
   default_text_size: "normal",
   canned_replies_groups: "staff",
   edit_wiki_post_allowed_groups: "members",
