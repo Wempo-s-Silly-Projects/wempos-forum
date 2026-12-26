@@ -41,29 +41,29 @@ const DB_ID = "00000000-0000-0000-0000-00000000c057";
 
 // Wraps a D1 binding so every statement's meta adds to `counter`.
 export function countingDb(db: D1Database, counter: Counter, log?: (sql: string, rows: number) => void): D1Database {
-  let lastSql = "";
-  const add = (meta: { rows_read?: number; rows_written?: number } | undefined) => {
-    log?.(lastSql, Number(meta?.rows_read ?? 0));
+  const sqlOf = new WeakMap<object, string>();
+  const add = (meta: { rows_read?: number; rows_written?: number } | undefined, sql = "") => {
+    log?.(sql, Number(meta?.rows_read ?? 0));
     counter.statements += 1;
     counter.rowsRead += Number(meta?.rows_read ?? 0);
     counter.rowsWritten += Number(meta?.rows_written ?? 0);
   };
-  const wrap = (statement: D1PreparedStatement): D1PreparedStatement => new Proxy(statement, {
+  const wrap = (statement: D1PreparedStatement, sql: string): D1PreparedStatement => new Proxy(statement, {
     get(target, prop) {
-      if (prop === "bind") return (...values: unknown[]) => wrap(target.bind(...values));
+      if (prop === "bind") return (...values: unknown[]) => wrap(target.bind(...values), sql);
       if (prop === "all" || prop === "run") {
-        return async () => { const r = await (target as never as Record<string, () => Promise<D1Result>>)[prop](); add(r.meta); return r; };
+        return async () => { const r = await (prop === "all" ? target.all() : target.run()); add(r.meta, sql); return r; };
       }
       if (prop === "first") {
         // first() hides meta, so run all() and take row 0 the same way D1 does.
         return async (column?: string) => {
-          const r = await target.all(); add(r.meta);
-          const row = (r.results[0] ?? null) as Record<string, unknown> | null;
+          const r = await target.all(); add(r.meta, sql);
+          const row = (r.results[0] ?? null);
           if (row === null) return null;
           return column === undefined ? row : (row[column] ?? null);
         };
       }
-      if (prop === "raw") return async (o?: unknown) => { const r = await target.all(); add(r.meta); return (target as never as { raw: (o?: unknown) => unknown }).raw(o); };
+      if (prop === "raw") return async (o?: unknown) => { const r = await target.all(); add(r.meta, sql); return (target as never as { raw: (o?: unknown) => unknown }).raw(o); };
       const value = Reflect.get(target, prop) as unknown;
       return typeof value === "function" ? (value as (...a: unknown[]) => unknown).bind(target) : value;
     },
@@ -71,14 +71,14 @@ export function countingDb(db: D1Database, counter: Counter, log?: (sql: string,
   // Statements handed to batch() must be the real ones.
   const unwrap = new WeakMap<object, D1PreparedStatement>();
   const prepare = (sql: string) => {
-    lastSql = sql;
     const real = db.prepare(sql);
-    const fake = wrap(real);
+    const fake = wrap(real, sql);
     unwrap.set(fake, real);
+    sqlOf.set(real, sql);
     return new Proxy(fake, {
       get(target, prop) {
         if (prop === "bind") {
-          return (...values: unknown[]) => { const bound = real.bind(...values); const w = wrap(bound); unwrap.set(w, bound); return w; };
+          return (...values: unknown[]) => { const bound = real.bind(...values); const w = wrap(bound, sql); unwrap.set(w, bound); sqlOf.set(bound, sql); return w; };
         }
         return Reflect.get(target, prop) as unknown;
       },
@@ -87,8 +87,9 @@ export function countingDb(db: D1Database, counter: Counter, log?: (sql: string,
   return {
     prepare,
     async batch(statements: D1PreparedStatement[]) {
-      const results = await db.batch(statements.map((s) => unwrap.get(s) ?? s));
-      for (const r of results) add(r.meta);
+      const reals = statements.map((s) => unwrap.get(s) ?? s);
+      const results = await db.batch(reals);
+      results.forEach((r, i) => add(r.meta, "[batch] " + (sqlOf.get(reals[i] as object) ?? "")));
       return results;
     },
     exec: (sql: string) => db.exec(sql),
@@ -116,6 +117,10 @@ export async function openLocalD1(root: string, sqliteFile: string, workDir: str
   for (const suffix of ["-wal", "-shm"]) rmSync(join(dir, file + suffix), { force: true });
   copyFileSync(sqliteFile, join(dir, file));
   const proxy = await getPlatformProxy({ configPath: join(workDir, "wrangler.toml"), persist });
+  // Presence is "seen in the last few minutes": bring the made-up forum's
+  // online members up to the time of this run, so runs minutes apart agree.
+  await (proxy.env as { FORUM_DB: D1Database }).FORUM_DB
+    .prepare("UPDATE presence SET last_seen = CAST(strftime('%s','now') AS INTEGER) - (user_id % 120)").run();
   return { db: (proxy.env as { FORUM_DB: D1Database }).FORUM_DB, dispose: proxy.dispose };
 }
 
@@ -167,6 +172,8 @@ export async function measure(root: string, sqliteFile: string, outDir: string) 
   const meta = JSON.parse(readFileSync(sqliteFile + ".viewers.json", "utf8")) as { viewers: Viewers; roots: number[] };
   const { db, dispose } = await openLocalD1(absRoot, sqliteFile, join(outDir, ".work"));
   const worker = (await import(pathToFileURL(join(absRoot, "worker.ts")).href) as { default: ExportedHandler<Env> }).default;
+  const fetchHandler = worker.fetch;
+  if (!fetchHandler) throw new Error("worker.ts has no fetch handler");
   const { makeEnv } = await import(pathToFileURL(join(absRoot, "tests/helpers/d1.ts")).href) as typeof import("../../tests/helpers/d1.ts");
   const report: Record<string, Record<string, Counter & { status: number; hash: string }>> = {};
   mkdirSync(join(outDir, "bodies"), { recursive: true });
@@ -183,7 +190,7 @@ export async function measure(root: string, sqliteFile: string, outDir: string) 
       const ctx = { waitUntil: (p: Promise<unknown>) => { pending.push(p); }, passThroughOnException() {} } as unknown as ExecutionContext;
       const headers = new Headers(probe.headers ?? {});
       if (cookie) headers.set("Cookie", cookie);
-      const response = await worker.fetch!(new Request("https://wempos-forum.com" + path, { headers }) as never, env as never, ctx);
+      const response = await fetchHandler(new Request("https://wempos-forum.com" + path, { headers }) as never, env, ctx);
       const body = await response.text();
       await Promise.allSettled(pending);
       if (probe.name === "home") { const n = nextPath(body); if (n) cursors.home = n; }

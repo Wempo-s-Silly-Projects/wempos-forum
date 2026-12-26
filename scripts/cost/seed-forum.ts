@@ -121,16 +121,21 @@ export function seedForum(out: string, opts: { threads: number; replies: number;
     insReact.run(Math.min(postId, maxPost), author(), rand() < 0.85 ? "like" : "dislike", nowSec - Math.floor(rand() * 100 * DAY));
   }
   // Bans: three active (one temporary), one expired, one revoked; pick active posters.
+  const uid = (i: number): number => {
+    const id = userIds[i];
+    if (id === undefined) throw new Error("no user at index " + i);
+    return id;
+  };
   const insBan = sqlite.prepare("INSERT INTO bans (user_id, reason, created_at, expires_at, revoked_at) VALUES (?, 'made-up', ?, ?, ?)");
-  insBan.run(userIds[8], nowSec - 10 * DAY, null, null);
-  insBan.run(userIds[12], nowSec - 3 * DAY, nowSec + 7 * DAY, null);
-  insBan.run(userIds[20], nowSec - 3 * DAY, null, null);
-  insBan.run(userIds[9], nowSec - 30 * DAY, nowSec - 20 * DAY, null);
-  insBan.run(userIds[10], nowSec - 30 * DAY, null, nowSec - 25 * DAY);
+  insBan.run(uid(8), nowSec - 10 * DAY, null, null);
+  insBan.run(uid(12), nowSec - 3 * DAY, nowSec + 7 * DAY, null);
+  insBan.run(uid(20), nowSec - 3 * DAY, null, null);
+  insBan.run(uid(9), nowSec - 30 * DAY, nowSec - 20 * DAY, null);
+  insBan.run(uid(10), nowSec - 30 * DAY, null, nowSec - 25 * DAY);
   // Blocks: "blocker" (index 5) blocks some busy members; two members block them back.
   const insBlock = sqlite.prepare("INSERT OR IGNORE INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)");
-  for (const i of [6, 7, 11, 15, 30]) insBlock.run(userIds[5], userIds[i], nowSec - DAY);
-  for (const i of [13, 40]) insBlock.run(userIds[i], userIds[5], nowSec - DAY);
+  for (const i of [6, 7, 11, 15, 30]) insBlock.run(uid(5), uid(i), nowSec - DAY);
+  for (const i of [13, 40]) insBlock.run(uid(i), uid(5), nowSec - DAY);
   for (let i = 0; i < 40; i += 1) insBlock.run(author(), author(), nowSec - DAY);
   // Presence: a handful online.
   const insPresence = sqlite.prepare("INSERT OR REPLACE INTO presence (user_id, last_seen, invisible) VALUES (?, ?, ?)");
