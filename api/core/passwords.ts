@@ -22,6 +22,7 @@
 // HMAC-peppered PBKDF2 pipeline (capped at the Workers Web Crypto iteration
 // ceiling, PBKDF2_ITERATIONS in constants.ts). Plaintext passwords are
 // never persisted; the pepper never leaves this derivation path.
+import { wroteRow } from "./write-result.ts";
 import { PBKDF2_ITERATIONS } from "../../constants.ts";
 import { equalConstantTime, fromHex, hex } from "./crypto.ts";
 import type { ForumDb } from "./forum-db.ts";
@@ -151,7 +152,7 @@ export async function rehashPasswordRow(
     "UPDATE users SET password_salt = ?, password_hash = ?, password_version = ? " +
       "WHERE id = ? AND password_salt = ? AND password_hash = ?",
   ).bind(next.salt, next.hash, next.version, Number(row.id), row.password_salt, row.password_hash).run();
-  return Number(result?.meta?.changes) === 1;
+  return wroteRow(result);
 }
 
 // Call ONLY after verifyPassword said yes for this exact row. Upgrades the

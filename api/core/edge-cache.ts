@@ -34,6 +34,25 @@ export const EDGE_TEXT_TTL_SECONDS = 300;
 export const EDGE_GUEST_JSON_TTL_SECONDS = 60;
 const KEY_PREFIX = "/__edge-text";
 
+// Crawler copies (docs/crawler-budget.md). A request the crawler budget put
+// in the bot class (api/core/crawler-budget.ts) gets the same guest text from
+// a copy that ignores guest_cache_gen and lives CRAWLER_EDGE_TTL_SECONDS:
+// on a busy day every new post bumps the generation, and each bump used to
+// make the next crawler request per colo rebuild a 4-5k-row sitemap or feed.
+// No D1 read on a hit, not even the generation. The documents already say
+// public, max-age=60, so a crawler could see a minute-old copy before too.
+// People (members and guests) never read or write these copies.
+export const CRAWLER_EDGE_TTL_SECONDS = 60;
+const crawlerRequests = new WeakSet<Request>();
+
+export function markCrawlerRequest(request: Request): void {
+  crawlerRequests.add(request);
+}
+
+export function isCrawlerRequest(request: Request): boolean {
+  return crawlerRequests.has(request);
+}
+
 // `key` must name every input of `build` (path, board, Accept variant).
 // `build` may return null (not found); null is not cached.
 export async function edgeCachedText<T extends string | null>(
@@ -80,6 +99,7 @@ export async function edgeCachedGuestText<T extends string | null>(
   build: () => Promise<T>,
   ttlSeconds: number = EDGE_TEXT_TTL_SECONDS,
 ): Promise<T | string> {
+  if (isCrawlerRequest(request)) return edgeCachedText(request, "/crawler" + key, build, CRAWLER_EDGE_TTL_SECONDS);
   const generation = await guestCacheGeneration(forumDb(env));
   const fullKey = generation === null ? key : "/g" + generation + key;
   return edgeCachedText(request, fullKey, build, ttlSeconds);
@@ -97,15 +117,17 @@ export async function edgeCachedJson<T>(
   build: () => Promise<T>,
   ttlSeconds: number = EDGE_GUEST_JSON_TTL_SECONDS,
 ): Promise<T> {
-  const generation = await guestCacheGeneration(forumDb(env));
-  if (generation === null) return build();
+  const crawler = isCrawlerRequest(request);
+  const generation = crawler ? null : await guestCacheGeneration(forumDb(env));
+  if (generation === null && !crawler) return build();
   let built: T | undefined;
   let didBuild = false;
-  const text = await edgeCachedText(request, "/json/g" + generation + key, async () => {
+  const cacheKey = crawler ? "/crawler/json" + key : "/json/g" + generation + key;
+  const text = await edgeCachedText(request, cacheKey, async () => {
     built = await build();
     didBuild = true;
     return JSON.stringify(built);
-  }, ttlSeconds);
+  }, crawler ? Math.min(ttlSeconds, CRAWLER_EDGE_TTL_SECONDS) : ttlSeconds);
   return didBuild ? built as T : JSON.parse(text) as T;
 }
 

@@ -30,7 +30,7 @@
 // attachmentRowsForView — and hosting it in the reply-write module would
 // need a second, reversed seam; resolved at implementation, recorded in the
 // plan-2 ledger). This keeps the posts-feed → replies edge one-directional.
-import { forumDb, type ForumDb } from "./core/forum-db.ts";
+import { forumDb, intList, type ForumDb } from "./core/forum-db.ts";
 import { attachPostNotices } from "./post-notices.ts";
 import { edgeCachedJson, guestQueryKey } from "./core/edge-cache.ts";
 import { attachmentRowsForView } from "./attachments.ts";
@@ -179,6 +179,103 @@ export function latestRepliesSql(ids: readonly unknown[], showAll: boolean, view
     ") WHERE rn <= 3 ORDER BY thread_root ASC, rn ASC";
 }
 
+// One root's newest 3 visible level-1 replies (free-plan cost work,
+// 2026-12-26). latestRepliesSql ranks EVERY level-1 reply of the page's
+// roots with a window function before keeping 3 each; this walks
+// idx_posts_parent_created newest-first per root and stops at 3 visible
+// rows. Same filter (latestRepliesSql's member clause), same order (created_at
+// DESC, id DESC), same sub-reply count. The page's roots go out as one D1
+// batch (one subrequest); bind order per statement follows latestRepliesSql.
+export function latestRepliesForRootSql(showAll: boolean, viewer: Viewer = null): string {
+  const subBlockClause = showAll ? "" : viewerBlockFilterSql(viewer, "c.author_id");
+  const subCountSelect = "(SELECT COUNT(*) FROM posts c WHERE c.parent_id = r.id" +
+    (showAll
+      ? ") AS sub_reply_count"
+      : " AND ((c.visibility = 'public' AND " + banFilterSql("c") + ") OR c.author_id = ?)" +
+        subBlockClause + ") AS sub_reply_count");
+  const blockClause = showAll ? "" : viewerBlockFilterSql(viewer, "r.author_id");
+  const memberClause = showAll
+    ? ""
+    : " AND ((r.visibility = 'public' AND " + banFilterSql("r") + ") OR r.author_id = ?)" + blockClause;
+  return "SELECT r.id, r.parent_id AS thread_root, r.body, r.created_at, r.author_id, " +
+    "u.username AS author_username, u.avatar_mime AS author_avatar_mime, " +
+    "u.avatar_version AS author_avatar_version, " + subCountSelect + " " +
+    "FROM posts r JOIN users u ON u.id = r.author_id " +
+    "WHERE r.parent_id = ?" + memberClause +
+    " ORDER BY r.created_at DESC, r.id DESC LIMIT 3";
+}
+
+// Feed-card reply counts from the stored tallies (migration 0151), with
+// replyCountsSql's exact rule (free-plan cost work, 2026-12-26). The rule:
+// a level-1 reply counts when public and its author is neither actively
+// banned nor in a block pair with the viewer (and the root's author is not
+// in a block pair either); a level-2 reply counts when it and its level-1
+// parent are both public and neither author is banned or in a block pair.
+// The tally rows are keyed by those authors, so: count = stored total minus
+// the rows of excluded authors (banned or block pair), and only those rows
+// are read. Staff get no block bypass here beyond what viewerBlockFilterSql
+// gives (none for counts' bans; staff skip blocks, as everywhere).
+// replyCountsSql stays as the reference the tests compare against.
+export const ACTIVE_BAN_IDS_SQL = "SELECT b.user_id AS id FROM bans b WHERE b.revoked_at IS NULL " +
+  "AND (b.expires_at IS NULL OR b.expires_at > CAST(strftime('%s','now') AS INTEGER))";
+const BLOCK_PAIR_IDS_SQL = "SELECT blocked_id AS id FROM blocks WHERE blocker_id = ? " +
+  "UNION SELECT blocker_id AS id FROM blocks WHERE blocked_id = ?";
+
+export async function tallyReplyCounts(
+  db: ForumDb, viewer: Viewer, ids: readonly number[], rootAuthors: ReadonlyMap<number, number>,
+): Promise<Map<number, number>> {
+  const counts = new Map<number, number>();
+  if (!ids.length) return counts;
+  const blocksApply = Boolean(viewerBlockFilterSql(viewer, "x"));
+  const viewerId = viewer ? Number(viewer.id) : null;
+  const statements = [
+    db.prepare("SELECT root_id, lvl, n FROM thread_reply_totals WHERE root_id IN (" + intList(ids) + ")"),
+    db.prepare(ACTIVE_BAN_IDS_SQL),
+    ...(blocksApply ? [db.prepare(BLOCK_PAIR_IDS_SQL).bind(viewerId, viewerId)] : []),
+  ];
+  const [totals, bans, pairs] = await db.batch(statements);
+  const blockPairs = new Set(((pairs?.results || []) as Row[]).map((row) => Number(row.id)));
+  const excluded = new Set([...((bans?.results || []) as Row[]).map((row) => Number(row.id)), ...blockPairs]);
+  const byRoot = new Map<number, { 1: number; 2: number }>();
+  const slot = (root: number) => {
+    let entry = byRoot.get(root);
+    if (!entry) { entry = { 1: 0, 2: 0 }; byRoot.set(root, entry); }
+    return entry;
+  };
+  for (const row of (totals?.results || []) as Row[]) slot(Number(row.root_id))[Number(row.lvl) === 1 ? 1 : 2] += Number(row.n || 0);
+  if (excluded.size) {
+    const roots = intList(ids);
+    const authors = intList(excluded);
+    // Two ways to find the excluded authors' rows, picked by cost. Probing
+    // the (root_id, a_id) / (root_id, b_id) indexes costs about one read per
+    // root x author x index; walking each root's tally through the primary
+    // key costs about one read per tally row, which the totals bound from
+    // above. INDEXED BY is needed for the probe: without ANALYZE stats
+    // SQLite picks the primary-key walk. In the probe form the second branch
+    // skips rows the first already counted, so UNION ALL never double-counts.
+    let tallyRows = 0;
+    for (const entry of byRoot.values()) tallyRows += entry[1] + entry[2];
+    const probeReads = 2 * ids.length * excluded.size;
+    const sql = probeReads < tallyRows
+      ? "SELECT root_id, lvl, SUM(n) AS n FROM (" +
+        "SELECT root_id, lvl, n FROM thread_reply_tally INDEXED BY idx_thread_reply_tally_a " +
+        "WHERE root_id IN (" + roots + ") AND a_id IN (" + authors + ") " +
+        "UNION ALL SELECT root_id, lvl, n FROM thread_reply_tally INDEXED BY idx_thread_reply_tally_b " +
+        "WHERE root_id IN (" + roots + ") AND b_id IN (" + authors + ") AND a_id NOT IN (" + authors + ")" +
+        ") GROUP BY root_id, lvl"
+      : "SELECT root_id, lvl, SUM(n) AS n FROM thread_reply_tally WHERE root_id IN (" + roots + ") " +
+        "AND (a_id IN (" + authors + ") OR b_id IN (" + authors + ")) GROUP BY root_id, lvl";
+    const result = await db.prepare(sql).all();
+    for (const row of (result.results || []) as Row[]) slot(Number(row.root_id))[Number(row.lvl) === 1 ? 1 : 2] -= Number(row.n || 0);
+  }
+  for (const [root, entry] of byRoot) {
+    const author = rootAuthors.get(root);
+    const levelOne = author !== undefined && blockPairs.has(author) ? 0 : entry[1];
+    counts.set(root, levelOne + entry[2]);
+  }
+  return counts;
+}
+
 export async function withReplyMetadata<T extends { readonly id?: unknown }>(db: ForumDb, viewer: Viewer, posts: T[]) {
   if (!posts.length) return posts;
   const ids = [...new Set(posts.map((post) => Number(post.id)))];
@@ -192,34 +289,39 @@ export async function withReplyMetadata<T extends { readonly id?: unknown }>(db:
   // snippets too — mirroring the ban filter, not leaking through decoration.
   const blockBinds = viewerBlockFilterSql(viewer, "r.author_id")
     ? [viewerId, viewerId] : [];
-  const countsStatement = db.prepare(replyCountsSql(ids, showAll, viewer))
-    .bind(...replyCountsBinds(ids, showAll, blockBinds));
-  // Block binds appear TWICE in latestRepliesSql (sub-count's c.author_id
-  // filter, then the level-1 r.author_id filter), first set right after the
+  // Block binds appear TWICE per statement (sub-count's c.author_id filter,
+  // then the level-1 r.author_id filter), first set right after the
   // sub-count's viewer bind per SQL text order.
-  const latestStatement = db.prepare(latestRepliesSql(ids, showAll, viewer))
-    .bind(...(showAll ? ids : [-1, ...blockBinds, ...ids, -1, ...blockBinds]));
-  const [countResult, latestResult] = await Promise.all([countsStatement.all(), latestStatement.all()]);
-  const replyCounts = new Map<number, number>();
-  for (const row of (countResult.results || []) as Row[]) {
-    replyCounts.set(Number(row.thread_root), Number(row.reply_count || 0));
+  const latestSql = latestRepliesForRootSql(showAll, viewer);
+  const latestStatements = ids.map((id) => db.prepare(latestSql)
+    .bind(...(showAll ? [id] : [-1, ...blockBinds, id, -1, ...blockBinds])));
+  const rootAuthors = new Map<number, number>();
+  for (const post of posts) {
+    const author = (post as { readonly author?: { readonly id?: unknown } }).author;
+    if (author && author.id !== undefined) rootAuthors.set(Number(post.id), Number(author.id));
   }
+  const [replyCounts, latestResults] = await Promise.all([
+    tallyReplyCounts(db, viewer, ids, rootAuthors),
+    db.batch(latestStatements),
+  ]);
   const latestByRoot = new Map<number, unknown[]>();
-  for (const row of (latestResult.results || []) as Row[]) {
-    const threadRoot = Number(row.thread_root);
-    const rows = latestByRoot.get(threadRoot) || [];
-    rows.push({
-      id: Number(row.id),
-      authorUsername: row.author_username,
-      // Same avatar-URL convention as publicPost's author fields.
-      avatarUrl: row.author_avatar_mime
-        ? "/api/avatars/" + row.author_id + "?v=" + row.author_avatar_version
-        : null,
-      snippet: replySnippet(row.body),
-      createdAt: new Date(Number(row.created_at) * 1000).toISOString(),
-      subReplyCount: Number(row.sub_reply_count || 0),
-    });
-    latestByRoot.set(threadRoot, rows);
+  for (const result of latestResults) {
+    for (const row of (result.results || []) as Row[]) {
+      const threadRoot = Number(row.thread_root);
+      const rows = latestByRoot.get(threadRoot) || [];
+      rows.push({
+        id: Number(row.id),
+        authorUsername: row.author_username,
+        // Same avatar-URL convention as publicPost's author fields.
+        avatarUrl: row.author_avatar_mime
+          ? "/api/avatars/" + row.author_id + "?v=" + row.author_avatar_version
+          : null,
+        snippet: replySnippet(row.body),
+        createdAt: new Date(Number(row.created_at) * 1000).toISOString(),
+        subReplyCount: Number(row.sub_reply_count || 0),
+      });
+      latestByRoot.set(threadRoot, rows);
+    }
   }
   return posts.map((post) => ({
     ...post,
@@ -254,6 +356,52 @@ export function unansweredSql(viewer: Viewer): string {
     viewerBlockFilterSql(viewer, "r.author_id") + ") ";
 }
 
+// Two-phase feed reads (free-plan cost work, 2026-12-26). Every feed order
+// here sorts on something no index covers once POST_SELECT's columns ride
+// along (the effective pin, the suggestion score, created_at), so the one-
+// query form made SQLite build the WHOLE post row — author, reaction counts,
+// lock, slow mode, unlisted flag — for every public root before it could
+// sort and keep 20: thousands of rows read per page, growing with every
+// thread ever posted. Now phase 1 picks the page's ids with the SAME WHERE
+// and ORDER BY but selecting only the id, and phase 2 builds full rows for
+// those ids alone. Same filters, same order, same page; only the work moves.
+async function loadPostsInOrder(env: Env, viewer: Viewer, select: string, ids: readonly number[]): Promise<Row[]> {
+  if (!ids.length) return [];
+  const sql = select + "WHERE p.id IN (" + ids.map(() => "?").join(", ") + ")";
+  const result = await forumDb(env).prepare(sql).bind(viewer ? viewer.id || -1 : -1, ...ids).all();
+  const byId = new Map<number, Row>();
+  for (const row of (result.results || []) as Row[]) byId.set(Number(row.id), row);
+  // A row can't vanish between the phases inside one request in practice;
+  // if one did (deleted mid-request), it is simply left out.
+  return ids.map((id) => byId.get(id)).filter((row): row is Row => row !== undefined);
+}
+
+async function pickIds(env: Env, sql: string, values: readonly unknown[]): Promise<number[]> {
+  const result = await forumDb(env).prepare(sql).bind(...values).all();
+  return ((result.results || []) as Row[]).map((row) => Number(row.id));
+}
+
+async function pickActivityRows(env: Env, sql: string, values: readonly unknown[]): Promise<Row[]> {
+  const result = await forumDb(env).prepare(sql).bind(...values).all();
+  return (result.results || []);
+}
+
+// ORDER BY last_activity_at DESC, id DESC, as SQLite does it: a NULL
+// last_activity_at sorts below every number.
+function sortByActivity(rows: readonly Row[]): number[] {
+  const at = (row: Row) => (row.last_activity_at === null || row.last_activity_at === undefined ? null : Number(row.last_activity_at));
+  return [...rows].sort((a, b) => {
+    const x = at(a);
+    const y = at(b);
+    if (x !== y) {
+      if (x === null) return 1;
+      if (y === null) return -1;
+      return y - x;
+    }
+    return Number(b.id) - Number(a.id);
+  }).map((row) => Number(row.id));
+}
+
 export async function listRootPosts(env: Env, viewer: Viewer, options: FeedOptions = {}) {
   const viewerId = viewer ? viewer.id : null;
   // Pin options (A4): the activity feed sorts, pages and shows the
@@ -261,11 +409,13 @@ export async function listRootPosts(env: Env, viewer: Viewer, options: FeedOptio
   // reads as unpinned); with the module off it is plain p.pinned_at.
   const pinned = effectivePinnedSql(viewer, !options.board);
   const select = options.byActivity ? withEffectivePin(POST_SELECT, pinned) : POST_SELECT;
-  let sql = select + "WHERE p.parent_id IS NULL AND p.visibility = 'public' AND " +
+  // Phase 1 selects ids only, so POST_SELECT's leading viewer bind is not in
+  // `values`; loadPostsInOrder binds it for phase 2.
+  let sql = "SELECT p.id FROM posts p WHERE p.parent_id IS NULL AND p.visibility = 'public' AND " +
     banFilterSql("p") + unlistedFilterSql("p.id", viewer) + " ";
-  const values: unknown[] = [viewerId || -1];
+  const values: unknown[] = [];
   // Blocks (v4.4): both directions drop from every list — the pairs hide
-  // from each other's feeds. Bound right after POST_SELECT's viewer bind.
+  // from each other's feeds.
   const rootBlockClause = viewerBlockFilterSql(viewer, "p.author_id");
   if (rootBlockClause) {
     sql += rootBlockClause;
@@ -276,34 +426,51 @@ export async function listRootPosts(env: Env, viewer: Viewer, options: FeedOptio
     if (viewerBlockFilterSql(viewer, "r.author_id")) values.push(viewerId, viewerId);
   }
   if (options.byActivity) {
-    // Feed order: most recently bumped conversation first, id as the tiebreaker.
-    // Pagination walks the composite key (last_activity_at, id) so a shared
+    // Feed order: effectively pinned roots first, then most recently bumped
+    // conversation first, id as the tiebreaker. Pagination walks the
+    // composite key (pinned rank, last_activity_at, id) so a shared
     // timestamp cannot skip or duplicate rows.
+    //
+    // The pinned rank is split into two queries instead of being sorted on:
+    // section A holds the effectively pinned roots (few; found through
+    // idx_posts_pinned), section B every other root, walked newest-bump-first
+    // down idx_posts_activity until the page is full. A then B is exactly
+    // ORDER BY (pinned IS NULL) ASC, last_activity_at DESC, id DESC.
     const cursor = options.before as ActivityCursor | null | undefined;
-    if (cursor && cursor.rank === undefined) {
-      // Legacy 2-part cursor from an already-open tab.
-      sql += "AND (p.last_activity_at < ? OR (p.last_activity_at = ? AND p.id < ?)) ";
-      values.push(cursor.seconds, cursor.seconds, cursor.id);
-    }
-    // The cursor's pinned rank mirrors the leading ORDER BY key.
-    if (cursor && cursor.rank === 0) {
-      sql += "AND ((" + pinned + " IS NOT NULL AND (p.last_activity_at < ? OR (p.last_activity_at = ? AND p.id < ?))) OR " + pinned + " IS NULL) ";
-      values.push(cursor.seconds, cursor.seconds, cursor.id);
-    } else if (cursor && cursor.rank === 1) {
-      sql += "AND " + pinned + " IS NULL AND (p.last_activity_at < ? OR (p.last_activity_at = ? AND p.id < ?)) ";
-      values.push(cursor.seconds, cursor.seconds, cursor.id);
-    }
+    const keyset = "AND (p.last_activity_at < ? OR (p.last_activity_at = ? AND p.id < ?)) ";
+    const keysetValues = cursor ? [cursor.seconds, cursor.seconds, cursor.id] : [];
     // Categories (v3.1): a board param scopes the activity feed to that
-    // category's roots (cursor format unchanged — every category walks the
-    // same composite (pinned, last_activity_at, id) keyset). No board param
-    // is the Recent activity homepage: every category mixed.
-    if (options.board) {
-      sql += "AND p.board = ? ";
-      values.push(options.board);
-    }
-    sql += "ORDER BY (" + pinned + " IS NULL) ASC, p.last_activity_at DESC, p.id DESC LIMIT " + (FEED_PAGE_SIZE + 1);
-    const result = await forumDb(env).prepare(sql).bind(...values).all();
-    const rows = result.results || [];
+    // category's roots. No board param is the Recent activity homepage.
+    const boardSql = options.board ? "AND p.board = ? " : "";
+    const boardValues = options.board ? [options.board] : [];
+    const order = "ORDER BY p.last_activity_at DESC, p.id DESC LIMIT ";
+    // Legacy 2-part cursor (rank undefined, from an already-open tab): the
+    // keyset applies to both sections. Rank 0: the keyset applies to the
+    // pinned section and every unpinned row follows. Rank 1: past the pins.
+    const legacy = Boolean(cursor) && cursor?.rank === undefined;
+    const wantPinned = !cursor || legacy || cursor.rank === 0;
+    const pinnedKeyset = cursor && (legacy || cursor.rank === 0);
+    const unpinnedKeyset = cursor && (legacy || cursor.rank === 1);
+    // The pinned section has no ORDER BY in SQL on purpose: with one, the
+    // planner walks the activity index testing every root for a pin; without
+    // one it reads only pinned roots through idx_posts_root_pinned. The few
+    // rows are then put in the exact SQL order here (NULLs last under DESC).
+    const pinnedIds = wantPinned
+      ? sortByActivity((await pickActivityRows(env,
+        sql.replace("SELECT p.id FROM", "SELECT p.id, p.last_activity_at, p.board FROM") +
+          "AND p.pinned_at IS NOT NULL AND " + pinned + " IS NOT NULL " +
+          (pinnedKeyset ? keyset : ""),
+        [...values, ...(pinnedKeyset ? keysetValues : [])]))
+        // The board test runs here, not in SQL, for the same planner reason.
+        .filter((row) => !options.board || row.board === options.board)).slice(0, FEED_PAGE_SIZE + 1)
+      : [];
+    const room = FEED_PAGE_SIZE + 1 - pinnedIds.length;
+    const unpinnedIds = room > 0
+      ? await pickIds(env,
+        sql + "AND " + pinned + " IS NULL " + (unpinnedKeyset ? keyset : "") + boardSql + order + room,
+        [...values, ...(unpinnedKeyset ? keysetValues : []), ...boardValues])
+      : [];
+    const rows = await loadPostsInOrder(env, viewer, select, [...pinnedIds, ...unpinnedIds]);
     const hasMore = rows.length > FEED_PAGE_SIZE;
     const shown = rows.slice(0, FEED_PAGE_SIZE);
     const last = shown.length ? shown[shown.length - 1] : null;
@@ -332,8 +499,7 @@ export async function listRootPosts(env: Env, viewer: Viewer, options: FeedOptio
     }
     sql += "AND p.board = 'suggestions' ORDER BY " + SUGGESTION_SCORE_SQL +
       " DESC, p.id DESC LIMIT " + (FEED_PAGE_SIZE + 1);
-    const result = await forumDb(env).prepare(sql).bind(...values).all();
-    const rows = result.results || [];
+    const rows = await loadPostsInOrder(env, viewer, select, await pickIds(env, sql, values));
     const hasMore = rows.length > FEED_PAGE_SIZE;
     const shown = rows.slice(0, FEED_PAGE_SIZE);
     const last = shown.length ? shown[shown.length - 1] : null;
@@ -377,8 +543,7 @@ export async function listRootPosts(env: Env, viewer: Viewer, options: FeedOptio
     values.push(options.sinceSeconds);
   }
   sql += "ORDER BY " + (options.sortNew ? "p.created_at DESC, " : "") + "p.id DESC LIMIT " + (FEED_PAGE_SIZE + 1);
-  const result = await forumDb(env).prepare(sql).bind(...values).all();
-  const rows = result.results || [];
+  const rows = await loadPostsInOrder(env, viewer, select, await pickIds(env, sql, values));
   const hasMore = rows.length > FEED_PAGE_SIZE;
   const shown = rows.slice(0, FEED_PAGE_SIZE).map((row) => publicPost(row, 0));
   const posts = await withSubscriptionFlags(forumDb(env), viewer, await withBookmarkFlags(forumDb(env), viewer, await withReplyMetadata(forumDb(env), viewer,

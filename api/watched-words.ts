@@ -48,6 +48,7 @@ import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { isModuleOn } from "./core/modules.ts";
 import { isAdminOrOwner } from "./core/roles.ts";
 import { POST_APPROVAL_MODULE } from "./post-approvals.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 export const WATCHED_WORDS_MODULE = "watched-words";
 export const WATCHED_WORDS_ROUTE = "/api/admin/watched-words";
@@ -231,7 +232,7 @@ export async function flagWatchedPost(env: Env, postId: number, authorId: unknow
     const reason = ("Watched words: " + words.join(", ")).slice(0, 480);
     const result = await forumDb(env).prepare(REPORT_SQL)
       .bind(postId, Number(authorId), reason, nowSeconds(), postId).run();
-    return Number(result?.meta?.changes) === 1;
+    return wroteRow(result);
   } catch (error) {
     console.error("Watched-word flag failed:", error);
     return false;
@@ -270,7 +271,7 @@ async function saveWord(request: Request, env: Env): Promise<Response> {
   const result = await forumDb(env).prepare(SAVE_SQL).bind(
     rowKey, replacement, nowSeconds(), WATCHED_WORD_PREFIX, WATCHED_WORD_PREFIX + RANGE_END, MAX_WATCHED_WORDS, rowKey,
   ).run();
-  if (Number(result?.meta?.changes) !== 1) {
+  if (!wroteRow(result)) {
     throw new HttpError(409, `the list is full (${MAX_WATCHED_WORDS} words). remove some first.`);
   }
   return json({ action, word, replacement });
@@ -283,7 +284,7 @@ async function removeWord(request: Request, env: Env, url: URL): Promise<Respons
   if (!isWatchedAction(action) || !word) throw new HttpError(400, "that watched word doesn't look right.");
   const result = await forumDb(env).prepare("DELETE FROM site_settings WHERE key = ?")
     .bind(WATCHED_WORD_PREFIX + action + "." + word).run();
-  if (Number(result?.meta?.changes) !== 1) throw new HttpError(404, ERROR_CODES.not_found);
+  if (!wroteRow(result)) throw new HttpError(404, ERROR_CODES.not_found);
   return json({ ok: true });
 }
 

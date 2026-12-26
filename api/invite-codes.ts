@@ -40,6 +40,7 @@
 //     invites): there are no email or domain grants to bypass.
 //   - GHSA-cvp5-h7p8-mjj6 (huge invite params): every field is a small
 //     bounded integer or a <= 64-char code; at most 100 live codes.
+import { wroteRow } from "./core/write-result.ts";
 import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireStaff } from "./core/auth.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
@@ -78,7 +79,7 @@ export async function takeInviteUse(env: Env, code: unknown): Promise<string | n
     "UPDATE site_settings SET value = json_set(value, '$.left', json_extract(value, '$.left') - 1) " +
       "WHERE key = ?2 AND json_extract(value, '$.left') > 0 AND json_extract(value, '$.expires') > ?1 " + ISSUER_OK,
   ).bind(nowSeconds(), key).run();
-  return Number(result.meta.changes) === 1 ? key : null;
+  return wroteRow(result) ? key : null;
 }
 
 // giveInviteUseBack(env, key): the sign-up failed after the use was taken

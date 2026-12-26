@@ -25,7 +25,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { HttpError, MAX_JSON_BYTES, readJson } from "../api/core/http.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { makeEnv } from "./helpers/d1.ts";

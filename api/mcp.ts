@@ -52,6 +52,7 @@
 // lobbyOnlineCount, read-time ban filter included); lobby_post (token-gated)
 // runs POST /api/chat's gates — assertNotBanned, the "write" rate tier, then
 // chat.mjs insertLobbyMessage (500-char cap, word filter, insert, @mentions).
+import { wroteRow } from "./core/write-result.ts";
 import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { THREAD_REPLY_INSERT_SQL } from "../constants.ts";
 import { LOBBY_CHAT_MAX_CHARS, insertLobbyMessage, lobbyMessageRows, lobbyOnlineCount } from "./chat.ts";
@@ -804,7 +805,7 @@ async function createReply(env: Env, args: Args, ctx: AgentCtx) {
     agent.id, targetId, message, now, now, threadBoard, null, null, null,
     targetId, agent.id, now, null, agent.id, null], agent, bumpTargetId, now);
   const results = await db.batch([db.prepare(insertSql).bind(...insertValues)]);
-  if (Number(results[0]?.meta?.changes) !== 1) {
+  if (!wroteRow(results[0])) {
     // A parallel reply landed inside the cooldown: the same slow_mode refusal.
     await assertSlowModeAllows(db, agent, bumpTargetId);
     throw new HttpError(409, "this post isn't public anymore, or your account can't post right now.");

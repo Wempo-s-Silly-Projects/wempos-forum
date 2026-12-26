@@ -41,6 +41,7 @@ import { ERROR_CODES } from "./core/error-codes.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { isModuleOn } from "./core/modules.ts";
 import { canViewPost } from "./core/visibility.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 export const POST_TIMERS_MODULE = "topic-timers";
 export const POST_TIMER_PREFIX = "topic_timer.";
@@ -195,7 +196,7 @@ async function fireTimer(env: Env, postId: number, kind: TimerKind, timer: Store
       "INSERT INTO thread_locks (post_id, locked_by, reason, locked_at) SELECT ?, ?, ?, ? " +
       `WHERE ${ROOT_EXISTS} ON CONFLICT(post_id) DO NOTHING`,
     ).bind(postId, timer.setBy, SCHEDULED_CLOSE_REASON, now, postId).run();
-    return Number(result.meta?.changes) === 1;
+    return wroteRow(result);
   }
   // A lock a close timer made can always be lifted by an open timer (so
   // "close in 1 hour, reopen tomorrow" works); a manual lock placed after
@@ -203,7 +204,7 @@ async function fireTimer(env: Env, postId: number, kind: TimerKind, timer: Store
   const result = await forumDb(env).prepare(
     "DELETE FROM thread_locks WHERE post_id = ? AND (locked_at <= ? OR reason = ?)",
   ).bind(postId, timer.setAt, SCHEDULED_CLOSE_REASON).run();
-  return Number(result.meta?.changes) === 1;
+  return wroteRow(result);
 }
 
 // runDuePostTimers(env, now) -> { fired, skipped }: one bounded batch of due

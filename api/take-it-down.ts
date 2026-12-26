@@ -46,6 +46,7 @@ import { ERROR_CODES } from "./core/error-codes.ts";
 import { syncSearchPosts } from "./search-index.ts";
 import { notifyStatement } from "./notifications.ts";
 import { ROLE_OWNER_DB } from "./core/roles.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 export const TAKE_IT_DOWN_DEADLINE_SECONDS = 48 * 60 * 60;
 export const CONTACT_RETENTION_SECONDS = 365 * 24 * 60 * 60;
@@ -217,8 +218,8 @@ async function removeForRequest(request: Request, env: Env, requestId: number): 
     : [];
   const copies = hashes.length && postIds.length
     ? Number((await db.prepare(
-      `SELECT COUNT(DISTINCT post_id) AS n FROM attachments WHERE hash IN (${marks(hashes.length)}) AND post_id NOT IN (${marks(postIds.length)})`,
-    ).bind(...hashes, ...postIds).first<Row>())?.n) || 0
+      `SELECT COUNT(DISTINCT post_id) AS n FROM attachments WHERE hash IN (SELECT value FROM json_each(?)) AND post_id NOT IN (SELECT value FROM json_each(?))`,
+    ).bind(JSON.stringify(hashes), JSON.stringify(postIds)).first<Row>())?.n) || 0
     : 0;
   const now = nowSeconds();
   const ownerId = Number(session.user.id);
@@ -229,7 +230,7 @@ async function removeForRequest(request: Request, env: Env, requestId: number): 
         "WHERE id = ? AND status = 'open'",
     ).bind(now, ownerId, postIds.length, copies, requestId),
   ]);
-  if (Number(results[results.length - 1]?.meta?.changes) !== 1) {
+  if (!wroteRow(results[results.length - 1])) {
     throw new HttpError(409, "someone already decided this request. reload the list.");
   }
   if (postIds.length) void syncSearchPosts(env, request, postIds);
@@ -242,7 +243,7 @@ async function declineRequest(request: Request, env: Env, requestId: number): Pr
   const result = await forumDb(env).prepare(
     "UPDATE ncii_requests SET status = 'declined', decided_at = ?, decided_by = ? WHERE id = ? AND status = 'open'",
   ).bind(now, Number(session.user.id), requestId).run();
-  if (Number(result.meta?.changes) !== 1) throw new HttpError(404, "couldn't find an open request with that number.");
+  if (!wroteRow(result)) throw new HttpError(404, "couldn't find an open request with that number.");
   return json({ declined: true });
 }
 
@@ -250,9 +251,11 @@ async function declineRequest(request: Request, env: Env, requestId: number): Pr
 export async function clearOldTakeItDownContacts(env: Env, now: number = nowSeconds()): Promise<number> {
   const result = await forumDb(env).prepare(
     "UPDATE ncii_requests SET signature = NULL, contact = NULL, details = '', personal_cleared_at = ? " +
-      "WHERE personal_cleared_at IS NULL AND decided_at IS NOT NULL AND decided_at < ?",
-  ).bind(now, now - CONTACT_RETENTION_SECONDS).run();
-  return Number(result.meta?.changes) || 0;
+      "WHERE personal_cleared_at IS NULL AND decided_at IS NOT NULL AND decided_at < ? RETURNING id",
+  ).bind(now, now - CONTACT_RETENTION_SECONDS).all();
+  // Count the returned rows, not meta.changes (which also counts trigger
+  // and cascade writes; see api/core/write-result.ts).
+  return result.results?.length ?? 0;
 }
 
 // ---- legal holds -----------------------------------------------------------
@@ -305,7 +308,7 @@ async function addHold(request: Request, env: Env): Promise<Response> {
 async function releaseHold(request: Request, env: Env, holdId: number): Promise<Response> {
   await requireAdmin(request, env);
   const result = await forumDb(env).prepare("DELETE FROM legal_holds WHERE id = ?").bind(holdId).run();
-  if (Number(result.meta?.changes) !== 1) throw new HttpError(404, "couldn't find that hold.");
+  if (!wroteRow(result)) throw new HttpError(404, "couldn't find that hold.");
   return json({ released: true });
 }
 

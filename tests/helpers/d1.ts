@@ -62,6 +62,17 @@ function normalizeBind(value: unknown): SQLInputValue {
   return value as SQLInputValue;
 }
 
+function totalChanges(db: DatabaseSync): number {
+  const row = db.prepare("SELECT total_changes() AS n").get() as { n: number | bigint } | undefined;
+  return Number(row?.n ?? 0);
+}
+
+// D1 allows at most 100 bound parameters per query
+// (https://developers.cloudflare.com/d1/platform/limits/, read 2026-12-26).
+// Plain SQLite allows 32766, which hid "too many SQL variables" errors on
+// long threads from the whole suite.
+const MAX_BOUND_PARAMETERS = 100;
+
 class D1Statement {
   readonly db: DatabaseSync;
   readonly sql: string;
@@ -78,17 +89,29 @@ class D1Statement {
   }
 
   // Executes synchronously; returns a D1-shaped result.
+  // meta.changes counts the way D1 does, hosted and local: the difference in
+  // SQLite's total_changes() before and after the statement, so rows that
+  // triggers and foreign-key cascades write are counted too (Cloudflare's
+  // D1 API docs: "as provided by SQLite's sqlite3_total_changes()"; workerd
+  // and Miniflare compute it the same way). node:sqlite's own `changes` is
+  // sqlite3_changes(), which leaves trigger rows out, and that difference
+  // hid the false "your post didn't go up" error from the whole suite.
   execute(): D1TestResult {
+    if (this.params.length > MAX_BOUND_PARAMETERS) {
+      throw new Error("D1_ERROR: too many SQL variables at offset 0: SQLITE_ERROR");
+    }
     const statement = this.db.prepare(this.sql);
+    const before = totalChanges(this.db);
     if (statement.columns().length > 0) {
       const results = statement.all(...this.params).map((row) => ({ ...row }));
-      return { success: true, results, meta: { changes: 0, last_row_id: 0, rows_read: results.length } };
+      const changes = totalChanges(this.db) - before;
+      return { success: true, results, meta: { changes, last_row_id: 0, rows_read: results.length } };
     }
     const info = statement.run(...this.params);
     return {
       success: true,
       results: [],
-      meta: { changes: Number(info.changes), last_row_id: Number(info.lastInsertRowid), rows_read: 0 },
+      meta: { changes: totalChanges(this.db) - before, last_row_id: Number(info.lastInsertRowid), rows_read: 0 },
     };
   }
 
@@ -320,6 +343,9 @@ export function makeEnv(overrides: Readonly<Record<string, unknown>> = {}): Test
     // Off by default; suites that test the CAPTCHA set CAPTCHA: "anubis" and
     // hand in a fake ANUBIS binding (tests/anubis.test.ts).
     CAPTCHA: "off",
+    // Off by default too: test requests carry no user agent, which the
+    // crawler budget counts as a robot. tests/crawler-budget.test.ts turns it on.
+    CRAWLER_BUDGET: "off",
     RELAY_TOKEN: TEST_RELAY_TOKEN,
     AGENT_TOKENS: "",
     VERSION: "9.9.9-test",
