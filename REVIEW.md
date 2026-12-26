@@ -8,12 +8,12 @@ always Important.
 ## Always check
 
 - Every new read that returns posts, replies, members or chat uses the helpers
-  in `api/core/visibility.ts` and `api/core/blocks.ts`.
+  in `api/core/visibility.js` and `api/core/blocks.js`.
 - User text reaches the page through `textContent`, never an HTML sink.
 - SQL values are bound, not joined into the query.
 - A changed migration is a new numbered file, not an edit to a released one.
 - New UI text is in `en.json` and every other locale.
-- A change under `src/client` comes with its built file in `public/js`.
+- Everything is plain JavaScript: no `.ts` files and no build step for the pages.
 - `wrangler.toml`: the top level is the live site and `[env.beta]` is beta.
   Anything that would make a beta change reach the top level is Important.
 

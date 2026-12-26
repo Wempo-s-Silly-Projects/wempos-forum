@@ -28,7 +28,7 @@ pre-commit:
     - rebase
   commands:
     eslint:
-      glob: &eslint_glob "**/*.{js,mjs,cjs,ts,mts}"
+      glob: &eslint_glob "**/*.{js,mjs,cjs}"
       run: pnpm eslint --max-warnings 0 --no-warn-ignored {staged_files}
     stylelint:
       glob: &stylelint_glob
