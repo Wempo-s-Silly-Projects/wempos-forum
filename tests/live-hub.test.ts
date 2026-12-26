@@ -263,6 +263,22 @@ test("who's online: connected members show up, invisible and banned ones don't, 
   assert.deepEqual((late.of("hello")[0]?.online as { username: string }[]).map((m) => m.username), ["ana"]);
 });
 
+test("someone joining while the roster rests finds themselves on it, unless they're invisible or banned", async () => {
+  const { db, live, ana, ben, cat } = await world();
+  const dan = await seedUser(db, { username: "dan" });
+  db.prepare("INSERT INTO presence (user_id, last_seen, invisible) VALUES (?, 0, 1)").run(cat);
+  seedBan(db, dan);
+  await live.join({ userId: ben, key: "b" });
+  const names = async (id: number) => {
+    const ws = await live.join({ userId: id, key: "k" + id });
+    return (ws.of("hello")[0]?.online as { username: string }[]).map((member) => member.username);
+  };
+  assert.deepEqual(await names(ana), ["ana", "ben"]);
+  assert.deepEqual(await names(cat), ["ben"]);
+  assert.deepEqual(await names(dan), ["ben"]);
+  assert.deepEqual(await names(ben), ["ben"]);
+});
+
 test("the roster isn't sent again while it stays the same", async () => {
   const { live, ana } = await world();
   const ws = await live.join({ userId: ana, key: "a" });

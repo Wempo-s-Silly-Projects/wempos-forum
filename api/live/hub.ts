@@ -32,7 +32,7 @@
 // would keep it awake. Whatever must outlive a nap is in storage.
 import { forumDb } from "../core/forum-db.ts";
 import { unreadCount } from "../notifications.ts";
-import { blockPairs, readNews, readOnline, startingPoint } from "./scan.ts";
+import { blockPairs, readJoiner, readNews, readOnline, startingPoint } from "./scan.ts";
 import type { BlockPairs, Cursors, NewReply, News, OnlineMember } from "./scan.ts";
 
 export const HEARTBEAT_MS = 50_000;
@@ -345,7 +345,11 @@ export class LiveHub {
     const known = await this.ctx.storage.get<Roster>("roster");
     const roster = known && Date.now() - known.at < this.rosterInterval(known) ? known : await this.refreshRoster(true);
     const hidden = new Set(visitor.staff ? [] : visitor.blocked);
-    return (roster?.online ?? []).filter((member) => !hidden.has(member.id));
+    const online = (roster?.online ?? []).filter((member) => !hidden.has(member.id));
+    if (visitor.userId === 0 || online.some((member) => member.id === visitor.userId)) return online;
+    // The roster was read before they came: they'd miss themselves on it.
+    const joiner = await readJoiner(forumDb(this.env), visitor.userId);
+    return joiner ? [...online, joiner].sort((a, b) => a.id - b.id) : online;
   }
 
   // Bigger rosters change more often and cost more to read, so they rest longer.

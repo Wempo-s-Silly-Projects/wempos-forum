@@ -172,14 +172,24 @@ export async function blockPairs(db: ForumDb, members: Iterable<number>): Promis
 // The roster GET /api/presence shows (api/chat.ts), before the per-viewer
 // block filter: members with an open live connection, plus members whose
 // tabs still poll. Invisible and banned members are never in it.
+const ONLINE_SQL = "SELECT u.id, u.username, u.role FROM users u " +
+  "WHERE NOT EXISTS (SELECT 1 FROM presence p WHERE p.user_id = u.id AND p.invisible = 1) " +
+  "AND NOT " + ACTIVE_BAN_SQL("u.id") + " AND u.id ";
+
+const onlineMember = (row: Row): OnlineMember => ({
+  id: Number(row.id), username: row.username, role: publicRole(String(row.role ?? "")),
+});
+
 export async function readOnline(db: ForumDb, connected: readonly number[], windowSeconds: number): Promise<OnlineMember[]> {
   const result = await db.prepare(
-    "SELECT u.id, u.username, u.role FROM users u WHERE u.id IN (" +
-    "SELECT value FROM json_each(?1) UNION SELECT user_id FROM presence WHERE invisible = 0 AND last_seen >= ?2) " +
-    "AND NOT EXISTS (SELECT 1 FROM presence p WHERE p.user_id = u.id AND p.invisible = 1) " +
-    "AND NOT " + ACTIVE_BAN_SQL("u.id") + " ORDER BY u.id",
+    ONLINE_SQL + "IN (SELECT value FROM json_each(?1) " +
+    "UNION SELECT user_id FROM presence WHERE invisible = 0 AND last_seen >= ?2) ORDER BY u.id",
   ).bind(JSON.stringify(connected), Math.floor(Date.now() / 1000) - windowSeconds).all<Row>();
-  return (result.results ?? []).map((row) => ({
-    id: Number(row.id), username: row.username, role: publicRole(String(row.role ?? "")),
-  }));
+  return (result.results ?? []).map(onlineMember);
+}
+
+// The same rules for one member who just connected.
+export async function readJoiner(db: ForumDb, userId: number): Promise<OnlineMember | null> {
+  const row = await db.prepare(ONLINE_SQL + "= ?").bind(userId).first<Row>();
+  return row ? onlineMember(row) : null;
 }
