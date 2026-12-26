@@ -61,11 +61,11 @@ import {
   TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer,
 } from './common.ts';
 import { convertFlarumText, flarumTime } from './flarum-markup.ts';
-import { ClosedBoards, FLARUM_PERMISSION_TABLES, FlarumGuest, needPermissionTables } from './privacy.ts';
+import { ClosedBoards, FLARUM_PERMISSION_TABLES, FlarumGuest, listPrivateMessages, needPermissionTables } from './privacy.ts';
 import { rows, type SqlValue } from './sql-dump.ts';
 
 export const FLARUM_DEFAULT_PREFIX = '';
-const PASS1 = [...FLARUM_PERMISSION_TABLES, 'fof_upload_file_posts', 'fof_upload_files', 'discussion_tag', 'discussions', 'polls', 'users', 'tags'] as const;
+const PASS1 = [...FLARUM_PERMISSION_TABLES, 'dialog_messages', 'fof_upload_file_posts', 'fof_upload_files', 'discussion_tag', 'discussions', 'polls', 'users', 'tags'] as const;
 const CORE = ['posts', 'discussions', 'users'] as const;
 const NEWS_NAME = /announce|news|updates/i;
 const UNTAGGED = 'untagged';
@@ -87,6 +87,8 @@ interface Collected {
   filePosts: { fileId: string; postId: string }[];
   polls: { id: string; discussionId: string; postId: string; question: string }[];
   guest: FlarumGuest;
+  /** Flarum 2 keeps private messages in tables of their own. */
+  privateMessages: number;
 }
 
 type Cell = SqlValue | undefined;
@@ -95,7 +97,7 @@ const flagOn = (v: Cell): boolean => v !== undefined && v !== null && num(v) ===
 const flagOff = (v: Cell): boolean => v !== undefined && v !== null && num(v) === 0;
 
 function emptyCollected(): Collected {
-  return { users: new Map(), tags: new Map(), discussionTags: new Map(), discussions: new Map(), files: new Map(), filePosts: [], polls: [], guest: new FlarumGuest() };
+  return { users: new Map(), tags: new Map(), discussionTags: new Map(), discussions: new Map(), files: new Map(), filePosts: [], polls: [], guest: new FlarumGuest(), privateMessages: 0 };
 }
 
 function collect(c: Collected, suffix: string, row: Row): void {
@@ -125,6 +127,8 @@ function collect(c: Collected, suffix: string, row: Row): void {
     c.filePosts.push({ fileId: str(row.file_id), postId: str(row.post_id) });
   } else if (suffix === 'polls') {
     c.polls.push({ id: str(row.id), discussionId: str(row.discussion_id), postId: str(row.post_id), question: str(row.question) });
+  } else if (suffix === 'dialog_messages') {
+    c.privateMessages += 1;
   } else if (suffix === 'group_permission') {
     c.guest.add(row);
   }
@@ -260,6 +264,7 @@ export async function* readFlarum(reopen: () => AsyncIterable<string>, options: 
   addMembers(data, members);
   const places = new Places(data.tags, data.guest);
   places.all(out);
+  listPrivateMessages(data.privateMessages, out);
   const ctx: PostCtx = {
     data, uploads: uploadsByPost(data, siteBase(options.oldSiteUrl)), members, places, orderer: new TopicOrderer(), out,
   };
@@ -315,7 +320,7 @@ function convertPost(row: Row, d: Discussion, ctx: PostCtx): ImportPost[] {
   const rendered = convertFlarumText(str(row.content), {
     discussionId: d.id, uploadedUrls: new Set(atts.map((a) => a.url).filter((u): u is string => u !== undefined)),
   });
-  const { images, missing } = attachmentParts(atts, id, place.name);
+  const { images, missing } = attachmentParts(atts, id, place.name, rendered.hiddenFiles);
   [...missing, ...markupMissing(rendered, id, place.name)].forEach((m) => ctx.out.missing(m));
   if (rendered.text === '' && images.length === 0 && !isFirst) {
     ctx.out.missing({ kind: 'post', reason: 'empty_message', sourceId: id, place: place.name });

@@ -1,0 +1,183 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// Text inside public posts that the old forum never showed a visitor must
+// not turn public here (api/import/forums/hidden-text.ts, html-text.ts).
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { attachmentParts } from '../api/import/forums/common.ts';
+import { convertDiscourseRaw } from '../api/import/forums/discourse-markup.ts';
+import { convertFlarumText } from '../api/import/forums/flarum-markup.ts';
+import { CustomCodes } from '../api/import/forums/hidden-text.ts';
+import { htmlToMarkup, visibleHtml } from '../api/import/forums/html-text.ts';
+import { convertMybbText } from '../api/import/forums/mybb.ts';
+import { convertPhpbbText } from '../api/import/forums/phpbb.ts';
+import { convertXenforoText } from '../api/import/forums/xenforo.ts';
+
+function phpbbCodes(...rows: [tag: string, match: string, html: string][]): CustomCodes {
+  const codes = new CustomCodes();
+  for (const [bbcode_tag, bbcode_match, bbcode_tpl] of rows) codes.addPhpbb({ bbcode_tag, bbcode_match, bbcode_tpl });
+  return codes;
+}
+function mycodes(...rows: [regex: string, replacement: string, active?: number][]): CustomCodes {
+  const codes = new CustomCodes();
+  for (const [regex, replacement, active = 1] of rows) codes.addMybb({ regex, replacement, active, title: 'x' });
+  return codes;
+}
+
+test('what a browser shows of a piece of HTML', () => {
+  const cases: [string, string][] = [
+    ['a<!-- s -->b', 'ab'], ['a<!--> b', 'a b'], ['a<!-- s --!>b', 'ab'], ['a<!-- s', 'a'], ['a<!--[if IE]>s<![endif]-->b', 'ab'],
+    ['a<![if !IE]>b<![endif]>c', 'abc'], ['a<div style="display:none">s<div>s</div>s</div>b', 'ab'], ["a<span STYLE='color:red; Display : /**/ none !important'>s</span>b", 'ab'],
+    ['a<p hidden>s<b>s</b></p>b', 'ab'], ['a<p hidden>s<div>b</div>', 'a<div>b</div>'], ['a<span class="x d-none">s</span>b', 'ab'],
+    ['a<span title="1 > 0" hidden>s</span>b', 'ab'], ['a<script>if (a < b) "</div>"</script>b', 'ab'], ['a<div style="display:none">s', 'a'],
+    ['a<div hidden><script>"</div>"</script>s</div>b', 'ab'], ['a<b x="', 'a'], ['a<b style="position:absolute; left:-9999px">s</b>b', 'ab'],
+    ['a<b style="height:0;overflow:hidden">s</b>b', 'ab'], ['<b style="line-height:0;overflow:hidden">b</b>', '<b style="line-height:0;overflow:hidden">b</b>'],
+    ['a<span data-style="display:none">b</span>', 'a<span data-style="display:none">b</span>'], ['1 < 2 and 3 > 2', '1 < 2 and 3 > 2'],
+    ['<span style="font-size:0.9em;opacity:0.5">b</span>', '<span style="font-size:0.9em;opacity:0.5">b</span>'],
+    ['a<span style="display&#58;none">s</span>b', 'ab'], ['<video src="v">old browser</video>b', '<video src="v"></video>b'],
+  ];
+  for (const [html, shown] of cases) assert.equal(visibleHtml(html).text, shown, html);
+  assert.equal(htmlToMarkup('<input value="a > s">b'), 'b');
+});
+
+test('hostile HTML is read in linear time', () => {
+ for (const [start, part, end] of [['<iframe>', '</iframe ', ''], ['', '<a ', 'x=">"'], ['<a', ' ', '=>']] as const) {
+    const html = start + part.repeat(60_000) + end;
+    const began = performance.now();
+    visibleHtml(html);
+    htmlToMarkup(html);
+    assert.ok(performance.now() - began < 1500, part);
+  }
+  for (const part of ['<a ', '<a "', '<!--', '<div hidden>', '<script>', '<a x="', '<p hidden>', '<video>']) {
+    const html = part.repeat(60_000);
+    const began = performance.now();
+    visibleHtml(`${html}>`);
+    visibleHtml(html);
+    htmlToMarkup(html);
+    assert.ok(performance.now() - began < 1500, part);
+  }
+});
+
+test('hostile codes are read in linear time, however deep', () => {
+  const n = 20_000;
+  const texts = ['[hide]'.repeat(n), `${'[hide]'.repeat(n)}x${'[/hide]'.repeat(n)}`, `${'[b]'.repeat(n)}x${'[/b]'.repeat(n)}`, '[code]'.repeat(n), '[video=a]'.repeat(n), '[code][hide]'.repeat(n)];
+  for (const text of texts) {
+    const began = performance.now();
+    convertXenforoText(text);
+    convertMybbText(text, { html: true });
+    assert.ok(performance.now() - began < 3000, text.slice(0, 20));
+  }
+});
+
+test('phpBB: add-on hide boxes and custom codes that swallow their text', () => {
+  const codes = phpbbCodes(
+    ['aside', '[aside]{TEXT}[/aside]', '<span style="display:none">{TEXT}</span>'], ['glaze=', '[glaze={TEXT1}]{TEXT2}[/glaze]', '<i title="{TEXT1}">{TEXT2}</i>'],
+    ['mod-note', '[mod-note]{TEXT}[/mod-note]', '<!-- {TEXT} -->'], ['who', '[who]{TEXT}[/who]', '<xsl:if test="$S_USER_LOGGED_IN">{TEXT}</xsl:if>'],
+    ['who2', '[who2]{TEXT}[/who2]', '<!-- IF S_USER_LOGGED_IN -->{TEXT}<!-- ELSE -->log in<!-- ENDIF -->'],
+    ['fold', '[fold]{TEXT}[/fold]', '<button onclick="t(this)">show</button><div style="display:none">{TEXT}</div>'],
+  );
+  const xml = (tag: string) => `<r>a <${tag}><s>[x]</s><B><s>[b]</s>secret<e>[/b]</e></B><e>[/x]</e></${tag}> b</r>`;
+  for (const tag of ['HIDE', 'ASIDE', 'MOD-NOTE', 'WHO', 'WHO2']) {
+    const r = convertPhpbbText(xml(tag), '', codes);
+    assert.equal(r.text, 'a  b', tag);
+    assert.equal(r.hiddenParts, 1);
+  }
+  assert.equal(convertPhpbbText(xml('GLAZE'), '', codes).text, 'a **secret** b');
+  assert.equal(convertPhpbbText(xml('FOLD'), '', codes).text, 'a ||**secret**|| b');
+  // 3.0 storage, inside a quote, and typed without the post's uid.
+  assert.equal(convertPhpbbText('[quote:1a2b][aside:1a2b]secret[/aside:1a2b]ok[/quote:1a2b]', '1a2b', codes).text, '> ok');
+  assert.equal(convertPhpbbText('a [hide]secret[/hide][b:1a2b]c[/b:1a2b]', '1a2b').text, 'a **c**');
+});
+
+test('XenForo: codes that keep their text back, whatever is nested in them', () => {
+  const codes = new CustomCodes();
+  const add = (bb_code_id: string, replace_html: string, more = {}) => codes.addXenforo({ bb_code_id, replace_html, bb_code_mode: 'replace', active: 1, ...more });
+  add('staff_note', '<!-- {text} -->');
+  add('redacted', '<b>removed</b>');
+  add('brew', '<b>{text}</b> ({option})');
+  add('php', '', { bb_code_mode: 'callback' });
+  add('off', '', { active: 0 });
+  const text = (s: string) => convertXenforoText(s, codes).text;
+  assert.equal(text('a[STAFF_NOTE]secret[/STAFF_NOTE]b[redacted]secret[/redacted]c'), 'abc');
+  assert.equal(text('[brew=3 min]tea[/brew]'), 'tea');
+  assert.equal(text('[off]typed[/off]'), '[off]typed[/off]');
+  assert.equal(text('[b]x[hide]secret[/b]secret[/hide]y'), '[b]xy');
+  assert.equal(text('[hide]secret[code][/hide][/code]secret[/hide]y'), 'y');
+  assert.equal(text('[hide]a[hide]secret[/hide]secret[/hide]y'), 'y');
+  assert.equal(text('[url=https://a.example][HIDEPOSTS=5]secret[/HIDEPOSTS][/url]'), 'https://a.example');
+  // Never closed, or closed once too few: the hidden side wins.
+  assert.equal(text('a [hide]secret'), 'a');
+  assert.equal(text('a [hide]secret [hide]x[/hide]b'), 'a b');
+  assert.equal(text('a [code] [hide]secret[/hide]b'), 'a [code] b');
+  assert.equal(text('[code][hide]x[/hide][/code]'), '```\n[hide]x[/hide]\n```');
+});
+
+test('MyBB: custom MyCode, and boards with HTML switched on', () => {
+  const codes = mycodes(['\\[modnote\\](.*?)\\[/modnote\\]', '<!-- $1 -->'], ['\\[gauge=([0-9]+)\\](.*?)\\[/gauge\\]', '<i>$2</i>'],
+    ['@@(.*?)@@', ''], ['\\[idle\\](.*?)\\[/idle\\]', '', 0]);
+  const text = (s: string, html = false) => convertMybbText(s, { codes, html }).text;
+  assert.equal(text('a[modnote]secret[/modnote]b @@secret@@c'), 'ab c');
+  assert.equal(text('[gauge=16]rail[/gauge] [idle]typed[/idle]'), 'rail [idle]typed[/idle]');
+  assert.equal(text('a<!-- typed -->'), 'a<!-- typed -->');
+  assert.equal(text('a<!-- secret --><div style="display:none">[b]secret[/b]</div><a href="https://a.example">b</a>', true), 'a[b](https://a.example)');
+  assert.equal(text('[code]<!-- shown -->[/code]', true), '```\n<!-- shown -->\n```');
+  assert.equal(text('a<!-- [code]secret[/code]', true), 'a');
+  // Not a plain [tag]text[/tag]: matched the way MyBB did.
+  const odd = mycodes(['\\[note[:=](.*?)\\]', '<!-- $1 -->'], ['\\[(staff|mod)\\](.*?)\\[/\\1\\]', ''], ['\\{s\\}((?:.|\\n)*?)\\{/s\\}', ''], ['\\[x](.*?)\\[/x\\]', '<b>$1</b>']);
+  assert.equal(convertMybbText('a[note:secret]b[note=secret]c[mod]secret[/mod]d{s}secret\nsecret{/s}e[x]f[/x]', { codes: odd }).text, 'abcdef');
+  assert.equal(convertMybbText('[code][note:shown][/code]', { codes: odd }).text, '```\n[note:shown]\n```');
+  const hide = mycodes(['\\[hide\\](.*?)\\[/hide\\]', '<!-- $1 -->']);
+  assert.ok(!convertMybbText('[html][hide]secret[/hide][/html] [icode][hide]secret[/hide][/icode] [hide]secret [hide]x[/hide]', { codes: hide }).text.includes('secret'));
+  assert.equal(convertMybbText('just [hide] typed', { codes: hide }).text, 'just [hide] typed');
+  for (const regex of ['(?<=x(*SKIP))(.*)', '\\{s\\}((?:a|a)+)\\{/s\\}', 'x((a+)*)y']) assert.throws(() => mycodes([regex, '']), /custom MyCode/, regex);
+});
+
+test('Flarum: text behind log in, reply or like', () => {
+  for (const tag of ['LOGIN', 'REPLY', 'LIKE', 'REPLY2SEE']) {
+    assert.equal(convertFlarumText(`<r><p>a <${tag}><s>[x]</s>secret<e>[/x]</e></${tag}>b</p></r>`).text, 'a b', tag);
+  }
+});
+
+test('Discourse: raw HTML posts and link definitions', () => {
+  assert.equal(convertDiscourseRaw('<p>a</p><div style="display:none">secret</div><p>*b*</p>', true).text, 'a\n\n*b*');
+  // Discourse strips the style of a normal post, so the text shows.
+  assert.equal(convertDiscourseRaw('<div style="display:none">shown</div>').text, 'shown');
+  const cases: [string, string][] = [
+    ['a\n\n[//]: # (secret)\n\nb', 'a\n\nb'], ['[//]: # "secret\nsecret"\nb', 'b'], ['> [//]: # (secret)\n> b', '> b'], ['[quote="x"]\n[//]: # (secret)\nb\n[/quote]', '> @x: b'],
+    ['see [the site][s] or [s]\n\n[S]: https://a.example "tip"', 'see [the site](https://a.example) or [s](https://a.example)'],
+    ['words\n[note]: shown', 'words\n[note]: shown'], ['[note]: more words here', '[note]: more words here'], ['[^1]: a footnote', '[^1]: a footnote'],
+    ['see\n[sic]\n[Note]: shown', 'see\n[sic]\n[Note]: shown'], ['a ` b\n\n[//]: # (secret)\n\n<!-- secret -->\n\nc ` d', 'a ` b\n\nc ` d'],
+    ['a ` b\n<!-- secret -->\nc ` d', 'a ` b\n\nc ` d'], ['\\`<!-- secret -->\\`', '\\`\\`'], ['`<!-- shown -->` and ``a ` b``', '`<!-- shown -->` and ``a ` b``'],
+    ['a <script>secret</script>b', 'a b'], ['a\n\n[x]: /y "o\n\nshown"', 'a\n\n[x]: /y "o\n\nshown"'],
+  ];
+  for (const [raw, text] of cases) assert.equal(convertDiscourseRaw(raw).text, text, raw);
+});
+
+test('a picture inside a hidden part stays behind, and the owner is told', () => {
+  const att = (id: string) => ({ id, filename: `${id}.png`, size: 1, mime: 'image/png', url: `https://a.example/${id}` });
+  const r = convertXenforoText('[HIDE][ATTACH type="full"]12[/ATTACH][/HIDE][ATTACH]13[/ATTACH]');
+  const parts = attachmentParts([att('12'), att('13')], '7', 'General', r.hiddenFiles);
+  assert.deepEqual(parts.images.map((i) => i.sourceId), ['13']);
+  assert.match(parts.missing[0]?.detail ?? '', /12\.png \(hidden/);
+  assert.ok(convertPhpbbText('<r><HIDE><ATTACHMENT filename="a.png" index="0"><s>[attachment=0]</s>a.png<e>[/attachment]</e></ATTACHMENT></HIDE></r>', '').hiddenFiles?.has('a.png'));
+  assert.ok(convertFlarumText('<r><p><HIDE><s>[hide]</s><URL url="https://a.example/s.png"><s>[url]</s>file<e>[/url]</e></URL><e>[/hide]</e></HIDE></p></r>').hiddenFiles?.has('https://a.example/s.png'));
+  assert.ok(convertMybbText('<!-- [attachment=5] -->', { html: true }).hiddenFiles?.has('5'));
+});

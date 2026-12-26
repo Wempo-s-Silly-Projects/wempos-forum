@@ -35,6 +35,7 @@
 //   inline HTML                               -> tags dropped, text kept
 // Code (fences and `spans`) is never touched. Pure string work: the result
 // is text for the post body, never HTML.
+import { htmlToMarkup, safeLink, visibleHtml } from './html-text.ts';
 import { decodeEntities } from './markup.ts';
 
 /** An upload the post points at: by sha1 (upload://, /original/ paths) or
@@ -54,6 +55,8 @@ export interface DiscourseRender {
   /** Pictures from other sites: kept as a link, listed for the report. */
   remoteImages: string[];
   polls: number;
+  /** Parts a visitor of the old forum never saw, left out. */
+  hiddenParts: number;
 }
 
 const BASE62 = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -106,6 +109,7 @@ interface Ctx {
   remoteImages: string[];
   polls: number;
   code: string[];
+  hidden: number;
 }
 
 function keep(ctx: Ctx, code: string): string {
@@ -140,8 +144,14 @@ function splitFences(raw: string, ctx: Ctx): string {
   return out.join('\n');
 }
 
+// Code between backticks ends with its paragraph: at an empty line, or where
+// raw HTML, a list or a heading starts.
+const INLINE_CODE = new RegExp(
+  '\\\\[\\s\\S]|(`+)(?!`)(?:(?!\\n[ \\t>]*(?:\\n|$|[-*+][ \\t]|\\d+[.)][ \\t]|#{1,6}[ \\t]|<(?:!|/?(?:article|details|div|p|pre|script|section|style|table)\\b)))[\\s\\S])*?[^`]\\1(?!`)|`+', 'gi');
+
 function protectInlineCode(s: string, ctx: Ctx): string {
-  return s.replace(/(`+)(?!`)([\s\S]*?[^`])\1(?!`)/g, (m) => keep(ctx, m));
+  // Typed "\`" and ticks without a partner are plain text.
+  return s.replace(INLINE_CODE, (m, ticks: string | undefined) => (ticks === undefined ? m : keep(ctx, m)));
 }
 
 function altText(alt: string): string {
@@ -237,13 +247,6 @@ function blocks(s: string, ctx: Ctx): string {
   return out;
 }
 
-function safeLink(text: string, href: string): string {
-  const h = href.trim();
-  const t = text.trim();
-  if (!SAFE_LINK.test(h)) return text;
-  return t === '' || t === h ? h : `[${t.replace(/[[\]]/g, '')}](${h.replace(/[()\s]/g, encodeURIComponent)})`;
-}
-
 function bbcodeInline(s: string): string {
   return s
     .replace(/\[b\]([\s\S]*?)\[\/b\]/gi, '**$1**')
@@ -254,48 +257,6 @@ function bbcodeInline(s: string): string {
     .replace(/\[url\]([\s\S]*?)\[\/url\]/gi, (_m, href: string) => safeLink('', href));
 }
 
-const INLINE_MARKS: Record<string, string> = { b: '**', strong: '**', i: '*', em: '*', s: '~~', del: '~~', strike: '~~' };
-
-const HTML_TAG = /<(\/?)([A-Za-z][A-Za-z0-9-]*)(\s[^<>]*)?\/?>/y;
-const BLOCK_TAGS = new Set(['p', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ul', 'ol', 'li', 'table', 'tr']);
-
-/**
- * Leftover HTML in a cooked/raw post -> forum markup, by scanning tags one at
- * a time (links become markdown links, line breaks and blocks become new
- * lines, bold/italic/strike become marks, every other tag goes).
- * The result is forum markup that the client renders as text, never HTML.
- */
-function html(s: string): string {
-  let out = '';
-  let link: { href: string; start: number } | null = null;
-  let i = 0;
-  while (i < s.length) {
-    const lt = s.indexOf('<', i);
-    if (lt < 0) return out + s.slice(i);
-    out += s.slice(i, lt);
-    HTML_TAG.lastIndex = lt;
-    const m = HTML_TAG.exec(s);
-    if (!m) {
-      out += '<';
-      i = lt + 1;
-      continue;
-    }
-    i = lt + m[0].length;
-    const closing = m[1] === '/';
-    const tag = (m[2] ?? '').toLowerCase();
-    if (tag === 'a') {
-      if (!closing) link = { href: attr(m[3] ?? '', 'href'), start: out.length };
-      else if (link) {
-        out = out.slice(0, link.start) + safeLink(out.slice(link.start), link.href);
-        link = null;
-      }
-    } else if (tag === 'br') out += '\n';
-    else if (INLINE_MARKS[tag] !== undefined) out += INLINE_MARKS[tag];
-    else if (BLOCK_TAGS.has(tag)) out += '\n';
-  }
-  return out;
-}
-
 function finish(s: string, ctx: Ctx): string {
   return s
     .replace(/^(#{4,6})(?=\s)/gm, '###')
@@ -304,6 +265,9 @@ function finish(s: string, ctx: Ctx): string {
     .trim()
     .replace(new RegExp(`${CODE_MARK}(\\d+)${CODE_MARK}`, 'g'), (_m, i: string) => ctx.code[Number(i)] ?? '');
 }
+
+/** Discourse drops a script with its text; other tags only lose the tag. */
+const SCRIPT = /<script\b[^<>]*>[\s\S]*?(?:<\/script\b[^<>]*>|$)/gi;
 
 // Lines that make markdown-it start a block of raw HTML (CommonMark 4.6),
 // after any quote or list marks.
@@ -326,7 +290,7 @@ function inHtmlBlock(s: string, at: number): boolean {
  * closes hides the rest of the post when it is raw HTML (Discourse's
  * sanitizer drops it all), and is plain words in the middle of a sentence.
  */
-function withoutComments(s: string): string {
+function withoutComments(s: string, ctx: Ctx): string {
   let out = '';
   let i = 0;
   for (;;) {
@@ -335,25 +299,78 @@ function withoutComments(s: string): string {
     out += s.slice(i, open);
     const close = s.indexOf('-->', open + 4);
     if (close >= 0) {
+      ctx.hidden += 1;
       i = close + 3;
       continue;
     }
-    return inHtmlBlock(s, open) ? out : out + s.slice(open);
+    if (!inHtmlBlock(s, open)) return out + s.slice(open);
+    ctx.hidden += 1;
+    return out;
   }
 }
 
-/** Converts one Discourse post `raw`. */
-export function convertDiscourseRaw(raw: string): DiscourseRender {
-  const ctx: Ctx = { uploads: [], remoteImages: [], polls: 0, code: [] };
+// A markdown link definition: [name]: address "title". It shows nothing by
+// itself, so people hide notes in it: [//]: # (like this).
+const DEFINITION = /[ \t]{0,3}\[((?:\\.|[^\\[\]]){1,999})\]:[ \t]*\n?[ \t]*(<[^<>\n]*>|[^\s<]\S*)(?:(?:[ \t]+|[ \t]*\n[ \t]*)("(?:\\.|[^"\\\n]|\n(?![ \t]*\n))*"|'(?:\\.|[^'\\\n]|\n(?![ \t]*\n))*'|\((?:\\.|[^()\\\n]|\n(?![ \t]*\n))*\)))?[ \t]*(?=\n|$)/y;
+/** Lines after which a new block can start without an empty line. */
+const BLOCK_LINE = new RegExp(`^(?:#{1,6}(?:\\s|$)|(?:[-*_][ \\t]*){3,}$|=+\\s*$|\\[/?(?:quote|details|spoiler|poll|wrap|event|calendar|chat|grid|policy|code|date-range|timezones)\\b[^\\]]*\\]\\s*$|${CODE_MARK}\\d+${CODE_MARK}$)`, 'i');
+
+const refKey = (name: string): string => name.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/** Link definitions out; links that use one get its address. */
+function withoutDefinitions(s: string, ctx: Ctx): string {
+  const links = new Map<string, string>();
+  let out = '';
+  let fresh = true;
+  let i = 0;
+  while (i < s.length) {
+    const end = s.indexOf('\n', i);
+    const line = s.slice(i, end < 0 ? s.length : end);
+    const marks = LINE_MARKS.exec(line)?.[0] ?? '';
+    const startsBlock = fresh || /[-*+.)][ \t]*$/.test(marks);
+    // Spaces after a list or quote mark are the mark's, not an indent.
+    DEFINITION.lastIndex = i + marks.length;
+    const m = startsBlock && !/^(?: {4}|\t)/.test(line) ? DEFINITION.exec(s) : null;
+    if (m && !(m[1] ?? '').startsWith('^') && (m[1] ?? '').trim() !== '') {
+      const key = refKey(m[1] ?? '');
+      if (!links.has(key)) links.set(key, (m[2] ?? '').replace(/^<|>$/g, ''));
+      if (m[3] !== undefined || (m[1] ?? '').startsWith('//')) ctx.hidden += 1;
+      i = DEFINITION.lastIndex + 1;
+      out += '\n';
+      fresh = true;
+      continue;
+    }
+    out += end < 0 ? line : `${line}\n`;
+    const bare = line.slice(marks.length).trim();
+    fresh = bare === '' || BLOCK_LINE.test(bare);
+    i = end < 0 ? s.length : end + 1;
+  }
+  if (links.size === 0) return out;
+  return out.replace(/\[([^[\]\n]+)\](?:\[([^[\]\n]*)\])?(?![(:])/g, (whole, text: string, name: string | undefined) => {
+    const href = links.get(refKey(name || text));
+    return href === undefined ? whole : `[${text}](${href})`;
+  });
+}
+
+/** Converts one Discourse post `raw`. `html`: the post is one piece of raw
+ *  HTML (cook_method 2: blog and feed topics), with no markdown in it. */
+export function convertDiscourseRaw(raw: string, html = false): DiscourseRender {
+  const ctx: Ctx = { uploads: [], remoteImages: [], polls: 0, code: [], hidden: 0 };
   let s = raw.replace(/\r\n?/g, '\n').replaceAll(CODE_MARK, '');
-  s = splitFences(s, ctx);
-  s = protectInlineCode(s, ctx);
-  s = withoutComments(s);
-  s = blocks(s, ctx);
-  s = images(s, ctx, false);
-  s = uploadLinks(s, ctx, false);
-  s = bbcodeInline(s);
-  s = html(s);
-  s = decodeEntities(s);
-  return { text: finish(s, ctx), uploads: ctx.uploads, remoteImages: ctx.remoteImages, polls: ctx.polls };
+  if (html) {
+    const seen = visibleHtml(s);
+    ctx.hidden += seen.hidden.length;
+    s = images(seen.text, ctx, false);
+  } else {
+    s = splitFences(s, ctx);
+    s = protectInlineCode(s, ctx);
+    s = withoutComments(s, ctx).replace(SCRIPT, () => { ctx.hidden += 1; return ''; });
+    s = withoutDefinitions(s, ctx);
+    s = blocks(s, ctx);
+    s = images(s, ctx, false);
+    s = uploadLinks(s, ctx, false);
+    s = bbcodeInline(s);
+  }
+  s = decodeEntities(htmlToMarkup(s));
+  return { text: finish(s, ctx), uploads: ctx.uploads, remoteImages: ctx.remoteImages, polls: ctx.polls, hiddenParts: ctx.hidden };
 }

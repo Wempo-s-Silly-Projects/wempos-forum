@@ -93,8 +93,24 @@ test("every source's old path shapes parse to a topic or post id", () => {
     ["discourse", "/t/12.json", "topic:12"],
     ["discourse", "/p/99", "post:99"],
     ["discourse", "/p/99/4", "post:99"],
+    ["phpbb", "/some-old-title-t12-s30.html", "topic:12"],
+    ["xenforo", "/brews/my-slug.12/", "topic:12"],
+    ["xenforo", "/brews/12/", "topic:12"],
+    ["xenforo", "/brews/my-slug.12/post-99", "post:99"],
   ];
   for (const [source, path, want] of cases) assert.deepEqual(parsed(path, source).slice(0, 1), [want], source + " " + path);
+});
+
+test("other XenForo pages and Discourse's external ids aren't taken for a topic", () => {
+  for (const path of ["/members/sam.12/", "/forums/general.12/", "/media/cat.12/", "/tags/12/", "/pages/12/"]) assert.deepEqual(parsed(path, "xenforo"), [], path);
+  assert.deepEqual(parsed("/t/external_id/12", "discourse"), []);
+});
+
+test("an address that only looks like a renamed XenForo thread is tried last", () => {
+  for (const [path, first] of [["/topic/12/", "nodebb"], ["/t/12/", "discourse"], ["/p/99/", "discourse"]] as const) {
+    const url = new URL(path, "https://old.example");
+    assert.equal(parseOldPath(url.pathname, url.search)[0]?.source, first, path);
+  }
 });
 
 test("paths that aren't old forum links parse to nothing", () => {

@@ -43,6 +43,7 @@ import {
   HIDDEN_DETAIL, markupMissing, MemberBook, num, pickPrefix, type Row, siteBase, splitTable, str,
   TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer,
 } from './common.ts';
+import { CustomCodes, withoutHidden } from './hidden-text.ts';
 import { decodeEntities, renderTree, type RenderResult } from './markup.ts';
 import {
   ClosedBoards, closedBoardItem, closedPostItem, listPrivateMessages, needPermissionTables, PHPBB_PERMISSION_TABLES, PhpbbGuest,
@@ -55,7 +56,7 @@ const USER_IGNORE = 2;
 const FORUM_POSTS = 1;
 const VISIBLE = 1;
 const GLOBAL_PLACE = '0';
-const PASS1 = [...PHPBB_PERMISSION_TABLES, 'attachments', 'privmsgs', 'forums', 'topics', 'users'] as const;
+const PASS1 = [...PHPBB_PERMISSION_TABLES, 'attachments', 'privmsgs', 'bbcodes', 'forums', 'topics', 'users'] as const;
 const CORE = ['posts', 'topics', 'users'] as const;
 const NEWS_NAME = /announce|news|updates/i;
 
@@ -66,14 +67,15 @@ interface Collected {
   forums: Map<string, Forum>;
   topics: Map<string, Topic>;
   attachments: Map<string, Attachment[]>;
+  codes: CustomCodes;
   guest: PhpbbGuest;
   privateMessages: number;
 }
 
 /** Converts one phpBB post_text (3.0 [b:uid] or 3.1+ s9e XML). */
-export function convertPhpbbText(text: string, bbcodeUid: string): RenderResult {
-  const tree = isS9e(text) ? parseS9e(text) : parseBbcode(text, { uid: bbcodeUid });
-  return renderTree(tree);
+export function convertPhpbbText(text: string, bbcodeUid: string, codes: CustomCodes = new CustomCodes()): RenderResult {
+  const { tree, count, files } = withoutHidden(isS9e(text) ? parseS9e(text) : parseBbcode(text, { uid: bbcodeUid, codes }), codes);
+  return { ...renderTree(tree), hiddenParts: count, hiddenFiles: files };
 }
 
 /** 3.1+ has *_visibility, 3.0 has *_approved. */
@@ -85,7 +87,7 @@ function hidden(row: Row, kind: 'post' | 'topic'): boolean {
 }
 
 function emptyCollected(): Collected {
-  return { users: new Map(), forums: new Map(), topics: new Map(), attachments: new Map(), guest: new PhpbbGuest(), privateMessages: 0 };
+  return { users: new Map(), forums: new Map(), topics: new Map(), attachments: new Map(), codes: new CustomCodes(), guest: new PhpbbGuest(), privateMessages: 0 };
 }
 
 function collect(c: Collected, suffix: string, row: Row, base: string | undefined): void {
@@ -112,6 +114,8 @@ function collect(c: Collected, suffix: string, row: Row, base: string | undefine
       url: base === undefined ? undefined : `${base}/download/file.php?id=${id}`,
     });
     c.attachments.set(postId, list);
+  } else if (suffix === 'bbcodes') {
+    c.codes.addPhpbb(row);
   } else if (suffix === 'privmsgs') {
     c.privateMessages += 1;
   } else {
@@ -263,8 +267,8 @@ function convertPost(row: Row, topic: Topic, ctx: PostCtx): ImportPost[] {
     ctx.out.missing({ kind: 'post', reason: 'unsupported', sourceId: id, place: place.name, detail: topic.hidden ? TOPIC_HIDDEN_DETAIL : HIDDEN_DETAIL });
     return isFirst ? ctx.orderer.firstGone(topic.id, topic.title, extras) : [];
   }
-  const rendered = convertPhpbbText(str(row.post_text), str(row.bbcode_uid));
-  const { images, missing } = attachmentParts(ctx.data.attachments.get(id) ?? [], id, place.name);
+  const rendered = convertPhpbbText(str(row.post_text), str(row.bbcode_uid), ctx.data.codes);
+  const { images, missing } = attachmentParts(ctx.data.attachments.get(id) ?? [], id, place.name, rendered.hiddenFiles);
   const extra = [...missing, ...markupMissing(rendered, id, place.name)];
   if (rendered.text === '' && images.length === 0 && !isFirst) {
     ctx.out.missing({ kind: 'post', reason: 'empty_message', sourceId: id, place: place.name });

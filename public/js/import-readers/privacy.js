@@ -189,11 +189,11 @@ export class MybbGuest                       {
 
   /** The board's own rights settle it (MyBB 1.8 showthread.php 126-160): a
    *  row that opens a board counts even under a closed category. */
-  canRead(forumId        )          {
+  canRead(forumId        , threadByGuest = false)          {
     const r = this.rights(forumId);
     // The group's own "can view" is for the whole site.
     if (this.group?.view !== true || !r?.view) return false;
-    return r.threads && !r.ownOnly;
+    return r.threads && (!r.ownOnly || threadByGuest);
   }
 }
 

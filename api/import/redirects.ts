@@ -71,10 +71,10 @@ const post = (id: string | undefined) => (id ? { kind: "post" as const, id: Stri
 
 // phpBB: /viewtopic.php?t=12 (&f=3, &start=50 = a later page), ?p=99 (a post).
 // The "SEO URL" extension: /some-title-t12.html, /some-title-t12-15.html
-// (a later page), /topic12.html, /post99.html.
+// (a later page, also -s15.html), /topic12.html, /post99.html.
 const phpbb: Parser = (path, query) => {
   if (path !== "/viewtopic.php") {
-    const pretty = new RegExp("^/(?:topic|[^/]*-t)" + ID + "(?:-\\d+)?\\.html$").exec(path);
+    const pretty = new RegExp("^/(?:topic|[^/]*-t)" + ID + "(?:-s?\\d+)?\\.html$").exec(path);
     return pretty ? topic(pretty[1]) : post(new RegExp("^/post" + ID + "\\.html$").exec(path)?.[1]);
   }
   const p = queryId(query, "p");
@@ -85,11 +85,23 @@ const phpbb: Parser = (path, query) => {
 // XenForo: /threads/slug.12/ (/page-3, /post-99, /latest, /unread),
 // /threads/12/, /posts/99/, /goto/post?id=99.
 // Without friendly URLs: /index.php?threads/slug.12/.
+const XF_TAIL = "(?:/page-\\d+|/post-" + ID + "|/latest|/unread)?";
+const XF_ROUTES = "(?!(?:account|albums|attachments|categories|conversations|direct-messages|find-new|forums|goto|help|link-forums|login|logout|" +
+  "lost-password|media|members|misc|online|pages|posts|profile-posts|register|resources|search|search-forums|tags|watched|whats-new)/)";
 const xenforo: Parser = (path, query) => {
   if (match(path, "/goto/post")) return post(queryId(query, "id") ?? undefined);
-  const thread = match(path, "/threads/(?:[^/]*\\.)?" + ID + "(?:/page-\\d+|/post-" + ID + "|/latest|/unread)?");
+  const thread = match(path, "/threads/(?:[^/]*\\.)?" + ID + XF_TAIL);
   if (thread) return thread[2] ? post(thread[2]) : topic(thread[1]);
   return post(match(path, "/posts/" + ID)?.[1]);
+};
+
+// A route filter can rename "threads" to anything ("/brews/slug.12/"), so any
+// word counts that isn't one of XenForo's other routes. Tried last: other
+// forums' addresses can look like this too.
+const xenforoRenamed: Parser = (path) => {
+  const thread = match(path, "/" + XF_ROUTES + "[^/]+/(?:[^/]*\\.|(?=\\d+/))" + ID + XF_TAIL);
+  if (!thread) return null;
+  return thread[2] ? post(thread[2]) : topic(thread[1]);
 };
 
 // MyBB: /showthread.php?tid=12 (&pid=99), /showthread.php?pid=99,
@@ -118,6 +130,8 @@ const flarum: Parser = (path) => topic(match(path, "/d/" + ID + "(?:-[^/]*)?(?:/
 // member 7). Discourse never makes a slug of digits alone, so /t/12/3 is
 // topic 12. /last, /print, /summary, .rss and .json hang off any of them.
 const discourse: Parser = (path) => {
+  // Named by another system's id: one of the topic's other names.
+  if (path.startsWith("/t/external_id/")) return null;
   const share = match(path, "/p/" + ID + "(?:/\\d+)?");
   if (share) return post(share[1]);
   return topic(match(path, "/t/(?:[^/]*[^/\\d][^/]*/)?" + ID + "(?:/(?:\\d+|last|print|summary|unread))?(?:\\.(?:rss|json))?")?.[1]);
@@ -163,13 +177,17 @@ export function parseOldPath(pathname: string, search: string): OldPathHit[] {
   try { decoded = decodeURIComponent(path); } catch { return []; }
   const hits: OldPathHit[] = [];
   const seen = new Set<string>();
-  for (const candidate of withoutPrefixes(decoded)) {
-    for (const [source, parser] of Object.entries(OLD_PATH_PARSERS)) {
-      const hit = parser(candidate, query);
-      const key = hit ? source + ":" + hit.kind + ":" + hit.id : "";
-      if (hit && !seen.has(key)) { seen.add(key); hits.push({ source, ...hit }); }
+  const tryAll = (parsers: readonly (readonly [string, Parser])[]): void => {
+    for (const candidate of withoutPrefixes(decoded)) {
+      for (const [source, parser] of parsers) {
+        const hit = parser(candidate, query);
+        const key = hit ? source + ":" + hit.kind + ":" + hit.id : "";
+        if (hit && !seen.has(key)) { seen.add(key); hits.push({ source, ...hit }); }
+      }
     }
-  }
+  };
+  tryAll(Object.entries(OLD_PATH_PARSERS));
+  tryAll([["xenforo", xenforoRenamed]]);
   return hits;
 }
 

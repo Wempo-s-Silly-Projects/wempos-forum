@@ -233,6 +233,13 @@ test('private, PM, whisper, deleted, hidden, waiting and empty posts are listed 
   assert.deepEqual(places, [['12', 'private_place', 'Staff'], ['13', 'private_place', 'Staff notes'], ['15', 'private_place', 'Deep notes']]);
 });
 
+test("a flagged post stays behind even when the site showed those to every member", async () => {
+  // Discourse's guardian says no to visitors whatever the group list says.
+  const sql = dumpSql().replace('1\ttitle\t1\tTest\n', '1\ttitle\t1\tTest\n9\thidden_post_visible_groups\t20\t0\n');
+  assert.ok(sql.includes('hidden_post_visible_groups'));
+  assert.ok(!flat(await readAll(Buffer.from(sql))).posts.some((p) => p.sourceId === '1005'));
+});
+
 test('a site for members only has nothing public, and a dump that does not say is refused', async () => {
   const { posts, places, missing } = flat(await readAll(Buffer.from(dumpSql(true))));
   assert.deepEqual([posts, places], [[], []]);

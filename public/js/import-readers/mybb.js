@@ -44,6 +44,8 @@ import {
   HIDDEN_DETAIL, markupMissing, MemberBook, num, pickPrefix,           siteBase, splitTable, str,
   TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer,
 } from './common.js';
+import { CustomCodes, withoutHidden } from './hidden-text.js';
+import { htmlToMarkup, visibleHtml } from './html-text.js';
 import {             renderTree,                   } from './markup.js';
 import {
   ClosedBoards, closedBoardItem, closedPostItem, listPrivateMessages, MYBB_PERMISSION_TABLES, MybbGuest, needPermissionTables,
@@ -51,17 +53,17 @@ import {
 import { rows } from './sql-dump.js';
 
 export const MYBB_DEFAULT_PREFIX = 'mybb_';
-const PASS1 = [...MYBB_PERMISSION_TABLES, 'privatemessages', 'attachments', 'forums', 'threads', 'polls', 'users', 'google_seo']         ;
+const PASS1 = [...MYBB_PERMISSION_TABLES, 'privatemessages', 'attachments', 'mycode', 'forums', 'threads', 'polls', 'users', 'google_seo']         ;
 const CORE = ['posts', 'threads', 'users']         ;
 const VISIBLE = 1;
 /** mybb_google_seo.idtype for a thread. */
 const SEO_THREAD = 4;
 const NEWS_NAME = /announce|news|updates/i;
 const BCRYPT = /^\$2[abxy]\$/;
-const VIDEO = /\[video=([a-z0-9_]+)\]([\s\S]*?)\[\/video\]/gi;
+const VIDEO = /\[video=([a-z0-9_]+)\]((?:(?!\[video=)[\s\S])*?)\[\/video\]/gi;
 
-                                                                                                            
-                                                                                                                      
+                                                                                                                           
+                                                                                                                                        
                                                                  
                      
                                    
@@ -72,6 +74,7 @@ const VIDEO = /\[video=([a-z0-9_]+)\]([\s\S]*?)\[\/video\]/gi;
                 
                                                                         
                                   
+                     
                    
                           
  
@@ -100,25 +103,73 @@ function quotedPid(nodes                  )                     {
                      
  
 
+const CODE_TAG = /\[(\/?)(code|php)\]/gi;
+const RAW_TAGS                      = new Set(['CODE', 'PHP']);
+const CODE_KEEP = '\u0003';
+const ATTACHMENT_ID = /\[attachment=(\d+)\]/gi;
+
+/** The text with its code blocks swapped for a mark, as MyBB does before
+ *  anything else (class_parser.php), and the way back. */
+function withoutCode(input        )                                                {
+  const text = input.replaceAll(CODE_KEEP, '');
+  const code           = [];
+  let out = '';
+  let at = 0;
+  let open                                         = null;
+  const closes = new Map                ();
+  const tags = [...text.matchAll(CODE_TAG)].map((m) => ({ index: m.index, end: m.index + m[0].length, close: m[1] === '/', name: (m[2] ?? '').toLowerCase() }));
+  for (const t of tags) if (t.close) closes.set(t.name, t.index);
+  for (const t of tags) {
+    if (open === null) {
+      if (!t.close && (closes.get(t.name) ?? -1) > t.index) open = t;
+    } else if (t.close && t.name === open.name) {
+      out += `${text.slice(at, open.index)}${CODE_KEEP}${code.push(text.slice(open.index, t.end)) - 1}${CODE_KEEP}`;
+      at = t.end;
+      open = null;
+    }
+  }
+  return {
+    text: out + text.slice(at),
+    back: (s) => s.replace(new RegExp(`${CODE_KEEP}(\\d+)${CODE_KEEP}`, 'g'), (_m, i        ) => code[Number(i)] ?? ''),
+  };
+}
+
+                                  
+                      
+                                        
+                 
+ 
+
 /** Converts one MyBB message (MyCode). [video=site]url[/video] becomes the
  *  plain link, listed as an embed. */
-export function convertMybbText(text        )           {
+export function convertMybbText(text        , options                  = {})           {
+  const codes = options.codes ?? new CustomCodes();
+  const code = withoutCode(text.replace(/\r\n?/g, '\n'));
+  // A board with HTML switched on: what a browser showed of it, as markup.
+  const page = options.html ? visibleHtml(code.text) : { text: code.text, hidden: [] };
+  const shown = codes.withoutPatterns(options.html ? htmlToMarkup(page.text) : page.text);
+  const { tree, count, files } = withoutHidden(parseBbcode(code.back(shown.text), { codes, raw: RAW_TAGS }), codes);
+  const cut = [...page.hidden, ...shown.hidden];
+  for (const part of cut) for (const m of part.matchAll(ATTACHMENT_ID)) files.add(m[1] ?? '');
   const videos           = [];
-  const pre = text.replace(/\r\n?/g, '\n').replace(VIDEO, (_m, site        , url        ) => {
+  const withLinks = (s        )         => s.replace(VIDEO, (_m, site        , url        ) => {
     const u = url.trim();
     videos.push(/^https?:\/\//i.test(u) ? u : `${site.toLowerCase()}:${u}`);
     return /^https?:\/\//i.test(u) ? `\n${u}\n` : '';
   });
-  const tree = parseBbcode(pre);
-  const r = renderTree(tree);
+  const links = (nodes                  )          => nodes.map((n) => {
+    if (typeof n === 'string') return withLinks(n);
+    return RAW_TAGS.has(n.tag) ? n : { ...n, children: links(n.children) };
+  });
+  const r = renderTree(links(tree));
   const pid = quotedPid(tree);
-  return { ...r, embeds: [...videos, ...r.embeds], ...(pid !== undefined ? { quotedPid: pid } : {}) };
+  return { ...r, hiddenParts: count + cut.length, hiddenFiles: files, embeds: [...videos, ...r.embeds], ...(pid !== undefined ? { quotedPid: pid } : {}) };
 }
 
 function emptyCollected()            {
   const forums = new Map               ();
   return {
-    users: new Map(), forums, threads: new Map(), attachments: new Map(), hiddenAttachments: new Map(), polls: [], seoNames: new Map(),
+    users: new Map(), forums, threads: new Map(), attachments: new Map(), hiddenAttachments: new Map(), polls: [], seoNames: new Map(), codes: new CustomCodes(),
     guest: new MybbGuest((id) => forums.get(id)?.parentId), privateMessages: 0,
   };
 }
@@ -158,13 +209,14 @@ function collect(c           , suffix        , row     , base                   
     c.forums.set(str(row.fid), {
       id: str(row.fid), name: str(row.name), parentId: str(row.pid), type: str(row.type), isLink: str(row.linkto).trim() !== '',
       // Behind a password, or switched off for everyone.
-      shut: str(row.password) !== '' || str(row.active) === '0',
+      shut: str(row.password) !== '' || str(row.active) === '0', html: num(row.allowhtml) === 1,
     });
   } else if (suffix === 'threads') {
     if (str(row.closed).startsWith('moved|')) return;
     c.threads.set(str(row.tid), {
       id: str(row.tid), forumId: str(row.fid), title: str(row.subject), firstPostId: str(row.firstpost),
       pinned: num(row.sticky) === 1, hidden: row.visible !== undefined && row.visible !== null && num(row.visible) !== VISIBLE,
+      byGuest: str(row.uid) === '0',
     });
   } else if (suffix === 'attachments') {
     collectAttachment(c, row, base);
@@ -173,6 +225,8 @@ function collect(c           , suffix        , row     , base                   
   } else if (suffix === 'google_seo') {
     const id = str(row.id);
     if (num(row.idtype) === SEO_THREAD && str(row.url) !== '') c.seoNames.set(id, [...(c.seoNames.get(id) ?? []), str(row.url)]);
+  } else if (suffix === 'mycode') {
+    c.codes.addMybb(row);
   } else if (suffix === 'privatemessages') {
     c.privateMessages += 1;
   } else {
@@ -205,14 +259,27 @@ class Places {
                    sent = new Map                     ();
                    forums                            ;
                    closed              ;
+                   closedToGuestThreads              ;
   constructor(forums                            , guest           ) {
     this.forums = forums;
-    this.closed = new ClosedBoards(forums, (id, asParent) => forums.get(id)?.shut !== true && (asParent || guest.canRead(id)));
+    const boards = (byGuest         ) => new ClosedBoards(forums, (id, asParent) => forums.get(id)?.shut !== true && (asParent || guest.canRead(id, byGuest)));
+    this.closed = boards(false);
+    this.closedToGuestThreads = boards(true);
   }
 
   /** showthread.php opens nothing in a category, only in a forum. */
   isClosed(id        )          {
     return this.forums.get(id)?.type !== 'f' || this.closed.has(id);
+  }
+
+  /** "Only your own threads": a guest's threads are every guest's own, as
+   *  both have number 0 (showthread.php compares the two). */
+  hides(thread        )          {
+    return this.forums.get(thread.forumId)?.type !== 'f' || (thread.byGuest ? this.closedToGuestThreads : this.closed).has(thread.forumId);
+  }
+
+  allowsHtml(id        )          {
+    return this.forums.get(id)?.html === true;
   }
 
   name(id        )         {
@@ -264,7 +331,7 @@ function threadStartExtras(t        , seoNames                    = [])         
 function emitPolls(ctx         )       {
   for (const poll of ctx.data.polls) {
     const t = ctx.data.threads.get(poll.threadId);
-    if (t && ctx.places.isClosed(t.forumId)) {
+    if (t && ctx.places.hides(t)) {
       ctx.out.missing({ kind: 'other', reason: 'private_place', sourceId: t.firstPostId, place: ctx.places.name(t.forumId), detail: 'poll' });
       continue;
     }
@@ -325,7 +392,7 @@ function replyTarget(row     , thread        , quoted                    )      
 function convertPost(row     , thread        , ctx         )               {
   const id = str(row.pid);
   const isFirst = id === thread.firstPostId;
-  if (ctx.places.isClosed(thread.forumId)) {
+  if (ctx.places.hides(thread)) {
     ctx.out.missing(closedPostItem(id, ctx.places.name(thread.forumId)));
     return [];
   }
@@ -336,8 +403,8 @@ function convertPost(row     , thread        , ctx         )               {
     ctx.out.missing({ kind: 'post', reason: 'unsupported', sourceId: id, place: place.name, detail: thread.hidden ? TOPIC_HIDDEN_DETAIL : HIDDEN_DETAIL });
     return isFirst ? ctx.orderer.firstGone(thread.id, thread.title, extras) : [];
   }
-  const rendered = convertMybbText(str(row.message));
-  const { images, missing } = attachmentParts(ctx.data.attachments.get(id) ?? [], id, place.name);
+  const rendered = convertMybbText(str(row.message), { codes: ctx.data.codes, html: ctx.places.allowsHtml(thread.forumId) });
+  const { images, missing } = attachmentParts(ctx.data.attachments.get(id) ?? [], id, place.name, rendered.hiddenFiles);
   const hiddenFiles = (ctx.data.hiddenAttachments.get(id) ?? [])
     .map((f) => ({ kind: 'file'         , reason: 'unsupported'         , sourceId: id, place: place.name, detail: `${f} (${HIDDEN_DETAIL})` }));
   const extra = [...missing, ...hiddenFiles, ...markupMissing(rendered, id, place.name)];

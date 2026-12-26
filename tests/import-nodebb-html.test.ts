@@ -121,3 +121,11 @@ test('hostile HTML is read in linear time', () => {
     assert.ok(took < 1500, `${html.slice(0, 12)}... took ${Math.round(took)} ms`);
   }
 });
+
+test('hidden parts of a post stay behind and are listed, scripts are not', () => {
+  const ctx = { baseUrl: 'https://old.example', postId: '7', place: 'General' };
+  const r = convertHtml('<p>a<span hidden>secret</span>b</p><!-- secret -->', ctx);
+  assert.equal(r.body, 'ab');
+  assert.deepEqual(r.missing.map((m) => [m.kind, m.reason, m.sourceId]), [['other', 'unsupported', '7']]);
+  assert.deepEqual(convertHtml('<p>ab</p><script>x()</script>', ctx).missing, []);
+});

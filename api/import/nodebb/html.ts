@@ -29,7 +29,8 @@
 // Pictures from the forum itself (/assets/uploads/...) are copied as
 // images; pictures from elsewhere stay as a link and are listed as missing.
 import type { ImportImage, MissingItem } from '../bundle.ts';
-import { imageType } from '../forums/common.ts';
+import { hiddenPartItems, imageType } from '../forums/common.ts';
+import { visibleHtml } from '../forums/html-text.ts';
 import { decodeEntities, type MElement, type MNode, renderTree, textOf } from '../forums/markup.ts';
 
 const VOID_TAGS = new Set(['br', 'img', 'hr', 'input', 'wbr', 'source', 'meta', 'link', 'col', 'area', 'embed', 'track']);
@@ -59,7 +60,11 @@ function parseAttrs(s: string): Record<string, string> {
 
 /** Tolerant HTML -> tree with lower-case tag names. Stray end tags are
  *  ignored, unclosed tags close at the end. */
-export function parseHtml(html: string): MNode[] {
+export function parseHtml(source: string): MNode[] {
+  return readShown(visibleHtml(source).text);
+}
+
+function readShown(html: string): MNode[] {
   const root: Raw = { tag: '#root', attrs: {}, children: [] };
   const stack: Raw[] = [root];
   let skipping: string | null = null;
@@ -261,9 +266,13 @@ function convertElement(e: MElement, acc: Acc): MNode[] {
 }
 
 /** Convert one post's HTML. */
+/** Scripts and styles were never words: nothing to tell the owner. */
+const hadWords = (part: string): boolean => !/^<(?:script|style)\b/i.test(part);
+
 export function convertHtml(html: string, ctx: HtmlContext): HtmlResult {
   const acc: Acc = { ctx, origin: new URL(ctx.baseUrl).origin, images: [], missing: [] };
-  const tree = convertNodes(parseHtml(html), acc);
+  const seen = visibleHtml(html);
+  const tree = convertNodes(readShown(seen.text), acc);
   const r = renderTree(tree);
-  return { body: r.text, images: acc.images, missing: acc.missing };
+  return { body: r.text, images: acc.images, missing: [...acc.missing, ...hiddenPartItems(seen.hidden.filter(hadWords).length, ctx.postId, ctx.place)] };
 }

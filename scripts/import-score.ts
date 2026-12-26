@@ -35,7 +35,7 @@ import worker from "../worker.ts";
 
 interface KeyPost { id: string; topicId: string; firstInTopic: boolean; author: string; createdAt: number; public: boolean; marker: string; why?: string }
 interface KeyLink { path: string; topicId: string; postId?: string }
-interface Key { source: UploadSource; file: string; oldSite: string; posts: KeyPost[]; oldLinks: KeyLink[] }
+interface Key { source: UploadSource; file: string; oldSite: string; posts: KeyPost[]; oldLinks: KeyLink[]; notes?: { hiddenText?: { postId: string; marker: string; why: string }[] } }
 interface Row { id: number; root: number; body: string; username: string; createdAt: number }
 
 const DAY_MS = 86_400_000;
@@ -113,6 +113,8 @@ async function score(folder: string, keyFile: string): Promise<boolean> {
     known.set(post.id, own);
     if (post.firstInTopic) rootOf.set(post.topicId, own.id);
   }
+  // Words inside a public post that the old site never showed a guest.
+  const shown = (key.notes?.hiddenText ?? []).filter((part) => byMarker.has(part.marker)).map((part) => `${part.postId} ${part.why}`);
   const publicPosts = key.posts.filter((post) => post.public);
   for (const post of publicPosts) {
     const own = known.get(post.id);
@@ -135,9 +137,9 @@ async function score(folder: string, keyFile: string): Promise<boolean> {
     if (Number(to?.[1]) !== root || (reply !== undefined && Number(to?.[2] ?? to?.[1]) !== reply)) badLinks.push(`${link.path} -> ${res.headers.get("Location") ?? res.status}`);
   }
   const kept = publicPosts.length - lost.length - listed.length;
-  const ok = kept >= publicPosts.length * PASS_SHARE && lost.length + leaked.length + unlisted.length + twice.length + wrongTopic.length + wrongTime.length + badLinks.length === 0;
+  const ok = kept >= publicPosts.length * PASS_SHARE && lost.length + leaked.length + shown.length + unlisted.length + twice.length + wrongTopic.length + wrongTime.length + badLinks.length === 0;
   process.stdout.write(`${ok ? "PASS" : "FAIL"} ${key.source} ${key.file}: ${kept} of ${publicPosts.length} public posts kept, ${links - badLinks.length} of ${links} old links right, ${key.posts.length - publicPosts.length} private\n` +
-    show("LOST, not listed", lost) + show("listed as missing", listed) + show("LEAKED private", leaked) + show("private, not listed", unlisted) +
+    show("LOST, not listed", lost) + show("listed as missing", listed) + show("LEAKED private", leaked) + show("HIDDEN TEXT shown", shown) + show("private, not listed", unlisted) +
     show("twice", twice) + show("wrong topic", wrongTopic) + show("wrong time", wrongTime) + show("wrong old link", badLinks));
   return ok;
 }

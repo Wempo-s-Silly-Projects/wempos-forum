@@ -140,6 +140,18 @@ test('MyBB: a site closed to guests has no public board, whatever a board says',
   assert.deepEqual(await openBoards(readMybb, tables, ['1', '2']), []);
 });
 
+test('MyBB: "only your own threads" still shows guests the threads guests began', async () => {
+  const tables = mybb([{ id: '6' }], [[6, 1, 1, 1, 1]]);
+  const withUid = (uids: number[]): Tables => ({
+    ...tables,
+    mybb_threads: { cols: 'tid fid uid subject firstpost visible closed sticky', rows: uids.map((uid, i) => [60 + i, 6, uid, `title ${i}`, 60 + i, 1, '', 0]) },
+    mybb_posts: { cols: 'pid tid fid uid username dateline visible message replyto', rows: uids.map((uid, i) => [60 + i, 60 + i, 6, uid, 'someone', 5, 1, `words ${i}`, 0]) },
+  });
+  const r = await read(readMybb, withUid([0, 106]));
+  assert.deepEqual(r.posts.map((p) => p.sourceId), ['60']);
+  assert.ok(!JSON.stringify(r).includes('words 1') && !JSON.stringify(r).includes('title 1'));
+});
+
 test('MyBB: a poll in a private board does not make the board or show its question', async () => {
   const r = await read(readMybb, mybb([{ id: '1' }], [[1, 1, 0, 0, 0]], [1, 1], {
     mybb_polls: { cols: 'pid tid question', rows: [[1, 1, 'secret1. poll']] },

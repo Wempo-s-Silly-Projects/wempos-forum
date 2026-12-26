@@ -61,11 +61,11 @@ import {
   TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer,
 } from './common.js';
 import { convertFlarumText, flarumTime } from './flarum-markup.js';
-import { ClosedBoards, FLARUM_PERMISSION_TABLES, FlarumGuest, needPermissionTables } from './privacy.js';
+import { ClosedBoards, FLARUM_PERMISSION_TABLES, FlarumGuest, listPrivateMessages, needPermissionTables } from './privacy.js';
 import { rows,               } from './sql-dump.js';
 
 export const FLARUM_DEFAULT_PREFIX = '';
-const PASS1 = [...FLARUM_PERMISSION_TABLES, 'fof_upload_file_posts', 'fof_upload_files', 'discussion_tag', 'discussions', 'polls', 'users', 'tags']         ;
+const PASS1 = [...FLARUM_PERMISSION_TABLES, 'dialog_messages', 'fof_upload_file_posts', 'fof_upload_files', 'discussion_tag', 'discussions', 'polls', 'users', 'tags']         ;
 const CORE = ['posts', 'discussions', 'users']         ;
 const NEWS_NAME = /announce|news|updates/i;
 const UNTAGGED = 'untagged';
@@ -87,6 +87,8 @@ export const RESTRICTED_TAG_DETAIL = 'restricted tag';
                                                   
                                                                                   
                      
+                                                                
+                          
  
 
                                  
@@ -95,7 +97,7 @@ const flagOn = (v      )          => v !== undefined && v !== null && num(v) ===
 const flagOff = (v      )          => v !== undefined && v !== null && num(v) === 0;
 
 function emptyCollected()            {
-  return { users: new Map(), tags: new Map(), discussionTags: new Map(), discussions: new Map(), files: new Map(), filePosts: [], polls: [], guest: new FlarumGuest() };
+  return { users: new Map(), tags: new Map(), discussionTags: new Map(), discussions: new Map(), files: new Map(), filePosts: [], polls: [], guest: new FlarumGuest(), privateMessages: 0 };
 }
 
 function collect(c           , suffix        , row     )       {
@@ -125,6 +127,8 @@ function collect(c           , suffix        , row     )       {
     c.filePosts.push({ fileId: str(row.file_id), postId: str(row.post_id) });
   } else if (suffix === 'polls') {
     c.polls.push({ id: str(row.id), discussionId: str(row.discussion_id), postId: str(row.post_id), question: str(row.question) });
+  } else if (suffix === 'dialog_messages') {
+    c.privateMessages += 1;
   } else if (suffix === 'group_permission') {
     c.guest.add(row);
   }
@@ -260,6 +264,7 @@ export async function* readFlarum(reopen                             , options  
   addMembers(data, members);
   const places = new Places(data.tags, data.guest);
   places.all(out);
+  listPrivateMessages(data.privateMessages, out);
   const ctx          = {
     data, uploads: uploadsByPost(data, siteBase(options.oldSiteUrl)), members, places, orderer: new TopicOrderer(), out,
   };
@@ -315,7 +320,7 @@ function convertPost(row     , d            , ctx         )               {
   const rendered = convertFlarumText(str(row.content), {
     discussionId: d.id, uploadedUrls: new Set(atts.map((a) => a.url).filter((u)              => u !== undefined)),
   });
-  const { images, missing } = attachmentParts(atts, id, place.name);
+  const { images, missing } = attachmentParts(atts, id, place.name, rendered.hiddenFiles);
   [...missing, ...markupMissing(rendered, id, place.name)].forEach((m) => ctx.out.missing(m));
   if (rendered.text === '' && images.length === 0 && !isFirst) {
     ctx.out.missing({ kind: 'post', reason: 'empty_message', sourceId: id, place: place.name });

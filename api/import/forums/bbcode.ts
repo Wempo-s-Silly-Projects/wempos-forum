@@ -27,6 +27,7 @@
 //   parseS9e(xml)                phpBB 3.1+: <r><B><s>[b]</s>..<e>[/b]</e></B></r>
 //
 // A tag that never closes, or closes without opening, stays as typed.
+import type { CustomCodes } from './hidden-text.ts';
 import { decodeEntities, type MElement, type MNode } from './markup.ts';
 
 const KNOWN = new Set([
@@ -35,13 +36,23 @@ const KNOWN = new Set([
   'JUSTIFY', 'INDENT', 'SPOILER', 'ISPOILER', 'MEDIA', 'ATTACH', 'ATTACHMENT', 'USER',
   'HEADING', 'TABLE', 'TR', 'TD', 'TH', 'SUB', 'SUP', 'FLASH', 'YOUTUBE', 'HR', 'ALIGN',
 ]);
+const NO_RAW: ReadonlySet<string> = new Set();
 /** Their content is kept as typed, tags and all. */
 const RAW = new Set(['CODE', 'ICODE', 'PHP', 'HTML', 'PLAIN']);
 
 export interface BbcodeOptions {
   /** phpBB 3.0 bbcode_uid: only [tag:uid] counts, and text is HTML-escaped. */
   uid?: string;
+  /** The old forum's own codes, and the ones that hide their text. */
+  codes?: CustomCodes;
+  /** Tags whose content is kept as typed. */
+  raw?: ReadonlySet<string>;
+  /** A hiding code that never closes hides the rest of the post. */
+  openHides?: boolean;
 }
+
+/** Deeper than any real post; past it tags are just text. */
+const MAX_DEPTH = 100;
 
 interface Open extends MElement {
   raw: string;
@@ -110,21 +121,57 @@ interface Token {
 function tokenPattern(uid: string | undefined): RegExp {
   if (uid !== undefined) {
     const u = uid.replace(/[^A-Za-z0-9]/g, '');
-    return new RegExp(`\\[(/?)(\\*|[A-Za-z][A-Za-z0-9]*)([^\\[\\]]*?)(?::[mou])?:${u}\\]`, 'g');
+    // Without the uid only a hiding code counts (tokens()).
+    return new RegExp(`\\[(/?)(\\*|[A-Za-z0-9_-]+)([^\\[\\]]*?)((?::[mou])?:${u})?\\]`, 'g');
   }
-  return /\[(\/?)(\*|[A-Za-z][A-Za-z0-9]*)((?:=|\s)[^[\]]*?)?\]/g;
+  return /\[(\/?)(\*|[^\s=[\]/]+)((?:=|\s)[^[\]]*?)?\]/g;
 }
 
-function tokens(text: string, uid: string | undefined): Token[] {
+function tokens(text: string, uid: string | undefined, codes: CustomCodes | undefined): Token[] {
   const out: Token[] = [];
   for (const m of text.matchAll(tokenPattern(uid))) {
     const name = (m[2] ?? '').toUpperCase();
-    if (uid === undefined && !KNOWN.has(name)) continue;
+    if (uid === undefined && !KNOWN.has(name) && codes?.isKnown(name) !== true) continue;
+    if (uid !== undefined && m[4] === undefined && codes?.hides(name) !== true) continue;
     let opt = m[3] ?? '';
     if (m[1] === '/' && uid !== undefined) opt = '';
     out.push({ raw: m[0], close: m[1] === '/', name: name === '*' ? 'LI' : name, opt, index: m.index });
   }
   return out;
+}
+
+/** For every token, the next end tag of the same name after it. */
+function nextCloses(toks: readonly Token[]): number[] {
+  const seen = new Map<string, number>();
+  const out: number[] = new Array<number>(toks.length).fill(-1);
+  for (let i = toks.length - 1; i >= 0; i -= 1) {
+    const t = toks[i] as Token;
+    out[i] = seen.get(t.name) ?? -1;
+    if (t.close) seen.set(t.name, i);
+  }
+  return out;
+}
+
+/** Hiding code -> its end tag, however badly the tags inside are nested.
+ *  With fewer end tags than starts, the next end tag closes it. */
+function hiddenEnds(toks: readonly Token[], closes: readonly number[], hides: (t: Token) => boolean, isRaw: (t: Token) => boolean): Map<number, number> {
+  const open = new Map<string, number[]>();
+  const ends = new Map<number, number>();
+  for (let i = 0; i < toks.length; i += 1) {
+    const t = toks[i] as Token;
+    if (!t.close && isRaw(t)) {
+      const end = closes[i] ?? -1;
+      if (end !== -1) i = end;
+    } else if (hides(t)) {
+      const waiting = open.get(t.name) ?? [];
+      const start = t.close ? waiting.pop() : undefined;
+      if (start !== undefined) ends.set(start, i);
+      if (!t.close) waiting.push(i);
+      open.set(t.name, waiting);
+    }
+  }
+  for (const start of [...open.values()].flat()) if ((closes[start] ?? -1) !== -1) ends.set(start, closes[start] ?? -1);
+  return ends;
 }
 
 /** Parse BBCode into the markup tree. */
@@ -135,7 +182,11 @@ export function parseBbcode(input: string, options: BbcodeOptions = {}): MNode[]
   const root: Open = { tag: '', value: '', attrs: {}, children: [], raw: '' };
   const stack: Open[] = [root];
   const top = (): Open => stack[stack.length - 1] ?? root;
-  const toks = tokens(text, uid);
+  const { codes, raw = RAW } = options;
+  const toks = tokens(text, uid, codes);
+  const closes = nextCloses(toks);
+  const isRaw = (t: Token): boolean => raw.has(t.name) && codes?.hides(t.name) !== true;
+  const hidden = codes ? hiddenEnds(toks, closes, (t) => codes.hides(t.name), isRaw) : new Map<number, number>();
   let at = 0;
   let k = 0;
   while (k < toks.length) {
@@ -151,20 +202,30 @@ export function parseBbcode(input: string, options: BbcodeOptions = {}): MNode[]
       if (t.name === 'LI' && top().tag === 'LI') stack.pop();
       const { value, attrs } = parseOptions(t.opt, decode);
       const el: Open = { tag: t.name, value, attrs, children: [], raw: t.raw };
-      top().children.push(el);
-      if (RAW.has(t.name)) {
-        const closeAt = toks.findIndex((c, i) => i >= k && c.close && c.name === t.name);
-        if (closeAt === -1) {
-          el.children.push(decode(text.slice(at)));
-          at = text.length;
-          break;
-        }
-        const close = toks[closeAt] as Token;
+      const closeAt = codes?.hides(t.name) === true ? hidden.get(k - 1) ?? -1 : closes[k - 1] ?? -1;
+      const close = toks[closeAt];
+      if (codes?.hides(t.name) === true && (close || options.openHides)) {
+        const end = close?.index ?? text.length;
+        // Kept as a tree: the pictures named inside must go too.
+        el.children.push(...parseBbcode(text.slice(at, end), { ...(uid !== undefined ? { uid } : {}), raw: NO_RAW }));
+        top().children.push(el);
+        at = end + (close?.raw.length ?? 0);
+        k = close ? closeAt + 1 : toks.length;
+        continue;
+      }
+      if (isRaw(t) && close) {
         el.children.push(decode(text.slice(at, close.index)));
+        top().children.push(el);
         at = close.index + close.raw.length;
         k = closeAt + 1;
         continue;
       }
+      // Never closed, or nested past all sense: typed text.
+      if (codes?.hides(t.name) === true || isRaw(t) || stack.length > MAX_DEPTH) {
+        top().children.push(decode(t.raw));
+        continue;
+      }
+      top().children.push(el);
       stack.push(el);
       continue;
     }
@@ -209,7 +270,7 @@ const S9E_HIDDEN = new Set(['s', 'e', 'i']);
 export function parseS9e(xml: string): MNode[] {
   const root: MElement = { tag: '', value: '', attrs: {}, children: [] };
   const stack: { el: MElement; name: string; hidden: boolean }[] = [{ el: root, name: '', hidden: false }];
-  const pattern = /<(\/?)([A-Za-z0-9_*]+)((?:\s+[A-Za-z0-9_:-]+="[^"]*")*)\s*(\/?)>/g;
+  const pattern = /<(\/?)([A-Za-z0-9_*-]+)((?:\s+[A-Za-z0-9_:-]+="[^"]*")*)\s*(\/?)>/g;
   let at = 0;
   const cur = () => stack[stack.length - 1] ?? { el: root, name: '', hidden: false };
   const addText = (s: string) => {
@@ -236,6 +297,8 @@ export function parseS9e(xml: string): MNode[] {
     const hidden = cur().hidden || S9E_HIDDEN.has(name);
     const tag = name === '*' ? 'LI' : name.toUpperCase();
     const el: MElement = { tag, value: '', attrs, children: [] };
+    // phpBB stops at far fewer levels; a deeper tag just adds its text.
+    if (stack.length > MAX_DEPTH) continue;
     if (!hidden) cur().el.children.push(el);
     if (m[4] !== '/') stack.push({ el, name, hidden });
   }

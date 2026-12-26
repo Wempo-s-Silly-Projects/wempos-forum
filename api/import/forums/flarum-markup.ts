@@ -35,6 +35,7 @@
 // Older 1.x posts wrote mentions as @username#12; the attributes win, the
 // text is only a fallback.
 import { isS9e, parseS9e } from './bbcode.ts';
+import { CustomCodes, withoutHidden } from './hidden-text.ts';
 import { type MElement, type MNode, renderTree, type RenderResult, textOf } from './markup.ts';
 
 export interface FlarumText extends RenderResult {
@@ -49,6 +50,8 @@ export interface FlarumTextOptions {
   uploadedUrls?: ReadonlySet<string>;
 }
 
+/** Flarum keeps no table of codes: only the add-ons' names are known. */
+const CODES = new CustomCodes();
 const HEADING = /^H([1-6])$/;
 const UPLOAD_IMAGE = new Set(['UPL_IMAGE_PREVIEW', 'UPL_IMAGE']);
 /** Extension tags with dashes (UPL-IMAGE-PREVIEW); parseS9e reads only
@@ -97,13 +100,14 @@ function rewrite(el: MElement, w: Walk): MNode {
 
 /** Converts one Flarum comment's stored content. */
 export function convertFlarumText(content: string, options: FlarumTextOptions = {}): FlarumText {
-  const tree: MNode[] = isS9e(content)
+  const all: MNode[] = isS9e(content)
     ? parseS9e(content.replace(DASHED_TAG, (_m, close: string, name: string) => `<${close}${name.replaceAll('-', '_')}`))
     : [content];
+  const { tree, count, files } = withoutHidden(all, CODES);
   const w: Walk = { options };
   const rewritten = tree.map((n) => (typeof n === 'string' ? n : rewrite(n, w)));
   const r = renderTree(rewritten);
-  return { ...r, ...(w.replyToId !== undefined ? { replyToId: w.replyToId } : {}) };
+  return { ...r, hiddenParts: count, hiddenFiles: files, ...(w.replyToId !== undefined ? { replyToId: w.replyToId } : {}) };
 }
 
 /** Flarum DATETIME ("2024-03-01 12:00:00", stored UTC) -> unix seconds. */

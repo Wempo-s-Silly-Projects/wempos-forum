@@ -46,7 +46,7 @@
 //     on a later pass. Images that aren't in the tar -> image_fetch_failed.
 import type { ImportImage, ImportMember, ImportPlace, ImportPost, MissingItem } from '../bundle.ts';
 import {
-  Batcher, DEFAULT_BATCH_SIZE, type ForumBatch, HIDDEN_DETAIL, imageType, MemberBook, TOPIC_GONE_DETAIL,
+  Batcher, DEFAULT_BATCH_SIZE, type ForumBatch, HIDDEN_DETAIL, hiddenPartItems, imageType, MemberBook, TOPIC_GONE_DETAIL,
   TOPIC_HIDDEN_DETAIL, TopicOrderer,
 } from './common.ts';
 import { convertDiscourseRaw, type DiscourseRender, type UploadRef } from './discourse-markup.ts';
@@ -79,12 +79,14 @@ const CORE = ['posts', 'topics', 'users'] as const;
 const REVIEW_PENDING = '0';
 /** queued_posts.state in Discourse before 2.3, which had no reviewables. */
 const QUEUE_NEW = '1';
+/** posts.cook_method: the text is raw HTML, not markdown. */
+const COOK_RAW_HTML = 2;
 const WAITING_DETAIL = 'waiting for approval on old forum';
 
 const PASS1: CopyFilter = new Map([
   ['users', new Set(['id', 'username', 'name', 'created_at'])],
   ['categories', new Set(['id', 'name', 'parent_category_id', 'read_restricted'])],
-  ['topics', new Set(['id', 'title', 'slug', 'category_id', 'archetype', 'visible', 'deleted_at', 'pinned_at'])],
+  ['topics', new Set(['id', 'title', 'slug', 'category_id', 'archetype', 'visible', 'deleted_at', 'pinned_at', 'external_id'])],
   ['uploads', new Set(['id', 'url', 'original_filename', 'filesize', 'extension', 'sha1'])],
   ['posts', new Set(['id', 'topic_id', 'post_number'])],
   ['permalinks', new Set(['url', 'topic_id', 'post_id'])],
@@ -95,13 +97,13 @@ const PASS1: CopyFilter = new Map([
 const PASS2: CopyFilter = new Map([
   ['posts', new Set([
     'id', 'user_id', 'topic_id', 'post_number', 'raw', 'created_at', 'updated_at', 'deleted_at', 'hidden',
-    'post_type', 'reply_to_post_number',
+    'post_type', 'reply_to_post_number', 'cook_method',
   ])],
 ]);
 
 interface Category { id: string; name: string; parentId: string; restricted: boolean }
 interface Topic {
-  id: string; title: string; slug: string; categoryId: string; pm: boolean; hidden: boolean; pinned: boolean;
+  id: string; title: string; slug: string; categoryId: string; pm: boolean; hidden: boolean; pinned: boolean; externalId: string;
 }
 interface Upload { id: string; url: string; filename: string; size: number; sha1: string }
 interface Collected {
@@ -229,7 +231,7 @@ function collect(c: Collected, table: string, row: CopyRow): void {
     c.topics.set(s(row.id), {
       id: s(row.id), title: s(row.title), slug: s(row.slug), categoryId: s(row.category_id),
       pm: row.archetype === 'private_message', hidden: row.deleted_at !== null || row.visible === 'f',
-      pinned: s(row.pinned_at) !== '',
+      pinned: s(row.pinned_at) !== '', externalId: s(row.external_id),
     });
   } else if (table === 'uploads') {
     const url = s(row.url);
@@ -359,7 +361,8 @@ function topicStartExtras(t: Topic, aliases: ReadonlyMap<string, string[]>): Par
   };
 }
 
-/** Permalinks by topic; one that names a post opens the post's topic. */
+/** Permalinks by topic; one that names a post opens the post's topic. Also
+ *  the address made from another system's id (/t/external_id/x). */
 function topicAliases(data: Collected): Map<string, string[]> {
   const wanted = new Set(data.permalinks.map((p) => p.postId).filter((id) => id !== ''));
   const topicOf = new Map<string, string>();
@@ -369,6 +372,7 @@ function topicAliases(data: Collected): Map<string, string[]> {
     }
   }
   const out = new Map<string, string[]>();
+  for (const t of data.topics.values()) if (t.externalId !== '') out.set(t.id, [`path:t/external_id/${t.externalId}`]);
   for (const p of data.permalinks) {
     const topicId = p.topicId || topicOf.get(p.postId);
     if (topicId) out.set(topicId, [...(out.get(topicId) ?? []), `path:${p.url}`]);
@@ -427,7 +431,8 @@ function uploadParts(refs: readonly UploadRef[], data: Collected, postId: string
 }
 
 function renderMissing(r: DiscourseRender, postId: string, place: string): MissingItem[] {
-  const out: MissingItem[] = r.remoteImages.map((url) => ({ kind: 'image', reason: 'unsupported', sourceId: postId, place, detail: url.slice(0, 300) }));
+  const out = hiddenPartItems(r.hiddenParts, postId, place);
+  for (const url of r.remoteImages) out.push({ kind: 'image', reason: 'unsupported', sourceId: postId, place, detail: url.slice(0, 300) });
   for (let i = 0; i < r.polls; i++) out.push({ kind: 'other', reason: 'poll', sourceId: postId, place });
   return out;
 }
@@ -462,7 +467,7 @@ function convertPost(row: CopyRow, topic: Topic, ctx: PostCtx): ImportPost[] {
     return isFirst ? ctx.orderer.firstGone(topic.id, topic.title, extras) : [];
   }
   const place = ctx.places.use(topic.categoryId, ctx.out);
-  const rendered = convertDiscourseRaw(s(row.raw));
+  const rendered = convertDiscourseRaw(s(row.raw), n(row.cook_method) === COOK_RAW_HTML);
   const { images, missing } = uploadParts(rendered.uploads, ctx.data, id, place.name);
   const extra = [...missing, ...renderMissing(rendered, id, place.name)];
   if (rendered.text === '' && images.length === 0 && !isFirst) {

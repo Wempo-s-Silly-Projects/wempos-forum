@@ -47,6 +47,10 @@ export interface RenderResult {
   remoteImages: string[];
   /** Media embeds (YouTube...), as "site:id" or the URL. */
   embeds: string[];
+  /** Parts a visitor of the old forum never saw, left out. */
+  hiddenParts?: number;
+  /** Attachments named in those parts: ids, file names or addresses. */
+  hiddenFiles?: ReadonlySet<string>;
 }
 
 interface Ctx {

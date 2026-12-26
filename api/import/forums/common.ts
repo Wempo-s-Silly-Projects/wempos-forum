@@ -48,6 +48,7 @@ export interface ForumReaderOptions {
 export const DEFAULT_BATCH_SIZE = 500;
 export const NO_SITE_ADDRESS = 'old site address not given';
 export const HIDDEN_DETAIL = 'hidden on old forum';
+export const HIDDEN_PART_DETAIL = 'part of the post was hidden from visitors on old forum';
 export const TOPIC_HIDDEN_DETAIL = 'topic hidden on old forum';
 export const TOPIC_GONE_DETAIL = 'topic missing from backup';
 
@@ -246,12 +247,18 @@ function sortPosts(posts: ImportPost[]): ImportPost[] {
   return [...posts].sort((a, b) => a.createdAt - b.createdAt || Number(a.sourceId) - Number(b.sourceId));
 }
 
-/** Remote [img] pictures and embeds the forum can't show, for the report. */
+/** Hidden parts, remote [img] pictures and embeds, for the report. */
 export function markupMissing(r: RenderResult, postId: string, place: string): MissingItem[] {
   return [
+    ...hiddenPartItems(r.hiddenParts, postId, place),
     ...r.remoteImages.map((url): MissingItem => ({ kind: 'image', reason: 'unsupported', sourceId: postId, place, detail: url.slice(0, 300) })),
     ...r.embeds.map((e): MissingItem => ({ kind: 'embed', reason: 'embed', sourceId: postId, place, detail: e.slice(0, 300) })),
   ];
+}
+
+/** One line per post, however many parts it hid. */
+export function hiddenPartItems(parts: number | undefined, postId: string, place: string): MissingItem[] {
+  return parts ? [{ kind: 'other', reason: 'unsupported', sourceId: postId, place, detail: HIDDEN_PART_DETAIL }] : [];
 }
 
 /** Attachments of one post: copyable images, or report lines. */
@@ -263,12 +270,15 @@ export interface Attachment {
   url: string | undefined;
 }
 
-export function attachmentParts(atts: readonly Attachment[], postId: string, place: string): { images: ImportImage[]; missing: MissingItem[] } {
+/** `hidden` names the ones that sat in a part visitors never saw. */
+export function attachmentParts(atts: readonly Attachment[], postId: string, place: string, hidden?: ReadonlySet<string>): { images: ImportImage[]; missing: MissingItem[] } {
   const images: ImportImage[] = [];
   const missing: MissingItem[] = [];
   for (const a of atts) {
     const type = imageType(a.mime, a.filename);
-    if (type === null) {
+    if (hidden && [a.id, a.filename, a.url].some((name) => name !== undefined && hidden.has(name))) {
+      missing.push({ kind: 'file', reason: 'unsupported', sourceId: postId, place, detail: `${a.filename} (${HIDDEN_DETAIL})` });
+    } else if (type === null) {
       missing.push({ kind: 'file', reason: 'file_not_image', sourceId: postId, place, detail: a.filename });
     } else if (a.url === undefined) {
       missing.push({ kind: 'image', reason: 'image_fetch_failed', sourceId: postId, place, detail: NO_SITE_ADDRESS });
