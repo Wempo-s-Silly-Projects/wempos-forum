@@ -47,7 +47,7 @@ import { cloudflarePlatform, doctor, type CloudflareOptions } from "./platform-c
 import { acknowledged, directReason, isOurs, plainDeploy, readIdentity, SITES, type Site } from "./route.ts";
 import { smoke } from "./smoke.ts";
 import { VERSION_CHECK } from "./smoke/checks-deployment.ts";
-import { runTrain, type TrainOptions } from "./train.ts";
+import { MAINTENANCE_VAR, maintenanceIsOn, runTrain, type TrainOptions } from "./train.ts";
 import type { CheckResult, Gate, Smoke, SmokeTarget, TrainEvent, TrainReport } from "./types.ts";
 
 // Workers Builds stops a build after 20 minutes, so all of this together has
@@ -153,13 +153,13 @@ function cloudflareOptions(site: Site, root: string): CloudflareOptions {
   };
 }
 
-function trainOptions(site: Site, root: string): TrainOptions {
+export function trainOptions(site: Site, root: string): TrainOptions {
   const searchFolder = join(root, "migrations-search");
   if (existsSync(searchFolder)) print("not checked here: whether migrations-search/ is applied (docs/release-checklist.md)");
   return {
     app: site.app, root, commit: git(root, "rev-parse", "HEAD"), stamp: git(root, "rev-parse", "--short", "HEAD"),
     origin: site.origin, migrations: migrationNames(root), steps: parseSteps(process.env[STEPS_VAR]),
-    ...TIMES, ...(site.beta ? { watchMs: BETA_WATCH_MS, warnOnly: ["migrations"] } : {}), deadline: STARTED + BUDGET_MS, versionCheck: VERSION_CHECK.name,
+    ...TIMES, ...(site.beta ? { watchMs: BETA_WATCH_MS, warnOnly: ["migrations"], mayBeEmpty: true } : {}), deadline: STARTED + BUDGET_MS, versionCheck: VERSION_CHECK.name,
     allowRemoved: (process.env["RELEASE_ALLOW_REMOVED"] ?? "").split(",").map((name) => name.trim()).filter(Boolean),
   };
 }
@@ -222,16 +222,29 @@ export async function liveIsBroken(look: Smoke, target: SmokeTarget): Promise<bo
   return true;
 }
 
+// From outside there is only the maintenance page. The train can look behind it,
+// and after a direct release nothing stands in its way: the same build again.
+async function testBehindMaintenance(site: Site, root: string, cloudflare: CloudflareOptions): Promise<number> {
+  print("the live site stays in maintenance; the train now tests this build behind it");
+  const report = await release(site, root, cloudflare);
+  print(summary(report));
+  if (report.outcome === "shipped") return report.triggersBehind ? EXIT.stopped : EXIT.shipped;
+  print("This build is already live behind the maintenance page, and it isn't good. Keep maintenance on until a fixed one is out.");
+  return EXIT.stuck;
+}
+
 // Everything at once, behind the same gate and with the same test right after:
 // for what Cloudflare won't release in steps, and for repairing a site that is
 // too broken to test on. Nothing comes back by itself here.
 async function releaseDirect(site: Site, root: string, cloudflare: CloudflareOptions, why: string): Promise<number> {
-  const { app, commit, stamp, origin, migrations, warnOnly = [] } = trainOptions(site, root);
-  const target = { app, origin, headers: {}, commit, migrations };
+  const { app, commit, stamp, origin, migrations, warnOnly = [], mayBeEmpty = false } = trainOptions(site, root);
+  const target = { app, origin, headers: {}, commit, migrations, mayBeEmpty };
   print(`direct release: ${why}`);
   const platform = cloudflarePlatform(cloudflare);
   const live = (await platform.live()).find(({ percentage }) => percentage > 0);
-  const liveCommit = live ? (await platform.version(live.versionId)).vars["COMMIT_SHA"] ?? "" : "";
+  const liveVars = live ? (await platform.version(live.versionId)).vars : {};
+  const liveCommit = liveVars["COMMIT_SHA"] ?? "";
+  const maintenance = maintenanceIsOn(liveVars) ? liveVars[MAINTENANCE_VAR] ?? "on" : null;
   // Its pages carry its own stamp, not the one of this build.
   const blocked = await platform.blockedBy();
   if (blocked?.includes(UNKNOWN_MIGRATION)) throw new Error(`${blocked}. Put its [[migrations]] block back in wrangler.toml`);
@@ -245,10 +258,12 @@ async function releaseDirect(site: Site, root: string, cloudflare: CloudflareOpt
     print("STOPPED: no visitor ever got the new version.");
     return EXIT.stopped;
   }
-  if (!plainDeploy(root, stamp, site.beta ? "beta" : undefined)) {
+  // Said out loud: --keep-vars takes the newest upload's value, not the live one.
+  if (!plainDeploy(root, stamp, site.beta ? "beta" : undefined, maintenance === null ? {} : { [MAINTENANCE_VAR]: maintenance })) {
     print(STUCK);
     return EXIT.stuck;
   }
+  if (maintenance !== null) return await testBehindMaintenance(site, root, cloudflare);
   const results = await checkAfterDeploy({
     target, smoke, waitMs: DIRECT_WAIT_MS,
     now: () => Date.now(), sleep: (ms) => new Promise((done) => { setTimeout(done, ms); }),

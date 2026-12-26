@@ -30,6 +30,7 @@ import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import { smoke } from "../../scripts/release/smoke.ts";
 import { pageAssets } from "../../scripts/release/smoke/checks-assets.ts";
+import { mostDifferent } from "../../scripts/release/smoke/variety.ts";
 import type { CheckResult, SmokeTarget } from "../../scripts/release/types.ts";
 
 const PUBLIC = fileURLToPath(new URL("../../public", import.meta.url).href);
@@ -59,10 +60,11 @@ const page = (path = "/", stamp = "6.0@01234567", shell = SLIM): Answer => ({
 const post = (id: number, more = {}) => ({
   id, body: SECRET_TEXT, board: "general", createdAt: "2026-12-01T00:00:00.000Z", author: { id: 1, username: "Ann_1" }, replyCount: 0, parent: null, ...more,
 });
-const FEED = { posts: [post(9), post(7, { replyCount: 1 }), post(5)], nextBefore: null };
+const FEED = { posts: [post(9), post(7, { replyCount: 1 }), post(5, { locked: true })], nextBefore: null };
 const REPLIES = [post(8, { parent: { id: 7 } })];
 
 const healthy: Overrides = {
+  ...Object.fromEntries([5, 9].flatMap((id) => [[`/api/posts/${id}`, json({ ...post(id), replies: [] })], [`/posts/${id}`, page(`/posts/${id}`)]])),
   "/": page(), "/posts/7": page("/posts/7"), "/c/general": page("/c/general"), "/signin": page("/signin"),
   "/api/version": json({ version: "6.0", commit: "01234567" }),
   "/api/version/schema": json({ migrations: ["0000_older.sql", ...MIGRATIONS] }),
@@ -123,7 +125,7 @@ async function failures(overrides: Overrides, more: Partial<SmokeTarget> = {}) {
 }
 
 test("a healthy forum passes, in few requests, each with the override header", async () => {
-  for (const [depth, most] of [["full", 40], ["light", 8]] as const) {
+  for (const [depth, most] of [["full", 46], ["light", 8]] as const) {
     const { seen, origin } = await forum({ "/": page("/", "6.0@01234567", SHELL) });
     const results = await smoke(target(origin, { depth }));
     assert.deepEqual(results.filter((result) => !result.ok), [], depth);
@@ -142,6 +144,27 @@ test("the feed is asked with a cursor no cache has seen, a new one every run", a
   const cursors = seen.map((request) => request.url ?? "").filter((url) => url.startsWith("/api/posts?"));
   assert.equal(cursors.length, 2);
   assert.equal(new Set(cursors).size, 2);
+});
+
+test("one broken kind of thread is enough, and the kinds are looked for", async () => {
+  // Thread 5 is the only locked one; thread 7 is the one every check opens.
+  assert.deepEqual(await failures({ "/api/posts/5": boom }), ["other threads"]);
+  const mixedUp = json({ ...post(5), replies: [{ ...post(6), parent: { id: 7 } }] });
+  assert.deepEqual(await failures({ "/api/posts/5": mixedUp }), ["other threads"], "a reply from another thread");
+  assert.deepEqual(await failures({ "/posts/5": { status: 500, type: "text/html", body: "oops" } }), ["other threads"]);
+  const long = (id: number, more = {}) => post(id, { body: "x", ...more });
+  const many = [...Array.from({ length: 50 }, (_, at) => long(100 + at)), long(3, { poll: { closed: true } }), long(2, { body: "![a](b)" }), long(1, { createdAt: "2019-01-01T00:00:00Z" })];
+  const chosen = mostDifferent(many, 4).map(({ id }) => id);
+  assert.deepEqual([...chosen].sort(), [1, 2, 3], "the three odd ones, and no more of the same");
+  assert.deepEqual(mostDifferent([], 4), []);
+});
+
+test("a page or version from another build says so; a missing or odd stamp doesn't", async () => {
+  const other = async (overrides: Overrides) =>
+    (await smoke(target((await forum(overrides)).origin, { depth: "light" }))).filter(({ otherBuild }) => otherBuild).map(({ name }) => name);
+  const stamped = (commit: string): Overrides => ({ "/": page("/", `6.0@${commit}`), "/api/version": json({ version: "6.0", commit }) });
+  assert.deepEqual(await other(stamped("db230a1")), ["version", "home page"]);
+  for (const commit of ["", "0123456789-dirty", "main"]) assert.deepEqual(await other(stamped(commit)), [], commit);
 });
 
 test("the build stamp has to be this commit", async () => {
@@ -185,6 +208,40 @@ test("a forum with no threads, or none with replies, is a failure and never a pa
   const empty = await failures({ "/api/posts": json({ posts: [], nextBefore: null }) });
   for (const name of ["feed", "thread view", "thread page", "profile", "search", "rss"]) assert.ok(empty.includes(name), name);
   assert.ok((await failures({ "/api/posts": json({ posts: [post(9)], nextBefore: null }), "/api/posts/9": json({ ...post(9), replies: [] }) }, { depth: "light" })).includes("thread view"));
+});
+
+const NO_THREADS = { "/api/posts": json({ posts: [], nextBefore: null }), "/feed.xml": { type: "application/rss+xml", body: '<?xml version="1.0"?><rss version="2.0"><channel></channel></rss>\n' } };
+const NO_OWNER = { "/api/setup/status": json({ required: true, passwordSecurityConfigured: true }) };
+const sitemap = (...paths: readonly string[]): Answer => ({
+  type: "application/xml; charset=utf-8", body: `<?xml version="1.0"?>\n<urlset>${paths.map((path) => `<url><loc>https://x.example${path}</loc></url>`).join("")}</urlset>\n`,
+});
+
+test("beta may be empty: with no owner yet, or an owner and no thread", async () => {
+  for (const overrides of [{ ...NO_THREADS, ...NO_OWNER }, { ...NO_THREADS, "/sitemap.xml": sitemap("/", "/c/general") }]) {
+    for (const depth of ["full", "light"] as const) {
+      const { origin } = await forum(overrides);
+      const results = await smoke(target(origin, { depth, mayBeEmpty: true }));
+      assert.deepEqual(failed(results), [], depth);
+      assert.ok(results.find(({ name }) => name === "thread view")?.skipped, "says that it looked at no thread");
+      assert.ok(!results.find(({ name }) => name === "home page")?.skipped);
+      assert.ok((await failures(overrides, { depth })).includes("feed"), "never on the live site");
+    }
+  }
+});
+
+test("a feed that lost its threads isn't an empty beta", async () => {
+  const beta = { mayBeEmpty: true, depth: "light" } as const;
+  assert.ok((await failures({ ...NO_THREADS, "/sitemap.xml": sitemap("/", "/posts/7") }, beta)).includes("feed"), "the sitemap has threads");
+  assert.ok((await failures({ ...NO_THREADS, "/sitemap.xml": boom }, beta)).includes("feed"), "nobody can say");
+  assert.deepEqual(await failures(NO_OWNER, { mayBeEmpty: true }), ["secrets"], "threads without an owner");
+  assert.ok((await failures({ ...NO_THREADS, ...NO_OWNER, "/": maintenance }, beta)).includes("maintenance"));
+});
+
+test("a young beta may have threads and no reply, unless the count is wrong", async () => {
+  const lonely = { "/api/posts": json({ posts: [post(9)], nextBefore: null }), "/api/posts/9/replies": json({ replies: [], nextBefore: null }) };
+  assert.deepEqual(await failures(lonely, { mayBeEmpty: true }), []);
+  const miscounted = { ...lonely, "/api/posts/9": json({ ...post(9), replies: [post(10, { parent: { id: 9 } })] }) };
+  assert.ok((await failures(miscounted, { mayBeEmpty: true })).includes("thread view"));
 });
 
 test("bots being out of allowance for the day is not a broken build, a 503 of another kind is", async () => {

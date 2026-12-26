@@ -264,13 +264,13 @@ export class LocalCloud implements Platform {
 
   // An owner, threads and replies, written by the live version's own routes.
   // Not counted as traffic. The CAPTCHA is off while this runs.
-  async seed({ threads = 2, repliesPerThread = 3 }: { threads?: number; repliesPerThread?: number } = {}): Promise<SeededWorld> {
+  async seed({ threads = 2, repliesPerThread = 3, kinds = false }: { threads?: number; repliesPerThread?: number; kinds?: boolean } = {}): Promise<SeededWorld> {
     const live = this.#current().shares.find((share) => share.percentage > 0);
     if (!live) throw new Error("nothing is live");
     const setupSecret = this.#known(live.versionId).secrets.SETUP_SECRET;
     if (!setupSecret) throw new Error("seeding needs the SETUP_SECRET secret");
     const work = (): Promise<SeededWorld> => seedForum(this.#running(), {
-      versionId: live.versionId, host: `localhost:${this.#port}`, setupSecret, password: randomSecret(), threads, repliesPerThread,
+      versionId: live.versionId, host: `localhost:${this.#port}`, setupSecret, password: randomSecret(), threads, repliesPerThread, kinds,
     });
     return this.#options.captcha ? this.#running().withRules({ captcha: false }, work) : work();
   }

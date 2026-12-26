@@ -161,7 +161,19 @@ export interface SeedInput {
   readonly password: string;
   readonly threads: number;
   readonly repliesPerThread: number;
+  // One thread of each kind in KINDS on top.
+  readonly kinds?: boolean;
 }
+
+// What real threads look like, for faults that only one kind of thread has.
+const KINDS: ReadonlyArray<{ readonly board: string; readonly body: string; readonly replies: number }> = [
+  { board: "suggestions", body: "a suggestion with a [link](https://example.com/page) and `some code`", replies: 0 },
+  { board: "general", body: "# a heading\n\n- one\n- two\n\n> a quote\n\n||a spoiler|| :smile:", replies: 1 },
+  { board: "general", body: "| a | table |\n| - | - |\n| 1 | 2 |\n\n```js\nlet x = 1;\n```", replies: 0 },
+  { board: "general", body: "Привет, 你好, مرحبا \u{1F44B}\u{1F3FD}", replies: 2 },
+  { board: "general", body: `a long one. ${"word ".repeat(700)}`, replies: 0 },
+  { board: "updates", body: "news from the owner for @wempo_owner", replies: 0 },
+];
 
 // First-time setup and posting through the forum's own routes, so the rows
 // are what this version really writes.
@@ -173,11 +185,12 @@ export async function seedForum(backend: Backend, input: SeedInput): Promise<See
   await member.ask("POST", "/api/me/facts", { country: "CA", age: { birthYear: 1990, birthMonth: 1 } });
   const threads: number[] = [];
   const replies: number[] = [];
-  for (let thread = 1; thread <= input.threads; thread += 1) {
-    const id = idOf(await member.ask("POST", "/api/posts", { body: `rehearsal thread ${thread}`, board: "general" }));
+  const plain = Array.from({ length: input.threads }, (_, at) => ({ board: "general", body: `rehearsal thread ${at + 1}`, replies: input.repliesPerThread }));
+  for (const [at, thread] of [...plain, ...(input.kinds ? KINDS : [])].entries()) {
+    const id = idOf(await member.ask("POST", "/api/posts", { body: thread.body, board: thread.board }));
     threads.push(id);
-    for (let reply = 1; reply <= input.repliesPerThread; reply += 1) {
-      replies.push(idOf(await member.ask("POST", `/api/posts/${id}/replies`, { body: `reply ${reply} in thread ${thread}` })));
+    for (let reply = 1; reply <= thread.replies; reply += 1) {
+      replies.push(idOf(await member.ask("POST", `/api/posts/${id}/replies`, { body: `reply ${reply} in thread ${at + 1}` })));
     }
   }
   return { owner, threads, replies };

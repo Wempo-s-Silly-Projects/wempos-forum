@@ -35,19 +35,19 @@ import { ASSET_CHECKS } from "./smoke/checks-assets.ts";
 import { DEPLOYMENT_CHECKS, VERSION_CHECK } from "./smoke/checks-deployment.ts";
 import { READ_CHECKS } from "./smoke/checks-reads.ts";
 import type { Check, Context } from "./smoke/context.ts";
-import { createClient, describe, SmokeFailure, type Client } from "./smoke/http.ts";
+import { createClient, describe, failure, NotChecked, SmokeFailure, type Client } from "./smoke/http.ts";
 
 const TOTAL_MS = 150_000;
 const MAX_SALT = 1_000_000_000;
 
 async function timed(name: string, work: () => Promise<string>): Promise<CheckResult> {
   const started = performance.now();
-  const result = (ok: boolean, detail: string) => ({ name, ok, ms: Math.round(performance.now() - started), detail });
+  const ms = () => Math.round(performance.now() - started);
   try {
-    return result(true, await work());
+    return { name, ok: true, detail: await work(), ms: ms() };
   } catch (error) {
-    // Only our own messages are known to be safe to print.
-    return result(false, error instanceof SmokeFailure ? error.message : `could not be checked (${error instanceof Error ? error.name : "error"})`);
+    if (error instanceof NotChecked) return { name, ok: true, skipped: true, detail: error.message, ms: ms() };
+    return { name, ok: false, ...failure(error), ms: ms() };
   }
 }
 
@@ -65,10 +65,10 @@ async function wayIn(client: Client, depth: SmokeTarget["depth"]): Promise<strin
 
 // Any maintenance answer anywhere in the run counts, and both a page and an
 // API call must have been looked at.
-function maintenance({ client, homeHtml, threads }: Context): string {
+function maintenance({ client, homeHtml, threads, empty }: Context): string {
   const seen = client.maintenance();
   if (seen.length) throw new SmokeFailure(`maintenance is on: ${[...new Set(seen)].slice(0, 3).join(", ")}`);
-  if (homeHtml === undefined || !threads.length) throw new SmokeFailure("can't tell: the home page or the feed didn't load");
+  if (homeHtml === undefined || (!threads.length && !empty)) throw new SmokeFailure("can't tell: the home page or the feed didn't load");
   return "no maintenance page or answer in this run";
 }
 

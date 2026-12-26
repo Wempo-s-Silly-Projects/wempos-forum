@@ -20,7 +20,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { betaGate, liveIsBroken, parseRequest, parseSteps, requireIntent, summary } from "../../scripts/release/deploy.ts";
+import { betaGate, liveIsBroken, parseRequest, parseSteps, requireIntent, summary, trainOptions } from "../../scripts/release/deploy.ts";
 import { acknowledged, directReason, isOurs, plainArguments, readIdentity, SITES } from "../../scripts/release/route.ts";
 import { VERSION_CHECK } from "../../scripts/release/smoke/checks-deployment.ts";
 import type { CheckResult, TrainReport } from "../../scripts/release/types.ts";
@@ -85,11 +85,18 @@ test("our own config rides the train, whichever single part of it is left", asyn
   }
 });
 
+test("only beta may be empty or miss a migration", () => {
+  const settings = (site: keyof typeof SITES) => { const { mayBeEmpty = false, warnOnly = [] } = trainOptions(SITES[site], ROOT); return { mayBeEmpty, warnOnly }; };
+  assert.deepEqual(settings("beta"), { mayBeEmpty: true, warnOnly: ["migrations"] });
+  assert.deepEqual(settings("production"), { mayBeEmpty: false, warnOnly: [] });
+});
+
 test("someone else's forum and the preview environment get a plain, stamped deploy", async () => {
   assert.equal(isOurs({ name: "my-forum", origin: "https://forum.example.org", databases: ["their-database"] }), false);
   assert.equal(isOurs({ name: "my-forum", origin: undefined, databases: [] }), false);
   assert.equal(isOurs(await readIdentity(ROOT, "preview")), false);
-  assert.deepEqual(plainArguments("abc1234", undefined), ["deploy", "--keep-vars", "--var", "COMMIT_SHA:abc1234"]);
+  assert.deepEqual(plainArguments("abc1234", undefined), ["deploy", "--keep-vars", "--durable-objects-code-update-mode", "immediate", "--var", "COMMIT_SHA:abc1234"]);
+  assert.deepEqual(plainArguments("abc1234", undefined, { MAINTENANCE_MODE: "on" }).slice(-2), ["--var", "MAINTENANCE_MODE:on"]);
   assert.deepEqual(plainArguments("abc1234", "preview").slice(-2), ["--env", "preview"]);
 });
 
