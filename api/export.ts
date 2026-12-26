@@ -59,6 +59,7 @@ import { readPronouns } from "./pronouns.ts";
 import { EXPORT_SECTION_CAPS } from "../constants.ts";
 import { readSignupConsentRecord } from "./core/signup-consent.ts";
 import { recoveryEmailForExport } from "./recovery-email.ts";
+import { EXPORT_STATEMENTS_SQL, shapeStatement } from "./statements.ts";
 
 
 const EXPORT_FORMAT = "wempos-forum-export";
@@ -180,6 +181,8 @@ const SECTION_READERS: Readonly<Record<string, SectionReader>> = {
   boardWatches: readBoardWatches,
   menuLinks: readMenuLinks,
   pushDevices: readPushDevicesForExport,
+  // 0251: what was decided about them and why; never which admin decided.
+  moderationStatements: readModerationStatements,
   // Kid accounts (0132): the account's own limits and the consent record's
   // dates. The parent's email stays sealed and out of the file.
   kidAccount: (db, id, cap) => readBefore0132(db,
@@ -242,6 +245,16 @@ async function readBoardWatches(db: ForumDb, id: unknown, cap: number): Promise<
     return await rowsCapped(db, "SELECT board, level, updated_at FROM board_watches WHERE user_id = ? ORDER BY board", [id], cap);
   } catch (error) {
     if (/no such table: board_watches/.test(String((error as Error)?.message ?? error))) return { rows: [], truncated: false };
+    throw error;
+  }
+}
+
+// Statements of reasons (0251). The columns leave out decided_by.
+async function readModerationStatements(db: ForumDb, id: unknown, cap: number): Promise<SectionResult> {
+  try {
+    return await rowsCapped(db, EXPORT_STATEMENTS_SQL, [id], cap);
+  } catch (error) {
+    if (/no such table: moderation_statements/.test(String((error as Error)?.message ?? error))) return { rows: [], truncated: false };
     throw error;
   }
 }
@@ -330,6 +343,7 @@ const SECTION_SHAPERS: Readonly<Record<string, (row: Row) => unknown>> = {
   }),
   aboutMe: (row) => ({ field: row.label, value: row.value, updatedAt: isoOrNull(row.updated_at) }),
   boardWatches: (row) => ({ board: row.board, level: row.level, updatedAt: isoOrNull(row.updated_at) }),
+  moderationStatements: (row) => shapeStatement(row),
   menuLinks: (row) => ({ label: row.label, href: row.href, createdAt: isoOrNull(row.created_at) }),
   pushDevices: (row) => ({ label: row.label, addedAt: isoOrNull(row.created_at), lastDeliveredAt: isoOrNull(row.last_success_at) }),
   policies: (row) => ({ postId: Number(row.post_id), version: Number(row.version), acceptedAt: isoOrNull(row.accepted_at) }),

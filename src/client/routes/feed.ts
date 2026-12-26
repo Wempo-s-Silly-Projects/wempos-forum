@@ -149,6 +149,7 @@ interface FeedContext {
   readonly session: FeedSession;
   readonly setupRequired?: unknown;
   readonly setupConfigured?: unknown;
+  readonly selfHosted?: unknown;
 }
 interface FeedRoute extends AppRoute {
   readonly view?: string;
@@ -427,7 +428,8 @@ async function renderSettingsRoute(context: FeedContext, version: number) {
   renderAccountSettings({ user: context.session.user }, (fun?.createFunExtrasPanel ?? null) as FunPanel | null, profileSettings);
 }
 
-function renderHome(session: FeedSession, setupRequired: boolean, setupConfigured: boolean, data: HomeData, route: FeedRoute) {
+function renderHome(context: FeedContext, data: HomeData, route: FeedRoute) {
+  const { session } = context;
   const main = mainContent();
   if (route.name === "home") {
     // Welcome banner (Discourse-parity D11): guests and new members only;
@@ -437,7 +439,11 @@ function renderHome(session: FeedSession, setupRequired: boolean, setupConfigure
     void loadWelcomeBanner({ doc: document, slot: welcomeSlot });
   }
   renderIntroduction();
-  renderHomeAccess(session, setupRequired, setupConfigured);
+  renderHomeAccess(session, {
+    setupRequired: Boolean(context.setupRequired),
+    setupConfigured: Boolean(context.setupConfigured),
+    selfHosted: Boolean(context.selfHosted),
+  });
   renderHomeContent(session, data, route);
   // v5.56: where the collapsed settings used to sit, one link into the hub.
   if (session.user) main.append(createSettingsLinkPanel(document));
@@ -535,7 +541,7 @@ async function renderHomeRoute(givenRoute: FeedRoute, context: FeedContext, vers
     ? { search: await api(searchApiPath(route)) }
     : { feed: await api("/api/posts" + (feedViewQuery(route.view) ? "?" + feedViewQuery(route.view) : "")) }) as unknown as HomeData;
   if (version !== state.renderVersion) return;
-  renderHome(context.session, Boolean(context.setupRequired), Boolean(context.setupConfigured), data, route);
+  renderHome(context, data, route);
 }
 
 // Suggestions board route (v2.4.1): the existing feed UI, pointed at

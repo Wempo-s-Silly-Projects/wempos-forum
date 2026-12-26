@@ -140,6 +140,7 @@ interface SetupStatus {
   readonly required?: unknown;
   readonly secretConfigured?: unknown;
   readonly passwordSecurityConfigured?: unknown;
+  readonly selfHosted?: unknown;
 }
 interface SessionUser {
   readonly id?: number | string;
@@ -159,6 +160,7 @@ interface RouteContext {
   readonly session: Session;
   readonly setupRequired: unknown;
   readonly setupConfigured: unknown;
+  readonly selfHosted: unknown;
 }
 // The render function each ROUTE_OWNERS module exports (route-modules.ts).
 interface RouteViews extends RouteModule {
@@ -171,6 +173,7 @@ interface RouteViews extends RouteModule {
   renderRulesRoute(...args: unknown[]): unknown;
   renderLegalRoute(...args: unknown[]): unknown;
   renderTakeItDownRoute(...args: unknown[]): unknown;
+  renderIllegalReportRoute(...args: unknown[]): unknown;
   renderKidRoute(...args: unknown[]): unknown;
   renderAboutRoute(...args: unknown[]): unknown;
   renderUsersRoute(...args: unknown[]): unknown;
@@ -268,6 +271,7 @@ async function prepareRouteContext(version: unknown): Promise<RouteContext | nul
     session,
     setupRequired: setup.required,
     setupConfigured: setup.secretConfigured && setup.passwordSecurityConfigured,
+    selfHosted: setup.selfHosted === true,
   };
 }
 
@@ -458,7 +462,7 @@ async function renderRoute(route: AppRoute): Promise<void> {
   // the render function its ROUTE_OWNERS entry names is called.
   const {
     renderSetupRoute, renderSignInRoute, renderHomeRoute, renderSettingsRoute, renderMineRoute, renderLeaderboardRoute,
-    renderRulesRoute, renderLegalRoute, renderTakeItDownRoute, renderKidRoute, renderAboutRoute, renderUsersRoute, renderFilterRoute, renderTopRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderTagsRoute, renderTagRoute, renderCategoryRoute, renderPostRoute,
+    renderRulesRoute, renderLegalRoute, renderTakeItDownRoute, renderIllegalReportRoute, renderKidRoute, renderAboutRoute, renderUsersRoute, renderFilterRoute, renderTopRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderTagsRoute, renderTagRoute, renderCategoryRoute, renderPostRoute,
     renderProfileRoute, renderAdminRoute, renderNotificationsRoute, renderBookmarksRoute,
     renderFullSearchRoute,
   } = (view ?? {}) as RouteViews;
@@ -475,6 +479,7 @@ async function renderRoute(route: AppRoute): Promise<void> {
     privacy: () => renderLegalRoute("privacy", version),
     copyright: () => renderLegalRoute("copyright", version),
     "take-it-down": () => renderTakeItDownRoute(version),
+    "report-illegal": () => renderIllegalReportRoute(version),
     "kids-consent": () => renderKidRoute("kids-consent", version),
     "kids-setup": () => renderKidRoute("kids-setup", version),
     "kids-parent": () => renderKidRoute("kids-parent", version),

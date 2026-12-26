@@ -86,6 +86,8 @@ yarn-error.log
 
 # The browser check writes its own wrangler config per run (tests/e2e/server.ts)
 .wrangler-e2e-*.toml
+# The config of branch previews (scripts/preview-beta.ts)
+.wrangler-preview.json
 
 # The browser check's screenshots of failed steps (scripts/e2e.ts)
 .e2e-out/

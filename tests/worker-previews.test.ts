@@ -20,7 +20,7 @@
 
 // Worker Previews (trial, 2026-12-17): each git branch gets its own Preview
 // URL under the BETA Worker, built with `pnpm run preview:beta`
-// (= `wrangler preview --env beta`). These pins keep Previews away from prod:
+// (`wrangler preview --env beta`, through scripts/preview-beta.ts). These pins keep Previews away from prod:
 // - prod's top level has no `previews` block, so a run that forgets
 //   `--env beta` stops in CI instead of uploading under wempos-forum;
 // - every Preview binding points at beta's own resources, never prod's;
@@ -28,8 +28,11 @@
 // Docs: https://developers.cloudflare.com/workers/previews/compare-workflows/#wrangler-environments
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { unstable_readConfig } from "wrangler";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { experimental_readRawConfig, unstable_readConfig } from "wrangler";
+import { previewConfig } from "../scripts/preview-beta.ts";
 
 const configPath = new URL("../wrangler.toml", import.meta.url).pathname;
 const prod = unstable_readConfig({ config: configPath });
@@ -88,11 +91,29 @@ test("Preview rate limits use their own namespaces", () => {
   for (const r of pv().ratelimits ?? []) assert.ok(!used.has(r.namespace_id), r.name);
 });
 
-test("Anubis's Durable Object binding is declared for Previews", () => {
-  assert.deepEqual(pv().durable_objects?.bindings.map((b) => b.name), ["ANUBIS"]);
+// Every migration a Preview applies takes namespaces from the account's 100.
+test("Previews go up without Durable Objects, and beta keeps its own", () => {
+  assert.ok(beta.migrations.length > 0 && beta.durable_objects.bindings.length > 0);
+  assert.equal(pv().durable_objects?.bindings.length ?? 0, 0);
+  assert.equal(pv().vars?.CAPTCHA, "off");
+  const folder = mkdtempSync(join(tmpdir(), "preview-config-"));
+  try {
+    const { rawConfig } = experimental_readRawConfig({ config: configPath });
+    const file = join(folder, "wrangler.json");
+    writeFileSync(file, JSON.stringify(previewConfig({ ...rawConfig })));
+    const sent = unstable_readConfig({ config: file, env: "beta" });
+    assert.equal(sent.name, "wempos-forum-beta");
+    assert.deepEqual([sent.migrations, sent.durable_objects.bindings], [[], []]);
+    assert.deepEqual(JSON.parse(JSON.stringify(sent.previews)), JSON.parse(JSON.stringify(previews)));
+    assert.equal(unstable_readConfig({ config: file }).previews, undefined);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 });
 
-test("the preview script always targets beta", () => {
-  assert.match(pkg.scripts["preview:beta"], /wrangler preview --env beta\b/);
-  assert.match(pkg.scripts["preview:beta"], /COMMIT_SHA:\$\(git rev-parse --short HEAD\)/);
+test("the preview script always targets beta and stamps the commit", () => {
+  assert.equal(pkg.scripts["preview:beta"], "node scripts/preview-beta.ts");
+  const script = readFileSync(new URL("../scripts/preview-beta.ts", import.meta.url), "utf8");
+  assert.match(script, /"wrangler", "preview", "--env", "beta"/);
+  assert.match(script, /COMMIT_SHA:\$\{commit\}/);
 });
