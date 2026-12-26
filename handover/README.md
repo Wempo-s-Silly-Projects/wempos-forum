@@ -40,7 +40,7 @@ Sundays at 09:00 it takes a sealed backup and drills it. Results:
 
 ## Rehearsal
 
-A fresh agent that had never seen this repository was given only this kit,
-a sealed backup, a rehearsal envelope and a key, and timed from a bare
-folder to a working forum with the data back. Results are on the try page
-and in the PR.
+Not done yet. The plan: a fresh agent that has never seen this repository
+gets only this kit, a sealed backup, a rehearsal envelope and a key, and is
+timed from a bare folder to a working forum with the data back. Write the
+result and the time here when it has happened.

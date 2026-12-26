@@ -38,8 +38,9 @@ password**, 2FA seals and admin tickets stop working, and IP-hash history
 stops matching. Every member would have to reset their password (by recovery
 email, if they set one) after a new pepper is set. That's why it's sealed
 first. If Wempo is still around but lost his copy: as long as the live Worker
-runs, the value still exists inside it; ask for the "seal from the Worker"
-option on the try page.
+runs, the value still exists inside it, so **don't overwrite or delete that
+secret**. Getting it out safely needs a small code change (the Worker seals
+it to the trustee's public key) that isn't built yet.
 
 ## Another secret is lost
 Make a new value and set it with `wrangler secret put NAME` on every Worker

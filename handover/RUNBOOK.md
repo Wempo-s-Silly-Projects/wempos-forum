@@ -1,8 +1,8 @@
 # Runbook: from a clean computer to a working forum
 
 For whoever is looking after Wempo's Forum while Wempo is away. Follow it top
-to bottom. Every command is copy-paste. Times are from the rehearsal on
-2026-12-26 (see README.md).
+to bottom. Every command is copy-paste. Times are estimates until the
+first full rehearsal (see README.md).
 
 You need:
 
