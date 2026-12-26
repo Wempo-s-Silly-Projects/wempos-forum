@@ -1,0 +1,224 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// The forum the write prover works on: one member of every kind in one
+// database, built once. `trying()` runs one request inside a savepoint, says
+// which rows it changed, and puts everything back.
+import { pathToFileURL } from "node:url";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { TestD1, testEnv } from "../helpers/d1.js";
+import { readChanges } from "./changes.js";
+
+// Another build to judge instead of this one (say, a checkout of beta).
+export const BUILD = resolve(process.env.WRITE_PROVER_BUILD ?? new URL("../..", import.meta.url).pathname);
+const load = async (stem) => {
+  try {
+    return await import(pathToFileURL(join(BUILD, stem + ".js")).href);
+  } catch (error) {
+    if (error.code !== "ERR_MODULE_NOT_FOUND") throw error;
+    return import(pathToFileURL(join(BUILD, stem + ".ts")).href);
+  }
+};
+const [{ default: worker }, { hashPassword }, { sha256Hex }, { MODULES }, { requestIpHash }] = await Promise.all(
+  ["worker", "api/core/passwords", "api/core/crypto", "api/core/modules", "api/core/auth"].map(load));
+// Beta seals a parent's address in another file, under another name.
+const sealEmail = await load("api/kids/sealed-email").then((module) => module.sealEmail, () => load("api/core/parent-email-box").then((module) => module.sealParentEmail));
+
+export const DAY = 86400;
+export const PASSWORD = "correct horse battery";
+const PEPPER = "made-up pepper ".repeat(4);
+export const TOTP_SECRET = "JBSWY3DPEHPK3PXP";
+export const SECRETS = Object.freeze({ relay: "relay ".repeat(8).trim(), automod: "automod-".repeat(5), chat: "chat-".repeat(8), setup: createHash("sha256").update("setup").digest("hex"), recovery: createHash("sha256").update("recovery").digest("hex") });
+export const ORIGIN = "https://forum.test";
+
+// Every kind of member. "other" is whose things the "theirs" cells reach for;
+// "blocked" and "other" have a block between them.
+export const PEOPLE = Object.freeze({
+  owner: { id: 1, role: "admin", totp: true },
+  admin: { id: 2, role: "moderator", totp: true },
+  "admin-no-2fa": { id: 3, role: "moderator" },
+  member: { id: 4 },
+  other: { id: 5 },
+  blocked: { id: 6 },
+  banned: { id: 7 },
+  silenced: { id: 8 },
+  warned: { id: 9 },
+  kid: { id: 10, kid: "live" },
+  "paused-kid": { id: 11, kid: "suspended" },
+  bystander: { id: 12 },
+  colleague: { id: 13, role: "moderator", totp: true },
+});
+/** Who asks, in the rulebook's words. The rest of PEOPLE only have things done to them. */
+export const VIEWERS = Object.freeze(["guest", "member", "blocked", "banned", "silenced", "warned", "kid", "paused-kid", "admin", "admin-no-2fa", "owner"]);
+export const nameOf = (who) => who.replaceAll("-", "_");
+
+// Modules that would answer for the rule under test: holding every newcomer or
+// every post is their own cell, not everybody's.
+const OFF = new Set(["must-approve-users", "approve-post-count", "newuser-limits", "captcha"]);
+
+// A later statement in the same transaction must not end the savepoint the
+// whole try lives in, so a batch is a savepoint of its own.
+class NestedD1 extends TestD1 {
+  async batch(statements) {
+    this.database.exec("SAVEPOINT batch");
+    try {
+      const results = statements.map((statement) => statement.runSync());
+      this.database.exec("RELEASE batch");
+      return results;
+    } catch (error) {
+      this.database.exec("ROLLBACK TO batch; RELEASE batch");
+      throw error;
+    }
+  }
+}
+
+// Every try is half a minute after the one before, so no short-lived memory
+// inside the Worker can carry an answer over.
+const realNow = Date.now;
+let clock = realNow();
+Date.now = () => clock;
+const STEP_MS = 30_000;
+export const now = () => Math.floor(clock / 1000);
+
+export function inserter(database) {
+  return (table, row) => {
+    const names = Object.keys(row);
+    const info = database.prepare(`INSERT OR REPLACE INTO ${table} (${names.join(", ")}) VALUES (${names.map(() => "?").join(", ")})`).run(...Object.values(row));
+    return Number(info.lastInsertRowid);
+  };
+}
+
+const forumDb = new NestedD1();
+forumDb.migrate();
+const { database } = forumDb;
+export const add = inserter(database);
+export const run = (sql, ...values) => database.prepare(sql).run(...values);
+export const get = (sql, ...values) => database.prepare(sql).get(...values);
+export { sha256Hex };
+
+/** The parent's address as it is stored on `row` ("kid-request:CODE" or "user:ID"). */
+export const sealedEmail = (row) => sealEmail({ PASSWORD_PEPPER: PEPPER }, row, "parent@example.test");
+
+/** How the forum stores the network of one address. */
+export const networkHash = (ip) => requestIpHash(new Request(ORIGIN, { headers: { "CF-Connecting-IP": ip } }), { PASSWORD_PEPPER: PEPPER });
+
+/** What a program that acts for `who` on /mcp sends as its key. */
+export const agentToken = (who) => `agent-of-${nameOf(who)}-xxxxxxxx`;
+const agentTokens = {};
+
+const token = (who) => ("session" + nameOf(who)).padEnd(44, "x").slice(0, 44);
+const csrf = (who) => ("csrf" + nameOf(who)).padEnd(32, "x");
+
+/** The stored name of a browser session. */
+export const sessionHash = (who) => sha256Hex(token(who));
+
+async function settle() {
+  const at = now() - 90 * DAY;
+  const { hash, salt, version = 1 } = await hashPassword(PASSWORD, PEPPER);
+  for (const [who, { id, role = "member", totp, kid }] of Object.entries(PEOPLE)) {
+    add("users", {
+      id, username: nameOf(who), username_key: nameOf(who), password_salt: salt, password_hash: hash, password_version: version, created_at: at, role,
+      totp_enabled: totp ? 1 : 0, totp_secret: totp ? TOTP_SECRET : null, account_version: 2, accounts_v2_at: at,
+    });
+    add("member_facts", { user_id: id, country: kid ? "US" : "CA", region: kid ? "FL" : "", age_bracket: kid ? "9-12" : "18+", updated_at: at });
+    agentTokens[await sha256Hex(agentToken(who))] = id;
+    if (kid) add("kid_accounts", { user_id: id, parent_email: await sealedEmail(`user:${id}`), status: kid, dms_allowed: 1, created_at: at, updated_at: at });
+    add("sessions", { token_hash: await sha256Hex(token(who)), user_id: id, csrf_token: csrf(who), created_at: at, expires_at: now() + 365 * DAY });
+  }
+  add("sessions", { token_hash: await sha256Hex(token("guest")), user_id: null, csrf_token: csrf("guest"), created_at: at, expires_at: now() + 365 * DAY });
+  add("bans", { id: 1, user_id: PEOPLE.banned.id, reason: "x", created_by: 1, created_at: at });
+  add("user_silences", { id: 1, user_id: PEOPLE.silenced.id, reason: "loud", created_by: 1, created_at: at, expires_at: now() + 365 * DAY });
+  add("mod_cases", { id: 1, public_id: "ABCDEF0001", user_id: PEOPLE.warned.id, created_by: 1, source: "staff", outcome: "warning", points: 1, status: "active", created_at: at });
+  add("blocks", { blocker_id: PEOPLE.other.id, blocked_id: PEOPLE.blocked.id, created_at: at });
+  for (const { id } of MODULES) add("instance_modules", { id, enabled: OFF.has(id) ? 0 : 1, updated_at: at });
+  for (const key of ["kid_accounts_enabled", "allow_users_to_hide_profile"]) add("site_settings", { key: "setting." + key, value: "true", updated_at: at });
+  add("site_settings", { key: "setting.kid_consent_inbox", value: "kids@example.test", updated_at: at });
+}
+await settle();
+
+// Word search keeps its own database.
+const searchDb = new NestedD1();
+await searchDb.exec(readFileSync(new URL("../../migrations-search/0001_search_index.sql", import.meta.url), "utf8"));
+
+// Counting and remembering, which any request may do whoever asks.
+const NOISE = new Set(["known_ips", "crawler_budget", "page_view_counts", "referrer_counts", "guest_cache_gen", "web_vitals_daily", "client_errors"]);
+// The first use of a 2FA secret stored the old way seals it in its row.
+const isSealing = ({ table, before, after }) => table === "users" && Boolean(before?.includes(TOTP_SECRET)) && after?.filter((value) => value !== undefined).length === 1;
+
+const EXPERIMENTS = [{ id: "running", labelKey: "a", descriptionKey: "b", ready: true }];
+
+/** The bindings and secrets of one try. `heard` fills with every limiter asked and every letter or call sent. */
+function envFor(heard, limitersRefuse) {
+  const limiter = (name) => ({ limit: async () => { heard.limits.push(name.replace("_RATE_LIMITER", "").toLowerCase().replaceAll("_", "-")); return { success: !limitersRefuse }; } });
+  const env = testEnv({
+    FORUM_DB: forumDb, SEARCH_DB: searchDb, PASSWORD_PEPPER: PEPPER, RELAY_TOKEN: SECRETS.relay, AUTOMOD_ENABLED: "true", AUTOMOD_KEY: SECRETS.automod, CHAT_LINK_TOKEN: SECRETS.chat,
+    LEGACY_FORUM_CHAT: "on", CHAT_ORIGIN: "https://chat.example.test", ACCOUNTS_ORIGIN: "https://accounts.example.test", RESEND_API_KEY: "made up", MAIL_FROM: "forum@example.test",
+    SETUP_SECRET: SECRETS.setup, OWNER_RECOVERY_KEY: SECRETS.recovery, AGENT_TOKENS: JSON.stringify(agentTokens), EXPERIMENTS: "on", __experimentRegistry: EXPERIMENTS,
+    CHAT: { fetch: async (request) => { heard.sent.push(request.url); return Response.json({ ok: true }); } },
+  });
+  for (const name of Object.keys(env).filter((key) => key.endsWith("_RATE_LIMITER"))) env[name] = limiter(name);
+  return env;
+}
+
+/** What the browser of `who` sends along. */
+export function browserHeaders(who, { withCsrf = true } = {}) {
+  return {
+    Origin: ORIGIN, "Sec-Fetch-Site": "same-origin", Cookie: `__Host-wempo_session=${token(who)}`,
+    ...(withCsrf ? { "X-CSRF-Token": csrf(who) } : {}),
+  };
+}
+
+async function send({ method, path, body, headers }, env) {
+  const isRaw = body instanceof FormData || ArrayBuffer.isView(body);
+  const background = [];
+  const reply = await worker.fetch(new Request(ORIGIN + path, {
+    method,
+    headers: { ...(isRaw || body === undefined ? {} : { "Content-Type": "application/json" }), ...headers },
+    body: isRaw || body === undefined ? body : JSON.stringify(body),
+  }), env, { waitUntil: (task) => background.push(task) });
+  const text = await reply.text();
+  await Promise.allSettled(background);
+  return { status: reply.status, text: text.slice(0, 300) };
+}
+
+/**
+ * One try. `prepare(ask)` writes what the request needs, or asks for it with
+ * `ask(request)`, and returns the request ({ method, path, body, headers }). Gives { status, text, changes, limits, sent }.
+ */
+export async function trying(prepare, { limitersRefuse = false } = {}) {
+  clock += STEP_MS;
+  const heard = { limits: [], sent: [] };
+  const webFetch = globalThis.fetch;
+  globalThis.fetch = async (input) => { heard.sent.push(String(input?.url ?? input)); return Response.json({ id: "1" }); };
+  database.exec("SAVEPOINT trying");
+  try {
+    const request = await prepare((earlier) => send(earlier, envFor({ limits: [], sent: [] }, false)));
+    const session = database.createSession();
+    const reply = await send(request, envFor(heard, limitersRefuse));
+    const changes = readChanges(session.changeset()).filter((change) => !NOISE.has(change.table) && !isSealing(change));
+    session.close();
+    return { ...reply, ...heard, changes };
+  } finally {
+    globalThis.fetch = webFetch;
+    database.exec("ROLLBACK TO trying; RELEASE trying");
+  }
+}

@@ -27,7 +27,7 @@
 // Admins keep the community's links; a member's own links are theirs alone,
 // staff can't see or remove them. A link is a label and a path on the forum or
 // an https address. The "custom-sidebar-sections" module 404s the path.
-import { readSession } from "./core/auth.js";
+import { actAsStaff, readSession } from "./core/auth.js";
 import { db, nowSeconds, rows, wroteRow } from "./core/db.js";
 import { HttpError, json, rateLimit, readJson } from "./core/http.js";
 import { isStaffViewer } from "./core/roles.js";
@@ -87,6 +87,7 @@ async function add(request, env) {
   if (!Object.hasOwn(CAPS, scope ?? "")) throw new HttpError(400, "pick where the link goes: community links or my links.");
   const isCommunity = scope === "community";
   if (isCommunity && !isStaffViewer(user)) throw new HttpError(403, "only admins can change the community links.");
+  if (isCommunity) actAsStaff(request, user);
   const label = cleanLabel(sent.label);
   const href = cleanHref(sent.href);
   if (!label) throw new HttpError(400, `a link needs a name, up to ${LABEL_MAX} characters.`);
@@ -103,6 +104,9 @@ async function add(request, env) {
 async function remove(request, env, rawId) {
   const user = await startMemberWrite(request, env, "sidebar-links:");
   const id = Number(rawId);
+  if (isStaffViewer(user) && await db(env).prepare("SELECT 1 FROM sidebar_links WHERE id = ? AND user_id IS NULL").bind(Number.isSafeInteger(id) ? id : 0).first()) {
+    actAsStaff(request, user);
+  }
   const removed = Number.isSafeInteger(id) && id > 0 && wroteRow(await db(env).prepare(
     "DELETE FROM sidebar_links WHERE id = ? AND (user_id = ? OR (user_id IS NULL AND ? = 1))",
   ).bind(id, user.id, isStaffViewer(user) ? 1 : 0).run());
