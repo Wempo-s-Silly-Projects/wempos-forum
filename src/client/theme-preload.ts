@@ -86,16 +86,21 @@ if (storedTextSize === "default") delete document.documentElement.dataset.textSi
       // No canvas: treat Comic Sans as missing.
     }
     if (!hasComicSans) {
-      try {
-        const preload = document.createElement("link");
-        preload.rel = "preload";
-        preload.href = "/fonts/forum/comic-neue-bold.woff2";
-        preload.as = "font";
-        preload.type = "font/woff2";
-        preload.crossOrigin = "anonymous";
-        document.head?.append(preload);
-      } catch {
-        // No preload: the font still loads from forum-font.css, a little later.
+      // Page speed 2026-12-26: the bold face (headings, names) too, so the
+      // server-painted first screen shows in its own font and the app's
+      // repaint doesn't grow the headings (that moved LCP to ~6 s).
+      for (const href of ["/fonts/forum/comic-neue-bold.woff2", "/fonts/forum/comic-relief-bold-latin.woff2"]) {
+        try {
+          const preload = document.createElement("link");
+          preload.rel = "preload";
+          preload.href = href;
+          preload.as = "font";
+          preload.type = "font/woff2";
+          preload.crossOrigin = "anonymous";
+          document.head?.append(preload);
+        } catch {
+          // No preload: the font still loads from forum-font.css, a little later.
+        }
       }
     }
   }

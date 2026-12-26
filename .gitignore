@@ -9,6 +9,8 @@ node_modules/
 .env
 .env.*
 !.env.example
+# VAPID key files from `pnpm vapid:keys` (secrets: Worker secrets only)
+.vapid/
 # pnpm 12 reads .npmrc for registry tokens only; settings go in pnpm-workspace.yaml.
 .npmrc
 coverage/
@@ -37,6 +39,9 @@ coverage/
 !/public/js/vendor/core-js.js
 !/public/js/vendor/plyr.svg
 !/public/js/vendor/prism.js
+
+# The app archives scripts/app-pack.ts makes on every deploy and dev run.
+/public/js/app-pack-*.bin
 
 # Stock Anubis compiled to WebAssembly by scripts/build-anubis.ts.
 /anubis/build/

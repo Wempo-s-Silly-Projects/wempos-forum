@@ -74,6 +74,7 @@ import { createAiBadge, isBotUsername } from "../bots.js";
 import { renderUserSummary } from "../user-summary.js";
 import { renderRewind } from "../rewind.js";
 import { renderProfileFields } from "../user-fields.js";
+import { purgeAuthor } from "../offline-store.js";
 
                                           
 
@@ -329,6 +330,21 @@ function renderProfile(profile         , session                )       {
   void renderProfileWall(profile, threadsSettled);
 }
 
+const NEAR_SCREEN = "300px";
+
+// Runs once, when any of the elements is on or near the screen. A browser
+// without IntersectionObserver runs it straight away.
+function whenNear(elements                   , run            )       {
+  const Observer = globalThis.IntersectionObserver;
+  if (typeof Observer !== "function") return run();
+  const observer = new Observer((entries) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return;
+    observer.disconnect();
+    run();
+  }, { rootMargin: NEAR_SCREEN });
+  for (const element of elements) observer.observe(element);
+}
+
 // 2026-12-16: the owner's profile config (bio + socials, colours, header,
 // status, picture), drawn into the settings page's Account group. Saving
 // re-renders the current route, so you stay where you are.
@@ -337,9 +353,12 @@ function appendProfileSettings(container             , profile         )       {
   // profile instead of trusting the asymmetric PATCH echo.
   renderProfileEditor(container, profile);
   // Batch I: contrast notes + the Coloris picker on the colour fields. Lazy:
-  // only the member's own editor pulls in colord and the picker.
-  import("../profile-colours.js").then(({ enhanceProfileColours }) => enhanceProfileColours(container), () => {
-    // The plain hex fields remain the designed fallback.
+  // only the member's own editor pulls in colord and the picker, and only
+  // when a colour field comes near the screen (it is a long way down).
+  whenNear(container.querySelectorAll("#profile-banner-color, .accent-color-input"), () => {
+    import("../profile-colours.js").then(({ enhanceProfileColours }) => enhanceProfileColours(container), () => {
+      // The plain hex fields remain the designed fallback.
+    });
   });
   const headerStyleSelect = container.querySelector                   ("#profile2-header-style");
   if (headerStyleSelect) {
@@ -595,6 +614,8 @@ function openBlockDialog(button             )       {
     "block",
     async () => {
       await api(`/api/users/${userId}/block`, { method: "POST" });
+      // Their posts leave this device's saved threads right away.
+      await purgeAuthor(userId);
       confirmDialog?.close();
       await state.renderRoute?.(state.activeRoute);
       setMessage(t("profile.blocked", { name: username }));

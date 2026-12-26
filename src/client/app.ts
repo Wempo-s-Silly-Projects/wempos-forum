@@ -21,6 +21,7 @@
 import { loadCommunityEmoji, onCommunityEmojiChange, upgradeCommunityShortcodes } from "./community-emoji.ts";
 import { isServerOnlyPath, otherHostUrl } from "./admin-host.ts";
 import { api, fieldOf, setCsrfToken } from "./api.ts";
+import { holdFirstScreen } from "./first-screen.ts";
 import { i18nReady, t } from "./i18n.ts";
 import { createVersionProbe, reloadIfStaleBuild } from "./build-guard.ts";
 import { prepareRouteModule } from "./route-preparation.ts";
@@ -112,6 +113,8 @@ import { paintBetaBanner } from "./beta-banner.ts";
 import { attachRecentSearches } from "./recent-searches.ts";
 import { wireSkipLink } from "./skip-link.ts";
 import { registerServiceWorker } from "./sw-register.ts";
+import { keepPushFresh, pushMember } from "./push-settings.ts";
+import { renderOfflineFallback, startOfflineSync, syncOfflineSession } from "./offline-app.ts";
 import { followLive, liveConnected, onLive } from "./live.ts";
 import { captureMoreFocus, restoreMoreFocus } from "./thread-actions.ts";
 // Batch J: route progress bar, after-render polish, global shortcuts,
@@ -132,7 +135,7 @@ import { startSharedPoll } from "./shared-poll.ts";
 // One /api/version answer per minute, shared by the route guard, the
 // version tag and the stale-build timer (each ask is a Worker request).
 interface VersionInfo { readonly version?: unknown; readonly commit?: unknown }
-const versionProbe = createVersionProbe({ api }) as () => Promise<VersionInfo | null | undefined>;
+const versionProbe = createVersionProbe({ api, held: document.documentElement.dataset.heldBuild }) as () => Promise<VersionInfo | null | undefined>;
 
 interface SetupStatus {
   readonly required?: unknown;
@@ -210,13 +213,15 @@ function readSetupStatus(): Promise<SetupStatus> {
   });
 }
 
+const servedBuild = (): string => document.querySelector<HTMLMetaElement>('meta[name="app-build"]')?.content || "";
+
 async function prepareRouteContext(version: unknown): Promise<RouteContext | null> {
   const [sessionReply, setup, staleBuild] = await Promise.all([
     api("/api/session"),
     readSetupStatus(),
     reloadIfStaleBuild({
       api: versionProbe,
-      servedBuild: document.querySelector<HTMLMetaElement>('meta[name="app-build"]')?.content || "",
+      servedBuild: servedBuild(),
       reload: () => location.reload(),
     }),
   ]);
@@ -234,6 +239,13 @@ async function prepareRouteContext(version: unknown): Promise<RouteContext | nul
     if (version !== state.renderVersion) return null;
   }
   state.currentUser = session.user;
+  // Offline copies + reply outbox belong to this member (wiped on a change).
+  syncOfflineSession(session.user);
+  if (pushFreshFor !== session.csrfToken) {
+    pushFreshFor = session.csrfToken;
+    const { user, csrfToken } = session;
+    (user ? pushMember(user.id, csrfToken) : Promise.resolve(null)).then((who) => keepPushFresh(who)).catch(() => {});
+  }
   // Auto-translate off switch: a member's account choice wins on this device.
   syncAutoTranslateFromSession(session.user);
   markSessionKnown();
@@ -418,7 +430,9 @@ async function renderRoute(route: AppRoute): Promise<void> {
   // v5.84: a profile theme can only be applied once routes/profile.js has
   // loaded; before that there is nothing to clear.
   (loadedRouteModule("profile") as ProfileThemeModule | null)?.clearProfileTheme();
-  main.replaceChildren();
+  // First screen: the server's painted posts stay until this render's own
+  // content goes in (first-screen.ts), instead of a blank main meanwhile.
+  if (!holdFirstScreen(main)) main.replaceChildren();
   setMessage();
 
   // A deploy can happen while this tab is open. Check its build stamp
@@ -474,7 +488,7 @@ async function renderRoute(route: AppRoute): Promise<void> {
     filter: () => renderFilterRoute(route, context, version),
     top: () => renderTopRoute(route, context, version),
     "published-page": () => renderPublishedPageRoute(route, version),
-    "mcp-setup": () => renderMcpSetupRoute(),
+    "mcp-setup": () => renderMcpSetupRoute(version),
     tags: () => renderTagsRoute(context, version),
     tag: () => renderTagRoute(route, context, version),
     category: () => renderCategoryRoute(route, context, version),
@@ -740,6 +754,8 @@ async function boot() {
     fillVersionTag().catch(() => {});
     // Batch K: static-asset cache + offline page, versioned by the build stamp.
     registerServiceWorker().catch(() => {});
+    // Saved threads re-check + waiting replies go out whenever we're online.
+    startOfflineSync();
     startTabSync();
     // The §4b door-swap: the forum has no
     // password sign-in UI anymore, so a signed-out open carrying
@@ -759,11 +775,21 @@ async function boot() {
     // background, and upgrade already-painted posts when the set changes.
     onCommunityEmojiChange(() => { upgradeCommunityShortcodes(document); });
     void loadCommunityEmoji();
+    let pageStart = true;
     state.router = startRouter((route) => {
       // Batch J: the progress bar runs for the whole route (fetch + paint);
-      // a newer route's start simply carries the same bar on.
-      void routeProgress.start();
-      renderRoute(route).finally(() => routeProgress.done()).catch((error) => {
+      // a newer route's start simply carries the same bar on. Not for the page
+      // start: the browser shows its own progress there, and the bar's library
+      // would only share the line with the content.
+      const bar = pageStart ? null : routeProgress;
+      pageStart = false;
+      void bar?.start();
+      renderRoute(route).finally(() => bar?.done()).catch(async (error) => {
+        // No signal: a saved thread (or the saved list) instead of an error.
+        if (await renderOfflineFallback(route, error).catch(() => false)) return;
+        // A deploy landed under this tab and sw.js refused the new build's
+        // module: start over on the new build. Asked fresh, not from the probe.
+        if (await reloadIfStaleBuild({ api, servedBuild: servedBuild(), reload: () => location.reload() })) return;
         reportClientError("route-render", error, route.name);
         setMessage(error.message, true);
         const main = mainContent();
@@ -855,6 +881,8 @@ async function fillVersionTag() {
 // The banner shows once per page load; the reload button is a plain
 // location.reload() and the copy rides textContent — the CSP stays pure.
 let staleBuildBannerShown = false;
+// The service worker's words are handed over once per page load.
+let pushFreshFor: unknown = null;
 function showStaleBuildBanner() {
   if (staleBuildBannerShown || document.querySelector(".stale-build-banner")) return;
   staleBuildBannerShown = true;

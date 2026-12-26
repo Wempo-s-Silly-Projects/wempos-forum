@@ -189,7 +189,7 @@ test("profile route wires member since and recent threads", () => {
 test("wall: post bodies render through the block renderer (formatting + click-to-reveal spoilers)", () => {
   const wall = read("public/js/wall.js");
   assert.match(wall, /import \{ renderBodyBlocks \} from "\.\/render\.js";/);
-  assert.match(wall, /renderBodyBlocks\(\{ body: text \}, document, body\)/);
+  assert.match(wall, /renderBodyBlocks\(\{ body: text, author \}, document, body\)/);
   assert.doesNotMatch(wall, /element\("p", "wall-post-body", post\.body\)/);
 });
 

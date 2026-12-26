@@ -56,6 +56,7 @@ import { assertEditWindow, tryQuietEdit } from "./core/edit-rules.ts";
 import { canEditWiki, WIKI_EDIT_GUARD_SQL } from "./wiki-posts.ts";
 import { canViewPost } from "./core/visibility.ts";
 import { syncSearchPosts } from "./search-index.ts";
+import { schedulePostPush } from "./push.ts";
 import { scheduleWemposClaude } from "./wemposclaude.ts";
 import { scheduleAutoModReviewAfterEdit, scheduleWemposClaudeAutoModReview } from "./automod.ts";
 import { scheduleClefSort } from "./ai/clef-sorter.ts";
@@ -433,6 +434,8 @@ export async function handlePostCreateRoute(request: Request, env: Env, url: URL
     } catch {
       // Ignore: a follow ping is a convenience, not a post precondition.
     }
+    // Phone notifications for the mentions above: detached, visibility re-checked.
+    void schedulePostPush(env, request, { postId, actorId: Number(session.user.id), actorUsername: session.user.username });
     // Search module: detached, best-effort; never fails the post.
     void syncSearchPosts(env, request, [postId]);
     // wemposclaude module: a tag answers detached, after the write.

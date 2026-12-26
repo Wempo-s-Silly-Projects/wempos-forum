@@ -12,6 +12,10 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Added
 
+- Beta can be locked behind one shared code now. Nobody sees a page, a post, a
+  picture or a feed there until they type it, and changing the code locks
+  everybody out again. The owner sets it at `/site-lock`
+  ([docs/site-lock.md](docs/site-lock.md)). The live site can't be locked.
 - Releases go through a release train now. A new version gets tested before
   anybody sees it, and the old one comes back by itself if the site breaks.
   `GET /api/version/schema` says which migrations the database has. How it

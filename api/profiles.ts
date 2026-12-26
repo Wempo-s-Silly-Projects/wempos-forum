@@ -24,7 +24,7 @@
 // reports.mjs in Task 4. Everything else — profile read/update, password,
 // account deletion — stays here this plan.
 import { forumDb, type ForumDb } from "./core/forum-db.ts";
-import { PROFILE_HEADER_STYLES } from "../constants.ts";
+import { NEW_MEMBER_WINDOW_SECONDS, PROFILE_HEADER_STYLES } from "../constants.ts";
 import { deletedPostMarkerStatement } from "./core/archive.ts";
 import { blockPairExists } from "./core/blocks.ts";
 import { isAgeHeld } from "./core/member-facts.ts";
@@ -146,6 +146,7 @@ async function handleUserProfileRoute(request: Request, env: Env, url: URL, path
       postsCount: Number(counts && counts.posts_count || 0),
       repliesCount: Number(counts && counts.replies_count || 0),
       earlyV2: Number(counts && counts.early_v2) === 1,
+      isNew: Number(counts?.joined_at ?? 0) > nowSeconds() - NEW_MEMBER_WINDOW_SECONDS,
       joinedAt: counts && counts.joined_at ? new Date(Number(counts.joined_at) * 1000).toISOString() : null,
       // Profile themes (v2.5): the whitelisted accent KEY for the client's
       // per-key CSS class ("" normalizes rows missing the projection).

@@ -89,6 +89,9 @@ export interface SmokeTarget {
   // Beta only: a forum with nothing in it yet is fine. Production has members,
   // so there an empty forum means the wrong database or a broken build.
   readonly mayBeEmpty?: boolean;
+  // Beta only: the owner may have put the whole site behind a code
+  // (api/site-lock.js). On the live site a lock is a failure.
+  readonly mayBeLocked?: boolean;
 }
 
 export interface CheckResult {
@@ -99,7 +102,7 @@ export interface CheckResult {
   readonly detail: string;
   // The answer came from another build than the one being tested.
   readonly otherBuild?: boolean;
-  // Nothing was there to look at, and that was allowed (see mayBeEmpty).
+  // Nothing was there to look at, and that was allowed (see mayBeEmpty, mayBeLocked).
   readonly skipped?: boolean;
 }
 
