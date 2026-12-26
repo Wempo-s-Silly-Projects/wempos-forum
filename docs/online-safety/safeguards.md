@@ -184,6 +184,7 @@ Every server module, what member content it carries and the paths named in it.
 | [api/import/batch.ts](../../api/import/batch.ts) | Groups an import's writes. No text of its own. | none | none |
 | [api/import/budget.ts](../../api/import/budget.ts) | Counts an import's writes. No text. | none | none |
 | [api/import/bundle.ts](../../api/import/bundle.ts) | The record shapes an import uses. No text of its own. | none | none |
+| [api/import/claim.ts](../../api/import/claim.ts) | One-use links that let an old member pick a password for their imported account. | signup, staff | `/api/admin/import/claim-link`<br>`/api/admin/import/members`<br>`/api/auth/claim` |
 | [api/import/discord/client.ts](../../api/import/discord/client.ts) | Fetches messages and members from the owner's Discord server. | posts | none |
 | [api/import/discord/convert.ts](../../api/import/discord/convert.ts) | Turns Discord messages into posts. | posts | none |
 | [api/import/discord/import.ts](../../api/import/discord/import.ts) | Pages Discord messages into the import. | posts | none |
@@ -196,15 +197,22 @@ Every server module, what member content it carries and the paths named in it.
 | [api/import/forums/discourse.ts](../../api/import/forums/discourse.ts) | Reads members and posts from a Discourse backup. | posts | none |
 | [api/import/forums/flarum-markup.ts](../../api/import/forums/flarum-markup.ts) | Turns Flarum text into the forum's. | posts | none |
 | [api/import/forums/flarum.ts](../../api/import/forums/flarum.ts) | Reads members and posts from a Flarum backup. | posts | none |
+| [api/import/forums/hidden-text.ts](../../api/import/forums/hidden-text.ts) | Leaves out parts of old posts that visitors never saw. | posts | none |
+| [api/import/forums/html-text.ts](../../api/import/forums/html-text.ts) | Turns HTML inside old posts into plain text. | posts | none |
 | [api/import/forums/markup.ts](../../api/import/forums/markup.ts) | Writes parsed old forum text as the forum's own. | posts | none |
 | [api/import/forums/mybb.ts](../../api/import/forums/mybb.ts) | Reads members and posts from a MyBB backup. | posts | none |
 | [api/import/forums/pg-copy.ts](../../api/import/forums/pg-copy.ts) | Reads a PostgreSQL backup file, row by row. | none | none |
 | [api/import/forums/phpbb.ts](../../api/import/forums/phpbb.ts) | Reads members and posts from a phpBB backup. | posts | none |
+| [api/import/forums/privacy.ts](../../api/import/forums/privacy.ts) | Works out which old boards a visitor could read, so private posts stay behind. | posts | none |
 | [api/import/forums/sql-dump.ts](../../api/import/forums/sql-dump.ts) | Reads a MySQL backup file, row by row. | none | none |
 | [api/import/forums/tar.ts](../../api/import/forums/tar.ts) | Reads a tar file. | none | none |
+| [api/import/forums/upload-format.ts](../../api/import/forums/upload-format.ts) | The shape of the pieces an old forum's backup is sent in. | posts, images | none |
+| [api/import/forums/upload-run.ts](../../api/import/forums/upload-run.ts) | Reads a backup in the owner's browser and sends its members, posts and pictures. | posts, images | `/api/admin/import/upload/done`<br>`/api/admin/import/upload/start` |
 | [api/import/forums/xenforo.ts](../../api/import/forums/xenforo.ts) | Reads members and posts from a XenForo backup. | posts | none |
 | [api/import/jobs-drain.ts](../../api/import/jobs-drain.ts) | Writes imported members, posts and images in order. | posts, images | none |
 | [api/import/jobs-estimate.ts](../../api/import/jobs-estimate.ts) | Works out how long an import takes. No text. | staff | none |
+| [api/import/jobs-nodebb.ts](../../api/import/jobs-nodebb.ts) | Runs a NodeBB import step by step. | posts | none |
+| [api/import/jobs-staged.ts](../../api/import/jobs-staged.ts) | Runs an uploaded backup's import step by step. | posts, images | none |
 | [api/import/jobs-store.ts](../../api/import/jobs-store.ts) | The import job and its sealed bot token. | staff | none |
 | [api/import/jobs.ts](../../api/import/jobs.ts) | Runs an import step by step. | posts, images | none |
 | [api/import/links.ts](../../api/import/links.ts) | Fixes links inside imported posts. | posts | none |
@@ -215,9 +223,11 @@ Every server module, what member content it carries and the paths named in it.
 | [api/import/nodebb/import.ts](../../api/import/nodebb/import.ts) | Pages NodeBB topics into the import. | posts | none |
 | [api/import/nodebb/scan.ts](../../api/import/nodebb/scan.ts) | Counts what a NodeBB forum holds before an import. | staff | `/api/categories`<br>`/api/config` |
 | [api/import/nodebb/types.ts](../../api/import/nodebb/types.ts) | Shapes of NodeBB's data. No text. | none | none |
-| [api/import/redirects.ts](../../api/import/redirects.ts) | Sends old forum links to the imported posts. | posts | `/showthread.php` |
+| [api/import/redirects.ts](../../api/import/redirects.ts) | Sends old forum links to the imported posts. | posts | `/posts/\d{1,15}/`<br>`/printthread.php`<br>`/showthread.php` |
 | [api/import/report.ts](../../api/import/report.ts) | What an import brought and what it couldn't. | staff | none |
-| [api/import/routes.ts](../../api/import/routes.ts) | The owner's import controls and the upload of a backup's records. | staff | `/api/admin/import/`<br>`/api/admin/import/(go\|pause\|resume\|cancel)`<br>`/api/admin/import/discord/check`<br>`/api/admin/import/discord/start`<br>`/api/admin/import/missing.csv`<br>`/api/admin/import/status` |
+| [api/import/routes.ts](../../api/import/routes.ts) | The owner's import controls and the upload of a backup's records. | staff | `/api/admin/import/`<br>`/api/admin/import/(go\|pause\|resume\|cancel)`<br>`/api/admin/import/discord/check`<br>`/api/admin/import/discord/start`<br>`/api/admin/import/missing.csv`<br>`/api/admin/import/nodebb/start`<br>`/api/admin/import/status`<br>`/api/admin/import/upload/`<br>`/api/config` |
+| [api/import/upload-key.ts](../../api/import/upload-key.ts) | The owner's one-time key for sending a backup by command. No posts. | staff | none |
+| [api/import/upload-routes.ts](../../api/import/upload-routes.ts) | The owner's upload of an old forum's posts and pictures. | staff, posts, images | `/api/admin/import/upload/attach`<br>`/api/admin/import/upload/chunk`<br>`/api/admin/import/upload/done`<br>`/api/admin/import/upload/go`<br>`/api/admin/import/upload/start` |
 | [api/import/writer-posts.ts](../../api/import/writer-posts.ts) | Writes imported posts and their images. | posts, images | none |
 | [api/import/writer.ts](../../api/import/writer.ts) | Writes imported members, boards and posts. | posts, profiles | none |
 | [api/invite-codes.ts](../../api/invite-codes.ts) | Invite codes the owner makes. | signup, staff | `/api/admin/invite-codes`<br>`/api/admin/invite-codes/:x` |

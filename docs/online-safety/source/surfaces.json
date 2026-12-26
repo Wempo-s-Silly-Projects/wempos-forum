@@ -361,6 +361,13 @@
     "surfaces": [],
     "content": "The record shapes an import uses. No text of its own."
   },
+  "api/import/claim.ts": {
+    "surfaces": [
+      "signup",
+      "staff"
+    ],
+    "content": "One-use links that let an old member pick a password for their imported account."
+  },
   "api/import/discord/client.ts": {
     "surfaces": [
       "posts"
@@ -431,6 +438,18 @@
     ],
     "content": "Reads members and posts from a Flarum backup."
   },
+  "api/import/forums/hidden-text.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Leaves out parts of old posts that visitors never saw."
+  },
+  "api/import/forums/html-text.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Turns HTML inside old posts into plain text."
+  },
   "api/import/forums/markup.ts": {
     "surfaces": [
       "posts"
@@ -453,6 +472,12 @@
     ],
     "content": "Reads members and posts from a phpBB backup."
   },
+  "api/import/forums/privacy.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Works out which old boards a visitor could read, so private posts stay behind."
+  },
   "api/import/forums/sql-dump.ts": {
     "surfaces": [],
     "content": "Reads a MySQL backup file, row by row."
@@ -460,6 +485,20 @@
   "api/import/forums/tar.ts": {
     "surfaces": [],
     "content": "Reads a tar file."
+  },
+  "api/import/forums/upload-format.ts": {
+    "surfaces": [
+      "posts",
+      "images"
+    ],
+    "content": "The shape of the pieces an old forum's backup is sent in."
+  },
+  "api/import/forums/upload-run.ts": {
+    "surfaces": [
+      "posts",
+      "images"
+    ],
+    "content": "Reads a backup in the owner's browser and sends its members, posts and pictures."
   },
   "api/import/forums/xenforo.ts": {
     "surfaces": [
@@ -479,6 +518,19 @@
       "staff"
     ],
     "content": "Works out how long an import takes. No text."
+  },
+  "api/import/jobs-nodebb.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Runs a NodeBB import step by step."
+  },
+  "api/import/jobs-staged.ts": {
+    "surfaces": [
+      "posts",
+      "images"
+    ],
+    "content": "Runs an uploaded backup's import step by step."
   },
   "api/import/jobs-store.ts": {
     "surfaces": [
@@ -556,6 +608,20 @@
       "staff"
     ],
     "content": "The owner's import controls and the upload of a backup's records."
+  },
+  "api/import/upload-key.ts": {
+    "surfaces": [
+      "staff"
+    ],
+    "content": "The owner's one-time key for sending a backup by command. No posts."
+  },
+  "api/import/upload-routes.ts": {
+    "surfaces": [
+      "staff",
+      "posts",
+      "images"
+    ],
+    "content": "The owner's upload of an old forum's posts and pictures."
   },
   "api/import/writer-posts.ts": {
     "surfaces": [
