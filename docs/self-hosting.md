@@ -17,6 +17,8 @@ a changed copy for other people, you must
 
 - an x86_64 or arm64 Linux machine with glibc (Debian, Ubuntu, Fedora,
   openSUSE and Arch work; Alpine doesn't, it has no glibc) and root (`sudo`).
+  already root (a fresh server or container often has no `sudo` at all)?
+  leave `sudo` off every command on this page.
 - about 2 GB of RAM (recommended) and 3 GB of free disk.
 - an internet connection while installing and updating.
 - a domain is optional. without one you can still try everything.
@@ -62,6 +64,22 @@ sudo forumctl setup-key
 ```
 
 don't share that key. the setup page only works while the forum has no owner.
+
+no browser on hand, or setting up from a script? make the owner from the
+command line instead. it asks for the password (or reads one line from
+stdin) and runs the same checks as the setup page:
+
+```sh
+sudo forumctl make-owner yourname
+```
+
+the CAPTCHA turns away headless and automated browsers on purpose, so use a
+normal browser for the setup page, or `make-owner`.
+
+before anyone posts for the first time, the owner included, the forum asks a
+**quick check** at the top of the page: country, and birth month and year.
+fill it in once and posting works.
+
 after that, name your forum under **account** menu, **moderation desk**,
 **branding**.
 
@@ -93,6 +111,7 @@ way.
 | `sudo forumctl rollback [--with-data]` | go back to the release before the last update |
 | `sudo forumctl counts` | how many tables, rows, users and posts |
 | `sudo forumctl setup-key` | the key for the `/setup` page |
+| `sudo forumctl make-owner NAME` | make the owner account without a browser |
 | `sudo forumctl version` | what the running forum reports |
 | `sudo forumctl help` | the list |
 

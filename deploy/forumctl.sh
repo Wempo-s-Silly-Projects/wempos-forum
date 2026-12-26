@@ -22,6 +22,8 @@
 # forumctl: run a self-hosted Wempo's Forum. Installed by deploy/install.sh
 # as /usr/local/bin/forumctl. `sudo forumctl help` lists the commands.
 set -Eeuo pipefail
+# Backups, logs and the database stay private to the forum's own user.
+umask 027
 
 HOME_DIR="/opt/wempos-forum"
 DATA_DIR="/var/lib/wempos-forum"
@@ -120,7 +122,7 @@ backup() {
     out="$(realpath -m "$out")"
     mkdir -p "$(dirname "$out")"
     local tmp="$DATA_DIR/backups/.export-$$.tar.gz"
-    ctl backup "$tmp" && mv "$tmp" "$out" && chown root:root "$out" && chmod 600 "$out" && echo "copied to $out"
+    ctl backup "$tmp" | sed "s|$tmp|$out|" && [ -s "$tmp" ] && mv "$tmp" "$out" && chown root:root "$out" && chmod 600 "$out"
   else
     ctl backup
   fi
@@ -231,6 +233,41 @@ import_d1() {
   say "imported and running"
 }
 
+# Makes the owner account without a browser, through the same /api/setup the
+# setup page uses (so every check still applies). The password comes from
+# stdin, or a prompt; it never goes on a command line.
+make_owner() {
+  local name="${1:?usage: forumctl make-owner USERNAME   (the password is read from stdin or asked for)}"
+  local pass pass2
+  if [ -t 0 ]; then
+    read -rsp "password for $name: " pass; echo
+    read -rsp "again: " pass2; echo
+    [ "$pass" = "$pass2" ] || die "the two passwords don't match"
+  else
+    IFS= read -r pass || true
+  fi
+  [ -n "$pass" ] || die "no password given"
+  local domain host
+  domain="$(sed -n 's/^DOMAIN=//p' "$DATA_DIR/install.conf" 2>/dev/null | head -1)"
+  host="${domain:-127.0.0.1}"
+  local tmp; tmp="$(mktemp -d)"; chmod 700 "$tmp"
+  # shellcheck disable=SC2064 # expand now: tmp is local, and die exits
+  trap "rm -rf '$tmp'" EXIT
+  local web=(curl -sS -k --resolve "$host:443:127.0.0.1" -b "$tmp/jar" -c "$tmp/jar" -H "Origin: https://$host")
+  local token
+  token="$("${web[@]}" "https://$host/api/session" | "$NODE" -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).csrfToken||""))}catch{}})')"
+  [ -n "$token" ] || die "the forum didn't answer; is it running? try: sudo forumctl status"
+  FO_USER="$name" FO_PASS="$pass" FO_KEY="$(ctl setup-key)" "$NODE" -e \
+    'process.stdout.write(JSON.stringify({username:process.env.FO_USER,password:process.env.FO_PASS,setupKey:process.env.FO_KEY}))' > "$tmp/body"
+  local code
+  code="$("${web[@]}" -o "$tmp/reply" -w '%{http_code}' -H "Content-Type: application/json" -H "X-CSRF-Token: $token" --data-binary "@$tmp/body" "https://$host/api/setup")"
+  if [ "$code" = 201 ]; then
+    say "owner $name made. sign in at https://$host/ (the first post asks for country and birth month once)"
+  else
+    die "the forum said no ($code): $("$NODE" -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).error))}catch{process.stdout.write(s.slice(0,200))}})' < "$tmp/reply")"
+  fi
+}
+
 case "${1:-help}" in
   start) start; wait_healthy && say "running" ;;
   stop) stop ;;
@@ -246,6 +283,7 @@ case "${1:-help}" in
   rollback) rollback "${2:-}" ;;
   counts) ctl counts ;;
   setup-key) ctl setup-key ;;
+  make-owner) make_owner "${2:-}" ;;
   version) curl -fsS "http://127.0.0.1:$(port)/api/version"; echo ;;
   help|-h|--help)
     cat <<'EOF'
@@ -265,6 +303,8 @@ forumctl: run your Wempo's Forum
   rollback [--with-data]  go back to the release before the last update
   counts              how many tables, rows, users and posts
   setup-key           the one-time key for making the owner account
+  make-owner NAME     make the owner account here, no browser needed
+                      (asks for the password, or reads it from stdin)
   version             what the running forum reports
 EOF
     ;;

@@ -34,6 +34,8 @@
 #   --no-start        set everything up but don't start the forum
 # Run it again any time: it keeps your data and secrets and only fills gaps.
 set -Eeuo pipefail
+# Programs and releases are world-readable; the data folder is locked down below.
+umask 022
 
 REPO="Wempo-s-Silly-Projects/wempos-forum"
 HOME_DIR="/opt/wempos-forum"
@@ -135,7 +137,9 @@ else
   fetch "https://codeload.github.com/$REPO/tar.gz/$REF" "$WORK/src.tar.gz" \
     || die "couldn't download $REF from GitHub. Check the name, or pass --source."
   tar -xzf "$WORK/src.tar.gz" -C "$SRC" --strip-components=1
-  COMMIT="$(curl -fsSL -H 'Accept: application/vnd.github.sha' "https://api.github.com/repos/$REPO/commits/$REF" 2>/dev/null || true)"
+  # GitHub's archive names its commit in the tar header; the API is a fallback.
+  COMMIT="$({ gzip -dc "$WORK/src.tar.gz" 2>/dev/null || true; } | head -c 1024 | grep -ao 'comment=[0-9a-f]\{40\}' | cut -d= -f2 || true)"
+  [ -n "$COMMIT" ] || COMMIT="$(curl -fsSL -H 'Accept: application/vnd.github.sha' "https://api.github.com/repos/$REPO/commits/$REF" 2>/dev/null || true)"
 fi
 [ -f "$SRC/worker.ts" ] && [ -f "$SRC/deploy/host/start.ts" ] || die "that source has no self-host files (deploy/host/start.ts); pick a newer --ref."
 [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || COMMIT=""
@@ -279,6 +283,8 @@ $SITE {
 EOF
 chown -R "$SERVICE_USER:$SERVICE_USER" "$DATA_DIR"
 chown -R "$CADDY_USER:$CADDY_USER" "$CADDY_DATA"
+# Only the forum's user reads its data (the database holds password hashes).
+find "$DATA_DIR" -mindepth 1 ! -name Caddyfile -exec chmod go-rwx {} +
 chmod 750 "$DATA_DIR" && chmod o+x "$DATA_DIR"
 chmod 600 "$DATA_DIR/secrets.env"
 chown "root:$CADDY_USER" "$DATA_DIR/Caddyfile" && chmod 640 "$DATA_DIR/Caddyfile"
@@ -315,13 +321,18 @@ CERT_NOTE=""
   No --domain, so the certificate is this machine's own: your browser warns
   once. Click through it, or trust $CADDY_DATA/caddy/pki/authorities/local/root.crt.
   For a real site, point a domain here and rerun with --domain your.domain"
+OWNER_NOTE="  Owner account:   already made"
+if [ "$START" != 1 ] || grep -q '"required":true' < <(curl -fsS "http://127.0.0.1:$PORT/api/setup/status" 2>/dev/null); then
+  OWNER_NOTE="  Make the owner:  $ADDR/setup   (it asks for a setup key; get it with:
+                   sudo forumctl setup-key )
+                   or, without a browser: sudo forumctl make-owner NAME"
+fi
 cat <<EOF
 
   Wempo's Forum is running.$([ "$HAS_SYSTEMD" = 1 ] || printf '  (No systemd here, so forumctl runs it in the background;\n  run "sudo forumctl start" after a reboot.)')
 
   Open:            $ADDR/
-  Make the owner:  $ADDR/setup   (it asks for a setup key; get it with:
-                   sudo forumctl setup-key )
+$OWNER_NOTE
   Your data:       $DATA_DIR  (backups go in $DATA_DIR/backups)
   Everything else: sudo forumctl help
 $CERT_NOTE
