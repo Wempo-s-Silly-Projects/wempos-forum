@@ -210,8 +210,9 @@ class Places {
     this.closed = new ClosedBoards(forums, (id, asParent) => forums.get(id)?.shut !== true && (asParent || guest.canRead(id)));
   }
 
+  /** showthread.php opens nothing in a category, only in a forum. */
   isClosed(id: string): boolean {
-    return this.closed.has(id);
+    return this.forums.get(id)?.type !== 'f' || this.closed.has(id);
   }
 
   name(id: string): string {
@@ -236,7 +237,7 @@ class Places {
     const parent = f ? this.forums.get(f.parentId) : undefined;
     const p: ImportPlace = {
       sourceId: id, name, kind: NEWS_NAME.test(name) ? 'announcements' : 'forum',
-      ...(parent ? { category: parent.name } : {}),
+      ...(parent && !this.closed.has(parent.id) ? { category: parent.name } : {}),
     };
     this.sent.set(id, p);
     out.place(p);
@@ -302,7 +303,7 @@ export async function* readMybb(reopen: () => AsyncIterable<string>, options: Fo
   }
   emit(orderer.finish((threadId) => {
     const t = data.threads.get(threadId);
-    return { title: t?.title ?? '', extras: t ? threadStartExtras(t) : {} };
+    return { title: t?.title ?? '', extras: t ? threadStartExtras(t, data.seoNames.get(t.id)) : {} };
   }));
   const last = out.take(true);
   if (last) yield last;

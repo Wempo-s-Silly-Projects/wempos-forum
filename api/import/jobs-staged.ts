@@ -69,6 +69,9 @@ const KINDS: ReadonlySet<string> = new Set(["post", "image", "file", "reaction",
 
 const text = (value: unknown, max = MAX_TEXT): string => (typeof value === "string" || typeof value === "number" ? String(value).slice(0, max) : "");
 const time = (value: unknown): number | undefined => (typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : undefined);
+/** A post's date. 0 is a real answer (1970); -1 means there is none. */
+const NO_DATE = -1;
+const postTime = (value: unknown): number => (value === 0 ? 0 : time(value) ?? NO_DATE);
 const obj = (value: unknown): Record<string, unknown> | null => (value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null);
 const list = (value: unknown, max = MAX_LIST): unknown[] => (Array.isArray(value) ? value.slice(0, max) : []);
 
@@ -110,7 +113,7 @@ function post(v: Record<string, unknown>): ImportPost | null {
   const reactions = list(v.reactions, 50).map(obj).filter((r): r is Record<string, unknown> => r !== null)
     .map((r) => ({ emoji: text(r.emoji, 64), count: Math.max(0, Math.floor(Number(r.count) || 0)) }));
   return {
-    sourceId, placeId: text(v.placeId, 200), authorId: text(v.authorId, 200), createdAt: time(v.createdAt) ?? 0,
+    sourceId, placeId: text(v.placeId, 200), authorId: text(v.authorId, 200), createdAt: postTime(v.createdAt),
     body: v.body, topicId,
     images: list(v.images, MAX_IMAGE_RECORDS).map(image).filter((i): i is ImportImage => i !== null),
     ...(editedAt ? { editedAt } : {}),

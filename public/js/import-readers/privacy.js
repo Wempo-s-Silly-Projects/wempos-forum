@@ -28,8 +28,8 @@
 //   Flarum  extensions/tags/src/Tag.php, ScopeDiscussionVisibilityForAbility.php
 //   XenForo isn't public source: its documented permission values
 //           (Never beats Yes, Yes beats a "private node" reset).
-// On top of that a board under a private one is private too, even where the
-// old software would have let a guest in by its direct address.
+// A board under a private one is private too in XenForo and Flarum. phpBB and
+// MyBB ask only the board itself (MyBB also its parents' password and switch).
                                                 
 import { num, str,                        } from './common.js';
 
@@ -40,15 +40,15 @@ export const PRIVATE_MESSAGES_ID = 'pm:*';
                              
                                                      
                                       
-                                                                      
-                                                                         
-                                   
+                                                                     
+                                                            
                                                        
  
 
                                     
 
-/** Boards a guest couldn't read, on their own or through a parent. */
+/** Boards a guest couldn't read, on their own or because a parent says so
+ *  (canRead with asParent). */
 export class ClosedBoards {
                    hidden = new Map                 ();
                    answers = new Map                 ();

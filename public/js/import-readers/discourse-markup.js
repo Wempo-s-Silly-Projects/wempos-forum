@@ -262,7 +262,7 @@ const BLOCK_TAGS = new Set(['p', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blo
 /**
  * Leftover HTML in a cooked/raw post -> forum markup, by scanning tags one at
  * a time (links become markdown links, line breaks and blocks become new
- * lines, bold/italic/strike become marks, comments and every other tag go).
+ * lines, bold/italic/strike become marks, every other tag goes).
  * The result is forum markup that the client renders as text, never HTML.
  */
 function html(s        )         {
@@ -273,13 +273,6 @@ function html(s        )         {
     const lt = s.indexOf('<', i);
     if (lt < 0) return out + s.slice(i);
     out += s.slice(i, lt);
-    if (s.startsWith('<!--', lt)) {
-      const close = s.indexOf('-->', lt + 4);
-      // Never closed: Discourse shows it as plain text, so keep it.
-      if (close < 0) out += '<!--';
-      i = close < 0 ? lt + 4 : close + 3;
-      continue;
-    }
     HTML_TAG.lastIndex = lt;
     const m = HTML_TAG.exec(s);
     if (!m) {
@@ -312,12 +305,50 @@ function finish(s        , ctx     )         {
     .replace(new RegExp(`${CODE_MARK}(\\d+)${CODE_MARK}`, 'g'), (_m, i        ) => ctx.code[Number(i)] ?? '');
 }
 
+// Lines that make markdown-it start a block of raw HTML (CommonMark 4.6),
+// after any quote or list marks.
+const LINE_MARKS = /^[ \t]*(?:(?:>|[-*+]|\d{1,9}[.)])[ \t]*)*/;
+const HTML_BLOCK = new RegExp(
+  '^<(?:[!?]|(?:script|pre|style|textarea)(?:[\\s>]|$)|/?(?:address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|' +
+  'fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|meta|nav|noframes|ol|optgroup|option|p|param|' +
+  'search|section|source|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)(?:[\\s>]|/>|$)|/?[a-z][^<>]*>[ \\t]*$)', 'i');
+
+/** Is the text at `at` inside a block of raw HTML? A block runs to the next
+ *  empty line, so any line above it in the same paragraph can start one. */
+function inHtmlBlock(s        , at        )          {
+  const start = Math.max(0, s.lastIndexOf('\n\n', at));
+  const end = s.indexOf('\n', at);
+  return s.slice(start, end < 0 ? s.length : end).split('\n').some((line) => HTML_BLOCK.test(line.replace(LINE_MARKS, '')));
+}
+
+/**
+ * HTML comments out, before pictures and links are collected. One that never
+ * closes hides the rest of the post when it is raw HTML (Discourse's
+ * sanitizer drops it all), and is plain words in the middle of a sentence.
+ */
+function withoutComments(s        )         {
+  let out = '';
+  let i = 0;
+  for (;;) {
+    const open = s.indexOf('<!--', i);
+    if (open < 0) return out + s.slice(i);
+    out += s.slice(i, open);
+    const close = s.indexOf('-->', open + 4);
+    if (close >= 0) {
+      i = close + 3;
+      continue;
+    }
+    return inHtmlBlock(s, open) ? out : out + s.slice(open);
+  }
+}
+
 /** Converts one Discourse post `raw`. */
 export function convertDiscourseRaw(raw        )                  {
   const ctx      = { uploads: [], remoteImages: [], polls: 0, code: [] };
   let s = raw.replace(/\r\n?/g, '\n').replaceAll(CODE_MARK, '');
   s = splitFences(s, ctx);
   s = protectInlineCode(s, ctx);
+  s = withoutComments(s);
   s = blocks(s, ctx);
   s = images(s, ctx, false);
   s = uploadLinks(s, ctx, false);

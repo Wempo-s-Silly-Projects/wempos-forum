@@ -257,3 +257,23 @@ test('MyBB: Google SEO names come along for open topics only', async () => {
   assert.deepEqual(r.posts.map((p) => p.sourceTopicAliases), [['path:Thread-New-name', 'path:Thread-Old-name']]);
   assert.ok(!JSON.stringify(r).includes('secret2.'));
 });
+
+test('MyBB: a category opens no topics, and a closed parent keeps its name', async () => {
+  const tables = mybb([{ id: '1' }, { id: '2' }, { id: '3', parent: '2' }], [[2, 1, 0, 0, 0], [3, 1, 1, 1, 0]]);
+  const forums = tables.mybb_forums;
+  assert.ok(forums);
+  forums.rows = forums.rows.map((row) => (row[0] === '1' ? row.map((v, i) => (i === 3 ? 'c' : v)) : row));
+  const r = await read(readMybb, tables);
+  assert.deepEqual(r.posts.map((p) => p.sourceId), ['3']);
+  assert.ok(r.missing.some((m) => m.sourceId === '1' && m.reason === 'private_place'));
+  assert.ok(!JSON.stringify([r.places, r.posts]).includes('Board 2'));
+});
+
+test('MyBB: Google SEO names survive a topic whose first post is gone', async () => {
+  const tables = mybb([{ id: '1' }], [], [1, 1], { mybb_google_seo: { cols: 'rowid idtype id url active', rows: [[1, 4, 1, 'A-name', 1]] } });
+  const threads = tables.mybb_threads;
+  assert.ok(threads);
+  threads.rows = [['1', '1', 'title', 99, 1, '', 0]];
+  const r = await read(readMybb, tables);
+  assert.deepEqual(r.posts.map((p) => p.sourceTopicAliases), [['path:Thread-A-name']]);
+});

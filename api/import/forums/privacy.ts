@@ -28,8 +28,8 @@
 //   Flarum  extensions/tags/src/Tag.php, ScopeDiscussionVisibilityForAbility.php
 //   XenForo isn't public source: its documented permission values
 //           (Never beats Yes, Yes beats a "private node" reset).
-// On top of that a board under a private one is private too, even where the
-// old software would have let a guest in by its direct address.
+// A board under a private one is private too in XenForo and Flarum. phpBB and
+// MyBB ask only the board itself (MyBB also its parents' password and switch).
 import type { MissingItem } from '../bundle.ts';
 import { num, str, type Batcher, type Row } from './common.ts';
 
@@ -40,15 +40,15 @@ export const PRIVATE_MESSAGES_ID = 'pm:*';
 export interface GuestRules {
   /** Takes a row of one of the permission tables. */
   add(suffix: string, row: Row): void;
-  /** Could a guest read this board, looking at the board alone? For a
-   *  parent it's enough that a guest can see it (`asParent`): a category
-   *  holds no posts of its own. */
+  /** Could a guest read this board, looking at the board alone? With
+   *  `asParent`: does it leave the boards under it open? */
   canRead(boardId: string, asParent: boolean): boolean;
 }
 
 interface Board { parentId: string }
 
-/** Boards a guest couldn't read, on their own or through a parent. */
+/** Boards a guest couldn't read, on their own or because a parent says so
+ *  (canRead with asParent). */
 export class ClosedBoards {
   private readonly hidden = new Map<string, boolean>();
   private readonly answers = new Map<string, boolean>();

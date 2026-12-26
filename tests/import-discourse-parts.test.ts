@@ -278,7 +278,23 @@ test('markup: uploads attached, remote images linked, HTML stripped, entities de
   assert.deepEqual(r.remoteImages, ['https://img.example/r.png', 'javascript:alert', 'https://img.example/h.gif', 'https://img.example/bb.png']);
 });
 
-test('markup: an HTML comment that never closes keeps the words after it', () => {
-  assert.equal(convertDiscourseRaw('before <!-- never closed, still here').text, 'before <!-- never closed, still here');
-  assert.equal(convertDiscourseRaw('before <!-- gone -->after').text, 'before after');
+test('markup: words Discourse hid in an HTML comment stay hidden, words it showed stay', () => {
+  const text = (raw: string) => convertDiscourseRaw(raw).text;
+  // In the middle of a sentence an unclosed comment is just words.
+  assert.equal(text('before <!-- never closed, still here'), 'before <!-- never closed, still here');
+  assert.equal(text('</textarea> hi <!-- still here'), 'hi <!-- still here');
+  assert.equal(text('before <!-- gone -->after'), 'before after');
+  // In raw HTML it hides the rest of the post.
+  for (const start of ['<!--', '   <!--', '> <!--', '- <!--', '<div><!--', '<div>\nmore <!--', '<b>\n<!--', '<details><summary>x</summary> <!--']) {
+    assert.ok(!text(`hello\n\n${start} secret\n\nsecret`).includes('secret'), start);
+    assert.ok(text(`hello\n\n${start} secret`).startsWith('hello'), start);
+  }
+  assert.equal(text('hello\n<!-- secret'), 'hello');
+});
+
+test('markup: pictures inside an HTML comment are not brought over', () => {
+  for (const raw of ['hi <!-- ![x](upload://abc123.png) -->', 'hi\n\n<!--\n![x](upload://abc123.png)', 'hi <!-- ![y](https://x.example/y.png) -->']) {
+    const r = convertDiscourseRaw(raw);
+    assert.deepEqual([r.text, r.uploads, r.remoteImages], ['hi', [], []], raw);
+  }
 });

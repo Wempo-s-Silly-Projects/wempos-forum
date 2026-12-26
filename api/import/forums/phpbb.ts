@@ -166,7 +166,7 @@ class Places {
     const parent = f ? this.forums.get(f.parentId) : undefined;
     return {
       sourceId: id, name, kind: NEWS_NAME.test(name) ? 'announcements' : 'forum',
-      ...(parent ? { category: parent.name } : {}),
+      ...(parent && !this.closed.has(f?.parentId ?? '') ? { category: parent.name } : {}),
     };
   }
 
