@@ -166,6 +166,7 @@ function topicStartExtras(t: Topic): Partial<ImportPost> {
   return {
     ...(t.pinned ? { pinned: true } : {}),
     oldPaths: [`/viewtopic.php?t=${t.id}`, `/viewtopic.php?f=${t.forumId}&t=${t.id}`],
+    sourceTopicId: String(t.id),
   };
 }
 

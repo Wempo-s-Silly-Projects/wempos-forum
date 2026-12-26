@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Community import: writing posts (topic starts and replies), with their
-// images, tags, old addresses and missing items. Posts must come in order:
+// images, tags, topic map (for old links) and missing items. Posts must come in order:
 // a topic's first post before its replies, a reply after what it answers.
 //
 // Placement (the forum has three levels: topic, reply, reply-to-reply):
@@ -38,7 +38,6 @@
 import type { ForumDb, ForumStatement } from "../core/forum-db.ts";
 import { createAvatarVersion, imageDimensionsStatement, inspectImageUpload, sniffImageMime } from "../core/images.ts";
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_CHUNK_BYTES, MAX_ATTACHMENT_FILES, isNciiBlockedHash, sha256Hex } from "../attachments.ts";
-import { cleanPath, MAX_PERMALINKS, PERMALINK_PREFIX } from "../permalinks.ts";
 import { indexInsertStatements } from "../search-index.ts";
 import { maskSpoilers } from "../core/spoilers.ts";
 import type { ImportImage, ImportPost, MissingItem } from "./bundle.ts";
@@ -356,18 +355,14 @@ async function buildPost(context: PostContext, post: ImportPost): Promise<BuiltP
     estimate += ROWS.post + more.estimate;
     counts.followUps = (counts.followUps ?? 0) + 1;
   }
-  for (const oldPath of post.oldPaths || []) {
-    const path = cleanPath(oldPath);
-    if (!isTopic || !path || path === "/" || path === "/api" || path.startsWith("/api/") || path === "/mcp") {
-      counts.permalinksSkipped = (counts.permalinksSkipped ?? 0) + 1;
-      continue;
-    }
+  // Old addresses are worked out by rule at visit time (redirects.ts) from
+  // import_posts; a topic start also maps its source topic id (one row).
+  if (isTopic && post.sourceTopicId !== undefined && post.sourceTopicId !== null && String(post.sourceTopicId) !== "") {
     statements.push(db.prepare(
-      "INSERT OR IGNORE INTO site_settings (key, value, updated_at) " +
-        "SELECT ?, json_object('kind', 'post', 'value', post_id), ? FROM import_posts WHERE job_id = ? AND source_id = ? " +
-        "AND (SELECT COUNT(*) FROM site_settings WHERE key >= ? AND key < ?) < " + MAX_PERMALINKS,
-    ).bind(PERMALINK_PREFIX + path, nowS, jobId, sourceId, PERMALINK_PREFIX, "permalink/"));
-    estimate += ROWS.permalink;
+      "INSERT OR IGNORE INTO import_topics (job_id, source_topic_id, root_post_id) " +
+        "SELECT ?, ?, post_id FROM import_posts WHERE job_id = ? AND source_id = ?",
+    ).bind(jobId, String(post.sourceTopicId), jobId, sourceId));
+    estimate += ROWS.map;
   }
   const missing = placement.missing ? [placement.missing, ...images.missing] : images.missing;
   for (const item of missing) { statements.push(missingStatement(db, jobId, item)); estimate += ROWS.missing; }

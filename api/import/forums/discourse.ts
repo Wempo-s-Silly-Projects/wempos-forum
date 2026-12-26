@@ -322,6 +322,7 @@ function topicStartExtras(t: Topic): Partial<ImportPost> {
   return {
     ...(t.pinned ? { pinned: true } : {}),
     oldPaths: [`/t/${slugOf(t)}/${t.id}`, `/t/${t.id}`],
+    sourceTopicId: String(t.id),
   };
 }
 

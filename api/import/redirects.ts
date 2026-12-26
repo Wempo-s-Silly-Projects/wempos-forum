@@ -1,0 +1,189 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// Community import: old links that still work. A visit to an old forum
+// address (phpBB, XenForo, MyBB, Flarum, Discourse, NodeBB) that is a 404
+// here gets a 301 to the imported topic or reply, worked out by rule from
+// the path, not from one stored row per old address. A big forum has
+// millions of old addresses; writing a row for each would eat the free
+// plan's 100,000 written rows a day many times over. Instead:
+//   - parseOldPath() turns the path + query into { kind, id } candidates
+//     (no database);
+//   - one read looks the id up in the import maps the writer keeps anyway:
+//     import_posts (source post id -> post) and import_topics (source topic
+//     id -> topic start, one row per topic, migration 0142);
+//   - only finished ('done') import jobs of the matching source count, the
+//     newest first.
+// Staff permalinks (api/permalinks.ts) are checked first and win.
+// Discord has no old paths to catch: nobody but Discord can redirect
+// discord.com links (imported posts get their links rewritten instead).
+//
+// Getting old links to arrive here: the old forum's address has to point at
+// this forum. The owner adds the old domain (say forum.example.com) as a
+// Custom Domain on this forum's Worker: Cloudflare dashboard -> Workers &
+// Pages -> the forum's Worker -> Settings -> Domains & Routes -> Add ->
+// Custom domain. That needs the domain's DNS on Cloudflare (a free plan is
+// fine). If the old forum lived under a folder (forum.example.com/forum/...)
+// nothing extra is needed: the first few folders are tried off as well.
+// Old addresses on a domain the community doesn't control can't be caught.
+//
+// Visibility: the target goes through canViewPost for the visitor, so a
+// hidden post 404s exactly like an unknown id; guests on a login-required
+// forum are never redirected (api/permalinks.ts checks that first).
+import { forumDb } from "../core/forum-db.ts";
+import { readSession } from "../core/auth.ts";
+import { canViewPost } from "../core/visibility.ts";
+
+export type OldPathKind = "topic" | "post";
+export interface OldPathHit { readonly source: string; readonly kind: OldPathKind; readonly id: string }
+
+/** How many leading folders are tried off ("/forum/viewtopic.php"). */
+export const MAX_PREFIX_SEGMENTS = 3;
+const MAX_ID_DIGITS = 15;
+const ID = "(\\d{1," + MAX_ID_DIGITS + "})";
+
+type Parser = (path: string, query: URLSearchParams) => { kind: OldPathKind; id: string } | null;
+
+const queryId = (query: URLSearchParams, key: string): string | null => {
+  const value = query.get(key);
+  return value !== null && new RegExp("^" + ID + "$").test(value) ? String(Number(value)) : null;
+};
+const match = (path: string, pattern: string): RegExpExecArray | null => new RegExp("^" + pattern + "/?$").exec(path);
+const topic = (id: string | undefined) => (id ? { kind: "topic" as const, id: String(Number(id)) } : null);
+const post = (id: string | undefined) => (id ? { kind: "post" as const, id: String(Number(id)) } : null);
+
+// phpBB: /viewtopic.php?t=12 (&f=3, &start=50 = a later page), ?p=99 (a post).
+const phpbb: Parser = (path, query) => {
+  if (path !== "/viewtopic.php") return null;
+  const p = queryId(query, "p");
+  if (p) return post(p);
+  return topic(queryId(query, "t") ?? undefined);
+};
+
+// XenForo: /threads/slug.12/ (/page-3, /post-99), /threads/12/, /posts/99/.
+// Without friendly URLs: /index.php?threads/slug.12/.
+const xenforo: Parser = (path) => {
+  const thread = match(path, "/threads/(?:[^/]*\\.)?" + ID + "(?:/page-\\d+|/post-" + ID + ")?");
+  if (thread) return thread[2] ? post(thread[2]) : topic(thread[1]);
+  return post(match(path, "/posts/" + ID)?.[1]);
+};
+
+// MyBB: /showthread.php?tid=12 (&pid=99), /showthread.php?pid=99,
+// /thread-12.html, /thread-12-page-2.html, /thread-12-post-99.html, /post-99.html.
+const mybb: Parser = (path, query) => {
+  if (path === "/showthread.php") {
+    const pid = queryId(query, "pid");
+    return pid ? post(pid) : topic(queryId(query, "tid") ?? undefined);
+  }
+  const thread = new RegExp("^/thread-" + ID + "(?:-page-\\d+|-post-" + ID + ")?\\.html$").exec(path);
+  if (thread) return thread[2] ? post(thread[2]) : topic(thread[1]);
+  return post(new RegExp("^/post-" + ID + "\\.html$").exec(path)?.[1]);
+};
+
+// Flarum: /d/12-slug, /d/12, /d/12-slug/3 (post number 3: the topic).
+const flarum: Parser = (path) => topic(match(path, "/d/" + ID + "(?:-[^/]*)?(?:/\\d+)?")?.[1]);
+
+// Discourse: /t/slug/12, /t/12, /t/slug/12/3 (post number 3: the topic; the
+// import keeps post ids, not numbers).
+const discourse: Parser = (path) =>
+  topic((match(path, "/t/[^/]+/" + ID + "(?:/\\d+)?") ?? match(path, "/t/" + ID + "(?:/\\d+)?"))?.[1]);
+
+// NodeBB: /topic/12/slug (/5 = post index: the topic), /topic/12, /post/99.
+const nodebb: Parser = (path) => {
+  const hit = match(path, "/topic/" + ID + "(?:/[^/]+(?:/\\d+)?)?");
+  if (hit) return topic(hit[1]);
+  return post(match(path, "/post/" + ID)?.[1]);
+};
+
+/** Parsers by import source. mybb and flarum have no reader yet; their
+ *  rules are here so a reader only has to add its source name. */
+export const OLD_PATH_PARSERS: Readonly<Record<string, Parser>> = Object.freeze({
+  phpbb, xenforo, mybb, flarum, discourse, nodebb,
+});
+
+// "/forum/board/viewtopic.php" -> ["/forum/board/viewtopic.php", "/board/viewtopic.php", "/viewtopic.php"].
+function withoutPrefixes(path: string): string[] {
+  const parts = path.split("/").filter((part) => part !== "");
+  const out: string[] = [];
+  for (let drop = 0; drop <= Math.min(MAX_PREFIX_SEGMENTS, parts.length - 1); drop += 1) {
+    out.push("/" + parts.slice(drop).join("/") + (path.endsWith("/") ? "/" : ""));
+  }
+  return out;
+}
+
+/** parseOldPath("/viewtopic.php", "?t=12") -> [{ source: "phpbb", kind: "topic", id: "12" }, ...].
+ *  Every source whose rules match, nearest-to-the-root match first. */
+export function parseOldPath(pathname: string, search: string): OldPathHit[] {
+  let path = pathname;
+  let query = new URLSearchParams(search);
+  // XenForo without friendly URLs carries the route as the first query key.
+  const route = /^\?((?:threads|posts)\/[^&=]*)/.exec(search);
+  if (route && /(^|\/)index\.php$/.test(pathname)) {
+    path = pathname.replace(/index\.php$/, "") + route[1];
+    query = new URLSearchParams();
+  }
+  let decoded: string;
+  try { decoded = decodeURIComponent(path); } catch { return []; }
+  const hits: OldPathHit[] = [];
+  const seen = new Set<string>();
+  for (const candidate of withoutPrefixes(decoded)) {
+    for (const [source, parser] of Object.entries(OLD_PATH_PARSERS)) {
+      const hit = parser(candidate, query);
+      const key = hit ? source + ":" + hit.kind + ":" + hit.id : "";
+      if (hit && !seen.has(key)) { seen.add(key); hits.push({ source, ...hit }); }
+    }
+  }
+  return hits;
+}
+
+interface Found {
+  readonly id: unknown; readonly root_post_id: unknown; readonly author_id: unknown;
+  readonly parent_id: unknown; readonly visibility: unknown;
+}
+
+// One read: every candidate against finished jobs of its source, best
+// candidate first, newest job first. Primary-key lookups on the WITHOUT
+// ROWID maps; import_jobs is a handful of rows.
+const LOOKUP_SQL =
+  "WITH c AS (SELECT CAST(key AS INTEGER) AS n, json_extract(value, '$.source') AS source, " +
+  "json_extract(value, '$.kind') AS kind, json_extract(value, '$.id') AS sid FROM json_each(?)), " +
+  "hit AS (" +
+  "SELECT c.n, j.id AS job, ip.post_id, ip.root_post_id FROM c JOIN import_jobs j ON j.source = c.source AND j.status = 'done' " +
+  "JOIN import_posts ip ON ip.job_id = j.id AND ip.source_id = c.sid WHERE c.kind = 'post' " +
+  "UNION ALL " +
+  "SELECT c.n, j.id AS job, it.root_post_id, it.root_post_id FROM c JOIN import_jobs j ON j.source = c.source AND j.status = 'done' " +
+  "JOIN import_topics it ON it.job_id = j.id AND it.source_topic_id = c.sid WHERE c.kind = 'topic') " +
+  "SELECT p.id, hit.root_post_id, p.author_id, p.parent_id, p.visibility FROM hit JOIN posts p ON p.id = hit.post_id " +
+  "ORDER BY hit.n, hit.job DESC LIMIT 1";
+
+/** importRedirectLocation(request, env, url) -> "/posts/<topic>" or
+ *  "/posts/<topic>#reply-<id>" (the client's reply anchor,
+ *  src/client/reply-anchor.ts), or null for the normal 404. */
+export async function importRedirectLocation(request: Request, env: Env, url: URL): Promise<string | null> {
+  const hits = parseOldPath(url.pathname, url.search);
+  if (hits.length === 0) return null;
+  const found = await forumDb(env).prepare(LOOKUP_SQL).bind(JSON.stringify(hits)).first<Found>();
+  if (!found) return null;
+  const viewer = await readSession(request, env).then((session) => session?.user ?? null, () => null);
+  if (!(await canViewPost(env, found, viewer))) return null;
+  const id = Number(found.id);
+  const root = Number(found.root_post_id);
+  return id === root ? "/posts/" + root : "/posts/" + root + "#reply-" + id;
+}

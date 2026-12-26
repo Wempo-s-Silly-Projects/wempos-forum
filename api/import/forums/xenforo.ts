@@ -152,6 +152,7 @@ function threadStartExtras(t: Thread): Partial<ImportPost> {
   return {
     ...(t.pinned ? { pinned: true } : {}),
     oldPaths: [...(slug === '' ? [] : [`/threads/${slug}.${t.id}/`]), `/threads/${t.id}/`],
+    sourceTopicId: String(t.id),
   };
 }
 

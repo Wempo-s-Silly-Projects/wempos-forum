@@ -105,6 +105,10 @@ export interface ImportPost {
   reactions?: { emoji: string; count: number }[];
   /** Old addresses of this post, for redirects (old forums only). */
   oldPaths?: string[];
+  /** On a topic start: the source's topic id (phpBB topic_id, XenForo
+   *  thread_id...), when it differs from the first post's id. Old topic
+   *  links are redirected through it (api/import/redirects.ts). */
+  sourceTopicId?: string;
 }
 
 /** Why something couldn't come. Kept short and stable: the report and the

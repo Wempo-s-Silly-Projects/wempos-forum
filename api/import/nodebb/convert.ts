@@ -108,6 +108,7 @@ export function convertPost(post: NbPost, ctx: PostContext): PostResult {
     ...(editedAt !== undefined && editedAt > createdAt ? { editedAt } : {}),
     ...(reply !== undefined ? { replyToId: reply } : {}),
     ...(starts && ctx.unit.pinned ? { pinned: true } : {}),
+    ...(starts ? { sourceTopicId: String(ctx.unit.tid) } : {}),
     ...(upvotes > 0 ? { reactions: [{ emoji: UPVOTE_EMOJI, count: upvotes }] } : {}),
   };
   return { post: result, member, missing: html.missing };
