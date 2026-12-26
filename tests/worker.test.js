@@ -56,7 +56,7 @@ test("static files ride the page security headers", async () => {
   const env = testEnv({ ASSETS: { fetch: async () => new Response("<html></html>", { headers: { "Content-Type": "text/html" } }) } });
   const response = await worker.fetch(new Request("https://forum.test/"), env, {});
   assert.equal(response.status, 200);
-  assert.ok(cspSources(response, "script-src").includes("https://cdn.jsdelivr.net/npm/"));
+  assert.ok(cspSources(response, "script-src").some((source) => source === "https://cdn.jsdelivr.net/npm/"));
 });
 
 test("the sign-in routes answer through the worker: guest session, then a bad login is 401", async () => {

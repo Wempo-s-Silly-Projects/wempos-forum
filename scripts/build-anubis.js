@@ -35,7 +35,7 @@
 // anubis/botPolicies.yaml (keep the header and `DENY: 403`), and deploy.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -93,10 +93,7 @@ async function fetchSource() {
   if (!response.ok) throw new Error(`${SOURCE_URL}: HTTP ${response.status}`);
   const bytes = Buffer.from(await response.arrayBuffer());
   if (sha256(bytes) !== SHA256) throw new Error(`${TARBALL}: SHA-256 does not match the pinned one.`);
-  const tarball = join(cache, TARBALL);
-  writeFileSync(tarball, bytes);
-  execFileSync("tar", ["-xzf", tarball, "-C", cache], { stdio: "inherit" });
-  rmSync(tarball);
+  execFileSync("tar", ["-xzf", "-", "-C", cache], { input: bytes, stdio: ["pipe", "inherit", "inherit"] });
 }
 
 function compile(stamp) {

@@ -132,3 +132,26 @@ test("two-factor sign-in works, and signing out everywhere else counts sessions"
   assert.equal((await second.get("/api/session")).user, null);
   await Promise.all([first.close(), second.close()]);
 });
+
+test("a member edits their profile and theme, changes their password, and deletes the account", async () => {
+  const [member, guest] = [await visitor(), await visitor()];
+  await signUp(member, "e2eprofile");
+  const edit = { bio: "hello from the browser check", profileAccent: "#4d8fc4", flair: "tester" };
+  await member.expectStatus(200, "PATCH", "/api/me", edit);
+  // The same save again changes nothing and must not say "banned".
+  await member.expectStatus(200, "PATCH", "/api/me", edit);
+  await member.expectStatus(200, "PUT", "/api/me/profile-header", { style: "dots" });
+  const seen = await guest.get("/api/users/e2eprofile");
+  assert.deepEqual([seen.bio, seen.flair, seen.profileHeader], [edit.bio, "tester", "dots"]);
+  assert.equal((await member.expectStatus(200, "POST", "/api/me/css", ".profile-card { color: red; }")).serving, "none");
+  await member.expectStatus(200, "DELETE", "/api/me/css");
+  await guest.expectStatus(401, "PATCH", "/api/me", edit);
+  const newPassword = PASSWORD + " and more";
+  await member.expectStatus(401, "PATCH", "/api/me/password", { currentPassword: newPassword, newPassword });
+  await member.expectStatus(200, "PATCH", "/api/me/password", { currentPassword: PASSWORD, newPassword });
+  await guest.expectStatus(401, "POST", "/api/auth/login", { username: "e2eprofile", password: PASSWORD });
+  await member.expectStatus(200, "POST", "/api/me/delete");
+  await guest.expectStatus(404, "GET", "/api/users/e2eprofile");
+  await guest.expectStatus(401, "POST", "/api/auth/login", { username: "e2eprofile", password: newPassword });
+  await Promise.all([member.close(), guest.close()]);
+});
