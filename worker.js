@@ -28,6 +28,7 @@
 /* global Response, URL, console */
 import { HttpError, dispatch, errorReply, json, negotiateApiError, secureResponse, unconditional } from "./api/core/http.js";
 import { boundDb } from "./api/core/db.js";
+import { gateModulePath } from "./api/core/modules.js";
 import { handleVersionRoutes } from "./api/version.js";
 
 const API_HANDLERS = [handleVersionRoutes];
@@ -49,6 +50,8 @@ export function configuredOrigin(value) {
 async function routeApi(request, env, ctx) {
   const url = new URL(request.url);
   if (!boundDb(env)) throw new HttpError(503, "the forum database is not configured");
+  // A route of a switched-off module is a 404 before any handler runs.
+  await gateModulePath(request, env, url.pathname);
   return answerApi(request, env, url, url.pathname, request.method.toUpperCase(), ctx);
 }
 
