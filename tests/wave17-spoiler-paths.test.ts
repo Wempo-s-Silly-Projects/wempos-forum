@@ -193,6 +193,7 @@ const NOT_A_SPOILER_SURFACE = new Map([
   ["api/mod-tools.ts:500", "moderator's typed release reason, not a post body"],
   ["public/js/markup-extras.js:mark", "checklist tick splices the author's whole body back together to save it, never a preview"],
   ["public/js/safety-notices.js:MAX_REMOVE_POSTS", "caps how many /posts/N numbers prefill the owner's take-down form, not a post body"],
+  ["public/js/offline-outbox.js:OUTBOX_ERROR_MAX", "the server's refusal message kept on a failed queued reply, not a post body"],
   ["api/watched-words.ts:offset", "watched-word link swap checks whether a match sits inside a URL or link, never shown"],
 ]);
 

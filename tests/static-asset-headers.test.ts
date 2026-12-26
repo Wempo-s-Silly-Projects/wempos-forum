@@ -56,6 +56,16 @@ test("public/_headers gives edge-served assets the Worker's security headers", (
   assert.equal(all.has("content-security-policy"), false, "the CSP stays Worker-only");
 });
 
+test("only files that don't belong to one deploy may skip the check for a newer copy", () => {
+  const rules = parseHeaders(HEADERS_FILE);
+  for (const path of ["/fonts/*", "/icons/*", "/img/*"]) {
+    assert.match(rules.get(path)?.get("cache-control") ?? "", /max-age=86400, stale-while-revalidate=/, path);
+  }
+  for (const [path, headers] of rules) {
+    if (/^\/(?:js|locales|\*|.*\.css)/.test(path)) assert.equal(headers.has("cache-control"), false, path);
+  }
+});
+
 test("static bundles stay off the Worker so they don't count against the daily cap", () => {
   const routes = WRANGLER.match(/run_worker_first\s*=\s*\[([^\]]+)\]/s)?.[1] || "";
   assert.ok(routes, "run_worker_first is a route list, not true");

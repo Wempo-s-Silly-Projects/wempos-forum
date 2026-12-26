@@ -94,7 +94,9 @@ The page's document already carries the answers every page asks for on start-up,
 | Home or a board | 7 → **2** | 8 → **3** |
 | A thread | 8 → **1** | 10 → **2** |
 
-Counted in Chromium on a local forum. A feed stays its own request, because the document and a feed together would come close to the free plan's 50 database queries per request. A member's extra request is the presence heartbeat, which `who-online.ts` sends. Robots never run the page's scripts, so they get no answers in the page; a headless browser counts as one unless you give it a normal user agent.
+The first posts are also painted in the HTML (`api/first-screen.ts`). A thread is painted from the island's own answer, so it's read once. A feed is read once for the paint and once by the page: with 100,000 posts, a member's home view reads about 1,830 rows, up from about 1,240 (2026-12-26). Guests' feeds come from the shared copy both times. The painted feed leaves out reply previews for members, which cost one query per card. A member's page takes 30 to 35 database queries, counting each statement of a batch (2026-12-26); `tests/boot-island.test.ts` stops at 45.
+
+Counted in Chromium on a local forum. A feed stays its own request, so the page always gets a fresh one and the document stays small. A member's extra request is the presence heartbeat, which `who-online.ts` sends. Robots never run the page's scripts, so they get no answers in the page; a headless browser counts as one unless you give it a normal user agent.
 
 ## Database writes: reading is free
 

@@ -80,8 +80,10 @@ export function takeEarly(path: string): Promise<Response | null> | null {
   return Date.now() - pending.at > EARLY_TTL_MS ? null : pending.reply;
 }
 
-export function bootPaths(loc: { readonly search?: string } | null | undefined, storedLocale: unknown): string[] {
-  const paths = ["/locales/en.json", "/api/setup/status", "/api/version"];
+// `held`: the service worker serves this page from its own build, so the build
+// stamp needs no asking (build-guard.ts createVersionProbe).
+export function bootPaths(loc: { readonly search?: string } | null | undefined, storedLocale: unknown, held = false): string[] {
+  const paths = ["/locales/en.json", "/api/setup/status", ...(held ? [] : ["/api/version"])];
   if (typeof storedLocale === "string" && storedLocale !== "en" && LOCALE_CODE.test(storedLocale)) {
     paths.push(`/locales/${encodeURIComponent(storedLocale)}.json`);
   }
@@ -109,6 +111,49 @@ export function homeFeedPath(
   return modulesOn.split(",").map((id) => id.trim()).includes("top-menu") ? null : "/api/posts";
 }
 
+// Search (page speed 2026-12-26): the read renderHomeRoute makes for "/?q=".
+// Written out here because this module imports nothing; the since/sort values
+// are router.ts SEARCH_SINCE / SEARCH_SORTS minus their defaults, and
+// tests/first-screen.test.ts pins this to search-filters.ts searchApiPath.
+const SEARCH_WINDOWS = ["week", "month", "year"];
+export function searchPath(loc: { readonly pathname?: string; readonly search?: string } | null | undefined): string | null {
+  if (loc?.pathname !== "/") return null;
+  const params = new URLSearchParams(loc.search || "");
+  const query = params.get("q")?.trim() ?? "";
+  if (!query || params.has("wt")) return null;
+  const read = new URLSearchParams({ q: query, in: "replies" });
+  const since = params.get("since") ?? "";
+  if (SEARCH_WINDOWS.includes(since)) read.set("since", since);
+  if (params.get("sort") === "new") read.set("sort", "new");
+  return "/api/search?" + read.toString();
+}
+
+// Thread pages (page speed 2026-12-26): the server already painted the
+// opening post (api/first-screen.ts); the app's own read of it starts here
+// too, so it paints its full card without one more wait. Exactly the path
+// renderPostRoute asks for.
+export function threadPath(loc: { readonly pathname?: string } | null | undefined): string | null {
+  const match = /^\/posts\/(\d+)$/.exec(loc?.pathname ?? "");
+  const id = match ? Number(match[1]) : NaN;
+  return Number.isSafeInteger(id) && id > 0 ? "/api/posts/" + String(id) : null;
+}
+
+// Profiles and boards (page speed 2026-12-26): what renderProfileRoute and
+// renderCategoryRoute (feed-views.ts feedViewQuery) ask for; pinned by
+// tests/first-screen.test.ts.
+export function profilePath(loc: { readonly pathname?: string } | null | undefined): string | null {
+  const match = /^\/users\/([^/]+)$/.exec(loc?.pathname ?? "");
+  if (!match) return null;
+  try { return "/api/users/" + encodeURIComponent(decodeURIComponent(match[1] ?? "")); } catch { return null; }
+}
+
+export function boardFeedPath(loc: { readonly pathname?: string; readonly search?: string } | null | undefined): string | null {
+  const board = /^\/c\/([a-z0-9-]+)$/.exec(loc?.pathname ?? "")?.[1];
+  if (!board) return null;
+  const newest = board !== "suggestions" && new URLSearchParams(loc?.search || "").get("view") === "new";
+  return "/api/posts?board=" + board + (newest ? "&sort=new" : "");
+}
+
 function readStoredLocale(): string | null {
   try { return globalThis.localStorage?.getItem("wempo-locale") ?? null; } catch { return null; }
 }
@@ -116,7 +161,10 @@ function readStoredLocale(): string | null {
 if (typeof globalThis.document !== "undefined" && typeof globalThis.fetch === "function") {
   // Already answered by the document: startEarly skips those paths.
   seedFromIsland(globalThis.document);
-  startEarly(bootPaths(globalThis.location, readStoredLocale()));
+  startEarly(bootPaths(globalThis.location, readStoredLocale(), Boolean(globalThis.document.documentElement?.dataset?.heldBuild)));
+  const known = threadPath(globalThis.location) ?? searchPath(globalThis.location)
+    ?? profilePath(globalThis.location) ?? boardFeedPath(globalThis.location);
+  if (known) startEarly([known]);
   // The worker stamps its metas just before </head>, below this script, so
   // the feed waits for the parse to end. readyState turns "interactive"
   // before deferred modules (app.js) run, so api() still finds it.
