@@ -53,8 +53,6 @@ export interface TrainOptions {
   readonly versionCheck: string;
   // Secrets, bindings and vars this release removes on purpose, by name.
   readonly allowRemoved: readonly string[];
-  // Checks that are reported here but don't stop anything (beta's migrations).
-  readonly warnOnly?: readonly string[];
   // When whoever runs this gets cut off. Nobody gets the new version unless
   // there's time left to watch it and to take it back.
   readonly deadline?: number;
@@ -73,7 +71,7 @@ export interface TrainDeps {
   readonly signal?: AbortSignal;
 }
 
-const MAINTENANCE_VAR = "MAINTENANCE_MODE";
+export const MAINTENANCE_VAR = "MAINTENANCE_MODE";
 const STAMP_VAR = "COMMIT_SHA";
 const RESTORE_ATTEMPTS = 6;
 const RESTORE_WAIT_MS = 5_000;
@@ -137,16 +135,13 @@ export function maintenanceIsOn(vars: Readonly<Record<string, string>>): boolean
   return value !== "" && !["off", "false", "0", "no"].includes(value);
 }
 
-function blocking(run: Run, results: readonly CheckResult[]): readonly CheckResult[] {
-  return results.filter(({ ok, name }) => !ok && !run.options.warnOnly?.includes(name));
+function blocking(results: readonly CheckResult[]): readonly CheckResult[] {
+  return results.filter(({ ok }) => !ok);
 }
 
-function requireAll(run: Run, stage: string, results: readonly CheckResult[]): void {
+function requireAll(stage: string, results: readonly CheckResult[]): void {
   if (results.length === 0) throw new Halt(`${stage}: no check ran`);
-  for (const { ok, name, detail } of results) {
-    if (!ok && run.options.warnOnly?.includes(name)) warnOnce(run, stage, `${name}: ${detail}`);
-  }
-  const failed = blocking(run, results);
+  const failed = blocking(results);
   if (failed.length === 0) return;
   throw new Halt(`${stage}: ${failed.map((result) => `${result.name} (${result.detail})`).join("; ")}`);
 }
@@ -280,10 +275,10 @@ async function settle(run: Run, versionId: string | null, stage: string): Promis
   for (let brokenInARow = 0; ;) {
     stopIfAborted(run);
     const results = await test(run, versionId, "light");
-    if (results.length > 0 && blocking(run, results).length === 0) return;
+    if (results.length > 0 && blocking(results).length === 0) return;
     const arrived = results.some((result) => result.name === run.options.versionCheck && result.ok);
     brokenInARow = arrived ? brokenInARow + 1 : 0;
-    if (brokenInARow >= 2 || run.deps.now() >= deadline) requireAll(run, stage, results);
+    if (brokenInARow >= 2 || run.deps.now() >= deadline) requireAll(stage, results);
     await pause(run, run.options.pollMs);
   }
 }
@@ -292,16 +287,16 @@ async function settle(run: Run, versionId: string | null, stage: string): Promis
 // look. Anything still wrong then, the same thing or another, counts.
 async function smokeTwice(run: Run, versionId: string | null, depth: SmokeTarget["depth"], stage: string): Promise<number> {
   const first = await test(run, versionId, depth);
-  const failed = blocking(run, first);
+  const failed = blocking(first);
   if (first.length > 0 && failed.length === 0) {
-    requireAll(run, stage, first);
+    requireAll(stage, first);
     return first.length;
   }
   // A site that keeps failing every other look isn't having a hiccup.
-  if (run.forgiven >= MAX_FORGIVEN) requireAll(run, stage, first);
+  if (run.forgiven >= MAX_FORGIVEN) requireAll(stage, first);
   run.forgiven += 1;
   const second = await test(run, versionId, depth);
-  requireAll(run, stage, second);
+  requireAll(stage, second);
   warnOnce(run, stage, `failed once, fine right after: ${failed.map(({ name, detail }) => `${name} (${detail})`).join(", ")}`);
   return second.length;
 }
@@ -406,7 +401,7 @@ async function ride(run: Run): Promise<void> {
   const { platform, gate } = run.deps;
   const { app, root, commit, stamp } = run.options;
   const stable = await findStable(run);
-  requireAll(run, "gate", await gate({ app, root, commit, liveCommit: stable.vars[STAMP_VAR] ?? "" }));
+  requireAll("gate", await gate({ app, root, commit, liveCommit: stable.vars[STAMP_VAR] ?? "" }));
   say(run, "gate", "green");
   const blocked = await platform.blockedBy();
   if (blocked) throw new Halt(`this build can't be released in steps: ${blocked}`);

@@ -289,13 +289,10 @@ test("a release that finds a split already running stops", async () => {
   assert.equal(world.history.length, 0);
 });
 
-test("a check that only warns never stops or undoes a release", async () => {
-  const world = new World();
-  const report = await ship(world, { smoke: async () => [ok, { ...bad, name: "migrations" }] }, { warnOnly: ["migrations"] });
-  assert.equal(report.outcome, "shipped", report.reason);
-  assert.match(report.warnings.join(), /migrations: 500/);
-  const strict = await ship(new World(), { smoke: async () => [ok, { ...bad, name: "migrations" }] });
-  assert.equal(strict.outcome, "stopped");
+test("a migration that isn't applied stops the release", async () => {
+  const report = await ship(new World(), { smoke: async () => [ok, { ...bad, name: "migrations" }] });
+  assert.equal(report.outcome, "stopped");
+  assert.match(report.reason, /migrations/);
 });
 
 test("without time left to watch, nobody gets the new version", async () => {

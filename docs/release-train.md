@@ -123,6 +123,8 @@ itself after a direct release.
   removes one without releasing it to everybody. Put `Release-Direct: <why>`
   in the last paragraph of the release commit. The gate still has to be green
   and the site is tested right after, but nothing rolls back by itself.
+  When the live site is in maintenance it stays that way, and the train runs the
+  same build once more to test it behind the maintenance page.
   The free plan has room for 100 classes in the whole account. The train counts
   them first and stops when the new one doesn't fit. Branch previews go up
   without Durable Objects (`scripts/preview-beta.ts`), so they don't take any.
@@ -135,8 +137,8 @@ itself after a direct release.
   busy object on its old code (its default is up to 5 minutes). Anubis starts
   again and live connections reconnect.
 - **Beta** gets the same upload, test and rollback, and is watched for one
-  minute. A red GitHub check or a migration that isn't applied yet only prints
-  a warning there.
+  minute. A red GitHub check only prints a warning there. A migration that isn't
+  applied to beta's database stops it, like on the live site.
 - **Wempo Accounts** rides the same train. `release.mjs` in its repository
   fetches one pinned commit of this one and runs `deploy.ts --app accounts
   --root <its folder>` when its `main` moves. A change to the train reaches
