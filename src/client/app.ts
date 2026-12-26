@@ -54,6 +54,7 @@ import {
   loadedRouteModule,
 } from "./route-modules.ts";
 import type { RouteModule } from "./route-modules.ts";
+import type { SetupLock } from "./routes/auth.ts";
 import type { AppRoute } from "./state.ts";
 import type { AccountsV2Status } from "./accounts-v2.ts";
 import { showFactsPrompt } from "./member-facts.ts";
@@ -111,6 +112,7 @@ import { paintBetaBanner } from "./beta-banner.ts";
 import { attachRecentSearches } from "./recent-searches.ts";
 import { wireSkipLink } from "./skip-link.ts";
 import { registerServiceWorker } from "./sw-register.ts";
+import { followLive, liveConnected, onLive } from "./live.ts";
 import { captureMoreFocus, restoreMoreFocus } from "./thread-actions.ts";
 // Batch J: route progress bar, after-render polish, global shortcuts,
 // the hiding header on small screens and badge tooltips.
@@ -136,6 +138,7 @@ interface SetupStatus {
   readonly required?: unknown;
   readonly secretConfigured?: unknown;
   readonly passwordSecurityConfigured?: unknown;
+  readonly selfHosted?: unknown;
 }
 interface SessionUser {
   readonly id?: number | string;
@@ -154,7 +157,8 @@ interface Session {
 interface RouteContext {
   readonly session: Session;
   readonly setupRequired: unknown;
-  readonly setupConfigured: unknown;
+  readonly setupLock: SetupLock;
+  readonly selfHosted: unknown;
 }
 // The render function each ROUTE_OWNERS module exports (route-modules.ts).
 interface RouteViews extends RouteModule {
@@ -254,7 +258,8 @@ async function prepareRouteContext(version: unknown): Promise<RouteContext | nul
   return {
     session,
     setupRequired: setup.required,
-    setupConfigured: setup.secretConfigured && setup.passwordSecurityConfigured,
+    setupLock: !setup.passwordSecurityConfigured ? "secrets" : setup.secretConfigured ? "open" : "code",
+    selfHosted: setup.selfHosted === true,
   };
 }
 
@@ -436,6 +441,7 @@ async function renderRoute(route: AppRoute): Promise<void> {
   if (version !== state.renderVersion) return;
   setRouteTitle(route);
   applyTabUnread(document, state.unreadNotifications, pageStorage());
+  followLive(context.session.user, route.name);
   bus.emit(EVENTS.unread, "notifications", state.unreadNotifications);
 
   // `view` is the route's own module (route-modules.js ROUTE_OWNERS); only
@@ -701,14 +707,17 @@ function showBootSignInCard() {
 // Batch K: sign-out, theme and unread counts follow across this browser's
 // tabs. Another tab signing out reloads this one into the signed-out view;
 // another tab reading notifications repaints this tab's bell.
+// The live connection says it too, when a notification comes in.
 function startTabSync() {
-  createTabSync({ bus });
-  bus.on(EVENTS.remoteSignout, () => window.location.reload());
-  bus.on(EVENTS.remoteUnread, (source, count) => {
-    if (source !== "notifications" || !state.currentUser) return;
+  const showUnread = (count: number) => {
+    if (!state.currentUser) return;
     state.unreadNotifications = count;
     updateBell(count);
-  });
+  };
+  createTabSync({ bus });
+  bus.on(EVENTS.remoteSignout, () => window.location.reload());
+  bus.on(EVENTS.remoteUnread, (source, count) => { if (source === "notifications") showUnread(count); });
+  onLive("unread", ({ count }) => showUnread(count));
 }
 
 async function boot() {
@@ -813,6 +822,8 @@ async function fillVersionTag() {
   const served = document.querySelector<HTMLMetaElement>('meta[name="app-build"]')?.content || "";
   const live = [typeof info?.version === "string" ? info.version : "", commit].filter(Boolean).join("@");
   if (served && live && served !== live) showStaleBuildBanner();
+  // A live connection names the build itself, so those tabs don't ask.
+  onLive("build", ({ build }) => { if (served && build !== served) showStaleBuildBanner(); });
   if (!live || staleBuildBannerShown) return;
   // The stamp only drifts AFTER the tab has been open across a deploy — a
   // boot-time check alone would always match. Re-check on a slow timer that
@@ -828,7 +839,7 @@ async function fillVersionTag() {
     intervalMs: STALE_BUILD_POLL_MS,
     load: versionProbe,
     primed: { value: info },
-    paused: () => staleBuildBannerShown,
+    paused: () => staleBuildBannerShown || liveConnected(),
     apply: (result) => {
       if (bootAnswer) { bootAnswer = false; return; }
       if (staleBuildBannerShown) { poll?.stop(); return; }

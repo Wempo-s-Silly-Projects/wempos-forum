@@ -802,17 +802,7 @@ export const createPostCard = (post: RenderPost, document: Document, currentUser
     actions.append(quoteButton);
   }
   if (post.subReplyCount !== undefined && post.subReplyCount > 0) {
-    const expandButton = createElement(
-      document,
-      "button",
-      "button button-quiet",
-      tn("render.showReplies", post.subReplyCount),
-    );
-    expandButton.type = "button";
-    expandButton.dataset.action = "expand-sub-replies";
-    expandButton.dataset.postId = String(post.id);
-    expandButton.setAttribute("aria-expanded", "false");
-    actions.append(expandButton);
+    actions.append(createSubRepliesButton(document, post.id, post.subReplyCount));
   }
   // Pin options (A4, opt-in): members can unpin a pinned post for themselves.
   const pinClear = createPinClearButton(document, post, currentUser);
@@ -906,6 +896,16 @@ export function appendPostList(container: Element, posts: readonly RenderPost[],
   // Solved chips (C1, module discourse-solved): one read, not awaited.
   attachSolvedBadges(list.children, document).catch(() => {});
 }
+
+// "Show N replies" on a level-1 reply; routes/post.ts opens and closes them.
+export const createSubRepliesButton = (document: Document, postId: unknown, count: number): HTMLButtonElement => {
+  const button = createElement(document, "button", "button button-quiet", tn("render.showReplies", count));
+  button.type = "button";
+  button.dataset.action = "expand-sub-replies";
+  button.dataset.postId = String(postId);
+  button.setAttribute("aria-expanded", "false");
+  return button;
+};
 
 // Cascade wrapper (plan v2.3): the container div around a level-1 parent's
 // sub-replies on the detail page. app.js's toggleSubReplies keeps owning the

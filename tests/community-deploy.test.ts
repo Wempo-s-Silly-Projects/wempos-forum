@@ -29,6 +29,7 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSy
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { listHashes } from "../scripts/community-rules.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const EMPTY_ID = "00000000-0000-0000-0000-000000000000";
@@ -80,7 +81,7 @@ function writeTemplate(root: string, commit: string, files: Record<string, strin
   for (const [path, value] of Object.entries(settings)) writeFileSync(join(root, path), JSON.stringify(value));
   writeFileSync(join(root, "community.json"), JSON.stringify({
     branch: "community", commit, version: commit.slice(0, 1), settings,
-    files: Object.fromEntries(Object.entries(tracked).map(([path, text]) => [path, createHash("sha256").update(text).digest("hex")])),
+    files: listHashes(Object.fromEntries(Object.entries(tracked).map(([path, text]) => [path, createHash("sha256").update(text).digest("hex")]))),
   }));
 }
 

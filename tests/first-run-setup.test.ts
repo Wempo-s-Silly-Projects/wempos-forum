@@ -22,7 +22,7 @@
 // name and language along, so a new forum is ready after one form.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import worker from "../worker.ts";
 import { isValidSetupSecret } from "../api/core/passwords.ts";
 import { getSetting, settingByKey } from "../api/core/site-settings.ts";
@@ -85,7 +85,9 @@ test("a bad name or language is refused before any owner exists", async () => {
 
 test("a setup code that's too short or easy to guess stays locked", async () => {
   for (const weak of ["short", "a".repeat(40), "12".repeat(20), "1234567".repeat(6), "password".repeat(4), "password123".repeat(4), "qwertyuiop".repeat(3) + "qwe",
-    "12345678".repeat(4), "abcdefghijklmnopqrstuvwxyz0123456789"]) {
+    "12345678".repeat(4), "abcdefghijklmnopqrstuvwxyz0123456789", "qwertyuiopasdfghjklzxcvbnm1234567890",
+    "1a2b3c4d5e6f7g8h9i0j1k2l3m4n5o6p", "password1password2password3password4",
+    "poiuytrewqlkjhgfdsamnbvcxz0987654321", "1qaz2wsx3edc4rfv5tgb6yhn7ujm8ik9ol0p", "🐱🐱🐱abcdefghijklmnopqrstuvwxyz0123456789"]) {
     const env = makeEnv({ CAPTCHA: "off", SETUP_SECRET: weak });
     assert.equal((await (await call(env, "/api/setup/status")).json<{ secretConfigured: boolean }>()).secretConfigured, false, weak);
     const reply = await call(env, "/api/setup", { method: "POST", session: forgeSession(env.__sqlite, null), body: { ...OWNER, setupKey: weak } });
@@ -95,7 +97,11 @@ test("a setup code that's too short or easy to guess stays locked", async () => 
 });
 
 test("random codes and random words are never refused", () => {
-  for (let i = 0; i < 2000; i += 1) assert.ok(isValidSetupSecret(randomBytes(16).toString("hex")));
+  // Hashes of 0, 1, 2 …: as random as a real code, but the same on every run.
+  for (let i = 0; i < 50_000; i += 1) {
+    const code = createHash("sha256").update(String(i)).digest("hex").slice(0, 32);
+    assert.ok(isValidSetupSecret(code), code);
+  }
   for (const code of [CODE, "maple-orbit-candle-river-tiger-lamp", "k7wm-2hjq-x9ap-4rtd-m3vz-8bne-c5yf-6gus"]) assert.ok(isValidSetupSecret(code), code);
 });
 
@@ -131,4 +137,11 @@ test("every page says which language the owner picked, even on a members-only fo
 
 test("the language setting offers exactly the forum's languages", async () => {
   assert.deepEqual(settingByKey("default_locale")?.choices, ["", ...LOCALES.map((locale) => locale.code)]);
+});
+
+test("the setup page learns whether this copy runs on its own server", async () => {
+  for (const [flag, expected] of [[undefined, false], ["true", true]] as const) {
+    const env = makeEnv({ CAPTCHA: "off", SETUP_SECRET: CODE, SELF_HOSTED: flag });
+    assert.equal((await (await call(env, "/api/setup/status")).json<{ selfHosted: boolean }>()).selfHosted, expected);
+  }
 });

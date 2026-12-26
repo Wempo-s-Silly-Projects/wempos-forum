@@ -153,7 +153,7 @@ test("the Twemoji set is same-origin, credited and keeps text characters plain",
   assert.match(css, /font-family: "Forum Emoji";/);
   assert.match(css, /CC-BY 4\.0/);
   assert.ok(css.includes("https://github.com/ez-me/twemoji-fork"));
-  assert.match(css, /\[data-emoji-credit\]\[hidden\] \{ display: inline; \}/);
+  assert.match(css, /\[data-emoji-credit\]\[hidden\] \{ display: inline !important; \}/);
   const cps = rangeSet(css);
   for (const cp of [0x23, 0x2a, 0x30, 0xa9, 0xae, 0x2122]) assert.ok(!cps.has(cp), cp.toString(16));
   for (const cp of [0x200d, 0xfe0f, 0x1f600, 0x1f44b]) assert.ok(cps.has(cp), cp.toString(16));

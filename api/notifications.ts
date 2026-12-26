@@ -104,6 +104,16 @@ export const PRUNE_NOTIFICATIONS_SQL =
   "DELETE FROM notifications WHERE user_id = ? AND id NOT IN (" +
     "SELECT id FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT " + NOTIFICATIONS_PER_USER + ")";
 
+// The same trim for a whole list of members, in one statement. `whoSql` is a
+// query with one member-id column, `idColumn` its name; it adds no binds of
+// its own. Each member's 51st row is found once and everything from there
+// down goes. Never make the lookup depend on the notification row instead:
+// that rereads 50 rows per row, millions for one post with 500 followers.
+export const pruneBellsSql = (whoSql: string, idColumn: string): string =>
+  "DELETE FROM notifications WHERE id IN (SELECT n.id FROM (" + whoSql + ") who JOIN notifications n ON n.user_id = who." + idColumn +
+  " AND n.id <= (SELECT cut.id FROM notifications cut WHERE cut.user_id = who." + idColumn +
+  " ORDER BY cut.id DESC LIMIT 1 OFFSET " + NOTIFICATIONS_PER_USER + "))";
+
 const NOTIFICATION_SELECT =
   "SELECT n.id, n.target_post_id, n.reply_id, n.created_at, n.read_at, n.label, " +
     "(SELECT body FROM posts WHERE id = n.reply_id) AS reply_body " +
@@ -242,6 +252,15 @@ function notifyStatement(db: ForumDb, userId: number, label: string, kind: strin
   ).bind(userId, nowSeconds(), capped, userId);
 }
 
+// The same plain notice, only while `sql` holds (the caller's constants, values
+// bound): for a batch whose other statements can turn out to change nothing.
+function notifyStatementIf(db: ForumDb, userId: number, label: string, onlyIf: { readonly sql: string; readonly binds: readonly unknown[] }): ForumStatement {
+  return db.prepare(
+    "INSERT INTO notifications (user_id, target_post_id, reply_id, created_at, label) " +
+      `SELECT ?, NULL, NULL, ?, ? WHERE ${onlyIf.sql}`,
+  ).bind(userId, nowSeconds(), String(label).slice(0, 200), ...onlyIf.binds);
+}
+
 // Stored list -> allowlist order, unknown entries dropped (a kind retired in
 // a later version simply stops counting).
 const parseMuted = (stored: unknown): string[] => {
@@ -367,4 +386,4 @@ async function handleNotificationsRoutes(request: Request, env: Env, url: URL, p
   return await handleNotificationsRoute(request, env, url, path, method);
 }
 
-export { notificationBatchStatements, unreadCount, handleNotificationsRoutes, notifyStatement };
+export { notificationBatchStatements, unreadCount, handleNotificationsRoutes, notifyStatement, notifyStatementIf };

@@ -25,7 +25,7 @@
     // The picture shown in link previews. Empty uses the built-in one.
     "OG_IMAGE_URL": "",
     // Where the "source code" link at the bottom of each page goes.
-    "SOURCE_URL": "https://github.com/Wempo-s-Silly-Projects/wempos-forum/tree/564786bbbd9a78b31d17bea2ccf3d34c85b80f0c",
+    "SOURCE_URL": "https://github.com/Wempo-s-Silly-Projects/wempos-forum/tree/ea1784fad9231c08c34a10de4cf0aa4983bfebf1",
     // Private page-view counting. "true" turns it on.
     "ANALYTICS_ENABLED": "false",
     // The forum release you're running.
@@ -57,8 +57,18 @@
   "triggers": { "crons": ["17 3 * * *", "* * * * *"] },
 
   // Anubis, the bot check that protects your forum. Works on the free plan.
-  "durable_objects": { "bindings": [{ "name": "ANUBIS", "class_name": "AnubisRuntime" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AnubisRuntime"] }],
+  // LIVE_HUB is the live connection: new replies and the bell show up in open
+  // tabs right away. Also free.
+  "durable_objects": {
+    "bindings": [
+      { "name": "ANUBIS", "class_name": "AnubisRuntime" },
+      { "name": "LIVE_HUB", "class_name": "LiveHub" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["AnubisRuntime"] },
+    { "tag": "v2", "new_sqlite_classes": ["LiveHub"] }
+  ],
   "rules": [{ "type": "Text", "globs": ["**/*.yaml"], "fallthrough": true }],
 
   // Lets the optional helper bot use Cloudflare's AI. It stays off until you

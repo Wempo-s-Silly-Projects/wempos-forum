@@ -81,6 +81,15 @@ yarn-error.log
 
 # The browser check writes its own wrangler config per run (tests/e2e/server.ts)
 .wrangler-e2e-*.toml
+# The config of branch previews (scripts/preview-beta.ts)
+.wrangler-preview.json
 
 # The browser check's screenshots of failed steps (scripts/e2e.ts)
 .e2e-out/
+
+# Verity — machine-local state. Everything in .verity/ is ignored. The Standard
+# is held by the Verity service (verity standard pull writes it here), and the
+# knowledge graph under .verity/memory/ is rebuilt from it. Committing either
+# puts generated files in every diff and pull request.
+.verity/*
+.claude/settings.local.json
