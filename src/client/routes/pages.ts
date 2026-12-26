@@ -43,6 +43,9 @@ import { createPublishedPage, publishedPageApiPath, readPublishedPage } from "..
 import type { AboutData } from "../about.ts";
 import { renderKidConsentPage, renderKidParentPage, renderKidReviewPage, renderKidSetupPage } from "../kid-pages.ts";
 import { createTakeItDownForm, createTakeItDownOwnerPanel, prefilledLocation, takeItDownBody, takeItDownReceipt } from "../safety-notices.ts";
+import {
+  createIllegalReportForm, createIllegalResultBox, createIllegalStatusForm, illegalReportBody, illegalReportReceipt, illegalStatusPath, illegalStatusView,
+} from "../illegal-report.ts";
 
 type FieldText = (name: string) => string;
 type DirectoryReply = Parameters<typeof createUserDirectory>[1];
@@ -82,11 +85,11 @@ async function renderRulesRoute(context: unknown, version: number): Promise<void
 // Terms of service, privacy policy and copyright page: built-in markdown from api/legal.ts,
 // rendered through the same safe subset as the rules page. The body is
 // English-only for now; the draft note (translated) says so.
-type LegalId = "terms" | "privacy" | "copyright" | "take-it-down";
-const LEGAL_TITLE_KEYS: Readonly<Record<LegalId, string>> = Object.freeze({ terms: "pages.termsTitle", privacy: "pages.privacyTitle", copyright: "pages.copyrightTitle", "take-it-down": "takeItDown.title" });
+type LegalId = "terms" | "privacy" | "copyright" | "take-it-down" | "report-illegal";
+const LEGAL_TITLE_KEYS: Readonly<Record<LegalId, string>> = Object.freeze({ terms: "pages.termsTitle", privacy: "pages.privacyTitle", copyright: "pages.copyrightTitle", "take-it-down": "takeItDown.title", "report-illegal": "shell.reportIllegal" });
 
-async function renderLegalRoute(id: LegalId, version: number): Promise<void> {
-  const data = await api<{ body?: string | null; updated?: string | null }>("/api/legal/" + id);
+async function renderLegalRoute(id: LegalId, version: number, path = "/api/legal/" + id): Promise<void> {
+  const data = await api<{ body?: string | null; updated?: string | null }>(path);
   if (version !== state.renderVersion) return;
   const main = mainContent();
   addHeading(main, t(LEGAL_TITLE_KEYS[id] ?? LEGAL_TITLE_KEYS.terms), 2);
@@ -108,6 +111,38 @@ async function renderTakeItDownRoute(version: number): Promise<void> {
   const main = mainContent();
   main.append(createTakeItDownForm(document, prefilledLocation(location.search, location.origin)));
   if (state.currentUser?.role === "owner") main.append(createTakeItDownOwnerPanel(document));
+}
+
+// Illegal content (DSA Art. 16, UK Online Safety Act): the page's text
+// (api/illegal-reports.ts), the report form for anyone, and "check a report".
+async function renderIllegalReportRoute(version: number): Promise<void> {
+  await renderLegalRoute("report-illegal", version, "/api/illegal-reports/page");
+  if (version !== state.renderVersion) return;
+  mainContent().append(
+    createIllegalReportForm(document, prefilledLocation(location.search, location.origin)),
+    createIllegalStatusForm(document),
+    createIllegalResultBox(document),
+  );
+}
+
+type FormValues = { get(name: string): unknown } | undefined;
+
+async function submitIllegalReport(form: HTMLFormElement, values: FormValues): Promise<void> {
+  if (!values) return;
+  const reply = await api("/api/illegal-reports", { method: "POST", body: illegalReportBody(values) });
+  const receipt = illegalReportReceipt(document, reply);
+  form.replaceWith(receipt);
+  receipt.focus();
+}
+
+async function showIllegalStatus(code: string): Promise<void> {
+  const reply = await api(illegalStatusPath(code));
+  document.querySelector(".illegal-report-result")?.replaceChildren(illegalStatusView(document, reply, code));
+}
+
+async function submitIllegalComplaint(text: FieldText): Promise<void> {
+  await api("/api/illegal-reports/complaint", { method: "POST", body: { ref: text("ref"), text: text("text") } });
+  await showIllegalStatus(text("ref"));
 }
 
 // Kid accounts with a parent's ok (docs/kid-accounts.md). The token rides the
@@ -263,6 +298,9 @@ async function submitSiteSearch(text: FieldText): Promise<void> {
 }
 export const FORM_HANDLERS = {
   "take-it-down": (form: HTMLFormElement, _text: FieldText, values?: { get(name: string): unknown }) => submitTakeItDown(form, values),
+  "report-illegal": (form: HTMLFormElement, _text: FieldText, values?: { get(name: string): unknown }) => submitIllegalReport(form, values),
+  "report-illegal-status": (_form: HTMLFormElement, text: FieldText) => showIllegalStatus(text("ref")),
+  "report-illegal-complaint": (_form: HTMLFormElement, text: FieldText) => submitIllegalComplaint(text),
   "list-filter": (form: HTMLFormElement, text: FieldText) => state.router?.navigate(filterPagePath({ q: cleanFilterQuery(text("q")), page: 0 })),
   "site-search": (form: HTMLFormElement, text: FieldText) => submitSiteSearch(text),
   "user-directory-search": (form: HTMLFormElement, text: FieldText) => state.router?.navigate(directoryPagePath({
@@ -281,4 +319,4 @@ export const ACTIONS = {
     "load-more-tag": (button: HTMLElement) => loadMoreTag(button),
 };
 
-export { renderRulesRoute, renderLegalRoute, renderTakeItDownRoute, renderKidRoute, renderAboutRoute, renderUsersRoute, renderFilterRoute, renderTopRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderLeaderboardRoute, renderTagsRoute, renderTagRoute };
+export { renderRulesRoute, renderLegalRoute, renderTakeItDownRoute, renderIllegalReportRoute, renderKidRoute, renderAboutRoute, renderUsersRoute, renderFilterRoute, renderTopRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderLeaderboardRoute, renderTagsRoute, renderTagRoute };

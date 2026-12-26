@@ -38,6 +38,7 @@
 // Legal holds (migration 0129): owner-only flag on a post or an account that
 // must be kept (NCMEC report, preservation request). Database triggers refuse
 // every delete of held content; see docs/ncmec-procedure.md.
+import { postStatements, rowStatements } from "./core/statements.ts";
 import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { requireAdmin, requireCsrf } from "./core/auth.ts";
@@ -154,6 +155,8 @@ export function readPostIds(raw: unknown): number[] {
   return ids;
 }
 
+export const TAKE_IT_DOWN_LAW = "TAKE IT DOWN Act (US, 47 U.S.C. 223a)";
+
 const marks = (count: number): string => Array.from({ length: count }, () => "?").join(", ");
 // Rows on held posts or by held accounts are never deleted (the triggers
 // would refuse the whole batch); revocation already stops them being served.
@@ -167,6 +170,15 @@ const NOT_HELD_SQL =
 // community emoji. Exported for the tests.
 export function removalStatements(db: ForumDb, postIds: readonly number[], hashes: readonly string[], ownerId: number, requestId: number, now: number): ForumStatement[] {
   const statements: ForumStatement[] = [];
+  // Every author and uploader gets a statement naming the law, never the
+  // request or who made it. Written first: the uploads are deleted below.
+  const why = { law: TAKE_IT_DOWN_LAW, decidedBy: ownerId, now };
+  statements.push(
+    ...postStatements(db, "take_it_down", postIds, why, "always"),
+    ...rowStatements(db, "take_it_down", "attachments", "hash", hashes, why),
+    ...rowStatements(db, "take_it_down", "gifs", "hash", hashes, why),
+    ...rowStatements(db, "take_it_down", "community_emoji", "hash", hashes, why),
+  );
   if (postIds.length) {
     statements.push(
       db.prepare(`UPDATE posts SET visibility = 'hidden' WHERE id IN (${marks(postIds.length)})`).bind(...postIds),

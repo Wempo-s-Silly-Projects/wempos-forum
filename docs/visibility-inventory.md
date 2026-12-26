@@ -54,6 +54,7 @@ through every sign-in, sign-out and role change. Swept-count floor: 338
 | Thread read `/api/posts/:id` | api/posts-feed.ts:516 | H B K via `canViewPost` (404) | sweep (by-id test) |
 | Replies `/api/posts/:id/replies` | api/replies.ts:54 | H B K (parent `canViewPost`, rows filtered) | sweep (by-id test) |
 | Edit history `/api/posts/:id/edits` | api/posts-write.ts:421 | H B K via `canViewPost` | sweep (by-id test) |
+| Illegal-content report status `/api/illegal-reports/status?ref=` | api/illegal-reports.ts (`readStatus`) | anyone holding the 125-bit code: state, dates and the staff reason only; never the reporter, the decider, the post or its text; unknown code = 404 | illegal-reports.test.ts |
 | Search `/api/search` (`in`, `by`) | api/search.ts:58 | H B K (`canViewPost` per candidate), reactions B | sweep |
 | Profile by name `/api/users/:name` | api/profiles.ts:60 | K (unavailable payload), counts H B (whole chain); ban banner kept by design | sweep; wave510 F4 |
 | Profile CSS `/api/users/:id/profile.css` | api/profiles.ts:389 | K (404 both ways), approved CSS only | wave40-visibility-routes |
@@ -72,6 +73,7 @@ through every sign-in, sign-out and role change. Swept-count floor: 338
 | Session badge `/api/session` | api/session.ts:102 | same predicate as the list | sweep; wave510 F2 |
 | Bookmarks `/api/me/bookmarks` | api/bookmarks.ts:115 | H B K (ancestors) | sweep; wave39 saved-ancestor |
 | Data export `/api/me/export` | api/export.ts:213 (sections :104) | O: every section keyed on the caller (by design: own hidden posts included); DM rows authored by the caller only | sweep (v5.32); wave 5.52 row-by-row export pin (6 member kinds × 10 sections) |
+| Statements of reasons `/api/me/statements` | api/statements.ts:175 | O (`user_id = caller`, a cursor from someone else's list finds nothing). never who decided, who reported, or a staff-only reason | statements.test.ts "the member reads their own"; "a cursor from someone else's list shows nothing" |
 | Account security `/api/me/security` | api/account-security.ts:53 | own sessions only | sweep (v5.32) |
 | My blocks `/api/me/blocks` | api/blocks.ts:71 | the viewer's own pairs only, both directions labelled (by design, v4.4) | sweep (v5.32 pins) |
 | Rules, branding `/api/rules`, `/api/branding` | api/rules.ts:36, api/branding.ts:120 | owner copy, no member content | sweep (v5.32) |
@@ -180,6 +182,8 @@ staff-only sweep, which also checks staff do read the store.
 | Hidden posts desk `/api/admin/hidden` | api/reports.ts:215 |
 | Profile reports `/api/admin/profile-reports` | api/reports.ts:294 |
 | DM reports `/api/admin/dm-reports` | api/dm-reports.ts:93 |
+| Illegal-content reports `/api/admin/illegal-reports` (text, name, email) | api/illegal-reports.ts (`listNotices`) |
+| Statements of reasons `/api/admin/statements` (adds the member and who decided) | api/statements.ts:175 |
 | Appeals `/api/admin/appeals` | api/appeals.ts:92 |
 | AutoMod log `/api/admin/automod`, queue `/api/automod/queue` | api/automod.ts:333, :337 |
 | Analytics `/api/admin/analytics` | api/analytics.ts:193 |

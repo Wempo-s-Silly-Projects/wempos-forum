@@ -29,6 +29,8 @@
 //        (never an author's staged upload, which publishes on its own path).
 // No audit table exists (0039 removed moderation_actions); reports'
 // resolved_by is the record the existing desk keeps, and it is written here.
+import { postStatements, reversePostStatements, type StatementInput } from "./core/statements.ts";
+import { readStatementReason } from "./statements.ts";
 import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -113,26 +115,30 @@ function readCount(body: Readonly<Record<string, unknown>> | null | undefined): 
 // reverses either. Returns how many posts actually went hidden.
 export async function hidePostsBatch(
   db: ForumDb, ids: readonly number[], authorId: unknown, resolverId: number | null,
+  told: Pick<StatementInput, "explanation" | "rule" | "law"> = {},
 ): Promise<number> {
+  const now = nowSeconds();
+  const statements = postStatements(db, "hide_recent", ids, { ...told, decidedBy: resolverId, now }, "public");
   const inList = placeholders(ids.length);
   // The visibility guard keeps a concurrent hide from being double-counted.
   const results = await db.batch([
+    ...statements,
     db.prepare(
       `UPDATE posts SET visibility = 'hidden' WHERE id IN (${inList}) AND author_id = ? AND visibility = 'public' RETURNING id`,
     ).bind(...ids, authorId),
     // Moderation v4: each hide writes its owner's hold in the same batch
     // (staff = the resolver; AutoMod outside a case when resolverId is null).
-    ...ids.map((id) => postHoldStatement(db, id, resolverId === null ? "automod" : "staff", resolverId, nowSeconds())),
+    ...ids.map((id) => postHoldStatement(db, id, resolverId === null ? "automod" : "staff", resolverId, now)),
     db.prepare(
       `UPDATE reports SET status = 'actioned', resolved_at = ?, resolved_by = ? WHERE post_id IN (${inList}) AND status = 'open'`,
-    ).bind(nowSeconds(), resolverId, ...ids),
+    ).bind(now, resolverId, ...ids),
     // v5.43: the closed reports keep no claim.
     db.prepare(
       `DELETE FROM report_claims WHERE report_id IN (SELECT id FROM reports WHERE post_id IN (${inList}) AND status <> 'open')`,
     ).bind(...ids),
   ]);
   // RETURNING, not meta.changes: D1 also counts the guest-cache trigger rows.
-  return results[0]?.results?.length ?? 0;
+  return results[statements.length]?.results?.length ?? 0;
 }
 
 async function handleHideRecentRoute(request: Request, env: Env, path: string, method: string) {
@@ -147,14 +153,16 @@ async function handleHideRecentRoute(request: Request, env: Env, path: string, m
   if (publicRole(String(target.role ?? "")) === "owner" || Number(target.id) === Number(session.user.id)) {
     throw new HttpError(403, "that account's posts can't be hidden here.");
   }
-  const count = readCount(await readJson(request));
+  const body = await readJson(request);
+  const count = readCount(body);
+  const told = readStatementReason(body, env);
   const picked = await db.prepare(
     "SELECT id FROM posts WHERE author_id = ? AND visibility = 'public' " +
       "ORDER BY created_at DESC, id DESC LIMIT ?",
   ).bind(target.id, count).all();
   const ids = (picked.results || []).map((row) => Number(row.id));
   if (!ids.length) throw new HttpError(409, "this member has no public posts left to hide.");
-  const hidden = await hidePostsBatch(db, ids, target.id, session.user.id);
+  const hidden = await hidePostsBatch(db, ids, target.id, session.user.id, told);
   if (!hidden) throw new HttpError(409, "another admin already hid those posts.");
   void syncSearchPosts(env, request, ids);
   return json({ ok: true, hidden, postIds: ids });
@@ -211,7 +219,8 @@ async function handleRestoreRoute(request: Request, env: Env, path: string, meth
       }
     }
     if (remaining.length) stillHeld.push({ postId: id, holds: remaining });
-    statements.push(clearSolvedForReply(db, id), restoreIfUnheldStatement(db, id));
+    statements.push(clearSolvedForReply(db, id), restoreIfUnheldStatement(db, id),
+      reversePostStatements(db, id, "restored", now));
   }
   const before = await db.prepare(
     `SELECT count(*) AS n FROM posts WHERE id IN (${placeholders(ids.length)}) AND visibility = 'public'`,
