@@ -437,11 +437,13 @@ period = 60
 # ---------------------------------------------------------------------------
 # WORKER PREVIEWS (trial, 2026-12-17). Each git branch gets its own Preview
 # URL under the BETA Worker: `pnpm run preview:beta` runs
-# `wrangler preview --env beta`. Docs:
+# `wrangler preview --env beta` (scripts/preview-beta.ts). Docs:
 # https://developers.cloudflare.com/workers/previews/compare-workflows/#wrangler-environments
 # URL: <branch-slug>-wempos-forum-beta.<subdomain>.workers.dev (noindex).
-# Previews share beta's D1 and R2 (same rows as beta.wempos-forum.com) but get
-# their own Durable Object namespace each, so Anubis state is per branch.
+# Previews share beta's D1 and R2 (same rows as beta.wempos-forum.com). They get
+# no Durable Objects: Cloudflare would give each Preview its own namespaces, and
+# the free plan stops at 100 for the whole account (hit on 2026-12-26). So no
+# Anubis (Cloudflare Access guards them) and no live connection (pages poll).
 # Rules (tests/worker-previews.test.ts):
 # - prod's top level never gets a `previews` block, so a run without
 #   `--env beta` fails in CI instead of uploading under wempos-forum;
@@ -450,7 +452,7 @@ period = 60
 #   desk stays at /admin. Crons don't run in Previews.
 # Secrets come from the Preview base config (`wrangler preview secret`).
 [env.beta.previews.vars]
-CAPTCHA = "anubis"
+CAPTCHA = "off"
 EMOJI_SET = "twemoji"
 RELAY_WORKER_NAME = "wempos-forum-beta"
 CHAT_ORIGIN = "https://chat.wempos-forum.com"
@@ -459,10 +461,6 @@ ANALYTICS_ENABLED = "false"
 AUTOMOD_ENABLED = "false"
 SATURDAY_FOOLS = "on"
 VERSION = "6.0 Alpha 3 (preview)"
-
-[[env.beta.previews.durable_objects.bindings]]
-name = "ANUBIS"
-class_name = "AnubisRuntime"
 
 [[env.beta.previews.d1_databases]]
 binding = "FORUM_DB"

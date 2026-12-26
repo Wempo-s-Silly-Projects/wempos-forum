@@ -45,6 +45,12 @@ export interface DeployRequest {
 type Sent = { readonly id: string | null } | { readonly error: ApiError };
 type Seen = "ours" | "someone else's" | "not yet";
 
+// Durable Objects take the new code at once. By default a busy one keeps its
+// old code for up to 5 minutes, and Anubis is always busy. On 2026-12-26 the
+// smoke test at 0% had started it on the new version; after the switch nobody
+// could reach it, not even after the rollback, until the 5 minutes were over.
+// https://developers.cloudflare.com/durable-objects/deployments/durable-objects-code-updates/
+const CODE_UPDATE = { mode: "immediate" } as const;
 const POST_ATTEMPTS = 3;
 const POLL_MS = 1_000;
 const POLLS_AFTER_SUCCESS = 8;
@@ -79,6 +85,7 @@ async function post(ctx: DeployContext, { shares, message }: DeployRequest, forc
       strategy: "percentage",
       versions: shares.map(({ versionId, percentage }) => ({ version_id: versionId, percentage })),
       annotations: { "workers/message": message.slice(0, MAX_MESSAGE_CHARS) },
+      code_update_strategy: CODE_UPDATE,
     });
     return { id: isRecord(result) && typeof result.id === "string" ? result.id : null };
   } catch (error) {

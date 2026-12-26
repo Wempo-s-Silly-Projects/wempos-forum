@@ -27,7 +27,7 @@ import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { cloudflarePlatform, doctor, type CloudflareOptions, type Run } from "../../scripts/release/platform-cf.ts";
-import { UNKNOWN_MIGRATION } from "../../scripts/release/cloudflare/config.ts";
+import { NO_FREE_SLOT, UNKNOWN_MIGRATION } from "../../scripts/release/cloudflare/config.ts";
 import { runChild } from "../../scripts/release/cloudflare/run.ts";
 import { createScrubber } from "../../scripts/release/cloudflare/scrub.ts";
 import { uploadedVersionId } from "../../scripts/release/cloudflare/wrangler.ts";
@@ -303,6 +303,8 @@ test("deploy() sends the split, 0% included, and returns once it reads it back",
     strategy: "percentage",
     versions: [{ version_id: STABLE, percentage: 100 }, { version_id: CANDIDATE, percentage: 0 }],
     annotations: { "workers/message": "smoke test" },
+    // Without it Anubis was out of reach for 5 minutes after the switch.
+    code_update_strategy: { mode: "immediate" },
   });
   assert.equal(cloud.calls.at(-1)?.method, "GET");
 });
@@ -558,6 +560,41 @@ test("blockedBy() compares the build's Durable Object migrations with the live t
   assert.equal(await blocked('name = "shop"\n'), null);
   scripts = [];
   assert.match(await blocked() ?? "", /doesn't exist yet/);
+});
+
+// 2026-12-26: branch previews had taken all 100, and the next release adds one.
+test("blockedBy() says when the account has no room for the build's new Durable Object classes", async () => {
+  const cloud = new FakeCloud();
+  let taken: { script: string; class: string }[] = [];
+  cloud.on.set("GET /workers/durable_objects/namespaces", ({ path }) => {
+    const page = Number(new URLSearchParams(path.split("?")[1]).get("page"));
+    return ok(taken.slice((page - 1) * 100, page * 100));
+  });
+  const others = (count: number): typeof taken => Array.from({ length: count }, (_, at) => ({ script: `preview-${at}`, class: "Room" }));
+  const blocked = async (change: string): Promise<string> =>
+    await cloudflarePlatform(options(cloud, { root: project(`${CONFIG}\n[[migrations]]\ntag = "v2"\n${change}\n`) })).blockedBy() ?? "";
+  const adds = 'new_sqlite_classes = ["Hub"]';
+
+  taken = others(99);
+  assert.match(await blocked(adds), /not applied yet: v2$/);
+  taken = others(100);
+  assert.ok((await blocked(adds)).includes(NO_FREE_SLOT));
+  taken = others(99);
+  assert.ok((await blocked('new_sqlite_classes = ["Hub", "Lobby"]')).includes(NO_FREE_SLOT));
+  // A class this Worker already has needs no new slot.
+  taken = [...others(99), { script: "shop", class: "Hub" }];
+  assert.match(await blocked(adds), /not applied yet: v2$/);
+  taken = others(100);
+  assert.match(await blocked('deleted_classes = ["Room"]'), /not applied yet: v2$/);
+});
+
+test("blockedBy() only mentions it when it can't count the Durable Objects", async () => {
+  const cloud = new FakeCloud();
+  cloud.on.set("GET /workers/durable_objects/namespaces", () => no(403, 10000, "Authentication error"));
+  const root = project(`${CONFIG}\n[[migrations]]\ntag = "v2"\nnew_sqlite_classes = ["Hub"]\n`);
+  const why = await cloudflarePlatform(options(cloud, { root })).blockedBy();
+  assert.match(why ?? "", /not applied yet: v2$/);
+  assert.match(cloud.notes.join("\n"), /couldn't count/);
 });
 
 test("an environment inherits the top level's migrations", async () => {
