@@ -29,7 +29,7 @@ import { CASE_REASONS, SEVERITY_POINTS } from "../api/cases.ts";
 import { CASE_OUTCOMES } from "../api/cases.ts";
 import {
   DEFAULT_LOCALE, LOCALES, applyDocumentLocale, createTranslator, detectLocale,
-  interpolate, localeDir,
+  FSI, PDI, interpolate, localeDir,
 } from "#client/i18n.js";
 import { findCopy } from "./helpers/string-literals.ts";
 import { GROUP_ORDER } from "#client/emoji-picker.js";
@@ -93,7 +93,7 @@ test("tn picks key.one / key.other through Intl.PluralRules and passes count", (
 
 test("tn on the two-form tables: only PluralRules 'one' takes key.one, few/many/two fall to key.other", () => {
   const table = { "x.n.one": "one {count}", "x.n.other": "other {count}" };
-  const pick = (code: string, n: number) => createTranslator(code, table, table).tn("x.n", n);
+  const pick = (code: string, n: number) => createTranslator(code, table, table).tnPlain("x.n", n);
   for (const code of ["cs", "sk", "hr", "sr"]) {
     assert.equal(pick(code, 1), "one 1", code);
     assert.equal(pick(code, 3), "other 3", code);
@@ -156,6 +156,31 @@ test("RTL: ar, he, fa, ur and dv switch the document to dir=rtl, every other loc
     assert.equal(doc.documentElement.dir, RTL_CODES.includes(code) ? "rtl" : "ltr", code);
   }
   assert.equal(localeDir("unknown"), "ltr");
+});
+
+test("RTL bidi: every filled-in value is wrapped in FSI ... PDI so Latin names and numbers can't reorder the sentence", () => {
+  const table = { "a.by": "بواسطة {name} قبل {n}", "a.c.one": "{count} رد", "a.c.other": "{count} ردود" };
+  for (const code of RTL_CODES) {
+    const { t, tn, tPlain, tnPlain } = createTranslator(code, table, table);
+    assert.equal(t("a.by", { name: "wempo_99", n: 3 }), `بواسطة ${FSI}wempo_99${PDI} قبل ${FSI}3${PDI}`, code);
+    assert.equal(tn("a.c", 5), `${FSI}5${PDI} ${tnPlain("a.c", 5).split(" ")[1]}`, code);
+    assert.equal(tPlain("a.by", { name: "wempo_99", n: 3 }), "بواسطة wempo_99 قبل 3", "tPlain adds no isolates");
+    assert.ok(!/[\u2068\u2069]/u.test(tnPlain("a.c", 5)), "tnPlain adds no isolates");
+  }
+  const rtl = createTranslator("ar", { "a.k": "{x}" }, {});
+  assert.equal(rtl.t("a.k"), "{x}", "an unknown placeholder stays as written, unwrapped");
+  assert.equal(rtl.t("a.none"), "a.none", "a key with no placeholders gets no isolates");
+});
+
+test("LTR locales stay byte-identical: no isolates outside ar, he, fa, ur and dv", () => {
+  const table = { "a.by": "by {name} ({n})", "a.c.one": "{count} reply", "a.c.other": "{count} replies" };
+  for (const { code } of LOCALES.filter((locale) => locale.dir === "ltr")) {
+    const { t, tn } = createTranslator(code, table, table);
+    assert.equal(t("a.by", { name: "Ann", n: 2 }), "by Ann (2)", code);
+    assert.ok(!/[\u2068\u2069]/u.test(tn("a.c", 4)), code);
+  }
+  assert.equal(interpolate("{a}", { a: "x" }), "x");
+  assert.equal(interpolate("{a}", { a: "x" }, true), `${FSI}x${PDI}`);
 });
 
 test("every listed locale has a table on disk, and nothing unlisted ships", () => {

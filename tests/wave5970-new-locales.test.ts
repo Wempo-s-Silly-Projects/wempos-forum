@@ -88,7 +88,7 @@ const en = readLocale(DEFAULT_LOCALE);
 const enKeys = Object.keys(en);
 const sample = { "x.n.one": "one {count}", "x.n.other": "other {count}" };
 const tnForms = (code: string, counts: readonly number[]) => {
-  const { tn } = createTranslator(code, sample, sample);
+  const { tnPlain: tn } = createTranslator(code, sample, sample);
   return counts.map((n: number) => tn("x.n", n));
 };
 

@@ -45,6 +45,8 @@ const EXTRA_PLURALS = new Set(["zero", "two", "few", "many"]);
                  
                                       
                                                       
+                                           
+                                                           
  
 
 function isMessages(value         )                    {
@@ -166,10 +168,21 @@ export function detectLocale(stored         , preferred                     = []
   return DEFAULT_LOCALE;
 }
 
-export function interpolate(template        , vars              )         {
+// Unicode bidi isolates (UAX #9): FIRST STRONG ISOLATE ... POP DIRECTIONAL
+// ISOLATE. In a right-to-left sentence a filled-in value (a Latin username,
+// a number, a URL) is wrapped in these so its own direction can't drag the
+// words around it out of order. They are invisible and change no glyphs.
+export const FSI = "\u2068";
+export const PDI = "\u2069";
+
+// isolate: true wraps each filled-in value in FSI ... PDI (RTL locales only).
+export function interpolate(template        , vars              , isolate = false)         {
   if (!vars || typeof vars !== "object") return template;
-  return template.replace(/\{(\w+)\}/g, (whole        , name        ) =>
-    Object.hasOwn(vars, name) ? String(vars[name]) : whole);
+  return template.replace(/\{(\w+)\}/g, (whole        , name        ) => {
+    if (!Object.hasOwn(vars, name)) return whole;
+    const value = String(vars[name]);
+    return isolate ? `${FSI}${value}${PDI}` : value;
+  });
 }
 
 // Instance branding (v5.19.0): locale strings name the forum through
@@ -257,15 +270,18 @@ export function createTranslator(
     if (typeof english === "string") return english;
     return null;
   };
-  const t = (key        , vars       )         => (Object.hasOwn(overrides, key)
+  const rtl = localeDir(locale) === "rtl";
+  const fill = (isolate         ) => (key        , vars       )         => (Object.hasOwn(overrides, key)
     ? overrides[key] ?? key
-    : interpolate(lookup(key) ?? key, { siteName, ...vars }));
-  const tn = (key        , count        , vars       = {})         => {
+    : interpolate(lookup(key) ?? key, { siteName, ...vars }, isolate));
+  const fillCount = (isolate         ) => (key        , count        , vars       = {})         => {
     const category = rules.select(Number(count));
     const template = pluralTemplate(category, key, messages, lookup);
-    return interpolate(template, { siteName, ...vars, count });
+    return interpolate(template, { siteName, ...vars, count }, isolate);
   };
-  return { locale, t, tn };
+  // tPlain/tnPlain never add isolates: for text people copy out by hand (an
+  // email address, a request code) where a hidden character would ride along.
+  return { locale, t: fill(rtl), tn: fillCount(rtl), tPlain: fill(false), tnPlain: fillCount(false) };
 }
 
 let active = createTranslator(DEFAULT_LOCALE);
@@ -273,6 +289,8 @@ let readyPromise                         = null;
 
 export const t = (key        , vars       )         => active.t(key, vars);
 export const tn = (key        , count        , vars       )         => active.tn(key, count, vars);
+export const tPlain = (key        , vars       )         => active.tPlain(key, vars);
+export const tnPlain = (key        , count        , vars       )         => active.tnPlain(key, count, vars);
 export const currentLocale = ()         => active.locale;
 
 async function fetchMessages(code        )                    {
