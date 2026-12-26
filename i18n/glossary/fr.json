@@ -1,0 +1,203 @@
+{
+ "address": "informal 'tu' everywhere (ton/ta/tes), never 'vous' for the reader",
+ "voice": "chatty forum French: short sentences, everyday words (réessaie ?, c'est bon !), lowercase starts where the English is lowercase, ':3' kept, no administrative tone ('veuillez', 'nous vous informons')",
+ "confidence": "high",
+ "terms": {
+  "password": {
+   "use": [
+    "mot de passe"
+   ],
+   "avoid": [
+    "phrase secrète"
+   ]
+  },
+  "passphrase": {
+   "use": [
+    "phrase de passe"
+   ],
+   "avoid": []
+  },
+  "secret": {
+   "use": [
+    "clé secrète",
+    "secret"
+   ],
+   "avoid": []
+  },
+  "passkey": {
+   "use": [
+    "clé d'accès"
+   ],
+   "avoid": []
+  },
+  "recovery code": {
+   "use": [
+    "code de récupération"
+   ],
+   "avoid": [
+    "code de secours"
+   ]
+  },
+  "backup code": {
+   "use": [
+    "code de secours",
+    "codes de secours"
+   ],
+   "avoid": [
+    "code de récupération"
+   ]
+  },
+  "two-factor": {
+   "use": [
+    "double authentification",
+    "2FA"
+   ],
+   "avoid": []
+  },
+  "sign in": {
+   "use": [
+    "se connecter",
+    "connexion",
+    "connecte-toi"
+   ],
+   "avoid": [
+    "s'inscrire"
+   ]
+  },
+  "sign out": {
+   "use": [
+    "se déconnecter",
+    "déconnexion"
+   ],
+   "avoid": []
+  },
+  "account": {
+   "use": [
+    "compte"
+   ],
+   "avoid": []
+  },
+  "post": {
+   "use": [
+    "post"
+   ],
+   "avoid": []
+  },
+  "reply": {
+   "use": [
+    "réponse",
+    "répondre"
+   ],
+   "avoid": []
+  },
+  "board": {
+   "use": [
+    "section"
+   ],
+   "avoid": [
+    "tableau",
+    "rubrique"
+   ]
+  },
+  "admin": {
+   "use": [
+    "admin"
+   ],
+   "avoid": []
+  },
+  "owner": {
+   "use": [
+    "propriétaire"
+   ],
+   "avoid": []
+  },
+  "ban": {
+   "use": [
+    "bannir",
+    "banni",
+    "bannissement"
+   ],
+   "avoid": []
+  },
+  "report": {
+   "use": [
+    "signalement",
+    "signaler"
+   ],
+   "avoid": [
+    "rapport"
+   ]
+  },
+  "block": {
+   "use": [
+    "bloquer",
+    "blocage"
+   ],
+   "avoid": []
+  },
+  "mute": {
+   "use": [
+    "mettre en sourdine",
+    "sourdine"
+   ],
+   "avoid": []
+  },
+  "profile": {
+   "use": [
+    "profil"
+   ],
+   "avoid": []
+  },
+  "draft": {
+   "use": [
+    "brouillon"
+   ],
+   "avoid": []
+  },
+  "notification": {
+   "use": [
+    "notification"
+   ],
+   "avoid": []
+  },
+  "bookmark": {
+   "use": [
+    "favori",
+    "enregistrer"
+   ],
+   "avoid": [
+    "marque-page"
+   ]
+  },
+  "forum": {
+   "use": [
+    "forum"
+   ],
+   "avoid": []
+  },
+  "member": {
+   "use": [
+    "membre"
+   ],
+   "avoid": []
+  },
+  "guest": {
+   "use": [
+    "invité"
+   ],
+   "avoid": []
+  },
+  "link": {
+   "use": [
+    "lien"
+   ],
+   "avoid": []
+  },
+  "CAPTCHA": {
+   "use": [
+    "CAPTCHA"
+   ],
+   "avoid": []
+  }
+ }
+}

@@ -28,6 +28,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { asFake, FakeNode, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { setGlobal } from "./helpers/globals.ts";
+import { mayKeepEnglish } from "./helpers/i18n-expectations.ts";
 
 const accountActions = new FakeNode("nav");
 const mobileBar = new FakeNode("nav");
@@ -292,7 +293,7 @@ test("new menu strings exist in en and all 74 locales, translated", () => {
     for (const key of ["nav.browse", "nav.account", "nav.more"]) {
       assert.equal(typeof table[key], "string", file + " " + key);
       assert.ok(table[key].trim(), file + " " + key);
-      if (file !== "en.json") assert.notEqual(table[key], english(key), file + " " + key + " is translated");
+      if (file !== "en.json" && !mayKeepEnglish(file, key)) assert.notEqual(table[key], english(key), file + " " + key + " is translated");
     }
   }
 });

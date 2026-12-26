@@ -23,6 +23,7 @@
 /scripts/build-anubis.ts       @ItsWempo
 /scripts/migrate-local.ts      @ItsWempo
 /scripts/release-notes.ts      @ItsWempo
+/scripts/release/              @ItsWempo
 /scripts/vendor-fetch.ts       @ItsWempo
 /scripts/vendor-importmap.ts   @ItsWempo
 
