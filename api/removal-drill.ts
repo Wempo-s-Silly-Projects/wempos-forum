@@ -493,7 +493,7 @@ async function cleanDrill(env: Env, drill: OpenDrill, now: number): Promise<bool
   ).bind(drill.requestId, hashes).all<Row>();
   await db.batch([
     db.prepare(`UPDATE removal_drills AS d SET copy_down = (SELECT ${COPY_DOWN_SQL} FROM ncii_requests r WHERE r.id = d.request_id), cleaned_at = ? WHERE id = ?`).bind(now, drill.id),
-    ...unrevokeStatements(db, "removal_suspects", drill.requestId ?? 0, others.map((row) => String(row.image_key))),
+    ...unrevokeStatements(db, "removal_suspects", drill.requestId ?? 0, others.map((row) => String(row.image_key)), now),
     // Replies people wrote there go with the thread; keep them like any deleted thread does.
     archivePostRowsStatement(db, `p.id IN (${THREAD_SQL.replaceAll("?1", "?")}) AND p.id NOT IN (SELECT value FROM json_each(?))`, [posts, posts, posts, posts], "post-delete", now),
     db.prepare("DELETE FROM posts WHERE id IN (SELECT value FROM json_each(?))").bind(posts),

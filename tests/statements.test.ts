@@ -27,7 +27,8 @@ import assert from "node:assert/strict";
 import type { DatabaseSync, SQLInputValue, SQLOutputValue } from "node:sqlite";
 import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
-import { TAKE_IT_DOWN_LAW } from "../api/take-it-down.ts";
+import { TAKE_IT_DOWN_LAW } from "../api/core/statements.ts";
+import { hideWaiting } from "../api/removal-clock.ts";
 import { runDuePostTimers } from "../api/post-timers.ts";
 import { KEEP_AFTER_END_SECONDS, KEEP_AT_MOST_SECONDS, pruneStatements } from "../api/statements.ts";
 
@@ -181,6 +182,62 @@ test("statement of reasons: take_it_down", async () => {
     [["take_it_down", "post", member], ["take_it_down", "image", member], ["take_it_down", "image", reporter]]);
   for (const row of rows()) assert.deepEqual([row.ground, row.ground_ref, row.origin], ["legal", TAKE_IT_DOWN_LAW, "notice"]);
   assert.doesNotMatch(JSON.stringify(rows()), /SECRET/);
+});
+
+// A day-old request nobody decided, about a post with a picture that someone
+// else posted too: both get hidden by the clock.
+async function clockHides(): Promise<{ id: number; hidden: Row[] }> {
+  const id = post();
+  const other = seedPost(db, { authorId: reporter, body: "same picture" });
+  for (const [key, postId, by] of [["1", id, member], ["2", other, reporter]] as const) {
+    run("INSERT INTO attachments (id, post_id, created_by, created_at, mime, version, status, hash) VALUES (?, ?, ?, ?, 'image/png', 'v', 'approved', ?)",
+      "00000000-0000-4000-8000-00000000000" + key, postId, by, now(), HASH);
+  }
+  const res = await call(env, "/api/take-it-down", { method: "POST", session: me,
+    body: { locations: `/posts/${id}`, details: "SECRET", actingFor: "self", goodFaith: true, signature: "SECRET", contact: "secret@example.com" } });
+  assert.equal(res.status, 201, await res.clone().text());
+  assert.deepEqual(await hideWaiting(env, now() + 86_401), [1]);
+  assert.equal(visibility(id), "hidden");
+  return { id, hidden: rows() };
+}
+const brief = (list: Row[]) => list.map((row) => [row.source, row.target_kind, row.user_id, row.reversal]);
+
+test("statement of reasons: removal_clock_hide, and it's over when the request is declined", async () => {
+  const { id, hidden } = await clockHides();
+  assert.deepEqual(brief(hidden), [
+    ["removal_clock_hide", "post", member, null], ["removal_clock_hide", "image", member, null], ["removal_clock_hide", "image", reporter, null],
+  ]);
+  for (const row of hidden) {
+    assert.deepEqual([row.ground, row.ground_ref, row.origin, row.automated_detection, row.automated_decision, row.decided_by],
+      ["legal", TAKE_IT_DOWN_LAW, "notice", 0, 1, null]);
+  }
+  assert.doesNotMatch(JSON.stringify(hidden), /SECRET|secret@/);
+  await send("/api/admin/take-it-down/1/decline", { session: owner });
+  assert.equal(visibility(id), "public");
+  assert.deepEqual(reversal(), ["restored", "restored", "restored"]);
+});
+
+test("statement of reasons: a person's removal replaces the clock's statements", async () => {
+  const { id } = await clockHides();
+  await send("/api/admin/take-it-down/1/remove", { body: { postIds: [id] }, session: owner });
+  assert.deepEqual(brief(rows()), [
+    ["removal_clock_hide", "post", member, "replaced"], ["removal_clock_hide", "image", member, "replaced"], ["removal_clock_hide", "image", reporter, "replaced"],
+    ["take_it_down", "post", member, null], ["take_it_down", "image", member, null], ["take_it_down", "image", reporter, null],
+  ]);
+});
+
+test("statement of reasons: a post two removal requests cover stays restricted until both are declined", async () => {
+  const { id } = await clockHides();
+  const second = await call(env, "/api/take-it-down", { method: "POST", session: me,
+    body: { locations: `/posts/${id}`, actingFor: "self", goodFaith: true, signature: "Sam Example", contact: "sam@example.com" } });
+  assert.equal(second.status, 201);
+  await hideWaiting(env, now() + 86_402);
+  await send("/api/admin/take-it-down/1/decline", { session: owner });
+  assert.equal(visibility(id), "hidden");
+  assert.deepEqual(reversal(), [null, null, null]);
+  await send("/api/admin/take-it-down/2/decline", { session: owner });
+  assert.equal(visibility(id), "public");
+  assert.deepEqual(reversal(), ["restored", "restored", "restored"]);
 });
 
 test("statement of reasons: unlist", async () => {

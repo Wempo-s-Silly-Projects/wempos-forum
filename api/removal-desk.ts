@@ -28,6 +28,7 @@
 // POST /api/admin/take-it-down/:id/remove   hide posts, delete every copy
 // POST /api/admin/take-it-down/:id/copies   decide altered copies found later
 // POST /api/admin/take-it-down/:id/decline  undo what the clock did
+import { postStatements, TAKE_IT_DOWN_LAW } from "./core/statements.ts";
 import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { HttpError, json, readJson } from "./core/http.ts";
 import { hex, nowSeconds } from "./core/crypto.ts";
@@ -230,6 +231,7 @@ async function fingerprintFirst(env: Env, keys: readonly string[]): Promise<void
 function hidePostStatements(db: ForumDb, postIds: readonly number[], actorId: number, now: number): ForumStatement[] {
   if (!postIds.length) return [];
   return [
+    ...postStatements(db, "take_it_down", postIds, { law: TAKE_IT_DOWN_LAW, decidedBy: actorId, now }, "always"),
     db.prepare("UPDATE posts SET visibility = 'hidden' WHERE id IN (SELECT value FROM json_each(?))").bind(list(postIds)),
     // A staff hold, so nothing shows them again by itself.
     db.prepare(
@@ -255,8 +257,7 @@ function watchStatements(db: ForumDb, requestId: number, keys: readonly string[]
   ];
 }
 
-const keepStatements = (db: ForumDb, requestId: number, keys: readonly string[]): ForumStatement[] => (keys.length ? [
-  ...unrevokeStatements(db, "removal_suspects", requestId, keys),
+const markKeptStatements = (db: ForumDb, requestId: number, keys: readonly string[]): ForumStatement[] => (keys.length ? [
   db.prepare("UPDATE removal_suspects SET state = 'kept' WHERE request_id = ?1 AND image_key IN (SELECT value FROM json_each(?2))").bind(requestId, list(keys)),
 ] : []);
 
@@ -276,8 +277,9 @@ async function avatarHashes(env: Env, keys: readonly string[]): Promise<string[]
   return hashes;
 }
 
-async function claimOrRefuse(db: ForumDb, requestId: number, now: number): Promise<void> {
-  if (await claimRequest(db, requestId, now)) return;
+async function claimOrRefuse(db: ForumDb, requestId: number, now: number): Promise<{ readonly held: boolean }> {
+  const claimed = await claimRequest(db, requestId, now);
+  if (claimed) return claimed;
   const open = await db.prepare("SELECT 1 FROM ncii_requests WHERE id = ? AND status = 'open' LIMIT 1").bind(requestId).first();
   if (open) throw new HttpError(409, "someone is deciding this one right now. try again in a minute.");
   throw new HttpError(409, "someone already decided this request. reload the list.");
@@ -287,7 +289,7 @@ async function removeForRequest(request: Request, env: Env, requestId: number): 
   const session = await requireResponder(request, env);
   const body = await readJson(request);
   const db = forumDb(env);
-  const open = await db.prepare("SELECT locations FROM ncii_requests WHERE id = ? AND status = 'open' LIMIT 1").bind(requestId).first<Row>();
+  const open = await db.prepare("SELECT locations, held_at FROM ncii_requests WHERE id = ? AND status = 'open' LIMIT 1").bind(requestId).first<Row>();
   if (!open) throw new HttpError(404, "couldn't find an open request with that number.");
   const postIds = await existingPosts(db, readPostIds(body.postIds));
   const known = await knownPictures(db, requestId);
@@ -304,19 +306,22 @@ async function removeForRequest(request: Request, env: Env, requestId: number): 
   const copies = keys.length ? Number((await db.prepare(
     "SELECT COUNT(DISTINCT post_id) AS n FROM attachments WHERE hash IN (SELECT value FROM json_each(?)) AND post_id NOT IN (SELECT value FROM json_each(?))",
   ).bind(list(keys), list(postIds)).first<Row>())?.n) || 0 : 0;
-  await fingerprintFirst(env, keys);
+  // The clock only has something to undo once it hid things, a day after its
+  // timer did these fingerprints. Both at once wouldn't fit in 50 queries.
+  if (!open.held_at) await fingerprintFirst(env, keys);
   const sameBytes = await avatarHashes(env, keys);
   const now = nowSeconds();
-  await claimOrRefuse(db, requestId, now);
+  const { held } = await claimOrRefuse(db, requestId, now);
   const actorId = Number(session.user.id);
   const undecided = [...(await knownPictures(db, requestId)).suspects].filter((key) => !kept.includes(key));
-  const undo = await undoClockStatements(db, requestId, { postIds, keys: [...keys, ...undecided] }, actorId, now);
+  const undo = held ? await undoClockStatements(db, requestId, { postIds, keys: [...keys, ...undecided] }, actorId, now) : [];
   const results = await db.batch([
     ...undo,
     ...hidePostStatements(db, postIds, actorId, now),
     ...deletePictureStatements(db, [...keys, ...sameBytes], requestId, actorId, now),
     ...watchStatements(db, requestId, keys, now),
-    ...keepStatements(db, requestId, kept),
+    // Undoing the clock's work above already put these back.
+    ...markKeptStatements(db, requestId, kept),
     db.prepare("DELETE FROM removal_targets WHERE request_id = ? AND blocked = 0").bind(requestId),
     stopClockStatement(db, requestId, now),
     db.prepare(
@@ -347,7 +352,8 @@ async function decideCopies(request: Request, env: Env, requestId: number): Prom
   await db.batch([
     ...deletePictureStatements(db, remove, requestId, Number(session.user.id), now),
     ...watchStatements(db, requestId, remove, now),
-    ...keepStatements(db, requestId, keep),
+    ...unrevokeStatements(db, "removal_suspects", requestId, keep, now),
+    ...markKeptStatements(db, requestId, keep),
     ...(decided ? [stopClockStatement(db, requestId, now)] : []),
     ...(remove.length ? [db.prepare("UPDATE ncii_requests SET removed_copies = removed_copies + ? WHERE id = ?").bind(remove.length, requestId)] : []),
   ]);

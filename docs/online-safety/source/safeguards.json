@@ -2896,7 +2896,7 @@
     ],
     "code": [
       {
-        "file": "api/attachments.ts",
+        "file": "api/core/blocked-pictures.ts",
         "symbol": "isNciiBlockedHash"
       }
     ],
@@ -3514,6 +3514,10 @@
       {
         "file": "api/take-it-down.ts",
         "symbol": "submitRequest"
+      },
+      {
+        "file": "api/removal-clock.ts",
+        "symbol": "fileRemovalRequest"
       }
     ],
     "test": {
@@ -3521,14 +3525,14 @@
       "name": "a guest can file without an account, the owner is told, and the deadline is 48 hours"
     },
     "proof": {
-      "file": "api/take-it-down.ts",
-      "find": "now + TAKE_IT_DOWN_DEADLINE_SECONDS",
-      "replace": "now"
+      "file": "api/removal-clock.ts",
+      "find": "return { id, dueAt: now + TAKE_IT_DOWN_DEADLINE_SECONDS, duplicate: false };",
+      "replace": "return { id, dueAt: now, duplicate: false };"
     }
   },
   {
     "id": "S-tid-owner",
-    "claim": "Only the owner can see take-it-down requests.",
+    "claim": "Only the owner, and the admins the owner picked as second responders, can see take-it-down requests.",
     "status": "live",
     "surfaces": [
       "staff"
@@ -3542,8 +3546,12 @@
     ],
     "code": [
       {
-        "file": "api/take-it-down.ts",
+        "file": "api/removal-desk.ts",
         "symbol": "listRequests"
+      },
+      {
+        "file": "api/removal-people.ts",
+        "symbol": "requireResponder"
       }
     ],
     "test": {
@@ -3551,14 +3559,14 @@
       "name": "only the owner can see or decide requests and holds"
     },
     "proof": {
-      "file": "api/take-it-down.ts",
-      "find": "async function listRequests(request: Request, env: Env): Promise<Response> {\n  await requireAdmin(request, env, false);",
-      "replace": "async function listRequests(request: Request, env: Env): Promise<Response> {"
+      "file": "api/removal-people.ts",
+      "find": "const allowed = (await removalPeople(forumDb(env))).some((person) => person.userId === Number(session.user.id));",
+      "replace": "const allowed = true;"
     }
   },
   {
     "id": "S-tid-remove",
-    "claim": "When the owner approves a take-it-down request, the posts they pick are hidden. Exact copies of those posts' images are deleted from posts, the GIF library and custom emoji, unless a legal hold means one has to be kept.",
+    "claim": "When the owner or a second responder approves a take-it-down request, the posts they pick are hidden. Exact copies of those posts' images are deleted from posts, the GIF library, custom emoji and private messages, unless a legal hold means one has to be kept.",
     "status": "live",
     "surfaces": [
       "images",
@@ -3574,8 +3582,12 @@
     ],
     "code": [
       {
-        "file": "api/take-it-down.ts",
-        "symbol": "removalStatements"
+        "file": "api/removal-desk.ts",
+        "symbol": "removeForRequest"
+      },
+      {
+        "file": "api/image-copies.ts",
+        "symbol": "deletePictureStatements"
       }
     ],
     "test": {
@@ -3583,8 +3595,39 @@
       "name": "removal hides the posts, deletes identical copies elsewhere and blocks the file"
     },
     "proof": {
-      "file": "api/take-it-down.ts",
-      "find": "db.prepare(`DELETE FROM attachments WHERE hash IN (${list}) AND ${NOT_HELD_SQL}`).bind(...hashes),",
+      "file": "api/image-copies.ts",
+      "find": "`DELETE FROM attachments WHERE hash IN ${listed} AND NOT EXISTS",
+      "replace": "`DELETE FROM attachments WHERE 0 AND hash IN ${listed} AND NOT EXISTS"
+    }
+  },
+  {
+    "id": "S-tid-clock",
+    "claim": "If nobody has decided a complete take-it-down request after 24 hours, the forum hides the posts and pictures it links to by itself, up to a daily limit. Custom emoji and library GIFs that many posts use wait for a person.",
+    "status": "live",
+    "surfaces": [
+      "images",
+      "posts"
+    ],
+    "kinds": [
+      "intimate-image",
+      "csea-images"
+    ],
+    "routes": [
+      "POST /api/take-it-down"
+    ],
+    "code": [
+      {
+        "file": "api/removal-clock.ts",
+        "symbol": "hideWaiting"
+      }
+    ],
+    "test": {
+      "file": "tests/removal-clock.test.ts",
+      "name": "at 24 hours the forum hides what was reported, and declining puts it all back"
+    },
+    "proof": {
+      "file": "api/removal-clock.ts",
+      "find": "    ...holdPostStatements(db, requestId, postIds, now),\n",
       "replace": ""
     }
   },
