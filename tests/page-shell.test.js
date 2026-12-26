@@ -69,6 +69,11 @@ test("EMOJI_SET=system leaves the emoji stylesheet out", async () => {
   assert.doesNotMatch((await openPage(env, "/")).html, /stylesheet/);
 });
 
+test("a page without a description of its own gets the forum's", async () => {
+  const { env } = await pages();
+  assert.match((await openPage(env, "/offline.html")).html, /<meta name="description" content="A friendly forum for the Polytoria community/);
+});
+
 test("an address that is no page is a 404, and so is a switched-off feature's page", async () => {
   const { env, switchOn } = await pages();
   for (const path of ["/", "/posts/1", "/.well-known/mcp-setup", "/offline.html", "/maintenance"]) assert.equal((await openPage(env, path)).status, 200, path);

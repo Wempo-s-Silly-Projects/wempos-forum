@@ -33,11 +33,11 @@
 // "dsa_report.<report id>" = { law, goodFaith, at, postId, decision?, decidedAt?, decidedBy? }.
 import { requireStaff } from "./core/auth.js";
 import { db, isoTime, parsedRow, rows } from "./core/db.js";
-import { HttpError, fail, json } from "./core/http.js";
+import { HttpError, json } from "./core/http.js";
 import { isModuleOn } from "./core/modules.js";
+import { routesFrom } from "./core/routes.js";
 import { notifyStatement } from "./notifications.js";
 
-const PATH = "/api/admin/dsa-reports";
 const MODULE = "dsa-reporting";
 const PREFIX = "dsa_report.";
 const MAX_LAW_CHARS = 200;
@@ -127,7 +127,6 @@ async function list(request, env) {
   });
 }
 
-export function handleDsaReportRoutes(request, env, url, path, method) {
-  if (path !== PATH) return null;
-  return method === "GET" ? list(request, env) : fail(405, "method_not_supported");
-}
+export const handleDsaReportRoutes = routesFrom([
+  { path: /^\/api\/admin\/dsa-reports$/, GET: list, strict: "that method isn't supported here." },
+]);

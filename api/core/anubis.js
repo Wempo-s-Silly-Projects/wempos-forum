@@ -343,7 +343,7 @@ export async function anubisProxy(request, env) {
   if (!url.pathname.startsWith(ANUBIS_RESERVED_PREFIX) || !captchaConfigured(env)) return null;
   const answer = await ask(request, env, url.pathname + url.search, true);
   if (answer && leavesForum(answer, url, env)) return jsonReply(400, "That link leads to another site.");
-  return answer || new Response("Anubis can't be reached right now. Try again in a moment!", {
+  return answer || new Response("Anubis is not reachable right now. Please try again in a moment.", {
     status: 503,
     headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "5" },
   });

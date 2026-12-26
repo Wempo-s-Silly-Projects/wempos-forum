@@ -20,14 +20,15 @@
 
 // A module's routes as a table: { path: /regex/, GET: handler, POST: ... }.
 // A handler gets (request, env, ctx, ...the groups the path matched).
-import { fail } from "./errors.js";
+import { HttpError, fail } from "./errors.js";
 
-/** The API handler for a table. A path that is there without this method is a 405 with `strict`, else someone else's. */
+/** The API handler for a table. A path that is there without this method is a 405 with `strict` (which may be its own text), else someone else's. */
 export const routesFrom = (table) => (request, env, url, path, method, ctx) => {
   for (const route of table) {
     const match = route.path.exec(path);
     if (!match) continue;
     if (Object.hasOwn(route, method)) return route[method](request, env, ctx, ...match.slice(1));
+    if (typeof route.strict === "string") throw new HttpError(405, route.strict, { code: "method_not_supported" });
     if (route.strict) fail(405, "method_not_supported");
   }
   return null;

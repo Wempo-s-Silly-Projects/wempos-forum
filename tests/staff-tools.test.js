@@ -181,6 +181,7 @@ test("staff see and delete private messages of reported conversations only", asy
 test("silencing stops a member from posting until it's lifted", async () => {
   const { admin, bob, switchOn, one } = await setup();
   switchOn("user-silence");
+  switchOn("bulk-actions");
   const silence = (username, more = {}) => admin("admin/silence", "POST", { username, hours: 24, reason: "cool down", ...more });
   assert.equal((await silence("olu")).status, 403);
   assert.equal((await silence("nobody")).status, 404);
@@ -189,6 +190,10 @@ test("silencing stops a member from posting until it's lifted", async () => {
   assert.equal((await silence("Bob")).status, 201);
   assert.equal((await silence("bob")).status, 409);
   assert.equal((await bob("posts", "POST", { body: "hello?" })).status, 403);
+  for (const [path, method] of [["silence", "PUT"], [`silence/${BOB}`, "GET"], ["bulk-hide", "GET"]]) {
+    const { status, body } = await admin(`admin/${path}`, method);
+    assert.deepEqual([status, body.error], [405, "that doesn't work here."], path);
+  }
   const [row] = (await admin("admin/silence")).body.silences;
   assert.deepEqual([row.username, row.by, row.reason], ["Bob", "Mia", "cool down"]);
   assert.equal((await admin(`admin/silence/${BOB}`, "DELETE")).status, 200);
