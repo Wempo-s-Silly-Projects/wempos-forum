@@ -35,6 +35,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, type Browser, type BrowserContext, type Page, type Response } from "playwright";
 import { VENDOR_PINS } from "../../src/client/vendor-cdn.ts";
+import { saveTouched, writeSentFrom } from "./coverage.ts";
 import { ROOT } from "./server.ts";
 
 export const BASE_URL = process.env.E2E_BASE_URL ?? "";
@@ -53,12 +54,22 @@ const TYPES: Record<string, string> = {
   js: "text/javascript", mjs: "text/javascript", css: "text/css", json: "application/json", wasm: "application/wasm",
 };
 
+// Everything that isn't this machine goes to a proxy that doesn't exist. The
+// route filter in Person.open only sees a request's first address, so a
+// redirect to the live site would slip past it; it can't slip past this.
+const LOCAL_ONLY = { server: "http://127.0.0.1:9", bypass: "localhost,*.localhost,127.0.0.1" };
+const isLocal = (url: string): boolean => /^(localhost|127\.0\.0\.1|.+\.localhost)$/.test(new URL(url).hostname);
+
 let browser: Browser | null = null;
+const unsaved = new Set<() => void>();
 export async function getBrowser(): Promise<Browser> {
-  browser ??= await chromium.launch();
+  browser ??= await chromium.launch({ proxy: LOCAL_ONLY });
   return browser;
 }
 export async function closeBrowser(): Promise<void> {
+  // Specs that never close their people still count what those people did.
+  for (const save of unsaved) save();
+  unsaved.clear();
   await browser?.close();
   browser = null;
 }
@@ -80,6 +91,8 @@ export class Person {
   readonly context: BrowserContext;
   readonly page: Page;
   readonly problems: string[] = [];
+  private readonly touched: string[] = [];
+  private closed = false;
   private allowed: Expected[] = [];
 
   private constructor(name: string, context: BrowserContext, page: Page) {
@@ -93,10 +106,41 @@ export class Person {
   static async open(name: string, signedInAs?: string): Promise<Person> {
     assert.ok(BASE_URL, "E2E_BASE_URL is not set: run the check with `pnpm e2e`");
     const storageState = signedInAs ? stateFile(signedInAs) : undefined;
-    const context = await (await getBrowser()).newContext({ locale: "en-US", timezoneId: "UTC", reducedMotion: "reduce", ...(storageState ? { storageState } : {}) });
+    const launched = await getBrowser();
+    // Headless Chromium says so in its user agent, and the forum then treats a
+    // signed-out visitor as a crawler (api/core/crawler-budget.ts): a copy of
+    // the feed up to 60 s old. People don't get that, so say what people say.
+    const userAgent = `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${launched.version().split(".")[0]}.0.0.0 Safari/537.36`;
+    const context = await launched.newContext({ userAgent, locale: "en-US", timezoneId: "UTC", reducedMotion: "reduce", ...(storageState ? { storageState } : {}) });
     context.setDefaultTimeout(STEP_MS);
     const page = await context.newPage();
     const person = new Person(name, context, page);
+    unsaved.add(person.save);
+    // What this person clicks and submits (tests/e2e/coverage.ts).
+    await context.exposeBinding("e2eTouched", (_source, key: string) => { person.touched.push(key); });
+    await context.addInitScript(() => {
+      const note = (key: string) => (globalThis as unknown as { e2eTouched(key: string): void }).e2eTouched(key);
+      const doc = (globalThis as unknown as { document: { addEventListener(type: string, listener: (event: { target: TouchTarget | null }) => void, capture: boolean): void } }).document;
+      interface TouchTarget { closest?(selector: string): { getAttribute(name: string): string | null } | null }
+      doc.addEventListener("click", ({ target }) => {
+        const name = target?.closest?.("button[data-action]")?.getAttribute("data-action");
+        if (name) note(`action ${name}`);
+      }, true);
+      doc.addEventListener("submit", ({ target }) => {
+        const name = target?.closest?.("form[data-form]")?.getAttribute("data-form");
+        if (name) note(`form ${name}`);
+      }, true);
+    });
+    // Which line of the client sent each write: Chromium keeps the call stack
+    // behind every request, across awaits once the debugger agent is on.
+    const devtools = await context.newCDPSession(page);
+    devtools.on("Network.requestWillBeSent", ({ request, initiator }) => {
+      const site = writeSentFrom(request.method, initiator.stack);
+      if (site) person.touched.push(site);
+    });
+    await devtools.send("Network.enable");
+    await devtools.send("Debugger.enable");
+    await devtools.send("Debugger.setAsyncCallStackDepth", { maxDepth: 16 });
     await context.route(() => true, async (route) => {
       const url = route.request().url();
       if (url.startsWith(BASE_URL) || (ADMIN_URL && url.startsWith(ADMIN_URL)) || url.startsWith("data:") || url.startsWith("blob:")) {
@@ -112,6 +156,9 @@ export class Person {
       }
       person.problems.push(`outside request refused: ${url}`);
       return route.abort("blockedbyclient");
+    });
+    page.on("request", (request) => {
+      if (request.redirectedFrom() && !isLocal(request.url())) person.problems.push(`redirected outside: ${request.url()}`);
     });
     page.on("dialog", (dialog) => { void dialog.accept(); });
     page.on("pageerror", (error) => person.problems.push(`page error: ${error.message}`));
@@ -156,6 +203,27 @@ export class Person {
     await this.page.waitForLoadState("networkidle", { timeout: STEP_MS }).catch(() => {
       this.problems.push(`page still busy after ${STEP_MS} ms at ${this.page.url()}`);
     });
+    await this.checkHidden();
+  }
+
+  // Anything marked hidden has to be gone from the screen. A CSS display rule
+  // beats the browser's own [hidden] rule, and then it quietly stays there.
+  // The emoji credit shows on purpose (public/fonts/twemoji/twemoji.css).
+  // A page that moves on while it is being read gets read again once it's there.
+  private async checkHidden(looksLeft = 3): Promise<void> {
+    if (this.page.isClosed()) return;
+    const shown = await this.page.locator('[hidden]:not([hidden="until-found"], [data-emoji-credit])').evaluateAll((elements) =>
+      elements.filter((element) => (element as unknown as { getClientRects(): { length: number } }).getClientRects().length > 0)
+        .map((element) => (element as unknown as { cloneNode(deep: boolean): { outerHTML: string } }).cloneNode(false).outerHTML.slice(0, 160)))
+      .catch((error: unknown) => {
+        if (looksLeft > 1 && String(error).includes("Execution context was destroyed")) return null;
+        throw error;
+      });
+    if (!shown) {
+      await this.page.waitForLoadState("networkidle", { timeout: STEP_MS });
+      return this.checkHidden(looksLeft - 1);
+    }
+    for (const element of new Set(shown)) this.problems.push(`${element} is marked hidden but still shows at ${this.page.url()}`);
   }
 
   // Runs one step and waits for the write it sends; returns that answer.
@@ -180,6 +248,7 @@ export class Person {
 
   // The oracle. Call after every action.
   async expectClean(step: string): Promise<void> {
+    await this.checkHidden();
     const line = await this.errorLine();
     const problems = [...this.problems, ...(line ? [`error shown to ${this.name}: "${line}"`] : [])];
     this.problems.length = 0;
@@ -214,7 +283,13 @@ export class Person {
     }
   }
 
+  private readonly save = (): void => { saveTouched(this.touched); };
+
   async close(): Promise<void> {
+    if (this.closed) return;
+    this.closed = true;
+    this.save();
+    unsaved.delete(this.save);
     await this.context.close();
   }
 }

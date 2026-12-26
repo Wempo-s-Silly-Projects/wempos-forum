@@ -21,6 +21,7 @@
 // The people every check starts from, made the way people make them: the
 // owner through first-time setup, everyone else through the sign-up form.
 import assert from "node:assert/strict";
+import { MODULES, MODULE_OFF } from "../../api/core/modules.ts";
 import { PASSWORD, Person, SETUP_SECRET } from "./browser.ts";
 
 export const OWNER = "wempo_owner";
@@ -75,6 +76,8 @@ export async function signIn(person: Person, username: string): Promise<void> {
 // token. Only for setting up the world; every checked action goes through
 // the real buttons.
 export async function callAs(person: Person, method: string, path: string, body: unknown = {}): Promise<{ status: number; data: unknown }> {
+  // The call needs the forum's own origin, so a blank page opens it first.
+  if (person.page.url() === "about:blank") await person.goto("/about");
   return person.page.evaluate(async ({ method, path, body }) => {
     // The page's own fetch (the Worker typings describe another one).
     const browserFetch = fetch as unknown as (url: string, init?: Record<string, unknown>) => Promise<{ status: number; json(): Promise<unknown> }>;
@@ -109,4 +112,23 @@ export async function buildWorld(): Promise<void> {
   const promoted = await callAs(owner, "POST", `/api/admin/users/${id}/promote`, {});
   assert.equal(promoted.status, 200, `promote admin_c: ${JSON.stringify(promoted)}`);
   await owner.close();
+}
+
+// Features that ship switched off. The ones left out change what everybody
+// may do (approval queues, limits for new members) or call Workers AI, which
+// the check has no line to; solo specs turn those on for themselves.
+const KEEP_OFF = new Set(["wemposclaude", "wempogpt", "clef-sorter", "must-approve-users", "approve-post-count", "newuser-limits"]);
+
+// The owner's switches for every optional feature, between the two phases.
+export async function switchExtras(enabled: boolean): Promise<void> {
+  const owner = await Person.open("owner-extras", "owner");
+  try {
+    await owner.goto("/about");
+    for (const { id } of MODULES.filter((entry) => entry.default === MODULE_OFF && !KEEP_OFF.has(entry.id))) {
+      const saved = await callAs(owner, "PUT", "/api/admin/modules", { id, enabled });
+      assert.equal(saved.status, 200, `switching ${id}: ${JSON.stringify(saved)}`);
+    }
+  } finally {
+    await owner.close();
+  }
 }

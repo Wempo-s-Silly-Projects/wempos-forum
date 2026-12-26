@@ -245,6 +245,7 @@ async function handleSetupStatusRoute(request: Request, env: Env, url: URL, path
       required: await setupRequired(env),
       secretConfigured: isValidSetupSecret(env.SETUP_SECRET),
       passwordSecurityConfigured: isValidPasswordPepper(env.PASSWORD_PEPPER),
+      selfHosted: env.SELF_HOSTED === "true",
     });
   }
   return null;
@@ -268,7 +269,7 @@ async function handleFirstAdminSetupRoute(request: Request, env: Env, url: URL, 
     await rateLimit(request, env, "setup");
     if (!(await setupRequired(env))) throw new HttpError(409, "First-time setup has already been completed.");
     if (!isValidSetupSecret(env.SETUP_SECRET)) {
-      throw new HttpError(503, "first-time setup is locked. configure SETUP_SECRET using Wrangler before creating the owner account.");
+      throw new HttpError(503, "first-time setup is locked. set SETUP_SECRET in the server's settings first (Cloudflare: wrangler secret put; your own server: it's made at install).");
     }
     const body = await readJson(request);
     const credentials = validateNewCredentials(body);
@@ -480,6 +481,14 @@ async function handleVersionRoute(request: Request, env: Env, url: URL, path: st
       version: typeof env.VERSION === "string" ? env.VERSION : "",
       commit: typeof env.COMMIT_SHA === "string" ? env.COMMIT_SHA : "",
     });
+  }
+  // Which migrations the live database has, by name (NAME-PRESENCE), so a
+  // release check can see a missing one from outside. The names are public:
+  // they are the file names in migrations/.
+  if (path === "/api/version/schema" && method === "GET") {
+    await rateLimit(request, env, "read");
+    const { results } = await forumDb(env).prepare("SELECT name FROM d1_migrations ORDER BY name").all<{ name: unknown }>();
+    return json({ migrations: results.map((row) => String(row.name)) });
   }
   return null;
 }

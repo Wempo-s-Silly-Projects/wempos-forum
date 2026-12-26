@@ -1,0 +1,182 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// The core reads a visitor makes. Guest answers are cached at Cloudflare's
+// edge under a key that knows nothing of versions, so a broken new build can
+// look fine for a minute on the old one's copy. Wherever the API takes a
+// cursor these ask with one nobody has used, which has to be built fresh.
+import { record, SmokeFailure, type Reply } from "./http.ts";
+import { expectJson, expectList, expectPage, expectText, fail, readPost, type Post } from "./judge.ts";
+import { thread, type Check, type Context } from "./context.ts";
+
+const HTML = { Accept: "text/html" };
+// Later than any activity (year 2100): the cursor matches the whole feed.
+const FAR_FUTURE = 4_102_444_800;
+const FAR_REPLY = 900_000_000_000_000;
+
+const freshFeed = (salt: number) => `/api/posts?before=1_${FAR_FUTURE}_${salt}`;
+
+function readPosts(reply: Reply): { readonly posts: readonly Post[]; readonly next: string | null } {
+  const value = expectJson(reply);
+  const posts = expectList(reply, value, "posts").map((post) => readPost(reply, post));
+  const next = value.nextBefore;
+  if (next !== null && typeof next !== "string" && typeof next !== "number") fail(reply, `no "nextBefore" cursor`);
+  return { posts, next: next === null ? null : String(next) };
+}
+
+async function home(context: Context): Promise<string> {
+  const reply = await context.client.ask("/", { headers: HTML });
+  // Kept before it is judged: a page with a wrong stamp still names its files.
+  context.homeHtml = expectText(reply, ["text/html"]);
+  expectPage(reply, context.target.commit);
+  return "the page has the app's root, script and build stamp";
+}
+
+// Fresh first, then what the home page itself asks for, then older pages,
+// until there is a thread with replies to open.
+async function feed(context: Context): Promise<string> {
+  const { client, salt, target } = context;
+  const fresh = readPosts(await client.ask(freshFeed(salt), { label: "GET /api/posts (fresh)" }));
+  context.threads = fresh.posts;
+  const hasReplies = () => context.threads.some((post) => post.replyCount > 0);
+  if (target.depth === "full" || !hasReplies()) {
+    const first = readPosts(await client.ask("/api/posts"));
+    // The fresh cursor leaves pinned threads out; the first page has them.
+    context.threads = [...first.posts, ...fresh.posts];
+  }
+  if (!hasReplies() && fresh.next) {
+    const older = readPosts(await client.ask(`/api/posts?before=${encodeURIComponent(fresh.next)}`, { label: "GET /api/posts (older)" }));
+    context.threads = [...context.threads, ...older.posts];
+  }
+  if (!context.threads.length) throw new SmokeFailure("GET /api/posts: no threads, so the thread view can't be checked");
+  return `${new Set(context.threads.map((post) => post.id)).size} threads listed`;
+}
+
+function checkReplies(reply: Reply, list: readonly unknown[], wanted: Post): void {
+  if (!list.length) fail(reply, "the replies are missing");
+  for (const item of list) {
+    readPost(reply, item);
+    if (record(record(item)?.parent)?.id !== wanted.id) fail(reply, "a reply from another thread");
+  }
+}
+
+async function threadView(context: Context): Promise<string> {
+  const wanted = thread(context);
+  const reply = await context.client.ask(`/api/posts/${wanted.id}`);
+  const value = expectJson(reply);
+  if (readPost(reply, value).id !== wanted.id) fail(reply, "another thread");
+  if (!wanted.replyCount) throw new SmokeFailure("no thread on the feed has replies, so they can't be checked");
+  checkReplies(reply, expectList(reply, value, "replies"), wanted);
+  return `thread ${wanted.id} opens with its replies`;
+}
+
+async function threadReplies(context: Context): Promise<string> {
+  const wanted = thread(context);
+  const reply = await context.client.ask(`/api/posts/${wanted.id}/replies?before=${FAR_REPLY + context.salt}`);
+  checkReplies(reply, expectList(reply, expectJson(reply), "replies"), wanted);
+  return `the replies of thread ${wanted.id} load on their own`;
+}
+
+// The server writes the thread's own head into its page and falls back to a
+// general one when that read breaks, so the address in it is the proof.
+async function threadPage(context: Context): Promise<string> {
+  const { id } = thread(context);
+  const reply = await context.client.ask(`/posts/${id}`, { headers: HTML });
+  const html = expectPage(reply, context.target.commit);
+  if (!new RegExp(`<link\\b[^>]*rel="canonical"[^>]*href="[^"]*/posts/${id}["/?-]`, "i").test(html)) {
+    fail(reply, "the page doesn't know its thread");
+  }
+  return `the page of thread ${id} loads`;
+}
+
+async function profile(context: Context): Promise<string> {
+  const { author } = thread(context);
+  const reply = await context.client.ask(`/api/users/${encodeURIComponent(author)}`, { label: "GET /api/users/<author>" });
+  const user = expectJson(reply);
+  if (user.username !== author || typeof user.id !== "number") fail(reply, "another member, or none");
+  if (user.hidden !== true && typeof user.postsCount !== "number") fail(reply, "the profile has no post count");
+  return "a thread author's profile loads";
+}
+
+async function search(context: Context): Promise<string> {
+  const { author } = thread(context);
+  const reply = await context.client.ask(`/api/search?q=${encodeURIComponent(author)}`);
+  const value = expectJson(reply);
+  for (const post of expectList(reply, value, "posts")) readPost(reply, post);
+  const users = expectList(reply, value, "users");
+  if (!users.some((user) => record(user)?.username === author)) fail(reply, "doesn't find a member who is there");
+  return "finds a thread's author by name";
+}
+
+async function board(context: Context): Promise<string> {
+  const { board: slug } = thread(context);
+  // Suggestions sort by votes and take another kind of cursor.
+  const cursor = slug === "suggestions" ? "" : `&before=1_${FAR_FUTURE}_${context.salt}`;
+  const reply = await context.client.ask(`/api/posts?board=${encodeURIComponent(slug)}${cursor}`, { label: "GET /api/posts?board" });
+  const { posts } = readPosts(reply);
+  if (posts.some((post) => post.board !== slug)) fail(reply, "a thread from another board");
+  const page = await context.client.ask(`/c/${encodeURIComponent(slug)}`, { headers: HTML, label: "GET /c/<board>" });
+  expectPage(page, context.target.commit);
+  return `the board's list (${posts.length}) and page load`;
+}
+
+async function suggestions(context: Context): Promise<string> {
+  const { posts } = readPosts(await context.client.ask("/api/posts?board=suggestions", { label: "GET /api/posts?board=suggestions" }));
+  return `the list sorted by votes loads (${posts.length})`;
+}
+
+// These two addresses always count as bot traffic. Once bots have used up
+// their share of the day (api/core/crawler-budget.ts) the forum turns them
+// away until midnight UTC, on a healthy build as well.
+function botsTurnedAway({ status, text }: Reply): boolean {
+  return status === 503 && text.startsWith("crawlers and bots have used up their share");
+}
+
+async function rss(context: Context): Promise<string> {
+  const reply = await context.client.ask("/feed.xml");
+  if (botsTurnedAway(reply)) return "not looked at: today's bot allowance is used up";
+  const xml = expectText(reply, ["application/rss+xml", "application/xml", "text/xml"]);
+  if (!/<rss\b/.test(xml) || !/<\/rss>\s*$/.test(xml)) fail(reply, "not a whole RSS document");
+  thread(context);
+  if (!xml.includes("<item>")) fail(reply, "no items, but the forum has threads");
+  return "the feed is whole and has items";
+}
+
+async function robots(context: Context): Promise<string> {
+  const reply = await context.client.ask("/robots.txt");
+  if (botsTurnedAway(reply)) return "not looked at: today's bot allowance is used up";
+  if (!/^User-agent:/im.test(expectText(reply, ["text/plain"]))) fail(reply, "no rules in it");
+  return "has rules";
+}
+
+// In order: later checks open the thread the feed found.
+export const READ_CHECKS: readonly Check[] = [
+  { name: "home page", light: true, run: home },
+  { name: "feed", light: true, run: feed },
+  { name: "thread view", light: true, run: threadView },
+  { name: "thread replies", run: threadReplies },
+  { name: "thread page", run: threadPage },
+  { name: "profile", run: profile },
+  { name: "search", run: search },
+  { name: "board", run: board },
+  { name: "suggestions board", run: suggestions },
+  { name: "rss", run: rss },
+  { name: "robots.txt", run: robots },
+];

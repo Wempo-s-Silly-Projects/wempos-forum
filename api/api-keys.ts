@@ -144,7 +144,7 @@ async function holderOf(request: Request, env: Env): Promise<KeyHolder> {
   if (row.last_used_at === null || Number(row.last_used_at) < at - TOUCH_EVERY_SECONDS) {
     await forumDb(env).prepare("UPDATE api_keys SET last_used_at = ? WHERE id = ?").bind(at, Number(row.key_id)).run();
   }
-  return { keyId: Number(row.key_id), userId: Number(row.user_id), username: String(row.username), role: String(row.role), scopes: splitScopes(row.scopes) };
+  return { keyId: Number(row.key_id), userId: Number(row.user_id), username: String(row.username), role: publicRole(String(row.role)), scopes: splitScopes(row.scopes) };
 }
 
 async function handleKeyRoute(request: Request, env: Env, path: string): Promise<Response> {
@@ -154,7 +154,7 @@ async function handleKeyRoute(request: Request, env: Env, path: string): Promise
   const holder = await holderOf(request, env);
   if (!holder.scopes.includes(scope as KeyScope)) throw new HttpError(403, "that key can't do that.");
   if (scope === "unread") return json({ unread: await unreadCount(env, holder.userId, holder.role) }, 200, NO_STORE);
-  return json({ id: holder.userId, username: holder.username, role: publicRole(holder.role), scopes: holder.scopes }, 200, NO_STORE);
+  return json({ id: holder.userId, username: holder.username, role: holder.role, scopes: holder.scopes }, 200, NO_STORE);
 }
 
 export async function handleApiKeyRoutes(request: Request, env: Env, url: URL): Promise<Response | null> {

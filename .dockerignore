@@ -1,0 +1,26 @@
+# Copyright 2026 ItsWempo
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 ItsWempo
+#
+# What `docker build .` leaves out: local state, secrets, caches and the
+# Anubis build (the image builds its own).
+.git
+**/node_modules
+.wrangler
+.tsbuild
+.claude
+.team
+.remember
+.superpowers
+.firecrawl
+coverage
+data
+anubis/build
+.dev.vars
+.dev.vars.*
+**/.env
+**/.env.*
+.npmrc
+**/*.sqlite
+**/*.sqlite-*
+**/*.tar.gz
