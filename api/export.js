@@ -195,7 +195,8 @@ async function readAccount(env, userId) {
   };
 }
 
-async function buildExport(env, userId) {
+/** Everything the forum keeps about a member, for their download and the parent page. */
+export async function buildExport(env, userId) {
   const [account, sections, signupConsent, memberFacts, recoveryEmail] = await Promise.all([
     readAccount(env, userId), readSections(env, userId), readSignupConsentRecord(db(env), userId),
     readMemberFactsForExport(db(env), userId), recoveryEmailForExport(env, userId),
