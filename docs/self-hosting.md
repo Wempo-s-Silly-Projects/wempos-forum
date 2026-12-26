@@ -1,15 +1,21 @@
 # running your own Wempo's Forum
 
 wanna run your own forum? you can run your own copy of Wempo's Forum on
-your own Cloudflare account :3 a copy is two workers that share one D1
-database:
+your own Cloudflare account :3
 
-- **the forum** (this repository), and
-- **Wempo Accounts**, the sign-in site
+**want the easy way?** [the deploy button](../deploy/community/README.md) does
+all of this for you, with no terminal. this page is the by-hand way, for when
+you want to control every step.
+
+members sign in on the forum itself, so one worker and one D1 database is all
+you need. if you run several sites that should share accounts, you can add a
+second worker (optional, step 8):
+
+- **Wempo Accounts**, a shared sign-in site
   ([Wempo-s-Silly-Projects/wempo-accounts](https://github.com/Wempo-s-Silly-Projects/wempo-accounts)).
   members sign in there, and it sends them back to your forum signed in.
 
-this is the same pairing wempos-forum.com runs. the forum is free software
+wempos-forum.com runs with both. the forum is free software
 under the GNU AGPL, version 3 or later: if you run a changed copy for other
 people, you must offer them its source code.
 
@@ -17,7 +23,7 @@ people, you must offer them its source code.
 
 - a Cloudflare account (the Workers free plan is enough to start).
 - Node.js 22 or newer and [pnpm](https://pnpm.io). use pnpm, not npm.
-- this repository and the Wempo Accounts repository, cloned.
+- this repository, cloned.
 
 ## 1. install
 
@@ -32,8 +38,7 @@ pnpm exec wrangler login
 pnpm exec wrangler d1 create my-forum-data
 ```
 
-keep the `database_name` and `database_id` it prints. Wempo Accounts uses
-this same database later.
+keep the `database_name` and `database_id` it prints.
 
 ## 3. make your wrangler.toml
 
@@ -49,13 +54,13 @@ line marked `CHANGE ME`:
 | `name` | your forum worker's name, e.g. `my-forum`. |
 | `database_name`, `database_id` | the values from step 2. |
 | `SITE_ORIGIN` | your forum's public address, e.g. `https://forum.example.org`. leave it empty to use the `workers.dev` address. when set, the `workers.dev` address redirects there. |
-| `ACCOUNTS_ORIGIN` | your Wempo Accounts address, e.g. `https://accounts.example.org`. Sign-in does not work until this is set. |
+| `ACCOUNTS_ORIGIN` | your Wempo Accounts address, e.g. `https://accounts.example.org`. leave it empty to let members sign in on the forum itself. |
 | `SOURCE_URL` | where the footer's **source code** link points. leave it empty to link the upstream repository at the deployed commit. if you modify the forum, point this at YOUR source, e.g. `https://git.example.org/you/my-forum` (see below). only `https://` addresses are used. |
 | `RELAY_WORKER_NAME` | the name your Wempo Accounts copy knows this forum by. keep `wempos-forum` unless you changed it there. |
 | `OG_IMAGE_URL` | optional. the picture link previews show for every page. leave it empty to use the forum's own `/og-image.png`, or set a full `https://` (or `http://`) image address, ideally 1200x630. anything that isn't such an address falls back to the default. |
 | `ANALYTICS_ENABLED` | optional, off in the example file. see step 11. |
 | `AUTOMOD_ENABLED` | optional, left out (off) in the example file. see step 12. |
-| `[[services]] service` | your Wempo Accounts worker's name (from step 8). |
+| `[[services]] service` | your Wempo Accounts worker's name (from step 8). without Wempo Accounts, delete the whole `[[services]]` block. |
 
 to use your own domain, add it as a custom domain for the worker in the
 Cloudflare dashboard, then set `SITE_ORIGIN` to it.
@@ -79,7 +84,6 @@ for the value:
 ```sh
 pnpm exec wrangler secret put PASSWORD_PEPPER
 pnpm exec wrangler secret put SETUP_SECRET
-pnpm exec wrangler secret put RELAY_TOKEN
 ```
 
 - `PASSWORD_PEPPER`: a long random value (32 to 256 characters). it is mixed
@@ -87,8 +91,8 @@ pnpm exec wrangler secret put RELAY_TOKEN
   in any more.
 - `SETUP_SECRET`: a long random value (32 or more characters). you type it
   once on the `/setup` page to create the owner account.
-- `RELAY_TOKEN`: a long random value shared with Wempo Accounts. set the same
-  value on both workers.
+- `RELAY_TOKEN`: only if you add Wempo Accounts (step 8). a long random value,
+  set the same way and the same on both workers.
 
 optional, only if you also run Wempo Chat and want members to link their
 accounts: `pnpm exec wrangler secret put CHAT_LINK_TOKEN` (a long random
@@ -191,10 +195,9 @@ pnpm run deploy
 always deploy with `pnpm run deploy`: it stamps the build with the current
 commit so open browser tabs know when to load fresh code.
 
-## 8. deploy Wempo Accounts alongside
+## 8. deploy Wempo Accounts alongside (optional)
 
-members sign in through Wempo Accounts, so your forum needs its own copy.
-clone
+skip this unless you want one sign-in shared by several sites. to add it, clone
 [wempo-accounts](https://github.com/Wempo-s-Silly-Projects/wempo-accounts)
 and follow its README, with these settings so the two workers find each other:
 

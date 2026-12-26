@@ -84,3 +84,14 @@ Making intervals longer would trade freshness for requests. That's your call, so
 | All three | | 98 (192 → 94 with chat on, 72 → 34 with chat off) |
 
 Rough daily total, if each of 500 members has a visible tab open for about 30 minutes a day: polling went from about 63,000 requests (chat on) or 33,000 (chat off) to about 48,000 or 18,000. With all three longer intervals it would be about 23,500 or 8,500. Those are just the repeating polls, before any page views or crawler traffic.
+
+## One request per page view
+
+The page's document already carries the answers every page asks for on start-up, as JSON in `<script type="application/json" id="boot-data">` (`api/boot-island.ts`): setup status, build stamp, session, community emoji, moderation notices, who's online for guests, and on a thread page the thread itself. Each answer goes through the same checks a separate request would, and is handed out once (`src/client/early-fetch.ts`).
+
+| Page | Guest | Member |
+|---|---|---|
+| Home or a board | 7 → **2** | 8 → **3** |
+| A thread | 8 → **1** | 10 → **2** |
+
+Counted in Chromium on a local forum. A feed stays its own request, because the document and a feed together would come close to the free plan's 50 database queries per request. A member's extra request is the presence heartbeat, which `who-online.ts` sends. Robots never run the page's scripts, so they get no answers in the page; a headless browser counts as one unless you give it a normal user agent.

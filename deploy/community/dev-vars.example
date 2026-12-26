@@ -1,10 +1,6 @@
-# The two secrets your forum needs. Cloudflare asks for them when you press
-# the Deploy button. Leave this file as it is: never write real values here.
+# The one secret your forum asks for. Cloudflare shows a box for it when you
+# press the Deploy button. Leave this file as it is: never write real values here.
 
-# A long random phrase, 32 to 256 characters (six or more random words works).
-# It protects your members' passwords. Save a copy and never change it.
-PASSWORD_PEPPER=""
-
-# Your one-time owner code, at least 32 characters. Use a different phrase from
-# the one above. You type it once on your forum's /setup page.
+# Your one-time owner code, at least 32 characters (six or more random words
+# works). You type it once on your new forum to become its owner.
 SETUP_SECRET=""

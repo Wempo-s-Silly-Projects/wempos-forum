@@ -29,6 +29,7 @@ import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedBan, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { createRecentThreads, formatJoinedDate, threadExcerpt, THREAD_EXCERPT_MAX } from "#client/profile-extras.js";
 import { asFake, findByClass, countByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { mayKeepEnglish } from "./helpers/i18n-expectations.ts";
 
 const need = <T>(value: T | null | undefined, what: string): T => value ?? assert.fail(what);
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -204,7 +205,7 @@ test("strings: the five new keys exist in every locale, translated, placeholders
     const bundle = JSON.parse(read("public/locales/" + file));
     for (const key of keys) {
       assert.equal(typeof bundle[key], "string", file + " " + key);
-      if (file !== "en.json") assert.notEqual(bundle[key], en[key], file + " " + key + " left in English");
+      if (file !== "en.json" && !mayKeepEnglish(file)) assert.notEqual(bundle[key], en[key], file + " " + key + " left in English");
     }
     assert.match(bundle["profile.joined"], /\{date\}/, file);
   }

@@ -33,6 +33,7 @@ import { existsSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSyn
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { toLatin } from "../tests/helpers/serbian-script.ts";
+import { defaultPaths, syncNew } from "./i18n-check.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const LOCALES_DIR = process.env.WEMPO_LOCALES_DIR ? resolve(process.env.WEMPO_LOCALES_DIR) : join(ROOT, "public", "locales");
@@ -208,6 +209,10 @@ if (isCli) {
     } else {
       usage();
     }
+    // Keep the stale ledger (i18n/sources) in step: a new key is recorded as
+    // matching today's English; a removed one drops out. Skipped when only
+    // the locales point at a copy, so tests never touch the real ledger.
+    if (!process.env.WEMPO_LOCALES_DIR || process.env.WEMPO_I18N_DIR) syncNew(defaultPaths());
   } catch (error) {
     process.stderr.write((error instanceof Error ? error.message : String(error)) + "\n");
     process.exit(1);
