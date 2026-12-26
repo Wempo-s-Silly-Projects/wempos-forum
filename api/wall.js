@@ -29,6 +29,7 @@ import { HttpError, json, rateLimit, readJson } from "./core/http.js";
 import { assertKidText, isKidAccount } from "./core/kid-limits.js";
 import { profileHiddenFrom } from "./core/post-flags.js";
 import { isStaffViewer, publicRole } from "./core/roles.js";
+import { AUTHOR_IS_NEW_SQL } from "./core/shapers.js";
 import { banFilterSql } from "./core/visibility.js";
 import { applyWordFilter } from "./filter.js";
 import { filterWords } from "./filterstore.js";
@@ -39,7 +40,8 @@ export const WALL_PAGE_LIMIT = 50;
 const unavailable = () => new HttpError(403, "that wall isn't available.");
 
 const WALL_SELECT =
-  "SELECT w.id, w.body, w.pinned_at, w.created_at, w.author_id, u.username AS author_username, u.role AS author_role " +
+  "SELECT w.id, w.body, w.pinned_at, w.created_at, w.author_id, u.username AS author_username, u.role AS author_role, " +
+    `${AUTHOR_IS_NEW_SQL} ` +
     "FROM wall_posts w JOIN users u ON u.id = w.author_id ";
 
 const iso = (seconds) => new Date(Number(seconds) * 1000).toISOString();
@@ -49,7 +51,7 @@ const publicNote = (row) => ({
   body: row.body,
   pinnedAt: row.pinned_at ? iso(row.pinned_at) : null,
   createdAt: iso(row.created_at),
-  author: { id: Number(row.author_id), username: row.author_username, role: row.author_role ? publicRole(row.author_role) : null },
+  author: { id: Number(row.author_id), username: row.author_username, role: row.author_role ? publicRole(row.author_role) : null, isNew: Number(row.author_is_new) === 1 },
 });
 
 // Pinned notes first (newest pin on top), then newest first.

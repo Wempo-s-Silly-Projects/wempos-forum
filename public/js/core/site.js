@@ -94,7 +94,7 @@ export const onAdminHost = () => adminOrigin() !== "" && location.origin === adm
 export const deskHref = (path = "/admin") => (adminOrigin() && !onAdminHost() ? adminOrigin() + path : path);
 export const handoffHref = () => "/admin-handoff/start?next=" + encodeURIComponent(location.pathname || "/admin");
 /** Addresses only the server answers: a click on one is a real page load. */
-export const isServerPath = (pathname) => pathname.startsWith("/admin-handoff/");
+export const isServerPath = (pathname) => pathname.startsWith("/admin-handoff/") || pathname === "/site-lock";
 
 /** Where a page lives when it isn't on this host, else "". */
 export function otherHostUrl(pageName) {

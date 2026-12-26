@@ -119,7 +119,8 @@ function settingsPage(first) {
   } } });
   paint();
   return el("div", { class: "desk-settings" },
-    el("div", { class: "desk-settings-tools" }, el("label", { class: "desk-settings-search" }, search), label),
+    el("div", { class: "desk-settings-tools" }, el("label", { class: "desk-settings-search" }, search), label,
+      typeof first.siteLockUrl === "string" && el("a", { class: "button", href: first.siteLockUrl, text: t("siteLock.link") })),
     status, el("div", { class: "desk-settings-layout" }, rail, rows));
 }
 
