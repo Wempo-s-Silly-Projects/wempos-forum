@@ -162,16 +162,18 @@ const escaped = (value) => String(value)
   .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
 const STYLE = `
+@font-face{font-family:"Forum";src:url(/fonts/forum/comic-neue-bold.woff2);font-display:swap}
+@font-face{font-family:"Forum";src:url(/fonts/forum/comic-relief-bold-latin.woff2);font-weight:700;font-display:swap}
 :root{color-scheme:light dark;--bg:#397357;--dot:#4b8a6b;--bar:#245f49;--pane:#fffaf0;--ink:#24364a;--muted:#52606f;--line:#8a7d62;--field:#fff;--red:#a33d3d;--focus:#0758c9}
 @media (prefers-color-scheme:dark){:root{--bg:#131b27;--dot:#26344a;--bar:#245f49;--pane:#1d2836;--ink:#e8e4d8;--muted:#a4aeba;--line:#71839a;--field:#131b27;--red:#ff8f8f;--focus:#8ab6ff}}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;min-height:100svh;padding:clamp(1rem,12vh,7rem) 1rem 1rem;color:var(--ink);background:var(--bg) radial-gradient(var(--dot) 1.5px,transparent 1.5px) 0 0/18px 18px;font:1rem/1.5 "Trebuchet MS","Segoe UI",sans-serif}
+body{margin:0;min-height:100vh;min-height:100svh;padding:clamp(1rem,12vh,7rem) 1rem 1rem;color:var(--ink);background:var(--bg) radial-gradient(var(--dot) 1.5px,transparent 1.5px) 0 0/18px 18px;font:1rem/1.5 "Comic Sans MS","Forum","Trebuchet MS","Segoe UI",sans-serif}
 main{width:min(100%,40rem);margin:0 auto;filter:drop-shadow(0 3px 6px #0006)}
-.studs{height:8px;margin:0 14px;background:repeating-linear-gradient(90deg,var(--bar) 0 20px,transparent 20px 32px)}
-.bar{margin:0;padding:.8rem 1.2rem;border-radius:.5rem .5rem 0 0;color:#fff;background:var(--bar);font:700 1.6rem/1.3 "Comic Sans MS","Chalkboard SE","Trebuchet MS",cursive}
+.studs{height:8px;margin:0 14px;background-image:linear-gradient(90deg,transparent 6px,var(--bar) 6px 26px,transparent 26px);background-size:32px 100%;background-repeat:round no-repeat}
+.bar{margin:0;padding:.8rem 1.2rem;border-radius:.5rem .5rem 0 0;color:#fff;background:var(--bar);font-size:1.6rem;font-weight:700;line-height:1.3}
 .pane{padding:clamp(1.2rem,6vw,2.5rem);min-height:18rem;border-radius:0 0 .5rem .5rem;background:var(--pane)}
 h1{margin:0;font-size:1.6rem;line-height:1.3}
-p{margin:.4rem 0 1.2rem;color:var(--muted)}
+p{margin:.4rem 0 1.2rem;color:var(--muted);text-wrap:pretty}
 label{display:block;margin-bottom:.35rem;font-weight:700}
 .field{position:relative;max-width:22rem}
 .field svg{position:absolute;left:.8rem;top:50%;width:1.1rem;height:1.1rem;translate:0 -50%;fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round;pointer-events:none}
@@ -198,7 +200,7 @@ function pageResponse(env, request, title, body, status, extra = {}) {
     "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", ...extra,
   }));
   headers.set("Content-Security-Policy",
-    `default-src 'none'; style-src 'nonce-${nonce}'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`);
+    `default-src 'none'; style-src 'nonce-${nonce}'; img-src 'self'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`);
   // Not no-referrer: with that, browsers send "Origin: null" with a form.
   headers.set("Referrer-Policy", "same-origin");
   const html = `<!doctype html>
