@@ -32,12 +32,17 @@ const told = ({ status, changes, sent }) => `${status}, changed ${[...new Set(ch
 /** What's wrong with one cell, or null. */
 async function judge(action, by, side) {
   const allowed = RULES[action][side].includes(by);
-  const result = await attempt(action, by, side);
+  const result = await attempt(action, by, side, { withBystander: allowed });
   const cell = `${action} as ${by} (${side}): `;
-  if (!allowed) return didSomething(result) ? `${cell}should be refused, but ${told(result)}` : null;
-  if (!wentThrough(result) || (!ANSWERS_ONLY.includes(action) && !didSomething(result))) return `${cell}should go through, but ${told(result)} ${result.text.slice(0, 160)}`;
   const limits = result.limits.join(" ");
-  return limits === RULES[action].limits.join(" ") ? null : `${cell}should spend [${RULES[action].limits.join(" ")}], but spent [${limits}]`;
+  const limitsWrong = limits === RULES[action].limits.join(" ") ? null : `${cell}should spend [${RULES[action].limits.join(" ")}], but spent [${limits}]`;
+  if (!allowed) {
+    if (didSomething(result)) return `${cell}should be refused, but ${told(result)}`;
+    return RULES[action].guessers?.includes(by) ? limitsWrong : null;
+  }
+  if (!wentThrough(result) || (!ANSWERS_ONLY.includes(action) && !didSomething(result))) return `${cell}should go through, but ${told(result)} ${result.text.slice(0, 160)}`;
+  if (result.touched.length) return `${cell}also changed somebody else's ${[...new Set(result.touched.map(({ table }) => table))].join(", ")}`;
+  return limitsWrong;
 }
 
 test("every action has a rule, and every rule an action", () => {

@@ -27,6 +27,7 @@
 // own(who, limits)            only on their own things
 // split(mine, theirs, limits) one list for their own, one for somebody else's
 // nobody                      not even the owner
+// guess(who, limits)          nobody either, but a wrong guess counts against the limits
 //
 // `limits` names the rate limits it spends, in order.
 import { VIEWERS } from "./world.js";
@@ -56,6 +57,7 @@ const can = (who, limits) => ({ mine: but(who, "guest"), theirs: who, limits: na
 const own = (who, limits) => ({ mine: who, theirs: NOBODY, limits: names(limits) });
 const split = (mine, theirs, limits) => ({ mine, theirs, limits: names(limits) });
 const nobody = { mine: NOBODY, theirs: NOBODY, limits: [] };
+const guess = (who, limits) => ({ ...nobody, guessers: who, limits: names(limits) });
 
 export const RULES = Object.freeze({
   // Getting in and out.
@@ -70,10 +72,10 @@ export const RULES = Object.freeze({
   "POST /api/auth/password/reset": can(EVERYONE, "login"),
   "POST /api/auth/email/verify": can(EVERYONE, "login"),
   "POST /api/auth/owner-recovery": can(EVERYONE, "setup"),
-  "POST /api/auth/owner-recovery | a wrong key": nobody,
+  "POST /api/auth/owner-recovery | a wrong key": guess(EVERYONE, "setup"),
   "POST /api/setup": can(GUEST, "setup"),
   "POST /api/setup | the forum has an owner": nobody,
-  "POST /api/setup | a wrong key": nobody,
+  "POST /api/setup | a wrong key": guess(GUEST, "setup"),
   "POST /api/appeals": can(EVERYONE, "write login login"),
   "POST /api/me/invite": can(NOT_BLOCKED, "write"),
 
@@ -83,7 +85,7 @@ export const RULES = Object.freeze({
   "POST /api/kids/consent": can(EVERYONE, "register"),
   "POST /api/kids/parent/link": can(EVERYONE, "register"),
   "POST /api/kids/parent": can(EVERYONE, "write"),
-  "POST /api/kids/parent | a link that isn't one": nobody,
+  "POST /api/kids/parent | a link that isn't one": guess(EVERYONE, "write"),
   "POST /api/admin/kid-requests/:id/approve": can(OWNER, UNLIMITED),
   "POST /api/admin/kid-requests/:id/refuse": can(OWNER, UNLIMITED),
 
@@ -385,21 +387,24 @@ export const RULES = Object.freeze({
   // ---- the same actions where the answer is meant to change ----------------------
   "POST /api/auth/login | from a banned network": nobody,
   "POST /api/auth/register | from a banned network": nobody,
-  "POST /api/auth/register | invite only, no code": nobody,
+  "POST /api/auth/register | invite only, no code": guess(GUEST, "register"),
+  "POST /api/auth/login | a wrong password": guess(EVERYONE, "login login"),
+  "POST /api/auth/totp | a wrong code": guess(EVERYONE, "totp totp"),
   "POST /api/auth/login | still waiting for approval": nobody,
-  "POST /api/auth/password/reset | a link that isn't one": nobody,
+  "POST /api/auth/password/reset | a link that isn't one": guess(EVERYONE, "login"),
   "POST /api/auth/password/reset | 2FA is on, no code": can(EVERYONE, "login"),
-  "POST /api/auth/email/verify | a link that isn't one": nobody,
+  "POST /api/auth/email/verify | a link that isn't one": guess(EVERYONE, "login"),
   "POST /api/auth/kid-request | kid accounts are off": nobody,
-  "POST /api/auth/kid-setup | a link that isn't one": nobody,
-  "POST /api/kids/consent | a link that isn't one": nobody,
-  "POST /api/appeals | a wrong password": nobody,
-  "PATCH /api/me/password | a wrong password": nobody,
+  "POST /api/auth/kid-setup | a link that isn't one": guess(GUEST, "register"),
+  "POST /api/kids/consent | a link that isn't one": guess(EVERYONE, "register"),
+  "POST /api/appeals | a wrong password": guess(EVERYONE, "write login login"),
+  "PATCH /api/me/password | a wrong password": guess(but(SIGNED_IN, "banned", "admin-no-2fa"), "password-change"),
   "POST /api/me/delete | on legal hold": nobody,
-  "POST /api/me/email | a wrong password": nobody,
-  "POST /api/me/totp/setup | a wrong password": nobody,
-  "POST /api/me/totp/disable | a wrong code": nobody,
-  "POST /api/me/totp/backups/generate | a wrong code": nobody,
+  "POST /api/me/accounts-v2/upgrade | a wrong password": guess(but(SIGNED_IN, "banned", "admin-no-2fa"), "password-change"),
+  "POST /api/me/email | a wrong password": guess(SIGNED_IN, "password-change"),
+  "POST /api/me/totp/setup | a wrong password": guess(SIGNED_IN, "totp"),
+  "POST /api/me/totp/disable | a wrong code": guess(SIGNED_IN, "totp"),
+  "POST /api/me/totp/backups/generate | a wrong code": guess(SIGNED_IN, "totp"),
   "POST /api/me/facts | already said they're too young": nobody,
   "POST /api/users/:id/block | yourself": nobody,
   "POST /api/users/:id/block | the owner": can(but(SIGNED_IN, "banned", "owner"), "write"),
@@ -453,7 +458,8 @@ export const RULES = Object.freeze({
   "POST /api/admin/reports/:id/resolve | claimed by another admin": nobody,
   "POST /api/ownership/offer | to a member": nobody,
   "POST /api/ownership/offer | to an admin without 2FA": nobody,
-  "POST /api/ownership/offer | a wrong password": nobody,
+  "POST /api/ownership/offer | a wrong password": guess(OWNER, "password-change"),
+  "POST /api/ownership/accept | a wrong password": guess(["admin"], "password-change"),
   "POST /api/ownership/accept | the offer ran out": nobody,
   "POST /api/automod/action | in a conversation nobody reported": nobody,
   "POST /api/relay/password-verify | without the key": nobody,
@@ -473,7 +479,7 @@ export const UNSETTLED = Object.freeze({
   "POST /api/admin/cases/:case/overturn | your own": ["admin", "owner"],
   "POST /api/admin/users/:id/hide-recent | an admin's": ["admin"],
   "POST /api/admin/users/:id/promote | a kid": ["owner"],
-  "POST /mcp | lobby_post": WALLED,
+  "POST /mcp | lobby_post": ["kid", "paused-kid"],
 });
 
 /** These answer without changing anything, so a yes is judged by the answer alone. */

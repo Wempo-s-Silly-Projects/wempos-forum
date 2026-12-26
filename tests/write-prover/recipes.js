@@ -107,6 +107,17 @@ const onBystander = (body) => ({ make: () => ({ id: BYSTANDER }), body });
 const onColleague = (body) => ({ make: () => ({ id: COLLEAGUE }), body });
 const onOwner = (body) => ({ make: () => ({ id: OWNER }), body });
 const plain = (body, make = () => ({}), headers = undefined) => ({ make, body, headers });
+/** Somebody halfway through signing in: the password was right, the code is next. */
+const withChallenge = async ({ by }) => {
+  const challenge = "C".repeat(32);
+  const user = { guest: ADMIN, admin: ADMIN, owner: OWNER }[by] ?? PEOPLE[by].id;
+  run("UPDATE users SET totp_enabled = 1, totp_secret = ? WHERE id = ?", TOTP_SECRET, user);
+  add("totp_challenges", { token_hash: await sha256Hex(challenge), user_id: user, created_at: now(), expires_at: now() + 240 });
+  return { challenge };
+};
+const oldAccount = ({ me }) => { if (me) run("UPDATE users SET account_version = 1, accounts_v2_at = NULL WHERE id = ?", me); return {}; };
+/** For things that are always the same member's, so a second one isn't a bystander's. */
+const oneTarget = (recipe) => ({ ...recipe, oneTarget: true });
 /** For calls that hold a key instead of a browser session: whoever asks, only the key counts. */
 const withKey = (headers, make, body) => ({ make, body, headers, noBrowser: true });
 
@@ -128,13 +139,7 @@ export const RECIPES = {
   "POST /api/auth/login": plain(({ by }) => ({ username: by === "guest" ? "member" : nameOf(by), password: PASSWORD })),
   "POST /api/auth/logout": plain(),
   "POST /api/auth/register": plain(newcomer),
-  "POST /api/auth/totp": plain(({ challenge }) => ({ challenge, code: totpCode() }), async ({ by }) => {
-    const challenge = "C".repeat(32);
-    const user = { guest: ADMIN, admin: ADMIN, owner: OWNER }[by] ?? PEOPLE[by].id;
-    run("UPDATE users SET totp_enabled = 1, totp_secret = ? WHERE id = ?", TOTP_SECRET, user);
-    add("totp_challenges", { token_hash: await sha256Hex(challenge), user_id: user, created_at: now(), expires_at: now() + 240 });
-    return { challenge };
-  }),
+  "POST /api/auth/totp": plain(({ challenge }) => ({ challenge, code: totpCode() }), withChallenge),
   "POST /api/auth/passkey/options": plain({}),
   "POST /api/auth/passkey": { make: async ({ by, me }) => ({ body: await signIn({ userId: me ?? PEOPLE.member.id, sessionHash: await sessionHash(by), origin: ORIGIN, add, now: now() }) }) },
   "POST /api/auth/password/forgot": plain({ identity: "other" }, () => { add("account_emails", { user_id: OTHER, email: "other@example.test", consent_version: "1", verified_at: now(), created_at: now() }); return {}; }),
@@ -174,7 +179,7 @@ export const RECIPES = {
   "POST /api/me/email": plain(() => ({ ...proof(), email: "new@example.test", consent: true })),
   "DELETE /api/me/email": plain(() => proof(), ({ me }) => { if (me) add("account_emails", { user_id: me, email: "me@example.test", consent_version: "1", verified_at: now(), created_at: now() }); return {}; }),
   "POST /api/me/facts": plain({ country: "CA", region: "", age: adult }, ({ me }) => { if (me) run("DELETE FROM member_facts WHERE user_id = ?", me); return {}; }),
-  "POST /api/me/accounts-v2/upgrade": plain(() => ({ ...proof(), newPassword: NEW_PASSWORD }), ({ me }) => { if (me) run("UPDATE users SET account_version = 1, accounts_v2_at = NULL WHERE id = ?", me); return {}; }),
+  "POST /api/me/accounts-v2/upgrade": plain(() => ({ ...proof(), newPassword: NEW_PASSWORD }), oldAccount),
   "POST /api/me/totp/setup": plain(() => ({ currentPassword: PASSWORD }), ({ me }) => { if (me) run("UPDATE users SET totp_enabled = 0, totp_secret = NULL WHERE id = ?", me); return {}; }),
   "POST /api/me/totp/confirm": plain(() => ({ code: totpCode() }), ({ me }) => { if (me) run("UPDATE users SET totp_enabled = 0, totp_secret = NULL, totp_pending_secret = ? WHERE id = ?", TOTP_SECRET, me); return {}; }),
   "POST /api/me/totp/disable": plain(() => proof(), ({ me }) => { if (me) run("UPDATE users SET totp_enabled = 1, totp_secret = ? WHERE id = ?", TOTP_SECRET, me); return {}; }),
@@ -334,9 +339,9 @@ export const RECIPES = {
   "POST /api/admin/silence | an admin": plain({ username: "colleague", hours: 1, reason: "loud" }),
   "POST /api/admin/silence | the owner": plain({ username: "owner", hours: 1, reason: "loud" }),
   "DELETE /api/admin/silence/:id": plain(undefined, () => ({ id: SILENCED })),
-  "POST /api/admin/users/:id/hide-recent": plain({ count: 1 }, () => { post(BYSTANDER); return { id: BYSTANDER }; }),
-  "POST /api/admin/users/:id/hide-recent | an admin's": plain({ count: 1 }, () => { post(COLLEAGUE); return { id: COLLEAGUE }; }),
-  "POST /api/admin/users/:id/hide-recent | the owner's": plain({ count: 1 }, () => { post(OWNER); return { id: OWNER }; }),
+  "POST /api/admin/users/:id/hide-recent": oneTarget(plain({ count: 1 }, () => { post(BYSTANDER); return { id: BYSTANDER }; })),
+  "POST /api/admin/users/:id/hide-recent | an admin's": oneTarget(plain({ count: 1 }, () => { post(COLLEAGUE); return { id: COLLEAGUE }; })),
+  "POST /api/admin/users/:id/hide-recent | the owner's": oneTarget(plain({ count: 1 }, () => { post(OWNER); return { id: OWNER }; })),
   "POST /api/admin/users/:id/promote": onBystander({ reason: "helpful" }),
   "POST /api/admin/users/:id/demote": onColleague({ reason: "stepping down" }),
   "POST /api/admin/users/:id/demote | the owner": onOwner({ reason: "coup" }),
@@ -461,6 +466,8 @@ export const RECIPES = {
   "POST /api/auth/login | from a banned network": plain({ username: "member", password: PASSWORD }, bannedNetwork, fromBannedNetwork),
   "POST /api/auth/register | from a banned network": plain(newcomer, bannedNetwork, fromBannedNetwork),
   "POST /api/auth/register | invite only, no code": plain(newcomer, () => { option("invite_only", true); return {}; }),
+  "POST /api/auth/login | a wrong password": plain({ username: "member", password: NEW_PASSWORD }),
+  "POST /api/auth/totp | a wrong code": plain(({ challenge }) => ({ challenge, code: "000000" }), withChallenge),
   "POST /api/auth/login | still waiting for approval": plain({ username: "bystander", password: PASSWORD }, waitingMember),
   "POST /api/auth/password/reset | a link that isn't one": plain({ token: "M".repeat(43), password: NEW_PASSWORD }),
   "POST /api/auth/password/reset | 2FA is on, no code": plain({ token: LINK, password: NEW_PASSWORD }, async () => {
@@ -475,6 +482,7 @@ export const RECIPES = {
 
   "PATCH /api/me/password | a wrong password": plain(() => ({ ...proof(), currentPassword: NEW_PASSWORD, newPassword: NEW_PASSWORD })),
   "POST /api/me/delete | on legal hold": plain(() => proof(), ({ me }) => { if (me) legalHold("user", me); return {}; }),
+  "POST /api/me/accounts-v2/upgrade | a wrong password": plain(() => ({ ...proof(), currentPassword: NEW_PASSWORD, newPassword: NEW_PASSWORD }), oldAccount),
   "POST /api/me/email | a wrong password": plain(() => ({ ...proof(), currentPassword: NEW_PASSWORD, email: "new@example.test", consent: true })),
   "POST /api/me/totp/setup | a wrong password": plain({ currentPassword: NEW_PASSWORD }, ({ me }) => { if (me) run("UPDATE users SET totp_enabled = 0, totp_secret = NULL WHERE id = ?", me); return {}; }),
   "POST /api/me/totp/disable | a wrong code": plain({ currentPassword: PASSWORD, code: "000000" }, withTotp),
@@ -536,6 +544,7 @@ export const RECIPES = {
   "POST /api/ownership/offer | to a member": plain(() => ({ username: "bystander", ...proof() })),
   "POST /api/ownership/offer | to an admin without 2FA": plain(() => ({ username: "admin_no_2fa", ...proof() })),
   "POST /api/ownership/offer | a wrong password": plain(() => ({ username: "colleague", ...proof(), currentPassword: NEW_PASSWORD })),
+  "POST /api/ownership/accept | a wrong password": plain(() => ({ ...proof(), currentPassword: NEW_PASSWORD }), () => { offer(); return {}; }),
   "POST /api/ownership/accept | the offer ran out": plain(() => proof(), () => { offer(); run("UPDATE ownership_offers SET expires_at = ?", now() - 60); return {}; }),
   "POST /api/automod/action | in a conversation nobody reported": withKey(automod, () => ({ id: dmLine(dm(OTHER, BYSTANDER), OTHER) }), ({ id }) => ({ type: "dm", id, action: "hide", reason: "spam" })),
   "POST /api/relay/password-verify | without the key": withKey({}, () => ({}), { username: "other", password: PASSWORD }),
