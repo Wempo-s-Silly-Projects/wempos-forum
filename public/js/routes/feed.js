@@ -36,7 +36,7 @@ import {
   setMessage,
 } from "../dom.js";
 import { state } from "../state.js";
-import { renderHomeAccess } from "./auth.js";
+import { renderHomeAccess,                } from "./auth.js";
 import { renderTotpSettings } from "./twofa.js";
 import { renderAccountSecurity } from "../account-security.js";
 import { renderRecoveryEmailSettings } from "../recovery-email.js";
@@ -146,7 +146,7 @@ import { createSavedSearch } from "../saved-search.js";
                        
                                 
                                    
-                                     
+                                 
                                 
  
                                       
@@ -435,7 +435,7 @@ function renderHome(context             , data          , route           ) {
   renderIntroduction();
   renderHomeAccess(session, {
     setupRequired: Boolean(context.setupRequired),
-    setupConfigured: Boolean(context.setupConfigured),
+    setupLock: context.setupLock,
     selfHosted: Boolean(context.selfHosted),
   });
   renderHomeContent(session, data, route);

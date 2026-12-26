@@ -108,6 +108,8 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   can't have.
 - `/users`, `/top`, `/filter` and `/pub/...` say "page not found" while their
   feature is off, not "something went wrong".
+- The composer hides the poll button while polls are switched off, and a
+  refused invite code says why.
 - Making or deleting a bookmark folder and saving the rules show their message
   again. It used to vanish right away.
 - "which U.S. state?" only shows up when you pick the United States now. It

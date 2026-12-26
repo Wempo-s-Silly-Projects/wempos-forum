@@ -30,6 +30,7 @@ import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { forgetConfigCache } from "../api/core/config-cache.ts";
 import { call, forgeSession, makeRequest, seedBan, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { FakeNode, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
+import { flushCounts } from "../api/core/write-behind.ts";
 import {
   MODULES, MODULE_OFF, MODULE_ON, dependentsOf, isModuleOn, moduleEnvName, moduleForPath, resolveModules,
 } from "../api/core/modules.ts";
@@ -298,6 +299,7 @@ test("analytics: the owner's off row stops new page counts", async () => {
     await worker.fetch(new Request("https://wempos-forum.com/rules", { headers }), env,
       { waitUntil: (promise: Promise<unknown>) => { pending.push(promise); } } as unknown as ExecutionContext);
     await Promise.all(pending);
+    await flushCounts(env);
     return (env.__sqlite.prepare("SELECT COALESCE(SUM(views), 0) AS n FROM page_view_counts").get() as { n: number }).n;
   };
   const first = await count();
@@ -402,8 +404,10 @@ test("shell: only the default-off modules ride the meta by default; off browser 
   assert.doesNotMatch(await shell(env), /site-modules-off/);
   storeRow(env, "chat", false);
   storeRow(env, "embeds", false);
-  storeRow(env, "polls", false); // server-only: not in the meta
-  assert.match(await shell(env), /<meta name="site-modules-off" content="chat,embeds">/);
+  storeRow(env, "polls", false); // the composer hides its poll button
+  storeRow(env, "wall", false); // server-only: not in the meta
+  const off = /<meta name="site-modules-off" content="([^"]*)">/.exec(await shell(env))?.[1]?.split(",").sort();
+  assert.deepEqual(off, ["chat", "embeds", "polls"]);
 });
 
 const docWith = (content: string | null) => makeFakeDocument({

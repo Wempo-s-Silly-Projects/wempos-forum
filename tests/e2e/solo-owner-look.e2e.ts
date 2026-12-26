@@ -23,7 +23,7 @@
 // every visitor changes while it runs.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { BASE_URL, closeBrowser, Person } from "./browser.ts";
+import { closeBrowser, Person } from "./browser.ts";
 import { unique } from "./kit.ts";
 import { cleanUp, deskPage, ownerAtDesk, seeStatus } from "./owner-kit.ts";
 import { callAs } from "./people.ts";
@@ -83,8 +83,8 @@ test("the owner writes the rules; visitors read them, and the editor opens with 
     await page.fill("#rules-input", rules);
     const saved = await owner.write("POST", /^\/api\/rules$/, () => page.click('[data-action="save-forum-rules"]'));
     assert.equal(saved.status, 200, saved.text);
-    // Saving lands on the rules page, on the forum's own host.
-    await page.waitForURL(`${BASE_URL}/rules`);
+    // The desk has its own host: saving stays there and says so.
+    await seeStatus(owner, "rules saved!");
     await owner.settle();
     await owner.expectClean("saving the rules");
   };

@@ -136,7 +136,7 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
   }),
   entry({
     id: "polls", category: "posting", labelKey: "boards.pollsLabel", descriptionKey: "modules.desc.polls",
-    default: MODULE_ON, paths: Object.freeze([/^\/api\/posts\/[0-9]+\/poll$/]),
+    default: MODULE_ON, client: true, paths: Object.freeze([/^\/api\/posts\/[0-9]+\/poll$/]),
   }),
   entry({
     id: "wall", category: "users", labelKey: "wall.title", descriptionKey: "modules.desc.wall",

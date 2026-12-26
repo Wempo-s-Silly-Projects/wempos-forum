@@ -30,27 +30,36 @@
 //     --migrate all|none        none forgets the new migrations
 //     --captcha                 with the real Anubis
 //     --spread <ms>             how long a deployment takes to arrive (3000)
+//     --checks                  first run what GitHub requires of the app, here
+//     --watch <s>               how long to watch it live (15; really 180)
 //     --app accounts --forum <checkout>
 //                               releases Wempo Accounts instead; the forum
 //                               runs beside it and answers its FORUM_WORKER
 //
-// The gate needs GitHub and the live site, so here it always says yes. That
-// makes the rehearsal harder than a real release, not easier. The last line
-// is a JSON report; the exit code only says if the rehearsal itself worked.
-import { execFileSync } from "node:child_process";
+// The gate needs GitHub and the live site. Without --checks it always says yes
+// here, which is harder than a real release, not easier. With --checks it runs
+// the commands behind the required checks in the new checkout, and nothing
+// else of the gate. The last line is a JSON report; the exit code only says if
+// the rehearsal itself worked.
+import { execFileSync, spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { smoke } from "../../scripts/release/smoke.ts";
 import { VERSION_CHECK } from "../../scripts/release/smoke/checks-deployment.ts";
 import { runTrain } from "../../scripts/release/train.ts";
-import type { AppName, TrainReport } from "../../scripts/release/types.ts";
+import type { AppName, CheckResult, TrainReport } from "../../scripts/release/types.ts";
 import { startLocalCloud, type LocalCloud, type VisitorReport } from "./local-cloud.ts";
 
 const SECOND = 1000;
-const TIMES = { stepWatchMs: 10 * SECOND, watchMs: 15 * SECOND, pollMs: 3 * SECOND, settleMs: 40 * SECOND };
+const TIMES = { stepWatchMs: 10 * SECOND, pollMs: 3 * SECOND, settleMs: 40 * SECOND };
 const DIRECT_WATCH_MS = 15 * SECOND;
 const VISIT_EVERY_MS = 250;
+// The commands behind REQUIRED_CHECKS in scripts/release/gate/apps.ts.
+const CHECKS: Readonly<Record<AppName, ReadonlyArray<readonly [name: string, command: string, ...args: string[]]>>> = {
+  forum: [["check", "bash", "scripts/check.sh"], ["Browser check", process.execPath, "scripts/e2e.ts"]],
+  accounts: [["test", process.execPath, "--test"]],
+};
 // Sign-in says "wrong password" when the forum can't be asked, so the last one
 // stands in for people who sign in.
 const ACCOUNTS_PATHS = ["/", "/api/me", "/js/accounts.js", "/?return=https%3A%2F%2Fwempos-forum.com", "/api/version/relay"];
@@ -61,6 +70,7 @@ const { values } = parseArgs({
     "remove-secret": { type: "string", multiple: true, default: [] }, var: { type: "string", multiple: true, default: [] },
     stamp: { type: "string" }, migrate: { type: "string", default: "all" },
     captcha: { type: "boolean", default: false }, spread: { type: "string", default: "3000" },
+    checks: { type: "boolean", default: false }, watch: { type: "string", default: "15" },
     app: { type: "string", default: "forum" }, forum: { type: "string" },
   },
 });
@@ -97,13 +107,24 @@ interface Release {
   readonly stamp: string;
 }
 
+function gateHere(root: string): readonly CheckResult[] {
+  if (!values.checks) return [{ name: "gate", ok: true, ms: 0, detail: "not rehearsed" }];
+  return CHECKS[app].map(([name, command, ...args]) => {
+    const started = Date.now();
+    note(`running "${name}"`);
+    // Their output goes to stderr: stdout is for the report.
+    const { status } = spawnSync(command, args, { cwd: root, stdio: ["ignore", 2, 2] });
+    return { name, ok: status === 0, ms: Date.now() - started, detail: status === 0 ? "green here" : "red here" };
+  });
+}
+
 async function byTrain({ cloud, root, commit, stamp }: Release): Promise<TrainReport> {
   return await runTrain({
     app, root, commit, stamp, origin: cloud.origin, migrations: migrationNames(root), steps: [],
-    ...TIMES, versionCheck: VERSION_CHECK.name, allowRemoved: [],
+    ...TIMES, watchMs: Number(values.watch) * SECOND, versionCheck: VERSION_CHECK.name, allowRemoved: [],
   }, {
     platform: cloud, smoke, affinity: async () => false,
-    gate: async () => [{ name: "gate", ok: true, ms: 0, detail: "not rehearsed" }],
+    gate: async () => gateHere(root),
     now: () => Date.now(), sleep: (ms) => new Promise((done) => { setTimeout(done, ms); }),
     log: ({ at, stage, text }) => note(`${at.slice(11, 19)} ${stage}: ${text}`),
   });
@@ -128,7 +149,7 @@ function summary(seen: VisitorReport, candidate: string | null, liveAtEnd: reado
 
 async function pagesToRead(cloud: LocalCloud): Promise<readonly string[]> {
   if (app === "accounts") return ACCOUNTS_PATHS;
-  const { threads } = await cloud.seed();
+  const { threads } = await cloud.seed({ kinds: true });
   return ["/", `/api/posts/${threads[0]}`, "/api/posts", `/posts/${threads[0]}`];
 }
 

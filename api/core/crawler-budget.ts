@@ -49,7 +49,6 @@ import { agentFromRequest } from "./agent-auth.ts";
 import { readSession } from "./auth.ts";
 import { cookieValue } from "./cookies.ts";
 import { sha256Hex } from "./crypto.ts";
-import { markCrawlerRequest } from "./edge-cache.ts";
 import { boundForumDb, forumDb, type ForumDb } from "./forum-db.ts";
 import { readSettingRows, resolveSettings } from "./site-settings.ts";
 
@@ -74,7 +73,7 @@ const BROWSER_UA = /Mozilla|Opera/;
 const ROBOT_UA = new RegExp([
   "bot", "crawl", "spider", "slurp", "scrap", "archiver", "externalhit", "fetcher", "headless", "phantom",
   "python", "curl", "wget", "httpclient", "okhttp", "go-http", "java/", "libwww", "axios", "node-fetch",
-  "undici", "aiohttp", "perplexity", "anthropic", "openai", "bytespider", "ccbot", "autorag",
+  "undici", "aiohttp", "perplexity", "anthropic", "openai", "bytespider", "ccbot", "autorag", "ai-search",
 ].join("|"), "i");
 
 export type TrafficClass = "member" | "guest" | "bot";
@@ -343,7 +342,6 @@ export async function withCrawlerBudget(
   const path = new URL(request.url).pathname;
   if (UNCOUNTED_PREFIXES.some((prefix) => path.startsWith(prefix))) return answer(env);
   if ((await classifyRequest(request, env, path)) !== "bot") return answer(env);
-  markCrawlerRequest(request);
   const now = Date.now();
   rollDay(now);
   if (overBudget()) {
