@@ -464,8 +464,10 @@ export async function listRootPosts(env: Env, viewer: Viewer, options: FeedOptio
         sql + "AND " + pinned + " IS NULL " + (unpinnedKeyset ? keyset : "") + boardSql + order + room,
         [...values, ...(unpinnedKeyset ? keysetValues : []), ...boardValues])
       : [];
-    const rows = await loadPostsInOrder(env, viewer, select, [...pinnedIds, ...unpinnedIds]);
-    const hasMore = rows.length > FEED_PAGE_SIZE;
+    const ids = [...pinnedIds, ...unpinnedIds];
+    const rows = await loadPostsInOrder(env, viewer, select, ids);
+    // Counted on the ids: a row phase 2 leaves out must not end the feed early.
+    const hasMore = ids.length > FEED_PAGE_SIZE;
     const shown = rows.slice(0, FEED_PAGE_SIZE);
     const last = shown.length ? shown[shown.length - 1] : null;
     return {
@@ -493,8 +495,9 @@ export async function listRootPosts(env: Env, viewer: Viewer, options: FeedOptio
     }
     sql += "AND p.board = 'suggestions' ORDER BY " + SUGGESTION_SCORE_SQL +
       " DESC, p.id DESC LIMIT " + (FEED_PAGE_SIZE + 1);
-    const rows = await loadPostsInOrder(env, viewer, select, await pickIds(env, sql, values));
-    const hasMore = rows.length > FEED_PAGE_SIZE;
+    const ids = await pickIds(env, sql, values);
+    const rows = await loadPostsInOrder(env, viewer, select, ids);
+    const hasMore = ids.length > FEED_PAGE_SIZE;
     const shown = rows.slice(0, FEED_PAGE_SIZE);
     const last = shown.length ? shown[shown.length - 1] : null;
     return {
@@ -537,8 +540,9 @@ export async function listRootPosts(env: Env, viewer: Viewer, options: FeedOptio
     values.push(options.sinceSeconds);
   }
   sql += "ORDER BY " + (options.sortNew ? "p.created_at DESC, " : "") + "p.id DESC LIMIT " + (FEED_PAGE_SIZE + 1);
-  const rows = await loadPostsInOrder(env, viewer, select, await pickIds(env, sql, values));
-  const hasMore = rows.length > FEED_PAGE_SIZE;
+  const ids = await pickIds(env, sql, values);
+  const rows = await loadPostsInOrder(env, viewer, select, ids);
+  const hasMore = ids.length > FEED_PAGE_SIZE;
   const shown = rows.slice(0, FEED_PAGE_SIZE).map((row) => publicPost(row, 0));
   const posts = await withSubscriptionFlags(forumDb(env), viewer, await withBookmarkFlags(forumDb(env), viewer, await withReplyMetadata(forumDb(env), viewer,
     await withAttachments(forumDb(env), viewer, shown))));
