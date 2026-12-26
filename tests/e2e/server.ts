@@ -96,7 +96,9 @@ async function waitUntilUp(baseUrl: string, child: ChildProcess, log: () => stri
 
 // `commit` stamps the pages like a real deploy, which turns the service
 // worker and the app archives on; without it the forum runs like `pnpm dev`.
-export async function startForum({ commit = "" }: { commit?: string } = {}): Promise<Forum> {
+// `seed` fills the migrated database before the Worker starts (scripts/live-soak.ts).
+interface ForumOptions { commit?: string; seed?: (persistDir: string) => void }
+export async function startForum({ commit = "", seed }: ForumOptions = {}): Promise<Forum> {
   const persistDir = mkdtempSync(join(tmpdir(), "wempos-e2e-"));
   const configPath = join(ROOT, `.wrangler-e2e-${process.pid}.toml`);
   writeFileSync(configPath, e2eConfigText(readFileSync(join(ROOT, "wrangler.toml"), "utf8")));
@@ -105,6 +107,7 @@ export async function startForum({ commit = "" }: { commit?: string } = {}): Pro
     .filter((name, index, all) => all.indexOf(name) === index)
     .slice(0, 2); // top level: FORUM_DB and SEARCH_DB; [env.beta] comes later
   for (const name of names) migrate(configPath, persistDir, name);
+  seed?.(persistDir);
 
   const port = await freePort();
   const inspector = await freePort();

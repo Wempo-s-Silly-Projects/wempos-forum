@@ -645,7 +645,8 @@ test("the send limit reaches people before second devices, and the people it's a
   await schedulePostPush(w.env, null, { postId: reply, actorId: w.id.bob ?? 0, actorUsername: "bob" });
   const sent = w.service.sent.map((push) => push.url.split("/").pop() ?? "");
   assert.equal(sent.length, MAX_PUSH_SENDS_PER_EVENT);
-  assert.deepEqual(sent.slice(0, 2).sort(), ["author", "mentioned"]);
+  // They go out side by side, so the order here isn't the order picked.
+  assert.ok(sent.includes("author") && sent.includes("mentioned"), sent.join(", "));
   assert.equal(new Set(sent.map((tag) => tag.split("-").pop())).size, sent.length, "one device each");
 });
 

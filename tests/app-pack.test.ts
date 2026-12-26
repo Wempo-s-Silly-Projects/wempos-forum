@@ -33,7 +33,8 @@ import { tokenizer } from "acorn";
 import { BOOT_PACK_URL, REST_PACK_URL, blankComments, buildPacks, packBytes } from "../scripts/app-pack.ts";
 import { buildManifest } from "../scripts/sw-manifest.ts";
 
-const BOOT_BUDGET_KB = 330;
+// 327 KB, then 332 with the live connection (2026-12-26).
+const BOOT_BUDGET_KB = 335;
 const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const { boot, rest } = buildPacks("abc1234");
 
