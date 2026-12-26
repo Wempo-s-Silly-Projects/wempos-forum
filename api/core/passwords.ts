@@ -67,7 +67,8 @@ export function isValidPasswordPepper(value: unknown): value is string {
 // ("1234…", "1a2b…") or sliding along the keyboard.
 const MIN_SETUP_SECRET_VARIETY = 8;
 const MIN_REPEATED_LETTERS = 16;
-const KEYBOARD = "qwertyuiopasdfghjklzxcvbnm";
+// Rows, then columns.
+const KEYBOARD = "qwertyuiopasdfghjklzxcvbnm 1qaz2wsx3edc4rfv5tgb6yhn7ujm8ik9ol0p";
 
 function repeatsItself(value: string): boolean {
   for (let period = 1; period <= value.length / 2; period += 1) {
@@ -76,12 +77,13 @@ function repeatsItself(value: string): boolean {
   return false;
 }
 
-// How many characters come right after the one `gap` places earlier.
+const areNeighbours = (a: string, b: string): boolean =>
+  Math.abs((a.codePointAt(0) ?? 0) - (b.codePointAt(0) ?? 0)) <= 1 || KEYBOARD.includes(a + b) || KEYBOARD.includes(b + a);
+
+// How many characters are next to the one `gap` places earlier.
 function followOns(value: string, gap: number): number {
-  return [...value].filter((char, at) => {
-    const earlier = value.charAt(at - gap);
-    return earlier !== "" && (Math.abs(char.charCodeAt(0) - earlier.charCodeAt(0)) <= 1 || KEYBOARD.includes(earlier + char));
-  }).length;
+  const chars = [...value];
+  return chars.slice(gap).filter((char, at) => areNeighbours(chars[at] ?? "", char)).length;
 }
 
 function isEasyToGuess(value: string): boolean {

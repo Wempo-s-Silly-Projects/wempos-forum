@@ -86,7 +86,8 @@ test("a bad name or language is refused before any owner exists", async () => {
 test("a setup code that's too short or easy to guess stays locked", async () => {
   for (const weak of ["short", "a".repeat(40), "12".repeat(20), "1234567".repeat(6), "password".repeat(4), "password123".repeat(4), "qwertyuiop".repeat(3) + "qwe",
     "12345678".repeat(4), "abcdefghijklmnopqrstuvwxyz0123456789", "qwertyuiopasdfghjklzxcvbnm1234567890",
-    "1a2b3c4d5e6f7g8h9i10j11k12l13m14n", "password1password2password3password4"]) {
+    "1a2b3c4d5e6f7g8h9i10j11k12l13m14n", "password1password2password3password4",
+    "poiuytrewqlkjhgfdsamnbvcxz0987654321", "1qaz2wsx3edc4rfv5tgb6yhn7ujm8ik9ol0p", "🐱🐱🐱abcdefghijklmnopqrstuvwxyz0123456789"]) {
     const env = makeEnv({ CAPTCHA: "off", SETUP_SECRET: weak });
     assert.equal((await (await call(env, "/api/setup/status")).json<{ secretConfigured: boolean }>()).secretConfigured, false, weak);
     const reply = await call(env, "/api/setup", { method: "POST", session: forgeSession(env.__sqlite, null), body: { ...OWNER, setupKey: weak } });
