@@ -21,7 +21,8 @@
 // Rate limits without Cloudflare: one fixed window per key, counted in this
 // process. Same shape the forum calls on Cloudflare (`limit({ key })` →
 // `{ success }`) and the same limits wrangler.toml gives each binding.
-// Windows are swept once a minute so memory stays flat under a flood.
+// Windows are swept once a minute, and the number of keys held is capped
+// (stalest dropped first), so memory stays flat under a flood.
 
 export interface RateLimiterBinding {
   limit(options: { key: string }): Promise<{ success: boolean }>;
@@ -29,25 +30,42 @@ export interface RateLimiterBinding {
 
 export interface LimitRule { readonly limit: number; readonly period: number }
 
-export function makeLimiter(rule: LimitRule, now: () => number = Date.now): RateLimiterBinding & { sweep(): void } {
+const MAX_KEYS = 20_000;
+
+export function makeLimiter(
+  rule: LimitRule, now: () => number = Date.now, maxKeys: number = MAX_KEYS,
+): RateLimiterBinding & { sweep(): void; size(): number } {
   const windows = new Map<string, { start: number; count: number }>();
   const periodMs = rule.period * 1000;
   return {
     async limit({ key }) {
       const at = now();
       const window = windows.get(key);
+      // Re-inserted on every hit, so the first key is always the stalest.
+      if (window) windows.delete(key);
+      else if (windows.size >= maxKeys) windows.delete(windows.keys().next().value as string);
       if (!window || at - window.start >= periodMs) {
         windows.set(key, { start: at, count: 1 });
         return { success: rule.limit >= 1 };
       }
       window.count += 1;
+      windows.set(key, window);
       return { success: window.count <= rule.limit };
     },
     sweep() {
       const at = now();
       for (const [key, window] of windows) if (at - window.start >= periodMs) windows.delete(key);
     },
+    size: () => windows.size,
   };
+}
+
+// A binding without a limiter makes its routes answer 503, so refuse to start.
+export function requireLimiters(rules: ReadonlyMap<string, LimitRule>, bindings: readonly string[]): void {
+  const missing = [...new Set(bindings)].filter((name) => !rules.has(name));
+  if (missing.length) {
+    throw new Error(`wrangler.toml has no complete top-level [[ratelimits]] block for: ${missing.join(", ")}`);
+  }
 }
 
 // Reads the top-level [[ratelimits]] blocks out of wrangler.toml (the live

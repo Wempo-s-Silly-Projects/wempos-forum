@@ -217,6 +217,10 @@ SITE_ORIGIN=$ORIGIN
 PORT=$PORT
 # CAPTCHA for new visitors: anubis or off
 CAPTCHA=anubis
+# Flood limits for one visitor address (0 = off). Remove the # to change one.
+#FLOOD_PER_MINUTE=300
+#FLOOD_BURST=300
+#FLOOD_CONCURRENT=50
 EOF
 else
   if [ -n "$ORIGIN" ]; then sed -i "s|^SITE_ORIGIN=.*|SITE_ORIGIN=$ORIGIN|" "$DATA_DIR/forum.env"; fi
@@ -241,6 +245,14 @@ cat > "$DATA_DIR/Caddyfile" <<EOF
 	admin off
 	skip_install_trust
 	storage file_system $CADDY_DATA
+	# Visitors who send slowly on purpose get cut off.
+	servers {
+		timeouts {
+			read_header 20s
+			read_body 120s
+			idle 2m
+		}
+	}
 }
 $SITE {
 	$TLS

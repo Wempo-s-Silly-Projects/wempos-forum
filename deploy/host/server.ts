@@ -33,7 +33,8 @@ import type { HostConfig } from "./config.ts";
 import { SqliteD1 } from "./sqlite-d1.ts";
 import { applyMigrations } from "./migrate.ts";
 import { makeAssets, servedDirectly } from "./assets.ts";
-import { makeLimiter, readLimitRules } from "./limiter.ts";
+import { makeLimiter, readLimitRules, requireLimiters } from "./limiter.ts";
+import { admit, capBody, makeGuard, readFloodSettings } from "./guard.ts";
 
 interface WorkerModule {
   default: {
@@ -77,7 +78,7 @@ export function clientAddress(request: IncomingMessage, trust: HostConfig["trust
 
 const STRIP = /^(cf-|x-forwarded-|x-real-ip$|true-client-ip$|forwarded$)/i;
 
-function toRequest(incoming: IncomingMessage, config: HostConfig): Request {
+export function toRequest(incoming: IncomingMessage, config: HostConfig): Request {
   const viaProxy = config.trustProxy === "all" || (config.trustProxy === "loopback" && isLoopback(incoming.socket.remoteAddress || ""));
   const proto = viaProxy && incoming.headers["x-forwarded-proto"] === "https" ? "https" : "http";
   const host = String(incoming.headers.host || `localhost:${config.port}`);
@@ -95,7 +96,7 @@ function toRequest(incoming: IncomingMessage, config: HostConfig): Request {
   return new Request(url, {
     method,
     headers,
-    body: hasBody ? (Readable.toWeb(incoming)) : undefined,
+    body: hasBody ? capBody(Readable.toWeb(incoming) as unknown as ReadableStream<Uint8Array>) : undefined,
     duplex: hasBody ? "half" : undefined,
   } as RequestInit);
 }
@@ -153,6 +154,9 @@ export async function startForum(appDir: string): Promise<RunningForum> {
   const worker = (await import(join(appDir, "worker.ts"))) as WorkerModule;
   const assets = makeAssets(join(appDir, "public"));
   const rules = readLimitRules(readFileSync(join(appDir, "wrangler.toml"), "utf8"));
+  const { RATE_LIMIT_BINDINGS } = (await import(join(appDir, "constants.ts"))) as { RATE_LIMIT_BINDINGS: Record<string, string> };
+  requireLimiters(rules, Object.values(RATE_LIMIT_BINDINGS));
+  const guard = makeGuard(readFloodSettings(config.vars));
   const limiters = new Map([...rules].map(([name, rule]) => [name, makeLimiter(rule)]));
   const { version, commit } = readVersion(appDir);
 
@@ -188,7 +192,9 @@ export async function startForum(appDir: string): Promise<RunningForum> {
       try {
         const request = toRequest(incoming, config);
         const url = new URL(request.url);
-        const response = servedDirectly(url.pathname) && (request.method === "GET" || request.method === "HEAD")
+        const isStatic = servedDirectly(url.pathname) && (request.method === "GET" || request.method === "HEAD");
+        if (!isStatic && !admit(guard, clientAddress(incoming, config.trustProxy), incoming, outgoing)) return;
+        const response = isStatic
           ? await assets.fetch(request)
           : await worker.default.fetch(request, env, ctx);
         await send(response, outgoing, request.method);
@@ -223,6 +229,7 @@ export async function startForum(appDir: string): Promise<RunningForum> {
     fire("* * * * *");
     if (now.getUTCHours() === 3 && now.getUTCMinutes() === 17) fire("17 3 * * *");
     for (const limiter of limiters.values()) limiter.sweep();
+    guard.sweep();
   }, 1_000);
   tick.unref();
 
