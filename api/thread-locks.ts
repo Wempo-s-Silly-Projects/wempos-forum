@@ -31,8 +31,6 @@
 // with 423 Locked — distinct from the 403 a member gets on a staff route, so
 // the client and agents can tell "locked" from "not allowed". No mod-log
 // helper exists, so the row's locked_by and locked_at are the record.
-import { LOCK_SOURCES, postStatements, reverseStatements } from "./core/statements.ts";
-import { readStatementReason } from "./statements.ts";
 import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireStaff, type SignedInSession } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -99,27 +97,16 @@ async function rootThread(db: ForumDb, postId: number) {
 async function lockThread(request: Request, env: Env, postId: number, session: SignedInSession): Promise<Response> {
   const body = await readJson(request);
   const reason = lockReason(body.reason);
-  // `reason` stays with admins; the author's statement says so only through
-  // the optional memberReason/rule/law.
-  const told = readStatementReason(body, env);
   const db = forumDb(env);
   await rootThread(db, postId);
-  const now = nowSeconds();
-  const [result] = await db.batch([
-    db.prepare(LOCK_UPSERT_SQL).bind(postId, Number(session.user.id), reason, now, postId),
-    ...postStatements(db, "thread_lock", [postId], { ...told, decidedBy: Number(session.user.id), now }, "chained"),
-  ]);
+  const result = await db.prepare(LOCK_UPSERT_SQL).bind(postId, Number(session.user.id), reason, nowSeconds(), postId).run();
   if (!wroteRow(result)) throw new HttpError(404, "that post doesn't seem to exist anymore.");
   return json({ ok: true, locked: true });
 }
 
 async function unlockThread(env: Env, postId: number): Promise<Response> {
-  const db = forumDb(env);
-  const [removed] = await db.batch([
-    db.prepare("DELETE FROM thread_locks WHERE post_id = ?").bind(postId),
-    reverseStatements(db, LOCK_SOURCES, "post", postId, "lifted", nowSeconds()),
-  ]);
-  if (!wroteRow(removed)) throw new HttpError(409, "this post isn't locked.");
+  const removed = await forumDb(env).prepare("DELETE FROM thread_locks WHERE post_id = ?").bind(postId).run();
+  if (Number(removed.meta.changes) < 1) throw new HttpError(409, "this post isn't locked.");
   return json({ ok: true, locked: false });
 }
 

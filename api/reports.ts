@@ -24,8 +24,6 @@
 // spec's seam), and the two review-desk post actions ruled into this module
 // (thread pin/unpin and the hidden-posts desk page — see the plan's
 // rulings). All bodies moved verbatim from their sources.
-import { postStatements, reversePostStatements, type StatementInput } from "./core/statements.ts";
-import { readStatementReason } from "./statements.ts";
 import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { clearPinRows } from "./core/pin-options.ts";
 import { applyWordFilter } from "./filter.ts";
@@ -138,9 +136,7 @@ async function handleReportQueueRoute(request: Request, env: Env, url: URL, path
   return null;
 }
 
-type HideReason = Pick<StatementInput, "explanation" | "rule" | "law" | "facts">;
-
-async function hidePostForOpenReport(db: ForumDb, reportId: number, postId: number, modId: number, now: number, reason: HideReason = {}) {
+async function hidePostForOpenReport(db: ForumDb, reportId: number, modId: number, now: number) {
   const results = await db.batch([
     db.prepare(
       "UPDATE posts SET visibility = 'hidden' WHERE id = (" +
@@ -156,8 +152,6 @@ async function hidePostForOpenReport(db: ForumDb, reportId: number, postId: numb
       "UPDATE reports SET status = 'actioned', resolved_at = ?, resolved_by = ? " +
         "WHERE id = ? AND status = 'open'",
     ).bind(now, modId, reportId),
-    // The author's statement of reasons; never says who reported it.
-    ...postStatements(db, "report_hide", [postId], { ...reason, decidedBy: modId, now }, "chained"),
     // v5.43: a resolved report keeps no claim.
     db.prepare("DELETE FROM report_claims WHERE report_id = ?").bind(reportId),
   ]);
@@ -166,7 +160,7 @@ async function hidePostForOpenReport(db: ForumDb, reportId: number, postId: numb
   }
 }
 
-async function dismissOpenReport(db: ForumDb, reportId: number, postId: number, modId: number, now: number) {
+async function dismissOpenReport(db: ForumDb, reportId: number, modId: number, now: number) {
   const [result] = await db.batch([
     db.prepare(
       "UPDATE reports SET status = 'dismissed', resolved_at = ?, resolved_by = ? " +
@@ -176,23 +170,10 @@ async function dismissOpenReport(db: ForumDb, reportId: number, postId: number, 
     db.prepare("DELETE FROM report_claims WHERE report_id = ?").bind(reportId),
     // Auto-hide after flags (F3): the last dismissed report lifts the flag hold.
     ...releaseFlagHoldStatements(db, reportId, modId, now),
-    reversePostStatements(db, postId, "restored", now),
   ]);
   if (!wroteRow(result)) {
     throw new HttpError(409, "another admin already resolved this report.");
   }
-}
-
-// An illegal-content report (F9) is a legal ground once an admin names the law.
-// What the reporter typed stays with staff: only the admin's own `law` is used.
-function legalReason(report: Readonly<Record<string, unknown>>, given: HideReason): HideReason {
-  if (!illegalFromRow(report.dsa_details)) return {};
-  const law = given.law;
-  return {
-    law: law || null,
-    facts: "we got a report that this is illegal, an admin looked at it and hid it.",
-    ...(law && !given.explanation ? { explanation: "an admin decided this is illegal content under the law named here." } : {}),
-  };
 }
 
 async function handleReportResolveRoute(request: Request, env: Env, url: URL, path: string, method: string) {
@@ -210,8 +191,7 @@ async function handleReportResolveRoute(request: Request, env: Env, url: URL, pa
   }
   const db = forumDb(env);
   const report = await db.prepare(
-    "SELECT r.id, r.post_id, r.reporter_id, p.author_id, d.value AS dsa_details " +
-      "FROM reports r JOIN posts p ON p.id = r.post_id " + DSA_JOIN_SQL + " " +
+    "SELECT r.id, r.post_id, r.reporter_id, p.author_id FROM reports r JOIN posts p ON p.id = r.post_id " +
       "WHERE r.id = ? AND r.status = 'open' LIMIT 1",
   ).bind(reportId).first();
   if (!report) throw new HttpError(404, "couldn't find that open report.");
@@ -226,13 +206,10 @@ async function handleReportResolveRoute(request: Request, env: Env, url: URL, pa
 
   const now = nowSeconds();
   if (body.action === "hide_post") {
-    const reason = readStatementReason(body, env);
-    await hidePostForOpenReport(db, reportId, Number(report.post_id), session.user.id, now, {
-      ...reason, ...legalReason(report, reason),
-    });
+    await hidePostForOpenReport(db, reportId, session.user.id, now);
     void syncSearchPosts(env, request, [report.post_id]);
   } else {
-    await dismissOpenReport(db, reportId, Number(report.post_id), session.user.id, now);
+    await dismissOpenReport(db, reportId, session.user.id, now);
     // F3: a dismissal can restore an auto-hidden post.
     void syncSearchPosts(env, request, [report.post_id]);
   }

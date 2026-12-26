@@ -83,8 +83,6 @@ export const RATE_LIMIT_BINDINGS = Object.freeze({
   "post-write": "POST_WRITE_RATE_LIMITER",
   "password-change": "PASSWORD_CHANGE_RATE_LIMITER",
   report: "REPORT_RATE_LIMITER",
-  // Checking an illegal-content report by its code (api/illegal-reports.ts).
-  "illegal-status": "WRITE_RATE_LIMITER",
   "avatar-upload": "AVATAR_UPLOAD_RATE_LIMITER",
   "image-upload": "IMAGE_UPLOAD_RATE_LIMITER",
   reaction: "REACTION_RATE_LIMITER",
@@ -154,7 +152,6 @@ export const EXPORT_SECTION_CAPS = Object.freeze({
   policies: 1000,
   boardWatches: 50,
   menuLinks: 10,
-  moderationStatements: 500,
 });
 
 export const CODE_LINE_NUMBERS_MIN_LINES = 5;

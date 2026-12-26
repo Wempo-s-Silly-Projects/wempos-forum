@@ -25,8 +25,6 @@
 // keeps working unchanged. Every case write records its effects and holds in
 // the same db.batch that applies them; an overturn undoes only what this
 // case owns (see the hold helpers below).
-import { banRestriction, endCaseStatements, memberStatement, postStatements, reverseCaseStatements, reversePostStatements,
-  type StatementInput, type StatementSource, type TargetKind } from "./core/statements.ts";
 import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { applyWordFilter } from "./filter.ts";
 import { filterWords } from "./filterstore.ts";
@@ -87,7 +85,6 @@ type BanInput = {
   readonly expiresAt: number | null;
   readonly ipBan: boolean;
   readonly now: number;
-  readonly statement: ForumStatement;
 };
 type EventInput = {
   readonly publicId: unknown;
@@ -370,7 +367,7 @@ function activeBanSql() {
 
 // The statements that put a case's ban in force (a fresh bans row with
 // case_id, the case's ban_id, its effect row, sessions dropped, opt-in IP rows).
-function banStatements(db: ForumDb, { targetId, publicId, actorId, reason, expiresAt, ipBan, now, statement }: BanInput): ForumStatement[] {
+function banStatements(db: ForumDb, { targetId, publicId, actorId, reason, expiresAt, ipBan, now }: BanInput): ForumStatement[] {
   const banIdSql = `(SELECT id FROM bans WHERE case_id = ${caseIdSql} ORDER BY id DESC LIMIT 1)`;
   const statements = [
     db.prepare(
@@ -381,7 +378,6 @@ function banStatements(db: ForumDb, { targetId, publicId, actorId, reason, expir
       "INSERT INTO bans (user_id, reason, created_at, created_by, expires_at, case_id) " +
         `SELECT ?, ?, ?, ?, ?, ${caseIdSql} WHERE NOT EXISTS (${activeBanSql()})`,
     ).bind(targetId, reason, now, actorId, expiresAt, publicId, targetId, now),
-    statement, // chained: only when the ban row really went in
     db.prepare(`UPDATE mod_cases SET ban_id = ${banIdSql} WHERE public_id = ?`).bind(publicId, publicId),
     db.prepare(
       "INSERT INTO mod_case_effects (case_id, hold_id, kind, target_table, target_id, applied_at) " +
@@ -411,26 +407,6 @@ function banReason(
   // The case id rides on mod_cases.ban_id / bans.case_id, not in the text.
   void publicId;
   return (prefix + String(base)).slice(0, 500);
-}
-
-// Statements of reasons (api/core/statements.ts): which source a case is.
-const CASE_SOURCES = Object.freeze({ removal: "case_removal", warning: "case_warning", ban: "case_ban", permanent_ban: "case_ban" } as const);
-const AUTOMOD_SOURCES = Object.freeze({ removal: "automod_removal", warning: "automod_warning", ban: "automod_ban", permanent_ban: "automod_ban" } as const);
-const CASE_TARGETS: Readonly<Record<string, TargetKind>> = Object.freeze({ lobby: "lobby", wall: "wall", dm: "dm", profile: "profile_field" });
-const caseSource = (actorKind: string, outcome: string): StatementSource =>
-  (actorKind === "automod" ? AUTOMOD_SOURCES : CASE_SOURCES)[outcome as keyof typeof CASE_SOURCES];
-
-// The member-facing half of a case (never the staff note).
-function caseStatementInput(
-  infractions: readonly { readonly details?: unknown; readonly reason?: unknown }[],
-  { moderatorNote, publicId, actorId, now }: { moderatorNote: unknown; publicId: unknown; actorId: unknown; now: number },
-): StatementInput {
-  const reasons = [...new Set(infractions.map((inf) => String(inf.reason).replace(/_/g, " ")))].join(", ");
-  const details = infractions.map((inf) => inf.details).filter(Boolean).join("; ");
-  return {
-    now, caseId: String(publicId), decidedBy: actorId === null || actorId === undefined ? null : Number(actorId),
-    explanation: String(moderatorNote || details || "") || null, rule: `the house rules (/rules): ${reasons}`,
-  };
 }
 
 function eventStatement(db: ForumDb, { publicId, actorId, actorKind, action, reason = null, before = null, after = null, now }: EventInput) {
@@ -486,31 +462,18 @@ export async function openCase(env: Env, request: Request | null, input: OpenCas
     ).bind(publicId, targetId, actorId, actor.kind, outcome, removedAny ? 1 : 0, expiresAt, input.suggestedHours ?? null,
       input.moderatorNote ?? null, input.staffNote ?? null, points, status, now),
   ];
-  const why = caseStatementInput(infractions, { moderatorNote: input.moderatorNote, publicId, actorId, now });
-  const account = { userId: Number(targetId), kind: "account", id: Number(targetId) } as const;
   infractions.forEach((inf, index) => {
     statements.push(db.prepare(
       "INSERT INTO mod_infractions (case_id, reason, severity, points, content_kind, content_id, details, content_snapshot) " +
         `VALUES (${caseIdSql}, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(publicId, inf.reason, inf.severity, inf.points, inf.contentKind, inf.contentId, inf.details, plans[index]?.snapshot ?? null));
-    const plan = plans[index];
-    if (!plan) return;
-    statements.push(...plan.statements);
-    if (!plan.removed) return;
-    const removal = caseSource(actor.kind, "removal");
-    statements.push(...(plan.postId
-      ? postStatements(db, removal, [plan.postId], why, "always")
-      : [memberStatement(db, removal, { userId: Number(targetId), kind: CASE_TARGETS[inf.contentKind ?? ""] ?? "account", id: String(inf.contentId) }, why)]));
+    statements.push(...(plans[index]?.statements ?? []));
   });
   if (isBan) {
     statements.push(...banStatements(db, {
       targetId, publicId, actorId, expiresAt, now, ipBan: input.ipBan === true,
       reason: banReason(actor.kind, infractions, input.moderatorNote, publicId),
-      statement: memberStatement(db, caseSource(actor.kind, outcome), account,
-        { ...why, endsAt: expiresAt, restriction: banRestriction(expiresAt) }, { chained: true }),
     }));
-  } else if (outcome === "warning") {
-    statements.push(memberStatement(db, caseSource(actor.kind, outcome), account, why));
   }
   statements.push(eventStatement(db, {
     publicId, actorId, actorKind: actor.kind, action: "open", now,
@@ -704,10 +667,6 @@ export async function overturnCase(
     ? "Your moderation case was overturned. We can't bring back a deleted message, but it no longer counts against you."
     : "Your moderation case was overturned and no longer counts against you.";
   statements.push(notifyStatement(db, Number(row.user_id), label));
-  statements.push(
-    reverseCaseStatements(db, Number(row.user_id), String(publicId), viaAppeal ? "appeal" : "overturned", now),
-    ...restoredPosts.map((id) => reversePostStatements(db, id, "restored", now)),
-  );
   // An overturn is the appeal going the member's way, so the case's pending
   // appeal is settled in the same batch (never approved without the undo,
   // never left in the queue after it).
@@ -746,27 +705,12 @@ export async function amendCase(env: Env, publicId: unknown, { actorId, outcome,
   }
   const wasBan = row.outcome === "ban" || row.outcome === "permanent_ban";
   const isBan = nextOutcome === "ban" || nextOutcome === "permanent_ban";
-  // An amended or confirmed account outcome is a new decision, by a person:
-  // the old statement is marked replaced and the new one says who decides now.
-  const userId = Number(row.user_id);
-  const changed = confirm || nextOutcome !== row.outcome || nextExpires !== num(row.expires_at);
-  const infractions = nextOutcome === "removal" ? [] : (await db.prepare(
-    "SELECT reason, details FROM mod_infractions WHERE case_id = ? ORDER BY id LIMIT ?",
-  ).bind(row.id, MAX_INFRACTIONS).all()).results || [];
-  const accountStatement = (chained: boolean) => memberStatement(
-    db, caseSource("staff", String(nextOutcome)), { userId, kind: "account", id: userId }, {
-      ...caseStatementInput(infractions, { moderatorNote: row.moderator_note, publicId, actorId, now }),
-      endsAt: nextExpires, automatedDetection: row.source === "automod",
-      ...(isBan ? { restriction: banRestriction(nextExpires) } : {}),
-    }, { chained },
-  );
   const statements: ForumStatement[] = [
     db.prepare(
       "UPDATE mod_cases SET outcome = ?, expires_at = ?, status = 'active', " +
         "acknowledged_at = CASE WHEN ? = 'warning' AND outcome <> 'warning' THEN NULL ELSE acknowledged_at END " +
         "WHERE id = ? AND status = ?",
     ).bind(nextOutcome, nextExpires, nextOutcome, row.id, row.status),
-    ...(changed ? [reverseCaseStatements(db, userId, String(publicId), "replaced", now, "account")] : []),
   ];
   const currentBan = row.ban_id === null ? null : await db.prepare(
     "SELECT id FROM bans WHERE id = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)",
@@ -781,14 +725,13 @@ export async function amendCase(env: Env, publicId: unknown, { actorId, outcome,
     ).bind(now, row.id));
   } else if (isBan && currentBan) {
     statements.push(db.prepare("UPDATE bans SET expires_at = ? WHERE id = ?").bind(nextExpires, currentBan.id));
-    if (changed) statements.push(accountStatement(false));
   } else if (isBan) {
     const other = await db.prepare(activeBanSql() + " LIMIT 1").bind(row.user_id, now).first();
     if (other) throw new HttpError(409, "this member is already banned.");
+    const infractions = (await db.prepare("SELECT reason, details FROM mod_infractions WHERE case_id = ?").bind(row.id).all()).results || [];
     statements.push(...banStatements(db, {
       targetId: Number(row.user_id), publicId, actorId, expiresAt: nextExpires, now, ipBan: false,
       reason: banReason(row.source, infractions, row.moderator_note, publicId),
-      statement: accountStatement(true),
     }));
   }
   statements.push(eventStatement(db, {
@@ -796,7 +739,6 @@ export async function amendCase(env: Env, publicId: unknown, { actorId, outcome,
     before: { outcome: row.outcome, status: row.status, expiresAt: num(row.expires_at) },
     after: { outcome: nextOutcome, status: "active", expiresAt: nextExpires },
   }));
-  if (nextOutcome === "warning" && changed) statements.push(accountStatement(false));
   if (nextOutcome === "warning" && row.outcome !== "warning") {
     statements.push(notifyStatement(db, Number(row.user_id), NOTICE_LABEL.warning));
   }
@@ -1024,7 +966,6 @@ async function handleMemberRoutes(request: Request, env: Env, path: string, meth
       await db.batch([
         db.prepare("UPDATE mod_cases SET acknowledged_at = ?, notice_seen_at = ? WHERE id = ? AND acknowledged_at IS NULL")
           .bind(now, now, row.id),
-        endCaseStatements(db, Number(session.user.id), String(publicId), now),
         eventStatement(db, { publicId, actorId: session.user.id, actorKind: "member", action: "acknowledge", now }),
       ]);
     }

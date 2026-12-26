@@ -86,7 +86,7 @@ test("deciding an appeal twice changes nothing the second time", async () => {
   }
 });
 
-test("approving a waiting appeal lifts the ban, its networks and its statement, and says so once", async () => {
+test("approving a waiting appeal lifts the ban and its networks, and says so once", async () => {
   const env = makeEnv();
   const db = env.__sqlite;
   const admin = await seedUser(db, { username: "boss", role: "moderator" });
@@ -94,9 +94,6 @@ test("approving a waiting appeal lifts the ban, its networks and its statement, 
   seedBan(db, member);
   const ban = Number(db.prepare("SELECT id FROM bans").get()?.id);
   db.prepare("INSERT INTO banned_ips (ban_id, ip_hash, created_at) VALUES (?, 'x', 1)").run(ban);
-  db.prepare("INSERT INTO moderation_statements (public_id, user_id, source, target_kind, target_id, restriction, starts_at, facts, origin, " +
-    "ground, ground_ref, explanation, redress, created_at) VALUES ('aaaaaaaaaaaaaaaa', ?, 'ban', 'account', ?, 'account_termination', 1, 'f', " +
-    "'own_initiative', 'house_rule', 'r', 'e', 'ban_appeal', 1)").run(member, String(member));
   assert.equal((await appeal(env, { username: "banned", password: PASSWORD })).status, 201);
   const id = Number(db.prepare("SELECT id FROM appeals").get()?.id);
   const response = await call(env, `/api/admin/appeals/${id}/approve`, { method: "POST", session: forgeSession(db, admin), body: {} });
@@ -104,7 +101,6 @@ test("approving a waiting appeal lifts the ban, its networks and its statement, 
   assert.equal(db.prepare("SELECT status FROM appeals").get()?.status, "approved");
   assert.notEqual(db.prepare("SELECT revoked_at FROM bans").get()?.revoked_at, null);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM banned_ips").get()?.n, 0);
-  assert.equal(db.prepare("SELECT reversal FROM moderation_statements").get()?.reversal, "appeal");
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ?").get(member)?.n, 1);
 });
 

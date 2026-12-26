@@ -41,7 +41,6 @@ const STATUS_TITLES: Readonly<Record<number, string>> = Object.freeze({
   415: "Unsupported Media Type",
   422: "Unprocessable Content",
   429: "Too Many Requests",
-  451: "Unavailable For Legal Reasons",
   500: "Internal Server Error",
   501: "Not Implemented",
   502: "Bad Gateway",
