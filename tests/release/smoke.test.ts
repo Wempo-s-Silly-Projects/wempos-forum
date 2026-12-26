@@ -210,6 +210,40 @@ test("a forum with no threads, or none with replies, is a failure and never a pa
   assert.ok((await failures({ "/api/posts": json({ posts: [post(9)], nextBefore: null }), "/api/posts/9": json({ ...post(9), replies: [] }) }, { depth: "light" })).includes("thread view"));
 });
 
+const NO_THREADS = { "/api/posts": json({ posts: [], nextBefore: null }), "/feed.xml": { type: "application/rss+xml", body: '<?xml version="1.0"?><rss version="2.0"><channel></channel></rss>\n' } };
+const NO_OWNER = { "/api/setup/status": json({ required: true, passwordSecurityConfigured: true }) };
+const sitemap = (...paths: readonly string[]): Answer => ({
+  type: "application/xml; charset=utf-8", body: `<?xml version="1.0"?>\n<urlset>${paths.map((path) => `<url><loc>https://x.example${path}</loc></url>`).join("")}</urlset>\n`,
+});
+
+test("beta may be empty: with no owner yet, or an owner and no thread", async () => {
+  for (const overrides of [{ ...NO_THREADS, ...NO_OWNER }, { ...NO_THREADS, "/sitemap.xml": sitemap("/", "/c/general") }]) {
+    for (const depth of ["full", "light"] as const) {
+      const { origin } = await forum(overrides);
+      const results = await smoke(target(origin, { depth, mayBeEmpty: true }));
+      assert.deepEqual(failed(results), [], depth);
+      assert.ok(results.find(({ name }) => name === "thread view")?.skipped, "says that it looked at no thread");
+      assert.ok(!results.find(({ name }) => name === "home page")?.skipped);
+      assert.ok((await failures(overrides, { depth })).includes("feed"), "never on the live site");
+    }
+  }
+});
+
+test("a feed that lost its threads isn't an empty beta", async () => {
+  const beta = { mayBeEmpty: true, depth: "light" } as const;
+  assert.ok((await failures({ ...NO_THREADS, "/sitemap.xml": sitemap("/", "/posts/7") }, beta)).includes("feed"), "the sitemap has threads");
+  assert.ok((await failures({ ...NO_THREADS, "/sitemap.xml": boom }, beta)).includes("feed"), "nobody can say");
+  assert.deepEqual(await failures(NO_OWNER, { mayBeEmpty: true }), ["secrets"], "threads without an owner");
+  assert.ok((await failures({ ...NO_THREADS, ...NO_OWNER, "/": maintenance }, beta)).includes("maintenance"));
+});
+
+test("a young beta may have threads and no reply, unless the count is wrong", async () => {
+  const lonely = { "/api/posts": json({ posts: [post(9)], nextBefore: null }), "/api/posts/9/replies": json({ replies: [], nextBefore: null }) };
+  assert.deepEqual(await failures(lonely, { mayBeEmpty: true }), []);
+  const miscounted = { ...lonely, "/api/posts/9": json({ ...post(9), replies: [post(10, { parent: { id: 9 } })] }) };
+  assert.ok((await failures(miscounted, { mayBeEmpty: true })).includes("thread view"));
+});
+
 test("bots being out of allowance for the day is not a broken build, a 503 of another kind is", async () => {
   const body = "crawlers and bots have used up their share of today's free allowance here. members are fine; please come back after 00:00 UTC.\n";
   const spent = { status: 503, type: "text/plain; charset=utf-8", body };
