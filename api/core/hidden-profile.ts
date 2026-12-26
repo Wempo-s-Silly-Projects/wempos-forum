@@ -38,7 +38,7 @@
 // Presence is separate, as in Discourse since 2024 (PR 29632): Who's Online
 // has its own invisible switch, and default_hide_presence sets its default.
 import { forumDb } from "./forum-db.ts";
-import { dropGuestCopies } from "./edge-cache.ts";
+import { dropGuestCopiesStatement } from "./edge-cache.ts";
 import { requireSignedInRead, requireUser } from "./auth.ts";
 import { HttpError, json, rateLimit, readJson } from "./http.ts";
 import { nowSeconds } from "./crypto.ts";
@@ -108,15 +108,15 @@ export async function handleHideProfileRoutes(
   const body = await readJson(request);
   if (typeof body.hidden !== "boolean") throw new HttpError(400, "send hidden as true or false.");
   if (body.hidden && !allowed) throw new HttpError(403, "hiding profiles isn't turned on here.");
-  if (body.hidden) {
-    await forumDb(env).prepare(
+  const db = forumDb(env);
+  const choice = body.hidden
+    ? db.prepare(
       "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
         "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-    ).bind(HIDE_PROFILE_PREFIX + userId, String(nowSeconds()), nowSeconds()).run();
-  } else {
-    await forumDb(env).prepare("DELETE FROM site_settings WHERE key = ?").bind(HIDE_PROFILE_PREFIX + userId).run();
-  }
-  // The shared member list drops out of every cache at once.
-  await dropGuestCopies(forumDb(env));
+    ).bind(HIDE_PROFILE_PREFIX + userId, String(nowSeconds()), nowSeconds())
+    : db.prepare("DELETE FROM site_settings WHERE key = ?").bind(HIDE_PROFILE_PREFIX + userId);
+  // The shared member list drops out of every cache at once, or nothing is
+  // saved: nobody is told they're hidden while an old copy still shows them.
+  await db.batch([choice, dropGuestCopiesStatement(db)]);
   return json({ allowed, hidden: body.hidden });
 }

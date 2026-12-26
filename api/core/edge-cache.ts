@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-import { forumDb, type ForumDb, type ForumDbEnv } from "./forum-db.ts";
+import { forumDb, type ForumDb, type ForumDbEnv, type ForumStatement } from "./forum-db.ts";
 
 // Edge cache for anonymous, D1-built text documents (markdown renderings,
 // RSS feeds, sitemap). 12-17: a burst of ~1k agent requests used up the
@@ -136,12 +136,17 @@ export async function guestCacheGeneration(db: ForumDb): Promise<number | null> 
   }
 }
 
+// The same drop as a statement, for a change that must not be saved without it.
+export function dropGuestCopiesStatement(db: ForumDb): ForumStatement {
+  return db.prepare("UPDATE guest_cache_gen SET gen = gen + 1 WHERE id = 1");
+}
+
 // For changes the 0116 triggers don't watch (a hidden profile, a site
 // setting): drops every shared guest copy in every colo. The change itself is
 // already saved, so a failure here only leaves the copies to run out.
 export async function dropGuestCopies(db: ForumDb): Promise<void> {
   try {
-    await db.prepare("UPDATE guest_cache_gen SET gen = gen + 1 WHERE id = 1").run();
+    await dropGuestCopiesStatement(db).run();
   } catch (error) {
     console.error("Could not drop the shared guest copies:", error);
   }
