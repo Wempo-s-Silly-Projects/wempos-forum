@@ -49,6 +49,8 @@ test("the pretend AI judges by what it is asked", () => {
   assert.equal(review("a suspicious offer").decision, "review");
   assert.equal(review("hello").decision, "allow");
   assert.equal(typeof pretendAi({ messages: [{ role: "user", content: "hi" }] }).response, "string");
+  assert.throws(() => review("all used up"), { code: 4006 });
+  assert.throws(() => review("too busy"), { code: 3040 });
 });
 
 test("the pretend robot check gives the verdict it was asked for", async () => {

@@ -49,7 +49,15 @@ function uploadRequest(url, { method, upload }, headers) {
   const body = Buffer.concat(parts);
   headers.set("Content-Type", `multipart/form-data; boundary=${BOUNDARY}`);
   headers.set("Content-Length", String(body.length));
-  return new Request(url, { method, headers, body, redirect: "manual" });
+  return withPlace(new Request(url, { method, headers, body, redirect: "manual" }));
+}
+
+// Where Cloudflare says the visitor is. The forum only believes request.cf,
+// so the two headers here are how a check asks to be from somewhere else.
+function withPlace(request) {
+  const cf = { country: request.headers.get("CF-IPCountry") ?? "US", regionCode: request.headers.get("CF-Region-Code") ?? "FL" };
+  Object.defineProperty(request, "cf", { value: Object.freeze(cf), enumerable: true });
+  return request;
 }
 
 export function buildRequest(testCase) {
@@ -63,5 +71,5 @@ export function buildRequest(testCase) {
     if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   }
   if (testCase.upload) return uploadRequest(origin + testCase.path, testCase, headers);
-  return new Request(origin + testCase.path, { method: testCase.method, headers, body, redirect: "manual" });
+  return withPlace(new Request(origin + testCase.path, { method: testCase.method, headers, body, redirect: "manual" }));
 }

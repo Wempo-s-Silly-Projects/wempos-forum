@@ -159,6 +159,22 @@ async function play(worker, testCase, env, ctx) {
   return new Response(null, { status: 204 });
 }
 
+// A case gets a random id, so a check that goes on with the case it just
+// opened calls it %case%.
+function withNewestCase(sqlite, step) {
+  if (!step.path.includes("%case%")) return step;
+  const id = sqlite.prepare("SELECT public_id FROM mod_cases ORDER BY id DESC LIMIT 1").get()?.public_id ?? "0000000000";
+  return { ...step, path: step.path.replace("%case%", id) };
+}
+
+// What a build does after it has answered: done, or given up on.
+function finished(pending) {
+  return Promise.race([
+    Promise.allSettled(pending),
+    new Promise((resolve) => setTimeout(() => resolve("timeout"), WAIT_UNTIL_TIMEOUT_MS)),
+  ]);
+}
+
 const MAX_HOPS = 4;
 
 // Goes where the answer points, the way a browser would: same person, the
@@ -304,8 +320,11 @@ export async function runShard({ buildDir, templatesDir, cases, out, baseline = 
     const record = { id: testCase.id };
     silence();
     try {
-      for (const step of testCase.before ?? []) await play(worker, { ...testCase, upload: undefined, later: 0, ...step }, env, ctx);
-      const response = await play(worker, testCase, env, ctx);
+      for (const step of testCase.before ?? []) {
+        await play(worker, withNewestCase(slot.sqlite, { ...testCase, upload: undefined, later: 0, ...step }), env, ctx);
+        if (pending.length) await finished(pending); // each step is its own visit
+      }
+      const response = await play(worker, withNewestCase(slot.sqlite, testCase), env, ctx);
       record.status = response.status;
       record.headers = headersOf(response);
       record.body = await readBody(response);
@@ -319,10 +338,7 @@ export async function runShard({ buildDir, templatesDir, cases, out, baseline = 
       record.threw = `${error?.name ?? "Error"}: ${String(error?.message ?? error).slice(0, 300)}`;
     }
     if (pending.length) {
-      const settled = await Promise.race([
-        Promise.allSettled(pending),
-        new Promise((resolve) => setTimeout(() => resolve("timeout"), WAIT_UNTIL_TIMEOUT_MS)),
-      ]);
+      const settled = await finished(pending);
       record.waitUntil = settled === "timeout" ? "timeout" : settled.map((s) => s.status).join(",");
     }
     Object.assign(console, realConsole);

@@ -190,4 +190,6 @@ export function seedOutcasts(sqlite, log, now, image) {
   seedConversations(add, at, image);
   seedPictures(add, at, image);
   seedLeftovers(add, at, now);
+  add("parental_consents", { request_code: "KIDOLDEST", user_id: 6, method: "signed_form", public_posts_ok: 1, dms_ok: 0, reviewer_id: 1, consented_at: at(30 * DAY) });
+  add("kid_limit_log", { user_id: 6, change: "dms-off", changed_by: "parent", created_at: at(20 * DAY) }, { user_id: 6, change: "public-on", changed_by: "owner", created_at: at(10 * DAY) });
 }

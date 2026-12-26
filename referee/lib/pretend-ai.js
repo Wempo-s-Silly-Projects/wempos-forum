@@ -20,7 +20,7 @@
 
 // A pretend AI. Its answer depends only on what it is asked: a message that
 // says "suspicious" is reviewed and scored as spam, "borderline" lands just
-// under the line, everything else is fine.
+// under the line, everything else is fine. "used up" and "too busy" fail.
 const answer = "referee ai answer @alice, zorkblocked or not";
 
 const SCORES = [
@@ -33,6 +33,9 @@ const FINE = [null, { fine: 0.97, spam: 0.02, abuse: 0.01 }, { decision: "allow"
 export function pretendAi(input) {
   const asked = JSON.stringify(input ?? null);
   const said = JSON.stringify(input?.state ?? input?.messages?.at(-1) ?? input ?? null);
+  // The free allowance runs out, or the model is just busy for a moment.
+  if (/used up/i.test(said)) throw Object.assign(new Error("4006: you have used up your daily free allocation of 10,000 neurons"), { code: 4006 });
+  if (/too busy/i.test(said)) throw Object.assign(new Error("3040: out of capacity"), { code: 3040 });
   const [, scores, review] = SCORES.find(([pattern]) => pattern.test(said)) ?? FINE;
   if (input?.questions) return { answers: { verdict: { probabilities: scores } }, usage: { input_tokens: said.length } };
   const response = /\\"decision\\"/.test(asked) ? JSON.stringify(review) : answer;

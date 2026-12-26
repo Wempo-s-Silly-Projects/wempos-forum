@@ -42,8 +42,10 @@ const read = async (env) => {
 };
 export default { async scheduled(event, env) {
   await env.FORUM_DB.prepare("INSERT INTO things (name) VALUES (?)").bind(event.cron + " at " + event.scheduledTime).run();
-}, async fetch(request, env) {
+}, async fetch(request, env, ctx) {
   const path = new URL(request.url).pathname;
+  if (path === "/place") return Response.json(request.cf);
+  if (path === "/slow") { ctx.waitUntil(new Promise((done) => setTimeout(done, 20)).then(() => env.FORUM_DB.prepare("INSERT INTO things (name) VALUES (?)").bind("done at " + Date.now()).run())); return new Response(null, { status: 204 }); }
   if (path === "/flip") { await env.FORUM_DB.prepare("UPDATE switches SET value = 'on'").run(); cached = "on"; at = Date.now(); }
   if (path === "/add") return Response.json(await env.FORUM_DB.prepare("INSERT INTO things (name) VALUES ('new') RETURNING id").first());
   if (path === "/again") await env.FORUM_DB.prepare("INSERT OR IGNORE INTO things (name) VALUES ('taken')").run();
@@ -106,6 +108,17 @@ test("a scheduled job runs at the time the check names, and the clock goes back 
   const [job, after] = play([{ method: "CRON", path: "17 3 * * *", later: 60 }, "/dice"]);
   const at = after.body.value.now + 60_000;
   assert.equal(job.db.things.added[0].name, `17 3 * * * at ${at}`);
+});
+
+test("a build is told where the visitor is the way Cloudflare tells it", () => {
+  const [home, away] = play(["/place", { path: "/place", headers: { "CF-IPCountry": "US", "CF-Region-Code": "NY" } }]);
+  assert.deepEqual(home.body.value, { country: "US", regionCode: "FL" });
+  assert.deepEqual(away.body.value, { country: "US", regionCode: "NY" });
+});
+
+test("what a step leaves running is finished before the clock moves on", () => {
+  const [slow, dice] = play([{ path: "/read", later: 3600, before: [{ viewer: "guest", method: "POST", path: "/slow" }] }, "/dice"]);
+  assert.equal(slow.db.things.added[0].name, `done at ${dice.body.value.now}`);
 });
 
 test("a build's memory from a check far in the future doesn't reach the next one", () => {

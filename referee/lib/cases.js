@@ -29,6 +29,7 @@ import { examplesFor, scanRoutes } from "./inventory.js";
 import { phaseOf } from "./phases.js";
 import { featureRequests } from "./features.js";
 import { cornerRequests } from "./corners.js";
+import { placeRequests } from "./places.js";
 import { scriptedRequests } from "./scripted.js";
 import { settingRequests } from "./settings.js";
 import { sweepRequests } from "./sweeps.js";
@@ -160,6 +161,7 @@ export function buildCatalogue(baselineDir, harvestFile, { full = true } = {}) {
   for (const request of scriptedRequests()) add({ source: "scripted", ...request });
   for (const request of featureRequests()) add({ source: "features", ...request });
   for (const request of cornerRequests()) add({ source: "corners", ...request });
+  for (const request of placeRequests()) add({ source: "places", ...request });
   for (const request of settingRequests(baselineDir)) add({ source: "settings", ...request });
   for (const request of sweepRequests(patterns, shapes)) add({ source: "sweep", ...request });
   // Half the forum is behind module switches: the real requests again with
