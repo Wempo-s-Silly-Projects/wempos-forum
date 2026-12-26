@@ -40,11 +40,22 @@ const read = async (env) => {
   if (cached === null || Date.now() - at >= 2000) { cached = (await env.FORUM_DB.prepare("SELECT value FROM switches").first()).value; at = Date.now(); }
   return cached;
 };
-export default { async fetch(request, env) {
+export default { async scheduled(event, env) {
+  await env.FORUM_DB.prepare("INSERT INTO things (name) VALUES (?)").bind(event.cron + " at " + event.scheduledTime).run();
+}, async fetch(request, env) {
   const path = new URL(request.url).pathname;
   if (path === "/flip") { await env.FORUM_DB.prepare("UPDATE switches SET value = 'on'").run(); cached = "on"; at = Date.now(); }
   if (path === "/add") return Response.json(await env.FORUM_DB.prepare("INSERT INTO things (name) VALUES ('new') RETURNING id").first());
   if (path === "/again") await env.FORUM_DB.prepare("INSERT OR IGNORE INTO things (name) VALUES ('taken')").run();
+  if (path === "/hop") return new Response(null, { status: 302, headers: { Location: "/landed?x=1", "Set-Cookie": "hop=secret; Path=/" } });
+  if (path === "/landed") return Response.json({ cookie: request.headers.get("Cookie") });
+  if (path === "/edge") {
+    const hit = await caches.default.match(request.url);
+    if (hit) return hit;
+    const fresh = Response.json({ built: Date.now() }, { headers: { "Cache-Control": "public, max-age=60" } });
+    await caches.default.put(request.url, fresh.clone());
+    return fresh;
+  }
   if (path === "/dice") return Response.json({ roll: Math.random(), id: crypto.randomUUID(), now: Date.now() });
   return Response.json({ value: await read(env) });
 } };`;
@@ -59,7 +70,7 @@ function play(paths, reverse = false) {
     const sqlite = new DatabaseSync(join(dir, "templates/base.sqlite"));
     sqlite.exec("CREATE TABLE switches (value TEXT); INSERT INTO switches VALUES ('off'); CREATE TABLE sessions (expires_at INTEGER); CREATE TABLE things (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE); INSERT INTO things (name) VALUES ('taken')");
     sqlite.close();
-    const cases = paths.map((path, i) => ({ id: `${i}`, world: "default", viewer: "guest", method: "POST", path }));
+    const cases = paths.map((path, i) => ({ id: `${i}`, world: "default", viewer: "guest", method: "POST", ...(typeof path === "string" ? { path } : path) }));
     writeFileSync(join(dir, "cases.jsonl"), cases.map((c) => JSON.stringify(c)).join("\n"));
     writeFileSync(join(dir, "job.json"), JSON.stringify({ buildDir: join(dir, "build"), templatesDir: join(dir, "templates"), casesFile: join(dir, "cases.jsonl"), shard: 0, shards: 1, reverse, out: join(dir, "out.jsonl") }));
     execFileSync(process.execPath, ["--no-warnings", RUNNER, join(dir, "job.json")], { stdio: "pipe" });
@@ -89,4 +100,32 @@ test("the next page is asked for the way the client does", () => {
   assert.equal(nextPagePath("/api/search?q=a", json({ hasMore: true })), "/api/search?q=a&page=2");
   assert.equal(nextPagePath("/api/posts", json({ nextBefore: null, hasMore: false })), null);
   assert.equal(nextPagePath("/api/posts", { kind: "text", value: "x" }), null);
+});
+
+test("a scheduled job runs at the time the check names, and the clock goes back after it", () => {
+  const [job, after] = play([{ method: "CRON", path: "17 3 * * *", later: 60 }, "/dice"]);
+  const at = after.body.value.now + 60_000;
+  assert.equal(job.db.things.added[0].name, `17 3 * * * at ${at}`);
+});
+
+test("a build's memory from a check far in the future doesn't reach the next one", () => {
+  const [ahead, after] = play([{ path: "/flip", later: 400 * 86400 }, "/read"]);
+  assert.equal(ahead.body.value.value, "on");
+  assert.equal(after.body.value.value, "off");
+});
+
+test("a redirect is followed with the cookie it handed out", () => {
+  const [{ status, follow }] = play([{ path: "/hop", follow: true }]);
+  assert.equal(status, 302);
+  assert.equal(follow[0].path, "/landed?x=1");
+  assert.equal(follow[0].body.value.cookie, "hop=secret");
+});
+
+test("the city cache serves a page again until it runs out, and never to the next check", () => {
+  const before = [{ path: "/edge" }];
+  const [again, late, fresh] = play([{ path: "/edge", before, later: 59 }, { path: "/edge", before, later: 60 }, "/edge"]);
+  assert.equal(again.body.value.built, fresh.body.value.built);
+  assert.equal(late.body.value.built, fresh.body.value.built + 60_000);
+  assert.deepEqual(again.outbound, ["CACHE 200 public, max-age=60"]);
+  assert.equal(late.outbound.length, 2);
 });

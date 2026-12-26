@@ -56,6 +56,7 @@ export function buildRequest(testCase) {
   const origin = testCase.host === "admin" ? ADMIN_ORIGIN : ORIGIN;
   const headers = new Headers({ "CF-Connecting-IP": CLIENT_IP, "User-Agent": "wempo-referee/1", ...(testCase.headers ?? {}) });
   for (const [name, value] of Object.entries(viewerHeaders(testCase.viewer, testCase.method, origin))) headers.set(name, value);
+  if (testCase.cookies?.length) headers.set("Cookie", [headers.get("Cookie"), ...testCase.cookies].filter(Boolean).join("; "));
   let body = null;
   if (testCase.body !== undefined && testCase.body !== null && testCase.method !== "GET" && testCase.method !== "HEAD") {
     body = typeof testCase.body === "string" ? testCase.body : JSON.stringify(testCase.body);

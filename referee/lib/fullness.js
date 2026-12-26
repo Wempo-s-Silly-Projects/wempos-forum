@@ -25,12 +25,15 @@
 // or a sort order that changes shows up. Rows are plain SQL inserts: a table
 // a later schema drops is logged as a seed error and skipped.
 import { createHash } from "node:crypto";
+import { seedOutcasts, uuid } from "./outcasts.js";
 
 const DAY = 86400;
 const HOUR = 3600;
 const sha = (text) => createHash("sha256").update(text).digest("hex");
 // A real 1x1 PNG, so image routes have bytes to serve.
 const PNG = new Uint8Array(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"));
+// The smallest real GIF: pictures are checked against their type on the way out.
+export const GIF = new Uint8Array(Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64"));
 
 // Links and codes a member would hold in a mail or a browser tab. Low-entropy
 // on purpose: nobody may mistake them for real ones.
@@ -108,10 +111,10 @@ export function seedDetails(sqlite, log, now) {
   add("post_translations", { post_id: 1, source_lang: "en", target_lang: "es", body_hash: sha("welcome"), body: "hola a todos", created_at: at(DAY) });
   add("post_archive", { id: 1, original_post_id: 900, author_id: 3, author_name: "alice", body: "a deleted post", board: "general", created_at: at(30 * DAY), deleted_at: at(9 * DAY), deleted_because: "post-delete", deleted_by_user_id: 3, deleted_by_name: "alice", visibility: "public" });
   add("link_previews", { url: "https://example.com/", ok: 1, title: "Example", description: "an example", site_name: "example.com", fetched_at: at(HOUR) });
-  add("attachments", { id: 1, post_id: 1, created_by: 3, created_at: at(9 * DAY), mime: "image/png", version: "attachv1", status: "approved", hash: sha("png"), source_kind: "upload" }, { id: 2, post_id: 2, created_by: 4, created_at: at(DAY), mime: "image/png", version: "attachv2", status: "pending", hash: sha("png2"), source_kind: "upload" }, { id: 3, post_id: 19, created_by: 3, created_at: at(3 * DAY), mime: "image/png", version: "attachv3", status: "pending", hash: sha("png3"), source_kind: "upload" }, { id: 4, post_id: 19, created_by: 3, created_at: at(3 * DAY), mime: "image/png", version: "attachv4", status: "approved", hash: sha("png4"), source_kind: "upload" });
-  add("attachment_chunks", { attachment_id: 3, kind: "pending", seq: 0, data: PNG }, { attachment_id: 4, kind: "approved", seq: 0, data: PNG }, { attachment_id: 1, kind: "approved", seq: 0, data: PNG }, { attachment_id: 2, kind: "pending", seq: 0, data: PNG });
-  add("gifs", { id: 1, hash: sha("gif1"), uploader_id: 3, mime: "image/gif", status: "approved", version: "gifv1", use_count: 3, created_at: at(9 * DAY) }, { id: 2, hash: sha("gif2"), uploader_id: 4, mime: "image/gif", status: "pending", version: "gifv2", use_count: 0, created_at: at(DAY) });
-  add("gif_chunks", { gif_id: 1, seq: 0, data: PNG }, { gif_id: 2, seq: 0, data: PNG });
+  add("attachments", { id: uuid(1), post_id: 1, created_by: 3, created_at: at(9 * DAY), mime: "image/png", version: "attachv1", status: "approved", hash: sha("png"), source_kind: "upload" }, { id: uuid(2), post_id: 2, created_by: 4, created_at: at(DAY), mime: "image/png", version: "attachv2", status: "pending", hash: sha("png2"), source_kind: "upload" }, { id: uuid(3), post_id: 19, created_by: 3, created_at: at(3 * DAY), mime: "image/png", version: "attachv3", status: "pending", hash: sha("png3"), source_kind: "upload" }, { id: uuid(4), post_id: 19, created_by: 3, created_at: at(3 * DAY), mime: "image/png", version: "attachv4", status: "approved", hash: sha("png4"), source_kind: "upload" });
+  add("attachment_chunks", { attachment_id: uuid(3), kind: "pending", seq: 0, data: PNG }, { attachment_id: uuid(4), kind: "approved", seq: 0, data: PNG }, { attachment_id: uuid(1), kind: "approved", seq: 0, data: PNG }, { attachment_id: uuid(2), kind: "pending", seq: 0, data: PNG });
+  add("gifs", { id: uuid(1), hash: sha(GIF), uploader_id: 3, mime: "image/gif", status: "approved", version: "gifv1", use_count: 3, created_at: at(9 * DAY) }, { id: uuid(2), hash: sha("gif2"), uploader_id: 4, mime: "image/gif", status: "pending", version: "gifv2", use_count: 0, created_at: at(DAY) });
+  add("gif_chunks", { gif_id: uuid(1), seq: 0, data: GIF }, { gif_id: uuid(2), seq: 0, data: GIF });
   add("community_emoji", { id: 1, name: "blobwave", uploader_id: 3, mime: "image/png", data: PNG, hash: sha("emoji1"), status: "approved", version: "emojiv1", created_at: at(9 * DAY), decided_by: 1, decided_at: at(8 * DAY) }, { id: 2, name: "blobnope", uploader_id: 4, mime: "image/png", data: PNG, hash: sha("emoji2"), status: "pending", version: "emojiv2", created_at: at(DAY) });
 
   add("site_settings", { key: "dsa_report.1", value: JSON.stringify({ law: "defamation", goodFaith: true, at: at(2 * DAY), postId: 5 }), updated_at: at(2 * DAY) });
@@ -125,8 +128,8 @@ export function seedDetails(sqlite, log, now) {
   add("dm_group_members", { group_id: 1, user_id: 3, joined_at: at(5 * DAY), unread: 0 }, { group_id: 1, user_id: 4, joined_at: at(5 * DAY), unread: 1 }, { group_id: 1, user_id: 1, joined_at: at(4 * DAY), unread: 1 });
   add("dm_group_messages", { id: 1, group_id: 1, user_id: 3, created_at: at(4 * DAY), body: "welcome to snack club" }, { id: 2, group_id: 1, user_id: 4, created_at: at(3 * DAY), body: "chips are best" });
   add("dm_message_reactions", { message_id: 1, user_id: 4, emoji: "like", created_at: at(4 * DAY) });
-  add("dm_images", { id: 1, uploader_id: 3, thread_id: 1, mime: "image/png", hash: sha("dmimage"), created_at: at(4 * DAY) });
-  add("dm_image_chunks", { image_id: 1, seq: 0, data: PNG });
+  add("dm_images", { id: uuid(1), uploader_id: 3, thread_id: 1, mime: "image/png", hash: sha("dmimage"), created_at: at(4 * DAY) });
+  add("dm_image_chunks", { image_id: uuid(1), seq: 0, data: PNG });
   add("dm_reports", { id: 1, thread_id: 1, reporter_id: 4, reason: "mean message", status: "open", created_at: at(DAY) });
 
   // Staff desks.
@@ -157,6 +160,7 @@ export function seedDetails(sqlite, log, now) {
   add("referrer_counts", { day, referrer_host: "example.com", views: 5 });
   add("client_errors_daily", { day, route: "/", kind: "error", fingerprint: "abc123", count: 2 });
   add("web_vitals_daily", { day, route: "/", metric: "LCP", count: 3, b4: 2, b8: 1 });
+  seedOutcasts(sqlite, log, now, PNG);
 }
 
 // Exactly-on-the-edge states: something that expires this very second. A
@@ -251,7 +255,7 @@ export function seedBusy(sqlite, log, now) {
     add("user_silences", { user_id: user(i), reason: `silence ${i}`, created_by: 2, created_at: at, expires_at: now + DAY });
     add("user_approvals", { user_id: user(i), status: "pending", created_at: at });
     add("post_archive", { original_post_id: 3000 + i, author_id: 3, author_name: "alice", body: `deleted ${i}`, board: "general", created_at: at - DAY, deleted_at: at, deleted_because: "post-delete", visibility: "public" });
-    add("gifs", { hash: sha(`busygif${i}`), uploader_id: 3, mime: "image/gif", status: i % 3 ? "approved" : "pending", version: `gif${i}`, use_count: i % 7, created_at: at });
+    add("gifs", { id: uuid(1000 + i), hash: sha(`busygif${i}`), uploader_id: 3, mime: "image/gif", status: i % 3 ? "approved" : "pending", version: `gif${i}`, use_count: i % 7, created_at: at });
     add("community_emoji", { name: `busy_${i}`, uploader_id: 3, mime: "image/png", data: PNG, hash: sha(`busyemoji${i}`), status: i % 3 ? "approved" : "pending", version: `v${i}`, created_at: at });
     add("ncii_requests", { status: "open", locations: `https://wempos-forum.com/post/${post(i)}`, details: "", acting_for: "self", good_faith: 1, created_at: at, due_at: at + 2 * DAY });
     add("kid_requests", { code: `BUSYKID${i}`, parent_email: `parent${i}@example.test`, region: "FL", status: "parent_ticked", created_at: at, ticked_at: at });

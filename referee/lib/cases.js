@@ -28,7 +28,10 @@ import { createHash } from "node:crypto";
 import { examplesFor, scanRoutes } from "./inventory.js";
 import { phaseOf } from "./phases.js";
 import { featureRequests } from "./features.js";
+import { cornerRequests } from "./corners.js";
 import { scriptedRequests } from "./scripted.js";
+import { settingRequests } from "./settings.js";
+import { sweepRequests } from "./sweeps.js";
 import { VIEWERS } from "./world.js";
 
 const WRITE_METHODS = ["POST", "PUT", "PATCH", "DELETE"];
@@ -122,7 +125,7 @@ export function buildCatalogue(baselineDir, harvestFile, { full = true } = {}) {
   const cases = [];
   const ids = new Set();
   const add = (testCase) => {
-    const sig = [testCase.world, testCase.viewer, testCase.method, testCase.host ?? "", testCase.path, testCase.body ?? "", JSON.stringify([testCase.headers ?? {}, testCase.upload, testCase.before])].join("|");
+    const sig = [testCase.world, testCase.viewer, testCase.method, testCase.host ?? "", testCase.path, testCase.body ?? "", JSON.stringify([testCase.headers ?? {}, testCase.upload, testCase.before, testCase.later, testCase.follow])].join("|");
     const id = `${testCase.world}|${testCase.viewer}|${testCase.method} ${testCase.path}|${shortHash(sig)}`;
     if (ids.has(id)) return;
     ids.add(id);
@@ -156,6 +159,9 @@ export function buildCatalogue(baselineDir, harvestFile, { full = true } = {}) {
   }
   for (const request of scriptedRequests()) add({ source: "scripted", ...request });
   for (const request of featureRequests()) add({ source: "features", ...request });
+  for (const request of cornerRequests()) add({ source: "corners", ...request });
+  for (const request of settingRequests(baselineDir)) add({ source: "settings", ...request });
+  for (const request of sweepRequests(patterns, shapes)) add({ source: "sweep", ...request });
   // Half the forum is behind module switches: the real requests again with
   // every module on, and once more with every setting off its default.
   for (const world of ["modules-on", "settings-flipped"]) {
@@ -237,7 +243,7 @@ export function buildCatalogue(baselineDir, harvestFile, { full = true } = {}) {
   // 3. The other worlds: reads of every route as the four main viewers;
   //    in the rate-limited world every real write too (a missing limiter
   //    shows as a write that still goes through).
-  for (const world of ["modules-on", "modules-off", "login-required", "maintenance", "site-down", "admin-host", "rate-limited", "busy", "busy-modules", "connected", "settings-flipped", "empty"]) {
+  for (const world of ["modules-on", "modules-off", "login-required", "maintenance", "site-down", "admin-host", "rate-limited", "busy", "busy-modules", "connected", "settings-flipped", "gated", "empty"]) {
     for (const [patternId, paths] of pathsByPattern) {
       for (const path of paths.slice(0, world.startsWith("busy") ? 3 : 1)) {
         for (const viewer of WORLD_VIEWERS) add({ source: "world", pattern: patternId, world, viewer, method: "GET", path, host: world === "admin-host" ? "admin" : undefined });

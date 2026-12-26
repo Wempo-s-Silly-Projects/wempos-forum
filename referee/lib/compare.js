@@ -149,6 +149,10 @@ export function diffRecordings(before, after) {
     if (before.next?.status !== after.next?.status) out.push({ path: "next page status", kind: "value", before: before.next?.status, after: after.next?.status });
     diffBodies(before.next?.body, after.next?.body, "next page body", out);
   }
+  const hops = Math.max(before.follow?.length ?? 0, after.follow?.length ?? 0);
+  for (let i = 0; i < hops; i += 1) {
+    for (const diff of diffRecordings(before.follow?.[i], after.follow?.[i])) out.push({ ...diff, path: `redirect ${i + 1} ${diff.path}` });
+  }
   const da = before.db ?? {};
   const db = after.db ?? {};
   for (const table of [...new Set([...Object.keys(da), ...Object.keys(db)])].sort()) {

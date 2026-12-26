@@ -25,6 +25,7 @@
 // example paths by examplesFor().
 import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
 import { join, relative } from "node:path";
+import { uuid } from "./outcasts.js";
 
 const SOURCE_EXT = /\.(ts|js|mjs)$/;
 const SKIP_DIR = new Set(["node_modules", "vendor", "tests", "test", "locales", "ai"]);
@@ -63,6 +64,7 @@ const NOT_ROUTES = /(?:^\/(?:js|css|img|fonts|emoji|locales|vendor|icons|anubis|
 
 export function scanRoutes(root) {
   const strings = new Map();
+  const prefixes = new Set(); // written with a slash at the end: something follows
   const regexes = new Map();
   for (const file of sourceFiles(root)) {
     const text = readFileSync(file, "utf8");
@@ -73,6 +75,7 @@ export function scanRoutes(root) {
       if (!path.startsWith("/api/") && !/(?:===|==|has\(|case |\[|,\s*$|^\s*")/.test(text.slice(Math.max(0, match.index - 12), match.index))) continue;
       if (!strings.has(path)) strings.set(path, new Set());
       strings.get(path).add(rel);
+      if (match[1] !== path) prefixes.add(path);
     }
     for (const match of text.matchAll(REGEX_ROUTE)) {
       const source = "^\\/" + match[1];
@@ -85,7 +88,7 @@ export function scanRoutes(root) {
     }
   }
   const patterns = [];
-  for (const [path, files] of [...strings].sort()) patterns.push({ id: "S " + path, kind: "string", path, files: [...files].sort() });
+  for (const [path, files] of [...strings].sort()) patterns.push({ id: "S " + path, kind: "string", path, ...(prefixes.has(path) ? { prefix: true } : {}), files: [...files].sort() });
   for (const [source, { flags, files }] of [...regexes].sort()) {
     patterns.push({ id: "R " + source, kind: "regex", source, flags, files: [...files].sort() });
   }
@@ -177,6 +180,8 @@ function parse(source) {
 // Seeded board slugs and usernames (lib/world.js), tried before made-up words.
 export const WORDS = ["general", "alice"];
 
+const UUID_LENGTH = 36;
+
 // What to put where a class repeats: ids for digit runs, a word otherwise.
 function fillClass(node, count, ids) {
   const { body, negate } = node;
@@ -184,7 +189,7 @@ function fillClass(node, count, ids) {
   if (!negate && /^(0-9|\\d)$/.test(body)) return ids.map((id) => String(id));
   if (!negate && /^1-9$/.test(body)) return ids.map((id) => String(id)[0]);
   if (!negate && body.includes("0-9a-f") && !body.includes("g")) {
-    return ["0".repeat(n)];
+    return n === UUID_LENGTH ? ids.map(uuid) : ["0".repeat(n)];
   }
   if (!negate && /^0-9A-F$/.test(body)) return ["0".repeat(n)];
   let alphabet;

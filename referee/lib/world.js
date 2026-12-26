@@ -96,7 +96,7 @@ function run(sqlite, log, sql, ...params) {
 
 // Seeds the cast and the forum. `hash` is the baseline build's password
 // hasher (stored hashes are data both builds must read).
-export async function seedWorld(sqlite, hash) {
+export async function seedWorld(sqlite, hash, hashToken) {
   const log = [];
   const at = (offset) => NOW - offset;
   for (const member of CAST) {
@@ -125,7 +125,7 @@ export async function seedWorld(sqlite, hash) {
   run(sqlite, log, "INSERT INTO site_settings (key, value, updated_at) VALUES ('hide_profile.12', '1', ?)", at(DAY));
   for (const member of CAST.filter((m) => m.totp)) run(sqlite, log, "UPDATE users SET totp_enabled = 1, totp_secret = ? WHERE id = ?", TOTP_SECRET, member.id);
   run(sqlite, log, "INSERT INTO api_keys (user_id, name, token_hash, token_prefix, scopes, created_at) VALUES (15, 'referee', ?, ?, 'whoami,unread', ?)",
-    sha256(API_KEY), API_KEY.slice(0, 8), at(DAY));
+    await hashToken(API_KEY), API_KEY.slice(0, 8), at(DAY));
 
   // Posts: ids are fixed by insertion order. Threads, replies, hidden,
   // a banned author, a blocked author, other boards, a pinned one.
@@ -187,25 +187,31 @@ export async function seedWorld(sqlite, hash) {
   return log;
 }
 
+// Development has no experiment running, so the worlds bring their own: one
+// that is on, one ready to start, one that is not ready yet.
+const EXPERIMENTS = ["running", "test-ready", "not-ready"].map((id) => ({ id, labelKey: `experiments.${id}`, descriptionKey: `experiments.${id}.about`, ready: id !== "not-ready" }));
+
 // Worlds: a database variant (template) plus env changes. The default world
 // is development's own defaults; the others flip one big switch each.
 export const WORLDS = {
   default: { db: [], env: {} },
-  "modules-on": { db: ["modules-on"], env: { AUTOMOD_ENABLED: "true", AUTOMOD_KEY: "referee-automod-key", ANALYTICS_ENABLED: "true", SATURDAY_FOOLS: "on" } },
+  "modules-on": { db: ["modules-on"], env: { AUTOMOD_ENABLED: "true", AUTOMOD_KEY: "referee-automod-key", ANALYTICS_ENABLED: "true", SATURDAY_FOOLS: "on" }, search: true },
   "modules-off": { db: ["modules-off"], env: {} },
   "login-required": { db: ["login-required"], env: {} },
   "maintenance": { db: ["maintenance"], env: {} },
   "rate-limited": { db: [], env: {}, limited: true },
   "site-down": { db: [], env: { MAINTENANCE_MODE: "on" } },
-  "busy-modules": { db: ["modules-on", "busy"], env: {} },
+  "busy-modules": { db: ["modules-on", "busy"], env: {}, search: true },
   busy: { db: ["busy"], env: {} },
   // Mail, Wempo Chat, Wempo Accounts and the kid switch all hooked up.
   connected: {
-    db: ["kids-on"], services: true,
-    env: { RESEND_API_KEY: "referee", MAIL_FROM: "forum@example.test", CHAT_ORIGIN: "https://chat.example.test", CHAT_LINK_TOKEN: LINK_TOKENS.chat, ACCOUNTS_ORIGIN: "https://accounts.example.test", EXPERIMENTS: "on" },
+    db: ["kids-on"], services: true, search: true,
+    env: { RESEND_API_KEY: "referee", MAIL_FROM: "forum@example.test", CHAT_ORIGIN: "https://chat.example.test", CHAT_LINK_TOKEN: LINK_TOKENS.chat, ACCOUNTS_ORIGIN: "https://accounts.example.test", EXPERIMENTS: "on", __experimentRegistry: EXPERIMENTS },
   },
   // Every module on and every site setting moved off its default.
-  "settings-flipped": { db: ["modules-on", "settings-flipped"], env: {} },
+  "settings-flipped": { db: ["modules-on", "settings-flipped"], env: {}, search: true },
+  // The robot check switched on.
+  gated: { db: ["modules-on"], env: { CAPTCHA: "anubis", SITE_ORIGIN: ORIGIN }, robotCheck: true },
   // A forum nobody has set up yet.
   empty: { db: ["empty"], env: { SETUP_SECRET: LINK_TOKENS.setup } },
   "admin-host": { db: [], env: { ADMIN_ORIGIN, SITE_ORIGIN: ORIGIN } },
@@ -252,6 +258,9 @@ function applyVariant(sqlite, variant, { moduleIds, settings }, log) {
     run(sqlite, log, "INSERT OR REPLACE INTO site_settings (key, value, updated_at) VALUES ('setting.kid_accounts_enabled', 'true', ?)", NOW - DAY);
     run(sqlite, log, "INSERT OR REPLACE INTO site_settings (key, value, updated_at) VALUES ('setting.kid_consent_inbox', 'kids@example.test', ?)", NOW - DAY);
   }
+  if (variant === "kids-on") {
+    run(sqlite, log, "INSERT INTO site_settings (key, value, updated_at) VALUES ('experiment.running', ?, ?)", JSON.stringify({ on: true, share: 50, started: NOW - 3 * DAY }), NOW - 3 * DAY);
+  }
   if (variant === "busy") seedBusy(sqlite, log, NOW);
   if (variant === "login-required") {
     run(sqlite, log, "INSERT OR REPLACE INTO site_settings (key, value, updated_at) VALUES ('setting.login_required', 'true', ?)", NOW - DAY);
@@ -259,6 +268,22 @@ function applyVariant(sqlite, variant, { moduleIds, settings }, log) {
   if (variant === "maintenance") {
     run(sqlite, log, "INSERT OR REPLACE INTO site_settings (key, value, updated_at) VALUES ('maintenance_mode', '1', ?)", NOW - DAY);
   }
+}
+
+// The word index lives in a database of its own. It starts with every post
+// (spoilers and all) that isn't hidden, plus one that was hidden since.
+const HIDDEN_SINCE = 4;
+export const searchTemplate = (name) => `${name}.search`;
+
+function buildSearchTemplate(baselineDir, forumPath, path) {
+  rmSync(path, { force: true });
+  const forum = openDatabase(forumPath);
+  const search = openDatabase(path);
+  applyMigrations(search, join(baselineDir, "migrations-search"));
+  const add = search.prepare("INSERT INTO post_search (rowid, body) VALUES (?, ?)");
+  for (const row of forum.prepare("SELECT id, body FROM posts WHERE visibility = 'public' OR id = ? ORDER BY id").all(HIDDEN_SINCE)) add.run(row.id, row.body);
+  search.close();
+  forum.close();
 }
 
 // Parent addresses are stored sealed, so the baseline build seals the seeds.
@@ -283,6 +308,7 @@ export async function buildTemplates(baselineDir, outDir) {
   const { SETTINGS: settings } = await import(pathToFileURL(join(baselineDir, findModule(baselineDir, "api/core/site-settings"))).href);
   const moduleIds = modules.MODULES.map((entry) => entry.id);
   const hash = (password) => passwords.hashPassword(password, PEPPER);
+  const { sha256Hex: hashToken } = await import(pathToFileURL(join(baselineDir, findModule(baselineDir, "api/core/crypto"))).href);
   const basePath = join(outDir, "base.sqlite");
   rmSync(basePath, { force: true });
   let sqlite = openDatabase(basePath);
@@ -293,7 +319,7 @@ export async function buildTemplates(baselineDir, outDir) {
   copyFileSync(basePath, emptyPath);
   sqlite = openDatabase(basePath);
   sqlite.exec("DELETE FROM sessions");
-  const seedLog = await seedWorld(sqlite, hash);
+  const seedLog = await seedWorld(sqlite, hash, hashToken);
   await sealParentEmails(sqlite, await import(pathToFileURL(join(baselineDir, findModule(baselineDir, "api/core/parent-email-box"))).href));
   sqlite.close();
   const variantLog = [];
@@ -305,6 +331,7 @@ export async function buildTemplates(baselineDir, outDir) {
     const db = openDatabase(path);
     for (const variant of WORLDS[world].db) applyVariant(db, variant, { moduleIds, settings }, variantLog);
     db.close();
+    if (WORLDS[world].search) buildSearchTemplate(baselineDir, path, join(outDir, searchTemplate(name) + ".sqlite"));
   }
   const info = { migrations: migrations.files.length, skipped: migrations.skipped, seedErrors: seedLog, variantErrors: variantLog, moduleIds };
   writeFileSync(join(outDir, "templates.json"), JSON.stringify(info, null, 1));

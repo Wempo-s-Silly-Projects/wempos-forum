@@ -28,8 +28,11 @@ import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 import { pathToFileURL } from "node:url";
 import { D1, dumpTables, diffTables, idCounters, openDatabase, totalChanges } from "./d1.js";
-import { EPOCH_MS, installDeterminism, outbound, resetDeterminism } from "./determinism.js";
-import { AGENT_TOKEN, PEPPER, RELAY_TOKEN, WORLDS, sha256, templateName } from "./world.js";
+import { EPOCH_MS, installDeterminism, nowMs, outbound, resetDeterminism, setClock } from "./determinism.js";
+import { ADMIN_ORIGIN, AGENT_TOKEN, ORIGIN, PEPPER, RELAY_TOKEN, WORLDS, searchTemplate, sha256, templateName } from "./world.js";
+import { pretendAnubis } from "./pretend-anubis.js";
+import { pretendAi } from "./pretend-ai.js";
+import { pretendWeb } from "./pretend-web.js";
 import { buildRequest } from "./requests.js";
 import { diffRecordings } from "./compare.js";
 import { FunctionCoverage } from "./coverage.js";
@@ -85,7 +88,7 @@ function limiterNames(buildDir) {
   return [...names].sort();
 }
 
-function makeEnv(world, d1, assets, limiters, calls) {
+function makeEnv(world, d1, assets, limiters, calls, searchDb = null) {
   const spec = WORLDS[world];
   const env = {
     FORUM_DB: d1,
@@ -97,19 +100,21 @@ function makeEnv(world, d1, assets, limiters, calls) {
     VERSION: "9.9.9-referee",
     COMMIT_SHA: "referee",
     AI: {
-      async run(model) {
+      async run(model, input) {
         calls.ai.push(String(model));
-        return { response: "referee ai answer", translated_text: "referee translation", result: { response: "referee ai answer" } };
+        return pretendAi(input);
       },
     },
     MAIL_FETCH: async (input) => { outbound.push({ method: "MAIL", url: String(input?.url ?? input) }); return new Response("{}", { status: 200 }); },
-    LINK_PREVIEW_FETCH: async (input) => { outbound.push({ method: "PREVIEW", url: String(input?.url ?? input) }); return new Response("", { status: 404 }); },
+    LINK_PREVIEW_FETCH: async (input) => { outbound.push({ method: "PREVIEW", url: String(input?.url ?? input) }); return pretendWeb(input) ?? new Response("", { status: 404 }); },
     ...spec.env,
   };
   if (spec.services) {
     env.CHAT = { fetch: async (request) => { outbound.push({ method: `CHAT ${request.method}`, url: request.url }); return Response.json({ accounts: [], reports: [], messages: [] }); } };
     env.ACCOUNTS_WORKER = { fetch: async (request) => { outbound.push({ method: `ACCOUNTS ${request.method}`, url: request.url }); return Response.json({ userId: 3, username: "alice", role: "member" }); } };
   }
+  if (spec.robotCheck) env.ANUBIS = pretendAnubis(outbound);
+  if (searchDb) env.SEARCH_DB = searchDb;
   if (world === "modules-on") env.LEGACY_FORUM_CHAT = "on";
   for (const name of limiters) {
     env[name] = {
@@ -145,6 +150,56 @@ function caseSeed(id) {
   return createHash("sha256").update(id).digest().readUInt32LE(0);
 }
 
+// One request, or one tick of the scheduled jobs (method CRON, the schedule
+// as its path), with the clock moved on when the check asks for that.
+async function play(worker, testCase, env, ctx) {
+  if (testCase.later) setClock(EPOCH_MS + testCase.later * 1000);
+  if (testCase.method !== "CRON") return worker.fetch(buildRequest(testCase), env, ctx);
+  await worker.scheduled({ cron: testCase.path, scheduledTime: nowMs(), noRetry() {} }, env, ctx);
+  return new Response(null, { status: 204 });
+}
+
+const MAX_HOPS = 4;
+
+// Goes where the answer points, the way a browser would: same person, the
+// cookies it was just handed, on whichever of our hosts comes next.
+async function followRedirects(worker, testCase, first, env, ctx) {
+  const hops = [];
+  const jar = new Map();
+  let last = first;
+  let from = testCase.host === "admin" ? ADMIN_ORIGIN : ORIGIN;
+  while (hops.length < MAX_HOPS && last.headers.location) {
+    for (const cookie of last.headers["set-cookie"] ?? []) jar.set(cookie.split("=")[0], cookie.split(";")[0]);
+    const url = new URL(last.headers.location, from);
+    if (url.origin !== ORIGIN && url.origin !== ADMIN_ORIGIN) break;
+    from = url.origin;
+    const path = url.pathname + url.search;
+    const response = await worker.fetch(buildRequest({ viewer: testCase.viewer, method: "GET", path, host: from === ADMIN_ORIGIN ? "admin" : undefined, cookies: [...jar.values()] }), env, ctx);
+    last = { path, status: response.status, headers: headersOf(response), body: await readBody(response) };
+    hops.push(last);
+  }
+  return hops;
+}
+
+function openSearch(templatesDir, scratch, name, index) {
+  const source = join(templatesDir, searchTemplate(name) + ".sqlite");
+  if (!existsSync(source)) return null;
+  const path = join(scratch, `${name}-${index}.search.sqlite`);
+  copyFileSync(source, path);
+  const sqlite = openDatabase(path);
+  return { sqlite, path, template: searchRows(sqlite) };
+}
+
+const searchRows = (sqlite) => ({ post_search: sqlite.prepare("SELECT rowid AS id, body FROM post_search ORDER BY rowid").all().map((row) => JSON.stringify(row)) });
+
+function closeSlot({ sqlite, path, search }) {
+  sqlite.close();
+  rmSync(path, { force: true });
+  if (!search) return;
+  search.sqlite.close();
+  rmSync(search.path, { force: true });
+}
+
 // Where a list says there is more, ask for the next page the way the client
 // does. The names are development's own; a list without one has no next page.
 const NEXT_PAGE = [["nextBefore", "before"], ["nextCursor", "cursor"], ["cursor", "after"], ["hasMore", "page"]];
@@ -175,8 +230,8 @@ const SETTLE_SESSION_SECONDS = 100 * 365 * 24 * 60 * 60;
 
 function makeSettler(worker) {
   let count = 0;
-  return async (env) => {
-    count += 1;
+  return async (env, pastMs = 0) => {
+    count = Math.max(count + 1, Math.ceil(pastMs / SETTLE_STEP_MS) + 1);
     resetDeterminism(1, EPOCH_MS + count * SETTLE_STEP_MS);
     const pending = [];
     const ctx = { waitUntil(promise) { pending.push(Promise.resolve(promise)); }, passThroughOnException() {}, props: {} };
@@ -213,6 +268,7 @@ export async function runShard({ buildDir, templatesDir, cases, out, baseline = 
     }
     return new D1(settleDbs.get(name));
   };
+  let farthest = 0; // how far ahead a check has moved the clock, in ms
   let settledWorld = null; // the world the build's memory was last read from
   let index = 0;
   for (const testCase of cases) {
@@ -220,16 +276,16 @@ export async function runShard({ buildDir, templatesDir, cases, out, baseline = 
     const name = templateName(testCase.world);
     let slot = open.get(name);
     if (!slot || slot.dirty) {
-      if (slot) { slot.sqlite.close(); rmSync(slot.path, { force: true }); }
+      if (slot) closeSlot(slot);
       const path = join(scratch, `${name}-${index}.sqlite`);
       copyFileSync(join(templatesDir, name + ".sqlite"), path);
-      slot = { sqlite: openDatabase(path), path, dirty: false };
+      slot = { sqlite: openDatabase(path), path, dirty: false, search: openSearch(templatesDir, scratch, name, index) };
       open.set(name, slot);
       if (!dumps.has(name)) dumps.set(name, dumpTables(slot.sqlite));
     }
     if (settledWorld !== testCase.world) {
       silence();
-      await settle(makeEnv(testCase.world, settleDb(name), assets, limiters, { limits: [], ai: [] }));
+      await settle(makeEnv(testCase.world, settleDb(name), assets, limiters, { limits: [], ai: [] }), farthest);
       Object.assign(console, realConsole);
       settledWorld = testCase.world;
     }
@@ -238,19 +294,22 @@ export async function runShard({ buildDir, templatesDir, cases, out, baseline = 
     outbound.length = 0;
     const calls = { limits: [], ai: [] };
     const d1 = new D1(slot.sqlite);
-    const env = makeEnv(testCase.world, d1, assets, limiters, calls);
+    const search = WORLDS[testCase.world].search && slot.search ? slot.search : null;
+    const env = makeEnv(testCase.world, d1, assets, limiters, calls, search && new D1(search.sqlite));
     const pending = [];
     const ctx = { waitUntil(promise) { pending.push(Promise.resolve(promise)); }, passThroughOnException() {}, props: {} };
     const before = totalChanges(slot.sqlite);
+    const searchBefore = search && totalChanges(search.sqlite);
     const idsBefore = idCounters(slot.sqlite);
     const record = { id: testCase.id };
     silence();
     try {
-      for (const step of testCase.before ?? []) await worker.fetch(buildRequest({ ...testCase, upload: undefined, ...step }), env, ctx);
-      const response = await worker.fetch(buildRequest(testCase), env, ctx);
+      for (const step of testCase.before ?? []) await play(worker, { ...testCase, upload: undefined, later: 0, ...step }, env, ctx);
+      const response = await play(worker, testCase, env, ctx);
       record.status = response.status;
       record.headers = headersOf(response);
       record.body = await readBody(response);
+      if (testCase.follow) record.follow = await followRedirects(worker, testCase, record, env, ctx);
       const nextPath = testCase.world.startsWith("busy") ? nextPagePath(testCase.path, record.body) : null;
       if (nextPath) {
         const next = await worker.fetch(buildRequest({ ...testCase, path: nextPath }), env, ctx);
@@ -275,6 +334,16 @@ export async function runShard({ buildDir, templatesDir, cases, out, baseline = 
     } else if (idCounters(slot.sqlite) !== idsBefore) {
       slot.dirty = true; // an ignored insert changes no row but still uses up an id
     }
+    if (search && totalChanges(search.sqlite) !== searchBefore) {
+      record.db = { ...record.db, ...diffTables(slot.search.template, searchRows(search.sqlite)) };
+      slot.dirty = true;
+      settledWorld = null;
+    }
+    const ahead = Math.max(0, ...[testCase, ...(testCase.before ?? [])].map((step) => (step.later ?? 0) * 1000));
+    if (ahead) {
+      farthest = Math.max(farthest, ahead);
+      settledWorld = null;
+    }
     if (outbound.length) record.outbound = outbound.map((o) => `${o.method} ${o.url}`);
     if (calls.limits.length) record.rateLimits = calls.limits;
     if (calls.ai.length) record.ai = calls.ai;
@@ -291,7 +360,7 @@ export async function runShard({ buildDir, templatesDir, cases, out, baseline = 
     }
   }
   ran?.write(coverage.out);
-  for (const slot of open.values()) slot.sqlite.close();
+  for (const slot of open.values()) closeSlot(slot);
   for (const sqlite of settleDbs.values()) sqlite.close();
   rmSync(scratch, { recursive: true, force: true });
 }

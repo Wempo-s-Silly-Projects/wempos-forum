@@ -26,6 +26,7 @@
 import { createHmac } from "node:crypto";
 import { NOW, PASSWORD, TOTP_SECRET } from "./world.js";
 import { BACKUP_CODE, LINK_TOKENS } from "./fullness.js";
+import { FIRST_NEW_POST, uuid } from "./outcasts.js";
 
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 const OUTSIDERS = ["guest", "guest-session", "member", "admin"];
@@ -59,7 +60,7 @@ export function scriptedRequests() {
   const connected = { world: "connected" };
 
   // Signing in: every kind of account, right and wrong.
-  for (const username of ["alice", "ALICE", "wempo", "moddy", "banned", "pending", "twofa", "newmod", "unbanned", "rejected", "nobody"]) {
+  for (const username of ["alice", "ALICE", "wempo", "moddy", "banned", "outlaw", "pending", "twofa", "newmod", "unbanned", "rejected", "freshie", "nobody"]) {
     for (const password of [PASSWORD, "wrong password here"]) ask("guest-session", "POST", "/api/auth/login", { username, password }, only);
   }
   for (const world of ["maintenance", "login-required", "rate-limited", "connected"]) {
@@ -145,11 +146,11 @@ export function scriptedRequests() {
   ask([], "GET", "/api/avatars/3?v=avatarv1");
   ask([], "GET", "/api/avatars/4?v=pendingv1");
   for (const id of [1, 2]) {
-    ask("owner", "GET", `/api/gifs/${id}?v=gifv${id}`);
-    ask("owner", "GET", `/api/attachments/${id}?v=attachv${id}`);
+    ask("owner", "GET", `/api/gifs/${uuid(id)}?v=gifv${id}`);
+    ask("owner", "GET", `/api/attachments/${uuid(id)}?v=attachv${id}`);
     ask("owner", "GET", `/api/emoji/${id}?v=emojiv${id}`);
   }
-  ask(["member-2", "blocked"], "GET", "/api/dm/images/1");
+  ask(["member-2", "blocked"], "GET", `/api/dm/images/${uuid(1)}`);
 
   // Appeals and cases.
   for (const username of ["banned", "outlaw", "alice", "nobody"]) ask("guest-session", "POST", "/api/appeals", { username, password: PASSWORD, body: "please let me back in" }, only);
@@ -194,9 +195,9 @@ export function scriptedRequests() {
   for (const decision of ["approve", "reject"]) {
     ask("owner", "POST", `/api/admin/avatars/4/${decision}`, { pendingVersion: "pendingv1", reason: "no" });
     ask("owner", "POST", `/api/admin/css/4/${decision}`, { pendingVersion: "pendingcss1", version: "pendingcss1", reason: "no" });
-    ask("owner", "POST", `/api/admin/gifs/2/${decision}`, { reason: "no" });
+    ask("owner", "POST", `/api/admin/gifs/${uuid(2)}/${decision}`, { reason: "no" });
     ask("owner", "POST", `/api/admin/emoji/2/${decision}`, { reason: "no" });
-    ask("owner", "POST", `/api/admin/attachments/2/${decision}`, { reason: "no" });
+    ask("owner", "POST", `/api/admin/attachments/${uuid(2)}/${decision}`, { reason: "no" });
     for (const world of ["default", "modules-on"]) {
       ask("owner", "POST", `/api/admin/post-approvals/15/${decision}`, { reason: "no" }, { world });
       ask("owner", "POST", `/api/admin/member-approvals/10/${decision}`, { reason: "no" }, { world });
@@ -241,12 +242,12 @@ export function scriptedRequests() {
     ask("member", "PATCH", "/api/me/profile", { bio: "x".repeat(length) }, only);
   }
   // Retried posts: the first one deleted since, a key that isn't valid, and
-  // the same key for something else. The first new post is number 23.
+  // the same key for something else. 
   const key = { "Idempotency-Key": "referee-retry-key-0002" };
   for (const path of ["/api/posts", "/api/posts/1/replies"]) {
     const body = JSON.stringify({ body: "sent twice", board: "general" });
     const first = { viewer: "member", method: "POST", path, body, headers: key };
-    ask("member", "POST", path, body, { ...only, headers: key, before: [first, { viewer: "member", method: "DELETE", path: "/api/posts/23", body: null, headers: {} }] });
+    ask("member", "POST", path, body, { ...only, headers: key, before: [first, { viewer: "member", method: "DELETE", path: `/api/posts/${FIRST_NEW_POST}`, body: null, headers: {} }] });
     ask("member", "POST", path, { body: "something else", board: "general" }, { ...only, headers: key, before: [first] });
     ask("member-2", "POST", path, body, { ...only, headers: key, before: [first] });
     ask("member", "POST", path, body, { ...only, headers: { "Idempotency-Key": "short" } });
