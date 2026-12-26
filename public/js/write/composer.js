@@ -18,10 +18,47 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// The box you write in: for a post, a reply, an edit or a message.
+// The box you write in: for a post, a reply or a message.
 import { form, textareaField } from "../core/forms.js";
 import { t } from "../core/i18n.js";
+import { moduleOptedIn } from "../core/site.js";
+import { capsNote } from "./caps.js";
+import { keepDraft } from "./drafts.js";
+import { growWithText } from "./field.js";
+import { longestText } from "./limits.js";
+import { attachMentions } from "./mentions.js";
+import { catchPictures, pictureParts } from "./pictures.js";
+import { attachRichPaste } from "./rich-paste.js";
+import { toolbar } from "./toolbar.js";
 
-/** name: the form's name; fields go above the box. For now a plain box and its button. */
-export const composer = ({ name, id, label, value = "", maxlength, submitLabel = t("common.save"), fields = [] }) =>
-  form(name, [...fields, textareaField({ id, name: "body", label, value, maxlength, counter: true, shortcut: true })], submitLabel);
+const FOR_POSTS = ["post-create", "reply"];
+
+/**
+ * name: the form's name; fields go above the box. "post-create" and "reply"
+ * get everything a post can have. For those, put data-post-id, data-thread-id
+ * and data-board on the form right after this call.
+ */
+export function composer({ name, id, label, value = "", maxlength, submitLabel = t("common.save"), fields = [] }) {
+  if (!FOR_POSTS.includes(name)) return form(name, [...fields, textareaField({ id, name: "body", label, value, maxlength, counter: true, shortcut: true })], submitLabel);
+  const box = textareaField({
+    id, name: "body", label, value, rows: 4, maxlength: maxlength ?? longestText(), required: true, counter: true, shortcut: true, help: true,
+  });
+  const field = box.querySelector("textarea");
+  const whole = form(name, [...fields, box, capsNote(field), ...pictureParts({ withPoll: name === "post-create" })], submitLabel);
+  field.before(toolbar(field));
+  attachMentions(field);
+  attachRichPaste(field);
+  growWithText(field);
+  catchPictures(whole, field);
+  // The caller says what it answers once it has the form.
+  queueMicrotask(() => follow(whole, field));
+  return whole;
+}
+
+/** The parts that depend on what's being answered. */
+function follow(whole, field) {
+  const { form: name, postId, threadId = postId, board } = whole.dataset;
+  const ready = keepDraft(whole, field, `${name}:${postId ?? "new"}${board ? `:${board}` : ""}`);
+  if (name === "post-create" && moduleOptedIn("topic-templates")) import("./templates.js").then(({ attachTemplates }) => attachTemplates(whole, field, ready)).catch(() => {});
+  if (name === "reply" && postId === threadId && moduleOptedIn("composer-messages")) import("./hints.js").then(({ attachHints }) => attachHints(whole, field, postId)).catch(() => {});
+}
