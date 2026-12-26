@@ -100,6 +100,12 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   Your keyboard's own emoji picker still works everywhere. Its library
   (picmo) and the emoji data it loaded from jsDelivr are gone too.
 
+### Fixed
+
+- One bad moment at 03:17 UTC counted twice towards the automatic maintenance
+  page, because the minute job and the daily job both check the site then. It
+  counts once now.
+
 ## [5.97.7] - 2026-12-16
 
 ### Changed
