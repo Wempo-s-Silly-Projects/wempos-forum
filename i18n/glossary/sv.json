@@ -87,7 +87,6 @@
     },
     "board": {
       "use": [
-        "board",
         "avdelning"
       ],
       "avoid": []

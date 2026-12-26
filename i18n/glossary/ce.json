@@ -1,0 +1,190 @@
+{
+  "address": "informal singular 'хьо'",
+  "voice": "short everyday Chechen sentences, friendly and direct, Russian loans where people really use them; sentences start with a capital letter, lowercase kept for small labels",
+  "confidence": "low",
+  "terms": {
+    "password": {
+      "use": [
+        "пароль"
+      ],
+      "avoid": [
+        "къайле дош"
+      ]
+    },
+    "passphrase": {
+      "use": [
+        "парольан фраза"
+      ],
+      "avoid": [
+        "къайле"
+      ]
+    },
+    "secret": {
+      "use": [
+        "къайле"
+      ],
+      "avoid": [
+        "чугӏоьнан догӏа"
+      ]
+    },
+    "passkey": {
+      "use": [
+        "чугӏоьнан догӏа"
+      ],
+      "avoid": [
+        "къайле"
+      ]
+    },
+    "recovery code": {
+      "use": [
+        "юхаметтахӏотторан код"
+      ],
+      "avoid": [
+        "ӏалашйина код"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "ӏалашйина код"
+      ],
+      "avoid": [
+        "юхаметтахӏотторан"
+      ]
+    },
+    "two-factor": {
+      "use": [
+        "шиъ-кеп чугӏо"
+      ],
+      "avoid": []
+    },
+    "sign in": {
+      "use": [
+        "чугӏо"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "арадала"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "аккаунт"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "пост"
+      ],
+      "avoid": [
+        "тема",
+        "темаш"
+      ]
+    },
+    "reply": {
+      "use": [
+        "жоп"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "дакъа"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "админ"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "дӏахӏоттийна"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "бан"
+      ],
+      "avoid": []
+    },
+    "report": {
+      "use": [
+        "хаам"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "блок"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "аз дӏадайа"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "профиль"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "черновик"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "хаам"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "ӏалашйина"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "форум"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "декъашхо"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "хьаша"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "хьажорг"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}

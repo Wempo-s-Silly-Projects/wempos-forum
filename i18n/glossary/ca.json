@@ -35,13 +35,13 @@
     "codi de recuperació"
    ],
    "avoid": [
-    "codi de reserva"
+    "codi de còpia de seguretat"
    ]
   },
   "backup code": {
    "use": [
-    "codi de reserva",
-    "codis de reserva"
+    "codi de còpia de seguretat",
+    "codis de còpia de seguretat"
    ],
    "avoid": [
     "codi de recuperació"
@@ -92,10 +92,11 @@
   },
   "board": {
    "use": [
-    "fòrum",
-    "secció"
+    "tauler"
    ],
-   "avoid": []
+   "avoid": [
+    "secció"
+   ]
   },
   "admin": {
    "use": [
@@ -113,9 +114,11 @@
    "use": [
     "bandejar",
     "bandejat",
-    "bandeig"
+    "bandejament"
    ],
-   "avoid": []
+   "avoid": [
+    "bandeig"
+   ]
   },
   "report": {
    "use": [

@@ -124,9 +124,7 @@
         "salaketa",
         "salatu"
       ],
-      "avoid": [
-        "txosten"
-      ]
+      "avoid": []
     },
     "block": {
       "use": [

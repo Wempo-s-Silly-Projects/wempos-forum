@@ -1,0 +1,190 @@
+{
+  "address": "informal singular 'мун'",
+  "voice": "short everyday Avar sentences, warm and direct, Russian loans where people really use them; sentences start with a capital letter",
+  "confidence": "low",
+  "terms": {
+    "password": {
+      "use": [
+        "пароль"
+      ],
+      "avoid": [
+        "балъгояб рагӏи"
+      ]
+    },
+    "passphrase": {
+      "use": [
+        "парольалъул фраза"
+      ],
+      "avoid": [
+        "секрет"
+      ]
+    },
+    "secret": {
+      "use": [
+        "секрет"
+      ],
+      "avoid": [
+        "кӏул "
+      ]
+    },
+    "passkey": {
+      "use": [
+        "кӏул"
+      ],
+      "avoid": [
+        "секрет"
+      ]
+    },
+    "recovery code": {
+      "use": [
+        "нахъбуссинабиялъул код"
+      ],
+      "avoid": [
+        "резервияб"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "резервияб код"
+      ],
+      "avoid": [
+        "нахъбуссинабиялъул"
+      ]
+    },
+    "two-factor": {
+      "use": [
+        "кӏиго гӏамал"
+      ],
+      "avoid": []
+    },
+    "sign in": {
+      "use": [
+        "жаниве лъугьине"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "къватӏиве лъугьине"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "аккаунт"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "пост"
+      ],
+      "avoid": [
+        "тема",
+        "темаби"
+      ]
+    },
+    "reply": {
+      "use": [
+        "жаваб"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "раздел"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "админ"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "бетӏерав"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "бан"
+      ],
+      "avoid": []
+    },
+    "report": {
+      "use": [
+        "шикаят"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "блок"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "гьаракь къазе"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "профиль"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "черновик"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "лъазаби"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "цӏунараб"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "форум"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "гӏахьалчи"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "гьобол"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "ссылка"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}

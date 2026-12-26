@@ -53,7 +53,7 @@
     },
     "two-factor": {
       "use": [
-        "iki mərhələli doğrulama"
+        "iki faktorlu giriş"
       ],
       "avoid": []
     },
@@ -77,11 +77,11 @@
     },
     "post": {
       "use": [
-        "paylaşım",
-        "yazı"
+        "paylaşım"
       ],
       "avoid": [
-        "poçt"
+        "poçt",
+        "mövzu"
       ]
     },
     "reply": {
@@ -111,11 +111,11 @@
     "ban": {
       "use": [
         "ban",
-        "banlamaq",
-        "qadağa qoymaq"
+        "banlamaq"
       ],
       "avoid": [
-        "blokla"
+        "blokla",
+        "qadağa"
       ]
     },
     "report": {

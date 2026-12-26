@@ -2203,7 +2203,7 @@
   "siteSettings.desc.dontFeedTheTrollsThreshold": "መልስ ማስጠንቀቂያ ከማሳየቱ በፊት ስንት አባላት ልጥፉን ሪፖርት ማድረግ አለባቸው። የራስህ ሪፖርት ወዲያው ይቆጠራል።",
   "siteSettings.desc.dominatingTopicMinimumPercent": "አንድ ሰው ቢያንስ ይህን ያህል ውይይቱን ከጻፈ ለሌሎች ቦታ እንዲሰጥ ጥቆማ ያገኛል።",
   "siteSettings.desc.summaryPostsRequired": "ማንም ጥቆማውን ከማግኘቱ በፊት ልጥፉ ቢያንስ ይህን ያህል ልጥፎች ሊኖሩት ይገባል።",
-  "siteSettings.desc.topMenu": "ከፊድ በላይ ያሉ ትሮች በቅደም ተከተል፣ በቋሚ መስመር የተለዩ። ንቁ፣ አዲስ፣ የተቀመጡ ልጥፎች እና የእኔ ልጥፎች እዚህ ይሰራሉ፤ ሌሎች ስሞች ይቀመጣሉ ግን ይዘለላሉ።",
+  "siteSettings.desc.topMenu": "ከፊዱ በላይ ያሉ ትሮች በቅደም ተከተል፣ በ| የተለዩ። እዚህ የሚሠሩት latest (ንቁ)፣ new (አዲስ)፣ bookmarks (የተቀመጡ ልጥፎች) እና posted (የእኔ ልጥፎች) ናቸው፤ ሌሎች ስሞች ይቀመጣሉ ግን ይዘለላሉ።",
   "siteSettings.desc.defaultHomepage": "ባዶ ከሆነ በላይ ምናሌው ውስጥ የመጀመሪያው ንቁ ወይም አዲስ። እንግዶችም አባላትም ተመሳሳይ ያገኛሉ።",
   "siteSettings.desc.reviewableClaiming": "አስተዳዳሪዎች በወረፋው ላይ ሪፖርቶችን እንዴት እንደሚይዙ። disabled: የመያዣ ቁልፍ የለም። optional: ማንም እንዳይደግም አንዱን ያዙ። required: ሪፖርቱን መፍታት የሚችለው የያዘው አስተዳዳሪ ብቻ ነው።",
   "siteSettings.desc.newuserPeriodDays": "ከዚህ ያነሰ ዕድሜ ያላቸው መለያዎች የአዲስ አባላት ገደቦችን ያገኛሉ። 0 ማንም ማለት ነው።",

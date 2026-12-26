@@ -85,8 +85,7 @@
     },
     "board": {
       "use": [
-        "board",
-        "område"
+        "forumdel"
       ],
       "avoid": []
     },

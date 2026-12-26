@@ -75,7 +75,9 @@
       "use": [
         "opslag"
       ],
-      "avoid": []
+      "avoid": [
+        "indlæg"
+      ]
     },
     "reply": {
       "use": [
@@ -85,10 +87,13 @@
     },
     "board": {
       "use": [
-        "board",
-        "område"
+        "board"
       ],
-      "avoid": []
+      "avoid": [
+        "tavle",
+        "bræt",
+        "forumsektion"
+      ]
     },
     "admin": {
       "use": [
@@ -109,6 +114,22 @@
       ],
       "avoid": [
         "forvist"
+      ]
+    },
+    "appeal": {
+      "use": [
+        "anke"
+      ],
+      "avoid": [
+        "klage"
+      ]
+    },
+    "leaderboard": {
+      "use": [
+        "topliste"
+      ],
+      "avoid": [
+        "rangliste"
       ]
     },
     "report": {

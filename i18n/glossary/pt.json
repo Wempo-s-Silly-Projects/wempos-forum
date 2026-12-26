@@ -37,13 +37,13 @@
     "código de recuperação"
    ],
    "avoid": [
-    "código reserva"
+    "código de backup"
    ]
   },
   "backup code": {
    "use": [
-    "código reserva",
-    "códigos reserva"
+    "código de backup",
+    "códigos de backup"
    ],
    "avoid": [
     "código de recuperação"
@@ -95,8 +95,7 @@
   },
   "board": {
    "use": [
-    "fórum",
-    "seção"
+    "quadro"
    ],
    "avoid": [
     "secção"

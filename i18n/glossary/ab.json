@@ -1,0 +1,189 @@
+{
+  "address": "polite/plural 'шәара' throughout",
+  "voice": "short plain Abkhaz sentences, everyday words, loans for technical terms; sentences start with a capital letter",
+  "confidence": "low",
+  "terms": {
+    "password": {
+      "use": [
+        "ажәамаӡа"
+      ],
+      "avoid": [
+        "апароль"
+      ]
+    },
+    "passphrase": {
+      "use": [
+        "ажәамаӡа фраза"
+      ],
+      "avoid": [
+        "аҩналаратә ҭыҵә"
+      ]
+    },
+    "secret": {
+      "use": [
+        "амаӡа"
+      ],
+      "avoid": [
+        "аҩналаратә ҭыҵә"
+      ]
+    },
+    "passkey": {
+      "use": [
+        "аҩналаратә ҭыҵә"
+      ],
+      "avoid": [
+        "амаӡа код"
+      ]
+    },
+    "recovery code": {
+      "use": [
+        "аиҭашьақәыргылара акод"
+      ],
+      "avoid": [
+        "арезервтә"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "арезервтә код"
+      ],
+      "avoid": [
+        "аиҭашьақәыргылара"
+      ]
+    },
+    "two-factor": {
+      "use": [
+        "ҩ-факторк"
+      ],
+      "avoid": []
+    },
+    "sign in": {
+      "use": [
+        "аҩналара"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "аҭыҵра"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "аккаунт"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "аҭыжьымҭа"
+      ],
+      "avoid": []
+    },
+    "reply": {
+      "use": [
+        "аҭак"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "ахәҭа"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "админ"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "анапхгаҩ"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "аԥкра"
+      ],
+      "avoid": []
+    },
+    "report": {
+      "use": [
+        "ашшыԥхьыӡ"
+      ],
+      "avoid": [
+        "агәырҩа"
+      ]
+    },
+    "block": {
+      "use": [
+        "аблок"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "абжьы ахыхра"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "апрофиль"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "ачерновик"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "адырраҭара"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "еиқәырхоу"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "афорум"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "алахәылаҩ"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "асас"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "азхьарԥш"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}

@@ -128,6 +128,8 @@ test("planted errors in a copy of the locale files are all caught", () => {
       [code, key] = fresh(all, keys);
       plant(code, key, null, ["missing-key"], "missing key");
     }
+    // Tab names an admin has to type: translated, the setting stops working.
+    plant("de", "siteSettings.desc.topMenu", "die Tabs über dem Feed, getrennt mit |. neueste, neu, lesezeichen und meine gehen hier.", ["literal"], "typed-in name translated");
     for (const [code, values] of tables) write(join(paths.localesDir, `${code}.json`), values);
     // English rewritten after translation: every locale's copy goes stale.
     const staleKey = pick(longText.filter((key) => !plants.some((item) => item.key === key)));

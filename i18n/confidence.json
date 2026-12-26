@@ -3,8 +3,56 @@
     "level": "cant-verify",
     "reason": "Nobody on this project can write or check Afar. Text that had gone out of date is shown in English instead of a guess."
   },
+  "ab": {
+    "level": "cant-verify",
+    "reason": "No reader here is confident in Abkhaz. Safety text we could not vouch for stays in English until a native speaker checks it."
+  },
+  "ak": {
+    "level": "cant-verify",
+    "reason": "No reader here is confident in Twi. Safety text we could not vouch for stays in English until a native speaker checks it."
+  },
+  "av": {
+    "level": "cant-verify",
+    "reason": "No reader here is confident in Avar. Safety text we could not vouch for stays in English until a native speaker checks it."
+  },
+  "ay": {
+    "level": "cant-verify",
+    "reason": "No reader here is confident in Aymara. Safety text we could not vouch for stays in English until a native speaker checks it."
+  },
+  "bm": {
+    "level": "cant-verify",
+    "reason": "No reader here is confident in Bambara. Safety text we could not vouch for stays in English until a native speaker checks it."
+  },
+  "ce": {
+    "level": "cant-verify",
+    "reason": "No reader here is confident in Chechen. Safety text we could not vouch for stays in English until a native speaker checks it."
+  },
+  "ch": {
+    "level": "cant-verify",
+    "reason": "No reader here is confident in Chamorro. Safety text we could not vouch for stays in English until a native speaker checks it."
+  },
   "cr": {
     "level": "cant-verify",
     "reason": "Nobody on this project can write or check Cree. Text that had gone out of date is shown in English instead of a guess."
+  },
+  "cv": {
+    "level": "cant-verify",
+    "reason": "No reader here is confident in Chuvash. Safety text we could not vouch for stays in English until a native speaker checks it."
+  },
+  "dv": {
+    "level": "cant-verify",
+    "reason": "No reader here is confident in Dhivehi. Safety text we could not vouch for stays in English until a native speaker checks it."
+  },
+  "dz": {
+    "level": "cant-verify",
+    "reason": "No reader here is confident in Dzongkha. Safety text we could not vouch for stays in English until a native speaker checks it."
+  },
+  "ee": {
+    "level": "cant-verify",
+    "reason": "No reader here is confident in Ewe. Safety text we could not vouch for stays in English until a native speaker checks it."
+  },
+  "kw": {
+    "level": "cant-verify",
+    "reason": "No reader here is confident in Cornish. Safety text we could not vouch for stays in English until a native speaker checks it."
   }
 }

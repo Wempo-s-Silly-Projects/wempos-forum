@@ -1,0 +1,179 @@
+{
+  "address": "respectful plural/polite 'inu', used as the everyday friendly form: mu-/-ni imperatives, 'anu' for your",
+  "voice": "short plain Chichewa sentences like a friendly person on a small forum, everyday loanwords (akaunti, positi, GIF, bot), no office language",
+  "confidence": "medium",
+  "terms": {
+    "password": {
+      "use": [
+        "chinsinsi"
+      ],
+      "avoid": []
+    },
+    "passphrase": {
+      "use": [
+        "passphrase"
+      ],
+      "avoid": [
+        "chinsinsi"
+      ]
+    },
+    "secret": {
+      "use": [
+        "kiyi yobisika"
+      ],
+      "avoid": []
+    },
+    "passkey": {
+      "use": [
+        "kiyi yolowera"
+      ],
+      "avoid": []
+    },
+    "recovery code": {
+      "use": [
+        "khodi yobwezeretsa"
+      ],
+      "avoid": [
+        "chinsinsi"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "khodi yosungira"
+      ],
+      "avoid": []
+    },
+    "two-factor": {
+      "use": [
+        "kutsimikizira kawiri"
+      ],
+      "avoid": []
+    },
+    "sign in": {
+      "use": [
+        "lowani"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "tulukani"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "akaunti"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "positi"
+      ],
+      "avoid": []
+    },
+    "reply": {
+      "use": [
+        "yankho"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "bolodi"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "woyang'anira"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "mwini"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "letsa"
+      ],
+      "avoid": []
+    },
+    "report": {
+      "use": [
+        "dandaulo"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "letsa"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "tseka mawu"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "mbiri"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "zolemba zosatumizidwa"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "chidziwitso"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "zosungidwa"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "bwalo"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "membala"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "mlendo"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "ulalo"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}

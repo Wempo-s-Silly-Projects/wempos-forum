@@ -3,7 +3,7 @@
   "voice": "natural na Taglish na parang kausap mo ang kaibigan sa maliit na forum: maikli, karaniwang salita, maliit na titik sa simula gaya ng orihinal; eksakto ang mga tekstong pangkaligtasan",
   "confidence": "medium",
   "terms": {
-    "password": {"use": ["password"], "avoid": ["passphrase", "passkey"]},
+    "password": {"use": ["password"], "avoid": ["passphrase"]},
     "passphrase": {"use": ["passphrase"], "avoid": []},
     "secret": {"use": ["secret"], "avoid": ["passphrase", "passkey"]},
     "passkey": {"use": ["passkey"], "avoid": ["passphrase"]},
@@ -22,6 +22,7 @@
     "report": {"use": ["report", "i-report", "ulat"], "avoid": []},
     "block": {"use": ["i-block", "naka-block"], "avoid": []},
     "mute": {"use": ["i-mute"], "avoid": []},
+    "silence": {"use": ["pigilang mag-post"], "avoid": ["i-mute"]},
     "profile": {"use": ["profile"], "avoid": []},
     "draft": {"use": ["draft"], "avoid": []},
     "notification": {"use": ["abiso", "notification"], "avoid": []},

@@ -91,6 +91,10 @@ const sameList = (a: string[], b: string[]): boolean => a.length === b.length &&
 
 const BRANDS = ["Wempo's Forum", "Wempo Accounts", "WemposClaude", "WempoGPT", "Wempo Chat", "Anubis", "YouTube", "GIF", "Markdown", "Discord"];
 
+// Names an admin types into a setting exactly as written. A translation may
+// explain them, but the names themselves have to stay.
+const LITERALS = new Map([["siteSettings.desc.topMenu", ["latest", "new", "bookmarks", "posted"]]]);
+
 // Scripts are told apart by Unicode property; the dominant one per locale is
 // measured from the file itself, so no table has to be kept in step.
 const SCRIPTS = ["Latin", "Cyrillic", "Arabic", "Hebrew", "Thaana", "Devanagari", "Bengali", "Tamil", "Tibetan",
@@ -219,6 +223,9 @@ function checkShape({ en, add }: Ctx, key: string, value: string, english: strin
   if (/^\s|\s$/.test(value) !== /^\s|\s$/.test(english)) add(key, "whitespace", "warn", "leading/trailing space differs from English");
   for (const brand of BRANDS) {
     if (english.includes(brand) && !value.includes(brand)) add(key, "brand", "warn", `"${brand}" should stay as is`);
+  }
+  for (const word of LITERALS.get(key) ?? []) {
+    if (!value.split(/[^\w]+/).includes(word)) add(key, "literal", "error", `"${word}" is typed into the setting, so it has to stay as is`);
   }
 }
 

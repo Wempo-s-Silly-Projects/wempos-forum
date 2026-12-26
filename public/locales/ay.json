@@ -2203,7 +2203,7 @@
   "siteSettings.desc.dontFeedTheTrollsThreshold": "kunja jaqinakaw mä qillqat qhanañchapxañapa jaysañ iwxa uñacht'ayañapataki. juma qhanañchäwimax jichpachaw jakhuta.",
   "siteSettings.desc.dominatingTopicMinimumPercent": "mä jaqix aka jach'a chikat qillqi ukhax, yaqhanakar chiqa churañatak yatiyäwi katuqi.",
   "siteSettings.desc.summaryPostsRequired": "mä qillqatax aka qillqatanakamp utjañapa, ukatsti yatiyäwix utji.",
-  "siteSettings.desc.topMenu": "feed patxankir tabanaka, ordenampi, | ukampi t'aqata. irnaqiri, machaqa, imata qillqatanaka ukat nayan qillqatanakaxa akan irnaqi; yaqha sutinakax imataw ukampis jaytataw.",
+  "siteSettings.desc.topMenu": "the tabs above the feed, in order, split by |. latest (active), new (newest), bookmarks (saved posts) and posted (my posts) work here; other names are kept but skipped.",
   "siteSettings.desc.defaultHomepage": "ch'usa ukax patxa menun nayrïr irnaqiri jan ukax machaqa sañ muni. visitanakas miembronakas pachpa katuqapxi.",
   "siteSettings.desc.reviewableClaiming": "adminanakax kunjams yatiyawinak katupxi. disabled: katuñ botón janiw utjkiti. optional: maya katum, janiw paypacha irnaqapkañapataki. required: katuqir adminakiw yatiyäw tukuyaspa.",
   "siteSettings.desc.newuserPeriodDays": "akat sipan machaq cuentanakax machaq miembronakan limitenakap katuqapxi. 0 khitis janiw sañ muni.",

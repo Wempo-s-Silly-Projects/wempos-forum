@@ -98,7 +98,10 @@
       "use": [
         "taulero"
       ],
-      "avoid": []
+      "avoid": [
+        "tablero",
+        "sección"
+      ]
     },
     "admin": {
       "use": [
@@ -193,6 +196,14 @@
         "CAPTCHA"
       ],
       "avoid": []
+    },
+    "silence members": {
+      "use": [
+        "privar de publicar"
+      ],
+      "avoid": [
+        "silenciar"
+      ]
     }
   }
 }

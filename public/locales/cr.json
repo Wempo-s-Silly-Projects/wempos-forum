@@ -2203,7 +2203,7 @@
   "siteSettings.desc.dontFeedTheTrollsThreshold": "ᑖᓂᐦᑖᐦ ᐊᔨᓯᔨᓂᐊᐧᐠ ᐁ ᐊᒋᒧᐊᐧᐨ ᐊᐦᐱᐦᐨ ᐃᐧᐦᑕᒫᑫᐧᐃᐣ ᐁ ᐋᐱᑕᐦᐠ. ᑭᔭ ᑭᐊᒋᒧᐃᐧᐣ ᐋᐧᐢᑕᐣ ᐊᐱᐦᑕᐦᐊᐠ.",
   "siteSettings.desc.dominatingTopicMinimumPercent": "ᐯᔭᐠ ᐊᔨᓯᔨᓂᐤ ᐁ ᒪᓯᓇᐦᐃᑫᐟ ᐆᐦᑕᐢ ᐊᐦᐱᐦᐨ, ᑭᐢᑫᔨᐦᑕᒧᐃᐧᐣ ᐁ ᒥᔭᐊᐧᐟ.",
   "siteSettings.desc.summaryPostsRequired": "ᒪᓯᓇᐦᐃᑫᐧᐃᐣ ᑕᐊᔭᒥᑲᐧᐤ ᐆᐦᑕᐢ ᒪᓯᓇᐦᐃᑫᐧᐃᓇ ᐊᐦᐱᐦᐨ ᑭᐢᑫᔨᐦᑕᒧᐃᐧᐣ.",
-  "siteSettings.desc.topMenu": "ᑕᐸ ᐃᐢᐱᒥᐦᒡ, ᐃᑘᐸᔨᐠ, ᐯᔭᑯ ᓴᐦᑕᐦ ᐲᐢᑭᓇᑲᓂᐠ᙮ ᐊᐱᐦᑕ, ᐅᐡᑭ, ᑳ ᐊᓇᐦᐃᑲᑌᐠ ᒥᓇ ᓂᑕ ᐊᓯᓂᐦᐃᑫᐏᓇ ᐊᑐᐢᑫᐤ ᐅᑕ; ᐊᐱᐦᑕ ᐃᔨᓂᐦᑲᓱᐏᓇ ᐊᓇᐦᐃᑲᑌᐤ᙮",
+  "siteSettings.desc.topMenu": "the tabs above the feed, in order, split by |. latest (active), new (newest), bookmarks (saved posts) and posted (my posts) work here; other names are kept but skipped.",
   "siteSettings.desc.defaultHomepage": "ᑭᐢᐱᓐ ᒪᑲᔨᐟ, ᓂᐢᑕᑦ ᐊᐱᐦᑕ ᑲᔦ ᐅᐡᑭ᙮ ᑭᓂᐸᓃᐤ ᒥᓇ ᐅᑐᑌᒪᐠ ᐯᔭᑯᔭᐤ᙮",
   "siteSettings.desc.reviewableClaiming": "ᑖᓂᓯ ᐊᐦᑭᒧᐢᑕᐌᐤ ᑳ ᐅᑕᐱᓇᐦᐠ ᐋᒋᒧᐏᓇ᙮ disabled: ᓇᒪ ᐅᑕᐱᓇᐦ ᐸᑭᐢᑭᓇᐦᐃᑲᐣ᙮ optional: ᐅᑕᐱᓇᐦ ᐯᔭᑯ ᐁᑳ ᐊᐎᔭᐠ ᓂᓱ ᑳ ᐊᑐᐢᑫᐦᐠ᙮ required: ᐱᐦᑲᐢ ᐊᐦᑭᒧᐢᑕᐌᐤ ᑳ ᐅᑕᐱᓇᐦᐠ ᑭᐢᑭᐦᑕᐣ᙮",
   "siteSettings.desc.newuserPeriodDays": "ᐊᓂᑭ ᐅᐡᑭ ᒪᓯᓇᐦᐃᑫᐏᓇ ᑕ ᐅᑎᓇᐊᐧᐤ ᐅᐡᑭ ᐅᐦᑎᓯᓯᐊᐠ ᐅᑭᐢᐱᓀᐏᓂᐊᐧᐤ᙮ 0 ᐃᑌᓕᑕᑲᐧᐣ ᓇᒧᔭ ᐊᐎᔭᐠ᙮",

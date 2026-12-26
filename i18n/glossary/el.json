@@ -25,7 +25,7 @@
     "profile": {"use": ["προφίλ"], "avoid": []},
     "draft": {"use": ["πρόχειρο", "προσχέδιο"], "avoid": ["draft"]},
     "notification": {"use": ["ειδοποίηση"], "avoid": ["κοινοποίηση"]},
-    "bookmark": {"use": ["σελιδοδείκτης", "αποθήκευση"], "avoid": ["bookmark"]},
+    "bookmark": {"use": ["σελιδοδείκτης", "αποθήκευση"], "avoid": []},
     "forum": {"use": ["φόρουμ"], "avoid": []},
     "member": {"use": ["μέλος"], "avoid": []},
     "guest": {"use": ["επισκέπτης"], "avoid": ["guest"]},

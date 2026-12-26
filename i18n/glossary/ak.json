@@ -1,0 +1,179 @@
+{
+  "address": "singular informal 'wo'",
+  "voice": "plain spoken Twi (Akuapem-style spelling), short sentences, everyday loanwords (akawnt, link, GIF, bot), light and friendly",
+  "confidence": "low",
+  "terms": {
+    "password": {
+      "use": [
+        "ahintasɛm"
+      ],
+      "avoid": []
+    },
+    "passphrase": {
+      "use": [
+        "passphrase"
+      ],
+      "avoid": [
+        "ahintasɛm"
+      ]
+    },
+    "secret": {
+      "use": [
+        "kokoam safoa"
+      ],
+      "avoid": []
+    },
+    "passkey": {
+      "use": [
+        "passkey"
+      ],
+      "avoid": []
+    },
+    "recovery code": {
+      "use": [
+        "recovery kood"
+      ],
+      "avoid": [
+        "ahintasɛm"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "backup kood"
+      ],
+      "avoid": []
+    },
+    "two-factor": {
+      "use": [
+        "anammɔn mmienu"
+      ],
+      "avoid": []
+    },
+    "sign in": {
+      "use": [
+        "hyɛ mu"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "fi mu"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "akawnt"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "nkyerɛwee"
+      ],
+      "avoid": []
+    },
+    "reply": {
+      "use": [
+        "mmuae"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "board"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "ɔhwɛfo panyin"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "wura"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "bara"
+      ],
+      "avoid": []
+    },
+    "report": {
+      "use": [
+        "amanneɛbɔ"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "siw"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "yɛ komm"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "ho nsɛm"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "nkyerɛwee a womfaa nkɔe"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "nkaebɔ"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "nea woakora"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "fɔram"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "muni"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "ɔhɔho"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "link"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}

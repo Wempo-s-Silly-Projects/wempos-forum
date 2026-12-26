@@ -9,7 +9,7 @@
   "passkey": {"use": ["klucz dostępu"], "avoid": ["passkey"]},
   "recovery code": {"use": ["kod odzyskiwania"], "avoid": ["kod zapasowy"]},
   "backup code": {"use": ["kod zapasowy", "kody zapasowe"], "avoid": ["kod odzyskiwania"]},
-  "two-factor": {"use": ["uwierzytelnianie dwuskładnikowe", "2FA"], "avoid": ["dwufaktor"]},
+  "two-factor": {"use": ["weryfikacja dwuetapowa", "2FA"], "avoid": ["dwufaktor", "dwuskładnik"]},
   "sign in": {"use": ["zaloguj się", "logowanie"], "avoid": ["zapisz się", "wpisz się"]},
   "sign out": {"use": ["wyloguj się", "wylogowanie"], "avoid": []},
   "account": {"use": ["konto"], "avoid": ["rachun"]},

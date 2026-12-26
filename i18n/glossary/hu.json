@@ -1,6 +1,6 @@
 {
   "address": "informal 'te' everywhere (tegezés; imperatives like írd be, próbáld újra)",
-  "voice": "laid-back, friendly Hungarian like a regular on a small forum; everyday words (poszt, admin, link), short sentences, lowercase where it reads naturally, no stiff önözés or officialese; security text stays exact",
+  "voice": "laid-back, friendly Hungarian like a regular on a small forum; everyday words (bejegyzés, admin, link), short sentences, lowercase where it reads naturally, no stiff önözés or officialese; security text stays exact",
   "confidence": "medium",
   "terms": {
     "password": {
@@ -40,12 +40,13 @@
         "helyreállítási kód"
       ],
       "avoid": [
+        "tartalékkód",
         "tartalék kód"
       ]
     },
     "backup code": {
       "use": [
-        "tartalék kód"
+        "tartalékkód"
       ],
       "avoid": [
         "helyreállítási kód"
@@ -79,10 +80,11 @@
     },
     "post": {
       "use": [
-        "poszt"
+        "bejegyzés"
       ],
       "avoid": [
-        "posta"
+        "posta",
+        "poszt"
       ]
     },
     "reply": {

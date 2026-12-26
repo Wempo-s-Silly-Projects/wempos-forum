@@ -91,10 +91,12 @@
   },
   "board": {
    "use": [
-    "foro",
-    "sección"
+    "tablero"
    ],
-   "avoid": []
+   "avoid": [
+    "tablón",
+    "sección"
+   ]
   },
   "admin": {
    "use": [

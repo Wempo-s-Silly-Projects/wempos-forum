@@ -9,7 +9,7 @@
     "passkey": {"use": ["পাছকী"], "avoid": []},
     "recovery code": {"use": ["পুনৰুদ্ধাৰ ক'ড"], "avoid": []},
     "backup code": {"use": ["বেকআপ ক'ড"], "avoid": []},
-    "two-factor": {"use": ["টু-ফেক্টৰ", "2FA"], "avoid": []},
+    "two-factor": {"use": ["দুই-স্তৰীয়", "2FA"], "avoid": []},
     "sign in": {"use": ["চাইন ইন"], "avoid": []},
     "sign out": {"use": ["চাইন আউট"], "avoid": []},
     "account": {"use": ["একাউণ্ট"], "avoid": ["অ্যাকাউন্ট"]},

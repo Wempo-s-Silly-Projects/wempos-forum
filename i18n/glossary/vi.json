@@ -63,9 +63,7 @@
       "use": [
         "đăng nhập"
       ],
-      "avoid": [
-        "đăng xuất khỏi tài khoản"
-      ]
+      "avoid": []
     },
     "sign out": {
       "use": [
@@ -96,8 +94,7 @@
     },
     "board": {
       "use": [
-        "chuyên mục",
-        "bảng"
+        "chuyên mục"
       ],
       "avoid": []
     },
@@ -190,6 +187,29 @@
     "CAPTCHA": {
       "use": [
         "CAPTCHA"
+      ],
+      "avoid": []
+    },
+    "silence": {
+      "use": [
+        "khóa đăng bài",
+        "khóa quyền đăng bài"
+      ],
+      "avoid": [
+        "tắt tiếng"
+      ]
+    },
+    "reaction": {
+      "use": [
+        "cảm xúc"
+      ],
+      "avoid": [
+        "phản ứng"
+      ]
+    },
+    "staff": {
+      "use": [
+        "ban quản trị"
       ],
       "avoid": []
     }

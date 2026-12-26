@@ -1233,7 +1233,7 @@
   "security.passkeySignIn": "Lowani ndi kiyi yolowera",
   "security.passkeyUnsupported": "Msakatuli uyu sangagwiritse ntchito makiyi olowera.",
   "security.passkeysIntro": "Lowani ndi loko ya sikirini ya chipangizo chanu kapena kiyi yachitetezo m'malo mwa mawu achinsinsi.",
-  "security.passkeysResetNote": "Dziwani: kusintha mawu achinsinsi kapena kutuluka paliponse kumachotsa ma passkey anu onse, choncho mudzafunika kuwawonjezeranso pambuyo pake.",
+  "security.passkeysResetNote": "dziwani: kusintha chinsinsi chanu kapena kutuluka paliponse kumachotsa makiyi anu onse olowera (passkey), choncho mudzafunika kuwaonjezanso pambuyo pake.",
   "security.passkeysTitle": "Makiyi olowera",
   "security.qrLabel": "Khodi ya QR ya pulogalamu yanu yotsimikizira",
   "security.strength0": "Ofooka kwambiri",

@@ -79,8 +79,7 @@
   },
   "post": {
    "use": [
-    "post",
-    "publication"
+    "post"
    ],
    "avoid": []
   },
@@ -93,10 +92,12 @@
   },
   "board": {
    "use": [
-    "forum",
     "section"
    ],
-   "avoid": []
+   "avoid": [
+    "tableau",
+    "rubrique"
+   ]
   },
   "admin": {
    "use": [
