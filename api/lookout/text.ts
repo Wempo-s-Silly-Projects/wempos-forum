@@ -110,6 +110,32 @@ export function snippet(s: string): string {
     .replace(/\d(?:[ .()-]?\d){3,}/g, "***");
 }
 
-export function overlaps(spans: readonly (readonly [number, number])[], start: number, end: number): boolean {
-  return spans.some(([a, b]) => start < b && end > a);
+type Span = readonly [start: number, end: number];
+
+/** Sorted spans with the overlapping ones joined, ready for `overlaps()`. */
+export function mergeSpans(spans: readonly Span[]): Span[] {
+  const out: Span[] = [];
+  for (const [start, end] of [...spans].sort((a, b) => a[0] - b[0])) {
+    const last = out.at(-1);
+    if (last && start < last[1]) out[out.length - 1] = [last[0], Math.max(last[1], end)];
+    else out.push([start, end]);
+  }
+  return out;
+}
+
+/**
+ * Does start..end touch any span? The spans must be sorted and apart (what
+ * `matchAll` gives, or `mergeSpans`): it is a binary search, because a post
+ * full of quotes and matches made a plain scan quadratic.
+ */
+export function overlaps(spans: readonly Span[], start: number, end: number): boolean {
+  let low = 0;
+  let high = spans.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if ((spans[middle]?.[1] ?? 0) <= start) low = middle + 1;
+    else high = middle;
+  }
+  const next = spans[low];
+  return next !== undefined && next[0] < end;
 }

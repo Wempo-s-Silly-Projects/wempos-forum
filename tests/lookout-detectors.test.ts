@@ -22,6 +22,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { detect, type DetectInput, type Finding } from "../api/lookout/detectors.ts";
+import { mergeSpans, overlaps } from "../api/lookout/text.ts";
 
 /** A finding at or above this is worth an admin's time. */
 const FLAG = 0.5;
@@ -243,4 +244,22 @@ test("a 4,000 character post takes under 2 ms of CPU on average", () => {
     console.log(`lookout cpu ${JSON.stringify(text.slice(0, 6))}: ${average.toFixed(3)} ms`);
     assert.ok(average < 2, `${average} ms`);
   }
+});
+
+test("overlap checks agree with the plain rule, and stay cheap however many quotes a post has", () => {
+  const spans: [number, number][] = [[30, 40], [2, 5], [4, 9], [40, 44], [60, 61]];
+  const merged = mergeSpans(spans);
+  for (let start = 0; start < 65; start++) {
+    for (let end = start + 1; end < 66; end++) {
+      assert.equal(overlaps(merged, start, end), spans.some(([a, b]) => start < b && end > a), `${start}-${end}`);
+    }
+  }
+  let reads = 0;
+  const counted = Array.from({ length: 5000 }, (_, i) => {
+    const span = [i * 10, i * 10 + 5] as const;
+    return new Proxy(span, { get: (target, key) => { reads += 1; return Reflect.get(target, key); } });
+  });
+  assert.equal(overlaps(counted, 49_996, 49_999), false);
+  assert.equal(overlaps(counted, 25_003, 25_004), true);
+  assert.ok(reads < 200, `${reads} reads`);
 });

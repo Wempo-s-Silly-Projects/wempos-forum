@@ -20,7 +20,7 @@
 
 // Personal-information rules: emails, phones, cards, IBANs, US SSNs, IP
 // addresses, street addresses and "here is where they live" phrasing.
-import { finding, maskMiddle, matches, overlaps, phrases, snippet, type Finding, type Post } from "./text.ts";
+import { finding, maskMiddle, matches, mergeSpans, overlaps, phrases, snippet, type Finding, type Post } from "./text.ts";
 
 type Span = readonly [number, number];
 
@@ -178,9 +178,10 @@ function phoneScore(raw: string, text: string, start: number): number {
 }
 
 function phones(post: Post, out: Finding[], used: readonly Span[]): void {
+  const taken = mergeSpans([...used, ...post.linkSpans]);
   for (const m of post.raw.matchAll(PHONE)) {
     const end = m.index + m[0].length;
-    if (overlaps(used, m.index, end) || overlaps(post.linkSpans, m.index, end)) continue;
+    if (overlaps(taken, m.index, end)) continue;
     if (MONEY_AFTER.test(post.raw.slice(end, end + 8))) continue;
     const score = phoneScore(post.raw, m[0], m.index);
     if (score === 0) continue;
