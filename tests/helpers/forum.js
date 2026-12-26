@@ -76,10 +76,11 @@ export async function forum() {
     const headers = { Origin: ORIGIN, "Sec-Fetch-Site": "same-origin", Cookie: setCookie.split(";")[0], "X-CSRF-Token": csrfToken };
     return async (path, method = "GET", body = undefined, extra = {}) => {
       const background = [];
+      const isRaw = body instanceof FormData || ArrayBuffer.isView(body);
       const reply = await worker.fetch(new Request(ORIGIN + "/api/" + path, {
         method,
-        headers: { ...headers, ...(body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...extra },
-        body: body instanceof FormData ? body : body && JSON.stringify(body),
+        headers: { ...headers, ...(isRaw ? {} : { "Content-Type": "application/json" }), ...extra },
+        body: isRaw ? body : body && JSON.stringify(body),
       }), env, { waitUntil: (task) => background.push(task) });
       const isJson = reply.headers.get("Content-Type")?.includes("json");
       const read = isJson ? await reply.json() : new Uint8Array(await reply.arrayBuffer());

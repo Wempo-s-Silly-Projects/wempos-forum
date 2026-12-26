@@ -254,6 +254,13 @@ export async function inspectImageUpload(bytes) {
   return { mime, bytes: sanitized.bytes, width: size?.width ?? null, height: size?.height ?? null };
 }
 
+// A D1 row holds 2,000,000 bytes at most.
+const CHUNK_BYTES = 1_900_000;
+
+/** The bytes cut into pieces that each fit in one row. */
+export const imageChunks = (bytes) => Array.from({ length: Math.ceil(bytes.length / CHUNK_BYTES) },
+  (_, seq) => bytes.subarray(seq * CHUNK_BYTES, (seq + 1) * CHUNK_BYTES));
+
 /** The INSERT that records an image's size, or null when we don't know it. */
 export function imageDimensionsStatement(database, hash, image) {
   if (!image?.width || !image?.height) return null;

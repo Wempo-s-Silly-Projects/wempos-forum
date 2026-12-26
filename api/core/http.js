@@ -263,6 +263,13 @@ export function isMultipartRequest(request) {
   return parseContentType(request.headers.get("Content-Type"))?.type === "multipart/form-data";
 }
 
+/** The form in a multipart upload of at most `maximum` bytes. */
+export async function readUploadForm(request, maximum) {
+  const body = await readLimitedBody(request, maximum);
+  const headers = { "Content-Type": request.headers.get("Content-Type") };
+  return new Request(request.url, { method: "POST", headers, body }).formData().catch(() => fail(400, "upload_unreadable"));
+}
+
 const SAFE_JSON = Object.freeze({ protoAction: "error", constructorAction: "error" });
 
 /** JSON.parse that refuses __proto__ and constructor.prototype keys. */

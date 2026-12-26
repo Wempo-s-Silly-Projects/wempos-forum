@@ -30,6 +30,7 @@ import { anubisCheck, anubisProxy } from "./api/core/anubis.js";
 import { HttpError, dispatch, errorReply, json, negotiateApiError, secureResponse, unconditional } from "./api/core/http.js";
 import { isSignedIn } from "./api/core/agent-auth.js";
 import { recordStaffAction } from "./api/core/staff-log.js";
+import { serveEmojiStylesheet } from "./api/core/emoji-set.js";
 import { withCrawlerBudget } from "./api/core/crawler-budget.js";
 import { boundDb, withRequestDb } from "./api/core/db.js";
 import { privateWhenLoginRequired, requireLoginForApi } from "./api/core/login-required.js";
@@ -87,6 +88,9 @@ import { handleSavedPostRoutes } from "./api/saved-posts.js";
 import { handleSearchRoutes } from "./api/search.js";
 import { handleFullSearchRoutes } from "./api/full-search.js";
 import { handleAttachmentRoutes } from "./api/attachments.js";
+import { handleGifRoutes } from "./api/gifs.js";
+import { handleCommunityEmojiRoutes } from "./api/community-emoji.js";
+import { handleLinkPreviewRoutes } from "./api/link-preview.js";
 import { handlePinOptionsRoutes } from "./api/pin-options.js";
 import { handlePostNoticeRoutes } from "./api/post-notices.js";
 import { handleSharedDraftRoutes } from "./api/shared-drafts.js";
@@ -141,7 +145,7 @@ const API_HANDLERS = [
   handlePostVoteRoutes, handleEmojiReactionRoutes, handleSolvedRoutes, handlePolicyRoutes, handlePostTimerRoutes, handlePostAssignRoutes,
   handleBannerRoutes, handleWhisperRoutes, handleUnlistRoutes,
   handlePostFeedRoutes, handlePostPageRoutes, handlePostMarkRoutes, handlePollRoutes, handleSavedPostRoutes,
-  handleAttachmentRoutes, handlePinOptionsRoutes, handlePostNoticeRoutes, handleSearchRoutes, handleFullSearchRoutes,
+  handleAttachmentRoutes, handleGifRoutes, handleCommunityEmojiRoutes, handleLinkPreviewRoutes, handlePinOptionsRoutes, handlePostNoticeRoutes, handleSearchRoutes, handleFullSearchRoutes,
   handleSharedDraftRoutes, handleServerDraftRoutes, handleCannedReplyRoutes, handleBoardTemplateRoutes, handleComposerHintRoutes,
   handleMoveBoardRoutes, handleMoveReplyRoutes, handleTagRoutes, handleSuggestedPostRoutes, handlePostListRoutes,
   handlePublishedPageRoutes, handlePermalinkRoutes, handleBookmarkFolderRoutes, handleBookmarkReminderRoutes,
@@ -203,6 +207,7 @@ async function answerRequest(request, env, ctx) {
   if (url.pathname.startsWith("/api/")) return answerApiRequest(request, env, ctx, url.pathname);
   const closed = await maintenanceRefusal(request, env, url.pathname);
   if (closed) return closed;
+  if (url.pathname === "/emoji.css") return serveEmojiStylesheet(request, env);
   const anubisPage = await anubisProxy(request, env);
   if (anubisPage) return anubisPage;
   const gated = await anubisCheck(request, env);

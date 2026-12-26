@@ -28,14 +28,12 @@ import { approvedCopyOf, isTakenDownHash } from "./attachments.js";
 import { sha256Hex } from "./core/crypto.js";
 import { db, nowSeconds, rows } from "./core/db.js";
 import { HttpError, fail, isMultipartRequest, readJson, readLimitedBody } from "./core/http.js";
-import { createAvatarVersion, imageDimensionsStatement, inspectImageUpload, sniffImageMime } from "./core/images.js";
+import { createAvatarVersion, imageChunks, imageDimensionsStatement, inspectImageUpload, sniffImageMime } from "./core/images.js";
 import { isAdminOrOwner, jsonBytesFor } from "./core/roles.js";
 
 const MAX_PICTURES = 3;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_FORM_BYTES = MAX_PICTURES * MAX_FILE_BYTES + 512 * 1024;
-// A D1 row holds 2,000,000 bytes at most.
-const CHUNK_BYTES = 1_900_000;
 const GIF_ID = /^[0-9a-f-]{36}$/;
 
 function assertRoomFor(count) {
@@ -119,8 +117,6 @@ export async function readComposed(request, env, user, earlierPostId = null) {
 
 function fileStatements(database, { postId, authorId, now }, file) {
   const id = crypto.randomUUID();
-  const chunks = Array.from({ length: Math.ceil(file.bytes.length / CHUNK_BYTES) },
-    (_, seq) => file.bytes.subarray(seq * CHUNK_BYTES, (seq + 1) * CHUNK_BYTES));
   return [
     // Staff may have taken the picture down since it was looked up.
     database.prepare(
@@ -130,7 +126,7 @@ function fileStatements(database, { postId, authorId, now }, file) {
     ).bind(id, postId, authorId, now, file.approved ? 1 : 0, file.hash, createAvatarVersion(), file.mime, file.hash),
     imageDimensionsStatement(database, file.hash, file),
     // Its own bytes, even when they were approved before: the other copy can go.
-    ...chunks.map((bytes, seq) => database.prepare(
+    ...imageChunks(file.bytes).map((bytes, seq) => database.prepare(
       "INSERT INTO attachment_chunks (attachment_id, kind, seq, data) SELECT id, status, ?, ? FROM attachments WHERE id = ?",
     ).bind(seq, bytes, id)),
   ].filter(Boolean);
