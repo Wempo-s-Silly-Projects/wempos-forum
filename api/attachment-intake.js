@@ -74,7 +74,8 @@ async function pickedGifs(env, ids, earlierPostId) {
   const found = await rows(db(env).prepare(
     "SELECT id, hash, mime FROM gifs WHERE id IN (SELECT value FROM json_each(?)) AND status = 'approved' " +
       "AND EXISTS (SELECT 1 FROM gif_chunks c WHERE c.gif_id = gifs.id) " +
-      "AND NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = gifs.hash)",
+      "AND NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = gifs.hash) " +
+      "AND NOT EXISTS (SELECT 1 FROM ncii_hashes n WHERE n.hash = gifs.hash)",
   ).bind(list));
   const stored = found.length === wanted.length || !earlierPostId ? [] : await rows(db(env).prepare(
     "SELECT source_gif_id AS id, hash, mime FROM attachments WHERE post_id = ? AND source_kind = 'gif' " +
