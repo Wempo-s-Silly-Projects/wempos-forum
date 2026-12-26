@@ -127,6 +127,13 @@ import { handleOwnershipRoutes } from "./api/ownership.js";
 import { handleModLogRoutes } from "./api/modlogs.js";
 import { handleSilenceRoutes } from "./api/silence.js";
 import { handleBlockRoutes } from "./api/blocks.js";
+import { handleKidRoutes } from "./api/kids/index.js";
+import { handleTakeItDownRoutes } from "./api/take-it-down.js";
+import { handleLegalHoldRoutes } from "./api/legal-holds.js";
+import { handleMemberApprovalRoutes } from "./api/member-approval.js";
+import { handleRulesRoutes } from "./api/rules.js";
+import { handleAboutRoutes } from "./api/about.js";
+import { handleLegalRoutes } from "./api/legal.js";
 import { LIVE_PATH, openLiveConnection, pokeAfterWrite } from "./api/live/live.js";
 import { runScheduledJobs } from "./api/scheduled.js";
 import { handleAvatarRoutes } from "./api/avatars.js";
@@ -160,6 +167,7 @@ const API_HANDLERS = [
   handleChatRoutes, handleDmThreadRoutes, handleDmGroupRoutes, handleDmImageRoutes, handleDmReportRoutes, handleDmSearchRoutes,
   handleReportRoutes, handleDsaReportRoutes, handleCaseRoutes, handleAppealRoutes, handleBanRoutes,
   handleStaffPostRoutes, handleMemberAdminRoutes, handleMemberFactsRoutes, handleOwnershipRoutes, handleModLogRoutes, handleSilenceRoutes, handleBlockRoutes,
+  handleKidRoutes, handleTakeItDownRoutes, handleLegalHoldRoutes, handleMemberApprovalRoutes, handleRulesRoutes, handleAboutRoutes, handleLegalRoutes,
 ];
 
 const answerApi = dispatch(API_HANDLERS, () => {
