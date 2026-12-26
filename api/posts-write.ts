@@ -499,6 +499,7 @@ export async function handlePostEditRoute(request: Request, env: Env, url: URL, 
       void syncSearchPosts(env, request, [postId]);
       void scheduleScreenPost(env, request, { postId, body: message });
       void scheduleAutoModReviewAfterEdit(env, request, postId, session.user.id);
+      void queueLookoutRead(env, request, postId);
       return json({ id: postId, editedAt: post.edited_at ? new Date(Number(post.edited_at) * 1000).toISOString() : null });
     }
     const editedAt = nowSeconds();
@@ -530,7 +531,7 @@ export async function handlePostEditRoute(request: Request, env: Env, url: URL, 
     void syncSearchPosts(env, request, [postId]);
     void scheduleScreenPost(env, request, { postId, body: message });
     void scheduleAutoModReviewAfterEdit(env, request, postId, session.user.id);
-    void queueLookoutRead(env, postId);
+    void queueLookoutRead(env, request, postId);
     return json({ id: postId, editedAt: new Date(editedAt * 1000).toISOString() });
   }
   return null;

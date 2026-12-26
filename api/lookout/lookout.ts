@@ -40,6 +40,7 @@ import { nowSeconds } from "../core/crypto.ts";
 import { isModuleOn } from "../core/modules.ts";
 import { publicChainSql } from "../core/visibility.ts";
 import { aiReviewEligible } from "../automod.ts";
+import { executionContextFor } from "../search-index.ts";
 import { gatewayOptions } from "../ai/gateway.ts";
 import { estimateNeurons, guardAiCall, isAiResting, tokensForChars } from "../ai/quota.ts";
 import { detect, type Finding } from "./detectors.ts";
@@ -55,6 +56,9 @@ export const LOOKOUT_DAILY_NEURONS_DEFAULT = 3000;
 export const TICK_MAX_POSTS = 40;
 export const QUEUE_MAX_POSTS = 10;
 export const CATCH_UP_MAX_POSTS = 24;
+// A read whose AI call broke is tried again for this long after the first read,
+// then left as failed, so one bad post can't eat the daily cap.
+export const FAILED_RETRY_SECONDS = 600;
 // More unread posts than this and Lookout is in raid mode: shorter AI input,
 // one "raid?" heads-up report per hour.
 export const RAID_BACKLOG = 120;
@@ -112,6 +116,8 @@ const VERDICT_SQL =
   "flagged_kind = COALESCE(excluded.flagged_kind, lookout_verdicts.flagged_kind), " +
   "flag_score = COALESCE(excluded.flag_score, lookout_verdicts.flag_score), " +
   "reported = MAX(excluded.reported, lookout_verdicts.reported), version = excluded.version, " +
+  // New text gets its own retry window; a repeat read of the same text doesn't.
+  "read_at = CASE WHEN lookout_verdicts.text_hash = excluded.text_hash THEN lookout_verdicts.read_at ELSE excluded.read_at END, " +
   "flagged_at = COALESCE(lookout_verdicts.flagged_at, excluded.flagged_at)";
 
 // ---------------------------------------------------------------- decisions
@@ -381,7 +387,7 @@ export async function runLookoutTick(env: LookoutEnv, at: number = nowSeconds())
   const { results: fresh } = await db.prepare(POST_SELECT + "WHERE p.id > ? ORDER BY p.id LIMIT ?")
     .bind(cursor, TICK_MAX_POSTS).all<Row>();
   const { results: queued } = await db.prepare(
-    POST_SELECT + "JOIN lookout_queue q ON q.post_id = p.id ORDER BY q.queued_at LIMIT ?",
+    POST_SELECT + "JOIN lookout_queue q ON q.post_id = p.id WHERE p.staged_at IS NULL ORDER BY q.queued_at LIMIT ?",
   ).bind(QUEUE_MAX_POSTS).all<Row>();
 
   let backlog = (fresh ?? []).length;
@@ -397,7 +403,9 @@ export async function runLookoutTick(env: LookoutEnv, at: number = nowSeconds())
     if (!aiReviewEligible(row)) continue;
     verdicts.push(await buildVerdict(row, result.raid, at));
   }
+  const from = cursor;
   for (const row of fresh ?? []) cursor = Math.max(cursor, Number(row.id) || 0);
+  await queueStaged(db, from, cursor, at);
 
   await reuseKnown(db, verdicts);
   const budget = await Budget.load(env, at);
@@ -407,11 +415,13 @@ export async function runLookoutTick(env: LookoutEnv, at: number = nowSeconds())
   // Spare budget and a quiet minute: catch up posts whose AI part waited.
   if (!result.raid && verdicts.length < TICK_MAX_POSTS / 2) {
     const { results: waiting } = await db.prepare(
-      POST_SELECT + "JOIN lookout_verdicts v ON v.post_id = p.id WHERE v.ai_status = 'pending' ORDER BY v.post_id LIMIT ?",
-    ).bind(CATCH_UP_MAX_POSTS).all<Row>();
+      POST_SELECT + "JOIN lookout_verdicts v ON v.post_id = p.id WHERE (v.ai_status = 'pending' OR " +
+      "(v.ai_status = 'failed' AND v.read_at >= ?)) AND " + publicChainSql("p") + " ORDER BY v.post_id LIMIT ?",
+    ).bind(at - FAILED_RETRY_SECONDS, CATCH_UP_MAX_POSTS).all<Row>();
     const later: Verdict[] = [];
+    const justRead = new Set(verdicts.map((verdict) => verdict.postId));
     for (const row of waiting ?? []) {
-      if (!aiReviewEligible(row)) continue;
+      if (!aiReviewEligible(row) || justRead.has(Number(row.id))) continue;
       const verdict = await buildVerdict(row, false, at);
       later.push({ ...verdict, postedAt: Number(row.created_at) || at });
     }
@@ -447,13 +457,25 @@ async function raidHeadsUp(db: ForumDb, rows: readonly Row[], backlog: number, a
   await writeSetting(db, RAID_KEY, String(at), at);
 }
 
-// Write paths call this after an edit, or when a held post goes public, so
-// Lookout reads the new text. Never throws into the caller.
-export async function queueLookoutRead(env: { FORUM_DB: ForumDb }, postId: number, at: number = nowSeconds()): Promise<void> {
-  try {
+// A post with an attachment stays hidden for the moment its upload takes
+// (staged_at is set), so the cursor can pass it before anyone could see it.
+// It waits in the queue and is read once it is up.
+async function queueStaged(db: ForumDb, from: number, to: number, at: number): Promise<void> {
+  if (to <= from) return;
+  await db.prepare("INSERT INTO lookout_queue (post_id, queued_at) SELECT id, ? FROM posts " +
+    "WHERE id > ? AND id <= ? AND staged_at IS NOT NULL ON CONFLICT(post_id) DO NOTHING").bind(at, from, to).run();
+}
+
+// Edits call this so Lookout reads the new text. It rides waitUntil, does
+// nothing while the module is off, and never throws into the caller.
+export function queueLookoutRead(env: LookoutEnv, request: Request | null, postId: number, at: number = nowSeconds()): Promise<void> {
+  const task = (async () => {
+    if (!(await isModuleOn(env, "lookout", request))) return;
     await forumDb(env).prepare("INSERT INTO lookout_queue (post_id, queued_at) VALUES (?, ?) " +
       "ON CONFLICT(post_id) DO UPDATE SET queued_at = excluded.queued_at").bind(postId, at).run();
-  } catch (error) {
+  })().catch((error: unknown) => {
     console.error("lookout: queue failed", error instanceof Error ? error.message : "unknown");
-  }
+  });
+  executionContextFor(request)?.waitUntil?.(task);
+  return task;
 }

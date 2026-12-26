@@ -104,6 +104,15 @@ test("a small fix inside the grace window is quiet: no history row, no edited st
   assert.equal(history(env, postId).length, 0);
 });
 
+test("a quiet edit still gets read again by Lookout", async () => {
+  const { env, author, postId } = await setup({ editing_grace_period: 300 });
+  env.__sqlite.prepare("INSERT OR REPLACE INTO instance_modules (id, enabled, updated_at, updated_by) VALUES ('lookout', 1, 1, NULL)").run();
+  assert.equal((await edit(env, author, postId, "hello world, first draft!")).status, 200);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(history(env, postId).length, 0);
+  assert.equal(env.__sqlite.prepare("SELECT post_id FROM lookout_queue").get()?.post_id, postId);
+});
+
 test("grace never applies after the window, past max diff, or once someone replied or reacted", async () => {
   const { env, author, postId } = await setup({ editing_grace_period: 300, editing_grace_period_max_diff: 10 });
   // Too big a change.

@@ -1,4 +1,4 @@
--- 0133_lookout.sql: Lookout, the round-the-clock report-only reader
+-- 0153_lookout.sql: Lookout, the round-the-clock report-only reader
 -- (api/lookout/lookout.ts). The every-minute cron reads each new public post
 -- and reply once, runs the free rule checks, then the Clef-flash screen and
 -- (for risky ones) the Clef judge, and files an AutoMod 'report' row when it
