@@ -29,7 +29,7 @@
 // The mark is a site_settings row, "wiki.<post id>" = { author, by, at }. It
 // counts only while it names the post's real author. The edit itself goes
 // through PATCH /api/posts/:id.
-import { assertNotBanned, readSession, requireUser } from "./core/auth.js";
+import { actAsStaff, assertNotBanned, readSession, requireUser } from "./core/auth.js";
 import { viewerBlockFilterSql } from "./core/blocks.js";
 import { db, nowSeconds, rows, saveSettingRow } from "./core/db.js";
 import { isEditWindowOpen } from "./core/edit-rules.js";
@@ -103,6 +103,7 @@ async function setWiki(request, env, url, wiki) {
   if (post?.visibility !== "public" || !(await canViewPost(env, post, user))) fail(404, "thread_not_found");
   const allowed = isStaffViewer(user) || (Number(post.author_id) === user.id && await mayToggleOwn(env, request, user, post));
   if (!allowed) throw new HttpError(403, "you can't change whether this post is a wiki.");
+  if (Number(post.author_id) !== user.id) actAsStaff(request, user);
   const now = nowSeconds();
   await (wiki
     ? saveSettingRow(db(env), PREFIX + id, JSON.stringify({ author: Number(post.author_id), by: user.id, at: now }), now)

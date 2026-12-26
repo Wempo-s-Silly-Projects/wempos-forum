@@ -27,7 +27,7 @@
 //   GET    /api/posts/:id/tags          { tags }
 //   PUT    /api/posts/:id/tags          { tagIds }
 //   GET    /api/tags/:slug/posts        { tag, threads, nextBefore }   ?before=
-import { assertCanPublish, requireStaff, requireUser } from "./core/auth.js";
+import { actAsStaff, assertCanPublish, requireStaff, requireUser } from "./core/auth.js";
 import { db, isoTime, nowSeconds, rows, scalar, wroteRow } from "./core/db.js";
 import { HttpError, json, rateLimit, readJson } from "./core/http.js";
 import { isPostId, isReply, requireViewablePost } from "./core/post-access.js";
@@ -118,6 +118,7 @@ async function savePostTags(request, env, idText) {
   const post = await requireViewablePost(env, idText, user);
   if (isReply(post)) throw new HttpError(400, "only the first post can have tags, not replies.");
   if (Number(post.author_id) !== user.id && !isStaffViewer(user)) throw new HttpError(403, "only the author or an admin can tag this post.");
+  if (Number(post.author_id) !== user.id) actAsStaff(request, user);
   const ids = await readTagIds(request, env);
   await db(env).batch([
     db(env).prepare("DELETE FROM thread_tags WHERE post_id = ?").bind(post.id),

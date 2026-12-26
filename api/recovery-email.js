@@ -154,7 +154,8 @@ export async function recoveryEmailForExport(env, userId) {
   return data.email || data.pending ? data : null;
 }
 
-async function assertPasswordAndCode(env, userId, { currentPassword, code: rawCode }) {
+/** The password, and a 2FA code when 2FA is on. */
+export async function assertPasswordAndCode(env, userId, { currentPassword, code: rawCode }) {
   const typed = typeof currentPassword === "string" && currentPassword.length <= MAX_ANSWER_LENGTH ? currentPassword : "";
   const row = typed && (await db(env).prepare(
     "SELECT u.totp_enabled, u.totp_secret, u.password_salt, u.password_hash, u.password_version, a.algorithm FROM users u " +
@@ -306,6 +307,7 @@ async function resetPassword(request, env, ctx) {
     db(env).prepare("UPDATE users SET password_salt = ?, password_hash = ?, password_version = ? WHERE id = ?").bind(salt, hash, version, userId),
     db(env).prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId),
     db(env).prepare("DELETE FROM email_tokens WHERE user_id = ?").bind(userId),
+    db(env).prepare("DELETE FROM ownership_offers WHERE from_id = ?").bind(userId),
   ]);
   if (!wroteRow(changed)) throw linkInvalid();
   if (member.email) await afterReply(ctx, sendNotice(env, { userId, to: String(member.email), username: member.username, notice: "reset" }));

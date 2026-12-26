@@ -28,6 +28,7 @@ import { cookieValue, sessionCookie } from "./cookies.js";
 import { equalConstantTime, hex, randomToken, sha256Hex } from "./crypto.js";
 import { isModuleOn } from "./modules.js";
 import { isAdminOrOwner, publicRole } from "./roles.js";
+import { noteStaffAction } from "./staff-log.js";
 import { assertFactsReady } from "./member-facts.js";
 import { assertKidCanPublish } from "./kid-limits.js";
 
@@ -255,10 +256,17 @@ export function assertStaffTwoFactor(user) {
   if (isAdminOrOwner(user?.role) && !user.totpEnabled) fail(403, "staff_2fa_required");
 }
 
+/** Before staff change something that isn't theirs through a member route: the 2FA rule, and a line in the staff log. */
+export function actAsStaff(request, user) {
+  assertStaffTwoFactor(user);
+  noteStaffAction(request, user.id);
+}
+
 async function requireRole(request, env, mutating, allowed, message) {
   const session = mutating ? await requireUser(request, env) : await requireSignedInRead(request, env);
   if (!allowed.includes(session.user.role)) throw new HttpError(403, message);
-  assertStaffTwoFactor(session.user);
+  if (mutating) actAsStaff(request, session.user);
+  else assertStaffTwoFactor(session.user);
   return session;
 }
 

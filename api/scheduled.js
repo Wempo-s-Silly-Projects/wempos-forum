@@ -24,6 +24,7 @@
 import { sendDueReminders } from "./bookmark-reminders.js";
 import { healthCheckedLately, recordMaintenanceHealth } from "./core/auto-maintenance.js";
 import { db } from "./core/db.js";
+import { pruneStaffActions } from "./core/staff-log.js";
 import { sealLegacyTotpSecrets } from "./core/totp-secret-box.js";
 import { runTursoUsageGuard } from "./core/turso-usage.js";
 import { runDueTimers } from "./post-timers.js";
@@ -72,6 +73,7 @@ async function checkHealth(env, answerApi, cron) {
 const JOBS = Object.freeze([
   { name: "recovery email clean-up", when: daily, run: pruneEmailTokens },
   { name: "sealing old 2FA secrets", when: daily, run: sealLegacyTotpSecrets },
+  { name: "staff action log clean-up", when: daily, run: pruneStaffActions },
   { name: "health check", when: always, run: checkHealth },
   { name: "post timers", when: everyMinute, run: (env) => runDueTimers(env) },
   { name: "bookmark reminders", when: everyMinute, run: (env) => sendDueReminders(env) },

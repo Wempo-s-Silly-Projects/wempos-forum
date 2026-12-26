@@ -27,7 +27,7 @@
 //
 // A closing time is stored as a moment and compared on every read and vote, so
 // nothing has to run when it passes.
-import { assertCanPublish, assertNotBanned, requireUser } from "./core/auth.js";
+import { actAsStaff, assertCanPublish, assertNotBanned, requireUser } from "./core/auth.js";
 import { db, nowSeconds, rows, wroteRow } from "./core/db.js";
 import { HttpError, fail, json, rateLimit, readJson, requiredText } from "./core/http.js";
 import { assertKidText } from "./core/kid-limits.js";
@@ -194,6 +194,7 @@ async function takeVoteBack(request, env, idText) {
 async function closePoll(request, env, idText) {
   const { user, post, poll, pollId } = await requirePoll(request, env, idText);
   if (Number(post.author_id) !== user.id && !isStaff(user)) throw new HttpError(403, "only the author can close this poll.");
+  if (Number(post.author_id) !== user.id) actAsStaff(request, user);
   const body = await readJson(request);
   if (Object.hasOwn(body, "closesIn")) {
     const openSeconds = openFor(body.closesIn);

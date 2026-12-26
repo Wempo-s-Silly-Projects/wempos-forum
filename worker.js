@@ -29,6 +29,7 @@
 import { anubisCheck, anubisProxy } from "./api/core/anubis.js";
 import { HttpError, dispatch, errorReply, json, negotiateApiError, secureResponse, unconditional } from "./api/core/http.js";
 import { isSignedIn } from "./api/core/agent-auth.js";
+import { recordStaffAction } from "./api/core/staff-log.js";
 import { withCrawlerBudget } from "./api/core/crawler-budget.js";
 import { boundDb, withRequestDb } from "./api/core/db.js";
 import { privateWhenLoginRequired, requireLoginForApi } from "./api/core/login-required.js";
@@ -110,6 +111,7 @@ import { handleBanRoutes } from "./api/bans.js";
 import { handleStaffPostRoutes } from "./api/staff-posts.js";
 import { handleMemberAdminRoutes } from "./api/members-admin.js";
 import { handleMemberFactsRoutes } from "./api/member-facts.js";
+import { handleOwnershipRoutes } from "./api/ownership.js";
 import { handleModLogRoutes } from "./api/modlogs.js";
 import { handleSilenceRoutes } from "./api/silence.js";
 import { handleBlockRoutes } from "./api/blocks.js";
@@ -144,7 +146,7 @@ const API_HANDLERS = [
   handleMoveBoardRoutes, handleMoveReplyRoutes, handleTagRoutes, handleSuggestedPostRoutes, handlePostListRoutes,
   handlePublishedPageRoutes, handlePermalinkRoutes, handleBookmarkFolderRoutes, handleBookmarkReminderRoutes,
   handleReportRoutes, handleDsaReportRoutes, handleCaseRoutes, handleAppealRoutes, handleBanRoutes,
-  handleStaffPostRoutes, handleMemberAdminRoutes, handleMemberFactsRoutes, handleModLogRoutes, handleSilenceRoutes, handleBlockRoutes,
+  handleStaffPostRoutes, handleMemberAdminRoutes, handleMemberFactsRoutes, handleOwnershipRoutes, handleModLogRoutes, handleSilenceRoutes, handleBlockRoutes,
 ];
 
 const answerApi = dispatch(API_HANDLERS, () => {
@@ -157,7 +159,9 @@ async function routeApi(request, env, ctx) {
   await ensureFilterWords(env);
   // A route of a switched-off module is a 404 before any handler runs.
   await gateModulePath(request, env, url.pathname);
-  return answerApi(request, env, url, url.pathname, request.method.toUpperCase(), ctx);
+  const answer = await answerApi(request, env, url, url.pathname, request.method.toUpperCase(), ctx);
+  await recordStaffAction(request, env, answer);
+  return answer;
 }
 
 async function serveStatic(request, env) {

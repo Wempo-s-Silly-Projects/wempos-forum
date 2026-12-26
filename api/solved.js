@@ -30,7 +30,7 @@
 // The mark is a site_settings row, "solved.<post id>" = { answer, author, by,
 // at }. It counts only while the answer is a public direct reply by that same
 // author; the row of one that doesn't is dropped when somebody reads it.
-import { readSession } from "./core/auth.js";
+import { actAsStaff, readSession } from "./core/auth.js";
 import { blockPairExists } from "./core/blocks.js";
 import { db, nowSeconds, rows, saveSettingRow } from "./core/db.js";
 import { HttpError, fail, json, rateLimit, readJson } from "./core/http.js";
@@ -104,6 +104,7 @@ async function startMarking(request, env, url) {
   const post = await viewablePost(env, postId, user) ?? fail(404, "thread_not_found");
   if (!(await canBeSolved(env, post))) throw new HttpError(400, "answers can't be marked on this post.");
   if (!mayMark(post, user)) throw new HttpError(403, "only the post's author or an admin can pick the answer.");
+  if (Number(post.author_id) !== user.id) actAsStaff(request, user);
   return { post, postId, user };
 }
 

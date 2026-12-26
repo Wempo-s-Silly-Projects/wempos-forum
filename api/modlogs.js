@@ -33,6 +33,7 @@ import { db, isoTime, rows, wroteRow } from "./core/db.js";
 import { HttpError, fail, json } from "./core/http.js";
 import { isAdminOrOwner, publicRole } from "./core/roles.js";
 import { routesFrom } from "./core/routes.js";
+import { noteStaffAction } from "./core/staff-log.js";
 import { ACTIVE_BAN_SQL } from "./core/visibility.js";
 import { startMemberWrite, startStaffWrite } from "./core/writers.js";
 
@@ -91,6 +92,7 @@ async function deleteMessage(request, env, ctx, idText) {
   // Somebody else's: a staff tool from here on.
   assertStaffTwoFactor(user);
   if (!isAdminOrOwner(user.role) || !await remove(WAS_REPORTED)) fail(404, "message_not_found");
+  noteStaffAction(request, user.id);
   return json({ ok: true });
 }
 

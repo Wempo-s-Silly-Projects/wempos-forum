@@ -29,7 +29,7 @@ import {
   YOUTUBE_EMBED_ORIGIN,
 } from "./config.js";
 import { wroteRow } from "./db.js";
-import { ERROR_MESSAGES, HttpError, fail, isLegalHoldAbort } from "./errors.js";
+import { ERROR_MESSAGES, HttpError, databaseRefusal, fail } from "./errors.js";
 
 export { HttpError, fail };
 
@@ -115,7 +115,8 @@ export function json(data, status = 200, headers = {}) {
  * @param {unknown} error @param {string} [label]
  */
 export function errorReply(error, label = "forum request failed:") {
-  if (isLegalHoldAbort(error)) return json({ error: ERROR_MESSAGES.legal_hold, code: "legal_hold" }, 409);
+  const refusal = databaseRefusal(error);
+  if (refusal) return json({ error: ERROR_MESSAGES[refusal], code: refusal }, 409);
   if (error instanceof HttpError) {
     const body = error.payload ?? { error: error.message, ...(error.code ? { code: error.code } : {}) };
     return json(body, error.status, error.headers);

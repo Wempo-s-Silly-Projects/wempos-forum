@@ -48,6 +48,8 @@ export const ERROR_MESSAGES = Object.freeze({
   api_not_found: "that API endpoint doesn't exist!",
   post_not_found: "couldn't find that post.",
   member_not_found: "couldn't find that member.",
+  owner_must_stay: "you own this forum, so hand it over to an admin first. then you can delete your account.",
+  ownership_offer_missing: "there's no offer to take over the forum right now.",
   thread_not_found: "that post doesn't seem to exist anymore.",
   message_not_found: "couldn't find that message.",
   attachment_not_found: "couldn't find that attachment.",
@@ -170,11 +172,16 @@ export function fail(status, code, options = {}) {
   throw new HttpError(status, message, { ...options, code });
 }
 
-// A legal hold (migration 0129) aborts a delete inside the database with
-// this text. It isn't the caller's fault, so it answers a plain 409.
-export const LEGAL_HOLD_SIGNAL = "legal_hold_active";
+// Deletes the database itself refuses: a trigger aborts them with this text.
+// It isn't the caller's fault, so the answer is a plain 409 with the code.
+const DATABASE_REFUSALS = Object.freeze({
+  legal_hold_active: "legal_hold", // migration 0129
+  owner_must_stay: "owner_must_stay", // migration 0260
+});
 
-/** @param {unknown} error */
-export function isLegalHoldAbort(error) {
-  return !(error instanceof HttpError) && error instanceof Error && String(error.message).includes(LEGAL_HOLD_SIGNAL);
+/** The error code for a delete the database refused, or null for any other error. */
+export function databaseRefusal(error) {
+  if (error instanceof HttpError || !(error instanceof Error)) return null;
+  const signal = Object.keys(DATABASE_REFUSALS).find((text) => String(error.message).includes(text));
+  return signal ? DATABASE_REFUSALS[signal] : null;
 }

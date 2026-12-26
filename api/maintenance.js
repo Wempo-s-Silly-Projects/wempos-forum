@@ -72,7 +72,7 @@ const ALWAYS_OPEN = new Set([
 // the owner through.
 const SIGN_IN_PATHS = new Set([
   "/api/auth/login", "/api/auth/totp", "/api/auth/passkey/options", "/api/auth/passkey", "/api/auth/sso/redeem",
-  "/api/relay/password-verify",
+  "/api/relay/password-verify", "/api/auth/owner-recovery",
 ]);
 const AGENT_SURFACE = /^\/(?:mcp|a2a|llms\.txt|(?:c\/[a-z0-9-]+\/)?feed\.xml)$/;
 

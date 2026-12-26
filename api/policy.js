@@ -28,7 +28,7 @@
 //   POST   /api/policy/accept     { post }
 //
 // Only staff see who accepted; members see how many did, and themselves.
-import { readSession } from "./core/auth.js";
+import { actAsStaff, readSession } from "./core/auth.js";
 import { db, nowSeconds, rows, wroteRow } from "./core/db.js";
 import { HttpError, fail, json, rateLimit, readJson } from "./core/http.js";
 import { isReply, sentPostId, viewablePost } from "./core/post-access.js";
@@ -84,6 +84,7 @@ async function startOn(request, env, postId) {
 async function startManaging(request, env, postId) {
   const user = await startOn(request, env, postId);
   if (!isStaffViewer(user)) throw new HttpError(403, "only admins can change a policy.");
+  actAsStaff(request, user);
   return user;
 }
 

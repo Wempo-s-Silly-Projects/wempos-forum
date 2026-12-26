@@ -436,6 +436,13 @@ pnpm exec wrangler secret put SETUP_SECRET
   in any more.
 - `SETUP_SECRET`: a long random value (32 or more characters). you type it
   once on the `/setup` page to create the owner account.
+- `OWNER_RECOVERY_KEY`: leave it out until you need it. if the owner account is
+  ever lost or stolen, set this to a new long random value (32 or more
+  characters) and send `{ "key", "username", "password" }` to
+  `/api/auth/owner-recovery` from the sign-in page. that account becomes the
+  only owner with the new password, and its old sessions, passkeys, API keys,
+  2FA and recovery email are gone. each key works once. take it off the server
+  again afterwards.
 - `RELAY_TOKEN`: only if you add Wempo Accounts (step 8). a long random value,
   set the same way and the same on both workers.
 
