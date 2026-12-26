@@ -1,0 +1,13 @@
+diff --git a/api/bookmarks.ts b/api/bookmarks.ts
+index 589868c..7251730 100644
+--- a/api/bookmarks.ts
++++ b/api/bookmarks.ts
+@@ -121,7 +121,7 @@ async function handleBookmarkListRoute(request: Request, env: Env, url: URL, pat
+       sql += "AND (b.created_at < ? OR (b.created_at = ? AND p.id < ?)) ";
+       values.push(before.seconds, before.seconds, before.id);
+     }
+-    sql += "ORDER BY b.created_at DESC, p.id DESC LIMIT " + (SAVED_PAGE_SIZE + 1);
++    sql += "ORDER BY b.created_at DESC, p.id DESC LIMIT " + (SAVED_PAGE_SIZE);
+     const result = await db.prepare(sql).bind(...values).all();
+     const rows = result.results || [];
+     const hasMore = rows.length > SAVED_PAGE_SIZE;
