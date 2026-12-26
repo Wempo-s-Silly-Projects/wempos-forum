@@ -476,6 +476,7 @@ function convertPost(row, topic, ctx) {
 /** Stream a Discourse backup as bundle batches. */
 export async function* readDiscourse(reopen, options = {}) {
   const data = await firstPass(reopen);
+  options.onAddons?.(null);
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
   const members = new MemberBook();
   for (const m of data.users.values()) members.add(m);

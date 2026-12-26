@@ -54,7 +54,7 @@ const DAY_MS = 86_400_000;
 const SLOW_DOWN_SECONDS = 60;
 
 // Server-to-server paths with their own secrets (Anubis skips them too).
-const UNCOUNTED_PREFIXES = ["/api/automod/", "/api/relay/", "/api/chat-link/", "/api/key/"];
+const UNCOUNTED_PREFIXES = ["/api/automod/", "/api/relay/", "/api/chat-link/", "/api/key/", "/api/admin/import/upload/"];
 const AGENT_PATHS = new Set(["/mcp", "/a2a", "/feed.xml", "/llms.txt", "/sitemap.xml", "/robots.txt", "/openapi.json", "/auth.md"]);
 const BOARD_FEED = /^\/c\/[a-z0-9-]+\/feed\.xml$/;
 // Browsers all say Mozilla (old Opera says Opera). Many crawlers do as well,

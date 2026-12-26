@@ -38,7 +38,9 @@ import { baseUsername, tagLabel, tagSlug, usernameCandidate, withSuffix } from "
 
 const MAX_TAGS = 50;
 const MAX_NAME_TRIES = 500;
-const FORMER_MEMBER = "~former-member";
+export const FORMER_MEMBER = "~former-member";
+/** No password makes this hash, so nobody can sign in before claiming the account (claim.js). */
+export const NO_PASSWORD = "!";
 export const DETAIL_MAX = 200;
 
 const short = (value) => String(value ?? "").slice(0, DETAIL_MAX);
@@ -81,7 +83,7 @@ async function freeUsername(database, base, claimed) {
 const placeholderStatements = (run, { sourceId, name, joinedAt, isBot }) => [
   run.db.prepare(
     "INSERT INTO users (username, username_key, password_salt, password_hash, role, bio, created_at, account_version, accounts_v2_at) " +
-      "VALUES (?, ?, '!', '!', 'member', '', ?, 2, ?)",
+      `VALUES (?, ?, '${NO_PASSWORD}', '${NO_PASSWORD}', 'member', '', ?, 2, ?)`,
   ).bind(name, name.toLowerCase(), joinedAt, joinedAt),
   run.db.prepare(
     "INSERT OR IGNORE INTO import_members (job_id, source_id, user_id, is_bot) SELECT ?, ?, id, ? FROM users WHERE username_key = ?",

@@ -37,6 +37,7 @@ import { isModuleOn } from "./core/modules.js";
 import { isPostId, isReply, viewablePost } from "./core/post-access.js";
 import { viewerOrGuest } from "./core/profile-gate.js";
 import { startStaffWrite } from "./core/writers.js";
+import { isXenforoPostPath, oldLinkLocation } from "./import/old-links.js";
 import { pageAt } from "../public/js/shared/routes.js";
 
 const PREFIX = "permalink.";
@@ -181,20 +182,28 @@ async function locationOf(request, env, { kind, value }) {
   return post && !isReply(post) ? `/posts/${post.id}` : null;
 }
 
+async function permalinkLocation(request, env, from, url) {
+  if (!(await isModuleOn(env, "permalinks", request))) return null;
+  const saved = await db(env).prepare("SELECT value FROM site_settings WHERE key = ?").bind(PREFIX + from).first();
+  const target = saved && readStored(saved.value);
+  const location = target && await locationOf(request, env, target);
+  return location ? withQuery(location, url) : null;
+}
+
 /**
- * Call this for an address that is no page and no file. A 301, or null to show
+ * Call this for an address that is no page and no file. What staff saved goes
+ * first, then the links of an imported forum. A 301, or null to show
  * the 404. It never throws: a lookup that breaks is a 404 too.
  */
 export async function permalinkRedirect(request, env, url) {
   if (request.method !== "GET" && request.method !== "HEAD") return null;
   const from = cleanPath(url.pathname);
-  if (!from || isTaken(from)) return null;
+  const isOldPost = isXenforoPostPath(url.pathname);
+  if (!from || (isTaken(from) && !isOldPost)) return null;
   try {
-    if (!(await isModuleOn(env, "permalinks", request)) || await loginGate(request, env)) return null;
-    const saved = await db(env).prepare("SELECT value FROM site_settings WHERE key = ?").bind(PREFIX + from).first();
-    const target = saved && readStored(saved.value);
-    const location = target && await locationOf(request, env, target);
-    return location ? new Response(null, { status: 301, headers: { Location: withQuery(location, url), "Cache-Control": "no-store" } }) : null;
+    if (await loginGate(request, env)) return null;
+    const location = (isOldPost ? null : await permalinkLocation(request, env, from, url)) ?? await oldLinkLocation(request, env, url);
+    return location ? new Response(null, { status: 301, headers: { Location: location, "Cache-Control": "no-store" } }) : null;
   } catch (error) {
     console.error("permalink lookup failed:", error instanceof Error ? error.name : "unknown");
     return null;

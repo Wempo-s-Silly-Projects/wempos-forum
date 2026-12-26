@@ -150,6 +150,9 @@ import { handleChatLinkRoutes } from "./api/chat-link.js";
 import { handleClientErrorRoutes } from "./api/client-errors.js";
 import { handleExperimentRoutes } from "./api/experiments.js";
 import { handleLeaderboardRoutes } from "./api/leaderboard.js";
+import { handleClaimRoutes } from "./api/import/claim.js";
+import { handleImportRoutes } from "./api/import/routes.js";
+import { handleImportUploadRoutes } from "./api/import/uploads.js";
 import { handleRelayRoutes } from "./api/relay.js";
 import { handleRewindRoutes } from "./api/rewind.js";
 import { handleSaturdayFoolsRoutes } from "./api/saturday-fools.js";
@@ -185,6 +188,7 @@ const API_HANDLERS = [
   handleLeaderboardRoutes, handleTraditionRoutes, handleTutorialRoutes, handleRewindRoutes, handleSidebarLinkRoutes, handleExperimentRoutes,
   handleAnalyticsRoutes, handleClientErrorRoutes, handleVitalsRoutes, handleSaturdayFoolsRoutes,
   handleRelayRoutes, handleChatLinkRoutes, handleWempoChatModRoutes,
+  handleImportRoutes, handleImportUploadRoutes, handleClaimRoutes,
   handleKidRoutes, handleTakeItDownRoutes, handleLegalHoldRoutes, handleMemberApprovalRoutes, handleRulesRoutes, handleAboutRoutes, handleLegalRoutes,
 ];
 

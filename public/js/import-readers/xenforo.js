@@ -42,7 +42,7 @@ import {
 import { rows } from "./sql-dump.js";
 
 export const XENFORO_DEFAULT_PREFIX = "xf_";
-const PASS1 = [...XENFORO_PERMISSION_TABLES, "conversation_message", "bb_code", "thread_redirect", "attachment_data", "attachment", "thread", "node", "user"];
+const PASS1 = [...XENFORO_PERMISSION_TABLES, "conversation_message", "bb_code", "thread_redirect", "attachment_data", "attachment", "addon", "thread", "node", "user"];
 const CORE = ["post", "thread", "user"];
 const ADDONS = { topic: ["thread_id"], post: ["post_id"], known: new Set([...PASS1, ...CORE]), types: { topic: "thread", post: "post" } };
 /** Columns of the forum's own that the reader judges itself. */
@@ -72,7 +72,7 @@ function emptyCollected() {
   const nodes = new Map();
   return {
     users: new Map(), nodes, threads: new Map(), attachments: [], data: new Map(), stubs: new Map(), codes: new CustomCodes(),
-    guest: new XenforoGuest((id) => nodes.get(id)?.parentId), privateMessages: 0, markedPosts: new Set(),
+    guest: new XenforoGuest((id) => nodes.get(id)?.parentId), addons: [], privateMessages: 0, markedPosts: new Set(),
   };
 }
 
@@ -99,6 +99,8 @@ function collect(c, suffix, row) {
     if (to) c.stubs.set(to, [...(c.stubs.get(to) ?? []), str(row.thread_id)]);
   } else if (suffix === "bb_code") {
     c.codes.addXenforo(row);
+  } else if (suffix === "addon") {
+    if (num(row.active) === 1) c.addons.push({ id: str(row.addon_id), name: str(row.title) || str(row.addon_id) });
   } else if (suffix === "conversation_message") {
     c.privateMessages += 1;
   } else {
@@ -130,6 +132,7 @@ async function firstPass(reopen, options) {
   const prefix = pickPrefix(tables, CORE, XENFORO_DEFAULT_PREFIX, "XenForo", options.prefix);
   needPermissionTables(tables, prefix, [...XENFORO_PERMISSION_TABLES, "node"], "XenForo");
   const data = buckets.get(prefix) ?? emptyCollected();
+  options.onAddons?.(tables.has(`${prefix}addon`) ? data.addons : null);
   hideMarked(data.threads, marks.marked("topic", prefix));
   data.markedPosts = marks.marked("post", prefix);
   const base = siteBase(options.oldSiteUrl);

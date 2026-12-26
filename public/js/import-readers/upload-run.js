@@ -30,6 +30,7 @@
 // piece is held at a time. Pieces are numbered, and the server keeps the
 // first copy of each number, so a retry (or picking the file again after a
 // reload) never doubles anything.
+import { needKnownAddons, UnknownAddonsError } from "./addons.js";
 import { sqlTextOpener } from "./archive.js";
 import { BACKUP_FILE_PREFIX, readDiscourse } from "./discourse.js";
 import { readFlarum } from "./flarum.js";
@@ -80,9 +81,10 @@ async function* fileBytes(file, onBytes) {
 
 const SQL_READERS = { phpbb: readPhpbb, xenforo: readXenforo, mybb: readMybb, flarum: readFlarum };
 
-function readerFor(source, reopen, oldSiteUrl) {
-  if (source === "discourse") return readDiscourse(reopen);
-  const options = oldSiteUrl ? { oldSiteUrl } : {};
+function readerFor({ source, oldSiteUrl, harmlessAddons }, reopen) {
+  const onAddons = (on) => needKnownAddons(source, on, harmlessAddons);
+  if (source === "discourse") return readDiscourse(reopen, { onAddons });
+  const options = { onAddons, ...(oldSiteUrl ? { oldSiteUrl } : {}) };
   return SQL_READERS[source](sqlTextOpener(reopen), options);
 }
 
@@ -114,6 +116,7 @@ async function* guarded(reader) {
   try {
     yield* reader;
   } catch (cause) {
+    if (cause instanceof UnknownAddonsError) throw cause;
     throw new BackupUnreadableError("backup unreadable", { cause });
   }
 }
@@ -235,7 +238,7 @@ export async function runUpload(file, request, io, onProgress = () => {}) {
     return fileBytes(file, (n) => { bytesRead += n; });
   };
   const book = new PictureBook();
-  for await (const raw of guarded(readerFor(request.source, reopen, request.oldSiteUrl))) {
+  for await (const raw of guarded(readerFor(request, reopen))) {
     const members = raw.members.map(withoutPassword);
     const batch = { ...raw, members, posts: raw.posts.map((post) => book.swap(post)) };
     tallyBatch(tally, batch);
