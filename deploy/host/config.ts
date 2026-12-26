@@ -23,6 +23,7 @@
 //   secrets.env  random keys made once by the installer; never printed
 // Process environment variables win over both, for containers and tests.
 import { existsSync, readFileSync } from "node:fs";
+import { isIP } from "node:net";
 import { join, resolve } from "node:path";
 
 export interface HostConfig {
@@ -30,7 +31,10 @@ export interface HostConfig {
   readonly dataDir: string;
   readonly port: number;
   readonly host: string;
-  readonly trustProxy: "loopback" | "none" | "all";
+  // Whose X-Forwarded-For to believe: the proxy on this machine (default),
+  // nobody, everybody, or a list of proxy addresses/CIDRs (containers, where
+  // Caddy is another host on a private network).
+  readonly trustProxy: "loopback" | "none" | "all" | readonly string[];
   readonly vars: Readonly<Record<string, string>>;
 }
 
@@ -65,6 +69,23 @@ const DEFAULT_VARS: Readonly<Record<string, string>> = {
   SATURDAY_FOOLS: "on",
 };
 
+function isProxyEntry(entry: string): boolean {
+  const [address = "", prefix, extra] = entry.split("/");
+  const family = isIP(address);
+  if (!family || extra !== undefined) return false;
+  if (prefix === undefined) return true;
+  return /^\d{1,3}$/.test(prefix) && Number(prefix) <= (family === 4 ? 32 : 128);
+}
+
+// TRUST_PROXY=loopback|none|all, or a comma list such as 172.31.240.2 or
+// 10.0.0.0/24. Anything it can't read falls back to loopback, never to "all".
+export function parseTrustProxy(raw: string | undefined): HostConfig["trustProxy"] {
+  const value = (raw || "loopback").trim();
+  if (value === "loopback" || value === "none" || value === "all") return value;
+  const list = value.split(",").map((part) => part.trim()).filter(Boolean);
+  return list.length > 0 && list.every(isProxyEntry) ? Object.freeze(list) : "loopback";
+}
+
 export function loadConfig(appDir: string, environment: NodeJS.ProcessEnv = process.env): HostConfig {
   const dataDir = resolve(environment.FORUM_DATA || join(appDir, "data"));
   const merged: Record<string, string> = {
@@ -77,13 +98,12 @@ export function loadConfig(appDir: string, environment: NodeJS.ProcessEnv = proc
     if (key.startsWith("FORUM_VAR_") && value !== undefined) merged[key.slice("FORUM_VAR_".length)] = value;
   }
   const port = Number(environment.PORT || merged.PORT || 8787);
-  const trust = (environment.TRUST_PROXY || merged.TRUST_PROXY || "loopback") as HostConfig["trustProxy"];
   return {
     appDir,
     dataDir,
     port,
     host: environment.LISTEN_HOST || merged.LISTEN_HOST || "127.0.0.1",
-    trustProxy: ["loopback", "none", "all"].includes(trust) ? trust : "loopback",
+    trustProxy: parseTrustProxy(environment.TRUST_PROXY || merged.TRUST_PROXY),
     vars: merged,
   };
 }

@@ -148,3 +148,42 @@ Forum issues it found (not self-host bugs, same on Cloudflare): the `/setup`
 owner has no country/age stored, so their first post asks for them via the top
 banner; the setup page's help text mentions Wrangler; sign-ups work before an
 owner exists.
+
+## 2026-12-26 16:40 UTC: Docker image and compose drill (`b0fdb7a`)
+
+Builder-run on this build machine (Docker 29.10.2, Compose 5.8.1), not sealed.
+Made-up data only. Sandbox-only difference: the image's build stage used
+`BUILD_BASE=` a copy of the pinned Debian image with this sandbox's proxy CA
+added (the build downloads over HTTPS through that proxy); the runtime stage
+is the pinned image unchanged. Ports 18080/18443 and `CAPTCHA=off` (so curl
+can use the API) came from `deploy/.env`.
+
+- `docker build` from scratch (Node, pnpm, Go checksum-checked; Anubis built
+  from source): 102 s, image 609 MB, runs as uid 10001.
+- First try of `docker compose up` **failed**: Caddy's fixed address
+  (172.31.240.2) had already gone to the forum container. Fixed in the same
+  commit with `ip_range` (other containers get .8 to .15 only).
+- `docker compose up -d` on an empty volume to home page 200 over HTTPS:
+  6.5 s (secrets made, 107 + 1 migrations applied). `/api/version` 200 with the
+  build's commit. `secrets.env` is mode 600.
+- Owner via the API (`/api/session` → `/api/setup` with the key from
+  `forumctl setup-key`), facts (`/api/me/facts`), one post: 201, 200, 201.
+  The first attempt got 401 "captcha required" with Anubis on, as expected.
+- `forumctl backup`: 0.5 s, 43 KB, 127 tables. `backup -` to the host: 0.5 s.
+- Junk file: `verify` and `restore` both refused it (exit 1), nothing
+  changed. `restore` while the forum runs: refused with the stop/run/start
+  commands.
+- Restore into a fresh volume (another compose project): 1.4 s, then start
+  1.8 s. Counts identical: 127 tables, 116 rows, 1 user, 1 post.
+- Stop, restore the same backup over the live volume, start: 4.8 s, safety
+  backup `forum-before-restore-*.tar.gz` written, counts unchanged, home 200.
+- `container/update.sh` (good update to `b0fdb7a`): 147 s, health check saw
+  the new commit, counts unchanged.
+- `container/update.sh` from a copy with `throw` added to `worker.ts`: built,
+  failed its health check, **rolled back by itself** (old image re-tagged,
+  pre-update backup restored), exit 1 in 132 s. Same commit answering
+  afterwards, home 200, counts unchanged.
+- Not covered: a real `DOMAIN` certificate (needs DNS), arm64, Anubis on with
+  a real browser in the container, pictures in the backup.
+- Rough edge seen: `ctl.ts verify` of a non-gzip file prints a Node stack
+  trace before refusing (same on the installer's forumctl).

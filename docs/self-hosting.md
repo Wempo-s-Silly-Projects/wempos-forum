@@ -214,6 +214,85 @@ file, never in chat or a commit), then run `sudo forumctl restart`.
 anything posted on the old forum after you export is not in the copy, so stop
 posting there (or put it in maintenance) before step 1.
 
+### with Docker
+
+rather keep it all in containers? same forum, same SQLite, same backups,
+just packaged as an image plus Caddy for HTTPS. you need Docker with the
+compose plugin (v2.24 or newer) and a copy of the source:
+
+```sh
+git clone https://github.com/Wempo-s-Silly-Projects/wempos-forum
+cd wempos-forum/deploy
+docker compose up -d --build        # first build takes a couple of minutes
+```
+
+open `https://localhost/` (Caddy signs its own certificate without a domain,
+so your browser warns once). for a real site, point your domain at the
+machine first, then:
+
+```sh
+printf 'DOMAIN=forum.example.com\nSITE_ORIGIN=https://forum.example.com\n' > .env
+docker compose up -d
+```
+
+`deploy/.env` is git-ignored. other settings it takes: `HTTP_PORT` and
+`HTTPS_PORT` (default 80 and 443), `CAPTCHA=off`, and any `forum.env`
+setting; a value there wins over `forum.env`.
+
+make the owner account at `https://localhost/setup` with the setup key:
+
+```sh
+docker compose exec forum forumctl setup-key
+```
+
+everyday commands, all run from `deploy/`:
+
+```sh
+docker compose exec forum forumctl help      # the list
+docker compose exec forum forumctl counts    # tables, users, posts
+docker compose logs -f forum                 # logs
+```
+
+**backups.** they land in the `forum-data` volume, under
+`/var/lib/wempos-forum/backups` (the 14 newest automatic ones are kept).
+copy one out to this machine, too:
+
+```sh
+docker compose exec forum forumctl backup
+docker compose exec -T forum forumctl backup - > forum-backup.tar.gz
+```
+
+**restore.** stop the forum first. the backup is checked before anything
+changes (a bad or damaged file is refused), and what's there now is kept as
+`backups/forum-before-restore-*.tar.gz`:
+
+```sh
+docker compose stop forum
+docker compose run --rm -T forum restore - < forum-backup.tar.gz
+docker compose start forum
+```
+
+that also works on a brand-new machine with an empty volume, which is how you
+move a Docker forum.
+
+**update.** pull the new source, then run the update script. it backs up,
+builds, restarts, and if the new version doesn't answer it puts the old image
+and the pre-update data back by itself:
+
+```sh
+git pull
+bash container/update.sh
+```
+
+the image before the update stays as `wempos-forum:before-update`.
+
+what's in the image: Debian 13 (pinned by digest), Node, the forum's
+packages and the Anubis CAPTCHA built from source with Go, each download
+checked against a published checksum, exactly like the installer. it runs as
+an unprivileged user (uid 10001). Caddy is the only thing listening on your
+ports, and the forum believes the visitor address header only from Caddy's
+fixed address on the private network (`TRUST_PROXY`).
+
 ### where things live
 
 | path | what's there |

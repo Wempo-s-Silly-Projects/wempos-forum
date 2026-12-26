@@ -2,8 +2,33 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 ItsWempo
 #
-# SKELETON. HTTPS is automatic (Let's Encrypt). Replace the host name.
-{$SITE_HOST:localhost} {
+# Caddy in front of the forum container (deploy/compose.yaml). CADDY_SITE is
+# your DOMAIN from deploy/.env: Caddy gets a real HTTPS certificate for it.
+# Without one it is "localhost" and Caddy signs its own certificate (browsers
+# warn once). Sign-in cookies are Secure-only, so it's always HTTPS.
+# (install.sh writes its own Caddyfile; this one is only for Docker.)
+{
+	admin off
+	skip_install_trust
+	# Visitors who send slowly on purpose get cut off.
+	servers {
+		timeouts {
+			read_header 20s
+			read_body 120s
+			idle 2m
+		}
+	}
+}
+{$CADDY_SITE} {
 	encode zstd gzip
-	reverse_proxy forum:8787
+	request_body {
+		max_size 25MB
+	}
+	reverse_proxy forum:8787 {
+		# The forum believes this header only from Caddy's own address
+		# (TRUST_PROXY in compose.yaml), and Caddy sets it to the visitor's
+		# real address, replacing anything they sent.
+		header_up X-Forwarded-For {remote_host}
+		header_up -CF-Connecting-IP
+	}
 }
