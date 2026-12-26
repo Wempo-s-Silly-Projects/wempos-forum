@@ -28,8 +28,10 @@ import { db } from "./core/db.js";
 import { pruneStaffActions } from "./core/staff-log.js";
 import { sealLegacyTotpSecrets } from "./core/totp-secret-box.js";
 import { runTursoUsageGuard } from "./core/turso-usage.js";
+import { pruneKidRequests } from "./kids/index.js";
 import { runDueTimers } from "./post-timers.js";
 import { pruneEmailTokens } from "./recovery-email.js";
+import { clearOldTakeItDownContacts } from "./take-it-down.js";
 
 const EVERY_MINUTE = "* * * * *";
 const DAILY = "17 3 * * *";
@@ -73,6 +75,8 @@ async function checkHealth(env, answerApi, cron) {
 
 const JOBS = Object.freeze([
   { name: "recovery email clean-up", when: daily, run: pruneEmailTokens },
+  { name: "kid account clean-up", when: daily, run: pruneKidRequests },
+  { name: "take-it-down contacts clean-up", when: daily, run: clearOldTakeItDownContacts },
   { name: "sealing old 2FA secrets", when: daily, run: sealLegacyTotpSecrets },
   { name: "staff action log clean-up", when: daily, run: pruneStaffActions },
   { name: "daily counts clean-up", when: daily, run: pruneDailyCounts },
