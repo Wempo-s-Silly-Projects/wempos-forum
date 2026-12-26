@@ -372,6 +372,21 @@ function jsonReply(status: number, error: string): Response {
   });
 }
 
+// Anubis only sends visitors back to the hosts it was started with. A forum
+// with no SITE_ORIGIN (a fresh community copy on workers.dev) has none to give
+// it, and Anubis would then redirect anywhere. So such a forum may only send a
+// visitor to the host they are already on, or to its admin host.
+function leavesForum(answer: Response, url: URL, env: HostEnv): boolean {
+  const location = answer.headers.get("Location");
+  if (!location || siteHost(env)) return false;
+  try {
+    const { host } = new URL(location, url);
+    return !host || ![url.host, adminHost(env)].includes(host);
+  } catch {
+    return true;
+  }
+}
+
 // anubisProxy(request, env) -> Anubis's answer for a /.within.website/**
 // request (its challenge page, assets and pass endpoint), untouched; null for
 // any other path or when Anubis is not configured.
@@ -379,6 +394,7 @@ export async function anubisProxy(request: Request, env: Env): Promise<Response 
   const url = new URL(request.url);
   if (!url.pathname.startsWith(ANUBIS_RESERVED_PREFIX) || !captchaConfigured(env)) return null;
   const answer = await ask(request, env, url.pathname + url.search, true);
+  if (answer && leavesForum(answer, url, env)) return jsonReply(400, "That link leads to another site.");
   return answer || new Response("Anubis is not reachable right now. Please try again in a moment.", {
     status: 503,
     headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "5" },

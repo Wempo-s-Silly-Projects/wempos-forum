@@ -321,6 +321,8 @@ async function handleRegistrationRoute(request: Request, env: Env, url: URL, pat
     // IP bans (v3.1): no new accounts from a banned network — before any
     // credential work, so the response carries no oracle.
     await assertNetworkNotBanned(request, env);
+    // Nobody joins a brand-new forum before its owner does.
+    if (await setupRequired(env)) throw new HttpError(403, "This forum isn't open yet: its owner still has to set it up.");
     const body = await readJson(request);
     const credentials = validateNewCredentials(body);
     // Sign-up consent (0107): checked before anything is counted or made.

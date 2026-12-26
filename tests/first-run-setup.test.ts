@@ -71,6 +71,16 @@ test("a bad name or language is refused before any owner exists", async () => {
   }
 });
 
+test("nobody can sign up before the owner exists", async () => {
+  const { env, submit } = freshForum();
+  const signUp = async () => (await call(env, "/api/auth/register", {
+    method: "POST", body: { username: "early" }, session: forgeSession(env.__sqlite, null),
+  })).status;
+  assert.equal(await signUp(), 403);
+  assert.equal((await submit()).status, 201);
+  assert.equal(await signUp(), 400); // past the gate: now it's the missing password
+});
+
 test("nobody can rename the forum with the wrong code or after setup", async () => {
   const { env, submit } = freshForum();
   assert.equal((await submit({ setupKey: "z".repeat(40), siteName: "stolen" })).status, 403);

@@ -29,7 +29,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import worker, { AnubisRuntime } from "../worker.ts";
-import { ANUBIS_API_CHALLENGE_ERROR, ANUBIS_CHECK_PATH, anubisEnv, anubisRequestParts } from "../api/core/anubis.ts";
+import { ANUBIS_API_CHALLENGE_ERROR, ANUBIS_CHECK_PATH, anubisEnv, anubisProxy, anubisRequestParts } from "../api/core/anubis.ts";
 import { CAPTCHA_REQUIRED_ERROR, shouldReloadForCAPTCHA } from "#client/api.js";
 import { makeEnv } from "./helpers/d1.ts";
 import { forgeSession, makeRequest, seedUser } from "./helpers/seed.ts";
@@ -252,6 +252,22 @@ test("a pass is tied to the browser's User-Agent, not the visitor's address", as
   assert.match(env.ED25519_PRIVATE_KEY_HEX ?? "", /^[0-9a-f]{64}$/);
   const bare = await anubisEnv({});
   assert.equal(bare.JWT_RESTRICTION_HEADER, "User-Agent", "set even with no secret or origin");
+});
+
+test("a forum with no SITE_ORIGIN never lets the bot check send a visitor to another site", async () => {
+  const go = async (location: string, env: Record<string, unknown> = {}) => {
+    const runtime = { fetch: async () => new Response(null, { status: 302, headers: { Location: location } }) };
+    const request = new Request("https://cats.example.workers.dev/.within.website/x/cmd/anubis/api/pass-challenge?redir=x");
+    const answer = await anubisProxy(request, { ...env, ANUBIS: { getByName: () => runtime } } as unknown as Env);
+    return answer?.status;
+  };
+  assert.equal(await go("https://cats.example.workers.dev/t/1"), 302);
+  assert.equal(await go("/t/1"), 302);
+  for (const away of ["https://evil.example/login", "//evil.example", "/\\evil.example", "javascript:alert(1)"]) {
+    assert.equal(await go(away), 400, away);
+  }
+  // With an origin, upstream checks the domains itself, as before.
+  assert.equal(await go("https://admin.forum.example.org/", { SITE_ORIGIN: "https://forum.example.org" }), 302);
 });
 
 test("client and server agree on the API challenge error string", () => {

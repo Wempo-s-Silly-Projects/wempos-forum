@@ -105,7 +105,8 @@ test("service worker: never answers /api/ or navigations from cache; refuses HTM
 // reads one client header, CF-Connecting-IP, to tell Anubis the address, and
 // drops a visitor's own forwarding headers before it sets them.
 test("Anubis seam: no client header bypasses it; the address comes only from CF-Connecting-IP", () => {
-  const src = read("api/core/anubis.ts");
+  // The one other read is of Anubis's own answer: where it redirects to.
+  const src = read("api/core/anubis.ts").replace('answer.headers.get("Location")', "");
   const headerReads = new Set([...src.matchAll(/headers\.get\("([^"]+)"\)/g)].map(([, name]) => name));
   assert.deepEqual([...headerReads], ["CF-Connecting-IP"], "the address Anubis gets is CF-Connecting-IP and nothing a visitor can set");
   assert.match(src, /for \(const name of FORWARDED_HEADERS\) headers\.delete\(name\);/);

@@ -67,6 +67,7 @@ test("age groups: under the minimum, 13-15, 16-17, 18+; 9-12 is never picked", (
 
 test("sign-up: a country is required, the U.S. needs a state, only the age group is kept", async () => {
   const env = makeEnv({ CAPTCHA: "off" });
+  await seedUser(env.__sqlite, { username: "forumowner", role: "admin" });
   const noCountry = await register(env, { consent: { agree: true } });
   assert.equal(noCountry.status, 400);
   assert.equal((await noCountry.json<{ code?: string }>()).code, "country_required");
