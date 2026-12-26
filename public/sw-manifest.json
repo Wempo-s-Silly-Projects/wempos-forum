@@ -186,6 +186,7 @@
     "/js/passkeys.js",
     "/js/password-strength.js",
     "/js/pin-options.js",
+    "/js/plain-links.js",
     "/js/policy.js",
     "/js/poll-preview.js",
     "/js/polls.js",
