@@ -148,6 +148,7 @@ test("upgrade is refused for a banned account", async () => {
 });
 
 test("new sign-ups are born v2", async () => {
+  await seedUser(db, { username: "forumowner", role: "admin" });
   const token = randomBytes(33).toString("base64url");
   const csrf = randomBytes(24).toString("base64url");
   db.prepare("INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) VALUES (?, NULL, ?, ?, ?)")

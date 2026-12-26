@@ -23,9 +23,12 @@
 // Usage: node scripts/community-template.ts <new or empty output folder>
 
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
+import { CONFIG, MANIFEST, SETTINGS_FILES, type CommunityManifest, type Config } from "./community-rules.ts";
 
 const UPSTREAM = "https://github.com/Wempo-s-Silly-Projects/wempos-forum";
 const SOURCE = "deploy/community";
@@ -60,9 +63,11 @@ export interface TemplateInput {
   readonly files: readonly string[];
   // Full commit hash the tree is built from.
   readonly sha: string;
+  // The branch it is published as; copies made from it update from it.
+  readonly branch?: string | undefined;
 }
 
-export function buildCommunityTree({ root, out, files, sha }: TemplateInput): void {
+export function buildCommunityTree({ root, out, files, sha, branch = "community" }: TemplateInput): void {
   if (existsSync(out) && readdirSync(out).length > 0) throw new Error("output folder is not empty: " + out);
   const read = (path: string) => readFileSync(join(root, path), "utf8");
   for (const file of files.filter(isCommunityFile)) {
@@ -71,7 +76,8 @@ export function buildCommunityTree({ root, out, files, sha }: TemplateInput): vo
   }
   const manifest = JSON.parse(read("package.json")) as Manifest;
   const patch = JSON.parse(read(SOURCE + "/package.patch.json")) as Manifest;
-  writeFileSync(join(out, "package.json"), JSON.stringify(mergePackage(manifest, patch), null, 2) + "\n");
+  const packageJson = mergePackage(manifest, patch);
+  writeFileSync(join(out, "package.json"), JSON.stringify(packageJson, null, 2) + "\n");
 
   // The source link must point at a commit that exists upstream: the copy's
   // own commits don't.
@@ -79,16 +85,60 @@ export function buildCommunityTree({ root, out, files, sha }: TemplateInput): vo
     fillVar(read(SOURCE + "/wrangler.jsonc"), "SOURCE_URL", `${UPSTREAM}/tree/${sha}`),
     "VERSION", manifest.version ?? "",
   );
-  writeFileSync(join(out, "wrangler.jsonc"), config);
+  writeFileSync(join(out, CONFIG), config);
   // The button reads the secret names from this file name.
   writeFileSync(join(out, ".dev.vars.example"), read(SOURCE + "/dev-vars.example"));
-  writeFileSync(join(out, "COMMUNITY-README.md"), read(SOURCE + "/README.md"));
+  // The owner's guide is the copy's front page; ours is about this repository.
+  writeFileSync(join(out, "README.md"), read(SOURCE + "/README.md"));
+  rewrite(join(out, "docs", "self-hosting.md"), (text) => text.replaceAll(`../${SOURCE}/README.md`, "../README.md"));
+  // With pruning on, every pnpm install drops entries that aged out. In a copy
+  // that would look like the owner's own edit and block an update to the file.
+  rewrite(join(out, "pnpm-workspace.yaml"), (text) => text.replace(/^(\w+ExcludePrune): true$/gm, "$1: false"));
+  packBotCheck(root, out);
+
+  const community: CommunityManifest = {
+    branch,
+    commit: sha,
+    version: manifest.version ?? "",
+    files: hashTree(out),
+    settings: { [CONFIG]: parseTemplateConfig(config), "package.json": packageJson },
+  };
+  writeFileSync(join(out, MANIFEST), JSON.stringify(community, null, 1) + "\n");
+}
+
+function rewrite(path: string, change: (text: string) => string): void {
+  if (existsSync(path)) writeFileSync(path, change(readFileSync(path, "utf8")));
+}
+
+// deploy/community/wrangler.jsonc uses whole-line comments only (tested).
+const parseTemplateConfig = (text: string): Config => JSON.parse(text.replace(/^\s*\/\/.*$/gm, "")) as Config;
+
+// The compiled bot check rides along, so a copy's build needs no Go and is
+// done sooner. Without a local build the copy compiles it itself.
+function packBotCheck(root: string, out: string): void {
+  const build = join(root, "anubis", "build");
+  // Never the binary without its licence notices.
+  if (!["stamp", "NOTICES.txt"].every((name) => existsSync(join(build, name)))) return;
+  const packed = join(out, "anubis", "prebuilt");
+  mkdirSync(packed, { recursive: true });
+  writeFileSync(join(packed, "anubis.wasm.gz"), gzipSync(readFileSync(join(build, "anubis.wasm")), { level: 9 }));
+  for (const name of ["wasm_exec.js", "stamp", "NOTICES.txt"]) cpSync(join(build, name), join(packed, name));
+}
+
+// Every file's SHA-256, except the settings files, which updates merge.
+function hashTree(out: string): Record<string, string> {
+  return Object.fromEntries(readdirSync(out, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(out, join(entry.parentPath, entry.name)).split(sep).join("/"))
+    .filter((path) => !SETTINGS_FILES.includes(path))
+    .sort()
+    .map((path) => [path, createHash("sha256").update(readFileSync(join(out, path))).digest("hex")]));
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const target = process.argv[2];
   if (!target) {
-    console.error("usage: node scripts/community-template.ts <output folder>");
+    console.error("usage: node scripts/community-template.ts <output folder> [branch it is published as]");
     process.exit(1);
   }
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -98,6 +148,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     out: resolve(target),
     files: git("ls-files", "-z").split("\0").filter(Boolean),
     sha: git("rev-parse", "HEAD").trim(),
+    branch: process.argv[3],
   });
   console.log("community tree written to " + resolve(target));
 }

@@ -5,6 +5,9 @@ Cloudflare account. You don't need to type any commands.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Wempo-s-Silly-Projects/wempos-forum/tree/community)
 
+Already have your copy? Skip to [getting updates](#getting-updates). Pressing
+the button again starts a second forum.
+
 ## Before you start
 
 You need two free accounts:
@@ -17,21 +20,52 @@ You need two free accounts:
 1. Press the button above and sign in.
 2. Pick a name for your forum. It becomes part of your web address.
 3. Keep the suggested database (a new one).
-4. Fill in the two secrets. Each needs **at least 32 characters**. Typing six
-   or more random words is an easy way. Use a different phrase for each, and
-   save both somewhere safe, like a password manager.
-   - `PASSWORD_PEPPER` protects your members' passwords. Never change it.
-   - `SETUP_SECRET` is your one-time owner code.
+4. Type a `SETUP_SECRET`. It's your one-time owner code and needs **at least
+   32 characters**: six or more random words is an easy way. Repeating
+   a word or counting up is refused. Keep a copy.
 5. Press **Deploy** and wait. The first time takes a few minutes.
-6. Open your forum's address and add `/setup` to the end. Type your
-   `SETUP_SECRET`, then choose your username and password. You're the owner.
-7. Write your first post.
+6. Open your forum's address. Name your forum, pick its language, choose your
+   username and password, and type your `SETUP_SECRET`. You're the owner.
+7. The forum asks for your country and age once, like it asks every member.
+   Answer that and you can post.
+
+## Getting updates
+
+In the Cloudflare dashboard, open your Worker, then **Deployments**, then
+**View build history**. Open the menu next to the latest build and press
+**Retry build**. Each build fetches the newest version of the forum, updates
+your database and keeps your settings. If an update can't be done safely it
+stops, and your forum keeps running as it was.
+
+To stay on one version, look in the build log for the line that starts with
+"To stay on exactly this version later" and add the build variable it names.
+Remove the variable to get updates again. Old versions stop getting security
+fixes, so don't stay on one for long.
+
+The code in your GitHub repository stays as it was on the day you made it;
+updates are added during each build. If you change one of the forum's own
+files there, updates keep your change, unless a newer version changed the same
+file too. Then the build stops and tells you which file.
+
+## Your members' passwords
+
+The first build makes a secret called `PASSWORD_PEPPER`, which protects your
+members' passwords. Never change or delete it: nobody could sign in anymore.
+Cloudflare doesn't show secrets again after they're saved. If you want to be
+able to move your forum to another account or host later, replace it with your
+own (at least 32 characters, really random) in your Worker's settings, under
+**Variables and Secrets**, **before** you do step 6, and keep a copy. After
+step 6 it's too late.
 
 ## If something goes wrong
 
 Open your Worker in the Cloudflare dashboard and look at the latest build log.
-The last few lines usually say what happened. If the setup page says setup is
-locked, your `SETUP_SECRET` is shorter than 32 characters.
+The last few lines say what happened. If your forum says setup is locked, your
+`SETUP_SECRET` is missing, shorter than 32 characters or too easy to guess. Add
+a better one in your Worker's settings, under **Variables and Secrets**.
+
+Stuck? [Ask on our issues page](https://github.com/Wempo-s-Silly-Projects/wempos-forum/issues).
+Everything else about the forum is in [docs](https://github.com/Wempo-s-Silly-Projects/wempos-forum/tree/development/docs).
 
 ## Licence
 

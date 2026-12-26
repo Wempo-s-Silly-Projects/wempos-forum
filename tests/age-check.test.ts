@@ -82,6 +82,7 @@ const count = (env: TestEnv, table: string) => Number(env.__sqlite.prepare(`SELE
 
 test("sign-up: no age is a 400, too young is one 403, and nothing is stored either way", async () => {
   const env = makeEnv({ CAPTCHA: "off" });
+  await seedUser(env.__sqlite, { username: "forumowner", role: "admin" });
   const before = { users: count(env, "users"), consents: count(env, "signup_consents"), settings: count(env, "site_settings") };
   const missing = await register(env, undefined);
   assert.equal(missing.status, 400);
@@ -105,6 +106,7 @@ test("sign-up: no age is a 400, too young is one 403, and nothing is stored eith
 
 test("KR and CN: the minimum is 14, by the picked country", async () => {
   const env = makeEnv({ CAPTCHA: "off" });
+  await seedUser(env.__sqlite, { username: "forumowner", role: "admin" });
   const ALL = { terms: true, privacy: true, overseas: true };
   for (const country of ["KR", "CN"]) {
     assert.equal((await register(env, bornAged(13), { country, ...ALL })).status, 403, country);

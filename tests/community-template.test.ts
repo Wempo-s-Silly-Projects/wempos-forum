@@ -24,6 +24,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
 import { buildCommunityTree } from "../scripts/community-template.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -40,7 +41,9 @@ function withTree(run: (out: string, root: string, files: string[]) => void): vo
     "wrangler.toml": "name = \"live\"\n",
     ".claude/settings.json": "{}",
     ".github/workflows/check.yml": "on: push\n",
-    "docs/self-hosting.md": "docs\n",
+    "docs/self-hosting.md": "[easy](../deploy/community/README.md)\n",
+    "README.md": "about upstream\n",
+    "pnpm-workspace.yaml": real("pnpm-workspace.yaml"),
     "package.json": JSON.stringify({ version: "1.2.3", scripts: { deploy: "old", test: "node --test" } }),
     "deploy/community/wrangler.jsonc": real("deploy/community/wrangler.jsonc"),
     "deploy/community/package.patch.json": real("deploy/community/package.patch.json"),
@@ -68,24 +71,44 @@ test("builds a tree with community settings and without our own", () => {
     }
     assert.ok(existsSync(join(out, "worker.ts")));
     assert.ok(existsSync(join(out, "docs/self-hosting.md")));
-    assert.equal(read("COMMUNITY-README.md"), "steps\n");
+    assert.equal(read("README.md"), "steps\n");
+    assert.equal(read("docs/self-hosting.md"), "[easy](../README.md)\n");
+    // Or a plain install would edit the file and block the next update.
+    assert.doesNotMatch(read("pnpm-workspace.yaml"), /Prune: true/);
+    assert.match(read("pnpm-workspace.yaml"), /^minimumReleaseAgeExcludePrune: false$/m);
 
-    // The button asks for exactly these two, with nothing filled in.
+    // The button asks for exactly this one, with nothing filled in.
     const asked = read(".dev.vars.example").split("\n").filter((line) => line && !line.startsWith("#"));
-    assert.deepEqual(asked, ['PASSWORD_PEPPER=""', 'SETUP_SECRET=""']);
+    assert.deepEqual(asked, ['SETUP_SECRET=""']);
 
     const manifest = JSON.parse(read("package.json"));
-    // The flag is split so the "tests never touch a remote D1" guard in
-    // forum-db-port.test.ts doesn't read this assertion as a remote call.
-    const applyFlag = ["--", "remote"].join("");
-    assert.ok(manifest.scripts.deploy.includes(`d1 migrations apply FORUM_DB ${applyFlag} && wrangler deploy`));
+    assert.equal(manifest.scripts.deploy, "node scripts/community-deploy.ts");
     assert.equal(manifest.scripts.test, "node --test");
-    assert.deepEqual(Object.keys(manifest.cloudflare.bindings), ["FORUM_DB", "PASSWORD_PEPPER", "SETUP_SECRET"]);
+    assert.deepEqual(Object.keys(manifest.cloudflare.bindings), ["FORUM_DB", "SETUP_SECRET"]);
 
     const config = jsonc(read("wrangler.jsonc"));
     assert.equal(config.vars.VERSION, "1.2.3");
     assert.ok(config.vars.SOURCE_URL.endsWith("/tree/" + SHA));
     assert.equal(config.vars.ACCOUNTS_ORIGIN, "");
+
+    // The manifest lets a later update tell our files from the owner's edits.
+    const community = JSON.parse(read("community.json"));
+    assert.equal(community.commit, SHA);
+    assert.equal(community.branch, "community");
+    assert.equal(community.version, "1.2.3");
+    assert.deepEqual(community.settings, { "wrangler.jsonc": config, "package.json": manifest });
+    assert.deepEqual(Object.keys(community.files), [".dev.vars.example", "README.md", "docs/self-hosting.md", "pnpm-workspace.yaml", "worker.ts"]);
+  });
+});
+
+test("packs the compiled bot check when there is one", () => {
+  withTree((out, root, files) => {
+    mkdirSync(join(root, "anubis/build"), { recursive: true });
+    for (const name of ["anubis.wasm", "wasm_exec.js", "stamp", "NOTICES.txt"]) writeFileSync(join(root, "anubis/build", name), name);
+    buildCommunityTree({ root, out, files, sha: SHA });
+    const packed = join(out, "anubis/prebuilt");
+    assert.equal(gunzipSync(readFileSync(join(packed, "anubis.wasm.gz"))).toString(), "anubis.wasm");
+    for (const name of ["wasm_exec.js", "stamp", "NOTICES.txt"]) assert.equal(readFileSync(join(packed, name), "utf8"), name);
   });
 });
 

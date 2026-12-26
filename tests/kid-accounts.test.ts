@@ -126,6 +126,7 @@ test("switch off (the default): today's 13+ refusal, and the kid routes are shut
 test("switch on without mail does nothing: still the 13+ refusal", async () => {
   env = makeEnv();
   db = env.__sqlite;
+  await seedUser(db, { username: "forumowner", role: "admin" });
   switchOn();
   const res = await register();
   assert.equal((await json(res)).code, "age_blocked");
