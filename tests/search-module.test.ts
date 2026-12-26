@@ -194,7 +194,7 @@ test("browser: /search routes to the lazy full-search page; off, app.js paints n
   assert.equal(typeof ROUTE_MODULE_LOADERS["full-search"], "function");
   assert.doesNotMatch(read("public/js/app.js"), /routes\/full-search\.js/);
   assert.match(read("public/js/app.js"), /if \(pageModule && !pageModuleOn\(pageModule\)\) return renderRoute\(\{ name: "not-found" \}\)/);
-  assert.match(read, /const pageModuleOn = .*OPT_IN_PAGE_MODULES\.includes\(id\) \? siteModuleOptedIn\(id\) : siteModuleOn\(id\)/);
+  assert.match(read("public/js/app.js"), /const pageModuleOn = .*OPT_IN_PAGE_MODULES\.includes\(id\) \? siteModuleOptedIn\(id\) : siteModuleOn\(id\)/);
   assert.match(read("public/js/routes/pages.js"),
     /siteModuleOn\("search"\) \? fullSearchPagePath\(query\) : searchPagePath\(query\)/);
   assert.equal(fullSearchPagePath("a b"), "/search?q=a+b");
