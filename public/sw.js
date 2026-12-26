@@ -374,10 +374,13 @@ async function precacheBuild() {
 }
 
 // A locale the page picked later (settings) joins this build's cache, under
-// the same version check.
+// the same version check. Asked too early (the build is still downloading), it
+// waits in `laterLocale` until the build is complete.
+let laterLocale = "";
 async function addLocale(code) {
   const path = "/locales/" + encodeURIComponent(String(code)) + ".json";
   const cache = await completeCache(BUILD);
+  laterLocale = cache ? "" : code;
   if (!cache || (await fileFromBuild(BUILD, new URL(path, self.location.origin).href))) return;
   const manifest = await (await cache.match(MANIFEST_URL))?.json();
   if (!manifest || !(manifest.locales || []).includes(path)) return;
@@ -591,7 +594,7 @@ self.addEventListener("message", (event) => {
   if (event.origin !== self.location.origin) return;
   const data = event.data || {};
   if (data.type === "build-ready" && typeof data.build === "string") event.waitUntil(answerReady(event, data.build));
-  if (data.type === "finish-build") event.waitUntil(finishBuild().catch(() => {}));
+  if (data.type === "finish-build") event.waitUntil(finishBuild().then(() => laterLocale && addLocale(laterLocale)).catch(() => {}));
   if (data.type === "cache-locale" && typeof data.code === "string" && /^[A-Za-z-]{2,12}$/.test(data.code)) {
     event.waitUntil(addLocale(data.code).catch(() => {}));
   }

@@ -304,6 +304,18 @@ test("keeping the page's language asks for nothing when an archive already holds
   assert.deepEqual(deploy.fetched, []);
 });
 
+test("a language asked for before the build is complete joins it once it is", async () => {
+  const deploy: Deploy = { build: X, online: true, fetched: [], packed: packs(X) };
+  const worker = loadWorker({ deploy });
+  await worker.fire("install");
+  await worker.fire("message", { origin: ORIGIN, data: { type: "cache-locale", code: "de" } });
+  const store = need(worker.caches.stores.get(CACHE(X)), "cache");
+  assert.equal(store.has(ORIGIN + "/locales/de.json"), false);
+  await worker.fire("message", { origin: ORIGIN, data: { type: "finish-build" } });
+  assert.equal(store.has(ORIGIN + "/__forum-sw/complete"), true);
+  assert.equal(store.has(ORIGIN + "/locales/de.json"), true);
+});
+
 test("every stylesheet the site ships is served from the page's own build", () => {
   const listed = /const BUILD_FILES = new Set\(\[([^\]]*)\]\)/.exec(read("public/sw.js"))?.[1] ?? "";
   for (const name of readdirSync(new URL("../public", import.meta.url)).filter((file) => file.endsWith(".css"))) {
