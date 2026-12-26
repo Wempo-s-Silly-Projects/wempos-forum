@@ -1,0 +1,58 @@
+{
+  // Copy to .vscode/tasks.json to use. Adapted from Discourse's
+  // .vscode/tasks.json.sample (https://github.com/discourse/discourse,
+  // GPL-2.0-or-later).
+  // See https://go.microsoft.com/fwlink/?LinkId=733558
+  // for the documentation about the tasks.json format
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "deps/pnpm",
+      "type": "shell",
+      "command": "pnpm install",
+      "presentation": { "reveal": "always", "group": "deps", "close": true },
+      "problemMatcher": []
+    },
+    {
+      // Writes .dev.vars if missing (never overwrites) and migrates both local DBs
+      "label": "dev/setup",
+      "type": "shell",
+      "command": "pnpm setup:local",
+      "problemMatcher": []
+    },
+    {
+      "label": "dev/migrate",
+      "type": "shell",
+      "command": "pnpm run db:migrate:local",
+      "problemMatcher": []
+    },
+    {
+      // http://localhost:8787
+      "label": "dev/server",
+      "type": "shell",
+      "command": "pnpm dev",
+      "problemMatcher": [],
+      "isBackground": true
+    },
+    {
+      "label": "shortcuts/boot-dev",
+      "dependsOn": ["deps/pnpm", "dev/setup", "dev/server"],
+      "dependsOrder": "sequence",
+      "problemMatcher": [],
+      "group": { "kind": "build", "isDefault": true }
+    },
+    {
+      "label": "test/run-all",
+      "type": "shell",
+      "command": "pnpm test",
+      "problemMatcher": [],
+      "group": { "kind": "test", "isDefault": true }
+    },
+    {
+      "label": "lint/all",
+      "type": "shell",
+      "command": "pnpm lint",
+      "problemMatcher": ["$eslint-stylish"]
+    }
+  ]
+}

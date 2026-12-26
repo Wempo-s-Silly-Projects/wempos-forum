@@ -1,0 +1,50 @@
+{
+  // Copy to .zed/settings.json to use. Adapted from Discourse's
+  // .zed/settings.json.sample (https://github.com/discourse/discourse,
+  // GPL-2.0-or-later). The forum is plain JS and CSS: ESLint and stylelint
+  // fix on format, no Prettier, Ruby or Glimmer.
+  "tab_size": 2,
+  "hard_tabs": false,
+  "ensure_final_newline_on_save": true,
+  "remove_trailing_whitespace_on_save": true,
+  "format_on_save": "on",
+
+  "languages": {
+    "JavaScript": {
+      "tab_size": 2,
+      "formatter": [],
+      "language_servers": ["eslint", "typescript-language-server"],
+      "code_actions_on_format": {
+        "source.fixAll.eslint": true
+      }
+    },
+    "CSS": {
+      "tab_size": 2,
+      "formatter": [],
+      "language_servers": ["stylelint", "..."]
+    },
+    "Markdown": {
+      "remove_trailing_whitespace_on_save": false
+    },
+    "YAML": {
+      "tab_size": 2
+    },
+    "JSON": {
+      "tab_size": 2
+    }
+  },
+
+  "lsp": {
+    "eslint": {
+      "settings": {
+        "workingDirectory": { "mode": "auto" },
+        "validate": ["javascript"]
+      }
+    },
+    "stylelint": {
+      "settings": {
+        "validate": ["css"]
+      }
+    }
+  }
+}

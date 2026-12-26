@@ -1,0 +1,36 @@
+# Line endings (https://docs.github.com/en/get-started/git-basics/configuring-git-to-handle-line-endings).
+# Every text file is stored with LF and checked out with LF on every OS, the
+# same as .editorconfig's end_of_line. Git still guesses text vs binary.
+* text=auto eol=lf
+
+# Binary assets: never convert or diff them as text.
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.webp  binary
+*.ico   binary
+*.woff  binary
+*.woff2 binary
+*.ttf   binary
+*.otf   binary
+*.wasm  binary
+*.zip   binary
+*.gz    binary
+*.pdf   binary
+
+# How files show up on GitHub: the lockfile is collapsed in PR diffs, and
+# third-party browser libraries don't count toward the language stats.
+pnpm-lock.yaml     linguist-generated=true
+public/js/vendor/** linguist-vendored=true
+# public/js is built from src/client (scripts/build-client.ts): collapse it in
+# reviews and leave the language stats to the TypeScript source.
+public/js/*.js      linguist-generated=true
+public/js/*/**/*.js linguist-generated=true
+public/js/vendor/**          -linguist-generated
+public/js/legacy-notice.js   -linguist-generated
+public/js/polyfill-loader.js -linguist-generated
+
+# Brewfile is Homebrew's Ruby DSL, so GitHub calls it Ruby and CodeQL's default
+# setup then runs a Ruby scan that fails with "No Ruby code found".
+Brewfile linguist-detectable=false

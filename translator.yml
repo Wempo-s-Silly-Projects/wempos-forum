@@ -1,0 +1,22 @@
+# Files that hold the forum's translatable text, in the layout Discourse's
+# translator.yml uses (https://github.com/discourse/discourse,
+# GPL-2.0-or-later). Nothing reads this file yet: outside translation tooling
+# (Weblate) is planned for 2027-01-10. Until then translations are edited in
+# public/locales/*.json with `pnpm i18n:add`. tests/translator-config.test.ts
+# checks that every source_path exists.
+#
+# When a Discourse-style plugin or theme with its own strings lands, add it
+# here with its own label, the way Discourse lists plugins/<name>.
+
+files:
+  - source_path: public/locales/en.json
+    destination_path: client.json
+    label: core
+
+  - source_path: public/maintenance.html
+    destination_path: error_pages/maintenance.html
+    label: core
+
+  - source_path: public/offline.html
+    destination_path: error_pages/offline.html
+    label: core

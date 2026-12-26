@@ -1,0 +1,41 @@
+{
+  // Sublime Text project for Wempo's Forum.
+  // Adapted from Discourse's discourse.sublime-project
+  // (https://github.com/discourse/discourse, GPL-2.0-or-later).
+  "folders":
+  [
+    { "path": "api" },
+    {
+      "path": "public",
+      // Translations live under public/locales (only en.json is the source);
+      // vendor/ is a git-ignored test cache of the jsDelivr libraries.
+      "folder_exclude_patterns": ["locales", "vendor"]
+    },
+    {
+      "path": "public/locales",
+      "file_include_patterns": ["en.json"]
+    },
+    { "path": "migrations" },
+    { "path": "migrations-search" },
+    {
+      "path": "anubis",
+      "folder_exclude_patterns": ["build"]
+    },
+    { "path": "config" },
+    { "path": "scripts" },
+    { "path": "tests" },
+    { "path": "docs" },
+    { "path": "plugins" },
+    { "path": "themes" }
+  ],
+  "settings":
+  {
+    // indentation
+    "tab_size": 2,
+    "translate_tabs_to_spaces": true,
+    "trim_trailing_white_space_on_save": true,
+    "ensure_newline_at_eof_on_save": true,
+    // Linux line endings, even on Windows
+    "default_line_ending": "unix"
+  }
+}
