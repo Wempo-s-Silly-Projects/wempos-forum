@@ -130,8 +130,6 @@ const storedLabel = (label: string, targetPostId: number | null): string => {
   // Illegal-content reports (F9): receipts and outcomes, translated here.
   const dsa = dsaNotificationLabel(label);
   if (dsa !== null) return dsa;
-  // Illegal-content reports from anyone (api/illegal-reports.ts): staff only.
-  if (label === "illegal:new") return t("illegalReport.deskNotification");
   // TAKE IT DOWN (api/take-it-down.ts): the owner's 48-hour heads-up.
   if (label === "takeitdown:new") return t("takeItDown.ownerNotification");
   if (targetPostId === null && label.startsWith(WELCOME_PREFIX)) {

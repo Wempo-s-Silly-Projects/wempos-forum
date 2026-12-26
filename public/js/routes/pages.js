@@ -43,7 +43,6 @@ import { createTakeItDownForm, createTakeItDownOwnerPanel, prefilledLocation, ta
 const aboutModule = () => import("../about.js");
 const directoryModule = () => import("../user-directory.js");
 const filterModule = () => import("../list-filter.js");
-const illegalReportModule = () => import("../illegal-report.js");
 const leaderboardModule = () => import("../leaderboard-table.js");
 const mcpSetupModule = () => import("../mcp-setup.js");
 const topModule = () => import("../top-lists.js");
@@ -87,11 +86,11 @@ async function renderRulesRoute(context         , version        )              
 // Terms of service, privacy policy and copyright page: built-in markdown from api/legal.ts,
 // rendered through the same safe subset as the rules page. The body is
 // English-only for now; the draft note (translated) says so.
-                                                                                     
-const LEGAL_TITLE_KEYS                                    = Object.freeze({ terms: "pages.termsTitle", privacy: "pages.privacyTitle", copyright: "pages.copyrightTitle", "take-it-down": "takeItDown.title", "report-illegal": "shell.reportIllegal" });
+                                                                  
+const LEGAL_TITLE_KEYS                                    = Object.freeze({ terms: "pages.termsTitle", privacy: "pages.privacyTitle", copyright: "pages.copyrightTitle", "take-it-down": "takeItDown.title" });
 
-async function renderLegalRoute(id         , version        , path = "/api/legal/" + id)                {
-  const data = await api                                                   (path);
+async function renderLegalRoute(id         , version        )                {
+  const data = await api                                                   ("/api/legal/" + id);
   if (version !== state.renderVersion) return;
   const main = mainContent();
   addHeading(main, t(LEGAL_TITLE_KEYS[id] ?? LEGAL_TITLE_KEYS.terms), 2);
@@ -113,42 +112,6 @@ async function renderTakeItDownRoute(version        )                {
   const main = mainContent();
   main.append(createTakeItDownForm(document, prefilledLocation(location.search, location.origin)));
   if (state.currentUser?.role === "owner") main.append(createTakeItDownOwnerPanel(document));
-}
-
-// Illegal content (DSA Art. 16, UK Online Safety Act): the page's text
-// (api/illegal-reports.ts), the report form for anyone, and "check a report".
-async function renderIllegalReportRoute(version        )                {
-  const [{ createIllegalReportForm, createIllegalStatusForm, createIllegalResultBox }] = await Promise.all([
-    illegalReportModule(), renderLegalRoute("report-illegal", version, "/api/illegal-reports/page"),
-  ]);
-  if (version !== state.renderVersion) return;
-  mainContent().append(
-    createIllegalReportForm(document, prefilledLocation(location.search, location.origin)),
-    createIllegalStatusForm(document),
-    createIllegalResultBox(document),
-  );
-}
-
-                                                             
-
-async function submitIllegalReport(form                 , values            )                {
-  if (!values) return;
-  const { illegalReportBody, illegalReportReceipt } = await illegalReportModule();
-  const reply = await api("/api/illegal-reports", { method: "POST", body: illegalReportBody(values) });
-  const receipt = illegalReportReceipt(document, reply);
-  form.replaceWith(receipt);
-  receipt.focus();
-}
-
-async function showIllegalStatus(code        )                {
-  const { illegalStatusBody, illegalStatusView } = await illegalReportModule();
-  const reply = await api("/api/illegal-reports/status", { method: "POST", body: illegalStatusBody(code) });
-  document.querySelector(".illegal-report-result")?.replaceChildren(illegalStatusView(document, reply, code));
-}
-
-async function submitIllegalComplaint(text           )                {
-  await api("/api/illegal-reports/complaint", { method: "POST", body: { ref: text("ref"), text: text("text") } });
-  await showIllegalStatus(text("ref"));
 }
 
 // Kid accounts with a parent's ok (docs/kid-accounts.md). The token rides the
@@ -323,9 +286,6 @@ async function openDirectory(query                                              
 
 export const FORM_HANDLERS = {
   "take-it-down": (form                 , _text           , values                                 ) => submitTakeItDown(form, values),
-  "report-illegal": (form                 , _text           , values                                 ) => submitIllegalReport(form, values),
-  "report-illegal-status": (_form                 , text           ) => showIllegalStatus(text("ref")),
-  "report-illegal-complaint": (_form                 , text           ) => submitIllegalComplaint(text),
   "list-filter": (form                 , text           ) => openFilter(text("q")),
   "site-search": (form                 , text           ) => submitSiteSearch(text),
   "user-directory-search": (form                 , text           ) => openDirectory({
@@ -344,4 +304,4 @@ export const ACTIONS = {
     "load-more-tag": (button             ) => loadMoreTag(button),
 };
 
-export { renderRulesRoute, renderLegalRoute, renderTakeItDownRoute, renderIllegalReportRoute, renderKidRoute, renderAboutRoute, renderUsersRoute, renderFilterRoute, renderTopRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderLeaderboardRoute, renderTagsRoute, renderTagRoute };
+export { renderRulesRoute, renderLegalRoute, renderTakeItDownRoute, renderKidRoute, renderAboutRoute, renderUsersRoute, renderFilterRoute, renderTopRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderLeaderboardRoute, renderTagsRoute, renderTagRoute };

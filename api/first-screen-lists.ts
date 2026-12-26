@@ -60,7 +60,6 @@ const NOTIFICATIONS_PATH = "/api/me/notifications";
 const FULL_SEARCH_PATH = "/api/search/full?";
 const FULL_SEARCH_SCREEN = "/search";
 const JOIN_SCREEN = "/join";
-const REPORT_ILLEGAL_PATH = "/api/illegal-reports/page";
 const LEGAL_PATH = "/api/legal/";
 const LEGAL_PAGES = new Set(["terms", "privacy", "copyright", "take-it-down"]);
 // A signed-out visitor gets a "sign in" line on these, not an error.
@@ -75,10 +74,10 @@ export const LIST_KEY_PREFIXES = Object.freeze([
 ]);
 export const LIST_KEYS = Object.freeze([
   "app.pageFilter", "app.pageTop", "app.pageUsers", "common.search", "dm.reactionsLabel", "feed.bookmarksEmpty", "feed.loadOlderPosts", "feed.myPosts",
-  "feed.repliesTitle", "feed.savedPrivate", "feed.savedTitle", "feed.signInMine", "feed.signInSaved", "illegalReport.deskNotification",
+  "feed.repliesTitle", "feed.savedPrivate", "feed.savedTitle", "feed.signInMine", "feed.signInSaved",
   "longPost.showMore", "modules.label.search", "nav.tags", "profile.roleAdmin", "profile.roleOwner", "profile.threadUntitled", "render.copyCode",
   "render.noPosts", "search.fullClassic", "search.fullEmpty", "search.fullHint", "search.fullLabel", "search.sortLabel", "search.sortNew",
-  "search.sortRelevant", "shell.reportIllegal", "shell.search", "takeItDown.ownerNotification", "takeItDown.title",
+  "search.sortRelevant", "shell.search", "takeItDown.ownerNotification", "takeItDown.title",
 ]);
 
 export const readsNothingHere = (path: string): boolean => path === MCP_SETUP_PATH || path === FULL_SEARCH_SCREEN || path === JOIN_SCREEN;
@@ -92,7 +91,6 @@ export function listPagePath(route: AppRoute, optInModules: readonly string[]): 
   switch (route.name) {
     case "rules": return "/api/rules";
     case "terms": case "privacy": case "copyright": case "take-it-down": return LEGAL_PATH + route.name;
-    case "report-illegal": return REPORT_ILLEGAL_PATH;
     case "about": return "/api/about";
     case "tags": return "/api/tags";
     case "tag": return tagListingPath(route.slug);
@@ -247,7 +245,6 @@ function paint(main: MarkupElement, path: string, json: Json, chrome: ListChrome
   if (MEMBER_PATHS.has(path)) memberPage(main, path, json, chrome.guest, t, painters);
   else if (path === "/api/rules") rulesPage(main, json, t, locale, painters);
   else if (LEGAL_PAGES.has(legal)) legalPage(main, LEGAL_TITLES[legal] ?? "", json, t, locale, painters);
-  else if (path === REPORT_ILLEGAL_PATH) legalPage(main, "shell.reportIllegal", json, t, locale, painters);
   else if (path === "/api/about") main.append(createAboutPage(doc, json));
   else if (path === "/api/tags") {
     add(main, "h2", t("nav.tags"));

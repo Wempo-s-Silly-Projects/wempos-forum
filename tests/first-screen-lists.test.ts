@@ -85,7 +85,6 @@ const PAGES: readonly (readonly [string, string, RegExp])[] = [
   ["/privacy", "pages.privacyTitle", /post-body/],
   ["/copyright", "pages.copyrightTitle", /post-body/],
   ["/take-it-down", "takeItDown.title", /post-body/],
-  ["/report-illegal", "shell.reportIllegal", /post-body/],
   ["/about", "about.staffTitle", /href="\/users\/boss"/],
   ["/pub/house-rules", "publishedPage.discussion", /published-page-body post-body[\s\S]*VISIBLETXT/],
   ["/tags", "nav.tags", /href="\/tag\/art"/],

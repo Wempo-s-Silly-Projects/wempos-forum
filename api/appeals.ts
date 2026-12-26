@@ -29,7 +29,6 @@
 // revoking by hand, so the read-time unhide semantics for the member's posts
 // come for free. Appeal bodies run the word filter like every other stored
 // member-written text.
-import { BAN_SOURCES, reverseStatements } from "./core/statements.ts";
 import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertNotBanned, assertSameOrigin, requireStaff } from "./core/auth.ts";
 import { overturnCase } from "./cases.ts";
@@ -88,8 +87,6 @@ async function decideAppeal(
     db.prepare(
       `UPDATE bans SET revoked_at = ?, revoked_by = ? WHERE id = ? AND revoked_at IS NULL AND ${waiting.sql}`,
     ).bind(now, moderatorId, Number(appeal.ban_id), ...waiting.binds),
-    // Only runs when the ban right above was lifted.
-    reverseStatements(db, BAN_SOURCES, "account", Number(appeal.user_id), "appeal", now),
     db.prepare(`DELETE FROM banned_ips WHERE ban_id = ? AND ${waiting.sql}`).bind(Number(appeal.ban_id), ...waiting.binds),
     notifyStatementIf(db, Number(appeal.user_id), "Your ban appeal was approved. You can sign in again.", waiting),
     settle("approved"),
