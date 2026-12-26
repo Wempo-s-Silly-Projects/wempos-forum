@@ -60,6 +60,17 @@ Making intervals longer would trade freshness for requests. That's your call, so
 
 Rough daily total, if each of 500 members has a visible tab open for about 30 minutes a day: polling went from about 63,000 requests (chat on) or 33,000 (chat off) to about 48,000 or 18,000. With all three longer intervals it would be about 23,500 or 8,500. Those are just the repeating polls, before any page views or crawler traffic.
 
+## One request per page view
+
+The page's document already carries the answers every page asks for on start-up, as JSON in `<script type="application/json" id="boot-data">` (`api/boot-island.ts`): setup status, build stamp, session, community emoji, moderation notices, who's online for guests, and on a thread page the thread itself. Each answer goes through the same checks a separate request would, and is handed out once (`src/client/early-fetch.ts`).
+
+| Page | Guest | Member |
+|---|---|---|
+| Home or a board | 7 → **2** | 8 → **3** |
+| A thread | 8 → **1** | 10 → **2** |
+
+Counted in Chromium on a local forum. A feed stays its own request, because the document and a feed together would come close to the free plan's 50 database queries per request. A member's extra request is the presence heartbeat, which `who-online.ts` sends. Robots never run the page's scripts, so they get no answers in the page; a headless browser counts as one unless you give it a normal user agent.
+
 ## Database writes: reading is free
 
 The free plan allows 100,000 rows written a day, so a guest who only reads writes none (`tests/guest-zero-writes.test.ts`).
@@ -67,3 +78,12 @@ The free plan allows 100,000 rows written a day, so a guest who only reads write
 - **Guest sessions aren't stored.** With `PASSWORD_PEPPER` set, a guest cookie carries its own issue time, and its CSRF token is an HMAC of the cookie (`api/core/auth.ts`). Signing in stores a used-up marker, so a guest cookie can start one member session only. Without the pepper, guests get a stored session as before.
 - **Counts go out in batches.** Views, page views, referrers and web vitals are held in memory and written about once a minute (`api/core/write-behind.ts`). A view count can be up to a minute behind on other servers, and counts still in memory are lost when Cloudflare shuts that copy of the Worker down.
 - **The minute cron writes only when something changed.** A healthy check on a calm forum stores nothing, and due timers and reminders are found through an index.
+
+## The budget test: every route has a ceiling
+
+`tests/route-budget.test.ts` seeds a made-up forum, asks the real worker for every GET route as five kinds of viewer, and compares D1's own numbers with `tests/route-budgets.json`. It fails when a route takes more statements or rows than its budget, passes 50 queries in one request (a `batch()` counts as one), starts more requests per page view, or has no budget at all.
+
+- Made a route cheaper, or more expensive on purpose? `node scripts/cost/route-budget.ts --scale ci --write`, then the same with `--scale prod`, and look at the diff.
+- `--scale prod` seeds 100,000 posts, to show which routes grow with the forum. The budgets are for a cold cache, so the shared copies described next don't show up in them.
+
+The routes that read every post (leaderboard, member list, the about page's counts) share one five-minute copy between everyone who would get the guests' answer. Members with a block pair or a hidden profile, and staff on the member list, get their own.
