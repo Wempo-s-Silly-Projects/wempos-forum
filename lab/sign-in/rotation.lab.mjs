@@ -85,9 +85,8 @@ describe("sign-in lab: key rotation drill", { skip: SKIP_ALL }, () => {
   });
   after(async () => { await lab?.dispose(); });
 
-  test("relay and redeem keys rotate in the documented order with zero failed sign-ins", async (t) => {
-    const reason = lab.needs("relay", "redeem");
-    if (reason) return t.skip(reason);
+  test("relay and redeem keys rotate in the documented order with zero failed sign-ins", async () => {
+    lab.needs("relay", "redeem");
     assert.equal(await signInOnce(), null, "sign-in does not work before the drill");
 
     const loop = signInLoop();
@@ -127,9 +126,8 @@ describe("sign-in lab: key rotation drill", { skip: SKIP_ALL }, () => {
     assert.equal((await lab.callDoor("redeem", "blog", "/status", who, labKey("redeem", "blog", 2))).status, 200);
   });
 
-  test("the drill notices a rotation done in the wrong order", async (t) => {
-    const reason = lab.needs("relay", "redeem");
-    if (reason) return t.skip(reason);
+  test("the drill notices a rotation done in the wrong order", async () => {
+    lab.needs("relay", "redeem");
     // Callee drops the caller's current key before the caller switched.
     await lab.setEnv({ accounts: { REDEEM_KEYS_BLOG: labKey("redeem", "blog", 3) } });
     try {

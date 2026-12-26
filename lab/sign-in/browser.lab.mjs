@@ -94,9 +94,8 @@ describe("sign-in lab: browser smoke (Chromium)", { skip: SKIP }, () => {
     await lab?.dispose();
   });
 
-  test("staff go from the blog to the accounts login page and back into the blog admin", async (t) => {
-    const reason = lab.needs("relay", "redeem");
-    if (reason) return t.skip(reason);
+  test("staff go from the blog to the accounts login page and back into the blog admin", async () => {
+    lab.needs("relay", "redeem");
     const staff = await lab.seedUser({ username: "browser_admin", role: "admin" });
     const context = await browser.newContext({ ignoreHTTPSErrors: true });
     const page = await context.newPage();

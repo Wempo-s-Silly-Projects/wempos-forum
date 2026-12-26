@@ -323,10 +323,10 @@ export async function bootLab(options = {}) {
     exports: Object.fromEntries(Object.entries(bundles).map(([n, b]) => [n, b.exports])),
 
     hasDoor(door) { return !this.missing.some((m) => m.door === door); },
-    // Why a test must skip, or false when every named door is there.
+    // Fails the test when a named door is missing: a skip would read as a pass.
     needs(...doors) {
       const gone = this.missing.filter((m) => doors.includes(m.door));
-      return gone.length ? `not built yet: ${gone.map((m) => `${m.worker} ${m.entrypoint}`).join(", ")}` : false;
+      if (gone.length) throw new Error(`missing entrypoints: ${gone.map((m) => `${m.worker} ${m.entrypoint}`).join(", ")}`);
     },
 
     fetch(host, path, init = {}) {
@@ -343,7 +343,7 @@ export async function bootLab(options = {}) {
     // A fetcher on a named entrypoint with any props.caller, as if another
     // Worker were bound to it. Used to call doors directly (and to forge callers).
     async door(door, caller) {
-      if (!this.hasDoor(door)) throw new Error(this.needs(door));
+      this.needs(door);
       const bindings = await mf.getBindings("probe");
       return bindings[`${door}__${caller}`];
     },

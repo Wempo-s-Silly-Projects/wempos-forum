@@ -100,9 +100,8 @@ describe("sign-in lab: flows", { skip: SKIP_ALL }, () => {
     assert.equal(wrong.status, 401);
   });
 
-  test("staff sign in on accounts, get a blog ticket, and the blog admin page opens", async (t) => {
-    const reason = lab.needs("relay", "redeem");
-    if (reason) return t.skip(reason);
+  test("staff sign in on accounts, get a blog ticket, and the blog admin page opens", async () => {
+    lab.needs("relay", "redeem");
     const run = await staffEverywhere();
     assert.equal(run.blogRes.status, 303, run.blogRes.text.slice(0, 200));
     assert.equal(run.blogRes.headers.get("location"), "/admin");
@@ -110,17 +109,15 @@ describe("sign-in lab: flows", { skip: SKIP_ALL }, () => {
     assert.ok(await accountsSignedIn(run.accounts));
   });
 
-  test("staff sign in on accounts, get a chat ticket, and chat treats them as staff", async (t) => {
-    const reason = lab.needs("relay", "redeem");
-    if (reason) return t.skip(reason);
+  test("staff sign in on accounts, get a chat ticket, and chat treats them as staff", async () => {
+    lab.needs("relay", "redeem");
     const run = await staffEverywhere();
     assert.equal(run.chatRes.status, 200, run.chatRes.text.slice(0, 200));
     assert.ok(await chatStaff(run.chat));
   });
 
-  test("a wrong password on accounts is refused and no ticket can be had", async (t) => {
-    const reason = lab.needs("relay");
-    if (reason) return t.skip(reason);
+  test("a wrong password on accounts is refused and no ticket can be had", async () => {
+    lab.needs("relay");
     const staff = await lab.seedUser({ username: uniq("adm"), role: "admin" });
     const login = await lab.accountsLogin(staff.username, "definitely-wrong-password");
     assert.equal(login.res.status, 401);
@@ -128,9 +125,8 @@ describe("sign-in lab: flows", { skip: SKIP_ALL }, () => {
     assert.equal(ticket.code, null);
   });
 
-  test("staff with 2FA sign in on accounts; the code is checked over the relay", async (t) => {
-    const reason = lab.needs("relay", "redeem");
-    if (reason) return t.skip(reason);
+  test("staff with 2FA sign in on accounts; the code is checked over the relay", async () => {
+    lab.needs("relay", "redeem");
     const staff = await lab.seedUser({ username: uniq("adm"), role: "admin" });
     const totp = await lab.enrolTotp(staff.client, staff.password);
     const ask = await lab.accountsLogin(staff.username, staff.password);
@@ -144,9 +140,8 @@ describe("sign-in lab: flows", { skip: SKIP_ALL }, () => {
     assert.ok(await accountsSignedIn(good.client));
   });
 
-  test("a ticket redeems once, and only for the site it was made for", async (t) => {
-    const reason = lab.needs("relay", "redeem");
-    if (reason) return t.skip(reason);
+  test("a ticket redeems once, and only for the site it was made for", async () => {
+    lab.needs("relay", "redeem");
     const staff = await lab.seedUser({ username: uniq("adm"), role: "admin" });
     const { client } = await lab.accountsLogin(staff.username, staff.password);
     const forBlog = await lab.accountsTicket(client, "blog");
@@ -158,9 +153,8 @@ describe("sign-in lab: flows", { skip: SKIP_ALL }, () => {
     assert.notEqual(replay.res.status, 303, "a spent ticket signed in again");
   });
 
-  test("sign out everywhere on accounts ends the accounts, blog and chat sessions", async (t) => {
-    const reason = lab.needs("relay", "redeem");
-    if (reason) return t.skip(reason);
+  test("sign out everywhere on accounts ends the accounts, blog and chat sessions", async () => {
+    lab.needs("relay", "redeem");
     const run = await staffEverywhere();
     assert.ok(await blogAdminOpen(run.blog));
     assert.ok(await chatStaff(run.chat));
@@ -174,9 +168,8 @@ describe("sign-in lab: flows", { skip: SKIP_ALL }, () => {
     await assertBystanderStillIn(bystander);
   });
 
-  test("a password change on the forum ends the accounts, blog and chat sessions", async (t) => {
-    const reason = lab.needs("relay", "redeem");
-    if (reason) return t.skip(reason);
+  test("a password change on the forum ends the accounts, blog and chat sessions", async () => {
+    lab.needs("relay", "redeem");
     const run = await staffEverywhere({ totp: true });
     assert.ok(await accountsSignedIn(run.accounts));
     assert.ok(await blogAdminOpen(run.blog));
@@ -200,9 +193,8 @@ describe("sign-in lab: flows", { skip: SKIP_ALL }, () => {
     assert.equal(oldLogin.res.status, 401, "the old password still works on accounts");
   });
 
-  test("a demotion on the forum reaches the blog and chat", async (t) => {
-    const reason = lab.needs("relay", "redeem");
-    if (reason) return t.skip(reason);
+  test("a demotion on the forum reaches the blog and chat", async () => {
+    lab.needs("relay", "redeem");
     const run = await staffEverywhere();
     assert.ok(await blogAdminOpen(run.blog));
     assert.ok(await chatStaff(run.chat));
@@ -231,9 +223,8 @@ describe("sign-in lab: flows", { skip: SKIP_ALL }, () => {
     }
   });
 
-  test("each door takes only its own caller, key and paths", async (t) => {
-    const reason = lab.needs("relay", "redeem", "chatlink", "chatmod");
-    if (reason) return t.skip(reason);
+  test("each door takes only its own caller, key and paths", async () => {
+    lab.needs("relay", "redeem", "chatlink", "chatmod");
     const staff = await lab.seedUser({ username: uniq("adm"), role: "admin" });
     const verify = { username: staff.username, password: staff.password };
     // The right caller with its own key works.
