@@ -34,6 +34,7 @@
 // manual lock wins). The timer row is removed only if it is unchanged, so a
 // double run or a timer replaced mid-run is harmless.
 // Off by default (the "topic-timers" module).
+import { LOCK_SOURCES, postStatements, reverseStatements } from "./core/statements.ts";
 import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, readSession, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -191,19 +192,25 @@ async function setterStillAllowed(env: Env, userId: number): Promise<boolean> {
 
 async function fireTimer(env: Env, postId: number, kind: TimerKind, timer: StoredTimer, now: number): Promise<boolean> {
   if (!(await setterStillAllowed(env, timer.setBy))) return false;
+  const db = forumDb(env);
   if (kind === "close") {
-    const result = await forumDb(env).prepare(
-      "INSERT INTO thread_locks (post_id, locked_by, reason, locked_at) SELECT ?, ?, ?, ? " +
-      `WHERE ${ROOT_EXISTS} ON CONFLICT(post_id) DO NOTHING`,
-    ).bind(postId, timer.setBy, SCHEDULED_CLOSE_REASON, now, postId).run();
+    const [result] = await db.batch([
+      db.prepare(
+        "INSERT INTO thread_locks (post_id, locked_by, reason, locked_at) SELECT ?, ?, ?, ? " +
+        `WHERE ${ROOT_EXISTS} ON CONFLICT(post_id) DO NOTHING`,
+      ).bind(postId, timer.setBy, SCHEDULED_CLOSE_REASON, now, postId),
+      ...postStatements(db, "scheduled_lock", [postId], { decidedBy: Number(timer.setBy), now }, "chained"),
+    ]);
     return wroteRow(result);
   }
   // A lock a close timer made can always be lifted by an open timer (so
   // "close in 1 hour, reopen tomorrow" works); a manual lock placed after
   // this timer was set wins.
-  const result = await forumDb(env).prepare(
-    "DELETE FROM thread_locks WHERE post_id = ? AND (locked_at <= ? OR reason = ?)",
-  ).bind(postId, timer.setAt, SCHEDULED_CLOSE_REASON).run();
+  const [result] = await db.batch([
+    db.prepare("DELETE FROM thread_locks WHERE post_id = ? AND (locked_at <= ? OR reason = ?)")
+      .bind(postId, timer.setAt, SCHEDULED_CLOSE_REASON),
+    reverseStatements(db, LOCK_SOURCES, "post", postId, "lifted", now),
+  ]);
   return wroteRow(result);
 }
 

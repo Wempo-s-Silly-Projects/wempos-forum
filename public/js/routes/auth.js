@@ -47,7 +47,8 @@ import { createKidRequestPanel, isKidConsentError } from "../kid-pages.js";
 
                         
                           
-                        
+                                    
+                       
  
 
 // The home route's guest rung: a short door panel that sends people to the
@@ -368,7 +369,8 @@ async function submitSignUp(form                 , text           )             
   finishSignIn(result);
 }
 
-function setupForm()              {
+// A copy on its own server gets its key from forumctl, not from Cloudflare.
+function setupForm(selfHosted = false)              {
   const panel = createPanel(t("auth.setupTitle"), t("auth.setupIntro"));
   panel.append(createForm(document, "setup", [
     createInput(document, {
@@ -389,7 +391,7 @@ function setupForm()              {
     createInput(document, {
       id: "setup-key", name: "setupKey", label: t("auth.setupSecret"), type: "password",
       autoComplete: "off", required: true, minLength: 32, maxLength: 4096,
-      description: t("auth.setupSecretHelp"),
+      description: t(selfHosted ? "auth.setupSecretHelpServer" : "auth.setupSecretHelp"),
     }),
   ], t("auth.createOwner")));
   // Batch F: client-only strength meter on the new password; it never
@@ -403,18 +405,28 @@ function setupForm()              {
 // the SETUP_SECRET does (missing, short or easy to guess).
                                                     
 
-function renderSetupLocked(lock                       )       {
+function lockedReason({ setupLock, selfHosted }              )         {
+  if (selfHosted) return t("auth.lockedBodyServer");
+  return setupLock === "code" ? t("auth.lockedCode") : t("auth.lockedBody");
+}
+
+function renderSetupLocked(setup              )       {
   const panel = createPanel(
     t("auth.lockedTitle"),
-    lock === "code" ? t("auth.lockedCode") : t("auth.lockedBody"),
+    lockedReason(setup),
   );
   mainContent().append(panel);
 }
 
-function renderHomeAccess(session                    , setupRequired         , lock                       )       {
-  if (setupRequired) {
-    if (lock === "open") mainContent().append(setupForm());
-    else renderSetupLocked(lock);
+// The first-run form, or what is missing before it can open.
+function renderFirstRun(setup              )       {
+  if (setup.setupLock === "open") mainContent().append(setupForm(setup.selfHosted));
+  else renderSetupLocked(setup);
+}
+
+function renderHomeAccess(session                    , setup              )       {
+  if (setup.setupRequired) {
+    renderFirstRun(setup);
     return;
   }
   if (!session.user) doorPanel();
@@ -422,8 +434,7 @@ function renderHomeAccess(session                    , setupRequired         , l
 
 function renderSetupRoute(context              )       {
   if (context.setupRequired) {
-    if (context.setupLock === "open") mainContent().append(setupForm());
-    else renderSetupLocked(context.setupLock);
+    renderFirstRun(context);
     return;
   }
   addText(document, mainContent(), "p", t("auth.setupDone"), "empty-state");

@@ -71,6 +71,7 @@ import { handleTraditionRoutes } from "./api/traditions.ts";
 import { handleExportRoutes } from "./api/export.ts";
 import { handleAutoModRoutes, runWemposClaudeNightlyAutoMod } from "./api/automod.ts";
 import { handleCaseRoutes } from "./api/cases.ts";
+import { handleStatementRoutes, pruneStatements } from "./api/statements.ts";
 import { handleDmReportRoutes } from "./api/dm-reports.ts";
 import { handleBrandingRoutes, readStoredBranding } from "./api/branding.ts";
 import { handleSaturdayFoolsRoutes, saturdayFoolsMeta } from "./api/saturday-fools.ts";
@@ -133,6 +134,7 @@ import { handleSiteTextRoutes } from "./api/site-texts.ts";
 import { handleUserFieldRoutes } from "./api/user-fields.ts";
 import { handleSidebarLinkRoutes } from "./api/sidebar-links.ts";
 import { handleCommunityEmojiRoutes } from "./api/community-emoji.ts";
+import { clearOldIllegalNotices, handleIllegalReportRoutes } from "./api/illegal-reports.ts";
 import { clearOldTakeItDownContacts, handleTakeItDownRoutes } from "./api/take-it-down.ts";
 import { handleImportRoutes } from "./api/import/routes.ts";
 import { runImportTick } from "./api/import/jobs.ts";
@@ -150,6 +152,7 @@ import { handlePostTranslationRoutes } from "./api/post-translations.ts";
 import { rememberExecutionContext } from "./api/search-index.ts";
 import { gateModulePath, offClientModuleIds, optInClientModuleIds } from "./api/core/modules.ts";
 import { publicSettings } from "./api/core/site-settings.ts";
+import { ukBlockResponse } from "./api/core/uk-block.ts";
 import {
   GUEST_ROUTES, loginGate, loginRequiredAgentResponse, privateWhenLoginRequired, requireLoginForApi, settingsForVisitor,
 } from "./api/core/login-required.ts";
@@ -188,7 +191,7 @@ function notFound(request: Request, env: Env, url: URL, path: string): never {
   throw new HttpError(404, "not found");
 }
 
-const API_HANDLERS = [handleAuthRoutes, handlePostRoutes, handleProfileRoutes, handleModerationRoutes, handleNotificationsRoutes, handleSubscriptionsRoutes, handleThreadMuteRoutes, handlePollRoutes, handleBookmarkRoutes, handleAttachmentRoutes, handleGifRoutes, handleLeaderboardRoutes, handleRulesRoutes, handleLegalRoutes, handleAppealRoutes, handleWallRoutes, handleModLogRoutes, handleBlockRoutes, handleTotpRoutes, handleAccountSecurityRoutes, handleRecoveryEmailRoutes, handleKidAccountRoutes, handleMemberFactsRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleFilterAdminRoutes, handleRelayRoutes, handleChatLinkRoutes, handleWempoChatModRoutes, handleChatRoutes, handleDmGroupRoutes, handleConversationSearchRoutes, handleDmImageRoutes, handleTraditionRoutes, handleExportRoutes, handleAutoModRoutes, handleCaseRoutes, handleDmReportRoutes, handleBrandingRoutes, handleSaturdayFoolsRoutes, handleAnalyticsRoutes, handleVitalsRoutes, handleClientErrorRoutes, handleMaintenanceRoutes, handleInviteRoutes, handleBookmarkFolderRoutes, handleFollowRoutes, handleAdminToolRoutes, handleDmReactionRoutes, handleTagRoutes, handleThreadLockRoutes, handlePasskeyRoutes, handleLinkPreviewRoutes, handleModuleRoutes, handleSiteSettingsRoutes, handleFullSearchRoutes, handlePostTranslationRoutes, handleBannerRoutes, handleWelcomeRoutes, handleUnlistRoutes, handlePinOptionsRoutes, handleFeaturedLinkRoutes, handleSuggestedTopicsRoutes, handleInviteCodeRoutes, handleExperimentRoutes, handleAboutRoutes, handlePermalinkRoutes, handleComposerMessageRoutes, handleScreenedUrlRoutes, handlePostNoticeRoutes, handleDsaReportRoutes, handleCannedReplyRoutes, handleBoardTemplateRoutes, handlePostTimerRoutes, handlePostReactionRoutes, handleUserCardRoutes, handleSolvedRoutes, handleUserSummaryRoutes, handleRewindRoutes, handleListFilterRoutes, handleTopListsRoutes, handleSharedDraftRoutes, handleApiKeyRoutes, handleTutorialRoutes, handleSilenceRoutes, handleBulkRoutes, handleMoveRoutes, handleMoveBoardRoutes, handleWhisperRoutes, handleUserDirectoryRoutes, handleWikiPostRoutes, handleBookmarkReminderRoutes, handlePostVoteRoutes, handlePublishedPageRoutes, handleMemberApprovalRoutes, handlePostApprovalRoutes, handleServerDraftRoutes, handlePostAssignRoutes, handleSiteTextRoutes, handleWatchedWordRoutes, handleUserFieldRoutes, handlePolicyRoutes, handleBoardWatchRoutes, handleSidebarLinkRoutes, handleCommunityEmojiRoutes, handleTakeItDownRoutes, handleImportRoutes];
+const API_HANDLERS = [handleAuthRoutes, handlePostRoutes, handleProfileRoutes, handleModerationRoutes, handleNotificationsRoutes, handleSubscriptionsRoutes, handleThreadMuteRoutes, handlePollRoutes, handleBookmarkRoutes, handleAttachmentRoutes, handleGifRoutes, handleLeaderboardRoutes, handleRulesRoutes, handleLegalRoutes, handleAppealRoutes, handleWallRoutes, handleModLogRoutes, handleBlockRoutes, handleTotpRoutes, handleAccountSecurityRoutes, handleRecoveryEmailRoutes, handleKidAccountRoutes, handleMemberFactsRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleFilterAdminRoutes, handleRelayRoutes, handleChatLinkRoutes, handleWempoChatModRoutes, handleChatRoutes, handleDmGroupRoutes, handleConversationSearchRoutes, handleDmImageRoutes, handleTraditionRoutes, handleExportRoutes, handleAutoModRoutes, handleCaseRoutes, handleDmReportRoutes, handleBrandingRoutes, handleSaturdayFoolsRoutes, handleAnalyticsRoutes, handleVitalsRoutes, handleClientErrorRoutes, handleMaintenanceRoutes, handleInviteRoutes, handleBookmarkFolderRoutes, handleFollowRoutes, handleAdminToolRoutes, handleDmReactionRoutes, handleTagRoutes, handleThreadLockRoutes, handlePasskeyRoutes, handleLinkPreviewRoutes, handleModuleRoutes, handleSiteSettingsRoutes, handleFullSearchRoutes, handlePostTranslationRoutes, handleBannerRoutes, handleWelcomeRoutes, handleUnlistRoutes, handlePinOptionsRoutes, handleFeaturedLinkRoutes, handleSuggestedTopicsRoutes, handleInviteCodeRoutes, handleExperimentRoutes, handleAboutRoutes, handlePermalinkRoutes, handleComposerMessageRoutes, handleScreenedUrlRoutes, handlePostNoticeRoutes, handleDsaReportRoutes, handleCannedReplyRoutes, handleBoardTemplateRoutes, handlePostTimerRoutes, handlePostReactionRoutes, handleUserCardRoutes, handleSolvedRoutes, handleUserSummaryRoutes, handleRewindRoutes, handleListFilterRoutes, handleTopListsRoutes, handleSharedDraftRoutes, handleApiKeyRoutes, handleTutorialRoutes, handleSilenceRoutes, handleBulkRoutes, handleMoveRoutes, handleMoveBoardRoutes, handleWhisperRoutes, handleUserDirectoryRoutes, handleWikiPostRoutes, handleBookmarkReminderRoutes, handlePostVoteRoutes, handlePublishedPageRoutes, handleMemberApprovalRoutes, handlePostApprovalRoutes, handleServerDraftRoutes, handlePostAssignRoutes, handleSiteTextRoutes, handleWatchedWordRoutes, handleUserFieldRoutes, handlePolicyRoutes, handleBoardWatchRoutes, handleSidebarLinkRoutes, handleCommunityEmojiRoutes, handleTakeItDownRoutes, handleIllegalReportRoutes, handleStatementRoutes, handleImportRoutes];
 const answerApiRoute = dispatch(API_HANDLERS, notFound);
 
 interface ShellBranding { readonly name: string; readonly tagline: string; readonly footer: string }
@@ -521,6 +524,18 @@ export default {
       } catch (error) {
         console.error("take it down contact cleanup failed:", error instanceof Error ? error.name : "unknown");
       }
+      // Illegal-content reports (0250): name, email and free text go a year after the decision.
+      try {
+        await clearOldIllegalNotices(env);
+      } catch (error) {
+        console.error("illegal report cleanup failed:", error instanceof Error ? error.name : "unknown");
+      }
+      // Statements of reasons: 6 months after the restriction ends, 3 years at most.
+      try {
+        await pruneStatements(env);
+      } catch (error) {
+        console.error("statement cleanup failed:", error instanceof Error ? error.name : "unknown");
+      }
       // 2FA secrets at rest: seal any legacy plain seed nobody used since.
       try {
         const totp = await sealLegacyTotpSecrets(env);
@@ -540,9 +555,11 @@ export default {
       console.error("automatic maintenance monitor could not update state:", error instanceof Error ? error.name : "unknown");
     }
     // Turso usage guard: a Platform API read every 15 minutes, no DB reads.
-    if (_controller?.cron === "* * * * *" && new Date().getUTCMinutes() % GUARD_EVERY_MINUTES === 0) {
+    // Goes by when the tick was due: one that starts late must not skip it.
+    if (_controller?.cron === "* * * * *" && new Date(_controller.scheduledTime).getUTCMinutes() % GUARD_EVERY_MINUTES === 0) {
       try {
-        await runTursoUsageGuard(env);
+        // withRequestDb() blanked the URL in env; the guard needs it to know Turso is on.
+        await runTursoUsageGuard({ ...env, TURSO_DATABASE_URL: sharedEnv.TURSO_DATABASE_URL });
       } catch (error) {
         console.error("turso usage guard failed:", error instanceof Error ? error.name : "unknown");
       }
@@ -612,6 +629,11 @@ async function answerRequest(request: Request, env: Env, ctx: ExecutionContext):
   if (scene) return maintenanceResponse(request, env, scene);
   const otherHost = adminHostRouting(request, env, url);
   if (otherHost) return otherHost;
+  // The UK block (api/core/uk-block.ts, owner switch, off by default). It has
+  // to stay above everything that can answer with forum content, caches
+  // included: tests/uk-block.test.ts pins what may come before it.
+  const ukBlocked = await ukBlockResponse(request, env, url, wantsMarkdown(request));
+  if (ukBlocked) return ukBlocked;
   if (url.pathname.startsWith("/api/")) {
     try {
       const maintenance = await maintenanceApiResponse(request, env, url.pathname);

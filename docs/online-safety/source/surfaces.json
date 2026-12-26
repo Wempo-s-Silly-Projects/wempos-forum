@@ -1,0 +1,1144 @@
+{
+  "api/a2a.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Public posts and members, read only, for agents."
+  },
+  "api/about.ts": {
+    "surfaces": [
+      "profiles"
+    ],
+    "content": "The forum's blurb, staff names and public counts."
+  },
+  "api/account-security.ts": {
+    "surfaces": [
+      "signup"
+    ],
+    "content": "A member's own sessions and two-factor state, as counts."
+  },
+  "api/accounts-v2.ts": {
+    "surfaces": [
+      "signup"
+    ],
+    "content": "Password upgrades for older accounts. No posts."
+  },
+  "api/accounts.ts": {
+    "surfaces": [
+      "signup"
+    ],
+    "content": "Sign-in through Wempo Accounts. No posts."
+  },
+  "api/admin-host.ts": {
+    "surfaces": [
+      "staff"
+    ],
+    "content": "The admin panel's sign-in ticket. No posts."
+  },
+  "api/admin-tools.ts": {
+    "surfaces": [
+      "staff",
+      "posts"
+    ],
+    "content": "Staff notes about members, and slow mode on a post."
+  },
+  "api/ai/clef-sorter.ts": {
+    "surfaces": [
+      "posts",
+      "chat"
+    ],
+    "content": "Reads public posts and chatroom messages, stores a score."
+  },
+  "api/ai/engine.ts": {
+    "surfaces": [],
+    "content": "The shared AI call. Carries the text its callers pass, stores none."
+  },
+  "api/ai/gateway.ts": {
+    "surfaces": [],
+    "content": "Options for AI calls. Stores no text."
+  },
+  "api/ai/mention-replies.ts": {
+    "surfaces": [
+      "chat",
+      "dms"
+    ],
+    "content": "Replies the assistants write in the chatroom and in chats they were asked into."
+  },
+  "api/ai/quota.ts": {
+    "surfaces": [],
+    "content": "AI usage counts. No text."
+  },
+  "api/analytics.ts": {
+    "surfaces": [
+      "staff"
+    ],
+    "content": "Page view and referrer counts, no member data."
+  },
+  "api/api-keys.ts": {
+    "surfaces": [
+      "signup"
+    ],
+    "content": "A member's read-only API keys."
+  },
+  "api/appeals.ts": {
+    "surfaces": [
+      "signup",
+      "staff"
+    ],
+    "content": "The text of a ban or case appeal."
+  },
+  "api/attachments.ts": {
+    "surfaces": [
+      "images",
+      "posts"
+    ],
+    "content": "Images attached to posts and replies, and staff review of them."
+  },
+  "api/automod.ts": {
+    "surfaces": [
+      "posts",
+      "profiles",
+      "chat",
+      "dms",
+      "staff"
+    ],
+    "content": "Posts, profile text, chatroom messages and reported chats, for the AutoMod runner."
+  },
+  "api/avatars.ts": {
+    "surfaces": [
+      "images",
+      "profiles"
+    ],
+    "content": "Profile pictures and staff review of them."
+  },
+  "api/banner.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "One staff-chosen post shown as a banner."
+  },
+  "api/bans.ts": {
+    "surfaces": [
+      "staff",
+      "signup"
+    ],
+    "content": "Bans, their reasons and network hashes."
+  },
+  "api/blocks.ts": {
+    "surfaces": [
+      "profiles"
+    ],
+    "content": "Who blocked whom, shown to the member who did it."
+  },
+  "api/board-templates.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Starting text staff give a board."
+  },
+  "api/board-watch.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Which boards a member watches or mutes."
+  },
+  "api/boards.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "The list of boards."
+  },
+  "api/bookmark-folders.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "A member's private folders for saved posts."
+  },
+  "api/bookmark-reminders.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "A member's private reminders about saved posts."
+  },
+  "api/bookmarks.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "A member's private saved posts."
+  },
+  "api/boot-island.ts": {
+    "surfaces": [
+      "posts",
+      "profiles"
+    ],
+    "content": "Puts a page's first reads in the page itself, through the same checks as the routes they come from. Stores nothing."
+  },
+  "api/branding.ts": {
+    "surfaces": [
+      "staff"
+    ],
+    "content": "The forum's name, tagline and footer."
+  },
+  "api/bulk-actions.ts": {
+    "surfaces": [
+      "posts",
+      "staff"
+    ],
+    "content": "Staff actions on many posts at once."
+  },
+  "api/canned-replies.ts": {
+    "surfaces": [
+      "staff"
+    ],
+    "content": "Saved replies staff share."
+  },
+  "api/cases.ts": {
+    "surfaces": [
+      "staff",
+      "posts",
+      "profiles"
+    ],
+    "content": "Moderation cases, with a copy of the text acted on."
+  },
+  "api/chat-link.ts": {
+    "surfaces": [
+      "chat",
+      "signup"
+    ],
+    "content": "Links a forum account to a Wempo Chat account."
+  },
+  "api/chat.ts": {
+    "surfaces": [
+      "chat",
+      "dms"
+    ],
+    "content": "Chatroom messages, one-to-one messages and the online list."
+  },
+  "api/client-errors.ts": {
+    "surfaces": [],
+    "content": "Browser error counts. No member text."
+  },
+  "api/community-emoji.ts": {
+    "surfaces": [
+      "images"
+    ],
+    "content": "Custom emoji members upload, their names, and staff review."
+  },
+  "api/composer-messages.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Fixed hints shown while writing. No member text."
+  },
+  "api/conversation-search.ts": {
+    "surfaces": [
+      "dms"
+    ],
+    "content": "Search inside a conversation the member is in."
+  },
+  "api/discovery.ts": {
+    "surfaces": [
+      "posts",
+      "profiles"
+    ],
+    "content": "Public posts and members in formats for crawlers and agents."
+  },
+  "api/dm-groups.ts": {
+    "surfaces": [
+      "dms"
+    ],
+    "content": "Group conversations, their names, members and messages."
+  },
+  "api/dm-images.ts": {
+    "surfaces": [
+      "dms",
+      "images"
+    ],
+    "content": "Images sent in conversations."
+  },
+  "api/dm-reactions.ts": {
+    "surfaces": [
+      "dms"
+    ],
+    "content": "Reactions on messages."
+  },
+  "api/dm-reports.ts": {
+    "surfaces": [
+      "dms",
+      "staff"
+    ],
+    "content": "Reports of a conversation, and the messages staff see with one."
+  },
+  "api/dsa-reports.ts": {
+    "surfaces": [
+      "posts",
+      "staff"
+    ],
+    "content": "Illegal-content reports: the reason and the law named."
+  },
+  "api/experiments.ts": {
+    "surfaces": [
+      "staff"
+    ],
+    "content": "Which test group a member is in, and counts."
+  },
+  "api/export.ts": {
+    "surfaces": [
+      "signup"
+    ],
+    "content": "A member's own data as a download."
+  },
+  "api/featured-link.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "A link on a post."
+  },
+  "api/feeds.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Public posts as RSS and plain text."
+  },
+  "api/filter.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "The word filter. Changes text, stores none."
+  },
+  "api/filterstore.ts": {
+    "surfaces": [
+      "staff"
+    ],
+    "content": "The word filter's list."
+  },
+  "api/flag-auto-hide.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Hides a post after several reports."
+  },
+  "api/follows.ts": {
+    "surfaces": [
+      "profiles"
+    ],
+    "content": "Who a member follows, shown only to that member."
+  },
+  "api/full-search.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Full-text search of public posts."
+  },
+  "api/gifs.ts": {
+    "surfaces": [
+      "images"
+    ],
+    "content": "Shared images members upload, and staff review of them."
+  },
+  "api/illegal-report-mail.ts": {
+    "surfaces": [
+      "staff"
+    ],
+    "content": "The receipt and decision mails for those reports. No member content."
+  },
+  "api/illegal-reports.ts": {
+    "surfaces": [
+      "posts",
+      "staff"
+    ],
+    "content": "Reports of illegal content from anyone, and the staff queue for them."
+  },
+  "api/import/batch.ts": {
+    "surfaces": [],
+    "content": "Groups an import's writes. No text of its own."
+  },
+  "api/import/budget.ts": {
+    "surfaces": [],
+    "content": "Counts an import's writes. No text."
+  },
+  "api/import/bundle.ts": {
+    "surfaces": [],
+    "content": "The record shapes an import uses. No text of its own."
+  },
+  "api/import/discord/client.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Fetches messages and members from the owner's Discord server."
+  },
+  "api/import/discord/convert.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Turns Discord messages into posts."
+  },
+  "api/import/discord/import.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Pages Discord messages into the import."
+  },
+  "api/import/discord/markup.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Turns Discord formatting into the forum's."
+  },
+  "api/import/discord/scan.ts": {
+    "surfaces": [
+      "staff"
+    ],
+    "content": "Counts what a Discord server holds before an import."
+  },
+  "api/import/discord/types.ts": {
+    "surfaces": [],
+    "content": "Shapes of Discord's data. No text."
+  },
+  "api/import/forums/bbcode.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Parses old forum text."
+  },
+  "api/import/forums/common.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Members and posts read from an old forum's backup."
+  },
+  "api/import/forums/discourse-markup.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Turns Discourse text into the forum's."
+  },
+  "api/import/forums/discourse.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Reads members and posts from a Discourse backup."
+  },
+  "api/import/forums/flarum-markup.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Turns Flarum text into the forum's."
+  },
+  "api/import/forums/flarum.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Reads members and posts from a Flarum backup."
+  },
+  "api/import/forums/markup.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Writes parsed old forum text as the forum's own."
+  },
+  "api/import/forums/mybb.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Reads members and posts from a MyBB backup."
+  },
+  "api/import/forums/pg-copy.ts": {
+    "surfaces": [],
+    "content": "Reads a PostgreSQL backup file, row by row."
+  },
+  "api/import/forums/phpbb.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Reads members and posts from a phpBB backup."
+  },
+  "api/import/forums/sql-dump.ts": {
+    "surfaces": [],
+    "content": "Reads a MySQL backup file, row by row."
+  },
+  "api/import/forums/tar.ts": {
+    "surfaces": [],
+    "content": "Reads a tar file."
+  },
+  "api/import/forums/xenforo.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Reads members and posts from a XenForo backup."
+  },
+  "api/import/jobs-drain.ts": {
+    "surfaces": [
+      "posts",
+      "images"
+    ],
+    "content": "Writes imported members, posts and images in order."
+  },
+  "api/import/jobs-estimate.ts": {
+    "surfaces": [
+      "staff"
+    ],
+    "content": "Works out how long an import takes. No text."
+  },
+  "api/import/jobs-store.ts": {
+    "surfaces": [
+      "staff"
+    ],
+    "content": "The import job and its sealed bot token."
+  },
+  "api/import/jobs.ts": {
+    "surfaces": [
+      "posts",
+      "images"
+    ],
+    "content": "Runs an import step by step."
+  },
+  "api/import/links.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Fixes links inside imported posts."
+  },
+  "api/import/names.ts": {
+    "surfaces": [
+      "profiles"
+    ],
+    "content": "Turns old names into usernames and tags."
+  },
+  "api/import/nodebb/client.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Fetches public pages from an old NodeBB forum."
+  },
+  "api/import/nodebb/convert.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Turns NodeBB posts into posts."
+  },
+  "api/import/nodebb/html.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Turns NodeBB formatting into the forum's."
+  },
+  "api/import/nodebb/import.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Pages NodeBB topics into the import."
+  },
+  "api/import/nodebb/scan.ts": {
+    "surfaces": [
+      "staff"
+    ],
+    "content": "Counts what a NodeBB forum holds before an import."
+  },
+  "api/import/nodebb/types.ts": {
+    "surfaces": [],
+    "content": "Shapes of NodeBB's data. No text."
+  },
+  "api/import/redirects.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Sends old forum links to the imported posts."
+  },
+  "api/import/report.ts": {
+    "surfaces": [
+      "staff"
+    ],
+    "content": "What an import brought and what it couldn't."
+  },
+  "api/import/routes.ts": {
+    "surfaces": [
+      "staff"
+    ],
+    "content": "The owner's import controls and the upload of a backup's records."
+  },
+  "api/import/writer-posts.ts": {
+    "surfaces": [
+      "posts",
+      "images"
+    ],
+    "content": "Writes imported posts and their images."
+  },
+  "api/import/writer.ts": {
+    "surfaces": [
+      "posts",
+      "profiles"
+    ],
+    "content": "Writes imported members, boards and posts."
+  },
+  "api/invite-codes.ts": {
+    "surfaces": [
+      "signup",
+      "staff"
+    ],
+    "content": "Invite codes the owner makes."
+  },
+  "api/invites.ts": {
+    "surfaces": [
+      "signup"
+    ],
+    "content": "Who invited whom."
+  },
+  "api/kid-accounts.ts": {
+    "surfaces": [
+      "signup",
+      "staff"
+    ],
+    "content": "Kid account requests, the parent's sealed email and consent."
+  },
+  "api/leaderboard.ts": {
+    "surfaces": [
+      "profiles"
+    ],
+    "content": "Public contribution counts by member."
+  },
+  "api/legal.ts": {
+    "surfaces": [],
+    "content": "The terms, privacy and copyright pages."
+  },
+  "api/link-preview.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Titles and descriptions of linked pages."
+  },
+  "api/list-filter.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Public posts picked by a filter."
+  },
+  "api/live/hub.ts": {
+    "surfaces": [
+      "posts",
+      "chat",
+      "dms",
+      "profiles"
+    ],
+    "content": "Tells open tabs that something is new, as ids and counts, and who is online. Never the text."
+  },
+  "api/live/live.ts": {
+    "surfaces": [
+      "profiles"
+    ],
+    "content": "Opens a live connection and records that the member is online. No posts."
+  },
+  "api/live/scan.ts": {
+    "surfaces": [
+      "posts",
+      "chat",
+      "dms",
+      "profiles"
+    ],
+    "content": "Finds the ids of new public replies and messages, and who is online. Never reads the text."
+  },
+  "api/maintenance.ts": {
+    "surfaces": [
+      "staff"
+    ],
+    "content": "The maintenance switch."
+  },
+  "api/mcp.ts": {
+    "surfaces": [
+      "posts",
+      "profiles"
+    ],
+    "content": "Reading and, with a token, writing posts for agents."
+  },
+  "api/member-approval.ts": {
+    "surfaces": [
+      "signup",
+      "staff"
+    ],
+    "content": "New accounts waiting for staff."
+  },
+  "api/member-facts.ts": {
+    "surfaces": [
+      "signup"
+    ],
+    "content": "A member's country, state and age group."
+  },
+  "api/members-admin.ts": {
+    "surfaces": [
+      "staff",
+      "signup"
+    ],
+    "content": "Role changes, member search and account erase."
+  },
+  "api/mentions.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Who a post mentions."
+  },
+  "api/mod-tools.ts": {
+    "surfaces": [
+      "staff",
+      "posts"
+    ],
+    "content": "A member's recent posts for staff, and hiding or restoring them."
+  },
+  "api/moderation.ts": {
+    "surfaces": [
+      "staff"
+    ],
+    "content": "Sends staff requests to the right module."
+  },
+  "api/modlogs.ts": {
+    "surfaces": [
+      "staff",
+      "chat",
+      "dms"
+    ],
+    "content": "Chatroom and message logs, and the moderation log."
+  },
+  "api/modules.ts": {
+    "surfaces": [
+      "staff"
+    ],
+    "content": "Which modules are on."
+  },
+  "api/move-board.ts": {
+    "surfaces": [
+      "posts",
+      "staff"
+    ],
+    "content": "Moves a post to another board."
+  },
+  "api/move-posts.ts": {
+    "surfaces": [
+      "posts",
+      "staff"
+    ],
+    "content": "Moves a reply to another post."
+  },
+  "api/newuser-limits.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Lower limits for new members. Stores no text."
+  },
+  "api/notifications.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "A member's own notifications."
+  },
+  "api/passkeys.ts": {
+    "surfaces": [
+      "signup"
+    ],
+    "content": "A member's passkeys."
+  },
+  "api/permalinks.ts": {
+    "surfaces": [
+      "staff"
+    ],
+    "content": "Old paths and where they point."
+  },
+  "api/pin-options.ts": {
+    "surfaces": [
+      "posts",
+      "staff"
+    ],
+    "content": "How long a post stays pinned."
+  },
+  "api/policy.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Which members accepted a policy post."
+  },
+  "api/polls.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Poll questions, options and votes."
+  },
+  "api/post-approvals.ts": {
+    "surfaces": [
+      "posts",
+      "staff"
+    ],
+    "content": "Posts waiting for staff."
+  },
+  "api/post-assign.ts": {
+    "surfaces": [
+      "staff",
+      "posts"
+    ],
+    "content": "Which admin handles a post."
+  },
+  "api/post-detail.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "One post with its replies, poll and images."
+  },
+  "api/post-emoji-reactions.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Emoji reactions on posts."
+  },
+  "api/post-notices.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Notices staff put on a post."
+  },
+  "api/post-timers.ts": {
+    "surfaces": [
+      "posts",
+      "staff"
+    ],
+    "content": "Timers that lock or unlock a post."
+  },
+  "api/post-translations.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "AI translations of a post the reader can open."
+  },
+  "api/post-votes.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Votes on questions and answers."
+  },
+  "api/posts-feed.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Posts, replies and the feed, for reading."
+  },
+  "api/posts-write.ts": {
+    "surfaces": [
+      "posts",
+      "images"
+    ],
+    "content": "Writing, editing and deleting posts, and edit history."
+  },
+  "api/posts.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Sends post requests to the right module."
+  },
+  "api/profile-css.ts": {
+    "surfaces": [
+      "profiles"
+    ],
+    "content": "Cleans the profile styling members write."
+  },
+  "api/profile-pin.ts": {
+    "surfaces": [
+      "profiles",
+      "posts"
+    ],
+    "content": "The post a member pins on their profile."
+  },
+  "api/profiles.ts": {
+    "surfaces": [
+      "profiles",
+      "signup"
+    ],
+    "content": "Bio, flair, banner text and styling, and deleting an account."
+  },
+  "api/pronouns.ts": {
+    "surfaces": [
+      "profiles"
+    ],
+    "content": "Optional pronouns."
+  },
+  "api/published-pages.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Posts staff publish as plain pages."
+  },
+  "api/recovery-email.ts": {
+    "surfaces": [
+      "signup"
+    ],
+    "content": "A member's sealed recovery email and reset links."
+  },
+  "api/relay.ts": {
+    "surfaces": [
+      "signup"
+    ],
+    "content": "Checks credentials for Wempo Accounts."
+  },
+  "api/replies.ts": {
+    "surfaces": [
+      "posts",
+      "images"
+    ],
+    "content": "Writing and reading replies."
+  },
+  "api/reports.ts": {
+    "surfaces": [
+      "staff",
+      "posts",
+      "profiles"
+    ],
+    "content": "Reports of posts and profiles, and what staff decide."
+  },
+  "api/rewind.ts": {
+    "surfaces": [
+      "profiles",
+      "posts"
+    ],
+    "content": "A member's own year in numbers."
+  },
+  "api/rules.ts": {
+    "surfaces": [
+      "staff"
+    ],
+    "content": "The rules page the owner writes."
+  },
+  "api/saturday-fools.ts": {
+    "surfaces": [
+      "staff"
+    ],
+    "content": "A site-wide joke switch."
+  },
+  "api/screened-urls.ts": {
+    "surfaces": [
+      "posts",
+      "staff"
+    ],
+    "content": "Links staff listed, and posts that use them."
+  },
+  "api/search-index.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Keeps the search index of public posts."
+  },
+  "api/search.ts": {
+    "surfaces": [
+      "posts",
+      "profiles"
+    ],
+    "content": "Search of public posts and members."
+  },
+  "api/seo.ts": {
+    "surfaces": [
+      "posts",
+      "profiles"
+    ],
+    "content": "Page titles and descriptions for public pages."
+  },
+  "api/server-drafts.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "A member's own unsent drafts."
+  },
+  "api/session.ts": {
+    "surfaces": [
+      "signup"
+    ],
+    "content": "Sign-up, sign-in and passwords."
+  },
+  "api/shared-drafts.ts": {
+    "surfaces": [
+      "staff"
+    ],
+    "content": "Drafts staff write together."
+  },
+  "api/sidebar-links.ts": {
+    "surfaces": [
+      "staff"
+    ],
+    "content": "Menu links the owner adds."
+  },
+  "api/silence.ts": {
+    "surfaces": [
+      "staff"
+    ],
+    "content": "Which members are silenced, and why."
+  },
+  "api/site-settings.ts": {
+    "surfaces": [
+      "staff"
+    ],
+    "content": "The owner's settings."
+  },
+  "api/site-texts.ts": {
+    "surfaces": [
+      "staff"
+    ],
+    "content": "Interface text the owner changed."
+  },
+  "api/solved.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Which reply solved a post."
+  },
+  "api/statements.ts": {
+    "surfaces": [
+      "profiles",
+      "staff"
+    ],
+    "content": "Statements of reasons: a member's own, and the staff list."
+  },
+  "api/subscriptions.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Which posts a member follows."
+  },
+  "api/suggested-topics.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Other public posts to read next."
+  },
+  "api/tags.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Tags on posts."
+  },
+  "api/take-it-down.ts": {
+    "surfaces": [
+      "images",
+      "posts",
+      "staff"
+    ],
+    "content": "Requests to remove intimate images, and legal holds."
+  },
+  "api/thread-locks.ts": {
+    "surfaces": [
+      "posts",
+      "staff"
+    ],
+    "content": "Which posts are locked, and why."
+  },
+  "api/thread-mutes.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Which posts a member muted."
+  },
+  "api/top-lists.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Public posts by votes and views."
+  },
+  "api/traditions.ts": {
+    "surfaces": [
+      "posts",
+      "images"
+    ],
+    "content": "Showcase posts and other lists drawn from public posts."
+  },
+  "api/tutorial.ts": {
+    "surfaces": [
+      "signup"
+    ],
+    "content": "A member's own getting-started list."
+  },
+  "api/twofa.ts": {
+    "surfaces": [
+      "signup"
+    ],
+    "content": "A member's sealed two-factor secret and backup codes."
+  },
+  "api/unlist.ts": {
+    "surfaces": [
+      "posts",
+      "staff"
+    ],
+    "content": "Which posts are kept out of lists."
+  },
+  "api/user-cards.ts": {
+    "surfaces": [
+      "profiles"
+    ],
+    "content": "A short public view of a member."
+  },
+  "api/user-directory.ts": {
+    "surfaces": [
+      "profiles"
+    ],
+    "content": "A list of members and their counts."
+  },
+  "api/user-fields.ts": {
+    "surfaces": [
+      "profiles"
+    ],
+    "content": "\"About me\" answers members write."
+  },
+  "api/user-status.ts": {
+    "surfaces": [
+      "profiles"
+    ],
+    "content": "A short status a member writes."
+  },
+  "api/user-summary.ts": {
+    "surfaces": [
+      "profiles"
+    ],
+    "content": "A member's public activity."
+  },
+  "api/vitals.ts": {
+    "surfaces": [],
+    "content": "Page speed numbers. No member data."
+  },
+  "api/wall.ts": {
+    "surfaces": [
+      "profiles"
+    ],
+    "content": "Messages members leave on each other's profile."
+  },
+  "api/watched-words.ts": {
+    "surfaces": [
+      "posts",
+      "staff"
+    ],
+    "content": "Words staff watch for, and what happens with them."
+  },
+  "api/welcome.ts": {
+    "surfaces": [
+      "profiles",
+      "posts"
+    ],
+    "content": "A welcome banner, and one notification at sign-up."
+  },
+  "api/wempo-chat-mod.ts": {
+    "surfaces": [
+      "chat",
+      "staff"
+    ],
+    "content": "Wempo Chat's reports, lobby and accounts, for staff."
+  },
+  "api/wemposclaude.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Replies the AI assistant writes when a post asks it."
+  },
+  "api/whispers.ts": {
+    "surfaces": [
+      "staff",
+      "posts"
+    ],
+    "content": "Replies only staff can see."
+  },
+  "api/wiki-posts.ts": {
+    "surfaces": [
+      "posts"
+    ],
+    "content": "Posts other members may edit."
+  }
+}

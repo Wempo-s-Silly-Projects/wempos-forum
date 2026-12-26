@@ -138,6 +138,7 @@ const versionProbe = createVersionProbe({ api })                                
                               
                                       
                                                 
+                                
  
                        
                                 
@@ -157,6 +158,7 @@ const versionProbe = createVersionProbe({ api })                                
                             
                                   
                                 
+                               
  
 // The render function each ROUTE_OWNERS module exports (route-modules.ts).
                                           
@@ -169,6 +171,7 @@ const versionProbe = createVersionProbe({ api })                                
                                                 
                                                 
                                                      
+                                                        
                                               
                                                 
                                                 
@@ -257,6 +260,7 @@ async function prepareRouteContext(version         )                            
     session,
     setupRequired: setup.required,
     setupLock: !setup.passwordSecurityConfigured ? "secrets" : setup.secretConfigured ? "open" : "code",
+    selfHosted: setup.selfHosted === true,
   };
 }
 
@@ -445,7 +449,7 @@ async function renderRoute(route          )                {
   // the render function its ROUTE_OWNERS entry names is called.
   const {
     renderSetupRoute, renderSignInRoute, renderHomeRoute, renderSettingsRoute, renderMineRoute, renderLeaderboardRoute,
-    renderRulesRoute, renderLegalRoute, renderTakeItDownRoute, renderKidRoute, renderAboutRoute, renderUsersRoute, renderFilterRoute, renderTopRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderTagsRoute, renderTagRoute, renderCategoryRoute, renderPostRoute,
+    renderRulesRoute, renderLegalRoute, renderTakeItDownRoute, renderIllegalReportRoute, renderKidRoute, renderAboutRoute, renderUsersRoute, renderFilterRoute, renderTopRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderTagsRoute, renderTagRoute, renderCategoryRoute, renderPostRoute,
     renderProfileRoute, renderAdminRoute, renderNotificationsRoute, renderBookmarksRoute,
     renderFullSearchRoute,
   } = (view ?? {})              ;
@@ -462,6 +466,7 @@ async function renderRoute(route          )                {
     privacy: () => renderLegalRoute("privacy", version),
     copyright: () => renderLegalRoute("copyright", version),
     "take-it-down": () => renderTakeItDownRoute(version),
+    "report-illegal": () => renderIllegalReportRoute(version),
     "kids-consent": () => renderKidRoute("kids-consent", version),
     "kids-setup": () => renderKidRoute("kids-setup", version),
     "kids-parent": () => renderKidRoute("kids-parent", version),
