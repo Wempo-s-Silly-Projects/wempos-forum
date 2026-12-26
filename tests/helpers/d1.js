@@ -25,6 +25,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { RATE_LIMIT_BINDINGS } from "../../api/core/config.js";
 
 const MIGRATIONS = new URL("../../migrations/", import.meta.url);
 
@@ -116,7 +117,14 @@ export class TestD1 {
   }
 }
 
-/** A minimal env with a fresh database and any extra bindings. */
+/** A rate limiter that always lets the call through. */
+export const openLimiter = Object.freeze({ limit: async () => ({ success: true }) });
+
+/**
+ * A minimal env: a fresh database, an open limiter for every rate-limit
+ * binding, and any extra bindings (which win).
+ */
 export function testEnv(extra = {}) {
-  return { FORUM_DB: new TestD1(), ...extra };
+  const limiters = Object.fromEntries([...new Set(Object.values(RATE_LIMIT_BINDINGS))].map((name) => [name, openLimiter]));
+  return { FORUM_DB: new TestD1(), ...limiters, ...extra };
 }
