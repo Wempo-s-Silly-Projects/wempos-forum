@@ -83,10 +83,25 @@ export function defaultOptions(root = resolve(HERE, "..")): Options {
 // What is at a path right now; null when nothing is or can be there (tests
 // also ask for paths no file system allows).
 function look(path: string): Stats | null {
+  return unless(["ENOENT", "ENOTDIR", "ENAMETOOLONG", "ELOOP"], () => lstatSync(path));
+}
+
+// A file's content; null when there is no file there. Reading straight away,
+// rather than looking first, leaves no moment for the file to change between.
+function contentOf(path: string): Buffer | null {
+  return unless(["ENOENT", "ENOTDIR", "ENAMETOOLONG", "ELOOP", "EISDIR"], () => readFileSync(path));
+}
+
+// Where a symbolic link points; null when it isn't one.
+function linkTarget(path: string): string | null {
+  return unless(["ENOENT", "ENOTDIR", "ENAMETOOLONG", "ELOOP", "EINVAL"], () => readlinkSync(path));
+}
+
+function unless<T>(codes: readonly string[], ask: () => T): T | null {
   try {
-    return lstatSync(path);
+    return ask();
   } catch (error) {
-    if (["ENOENT", "ENOTDIR", "ENAMETOOLONG", "ELOOP"].includes(String(Reflect.get(Object(error), "code")))) return null;
+    if (codes.includes(String(Reflect.get(Object(error), "code")))) return null;
     throw error;
   }
 }
@@ -139,9 +154,10 @@ export class Hasher {
   }
 
   #parse(path: string, hash: string): Module | null {
-    const full = join(this.root, path);
-    if (!look(full)?.isFile()) return null;
-    const code = toJavaScript(path, readFileSync(full, "utf8"));
+    const source = contentOf(join(this.root, path));
+    // Edited since it was hashed, or a link: nothing here would match the hash.
+    if (source === null || sha(source) !== hash) return null;
+    const code = toJavaScript(path, source.toString("utf8"));
     const module = code === null ? null : readModule(code);
     if (module !== null) {
       const file = join(this.#kept, `${hash}.json`);
@@ -156,9 +172,8 @@ export class Hasher {
   markModules(folder: string): void {
     const files = this.#tree(this.root).filter((path) => /\.m?[jt]s$/.test(path) && !path.endsWith(".d.ts") && !path.includes("/vendor/"));
     for (const path of files) {
-      const full = join(this.root, path);
-      if (!look(full)?.isFile()) continue;
-      const source = readFileSync(full);
+      const source = contentOf(join(this.root, path));
+      if (source === null || sha(source) !== this.hash("c", path)) continue;
       const target = join(folder, `${createHash("sha256").update(source).digest("hex")}.marked.js`);
       if (existsSync(target)) continue;
       const code = toJavaScript(path, source.toString("utf8"));
@@ -175,7 +190,8 @@ export class Hasher {
     for (const [from, to] of this.#aliases) {
       const [head = "", tail] = from.split("*");
       if (tail === undefined ? specifier !== from : !specifier.startsWith(head) || !specifier.endsWith(tail)) continue;
-      return join(to.replace("*", specifier.slice(head.length, tail === undefined ? undefined : specifier.length - tail.length)));
+      const middle = specifier.slice(head.length, tail === undefined ? undefined : specifier.length - tail.length);
+      return join(to.replaceAll("*", () => middle));
     }
     return null;
   }
@@ -319,17 +335,20 @@ export class Hasher {
     if (kind === "b") return baseKey(this.root);
     if (kind === "v") return process.env[path] === undefined ? "unset" : sha(process.env[path]);
     const full = join(this.root, path);
+    const link = linkTarget(full);
+    if (link !== null) {
+      // Follow it, but notice when it points somewhere else.
+      const target = existsSync(full) ? this.hash(kind, relative(this.root, resolve(dirname(full), link))) : "broken";
+      return sha(`link ${link} ${target}`);
+    }
+    const content = ["e", "t", "d"].includes(kind) ? null : contentOf(full);
+    if (content !== null) return sha(content);
     const info = look(full);
     if (!info) return "missing";
-    if (info.isSymbolicLink()) {
-      // Follow it, but notice when it points somewhere else.
-      const target = existsSync(full) ? this.hash(kind, relative(this.root, resolve(dirname(full), readlinkSync(full)))) : "broken";
-      return sha(`link ${readlinkSync(full)} ${target}`);
-    }
     if (kind === "e") return info.isDirectory() ? "folder" : "file";
     if (kind === "t") return info.isDirectory() ? sha(this.#tree(full).join("\n")) : "file";
     if (info.isDirectory()) return kind === "d" ? sha(this.#entries(full).join("\n")) : "folder";
-    return sha(readFileSync(full));
+    return `not a file or folder ${Math.random()}`;
   }
 
   #entries(dir: string): string[] {
@@ -346,8 +365,8 @@ export class Hasher {
 interface Package { type?: unknown; imports?: Record<string, unknown>; exports?: unknown }
 
 function readPackage(root: string): Package {
-  const path = join(root, "package.json");
-  return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) as Package : {};
+  const text = contentOf(join(root, "package.json"));
+  return text === null ? {} : JSON.parse(text.toString("utf8")) as Package;
 }
 
 // Files that steer how Node finds modules without a test ever opening them: a
@@ -463,7 +482,7 @@ export function readTrace(root: string, trace: string, hasher: Hasher): Input[] 
 
 function saveRecord(options: Options, file: string, tracePath: string, hasher: Hasher, runStart: number, ms: number): void {
   const target = recordPath(options, file);
-  const inputs = existsSync(tracePath) ? readTrace(options.root, readFileSync(tracePath, "utf8"), hasher) : [];
+  const inputs = readTrace(options.root, contentOf(tracePath)?.toString("utf8") ?? "", hasher);
   const usable = inputs.some(({ path }) => path === file) && !inputs.some(({ kind }) => kind === "o") &&
     !inputs.some(({ kind, path }) => kind !== "e" && filesOf(options.root, kind, path).some((name) => touchedSince(options.root, name, runStart)));
   if (!usable) {

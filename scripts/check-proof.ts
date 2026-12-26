@@ -110,8 +110,19 @@ async function compare(options: Options): Promise<Comparison> {
 
 const git = (root: string, ...args: string[]): string => execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "pipe"] }).trim();
 
+// A file's text; empty when an older commit doesn't have the file.
+function textOf(path: string): string {
+  try {
+    return readFileSync(path, "utf8");
+  } catch (error) {
+    if (Reflect.get(Object(error), "code") === "ENOENT") return "";
+    throw error;
+  }
+}
+
 function prepare(root: string, state: { lock: string }): void {
-  const lock = existsSync(join(root, "pnpm-lock.yaml")) ? createHash("sha256").update(readFileSync(join(root, "pnpm-lock.yaml"))).digest("hex") : "none";
+  const lockfile = textOf(join(root, "pnpm-lock.yaml"));
+  const lock = lockfile === "" ? "none" : createHash("sha256").update(lockfile).digest("hex");
   if (lock !== state.lock && lock !== "none") {
     execFileSync("pnpm", ["install", "--frozen-lockfile"], { cwd: root, stdio: "pipe" });
     git(root, "checkout", "--", "."); // pnpm tidies pnpm-workspace.yaml
@@ -136,7 +147,7 @@ export function loadSchema(...args) {
 
 function teachHelper(root: string): void {
   for (const path of ["tests/helpers/d1.ts", "tests/helpers/d1.mjs"].map((name) => join(root, name))) {
-    const text = existsSync(path) ? readFileSync(path, "utf8") : "";
+    const text = textOf(path);
     if (!text.includes("export function loadSchema(") || text.includes("forum.trace-inputs")) continue;
     writeFileSync(path, text.replace("export function loadSchema(", "function loadSchemaAsWritten(") + TELLS);
   }

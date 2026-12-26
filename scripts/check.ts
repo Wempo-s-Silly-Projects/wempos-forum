@@ -30,7 +30,7 @@
 
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48,15 +48,20 @@ function git(...args: string[]): string {
   return execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "ignore"] });
 }
 
+// What is at a path: a link's target, a file's content, or the reason there is
+// neither (deleted, a folder).
+function contentOf(path: string): string | Buffer {
+  try { return `link ${readlinkSync(path)}`; } catch { /* not a link */ }
+  try { return readFileSync(path); } catch (error) { return `none ${String(Reflect.get(Object(error), "code"))}`; }
+}
+
 // One hash for the commit plus every edit and new file on top of it.
 function workTree(): { id: string; clean: boolean } | null {
   try {
     const changed = git("status", "--porcelain=v1", "-uall", "--no-renames", "-z").split("\0").filter(Boolean);
     const hash = createHash("sha256").update(process.version).update(git("rev-parse", "HEAD"));
     for (const line of changed) {
-      const path = join(ROOT, line.slice(3));
-      const info = lstatSync(path, { throwIfNoEntry: false });
-      hash.update(`\0${line}\0`).update(info?.isFile() ? readFileSync(path) : String(info?.mode));
+      hash.update(`\0${line}\0`).update(contentOf(join(ROOT, line.slice(3))));
     }
     return { id: hash.digest("hex"), clean: changed.length === 0 };
   } catch {
