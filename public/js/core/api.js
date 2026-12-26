@@ -116,7 +116,8 @@ function reloadForAnubis(answer, status) {
   const last = tab.get(ANUBIS_KEY);
   if (last !== null && Date.now() - Number(last) < ANUBIS_WAIT_MS) return;
   tab.set(ANUBIS_KEY, String(Date.now()));
-  location.reload();
+  // A browser that can't remember this would load the page again forever.
+  if (tab.get(ANUBIS_KEY) !== null) location.reload();
 }
 
 // The rest of the answer (a code, a wait, a case id) comes along on the error.

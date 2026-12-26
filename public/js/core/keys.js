@@ -87,7 +87,8 @@ export function startKeys({ navigate }) {
   document.addEventListener("keydown", (event) => {
     if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
     if (["Shift", "AltGraph"].includes(event.key) || isPickingWord(event) || isTyping(event.target) || !keysOn()) return;
-    const name = read(event.key);
+    // Caps Lock makes capitals; they count too.
+    const name = read(event.key.length === 1 ? event.key.toLowerCase() : event.key);
     if (!name) return;
     event.preventDefault();
     shortcuts[name]();

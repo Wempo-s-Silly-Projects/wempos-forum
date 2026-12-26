@@ -35,7 +35,7 @@ const isNode = (value) => value instanceof Node;
 export function el(tag, options = {}, ...children) {
   const node = document.createElement(tag);
   for (const [name, value] of Object.entries(options)) {
-    if (value === undefined || value === null) continue;
+    if (name === "value" || value === undefined || value === null) continue;
     if (name === "class") node.className = value;
     else if (name === "text") node.textContent = value;
     else if (name === "data") setData(node, value);
@@ -44,10 +44,12 @@ export function el(tag, options = {}, ...children) {
     else if (value !== false) node.setAttribute(name, value === true ? "" : value);
   }
   node.append(...children.flat(Infinity).filter((child) => child !== null && child !== undefined && child !== false).map((child) => (isNode(child) ? child : String(child))));
+  // Last: a <select> can only pick an option it has.
+  if (options.value !== undefined && options.value !== null) node.value = options.value;
   return node;
 }
 
-const PROPERTIES = new Set(["value", "checked", "disabled", "hidden", "selected", "required", "readOnly", "multiple", "open", "indeterminate"]);
+const PROPERTIES = new Set(["checked", "disabled", "hidden", "selected", "required", "readOnly", "multiple", "open", "indeterminate"]);
 
 function setData(node, data) {
   for (const [key, value] of Object.entries(data)) if (value !== undefined && value !== null) node.dataset[key] = value;

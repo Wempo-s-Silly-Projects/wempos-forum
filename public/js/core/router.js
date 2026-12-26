@@ -58,6 +58,9 @@ function titleOf(route) {
 let registry = null;
 let actions = {};
 let turn = new AbortController();
+// Until the first page may be drawn (a sign-in is being checked), and when it
+// never may (it was refused), going somewhere is a real page load.
+let started = false;
 const bar = createProgressBar();
 
 // Every page starts clean: another member's colours must not stay behind.
@@ -156,10 +159,14 @@ async function show(asked) {
 const showAddress = () => show(pageAt(location.pathname, location.search));
 
 /** Goes to a page here. replace: the page you leave can't be gone back to. */
-export function navigate(path, { replace = false } = {}) {
+export async function navigate(path, { replace = false } = {}) {
+  if (!started) {
+    location[replace ? "replace" : "assign"](path);
+    return;
+  }
   if (replace) history.replaceState({}, "", path);
   else history.pushState({}, "", path);
-  return showAddress();
+  await showAddress();
 }
 
 /** Draws the page you're on again. */
@@ -183,7 +190,7 @@ const isPlainClick = (event) => event.button === 0 && !event.metaKey && !event.c
 
 function followLink(event) {
   const link = event.target.closest("a");
-  if (!link || !isPlainClick(event) || event.defaultPrevented || link.origin !== location.origin) return false;
+  if (!started || !link || !isPlainClick(event) || event.defaultPrevented || link.origin !== location.origin) return false;
   if (link.hash || link.hasAttribute("download") || (link.target && link.target !== "_self") || isServerPath(link.pathname)) return false;
   event.preventDefault();
   navigate(link.pathname + link.search);
@@ -236,6 +243,7 @@ export function startHandlers(areas, ownActions) {
 }
 
 export function startPages() {
+  started = true;
   addEventListener("popstate", showAddress);
   return showAddress();
 }

@@ -90,6 +90,10 @@ test("a ticket this tab went to fetch is tried, and a refusal says so", async ()
   await page.locator("main .sso-entry-button").waitFor({ timeout: 10_000 });
   assert.equal(await page.evaluate(() => sessionStorage.getItem("wempo-sso-started")), "0");
   assert.equal(new URL(page.url()).search, "");
+  // Nothing is drawn over the refusal: a link here is a real page load.
+  await page.evaluate(() => { window.stillHere = true; });
+  await page.locator(".site-header a[href='/']").first().click();
+  await page.waitForFunction(() => window.stillHere === undefined, null, { timeout: 10_000 });
   await guest.close();
 });
 
@@ -146,4 +150,18 @@ test("? shows the shortcuts, and typing in a box doesn't", async () => {
   await page.locator("#box").press("?");
   assert.equal(await page.locator("dialog.shortcut-help[open]").count(), 0);
   await close();
+});
+
+test("a browser that blocks storage loads the page once, not forever", async () => {
+  const guest = await visitor();
+  const { page } = guest;
+  let loads = 0;
+  page.on("request", (request) => { if (request.isNavigationRequest()) loads += 1; });
+  await page.addInitScript(() => Object.defineProperty(window, "sessionStorage", { get() { throw new Error("blocked"); } }));
+  await page.route("**/api/session", (route) => route.fulfill({ status: 401, json: { error: "captcha required" } }));
+  await page.goto(`${BASE_URL}/nope`);
+  await page.locator("main .error-copy").waitFor({ timeout: 10_000 });
+  await page.waitForTimeout(500);
+  assert.equal(loads, 1);
+  await guest.close();
 });

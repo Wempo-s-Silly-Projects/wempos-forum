@@ -25,7 +25,7 @@
 // An area's index.js:
 //   export default {
 //     modules: [[() => import("./post.js"), { pages: ["post"], actions: ["quote"], forms: ["post-edit"] }]],
-//     onStart(),            once, before the first page
+//     onStart(),            once, before the first page; nobody waits for it
 //     onSession(user),      every time we know who's looking (null for a guest)
 //     onSignOut(),          forget what this browser kept for the member
 //     afterPage(main),      a page was drawn
