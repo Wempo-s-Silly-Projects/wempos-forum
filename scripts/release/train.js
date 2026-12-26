@@ -203,9 +203,9 @@ async function shift(run, shares, message) {
 }
 
 function targetFor(run, versionId, depth) {
-  const { app, origin, commit, migrations, mayBeEmpty = false } = run.options;
+  const { app, origin, commit, migrations, mayBeEmpty = false, mayBeLocked = false } = run.options;
   const headers = versionId ? run.deps.platform.overrideHeaders(versionId) : {};
-  return { app, origin, headers, commit, migrations, depth, mayBeEmpty };
+  return { app, origin, headers, commit, migrations, depth, mayBeEmpty, mayBeLocked };
 }
 
 // A deployment takes a moment to reach every Cloudflare location, and until then
@@ -261,7 +261,7 @@ async function fullSmoke(run, versionId, stage, looks = 1) {
   let results = [];
   for (let look = 0; look < looks; look += 1) results = await smokeAgain(run, versionId, "full", stage);
   const skipped = results.filter((result) => result.skipped).length;
-  say(run, stage, `${results.length - skipped} checks passed${skipped ? `, ${skipped} not checked: the forum is empty` : ""}`);
+  say(run, stage, `${results.length - skipped} checks passed${skipped ? `, ${skipped} not checked: the forum is empty or locked` : ""}`);
 }
 
 async function readErrors(run, versionId, since) {

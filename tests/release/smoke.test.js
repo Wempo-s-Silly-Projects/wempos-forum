@@ -29,6 +29,7 @@ import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { smoke } from "../../scripts/release/smoke.js";
 import { pageAssets } from "../../scripts/release/smoke/checks-assets.js";
+import { edgeFilesPage } from "../../scripts/release/smoke/checks-locked.js";
 import { OTHER_PAGES } from "../../scripts/release/smoke/checks-reads.js";
 import { mostDifferent } from "../../scripts/release/smoke/variety.js";
 import { pageAt, pageModule } from "../../public/js/shared/routes.js";
@@ -272,6 +273,68 @@ test("a young beta may have threads and no reply, unless the count is wrong", as
   assert.deepEqual(await failures(lonely, { mayBeEmpty: true }), []);
   const miscounted = { ...lonely, "/api/posts/9": json({ ...post(9), replies: [post(10, { parent: { id: 9 } })] }) };
   assert.ok((await failures(miscounted, { mayBeEmpty: true })).includes("thread view"));
+});
+
+const LOCKED_API = json({ error: "this site is locked.", code: "site_locked" }, 403);
+const lockPage = (stamp = "6.0@01234567") => ({
+  status: 403, type: "text/html; charset=utf-8",
+  body: `<!doctype html><html><head><meta name="site-lock" content="1"><meta name="app-build" content="${stamp}"><title>enter the site code</title></head><body></body></html>`,
+});
+const EDGE_FILES = /^\/(?:js|locales|icons|img|fonts)\/|^\/(?:styles|fun|responsive)\.css$/;
+const isApi = (path) => path.startsWith("/api/") || path === "/mcp" || path === "/a2a";
+// Every address the Worker answers is locked, except the ones in `open`.
+const lockedBeta = (open = {}, stamp) => new Proxy({}, {
+  get: (_target, key) => {
+    const path = String(key);
+    return open[path] ?? (EDGE_FILES.test(path) ? undefined : isApi(path) ? LOCKED_API : lockPage(stamp));
+  },
+});
+const BETA = { mayBeLocked: true, mayBeEmpty: true };
+
+test("a locked beta passes on its lock page's stamp, and says what it couldn't look at", async () => {
+  for (const [depth, most] of [["full", 60], ["light", 6]]) {
+    const { seen, origin } = await forum(lockedBeta());
+    const results = await smoke(target(origin, { ...BETA, depth }));
+    assert.deepEqual(results.filter(({ ok }) => !ok), [], depth);
+    assert.ok(seen.length <= most, `${depth}: ${seen.length} requests`);
+    const looked = results.filter(({ skipped }) => !skipped).map(({ name }) => name);
+    assert.deepEqual(looked, ["version", "site lock", ...(depth === "full" ? ["stylesheets", "scripts", "texts"] : []), "maintenance"]);
+    assert.ok(results.find(({ name }) => name === "feed")?.skipped);
+  }
+});
+
+test("a lock on the live site is a failure", async () => {
+  const results = await failures(lockedBeta());
+  for (const name of ["version", "home page", "feed", "maintenance"]) assert.ok(results.includes(name), name);
+});
+
+test("one real answer behind the lock fails the release, and so does a lock that can't be checked", async () => {
+  for (const path of ["/", "/signin", "/feed.xml", "/sitemap.xml", "/api/posts", "/api/session", "/api/setup/status"]) {
+    const answer = healthy[path] ?? sitemap("/");
+    assert.ok((await failures(lockedBeta({ [path]: answer }), BETA)).includes("site lock"), path);
+  }
+  assert.ok((await failures(lockedBeta({ "/mcp": json({ ok: true }) }), BETA)).includes("site lock"));
+  const unsure = json({ error: "can't check", code: "site_lock_unavailable" }, 503);
+  assert.ok((await failures(lockedBeta({ "/api/posts": unsure }), BETA)).includes("site lock"));
+  assert.ok((await failures(lockedBeta({ "/api/version": unsure }), BETA)).includes("version"));
+  assert.ok((await failures(lockedBeta({ "/api/version": healthy["/api/version"] }), BETA)).includes("home page"), "locked pages, open API");
+  assert.ok((await failures({ "/": lockPage() }, BETA)).includes("home page"));
+});
+
+test("behind a lock, a file the home page names but this build lacks is still asked for", () => {
+  const page = edgeFilesPage('<link rel="stylesheet" href="/gone.css?v=1"><link rel="stylesheet" href="/emoji.css"><script type="module" src="/js/gone.js"></script>');
+  assert.match(page, /\/gone\.css/);
+  assert.match(page, /\/js\/gone\.js/);
+  assert.doesNotMatch(page, /emoji/, "the Worker writes that one, so it is behind the lock");
+});
+
+test("a locked beta still has to be this build, with its files", async () => {
+  assert.deepEqual(await failures(lockedBeta({}, "6.0"), { ...BETA, depth: "light" }), ["version"], "no stamp");
+  const old = await smoke(target((await forum(lockedBeta({}, "6.0@db230a1"))).origin, { ...BETA, depth: "light" }));
+  assert.deepEqual(old.filter(({ ok }) => !ok).map(({ name, otherBuild }) => [name, otherBuild]), [["version", true]]);
+  assert.deepEqual(await failures(lockedBeta({ "/js/app.js": lockPage() }), BETA), ["scripts"]);
+  assert.deepEqual(await failures(lockedBeta({ "/styles.css": boom }), BETA), ["stylesheets"]);
+  assert.deepEqual(await failures(lockedBeta({ "/": maintenance }), { ...BETA, depth: "light" }), ["version", "site lock", "maintenance"]);
 });
 
 test("bots being out of allowance for the day is not a broken build, a 503 of another kind is", async () => {

@@ -32,6 +32,7 @@ import { passAnubis } from "./anubis-pass.js";
 import { smokeAccounts } from "./smoke-accounts.js";
 import { ASSET_CHECKS } from "./smoke/checks-assets.js";
 import { DEPLOYMENT_CHECKS, VERSION_CHECK } from "./smoke/checks-deployment.js";
+import { isLockedApi, lockedChecks } from "./smoke/checks-locked.js";
 import { READ_CHECKS } from "./smoke/checks-reads.js";
 import { createClient, describe, failure, NotChecked, SmokeFailure } from "./smoke/http.js";
 
@@ -52,8 +53,8 @@ async function timed(name, work) {
 // The way in. With the CAPTCHA off, or for a client Anubis has no doubts
 // about, there is nothing to solve; a full run then still asks Anubis for its
 // own page, because the forum opens to everyone when Anubis is broken.
-async function wayIn(client, depth) {
-  const first = await client.ask("/api/version");
+async function wayIn(client, first, depth) {
+  first ??= await client.ask("/api/version");
   const pass = await passAnubis(client, first);
   if (pass.challenged || depth === "light") return pass.detail;
   const page = await client.ask("/.within.website/?redir=%2F", { headers: { Accept: "text/html" }, label: "GET Anubis page" });
@@ -72,6 +73,15 @@ function maintenance({ client, homeHtml, threads, empty }) {
 
 const ALL_CHECKS = [VERSION_CHECK, ...READ_CHECKS, ...DEPLOYMENT_CHECKS, ...ASSET_CHECKS];
 
+// One after the other: later checks use what earlier ones found.
+async function runAll(checks, context) {
+  const results = [];
+  for (const check of checks) {
+    if (context.target.depth === "full" || check.light) results.push(await timed(check.name, () => check.run(context)));
+  }
+  return results;
+}
+
 export const smoke = async (target) => {
   if (target.app === "accounts") return await smokeAccounts(target);
   let client;
@@ -81,12 +91,14 @@ export const smoke = async (target) => {
     return [{ name: "smoke", ok: false, ms: 0, detail: "the address or the headers to check with are not valid" }];
   }
   const context = { client, target, salt: randomInt(1, MAX_SALT), threads: [] };
-  const results = [await timed("way in (Anubis)", () => wayIn(client, target.depth))];
+  // Beta's site lock comes before everything, Anubis too. No answer at all is
+  // for wayIn to report, which asks again.
+  const first = target.mayBeLocked ? await client.ask("/api/version").catch(() => null) : null;
+  if (first && isLockedApi(first)) return await runAll(lockedChecks(ALL_CHECKS, context), context);
+  const results = [await timed("way in (Anubis)", () => wayIn(client, first, target.depth))];
   // Without a pass every answer is a challenge; one clear reason is enough.
   if (!results[0]?.ok) return [...results, await timed("maintenance", async () => maintenance(context))];
-  for (const check of ALL_CHECKS) {
-    if (target.depth === "full" || check.light) results.push(await timed(check.name, () => check.run(context)));
-  }
+  results.push(...await runAll(ALL_CHECKS, context));
   results.push(await timed("maintenance", async () => maintenance(context)));
   return results;
 };

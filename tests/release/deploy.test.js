@@ -84,10 +84,10 @@ test("our own config rides the train, whichever single part of it is left", asyn
   }
 });
 
-test("only beta may be empty or miss a migration", () => {
-  const settings = (site) => { const { mayBeEmpty = false, warnOnly = [] } = trainOptions(SITES[site], ROOT); return { mayBeEmpty, warnOnly }; };
-  assert.deepEqual(settings("beta"), { mayBeEmpty: true, warnOnly: ["migrations"] });
-  assert.deepEqual(settings("production"), { mayBeEmpty: false, warnOnly: [] });
+test("only beta may be empty, locked or miss a migration", () => {
+  const settings = (site) => { const { mayBeEmpty = false, mayBeLocked = false, warnOnly = [] } = trainOptions(SITES[site], ROOT); return { mayBeEmpty, mayBeLocked, warnOnly }; };
+  assert.deepEqual(settings("beta"), { mayBeEmpty: true, mayBeLocked: true, warnOnly: ["migrations"] });
+  assert.deepEqual(settings("production"), { mayBeEmpty: false, mayBeLocked: false, warnOnly: [] });
 });
 
 test("someone else's forum and the preview environment get a plain, stamped deploy", async () => {
