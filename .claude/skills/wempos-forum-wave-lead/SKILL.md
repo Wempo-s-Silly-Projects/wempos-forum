@@ -25,9 +25,9 @@ Lead-side mechanics that wempos-forum-feature-wave assumes.
 - Migrations that the code needs: apply remote via the ritual BEFORE the deploy.
 
 ## Deploy + probes
-- Batch: deploy a merged development tip, not every commit. `pnpm run deploy` LAST, from a checkout at the gated SHA after `production` is fast-forwarded (a push to `development` deploys only beta; Workers Builds watches `production` only (AGENTS.md branch model)).
+- Batch: release a merged development tip, not every commit, along the ship chain in AGENTS.md (branch model). Workers Builds runs the release train; don't deploy by hand on top.
 - Probe set (every deploy report carries all of these):
-  - `curl -s https://wempos-forum.com/api/version` → `{"version":"<X.Y.Z>","commit":"<short SHA>"}` equal to the pushed tip (empty/mismatch = rerun `pnpm run deploy`);
+  - `curl -s https://wempos-forum.com/api/version` → `{"version":"<X.Y.Z>","commit":"<short SHA>"}` equal to the pushed tip (empty/mismatch = read the Workers Builds log; the train may have stopped);
   - `/locales/en.json` → 200 `application/json`;
   - unknown locale (e.g. `/locales/xx.json`) → 404 `text/plain` (honest 404 since v5.2.0, 03c80c0); a made-up page (e.g. `/this-page-does-not-exist`) → 404 HTML shell, known routes → 200;
   - `curl -sI /` → `cache-control: no-store` + the Link header;

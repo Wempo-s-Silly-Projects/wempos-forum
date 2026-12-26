@@ -20,15 +20,12 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import worker, { hardMaintenanceScene, maintenanceResponse } from "../worker.ts";
 import { makeEnv } from "./helpers/d1.ts";
-import { makeFakeDocument, asFake } from "./helpers/fake-dom.ts";
-// @ts-expect-error -- plain browser module, no types
-import { pickLocale, render } from "../public/maintenance.js";
 
 const PAGE = readFileSync(new URL("../public/maintenance.html", import.meta.url), "utf8");
-const KEYS = ["maintenance.movingTitle", "maintenance.movingBody", "maintenance.checkBack", "maintenance.upkeepTitle", "maintenance.upkeepBody"];
+const SCRIPT = readFileSync(new URL("../public/maintenance.js", import.meta.url), "utf8");
 
 const ASSETS = {
   async fetch(request: Request): Promise<Response> {
@@ -89,43 +86,17 @@ test("the page is stamped with the scene, may load locales, and stays locked dow
   }
 });
 
+// Wempo's own page (Dec 21): one short message for every scene, no artwork.
 test("the static page needs nothing the CSP forbids", () => {
   assert.doesNotMatch(PAGE, /\sstyle=|\son[a-z]+=/i, "no inline styles or handlers");
-  assert.match(PAGE, /<script type="module" src="\/maintenance\.js"><\/script>/);
-  assert.equal(PAGE.match(/href="#blaxel"/g)?.length, 2, "both scenes draw the same Blaxel");
-  assert.match(PAGE, /<body data-scene="upkeep">/, "upkeep is the default without a rewriter");
+  assert.match(PAGE, /<script src="\/maintenance\.js" defer><\/script>/);
+  assert.match(PAGE, /<link rel="stylesheet" href="\/maintenance\.css">/);
+  assert.match(PAGE, /<main id="main"/, "where maintenance.js puts its message");
 });
 
-test("every locale carries the maintenance copy and English matches the page's built-in text", async () => {
-  const dir = new URL("../public/locales/", import.meta.url);
-  const files = readdirSync(dir).filter((name) => name.endsWith(".json"));
-  assert.equal(files.length, 74);
-  for (const file of files) {
-    const strings = JSON.parse(readFileSync(new URL(file, dir), "utf8")) as Record<string, string>;
-    for (const key of KEYS) assert.ok(strings[key]?.trim(), `${file} ${key}`);
-  }
-  const en = JSON.parse(readFileSync(new URL("en.json", dir), "utf8")) as Record<string, string>;
-  const g = globalThis as { document?: unknown };
-  g.document = makeFakeDocument();
-  try {
-    const copy = asFake((g.document as { createElement(tag: string): unknown }).createElement("div"));
-    render(copy, "moving", {});
-    const named = (key: string) => en[key]?.replaceAll("{siteName}", "Wempo's Forum");
-    assert.equal(copy.children[0]?.textContent, "Wempo's Forum is moving your data to a fresh new home:3");
-    assert.equal(copy.children[1]?.textContent, named("maintenance.movingBody"));
-    render(copy, "upkeep", { "maintenance.upkeepTitle": "wartung" });
-    assert.equal(copy.children[0]?.textContent, "wartung");
-    assert.equal(copy.children[1]?.textContent, named("maintenance.upkeepBody"), "missing keys fall back to English");
-  } finally {
-    delete g.document;
-  }
-});
-
-test("the visitor's language is matched like the forum does", () => {
-  assert.equal(pickLocale(["de-AT", "en"]), "de");
-  assert.equal(pickLocale(["zh-TW"]), "zh-Hant");
-  assert.equal(pickLocale(["zh-CN"]), "zh-Hans");
-  assert.equal(pickLocale(["sr-Latn-RS"]), "sr-Latn");
-  assert.equal(pickLocale(["xx", "fr-CA"]), "fr");
-  assert.equal(pickLocale(["xx"]), "en");
+test("the message and a way to try again are there with and without scripts", () => {
+  assert.match(PAGE, /<noscript>[^]*down for maintenance[^]*<a href="\/">[^]*<\/noscript>/);
+  assert.match(SCRIPT, /getElementById\("main"\)/);
+  assert.match(SCRIPT, /down for maintenance/);
+  assert.match(SCRIPT, /retry\.href = "\/"/);
 });
