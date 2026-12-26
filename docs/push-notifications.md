@@ -57,6 +57,10 @@ argument.
 
 ## What members see
 
+Settings > notification types > **install the forum** puts the forum on the
+home screen or desktop with its own icon. Browsers that offer an install
+prompt get a button; the others get told which menu item to pick.
+
 Settings > notification types > **phone notifications**:
 
 - One switch, **off by default**. The browser's permission prompt only shows
@@ -64,7 +68,9 @@ Settings > notification types > **phone notifications**:
 - On iPhone/iPad outside the home-screen app, the switch is replaced by a
   note: add the forum to the home screen first (Share, then Add to Home
   Screen) and open it from there. That's an Apple rule.
-- Per-type switches: replies to my posts, mentions, private messages.
+- Per-type switches: replies to my posts, mentions, private messages. The
+  private message switch only shows while the forum's own private messages are
+  on (they live on Wempo Chat now, which doesn't send pushes yet).
 - What a private message shows on the lock screen:
   - **just "new message"** (the default: no sender, no text);
   - who it's from;
@@ -88,8 +94,12 @@ lying on a table shouldn't tell anyone who you're talking to.
   in a thread you follow" and uses the replies switch.
 - **Private messages** buzz the other member (or the other group members),
   never across a block pair, never from an actively banned sender.
-- Held posts (waiting for approval), posts by the AI bots and replies made
-  through `/mcp` don't send a push. Edits never do.
+- Replies by WemposClaude and through `/mcp` buzz like anyone else's.
+- Held posts (waiting for approval) don't send a push, and neither does
+  approving one: nobody but its author gets a bell row for it either. Edits
+  never do.
+- **Signing out** takes that browser off the list, so the next person using it
+  never sees somebody else's notifications.
 
 ## Limits (free plan)
 
@@ -104,12 +114,27 @@ lying on a table shouldn't tell anyone who you're talking to.
   a subscription with any other endpoint is refused. Add a host to
   `PUSH_HOST_SUFFIXES` in `api/core/web-push.ts` if a new browser needs it.
 
+## How well it works
+
+Staff see it under admin > Site health > phone notifications, last 30 days:
+
+- how many of the signed-in members have at least one device on;
+- per day: sent (the push service took it), failed (it didn't, or the device
+  was gone) and opened (tapped within an hour of being sent).
+
+Only totals are kept (`push_daily`: day, kind, four numbers), for 90 days.
+Who got or tapped what is never stored. Test notifications aren't counted.
+
+If a browser drops or swaps its subscription, the service worker signs up
+again and the new one takes the old one's place and name.
+
 ## Data
 
 Migration 0134 adds `push_subscriptions` (per device: member, endpoint, the
 browser's public encryption key and auth secret, a label like "Firefox ·
 Android", added and last-delivered times) and `push_prefs` (per member: the
 three switches and the DM preview choice). Both go away with the account.
+`push_daily` holds totals only, nothing about a member.
 
 **Download my data** includes `pushDevices` (label and times) and
 `settings.pushPrefs`. The endpoint URL and the browser's keys are left out:
@@ -122,10 +147,12 @@ that phone, and they're useless anywhere else.
 |---|---|
 | `GET /api/me/push` | `{configured, publicKey, prefs, devices}` |
 | `PUT /api/me/push/prefs` | `{reply, mention, dm, dmPreview: "none"\|"sender"\|"text"}` |
-| `POST /api/me/push/subscriptions` | the browser's `PushSubscription.toJSON()` plus `label` |
+| `POST /api/me/push/subscriptions` | the browser's `PushSubscription.toJSON()` plus `label`, or `replaces` (the old endpoint) from the service worker |
 | `DELETE /api/me/push/subscriptions/:id` | remove one of my devices |
 | `POST /api/me/push/unsubscribe` | `{endpoint}`: this browser turned it off |
 | `POST /api/me/push/test` | a test notification to my devices |
+| `POST /api/me/push/opened` | `{type, at}`: a tap within the hour, adds one to that day's total |
+| `GET /api/admin/push-stats?days=7\|30` | staff: the totals above |
 
 Writes are signed in + same Origin + CSRF and on the write rate limit;
 removing a device works for banned members too, adding one doesn't.

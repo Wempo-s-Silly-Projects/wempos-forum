@@ -1,7 +1,7 @@
 -- 0134_push_subscriptions.sql: phone notifications (Web Push) for members who
 -- turn them on (api/push.ts, docs/push-notifications.md).
 --
--- Additive only: two new tables, nothing dropped, nothing rewritten.
+-- Additive only: three new tables, nothing dropped, nothing rewritten.
 --
 -- push_subscriptions: one row per browser/device that said yes. endpoint is
 -- the push service URL the browser gave us (unique: a device belongs to the
@@ -35,3 +35,16 @@ CREATE TABLE IF NOT EXISTS push_prefs (
   dm_preview TEXT NOT NULL DEFAULT 'none' CHECK (dm_preview IN ('none', 'sender', 'text')),
   updated_at INTEGER NOT NULL
 );
+
+-- push_daily: totals per UTC day and kind, for the staff page. Never who.
+-- sent = the push service took it, failed = it didn't, gone = the device had
+-- dropped its subscription (404/410), opened = tapped within an hour.
+CREATE TABLE IF NOT EXISTS push_daily (
+  day TEXT NOT NULL CHECK (length(day) = 10),
+  kind TEXT NOT NULL CHECK (kind IN ('reply', 'mention', 'thread', 'dm')),
+  sent INTEGER NOT NULL DEFAULT 0,
+  failed INTEGER NOT NULL DEFAULT 0,
+  gone INTEGER NOT NULL DEFAULT 0,
+  opened INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, kind)
+) WITHOUT ROWID;

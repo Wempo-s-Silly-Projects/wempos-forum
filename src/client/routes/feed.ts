@@ -44,6 +44,7 @@ import { createAccountsV2Panel } from "../accounts-v2.ts";
 import { renderPasskeySettings } from "../passkeys.ts";
 import { renderBlockedSettings } from "./blocks.ts";
 import { renderFollowingSettings } from "../follows.ts";
+import { createInstallPanel } from "../install-app.ts";
 import { renderNotificationPrefs } from "../notification-prefs.ts";
 import { createPushPanel } from "../push-settings.ts";
 import { createFolderFilter, createFolderManage, decorateSavedCards, folderAdder, folderItemsPath, FOLDERS_PATH } from "../bookmark-folders.ts";
@@ -285,6 +286,8 @@ function renderAccountSettings(
   void renderNotificationPrefs(account, {
     extras: [createTabUnreadToggle(document, storage, () => state.unreadNotifications)],
   });
+  // The forum as an app, with its own icon and window.
+  account.append(createInstallPanel(document));
   // Phone notifications (Web Push): off until the member taps the switch.
   account.append(createPushPanel(document));
   // Welcome tips (v5.96.0 Part D): the first-week onboarding cards' switch,

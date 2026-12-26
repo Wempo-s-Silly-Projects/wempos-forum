@@ -24,7 +24,8 @@
 // tests/e2e/*.e2e.ts file against it in Chromium. Any failed action fails
 // the run. Never points at beta or the live site.
 //   pnpm e2e                 every spec
-//   pnpm e2e:phone           the slow-phone gate (tests/e2e/*.phone.ts)
+//   pnpm e2e:phone           the slow-phone gate and the notification check
+//                            (tests/e2e/*.phone.ts), one at a time
 //   pnpm e2e posts           only specs whose file name contains "posts"
 import { execFileSync, spawnSync, spawn } from "node:child_process";
 import { mkdirSync, readdirSync } from "node:fs";
@@ -71,7 +72,7 @@ async function main(): Promise<number> {
       "try { await buildWorld(); } finally { await closeBrowser(); }"], { cwd: ROOT, stdio: "inherit", env });
     if (world.status !== 0) throw new Error("making the owner, members and admin failed");
     const code = await new Promise<number>((resolveCode) => {
-      const run = spawn(process.execPath, ["--test", `--test-concurrency=${CONCURRENCY}`, ...specs], { cwd: ROOT, stdio: "inherit", env });
+      const run = spawn(process.execPath, ["--test", `--test-concurrency=${phone ? 1 : CONCURRENCY}`, ...specs], { cwd: ROOT, stdio: "inherit", env });
       const timer = setTimeout(() => { process.stderr.write("browser check ran past its time limit\n"); run.kill("SIGKILL"); }, TIME_LIMIT_MS - (Date.now() - started));
       run.on("exit", (status) => { clearTimeout(timer); resolveCode(status ?? 1); });
     });

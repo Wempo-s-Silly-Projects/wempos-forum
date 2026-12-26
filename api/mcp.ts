@@ -56,6 +56,7 @@ import { wroteRow } from "./core/write-result.ts";
 import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { THREAD_REPLY_INSERT_SQL } from "../constants.ts";
 import { LOBBY_CHAT_MAX_CHARS, insertLobbyMessage, lobbyMessageRows, lobbyOnlineCount } from "./chat.ts";
+import { schedulePostPush } from "./push.ts";
 import { publicRole } from "./core/roles.ts";
 import { BOARD_VALUES, GENERAL_BOARD_DEFAULT, SUGGESTIONS_BOARD, boardField, isStaffOnlyBoard } from "./boards.ts";
 import { applyWordFilter } from "./filter.ts";
@@ -760,6 +761,7 @@ async function createRootPost(env: Env, ctx: AgentCtx, rawBody: unknown, rawBoar
   } catch (error) {
     console.error("mcp: mention fan-out failed", postId, loggable(error));
   }
+  void schedulePostPush(env, ctx.request, { postId, actorId: agent.id, actorUsername: agent.username });
   void syncSearchPosts(env, ctx.request, [postId]);
   return { id: postId, url: ctx.origin + "/posts/" + postId, board };
 }
@@ -816,6 +818,7 @@ async function createReply(env: Env, args: Args, ctx: AgentCtx) {
   await bumpThreadForReply(db, now, bumpTargetId, replyId);
   const recipientId = target.author_id === null || target.author_id === undefined ? null : Number(target.author_id);
   await replyFanOut(db, { agent, message, targetId, replyId, recipientId, bumpTargetId, now });
+  void schedulePostPush(env, ctx.request, { postId: replyId, actorId: agent.id, actorUsername: agent.username });
   void syncSearchPosts(env, ctx.request, [replyId]);
   return { id: replyId, url: ctx.origin + "/posts/" + replyId, parent_id: targetId };
 }

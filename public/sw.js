@@ -669,9 +669,52 @@ async function pushShow(event) {
   }
   const { title, body } = pushText(data, await pushWords());
   const tag = typeof data.tag === "string" ? data.tag.slice(0, 64) : "forum";
+  const opened = { type: data.type, at: data.at };
   return self.registration.showNotification(title, {
-    body, tag, icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", data: { url: pushSafePath(data.url) },
+    body, tag, icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", data: { url: pushSafePath(data.url), opened },
   });
+}
+
+// A write from the worker itself: it asks for the member's CSRF token first,
+// like a page does at start-up. Signed out or offline: nothing happens.
+async function pushPost(path, body) {
+  const session = await fetch("/api/session", { credentials: "same-origin", cache: "no-store" });
+  const token = session.ok ? (await session.json()).csrfToken : "";
+  if (!token) return null;
+  return fetch(path, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", "X-CSRF-Token": token },
+    body: JSON.stringify(body),
+  });
+}
+
+// Staff see how many people came back within an hour of a notification: a
+// daily total, never who (api/push.ts handleOpened).
+const PUSH_COUNTED = ["reply", "mention", "thread", "dm"];
+async function pushCountOpened(opened) {
+  if (!opened || !PUSH_COUNTED.includes(opened.type) || typeof opened.at !== "number") return;
+  if (Date.now() / 1000 - opened.at > 3600) return;
+  await pushPost("/api/me/push/opened", { type: opened.type, at: opened.at }).catch(() => null);
+}
+
+function pushKeyBytes(value) {
+  const base64 = (value + "===".slice((value.length + 3) % 4)).replace(/-/g, "+").replace(/_/g, "/");
+  return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+}
+
+// The browser threw its subscription away or swapped it by itself. Tell the
+// forum the new one, or the phone would just go quiet.
+async function pushRenew(event) {
+  let next = event.newSubscription || await self.registration.pushManager.getSubscription();
+  if (!next) {
+    const response = await fetch("/api/me/push", { credentials: "same-origin", cache: "no-store" });
+    const info = response.ok ? await response.json() : {};
+    if (!info.publicKey) return;
+    next = await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKeyBytes(info.publicKey) });
+  }
+  const old = event.oldSubscription ? event.oldSubscription.endpoint : undefined;
+  await pushPost("/api/me/push/subscriptions", { ...next.toJSON(), replaces: old });
 }
 
 async function pushOpen(path) {
@@ -692,7 +735,12 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const data = event.notification.data || {};
-  event.waitUntil(pushOpen(pushSafePath(data.url)));
+  // The page opens first; the count can never hold it up or stop it.
+  event.waitUntil(Promise.all([pushOpen(pushSafePath(data.url)), pushCountOpened(data.opened)]));
+});
+
+self.addEventListener("pushsubscriptionchange", (event) => {
+  event.waitUntil(pushRenew(event).catch(() => {}));
 });
 
 // The settings page hands over the notification words in the member's

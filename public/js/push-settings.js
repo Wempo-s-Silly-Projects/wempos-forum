@@ -141,12 +141,13 @@ function checkbox(doc          , labelKey        , checked         )            
 }
 
 // Per-type switches and the lock-screen preview pick, saved on every change.
-function createPrefsControls(doc          , prefs       , save                                   )                 {
+function createPrefsControls(doc          , prefs       , privateMessages         , save                                   )                 {
   const wrap = doc.createElement("div");
   wrap.className = "push-prefs";
   let current = { ...prefs };
   const boxes = new Map                          ();
   for (const [name, key] of TYPE_KEYS) {
+    if (name === "dm" && !privateMessages) continue;
     const [label, box] = checkbox(doc, key, current[name]);
     boxes.set(name, box);
     box.addEventListener("change", () => void commit({ ...current, [name]: box.checked }));
@@ -165,7 +166,7 @@ function createPrefsControls(doc          , prefs       , save                  
   select.value = current.dmPreview;
   select.addEventListener("change", () => void commit({ ...current, dmPreview: select.value }));
   previewLabel.append(select);
-  wrap.append(previewLabel);
+  if (privateMessages) wrap.append(previewLabel);
   async function commit(next       )                {
     if (await save(next)) current = next;
     for (const [name, box] of boxes) box.checked = current[name               ] === true;
@@ -231,6 +232,20 @@ async function thisBrowserIsOn(nav     , win        )                           
   if (permission !== "granted") return null;
   const reg = await nav.serviceWorker.getRegistration("/");
   return (await reg?.pushManager.getSubscription()) ? reg ?? null : null;
+}
+
+// At start-up, for a member whose browser has notifications on: the words the
+// service worker shows follow the language the page is in now.
+export async function keepPushFresh(nav      = navigator, win         = window)                {
+  handStrings(await thisBrowserIsOn(nav, win));
+}
+
+const SIGN_OUT_WAIT_MS = 3000;
+// Before a sign-out: this browser stops getting the member's notifications,
+// so the next person using it never sees them. Never holds the sign-out up.
+export async function forgetPushDevice(nav      = navigator, win         = window, apiFn          = api)                {
+  const forget = async ()                => { if (await thisBrowserIsOn(nav, win)) await turnOff(nav, apiFn); };
+  await Promise.race([forget().catch(() => {}), new Promise      ((done) => { setTimeout(done, SIGN_OUT_WAIT_MS); })]);
 }
 
 // Fills the panel once GET /api/me/push answered.
@@ -303,7 +318,7 @@ async function fillPanel(panel             , doc          , data         , { win
   testButton.textContent = t("push.test");
   testButton.addEventListener("click", () => void apiFn(PUSH_PATH + "/test", { method: "POST" })
     .then((result) => { showDevices(fieldOf(result, "devices")); say("push.testSent"); }, () => say("notifPrefs.saveError")));
-  panel.append(toggleLabel, createPrefsControls(doc, prefsFrom(fieldOf(data, "prefs")), save), devicesNode, testButton, status);
+  panel.append(toggleLabel, createPrefsControls(doc, prefsFrom(fieldOf(data, "prefs")), fieldOf(data, "privateMessages") !== false, save), devicesNode, testButton, status);
   showDevices(fieldOf(data, "devices"));
 }
 

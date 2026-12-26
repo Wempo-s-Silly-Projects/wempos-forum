@@ -27,6 +27,8 @@
 //   DELETE /api/me/push/subscriptions/:id  remove one of my devices
 //   POST   /api/me/push/unsubscribe        {endpoint} (this browser turned it off)
 //   POST   /api/me/push/test               a test buzz to my devices
+//   POST   /api/me/push/opened             {type, at}: a tap within the hour (a daily total)
+//   GET    /api/admin/push-stats?days=7    staff: totals per day, how many turned it on
 //
 // Inert without the owner's VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY /
 // VAPID_SUBJECT Worker secrets: GET says configured:false, subscribing is a
@@ -47,13 +49,15 @@
 //   a block pair, never from an actively banned sender.
 // Lock-screen privacy: a private message shows no sender and no text unless
 // the member picked "who it's from" or "who and the text" (dm_preview).
-import { forumDb, type ForumStatement } from "./core/forum-db.ts";
-import { assertNotBanned, requireSignedInRead, requireUser } from "./core/auth.ts";
+import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
+import { assertNotBanned, requireSignedInRead, requireStaff, requireUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
+import { isModuleOn } from "./core/modules.ts";
 import { maskedExcerpt } from "./core/spoilers.ts";
 import { ACTIVE_BAN_SQL, viewablePostForViewerSql } from "./core/visibility.ts";
 import { isAllowedPushEndpoint, sendWebPush, vapidKeysFrom, type VapidKeys } from "./core/web-push.ts";
+import { ANALYTICS_WINDOWS, RETENTION_DAYS, utcDay } from "./analytics.ts";
 import { executionContextFor } from "./search-index.ts";
 
 export const MAX_PUSH_DEVICES_PER_MEMBER = 10;
@@ -61,6 +65,8 @@ export const MAX_PUSH_DEVICES_PER_MEMBER = 10;
 export const MAX_PUSH_SENDS_PER_EVENT = 10;
 export const DM_PREVIEW_CHARS = 100;
 export const DM_PREVIEWS: readonly string[] = Object.freeze(["none", "sender", "text"]);
+// A tap counts as "came back because of it" for this long after the push.
+export const OPENED_WINDOW_SECONDS = 3600;
 const LABEL_MAX = 60;
 const MENTION_LABEL_PREFIX = "You were mentioned by ";
 const TABLE = "push_subscriptions";
@@ -74,26 +80,51 @@ export interface PushPayload {
   readonly url: string;
   readonly tag: string;
 }
+type CountedKind = "reply" | "mention" | "thread" | "dm";
+const COUNTED_KINDS: readonly CountedKind[] = Object.freeze(["reply", "mention", "thread", "dm"]);
+const isCountedKind = (value: unknown): value is CountedKind => COUNTED_KINDS.some((kind) => kind === value);
+interface SendResult { readonly id: number; readonly type: PushPayload["type"]; readonly status: number }
+const isGone = ({ status }: SendResult): boolean => status === 404 || status === 410;
+const isSent = ({ status }: SendResult): boolean => status >= 200 && status < 300;
 
 export const pushKeys = (env: Env): VapidKeys | null => vapidKeysFrom(env);
 
 // ---- sending ----------------------------------------------------------------
 
+// One upsert per kind: today's totals. Tests aren't counted.
+function dailyCountStatements(db: ForumDb, results: readonly SendResult[]): ForumStatement[] {
+  return COUNTED_KINDS.flatMap((kind) => {
+    const ofKind = results.filter((r) => r.type === kind);
+    if (ofKind.length === 0) return [];
+    const sent = ofKind.filter(isSent).length;
+    const gone = ofKind.filter(isGone).length;
+    return [db.prepare(
+      "INSERT INTO push_daily (day, kind, sent, failed, gone) VALUES (?, ?, ?, ?, ?) ON CONFLICT(day, kind) DO UPDATE SET " +
+      "sent = sent + excluded.sent, failed = failed + excluded.failed, gone = gone + excluded.gone",
+    ).bind(utcDay(), kind, sent, ofKind.length - sent - gone, gone)];
+  });
+}
+
 async function deliver(env: Env, keys: VapidKeys, rows: readonly Row[], payloadFor: (row: Row) => PushPayload,
   options: { urgency?: "normal" | "high"; topic?: string } = {}): Promise<{ sent: number; removed: number }> {
   const fetchFn = env.PUSH_FETCH ?? fetch;
-  const results = await Promise.all(rows.slice(0, MAX_PUSH_SENDS_PER_EVENT).map(async (row) => ({
-    id: Number(row.id),
-    status: await sendWebPush(
-      { endpoint: String(row.endpoint), p256dh: String(row.p256dh), auth: String(row.auth) },
-      payloadFor(row), keys, { fetchFn, urgency: options.urgency ?? "normal", ...(options.topic ? { topic: options.topic } : {}) },
-    ),
-  })));
+  const at = nowSeconds();
+  const results: SendResult[] = await Promise.all(rows.slice(0, MAX_PUSH_SENDS_PER_EVENT).map(async (row) => {
+    const payload = payloadFor(row);
+    return {
+      id: Number(row.id),
+      type: payload.type,
+      status: await sendWebPush(
+        { endpoint: String(row.endpoint), p256dh: String(row.p256dh), auth: String(row.auth) },
+        { ...payload, at }, keys, { fetchFn, urgency: options.urgency ?? "normal", ...(options.topic ? { topic: options.topic } : {}) },
+      ),
+    };
+  }));
   // 404/410 = the browser dropped this device: forget it.
-  const gone = results.filter((r) => r.status === 404 || r.status === 410).map((r) => r.id);
-  const ok = results.filter((r) => r.status >= 200 && r.status < 300).map((r) => r.id);
+  const gone = results.filter(isGone).map((r) => r.id);
+  const ok = results.filter(isSent).map((r) => r.id);
   const db = forumDb(env);
-  const statements: ForumStatement[] = [];
+  const statements: ForumStatement[] = dailyCountStatements(db, results);
   if (gone.length > 0) {
     statements.push(db.prepare("DELETE FROM " + TABLE + " WHERE id IN (SELECT value FROM json_each(?))")
       .bind(JSON.stringify(gone)));
@@ -254,6 +285,10 @@ function readDevice(body: Readonly<Record<string, unknown>>) {
   return {
     endpoint: String(endpoint), p256dh: p256dh.replace(/=+$/, ""), auth: auth.replace(/=+$/, ""),
     label: cleanLabel(body.label),
+    // The browser swapped its subscription by itself: the old one goes, and
+    // the new row keeps its name.
+    replaces: typeof body.replaces === "string" && body.replaces.length <= 1024 && body.replaces !== endpoint
+      ? body.replaces : null,
   };
 }
 
@@ -270,6 +305,10 @@ async function handleAddDevice(request: Request, env: Env, userId: number) {
   if (!pushKeys(env)) throw new HttpError(503, NOT_SET_UP);
   const device = readDevice(await readJson(request));
   const db = forumDb(env);
+  const replaced = device.replaces === null ? null : await db.prepare(
+    "DELETE FROM " + TABLE + " WHERE endpoint = ? AND user_id = ? RETURNING label",
+  ).bind(device.replaces, userId).first<Row>();
+  const label = device.label || cleanLabel(replaced?.label);
   // Upsert on the endpoint (the device follows the account that said yes
   // last), then keep only this member's newest MAX devices.
   await db.batch([
@@ -277,7 +316,7 @@ async function handleAddDevice(request: Request, env: Env, userId: number) {
       "INSERT INTO " + TABLE + " (user_id, endpoint, p256dh, auth, label, created_at) VALUES (?, ?, ?, ?, ?, ?) " +
       "ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth, " +
       "label = excluded.label, created_at = excluded.created_at, last_success_at = NULL",
-    ).bind(userId, device.endpoint, device.p256dh, device.auth, device.label, nowSeconds()),
+    ).bind(userId, device.endpoint, device.p256dh, device.auth, label, nowSeconds()),
     db.prepare(
       "DELETE FROM " + TABLE + " WHERE user_id = ? AND id NOT IN (" +
       "SELECT id FROM " + TABLE + " WHERE user_id = ? ORDER BY id DESC LIMIT " + MAX_PUSH_DEVICES_PER_MEMBER + ")",
@@ -296,11 +335,51 @@ async function handleTest(env: Env, userId: number) {
   return json({ ...result, devices: await readPushDevices(env, userId) });
 }
 
+// A tap on a notification sent in the last hour adds one to that day's total
+// (never more than were sent). Nothing about who tapped is kept.
+async function handleOpened(request: Request, env: Env) {
+  const { type, at } = await readJson(request);
+  const now = nowSeconds();
+  if (!isCountedKind(type) || typeof at !== "number" || !Number.isSafeInteger(at) || at > now || at < now - OPENED_WINDOW_SECONDS) {
+    throw new HttpError(400, "send the type and time of a notification from the last hour.");
+  }
+  await forumDb(env).prepare("UPDATE push_daily SET opened = MIN(opened + 1, sent) WHERE day = ? AND kind = ?")
+    .bind(utcDay(0, at * 1000), type).run();
+  return json({ ok: true });
+}
+
+// Staff: totals per day, and how many signed-in members turned it on.
+async function handleStats(request: Request, env: Env, url: URL) {
+  await requireStaff(request, env, false);
+  const raw = url.searchParams.get("days") ?? "7";
+  if (!Object.hasOwn(ANALYTICS_WINDOWS, raw)) throw new HttpError(400, "pick 7 or 30 days.");
+  const days = Number(raw);
+  const db = forumDb(env);
+  const [, daily, on, signedIn] = await db.batch<Row>([
+    db.prepare("DELETE FROM push_daily WHERE day < ?").bind(utcDay(RETENTION_DAYS)),
+    db.prepare("SELECT day, SUM(sent) AS sent, SUM(failed + gone) AS failed, SUM(opened) AS opened FROM push_daily " +
+      "WHERE day >= ? GROUP BY day ORDER BY day LIMIT ?").bind(utcDay(days - 1), days + 1),
+    db.prepare("SELECT COUNT(DISTINCT user_id) AS n FROM " + TABLE),
+    db.prepare("SELECT COUNT(DISTINCT user_id) AS n FROM sessions WHERE user_id IS NOT NULL AND expires_at > ?").bind(nowSeconds()),
+  ]);
+  return json({
+    configured: Boolean(pushKeys(env)),
+    days,
+    membersOn: Number(on?.results?.[0]?.n ?? 0),
+    membersSignedIn: Number(signedIn?.results?.[0]?.n ?? 0),
+    daily: (daily?.results ?? []).map((row) => ({
+      day: String(row.day), sent: Number(row.sent), failed: Number(row.failed), opened: Number(row.opened),
+    })),
+  });
+}
+
 async function handleGet(request: Request, env: Env) {
   const { user } = await requireSignedInRead(request, env);
   const keys = pushKeys(env);
   return json({
     configured: Boolean(keys),
+    // Private messages live on Wempo Chat while the forum's own are off.
+    privateMessages: await isModuleOn(env, "chat", request),
     publicKey: keys ? keys.publicKey : null,
     prefs: await readPushPrefs(env, Number(user.id)),
     devices: await readPushDevices(env, Number(user.id)),
@@ -312,6 +391,7 @@ const WRITE_ROUTES: Readonly<Record<string, string>> = Object.freeze({
   "/api/me/push/subscriptions": "POST",
   "/api/me/push/unsubscribe": "POST",
   "/api/me/push/test": "POST",
+  "/api/me/push/opened": "POST",
 });
 
 async function handlePushRoute(request: Request, env: Env, path: string, method: string): Promise<Response | null> {
@@ -339,6 +419,7 @@ async function handlePushRoute(request: Request, env: Env, path: string, method:
     await db.prepare("DELETE FROM " + TABLE + " WHERE endpoint = ? AND user_id = ?").bind(endpoint, userId).run();
     return json({ devices: await readPushDevices(env, userId) });
   }
+  if (path === "/api/me/push/opened") return handleOpened(request, env);
   await assertNotBanned(env, userId);
   if (path === "/api/me/push/subscriptions") return handleAddDevice(request, env, userId);
   if (path === "/api/me/push/test") return handleTest(env, userId);
@@ -352,6 +433,7 @@ async function handlePushRoute(request: Request, env: Env, path: string, method:
 }
 
 export async function handlePushRoutes(request: Request, env: Env, url: URL, path: string, method: string) {
+  if (path === "/api/admin/push-stats" && method === "GET") return handleStats(request, env, url);
   if (path !== "/api/me/push" && !path.startsWith("/api/me/push/")) return null;
   return await handlePushRoute(request, env, path, method);
 }

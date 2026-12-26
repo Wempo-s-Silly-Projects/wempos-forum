@@ -151,4 +151,9 @@ function startBootModules(doc         , win         , failed                    
   else win.addEventListener("load", startLater, { once: true });
 }
 
-if (typeof document !== "undefined" && typeof window !== "undefined") bootWhenReady(document, window, navigator);
+if (typeof document !== "undefined" && typeof window !== "undefined") {
+  // The browser offers installing once, maybe before the app is there: kept
+  // for the button in Settings (install-app.ts). Its own offer still shows.
+  window.addEventListener("beforeinstallprompt", (event) => { Object.assign(window, { forumInstallPrompt: event }); });
+  bootWhenReady(document, window, navigator);
+}

@@ -24,6 +24,7 @@
 // and the phone bar are drawn here from the one list in nav-items.js — the
 // header as Browse menu + direct links + Account menu, the phone bar as its
 // slots + a More menu holding the same Browse grouping.
+import { forgetPushDevice } from "../push-settings.ts";
 import { clearAllShare } from "../share.ts";
 import { clearAllInvite } from "../invite.ts";
 import { api, setCsrfToken } from "../api.ts";
@@ -399,6 +400,7 @@ export const ACTIONS = {
     // Wave 24: the local wipe rides a finally, so a network error or 5xx on
     // the POST still cleans a shared browser; the error then propagates to
     // handleClick's status line and the browser stays put (no fake success).
+    await forgetPushDevice();
     try {
       await api("/api/auth/logout", { method: "POST" });
     } finally {

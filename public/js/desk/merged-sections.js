@@ -33,6 +33,7 @@ import { createChatAccounts, createChatMessages, createChatReports } from "./wem
 import { createAttachmentQueue, createAvatarQueue, createEmojiQueue, createGifQueue } from "./media.js";
 import { createProfileReportQueue, createReportQueue } from "./reports.js";
 import { createSiteHealthPanel } from "./site-health.js";
+import { createPushStats, PUSH_STATS_URL,                } from "./push-stats.js";
 import { createVisitsPanel, visitsUrl } from "./visits.js";
                                                                             
                                               
@@ -77,6 +78,7 @@ import { createVisitsPanel, visitsUrl } from "./visits.js";
                                  
                      
                      
+                          
  
 
 // The desk payloads are server-shaped lists: this module only regroups them
@@ -212,14 +214,19 @@ export function buildMedia(parts                                             , d
 }
 
 export async function loadSiteHealth(fetcher             )                          {
-  const [health, visits] = await Promise.all([fetcher("/api/admin/site-health"), fetcher(visitsUrl(7))]);
+  const [health, visits, push] = await Promise.all([
+    fetcher("/api/admin/site-health"), fetcher(visitsUrl(7)),
+    // Its tables are newer than the rest: without them this part is left out.
+    fetcher           (PUSH_STATS_URL).catch(() => null),
+  ]);
   // Server-shaped payloads, read by the panels as before.
-  return { health: health              , visits: visits               };
+  return { health: health              , visits: visits              , push };
 }
 
 export function buildSiteHealth(data                , document          )                {
   return [
     createSiteHealthPanel(data.health, document),
     createDeskPart(document, "admin.section.visits", "admin.lede.visits", createVisitsPanel(data.visits, document)),
+    ...(data.push ? [createDeskPart(document, "push.title", "desk.push.lede", createPushStats(document, data.push))] : []),
   ];
 }

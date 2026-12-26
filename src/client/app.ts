@@ -112,6 +112,7 @@ import { paintBetaBanner } from "./beta-banner.ts";
 import { attachRecentSearches } from "./recent-searches.ts";
 import { wireSkipLink } from "./skip-link.ts";
 import { registerServiceWorker } from "./sw-register.ts";
+import { keepPushFresh } from "./push-settings.ts";
 import { renderOfflineFallback, startOfflineSync, syncOfflineSession } from "./offline-app.ts";
 import { captureMoreFocus, restoreMoreFocus } from "./thread-actions.ts";
 // Batch J: route progress bar, after-render polish, global shortcuts,
@@ -236,6 +237,10 @@ async function prepareRouteContext(version: unknown): Promise<RouteContext | nul
   state.currentUser = session.user;
   // Offline copies + reply outbox belong to this member (wiped on a change).
   syncOfflineSession(session.user);
+  if (session.user && !pushFresh) {
+    pushFresh = true;
+    keepPushFresh().catch(() => {});
+  }
   // Auto-translate off switch: a member's account choice wins on this device.
   syncAutoTranslateFromSession(session.user);
   markSessionKnown();
@@ -864,6 +869,8 @@ async function fillVersionTag() {
 // The banner shows once per page load; the reload button is a plain
 // location.reload() and the copy rides textContent — the CSP stays pure.
 let staleBuildBannerShown = false;
+// The service worker's words are handed over once per page load.
+let pushFresh = false;
 function showStaleBuildBanner() {
   if (staleBuildBannerShown || document.querySelector(".stale-build-banner")) return;
   staleBuildBannerShown = true;

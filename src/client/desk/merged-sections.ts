@@ -33,6 +33,7 @@ import { createChatAccounts, createChatMessages, createChatReports } from "./wem
 import { createAttachmentQueue, createAvatarQueue, createEmojiQueue, createGifQueue } from "./media.ts";
 import { createProfileReportQueue, createReportQueue } from "./reports.ts";
 import { createSiteHealthPanel } from "./site-health.ts";
+import { createPushStats, PUSH_STATS_URL, type PushStats } from "./push-stats.ts";
 import { createVisitsPanel, visitsUrl } from "./visits.ts";
 import type { ChatAccount, ChatMessage, ChatReport } from "./wempo-chat.ts";
 import type { VisitsData } from "./visits.ts";
@@ -77,6 +78,7 @@ export interface ChatLogData {
 export interface SiteHealthData {
   health: HealthData;
   visits: VisitsData;
+  push?: PushStats | null;
 }
 
 // The desk payloads are server-shaped lists: this module only regroups them
@@ -212,14 +214,19 @@ export function buildMedia(parts: readonly (MediaPart & { items: unknown })[], d
 }
 
 export async function loadSiteHealth(fetcher: DeskFetcher): Promise<SiteHealthData> {
-  const [health, visits] = await Promise.all([fetcher("/api/admin/site-health"), fetcher(visitsUrl(7))]);
+  const [health, visits, push] = await Promise.all([
+    fetcher("/api/admin/site-health"), fetcher(visitsUrl(7)),
+    // Its tables are newer than the rest: without them this part is left out.
+    fetcher<PushStats>(PUSH_STATS_URL).catch(() => null),
+  ]);
   // Server-shaped payloads, read by the panels as before.
-  return { health: health as HealthData, visits: visits as VisitsData };
+  return { health: health as HealthData, visits: visits as VisitsData, push };
 }
 
 export function buildSiteHealth(data: SiteHealthData, document: Document): HTMLElement[] {
   return [
     createSiteHealthPanel(data.health, document),
     createDeskPart(document, "admin.section.visits", "admin.lede.visits", createVisitsPanel(data.visits, document)),
+    ...(data.push ? [createDeskPart(document, "push.title", "desk.push.lede", createPushStats(document, data.push))] : []),
   ];
 }

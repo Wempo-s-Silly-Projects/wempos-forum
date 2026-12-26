@@ -25,6 +25,7 @@
 // env.PUSH_FETCH; each test decrypts what "the phone" got.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { makeEnv, makeLimiters, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedBan, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
@@ -287,7 +288,8 @@ test("a reply buzzes the post's author (detached), not the replier; payload says
   assert.equal(sent.headers.get("content-encoding"), "aes128gcm");
   assert.match(sent.headers.get("authorization") ?? "", /^vapid t=[\w-]+\.[\w-]+\.[\w-]+, k=[\w-]+$/);
   assert.ok(Number(sent.headers.get("ttl")) > 0);
-  const payload = await alicePhone.decrypt(sent.body);
+  const { at, ...payload } = await alicePhone.decrypt(sent.body);
+  assert.ok(Math.abs(Number(at) - now()) <= 5, "says when it was sent");
   assert.deepEqual(payload, { type: "reply", actor: "bob", url: `/posts/${root}`, tag: `post-${(await res.json<{ id: number }>()).id}` });
   assert.ok(Number((w.db.prepare("SELECT last_success_at FROM push_subscriptions WHERE endpoint = ?").get(alicePhone.endpoint) as { last_success_at: number }).last_success_at) > 0);
 });
@@ -398,7 +400,8 @@ test("DM privacy default: no sender, no text on the lock screen", async () => {
   await w.settle();
   assert.equal(w.service.sent.length, 1);
   const sent = w.service.sent[0] ?? assert.fail("sent");
-  const payload = await alicePhone.decrypt(sent.body);
+  const { at, ...payload } = await alicePhone.decrypt(sent.body);
+  assert.equal(typeof at, "number");
   assert.deepEqual(payload, { type: "dm", url: "/", tag: `dm-${thread}` });
   assert.equal(sent.headers.get("urgency"), "high");
   assert.ok(!dec.decode(sent.body).includes("secret"), "ciphertext only on the wire");
@@ -508,4 +511,80 @@ test("pnpm vapid:keys makes a pair the Worker accepts, private file mode 600, ne
   } finally {
     rmSync(join(dir, ".."), { recursive: true, force: true });
   }
+});
+
+// ---- daily totals, renewals --------------------------------------------------
+
+const daily = (db: Db) => db.prepare("SELECT kind, sent, failed, gone, opened FROM push_daily ORDER BY kind").all().map((row) => ({ ...row }));
+
+test("daily totals: sent, failed, gone and opened per kind; tests aren't counted; only staff read them", async () => {
+  const w = await world({ status: (url) => (url.includes("notify.windows") ? 410 : url.includes("mozilla") ? 500 : 201) });
+  await subscribe(w, "alice");
+  await subscribe(w, "alice", "wns2-par02p.notify.windows.com");
+  await subscribe(w, "alice", "updates.push.services.mozilla.com");
+  const root = seedPost(w.db, { authorId: w.id.alice ?? 0, body: "hi" });
+  await call(w.env, `/api/posts/${root}/replies`, { method: "POST", body: { body: "yo" }, session: w.session("bob"), context: w.context });
+  await w.settle();
+  await call(w.env, "/api/me/push/test", { method: "POST", body: {}, session: w.session("alice") });
+  assert.deepEqual(daily(w.db), [{ kind: "reply", sent: 1, failed: 1, gone: 1, opened: 0 }]);
+
+  const opened = (body: unknown, name: string | null = "alice") =>
+    call(w.env, "/api/me/push/opened", { method: "POST", body, ...(name ? { session: w.session(name) } : {}) });
+  assert.equal((await opened({ type: "reply", at: now() }, null)).status, 403, "no CSRF token");
+  for (const bad of [{}, { type: "test", at: now() }, { type: "reply", at: now() - 3700 }, { type: "reply", at: now() + 60 }, { type: "reply", at: "1" }]) {
+    assert.equal((await opened(bad)).status, 400, JSON.stringify(bad));
+  }
+  assert.equal((await opened({ type: "reply", at: now() })).status, 200);
+  assert.equal((await opened({ type: "reply", at: now() })).status, 200);
+  assert.deepEqual(daily(w.db), [{ kind: "reply", sent: 1, failed: 1, gone: 1, opened: 1 }], "never more than were sent");
+
+  assert.equal((await call(w.env, "/api/admin/push-stats")).status, 401);
+  assert.equal((await call(w.env, "/api/admin/push-stats", { session: w.session("bob") })).status, 403);
+  const boss = await seedUser(w.db, { username: "boss", role: "admin" });
+  const res = await call(w.env, "/api/admin/push-stats?days=30", { session: forgeSession(w.db, boss) });
+  assert.equal(res.status, 200, await res.clone().text());
+  const stats = await res.json<{ membersOn: number; membersSignedIn: number; daily: { sent: number; failed: number; opened: number }[] }>();
+  assert.equal(stats.membersOn, 1);
+  assert.equal(stats.membersSignedIn, 3);
+  assert.deepEqual(stats.daily.map(({ sent, failed, opened: taps }) => [sent, failed, taps]), [[1, 2, 1]]);
+});
+
+test("a swapped device replaces the old one and keeps its name; never someone else's", async () => {
+  const w = await world();
+  const old = await subscribe(w, "alice");
+  const other = await subscribe(w, "bob");
+  const fresh = await fakeBrowser("https://fcm.googleapis.com/fcm/send/fresh");
+  const send = (replaces: string) => call(w.env, DEVICES, {
+    method: "POST", body: { endpoint: fresh.endpoint, keys: fresh.json.keys, replaces }, session: w.session("alice"),
+  });
+  assert.equal((await send(old.endpoint)).status, 201);
+  const rows = w.db.prepare("SELECT endpoint, label FROM push_subscriptions WHERE user_id = ?").all(w.id.alice ?? 0).map((row) => ({ ...row }));
+  assert.deepEqual(rows, [{ endpoint: fresh.endpoint, label: "Firefox · Android" }]);
+  assert.equal((await send(other.endpoint)).status, 201);
+  assert.equal(count(w.db, "push_subscriptions WHERE endpoint = ?", other.endpoint), 1, "bob's device stays");
+});
+
+test("GET says whether private messages live on this forum", async () => {
+  const w = await world();
+  const ask = async (env: TestEnv) =>
+    (await (await call(env, "/api/me/push", { session: w.session("alice") })).json<{ privateMessages: boolean }>()).privateMessages;
+  assert.equal(await ask({ ...w.env, LEGACY_FORUM_CHAT: "" } as TestEnv), false);
+  assert.equal(await ask({ ...w.env, LEGACY_FORUM_CHAT: "on" } as TestEnv), true);
+});
+
+test("a reply an agent makes through /mcp buzzes like anyone's", async () => {
+  const w = await world();
+  const token = "agent-token-for-this-test-only";
+  const env = { ...w.env, AGENT_TOKENS: JSON.stringify({ [createHash("sha256").update(token).digest("hex")]: "bob" }) } as TestEnv;
+  const phone = await subscribe(w, "alice");
+  const root = seedPost(w.db, { authorId: w.id.alice ?? 0, body: "hi" });
+  const res = await call(env, "/mcp", {
+    method: "POST", context: w.context, headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "reply", arguments: { post_id: root, body: "beep" } } }),
+  });
+  assert.equal(res.status, 200);
+  await w.settle();
+  assert.equal(w.service.sent.length, 1, await res.text());
+  const payload = await phone.decrypt((w.service.sent[0] ?? assert.fail("sent")).body);
+  assert.deepEqual([payload.type, payload.actor, payload.url], ["reply", "bob", `/posts/${root}`]);
 });
