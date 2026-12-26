@@ -1,0 +1,205 @@
+{
+  "address": "informal singular 'تو' (بساز، امتحان کن) in the whole file; never 'شما' for the reader",
+  "voice": "plain, friendly written Persian close to how people talk online, short sentences, no English sentence structure or slang pasted in; :3 kept; security, privacy and safety text stays exact",
+  "confidence": "medium",
+  "terms": {
+    "password": {
+      "use": [
+        "گذرواژه"
+      ],
+      "avoid": []
+    },
+    "passphrase": {
+      "use": [
+        "عبارت عبور"
+      ],
+      "avoid": []
+    },
+    "secret": {
+      "use": [
+        "کلید مخفی"
+      ],
+      "avoid": [
+        "رمز"
+      ]
+    },
+    "passkey": {
+      "use": [
+        "کلید عبور"
+      ],
+      "avoid": [
+        "رمز"
+      ]
+    },
+    "recovery code": {
+      "use": [
+        "کد بازیابی"
+      ],
+      "avoid": [
+        "کد پشتیبان"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "کد پشتیبان",
+        "کدهای پشتیبان"
+      ],
+      "avoid": [
+        "کد بازیابی"
+      ]
+    },
+    "two-factor": {
+      "use": [
+        "دومرحله‌ای"
+      ],
+      "avoid": []
+    },
+    "sign in": {
+      "use": [
+        "ورود",
+        "وارد شو"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "خروج"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "حساب"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "پست"
+      ],
+      "avoid": []
+    },
+    "reply": {
+      "use": [
+        "پاسخ"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "بخش"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "مدیران",
+        "مدیر"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "مالک"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "محروم",
+        "محرومیت"
+      ],
+      "avoid": []
+    },
+    "report": {
+      "use": [
+        "گزارش"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "مسدود"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "بی‌صدا"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "پروفایل"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "پیش‌نویس"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "اعلان"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "ذخیره",
+        "ذخیره‌شده"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "انجمن"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "عضو"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "مهمان"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "پیوند",
+        "لینک"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    },
+    "silence": {
+      "use": [
+        "ساکت"
+      ],
+      "avoid": [
+        "بی‌صدا"
+      ]
+    },
+    "policy post": {
+      "use": [
+        "خط‌مشی"
+      ],
+      "avoid": [
+        "قانون"
+      ]
+    }
+  }
+}

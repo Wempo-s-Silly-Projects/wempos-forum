@@ -1,0 +1,199 @@
+{
+  "address": "informal 'sen' everywhere (imperatives in the sen form: gir, dene, kaydet)",
+  "voice": "short, friendly sentences like a regular on a small Turkish forum; everyday words (admin, link, ban are normal online Turkish), lowercase where Turkish allows it, no bureaucratic -iniz/-ınız forms; security text stays exact",
+  "confidence": "high",
+  "terms": {
+    "password": {
+      "use": [
+        "şifre"
+      ],
+      "avoid": [
+        "parola"
+      ]
+    },
+    "passphrase": {
+      "use": [
+        "parola cümlesi"
+      ],
+      "avoid": [
+        "şifre"
+      ]
+    },
+    "secret": {
+      "use": [
+        "gizli anahtar"
+      ],
+      "avoid": [
+        "parola"
+      ]
+    },
+    "passkey": {
+      "use": [
+        "geçiş anahtarı"
+      ],
+      "avoid": [
+        "parola"
+      ]
+    },
+    "recovery code": {
+      "use": [
+        "kurtarma kodu"
+      ],
+      "avoid": [
+        "yedek kod"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "yedek kod"
+      ],
+      "avoid": [
+        "kurtarma kodu"
+      ]
+    },
+    "two-factor": {
+      "use": [
+        "iki adımlı doğrulama"
+      ],
+      "avoid": []
+    },
+    "sign in": {
+      "use": [
+        "giriş yap"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "çıkış yap"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "hesap"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "gönderi"
+      ],
+      "avoid": [
+        "posta"
+      ]
+    },
+    "reply": {
+      "use": [
+        "yanıt"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "pano"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "admin"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "sahip"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "ban",
+        "banlamak"
+      ],
+      "avoid": [
+        "engellen"
+      ]
+    },
+    "report": {
+      "use": [
+        "şikâyet",
+        "şikayet"
+      ],
+      "avoid": [
+        "rapor"
+      ]
+    },
+    "block": {
+      "use": [
+        "engellemek"
+      ],
+      "avoid": [
+        "banla"
+      ]
+    },
+    "mute": {
+      "use": [
+        "sessize almak"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "profil"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "taslak"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "bildirim"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "kaydedilenler",
+        "yer imi"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "forum"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "üye"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "misafir"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "link",
+        "bağlantı"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}

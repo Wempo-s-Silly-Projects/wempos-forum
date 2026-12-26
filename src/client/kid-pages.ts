@@ -26,7 +26,7 @@
 import { api, fieldOf } from "./api.ts";
 import { addHeading, createPanel, mainContent, setMessage } from "./dom.ts";
 import { createInput } from "./forms.ts";
-import { t } from "./i18n.ts";
+import { t, tPlain } from "./i18n.ts";
 import { tokenFromHash } from "./kid-token.ts";
 
 type Json = Record<string, unknown>;
@@ -100,7 +100,7 @@ export function createKidRequestPanel(doc: Document, facts: KidRequestFacts): HT
       body: { age: facts.age, country: facts.country, region: facts.region, parentEmail: valueOf(node, "parentEmail") },
     });
     setMessage("");
-    const done = createPanel(t("kids.sentTitle"), t("kids.sentBody", { code: str(reply.code), days: String(reply.days ?? "") }));
+    const done = createPanel(t("kids.sentTitle"), tPlain("kids.sentBody", { code: str(reply.code), days: String(reply.days ?? "") }));
     panel.replaceWith(done);
   });
   panel.append(form);
@@ -136,7 +136,7 @@ export async function renderKidConsentPage(doc: Document, hash: string): Promise
 }
 
 function consentFormPanel(doc: Document, reply: Json): HTMLElement {
-  const panel = createPanel(t("kids.formTitle"), t("kids.formBody", { inbox: str(reply.inbox), code: str(reply.code) }));
+  const panel = createPanel(t("kids.formTitle"), tPlain("kids.formBody", { inbox: str(reply.inbox), code: str(reply.code) }));
   const form = text(doc, "pre", str(reply.form), "kid-form");
   form.style.whiteSpace = "pre-wrap";
   const print = text(doc, "button", t("kids.print"), "button");
