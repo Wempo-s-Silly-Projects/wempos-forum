@@ -20,7 +20,7 @@
 
 // Asks one action as one viewer and says what really happened.
 import { RECIPES } from "./recipes.js";
-import { PEOPLE, browserHeaders, rowsOf, trying } from "./world.js";
+import { PEOPLE, addTwins, browserHeaders, membersIn, rowsOf, strangersRows, trying, wentWithParent } from "./world.js";
 
 /** "/api/x/:id/y/:id?post" and { id, second, query } to a real address. */
 function address(path, made) {
@@ -57,13 +57,17 @@ export async function attempt(action, by, side = "theirs", { headers = (all) => 
   const me = PEOPLE[by]?.id ?? null;
   const asker = { by, me, whose: side === "mine" ? me : PEOPLE.other.id };
   let uninvolved = new Set();
+  let twins = new Map();
+  let involved = null;
   const result = await trying(async (ask) => {
     if (recipe.before) {
       const early = await ask({ ...recipe.before, headers: browserHeaders("owner") });
       if (early.status >= 300) throw new Error(`${action}: the step before it said ${early.status} ${early.text}`);
     }
-    const { result: made = {}, rows } = await rowsOf(() => recipe.make?.(asker));
+    const { result: made = {}, rows, changes } = await rowsOf(() => recipe.make?.(asker));
     if (withBystander && !recipe.oneTarget) uninvolved = new Set(await bystanderRows(recipe, rows));
+    if (withBystander && !recipe.forAll) involved = new Set([me, asker.whose, made.id, made.userId, ...(recipe.about ?? []), ...membersIn(changes)]);
+    if (withBystander && !recipe.forAll) twins = addTwins(changes);
     const own = valueOf(recipe.headers, asker) ?? {};
     return {
       method, path: address(path, made),
@@ -71,7 +75,8 @@ export async function attempt(action, by, side = "theirs", { headers = (all) => 
       headers: headers({ ...(recipe.noBrowser ? {} : browserHeaders(by)), ...own }),
     };
   }, { limitersRefuse });
-  return { ...result, touched: result.changes.filter(({ key }) => uninvolved.has(key)) };
+  const others = result.changes.filter(({ key }) => uninvolved.has(key) || (twins.has(key) && !wentWithParent(twins.get(key), result.changes)));
+  return { ...result, touched: involved ? [...others, ...strangersRows(result.changes, involved)] : others };
 }
 
 /** Did it do anything a refusal may not do? */
