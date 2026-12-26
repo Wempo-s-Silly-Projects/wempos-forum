@@ -73,7 +73,7 @@ async function fullFailures(root: string, files: readonly string[]): Promise<Fai
 }
 
 async function fastFailures(options: Options, files: readonly string[]): Promise<{ failures: Failures; selected: number }> {
-  const hasher = new Hasher(options.root);
+  const hasher = new Hasher(options);
   const selected = choose(options, files, hasher).filter((choice) => choice.run).map((choice) => choice.file);
   const outcomes = await runTests(options, selected, hasher);
   return { selected: selected.length, failures: new Map(outcomes.filter((outcome) => !outcome.passed).map((outcome) => [outcome.file, names(outcome.output)])) };

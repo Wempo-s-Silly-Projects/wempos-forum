@@ -25,6 +25,11 @@
 //
 // A line is "<kind>\t<absolute path>":
 //   c  the file's content (or that it is missing)
+//   m  a module that was loaded, then a tab and the process that loaded it
+//   x  the functions of that module this process ran: a tab, the process, a
+//      tab, where each one ends. No x for an m (the process was killed) means
+//      nobody knows, so the whole file counts.
+//   s  a function's source text was read, so every loaded file counts whole
 //   e  only whether it exists, and as what
 //   d  a folder's direct entries
 //   t  every path under a folder
@@ -37,6 +42,8 @@
 import childProcess from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import { Session } from "node:inspector";
+import type { Profiler } from "node:inspector";
 import { registerHooks, stripTypeScriptTypes, syncBuiltinESMExports } from "node:module";
 import { join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -51,6 +58,20 @@ const out = process.env.FORUM_TRACE_OUT;
 const strip = process.env.FORUM_TRACE_STRIP;
 
 if (root && out && strip) start(root, out, strip);
+
+// Asks V8 which functions run from here on. Reading it is synchronous, so it
+// also works in the last moment before the process ends.
+function watchFunctions(): () => Profiler.ScriptCoverage[] {
+  const session = new Session();
+  session.connect();
+  session.post("Profiler.enable");
+  session.post("Profiler.startPreciseCoverage", { callCount: false, detailed: false });
+  return () => {
+    let scripts: Profiler.ScriptCoverage[] = [];
+    session.post("Profiler.takePreciseCoverage", (error, result) => { if (!error) scripts = result.result; });
+    return scripts;
+  };
+}
 
 function start(rootDir: string, outFile: string, stripDir: string): void {
   const { readFileSync, writeFileSync, renameSync, openSync, writeSync } = fs;
@@ -167,6 +188,38 @@ function start(rootDir: string, outFile: string, stripDir: string): void {
   };
   syncBuiltinESMExports();
 
+  // --- which functions ran ---------------------------------------------------
+  const ranFunctions = watchFunctions();
+  const finish = (): void => {
+    const ends = new Map<string, Set<number>>();
+    for (const { url, functions } of ranFunctions()) {
+      const path = url.startsWith("file:") ? fileURLToPath(url) : null;
+      if (path === null || !insideRepo(path)) continue;
+      const ran = functions.flatMap(({ ranges }) => ranges.slice(0, 1).filter(({ count }) => count > 0).map(({ endOffset }) => endOffset));
+      ends.set(path, new Set([...(ends.get(path) ?? []), ...ran]));
+    }
+    for (const [path, ran] of ends) write(`x\t${path}\t${process.pid}\t${[...ran].sort((a, b) => a - b).join(",")}`);
+  };
+  // Wrapping emit instead of listening for "exit": other listeners still run
+  // code, and this has to come after the last of them.
+  const { emit } = process;
+  Reflect.set(process, "emit", function emitThenFinish(this: unknown, ...args: unknown[]): unknown {
+    try {
+      return Reflect.apply(emit, this, args);
+    } finally {
+      if (args[0] === "exit") finish();
+    }
+  });
+  const { toString } = Function.prototype;
+  Object.defineProperty(Function.prototype, "toString", {
+    configurable: true, writable: true,
+    value: { toString(this: unknown): string {
+      const text = Reflect.apply(toString, this, []);
+      if (!text.endsWith("{ [native code] }")) write("s\tfunction source");
+      return text;
+    } }.toString,
+  });
+
   // --- imports and require() -------------------------------------------------
   function stripped(source: string): string {
     const file = join(stripDir, `${createHash("sha256").update(source).digest("hex")}.js`);
@@ -184,7 +237,7 @@ function start(rootDir: string, outFile: string, stripDir: string): void {
     load(url, context, nextLoad) {
       const path = url.startsWith("file:") ? fileURLToPath(url) : null;
       if (path === null || !insideRepo(path)) return nextLoad(url, context);
-      note("c", path);
+      write(`m\t${path}\t${process.pid}`);
       if (!path.endsWith(".ts")) return nextLoad(url, context);
       return { format: "module", shortCircuit: true, source: stripped(readFileSync(path, "utf8")) };
     },

@@ -42,12 +42,12 @@ function makeRepo(t: TestContext, files: Record<string, string>) {
   };
   for (const [path, text] of Object.entries({ "package.json": '{"type":"module"}', ...files })) write(path, text);
   const selected = (now?: number): string[] =>
-    choose(options, findTests(root), new Hasher(root), now).filter((choice) => choice.run).map((choice) => choice.file);
+    choose(options, findTests(root), new Hasher(options), now).filter((choice) => choice.run).map((choice) => choice.file);
   const run = async (): Promise<{ ran: string[]; failed: string[] }> => {
     // A record is only kept when its inputs are older than the run.
     await new Promise((resolve) => { setTimeout(resolve, 20); });
     const ran = selected();
-    const outcomes = await runTests(options, ran, new Hasher(root));
+    const outcomes = await runTests(options, ran, new Hasher(options));
     return { ran, failed: outcomes.filter((outcome) => !outcome.passed).map((outcome) => outcome.file) };
   };
   return { root, options, write, selected, run };
@@ -63,7 +63,7 @@ test("an import, a file read, a folder listing and an existence check each bring
     "tests/read.test.js": `${HEAD} import { readFileSync } from "node:fs"; test("r", () => { assert.ok(readFileSync("data/list.json", "utf8")); });`,
     "tests/promise.test.js": `${HEAD} import { readFile } from "node:fs/promises"; test("p", async () => { assert.ok(await readFile(new URL("../data/list.json", import.meta.url), "utf8")); });`,
     "tests/list.test.js": `${HEAD} import { readdirSync } from "node:fs"; test("l", () => { assert.ok(readdirSync("folder").length > 0); });`,
-    "tests/exists.test.js": `${HEAD} import { existsSync } from "node:fs"; test("e", () => { assert.equal(existsSync("gone.txt"), false); });`,
+    "tests/exists.test.js": `${HEAD} import { existsSync } from "node:fs"; test("e", () => { assert.equal(existsSync("gone.txt"), false); assert.equal(existsSync("a".repeat(5000)), false); });`,
     "tests/alone.test.js": `${HEAD} test("a", () => { assert.ok(true); });`,
   });
   assert.equal((await repo.run()).ran.length, 6);
@@ -143,4 +143,75 @@ test("records copied to another folder still hold: paths in them are relative", 
   await first.run();
   cpSync(first.options.cache, second.options.cache, { recursive: true });
   assert.deepEqual(second.selected(), []);
+});
+
+// A module with a function each test does or doesn't run, and what one edit to
+// it brings back. "used" runs shout(); "idle" only imports the module.
+const LIB = [
+  'import { mark } from "./mark.ts";',
+  "const LOUD = 2;",
+  "const QUIET = 1;",
+  "export const LIMITS = { max: 10 };",
+  "export function shout(text: string): string { return String(text).toUpperCase() + mark(LOUD); }",
+  "export function whisper(text: string): string { return text.toLowerCase() + mark(QUIET); }",
+  "", // a function that ends where the file does can't be told from the file
+].join("\n");
+const USED = "tests/used.test.ts";
+const IDLE = "tests/idle.test.ts";
+const EDITS: readonly { name: string; edit: (lib: string) => string; back: readonly string[] }[] = [
+  { name: "nothing but comments, layout and types", edit: (lib) => `// new\n${lib.replace("(text: string)", "( text: string | String )")}`, back: [] },
+  { name: "a function neither test runs", edit: (lib) => lib.replace("toLowerCase()", "trim()"), back: [] },
+  { name: "a function one test runs", edit: (lib) => lib.replace("toUpperCase()", "trim()"), back: [USED] },
+  { name: "a constant that function mentions", edit: (lib) => lib.replace("LOUD = 2", "LOUD = 3"), back: [USED] },
+  { name: "a constant only the other function mentions", edit: (lib) => lib.replace("QUIET = 1", "QUIET = 0"), back: [] },
+  { name: "exported data, which anyone can read", edit: (lib) => lib.replace("max: 10", "max: 11"), back: [IDLE, USED] },
+  { name: "a new private helper", edit: (lib) => lib.replace("export function whisper", "const extra = (): number => 1;\nexport function whisper"), back: [] },
+  { name: "a new helper named like a global that function uses", edit: (lib) => `${lib}\nfunction String(): string { return ""; }`, back: [USED] },
+  { name: "a new export", edit: (lib) => `${lib}\nexport const MORE = 1;`, back: ["tests/whole.test.ts"] },
+  { name: "a removed export", edit: (lib) => lib.replace("export const LIMITS", "const LIMITS"), back: [IDLE, USED] },
+  { name: "code that runs on load", edit: (lib) => `${lib}\nglobalThis.name = "x";`, back: [IDLE, USED] },
+  { name: "a constant that has to be worked out", edit: (lib) => `${lib}\nconst now = Date.now();`, back: [IDLE, USED] },
+  { name: "an import of a module they already load", edit: (lib) => `import { side } from "./side.ts";\n${lib}`, back: [] },
+  { name: "an import of a name that isn't there", edit: (lib) => `import { gone } from "./side.ts";\n${lib}`, back: [IDLE, USED] },
+  { name: "an import of a module they don't load", edit: (lib) => `import { fresh } from "./fresh.ts";\n${lib}`, back: [IDLE, USED] },
+  { name: "an import that closes a circle", edit: (lib) => `import { round } from "./round.ts";\n${lib}`, back: [IDLE, USED] },
+  { name: "a syntax error in a function nobody runs", edit: (lib) => lib.replace("text.toLowerCase()", "text."), back: [IDLE, USED] },
+];
+
+test("an edit to a shared module brings back only the tests whose code it can change", async (t) => {
+  const repo = makeRepo(t, {
+    "src/lib.ts": LIB,
+    "src/mark.ts": 'export function mark(count: number): string { return "!".repeat(count); }',
+    "src/side.ts": "export const side = 1;",
+    "src/fresh.ts": "export const fresh = 1;",
+    "src/round.ts": 'import { LIMITS } from "./lib.ts"; export const round = (): number => LIMITS.max;',
+    [USED]: `${HEAD} import { shout } from "../src/lib.ts"; import "../src/side.ts"; import "../src/round.ts"; test("u", () => { assert.equal(shout("a"), "A!!"); });`,
+    [IDLE]: `${HEAD} import { LIMITS } from "../src/lib.ts"; import "../src/side.ts"; import "../src/round.ts"; test("i", () => { assert.equal(LIMITS.max, 10); });`,
+    "tests/whole.test.ts": `${HEAD} test("w", async () => { assert.equal("MORE" in await import("../src/lib.ts"), false); });`,
+  });
+  assert.deepEqual((await repo.run()).failed, []);
+  for (const { name, edit, back } of EDITS) {
+    repo.write("src/lib.ts", edit(LIB));
+    const picked = repo.selected();
+    assert.deepEqual(picked.filter((file) => file !== "tests/whole.test.ts" || name === "a new export"), back, name);
+  }
+  repo.write("src/lib.ts", LIB);
+  assert.deepEqual(repo.selected(), []);
+});
+
+test("what ran is believed only when it is known: a killed process or a read of source text counts whole files", async (t) => {
+  const lib = "export function used(): number { return 1; }\nexport function unused(): number { return 2; }\n";
+  const repo = makeRepo(t, {
+    "src/lib.ts": lib,
+    "child.ts": 'import { used } from "./src/lib.ts"; used(); process.kill(process.pid, "SIGKILL");',
+    "late.ts": 'import { unused } from "./src/lib.ts"; process.on("exit", () => { unused(); });',
+    "tests/killed.test.ts": `${HEAD} import { spawnSync } from "node:child_process"; test("k", () => { assert.equal(spawnSync(process.execPath, ["child.ts"]).signal, "SIGKILL"); });`,
+    "tests/late.test.ts": `${HEAD} import { spawnSync } from "node:child_process"; test("l", () => { assert.equal(spawnSync(process.execPath, ["late.ts"]).status, 0); });`,
+    "tests/plain.test.ts": `${HEAD} import { used } from "../src/lib.ts"; test("p", () => { assert.equal(used(), 1); });`,
+    "tests/text.test.ts": `${HEAD} import { unused } from "../src/lib.ts"; test("t", () => { assert.match(unused.toString(), /return 2/); });`,
+  });
+  assert.deepEqual((await repo.run()).failed, []);
+  assert.deepEqual(repo.selected(), []);
+  repo.write("src/lib.ts", lib.replace("return 2", "return 3"));
+  assert.deepEqual(repo.selected(), ["tests/killed.test.ts", "tests/late.test.ts", "tests/text.test.ts"]);
 });

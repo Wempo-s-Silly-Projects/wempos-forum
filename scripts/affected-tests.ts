@@ -33,18 +33,26 @@
 // failed last time, a test that starts other programs, a record older than a
 // day (some tests look at the calendar). With no records it runs everything.
 //
+// Code counts function by function: the list says which functions of a module
+// the test ran. An edit inside a function it never entered, or a new helper
+// that nothing it ran mentions, doesn't bring it back
+// (scripts/function-prints.ts). A file read as text counts whole.
+//
 // Nobody has to declare inputs, and .js and .ts tests work the same way.
 
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, globSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import type { Stats } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { availableParallelism } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { printOf, ranScopes, readModule, toJavaScript } from "./function-prints.ts";
+import type { Module } from "./function-prints.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const RECORD_VERSION = 1;
+const RECORD_VERSION = 2;
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 // Node's own patterns for `node --test` (nodejs.org/api/test.html), so this
 // finds exactly the files `pnpm test` finds.
@@ -68,6 +76,17 @@ export function defaultOptions(root = resolve(HERE, "..")): Options {
   return { root, cache: join(root, "node_modules", ".cache", "forum-tests") };
 }
 
+// What is at a path right now; null when nothing is or can be there (tests
+// also ask for paths no file system allows).
+function look(path: string): Stats | null {
+  try {
+    return lstatSync(path);
+  } catch (error) {
+    if (["ENOENT", "ENOTDIR", "ENAMETOOLONG", "ELOOP"].includes(String(Reflect.get(Object(error), "code")))) return null;
+    throw error;
+  }
+}
+
 export function findTests(root: string): string[] {
   const exclude = (entry: string): boolean => SKIPPED_DIRS.has(entry.split(sep).at(-1) ?? "");
   return [...new Set(globSync(TEST_PATTERNS, { cwd: root, exclude }))].sort();
@@ -79,9 +98,148 @@ export class Hasher {
   readonly root: string;
   readonly #known = new Map<string, string>();
   readonly #env = new Map<string, readonly string[]>();
+  readonly #modules = new Map<string, Module | null>();
+  readonly #aliases: readonly [string, string][];
+  readonly #kept: string;
 
-  constructor(root: string) {
+  // Parsed files are kept in `cache` by content, both to save time and to
+  // know later what a file looked like when a test last passed.
+  constructor({ root, cache }: Options) {
     this.root = root;
+    this.#kept = join(cache, "modules");
+    mkdirSync(this.#kept, { recursive: true });
+    const imports = readPackage(root).imports ?? {};
+    this.#aliases = Object.entries(imports).flatMap(([from, to]) => {
+      const file: unknown = typeof to === "string" ? to : Reflect.get(Object(to), "default");
+      return typeof file === "string" ? [[from, file]] : [];
+    });
+  }
+
+  // A source file taken apart; null when it can't be.
+  module(path: string): Module | null {
+    const known = this.#modules.get(path);
+    if (known !== undefined) return known;
+    const hash = this.hash("c", path);
+    const module = this.keptModule(hash) ?? this.#parse(path, hash);
+    this.#modules.set(path, module);
+    return module;
+  }
+
+  // The same for content seen before; null when it wasn't, or no longer is.
+  keptModule(hash: string): Module | null {
+    try {
+      return JSON.parse(readFileSync(join(this.#kept, `${hash}.json`), "utf8")) as Module;
+    } catch {
+      return null;
+    }
+  }
+
+  #parse(path: string, hash: string): Module | null {
+    const full = join(this.root, path);
+    if (!look(full)?.isFile()) return null;
+    const code = toJavaScript(path, readFileSync(full, "utf8"));
+    const module = code === null ? null : readModule(code);
+    if (module !== null) {
+      const file = join(this.#kept, `${hash}.json`);
+      writeFileSync(`${file}.${process.pid}`, JSON.stringify(module));
+      renameSync(`${file}.${process.pid}`, file);
+    }
+    return module;
+  }
+
+  // The repo file an import means; null for packages and anything unclear.
+  resolve(specifier: string, importer: string): string | null {
+    if (/^\.\.?\//.test(specifier)) return join(dirname(importer), specifier);
+    for (const [from, to] of this.#aliases) {
+      const [head = "", tail] = from.split("*");
+      if (tail === undefined ? specifier !== from : !specifier.startsWith(head) || !specifier.endsWith(tail)) continue;
+      return join(to.replace("*", specifier.slice(head.length, tail === undefined ? undefined : specifier.length - tail.length)));
+    }
+    return null;
+  }
+
+  // Whether an entry of a record still holds. `loaded` is every file the test
+  // touched back then.
+  same(line: string, loaded: ReadonlySet<string>): boolean {
+    const [kind = "", path = "", hash = "", ran = ""] = line.split("\t");
+    if (kind !== "f") return this.hash(kind, path) === hash;
+    if (this.hash("c", path) === hash) return true;
+    const change = this.#change(path, hash);
+    if (change === null || !this.#samePrint(path, hash, ran)) return false;
+    // An import of a module the test never loaded would run new code. A new
+    // export only shows to code that holds the whole module as one object.
+    return change.imports.every((file) => loaded.has(file)) &&
+      (!change.exports || ![...loaded].some((file) => this.#holdsWhole(file, path)));
+  }
+
+  #samePrint(path: string, hash: string, ran: string): boolean {
+    const key = `f\t${path}\t${hash}\t${ran}`;
+    const known = this.#known.get(key);
+    if (known !== undefined) return known === "same";
+    const [before, now] = [this.keptModule(hash), this.module(path)];
+    const scopes = ran.split(",").filter(Boolean);
+    const print = before && printOf(before, scopes, before.data);
+    const same = before !== null && print !== null && now !== null && printOf(now, scopes, before.data) === print;
+    this.#known.set(key, same ? "same" : "changed");
+    return same;
+  }
+
+  // What an edit did to a module's imports and exports: the files it imports
+  // on top, and whether it exports more. Null when it did anything that could
+  // reach a test whatever functions it ran.
+  readonly #changes = new Map<string, { imports: string[]; exports: boolean } | null>();
+  #change(path: string, hash: string): { imports: string[]; exports: boolean } | null {
+    const key = `${path}\t${hash}`;
+    const known = this.#changes.get(key);
+    if (known !== undefined) return known;
+    const change = this.#compare(path, this.keptModule(hash), this.module(path));
+    this.#changes.set(key, change);
+    return change;
+  }
+
+  #compare(path: string, before: Module | null, now: Module | null): { imports: string[]; exports: boolean } | null {
+    if (!before || !now || now.exports.includes("*") || !before.exports.every((name) => now.exports.includes(name))) return null;
+    // The old imports, still in the old order, with others in between.
+    const added: string[] = [];
+    let next = 0;
+    for (const from of now.imports) if (from === before.imports[next]) next += 1; else added.push(from);
+    if (next < before.imports.length) return null;
+    const imports = added.map((from) => this.resolve(from, path));
+    const had = new Set(before.names.map(({ from, name }) => `${from}\t${name}`));
+    const newNames = now.names.filter(({ from, name }) => !had.has(`${from}\t${name}`));
+    const allThere = newNames.every(({ from, name }) => {
+      const file = this.resolve(from, path);
+      return file !== null && this.module(file)?.exports.includes(name);
+    });
+    // Two modules that import each other can find one another half loaded.
+    if (!allThere || imports.some((file) => file === null || this.#reaches(file, path))) return null;
+    return { imports: imports.filter((file) => file !== null), exports: now.exports.some((name) => !before.exports.includes(name)) };
+  }
+
+  #reaches(from: string, target: string): boolean {
+    const seen = new Set<string>();
+    const queue = [from];
+    for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
+      if (file === target) return true;
+      if (seen.has(file)) continue;
+      seen.add(file);
+      for (const name of this.module(file)?.imports ?? []) {
+        const next = this.resolve(name, file);
+        if (next !== null) queue.push(next);
+      }
+    }
+    return false;
+  }
+
+  #holdsWhole(file: string, target: string): boolean {
+    if (!/\.[cm]?[jt]s$/.test(file) || file.includes("/vendor/")) return false;
+    const key = `w\t${file}\t${target}`;
+    const known = this.#known.get(key);
+    if (known !== undefined) return known === "yes";
+    const whole = this.module(file)?.whole ?? ["*"];
+    const holds = whole.some((from) => from === "*" || this.resolve(from, file) === target);
+    this.#known.set(key, holds ? "yes" : "no");
+    return holds;
   }
 
   hash(kind: string, path: string): string {
@@ -109,7 +267,7 @@ export class Hasher {
     if (kind === "b") return baseKey(this.root);
     if (kind === "v") return process.env[path] === undefined ? "unset" : sha(process.env[path]);
     const full = join(this.root, path);
-    const info = lstatSync(full, { throwIfNoEntry: false });
+    const info = look(full);
     if (!info) return "missing";
     if (info.isSymbolicLink()) {
       // Follow it, but notice when it points somewhere else.
@@ -133,6 +291,13 @@ export class Hasher {
   }
 }
 
+interface Package { type?: unknown; imports?: Record<string, unknown>; exports?: unknown }
+
+function readPackage(root: string): Package {
+  const path = join(root, "package.json");
+  return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) as Package : {};
+}
+
 // Files that steer how Node finds modules without a test ever opening them: a
 // package.json or node_modules in a folder below the root.
 function nestedPackages(root: string, below = ""): string[] {
@@ -146,14 +311,14 @@ function nestedPackages(root: string, below = ""): string[] {
 }
 
 // What every record depends on: the Node that ran it, the installed packages,
-// how package.json maps imports, and these two scripts.
+// how package.json maps imports, and these scripts.
 export function baseKey(root: string): string {
   const optional = (path: string): string => { try { return readFileSync(path, "utf8"); } catch { return "missing"; } };
-  const pkg = JSON.parse(optional(join(root, "package.json")).replace(/^missing$/, "{}")) as Record<string, unknown>;
+  const pkg = readPackage(root);
   return sha(JSON.stringify([
     process.version, process.platform, process.arch, pkg.type, pkg.imports, pkg.exports, nestedPackages(root),
     optional(join(root, "pnpm-lock.yaml")), optional(join(root, "node_modules", ".pnpm", "lock.yaml")),
-    optional(join(HERE, "trace-inputs.ts")), optional(fileURLToPath(import.meta.url)),
+    optional(join(HERE, "trace-inputs.ts")), optional(join(HERE, "function-prints.ts")), optional(fileURLToPath(import.meta.url)),
   ]));
 }
 
@@ -175,10 +340,9 @@ export function choose(options: Options, files: readonly string[], hasher: Hashe
     if (!record) return { file, run: true, why: "no passing run on record" };
     if (record.inputs[0] !== base) return { file, run: true, why: "Node, packages or the runner changed" };
     if (now - record.at > MAX_AGE_MS || record.at > now) return { file, run: true, why: "last passed over a day ago" };
-    const changed = record.inputs.slice(1).find((line) => {
-      const [kind = "", path = "", hash] = line.split("\t");
-      return hasher.hash(kind, path) !== hash;
-    });
+    const inputs = record.inputs.slice(1);
+    const loaded = new Set(inputs.filter((line) => /^[cf]\t/.test(line)).map((line) => line.split("\t")[1] ?? ""));
+    const changed = inputs.find((line) => !hasher.same(line, loaded));
     return changed === undefined ? { file, run: false, why: "nothing it reads changed" } : { file, run: true, why: `${changed.split("\t")[1]} changed` };
   });
 }
@@ -187,33 +351,57 @@ export function choose(options: Options, files: readonly string[], hasher: Hashe
 // `since`: the test may have seen something else than what is there now.
 function touchedSince(root: string, path: string, since: number): boolean {
   for (let full = join(root, path); full.startsWith(root); full = dirname(full)) {
-    const info = lstatSync(full, { throwIfNoEntry: false });
+    const info = look(full);
     if (info) return Math.max(info.mtimeMs, info.ctimeMs) >= since;
   }
   return true;
 }
 
+interface Input { kind: string; path: string; ran?: string }
+
+// Turns a trace into the inputs to keep. A module becomes the functions that
+// ran in it, or its whole content when that isn't known for certain.
+export function readTrace(root: string, trace: string, hasher: Hasher): Input[] {
+  const inputs: Input[] = [];
+  const loadedBy = new Map<string, Set<string>>();
+  const ran = new Map<string, Map<string, string>>();
+  for (const line of new Set(trace.split("\n").filter(Boolean))) {
+    const [kind = "", target = "", pid = "", ends = ""] = line.split("\t");
+    const path = kind === "o" || kind === "s" ? target : relative(root, target) || ".";
+    if (kind === "m") loadedBy.set(path, (loadedBy.get(path) ?? new Set()).add(pid));
+    else if (kind === "x") ran.set(path, (ran.get(path) ?? new Map<string, string>()).set(pid, ends));
+    else inputs.push({ kind, path });
+  }
+  const whole = new Set(inputs.filter(({ kind }) => kind === "c").map(({ path }) => path));
+  const sourceRead = inputs.some(({ kind }) => kind === "s");
+  for (const [path, pids] of loadedBy) {
+    if (whole.has(path)) continue;
+    const reports = [...pids].map((pid) => ran.get(path)?.get(pid) ?? "");
+    const module = sourceRead || reports.includes("") ? null : hasher.module(path);
+    const scopes = module && ranScopes(module, new Set(reports.flatMap((ends) => ends.split(",").map(Number))));
+    inputs.push(scopes ? { kind: "f", path, ran: scopes.join(",") } : { kind: "c", path });
+  }
+  return inputs.filter(({ kind }) => kind !== "s");
+}
+
 function saveRecord(options: Options, file: string, tracePath: string, hasher: Hasher, runStart: number, ms: number): void {
   const target = recordPath(options, file);
-  const lines = existsSync(tracePath) ? [...new Set(readFileSync(tracePath, "utf8").split("\n").filter(Boolean))] : [];
-  const inputs = lines.map((line) => {
-    const [kind = "", path = ""] = line.split("\t");
-    return { kind, path: kind === "o" ? path : relative(options.root, path) || "." };
-  });
+  const inputs = existsSync(tracePath) ? readTrace(options.root, readFileSync(tracePath, "utf8"), hasher) : [];
   const usable = inputs.some(({ path }) => path === file) && !inputs.some(({ kind }) => kind === "o") &&
     !inputs.some(({ kind, path }) => kind !== "e" && touchedSince(options.root, path, runStart));
   if (!usable) {
     rmSync(target, { force: true });
     return;
   }
-  const env = new Set([...ALWAYS_ENV, ...inputs.flatMap(({ kind, path }) => (kind === "c" ? hasher.envNames(path) : []))]);
+  const env = new Set([...ALWAYS_ENV, ...inputs.flatMap(({ kind, path }) => (kind === "c" || kind === "f" ? hasher.envNames(path) : []))]);
   const record: TestRecord = {
     version: RECORD_VERSION, at: runStart, ms,
     inputs: [
       `b\tbase\t${hasher.hash("b", "base")}`,
       `c\t${file}\t${hasher.hash("c", file)}`, // first, so --list blames the test itself when it changed
       ...[...env].sort().map((name) => `v\t${name}\t${hasher.hash("v", name)}`),
-      ...inputs.filter(({ path }) => path !== file).map(({ kind, path }) => `${kind}\t${path}\t${hasher.hash(kind, path)}`),
+      ...inputs.filter(({ path }) => path !== file).map(({ kind, path, ran }) =>
+        `${kind}\t${path}\t${hasher.hash(kind === "f" ? "c" : kind, path)}${ran === undefined ? "" : `\t${ran}`}`),
     ],
   };
   writeFileSync(`${target}.${process.pid}`, JSON.stringify(record));
@@ -291,7 +479,7 @@ async function main(argv: readonly string[]): Promise<number> {
   const base = defaultOptions(value("--root") === undefined ? undefined : resolve(value("--root") ?? "."));
   const options = { ...base, cache: resolve(value("--cache") ?? base.cache) };
   const started = performance.now();
-  const hasher = new Hasher(options.root);
+  const hasher = new Hasher(options);
   const files = findTests(options.root);
   if (files.length === 0) {
     process.stderr.write("affected-tests: found no test files, which can't be right\n");
