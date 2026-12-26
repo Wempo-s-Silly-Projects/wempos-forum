@@ -80,6 +80,8 @@ import {
   challengeMarkdownRedirect, handleDiscovery, wantsMarkdown, withChallengeLinkHeader, withDiscoveryHeaders,
 } from "./api/discovery.ts";
 import { handleFeeds } from "./api/feeds.ts";
+import { handleFediverse, handleFediverseApiRoutes } from "./api/fediverse/routes.ts";
+import { deliverChunks, pruneFediverse, sweepFediverse } from "./api/fediverse/outbox.ts";
 import { handleInviteRoutes } from "./api/invites.ts";
 import { handleAdminToolRoutes } from "./api/admin-tools.ts";
 import { handleBookmarkFolderRoutes } from "./api/bookmark-folders.ts";
@@ -182,7 +184,7 @@ function notFound(request: Request, env: Env, url: URL, path: string): never {
   throw new HttpError(404, "not found");
 }
 
-const API_HANDLERS = [handleAuthRoutes, handlePostRoutes, handleProfileRoutes, handleModerationRoutes, handleNotificationsRoutes, handleSubscriptionsRoutes, handleThreadMuteRoutes, handlePollRoutes, handleBookmarkRoutes, handleAttachmentRoutes, handleGifRoutes, handleLeaderboardRoutes, handleRulesRoutes, handleLegalRoutes, handleAppealRoutes, handleWallRoutes, handleModLogRoutes, handleBlockRoutes, handleTotpRoutes, handleAccountSecurityRoutes, handleRecoveryEmailRoutes, handleKidAccountRoutes, handleMemberFactsRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleFilterAdminRoutes, handleRelayRoutes, handleChatLinkRoutes, handleWempoChatModRoutes, handleChatRoutes, handleDmGroupRoutes, handleConversationSearchRoutes, handleDmImageRoutes, handleTraditionRoutes, handleExportRoutes, handleAutoModRoutes, handleCaseRoutes, handleDmReportRoutes, handleBrandingRoutes, handleSaturdayFoolsRoutes, handleAnalyticsRoutes, handleVitalsRoutes, handleClientErrorRoutes, handleMaintenanceRoutes, handleInviteRoutes, handleBookmarkFolderRoutes, handleFollowRoutes, handleAdminToolRoutes, handleDmReactionRoutes, handleTagRoutes, handleThreadLockRoutes, handlePasskeyRoutes, handleLinkPreviewRoutes, handleModuleRoutes, handleSiteSettingsRoutes, handleFullSearchRoutes, handlePostTranslationRoutes, handleBannerRoutes, handleWelcomeRoutes, handleUnlistRoutes, handlePinOptionsRoutes, handleFeaturedLinkRoutes, handleSuggestedTopicsRoutes, handleInviteCodeRoutes, handleExperimentRoutes, handleAboutRoutes, handlePermalinkRoutes, handleComposerMessageRoutes, handleScreenedUrlRoutes, handlePostNoticeRoutes, handleDsaReportRoutes, handleCannedReplyRoutes, handleBoardTemplateRoutes, handlePostTimerRoutes, handlePostReactionRoutes, handleUserCardRoutes, handleSolvedRoutes, handleUserSummaryRoutes, handleRewindRoutes, handleListFilterRoutes, handleTopListsRoutes, handleSharedDraftRoutes, handleApiKeyRoutes, handleTutorialRoutes, handleSilenceRoutes, handleBulkRoutes, handleMoveRoutes, handleMoveBoardRoutes, handleWhisperRoutes, handleUserDirectoryRoutes, handleWikiPostRoutes, handleBookmarkReminderRoutes, handlePostVoteRoutes, handlePublishedPageRoutes, handleMemberApprovalRoutes, handlePostApprovalRoutes, handleServerDraftRoutes, handlePostAssignRoutes, handleSiteTextRoutes, handleWatchedWordRoutes, handleUserFieldRoutes, handlePolicyRoutes, handleBoardWatchRoutes, handleSidebarLinkRoutes, handleCommunityEmojiRoutes, handleTakeItDownRoutes];
+const API_HANDLERS = [handleAuthRoutes, handlePostRoutes, handleProfileRoutes, handleModerationRoutes, handleNotificationsRoutes, handleSubscriptionsRoutes, handleThreadMuteRoutes, handlePollRoutes, handleBookmarkRoutes, handleAttachmentRoutes, handleGifRoutes, handleLeaderboardRoutes, handleRulesRoutes, handleLegalRoutes, handleAppealRoutes, handleWallRoutes, handleModLogRoutes, handleBlockRoutes, handleTotpRoutes, handleAccountSecurityRoutes, handleRecoveryEmailRoutes, handleKidAccountRoutes, handleMemberFactsRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleFilterAdminRoutes, handleRelayRoutes, handleChatLinkRoutes, handleWempoChatModRoutes, handleChatRoutes, handleDmGroupRoutes, handleConversationSearchRoutes, handleDmImageRoutes, handleTraditionRoutes, handleExportRoutes, handleAutoModRoutes, handleCaseRoutes, handleDmReportRoutes, handleBrandingRoutes, handleSaturdayFoolsRoutes, handleAnalyticsRoutes, handleVitalsRoutes, handleClientErrorRoutes, handleMaintenanceRoutes, handleInviteRoutes, handleBookmarkFolderRoutes, handleFollowRoutes, handleAdminToolRoutes, handleDmReactionRoutes, handleTagRoutes, handleThreadLockRoutes, handlePasskeyRoutes, handleLinkPreviewRoutes, handleModuleRoutes, handleSiteSettingsRoutes, handleFullSearchRoutes, handlePostTranslationRoutes, handleBannerRoutes, handleWelcomeRoutes, handleUnlistRoutes, handlePinOptionsRoutes, handleFeaturedLinkRoutes, handleSuggestedTopicsRoutes, handleInviteCodeRoutes, handleExperimentRoutes, handleAboutRoutes, handlePermalinkRoutes, handleComposerMessageRoutes, handleScreenedUrlRoutes, handlePostNoticeRoutes, handleDsaReportRoutes, handleCannedReplyRoutes, handleBoardTemplateRoutes, handlePostTimerRoutes, handlePostReactionRoutes, handleUserCardRoutes, handleSolvedRoutes, handleUserSummaryRoutes, handleRewindRoutes, handleListFilterRoutes, handleTopListsRoutes, handleSharedDraftRoutes, handleApiKeyRoutes, handleTutorialRoutes, handleSilenceRoutes, handleBulkRoutes, handleMoveRoutes, handleMoveBoardRoutes, handleWhisperRoutes, handleUserDirectoryRoutes, handleWikiPostRoutes, handleBookmarkReminderRoutes, handlePostVoteRoutes, handlePublishedPageRoutes, handleMemberApprovalRoutes, handlePostApprovalRoutes, handleServerDraftRoutes, handlePostAssignRoutes, handleSiteTextRoutes, handleWatchedWordRoutes, handleUserFieldRoutes, handlePolicyRoutes, handleBoardWatchRoutes, handleSidebarLinkRoutes, handleCommunityEmojiRoutes, handleTakeItDownRoutes, handleFediverseApiRoutes];
 const answerApiRoute = dispatch(API_HANDLERS, notFound);
 
 interface ShellBranding { readonly name: string; readonly tagline: string; readonly footer: string }
@@ -483,6 +485,12 @@ export default {
       } catch (error) {
         console.error("kid account sweep failed:", error instanceof Error ? error.name : "unknown");
       }
+      // Fediverse: old outside posts, seen ids and finished deliveries.
+      try {
+        await pruneFediverse(env);
+      } catch (error) {
+        console.error("fediverse prune failed:", error instanceof Error ? error.name : "unknown");
+      }
       // TAKE IT DOWN requests: signature, contact and details go a year after the decision.
       try {
         await clearOldTakeItDownContacts(env);
@@ -520,6 +528,14 @@ export default {
       } catch (error) {
         console.error("post timers sweep failed:", error instanceof Error ? error.message : "unknown");
       }
+      // Fediverse: note new posts, recheck the ledger, send a few delivery
+      // chunks (one settings read and nothing else while it's off).
+      try {
+        const fedi = await sweepFediverse(env);
+        if (fedi.created || fedi.updated || fedi.deleted || fedi.sent || fedi.failed) console.info("fediverse sweep", fedi);
+      } catch (error) {
+        console.error("fediverse sweep failed:", error instanceof Error ? error.message : "unknown");
+      }
       // Bookmark reminders (A29): due reminders become notifications (one
       // settings read and nothing else while the module is off).
       try {
@@ -543,6 +559,19 @@ export default {
         console.error("wemposclaude nightly automod sweep failed:", (error as { message?: unknown } | null | undefined)?.message ?? error);
       }
     }
+  },
+  // Fediverse delivery queue (optional FEDI_QUEUE binding): each message
+  // names delivery chunks; a failed send is rescheduled in the table, so
+  // the message is always acked.
+  async queue(batch: MessageBatch<{ readonly ids: readonly number[] }>, sharedEnv: Env): Promise<void> {
+    const env = withRequestDb(sharedEnv);
+    const ids = batch.messages.flatMap((message) => (Array.isArray(message.body?.ids) ? message.body.ids.map(Number).filter(Number.isInteger) : []));
+    try {
+      if (ids.length) await deliverChunks(env, ids, ids.length);
+    } catch (error) {
+      console.error("fediverse queue delivery failed:", error instanceof Error ? error.message : "unknown");
+    }
+    batch.ackAll();
   },
   async fetch(request: Request, sharedEnv: Env, ctx: ExecutionContext): Promise<Response> {
     const env = withRequestDb(sharedEnv);
@@ -588,6 +617,15 @@ export default {
       } catch (error) {
         return errorReply(error, "A2A request failed:");
       }
+    }
+    // Fediverse (ActivityPub): other servers can't solve the CAPTCHA, so
+    // these paths answer before it. Every route 404s while the owner's
+    // switch is off or the forum needs a sign-in (api/fediverse/routes.ts).
+    try {
+      const fediverse = await handleFediverse(request, env, url.pathname);
+      if (fediverse) return fediverse;
+    } catch (error) {
+      return errorReply(error, "fediverse request failed:");
     }
     try {
       const feed = await handleFeeds(request, env, url.pathname);

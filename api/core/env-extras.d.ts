@@ -57,6 +57,10 @@ interface ForumEnvExtras {
   readonly MAIL_FETCH?: typeof fetch | undefined;
   // Test-only hook: tests swap the link preview's network fetch for a fake.
   readonly LINK_PREVIEW_FETCH?: typeof fetch | undefined;
+  // Fediverse (api/fediverse/*): the delivery queue (optional; without it
+  // the minute sweep delivers) and a test-only fetch hook.
+  readonly FEDI_QUEUE?: Queue<{ readonly ids: readonly number[] }> | undefined;
+  readonly FEDI_FETCH?: typeof fetch | undefined;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- declaration merge

@@ -609,6 +609,7 @@ interface DetailTail {
   viewerMuted?: unknown;
   poll?: unknown;
   notice?: unknown;
+  fediverseLikes?: number;
 }
 
 async function detailTail(
@@ -617,9 +618,11 @@ async function detailTail(
 ): Promise<DetailTail> {
   // Perf: the replies page and the viewer flags are independent reads, so
   // they are issued together.
-  const [replyPage, flags] = await Promise.all([
+  const [replyPage, flags, fediLikes] = await Promise.all([
     repliesWithCounts(env, row, viewer, showAll, detailDepth),
     viewerFlags(env, row, viewer),
+    // Likes from the fediverse (api/fediverse): one indexed count.
+    forumDb(env).prepare("SELECT COUNT(*) AS n FROM fedi_likes WHERE post_id = ?").bind(Number(row.id)).first<{ n: number }>().catch(() => null),
   ]);
   // Post notices (A9): the post and its replies, one bounded read. A copy of
   // the post takes the notice so the caller's object is left alone.
@@ -634,6 +637,7 @@ async function detailTail(
     ...(flags.viewerMuted !== undefined ? { viewerMuted: flags.viewerMuted } : {}),
     ...(flags.poll ? { poll: flags.poll } : {}),
     ...(postCopy.notice ? { notice: postCopy.notice } : {}),
+    ...(Number(fediLikes?.n) > 0 ? { fediverseLikes: Number(fediLikes?.n) } : {}),
   };
 }
 
@@ -680,6 +684,7 @@ export async function handlePostDetailRoute(request: Request, env: Env, url: URL
     if (tail.viewerMuted !== undefined) post.viewerMuted = tail.viewerMuted;
     if (tail.poll) post.poll = tail.poll;
     if (tail.notice) post.notice = tail.notice;
+    if (tail.fediverseLikes) post.fediverseLikes = tail.fediverseLikes;
     return json(post);
   }
   return null;
