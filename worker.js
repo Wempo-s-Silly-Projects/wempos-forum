@@ -58,6 +58,8 @@ import { handleApiKeyRoutes } from "./api/api-keys.js";
 import { handleRecoveryEmailRoutes } from "./api/recovery-email.js";
 import { handleExportRoutes } from "./api/export.js";
 import { handleMaintenanceRoutes, maintenancePage, maintenanceRefusal, maintenanceScene } from "./api/maintenance.js";
+import { handleSiteSettingsRoutes } from "./api/site-settings.js";
+import { handleSiteTextRoutes } from "./api/site-texts.js";
 import { runScheduledJobs } from "./api/scheduled.js";
 import { handleAvatarRoutes } from "./api/avatars.js";
 import { handleNotificationsRoutes } from "./api/notifications.js";
@@ -75,7 +77,7 @@ const API_HANDLERS = [
   handleFilterAdminRoutes, handleInviteCodeRoutes, handleInviteRoutes, handleWelcomeRoutes,
   handleAutoTranslateRoutes, handleHideProfileRoutes, handlePronounsRoutes, handleStatusRoutes, handleProfilePinRoutes, handleAvatarRoutes, handleProfileRoutes, handleProfileThemeRoutes, handleProfileReportRoutes, handleApiKeyRoutes,
   handleWallRoutes, handleFollowRoutes, handleUserCardRoutes, handleUserSummaryRoutes, handleUserFieldRoutes, handleUserDirectoryRoutes,
-  handleRecoveryEmailRoutes, handleExportRoutes, handleMaintenanceRoutes,
+  handleRecoveryEmailRoutes, handleExportRoutes, handleMaintenanceRoutes, handleSiteSettingsRoutes, handleSiteTextRoutes,
 ];
 
 const answerApi = dispatch(API_HANDLERS, () => {
