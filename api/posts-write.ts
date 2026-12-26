@@ -34,7 +34,6 @@ import {
   readComposedBody,
 } from "./attachments.ts";
 import type { ComposedFile, GifEntry } from "./attachments.ts";
-import { mediaBucket, type MediaBucket } from "./attachment-media.ts";
 import { applyWordFilter } from "./filter.ts";
 import { filterWords } from "./filterstore.ts";
 import { applyWatchedWords, flagWatchedPost } from "./watched-words.ts";
@@ -237,14 +236,14 @@ export async function bumpThreadForReply(db: ForumDb, now: number, bumpTargetId:
 // dependent rows; the client receives an error without a live duplicate on retry.
 export async function persistStagedPostAttachments(
   db: ForumDb, postId: unknown, authorId: unknown, files: readonly ComposedFile[], gifEntries: readonly GifEntry[],
-  options: { bumpTargetId?: unknown; media?: MediaBucket | null } = {},
+  options: { bumpTargetId?: unknown } = {},
 ) {
-  const { bumpTargetId = null, media = null } = options;
+  const { bumpTargetId = null } = options;
   try {
     // The inserted attachment ids ride back out for the Vision first-pass
     // — but ONLY after the publish below
     // runs: an early return here would strand every staged post hidden.
-    const attachmentIds = await insertAttachments(db, postId, authorId, files, gifEntries, media);
+    const attachmentIds = await insertAttachments(db, postId, authorId, files, gifEntries);
     const publish = db.prepare(
       // Post approval (F1): a post with a pending approval row stays hidden.
       "UPDATE posts SET visibility = " + PUBLISH_VISIBILITY_SQL + ", staged_at = NULL WHERE id = ? AND author_id = ? AND visibility = 'hidden' " +
@@ -396,7 +395,7 @@ export async function handlePostCreateRoute(request: Request, env: Env, url: URL
     }
     const postId = Number(result?.meta.last_row_id);
     if (hasAttachments) {
-      await persistStagedPostAttachments(db, postId, session.user.id, files, gifEntries, { media: mediaBucket(env) });
+      await persistStagedPostAttachments(db, postId, session.user.id, files, gifEntries);
     } else {
       await insertAttachments(db, postId, session.user.id, files, gifEntries);
     }

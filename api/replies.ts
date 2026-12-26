@@ -32,7 +32,6 @@ import { THREAD_REPLY_INSERT_SQL, THREAD_REPLY_INSERT_STAGED_SQL } from "../cons
 import { heldPostResponse, queueHeldPostStatement, shouldHoldPost } from "./post-approvals.ts";
 import { applyWatchedWords, flagWatchedPost } from "./watched-words.ts";
 import { insertAttachments, MAX_ATTACHMENT_FILES, readComposedBody } from "./attachments.ts";
-import { mediaBucket } from "./attachment-media.ts";
 import { applyWordFilter } from "./filter.ts";
 import { filterWords } from "./filterstore.ts";
 import { GENERAL_BOARD_DEFAULT } from "./boards.ts";
@@ -237,7 +236,7 @@ export async function handleReplyCreateRoute(request: Request, env: Env, url: UR
     // succeeds. The row id is always the new reply, not its bump target.
     if (hasAttachments) {
       await persistStagedPostAttachments(db, replyId, session.user.id, files, gifEntries, {
-        bumpTargetId, media: mediaBucket(env),
+        bumpTargetId,
       });
     } else {
       await insertAttachments(db, replyId, session.user.id, files, gifEntries);

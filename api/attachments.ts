@@ -24,9 +24,7 @@
 // stored CHUNKED in attachment_chunks (see migrations/0004_attachment_chunks.sql
 // and migrations/0003_attachments.sql for the pre-chunk history) — D1 caps a
 // single BLOB/row at 2,000,000 bytes, so any attachment above that size is
-// split across rows. When the MEDIA R2 binding exists, new uploads go to R2
-// instead and keep a zero-length marker chunk here (api/attachment-media.ts,
-// migration 0133); reads try R2 first and fall back to these chunks.
+// split across rows. R2 is not enabled on this account.
 import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertNotBanned, readSession, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -36,9 +34,6 @@ import {
   sniffImageMime,
 } from "./core/images.ts";
 import { assembledGifBytes, GIF_FIELD } from "./gifs.ts";
-import {
-  attachmentKey, ledgerUpsert, mediaBucket, putVerifiedObject, readAttachmentObject, type MediaBucket,
-} from "./attachment-media.ts";
 import { wroteRow } from "./core/write-result.ts";
 
 export const MAX_ATTACHMENT_FILES = 3;
@@ -272,16 +267,8 @@ export async function lookupCanonicalByHash(db: ForumDb, hash: unknown) {
   return null;
 }
 
-// With a MEDIA bucket (api/attachment-media.ts), each file is uploaded to R2
-// first; D1 then gets a zero-length marker chunk plus an r2_attachment_objects
-// row instead of the bytes. A failed or unverified R2 upload falls back to D1
-// chunks for that file.
-export async function insertAttachments(
-  db: ForumDb, postId: unknown, createdBy: unknown, files: readonly ComposedFile[], gifEntries: readonly GifEntry[] = [],
-  media: MediaBucket | null = null,
-) {
+export async function insertAttachments(db: ForumDb, postId: unknown, createdBy: unknown, files: readonly ComposedFile[], gifEntries: readonly GifEntry[] = []) {
   if (files.length === 0 && gifEntries.length === 0) return [];
-  const uploadedKeys: string[] = [];
   const ids: string[] = [];
   const useStats: unknown[] = [];
   const referenceInsertIndexes: number[] = [];
@@ -304,18 +291,6 @@ export async function insertAttachments(
     );
     const dimensions = imageDimensionsStatement(db, file.hash, file);
     if (dimensions) statements.push(dimensions);
-    if (media && await storedInR2(media, id, file)) {
-      uploadedKeys.push(attachmentKey(id));
-      statements.push(
-        db.prepare(
-          "INSERT INTO attachment_chunks (attachment_id, kind, seq, data) " +
-          "SELECT ?, CASE WHEN EXISTS (SELECT 1 FROM attachments WHERE id = ? AND status = 'approved') " +
-          "THEN 'approved' ELSE 'pending' END, 0, X''",
-        ).bind(id, id),
-        ledgerUpsert(db, id, file.bytes.length, file.hash),
-      );
-      continue;
-    }
     // Keep an independent byte set for every attachment, even when identical
     // bytes were approved before. The hash grants approval, not shared storage
     // lifetime: the original post or GIF may later be removed.
@@ -351,8 +326,6 @@ export async function insertAttachments(
   try {
     results = await db.batch(statements);
   } catch (error) {
-    // Nothing in D1 points at the R2 uploads now.
-    if (media && uploadedKeys.length > 0) await media.delete(uploadedKeys).catch(() => undefined);
     // A selected library GIF may be revoked or rejected after validation but
     // before this batch runs. The reference INSERT deliberately emits an
     // invalid status in that case, tripping the attachments.status CHECK and
@@ -383,29 +356,9 @@ export async function insertAttachments(
   return ids;
 }
 
-// One file to R2, verified by size and SHA-256. False (and no object left
-// behind) on any failure, so the caller stores the bytes in D1 as before.
-async function storedInR2(media: MediaBucket, id: string, file: ComposedFile): Promise<boolean> {
-  try {
-    if (await putVerifiedObject(media, id, file.bytes, file.hash)) return true;
-    await media.delete(attachmentKey(id));
-  } catch (error) {
-    console.error("r2 attachment upload failed; storing in D1:", error instanceof Error ? error.message : "unknown");
-  }
-  return false;
-}
-
-// R2 first (when bound), then the D1 chunk set of `kind`.
-async function attachmentBytes(env: Env, attachmentId: unknown, kind: string): Promise<Uint8Array | null> {
-  const fromR2 = await readAttachmentObject(mediaBucket(env), attachmentId);
-  if (fromR2) return fromR2;
-  return assembledChunkBytes(forumDb(env), attachmentId, kind);
-}
-
 // Concatenates an attachment's chunk set in seq order, or returns null when the
-// set is empty or holds only the zero-length R2 marker ( callers turn that into
-// the shared 404 — a status whose bytes are missing must never serve,
-// fail-safe either way).
+// set is empty ( callers turn that into the shared 404 — a status whose bytes
+// are missing must never serve, fail-safe either way).
 async function assembledChunkBytes(db: ForumDb, attachmentId: unknown, kind: string): Promise<Uint8Array | null> {
   const result = await db.prepare(
     "SELECT data FROM attachment_chunks WHERE attachment_id = ? AND kind = ? ORDER BY seq",
@@ -413,7 +366,6 @@ async function assembledChunkBytes(db: ForumDb, attachmentId: unknown, kind: str
   const chunks = (result.results || []).map((row: Row) => blobToUint8Array(row.data));
   if (chunks.length === 0) return null;
   const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
-  if (total === 0) return null;
   const bytes = new Uint8Array(total);
   let offset = 0;
   for (const chunk of chunks) {
@@ -460,7 +412,7 @@ async function handleAttachmentServingRoute(request: Request, env: Env, path: st
     const viewer = session && session.user;
     const isStaff = viewer && (viewer.role === "owner" || viewer.role === "admin");
     if (viewer && (viewer.id === Number(row.created_by) || isStaff)) {
-      const bytes = await attachmentBytes(env, row.id, "pending");
+      const bytes = await assembledChunkBytes(forumDb(env), row.id, "pending");
       if (bytes) {
         const response = imageResponse(bytes, row.mime, "private, max-age=300");
         if (response) return response;
@@ -473,7 +425,7 @@ async function handleAttachmentServingRoute(request: Request, env: Env, path: st
 // An approved attachment's bytes as a public, immutable image Response, or
 // null (the caller's shared 404).
 async function approvedAttachmentResponse(env: Env, row: Row) {
-  let bytes = await attachmentBytes(env, row.id, "approved");
+  let bytes = await assembledChunkBytes(forumDb(env), row.id, "approved");
   let mime = row.mime;
   if (!bytes) {
     // Content-addressed dedup (v2.5): a deduplicated approved row stores no
@@ -486,7 +438,7 @@ async function approvedAttachmentResponse(env: Env, row: Row) {
     if (canonical) {
       bytes = canonical.table === "gifs"
         ? await assembledGifBytes(forumDb(env), canonical.id)
-        : await attachmentBytes(env, canonical.id, "approved");
+        : await assembledChunkBytes(forumDb(env), canonical.id, "approved");
       mime = canonical.mime;
     }
   }
@@ -512,25 +464,13 @@ async function approvedAttachmentResponse(env: Env, row: Row) {
 const ATTACHMENT_MODERATION_ROUTE =
   /^\/api\/admin\/attachments\/([0-9a-f-]{36})\/(approve|reject)$/;
 
-// The desk's size_bytes/chunk_count. R2-held bytes (0133) leave one
-// zero-length marker chunk, so with MEDIA bound the size and chunk count come
-// from the stored size, as D1 would have chunked it. Without MEDIA the SQL is
-// exactly the old one (and doesn't need migration 0133).
-function deskSizeColumns(env: Env): string {
-  if (!mediaBucket(env)) return "SUM(length(c.data)) AS size_bytes, COUNT(c.seq) AS chunk_count ";
-  const stored = "COALESCE((SELECT o.size FROM r2_attachment_objects o WHERE o.attachment_id = a.id), 0)";
-  return "CASE WHEN SUM(length(c.data)) > 0 THEN SUM(length(c.data)) ELSE " + stored + " END AS size_bytes, " +
-    "CASE WHEN SUM(length(c.data)) > 0 THEN COUNT(c.seq) ELSE (" + stored + " + " + (MAX_ATTACHMENT_CHUNK_BYTES - 1) +
-    ") / " + MAX_ATTACHMENT_CHUNK_BYTES + " END AS chunk_count ";
-}
-
 async function handleAttachmentAdminRoutes(request: Request, env: Env, path: string, method: string) {
   const db = forumDb(env);
   if (path === "/api/admin/attachments" && method === "GET") {
     await requireStaff(request, env, false);
     const result = await db.prepare(
       "SELECT a.id, a.post_id, a.mime, a.created_at, u.username AS uploader, " +
-        deskSizeColumns(env) +
+        "SUM(length(c.data)) AS size_bytes, COUNT(c.seq) AS chunk_count " +
         "FROM attachments a JOIN users u ON u.id = a.created_by " +
         "LEFT JOIN attachment_chunks c ON c.attachment_id = a.id AND c.kind = 'pending' " +
         // Legacy debris: a metadata row committed before the intake was made

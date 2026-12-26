@@ -121,7 +121,6 @@ import { handleTutorialRoutes } from "./api/tutorial.ts";
 import { handleUserDirectoryRoutes } from "./api/user-directory.ts";
 import { handleWikiPostRoutes } from "./api/wiki-posts.ts";
 import { handleBookmarkReminderRoutes, runDueBookmarkReminders } from "./api/bookmark-reminders.ts";
-import { runAttachmentMediaTick } from "./api/attachment-media.ts";
 import { handlePostVoteRoutes } from "./api/post-votes.ts";
 import { handlePublishedPageRoutes } from "./api/published-pages.ts";
 import { handleMemberApprovalRoutes } from "./api/member-approval.ts";
@@ -529,15 +528,6 @@ export default {
         if (reminders.sent || reminders.dropped) console.info("bookmark reminders", reminders);
       } catch (error) {
         console.error("bookmark reminders sweep failed:", error instanceof Error ? error.message : "unknown");
-      }
-      // Attachment bytes in R2 (api/attachment-media.ts): nothing at all
-      // without the MEDIA binding; with it, queued deletions plus the copy job
-      // when MEDIA_COPY_JOB is "copy" or "move".
-      try {
-        const media = await runAttachmentMediaTick(env);
-        if (media.copied || media.moved || media.failed || media.deleted) console.info("attachment media", media);
-      } catch (error) {
-        console.error("attachment media tick failed:", error instanceof Error ? error.message : "unknown");
       }
     }
     // The every-minute cron runs a bounded sweep during the nightly UTC
