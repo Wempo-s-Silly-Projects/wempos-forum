@@ -139,7 +139,9 @@ async function visit(page: Page, path: string, quietMs: number): Promise<Visit> 
   await appIsUp(page);
   await page.waitForTimeout(quietMs);
   const content = await page.evaluate<number>(CONTENT_AT);
-  const seen = line.log.slice(from);
+  // A page sends its /api/vitals note only while it is being left, so one that
+  // turns up during a visit is the page before saying goodbye, not this one.
+  const seen = line.log.slice(from).filter((entry) => entry.path !== "/api/vitals");
   const before = seen.filter((entry) => entry.at <= start + content).reduce((sum, entry) => sum + entry.bytes, 0);
   return { content: Math.round(content), kbBefore: Math.round(before / 1024), requests: seen.length, paths: seen.map((entry) => entry.path).join("\n"), statuses: seen.map((entry) => [entry.path, entry.status]) };
 }
