@@ -122,12 +122,13 @@ export async function subscriptionReplyFanOut(
   // SELECT's; no per-subscriber loop.
   const replyAuthorId = Number(context.replyAuthorId);
   if (Number.isSafeInteger(replyAuthorId) && replyAuthorId > 0) {
-    const placeholders = subscriberIds.map(() => "?").join(", ");
+    // One JSON bind: D1 refuses more than 100 bound values in one query, and
+    // the list alone can hold 100.
     const kept = (await db.prepare(
-      "SELECT id FROM users WHERE id IN (" + placeholders + ") AND NOT EXISTS (" +
+      "SELECT id FROM users WHERE id IN (SELECT value FROM json_each(?)) AND NOT EXISTS (" +
       "SELECT 1 FROM blocks bk WHERE (bk.blocker_id = ? AND bk.blocked_id = users.id) " +
       "OR (bk.blocked_id = ? AND bk.blocker_id = users.id))",
-    ).bind(...subscriberIds, replyAuthorId, replyAuthorId).all()).results || [];
+    ).bind(JSON.stringify(subscriberIds), replyAuthorId, replyAuthorId).all()).results || [];
     subscriberIds = kept.map((row) => Number(row.id));
     if (!subscriberIds.length) return [];
   }

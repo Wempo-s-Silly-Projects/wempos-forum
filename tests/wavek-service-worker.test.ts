@@ -228,7 +228,7 @@ test("a module the page's build hasn't stored yet is refused once another build 
   deploy.build = Y;
   const after = need(await worker.fire("fetch", sub("/js/late-c.js", "tab")), "late-c.js");
   assert.equal(after.type, "error", "a failed import, never the new build's module");
-  const plain = await worker.fire("fetch", sub("/js/boot-loader.js", "tab", { mode: "no-cors" }));
+  const plain = await worker.fire("fetch", sub("/js/boot-loader.js", "tab", { mode: "no-cors" } as RequestInit));
   assert.equal(plain?.ok, true, "the plain script that starts the page over always loads");
   assert.equal(await text(await worker.fire("fetch", sub("/js/app.js", "tab"))), "packed app of " + X, "what it has still works");
 });

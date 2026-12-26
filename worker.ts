@@ -153,10 +153,10 @@ import {
 } from "./api/core/login-required.ts";
 import { attributeEscape, withPageHead } from "./api/seo.ts";
 import {
-  acceptLanguages, firstScreenPath, localeStrings, renderFirstScreen, SIGN_IN_SCREEN, type PageChrome,
+  acceptLanguages, firstScreenPath, localeStrings, readsNothing, renderFirstScreen, type PageChrome,
 } from "./api/first-screen.ts";
 import { DEFAULT_SITE_NAME, createTranslator, detectLocale } from "./src/client/i18n.ts";
-import { markFirstScreenRead } from "./api/core/first-screen-read.ts";
+import { isFirstScreenRead, markFirstScreenRead } from "./api/core/first-screen-read.ts";
 import { accountsOrigin, configuredOrigin } from "./api/core/site.ts";
 import { sourceUrl } from "./api/core/source-url.ts";
 import { isAutoMaintenanceActive, recordMaintenanceHealth } from "./api/core/maintenance.ts";
@@ -377,7 +377,8 @@ async function apiResponse(request: Request, env: Env, ctx: ExecutionContext, ur
   try {
     const maintenance = await maintenanceApiResponse(request, env, url.pathname);
     if (maintenance) return negotiateApiError(request, maintenance);
-    const refused = await anubisCheck(request, env);
+    // The page itself passed Anubis just now; asking twice costs a request.
+    const refused = isFirstScreenRead(request) ? null : await anubisCheck(request, env);
     if (refused) return negotiateApiError(request, refused);
     await requireLoginForApi(request, env, url.pathname);
     // Australian visitors get no feedback counts (api/core/feedback-counts.ts).
@@ -407,7 +408,7 @@ async function notStaff(request: Request, env: Env): Promise<boolean> {
 // but a 200 JSON answer means no first screen (the page loads as before).
 async function readFirstScreen(request: Request, env: Env, ctx: ExecutionContext, path: string | null): Promise<FirstScreenRead | null> {
   if (!path || request.method !== "GET") return null;
-  if (path === SIGN_IN_SCREEN) return { path, data: {} };
+  if (readsNothing(path)) return { path, data: {} };
   try {
     const apiUrl = new URL(path, request.url);
     const headers = new Headers(request.headers);

@@ -51,6 +51,8 @@ export type TestEnv = Env & {
   __skipped: SkippedStatement[];
 };
 
+const D1_MAX_BINDS = 100;
+
 // D1 binds: undefined is a D1_TYPE_ERROR; booleans bind as 1/0.
 function normalizeBind(value: unknown): SQLInputValue {
   if (value === undefined) throw new TypeError("D1_TYPE_ERROR: Type 'undefined' not supported for value 'undefined'");
@@ -75,6 +77,9 @@ class D1Statement {
   }
 
   bind(...values: unknown[]): D1Statement {
+    // node:sqlite allows 32766; D1 stops at 100 (its "Maximum bound parameters
+    // per query" limit), which broke threads with 100 replies unseen.
+    if (values.length > D1_MAX_BINDS) throw new Error(`D1_ERROR: too many SQL variables: ${values.length}, D1 allows ${D1_MAX_BINDS}`);
     return new D1Statement(this.db, this.sql, values.map(normalizeBind));
   }
 

@@ -589,14 +589,15 @@ export async function attachmentRowsForView(
   const byPost = new Map();
   if (!Array.isArray(postIds) || postIds.length === 0) return byPost;
   const ids = [...new Set(postIds.map(Number))];
-  const placeholders = ids.map(() => "?").join(", ");
+  // One JSON bind: a thread page is the post plus 100 replies, and D1 refuses
+  // more than 100 bound values in one query.
   const result = await db.prepare(
     "SELECT id, post_id, status, created_by, version, mime, " +
       // Migration 0080: header width/height by content hash (null when the
       // intake predates it or the header carried none).
       "(SELECT d.width FROM image_dimensions d WHERE d.hash = attachments.hash) AS width, " +
       "(SELECT d.height FROM image_dimensions d WHERE d.hash = attachments.hash) AS height " +
-      "FROM attachments WHERE post_id IN (" + placeholders + ") " +
+      "FROM attachments WHERE post_id IN (SELECT value FROM json_each(?)) " +
       "AND (status <> 'approved' OR NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = attachments.hash)) " +
       // Byte-existence filter (2026-11-19 full-DB read found legacy debris: a
       // metadata row committed before intake was fully batched can carry zero
@@ -619,7 +620,7 @@ export async function attachmentRowsForView(
       // UUID breaks ties — stable even as row ordering never matters to
       // correctness but must not shuffle between reads).
       "ORDER BY created_at ASC, id ASC",
-  ).bind(...ids).all();
+  ).bind(JSON.stringify(ids)).all();
   const isStaff = Boolean(viewer &&
     (viewer.role === "owner" || viewer.role === "admin"));
   const viewerId = viewer ? Number(viewer.id) : NaN;

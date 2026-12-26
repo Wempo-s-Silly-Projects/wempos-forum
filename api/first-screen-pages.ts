@@ -18,13 +18,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// First screens for search and sign-in (page speed, 2026-12-26). Same law as
+// First screens for search, sign-in, profiles, settings and boards (page speed, 2026-12-26). Same law as
 // first-screen.ts: only shapes the JSON the page's own API read answered for
 // this viewer, and every text goes through attributeEscape.
 import { attributeEscape } from "./seo.ts";
 import { maskSpoilers } from "./core/spoilers.ts";
 import { highlightParts } from "../src/client/search-highlight.ts";
 import { SEARCH_SINCE, SEARCH_SORTS } from "../src/client/router.ts";
+import { SETTINGS_GROUPS } from "../src/client/settings-groups.ts";
+import { isSafeLinkUrl } from "../src/client/markdown.ts";
 
 type Json = Record<string, unknown>;
 type Translate = (key: string, vars?: Record<string, string>) => string;
@@ -35,10 +37,17 @@ const REPLY_TEXT_MAX = 600;
 
 const SINCE_KEYS = ["search.sinceAny", "search.sinceWeek", "search.sinceMonth", "search.sinceYear"];
 const SORT_KEYS = ["search.sortRelevant", "search.sortNew"];
+// boards.ts BOARDS, by the locale key its labels are built from.
+const BOARD_KEYS: Readonly<Record<string, string>> = Object.freeze({
+  general: "general", "game-dev": "gameDev", showcase: "showcase", help: "help", suggestions: "suggestions", updates: "updates", polls: "polls",
+});
 export const PAGE_KEYS = Object.freeze([
   "feed.searchResults", "feed.searchResultsFor", "search.sinceLabel", "search.sortLabel", ...SINCE_KEYS, ...SORT_KEYS,
   "feed.repliesTitle", "feed.noReplyMatches", "feed.replyThreadByParent", "feed.replyThreadBySomeone", "feed.openThread",
   "feed.peopleTitle", "feed.noUserMatches", "feed.postsTitle", "render.noPosts", "auth.username", "auth.password",
+  "profile.avatarOf", "profile.noBio", "profile.unavailableTitle", "profile.unavailableBody", "profile.hiddenBody",
+  "settings.title", "settings.signIn", "settings.filterLabel", "settings.jumpLabel", ...SETTINGS_GROUPS.map((group) => group.titleKey),
+  ...Object.values(BOARD_KEYS).flatMap((key) => [`boards.${key}Label`, `boards.${key}Blurb`]),
 ]);
 
 const records = (value: unknown): Json[] =>
@@ -113,4 +122,52 @@ export function signInMarkup(t: Translate): string {
     field("signin-password", "password", "auth.password", 'type="password" autocomplete="current-password" required maxlength="128"') +
     `<button type="submit" class="button button-primary" disabled>${attributeEscape(t("common.signIn"))}</button></form>` +
     `<button class="button button-quiet passkey-sign-in" type="button">${attributeEscape(t("security.passkeySignIn"))}</button></section>`;
+}
+
+const pageHeading = (text: unknown, extra = ""): string => `<h1 class="page-heading${extra}">${attributeEscape(String(text ?? ""))}</h1>`;
+const line = (className: string, text: string): string => `<p class="${className}">${attributeEscape(text)}</p>`;
+
+// routes/profile.ts renderProfileRoute: the name, picture and bio. A banned
+// member's page keeps the plain shell (its notice needs the app's countdown).
+export function profileMarkup(json: Json, t: Translate): string {
+  if (json.unavailable) return pageHeading(t("profile.unavailableTitle")) + line("empty-state", t("profile.unavailableBody"));
+  const name = typeof json.username === "string" ? json.username : "";
+  if (!name || json.banned) return "";
+  if (json.hidden) return pageHeading(name) + line("empty-state", t("profile.hiddenBody"));
+  const url = json.avatarUrl;
+  const avatar = typeof url === "string" && url.startsWith("/") && isSafeLinkUrl(url)
+    ? `<img class="avatar profile-avatar" src="${attributeEscape(url)}" alt="${attributeEscape(t("profile.avatarOf", { name }))}">`
+    : `<span class="avatar profile-avatar" aria-hidden="true"></span>`;
+  const bio = typeof json.bio === "string" && json.bio ? json.bio : t("profile.noBio");
+  return `<section class="profile-heading">${avatar}${pageHeading(name, " profile-name")}</section>` + line("profile-bio", bio);
+}
+
+// routes/feed.ts renderAccountSettings: title, filter and tabs. No setting is
+// painted (each needs the app), and nothing here can be used before it is up.
+export function settingsMarkup(open: string, guest: boolean, t: Translate): string {
+  if (guest) {
+    return `<div class="settings-sign-in">${pageHeading(t("settings.title"))}${line("muted", t("settings.signIn"))}` +
+      `<a class="button button-secondary" href="/signin">${attributeEscape(t("common.signIn"))}</a></div>`;
+  }
+  const active = SETTINGS_GROUPS.find((group) => group.key === open) ?? SETTINGS_GROUPS[0];
+  const tabs = SETTINGS_GROUPS.map((group) =>
+    `<button type="button" class="settings-tab" role="tab" aria-selected="${String(group === active)}" disabled>${attributeEscape(t(group.titleKey))}</button>`).join("");
+  return `<div class="settings-hub">${pageHeading(t("settings.title"))}` +
+    `<div class="settings-filter"><label for="settings-filter-early">${attributeEscape(t("settings.filterLabel"))}</label>` +
+    `<input type="search" id="settings-filter-early" disabled></div>` +
+    `<div class="settings-layout"><div class="settings-tabs" role="tablist" aria-label="${attributeEscape(t("settings.jumpLabel"))}">${tabs}</div>` +
+    `<div class="settings-panes"><section class="settings-group"><h2 class="settings-group-title">${attributeEscape(t(active?.titleKey ?? ""))}</h2></section></div></div></div>`;
+}
+
+// routes/feed.ts renderCategoryRoute: the board tabs, its name, its posts.
+export function boardMarkup(path: string, t: Translate, cards: string): string {
+  const slug = new URLSearchParams(path.slice(path.indexOf("?"))).get("board") ?? "";
+  const key = Object.hasOwn(BOARD_KEYS, slug) ? BOARD_KEYS[slug] ?? "" : "";
+  if (!key) return "";
+  const tab = (href: string, label: string, current: boolean): string =>
+    `<a class="feed-tab" href="${href}" data-app-link aria-selected="${String(current)}">${attributeEscape(t(label))}</a>`;
+  return `<div class="feed-tabs">${tab("/", "feed.recentActivity", false)}` +
+    Object.entries(BOARD_KEYS).map(([board, name]) => tab(`/c/${board}`, `boards.${name}Label`, board === slug)).join("") + `</div>` +
+    `<h2>${attributeEscape(t(`boards.${key}Label`))}</h2>${line("muted", t(`boards.${key}Blurb`))}` +
+    (cards ? `<div class="post-list">${cards}</div>` : "");
 }

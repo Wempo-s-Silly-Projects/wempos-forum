@@ -112,7 +112,8 @@ async function until(page: Page, expression: string): Promise<void> {
     if (await page.evaluate<boolean>(expression).catch(() => false)) return;
     await page.waitForTimeout(100);
   }
-  throw new Error(`still waiting after ${WAIT_MS} ms for: ${expression}`);
+  const shown = await page.evaluate<string>(`document.querySelector("main")?.innerText.slice(0, 300) ?? ""`).catch(() => "");
+  throw new Error(`still waiting after ${WAIT_MS} ms for: ${expression}\nthe page shows: ${shown}`);
 }
 const appIsUp = (page: Page) => until(page, APP_IS_UP);
 

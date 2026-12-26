@@ -138,6 +138,27 @@ test("first screen: a thread shows its opening post and visible replies, under s
   assert.ok(!body.includes("BLOCKEDTXT") && !body.includes("BANNEDTXT"));
 });
 
+test("a thread with 100 replies on its page opens (D1 allows 100 bound values, and the post itself is one more)", async () => {
+  const w = await world();
+  for (let index = 0; index < 120; index += 1) seedPost(w.db, { authorId: w.id.alice, body: "reply " + index, parentId: w.publicRoot });
+  for (const session of [undefined, forgeSession(w.db, w.id.viewer)]) {
+    const answer = await call(w.env, "/api/posts/" + w.publicRoot, session ? { session } : {});
+    assert.equal(answer.status, 200);
+    assert.equal((await answer.json<{ replies: unknown[] }>()).replies.length, 100);
+    assert.match(main((await page(w, "/posts/" + w.publicRoot, session)).html), /VISIBLEOKTXT/);
+  }
+});
+
+test("a reply under a post with 100 followers still rings their bells (D1's 100 bound values again)", async () => {
+  const w = await world();
+  const add = w.db.prepare("INSERT INTO thread_subscriptions (user_id, post_id, created_at) VALUES (?, ?, 1)");
+  for (let index = 0; index < 100; index += 1) add.run(await seedUser(w.db, { username: "fan" + index }), w.publicRoot);
+  const answer = await call(w.env, `/api/posts/${w.publicRoot}/replies`, { method: "POST", session: forgeSession(w.db, w.id.viewer), body: { body: "hi all" } });
+  assert.equal(answer.status, 201);
+  const told = w.db.prepare("SELECT COUNT(DISTINCT n.user_id) AS n FROM notifications n JOIN users u ON u.id = n.user_id WHERE u.username LIKE 'fan%'").get() as { n: number };
+  assert.equal(told.n, 100);
+});
+
 test("first screen: the worker's read counts no view; the client's own read does", async () => {
   const w = await world();
   const views = () => Number(w.db.prepare("SELECT view_count FROM posts WHERE id = ?").get(w.publicRoot)?.view_count ?? 0);
@@ -201,8 +222,15 @@ test("first screen: only the plain home feed and a thread get one, matching the 
   assert.equal(at("/", ["top-menu"]), null, "the top menu can pick the view client-side");
   assert.equal(at("/?q=hi"), "/api/search?q=hi&in=replies");
   assert.equal(at("/signin"), SIGN_IN_SCREEN);
-  assert.equal(at("/c/general"), null);
-  assert.equal(at("/users/alice"), null);
+  assert.equal(at("/c/general"), "/api/posts?board=general");
+  assert.equal(at("/c/help?view=new"), "/api/posts?board=help&sort=new");
+  assert.equal(at("/c/suggestions?view=new"), "/api/posts?board=suggestions");
+  assert.equal(at("/c/nope"), null);
+  assert.equal(at("/users/alice"), "/api/users/alice");
+  assert.equal(at("/users/%C3%A9%2F"), "/api/users/%C3%A9%2F");
+  assert.equal(at("/users/%E0%A4%A"), null);
+  assert.equal(at("/?settings=security"), "/?settings=security");
+  assert.equal(at("/tags"), null);
   assert.equal(renderFirstScreen("/api/posts", { posts: [] }), "", "an empty feed keeps the plain shell");
 });
 
@@ -260,6 +288,46 @@ test("first screen: sign-in paints its form, which can't send a password before 
   assert.match(body, /<input id="signin-password" name="password" type="password" autocomplete="current-password" required maxlength="128">/);
   const viewer = forgeSession(w.db, w.id.viewer);
   assert.doesNotMatch(main((await page(w, "/signin", viewer)).html), /signin-password/, "a signed-in member is sent home");
+});
+
+test("first screen: a profile carries its name and bio; banned and blocked ones give nothing away", async () => {
+  const w = await world();
+  w.db.prepare("UPDATE users SET bio = ? WHERE id IN (?, ?, ?)").run("<img src=x> BIOTXT", w.id.alice, w.id.zzbanned, w.id.zzblocker);
+  const body = main((await page(w, "/users/alice")).html);
+  assert.match(body, /<h1 class="page-heading profile-name">alice<\/h1>/);
+  assert.match(body, /&lt;img src=x&gt; BIOTXT/);
+  assert.doesNotMatch(main((await page(w, "/users/zzbanned")).html), /data-first-screen/);
+  const blocked = forgeSession(w.db, w.id.zzblocked);
+  assert.doesNotMatch(main((await page(w, "/users/zzblocker", blocked)).html), /BIOTXT/);
+  assert.doesNotMatch(main((await page(w, "/users/nobody_here")).html), /data-first-screen/);
+});
+
+test("first screen: settings show their tabs to a member and a sign-in link to a guest", async () => {
+  const w = await world();
+  const member = main((await page(w, "/?settings=security", forgeSession(w.db, w.id.viewer))).html);
+  assert.match(member, /<h1 class="page-heading">account settings<\/h1>/);
+  assert.match(member, /aria-selected="true" disabled>security<\/button>/);
+  assert.match(member, /<h2 class="settings-group-title">security<\/h2>/);
+  const odd = main((await page(w, "/?settings=%22%3E%3Cimg%3E", forgeSession(w.db, w.id.viewer))).html);
+  assert.match(odd, /aria-selected="true" disabled>profile<\/button>/);
+  assert.doesNotMatch(odd, /<img>/);
+  const guest = main((await page(w, "/?settings")).html);
+  assert.match(guest, /settings-sign-in/);
+  assert.doesNotMatch(guest, /settings-tab/);
+});
+
+test("first screen: every board paints its own name and only its visible posts", async () => {
+  const w = await world();
+  const { BOARDS } = await import("#client/boards.js");
+  const table = JSON.parse(localeFile("en") ?? "{}") as Record<string, string>;
+  for (const { slug } of BOARDS) {
+    const body = main((await page(w, "/c/" + slug)).html);
+    const key = slug.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase());
+    assert.ok(body.includes(`<h2>${(table[`boards.${key}Label`] ?? "?").replace("&", "&amp;")}</h2>`), slug);
+    assert.match(body, new RegExp(`href="/c/${slug}" data-app-link aria-selected="true"`));
+    assert.equal(body.includes("VISIBLEOKTXT"), slug === "general", slug);
+    assert.doesNotMatch(body, /HIDDENROOTTXT|BANNEDTXT/);
+  }
 });
 
 test("first screen: Accept-Language order is the browser's preference order", () => {

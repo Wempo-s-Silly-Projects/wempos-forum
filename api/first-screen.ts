@@ -36,8 +36,8 @@
 import { attributeEscape } from "./seo.ts";
 import { maskSpoilers } from "./core/spoilers.ts";
 import { isSafeLinkUrl, parseBlocks, parseInline, type MarkdownBlock } from "../src/client/markdown.ts";
-import { homeFeedPath, searchPath } from "../src/client/early-fetch.ts";
-import { PAGE_KEYS, searchMarkup, signInMarkup } from "./first-screen-pages.ts";
+import { boardFeedPath, homeFeedPath, profilePath, searchPath } from "../src/client/early-fetch.ts";
+import { PAGE_KEYS, boardMarkup, profileMarkup, searchMarkup, settingsMarkup, signInMarkup } from "./first-screen-pages.ts";
 import type { AppRoute } from "../src/client/state.ts";
 
 type Json = Record<string, unknown>;
@@ -52,6 +52,9 @@ const THREAD_BLOCKS_MAX = 16;
 
 // The sign-in page reads nothing: its screen is only the form.
 export const SIGN_IN_SCREEN = "/signin";
+// Settings read nothing here either: "/?settings=<open tab>".
+const SETTINGS_SCREEN = "/?settings=";
+export const readsNothing = (path: string): boolean => path === SIGN_IN_SCREEN || path.startsWith(SETTINGS_SCREEN);
 
 // firstScreenPath(route, url, optInModules) -> the API path the client's first
 // render reads for this page, or null when this page gets no first screen.
@@ -63,6 +66,9 @@ export function firstScreenPath(route: AppRoute, url: URL, optInModules: readonl
   }
   if (route.name === "search") return searchPath(url);
   if (route.name === "signin") return SIGN_IN_SCREEN;
+  if (route.name === "settings") return SETTINGS_SCREEN + encodeURIComponent(url.searchParams.get("settings") ?? "");
+  if (route.name === "profile") return profilePath(url);
+  if (route.name === "category") return boardFeedPath(url);
   if (route.name !== "home") return null;
   const modulesOn = optInModules.join(",");
   return homeFeedPath(url, { querySelector: () => ({ getAttribute: () => modulesOn }) });
@@ -227,8 +233,19 @@ export function renderFirstScreen(path: string, data: unknown, chrome: PageChrom
       `${replies ? `<div class="post-list replies-list">${replies}</div>` : noReplies}</div>`;
   }
   if (path === SIGN_IN_SCREEN) return chrome?.guest ? screen(signInMarkup(chrome.t)) : "";
+  if (path.startsWith(SETTINGS_SCREEN)) {
+    return chrome ? screen(settingsMarkup(decodeURIComponent(path.slice(SETTINGS_SCREEN.length)), chrome.guest, chrome.t)) : "";
+  }
+  if (path.startsWith("/api/users/")) {
+    const profile = chrome ? profileMarkup(json, chrome.t) : "";
+    return profile && screen(profile);
+  }
   const cards = asPosts(json.posts).slice(0, FEED_CARDS_MAX).map((post) => postCard(post, CARD_TEXT_MAX, CARD_BLOCKS_MAX)).join("");
   if (path.startsWith("/api/search?")) return chrome ? screen(searchMarkup(path, json, chrome.t, cards)) : "";
+  if (path.startsWith("/api/posts?board=")) {
+    const board = chrome ? boardMarkup(path, chrome.t, cards) : "";
+    return board && screen(board);
+  }
   if (!cards) return "";
   return `<div class="first-screen" data-first-screen>${chrome ? homeChromeTop(chrome) : ""}<div class="post-list">${cards}</div></div>`;
 }

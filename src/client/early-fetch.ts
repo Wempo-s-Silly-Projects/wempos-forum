@@ -111,13 +111,30 @@ export function threadPath(loc: { readonly pathname?: string } | null | undefine
   return Number.isSafeInteger(id) && id > 0 ? "/api/posts/" + String(id) : null;
 }
 
+// Profiles and boards (page speed 2026-12-26): what renderProfileRoute and
+// renderCategoryRoute (feed-views.ts feedViewQuery) ask for; pinned by
+// tests/first-screen.test.ts.
+export function profilePath(loc: { readonly pathname?: string } | null | undefined): string | null {
+  const match = /^\/users\/([^/]+)$/.exec(loc?.pathname ?? "");
+  if (!match) return null;
+  try { return "/api/users/" + encodeURIComponent(decodeURIComponent(match[1] ?? "")); } catch { return null; }
+}
+
+export function boardFeedPath(loc: { readonly pathname?: string; readonly search?: string } | null | undefined): string | null {
+  const board = /^\/c\/([a-z0-9-]+)$/.exec(loc?.pathname ?? "")?.[1];
+  if (!board) return null;
+  const newest = board !== "suggestions" && new URLSearchParams(loc?.search || "").get("view") === "new";
+  return "/api/posts?board=" + board + (newest ? "&sort=new" : "");
+}
+
 function readStoredLocale(): string | null {
   try { return globalThis.localStorage?.getItem("wempo-locale") ?? null; } catch { return null; }
 }
 
 if (typeof globalThis.document !== "undefined" && typeof globalThis.fetch === "function") {
   startEarly(bootPaths(globalThis.location, readStoredLocale(), Boolean(globalThis.document.documentElement?.dataset?.heldBuild)));
-  const known = threadPath(globalThis.location) ?? searchPath(globalThis.location);
+  const known = threadPath(globalThis.location) ?? searchPath(globalThis.location)
+    ?? profilePath(globalThis.location) ?? boardFeedPath(globalThis.location);
   if (known) startEarly([known]);
   // The worker stamps its metas just before </head>, below this script, so
   // the feed waits for the parse to end. readyState turns "interactive"
