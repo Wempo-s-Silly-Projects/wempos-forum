@@ -25,6 +25,7 @@
 import { api, fieldOf, setCsrfToken } from "../api.js";
 import { addHeading, mainContent, setMessage } from "../dom.js";
 import { addText } from "../forms.js";
+import { otherHostUrl } from "../admin-host.js";
 import { state } from "../state.js";
 import { renderBodyBlocks } from "../render.js";
 import { t, currentLocale } from "../i18n.js";
@@ -276,7 +277,9 @@ export const ACTIONS = {
       const input = document.querySelector                     ("#rules-input");
       if (!input) return;
       await api("/api/rules", { method: "POST", body: input.value });
-      state.router?.navigate("/rules");
+      // The admin panel's own host has no rules page: going there loads the
+      // forum from scratch and the message below would never be seen.
+      if (!otherHostUrl("rules")) state.router?.navigate("/rules");
       setMessage(t("pages.rulesSaved"));
     },
     "load-more-tag": (button             ) => loadMoreTag(button),

@@ -38,7 +38,7 @@ import { handlePasskeyRoutes } from "./api/passkeys.ts";
 import { anubisCheck, anubisProxy } from "./api/core/anubis.ts";
 import { withCrawlerBudget } from "./api/core/crawler-budget.ts";
 import { LIVE_PATH, openLiveConnection, pokeAfterWrite } from "./api/live/live.ts";
-import { adminHostRouting, adminOrigin, envForHost, handleAdminHandoff, markAdminHost } from "./api/admin-host.ts";
+import { adminHostRouting, adminOrigin, envForHost, handleAdminHandoff, isAdminHost, markAdminHost } from "./api/admin-host.ts";
 import { EMOJI_SETS, emojiSetFor, handleEmojiStylesheet } from "./api/core/emoji-set.ts";
 import { BOOT_ISLAND_ANCHOR, buildBootIsland, islandScript, wantsBootIsland, type AnswerRequest } from "./api/boot-island.ts";
 import { handlePollRoutes } from "./api/polls.ts";
@@ -151,7 +151,7 @@ import { rememberExecutionContext } from "./api/search-index.ts";
 import { gateModulePath, offClientModuleIds, optInClientModuleIds } from "./api/core/modules.ts";
 import { publicSettings } from "./api/core/site-settings.ts";
 import {
-  GUEST_ROUTES, loginGate, loginRequiredAgentResponse, privateWhenLoginRequired, requireLoginForApi, settingsForVisitor,
+  featuresForGuest, GUEST_ROUTES, loginGate, loginRequiredAgentResponse, privateWhenLoginRequired, requireLoginForApi, settingsForVisitor,
 } from "./api/core/login-required.ts";
 import { attributeEscape, withPageHead } from "./api/seo.ts";
 import { accountsOrigin, configuredOrigin } from "./api/core/site.ts";
@@ -196,6 +196,7 @@ interface ShellBranding { readonly name: string; readonly tagline: string; reado
 function shellMetas(
   env: Env, branding: ShellBranding, fools = "", offModules: readonly string[] = [],
   settings: Record<string, unknown> | null | undefined = {}, optInModules: readonly string[] = [],
+  mayConnect = true,
 ): string {
   const build = env.VERSION ? [env.VERSION, env.COMMIT_SHA].filter(Boolean).join("@") : "";
   const accounts = accountsOrigin(env);
@@ -209,7 +210,8 @@ function shellMetas(
     ["source-url", sourceUrl(env)], ["saturday-fools", fools], ["site-modules-off", offModules.join(",")],
     ["site-modules-on", optInModules.join(",")],
     // Tabs open a live connection only where the hub exists; else they poll.
-    ["live-connection", env.LIVE_HUB ? "1" : ""],
+    // A guest at a closed forum would only be turned away.
+    ["live-connection", env.LIVE_HUB && mayConnect ? "1" : ""],
     // Public site settings the owner changed (api/core/site-settings.ts), as JSON.
     ["site-settings", Object.keys(settings ?? {}).length ? JSON.stringify(settings) : ""],
   ]
@@ -238,7 +240,11 @@ async function stampedAssetResponse(
   const guest = await loginGate(request, env);
   const route = routeForPath(url.pathname, url.search);
   const routeName = route.name;
-  if (guest && assetResponse.status === 200 && !GUEST_ROUTES.includes(routeName) && routeName !== "not-found") {
+  // The admin panel's own host shows its door (a "sign in through the forum"
+  // button, nothing else): without it an owner whose admin session ran out
+  // could never get back in to switch login_required off.
+  const adminDoor = routeName === "admin" && isAdminHost(env, url);
+  if (guest && assetResponse.status === 200 && !adminDoor && !GUEST_ROUTES.includes(routeName) && routeName !== "not-found") {
     await assetResponse.body?.cancel();
     return new Response(null, {
       status: 302,
@@ -255,7 +261,9 @@ async function stampedAssetResponse(
     assetResponse.text().then((shell) => withPageHead(shell, request, env, headUrl, brandingRead)),
     optInClientModuleIds(env, request),
   ]);
-  const stamp = shellMetas(env, branding, fools, offModules, settings, optInModules);
+  const stamp = shellMetas(
+    env, branding, fools, offModules, settings, guest ? featuresForGuest(optInModules) : optInModules, !guest,
+  );
   const headers = new Headers(assetResponse.headers);
   headers.delete("Content-Length");
   headers.delete("ETag");

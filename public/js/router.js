@@ -72,6 +72,11 @@ export const ROUTE_NAMES = Object.freeze([
 export const MODULE_ROUTES = Object.freeze({ "full-search": "search", about: "about", users: "user-directory", filter: "list-filter", top: "top-lists", "published-page": "page-publishing" });
 export const routeModuleId = (name        )                => (Object.hasOwn(MODULE_ROUTES, name) ? MODULE_ROUTES[name                              ] : null);
 
+// The ones that are off until the owner opts in. The worker names an opt-in
+// module only when it's ON (site-modules-on), so asking whether it is listed
+// as off always says "it's fine" and the page then broke on its own 404.
+export const OPT_IN_PAGE_MODULES                    = Object.freeze(["user-directory", "list-filter", "top-lists", "page-publishing"]);
+
 export const MCP_SETUP_PATH = "/.well-known/mcp-setup";
 
 // The member directory's sort columns and time ranges (D4), first = default.

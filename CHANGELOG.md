@@ -102,6 +102,14 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Fixed
 
+- With "sign in required" on, an owner whose admin panel session had ended
+  couldn't get back in to turn it off. The panel shows its sign-in button
+  again. The forum's sign-in page also stopped asking for things a visitor
+  can't have.
+- `/users`, `/top`, `/filter` and `/pub/...` say "page not found" while their
+  feature is off, not "something went wrong".
+- Making or deleting a bookmark folder and saving the rules show their message
+  again. It used to vanish right away.
 - "which U.S. state?" only shows up when you pick the United States now. It
   used to stay on screen for every country.
 - Boxes that are meant to be hidden stay hidden now, on every page. Some with

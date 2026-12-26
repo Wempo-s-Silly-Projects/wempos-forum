@@ -180,8 +180,8 @@ export function createFolderActions({ setMessage, prompt, confirm }             
       const name = normalizeFolderName(prompt(t("folders.namePrompt"), ""));
       if (!name) return;
       const data = await api                                             (FOLDERS_PATH, { method: "POST", body: { name } });
-      setMessage(t("folders.created"));
       state.router?.navigate(folderHref(data?.folder?.id));
+      setMessage(t("folders.created")); // after: a page change clears the message
     },
     "folder-rename": async (button             ) => {
       const name = normalizeFolderName(prompt(t("folders.namePrompt"), button.dataset.folderName || ""));
@@ -193,8 +193,8 @@ export function createFolderActions({ setMessage, prompt, confirm }             
     "folder-delete": async (button             ) => {
       if (!confirm(t("folders.deleteConfirm", { name: button.dataset.folderName || "" }))) return;
       await api(FOLDERS_PATH + "/" + Number(button.dataset.folderId), { method: "DELETE" });
-      setMessage(t("folders.deleted"));
       state.router?.navigate(folderHref(null));
+      setMessage(t("folders.deleted")); // after: a page change clears the message
     },
     "folder-remove-item": async (button             ) => {
       await api(FOLDERS_PATH + "/" + Number(button.dataset.folderId) + "/items/" + Number(button.dataset.postId),

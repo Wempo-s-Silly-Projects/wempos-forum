@@ -27,7 +27,7 @@ import { prepareRouteModule } from "./route-preparation.ts";
 import { addText } from "./forms.ts";
 import { renderBannedScreen } from "./banned.ts";
 import { boardLabel } from "./boards.ts";
-import { isPlainLeftClick, routeModuleId, startRouter } from "./router.ts";
+import { isPlainLeftClick, OPT_IN_PAGE_MODULES, routeModuleId, startRouter } from "./router.ts";
 import { buildNotFoundLinks } from "./not-found.ts";
 import { applyCornerPreference, initTheme } from "./theme.ts";
 // v4.0 plan 4 Task 1: the shell singletons + panel helpers live in dom.js.
@@ -103,7 +103,7 @@ import { createTabSync } from "./tab-sync.ts";
 import { updateBell } from "./notifications.ts";
 import { paintSourceLink } from "./source-link.ts";
 // Module-owned pages exist only while their module is on (site-modules-off meta).
-import { siteModuleOn } from "./site-modules.ts";
+import { siteModuleOn, siteModuleOptedIn } from "./site-modules.ts";
 import { userCardClick } from "./user-card.ts";
 import { guestMustSignIn, paintGlobalNotice, paintLegalLinks } from "./site-settings.ts";
 import { loadBanner } from "./banner.ts";
@@ -383,6 +383,8 @@ function installClientErrorReporting() {
   });
 }
 
+const pageModuleOn = (id: string): boolean => (OPT_IN_PAGE_MODULES.includes(id) ? siteModuleOptedIn(id) : siteModuleOn(id));
+
 async function renderRoute(route: AppRoute): Promise<void> {
   const main = mainContent();
   // The admin panel has its own host (2026-12-17): the desk opens there, and
@@ -394,7 +396,7 @@ async function renderRoute(route: AppRoute): Promise<void> {
   }
   // An off module's page is the not-found page; its module never loads.
   const pageModule = routeModuleId(route.name);
-  if (pageModule && !siteModuleOn(pageModule)) return renderRoute({ name: "not-found" });
+  if (pageModule && !pageModuleOn(pageModule)) return renderRoute({ name: "not-found" });
   const version = ++state.renderVersion;
   // Reading progress (wave 5.26 F2): the bar and its listeners leave too.
   stopReadingProgress();

@@ -27,7 +27,7 @@ import { prepareRouteModule } from "./route-preparation.js";
 import { addText } from "./forms.js";
 import { renderBannedScreen } from "./banned.js";
 import { boardLabel } from "./boards.js";
-import { isPlainLeftClick, routeModuleId, startRouter } from "./router.js";
+import { isPlainLeftClick, OPT_IN_PAGE_MODULES, routeModuleId, startRouter } from "./router.js";
 import { buildNotFoundLinks } from "./not-found.js";
 import { applyCornerPreference, initTheme } from "./theme.js";
 // v4.0 plan 4 Task 1: the shell singletons + panel helpers live in dom.js.
@@ -103,7 +103,7 @@ import { createTabSync } from "./tab-sync.js";
 import { updateBell } from "./notifications.js";
 import { paintSourceLink } from "./source-link.js";
 // Module-owned pages exist only while their module is on (site-modules-off meta).
-import { siteModuleOn } from "./site-modules.js";
+import { siteModuleOn, siteModuleOptedIn } from "./site-modules.js";
 import { userCardClick } from "./user-card.js";
 import { guestMustSignIn, paintGlobalNotice, paintLegalLinks } from "./site-settings.js";
 import { loadBanner } from "./banner.js";
@@ -383,6 +383,8 @@ function installClientErrorReporting() {
   });
 }
 
+const pageModuleOn = (id        )          => (OPT_IN_PAGE_MODULES.includes(id) ? siteModuleOptedIn(id) : siteModuleOn(id));
+
 async function renderRoute(route          )                {
   const main = mainContent();
   // The admin panel has its own host (2026-12-17): the desk opens there, and
@@ -394,7 +396,7 @@ async function renderRoute(route          )                {
   }
   // An off module's page is the not-found page; its module never loads.
   const pageModule = routeModuleId(route.name);
-  if (pageModule && !siteModuleOn(pageModule)) return renderRoute({ name: "not-found" });
+  if (pageModule && !pageModuleOn(pageModule)) return renderRoute({ name: "not-found" });
   const version = ++state.renderVersion;
   // Reading progress (wave 5.26 F2): the bar and its listeners leave too.
   stopReadingProgress();
