@@ -23,7 +23,7 @@
 // anyone out. Each time step is spent once (a code can't be replayed), and
 // backup codes burn on use. Seeds are sealed at rest (totp-secret-box.js).
 import { db, nowSeconds, wroteRow } from "./core/db.js";
-import { assertNetworkNotBanned, createSession, requireCsrf, requireUser } from "./core/auth.js";
+import { assertNetworkNotBanned, createSession, requireGuestCsrf, requireUser } from "./core/auth.js";
 import { randomToken, sha256Hex } from "./core/crypto.js";
 import { HttpError } from "./core/errors.js";
 import { json, rateLimit, readJson } from "./core/http.js";
@@ -199,7 +199,7 @@ async function generateBackups(request, env) {
 // challenge token, and a code. The challenge is spent only after the code
 // checks out, and the new session is minted only while the member is unbanned.
 async function signInWithCode(request, env) {
-  const guest = await requireCsrf(request, env);
+  const guest = await requireGuestCsrf(request, env);
   await assertNetworkNotBanned(request, env);
   await rateLimit(request, env, "totp", "");
   const body = await readJson(request);

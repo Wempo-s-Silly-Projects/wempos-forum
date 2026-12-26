@@ -1,0 +1,496 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// Who may do what: every address that changes something, and who should get
+// through. Written from the member and admin guides, the community rules and
+// AGENTS.md, not from the code. When a test here goes red, ask first whether the
+// code or the rule is wrong; a rule only changes because the forum's rules did.
+//
+// can(who, limits)            it makes no difference whose thing it is
+// own(who, limits)            only on their own things
+// split(mine, theirs, limits) one list for their own, one for somebody else's
+// nobody                      not even the owner
+//
+// `limits` names the rate limits it spends, in order.
+import { VIEWERS } from "./world.js";
+
+const but = (who, ...names) => who.filter((name) => !names.includes(name));
+
+const EVERYONE = VIEWERS;
+const GUEST = ["guest"];
+const NOBODY = [];
+const SIGNED_IN = but(EVERYONE, "guest");
+const MEMBERS = but(SIGNED_IN, "banned");
+/** "blocked" is somebody the other member has blocked. */
+const NOT_BLOCKED = but(MEMBERS, "blocked");
+/** May put words where others read them: not silenced, not holding an unread warning, not paused. */
+const PUBLISHERS = but(MEMBERS, "silenced", "warned", "paused-kid");
+const PUBLISHERS_NOT_BLOCKED = but(PUBLISHERS, "blocked");
+/** Kid accounts have no pictures, no lobby chat and no profile texts. */
+const ADULT_PUBLISHERS = but(PUBLISHERS, "kid");
+const STAFF = ["admin", "admin-no-2fa", "owner"];
+/** Admins do admin things only with 2FA on. */
+const DESK = but(STAFF, "admin-no-2fa");
+const OWNER = ["owner"];
+
+const UNLIMITED = "";
+const names = (limits) => limits.split(" ").filter(Boolean);
+const can = (who, limits) => ({ mine: but(who, "guest"), theirs: who, limits: names(limits) });
+const own = (who, limits) => ({ mine: who, theirs: NOBODY, limits: names(limits) });
+const split = (mine, theirs, limits) => ({ mine, theirs, limits: names(limits) });
+const nobody = { mine: NOBODY, theirs: NOBODY, limits: [] };
+
+export const RULES = Object.freeze({
+  // Getting in and out.
+  // Members who are signed in already are turned away; staff get as far as being asked for their code.
+  "POST /api/auth/login": can(["guest", "admin", "owner"], "login login"),
+  "POST /api/auth/logout": can(SIGNED_IN, UNLIMITED),
+  "POST /api/auth/register": can(GUEST, "register"),
+  "POST /api/auth/totp": can(GUEST, "totp totp"),
+  "POST /api/auth/passkey/options": can(EVERYONE, "login"),
+  "POST /api/auth/passkey": can(GUEST, "login login"),
+  "POST /api/auth/password/forgot": can(EVERYONE, "login login"),
+  "POST /api/auth/password/reset": can(EVERYONE, "login"),
+  "POST /api/auth/email/verify": can(EVERYONE, "login"),
+  "POST /api/auth/owner-recovery": can(EVERYONE, "setup"),
+  "POST /api/auth/owner-recovery | a wrong key": nobody,
+  "POST /api/setup": can(GUEST, "setup"),
+  "POST /api/setup | the forum has an owner": nobody,
+  "POST /api/setup | a wrong key": nobody,
+  "POST /api/appeals": can(EVERYONE, "write login login"),
+  "POST /api/me/invite": can(NOT_BLOCKED, "write"),
+
+  // Kid accounts.
+  "POST /api/auth/kid-request": can(EVERYONE, "register"),
+  "POST /api/auth/kid-setup": can(GUEST, "register"),
+  "POST /api/kids/consent": can(EVERYONE, "register"),
+  "POST /api/kids/parent/link": can(EVERYONE, "register"),
+  "POST /api/kids/parent": can(EVERYONE, "write"),
+  "POST /api/kids/parent | a link that isn't one": nobody,
+  "POST /api/admin/kid-requests/:id/approve": can(OWNER, UNLIMITED),
+  "POST /api/admin/kid-requests/:id/refuse": can(OWNER, UNLIMITED),
+
+  // My account.
+  "PATCH /api/me": can(PUBLISHERS, "write"),
+  "PATCH /api/me | a bio": can(ADULT_PUBLISHERS, "write"),
+  "POST /api/me/avatar": can(ADULT_PUBLISHERS, "avatar-upload"),
+  // Someone banned sees their case, not a password form; staff turn 2FA on first.
+  "PATCH /api/me/password": can(but(SIGNED_IN, "banned", "admin-no-2fa"), "password-change"),
+  // The owner hands the forum over first.
+  "POST /api/me/delete": can(but(SIGNED_IN, "owner"), "write"),
+  "POST /api/me/sessions/sign-out-others": can(SIGNED_IN, "write"),
+  "POST /api/me/email": can(but(SIGNED_IN, "kid", "paused-kid"), "password-change"),
+  "DELETE /api/me/email": can(SIGNED_IN, "password-change"),
+  "POST /api/me/facts": can(SIGNED_IN, "write"),
+  "POST /api/me/accounts-v2/upgrade": can(but(SIGNED_IN, "banned", "admin-no-2fa"), "password-change"),
+  "POST /api/me/totp/setup": can(SIGNED_IN, "totp"),
+  "POST /api/me/totp/confirm": can(SIGNED_IN, "totp"),
+  "POST /api/me/totp/disable": can(SIGNED_IN, "totp"),
+  "POST /api/me/totp/backups/generate": can(SIGNED_IN, "totp"),
+  "POST /api/me/passkeys/options": can(SIGNED_IN, "totp"),
+  "POST /api/me/passkeys": can(SIGNED_IN, "totp"),
+  "DELETE /api/me/passkeys/:id": own(SIGNED_IN, UNLIMITED),
+  "POST /api/api-keys": can(MEMBERS, "write"),
+  "DELETE /api/api-keys/:anything": own(SIGNED_IN, "write"),
+  "PUT /api/me/auto-translate": can(SIGNED_IN, "write"),
+  "PUT /api/me/hide-profile": can(SIGNED_IN, "write"),
+  "PUT /api/me/notification-prefs": can(MEMBERS, "write"),
+  "POST /api/me/notifications/read-all": can(SIGNED_IN, UNLIMITED),
+  "POST /api/me/notifications/read-thread/:id": can(SIGNED_IN, UNLIMITED),
+  "POST /api/me/notifications/:id/read": own(SIGNED_IN, UNLIMITED),
+
+  // My profile.
+  "PUT /api/me/profile-header": can(ADULT_PUBLISHERS, "write"),
+  "PUT /api/me/pronouns": can(ADULT_PUBLISHERS, "write"),
+  "PUT /api/me/status": can(ADULT_PUBLISHERS, "write"),
+  "DELETE /api/me/status": can(ADULT_PUBLISHERS, "write"),
+  "PUT /api/me/profile-pin": own(ADULT_PUBLISHERS, "write"),
+  "DELETE /api/me/profile-pin": can(ADULT_PUBLISHERS, "write"),
+  "POST /api/me/css": can(ADULT_PUBLISHERS, "write avatar-upload"),
+  "DELETE /api/me/css": can(MEMBERS, "write"),
+  "PUT /api/me/user-fields": can(ADULT_PUBLISHERS, "write"),
+  "POST /api/users/:id/wall": split(PUBLISHERS, PUBLISHERS_NOT_BLOCKED, "write"),
+  "POST /api/wall/:id/pin": own(PUBLISHERS, "write"),
+  "DELETE /api/wall/:id/pin": own(PUBLISHERS, "write"),
+
+  // Other members.
+  "POST /api/users/:name/follow": can(NOT_BLOCKED, "write"),
+  "DELETE /api/users/:name/follow": can(MEMBERS, "write"),
+  "POST /api/users/:id/block": can(MEMBERS, "write"),
+  "DELETE /api/users/:id/block": can(MEMBERS, "write"),
+  "POST /api/users/:id/reports": split(NOBODY, MEMBERS, "write report"),
+
+  // Posts.
+  "POST /api/posts": can(PUBLISHERS, "write post-write"),
+  "POST /api/posts | in a staff board": can(DESK, "write post-write"),
+  "PATCH /api/posts/:id": own(PUBLISHERS, "write post-write"),
+  "PATCH /api/posts/:id | a wiki post": split(PUBLISHERS, PUBLISHERS_NOT_BLOCKED, "write post-write"),
+  "DELETE /api/posts/:id": own(MEMBERS, "write post-write"),
+  "POST /api/posts/:id/replies": split(PUBLISHERS, PUBLISHERS_NOT_BLOCKED, "write post-write"),
+  // Only admins have the last word on a locked post.
+  "POST /api/posts/:id/replies | the post is locked": can(STAFF, "write post-write"),
+  "PUT /api/posts/:id/reaction": split(MEMBERS, NOT_BLOCKED, "reaction"),
+  "DELETE /api/posts/:id/reaction": split(MEMBERS, NOT_BLOCKED, "reaction"),
+  "PUT /api/post-reactions?post": split(MEMBERS, NOT_BLOCKED, "reaction"),
+  "DELETE /api/post-reactions?post": split(MEMBERS, NOT_BLOCKED, "reaction"),
+  "PUT /api/post-votes?post": split(NOBODY, NOT_BLOCKED, "write"),
+  "DELETE /api/post-votes?post": split(NOBODY, NOT_BLOCKED, "write"),
+  "PUT /api/posts/:id/bookmark": split(MEMBERS, NOT_BLOCKED, "write"),
+  "DELETE /api/posts/:id/bookmark": split(MEMBERS, NOT_BLOCKED, "write"),
+  "POST /api/posts/:id/subscribe": split(MEMBERS, NOT_BLOCKED, "write"),
+  "DELETE /api/posts/:id/subscribe": split(MEMBERS, NOT_BLOCKED, "write"),
+  "PUT /api/posts/:id/mute": split(MEMBERS, NOT_BLOCKED, "write"),
+  "DELETE /api/posts/:id/mute": split(MEMBERS, NOT_BLOCKED, "write"),
+  "POST /api/posts/:id/reports": split(NOBODY, NOT_BLOCKED, "report"),
+  "PUT /api/posts/:id/tags": split(PUBLISHERS, DESK, "write"),
+  "PUT /api/posts/:id/featured-link": split(ADULT_PUBLISHERS, DESK, "write"),
+  "DELETE /api/posts/:id/featured-link": split(ADULT_PUBLISHERS, DESK, "write"),
+  "POST /api/posts/:id/suggestion-status": can(DESK, "write"),
+  "POST /api/posts/:id/poll": own(PUBLISHERS, "write post-write"),
+  "PUT /api/posts/:id/poll": split(MEMBERS, NOT_BLOCKED, "write"),
+  "DELETE /api/posts/:id/poll": split(MEMBERS, NOT_BLOCKED, "write"),
+  "PATCH /api/posts/:id/poll": split(MEMBERS, DESK, "write"),
+  "POST /api/threads/:id/pin-clear": split(MEMBERS, but(SIGNED_IN, "blocked"), "write"),
+  "PUT /api/solved?post": split(MEMBERS, DESK, "write"),
+  "DELETE /api/solved?post": split(MEMBERS, DESK, "write"),
+  "PUT /api/policy": can(DESK, "write"),
+  "DELETE /api/policy?post": can(DESK, "write"),
+  "POST /api/policy/accept": can(MEMBERS, "write"),
+  "POST /api/policy/bump": can(DESK, "write"),
+  "PUT /api/wiki-posts?post": split(STAFF, DESK, "write"),
+  "DELETE /api/wiki-posts?post": split(STAFF, DESK, "write"),
+  "PUT /api/published-pages?post": can(DESK, "write"),
+  "DELETE /api/published-pages?post": can(DESK, "write"),
+
+  // My lists.
+  "PUT /api/board-watch": can(MEMBERS, "write"),
+  "PUT /api/bookmark-reminders?post": split(MEMBERS, NOT_BLOCKED, "write"),
+  "DELETE /api/bookmark-reminders?post": can(SIGNED_IN, "write"),
+  "POST /api/me/bookmark-folders": can(MEMBERS, "write"),
+  "PATCH /api/me/bookmark-folders/:id": own(MEMBERS, "write"),
+  "DELETE /api/me/bookmark-folders/:id": own(MEMBERS, "write"),
+  "PUT /api/me/bookmark-folders/:id/items/:id": own(MEMBERS, "write"),
+  "DELETE /api/me/bookmark-folders/:id/items/:id": own(MEMBERS, "write"),
+  "PUT /api/drafts/:key": can(MEMBERS, "write"),
+  "DELETE /api/drafts/:key": can(SIGNED_IN, "write"),
+  "POST /api/sidebar-links": can(MEMBERS, "write"),
+  "POST /api/sidebar-links | for everybody": can(DESK, "write"),
+  "DELETE /api/sidebar-links/:anything": own(MEMBERS, "write"),
+  "DELETE /api/sidebar-links/:anything | everybody's": can(DESK, "write"),
+  "POST /api/emoji": can(ADULT_PUBLISHERS, "write image-upload"),
+  "DELETE /api/emoji/:id": split(MEMBERS, DESK, "write"),
+  "POST /api/gifs": can(ADULT_PUBLISHERS, "write image-upload"),
+  "POST /api/presence": can(MEMBERS, "write"),
+  "POST /api/experiments/:name/seen": can(SIGNED_IN, "write"),
+  "POST /api/experiments/:name/vote": can(MEMBERS, "write"),
+  "POST /api/take-it-down": can(EVERYONE, "report"),
+  "POST /api/client-errors": can(EVERYONE, "read"),
+  "POST /api/vitals": can(EVERYONE, "read"),
+
+  // Chat and private messages.
+  "POST /api/chat": can(ADULT_PUBLISHERS, "write"),
+  "DELETE /api/chat/:id": can(DESK, "write"),
+  "POST /api/dm/threads": split(NOBODY, ["member", "silenced", "kid", "admin", "admin-no-2fa", "owner"], "write"),
+  "POST /api/dm/threads/:id": can(PUBLISHERS_NOT_BLOCKED, "write"),
+  "POST /api/dm/threads/:id | somebody else's": nobody,
+  "POST /api/dm/threads/:id/read": own(SIGNED_IN, UNLIMITED),
+  "PUT /api/dm/messages/:id/reaction": own(but(MEMBERS, "blocked", "paused-kid"), "reaction"),
+  "DELETE /api/dm/messages/:id/reaction": own(NOT_BLOCKED, "reaction"),
+  "POST /api/dm/threads/:id/images": own(but(PUBLISHERS, "blocked", "kid"), "image-upload"),
+  "POST /api/dm/threads/:id/reports": own(MEMBERS, "report"),
+  "DELETE /api/dm-messages/:id": own(MEMBERS, "write"),
+  "POST /api/dm/groups": can(PUBLISHERS, "write"),
+  "POST /api/dm/groups/:id": own(PUBLISHERS, "write"),
+  "PATCH /api/dm/groups/:id": own(PUBLISHERS, "write"),
+  "PATCH /api/dm/groups/:id | a member who didn't make it": nobody,
+  "POST /api/dm/groups/:id/read": own(SIGNED_IN, UNLIMITED),
+  "POST /api/dm/groups/:id/leave": own(SIGNED_IN, UNLIMITED),
+  "POST /api/dm/groups/:id/members": own(PUBLISHERS, "write"),
+  "POST /api/dm/groups/:id/members | a member who didn't make it": nobody,
+  "DELETE /api/dm/groups/:id/members/:id": own(PUBLISHERS, "write"),
+  "DELETE /api/dm/groups/:id/members/:id | a member who didn't make it": nobody,
+  "POST /api/dm/groups/:id/images": own(ADULT_PUBLISHERS, "image-upload"),
+
+  // My cases.
+  "POST /api/me/cases/:case/acknowledge": own(SIGNED_IN, "write"),
+  "POST /api/me/cases/:case/seen": own(SIGNED_IN, "write"),
+  "POST /api/me/cases/:case/appeal": own(SIGNED_IN, "write"),
+
+  // The desk: reports, cases, bans.
+  "POST /api/admin/reports/:id/resolve": can(DESK, UNLIMITED),
+  "POST /api/admin/reports/:id/claim": can(DESK, "write"),
+  "DELETE /api/admin/reports/:id/claim": can(DESK, "write"),
+  "POST /api/admin/profile-reports/:id/resolve": can(DESK, UNLIMITED),
+  "POST /api/admin/dm-reports/:id/resolve": can(DESK, "write"),
+  "POST /api/admin/cases": can(DESK, "write"),
+  "POST /api/admin/cases | against an admin": nobody,
+  "POST /api/admin/cases | against the owner": nobody,
+  "POST /api/admin/cases | a ban": can(DESK, "write"),
+  "POST /api/admin/cases | a ban with networks": can(OWNER, "write"),
+  "POST /api/admin/cases/:case/amend": can(DESK, "write"),
+  "POST /api/admin/cases/:case/confirm": can(DESK, "write"),
+  "POST /api/admin/cases/:case/overturn": can(DESK, "write"),
+  "POST /api/admin/cases/:case/overturn | your own": nobody,
+  "PATCH /api/admin/cases/:case/notes": can(DESK, "write"),
+  "POST /api/admin/appeals/:id/approve": can(DESK, UNLIMITED),
+  "POST /api/admin/appeals/:id/deny": can(DESK, UNLIMITED),
+  "POST /api/admin/users/:id/bans": can(DESK, UNLIMITED),
+  "POST /api/admin/users/:id/bans | with their networks": can(OWNER, UNLIMITED),
+  "POST /api/admin/users/:id/bans | an admin": nobody,
+  "POST /api/admin/users/:id/bans | the owner": nobody,
+  "DELETE /api/admin/users/:id/bans": can(DESK, UNLIMITED),
+  "POST /api/admin/silence": can(DESK, "write"),
+  "POST /api/admin/silence | an admin": nobody,
+  "POST /api/admin/silence | the owner": nobody,
+  "DELETE /api/admin/silence/:id": can(DESK, "write"),
+  "POST /api/admin/users/:id/hide-recent": can(DESK, "write"),
+  "POST /api/admin/users/:id/hide-recent | an admin's": can(OWNER, "write"),
+  "POST /api/admin/users/:id/hide-recent | the owner's": nobody,
+  "POST /api/admin/users/:id/promote": can(OWNER, UNLIMITED),
+  "POST /api/admin/users/:id/demote": can(OWNER, UNLIMITED),
+  "POST /api/admin/users/:id/demote | the owner": nobody,
+  "POST /api/admin/users/:id/erase": can(OWNER, UNLIMITED),
+  "POST /api/admin/users/:id/erase | the owner": nobody,
+  "POST /api/admin/users/:id/age-hold": can(OWNER, UNLIMITED),
+  "POST /api/admin/members/:id/notes": can(DESK, "write"),
+  "DELETE /api/admin/members/:id/notes/:id": can(DESK, "write"),
+  "DELETE /api/admin/members/:id/notes/:id | about yourself": nobody,
+  "POST /api/admin/member-approvals/:id/approve": can(DESK, "write"),
+  "POST /api/admin/member-approvals/:id/reject": can(DESK, "write"),
+
+  // The desk: posts and pictures.
+  "POST /api/admin/bulk-hide": can(DESK, "write"),
+  "POST /api/admin/posts/unhide": can(DESK, "write"),
+  "POST /api/admin/post-approvals/:id/approve": can(DESK, "write"),
+  "POST /api/admin/post-approvals/:id/reject": can(DESK, "write"),
+  "POST /api/admin/move-board": can(DESK, "write"),
+  "POST /api/admin/move-reply": can(DESK, "write"),
+  "PUT /api/admin/threads/:id/lock": can(DESK, "write"),
+  "DELETE /api/admin/threads/:id/lock": can(DESK, "write"),
+  "PUT /api/admin/threads/:id/slowmode": can(DESK, "write"),
+  "DELETE /api/admin/threads/:id/slowmode": can(DESK, "write"),
+  "POST /api/admin/threads/:id/pin": can(DESK, "write"),
+  "POST /api/admin/threads/:id/unpin": can(DESK, "write"),
+  "PUT /api/admin/threads/:id/pin-options": can(DESK, "write"),
+  "PUT /api/admin/threads/:id/unlist": can(DESK, "write"),
+  "DELETE /api/admin/threads/:id/unlist": can(DESK, "write"),
+  "PUT /api/admin/post-notices/:id": can(DESK, "write"),
+  "DELETE /api/admin/post-notices/:id": can(DESK, "write"),
+  "PUT /api/admin/post-timers?post&kind": can(DESK, "write"),
+  "DELETE /api/admin/post-timers?post&kind": can(DESK, "write"),
+  "PUT /api/admin/assignments/post/:id": can(DESK, "write"),
+  "DELETE /api/admin/assignments/post/:id": can(DESK, "write"),
+  "PUT /api/admin/banner": can(DESK, "write"),
+  "DELETE /api/admin/banner": can(DESK, "write"),
+  "POST /api/whispers": can(DESK, "write"),
+  "DELETE /api/whispers/:id": can(DESK, "write"),
+  "POST /api/admin/attachments/:id/approve": can(DESK, UNLIMITED),
+  "POST /api/admin/attachments/:id/reject": can(DESK, UNLIMITED),
+  "POST /api/admin/gifs/:id/approve": can(DESK, UNLIMITED),
+  "POST /api/admin/gifs/:id/reject": can(DESK, UNLIMITED),
+  "POST /api/admin/emoji/:id/approve": can(DESK, UNLIMITED),
+  "POST /api/admin/emoji/:id/reject": can(DESK, UNLIMITED),
+  "POST /api/admin/avatars/:id/approve": can(DESK, UNLIMITED),
+  "POST /api/admin/avatars/:id/reject": can(DESK, UNLIMITED),
+  "POST /api/admin/css/:userId/approve": can(DESK, UNLIMITED),
+  "POST /api/admin/css/:userId/reject": can(DESK, UNLIMITED),
+  "POST /api/admin/take-it-down/:id/remove": can(OWNER, UNLIMITED),
+  "POST /api/admin/take-it-down/:id/decline": can(OWNER, UNLIMITED),
+  "POST /api/admin/legal-holds": can(OWNER, UNLIMITED),
+  "DELETE /api/admin/legal-holds/:id": can(OWNER, UNLIMITED),
+
+  // The desk: how the forum is set up.
+  "POST /api/admin/branding": can(DESK, "write"),
+  "PUT /api/admin/settings": can(OWNER, "write"),
+  "PUT /api/admin/modules": can(OWNER, "write"),
+  "PUT /api/admin/maintenance": can(OWNER, "write"),
+  "PUT /api/admin/site-texts": can(OWNER, "write"),
+  "DELETE /api/admin/site-texts?locale&key": can(OWNER, "write"),
+  "PUT /api/admin/filter": can(DESK, "write"),
+  "POST /api/admin/filter/entries": can(DESK, "write"),
+  "PUT /api/admin/watched-words": can(DESK, "write"),
+  "DELETE /api/admin/watched-words?action&word": can(DESK, "write"),
+  "POST /api/admin/screened-urls": can(DESK, "write"),
+  "DELETE /api/admin/screened-urls?url": can(DESK, "write"),
+  "POST /api/admin/permalinks": can(DESK, "write"),
+  "DELETE /api/admin/permalinks?from": can(DESK, "write"),
+  "POST /api/admin/canned-replies": can(DESK, "write"),
+  "PUT /api/admin/canned-replies?id": can(DESK, "write"),
+  "DELETE /api/admin/canned-replies?id": can(DESK, "write"),
+  "POST /api/canned-replies/:id/use": can(STAFF, "write"),
+  "PUT /api/admin/board-templates?board": can(DESK, "write"),
+  "DELETE /api/admin/board-templates?board": can(DESK, "write"),
+  "POST /api/admin/tags": can(DESK, "write"),
+  "DELETE /api/admin/tags/:id": can(DESK, "write"),
+  "POST /api/admin/user-fields": can(OWNER, "write"),
+  "PATCH /api/admin/user-fields/:id": can(OWNER, "write"),
+  "DELETE /api/admin/user-fields/:id": can(OWNER, "write"),
+  "POST /api/admin/invite-codes": can(DESK, "write"),
+  "DELETE /api/admin/invite-codes/:id": can(DESK, "write"),
+  "PUT /api/admin/experiments/:name": can(OWNER, "write"),
+  "POST /api/admin/saturday-fools": can(OWNER, "write"),
+  "POST /api/rules": can(DESK, "write"),
+  "POST /api/search/backfill": can(OWNER, "write"),
+  "POST /api/shared-drafts": can(DESK, "write"),
+  "PUT /api/shared-drafts/:anything": can(DESK, "write"),
+  "DELETE /api/shared-drafts/:anything": can(DESK, "write"),
+  "POST /api/shared-drafts/:anything/claim": can(DESK, "write"),
+  "POST /api/admin/wempo-chat/reports/:id/resolve": can(DESK, UNLIMITED),
+  "DELETE /api/admin/wempo-chat/lobby/:id": can(DESK, UNLIMITED),
+  "POST /api/admin/wempo-chat/accounts": can(DESK, UNLIMITED),
+
+  // Who owns the forum.
+  "POST /api/ownership/offer": can(OWNER, "password-change"),
+  "POST /api/ownership/accept": can(["admin"], "password-change"),
+  "POST /api/ownership/accept | offered to somebody else": nobody,
+  "POST /api/ownership/cancel": can(DESK, "write"),
+
+  // Programs: a key counts, a browser session doesn't.
+  "POST /api/automod/action": can(EVERYONE, "write"),
+  "POST /api/automod/action | without the key": nobody,
+  "POST /api/automod/action | on an admin's post": nobody,
+  "POST /api/relay/password-verify": can(EVERYONE, "login"),
+  "POST /api/relay/password-set": can(EVERYONE, "password-change"),
+  "POST /api/relay/password-set | without the key": nobody,
+  "POST /api/relay/session-revoke-all": can(EVERYONE, "password-change"),
+  "POST /api/relay/session-revoke-all | without the key": nobody,
+  "POST /api/relay/totp-verify": can(EVERYONE, "totp"),
+  "POST /api/relay/totp-verify | without the key": nobody,
+  "POST /api/chat-link/redeem": can(EVERYONE, UNLIMITED),
+  "POST /api/chat-link/redeem | without the key": nobody,
+  "POST /mcp | create_post": can(PUBLISHERS, "write post-write"),
+  "POST /mcp | reply": can(PUBLISHERS_NOT_BLOCKED, "write post-write"),
+  "POST /mcp | create_suggestion": can(PUBLISHERS, "write post-write"),
+  "POST /mcp | lobby_post": can(ADULT_PUBLISHERS, "write"),
+  "POST /mcp | delete_own_post": own(MEMBERS, "write post-write"),
+  "POST /a2a": can(EVERYONE, UNLIMITED),
+
+  // ---- the same actions where the answer is meant to change ----------------------
+  "POST /api/auth/login | from a banned network": nobody,
+  "POST /api/auth/register | from a banned network": nobody,
+  "POST /api/auth/register | invite only, no code": nobody,
+  "POST /api/auth/login | still waiting for approval": nobody,
+  "POST /api/auth/password/reset | a link that isn't one": nobody,
+  "POST /api/auth/password/reset | 2FA is on, no code": can(EVERYONE, "login"),
+  "POST /api/auth/email/verify | a link that isn't one": nobody,
+  "POST /api/auth/kid-request | kid accounts are off": nobody,
+  "POST /api/auth/kid-setup | a link that isn't one": nobody,
+  "POST /api/kids/consent | a link that isn't one": nobody,
+  "POST /api/appeals | a wrong password": nobody,
+  "PATCH /api/me/password | a wrong password": nobody,
+  "POST /api/me/delete | on legal hold": nobody,
+  "POST /api/me/email | a wrong password": nobody,
+  "POST /api/me/totp/setup | a wrong password": nobody,
+  "POST /api/me/totp/disable | a wrong code": nobody,
+  "POST /api/me/totp/backups/generate | a wrong code": nobody,
+  "POST /api/me/facts | already said they're too young": nobody,
+  "POST /api/users/:id/block | yourself": nobody,
+  "POST /api/users/:id/block | the owner": can(but(SIGNED_IN, "banned", "owner"), "write"),
+  // A kid's wall is their own.
+  "POST /api/users/:id/wall | a kid's": can(["kid"], "write"),
+  "POST /api/users/:id/wall | a hidden profile's": can(STAFF, "write"),
+  "POST /api/posts/:id/replies | the post is hidden": nobody,
+  "POST /api/posts/:id/replies | its author is banned": can(STAFF, "write post-write"),
+  "POST /api/posts/:id/replies | in the news": split(PUBLISHERS, PUBLISHERS_NOT_BLOCKED, "write post-write"),
+  "PUT /api/posts/:id/reaction | the post is hidden": can(STAFF, "reaction"),
+  "PUT /api/posts/:id/reaction | its author is banned": can(STAFF, "reaction"),
+  "PUT /api/post-reactions?post | the post is hidden": can(STAFF, "reaction"),
+  "PUT /api/post-votes?post | the post is hidden": split(NOBODY, STAFF, "write"),
+  "PUT /api/posts/:id/bookmark | the post is hidden": can(STAFF, "write"),
+  "POST /api/posts/:id/subscribe | the post is hidden": can(STAFF, "write"),
+  "POST /api/posts/:id/reports | the post is hidden": split(NOBODY, STAFF, "report"),
+  "PUT /api/posts/:id/poll | the post is hidden": can(STAFF, "write"),
+  "PUT /api/posts/:id/poll | the poll is over": nobody,
+  "PATCH /api/posts/:id | the post is hidden": own(PUBLISHERS, "write post-write"),
+  "PATCH /api/posts/:id | too late to edit": nobody,
+  "PATCH /api/posts/:id | a wiki post only admins may edit": split(PUBLISHERS, STAFF, "write post-write"),
+  "DELETE /api/posts/:id | on legal hold": nobody,
+  "POST /api/policy/accept | the post is hidden": can(STAFF, "write"),
+  "PUT /api/wiki-posts?post | members may make wikis": split(MEMBERS, DESK, "write"),
+  "PUT /api/solved?post | not a question": nobody,
+  "PUT /api/solved?post | a reply from another post": nobody,
+  "PUT /api/me/bookmark-folders/:id/items/:id | the post is hidden": own(STAFF, "write"),
+  "POST /api/canned-replies/:id/use | members may too": can(MEMBERS, "write"),
+  "POST /api/dm/threads | yourself": nobody,
+  "POST /api/dm/threads | a kid without messages": nobody,
+  "POST /api/dm/threads/:id | a kid without messages": nobody,
+  "POST /api/dm/groups | with a kid without messages": nobody,
+  "POST /api/dm/groups/:id/members | a kid without messages": nobody,
+  "DELETE /api/chat/:id | the owner's": can(DESK, "write"),
+  "DELETE /api/dm-messages/:id | in a reported conversation": split(MEMBERS, DESK, "write"),
+  "POST /api/admin/cases | against yourself": nobody,
+  "POST /api/admin/users/:id/bans | yourself": nobody,
+  "POST /api/admin/silence | yourself": nobody,
+  "POST /api/admin/users/:id/promote | a kid": nobody,
+  "POST /api/admin/users/:id/erase | an admin": can(OWNER, UNLIMITED),
+  "POST /api/admin/users/:id/erase | on legal hold": nobody,
+  "POST /api/admin/bulk-hide | the owner's": nobody,
+  "POST /api/admin/bulk-hide | another admin's": nobody,
+  "POST /api/admin/posts/unhide | held by a case": nobody,
+  "POST /api/admin/posts/unhide | held by another admin, not ticked": nobody,
+  "POST /api/admin/posts/unhide | held by the owner": can(OWNER, "write"),
+  "PUT /api/admin/banner | the post is hidden": nobody,
+  "PUT /api/published-pages?post | the post is hidden": nobody,
+  "PUT /api/admin/assignments/post/:id | to a plain member": nobody,
+  "POST /api/admin/reports/:id/claim | claiming is off": nobody,
+  "POST /api/admin/reports/:id/resolve | claimed by another admin": nobody,
+  "POST /api/ownership/offer | to a member": nobody,
+  "POST /api/ownership/offer | to an admin without 2FA": nobody,
+  "POST /api/ownership/offer | a wrong password": nobody,
+  "POST /api/ownership/accept | the offer ran out": nobody,
+  "POST /api/automod/action | in a conversation nobody reported": nobody,
+  "POST /api/relay/password-verify | without the key": nobody,
+  "POST /mcp | create_post without a key": nobody,
+  "POST /mcp | reply to a locked post": can(STAFF, "write post-write"),
+  "POST /mcp | reply to a hidden post": nobody,
+});
+
+const WALLED = ["silenced", "warned", "kid", "paused-kid"];
+
+/** Not judged: the forum's rules don't say yet, or the feature is on its way out. An answer moves the line into RULES. */
+export const UNSETTLED = Object.freeze({
+  "PATCH /api/me": ["silenced", "paused-kid"],
+  "PATCH /api/me | a bio": ["silenced"],
+  "PUT /api/me/user-fields": WALLED,
+  "POST /api/me/email": ["kid", "paused-kid"],
+  "POST /api/admin/cases/:case/overturn | your own": ["admin", "owner"],
+  "POST /api/admin/users/:id/hide-recent | an admin's": ["admin"],
+  "POST /api/admin/users/:id/promote | a kid": ["owner"],
+  "POST /mcp | lobby_post": WALLED,
+});
+
+/** These answer without changing anything, so a yes is judged by the answer alone. */
+export const ANSWERS_ONLY = Object.freeze(["POST /api/vitals", "POST /api/client-errors", "POST /api/relay/password-verify", "POST /a2a"]);
+
+/**
+ * What stops another website from doing it in a member's name.
+ * "browser" (everything not named here): this site's origin and the form token.
+ * "origin": this site's origin. "key": a key no browser sends by itself. "open": nothing, it does nothing in anybody's name.
+ */
+const GATES = Object.freeze({
+  "POST /api/appeals": "origin",
+  "POST /api/client-errors": "origin",
+  "POST /api/vitals": "open",
+});
+const KEYED = /^POST \/(?:api\/(?:automod|relay|chat-link)\/|mcp\b|a2a\b)/;
+export const gateOf = (action) => GATES[action.split(" | ")[0]] ?? (KEYED.test(action) ? "key" : "browser");
+
+/** Too many: most say 429. Reports from the browser itself are dropped without a word, and MCP puts its "no" in a 200. */
+export const quietWhenLimited = (action) => ["POST /api/client-errors", "POST /api/vitals"].includes(action) || action.startsWith("POST /mcp");

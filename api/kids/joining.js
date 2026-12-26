@@ -30,7 +30,7 @@
 // Opening a link or ticking boxes is never the ok itself, only the signed form
 // is: posts are public, so COPPA's lighter "email plus" way isn't allowed.
 import { AGE_BLOCKED_MESSAGE, kidConsentEligible } from "../core/age-check.js";
-import { assertNetworkNotBanned, createSession, requireCsrf } from "../core/auth.js";
+import { assertNetworkNotBanned, createSession, requireCsrf, requireGuestCsrf } from "../core/auth.js";
 import { db, isoTime, nowSeconds, scalar } from "../core/db.js";
 import { HttpError, json, rateLimit, readJson } from "../core/http.js";
 import { kidAccountsActive, kidConsentInbox } from "../core/kid-switch.js";
@@ -159,7 +159,7 @@ async function makeKidAccount(env, credentials, asked, email) {
 }
 
 export async function setUpAccount(request, env) {
-  const guest = await requireCsrf(request, env);
+  const guest = await requireGuestCsrf(request, env);
   await rateLimit(request, env, "register");
   await assertNetworkNotBanned(request, env);
   await requireKidAccountsOn(request, env);

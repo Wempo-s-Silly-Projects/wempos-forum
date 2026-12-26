@@ -23,7 +23,7 @@
 //   PUT    /api/posts/:id/featured-link  { url }
 //   DELETE /api/posts/:id/featured-link
 import { safeFeaturedLink } from "../public/js/shared/featured-link.js";
-import { assertCanPublish, requireUser } from "./core/auth.js";
+import { actAsStaff, assertCanPublish, requireUser } from "./core/auth.js";
 import { db, nowSeconds, saveSettingRow } from "./core/db.js";
 import { HttpError, fail, json, rateLimit, readJson } from "./core/http.js";
 import { assertNotKidAccount } from "./core/kid-limits.js";
@@ -38,8 +38,11 @@ async function requireOwnPost(request, env, idText) {
   await rateLimit(request, env, "write", `featured-link:${user.id}`);
   const post = await requireViewablePost(env, idText, user, "thread_not_found");
   if (isReply(post)) throw new HttpError(400, "only a post can have a link, not a reply.");
-  if (!isAdminOrOwner(user.role)) {
-    if (Number(post.author_id) !== user.id) throw new HttpError(403, "only the person who posted this (or an admin) can change its link.");
+  const isOwn = Number(post.author_id) === user.id;
+  if (isAdminOrOwner(user.role)) {
+    if (!isOwn) actAsStaff(request, user);
+  } else {
+    if (!isOwn) throw new HttpError(403, "only the person who posted this (or an admin) can change its link.");
     if (Number(post.locked) === 1) throw new HttpError(403, "this post is locked, so its link can't change.");
   }
   return Number(post.id);

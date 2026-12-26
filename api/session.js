@@ -25,7 +25,7 @@ import { unreadCount } from "./notifications.js";
 import { applyWordFilter, containsFilteredWord, normalizeUsernameForFilter } from "./filter.js";
 import { deskFilterWords, filterWords } from "./filterstore.js";
 import {
-  assertNetworkNotBanned, createSession, isUsedGuest, MEMBER_APPROVAL_MODULE, PASSWORD_JUST_CHANGED, PENDING_APPROVAL_MESSAGE, readSession, requireCsrf, requireUser, SESSION_COOKIE,
+  assertNetworkNotBanned, createSession, isUsedGuest, MEMBER_APPROVAL_MODULE, PASSWORD_JUST_CHANGED, PENDING_APPROVAL_MESSAGE, readSession, requireCsrf, requireGuestCsrf, requireUser, SESSION_COOKIE,
 } from "./core/auth.js";
 import { isModuleOn } from "./core/modules.js";
 import { assertMaintenanceLoginAllowed } from "./core/maintenance-state.js";
@@ -210,7 +210,7 @@ function firstRunChoices(env, body) {
 
 // The very first account becomes the owner, gated on the SETUP_SECRET.
 async function firstOwnerSetup(request, env) {
-  const guest = await requireCsrf(request, env);
+  const guest = await requireGuestCsrf(request, env);
   await rateLimit(request, env, "setup");
   if (!(await setupRequired(env))) throw new HttpError(409, SETUP_DONE);
   if (!isValidSetupSecret(env.SETUP_SECRET)) {
@@ -256,7 +256,7 @@ async function assertSignupAge(env, request, body, consent) {
 // Every check runs before anything is stored. If storing fails part-way, the
 // invite use and the network's sign-up slot are handed back.
 async function register(request, env) {
-  const guest = await requireCsrf(request, env);
+  const guest = await requireGuestCsrf(request, env);
   await rateLimit(request, env, "register");
   await assertNetworkNotBanned(request, env);
   if (await setupRequired(env)) throw new HttpError(403, "This forum isn't open yet: its owner still has to set it up.");

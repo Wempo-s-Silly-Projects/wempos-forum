@@ -29,7 +29,7 @@
 // for staff.
 import { aiAfterWrite } from "./ai/after-write.js";
 import { readComposed, storePictures } from "./attachment-intake.js";
-import { assertCanPublish, requireUser } from "./core/auth.js";
+import { actAsStaff, assertCanPublish, requireUser } from "./core/auth.js";
 import { inBackground } from "./core/background.js";
 import { GENERAL_BOARD, boardField, isStaffOnlyBoard } from "./core/boards.js";
 import { db, nowSeconds, wroteRow } from "./core/db.js";
@@ -156,7 +156,10 @@ async function createPost(request, env, ctx) {
   await assertCanPublish(env, user.id);
   const draft = await readDraft(request, env, user, replayKey(request), "post");
   const board = boardField(draft.fields.board);
-  if (isStaffOnlyBoard(board) && !isAdminOrOwner(user.role)) throw new HttpError(403, "only admins can start posts on this board.");
+  if (isStaffOnlyBoard(board)) {
+    if (!isAdminOrOwner(user.role)) throw new HttpError(403, "only admins can start posts on this board.");
+    actAsStaff(request, user);
+  }
   await assertNewUserLimits(env, request, user, draft);
   const fingerprint = await fingerprintFor(draft, { board });
   const before = await replayedOrCounted(request, env, user, draft, fingerprint);
