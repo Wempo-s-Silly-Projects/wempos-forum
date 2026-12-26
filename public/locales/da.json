@@ -1986,6 +1986,8 @@
   "modules.desc.wempogpt": "Svarer, når den bliver tagget i den offentlige chat eller en privat DM. Kun den samtale bruges som kontekst.",
   "modules.label.clefSorter": "Clef-flash første sortering",
   "modules.desc.clefSorter": "Clef-flash sorterer stille nye opslag og beskeder for mulig spam eller misbrug og sender de sikre fund til AutoMod-køen. Den gør aldrig noget selv.",
+  "modules.label.lookout": "Lookout (læser opslag døgnet rundt)",
+  "modules.desc.lookout": "Læser hvert nyt offentligt opslag og svar inden for et minut eller to, dag og nat, og sender mulig spam, misbrug, trusler eller lækkede personoplysninger til AutoMod-køen. Den skjuler eller udelukker aldrig noget: det er altid admins, der bestemmer.",
   "modules.label.translate": "Oversæt indlæg automatisk",
   "modules.desc.translate": "Indlæg på et andet sprog vises på dit, med en knap til originalen. Teksten sendes til Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] i et indlæg bliver til afkrydsningsfelter.",

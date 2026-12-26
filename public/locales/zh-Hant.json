@@ -1986,6 +1986,8 @@
   "modules.desc.wempogpt": "在公開聊天或私訊中被提及時回覆。只用那段對話作為上下文。",
   "modules.label.clefSorter": "Clef-flash 初步分揀",
   "modules.desc.clefSorter": "Clef-flash 會悄悄分揀新貼文和訊息，找出可能的垃圾訊息或辱罵，並把把握大的結果送進 AutoMod 佇列。它從不自行採取行動。",
+  "modules.label.lookout": "Lookout（全天候貼文巡讀員）",
+  "modules.desc.lookout": "不分日夜，都會在一兩分鐘內讀完每則新的公開貼文和回覆，把可能的垃圾訊息、辱罵、威脅或外洩的個人資訊送進 AutoMod 佇列。它從不隱藏或封鎖任何東西：永遠由管理員決定。",
   "modules.label.translate": "自動翻譯貼文",
   "modules.desc.translate": "其他語言的貼文會以你的語言顯示，並附上查看原文的按鈕。文字會傳送到 Cloudflare Workers AI。",
   "modules.desc.checklist": "貼文裡的 [ ] / [x] 會變成核取方塊。",

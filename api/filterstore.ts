@@ -34,7 +34,7 @@ import { forumDb } from "./core/forum-db.ts";
 import { requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, parseJsonSafely, rateLimit, readLimitedBody } from "./core/http.ts";
-import { splitFilterEntries } from "./filter.ts";
+import { BUILTIN_LIST_MARKER, splitFilterEntries } from "./filter.ts";
 import badWordsCh from "bad-words-next/lib/ch";
 import badWordsDe from "bad-words-next/lib/de";
 import badWordsEn from "bad-words-next/lib/en";
@@ -91,9 +91,14 @@ const BUILTIN_LISTS = [badWordsEn, badWordsEs, badWordsFr, badWordsDe, badWordsP
 const SPACELESS_LISTS = new Set(["ch"]);
 const WORD_CHAR = "[\\p{L}\\p{N}]";
 
+// "幹" is a swear on its own or aimed at someone, and plain "to do" in words
+// such as 幹什麼 and 幹部, so only the insult shapes mask.
+const INSULT_GAN = "/幹(?=[你妳您他她恁])|(?<!\\p{Script=Han})幹(?!\\p{Script=Han})/u";
+
 function builtinEntry(word: unknown, spaceless: boolean): string | null {
   let entry = String(word ?? "").trim().toLowerCase();
   if (!entry) return null;
+  if (entry === "*幹*") return INSULT_GAN;
   if (!spaceless && !entry.includes("*") && /^[a-z0-9 _+'.-]+$/.test(entry)) {
     return entry.replace(/\+/g, "").replace(/_/g, " ");
   }
@@ -109,9 +114,14 @@ function builtinEntry(word: unknown, spaceless: boolean): string | null {
   return spaceless ? `/${body}/u` : `/(?<!${WORD_CHAR})${body}(?!${WORD_CHAR})/u`;
 }
 
-export const BUILTIN_FILTER_WORDS = [...new Set(BUILTIN_LISTS.flatMap((list) =>
+// The lists carry these two only as "*" wildcards, which compile to patterns
+// and so miss "fuuuck" and "f u c k". As plain words they get the hardening.
+export const BUILTIN_EXTRA_WORDS = ["fuck", "bitch"];
+
+// The marker tells the filter that api/filter-safe-words.ts applies to these.
+export const BUILTIN_FILTER_WORDS = [BUILTIN_LIST_MARKER, ...new Set([...BUILTIN_LISTS.flatMap((list) =>
   (Array.isArray(list?.words) ? list.words : []).map((word: unknown) => builtinEntry(word, SPACELESS_LISTS.has(list.id))),
-).filter(Boolean))].join("\n");
+).filter(Boolean), ...BUILTIN_EXTRA_WORDS])].join("\n");
 
 // The owner's own list: the desk's D1 row once it exists, otherwise the
 // secret. This is what the desk editor shows and saves, and what usernames'

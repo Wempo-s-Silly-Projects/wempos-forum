@@ -1986,6 +1986,8 @@
   "modules.desc.wempogpt": "Responde quan se le menciona en o chat publico u en un DM privau. Nomás s'emplega como contexto ixa conversación.",
   "modules.label.clefSorter": "Ordenación previa con Clef-flash",
   "modules.desc.clefSorter": "Clef-flash revisa en silencio as nuevas publicacions y mensaches por si son spam u abuso, y ninvía os casos claros a la cola d'AutoMod. Nunca no fa cosa por ell mesmo.",
+  "modules.label.lookout": "Lookout (leyedor de publicacions a toda hora)",
+  "modules.desc.lookout": "Leye totas as nuevas publicacions publicas y respuestas en un u dos minutos, de día y de nueit, y ninvía o posible spam, abusos, amenazas u datos personals filtraus a la cola d'AutoMod. Nunca no amaga ni veta cosa: os administradors siempre deciden.",
   "modules.label.translate": "Traducir publicacions automaticament",
   "modules.desc.translate": "As publicacions en unatra luenga s'amuestran en a tuya, con un botón ta l'orichinal. O texto va ta Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] en una publicación se fan caixetas.",

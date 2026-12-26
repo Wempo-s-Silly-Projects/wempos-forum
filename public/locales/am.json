@@ -1986,6 +1986,8 @@
   "modules.desc.wempogpt": "በሕዝብ ቻት ወይም በግል DM ሲጠቀስ ይመልሳል። የተጠቀሰበት ውይይት ብቻ እንደ አውድ ይጠቀማል።",
   "modules.label.clefSorter": "Clef-flash የመጀመሪያ ደረጃ መለያ",
   "modules.desc.clefSorter": "Clef-flash አዳዲስ ልጥፎችንና መልዕክቶችን ለአይፈለጌ ወይም ለስድብ በጸጥታ ይለያል፣ እርግጠኛ የሆኑትን ወደ AutoMod ወረፋ ይልካል። በራሱ ምንም እርምጃ አይወስድም።",
+  "modules.label.lookout": "Lookout (ሌት ተቀን ልጥፎችን አንባቢ)",
+  "modules.desc.lookout": "እያንዳንዱን አዲስ ይፋዊ ልጥፍና ምላሽ ቀንም ሌሊትም በአንድ ወይም በሁለት ደቂቃ ውስጥ ያነባል፤ አይፈለጌ፣ ስድብ፣ ዛቻ ወይም የወጣ የግል መረጃ ሊሆን የሚችለውን ወደ AutoMod ወረፋ ይልካል። ምንም ነገር አይደብቅም፣ ማንንም አያግድም፤ ውሳኔው ሁልጊዜ የአስተዳዳሪዎች ነው።",
   "modules.label.translate": "ልጥፎችን በራስ-ሰር ተርጉም",
   "modules.desc.translate": "በሌላ ቋንቋ ያሉ ልጥፎች በእርስዎ ቋንቋ ይታያሉ፣ ዋናውን ለማየት አዝራር አለ። ጽሑፉ ወደ Cloudflare Workers AI ይላካል።",
   "modules.desc.checklist": "[ ] / [x] በልጥፍ ውስጥ ምልክት ማድረጊያ ሳጥኖች ይሆናሉ።",

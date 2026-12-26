@@ -1986,6 +1986,8 @@
   "modules.desc.wempogpt": "Eɖoa nya ŋu ne woyɔe le dzeɖoɖo si ame sia ame kpɔna alo DM si nye ɣaɣla me. Dzeɖoɖo ma ɖeɖe koe wòzãna.",
   "modules.label.clefSorter": "Clef-flash ƒe gbãtɔ ɖeɖe ɖe vovo",
   "modules.desc.clefSorter": "Clef-flash dzroa nyatakaka kple gbedasi yeyeawo me kpoo be spam alo ŋukpenanya le eme hã, eye wòɖoa esiwo le kɔkɔe la ɖe AutoMod ƒe ƒlɔ me. Mewɔa naneke le eɖokui si o.",
+  "modules.label.lookout": "Lookout (nuŋɔŋlɔ xlẽla zã kple keli)",
+  "modules.desc.lookout": "Exlẽa dutoƒo nuŋɔŋlɔ kple ŋuɖoɖo yeye ɖesiaɖe le aɖabaƒoƒo ɖeka alo eve me, zã kple keli, eye wòɖoa nusiwo anya nye spam, ŋukpenanya, ŋɔdzidodo alo ameŋunyatakaka siwo do go la ɖe AutoMod ƒe ƒlɔ me. Meɣlaa naneke alo xea mɔ na ame aɖeke gbeɖe o: dɔdzikpɔlawoe tsoa nya me ɣesiaɣi.",
   "modules.label.translate": "Ɖe nuŋɔŋlɔwo gɔme le eɖokui si",
   "modules.desc.translate": "Nuŋɔŋlɔ siwo le gbe bubu me la dzena le wò gbe me, kple atsyɔ̃ aɖe na gbãtɔ. Nuŋɔŋlɔa yina Cloudflare Workers AI gbɔ.",
   "modules.desc.checklist": "[ ] / [x] le nyatakaka me zua aɖaka siwo wodea dzesi.",

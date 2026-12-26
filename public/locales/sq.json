@@ -1986,6 +1986,8 @@
   "modules.desc.wempogpt": "Përgjigjet kur e etiketoni në bisedën publike ose në një DM privat. Si kontekst përdoret vetëm ajo bisedë.",
   "modules.label.clefSorter": "Renditja e parë me Clef-flash",
   "modules.desc.clefSorter": "Clef-flash i rendit në heshtje postimet dhe mesazhet e reja për spam ose abuzim të mundshëm dhe i dërgon rastet e sigurta në radhën e AutoMod. Nuk vepron kurrë vetë.",
+  "modules.label.lookout": "Lookout (lexues postimesh gjatë gjithë kohës)",
+  "modules.desc.lookout": "Lexon çdo postim dhe përgjigje të re publike brenda një a dy minutash, ditë e natë, dhe dërgon spam, abuzim, kërcënime ose të dhëna personale të rrjedhura të mundshme në radhën e AutoMod. Nuk fsheh e nuk bllokon kurrë asgjë: vendosin gjithmonë administratorët.",
   "modules.label.translate": "Përkthe postimet automatikisht",
   "modules.desc.translate": "Postimet në një gjuhë tjetër shfaqen në tënden, me një buton për origjinalin. Teksti shkon te Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] në një postim bëhen kuti për t'u shënuar.",

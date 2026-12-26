@@ -1986,6 +1986,8 @@
   "modules.desc.wempogpt": "在公开聊天或私信中被提及时回复。只用那段对话作为上下文。",
   "modules.label.clefSorter": "Clef-flash 初步分拣",
   "modules.desc.clefSorter": "Clef-flash 会悄悄分拣新帖子和消息，找出可能的垃圾信息或辱骂，并把把握大的结果送进 AutoMod 队列。它从不自己采取行动。",
+  "modules.label.lookout": "Lookout（全天候帖子巡读员）",
+  "modules.desc.lookout": "无论白天黑夜，都会在一两分钟内读完每条新的公开帖子和回复，把可能的垃圾信息、辱骂、威胁或泄露的个人信息送进 AutoMod 队列。它从不隐藏或封禁任何东西：永远由管理员来决定。",
   "modules.label.translate": "自动翻译帖子",
   "modules.desc.translate": "其他语言的帖子会以你的语言显示，并附带查看原文的按钮。文本会发送到 Cloudflare Workers AI。",
   "modules.desc.checklist": "帖子里的 [ ] / [x] 会变成复选框。",

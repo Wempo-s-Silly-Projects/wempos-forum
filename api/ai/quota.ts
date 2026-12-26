@@ -69,6 +69,7 @@ const NEURON_RATES: Readonly<Record<string, readonly [number, number]>> = Object
   "@cf/meta/m2m100-1.2b": [31050, 31050],
   "@cf/google/gemma-4-26b-a4b-it": [9091, 27273],
   "@cf/cloudflare/clef-flash": [3455, 0],
+  "@cf/cloudflare/clef": [21818, 0],
 });
 const UNKNOWN_RATE: readonly [number, number] = [31818, 68182];
 

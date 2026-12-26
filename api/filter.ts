@@ -80,6 +80,13 @@
 // aligned with the original. The skeleton passes map every skeleton
 // character back to an original-character span the same way.
 
+import { FILTER_SAFE_WORDS } from "./filter-safe-words.ts";
+
+// Everything after this line in a word list is the built-in list
+// (api/filterstore.ts). Only its masks and hits yield to FILTER_SAFE_WORDS:
+// entries before the line, the owner's own, apply in full.
+export const BUILTIN_LIST_MARKER = "\u0000builtin";
+
 const COMPILE_CACHE_LIMIT = 64;
 type Entry = { readonly skeleton: string; readonly regex: RegExp | null };
 type CompiledFilter = { readonly words: readonly string[]; readonly entries: readonly Entry[]; readonly regexes: readonly RegExp[] };
@@ -686,6 +693,41 @@ export function applyWordFilter(input: unknown, wordsRaw: unknown): unknown {
   if (typeof input !== "string") return input;
   const text = maskBannedEmoji(input);
   if (typeof wordsRaw !== "string") return text;
+  const { owner, builtin } = splitBuiltin(wordsRaw);
+  const own = maskList(text, owner);
+  if (!builtin) return own;
+  const masked = restoreSafeWords(maskList(text, builtin), text, builtin).split("");
+  for (let i = 0; i < own.length; i++) if (own.charAt(i) === "#") masked[i] = "#";
+  return masked.join("");
+}
+
+function splitBuiltin(wordsRaw: string): { owner: string; builtin: string } {
+  const at = wordsRaw.lastIndexOf(BUILTIN_LIST_MARKER);
+  if (at === -1) return { owner: wordsRaw, builtin: "" };
+  return { owner: wordsRaw.slice(0, at), builtin: wordsRaw.slice(at + BUILTIN_LIST_MARKER.length) };
+}
+
+// The form a word is looked up in FILTER_SAFE_WORDS: lowercased, edge
+// punctuation and a possessive "'s" dropped. Nothing else is normalized, so a
+// disguised spelling (leet, separators, homoglyphs) never counts as safe.
+export function safeWordKey(word: string): string {
+  return word.toLowerCase()
+    .replace(/^[^\p{L}\p{M}\p{N}@$]+|[^\p{L}\p{M}\p{N}@$]+$/gu, "")
+    .replace(/['’]s$/u, "");
+}
+
+// Puts back the original characters of every safe word. In a compound holding
+// one ("Nigeria-based", split at hyphens, dashes and slashes) the other parts
+// are judged on their own, since the joined form is what got masked.
+function restoreSafeWords(masked: string, original: string, wordsRaw: string): string {
+  return original.replace(/\S+/g, (token: string, at: number) => {
+    const parts = token.split(/([-–—/])/);
+    if (!parts.some((part) => FILTER_SAFE_WORDS.has(safeWordKey(part)))) return masked.slice(at, at + token.length);
+    return parts.map((part) => FILTER_SAFE_WORDS.has(safeWordKey(part)) ? part : maskList(part, wordsRaw)).join("");
+  });
+}
+
+function maskList(text: string, wordsRaw: string): string {
   const compiled = compiledFilter(wordsRaw);
   // Strict no-op only when the list produced NOTHING to match — a regex-only
   // list (zero literal words) must still run its pattern passes.
@@ -770,6 +812,12 @@ export function normalizeUsernameForFilter(value: unknown): string {
 export function containsFilteredWord(text: unknown, wordsRaw: unknown): boolean {
   if (typeof wordsRaw !== "string" || !wordsRaw.trim()) return false;
   const lowered = String(text ?? "").toLowerCase();
+  const { owner, builtin } = splitBuiltin(wordsRaw);
+  return listContains(lowered, owner) ||
+    (!FILTER_SAFE_WORDS.has(safeWordKey(lowered)) && listContains(lowered, builtin));
+}
+
+function listContains(lowered: string, wordsRaw: string): boolean {
   const compiled = compiledFilter(wordsRaw);
   // Raw entries against the (already-normalized) input, then normalized
   // entries — an owner who lists a leet form ("p3nis") still matches the
