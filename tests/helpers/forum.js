@@ -26,6 +26,22 @@ import { testEnv } from "./d1.js";
 
 export const NOW = Math.floor(Date.now() / 1000);
 const ORIGIN = "https://forum.test";
+
+/**
+ * Forces a race: `other` runs to its end right before the first batch that has
+ * `part` in its SQL, so after everything that request had read.
+ */
+export function justBefore(env, part, other) {
+  const batch = env.FORUM_DB.batch.bind(env.FORUM_DB);
+  env.FORUM_DB.batch = async (statements) => {
+    if (statements.some(({ sql }) => sql.includes(part))) {
+      env.FORUM_DB.batch = batch;
+      await other();
+    }
+    return batch(statements);
+  };
+}
+
 export const [OWNER, ADMIN, ANN, BOB, BANNED, BLOCKED] = [1, 2, 3, 4, 5, 6];
 /**
  * Six members: Ban is banned, and Ann and Blo have a block between them. Each

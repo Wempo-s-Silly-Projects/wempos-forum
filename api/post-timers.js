@@ -146,7 +146,9 @@ export async function runDueTimers(env, now = nowSeconds()) {
       "AND CASE WHEN json_valid(value) THEN CAST(json_extract(value, '$.at') AS INTEGER) END <= ? ORDER BY key LIMIT ?",
   ).bind(now, TIMERS_PER_RUN));
   if (due.length === 0) return 0;
-  const firing = due.map((row) => ({ row, timer: readTimer(row) })).filter(({ timer }) => timer);
+  const firing = due.map((row) => ({ row, timer: readTimer(row) })).filter(({ timer }) => timer)
+    // Oldest first, so of two on one post the later one has the last word.
+    .toSorted((one, other) => one.timer.at - other.timer.at);
   const results = await database.batch([
     ...firing.map(({ row, timer }) => fire(database, row, timer, now)),
     // Only the exact rows read above: a timer set again meanwhile stays.

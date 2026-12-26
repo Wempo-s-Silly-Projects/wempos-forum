@@ -78,6 +78,13 @@ const ONBOARDING_SQL =
 const DUMMY_SALT = "0".repeat(32);
 const DUMMY_HASH = "0".repeat(64);
 
+/** Whether this is the member's password. Takes as long, and says no, when there is no member. */
+export async function passwordMatches(env, user, password) {
+  const { password_salt: salt, password_hash: hash, password_version: version } = user ?? { password_salt: DUMMY_SALT, password_hash: DUMMY_HASH, password_version: 1 };
+  const valid = await verifyPassword(password, salt, hash, env.PASSWORD_PEPPER, version);
+  return Boolean(user) && valid;
+}
+
 const ACTIVE_BAN_ROW_SQL =
   "SELECT b.reason, b.expires_at, c.public_id AS case_public_id FROM bans b " +
   "LEFT JOIN mod_cases c ON c.id = b.case_id WHERE b.user_id = ? AND b.revoked_at IS NULL " +
@@ -312,10 +319,7 @@ async function login(request, env) {
   if (!isValidUsername(username) || password.length < 1 || password.length > 128) throw new HttpError(400, "enter your username and password.");
   await rateLimit(request, env, "login", "account:" + username.toLowerCase());
   const user = await userByUsernameKey(env, username.toLowerCase());
-  const valid = await verifyPassword(
-    password, user ? user.password_salt : DUMMY_SALT, user ? user.password_hash : DUMMY_HASH, env.PASSWORD_PEPPER, user ? user.password_version : 1,
-  );
-  if (!user || !valid) throw new HttpError(401, "that username or password isn't right.");
+  if (!(await passwordMatches(env, user, password))) throw new HttpError(401, "that username or password isn't right.");
   const userId = Number(user.id);
   await upgradeStalePasswordHash(db(env), user, password, env.PASSWORD_PEPPER);
   await assertNoActiveBan(env, userId);

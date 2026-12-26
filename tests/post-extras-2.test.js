@@ -25,7 +25,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { sendDueReminders } from "../api/bookmark-reminders.js";
 import { forgetOwnerConfig } from "../api/core/owner-config.js";
-import { ADMIN, ANN, BLOCKED, BOB, NOW, OWNER, forum } from "./helpers/forum.js";
+import { ADMIN, ANN, BLOCKED, BOB, NOW, OWNER, forum, justBefore } from "./helpers/forum.js";
 
 const statuses = async (...requests) => (await Promise.all(requests)).map(({ status }) => status);
 const idsOf = (list) => list.map(({ id }) => id);
@@ -156,6 +156,18 @@ test("moving a reply: takes its replies along and stops being the answer", async
   assert.equal(run("SELECT COUNT(*) AS n FROM mod_staff_events")[0].n, 1);
 });
 
+test("a reply that gets hidden while it's being moved stays where it was", async () => {
+  const { env, post, switchOn, run, owner } = await forum();
+  switchOn("move-posts");
+  post(1, ANN);
+  post(2, BOB, { parent: 1 });
+  post(3, ANN, { parent: 2 });
+  post(4, BOB, { board: "showcase" });
+  justBefore(env, "SET parent_id", async () => { run("UPDATE posts SET visibility = 'hidden' WHERE id = 2"); });
+  assert.equal((await owner("admin/move-reply", "POST", { replyId: 2, rootId: 4 })).status, 409);
+  assert.deepEqual(run("SELECT parent_id, board FROM posts WHERE id IN (2, 3) ORDER BY id"), [{ parent_id: 1, board: "general" }, { parent_id: 2, board: "general" }]);
+});
+
 test("tags: staff make them, the author picks up to three, and the list hides what you can't see", async () => {
   const { post, run, owner, ann, bob, blocked, guest } = await forum();
   for (const slug of ["one", "two", "three", "four"]) await owner("admin/tags", "POST", { slug, label: slug.toUpperCase() });
@@ -264,6 +276,8 @@ test("old addresses: a 301 to where things live now, in one hop", async () => {
     add({ from: "/new", postId: 1, path: "/x" }),
     add({ from: "/new", postId: 99 }),
   ), [403, 409, 400, 400, 400, 400, 400, 404]);
+  const chain = await statuses(add({ from: "/a", path: "/b" }), add({ from: "/b", path: "/c" }));
+  assert.deepEqual(chain.sort(), [201, 400], "added at once, they still can't make a chain");
   await owner("admin/permalinks?from=/old", "DELETE");
   assert.deepEqual(await visit("/old"), [404, null]);
 });

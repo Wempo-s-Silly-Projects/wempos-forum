@@ -54,7 +54,7 @@ async function isReported(env, postId, userId) {
 
 /** The one member this person keeps answering, or null. Replies are flat, so "answering" means "right after". */
 async function onlyPartner(env, postId, userId) {
-  const people = await scalar(db(env).prepare(`SELECT COUNT(DISTINCT p.author_id) FROM posts p WHERE ?2 IN (p.id, p.parent_id) AND ${SEEN("p")}`).bind(userId, postId));
+  const people = await scalar(db(env).prepare(`SELECT COUNT(DISTINCT p.author_id) FROM posts p WHERE (p.id = ?2 OR p.parent_id = ?2) AND ${SEEN("p")}`).bind(userId, postId));
   if (Number(people) < PEOPLE_IN_A_CONVERSATION) return null;
   const inARow = await getNumberSetting(env, "get_a_room_threshold");
   const answered = await rows(db(env).prepare(

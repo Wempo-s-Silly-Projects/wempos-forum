@@ -226,14 +226,14 @@ export class LiveHub {
     const state = await this.#state();
     const news = await readNews(db(this.env), state.cursors, state.held);
     const visible = news.replies.filter((reply) => reply.visible);
-    const clients = this.#clients();
-    const here = new Set(clients.map(({ info }) => info.userId));
+    const before = this.#clients();
+    const here = new Set(before.map(({ info }) => info.userId));
     const bells = [...new Set([...state.bells, ...news.bells])].filter((id) => here.has(id));
     const now = Date.now();
     // Read everything before sending anything: if a query fails, nobody was
     // told and the next look starts from the same place.
-    const apart = await this.#blocksFor(clients, visible, news.chats);
-    const counts = await this.#unreadCounts(clients, bells.slice(0, BELLS_PER_LOOK));
+    const apart = await this.#blocksFor(visible, news.chats);
+    const counts = await this.#unreadCounts(before, bells.slice(0, BELLS_PER_LOOK));
     const later = bells.slice(BELLS_PER_LOOK);
     await this.#change({
       cursors: news.cursors,
@@ -241,6 +241,9 @@ export class LiveHub {
       bells: later,
       recent: [...state.recent.filter((entry) => now - entry.at < REPLAY_MS), ...visible.map((reply) => ({ at: now, reply }))].slice(-REPLAY_LIMIT),
     });
+    // Asked again: a tab that said what it watches while we were reading was
+    // too early for "recent" and must not be missed.
+    const clients = this.#clients();
     this.#tellReplies(clients, visible, apart);
     this.#tellChats(clients, news.chats, apart);
     for (const { ws, info } of clients) {
@@ -249,9 +252,8 @@ export class LiveHub {
     if (later.length > 0) await this.ctx.storage.setAlarm(now + BELL_RETRY_MS);
   }
 
-  #blocksFor(clients, replies, chats) {
-    const watched = replies.filter((reply) => clients.some(({ info }) => watches(info, reply)));
-    const authors = [...watched.flatMap((reply) => reply.authors), ...chats.map(({ author }) => author)];
+  #blocksFor(replies, chats) {
+    const authors = [...replies.flatMap((reply) => reply.authors), ...chats.map(({ author }) => author)];
     return authors.length > 0 ? blocksAround(db(this.env), authors) : new Map();
   }
 

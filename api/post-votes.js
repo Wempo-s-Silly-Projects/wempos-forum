@@ -100,7 +100,8 @@ async function vote(request, env, url) {
   const direction = DIRECTIONS[name];
   if (ballot.direction !== direction) {
     await assertChangeable(env, ballot);
-    // A flipped vote keeps its first time, so the window can't be stretched.
+    // A flipped vote keeps its first time. (Taking it back and voting again,
+    // while that is still allowed, starts over.)
     await db(env).prepare(
       "INSERT INTO post_votes (post_id, user_id, direction, created_at) VALUES (?, ?, ?, ?) " +
         "ON CONFLICT(post_id, user_id) DO UPDATE SET direction = excluded.direction",

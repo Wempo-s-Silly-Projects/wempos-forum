@@ -23,8 +23,8 @@
 //
 //   POST /api/admin/move-reply   { replyId, rootId, reason? }
 //
-// Both have to be out in the open. Who wrote it and when never change. If it was the old post's answer, it
-// isn't anymore.
+// Both have to be out in the open. Who wrote it and when never change. If it
+// was the old post's answer, it isn't anymore.
 import { GENERAL_BOARD } from "./core/boards.js";
 import { db, nowSeconds, rows } from "./core/db.js";
 import { HttpError, json, readJson } from "./core/http.js";
@@ -55,8 +55,7 @@ async function moveReply(env, reply, target, { staffId, reason }) {
     ).bind(staffId, reason, before, after, now, ...guard),
     db(env).prepare(`UPDATE posts SET board = ? WHERE parent_id = ? AND ${still}`).bind(target.board, reply.id, ...guard),
     db(env).prepare(`UPDATE posts SET last_activity_at = ? WHERE id = ? AND ${still}`).bind(now, target.id, ...guard),
-    db(env).prepare(`UPDATE posts SET parent_id = ?, board = ? WHERE id = ? AND parent_id = ? AND EXISTS (${TARGET_SQL})`)
-      .bind(target.id, target.board, ...guard),
+    db(env).prepare(`UPDATE posts SET parent_id = ?, board = ? WHERE id = ? AND ${still}`).bind(target.id, target.board, reply.id, ...guard),
     forgetMovedAnswer(db(env), reply.id),
   ]);
   if (!noted.results?.length) throw new HttpError(409, "that reply moved while you were looking. reload and try again.");

@@ -115,6 +115,11 @@ test("timers: an admin's timer locks and unlocks, unless something changed", asy
   await set("open", now + 900);
   assert.equal(await runDueTimers(env, now + 901), 1);
   assert.equal(locks(), 0);
+  // Two that are due in the same run go in the order of their times.
+  await set("open", now + 700);
+  await set("close", now + 600);
+  assert.equal(await runDueTimers(env, now + 701), 2);
+  assert.equal(locks(), 0);
   await set("close", now + 500);
   run("UPDATE users SET role = 'member' WHERE role = 'moderator'");
   run("INSERT INTO site_settings (key, value, updated_at) VALUES ('topic_timer.1.open', '{\"at\":1', 1)");
@@ -168,6 +173,7 @@ test("whispers are for staff, counted, and logged without their text", async () 
   assert.equal((await admin(`whispers/${id}`, "DELETE")).status, 200);
   const events = run("SELECT * FROM mod_staff_events ORDER BY id");
   assert.deepEqual(events.map(({ action }) => action), ["whisper", "whisper_delete"]);
+  assert.equal(events[0].after_json, JSON.stringify({ rootId: 1, whisperId: id }));
   assert.doesNotMatch(JSON.stringify(events), /keep an eye/);
 });
 

@@ -102,6 +102,16 @@ import { handlePublishedPageRoutes } from "./api/published-pages.js";
 import { handlePermalinkRoutes, permalinkRedirect } from "./api/permalinks.js";
 import { handleBookmarkFolderRoutes } from "./api/bookmark-folders.js";
 import { handleBookmarkReminderRoutes } from "./api/bookmark-reminders.js";
+import { handleReportRoutes } from "./api/reports.js";
+import { handleDsaReportRoutes } from "./api/dsa-reports.js";
+import { handleCaseRoutes } from "./api/cases.js";
+import { handleAppealRoutes } from "./api/appeals.js";
+import { handleBanRoutes } from "./api/bans.js";
+import { handleStaffPostRoutes } from "./api/staff-posts.js";
+import { handleMemberAdminRoutes } from "./api/members-admin.js";
+import { handleModLogRoutes } from "./api/modlogs.js";
+import { handleSilenceRoutes } from "./api/silence.js";
+import { handleBlockRoutes } from "./api/blocks.js";
 import { LIVE_PATH, openLiveConnection, pokeAfterWrite } from "./api/live/live.js";
 import { runScheduledJobs } from "./api/scheduled.js";
 import { handleAvatarRoutes } from "./api/avatars.js";
@@ -132,6 +142,8 @@ const API_HANDLERS = [
   handleSharedDraftRoutes, handleServerDraftRoutes, handleCannedReplyRoutes, handleBoardTemplateRoutes, handleComposerHintRoutes,
   handleMoveBoardRoutes, handleMoveReplyRoutes, handleTagRoutes, handleSuggestedPostRoutes, handlePostListRoutes,
   handlePublishedPageRoutes, handlePermalinkRoutes, handleBookmarkFolderRoutes, handleBookmarkReminderRoutes,
+  handleReportRoutes, handleDsaReportRoutes, handleCaseRoutes, handleAppealRoutes, handleBanRoutes,
+  handleStaffPostRoutes, handleMemberAdminRoutes, handleModLogRoutes, handleSilenceRoutes, handleBlockRoutes,
 ];
 
 const answerApi = dispatch(API_HANDLERS, () => {

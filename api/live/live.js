@@ -22,7 +22,7 @@
 // one, telling the hub that something was written, and asking who's connected.
 // All of it is optional: with no LIVE_HUB binding, or a hub that can't answer,
 // tabs poll.
-import { assertSameOrigin, readSession } from "../core/auth.js";
+import { assertSameOrigin, networkKey, readSession } from "../core/auth.js";
 import { blockedIdList } from "../core/blocks.js";
 import { sha256Hex } from "../core/crypto.js";
 import { db, nowSeconds } from "../core/db.js";
@@ -82,7 +82,7 @@ export async function openLiveConnection(request, env) {
 async function describeVisitor(request, env) {
   const user = (await readSession(request, env))?.user;
   if (!user) {
-    const place = await sha256Hex("live:" + (request.headers.get("CF-Connecting-IP") ?? "unknown"));
+    const place = await sha256Hex("live:" + networkKey(request.headers.get("CF-Connecting-IP") ?? "unknown"));
     return { userId: 0, staff: false, key: "guest:" + place.slice(0, 32), blocked: [], unread: null };
   }
   const userId = Number(user.id);

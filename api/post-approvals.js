@@ -28,6 +28,7 @@
 //   POST /api/admin/post-approvals/:id/reject     stays hidden, nothing is deleted
 import { assertNotBanned, requireStaff } from "./core/auth.js";
 import { db, nowSeconds, rows, scalar, wroteRow } from "./core/db.js";
+import { NO_HOLDS_SQL } from "./core/holds.js";
 import { fail, json, rateLimit } from "./core/http.js";
 import { isModuleOn } from "./core/modules.js";
 import { isAdminOrOwner } from "./core/roles.js";
@@ -114,9 +115,10 @@ async function decide(request, env, ctx, postId, { status, from }) {
   if (status === "approved") {
     statements.push(
       // Only the approval from the line above counts, or a post hidden later
-      // for another reason could come back.
+      // for another reason could come back. One that a case or an admin holds
+      // comes back when they let go.
       database.prepare(
-        "UPDATE posts SET visibility = 'public' WHERE id = ? AND visibility = 'hidden' AND staged_at IS NULL " +
+        `UPDATE posts SET visibility = 'public' WHERE id = ? AND visibility = 'hidden' AND staged_at IS NULL AND ${NO_HOLDS_SQL} ` +
           "AND EXISTS (SELECT 1 FROM post_approvals WHERE post_id = ? AND status = 'approved' AND decided_at = ?)",
       ).bind(postId, postId, now),
       tellAuthor(database, postId, now),

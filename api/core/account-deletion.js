@@ -42,6 +42,7 @@ const ERASE_SQL = Object.freeze([
   "DELETE FROM reports WHERE reporter_id = ?",
   "DELETE FROM banned_ips WHERE ban_id IN (SELECT id FROM bans WHERE user_id = ?)",
   "DELETE FROM known_ips WHERE user_id = ?",
+  "DELETE FROM appeals WHERE user_id = ?",
   "DELETE FROM bans WHERE user_id = ?",
   "DELETE FROM sessions WHERE user_id = ?",
   "DELETE FROM email_tokens WHERE user_id = ?",

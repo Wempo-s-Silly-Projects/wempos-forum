@@ -93,7 +93,8 @@ const notAPolicy = () => new HttpError(404, "this post isn't a policy (anymore).
 async function accept(request, env) {
   const postId = await bodyPostId(request);
   const user = await startOn(request, env, postId);
-  // Reads the version while writing, so nobody accepts one that just changed.
+  // Accepts the version there is while writing. The page doesn't say which one
+  // it showed, so a new version a moment ago counts as accepted too.
   const saved = await db(env).prepare(
     "INSERT INTO policy_acceptances (post_id, user_id, version, accepted_at) SELECT post_id, ?, version, ? FROM post_policies WHERE post_id = ? " +
       "ON CONFLICT(post_id, user_id) DO UPDATE SET version = excluded.version, accepted_at = excluded.accepted_at",

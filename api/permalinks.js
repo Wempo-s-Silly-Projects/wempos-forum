@@ -46,6 +46,8 @@ const MAX_LINK_CHARS = 500;
 const UNSAFE = /[\s\p{Cc}\\]/u;
 const KINDS = Object.freeze(["post", "path", "url"]);
 
+const TAKEN = "that old path already has a permalink.";
+
 const IS_PERMALINK = `substr(key, 1, ${PREFIX.length}) = '${PREFIX}'`;
 const LEADS_TO_SQL = "CASE WHEN json_valid(value) AND json_extract(value, '$.kind') = 'path' THEN json_extract(value, '$.value') END";
 
@@ -116,7 +118,7 @@ async function assertFits(env, from, to) {
     `SELECT COUNT(*) AS total, SUM(key = ?1) AS taken, SUM(${LEADS_TO_SQL} = ?2) AS led_to, SUM(key = ?3) AS chained FROM site_settings WHERE ${IS_PERMALINK}`,
   ).bind(PREFIX + from, from, leadsTo === null ? null : PREFIX + leadsTo).first();
   if (Number(saved.total) >= MOST_PERMALINKS) throw new HttpError(400, `that's the most permalinks (${MOST_PERMALINKS}). delete some first.`);
-  if (Number(saved.taken) > 0) throw new HttpError(409, "that old path already has a permalink.");
+  if (Number(saved.taken) > 0) throw new HttpError(409, TAKEN);
   if (Number(saved.led_to) > 0) throw new HttpError(400, "another permalink already sends people to that path, so it can't redirect again.");
   if (leadsTo === from) throw new HttpError(400, "a permalink can't point at itself.");
   if (Number(saved.chained) > 0) throw new HttpError(400, "that path is another permalink's old path. point at where it ends up instead.");
@@ -135,9 +137,15 @@ async function create(request, env) {
   const to = readTarget(sent);
   await assertFits(env, from, to);
   if (to.kind === "post") await assertIsPost(env, to.value);
-  const saved = await db(env).prepare("INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO NOTHING")
-    .bind(PREFIX + from, JSON.stringify(to), nowSeconds()).run();
-  if (!wroteRow(saved)) throw new HttpError(409, "that old path already has a permalink.");
+  // Checked again while writing, for one that is added at the same moment.
+  const saved = await db(env).prepare(
+    `INSERT INTO site_settings (key, value, updated_at) SELECT ?1, ?2, ?3 WHERE (SELECT COUNT(*) FROM site_settings WHERE ${IS_PERMALINK}) < ${MOST_PERMALINKS} ` +
+      `AND NOT EXISTS (SELECT 1 FROM site_settings WHERE ${IS_PERMALINK} AND (${LEADS_TO_SQL} = ?4 OR key = ?5)) ON CONFLICT(key) DO NOTHING`,
+  ).bind(PREFIX + from, JSON.stringify(to), nowSeconds(), from, to.kind === "path" ? PREFIX + to.value : null).run();
+  if (!wroteRow(saved)) {
+    await assertFits(env, from, to);
+    throw new HttpError(409, TAKEN);
+  }
   return json({ ok: true, permalink: { from, to } }, 201);
 }
 

@@ -118,6 +118,21 @@ test("a tab that says late what it watches still gets the reply, unless it's gon
   assert.equal(late.of("reply").length, 0);
 });
 
+test("a tab that says what it watches while the hub is reading gets the reply", async () => {
+  const { env, post, runtime, watching } = await live();
+  const [early, late] = [await watching(runtime.join()), await runtime.join()];
+  post(2, ANN, { parent: 1 });
+  const prepare = env.FORUM_DB.prepare.bind(env.FORUM_DB);
+  let said = null;
+  env.FORUM_DB.prepare = (sql) => {
+    if (sql.includes("FROM blocks")) said ??= runtime.say(late, { watch: 1 });
+    return prepare(sql);
+  };
+  await runtime.poke();
+  await said;
+  assert.deepEqual([early, late].map((ws) => ws.of("reply").length), [1, 1]);
+});
+
 test("the unread number goes to its owner only, and counts only what they may see", async () => {
   const { post, run, runtime } = await live();
   const [bob, ann] = [await runtime.member(BOB), await runtime.member(ANN)];
@@ -263,6 +278,14 @@ test("connecting tells the hub who it is and nothing else the browser sent", asy
   assert.equal(await open(guest, { "CF-Connecting-IP": "203.0.113.7" }), 101);
   assert.equal(seen.visitors[1].userId, 0);
   assert.doesNotMatch(JSON.stringify(seen.visitors[1]), /203\.0\.113/);
+});
+
+test("guests are counted per network, so one IPv6 line is one place", async () => {
+  const { seen, open, guest } = await connected();
+  for (const ip of ["2001:db8:1:2::1", "2001:db8:1:2:ffff::9", "2001:db8:1:3::1"]) await open(guest, { "CF-Connecting-IP": ip });
+  const [one, two, other] = seen.visitors.map(({ key }) => key);
+  assert.equal(one, two);
+  assert.notEqual(one, other);
 });
 
 test("other sites, plain requests, a full hub, a missing hub and login_required are each refused", async () => {

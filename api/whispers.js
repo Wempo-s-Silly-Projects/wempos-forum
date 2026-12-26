@@ -64,14 +64,18 @@ async function write(request, env) {
   const post = Number.isSafeInteger(rootId) && await db(env).prepare("SELECT 1 FROM posts WHERE id = ? AND parent_id IS NULL").bind(rootId).first();
   if (!post) fail(404, "post_not_found");
   const now = nowSeconds();
-  const saved = await db(env).prepare(
-    "INSERT INTO whispers (root_id, author_id, body, created_at) SELECT ?1, ?2, ?3, ?4 " +
-      "WHERE (SELECT COUNT(*) FROM whispers WHERE root_id = ?1) < ?5 RETURNING id",
-  ).bind(rootId, user.id, body, now, MOST_PER_POST).first();
-  if (!saved) throw new HttpError(409, `this thread already has ${MOST_PER_POST} whispers.`);
-  const id = Number(saved.id);
-  await db(env).prepare("INSERT INTO mod_staff_events (actor_id, action, after_json, created_at) VALUES (?, 'whisper', ?, ?)")
-    .bind(user.id, JSON.stringify({ rootId, whisperId: id }), now).run();
+  const [saved] = await db(env).batch([
+    db(env).prepare(
+      "INSERT INTO whispers (root_id, author_id, body, created_at) SELECT ?1, ?2, ?3, ?4 " +
+        "WHERE (SELECT COUNT(*) FROM whispers WHERE root_id = ?1) < ?5 RETURNING id",
+    ).bind(rootId, user.id, body, now, MOST_PER_POST),
+    db(env).prepare(
+      "INSERT INTO mod_staff_events (actor_id, action, after_json, created_at) " +
+        "SELECT ?, 'whisper', json_object('rootId', CAST(? AS INTEGER), 'whisperId', last_insert_rowid()), ? WHERE changes() > 0",
+    ).bind(user.id, rootId, now),
+  ]);
+  const id = Number(saved.results?.[0]?.id);
+  if (!id) throw new HttpError(409, `this thread already has ${MOST_PER_POST} whispers.`);
   return json({ ok: true, id }, 201);
 }
 
