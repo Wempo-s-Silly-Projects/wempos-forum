@@ -174,7 +174,7 @@ function image(ctx     , alt        , src        , quoted         )         {
   return label === '' ? url : `[${label.replace(/[[\]]/g, '')}](${url})`;
 }
 
-const MD_IMAGE = /!\[([^\]\n]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"\n]*")?\s*\)/g;
+const MD_IMAGE = /!\[([^[\]\n]*)\]\(\s*<?([^)\s>]{1,2000})>?(?:\s+"[^"\n]*")?\s*\)/g;
 const HTML_IMG = /<img\b[^>]*>/gi;
 const BB_IMG = /\[img\]([\s\S]*?)\[\/img\]/gi;
 
@@ -192,7 +192,7 @@ function images(s        , ctx     , quoted         )         {
 
 /** [name.pdf|attachment](upload://...) and [text](/uploads/...) links. */
 function uploadLinks(s        , ctx     , quoted         )         {
-  return s.replace(/\[([^\]\n]*)\]\(\s*<?([^)\s>]+)>?\s*\)/g, (m, text        , target        ) => {
+  return s.replace(/\[([^[\]\n]*)\]\(\s*<?([^)\s>]{1,2000})>?\s*\)/g, (m, text        , target        ) => {
     const label = altText(text);
     const ref = uploadRef(target, false, label);
     if (!ref) return m;
