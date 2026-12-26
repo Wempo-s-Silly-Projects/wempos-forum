@@ -98,18 +98,18 @@ test("statement of reasons: report_hide", async () => {
     ground_ref: "no ads", explanation: "this is an ad", automated_detection: 0, automated_decision: 0 });
 });
 
-test("statement of reasons: report_hide names the law of an illegal-content report, never the reporter", async () => {
+test("statement of reasons: report_hide names the law an admin gives, never what the reporter typed", async () => {
   await on("dsa-reporting");
   const withLaw = post();
   const first = report(withLaw);
   run("INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)", "dsa_report." + first, JSON.stringify({ law: "§ 185 StGB" }), now());
-  await send(`/api/admin/reports/${first}/resolve`, { body: { action: "hide_post" } });
+  await send(`/api/admin/reports/${first}/resolve`, { body: { action: "hide_post", law: "§ 185 StGB" } });
   only("report_hide", { ground: "legal", ground_ref: "§ 185 StGB" });
   const second = report(post());
-  run("INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)", "dsa_report." + second, JSON.stringify({ law: "I'm Tattle, sue them" }), now());
+  run("INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)", "dsa_report." + second, JSON.stringify({ law: "my neighbour did it, tattle" }), now());
   await send(`/api/admin/reports/${second}/resolve`, { body: { action: "hide_post" } });
   assert.equal(rows()[1]?.ground, "house_rule");
-  assert.doesNotMatch(JSON.stringify(rows()), /tattle/i);
+  assert.doesNotMatch(JSON.stringify(rows()), /tattle|neighbour/i);
 });
 
 test("statement of reasons: illegal_notice", async () => {

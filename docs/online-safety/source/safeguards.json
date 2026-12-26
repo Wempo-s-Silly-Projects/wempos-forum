@@ -127,7 +127,7 @@
   },
   {
     "id": "S-report-hide",
-    "claim": "Resolving a post report with hide takes the post away from everyone except staff.",
+    "claim": "When staff act on a report, they can hide the post, so its page and text are closed to everyone except staff.",
     "status": "live",
     "surfaces": [
       "posts",
@@ -190,7 +190,7 @@
   },
   {
     "id": "S-hidden-post",
-    "claim": "A hidden post is a 404 for guests, for other members and for its own author. Only staff can open it.",
+    "claim": "A hidden post can't be opened by guests, other members or its own author. Staff can still open it, and its author still gets a copy in their own data export.",
     "status": "live",
     "surfaces": [
       "posts"
@@ -322,7 +322,7 @@
   },
   {
     "id": "S-visibility-lists",
-    "claim": "Feeds, search, notifications and the other lists leave out hidden posts, banned authors and members on either side of a block.",
+    "claim": "For members, the feed, search and notifications leave out hidden posts, and posts by banned authors or by anyone on either side of a block with them. Staff can still see more than members do.",
     "status": "live",
     "surfaces": [
       "posts",
@@ -365,7 +365,11 @@
       "c-depression",
       "privacy"
     ],
-    "routes": [],
+    "routes": [
+      "GET /api/posts",
+      "GET /api/search",
+      "GET /api/me/notifications"
+    ],
     "code": [
       {
         "file": "api/core/visibility.ts",
@@ -388,7 +392,7 @@
   },
   {
     "id": "S-staff-only",
-    "claim": "Staff pages and staff data refuse guests and ordinary members.",
+    "claim": "The admin tools, and the staff-only information behind them, refuse guests and ordinary members.",
     "status": "live",
     "surfaces": [
       "staff"
@@ -578,7 +582,7 @@
   },
   {
     "id": "S-hold-restore",
-    "claim": "A post another moderator hid only comes back with an explicit tick and a reason, and a post held by a case can't be restored around the case.",
+    "claim": "Restoring a post another moderator hid takes an explicit tick and a reason. The restore tool refuses a post that is held by a case.",
     "status": "live",
     "surfaces": [
       "posts",
@@ -656,7 +660,8 @@
       "other-illegal"
     ],
     "routes": [
-      "PUT /api/admin/threads/:id/lock"
+      "PUT /api/admin/threads/:id/lock",
+      "POST /api/posts/:id/replies"
     ],
     "code": [
       {
@@ -676,7 +681,7 @@
   },
   {
     "id": "S-slow-mode",
-    "claim": "Staff can put a post in slow mode, which makes each member wait between replies.",
+    "claim": "Staff can put a post in slow mode, which refuses a member's new reply while an earlier reply of theirs there is too recent. Admins and the owner are exempt.",
     "status": "live",
     "surfaces": [
       "posts",
@@ -690,7 +695,8 @@
       "c-bullying"
     ],
     "routes": [
-      "PUT /api/admin/threads/:id/slowmode"
+      "PUT /api/admin/threads/:id/slowmode",
+      "POST /api/posts/:id/replies"
     ],
     "code": [
       {
@@ -783,7 +789,9 @@
       "c-depression"
     ],
     "routes": [
-      "POST /api/posts"
+      "POST /api/posts",
+      "POST /api/posts/:id/replies",
+      "POST /api/users/:id/wall"
     ],
     "code": [
       {
@@ -803,7 +811,7 @@
   },
   {
     "id": "S-ban-sessions",
-    "claim": "A ban signs the member out on every device.",
+    "claim": "A ban signs the member out of the forum on every device.",
     "status": "live",
     "surfaces": [
       "signup"
@@ -865,7 +873,7 @@
   },
   {
     "id": "S-ban-network",
-    "claim": "When the owner adds a network ban, nobody on that network can sign in or make a new account while the ban lasts.",
+    "claim": "When the owner adds a network ban, nobody can sign in or make a new account on the forum from the networks that member had signed in from, while the ban lasts. People already signed in there stay signed in.",
     "status": "live",
     "surfaces": [
       "signup"
@@ -928,7 +936,7 @@
   },
   {
     "id": "S-warning-gate",
-    "claim": "A member with an unread warning can't post or contact anyone until they say they've read it.",
+    "claim": "A member with an unread warning can't post, reply, write on walls or send forum messages until they say they've read it or staff take it back.",
     "status": "live",
     "surfaces": [
       "posts",
@@ -971,6 +979,8 @@
       "c-depression"
     ],
     "routes": [
+      "POST /api/posts",
+      "POST /api/posts/:id/replies",
       "POST /api/me/cases/:id/acknowledge"
     ],
     "code": [
@@ -991,7 +1001,7 @@
   },
   {
     "id": "S-case-record",
-    "claim": "A moderation case keeps the reason, the severity, a copy of the text acted on and a log entry.",
+    "claim": "A moderation case keeps the reason, the severity and a log entry. When it is about a post or message, it also keeps a copy of up to 4,750 characters of the text.",
     "status": "live",
     "surfaces": [
       "staff"
@@ -1053,7 +1063,7 @@
   },
   {
     "id": "S-case-staff-target",
-    "claim": "Admins and the owner can't be the target of a case, and members can't open one.",
+    "claim": "A new case can't be opened against an admin or the owner, and members can't open one.",
     "status": "live",
     "surfaces": [
       "staff"
@@ -1083,7 +1093,7 @@
   },
   {
     "id": "S-case-appeal",
-    "claim": "A member can appeal a moderation case, and an approved appeal puts the removed post back.",
+    "claim": "A member can appeal a moderation case. If the appeal is approved, the hidden post comes back, unless it was edited since or another hold still applies.",
     "status": "live",
     "surfaces": [
       "posts",
@@ -1126,7 +1136,8 @@
       "c-depression"
     ],
     "routes": [
-      "POST /api/me/cases/:id/appeal"
+      "POST /api/me/cases/:id/appeal",
+      "POST /api/admin/appeals/:id/approve"
     ],
     "code": [
       {
@@ -1146,7 +1157,7 @@
   },
   {
     "id": "S-ban-appeal",
-    "claim": "A banned member can appeal without signing in, by proving the account is theirs with the password and any two-factor code.",
+    "claim": "While signed-out visitors can use the forum, a banned member can appeal each ban once without signing in, by proving the account is theirs with the password and any two-factor code.",
     "status": "live",
     "surfaces": [
       "staff",
@@ -1274,7 +1285,7 @@
   },
   {
     "id": "S-automod-cap",
-    "claim": "When the outside AutoMod runner is connected it can hide posts and ban members by itself, but a ban it asks for lasts at most 24 hours.",
+    "claim": "When the outside AutoMod runner is connected it can hide posts, warn members and ban them by itself. Each ban it makes ends within 24 hours unless staff make it longer.",
     "status": "switch-off",
     "switch": "automod",
     "surfaces": [
@@ -1437,7 +1448,7 @@
   },
   {
     "id": "S-word-filter",
-    "claim": "Strong language in a post is masked for everyone, in the languages the built-in lists cover.",
+    "claim": "Words on the forum's strong-language lists are masked with # for every reader when someone writes a post, reply or edit.",
     "status": "live",
     "surfaces": [
       "posts"
@@ -1449,7 +1460,9 @@
       "c-bullying"
     ],
     "routes": [
-      "POST /api/posts"
+      "POST /api/posts",
+      "POST /api/posts/:id/replies",
+      "PATCH /api/posts/:id"
     ],
     "code": [
       {
@@ -1473,7 +1486,7 @@
   },
   {
     "id": "S-silence",
-    "claim": "Staff can silence a member, who can still read but can't post for a set time.",
+    "claim": "When switched on, staff can silence a member for a set time. The member can still read, but can't start posts or reply.",
     "status": "switch-off",
     "switch": "user-silence",
     "surfaces": [
@@ -1517,7 +1530,9 @@
       "c-depression"
     ],
     "routes": [
-      "POST /api/admin/silence"
+      "POST /api/admin/silence",
+      "POST /api/posts",
+      "POST /api/posts/:id/replies"
     ],
     "code": [
       {
@@ -1537,7 +1552,7 @@
   },
   {
     "id": "S-bulk-hide",
-    "claim": "Staff can hide many posts at once.",
+    "claim": "When switched on, staff can hide up to 50 members' posts at once. Posts by staff are skipped.",
     "status": "switch-off",
     "switch": "bulk-actions",
     "surfaces": [
@@ -1601,7 +1616,7 @@
   },
   {
     "id": "S-unlist",
-    "claim": "Staff can take a post out of the feed and search without hiding it.",
+    "claim": "Staff can take a post out of the feed and search without hiding it. Its link still works, and staff still see it in lists.",
     "status": "switch-off",
     "switch": "unlist",
     "surfaces": [
@@ -1623,7 +1638,9 @@
       "c-depression"
     ],
     "routes": [
-      "PUT /api/admin/threads/:id/unlist"
+      "PUT /api/admin/threads/:id/unlist",
+      "GET /api/posts",
+      "GET /api/search"
     ],
     "code": [
       {
@@ -1733,7 +1750,7 @@
   },
   {
     "id": "S-ai-region",
-    "claim": "The AI companions don't answer visitors in New York.",
+    "claim": "The AI companions don't answer a message when the sender's connection is detected as being in New York.",
     "status": "switch-off",
     "switch": "wemposclaude",
     "surfaces": [
@@ -1767,7 +1784,7 @@
   },
   {
     "id": "S-clef-sorter",
-    "claim": "A second AI sorter files a report for staff when it is confident a post is spam or abuse.",
+    "claim": "A second AI sorter checks some new public posts and replies by members who aren't staff. If it's confident one is spam or abuse, it files a report for staff.",
     "status": "switch-off",
     "switch": "clef-sorter",
     "surfaces": [
@@ -1781,7 +1798,10 @@
       "c-bullying",
       "fraud"
     ],
-    "routes": [],
+    "routes": [
+      "POST /api/posts",
+      "POST /api/posts/:id/replies"
+    ],
     "code": [
       {
         "file": "api/ai/clef-sorter.ts",
@@ -1800,7 +1820,7 @@
   },
   {
     "id": "S-ai-no-log",
-    "claim": "Cached AI calls, such as post translation, tell the AI gateway not to keep the text.",
+    "claim": "When the forum uses AI to translate a post, it tells the AI gateway not to log the text. The gateway may keep the translation for up to 6 hours so it can be reused.",
     "status": "live",
     "surfaces": [
       "posts"
@@ -1868,7 +1888,7 @@
   },
   {
     "id": "S-captcha",
-    "claim": "A signed-out visitor has to pass a browser check before the forum's API answers.",
+    "claim": "A signed-out visitor to the forum's main pages and API is screened by a tool called Anubis. If it asks for a browser check, they have to pass it first.",
     "status": "live",
     "surfaces": [
       "signup"
@@ -1900,7 +1920,7 @@
   },
   {
     "id": "S-signup-consent",
-    "claim": "Nobody can make an account without agreeing to the terms and the privacy policy.",
+    "claim": "The forum's sign-up form won't make an account until the person agrees to the terms and the privacy policy.",
     "status": "live",
     "surfaces": [
       "signup"
@@ -1929,7 +1949,7 @@
   },
   {
     "id": "S-signup-consent-itemised",
-    "claim": "Someone in South Korea or China has to agree to each item separately.",
+    "claim": "Someone who picks South Korea or China as their country at sign-up has to agree to each item separately. The country is guessed first, but the person can change it.",
     "status": "live",
     "surfaces": [
       "signup"
@@ -1958,7 +1978,7 @@
   },
   {
     "id": "S-agent-names",
-    "claim": "Nobody can sign up with the AI assistants' names or a lookalike of them.",
+    "claim": "The forum's own sign-up form refuses the AI assistants' names and near-identical spellings of them.",
     "status": "live",
     "surfaces": [
       "signup"
@@ -1987,7 +2007,7 @@
   },
   {
     "id": "S-reserved-names",
-    "claim": "The owner can list usernames nobody can take.",
+    "claim": "The owner can list usernames that the forum's own sign-up form then refuses. Accounts that already have one keep it.",
     "status": "switch-off",
     "switch": "reserved_usernames",
     "surfaces": [
@@ -1998,6 +2018,7 @@
       "harassment"
     ],
     "routes": [
+      "PUT /api/admin/settings",
       "POST /api/auth/register"
     ],
     "code": [
@@ -2018,7 +2039,7 @@
   },
   {
     "id": "S-invite-only",
-    "claim": "Sign-up can be closed to everyone without an invite code.",
+    "claim": "The normal sign-up form can be closed to anyone without an invite code.",
     "status": "switch-off",
     "switch": "invite_only",
     "surfaces": [
@@ -2081,7 +2102,7 @@
   },
   {
     "id": "S-login-required",
-    "claim": "The forum can be closed to guests.",
+    "claim": "The forum can be closed to guests, so reading posts and profiles needs an account. The sign-in, legal and report pages stay open.",
     "status": "switch-off",
     "switch": "login_required",
     "surfaces": [
@@ -2102,7 +2123,9 @@
       "c-depression",
       "privacy"
     ],
-    "routes": [],
+    "routes": [
+      "GET /api/posts"
+    ],
     "code": [
       {
         "file": "api/core/login-required.ts",
@@ -2150,7 +2173,7 @@
   },
   {
     "id": "S-age-screen",
-    "claim": "Sign-up asks for a birth month and year and refuses anyone whose answer is under 13 (14 in South Korea and China).",
+    "claim": "Sign-up asks for a birth month and year and refuses an answer under 13 (14 in South Korea and China). If the owner turns on kid accounts, a child aged 9 to 12 in the US can join with a parent's consent.",
     "status": "live",
     "surfaces": [
       "signup"
@@ -2233,7 +2256,7 @@
   },
   {
     "id": "S-age-neutral",
-    "claim": "The age question starts blank and lists every year, so it doesn't hint at the right answer.",
+    "claim": "The age question starts blank and lists every year from this one back 120 years. The question itself doesn't say what the minimum age is.",
     "status": "live",
     "surfaces": [
       "signup"
@@ -2271,7 +2294,7 @@
   },
   {
     "id": "S-age-retry",
-    "claim": "After a refused age, that browser's sign-up form stays shut for a day.",
+    "claim": "After a refused age, the sign-up page saves a note in that browser that hides the form for a day.",
     "status": "live",
     "surfaces": [
       "signup"
@@ -2309,7 +2332,7 @@
   },
   {
     "id": "S-age-group-only",
-    "claim": "The forum keeps an age group (13-15, 16-17 or 18+), not the birth month and year.",
+    "claim": "The forum uses the birth month and year someone types once, to work out an age group such as 13-15, 16-17 or 18+. It stores the group, not the birth month and year.",
     "status": "live",
     "surfaces": [
       "signup"
@@ -2318,7 +2341,8 @@
       "privacy"
     ],
     "routes": [
-      "POST /api/auth/register"
+      "POST /api/auth/register",
+      "POST /api/me/facts"
     ],
     "code": [
       {
@@ -2338,7 +2362,7 @@
   },
   {
     "id": "S-age-not-shown",
-    "claim": "A member's profile and posts never show their age group to anyone.",
+    "claim": "A member's profile and posts never show their age group to guests, members or admins. The owner sees a note on the profile when posting is locked because the answer was under the minimum age.",
     "status": "live",
     "surfaces": [
       "profiles",
@@ -2370,7 +2394,7 @@
   },
   {
     "id": "S-facts-required",
-    "claim": "An older account that never gave an age can read but can't post until it answers.",
+    "claim": "An older account that hasn't given its age and country can read but can't post or reply until it answers. It can still change its bio.",
     "status": "live",
     "surfaces": [
       "signup",
@@ -2411,7 +2435,7 @@
   },
   {
     "id": "S-age-hold",
-    "claim": "An existing member whose answer is under the minimum can't post until the owner lifts the hold.",
+    "claim": "An existing member whose answer is under the minimum age can't post, reply, write on walls or send forum messages until the owner lifts the hold.",
     "status": "live",
     "surfaces": [
       "signup",
@@ -2433,7 +2457,10 @@
       "csea-grooming"
     ],
     "routes": [
-      "POST /api/me/facts"
+      "POST /api/me/facts",
+      "POST /api/posts",
+      "POST /api/posts/:id/replies",
+      "POST /api/admin/users/:id/age-hold"
     ],
     "code": [
       {
@@ -2494,7 +2521,7 @@
   },
   {
     "id": "S-kid-consent",
-    "claim": "A 9 to 12 year old in the US can only get an account after a grown-up agrees on a page sent to their email.",
+    "claim": "When someone in the US says they're 9 to 12, no account is made until a grown-up has agreed on a page sent to the email address they gave, and the owner has approved it.",
     "status": "switch-off",
     "switch": "kid_accounts_enabled",
     "surfaces": [
@@ -2517,7 +2544,9 @@
     ],
     "routes": [
       "POST /api/auth/kid-request",
-      "POST /api/kids/consent"
+      "POST /api/kids/consent",
+      "POST /api/admin/kid-requests/:id/approve",
+      "POST /api/auth/kid-setup"
     ],
     "code": [
       {
@@ -2537,7 +2566,7 @@
   },
   {
     "id": "S-kid-review",
-    "claim": "Only the owner can approve a kid account, with the code from the signed form, after the parent agreed.",
+    "claim": "Only the owner can approve a kid account. They have to type the request's code, and the parent has to have agreed first.",
     "status": "switch-off",
     "switch": "kid_accounts_enabled",
     "surfaces": [
@@ -2580,7 +2609,7 @@
   },
   {
     "id": "S-kid-limits",
-    "claim": "A kid account can't post personal details, change profile fields or use the chatroom, and has no direct messages unless the parent allowed them.",
+    "claim": "A kid account can't post in the forum's chatroom, upload pictures or write a bio, and has no direct messages unless the parent allowed them. A basic check refuses posts with things like email addresses or phone numbers in them.",
     "status": "switch-off",
     "switch": "kid_accounts_enabled",
     "surfaces": [
@@ -2605,7 +2634,14 @@
       "csea-grooming",
       "privacy"
     ],
-    "routes": [],
+    "routes": [
+      "POST /api/posts",
+      "POST /api/posts/:id/replies",
+      "PATCH /api/me",
+      "POST /api/me/avatar",
+      "POST /api/chat",
+      "POST /api/dm/threads"
+    ],
     "code": [
       {
         "file": "api/core/kid-limits.ts",
@@ -2632,7 +2668,7 @@
   },
   {
     "id": "S-kid-pause",
-    "claim": "A parent can pause a kid account, which stops it posting.",
+    "claim": "A parent can pause a kid account. While it's paused it can still read and react, but it can't post, reply or edit its posts.",
     "status": "switch-off",
     "switch": "kid_accounts_enabled",
     "surfaces": [
@@ -2654,6 +2690,7 @@
       "c-depression"
     ],
     "routes": [
+      "POST /api/kids/parent/link",
       "POST /api/kids/parent"
     ],
     "code": [
@@ -2674,7 +2711,7 @@
   },
   {
     "id": "S-kid-parent-delete",
-    "claim": "A parent can delete a kid account, and the private archive copies of its posts go too.",
+    "claim": "A parent can delete a kid account, and the private archive copies of its posts go too. The one exception is something the law makes us keep.",
     "status": "switch-off",
     "switch": "kid_accounts_enabled",
     "surfaces": [
@@ -2684,6 +2721,7 @@
       "privacy"
     ],
     "routes": [
+      "POST /api/kids/parent/link",
       "POST /api/kids/parent"
     ],
     "code": [
@@ -2704,7 +2742,7 @@
   },
   {
     "id": "S-kid-sealed-email",
-    "claim": "The parent's email address is stored sealed, not as readable text.",
+    "claim": "The forum's database stores the parent's email address sealed, not as readable text.",
     "status": "switch-off",
     "switch": "kid_accounts_enabled",
     "surfaces": [
@@ -2714,7 +2752,8 @@
       "privacy"
     ],
     "routes": [
-      "POST /api/auth/kid-request"
+      "POST /api/auth/kid-request",
+      "POST /api/auth/kid-setup"
     ],
     "code": [
       {
@@ -2734,7 +2773,7 @@
   },
   {
     "id": "S-kid-sweep",
-    "claim": "Kid account requests nobody finished are deleted after 14 days.",
+    "claim": "A daily clean-up deletes kid account requests that weren't approved within 14 days. Approved ones that nobody set up go 14 days after the approval.",
     "status": "switch-off",
     "switch": "kid_accounts_enabled",
     "surfaces": [
@@ -2762,7 +2801,7 @@
   },
   {
     "id": "S-image-approval",
-    "claim": "An image a member uploads is visible only to them and staff until staff approve that file.",
+    "claim": "An image a member attaches to a post is visible only to them and staff until staff approve that file. Images from admins and the owner, and images brought in by the owner's import, skip this.",
     "status": "live",
     "surfaces": [
       "images",
@@ -2802,7 +2841,7 @@
   },
   {
     "id": "S-image-revoke",
-    "claim": "Taking down an approved image removes every copy of the same file from posts.",
+    "claim": "Staff can take down an approved image, and other approved copies of the same file go with it.",
     "status": "live",
     "surfaces": [
       "images",
@@ -2841,7 +2880,7 @@
   },
   {
     "id": "S-image-block",
-    "claim": "After an image is removed under a take-it-down request, that file can't be attached to a post or reply again.",
+    "claim": "After an image is removed under a take-it-down request, uploading that exact file to a post or reply again is refused.",
     "status": "live",
     "surfaces": [
       "images",
@@ -2852,7 +2891,8 @@
       "csea-images"
     ],
     "routes": [
-      "POST /api/posts"
+      "POST /api/posts",
+      "POST /api/posts/:id/replies"
     ],
     "code": [
       {
@@ -2872,7 +2912,7 @@
   },
   {
     "id": "S-image-type",
-    "claim": "An upload has to really be a JPEG, PNG, WebP or GIF. A file that only starts like one is refused.",
+    "claim": "An uploaded picture has to be built like a JPEG, PNG, WebP or GIF file. A file that only starts like one is refused.",
     "status": "live",
     "surfaces": [
       "images"
@@ -2902,7 +2942,7 @@
   },
   {
     "id": "S-image-metadata",
-    "claim": "Location and camera details inside an uploaded photo are removed before it is stored.",
+    "claim": "When someone uploads a photo, its EXIF data is removed before the photo is stored. That's where phones and cameras save the location and camera details.",
     "status": "live",
     "surfaces": [
       "images"
@@ -2914,7 +2954,11 @@
       "csea-grooming"
     ],
     "routes": [
-      "POST /api/posts"
+      "POST /api/posts",
+      "POST /api/posts/:id/replies",
+      "POST /api/me/avatar",
+      "POST /api/gifs",
+      "POST /api/emoji"
     ],
     "code": [
       {
@@ -2934,7 +2978,7 @@
   },
   {
     "id": "S-avatar-approval",
-    "claim": "A new profile picture is visible only to its owner and staff until staff approve it.",
+    "claim": "A member's new profile picture is visible only to them and staff until staff approve it. Pictures from admins and the owner skip the wait.",
     "status": "live",
     "surfaces": [
       "images",
@@ -2974,7 +3018,7 @@
   },
   {
     "id": "S-gif-approval",
-    "claim": "A GIF a member adds to the library is visible only to them and staff until staff approve it.",
+    "claim": "A new GIF a member adds to the library is visible only to them and staff until staff approve it. GIFs from admins and the owner skip the wait.",
     "status": "live",
     "surfaces": [
       "images"
@@ -3013,7 +3057,7 @@
   },
   {
     "id": "S-emoji-approval",
-    "claim": "A member's custom emoji is visible only to them and staff until staff approve it.",
+    "claim": "A custom emoji uploaded by a member who isn't staff is visible only to them and staff until staff approve it. Emoji that staff upload go live straight away.",
     "status": "live",
     "surfaces": [
       "images"
@@ -3051,7 +3095,7 @@
   },
   {
     "id": "S-css-approval",
-    "claim": "Custom profile styling shows to nobody until staff approve it.",
+    "claim": "A member's custom profile styling shows to nobody else until staff approve it. Admins' and the owner's own styling goes live straight away.",
     "status": "live",
     "surfaces": [
       "profiles"
@@ -3083,7 +3127,7 @@
   },
   {
     "id": "S-css-sandbox",
-    "claim": "Custom profile styling can't load outside files or style anything beyond that profile.",
+    "claim": "Custom profile styling can't load files from other sites, and its rules only apply while that profile page is open.",
     "status": "live",
     "surfaces": [
       "profiles"
@@ -3111,7 +3155,7 @@
   },
   {
     "id": "S-block-posts",
-    "claim": "A block hides each member's posts from the other.",
+    "claim": "While both are signed in, a block hides each member's posts from the other. It doesn't hide them from someone who signs out, or from admins and the owner.",
     "status": "live",
     "surfaces": [
       "posts"
@@ -3169,7 +3213,8 @@
       "sexual-exploitation"
     ],
     "routes": [
-      "POST /api/users/:id/block"
+      "POST /api/users/:id/block",
+      "POST /api/users/:id/wall"
     ],
     "code": [
       {
@@ -3202,7 +3247,8 @@
       "c-bullying"
     ],
     "routes": [
-      "POST /api/posts"
+      "POST /api/posts",
+      "POST /api/posts/:id/replies"
     ],
     "code": [
       {
@@ -3255,7 +3301,7 @@
   },
   {
     "id": "S-follow-lists-private",
-    "claim": "Nobody sees who a member follows or who follows them. The list of people you follow is only shown to you.",
+    "claim": "The forum never shows anyone who follows a member. The list of people you follow is only shown to you.",
     "status": "live",
     "surfaces": [
       "profiles"
@@ -3289,7 +3335,7 @@
   },
   {
     "id": "S-thread-mute",
-    "claim": "A member can mute the notifications of a post.",
+    "claim": "A member can mute a post, which stops its reply, mention and new-post notifications. Notices from staff still arrive.",
     "status": "live",
     "surfaces": [
       "posts"
@@ -3327,7 +3373,7 @@
   },
   {
     "id": "S-link-warning",
-    "claim": "A click on a link whose address imitates another site shows the real address and asks first.",
+    "claim": "On the forum's pages, clicking an outside link whose name mixes Latin letters with Cyrillic or Greek ones in the same part shows the real address and asks first.",
     "status": "live",
     "surfaces": [
       "posts"
@@ -3355,7 +3401,7 @@
   },
   {
     "id": "S-link-preview",
-    "claim": "The link preview fetcher refuses private and internal addresses.",
+    "claim": "Before fetching a link preview, the forum looks up the site's address and refuses if it's private or internal. It checks again at every redirect.",
     "status": "live",
     "surfaces": [
       "posts"
@@ -3416,7 +3462,7 @@
   },
   {
     "id": "S-hide-profile",
-    "claim": "A member can hide everything on their profile except name, picture and role.",
+    "claim": "When the switch is on, a member can hide their profile page, so it shows other people only their name, picture and role. Staff can still see all of it.",
     "status": "switch-off",
     "switch": "allow_users_to_hide_profile",
     "surfaces": [
@@ -3512,7 +3558,7 @@
   },
   {
     "id": "S-tid-remove",
-    "claim": "Deciding a take-it-down request hides the named posts and deletes identical copies of their images from other posts, the GIF library and custom emoji.",
+    "claim": "When the owner approves a take-it-down request, the posts they pick are hidden. Exact copies of those posts' images are deleted from posts, the GIF library and custom emoji, unless a legal hold means one has to be kept.",
     "status": "live",
     "surfaces": [
       "images",
@@ -3639,7 +3685,7 @@
   },
   {
     "id": "S-legal-hold-image",
-    "claim": "The images attached to a held post, or uploaded by a held account, can't be deleted either.",
+    "claim": "Images attached to a held post, or attached to posts by a held account, can't be deleted.",
     "status": "live",
     "surfaces": [
       "images",
@@ -3715,7 +3761,8 @@
       "c-depression"
     ],
     "routes": [
-      "POST /api/posts"
+      "POST /api/posts",
+      "POST /api/posts/:id/replies"
     ],
     "code": [
       {
@@ -3735,7 +3782,7 @@
   },
   {
     "id": "S-rate-limit",
-    "claim": "Writes are rate limited, and a write over the limit is refused.",
+    "claim": "Posting and replying are rate limited, and a post or reply over the limit is refused.",
     "status": "live",
     "surfaces": [
       "posts",
@@ -3751,7 +3798,8 @@
       "c-bullying"
     ],
     "routes": [
-      "POST /api/posts"
+      "POST /api/posts",
+      "POST /api/posts/:id/replies"
     ],
     "code": [
       {
@@ -3771,7 +3819,7 @@
   },
   {
     "id": "S-rate-limit-closed",
-    "claim": "If the rate limiter itself is missing, writes are refused, not let through.",
+    "claim": "If the rate limiter itself is missing, new posts, replies, sign-ups and sign-ins are refused, not let through.",
     "status": "live",
     "surfaces": [
       "posts",
@@ -3784,7 +3832,10 @@
       "foreign-interference"
     ],
     "routes": [
-      "POST /api/posts"
+      "POST /api/posts",
+      "POST /api/posts/:id/replies",
+      "POST /api/auth/register",
+      "POST /api/auth/login"
     ],
     "code": [
       {
@@ -3804,7 +3855,7 @@
   },
   {
     "id": "S-csrf-token",
-    "claim": "A write without the session's own security token is refused.",
+    "claim": "A post, reply or profile change sent from a browser is refused without that session's own security token.",
     "status": "live",
     "surfaces": [
       "posts",
@@ -3815,7 +3866,9 @@
       "fraud"
     ],
     "routes": [
-      "POST /api/posts"
+      "POST /api/posts",
+      "POST /api/posts/:id/replies",
+      "PATCH /api/me"
     ],
     "code": [
       {
@@ -3835,7 +3888,7 @@
   },
   {
     "id": "S-cross-site",
-    "claim": "A write another website tries to send for a member is refused.",
+    "claim": "Posts, replies, reports and password changes that another website tries to send for a member are refused.",
     "status": "live",
     "surfaces": [
       "posts",
@@ -3893,7 +3946,7 @@
   },
   {
     "id": "S-session-hash",
-    "claim": "The database keeps only a hash of a session token, so a copy of the database can't be used to sign in.",
+    "claim": "The database keeps only a hash of each session token, so the sessions in a copy of the database can't be used to sign in.",
     "status": "live",
     "surfaces": [
       "signup"
@@ -3947,7 +4000,7 @@
   },
   {
     "id": "S-totp-replay",
-    "claim": "A two-factor code works once.",
+    "claim": "Once a two-factor code has been used to sign in, it's refused if someone tries it again.",
     "status": "live",
     "surfaces": [
       "signup"
@@ -4005,7 +4058,7 @@
   },
   {
     "id": "S-totp-sealed",
-    "claim": "Two-factor secrets are stored encrypted.",
+    "claim": "When a member turns on two-factor sign-in, its secret is encrypted before it is stored.",
     "status": "live",
     "surfaces": [
       "signup"
@@ -4013,7 +4066,9 @@
     "kinds": [
       "privacy"
     ],
-    "routes": [],
+    "routes": [
+      "POST /api/me/totp/setup"
+    ],
     "code": [
       {
         "file": "api/core/totp-secret-box.ts",
@@ -4032,7 +4087,7 @@
   },
   {
     "id": "S-sign-out-others",
-    "claim": "A member can sign out all their other devices.",
+    "claim": "A member can sign out of the forum on all their other devices at once. This also removes their saved passkeys.",
     "status": "live",
     "surfaces": [
       "signup"
@@ -4062,7 +4117,7 @@
   },
   {
     "id": "S-reset-sessions",
-    "claim": "A password reset by email signs the account out everywhere.",
+    "claim": "A password reset by email signs the account out of the forum on every device.",
     "status": "live",
     "surfaces": [
       "signup"
@@ -4129,7 +4184,9 @@
     "kinds": [
       "privacy"
     ],
-    "routes": [],
+    "routes": [
+      "GET /admin-handoff/issue"
+    ],
     "code": [
       {
         "file": "api/admin-host.ts",
@@ -4242,7 +4299,7 @@
   },
   {
     "id": "S-export-own",
-    "claim": "A member can download their own data.",
+    "claim": "A signed-in member can download a copy of their main data: profile, settings, posts, wall posts, messages, bookmarks, blocks and moderation decisions. Long lists are cut at a limit, and some things, such as reactions and GIF uploads, aren't included.",
     "status": "live",
     "surfaces": [
       "signup"
@@ -4271,7 +4328,7 @@
   },
   {
     "id": "S-export-others",
-    "claim": "The download never carries another member's data.",
+    "claim": "The download has the member's own posts, messages and settings. It can name people they blocked or messaged, but leaves out other members' messages and replies.",
     "status": "live",
     "surfaces": [
       "signup"
@@ -4300,7 +4357,7 @@
   },
   {
     "id": "S-account-delete",
-    "claim": "A member can delete their account and the rows tied to it. A private copy of their deleted posts is kept for staff.",
+    "claim": "A signed-in member can delete their account, unless a legal hold means it has to be kept. Their profile, posts and messages go, and staff keep a private copy of the deleted posts.",
     "status": "live",
     "surfaces": [
       "signup"
@@ -4329,7 +4386,7 @@
   },
   {
     "id": "S-owner-erase",
-    "claim": "The owner can erase an account with its posts and the private archive copies of them.",
+    "claim": "The owner can erase a member's or admin's account, along with its posts and the private archive copies of them. An account or post under a legal hold can't be erased until the hold is lifted.",
     "status": "live",
     "surfaces": [
       "signup",
@@ -4371,7 +4428,7 @@
   },
   {
     "id": "S-post-archive",
-    "claim": "When a post is deleted, the server keeps a private copy of it. No page or API shows the copies.",
+    "claim": "When a member deletes a post or their own account, the server keeps a private copy of the post's text. No page or API shows the copies. An erase by the owner, or by a parent for a kid account, removes that member's copies.",
     "status": "live",
     "surfaces": [
       "posts",
@@ -4413,7 +4470,10 @@
       "c-body-stigma",
       "c-depression"
     ],
-    "routes": [],
+    "routes": [
+      "DELETE /api/posts/:id",
+      "POST /api/me/delete"
+    ],
     "code": [
       {
         "file": "api/core/archive.ts",
@@ -4432,7 +4492,7 @@
   },
   {
     "id": "S-analytics-optout",
-    "claim": "Page counts skip browsers that send Do Not Track or Global Privacy Control.",
+    "claim": "The visit statistics staff see don't count browsers that send Do Not Track or Global Privacy Control.",
     "status": "live",
     "surfaces": [
       "posts"
@@ -4459,7 +4519,7 @@
   },
   {
     "id": "S-analytics-90",
-    "claim": "Page counts older than 90 days are deleted when an admin opens the counts.",
+    "claim": "Each time staff open the visit statistics, a batch of counts older than 90 days is deleted.",
     "status": "live",
     "surfaces": [
       "posts"
@@ -4522,7 +4582,7 @@
   },
   {
     "id": "S-dm-block",
-    "claim": "After a block, neither member can open a forum conversation with the other.",
+    "claim": "After a block, neither member can start a one-to-one forum conversation with the other, or send in one they already had.",
     "status": "switch-off",
     "switch": "chat",
     "surfaces": [
@@ -4538,7 +4598,9 @@
       "c-abuse-hate"
     ],
     "routes": [
-      "POST /api/dm/threads"
+      "POST /api/dm/threads",
+      "POST /api/dm/threads/:id",
+      "POST /api/dm/threads/:id/images"
     ],
     "code": [
       {
@@ -4558,7 +4620,7 @@
   },
   {
     "id": "S-dm-participants",
-    "claim": "Only the two people in a forum conversation can write in it.",
+    "claim": "Only the two members in a one-to-one forum conversation can write in it. If AI helpers are on, one can also reply there when a member tags it.",
     "status": "switch-off",
     "switch": "chat",
     "surfaces": [
@@ -4575,7 +4637,8 @@
       "privacy"
     ],
     "routes": [
-      "POST /api/dm/threads/:id"
+      "POST /api/dm/threads/:id",
+      "POST /api/dm/threads/:id/images"
     ],
     "code": [
       {
@@ -4595,7 +4658,7 @@
   },
   {
     "id": "S-dm-banned",
-    "claim": "A forum conversation hides messages from a member who is banned now.",
+    "claim": "While a member is banned, people reading a forum conversation don't see that member's messages. Staff can still see one-to-one messages in the admin panel.",
     "status": "switch-off",
     "switch": "chat",
     "surfaces": [
@@ -4631,7 +4694,7 @@
   },
   {
     "id": "S-dm-report",
-    "claim": "Someone in a one-to-one forum conversation can report it to staff, and nobody else can.",
+    "claim": "Either person in a one-to-one forum conversation can report it to staff, unless they're banned. Nobody outside the conversation can use that report button.",
     "status": "switch-off",
     "switch": "chat",
     "surfaces": [
@@ -4706,7 +4769,7 @@
   },
   {
     "id": "S-dm-image-revoked",
-    "claim": "A file staff already took down can't be sent as a forum message image.",
+    "claim": "If staff take down an approved image from a post, that exact file can't be sent as a forum message image unless staff approve it again.",
     "status": "switch-off",
     "switch": "chat",
     "surfaces": [
@@ -4726,7 +4789,8 @@
       "c-violence-animals"
     ],
     "routes": [
-      "POST /api/dm/threads/:id/images"
+      "POST /api/dm/threads/:id/images",
+      "POST /api/dm/groups/:id/images"
     ],
     "code": [
       {
@@ -4762,7 +4826,8 @@
       "c-abuse-hate"
     ],
     "routes": [
-      "POST /api/dm/groups"
+      "POST /api/dm/groups",
+      "POST /api/dm/groups/:id/members"
     ],
     "code": [
       {
@@ -4798,7 +4863,8 @@
       "c-abuse-hate"
     ],
     "routes": [
-      "POST /api/dm/groups"
+      "POST /api/dm/groups",
+      "POST /api/dm/groups/:id/members"
     ],
     "code": [
       {
@@ -4818,7 +4884,7 @@
   },
   {
     "id": "S-dm-group-leave",
-    "claim": "Anyone can leave a forum group conversation.",
+    "claim": "A signed-in member can leave any forum group conversation they're in.",
     "status": "switch-off",
     "switch": "chat",
     "surfaces": [
@@ -4866,7 +4932,9 @@
       "coercive-control"
     ],
     "routes": [
-      "GET /api/presence"
+      "GET /api/presence",
+      "POST /api/presence",
+      "GET /api/chat"
     ],
     "code": [
       {
@@ -5003,7 +5071,7 @@
   },
   {
     "id": "S-illegal-urgent-first",
-    "claim": "In the staff queue, open reports about child sexual abuse and terrorism come first, then the oldest.",
+    "claim": "In the staff queue, open reports marked as child sexual abuse come first, then terrorism, then the rest. Within each group the oldest come first.",
     "status": "live",
     "surfaces": [
       "staff"
@@ -5064,7 +5132,7 @@
   },
   {
     "id": "S-illegal-hide",
-    "claim": "Acting on a report hides the posts it names and puts a staff hold on them, so nothing brings them back by itself.",
+    "claim": "When staff act on a report, the posts they choose are hidden with a staff hold, so nothing automatic brings them back.",
     "status": "live",
     "surfaces": [
       "posts",
@@ -5115,7 +5183,7 @@
   },
   {
     "id": "S-illegal-outcome",
-    "claim": "With the code, the person who reported can see whether action was taken, when, and the reason.",
+    "claim": "With the code, the person who reported can see whether action was taken and when. They can also read the reason, if staff gave one, for a year after the decision.",
     "status": "live",
     "surfaces": [
       "posts"
@@ -5145,7 +5213,7 @@
       "other-illegal"
     ],
     "routes": [
-      "GET /api/illegal-reports/status"
+      "POST /api/illegal-reports/status"
     ],
     "code": [
       {
@@ -5165,7 +5233,7 @@
   },
   {
     "id": "S-illegal-second-look",
-    "claim": "If the answer was no, the person can ask for a second look once. The report goes back in the queue.",
+    "claim": "If the answer was no, the person can ask for a second look once, within a year of the decision. The report goes back in the queue.",
     "status": "live",
     "surfaces": [
       "posts",
@@ -5216,7 +5284,7 @@
   },
   {
     "id": "S-illegal-author-told",
-    "claim": "When a post is removed after such a report, its author is told once, and never told who reported it.",
+    "claim": "When acting on such a report hides a post, its author gets a notice. The notice doesn't say who reported it.",
     "status": "live",
     "surfaces": [
       "posts"
@@ -5267,7 +5335,7 @@
   },
   {
     "id": "S-illegal-mail",
-    "claim": "If the person gave an email address and the forum's email is set up, they get a receipt and later the decision.",
+    "claim": "If the person gave an email address and the forum's email is working, we send a receipt, up to a daily limit, and later the decision.",
     "status": "live",
     "surfaces": [
       "posts"
@@ -5297,7 +5365,9 @@
       "other-illegal"
     ],
     "routes": [
-      "POST /api/illegal-reports"
+      "POST /api/illegal-reports",
+      "POST /api/admin/illegal-reports/:id/action",
+      "POST /api/admin/illegal-reports/:id/dismiss"
     ],
     "code": [
       {
@@ -5317,7 +5387,7 @@
   },
   {
     "id": "S-illegal-rate-limit",
-    "claim": "Reports from one visitor are rate limited, so the queue can't be flooded.",
+    "claim": "There's a limit on how fast reports can be sent from one internet address.",
     "status": "live",
     "surfaces": [
       "staff"
@@ -5346,7 +5416,7 @@
   },
   {
     "id": "S-illegal-code-hash",
-    "claim": "Only a scrambled version of the report's code is stored.",
+    "claim": "The forum's database keeps only a scrambled version of the report's code, and the code is never put in a web address.",
     "status": "live",
     "surfaces": [
       "posts"
@@ -5375,7 +5445,7 @@
   },
   {
     "id": "S-illegal-retention",
-    "claim": "The reporter's name, email and words are deleted a year after the decision.",
+    "claim": "The reporter's name, email and words are deleted a year after the last decision.",
     "status": "live",
     "surfaces": [
       "posts"
@@ -5383,9 +5453,7 @@
     "kinds": [
       "privacy"
     ],
-    "routes": [
-      "POST /api/illegal-reports"
-    ],
+    "routes": [],
     "code": [
       {
         "file": "api/illegal-reports.ts",
@@ -5404,7 +5472,7 @@
   },
   {
     "id": "S-reasons-every-decision",
-    "claim": "Every place in the code that restricts a member or their content is on one list, and each one saves a statement of reasons.",
+    "claim": "A test scans the server code for the usual database changes that hide, remove or restrict, and fails if one isn't on one list. Each entry either saves a statement of reasons or says why it doesn't.",
     "status": "live",
     "surfaces": [
       "posts",
@@ -5469,7 +5537,7 @@
   },
   {
     "id": "S-reasons-hide",
-    "claim": "When staff hide a post after a report, a statement of reasons is saved for its author.",
+    "claim": "When staff hide someone else's post after a report, a statement of reasons is saved for its author.",
     "status": "live",
     "surfaces": [
       "posts"
@@ -5511,6 +5579,7 @@
       "c-depression"
     ],
     "routes": [
+      "POST /api/admin/reports/:id/resolve",
       "GET /api/me/statements"
     ],
     "code": [
@@ -5531,7 +5600,7 @@
   },
   {
     "id": "S-reasons-illegal",
-    "claim": "When a post is removed after an illegal-content report, its author gets a statement of reasons that never holds the reporter's words.",
+    "claim": "When staff hide a post after a report sent through the illegal-content page, a statement of reasons is saved for its author. It never copies what the reporter wrote.",
     "status": "live",
     "surfaces": [
       "posts"
@@ -5562,6 +5631,8 @@
       "privacy"
     ],
     "routes": [
+      "POST /api/illegal-reports",
+      "POST /api/admin/illegal-reports/:id/action",
       "GET /api/me/statements"
     ],
     "code": [
@@ -5582,7 +5653,7 @@
   },
   {
     "id": "S-reasons-ban",
-    "claim": "A banned member gets a statement of reasons.",
+    "claim": "When staff ban a member, a statement of reasons is saved for them.",
     "status": "live",
     "surfaces": [
       "profiles"
@@ -5612,6 +5683,7 @@
       "other-illegal"
     ],
     "routes": [
+      "POST /api/admin/users/:id/bans",
       "GET /api/me/statements"
     ],
     "code": [
@@ -5632,7 +5704,7 @@
   },
   {
     "id": "S-reasons-image",
-    "claim": "When staff turn down an image, a statement of reasons is saved for the person who uploaded it.",
+    "claim": "When staff turn down an image someone else attached to a post, a statement of reasons is saved for the person who uploaded it.",
     "status": "live",
     "surfaces": [
       "images"
@@ -5645,6 +5717,7 @@
       "c-violence"
     ],
     "routes": [
+      "POST /api/admin/attachments/:id/reject",
       "GET /api/me/statements"
     ],
     "code": [
@@ -5665,7 +5738,7 @@
   },
   {
     "id": "S-reasons-own-only",
-    "claim": "A member can read their own statements, and never sees which staff member decided.",
+    "claim": "A signed-in member can read their own statements. The forum leaves out which staff member decided.",
     "status": "live",
     "surfaces": [
       "profiles"
@@ -5731,9 +5804,7 @@
     "kinds": [
       "privacy"
     ],
-    "routes": [
-      "GET /api/me/statements"
-    ],
+    "routes": [],
     "code": [
       {
         "file": "api/statements.ts",

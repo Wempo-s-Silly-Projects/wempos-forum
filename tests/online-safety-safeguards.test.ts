@@ -148,16 +148,17 @@ test("a ban signs the member out everywhere", async () => {
 });
 
 test("a banned network can't sign in or make a new account", async () => {
-  const { env, db, ids } = await world();
+  const { env, db, as } = await world();
   const member = await seedUser(db, { username: "calm_carol", password: "a long enough password" });
   const guest = forgeSession(db, null);
   const headers = { "CF-Connecting-IP": "203.0.113.9" };
   const login = () => call(env, "/api/auth/login", { method: "POST", session: guest, headers, body: { username: "calm_carol", password: "a long enough password" } });
   assert.equal(await statusOf(login()), 200);
-  seedBan(db, ids.bo);
-  db.prepare("INSERT INTO banned_ips (ip_hash, ban_id, created_at) SELECT ip_hash, (SELECT max(id) FROM bans), ? FROM known_ips WHERE user_id = ?").run(now(), member);
+  assert.equal(await statusOf(call(env, `/api/admin/users/${member}/bans`, { method: "POST", session: as.boss, body: { reason: "spam", ipBan: true } })), 201);
   const again = forgeSession(db, null);
-  const refused = await call(env, "/api/auth/login", { method: "POST", session: again, headers, body: { username: "calm_carol", password: "a long enough password" } });
+  // Somebody else on that network, not only the banned member.
+  await seedUser(db, { username: "other_olly", password: "a long enough password" });
+  const refused = await call(env, "/api/auth/login", { method: "POST", session: again, headers, body: { username: "other_olly", password: "a long enough password" } });
   assert.equal(refused.status, 403);
   assert.match(await refused.text(), /network is banned/);
   const register = await call(env, "/api/auth/register", { method: "POST", session: again, headers, body: {} });
@@ -336,15 +337,19 @@ test("the forum's AutoMod runner can't act on staff or ban for more than a day",
 
 test("a member's age group shows on no profile or post", async () => {
   const { env, db, ids, as } = await world();
-  db.prepare("UPDATE member_facts SET age_bracket = '13-15' WHERE user_id = ?").run(ids.bo);
   const postId = seedPost(db, { authorId: ids.bo, body: "hello from bo" });
-  for (const session of [undefined, as.mia, as.mod, as.boss]) {
-    for (const path of ["/api/users/bo", `/api/posts/${postId}`, "/api/posts"]) {
-      const response = await call(env, path, session ? { session } : {});
-      assert.equal(response.status, 200, path);
-      const text = await response.text();
-      assert.match(text, /bo/);
-      assert.doesNotMatch(text, /13-15|ageBracket|birth/i, path);
+  for (const bracket of ["13-15", "under"]) {
+    db.prepare("UPDATE member_facts SET age_bracket = ? WHERE user_id = ?").run(bracket, ids.bo);
+    for (const session of [undefined, as.mia, as.mod, as.boss]) {
+      for (const path of ["/api/users/bo", `/api/posts/${postId}`, "/api/posts"]) {
+        const response = await call(env, path, session ? { session } : {});
+        assert.equal(response.status, 200, path);
+        const text = await response.text();
+        assert.match(text, /bo/);
+        assert.doesNotMatch(text, /13-15|ageBracket|birth/i, path);
+        // Only the owner sees that posting is locked over the age answer.
+        if (session !== as.boss) assert.doesNotMatch(text, /"under"|ageHold":true/i, path);
+      }
     }
   }
 });
@@ -393,7 +398,7 @@ test("a legal hold keeps a held account's images", async () => {
   assert.equal(await statusOf(upload(env, "/api/posts", as.mia, "images", { body: "a picture" })), 201);
   const id = String(db.prepare("SELECT id FROM attachments").get()?.id);
   assert.equal(await statusOf(call(env, "/api/admin/legal-holds", { method: "POST", session: as.boss, body: { kind: "user", target: "mia" } })), 201);
-  await call(env, `/api/admin/attachments/${id}/reject`, { method: "POST", session: as.mod, body: {} });
+  assert.equal(await statusOf(call(env, `/api/admin/attachments/${id}/reject`, { method: "POST", session: as.mod, body: {} })), 409);
   assert.equal(db.prepare("SELECT count(*) AS n FROM attachments").get()?.n, 1);
 });
 

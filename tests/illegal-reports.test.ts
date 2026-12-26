@@ -69,8 +69,9 @@ const fileRef = async (env: TestEnv, body: unknown = GOOD) => {
   return (await res.json<{ ref: string }>()).ref;
 };
 interface Status { status: string; submittedAt: string; decidedAt: string | null; reason: string; canComplain: boolean; complained: boolean }
-const statusOf = async (env: TestEnv, ref: string) =>
-  await (await call(env, "/api/illegal-reports/status?ref=" + encodeURIComponent(ref))).json<Status>();
+const askStatus = (env: TestEnv, ref?: string) =>
+  call(env, "/api/illegal-reports/status", { method: "POST", session: guest(env), body: { ref } });
+const statusOf = async (env: TestEnv, ref: string) => await (await askStatus(env, ref)).json<Status>();
 const queue = async (env: TestEnv, who: Person) =>
   (await (await call(env, "/api/admin/illegal-reports", { session: who.session })).json<{ illegalReports: Record<string, unknown>[] }>()).illegalReports;
 const decide = (env: TestEnv, who: Person, id: unknown, what: string, body: unknown) =>
@@ -96,6 +97,9 @@ test("cleanIllegalNotice needs a place, a why and the good-faith tick, and caps 
 
 test("namedPostIds reads links to this forum and bare post numbers, nothing else", () => {
   assert.deepEqual(namedPostIds("https://wempos-forum.com/posts/12#r\n/posts/15\n#7\n9, 10", HOST), [12, 15, 7, 9, 10]);
+  assert.deepEqual(namedPostIds("https://wempos-forum.com/posts/12#reply-34", HOST), [34], "a reply link names the reply, not its parent");
+  assert.deepEqual(namedPostIds("look at https://wempos-forum.com/posts/12/ and (/posts/15).", HOST), [12]);
+  assert.deepEqual(namedPostIds("it's at /posts/15.", HOST), [15]);
   assert.deepEqual(namedPostIds("https://evil.example/posts/99\nabout 2 posts from 2023", HOST), []);
   assert.equal(namedPostIds(Array.from({ length: 40 }, (_, i) => i + 1).join(" "), HOST).length, 20);
 });
@@ -148,7 +152,7 @@ test("reports are rate limited", async () => {
   const env = makeEnv({ CAPTCHA: "off", ...makeLimiters(false).bindings });
   const session = guest(env);
   assert.equal((await file(env, GOOD, session)).status, 429);
-  assert.equal((await call(env, "/api/illegal-reports/status?ref=x")).status, 429);
+  assert.equal((await askStatus(env, "x")).status, 429);
   assert.equal((await call(env, "/api/illegal-reports/complaint", { method: "POST", session, body: { ref: "x", text: "y" } })).status, 429);
 });
 
@@ -218,7 +222,7 @@ test("the reference code shows open, action taken or no action with the date and
   const taken = await statusOf(env, first.toLowerCase().replaceAll("-", " "));
   assert.equal(taken.status, "action_taken");
   assert.ok(Date.parse(taken.decidedAt ?? "") > 0);
-  const none = await call(env, "/api/illegal-reports/status?ref=" + second);
+  const none = await askStatus(env, second);
   assert.equal(none.headers.get("Cache-Control"), "no-store");
   const text = await none.text();
   const body = JSON.parse(text) as Status;
@@ -226,8 +230,10 @@ test("the reference code shows open, action taken or no action with the date and
   assert.equal(body.reason, "we don't think this breaks the law");
   assert.equal(body.canComplain, true);
   assert.ok(!text.includes(admin.username) && !text.includes("sam@example.com"), "never says who decided or who reported");
-  assert.equal((await call(env, "/api/illegal-reports/status?ref=" + newReferenceCode())).status, 404);
-  assert.equal((await call(env, "/api/illegal-reports/status")).status, 404);
+  assert.equal((await askStatus(env, newReferenceCode())).status, 404);
+  assert.equal((await askStatus(env)).status, 404);
+  // The code never travels in the address, where request logs would keep it.
+  assert.equal((await call(env, "/api/illegal-reports/status?ref=" + second)).status, 405);
 });
 
 test("a complaint with the code reopens a no-action report once", async () => {

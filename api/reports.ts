@@ -183,15 +183,11 @@ async function dismissOpenReport(db: ForumDb, reportId: number, postId: number, 
   }
 }
 
-// An illegal-content report (F9) that names a law makes it a legal ground. The
-// law text is the reporter's own words, so it's dropped when it could name
-// them (their username or an email address); an admin can always type `law`.
+// An illegal-content report (F9) is a legal ground once an admin names the law.
+// What the reporter typed stays with staff: only the admin's own `law` is used.
 function legalReason(report: Readonly<Record<string, unknown>>, given: HideReason): HideReason {
-  const details = illegalFromRow(report.dsa_details);
-  if (!details) return {};
-  const reported = details.law.trim();
-  const namesReporter = reported.includes("@") || reported.toLowerCase().includes(String(report.reporter_name).toLowerCase());
-  const law = given.law || (namesReporter ? "" : reported);
+  if (!illegalFromRow(report.dsa_details)) return {};
+  const law = given.law;
   return {
     law: law || null,
     facts: "we got a report that this is illegal, an admin looked at it and hid it.",
@@ -214,8 +210,8 @@ async function handleReportResolveRoute(request: Request, env: Env, url: URL, pa
   }
   const db = forumDb(env);
   const report = await db.prepare(
-    "SELECT r.id, r.post_id, r.reporter_id, p.author_id, d.value AS dsa_details, reporter.username AS reporter_name " +
-      "FROM reports r JOIN posts p ON p.id = r.post_id JOIN users reporter ON reporter.id = r.reporter_id " + DSA_JOIN_SQL + " " +
+    "SELECT r.id, r.post_id, r.reporter_id, p.author_id, d.value AS dsa_details " +
+      "FROM reports r JOIN posts p ON p.id = r.post_id " + DSA_JOIN_SQL + " " +
       "WHERE r.id = ? AND r.status = 'open' LIMIT 1",
   ).bind(reportId).first();
   if (!report) throw new HttpError(404, "couldn't find that open report.");

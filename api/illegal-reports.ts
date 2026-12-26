@@ -30,7 +30,7 @@
 // material itself, never an age, never the account that filed it.
 //
 // The answer carries a reference code, shown once; only its SHA-256 is kept.
-// GET /api/illegal-reports/status?ref= shows the decision to whoever holds it;
+// POST /api/illegal-reports/status {ref} (never in the address, which request logs keep) shows the decision to whoever holds it;
 // a sender who left an email also gets a receipt and the decision by mail
 // (api/illegal-report-mail.ts). POST /api/illegal-reports/complaint
 // reopens a "no action" decision once.
@@ -103,9 +103,10 @@ export function namedPostIds(text: string, host: string): number[] {
     if (words.every((word) => /^#?[0-9]{1,12}$/.test(word))) return words.map((word) => Number(word.replace("#", "")));
     return words.flatMap((word) => {
       if (!word.startsWith("/") && !/^https?:\/\//i.test(word)) return [];
-      const url = URL.parse(word, `https://${host}`);
-      const id = url?.host === host ? url.pathname.match(/^\/posts\/([0-9]{1,12})$/)?.[1] : undefined;
-      return id ? [Number(id)] : [];
+      const url = URL.parse(word.replace(/[.,;:!?)\]>"']+$/, ""), `https://${host}`);
+      const id = url?.host === host ? url.pathname.replace(/\/$/, "").match(/^\/posts\/([0-9]{1,12})$/)?.[1] : undefined;
+      // A copied reply link is the parent post plus "#reply-<id>": the reply is what's reported.
+      return id ? [Number(url?.hash.match(/^#reply-([0-9]{1,12})$/)?.[1] ?? id)] : [];
     });
   });
   return [...new Set(ids)].filter((id) => id > 0).slice(0, MAX_NOTICE_POSTS);
@@ -197,9 +198,10 @@ async function noticeByReference(env: Env, raw: unknown): Promise<Row> {
   return row;
 }
 
-async function readStatus(request: Request, env: Env, url: URL): Promise<Response> {
+async function readStatus(request: Request, env: Env): Promise<Response> {
+  await requireCsrf(request, env);
   await rateLimit(request, env, "illegal-status");
-  const row = await noticeByReference(env, url.searchParams.get("ref"));
+  const row = await noticeByReference(env, (await readJson(request)).ref);
   const decided = row.status !== "open";
   return json({
     status: PUBLIC_STATUS[String(row.status)] ?? "open",
@@ -404,7 +406,7 @@ export async function handleIllegalReportRoutes(
   };
   if (path === "/api/illegal-reports") return only("POST", () => submitNotice(request, env));
   if (path === "/api/illegal-reports/page") return only("GET", readPage);
-  if (path === "/api/illegal-reports/status") return only("GET", () => readStatus(request, env, url));
+  if (path === "/api/illegal-reports/status") return only("POST", () => readStatus(request, env));
   if (path === "/api/illegal-reports/complaint") return only("POST", () => submitComplaint(request, env));
   if (path === "/api/admin/illegal-reports") return only("GET", () => listNotices(request, env));
   const decision = path.match(DECISION_ROUTE);

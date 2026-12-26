@@ -44,7 +44,7 @@ import type { AboutData } from "../about.ts";
 import { renderKidConsentPage, renderKidParentPage, renderKidReviewPage, renderKidSetupPage } from "../kid-pages.ts";
 import { createTakeItDownForm, createTakeItDownOwnerPanel, prefilledLocation, takeItDownBody, takeItDownReceipt } from "../safety-notices.ts";
 import {
-  createIllegalReportForm, createIllegalResultBox, createIllegalStatusForm, illegalReportBody, illegalReportReceipt, illegalStatusPath, illegalStatusView,
+  createIllegalReportForm, createIllegalResultBox, createIllegalStatusForm, illegalReportBody, illegalReportReceipt, illegalStatusBody, illegalStatusView,
 } from "../illegal-report.ts";
 
 type FieldText = (name: string) => string;
@@ -136,7 +136,7 @@ async function submitIllegalReport(form: HTMLFormElement, values: FormValues): P
 }
 
 async function showIllegalStatus(code: string): Promise<void> {
-  const reply = await api(illegalStatusPath(code));
+  const reply = await api("/api/illegal-reports/status", { method: "POST", body: illegalStatusBody(code) });
   document.querySelector(".illegal-report-result")?.replaceChildren(illegalStatusView(document, reply, code));
 }
 
