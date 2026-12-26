@@ -27,6 +27,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import worker from "../worker.ts";
 import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { forgetConfigCache } from "../api/core/config-cache.ts";
 import { call, forgeSession, makeRequest, seedBan, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { FakeNode, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 import {
@@ -76,9 +77,13 @@ async function member(env: TestEnv, role = "member") {
 }
 const owner = (env: TestEnv) => member(env, "admin"); // stored 'admin' = public owner
 const staff = (env: TestEnv) => member(env, "moderator"); // stored 'moderator' = public admin
-const storeRow = (env: TestEnv, id: string, on: boolean) => env.__sqlite
-  .prepare("INSERT INTO instance_modules (id, enabled, updated_at, updated_by) VALUES (?, ?, 1, NULL)")
-  .run(id, on ? 1 : 0);
+// A direct row write stands in for the owner's desk write, which also drops
+// the isolate's copy of the switchboard (api/core/config-cache.ts).
+const storeRow = (env: TestEnv, id: string, on: boolean) => {
+  env.__sqlite.prepare("INSERT INTO instance_modules (id, enabled, updated_at, updated_by) VALUES (?, ?, 1, NULL)")
+    .run(id, on ? 1 : 0);
+  forgetConfigCache();
+};
 const putModule = (env: TestEnv, session: ForgedSession, body: unknown) => call(env, "/api/admin/modules", { method: "PUT", session, body });
 
 // ------------------------------------------------------------------ registry

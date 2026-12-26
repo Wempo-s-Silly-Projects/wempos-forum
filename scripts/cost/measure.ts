@@ -137,7 +137,7 @@ const mcpCall = (name: string, args: Record<string, unknown>): Pick<Probe, "path
 export const CRAWL_UA = "Mozilla/5.0 (compatible; ExampleBot/1.0; +https://example.com/bot)";
 export const BROWSER_UA = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0";
 
-export function probesFor(roots: number[], usernames: string[]): Probe[] {
+export function probesFor(roots: number[], usernames: string[], long: number | null = null): Probe[] {
   const recent = roots.slice(-1)[0] ?? 1;
   const busy = roots[Math.floor(roots.length * 0.9)] ?? 1;
   const old = roots[5] ?? 1;
@@ -194,6 +194,13 @@ export function probesFor(roots: number[], usernames: string[]): Probe[] {
     { name: "crawl-sitemap", path: "/sitemap.xml", headers: { "User-Agent": CRAWL_UA } },
   ];
   for (const name of usernames) list.push({ name: "profile-" + name, path: "/api/users/" + name });
+  // The long thread (seed-forum.ts --long N): the thread view at its worst.
+  if (long !== null) {
+    list.push({ name: "post-long", path: "/api/posts/" + long });
+    list.push({ name: "post-long-again", path: "/api/posts/" + long });
+    list.push({ name: "md-post-long", path: "/posts/" + long, headers: { Accept: "text/markdown" } });
+    list.push({ name: "mcp-get-post-long", ...mcpCall("get_post", { id: long }) });
+  }
   return list;
 }
 
@@ -206,7 +213,7 @@ function nextPath(body: string): string | null {
 
 export async function measure(root: string, sqliteFile: string, outDir: string) {
   const absRoot = resolve(root);
-  const meta = JSON.parse(readFileSync(sqliteFile + ".viewers.json", "utf8")) as { viewers: Viewers; roots: number[] };
+  const meta = JSON.parse(readFileSync(sqliteFile + ".viewers.json", "utf8")) as { viewers: Viewers; roots: number[]; long?: number };
   const { db, dispose } = await openLocalD1(absRoot, sqliteFile, join(outDir, ".work"));
   const worker = (await import(pathToFileURL(join(absRoot, "worker.ts")).href) as { default: ExportedHandler<Env> }).default;
   const fetchHandler = worker.fetch;
@@ -214,16 +221,29 @@ export async function measure(root: string, sqliteFile: string, outDir: string) 
   const { makeEnv } = await import(pathToFileURL(join(absRoot, "tests/helpers/d1.ts")).href) as typeof import("../../tests/helpers/d1.ts");
   const report: Record<string, Record<string, Counter & { status: number; hash: string }>> = {};
   mkdirSync(join(outDir, "bodies"), { recursive: true });
+  // One binding for the whole run, as an isolate keeps one: per-isolate
+  // caches (api/core/config-cache.ts) then behave as in production. Each
+  // request swaps in its own counter.
+  let current: Counter = { rowsRead: 0, rowsWritten: 0, statements: 0 };
+  let currentLog: ((sql: string, rows: number) => void) | undefined;
+  const live: Counter = {
+    get rowsRead() { return current.rowsRead; }, set rowsRead(n) { current.rowsRead = n; },
+    get rowsWritten() { return current.rowsWritten; }, set rowsWritten(n) { current.rowsWritten = n; },
+    get statements() { return current.statements; }, set statements(n) { current.statements = n; },
+  };
+  const forumDb = countingDb(db, live, (sql, rows) => currentLog?.(sql, rows));
   for (const [viewer, cookie] of Object.entries(meta.viewers)) {
     report[viewer] = {};
     const cursors: Record<string, string> = {};
-    for (const probe of probesFor(meta.roots, ["member1", "user6", "user8"])) {
+    for (const probe of probesFor(meta.roots, ["member1", "user6", "user8"], meta.long ?? null)) {
       const path = probe.path.startsWith("next:") ? cursors[probe.path.slice(5)] : probe.path;
       if (!path) continue;
       const counter: Counter = { rowsRead: 0, rowsWritten: 0, statements: 0 };
       const verbose = process.env.COST_LOG && (process.env.COST_LOG === probe.name + ":" + viewer);
       // The crawler budget runs as in production (COST_CRAWLER_BUDGET=off to compare without).
-      const env = makeEnv({ CRAWLER_BUDGET: process.env.COST_CRAWLER_BUDGET ?? "on", FORUM_DB: countingDb(db, counter, verbose ? (sql, rows) => console.log(String(rows).padStart(7), sql.replace(/\s+/g, " ")) : undefined) });
+      current = counter;
+      currentLog = verbose ? (sql, rows) => console.log(String(rows).padStart(7), sql.replace(/\s+/g, " ")) : undefined;
+      const env = makeEnv({ CRAWLER_BUDGET: process.env.COST_CRAWLER_BUDGET ?? "on", FORUM_DB: forumDb });
       const pending: Promise<unknown>[] = [];
       const ctx = { waitUntil: (p: Promise<unknown>) => { pending.push(p); }, passThroughOnException() {} } as unknown as ExecutionContext;
       // People's requests come from a browser; crawl probes set their own user agent.

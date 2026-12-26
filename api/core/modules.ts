@@ -32,6 +32,7 @@
 // Defaults equal today's behaviour on wempos-forum.com; every NEW
 // (Discourse-parity) module ships with default "off".
 import { boundForumDb, type ForumDb } from "./forum-db.ts";
+import { cachedRawConfig, forgetConfigCache, MODULE_ROWS_SQL, type ModuleRow } from "./config-cache.ts";
 import { CAPTCHA_MODES } from "../../constants.ts";
 import { HttpError } from "./http.ts";
 import { captchaMode } from "./captcha.ts";
@@ -685,39 +686,47 @@ export function resolveModules(
   return resolved;
 }
 
-// The owner's rows from D1. A failed read (or a database still without
-// migration 0095) logs and falls back to the registry defaults: today's
+// The owner's rows, decoded. A failed read (rows === null; or a database
+// still without migration 0095) falls back to the registry defaults: today's
 // behaviour.
-export async function readModuleRows(env: ModuleEnv | null | undefined): Promise<Map<string, boolean>> {
-  const rows = new Map<string, boolean>();
-  const db = boundForumDb(env);
-  if (!db) return rows;
-  try {
-    const { results } = await db.prepare("SELECT id, enabled FROM instance_modules")
-      .all<{ id: string; enabled: number }>();
-    for (const row of results || []) {
-      if (BY_ID.has(row.id)) rows.set(row.id, Number(row.enabled) === 1);
-    }
-  } catch (error) {
-    console.error("Could not read instance modules; using the defaults:", error);
+export function decodeModuleRows(rows: readonly ModuleRow[] | null): Map<string, boolean> {
+  const decoded = new Map<string, boolean>();
+  for (const row of rows || []) {
+    if (BY_ID.has(String(row.id))) decoded.set(String(row.id), Number(row.enabled) === 1);
   }
-  return rows;
+  return decoded;
 }
 
-// Per-request cache: one D1 read per request, however many gates ask.
+// A fresh read of the owner's rows from D1 (no cache).
+export async function readModuleRows(env: ModuleEnv | null | undefined): Promise<Map<string, boolean>> {
+  const db = boundForumDb(env);
+  if (!db) return new Map();
+  try {
+    const { results } = await db.prepare(MODULE_ROWS_SQL).all<ModuleRow>();
+    return decodeModuleRows(results || []);
+  } catch (error) {
+    console.error("Could not read instance modules; using the defaults:", error);
+    return new Map();
+  }
+}
+
+// Per-request cache: one answer per request, however many gates ask, on top
+// of the isolate copy (api/core/config-cache.ts).
 const requestCache = new WeakMap<object, Promise<ModuleStates>>();
 
 export function moduleStates(env: ModuleEnv | null | undefined, request: Request | null = null): Promise<ModuleStates> {
   const key = request && typeof request === "object" ? request : null;
   const cached = key ? requestCache.get(key) : undefined;
   if (cached) return cached;
-  const pending = readModuleRows(env).then((rows) => resolveModules(env, rows));
+  const pending = cachedRawConfig(env, key).then((raw) => resolveModules(env, decodeModuleRows(raw.modules)));
   if (key) requestCache.set(key, pending);
   return pending;
 }
 
-// After a desk write: the same request reads the new state.
+// After a desk write: this request reads the new state, and so does every
+// later request in this isolate.
 export function forgetModuleStates(request: Request | null | undefined): void {
+  forgetConfigCache();
   if (request && typeof request === "object") requestCache.delete(request);
 }
 
