@@ -32,6 +32,8 @@
 //
 // Visibility: a held post is just a hidden post, so canViewPost and every
 // list predicate already keep it from everyone but staff.
+import { postStatements, reversePostStatements } from "./core/statements.ts";
+import { optionalStatementReason } from "./statements.ts";
 import { wroteRow } from "./core/write-result.ts";
 import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertNotBanned, requireStaff } from "./core/auth.ts";
@@ -154,6 +156,7 @@ async function decide(request: Request, env: Env, postId: number, decision: Post
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write", "post-approvals:" + session.user.id);
+  const told = await optionalStatementReason(request, env);
   const db = forumDb(env);
   const now = nowSeconds();
   const status = DECISIONS[decision];
@@ -171,7 +174,10 @@ async function decide(request: Request, env: Env, postId: number, decision: Post
         "AND EXISTS (SELECT 1 FROM post_approvals WHERE post_id = ? AND status = 'approved' AND decided_at = ?)",
       ).bind(postId, postId, now),
       db.prepare(APPROVED_NOTIFICATION_SQL).bind(now, POST_APPROVED_LABEL, postId, POST_APPROVED_LABEL),
+      reversePostStatements(db, postId, "restored", now),
     );
+  } else {
+    statements.push(...postStatements(db, "approval_reject", [postId], { ...told, decidedBy: session.user.id, now }, "chained"));
   }
   const [changed] = await db.batch(statements);
   if (!wroteRow(changed)) throw new HttpError(404, ERROR_CODES.not_found);

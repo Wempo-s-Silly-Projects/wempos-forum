@@ -37,6 +37,7 @@ import { handleThreadLockRoutes } from "./api/thread-locks.ts";
 import { handlePasskeyRoutes } from "./api/passkeys.ts";
 import { anubisCheck, anubisProxy } from "./api/core/anubis.ts";
 import { withCrawlerBudget } from "./api/core/crawler-budget.ts";
+import { LIVE_PATH, openLiveConnection, pokeAfterWrite } from "./api/live/live.ts";
 import { adminHostRouting, adminOrigin, handleAdminHandoff, markAdminHost } from "./api/admin-host.ts";
 import { EMOJI_SETS, emojiSetFor, handleEmojiStylesheet } from "./api/core/emoji-set.ts";
 import { BOOT_ISLAND_ANCHOR, buildBootIsland, islandScript, wantsBootIsland, type AnswerRequest } from "./api/boot-island.ts";
@@ -70,6 +71,7 @@ import { handleTraditionRoutes } from "./api/traditions.ts";
 import { handleExportRoutes } from "./api/export.ts";
 import { handleAutoModRoutes, runWemposClaudeNightlyAutoMod } from "./api/automod.ts";
 import { handleCaseRoutes } from "./api/cases.ts";
+import { handleStatementRoutes, pruneStatements } from "./api/statements.ts";
 import { handleDmReportRoutes } from "./api/dm-reports.ts";
 import { handleBrandingRoutes, readStoredBranding } from "./api/branding.ts";
 import { handleSaturdayFoolsRoutes, saturdayFoolsMeta } from "./api/saturday-fools.ts";
@@ -132,6 +134,7 @@ import { handleSiteTextRoutes } from "./api/site-texts.ts";
 import { handleUserFieldRoutes } from "./api/user-fields.ts";
 import { handleSidebarLinkRoutes } from "./api/sidebar-links.ts";
 import { handleCommunityEmojiRoutes } from "./api/community-emoji.ts";
+import { clearOldIllegalNotices, handleIllegalReportRoutes } from "./api/illegal-reports.ts";
 import { clearOldTakeItDownContacts, handleTakeItDownRoutes } from "./api/take-it-down.ts";
 import { handleImportRoutes } from "./api/import/routes.ts";
 import { runImportTick } from "./api/import/jobs.ts";
@@ -149,13 +152,14 @@ import { handlePostTranslationRoutes } from "./api/post-translations.ts";
 import { rememberExecutionContext } from "./api/search-index.ts";
 import { gateModulePath, offClientModuleIds, optInClientModuleIds } from "./api/core/modules.ts";
 import { publicSettings } from "./api/core/site-settings.ts";
+import { ukBlockResponse } from "./api/core/uk-block.ts";
 import {
   GUEST_ROUTES, loginGate, loginRequiredAgentResponse, privateWhenLoginRequired, requireLoginForApi, settingsForVisitor,
 } from "./api/core/login-required.ts";
 import { attributeEscape, withPageHead } from "./api/seo.ts";
 import { accountsOrigin, configuredOrigin } from "./api/core/site.ts";
 import { sourceUrl } from "./api/core/source-url.ts";
-import { isAutoMaintenanceActive, recordMaintenanceHealth } from "./api/core/maintenance.ts";
+import { isAutoMaintenanceActive, healthCheckedLately, recordMaintenanceHealth } from "./api/core/maintenance.ts";
 import { GUARD_EVERY_MINUTES, runTursoUsageGuard } from "./api/core/turso-usage.ts";
 import { MCP_SETUP_PATH, routeForPath, routeModuleId } from "./src/client/router.ts";
 import { textSizeAttribute } from "./src/client/site-settings.ts";
@@ -179,6 +183,7 @@ export {
 } from "./api/core/images.ts";
 export { rateLimit } from "./api/core/http.ts";
 export { AnubisRuntime } from "./api/core/anubis.ts";
+export { LiveHub } from "./api/live/hub.ts";
 export { createUserBan } from "./api/moderation.ts";
 export { fanOutStatements, notificationBatchStatements, unreadCount } from "./api/notifications.ts";
 function notFound(request: Request, env: Env, url: URL, path: string): never {
@@ -186,7 +191,7 @@ function notFound(request: Request, env: Env, url: URL, path: string): never {
   throw new HttpError(404, "not found");
 }
 
-const API_HANDLERS = [handleAuthRoutes, handlePostRoutes, handleProfileRoutes, handleModerationRoutes, handleNotificationsRoutes, handleSubscriptionsRoutes, handleThreadMuteRoutes, handlePollRoutes, handleBookmarkRoutes, handleAttachmentRoutes, handleGifRoutes, handleLeaderboardRoutes, handleRulesRoutes, handleLegalRoutes, handleAppealRoutes, handleWallRoutes, handleModLogRoutes, handleBlockRoutes, handleTotpRoutes, handleAccountSecurityRoutes, handleRecoveryEmailRoutes, handleKidAccountRoutes, handleMemberFactsRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleFilterAdminRoutes, handleRelayRoutes, handleChatLinkRoutes, handleWempoChatModRoutes, handleChatRoutes, handleDmGroupRoutes, handleConversationSearchRoutes, handleDmImageRoutes, handleTraditionRoutes, handleExportRoutes, handleAutoModRoutes, handleCaseRoutes, handleDmReportRoutes, handleBrandingRoutes, handleSaturdayFoolsRoutes, handleAnalyticsRoutes, handleVitalsRoutes, handleClientErrorRoutes, handleMaintenanceRoutes, handleInviteRoutes, handleBookmarkFolderRoutes, handleFollowRoutes, handleAdminToolRoutes, handleDmReactionRoutes, handleTagRoutes, handleThreadLockRoutes, handlePasskeyRoutes, handleLinkPreviewRoutes, handleModuleRoutes, handleSiteSettingsRoutes, handleFullSearchRoutes, handlePostTranslationRoutes, handleBannerRoutes, handleWelcomeRoutes, handleUnlistRoutes, handlePinOptionsRoutes, handleFeaturedLinkRoutes, handleSuggestedTopicsRoutes, handleInviteCodeRoutes, handleExperimentRoutes, handleAboutRoutes, handlePermalinkRoutes, handleComposerMessageRoutes, handleScreenedUrlRoutes, handlePostNoticeRoutes, handleDsaReportRoutes, handleCannedReplyRoutes, handleBoardTemplateRoutes, handlePostTimerRoutes, handlePostReactionRoutes, handleUserCardRoutes, handleSolvedRoutes, handleUserSummaryRoutes, handleRewindRoutes, handleListFilterRoutes, handleTopListsRoutes, handleSharedDraftRoutes, handleApiKeyRoutes, handleTutorialRoutes, handleSilenceRoutes, handleBulkRoutes, handleMoveRoutes, handleMoveBoardRoutes, handleWhisperRoutes, handleUserDirectoryRoutes, handleWikiPostRoutes, handleBookmarkReminderRoutes, handlePostVoteRoutes, handlePublishedPageRoutes, handleMemberApprovalRoutes, handlePostApprovalRoutes, handleServerDraftRoutes, handlePostAssignRoutes, handleSiteTextRoutes, handleWatchedWordRoutes, handleUserFieldRoutes, handlePolicyRoutes, handleBoardWatchRoutes, handleSidebarLinkRoutes, handleCommunityEmojiRoutes, handleTakeItDownRoutes, handleImportRoutes];
+const API_HANDLERS = [handleAuthRoutes, handlePostRoutes, handleProfileRoutes, handleModerationRoutes, handleNotificationsRoutes, handleSubscriptionsRoutes, handleThreadMuteRoutes, handlePollRoutes, handleBookmarkRoutes, handleAttachmentRoutes, handleGifRoutes, handleLeaderboardRoutes, handleRulesRoutes, handleLegalRoutes, handleAppealRoutes, handleWallRoutes, handleModLogRoutes, handleBlockRoutes, handleTotpRoutes, handleAccountSecurityRoutes, handleRecoveryEmailRoutes, handleKidAccountRoutes, handleMemberFactsRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleFilterAdminRoutes, handleRelayRoutes, handleChatLinkRoutes, handleWempoChatModRoutes, handleChatRoutes, handleDmGroupRoutes, handleConversationSearchRoutes, handleDmImageRoutes, handleTraditionRoutes, handleExportRoutes, handleAutoModRoutes, handleCaseRoutes, handleDmReportRoutes, handleBrandingRoutes, handleSaturdayFoolsRoutes, handleAnalyticsRoutes, handleVitalsRoutes, handleClientErrorRoutes, handleMaintenanceRoutes, handleInviteRoutes, handleBookmarkFolderRoutes, handleFollowRoutes, handleAdminToolRoutes, handleDmReactionRoutes, handleTagRoutes, handleThreadLockRoutes, handlePasskeyRoutes, handleLinkPreviewRoutes, handleModuleRoutes, handleSiteSettingsRoutes, handleFullSearchRoutes, handlePostTranslationRoutes, handleBannerRoutes, handleWelcomeRoutes, handleUnlistRoutes, handlePinOptionsRoutes, handleFeaturedLinkRoutes, handleSuggestedTopicsRoutes, handleInviteCodeRoutes, handleExperimentRoutes, handleAboutRoutes, handlePermalinkRoutes, handleComposerMessageRoutes, handleScreenedUrlRoutes, handlePostNoticeRoutes, handleDsaReportRoutes, handleCannedReplyRoutes, handleBoardTemplateRoutes, handlePostTimerRoutes, handlePostReactionRoutes, handleUserCardRoutes, handleSolvedRoutes, handleUserSummaryRoutes, handleRewindRoutes, handleListFilterRoutes, handleTopListsRoutes, handleSharedDraftRoutes, handleApiKeyRoutes, handleTutorialRoutes, handleSilenceRoutes, handleBulkRoutes, handleMoveRoutes, handleMoveBoardRoutes, handleWhisperRoutes, handleUserDirectoryRoutes, handleWikiPostRoutes, handleBookmarkReminderRoutes, handlePostVoteRoutes, handlePublishedPageRoutes, handleMemberApprovalRoutes, handlePostApprovalRoutes, handleServerDraftRoutes, handlePostAssignRoutes, handleSiteTextRoutes, handleWatchedWordRoutes, handleUserFieldRoutes, handlePolicyRoutes, handleBoardWatchRoutes, handleSidebarLinkRoutes, handleCommunityEmojiRoutes, handleTakeItDownRoutes, handleIllegalReportRoutes, handleStatementRoutes, handleImportRoutes];
 const answerApiRoute = dispatch(API_HANDLERS, notFound);
 
 interface ShellBranding { readonly name: string; readonly tagline: string; readonly footer: string }
@@ -206,6 +211,8 @@ function shellMetas(
     ["site-name", branding.name], ["site-tagline", branding.tagline], ["site-footer", branding.footer],
     ["source-url", sourceUrl(env)], ["saturday-fools", fools], ["site-modules-off", offModules.join(",")],
     ["site-modules-on", optInModules.join(",")],
+    // Tabs open a live connection only where the hub exists; else they poll.
+    ["live-connection", env.LIVE_HUB ? "1" : ""],
     // Public site settings the owner changed (api/core/site-settings.ts), as JSON.
     ["site-settings", Object.keys(settings ?? {}).length ? JSON.stringify(settings) : ""],
   ]
@@ -307,6 +314,7 @@ const MAINTENANCE_API_EXEMPT = new Set([
   "/api/client-errors",
   "/api/vitals",
   "/api/version",
+  "/api/version/schema",
   // Wempo Accounts' sign out everywhere and password reset: relay-token
   // gated, they end sessions and never start one, so maintenance mustn't
   // block them.
@@ -372,6 +380,8 @@ async function routeApi(request: Request, env: Env, ctx: ExecutionContext): Prom
   if (!response) throw new HttpError(404, "that API endpoint doesn't exist!");
   return response;
 }
+
+const DAILY_CRON = "17 3 * * *";
 
 async function applicationHealthCheck(env: Env) {
   if (!forumDb(env) || !env.ASSETS) return false;
@@ -514,6 +524,18 @@ export default {
       } catch (error) {
         console.error("take it down contact cleanup failed:", error instanceof Error ? error.name : "unknown");
       }
+      // Illegal-content reports (0250): name, email and free text go a year after the decision.
+      try {
+        await clearOldIllegalNotices(env);
+      } catch (error) {
+        console.error("illegal report cleanup failed:", error instanceof Error ? error.name : "unknown");
+      }
+      // Statements of reasons: 6 months after the restriction ends, 3 years at most.
+      try {
+        await pruneStatements(env);
+      } catch (error) {
+        console.error("statement cleanup failed:", error instanceof Error ? error.name : "unknown");
+      }
       // 2FA secrets at rest: seal any legacy plain seed nobody used since.
       try {
         const totp = await sealLegacyTotpSecrets(env);
@@ -522,16 +544,22 @@ export default {
         console.error("2FA secret sealing sweep failed:", error instanceof Error ? error.name : "unknown");
       }
     }
+    // Both crons fire at 03:17. Only one may count, or one bad moment is two
+    // of the three strikes that put the maintenance page up.
     try {
-      const healthy = await applicationHealthCheck(env);
-      await recordMaintenanceHealth(env, healthy);
+      if (_controller?.cron !== DAILY_CRON || !(await healthCheckedLately(env))) {
+        const healthy = await applicationHealthCheck(env);
+        await recordMaintenanceHealth(env, healthy);
+      }
     } catch (error) {
       console.error("automatic maintenance monitor could not update state:", error instanceof Error ? error.name : "unknown");
     }
     // Turso usage guard: a Platform API read every 15 minutes, no DB reads.
-    if (_controller?.cron === "* * * * *" && new Date().getUTCMinutes() % GUARD_EVERY_MINUTES === 0) {
+    // Goes by when the tick was due: one that starts late must not skip it.
+    if (_controller?.cron === "* * * * *" && new Date(_controller.scheduledTime).getUTCMinutes() % GUARD_EVERY_MINUTES === 0) {
       try {
-        await runTursoUsageGuard(env);
+        // withRequestDb() blanked the URL in env; the guard needs it to know Turso is on.
+        await runTursoUsageGuard({ ...env, TURSO_DATABASE_URL: sharedEnv.TURSO_DATABASE_URL });
       } catch (error) {
         console.error("turso usage guard failed:", error instanceof Error ? error.name : "unknown");
       }
@@ -583,7 +611,10 @@ export default {
     // The daily crawler budget (api/core/crawler-budget.ts): members and
     // guests go straight through; crawlers are counted, and refused once
     // their share is spent. It never skips Anubis or any check below.
-    return withCrawlerBudget(request, requestEnv, ctx, (env) => answerRequest(request, env, ctx));
+    const response = await withCrawlerBudget(request, requestEnv, ctx, (env) => answerRequest(request, env, ctx));
+    // Open tabs hear about it over the live connection (api/live/).
+    pokeAfterWrite(request, response, requestEnv, ctx);
+    return response;
   },
 
 };
@@ -598,6 +629,11 @@ async function answerRequest(request: Request, env: Env, ctx: ExecutionContext):
   if (scene) return maintenanceResponse(request, env, scene);
   const otherHost = adminHostRouting(request, env, url);
   if (otherHost) return otherHost;
+  // The UK block (api/core/uk-block.ts, owner switch, off by default). It has
+  // to stay above everything that can answer with forum content, caches
+  // included: tests/uk-block.test.ts pins what may come before it.
+  const ukBlocked = await ukBlockResponse(request, env, url, wantsMarkdown(request));
+  if (ukBlocked) return ukBlocked;
   if (url.pathname.startsWith("/api/")) {
     try {
       const maintenance = await maintenanceApiResponse(request, env, url.pathname);
@@ -605,6 +641,7 @@ async function answerRequest(request: Request, env: Env, ctx: ExecutionContext):
       const refused = await anubisCheck(request, env);
       if (refused) return negotiateApiError(request, refused);
       await requireLoginForApi(request, env, url.pathname);
+      if (url.pathname === LIVE_PATH) return await openLiveConnection(request, env);
       // Australian visitors get no feedback counts (api/core/feedback-counts.ts).
       return await negotiateApiError(request, await withoutFeedbackCounts(request, await privateWhenLoginRequired(await routeApi(request, env, ctx), request, env)));
     } catch (error) {

@@ -25,16 +25,21 @@
 //   POST   /api/admin/silence             { username, hours, reason } -> 201
 //   DELETE /api/admin/silence/<userId>    lifts it
 // Never against an admin, the owner or yourself. Every silence and lift is
-// written to mod_staff_events (the mod log). Enforcement is assertNotSilenced,
+// written to mod_staff_events (the mod log); the member reads the reason in
+// their statement of reasons (api/statements.ts). Enforcement is assertNotSilenced,
 // called from assertCanPublish: ONE indexed row lookup, and the module flag is
 // only consulted when a row is found. The 403 names the end date, not the
-// reason (case contents stay between staff and the member).
+// reason (that's in the member's statement).
+import { memberStatement, reverseStatements } from "./core/statements.ts";
+import { readStatementReason } from "./statements.ts";
 import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireStaff } from "./core/auth.ts";
 export { assertNotSilenced } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { wroteRow } from "./core/write-result.ts";
+import { applyWordFilter } from "./filter.ts";
+import { filterWords } from "./filterstore.ts";
 
 export const SILENCE_MODULE = "user-silence"; // keep in step with SILENCE_MODULE_ID in core/auth.ts
 export const SILENCE_PATH = "/api/admin/silence";
@@ -82,6 +87,7 @@ async function createSilence(request: Request, env: Env): Promise<Response> {
   const reason = parseSilenceReason(input.reason);
   if (hours === null) throw new HttpError(400, `pick a length between 1 and ${MAX_SILENCE_HOURS} hours.`);
   if (reason === null) throw new HttpError(400, `give a reason, up to ${MAX_SILENCE_REASON} characters.`);
+  const { rule = null, law = null } = readStatementReason(input, env);
   const name = typeof input.username === "string" ? input.username.trim() : "";
   const target = name ? await forumDb(env).prepare("SELECT id, role FROM users WHERE username = ? COLLATE NOCASE LIMIT 1").bind(name).first<{ id: number; role: string }>() : null;
   if (!target) throw new HttpError(404, "couldn't find that member.");
@@ -95,6 +101,9 @@ async function createSilence(request: Request, env: Env): Promise<Response> {
       "INSERT INTO user_silences (user_id, reason, created_by, created_at, expires_at) " +
       "SELECT ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM user_silences WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?)",
     ).bind(target.id, reason, me, now, expires, target.id, now),
+    memberStatement(db, "silence", { userId: Number(target.id), kind: "account", id: Number(target.id) }, {
+      rule, law, explanation: applyWordFilter(reason, filterWords(env)), decidedBy: me, endsAt: expires, now,
+    }, { chained: true }),
   ]);
   if (!wroteRow(inserted)) throw new HttpError(409, "that member is already silenced. lift it first to change it.");
   await db.prepare(
@@ -109,10 +118,14 @@ async function liftSilence(request: Request, env: Env, userId: number): Promise<
   await assertNotBanned(env, me);
   await rateLimit(request, env, "write", "silence:" + me);
   const now = nowSeconds();
-  const done = await forumDb(env).prepare(
-    "UPDATE user_silences SET revoked_at = ?, revoked_by = ? WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?",
-  ).bind(now, me, userId, now).run();
-  if (!Number(done.meta?.changes)) throw new HttpError(404, "that member isn't silenced.");
+  const db = forumDb(env);
+  const [done] = await db.batch([
+    db.prepare(
+      "UPDATE user_silences SET revoked_at = ?, revoked_by = ? WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?",
+    ).bind(now, me, userId, now),
+    reverseStatements(db, ["silence"], "account", userId, "lifted", now),
+  ]);
+  if (!wroteRow(done)) throw new HttpError(404, "that member isn't silenced.");
   await forumDb(env).prepare(
     "INSERT INTO mod_staff_events (actor_id, action, reason, before_json, after_json, created_at) VALUES (?, 'unsilence', NULL, ?, NULL, ?)",
   ).bind(me, JSON.stringify({ userId }), now).run();

@@ -48,6 +48,7 @@ interface SignInContext {
 interface SetupContext {
   setupRequired?: boolean;
   setupConfigured?: boolean;
+  selfHosted?: boolean;
 }
 
 // The home route's guest rung: a short door panel that sends people to the
@@ -368,7 +369,8 @@ async function submitSignUp(form: HTMLFormElement, text: FieldText): Promise<voi
   finishSignIn(result);
 }
 
-function setupForm(): HTMLElement {
+// A copy on its own server gets its key from forumctl, not from Cloudflare.
+function setupForm(selfHosted = false): HTMLElement {
   const panel = createPanel(t("auth.setupTitle"), t("auth.setupIntro"));
   panel.append(createForm(document, "setup", [
     createInput(document, {
@@ -389,7 +391,7 @@ function setupForm(): HTMLElement {
     createInput(document, {
       id: "setup-key", name: "setupKey", label: t("auth.setupSecret"), type: "password",
       autoComplete: "off", required: true, minLength: 32, maxLength: 4096,
-      description: t("auth.setupSecretHelp"),
+      description: t(selfHosted ? "auth.setupSecretHelpServer" : "auth.setupSecretHelp"),
     }),
   ], t("auth.createOwner")));
   // Batch F: client-only strength meter on the new password; it never
@@ -399,18 +401,23 @@ function setupForm(): HTMLElement {
   return panel;
 }
 
-function renderSetupLocked(): void {
+function renderSetupLocked(selfHosted = false): void {
   const panel = createPanel(
     t("auth.lockedTitle"),
-    t("auth.lockedBody"),
+    t(selfHosted ? "auth.lockedBodyServer" : "auth.lockedBody"),
   );
   mainContent().append(panel);
 }
 
-function renderHomeAccess(session: { user?: unknown }, setupRequired: boolean, setupConfigured: boolean): void {
-  if (setupRequired) {
-    if (setupConfigured) mainContent().append(setupForm());
-    else renderSetupLocked();
+// The first-run form, or what is missing before it can open.
+function renderFirstRun({ setupConfigured, selfHosted }: SetupContext): void {
+  if (setupConfigured) mainContent().append(setupForm(selfHosted));
+  else renderSetupLocked(selfHosted);
+}
+
+function renderHomeAccess(session: { user?: unknown }, setup: SetupContext): void {
+  if (setup.setupRequired) {
+    renderFirstRun(setup);
     return;
   }
   if (!session.user) doorPanel();
@@ -418,8 +425,7 @@ function renderHomeAccess(session: { user?: unknown }, setupRequired: boolean, s
 
 function renderSetupRoute(context: SetupContext): void {
   if (context.setupRequired) {
-    if (context.setupConfigured) mainContent().append(setupForm());
-    else renderSetupLocked();
+    renderFirstRun(context);
     return;
   }
   addText(document, mainContent(), "p", t("auth.setupDone"), "empty-state");

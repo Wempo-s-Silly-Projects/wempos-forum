@@ -27,6 +27,7 @@ import { reportDialog, reportForm, setMessage } from "../dom.ts";
 import { t } from "../i18n.ts";
 import { illegalPayload, prepareIllegalReport, syncIllegalFields } from "../dsa-reports.ts";
 import { takeItDownHref } from "../safety-notices.ts";
+import { illegalReportHref } from "../site-settings.ts";
 
 type FieldText = (name: string) => string;
 type FieldValues = { get(name: string): unknown };
@@ -60,6 +61,12 @@ function openReportDialog(target: HTMLButtonElement | ReportTarget): void {
   if (takeItDown) {
     takeItDown.setAttribute("href", takeItDownHref(targetType === "post" ? targetId : null));
     takeItDown.onclick = () => present(reportDialog, "reportDialog").close();
+  }
+  // Illegal content: the form anyone can use, with this post named.
+  const illegalPage = document.querySelector<HTMLAnchorElement>("#report-illegal-page");
+  if (illegalPage) {
+    illegalPage.setAttribute("href", illegalReportHref(targetType === "post" ? targetId : null));
+    illegalPage.onclick = () => present(reportDialog, "reportDialog").close();
   }
   present(reportDialog, "reportDialog").showModal();
   present(form.querySelector("textarea"), "textarea").focus();

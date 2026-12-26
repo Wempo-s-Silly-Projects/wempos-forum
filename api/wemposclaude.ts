@@ -53,6 +53,7 @@ import { ensureFilterWords, filterWords } from "./filterstore.ts";
 import { scanMentions } from "./mentions.ts";
 import { notificationBatchStatements } from "./notifications.ts";
 import { bumpThreadForReply } from "./posts-write.ts";
+import { pokeLiveHub } from "./live/live.ts";
 import { executionContextFor, syncSearchPosts } from "./search-index.ts";
 import { assertSlowModeAllows, withSlowModeGuard } from "./admin-tools.ts";
 import { assertThreadUnlocked } from "./thread-locks.ts";
@@ -226,6 +227,8 @@ async function postReply(env: Env, request: Request, bot: Bot, row: Row, text: s
     console.error("wemposclaude: notification failed", replyId, errorMessage(error));
   }
   void syncSearchPosts(env, request, [replyId]);
+  // The member's own request ended long ago, so this reply tells the hub itself.
+  await pokeLiveHub(env);
   return "replied";
 }
 
@@ -238,6 +241,7 @@ async function answer(env: Env, request: Request, bot: Bot, kind: unknown, row: 
   if (!text) return "empty";
   if (kind === "chat") {
     await insertLobbyMessage(env, bot, text);
+    await pokeLiveHub(env);
     return "replied";
   }
   return postReply(env, request, bot, row, text);
