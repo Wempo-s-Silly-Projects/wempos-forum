@@ -21,6 +21,7 @@
 // The scheduled jobs (wrangler.toml [triggers]): one tick every minute, one
 // daily run at 03:17 UTC. Each job fails on its own, so one broken job never
 // stops the rest. Jobs come back here as their features land.
+import { reviewMissed } from "./ai/post-review.js";
 import { sendDueReminders } from "./bookmark-reminders.js";
 import { healthCheckedLately, recordMaintenanceHealth } from "./core/auto-maintenance.js";
 import { pruneDailyCounts } from "./core/daily-counts.js";
@@ -67,6 +68,9 @@ const daily = ({ cron }) => cron !== EVERY_MINUTE;
 const everyMinute = ({ cron }) => cron !== DAILY;
 const everyQuarterHour = ({ cron, now }) => cron === EVERY_MINUTE && now.getUTCMinutes() % USAGE_GUARD_MINUTES === 0;
 
+// The minutes after the daily run, until four.
+const nightly = ({ cron, now }) => cron === EVERY_MINUTE && now.getUTCHours() === 3 && now.getUTCMinutes() >= 17;
+
 const always = () => true;
 
 // Both crons fire at 03:17, and that minute must count as one check, not two.
@@ -89,6 +93,7 @@ const JOBS = Object.freeze([
   { name: "bookmark reminders", when: everyMinute, run: (env) => sendDueReminders(env) },
   { name: "community import", when: everyMinute, run: (env) => runImportTick(env) },
   { name: "turso usage guard", when: everyQuarterHour, run: (env) => runTursoUsageGuard(env) },
+  { name: "automod catch-up", when: nightly, run: (env) => reviewMissed(env) },
 ]);
 
 /** Runs what's due. `answerApi(request, env)` is the Worker's own API router. */

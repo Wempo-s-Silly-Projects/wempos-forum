@@ -61,11 +61,11 @@ goal, files changed and test results.
   Chromium or WebKit. Never Chrome, Edge, Safari, Opera, Vivaldi or Brave.
 - **Never touch `public/js/vendor/**`** (third-party files, own banner).
 - **Browser libraries** load from jsDelivr, pinned with SRI: add or bump one
-  only as a row in `public/js/vendor-cdn.js`, then `pnpm vendor:importmap`.
+  only in the import map in `public/index.html` (stylesheets: `core/vendor.js`).
   Never a bare CDN URL, a range or `latest` (`docs/vendor-libraries.md`).
 - **Everything is AGPLv3-or-later**, third-party code must be compatible. Every
-  `.ts`, `.js` and `.mjs` file starts with the 19-line notice from
-  `src/client/api.ts` and a blank line; `.css` has the same in `/* */`. Files
+  `.js` and `.mjs` file starts with the 19-line notice from
+  `public/js/core/api.js` and a blank line; `.css` has the same in `/* */`. Files
   that can't hold comments go in `REUSE.toml`; `reuse lint` must exit 0.
 - **Parity claims carry a source URL and a date.**
 - **Commits and PRs always carry an attribution trailer** (owner, 2026-11-24).

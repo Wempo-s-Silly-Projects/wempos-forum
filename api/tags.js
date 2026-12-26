@@ -87,6 +87,9 @@ async function deleteTag(request, env, id) {
   return json({ ok: true });
 }
 
+/** The tag an address names, or null. */
+export const tagNamed = (env, slug) => db(env).prepare(`${TAG_SQL}WHERE t.slug = ? LIMIT 1`).bind(slug).first();
+
 const listTags = async (request, env) =>
   json({ tags: (await rows(db(env).prepare(`${TAG_SQL}${BY_LABEL} LIMIT ${MOST_TAGS}`))).map(publicTag) });
 

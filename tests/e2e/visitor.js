@@ -32,9 +32,11 @@ export async function openBrowser() {
 }
 export const closeBrowser = () => browser?.close();
 
-// A member in their own browser context, so cookies never mix.
-export async function visitor() {
-  const context = await browser.newContext();
+// A member in their own browser context, so cookies never mix. Only our own
+// throwaway forum is reachable: /admin, for one, sends you to the real site.
+export async function visitor(options) {
+  const context = await browser.newContext(options);
+  await context.route((url) => url.origin !== BASE_URL, (route) => route.abort());
   const page = await context.newPage();
   await page.goto(BASE_URL + "/api/version");
   const send = async (method, path, body, upload) => page.evaluate(async (call) => {

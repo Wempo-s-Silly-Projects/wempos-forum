@@ -26,7 +26,9 @@ import { withBootAnswers } from "../boot-island.js";
 import { readStoredBranding } from "../branding.js";
 import { hasSaturdayFools } from "../saturday-fools.js";
 import { MCP_SETUP_PATH, pageAt, pageModule } from "../../public/js/shared/routes.js";
+import { withPageHead } from "../seo.js";
 import { emojiStylesheet } from "./emoji-set.js";
+import { escapeAttribute } from "./escape.js";
 import { GUEST_ROUTES, loginGate, settingsForVisitor } from "./login-required.js";
 import { offClientModuleIds, optInClientModuleIds } from "./modules.js";
 import { publicSettings } from "./settings.js";
@@ -40,9 +42,6 @@ const NOINDEX = "noindex, nofollow";
 const EMOJI_LINK = '<link rel="stylesheet" href="/emoji.css">';
 // default_text_size (Discourse's names) -> what styles.css calls them.
 const TEXT_SIZES = new Map([["larger", "large"], ["largest", "larger"]]);
-
-const ENTITIES = Object.freeze({ "&": "&amp;", '"': "&quot;", "<": "&lt;", ">": "&gt;" });
-export const escapeAttribute = (value) => String(value).replace(/[&"<>]/g, (character) => ENTITIES[character]);
 
 const isHtml = (response) => (response.headers.get("Content-Type") ?? "").toLowerCase().includes("text/html");
 
@@ -107,8 +106,11 @@ export async function stampPage(file, env, request, url, answer) {
     await file.body?.cancel();
     return new Response(null, { status: 302, headers: { Location: "/signin", "Cache-Control": "no-store", "X-Robots-Tag": NOINDEX } });
   }
+  const stored = readStoredBranding(env);
+  // A guest behind the sign-in wall never gets another page's head.
+  const headUrl = guest ? new URL("/signin", url) : url;
   const [html, branding, off, on, settings, fools] = await Promise.all([
-    file.text(), readStoredBranding(env), offClientModuleIds(env, request), optInClientModuleIds(env, request),
+    withPageHead(file.text(), stored, { request, env, url: headUrl }), stored, offClientModuleIds(env, request), optInClientModuleIds(env, request),
     publicSettings(env, request).then((all) => settingsForVisitor(request, env, all)),
     hasSaturdayFools(env),
   ]);

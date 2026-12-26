@@ -20,7 +20,7 @@
 
 // Erasing an account, as one list of statements for a single atomic batch.
 // Most rows would cascade off the user row; the ones here either can't
-// (attachments has no ON DELETE, banned_ips has no foreign key), must run in
+// (attachments and post_edits have no ON DELETE, banned_ips has no foreign key), must run in
 // this order, or are personal enough that the erase shouldn't lean on foreign
 // keys being on. The user row goes last, so callers check the last result.
 import { archivePostsStatement } from "./archive.js";
@@ -37,6 +37,8 @@ const TAG_HEIR = "SELECT id FROM users WHERE id != ? AND role IN ('admin', 'mode
 // One bind each: the member's id. banned_ips goes before the bans it points at.
 const ERASE_SQL = Object.freeze([
   "DELETE FROM attachments WHERE created_by = ?",
+  // Old versions of other people's wiki posts stay, under the post's author.
+  "UPDATE post_edits SET editor_id = (SELECT p.author_id FROM posts p WHERE p.id = post_edits.post_id) WHERE editor_id = ?",
   "DELETE FROM notifications WHERE user_id = ?",
   "DELETE FROM reactions WHERE user_id = ?",
   "DELETE FROM reports WHERE reporter_id = ?",

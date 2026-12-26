@@ -199,6 +199,19 @@ test("password change: needs the old one, signs other devices out, and staff nee
   await rejects(mia("PATCH", "/api/me/password", { currentPassword: PASSWORD, newPassword: next }), 403);
 });
 
+test("account delete: works after editing somebody else's wiki post, whose old versions stay", async () => {
+  const { env, run, one, post } = await forum();
+  post(1, 1, null);
+  post(3, 2, null);
+  run("INSERT INTO post_edits (post_id, editor_id, body, edited_at) VALUES (1, 1, 'mine', ?), (3, 1, 'before Ann', ?), (3, 2, 'before Ben', ?)", NOW, NOW, NOW);
+  assert.deepEqual(await (await caller(env, 1))("POST", "/api/me/delete"), { deleted: true });
+  assert.equal(await one("SELECT id FROM users WHERE id = 1"), null);
+  assert.deepEqual((await env.FORUM_DB.prepare("SELECT post_id, editor_id, body FROM post_edits ORDER BY id").all()).results.map((row) => ({ ...row })), [
+    { post_id: 3, editor_id: 2, body: "before Ann" },
+    { post_id: 3, editor_id: 2, body: "before Ben" },
+  ]);
+});
+
 test("account delete: archives the posts and replies it takes, clears personal rows, works while banned", async () => {
   const { env, run, one, post } = await forum();
   post(1, 1, null);

@@ -30,9 +30,9 @@ captcha:
   - changed-files:
       - any-glob-to-any-file:
           - anubis/**/*
-          - api/core/anubis.ts
-          - api/core/captcha.ts
-          - scripts/build-anubis.ts
+          - api/core/anubis.js
+          - api/core/captcha.js
+          - scripts/build-anubis.js
 
 migrations:
   - changed-files:
@@ -45,7 +45,7 @@ i18n:
       - any-glob-to-any-file:
           - public/locales/**/*
           - public/js/i18n.js
-          - scripts/i18n-key.ts
+          - scripts/i18n-key.js
           - translator.yml
 
 dependencies:

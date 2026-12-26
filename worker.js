@@ -25,10 +25,9 @@
 // /mnt/project-files/multiverse-ledger.md); beta's worker.ts is the
 // behaviour reference.
 
-/* global Response, URL, console */
 import { anubisCheck, anubisProxy } from "./api/core/anubis.js";
 import { HttpError, dispatch, errorReply, json, negotiateApiError, secureResponse, unconditional } from "./api/core/http.js";
-import { isSignedIn } from "./api/core/agent-auth.js";
+import { agentFromRequest, isSignedIn } from "./api/core/agent-auth.js";
 import { recordStaffAction } from "./api/core/staff-log.js";
 import { serveEmojiStylesheet } from "./api/core/emoji-set.js";
 import { withCrawlerBudget } from "./api/core/crawler-budget.js";
@@ -36,9 +35,13 @@ import { withoutFeedbackCounts } from "./api/core/feedback-counts.js";
 import { honestStatus, stampPage } from "./api/core/page-shell.js";
 import { boundDb, withRequestDb } from "./api/core/db.js";
 import { maybeFlushCounts } from "./api/core/write-behind.js";
-import { privateWhenLoginRequired, requireLoginForApi } from "./api/core/login-required.js";
+import { loginRequiredAgentResponse, privateWhenLoginRequired, requireLoginForApi } from "./api/core/login-required.js";
 import { gateModulePath } from "./api/core/modules.js";
 import { configuredOrigin } from "./api/core/site.js";
+import { handleA2a } from "./api/a2a.js";
+import { answerDocument, challengeMarkdownRedirect, withChallengeLinks, withDiscoveryHeaders } from "./api/discovery.js";
+import { wantsMarkdown } from "./api/markdown-pages.js";
+import { handleMcp } from "./api/mcp/server.js";
 import { handleVersionRoutes } from "./api/version.js";
 import { handleAuthRoutes } from "./api/session.js";
 import { handleAccountsRoutes } from "./api/accounts.js";
@@ -118,6 +121,8 @@ import { handleDmReportRoutes } from "./api/dm-reports.js";
 import { handleDmSearchRoutes } from "./api/dm-search.js";
 import { handleDmThreadRoutes } from "./api/dm-threads.js";
 import { handleDsaReportRoutes } from "./api/dsa-reports.js";
+import { handleAutoModRoutes } from "./api/automod.js";
+import { handlePostTranslationRoutes } from "./api/post-translations.js";
 import { handleCaseRoutes } from "./api/cases.js";
 import { handleAppealRoutes } from "./api/appeals.js";
 import { handleBanRoutes } from "./api/bans.js";
@@ -183,7 +188,7 @@ const API_HANDLERS = [
   handleMoveBoardRoutes, handleMoveReplyRoutes, handleTagRoutes, handleSuggestedPostRoutes, handlePostListRoutes,
   handlePublishedPageRoutes, handlePermalinkRoutes, handleBookmarkFolderRoutes, handleBookmarkReminderRoutes,
   handleChatRoutes, handleDmThreadRoutes, handleDmGroupRoutes, handleDmImageRoutes, handleDmReportRoutes, handleDmSearchRoutes,
-  handleReportRoutes, handleDsaReportRoutes, handleCaseRoutes, handleAppealRoutes, handleBanRoutes,
+  handleReportRoutes, handleDsaReportRoutes, handleCaseRoutes, handleAppealRoutes, handleBanRoutes, handleAutoModRoutes, handlePostTranslationRoutes,
   handleStaffPostRoutes, handleMemberAdminRoutes, handleMemberFactsRoutes, handleOwnershipRoutes, handleModLogRoutes, handleSilenceRoutes, handleBlockRoutes,
   handleLeaderboardRoutes, handleTraditionRoutes, handleTutorialRoutes, handleRewindRoutes, handleSidebarLinkRoutes, handleExperimentRoutes,
   handleAnalyticsRoutes, handleClientErrorRoutes, handleVitalsRoutes, handleSaturdayFoolsRoutes,
@@ -217,7 +222,7 @@ async function serveStatic(request, env, ctx) {
     const moved = page.status === 404 ? await permalinkRedirect(request, env, url) : null;
     if (moved) await page.body?.cancel();
     else countPageView(request, env, url, page, ctx);
-    return moved ? secureResponse(moved) : markAdminHost(secureResponse(page), env, url);
+    return moved ? secureResponse(moved) : markAdminHost(withDiscoveryHeaders(secureResponse(page), url.pathname), env, url);
   } catch (error) {
     console.error("static asset request failed:", error instanceof Error ? error.name : "unknown");
     return json({ error: "the requested page could not be loaded:(" }, 500);
@@ -234,6 +239,22 @@ async function answerApiRequest(request, env, ctx, path) {
     return await negotiateApiError(request, await withoutFeedbackCounts(request, answer));
   } catch (error) {
     return negotiateApiError(request, errorReply(error));
+  }
+}
+
+// What AI agents, feed readers and crawlers ask for, or null. None of it is
+// behind the browser check: a program can't pass one.
+async function answerAgents(request, env, ctx, url) {
+  const { pathname } = url;
+  const wall = await loginRequiredAgentResponse(request, env, pathname, wantsMarkdown(request), agentFromRequest);
+  if (wall) return wall;
+  try {
+    if (pathname === "/mcp") return await handleMcp(request, env, ctx);
+    if (pathname === "/a2a") return await withoutFeedbackCounts(request, await handleA2a(request, env));
+    const document = await answerDocument(request, env, pathname);
+    return document ? await privateWhenLoginRequired(document, request, env) : challengeMarkdownRedirect(request, url);
+  } catch (error) {
+    return errorReply(error, `${pathname} failed:`);
   }
 }
 
@@ -260,8 +281,10 @@ async function answerRequest(request, env, ctx) {
   const closed = await maintenanceRefusal(request, env, url.pathname);
   if (closed) return closed;
   if (url.pathname === "/emoji.css") return serveEmojiStylesheet(request, env);
+  const document = await answerAgents(request, env, ctx, url);
+  if (document) return document;
   const anubisPage = await anubisProxy(request, env);
-  if (anubisPage) return anubisPage;
+  if (anubisPage) return withChallengeLinks(anubisPage, url.pathname);
   const gated = await anubisCheck(request, env);
   if (gated) return gated;
   return (await adminHandoff(request, env, url)) ?? serveStatic(request, env, ctx);
