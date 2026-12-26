@@ -78,7 +78,10 @@ test("the sealed page's one inline script matches POLYTORIA_SANDBOX_SCRIPT_HASH"
 
 test("the sealed page only listens to its parent and loads nothing", () => {
   const html = read(SANDBOX_HTML);
-  assert.match(html, /event\.source !== parentWin/);
+  // Jobs only arrive on the private port handed to the parent with "ready";
+  // the page has no window-wide message listener at all.
+  assert.match(html, /parentWin\.postMessage\(\{ type: "ready" \}, "\*", \[pipe\.port2\]\)/);
+  assert.doesNotMatch(html, /addEventListener\("message"|window\.onmessage/);
   assert.doesNotMatch(html, /\bsrc=|<link|fetch\(|XMLHttpRequest|importScripts|innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
 });
 
@@ -225,18 +228,19 @@ test("readFrameMessage: only the frame's own window is heard, and every field is
 });
 
 // A fake page: a window that keeps its message listeners, and a body.
+type FakeMessage = { source: unknown; data: unknown; ports: unknown[] };
 function fakePage() {
-  const listeners: ((event: { source: unknown; data: unknown }) => void)[] = [];
+  const listeners: ((event: FakeMessage) => void)[] = [];
   const view = {
-    addEventListener: (_type: string, fn: (event: { source: unknown; data: unknown }) => void) => listeners.push(fn),
-    removeEventListener: (_type: string, fn: (event: { source: unknown; data: unknown }) => void) => {
+    addEventListener: (_type: string, fn: (event: FakeMessage) => void) => listeners.push(fn),
+    removeEventListener: (_type: string, fn: (event: FakeMessage) => void) => {
       const index = listeners.indexOf(fn);
       if (index >= 0) listeners.splice(index, 1);
     },
   };
   const body = new FakeNode("body");
   const document = makeFakeDocument({ defaultView: view, body });
-  const send = (source: unknown, data: unknown) => { for (const fn of [...listeners]) fn({ source, data }); };
+  const send = (source: unknown, data: unknown, ports: unknown[] = []) => { for (const fn of [...listeners]) fn({ source, data, ports }); };
   return { document, body, send, listeners };
 }
 
@@ -252,11 +256,12 @@ test("runPolytoriaPreview: a sandboxed, allow-scripts-only frame; the job goes o
   assert.equal(frame.getAttribute("sandbox"), "allow-scripts");
   assert.equal(frame.src, "/polytoria-sandbox");
   const posted: unknown[] = [];
-  const contentWindow = { postMessage: (message: unknown) => posted.push(message) };
+  const port = { postMessage: (message: unknown) => posted.push(message) };
+  const contentWindow = {};
   frame.contentWindow = contentWindow;
-  send({ postMessage() {} }, { type: "ready" });
+  send({}, { type: "ready" }, [port]);
   assert.equal(posted.length, 0, "a ready from another window is ignored");
-  send(contentWindow, { type: "ready" });
+  send(contentWindow, { type: "ready" }, [port]);
   assert.equal(posted.length, 1);
   const job = posted[0] as { type: string; code: string; job: { source: string; prelude: string } };
   assert.equal(job.type, "run");
@@ -285,9 +290,9 @@ test("runPolytoriaPreview: stop and the hard timeout both throw the frame away",
   runPolytoriaPreview(toDom(slow.document), "while true do end", { line() {}, finish: (result) => late.push(result) }, { load: engine, hardKillMs: 5 });
   await tick();
   const frame = need(findByClass(slow.body, "polytoria-sandbox-frame"));
-  const contentWindow = { postMessage() {} };
+  const contentWindow = {};
   frame.contentWindow = contentWindow;
-  slow.send(contentWindow, { type: "ready" });
+  slow.send(contentWindow, { type: "ready" }, [{ postMessage() {} }]);
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.deepEqual(late, [{ kind: "timed-out" }]);
   assert.equal(findByClass(slow.body, "polytoria-sandbox-frame"), null);

@@ -140,10 +140,13 @@ export function runPolytoriaPreview(
   function onMessage(event: MessageEvent): void {
     const message = readFrameMessage(event, frame?.contentWindow);
     if (!message || over) return;
-    if (message.type === "ready" && job && frame?.contentWindow) {
-      frame.contentWindow.postMessage({
+    const port = event.ports[0];
+    if (message.type === "ready" && job && port) {
+      // The frame's origin is opaque, so no targetOrigin could name it: the
+      // job goes over the private port that came with its "ready".
+      port.postMessage({
         type: "run", code: job.workerCode, job: { ...RUN_JOB, prelude: job.prelude, source },
-      }, "*");
+      });
       killTimer = setTimeout(() => end({ kind: "timed-out" }), options.hardKillMs ?? POLYTORIA_HARD_KILL_MS);
     } else if (message.type === "line") {
       handlers.line(message.line);

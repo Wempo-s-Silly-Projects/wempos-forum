@@ -222,7 +222,7 @@ export const VENDOR_IMPORT_MAP_HASH = "sha256-e7i/bVDi1nOH2UFfve145GY/MyP7ZW3PnE
 // tests/polytoria-preview.test.ts). `.poly` world files may be attached to
 // posts up to 2 MB; they are stored and served under POLY_WORLD_MIME.
 export const POLYTORIA_SANDBOX_PATH = "/polytoria-sandbox";
-export const POLYTORIA_SANDBOX_SCRIPT_HASH = "sha256-TSJhphnscsMkeTFmkCjztNEIfX7mowhmefJPXc/OINs=";
+export const POLYTORIA_SANDBOX_SCRIPT_HASH = "sha256-slW57xKIw8XQcoOnC9UoriAcfYU9wLM3CHBVG22K6aM=";
 export const POLY_WORLD_MIME = "application/x-poly-world";
 export const MAX_POLY_WORLD_BYTES = 2 * 1024 * 1024;
 
