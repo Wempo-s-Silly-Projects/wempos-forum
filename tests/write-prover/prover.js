@@ -20,7 +20,7 @@
 
 // Asks one action as one viewer and says what really happened.
 import { RECIPES } from "./recipes.js";
-import { PEOPLE, browserHeaders, trying } from "./world.js";
+import { PEOPLE, browserHeaders, rowsOf, trying } from "./world.js";
 
 /** "/api/x/:id/y/:id?post" and { id, second, query } to a real address. */
 function address(path, made) {
@@ -34,23 +34,36 @@ function address(path, made) {
   return made.query ? `${filled}?${new URLSearchParams(made.query)}` : filled;
 }
 
+/** The same thing once more, belonging to a member who has nothing to do with it. Of some things there can only be one: then there's none. */
+async function bystanderRows(recipe, taken) {
+  const { id } = PEOPLE.bystander;
+  try {
+    return (await rowsOf(() => recipe.make?.({ by: "bystander", me: id, whose: id }), taken)).rows;
+  } catch (error) {
+    if (error.code === "ERR_SQLITE_ERROR") return [];
+    throw error;
+  }
+}
+
 const valueOf = (part, ...given) => (typeof part === "function" ? part(...given) : part);
 
 /**
  * Does `action` as `by`. `side` is "mine" (the thing is the asker's own) or
  * "theirs" (it's another member's). `headers(all)` may spoil what the browser sends.
  */
-export function attempt(action, by, side = "theirs", { headers = (all) => all, limitersRefuse = false } = {}) {
+export async function attempt(action, by, side = "theirs", { headers = (all) => all, limitersRefuse = false, withBystander = false } = {}) {
   const recipe = RECIPES[action];
   const [method, path] = action.split(" | ")[0].split(" ");
   const me = PEOPLE[by]?.id ?? null;
   const asker = { by, me, whose: side === "mine" ? me : PEOPLE.other.id };
-  return trying(async (ask) => {
+  let uninvolved = new Set();
+  const result = await trying(async (ask) => {
     if (recipe.before) {
       const early = await ask({ ...recipe.before, headers: browserHeaders("owner") });
       if (early.status >= 300) throw new Error(`${action}: the step before it said ${early.status} ${early.text}`);
     }
-    const made = await recipe.make?.(asker) ?? {};
+    const { result: made = {}, rows } = await rowsOf(() => recipe.make?.(asker));
+    if (withBystander && !recipe.oneTarget) uninvolved = new Set(await bystanderRows(recipe, rows));
     const own = valueOf(recipe.headers, asker) ?? {};
     return {
       method, path: address(path, made),
@@ -58,6 +71,7 @@ export function attempt(action, by, side = "theirs", { headers = (all) => all, l
       headers: headers({ ...(recipe.noBrowser ? {} : browserHeaders(by)), ...own }),
     };
   }, { limitersRefuse });
+  return { ...result, touched: result.changes.filter(({ key }) => uninvolved.has(key)) };
 }
 
 /** Did it do anything a refusal may not do? */

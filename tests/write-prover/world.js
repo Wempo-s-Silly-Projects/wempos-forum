@@ -204,6 +204,25 @@ async function send({ method, path, body, headers }, env) {
  * One try. `prepare(ask)` writes what the request needs, or asks for it with
  * `ask(request)`, and returns the request ({ method, path, body, headers }). Gives { status, text, changes, limits, sent }.
  */
+/** Does `work` and says which rows it wrote. If one of them is `taken`, all of it is undone. */
+export async function rowsOf(work, taken = []) {
+  const session = database.createSession();
+  database.exec("SAVEPOINT work");
+  try {
+    const result = await work();
+    const rows = readChanges(session.changeset()).map(({ key }) => key);
+    if (!rows.some((row) => taken.includes(row))) return { result, rows };
+    database.exec("ROLLBACK TO work");
+    return { result: undefined, rows: [] };
+  } catch (error) {
+    database.exec("ROLLBACK TO work");
+    throw error;
+  } finally {
+    database.exec("RELEASE work");
+    session.close();
+  }
+}
+
 export async function trying(prepare, { limitersRefuse = false } = {}) {
   clock += STEP_MS;
   const heard = { limits: [], sent: [] };
