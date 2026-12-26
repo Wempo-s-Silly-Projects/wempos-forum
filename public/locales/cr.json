@@ -1984,6 +1984,8 @@
   "modules.desc.wempogpt": "ᓇᐢᑵᐘᓯᐦᑕᒼ ᐃᐢᐲ ᑳᐑᐦᐃᑯᐟ ᒥᓯᐁᑲᓇᑲ ᐲᑭᐢᒁᑐᐏᓇ ᑭᒋ ᑲᐦᑭᒥᑲᐣ DM ᐃᐦᑕ᙮ ᐊᐘ ᐲᑭᐢᒁᑐᐏᐣ ᐯᔭᑯ ᐋᐸᒋᐦᑖᐤ᙮",
   "modules.label.clefSorter": "Clef-flash ᓂᑕᐘᐢ ᐸᐦᑯᓀᐤ",
   "modules.desc.clefSorter": "Clef-flash ᑳᒥᓵᐢ ᐋᐸᒋᐦᑖᐤ ᐅᐡᑭ ᒪᓯᓇᐦᐃᑫᐏᓇ ᓇᓇᑐᐚᐸᐦᑕᐦᒃ spam ᐋᐱ ᒪᒋ ᐱᑯᐢᑫᐏᐣ, ᑫᑯᐢ ᑕᐯ ᐁᑭᐢᑫᔨᐦᑕᐦᒃ AutoMod ᐃᐦᑕ ᐃᓯᑕᐢᑕᐤ᙮ ᓇᒨᔭ ᐐᓇ ᑫᑳᐟ ᐃᑐᑕᒼ᙮",
+  "modules.label.lookout": "Lookout (ᑳᐊᔭᒥᐦᑖᐟ ᒪᓯᓇᐦᐃᑲᓇ ᑮᓯᑳᐤ ᑎᐱᐢᑳᐤ)",
+  "modules.desc.lookout": "ᐊᔭᒥᐦᑖᐤ ᑲᐦᑭᔭᐤ ᐅᐢᑭ ᑲᐦᑭᔭᐘᔭᐠ ᒪᓯᓇᐦᐃᑲᓇ ᐁᑿ ᓇᐢᑵᐘᓯᐦᑕᐏᓇ ᐯᔭᐠ ᐊᐦᐴ ᓃᓱ ᒥᓂᐢᐠ, ᑮᓯᑳᐤ ᑎᐱᐢᑳᐤ, ᐁᑿ spam, ᒪᒋ ᐱᑯᐢᑫᐏᐣ, ᑯᐢᑖᒋᐦᐃᐍᐏᓇ ᐊᐦᐴ ᐁᐃᔑ ᐃᔨᓂᐃᐧᐟ ᐋᒋᒧᐏᓇ AutoMod ᐃᐦᑕ ᐃᓯᑕᐢᑕᐤ᙮ ᓇᒨᔭ ᐐᐦᑳᐟ ᑫᑳᐟ ᑳᑖᐤ ᐊᐦᐴ ᓇᑭᓀᐤ: ᐅᑭᒫᐘᐠ ᑖᐱᑕᐤ ᐃᑖᔨᐦᑕᒧᒃ᙮",
   "modules.label.translate": "ᐊᐢᑕᓯᓇᐦᐃᑫᐏᓇ ᑭᔭᐦᑌ ᐊᔭᐦᑎᐢᑵᐘᐣ",
   "modules.desc.translate": "ᒪᓯᓇᐦᐃᑫᐏᓇ ᑯᑕᑭᔭᐤ ᐃᔨᓂᐏ ᐲᑭᐢᑵᐏᐣ ᑭᐢᑵᐘᓂᒥᐦᐠ ᐁ ᐋᐸᒋᐦᑖᑭᐟ᙮ ᒪᓯᓇᐦᐃᑫᐏᐣ ᐃᑐᐦᑌᐤ Cloudflare Workers AI ᐃᓯ᙮",
   "modules.desc.checklist": "[ ] / [x] ᐊᓴᐋᐧᐱᑲᓂᐢᐊ᙮",

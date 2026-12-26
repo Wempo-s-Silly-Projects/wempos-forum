@@ -1984,6 +1984,8 @@
   "modules.desc.wempogpt": "Antwoord wanneer dit in die openbare klets of 'n privaat DM gemerk word. Slegs daardie gesprek word as konteks gebruik.",
   "modules.label.clefSorter": "Clef-flash eerste sortering",
   "modules.desc.clefSorter": "Clef-flash sorteer nuwe plasings en boodskappe stilletjies vir moontlike spam of misbruik en stuur sekere treffers na die AutoMod-tou. Dit tree nooit self op nie.",
+  "modules.label.lookout": "Lookout (leser wat dag en nag waghou)",
+  "modules.desc.lookout": "Lees elke nuwe openbare plasing en antwoord binne 'n minuut of twee, dag en nag, en stuur moontlike spam, misbruik, dreigemente of uitgelekte persoonlike inligting na die AutoMod-tou. Dit versteek of verban nooit iets nie: admins besluit altyd.",
   "modules.label.translate": "Vertaal plasings outomaties",
   "modules.desc.translate": "Plasings in 'n ander taal verskyn in joune, met 'n knoppie vir die oorspronklike. Die teks gaan na Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] in 'n plasing word merkblokkies.",

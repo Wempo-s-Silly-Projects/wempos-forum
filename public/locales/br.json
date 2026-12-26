@@ -1984,6 +1984,8 @@
   "modules.desc.wempogpt": "Respont a ra pa vez merket er gaozeadenn foran pe en un DM prevez. N'eo implijet nemet ar gaozeadenn-se evel kendestenn.",
   "modules.label.clefSorter": "Rummañ kentañ gant Clef-flash",
   "modules.desc.clefSorter": "Clef-flash a rumm sioul ar c'hemennadennoù hag ar c'hannadoù nevez evit spam pe gwallgomzoù, hag a gas ar re sur da lostennad AutoMod. Ne ra netra e-unan biskoazh.",
+  "modules.label.lookout": "Lookout (lenner kemennadennoù noz-deiz)",
+  "modules.desc.lookout": "Lenn a ra pep kemennadenn foran ha respont nevez a-benn ur vunutenn pe ziv, noz-deiz, hag e kas ar pezh a c'hall bezañ spam, gwallgomzoù, gourdrouzoù pe titouroù personel diskuliet da lostennad AutoMod. Ne guzh netra ha ne verz den biskoazh: ar velestrerien a ziviz atav.",
   "modules.label.translate": "Treiñ an embannadurioù ent emgefreek",
   "modules.desc.translate": "An embannadurioù en ur yezh all a ziskouezer en da hini, gant ur bouton evit an orin. Ar skrid a ya da Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] en ur gemennadenn a ya da logoù da askañ.",

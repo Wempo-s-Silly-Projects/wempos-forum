@@ -1984,6 +1984,8 @@
   "modules.desc.wempogpt": "公開チャットや個別の DM でタグ付けされると返信します。文脈として使うのはそのやり取りだけです。",
   "modules.label.clefSorter": "Clef-flash による一次仕分け",
   "modules.desc.clefSorter": "Clef-flash が新しい投稿やメッセージをこっそり仕分けて、スパムや嫌がらせの可能性が高いものだけを AutoMod のキューに送ります。自分で何かを実行することはありません。",
+  "modules.label.lookout": "Lookout（24時間の投稿見守り役）",
+  "modules.desc.lookout": "新しい公開投稿と返信を、昼も夜も1〜2分以内にすべて読んで、スパム、嫌がらせ、脅迫、個人情報の流出かもしれないものを AutoMod のキューに送ります。何かを非表示にしたり BAN したりすることはありません。判断するのはいつも管理者です。",
   "modules.label.translate": "投稿を自動翻訳",
   "modules.desc.translate": "ほかの言語の投稿があなたの言語で表示され、原文を見るボタンも付きます。テキストは Cloudflare Workers AI に送られます。",
   "modules.desc.checklist": "[ ] / [x] は投稿の中でチェックボックスになります。",

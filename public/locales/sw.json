@@ -1984,6 +1984,8 @@
   "modules.desc.wempogpt": "Hujibu unapoitaja kwenye mazungumzo ya umma au DM ya faragha. Mazungumzo hayo pekee ndiyo hutumika kama muktadha.",
   "modules.label.clefSorter": "Upangaji wa awali wa Clef-flash",
   "modules.desc.clefSorter": "Clef-flash hupanga kimya kimya machapisho na jumbe mpya kutafuta barua taka au matusi, na hutuma matokeo yenye uhakika kwenye foleni ya AutoMod. Haichukui hatua yenyewe kamwe.",
+  "modules.label.lookout": "Lookout (msomaji wa machapisho usiku na mchana)",
+  "modules.desc.lookout": "Husoma kila chapisho na jibu jipya la umma ndani ya dakika moja au mbili, usiku na mchana, na hutuma barua taka, matusi, vitisho au taarifa binafsi zilizovuja zinazowezekana kwenye foleni ya AutoMod. Haifichi wala kupiga marufuku chochote kamwe: wasimamizi ndio wanaoamua kila wakati.",
   "modules.label.translate": "Tafsiri machapisho kiotomatiki",
   "modules.desc.translate": "Machapisho ya lugha nyingine yanaonekana kwa lugha yako, pamoja na kitufe cha asili. Maandishi yanaenda kwa Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] kwenye chapisho huwa visanduku vya kuweka alama.",

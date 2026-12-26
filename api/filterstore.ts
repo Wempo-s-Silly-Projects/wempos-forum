@@ -34,7 +34,7 @@ import { forumDb } from "./core/forum-db.ts";
 import { requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, parseJsonSafely, rateLimit, readLimitedBody } from "./core/http.ts";
-import { splitFilterEntries } from "./filter.ts";
+import { BUILTIN_LIST_MARKER, splitFilterEntries } from "./filter.ts";
 import badWordsCh from "bad-words-next/lib/ch";
 import badWordsDe from "bad-words-next/lib/de";
 import badWordsEn from "bad-words-next/lib/en";
@@ -109,9 +109,14 @@ function builtinEntry(word: unknown, spaceless: boolean): string | null {
   return spaceless ? `/${body}/u` : `/(?<!${WORD_CHAR})${body}(?!${WORD_CHAR})/u`;
 }
 
-export const BUILTIN_FILTER_WORDS = [...new Set(BUILTIN_LISTS.flatMap((list) =>
+// The lists carry these two only as "*" wildcards, which compile to patterns
+// and so miss "fuuuck" and "f u c k". As plain words they get the hardening.
+export const BUILTIN_EXTRA_WORDS = ["fuck", "bitch"];
+
+// The marker tells the filter that api/filter-safe-words.ts applies to these.
+export const BUILTIN_FILTER_WORDS = [BUILTIN_LIST_MARKER, ...new Set([...BUILTIN_LISTS.flatMap((list) =>
   (Array.isArray(list?.words) ? list.words : []).map((word: unknown) => builtinEntry(word, SPACELESS_LISTS.has(list.id))),
-).filter(Boolean))].join("\n");
+).filter(Boolean), ...BUILTIN_EXTRA_WORDS])].join("\n");
 
 // The owner's own list: the desk's D1 row once it exists, otherwise the
 // secret. This is what the desk editor shows and saves, and what usernames'

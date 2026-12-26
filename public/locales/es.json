@@ -1984,6 +1984,8 @@
   "modules.desc.wempogpt": "Responde cuando lo mencionan en el chat público o en un DM privado. Solo se usa esa conversación como contexto.",
   "modules.label.clefSorter": "Clasificación previa con Clef-flash",
   "modules.desc.clefSorter": "Clef-flash revisa en silencio las publicaciones y mensajes nuevos por si son spam o abuso, y manda los casos claros a la cola de AutoMod. Nunca actúa por su cuenta.",
+  "modules.label.lookout": "Lookout (lector de publicaciones las 24 horas)",
+  "modules.desc.lookout": "Lee cada publicación y respuesta pública nueva en uno o dos minutos, de día y de noche, y manda el posible spam, abuso, amenazas o datos personales filtrados a la cola de AutoMod. Nunca oculta ni veta nada: siempre deciden los administradores.",
   "modules.label.translate": "Traducir publicaciones automáticamente",
   "modules.desc.translate": "Las publicaciones en otro idioma salen en el tuyo, con un botón para ver el original. El texto va a Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] en una publicación se convierten en casillas.",

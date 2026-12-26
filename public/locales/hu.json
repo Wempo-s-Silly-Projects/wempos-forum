@@ -1984,6 +1984,8 @@
   "modules.desc.wempogpt": "Válaszol, ha megjelölik a nyilvános csevegésben vagy egy privát DM-ben. Kontextusként csak azt a beszélgetést használja.",
   "modules.label.clefSorter": "Clef-flash előszűrés",
   "modules.desc.clefSorter": "A Clef-flash csendben átnézi az új bejegyzéseket és üzeneteket lehetséges spam vagy bántalmazás miatt, és a biztos találatokat az AutoMod sorába küldi. Magától soha nem lép.",
+  "modules.label.lookout": "Lookout (éjjel-nappal olvassa a bejegyzéseket)",
+  "modules.desc.lookout": "Minden új nyilvános bejegyzést és választ egy-két percen belül elolvas, éjjel-nappal, és a lehetséges spamet, bántalmazást, fenyegetést vagy kiszivárgott személyes adatot az AutoMod sorába küldi. Soha semmit nem rejt el és nem tilt ki: mindig az adminok döntenek.",
   "modules.label.translate": "Bejegyzések automatikus fordítása",
   "modules.desc.translate": "A más nyelvű bejegyzések a te nyelveden jelennek meg, az eredetihez gombbal. A szöveg a Cloudflare Workers AI-hoz kerül.",
   "modules.desc.checklist": "[ ] / [x] egy bejegyzésben jelölőnégyzetekké válik.",

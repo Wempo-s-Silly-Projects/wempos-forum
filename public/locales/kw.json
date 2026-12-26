@@ -1984,6 +1984,8 @@
   "modules.desc.wempogpt": "Ow korthybi pan vydh tagys y'n keskows poblek po yn DM privedh. Yn unnik an keskows na a vydh devnydhys avel kettestenn.",
   "modules.label.clefSorter": "Kynsa didhol gans Clef-flash",
   "modules.desc.clefSorter": "Clef-flash a dhidhol yn kosel postow ha messajys nowydh rag spam po tebelgows, hag a dhannvon an re sur dhe lost AutoMod. Ny wra travydh y honan nevra.",
+  "modules.label.lookout": "Lookout (redyer postow dydh ha nos)",
+  "modules.desc.lookout": "Ev a red pub post poblek ha gorthyp nowydh kyns penn unn vynysen po diw, dydh ha nos, hag a dhannvon spam, tebelgows, godrosow po kedhlow personel diskudhys possybyl dhe lost AutoMod. Ny wra nevra kudha na difenna travyth: an venystroryon a ervir pub prys.",
   "modules.label.translate": "Treylya postow yn awtomatek",
   "modules.desc.translate": "Postow yn yeth aral a vydh diskwedhys y'th yeth jy, gans boton rag an derowel. An tekst a wra mos dhe Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] yn post a dhe ha bos boksow checkya.",

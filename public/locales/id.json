@@ -1984,6 +1984,8 @@
   "modules.desc.wempogpt": "Menjawab saat ditandai di chat publik atau DM pribadi. Hanya percakapan itu yang dipakai sebagai konteks.",
   "modules.label.clefSorter": "Sortir awal dengan Clef-flash",
   "modules.desc.clefSorter": "Clef-flash diam-diam memilah postingan dan pesan baru untuk kemungkinan spam atau pelecehan, lalu mengirim temuan yang yakin ke antrean AutoMod. Ia tidak pernah bertindak sendiri.",
+  "modules.label.lookout": "Lookout (pembaca postingan siang dan malam)",
+  "modules.desc.lookout": "Membaca setiap postingan dan balasan publik baru dalam satu atau dua menit, siang dan malam, lalu mengirim kemungkinan spam, pelecehan, ancaman, atau info pribadi yang bocor ke antrean AutoMod. Ia tidak pernah menyembunyikan atau memblokir apa pun: admin yang selalu memutuskan.",
   "modules.label.translate": "Terjemahkan postingan otomatis",
   "modules.desc.translate": "Postingan dalam bahasa lain muncul dalam bahasamu, dengan tombol untuk teks aslinya. Teksnya dikirim ke Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] di postingan jadi kotak centang.",

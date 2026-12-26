@@ -193,6 +193,8 @@ const NOT_A_SPOILER_SURFACE = new Map([
   ["api/mod-tools.ts:500", "moderator's typed release reason, not a post body"],
   ["public/js/markup-extras.js:mark", "checklist tick splices the author's whole body back together to save it, never a preview"],
   ["public/js/safety-notices.js:MAX_REMOVE_POSTS", "caps how many /posts/N numbers prefill the owner's take-down form, not a post body"],
+  ["api/lookout/detectors.ts:MAX_CHARS", "Lookout's rule checks read the whole post, spoilers included, to find abuse hidden in them; never shown (evidence is masked separately)"],
+  ["api/lookout/lang.ts:LANG_MAX_CHARS", "language-guess sample, never shown"],
   ["api/watched-words.ts:offset", "watched-word link swap checks whether a match sits inside a URL or link, never shown"],
 ]);
 

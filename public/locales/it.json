@@ -1984,6 +1984,8 @@
   "modules.desc.wempogpt": "Risponde quando viene menzionato nella chat pubblica o in un DM privato. Solo quella conversazione viene usata come contesto.",
   "modules.label.clefSorter": "Prima selezione con Clef-flash",
   "modules.desc.clefSorter": "Clef-flash smista in silenzio i nuovi post e messaggi per possibile spam o abusi e manda i casi sicuri nella coda di AutoMod. Non agisce mai da solo.",
+  "modules.label.lookout": "Lookout (lettore di post a tutte le ore)",
+  "modules.desc.lookout": "Legge ogni nuovo post e risposta pubblica entro un minuto o due, giorno e notte, e manda nella coda di AutoMod possibile spam, abusi, minacce o dati personali trapelati. Non nasconde né banna mai nulla: decidono sempre gli admin.",
   "modules.label.translate": "Traduci i post automaticamente",
   "modules.desc.translate": "I post in un'altra lingua compaiono nella tua, con un pulsante per l'originale. Il testo va a Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] in un post diventano caselle di spunta.",

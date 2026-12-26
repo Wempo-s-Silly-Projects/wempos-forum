@@ -1984,6 +1984,8 @@
   "modules.desc.wempogpt": "Antwoordt als je hem tagt in de openbare chat of een privé-DM. Alleen dat gesprek wordt als context gebruikt.",
   "modules.label.clefSorter": "Voorsortering met Clef-flash",
   "modules.desc.clefSorter": "Clef-flash sorteert nieuwe berichten en posts stilletjes op mogelijke spam of misbruik en stuurt zekere treffers naar de AutoMod-wachtrij. Het grijpt nooit zelf in.",
+  "modules.label.lookout": "Lookout (leest dag en nacht berichten mee)",
+  "modules.desc.lookout": "Leest elk nieuw openbaar bericht en antwoord binnen een minuut of twee, dag en nacht, en stuurt mogelijke spam, misbruik, bedreigingen of gelekte persoonlijke gegevens naar de AutoMod-wachtrij. Het verbergt of verbant nooit iets: de admins beslissen altijd.",
   "modules.label.translate": "Berichten automatisch vertalen",
   "modules.desc.translate": "Berichten in een andere taal verschijnen in de jouwe, met een knop voor het origineel. De tekst gaat naar Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] in een bericht worden aanvinkvakjes.",

@@ -59,6 +59,7 @@ import { syncSearchPosts } from "./search-index.ts";
 import { scheduleWemposClaude } from "./wemposclaude.ts";
 import { scheduleAutoModReviewAfterEdit, scheduleWemposClaudeAutoModReview } from "./automod.ts";
 import { scheduleClefSort } from "./ai/clef-sorter.ts";
+import { queueLookoutRead } from "./lookout/lookout.ts";
 import { scheduleScreenPost } from "./screened-urls.ts";
 import { assertNewUserLimits } from "./newuser-limits.ts";
 import { scheduleAutoNotice } from "./post-notices.ts";
@@ -528,6 +529,7 @@ export async function handlePostEditRoute(request: Request, env: Env, url: URL, 
     void syncSearchPosts(env, request, [postId]);
     void scheduleScreenPost(env, request, { postId, body: message });
     void scheduleAutoModReviewAfterEdit(env, request, postId, session.user.id);
+    void queueLookoutRead(env, postId);
     return json({ id: postId, editedAt: new Date(editedAt * 1000).toISOString() });
   }
   return null;

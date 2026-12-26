@@ -1984,6 +1984,8 @@
   "modules.desc.wempogpt": "Ümumi çatda və ya şəxsi DM-də etiketlənəndə cavab verir. Kontekst kimi yalnız həmin söhbətdən istifadə olunur.",
   "modules.label.clefSorter": "Clef-flash ilkin çeşidləmə",
   "modules.desc.clefSorter": "Clef-flash yeni yazıları və mesajları spam və ya təhqir ehtimalına görə səssizcə çeşidləyir, əmin olduqlarını AutoMod növbəsinə göndərir. Heç vaxt özü addım atmır.",
+  "modules.label.lookout": "Lookout (gecə-gündüz yazı oxuyan)",
+  "modules.desc.lookout": "Hər yeni açıq yazını və cavabı gecə-gündüz bir-iki dəqiqə ərzində oxuyur, ehtimal olunan spam, təhqir, hədə və ya sızdırılmış şəxsi məlumatları AutoMod növbəsinə göndərir. Heç vaxt heç nəyi gizlətmir və heç kimi bloklamır: qərarı həmişə adminlər verir.",
   "modules.label.translate": "Yazıları avtomatik tərcümə et",
   "modules.desc.translate": "Başqa dildə olan yazılar sənin dilində görünür, orijinal üçün düymə var. Mətn Cloudflare Workers AI-yə göndərilir.",
   "modules.desc.checklist": "[ ] / [x] paylaşımda qeyd qutularına çevrilir.",

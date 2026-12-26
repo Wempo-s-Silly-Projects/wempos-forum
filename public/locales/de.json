@@ -1984,6 +1984,8 @@
   "modules.desc.wempogpt": "Antwortet, wenn er im öffentlichen Chat oder in einer privaten DM markiert wird. Nur diese Unterhaltung wird als Kontext genutzt.",
   "modules.label.clefSorter": "Vorsortierung mit Clef-flash",
   "modules.desc.clefSorter": "Clef-flash sortiert neue Beiträge und Nachrichten still nach möglichem Spam oder Missbrauch und schickt eindeutige Treffer in die AutoMod-Warteschlange. Es greift nie selbst ein.",
+  "modules.label.lookout": "Lookout (liest Beiträge rund um die Uhr)",
+  "modules.desc.lookout": "Liest jeden neuen öffentlichen Beitrag und jede Antwort innerhalb von ein bis zwei Minuten, Tag und Nacht, und schickt möglichen Spam, Missbrauch, Drohungen oder durchgesickerte persönliche Daten in die AutoMod-Warteschlange. Es blendet nie etwas aus und sperrt niemanden: Die Entscheidung liegt immer bei den Admins.",
   "modules.label.translate": "Beiträge automatisch übersetzen",
   "modules.desc.translate": "Beiträge in einer anderen Sprache erscheinen in deiner, mit einem Knopf fürs Original. Der Text geht an Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] in einem Beitrag werden zu Kästchen zum Abhaken.",

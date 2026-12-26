@@ -1984,6 +1984,8 @@
   "modules.desc.wempogpt": "Odpovie, keď ho označíte vo verejnom chate alebo v súkromnej DM. Ako kontext sa použije len tá konverzácia.",
   "modules.label.clefSorter": "Predtriedenie cez Clef-flash",
   "modules.desc.clefSorter": "Clef-flash potichu triedi nové príspevky a správy kvôli možnému spamu alebo urážkam a isté prípady posiela do frontu AutoModu. Sám nikdy nič neurobí.",
+  "modules.label.lookout": "Lookout (nepretržitý čitateľ príspevkov)",
+  "modules.desc.lookout": "Prečíta každý nový verejný príspevok a odpoveď do minúty či dvoch, vo dne aj v noci, a možný spam, urážky, vyhrážky alebo uniknuté osobné údaje posiela do frontu AutoModu. Nikdy nič neskrýva ani nikoho nebanuje: rozhodujú vždy admini.",
   "modules.label.translate": "Automaticky prekladať príspevky",
   "modules.desc.translate": "Príspevky v inom jazyku sa zobrazia v tvojom, s tlačidlom na originál. Text ide do Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] sa v príspevku zmenia na zaškrtávacie políčka.",

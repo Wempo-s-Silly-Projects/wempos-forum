@@ -1984,6 +1984,8 @@
   "modules.desc.wempogpt": "Odpowiada, gdy go oznaczysz na czacie publicznym lub w prywatnej DM. Jako kontekst służy tylko ta rozmowa.",
   "modules.label.clefSorter": "Wstępne sortowanie przez Clef-flash",
   "modules.desc.clefSorter": "Clef-flash po cichu sortuje nowe posty i wiadomości pod kątem spamu lub nadużyć i wysyła pewne trafienia do kolejki AutoModa. Nigdy nie działa sam.",
+  "modules.label.lookout": "Lookout (całodobowy czytacz postów)",
+  "modules.desc.lookout": "Czyta każdy nowy publiczny post i odpowiedź w ciągu minuty czy dwóch, w dzień i w nocy, i wysyła możliwy spam, nadużycia, groźby lub ujawnione dane osobowe do kolejki AutoModa. Nigdy niczego nie ukrywa ani nie banuje: decyzję zawsze podejmują administratorzy.",
   "modules.label.translate": "Automatycznie tłumacz posty",
   "modules.desc.translate": "Posty w innym języku pokazują się w twoim, z przyciskiem do oryginału. Tekst trafia do Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] we wpisie zamieniają się w pola wyboru.",

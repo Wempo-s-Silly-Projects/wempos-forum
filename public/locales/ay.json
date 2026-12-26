@@ -1984,6 +1984,8 @@
   "modules.desc.wempogpt": "Taqinitak aruskipt'awinsa jan ukax sapa DM ukansa sutip qillqt'atanxa jaysi. Uka aruskipt'awikiw apnaqasi.",
   "modules.label.clefSorter": "Clef-flash nayrïr t'aqanuqa",
   "modules.desc.clefSorter": "Clef-flash ukax machaq qillqatanaka, yatiyawinaka amukiw uñakipi spam jan ukax jan wali arunakatakisa, chiqpach jikxatatanakx AutoMod sariru apayi. Jupa pachpax janiw kunsa luriti.",
+  "modules.label.lookout": "Lookout (uru aruma qillqata ullart'iri)",
+  "modules.desc.lookout": "Sapa machaq taqinitak qillqata ukat jaysawinak uru aruma, mä jan ukax pä minutot ullart'i, ukat spam, jan wali aruskipawi, axsarayañanaka jan ukax mistuyat sapa yatiyawinak utjaspa ukhax AutoMod sariru apayi. Janipuniw kunsa imantkiti ni jark'aqkiti: apnaqirinakaw sapa kuti amtapxi.",
   "modules.label.translate": "Qillqatanak jupa pachpa jaqukipaña",
   "modules.desc.translate": "Yaqha arut qillqatanakax jumana arumaw uñstani, nayra qillqata uñjañatakix mä botón utji. Qillqatax Cloudflare Workers AI ukar saraski.",
   "modules.desc.checklist": "[ ] / [x] qillqatan chimpuñ caja tukuyi.",

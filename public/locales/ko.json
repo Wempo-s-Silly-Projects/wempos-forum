@@ -1984,6 +1984,8 @@
   "modules.desc.wempogpt": "공개 채팅이나 개인 DM에서 태그하면 답합니다. 맥락으로는 그 대화만 사용합니다.",
   "modules.label.clefSorter": "Clef-flash 1차 분류",
   "modules.desc.clefSorter": "Clef-flash가 새 글과 메시지를 조용히 분류해서 스팸이나 괴롭힘일 가능성이 높은 것만 AutoMod 대기열로 보내요. 스스로 조치하는 일은 절대 없어요.",
+  "modules.label.lookout": "Lookout (24시간 글 지킴이)",
+  "modules.desc.lookout": "새로 올라온 공개 글과 답글을 밤낮없이 1~2분 안에 모두 읽고, 스팸이나 괴롭힘, 협박, 유출된 개인정보로 보이는 것을 AutoMod 대기열로 보내요. 무언가를 숨기거나 차단하는 일은 절대 없어요. 결정은 항상 관리자가 해요.",
   "modules.label.translate": "게시물 자동 번역",
   "modules.desc.translate": "다른 언어로 된 게시물이 내 언어로 표시되고, 원문을 보는 버튼이 함께 나와요. 텍스트는 Cloudflare Workers AI로 전송돼요.",
   "modules.desc.checklist": "[ ] / [x] 는 글에서 체크박스가 됩니다.",

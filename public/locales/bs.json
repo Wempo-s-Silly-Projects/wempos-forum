@@ -1984,6 +1984,8 @@
   "modules.desc.wempogpt": "Odgovara kada ga označite u javnom četu ili privatnom DM-u. Kao kontekst koristi se samo taj razgovor.",
   "modules.label.clefSorter": "Prvo sortiranje uz Clef-flash",
   "modules.desc.clefSorter": "Clef-flash tiho razvrstava nove objave i poruke zbog mogućeg spama ili zlostavljanja i šalje sigurne nalaze u AutoMod red. Nikad ne djeluje sam.",
+  "modules.label.lookout": "Lookout (čitač objava danonoćno)",
+  "modules.desc.lookout": "Čita svaku novu javnu objavu i odgovor za minutu-dvije, danju i noću, i šalje mogući spam, zlostavljanje, prijetnje ili procurile lične podatke u AutoMod red. Nikad ništa ne skriva niti banuje: odluku uvijek donose admini.",
   "modules.label.translate": "Automatski prevodi objave",
   "modules.desc.translate": "Objave na drugom jeziku prikazuju se na tvom, uz dugme za original. Tekst ide na Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] u objavi postaju kućice za označavanje.",

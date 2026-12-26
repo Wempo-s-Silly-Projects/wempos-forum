@@ -1984,6 +1984,8 @@
   "modules.desc.wempogpt": "Vastab, kui teda märgitakse avalikus vestluses või privaatses DM-is. Kontekstina kasutatakse ainult seda vestlust.",
   "modules.label.clefSorter": "Clef-flashi eelsorteerimine",
   "modules.desc.clefSorter": "Clef-flash sorteerib vaikselt uusi postitusi ja sõnumeid võimaliku rämpsposti või solvangute suhtes ning saadab kindlad leiud AutoModi järjekorda. Ise ei tee see kunagi midagi.",
+  "modules.label.lookout": "Lookout (ööpäevaringne postituste lugeja)",
+  "modules.desc.lookout": "Loeb iga uut avalikku postitust ja vastust minuti-paari jooksul, päeval ja öösel, ning saadab võimaliku rämpsposti, solvangud, ähvardused või lekkinud isikuandmed AutoModi järjekorda. See ei peida ega keela kunagi midagi: otsustavad alati adminid.",
   "modules.label.translate": "Tõlgi postitused automaatselt",
   "modules.desc.translate": "Teises keeles postitused näidatakse sinu keeles, originaali jaoks on nupp. Tekst läheb Cloudflare Workers AI-le.",
   "modules.desc.checklist": "[ ] / [x] postituses muutuvad märkeruutudeks.",

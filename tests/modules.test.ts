@@ -50,7 +50,7 @@ const MAPPED = {
   "chat": MODULE_ON, "polls": MODULE_ON, "wall": MODULE_ON, "fun": MODULE_ON,
   "saturday-fools": MODULE_ON, "link-previews": MODULE_ON, "embeds": MODULE_ON,
   // New modules ship off (the default-off rule); the owner turns them on.
-  "search": MODULE_OFF, "wemposclaude": MODULE_OFF, "wempogpt": MODULE_OFF, "clef-sorter": MODULE_OFF,
+  "search": MODULE_OFF, "wemposclaude": MODULE_OFF, "wempogpt": MODULE_OFF, "clef-sorter": MODULE_OFF, "lookout": MODULE_OFF,
   // Owner ask 2026-12-15 ("make it translate posts automatically"): it
   // replaces read aloud, so it is on wherever the AI binding is set up.
   "translate": MODULE_ON,
@@ -146,6 +146,7 @@ test("production wrangler.toml vars resolve exactly today's behaviour", () => {
   expected.wemposclaude = false;
   expected.wempogpt = false;
   expected["clef-sorter"] = false;
+  expected.lookout = false;
   // Chat moved out to Wempo Chat (2026-12-19): off unless LEGACY_FORUM_CHAT=on.
   expected.chat = false;
   // Translation needs the AI binding (a binding, not a var): off here.
@@ -159,7 +160,7 @@ test("a fresh self-hosted copy (no vars): opt-in modules stay off, the rest on",
   assert.deepEqual(enabled({}), {
     "automod": false, "analytics": false, "web-vitals": true, "captcha": true, "chat": false,
     "polls": true, "wall": true, "fun": true, "saturday-fools": false, "link-previews": true, "embeds": true,
-    "search": false, "wemposclaude": false, "wempogpt": false, "clef-sorter": false, "translate": false,
+    "search": false, "wemposclaude": false, "wempogpt": false, "clef-sorter": false, "lookout": false, "translate": false,
     "discourse-details": false, "footnote": false, "discourse-local-dates": false, "checklist": false, "discourse-graphviz": false, "discourse-templates": false, "topic-templates": false, "topic-timers": false, "discourse-reactions": false, "user-card": false, "hashtags": false, "discourse-solved": false, "user-summary": false, "user-directory": false, "wiki-posts": false, "bookmark-reminders": false, "discourse-post-voting": false, "page-publishing": false, "must-approve-users": false, "newuser-limits": false, "approve-post-count": false, "server-drafts": false, "discourse-assign": false, "site-texts": false, "watched-words": false, "user-fields": false, "discourse-policy": false, "category-notification-levels": false, "custom-sidebar-sections": false, "discourse-gamification": false, "discourse-rewind": false, "list-filter": false, "top-lists": false, "shared-drafts": false, "user-api-keys": false, "discourse-narrative-bot": false, "user-silence": false, "bulk-actions": false, "move-posts": false, "whispers": false, "hide-post-sensitivity": false, "banner": false, "welcome": false, "unlist": false, "pin-options": false, "featured-link": false, "suggested-topics": false, "fast-edit": false, "about": false, "permalinks": false, "screened-urls": false, "dsa-reporting": false, "post-notices": false, "composer-messages": false, "top-menu": false, "discourse-cakeday": false,
     "emoji-picker": true,
   });

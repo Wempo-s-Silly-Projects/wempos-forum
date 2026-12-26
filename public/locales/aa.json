@@ -1984,6 +1984,8 @@
   "modules.desc.wempogpt": "Yab kee qaxih DM addat tagisime waqdi kaa celsa. Tagisime yab inkih gexa.",
   "modules.label.clefSorter": "Clef-flash awal kalaa",
   "modules.desc.clefSorter": "Clef-flash qusbah fariimaa kee farmoyta spam hinnay qaxxaq kah xiinisak, AutoMod safrat yeyyeeceeh. Inkittinnah tu ma abta.",
+  "modules.label.lookout": "Lookout (ayróobih kulli saaku kutbe kitba)",
+  "modules.desc.lookout": "Cusub kulli ummattah kitbat kee gaxsa inki hinnay namma daqiiqah addat, bar kee laqo xiiqah, kaadu spam, qaxxaq, meysiisiyya hinnay yuybulleh yan nafsi macluumaat takkem duuddah tan wayta AutoMod safrat fartaah. Inkittinnah tu ma dummuswaa, ma diggoysa: admin kulli saaku qaddoysa.",
   "modules.label.translate": "Qangaxa afat elle gacisiy",
   "modules.desc.translate": "Tagisime qangaxa Cloudflare Workers AI fan gexa. Asli qangaxa uble.",
   "modules.desc.checklist": "[ ] / [x] postih addal xagar sanduuqa takke.",

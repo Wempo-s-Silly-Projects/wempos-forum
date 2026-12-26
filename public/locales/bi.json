@@ -1984,6 +1984,8 @@
   "modules.desc.wempogpt": "Hem i ansa taem yu tagem hem long jat blong evriwan o long wan praevet DM. Hem i yusum toktok ia nomo.",
   "modules.label.clefSorter": "Clef-flash fas sotem",
   "modules.desc.clefSorter": "Clef-flash i stap jekem ol niu post mo mesej long spam o rabis toktok, mo i sanem ol klia wan i go long AutoMod laen. Hem i no save mekem wan samting hem wan.",
+  "modules.label.lookout": "Lookout (man we i ridim ol pos dei mo naet)",
+  "modules.desc.lookout": "I ridim evri niu pablik pos mo ansa insaed long wan o tu minit, dei mo naet, mo i sanem spam, rabis toktok, toktok blong fraetem man, o praevet infomesen we i lik, i go long AutoMod laen. Hem i neva haedem o banem wan samting: ol admin nomo oli disaed oltaem.",
   "modules.label.translate": "Tanislatem ol pos otomatik",
   "modules.desc.translate": "Ol pos long narafala lanwis oli soem long lanwis blong yu, wetem wan baten blong luk orijinal. Ol toktok oli go long Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] long wan post i kam ol smol bokis blong maakem.",
