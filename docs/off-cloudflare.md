@@ -433,9 +433,10 @@ rules for every run of this test:
   errors proves nothing. the tester checks the forum actually works: pages
   load, sign-in works, a post can be made, search answers, a backup
   restores and an update applies.
-- **later, run it in CI.** once the images and the Postgres driver exist,
-  the clean-machine build, restore and smoke checks become a scheduled CI
-  job, so reproducibility is checked every time, not just by hand.
+- **CI runs it too.** `deploy/acceptance/run.sh` does the clean-machine
+  install, restore, update and smoke checks for the
+  [self-hosted forum](self-hosting.md) on SQLite, every Monday and whenever a
+  change touches it (`.github/workflows/self-host-acceptance.yml`).
 
 ### restore is its own test
 
@@ -445,10 +446,15 @@ forum, a different job takes a backup of a seeded forum, wipes a second
 machine, restores onto it, and then checks the data. a deployment test that
 passes while the restore test fails is still a failing milestone.
 
-### what the CI job checks (later)
+### what the CI job checks
 
-once the images and the Postgres driver exist, a scheduled CI workflow
-proves each of these on a clean runner:
+`deploy/acceptance/run.sh` proves each of these in a clean Debian container.
+Cloudflare's names and addresses are blocked for the running forum, and any
+try counts as a failure. the installer is the one exception: it downloads
+Node, the forum's packages, Caddy and Go from their own sites, and some of
+those (the package registry, for one) sit behind Cloudflare's network. it
+needs no Cloudflare account for that. sign-in here is the forum's own, not
+Wempo Accounts.
 
 - sign-in works and the session survives a restart
 - creating a post, then reading it back

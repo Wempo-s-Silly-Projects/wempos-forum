@@ -2,34 +2,66 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 ItsWempo
 #
-# SKELETON. Not runnable yet: the forum still runs only as a Worker. This
-# file records the target shape from docs/off-cloudflare.md so any host can
-# rebuild it. Images and the Postgres driver land in 2027.
+# Wempo's Forum with Docker: the forum (built from this repo) and Caddy for
+# HTTPS. From this folder:
+#   docker compose up -d --build        try it: https://localhost/
+#   echo DOMAIN=forum.example > .env    real site: then the same command
+# Data is in the forum-data volume. Commands: docker compose exec forum forumctl help
+# Settings in .env (all optional; .env is git-ignored and never committed):
+#   DOMAIN        your site's domain, for a real certificate
+#   SITE_ORIGIN   https://your.domain (empty = whatever address people type)
+#   HTTP_PORT / HTTPS_PORT   ports on this machine (default 80 / 443)
+#   FORUM_SUBNET / FORUM_DYNAMIC_RANGE / PROXY_IP
+#                 change only if 172.31.240.0/28 is taken on this machine
+name: wempos-forum
 services:
+  forum:
+    build:
+      context: ..
+      args:
+        - COMMIT=${FORUM_COMMIT:-}
+        # Unset = the pinned base in the Dockerfile. Set it to use a mirror.
+        - BUILD_BASE
+    image: wempos-forum:${FORUM_TAG:-local}
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Only Caddy's fixed address may tell the forum who the visitor is.
+      TRUST_PROXY: ${PROXY_IP:-172.31.240.2}
+    volumes:
+      - forum-data:/var/lib/wempos-forum
+    networks:
+      - forum-net
   caddy:
-    image: caddy:2
-    ports: ["80:80", "443:443"]
+    image: caddy:2.11.2@sha256:25cdc846626b62d05f6b633b9b40c2c9f6ef89b515dc76133cefd920f7dbe562
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    environment:
+      CADDY_SITE: ${DOMAIN:-localhost}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
-    depends_on: [forum]
-  forum:
-    image: ghcr.io/wempo-s-silly-projects/wempos-forum:TODO
-    env_file: .env # secrets live here, never in git
-    depends_on: [postgres, garage]
-  accounts:
-    image: ghcr.io/wempo-s-silly-projects/wempo-accounts:TODO
-    env_file: .env
-    depends_on: [postgres]
-  postgres:
-    image: postgres:18
-    environment:
-      POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
-    volumes: [pg-data:/var/lib/postgresql]
-  garage:
-    image: dxflrs/garage:TODO
-    volumes: [garage-data:/var/lib/garage]
+      - caddy-config:/config
+    networks:
+      forum-net:
+        ipv4_address: ${PROXY_IP:-172.31.240.2}
+    depends_on:
+      forum:
+        condition: service_healthy
+networks:
+  forum-net:
+    ipam:
+      config:
+        - subnet: ${FORUM_SUBNET:-172.31.240.0/28}
+          # Other containers get addresses from the top half only, so none
+          # of them can ever take Caddy's trusted address.
+          ip_range: ${FORUM_DYNAMIC_RANGE:-172.31.240.8/29}
 volumes:
+  forum-data:
   caddy-data:
-  pg-data:
-  garage-data:
+  caddy-config:

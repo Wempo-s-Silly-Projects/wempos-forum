@@ -1,32 +1,354 @@
 # running your own Wempo's Forum
 
-wanna run your own forum? you can run your own copy of Wempo's Forum on
-your own Cloudflare account :3 a copy is two workers that share one D1
-database:
+wanna run your own forum? you can :3 there are two ways:
+
+- **[on your own Linux machine](#on-your-own-linux-machine)** (start here):
+  one download, one command, no Cloudflare account.
+- **[on Cloudflare](#on-your-own-cloudflare-account)**: the way
+  wempos-forum.com runs today.
+
+the forum is free software under the GNU AGPL, version 3 or later: if you run
+a changed copy for other people, you must
+[offer them its source code](#sharing-your-source-code).
+
+## on your own Linux machine
+
+### what you need
+
+- an x86_64 or arm64 Linux machine with glibc (Debian, Ubuntu, Fedora,
+  openSUSE and Arch work; Alpine doesn't, it has no glibc) and root (`sudo`).
+  already root (a fresh server or container often has no `sudo` at all)?
+  leave `sudo` off every command on this page.
+- about 2 GB of RAM (recommended) and 3 GB of free disk.
+- an internet connection while installing and updating.
+- a domain is optional. without one you can still try everything.
+
+### install
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/Wempo-s-Silly-Projects/wempos-forum/development/deploy/install.sh
+sudo bash install.sh
+```
+
+got a domain? point its DNS at the machine, then run this as the second
+command instead:
+
+```sh
+sudo bash install.sh --domain forum.example.org
+```
+
+other options: `--port N` (the forum's internal port, default 8787),
+`--ref NAME` (another branch or tag), `--source PATH` (install from a folder
+or `.tar.gz` you already have), `--no-start`. running the installer again keeps
+your data and secrets; pass the same `--domain` and `--port` every time, since
+it rewrites those from the options you give it.
+
+### what the installer does
+
+1. installs a few system tools with your package manager, if they're missing.
+2. downloads Node.js, pnpm, the Caddy web server and (only to build the
+   CAPTCHA) Go, at pinned versions, and checks each download's checksum.
+3. downloads the forum, installs its packages and builds the CAPTCHA.
+4. makes two system users (one for the forum, one for Caddy), your settings
+   file and your secret keys. secrets are never printed.
+5. installs the `forumctl` command and, with systemd, services that start the
+   forum at boot plus a nightly backup.
+6. starts the forum and checks that it answers.
+
+### make the owner account
+
+open `https://<your forum>/setup`. it asks for a setup key; get it with:
+
+```sh
+sudo forumctl setup-key
+```
+
+don't share that key. the setup page only works while the forum has no owner.
+
+no browser on hand, or setting up from a script? make the owner from the
+command line instead. it asks for the password (or reads one line from
+stdin) and runs the same checks as the setup page:
+
+```sh
+sudo forumctl make-owner yourname
+```
+
+the CAPTCHA turns away headless and automated browsers on purpose, so use a
+normal browser for the setup page, or `make-owner`.
+
+before anyone posts for the first time, the owner included, the forum asks a
+**quick check** at the top of the page: country, and birth month and year.
+fill it in once and posting works.
+
+after that, name your forum under **account** menu, **moderation desk**,
+**branding**.
+
+### HTTPS
+
+- **with `--domain`**: Caddy gets a real certificate for your domain by
+  itself. the DNS record has to point at this machine, and ports 80 and 443
+  have to be reachable from the internet.
+- **without `--domain`**: you still get HTTPS, with Caddy's own certificate
+  made on this machine. your browser warns once; click through, or trust
+  `/var/lib/wempos-forum-caddy/pki/authorities/local/root.crt`. the
+  forum never runs over plain `http`, because sign-in cookies need HTTPS.
+
+**firewall:** let in TCP 80 and 443. the installer doesn't touch your firewall.
+the forum's own port (8787) only listens on the machine itself; keep it that
+way.
+
+### everyday commands
+
+| command | what it does |
+|---|---|
+| `sudo forumctl status` | is it running, which version, newest backup |
+| `sudo forumctl start` / `stop` / `restart` | what it says |
+| `sudo forumctl logs [N]` | the last N log lines |
+| `sudo forumctl backup [FILE]` | back up everything now |
+| `sudo forumctl verify FILE` | check a backup without touching anything |
+| `sudo forumctl restore FILE` | replace the forum's data with a backup |
+| `sudo forumctl update [REF]` | install a newer version |
+| `sudo forumctl rollback [--with-data]` | go back to the release before the last update |
+| `sudo forumctl counts` | how many tables, rows, users and posts |
+| `sudo forumctl setup-key` | the key for the `/setup` page |
+| `sudo forumctl make-owner NAME` | make the owner account without a browser |
+| `sudo forumctl version` | what the running forum reports |
+| `sudo forumctl help` | the list |
+
+no systemd (a container, say)? `forumctl` runs the forum in the background.
+run `sudo forumctl start` after a reboot, and schedule your own backups.
+
+### settings
+
+edit `/var/lib/wempos-forum/forum.env`, then `sudo forumctl restart`.
+
+- `SITE_ORIGIN`: your forum's public address. empty means whatever people typed.
+- `CAPTCHA`: `anubis` (default) or `off`.
+- `ANALYTICS_ENABLED`: the private [visit counts](#11-visit-counts-optional).
+  **on** by default here; set `"false"` to count nothing.
+- `SOURCE_URL`: where the footer's **source code** link points.
+- `FLOOD_PER_MINUTE`, `FLOOD_BURST`, `FLOOD_CONCURRENT`: flood limits for one
+  visitor address. the commented lines in `forum.env` show the usual values;
+  0 turns one off.
+
+search already has its own database; turn the **search** module on in the
+desk's **modules** page, then open `/search` and build the index once.
+
+### backups
+
+with systemd the forum backs itself up every night at 04:30 (give or take 15
+minutes) into `/var/lib/wempos-forum/backups`, and keeps the 14 newest. the
+safety backups taken before an update or a restore count toward those 14.
+
+a backup on the same disk won't save you from a dead disk. copy one off the
+machine now and then:
+
+```sh
+sudo forumctl backup /root/forum-backup.tar.gz
+```
+
+**keep backups private.** they hold the databases, your settings **and your
+secret keys**. losing `PASSWORD_PEPPER` means nobody can sign in with a
+password, and anyone who gets a backup gets your whole forum.
+
+### restore
+
+```sh
+sudo forumctl verify /root/forum-backup.tar.gz    # optional: check it first
+sudo forumctl restore /root/forum-backup.tar.gz
+```
+
+restore checks the backup, takes a safety backup of what's there now, stops the
+forum, swaps the data in, checks every table against the backup and starts
+again. the files it replaced stay in `/var/lib/wempos-forum/before-restore/`
+(they hold secrets too; delete them when you're sure).
+
+**moving to a new machine:** install there first, copy the backup over, then
+`restore`. the web server's address isn't part of the backup, so give the
+installer your `--domain` and `--port` on the new machine.
+
+### update
+
+```sh
+sudo forumctl update
+```
+
+it backs up, installs the newest `development` version (or the branch or tag
+you name), restarts and checks the forum. if the new version doesn't come up
+healthy, it **rolls back by itself**: old code, and data as it was in the
+backup taken just before.
+
+a rerun of `install.sh` or an `update` keeps the `--domain` and `--port` you
+installed with (they're saved in `/var/lib/wempos-forum/install.conf`).
+
+`sudo forumctl rollback` goes back one release by hand and keeps your data.
+`--with-data` also restores the **newest** backup, so anything posted after that
+backup is gone.
+
+### moving a forum from Cloudflare
+
+already running the forum on Cloudflare? you can bring everything over, pictures
+and all.
+
+1. on the computer where you use wrangler, export the live database (it only
+   reads; nothing on Cloudflare changes):
+
+   ```bash
+   pnpx wrangler d1 export YOUR_DATABASE_NAME --remote --output forum-export.sql
+   ```
+
+2. copy `forum-export.sql` to the new machine, then:
+
+   ```bash
+   sudo forumctl import forum-export.sql
+   ```
+
+it backs up whatever's on the new machine first. Then it loads the export,
+checks that nothing in it is broken, brings it up to this version's database,
+rebuilds search and starts the forum again. The files it replaced are kept in
+`/var/lib/wempos-forum/before-import/`. Members sign in with their old
+passwords only if `PASSWORD_PEPPER` in `/var/lib/wempos-forum/secrets.env` is
+the same one the Cloudflare forum uses. Copy it over (through stdin or a
+file, never in chat or a commit), then run `sudo forumctl restart`.
+
+anything posted on the old forum after you export is not in the copy, so stop
+posting there (or put it in maintenance) before step 1.
+
+### with Docker
+
+rather keep it all in containers? same forum, same SQLite, same backups,
+just packaged as an image plus Caddy for HTTPS. you need Docker with the
+compose plugin (v2.24 or newer) and a copy of the source:
+
+```sh
+git clone https://github.com/Wempo-s-Silly-Projects/wempos-forum
+cd wempos-forum/deploy
+docker compose up -d --build        # first build takes a couple of minutes
+```
+
+open `https://localhost/` (Caddy signs its own certificate without a domain,
+so your browser warns once). for a real site, point your domain at the
+machine first, then:
+
+```sh
+printf 'DOMAIN=forum.example.com\nSITE_ORIGIN=https://forum.example.com\n' > .env
+docker compose up -d
+```
+
+`deploy/.env` is git-ignored. other settings it takes: `HTTP_PORT` and
+`HTTPS_PORT` (default 80 and 443), `CAPTCHA=off`, and any `forum.env`
+setting; a value there wins over `forum.env`.
+
+make the owner account at `https://localhost/setup` with the setup key:
+
+```sh
+docker compose exec forum forumctl setup-key
+```
+
+everyday commands, all run from `deploy/`:
+
+```sh
+docker compose exec forum forumctl help      # the list
+docker compose exec forum forumctl counts    # tables, users, posts
+docker compose logs -f forum                 # logs
+```
+
+**backups.** they land in the `forum-data` volume, under
+`/var/lib/wempos-forum/backups` (the 14 newest automatic ones are kept).
+copy one out to this machine, too:
+
+```sh
+docker compose exec forum forumctl backup
+docker compose exec -T forum forumctl backup - > forum-backup.tar.gz
+```
+
+**restore.** stop the forum first. the backup is checked before anything
+changes (a bad or damaged file is refused), and what's there now is kept as
+`backups/forum-before-restore-*.tar.gz`:
+
+```sh
+docker compose stop forum
+docker compose run --rm -T forum restore - < forum-backup.tar.gz
+docker compose start forum
+```
+
+that also works on a brand-new machine with an empty volume, which is how you
+move a Docker forum.
+
+**update.** pull the new source, then run the update script. it backs up,
+builds, restarts, and if the new version doesn't answer it puts the old image
+and the pre-update data back by itself:
+
+```sh
+git pull
+bash container/update.sh
+```
+
+the image before the update stays as `wempos-forum:before-update`.
+
+what's in the image: Debian 13 (pinned by digest), Node, the forum's
+packages and the Anubis CAPTCHA built from source with Go, each download
+checked against a published checksum, exactly like the installer. it runs as
+an unprivileged user (uid 10001). Caddy is the only thing listening on your
+ports, and the forum believes the visitor address header only from Caddy's
+fixed address on the private network (`TRUST_PROXY`).
+
+### where things live
+
+| path | what's there |
+|---|---|
+| `/var/lib/wempos-forum/` | your data: `forum.sqlite`, `search.sqlite`, `forum.env`, `secrets.env`, `Caddyfile`, `backups/` |
+| `/opt/wempos-forum/` | the program: releases, Node, Caddy and friends |
+| `/var/lib/wempos-forum-caddy/` | HTTPS certificates |
+
+### what's not included
+
+some things lean on services a copy on your machine doesn't have:
+
+- the Workers AI features: auto-translate and the WempoGPT / WemposClaude AI
+  moderation.
+- signing in with Wempo Accounts or Wempo Chat. your copy uses the forum's own
+  sign-in.
+- there's no visitor country, so country-based consent uses the default.
+
+## why SQLite, not Postgres
+
+- the forum's code already speaks SQLite (Cloudflare D1 is SQLite), so it runs
+  unchanged.
+- all 107 migrations apply with no changes.
+- the database is a plain file, so backup and restore are simple and exact:
+  every table is checksummed on the way in and on the way out.
+- when we tried translating to Postgres, it accepted 928 of 978 statements, and
+  it misreads `?1` numbered parameters.
+
+if a forum outgrows one machine, Postgres is still the documented path: see
+[off-cloudflare.md](off-cloudflare.md).
+
+## on your own Cloudflare account
+
+here a copy is two workers that share one D1 database:
 
 - **the forum** (this repository), and
 - **Wempo Accounts**, the sign-in site
   ([Wempo-s-Silly-Projects/wempo-accounts](https://github.com/Wempo-s-Silly-Projects/wempo-accounts)).
   members sign in there, and it sends them back to your forum signed in.
 
-this is the same pairing wempos-forum.com runs. the forum is free software
-under the GNU AGPL, version 3 or later: if you run a changed copy for other
-people, you must offer them its source code.
+this is the same pairing wempos-forum.com runs.
 
-## what you need
+### what you need
 
 - a Cloudflare account (the Workers free plan is enough to start).
 - Node.js 22 or newer and [pnpm](https://pnpm.io). use pnpm, not npm.
 - this repository and the Wempo Accounts repository, cloned.
 
-## 1. install
+### 1. install
 
 ```sh
 pnpm install
 pnpm exec wrangler login
 ```
 
-## 2. create the database
+### 2. create the database
 
 ```sh
 pnpm exec wrangler d1 create my-forum-data
@@ -35,7 +357,7 @@ pnpm exec wrangler d1 create my-forum-data
 keep the `database_name` and `database_id` it prints. Wempo Accounts uses
 this same database later.
 
-## 3. make your wrangler.toml
+### 3. make your wrangler.toml
 
 ```sh
 cp wrangler.example.toml wrangler.toml
@@ -60,7 +382,7 @@ line marked `CHANGE ME`:
 to use your own domain, add it as a custom domain for the worker in the
 Cloudflare dashboard, then set `SITE_ORIGIN` to it.
 
-## 4. apply the database migrations
+### 4. apply the database migrations
 
 ```sh
 D1_DATABASE=my-forum-data pnpm run db:migrate:remote
@@ -71,7 +393,7 @@ D1_DATABASE=my-forum-data pnpm run db:migrate:remote
 `SEARCH_DB` it also migrates the local search database, or the one named by
 `D1_SEARCH_DATABASE`.)
 
-## 5. set the secrets
+### 5. set the secrets
 
 secrets are never written in any file. set each one with Wrangler; it asks
 for the value:
@@ -98,91 +420,38 @@ value, the same on both workers) and set `CHAT_ORIGIN` in `wrangler.toml`
 `.dev.vars.example` lists every name with a short note, for local testing
 with `pnpm run dev` (copy it to `.dev.vars`, which is never committed).
 
-## 6. CAPTCHA
+### 6. CAPTCHA
 
-the forum's CAPTCHA is stock [Anubis](https://anubis.techaro.lol): upstream's
-own Go program, compiled to WebAssembly and run inside the forum's worker (in
-a Durable Object). think Wine, but from Go to Workers. the forum doesn't
-reimplement any of it, there is nothing else to host, and it works on the
-Workers Free plan. rate limits are always on as well.
+the forum's CAPTCHA is stock [Anubis](https://anubis.techaro.lol), compiled to
+WebAssembly and run inside the forum's worker (in a Durable Object). it works
+on the Workers Free plan, and rate limits are always on as well.
 
-`pnpm run deploy` builds it first (`scripts/build-anubis.ts`), so **the
-machine that deploys needs [Go](https://go.dev/dl/)** (Cloudflare's Workers
-builds has it). the script downloads upstream's release source, checks its
-SHA-256, and compiles it. no upstream file is edited; three small files in
-`anubis/shim/` are added at build time, and each says why:
+- `pnpm run deploy` builds it first (`scripts/build-anubis.ts`, which checks
+  the download's SHA-256), so **the machine that deploys needs
+  [Go](https://go.dev/dl/)** (Cloudflare's Workers builds has it).
+- `CAPTCHA` in `wrangler.toml` `[vars]` is `anubis` (default) or `off` (no
+  CAPTCHA at all, for local development and private forums). any other value,
+  including the retired `altcha`, means `anubis`. it needs the `ANUBIS` blocks
+  from `wrangler.example.toml`; without them there is no CAPTCHA.
+- the policy is upstream's default (`anubis/botPolicies.yaml`), except that
+  denies answer `403`. edit that file to change it. `/mcp`, feeds,
+  `/.well-known/`, `robots.txt`, `sitemap.xml`, `llms.txt`, static files and
+  signed-in or agent-token API calls are never checked.
+- passes are signed with a key derived from `PASSWORD_PEPPER`, or from the
+  optional `ANUBIS_SECRET` secret. changing it ends every visitor's pass.
+- the visitor's address comes from `CF-Connecting-IP` only. leave your zone's
+  **Remove visitor IP headers** Managed Transform off, or address rules and IP
+  bans can't tell visitors apart.
+- if Anubis can't start, the forum serves pages without the check and logs a
+  warning.
+- **upgrading Anubis:** change `VERSION` and `SHA256` in
+  `scripts/build-anubis.ts`, copy the new release's `data/botPolicies.yaml`
+  over `anubis/botPolicies.yaml` (keep the header and `DENY: 403`), and deploy.
+- settings from ALTCHA (`ALTCHA_HMAC_KEY`) or the older external Anubis
+  (`ANUBIS_URL`, `ANUBIS_PUBLIC_KEY_HEX`, the `ANUBIS_ACCESS_*` secrets) are
+  ignored and can be removed.
 
-- `bridge_js.go` lets the worker send the program an HTTP request.
-- `logrotate_js.go` fills in a file-owner call that WebAssembly doesn't have.
-- `stores.go` leaves out the bbolt, valkey and S3 challenge stores, which
-  can't work in a worker (and with them the program is over the worker size
-  cap). Anubis's default store, memory, is the one in use.
-
-the `CAPTCHA` setting goes in `wrangler.toml` under `[vars]` (it is not a
-secret):
-
-| `captcha` | what it does |
-|---|---|
-| `anubis` (default) | Anubis decides who gets a challenge before the forum serves a page. |
-| `off` | no CAPTCHA at all. meant for local development and private forums. |
-
-any other value, including the retired `altcha`, means `anubis`. it also
-needs the `ANUBIS` blocks from `wrangler.example.toml`; without them there is
-no CAPTCHA.
-
-how it works:
-
-- **the setup is upstream's
-  [subrequest authentication](https://anubis.techaro.lol/docs/admin/configuration/subrequest-auth)
-  recipe**, with the worker in nginx's place (`api/core/anubis.ts`). before
-  it serves a page, the worker asks Anubis's `/.within.website/x/cmd/anubis/api/check`.
-  `200` serves the page, `401` sends the visitor to Anubis's own challenge
-  page with a `307`, `403` is Anubis's deny page. everything under
-  `/.within.website/` goes straight to Anubis.
-- **who gets checked, the challenge and the pass cookie are all Anubis's.**
-  the policy is upstream's default (`anubis/botPolicies.yaml`), with one
-  change its docs ask for in this mode: denies answer `403`. edit that file
-  to change the policy, exactly as you would on any Anubis install.
-- **what the forum skips.** `/mcp`, feeds, `/.well-known/`, `robots.txt`,
-  `sitemap.xml`, `llms.txt` and static files are never checked, and neither
-  is an `/api/` caller with a session or an agent token. a signed-out `/api/`
-  caller Anubis wants to challenge gets `401 {"error":"captcha required"}`
-  and the app reloads into the challenge.
-- **the signing key.** the worker hands Anubis an `ED25519_PRIVATE_KEY_HEX`
-  derived from your `PASSWORD_PEPPER` (HKDF with a fixed label, never the
-  pepper itself), so passes survive a restart. set the optional
-  `ANUBIS_SECRET` secret to derive it from that instead. changing either one
-  ends every visitor's pass.
-- **one Anubis for the whole forum.** it lives in one Durable Object, so its
-  in-memory challenge store is shared by every visitor. when the object has
-  been asleep, the first visitor waits about half a second while the program
-  starts. if it restarts while someone is mid-challenge, they solve it again.
-- **the visitor's address** comes from Cloudflare's `CF-Connecting-IP`
-  header and nothing else. if your zone has the **Remove visitor IP headers**
-  Managed Transform on, the worker never gets that header: Anubis is then
-  told a placeholder (`192.0.2.1`), so it still challenges and denies by
-  User-Agent, but its rules that go by address (the verified search
-  crawlers) can't match and a pass isn't tied to an address. the forum's IP
-  bans can't tell visitors apart either. turn the transform off if you want
-  those.
-- **if Anubis can't start** the forum serves pages without the check and
-  logs a warning. it never takes the forum offline.
-- **locally**, `pnpm dev` builds it too when Go is installed; without Go it
-  runs with no CAPTCHA.
-
-**upgrading Anubis:** change `VERSION` and `SHA256` in
-`scripts/build-anubis.ts`, copy the new release's `data/botPolicies.yaml`
-over `anubis/botPolicies.yaml` (keep the header and `DENY: 403`), and deploy.
-
-Anubis is free software by Xe Iaso / Techaro (MIT licence). the compiled
-program also carries the Go runtime and its JavaScript glue (BSD-3-Clause)
-and Anubis's own Go dependencies; all are compatible with the forum's AGPLv3.
-
-if you ran ALTCHA (`ALTCHA_HMAC_KEY`) or the older external Anubis
-(`ANUBIS_URL`, `ANUBIS_PUBLIC_KEY_HEX`, the `ANUBIS_ACCESS_*` secrets), those
-settings are ignored now and can be removed.
-
-## 7. deploy the forum
+### 7. deploy the forum
 
 ```sh
 pnpm run deploy
@@ -191,7 +460,7 @@ pnpm run deploy
 always deploy with `pnpm run deploy`: it stamps the build with the current
 commit so open browser tabs know when to load fresh code.
 
-## 8. deploy Wempo Accounts alongside
+### 8. deploy Wempo Accounts alongside
 
 members sign in through Wempo Accounts, so your forum needs its own copy.
 clone
@@ -206,12 +475,12 @@ and follow its README, with these settings so the two workers find each other:
 then put the Accounts worker's name in the forum's `[[services]] service`
 line and its address in `ACCOUNTS_ORIGIN`, and run `pnpm run deploy` again.
 
-## 9. create the owner account
+### 9. create the owner account
 
 visit `https://<your forum>/setup` and enter your `SETUP_SECRET` to create
 the owner account. the setup page only works while the forum has no owner.
 
-## 10. name your forum
+### 10. name your forum
 
 signed in as the owner, open the **moderation desk** (in the header's
 **account** menu), then **branding** (`https://<your forum>/admin/branding`). fill in:
@@ -228,7 +497,7 @@ to the default (the name "Wempo's Forum" and its tagline and footer). the
 default tagline and footer are translated for each language; your own are
 shown exactly as you typed them. admins can change these too.
 
-## 11. visit counts (optional)
+### 11. visit counts (optional)
 
 the forum can count visits privately. when `ANALYTICS_ENABLED` is exactly
 `"true"` in `wrangler.toml`, each page view adds one to a total for that day
@@ -248,7 +517,7 @@ new copy counts nothing. to turn counting on, set it to `"true"` and deploy.
 to turn it off again, set it back to `"false"` (or delete the line) and
 deploy; the totals already counted expire on their own after 90 days.
 
-## 12. AutoMod (optional)
+### 12. AutoMod (optional)
 
 AutoMod lets a program you run yourself hide rule-breaking posts, hand out
 short bans and flag items for staff, through a private API. it is off unless
@@ -264,7 +533,7 @@ the key alone never turns it on, and with either one missing every
 it off or replace the key if it ever leaks, is in the
 [admin guide](admin-guide.md#automod-api).
 
-## 13. Full-text search (optional)
+### 13. Full-text search (optional)
 
 the `search` module adds a `/search` page that finds posts by any word in
 them, using D1's built-in full-text index (FTS5). it ships off, and it stays
@@ -302,13 +571,6 @@ with spoilers masked, and every result is checked against your main database
 before anyone sees it. you can delete the search database and rebuild it at
 any time.
 
-## moving off Cloudflare entirely
-
-this page is about running the forum on Cloudflare. the long-term plan is
-that the main forum also runs on a FLOSS stack with no Cloudflare tie. that
-plan (dependency register, target stack, D1 to PostgreSQL, phases) lives in
-[off-cloudflare.md](off-cloudflare.md).
-
 ## sharing your source code
 
 the forum is licensed under the GNU Affero General Public License, version 3
@@ -323,7 +585,15 @@ changed copy somewhere people can download it, then set `SOURCE_URL` in
 `wrangler.toml` to that address and deploy again. anything that is not an
 `https://` address is ignored and the default link is used instead.
 
+on your own Linux machine, put `SOURCE_URL` in
+`/var/lib/wempos-forum/forum.env` and run `sudo forumctl restart`. to run your
+changed copy there, install it with `--source`.
+
 ## updating later
+
+on your own Linux machine: `sudo forumctl update` (see [update](#update)).
+
+on Cloudflare:
 
 ```sh
 git pull

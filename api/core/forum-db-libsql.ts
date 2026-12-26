@@ -142,6 +142,9 @@ interface RoundTripStats { roundTrips: number; readonly parent: RoundTripStats |
 
 export class LibsqlForumDb implements ForumDb {
   readonly client: LibsqlClient;
+  // The shared handle a per-request view was made from (itself, when shared).
+  // Per-isolate caches key on this, not on the view.
+  readonly origin: LibsqlForumDb;
   // Calls made to the server. Over HTTP each one is a fetch, and a Worker on
   // the free plan gets 50 fetches per request, so tests watch this number.
   readonly stats: RoundTripStats;
@@ -152,6 +155,7 @@ export class LibsqlForumDb implements ForumDb {
 
   constructor(client: LibsqlClient, options: { memoReads?: boolean } = {}) {
     this.client = client;
+    this.origin = this;
     this.reads = options.memoReads ? new Map() : null;
     this.stats = { roundTrips: 0, parent: null };
   }

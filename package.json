@@ -32,6 +32,7 @@
     "libsql:token": "node scripts/libsql-token.ts token",
     "db:migrate:remote": "wrangler d1 migrations apply ${D1_DATABASE:-wempo-forum-data} --remote",
     "test": "node scripts/vendor-fetch.ts && node --test",
+    "test:server": "node scripts/vendor-fetch.ts && FORUM_TEST_RUNTIME=server node --test",
     "e2e": "node scripts/e2e.ts",
     "test:watch": "node scripts/vendor-fetch.ts && node --test --watch",
     "lint": "pnpm run lint:js && pnpm run lint:licenses",
