@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2016 # the node -e snippets are JavaScript template literals, meant literally
 # Copyright 2026 ItsWempo
 #
 # This file is part of Wempo's Forum.
