@@ -30,7 +30,7 @@ import assert from "node:assert/strict";
 import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedUser } from "./helpers/seed.ts";
 import { asFake, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
-import { bracketForYears, missingFacts } from "../api/core/member-facts.ts";
+import { COUNTRY_REQUIRED_MESSAGE, STATE_REQUIRED_MESSAGE, bracketForYears, missingFacts } from "../api/core/member-facts.ts";
 import { createFactsPrompt } from "#client/member-facts.js";
 
 const THIS_YEAR = new Date().getUTCFullYear();
@@ -111,6 +111,20 @@ test("an existing member without facts can read but not post until the quick che
   // Answers only fill blanks: a second answer changes nothing.
   await answer(env, session, { country: "GB", region: "", age: bornAged(14) });
   assert.deepEqual([factsRow(env, id)?.country, factsRow(env, id)?.region, factsRow(env, id)?.age_bracket], ["US", "TX", "18+"]);
+});
+
+test("a refused quick check names the fields it needs, with the same message and code", async () => {
+  const env = makeEnv({ CAPTCHA: "off" });
+  const id = await seedUser(env.__sqlite, { username: "apiuser", facts: false });
+  const session = forgeSession(env.__sqlite, id);
+  const refusal = async (body: Record<string, unknown>) => {
+    const response = await answer(env, session, body);
+    assert.equal(response.status, 400);
+    return response.json<{ error: string; code?: string; fields?: string[] }>();
+  };
+  assert.deepEqual(await refusal({}), { error: COUNTRY_REQUIRED_MESSAGE, code: "country_required", fields: ["country"] });
+  assert.deepEqual(await refusal({ country: "US" }), { error: STATE_REQUIRED_MESSAGE, code: "state_required", fields: ["region"] });
+  assert.deepEqual((await refusal({ country: "CA", age: 30 })).fields, ["age.birthYear", "age.birthMonth"]);
 });
 
 test("the sign-up consent country counts as answered; only the missing age is asked", async () => {
