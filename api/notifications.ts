@@ -242,6 +242,15 @@ function notifyStatement(db: ForumDb, userId: number, label: string, kind: strin
   ).bind(userId, nowSeconds(), capped, userId);
 }
 
+// The same plain notice, only while `sql` holds (the caller's constants, values
+// bound): for a batch whose other statements can turn out to change nothing.
+function notifyStatementIf(db: ForumDb, userId: number, label: string, onlyIf: { readonly sql: string; readonly binds: readonly unknown[] }): ForumStatement {
+  return db.prepare(
+    "INSERT INTO notifications (user_id, target_post_id, reply_id, created_at, label) " +
+      `SELECT ?, NULL, NULL, ?, ? WHERE ${onlyIf.sql}`,
+  ).bind(userId, nowSeconds(), String(label).slice(0, 200), ...onlyIf.binds);
+}
+
 // Stored list -> allowlist order, unknown entries dropped (a kind retired in
 // a later version simply stops counting).
 const parseMuted = (stored: unknown): string[] => {
@@ -367,4 +376,4 @@ async function handleNotificationsRoutes(request: Request, env: Env, url: URL, p
   return await handleNotificationsRoute(request, env, url, path, method);
 }
 
-export { notificationBatchStatements, unreadCount, handleNotificationsRoutes, notifyStatement };
+export { notificationBatchStatements, unreadCount, handleNotificationsRoutes, notifyStatement, notifyStatementIf };

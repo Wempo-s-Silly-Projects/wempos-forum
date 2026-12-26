@@ -29,6 +29,7 @@ import { forumDb, type ForumStatement } from "./core/forum-db.ts";
 import { requireAdmin } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson, requireMutationApplied } from "./core/http.ts";
+import { wroteRow } from "./core/write-result.ts";
 import type { ModuleEntry, ModuleState } from "./core/modules.ts";
 import {
   MODULES, dependentsOf, forgetModuleStates, moduleById, moduleEnvName, moduleStates,
@@ -177,6 +178,17 @@ function parseChange(body: Record<string, unknown> | null): ParsedChange {
   throw new HttpError(400, "that setting doesn't exist.");
 }
 
+// A second click on "reset" finds the row already gone. That's a reset that
+// worked, not an owner who lost the role mid-request, so say so.
+async function resetRow(
+  env: Env, deleteSql: string, existsSql: string, key: string, userId: unknown, log: ForumStatement[] = [],
+): Promise<void> {
+  const db = forumDb(env);
+  const result = (await db.batch([...log, db.prepare(deleteSql).bind(key, userId)])).at(-1);
+  if (wroteRow(result) || !(await db.prepare(existsSql).bind(key).first())) return;
+  requireMutationApplied(result);
+}
+
 async function moduleWrite(
   env: Env, request: Request, module: ModuleEntry, reset: boolean, value: unknown, userId: unknown,
 ): Promise<void> {
@@ -186,7 +198,7 @@ async function moduleWrite(
   }
   if (reset) {
     if (state.stored === null) return;
-    requireMutationApplied(await forumDb(env).prepare(RESET_MODULE_SQL).bind(module.id, userId).run());
+    await resetRow(env, RESET_MODULE_SQL, "SELECT 1 AS n FROM instance_modules WHERE id = ?", module.id, userId);
     return;
   }
   if (typeof value !== "boolean") throw new HttpError(400, "send true or false for that setting.");
@@ -205,8 +217,8 @@ async function settingWrite(
 ): Promise<void> {
   if (reset) {
     if (!stateOf(await settingStates(env, request), entry.key).changed) return;
-    await writeLogged(env, changeLog(env, entry, String(encodeValue(entry, entry.default)), userId),
-      forumDb(env).prepare(RESET_SETTING_SQL).bind(storedKey(entry.key), userId));
+    await resetRow(env, RESET_SETTING_SQL, "SELECT 1 AS n FROM site_settings WHERE key = ?", storedKey(entry.key), userId,
+      changeLog(env, entry, String(encodeValue(entry, entry.default)), userId));
     return;
   }
   const encoded = String(encodeValue(entry, cleanValue(entry, value)));
