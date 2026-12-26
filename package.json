@@ -21,6 +21,11 @@
   "packageManager": "pnpm@12.29.0",
   "scripts": {
     "setup:local": "node scripts/setup-local.ts",
+    "handover:backup": "node handover/bin/backup.ts",
+    "handover:restore": "node handover/bin/restore.ts",
+    "handover:drill": "node handover/bin/drill.ts",
+    "handover:seal": "node handover/bin/seal.ts",
+    "handover:unseal": "node handover/bin/unseal.ts",
     "dev": "node scripts/build-anubis.ts --optional && wrangler dev --local --infer-origin-from-routes=false",
     "deploy": "node scripts/build-anubis.ts && wrangler deploy --keep-vars --var COMMIT_SHA:$(git rev-parse --short HEAD)",
     "db:migrate:local": "node scripts/migrate-local.ts",

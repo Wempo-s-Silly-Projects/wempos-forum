@@ -51,6 +51,8 @@ path = [
   "migrations/**",
   "migrations-search/**",
   "docs/**",
+  "handover/**/*.md",
+  "handover/*.txt",
   "*.md",
 ]
 precedence = "aggregate"
