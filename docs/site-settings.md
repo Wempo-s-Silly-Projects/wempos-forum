@@ -48,9 +48,6 @@ two kinds of row share the list:
 | `reserved_usernames` | users | text, names split by `\|` | empty | names nobody can sign up with, matched without caring about case. `*` matches any run of letters, numbers or `_`, so `mod*` blocks `moderator`. entries may use letters, numbers, `_` and `*` only. sign-up says "that username isn't allowed." and never which rule it hit. same name as Discourse's. unlike Discourse, usernames stay ASCII (no unicode usernames, to avoid look-alike names), and there's no rename cooldown because members can't rename |
 | `kid_accounts_enabled` | users | on/off (public) | off | lets kids 9 to 12 in the U.S. ask for an account with a parent's signed consent (docs/kid-accounts.md). stays off until an adult has reviewed the setup; does nothing until outgoing mail is set up and `kid_consent_inbox` is filled in. public so the sign-in page can show the parent link |
 | `kid_consent_inbox` | users | email address | `itswempo@wempos-forum.com` | where parents email the signed consent form; parents see it on the consent page and in the form |
-| `eu_consent_age_enforced` | users | bool | off | adding a recovery email needs the age each European country sets for agreeing to data use alone (13 to 16; laws and sources in `api/core/eu-consent-ages.ts`). it never blocks an account or a sign-up. see [the country switches](#the-country-switches). not a Discourse setting. not public |
-| `national_minimum_age_enforced` | users | bool | off | new sign-ups follow laws that set a minimum age for using social networks (`api/core/national-minimum-ages.ts`; only Greece for now, under 15 from 2027). it isn't clear if that law covers this forum, so Wempo decides. see [the country switches](#the-country-switches). not a Discourse setting. not public |
-| `uk_block_enabled` | users | bool | off | closes the forum to visitors from the UK with HTTP 451, except for what a UK member needs to leave with their data. see [the country switches](#the-country-switches). not a Discourse setting. not public |
 | `automatically_unpin_topics` | posting | bool | on | with the `pin-options` module on, opening a pinned post unpins it for that reader (Discourse waits until the reader reaches the bottom; this forum counts the open). members can always unpin a post for themselves. does nothing while the module is off. same name and default as Discourse's |
 | `suggested_topics` | posting | int | 5 | with the `suggested-topics` module on, how many posts show under a post (0 to 25; 0 shows none). same name and default as Discourse's |
 | `suggested_topics_max_days_old` | posting | int | 180 | with the `suggested-topics` module on, posts with no activity for this many days aren't suggested (0 means no limit). same name and default as Discourse's |
@@ -102,96 +99,6 @@ two kinds of row share the list:
 | `send_welcome_message` | users | bool | on | new members get one welcome notification right after sign-up (the `welcome` module). same name as Discourse's |
 | `welcome_message_text` | users | string (200) | empty | one line of plain text for the welcome notification; empty uses the built-in, translated one |
 | `translation_use_gemma` | localization | bool | off | the `translate` module uses Workers AI's `@cf/google/gemma-4-26b-a4b-it` instead of `@cf/meta/m2m100-1.2b`. did better than m2m100 on 6 of 10 sample sentences in a small side-by-side (2026-12-17; it still garbles the rarest languages), about the same neurons. opt-in until a bigger, blind test says otherwise. still Cloudflare-hosted with zero data retention. flipping it translates posts afresh (the model is part of the cache hash). not a Discourse setting |
-
-## the country switches
-
-all three start off, and all three are Wempo's call. this isn't legal advice.
-
-### `eu_consent_age_enforced`
-
-**when to use it:** you want optional things that rest on consent to follow each
-European country's own age for agreeing alone (GDPR article 8).
-
-**what it does:** the recovery email is the one optional thing here with its own
-consent box, so that's what it covers. a member can only add one if they're old
-enough by the country on their account *and* the one Cloudflare sees. if they
-aren't, the answer is the same "isn't switched on here yet" as when email is
-off, with no mention of an age.
-
-**what it doesn't do:**
-
-- it never blocks a sign-up or an account. accounts rest on the contract with
-  the member (section 3 of `/privacy`), not on consent, and nothing optional is
-  asked for at sign-up, so there's nothing there to gate.
-- it doesn't remove a recovery email someone already has.
-- the forum only keeps an age group, so everyone in "13-15" counts as 13. in a
-  country that says 14 or 15, someone who is already 15 can't add one yet
-  either. they can still save backup codes and use a passkey.
-- it does nothing for Switzerland, which has no fixed age.
-- it doesn't update itself. rows with `verified: false` weren't read in the law
-  or on an official page, so check those before you rely on them.
-
-### `national_minimum_age_enforced`
-
-this is a different kind of law: a minimum age to *use* a social network, not to
-agree to data use.
-
-**when to use it:** you've decided the forum should follow these laws. whether
-Greece's Law 5350/2026 covers a forum this small, run from outside the EU, isn't
-clear, so Wempo decides.
-
-**what it does:** from 1 January 2027, someone who picks Greece, or whose
-connection is there, can't make an account in a year when they turn 14 or
-younger. Greece counts everyone's birthday as 1 January, so only the birth year
-matters: in 2027 that's anyone born in 2013 or later. the refusal is the
-sign-up form's usual neutral one, and nothing is stored.
-
-**what it doesn't do:**
-
-- it does nothing before the law's start date, even when it's on.
-- it doesn't touch members who already joined.
-- it doesn't check anyone's real age. it goes by what people type in.
-- it doesn't edit the terms. `/terms` only names the usual minimums, so add a
-  line there before you turn this on.
-
-### `uk_block_enabled`
-
-**when to use it:** the forum can't meet the UK's online safety rules right
-now, and closing it there beats running it without them.
-
-**what it does:** a request Cloudflare places in the UK (`GB`) gets a short 451
-page, or JSON with the code `uk_unavailable` on `/api`, `/mcp` and `/a2a`.
-that's posts, chat, DMs, search, feeds, the sitemap, uploaded images and
-sign-up. it's the same on every address the forum answers on. nobody anywhere can sign up with the UK as their country either.
-members in the UK can still sign in, but that only lets them download their
-data, delete their account and sign out. they can't read anything, and the
-session they get back leaves out who invited them, unread counts and the
-welcome post. `/privacy`, `/terms`, `/take-it-down` and `/report-illegal` stay
-open to everyone. staff in the UK can open the desk's site settings, so you can
-turn it off again from there, but not reports, posts or members.
-
-**the log:** every time the switch really changes, the date and "on" or "off"
-are saved in the same step, as a `uk_block_log.<time>` row in `site_settings`.
-nothing in the forum edits or deletes those rows. the owner's
-`GET /api/admin/settings` returns the last 100 as `ukBlockLog`, newest first.
-
-**what it doesn't do:**
-
-- it doesn't delete or hide UK members' accounts or posts. everyone else still
-  sees them.
-- it doesn't cover the Isle of Man, Jersey or Guernsey. they have their own
-  country codes (`IM`, `JE`, `GG`) and their own laws.
-- it doesn't block a request with no known country.
-- it doesn't close the blog or Wempo Accounts. those are separate Workers with
-  their own code.
-- a UK member's download has their uploaded pictures listed, but not the
-  picture files, because images are blocked. they can email for those.
-- it goes by where the connection comes from, so it can be wrong about someone.
-- it doesn't change the rules for the time before it was switched on.
-
-if the settings can't be read, UK requests are blocked until they can. new
-routes are blocked for the UK by default: the allowlist is in
-`api/core/uk-block.ts`, and `tests/uk-block.test.ts` checks every route.
 
 ## naming (for people coming from Discourse)
 

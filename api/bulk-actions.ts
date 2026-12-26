@@ -21,17 +21,13 @@
 // Bulk actions (Discourse-parity A26; Discourse's topic bulk actions, rebuilt
 // with no Discourse code). Module bulk-actions, off by default, admin/owner
 // only. Staff pick up to 50 post ids in the desk:
-//   POST /api/admin/bulk-hide  { ids, reason?, memberReason?, rule?, law? }
-//     -> { hidden, postIds, skipped }  (reason is for the admin log only;
-//     memberReason/rule/law go into the author's statement of reasons)
+//   POST /api/admin/bulk-hide  { ids, reason? } -> { hidden, postIds, skipped }
 // RESTORE is not new: the existing /api/admin/posts/unhide already takes up to
 // 50 ids and follows v4's "who releases which hold" (a case hold is never
 // released there). Hiding goes through v4 holds only: each hide writes its
 // `staff` hold in the same batch, open reports on those posts close as
 // actioned, and the action is logged to mod_staff_events. Staff authors' posts
 // and non-public rows are skipped (counted, never touched).
-import { postStatements } from "./core/statements.ts";
-import { readStatementReason } from "./statements.ts";
 import { assertNotBanned, requireStaff } from "./core/auth.ts";
 import { forumDb } from "./core/forum-db.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -62,7 +58,6 @@ export async function handleBulkRoutes(request: Request, env: Env, url: URL): Pr
   const ids = parseBulkIds(body.ids);
   if (!ids) throw new HttpError(400, `send between 1 and ${BULK_MAX} post ids.`);
   const reason = typeof body.reason === "string" ? body.reason.normalize("NFC").trim().substring(0, 500) : "";
-  const told = readStatementReason(body, env);
   const db = forumDb(env);
   const { results = [] } = await db.prepare(
     `SELECT p.id FROM posts p JOIN users u ON u.id = p.author_id WHERE p.id IN (${marks(ids.length)}) ` +
@@ -72,9 +67,7 @@ export async function handleBulkRoutes(request: Request, env: Env, url: URL): Pr
   if (!eligible.length) throw new HttpError(409, "none of those posts can be hidden here.");
   const now = nowSeconds();
   const inList = marks(eligible.length);
-  const statements = postStatements(db, "bulk_hide", eligible, { ...told, decidedBy: me, now }, "public");
   const out = await db.batch([
-    ...statements,
     // The visibility guard keeps a concurrent hide from being double-counted.
     db.prepare(`UPDATE posts SET visibility = 'hidden' WHERE id IN (${inList}) AND visibility = 'public' RETURNING id`).bind(...eligible),
     ...eligible.map((id) => postHoldStatement(db, id, "staff", me, now)),
@@ -84,7 +77,7 @@ export async function handleBulkRoutes(request: Request, env: Env, url: URL): Pr
       .bind(...eligible),
   ]);
   // RETURNING, not meta.changes: D1 also counts the guest-cache trigger rows.
-  const hidden = out[statements.length]?.results?.length ?? 0;
+  const hidden = out[0]?.results?.length ?? 0;
   if (!hidden) throw new HttpError(409, "another admin already hid those posts.");
   await db.prepare(
     "INSERT INTO mod_staff_events (actor_id, action, reason, before_json, after_json, created_at) VALUES (?, 'bulk_hide', ?, ?, ?, ?)",

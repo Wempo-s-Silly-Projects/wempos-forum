@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // v5.92 desk consolidation (owner plan items 7-10): the merged desk tabs.
-// Reports = illegal-content + post + profile + DM reports behind a type filter; Chat & DM log =
+// Reports = post + profile + DM reports behind a type filter; Chat & DM log =
 // the lobby log and the DM log behind a Lobby / DMs switch; Media = images,
 // avatars and GIFs as parts of one page; Site health carries Visits as a
 // part. Same /api routes and shapes as before — each view only regroups what
@@ -31,7 +31,6 @@ import { t } from "../i18n.ts";
 import { createDmReportQueue } from "./automod.ts";
 import { createChatAccounts, createChatMessages, createChatReports } from "./wempo-chat.ts";
 import { createAttachmentQueue, createAvatarQueue, createEmojiQueue, createGifQueue } from "./media.ts";
-import { createIllegalReportQueue } from "./illegal-reports.ts";
 import { createProfileReportQueue, createReportQueue } from "./reports.ts";
 import { createSiteHealthPanel } from "./site-health.ts";
 import { createVisitsPanel, visitsUrl } from "./visits.ts";
@@ -40,7 +39,7 @@ import type { VisitsData } from "./visits.ts";
 
 type DeskFetcher = <T = unknown>(url: string) => Promise<T>;
 type DeskUser = { role?: unknown } | null | undefined;
-type ReportView = "illegal" | "posts" | "profiles" | "dms";
+type ReportView = "posts" | "profiles" | "dms";
 type ChatView = "reports" | "lobby" | "accounts";
 type HealthData = Parameters<typeof createSiteHealthPanel>[0];
 
@@ -106,7 +105,6 @@ export const deskRedirectPath = (section: string): string | null =>
 
 export const REPORT_VIEWS: readonly [DeskView<"all">, ...DeskView<ReportView>[]] = Object.freeze([
   { view: "all", labelKey: "desk.reports.all" },
-  { view: "illegal", labelKey: "admin.section.illegalReports" },
   { view: "posts", labelKey: "admin.section.reports" },
   { view: "profiles", labelKey: "admin.section.profileReports" },
   { view: "dms", labelKey: "admin.section.dmReports" },
@@ -119,7 +117,6 @@ export const CHAT_VIEWS: readonly [DeskView<ChatView>, ...DeskView<ChatView>[]] 
 ]);
 
 const REPORT_PARTS: readonly ReportPart[] = Object.freeze([
-  { view: "illegal", url: "/api/admin/illegal-reports", field: "illegalReports", labelKey: "admin.section.illegalReports", ledeKey: "admin.lede.illegalReports" },
   { view: "posts", url: "/api/admin/reports", field: "reports", labelKey: "admin.section.reports", ledeKey: "admin.lede.reports" },
   { view: "profiles", url: "/api/admin/profile-reports", field: "profileReports", labelKey: "admin.section.profileReports", ledeKey: "admin.lede.profileReports" },
   { view: "dms", url: "/api/admin/dm-reports", field: "dmReports", labelKey: "admin.section.dmReports", ledeKey: "admin.lede.dmReports" },
@@ -128,7 +125,6 @@ const REPORT_PARTS: readonly ReportPart[] = Object.freeze([
 type ReportItems<F extends (items: never, ...rest: never[]) => unknown> = Parameters<F>[0];
 
 const REPORT_BUILDERS = Object.freeze({
-  illegal: (items: ReportItems<typeof createIllegalReportQueue>, document: Document) => createIllegalReportQueue(items, document),
   posts: (items: ReportItems<typeof createReportQueue>, document: Document, user: { role?: unknown } | null) =>
     createReportQueue(items, document, user),
   profiles: (items: ReportItems<typeof createProfileReportQueue>, document: Document, user: { role?: unknown } | null) =>

@@ -66,13 +66,9 @@ function asRecord(value: unknown): Readonly<Record<string, unknown>> {
   return value !== null && typeof value === "object" ? (value as Record<string, unknown>) : {};
 }
 
-// Everyday codes that aren't the ISO ones the country rules compare with.
-const COUNTRY_ALIASES: ReadonlyMap<string, string> = new Map([["UK", "GB"], ["EL", "GR"]]);
-
 export function normalizeCountry(value: unknown): string {
   if (typeof value !== "string") return "";
-  const typed = value.trim().toUpperCase();
-  const code = COUNTRY_ALIASES.get(typed) ?? typed;
+  const code = value.trim().toUpperCase();
   return COUNTRY_PATTERN.test(code) && !NOT_A_COUNTRY.has(code) ? code : "";
 }
 

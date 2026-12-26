@@ -57,12 +57,6 @@ const GUEST_API_PATHS = new Set([
   // TAKE IT DOWN requests (api/take-it-down.ts): the law wants anyone to be
   // able to ask, account or not.
   "/api/take-it-down",
-  // Illegal-content reports (api/illegal-reports.ts): the same, for DSA Art. 16
-  // and the Online Safety Act. The staff routes under /api/admin stay closed.
-  "/api/illegal-reports",
-  "/api/illegal-reports/page",
-  "/api/illegal-reports/status",
-  "/api/illegal-reports/complaint",
 ]);
 const GUEST_API_PREFIXES = ["/api/auth/", "/api/relay/", "/api/chat-link/", "/api/automod/", "/api/key/", "/api/legal/"];
 
