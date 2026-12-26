@@ -84,16 +84,19 @@ export class SqliteStatement {
       changed_db: changes > 0,
       size_after: 0,
     });
+    // D1 counts total_changes() around the statement, so rows written by
+    // triggers and cascades count too; node:sqlite's own `changes` leaves
+    // them out.
+    const before = this.owner.totalChanges();
     if (statement.columns().length > 0) {
       // A statement can return rows AND write (INSERT ... RETURNING).
-      const before = this.owner.totalChanges();
       const results = statement.all(...this.params).map((row) => ({ ...row }));
       const changes = this.owner.totalChanges() - before;
       const lastRowId = changes > 0 ? this.owner.lastRowId() : 0;
       return { success: true, results, meta: meta(changes, lastRowId, results.length) };
     }
     const info = statement.run(...this.params);
-    return { success: true, results: [], meta: meta(Number(info.changes), Number(info.lastInsertRowid), 0) };
+    return { success: true, results: [], meta: meta(this.owner.totalChanges() - before, Number(info.lastInsertRowid), 0) };
   }
 
   async first(column?: string): Promise<Row | SQLOutputValue | null> {
@@ -153,11 +156,11 @@ export class SqliteD1 {
   }
 
   totalChanges(): number {
-    return Number((this.sqlite.prepare("SELECT total_changes() AS n").get() as Row).n);
+    return Number((this.statement("SELECT total_changes() AS n").get() as Row).n);
   }
 
   lastRowId(): number {
-    return Number((this.sqlite.prepare("SELECT last_insert_rowid() AS n").get() as Row).n);
+    return Number((this.statement("SELECT last_insert_rowid() AS n").get() as Row).n);
   }
 
   prepare(sql: string): SqliteStatement {
