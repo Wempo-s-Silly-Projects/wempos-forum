@@ -408,7 +408,7 @@ test("activate drops old build caches, but keeps one an open tab still uses", as
   assert.deepEqual(notes.map((url) => new URL(url).pathname), ["/__forum-sw/client/open-tab"]);
 });
 
-test("pinned jsDelivr files are cached only when their bytes match the SRI hash", async () => {
+test("pinned jsDelivr files are used and cached only when their bytes match the SRI hash", async () => {
   const body = "export const x = 1;";
   const good = "sha384-" + createHash("sha384").update(body).digest("base64");
   const bad = "sha384-" + createHash("sha384").update("other").digest("base64");
@@ -420,7 +420,7 @@ test("pinned jsDelivr files are cached only when their bytes match the SRI hash"
   assert.equal(await text(await worker.fire("fetch", sub(url, "", { integrity: good }))), body);
   assert.equal(fetched, 1, "second answer from the cache");
   const other = "https://cdn.jsdelivr.net/npm/zzfx@1.4.0/zzfx.js";
-  await worker.fire("fetch", sub(other, "", { integrity: bad }));
+  await assert.rejects(worker.fire("fetch", sub(other, "", { integrity: bad })));
   assert.equal(need(caches.stores.get("forum-cdn-v1"), "cdn").has(other), false);
 });
 
@@ -522,4 +522,27 @@ test("the shell is kept clean when the asset server redirects /offline.html to /
   const store = need(guest.caches.stores.get(CACHE(X)), "x");
   assert.equal(store.has(ORIGIN + "/offline.html"), false);
   assert.ok(store.has(ORIGIN + "/__forum-sw/complete"), "the build itself still installs");
+});
+
+test("jsDelivr blocked, silent or tampered with: the same pinned file comes from the forum itself", async () => {
+  const good = "export const lib = 1;";
+  const integrity = "sha384-" + Buffer.from(await webcrypto.subtle.digest("SHA-384", new TextEncoder().encode(good))).toString("base64");
+  const url = "https://cdn.jsdelivr.net/npm/lib@1.0.0/index.js";
+  const load = async (direct: () => Promise<Response>, copy: string) => {
+    const asked: string[] = [];
+    const worker = loadWorker({ fetchImpl: async (input) => {
+      const address = typeof input === "string" ? input : input.url;
+      asked.push(address);
+      return address === url ? direct() : new Response(copy);
+    } });
+    const answer = await worker.fire("fetch", sub(url, "", { mode: "cors", integrity } as RequestInit)).then(async (response) => response?.text(), () => "failed");
+    return { answer, asked };
+  };
+  const refused = async () => { throw new TypeError("blocked"); };
+  assert.deepEqual(await load(async () => new Response(good), "unused"), { answer: good, asked: [url] });
+  for (const direct of [refused, async () => new Response("a login page")]) {
+    assert.deepEqual(await load(direct, good), { answer: good, asked: [url, "/cdn-copy/npm/lib@1.0.0/index.js"] });
+  }
+  assert.equal((await load(refused, "changed")).answer, "failed", "the copy is checked too");
+  assert.equal((await load(() => new Promise(() => {}), good)).answer, good, "no answer at all");
 });

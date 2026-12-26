@@ -1030,7 +1030,7 @@ dialog h2 {
   color: var(--error-ink);
 }
 
-/* No-module notice (v5.73, B3): shown only by the nomodule
+/* No-module notice (v5.73, B3) and #boot-notice (boot-loader.js): the nomodule one is shown by
    /js/legacy-notice.js, i.e. in browsers that cannot run the forum. */
 .legacy-notice {
   width: min(100% - 2rem, 780px);

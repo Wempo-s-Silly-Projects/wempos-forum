@@ -72,7 +72,7 @@ export interface Answer { status: number; headers: http.OutgoingHttpHeaders; bod
 const cdnFiles = new Map<string, string>((VENDOR_PINS as readonly (readonly string[])[])
   .map(([file, spec]) => ["/npm/" + spec, join(ROOT, "public", "js", "vendor", file as string)]));
 
-function fromCdn(path: string): Answer {
+export function fromCdn(path: string): Answer {
   const file = cdnFiles.get(path);
   if (!file) return { status: 404, headers: {}, body: Buffer.from("not pinned") };
   return {

@@ -42,6 +42,7 @@ import { LIVE_PATH, openLiveConnection, pokeAfterWrite } from "./api/live/live.t
 import { adminHostRouting, adminOrigin, handleAdminHandoff, markAdminHost } from "./api/admin-host.ts";
 import { EMOJI_SETS, emojiSetFor, handleEmojiStylesheet } from "./api/core/emoji-set.ts";
 import { BOOT_ISLAND_ANCHOR, buildBootIsland, islandScript, routeDataPath, wantsBootIsland, type AnswerRequest, type IslandEntry } from "./api/boot-island.ts";
+import { handleCdnCopy } from "./api/cdn-copy.ts";
 import { handlePollRoutes } from "./api/polls.ts";
 import { handleBookmarkRoutes } from "./api/bookmarks.ts";
 import { handleGifRoutes } from "./api/gifs.ts";
@@ -758,6 +759,8 @@ async function answerRequest(request: Request, env: Env, ctx: ExecutionContext):
   const otherHost = adminHostRouting(request, env, url);
   if (otherHost) return otherHost;
   if (url.pathname.startsWith("/api/")) return apiResponse(request, env, ctx, url);
+  const library = await handleCdnCopy(request, url);
+  if (library) return library;
   const maintenanceSurface = await maintenancePublicResponse(request, env, url.pathname);
   if (maintenanceSurface) return maintenanceSurface;
   const loginWall = await loginRequiredAgentResponse(request, env, url.pathname, wantsMarkdown(request));

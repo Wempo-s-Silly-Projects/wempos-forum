@@ -32,7 +32,7 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import { chromium, devices, firefox, type Browser, type BrowserContext, type Page } from "playwright";
 import { BASE_URL, Person, closeBrowser, stateFile } from "./browser.ts";
 import { callAs } from "./people.ts";
-import { startCdnTunnel, startSlowLine, type Answer, type SlowLine } from "./slow-line.ts";
+import { fromCdn, startCdnTunnel, startSlowLine, type Answer, type SlowLine } from "./slow-line.ts";
 
 const COLD_CONTENT_MS = 2000;
 const WARM_CONTENT_MS = 1000;
@@ -46,7 +46,7 @@ const LONG_THREAD_REPLIES = 100;
 const FILLER = "the quick brown fox builds a silly little forum and says hi to everyone here :3 ".repeat(4);
 
 const POST = ".post-card .post-body";
-interface Target { readonly name: string; readonly path: () => string; readonly shows: string; readonly member?: boolean }
+interface Target { readonly name: string; readonly path: () => string; readonly shows: string; readonly member?: boolean; readonly requests?: number }
 let thread = 0;
 let longThread = 0;
 const TARGETS: readonly Target[] = [
@@ -58,18 +58,24 @@ const TARGETS: readonly Target[] = [
   { name: "thread, member", path: () => `/posts/${thread}`, shows: POST, member: true },
   { name: "100 replies", path: () => `/posts/${longThread}`, shows: POST },
   { name: "profile", path: () => "/users/member_a", shows: ".profile-card h1, [data-first-screen] h1" },
-  { name: "settings, member", path: () => "/?settings", shows: ".settings-hub h1, [data-first-screen] h1", member: true },
+  { name: "settings, member", path: () => "/?settings", shows: ".settings-hub h1, [data-first-screen] h1", member: true, requests: 42 }, // every tab's own data
 ];
 
 let line: SlowLine;
 let tunnel: { port: number; stop(): Promise<void> };
+let blockedTunnel: typeof tunnel;
 const browsers: Browser[] = [];
 
-async function launch(engine: string): Promise<Browser> {
+// A machine's own proxy (cloud containers set one) would fetch jsDelivr for
+// real, past the slow line: these browsers never hear of it.
+const NO_PROXY_ENV = Object.fromEntries(Object.entries(process.env)
+  .flatMap(([name, value]) => (value === undefined || /proxy/i.test(name) ? [] : [[name, value] as const])));
+// `cdn: false`: an ad blocker or a school network that refuses jsDelivr.
+async function launch(engine: string, { cdn = true } = {}): Promise<Browser> {
   const browser = engine === "firefox"
-    ? await firefox.launch({ proxy: { server: `http://127.0.0.1:${tunnel.port}` } })
-    : await chromium.launch({ args: [`--ignore-certificate-errors-spki-list=${line.certificateKey}`, "--no-proxy-server",
-      `--host-resolver-rules=MAP cdn.jsdelivr.net 127.0.0.1:${line.port}`] });
+    ? await firefox.launch({ env: NO_PROXY_ENV, proxy: { server: `http://127.0.0.1:${(cdn ? tunnel : blockedTunnel).port}` } })
+    : await chromium.launch({ env: NO_PROXY_ENV, args: [`--ignore-certificate-errors-spki-list=${line.certificateKey}`, "--no-proxy-server",
+      `--host-resolver-rules=MAP cdn.jsdelivr.net 127.0.0.1:${cdn ? line.port : 1}`] });
   browsers.push(browser);
   return browser;
 }
@@ -117,7 +123,7 @@ async function until(page: Page, expression: string): Promise<void> {
 }
 const appIsUp = (page: Page) => until(page, APP_IS_UP);
 
-interface Visit { readonly content: number; readonly kbBefore: number; readonly requests: number }
+interface Visit { readonly content: number; readonly kbBefore: number; readonly requests: number; readonly paths: string }
 async function visit(page: Page, path: string, quietMs: number): Promise<Visit> {
   const from = line.log.length;
   const start = performance.now();
@@ -128,7 +134,7 @@ async function visit(page: Page, path: string, quietMs: number): Promise<Visit> 
   const content = await page.evaluate<number>(CONTENT_AT);
   const seen = line.log.slice(from);
   const before = seen.filter((entry) => entry.at <= start + content).reduce((sum, entry) => sum + entry.bytes, 0);
-  return { content: Math.round(content), kbBefore: Math.round(before / 1024), requests: seen.length };
+  return { content: Math.round(content), kbBefore: Math.round(before / 1024), requests: seen.length, paths: seen.map((entry) => entry.path).join("\n") };
 }
 
 function report(row: string): void {
@@ -184,11 +190,13 @@ before(async () => {
   assert.match(liveCommit, /^[0-9a-f]{7,}$/, "the forum must be stamped like a deploy");
   line = await startSlowLine(BASE_URL);
   tunnel = await startCdnTunnel(line.port);
+  blockedTunnel = await startCdnTunnel(1); // nothing listens there
 });
 
 after(async () => {
   for (const browser of browsers) await browser.close();
   await tunnel?.stop();
+  await blockedTunnel?.stop();
   await line?.stop();
 });
 
@@ -207,13 +215,41 @@ for (const engine of (process.env.E2E_BROWSERS ?? "chromium").split(",")) {
           assert.deepEqual(errors, []);
           assert.ok(cold.content <= COLD_CONTENT_MS, `first visit took ${cold.content} ms, limit ${COLD_CONTENT_MS}`);
           assert.ok(cold.kbBefore <= KB_BEFORE_CONTENT, `${cold.kbBefore} KB before content, limit ${KB_BEFORE_CONTENT}`);
-          const limit = target.member ? COLD_REQUESTS.member : COLD_REQUESTS.guest;
-          assert.ok(cold.requests <= limit, `${cold.requests} requests on a first visit, limit ${limit}`);
+          const limit = target.requests ?? (target.member ? COLD_REQUESTS.member : COLD_REQUESTS.guest);
+          assert.ok(cold.requests <= limit, `${cold.requests} requests on a first visit, limit ${limit}:\n${cold.paths}`);
           assert.ok(warm.content <= WARM_CONTENT_MS, `return visit took ${warm.content} ms, limit ${WARM_CONTENT_MS}`);
         } finally {
           await context.close();
         }
       });
+    }
+  });
+
+  test(`${engine}: with jsDelivr blocked the forum still starts, or says what is wrong`, async () => {
+    const browser = await launch(engine, { cdn: false });
+    // The Worker's own copy route asks the real jsDelivr (tests/cdn-copy.test.ts
+    // covers it); here its answer comes from the vendor cache.
+    line.rewrite = (path, answer) => (path.startsWith("/cdn-copy/") ? fromCdn(path.slice("/cdn-copy".length)) : answer);
+    const context = await phone(browser);
+    const bare = await browser.newContext({ ignoreHTTPSErrors: engine === "firefox", serviceWorkers: "block" });
+    try {
+      const { page, errors } = await openPage(context, POST);
+      await page.goto(line.origin + "/", { waitUntil: "commit" });
+      const blocked = await page.evaluate<boolean>(`fetch("https://cdn.jsdelivr.net/npm/nanoevents@10.0.0/index.js").then(() => false, () => true)`);
+      assert.equal(blocked, true, "jsDelivr must be out of reach here");
+      await appIsUp(page);
+      assert.deepEqual(errors, []);
+      assert.equal(await page.locator("#boot-notice").isVisible(), false);
+
+      // No service worker to help (some private windows): a plain message.
+      const plain = await bare.newPage();
+      await plain.goto(line.origin + "/", { waitUntil: "commit" });
+      await until(plain, `document.querySelector("#boot-notice")?.hidden === false`);
+      assert.match(await plain.locator("#boot-notice").innerText(), /cdn\.jsdelivr\.net/);
+    } finally {
+      line.rewrite = null;
+      await context.close();
+      await bare.close();
     }
   });
 

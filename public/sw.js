@@ -387,17 +387,33 @@ async function sha(algorithm, buffer) {
 
 const SRI_ALGORITHMS = { sha256: "SHA-256", sha384: "SHA-384", sha512: "SHA-512" };
 
-// Pinned jsDelivr files: only stored once their bytes match the SRI hash.
+// Pinned jsDelivr files: only used and stored once their bytes match the SRI
+// hash. When jsDelivr is blocked or doesn't answer in time, the forum's own
+// address has the same pinned files (api/cdn-copy.ts).
+const CDN_WAIT_MS = 5000;
+
+async function pinnedFile(answer, integrity) {
+  const response = await answer;
+  const [algorithm, expected] = String(integrity || "").split(/-(.*)/s);
+  if (!response.ok || !SRI_ALGORITHMS[algorithm]) throw new Error("no such pinned file");
+  const body = await response.arrayBuffer();
+  if ((await sha(SRI_ALGORITHMS[algorithm], body)) !== expected) throw new Error("not the pinned file");
+  // Made anew, so it has no address of its own: a module's own imports then
+  // still count from the jsDelivr address the page asked for.
+  return new Response(body, { headers: { "Content-Type": response.headers.get("Content-Type") || "" } });
+}
+
 async function cacheCdn(request) {
   const cache = await caches.open(CDN_CACHE);
   const cached = await cache.match(request.url);
   if (cached) return cached;
-  const response = await fetch(request);
-  const [algorithm, expected] = String(request.integrity || "").split(/-(.*)/s);
-  if (isStorable(response) && SRI_ALGORITHMS[algorithm]) {
-    const actual = await sha(SRI_ALGORITHMS[algorithm], await response.clone().arrayBuffer());
-    if (actual === expected) await cache.put(request.url, response.clone());
-  }
+  const direct = pinnedFile(fetch(request), request.integrity);
+  const tooLate = new Promise((wake) => { setTimeout(wake, CDN_WAIT_MS); });
+  const response = await Promise.race([direct, tooLate]).catch(() => null) || await Promise.any([
+    direct,
+    pinnedFile(fetch("/cdn-copy" + new URL(request.url).pathname, { credentials: "same-origin" }), request.integrity),
+  ]);
+  await cache.put(request.url, response.clone());
   return response;
 }
 

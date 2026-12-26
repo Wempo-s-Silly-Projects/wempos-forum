@@ -134,6 +134,22 @@ function bootWhenReady(doc          , win         , nav           )       {
   });
 }
 
+// The app can't start without its libraries from jsDelivr. The service worker
+// gets them another way when that's blocked (public/sw.js); without one, or if
+// that fails too, #boot-notice says so. A slow start shows it as well, until
+// the app is there after all.
+const APP_SCRIPT = "/js/app.js";
+const BOOT_NOTICE_MS = 30000;
+function watchAppStart(doc         , script             )       {
+  const show = (visible         ) => {
+    const notice = doc.getElementById("boot-notice");
+    if (notice) notice.hidden = !visible;
+  };
+  const late = setTimeout(() => { show(true); }, BOOT_NOTICE_MS);
+  script.addEventListener("error", () => { clearTimeout(late); show(true); });
+  script.addEventListener("load", () => { clearTimeout(late); show(false); });
+}
+
 function startBootModules(doc         , win         , failed                     )       {
   const template = doc.getElementById("boot-modules")                              ;
   if (!template || !template.content) return;
@@ -141,6 +157,7 @@ function startBootModules(doc         , win         , failed                    
   for (const node of Array.from(template.content.children)) {
     const copy = bootCopy(doc, node);
     if (!copy) continue;
+    if (node.getAttribute("src")?.startsWith(APP_SCRIPT)) watchAppStart(doc, copy);
     if (failed && copy.tagName === "SCRIPT") copy.addEventListener("error", failed);
     if (node.getAttribute("data-boot") === "later") later.push(copy);
     else doc.head.append(copy);
