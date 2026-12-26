@@ -98,6 +98,15 @@ test("a checkout with anything extra in it stops", async (t) => {
   assertStops(await run(state, state.live), "checkout", /would ship[\s\S]*ignored\.tmp/);
 });
 
+test("pnpm may tidy its own settings during the install, and nothing else", async (t) => {
+  const state = setup(t);
+  const base = state.repo.commit({ "pnpm-workspace.yaml": "a: 1\n", "package.json": "{}\n" });
+  writeFileSync(join(state.repo.root, "pnpm-workspace.yaml"), "a: 2\n");
+  assert.equal((await run(state, base)).find(({ name }) => name === "checkout")?.ok, true);
+  writeFileSync(join(state.repo.root, "package.json"), "[]\n");
+  assertStops(await run(state, base), "checkout", /has changes: package\.json$/);
+});
+
 test("the vendor cache may be there, another commit may not", async (t) => {
   const state = setup(t);
   mkdirSync(join(state.repo.root, "public/js/vendor"), { recursive: true });
