@@ -66,6 +66,7 @@ function walk(dir: string): string[] {
 function scriptFiles(): string[] {
   const vendorDir = join(PUBLIC, "js", "vendor");
   return walk(join(PUBLIC, "js")).filter((full) => {
+    if (full.endsWith(".bin")) return false; // the archives of these files (app-pack.ts)
     if (!full.startsWith(vendorDir + sep)) return true;
     return SELF_HOSTED_VENDOR.includes(relative(vendorDir, full).split(sep).join("/"));
   });

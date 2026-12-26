@@ -62,6 +62,8 @@ export async function initHeaderHeadroom(
   const header = document.querySelector<HTMLElement>(".site-header");
   if (!header || win?.matchMedia?.(HEADROOM_QUERY)?.matches !== true) return null;
   try {
+    // Nothing to hide until the page scrolls, so the library waits for that.
+    await new Promise((scrolled) => { win.addEventListener("scroll", scrolled, { once: true, passive: true }); });
     const Headroom = await loadVendorScripts(document, [HEADROOM_SRC], () => globalThis.Headroom);
     return initHeadroom(header, { Headroom, win });
   } catch {

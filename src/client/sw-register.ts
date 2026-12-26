@@ -21,18 +21,26 @@
 // Batch K: registers /sw.js versioned by the deploy's build stamp (the
 // app-build meta the worker writes into every page), so a new deploy means
 // a new worker URL, a fresh install and the old static cache dropped. No
-// stamp (local dev, an unstamped deploy) means no worker at all. A browser
+// commit in the stamp (local dev, an unstamped deploy) means no worker at all. A browser
 // that refuses (private window, disabled) just keeps working without it.
 
 export const SW_PATH = "/sw.js";
 
 export const serviceWorkerUrl = (build: string): string => `${SW_PATH}?build=${encodeURIComponent(build)}`;
 
+// Long enough after start-up that the rest of the build (public/sw.js) doesn't
+// share a slow line with what the reader is waiting for.
+const FINISH_DELAY_MS = 4000;
+
 export async function registerServiceWorker({ nav = globalThis.navigator, doc = globalThis.document } = {}) {
   const build = doc?.querySelector?.<HTMLMetaElement>('meta[name="app-build"]')?.content || "";
-  if (!build || typeof nav?.serviceWorker?.register !== "function") return null;
+  if (!build.includes("@") || typeof nav?.serviceWorker?.register !== "function") return null;
   try {
-    return await nav.serviceWorker.register(serviceWorkerUrl(build), { scope: "/" });
+    const registration = await nav.serviceWorker.register(serviceWorkerUrl(build), { scope: "/" });
+    setTimeout(() => {
+      void nav.serviceWorker.ready?.then((ready) => { ready.active?.postMessage({ type: "finish-build" }); });
+    }, FINISH_DELAY_MS);
+    return registration;
   } catch {
     return null;
   }

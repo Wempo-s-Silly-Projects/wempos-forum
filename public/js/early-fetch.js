@@ -53,8 +53,10 @@ export function takeEarly(path        )                                  {
   return Date.now() - pending.at > EARLY_TTL_MS ? null : pending.reply;
 }
 
-export function bootPaths(loc                                                 , storedLocale         )           {
-  const paths = ["/locales/en.json", "/api/setup/status", "/api/version"];
+// `held`: the service worker serves this page from its own build, so the build
+// stamp needs no asking (build-guard.ts createVersionProbe).
+export function bootPaths(loc                                                 , storedLocale         , held = false)           {
+  const paths = ["/locales/en.json", "/api/setup/status", ...(held ? [] : ["/api/version"])];
   if (typeof storedLocale === "string" && storedLocale !== "en" && LOCALE_CODE.test(storedLocale)) {
     paths.push(`/locales/${encodeURIComponent(storedLocale)}.json`);
   }
@@ -97,7 +99,7 @@ function readStoredLocale()                {
 }
 
 if (typeof globalThis.document !== "undefined" && typeof globalThis.fetch === "function") {
-  startEarly(bootPaths(globalThis.location, readStoredLocale()));
+  startEarly(bootPaths(globalThis.location, readStoredLocale(), Boolean(globalThis.document.documentElement?.dataset?.heldBuild)));
   const thread = threadPath(globalThis.location);
   if (thread) startEarly([thread]);
   // The worker stamps its metas just before </head>, below this script, so

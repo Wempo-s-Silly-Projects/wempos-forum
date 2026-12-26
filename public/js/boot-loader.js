@@ -26,6 +26,12 @@
 // line with the CSS. Ones marked data-boot="later" (who's online, WebMCP)
 // wait for the page's load event so they don't compete with the app's own
 // modules either. No imports or exports: it must stay a plain script.
+//
+// Before that it gets the service worker to hold this build (public/sw.js):
+// the app's ~200 start-up files then come out of one archive instead of ~200
+// requests. The page is already readable meanwhile. No worker support, a
+// private window, a failed install or a slow one: the modules load from the
+// network one by one, like before.
 
                                                                                           
                                                 
@@ -53,6 +59,61 @@ function bootCopy(doc         , node         )                     {
   return null;
 }
 
+const BOOT_ANSWER_MS = 1500;
+const BOOT_WAIT_MS = 12000;
+
+function askBuildReady(worker               , build        )                   {
+  return new Promise((done) => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = (event) => { done(event.data === true); };
+    setTimeout(() => { done(false); }, BOOT_ANSWER_MS);
+    worker.postMessage({ type: "build-ready", build }, [channel.port2]);
+  });
+}
+
+function whenActive(worker               )                   {
+  return new Promise((done) => {
+    const check = () => {
+      if (worker.state === "activated") done(true);
+      else if (worker.state === "redundant") done(false);
+    };
+    worker.addEventListener("statechange", check);
+    check();
+  });
+}
+
+async function prepareBuild(container                        , build        )                   {
+  if (container.controller && await askBuildReady(container.controller, build)) return true;
+  const path = "/sw.js?build=" + encodeURIComponent(build);
+  const registration = await container.register(path, { scope: "/" });
+  const worker = [registration.installing, registration.waiting, registration.active]
+    .find((candidate) => candidate?.scriptURL.endsWith(path));
+  return Boolean(worker && await whenActive(worker) && await askBuildReady(worker, build));
+}
+
+function bootWhenReady(doc          , win         , nav           )       {
+  let started = false;
+  const start = () => {
+    if (started) return;
+    started = true;
+    startBootModules(doc, win);
+  };
+  // Only a deploy has a commit in its stamp; local dev runs without a worker.
+  const build = doc.querySelector                 ('meta[name="app-build"]')?.content ?? "";
+  const container = nav.serviceWorker                                      ;
+  if (!container || !build.includes("@") || typeof MessageChannel !== "function") {
+    start();
+    return;
+  }
+  setTimeout(start, BOOT_WAIT_MS);
+  prepareBuild(container, build).then((held) => {
+    // This page's scripts can only come from its own build now, so the app's
+    // start-up version check would tell it nothing (build-guard.ts).
+    if (held && !started) doc.documentElement.dataset.heldBuild = build;
+    start();
+  }, start);
+}
+
 function startBootModules(doc         , win         )       {
   const template = doc.getElementById("boot-modules")                              ;
   if (!template || !template.content) return;
@@ -69,4 +130,4 @@ function startBootModules(doc         , win         )       {
   else win.addEventListener("load", startLater, { once: true });
 }
 
-if (typeof document !== "undefined" && typeof window !== "undefined") startBootModules(document, window);
+if (typeof document !== "undefined" && typeof window !== "undefined") bootWhenReady(document, window, navigator);

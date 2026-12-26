@@ -28,8 +28,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, webcrypto } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import vm from "node:vm";
+import { gzipSync } from "node:zlib";
 import { secureResponse } from "../api/core/http.ts";
 import { SW_PATH, registerServiceWorker, serviceWorkerUrl } from "#client/sw-register.js";
 import { IMPORT_MAP_PATTERN } from "../scripts/vendor-importmap.ts";
@@ -87,7 +88,16 @@ const complete = (build: string, extra: Record<string, string> = {}) => ({
   "/__forum-sw/complete": build, ...extra,
 });
 
-interface Deploy { build: string; online: boolean; failPath?: string; afterVersion?: () => void; fetched: { url: string; cache: string | undefined }[] }
+// A deploy's two archives (scripts/app-pack.ts), as its [build] step makes them.
+const packs = (build: string): Record<string, unknown> => {
+  const commit = build.split("@")[1] ?? "";
+  return {
+    "/js/app-pack-boot.bin": { commit, files: { "/js/app.js": `packed app of ${build}`, "/locales/en.json": `{"build":"${build}"}` } },
+    "/js/app-pack-rest.bin": { commit, manifest: MANIFEST, files: { "/js/icons.js": `packed icons of ${build}`, "/styles.css": `packed css of ${build}` } },
+  };
+};
+
+interface Deploy { packed?: Record<string, unknown>; build: string; online: boolean; failPath?: string; afterVersion?: () => void; fetched: { url: string; cache: string | undefined }[] }
 
 function deployFetch(deploy: Deploy) {
   return async (input: Request | string, init?: RequestInit) => {
@@ -101,6 +111,12 @@ function deployFetch(deploy: Deploy) {
       const reply = Response.json({ version, commit });
       deploy.afterVersion?.();
       return reply;
+    }
+    if (url.pathname.startsWith("/js/app-pack-")) {
+      const pack = deploy.packed?.[url.pathname];
+      // No archive: the asset server answers with the app's own page (200).
+      if (!pack) return new Response(page(deploy.build), { headers: { "Content-Type": "text/html; charset=utf-8" } });
+      return new Response(gzipSync(JSON.stringify(pack)), { headers: { "Content-Type": "application/octet-stream" } });
     }
     if (url.pathname === "/sw-manifest.json") return Response.json(MANIFEST);
     if (url.pathname.endsWith(".html") || !url.pathname.includes(".")) {
@@ -142,7 +158,7 @@ function loadWorker({ build = X, caches = fakeCaches(), deploy, liveClients = []
   };
   const context = vm.createContext({
     self, caches, fetch: fetchImpl ?? deployFetch(deploy), URL, Response, Request, Headers, Promise, console,
-    TextDecoder, crypto: webcrypto, btoa, Uint8Array, Array, Set, Map, String, Object, JSON, Error, TypeError,
+    TextDecoder, DecompressionStream, crypto: webcrypto, btoa, Uint8Array, Array, Set, Map, String, Object, JSON, Error, TypeError,
   });
   vm.runInContext(read("public/sw.js"), context);
   const fire = async (type: string, fields: Record<string, unknown> = {}): Promise<Response | null> => {
@@ -161,6 +177,13 @@ function loadWorker({ build = X, caches = fakeCaches(), deploy, liveClients = []
   return { fire, caches, deploy, posted, shown };
 }
 
+// What boot-loader.ts does: ask over a MessageChannel whether a build can start.
+async function buildReady(worker: ReturnType<typeof loadWorker>, build: string, id: string): Promise<unknown> {
+  const answers: unknown[] = [];
+  await worker.fire("message", { origin: ORIGIN, data: { type: "build-ready", build }, source: { id }, ports: [{ postMessage: (answer: unknown) => answers.push(answer) }] });
+  return answers[0];
+}
+
 const nav = (path: string, resultingClientId = "") => ({ request: { url: new URL(path, ORIGIN).href, method: "GET", mode: "navigate" }, resultingClientId, clientId: "" });
 const sub = (path: string, clientId = "", init: RequestInit = {}) => ({ request: new Request(new URL(path, ORIGIN), init), clientId, resultingClientId: "" });
 const text = async (response: Response | null) => need(response, "response").text();
@@ -175,6 +198,87 @@ test("install takes the whole build: every manifest file, en + the visitor's lan
   const versionChecks = worker.deploy.fetched.filter((row) => row.url === "/api/version").length;
   assert.equal(versionChecks, 2, "the live build is checked before and after");
   for (const row of worker.deploy.fetched.filter((entry) => entry.url.startsWith("/js/"))) assert.equal(row.cache, "reload", "past the HTTP cache");
+});
+
+test("with archives, install takes one download and the page starts from it", async () => {
+  const deploy: Deploy = { build: X, online: true, fetched: [], packed: packs(X) };
+  const worker = loadWorker({ deploy });
+  assert.equal(await buildReady(worker, X, "tab"), false, "nothing installed yet");
+  await worker.fire("install");
+  assert.deepEqual(deploy.fetched.map((row) => [row.url, row.cache]), [["/js/app-pack-boot.bin", "reload"]]);
+  assert.equal(await buildReady(worker, X, "tab"), true);
+  assert.equal(await buildReady(worker, Y, "other"), false);
+  const answer = need(await worker.fire("fetch", sub("/js/app.js", "tab")), "app.js");
+  assert.equal(answer.headers.get("Content-Type"), "text/javascript; charset=utf-8");
+  assert.equal(await answer.text(), "packed app of " + X);
+  // The same after the browser stopped the worker: the archive is in the cache.
+  const restarted = loadWorker({ deploy, caches: worker.caches });
+  assert.equal(await text(await restarted.fire("fetch", sub("/js/app.js", "tab"))), "packed app of " + X);
+  assert.equal(deploy.fetched.length, 1);
+});
+
+test("the rest of the build follows after start-up; only then is it good for offline", async () => {
+  const deploy: Deploy = { build: X, online: true, fetched: [], packed: packs(X) };
+  const worker = loadWorker({ deploy });
+  await worker.fire("install");
+  assert.equal(await buildReady(worker, X, "tab"), true);
+  const store = need(worker.caches.stores.get(CACHE(X)), "cache");
+  assert.equal(store.has(ORIGIN + "/__forum-sw/complete"), false);
+  await worker.fire("message", { origin: "https://evil.test", data: { type: "finish-build" } });
+  assert.equal(store.has(ORIGIN + "/__forum-sw/complete"), false);
+  await Promise.all([1, 2].map(() => worker.fire("message", { origin: ORIGIN, data: { type: "finish-build" } })));
+  assert.equal(store.has(ORIGIN + "/__forum-sw/complete"), true);
+  assert.equal(deploy.fetched.filter((row) => row.url === "/js/app-pack-rest.bin").length, 1, "two tabs, one download");
+  assert.ok(store.has(ORIGIN + "/locales/fr.json"), "the visitor's own language");
+  deploy.online = false;
+  const restarted = loadWorker({ deploy, caches: worker.caches });
+  assert.match(await text(await restarted.fire("fetch", nav("/posts/1", "off"))), /\/offline/);
+  assert.equal(await text(await restarted.fire("fetch", sub("/js/icons.js", "off"))), "packed icons of " + X);
+  assert.equal(await text(await restarted.fire("fetch", sub("/styles.css", "off"))), "packed css of " + X);
+});
+
+test("keeping the page's language asks for nothing when an archive already holds it", async () => {
+  const deploy: Deploy = { build: X, online: true, fetched: [], packed: packs(X) };
+  const worker = loadWorker({ deploy });
+  await worker.fire("install");
+  await worker.fire("message", { origin: ORIGIN, data: { type: "finish-build" } });
+  deploy.fetched.length = 0;
+  await worker.fire("message", { origin: ORIGIN, data: { type: "cache-locale", code: "en" } });
+  assert.deepEqual(deploy.fetched, []);
+});
+
+test("every stylesheet the site ships is served from the page's own build", () => {
+  const listed = /const BUILD_FILES = new Set\(\[([^\]]*)\]\)/.exec(read("public/sw.js"))?.[1] ?? "";
+  for (const name of readdirSync(new URL("../public", import.meta.url)).filter((file) => file.endsWith(".css"))) {
+    assert.ok(listed.includes(`"/${name}"`), name);
+  }
+});
+
+test("an archive from another deploy never lands in this build's cache", async () => {
+  const early = loadWorker({ deploy: { build: Y, online: true, fetched: [], packed: packs(Y) } });
+  await assert.rejects(early.fire("install"), /moved on/);
+  assert.equal(early.caches.stores.has(CACHE(X)), false);
+  // The deploy lands between the two archives: the first keeps working, the second is refused.
+  const deploy: Deploy = { build: X, online: true, fetched: [], packed: packs(X) };
+  const worker = loadWorker({ deploy });
+  await worker.fire("install");
+  deploy.build = Y;
+  deploy.packed = packs(Y);
+  await worker.fire("message", { origin: ORIGIN, data: { type: "finish-build" } });
+  assert.equal(need(worker.caches.stores.get(CACHE(X)), "x").has(ORIGIN + "/__forum-sw/complete"), false);
+  assert.equal(await buildReady(worker, X, "tab"), true);
+  assert.equal(await text(await worker.fire("fetch", sub("/js/app.js", "tab"))), "packed app of " + X);
+});
+
+test("activate keeps the last build that works offline until the new one does too", async () => {
+  const caches = fakeCaches({ [CACHE(X)]: complete(X) });
+  const deploy: Deploy = { build: Y, online: true, fetched: [], packed: packs(Y) };
+  const worker = loadWorker({ build: Y, caches, deploy });
+  await worker.fire("install");
+  await worker.fire("activate");
+  assert.ok(caches.stores.has(CACHE(X)), "still the offline reader");
+  await worker.fire("message", { origin: ORIGIN, data: { type: "finish-build" } });
+  assert.equal(caches.stores.has(CACHE(X)), false);
 });
 
 test("install is all-or-nothing: one failed file fails the install and leaves no cache", async () => {
@@ -327,6 +431,7 @@ test("registration waits for a build stamp and versions the worker URL with it",
   assert.equal(await registerServiceWorker({ nav: navigatorStub as never, doc: docWith(null) }), null);
   assert.equal(await registerServiceWorker({ nav: navigatorStub as never, doc: docWith("") }), null);
   assert.equal(await registerServiceWorker({ nav: {} as never, doc: docWith(X) }), null);
+  assert.equal(await registerServiceWorker({ nav: navigatorStub as never, doc: docWith("6.0 Alpha 3") }), null, "a version without a commit is local dev");
   await registerServiceWorker({ nav: navigatorStub as never, doc: docWith(X) });
   assert.equal(SW_PATH, "/sw.js");
   assert.deepEqual(registered, [[serviceWorkerUrl(X), { scope: "/" }]]);

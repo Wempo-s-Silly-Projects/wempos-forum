@@ -44,6 +44,7 @@ test("public/sw-manifest.json is fresh (run `pnpm build:client` after adding or 
 test("every shipped module is precached, and every listed file exists", () => {
   const modules = walk(join(PUBLIC, "js"))
     .map((full) => relative(PUBLIC, full).split(sep).join("/"))
+    .filter((path) => !path.endsWith(".bin")) // the archives themselves (scripts/app-pack.ts)
     .filter((path) => !path.startsWith("js/vendor/") || SELF_HOSTED_VENDOR.includes(path.slice("js/vendor/".length)))
     .map((path) => "/" + path);
   const listed = new Set(committed.build);

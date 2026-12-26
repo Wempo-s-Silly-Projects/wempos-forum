@@ -157,3 +157,16 @@ test("route changes stop re-asking setup status once setup is done", () => {
   assert.match(context, /api: versionProbe/);
   assert.match(app, /setup\.required === false\) finishedSetup = setup/);
 });
+
+test("a page the worker serves from its own build asks nothing for its first minute, then checks again", async () => {
+  let asks = 0;
+  let clock = 1_000;
+  const probe = createVersionProbe({
+    api: async () => { asks += 1; return { version: "6.0 Alpha 4", commit: "def5678" }; }, now: () => clock, held: "6.0 Alpha 3@abc1234",
+  });
+  assert.deepEqual(await probe(), { version: "6.0 Alpha 3", commit: "abc1234" });
+  assert.equal(asks, 0);
+  clock += 61_000;
+  assert.deepEqual(await probe(), { version: "6.0 Alpha 4", commit: "def5678" });
+  assert.equal(asks, 1);
+});

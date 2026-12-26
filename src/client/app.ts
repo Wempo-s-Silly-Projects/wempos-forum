@@ -132,7 +132,7 @@ import { startSharedPoll } from "./shared-poll.ts";
 // One /api/version answer per minute, shared by the route guard, the
 // version tag and the stale-build timer (each ask is a Worker request).
 interface VersionInfo { readonly version?: unknown; readonly commit?: unknown }
-const versionProbe = createVersionProbe({ api }) as () => Promise<VersionInfo | null | undefined>;
+const versionProbe = createVersionProbe({ api, held: document.documentElement.dataset.heldBuild }) as () => Promise<VersionInfo | null | undefined>;
 
 interface SetupStatus {
   readonly required?: unknown;
@@ -758,11 +758,16 @@ async function boot() {
     // background, and upgrade already-painted posts when the set changes.
     onCommunityEmojiChange(() => { upgradeCommunityShortcodes(document); });
     void loadCommunityEmoji();
+    let pageStart = true;
     state.router = startRouter((route) => {
       // Batch J: the progress bar runs for the whole route (fetch + paint);
-      // a newer route's start simply carries the same bar on.
-      void routeProgress.start();
-      renderRoute(route).finally(() => routeProgress.done()).catch(async (error) => {
+      // a newer route's start simply carries the same bar on. Not for the page
+      // start: the browser shows its own progress there, and the bar's library
+      // would only share the line with the content.
+      const bar = pageStart ? null : routeProgress;
+      pageStart = false;
+      void bar?.start();
+      renderRoute(route).finally(() => bar?.done()).catch(async (error) => {
         // No signal: a saved thread (or the saved list) instead of an error.
         if (await renderOfflineFallback(route, error).catch(() => false)) return;
         reportClientError("route-render", error, route.name);

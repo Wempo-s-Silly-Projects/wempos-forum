@@ -443,8 +443,9 @@ test("Headroom only on small screens, frozen while focus is inside, still under 
 
 test("app.js runs the progress bar around each route and enhances the page after it", () => {
   const app = read("public/js/app.js");
-  assert.match(app, /routeProgress\.start\(\)/);
-  assert.match(app, /routeProgress\.done\(\)/);
+  assert.match(app, /pageStart \? null : routeProgress/, "every route but the page start");
+  assert.match(app, /bar\?\.start\(\)/);
+  assert.match(app, /bar\?\.done\(\)/);
   assert.match(app, /enhanceRoute\(main\)/);
   assert.match(app, /initGlobalKeys\(/);
   assert.match(app, /initHeaderHeadroom\(/);

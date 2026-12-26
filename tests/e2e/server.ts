@@ -94,7 +94,9 @@ async function waitUntilUp(baseUrl: string, child: ChildProcess, log: () => stri
   throw new Error(`the forum did not answer within ${timeoutMs} ms:\n${log()}`);
 }
 
-export async function startForum(): Promise<Forum> {
+// `commit` stamps the pages like a real deploy, which turns the service
+// worker and the app archives on; without it the forum runs like `pnpm dev`.
+export async function startForum({ commit = "" }: { commit?: string } = {}): Promise<Forum> {
   const persistDir = mkdtempSync(join(tmpdir(), "wempos-e2e-"));
   const configPath = join(ROOT, `.wrangler-e2e-${process.pid}.toml`);
   writeFileSync(configPath, e2eConfigText(readFileSync(join(ROOT, "wrangler.toml"), "utf8")));
@@ -114,6 +116,7 @@ export async function startForum(): Promise<Forum> {
     CAPTCHA: "off",
     SITE_ORIGIN: `http://127.0.0.1:${port}`,
     ADMIN_ORIGIN: `http://localhost:${port}`,
+    ...(commit ? { COMMIT_SHA: commit } : {}),
   };
   const varArgs = Object.entries(vars).flatMap(([key, value]) => ["--var", `${key}:${value}`]);
   let output = "";

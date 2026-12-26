@@ -32,6 +32,7 @@ test("boot paths: strings, setup status, build stamp and session", () => {
 
 test("a stored non-English locale is fetched early too; junk and 'en' are not", () => {
   assert.ok(bootPaths({ search: "" }, "pt-BR").includes("/locales/pt-BR.json"));
+  assert.ok(!bootPaths({ search: "" }, null, true).includes("/api/version"), "the worker already vouches for this build");
   assert.equal(bootPaths({ search: "" }, "en").filter((p) => p.startsWith("/locales/")).length, 1);
   assert.equal(bootPaths({ search: "" }, "../../api/x").filter((p) => p.startsWith("/locales/")).length, 1);
 });

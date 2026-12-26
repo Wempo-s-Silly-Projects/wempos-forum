@@ -40,6 +40,9 @@ coverage/
 !/public/js/vendor/plyr.svg
 !/public/js/vendor/prism.js
 
+# The app archives scripts/app-pack.ts makes on every deploy and dev run.
+/public/js/app-pack-*.bin
+
 # Stock Anubis compiled to WebAssembly by scripts/build-anubis.ts.
 /anubis/build/
 
