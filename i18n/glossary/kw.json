@@ -1,0 +1,191 @@
+{
+  "address": "informal 'ty' throughout",
+  "voice": "plain, friendly Cornish in the Standard Written Form, short sentences, everyday words; technical words kept simple or borrowed where Cornish has no settled term",
+  "confidence": "low",
+  "terms": {
+    "password": {
+      "use": [
+        "ger-tremena"
+      ],
+      "avoid": [
+        "ger-kevrinek"
+      ]
+    },
+    "passphrase": {
+      "use": [
+        "lavar-tremena"
+      ],
+      "avoid": [
+        "ger-kevrinek"
+      ]
+    },
+    "secret": {
+      "use": [
+        "alhwedh kevrinek"
+      ],
+      "avoid": [
+        "ger-tremena"
+      ]
+    },
+    "passkey": {
+      "use": [
+        "passkey"
+      ],
+      "avoid": [
+        "ger-tremena"
+      ]
+    },
+    "recovery code": {
+      "use": [
+        "kod dascafos"
+      ],
+      "avoid": [
+        "kod gwith"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "kod gwith"
+      ],
+      "avoid": [
+        "kod dascafos"
+      ]
+    },
+    "two-factor": {
+      "use": [
+        "dew faktor"
+      ],
+      "avoid": [
+        "dew gamm"
+      ]
+    },
+    "sign in": {
+      "use": [
+        "omgelmi"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "omdhigelmi"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "akont"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "messach"
+      ],
+      "avoid": []
+    },
+    "reply": {
+      "use": [
+        "gorthyp",
+        "gorthybi"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "bord"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "menyster"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "perghen"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "difen"
+      ],
+      "avoid": []
+    },
+    "report": {
+      "use": [
+        "derivas"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "lettya"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "taweshe"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "profil"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "kynskrif"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "gwarnyans"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "folenverk"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "forum"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "esel",
+        "eseli"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "gwestor"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "kevren"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}

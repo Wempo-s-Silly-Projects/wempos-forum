@@ -1,0 +1,199 @@
+{
+  "address": "informal 'sina' everywhere (imperatives like sisesta, proovi uuesti; never teie)",
+  "voice": "relaxed, friendly everyday Estonian like a regular on a small forum; short sentences, plain words (postitus, link), lowercase where it reads naturally, no officialese; security text stays exact",
+  "confidence": "medium",
+  "terms": {
+    "password": {
+      "use": [
+        "parool"
+      ],
+      "avoid": [
+        "salafraas"
+      ]
+    },
+    "passphrase": {
+      "use": [
+        "salafraas"
+      ],
+      "avoid": [
+        "parool"
+      ]
+    },
+    "secret": {
+      "use": [
+        "salavõti"
+      ],
+      "avoid": [
+        "salafraas"
+      ]
+    },
+    "passkey": {
+      "use": [
+        "pääsuvõti"
+      ],
+      "avoid": [
+        "salafraas"
+      ]
+    },
+    "recovery code": {
+      "use": [
+        "taastekood"
+      ],
+      "avoid": [
+        "varukood"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "varukood"
+      ],
+      "avoid": [
+        "taastekood"
+      ]
+    },
+    "two-factor": {
+      "use": [
+        "kaheastmeline kinnitamine"
+      ],
+      "avoid": []
+    },
+    "sign in": {
+      "use": [
+        "logi sisse",
+        "sisselogimine"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "logi välja"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "konto"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "postitus"
+      ],
+      "avoid": [
+        "post "
+      ]
+    },
+    "reply": {
+      "use": [
+        "vastus"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "rubriik"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "admin"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "omanik"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "bänn",
+        "bännima"
+      ],
+      "avoid": [
+        "blokeer"
+      ]
+    },
+    "report": {
+      "use": [
+        "kaebus",
+        "teata"
+      ],
+      "avoid": [
+        "aruanne"
+      ]
+    },
+    "block": {
+      "use": [
+        "blokeerima"
+      ],
+      "avoid": [
+        "bänn"
+      ]
+    },
+    "mute": {
+      "use": [
+        "vaigistama"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "profiil"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "mustand"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "teavitus"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "salvestatud",
+        "järjehoidja"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "foorum"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "liige"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "külaline"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "link"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}

@@ -1,0 +1,184 @@
+{
+  "address": "คุณ where a pronoun is needed, otherwise dropped as Thai does; no ครับ/ค่ะ (gender-neutral), soft particles นะ / เลย / ได้เลย for warmth",
+  "voice": "casual, friendly Thai like a chill forum mod: short sentences, everyday words and common tech loanwords (โพสต์, ลิงก์), particles นะ/จ้า sparingly for the goofy bits, :3 kept",
+  "confidence": "medium",
+  "terms": {
+    "password": {
+      "use": [
+        "รหัสผ่าน"
+      ],
+      "avoid": [
+        "พาสเวิร์ด"
+      ]
+    },
+    "passphrase": {
+      "use": [
+        "วลีรหัสผ่าน"
+      ],
+      "avoid": []
+    },
+    "secret": {
+      "use": [
+        "คีย์ลับ",
+        "ซีเคร็ต"
+      ],
+      "avoid": []
+    },
+    "passkey": {
+      "use": [
+        "พาสคีย์"
+      ],
+      "avoid": []
+    },
+    "recovery code": {
+      "use": [
+        "รหัสกู้คืน"
+      ],
+      "avoid": []
+    },
+    "backup code": {
+      "use": [
+        "รหัสสำรอง"
+      ],
+      "avoid": []
+    },
+    "two-factor": {
+      "use": [
+        "การยืนยันสองขั้นตอน",
+        "2FA"
+      ],
+      "avoid": []
+    },
+    "sign in": {
+      "use": [
+        "เข้าสู่ระบบ"
+      ],
+      "avoid": [
+        "ล็อกอิน"
+      ]
+    },
+    "sign out": {
+      "use": [
+        "ออกจากระบบ"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "บัญชี"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "โพสต์"
+      ],
+      "avoid": [
+        "ไปรษณีย์"
+      ]
+    },
+    "reply": {
+      "use": [
+        "การตอบกลับ",
+        "ตอบกลับ"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "บอร์ด"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "แอดมิน"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "เจ้าของ"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "แบน"
+      ],
+      "avoid": []
+    },
+    "report": {
+      "use": [
+        "รายงาน"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "บล็อก"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "ปิดเสียง"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "โปรไฟล์"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "ฉบับร่าง"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "การแจ้งเตือน"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "บุ๊กมาร์ก"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "ฟอรัม"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "สมาชิก"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "ผู้เยี่ยมชม"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "ลิงก์"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}

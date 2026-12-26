@@ -26,11 +26,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkAll, checkLocale, resetToEnglish, syncNew, type Paths } from "../scripts/i18n-check.ts";
 
-const ROOT = fileURLToPath(new URL("../", import.meta.url));
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const REAL: Paths = { localesDir: join(ROOT, "public", "locales"), i18nDir: join(ROOT, "i18n") };
 type Table = Record<string, string>;
 const read = (file: string): Table => JSON.parse(readFileSync(file, "utf8"));

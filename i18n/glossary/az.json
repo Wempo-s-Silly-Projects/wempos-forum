@@ -1,0 +1,198 @@
+{
+  "address": "informal 'sən' everywhere (imperatives in the sən form: yaz, yoxla, yadda saxla)",
+  "voice": "simple, friendly everyday Azerbaijani like a regular on a small forum; short sentences, lowercase where it reads naturally, no stiff officialese (Siz forms); security text stays exact",
+  "confidence": "medium",
+  "terms": {
+    "password": {
+      "use": [
+        "parol"
+      ],
+      "avoid": [
+        "şifrə"
+      ]
+    },
+    "passphrase": {
+      "use": [
+        "açar cümləsi"
+      ],
+      "avoid": [
+        "parol"
+      ]
+    },
+    "secret": {
+      "use": [
+        "gizli açar"
+      ],
+      "avoid": [
+        "sirr"
+      ]
+    },
+    "passkey": {
+      "use": [
+        "giriş açarı"
+      ],
+      "avoid": [
+        "açar keçid"
+      ]
+    },
+    "recovery code": {
+      "use": [
+        "bərpa kodu"
+      ],
+      "avoid": [
+        "ehtiyat kod"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "ehtiyat kod"
+      ],
+      "avoid": [
+        "bərpa kodu"
+      ]
+    },
+    "two-factor": {
+      "use": [
+        "iki mərhələli doğrulama"
+      ],
+      "avoid": []
+    },
+    "sign in": {
+      "use": [
+        "daxil ol"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "çıxış et"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "hesab"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "paylaşım"
+      ],
+      "avoid": [
+        "poçt"
+      ]
+    },
+    "reply": {
+      "use": [
+        "cavab"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "bölmə"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "admin"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "sahib"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "qadağa",
+        "qadağan etmək"
+      ],
+      "avoid": [
+        "blokla"
+      ]
+    },
+    "report": {
+      "use": [
+        "şikayət"
+      ],
+      "avoid": [
+        "hesabat"
+      ]
+    },
+    "block": {
+      "use": [
+        "bloklamaq"
+      ],
+      "avoid": [
+        "qadağan"
+      ]
+    },
+    "mute": {
+      "use": [
+        "səssizə almaq"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "profil"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "qaralama"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "bildiriş"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "yadda saxlananlar",
+        "əlfəcin"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "forum"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "üzv"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "qonaq"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "link",
+        "keçid"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}

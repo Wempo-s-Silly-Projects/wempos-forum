@@ -1,0 +1,203 @@
+{
+  "address": "plural/polite 'voi' throughout (pudete, u vostru), matching the rest of the file",
+  "voice": "friendly everyday Corsican with Corsican articles u/a/i/e, 'ùn', 'hè', 'cù', 'avà', 'torna', 'nunda'; short sentences, never slip into Italian forms (il, non, della, sono, questo, password)",
+  "confidence": "low",
+  "terms": {
+    "password": {
+      "use": [
+        "parolla d'accessu"
+      ],
+      "avoid": [
+        "password"
+      ]
+    },
+    "passphrase": {
+      "use": [
+        "frasa d'accessu"
+      ],
+      "avoid": [
+        "password"
+      ]
+    },
+    "secret": {
+      "use": [
+        "chjave secreta"
+      ],
+      "avoid": [
+        "password"
+      ]
+    },
+    "passkey": {
+      "use": [
+        "passkey"
+      ],
+      "avoid": [
+        "password"
+      ]
+    },
+    "recovery code": {
+      "use": [
+        "codice di ricuperu"
+      ],
+      "avoid": [
+        "codice di salvezza"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "codice di salvezza"
+      ],
+      "avoid": [
+        "codice di ricuperu"
+      ]
+    },
+    "two-factor": {
+      "use": [
+        "dui fattori"
+      ],
+      "avoid": [
+        "due fattori"
+      ]
+    },
+    "sign in": {
+      "use": [
+        "cunnette",
+        "cunnessione"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "scunnette"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "contu"
+      ],
+      "avoid": [
+        "account"
+      ]
+    },
+    "post": {
+      "use": [
+        "messaghju"
+      ],
+      "avoid": [
+        "messaggio"
+      ]
+    },
+    "reply": {
+      "use": [
+        "risposta",
+        "risponde"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "tavula"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "amministratore"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "pruprietariu"
+      ],
+      "avoid": [
+        "proprietario"
+      ]
+    },
+    "ban": {
+      "use": [
+        "scaccià",
+        "bandu"
+      ],
+      "avoid": []
+    },
+    "report": {
+      "use": [
+        "signalà",
+        "signalazione"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "bluccà"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "silenzià"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "prufilu"
+      ],
+      "avoid": [
+        "profilo"
+      ]
+    },
+    "draft": {
+      "use": [
+        "bruttacopia"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "nutificazione"
+      ],
+      "avoid": [
+        "notifica"
+      ]
+    },
+    "bookmark": {
+      "use": [
+        "segnalibru"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "forum"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "membru"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "invitatu"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "ligame"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}

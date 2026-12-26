@@ -1,0 +1,197 @@
+{
+ "address": "informal 'tu' everywhere (teu/teva/et), never 'vostè'",
+ "voice": "relaxed forum Catalan: short, warm, everyday words (torna-ho a provar?, fet!), lowercase starts like the English, ':3' kept, no administrative tone",
+ "confidence": "medium",
+ "terms": {
+  "password": {
+   "use": [
+    "contrasenya"
+   ],
+   "avoid": [
+    "frase de pas"
+   ]
+  },
+  "passphrase": {
+   "use": [
+    "frase d'accés"
+   ],
+   "avoid": []
+  },
+  "secret": {
+   "use": [
+    "clau secreta",
+    "secret"
+   ],
+   "avoid": []
+  },
+  "passkey": {
+   "use": [
+    "clau d'accés"
+   ],
+   "avoid": []
+  },
+  "recovery code": {
+   "use": [
+    "codi de recuperació"
+   ],
+   "avoid": [
+    "codi de reserva"
+   ]
+  },
+  "backup code": {
+   "use": [
+    "codi de reserva",
+    "codis de reserva"
+   ],
+   "avoid": [
+    "codi de recuperació"
+   ]
+  },
+  "two-factor": {
+   "use": [
+    "verificació en dos passos",
+    "2FA"
+   ],
+   "avoid": []
+  },
+  "sign in": {
+   "use": [
+    "inicia la sessió",
+    "iniciar sessió",
+    "entrar"
+   ],
+   "avoid": [
+    "registra't"
+   ]
+  },
+  "sign out": {
+   "use": [
+    "tanca la sessió",
+    "tancar sessió"
+   ],
+   "avoid": []
+  },
+  "account": {
+   "use": [
+    "compte"
+   ],
+   "avoid": []
+  },
+  "post": {
+   "use": [
+    "publicació"
+   ],
+   "avoid": []
+  },
+  "reply": {
+   "use": [
+    "resposta",
+    "respondre"
+   ],
+   "avoid": []
+  },
+  "board": {
+   "use": [
+    "fòrum",
+    "secció"
+   ],
+   "avoid": []
+  },
+  "admin": {
+   "use": [
+    "admin"
+   ],
+   "avoid": []
+  },
+  "owner": {
+   "use": [
+    "propietari"
+   ],
+   "avoid": []
+  },
+  "ban": {
+   "use": [
+    "bandejar",
+    "bandejat",
+    "bandeig"
+   ],
+   "avoid": []
+  },
+  "report": {
+   "use": [
+    "denúncia",
+    "denunciar"
+   ],
+   "avoid": [
+    "informe"
+   ]
+  },
+  "block": {
+   "use": [
+    "bloquejar"
+   ],
+   "avoid": []
+  },
+  "mute": {
+   "use": [
+    "silenciar"
+   ],
+   "avoid": []
+  },
+  "profile": {
+   "use": [
+    "perfil"
+   ],
+   "avoid": []
+  },
+  "draft": {
+   "use": [
+    "esborrany"
+   ],
+   "avoid": []
+  },
+  "notification": {
+   "use": [
+    "notificació"
+   ],
+   "avoid": []
+  },
+  "bookmark": {
+   "use": [
+    "desats",
+    "desar"
+   ],
+   "avoid": []
+  },
+  "forum": {
+   "use": [
+    "fòrum"
+   ],
+   "avoid": []
+  },
+  "member": {
+   "use": [
+    "membre"
+   ],
+   "avoid": []
+  },
+  "guest": {
+   "use": [
+    "convidat"
+   ],
+   "avoid": []
+  },
+  "link": {
+   "use": [
+    "enllaç"
+   ],
+   "avoid": []
+  },
+  "CAPTCHA": {
+   "use": [
+    "CAPTCHA"
+   ],
+   "avoid": []
+  }
+ }
+}

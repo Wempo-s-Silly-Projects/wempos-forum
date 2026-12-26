@@ -1,0 +1,196 @@
+{
+  "address": "informal 'sinä' everywhere (imperatives like kirjoita, yritä uudelleen; never te-teitittely)",
+  "voice": "relaxed, friendly spoken-leaning Finnish like a regular on a small forum; short sentences, everyday words (postaus, linkki), lowercase where it reads naturally, no stiff officialese; security text stays exact",
+  "confidence": "high",
+  "terms": {
+    "password": {
+      "use": [
+        "salasana"
+      ],
+      "avoid": [
+        "tunnuslause"
+      ]
+    },
+    "passphrase": {
+      "use": [
+        "tunnuslause"
+      ],
+      "avoid": [
+        "salasana"
+      ]
+    },
+    "secret": {
+      "use": [
+        "salainen avain"
+      ],
+      "avoid": [
+        "tunnuslause"
+      ]
+    },
+    "passkey": {
+      "use": [
+        "pääsyavain"
+      ],
+      "avoid": [
+        "tunnuslause"
+      ]
+    },
+    "recovery code": {
+      "use": [
+        "palautuskoodi"
+      ],
+      "avoid": [
+        "varakoodi"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "varakoodi"
+      ],
+      "avoid": [
+        "palautuskoodi"
+      ]
+    },
+    "two-factor": {
+      "use": [
+        "kaksivaiheinen tunnistautuminen"
+      ],
+      "avoid": []
+    },
+    "sign in": {
+      "use": [
+        "kirjaudu sisään"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "kirjaudu ulos"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "tili"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "postaus"
+      ],
+      "avoid": [
+        "posti"
+      ]
+    },
+    "reply": {
+      "use": [
+        "vastaus"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "alue"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "ylläpitäjä",
+        "admin"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "omistaja"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "porttikielto"
+      ],
+      "avoid": [
+        "esto"
+      ]
+    },
+    "report": {
+      "use": [
+        "ilmianto",
+        "ilmianna"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "estää"
+      ],
+      "avoid": [
+        "porttikiel"
+      ]
+    },
+    "mute": {
+      "use": [
+        "mykistää"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "profiili"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "luonnos"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "ilmoitus"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "tallennetut",
+        "kirjanmerkki"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "foorumi"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "jäsen"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "vieras"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "linkki"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}
