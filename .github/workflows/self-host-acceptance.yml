@@ -39,6 +39,7 @@ on:
       - "pnpm-lock.yaml"
       - ".github/workflows/self-host-acceptance.yml"
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "deploy/**"
       - "worker.ts"
@@ -61,6 +62,8 @@ concurrency:
 
 jobs:
   acceptance:
+    # Slow, so not on every push to a draft. It runs once the draft is marked ready.
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 45
     container:

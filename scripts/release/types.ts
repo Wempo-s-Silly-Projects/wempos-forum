@@ -86,6 +86,9 @@ export interface SmokeTarget {
   readonly migrations: readonly string[];
   // "full" once per stage, "light" for the repeated checks while watching.
   readonly depth: "full" | "light";
+  // Beta only: a forum with nothing in it yet is fine. Production has members,
+  // so there an empty forum means the wrong database or a broken build.
+  readonly mayBeEmpty?: boolean;
 }
 
 export interface CheckResult {
@@ -96,6 +99,8 @@ export interface CheckResult {
   readonly detail: string;
   // The answer came from another build than the one being tested.
   readonly otherBuild?: boolean;
+  // Nothing was there to look at, and that was allowed (see mayBeEmpty).
+  readonly skipped?: boolean;
 }
 
 export type Smoke = (target: SmokeTarget) => Promise<readonly CheckResult[]>;
