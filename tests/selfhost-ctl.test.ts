@@ -63,20 +63,28 @@ function sql(name: string, text: string): void {
 const leftovers = (): string[] => readdirSync(data).filter((name) => name.startsWith(".restore-"));
 const archive = join(dir, "backup.tar.gz");
 
+// Text and permission bits read through one handle, so both describe the same file.
+function readWithMode(path: string): { text: string; mode: number } {
+  const fd = openSync(path, "r");
+  try {
+    return { text: readFileSync(fd, "utf8"), mode: fstatSync(fd).mode & 0o777 };
+  } finally {
+    closeSync(fd);
+  }
+}
+
 test("init-secrets makes a private file, once", () => {
   const first = ok("init-secrets");
   const path = join(data, "secrets.env");
-  const fd = openSync(path, "r");
-  const text = readFileSync(fd, "utf8");
-  assert.equal(fstatSync(fd).mode & 0o777, 0o600);
-  closeSync(fd);
+  const { text, mode } = readWithMode(path);
+  assert.equal(mode, 0o600);
   for (const key of ["PASSWORD_PEPPER", "ANUBIS_SECRET", "SETUP_SECRET", "RELAY_TOKEN"]) {
     const value = new RegExp(`^${key}=(\\S{32,})$`, "m").exec(text)?.[1];
     assert.ok(value, key);
     assert.ok(!first.includes(value), key + " was printed");
   }
   assert.match(ok("init-secrets"), /already there/);
-  assert.equal(readFileSync(path, "utf8"), text);
+  assert.equal(readWithMode(path).text, text);
 });
 
 test("backup, verify and restore bring back exactly what was there", () => {
@@ -98,8 +106,7 @@ test("backup, verify and restore bring back exactly what was there", () => {
 
   assert.equal(ok("counts"), before);
   assert.equal(readFileSync(join(data, "forum.env"), "utf8"), "PORT=8787\n");
-  assert.equal(readFileSync(join(data, "secrets.env"), "utf8"), secrets);
-  assert.equal(statSync(join(data, "secrets.env")).mode & 0o777, 0o600);
+  assert.deepEqual(readWithMode(join(data, "secrets.env")), { text: secrets, mode: 0o600 });
   // The replaced files are kept.
   assert.equal(readdirSync(join(data, "before-restore")).length, 1);
   assert.deepEqual(leftovers(), []);
