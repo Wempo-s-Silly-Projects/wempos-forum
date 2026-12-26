@@ -46,11 +46,15 @@ export function listSome(items: readonly string[], shown = SHOWN_PATHS): string 
   return items.slice(0, shown).join(", ") + (more > 0 ? ` and ${more} more` : "");
 }
 
+// pnpm install tidies this file by itself, on Cloudflare's builder too. It only
+// says how to install, which is over by now, so nothing in it can ship.
+const PNPM_REWRITE = " M pnpm-workspace.yaml";
+
 export async function checkTree(git: Git, commit: string, unshippedAssets: readonly string[]): Promise<string> {
   const head = (await mustGit(git, ["rev-parse", "HEAD"])).trim();
   if (head !== commit) throw new Error(`the checkout is at ${head.slice(0, 8)}, not ${commit.slice(0, 8)}`);
   const status = await mustGit(git, ["status", "--porcelain", "-z", "--untracked-files=all", "--ignore-submodules=none"]);
-  const changed = status.split("\0").filter(Boolean).map((entry) => entry.replace(/^.. /, ""));
+  const changed = status.split("\0").filter((entry) => entry && entry !== PNPM_REWRITE).map((entry) => entry.replace(/^.. /, ""));
   if (changed.length) throw new Error(`the checkout has changes: ${listSome(changed)}`);
   // Files git was told to stop looking at (assume-unchanged, skip-worktree).
   const flags = await mustGit(git, ["ls-files", "-v", "-z"]);
