@@ -315,7 +315,9 @@ test("the sign-in page can boot: every call src/client/app.ts makes before drawi
   const env = blockedEnv();
   const status = await fetchFrom(env, "/api/setup/status", "GB");
   assert.equal(status.status, 200);
-  assert.deepEqual(Object.values(await status.json<Record<string, unknown>>()).map((value) => typeof value), ["boolean", "boolean", "boolean"]);
+  // Flags only (one of them, selfHosted, since the self-host package): nothing to read here.
+  const flags = Object.values(await status.json<Record<string, unknown>>()).map((value) => typeof value);
+  assert.deepEqual(flags, ["boolean", "boolean", "boolean", "boolean"]);
   assert.equal((await fetchFrom(env, "/api/session", "GB")).status, 200);
 });
 
