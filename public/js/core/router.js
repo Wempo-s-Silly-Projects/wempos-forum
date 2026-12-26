@@ -47,6 +47,7 @@ const TITLES = Object.freeze({
   "published-page": "app.pagePublished", "mcp-setup": "app.pageMcpSetup", tags: "app.pageTags", tag: "app.pageTag", post: "app.pagePost",
   profile: "app.pageProfile", admin: "app.pageAdmin", notifications: "app.pageNotifications", bookmarks: "app.pageBookmarks", setup: "app.pageSetup",
   "not-found": "app.pageNotFound", join: "join.title", signin: "common.signIn", "full-search": "modules.label.search",
+  "recover-owner": "ownership.recoverTitle",
 });
 
 function titleOf(route) {

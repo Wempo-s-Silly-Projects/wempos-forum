@@ -80,7 +80,7 @@ async function offerIt(request, env) {
   await db(env).batch([
     db(env).prepare("INSERT OR REPLACE INTO ownership_offers (id, from_id, to_id, created_at, expires_at) VALUES (1, ?, ?, ?, ?)")
       .bind(user.id, heir.id, now, now + OFFER_SECONDS),
-    notifyStatement(db(env), Number(heir.id), `${user.username} wants to hand the forum over to you. open the admin panel to accept or say no.`),
+    notifyStatement(db(env), Number(heir.id), `${user.username} wants to hand the forum over to you. open your settings, security tab, to accept or say no.`),
   ]);
   return json({ offer: { from: person(user.id, user.username), to: person(heir.id, heir.username), expiresAt: isoTime(now + OFFER_SECONDS) } }, 201, NO_STORE);
 }

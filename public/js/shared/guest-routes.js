@@ -22,4 +22,5 @@
 // (router route names). One list, read by the worker and the browser.
 export const GUEST_ROUTES = Object.freeze([
   "signin", "setup", "join", "terms", "privacy", "copyright", "take-it-down", "kids-consent", "kids-setup", "kids-parent",
+  "recover-owner",
 ]);
