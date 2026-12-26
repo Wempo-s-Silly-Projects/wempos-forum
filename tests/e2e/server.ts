@@ -25,7 +25,8 @@
 // Secrets are random per run; the Anubis check is off (CAPTCHA=off) like in
 // `pnpm dev`, because a browser check can't solve a proof-of-work captcha
 // in a fixed time. Rate limits are raised so one machine can play many
-// members at once; everything else is the top-level (production) config.
+// members at once, and the live connection is on, as on beta; everything else
+// is the top-level (production) config.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -51,10 +52,25 @@ export interface Forum {
   stop(): Promise<void>;
 }
 
-// wrangler.toml with every [ratelimits.simple] limit raised; same file
-// otherwise, written next to it so relative paths (main, assets) still work.
+// What the top level needs for the live connection: beta's LIVE_HUB binding and
+// its v2 class. The live site has neither yet, and live.e2e.ts checks both sides.
+const LIVE_CONNECTION = `
+[[durable_objects.bindings]]
+name = "LIVE_HUB"
+class_name = "LiveHub"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["LiveHub"]
+`;
+const TOP_LEVEL_LIVE_HUB = /^\[\[durable_objects\.bindings\]\]\s*\nname = "LIVE_HUB"/m;
+
+// wrangler.toml with every [ratelimits.simple] limit raised and the live
+// connection on; same file otherwise, written next to it so relative paths
+// (main, assets) still work.
 export function e2eConfigText(toml: string): string {
-  return toml.replace(/^(\s*limit\s*=\s*)\d+/gm, `$1${E2E_RATE_LIMIT}`);
+  const raised = toml.replace(/^(\s*limit\s*=\s*)\d+/gm, `$1${E2E_RATE_LIMIT}`);
+  return TOP_LEVEL_LIVE_HUB.test(raised) ? raised : raised + LIVE_CONNECTION;
 }
 
 async function freePort(): Promise<number> {
