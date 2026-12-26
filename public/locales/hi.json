@@ -218,6 +218,7 @@
   "auth.doorTitle": "आइए, बातचीत में शामिल हो जाइए!",
   "auth.lockedBody": "इस फ़ोरम को अभी SETUP_SECRET और PASSWORD_PEPPER चाहिए, दोनों कम से कम 32 अक्षर लंबे। इन्हें Cloudflare में अपने Worker की सेटिंग्स में \"Variables and Secrets\" के नीचे जोड़ो, फिर यह पेज रीलोड करो।",
   "auth.lockedBodyServer": "पहला ओनर अकाउंट बनने से पहले सर्वर चलाने वाले को सर्वर की सेटिंग्स में सही SETUP_SECRET और PASSWORD_PEPPER वैल्यू सेट करनी होंगी।",
+  "auth.lockedCode": "इस फ़ोरम को ऐसा SETUP_SECRET चाहिए जो कम से कम 32 अक्षर लंबा हो और जिसका अंदाज़ा लगाना मुश्किल हो, जैसे बेतरतीब अक्षर और अंक। इसे Cloudflare में अपने Worker की सेटिंग्स में \"Variables and Secrets\" के नीचे जोड़ो, फिर यह पेज रीलोड करो।",
   "auth.lockedTitle": "पहली बार का सेटअप लॉक है",
   "auth.ownerCreated": "ओनर Wempo Account बन गया!",
   "auth.ownerUsername": "ओनर यूज़रनेम",

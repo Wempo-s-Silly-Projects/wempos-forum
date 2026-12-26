@@ -218,6 +218,7 @@
   "auth.doorTitle": "tule löö vestluses kaasa!",
   "auth.lockedBody": "Sellel foorumil on veel puudu SETUP_SECRET ja PASSWORD_PEPPER, kumbki vähemalt 32 märki pikk. Lisa need Cloudflare'is oma Workeri seadetes jaotisse „Variables and Secrets“ ja laadi siis see leht uuesti.",
   "auth.lockedBodyServer": "Enne esimese omanikukonto loomist peab serveri haldaja määrama serveri seadetes kehtivad SETUP_SECRET ja PASSWORD_PEPPER väärtused.",
+  "auth.lockedCode": "See foorum vajab SETUP_SECRET'i, mis on vähemalt 32 märki pikk ja raskesti äraarvatav, näiteks juhuslikud tähed ja numbrid. Lisa see Cloudflare'is oma Workeri seadetes jaotisse „Variables and Secrets“ ja laadi siis see leht uuesti.",
   "auth.lockedTitle": "Esmane seadistus on lukus",
   "auth.ownerCreated": "Omaniku Wempo konto loodud!",
   "auth.ownerUsername": "Omaniku kasutajanimi",

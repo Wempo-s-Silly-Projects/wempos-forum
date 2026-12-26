@@ -218,6 +218,7 @@
   "auth.doorTitle": "unisciti alla conversazione!",
   "auth.lockedBody": "A questo forum servono ancora un SETUP_SECRET e un PASSWORD_PEPPER, di almeno 32 caratteri ciascuno. Aggiungili in Cloudflare, nelle impostazioni del tuo Worker sotto \"Variables and Secrets\", poi ricarica questa pagina.",
   "auth.lockedBodyServer": "Chi gestisce il server deve configurare valori validi di SETUP_SECRET e PASSWORD_PEPPER nelle impostazioni del server prima di poter creare il primo account proprietario.",
+  "auth.lockedCode": "A questo forum serve un SETUP_SECRET di almeno 32 caratteri e difficile da indovinare, per esempio lettere e numeri a caso. Aggiungilo in Cloudflare, nelle impostazioni del tuo Worker sotto \"Variables and Secrets\", poi ricarica questa pagina.",
   "auth.lockedTitle": "La configurazione iniziale è bloccata",
   "auth.ownerCreated": "Account Wempo proprietario creato!",
   "auth.ownerUsername": "Nome utente del proprietario",

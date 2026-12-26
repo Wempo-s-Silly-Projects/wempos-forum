@@ -54,6 +54,7 @@ import {
   loadedRouteModule,
 } from "./route-modules.ts";
 import type { RouteModule } from "./route-modules.ts";
+import type { SetupLock } from "./routes/auth.ts";
 import type { AppRoute } from "./state.ts";
 import type { AccountsV2Status } from "./accounts-v2.ts";
 import { showFactsPrompt } from "./member-facts.ts";
@@ -156,7 +157,7 @@ interface Session {
 interface RouteContext {
   readonly session: Session;
   readonly setupRequired: unknown;
-  readonly setupConfigured: unknown;
+  readonly setupLock: SetupLock;
   readonly selfHosted: unknown;
 }
 // The render function each ROUTE_OWNERS module exports (route-modules.ts).
@@ -257,7 +258,7 @@ async function prepareRouteContext(version: unknown): Promise<RouteContext | nul
   return {
     session,
     setupRequired: setup.required,
-    setupConfigured: setup.secretConfigured && setup.passwordSecurityConfigured,
+    setupLock: !setup.passwordSecurityConfigured ? "secrets" : setup.secretConfigured ? "open" : "code",
     selfHosted: setup.selfHosted === true,
   };
 }

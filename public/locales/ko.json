@@ -218,6 +218,7 @@
   "auth.doorTitle": "대화에 함께해요!",
   "auth.lockedBody": "이 포럼에는 아직 SETUP_SECRET과 PASSWORD_PEPPER가 필요해요. 각각 32자 이상이어야 해요. Cloudflare에서 Worker 설정의 \"Variables and Secrets\"에 추가한 다음 이 페이지를 새로고침해 주세요.",
   "auth.lockedBodyServer": "첫 번째 소유자 계정을 만들기 전에, 서버 운영자가 서버 설정에서 유효한 SETUP_SECRET과 PASSWORD_PEPPER 값을 설정해야 해요.",
+  "auth.lockedCode": "이 포럼에는 32자 이상이고 짐작하기 어려운 SETUP_SECRET이 필요해요. 예를 들면 무작위 글자와 숫자요. Cloudflare에서 Worker 설정의 \"Variables and Secrets\"에 추가한 다음 이 페이지를 새로고침해 주세요.",
   "auth.lockedTitle": "초기 설정이 잠겨 있어요",
   "auth.ownerCreated": "소유자 Wempo Account를 만들었어요!",
   "auth.ownerUsername": "소유자 사용자 이름",

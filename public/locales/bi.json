@@ -218,6 +218,7 @@
   "auth.doorTitle": "Kam joen long toktok!",
   "auth.lockedBody": "Forum ia i nidim yet wan SETUP_SECRET mo wan PASSWORD_PEPPER, wanwan i mas gat 32 leta o moa. Putum tufala long Cloudflare, long seting blong Worker blong yu, aninit long \"Variables and Secrets\", nao lodim pej ia bakegen.",
   "auth.lockedBodyServer": "Man we i ronem seva i mas putum stret SETUP_SECRET mo PASSWORD_PEPPER long ol seting blong seva bifo we oli save mekem fastfala akaon blong wona.",
+  "auth.lockedCode": "Forum ia i nidim wan SETUP_SECRET we i gat 32 leta o moa mo we i had blong man i gesem, olsem ol leta mo namba we oli mikis nomo. Putum long Cloudflare, long seting blong Worker blong yu, aninit long \"Variables and Secrets\", nao lodim pej ia bakegen.",
   "auth.lockedTitle": "Setap blong fastaem i lok",
   "auth.ownerCreated": "Oli mekem Wempo Account blong wona!",
   "auth.ownerUsername": "Nem blong wona",
