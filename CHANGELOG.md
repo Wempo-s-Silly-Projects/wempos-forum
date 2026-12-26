@@ -125,6 +125,7 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   the reason and the appeal form again, not just a one-line error.
 - The admin desk stays on the page you're on after you handle a report, a ban
   or a picture. It used to jump back to the overview.
+- The leaderboard has its heading again.
 - Admins don't see the "block their networks" box on a ban anymore. Only the
   owner can use it, so for admins it always failed.
 - One bad moment at 03:17 UTC counted twice towards the automatic maintenance

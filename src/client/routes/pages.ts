@@ -239,18 +239,19 @@ async function renderLeaderboardRoute(context: unknown, version: number): Promis
     // Batch J: a sortable table (route-enhance.js) with counting scores.
     into.append(createLeaderboardTable(document, rows));
   };
-  if (!gamified) {
-    paint(main, first);
-  } else {
-    const body = document.createElement("div");
-    body.className = "leaderboard-body";
+  // paint() empties what it paints into, so the board gets a box of its own:
+  // painting into main took the page's heading along.
+  const body = document.createElement("div");
+  body.className = "leaderboard-body";
+  if (gamified) {
     main.append(createPeriodTabs(document, "all", (period) => {
       api<unknown>(leaderboardApiPath(period)).then((data) => {
         if (version === state.renderVersion) paint(body, readLeaderboardReply(data));
       }).catch(() => {});
-    }), body);
-    paint(body, first);
+    }));
   }
+  main.append(body);
+  paint(body, first);
   if (siteModuleOptedIn(USER_DIRECTORY_MODULE, document)) main.append(createAllMembersLink(document));
 }
 
