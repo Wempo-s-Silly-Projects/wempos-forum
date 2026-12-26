@@ -36,6 +36,7 @@ import { i18nReady, t } from "./i18n.js";
 import { sessionKnown, state } from "./state.js";
 import { paintRosterGroups } from "./who-online-groups.js";
 import { startSharedPoll,                 } from "./shared-poll.js";
+import { PRESENCE_BEAT_KEY, takeEarly } from "./early-fetch.js";
 
 // The roster refresh and the heartbeat share one 60s timer (same interval as
 // before); lengthening it is Wempo's call (docs/request-budget.md).
@@ -84,9 +85,16 @@ const readRoster = async ()                     => {
 // Signed in: the heartbeat carries the roster back. When the heartbeat fails
 // (rate limit, a stale Worker that answers without a roster) the roster
 // still comes from the plain GET, as when they were two requests.
+// The first beat of a page view may already be in the document's boot island
+// (api/boot-island.ts): the document request sent it, so it is used once.
+const bootBeat = async ()                   => {
+  const early = await takeEarly(PRESENCE_BEAT_KEY);
+  if (!early?.ok) return null;
+  return early.json();
+};
 const beatAndReadRoster = async ()                     => {
   try {
-    const online = fieldOf(await api("/api/presence", { method: "POST", body: { roster: true } }), "online");
+    const online = fieldOf(await bootBeat() ?? await api("/api/presence", { method: "POST", body: { roster: true } }), "online");
     if (Array.isArray(online)) return online;
   } catch {
     // the next tick re-acks
