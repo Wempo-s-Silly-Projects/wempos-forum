@@ -23,8 +23,8 @@
 //
 // The pieces ("scopes") are:
 //   ""        the code that runs when the module loads
-//   "#name"   a top-level function, or a constant that only holds plain data
-//             or a function: loading it does nothing by itself
+//   "#name"   a top-level function, or a constant that only holds plain data,
+//             a function or joined text: loading it does nothing by itself
 //   "x.0"     the first function body or branch inside scope x, and so on down.
 //             A branch is what an if, a case or a catch holds, or everything after an
 //             if that returns or throws: most of a handler comes after its
@@ -52,6 +52,9 @@ export interface Scope {
   uses: string[]; // the #names and imported names its tokens mention
 }
 export interface ImportedName { from: string; name: string; local: string }
+// A constant built from text another module exports only does nothing on load
+// while that export is text (or, for a call, a function that only joins text).
+export interface Need { from: string; name: string; call: boolean }
 export interface Module {
   scopes: Scope[];
   data: string[]; // exported #names that hold data: other files can read those without running anything here
@@ -59,6 +62,8 @@ export interface Module {
   imports: string[]; // what it imports from, in order
   names: ImportedName[];
   whole: string[]; // imported as one object, where a new export shows; "*" when it can't be told what
+  needs: Record<string, Need[]>; // #names that count as running on load unless all of these hold
+  texts: Record<string, { call: boolean; needs: Need[] }>; // exports that are text or only join text, if their needs hold
 }
 
 interface Piece { id: string; start: number; end: number; functionEnd: number; marker?: string }
@@ -82,14 +87,72 @@ const PLAIN_NAMES = new Set(["undefined", "NaN", "Infinity"]);
 
 // What the plain names declared so far hold, and every name the file declares
 // at the top or imports: one of those can stand in for a built-in.
-interface Names { plain: Map<string, Expression | null>; own: ReadonlySet<string> }
+// `joiners` are its functions so far that take plain names and return one
+// expression, `imported` what it takes from other modules by name, and `needs`
+// collects what has to hold there.
+interface Joiner { params: string[]; body: Expression }
+interface Names {
+  plain: Map<string, Expression | null>;
+  own: ReadonlySet<string>;
+  joiners: Map<string, Joiner>;
+  imported: ReadonlyMap<string, ImportedName>;
+  needs: Need[];
+}
+
+const TEXT: Expression = { type: "Literal", value: "", raw: '""', start: 0, end: 0 };
 
 function isText(node: Expression, known: Names): boolean {
   if (node.type === "Literal") return typeof node.value === "string";
   if (node.type === "TemplateLiteral") return isPlain(node, known);
-  if (node.type === "BinaryExpression") return node.operator === "+" && node.left.type !== "PrivateIdentifier" && isText(node.left, known) && isText(node.right, known);
-  const value = node.type === "Identifier" ? known.plain.get(node.name) : null;
-  return value ? isText(value, known) : false;
+  if (node.type === "CallExpression") return isJoined(node, known);
+  if (node.type === "BinaryExpression") {
+    const { left, right } = node;
+    if (node.operator !== "+" || left.type === "PrivateIdentifier") return false;
+    return isText(left, known) ? isTextOrNumber(right, known) : isTextOrNumber(left, known) && isText(right, known);
+  }
+  if (node.type !== "Identifier") return false;
+  const value = known.plain.get(node.name);
+  return value ? isText(value, known) : needsFrom(node.name, false, known);
+}
+
+function isTextOrNumber(node: Expression, known: Names): boolean {
+  const value = node.type === "Identifier" ? known.plain.get(node.name) ?? node : node;
+  return (value.type === "Literal" && typeof value.value === "number") || isText(node, known);
+}
+
+function needsFrom(local: string, call: boolean, known: Names): boolean {
+  const source = known.imported.get(local);
+  if (source) known.needs.push({ from: source.from, name: source.name, call });
+  return source !== undefined;
+}
+
+// joinSql("u.id") with a function that only joins text to what it is given.
+// One it isn't given reads as "undefined", which breaks nothing.
+function isJoined({ callee, arguments: given }: CallExpression, known: Names): boolean {
+  if (callee.type !== "Identifier" || !given.every((item) => item.type !== "SpreadElement" && isText(item, known))) return false;
+  const joiner = known.joiners.get(callee.name);
+  return joiner ? joinsText(callee.name, joiner, known) : needsFrom(callee.name, true, known);
+}
+
+function joinsText(name: string, { params, body }: Joiner, known: Names): boolean {
+  const joiners = new Map(known.joiners); // without itself: calling itself might never end
+  joiners.delete(name);
+  const imported = new Map([...known.imported].filter(([local]) => !params.includes(local)));
+  for (const param of params) joiners.delete(param);
+  return isText(body, { ...known, joiners, imported, plain: new Map([...known.plain, ...params.map((param) => [param, TEXT] as const)]) });
+}
+
+function joinerOf(statement: TopLevel): { name: string; joiner: Joiner } | null {
+  const node = statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
+  const declaration = node?.type === "VariableDeclaration" && node.kind === "const" && node.declarations.length === 1 ? node.declarations[0] : undefined;
+  const made = node?.type === "FunctionDeclaration" ? node : declaration?.init;
+  const id = node?.type === "FunctionDeclaration" ? node.id : declaration?.id;
+  if (id?.type !== "Identifier" || (made?.type !== "FunctionDeclaration" && made?.type !== "ArrowFunctionExpression") || made.async || made.generator) return null;
+  const params = made.params.map((param) => (param.type === "Identifier" ? param.name : null));
+  if (!params.every((param) => param !== null)) return null;
+  if (made.body.type !== "BlockStatement") return { name: id.name, joiner: { params, body: made.body } };
+  const [only, ...more] = made.body.body;
+  return only?.type === "ReturnStatement" && only.argument && more.length === 0 ? { name: id.name, joiner: { params, body: only.argument } } : null;
 }
 
 // "text".length, ["a", "b"].join(" ") and Object.freeze([...]): worked out
@@ -112,7 +175,7 @@ function isPlain(node: Expression, known: Names): boolean {
   switch (node.type) {
     case "Literal": return node.bigint === undefined || node.bigint === null;
     case "ArrowFunctionExpression": case "FunctionExpression": return true;
-    case "Identifier": return known.plain.has(node.name) || PLAIN_NAMES.has(node.name);
+    case "Identifier": return known.plain.has(node.name) || PLAIN_NAMES.has(node.name) || needsFrom(node.name, false, known);
     case "TemplateLiteral": return node.expressions.every((part) => (part.type === "Literal" && plain(part)) || isText(part, known));
     case "UnaryExpression": return ["-", "+", "!"].includes(node.operator) && node.argument.type === "Literal" && plain(node.argument);
     case "BinaryExpression": return PLAIN_OPERATORS.has(node.operator) && node.left.type !== "PrivateIdentifier" && plain(node.left) && plain(node.right);
@@ -120,7 +183,7 @@ function isPlain(node: Expression, known: Names): boolean {
     case "ObjectExpression": return node.properties.every((item) => item.type === "Property" && !item.computed && plain(item.value));
     case "MemberExpression":
       return !node.computed && node.property.type === "Identifier" && node.property.name === "length" && node.object.type !== "Super" && isText(node.object, known);
-    case "CallExpression": return isPlainCall(node, known);
+    case "CallExpression": return isPlainCall(node, known) || isJoined(node, known);
     case "NewExpression": {
       const [list, ...more] = node.arguments;
       if (node.callee.type !== "Identifier" || known.own.has(node.callee.name) || more.length > 0) return false;
@@ -336,7 +399,9 @@ export function readModule(code: string): Module | null {
     return null;
   }
   const own = new Set(program.body.flatMap(topNames));
-  const known: Names = { plain: new Map(), own };
+  const imported = readImports(program);
+  const known: Names = { plain: new Map(), own, joiners: new Map(), imported: new Map(imported.names.filter(({ local }) => local !== "").map((name) => [name.local, name])), needs: [] };
+  const needs: Module["needs"] = {};
   const data: string[] = [];
   const pieces: Piece[] = [];
   for (const statement of program.body) {
@@ -345,9 +410,13 @@ export function readModule(code: string): Module | null {
       pieces.push({ id: "import", start, end, functionEnd: -1 });
       continue;
     }
+    known.needs = [];
     const plain = plainName(statement, known);
     if (!plain) continue;
+    if (known.needs.length > 0) needs[`#${plain.name}`] = known.needs;
     known.plain.set(plain.name, plain.value);
+    const made = joinerOf(statement);
+    if (made) known.joiners.set(made.name, made.joiner);
     pieces.push({ id: `#${plain.name}`, start, end, functionEnd: -1 });
     if (plain.value && statement.type === "ExportNamedDeclaration") data.push(plain.name);
   }
@@ -357,10 +426,19 @@ export function readModule(code: string): Module | null {
   });
   pieces.push(...findBranches(program, tokens, code));
   pieces.sort((a, b) => a.start - b.start || b.end - a.end);
-  const imported = readImports(program);
   const words = new Set([...known.plain.keys(), ...imported.names.map(({ local }) => local)]);
   const scopes = cut(code, tokens, pieces, words).filter(({ id }) => id !== "import");
-  return { scopes, data, exports: program.body.flatMap(exportedNames), ...imported };
+  return { scopes, data, exports: program.body.flatMap(exportedNames), ...imported, needs, texts: exportedTexts(program, known) };
+}
+
+function exportedTexts(program: Program, known: Names): Module["texts"] {
+  const texts: Module["texts"] = {};
+  for (const name of program.body.flatMap((statement) => (statement.type === "ExportNamedDeclaration" && statement.declaration ? topNames(statement) : []))) {
+    known.needs = [];
+    const [value, joiner] = [known.plain.get(name), known.joiners.get(name)];
+    if (joiner ? joinsText(name, joiner, known) : value && isText(value, known)) texts[name] = { call: joiner !== undefined, needs: known.needs };
+  }
+  return texts;
 }
 
 export function toJavaScript(path: string, source: string): string | null {

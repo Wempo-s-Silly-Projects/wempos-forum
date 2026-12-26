@@ -301,6 +301,33 @@ test("exported data counts when the code that mentions it ran", async (t) => {
   assert.deepEqual(repo.selected(), [ran, notThere, never], "its import no longer works");
 });
 
+test("text joined by a small helper counts only for who reads it, and only while the helper is that simple", async (t) => {
+  const sql = 'const MOST = 5;\nexport const NAME = "users";\nexport const isBanned = (column: string): string => "banned = " + column + " LIMIT " + MOST;\nexport function trim(who: string): string { return `DELETE ${who}`; }\nexport const loud = (text: string): string => text.toUpperCase();\n';
+  const user = (...lines: string[]): string => `import { isBanned, loud, NAME, trim } from "./sql.ts";\n${lines.join("\n")}\nexport function list(): string { return LIST; }\nexport function other(): string { return [isBanned("x"), loud("x"), NAME, trim("x")].join(" "); }\n`;
+  const uses = (code: string): string => `${HEAD} import { list, other } from "../src/user.ts"; test("u", () => { assert.ok(${code}); });`;
+  const [lists, others] = ["tests/lists.test.ts", "tests/others.test.ts"];
+  const LIST = 'const LIST = "SELECT 1 FROM " + NAME + " WHERE " + isBanned("u.id");';
+  const repo = makeRepo(t, { "src/sql.ts": sql, "src/user.ts": user(LIST), [lists]: uses("list()"), [others]: uses("other()") });
+  assert.deepEqual((await repo.run()).failed, []);
+  assert.deepEqual(repo.selected(), []);
+  repo.write("src/user.ts", user(LIST.replace("SELECT 1", "SELECT 2")));
+  assert.deepEqual(repo.selected(), [lists]);
+  repo.write("src/user.ts", user(LIST, 'const EXTRA = trim(NAME);'));
+  assert.deepEqual(repo.selected(), [], "a new constant nobody reads");
+  // Anything these could do on load reaches everyone.
+  for (const line of ['const EXTRA = loud("x");', "const EXTRA = isBanned(other);", "const EXTRA = isBanned(...[]);", "const EXTRA = NAME();", "const EXTRA = trim;", "let EXTRA = trim(NAME);", "const EXTRA = later(NAME); const later = (a: string): string => a;"]) {
+    repo.write("src/user.ts", user(LIST, line));
+    assert.deepEqual(repo.selected(), [lists, others], line);
+  }
+  repo.write("src/user.ts", user(LIST));
+  repo.write("src/sql.ts", sql.replace("banned = ", "blocked = "));
+  assert.deepEqual(repo.selected(), [lists, others], "the helper ran for both");
+  // In a circle of imports, the helper may not be there yet.
+  repo.write("src/sql.ts", `import "./user.ts";\n${sql}`);
+  repo.write("src/user.ts", user(LIST, "const EXTRA = trim(NAME);"));
+  assert.deepEqual(repo.selected(), [lists, others]);
+});
+
 test("what ran is believed only when it is known: a killed process or a read of source text counts whole files", async (t) => {
   const lib = "export function used(): number { return 1; }\nexport function unused(): number { return 2; }\n";
   const repo = makeRepo(t, {

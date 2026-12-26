@@ -54,7 +54,7 @@ import { availableParallelism } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { importsReached, markBranches, printOf, ranScopes, readModule, toJavaScript } from "./function-prints.ts";
-import type { ImportedName, Module } from "./function-prints.ts";
+import type { ImportedName, Module, Need } from "./function-prints.ts";
 import { printOfSchema, readSchema } from "./schema-prints.ts";
 import type { Schema } from "./schema-prints.ts";
 import { canFollow, readProgramTrace, STRACE } from "./program-trace.ts";
@@ -275,7 +275,7 @@ export class Hasher {
       const taken = this.#namesTaken(file, path);
       if (taken.length === 0) continue;
       takers += 1;
-      const reached = this.#reached(then);
+      const reached = this.#reached(file, then);
       // A name without a local one is handed on, to who knows whom.
       for (const { name, local } of taken) if (reached === null || local === "" || reached.has(local)) read.add(name);
     }
@@ -283,13 +283,13 @@ export class Hasher {
   }
 
   readonly #reachedBy = new Map<string, ReadonlySet<string> | null>();
-  #reached({ hash, ran }: { hash: string; ran: string | null }): ReadonlySet<string> | null {
+  #reached(path: string, { hash, ran }: { hash: string; ran: string | null }): ReadonlySet<string> | null {
     if (ran === null) return null;
-    const key = `${hash}\t${ran}`;
+    const key = `${path}\t${hash}\t${ran}`;
     const known = this.#reachedBy.get(key);
     if (known !== undefined) return known;
     const module = this.keptModule(hash);
-    const reached = module && importsReached(module, ran.split(",").filter(Boolean));
+    const reached = module && importsReached(module, [...ran.split(",").filter(Boolean), ...this.#onLoad(module, path)]);
     this.#reachedBy.set(key, reached);
     return reached;
   }
@@ -315,10 +315,24 @@ export class Hasher {
     if (known !== undefined) return known === "same";
     const [before, now] = [this.keptModule(hash), this.module(path)];
     const scopes = ran.split(",").filter(Boolean);
-    const print = before && printOf(before, scopes, data);
-    const same = before !== null && print !== null && now !== null && printOf(now, scopes, data) === print;
+    const print = before && printOf(before, [...scopes, ...this.#onLoad(before, path)], data);
+    const same = before !== null && print !== null && now !== null && printOf(now, [...scopes, ...this.#onLoad(now, path)], data) === print;
     this.#known.set(key, same ? "same" : "changed");
     return same;
+  }
+
+  // The constants of a module that can't be shown to do nothing on load,
+  // because of what they are built from in other modules.
+  #onLoad(module: Module, path: string): string[] {
+    return Object.keys(module.needs).filter((id) => !module.needs[id]?.every((need) => this.#holds(need, path)));
+  }
+
+  #holds({ from, name, call }: Need, path: string, asking: readonly string[] = []): boolean {
+    const file = this.resolve(from, path);
+    // In a circle of imports, the other module may not be loaded yet.
+    if (file === null || asking.includes(file) || this.#reaches(file, path)) return false;
+    const text = this.module(file)?.texts[name];
+    return text?.call === call && text.needs.every((need) => this.#holds(need, file, [...asking, path]));
   }
 
   // What an edit did to a module's imports and exports: the files it imports
