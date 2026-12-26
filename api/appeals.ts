@@ -50,6 +50,7 @@ import { filterWords } from "./filterstore.ts";
 // nullable; the local NULL-binding copy here 500'd every decision batch on
 // the old NOT NULL target column, which was the reported "appeals no worky").
 import { notifyStatement } from "./notifications.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 export const MAX_APPEAL_BODY_CHARS = 1000;
 const APPEAL_QUEUE_LIMIT = 100;
@@ -72,7 +73,7 @@ async function decideAppeal(
       ).bind(now, moderatorId, appeal.id),
       notifyStatement(db, Number(appeal.user_id), "Your appeal was reviewed and denied."),
     ]);
-    if (Number(results[0]?.meta?.changes) !== 1) {
+    if (!wroteRow(results[0])) {
       throw new HttpError(409, "that appeal was already decided.");
     }
     return json({ denied: true, id: appeal.id });
@@ -93,7 +94,7 @@ async function decideAppeal(
     notifyStatement(db, Number(appeal.user_id),
       "Your ban appeal was approved. You can sign in again."),
   ]);
-  if (Number(results[0]?.meta?.changes) !== 1) {
+  if (!wroteRow(results[0])) {
     throw new HttpError(409, "that appeal was already decided.");
   }
   return json({ approved: true, id: appeal.id });
@@ -115,7 +116,7 @@ async function decideCaseAppeal(
     const claimed = await db.prepare(
       "UPDATE appeals SET status = ?, decided_at = ?, decided_by = ? WHERE id = ? AND status = 'pending'",
     ).bind(decision === "deny" ? "denied" : "approved", now, moderatorId, appeal.id).run();
-    if (Number(claimed.meta?.changes) !== 1) throw new HttpError(409, "that appeal was already decided.");
+    if (!wroteRow(claimed)) throw new HttpError(409, "that appeal was already decided.");
   }
   if (decision !== "deny" && kase.status === "overturned") {
     return json({ approved: true, id: appeal.id, caseId: kase.public_id, skipped: [] });

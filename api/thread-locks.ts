@@ -37,6 +37,7 @@ import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { isRefusedChar } from "./core/text.ts";
 import { THREAD_LOCK_REASON_MAX_CHARS } from "../constants.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 export const THREAD_LOCK_REASON_MAX = THREAD_LOCK_REASON_MAX_CHARS;
 export const THREAD_LOCK_STATUS = 423;
@@ -99,7 +100,7 @@ async function lockThread(request: Request, env: Env, postId: number, session: S
   const db = forumDb(env);
   await rootThread(db, postId);
   const result = await db.prepare(LOCK_UPSERT_SQL).bind(postId, Number(session.user.id), reason, nowSeconds(), postId).run();
-  if (Number(result.meta.changes) !== 1) throw new HttpError(404, "that post doesn't seem to exist anymore.");
+  if (!wroteRow(result)) throw new HttpError(404, "that post doesn't seem to exist anymore.");
   return json({ ok: true, locked: true });
 }
 

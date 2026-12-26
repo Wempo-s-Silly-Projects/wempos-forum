@@ -30,6 +30,7 @@
 // target's board, the target root's last_activity_at is bumped, a solved mark
 // pointing at the moved reply is cleared, the search index is resynced, and
 // the move is logged to mod_staff_events with before/after parents.
+import { wroteRow } from "./core/write-result.ts";
 import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -79,7 +80,7 @@ export async function handleMoveRoutes(request: Request, env: Env, url: URL): Pr
       "AND EXISTS (SELECT 1 FROM posts WHERE id = ? AND parent_id = ?)",
     ).bind(SOLVED_PREFIX.length, SOLVED_PREFIX, reply.id, reply.id, target.id),
   ]);
-  if (Number(moved?.meta?.changes) !== 1) throw new HttpError(409, "that reply moved while you were looking. reload and try again.");
+  if (!wroteRow(moved)) throw new HttpError(409, "that reply moved while you were looking. reload and try again.");
   await db.prepare(
     "INSERT INTO mod_staff_events (actor_id, action, reason, before_json, after_json, created_at) VALUES (?, 'move', ?, ?, ?, ?)",
   ).bind(me, reason || null, JSON.stringify({ replyId: reply.id, parentId: Number(reply.parent_id), rootId: currentRoot }),

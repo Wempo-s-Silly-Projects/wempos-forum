@@ -41,6 +41,7 @@ import { nowSeconds, randomToken, sha256Hex } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { publicRole } from "./core/roles.ts";
 import { unreadCount } from "./notifications.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 export const API_KEYS_MODULE = "user-api-keys";
 export const API_KEYS_PATH = "/api/api-keys";
@@ -116,7 +117,7 @@ async function createKey(request: Request, env: Env): Promise<Response> {
   const prefix = secret.slice(0, DISPLAY_PREFIX_CHARS);
   const result = await forumDb(env).prepare(CREATE_SQL)
     .bind(userId, name, await sha256Hex(token), prefix, scopes.join(","), nowSeconds(), userId, MAX_KEYS_PER_USER).run();
-  if (Number(result?.meta?.changes) !== 1) throw new HttpError(409, `you already have ${MAX_KEYS_PER_USER} keys. delete one first.`);
+  if (!wroteRow(result)) throw new HttpError(409, `you already have ${MAX_KEYS_PER_USER} keys. delete one first.`);
   return json({ id: Number(result.meta.last_row_id), token, prefix, scopes }, 201, NO_STORE);
 }
 
@@ -124,7 +125,7 @@ async function deleteKey(request: Request, env: Env, path: string): Promise<Resp
   const session = await requireUser(request, env);
   await rateLimit(request, env, "write", "api-keys:" + Number(session.user.id));
   const result = await forumDb(env).prepare("DELETE FROM api_keys WHERE id = ? AND user_id = ?").bind(idOf(path), Number(session.user.id)).run();
-  if (Number(result?.meta?.changes) !== 1) throw new HttpError(404, NOT_FOUND);
+  if (!wroteRow(result)) throw new HttpError(404, NOT_FOUND);
   return json({ ok: true }, 200, NO_STORE);
 }
 
