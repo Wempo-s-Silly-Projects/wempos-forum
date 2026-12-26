@@ -28,6 +28,8 @@ import { addText, createForm, createInput, createSelect } from "../forms.ts";
 import { api, fieldOf, setCsrfToken } from "../api.ts";
 import { createPanel, element, mainContent, setMessage } from "../dom.ts";
 import { state } from "../state.ts";
+import { renderBannedScreen } from "../banned.ts";
+import { focusPageHeading } from "../focus-utils.ts";
 import { LOCALES, t } from "../i18n.ts";
 import { FORUM_SIGN_IN_PATH, SSO_TOTP_CHALLENGE_KEY, markSsoStarted, wempoAccountsOrigin, wempoAccountsSignInUrl } from "../sso.ts";
 import { passkeySignInButton } from "../passkeys.ts";
@@ -300,10 +302,25 @@ function finishSignIn(result: unknown): void {
 }
 
 async function submitSignIn(form: HTMLFormElement, text: FieldText): Promise<void> {
-  const result = await api("/api/auth/login", {
-    method: "POST",
-    body: { username: text("username"), password: text("password") },
-  });
+  const username = text("username");
+  const password = text("password");
+  let result;
+  try {
+    result = await api("/api/auth/login", { method: "POST", body: { username, password } });
+  } catch (error) {
+    // The right password on a banned account: show why, until when, and the
+    // appeal form. This is the only way in to it for a password sign-in.
+    if (fieldOf(error, "banned") !== true) throw error;
+    const main = mainContent();
+    main.replaceChildren();
+    renderBannedScreen(main, {
+      reason: fieldOf(error, "reason"), expiresAt: fieldOf(error, "expiresAt"), caseId: fieldOf(error, "caseId"),
+      username, password,
+    });
+    setMessage();
+    focusPageHeading(main);
+    return;
+  }
   const challenge = fieldOf(result, "challenge");
   if (fieldOf(result, "totpRequired") && typeof challenge === "string") {
     pendingChallenge = challenge;

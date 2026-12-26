@@ -29,6 +29,8 @@ import { callAs } from "./people.ts";
 after(closeBrowser);
 
 const LIMIT_MS = 1_000;
+// How long a page may take to open. How fast a reply arrives is LIMIT_MS alone.
+const OPEN_MS = 30_000;
 
 async function post(person: Person, path: string, body: string): Promise<number> {
   const made = await callAs(person, "POST", path, { body });
@@ -41,10 +43,14 @@ async function idOf(person: Person, username: string): Promise<number> {
 }
 // Opens a page and waits until its live connection has said hello.
 async function openLive(person: Person, path: string): Promise<void> {
-  const greeted = person.page.waitForEvent("websocket").then((socket) =>
-    socket.waitForEvent("framereceived", { predicate: (frame) => String(frame.payload).includes('"hello"') }));
-  await person.goto(path);
-  await greeted;
+  // Loading the page and hearing the hello share one wait, and a miss is this
+  // test's own failure: left alone it ended the test before its cleanup, and
+  // the block one test makes then broke every later run on the same forum.
+  await Promise.all([
+    person.page.waitForEvent("websocket", { timeout: OPEN_MS }).then((socket) => socket.waitForEvent("framereceived",
+      { predicate: (frame) => String(frame.payload).includes('"hello"'), timeout: OPEN_MS })),
+    person.goto(path),
+  ]);
   // The page has said which post it shows.
   await person.page.waitForTimeout(300);
 }
@@ -142,8 +148,9 @@ test("a reply by someone you blocked never reaches your screen, not even its id"
 test("without a live connection the page polls like before", async () => {
   const me = await Person.open("me", "member_a");
   await me.page.routeWebSocket("**/api/live", (socket) => socket.close());
-  const beat = me.page.waitForRequest((request) => new URL(request.url()).pathname === "/api/presence");
-  await me.goto("/");
-  await beat;
+  await Promise.all([
+    me.page.waitForRequest((request) => new URL(request.url()).pathname === "/api/presence", { timeout: OPEN_MS }),
+    me.goto("/"),
+  ]);
   await me.page.locator(".who-online-name").first().waitFor();
 });

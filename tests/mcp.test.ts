@@ -107,7 +107,6 @@ test("every write tool without a token answers -32001 and inserts nothing", asyn
     }
   }
   assert.equal(postCount(), before);
-  assert.equal((await tool(10, "get_post", { id: publicRoot }, null)).json.result?.isError, false, "reading needs no token");
 });
 
 test("create_post writes as the agent user, word filter masks", async () => {

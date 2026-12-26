@@ -293,7 +293,7 @@ async function buildTwemoji(emoji: readonly EmojiEntry[]): Promise<void> {
       "   adapted from Twemoji art (scripts/emoji/twemoji-extra.ts, same licence).\n" +
       "   Compiled to COLRv0 by `pnpm twemoji:build`. */\n" +
       "/* Shows the footer's Twemoji credit, which stays hidden for the other sets. */\n" +
-      "[data-emoji-credit][hidden] { display: inline; }",
+      "[data-emoji-credit][hidden] { display: inline !important; }",
   });
   console.log(`Twemoji (${TWEMOJI_REPO} ${TWEMOJI_VERSION}): ${entries.length} of ${want.length} emoji ` +
     `(${drawn.length} drawn by us), ${files} font files.` +
