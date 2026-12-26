@@ -79,6 +79,11 @@ export const ERROR_CODES = Object.freeze({
   tid_signature: "type your full name as your signature.",
   tid_contact: "tell us how we can reach you about this request.",
   tid_too_long: "one of the boxes is too long. shorten it and try again.",
+  // Illegal-content reports from anyone (api/illegal-reports.ts, 2026-12-26).
+  illegal_location: "tell us where it is: a link to the post, or its number.",
+  illegal_reason: "tell us why you think it's illegal.",
+  illegal_ref_unknown: "couldn't find a report with that code.",
+  illegal_complaint_closed: "we can't look at this report again.",
   legal_hold: "this can't be deleted right now. email the owner if you need help with it.",
   image_blocked: "this image can't be posted here.",
   // Member approval (E3, api/core/auth.ts createSession).

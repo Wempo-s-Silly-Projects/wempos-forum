@@ -646,7 +646,7 @@ test("F4 counts: replies under a hidden or banned-author root count on neither t
 
 // ---- wave 5.32: staff-only stores and the page heads ----
 
-const STAFF_ONLY_GETS = (w: World) => ["/api/admin/reports", "/api/admin/profile-reports", "/api/admin/dm-reports",
+const STAFF_ONLY_GETS = (w: World) => ["/api/admin/reports", "/api/admin/illegal-reports", "/api/admin/profile-reports", "/api/admin/dm-reports",
   "/api/admin/appeals", "/api/admin/automod", "/api/automod/queue", "/api/admin/analytics", "/api/admin/hidden",
   "/api/admin/bans", "/api/admin/chat", "/api/admin/dms", "/api/admin/avatars", "/api/admin/attachments",
   "/api/admin/gifs", "/api/admin/css", "/api/admin/filter", "/api/admin/users/search?q=zz",

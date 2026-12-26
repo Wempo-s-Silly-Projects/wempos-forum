@@ -101,6 +101,8 @@ function slotOf(node             )       {
   if (action === "reaction") return "primary";
   if (action !== undefined && STAFF_ACTIONS.has(action)) return "staff";
   if (hasClass(node, FOLLOWING_CLASSES)) return "following";
+  // A guest's report link sits where a member's report button does.
+  if (hasClass(node, ["illegal-report-link"])) return "post";
   if (hasClass(node, ["copy-link-wrap"]) || node.tagName === "A") return "sharing";
   return "post";
 }
