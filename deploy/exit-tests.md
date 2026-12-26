@@ -247,8 +247,12 @@ what a user would see.
   `development`.
 - **Run 3, `29a74ff`: passed, 83 of 83** (five new tests for promises the guide
   had gained, none loosened).
-- Left to retest once `development` has the package: the plain download address
-  and plain `forumctl update`. Both work with the branch or commit named.
+- **After the merge, `f304167` on `development`: passed, 8 of 8.** The plain
+  download address, plain install and plain `forumctl update` work with nothing
+  named. One machine went from `29a74ff` to `f304167`: two new migrations,
+  every account, post, picture, key and sign-in kept, then `rollback` across
+  that change and forward again. (A first attempt showed 3 failures that were
+  the test's own: `development` had moved on while it ran.)
 - Not tested: a real domain's certificate, arm64, other distributions than
   debian:13, tampered downloads, the nightly backup firing by itself (its
   schedule was checked and the job run by hand), a real Cloudflare export (the
