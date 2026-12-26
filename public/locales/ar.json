@@ -2488,5 +2488,18 @@
   "kids.refused": "refused",
   "kids.statusWaiting": "waiting for the parent",
   "kids.statusTicked": "parent said yes, waiting for the signed form",
-  "kids.statusApproved": "approved"
+  "kids.statusApproved": "approved",
+  "offline.savedCopyNote": "أنت غير متصل، لذا هذه هي النسخة المحفوظة على هذا الجهاز ({time}). ستتحدث عندما تعود للاتصال.",
+  "offline.savedListTitle": "محفوظ للقراءة دون اتصال",
+  "offline.savedListIntro": "أنت غير متصل! هذه المواضيع محفوظة على هذا الجهاز:",
+  "offline.savedListEmpty": "لا شيء محفوظ بعد. المواضيع التي تفتحها وأنت مسجل الدخول تُحفظ هنا لتقرأها دون إشارة.",
+  "offline.notSaved": "أنت غير متصل وهذا الموضوع غير محفوظ على هذا الجهاز بعد.",
+  "offline.untitled": "موضوع بلا عنوان",
+  "offline.yourReply": "ردك",
+  "offline.waitingToSend": "في انتظار الإرسال",
+  "offline.sendFailed": "تعذر إرسال هذا الرد: {reason}",
+  "offline.discard": "تجاهل",
+  "offline.replyQueued": "أنت غير متصل، لذا ردك ينتظر الإرسال. سيُرسل تلقائيًا عند عودتك :3",
+  "offline.picturesNeedSignal": "الصور تحتاج إلى اتصال. أزلها أو حاول مرة أخرى عند عودتك للاتصال.",
+  "offline.repliesSent": "تم إرسال ردودك المنتظرة!"
 }

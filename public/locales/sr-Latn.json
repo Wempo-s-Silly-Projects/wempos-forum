@@ -2488,5 +2488,18 @@
   "kids.refused": "odbijen",
   "kids.statusWaiting": "čeka roditelja",
   "kids.statusTicked": "roditelj je rekao da, čeka se potpisani obrazac",
-  "kids.statusApproved": "odobren"
+  "kids.statusApproved": "odobren",
+  "offline.savedCopyNote": "nisi na mreži, pa je ovo kopija sačuvana na ovom uređaju ({time}). osvežiće se kad se ponovo povežeš.",
+  "offline.savedListTitle": "sačuvano za van mreže",
+  "offline.savedListIntro": "nisi na mreži! ove teme su sačuvane na ovom uređaju:",
+  "offline.savedListEmpty": "još ništa nije sačuvano. teme koje otvoriš dok si prijavljen stižu ovde da ih čitaš bez signala.",
+  "offline.notSaved": "nisi na mreži, a ta tema još nije sačuvana na ovom uređaju.",
+  "offline.untitled": "tema bez naslova",
+  "offline.yourReply": "tvoj odgovor",
+  "offline.waitingToSend": "čeka na slanje",
+  "offline.sendFailed": "slanje nije uspelo: {reason}",
+  "offline.discard": "odbaci",
+  "offline.replyQueued": "nisi na mreži, pa tvoj odgovor čeka. otići će sam kad se vratiš :3",
+  "offline.picturesNeedSignal": "slikama je potrebna veza. ukloni ih ili pokušaj ponovo kad budeš na mreži.",
+  "offline.repliesSent": "tvoji odgovori na čekanju su poslati!"
 }

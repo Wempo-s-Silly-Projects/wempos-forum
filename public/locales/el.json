@@ -2488,5 +2488,18 @@
   "kids.refused": "refused",
   "kids.statusWaiting": "waiting for the parent",
   "kids.statusTicked": "parent said yes, waiting for the signed form",
-  "kids.statusApproved": "approved"
+  "kids.statusApproved": "approved",
+  "offline.savedCopyNote": "είσαι εκτός σύνδεσης, οπότε αυτό είναι το αντίγραφο που αποθηκεύτηκε σε αυτή τη συσκευή ({time}). θα ανανεωθεί όταν συνδεθείς ξανά.",
+  "offline.savedListTitle": "αποθηκευμένα για εκτός σύνδεσης",
+  "offline.savedListIntro": "είσαι εκτός σύνδεσης! αυτά τα νήματα είναι αποθηκευμένα σε αυτή τη συσκευή:",
+  "offline.savedListEmpty": "δεν έχει αποθηκευτεί τίποτα ακόμα. τα νήματα που ανοίγεις συνδεδεμένος μπαίνουν εδώ για να τα διαβάζεις χωρίς σήμα.",
+  "offline.notSaved": "είσαι εκτός σύνδεσης και αυτό το νήμα δεν έχει αποθηκευτεί ακόμα σε αυτή τη συσκευή.",
+  "offline.untitled": "νήμα χωρίς τίτλο",
+  "offline.yourReply": "η απάντησή σου",
+  "offline.waitingToSend": "σε αναμονή αποστολής",
+  "offline.sendFailed": "δεν στάλθηκε: {reason}",
+  "offline.discard": "απόρριψη",
+  "offline.replyQueued": "είσαι εκτός σύνδεσης, οπότε η απάντησή σου περιμένει. θα σταλεί μόνη της μόλις επιστρέψεις :3",
+  "offline.picturesNeedSignal": "οι εικόνες χρειάζονται σύνδεση. αφαίρεσέ τες ή δοκίμασε ξανά όταν συνδεθείς.",
+  "offline.repliesSent": "οι απαντήσεις σου σε αναμονή στάλθηκαν!"
 }

@@ -2488,5 +2488,18 @@
   "kids.refused": "refused",
   "kids.statusWaiting": "waiting for the parent",
   "kids.statusTicked": "parent said yes, waiting for the signed form",
-  "kids.statusApproved": "approved"
+  "kids.statusApproved": "approved",
+  "offline.savedCopyNote": "ești offline, așa că aceasta e copia salvată pe acest dispozitiv ({time}). se actualizează când revii online.",
+  "offline.savedListTitle": "salvat pentru offline",
+  "offline.savedListIntro": "ești offline! aceste discuții sunt salvate pe acest dispozitiv:",
+  "offline.savedListEmpty": "încă nu e nimic salvat. discuțiile pe care le deschizi când ești conectat ajung aici ca să le poți citi fără semnal.",
+  "offline.notSaved": "ești offline și discuția aceea nu e încă salvată pe acest dispozitiv.",
+  "offline.untitled": "discuție fără titlu",
+  "offline.yourReply": "răspunsul tău",
+  "offline.waitingToSend": "așteaptă să fie trimis",
+  "offline.sendFailed": "nu s-a putut trimite: {reason}",
+  "offline.discard": "renunță",
+  "offline.replyQueued": "ești offline, așa că răspunsul tău așteaptă. pleacă singur când revii :3",
+  "offline.picturesNeedSignal": "imaginile au nevoie de conexiune. scoate-le sau încearcă din nou când ești online.",
+  "offline.repliesSent": "răspunsurile tale în așteptare au plecat!"
 }

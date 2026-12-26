@@ -2488,5 +2488,18 @@
   "kids.refused": "refused",
   "kids.statusWaiting": "waiting for the parent",
   "kids.statusTicked": "parent said yes, waiting for the signed form",
-  "kids.statusApproved": "approved"
+  "kids.statusApproved": "approved",
+  "offline.savedCopyNote": "je bent offline, dus dit is de kopie die op dit apparaat is opgeslagen ({time}). hij wordt bijgewerkt zodra je weer online bent.",
+  "offline.savedListTitle": "offline opgeslagen",
+  "offline.savedListIntro": "je bent offline! deze topics zijn op dit apparaat opgeslagen:",
+  "offline.savedListEmpty": "nog niets opgeslagen. topics die je ingelogd opent komen hier, zodat je ze zonder bereik kunt lezen.",
+  "offline.notSaved": "je bent offline en dat topic is nog niet op dit apparaat opgeslagen.",
+  "offline.untitled": "topic zonder titel",
+  "offline.yourReply": "jouw reactie",
+  "offline.waitingToSend": "wacht om te versturen",
+  "offline.sendFailed": "kon deze niet versturen: {reason}",
+  "offline.discard": "weggooien",
+  "offline.replyQueued": "je bent offline, dus je reactie wacht nog. hij gaat vanzelf de deur uit zodra je terug bent :3",
+  "offline.picturesNeedSignal": "afbeeldingen hebben een verbinding nodig. haal ze weg of probeer het opnieuw als je weer online bent.",
+  "offline.repliesSent": "je wachtende reacties zijn verstuurd!"
 }

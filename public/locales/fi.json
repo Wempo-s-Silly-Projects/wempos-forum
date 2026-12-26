@@ -2488,5 +2488,18 @@
   "kids.refused": "refused",
   "kids.statusWaiting": "waiting for the parent",
   "kids.statusTicked": "parent said yes, waiting for the signed form",
-  "kids.statusApproved": "approved"
+  "kids.statusApproved": "approved",
+  "offline.savedCopyNote": "olet offline-tilassa, joten tämä on tälle laitteelle tallennettu kopio ({time}). se päivittyy, kun olet taas verkossa.",
+  "offline.savedListTitle": "tallennettu offline-käyttöön",
+  "offline.savedListIntro": "olet offline-tilassa! nämä ketjut on tallennettu tälle laitteelle:",
+  "offline.savedListEmpty": "mitään ei ole vielä tallennettu. kirjautuneena avaamasi ketjut tallentuvat tänne, joten voit lukea niitä ilman kenttää.",
+  "offline.notSaved": "olet offline-tilassa, eikä sitä ketjua ole vielä tallennettu tälle laitteelle.",
+  "offline.untitled": "nimetön ketju",
+  "offline.yourReply": "vastauksesi",
+  "offline.waitingToSend": "odottaa lähetystä",
+  "offline.sendFailed": "tätä ei voitu lähettää: {reason}",
+  "offline.discard": "hylkää",
+  "offline.replyQueued": "olet offline-tilassa, joten vastauksesi odottaa. se lähtee itsestään, kun olet taas verkossa :3",
+  "offline.picturesNeedSignal": "kuvat tarvitsevat yhteyden. poista ne tai yritä uudelleen, kun olet taas verkossa.",
+  "offline.repliesSent": "odottaneet vastauksesi lähtivät!"
 }

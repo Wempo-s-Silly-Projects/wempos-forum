@@ -2488,5 +2488,18 @@
   "kids.refused": "refused",
   "kids.statusWaiting": "waiting for the parent",
   "kids.statusTicked": "parent said yes, waiting for the signed form",
-  "kids.statusApproved": "approved"
+  "kids.statusApproved": "approved",
+  "offline.savedCopyNote": "offline vagy, ezért ez az eszközön mentett másolat ({time}). frissül, amint újra online leszel.",
+  "offline.savedListTitle": "offline mentve",
+  "offline.savedListIntro": "offline vagy! ezek a témák vannak mentve ezen az eszközön:",
+  "offline.savedListEmpty": "még nincs semmi mentve. a bejelentkezve megnyitott témák ide kerülnek, így térerő nélkül is olvashatod őket.",
+  "offline.notSaved": "offline vagy, és ez a téma még nincs mentve ezen az eszközön.",
+  "offline.untitled": "cím nélküli téma",
+  "offline.yourReply": "a válaszod",
+  "offline.waitingToSend": "küldésre vár",
+  "offline.sendFailed": "ezt nem sikerült elküldeni: {reason}",
+  "offline.discard": "elvetés",
+  "offline.replyQueued": "offline vagy, ezért a válaszod küldésre vár. magától elmegy, amint visszatérsz :3",
+  "offline.picturesNeedSignal": "a képekhez kapcsolat kell. vedd ki őket, vagy próbáld újra, ha újra online vagy.",
+  "offline.repliesSent": "a várakozó válaszaid elmentek!"
 }

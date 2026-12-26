@@ -2488,5 +2488,18 @@
   "kids.refused": "rechazada",
   "kids.statusWaiting": "esperando al padre o madre",
   "kids.statusTicked": "el padre o madre dijo que sí, esperando el formulario firmado",
-  "kids.statusApproved": "aprobada"
+  "kids.statusApproved": "aprobada",
+  "offline.savedCopyNote": "no tienes conexión, así que esta es la copia guardada en este dispositivo ({time}). se actualiza cuando vuelvas a estar en línea.",
+  "offline.savedListTitle": "guardado sin conexión",
+  "offline.savedListIntro": "¡no tienes conexión! estos hilos están guardados en este dispositivo:",
+  "offline.savedListEmpty": "todavía no hay nada guardado. los hilos que abras con la sesión iniciada aparecen aquí para leerlos sin señal.",
+  "offline.notSaved": "no tienes conexión y ese hilo aún no está guardado en este dispositivo.",
+  "offline.untitled": "hilo sin título",
+  "offline.yourReply": "tu respuesta",
+  "offline.waitingToSend": "esperando para enviar",
+  "offline.sendFailed": "no se pudo enviar: {reason}",
+  "offline.discard": "descartar",
+  "offline.replyQueued": "no tienes conexión, así que tu respuesta está esperando. se enviará sola cuando vuelvas :3",
+  "offline.picturesNeedSignal": "las imágenes necesitan conexión. quítalas o vuelve a intentarlo cuando estés en línea.",
+  "offline.repliesSent": "¡tus respuestas pendientes se enviaron!"
 }

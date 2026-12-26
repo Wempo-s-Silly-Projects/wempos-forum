@@ -2488,5 +2488,18 @@
   "kids.refused": "refused",
   "kids.statusWaiting": "waiting for the parent",
   "kids.statusTicked": "parent said yes, waiting for the signed form",
-  "kids.statusApproved": "approved"
+  "kids.statusApproved": "approved",
+  "offline.savedCopyNote": "ты офлайн, поэтому это копия, сохранённая на этом устройстве ({time}). она обновится, когда снова появится сеть.",
+  "offline.savedListTitle": "сохранено для офлайна",
+  "offline.savedListIntro": "ты офлайн! эти темы сохранены на этом устройстве:",
+  "offline.savedListEmpty": "пока ничего не сохранено. темы, которые ты открываешь, войдя в аккаунт, появляются здесь, чтобы читать их без сети.",
+  "offline.notSaved": "ты офлайн, а эта тема ещё не сохранена на этом устройстве.",
+  "offline.untitled": "тема без названия",
+  "offline.yourReply": "твой ответ",
+  "offline.waitingToSend": "ждёт отправки",
+  "offline.sendFailed": "не получилось отправить: {reason}",
+  "offline.discard": "удалить",
+  "offline.replyQueued": "ты офлайн, так что ответ ждёт отправки. он уйдёт сам, как только появится сеть :3",
+  "offline.picturesNeedSignal": "картинкам нужна сеть. убери их или попробуй снова, когда будешь онлайн.",
+  "offline.repliesSent": "ожидавшие ответы отправлены!"
 }

@@ -2488,5 +2488,18 @@
   "kids.refused": "refused",
   "kids.statusWaiting": "waiting for the parent",
   "kids.statusTicked": "parent said yes, waiting for the signed form",
-  "kids.statusApproved": "approved"
+  "kids.statusApproved": "approved",
+  "offline.savedCopyNote": "오프라인이라서 이 기기에 저장된 사본을 보여 주고 있어요 ({time}). 다시 온라인이 되면 새로 고쳐져요.",
+  "offline.savedListTitle": "오프라인용으로 저장됨",
+  "offline.savedListIntro": "오프라인이에요! 이 기기에 저장된 스레드예요:",
+  "offline.savedListEmpty": "아직 저장된 게 없어요. 로그인한 상태로 연 스레드가 여기에 저장돼서 신호가 없어도 읽을 수 있어요.",
+  "offline.notSaved": "오프라인이고 그 스레드는 아직 이 기기에 저장되지 않았어요.",
+  "offline.untitled": "제목 없는 스레드",
+  "offline.yourReply": "내 답글",
+  "offline.waitingToSend": "전송 대기 중",
+  "offline.sendFailed": "보내지 못했어요: {reason}",
+  "offline.discard": "버리기",
+  "offline.replyQueued": "오프라인이라서 답글이 전송을 기다리고 있어요. 다시 연결되면 알아서 보내져요 :3",
+  "offline.picturesNeedSignal": "사진은 연결이 필요해요. 빼거나 다시 온라인이 되면 다시 시도해 주세요.",
+  "offline.repliesSent": "기다리던 답글이 전송됐어요!"
 }

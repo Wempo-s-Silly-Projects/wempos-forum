@@ -2488,5 +2488,18 @@
   "kids.refused": "одбијен",
   "kids.statusWaiting": "чека родитеља",
   "kids.statusTicked": "родитељ је рекао да, чека се потписани образац",
-  "kids.statusApproved": "одобрен"
+  "kids.statusApproved": "одобрен",
+  "offline.savedCopyNote": "ниси на мрежи, па је ово копија сачувана на овом уређају ({time}). освежиће се кад се поново повежеш.",
+  "offline.savedListTitle": "сачувано за ван мреже",
+  "offline.savedListIntro": "ниси на мрежи! ове теме су сачуване на овом уређају:",
+  "offline.savedListEmpty": "још ништа није сачувано. теме које отвориш док си пријављен стижу овде да их читаш без сигнала.",
+  "offline.notSaved": "ниси на мрежи, а та тема још није сачувана на овом уређају.",
+  "offline.untitled": "тема без наслова",
+  "offline.yourReply": "твој одговор",
+  "offline.waitingToSend": "чека на слање",
+  "offline.sendFailed": "слање није успело: {reason}",
+  "offline.discard": "одбаци",
+  "offline.replyQueued": "ниси на мрежи, па твој одговор чека. отићи ће сам кад се вратиш :3",
+  "offline.picturesNeedSignal": "сликама је потребна веза. уклони их или покушај поново кад будеш на мрежи.",
+  "offline.repliesSent": "твоји одговори на чекању су послати!"
 }

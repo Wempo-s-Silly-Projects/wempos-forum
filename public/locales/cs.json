@@ -2488,5 +2488,18 @@
   "kids.refused": "refused",
   "kids.statusWaiting": "waiting for the parent",
   "kids.statusTicked": "parent said yes, waiting for the signed form",
-  "kids.statusApproved": "approved"
+  "kids.statusApproved": "approved",
+  "offline.savedCopyNote": "jsi offline, takže tohle je kopie uložená v tomto zařízení ({time}). obnoví se, až budeš zase online.",
+  "offline.savedListTitle": "uloženo pro offline",
+  "offline.savedListIntro": "jsi offline! tato vlákna jsou uložená v tomto zařízení:",
+  "offline.savedListEmpty": "zatím nic uloženo. vlákna, která otevřeš po přihlášení, se ukládají sem, abys je mohl číst bez signálu.",
+  "offline.notSaved": "jsi offline a tohle vlákno zatím není uložené v tomto zařízení.",
+  "offline.untitled": "vlákno bez názvu",
+  "offline.yourReply": "tvoje odpověď",
+  "offline.waitingToSend": "čeká na odeslání",
+  "offline.sendFailed": "tohle se nepodařilo odeslat: {reason}",
+  "offline.discard": "zahodit",
+  "offline.replyQueued": "jsi offline, takže tvoje odpověď čeká. odejde sama, až se vrátíš :3",
+  "offline.picturesNeedSignal": "obrázky potřebují připojení. odeber je nebo to zkus znovu, až budeš online.",
+  "offline.repliesSent": "tvoje čekající odpovědi odešly!"
 }

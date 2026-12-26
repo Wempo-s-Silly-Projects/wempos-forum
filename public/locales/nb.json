@@ -2488,5 +2488,18 @@
   "kids.refused": "refused",
   "kids.statusWaiting": "waiting for the parent",
   "kids.statusTicked": "parent said yes, waiting for the signed form",
-  "kids.statusApproved": "approved"
+  "kids.statusApproved": "approved",
+  "offline.savedCopyNote": "du er frakoblet, så dette er kopien som er lagret på denne enheten ({time}). den oppdateres når du er på nett igjen.",
+  "offline.savedListTitle": "lagret for frakoblet bruk",
+  "offline.savedListIntro": "du er frakoblet! disse trådene er lagret på denne enheten:",
+  "offline.savedListEmpty": "ingenting lagret ennå. tråder du åpner mens du er logget inn havner her, så du kan lese dem uten dekning.",
+  "offline.notSaved": "du er frakoblet, og den tråden er ikke lagret på denne enheten ennå.",
+  "offline.untitled": "tråd uten tittel",
+  "offline.yourReply": "svaret ditt",
+  "offline.waitingToSend": "venter på å bli sendt",
+  "offline.sendFailed": "kunne ikke sende denne: {reason}",
+  "offline.discard": "forkast",
+  "offline.replyQueued": "du er frakoblet, så svaret ditt venter. det sendes av seg selv når du er tilbake :3",
+  "offline.picturesNeedSignal": "bilder trenger tilkobling. fjern dem eller prøv igjen når du er på nett.",
+  "offline.repliesSent": "de ventende svarene dine er sendt!"
 }

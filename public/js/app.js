@@ -111,6 +111,7 @@ import { paintBetaBanner } from "./beta-banner.js";
 import { attachRecentSearches } from "./recent-searches.js";
 import { wireSkipLink } from "./skip-link.js";
 import { registerServiceWorker } from "./sw-register.js";
+import { renderOfflineFallback, startOfflineSync, syncOfflineSession } from "./offline-app.js";
 import { captureMoreFocus, restoreMoreFocus } from "./thread-actions.js";
 // Batch J: route progress bar, after-render polish, global shortcuts,
 // the hiding header on small screens and badge tooltips.
@@ -229,6 +230,8 @@ async function prepareRouteContext(version         )                            
     if (version !== state.renderVersion) return null;
   }
   state.currentUser = session.user;
+  // Offline copies + reply outbox belong to this member (wiped on a change).
+  syncOfflineSession(session.user);
   // Auto-translate off switch: a member's account choice wins on this device.
   syncAutoTranslateFromSession(session.user);
   markSessionKnown();
@@ -730,6 +733,8 @@ async function boot() {
     fillVersionTag().catch(() => {});
     // Batch K: static-asset cache + offline page, versioned by the build stamp.
     registerServiceWorker().catch(() => {});
+    // Saved threads re-check + waiting replies go out whenever we're online.
+    startOfflineSync();
     startTabSync();
     // The §4b door-swap: the forum has no
     // password sign-in UI anymore, so a signed-out open carrying
@@ -753,7 +758,9 @@ async function boot() {
       // Batch J: the progress bar runs for the whole route (fetch + paint);
       // a newer route's start simply carries the same bar on.
       void routeProgress.start();
-      renderRoute(route).finally(() => routeProgress.done()).catch((error) => {
+      renderRoute(route).finally(() => routeProgress.done()).catch(async (error) => {
+        // No signal: a saved thread (or the saved list) instead of an error.
+        if (await renderOfflineFallback(route, error).catch(() => false)) return;
         reportClientError("route-render", error, route.name);
         setMessage(error.message, true);
         const main = mainContent();

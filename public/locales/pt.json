@@ -2488,5 +2488,18 @@
   "kids.refused": "refused",
   "kids.statusWaiting": "waiting for the parent",
   "kids.statusTicked": "parent said yes, waiting for the signed form",
-  "kids.statusApproved": "approved"
+  "kids.statusApproved": "approved",
+  "offline.savedCopyNote": "você está offline, então esta é a cópia salva neste dispositivo ({time}). ela atualiza quando você voltar a ficar online.",
+  "offline.savedListTitle": "salvo para offline",
+  "offline.savedListIntro": "você está offline! estes tópicos estão salvos neste dispositivo:",
+  "offline.savedListEmpty": "nada salvo ainda. os tópicos que você abrir com a sessão iniciada aparecem aqui para ler sem sinal.",
+  "offline.notSaved": "você está offline e esse tópico ainda não está salvo neste dispositivo.",
+  "offline.untitled": "tópico sem título",
+  "offline.yourReply": "sua resposta",
+  "offline.waitingToSend": "aguardando envio",
+  "offline.sendFailed": "não deu para enviar: {reason}",
+  "offline.discard": "descartar",
+  "offline.replyQueued": "você está offline, então sua resposta está esperando. ela será enviada sozinha quando você voltar :3",
+  "offline.picturesNeedSignal": "imagens precisam de conexão. tire-as ou tente de novo quando estiver online.",
+  "offline.repliesSent": "suas respostas pendentes foram enviadas!"
 }

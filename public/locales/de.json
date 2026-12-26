@@ -2488,5 +2488,18 @@
   "kids.refused": "refused",
   "kids.statusWaiting": "waiting for the parent",
   "kids.statusTicked": "parent said yes, waiting for the signed form",
-  "kids.statusApproved": "approved"
+  "kids.statusApproved": "approved",
+  "offline.savedCopyNote": "du bist offline, das hier ist also die auf diesem Gerät gespeicherte Kopie ({time}). sie aktualisiert sich, sobald du wieder online bist.",
+  "offline.savedListTitle": "offline gespeichert",
+  "offline.savedListIntro": "du bist offline! diese Threads sind auf diesem Gerät gespeichert:",
+  "offline.savedListEmpty": "noch nichts gespeichert. Threads, die du angemeldet öffnest, landen hier, damit du sie ohne Empfang lesen kannst.",
+  "offline.notSaved": "du bist offline und dieser Thread ist noch nicht auf diesem Gerät gespeichert.",
+  "offline.untitled": "Thread ohne Titel",
+  "offline.yourReply": "deine Antwort",
+  "offline.waitingToSend": "wartet aufs Senden",
+  "offline.sendFailed": "konnte nicht gesendet werden: {reason}",
+  "offline.discard": "verwerfen",
+  "offline.replyQueued": "du bist offline, deine Antwort wartet also aufs Senden. sie geht von selbst raus, sobald du zurück bist :3",
+  "offline.picturesNeedSignal": "Bilder brauchen eine Verbindung. nimm sie raus oder versuch es nochmal, wenn du wieder online bist.",
+  "offline.repliesSent": "deine wartenden Antworten sind raus!"
 }

@@ -42,6 +42,7 @@
     "lint:licenses": "node scripts/run-licensee.ts",
     "typecheck": "wrangler types --check && tsc -b tsconfig.client.json && tsc -p .",
     "build:client": "node scripts/build-client.ts",
+    "sw:manifest": "node scripts/sw-manifest.ts",
     "types:worker": "wrangler types",
     "check": "pnpm run lint && pnpm run typecheck && pnpm test",
     "i18n:add": "node scripts/i18n-key.ts add",

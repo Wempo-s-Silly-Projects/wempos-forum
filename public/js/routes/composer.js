@@ -60,6 +60,9 @@ import { attachBoardTemplates } from "../board-templates.js";
 import { vendorIcon } from "../icons.js";
 import { attachRichPaste } from "../rich-paste.js";
 import { attachAutogrow } from "../autogrow.js";
+import { isNetworkFailure, queueReply } from "../offline-outbox.js";
+import { createPendingReplies } from "../offline-view.js";
+                                                      
 
                                           
 
@@ -361,6 +364,33 @@ async function submitNewPost(form                   , text           )          
   setMessage(pollFailed ? t("composer.postLivePollFailed") : t("composer.postLive"));
 }
 
+// Offline outbox (perf wave 2026-12): a text reply that couldn't reach the
+// server keeps its Idempotency-Key and waits in offline-outbox.ts, so it goes
+// out exactly once when the signal is back. Pictures need a connection.
+async function queueOfflineReply(form                   , error         , reply   
+                                                                                                        
+ )                   {
+  if (!isNetworkFailure(error, globalThis.navigator?.onLine === false) || !reply.idempotencyKey) return false;
+  if (reply.hasMedia) throw new Error(t("offline.picturesNeedSignal"));
+  let item            ;
+  try {
+    item = await queueReply({ threadId: reply.threadId, targetId: reply.postId, body: reply.body, idempotencyKey: reply.idempotencyKey });
+  } catch {
+    return false;
+  }
+  delete form.dataset.idempotencyKey;
+  delete form.dataset.idempotencySignature;
+  clearFormDraft(form);
+  clearServerDraft(form);
+  // No re-render (it would need the network): the waiting card goes in right
+  // above this composer and the form empties, so another reply can follow.
+  const waiting = createPendingReplies(document, [item]);
+  if (waiting) form.before(waiting);
+  form.reset();
+  setMessage(t("offline.replyQueued"));
+  return true;
+}
+
 async function submitReplyForm(form                   , text           )                {
   const postId = Number(form.dataset.postId);
   const threadId = form.dataset.threadId ?? postId;
@@ -378,12 +408,15 @@ async function submitReplyForm(form                   , text           )        
   });
   let created             ;
   try {
+    // Known offline: skip the doomed send (and its retries) and queue it.
+    if (globalThis.navigator?.onLine === false) throw new TypeError("offline");
     created = await api             ("/api/posts/" + postId + "/replies", {
       method: "POST",
       body: submission.body,
       idempotencyKey,
     });
   } catch (error) {
+    if (await queueOfflineReply(form, error, { postId, threadId: Number(threadId), body, idempotencyKey, hasMedia: files.length > 0 || gifs.length > 0 })) return;
     clearComposerKeyForChangedSubmission(form, error);
   }
   delete form.dataset.idempotencyKey;

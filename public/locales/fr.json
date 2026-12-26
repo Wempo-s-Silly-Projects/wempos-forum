@@ -2488,5 +2488,18 @@
   "kids.refused": "refused",
   "kids.statusWaiting": "waiting for the parent",
   "kids.statusTicked": "parent said yes, waiting for the signed form",
-  "kids.statusApproved": "approved"
+  "kids.statusApproved": "approved",
+  "offline.savedCopyNote": "tu es hors ligne, voici donc la copie enregistrée sur cet appareil ({time}). elle se met à jour quand tu reviens en ligne.",
+  "offline.savedListTitle": "enregistré hors ligne",
+  "offline.savedListIntro": "tu es hors ligne ! ces discussions sont enregistrées sur cet appareil :",
+  "offline.savedListEmpty": "rien d'enregistré pour l'instant. les discussions que tu ouvres une fois connecté arrivent ici pour être lues sans réseau.",
+  "offline.notSaved": "tu es hors ligne et cette discussion n'est pas encore enregistrée sur cet appareil.",
+  "offline.untitled": "discussion sans titre",
+  "offline.yourReply": "ta réponse",
+  "offline.waitingToSend": "en attente d'envoi",
+  "offline.sendFailed": "impossible d'envoyer celle-ci : {reason}",
+  "offline.discard": "supprimer",
+  "offline.replyQueued": "tu es hors ligne, ta réponse attend donc d'être envoyée. elle partira toute seule à ton retour :3",
+  "offline.picturesNeedSignal": "les images ont besoin d'une connexion. retire-les ou réessaie quand tu seras en ligne.",
+  "offline.repliesSent": "tes réponses en attente sont parties !"
 }

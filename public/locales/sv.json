@@ -2488,5 +2488,18 @@
   "kids.refused": "refused",
   "kids.statusWaiting": "waiting for the parent",
   "kids.statusTicked": "parent said yes, waiting for the signed form",
-  "kids.statusApproved": "approved"
+  "kids.statusApproved": "approved",
+  "offline.savedCopyNote": "du är offline, så det här är kopian som sparats på den här enheten ({time}). den uppdateras när du är online igen.",
+  "offline.savedListTitle": "sparat offline",
+  "offline.savedListIntro": "du är offline! de här trådarna är sparade på den här enheten:",
+  "offline.savedListEmpty": "inget sparat än. trådar du öppnar när du är inloggad hamnar här så att du kan läsa dem utan täckning.",
+  "offline.notSaved": "du är offline och den tråden är inte sparad på den här enheten än.",
+  "offline.untitled": "tråd utan titel",
+  "offline.yourReply": "ditt svar",
+  "offline.waitingToSend": "väntar på att skickas",
+  "offline.sendFailed": "kunde inte skicka den här: {reason}",
+  "offline.discard": "släng",
+  "offline.replyQueued": "du är offline, så ditt svar väntar på att skickas. det går iväg av sig självt när du är tillbaka :3",
+  "offline.picturesNeedSignal": "bilder kräver en anslutning. ta bort dem eller försök igen när du är online.",
+  "offline.repliesSent": "dina väntande svar har skickats!"
 }

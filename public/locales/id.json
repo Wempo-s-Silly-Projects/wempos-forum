@@ -2488,5 +2488,18 @@
   "kids.refused": "refused",
   "kids.statusWaiting": "waiting for the parent",
   "kids.statusTicked": "parent said yes, waiting for the signed form",
-  "kids.statusApproved": "approved"
+  "kids.statusApproved": "approved",
+  "offline.savedCopyNote": "kamu sedang offline, jadi ini salinan yang tersimpan di perangkat ini ({time}). salinannya diperbarui saat kamu online lagi.",
+  "offline.savedListTitle": "tersimpan untuk offline",
+  "offline.savedListIntro": "kamu sedang offline! utas-utas ini tersimpan di perangkat ini:",
+  "offline.savedListEmpty": "belum ada yang tersimpan. utas yang kamu buka saat masuk akan tersimpan di sini agar bisa dibaca tanpa sinyal.",
+  "offline.notSaved": "kamu sedang offline dan utas itu belum tersimpan di perangkat ini.",
+  "offline.untitled": "utas tanpa judul",
+  "offline.yourReply": "balasanmu",
+  "offline.waitingToSend": "menunggu dikirim",
+  "offline.sendFailed": "tidak bisa mengirim yang ini: {reason}",
+  "offline.discard": "buang",
+  "offline.replyQueued": "kamu sedang offline, jadi balasanmu menunggu dikirim. nanti terkirim sendiri saat kamu kembali :3",
+  "offline.picturesNeedSignal": "gambar butuh koneksi. hapus dulu atau coba lagi saat kamu online.",
+  "offline.repliesSent": "balasanmu yang tertunda sudah terkirim!"
 }

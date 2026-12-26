@@ -2488,5 +2488,18 @@
   "kids.refused": "refused",
   "kids.statusWaiting": "waiting for the parent",
   "kids.statusTicked": "parent said yes, waiting for the signed form",
-  "kids.statusApproved": "approved"
+  "kids.statusApproved": "approved",
+  "offline.savedCopyNote": "אין לך חיבור, אז זה העותק שנשמר במכשיר הזה ({time}). הוא יתעדכן כשתחזור לרשת.",
+  "offline.savedListTitle": "נשמר לקריאה בלי חיבור",
+  "offline.savedListIntro": "אין לך חיבור! השרשורים האלה שמורים במכשיר הזה:",
+  "offline.savedListEmpty": "עוד לא נשמר כלום. שרשורים שתפתח כשאתה מחובר יישמרו כאן כדי שתוכל לקרוא אותם בלי קליטה.",
+  "offline.notSaved": "אין לך חיבור והשרשור הזה עוד לא שמור במכשיר.",
+  "offline.untitled": "שרשור בלי כותרת",
+  "offline.yourReply": "התגובה שלך",
+  "offline.waitingToSend": "ממתין לשליחה",
+  "offline.sendFailed": "לא הצלחנו לשלוח את זה: {reason}",
+  "offline.discard": "מחק",
+  "offline.replyQueued": "אין לך חיבור, אז התגובה שלך ממתינה. היא תישלח לבד כשתחזור :3",
+  "offline.picturesNeedSignal": "תמונות צריכות חיבור. הסר אותן או נסה שוב כשתחזור לרשת.",
+  "offline.repliesSent": "התגובות שחיכו נשלחו!"
 }

@@ -2488,5 +2488,18 @@
   "kids.refused": "refused",
   "kids.statusWaiting": "waiting for the parent",
   "kids.statusTicked": "parent said yes, waiting for the signed form",
-  "kids.statusApproved": "approved"
+  "kids.statusApproved": "approved",
+  "offline.savedCopyNote": "你現在離線，這是儲存在此裝置上的副本（{time}）。恢復連線後會自動更新。",
+  "offline.savedListTitle": "已儲存供離線閱讀",
+  "offline.savedListIntro": "你現在離線！這些討論串已儲存在此裝置上：",
+  "offline.savedListEmpty": "還沒有儲存任何內容。登入時開啟的討論串會儲存在這裡，沒有訊號也能閱讀。",
+  "offline.notSaved": "你現在離線，而且這個討論串還沒有儲存在此裝置上。",
+  "offline.untitled": "無標題討論串",
+  "offline.yourReply": "你的回覆",
+  "offline.waitingToSend": "等待傳送",
+  "offline.sendFailed": "傳送失敗：{reason}",
+  "offline.discard": "捨棄",
+  "offline.replyQueued": "你現在離線，回覆正在等待傳送。恢復連線後會自動送出 :3",
+  "offline.picturesNeedSignal": "圖片需要連線。請先移除圖片，或恢復連線後再試。",
+  "offline.repliesSent": "等待中的回覆已送出！"
 }

@@ -2488,5 +2488,18 @@
   "kids.refused": "refused",
   "kids.statusWaiting": "waiting for the parent",
   "kids.statusTicked": "parent said yes, waiting for the signed form",
-  "kids.statusApproved": "approved"
+  "kids.statusApproved": "approved",
+  "offline.savedCopyNote": "你现在离线，这是保存在此设备上的副本（{time}）。恢复联网后会自动更新。",
+  "offline.savedListTitle": "已保存供离线阅读",
+  "offline.savedListIntro": "你现在离线！这些帖子已保存在此设备上：",
+  "offline.savedListEmpty": "还没有保存任何内容。登录时打开的帖子会保存在这里，没有信号也能阅读。",
+  "offline.notSaved": "你现在离线，而且这个帖子还没有保存在此设备上。",
+  "offline.untitled": "无标题帖子",
+  "offline.yourReply": "你的回复",
+  "offline.waitingToSend": "等待发送",
+  "offline.sendFailed": "发送失败：{reason}",
+  "offline.discard": "丢弃",
+  "offline.replyQueued": "你现在离线，回复正在等待发送。恢复联网后会自动发出 :3",
+  "offline.picturesNeedSignal": "图片需要联网。请先移除图片，或恢复联网后再试。",
+  "offline.repliesSent": "等待中的回复已发出！"
 }

@@ -2488,5 +2488,18 @@
   "kids.refused": "refused",
   "kids.statusWaiting": "waiting for the parent",
   "kids.statusTicked": "parent said yes, waiting for the signed form",
-  "kids.statusApproved": "approved"
+  "kids.statusApproved": "approved",
+  "offline.savedCopyNote": "jesteś offline, więc to kopia zapisana na tym urządzeniu ({time}). odświeży się, gdy wrócisz do sieci.",
+  "offline.savedListTitle": "zapisane offline",
+  "offline.savedListIntro": "jesteś offline! te wątki są zapisane na tym urządzeniu:",
+  "offline.savedListEmpty": "nic jeszcze nie zapisano. wątki otwarte po zalogowaniu trafiają tutaj, żeby dało się je czytać bez zasięgu.",
+  "offline.notSaved": "jesteś offline, a ten wątek nie jest jeszcze zapisany na tym urządzeniu.",
+  "offline.untitled": "wątek bez tytułu",
+  "offline.yourReply": "twoja odpowiedź",
+  "offline.waitingToSend": "czeka na wysłanie",
+  "offline.sendFailed": "nie udało się wysłać: {reason}",
+  "offline.discard": "odrzuć",
+  "offline.replyQueued": "jesteś offline, więc twoja odpowiedź czeka. wyśle się sama, gdy wrócisz :3",
+  "offline.picturesNeedSignal": "obrazki wymagają połączenia. usuń je albo spróbuj ponownie, gdy wrócisz do sieci.",
+  "offline.repliesSent": "twoje oczekujące odpowiedzi zostały wysłane!"
 }

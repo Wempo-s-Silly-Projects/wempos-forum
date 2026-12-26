@@ -18,41 +18,295 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Batch K: the forum's service worker, hand-written (Workbox needs a build
-// step this repo does not have). Registered as /sw.js?build=<deploy stamp>,
-// so each deploy installs a new worker with a new cache and drops the old.
-// - Static assets (scripts, styles, locale tables, icons) are cached on first
-//   use and then served from the cache for fast repeat loads.
-// - /api/* is never touched: requests go straight to the network and no API
-//   answer is ever stored (they can carry personal data).
-// - Pages are never cached (the HTML can carry personal data); a navigation
-//   that fails offline gets the static offline page instead.
+// The forum's service worker, hand-written (Workbox needs a build step this
+// repo does not have). Registered as /sw.js?build=<deploy stamp>.
+//
+// One deploy, one cache, never mixed (perf wave 2026-12). Mixing files from
+// two builds once broke pages (an old icons.js under a new render.js), so:
+// - Install fills forum-static-<build> with EVERY file in /sw-manifest.json
+//   (all of /js, the CSS, en.json plus the visitor's languages, the offline
+//   shell). It asks /api/version before and after; if the live build isn't
+//   this worker's build both times, or any file fails, the install fails and
+//   the half-filled cache is dropped. A "complete" mark goes in last.
+// - Every page is tied to the build that served its HTML: the worker reads
+//   the page's <meta name="app-build"> as it streams past and remembers it by
+//   client id (kept in a small cache, since the worker can be stopped at any
+//   time). Scripts, locales and CSS for that page come only from that build's
+//   complete cache. A page with no known build, or a file the cache doesn't
+//   have, goes to the network exactly like before (never to another build's
+//   cache).
+// - Navigations are network first. With no signal they get the offline
+//   reader shell from a complete cache, and the page is tied to that build.
+// - Old caches go on activate, except ones a still-open tab is using.
+// - /api/* is never answered or stored here (it can carry personal data);
+//   pages are never cached. Pinned jsDelivr files (SRI-checked) are kept in
+//   their own cache: their URLs carry an exact version, so they never change.
 "use strict";
 
 const BUILD = new URL(self.location.href).searchParams.get("build") || "unversioned";
 const CACHE_PREFIX = "forum-static-";
 const CACHE_NAME = CACHE_PREFIX + BUILD;
+const CDN_CACHE = "forum-cdn-v1";
+const CLIENT_CACHE = "forum-sw-clients";
+const CLIENT_KEY_PREFIX = "/__forum-sw/client/";
+const COMPLETE_MARK = "/__forum-sw/complete";
+const MANIFEST_URL = "/sw-manifest.json";
 const OFFLINE_URL = "/offline.html";
-const PRECACHE = [OFFLINE_URL, "/styles.css", "/responsive.css"];
-const STATIC_PREFIXES = ["/js/", "/locales/", "/icons/"];
-const STATIC_FILES = new Set(["/styles.css", "/responsive.css", "/og-image.png", "/og-image.svg"]);
+const VERSION_URL = "/api/version";
+const CDN_ORIGIN = "https://cdn.jsdelivr.net";
+const PRECACHE_CONCURRENCY = 6;
+const HEAD_SCAN_BYTES = 256 * 1024;
+// Files tied to a build: modules, translation tables, stylesheets.
+const BUILD_PREFIXES = ["/js/", "/locales/"];
+const BUILD_FILES = new Set(["/styles.css", "/responsive.css", "/fun.css", "/maintenance.css"]);
+// Media is the same in every build, so it's plain cache-first.
+const MEDIA_PREFIXES = ["/icons/", "/img/", "/fonts/"];
+const MEDIA_FILES = new Set(["/og-image.png", "/og-image.svg"]);
 
-function isStaticAsset(url) {
-  if (url.origin !== self.location.origin) return false;
-  if (url.pathname.startsWith("/api/")) return false;
-  return STATIC_FILES.has(url.pathname) || STATIC_PREFIXES.some((prefix) => url.pathname.startsWith(prefix));
-}
+const isBuildFile = (url) => BUILD_FILES.has(url.pathname) || BUILD_PREFIXES.some((prefix) => url.pathname.startsWith(prefix));
+const isMedia = (url) => MEDIA_FILES.has(url.pathname) || MEDIA_PREFIXES.some((prefix) => url.pathname.startsWith(prefix));
 
-// Only a plain, successful, same-origin answer that the server allows to be
-// stored, and never an HTML document.
+// Only a plain, successful answer that the server allows to be stored, and
+// never an HTML document.
 function isStorable(response) {
-  if (!response || !response.ok || (response.type && response.type !== "basic" && response.type !== "default")) return false;
+  if (!response || !response.ok || (response.type && response.type !== "basic" && response.type !== "default" && response.type !== "cors")) return false;
   const cacheControl = (response.headers.get("Cache-Control") || "").toLowerCase();
   if (/no-store|private/.test(cacheControl)) return false;
   return !(response.headers.get("Content-Type") || "").toLowerCase().includes("text/html");
 }
 
-async function cacheFirst(request) {
+// ---- build identity -------------------------------------------------------
+
+async function liveBuild() {
+  const response = await fetch(VERSION_URL, { cache: "no-store", credentials: "same-origin" });
+  if (!response.ok) throw new Error("version " + response.status);
+  const info = await response.json();
+  const version = typeof info?.version === "string" ? info.version : "";
+  const commit = typeof info?.commit === "string" ? info.commit : "";
+  return [version, commit].filter(Boolean).join("@");
+}
+
+const unescapeAttribute = (value) => value.replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+  .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+
+function buildFromHtml(text) {
+  const match = /<meta name="app-build" content="([^"]*)">/.exec(text);
+  return match ? unescapeAttribute(match[1]) : null;
+}
+
+// Reads a copy of a page's stream just far enough to find its build stamp
+// (the worker writes it at the end of <head>); the browser gets the original.
+async function scanBuild(response) {
+  if (!response.body || typeof response.body.getReader !== "function") return buildFromHtml(await response.text());
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  try {
+    while (text.length < HEAD_SCAN_BYTES) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+      const found = buildFromHtml(text);
+      if (found !== null) return found;
+      if (text.includes("</head>")) return null;
+    }
+    return buildFromHtml(text);
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+}
+
+const clientBuilds = new Map();
+
+function rememberClient(clientId, buildPromise) {
+  if (!clientId) return Promise.resolve();
+  clientBuilds.set(clientId, buildPromise);
+  return buildPromise.then(async (build) => {
+    if (!build) return;
+    const store = await caches.open(CLIENT_CACHE);
+    await store.put(CLIENT_KEY_PREFIX + encodeURIComponent(clientId), new Response(build));
+  }).catch(() => {});
+}
+
+async function buildForClient(clientId) {
+  if (!clientId) return null;
+  const known = clientBuilds.get(clientId);
+  if (known) return known;
+  const store = await caches.open(CLIENT_CACHE);
+  const saved = await store.match(CLIENT_KEY_PREFIX + encodeURIComponent(clientId));
+  const build = saved ? await saved.text() : null;
+  if (build) clientBuilds.set(clientId, Promise.resolve(build));
+  return build;
+}
+
+// A build's cache only counts once its install finished (the mark goes last).
+async function completeCache(build) {
+  const name = CACHE_PREFIX + build;
+  if (!(await caches.has(name))) return null;
+  const cache = await caches.open(name);
+  return (await cache.match(COMPLETE_MARK)) ? cache : null;
+}
+
+// ---- install: the whole build or nothing ----------------------------------
+
+function wantedLocales(manifest) {
+  const listed = new Set(manifest.locales || []);
+  const wanted = new Set(["/locales/en.json"]);
+  const languages = (self.navigator && self.navigator.languages) || [];
+  for (const language of languages) {
+    const lower = String(language).toLowerCase();
+    for (const code of [lower, lower.split("-")[0]]) {
+      for (const path of listed) {
+        if (path.toLowerCase() === "/locales/" + code + ".json") wanted.add(path);
+      }
+    }
+  }
+  return [...wanted].filter((path) => listed.has(path));
+}
+
+async function fetchAll(urls, init) {
+  const results = new Array(urls.length);
+  let next = 0;
+  const lane = async () => {
+    while (next < urls.length) {
+      const index = next++;
+      const response = await fetch(new Request(new URL(urls[index], self.location.origin).href, init));
+      if (!response.ok) throw new Error("precache " + urls[index] + " " + response.status);
+      results[index] = response;
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(PRECACHE_CONCURRENCY, urls.length) }, lane));
+  return results;
+}
+
+async function precacheBuild() {
+  if ((await liveBuild()) !== BUILD) throw new Error("the live build moved on");
+  const manifestResponse = await fetch(MANIFEST_URL, { cache: "reload" });
+  if (!manifestResponse.ok) throw new Error("no manifest");
+  const manifest = await manifestResponse.clone().json();
+  const urls = [...(manifest.build || []), ...wantedLocales(manifest)];
+  await caches.delete(CACHE_NAME);
+  try {
+    // cache: "reload" skips the HTTP cache, which could hold an older build.
+    const responses = await fetchAll(urls, { cache: "reload", credentials: "same-origin" });
+    const shellIndex = urls.indexOf(OFFLINE_URL);
+    // The asset server sends browsers from /offline.html to /offline; a
+    // redirected answer can't serve a navigation, so keep a clean copy. A
+    // guest on a members-only forum lands on /signin instead: no offline
+    // reader for them (guests save nothing anyway).
+    let skipShell = false;
+    if (shellIndex >= 0 && responses[shellIndex].redirected) {
+      const shell = responses[shellIndex];
+      const landed = new URL(shell.url).pathname;
+      if (landed === OFFLINE_URL || landed === OFFLINE_URL.replace(/\.html$/, "")) {
+        responses[shellIndex] = new Response(await shell.blob(), { status: shell.status, statusText: shell.statusText, headers: shell.headers });
+      } else {
+        skipShell = true;
+      }
+    }
+    if (shellIndex >= 0 && !skipShell) {
+      const shellBuild = buildFromHtml(await responses[shellIndex].clone().text());
+      if (shellBuild !== null && shellBuild !== BUILD) throw new Error("offline shell from another build");
+    }
+    if ((await liveBuild()) !== BUILD) throw new Error("the live build moved on");
+    const cache = await caches.open(CACHE_NAME);
+    await Promise.all(urls.map((url, index) => (skipShell && index === shellIndex ? null : cache.put(url, responses[index]))));
+    await cache.put(MANIFEST_URL, manifestResponse);
+    await cache.put(COMPLETE_MARK, new Response(BUILD));
+  } catch (error) {
+    await caches.delete(CACHE_NAME);
+    throw error;
+  }
+  // Pinned CDN files the boot preloads: best effort, they aren't tied to a build.
+  await Promise.all((manifest.cdn || []).map((row) => cacheCdn(new Request(row.url, {
+    mode: "cors", credentials: "omit", integrity: row.integrity,
+  })).catch(() => null)));
+}
+
+// A locale the page picked later (settings) joins this build's cache, under
+// the same version check.
+async function addLocale(code) {
+  const path = "/locales/" + encodeURIComponent(String(code)) + ".json";
+  const cache = await completeCache(BUILD);
+  if (!cache || (await cache.match(path))) return;
+  const manifest = await (await cache.match(MANIFEST_URL))?.json();
+  if (!manifest || !(manifest.locales || []).includes(path)) return;
+  if ((await liveBuild()) !== BUILD) return;
+  const response = await fetch(path, { cache: "reload", credentials: "same-origin" });
+  if (!response.ok || (await liveBuild()) !== BUILD) return;
+  await cache.put(path, response);
+}
+
+// ---- answers --------------------------------------------------------------
+
+async function sha(algorithm, buffer) {
+  const digest = new Uint8Array(await crypto.subtle.digest(algorithm, buffer));
+  let binary = "";
+  for (const byte of digest) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+const SRI_ALGORITHMS = { sha256: "SHA-256", sha384: "SHA-384", sha512: "SHA-512" };
+
+// Pinned jsDelivr files: only stored once their bytes match the SRI hash.
+async function cacheCdn(request) {
+  const cache = await caches.open(CDN_CACHE);
+  const cached = await cache.match(request.url);
+  if (cached) return cached;
+  const response = await fetch(request);
+  const [algorithm, expected] = String(request.integrity || "").split(/-(.*)/s);
+  if (isStorable(response) && SRI_ALGORITHMS[algorithm]) {
+    const actual = await sha(SRI_ALGORITHMS[algorithm], await response.clone().arrayBuffer());
+    if (actual === expected) await cache.put(request.url, response.clone());
+  }
+  return response;
+}
+
+async function buildFile(event) {
+  const request = event.request;
+  const build = await buildForClient(event.clientId || event.resultingClientId);
+  if (build) {
+    const cache = await completeCache(build);
+    const hit = cache && await cache.match(request.url);
+    if (hit) return hit;
+  }
+  // Unknown page or file: the network, past the HTTP cache. Never another
+  // build's copy, and nothing stored (only install writes a build cache).
+  return fetch(new Request(request, { cache: "no-cache" }));
+}
+
+async function anyCompleteShell() {
+  const own = await completeCache(BUILD);
+  const ownShell = own && await own.match(OFFLINE_URL);
+  if (ownShell) return { build: BUILD, shell: ownShell };
+  for (const name of await caches.keys()) {
+    if (!name.startsWith(CACHE_PREFIX)) continue;
+    const build = name.slice(CACHE_PREFIX.length);
+    const cache = await completeCache(build);
+    const shell = cache && await cache.match(OFFLINE_URL);
+    if (shell) return { build, shell };
+  }
+  return null;
+}
+
+async function navigate(event) {
+  const request = event.request;
+  try {
+    const response = await fetch(request);
+    const type = (response.headers.get("Content-Type") || "").toLowerCase();
+    if (event.resultingClientId && type.includes("text/html")) {
+      event.waitUntil(rememberClient(event.resultingClientId, scanBuild(response.clone()).catch(() => null)));
+    }
+    return response;
+  } catch (error) {
+    const found = await anyCompleteShell();
+    if (!found) throw error;
+    event.waitUntil(rememberClient(event.resultingClientId, Promise.resolve(found.build)));
+    return found.shell;
+  }
+}
+
+async function cacheFirstMedia(request) {
   const cache = await caches.open(CACHE_NAME);
   const cached = await cache.match(request);
   if (cached) return cached;
@@ -61,61 +315,76 @@ async function cacheFirst(request) {
   return response;
 }
 
-// ES modules must stay in one deploy's graph. Their URLs are intentionally
-// stable, so cache-first can combine an old dependency with a new importer
-// after a deploy (for example, render.js importing vendorIcon from icons.js).
-// Revalidate every script with the network; retain a last-known-good copy only
-// as an offline fallback.
-async function networkFirstScript(request) {
-  const cache = await caches.open(CACHE_NAME);
-  try {
-    const response = await fetch(new Request(request, { cache: "no-cache" }));
-    if (isStorable(response)) await cache.put(request, response.clone());
-    return response;
-  } catch (error) {
-    const cached = await cache.match(request);
-    if (cached) return cached;
-    throw error;
+// Drops build caches no open tab needs (and their client notes).
+async function pruneCaches() {
+  const windows = self.clients && typeof self.clients.matchAll === "function"
+    ? await self.clients.matchAll({ includeUncontrolled: true, type: "window" })
+    : [];
+  const liveIds = new Set(windows.map((client) => client.id));
+  const keep = new Set([CACHE_NAME]);
+  for (const id of liveIds) {
+    const build = await buildForClient(id);
+    if (build) keep.add(CACHE_PREFIX + build);
   }
-}
-
-async function networkOrOffline(request) {
-  try {
-    return await fetch(request);
-  } catch (error) {
-    const offline = await caches.match(OFFLINE_URL);
-    if (offline) return offline;
-    throw error;
+  const notes = await caches.open(CLIENT_CACHE);
+  for (const key of await notes.keys()) {
+    const id = decodeURIComponent(new URL(key.url).pathname.slice(CLIENT_KEY_PREFIX.length));
+    if (!liveIds.has(id)) {
+      await notes.delete(key);
+      clientBuilds.delete(id);
+    }
   }
+  const names = await caches.keys();
+  await Promise.all(names
+    .filter((name) => name.startsWith(CACHE_PREFIX) && !keep.has(name))
+    .map((name) => caches.delete(name)));
 }
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting()));
+  event.waitUntil(precacheBuild().then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(caches.keys()
-    .then((names) => Promise.all(names
-      .filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)
-      .map((name) => caches.delete(name))))
-    .then(() => self.clients.claim()));
+  event.waitUntil(pruneCaches().then(() => self.clients.claim()));
 });
 
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
   const url = new URL(request.url);
+  if (url.origin === CDN_ORIGIN && request.integrity) {
+    event.respondWith(cacheCdn(request));
+    return;
+  }
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
   if (request.mode === "navigate") {
-    event.respondWith(networkOrOffline(request));
+    event.respondWith(navigate(event));
     return;
   }
-  // Translations follow the same rule: the first page load after a deploy is
-  // still run by the previous worker, and a cache-first en.json there paints
-  // the new build's keys raw (modules.label.captcha in 5.97.2).
-  if (url.pathname.startsWith("/js/") || url.pathname.startsWith("/locales/")) {
-    event.respondWith(networkFirstScript(request));
+  if (isBuildFile(url)) {
+    event.respondWith(buildFile(event));
     return;
   }
-  if (isStaticAsset(url)) event.respondWith(cacheFirst(request));
+  if (isMedia(url)) event.respondWith(cacheFirstMedia(request));
 });
+
+// ---- messages and Background Sync (offline reply outbox) -------------------
+
+self.addEventListener("message", (event) => {
+  const data = event.data || {};
+  if (data.type === "cache-locale" && typeof data.code === "string" && /^[A-Za-z-]{2,12}$/.test(data.code)) {
+    event.waitUntil(addLocale(data.code).catch(() => {}));
+  }
+});
+
+// The outbox lives in the page (it needs the member's CSRF token), so a sync
+// wakes the open tabs and they send. No open tab: the next page load sends.
+self.addEventListener("sync", (event) => {
+  if (event.tag !== "forum-outbox") return;
+  event.waitUntil(self.clients.matchAll({ type: "window" })
+    .then((windows) => { for (const client of windows) client.postMessage({ type: "outbox-flush" }); }));
+});
+
+// ---- push notifications ----------------------------------------------------
+// Reserved for the push section (push / notificationclick handlers). Keep it
+// below this line and self-contained; nothing above depends on it.

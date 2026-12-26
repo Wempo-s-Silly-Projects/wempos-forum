@@ -2488,5 +2488,18 @@
   "kids.refused": "refused",
   "kids.statusWaiting": "waiting for the parent",
   "kids.statusTicked": "parent said yes, waiting for the signed form",
-  "kids.statusApproved": "approved"
+  "kids.statusApproved": "approved",
+  "offline.savedCopyNote": "bạn đang ngoại tuyến, nên đây là bản lưu trên thiết bị này ({time}). nó sẽ được làm mới khi bạn có mạng lại.",
+  "offline.savedListTitle": "đã lưu để đọc ngoại tuyến",
+  "offline.savedListIntro": "bạn đang ngoại tuyến! các chủ đề này đã được lưu trên thiết bị:",
+  "offline.savedListEmpty": "chưa có gì được lưu. các chủ đề bạn mở khi đã đăng nhập sẽ nằm ở đây để đọc khi không có sóng.",
+  "offline.notSaved": "bạn đang ngoại tuyến và chủ đề đó chưa được lưu trên thiết bị này.",
+  "offline.untitled": "chủ đề không tên",
+  "offline.yourReply": "trả lời của bạn",
+  "offline.waitingToSend": "đang chờ gửi",
+  "offline.sendFailed": "không gửi được: {reason}",
+  "offline.discard": "bỏ",
+  "offline.replyQueued": "bạn đang ngoại tuyến nên trả lời đang chờ gửi. nó sẽ tự gửi khi bạn có mạng lại :3",
+  "offline.picturesNeedSignal": "ảnh cần có kết nối. bỏ ảnh ra hoặc thử lại khi bạn có mạng.",
+  "offline.repliesSent": "các trả lời đang chờ đã được gửi!"
 }

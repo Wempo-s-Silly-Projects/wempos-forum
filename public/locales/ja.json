@@ -2488,5 +2488,18 @@
   "kids.refused": "refused",
   "kids.statusWaiting": "waiting for the parent",
   "kids.statusTicked": "parent said yes, waiting for the signed form",
-  "kids.statusApproved": "approved"
+  "kids.statusApproved": "approved",
+  "offline.savedCopyNote": "オフラインなので、この端末に保存されたコピーを表示しています（{time}）。オンラインに戻ると更新されます。",
+  "offline.savedListTitle": "オフライン用に保存済み",
+  "offline.savedListIntro": "オフラインです！この端末に保存されているスレッドはこちら：",
+  "offline.savedListEmpty": "まだ何も保存されていません。サインイン中に開いたスレッドがここに保存され、電波がなくても読めます。",
+  "offline.notSaved": "オフラインで、そのスレッドはまだこの端末に保存されていません。",
+  "offline.untitled": "無題のスレッド",
+  "offline.yourReply": "あなたの返信",
+  "offline.waitingToSend": "送信待ち",
+  "offline.sendFailed": "送信できませんでした：{reason}",
+  "offline.discard": "破棄",
+  "offline.replyQueued": "オフラインなので返信は送信待ちです。オンラインに戻ると自動で送られます :3",
+  "offline.picturesNeedSignal": "画像の送信には接続が必要です。画像を外すか、オンラインに戻ってからもう一度試してね。",
+  "offline.repliesSent": "送信待ちの返信を送りました！"
 }

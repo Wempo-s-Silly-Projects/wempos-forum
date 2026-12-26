@@ -2488,5 +2488,18 @@
   "kids.refused": "refused",
   "kids.statusWaiting": "waiting for the parent",
   "kids.statusTicked": "parent said yes, waiting for the signed form",
-  "kids.statusApproved": "approved"
+  "kids.statusApproved": "approved",
+  "offline.savedCopyNote": "çevrimdışısın, bu yüzden bu cihazda kayıtlı kopyayı görüyorsun ({time}). tekrar çevrimiçi olunca yenilenir.",
+  "offline.savedListTitle": "çevrimdışı için kaydedilenler",
+  "offline.savedListIntro": "çevrimdışısın! bu konular bu cihazda kayıtlı:",
+  "offline.savedListEmpty": "henüz kayıtlı bir şey yok. giriş yapmışken açtığın konular buraya gelir, böylece sinyal olmadan da okuyabilirsin.",
+  "offline.notSaved": "çevrimdışısın ve bu konu henüz bu cihazda kayıtlı değil.",
+  "offline.untitled": "başlıksız konu",
+  "offline.yourReply": "yanıtın",
+  "offline.waitingToSend": "gönderilmeyi bekliyor",
+  "offline.sendFailed": "bu gönderilemedi: {reason}",
+  "offline.discard": "at",
+  "offline.replyQueued": "çevrimdışısın, yanıtın gönderilmeyi bekliyor. geri döndüğünde kendiliğinden gider :3",
+  "offline.picturesNeedSignal": "resimler için bağlantı gerekiyor. onları çıkar ya da tekrar çevrimiçi olunca yeniden dene.",
+  "offline.repliesSent": "bekleyen yanıtların gönderildi!"
 }

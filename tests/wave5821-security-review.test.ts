@@ -96,7 +96,9 @@ test("migrations 0079-0087: CREATE-only (no DROP, DELETE, UPDATE, ALTER or INSER
 test("service worker: never answers /api/ or navigations from cache; refuses HTML and no-store", () => {
   const sw = read("public/sw.js");
   assert.match(sw, /url\.pathname\.startsWith\("\/api\/"\)\) return;/);
-  assert.match(sw, /request\.mode === "navigate"\) \{\s*event\.respondWith\(networkOrOffline\(request\)\)/);
+  // Navigations: the network first; only with no signal the offline shell (perf wave 2026-12).
+  assert.match(sw, /request\.mode === "navigate"\) \{\s*event\.respondWith\(navigate\(event\)\)/);
+  assert.match(sw, /const response = await fetch\(request\);[\s\S]*?catch \(error\) \{\s*const found = await anyCompleteShell\(\);/);
   assert.match(sw, /no-store\|private/);
   assert.match(sw, /includes\("text\/html"\)/);
 });

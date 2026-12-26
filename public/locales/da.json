@@ -2488,5 +2488,18 @@
   "kids.refused": "refused",
   "kids.statusWaiting": "waiting for the parent",
   "kids.statusTicked": "parent said yes, waiting for the signed form",
-  "kids.statusApproved": "approved"
+  "kids.statusApproved": "approved",
+  "offline.savedCopyNote": "du er offline, så det her er kopien, der er gemt på denne enhed ({time}). den opdateres, når du er online igen.",
+  "offline.savedListTitle": "gemt til offline",
+  "offline.savedListIntro": "du er offline! disse tråde er gemt på denne enhed:",
+  "offline.savedListEmpty": "intet gemt endnu. tråde, du åbner, mens du er logget ind, havner her, så du kan læse dem uden signal.",
+  "offline.notSaved": "du er offline, og den tråd er ikke gemt på denne enhed endnu.",
+  "offline.untitled": "tråd uden titel",
+  "offline.yourReply": "dit svar",
+  "offline.waitingToSend": "venter på at blive sendt",
+  "offline.sendFailed": "kunne ikke sende denne: {reason}",
+  "offline.discard": "kassér",
+  "offline.replyQueued": "du er offline, så dit svar venter. det bliver sendt af sig selv, når du er tilbage :3",
+  "offline.picturesNeedSignal": "billeder kræver forbindelse. fjern dem, eller prøv igen, når du er online.",
+  "offline.repliesSent": "dine ventende svar er sendt!"
 }
