@@ -67,7 +67,7 @@ before(async () => {
   await openBrowser();
   await ownerIsSetUp();
   author = await member("e2eread", PHONE);
-  friend = await member("e2efriend");
+  friend = await member("e2ereadpal");
   post = await write(author, "Which game should we play tonight?\n\nThe killer is ||the butler||.");
   for (let index = 1; index <= 9; index += 1) replies.push(await reply(index % 3 ? friend : author, post.id, `Reply ${index} about ${index % 2 ? "chess" : "tag"}`));
 });
