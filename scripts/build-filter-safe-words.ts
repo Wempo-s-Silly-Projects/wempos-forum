@@ -32,7 +32,6 @@
 // were reviewed by reading every masked word of the run, so review the diff of
 // the generated file after regenerating.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { applyWordFilter, BUILTIN_LIST_MARKER, safeWordKey, splitFilterEntries } from "../api/filter.ts";
 import { BUILTIN_FILTER_WORDS } from "../api/filterstore.ts";
@@ -79,18 +78,24 @@ const PATTERN_COLLISIONS = words(`
 // The first HELD_OUT_END words of one language, most frequent first. Ranks
 // past RANKS are held out: only the scorer reads them.
 export async function frequencyWords(language: string, directory: string): Promise<string[]> {
+  if (!/^[a-z]{2,3}(?:_[a-z]{2,3})?$/.test(language)) throw new Error(`bad language code: ${language}`);
   const file = join(directory, language + ".txt");
   if (!existsSync(file)) {
     const url = `https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/${language}/${language}_full.txt`;
     const response = await fetch(url);
     if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
-    mkdirSync(directory, { recursive: true });
-    writeFileSync(file, (await response.text()).split("\n").slice(0, HELD_OUT_END).join("\n") + "\n");
+    // Keep only "word count" lines: the cache holds words, never raw page text.
+    const lines = (await response.text()).split("\n").slice(0, HELD_OUT_END)
+      .filter((line) => /^[\p{L}\p{M}'’-]{1,64} \d+$/u.test(line.trim()));
+    mkdirSync(directory, { recursive: true, mode: 0o700 });
+    // "wx": fail rather than overwrite a file someone else created meanwhile.
+    writeFileSync(file, lines.join("\n") + "\n", { flag: "wx", mode: 0o600 });
   }
   return readFileSync(file, "utf8").split("\n").map((line) => line.split(" ")[0] ?? "").filter(Boolean);
 }
 
-export const defaultDirectory = () => join(tmpdir(), "wempo-freqwords");
+// A per-checkout cache (node_modules is git-ignored), not the shared temp dir.
+export const defaultDirectory = () => join(import.meta.dirname, "../node_modules/.cache/wempo-freqwords");
 
 // The built-in list with no marker: the filter as it behaves with no safe set.
 export const UNGUARDED_WORDS = BUILTIN_FILTER_WORDS.replace(BUILTIN_LIST_MARKER, "");
