@@ -27,6 +27,7 @@ import { reportDialog, reportForm, setMessage } from "../dom.js";
 import { t } from "../i18n.js";
 import { illegalPayload, prepareIllegalReport, syncIllegalFields } from "../dsa-reports.js";
 import { takeItDownHref } from "../safety-notices.js";
+import { illegalReportHref } from "../site-settings.js";
 
                                           
                                                   
@@ -60,6 +61,12 @@ function openReportDialog(target                                  )       {
   if (takeItDown) {
     takeItDown.setAttribute("href", takeItDownHref(targetType === "post" ? targetId : null));
     takeItDown.onclick = () => present(reportDialog, "reportDialog").close();
+  }
+  // Illegal content: the form anyone can use, with this post named.
+  const illegalPage = document.querySelector                   ("#report-illegal-page");
+  if (illegalPage) {
+    illegalPage.setAttribute("href", illegalReportHref(targetType === "post" ? targetId : null));
+    illegalPage.onclick = () => present(reportDialog, "reportDialog").close();
   }
   present(reportDialog, "reportDialog").showModal();
   present(form.querySelector("textarea"), "textarea").focus();

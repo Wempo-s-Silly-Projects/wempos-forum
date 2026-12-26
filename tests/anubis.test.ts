@@ -197,7 +197,7 @@ import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 const root = new URL("../../", import.meta.url);
 await import(new URL("anubis/build/wasm_exec.js", root));
-const { startAnubis, ANUBIS_CHECK_PATH } = await import(new URL("api/core/anubis.ts", root));
+const { startAnubis, anubisResponse, ANUBIS_CHECK_PATH } = await import(new URL("api/core/anubis.ts", root));
 const log = console.log;
 console.log = () => {};
 const send = await startAnubis({
@@ -206,10 +206,10 @@ const send = await startAnubis({
   env: { ED25519_PRIVATE_KEY_HEX: "11".repeat(32), REDIRECT_DOMAINS: "forum.example.org" },
 });
 const ask = async (path, agent) => {
-  const headers = [["X-Real-IP", "198.51.100.7"], ["X-Forwarded-Proto", "https"], ["X-Forwarded-Host", "forum.example.org"], ["X-Forwarded-Uri", "/t/1"]];
+  const headers = [["X-Real-IP", "198.51.100.7"], ["X-Forwarded-Proto", "https"], ["X-Forwarded-Host", "forum.example.org"], ["X-Forwarded-Uri", "/t/1"], ["Accept-Encoding", "gzip"]];
   if (agent) headers.push(["User-Agent", agent]);
   const answer = await send("GET", "https://forum.example.org" + path, headers, null);
-  return { status: answer.status, text: new TextDecoder().decode(answer.body) };
+  return { status: answer.status, text: await anubisResponse(answer).text() };
 };
 const browser = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0";
 log(JSON.stringify({

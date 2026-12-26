@@ -386,9 +386,9 @@ export async function createSession(
 async function statelessGuestBeingConsumed(
   request: Request, env: AuthEnv, guestHash: string,
 ): Promise<Session | null> {
-  const token = cookieValue(request, "__Host-wempo_session");
-  if (!token || !isStatelessGuestToken(token)) return null;
-  const guest = await statelessGuestSession(env, token);
+  const guestToken = cookieValue(request, "__Host-wempo_session");
+  if (!guestToken || !isStatelessGuestToken(guestToken)) return null;
+  const guest = await statelessGuestSession(env, guestToken);
   return guest && guest.tokenHash === guestHash ? guest : null;
 }
 

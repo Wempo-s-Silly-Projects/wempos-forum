@@ -25,6 +25,8 @@
 // via the per-hash UNIQUE index, a duplicate of already-approved bytes
 // returns the EXISTING gif instead of new storage). Posts attach approved
 // gifs by reference — no byte copies; use_count tracks popularity.
+import { rowStatements } from "./core/statements.ts";
+import { optionalStatementReason } from "./statements.ts";
 import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertCanPublish, assertNotBanned, readSession, requireStaff, requireUser } from "./core/auth.ts";
 import { assertNotKidAccount } from "./core/kid-limits.ts";
@@ -347,10 +349,14 @@ async function handleGifAdminRoutes(request: Request, env: Env, url: URL, path: 
       return json({ approved: true, id: gifId });
     }
     if (decision === "reject") {
+      const told = await optionalStatementReason(request, env);
+      const statements = rowStatements(db, "gif_reject", "gifs", "id", [String(gifId)],
+        { ...told, decidedBy: session.user.id, now: nowSeconds() }, "pending");
       const rejected = await db.batch([
+        ...statements,
         db.prepare("DELETE FROM gifs WHERE id = ? AND status = 'pending'").bind(gifId),
       ]);
-      if (!wroteRow(rejected[0])) throw new HttpError(404, "couldn't find that GIF.");
+      if (!wroteRow(rejected[statements.length])) throw new HttpError(404, "couldn't find that GIF.");
       return json({ rejected: true, id: gifId });
     }
   }
