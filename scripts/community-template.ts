@@ -63,9 +63,11 @@ export interface TemplateInput {
   readonly files: readonly string[];
   // Full commit hash the tree is built from.
   readonly sha: string;
+  // The branch it is published as; copies made from it update from it.
+  readonly branch?: string | undefined;
 }
 
-export function buildCommunityTree({ root, out, files, sha }: TemplateInput): void {
+export function buildCommunityTree({ root, out, files, sha, branch = "community" }: TemplateInput): void {
   if (existsSync(out) && readdirSync(out).length > 0) throw new Error("output folder is not empty: " + out);
   const read = (path: string) => readFileSync(join(root, path), "utf8");
   for (const file of files.filter(isCommunityFile)) {
@@ -90,6 +92,7 @@ export function buildCommunityTree({ root, out, files, sha }: TemplateInput): vo
   packBotCheck(root, out);
 
   const community: CommunityManifest = {
+    branch,
     commit: sha,
     version: manifest.version ?? "",
     files: hashTree(out),
@@ -126,7 +129,7 @@ function hashTree(out: string): Record<string, string> {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const target = process.argv[2];
   if (!target) {
-    console.error("usage: node scripts/community-template.ts <output folder>");
+    console.error("usage: node scripts/community-template.ts <output folder> [branch it is published as]");
     process.exit(1);
   }
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -136,6 +139,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     out: resolve(target),
     files: git("ls-files", "-z").split("\0").filter(Boolean),
     sha: git("rev-parse", "HEAD").trim(),
+    branch: process.argv[3],
   });
   console.log("community tree written to " + resolve(target));
 }

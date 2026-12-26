@@ -107,6 +107,10 @@ test("settings merge by binding: the owner's database stays, new limits arrive",
   });
 });
 
+test("lists of words keep both sides' additions and the owner's removals", () => {
+  assert.deepEqual(mergeConfig(["a", "mine"], ["a", "b"], ["a", "b", "new"]), ["a", "new", "mine"]);
+});
+
 test("a pepper is only ever made for a forum with no members", () => {
   assert.equal(pepperStep(["PASSWORD_PEPPER"], 5), "keep");
   assert.equal(pepperStep(["SETUP_SECRET"], 0), "make");

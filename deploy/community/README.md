@@ -31,11 +31,15 @@ In the Cloudflare dashboard, open your Worker, then **Deployments**, then
 your database and keeps your settings. If an update can't be done safely it
 stops, and your forum keeps running as it was.
 
-To stay on the version you have, add a build variable named `FORUM_UPDATES`
-with the value `off`.
+To stay on one version, look in the build log for the line that starts with
+"To stay on exactly this version later" and add the build variable it names.
+Remove the variable to get updates again. Old versions stop getting security
+fixes, so don't stay on one for long.
 
-If you changed the forum's own files, an update keeps your changes, unless the
-new version changes the same file. Then it stops and tells you which file.
+The code in your GitHub repository stays as it was on the day you made it;
+updates are added during each build. If you change one of the forum's own
+files there, updates keep your change, unless a newer version changed the same
+file too. Then the build stops and tells you which file.
 
 ## Your members' passwords
 

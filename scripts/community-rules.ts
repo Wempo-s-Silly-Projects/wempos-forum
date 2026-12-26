@@ -40,6 +40,8 @@ type Hashes = Readonly<Record<string, string>>;
 // and the settings it shipped with, so a later update can tell the owner's
 // edits from ours.
 export interface CommunityManifest {
+  // The upstream branch this copy takes its updates from.
+  readonly branch: string;
   readonly commit: string;
   readonly version: string;
   readonly files: Hashes;
@@ -59,6 +61,16 @@ function byBinding(list: unknown): Record<string, unknown> | null {
   return Object.fromEntries(list.map((item: unknown, index) => [String(names[index]), item]));
 }
 
+const isWordList = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "string");
+
+// Lists of words (crons, paths): the new list, plus what the owner added,
+// minus what the owner took out.
+function mergeWords(mine: readonly string[], base: readonly string[], next: readonly string[]): string[] {
+  const removed = base.filter((item) => !mine.includes(item));
+  return [...new Set([...next.filter((item) => !removed.includes(item)), ...mine.filter((item) => !base.includes(item))])];
+}
+
 function mergeObjects(mine: Record<string, unknown>, base: unknown, next: Record<string, unknown>): Record<string, unknown> {
   const before = isObject(base) ? base : {};
   const keys = [...new Set([...Object.keys(next), ...Object.keys(mine)])];
@@ -69,7 +81,7 @@ function mergeObjects(mine: Record<string, unknown>, base: unknown, next: Record
 
 // Three-way merge of settings: what the owner changed stays theirs, the rest
 // follows the new template. Objects merge key by key; lists of bindings merge
-// by binding name; any other value is taken whole.
+// by binding name, lists of words item by item; any other value is taken whole.
 export function mergeConfig(mine: unknown, base: unknown, next: unknown): unknown {
   if (same(mine, base)) return next;
   if (same(base, next)) return mine;
@@ -77,6 +89,7 @@ export function mergeConfig(mine: unknown, base: unknown, next: unknown): unknow
   const mineList = byBinding(mine);
   const nextList = byBinding(next);
   if (mineList && nextList) return Object.values(mergeObjects(mineList, byBinding(base), nextList));
+  if (isWordList(mine) && isWordList(base) && isWordList(next)) return mergeWords(mine, base, next);
   return mine;
 }
 

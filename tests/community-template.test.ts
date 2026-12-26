@@ -88,6 +88,7 @@ test("builds a tree with community settings and without our own", () => {
     // The manifest lets a later update tell our files from the owner's edits.
     const community = JSON.parse(read("community.json"));
     assert.equal(community.commit, SHA);
+    assert.equal(community.branch, "community");
     assert.equal(community.version, "1.2.3");
     assert.deepEqual(community.settings, { "wrangler.jsonc": config, "package.json": manifest });
     assert.deepEqual(Object.keys(community.files), [".dev.vars.example", "COMMUNITY-README.md", "docs/self-hosting.md", "worker.ts"]);

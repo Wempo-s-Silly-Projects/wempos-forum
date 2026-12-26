@@ -23,7 +23,8 @@
 // before touching a running forum. Nothing here reaches Cloudflare.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
@@ -53,28 +54,47 @@ const say = (value) => console.log(" banner\\n" + JSON.stringify(value, null, 2)
 const call = args.slice(2).join(" "), rows = (results) => say([{ results, success: true }]);
 if (call.startsWith("d1 list")) say(cloud.databases);
 else if (call.startsWith("d1 create")) { cloud.databases.push({ name: args[4], uuid: "${REAL_ID}" }); fs.writeFileSync(file, JSON.stringify(cloud)); }
+else if (call.includes("sqlite_master") && call.includes("'users'")) rows(cloud.members ? [{ name: "users" }] : []);
 else if (call.includes("sqlite_master")) rows(cloud.applied.length ? [{ name: "d1_migrations" }] : []);
 else if (call.includes("FROM d1_migrations")) rows(cloud.applied.map((name) => ({ name })));
 else if (call.includes("FROM users")) rows([{ members: cloud.members }]);
 else if (call.startsWith("secret list")) {
-  if (!Array.isArray(cloud.secrets)) { console.error(cloud.secrets === null ? "not found [code: 10007]" : "server error [code: 10013]"); process.exit(1); }
+  if (!Array.isArray(cloud.secrets)) { console.error(cloud.secrets === null ? 'Worker "' + args[args.indexOf("--name") + 1] + '" not found.' : "server error [code: 10013]"); process.exit(1); }
   say(cloud.secrets.map((name) => ({ name, type: "secret_text" })));
 }
 `;
 
+// The part of a community copy that the deploy script reads.
+function writeTemplate(root: string, commit: string, files: Record<string, string> = {}): void {
+  for (const path of ["scripts", "migrations"]) mkdirSync(join(root, path), { recursive: true });
+  for (const name of ["community-deploy.ts", "community-rules.ts"]) copyFileSync(join(ROOT, "scripts", name), join(root, "scripts", name));
+  const tracked: Record<string, string> = { "scripts/build-anubis.ts": "", "migrations/0001_first.sql": "", ...files };
+  for (const [path, text] of Object.entries(tracked)) writeFileSync(join(root, path), text);
+  const settings = {
+    "package.json": { type: "module" },
+    "wrangler.jsonc": { name: "my-forum", d1_databases: [{ binding: "FORUM_DB", database_name: "cat-data", database_id: EMPTY_ID }] },
+  };
+  for (const [path, value] of Object.entries(settings)) writeFileSync(join(root, path), JSON.stringify(value));
+  writeFileSync(join(root, "community.json"), JSON.stringify({
+    branch: "community", commit, version: commit.slice(0, 1), settings,
+    files: Object.fromEntries(Object.entries(tracked).map(([path, text]) => [path, createHash("sha256").update(text).digest("hex")])),
+  }));
+}
+
 interface Call { args: string[]; pepper?: string }
 interface Outcome { status: number | null; output: string; calls: Call[]; did: string[]; config: string }
 
-function deployCopy(cloud: Cloud, databaseId = EMPTY_ID): Outcome {
+// prepare changes the copy first and returns extra environment variables.
+// Without it, the run skips fetching an update.
+function deployCopy(
+  cloud: Cloud, databaseId = EMPTY_ID,
+  prepare: (base: string, copy: string) => Record<string, string> = () => ({ FORUM_JUST_UPDATED: "1" }),
+): Outcome {
   const base = mkdtempSync(join(tmpdir(), "community-deploy-"));
   try {
     const copy = join(base, "copy");
-    for (const path of ["scripts", "migrations", "bin"]) mkdirSync(join(copy, path), { recursive: true });
-    for (const name of ["community-deploy.ts", "community-rules.ts"]) copyFileSync(join(ROOT, "scripts", name), join(copy, "scripts", name));
-    writeFileSync(join(copy, "scripts/build-anubis.ts"), "");
-    writeFileSync(join(copy, "package.json"), '{ "type": "module" }');
-    writeFileSync(join(copy, "migrations/0001_first.sql"), "");
-    writeFileSync(join(copy, "community.json"), JSON.stringify({ commit: "abcdef0123", version: "1", files: {}, settings: {} }));
+    mkdirSync(join(copy, "bin"), { recursive: true });
+    writeTemplate(copy, "abcdef0123");
     writeFileSync(join(copy, "wrangler.jsonc"), JSON.stringify({
       name: "cat-club", d1_databases: [{ binding: "FORUM_DB", database_name: "cat-data", database_id: databaseId }],
     }));
@@ -83,14 +103,15 @@ function deployCopy(cloud: Cloud, databaseId = EMPTY_ID): Outcome {
     writeFileSync(join(copy, "bin/package.json"), '{ "type": "commonjs" }');
     writeFileSync(join(copy, "bin/pnpm"), STAND_IN);
     chmodSync(join(copy, "bin/pnpm"), 0o755);
+    const extra = prepare(base, copy);
     const run = spawnSync(process.execPath, [join(copy, "scripts/community-deploy.ts")], {
       encoding: "utf8",
       // Only these, so a real Cloudflare token in the environment can't get in.
-      env: { PATH: join(copy, "bin") + delimiter + (process.env.PATH ?? ""), STAND_IN_DIR: base, FORUM_UPDATES: "off", HOME: base } as unknown as NodeJS.ProcessEnv,
+      env: { PATH: join(copy, "bin") + delimiter + (process.env.PATH ?? ""), STAND_IN_DIR: base, HOME: base, ...extra } as unknown as NodeJS.ProcessEnv,
     });
     const log = join(base, "calls.jsonl");
     const calls = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line) as Call) : [];
-    const did = calls.map(({ args }) => args.slice(0, args[0] === "d1" ? 2 : 1).join(" ")).filter((name) => name !== "d1 execute");
+    const did = calls.map(({ args }) => args.slice(0, args[0] === "d1" ? 2 : 1).join(" ")).filter((name) => name !== "d1 execute" && name !== "");
     return { status: run.status, output: run.stdout + run.stderr, calls, did, config: readFileSync(join(copy, "wrangler.jsonc"), "utf8") };
   } finally {
     rmSync(base, { recursive: true, force: true });
@@ -101,7 +122,7 @@ const windows = process.platform === "win32" && "the stand-in is a shell script"
 test("an empty account: makes the database, migrates, then deploys with a new pepper and a build stamp", { skip: windows }, () => {
   const { status, output, calls, did, config } = deployCopy({});
   assert.equal(status, 0, output);
-  assert.deepEqual(did, ["d1 list", "d1 create", "d1 list", "d1 migrations", "secret", "deploy"]);
+  assert.deepEqual(did, ["d1 list", "d1 create", "d1 list", "secret", "d1 migrations", "deploy"]);
   assert.ok(config.includes(REAL_ID));
   const last = calls.at(-1);
   assert.match(last?.pepper ?? "", /^[0-9a-f]{64}$/);
@@ -110,7 +131,7 @@ test("an empty account: makes the database, migrates, then deploys with a new pe
 });
 
 test("a database that is already there is reused, by ID or by name", { skip: windows }, () => {
-  assert.deepEqual(deployCopy({}, REAL_ID).did, ["d1 migrations", "secret", "deploy"]);
+  assert.deepEqual(deployCopy({}, REAL_ID).did, ["secret", "d1 migrations", "deploy"]);
   const byName = deployCopy({ databases: [{ name: "cat-data", uuid: REAL_ID }] });
   assert.ok(!byName.did.includes("d1 create"));
   assert.ok(byName.config.includes(REAL_ID));
@@ -127,10 +148,66 @@ for (const [name, cloud, words] of [
   ["Cloudflare can't say which secrets exist", { secrets: "down", members: 0 }, /10013/],
   ["the database is newer than the code", { secrets: [], applied: ["0001_first.sql", "0002_later.sql"] }, /0002_later\.sql/],
 ] as const) {
-  test("stops without deploying when " + name, { skip: windows }, () => {
+  test("changes nothing when " + name, { skip: windows }, () => {
     const { status, output, did } = deployCopy({ ...cloud, ...("applied" in cloud ? { applied: [...cloud.applied] } : {}) } as Cloud, REAL_ID);
     assert.equal(status, 1);
     assert.match(output, words);
     assert.ok(!did.includes("deploy"));
+    assert.ok(!did.includes("d1 migrations"));
   });
 }
+
+// Upstream with two releases on its community branch; returns their commits.
+function publishTwo(base: string): { upstream: string; first: string; second: string } {
+  const upstream = join(base, "upstream");
+  mkdirSync(upstream);
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-C", upstream, "-c", "user.name=t", "-c", "user.email=t@example.org", ...args], { encoding: "utf8" }).trim();
+  git("init", "--quiet", "--initial-branch=community");
+  const publish = (commit: string, files: Record<string, string>) => {
+    writeTemplate(upstream, commit, files);
+    git("add", "--all");
+    git("commit", "--quiet", "-m", commit);
+    return git("rev-parse", "HEAD");
+  };
+  const first = publish("1111111111", { "migrations/0002_one.sql": "" });
+  const second = publish("2222222222", { "migrations/0002_one.sql": "", "migrations/0003_two.sql": "" });
+  return { upstream, first, second };
+}
+
+test("a build brings the newest version in, keeps the database, and says how to stay on it", { skip: windows }, () => {
+  let second = "";
+  const { status, output, calls, did, config } = deployCopy({ secrets: ["PASSWORD_PEPPER"], members: 9, applied: ["0001_first.sql"] }, REAL_ID, (base) => {
+    const published = publishTwo(base);
+    second = published.second;
+    return { FORUM_UPSTREAM: published.upstream };
+  });
+  assert.equal(status, 0, output);
+  assert.equal(did.filter((name) => name === "deploy").length, 1);
+  assert.ok(calls.at(-1)?.args.includes("COMMIT_SHA:2222222"));
+  assert.ok(output.includes("FORUM_VERSION with the value " + second));
+  assert.ok(config.includes(REAL_ID));
+  assert.equal(JSON.parse(config).name, "cat-club");
+});
+
+test("FORUM_VERSION stays on that version, not on the repository's older one", { skip: windows }, () => {
+  const { status, output, calls } = deployCopy({ secrets: ["PASSWORD_PEPPER"], members: 9 }, REAL_ID, (base) => {
+    const { upstream, first } = publishTwo(base);
+    return { FORUM_UPSTREAM: upstream, FORUM_VERSION: first };
+  });
+  assert.equal(status, 0, output);
+  assert.ok(calls.at(-1)?.args.includes("COMMIT_SHA:1111111"));
+  const bad = deployCopy({}, REAL_ID, () => ({ FORUM_VERSION: "off" }));
+  assert.equal(bad.status, 1);
+  assert.deepEqual(bad.did, []);
+});
+
+test("an owner's own edit changes the version stamp, so browsers fetch it", { skip: windows }, () => {
+  const stamp = (text: string) => deployCopy({}, REAL_ID, (_base, copy) => {
+    writeFileSync(join(copy, "migrations/0001_first.sql"), text);
+    return { FORUM_JUST_UPDATED: "1" };
+  }).calls.at(-1)?.args.find((arg) => arg.startsWith("VERSION:"));
+  assert.equal(stamp(""), undefined);
+  assert.match(stamp("-- mine") ?? "", /^VERSION:a\+my\.[0-9a-f]{8}$/);
+  assert.notEqual(stamp("-- mine"), stamp("-- mine too"));
+});

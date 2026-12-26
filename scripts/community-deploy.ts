@@ -27,11 +27,15 @@
 // so the old version keeps serving. Secret values are never printed.
 //
 // Build variables (all optional):
-//   FORUM_UPDATES=off     stay on the version in this repository
-//   FORUM_UPSTREAM=<url>  take updates from somewhere else
+//   FORUM_VERSION=<commit>  stay on this version (every build prints its own)
+//   FORUM_UPSTREAM=<url>    take updates from somewhere else
+//
+// An update lives only in the build: nothing is written back to the owner's
+// repository. So "no updates" can't mean "deploy what's in the repository",
+// which may be much older than what is running; it means a named version.
 import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,13 +43,12 @@ import { gunzipSync } from "node:zlib";
 import { experimental_readRawConfig } from "wrangler";
 import {
   CONFIG, EMPTY_DATABASE_ID, MANIFEST, mergeConfig, pepperStep, planUpdate, SETTINGS_FILES, unknownMigrations,
-  type CommunityManifest, type Config,
+  type CommunityManifest, type Config, type PepperStep,
 } from "./community-rules.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const UPSTREAM = process.env.FORUM_UPSTREAM || "https://github.com/Wempo-s-Silly-Projects/wempos-forum";
-const BRANCH = "community";
-// Set for the second run, after an update replaced this very script.
+// Set for the second run, which deploys the version just brought in.
 const UPDATED = "FORUM_JUST_UPDATED";
 
 const say = (text: string) => { console.log("\n> " + text); };
@@ -90,9 +93,19 @@ function hashesOf(root: string, paths: Iterable<string>): Record<string, string>
 // ---- 1. the newest forum -----------------------------------------------------
 
 function fetchTemplate(): string {
+  const pinned = process.env.FORUM_VERSION?.trim();
+  if (pinned && !/^[0-9a-f]{40}$/.test(pinned)) {
+    throw new Stop("FORUM_VERSION has to be a version's full 40-character code, as printed in the build log. Nothing was deployed.");
+  }
   const folder = mkdtempSync(join(tmpdir(), "forum-update-"));
+  const git = (...args: string[]) => run("git", ["-C", folder, ...args], { quiet: true });
   try {
-    run("git", ["clone", "--quiet", "--depth", "1", "--branch", BRANCH, UPSTREAM, folder], { quiet: true });
+    git("init", "--quiet");
+    git("fetch", "--quiet", "--depth", "1", UPSTREAM, pinned || "refs/heads/" + readManifest(ROOT).branch);
+    git("checkout", "--quiet", "--detach", "FETCH_HEAD");
+    say(pinned
+      ? "Staying on the version set in FORUM_VERSION."
+      : `To stay on exactly this version later, add a build variable named FORUM_VERSION with the value ${git("rev-parse", "HEAD").trim()}`);
     return folder;
   } catch (error) {
     rmSync(folder, { recursive: true, force: true });
@@ -127,25 +140,27 @@ export function applyUpdate(root: string, incoming: string): AppliedUpdate | nul
   return { from: base.version, to: next.version, kept: plan.kept };
 }
 
-// Returns true when a newer version took over and already deployed.
+// `community-deploy.ts --update <copy>`: turn that copy into this version.
+function updateInto(copy: string): void {
+  const update = applyUpdate(copy, ROOT);
+  say(update ? `Updated the forum from ${update.from} to ${update.to}.` : "Your repository already has this version.");
+  if (update && update.kept.length > 0) say("Kept your own changes to: " + update.kept.join(", "));
+}
+
+// Returns true when another version took over and already deployed.
 function updateFirst(): boolean {
   if (process.env[UPDATED]) return false;
-  if (process.env.FORUM_UPDATES === "off") {
-    say("Updates are off (FORUM_UPDATES=off): deploying the version in this repository.");
-    return false;
-  }
+  const before = readManifest(ROOT).commit;
   const incoming = fetchTemplate();
   try {
-    const update = applyUpdate(ROOT, incoming);
-    if (!update) {
-      say("This is already the newest version.");
-      return false;
-    }
-    say(`Updated the forum from ${update.from} to ${update.to}.`);
-    if (update.kept.length > 0) say("Kept your own changes to: " + update.kept.join(", "));
+    // The new version's own script does the merge: the one in this repository
+    // is as old as the copy, so a mistake in it could never be fixed.
+    symlinkSync(join(ROOT, "node_modules"), join(incoming, "node_modules"), "dir");
+    run("node", [join(incoming, "scripts", "community-deploy.ts"), "--update", ROOT]);
   } finally {
     rmSync(incoming, { recursive: true, force: true });
   }
+  if (readManifest(ROOT).commit === before) return false;
   run("pnpm", ["install", "--frozen-lockfile"]);
   run("node", ["scripts/community-deploy.ts"], { env: { [UPDATED]: "1" } });
   return true;
@@ -200,7 +215,7 @@ function assertNotOlderThanDatabase(): void {
   const ahead = unknownMigrations(applied, readdirSync(join(ROOT, "migrations")));
   if (ahead.length === 0) return;
   throw new Stop("Your database was already updated by a newer version of the forum than this one, so nothing was deployed. " +
-    "Your forum is still running as it was. Remove FORUM_UPDATES=off (if you set it) and run the build again.\n" +
+    "Your forum is still running as it was. Remove FORUM_VERSION (if you set it) and run the build again.\n" +
     "Unknown here: " + ahead.join(", "));
 }
 
@@ -213,9 +228,9 @@ function secretNames(): string[] {
     return (parseJson(wrangler(["secret", "list", "--format", "json", "--name", worker], true)) as { name: string }[])
       .map((secret) => secret.name);
   } catch (error) {
-    // 10007: this Worker doesn't exist yet, so it has no secrets. Any other
-    // failure must stop: guessing "none" could replace the pepper.
-    if (error instanceof Stop && /\b10007\b/.test(error.message)) return [];
+    // Wrangler's words for "this Worker doesn't exist yet", so no secrets. Any
+    // other failure must stop: guessing "none" could replace the pepper.
+    if (error instanceof Stop && error.message.includes(`Worker "${worker}" not found.`)) return [];
     throw error;
   }
 }
@@ -232,14 +247,38 @@ function deployWithPepper(args: readonly string[]): void {
   }
 }
 
-function deploy(): void {
+function countMembers(): number {
+  if (query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'users'").length === 0) return 0;
+  return Number(query("SELECT COUNT(*) AS members FROM users")[0]?.members);
+}
+
+interface Secrets { readonly names: readonly string[]; readonly step: PepperStep }
+
+// Runs before the database is migrated, so a stop here changes nothing.
+function checkSecrets(): Secrets {
   const names = secretNames();
-  const step = pepperStep(names, Number(query("SELECT COUNT(*) AS members FROM users")[0]?.members));
+  const step = pepperStep(names, countMembers());
   if (step === "stop") {
     throw new Stop("PASSWORD_PEPPER is missing but your forum already has members. A new one would lock everybody out, " +
       "so nothing was deployed. Put your PASSWORD_PEPPER back in the Worker's settings, then run the build again.");
   }
-  const args = ["deploy", "--keep-vars", "--var", "COMMIT_SHA:" + readManifest(ROOT).commit.slice(0, 7)];
+  return { names, step };
+}
+
+// Browsers fetch the site's files again when the version or commit changes.
+// The commit is ours, so an owner's own edits show in the version instead,
+// as 5.1.0+my.1a2b3c4d.
+function versionStamp(): string[] {
+  const { files, version } = readManifest(ROOT);
+  const now = hashesOf(ROOT, Object.keys(files));
+  const edits = Object.keys(files).filter((path) => now[path] !== files[path]);
+  if (edits.length === 0) return [];
+  const mark = createHash("sha256").update(edits.map((path) => `${path}:${now[path] ?? ""}`).join("\n")).digest("hex");
+  return ["--var", `VERSION:${version}+my.${mark.slice(0, 8)}`];
+}
+
+function deploy({ names, step }: Secrets): void {
+  const args = ["deploy", "--keep-vars", "--var", "COMMIT_SHA:" + readManifest(ROOT).commit.slice(0, 7), ...versionStamp()];
   if (step === "make") deployWithPepper(args);
   else wrangler(args);
   say(names.includes("SETUP_SECRET")
@@ -253,14 +292,16 @@ function main(): void {
   unpackBotCheck();
   ensureDatabase();
   assertNotOlderThanDatabase();
+  const secrets = checkSecrets();
   say("Getting your database ready.");
   wrangler(["d1", "migrations", "apply", "FORUM_DB", "--remote"]);
-  deploy();
+  deploy(secrets);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    main();
+    if (process.argv[2] === "--update" && process.argv[3]) updateInto(resolve(process.argv[3]));
+    else main();
   } catch (error) {
     console.error("\n! " + (error instanceof Stop ? error.message : error instanceof Error ? error.stack : String(error)));
     process.exit(1);
