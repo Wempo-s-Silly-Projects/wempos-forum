@@ -15,7 +15,7 @@
 -- budget_day/budget_used count today's written rows (UTC day).
 CREATE TABLE import_jobs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  source TEXT NOT NULL CHECK (source IN ('discord', 'phpbb', 'xenforo', 'nodebb', 'discourse')),
+  source TEXT NOT NULL CHECK (source IN ('discord', 'phpbb', 'xenforo', 'nodebb', 'discourse', 'mybb', 'flarum')),
   status TEXT NOT NULL DEFAULT 'scanning'
     CHECK (status IN ('scanning', 'scanned', 'importing', 'paused', 'done', 'failed', 'cancelled')),
   community_name TEXT NOT NULL DEFAULT '' CHECK (length(community_name) <= 200),
