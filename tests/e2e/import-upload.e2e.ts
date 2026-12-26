@@ -26,18 +26,31 @@ import { spawn } from "node:child_process";
 import { text } from "node:stream/consumers";
 import { after, test } from "node:test";
 import { join } from "node:path";
-import { ADMIN_URL, BASE_URL, closeBrowser, PASSWORD, Person } from "./browser.ts";
+import { BASE_URL, closeBrowser, PASSWORD, Person } from "./browser.ts";
 import { ROOT } from "./server.ts";
 
 const BACKUP = join(ROOT, "tests", "fixtures", "import-mybb", "mybb18-phpmyadmin.sql");
 const MAX_TICKS = 20;
+// Node asks the system for a name's address, and not every machine knows
+// *.localhost (browsers do), so what this file fetches itself goes by number.
+const LOOPBACK = `http://127.0.0.1:${new URL(BASE_URL).port}`;
 
 after(closeBrowser);
 
 const cronTick = async (): Promise<void> => {
-  const answer = await fetch(`${BASE_URL}/cdn-cgi/handler/scheduled?cron=*+*+*+*+*`);
+  const answer = await fetch(`${LOOPBACK}/cdn-cgi/handler/scheduled?cron=*+*+*+*+*`);
   assert.equal(answer.status, 200, `cron: ${answer.status} ${await answer.text()}`);
 };
+
+/** The panel's host keeps its own session, so the owner signs in there too. */
+async function openImportPage(me: Person): Promise<void> {
+  await me.page.goto(`${BASE_URL}/admin/import`, { waitUntil: "domcontentloaded" });
+  await me.settle();
+  const signIn = me.page.locator("main").getByRole("link", { name: "sign in" });
+  if (await signIn.count()) await signIn.click();
+  await me.page.locator(".community-import").waitFor();
+  await me.settle();
+}
 
 /** Runs `pnpm import:run` for real, typing the key and a yes. */
 async function importRun(file: string, forum: string, key: string): Promise<{ code: number; said: string }> {
@@ -53,12 +66,7 @@ test("the owner uploads an old MyBB backup and its topics come in", async () => 
   const me = await Person.open("owner", "owner");
   await me.run("import-upload", async () => {
     const { page } = me;
-    // The panel's host keeps its own session. On the real site both hosts are
-    // one site; 127.0.0.1 and localhost aren't, so the forum refuses a trip
-    // that starts by a click there (Sec-Fetch-Site). Open its second step.
-    const start = await page.request.get(`${ADMIN_URL}/admin-handoff/start?next=/admin/import`, { maxRedirects: 0 });
-    await page.goto(start.headers().location ?? "", { waitUntil: "domcontentloaded" });
-    await me.settle();
+    await openImportPage(me);
     const panel = page.locator(".community-import");
     const form = panel.locator(".import-upload");
     // NodeBB asks for an address instead of a file, and says what's wrong with one.
@@ -123,9 +131,7 @@ test("one command with the page's one-time key does the same", async () => {
   const me = await Person.open("owner", "owner");
   await me.run("import-command", async () => {
     const { page } = me;
-    const start = await page.request.get(`${ADMIN_URL}/admin-handoff/start?next=/admin/import`, { maxRedirects: 0 });
-    await page.goto(start.headers().location ?? "", { waitUntil: "domcontentloaded" });
-    await me.settle();
+    await openImportPage(me);
     const panel = page.locator(".community-import");
     await panel.getByRole("button", { name: "bring in another one" }).click();
     await panel.getByRole("button", { name: "MyBB" }).click();
@@ -138,7 +144,7 @@ test("one command with the page's one-time key does the same", async () => {
     const key = await box.locator("input").inputValue();
     assert.match(await box.locator("code").innerText(), /^pnpm import:run backup\.sql http/);
     await me.expectClean("making the command");
-    const ran = await importRun(BACKUP, ADMIN_URL, key);
+    const ran = await importRun(BACKUP, LOOPBACK, key);
     assert.equal(ran.code, 0, ran.said);
     assert.match(ran.said, /started!/);
     assert.ok(!ran.said.includes(key), "the key is never printed");
