@@ -141,8 +141,12 @@ test("the stale-build timer sleeps in background tabs, runs slowly and stops aft
   const app = readFileSync(new URL("../public/js/app.js", import.meta.url), "utf8");
   const body = app.slice(app.indexOf("async function fillVersionTag"), app.indexOf("function showStaleBuildBanner"));
   assert.match(app, /STALE_BUILD_POLL_MS = 5 \* 60_000/);
-  assert.match(body, /if \(document\.hidden\) return;/);
-  assert.match(body, /clearInterval\(timer\)/);
+  // Request budget: the timer is the shared poller (asleep in hidden tabs,
+  // one request for all of this browser's tabs; tests/shared-poll.test.ts).
+  assert.match(body, /startSharedPoll\(\{/);
+  assert.match(body, /intervalMs: STALE_BUILD_POLL_MS/);
+  assert.match(body, /paused: \(\) => staleBuildBannerShown/);
+  assert.match(body, /poll\?\.stop\(\)/);
   assert.doesNotMatch(body, /api\("\/api\/version"\)/, "version reads go through the shared probe");
 });
 
