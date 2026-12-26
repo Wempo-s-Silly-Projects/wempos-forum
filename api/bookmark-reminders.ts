@@ -183,10 +183,12 @@ export async function runDueBookmarkReminders(
   env: Env, now: number = nowSeconds(),
 ): Promise<{ sent: number; dropped: number }> {
   const outcome = { sent: 0, dropped: 0 };
-  if (!(await isModuleOn(env, BOOKMARK_REMINDERS_MODULE))) return outcome;
+  // Due rows first (idx_bookmark_reminders_due), then the module switch
+  // only when something is due: this runs 1,440 times a day.
   const { results = [] } = await forumDb(env).prepare(
     "SELECT user_id, post_id, remind_at FROM bookmark_reminders WHERE remind_at <= ? ORDER BY remind_at LIMIT ?",
   ).bind(now, REMINDER_BATCH).all<DueRow>();
+  if (results.length === 0 || !(await isModuleOn(env, BOOKMARK_REMINDERS_MODULE))) return outcome;
   for (const row of results) {
     const statements = await reminderStatements(env, row, now);
     if (statements.length) outcome.sent += 1;

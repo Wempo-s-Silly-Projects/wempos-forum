@@ -59,3 +59,11 @@ Making intervals longer would trade freshness for requests. That's your call, so
 | All three | | 98 (192 → 94 with chat on, 72 → 34 with chat off) |
 
 Rough daily total, if each of 500 members has a visible tab open for about 30 minutes a day: polling went from about 63,000 requests (chat on) or 33,000 (chat off) to about 48,000 or 18,000. With all three longer intervals it would be about 23,500 or 8,500. Those are just the repeating polls, before any page views or crawler traffic.
+
+## Database writes: reading is free
+
+The free plan allows 100,000 rows written a day, so a guest who only reads writes none (`tests/guest-zero-writes.test.ts`).
+
+- **Guest sessions aren't stored.** With `PASSWORD_PEPPER` set, a guest cookie carries its own issue time, and its CSRF token is an HMAC of the cookie (`api/core/auth.ts`). Signing in stores a used-up marker, so a guest cookie can start one member session only. Without the pepper, guests get a stored session as before.
+- **Counts go out in batches.** Views, page views, referrers and web vitals are held in memory and written about once a minute (`api/core/write-behind.ts`). A view count can be up to a minute behind on other servers, and counts still in memory are lost when Cloudflare shuts that copy of the Worker down.
+- **The minute cron writes only when something changed.** A healthy check on a calm forum stores nothing, and due timers and reminders are found through an index.

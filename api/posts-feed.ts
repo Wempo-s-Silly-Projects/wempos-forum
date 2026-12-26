@@ -52,7 +52,7 @@ import {
 } from "./core/db.ts";
 import { readSession } from "./core/auth.ts";
 import { HttpError, json } from "./core/http.ts";
-import { POST_SELECT, publicPost, VIEW_INCREMENT_SQL } from "./core/shapers.ts";
+import { countPostView, POST_SELECT, publicPost } from "./core/shapers.ts";
 import { viewerBlockFilterSql } from "./core/blocks.ts";
 import { FEED_PAGE_SIZE } from "../constants.ts";
 import { maskedExcerpt } from "./core/spoilers.ts";
@@ -714,20 +714,6 @@ export async function attachSubReplyCounts<T extends { readonly id?: unknown }>(
   });
 }
 
-// View counter (v2.4.3, raw impressions): every non-author detail read is one
-// view. Best-effort and detached: handed to ctx.waitUntil when the worker gave
-// one; a failure is logged, never thrown into the read.
-function scheduleViewIncrement(env: Env, ctx: ExecutionContext | null | undefined, postId: number): void {
-  const task = Promise.resolve()
-    .then(() => forumDb(env).prepare(VIEW_INCREMENT_SQL).bind(postId).first())
-    .catch((error) => console.error("Post view count increment failed (the read itself succeeded):", error));
-  try {
-    ctx?.waitUntil?.(task);
-  } catch (error) {
-    console.error("Post view count increment could not be scheduled:", error);
-  }
-}
-
 // Everything in a detail read after the post row itself, as plain JSON so a
 // guest's copy can sit in the edge cache. `post` is only read (its id, author
 // and date feed the notice check); the notice comes back as a field.
@@ -785,15 +771,11 @@ export async function handlePostDetailRoute(request: Request, env: Env, url: URL
     const row = await detailRowById(env, postId, viewer);
     if (!row || !canViewDetailRow(row, viewer)) throw new HttpError(404, "couldn't find that post.");
     // View counter (v2.4.3, raw impressions): every non-author detail read is
-    // one view. RETURNING keeps the payload's count fresh; a failed/0-change
-    // increment (post deleted mid-request) just keeps the stale read value.
-    // Perf: the UPDATE runs on waitUntil, off the response path; the payload
-    // counts this view itself (what RETURNING used to hand back).
+    // one view. It is held in this isolate and written in a batch later
+    // (api/core/write-behind.ts), so the read itself writes no row;
+    // publicPost adds the held views, this one included.
     const isOwnView = viewer && viewer.id === Number(row.author_id);
-    if (!isOwnView) {
-      scheduleViewIncrement(env, ctx, postId);
-      row.view_count = Number(row.view_count || 0) + 1;
-    }
+    if (!isOwnView) countPostView(postId);
     void scheduleAutoUnpin(env, ctx, request, row, viewer);
     // Depth annotation: this post is a root when parent_id is null, else a
     // level-1 reply; its direct replies are one level deeper.

@@ -35,6 +35,8 @@ const READ_STATE_SQL_BEFORE_0124 = READ_STATE_SQL.replace(", quota_hold", "");
 interface MaintenanceState {
   // The monitor's own state or the Turso quota hold (either shows the page).
   active: boolean;
+  // The health monitor's own switch, without the quota hold.
+  monitorActive: boolean;
   quotaHold: boolean;
   failureStreak: number;
   successStreak: number;
@@ -51,6 +53,7 @@ let cacheGeneration = 0;
 function emptyState(): MaintenanceState {
   return {
     active: false,
+    monitorActive: false,
     quotaHold: false,
     failureStreak: 0,
     successStreak: 0,
@@ -63,6 +66,7 @@ function normaliseState(row: Record<string, unknown> | null): MaintenanceState {
   if (!row) return emptyState();
   return {
     active: Number(row.active) === 1 || Number(row.quota_hold) === 1,
+    monitorActive: Number(row.active) === 1,
     quotaHold: Number(row.quota_hold) === 1,
     failureStreak: Number.isInteger(Number(row.failure_streak)) && Number(row.failure_streak) > 0
       ? Number(row.failure_streak)
@@ -135,6 +139,14 @@ export async function recordMaintenanceHealth(
 ): Promise<MaintenanceState | null> {
   const database = env?.FORUM_DB;
   if (!database) return null;
+  // A healthy check on a calm forum (page off, no failure streak) changes
+  // nothing, so it writes nothing (cost work 2026-12-26: the monitor wrote
+  // its row 1,440 times a day). The stored row decides, never this isolate's
+  // memory: another isolate may have counted a failure or put the page up.
+  if (healthy) {
+    const stored = await readState(database);
+    if (stored.lastCheckedAt && !stored.monitorActive && stored.failureStreak === 0) return stored;
+  }
 
   const checkedAt = new Date(now).toISOString();
   const failed = healthy ? 0 : 1;
