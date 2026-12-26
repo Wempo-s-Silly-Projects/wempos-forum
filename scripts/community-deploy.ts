@@ -259,17 +259,17 @@ function countMembers(): number {
   return Number(query("SELECT COUNT(*) AS members FROM users")[0]?.members);
 }
 
-interface Secrets { readonly names: readonly string[]; readonly step: PepperStep }
+interface Secrets { readonly members: number; readonly step: PepperStep }
 
 // Runs before the database is migrated, so a stop here changes nothing.
 function checkSecrets(): Secrets {
-  const names = secretNames();
-  const step = pepperStep(names, countMembers());
+  const members = countMembers();
+  const step = pepperStep(secretNames(), members);
   if (step === "stop") {
     throw new Stop("PASSWORD_PEPPER is missing but your forum already has members. A new one would lock everybody out, " +
       "so nothing was deployed. Put your PASSWORD_PEPPER back in the Worker's settings, then run the build again.");
   }
-  return { names, step };
+  return { members, step };
 }
 
 // Browsers fetch the site's files again when the version or commit changes.
@@ -284,14 +284,16 @@ function versionStamp(): string[] {
   return ["--var", `VERSION:${version}+my.${mark.slice(0, 8)}`];
 }
 
-function deploy({ names, step }: Secrets): void {
+function deploy({ members, step }: Secrets): void {
   const args = ["deploy", "--keep-vars", "--var", "COMMIT_SHA:" + readManifest(ROOT).commit.slice(0, 7), ...versionStamp()];
   if (step === "make") deployWithPepper(args);
   else wrangler(args);
-  say(names.includes("SETUP_SECRET")
-    ? "Done! Open your forum's address to finish setting it up."
-    : "Deployed, but there's no SETUP_SECRET yet. Add one (32 characters or more) in the Worker's settings, under " +
-      "Variables and Secrets, then open your forum's address to finish setting it up.");
+  // A SETUP_SECRET typed on the setup page may be saved only after the first
+  // build, so the page itself says whether one is missing, not this log.
+  say(members > 0
+    ? "Done! Your forum is up to date."
+    : "Done! Open your forum's address to finish setting it up. If it says setup is locked, add a SETUP_SECRET " +
+      "(32 characters or more) in the Worker's settings, under Variables and Secrets.");
 }
 
 function main(): void {

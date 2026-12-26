@@ -62,8 +62,12 @@ export function isValidPasswordPepper(value: unknown): value is string {
   return typeof value === "string" && value.length >= 32 && value.length <= 256;
 }
 
+// Whoever types it first owns the forum, so 32 times the same letter won't do.
+const MIN_SETUP_SECRET_VARIETY = 8;
+
 export function isValidSetupSecret(value: unknown): value is string {
-  return typeof value === "string" && value.length >= 32 && value.length <= 4096;
+  return typeof value === "string" && value.length >= 32 && value.length <= 4096 &&
+    new Set(value).size >= MIN_SETUP_SECRET_VARIETY;
 }
 
 async function derivePassword(password: string, saltHex: string, pepper: unknown): Promise<string> {

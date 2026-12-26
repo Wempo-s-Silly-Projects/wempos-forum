@@ -88,7 +88,12 @@ export function buildCommunityTree({ root, out, files, sha, branch = "community"
   writeFileSync(join(out, CONFIG), config);
   // The button reads the secret names from this file name.
   writeFileSync(join(out, ".dev.vars.example"), read(SOURCE + "/dev-vars.example"));
-  writeFileSync(join(out, "COMMUNITY-README.md"), read(SOURCE + "/README.md"));
+  // The owner's guide is the copy's front page; ours is about this repository.
+  writeFileSync(join(out, "README.md"), read(SOURCE + "/README.md"));
+  rewrite(join(out, "docs", "self-hosting.md"), (text) => text.replaceAll(`../${SOURCE}/README.md`, "../README.md"));
+  // With pruning on, every pnpm install drops entries that aged out. In a copy
+  // that would look like the owner's own edit and block an update to the file.
+  rewrite(join(out, "pnpm-workspace.yaml"), (text) => text.replace(/^(\w+ExcludePrune): true$/gm, "$1: false"));
   packBotCheck(root, out);
 
   const community: CommunityManifest = {
@@ -99,6 +104,10 @@ export function buildCommunityTree({ root, out, files, sha, branch = "community"
     settings: { [CONFIG]: parseTemplateConfig(config), "package.json": packageJson },
   };
   writeFileSync(join(out, MANIFEST), JSON.stringify(community, null, 1) + "\n");
+}
+
+function rewrite(path: string, change: (text: string) => string): void {
+  if (existsSync(path)) writeFileSync(path, change(readFileSync(path, "utf8")));
 }
 
 // deploy/community/wrangler.jsonc uses whole-line comments only (tested).

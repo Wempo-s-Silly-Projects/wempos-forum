@@ -18,10 +18,13 @@ You need two free accounts:
 2. Pick a name for your forum. It becomes part of your web address.
 3. Keep the suggested database (a new one).
 4. Type a `SETUP_SECRET`. It's your one-time owner code and needs **at least
-   32 characters**: six or more random words is an easy way. Keep a copy.
+   32 characters**: six or more random words is an easy way. The same
+   few characters over and over are refused. Keep a copy.
 5. Press **Deploy** and wait. The first time takes a few minutes.
 6. Open your forum's address. Name your forum, pick its language, choose your
    username and password, and type your `SETUP_SECRET`. You're the owner.
+7. The forum asks for your country and age once, like it asks every member.
+   Answer that and you can post.
 
 ## Getting updates
 
@@ -46,15 +49,20 @@ file too. Then the build stops and tells you which file.
 The first build makes a secret called `PASSWORD_PEPPER`, which protects your
 members' passwords. Never change or delete it: nobody could sign in anymore.
 Cloudflare doesn't show secrets again after they're saved. If you want to be
-able to move your forum to another account or host later, set your own
-`PASSWORD_PEPPER` (at least 32 characters) in your Worker's settings, under
-**Variables and Secrets**, **before** you finish step 6, and keep a copy.
+able to move your forum to another account or host later, replace it with your
+own (at least 32 characters, really random) in your Worker's settings, under
+**Variables and Secrets**, **before** you do step 6, and keep a copy. After
+step 6 it's too late.
 
 ## If something goes wrong
 
 Open your Worker in the Cloudflare dashboard and look at the latest build log.
 The last few lines say what happened. If your forum says setup is locked, your
-`SETUP_SECRET` is missing or shorter than 32 characters.
+`SETUP_SECRET` is missing, shorter than 32 characters or too easy to guess. Add
+a better one in your Worker's settings, under **Variables and Secrets**.
+
+Stuck? [Ask on our issues page](https://github.com/Wempo-s-Silly-Projects/wempos-forum/issues).
+Everything else about the forum is in [docs](https://github.com/Wempo-s-Silly-Projects/wempos-forum/tree/development/docs).
 
 ## Licence
 

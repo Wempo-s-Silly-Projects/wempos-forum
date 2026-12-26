@@ -71,6 +71,16 @@ test("a bad name or language is refused before any owner exists", async () => {
   }
 });
 
+test("a setup code that's too short or one character over and over stays locked", async () => {
+  for (const weak of ["short", "a".repeat(40), "12".repeat(20), "1234567".repeat(6)]) {
+    const env = makeEnv({ CAPTCHA: "off", SETUP_SECRET: weak });
+    assert.equal((await (await call(env, "/api/setup/status")).json<{ secretConfigured: boolean }>()).secretConfigured, false, weak);
+    const reply = await call(env, "/api/setup", { method: "POST", session: forgeSession(env.__sqlite, null), body: { ...OWNER, setupKey: weak } });
+    assert.equal(reply.status, 503, weak);
+    assert.equal(owners(env), 0);
+  }
+});
+
 test("nobody can sign up before the owner exists", async () => {
   const { env, submit } = freshForum();
   const signUp = async () => (await call(env, "/api/auth/register", {

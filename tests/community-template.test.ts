@@ -41,7 +41,9 @@ function withTree(run: (out: string, root: string, files: string[]) => void): vo
     "wrangler.toml": "name = \"live\"\n",
     ".claude/settings.json": "{}",
     ".github/workflows/check.yml": "on: push\n",
-    "docs/self-hosting.md": "docs\n",
+    "docs/self-hosting.md": "[easy](../deploy/community/README.md)\n",
+    "README.md": "about upstream\n",
+    "pnpm-workspace.yaml": real("pnpm-workspace.yaml"),
     "package.json": JSON.stringify({ version: "1.2.3", scripts: { deploy: "old", test: "node --test" } }),
     "deploy/community/wrangler.jsonc": real("deploy/community/wrangler.jsonc"),
     "deploy/community/package.patch.json": real("deploy/community/package.patch.json"),
@@ -69,7 +71,11 @@ test("builds a tree with community settings and without our own", () => {
     }
     assert.ok(existsSync(join(out, "worker.ts")));
     assert.ok(existsSync(join(out, "docs/self-hosting.md")));
-    assert.equal(read("COMMUNITY-README.md"), "steps\n");
+    assert.equal(read("README.md"), "steps\n");
+    assert.equal(read("docs/self-hosting.md"), "[easy](../README.md)\n");
+    // Or a plain install would edit the file and block the next update.
+    assert.doesNotMatch(read("pnpm-workspace.yaml"), /Prune: true/);
+    assert.match(read("pnpm-workspace.yaml"), /^minimumReleaseAgeExcludePrune: false$/m);
 
     // The button asks for exactly this one, with nothing filled in.
     const asked = read(".dev.vars.example").split("\n").filter((line) => line && !line.startsWith("#"));
@@ -91,7 +97,7 @@ test("builds a tree with community settings and without our own", () => {
     assert.equal(community.branch, "community");
     assert.equal(community.version, "1.2.3");
     assert.deepEqual(community.settings, { "wrangler.jsonc": config, "package.json": manifest });
-    assert.deepEqual(Object.keys(community.files), [".dev.vars.example", "COMMUNITY-README.md", "docs/self-hosting.md", "worker.ts"]);
+    assert.deepEqual(Object.keys(community.files), [".dev.vars.example", "README.md", "docs/self-hosting.md", "pnpm-workspace.yaml", "worker.ts"]);
   });
 });
 
