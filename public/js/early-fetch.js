@@ -58,17 +58,17 @@ export function startEarly(paths) {
   }
 }
 
-/** What every page needs. A sign-in ticket (?wt=) changes who you are, so the session waits for it. */
-export function startPaths(search, storedLocale) {
-  const paths = ["/locales/en.json", "/api/setup/status", "/api/version"];
+/** What every page needs. */
+export function startPaths(storedLocale) {
+  const paths = ["/locales/en.json", "/api/setup/status", "/api/version", "/api/session"];
   if (storedLocale && storedLocale !== "en" && LOCALE_CODE.test(storedLocale)) paths.push(`/locales/${encodeURIComponent(storedLocale)}.json`);
-  return new URLSearchParams(search).has("wt") ? paths : [...paths, "/api/session"];
+  return paths;
 }
 
 /** The home feed's address, or null when this isn't the plain home page. Must match what the home page asks for. */
 export function homeFeedPath(pathname, search, modulesOn) {
   const params = new URLSearchParams(search);
-  if (pathname !== "/" || params.has("wt") || params.has("settings") || params.get("q")?.trim()) return null;
+  if (pathname !== "/" || params.has("settings") || params.get("q")?.trim()) return null;
   if (params.get("view") === "new") return "/api/posts?sort=new";
   // The top menu module can make another list the home page.
   return params.get("view") !== "latest" && modulesOn.includes("top-menu") ? null : "/api/posts";
@@ -84,7 +84,7 @@ function storedLocale() {
 
 if (globalThis.document) {
   takeFromPage(document.getElementById("boot-data")?.textContent);
-  startEarly(startPaths(location.search, storedLocale()));
+  startEarly(startPaths(storedLocale()));
   // The switched-on features are written at the end of <head>, after this script.
   const startFeed = () => {
     const on = document.querySelector('meta[name="site-modules-on"]')?.content ?? "";

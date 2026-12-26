@@ -32,7 +32,7 @@ import { escapeAttribute } from "./escape.js";
 import { GUEST_ROUTES, loginGate, settingsForVisitor } from "./login-required.js";
 import { offClientModuleIds, optInClientModuleIds } from "./modules.js";
 import { publicSettings } from "./settings.js";
-import { accountsOrigin, configuredOrigin, sourceUrl } from "./site.js";
+import { configuredOrigin, sourceUrl } from "./site.js";
 
 // Files of their own that happen to be HTML.
 const OWN_PAGES = new Set(["/offline", "/offline.html", "/maintenance", "/maintenance.html"]);
@@ -64,7 +64,6 @@ function pageMetas(env, { branding, off, on, settings, fools }) {
   const admin = adminOrigin(env);
   const metas = {
     "app-build": env.VERSION ? [env.VERSION, env.COMMIT_SHA].filter(Boolean).join("@") : "",
-    "accounts-origin": accountsOrigin(env),
     // Both only while the admin panel has an address of its own.
     "admin-origin": admin,
     "site-origin": admin && configuredOrigin(env.SITE_ORIGIN),
