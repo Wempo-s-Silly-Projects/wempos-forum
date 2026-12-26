@@ -29,7 +29,7 @@ import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedBan, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 import { BANNER_EXCERPT_CHARS, BANNER_KEY } from "../api/banner.ts";
-import { BANNER_DISMISS_KEY, bannerPostId, loadBanner, paintBanner } from "#client/banner.js";
+import { BANNER_DISMISS_KEY, bannerPostId, loadBanner, paintBanner, paintBannerButton } from "#client/banner.js";
 
 let counter = 0;
 async function person(env: TestEnv, role = "member") {
@@ -160,6 +160,7 @@ function page({ modulesOn = "banner" }: { modulesOn?: string | null } = {}) {
     if (selector === 'meta[name="site-modules-on"]') return modulesOn === null ? null : { getAttribute: () => modulesOn, content: modulesOn };
     return body.querySelector(selector);
   };
+  Object.assign(doc, { querySelectorAll: (selector: string) => body.querySelectorAll(selector) });
   return { doc, body };
 }
 const memoryStorage = () => {
@@ -199,4 +200,22 @@ test("loadBanner: never fetches while the opt-in module is off; keeps the id for
   await loadBanner({ doc: on.doc, fetcher: async () => { throw new Error("403"); }, storage: memoryStorage() });
   assert.equal(bannerPostId(), null, "a refused fetch (guest on a login-required forum) means no banner");
   assert.equal(on.body.querySelector(".site-banner"), null);
+});
+
+test("a post painted before the banner loaded gets its staff button put right", async () => {
+  const { doc, body } = page();
+  const buttons = [3, 4].map((postId) => {
+    const button = doc.createElement("button");
+    paintBannerButton(button, postId);
+    // A real page mirrors dataset into the attribute; the fake one doesn't.
+    button.setAttribute("data-action", "banner-set");
+    body.append(button);
+    return button;
+  });
+  assert.deepEqual(buttons.map((b) => b.dataset.action), ["banner-set", "banner-set"], "nothing loaded yet");
+  await loadBanner({ doc, fetcher: async () => ({ banner: { postId: 3, excerpt: "hi" } }), storage: memoryStorage() });
+  assert.deepEqual(buttons.map((b) => b.dataset.action), ["banner-clear", "banner-set"]);
+  assert.notEqual(buttons[0]?.textContent, buttons[1]?.textContent, "the words follow the action");
+  await loadBanner({ doc, fetcher: async () => ({ banner: null }), storage: memoryStorage() });
+  assert.deepEqual(buttons.map((b) => b.dataset.action), ["banner-set", "banner-set"]);
 });

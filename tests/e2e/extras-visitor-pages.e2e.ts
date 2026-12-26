@@ -180,7 +180,8 @@ visiting("the welcome banner goes away for good once dismissed", async (person) 
 test("the owner rebuilds the search index and a visitor searches every word", async () => {
   const needle = unique("compass").replace("_", "");
   const { person: writer } = await freshMember("writer");
-  for (let n = 0; n < FULL_PAGE; n += 1) await postAs(writer, `${needle} points north, try ${n}`);
+  // A full page of posts would push other checks' posts off the general board.
+  for (let n = 0; n < FULL_PAGE; n += 1) await postAs(writer, `${needle} points north, try ${n}`, "help");
   await writer.close();
   const owner = await Person.open("owner-search", "owner");
   await owner.run("search-rebuild", async () => {

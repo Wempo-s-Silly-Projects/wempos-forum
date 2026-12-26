@@ -57,7 +57,7 @@ import { avatarSource, crownOwnerAvatar } from "./profile-identity.js";
 import { applyPostLanguage } from "./lang-detect.js";
 import { addPreviewButtons } from "./link-preview.js";
 import { installLinkGuard } from "./link-safety.js";
-import { BANNER_MODULE, bannerPostId } from "./banner.js";
+import { BANNER_MODULE, paintBannerButton } from "./banner.js";
 import { siteModuleOptedIn } from "./site-modules.js";
 import { createPostNotice, createPostNoticeButton, postNoticesOn } from "./post-notices.js";
 import { createPinClearButton } from "./pin-options.js";
@@ -833,12 +833,9 @@ export const createPostCard = (post            , document          , currentUser
     // Banner (opt-in module, Discourse "make banner"): one root post at a
     // time; the server re-checks staff and that the post is public.
     if (siteModuleOptedIn(BANNER_MODULE, document)) {
-      const isBanner = bannerPostId() === post.id;
-      const bannerButton = createElement(document, "button", "button button-quiet",
-        isBanner ? t("banner.remove") : t("banner.make"));
+      const bannerButton = createElement(document, "button", "button button-quiet");
       bannerButton.type = "button";
-      bannerButton.dataset.action = isBanner ? "banner-clear" : "banner-set";
-      bannerButton.dataset.postId = String(post.id);
+      paintBannerButton(bannerButton, Number(post.id));
       actions.append(bannerButton);
     }
     // Unlist (opt-in module, Discourse "unlist topic"): the payload's

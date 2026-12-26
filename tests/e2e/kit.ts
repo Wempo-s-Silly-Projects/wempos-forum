@@ -48,8 +48,8 @@ export async function freshMember(prefix: string): Promise<{ person: Person; use
 }
 
 // Setup only: a root post or a reply made through the API.
-export async function postAs(person: Person, body: string): Promise<number> {
-  const made = await callAs(person, "POST", "/api/posts", { body });
+export async function postAs(person: Person, body: string, board = "general"): Promise<number> {
+  const made = await callAs(person, "POST", "/api/posts", { body, board });
   assert.equal(made.status, 201, `setup post: ${JSON.stringify(made)}`);
   return Number((made.data as { id: number }).id);
 }

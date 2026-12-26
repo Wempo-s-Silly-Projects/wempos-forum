@@ -108,6 +108,8 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   can't have.
 - `/users`, `/top`, `/filter` and `/pub/...` say "page not found" while their
   feature is off, not "something went wrong".
+- The "remove banner" button on the site banner's own post no longer says
+  "make banner" when the post loads faster than the banner does.
 - Going invisible takes you off the who's online list at once again. With the
   live connection on, it could take a minute or more.
 - Deleting an account works again for members who edited someone else's wiki
