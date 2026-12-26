@@ -30,6 +30,7 @@
 //   DELETE /api/dm/groups/:id/members/:userId
 //
 // Somebody who isn't in a group gets the 404 of a group that isn't there.
+import { aiAfterWrite } from "./ai/after-write.js";
 import { applyWordFilter } from "./filter.js";
 import { filterWords } from "./filterstore.js";
 import { requireSignedInRead, requireUser } from "./core/auth.js";
@@ -115,7 +116,9 @@ async function send(request, env, ctx, id) {
   const text = await readMessageText(request, env, user);
   await assertKidText(env, user.id, text);
   const now = nowSeconds();
-  return json(await sendMessage(env, user, text, now, groupMessageStatements(db(env), group, user.id, text, now)), 201);
+  const sent = await sendMessage(env, user, text, now, groupMessageStatements(db(env), group, user.id, text, now));
+  aiAfterWrite(env, request, ctx, { kind: "group_dm", id: sent.message.id, body: text });
+  return json(sent, 201);
 }
 
 async function markRead(request, env, ctx, id) {

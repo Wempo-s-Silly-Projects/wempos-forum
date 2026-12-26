@@ -27,6 +27,7 @@
 //   POST   /api/posts/:id/suggestion-status   { status }  staff
 //
 // Staff can't edit or delete someone's post here; hiding one is moderation.
+import { aiAfterEdit } from "./ai/after-write.js";
 import { archivePostsStatement } from "./core/archive.js";
 import { assertCanPublish, assertNotBanned, readSession, requireStaff, requireUser } from "./core/auth.js";
 import { GENERAL_BOARD, SUGGESTIONS_BOARD } from "./core/boards.js";
@@ -90,6 +91,7 @@ async function edit(request, env, ctx, idText) {
   if (!quiet && !(await saveEdit(env, user, post, body, now, asWiki))) fail(404, "post_not_found");
   await reportWatchedWords(env, { postId, authorId: user.id, words: flagged });
   afterTextStored(env, request, ctx, { postId, body });
+  aiAfterEdit(env, request, ctx, { id: postId, editorId: user.id });
   return json({ id: postId, editedAt: toIso(quiet ? post.edited_at : now) });
 }
 

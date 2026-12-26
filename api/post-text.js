@@ -51,7 +51,7 @@ export async function readPostText(env, request, user, fields, { name = "post", 
 /** Tells staff about the watched words in a stored post. Never fails the write. */
 export async function reportWatchedWords(env, { postId, authorId, words }) {
   if (!words.length) return;
-  await automodReport(db(env), { postId, authorId, reason: `Watched words: ${words.join(", ")}`, now: nowSeconds() }).run()
+  await automodReport(db(env), { targetId: postId, authorId, reason: `Watched words: ${words.join(", ")}`, now: nowSeconds() }).run()
     .catch((error) => console.error("reporting a watched word failed:", error?.message ?? error));
 }
 
