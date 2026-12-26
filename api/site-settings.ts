@@ -26,7 +26,7 @@
 //                             {key, reset: true} puts it back to its default.
 // A module key is the module id; a typed setting key is its registry key.
 import { dropGuestCopies } from "./core/edge-cache.ts";
-import { forumDb, type ForumStatement } from "./core/forum-db.ts";
+import { forumDb } from "./core/forum-db.ts";
 import { requireAdmin } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson, requireMutationApplied } from "./core/http.ts";
@@ -40,7 +40,6 @@ import {
 } from "./core/site-settings.ts";
 import type { SettingEntry, SettingState } from "./core/site-settings.ts";
 import { ROLE_OWNER_DB } from "./core/roles.ts";
-import { UK_BLOCK_SETTING } from "./core/uk-block.ts";
 import { ACTIVE_BAN_SQL } from "./core/visibility.ts";
 
 // Every write lands only while the caller is still an unbanned owner (stored
@@ -60,32 +59,6 @@ const SAVE_SETTING_SQL =
   "SELECT ?, ?, ? FROM users u WHERE " + OWNER_SQL + " " +
   "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at";
 const RESET_SETTING_SQL = "DELETE FROM site_settings WHERE key = ? AND " + OWNER_EXISTS;
-
-// A dated log of the UK block going on and off (docs/site-settings.md): one
-// site_settings row per change, never edited or removed here. It's written in
-// the same batch as the switch, and only when the value really changes.
-const UK_LOG_PREFIX = "uk_block_log.";
-const UK_LOG_END = "uk_block_log/"; // "/" sorts right after "."
-const UK_LOG_LIMIT = 100;
-const LOG_CHANGE_SQL =
-  "INSERT INTO site_settings (key, value, updated_at) " +
-  "SELECT ?, ?, ? FROM users u WHERE " + OWNER_SQL + " " +
-  "AND COALESCE((SELECT value FROM site_settings WHERE key = ?), 'false') <> ?";
-const READ_LOG_SQL =
-  "SELECT key, value FROM site_settings WHERE key >= ? AND key < ? ORDER BY key DESC LIMIT " + UK_LOG_LIMIT;
-
-function changeLog(env: Env, entry: SettingEntry, value: string, userId: unknown): ForumStatement[] {
-  if (entry.key !== UK_BLOCK_SETTING) return [];
-  return [forumDb(env).prepare(LOG_CHANGE_SQL).bind(
-    UK_LOG_PREFIX + new Date().toISOString(), value === "true" ? "on" : "off", nowSeconds(), userId, storedKey(entry.key), value,
-  )];
-}
-
-// Newest first: [{ at: "2026-12-26T12:00:00.000Z", value: "on" }, ...].
-async function readUkBlockLog(env: Env) {
-  const { results } = await forumDb(env).prepare(READ_LOG_SQL).bind(UK_LOG_PREFIX, UK_LOG_END).all<{ key: string; value: string }>();
-  return (results ?? []).map((row) => ({ at: row.key.slice(UK_LOG_PREFIX.length), value: row.value }));
-}
 
 const LOCKED_REASONS = new Set(["env", "setup"]);
 
@@ -145,9 +118,7 @@ function settingRow(entry: SettingEntry, state: SettingState): SettingRow {
 }
 
 async function settingsPayload(env: Env, request: Request) {
-  const [modules, settings, ukBlockLog] = await Promise.all([
-    moduleStates(env, request), settingStates(env, request), readUkBlockLog(env),
-  ]);
+  const [modules, settings] = await Promise.all([moduleStates(env, request), settingStates(env, request)]);
   const rows = [
     ...MODULES.map((module) => moduleRow(module, stateOf(modules, module.id))),
     ...SETTINGS.map((entry) => settingRow(entry, stateOf(settings, entry.key))),
@@ -156,7 +127,6 @@ async function settingsPayload(env: Env, request: Request) {
   return {
     categories: SETTING_CATEGORIES.filter((category) => used.has(category.id)),
     settings: rows,
-    ukBlockLog,
   };
 }
 
@@ -182,10 +152,10 @@ function parseChange(body: Record<string, unknown> | null): ParsedChange {
 // A second click on "reset" finds the row already gone. That's a reset that
 // worked, not an owner who lost the role mid-request, so say so.
 async function resetRow(
-  env: Env, deleteSql: string, existsSql: string, key: string, userId: unknown, log: ForumStatement[] = [],
+  env: Env, deleteSql: string, existsSql: string, key: string, userId: unknown,
 ): Promise<void> {
   const db = forumDb(env);
-  const result = (await db.batch([...log, db.prepare(deleteSql).bind(key, userId)])).at(-1);
+  const result = await db.prepare(deleteSql).bind(key, userId).run();
   if (wroteRow(result) || !(await db.prepare(existsSql).bind(key).first())) return;
   requireMutationApplied(result);
 }
@@ -207,24 +177,17 @@ async function moduleWrite(
     .bind(module.id, value ? 1 : 0, nowSeconds(), userId).run());
 }
 
-// The log line and the switch land together or not at all.
-async function writeLogged(env: Env, log: ForumStatement[], write: ForumStatement): Promise<void> {
-  const results = await forumDb(env).batch([...log, write]);
-  requireMutationApplied(results.at(-1));
-}
-
 async function settingWrite(
   env: Env, request: Request, entry: SettingEntry, reset: boolean, value: unknown, userId: unknown,
 ): Promise<void> {
   if (reset) {
     if (!stateOf(await settingStates(env, request), entry.key).changed) return;
-    await resetRow(env, RESET_SETTING_SQL, "SELECT 1 AS n FROM site_settings WHERE key = ?", storedKey(entry.key), userId,
-      changeLog(env, entry, String(encodeValue(entry, entry.default)), userId));
+    await resetRow(env, RESET_SETTING_SQL, "SELECT 1 AS n FROM site_settings WHERE key = ?", storedKey(entry.key), userId);
     return;
   }
-  const encoded = String(encodeValue(entry, cleanValue(entry, value)));
-  await writeLogged(env, changeLog(env, entry, encoded, userId),
-    forumDb(env).prepare(SAVE_SETTING_SQL).bind(storedKey(entry.key), encoded, nowSeconds(), userId));
+  const clean = cleanValue(entry, value);
+  requireMutationApplied(await forumDb(env).prepare(SAVE_SETTING_SQL)
+    .bind(storedKey(entry.key), encodeValue(entry, clean), nowSeconds(), userId).run());
 }
 
 async function saveAdminSetting(request: Request, env: Env) {

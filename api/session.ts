@@ -55,8 +55,6 @@ import { readAutoTranslate } from "./core/auto-translate-pref.ts";
 import { giveInviteUseBack, takeInviteUse } from "./invite-codes.ts";
 import { sendWelcomeMessage } from "./welcome.ts";
 import { consentRegionReply, readSignupConsent, storeSignupConsent } from "./core/signup-consent.ts";
-import { assertNationalMinimumAge } from "./core/national-minimum-ages.ts";
-import { assertSignupCountryOpen, closedToUkMember } from "./core/uk-block.ts";
 import { assertOldEnough, KID_CONSENT_MESSAGE, kidConsentEligible } from "./core/age-check.ts";
 import { kidAccountsActive } from "./core/kid-switch.ts";
 import { readFactsStatus, readSignupFacts, storeMemberFacts } from "./core/member-facts.ts";
@@ -214,17 +212,13 @@ async function handleSessionRoute(request: Request, env: Env, url: URL, path: st
       if (!existing.user) {
         return json({ user: existing.user, csrfToken: existing.csrfToken }, 200);
       }
-      // The UK block: enough to sign in, export and delete, and nothing that
-      // comes from other members (who invited them, what's unread, a post to
-      // start with). api/core/uk-block.ts.
-      const closed = await closedToUkMember(env, request);
       // Invite links (v5.34): the welcome card's "Invited by @user" line —
       // null unless the inviter is still unbanned and not block-paired.
       return json({
         user: {
           ...existing.user,
-          invitedBy: closed ? null : await invitedBy(env, existing.user.id),
-          onboarding: closed ? undefined : await onboardingFacts(env, existing.user),
+          invitedBy: await invitedBy(env, existing.user.id),
+          onboarding: await onboardingFacts(env, existing.user),
           // Accounts v2: version + deadline for the countdown banner.
           accountsV2: accountsV2Status(await readAccountVersion(env, existing.user.id)),
           // Auto-translate off switch: the account copy, so a new device follows it.
@@ -234,7 +228,7 @@ async function handleSessionRoute(request: Request, env: Env, url: URL, path: st
           facts: await sessionFacts(env, existing.user.id),
         },
         csrfToken: existing.csrfToken,
-        unreadNotifications: closed ? 0 : await unreadCount(env, existing.user.id, existing.user.role),
+        unreadNotifications: await unreadCount(env, existing.user.id, existing.user.role),
       }, 200);
     }
     await rateLimit(request, env, "guest-session");
@@ -332,8 +326,6 @@ async function handleRegistrationRoute(request: Request, env: Env, url: URL, pat
     const credentials = validateNewCredentials(body);
     // Sign-up consent (0107): checked before anything is counted or made.
     const consent = readSignupConsent(body, request);
-    // The UK block: no new accounts with GB picked, wherever they come from.
-    await assertSignupCountryOpen(env, request, consent.country);
     // Age screen (COPPA, 2026-12-20): before anything is counted or made.
     // The answer is checked here and never stored or logged.
     try {
@@ -348,11 +340,6 @@ async function handleRegistrationRoute(request: Request, env: Env, url: URL, pat
         throw new HttpError(403, KID_CONSENT_MESSAGE, {}, { error: KID_CONSENT_MESSAGE, code: "kid_consent_needed" });
       }
       throw error;
-    }
-    // National laws with a minimum age for social networks (owner switch, OFF
-    // by default). New accounts only.
-    if (await getSetting(env, "national_minimum_age_enforced", request)) {
-      assertNationalMinimumAge(body, [consent.country, consent.detectedCountry]);
     }
     // Member facts (0131): country (required now), U.S. state, age group.
     // Only the group is kept; the birth answer above is never stored.

@@ -34,7 +34,6 @@
 // manual lock wins). The timer row is removed only if it is unchanged, so a
 // double run or a timer replaced mid-run is harmless.
 // Off by default (the "topic-timers" module).
-import { LOCK_SOURCES, postStatements, reverseStatements } from "./core/statements.ts";
 import { forumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertNotBanned, readSession, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -193,8 +192,6 @@ const SETTER_ALLOWED = `EXISTS (SELECT 1 FROM users u WHERE u.id = ? AND u.role 
 // The timer still stands as it was read: not cancelled or moved since.
 const TIMER_UNCHANGED = "EXISTS (SELECT 1 FROM site_settings WHERE key = ? AND value = ?)";
 
-// The lock change first, then the member's statement of reasons, which is only
-// written (or lifted) when the change right before it did something.
 function fireTimer(env: Env, row: TimerRow, postId: number, kind: TimerKind, timer: StoredTimer, now: number): ForumStatement[] {
   const db = forumDb(env);
   if (kind === "close") {
@@ -203,7 +200,6 @@ function fireTimer(env: Env, row: TimerRow, postId: number, kind: TimerKind, tim
         "INSERT INTO thread_locks (post_id, locked_by, reason, locked_at) SELECT ?, ?, ?, ? " +
         `WHERE ${ROOT_EXISTS} AND ${SETTER_ALLOWED} AND ${TIMER_UNCHANGED} ON CONFLICT(post_id) DO NOTHING`,
       ).bind(postId, timer.setBy, SCHEDULED_CLOSE_REASON, now, postId, timer.setBy, row.key, row.value),
-      ...postStatements(db, "scheduled_lock", [postId], { decidedBy: Number(timer.setBy), now }, "chained"),
     ];
   }
   // A lock a close timer made can always be lifted by an open timer (so
@@ -213,7 +209,6 @@ function fireTimer(env: Env, row: TimerRow, postId: number, kind: TimerKind, tim
     db.prepare(
       `DELETE FROM thread_locks WHERE post_id = ? AND (locked_at <= ? OR reason = ?) AND ${SETTER_ALLOWED} AND ${TIMER_UNCHANGED}`,
     ).bind(postId, timer.setAt, SCHEDULED_CLOSE_REASON, timer.setBy, row.key, row.value),
-    reverseStatements(db, LOCK_SOURCES, "post", postId, "lifted", now),
   ];
 }
 

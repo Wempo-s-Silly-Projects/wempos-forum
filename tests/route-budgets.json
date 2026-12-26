@@ -617,25 +617,6 @@
         }
       }
     },
-    "/api/admin/illegal-reports": {
-      "path": "/api/admin/illegal-reports",
-      "budget": {
-        "ci": {
-          "guest": {"statements":2,"rowsRead":20},
-          "member": {"statements":3,"rowsRead":23},
-          "blocker": {"statements":3,"rowsRead":23},
-          "admin": {"statements":5,"rowsRead":26},
-          "owner": {"statements":5,"rowsRead":26}
-        },
-        "prod": {
-          "guest": {"statements":2,"rowsRead":20},
-          "member": {"statements":3,"rowsRead":23},
-          "blocker": {"statements":3,"rowsRead":23},
-          "admin": {"statements":5,"rowsRead":26},
-          "owner": {"statements":5,"rowsRead":26}
-        }
-      }
-    },
     "/api/admin/import/missing.csv": {
       "path": "/api/admin/import/missing.csv",
       "budget": {
@@ -1107,25 +1088,6 @@
           "member": {"statements":3,"rowsRead":23},
           "blocker": {"statements":3,"rowsRead":23},
           "admin": {"statements":3,"rowsRead":23},
-          "owner": {"statements":4,"rowsRead":24}
-        }
-      }
-    },
-    "/api/admin/statements": {
-      "path": "/api/admin/statements",
-      "budget": {
-        "ci": {
-          "guest": {"statements":2,"rowsRead":20},
-          "member": {"statements":3,"rowsRead":23},
-          "blocker": {"statements":3,"rowsRead":23},
-          "admin": {"statements":4,"rowsRead":24},
-          "owner": {"statements":4,"rowsRead":24}
-        },
-        "prod": {
-          "guest": {"statements":2,"rowsRead":20},
-          "member": {"statements":3,"rowsRead":23},
-          "blocker": {"statements":3,"rowsRead":23},
-          "admin": {"statements":4,"rowsRead":24},
           "owner": {"statements":4,"rowsRead":24}
         }
       }
@@ -1814,25 +1776,6 @@
         }
       }
     },
-    "/api/illegal-reports/page": {
-      "path": "/api/illegal-reports/page",
-      "budget": {
-        "ci": {
-          "guest": {"statements":2,"rowsRead":20},
-          "member": {"statements":2,"rowsRead":20},
-          "blocker": {"statements":2,"rowsRead":20},
-          "admin": {"statements":2,"rowsRead":20},
-          "owner": {"statements":2,"rowsRead":20}
-        },
-        "prod": {
-          "guest": {"statements":2,"rowsRead":20},
-          "member": {"statements":2,"rowsRead":20},
-          "blocker": {"statements":2,"rowsRead":20},
-          "admin": {"statements":2,"rowsRead":20},
-          "owner": {"statements":2,"rowsRead":20}
-        }
-      }
-    },
     "/api/kids/consent": {
       "path": "/api/kids/consent",
       "budget": {
@@ -1887,82 +1830,6 @@
           "blocker": {"statements":5,"rowsRead":1519374},
           "admin": {"statements":5,"rowsRead":1519757},
           "owner": {"statements":5,"rowsRead":1519757}
-        }
-      }
-    },
-    "/api/legal/copyright": {
-      "path": "/api/legal/copyright",
-      "budget": {
-        "ci": {
-          "guest": {"statements":2,"rowsRead":20},
-          "member": {"statements":2,"rowsRead":20},
-          "blocker": {"statements":2,"rowsRead":20},
-          "admin": {"statements":2,"rowsRead":20},
-          "owner": {"statements":2,"rowsRead":20}
-        },
-        "prod": {
-          "guest": {"statements":2,"rowsRead":20},
-          "member": {"statements":2,"rowsRead":20},
-          "blocker": {"statements":2,"rowsRead":20},
-          "admin": {"statements":2,"rowsRead":20},
-          "owner": {"statements":2,"rowsRead":20}
-        }
-      }
-    },
-    "/api/legal/privacy": {
-      "path": "/api/legal/privacy",
-      "budget": {
-        "ci": {
-          "guest": {"statements":2,"rowsRead":20},
-          "member": {"statements":2,"rowsRead":20},
-          "blocker": {"statements":2,"rowsRead":20},
-          "admin": {"statements":2,"rowsRead":20},
-          "owner": {"statements":2,"rowsRead":20}
-        },
-        "prod": {
-          "guest": {"statements":2,"rowsRead":20},
-          "member": {"statements":2,"rowsRead":20},
-          "blocker": {"statements":2,"rowsRead":20},
-          "admin": {"statements":2,"rowsRead":20},
-          "owner": {"statements":2,"rowsRead":20}
-        }
-      }
-    },
-    "/api/legal/take-it-down": {
-      "path": "/api/legal/take-it-down",
-      "budget": {
-        "ci": {
-          "guest": {"statements":2,"rowsRead":20},
-          "member": {"statements":2,"rowsRead":20},
-          "blocker": {"statements":2,"rowsRead":20},
-          "admin": {"statements":2,"rowsRead":20},
-          "owner": {"statements":2,"rowsRead":20}
-        },
-        "prod": {
-          "guest": {"statements":2,"rowsRead":20},
-          "member": {"statements":2,"rowsRead":20},
-          "blocker": {"statements":2,"rowsRead":20},
-          "admin": {"statements":2,"rowsRead":20},
-          "owner": {"statements":2,"rowsRead":20}
-        }
-      }
-    },
-    "/api/legal/terms": {
-      "path": "/api/legal/terms",
-      "budget": {
-        "ci": {
-          "guest": {"statements":2,"rowsRead":20},
-          "member": {"statements":2,"rowsRead":20},
-          "blocker": {"statements":2,"rowsRead":20},
-          "admin": {"statements":2,"rowsRead":20},
-          "owner": {"statements":2,"rowsRead":20}
-        },
-        "prod": {
-          "guest": {"statements":2,"rowsRead":20},
-          "member": {"statements":2,"rowsRead":20},
-          "blocker": {"statements":2,"rowsRead":20},
-          "admin": {"statements":2,"rowsRead":20},
-          "owner": {"statements":2,"rowsRead":20}
         }
       }
     },
@@ -2305,25 +2172,6 @@
           "blocker": {"statements":4,"rowsRead":25},
           "admin": {"statements":4,"rowsRead":26},
           "owner": {"statements":4,"rowsRead":26}
-        }
-      }
-    },
-    "/api/me/statements": {
-      "path": "/api/me/statements",
-      "budget": {
-        "ci": {
-          "guest": {"statements":2,"rowsRead":20},
-          "member": {"statements":4,"rowsRead":23},
-          "blocker": {"statements":4,"rowsRead":23},
-          "admin": {"statements":4,"rowsRead":23},
-          "owner": {"statements":4,"rowsRead":23}
-        },
-        "prod": {
-          "guest": {"statements":2,"rowsRead":20},
-          "member": {"statements":4,"rowsRead":23},
-          "blocker": {"statements":4,"rowsRead":23},
-          "admin": {"statements":4,"rowsRead":23},
-          "owner": {"statements":4,"rowsRead":23}
         }
       }
     },
@@ -3995,27 +3843,6 @@
     },
     "page /pub/{slug}": {
       "path": "/pub/made-up-page",
-      "headers": {"Accept":"text/html"},
-      "bootRequests": 1,
-      "budget": {
-        "ci": {
-          "guest": {"statements":10,"rowsRead":101},
-          "member": {"statements":18,"rowsRead":302},
-          "blocker": {"statements":18,"rowsRead":304},
-          "admin": {"statements":18,"rowsRead":204},
-          "owner": {"statements":18,"rowsRead":204}
-        },
-        "prod": {
-          "guest": {"statements":10,"rowsRead":103},
-          "member": {"statements":18,"rowsRead":332},
-          "blocker": {"statements":18,"rowsRead":313},
-          "admin": {"statements":18,"rowsRead":204},
-          "owner": {"statements":18,"rowsRead":204}
-        }
-      }
-    },
-    "page /report-illegal": {
-      "path": "/report-illegal",
       "headers": {"Accept":"text/html"},
       "bootRequests": 1,
       "budget": {

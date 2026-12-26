@@ -25,8 +25,6 @@
 // and migrations/0003_attachments.sql for the pre-chunk history) — D1 caps a
 // single BLOB/row at 2,000,000 bytes, so any attachment above that size is
 // split across rows. R2 is not enabled on this account.
-import { rowStatements } from "./core/statements.ts";
-import { optionalStatementReason } from "./statements.ts";
 import { forumDb, intList, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertNotBanned, readSession, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -543,13 +541,8 @@ async function handleAttachmentAdminRoutes(request: Request, env: Env, path: str
     "SELECT hash, status FROM attachments WHERE id = ? AND status IN ('pending', 'approved')",
   ).bind(attachmentId).first();
   if (!target) throw new HttpError(404, "couldn't find that attachment.");
-  const why = { ...(await optionalStatementReason(request, env)), decidedBy: session.user.id, now: nowSeconds() };
   if (target.status === "approved" && target.hash) {
-    const hash = String(target.hash);
     await db.batch([
-      // Everyone whose copy goes gets a statement, written before the deletes.
-      ...rowStatements(db, "image_reject", "attachments", "hash", [hash], why, "approved"),
-      ...rowStatements(db, "image_reject", "gifs", "hash", [hash], why, "approved"),
       db.prepare(
         "INSERT INTO revoked_attachment_hashes (hash, revoked_at, revoked_by) VALUES (?, ?, ?) " +
         "ON CONFLICT(hash) DO UPDATE SET revoked_at = excluded.revoked_at, revoked_by = excluded.revoked_by",
@@ -561,12 +554,10 @@ async function handleAttachmentAdminRoutes(request: Request, env: Env, path: str
     // The row was pending when read above. Fence the delete to that exact
     // state: if a concurrent approval wins first, do not silently delete an
     // approved row without recording a hash tombstone and removing duplicates.
-    const statements = rowStatements(db, "image_reject", "attachments", "id", [String(attachmentId)], why, "pending");
     const deleted = await db.batch([
-      ...statements,
       db.prepare("DELETE FROM attachments WHERE id = ? AND status = 'pending'").bind(attachmentId),
     ]);
-    if (!wroteRow(deleted[statements.length])) {
+    if (!wroteRow(deleted[0])) {
       throw new HttpError(409, "that attachment changed while you were moderating it. reload the queue and try again.");
     }
   }
