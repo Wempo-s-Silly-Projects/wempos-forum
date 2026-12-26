@@ -140,16 +140,48 @@ export function textToHtml(text: string): string {
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", "#39": "'" };
 
+const TAG_NAME = /^<(\/?)([a-z][a-z0-9]*)/i;
+const HREF = /\shref\s*=\s*"([^"]*)"/i;
+const BLOCK_END = /^(?:p|div|li|h[1-6]|blockquote|pre)$/;
+const MAX_LINK_CHARS = 2000;
+
+// A link's label, plus its address when the label doesn't already show it.
+function linkText(label: string, href: string): string {
+  if (href.length > MAX_LINK_CHARS) return label;
+  const shown = label.length <= MAX_LINK_CHARS && (label.includes(href) || href.includes(label.replace(/^[@#!]/, "")));
+  return shown ? label : label + " (" + href + ")";
+}
+
+// Drops the tags in one pass over the text. Strangers send this, so no
+// pattern here may look ahead past the next "<" or ">": the cost has to stay
+// in line with the length (tests/fediverse-text.test.ts).
+function dropTags(html: string): string {
+  let out = "";
+  let cursor = 0;
+  let link: { readonly href: string; readonly at: number } | null = null;
+  for (const match of html.matchAll(/<[^<>]*>/g)) {
+    out += html.slice(cursor, match.index);
+    cursor = match.index + match[0].length;
+    const [, slash, rawName = ""] = TAG_NAME.exec(match[0]) ?? [];
+    const name = rawName.toLowerCase();
+    if (name === "br") out += "\n";
+    else if (slash && BLOCK_END.test(name)) out += "\n\n";
+    else if (name === "a" && !slash) {
+      const href = HREF.exec(match[0])?.[1];
+      link = href === undefined ? null : { href, at: out.length };
+    } else if (name === "a" && link) {
+      out = out.slice(0, link.at) + linkText(out.slice(link.at), link.href);
+      link = null;
+    }
+  }
+  return out + html.slice(cursor);
+}
+
 // Remote HTML to plain text: block ends become line breaks, links keep their
 // address in brackets when the text differs, every tag is dropped. Never
 // rendered as HTML again, only as text.
 export function htmlToText(html: string, cap: number): string {
-  const withBreaks = html.slice(0, cap * 4)
-    .replace(/<a\b[^>]*href\s*=\s*"([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, (_all, href: string, inner: string) => {
-      const label = inner.replace(/<[^>]*>/g, "");
-      return label.includes(href) || href.includes(label.replace(/^[@#!]/, "")) ? label : label + " (" + href + ")";
-    })
-    .replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li|h[1-6]|blockquote|pre)>/gi, "\n\n").replace(/<[^>]*>/g, "");
+  const withBreaks = dropTags(html.slice(0, cap * 4));
   const decoded = withBreaks.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z0-9]+);/gi, (all, code: string) => {
     if (code[0] === "#") {
       const n = code[1] === "x" || code[1] === "X" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
