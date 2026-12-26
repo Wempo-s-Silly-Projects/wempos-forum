@@ -12,6 +12,8 @@ with an admin or owner account. members never see these tools.
 the desk is split into sections:
 
 - **overview**: the desk's front page.
+- **illegal content**: reports from anyone, guests too, sent from
+  `/report-illegal`. see [illegal content](#illegal-content).
 - **post reports** and **profile reports**: what members have flagged.
 - **hidden posts**: hidden posts and everything by actively banned members.
 - **bans & members** and **appeals**: ban a member, and answer ban appeals.
@@ -19,6 +21,26 @@ the desk is split into sections:
 - **images**, **avatars**, **profile CSS** and **GIF library**: uploads and
   profile styling that wait for approval.
 - **Chat log** and **DM log**.
+
+## illegal content
+
+reports of child sexual abuse and terrorism come first, then the oldest. the
+page tells people we usually look within a few days, so check this list often.
+
+- **child sexual abuse**: don't copy, save or share the material. hide the
+  post and follow the
+  [runbook](take-it-down-runbook.md).
+- **hide post** hides every post number in the box (up to 20). the author is
+  told their post was hidden and can appeal; they're never told who reported it.
+- if it isn't a post (a profile, an image), handle it with its own tool, empty
+  the box and write what you did.
+- **dismiss** needs a short reason. whoever holds the report's code can read
+  the reason, so don't put names or private details in it.
+- if they left an email, they get a receipt and your decision by mail (when
+  the forum's mail is set up). they can ask once for a second look, and the
+  report comes back to the list with what they wrote.
+- a year after the decision the name, the email and everything they typed are
+  deleted by themselves.
 
 ## working a report
 

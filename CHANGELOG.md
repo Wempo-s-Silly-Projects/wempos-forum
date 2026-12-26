@@ -10,6 +10,15 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ## [Unreleased]
 
+### Added
+
+- **Anyone can report illegal content now, no account needed.** There's a new
+  page at `/report-illegal` (linked in the footer, in the report dialog and,
+  for guests, on every post). Name and email are optional, you get a code to
+  check what we decided, and you can ask us to look again once. Admins get the
+  reports on the desk, with child sexual abuse and terrorism first (migration
+  0250).
+
 ### Changed
 
 - The forum's MCP endpoint (`/mcp`) speaks the new stateless MCP 2026-07-28

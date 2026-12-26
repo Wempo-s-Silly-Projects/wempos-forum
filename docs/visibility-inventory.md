@@ -54,6 +54,7 @@ through every sign-in, sign-out and role change. Swept-count floor: 338
 | Thread read `/api/posts/:id` | api/posts-feed.ts:516 | H B K via `canViewPost` (404) | sweep (by-id test) |
 | Replies `/api/posts/:id/replies` | api/replies.ts:54 | H B K (parent `canViewPost`, rows filtered) | sweep (by-id test) |
 | Edit history `/api/posts/:id/edits` | api/posts-write.ts:421 | H B K via `canViewPost` | sweep (by-id test) |
+| Illegal-content report status `/api/illegal-reports/status?ref=` | api/illegal-reports.ts (`readStatus`) | anyone holding the 125-bit code: state, dates and the staff reason only; never the reporter, the decider, the post or its text; unknown code = 404 | illegal-reports.test.ts |
 | Search `/api/search` (`in`, `by`) | api/search.ts:58 | H B K (`canViewPost` per candidate), reactions B | sweep |
 | Profile by name `/api/users/:name` | api/profiles.ts:60 | K (unavailable payload), counts H B (whole chain); ban banner kept by design | sweep; wave510 F4 |
 | Profile CSS `/api/users/:id/profile.css` | api/profiles.ts:389 | K (404 both ways), approved CSS only | wave40-visibility-routes |
@@ -180,6 +181,7 @@ staff-only sweep, which also checks staff do read the store.
 | Hidden posts desk `/api/admin/hidden` | api/reports.ts:215 |
 | Profile reports `/api/admin/profile-reports` | api/reports.ts:294 |
 | DM reports `/api/admin/dm-reports` | api/dm-reports.ts:93 |
+| Illegal-content reports `/api/admin/illegal-reports` (text, name, email) | api/illegal-reports.ts (`listNotices`) |
 | Appeals `/api/admin/appeals` | api/appeals.ts:92 |
 | AutoMod log `/api/admin/automod`, queue `/api/automod/queue` | api/automod.ts:333, :337 |
 | Analytics `/api/admin/analytics` | api/analytics.ts:193 |

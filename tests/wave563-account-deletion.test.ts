@@ -156,6 +156,8 @@ const SEEDS: Record<string, Seed | null> = {
   // The hold names a post nobody deletes here, so its trigger never blocks this sweep.
   ncii_requests: ({ a, t }) => [`INSERT INTO ncii_requests (status, locations, acting_for, good_faith, created_at, due_at, decided_at, decided_by) VALUES ('declined', '/posts/1', 'self', 1, ?, ?, ?, ?)`, [t, t, t, a]],
   legal_holds: ({ a, t }) => [`INSERT INTO legal_holds (target_kind, target_id, created_by, created_at) VALUES ('post', 999999, ?, ?)`, [a, t]],
+  // Illegal-content reports (0250): alice decided one (deciders go NULL, the record stays).
+  illegal_notices: ({ a, t }) => [`INSERT INTO illegal_notices (ref_hash, status, locations, reason, good_faith, created_at, decided_at, decided_by, first_decided_by) VALUES (?, 'dismissed', '/posts/1', 'r', 1, ?, ?, ?, ?)`, ["f".repeat(64), t, t, a, a]],
 };
 
 function usersFkColumns(sqlite: DatabaseSync): FkColumn[] {

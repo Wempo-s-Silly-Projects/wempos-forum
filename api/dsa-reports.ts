@@ -29,9 +29,8 @@
 // at, postId, decision?, decidedAt?, decidedBy? }), staff-only, no table.
 // Notices: the reporter gets a receipt and the outcome; the author hears
 // only when their post is hidden for it (never just because of a report),
-// with the law named and the appeal route. Guests can't use this form yet
-// (they're pointed at the About contact): whether Art. 16 needs a guest
-// route before this goes on in production is the owner's legal call.
+// with the law named and the appeal route. Guests can't use this form;
+// anyone can use /report-illegal, which is always on (api/illegal-reports.ts).
 import { forumDb } from "./core/forum-db.ts";
 import { HttpError, json } from "./core/http.ts";
 import { requireStaff } from "./core/auth.ts";
