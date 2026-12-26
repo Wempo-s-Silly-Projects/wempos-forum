@@ -51,6 +51,14 @@ const FORMAT = "wempos-forum-backup/1";
 const say = (line: string): void => { process.stdout.write(line + "\n"); };
 const fail = (line: string): never => { process.stderr.write("forumctl: " + line + "\n"); process.exit(1); };
 
+// Scratch folders can hold secrets.env. fail() exits on the spot, which skips
+// every finally block, so they are also cleared on the way out.
+function scratchDir(prefix: string): string {
+  const dir = mkdtempSync(prefix);
+  process.once("exit", () => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
 function sha256File(path: string): string {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
 }
@@ -158,7 +166,7 @@ async function makeBackup(target?: string): Promise<string> {
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const out = resolve(target || join(DATA, "backups", `forum-${stamp}.tar.gz`));
   mkdirSync(dirname(out), { recursive: true });
-  const work = mkdtempSync(join(dirname(out), ".backup-"));
+  const work = scratchDir(join(dirname(out), ".backup-"));
   try {
     for (const name of DB_FILES) {
       const source = join(DATA, name);
@@ -210,7 +218,7 @@ interface Manifest {
 
 function unpack(file: string): { dir: string; manifest: Manifest } {
   if (!existsSync(file)) fail(`no backup at ${file}`);
-  const dir = mkdtempSync(join(DATA, ".restore-"));
+  const dir = scratchDir(join(DATA, ".restore-"));
   execFileSync("tar", ["-xzf", file, "-C", dir, "--no-same-owner", "--no-same-permissions"]);
   for (const name of readdirSync(dir)) {
     if (name.includes("/") || name.includes("..")) fail(`unsafe name in backup: ${name}`);

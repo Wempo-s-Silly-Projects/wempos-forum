@@ -112,9 +112,12 @@ export class SqliteStatement {
     return this.execute();
   }
 
+  // Its own statement, not the cached one: rows come back as arrays, so two
+  // columns with the same name both survive, as they do on D1.
   async raw(options?: { columnNames?: boolean }): Promise<unknown[][]> {
-    const statement = this.owner.statement(this.sql);
-    const results = this.execute().results.map((row) => Object.values(row));
+    const statement = this.owner.sqlite.prepare(this.sql);
+    statement.setReturnArrays(true);
+    const results = statement.all(...this.params) as unknown as unknown[][];
     if (options?.columnNames) return [statement.columns().map((column) => column.name), ...results];
     return results;
   }
