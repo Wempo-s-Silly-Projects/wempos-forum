@@ -282,9 +282,13 @@ export async function requireCsrf(request, env) {
  * For making an account or finishing a sign-in, before anything is stored:
  * someone who is already signed in can't get a second session out of it.
  */
+export function assertStillGuest(session) {
+  if (session.user) throw new HttpError(409, SIGNED_IN_ELSEWHERE);
+}
+
 export async function requireGuestCsrf(request, env) {
   const session = await requireCsrf(request, env);
-  if (session.user) throw new HttpError(409, SIGNED_IN_ELSEWHERE);
+  assertStillGuest(session);
   return session;
 }
 

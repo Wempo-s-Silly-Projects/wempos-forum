@@ -23,7 +23,7 @@
 // anyone out. Each time step is spent once (a code can't be replayed), and
 // backup codes burn on use. Seeds are sealed at rest (totp-secret-box.js).
 import { db, nowSeconds, wroteRow } from "./core/db.js";
-import { assertNetworkNotBanned, createSession, requireGuestCsrf, requireUser } from "./core/auth.js";
+import { assertNetworkNotBanned, assertStillGuest, createSession, requireCsrf, requireUser } from "./core/auth.js";
 import { randomToken, sha256Hex } from "./core/crypto.js";
 import { HttpError } from "./core/errors.js";
 import { json, rateLimit, readJson } from "./core/http.js";
@@ -195,7 +195,7 @@ async function generateBackups(request, env) {
 // challenge token, and a code. The challenge is spent only after the code
 // checks out, and the new session is minted only while the member is unbanned.
 async function signInWithCode(request, env) {
-  const guest = await requireGuestCsrf(request, env);
+  const guest = await requireCsrf(request, env);
   await assertNetworkNotBanned(request, env);
   await rateLimit(request, env, "totp", "");
   const body = await readJson(request);
@@ -216,6 +216,7 @@ async function signInWithCode(request, env) {
   const user = await userByUsernameKey(env, String(keyRow.username_key));
   if (!user) throw new HttpError(401, RAN_OUT);
   await assertMaintenanceLoginAllowed(env, userId);
+  assertStillGuest(guest);
   const { secret } = await revealTotpSecret(env, userId, "totp_secret", keyRow.totp_secret);
   if (!(await verifyCodeAnswer(db(env), userId, secret, code, keyRow.algorithm))) throw new HttpError(401, "that code isn't right.");
   const consumed = await db(env).prepare("DELETE FROM totp_challenges WHERE token_hash = ? AND expires_at > ?").bind(tokenHash, nowSeconds()).run();
