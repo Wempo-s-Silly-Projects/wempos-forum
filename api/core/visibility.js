@@ -151,6 +151,13 @@ export function viewablePostSql(idExpr) {
     `${viewableLevelSql("vp2")})))))`;
 }
 
+/** canViewPost for any viewer (null: a guest) on a posts alias, as { sql, binds }. */
+export function viewableBySql(alias, viewer) {
+  if (isStaffViewer(viewer)) return { sql: "1", binds: [] };
+  if (!viewer?.id) return { sql: publicChainSql(alias), binds: [] };
+  return { sql: viewablePostSql(`${alias}.id`), binds: Array(VIEWABLE_POST_BINDS).fill(Number(viewer.id)) };
+}
+
 /**
  * A NOT EXISTS clause that drops posts whose author (alias.author_id, or a
  * bare author_id with no alias) is banned right now. Binds nothing.

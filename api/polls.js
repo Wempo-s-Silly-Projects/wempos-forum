@@ -40,6 +40,7 @@ const MAX_QUESTION_CHARS = 200;
 const MAX_OPTION_CHARS = 80;
 const MIN_OPTIONS = 2;
 const MAX_OPTIONS = 4;
+const HAS_POLL = "this post already has a poll.";
 const HOUR = 3600;
 const MIN_OPEN_SECONDS = HOUR;
 const MAX_OPEN_SECONDS = 30 * 24 * HOUR;
@@ -65,20 +66,18 @@ export async function pollFor(env, post, viewer) {
   if (isReply(post)) return null;
   const poll = await pollOn(env, Number(post.id));
   if (!poll) return null;
-  const pollId = Number(poll.id);
-  const [found, own] = await Promise.all([
-    rows(db(env).prepare(
-      `SELECT o.id, o.label, (SELECT COUNT(*) FROM poll_votes v WHERE v.option_id = o.id AND NOT ${ACTIVE_BAN_SQL("v.user_id")}) AS votes ` +
-        "FROM poll_options o WHERE o.poll_id = ? ORDER BY o.position",
-    ).bind(pollId)),
-    viewer && db(env).prepare("SELECT option_id FROM poll_votes WHERE poll_id = ? AND user_id = ?").bind(pollId, viewer.id).first(),
-  ]);
+  const found = await rows(db(env).prepare(
+    `SELECT o.id, o.label, (SELECT COUNT(*) FROM poll_votes v WHERE v.option_id = o.id AND NOT ${ACTIVE_BAN_SQL("v.user_id")}) AS votes, ` +
+      "EXISTS (SELECT 1 FROM poll_votes v WHERE v.poll_id = o.poll_id AND v.user_id = ? AND v.option_id = o.id) AS mine " +
+      "FROM poll_options o WHERE o.poll_id = ? ORDER BY o.position",
+  ).bind(viewer?.id ?? -1, Number(poll.id)));
   const options = found.map(({ id, label, votes }) => ({ id: Number(id), label, count: Number(votes) }));
+  const own = found.find(({ mine }) => Number(mine) === 1);
   return {
     question: poll.question,
     options,
     totalVotes: options.reduce((sum, { count }) => sum + count, 0),
-    viewerOption: own ? Number(own.option_id) : null,
+    viewerOption: own ? Number(own.id) : null,
     closed: isClosed(poll),
     closesAt: toIso(secondsOrNull(poll.closes_at)),
     canManage: Boolean(viewer) && (Number(viewer.id) === Number(post.author_id) || isStaff(viewer)),
@@ -127,18 +126,25 @@ async function createPoll(request, env, idText) {
   if (isReply(post)) throw new HttpError(400, "only a post can have a poll, not a reply.");
   if (Number(post.author_id) !== user.id) throw new HttpError(403, "only the author can add a poll to this post.");
   const postId = Number(post.id);
-  if (await pollOn(env, postId)) throw new HttpError(409, "this post already has a poll.");
+  if (await pollOn(env, postId)) throw new HttpError(409, HAS_POLL);
   const body = await readJson(request);
   await assertKidText(env, user.id, body.question, ...(Array.isArray(body.options) ? body.options : []));
   const { question, labels, openSeconds } = pollFromBody(env, body);
   const database = db(env);
-  await database.batch([
+  const saving = database.batch([
     database.prepare("INSERT INTO polls (post_id, question, created_at) VALUES (?, ?, ?)").bind(postId, question, nowSeconds()),
     ...labels.map((label, index) => database.prepare(
       "INSERT INTO poll_options (poll_id, label, position) SELECT id, ?, ? FROM polls WHERE post_id = ?",
     ).bind(label, index + 1, postId)),
     ...(openSeconds === null ? [] : [saveClosingTime(env, postId, nowSeconds() + openSeconds)]),
   ]);
+  try {
+    await saving;
+  } catch (error) {
+    // A double click: the other request made the poll first.
+    if (/UNIQUE constraint failed: polls\.post_id/.test(String(error?.message))) throw new HttpError(409, HAS_POLL);
+    throw error;
+  }
   return json({ ok: true }, 201);
 }
 

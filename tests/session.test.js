@@ -26,6 +26,7 @@ import { handleAccountsRoutes, redeemCode } from "../api/accounts.js";
 import { createSession } from "../api/core/auth.js";
 import { HttpError } from "../api/core/errors.js";
 import { hashPassword } from "../api/core/passwords.js";
+import { forgetOwnerConfig } from "../api/core/owner-config.js";
 import { testEnv } from "./helpers/d1.js";
 
 const NOW = Math.floor(Date.now() / 1000);
@@ -110,11 +111,14 @@ test("sign-up: consent, age, name rules, invite-only and approval holds", async 
   await rejects(call(env, null, "POST", "/api/auth/register", adult({ username: "NEWBIE" })), 409);
 
   run("INSERT INTO site_settings (key, value, updated_at) VALUES ('setting.invite_only', 'true', ?)", NOW);
+  forgetOwnerConfig();
   await rejects(call(env, null, "POST", "/api/auth/register", adult({ username: "second" })), 403);
   assert.equal(await one("SELECT id FROM users WHERE username_key = 'second'"), null);
   run("DELETE FROM site_settings WHERE key = 'setting.invite_only'");
+  forgetOwnerConfig();
 
   run("INSERT INTO instance_modules (id, enabled, updated_at) VALUES ('must-approve-users', 1, ?)", NOW);
+  forgetOwnerConfig();
   const held = await call(env, null, "POST", "/api/auth/register", adult({ username: "waiting" }));
   assert.deepEqual([held.status, held.body.approval, held.cookie], [202, "pending", null]);
   assert.equal((await one("SELECT status FROM user_approvals a JOIN users u ON u.id = a.user_id WHERE u.username_key = 'waiting'")).status, "pending");

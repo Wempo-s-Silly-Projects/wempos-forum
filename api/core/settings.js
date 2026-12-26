@@ -30,8 +30,8 @@
 // public: the value rides the page shell and GET /api/site, so a public
 // setting must never hold anything private.
 
-import { boundDb } from "./db.js";
 import { HttpError } from "./errors.js";
+import { forgetOwnerConfig, ownerConfig, readOwnerConfig } from "./owner-config.js";
 import { cleanReservedList } from "./username-rules.js";
 import { safeLegalUrl } from "../../public/js/shared/legal-url.js";
 import { cleanTopMenu } from "../../public/js/shared/top-menu.js";
@@ -287,25 +287,20 @@ function decodeValue(entry, raw) {
 // read treats them as on.
 export const FAIL_CLOSED_ON_READ_ERROR = Object.freeze({ login_required: true, invite_only: true });
 
-/** The owner's stored values, decoded. No database means plain defaults. */
-export async function readSettingRows(env) {
+/** The owner's stored values, decoded. null rows mean the read failed. */
+export function decodeSettingRows(rows) {
+  if (rows === null) return new Map(Object.entries(FAIL_CLOSED_ON_READ_ERROR));
   const stored = new Map();
-  const database = boundDb(env);
-  if (!database) return stored;
-  try {
-    const { results } = await database.prepare("SELECT key, value FROM site_settings WHERE key LIKE 'setting.%'").all();
-    for (const row of results ?? []) {
-      const entry = settingByKey(String(row.key).slice(SETTING_KEY_PREFIX.length));
-      if (!entry) continue;
-      const value = decodeValue(entry, String(row.value ?? ""));
-      if (value !== undefined) stored.set(entry.key, value);
-    }
-  } catch (error) {
-    console.error("couldn't read the site settings; using defaults with access switches closed:", error?.name ?? "error");
-    for (const [key, value] of Object.entries(FAIL_CLOSED_ON_READ_ERROR)) stored.set(key, value);
+  for (const row of rows) {
+    const entry = settingByKey(String(row.key).slice(SETTING_KEY_PREFIX.length));
+    const value = entry && decodeValue(entry, String(row.value ?? ""));
+    if (value !== undefined) stored.set(entry.key, value);
   }
   return stored;
 }
+
+/** The stored values as they are right now, past every copy. */
+export const readSettingRows = async (env) => decodeSettingRows((await readOwnerConfig(env)).settings);
 
 /** key -> { value, changed } for every setting. */
 export function resolveSettings(stored = new Map()) {
@@ -315,18 +310,20 @@ export function resolveSettings(stored = new Map()) {
   ]));
 }
 
-// One database read per request, however many callers ask.
+// Decoded once per request, however many callers ask.
 const perRequest = new WeakMap();
 
 export function settingStates(env, request = null) {
   const cached = request ? perRequest.get(request) : undefined;
   if (cached) return cached;
-  const pending = readSettingRows(env).then(resolveSettings);
+  const pending = ownerConfig(env, request).then(({ settings }) => resolveSettings(decodeSettingRows(settings)));
   if (request) perRequest.set(request, pending);
   return pending;
 }
 
+/** After a save: this request and every later one here see the new values. */
 export function forgetSettingStates(request) {
+  forgetOwnerConfig();
   if (request) perRequest.delete(request);
 }
 

@@ -32,6 +32,7 @@ import { sha256Hex } from "../api/core/crypto.js";
 import { CRAWLER_EDGE_TTL_SECONDS, edgeCachedGuestText, edgeCachedJson, markCrawlerRequest } from "../api/core/edge-cache.js";
 import { parseKeyName, parseKeyScopes } from "../api/api-keys.js";
 import { testEnv } from "./helpers/d1.js";
+import { forgetOwnerConfig } from "../api/core/owner-config.js";
 
 const ORIGIN = "https://forum.test";
 const NOW = Math.floor(Date.now() / 1000);
@@ -167,6 +168,7 @@ test("crawler budget: who counts as a member, a guest or a bot", async () => {
 
 const spend = (run, share, requests, rowsRead) => {
   run("INSERT OR REPLACE INTO site_settings (key, value, updated_at) VALUES ('setting.crawler_share_percent', ?, 0)", String(share));
+  forgetOwnerConfig();
   run("INSERT OR REPLACE INTO crawler_budget (day, requests, rows_read, blocked) VALUES (?, ?, ?, 0)", utcDay(Date.now()), requests, rowsRead);
 };
 const today = (run) => run("SELECT requests, rows_read, blocked FROM crawler_budget WHERE day = ?", utcDay(Date.now())).results[0];

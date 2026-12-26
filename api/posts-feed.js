@@ -116,19 +116,26 @@ async function scoreFeed(env, viewer, base, { board, before }) {
   return finishPage(env, viewer, idsOf(picked), encodeScoreCursor);
 }
 
-async function newestFeed(env, viewer, base, { board, before, authorId }) {
-  const after = before === null ? NOTHING : { sql: " AND p.id < ?", binds: [before] };
-  const by = authorId ? { sql: " AND p.author_id = ?", binds: [authorId] } : NOTHING;
-  const picked = await pick(env, joined(base, after, by, onBoard(board)), ` ORDER BY p.id DESC LIMIT ${FETCH}`);
+const only = (sql, value) => (value === null ? NOTHING : { sql: ` AND ${sql}`, binds: [value] });
+
+// Newest first, by id or (for search's "new") by date. A search term must be
+// in lower case already; SQLite's lower() only knows A to Z.
+async function newestFeed(env, viewer, base, { board, before, authorId, term, since, byDate }) {
+  const filter = joined(base, only("p.id < ?", before), only("p.author_id = ?", authorId), onBoard(board),
+    only("instr(lower(p.body), ?) > 0", term), only("p.created_at >= ?", since));
+  const picked = await pick(env, filter, ` ORDER BY ${byDate ? "p.created_at DESC, " : ""}p.id DESC LIMIT ${FETCH}`);
   return finishPage(env, viewer, idsOf(picked), (row) => Number(row.id));
 }
 
 const FEEDS = Object.freeze({ activity: activityFeed, score: scoreFeed, newest: newestFeed });
 
+const EVERYTHING = Object.freeze({ onlyUnanswered: false, board: null, before: null, authorId: null, term: null, since: null, byDate: false });
+
 /** One page of posts: { posts, nextBefore }. */
-export function listPosts(env, viewer, { order, onlyUnanswered = false, board = null, before = null, authorId = null }) {
-  const base = joined(listedPosts(viewer), onlyUnanswered ? unanswered(viewer) : NOTHING);
-  return FEEDS[order](env, viewer, base, { board, before, authorId });
+export function listPosts(env, viewer, { order, ...wanted }) {
+  const query = { ...EVERYTHING, ...wanted };
+  const base = joined(listedPosts(viewer), query.onlyUnanswered ? unanswered(viewer) : NOTHING);
+  return FEEDS[order](env, viewer, base, query);
 }
 
 // ---- the route ----------------------------------------------------------------

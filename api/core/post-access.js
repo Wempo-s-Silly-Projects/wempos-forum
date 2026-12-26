@@ -20,9 +20,10 @@
 
 // Finding the post a request is about. A post the viewer can't see answers
 // exactly like one that doesn't exist.
+import { db } from "./db.js";
 import { fail } from "./errors.js";
-import { postById } from "./shapers.js";
-import { canViewPost } from "./visibility.js";
+import { POST_SELECT } from "./shapers.js";
+import { viewableBySql } from "./visibility.js";
 
 /** The number in the path, or a 404. */
 export function postIdFrom(text) {
@@ -35,7 +36,8 @@ export const isReply = (post) => post.parent_id !== null && post.parent_id !== u
 
 /** The post's row, or a 404 when it's missing or hidden from this viewer (null: a guest). */
 export async function requireViewablePost(env, idText, user) {
-  const post = await postById(env, postIdFrom(idText), user?.id);
-  if (!post || !(await canViewPost(env, post, user))) fail(404, "post_not_found");
-  return post;
+  const viewable = viewableBySql("p", user);
+  const post = await db(env).prepare(`${POST_SELECT}WHERE p.id = ? AND ${viewable.sql} LIMIT 1`)
+    .bind(user?.id ?? -1, postIdFrom(idText), ...viewable.binds).first();
+  return post ?? fail(404, "post_not_found");
 }

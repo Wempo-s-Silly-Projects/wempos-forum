@@ -89,11 +89,11 @@ export async function withViewerMarks(env, viewer, posts) {
  */
 export async function viewerMarksOn(env, viewer, post) {
   if (!viewer) return { subscribed: false };
-  const id = Number(post.id);
-  const has = async (table) => (await markedIds(env, table, viewer, [id])).has(id);
-  if (isReply(post)) return { subscribed: false, viewerBookmarked: await has("bookmarks") };
-  const [subscribed, viewerBookmarked, viewerMuted] = await Promise.all(
-    ["thread_subscriptions", "bookmarks", "thread_mutes"].map(has),
-  );
-  return { subscribed, viewerBookmarked, viewerMuted };
+  const has = (table) => `EXISTS (SELECT 1 FROM ${table} WHERE user_id = ?1 AND post_id = ?2)`;
+  const marks = await db(env).prepare(
+    `SELECT ${has("thread_subscriptions")} AS followed, ${has("bookmarks")} AS saved, ${has("thread_mutes")} AS muted`,
+  ).bind(viewer.id, Number(post.id)).first();
+  const viewerBookmarked = marks.saved === 1;
+  if (isReply(post)) return { subscribed: false, viewerBookmarked };
+  return { subscribed: marks.followed === 1, viewerBookmarked, viewerMuted: marks.muted === 1 };
 }

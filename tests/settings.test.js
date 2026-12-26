@@ -25,6 +25,9 @@ import {
   storedKey,
 } from "../api/core/settings.js";
 import { testEnv } from "./helpers/d1.js";
+import { OWNER_CONFIG_TTL_MS, forgetOwnerConfig } from "../api/core/owner-config.js";
+
+const NOW_MS = Date.UTC(2026, 11, 26);
 
 function envWith(rows) {
   const env = testEnv();
@@ -87,4 +90,35 @@ test("cleanValue checks each type and format", () => {
   assert.throws(() => cleanValue(entry("discourse_reactions_enabled_reactions"), "a b"), /only emoji/);
   assert.throws(() => cleanValue(entry("discourse_reactions_reaction_for_like"), "👍👍"), /one emoji/);
   assert.throws(() => cleanValue(entry("kid_consent_inbox"), "nope"), /email address/);
+});
+
+test("settings and modules share one kept copy: a save drops it, time ends it, a failed read isn't kept", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: NOW_MS });
+  t.mock.method(console, "error", () => {});
+  const env = testEnv();
+  env.FORUM_DB.migrate();
+  const write = (value) => env.FORUM_DB.prepare("INSERT OR REPLACE INTO site_settings (key, value, updated_at) VALUES ('setting.suggested_topics', ?, 0)").bind(value).runSync();
+  const read = () => getSetting(env, "suggested_topics", new Request("https://forum.test"));
+  write("3");
+  assert.equal(await read(), 3);
+  write("4");
+  assert.equal(await read(), 3);
+  forgetOwnerConfig();
+  assert.equal(await read(), 4);
+  write("5");
+  t.mock.timers.tick(OWNER_CONFIG_TTL_MS);
+  assert.equal(await read(), 5);
+  // A read that was under way when a save landed isn't kept either.
+  t.mock.timers.tick(OWNER_CONFIG_TTL_MS);
+  const slow = read();
+  forgetOwnerConfig();
+  write("6");
+  await slow;
+  assert.equal(await read(), 6);
+  // While the table can't be read the forum is closed, and it opens again at once.
+  t.mock.timers.tick(OWNER_CONFIG_TTL_MS);
+  await env.FORUM_DB.exec("ALTER TABLE site_settings RENAME TO away");
+  assert.equal(await getSetting(env, "login_required"), true);
+  await env.FORUM_DB.exec("ALTER TABLE away RENAME TO site_settings");
+  assert.equal(await getSetting(env, "login_required"), false);
 });

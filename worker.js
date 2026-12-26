@@ -65,6 +65,8 @@ import { handlePollRoutes } from "./api/polls.js";
 import { handlePostFeedRoutes } from "./api/posts-feed.js";
 import { handlePostPageRoutes } from "./api/post-page.js";
 import { handleSavedPostRoutes } from "./api/saved-posts.js";
+import { handleSearchRoutes } from "./api/search.js";
+import { handleFullSearchRoutes } from "./api/full-search.js";
 import { handleAttachmentRoutes } from "./api/attachments.js";
 import { handlePinOptionsRoutes } from "./api/pin-options.js";
 import { handlePostNoticeRoutes } from "./api/post-notices.js";
@@ -87,7 +89,7 @@ const API_HANDLERS = [
   handleWallRoutes, handleFollowRoutes, handleUserCardRoutes, handleUserSummaryRoutes, handleUserFieldRoutes, handleUserDirectoryRoutes,
   handleRecoveryEmailRoutes, handleExportRoutes, handleMaintenanceRoutes, handleSiteSettingsRoutes, handleSiteTextRoutes,
   handlePostFeedRoutes, handlePostPageRoutes, handlePostMarkRoutes, handlePollRoutes, handleSavedPostRoutes,
-  handleAttachmentRoutes, handlePinOptionsRoutes, handlePostNoticeRoutes,
+  handleAttachmentRoutes, handlePinOptionsRoutes, handlePostNoticeRoutes, handleSearchRoutes, handleFullSearchRoutes,
 ];
 
 const answerApi = dispatch(API_HANDLERS, () => {

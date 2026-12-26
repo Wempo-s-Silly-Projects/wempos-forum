@@ -216,8 +216,10 @@ const takeDownEverywhere = (env, hash, staffId) => db(env).batch([
 async function reject(env, id, staffId) {
   const row = await db(env).prepare("SELECT hash, status FROM attachments WHERE id = ? AND status IN ('pending', 'approved')").bind(id).first();
   if (!row) fail(404, "attachment_not_found");
-  if (row.status === "approved" && row.hash) {
-    await takeDownEverywhere(env, row.hash, staffId);
+  if (row.status === "approved") {
+    if (row.hash) await takeDownEverywhere(env, row.hash, staffId);
+    // The oldest uploads have no hash to look other copies up by.
+    else await db(env).prepare("DELETE FROM attachments WHERE id = ?").bind(id).run();
     return json({ rejected: true, id });
   }
   // Only while it is still waiting: if someone approved it a moment ago, it

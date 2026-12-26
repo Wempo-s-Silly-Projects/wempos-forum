@@ -20,52 +20,13 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import worker from "../worker.js";
-import { createSession } from "../api/core/auth.js";
 import { noteNewOrReturning } from "../api/post-notices.js";
-import { testEnv } from "./helpers/d1.js";
+import { ANN, BANNED, BLOCKED, BOB, NOW, forum } from "./helpers/forum.js";
 
-const NOW = Math.floor(Date.now() / 1000);
 const DAY = 86400;
-const ORIGIN = "https://forum.test";
-const [OWNER, ADMIN, ANN, BOB, BANNED, BLOCKED] = [1, 2, 3, 4, 5, 6];
 const PNG = Uint8Array.from(Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64",
 ));
-
-// Six members: Ban is banned, and Ann and Blo have a block between them.
-async function forum() {
-  const env = testEnv();
-  env.FORUM_DB.migrate();
-  const run = (sql, ...binds) => env.FORUM_DB.prepare(sql).bind(...binds).runSync().results;
-  const people = [[OWNER, "Olu", "admin"], [ADMIN, "Mia", "moderator"], [ANN, "Ann", "member"], [BOB, "Bob", "member"], [BANNED, "Ban", "member"], [BLOCKED, "Blo", "member"]];
-  for (const [id, name, role] of people) {
-    run("INSERT INTO users (id, username, username_key, password_salt, password_hash, created_at, role, totp_enabled) VALUES (?, ?, ?, 's', 'h', ?, ?, ?)",
-      id, name, name.toLowerCase(), NOW, role, role === "member" ? 0 : 1);
-    run("INSERT INTO member_facts (user_id, country, region, age_bracket, updated_at) VALUES (?, 'CA', '', '18+', ?)", id, NOW);
-  }
-  run("INSERT INTO bans (user_id, reason, created_by, created_at) VALUES (?, 'x', ?, ?)", BANNED, OWNER, NOW);
-  run("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)", ANN, BLOCKED, NOW);
-  const post = (id, author, { parent = null, body = `post ${id}`, board = "general", visibility = "public", at = NOW - 1000 + id, pinned = null } = {}) =>
-    run("INSERT INTO posts (id, author_id, parent_id, body, board, visibility, created_at, last_activity_at, pinned_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-      id, author, parent, body, board, visibility, at, at, pinned);
-  const setting = (key, value) => run("INSERT OR REPLACE INTO site_settings (key, value, updated_at) VALUES (?, ?, 1)", key, String(value));
-  const switchOn = (id) => run("INSERT OR REPLACE INTO instance_modules (id, enabled, updated_at) VALUES (?, 1, 1)", id);
-  const as = async (userId) => {
-    const { setCookie, csrfToken } = await createSession(new Request(ORIGIN), env, userId);
-    const headers = { Origin: ORIGIN, "Sec-Fetch-Site": "same-origin", "Content-Type": "application/json", Cookie: setCookie.split(";")[0], "X-CSRF-Token": csrfToken };
-    return async (path, method = "GET", body = undefined) => {
-      const background = [];
-      const reply = await worker.fetch(new Request(ORIGIN + "/api/" + path, { method, headers, body: body && JSON.stringify(body) }), env, { waitUntil: (task) => background.push(task) });
-      const isJson = reply.headers.get("Content-Type")?.includes("json");
-      const read = isJson ? await reply.json() : new Uint8Array(await reply.arrayBuffer());
-      await Promise.all(background);
-      return { status: reply.status, headers: reply.headers, body: read };
-    };
-  };
-  const [guest, owner, admin, ann, bob, blocked] = await Promise.all([null, OWNER, ADMIN, ANN, BOB, BLOCKED].map(as));
-  return { env, run, post, setting, switchOn, guest, owner, admin, ann, bob, blocked };
-}
 
 const idsIn = ({ body }) => body.posts.map(({ id }) => id);
 
@@ -300,4 +261,41 @@ test("saved posts come last saved first, without what you can't read any more", 
   const expected = Array.from({ length: 25 }, (_, index) => index + 1).sort((a, b) => (b % 3) - (a % 3) || b - a);
   assert.deepEqual([ids, second.nextBefore], [expected, null]);
   assert.deepEqual([(await guest("me/bookmarks")).status, (await ann("me/bookmarks?before=1")).status, (await ann("me/bookmarks", "POST", {})).status], [401, 400, 405]);
+});
+
+test("opening a post costs the same few statements however long it is", async () => {
+  const cost = async (replies, asker) => {
+    const site = await forum();
+    site.post(1, BOB);
+    for (let id = 2; id < 2 + replies; id += 1) site.post(id, ANN, { parent: 1 });
+    site.run("INSERT INTO polls (id, post_id, question, created_at) VALUES (1, 1, 'which?', 1)");
+    site.run("INSERT INTO poll_options (poll_id, label, position) VALUES (1, 'a', 1), (1, 'b', 2)");
+    // A warm isolate: the settings and the word list have been read already.
+    site.setting("filtered_words", "zorble");
+    await site.guest("posts");
+    const database = site.env.FORUM_DB;
+    let statements = 0;
+    const prepare = database.prepare.bind(database);
+    database.prepare = (sql) => {
+      statements += 1;
+      return prepare(sql);
+    };
+    assert.equal((await site[asker]("posts/1")).status, 200);
+    return statements;
+  };
+  for (const asker of ["guest", "ann", "owner"]) {
+    const [short, long] = [await cost(3, asker), await cost(130, asker)];
+    assert.equal(long, short);
+    assert.ok(long <= 9, `${asker} took ${long} statements`);
+  }
+});
+
+test("the oldest pictures, stored without a hash, can be taken down too", async () => {
+  const { run, post, admin, guest } = await forum();
+  post(1, BOB);
+  const id = "00000000-0000-4000-8000-000000000001";
+  run("INSERT INTO attachments (id, post_id, created_by, created_at, mime, version, status, hash) VALUES (?, 1, ?, 1, 'image/png', 'v1', 'approved', '')", id, BOB);
+  run("INSERT INTO attachment_chunks VALUES (?, 'approved', 0, ?)", id, PNG);
+  assert.equal((await admin(`admin/attachments/${id}/reject`, "POST", {})).status, 200);
+  assert.equal((await guest(`attachments/${id}`)).status, 404);
 });

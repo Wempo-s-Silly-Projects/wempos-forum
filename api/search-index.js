@@ -1,0 +1,67 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// The word index behind the "search" module. It lives in its own database
+// (SEARCH_DB, migrations-search/), because D1 can't export a database that
+// holds a full-text table.
+//
+// The index is only a hint. full-search.js checks every hit against the forum
+// database before showing it, so a stale row can't reveal anything. Bodies go
+// in with their spoilers masked, so a word inside a spoiler never matches.
+import { inBackground } from "./core/background.js";
+import { db, rows } from "./core/db.js";
+import { isModuleOn } from "./core/modules.js";
+import { maskSpoilers } from "./core/spoilers.js";
+import { publicChainSql } from "./core/visibility.js";
+
+const ROWS_PER_INSERT = 50;
+const MAX_IDS = 100;
+
+/** Statements that add these { id, body } rows. */
+export function indexInserts(searchDb, posts) {
+  const chunks = Array.from({ length: Math.ceil(posts.length / ROWS_PER_INSERT) },
+    (_, index) => posts.slice(index * ROWS_PER_INSERT, (index + 1) * ROWS_PER_INSERT));
+  return chunks.map((chunk) => searchDb.prepare(
+    "INSERT INTO post_search (rowid, body) SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?)",
+  ).bind(JSON.stringify(chunk.map(({ id, body }) => [Number(id), maskSpoilers(String(body ?? ""))]))));
+}
+
+async function reindex(env, request, ids) {
+  if (!(await isModuleOn(env, "search", request))) return;
+  const open = await rows(db(env).prepare(
+    `SELECT p.id, p.body FROM json_each(?) j JOIN posts p ON p.id = j.value WHERE ${publicChainSql("p")}`,
+  ).bind(JSON.stringify(ids)));
+  const searchDb = env.SEARCH_DB;
+  await searchDb.batch([
+    ...ids.map((id) => searchDb.prepare("DELETE FROM post_search WHERE rowid = ?").bind(id)),
+    ...indexInserts(searchDb, open),
+  ]);
+}
+
+/**
+ * Call after a post was written, edited, hidden, shown or removed. Each id is
+ * taken out of the index and put back only if everyone may read it now. Runs
+ * after the reply and never fails the write.
+ */
+export function updateSearchIndex(env, request, ctx, postIds) {
+  const ids = [...new Set(postIds.map(Number))].filter((id) => Number.isSafeInteger(id) && id > 0).slice(0, MAX_IDS);
+  if (!env.SEARCH_DB || !ids.length) return Promise.resolve(null);
+  return inBackground(ctx, "updating the search index", () => reindex(env, request, ids));
+}

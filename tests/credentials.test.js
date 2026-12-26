@@ -27,6 +27,7 @@ import { openTotpSecret, sealLegacyTotpSecrets, sealTotpSecret } from "../api/co
 import { isRefusedChar, normalizeBodyText } from "../api/core/text.js";
 import { HttpError } from "../api/core/errors.js";
 import { testEnv } from "./helpers/d1.js";
+import { forgetOwnerConfig } from "../api/core/owner-config.js";
 
 const PEPPER = "p".repeat(40);
 const NOW = Math.floor(Date.now() / 1000);
@@ -54,6 +55,7 @@ test("password policy reads the stricter settings", async () => {
   env.FORUM_DB.migrate();
   await assertPasswordPolicy(env, null, "twelve chars");
   env.FORUM_DB.prepare("INSERT INTO site_settings (key, value, updated_at) VALUES ('setting.password_unique_characters', '5', ?)").bind(NOW).runSync();
+  forgetOwnerConfig();
   await assert.rejects(assertPasswordPolicy(env, null, "aaaaaaaaaaaaab"), HttpError);
   await assertPasswordPolicy(env, null, "abcdefghijkl");
 });

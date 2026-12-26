@@ -27,6 +27,8 @@
 // Moderation must reach cached copies at once: the guest generation
 // (guest_cache_gen, migration 0116) is bumped by database triggers on any
 // hide, removal, edit, ban or unlist, and it goes into every guest key.
+// Picture take-downs and staff notices don't bump it: a guest's list can name
+// those for up to a minute more, but the picture itself is a 404 at once.
 
 import { db } from "./db.js";
 

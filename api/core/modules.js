@@ -30,8 +30,8 @@
 // Defaults match wempos-forum.com today; every Discourse-parity module ships off.
 
 import { CAPTCHA_MODES, captchaMode } from "./captcha.js";
-import { boundDb } from "./db.js";
 import { fail } from "./errors.js";
+import { forgetOwnerConfig, ownerConfig } from "./owner-config.js";
 
 export const MODULE_ON = "on";
 export const MODULE_OFF = "off";
@@ -240,34 +240,24 @@ export function resolveModules(env, stored = new Map()) {
   return resolved;
 }
 
-/** The owner's stored switches. A failed read logs and uses the defaults. */
-export async function readModuleRows(env) {
-  const stored = new Map();
-  const database = boundDb(env);
-  if (!database) return stored;
-  try {
-    const { results } = await database.prepare("SELECT id, enabled FROM instance_modules").all();
-    for (const row of results ?? []) {
-      if (BY_ID.has(row.id)) stored.set(row.id, Number(row.enabled) === 1);
-    }
-  } catch (error) {
-    console.error("couldn't read instance modules; using the defaults:", error?.name ?? "error");
-  }
-  return stored;
-}
+// The owner's stored switches. A failed read (null) means the defaults.
+const decodeModuleRows = (rows) =>
+  new Map((rows ?? []).filter(({ id }) => BY_ID.has(id)).map(({ id, enabled }) => [id, Number(enabled) === 1]));
 
-// One database read per request.
+// Worked out once per request.
 const perRequest = new WeakMap();
 
 export function moduleStates(env, request = null) {
   const cached = request ? perRequest.get(request) : undefined;
   if (cached) return cached;
-  const pending = readModuleRows(env).then((stored) => resolveModules(env, stored));
+  const pending = ownerConfig(env, request).then(({ modules }) => resolveModules(env, decodeModuleRows(modules)));
   if (request) perRequest.set(request, pending);
   return pending;
 }
 
+/** After a save: this request and every later one here see the new switches. */
 export function forgetModuleStates(request) {
+  forgetOwnerConfig();
   if (request) perRequest.delete(request);
 }
 
