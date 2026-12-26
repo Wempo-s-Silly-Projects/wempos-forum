@@ -42,12 +42,11 @@ import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit } from "./core/http.ts";
 import { userByUsernameKey } from "./core/shapers.ts";
 import { ACTIVE_BAN_SQL } from "./core/visibility.ts";
-import { mutedKindSql, mutedThreadSql } from "./notifications.ts";
+import { mutedKindSql, mutedThreadSql, pruneBellsSql } from "./notifications.ts";
 import { boardMutedSql } from "./board-watch.ts";
 
 export const FOLLOW_FANOUT_CAP = 500;
 export const FOLLOWING_MAX = 200;
-const NOTIFICATIONS_PER_USER = 50;
 const FOLLOW_THREAD_PREFIX = "New thread from ";
 export const followThreadLabel = (username: string): string => FOLLOW_THREAD_PREFIX + username;
 
@@ -82,12 +81,9 @@ const FANOUT_INSERT_SQL =
 // skipped too (no binds added).
 const FANOUT_INSERT_SKIP_MUTED_BOARDS_SQL = FANOUT_INSERT_SQL + " AND NOT " + boardMutedSql("e.follower_id", "p.id");
 
-// Keeps each notified follower's bell at its 50-row cap (the per-recipient
-// prune every other fan-out runs, as one correlated statement). Binds (1).
-const FANOUT_PRUNE_SQL =
-  "DELETE FROM notifications WHERE user_id IN (" + ELIGIBLE_FOLLOWERS_SQL + ") AND id NOT IN (" +
-  "SELECT n2.id FROM notifications n2 WHERE n2.user_id = notifications.user_id ORDER BY n2.id DESC LIMIT " +
-  NOTIFICATIONS_PER_USER + ")";
+// Keeps each notified follower's bell at its 50-row cap (the shared
+// one-pass trim from notifications.ts). Binds (1).
+const FANOUT_PRUNE_SQL = pruneBellsSql(ELIGIBLE_FOLLOWERS_SQL, "follower_id");
 
 // The two statements, spread into one batch by the post-create route.
 export function followerFanOutStatements(

@@ -29,6 +29,7 @@ import { readFileSync } from "node:fs";
 import worker from "../worker.ts";
 import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedUser } from "./helpers/seed.ts";
+import { flushCounts, resetCounts } from "../api/core/write-behind.ts";
 
 const ROOT = new URL("../", import.meta.url);
 type RouteRow = { day: string; route: string; views: number };
@@ -46,7 +47,8 @@ const daysAgo = (n: number) => new Date(Date.now() - n * 86400000).toISOString()
 const analyticsEnv = (overrides = {}) => makeEnv({ ANALYTICS_ENABLED: "true", ...overrides });
 
 // Drives the real worker with a ctx that collects waitUntil work, then waits
-// for it — so the counter's writes are visible to the assertions.
+// for it and flushes the held counts (api/core/write-behind.ts) — so the
+// counter's writes are visible to the assertions.
 async function visit(env: TestEnv, path: string, { method = "GET", headers = {} }: { method?: string; headers?: Record<string, string> } = {}) {
   const pending: Promise<unknown>[] = [];
   const ctx = { waitUntil: (promise: Promise<unknown>) => { pending.push(promise); } } as unknown as ExecutionContext;
@@ -56,6 +58,7 @@ async function visit(env: TestEnv, path: string, { method = "GET", headers = {} 
     ctx,
   );
   const settled = await Promise.allSettled(pending);
+  await flushCounts(env);
   return { response, settled };
 }
 
@@ -186,11 +189,12 @@ test("a counting failure never breaks the shell response", async () => {
     assert.match(await response.text(), /shell/);
     assert.ok(settled.length >= 1, "counting was scheduled on waitUntil");
     assert.ok(settled.every((s) => s.status === "fulfilled"), "the waitUntil promise swallows the error");
-    assert.ok(logged.some((line) => /analytics/i.test(line)), "the failure is logged");
+    assert.ok(logged.some((line) => /flush failed \((page|referrer)\)/.test(line)), "the failure is logged");
     const noCtx = await worker.fetch(new Request("https://wempos-forum.com/", { headers: { "User-Agent": BROWSER } }), env, {} as unknown as ExecutionContext);
     assert.equal(noCtx.status, 200);
   } finally {
     console.error = originalError;
+    resetCounts();
   }
 });
 
