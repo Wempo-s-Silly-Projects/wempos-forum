@@ -27,6 +27,7 @@ import { cpus, homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readJsonLines, readLines } from "./lines.js";
+import { mergeCoverage } from "./coverage.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const REFEREE_DIR = resolve(HERE, "..");
@@ -100,18 +101,22 @@ function mergeShards(files, out) {
   return total;
 }
 
-export async function record({ buildDir, templatesDir, casesFile, outDir, reverse = false, shards = Math.max(1, Math.min(cpus().length, 8)) }) {
+export async function record({ buildDir, templatesDir, casesFile, outDir, reverse = false, coverage = false, shards = Math.max(1, Math.min(cpus().length, 8)) }) {
   mkdirSync(outDir, { recursive: true });
   const started = Date.now();
   const jobs = [];
   for (let shard = 0; shard < shards; shard += 1) {
-    const job = { buildDir, templatesDir, casesFile, shard, shards, reverse, out: join(outDir, `shard-${shard}.jsonl`) };
+    const job = { buildDir, templatesDir, casesFile, shard, shards, reverse, out: join(outDir, `shard-${shard}.jsonl`), coverage: coverage ? join(outDir, `functions-${shard}`) : null };
     job.jobFile = join(outDir, `shard-${shard}.job.json`);
     writeFileSync(job.jobFile, JSON.stringify(job));
     jobs.push(job);
   }
   await Promise.all(jobs.map(runChild));
   const total = mergeShards(jobs.map((job) => job.out), join(outDir, "recordings.jsonl"));
+  if (coverage) {
+    mergeCoverage(jobs.map((job) => job.coverage), join(outDir, "functions"));
+    for (const job of jobs) for (const kind of [".json", ".bin"]) rmSync(job.coverage + kind, { force: true });
+  }
   for (const job of jobs) { rmSync(job.out, { force: true }); rmSync(job.jobFile, { force: true }); }
   return { total, seconds: (Date.now() - started) / 1000 };
 }

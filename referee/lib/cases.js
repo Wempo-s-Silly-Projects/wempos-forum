@@ -96,14 +96,26 @@ export function withSpaces(body) {
   }
 }
 
-// A JSON object body as fields; anything else has none.
-function plainObject(body) {
-  try {
-    const value = JSON.parse(body);
-    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
-  } catch {
-    return {};
-  }
+function parsed(body) {
+  try { return JSON.parse(body); } catch { return null; }
+}
+
+// Where the fields of a JSON body are, nested ones too; of a list only the
+// first item: [["title"], ["options"], ["options", 0, "text"]].
+export function fieldPlaces(value, place = []) {
+  if (!value || typeof value !== "object") return [];
+  const keys = Array.isArray(value) ? [0].filter((i) => i in value) : Object.keys(value);
+  return keys.flatMap((key) => {
+    const here = [...place, key];
+    return [...(Array.isArray(value) ? [] : [here]), ...fieldPlaces(value[key], here)];
+  });
+}
+
+// A copy of a JSON value with one place changed (undefined leaves it out).
+export function withValueAt(value, [key, ...rest], next) {
+  const copy = Array.isArray(value) ? [...value] : { ...value };
+  copy[key] = rest.length ? withValueAt(value[key], rest, next) : next;
+  return copy;
 }
 
 export function buildCatalogue(baselineDir, harvestFile, { full = true } = {}) {
@@ -180,13 +192,14 @@ export function buildCatalogue(baselineDir, harvestFile, { full = true } = {}) {
   const twistedFields = new Set();
   for (const shape of shapes) {
     if (shape.method === "GET" || !shape.body) continue;
-    const fields = plainObject(shape.body);
-    for (const name of Object.keys(fields)) {
+    const fields = parsed(shape.body);
+    for (const place of fieldPlaces(fields)) {
+      const name = place.join(".");
       const key = `${shape.method} ${shape.path.split("?")[0].replace(/\d+/g, ":n")} ${name}`;
       if (twistedFields.has(key)) continue;
       twistedFields.add(key);
       for (const value of ODD_FIELD_VALUES) {
-        const body = JSON.stringify({ ...fields, [name]: value });
+        const body = JSON.stringify(withValueAt(fields, place, value));
         for (const viewer of shape.viewers.size && ![...shape.viewers].some((who) => /guest|relay/.test(who)) ? ["member", "owner"] : ["guest-session", "member"]) {
           add({ source: "odd-field", world: "modules-on", viewer, method: shape.method, path: shape.path, host: shape.host, headers: shape.headers, body });
         }
@@ -212,7 +225,11 @@ export function buildCatalogue(baselineDir, harvestFile, { full = true } = {}) {
       }
     }
   }
-  // Every real read again where every list is longer than a page.
+  // Every read, real or scripted, again where every list is longer than a page.
+  for (const testCase of [...cases]) {
+    if (testCase.method !== "GET" || testCase.before?.length || testCase.headers || !/^(scripted|features)$/.test(testCase.source)) continue;
+    add({ source: testCase.source, world: "busy-modules", viewer: testCase.viewer, method: "GET", path: testCase.path, host: testCase.host });
+  }
   for (const shape of shapes) {
     if (shape.method !== "GET" || Object.keys(shape.headers).length) continue;
     for (const world of ["busy", "busy-modules"]) for (const viewer of WORLD_VIEWERS) add({ source: "harvest", world, viewer, method: "GET", path: shape.path, host: shape.host });

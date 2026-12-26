@@ -36,7 +36,7 @@ const HELP = `wempo referee: records what a build does and replays it against an
         the one command: prepare from base, record base and candidate,
         print the scoreboard (default candidate = base, the self-test)
   prepare [--base development] [--quick]   templates + case list only
-  record --build <ref|dir> [--name <run>]  record one build
+  record --build <ref|dir> [--name <run>] [--reverse]  record one build
   compare <runA> <runB>                    scoreboard of two runs
   mutants --patches <dir> [--quiet]        seeded-change hunt: share caught
   spec [<run>]                             plain-words spec from a run
@@ -63,10 +63,10 @@ export async function prepare(base, quick) {
   return { dir, build, info: JSON.parse(readFileSync(join(dir, "prepared.json"), "utf8")) };
 }
 
-export async function recordBuild(prepared, buildRef, name, reverse = false) {
+export async function recordBuild(prepared, buildRef, name, { reverse = false, coverage = false } = {}) {
   const build = materialize(buildRef);
   const outDir = join(WORK, "runs", name);
-  const stats = await record({ buildDir: build.dir, templatesDir: join(prepared.dir, "templates"), casesFile: join(prepared.dir, "cases.jsonl"), outDir, reverse });
+  const stats = await record({ buildDir: build.dir, templatesDir: join(prepared.dir, "templates"), casesFile: join(prepared.dir, "cases.jsonl"), outDir, reverse, coverage });
   writeFileSync(join(outDir, "run.json"), JSON.stringify({ build: build.label, prepared: prepared.dir, ...stats }, null, 1));
   return { outDir, build, stats };
 }
@@ -79,7 +79,7 @@ async function main() {
   } else if (command === "record") {
     const prepared = await prepare(arg("base", "development"), flag("quick"));
     const name = arg("name", "run-" + Date.now());
-    const result = await recordBuild(prepared, arg("build", "development"), name);
+    const result = await recordBuild(prepared, arg("build", "development"), name, { reverse: flag("reverse") });
     console.log(`${result.stats.total} recordings in ${result.stats.seconds}s -> ${result.outDir}`);
   } else if (command === "compare") {
     const [a, b] = rest.filter((x) => !x.startsWith("--"));
@@ -95,7 +95,7 @@ async function main() {
     const a = await recordBuild(prepared, base, `base-${stamp}`);
     // The self-test plays the second run back to front: a case that depends on
     // the ones before it (a leak in the referee) then differs from itself.
-    const b = await recordBuild(prepared, candidate, `candidate-${stamp}`, candidate === base);
+    const b = await recordBuild(prepared, candidate, `candidate-${stamp}`, { reverse: candidate === base });
     const report = compareRuns(a.outDir, b.outDir);
     const out = writeReport(report, join(WORK, "reports", `check-${stamp}`));
     console.log(report.text + `\nfull report: ${out}`);
@@ -111,7 +111,7 @@ async function main() {
     const prepared = await prepare(base, flag("quick"));
     const baselineName = `baseline-${prepared.dir.split("/").pop()}`;
     const baselineRun = join(WORK, "runs", baselineName);
-    if (!existsSync(join(baselineRun, "recordings.jsonl"))) await recordBuild(prepared, base, baselineName);
+    if (!existsSync(join(baselineRun, "functions.json"))) await recordBuild(prepared, base, baselineName, { coverage: true });
     const summary = await huntAll({
       patchDir: arg("patches"), quiet: flag("quiet"), baseDir: prepared.build.dir,
       templatesDir: join(prepared.dir, "templates"), casesFile: join(prepared.dir, "cases.jsonl"),

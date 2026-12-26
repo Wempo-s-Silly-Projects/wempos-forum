@@ -28,7 +28,7 @@
 //   node referee/bin/old-tests.js --tree <checkout with node_modules>
 //     --out <dir> [--count 200] [--seed 20261226] [--workers 3] [--tries 25]
 import { execFile } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -59,6 +59,15 @@ const arg = (name, fallback) => {
   const at = process.argv.indexOf(`--${name}`);
   return at < 0 ? fallback : process.argv[at + 1];
 };
+
+function readJson(file) {
+  try {
+    return JSON.parse(readFileSync(file, "utf8"));
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
 
 export function seededPicker(seed0) {
   let seed = seed0 >>> 0;
@@ -114,7 +123,7 @@ export function linesRun(coverage, tree) {
 export function changesFor(lines) {
   const out = [];
   for (const at of lines) {
-    if (/^\s*(\/\/|\*|import|type|interface)|console\./.test(at.line)) continue;
+    if (/^\s*(?:\/\/|\*|import|type|interface)/.test(at.line) || at.line.includes("console.")) continue;
     for (const [pattern, change] of CHANGES) {
       const next = at.line.replace(pattern, change);
       if (next !== at.line) out.push({ ...at, next });
@@ -158,18 +167,20 @@ async function main() {
   const reporter = join(out, "reporter.mjs");
   writeFileSync(reporter, REPORTER);
   const listFile = join(out, "all-tests.json");
-  if (!existsSync(listFile)) {
+  let listed = readJson(listFile);
+  if (!listed) {
     const results = await run(tree, ["--test", "--test-reporter", reporter, `--test-concurrency=${arg("workers", "3")}`]);
-    writeFileSync(listFile, JSON.stringify(results.map((r) => ({ ...r, file: r.file && relative(tree, r.file) }))));
+    listed = results.map((r) => ({ ...r, file: r.file && relative(tree, r.file) }));
+    writeFileSync(listFile, JSON.stringify(listed));
   }
-  const all = JSON.parse(readFileSync(listFile, "utf8")).filter((r) => r.nesting === 0 && r.type !== "suite" && !r.skip && r.file);
+  const all = listed.filter((r) => r.nesting === 0 && r.type !== "suite" && !r.skip && r.file);
   const failing = all.filter((r) => !r.ok);
   console.log(`${all.length} old tests, ${failing.length} fail on the unchanged code`);
   for (const r of failing.slice(0, 10)) console.log(`  ${r.file}: ${r.name.slice(0, 90)} :: ${r.error.split("\n")[0].slice(0, 120)}`);
   const sample = shuffled(all.filter((r) => r.ok), seededPicker(seed)).slice(0, Number(arg("count", "200")));
   // Run again with more --tries: only the unsolved ones are looked at again.
   const sampleFile = join(out, "sample.json");
-  const earlier = existsSync(sampleFile) ? JSON.parse(readFileSync(sampleFile, "utf8")) : [];
+  const earlier = readJson(sampleFile) ?? [];
   const results = new Array(sample.length);
   let next = 0;
   await Promise.all(Array.from({ length: Number(arg("workers", "3")) }, async (_, worker) => {

@@ -28,6 +28,7 @@ import { readJsonLines, readLines, recordingId, writeLines } from "../lib/lines.
 import { notBuiltYet } from "../lib/report.js";
 import { totpCode } from "../lib/scripted.js";
 import { featureRequests } from "../lib/features.js";
+import { fieldPlaces, withSpaces, withValueAt } from "../lib/cases.js";
 
 const recording = (extra = {}) => ({ id: "x", status: 200, headers: {}, body: { kind: "json", value: { ok: true } }, ...extra });
 const paths = (a, b) => diffRecordings(recording(a), recording(b)).map((diff) => diff.path);
@@ -106,4 +107,19 @@ test("each step of a feature story carries the steps before it", () => {
   const last = requests.find((r) => r.method === "DELETE" && r.path === "/api/solved?post=16" && r.viewer === "member-2");
   assert.equal(last.before.length, 5);
   assert.ok(last.before.every((earlier) => earlier.viewer && earlier.method && earlier.path));
+});
+
+test("every field of a body can be found and changed without touching the original", () => {
+  const body = { title: "a", items: [{ text: "b" }, { text: "c" }], meta: { n: 1 } };
+  assert.deepEqual(fieldPlaces(body), [["title"], ["items"], ["items", 0, "text"], ["meta"], ["meta", "n"]]);
+  assert.deepEqual(withValueAt(body, ["items", 0, "text"], "z").items, [{ text: "z" }, { text: "c" }]);
+  assert.equal(JSON.stringify(withValueAt(body, ["title"], undefined)), JSON.stringify({ items: body.items, meta: body.meta }));
+  assert.equal(body.items[0].text, "b");
+  assert.deepEqual(fieldPlaces(null), []);
+});
+
+test("spaces go around every text in a body, or nowhere", () => {
+  assert.equal(withSpaces('{"a":"x","b":["y",1]}'), '{"a":"  x ","b":["  y ",1]}');
+  assert.equal(withSpaces('{"a":1}'), null);
+  assert.equal(withSpaces("not json"), null);
 });

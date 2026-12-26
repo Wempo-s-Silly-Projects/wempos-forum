@@ -59,7 +59,7 @@ const STRING_ROUTE = /["'`](\/(?:api\/[A-Za-z0-9_./:-]*|mcp|a2a|feed\.xml|llms(?
 // Anchored regex literals that start with a slash: /^\/.../flags
 const REGEX_ROUTE = /\/\^\\\/((?:\\.|\[(?:\\.|[^\]\\])*\]|[^/\\\n[])*)\/([a-z]*)/g;
 
-const NOT_ROUTES = /^\/(?:js|css|img|fonts|emoji|locales|vendor|icons|anubis|assets|static)\b|\.(?:css|js|png|svg|webp|woff2?|json|mp3|ico|map|html)$/;
+const NOT_ROUTES = /(?:^\/(?:js|css|img|fonts|emoji|locales|vendor|icons|anubis|assets|static)\b)|(?:\.(?:css|js|png|svg|webp|woff2?|json|mp3|ico|map|html)$)/;
 
 export function scanRoutes(root) {
   const strings = new Map();

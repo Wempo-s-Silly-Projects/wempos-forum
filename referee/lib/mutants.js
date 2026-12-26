@@ -29,6 +29,7 @@ import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } f
 import { cpus } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { affectedChecks } from "./coverage.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -53,10 +54,15 @@ export async function hunt({ baseDir, templatesDir, casesFile, baselineRun, patc
     return { status: "patch did not apply", detail: String(error.stderr ?? error).slice(0, 300) };
   }
   const started = Date.now();
-  const touched = [...readFileSync(patchFile, "utf8").matchAll(/^\+\+\+ b\/(\S+)/gm)].map((match) => match[1]);
+  const patch = readFileSync(patchFile, "utf8");
+  const affected = affectedChecks(baseDir, join(baselineRun, "functions"), patch);
+  if (affected?.length === 0) return { status: "missed", played: 0, seconds: 0 };
+  const only = affected ? join(workDir, "only.json") : null;
+  if (only) writeFileSync(only, JSON.stringify(affected));
+  const touched = [...patch.matchAll(/^\+\+\+ b\/(\S+)/gm)].map((match) => match[1]);
   const children = [];
   for (let shard = 0; shard < shards; shard += 1) {
-    const job = { buildDir, templatesDir, casesFile, shard, shards, touched, inventory: join(dirname(casesFile), "inventory.json"), out: join(workDir, `shard-${shard}.jsonl`), baseline: join(baselineRun, "recordings.jsonl") };
+    const job = { buildDir, templatesDir, casesFile, shard, shards, touched, only, inventory: join(dirname(casesFile), "inventory.json"), out: join(workDir, `shard-${shard}.jsonl`), baseline: join(baselineRun, "recordings.jsonl") };
     const jobFile = join(workDir, `shard-${shard}.job.json`);
     writeFileSync(jobFile, JSON.stringify(job));
     children.push({ job, ...runChild(jobFile) });
@@ -80,7 +86,7 @@ export async function hunt({ baseDir, templatesDir, casesFile, baselineRun, patc
   rmSync(buildDir, { recursive: true, force: true });
   // Close to a gigabyte per missed change: nobody reads these again.
   for (const { job } of children) rmSync(job.out, { force: true });
-  return { ...result, seconds: (Date.now() - started) / 1000 };
+  return { ...result, played: affected?.length ?? "all", seconds: (Date.now() - started) / 1000 };
 }
 
 export function patchesIn(dir) {

@@ -241,6 +241,7 @@ export function seedBusy(sqlite, log, now) {
     add("dm_reports", { thread_id: 1, reporter_id: user(i), reason: `dm report ${i}`, status: "open", created_at: at });
     add("profile_reports", { profile_user_id: user(i), reporter_id: 3, reason: `profile report ${i}`, status: "open", created_at: at });
     add("bans", { user_id: 11, reason: `old ban ${i}`, created_at: at - 30 * DAY, created_by: 2, expires_at: at - 29 * DAY });
+    if (i >= BUSY - 30) add("bans", { user_id: user(i), reason: `long ban ${i}`, created_at: at, created_by: 2, expires_at: i % 2 ? now + i * DAY : null });
     add("mod_cases", { id: 100 + i, public_id: `FFFFFF${String(i).padStart(4, "0")}`, user_id: 4, created_by: 2, source: "staff", outcome: "warning", removed_content: 0, points: 1, status: "active", created_at: at });
     add("mod_case_events", { case_id: 2, actor_id: 2, actor_kind: "staff", action: "notes", created_at: at }, { case_id: 2, actor_id: 2, actor_kind: "staff", action: "amend", created_at: at + 1 });
     add("appeals", { user_id: user(i), kind: "auto_text", body: `appeal ${i}`, status: "pending", created_at: at });

@@ -32,6 +32,7 @@ import { EPOCH_MS, installDeterminism, outbound, resetDeterminism } from "./dete
 import { AGENT_TOKEN, PEPPER, RELAY_TOKEN, WORLDS, sha256, templateName } from "./world.js";
 import { buildRequest } from "./requests.js";
 import { diffRecordings } from "./compare.js";
+import { FunctionCoverage } from "./coverage.js";
 import { readJsonLines, readLines, recordingId, writeLines } from "./lines.js";
 
 const BODY_TEXT_CAP = 256 * 1024;
@@ -186,8 +187,9 @@ function makeSettler(worker) {
   };
 }
 
-export async function runShard({ buildDir, templatesDir, cases, out, baseline = null }) {
+export async function runShard({ buildDir, templatesDir, cases, out, baseline = null, coverage = null }) {
   installDeterminism();
+  const ran = coverage ? new FunctionCoverage(buildDir) : null;
   const entry = ["worker.js", "worker.ts"].find((name) => existsSync(join(buildDir, name)));
   const worker = (await import(pathToFileURL(join(buildDir, entry)).href)).default;
   const assets = makeAssets(join(buildDir, "public"));
@@ -231,6 +233,7 @@ export async function runShard({ buildDir, templatesDir, cases, out, baseline = 
       Object.assign(console, realConsole);
       settledWorld = testCase.world;
     }
+    ran?.take(); // whatever ran since the last check isn't this one's
     resetDeterminism(caseSeed(testCase.id));
     outbound.length = 0;
     const calls = { limits: [], ai: [] };
@@ -264,6 +267,7 @@ export async function runShard({ buildDir, templatesDir, cases, out, baseline = 
       record.waitUntil = settled === "timeout" ? "timeout" : settled.map((s) => s.status).join(",");
     }
     Object.assign(console, realConsole);
+    ran?.take(coverage.numbers.get(testCase.id));
     if (totalChanges(slot.sqlite) !== before) {
       record.db = diffTables(dumps.get(name), dumpTables(slot.sqlite));
       slot.dirty = true;
@@ -275,16 +279,18 @@ export async function runShard({ buildDir, templatesDir, cases, out, baseline = 
     if (calls.limits.length) record.rateLimits = calls.limits;
     if (calls.ai.length) record.ai = calls.ai;
     record.queries = d1.queries;
-    appendFileSync(out, JSON.stringify(record) + "\n");
+    const line = JSON.stringify(record);
     // Mutant hunting: stop at the first case that differs from the baseline.
-    if (baseline) {
-      const diffs = diffRecordings(JSON.parse(baseline.get(testCase.id)), JSON.parse(JSON.stringify(record)));
+    if (!baseline) appendFileSync(out, line + "\n");
+    else if (line !== baseline.get(testCase.id)) {
+      const diffs = diffRecordings(JSON.parse(baseline.get(testCase.id)), JSON.parse(line));
       if (diffs.length) {
         writeFileSync(out + ".first-diff.json", JSON.stringify({ case: testCase, diffs: diffs.slice(0, 8) }));
         break;
       }
     }
   }
+  ran?.write(coverage.out);
   for (const slot of open.values()) slot.sqlite.close();
   for (const sqlite of settleDbs.values()) sqlite.close();
   rmSync(scratch, { recursive: true, force: true });
@@ -317,7 +323,17 @@ export function mostLikelyFirst(cases, touched, inventoryFile) {
 // Child entry: node lib/runner.js <job.json>
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const job = JSON.parse(readFileSync(process.argv[2], "utf8"));
-  const cases = [...readJsonLines(job.casesFile)].filter((_, i) => i % job.shards === job.shard);
+  const only = job.only ? new Set(JSON.parse(readFileSync(job.only, "utf8"))) : null;
+  const numbers = new Map(); // check id -> its place in the whole list
+  const cases = [];
+  let number = -1;
+  let turn = 0;
+  for (const testCase of readJsonLines(job.casesFile)) {
+    number += 1;
+    if (only && !only.has(number)) continue;
+    if (turn % job.shards === job.shard) { cases.push(testCase); numbers.set(testCase.id, number); }
+    turn += 1;
+  }
   let baseline = null;
   if (job.baseline) {
     const wanted = new Set(cases.map((c) => c.id));
@@ -329,7 +345,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   if (job.reverse) cases.reverse();
   if (job.touched) cases.splice(0, cases.length, ...mostLikelyFirst(cases, job.touched, job.inventory));
-  await runShard({ buildDir: job.buildDir, templatesDir: job.templatesDir, cases, out: job.out, baseline });
+  await runShard({ buildDir: job.buildDir, templatesDir: job.templatesDir, cases, out: job.out, baseline, coverage: job.coverage ? { out: job.coverage, numbers } : null });
   if (job.reverse) writeLines(job.out, [...readLines(job.out)].reverse());
   process.exit(existsSync(job.out + ".first-diff.json") ? 3 : 0);
 }
