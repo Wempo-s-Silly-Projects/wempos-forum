@@ -48,7 +48,7 @@ const UPLOAD_RUN_URL = "../import-readers/upload-run.js";
  
                        
                                                                   
-                                                                           
+                                                                                                               
  
                                                                                                                                              
                                                      
@@ -98,6 +98,31 @@ function forumConsent(document          )                                       
   const box = el(document, "fieldset", undefined, "import-consents");
   box.append(el(document, "legend", t("import.upload.consent")), owner.label, told.label);
   return { box, consent: () => ({ ownerOfForum: owner.box.checked, membersTold: told.box.checked }) };
+}
+
+/** The add-ons the reader stopped at (api/import/forums/addons.ts), if it did. */
+function unknownAddons(error         )                                 {
+  const { code, addons } = (error ?? {})                                        ;
+  return code === "addons_unknown" && Array.isArray(addons) ? addons                                   : [];
+}
+
+/** One tick per add-on that may have hidden things. An unticked one stops the
+ *  import again, so what it hid never gets out by accident. */
+function addonQuestions(document          )                                                                                                                 {
+  const box = el(document, "fieldset", undefined, "import-consents");
+  box.hidden = true;
+  const ticks = new Map                          ();
+  const ask = (addons                                         )       => {
+    if (ticks.size === 0) box.append(el(document, "legend", t("import.addons.title")), el(document, "p", t("import.addons.help"), "muted"));
+    for (const { id, name } of addons) {
+      if (ticks.has(id)) continue;
+      const row = tick(document, "harmlessAddon", name ? t("import.addons.harmless", { name }) : t("import.addons.unlisted"));
+      ticks.set(id, row.box);
+      box.append(row.label);
+    }
+    box.hidden = false;
+  };
+  return { box, ask, harmless: () => [...ticks].filter(([, input]) => input.checked).map(([id]) => id) };
 }
 
                                      
@@ -202,6 +227,7 @@ export function createUploadSetup(document          , options                   
   oldSite.placeholder = "https://";
   oldSite.value = options.oldSiteUrl ?? "";
   const { box: consentBox, consent } = forumConsent(document);
+  const addons = addonQuestions(document);
   const start = button(document, t("import.upload.start"));
   const bar = el(document, "progress");
   bar.hidden = true;
@@ -230,7 +256,7 @@ export function createUploadSetup(document          , options                   
         },
       };
       await run(picked, {
-        source, communityName: name.value.trim(), oldSiteUrl: oldSite.value.trim(), consent: consent(), ...(jobId ? { jobId } : {}),
+        source, communityName: name.value.trim(), oldSiteUrl: oldSite.value.trim(), consent: consent(), harmlessAddons: addons.harmless(), ...(jobId ? { jobId } : {}),
       }, startOnce, (p) => {
         bar.max = Math.max(1, p.totalBytes * p.passes);
         bar.value = Math.min(bar.max, p.totalBytes * (p.pass - 1) + p.bytesRead);
@@ -238,13 +264,18 @@ export function createUploadSetup(document          , options                   
       });
       onStarted();
     } catch (error) {
-      status.textContent = failureText(error);
+      const asked = unknownAddons(error);
+      if (asked.length > 0) {
+        addons.ask(asked);
+        bar.hidden = true;
+      }
+      status.textContent = asked.length > 0 ? t("import.addons.stopped") : failureText(error);
       start.disabled = false;
     }
   });
   const fields = [labelled(document, t("import.upload.file"), file), labelled(document, t("import.upload.name"), name)];
   if (source !== "discourse") fields.push(labelled(document, t("import.upload.oldSite"), oldSite));
-  section.append(...fields, consentBox, start, bar, status);
+  section.append(...fields, consentBox, addons.box, start, bar, status);
   if (!options.jobId) {
     section.append(commandBox(document, request, () => ({
       source, communityName: name.value.trim(), oldSiteUrl: oldSite.value.trim(), consent: consent(),

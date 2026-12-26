@@ -99,7 +99,7 @@ const xenforo: Parser = (path, query) => {
 // word counts that isn't one of XenForo's other routes. Tried last: other
 // forums' addresses can look like this too.
 const xenforoRenamed: Parser = (path) => {
-  const thread = match(path, "/" + XF_ROUTES + "[^/]+/(?:[^/]*\\.|(?=\\d+/))" + ID + XF_TAIL);
+  const thread = match(path, "/" + XF_ROUTES + "[^/]+/(?:[^/]*\\.)?" + ID + XF_TAIL);
   if (!thread) return null;
   return thread[2] ? post(thread[2]) : topic(thread[1]);
 };
@@ -129,10 +129,12 @@ const flarum: Parser = (path) => topic(match(path, "/(?:d|blog)/" + ID + "(?:-[^
 // Discourse: /t/slug/12, /t/12, /t/slug/12/3 (post number 3: the topic; the
 // import keeps post ids, not numbers), /p/99 (a post; /p/99/7 = shared by
 // member 7). Discourse never makes a slug of digits alone, so /t/12/3 is
-// topic 12. /n/ is the nested view of the same topic. /last, /print, /summary, .rss and .json hang off any of them.
+// topic 12. /raw/12/3 is a post's plain text. /n/ is the nested view of the same topic. /last, /print, /summary, .rss and .json hang off any of them.
 const discourse: Parser = (path) => {
   // Named by another system's id: one of the topic's other names.
   if (path.startsWith("/t/external_id/")) return null;
+  const raw = match(path, "/raw/" + ID + "(?:/\\d+)?");
+  if (raw) return topic(raw[1]);
   const share = match(path, "/p/" + ID + "(?:/\\d+)?");
   if (share) return post(share[1]);
   return topic(match(path, "/[tn]/(?:[^/]*[^/\\d][^/]*/)?" + ID + "(?:/(?:\\d+|last|print|summary|unread))?(?:\\.(?:rss|json))?")?.[1]);
@@ -169,7 +171,7 @@ export function parseOldPath(pathname: string, search: string): OldPathHit[] {
   let query = new URLSearchParams(plain);
   // XenForo without friendly URLs carries the route as the first query key.
   // MyBB's text archive does the same with thread-12.html.
-  const route = /^\?((?:threads|posts|goto)\/[^&=]*|thread-[\d-]+\.html)/.exec(plain);
+  const route = /^\?([a-z][a-z0-9_-]*\/[^&=]*|thread-[\d-]+\.html)/i.exec(plain);
   if (route && /(^|\/)index\.php$/.test(pathname)) {
     path = pathname.replace(/index\.php$/, "") + route[1];
     query = new URLSearchParams(plain.slice(route[0].length));
@@ -220,16 +222,18 @@ interface Found {
 // One read: every candidate against finished jobs of its source, best
 // candidate first, newest job first. Primary-key lookups on the WITHOUT
 // ROWID maps; import_jobs is a handful of rows.
+// CROSS JOIN keeps that order: left alone, SQLite reads every post instead, on
+// every page that isn't found.
 const LOOKUP_SQL =
   "WITH c AS (SELECT CAST(key AS INTEGER) AS n, json_extract(value, '$.source') AS source, " +
   "json_extract(value, '$.kind') AS kind, json_extract(value, '$.id') AS sid FROM json_each(?)), " +
   "hit AS (" +
-  "SELECT c.n, j.id AS job, ip.post_id, ip.root_post_id FROM c JOIN import_jobs j ON j.source = c.source AND j.status = 'done' " +
-  "JOIN import_posts ip ON ip.job_id = j.id AND ip.source_id = c.sid WHERE c.kind = 'post' " +
+  "SELECT c.n, j.id AS job, ip.post_id, ip.root_post_id FROM c CROSS JOIN import_jobs j ON j.source = c.source AND j.status = 'done' " +
+  "CROSS JOIN import_posts ip ON ip.job_id = j.id AND ip.source_id = c.sid WHERE c.kind = 'post' " +
   "UNION ALL " +
-  "SELECT c.n, j.id AS job, it.root_post_id, it.root_post_id FROM c JOIN import_jobs j ON j.source = c.source AND j.status = 'done' " +
-  "JOIN import_topics it ON it.job_id = j.id AND it.source_topic_id = c.sid WHERE c.kind = 'topic') " +
-  "SELECT p.id, hit.root_post_id, p.author_id, p.parent_id, p.visibility FROM hit JOIN posts p ON p.id = hit.post_id " +
+  "SELECT c.n, j.id AS job, it.root_post_id, it.root_post_id FROM c CROSS JOIN import_jobs j ON j.source = c.source AND j.status = 'done' " +
+  "CROSS JOIN import_topics it ON it.job_id = j.id AND it.source_topic_id = c.sid WHERE c.kind = 'topic') " +
+  "SELECT p.id, hit.root_post_id, p.author_id, p.parent_id, p.visibility FROM hit CROSS JOIN posts p ON p.id = hit.post_id " +
   "ORDER BY hit.n, hit.job DESC LIMIT 1";
 
 /** importRedirectLocation(request, env, url) -> "/posts/<topic>" or

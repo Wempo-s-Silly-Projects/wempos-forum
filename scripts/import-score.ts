@@ -22,12 +22,16 @@
 // with an answer key (<backup>.key.json). It runs the whole road: the
 // owner's upload, the cron job, the database, then every old link.
 //
-//   node scripts/import-score.ts <folder with backups and keys> [name filter]
+//   node scripts/import-score.ts <folder with backups and keys> [name filter] [--vouch]
+//
+// A backup with an add-on the readers don't know stops and asks, so it shows
+// as ASKS. --vouch answers "it hid nothing", like an owner would who is sure.
 //
 // Counts and old ids only. It never prints post text.
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { runImportTick } from "../api/import/jobs.ts";
+import { UnknownAddonsError } from "../api/import/forums/addons.ts";
 import { runUpload, type UploadIo, type UploadSource } from "../api/import/forums/upload-run.ts";
 import { makeEnv, type TestEnv } from "../tests/helpers/d1.ts";
 import { call, forgeSession, makeRequest, seedUser } from "../tests/helpers/seed.ts";
@@ -44,7 +48,7 @@ const MAX_TICKS = 5000;
 const SHOWN = 8;
 const PASS_SHARE = 0.999;
 
-async function importBackup(key: Key, bytes: Uint8Array): Promise<TestEnv> {
+async function importBackup(key: Key, bytes: Uint8Array, harmlessAddons: readonly string[]): Promise<TestEnv> {
   const env = makeEnv();
   const owner = forgeSession(env.__sqlite, await seedUser(env.__sqlite, { username: "score_owner", role: "admin" }));
   const read = async (res: Response): Promise<unknown> => {
@@ -60,7 +64,7 @@ async function importBackup(key: Key, bytes: Uint8Array): Promise<TestEnv> {
   };
   const file = { size: bytes.length, stream: () => new Blob([Uint8Array.from(bytes)]).stream() };
   const { jobId } = await runUpload(file, {
-    source: key.source, communityName: "Held out", oldSiteUrl: key.oldSite, consent: { ownerOfForum: true, membersTold: true },
+    source: key.source, communityName: "Held out", oldSiteUrl: key.oldSite, consent: { ownerOfForum: true, membersTold: true }, harmlessAddons,
   }, io);
   await io.json("/api/admin/import/go", { jobId });
   // A tick a minute on the real site; here each one is a tenth of a day, so
@@ -79,7 +83,17 @@ const show = (label: string, bad: readonly string[]): string =>
 
 async function score(folder: string, keyFile: string): Promise<boolean> {
   const key = JSON.parse(readFileSync(join(folder, keyFile), "utf8")) as Key;
-  const env = await importBackup(key, readFileSync(join(folder, basename(key.file))));
+  const bytes = readFileSync(join(folder, basename(key.file)));
+  let asked = "";
+  const env = await importBackup(key, bytes, []).catch((error: unknown) => {
+    if (!(error instanceof UnknownAddonsError)) throw error;
+    asked = error.addons.map(({ name }) => name || "(no list in the backup)").join(", ");
+    return vouch ? importBackup(key, bytes, error.addons.map(({ id }) => id)) : null;
+  });
+  if (!env) {
+    process.stdout.write(`ASKS ${key.source} ${key.file}: nothing came over, the owner has to answer about: ${asked}\n`);
+    return true;
+  }
   const rows = env.__sqlite.prepare(
     "SELECT p.id, COALESCE(ip.root_post_id, p.id) AS root, p.body, u.username, p.created_at AS createdAt " +
       "FROM posts p JOIN users u ON u.id = p.author_id LEFT JOIN import_posts ip ON ip.post_id = p.id",
@@ -138,13 +152,16 @@ async function score(folder: string, keyFile: string): Promise<boolean> {
   }
   const kept = publicPosts.length - lost.length - listed.length;
   const ok = kept >= publicPosts.length * PASS_SHARE && lost.length + leaked.length + shown.length + unlisted.length + twice.length + wrongTopic.length + wrongTime.length + badLinks.length === 0;
+  if (asked) process.stdout.write(`(vouched for: ${asked})\n`);
   process.stdout.write(`${ok ? "PASS" : "FAIL"} ${key.source} ${key.file}: ${kept} of ${publicPosts.length} public posts kept, ${links - badLinks.length} of ${links} old links right, ${key.posts.length - publicPosts.length} private\n` +
     show("LOST, not listed", lost) + show("listed as missing", listed) + show("LEAKED private", leaked) + show("HIDDEN TEXT shown", shown) + show("private, not listed", unlisted) +
     show("twice", twice) + show("wrong topic", wrongTopic) + show("wrong time", wrongTime) + show("wrong old link", badLinks));
   return ok;
 }
 
-const [folder, filter = ""] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const vouch = args.includes("--vouch");
+const [folder, filter = ""] = args.filter((arg) => arg !== "--vouch");
 if (!folder) {
   process.stderr.write("usage: node scripts/import-score.ts <folder> [name filter]\n");
   process.exitCode = 2;

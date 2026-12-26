@@ -46,6 +46,7 @@ import {
 } from './common.js';
 import { CustomCodes, withoutHidden } from './hidden-text.js';
 import { decodeEntities, renderTree,                   } from './markup.js';
+                                         
 import {
   ClosedBoards, closedBoardItem, closedPostItem, listPrivateMessages, needPermissionTables, PHPBB_PERMISSION_TABLES, PhpbbGuest,
 } from './privacy.js';
@@ -73,6 +74,8 @@ const NEWS_NAME = /announce|news|updates/i;
                                          
                      
                     
+                                                                 
+                  
                           
                                                            
                                    
@@ -93,7 +96,7 @@ function hidden(row     , kind                  )          {
 }
 
 function emptyCollected()            {
-  return { users: new Map(), forums: new Map(), topics: new Map(), attachments: new Map(), codes: new CustomCodes(), guest: new PhpbbGuest(), privateMessages: 0, markedPosts: new Set() };
+  return { users: new Map(), forums: new Map(), topics: new Map(), attachments: new Map(), codes: new CustomCodes(), guest: new PhpbbGuest(), addons: [], privateMessages: 0, markedPosts: new Set() };
 }
 
 function collect(c           , suffix        , row     , base                    )       {
@@ -125,6 +128,7 @@ function collect(c           , suffix        , row     , base                   
   } else if (suffix === 'privmsgs') {
     c.privateMessages += 1;
   } else {
+    if (suffix === 'ext' && num(row.ext_active) === 1) c.addons.push({ id: str(row.ext_name), name: str(row.ext_name) });
     c.guest.add(suffix, row);
   }
 }
@@ -154,6 +158,7 @@ async function firstPass(reopen                             , options           
   const prefix = pickPrefix(tables, CORE, PHPBB_DEFAULT_PREFIX, 'phpBB', options.prefix);
   needPermissionTables(tables, prefix, PHPBB_PERMISSION_TABLES, 'phpBB');
   const data = buckets.get(prefix) ?? emptyCollected();
+  options.onAddons?.(tables.has(`${prefix}ext`) ? data.addons : null);
   hideMarked(data.topics, marks.marked('topic', prefix));
   data.markedPosts = marks.marked('post', prefix);
   return { prefix, data };

@@ -38,6 +38,7 @@
 //   password + salt -> passwordHash 'mybb-md5' (md5(md5(salt) . md5(pw)));
 //   a "$2y$" hash (newer installs / password_algorithm) -> 'bcrypt'.
                                                                                               
+import { mybbPlugins } from './addons.js';
 import { AddonMarks, hideMarked, saysHidden } from './addon-marks.js';
 import { parseBbcode } from './bbcode.js';
 import {
@@ -54,7 +55,7 @@ import {
 import { rows } from './sql-dump.js';
 
 export const MYBB_DEFAULT_PREFIX = 'mybb_';
-const PASS1 = [...MYBB_PERMISSION_TABLES, 'privatemessages', 'attachments', 'mycode', 'forums', 'threads', 'polls', 'users', 'google_seo', 'mgw_hide_tags', 'settings']         ;
+const PASS1 = [...MYBB_PERMISSION_TABLES, 'privatemessages', 'attachments', 'mycode', 'forums', 'threads', 'polls', 'users', 'google_seo', 'mgw_hide_tags', 'settings', 'datacache']         ;
 const CORE = ['posts', 'threads', 'users']         ;
 const ADDONS = { topic: ['tid', 'thread_id'], post: ['pid', 'post_id'], known: new Set        ([...PASS1, ...CORE]) };
 /** Columns of the forum's own that the reader judges itself. */
@@ -87,6 +88,8 @@ const VIDEO = /\[video=([a-z0-9_]+)\]((?:(?!\[video=)[\s\S])*?)\[\/video\]/gi;
                                                                           
                         
                    
+                                                           
+                              
                           
                                                            
                                    
@@ -186,7 +189,7 @@ function emptyCollected()            {
   const forums = new Map               ();
   return {
     users: new Map(), forums, threads: new Map(), attachments: new Map(), hiddenAttachments: new Map(), polls: [], seoNames: new Map(), codes: new CustomCodes(),
-    guest: new MybbGuest((id) => forums.get(id)?.parentId), privateMessages: 0, markedPosts: new Set(), mgwHideOff: false, seoScheme: SEO_SCHEME, seoLowercase: false,
+    guest: new MybbGuest((id) => forums.get(id)?.parentId), plugins: undefined, privateMessages: 0, markedPosts: new Set(), mgwHideOff: false, seoScheme: SEO_SCHEME, seoLowercase: false,
   };
 }
 
@@ -243,6 +246,8 @@ function collect(c           , suffix        , row     , base                   
     if (num(row.idtype) === SEO_THREAD && str(row.url) !== '') c.seoNames.set(id, [...(c.seoNames.get(id) ?? []), str(row.url)]);
   } else if (suffix === 'mycode') {
     c.codes.addMybb(row);
+  } else if (suffix === 'datacache') {
+    if (str(row.title) === 'plugins') c.plugins = str(row.cache);
   } else if (suffix === 'mgw_hide_tags') {
     c.codes.addMgwHide(row);
   } else if (suffix === 'settings') {
@@ -281,6 +286,7 @@ async function firstPass(reopen                             , options           
   const prefix = pickPrefix(tables, CORE, MYBB_DEFAULT_PREFIX, 'MyBB', options.prefix);
   needPermissionTables(tables, prefix, [...MYBB_PERMISSION_TABLES, 'forums'], 'MyBB');
   const data = buckets.get(prefix) ?? emptyCollected();
+  options.onAddons?.(mybbPlugins(data.plugins));
   hideMarked(data.threads, marks.marked('topic', prefix));
   data.markedPosts = marks.marked('post', prefix);
   if (data.mgwHideOff) data.codes.mgwHideOff();

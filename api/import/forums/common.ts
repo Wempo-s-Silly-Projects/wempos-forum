@@ -23,6 +23,7 @@
 // that makes every topic's first post come out before its replies even
 // though a dump lists posts in whatever order the table had.
 import type { ImportImage, ImportMember, ImportPlace, ImportPost, MissingItem } from '../bundle.ts';
+import type { Addon } from './addons.ts';
 import type { RenderResult } from './markup.ts';
 import type { SqlRow, SqlValue } from './sql-dump.ts';
 
@@ -41,6 +42,9 @@ export interface ForumReaderOptions {
   /** The old forum's address (https://example.com/forum), used to fetch
    *  attachments. Without it attachments are listed as missing. */
   oldSiteUrl?: string;
+  /** Hears which add-ons were switched on (null: the backup has no list)
+   *  before the first batch comes out. It can throw to stop there. */
+  onAddons?: (on: readonly Addon[] | null) => void;
   /** Posts per batch. Default 500. */
   batchSize?: number;
 }

@@ -46,6 +46,7 @@ import {
 } from './common.ts';
 import { CustomCodes, withoutHidden } from './hidden-text.ts';
 import { decodeEntities, renderTree, type RenderResult } from './markup.ts';
+import type { Addon } from './addons.ts';
 import {
   ClosedBoards, closedBoardItem, closedPostItem, listPrivateMessages, needPermissionTables, PHPBB_PERMISSION_TABLES, PhpbbGuest,
 } from './privacy.ts';
@@ -73,6 +74,8 @@ interface Collected {
   attachments: Map<string, Attachment[]>;
   codes: CustomCodes;
   guest: PhpbbGuest;
+  /** Switched-on extensions. 3.0 had none, only edited files. */
+  addons: Addon[];
   privateMessages: number;
   /** Posts an add-on we don't know keeps from visitors. */
   markedPosts: ReadonlySet<string>;
@@ -93,7 +96,7 @@ function hidden(row: Row, kind: 'post' | 'topic'): boolean {
 }
 
 function emptyCollected(): Collected {
-  return { users: new Map(), forums: new Map(), topics: new Map(), attachments: new Map(), codes: new CustomCodes(), guest: new PhpbbGuest(), privateMessages: 0, markedPosts: new Set() };
+  return { users: new Map(), forums: new Map(), topics: new Map(), attachments: new Map(), codes: new CustomCodes(), guest: new PhpbbGuest(), addons: [], privateMessages: 0, markedPosts: new Set() };
 }
 
 function collect(c: Collected, suffix: string, row: Row, base: string | undefined): void {
@@ -125,6 +128,7 @@ function collect(c: Collected, suffix: string, row: Row, base: string | undefine
   } else if (suffix === 'privmsgs') {
     c.privateMessages += 1;
   } else {
+    if (suffix === 'ext' && num(row.ext_active) === 1) c.addons.push({ id: str(row.ext_name), name: str(row.ext_name) });
     c.guest.add(suffix, row);
   }
 }
@@ -154,6 +158,7 @@ async function firstPass(reopen: () => AsyncIterable<string>, options: ForumRead
   const prefix = pickPrefix(tables, CORE, PHPBB_DEFAULT_PREFIX, 'phpBB', options.prefix);
   needPermissionTables(tables, prefix, PHPBB_PERMISSION_TABLES, 'phpBB');
   const data = buckets.get(prefix) ?? emptyCollected();
+  options.onAddons?.(tables.has(`${prefix}ext`) ? data.addons : null);
   hideMarked(data.topics, marks.marked('topic', prefix));
   data.markedPosts = marks.marked('post', prefix);
   return { prefix, data };

@@ -34,6 +34,7 @@ import { parseArgs } from "node:util";
 import { gunzipSync } from "node:zlib";
 import type { MissingItem } from "../api/import/bundle.ts";
 import { estimateImport, type ImportEstimate } from "../api/import/jobs-estimate.ts";
+import { type Addon, UnknownAddonsError } from "../api/import/forums/addons.ts";
 import { BackupUnreadableError, runUpload, type UploadFile, type UploadIo, type UploadSource } from "../api/import/forums/upload-run.ts";
 
 const SOURCES: readonly UploadSource[] = ["phpbb", "xenforo", "discourse", "mybb", "flarum"];
@@ -44,6 +45,8 @@ export interface DryRun {
   readonly summary: Summary;
   readonly estimate: ImportEstimate;
   readonly missing: readonly MissingItem[];
+  /** What the real import asks the owner about first. */
+  readonly addons: readonly Addon[];
 }
 
 function missingIn(piece: Uint8Array): MissingItem[] {
@@ -53,6 +56,15 @@ function missingIn(piece: Uint8Array): MissingItem[] {
 
 /** Reads the whole backup the way the import would, sending it nowhere. */
 export async function dryRun(source: UploadSource, file: UploadFile, oldSiteUrl = ""): Promise<DryRun> {
+  try {
+    return await readAll(source, file, oldSiteUrl, []);
+  } catch (error) {
+    if (!(error instanceof UnknownAddonsError)) throw error;
+    return readAll(source, file, oldSiteUrl, error.addons);
+  }
+}
+
+async function readAll(source: UploadSource, file: UploadFile, oldSiteUrl: string, addons: readonly Addon[]): Promise<DryRun> {
   const missing: MissingItem[] = [];
   let summary: Summary | null = null;
   const io: UploadIo = {
@@ -65,9 +77,9 @@ export async function dryRun(source: UploadSource, file: UploadFile, oldSiteUrl 
       return Promise.resolve({});
     },
   };
-  await runUpload(file, { source, communityName: "dry run", oldSiteUrl, consent: { ownerOfForum: true, membersTold: true } }, io);
+  await runUpload(file, { source, communityName: "dry run", oldSiteUrl, consent: { ownerOfForum: true, membersTold: true }, harmlessAddons: addons.map(({ id }) => id) }, io);
   if (!summary) throw new Error("the reader stopped before the end");
-  return { summary, missing, estimate: estimateImport(summary, { searchOn: false, dbBytes: null }) };
+  return { summary, missing, addons, estimate: estimateImport(summary, { searchOn: false, dbBytes: null }) };
 }
 
 const cell = (value: string | undefined): string => (value ?? "").replace(/[\t\r\n]+/g, " ");
@@ -77,7 +89,15 @@ export function missingTsv(items: readonly MissingItem[]): string {
   return ["kind\treason\told id\twhere\tdetail", ...rows].join("\n") + "\n";
 }
 
-export function reportText({ summary, estimate, missing }: DryRun): string {
+/** The add-ons nobody here has read, and why that matters. */
+export function addonLines(addons: readonly Addon[]): string[] {
+  if (addons.length === 0) return [];
+  return ["", "check this first. a backup doesn't say what an add-on kept from visitors, and these could have hidden posts, links or pictures:",
+    ...addons.map(({ name }) => `  ${name || "the backup has no list of its add-ons, so think back: did any of them hide things?"}`),
+    "if one of them did, don't bring this backup in: what it hid would show. the import asks you about them before it sends anything."];
+}
+
+export function reportText({ summary, estimate, missing, addons }: DryRun): string {
   const reasons = new Map<string, number>();
   for (const item of missing) reasons.set(item.reason, (reasons.get(item.reason) ?? 0) + 1);
   const lines = [
@@ -87,6 +107,7 @@ export function reportText({ summary, estimate, missing }: DryRun): string {
     estimate.fits ? "size: fits in a new, empty forum" : `size: too big for the free database. about ${estimate.leftOutMb} MB of pictures would stay out, and they'd be listed`,
     `can't come over: ${missing.length} thing${missing.length === 1 ? "" : "s"}`,
     ...[...reasons].sort((a, b) => b[1] - a[1]).map(([reason, count]) => `  ${count} x ${reason.replaceAll("_", " ")}`),
+    ...addonLines(addons),
   ];
   return lines.join("\n") + "\n";
 }

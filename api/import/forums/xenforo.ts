@@ -32,6 +32,7 @@
 //   user_id 0 (guest or deleted member) -> a guest member by post username.
 //   Attachments -> images from <oldSiteUrl>/attachments/<attachment_id>/.
 import type { ImportPlace, ImportPost } from '../bundle.ts';
+import type { Addon } from './addons.ts';
 import { AddonMarks, hideMarked, saysHidden } from './addon-marks.ts';
 import { parseBbcode } from './bbcode.ts';
 import {
@@ -47,7 +48,7 @@ import {
 import { rows } from './sql-dump.ts';
 
 export const XENFORO_DEFAULT_PREFIX = 'xf_';
-const PASS1 = [...XENFORO_PERMISSION_TABLES, 'conversation_message', 'bb_code', 'thread_redirect', 'attachment_data', 'attachment', 'thread', 'node', 'user'] as const;
+const PASS1 = [...XENFORO_PERMISSION_TABLES, 'conversation_message', 'bb_code', 'thread_redirect', 'attachment_data', 'attachment', 'addon', 'thread', 'node', 'user'] as const;
 const CORE = ['post', 'thread', 'user'] as const;
 const ADDONS = { topic: ['thread_id'], post: ['post_id'], known: new Set<string>([...PASS1, ...CORE]), types: { topic: 'thread', post: 'post' } };
 /** Columns of the forum's own that the reader judges itself. */
@@ -69,6 +70,7 @@ interface Collected {
   stubs: Map<string, string[]>;
   codes: CustomCodes;
   guest: XenforoGuest;
+  addons: Addon[];
   privateMessages: number;
   /** Posts an add-on we don't know keeps from visitors. */
   markedPosts: ReadonlySet<string>;
@@ -95,7 +97,7 @@ function emptyCollected(): Collected {
   const nodes = new Map<string, Node>();
   return {
     users: new Map(), nodes, threads: new Map(), attachments: [], data: new Map(), stubs: new Map(), codes: new CustomCodes(),
-    guest: new XenforoGuest((id) => nodes.get(id)?.parentId), privateMessages: 0, markedPosts: new Set(),
+    guest: new XenforoGuest((id) => nodes.get(id)?.parentId), addons: [], privateMessages: 0, markedPosts: new Set(),
   };
 }
 
@@ -122,6 +124,8 @@ function collect(c: Collected, suffix: string, row: Row): void {
     if (to) c.stubs.set(to, [...(c.stubs.get(to) ?? []), str(row.thread_id)]);
   } else if (suffix === 'bb_code') {
     c.codes.addXenforo(row);
+  } else if (suffix === 'addon') {
+    if (num(row.active) === 1) c.addons.push({ id: str(row.addon_id), name: str(row.title) || str(row.addon_id) });
   } else if (suffix === 'conversation_message') {
     c.privateMessages += 1;
   } else {
@@ -159,6 +163,7 @@ async function firstPass(reopen: () => AsyncIterable<string>, options: ForumRead
   const prefix = pickPrefix(tables, CORE, XENFORO_DEFAULT_PREFIX, 'XenForo', options.prefix);
   needPermissionTables(tables, prefix, [...XENFORO_PERMISSION_TABLES, 'node'], 'XenForo');
   const data = buckets.get(prefix) ?? emptyCollected();
+  options.onAddons?.(tables.has(`${prefix}addon`) ? data.addons : null);
   hideMarked(data.threads, marks.marked('topic', prefix));
   data.markedPosts = marks.marked('post', prefix);
   const base = siteBase(options.oldSiteUrl);

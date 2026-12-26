@@ -182,6 +182,7 @@ async function firstPass(reopen: () => AsyncIterable<string>, options: ForumRead
   const prefix = pickPrefix(tables, CORE, FLARUM_DEFAULT_PREFIX, 'Flarum', options.prefix);
   needPermissionTables(tables, prefix, FLARUM_PERMISSION_TABLES, 'Flarum');
   const data = buckets.get(prefix) ?? emptyCollected();
+  options.onAddons?.(enabledExtensions(data.settings)?.map((id) => ({ id, name: id })) ?? null);
   hideMarked(data.discussions, marks.marked('topic', prefix));
   data.markedPosts = marks.marked('post', prefix);
   hideUnapproved(data);

@@ -46,7 +46,7 @@
 //     on a later pass. Images that aren't in the tar -> image_fetch_failed.
 import type { ImportImage, ImportMember, ImportPlace, ImportPost, MissingItem } from '../bundle.ts';
 import {
-  Batcher, DEFAULT_BATCH_SIZE, type ForumBatch, HIDDEN_DETAIL, hiddenPartItems, imageType, MemberBook, TOPIC_GONE_DETAIL,
+  Batcher, DEFAULT_BATCH_SIZE, type ForumBatch, type ForumReaderOptions, HIDDEN_DETAIL, hiddenPartItems, imageType, MemberBook, TOPIC_GONE_DETAIL,
   TOPIC_HIDDEN_DETAIL, TopicOrderer,
 } from './common.ts';
 import { AddonMarks, hideMarked } from './addon-marks.ts';
@@ -57,6 +57,9 @@ import { bytesToText } from './sql-dump.ts';
 import { gunzipIfNeeded, looksLikeTar, peek, prepend, readTar } from './tar.ts';
 
 export interface DiscourseReaderOptions {
+  /** Always hears null: a Discourse backup has no list of its plugins and
+   *  theme components. It can throw to stop before the first batch. */
+  onAddons?: ForumReaderOptions['onAddons'];
   /** Posts per batch. Default 500. */
   batchSize?: number;
 }
@@ -526,6 +529,7 @@ function convertPost(row: CopyRow, topic: Topic, ctx: PostCtx): ImportPost[] {
 /** Stream a Discourse backup as bundle batches. */
 export async function* readDiscourse(reopen: () => AsyncIterable<Uint8Array>, options: DiscourseReaderOptions = {}): AsyncGenerator<ForumBatch> {
   const data = await firstPass(reopen);
+  options.onAddons?.(null);
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
   const members = new MemberBook();
   for (const m of data.users.values()) members.add(m);

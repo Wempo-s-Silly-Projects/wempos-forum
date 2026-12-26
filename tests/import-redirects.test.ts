@@ -241,3 +241,12 @@ test("MyBB Google SEO links open the topic, or the post they name", async () => 
   assert.equal(await locationOf(env, "/Thread-Caf%C3%A9-times?pid=99"), "/posts/" + topic + "#reply-" + reply);
   assert.equal(await locationOf(env, "/Thread-Someone-else"), 404);
 });
+
+test("a renamed XenForo route without a slash or in the query, and Discourse's plain text", () => {
+  const ids = (path: string, search = "") => parseOldPath(path, search).map((hit) => `${hit.source}:${hit.kind}:${hit.id}`);
+  assert.ok(ids("/community/topics/36").includes("xenforo:topic:36"));
+  assert.ok(ids("/community/index.php", "?topics/108/").includes("xenforo:topic:108"));
+  assert.deepEqual(ids("/index.php", "?members/someone.12/"), [], "a profile is no topic");
+  assert.equal(ids("/raw/104/5")[0], "discourse:topic:104");
+  assert.equal(ids("/raw/31378")[0], "discourse:topic:31378");
+});

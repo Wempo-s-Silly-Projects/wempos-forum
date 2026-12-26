@@ -30,6 +30,7 @@ import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
 import { pathToFileURL } from "node:url";
 import type { ImportEstimate } from "../api/import/jobs-estimate.ts";
+import { type Addon, UnknownAddonsError } from "../api/import/forums/addons.ts";
 import { BackupUnreadableError, runUpload, type UploadFile, type UploadIo, type UploadProgress, type UploadSource } from "../api/import/forums/upload-run.ts";
 import { IMPORT_KEY_HEADER } from "../api/import/upload-key.ts";
 
@@ -44,6 +45,8 @@ export interface RunOptions {
   readonly fetchImpl?: Fetch;
   readonly say: (line: string) => void;
   readonly confirm: () => Promise<boolean>;
+  /** Is the owner sure this add-on hid nothing from visitors? */
+  readonly hidNothing: (addon: Addon) => Promise<boolean>;
   readonly onProgress?: (progress: UploadProgress) => void;
 }
 
@@ -83,13 +86,24 @@ export async function runImport(options: RunOptions): Promise<boolean> {
   let counted: UploadProgress | null = null as UploadProgress | null;
   if (job.status === "scanning") {
     say(`reading ${job.communityName} (${job.source})...`);
-    const { estimate } = await runUpload(file, {
+    const upload = (harmlessAddons: readonly string[]): ReturnType<typeof runUpload> => runUpload(file, {
       source: job.source, communityName: job.communityName, oldSiteUrl: job.oldSiteUrl, jobId: job.jobId,
-      consent: { ownerOfForum: true, membersTold: true },
+      consent: { ownerOfForum: true, membersTold: true }, harmlessAddons,
     }, io, (progress) => {
       options.onProgress?.(progress);
       if (progress.pass === progress.passes) counted = progress;
     });
+    const sent = await upload([]).catch(async (error: unknown) => {
+      if (!(error instanceof UnknownAddonsError)) throw error;
+      say("one check first. a backup doesn't say what an add-on kept from visitors, and anything it hid would show on your new forum.");
+      for (const addon of error.addons) if (!(await options.hidNothing(addon))) return null;
+      return upload(error.addons.map(({ id }) => id));
+    });
+    if (!sent) {
+      say("ok, then this backup can't come over: the hidden things would be public. nothing was sent. you can cancel it on the import page.");
+      return false;
+    }
+    const { estimate } = sent;
     const plan = estimate as ImportEstimate | null;
     if (counted) say(`${counted.posts} posts and ${counted.members} members can come over. ${counted.missing} things can't, they'll be listed.`);
     if (plan) say(`on the free plan that takes about ${plan.days} day${plan.days === 1 ? "" : "s"}.${plan.fits ? "" : ` about ${plan.leftOutMb} MB of pictures won't fit.`}`);
@@ -141,6 +155,9 @@ async function main(): Promise<number> {
     await runImport({
       file, forum, key,
       say: (line) => { process.stdout.write(line + "\n"); },
+      hidNothing: async ({ name }) => /^y(es)?$/i.test((await prompt.ask(name
+        ? `are you sure "${name}" never hid posts, links or pictures from visitors? (y/n) `
+        : "this backup has no list of its add-ons. are you sure none of them hid posts, links or pictures from visitors? (y/n) ")).trim()),
       confirm: async () => /^y(es)?$/i.test((await prompt.ask("bring it in? (y/n) ")).trim()),
     });
     return 0;

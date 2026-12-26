@@ -617,6 +617,18 @@
         }
       }
     },
+    "/api/admin/import/members": {
+      "path": "/api/admin/import/members?q=a",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":25}
+        }
+      }
+    },
     "/api/admin/import/missing.csv": {
       "path": "/api/admin/import/missing.csv",
       "budget": {
@@ -3742,11 +3754,11 @@
       "bootRequests": 4,
       "budget": {
         "ci": {
-          "guest": {"statements":3,"rowsRead":24},
-          "member": {"statements":3,"rowsRead":24},
-          "blocker": {"statements":3,"rowsRead":24},
-          "admin": {"statements":3,"rowsRead":24},
-          "owner": {"statements":3,"rowsRead":24}
+          "guest": {"statements":4,"rowsRead":28},
+          "member": {"statements":4,"rowsRead":28},
+          "blocker": {"statements":4,"rowsRead":28},
+          "admin": {"statements":4,"rowsRead":28},
+          "owner": {"statements":4,"rowsRead":28}
         },
         "prod": {
           "guest": {"statements":3,"rowsRead":24},

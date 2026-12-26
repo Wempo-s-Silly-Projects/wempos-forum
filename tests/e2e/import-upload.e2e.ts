@@ -52,10 +52,11 @@ async function openImportPage(me: Person): Promise<void> {
   await me.settle();
 }
 
-/** Runs `pnpm import:run` for real, typing the key and a yes. */
+/** Runs `pnpm import:run` for real, typing the key, a yes to "no add-on hid
+ *  things", and a yes to start. */
 async function importRun(file: string, forum: string, key: string): Promise<{ code: number; said: string }> {
   const child = spawn(process.execPath, [join(ROOT, "scripts", "import-run.ts"), file, forum], { stdio: ["pipe", "pipe", "pipe"] });
-  child.stdin.end(`${key}\ny\n`);
+  child.stdin.end(`${key}\ny\ny\n`);
   const [out, err, code] = await Promise.all([
     text(child.stdout), text(child.stderr), new Promise<number>((resolve) => { child.on("close", (n) => { resolve(n ?? 1); }); }),
   ]);
@@ -82,6 +83,11 @@ test("the owner uploads an old MyBB backup and its topics come in", async () => 
     await form.locator("input[type=file]").setInputFiles(BACKUP);
     await form.locator("input[type=text], input:not([type])").first().fill("Old Place");
     for (const box of await form.locator("input[type=checkbox]").all()) await box.check();
+    await form.getByRole("button", { name: "start reading the backup" }).click();
+    // This backup has no list of its add-ons, so the owner is asked first.
+    await form.getByText("one check first").waitFor();
+    if (process.env.IMPORT_SHOT) await page.screenshot({ path: process.env.IMPORT_SHOT.replace(/\.png$/, "-addons.png"), fullPage: true });
+    await form.getByLabel("this backup has no list of its add-ons").check();
     await form.getByRole("button", { name: "start reading the backup" }).click();
     await panel.locator("h3", { hasText: "Old Place" }).waitFor();
     await me.expectClean("uploading the backup");

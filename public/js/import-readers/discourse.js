@@ -46,7 +46,7 @@
 //     on a later pass. Images that aren't in the tar -> image_fetch_failed.
                                                                                                     
 import {
-  Batcher, DEFAULT_BATCH_SIZE,                  HIDDEN_DETAIL, hiddenPartItems, imageType, MemberBook, TOPIC_GONE_DETAIL,
+  Batcher, DEFAULT_BATCH_SIZE,                                           HIDDEN_DETAIL, hiddenPartItems, imageType, MemberBook, TOPIC_GONE_DETAIL,
   TOPIC_HIDDEN_DETAIL, TopicOrderer,
 } from './common.js';
 import { AddonMarks, hideMarked } from './addon-marks.js';
@@ -57,6 +57,9 @@ import { bytesToText } from './sql-dump.js';
 import { gunzipIfNeeded, looksLikeTar, peek, prepend, readTar } from './tar.js';
 
                                          
+                                                                          
+                                                                       
+                                            
                                       
                      
  
@@ -526,6 +529,7 @@ function convertPost(row         , topic       , ctx         )               {
 /** Stream a Discourse backup as bundle batches. */
 export async function* readDiscourse(reopen                                 , options                         = {})                             {
   const data = await firstPass(reopen);
+  options.onAddons?.(null);
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
   const members = new MemberBook();
   for (const m of data.users.values()) members.add(m);

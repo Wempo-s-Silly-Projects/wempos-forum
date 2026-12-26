@@ -41,6 +41,8 @@ import { forumDb } from "../api/core/forum-db.ts";
 const TEST_CONTEXT = { waitUntil() {} } as unknown as ExecutionContext;
 const NOW = Date.UTC(2026, 11, 26, 12, 0, 0);
 const CONSENT = { ownerOfForum: true, membersTold: true };
+/** The small test backups have no list of add-ons, and nothing hidden by one. */
+const VOUCHED = ["*"];
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 const SHA = "a".repeat(40);
 const PICTURE = "uploads/default/original/1X/" + SHA + ".png";
@@ -115,7 +117,7 @@ for (const [source, label, bytes] of BACKUPS) {
   test(label + " backup: uploaded, imported, nothing lost, staging emptied", async () => {
     const { env, io } = await world();
     let last = { posts: 0, missing: 0 };
-    const out = await runUpload(fileOf(bytes()), { source, communityName: "Old Place", oldSiteUrl: "https://old.example.com/", consent: CONSENT }, io, (p) => { last = p; });
+    const out = await runUpload(fileOf(bytes()), { source, communityName: "Old Place", oldSiteUrl: "https://old.example.com/", consent: CONSENT, harmlessAddons: VOUCHED }, io, (p) => { last = p; });
     assert.equal(jobStatus(env), "scanned", "waits for the owner's go");
     assert.equal(count(env, "SELECT COUNT(*) AS n FROM import_posts"), 0, "nothing written before go");
     await io.json("/api/admin/import/go", {});
@@ -131,7 +133,7 @@ for (const [source, label, bytes] of BACKUPS) {
 
 test("Discourse pictures travel with the backup; one used twice goes up once", async () => {
   const { env, io, puts } = await world();
-  await runUpload(fileOf(discourseBackup()), { source: "discourse", communityName: "Old Place", consent: CONSENT }, io);
+  await runUpload(fileOf(discourseBackup()), { source: "discourse", communityName: "Old Place", consent: CONSENT, harmlessAddons: VOUCHED }, io);
   assert.equal(puts.filter((path) => path.includes("kind=image")).length, 1);
   await io.json("/api/admin/import/go", {});
   await tickUntilDone(env);
@@ -143,7 +145,7 @@ test("old password hashes never leave the owner's browser", async () => {
   const seen: string[] = [];
   const { gunzipSync } = await import("node:zlib");
   const spy: UploadIo = { ...io, put: (path, bytes) => { seen.push(gunzipSync(bytes).toString("utf8")); return io.put(path, bytes); } };
-  await runUpload(fileOf(fixture("import-mybb/mybb18-phpmyadmin.sql")), { source: "mybb", communityName: "Old Place", consent: CONSENT }, spy);
+  await runUpload(fileOf(fixture("import-mybb/mybb18-phpmyadmin.sql")), { source: "mybb", communityName: "Old Place", consent: CONSENT, harmlessAddons: VOUCHED }, spy);
   assert.ok(seen.join("").includes('"t":"member"'));
   assert.ok(!seen.join("").includes("passwordHash"));
 });
@@ -157,7 +159,7 @@ test("a cut-off upload carries on with the same file and doubles nothing", async
     json: async (path, body) => { const out = await io.json(path, body); jobId ||= Number((out as { jobId?: number }).jobId); return out; },
     put: async (path, bytes) => { if (path.includes("kind=image")) throw Object.assign(new Error("gone"), { status: 400 }); return io.put(path, bytes); },
   };
-  const request = { source: "discourse" as const, communityName: "Old Place", consent: CONSENT };
+  const request = { source: "discourse" as const, communityName: "Old Place", consent: CONSENT, harmlessAddons: VOUCHED };
   await assert.rejects(runUpload(backup, request, flaky));
   assert.equal(jobStatus(env), "scanning");
   const tick = await runImportTick(env, NOW, { sleep: async () => {} });
@@ -170,14 +172,14 @@ test("a cut-off upload carries on with the same file and doubles nothing", async
 
 test("a file that isn't that kind of backup says so, and sends no posts", async () => {
   const { env, io } = await world();
-  await assert.rejects(runUpload(fileOf(Buffer.from("just some text, not a database")), { source: "phpbb", communityName: "Old Place", consent: CONSENT }, io),
+  await assert.rejects(runUpload(fileOf(Buffer.from("just some text, not a database")), { source: "phpbb", communityName: "Old Place", consent: CONSENT, harmlessAddons: VOUCHED }, io),
     (e: { code?: string }) => e.code === "backup_unreadable");
   assert.equal(count(env, "SELECT COUNT(*) AS n FROM import_stage"), 0);
 });
 
 test("cancel drops the staged pieces", async () => {
   const { env, io } = await world();
-  await runUpload(fileOf(discourseBackup()), { source: "discourse", communityName: "Old Place", consent: CONSENT }, io);
+  await runUpload(fileOf(discourseBackup()), { source: "discourse", communityName: "Old Place", consent: CONSENT, harmlessAddons: VOUCHED }, io);
   assert.ok(count(env, "SELECT COUNT(*) AS n FROM import_stage") > 0);
   await io.json("/api/admin/import/cancel", {});
   assert.equal(count(env, "SELECT COUNT(*) AS n FROM import_stage"), 0);
@@ -262,7 +264,7 @@ async function command(w: World): Promise<Command> {
     return worker.fetch(new Request(url, init), w.env, TEST_CONTEXT);
   };
   const run: Command["run"] = (over = {}) => runImport({
-    file: fileOf(phpbb()), forum: ORIGIN, key: made.key, fetchImpl, say: (line) => { said.push(line); }, confirm: async () => true, ...over,
+    file: fileOf(phpbb()), forum: ORIGIN, key: made.key, fetchImpl, say: (line) => { said.push(line); }, confirm: async () => true, hidNothing: async () => true, ...over,
   });
   return { key: made.key, paths, said, run };
 }
@@ -278,6 +280,15 @@ test("one command brings a backup in with its one-time key, no sign-in", async (
   await tickUntilDone(w.env);
   assert.ok(count(w.env, "SELECT COUNT(*) AS n FROM import_posts") > 0);
   await assert.rejects(run(), refusedWith(401), "the key is spent once the import starts");
+});
+
+test("the command stops when an add-on may have hidden things", async () => {
+  const w = await world();
+  const { said, paths, run } = await command(w);
+  assert.equal(await run({ hidNothing: async () => false }), false);
+  assert.deepEqual(paths.filter((path) => path.endsWith("/chunk")), [], "nothing was sent");
+  assert.equal(jobStatus(w.env), "scanning");
+  assert.match(said.join("\n"), /can't come over/);
 });
 
 test("the command waits when the person says no, and carries on later", async () => {

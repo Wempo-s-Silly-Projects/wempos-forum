@@ -31,6 +31,7 @@
 // first copy of each number, so a retry (or picking the file again after a
 // reload) never doubles anything.
 import type { ImportMember, ImportPost, MissingItem } from '../bundle.ts';
+import { type Addon, needKnownAddons, UnknownAddonsError } from './addons.ts';
 import type { ForumBatch } from './common.ts';
 import { sqlTextOpener } from './archive.ts';
 import { BACKUP_FILE_PREFIX, readDiscourse } from './discourse.ts';
@@ -78,6 +79,8 @@ export interface UploadRequest {
   readonly communityName: string;
   readonly oldSiteUrl?: string;
   readonly consent: { readonly ownerOfForum: boolean; readonly membersTold: boolean };
+  /** Add-ons the owner says hid nothing from visitors (addons.ts). */
+  readonly harmlessAddons?: readonly string[];
   /** Carry on an upload that was cut off (same file again). */
   readonly jobId?: number;
 }
@@ -136,9 +139,10 @@ async function* fileBytes(file: UploadFile, onBytes: (n: number) => void): Async
 
 const SQL_READERS = { phpbb: readPhpbb, xenforo: readXenforo, mybb: readMybb, flarum: readFlarum } as const;
 
-function readerFor(source: UploadSource, reopen: () => AsyncIterable<Uint8Array>, oldSiteUrl: string | undefined): AsyncGenerator<ForumBatch> {
-  if (source === 'discourse') return readDiscourse(reopen);
-  const options = oldSiteUrl ? { oldSiteUrl } : {};
+function readerFor({ source, oldSiteUrl, harmlessAddons }: UploadRequest, reopen: () => AsyncIterable<Uint8Array>): AsyncGenerator<ForumBatch> {
+  const onAddons = (on: readonly Addon[] | null): void => needKnownAddons(source, on, harmlessAddons);
+  if (source === 'discourse') return readDiscourse(reopen, { onAddons });
+  const options = { onAddons, ...(oldSiteUrl ? { oldSiteUrl } : {}) };
   return SQL_READERS[source](sqlTextOpener(reopen), options);
 }
 
@@ -170,6 +174,7 @@ async function* guarded<T>(reader: AsyncIterable<T>): AsyncGenerator<T> {
   try {
     yield* reader;
   } catch (cause) {
+    if (cause instanceof UnknownAddonsError) throw cause;
     throw new BackupUnreadableError('backup unreadable', { cause });
   }
 }
@@ -291,7 +296,7 @@ export async function runUpload(file: UploadFile, request: UploadRequest, io: Up
     return fileBytes(file, (n) => { bytesRead += n; });
   };
   const book = new PictureBook();
-  for await (const raw of guarded(readerFor(request.source, reopen, request.oldSiteUrl))) {
+  for await (const raw of guarded(readerFor(request, reopen))) {
     const members = raw.members.map(withoutPassword);
     const batch = { ...raw, members, posts: raw.posts.map((post) => book.swap(post)) };
     tallyBatch(tally, batch);
