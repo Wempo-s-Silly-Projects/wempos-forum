@@ -33,6 +33,9 @@ import { gateModulePath } from "./api/core/modules.js";
 import { configuredOrigin } from "./api/core/site.js";
 import { handleVersionRoutes } from "./api/version.js";
 import { handleAuthRoutes } from "./api/session.js";
+import { handleAccountsRoutes } from "./api/accounts.js";
+import { handleAccountsV2Routes } from "./api/accounts-v2.js";
+import { handleAccountSecurityRoutes } from "./api/account-security.js";
 import { handleTotpRoutes } from "./api/twofa.js";
 import { handleBrandingRoutes } from "./api/branding.js";
 import { handleNotificationsRoutes } from "./api/notifications.js";
@@ -46,7 +49,7 @@ import { handleAutoTranslateRoutes, handleHideProfileRoutes } from "./api/core/m
 export { AnubisRuntime } from "./api/core/anubis.js";
 
 const API_HANDLERS = [
-  handleVersionRoutes, handleAuthRoutes, handleTotpRoutes, handleBrandingRoutes, handleNotificationsRoutes,
+  handleVersionRoutes, handleAuthRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleAccountSecurityRoutes, handleTotpRoutes, handleBrandingRoutes, handleNotificationsRoutes,
   handleFilterAdminRoutes, handleInviteCodeRoutes, handleInviteRoutes, handleWelcomeRoutes,
   handleAutoTranslateRoutes, handleHideProfileRoutes,
 ];

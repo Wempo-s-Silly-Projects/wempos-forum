@@ -267,7 +267,8 @@ async function register(request, env) {
   return signedIn(user, session, 201);
 }
 
-async function assertNoActiveBan(env, userId) {
+/** 403 with the ban's reason, end and case id when the member is banned. */
+export async function assertNoActiveBan(env, userId) {
   const ban = await db(env).prepare(ACTIVE_BAN_ROW_SQL).bind(userId, nowSeconds()).first();
   if (!ban) return;
   throw new HttpError(403, BANNED, {
@@ -301,9 +302,19 @@ async function login(request, env) {
   await upgradeStalePasswordHash(db(env), user, password, env.PASSWORD_PEPPER);
   await assertNoActiveBan(env, userId);
   await assertMaintenanceLoginAllowed(env, userId);
+  return sessionOrTotpChallenge(request, env, user, guest.tokenHash);
+}
+
+/**
+ * The last step of a first-factor sign-in: members with 2FA get a challenge
+ * for the code step (twofa.js); everyone else gets a session, minted only
+ * while they're unbanned.
+ */
+export async function sessionOrTotpChallenge(request, env, user, guestTokenHash) {
+  const userId = Number(user.id);
   const hasTotp = await db(env).prepare("SELECT totp_secret FROM users WHERE id = ? AND totp_enabled = 1 AND totp_secret IS NOT NULL LIMIT 1").bind(userId).first();
   if (hasTotp) return json({ totpRequired: true, challenge: await issueTotpChallenge(db(env), userId) });
-  const session = await createSession(request, env, userId, guest.tokenHash, true);
+  const session = await createSession(request, env, userId, guestTokenHash, true);
   if (!session) throw new HttpError(403, BANNED);
   return signedIn(user, session);
 }

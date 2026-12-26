@@ -22,6 +22,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { handleAuthRoutes } from "../api/session.js";
 import { handleTotpRoutes } from "../api/twofa.js";
+import { handleAccountsRoutes, redeemCode } from "../api/accounts.js";
 import { createSession } from "../api/core/auth.js";
 import { HttpError } from "../api/core/errors.js";
 import { hashPassword } from "../api/core/passwords.js";
@@ -145,4 +146,35 @@ test("sign-in: wrong or unknown is one answer, bans say why, 2FA gets a challeng
   assert.match(out.cookie, /Max-Age=0/);
   assert.equal((await one("SELECT COUNT(*) AS n FROM sessions WHERE user_id = 1")).n, before);
   await rejects(call(env, null, "POST", "/api/auth/logout"), 401);
+});
+
+test("Wempo Accounts sign-in: redeems the one-time code over the binding, then signs in like a password", async () => {
+  const seen = [];
+  const accountsWorker = {
+    fetch: async (request) => {
+      seen.push([request.headers.get("X-Relay-Token"), (await request.json()).code]);
+      return seen.length === 3 ? new Response("nope", { status: 401 }) : Response.json({ userId: 1, username: "ann", role: "member" });
+    },
+  };
+  const { env, run } = forum({ ACCOUNTS_WORKER: accountsWorker, RELAY_TOKEN: "relay-token" });
+  await addMember(env, run, 1, "ann");
+  const code = "a".repeat(64);
+  const redeem = async (wt) => {
+    const minted = await createSession(new Request(ORIGIN), env, null);
+    const headers = { ...BASE_HEADERS, Cookie: minted.setCookie.split(";")[0], "X-CSRF-Token": minted.csrfToken };
+    const request = new Request(ORIGIN + "/api/auth/sso/redeem", { method: "POST", headers, body: JSON.stringify({ wt }) });
+    const response = await handleAccountsRoutes(request, env, new URL(request.url), "/api/auth/sso/redeem", "POST");
+    return { body: await response.json(), cookie: response.headers.get("Set-Cookie") };
+  };
+  await rejects(redeem("short"), 400);
+  const ok = await redeem(code);
+  assert.deepEqual([ok.body.user.username, Boolean(ok.cookie)], ["ann", true]);
+  assert.deepEqual(seen[0], ["relay-token", code]);
+  run("INSERT INTO bans (user_id, reason, created_at) VALUES (1, 'x', ?)", NOW);
+  await rejects(redeem(code), 403, (e) => e.payload.banned === true);
+  run("DELETE FROM bans");
+  await rejects(redeem(code), 401, (e) => e.message === "That sign-in link has expired. Sign in again.");
+  assert.equal(await redeemCode({}, code), null);
+  assert.equal(await redeemCode({ ACCOUNTS_WORKER: { fetch: async () => Response.json({ userId: "1" }) }, RELAY_TOKEN: "t" }, code), null);
+  assert.equal(await redeemCode({ ACCOUNTS_WORKER: { fetch: async () => { throw new Error("down"); } }, RELAY_TOKEN: "t" }, code), null);
 });
