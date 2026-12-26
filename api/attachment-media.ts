@@ -43,6 +43,7 @@ export type MediaTick = { copied: number; moved: number; restored: number; skipp
 type JobMode = "copy" | "move" | "restore";
 
 const KEY_PREFIX = "attachments/";
+const KEY_RANGE_END = "attachments0";
 // Job budget per tick. Free Workers get 10 ms of CPU, and reading bytes
 // (decoding D1's hex, or hashing an R2 object on restore) is the costly
 // part, so a tick reads about 1 MiB (always at least one attachment). A move
@@ -119,8 +120,11 @@ function jobMode(env: Env): JobMode | null {
 async function drainDeletions(db: ForumDb, bucket: MediaBucket): Promise<number> {
   const queued = await db.prepare(
     "SELECT q.key, EXISTS (SELECT 1 FROM attachments a WHERE a.id = substr(q.key, " + (KEY_PREFIX.length + 1) + ")) AS still_there " +
-    "FROM r2_deletions q WHERE q.key LIKE '" + KEY_PREFIX + "%' ORDER BY q.queued_at, q.key LIMIT " + DELETE_BATCH,
-  ).bind().all();
+    // Only attachment keys: gifs/ and avatars/ share this queue. A prefix
+    // range ('attachments/' up to 'attachments0', '0' follows '/') uses the
+    // primary-key index.
+    "FROM r2_deletions q WHERE q.key >= ? AND q.key < ? ORDER BY q.queued_at, q.key LIMIT " + DELETE_BATCH,
+  ).bind(KEY_PREFIX, KEY_RANGE_END).all();
   const rows = queued.results || [];
   if (rows.length === 0) return 0;
   const gone = rows.filter((row) => !Number(row.still_there)).map((row) => String(row.key));

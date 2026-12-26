@@ -509,12 +509,13 @@ test("the deletion queue only deletes objects whose attachment is gone, and leav
   const id = await upload(env, author, 33);
   // What a table rebuild would do: the ledger row cascades away, the attachment stays.
   env.__sqlite.prepare("DELETE FROM r2_attachment_objects WHERE attachment_id = ?").run(id);
-  bucket.objects.set("gifs/some-gif", png(1));
-  env.__sqlite.prepare("INSERT INTO r2_deletions (key, queued_at) VALUES ('gifs/some-gif', 1)").run();
+  const gifKey = "gifs/" + crypto.randomUUID();
+  bucket.objects.set(gifKey, png(1));
+  env.__sqlite.prepare("INSERT INTO r2_deletions (key, queued_at) VALUES (?, 1)").run(gifKey);
   setStep(env, 0);
   const tick = await runAttachmentMediaTick(env);
   assert.equal(tick.deleted, 0);
   assert.ok(bucket.objects.has("attachments/" + id));
-  assert.ok(bucket.objects.has("gifs/some-gif"));
-  assert.deepEqual(env.__sqlite.prepare("SELECT key FROM r2_deletions").all().map((r) => (r as { key: string }).key), ["gifs/some-gif"]);
+  assert.ok(bucket.objects.has(gifKey), "a queued gif object is left alone");
+  assert.deepEqual(env.__sqlite.prepare("SELECT key FROM r2_deletions").all().map((r) => (r as { key: string }).key), [gifKey]);
 });
