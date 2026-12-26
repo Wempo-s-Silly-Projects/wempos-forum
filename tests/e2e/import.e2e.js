@@ -27,7 +27,7 @@ import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
 import { after, before, test } from "node:test";
-import { totpAt } from "../../api/core/totp.js";
+import { TOTP_STEP, totpAt } from "../../api/core/totp.js";
 import { ROOT } from "./server.js";
 import { BASE_URL, closeBrowser, openBrowser, ownerIsSetUp, PASSWORD, visitor } from "./visitor.js";
 
@@ -37,6 +37,10 @@ const START = "start reading the backup";
 // Browsers know every *.localhost; Node asks the system, which may not.
 const loopback = () => `http://127.0.0.1:${new URL(BASE_URL).port}`;
 let owner;
+let secret;
+
+// Each code works once, so the second one is the next step's.
+const codeAt = (later) => totpAt(secret, Math.floor(Date.now() / 1000) + later);
 
 before(async () => {
   await openBrowser();
@@ -44,22 +48,19 @@ before(async () => {
   owner = await visitor();
   await owner.expectStatus(200, "POST", "/api/auth/login", { username: "e2eowner", password: PASSWORD });
   // Admin tools open only for an owner with two-factor sign-in.
-  const { secret } = await owner.expectStatus(200, "POST", "/api/me/totp/setup", { currentPassword: PASSWORD });
-  await owner.expectStatus(200, "POST", "/api/me/totp/confirm", { code: await totpAt(secret, Math.floor(Date.now() / 1000)) });
+  ({ secret } = await owner.expectStatus(200, "POST", "/api/me/totp/setup", { currentPassword: PASSWORD }));
+  await owner.expectStatus(200, "POST", "/api/me/totp/confirm", { code: await codeAt(0) });
 });
-after(closeBrowser);
+after(async () => {
+  // The next file signs in as the owner too, without a code.
+  await owner.expectStatus(200, "POST", "/api/me/totp/disable", { currentPassword: PASSWORD, code: await codeAt(TOTP_STEP) });
+  await closeBrowser();
+});
 
 const panel = () => owner.page.locator(".community-import");
 
-/** The desk leads to the real site from here, so the page is put up by itself. */
 async function openImportPage() {
-  await owner.page.goto(`${BASE_URL}/nope`);
-  await owner.page.locator(".not-found-code").waitFor();
-  await owner.page.evaluate(async () => {
-    const [{ communityImport }, { api }, { i18nReady }] = await Promise.all([import("/js/desk/import.js"), import("/js/core/api.js"), import("/js/core/i18n.js")]);
-    await i18nReady();
-    document.querySelector("#main-content").replaceChildren(communityImport.build(await communityImport.load(api)));
-  });
+  await owner.page.goto(`${BASE_URL}/admin/import`);
   await panel().waitFor();
 }
 

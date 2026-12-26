@@ -21,7 +21,6 @@
     // address the visitor came to".
     "SITE_ORIGIN": "",
     // Empty means people sign up and sign in on your forum itself.
-    "ACCOUNTS_ORIGIN": "",
     // The picture shown in link previews. Empty uses the built-in one.
     "OG_IMAGE_URL": "",
     // Where the "source code" link at the bottom of each page goes.

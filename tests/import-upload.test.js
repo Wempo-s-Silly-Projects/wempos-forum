@@ -32,6 +32,8 @@ import { linesToBatch, oldSiteHost, oldForumPictures } from "../api/import/stage
 import { runImportTick } from "../api/import/tick.js";
 import { forumOrigin, runImport } from "../scripts/import-run.js";
 import { forgetOwnerConfig } from "../api/core/owner-config.js";
+import { inspectImageUpload } from "../api/core/images.js";
+import { sha256Hex } from "../api/core/crypto.js";
 import { ORIGIN, call, fileOf, makeEnv, seedUser, send, session } from "./helpers/import.js";
 
 const NOW = Date.UTC(2026, 11, 26, 12, 0, 0);
@@ -128,6 +130,17 @@ test("Discourse pictures travel with the backup; one used twice goes up once", a
   await io.json("/api/admin/import/go", {});
   await tickUntilDone(env);
   assert.equal(count(env, "SELECT COUNT(*) AS n FROM attachments"), 2);
+});
+
+test("a picture removed under a takedown doesn't come back with a backup, and is listed", async () => {
+  const { env, io } = await world();
+  await runUpload(fileOf(discourseBackup()), { source: "discourse", communityName: "Old Place", consent: CONSENT, harmlessAddons: VOUCHED, sampleMatches: true }, io);
+  const { bytes } = await inspectImageUpload(new Uint8Array(PNG));
+  await env.FORUM_DB.prepare("INSERT INTO ncii_hashes (hash, created_at) VALUES (?, 1)").bind(await sha256Hex(bytes)).run();
+  await io.json("/api/admin/import/go", {});
+  await tickUntilDone(env);
+  assert.equal(count(env, "SELECT COUNT(*) AS n FROM attachments"), 0);
+  assert.equal(count(env, "SELECT COUNT(*) AS n FROM import_missing WHERE detail LIKE '%removed under a takedown%'"), 2);
 });
 
 test("old password hashes never leave the owner's browser", async () => {

@@ -169,6 +169,13 @@ async function wasGuestTokenUsed(env, tokenHash) {
   return Boolean(await db(env).prepare("SELECT 1 FROM sessions WHERE token_hash = ? LIMIT 1").bind(usedGuestKey(tokenHash)).first());
 }
 
+/**
+ * Did this request's guest cookie already sign somebody in? If that answer got
+ * lost on the way, the browser still holds the used cookie.
+ */
+export const isUsedGuest = async (request, env, session) =>
+  !session.user && isGuestToken(cookieValue(request, SESSION_COOKIE)) && wasGuestTokenUsed(env, session.tokenHash);
+
 /** The two ways a guest session is still unused, and how each is used up. */
 async function guestBeingUsed(request, env, tokenHash, now) {
   const token = cookieValue(request, SESSION_COOKIE);
@@ -265,9 +272,7 @@ export async function requireCsrf(request, env) {
     throw new HttpError(403, "your security token is out of date. reload the page and try again.");
   }
   // Refused here, before a used cookie can make an account or spend an invite.
-  if (isGuestToken(cookieValue(request, SESSION_COOKIE)) && await wasGuestTokenUsed(env, session.tokenHash)) {
-    throw new HttpError(401, SESSION_RAN_OUT);
-  }
+  if (await isUsedGuest(request, env, session)) throw new HttpError(401, SESSION_RAN_OUT);
   return session;
 }
 

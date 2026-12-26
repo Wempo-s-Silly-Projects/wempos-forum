@@ -50,9 +50,6 @@ CAPTCHA = "anubis"
 # Colour emoji font: twemoji (default) or system (the reader's own emoji).
 EMOJI_SET = "twemoji"
 
-ACCOUNTS_ORIGIN = "https://accounts.wempos-forum.com"
-RELAY_WORKER_NAME = "wempos-forum"
-
 # Wempo Chat account linking (api/chat-link.js): the one origin a member's
 # browser is sent back to. Needs the CHAT_LINK_TOKEN secret too.
 CHAT_ORIGIN = "https://chat.wempos-forum.com"
@@ -218,10 +215,6 @@ namespace_id = "614202610141014"
 limit = 60
 period = 60
 
-[[services]]
-binding = "ACCOUNTS_WORKER"
-service = "accounts"
-
 # Wempo Chat, for moderating it from the admin panel (api/wempo-chat-mod.js).
 # The plain-JS rebuild (repo wempo-chat) took over this door on 2026-12-26.
 [[services]]
@@ -252,8 +245,6 @@ CAPTCHA = "anubis"
 
 # Colour emoji font: twemoji (default) or system (the reader's own emoji).
 EMOJI_SET = "twemoji"
-
-RELAY_WORKER_NAME = "wempos-forum-beta"
 
 # Wempo Chat account linking (api/chat-link.js): the one origin a member's
 # browser is sent back to. Needs the CHAT_LINK_TOKEN secret too.
@@ -430,13 +421,6 @@ namespace_id = "614202610143014"
 limit = 60
 period = 60
 
-# No Wempo Accounts on beta (security audit 2026-12-17, owner-approved):
-# Accounts signs in against PRODUCTION's users table, but beta has its own
-# D1, so a redeemed prod user id could open a different beta account, and
-# Accounts' "sign out everywhere" never reaches beta's sessions. Everyone,
-# staff too, signs in on beta with the forum's own /signin. So beta has no
-# ACCOUNTS_WORKER binding and no ACCOUNTS_ORIGIN.
-
 # ---------------------------------------------------------------------------
 # WORKER PREVIEWS (trial, 2026-12-17). Each git branch gets its own Preview
 # URL under the BETA Worker: `pnpm run preview:beta` runs
@@ -457,7 +441,6 @@ period = 60
 [env.beta.previews.vars]
 CAPTCHA = "off"
 EMOJI_SET = "twemoji"
-RELAY_WORKER_NAME = "wempos-forum-beta"
 CHAT_ORIGIN = "https://chat.wempos-forum.com"
 # Off in Previews: they'd spend the shared free D1 writes / Workers AI quota.
 ANALYTICS_ENABLED = "false"

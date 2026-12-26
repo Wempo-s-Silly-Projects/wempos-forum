@@ -25,7 +25,7 @@ import { unreadCount } from "./notifications.js";
 import { applyWordFilter, containsFilteredWord, normalizeUsernameForFilter } from "./filter.js";
 import { deskFilterWords, filterWords } from "./filterstore.js";
 import {
-  assertNetworkNotBanned, createSession, MEMBER_APPROVAL_MODULE, PENDING_APPROVAL_MESSAGE, readSession, requireCsrf, requireUser, SESSION_COOKIE,
+  assertNetworkNotBanned, createSession, isUsedGuest, MEMBER_APPROVAL_MODULE, PENDING_APPROVAL_MESSAGE, readSession, requireCsrf, requireUser, SESSION_COOKIE,
 } from "./core/auth.js";
 import { isModuleOn } from "./core/modules.js";
 import { assertMaintenanceLoginAllowed } from "./core/maintenance-state.js";
@@ -184,7 +184,7 @@ async function readSessionRoute(request, env) {
       unreadNotifications: await unreadCount(env, user.id, user.role),
     });
   }
-  if (existing) return json({ user: null, csrfToken: existing.csrfToken });
+  if (existing && !(await isUsedGuest(request, env, existing))) return json({ user: null, csrfToken: existing.csrfToken });
   await rateLimit(request, env, "guest-session");
   const created = await createSession(request, env);
   if (!created) throw new Error("could not start a guest session");

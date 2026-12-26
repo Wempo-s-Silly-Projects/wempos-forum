@@ -74,29 +74,6 @@ test("moving around doesn't load the page again, and Back works", async () => {
   await close();
 });
 
-test("a ticket in a link nobody asked for is thrown away unused", async () => {
-  const { page, asked, close } = await open(`/nope?wt=${"a".repeat(64)}&x=1`);
-  await page.locator(".not-found-code").waitFor();
-  assert.equal(new URL(page.url()).search, "?x=1");
-  assert.ok(!asked.includes("/api/auth/sso/redeem"));
-  await close();
-});
-
-test("a ticket this tab went to fetch is tried, and a refusal says so", async () => {
-  const guest = await visitor();
-  const { page } = guest;
-  await page.evaluate(() => sessionStorage.setItem("wempo-sso-started", String(Date.now())));
-  await page.goto(`${BASE_URL}/?wt=${"b".repeat(64)}`);
-  await page.locator("main .sso-entry-button").waitFor({ timeout: 10_000 });
-  assert.equal(await page.evaluate(() => sessionStorage.getItem("wempo-sso-started")), "0");
-  assert.equal(new URL(page.url()).search, "");
-  // Nothing is drawn over the refusal: a link here is a real page load.
-  await page.evaluate(() => { window.stillHere = true; });
-  await page.locator(".site-header a[href='/']").first().click();
-  await page.waitForFunction(() => window.stillHere === undefined, null, { timeout: 10_000 });
-  await guest.close();
-});
-
 test("signed in: the menu knows you, and signing out forgets what was kept", async () => {
   const member = await visitor();
   await signUp(member, "e2eshell");

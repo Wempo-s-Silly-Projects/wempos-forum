@@ -23,7 +23,7 @@ import { test } from "node:test";
 import { conditionalResponse, contentEtag } from "../api/core/conditional.js";
 import { cookieValue, sessionCookie } from "../api/core/cookies.js";
 import { equalConstantTime, fromBase64Url, fromHex, hex, randomToken, sha256Hex } from "../api/core/crypto.js";
-import { accountsOrigin, configuredOrigin, relayWorkerName, siteOrigin, sourceUrl } from "../api/core/site.js";
+import { configuredOrigin, siteOrigin, sourceUrl } from "../api/core/site.js";
 
 test("hex and base64url round-trip; tokens are url-safe", () => {
   assert.equal(hex(fromHex("00ff10")), "00ff10");
@@ -64,8 +64,6 @@ test("origins and the source link", () => {
   assert.equal(configuredOrigin(" https://wempos-forum.com/x "), "https://wempos-forum.com");
   assert.equal(configuredOrigin("ftp://x"), "");
   assert.equal(siteOrigin({}, new Request("https://forum.test/a")), "https://forum.test");
-  assert.equal(accountsOrigin({ ACCOUNTS_ORIGIN: "javascript:1" }), "");
-  assert.equal(relayWorkerName({ RELAY_WORKER_NAME: "Bad Name" }), "wempos-forum");
   assert.equal(sourceUrl({ COMMIT_SHA: "abc1234" }), "https://github.com/Wempo-s-Silly-Projects/wempos-forum/tree/abc1234");
   assert.equal(sourceUrl({ SOURCE_URL: "https://git.example/me", COMMIT_SHA: "abc1234" }), "https://git.example/me");
   assert.equal(sourceUrl({ SOURCE_URL: "http://x", COMMIT_SHA: "nope" }), "");

@@ -88,13 +88,12 @@ test("a post page brings its post, and tags for whoever may change them", async 
   assert.doesNotMatch(hidden.html, /post 3/);
 });
 
-test("robots, lost pages and a sign-in ticket", async () => {
+test("robots and lost pages", async () => {
   const { open } = await pages();
   assert.equal((await open("/", null, { "User-Agent": "Googlebot/2.1" })).answers, null);
   assert.equal((await open("/", null, { "User-Agent": "" })).answers, null);
   assert.equal((await open("/", null, { method: "HEAD" })).answers, null);
   assert.equal((await open("/nope")).answers, null);
-  assert.deepEqual(asked(await open("/?wt=x")), START.filter((path) => path !== "/api/session"), "the ticket is about to change the session");
 });
 
 test("nothing a member wrote can end the block early", async () => {

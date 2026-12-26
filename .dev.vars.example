@@ -11,8 +11,8 @@ PASSWORD_PEPPER=
 # 32+ characters.
 SETUP_SECRET=
 
-# Required for Wempo Accounts sign-in. The SAME value must be set on your
-# Wempo Accounts worker; it authenticates the calls between the two workers.
+# Optional: lets another of your own workers check forum passwords (api/relay.js).
+# The SAME value must be set there. Leave empty and the relay stays off.
 RELAY_TOKEN=
 
 # Optional: lets members link a Wempo Chat account to their forum account.
