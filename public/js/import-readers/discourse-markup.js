@@ -231,7 +231,7 @@ function bbcodeInline(s) {
 function finish(s, ctx) {
   return s
     .replace(/^(#{4,6})(?=\s)/gm, "###")
-    .replace(/[ \t]+\n/g, "\n")
+    .replace(/(?<![ \t])[ \t]+\n/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim()
     .replace(new RegExp(`${CODE_MARK}(\\d+)${CODE_MARK}`, "g"), (_m, i) => ctx.code[Number(i)] ?? "");
