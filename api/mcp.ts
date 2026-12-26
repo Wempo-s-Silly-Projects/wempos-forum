@@ -74,7 +74,7 @@ import { serializeError } from "serialize-error";
 import type { CallToolResult, ListToolsResult } from "@modelcontextprotocol/server";
 import { normalizeBodyText } from "./core/text.ts";
 import { postById } from "./core/shapers.ts";
-import { VIEWABLE_POST_BINDS, canViewPost, viewablePostSql } from "./core/visibility.ts";
+import { VIEWABLE_POST_BINDS, canViewPost, replyRefusal, viewablePostSql } from "./core/visibility.ts";
 import { viewerBlockFilterSql } from "./core/blocks.ts";
 import { maskSpoilers, maskedExcerpt } from "./core/spoilers.ts";
 import { siteOrigin } from "./core/site.ts";
@@ -784,7 +784,7 @@ async function resolveReplyTarget(env: Env, agent: Agent, targetId: number) {
     threadBoard = parent.board || GENERAL_BOARD_DEFAULT;
   }
   if (!(await canViewPost(env, target, agent))) {
-    throw new HttpError(400, "replies are closed while this post's author is banned.");
+    throw await replyRefusal(env, Number(target.id));
   }
   return { target, bumpTargetId, threadBoard };
 }

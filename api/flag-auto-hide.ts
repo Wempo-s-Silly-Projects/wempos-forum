@@ -31,7 +31,6 @@
 // never auto-hidden. When staff dismiss the last open report on the post,
 // the flag hold is released and the post comes back if nothing else holds it
 // (Discourse's "disagree").
-import { postStatements } from "./core/statements.ts";
 import { wroteRow } from "./core/write-result.ts";
 import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { isModuleOn } from "./core/modules.ts";
@@ -78,7 +77,6 @@ export async function autoHideFlaggedPost(env: Env, request: Request | null, pos
     db.prepare(HIDE_SQL).bind(postId),
     db.prepare(HOLD_SQL).bind(FLAG_HOLD_ID, now, postId),
     db.prepare(NOTIFY_SQL).bind(now, FLAG_HIDDEN_LABEL, postId),
-    ...postStatements(db, "flag_auto_hide", [postId], { now }, "chained"),
   ]);
   return wroteRow(hidden);
 }
