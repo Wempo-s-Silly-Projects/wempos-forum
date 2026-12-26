@@ -8,8 +8,8 @@
 name: community template
 
 on:
-  # By hand only for now: the copy waits for a review of the wording in #130.
-  # Afterwards, put back `push: branches: [production]`.
+  push:
+    branches: [production]
   workflow_dispatch:
     inputs:
       ref:
