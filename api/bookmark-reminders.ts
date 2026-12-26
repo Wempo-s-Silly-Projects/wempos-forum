@@ -168,10 +168,10 @@ export async function handleBookmarkReminderRoutes(
 // The rows of `due` (all one member's) that may still be sent.
 async function sendable(env: Env, due: readonly DueRow[]): Promise<DueRow[]> {
   const live = due.filter((row) => row.role !== null && row.id !== null && Boolean(row.saved));
-  const [first] = live;
+  const first = live.at(0);
   if (!first) return [];
   const visible = await canViewPosts(env, live, { id: Number(first.user_id), role: publicRole(String(first.role)) });
-  return live.filter((_, index) => visible[index]);
+  return live.filter((_, index) => visible.at(index));
 }
 
 function reminderStatements(env: Env, row: DueRow, now: number): ForumStatement[] {
