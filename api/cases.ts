@@ -35,6 +35,7 @@ import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson, requiredText } from "./core/http.ts";
 import { publicRole } from "./core/roles.ts";
 import { clearSolvedForReply } from "./solved.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 // Moderation v4: severity points, the 90-day window and the *suggested*
 // escalation ladder. Staff can always pick something else; nothing here
@@ -673,7 +674,7 @@ export async function overturnCase(
     "UPDATE appeals SET status = 'approved', decided_at = ?, decided_by = ? WHERE case_id = ? AND status = 'pending'",
   ).bind(now, actorId, row.id));
   const results = await db.batch(statements);
-  if (Number(results[0]?.meta?.changes) !== 1) throw new HttpError(409, "this case was already overturned.");
+  if (!wroteRow(results[0])) throw new HttpError(409, "this case was already overturned.");
   if (restoredPosts.length && request) void syncSearchPosts(env, request, restoredPosts);
   return { skipped };
 }
@@ -742,7 +743,7 @@ export async function amendCase(env: Env, publicId: unknown, { actorId, outcome,
     statements.push(notifyStatement(db, Number(row.user_id), NOTICE_LABEL.warning));
   }
   const results = await db.batch(statements);
-  if (Number(results[0]?.meta?.changes) !== 1) throw new HttpError(409, "this case changed while you were editing it. reload and try again.");
+  if (!wroteRow(results[0])) throw new HttpError(409, "this case changed while you were editing it. reload and try again.");
   return loadCase(db, publicId, { staff: true });
 }
 

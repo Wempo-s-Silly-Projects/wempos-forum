@@ -62,6 +62,7 @@ import { scheduleClefSort } from "./ai/clef-sorter.ts";
 import { scheduleScreenPost } from "./screened-urls.ts";
 import { assertNewUserLimits } from "./newuser-limits.ts";
 import { scheduleAutoNotice } from "./post-notices.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 // Vision first-pass (v3.1): every freshly PENDING direct upload is background-
 // Composer body cap (owner-set): root post AND reply bodies accept at most
@@ -260,13 +261,13 @@ export async function persistStagedPostAttachments(
       // never advances the activity clock, and a failed bump (L8) no longer
       // rolls back a publish that already succeeded.
       const result = await publish.run();
-      if (Number(result?.meta?.changes) !== 1) {
+      if (!wroteRow(result)) {
         throw new HttpError(409, "the conversation changed while your reply was going up. try again?");
       }
       await bumpThreadForReply(db, nowSeconds(), bumpTargetId, postId);
     } else {
       const result = await publish.run();
-      if (Number(result?.meta?.changes) !== 1) {
+      if (!wroteRow(result)) {
         throw new HttpError(409, "your post didn't go up. try again?");
       }
     }
@@ -276,7 +277,7 @@ export async function persistStagedPostAttachments(
       const cleanup = await db.prepare(
         "DELETE FROM posts WHERE id = ? AND author_id = ? AND visibility = 'hidden' AND staged_at IS NOT NULL",
       ).bind(postId, authorId).run();
-      if (Number(cleanup?.meta?.changes) !== 1) {
+      if (!wroteRow(cleanup)) {
         console.error("Could not remove a staged post after attachment failure:", {
           postId, attachmentError: error, cleanupResult: cleanup,
         });
@@ -383,7 +384,7 @@ export async function handlePostCreateRoute(request: Request, env: Env, url: URL
       if (replay) return replay;
       throw error;
     }
-    if (Number(result?.meta?.changes) !== 1) {
+    if (!wroteRow(result)) {
       // A concurrent delete may archive the same author/key after the replay
       // lookup. The INSERT guard prevents resurrection; surface the archived
       // request as gone rather than a generic mutation failure.
@@ -523,7 +524,7 @@ export async function handlePostEditRoute(request: Request, env: Env, url: URL, 
           "UPDATE posts SET body = ?, edited_at = ? WHERE id = ? AND author_id = ?",
         ).bind(message, editedAt, postId, session.user.id),
     ]);
-    if (Number(results[1]?.meta?.changes) !== 1) throw new HttpError(404, "couldn't find that post.");
+    if (!wroteRow(results[1])) throw new HttpError(404, "couldn't find that post.");
     await flagWatchedPost(env, postId, post.author_id, watched.flagged);
     void syncSearchPosts(env, request, [postId]);
     void scheduleScreenPost(env, request, { postId, body: message });
@@ -663,7 +664,7 @@ export async function deleteAuthoredPost(env: Env, user: { readonly id: number; 
   // row; a 0-change delete means the post vanished between the read and the
   // write (or ownership shifted) — report 404, never a false success. A
   // 0-change reparent only means the reply had no sub-replies.
-  if (Number(results[results.length - 1]?.meta?.changes) !== 1) {
+  if (!wroteRow(results[results.length - 1])) {
     throw new HttpError(404, "couldn't find that post.");
   }
 }

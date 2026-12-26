@@ -39,6 +39,7 @@ import { assertNotBanned, requireStaff, type SignedInSession } from "./core/auth
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson, requiredText } from "./core/http.ts";
 import { getSetting } from "./core/site-settings.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 export const MEMBER_NOTE_MAX = 500;
 export const MEMBER_NOTES_LIMIT = 50;
@@ -139,7 +140,7 @@ async function claimReport(env: Env, reportId: number, staffId: number): Promise
     "SELECT r.id, ?, ? FROM reports r WHERE r.id = ? AND r.status = 'open' " +
     "ON CONFLICT(report_id) DO NOTHING",
   ).bind(staffId, nowSeconds(), reportId).run();
-  if (Number(inserted.meta?.changes) === 1) return json({ ok: true, claimed: true });
+  if (wroteRow(inserted)) return json({ ok: true, claimed: true });
   const row = await db.prepare(
     "SELECT r.status, c.staff_id FROM reports r LEFT JOIN report_claims c ON c.report_id = r.id WHERE r.id = ? LIMIT 1",
   ).bind(reportId).first();
@@ -198,7 +199,7 @@ async function addNote(request: Request, env: Env, memberId: number, session: Si
     "INSERT INTO member_notes (member_id, author_id, body, created_at) " +
     "SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)",
   ).bind(memberId, authorId, text, at, memberId).run();
-  if (Number(result.meta?.changes) !== 1) throw new HttpError(404, "couldn't find that member.");
+  if (!wroteRow(result)) throw new HttpError(404, "couldn't find that member.");
   const note = shapeNote({ id: result.meta.last_row_id, body: text, created_at: at, author_id: authorId, author_username: session.user.username });
   return json({ ok: true, note }, 201);
 }

@@ -37,6 +37,7 @@ import { canViewPost } from "./core/visibility.ts";
 import { DSA_JOIN_SQL, finishIllegalReport, illegalDetailsFrom, illegalFromRow, recordIllegalReport } from "./dsa-reports.ts";
 import { syncSearchPosts } from "./search-index.ts";
 import { autoHideFlaggedPost, releaseFlagHoldStatements } from "./flag-auto-hide.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 async function handleReportCreateRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = forumDb(env);
@@ -154,7 +155,7 @@ async function hidePostForOpenReport(db: ForumDb, reportId: number, modId: numbe
     // v5.43: a resolved report keeps no claim.
     db.prepare("DELETE FROM report_claims WHERE report_id = ?").bind(reportId),
   ]);
-  if (Number(results[2]?.meta?.changes) !== 1) {
+  if (!wroteRow(results[2])) {
     throw new HttpError(409, "another admin already resolved this report.");
   }
 }
@@ -170,7 +171,7 @@ async function dismissOpenReport(db: ForumDb, reportId: number, modId: number, n
     // Auto-hide after flags (F3): the last dismissed report lifts the flag hold.
     ...releaseFlagHoldStatements(db, reportId, modId, now),
   ]);
-  if (Number(result?.meta?.changes) !== 1) {
+  if (!wroteRow(result)) {
     throw new HttpError(409, "another admin already resolved this report.");
   }
 }
@@ -253,7 +254,7 @@ async function handleThreadPinRoute(request: Request, env: Env, url: URL, path: 
     const result = await db.prepare(
       "UPDATE posts SET pinned_at = ? WHERE id = ? AND parent_id IS NULL AND pinned_at IS NULL",
     ).bind(now, threadId).run();
-    if (Number(result.meta?.changes) !== 1) {
+    if (!wroteRow(result)) {
       if (!(await db.prepare("SELECT id FROM posts WHERE id = ? LIMIT 1").bind(threadId).first())) {
         throw new HttpError(404, "that post doesn't seem to exist anymore.");
       }
@@ -264,7 +265,7 @@ async function handleThreadPinRoute(request: Request, env: Env, url: URL, path: 
   const result = await db.prepare(
     "UPDATE posts SET pinned_at = NULL WHERE id = ? AND parent_id IS NULL AND pinned_at IS NOT NULL",
   ).bind(threadId).run();
-  if (Number(result.meta?.changes) !== 1) {
+  if (!wroteRow(result)) {
     // Same 0-change ambiguity as the pin above.
     if (!(await db.prepare("SELECT id FROM posts WHERE id = ? LIMIT 1").bind(threadId).first())) {
       throw new HttpError(404, "that post doesn't seem to exist anymore.");
@@ -390,7 +391,7 @@ async function handleProfileReportAdminRoute(request: Request, env: Env, url: UR
         "WHERE id = ? AND status = 'open'",
       ).bind(nowSeconds(), Number(resolveMatch[1])),
     ]);
-    if (Number(resolved[0]?.meta?.changes) !== 1) throw new HttpError(404, "couldn't find that.");
+    if (!wroteRow(resolved[0])) throw new HttpError(404, "couldn't find that.");
     return json({ resolved: true, id: Number(resolveMatch[1]) });
   }
   return null;

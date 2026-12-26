@@ -30,6 +30,10 @@ import type { SQLInputValue, SQLOutputValue } from "node:sqlite";
 import { createClient } from "@libsql/client";
 import { RATE_LIMIT_BINDINGS } from "../../constants.ts";
 import { LibsqlForumDb } from "../../api/core/forum-db-libsql.ts";
+import { SqliteD1 } from "../../deploy/host/sqlite-d1.ts";
+import { applyMigrations } from "../../deploy/host/migrate.ts";
+import { makeLimiter, readLimitRules, requireLimiters } from "../../deploy/host/limiter.ts";
+import { installCaches } from "../../deploy/host/cache.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const MIGRATIONS_DIR = join(ROOT, "migrations");
@@ -58,6 +62,17 @@ function normalizeBind(value: unknown): SQLInputValue {
   return value as SQLInputValue;
 }
 
+function totalChanges(db: DatabaseSync): number {
+  const row = db.prepare("SELECT total_changes() AS n").get() as { n: number | bigint } | undefined;
+  return Number(row?.n ?? 0);
+}
+
+// D1 allows at most 100 bound parameters per query
+// (https://developers.cloudflare.com/d1/platform/limits/, read 2026-12-26).
+// Plain SQLite allows 32766, which hid "too many SQL variables" errors on
+// long threads from the whole suite.
+const MAX_BOUND_PARAMETERS = 100;
+
 class D1Statement {
   readonly db: DatabaseSync;
   readonly sql: string;
@@ -74,17 +89,29 @@ class D1Statement {
   }
 
   // Executes synchronously; returns a D1-shaped result.
+  // meta.changes counts the way D1 does, hosted and local: the difference in
+  // SQLite's total_changes() before and after the statement, so rows that
+  // triggers and foreign-key cascades write are counted too (Cloudflare's
+  // D1 API docs: "as provided by SQLite's sqlite3_total_changes()"; workerd
+  // and Miniflare compute it the same way). node:sqlite's own `changes` is
+  // sqlite3_changes(), which leaves trigger rows out, and that difference
+  // hid the false "your post didn't go up" error from the whole suite.
   execute(): D1TestResult {
+    if (this.params.length > MAX_BOUND_PARAMETERS) {
+      throw new Error("D1_ERROR: too many SQL variables at offset 0: SQLITE_ERROR");
+    }
     const statement = this.db.prepare(this.sql);
+    const before = totalChanges(this.db);
     if (statement.columns().length > 0) {
       const results = statement.all(...this.params).map((row) => ({ ...row }));
-      return { success: true, results, meta: { changes: 0, last_row_id: 0, rows_read: results.length } };
+      const changes = totalChanges(this.db) - before;
+      return { success: true, results, meta: { changes, last_row_id: 0, rows_read: results.length } };
     }
     const info = statement.run(...this.params);
     return {
       success: true,
       results: [],
-      meta: { changes: Number(info.changes), last_row_id: Number(info.lastInsertRowid), rows_read: 0 },
+      meta: { changes: totalChanges(this.db) - before, last_row_id: Number(info.lastInsertRowid), rows_read: 0 },
     };
   }
 
@@ -258,9 +285,57 @@ function libsqlSchema() {
   return { ...schema, db: new LibsqlForumDb(client) };
 }
 
+// FORUM_TEST_RUNTIME=server (`pnpm test:server`) runs the same suite on the
+// plain-server runtime's own pieces (deploy/host/): FORUM_DB is the SqliteD1
+// adapter with the schema laid down by the real migration runner, and the
+// rate limiters are the in-process ones built from wrangler.toml's bindings.
+// Default: the fakes above.
+// - The limiters keep wrangler.toml's windows but SERVER_LIMIT_SCALE times
+//   its counts: the suite isn't about limits and drives one key hard (the
+//   fakes always say yes). Exact enforcement is tests/selfhost-abuse.test.ts.
+// - caches.default stays absent, like the default run: the suite reads its
+//   own writes at once and the guest edge cache is allowed to be up to 60 s /
+//   5 min stale by design (api/core/edge-cache.ts). FORUM_TEST_EDGE_CACHE=on
+//   adds the host's MemoryCache (deploy/host/cache.ts) to every env anyway;
+//   the shim itself is tests/selfhost-cache.test.ts.
+export const SERVER_MODE = process.env.FORUM_TEST_RUNTIME === "server" && !LIBSQL_MODE;
+const SERVER_EDGE_CACHE = SERVER_MODE && process.env.FORUM_TEST_EDGE_CACHE === "on";
+const SERVER_LIMIT_SCALE = 1000;
+
+function serverSchema() {
+  const db = new SqliteD1(":memory:");
+  const { total } = applyMigrations(db, MIGRATIONS_DIR);
+  const files = readdirSync(MIGRATIONS_DIR).filter((name) => name.endsWith(".sql")).sort();
+  if (total !== files.length) throw new Error(`migration runner saw ${total} files, expected ${files.length}`);
+  return { sqlite: db.sqlite, db, skipped: [] as SkippedStatement[], files };
+}
+
+let serverRules: Map<string, { limit: number; period: number }> | null = null;
+
+function serverLimiters(): Record<string, unknown> {
+  if (serverRules === null) {
+    const rules = readLimitRules(readFileSync(join(ROOT, "wrangler.toml"), "utf8"));
+    requireLimiters(rules, Object.values(RATE_LIMIT_BINDINGS));
+    serverRules = rules;
+  }
+  return Object.fromEntries([...serverRules].map(([name, rule]) => [
+    name, makeLimiter({ limit: rule.limit * SERVER_LIMIT_SCALE, period: rule.period }),
+  ]));
+}
+
+// A fresh store per env, unless a test put its own `caches` in place.
+let installedCaches: unknown = null;
+function serverCaches(): void {
+  const current = Reflect.get(globalThis, "caches");
+  if (current !== undefined && current !== installedCaches) return;
+  installCaches();
+  installedCaches = Reflect.get(globalThis, "caches");
+}
+
 export function makeEnv(overrides: Readonly<Record<string, unknown>> = {}): TestEnv {
-  const schema = overrides.FORUM_DB ? null : LIBSQL_MODE ? libsqlSchema() : loadSchema();
-  const { bindings } = makeLimiters();
+  if (SERVER_EDGE_CACHE) serverCaches();
+  const schema = overrides.FORUM_DB ? null : LIBSQL_MODE ? libsqlSchema() : SERVER_MODE ? serverSchema() : loadSchema();
+  const bindings = SERVER_MODE ? serverLimiters() : makeLimiters().bindings;
   const env = {
     FORUM_DB: schema ? schema.db : undefined,
     ...bindings,
@@ -268,6 +343,9 @@ export function makeEnv(overrides: Readonly<Record<string, unknown>> = {}): Test
     // Off by default; suites that test the CAPTCHA set CAPTCHA: "anubis" and
     // hand in a fake ANUBIS binding (tests/anubis.test.ts).
     CAPTCHA: "off",
+    // Off by default too: test requests carry no user agent, which the
+    // crawler budget counts as a robot. tests/crawler-budget.test.ts turns it on.
+    CRAWLER_BUDGET: "off",
     RELAY_TOKEN: TEST_RELAY_TOKEN,
     AGENT_TOKENS: "",
     VERSION: "9.9.9-test",
@@ -276,9 +354,29 @@ export function makeEnv(overrides: Readonly<Record<string, unknown>> = {}): Test
     // suites still run against it until that code is deleted.
     LEGACY_FORUM_CHAT: "on",
     ASSETS: makeAssets(),
+    ...(SERVER_MODE ? { SELF_HOSTED: "true" } : {}),
     ...overrides,
     ...(schema ? { __sqlite: schema.sqlite, __skipped: schema.skipped } : {}),
   };
   // The fakes only cover what the worker touches, so they are cast once here.
   return env as unknown as TestEnv;
+}
+
+// countQueries(env) -> { watched, queries }: the same env, counting what a run
+// spends of D1's queries-per-invocation limit. A batch() is one query, however
+// many statements it holds (developers.cloudflare.com/d1/platform/limits/, 2026-12-26).
+export function countQueries(env: TestEnv): { watched: TestEnv; queries: () => number } {
+  let count = 0;
+  const db = new Proxy(env.FORUM_DB, {
+    get(target, key) {
+      const value: unknown = Reflect.get(target, key, target);
+      if (typeof value !== "function") return value;
+      return (...args: unknown[]): unknown => {
+        if (key === "prepare") count += 1;
+        if (key === "batch") count += 1 - (args[0] as unknown[]).length; // its statements counted when prepared
+        return Reflect.apply(value, target, args);
+      };
+    },
+  });
+  return { watched: { ...env, FORUM_DB: db }, queries: () => count };
 }

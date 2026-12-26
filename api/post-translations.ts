@@ -50,6 +50,7 @@ import { modelLanguage } from "../src/client/translate-languages.ts";
 import { cachedGatewayOptions } from "./ai/gateway.ts";
 import { aiRestingUntil, chargeAiNeurons, estimateNeurons, guardAiCall, isAiResting, tokensForChars } from "./ai/quota.ts";
 import { getSetting } from "./core/site-settings.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 export { TRANSLATION_LANGUAGES, modelLanguage } from "../src/client/translate-languages.ts";
 
@@ -121,7 +122,7 @@ async function reserveTranslation(env: Env, chars: number, now: number): Promise
     forumDb(env).prepare(RESERVE_SQL).bind(key, chars, now, TRANSLATION_DAILY_CHARS),
     forumDb(env).prepare(PRUNE_USAGE_SQL).bind(TRANSLATION_USAGE_PREFIX, key),
   ]);
-  return Number(reserved?.meta?.changes) === 1;
+  return wroteRow(reserved);
 }
 
 const notFound = () => new HttpError(404, "couldn't find that post.");

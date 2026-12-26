@@ -55,7 +55,8 @@ const banDurationHours = () => [
                                      
  
 
-const createBanForm = (document          , userId         , username        )                  => {
+// The network block is owner only (api/bans.ts), so only the owner gets its box.
+const createBanForm = (document          , userId         , username        , viewer                                       )                  => {
   const form = createForm(document, "admin-ban", [
     createInput(document, {
       id: `ban-reason-${userId}-${Math.random().toString(36).slice(2, 8)}`,
@@ -71,12 +72,12 @@ const createBanForm = (document          , userId         , username        )   
       options: banDurationHours(),
       description: t("desk.bans.durationHelp"),
     }),
-    createCheckbox(document, {
+    ...(viewer?.role === "owner" ? [createCheckbox(document, {
       id: `ban-ip-${userId}-${Math.random().toString(36).slice(2, 8)}`,
       name: "ipBan",
       label: t("desk.bans.ipLabel"),
       description: t("desk.bans.ipHelp"),
-    }),
+    })] : []),
   ], t("desk.bans.banButton"));
   form.dataset.userId = String(userId);
   return form;

@@ -3,7 +3,8 @@ name: Tests
 # Partly adapted from Discourse's tests workflow
 # (https://github.com/discourse/discourse, GPL-2.0-or-later): the triggers,
 # concurrency, checkout retries and timeout. The forum is one Node project, so
-# there is a single job instead of Discourse's Rails/Ember matrix.
+# there is no Rails/Ember matrix; the second job runs the same suite on the
+# plain-server runtime's pieces (deploy/host/, FORUM_TEST_RUNTIME=server).
 on:
   pull_request:
     paths-ignore:
@@ -44,3 +45,25 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+
+  test-server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+        env:
+          # Fail stalled fetches so checkout retries them
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 30
+      # The pnpm version comes from package.json "packageManager".
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run test:server

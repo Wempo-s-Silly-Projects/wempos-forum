@@ -40,6 +40,7 @@
 // arm "a" and the desk says why.
 import { forumDb } from "./forum-db.ts";
 import { nowSeconds, hex } from "./crypto.ts";
+import { wroteRow } from "./write-result.ts";
 
 export const PRODUCTION_ORIGIN = "https://wempos-forum.com";
 export const EXPERIMENT_PREFIX = "experiment.";
@@ -197,7 +198,7 @@ export async function recordVote(
   const inserted = await forumDb(env).prepare(
     "INSERT OR IGNORE INTO site_settings (key, value, updated_at) VALUES (?, '1', ?)",
   ).bind(marker, now).run();
-  if (Number(inserted.meta?.changes) !== 1) return false;
+  if (!wroteRow(inserted)) return false;
   const tally = await readTally(env, id, state.started);
   const next = { ...tally, [arm]: { ...tally[arm], [vote]: Number(tally[arm][vote]) + 1 } };
   // One statement: a fresh run's first vote replaces the old run's tally;
@@ -222,7 +223,7 @@ export async function recordExposure(
   const inserted = await forumDb(env).prepare(
     "INSERT OR IGNORE INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)",
   ).bind(marker, JSON.stringify({ arm, at }), at).run();
-  return Number(inserted.meta?.changes) === 1;
+  return wroteRow(inserted);
 }
 
 // Old run markers (votes and exposures) mean nothing after a restart; drop

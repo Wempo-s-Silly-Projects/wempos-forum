@@ -10,6 +10,7 @@ version = 1
 [[annotations]]
 path = [
   "public/locales/**",
+  "i18n/**",
   "public/icons/**",
   "public/og-image.svg",
   "public/og-image.png",
@@ -27,6 +28,7 @@ path = [
   "tsconfig.json",
   "tsconfig.client.json",
   "tests/typescript-nocheck*.json",
+  "tests/e2e/files/**",
   "worker-configuration.d.ts",
   ".dev.vars.example",
   ".gitignore",
@@ -42,6 +44,7 @@ path = [
   "translator.yml",
   "wempos-forum.sublime-project",
   ".gitleaks.toml",
+  ".gitleaksignore",
   ".mcp.json",
   ".bestpractices.json",
   ".semgrepignore",
@@ -359,3 +362,27 @@ path = ["public/polytoria/runner.js", "public/polytoria/prelude.luau"]
 precedence = "override"
 SPDX-FileCopyrightText = ["2026 ItsWempo", "2019-2025 Roblox Corporation", "Polytoria contributors"]
 SPDX-License-Identifier = "AGPL-3.0-or-later AND MPL-2.0 AND MIT"
+
+# Settings for the "Deploy to Cloudflare" community copy (deploy/community/),
+# and the same files once scripts/community-template.ts moves them to the root.
+[[annotations]]
+path = ["deploy/community/**", "wrangler.jsonc"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 ItsWempo"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# Made-up MySQL dumps the old-forum import tests read
+# (tests/import-forums*.test.ts). No real forum data.
+[[annotations]]
+path = "tests/fixtures/import-forums/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 ItsWempo"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# Made-up MyBB and Flarum dumps the import tests read
+# (tests/import-mybb*.test.ts, tests/import-flarum*.test.ts). No real forum data.
+[[annotations]]
+path = ["tests/fixtures/import-mybb/**", "tests/fixtures/import-flarum/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 ItsWempo"
+SPDX-License-Identifier = "AGPL-3.0-or-later"

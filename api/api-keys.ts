@@ -41,6 +41,7 @@ import { nowSeconds, randomToken, sha256Hex } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { publicRole } from "./core/roles.ts";
 import { unreadCount } from "./notifications.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 export const API_KEYS_MODULE = "user-api-keys";
 export const API_KEYS_PATH = "/api/api-keys";
@@ -116,7 +117,7 @@ async function createKey(request: Request, env: Env): Promise<Response> {
   const prefix = secret.slice(0, DISPLAY_PREFIX_CHARS);
   const result = await forumDb(env).prepare(CREATE_SQL)
     .bind(userId, name, await sha256Hex(token), prefix, scopes.join(","), nowSeconds(), userId, MAX_KEYS_PER_USER).run();
-  if (Number(result?.meta?.changes) !== 1) throw new HttpError(409, `you already have ${MAX_KEYS_PER_USER} keys. delete one first.`);
+  if (!wroteRow(result)) throw new HttpError(409, `you already have ${MAX_KEYS_PER_USER} keys. delete one first.`);
   return json({ id: Number(result.meta.last_row_id), token, prefix, scopes }, 201, NO_STORE);
 }
 
@@ -124,7 +125,7 @@ async function deleteKey(request: Request, env: Env, path: string): Promise<Resp
   const session = await requireUser(request, env);
   await rateLimit(request, env, "write", "api-keys:" + Number(session.user.id));
   const result = await forumDb(env).prepare("DELETE FROM api_keys WHERE id = ? AND user_id = ?").bind(idOf(path), Number(session.user.id)).run();
-  if (Number(result?.meta?.changes) !== 1) throw new HttpError(404, NOT_FOUND);
+  if (!wroteRow(result)) throw new HttpError(404, NOT_FOUND);
   return json({ ok: true }, 200, NO_STORE);
 }
 
@@ -143,7 +144,7 @@ async function holderOf(request: Request, env: Env): Promise<KeyHolder> {
   if (row.last_used_at === null || Number(row.last_used_at) < at - TOUCH_EVERY_SECONDS) {
     await forumDb(env).prepare("UPDATE api_keys SET last_used_at = ? WHERE id = ?").bind(at, Number(row.key_id)).run();
   }
-  return { keyId: Number(row.key_id), userId: Number(row.user_id), username: String(row.username), role: String(row.role), scopes: splitScopes(row.scopes) };
+  return { keyId: Number(row.key_id), userId: Number(row.user_id), username: String(row.username), role: publicRole(String(row.role)), scopes: splitScopes(row.scopes) };
 }
 
 async function handleKeyRoute(request: Request, env: Env, path: string): Promise<Response> {
@@ -153,7 +154,7 @@ async function handleKeyRoute(request: Request, env: Env, path: string): Promise
   const holder = await holderOf(request, env);
   if (!holder.scopes.includes(scope as KeyScope)) throw new HttpError(403, "that key can't do that.");
   if (scope === "unread") return json({ unread: await unreadCount(env, holder.userId, holder.role) }, 200, NO_STORE);
-  return json({ id: holder.userId, username: holder.username, role: publicRole(holder.role), scopes: holder.scopes }, 200, NO_STORE);
+  return json({ id: holder.userId, username: holder.username, role: holder.role, scopes: holder.scopes }, 200, NO_STORE);
 }
 
 export async function handleApiKeyRoutes(request: Request, env: Env, url: URL): Promise<Response | null> {

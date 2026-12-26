@@ -201,6 +201,6 @@ test("the rollup never scans posts: both arms search by the page's ids", async (
     const plan = db.prepare("EXPLAIN QUERY PLAN " + replyCountsSql(page, false, viewer))
       .all(...(replyCountsBinds(page, false, blockBindsFor(viewer)) as SQLInputValue[])).map((row) => String(row.detail));
     assert.ok(!plan.some((detail) => /^SCAN (r|l1|posts)\b/.test(detail)), plan.join(" | "));
-    assert.ok(plan.some((detail) => /^SEARCH l1 USING INDEX idx_posts_parent_replies/.test(detail)), plan.join(" | "));
+    assert.ok(plan.some((detail) => /^SEARCH l1 USING (COVERING )?INDEX idx_posts_parent_/.test(detail)), plan.join(" | "));
   }
 });

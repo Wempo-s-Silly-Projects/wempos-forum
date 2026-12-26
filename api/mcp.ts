@@ -52,9 +52,11 @@
 // lobbyOnlineCount, read-time ban filter included); lobby_post (token-gated)
 // runs POST /api/chat's gates — assertNotBanned, the "write" rate tier, then
 // chat.mjs insertLobbyMessage (500-char cap, word filter, insert, @mentions).
+import { wroteRow } from "./core/write-result.ts";
 import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { THREAD_REPLY_INSERT_SQL } from "../constants.ts";
 import { LOBBY_CHAT_MAX_CHARS, insertLobbyMessage, lobbyMessageRows, lobbyOnlineCount } from "./chat.ts";
+import { liveMemberIds } from "./live/live.ts";
 import { publicRole } from "./core/roles.ts";
 import { BOARD_VALUES, GENERAL_BOARD_DEFAULT, SUGGESTIONS_BOARD, boardField, isStaffOnlyBoard } from "./boards.ts";
 import { applyWordFilter } from "./filter.ts";
@@ -72,7 +74,7 @@ import { serializeError } from "serialize-error";
 import type { CallToolResult, ListToolsResult } from "@modelcontextprotocol/server";
 import { normalizeBodyText } from "./core/text.ts";
 import { postById } from "./core/shapers.ts";
-import { VIEWABLE_POST_BINDS, canViewPost, viewablePostSql } from "./core/visibility.ts";
+import { VIEWABLE_POST_BINDS, canViewPost, replyRefusal, viewablePostSql } from "./core/visibility.ts";
 import { viewerBlockFilterSql } from "./core/blocks.ts";
 import { maskSpoilers, maskedExcerpt } from "./core/spoilers.ts";
 import { siteOrigin } from "./core/site.ts";
@@ -782,7 +784,7 @@ async function resolveReplyTarget(env: Env, agent: Agent, targetId: number) {
     threadBoard = parent.board || GENERAL_BOARD_DEFAULT;
   }
   if (!(await canViewPost(env, target, agent))) {
-    throw new HttpError(400, "replies are closed while this post's author is banned.");
+    throw await replyRefusal(env, Number(target.id));
   }
   return { target, bumpTargetId, threadBoard };
 }
@@ -804,7 +806,7 @@ async function createReply(env: Env, args: Args, ctx: AgentCtx) {
     agent.id, targetId, message, now, now, threadBoard, null, null, null,
     targetId, agent.id, now, null, agent.id, null], agent, bumpTargetId, now);
   const results = await db.batch([db.prepare(insertSql).bind(...insertValues)]);
-  if (Number(results[0]?.meta?.changes) !== 1) {
+  if (!wroteRow(results[0])) {
     // A parallel reply landed inside the cooldown: the same slow_mode refusal.
     await assertSlowModeAllows(db, agent, bumpTargetId);
     throw new HttpError(409, "this post isn't public anymore, or your account can't post right now.");
@@ -952,7 +954,7 @@ async function lobbyRead(env: Env, args: Args, viewer: Agent | null = null): Pro
   if ("error" in parsed) return parsed;
   const db = forumDb(env);
   const rows = await lobbyMessageRows(db, parsed.after, parsed.limit, viewer);
-  const online = await lobbyOnlineCount(db);
+  const online = await lobbyOnlineCount(db, await liveMemberIds(env));
   const latestId = rows.length ? Number(rows[rows.length - 1]?.id) : (parsed.after || 0);
   return { data: { messages: rows.map(shapeLobbyMessage), online, latest_id: latestId } };
 }

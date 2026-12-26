@@ -36,6 +36,7 @@ import {
   blobToUint8Array, cachedImageResponse, createAvatarVersion, imageResponse, inspectImageUpload,
 } from "./core/images.ts";
 import { shortcodeSrc } from "../src/client/twemoji-flags.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 export const MAX_EMOJI_BYTES = 128 * 1024;
 export const MAX_EMOJI_SIDE = 256;
@@ -224,7 +225,7 @@ async function remove(request: Request, env: Env, id: number) {
       ? "DELETE FROM community_emoji WHERE id = ?"
       : "DELETE FROM community_emoji WHERE id = ? AND uploader_id = ? AND status = 'pending'",
   ).bind(...(staff ? [id] : [id, session.user.id])).run();
-  if (Number(result.meta?.changes) !== 1) throw new HttpError(404, NOT_FOUND);
+  if (!wroteRow(result)) throw new HttpError(404, NOT_FOUND);
   return json({ deleted: true, id });
 }
 
@@ -253,7 +254,7 @@ async function decide(request: Request, env: Env, id: number, approve: boolean) 
       "UPDATE community_emoji SET status = 'approved', decided_by = ?, decided_at = ? WHERE id = ? AND status = 'pending'",
     ).bind(session.user.id, nowSeconds(), id).run()
     : await db.prepare("DELETE FROM community_emoji WHERE id = ? AND status = 'pending'").bind(id).run();
-  if (Number(result.meta?.changes) !== 1) throw new HttpError(404, NOT_FOUND);
+  if (!wroteRow(result)) throw new HttpError(404, NOT_FOUND);
   return json(approve ? { approved: true, id } : { rejected: true, id });
 }
 

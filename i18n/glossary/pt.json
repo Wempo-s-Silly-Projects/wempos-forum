@@ -1,0 +1,203 @@
+{
+ "address": "Brazilian Portuguese (pt-BR) for the whole file (lead decision): 'você' everywhere (seu/sua), never 'tu/teu/tua'; BR vocabulary (tela, usuário, cadastrar, compartilhar, salvar)",
+ "voice": "easygoing Brazilian forum Portuguese: short, friendly, everyday words (tenta de novo?, pronto!), lowercase starts like the English, ':3' kept, no stiff 'prezado usuário' tone",
+ "confidence": "high",
+ "terms": {
+  "password": {
+   "use": [
+    "senha"
+   ],
+   "avoid": [
+    "palavra-passe"
+   ]
+  },
+  "passphrase": {
+   "use": [
+    "frase de acesso"
+   ],
+   "avoid": [
+    "palavra-passe"
+   ]
+  },
+  "secret": {
+   "use": [
+    "chave secreta",
+    "segredo"
+   ],
+   "avoid": []
+  },
+  "passkey": {
+   "use": [
+    "chave de acesso"
+   ],
+   "avoid": []
+  },
+  "recovery code": {
+   "use": [
+    "código de recuperação"
+   ],
+   "avoid": [
+    "código de backup"
+   ]
+  },
+  "backup code": {
+   "use": [
+    "código de backup",
+    "códigos de backup"
+   ],
+   "avoid": [
+    "código de recuperação"
+   ]
+  },
+  "two-factor": {
+   "use": [
+    "verificação em duas etapas",
+    "2FA"
+   ],
+   "avoid": []
+  },
+  "sign in": {
+   "use": [
+    "entrar",
+    "fazer login"
+   ],
+   "avoid": [
+    "iniciar sessão"
+   ]
+  },
+  "sign out": {
+   "use": [
+    "sair"
+   ],
+   "avoid": [
+    "terminar sessão"
+   ]
+  },
+  "account": {
+   "use": [
+    "conta"
+   ],
+   "avoid": []
+  },
+  "post": {
+   "use": [
+    "post",
+    "publicação"
+   ],
+   "avoid": []
+  },
+  "reply": {
+   "use": [
+    "resposta",
+    "responder"
+   ],
+   "avoid": []
+  },
+  "board": {
+   "use": [
+    "quadro"
+   ],
+   "avoid": [
+    "secção"
+   ]
+  },
+  "admin": {
+   "use": [
+    "admin"
+   ],
+   "avoid": []
+  },
+  "owner": {
+   "use": [
+    "dono"
+   ],
+   "avoid": []
+  },
+  "ban": {
+   "use": [
+    "banir",
+    "banido",
+    "banimento"
+   ],
+   "avoid": []
+  },
+  "report": {
+   "use": [
+    "denúncia",
+    "denunciar"
+   ],
+   "avoid": [
+    "relatório"
+   ]
+  },
+  "block": {
+   "use": [
+    "bloquear"
+   ],
+   "avoid": []
+  },
+  "mute": {
+   "use": [
+    "silenciar"
+   ],
+   "avoid": []
+  },
+  "profile": {
+   "use": [
+    "perfil"
+   ],
+   "avoid": []
+  },
+  "draft": {
+   "use": [
+    "rascunho"
+   ],
+   "avoid": []
+  },
+  "notification": {
+   "use": [
+    "notificação"
+   ],
+   "avoid": []
+  },
+  "bookmark": {
+   "use": [
+    "salvos",
+    "salvar"
+   ],
+   "avoid": []
+  },
+  "forum": {
+   "use": [
+    "fórum"
+   ],
+   "avoid": []
+  },
+  "member": {
+   "use": [
+    "membro"
+   ],
+   "avoid": []
+  },
+  "guest": {
+   "use": [
+    "visitante"
+   ],
+   "avoid": []
+  },
+  "link": {
+   "use": [
+    "link"
+   ],
+   "avoid": [
+    "ligação"
+   ]
+  },
+  "CAPTCHA": {
+   "use": [
+    "CAPTCHA"
+   ],
+   "avoid": []
+  }
+ }
+}

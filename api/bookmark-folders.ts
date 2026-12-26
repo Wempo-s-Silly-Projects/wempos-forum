@@ -42,6 +42,7 @@ import { canViewPost } from "./core/visibility.ts";
 import { attachmentRowsForView } from "./attachments.ts";
 import { visibleSavedFilter } from "./bookmarks.ts";
 import { FEED_PAGE_SIZE } from "../constants.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 export const FOLDER_NAME_MAX = 40;
 export const FOLDERS_MAX = 20;
@@ -118,7 +119,7 @@ async function createFolder(request: Request, env: Env) {
     if (isUniqueClash(error)) throw duplicateName();
     throw error;
   }
-  if (Number(result.meta?.changes) !== 1) throw new HttpError(400, "you can have up to " + FOLDERS_MAX + " folders.");
+  if (!wroteRow(result)) throw new HttpError(400, "you can have up to " + FOLDERS_MAX + " folders.");
   const folder = await ownFolder(env, user.id, Number(result.meta.last_row_id));
   return json({ folder: publicFolder(folder) }, 201);
 }
@@ -141,7 +142,7 @@ async function deleteFolder(request: Request, env: Env, folderId: number): Promi
   const user = await writer(request, env);
   const result = await forumDb(env).prepare("DELETE FROM bookmark_folders WHERE id = ? AND user_id = ?")
     .bind(folderId, user.id).run();
-  if (Number(result?.meta?.changes) !== 1) throw folderNotFound();
+  if (!wroteRow(result)) throw folderNotFound();
   return json({ ok: true });
 }
 

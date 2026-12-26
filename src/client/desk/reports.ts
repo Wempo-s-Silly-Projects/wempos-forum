@@ -78,7 +78,7 @@ const createReportQueue = (reports: readonly QueueReport[], document: Document, 
       form.append(button);
       actions.append(form);
     }
-    const banForm = createBanForm(document, report.post.author.id, report.post.author.username);
+    const banForm = createBanForm(document, report.post.author.id, report.post.author.username, currentUser);
     actions.append(banForm);
     // Wave 2026-11-21-9: hide the author's spam run in one confirmed action.
     actions.append(createHideRecentForm(document, report.post.author.id, report.post.author.username, report.id));
@@ -117,7 +117,7 @@ const createReportQueue = (reports: readonly QueueReport[], document: Document, 
 // queues became one Reports tab). Ban affordance (v3.0.2): the same admin-ban
 // form as the post-report queue lets the mod act on the reported member here;
 // the generic data-form="admin-ban" submit handler picks it up unchanged.
-const createProfileReportQueue = (reports: readonly ProfileReport[], document: Document) => {
+const createProfileReportQueue = (reports: readonly ProfileReport[], document: Document, currentUser: { role?: unknown } | null = null) => {
   const node = <K extends keyof HTMLElementTagNameMap>(tagName: K, className: string, text?: string): HTMLElementTagNameMap[K] => {
     const made = document.createElement(tagName);
     made.className = className;
@@ -141,7 +141,7 @@ const createProfileReportQueue = (reports: readonly ProfileReport[], document: D
     const visit = node("a", "button button-quiet", t("admin.viewProfile"));
     visit.href = "/users/" + encodeURIComponent(report.profileUsername);
     visit.setAttribute("data-app-link", "");
-    item.append(head, reason, resolve, visit, createBanForm(document, report.profileUserId, report.profileUsername));
+    item.append(head, reason, resolve, visit, createBanForm(document, report.profileUserId, report.profileUsername, currentUser));
     container.append(item);
   }
   return container;

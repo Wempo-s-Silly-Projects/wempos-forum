@@ -69,14 +69,15 @@ export async function handleBulkRoutes(request: Request, env: Env, url: URL): Pr
   const inList = marks(eligible.length);
   const out = await db.batch([
     // The visibility guard keeps a concurrent hide from being double-counted.
-    db.prepare(`UPDATE posts SET visibility = 'hidden' WHERE id IN (${inList}) AND visibility = 'public'`).bind(...eligible),
+    db.prepare(`UPDATE posts SET visibility = 'hidden' WHERE id IN (${inList}) AND visibility = 'public' RETURNING id`).bind(...eligible),
     ...eligible.map((id) => postHoldStatement(db, id, "staff", me, now)),
     db.prepare(`UPDATE reports SET status = 'actioned', resolved_at = ?, resolved_by = ? WHERE post_id IN (${inList}) AND status = 'open'`)
       .bind(now, me, ...eligible),
     db.prepare(`DELETE FROM report_claims WHERE report_id IN (SELECT id FROM reports WHERE post_id IN (${inList}) AND status <> 'open')`)
       .bind(...eligible),
   ]);
-  const hidden = Number(out[0]?.meta?.changes) || 0;
+  // RETURNING, not meta.changes: D1 also counts the guest-cache trigger rows.
+  const hidden = out[0]?.results?.length ?? 0;
   if (!hidden) throw new HttpError(409, "another admin already hid those posts.");
   await db.prepare(
     "INSERT INTO mod_staff_events (actor_id, action, reason, before_json, after_json, created_at) VALUES (?, 'bulk_hide', ?, ?, ?, ?)",

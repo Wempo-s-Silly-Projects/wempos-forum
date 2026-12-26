@@ -39,6 +39,7 @@
 // env.CHAT_LINK_TOKEN (a secret on BOTH workers, never in git; the
 // constant-time compare below is the whole auth for redeem). Only ids and
 // usernames ever leave: no email, no hash, no session.
+import { wroteRow } from "./core/write-result.ts";
 import { forumDb } from "./core/forum-db.ts";
 import { requireAccountsV2 } from "./core/accounts-v2.ts";
 import { assertNotBanned, readSession } from "./core/auth.ts";
@@ -112,7 +113,7 @@ async function redeemLink(request: Request, env: Env) {
   if (!row) throw refused;
   // Single use: whoever deletes the row wins; a second redeem finds nothing.
   const spent = await forumDb(env).prepare("DELETE FROM chat_link_codes WHERE code_hash = ?").bind(codeHash).run();
-  if (Number(spent?.meta?.changes) !== 1) throw refused;
+  if (!wroteRow(spent)) throw refused;
   try {
     await assertNotBanned(env, Number(row.user_id));
   } catch {

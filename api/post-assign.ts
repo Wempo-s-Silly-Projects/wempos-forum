@@ -43,6 +43,7 @@ import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { getSetting } from "./core/site-settings.ts";
 import { maskSpoilers } from "./core/spoilers.ts";
 import { ACTIVE_BAN_SQL } from "./core/visibility.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 export const ASSIGN_MODULE = "discourse-assign";
 export const ASSIGN_ROUTE = "/api/admin/assignments";
@@ -187,7 +188,7 @@ async function assign(request: Request, env: Env, postId: number): Promise<Respo
     ));
   }
   const [wrote] = await db.batch(statements);
-  if (Number(wrote?.meta?.changes) !== 1) {
+  if (!wroteRow(wrote)) {
     throw new HttpError(409, `${target.username} already has ${cap} posts to look at. unassign one first.`);
   }
   return json({ assignee: { id: assigneeId, username: String(target.username) } });
@@ -209,7 +210,7 @@ async function unassign(request: Request, env: Env, postId: number): Promise<Res
       "INSERT INTO post_assignment_events (post_id, actor_id, assignee_id, action, created_at) SELECT ?, ?, ?, 'unassign', ? WHERE changes() = 1",
     ).bind(postId, actorId, assigneeId, now),
   ]);
-  if (Number(removed?.meta?.changes) !== 1) throw new HttpError(404, ERROR_CODES.not_found);
+  if (!wroteRow(removed)) throw new HttpError(404, ERROR_CODES.not_found);
   return json({ ok: true });
 }
 

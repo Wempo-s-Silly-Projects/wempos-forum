@@ -5,7 +5,7 @@ name: REUSE
 
 on:
   push:
-    branches: [development]
+    branches: [development, production]
   pull_request:
 
 permissions:

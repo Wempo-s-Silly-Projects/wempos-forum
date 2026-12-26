@@ -31,7 +31,9 @@
 // Polling while the panel is open refreshes the thread list and the open
 // conversation every 5s; while closed, an unread-counter refresh rides every
 // 30s. Every timer sleeps while document.hidden — background tabs make no
-// requests. Sends are single-flight: the in-flight flag and the disabled
+// requests. With a live connection (live.ts) the badge isn't polled at all and
+// an open panel only double-checks now and then: a new message says so itself.
+// Sends are single-flight: the in-flight flag and the disabled
 // button both gate the action, so Enter and a double click can never queue
 // two POSTs for one message (the 11-12 double-send defect, killed at the UI).
 // Split by feature (wave 2026-11-21-5): this module keeps the boot law, the
@@ -51,15 +53,54 @@ import {
 } from "./chat-widget-threads.ts";
 import { openThread, paintConversation } from "./chat-widget-composer.ts";
 import { sessionKnown, state } from "./state.ts";
+import { startSharedPoll } from "./shared-poll.ts";
+import { liveConnected, onLive } from "./live.ts";
 
 const PANEL_POLL_MS = 5_000;
 const UNREAD_POLL_MS = 30_000;
 const LOBBY_POLL_MS = 15_000;
+// How often an open panel still asks while the live connection is up (read
+// marks, deleted messages and the online line have no signal of their own).
+const LIVE_PANEL_POLL_MS = 30_000;
+const LIVE_LOBBY_POLL_MS = 60_000;
 
 let launcher: HTMLButtonElement | null = null;
 let panel: HTMLDivElement | null = null;
 let panelTimer: ReturnType<typeof setInterval> | null = null;
 let lobbyTimer: ReturnType<typeof setInterval> | null = null;
+let missedWhileHidden = false;
+
+// A timer tick counts only every liveMs while connected, every time otherwise.
+const paced = (liveMs: number): (() => boolean) => {
+  let last = Date.now();
+  return () => {
+    if (liveConnected() && Date.now() - last < liveMs) return false;
+    last = Date.now();
+    return true;
+  };
+};
+
+// The badge, the list and the open conversation, from the server.
+const refreshDms = (): void => {
+  const refresh = [refreshUnread().catch(() => { /* keep painted data */ })];
+  if (ui.open && ui.activeThread) refresh.push(openThread(ui.activeThread, { silent: true }));
+  Promise.all(refresh).catch(() => { /* next tick retries */ });
+};
+
+const listenLive = (): void => {
+  const dmsChanged = () => {
+    if (document.hidden) missedWhileHidden = true;
+    else refreshDms();
+  };
+  onLive("dm", dmsChanged);
+  onLive("hello", ({ gap }) => { if (gap) dmsChanged(); });
+  onLive("lobby", () => { if (ui.open && ui.lobbyAvailable && !document.hidden) pollLobbySafely(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || !missedWhileHidden) return;
+    missedWhileHidden = false;
+    refreshDms();
+  });
+};
 
 // Locale-aware stamp (wave 2026-11-21-3); the keyed short forms below stay
 // only for runtimes without Intl.RelativeTimeFormat.
@@ -87,8 +128,10 @@ const boot = async () => {
   // rather than probing /api/dm/threads for a 401 on every signed-out page.
   await sessionKnown();
   if (!state.currentUser) return;
+  let booted: Awaited<ReturnType<typeof loadThreads>>;
   try {
-    applyConversations(await loadThreads());
+    booted = await loadThreads();
+    applyConversations(booted);
   } catch {
     return;
   }
@@ -121,10 +164,25 @@ const boot = async () => {
     ui.lobbyAvailable = false;
   }
   paintBadge();
-  setInterval(() => {
-    if (document.hidden || ui.open) return;
-    refreshUnread().catch(() => { /* transient — the ui.badge keeps its last value */ });
-  }, UNREAD_POLL_MS);
+  // The closed-panel unread poll (request budget, docs/request-budget.md):
+  // one request per 30s shared by every open tab of this account, none from
+  // hidden tabs, none while this tab's panel is open (its own 5s poll covers
+  // the badge then). The boot read above is the first answer.
+  startSharedPoll({
+    key: "dm-unread:" + String(state.currentUser?.id ?? ""),
+    intervalMs: UNREAD_POLL_MS,
+    load: loadThreads,
+    apply: (result) => {
+      // A failed read is transient: the badge keeps its last value.
+      if (!result.ok) return;
+      applyConversations(result.value);
+      paintBadge();
+      if (ui.open && !ui.activeThread) paintThreadList();
+    },
+    primed: { value: booted },
+    paused: () => ui.open || liveConnected(),
+  });
+  listenLive();
 };
 
 const togglePanel = () => {
@@ -210,17 +268,15 @@ const openPanel = async () => {
   // the staff delete arm); the poll below only appends past lobbyLastId.
   paintLobbyLog();
   paintThreadList();
+  const panelDue = paced(LIVE_PANEL_POLL_MS);
   panelTimer = setInterval(() => {
-    if (document.hidden) return;
-    const refresh = [refreshUnread().catch(() => { /* keep painted data */ })];
-    if (ui.activeThread) refresh.push(openThread(ui.activeThread, { silent: true }));
-    Promise.all(refresh).catch(() => { /* next tick retries */ });
+    if (!document.hidden && panelDue()) refreshDms();
   }, PANEL_POLL_MS);
   if (ui.lobbyAvailable) {
     lobbyTab.hidden = false;
+    const lobbyDue = paced(LIVE_LOBBY_POLL_MS);
     lobbyTimer = setInterval(() => {
-      if (document.hidden) return;
-      pollLobbySafely();
+      if (!document.hidden && lobbyDue()) pollLobbySafely();
     }, LOBBY_POLL_MS);
   }
   showTab(ui.lobbyAvailable ? "lobby" : "dms");

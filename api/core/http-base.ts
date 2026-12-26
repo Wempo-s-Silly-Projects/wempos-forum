@@ -226,7 +226,9 @@ export function makeHttp({
   function requireMutationApplied<T extends { readonly meta?: { readonly changes?: unknown } } | null | undefined>(
     result: T,
   ): T {
-    if (Number(result?.meta?.changes) !== 1) {
+    // At least one row, not exactly one: D1 also counts trigger and cascade
+    // rows (api/core/write-result.ts).
+    if (!(Number(result?.meta?.changes) >= 1)) {
       throw new HttpError(403, "this account is banned right now.");
     }
     return result;

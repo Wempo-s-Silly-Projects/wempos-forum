@@ -25,6 +25,7 @@
 // network hash IP bans use (requestIpHash: HMAC with PASSWORD_PEPPER, /64 for
 // IPv6). Rows are "signup_ip.<YYYY-MM-DD>.<hash>" in site_settings; earlier
 // days are pruned on every counted sign-up, so nothing outlives a day.
+import { wroteRow } from "./write-result.ts";
 import { forumDb } from "./forum-db.ts";
 import { requestIpHash } from "./auth.ts";
 import { nowSeconds } from "./crypto.ts";
@@ -48,7 +49,7 @@ export async function takeSignupSlot(env: Env, request: Request): Promise<string
   ).bind(key, nowSeconds(), cap).run();
   await forumDb(env).prepare("DELETE FROM site_settings WHERE key >= ?1 AND key < ?2")
     .bind(SIGNUP_IP_PREFIX, SIGNUP_IP_PREFIX + day).run();
-  return Number(result?.meta?.changes ?? 0) === 1 ? key : false;
+  return wroteRow(result) ? key : false;
 }
 
 // Gives the slot back when the account couldn't be made after all.

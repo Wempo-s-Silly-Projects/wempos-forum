@@ -29,6 +29,7 @@
 // it replaces, and only while nobody has replied to or reacted to the post.
 // Those guards run inside the UPDATE itself, so a reply landing mid-edit sends
 // the edit down the normal, recorded path.
+import { wroteRow } from "./write-result.ts";
 import { forumDb } from "./forum-db.ts";
 import { HttpError } from "./http.ts";
 import { nowSeconds } from "./crypto.ts";
@@ -83,5 +84,5 @@ export async function tryQuietEdit(
     "AND NOT EXISTS (SELECT 1 FROM posts child WHERE child.parent_id = ?2) " +
     "AND NOT EXISTS (SELECT 1 FROM reactions WHERE reactions.post_id = ?2)",
   ).bind(message, Number(post.id), editorId, since).run();
-  return Number(result?.meta?.changes ?? 0) === 1;
+  return wroteRow(result);
 }

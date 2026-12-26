@@ -55,7 +55,8 @@ interface ActiveBan {
   expiresAt?: string | number | null;
 }
 
-const createBanForm = (document: Document, userId: unknown, username: string): HTMLFormElement => {
+// The network block is owner only (api/bans.ts), so only the owner gets its box.
+const createBanForm = (document: Document, userId: unknown, username: string, viewer: { role?: unknown } | null | undefined): HTMLFormElement => {
   const form = createForm(document, "admin-ban", [
     createInput(document, {
       id: `ban-reason-${userId}-${Math.random().toString(36).slice(2, 8)}`,
@@ -71,12 +72,12 @@ const createBanForm = (document: Document, userId: unknown, username: string): H
       options: banDurationHours(),
       description: t("desk.bans.durationHelp"),
     }),
-    createCheckbox(document, {
+    ...(viewer?.role === "owner" ? [createCheckbox(document, {
       id: `ban-ip-${userId}-${Math.random().toString(36).slice(2, 8)}`,
       name: "ipBan",
       label: t("desk.bans.ipLabel"),
       description: t("desk.bans.ipHelp"),
-    }),
+    })] : []),
   ], t("desk.bans.banButton"));
   form.dataset.userId = String(userId);
   return form;

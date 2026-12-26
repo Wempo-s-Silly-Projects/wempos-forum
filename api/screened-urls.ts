@@ -40,6 +40,7 @@ import { HttpError, json, rateLimit, readJson, requireMutationApplied } from "./
 import { isModuleOn } from "./core/modules.ts";
 import { publicRole } from "./core/roles.ts";
 import { executionContextFor } from "./search-index.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 export const SCREENED_URLS_MODULE = "screened-urls";
 export const SCREENED_URL_PREFIX = "screened_url.";
@@ -214,7 +215,7 @@ export async function screenPost(
       "SELECT 'AutoMod', 'report', 'post', ?, ?, ?, ? WHERE NOT EXISTS (" +
       "SELECT 1 FROM automod_actions WHERE action = 'report' AND target_type = 'post' AND target_id = ?)",
     ).bind(postId, authorId, reason, now, postId).run();
-    flagged = Number(logged?.meta?.changes) === 1;
+    flagged = wroteRow(logged);
   }
   await db.batch(hits.map((entry) => {
     const match = { link: entry.link, postId, authorId, at: now, reported: flagged && entry.data.action === "flag" };
