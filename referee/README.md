@@ -29,10 +29,15 @@ The referee's own tests: `node --test referee/tests/`.
 
 - **Route inventory** (`lib/inventory.js`): every path string and anchored
   path regex in `worker.*`, `api/**` and the client router; regexes become
-  example paths with seeded ids and names. Development: 330 patterns.
+  example paths with seeded ids and names. Development: 345 patterns.
 - **Real requests** (`data/harvested.jsonl`): 8,756 requests captured by
   running development's old test suite with `worker.fetch` wrapped
   (6,252 distinct, real bodies, 710 route+method shapes).
+- **Writes that really work** (`data/working.jsonl`, `lib/working.js`): the old
+  suite mostly tests refusals, and a request refused at the door never meets
+  the rules behind it. So for each write there is a request development said
+  yes to, asked by everyone, about every post, with each field right at every
+  limit the code names (in letters and in emoji) and with contact details in it.
 - **Twists on them** (`lib/cases.js`): the same write twice, the same write
   retried with the same retry key, text wrapped in spaces, every field and
   every query parameter with odd values, and every kind of viewer.
@@ -45,23 +50,28 @@ The referee's own tests: `node --test referee/tests/`.
   whose ban, silence or session ends this very second) plus guest, guest
   session and relay token, and a forum with a row in nearly every table.
   Template files are built once; every build gets byte-identical copies, so
-  the second build never seeds anything.
+  the second build never seeds anything. A build that brings migrations of its
+  own gets copies with those applied, as after its deploy.
 - **Worlds** (`WORLDS` in `lib/world.js`): the defaults, every module on, every
   module off, every setting off its default, login required, maintenance,
   every limiter refusing, the admin host, connected to the other apps, an
-  empty forum, and lists longer than a page (modules off and on).
-- **Determinism** (`lib/determinism.js`): frozen clock, seeded randomness
-  per case (SQL's own `random()` too), fake network (outbound fetches recorded), fake AI and mail.
+  empty forum, lists longer than a page (modules off and on), and one where
+  every feature is in use and every capped list is exactly full (`lib/laden.js`).
+- **Determinism** (`lib/determinism.js`): frozen clock and seeded randomness
+  per case, SQL's own `'now'` and `random()` included, fake network (outbound fetches recorded), fake AI and mail.
 - **Recording** (`lib/runner.js`): status, all headers, body (JSON parsed),
   rate-limit calls with keys, outbound calls, and a row-level database diff
   after every write. Fresh database copy after any write.
 - **Comparing** (`lib/compare.js`): CSP by directive, list headers as sets,
-  cookies by name + attributes, JSON deep diff, DB diff per table.
+  cookies by name + attributes, JSON deep diff, DB diff per table. A page is
+  compared by what is on it, without comments, and by its scripts apart.
   `triage.json` holds reviewed intended differences (each with a reason).
+  `REFEREE_TRIAGE=<file>` adds a second list from outside the repository, for a
+  difference that can't be described in public yet.
 
 ## Keeping the hidden set hidden
 
-`/mnt/project-files/multiverse-referee/heldout/` holds seeded changes written
-by someone who didn't build the referee. Whoever tunes the referee never opens
+The newest `heldout*` folder in `/mnt/project-files/multiverse-referee/` holds
+seeded changes written by someone who didn't build the referee. Whoever tunes the referee never opens
 them and scores with `--quiet`. Once a miss from that set is used to improve
 the referee, the set is spent and a new one has to be written.

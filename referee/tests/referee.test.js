@@ -25,9 +25,10 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { applyTriage, diffRecordings } from "../lib/compare.js";
 import { openDatabase } from "../lib/d1.js";
+import { EPOCH_MS, setClock } from "../lib/determinism.js";
 import { templatesFor } from "../lib/record.js";
 import { readJsonLines, readLines, recordingId, writeLines } from "../lib/lines.js";
-import { notBuiltYet } from "../lib/report.js";
+import { loadTriage, notBuiltYet } from "../lib/report.js";
 import { totpCode } from "../lib/scripted.js";
 import { featureRequests } from "../lib/features.js";
 import { fieldPlaces, withSpaces, withValueAt } from "../lib/cases.js";
@@ -100,10 +101,46 @@ test("a build is recorded with the migrations it brings", () => {
   }
 });
 
+test("SQL's own clock is the case's clock, in queries, triggers and defaults", () => {
+  const db = openDatabase(":memory:");
+  const NOON = EPOCH_MS / 1000;
+  db.exec(`
+    CREATE TABLE t (id INTEGER PRIMARY KEY, made INTEGER DEFAULT (CAST(strftime('%s','now') AS INTEGER)), stamp TEXT DEFAULT CURRENT_TIMESTAMP);
+    CREATE TABLE log (at INTEGER);
+    CREATE TRIGGER t_log AFTER INSERT ON t BEGIN INSERT INTO log VALUES (unixepoch()); END;
+    INSERT INTO t (id) VALUES (1);`);
+  const read = (sql, ...values) => Object.values(db.prepare(sql).get(...values));
+  try {
+    assert.deepEqual(read("SELECT made, stamp FROM t"), [NOON, "2026-12-20 12:00:00"]);
+    assert.deepEqual(read("SELECT at FROM log"), [NOON]);
+    assert.deepEqual(read("SELECT strftime('%m-%d','now','-1 day'), datetime('NOW'), date(), strftime('%H:%M')"), ["12-19", "2026-12-20 12:00:00", "2026-12-20", "12:00"]);
+    assert.deepEqual(read("SELECT CURRENT_DATE, CURRENT_TIME"), ["2026-12-20", "12:00:00"]);
+    // A time that isn't "now" is left as it was.
+    assert.deepEqual(read("SELECT strftime('%s','2020-01-02'), unixepoch(?), date(NULL), datetime(0,'unixepoch')", "2020-01-01"), ["1577923200", 1577836800, null, "1970-01-01 00:00:00"]);
+    setClock(EPOCH_MS + 3600_000);
+    assert.deepEqual(read("SELECT unixepoch('now')"), [NOON + 3600]);
+  } finally {
+    setClock(EPOCH_MS);
+    db.close();
+  }
+});
+
 test("triage only accepts the difference it names", () => {
   const diffs = [{ path: "body.code" }, { path: "status" }];
   const { open, accepted } = applyTriage("default|guest|GET /api/nope|1", diffs, [{ case: "/api/nope", path: "^body\\.code$", reason: "wanted" }]);
   assert.deepEqual([open.map((d) => d.path), accepted.map((d) => d.reason)], [["status"], ["wanted"]]);
+});
+
+test("a private triage list is added to the public one, and a missing one stops the run", () => {
+  const dir = mkdtempSync(join(tmpdir(), "referee-triage-"));
+  try {
+    const file = join(dir, "private.json");
+    writeFileSync(file, JSON.stringify({ entries: [{ case: "x", path: "^status$", reason: "not public yet" }] }));
+    assert.equal(loadTriage(file).length, loadTriage("").length + 1);
+    assert.throws(() => loadTriage(join(dir, "gone.json")), /ENOENT/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("a missing route counts as not built only when the baseline has it", () => {

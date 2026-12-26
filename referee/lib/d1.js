@@ -26,6 +26,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { nowMs } from "./determinism.js";
 
 function normalizeBind(value) {
   if (value === undefined) throw new TypeError("D1_TYPE_ERROR: Type 'undefined' not supported for value 'undefined'");
@@ -183,6 +184,33 @@ export function applyMigrations(sqlite, dir, files = migrationsIn(dir)) {
   return { files, skipped };
 }
 
+// SQL asks for the time by itself too: strftime('%s','now'), datetime(),
+// CURRENT_TIMESTAMP, also in triggers and column defaults. Left alone it reads
+// the real clock, and a build that compares a ban's end in SQL would see
+// another day than one that binds a JavaScript time. So every time function
+// works out "now" from the case's frozen clock; a clean database that has no
+// overrides does the actual arithmetic.
+const calendar = new DatabaseSync(":memory:");
+const TIME_FUNCTIONS = { strftime: 1, datetime: 0, date: 0, time: 0, julianday: 0, unixepoch: 0 }; // arguments before the time
+
+function freezeTime(sqlite) {
+  const frozen = () => new Date(nowMs()).toISOString().replace("T", " ").replace("Z", "");
+  // Deterministic, like SQLite's own: one answer per statement, so a time
+  // still counts as a constant and the same indexes get used.
+  const options = { deterministic: true, varargs: true };
+  const answer = (name, args) => calendar.prepare(`SELECT ${name}(${args.map(() => "?").join(", ")}) AS value`).get(...args).value;
+  for (const [name, before] of Object.entries(TIME_FUNCTIONS)) {
+    sqlite.function(name, options, (...args) => answer(name, [
+      ...args.slice(0, before),
+      args.length <= before || String(args[before]).toLowerCase() === "now" ? frozen() : args[before],
+      ...args.slice(before + 1),
+    ]));
+  }
+  for (const name of ["datetime", "date", "time"]) {
+    sqlite.function(name === "datetime" ? "current_timestamp" : `current_${name}`, options, () => answer(name, [frozen()]));
+  }
+}
+
 export function openDatabase(path) {
   const sqlite = new DatabaseSync(path);
   sqlite.exec("PRAGMA foreign_keys = ON");
@@ -190,6 +218,7 @@ export function openDatabase(path) {
   // or SQLite would reuse one answer for the whole statement).
   sqlite.function("random", () => (BigInt(Math.floor(Math.random() * 2 ** 32)) << 31n) - (1n << 62n));
   sqlite.function("randomblob", (length) => globalThis.crypto.getRandomValues(new Uint8Array(Math.max(1, Number(length)))));
+  freezeTime(sqlite);
   return sqlite;
 }
 

@@ -18,6 +18,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
+/* global process */
+
 // Scoreboard and difference list for two runs of the same case list.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -29,9 +31,12 @@ function loadCases(preparedDir) {
   return readFileSync(join(preparedDir, "cases.jsonl"), "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line));
 }
 
-export function loadTriage() {
+// REFEREE_TRIAGE names a second list kept outside the repository, for a
+// difference that can't be described in public yet (a fix that isn't live).
+export function loadTriage(extra = process.env.REFEREE_TRIAGE) {
+  const entries = (file) => JSON.parse(readFileSync(file, "utf8")).entries ?? [];
   const file = join(REFEREE_DIR, "triage.json");
-  return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")).entries ?? [] : [];
+  return [...(existsSync(file) ? entries(file) : []), ...(extra ? entries(extra) : [])];
 }
 
 const API_404 = /that API endpoint doesn't exist|couldn't find that|"code":"api_not_found"/;

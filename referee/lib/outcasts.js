@@ -130,6 +130,10 @@ function seedConversations(add, at, image) {
   for (const user of [3, 4, 32]) add("dm_group_members", { group_id: 3, user_id: user, joined_at: at(3 * DAY), unread: 0 });
   add("dm_images", { id: uuid(2), uploader_id: 8, group_id: 2, mime: "image/png", hash: sha("dmimage2"), created_at: at(DAY) });
   add("dm_image_chunks", { image_id: uuid(2), seq: 0, data: image });
+  // The messages that show both seeded pictures: a build may serve a picture
+  // only while its message is there.
+  add("dm_messages", { thread_id: 1, user_id: 3, created_at: at(4 * DAY), body: `[img:${uuid(1)}]` });
+  add("dm_group_messages", { group_id: 2, user_id: 8, created_at: at(DAY), body: `[img:${uuid(2)}]` });
 }
 
 function seedPictures(add, at, image) {
