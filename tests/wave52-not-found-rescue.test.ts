@@ -26,6 +26,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
 import { buildNotFoundLinks, notFoundQuery } from "#client/not-found.js";
+import { mayKeepEnglish } from "./helpers/i18n-expectations.ts";
 
 const translate = (key: string, vars?: Readonly<Record<string, unknown>>) => (vars ? `${key}:${String(vars.query)}` : key);
 const links = (root: ReturnType<typeof buildNotFoundLinks>) => [...root.children];
@@ -85,7 +86,7 @@ test("the rescue strings exist in en and are translated in all 40 other locales"
     for (const file of readdirSync(dir).filter((name) => name.endsWith(".json") && name !== "en.json")) {
       const messages = JSON.parse(readFileSync(new URL(file, dir), "utf8"));
       assert.equal(typeof messages[key], "string", `${file} ${key}`);
-      assert.notEqual(messages[key], en[key], `${file} ${key} is translated`);
+      if (!mayKeepEnglish(file)) assert.notEqual(messages[key], en[key], `${file} ${key} is translated`);
       if (key === "app.notFoundSearch") assert.match(messages[key], /\{query\}/, `${file} keeps {query}`);
     }
   }

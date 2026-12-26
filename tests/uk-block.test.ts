@@ -509,11 +509,15 @@ test("no extra database read: the gate shares the request's one settings read, a
   const reads = countReads(env);
   await reads("/", "FR"); // fills the module-level caches
   for (const path of ["/", "/api/posts", "/feed.xml", "/sitemap.xml", "/mcp", "/signin", "/robots.txt"]) {
+    await reads(path, "FR"); // warms the path's own caches, so only the settings read differs
+    forgetConfigCache();
     const france = (await reads(path, "FR")).length;
+    forgetConfigCache();
     assert.equal((await reads(path, "GB")).length, france, path + " switch off");
   }
   setBlock(env, true);
   for (const path of ["/", "/api/posts", "/posts/1", "/mcp", "/api/automod/run"]) {
+    forgetConfigCache(); // count the read a fresh isolate makes
     const blocked = await reads(path, "GB");
     assert.equal(blocked.length, 1, path + ": " + blocked.join(" | "));
     assert.match(String(blocked[0]), SETTINGS_READ);
