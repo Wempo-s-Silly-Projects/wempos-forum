@@ -34,7 +34,7 @@ import { forumDb } from "./core/forum-db.ts";
 import { requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, parseJsonSafely, rateLimit, readLimitedBody } from "./core/http.ts";
-import { BUILTIN_LIST_MARKER, splitFilterEntries } from "./filter.ts";
+import { BUILTIN_LIST_MARKER, prepareWordFilter, splitFilterEntries } from "./filter.ts";
 import badWordsCh from "bad-words-next/lib/ch";
 import badWordsDe from "bad-words-next/lib/de";
 import badWordsEn from "bad-words-next/lib/en";
@@ -122,6 +122,7 @@ export const BUILTIN_EXTRA_WORDS = ["fuck", "bitch"];
 export const BUILTIN_FILTER_WORDS = [BUILTIN_LIST_MARKER, ...new Set([...BUILTIN_LISTS.flatMap((list) =>
   (Array.isArray(list?.words) ? list.words : []).map((word: unknown) => builtinEntry(word, SPACELESS_LISTS.has(list.id))),
 ).filter(Boolean), ...BUILTIN_EXTRA_WORDS])].join("\n");
+prepareWordFilter(BUILTIN_FILTER_WORDS);
 
 // The owner's own list: the desk's D1 row once it exists, otherwise the
 // secret. This is what the desk editor shows and saves, and what usernames'

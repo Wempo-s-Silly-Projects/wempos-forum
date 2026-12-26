@@ -80,6 +80,7 @@
 // aligned with the original. The skeleton passes map every skeleton
 // character back to an original-character span the same way.
 
+import { WordIndex, holdsStretched, lazyPattern, letterRuns, likelyRegexes, patternNeedles, readyPattern, type Pattern, type WordEntry } from "./filter-lazy.ts";
 import { FILTER_SAFE_WORDS } from "./filter-safe-words.ts";
 
 // Everything after this line in a word list is the built-in list
@@ -88,8 +89,9 @@ import { FILTER_SAFE_WORDS } from "./filter-safe-words.ts";
 export const BUILTIN_LIST_MARKER = "\u0000builtin";
 
 const COMPILE_CACHE_LIMIT = 64;
-type Entry = { readonly skeleton: string; readonly regex: RegExp | null };
-type CompiledFilter = { readonly words: readonly string[]; readonly entries: readonly Entry[]; readonly regexes: readonly RegExp[] };
+type CompiledFilter = {
+  readonly words: readonly string[]; readonly entries: readonly WordEntry[]; readonly index: WordIndex; readonly patterns: readonly Pattern[];
+};
 // [start, end) of the original characters behind one skeleton letter.
 type Span = readonly [number, number];
 type SpanMap = readonly (Span | null)[];
@@ -138,7 +140,7 @@ const LEET_UNITS: Readonly<Record<string, string>> = {
 // skeleton (possibly zero, possibly several — NFKD folds ligatures like ﬃ
 // into multiple letters). Anything that is not [a-z] after the fold maps
 // contributes nothing and acts as a soft separator.
-function normalizeUnitForSkeleton(unit: string): string {
+function skeletonLetters(unit: string): string {
   if (INVISIBLE_UNITS.has(unit)) return "";
   let lowered = unit.toLowerCase();
   if (lowered.charCodeAt(0) > 0x7f) {
@@ -162,6 +164,10 @@ function normalizeUnitForSkeleton(unit: string): string {
   return letters;
 }
 
+// Nearly every unit is plain ASCII, so those are worked out once.
+const ASCII_LETTERS: readonly string[] = Array.from({ length: 128 }, (_, code) => skeletonLetters(String.fromCharCode(code)));
+const normalizeUnitForSkeleton = (unit: string): string => ASCII_LETTERS[unit.charCodeAt(0)] ?? skeletonLetters(unit);
+
 // The normalized form of one filter-list entry: the same unit pipeline with
 // spaces dropped, so a multi-word entry matches its stitched single-token
 // form ("bad word" the entry still catches the natural phrase via the exact
@@ -173,24 +179,6 @@ function normalizeEntryForSkeleton(entry: unknown): string {
     out += normalizeUnitForSkeleton(unit);
   }
   return out;
-}
-
-// Elongation-tolerant pattern for one normalized entry: every single letter
-// matches one-or-more of itself ("darn" matches "daaarn"), and a run of n≥2
-// identical letters matches n-or-more ("apple" matches "apppple" but never
-// "aple" — the run is the word).
-// Letters only, so no regex metacharacters can appear unescaped.
-function elongationPattern(skeleton: string): RegExp | null {
-  let pattern = "";
-  let index = 0;
-  while (index < skeleton.length) {
-    const letter = skeleton[index];
-    let run = 1;
-    while (index + run < skeleton.length && skeleton[index + run] === letter) run += 1;
-    pattern += run >= 2 ? letter + "{" + run + ",}" : letter + "+";
-    index += run;
-  }
-  return pattern ? new RegExp(pattern) : null;
 }
 
 // Pattern entries (v4.2 compatible, owner's real list): three authored forms
@@ -379,9 +367,20 @@ function compilePatternRegex(body: string, ownerFlags?: string): RegExp | null {
   }
 }
 
-function compileRegexEntry(word: string): RegExp | null {
+// A plain pattern (letters and a few wildcards) is built when a text could
+// match it; every other one now, to know whether it's valid and fast enough.
+function compilePattern(body: string, ownerFlags = ""): Pattern | null {
+  const needles = patternNeedles(body, ownerFlags);
+  if (needles && !(unboundedQuantifierCount(body) > 1 && isPatternTooSlow(body))) {
+    return lazyPattern(needles, body, ownerFlags.replace("i", "") + "ig");
+  }
+  const regex = compilePatternRegex(body, ownerFlags);
+  return regex && readyPattern(regex);
+}
+
+function compileRegexEntry(word: string): Pattern | null {
   const match = word.match(/^\/(.+)\/([a-z]*)$/);
-  return match ? compilePatternRegex(match[1] ?? "", match[2]) : null;
+  return match ? compilePattern(match[1] ?? "", match[2]) : null;
 }
 
 // Glob semantics: * is the wildcard, every other character (including dots,
@@ -393,7 +392,7 @@ function escapeRegexUnit(unit: string): string {
   return unit.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function compileGlobEntry(word: string): RegExp | null {
+function compileGlobEntry(word: string): Pattern | null {
   if ((word.match(/\*/g) || []).length > MAX_GLOB_WILDCARDS) return null;
   let pattern = "";
   for (let i = 0; i < word.length; i++) {
@@ -405,7 +404,7 @@ function compileGlobEntry(word: string): RegExp | null {
     }
     pattern += unit === "*" ? "\\S*" : escapeRegexUnit(unit);
   }
-  return compilePatternRegex(pattern, "");
+  return compilePattern(pattern);
 }
 
 // One layer of the list format: NEWLINES separate entries (the owner's live
@@ -426,8 +425,8 @@ export function splitFilterEntries(wordsRaw: unknown): string[] {
 
 function compileFilter(wordsRaw: string): CompiledFilter {
   const words: string[] = [];
-  const entries: Entry[] = [];
-  const regexes: RegExp[] = [];
+  const entries: WordEntry[] = [];
+  const patterns: Pattern[] = [];
   const seen = new Set<string>();
   for (const entry of splitFilterEntries(wordsRaw)) {
     const trimmed = entry.trim().replace(/\\,/g, ",");
@@ -435,11 +434,11 @@ function compileFilter(wordsRaw: string): CompiledFilter {
     // Slash-wrapped regex (existing format), then bare regex autodetection,
     // then glob wildcards — all compile verbatim, never lowercased, and run
     // case-insensitively. An invalid pattern falls back to its literal form.
-    let regex = compileRegexEntry(trimmed);
-    if (!regex && REGEX_HINT.test(trimmed)) regex = compilePatternRegex(trimmed);
-    if (!regex && trimmed.includes("*")) regex = compileGlobEntry(trimmed);
-    if (regex) {
-      regexes.push(regex);
+    let pattern = compileRegexEntry(trimmed);
+    if (!pattern && REGEX_HINT.test(trimmed)) pattern = compilePattern(trimmed);
+    if (!pattern && trimmed.includes("*")) pattern = compileGlobEntry(trimmed);
+    if (pattern) {
+      patterns.push(pattern);
       continue;
     }
     const word = trimmed.toLowerCase();
@@ -449,9 +448,9 @@ function compileFilter(wordsRaw: string): CompiledFilter {
     // dictionary ("a" alone); the exact pass still handles 1-letter entries.
     if (skeleton.length < 2 || seen.has(skeleton)) continue;
     seen.add(skeleton);
-    entries.push({ skeleton, regex: elongationPattern(skeleton) });
+    entries.push({ skeleton, ...letterRuns(skeleton) });
   }
-  return { words, entries, regexes };
+  return { words, entries, index: new WordIndex(entries), patterns };
 }
 
 function compiledFilter(wordsRaw: string): CompiledFilter {
@@ -461,6 +460,12 @@ function compiledFilter(wordsRaw: string): CompiledFilter {
   if (compileCache.size >= COMPILE_CACHE_LIMIT) compileCache.clear();
   compileCache.set(wordsRaw, compiled);
   return compiled;
+}
+
+// Reads the built-in list while the Worker starts, which has its own time
+// budget, instead of during somebody's first post.
+export function prepareWordFilter(wordsRaw: string): void {
+  compiledFilter(splitBuiltin(wordsRaw).builtin);
 }
 
 // Whole-word boundary test on one UTF-16 code unit of the ORIGINAL text:
@@ -482,7 +487,7 @@ function buildSkeleton(text: string): { skeleton: string; spans: SpanMap } {
   const spans: (Span | null)[] = [];
   for (let i = 0; i < text.length; i++) {
     const unit = text.charAt(i);
-    if (/\s/.test(unit)) {
+    if (unit === " " || /\s/.test(unit)) {
       chars.push(" ");
       spans.push(null);
       continue;
@@ -513,80 +518,36 @@ function spanAt(spans: SpanMap, at: number): Span {
   return span;
 }
 
-// One entry's whole-string match against a skeleton token (or a stitched
-// run), or null. Matching is EXACT: the elongation pattern must consume the
-// entire haystack, so "wooord" matches "word" but "coolscrub" never matches
-// "scrub" — compounds that genuinely should mask are a regex/glob entry's job
-// ("*scrub*", "/bad|word/"). Runs over the SAME skeleton the caller built, so
-// the returned range indexes that string.
-function findEntryRange(haystack: string, entry: Entry): Span | null {
-  if (!entry.regex) return null;
-  // Cheap exact pre-check before the regex exec (the scramble pass calls this
-  // tokens × variants × entries times): a whole-haystack elongation match
-  // starts with the entry's first letter, ends with its last, and is never
-  // shorter than the entry. Same answers, far fewer execs.
-  const { skeleton } = entry;
-  if (haystack.length < skeleton.length || haystack[0] !== skeleton[0] ||
-      haystack[haystack.length - 1] !== skeleton[skeleton.length - 1]) return null;
-  const match = entry.regex.exec(haystack);
-  if (match && match[0].length === haystack.length) {
-    return [match.index, match.index + match[0].length];
+// Scramble tolerance: does the token read exactly as an entry of 4+ letters
+// once a single character is deleted? Only genuine one-character insertions
+// match: "badsword" → "badword", never "password" (its variants contain no
+// listed entry as the whole string). Two-character scrambles are a word-list
+// matter. A hit always covers the whole token.
+function isScrambled(token: string, index: WordIndex): boolean {
+  if (token.length < 5) return false; // nothing worth deleting from
+  for (let deleted = 0; deleted < token.length; deleted++) {
+    if (index.has(token.slice(0, deleted) + token.slice(deleted + 1), 4)) return true;
   }
-  return null;
-}
-
-// Scramble tolerance: every delete-one variant of the haystack, against
-// entries of 4+ letters. Returns [hitStart, hitEnd, deletedIndex] in
-// HAYSTACK index space (the deleted position already re-expanded), or null.
-// The variant itself must match the entry EXACTLY (whole variant, via
-// findEntryRange), so only genuine one-character insertions mask —
-// "badsword" → "badword", never "password" (its variants contain no listed
-// entry as the whole string). One deletion catches the single-character
-// insertions people actually use ("badsword", "dadrn"); two-character
-// scrambles are a word-list matter.
-function findScrambledRange(haystack: string, entries: readonly Entry[]): readonly [number, number, number] | null {
-  if (haystack.length < 5) return null; // nothing worth deleting from
-  for (let deleted = 0; deleted < haystack.length; deleted++) {
-    const variant = haystack.slice(0, deleted) + haystack.slice(deleted + 1);
-    for (const entry of entries) {
-      if (entry.skeleton.length < 4) continue;
-      if (findEntryRange(variant, entry)) {
-        // The variant matched the entry exactly (findEntryRange requires the
-        // whole variant), so the hit spans the entire token — mask all of it,
-        // including the deleted position.
-        return [0, haystack.length, deleted];
-      }
-    }
-  }
-  return null;
+  return false;
 }
 
 // The skeleton passes over one token. baseIndex is the token's first
 // position in the full skeleton; spans is the full skeleton's span map.
-function maskTokenMatch(masked: string[], token: string, entries: readonly Entry[], spans: SpanMap, baseIndex: number): void {
-  // Oversized tokens (letter-spam, see TOKEN_MATCH_MAX_CHARS) skip the
-  // per-entry elongation and scramble execs; no listed entry can reach them
-  // and their variant fan-out is the quadratic blow-up being capped.
-  if (token.length > TOKEN_MATCH_MAX_CHARS) return;
-  for (const entry of entries) {
-    const range = findEntryRange(token, entry);
-    if (range) {
-      maskSpan(masked, spanAt(spans, baseIndex + range[0])[0], spanAt(spans, baseIndex + range[1] - 1)[1]);
-      return;
-    }
-  }
-  const scrambled = findScrambledRange(token, entries);
-  if (scrambled) {
-    maskSpan(masked, spanAt(spans, baseIndex + scrambled[0])[0], spanAt(spans, baseIndex + scrambled[1] - 1)[1]);
-  }
+// Matching is EXACT: an entry must be the whole token, stretched letters
+// allowed, so "wooord" matches "word" but "coolscrub" never matches "scrub";
+// compounds that genuinely should mask are a regex/glob entry's job.
+function maskTokenMatch(masked: string[], token: string, index: WordIndex, spans: SpanMap, baseIndex: number): void {
+  // Oversized tokens (letter-spam, see TOKEN_MATCH_MAX_CHARS) are skipped: no
+  // listed entry can reach them and their variant fan-out is quadratic.
+  if (token.length > TOKEN_MATCH_MAX_CHARS || !(index.has(token) || isScrambled(token, index))) return;
+  maskSpan(masked, spanAt(spans, baseIndex)[0], spanAt(spans, baseIndex + token.length - 1)[1]);
 }
 
 // Passes 2–4: skeleton matching, scramble tolerance, and cross-token
 // stitching, all writing into the shared mask buffer. Regex entries also
 // run over the skeleton here (they ran over the folded original in
 // applyWordFilter).
-function applySkeletonPasses(masked: string[], text: string, entries: readonly Entry[], regexes: readonly RegExp[]): void {
-  if (entries.length === 0 && regexes.length === 0) return;
+function applySkeletonPasses(masked: string[], text: string, index: WordIndex, patterns: readonly Pattern[]): void {
   const { skeleton, spans } = buildSkeleton(text);
   if (!skeleton) return;
 
@@ -594,7 +555,7 @@ function applySkeletonPasses(masked: string[], text: string, entries: readonly E
   // kk"-style spacing still exists but leet/soft separators are gone, so a
   // pattern like /fu\s*(u|c)+k/ spans both shapes. Same lastIndex reset as
   // the folded pass above: these are shared global patterns.
-  for (const pattern of regexes) {
+  for (const pattern of likelyRegexes(patterns, skeleton)) {
     pattern.lastIndex = 0;
     let match = pattern.exec(skeleton);
     while (match) {
@@ -618,17 +579,17 @@ function applySkeletonPasses(masked: string[], text: string, entries: readonly E
   // token, in order. Short tokens (≤2 skeleton chars) also feed the
   // stitching runs.
   const tokens: { readonly start: number; readonly end: number }[] = [];
-  let index = 0;
-  while (index < skeleton.length) {
-    while (index < skeleton.length && skeleton[index] === " ") index++;
-    if (index >= skeleton.length) break;
-    const start = index;
-    while (index < skeleton.length && skeleton[index] !== " ") index++;
-    tokens.push({ start, end: index });
+  let at = 0;
+  while (at < skeleton.length) {
+    while (at < skeleton.length && skeleton[at] === " ") at++;
+    if (at >= skeleton.length) break;
+    const start = at;
+    while (at < skeleton.length && skeleton[at] !== " ") at++;
+    tokens.push({ start, end: at });
   }
 
   for (const token of tokens) {
-    maskTokenMatch(masked, skeleton.slice(token.start, token.end), entries, spans, token.start);
+    maskTokenMatch(masked, skeleton.slice(token.start, token.end), index, spans, token.start);
   }
 
   // Stitching: runs of consecutive short tokens concatenate ("b a d" →
@@ -645,22 +606,16 @@ function applySkeletonPasses(masked: string[], text: string, entries: readonly E
       // Exactness applies here too: an entry must consume the stitched text
       // from some token onward to the end of the run — "i am b a d w o r d"
       // matches "badword" starting at the third token and masks ONLY "b a d
-      // w o r d", never the innocent words before it. Two cost guards keep
-      // mile-long letter-spam runs from going quadratic: only the last
-      // STITCH_PROBE_MAX token starts are probed (no stitched entry spans
-      // more fragments than that), and a suffix shorter than an entry's
-      // skeleton can never match it, so the scan skips those without a regex
-      // exec.
+      // w o r d", never the innocent words before it. Only the last 64
+      // token starts are probed (no stitched entry spans more fragments), so
+      // mile-long letter-spam runs can't go quadratic.
       const prefixLengths = run.map((token) => token.end - token.start);
       const firstMin = Math.max(0, run.length - 64);
       let offset = 0;
       for (let first = 0; first < firstMin; first++) offset += prefixLengths[first] ?? 0;
       for (let first = firstMin; first < run.length; first++) {
         if (first > firstMin) offset += prefixLengths[first - 1] ?? 0;
-        const suffixLength = stitched.length - offset;
-        if (entries.some((entry) =>
-          entry.skeleton.length <= suffixLength &&
-          findEntryRange(stitched.slice(offset), entry))) {
+        if (index.has(stitched.slice(offset))) {
           maskSpan(masked, spanAt(spans, run[first]?.start ?? -1)[0], spanAt(spans, (run[run.length - 1]?.end ?? 0) - 1)[1]);
           break;
         }
@@ -731,8 +686,7 @@ function maskList(text: string, wordsRaw: string): string {
   const compiled = compiledFilter(wordsRaw);
   // Strict no-op only when the list produced NOTHING to match — a regex-only
   // list (zero literal words) must still run its pattern passes.
-  if (compiled.words.length === 0 && compiled.entries.length === 0 &&
-      compiled.regexes.length === 0) return text;
+  if (compiled.words.length === 0 && compiled.patterns.length === 0) return text;
   let folded = "";
   const origIndexMap: number[] = [];
   for (let i = 0; i < text.length; i++) {
@@ -773,7 +727,7 @@ function maskList(text: string, wordsRaw: string): string {
   // author controls word boundaries with \b — the exact pass's whole-word
   // rule never applies here. Compiled patterns are global; reset lastIndex
   // so state carried over from an earlier call can never skip the scan.
-  for (const pattern of compiled.regexes) {
+  for (const pattern of likelyRegexes(compiled.patterns, folded)) {
     pattern.lastIndex = 0;
     let match = pattern.exec(folded);
     while (match) {
@@ -786,7 +740,7 @@ function maskList(text: string, wordsRaw: string): string {
   }
   // Passes 2–4 — bypass hardening (v3.1), plus the regex entries' skeleton
   // run.
-  applySkeletonPasses(masked, text, compiled.entries, compiled.regexes);
+  applySkeletonPasses(masked, text, compiled.index, compiled.patterns);
   return masked.join("");
 }
 
@@ -826,11 +780,9 @@ function listContains(lowered: string, wordsRaw: string): boolean {
   for (const piece of compiled.words) {
     if (lowered.includes(piece)) return true;
   }
-  for (const entry of compiled.entries) {
-    if (lowered.includes(entry.skeleton)) return true;
-    if (entry.regex && entry.regex.test(lowered)) return true;
-  }
-  for (const pattern of compiled.regexes) {
+  const { letters } = letterRuns(lowered);
+  if (compiled.entries.some((entry) => holdsStretched(lowered, letters, entry))) return true;
+  for (const pattern of likelyRegexes(compiled.patterns, lowered)) {
     // Global regexes carry lastIndex state between calls — reset before every
     // test so a hit earlier in one string can never hide a hit later.
     pattern.lastIndex = 0;
