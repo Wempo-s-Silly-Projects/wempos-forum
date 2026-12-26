@@ -19,4 +19,41 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Writing: the composer, replies, edits, polls and drafts.
-export default { modules: [] };
+import { on } from "../core/bus.js";
+import { moduleOn } from "../core/site.js";
+import { state } from "../core/state.js";
+import { device } from "../core/storage.js";
+
+// A post with a lone link in it; link-preview.js looks closer.
+const LONE_LINK = '.post-card p.post-body > a[href^="https:"]:only-child';
+
+async function offerPreviews(root) {
+  if (!state.user || !moduleOn("link-previews") || !root.querySelector(LONE_LINK)) return;
+  const { addPreviewButtons } = await import("./link-preview.js");
+  addPreviewButtons(root);
+}
+
+// What other areas ask for, with something to put it in.
+const PLACES = { "shared-drafts": async (box) => (await import("./shared-drafts.js")).fillSharedDrafts(box) };
+
+export default {
+  modules: [
+    [() => import("./send.js"), { forms: ["post-create", "reply"] }],
+    [() => import("./edit.js"), { actions: ["edit-post", "cancel-edit"], forms: ["post-edit"] }],
+    [() => import("./quotes.js"), { actions: ["quote"] }],
+    [() => import("./pictures.js"), { actions: ["composer-attach", "remove-composer-file", "attach-pending-files", "dismiss-pending-files", "remove-gif"] }],
+    [() => import("./gallery.js"), { actions: ["open-gif-picker", "confirm-gif-picker", "cancel-gif-picker", "choose-gif-upload"] }],
+    [() => import("./poll.js"), { actions: ["open-poll-dialog", "cancel-poll-dialog"], forms: ["poll-dialog"] }],
+  ],
+  onStart() {
+    on("cards-drawn", offerPreviews);
+    on("mentions", async (field) => (await import("./mentions.js")).attachMentions(field));
+    on("place", (name, box) => (Object.hasOwn(PLACES, name) ? PLACES[name](box) : null));
+  },
+  afterPage: offerPreviews,
+  async onSignOut() {
+    for (const name of ["emoji-picker.recent", "emoji-picker.tone"]) device.remove(name);
+    device.removeAll("forum-gallery-recents:");
+    await (await import("./draft-store.js")).forgetAllDrafts();
+  },
+};
