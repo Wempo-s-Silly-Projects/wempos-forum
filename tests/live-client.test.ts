@@ -22,7 +22,7 @@
 // connects, how it comes back, and when the pollers may rest.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createLive, HIDDEN_CLOSE_MS, SETTLE_MS, SILENCE_MS, missingReplies } from "#client/live.js";
+import { createLive, HIDDEN_CLOSE_MS, SETTLE_MS, SILENCE_MS, missingReplies, soonestTimer } from "#client/live.js";
 import type { LiveSocket } from "#client/live.js";
 
 class Socket implements LiveSocket {
@@ -200,4 +200,20 @@ test("only replies that aren't on screen are added, and older ones stay behind t
   assert.deepEqual(missingReplies(fresh, [5, 8], true).map((r) => r.id), [9]);
   assert.deepEqual(missingReplies(fresh, [5, 8], false).map((r) => r.id), [3, 9]);
   assert.deepEqual(missingReplies(fresh, [], true).map((r) => r.id), [3, 5, 8, 9]);
+});
+
+test("a reply doesn't wait behind the slow catch-up read, and nothing runs twice", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  let runs = 0;
+  const soon = soonestTimer(() => { runs += 1; });
+  soon(5_000);
+  soon(40);
+  soon(3_000);
+  t.mock.timers.tick(40);
+  assert.equal(runs, 1);
+  t.mock.timers.tick(10_000);
+  assert.equal(runs, 1);
+  soon(10);
+  t.mock.timers.tick(10);
+  assert.equal(runs, 2);
 });

@@ -25,7 +25,7 @@
 import { api } from "./api.ts";
 import { element, mainContent } from "./dom.ts";
 import { tn } from "./i18n.ts";
-import { missingReplies, onLive, watchPost } from "./live.ts";
+import { missingReplies, onLive, soonestTimer, watchPost } from "./live.ts";
 import type { LiveReply } from "./live.ts";
 import { createSubRepliesButton, createSubReplyContainer } from "./render.ts";
 import type { RenderPost } from "./render.ts";
@@ -56,9 +56,10 @@ interface OpenThread extends LiveThread { readonly version: number }
 let thread: OpenThread | null = null;
 let waiting = new Map<number, LiveReply>();
 let readAgain = false;
-let timer: ReturnType<typeof setTimeout> | null = null;
 let busy = false;
 let retries = 0;
+// After a failed read, nothing reads again before this.
+let pausedUntil = 0;
 
 const isOpen = (page: OpenThread | null): page is OpenThread => page !== null && page.version === state.renderVersion;
 const cardIn = (main: HTMLElement, id: number): HTMLElement | null => main.querySelector<HTMLElement>(`article[data-post-id="${id}"]`);
@@ -172,7 +173,6 @@ async function catchUp(page: OpenThread, news: readonly LiveReply[], everything:
 }
 
 async function run(): Promise<void> {
-  timer = null;
   const page = thread;
   // A hidden tab catches up when it shows; a page still being drawn when it's done.
   if (busy || document.hidden || !isOpen(page) || (waiting.size === 0 && !readAgain)) return;
@@ -190,7 +190,7 @@ async function run(): Promise<void> {
       retries += 1;
       for (const reply of news) waiting.set(reply.id, reply);
       readAgain ||= everything;
-      soon(RETRY_MS * retries);
+      pausedUntil = Date.now() + RETRY_MS * retries;
     }
   } finally {
     busy = false;
@@ -198,9 +198,9 @@ async function run(): Promise<void> {
   }
 }
 
+const schedule = soonestTimer(() => void run());
 function soon(delayMs: number): void {
-  if (timer !== null || (waiting.size === 0 && !readAgain)) return;
-  timer = setTimeout(() => void run(), delayMs);
+  if (waiting.size > 0 || readAgain) schedule(Math.max(delayMs, pausedUntil - Date.now()));
 }
 
 onLive("reply", (reply) => {
@@ -220,6 +220,7 @@ export function startLiveReplies(page: LiveThread): void {
   thread = { ...page, version: state.renderVersion };
   readAgain = false;
   retries = 0;
+  pausedUntil = 0;
   watchPost(page.postId);
   soon(0);
 }

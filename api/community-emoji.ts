@@ -26,8 +26,6 @@
 // admins, admins skip their own queue. Emoji are tiny, so the bytes sit in
 // the row (no chunks, no R2). PNG, WebP and GIF only: no SVG, ever, so there
 // is no markup to sanitise.
-import { rowStatements } from "./core/statements.ts";
-import { optionalStatementReason } from "./statements.ts";
 import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertCanPublish, assertNotBanned, readSession, requireStaff, requireUser } from "./core/auth.ts";
 import { assertNotKidAccount } from "./core/kid-limits.ts";
@@ -222,21 +220,11 @@ async function remove(request: Request, env: Env, id: number) {
   const session = await requireUser(request, env);
   await assertNotBanned(env, session.user.id);
   const staff = isAdminOrOwner(session.user.role);
-  const db = forumDb(env);
-  // An admin removing someone else's emoji leaves them a statement.
-  const statements = staff
-    ? rowStatements(db, "emoji_remove", "community_emoji", "id", [id],
-      { ...(await optionalStatementReason(request, env)), decidedBy: session.user.id, now: nowSeconds() })
-    : [];
-  const results = await db.batch([
-    ...statements,
-    db.prepare(
-      staff
-        ? "DELETE FROM community_emoji WHERE id = ?"
-        : "DELETE FROM community_emoji WHERE id = ? AND uploader_id = ? AND status = 'pending'",
-    ).bind(...(staff ? [id] : [id, session.user.id])),
-  ]);
-  const result = results[statements.length];
+  const result = await forumDb(env).prepare(
+    staff
+      ? "DELETE FROM community_emoji WHERE id = ?"
+      : "DELETE FROM community_emoji WHERE id = ? AND uploader_id = ? AND status = 'pending'",
+  ).bind(...(staff ? [id] : [id, session.user.id])).run();
   if (!wroteRow(result)) throw new HttpError(404, NOT_FOUND);
   return json({ deleted: true, id });
 }
@@ -261,14 +249,11 @@ async function decide(request: Request, env: Env, id: number, approve: boolean) 
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
   const db = forumDb(env);
-  const statements = approve ? [] : rowStatements(db, "emoji_reject", "community_emoji", "id", [id],
-    { ...(await optionalStatementReason(request, env)), decidedBy: session.user.id, now: nowSeconds() }, "pending");
-  const results = await db.batch([...statements, approve
-    ? db.prepare(
+  const result = approve
+    ? await db.prepare(
       "UPDATE community_emoji SET status = 'approved', decided_by = ?, decided_at = ? WHERE id = ? AND status = 'pending'",
-    ).bind(session.user.id, nowSeconds(), id)
-    : db.prepare("DELETE FROM community_emoji WHERE id = ? AND status = 'pending'").bind(id)]);
-  const result = results[statements.length];
+    ).bind(session.user.id, nowSeconds(), id).run()
+    : await db.prepare("DELETE FROM community_emoji WHERE id = ? AND status = 'pending'").bind(id).run();
   if (!wroteRow(result)) throw new HttpError(404, NOT_FOUND);
   return json(approve ? { approved: true, id } : { rejected: true, id });
 }
