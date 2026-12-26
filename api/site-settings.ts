@@ -25,6 +25,7 @@
 //   PUT /api/admin/settings   owner only (CSRF): {key, value} saves one value;
 //                             {key, reset: true} puts it back to its default.
 // A module key is the module id; a typed setting key is its registry key.
+import { dropGuestCopies } from "./core/edge-cache.ts";
 import { forumDb } from "./core/forum-db.ts";
 import { requireAdmin } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -185,6 +186,7 @@ async function saveAdminSetting(request: Request, env: Env) {
   else if (entry) await settingWrite(env, request, entry, reset, value, session.user.id);
   forgetModuleStates(request);
   forgetSettingStates(request);
+  await dropGuestCopies(forumDb(env));
   return json({ saved: true, ...(await settingsPayload(env, request)) });
 }
 

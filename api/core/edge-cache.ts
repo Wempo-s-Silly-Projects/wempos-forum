@@ -84,9 +84,10 @@ export async function edgeCachedText<T extends string | null>(
   return body;
 }
 
-// Guest-only JSON cache. NEVER call this for a signed-in viewer: the key has
-// no viewer in it, so whatever is cached here is what every guest gets.
-// Callers check the session first and build directly for members.
+// Guest JSON cache. The key has no viewer in it, so whatever is cached here
+// is what every guest gets: NEVER call this for a signed-in viewer unless the
+// caller has checked that their answer is exactly a guest's (no blocks, no
+// hidden profile; see leaderboard.ts and user-directory.ts).
 // edgeCachedText for guest-visible documents (markdown, RSS, sitemap,
 // directory pages): the generation (migration 0116) goes into the key, so a
 // hide, removal, edit, ban or unlist drops them in every colo at once.
@@ -152,5 +153,16 @@ export async function guestCacheGeneration(db: ForumDb): Promise<number | null> 
     return row && Number.isSafeInteger(gen) ? gen : null;
   } catch {
     return null;
+  }
+}
+
+// For changes the 0116 triggers don't watch (a hidden profile, a site
+// setting): drops every shared guest copy in every colo. The change itself is
+// already saved, so a failure here only leaves the copies to run out.
+export async function dropGuestCopies(db: ForumDb): Promise<void> {
+  try {
+    await db.prepare("UPDATE guest_cache_gen SET gen = gen + 1 WHERE id = 1").run();
+  } catch (error) {
+    console.error("Could not drop the shared guest copies:", error);
   }
 }
