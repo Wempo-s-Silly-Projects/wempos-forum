@@ -27,7 +27,7 @@
 // report can say: imported + listed as missing = what the source had.
 
 /** Where the history came from. */
-export type ImportSource = 'discord' | 'phpbb' | 'xenforo' | 'nodebb' | 'discourse';
+export type ImportSource = 'discord' | 'phpbb' | 'xenforo' | 'nodebb' | 'discourse' | 'mybb' | 'flarum';
 
 /** An old member. Becomes a placeholder account nobody can sign in to
  *  until the person claims it. */
@@ -45,6 +45,21 @@ export interface ImportMember {
   /** The owner chose to hide this person's name (opt-out): their posts stay
    *  but show as "former member". */
   anonymise?: boolean;
+  /** The old forum's stored password hash, carried so old members can sign
+   *  in with their old password. Verified at sign-in by a later module, then
+   *  replaced by the forum's own hash. Never logged or shown. */
+  passwordHash?: ImportPasswordHash;
+}
+
+/** Which old-forum scheme made a stored password hash. */
+export type ImportPasswordScheme =
+  | 'phpbb-phpass' | 'bcrypt' | 'mybb-md5' | 'discourse-pbkdf2' | 'xenforo-core12' | 'flarum-bcrypt';
+
+export interface ImportPasswordHash {
+  scheme: ImportPasswordScheme;
+  hash: string;
+  salt?: string;
+  iterations?: number;
 }
 
 /** A place posts lived in: a Discord channel, a phpBB forum, a category. */

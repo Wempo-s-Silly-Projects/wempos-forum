@@ -362,3 +362,11 @@ path = "tests/fixtures/import-forums/**"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 ItsWempo"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# Made-up MyBB and Flarum dumps the import tests read
+# (tests/import-mybb*.test.ts, tests/import-flarum*.test.ts). No real forum data.
+[[annotations]]
+path = ["tests/fixtures/import-mybb/**", "tests/fixtures/import-flarum/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 ItsWempo"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
