@@ -37,7 +37,8 @@
 // author, 3 each, so no picture is lost.
 import type { ForumDb, ForumStatement } from "../core/forum-db.ts";
 import { createAvatarVersion, imageDimensionsStatement, inspectImageUpload, sniffImageMime } from "../core/images.ts";
-import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_CHUNK_BYTES, MAX_ATTACHMENT_FILES, isNciiBlockedHash, sha256Hex } from "../attachments.ts";
+import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_CHUNK_BYTES, MAX_ATTACHMENT_FILES, sha256Hex } from "../attachments.ts";
+import { isRemovedUpload } from "../core/removed-images.ts";
 import { indexInsertStatements } from "../search-index.ts";
 import { maskSpoilers } from "../core/spoilers.ts";
 import type { ImportImage, ImportPost, MissingItem } from "./bundle.ts";
@@ -197,7 +198,7 @@ async function prepareImages(
     const inspected = await inspectImageUpload(raw);
     if (!inspected) { missing.push(missingImage(post, image, place, "file", "file_not_image", "couldn't read it")); continue; }
     const hash = await sha256Hex(inspected.bytes);
-    if (await isNciiBlockedHash(context.run.db, hash)) {
+    if (await isRemovedUpload(context.run.db, inspected)) {
       missing.push(missingImage(post, image, place, "image", "unsupported", "removed under a takedown"));
       continue;
     }

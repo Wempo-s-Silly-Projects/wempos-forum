@@ -35,6 +35,7 @@ import { HttpError, isMultipartRequest, json, rateLimit, readLimitedBody } from 
 import {
   blobToUint8Array, cachedImageResponse, createAvatarVersion, imageResponse, inspectImageUpload,
 } from "./core/images.ts";
+import { isNciiBlockedHash, isRemovedUpload, REMOVED_IMAGE_MESSAGE } from "./core/removed-images.ts";
 import { shortcodeSrc } from "../src/client/twemoji-flags.ts";
 import { wroteRow } from "./core/write-result.ts";
 
@@ -183,6 +184,7 @@ async function upload(request: Request, env: Env) {
     throw new HttpError(400, "emoji can be at most 256 by 256 pixels.");
   }
   const db = forumDb(env);
+  if (await isRemovedUpload(db, inspected)) throw new HttpError(400, REMOVED_IMAGE_MESSAGE);
   const autoApprove = isAdminOrOwner(session.user.role);
   if (!autoApprove) {
     const pending = await db.prepare(
@@ -249,6 +251,10 @@ async function decide(request: Request, env: Env, id: number, approve: boolean) 
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
   const db = forumDb(env);
+  if (approve) {
+    const pending = await db.prepare("SELECT hash FROM community_emoji WHERE id = ? AND status = 'pending'").bind(id).first();
+    if (pending && await isNciiBlockedHash(db, pending.hash)) throw new HttpError(409, REMOVED_IMAGE_MESSAGE);
+  }
   const result = approve
     ? await db.prepare(
       "UPDATE community_emoji SET status = 'approved', decided_by = ?, decided_at = ? WHERE id = ? AND status = 'pending'",
