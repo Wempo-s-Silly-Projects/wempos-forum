@@ -27,9 +27,12 @@ import { boundDb, wroteRow } from "./db.js";
 const CHECKS_TO_FLIP = 3;
 const CACHE_MS = 5000;
 const CHECKED_LATELY_MS = 10 * 60_000;
+// A calm forum's check changes nothing but the time, so that is written this
+// often and not 1,440 times a day.
+const CALM_WRITE_MS = 5 * 60_000;
 
 const EMPTY_STATE = Object.freeze({
-  active: false, quotaHold: false, failureStreak: 0, successStreak: 0, lastCheckedAt: null, lastTransitionAt: null,
+  active: false, monitorActive: false, quotaHold: false, failureStreak: 0, successStreak: 0, lastCheckedAt: null, lastTransitionAt: null,
 });
 
 let cached = null;
@@ -46,6 +49,7 @@ async function readState(database) {
   const quotaHold = Number(row.quota_hold) === 1;
   return {
     active: Number(row.active) === 1 || quotaHold,
+    monitorActive: Number(row.active) === 1,
     quotaHold,
     failureStreak: Number(row.failure_streak),
     successStreak: Number(row.success_streak),
@@ -97,10 +101,19 @@ export async function healthCheckedLately(env, now = Date.now()) {
   return lastCheckedAt !== null && now - Date.parse(lastCheckedAt) < CHECKED_LATELY_MS;
 }
 
+// Decided by the stored row, not by what this Worker remembers: another one
+// may have counted a failure or put the page up.
+const isCalm = ({ monitorActive, failureStreak, lastCheckedAt }, now) =>
+  !monitorActive && failureStreak === 0 && lastCheckedAt !== null && now - Date.parse(lastCheckedAt) < CALM_WRITE_MS;
+
 /** Records one health check and returns the new state. */
 export async function recordMaintenanceHealth(env, healthy, now = Date.now()) {
   const database = boundDb(env);
   if (!database) return null;
+  if (healthy) {
+    const stored = await readState(database);
+    if (isCalm(stored, now)) return stored;
+  }
   await database.prepare(RECORD_CHECK).bind(healthy ? 0 : 1, healthy ? 1 : 0, new Date(now).toISOString()).run();
   forgetCached();
   return readState(database);

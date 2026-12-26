@@ -27,6 +27,7 @@ import { earlyV2Sql } from "./accounts-v2.js";
 import { featuredLinkSql, hiddenProfileSql, unlistedFlagSql } from "./post-flags.js";
 import { publicRole } from "./roles.js";
 import { ACTIVE_BAN_SQL } from "./visibility.js";
+import { addCount, pendingCount } from "./write-behind.js";
 
 // Today (UTC) is the member's join anniversary, a year or more in. 29 Feb
 // joins count on 1 March in other years, as in Discourse. Hidden profiles
@@ -67,9 +68,13 @@ export const postSelect = (pinSql = "p.pinned_at") => [
 ].join(", ") + "FROM posts p JOIN users u ON u.id = p.author_id ";
 export const POST_SELECT = postSelect();
 
-// One view per detail read by someone other than the author. RETURNING keeps
-// the payload's count fresh in the same request.
-export const VIEW_INCREMENT_SQL = "UPDATE posts SET view_count = view_count + 1 WHERE id = ? RETURNING view_count";
+const viewCountKey = (postId) => "view:" + Number(postId);
+
+/** One view: a post opened by someone other than its author. Saved within about a minute. */
+export function countPostView(postId) {
+  addCount(viewCountKey(postId), (database, amount) =>
+    database.prepare("UPDATE posts SET view_count = view_count + ? WHERE id = ?").bind(amount, Number(postId)));
+}
 
 export function isValidUsername(value) {
   return typeof value === "string" && /^[A-Za-z0-9_]{3,24}$/.test(value);
@@ -225,7 +230,7 @@ export function publicPost(row, publicLevel) {
     visibility: row.visibility,
     board: row.board || "general",
     suggestionStatus: row.suggestion_status || null,
-    viewCount: Number(row.view_count || 0),
+    viewCount: Number(row.view_count || 0) + pendingCount(viewCountKey(row.id)),
     createdAt: new Date(Number(row.created_at) * 1000).toISOString(),
     lastActivityAt: isoOrNull(row.last_activity_at),
     editedAt: isoOrNull(row.edited_at),

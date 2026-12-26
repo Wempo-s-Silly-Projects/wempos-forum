@@ -27,13 +27,12 @@
 // only the owner sees them, and only on the opened post itself.
 import { visibleAttachments } from "./attachments.js";
 import { readSession } from "./core/auth.js";
-import { inBackground } from "./core/background.js";
 import { db, rows } from "./core/db.js";
 import { edgeCachedJson } from "./core/edge-cache.js";
 import { HttpError, json } from "./core/http.js";
 import { isReply, requireViewablePost } from "./core/post-access.js";
 import { blockBinds, openReplySql } from "./core/post-cards.js";
-import { POST_SELECT, VIEW_INCREMENT_SQL, publicPost } from "./core/shapers.js";
+import { POST_SELECT, countPostView, publicPost } from "./core/shapers.js";
 import { unpinAfterReading } from "./pin-options.js";
 import { pollFor } from "./polls.js";
 import { viewerMarksOn } from "./post-marks.js";
@@ -116,12 +115,10 @@ async function openPost(request, env, idText, ctx) {
   const viewer = await viewerOf(request, env);
   const row = await requireViewablePost(env, idText, viewer);
   const id = Number(row.id);
-  // Every open by someone else is a view. This one is counted into the reply
-  // here, and saved after it.
-  const counts = viewer?.id !== Number(row.author_id);
-  if (counts) inBackground(ctx, "counting a view", () => db(env).prepare(VIEW_INCREMENT_SQL).bind(id).first());
+  // Every open by someone else is a view, and this one shows in its own reply.
+  if (viewer?.id !== Number(row.author_id)) countPostView(id);
   unpinAfterReading(request, env, ctx, row, viewer);
-  const post = publicPost(counts ? { ...row, view_count: Number(row.view_count ?? 0) + 1 } : row, levelOf(row));
+  const post = publicPost(row, levelOf(row));
   // Guests share one copy of the rest for a minute. The post itself was just
   // read and checked, so a hidden or deleted one is gone for them at once.
   const around = await (viewer

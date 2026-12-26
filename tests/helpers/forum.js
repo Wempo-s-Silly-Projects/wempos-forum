@@ -22,6 +22,7 @@
 import worker from "../../worker.js";
 import { createSession } from "../../api/core/auth.js";
 import { forgetOwnerConfig } from "../../api/core/owner-config.js";
+import { resetCounts } from "../../api/core/write-behind.js";
 import { testEnv } from "./d1.js";
 
 export const NOW = Math.floor(Date.now() / 1000);
@@ -46,9 +47,11 @@ export const [OWNER, ADMIN, ANN, BOB, BANNED, BLOCKED] = [1, 2, 3, 4, 5, 6];
 /**
  * Six members: Ban is banned, and Ann and Blo have a block between them. Each
  * asker ({ guest, ann, ... }) is (path, method, body, extraHeaders) =>
- * { status, headers, body }; a FormData body is sent as a form.
+ * { status, headers, body }; a FormData body is sent as a form. `as(userId)`
+ * makes one more asker with a fresh session (null for a guest).
  */
 export async function forum() {
+  resetCounts();
   const env = testEnv();
   env.FORUM_DB.migrate();
   const run = (sql, ...binds) => env.FORUM_DB.prepare(sql).bind(...binds).runSync().results;
@@ -89,5 +92,5 @@ export async function forum() {
     };
   };
   const [guest, owner, admin, ann, bob, blocked] = await Promise.all([null, OWNER, ADMIN, ANN, BOB, BLOCKED].map(as));
-  return { env, run, post, setting, switchOn, guest, owner, admin, ann, bob, blocked };
+  return { env, run, post, setting, switchOn, as, guest, owner, admin, ann, bob, blocked };
 }

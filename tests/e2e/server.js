@@ -37,6 +37,8 @@ const RAISED_LIMIT = 100_000;
 const START_TIMEOUT_MS = 90_000;
 const STOP_TIMEOUT_MS = 5_000;
 const LOG_CHARS = 20_000;
+// The live connection, which wrangler.toml has under env.beta only.
+const LIVE_HUB = '\n[[durable_objects.bindings]]\nname = "LIVE_HUB"\nclass_name = "LiveHub"\n\n[[migrations]]\ntag = "v2"\nnew_sqlite_classes = ["LiveHub"]\n';
 const CHILD_ENV = { ...process.env, CI: "1", WRANGLER_HIDE_BANNER: "true", WRANGLER_SEND_METRICS: "false" };
 
 const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
@@ -76,7 +78,7 @@ export async function startForum() {
   const persistDir = mkdtempSync(join(tmpdir(), "wempos-e2e-"));
   // Next to wrangler.toml, so its relative paths still work.
   const configPath = join(ROOT, `.wrangler-e2e-${process.pid}.toml`);
-  const toml = readFileSync(join(ROOT, "wrangler.toml"), "utf8").replace(/^(\s*limit\s*=\s*)\d+/gm, `$1${RAISED_LIMIT}`);
+  const toml = readFileSync(join(ROOT, "wrangler.toml"), "utf8").replace(/^(\s*limit\s*=\s*)\d+/gm, `$1${RAISED_LIMIT}`) + LIVE_HUB;
   let child = null;
   const stop = async () => {
     if (child?.pid && child.exitCode === null) {

@@ -34,6 +34,7 @@
 // profile again; choices stay stored for next time.
 import { db, nowSeconds, saveSettingRow } from "./db.js";
 import { requireSignedInRead, requireUser } from "./auth.js";
+import { dropGuestCopies } from "./edge-cache.js";
 import { HttpError } from "./errors.js";
 import { json, rateLimit, readJson } from "./http.js";
 import { getSetting } from "./settings.js";
@@ -117,5 +118,6 @@ export async function handleHideProfileRoutes(request, env, url, path, method) {
   const hidden = await readBoolean(request, "hidden");
   if (hidden && !allowed) throw new HttpError(403, "hiding profiles isn't turned on here.");
   await writeFlag(env, HIDE_PROFILE_PREFIX, userId, hidden);
+  await dropGuestCopies(db(env));
   return json({ allowed, hidden });
 }

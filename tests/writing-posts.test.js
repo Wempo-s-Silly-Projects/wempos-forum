@@ -195,6 +195,7 @@ test("new members have limits, older ones don't", async () => {
   const code = async (body) => (await ann("posts", "POST", { body })).body.code;
   assert.equal(await code("https://a.test https://b.test https://c.test"), "newuser_too_many_links");
   assert.equal(await code("![a](https://a.test/1) ![b](https://a.test/1)"), "newuser_too_much_media");
+  assert.notEqual(await code("![a] (x) ![b\n](x) !(c)[d](x) [e](x)"), "newuser_too_much_media");
   assert.equal(await code("@Olu @Mia @Bob"), "newuser_too_many_mentions");
   for (let n = 0; n < 3; n += 1) assert.equal((await ann("posts/1/replies", "POST", { body: `r${n}` })).status, 201);
   assert.equal((await ann("posts/1/replies", "POST", { body: "r4" })).body.code, "newuser_reply_limit");
