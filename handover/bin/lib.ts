@@ -23,7 +23,8 @@
 // secret: values only ever move between files, pipes and child processes.
 import { createHash } from "node:crypto";
 import { spawnSync, type SpawnSyncOptions } from "node:child_process";
-import { createReadStream, existsSync, readdirSync, rmSync, statSync } from "node:fs";
+import { createReadStream, existsSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
@@ -35,9 +36,41 @@ export function say(line: string): void {
   process.stdout.write(line + "\n");
 }
 
+/** A problem the person can act on: printed as one line, without a stack. */
+export class KitError extends Error {}
+
 export function fail(message: string): never {
-  process.stderr.write("handover: " + message + "\n");
-  process.exit(1);
+  throw new KitError(message);
+}
+
+/** Runs a command: files it writes are owner-only, and a failure ends in exit code 1. */
+export async function main(body: () => Promise<void>): Promise<void> {
+  process.umask(0o077);
+  try {
+    await body();
+  } catch (error) {
+    process.stderr.write("handover: " + (error instanceof KitError ? error.message : error instanceof Error ? error.stack : String(error)) + "\n");
+    process.exit(1);
+  }
+}
+
+// Temp folders hold a decrypted copy of everyone's data, so they are removed
+// however the process ends, not only when the command's `finally` runs.
+const tempDirs = new Set<string>();
+
+export function tempDir(prefix: string): string {
+  if (tempDirs.size === 0) {
+    process.once("exit", () => { for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true }); });
+    for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.once(signal, () => process.exit(130));
+  }
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  tempDirs.add(dir);
+  return dir;
+}
+
+export function dropTempDir(dir: string, keep = false): void {
+  if (!keep) rmSync(dir, { recursive: true, force: true });
+  tempDirs.delete(dir);
 }
 
 // Environment markers that AI coding agents set in the shells they drive.

@@ -15,8 +15,10 @@ up. Ticked lines are done.
       trustee as an account member.
 - [ ] GitHub account recovery codes. Better: make the trustee an org owner
       (an org member already exists besides ItsWempo).
-- [ ] Which registrar holds `wempos-forum.com`, its login, and when it
-      renews.
+- [x] Which registrar holds `wempos-forum.com` and when it renews: Cloudflare,
+      November 21, 2028 (public records, checked 2026-12-26).
+- [ ] Whether the domain's auto-renew is on.
+- [ ] Where the newest backup is, for someone who can't use Wempo's Mac.
 - [ ] The email account all of the above resets through.
 - [ ] Resend, Turso and Google Cloud (Tenor) dashboards, if they still matter.
 
@@ -26,6 +28,10 @@ up. Ticked lines are done.
 - [ ] What the trustee may do with it: only keep the lights on (restore,
       rollback, renew), or also ship fixes.
 - [ ] Who the forum's admins should contact if the site is down.
+- [ ] A line from Wempo, somewhere the admins can see it, that says who the
+      trustee is. Otherwise they can't tell a real one from a fake one.
+- [ ] Which adult (parent, guardian, lawyer) handles legal mail and emergencies
+      when Wempo can't.
 
 ## Habits (now written down in this kit)
 - [x] How to go from a clean computer to a working copy: RUNBOOK.md.

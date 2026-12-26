@@ -1,38 +1,75 @@
 # Runbook: from a clean computer to a working forum
 
 For whoever is looking after Wempo's Forum while Wempo is away. Follow it top
-to bottom. Every command is copy-paste. Times are estimates until the
-first full rehearsal (see README.md).
+to bottom. Every command is copy-paste into a **Terminal** window. Plan an hour
+the first time.
+
+**Something is on fire right now?** Go to [WHAT-BREAKS-IF.md](WHAT-BREAKS-IF.md)
+instead.
 
 You need:
 
-- a Mac or a Linux computer (Windows: use WSL), with internet;
+- a Mac or a Linux computer with internet (Windows: use WSL, not tested yet);
 - the newest **backup** file, `wempos-forum-production-....tar.age`;
 - the **sealed envelope**, `wempos-forum-envelope-....age` (only for real
   members' passwords and for redeploys);
-- your **age key** (`~/.wempos-forum/trustee.key`), which opens both.
+- your **age key**, `trustee.key`, which opens both.
 
-Nothing in steps 1 to 8 touches the live site. You can't break anything here.
+**Where the backup is:** the weekly job puts it on Wempo's Mac, in
+`~/wempos-forum-backups/`. The date is in the name, newest is best. If you
+can't get to that Mac, use the copy you were given with the envelope, or, if
+you have your own Cloudflare login, do steps 1 to 3, then make a fresh one with
+step 8.
+
+Steps 1 to 7 happen only on your computer. You can't break the live site there.
+
+## Your key
+
+The commands below expect your key at `~/.wempos-forum/trustee.key`. If it's
+somewhere else, put it there:
+
+```bash
+mkdir -p ~/.wempos-forum && chmod 700 ~/.wempos-forum
+cp ~/path/to/trustee.key ~/.wempos-forum/trustee.key
+chmod 600 ~/.wempos-forum/trustee.key
+```
+
+Only have it on paper? Make that file with a text editor and type in the line
+that starts with `AGE-SECRET-KEY-1`, exactly. Then `age-keygen -y
+~/.wempos-forum/trustee.key` should print the `age1...` line from the paper
+(after step 1, which installs `age`).
 
 ## 1. Install the tools (10 min)
 
 macOS (with [Homebrew](https://brew.sh)):
 
 ```bash
-brew install git node age
+brew install git age
 ```
 
-Fedora: `sudo dnf install git nodejs age`. Debian/Ubuntu: `sudo apt install git age`
-and Node from [nodejs.org](https://nodejs.org) (the apt one is too old).
-
-Node must be **22.18 or newer** (`node --version`). Then turn on pnpm, which
-the repo pins (never npm or npx):
+Debian or Ubuntu:
 
 ```bash
-corepack enable
-corepack prepare pnpm@12.29.0 --activate
-pnpm --version        # 12.29.0
+sudo apt update && sudo apt install -y git age curl libatomic1
 ```
+
+Fedora: `sudo dnf install git age curl libatomic`.
+
+Then, on all of them, pnpm (never npm or npx):
+
+```bash
+curl -fsSL https://get.pnpm.io/install.sh | env PNPM_VERSION=12.29.0 sh -
+```
+
+**Close the Terminal and open a new one**, so it finds pnpm. Then:
+
+```bash
+pnpm runtime set node 24 -g
+pnpm --version        # 12.29.0
+node --version        # v24-something
+```
+
+(Tested on Debian 13. The Mac and Fedora lines haven't been rehearsed yet.)
 
 ## 2. Get the code (2 min)
 
@@ -43,8 +80,11 @@ git checkout development      # beta = newest code
 pnpm install --frozen-lockfile
 ```
 
-`development` is the beta branch, `production` is what the live site runs.
-To match the live site exactly, use `git checkout production` instead.
+`production` is what the live site runs, `development` is beta. For a local
+copy either is fine.
+
+Run everything from now on inside this `wempos-forum` folder. In a new
+Terminal, that's `cd ~/wempos-forum` first.
 
 ## 3. Make the local setup (1 min)
 
@@ -53,7 +93,8 @@ pnpm setup:local
 ```
 
 This writes `.dev.vars` with throwaway local secrets and makes empty local
-databases. It never touches anything online.
+databases. It never touches anything online. Its last lines suggest starting
+the forum and opening `/setup`: skip that, your data comes from the backup.
 
 ## 4. Put the data back (1 min)
 
@@ -65,7 +106,11 @@ It opens the backup, checks its checksum and every table's row count against
 the manifest, loads it into the local database, applies newer migrations and
 rebuilds search. The last line says how many members and posts came back.
 
-If it says the local database already has data, add `--replace`.
+If it says the local database already has data, add `--replace`. If it can't
+open the file, see WHAT-BREAKS-IF.md, "The envelope or a backup won't open".
+
+Your computer now holds members' private data. Don't copy it anywhere, and
+when you're done, delete it: `rm -r .wrangler/state`.
 
 ## 5. Start it and look (2 min)
 
@@ -73,8 +118,12 @@ If it says the local database already has data, add `--replace`.
 pnpm dev
 ```
 
-Open <http://localhost:8787>. You should see the real posts. Stop it with
-Ctrl+C.
+This Terminal stays busy while the forum runs. Open <http://localhost:8787>:
+you should see the real posts. Warnings about remote bindings or AI charges are
+fine to ignore. You aren't signed in to Cloudflare, so it can't reach or cost
+anything. Never add `--remote` to make one go away.
+
+**Press Ctrl+C in that Terminal to stop it** before the next step.
 
 ## 6. Make real passwords work (optional, 1 min)
 
@@ -86,9 +135,15 @@ pnpm handover:unseal ~/path/to/wempos-forum-envelope-....age --identity ~/.wempo
 pnpm dev
 ```
 
-Now sign in with your own forum account. If that works, the pepper in the
-envelope is the right one. (Do this yourself: agents must never open a real
-envelope, and the script won't let them.)
+Open <http://localhost:8787/signin> and sign in with your own forum account.
+
+- **It works:** the pepper in this envelope is the right one.
+- **"that username or password isn't right.":** check the password on the live
+  site first. If it works there and not here, this envelope has the wrong
+  pepper. Try an older envelope.
+
+Do this yourself: agents must never open a real envelope, and the script won't
+let them. Press Ctrl+C when you're done.
 
 ## 7. Run the restore drill (2 min)
 
@@ -99,8 +154,10 @@ pnpm handover:drill ~/path/to/wempos-forum-production-....tar.age --identity ~/.
 It restores into a throwaway folder, proves the copy is whole, boots the
 forum and checks it answers. `DRILL PASSED` means the backup is good.
 
-That's a working copy. Steps 8 to 10 are only for when the live site itself
-needs work.
+That's a working copy. **Steps 8 to 10 are only for when the live site itself
+needs work**, and steps 9 and 10 change it: do them only with Wempo's OK, or
+under the hand-over trigger you and he agreed (SECRETS.md, "When the trustee
+opens it").
 
 ## 8. Take a fresh backup of the live site
 
@@ -108,66 +165,94 @@ Needs your own Cloudflare login on the account (SECRETS.md step 4: Wempo
 adds you as a member). Run `pnpm exec wrangler login` once, then:
 
 ```bash
-pnpm handover:backup                 # production; --env beta for beta
-pnpm handover:drill                  # checks the backup it just made
+pnpm handover:backup                                              # production; --env beta for beta
+pnpm handover:drill --identity ~/.wempos-forum/trustee.key        # checks the backup it just made
 ```
 
 The backup lands in `~/wempos-forum-backups/`, sealed for the keys in
-`handover/recipients.txt`. Taking one is a read: it changes nothing on the
-site (D1 pauses for a few seconds while it copies).
+`handover/recipients.txt`. Make sure **your** public key is in that file first,
+or you can't open it. Taking a backup is a read: it changes nothing on the site
+(the database pauses for a few seconds while it copies).
 
-## 9. Put the data back online (only if the live database is gone or broken)
+## 9. Put the data back online
 
-Pick the smallest fix first:
+Pick the smallest fix that works. The first three are in WHAT-BREAKS-IF.md:
 
-1. **Bad change in the last 7 days, database still there:** D1 Time Travel
-   puts it back to a moment in time, no backup needed:
-   `pnpm exec wrangler d1 time-travel info wempo-forum-data`, then
-   `pnpm exec wrangler d1 time-travel restore wempo-forum-data --timestamp=<before the problem>`.
-2. **Database deleted, or older damage:** load the backup into a **new**
-   database and point the forum at it:
+1. **Bad change in the last 7 days:** "Rewinding the database".
+2. **Database deleted in the last 7 days:** "The database was deleted".
+3. **Damage older than 7 days:** "The damage is older than 7 days". Don't load
+   an old backup over newer posts.
+4. **The database is gone for good:** load the newest backup into a **new**
+   database, below. You lose everything written after that backup.
+
+### Load a backup into a new database
 
 ```bash
-pnpm handover:restore <backup> --identity <key> --replace --d1-sql /tmp/forum-d1.sql
+git switch production && git pull && pnpm install --frozen-lockfile
+pnpm handover:restore <backup> --identity ~/.wempos-forum/trustee.key --replace --d1-sql ~/forum-d1.sql
 pnpm exec wrangler d1 create wempo-forum-data-restored
-pnpm exec wrangler d1 execute wempo-forum-data-restored --remote --file /tmp/forum-d1.sql
+pnpm exec wrangler d1 execute wempo-forum-data-restored --remote --file ~/forum-d1.sql
+rm ~/forum-d1.sql
 ```
 
-`--d1-sql` writes a copy D1 accepts (big image rows split under D1's 100 KB
-statement limit, parent tables first). Then the NAME-PRESENCE check: every
-migration name in the backup must be in the new database's ledger:
+`--d1-sql` writes a copy Cloudflare accepts. That file is **not encrypted** and
+holds everyone's data, which is why the last line deletes it. If `d1 create`
+offers to change `wrangler.toml` for you, say no. Loading it uses about a third
+of the day's free writes, so do it once.
+
+Then check it by name. Every migration in the backup must be in this list:
 
 ```bash
 pnpm exec wrangler d1 execute wempo-forum-data-restored --remote --command "SELECT name FROM d1_migrations ORDER BY id"
 ```
 
-Then in `wrangler.toml`, top-level `[[d1_databases]]` block with
-`binding = "FORUM_DB"`, put the new `database_name` and `database_id`, apply
-newer migrations (`D1_DATABASE=wempo-forum-data-restored pnpm run db:migrate:remote`),
-set the secrets (`pnpm handover:unseal <envelope> --identity <key> --wrangler`)
-and deploy (step 10). Rebuild search afterwards from the admin panel.
+### Point the forum at a different database
 
-All of step 9 changes the live site: do it only with Wempo's OK, or under
-the hand-over trigger you and he agreed (SECRETS.md, "When the trustee opens
-it").
+1. In `wrangler.toml` on the `production` branch, in the **top**
+   `[[d1_databases]]` block with `binding = "FORUM_DB"`, put the new
+   `database_name` and `database_id` (`pnpm exec wrangler d1 list` shows it).
+2. Apply newer migrations:
+   `D1_DATABASE=wempo-forum-data-restored pnpm run db:migrate:remote`.
+3. **Commit that change to `production` and push it** (step 10). If you only
+   deploy it from your computer, the next push puts the old database back.
+4. **Do the same for the accounts site**, which uses the same database: the
+   `database_name` and `database_id` in `wrangler.toml` of
+   <https://github.com/Wempo-s-Silly-Projects/wempo-accounts>, on `main`.
+   Pushing there deploys it live.
+5. The secrets are still on the Workers, so leave them alone. Only if the
+   Worker itself was deleted: `pnpm handover:unseal <envelope> --identity
+   ~/.wempos-forum/trustee.key --wrangler`.
+6. Rebuild search once (WHAT-BREAKS-IF.md, "Search is empty or wrong"), and go
+   through "Is the live site healthy?" there.
 
 ## 10. Deploy
 
-Only ever with `pnpm run deploy` (never a bare `wrangler deploy`: it ships
-without a version stamp). Normally you don't deploy by hand at all: pushing
-to the `production` branch makes Cloudflare Workers Builds deploy it. To undo
-a bad deploy, move `production` forward to a revert commit (never
-force-push), or `pnpm exec wrangler rollback` to the previous version.
+Normally you don't deploy by hand: pushing to the `production` branch makes
+Cloudflare Workers Builds deploy it.
+
+```bash
+git switch production && git pull
+git add wrangler.toml && git commit -m "fix: what you changed"
+git push origin production
+```
+
+If Builds isn't working, run `pnpm run deploy` from that same branch. Never a
+bare `wrangler deploy` (it ships without a version stamp), never from
+`development` (that puts beta code on the live site), and never force-push.
+To undo a deploy, see WHAT-BREAKS-IF.md, "The site broke after a deploy".
 
 ## Keeping it running for a week
 
-- **Moderation:** the forum's admins handle it from the admin panel; see
-  `docs/admin-guide.md`.
-- **It's down / Error 1027 / "daily limit":** the forum runs on Cloudflare's
-  free allowance (100,000 requests and 5 million database reads a day, reset
-  at midnight UTC). It comes back by itself after the reset. Never change the
-  account's plan or billing: the forum stays free, that's Wempo's hard rule.
+- **Moderation:** the forum's admins handle it from the admin panel, see
+  [the admin guide](../docs/admin-guide.md).
+- **A look each day:** "Is the live site healthy?" in WHAT-BREAKS-IF.md.
+- **Once a week:** a backup and a drill (step 8).
+- **Never change the account's plan or billing.** The forum stays on the free
+  plan, that's Wempo's hard rule. The daily limits reset by themselves.
 - **Maintenance page:** the forum turns it on and off by itself when its
-  database checks fail three times (`docs/automatic-maintenance.md`).
-- **What breaks if...:** WHAT-BREAKS-IF.md.
+  database checks fail three times
+  ([how](../docs/automatic-maintenance.md)).
 - **Who to ask:** ONLY-WEMPO-KNOWS.md lists what's still in Wempo's head.
+
+If `git pull` complains that `pnpm-workspace.yaml` was changed, pnpm did that
+while installing: `git checkout pnpm-workspace.yaml` and pull again.

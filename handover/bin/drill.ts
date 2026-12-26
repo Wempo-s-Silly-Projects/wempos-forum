@@ -29,13 +29,13 @@
 // Exit code 0 = PASS. Run it after every backup (handover/schedule/ has a
 // weekly macOS job that does both).
 import { spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { randomBytes, randomInt } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { digests, loadDump } from "./dump.ts";
-import { ROOT, fail, flag, has, isMain, parseArgs, run, say, seconds, stamp, wranglerBin } from "./lib.ts";
+import { ROOT, dropTempDir, fail, flag, has, isMain, main, parseArgs, run, say, seconds, stamp, tempDir, wranglerBin } from "./lib.ts";
 import { restore, unpack } from "./restore.ts";
 
 export const BACKUP_DIR = join(homedir(), "wempos-forum-backups");
@@ -48,28 +48,29 @@ export function newestBackup(dir = BACKUP_DIR): string | null {
 
 interface Step { readonly name: string; readonly ok: boolean; readonly seconds: number; readonly detail: string }
 
-const get = (url: string): Promise<Response> => fetch(url, { signal: AbortSignal.timeout(15_000), redirect: "manual" });
+// Only ever asks the forum this drill just started, on this computer.
+const get = (port: number, path: string): Promise<Response> => fetch(new URL(path, "http://127.0.0.1:" + port), { signal: AbortSignal.timeout(15_000), redirect: "manual" });
 
-async function waitFor(url: string, ms: number): Promise<boolean> {
+async function waitFor(port: number, path: string, ms: number): Promise<boolean> {
   const until = Date.now() + ms;
   while (Date.now() < until) {
-    try { if ((await get(url)).ok) return true; } catch { /* not up yet */ }
+    try { if ((await get(port, path)).ok) return true; } catch { /* not up yet */ }
     await new Promise((done) => setTimeout(done, 500));
   }
   return false;
 }
 
-async function probe(base: string): Promise<string[]> {
+async function probe(port: number): Promise<string[]> {
   const problems: string[] = [];
-  const version = await get(base + "/api/version");
+  const version = await get(port, "/api/version");
   if (!version.ok) problems.push("/api/version answered " + version.status);
-  const setup = await get(base + "/api/setup/status");
+  const setup = await get(port, "/api/setup/status");
   const setupBody = await setup.json().catch(() => null) as Record<string, unknown> | null;
   if (!setup.ok || !setupBody) problems.push("/api/setup/status answered " + setup.status);
   else if (setupBody.required === true) problems.push("the restored forum asks for first-time setup, so the owner account is missing");
-  const home = await get(base + "/");
+  const home = await get(port, "/");
   if (!home.ok || !(home.headers.get("content-type") ?? "").includes("text/html")) problems.push("/ answered " + home.status + " " + home.headers.get("content-type"));
-  const posts = await get(base + "/api/posts");
+  const posts = await get(port, "/api/posts");
   const postsBody = await posts.json().catch(() => null) as { posts?: unknown[] } | null;
   // A forum set to sign-in-only answers guests 401; that's fine. Otherwise the
   // first page of posts must come back non-empty.
@@ -81,7 +82,7 @@ async function bootAndProbe(persist: string, work: string): Promise<string[]> {
   // Same first step as `pnpm dev`: the Worker imports the Anubis bot check,
   // built once (or stubbed when Go is missing) and cached after that.
   run(process.execPath, [join(ROOT, "scripts", "build-anubis.ts"), "--optional"]);
-  const port = 18000 + Math.floor(Math.random() * 1000);
+  const port = randomInt(18000, 19000);
   const envFile = join(work, "drill.env");
   // Throwaway values: real members can't sign in here (that needs the
   // sealed pepper), and nothing here is a real secret.
@@ -93,9 +94,8 @@ async function bootAndProbe(persist: string, work: string): Promise<string[]> {
   child.stdout.on("data", (chunk: Buffer) => { log = (log + chunk.toString()).slice(-4000); });
   child.stderr.on("data", (chunk: Buffer) => { log = (log + chunk.toString()).slice(-4000); });
   try {
-    const base = "http://127.0.0.1:" + port;
-    if (!(await waitFor(base + "/api/version", 90_000))) return ["the forum didn't start within 90 s:\n" + log.split("\n").slice(-15).join("\n")];
-    return await probe(base);
+    if (!(await waitFor(port, "/api/version", 90_000))) return ["the forum didn't start within 90 s:\n" + log.split("\n").slice(-15).join("\n")];
+    return await probe(port);
   } finally {
     child.kill("SIGTERM");
   }
@@ -106,7 +106,7 @@ export async function drill(argv: readonly string[]): Promise<boolean> {
   const started = performance.now();
   const input = args.rest[0] ? resolve(args.rest[0]) : newestBackup();
   if (!input || !existsSync(input)) fail("no backup found; give one, or take one with pnpm handover:backup");
-  const work = mkdtempSync(join(tmpdir(), "wf-drill-"));
+  const work = tempDir("wf-drill-");
   const persist = join(work, "state");
   const steps: Step[] = [];
   const step = async (name: string, body: () => Promise<string> | string): Promise<boolean> => {
@@ -168,7 +168,9 @@ export async function drill(argv: readonly string[]): Promise<boolean> {
       });
     }
   } finally {
-    if (args.flags.get("keep") === true) say("kept the throwaway setup at " + work); else rmSync(work, { recursive: true, force: true });
+    const keep = args.flags.get("keep") === true;
+    if (keep) say("kept the throwaway setup at " + work + " (it holds real members' data: delete it when you're done)");
+    dropTempDir(work, keep);
   }
   const passed = steps.length >= 5 && steps.every((s) => s.ok);
   const reportDir = resolve(flag(args, "report-dir") ?? join(BACKUP_DIR, "drill-reports"));
@@ -182,5 +184,5 @@ export async function drill(argv: readonly string[]): Promise<boolean> {
 
 if (isMain(import.meta.url)) {
   process.chdir(ROOT);
-  process.exit((await drill(process.argv.slice(2))) ? 0 : 1);
+  await main(async () => { process.exit((await drill(process.argv.slice(2))) ? 0 : 1); });
 }

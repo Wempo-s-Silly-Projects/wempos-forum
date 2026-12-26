@@ -38,7 +38,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { readRecipients } from "./backup.ts";
 import { SECRETS, ageEncrypt, askHidden, isRehearsalPath, makeEnvelope, type Envelope } from "./envelope.ts";
-import { KIT, fail, flag, has, insideAgent, isMain, parseArgs, say } from "./lib.ts";
+import { KIT, fail, flag, has, insideAgent, isMain, main, parseArgs, say } from "./lib.ts";
 
 async function askAll(): Promise<Envelope> {
   say("For each secret, paste the value and press Enter. Nothing shows while you type.");
@@ -108,6 +108,6 @@ export async function seal(argv: readonly string[]): Promise<string> {
 }
 
 if (isMain(import.meta.url)) {
-  await seal(process.argv.slice(2));
+  await main(async () => { await seal(process.argv.slice(2)); });
   process.exit(0);
 }

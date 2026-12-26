@@ -9,7 +9,7 @@ something breaks.
 |---|---|
 | [RUNBOOK.md](RUNBOOK.md) | Clean computer to a working forum with real data, step by step. Start here. |
 | [SECRETS.md](SECRETS.md) | The sealed envelope: how Wempo seals the secrets and how the trustee opens them. No agent ever sees a value. |
-| [WHAT-BREAKS-IF.md](WHAT-BREAKS-IF.md) | Lost pepper, expired domain, deleted database, and more: what happens and what to do. |
+| [WHAT-BREAKS-IF.md](WHAT-BREAKS-IF.md) | Something is wrong right now: find what you're seeing, do the steps. People first, then break-ins, lost data, downtime. |
 | [ONLY-WEMPO-KNOWS.md](ONLY-WEMPO-KNOWS.md) | What's still only in Wempo's head, and where each thing should go. |
 | `bin/` | The scripts behind `pnpm handover:backup`, `:restore`, `:drill`, `:seal`, `:unseal`. |
 | `schedule/` | The weekly backup + drill job for Wempo's Mac. |
@@ -25,8 +25,10 @@ pnpm handover:seal                # Wempo, in his own Terminal: seal the secrets
 pnpm handover:unseal <envelope>   # the trustee, in their own Terminal: put them where they're needed
 ```
 
-None of them changes anything online. Loading a backup into a live
-database is always a person typing `wrangler` by hand (RUNBOOK step 9).
+Only `pnpm handover:unseal --wrangler` changes anything online: it sets the
+secrets on the live Worker (add `--only NAME` to set just one). Loading a
+backup into a live database is always a person typing `wrangler` by hand
+(RUNBOOK step 9).
 
 ## Run the drill every week (Wempo's Mac)
 

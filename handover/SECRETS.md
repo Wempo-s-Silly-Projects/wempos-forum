@@ -73,8 +73,10 @@ in his home folder:
 Where the values come from: the Cloudflare dashboard never shows a secret
 again after it's set, so each value has to come from wherever Wempo saved it
 when he made it (password manager, notes). If one is lost for good, see
-"If it's lost" above. For the pepper that's a big deal: see
-WHAT-BREAKS-IF.md, "the pepper is lost".
+"If it's lost" above. For the pepper that's a big deal: the live site still
+has it, so **don't overwrite or delete it there**, and see WHAT-BREAKS-IF.md,
+"Every password is suddenly wrong". Getting it out of the live Worker safely
+needs a small code change that isn't built yet.
 
 ## Step 3: put the envelope in two places
 
@@ -96,8 +98,12 @@ Some access is better *shared* than sealed. Wempo does these once:
   login and never needs Wempo's password.
 - **GitHub:** make the trustee an owner of the Wempo-s-Silly-Projects
   organization, so they can merge and run Actions.
-- **Domain:** in the registrar, turn on auto-renew and put a second contact
-  on the domain, so `wempos-forum.com` can't expire unnoticed.
+- **Domain:** public records say `wempos-forum.com` is registered with
+  Cloudflare and paid until November 21, 2028. Check that auto-renew is on
+  (**Domain Registration**, **Manage Domains**) and that the card and the
+  account's email address still work, so it can't expire unnoticed.
+- **Backups:** give the trustee a copy of the newest backup with the envelope.
+  Without your Mac or a Cloudflare login they have no other way to get one.
 
 ## When the trustee opens it
 
@@ -113,7 +119,8 @@ pnpm handover:unseal ~/wempos-forum-envelope-YYYYMMDD.age --identity ~/.wempos-f
 - `--dev-vars` puts the secrets into the local copy's `.dev.vars`, so real
   members' passwords work there (RUNBOOK step 6).
 - `--wrangler` (with `--env beta` for beta) sends each one straight into
-  `wrangler secret put`, for a redeploy (RUNBOOK step 9).
+  `wrangler secret put` on the **live** site (RUNBOOK step 9). It overwrites
+  every secret in the envelope, so to fix one, add `--only NAME`.
 - `--show-notes` prints the recovery notes, for the trustee's eyes only.
 
 ## Rehearsals

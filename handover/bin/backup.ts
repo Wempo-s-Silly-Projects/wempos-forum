@@ -30,12 +30,12 @@
 // export is a read: it changes nothing, though D1 pauses queries while it runs
 // (a few seconds at today's size). The search database is NOT copied: it is a
 // derived index that restore rebuilds from the forum database.
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { health, loadDump, snapshot } from "./dump.ts";
-import { KIT, ROOT, fail, flag, has, isMain, localD1File, parseArgs, run, say, seconds, sha256File, stamp, wrangler } from "./lib.ts";
+import { KIT, ROOT, dropTempDir, fail, flag, has, isMain, localD1File, main, parseArgs, run, say, seconds, sha256File, stamp, tempDir, wrangler } from "./lib.ts";
 
 export const DATABASES: Readonly<Record<string, string>> = { production: "wempo-forum-data", beta: "wempo-forum-data-beta" };
 export const MANIFEST_VERSION = 1;
@@ -78,7 +78,7 @@ export async function backup(argv: readonly string[]): Promise<string> {
   const outDir = resolve(flag(args, "out") ?? join(homedir(), "wempos-forum-backups"));
   mkdirSync(outDir, { recursive: true, mode: 0o700 });
 
-  const work = mkdtempSync(join(tmpdir(), "wf-backup-"));
+  const work = tempDir("wf-backup-");
   try {
     say("1/4 copying " + (local ? "local state " + local : "remote D1 " + database) + " ...");
     const copy = await takeCopy(work, { local, database });
@@ -122,11 +122,11 @@ export async function backup(argv: readonly string[]): Promise<string> {
     say("  " + (manifest.tables.users ?? 0) + " users, " + (manifest.tables.posts ?? 0) + " posts, last migration " + manifest.lastMigration);
     return finalPath;
   } finally {
-    rmSync(work, { recursive: true, force: true });
+    dropTempDir(work);
   }
 }
 
 if (isMain(import.meta.url)) {
   process.chdir(ROOT);
-  await backup(process.argv.slice(2));
+  await main(async () => { await backup(process.argv.slice(2)); });
 }

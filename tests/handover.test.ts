@@ -26,11 +26,12 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { MAX_STATEMENT_BYTES, digests, health, loadDump, snapshot, writeRemoteSql } from "../handover/bin/dump.ts";
 import { SECRETS, makeEnvelope, mergeDevVars, parseEnvelope, isRehearsalPath } from "../handover/bin/envelope.ts";
 import { ROOT, insideAgent, parseArgs } from "../handover/bin/lib.ts";
-import { writeDevVars } from "../handover/bin/unseal.ts";
+import { pickSecrets, writeDevVars } from "../handover/bin/unseal.ts";
 import { readRecipients } from "../handover/bin/backup.ts";
 import { compareTables } from "../handover/bin/restore.ts";
 
@@ -90,6 +91,14 @@ test("writing secrets into .dev.vars replaces old values and locks the file down
   writeDevVars(path, { PASSWORD_PEPPER: "new" });
   assert.equal(readFileSync(path, "utf8"), "CAPTCHA=off\nPASSWORD_PEPPER=new\n");
   assert.equal(statSync(path).mode & 0o777, 0o600);
+});
+
+test("--only picks one secret and refuses one the envelope doesn't hold", () => {
+  const secrets = { PASSWORD_PEPPER: "a", RELAY_TOKEN: "b" };
+  assert.deepEqual(pickSecrets(secrets), secrets);
+  assert.deepEqual(pickSecrets(secrets, "PASSWORD_PEPPER"), { PASSWORD_PEPPER: "a" });
+  assert.throws(() => pickSecrets(secrets, "AUTOMOD_KEY"), /isn't in this envelope/);
+  assert.throws(() => pickSecrets(secrets, true), /name a secret/);
 });
 
 test("recipient files keep only public keys", () => {
@@ -154,3 +163,23 @@ test("a D1 export with child rows before their parent table still loads", () => 
   assert.deepEqual(compareTables({ kids: 2 }, snap), ["kids: expected 2, got 1"]);
   assert.equal(health(db).foreignKeyProblems, 0);
 });
+
+// A temp folder holds a decrypted copy of everyone's data, so it has to go
+// however the command ends: a refusal, a crash or Ctrl+C.
+for (const [how, ending] of [
+  ["a refused restore", "fail('no');"],
+  ["a crash", "throw new TypeError('boom');"],
+  ["Ctrl+C", "process.kill(process.pid, 'SIGINT'); await new Promise((r) => setTimeout(r, 5000));"],
+] as const) {
+  test(how + " leaves no decrypted data behind, and files are owner-only", () => {
+    const tmp = mkdtempSync(join(tmpdir(), "wf-test-tmp-"));
+    const kept = join(tmp, "kept.txt");
+    const lib = JSON.stringify(pathToFileURL(join(ROOT, "handover", "bin", "lib.ts")).href);
+    const code = "import { fail, main, tempDir } from " + lib + "; import { writeFileSync } from 'node:fs';"
+      + "await main(async () => { const d = tempDir('wf-restore-'); writeFileSync(d + '/forum.sqlite', 'x'); writeFileSync(" + JSON.stringify(kept) + ", 'x'); " + ending + " });";
+    const result = spawnSync(process.execPath, ["--input-type=module", "-e", code], { encoding: "utf8", env: { ...process.env, TMPDIR: tmp } });
+    assert.notEqual(result.status, 0);
+    assert.deepEqual(readdirSync(tmp), ["kept.txt"], result.stderr);
+    assert.equal(statSync(kept).mode & 0o077, 0);
+  });
+}

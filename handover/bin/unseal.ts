@@ -27,6 +27,7 @@
 //   --wrangler [--env beta] send each one to `wrangler secret put` on stdin,
 //                           for a redeploy (RUNBOOK step 9). Production needs
 //                           Wempo's OK, or the hand-over trigger in SECRETS.md.
+//   --only NAME             with --dev-vars or --wrangler: just this secret
 //   --names                 list the names inside (never the values)
 //   --show-notes            print the account recovery notes (for a human)
 // Like seal, it refuses to run inside an AI agent's shell, except on a
@@ -35,7 +36,7 @@ import { spawnSync } from "node:child_process";
 import { closeSync, constants, existsSync, fchmodSync, ftruncateSync, openSync, readFileSync, writeSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { ageDecrypt, isRehearsalPath, mergeDevVars, parseEnvelope } from "./envelope.ts";
-import { ROOT, fail, flag, has, insideAgent, isMain, parseArgs, say, wranglerBin } from "./lib.ts";
+import { ROOT, fail, flag, has, insideAgent, isMain, main, parseArgs, say, wranglerBin } from "./lib.ts";
 
 /** Merges secrets into a .dev.vars file through one open handle, and makes it owner-only even if it already existed. */
 export function writeDevVars(path: string, secrets: Readonly<Record<string, string>>): void {
@@ -50,6 +51,15 @@ export function writeDevVars(path: string, secrets: Readonly<Record<string, stri
   }
 }
 
+/** All the envelope's secrets, or just the one named with --only, so fixing one never overwrites the rest. */
+export function pickSecrets(secrets: Readonly<Record<string, string>>, only?: string | true): Readonly<Record<string, string>> {
+  if (only === undefined) return secrets;
+  if (only === true) fail("name a secret after --only, e.g. --only PASSWORD_PEPPER");
+  const value = Object.hasOwn(secrets, only) ? secrets[only] : undefined;
+  if (value === undefined) fail(only + " isn't in this envelope. --names lists what is.");
+  return { [only]: value };
+}
+
 export async function unseal(argv: readonly string[]): Promise<void> {
   const args = parseArgs(argv);
   const file = args.rest[0] ? resolve(args.rest[0]) : "";
@@ -61,6 +71,7 @@ export async function unseal(argv: readonly string[]): Promise<void> {
   const envelope = parseEnvelope(ageDecrypt(file, flag(args, "identity")));
   if (envelope.rehearsal !== rehearsal) fail("the file name and the contents disagree about being a rehearsal; stopping");
   say("Envelope sealed " + envelope.created + (envelope.rehearsal ? " (REHEARSAL, fake values)" : "") + ", " + Object.keys(envelope.secrets).length + " secret(s).");
+  const chosen = pickSecrets(envelope.secrets, args.flags.get("only"));
   if (args.flags.get("names") === true) say("Inside: " + Object.keys(envelope.secrets).join(", ") + (envelope.notes ? " + account recovery notes" : ""));
   if (args.flags.get("show-notes") === true) {
     if (where) fail("recovery notes are for a person's eyes only");
@@ -68,12 +79,12 @@ export async function unseal(argv: readonly string[]): Promise<void> {
   }
   if (args.flags.get("dev-vars") === true) {
     const path = join(ROOT, ".dev.vars");
-    writeDevVars(path, envelope.secrets);
-    say("Wrote " + Object.keys(envelope.secrets).length + " secret(s) into .dev.vars (git-ignored). Restart pnpm dev to use them.");
+    writeDevVars(path, chosen);
+    say("Wrote " + Object.keys(chosen).length + " secret(s) into .dev.vars (git-ignored). Restart pnpm dev to use them.");
   }
   if (args.flags.get("wrangler") === true) {
     const envName = flag(args, "env");
-    for (const [name, value] of Object.entries(envelope.secrets)) {
+    for (const [name, value] of Object.entries(chosen)) {
       const result = spawnSync(wranglerBin(), ["secret", "put", name, ...(envName ? ["--env", envName] : [])], { cwd: ROOT, input: value, stdio: ["pipe", "ignore", "pipe"], encoding: "utf8" });
       if (result.status !== 0) fail("wrangler secret put " + name + " failed: " + String(result.stderr).trim().split("\n").slice(-3).join(" "));
       say("  set " + name + (envName ? " on " + envName : " on production"));
@@ -82,5 +93,5 @@ export async function unseal(argv: readonly string[]): Promise<void> {
 }
 
 if (isMain(import.meta.url)) {
-  await unseal(process.argv.slice(2));
+  await main(() => unseal(process.argv.slice(2)));
 }

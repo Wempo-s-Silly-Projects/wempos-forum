@@ -34,14 +34,13 @@
 //                           "Put the data back online".
 // It checks the copy against its manifest, applies newer migrations, and
 // rebuilds the local search index. Values never reach the screen.
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { copyFileSync, existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { publicChainSql } from "../../api/core/visibility.ts";
 import { maskSpoilers } from "../../api/core/spoilers.ts";
 import { health, loadDump, snapshot, userTables, writeRemoteSql, type Snapshot } from "./dump.ts";
-import { ROOT, fail, flag, has, isMain, localD1File, parseArgs, removeSqlite, run, say, seconds, sha256File, wrangler } from "./lib.ts";
+import { ROOT, dropTempDir, fail, flag, has, isMain, localD1File, main, parseArgs, removeSqlite, run, say, seconds, sha256File, tempDir, wrangler } from "./lib.ts";
 
 export const FORUM_DB_NAME = "wempo-forum-data";
 export const SEARCH_DB_NAME = "wempo-forum-search";
@@ -66,13 +65,13 @@ export async function unpack(input: string, work: string, identity?: string): Pr
   if (tar.endsWith(".tar")) {
     run("tar", ["-xf", tar, "-C", work]);
     const manifest = JSON.parse(readFileSync(join(work, "manifest.json"), "utf8")) as Manifest;
-    if (!/^forum\.(sql|sqlite)$/.test(manifest.file)) fail("the manifest names an unexpected file");
+    if (!["forum.sql", "forum.sqlite"].includes(manifest.file)) fail("the manifest names an unexpected file");
     const file = join(work, manifest.file);
     const sum = await sha256File(file);
     if (sum !== manifest.sha256) fail("the backup's checksum doesn't match its manifest: the file is damaged");
     return { file, manifest };
   }
-  if (/\.(sql|sqlite3?)$/.test(input)) return { file: input, manifest: null };
+  if ([".sql", ".sqlite", ".sqlite3"].some((end) => input.endsWith(end))) return { file: input, manifest: null };
   fail("don't know how to open " + input + " (expected .tar.age, .tar, .sql or .sqlite)");
 }
 
@@ -121,14 +120,15 @@ export async function restore(argv: readonly string[]): Promise<Snapshot> {
   const input = args.rest[0];
   if (!input || !existsSync(input)) fail("give the backup file to restore, e.g. pnpm handover:restore ~/wempos-forum-backups/wempos-forum-production-....tar.age");
   const persist = resolve(flag(args, "persist-to") ?? join(ROOT, ".wrangler", "state"));
-  const work = mkdtempSync(join(tmpdir(), "wf-restore-"));
+  // Before anything is decrypted: is there a local database to protect?
+  const forumPath = localD1File("FORUM_DB", persist);
+  if (hasData(forumPath) && args.flags.get("replace") !== true) fail("the local forum database already has data; pass --replace to overwrite it (or use another --persist-to)");
+  const work = tempDir("wf-restore-");
   try {
     say("1/5 opening " + input + " ...");
     const { file, manifest } = await unpack(resolve(input), work, flag(args, "identity"));
     if (manifest) say("  taken " + manifest.created + " from " + manifest.source + ", last migration " + manifest.lastMigration);
     say("2/5 loading into local D1 at " + persist + " ...");
-    const forumPath = localD1File("FORUM_DB", persist);
-    if (hasData(forumPath) && args.flags.get("replace") !== true) fail("the local forum database already has data; pass --replace to overwrite it (or use another --persist-to)");
     removeSqlite(forumPath);
     if (file.endsWith(".sql")) loadDump(file, forumPath); else copyFileSync(file, forumPath);
     const ok = health(forumPath);
@@ -142,7 +142,7 @@ export async function restore(argv: readonly string[]): Promise<Snapshot> {
     const d1Sql = flag(args, "d1-sql");
     if (d1Sql) {
       const made = writeRemoteSql(forumPath, resolve(d1Sql));
-      say("  wrote " + d1Sql + ": " + made.statements + " statements, " + made.split + " big rows split (load it by hand, RUNBOOK step 9)");
+      say("  wrote " + d1Sql + ": " + made.statements + " statements, " + made.split + " big rows split (load it by hand, RUNBOOK step 9; it is NOT encrypted, so delete it afterwards)");
     }
     say("3/5 applying newer migrations locally ...");
     wrangler(["d1", "migrations", "apply", FORUM_DB_NAME, "--local", "--persist-to", persist]);
@@ -154,11 +154,11 @@ export async function restore(argv: readonly string[]): Promise<Snapshot> {
     say("5/5 done in " + seconds(started) + " s: " + (after.tables.users ?? 0) + " users, " + (after.tables.posts ?? 0) + " posts, " + indexed + " posts searchable, last migration " + after.lastMigration);
     return after;
   } finally {
-    rmSync(work, { recursive: true, force: true });
+    dropTempDir(work);
   }
 }
 
 if (isMain(import.meta.url)) {
   process.chdir(ROOT);
-  await restore(process.argv.slice(2));
+  await main(async () => { await restore(process.argv.slice(2)); });
 }
