@@ -19,15 +19,14 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // The way in: signing in and up, a forgotten password, the code of two-step
-// sign-in, and the very first owner. Staff can still come from Wempo Accounts.
+// sign-in, and the very first owner.
 import { api, setCsrfToken } from "../core/api.js";
 import { el, panel, setMessage } from "../core/dom.js";
 import { form, inputField, selectField } from "../core/forms.js";
 import { t } from "../core/i18n.js";
 import { SIGN_IN_PATH } from "../core/nav.js";
 import { navigate } from "../core/router.js";
-import { accountsSignInUrl, markSignInStarted } from "../core/sign-in-ticket.js";
-import { accountsOrigin, setting } from "../core/site.js";
+import { setting } from "../core/site.js";
 import { safeLegalUrl } from "../shared/legal-url.js";
 import { LOCALES } from "../shared/locales.js";
 import { askBirth, askWhere, COUNTRY_CODES, holdSignUp, readBirth, signUpHeld } from "./about-you.js";
@@ -295,10 +294,6 @@ async function signUp(sent, text, values) {
 
 // ---- the page ------------------------------------------------------------------------------
 
-// No Wempo Accounts here (a copy of the forum, say): no link either.
-const employeeLine = () => accountsOrigin() && el("p", { class: "muted employee-sign-in" },
-  el("a", { href: accountsSignInUrl(), text: t("auth.employeeLink"), on: { click: markSignInStarted } }));
-
 function signInPage({ main: root, user }) {
   const mail = mailLink();
   if (mail?.kind === "verify") {
@@ -315,14 +310,7 @@ function signInPage({ main: root, user }) {
     root.append(resetPanel());
     return;
   }
-  // Back from Wempo Accounts with two-step sign-in on: only the code is left.
-  challenge = history.state?.ssoTotpChallenge ?? "";
-  if (challenge) {
-    history.replaceState({}, "", location.pathname);
-    root.append(codePanel());
-    return;
-  }
-  root.append(...[signInPanel(), signUpPanel(), employeeLine()].filter(Boolean));
+  root.append(signInPanel(), signUpPanel());
 }
 
 // ---- the first owner --------------------------------------------------------------------------

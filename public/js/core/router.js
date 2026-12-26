@@ -173,14 +173,6 @@ export async function navigate(path, { replace = false } = {}) {
 /** Draws the page you're on again. */
 export const rerender = () => show(state.page);
 
-/** A page without the rest: the sign-in was refused, so nothing else would work. */
-export async function showAlone(name, details) {
-  const render = await registry.find("pages", name);
-  main().replaceChildren();
-  setMessage();
-  await render({ main: main(), route: { name, ...details }, user: null, signal: turn.signal, navigate });
-}
-
 export function showStartFailure(error) {
   reportError("route-render", error);
   console.error("The forum could not start:", error);

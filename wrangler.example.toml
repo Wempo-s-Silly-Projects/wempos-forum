@@ -28,17 +28,10 @@ workers_dev = true
 # it. leave it empty to serve everything on whatever address teh request used
 # (no redirect).
 SITE_ORIGIN = ""
-# optional: your Wempo Accounts origin, e.g. "https://accounts.example.org".
-# leave it empty and members sign in on the forum itself. when set, every
-# sign in / sign out link targets it.
-ACCOUNTS_ORIGIN = ""
 # the CAPTCHA is stock Anubis (https://anubis.techaro.lol): upstream's own Go
 # program, compiled to WebAssembly and run inside this worker (the ANUBIS
 # blocks at the bottom of this file). CAPTCHA = "off" turns it off. see
 # docs/self-hosting.md.
-# teh slug this forum sends to Wempo Accounts when it redeems a sign-in ticket.
-# must match teh site name your accounts copy expects for this forum.
-RELAY_WORKER_NAME = "wempos-forum"
 # The share-preview image (og:image / twitter:image) link previews show for
 # every page. Leave it empty to use the forum's own /og-image.png card (edit
 # public/og-image.svg and re-export the PNG to rebrand it), or set a full
@@ -87,9 +80,7 @@ not_found_handling = "single-page-application"
 run_worker_first = true
 
 # Create it first:  pnpm exec wrangler d1 create <database-name>
-# then paste teh printed database_id here. Wempo Accounts must be configured
-# to use this same D1 database. both workers must have access to teh database
-# and use compatible migrations.
+# then paste teh printed database_id here.
 [[d1_databases]]
 binding = "FORUM_DB"
 database_name = "wempo-forum-data"  # CHANGE ME (then run migrations with D1_DATABASE=<name>)
@@ -209,16 +200,6 @@ namespace_id = "614202610141013"
 [ratelimits.simple]
 limit = 10
 period = 60
-
-# Wempo Accounts sign-in handshake: POST /api/auth/sso/redeem trades teh
-# accounts one-time ?wt= code for a forum session over this service binding.
-# deploy Wempo Accounts first in teh same Cloudflare account, configure both
-# workers to use teh same D1 database, then set `service` to teh exact
-# deployed Accounts Worker name.
-[[services]]
-binding = "ACCOUNTS_WORKER"
-service = "accounts"  # CHANGE ME to your Wempo Accounts worker name, or delete this [[services]] block if you don't run it
-
 
 # OPTIONAL: automatic maintenance mode. its state is stored in teh forum's
 # D1 database by migration 0077; no additional storage binding is required.

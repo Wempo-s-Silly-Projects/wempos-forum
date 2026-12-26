@@ -91,11 +91,9 @@ export async function withBootAnswers(html, request, page, answer) {
       return null;
     }
   };
-  // A sign-in ticket (?wt=) is about to change the session, so the page asks itself.
-  const hasTicket = new URL(request.url).searchParams.has("wt");
   // A post is about 5 database queries and fits; a feed is about 30 and doesn't.
   const [session, post] = await Promise.all([
-    hasTicket ? null : ask("/api/session"),
+    ask("/api/session"),
     page.name === "post" && Number.isSafeInteger(page.id) ? ask(`/api/posts/${page.id}`) : null,
     ...["/api/setup/status", "/api/version", "/api/emoji"].map(ask),
   ]);
