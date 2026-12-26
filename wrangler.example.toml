@@ -240,6 +240,19 @@ class_name = "AnubisRuntime"
 tag = "v1"
 new_sqlite_classes = ["AnubisRuntime"]
 
+# --- live updates -----------------------------------------------------------
+# one Durable Object holds every open tab's connection, so new replies and
+# the notification bell show up right away and tabs don't have to poll. works
+# on the free plan (docs/request-budget.md). delete these two blocks and tabs
+# go back to polling. nothing else changes.
+[[durable_objects.bindings]]
+name = "LIVE_HUB"
+class_name = "LiveHub"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["LiveHub"]
+
 [[rules]]
 type = "Text"
 globs = ["**/*.yaml"]

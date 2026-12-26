@@ -164,7 +164,8 @@ test("the thread page anchors its replies and checks the hash on load and on has
   assert.match(post, /highlightReplyFromHash\(main, location\.hash\)/);
   assert.match(post, /bindReplyHashChange\(window, \(\) => main\)/);
   // Older replies are anchored too, so a link to one works once loaded.
-  assert.match(post, /anchorReplyCard\(document, card, postId\)/);
+  assert.match(post, /createReplyCards\(document, older\.replies, postId\)/);
+  assert.match(read("public/js/reply-cards.js"), /anchorReplyCard\(document, card, postId\)/);
 });
 
 test("the highlight CSS animates only when motion is allowed", () => {

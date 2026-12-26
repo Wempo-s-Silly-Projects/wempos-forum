@@ -31,11 +31,14 @@
 // the heartbeat, what the old separate GET saw), so it is one request a
 // minute, not two. Every open tab of this browser shares that one request
 // (shared-poll.ts), and hidden tabs make none.
+// A tab with a live connection (live.ts) makes none either: the connection
+// itself counts as being here, and it brings the roster.
 import { api, fieldOf } from "./api.js";
 import { i18nReady, t } from "./i18n.js";
 import { sessionKnown, state } from "./state.js";
 import { paintRosterGroups } from "./who-online-groups.js";
 import { startSharedPoll,                 } from "./shared-poll.js";
+import { liveConnected, liveSettled, onLive } from "./live.js";
 
 // The roster refresh and the heartbeat share one 60s timer (same interval as
 // before); lengthening it is Wempo's call (docs/request-budget.md).
@@ -124,6 +127,16 @@ const boot = async () => {
   if (document.querySelector(".who-online")) return;
   await i18nReady();
   const signedIn = await probeSession();
+  // The connection's greeting carries the roster, so wait a moment for it.
+  let live                               = null;
+  let ready = false;
+  onLive("roster", ({ online }) => {
+    live = { ok: true, value: online };
+    if (ready) applyRoster(live);
+  });
+  await liveSettled();
+  ready = true;
+  if (live) applyRoster(live);
   // One shared poll per viewer: the roster depends on who is asking (blocks).
   const viewer = signedIn ? "member:" + String(state.currentUser?.id ?? "") : "guest";
   startSharedPoll({
@@ -131,6 +144,7 @@ const boot = async () => {
     intervalMs: ROSTER_REFRESH_MS,
     load: signedIn ? beatAndReadRoster : readRoster,
     apply: applyRoster,
+    paused: liveConnected,
   });
 };
 
