@@ -52,13 +52,13 @@ export function countingDb(db: D1Database, counter: Counter, log?: (sql: string,
     get(target, prop) {
       if (prop === "bind") return (...values: unknown[]) => wrap(target.bind(...values), sql);
       if (prop === "all" || prop === "run") {
-        return async () => { const r = await (prop === "all" ? target.all() : target.run()); add(r.meta, sql); return r; };
+        return async () => { const r: D1Result = await (prop === "all" ? target.all() : target.run()); add(r.meta, sql); return r; };
       }
       if (prop === "first") {
         // first() hides meta, so run all() and take row 0 the same way D1 does.
         return async (column?: string) => {
           const r = await target.all(); add(r.meta, sql);
-          const row = (r.results[0] ?? null);
+          const row = r.results[0] ?? null;
           if (row === null) return null;
           return column === undefined ? row : (row[column] ?? null);
         };
@@ -124,7 +124,13 @@ export async function openLocalD1(root: string, sqliteFile: string, workDir: str
   return { db: (proxy.env as { FORUM_DB: D1Database }).FORUM_DB, dispose: proxy.dispose };
 }
 
-export interface Probe { name: string; path: string; headers?: Record<string, string> }
+export interface Probe { name: string; path: string; headers?: Record<string, string>; method?: string; body?: string }
+
+const MCP_HEADERS = { "Content-Type": "application/json", Accept: "application/json, text/event-stream" };
+const mcpCall = (name: string, args: Record<string, unknown>): Pick<Probe, "path" | "method" | "headers" | "body"> => ({
+  path: "/mcp", method: "POST", headers: MCP_HEADERS,
+  body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
+});
 
 // The requests a viewer's page loads make, plus the server-rendered pages.
 // `next:` paths are filled from an earlier response's cursor at run time.
@@ -155,6 +161,24 @@ export function probesFor(roots: number[], usernames: string[]): Probe[] {
     { name: "rss", path: "/feed.xml" },
     { name: "sitemap", path: "/sitemap.xml" },
     { name: "llms", path: "/llms.txt" },
+    // Crawler / agent surfaces (cost work 2026-12).
+    { name: "rss-board-general", path: "/c/general/feed.xml" },
+    { name: "rss-board-help", path: "/c/help/feed.xml" },
+    { name: "md-board-general", path: "/c/general", headers: { Accept: "text/markdown" } },
+    { name: "md-board-help", path: "/c/help", headers: { Accept: "text/markdown" } },
+    { name: "md-post-old", path: "/posts/" + old, headers: { Accept: "text/markdown" } },
+    { name: "robots", path: "/robots.txt" },
+    { name: "agent-card", path: "/.well-known/agent-card.json" },
+    { name: "mcp-card", path: "/.well-known/mcp/server-card.json" },
+    { name: "api-catalog", path: "/.well-known/api-catalog" },
+    { name: "openapi", path: "/openapi.json" },
+    { name: "mcp-tools-list", path: "/mcp", method: "POST", headers: MCP_HEADERS, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }) },
+    { name: "mcp-recent", ...mcpCall("recent_posts", { limit: 10 }) },
+    { name: "mcp-board-help", ...mcpCall("list_board", { board: "help", limit: 10 }) },
+    { name: "mcp-search", ...mcpCall("search_posts", { query: "texture" }) },
+    { name: "mcp-get-post", ...mcpCall("get_post", { id: busy }) },
+    { name: "tag-page", path: "/api/tags/help/posts" },
+    { name: "user-directory", path: "/api/user-directory" },
   ];
   for (const name of usernames) list.push({ name: "profile-" + name, path: "/api/users/" + name });
   return list;
@@ -190,7 +214,7 @@ export async function measure(root: string, sqliteFile: string, outDir: string) 
       const ctx = { waitUntil: (p: Promise<unknown>) => { pending.push(p); }, passThroughOnException() {} } as unknown as ExecutionContext;
       const headers = new Headers(probe.headers ?? {});
       if (cookie) headers.set("Cookie", cookie);
-      const response = await fetchHandler(new Request("https://wempos-forum.com" + path, { headers }) as never, env, ctx);
+      const response = await fetchHandler(new Request("https://wempos-forum.com" + path, { headers, method: probe.method ?? "GET", ...(probe.body === undefined ? {} : { body: probe.body }) }), env, ctx);
       const body = await response.text();
       await Promise.allSettled(pending);
       if (probe.name === "home") { const n = nextPath(body); if (n) cursors.home = n; }

@@ -130,15 +130,15 @@ export function publicReplyCountSql(extraWhere = "") {
 
 export const PUBLIC_REPLY_COUNT_SQL = publicReplyCountSql();
 
-const SITEMAP_POSTS_SQL =
-  "SELECT p.id, MAX(p.created_at, COALESCE(p.edited_at, 0)) AS lastmod FROM posts p " +
+export const SITEMAP_POSTS_SQL =
+  "SELECT p.id, p.board, MAX(p.created_at, COALESCE(p.edited_at, 0)) AS lastmod FROM posts p " +
   "WHERE " + PUBLIC_ROOT_WHERE + " ORDER BY p.id DESC LIMIT ?";
 
 // v5.96.0 B4: each board's latest public activity (the same public-root
 // created/edited time the thread entries use, so a hidden or banned post
 // never moves a date). Member profiles are no longer listed (privacy: the
 // sitemap does not advertise members to crawlers).
-const SITEMAP_BOARD_LASTMOD_SQL =
+export const SITEMAP_BOARD_LASTMOD_SQL =
   "SELECT p.board, MAX(MAX(p.created_at, COALESCE(p.edited_at, 0))) AS lastmod FROM posts p " +
   "WHERE " + PUBLIC_ROOT_WHERE + " GROUP BY p.board";
 
@@ -148,11 +148,21 @@ type DocumentRoute = (request: Request, env: Env, origin: string) => Response | 
 interface RespondOptions { status?: number; cache?: string; extra?: Record<string, string> }
 export type MarkdownTarget = { kind: "home" } | { kind: "board"; board: string } | { kind: "post"; id: number };
 
+// Two phases (cost work, 2026-12): the inner SELECT picks the page's ids by
+// walking idx_posts_activity in order and stops at LIMIT; only those rows
+// then get the correlated reply counts. One phase let SQLite pick
+// idx_posts_feed, compute both counts for EVERY public root and sort them
+// all (~5,000 rows read per feed). The inner query keeps the whole filter
+// (users join included) so it picks exactly the ids the old query returned;
+// the outer ORDER BY repeats the same keys, so the order is identical.
+// Binds are unchanged: [board,] limit.
 export function feedSql(withBoard: boolean): string {
-  return "SELECT p.id, p.body, p.board, p.created_at, u.username AS author_username, " +
-    PUBLIC_REPLY_COUNT_SQL + " AS reply_count FROM posts p JOIN users u ON u.id = p.author_id " +
+  const pickIds = "SELECT p.id FROM posts p INDEXED BY idx_posts_activity JOIN users u ON u.id = p.author_id " +
     "WHERE " + PUBLIC_ROOT_WHERE + (withBoard ? " AND p.board = ?" : "") +
     " ORDER BY p.last_activity_at DESC, p.id DESC LIMIT ?";
+  return "SELECT p.id, p.body, p.board, p.created_at, u.username AS author_username, " +
+    PUBLIC_REPLY_COUNT_SQL + " AS reply_count FROM posts p JOIN users u ON u.id = p.author_id " +
+    "WHERE p.id IN (" + pickIds + ") ORDER BY p.last_activity_at DESC, p.id DESC";
 }
 
 export const POST_ROW_SQL =
@@ -428,16 +438,31 @@ function urlEntry(loc: string, lastmod: string | null): string {
     (lastmod ? "<lastmod>" + xmlEscape(lastmod) + "</lastmod>" : "") + "</url>";
 }
 
+// Each board's latest public-root lastmod. Under the cap the posts list
+// already holds every public root (same WHERE), so the per-board maximum is
+// taken from it in JS: the GROUP BY re-read the whole posts table (~1,500
+// rows a hit) for numbers already in hand. At the cap some roots are
+// missing from the list, so the full GROUP BY runs as before.
+export async function sitemapBoardLastmod(env: Env, posts: readonly Row[], postCap: number): Promise<Map<unknown, number>> {
+  if (posts.length >= postCap) {
+    const rows = (await forumDb(env).prepare(SITEMAP_BOARD_LASTMOD_SQL).all<Row>()).results || [];
+    return new Map(rows.map((row): [unknown, number] => [row.board, Number(row.lastmod) || 0]));
+  }
+  const latest = new Map<unknown, number>();
+  for (const row of posts) {
+    const lastmod = Number(row.lastmod) || 0;
+    latest.set(row.board, Math.max(latest.get(row.board) ?? 0, lastmod));
+  }
+  return latest;
+}
+
 export async function buildSitemap(env: Env, origin: string): Promise<string> {
   const fixedCount = 2 + BOARD_VALUES.length;
-  const [boardRows, postRows] = await Promise.all([
-    forumDb(env).prepare(SITEMAP_BOARD_LASTMOD_SQL).all<Row>(),
-    forumDb(env).prepare(SITEMAP_POSTS_SQL).bind(SITEMAP_URL_CAP - fixedCount).all<Row>(),
-  ]);
-  const boardLastmod = new Map((boardRows.results || []).map((row): [unknown, number] => [row.board, Number(row.lastmod) || 0]));
+  const postCap = SITEMAP_URL_CAP - fixedCount;
+  const posts = (await forumDb(env).prepare(SITEMAP_POSTS_SQL).bind(postCap).all<Row>()).results || [];
+  const boardLastmod = await sitemapBoardLastmod(env, posts, postCap);
   const siteLastmod = Math.max(0, ...boardLastmod.values());
   const dated = (seconds: number | undefined): string | null => (seconds ? isoDate(seconds) : null);
-  const posts = postRows.results || [];
   const entries = [
     urlEntry(origin + "/", dated(siteLastmod)),
     ...BOARD_VALUES.map((slug) => urlEntry(origin + "/c/" + slug, dated(boardLastmod.get(slug)))),
