@@ -6,7 +6,7 @@ Counted from the code in `src/client/` (timers with `setInterval`/`setTimeout` t
 
 ## The live connection
 
-Since the live connection (`api/live/`), a visible tab holds **one WebSocket** to one Durable Object, the hub, and the timers below stand still while it's up. The hub tells the tab when a reply, a notification or a chat message lands, who's online, and which build is running. A signal carries ids and counts, never text: the page then asks the normal routes, which apply every privacy rule again. When the socket can't open or goes quiet, every timer below starts again by itself, so the rest of this page is what the **fallback** costs.
+With the live connection (`api/live/`, `public/js/core/live.js`; on for beta only, the live site still polls), a visible tab holds **one WebSocket** to one Durable Object, the hub, and the timers below stand still while it's up. The hub tells the tab when a reply, a notification or a chat message lands, who's online, and which build is running. A signal carries ids and counts, never text: the page then asks the normal routes, which apply every privacy rule again. When the socket can't open or goes quiet, every timer below starts again by itself, so the rest of this page is what the **fallback** costs.
 
 | Viewer, one visible tab | Polling, req/h | Live, Worker req/h |
 |---|---|---|

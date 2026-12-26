@@ -26,7 +26,7 @@ import { agentFromRequest } from "../api/core/agent-auth.js";
 import { createSession } from "../api/core/auth.js";
 import {
   classifyRequest, crawlerBudgetSnapshot, dailyLimits, FLUSH_EVERY_REQUESTS, resetCrawlerBudget, secondsUntilUtcMidnight,
-  settleCrawlerBudget, utcDay,
+  settleCrawlerBudget, utcDay, withCrawlerBudget,
 } from "../api/core/crawler-budget.js";
 import { sha256Hex } from "../api/core/crypto.js";
 import { EDGE_TEXT_TTL_SECONDS, dropGuestCopies, edgeCachedGuestText, edgeCachedJson } from "../api/core/edge-cache.js";
@@ -211,6 +211,23 @@ test("crawler budget: a spent share is a 503 for bots with no database read, and
     assert.equal((await visit(env, "/api/version", { "User-Agent": CRAWLER, Cookie })).status, 200);
     assert.equal((await visit(env, "/api/version", { "User-Agent": BROWSER })).status, 200);
   }
+});
+
+test("crawler budget: bots that arrive together are counted before they are answered", async () => {
+  const [left, burst] = [3, 20];
+  const { env, run } = forum({ CRAWLER_BUDGET: "on", BOT_RATE_LIMITER: { limit: async () => ({ success: true }) } });
+  spend(run, 1, dailyLimits(1).requests - left - 1, 0);
+  await visit(env, "/api/version", { "User-Agent": CRAWLER }); // reads the day's total
+  let answered = 0;
+  const ctx = context();
+  const bot = () => withCrawlerBudget(new Request(ORIGIN + "/feed.xml", { headers: { "User-Agent": CRAWLER } }), env, ctx, async () => {
+    answered += 1;
+    await new Promise((done) => { setTimeout(done, 5); });
+    return new Response("ok");
+  });
+  const replies = await Promise.all(Array.from({ length: burst }, bot));
+  await Promise.allSettled(ctx.pending);
+  assert.deepEqual([answered, replies.filter(({ status }) => status === 503).length], [left, burst - left]);
 });
 
 test("crawler budget: a hammering bot gets 429, and Anubis still checks bots under budget", async () => {
