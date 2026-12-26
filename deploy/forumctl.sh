@@ -50,7 +50,14 @@ systemd() { [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; 
 ctl() { runuser -u "$SERVICE_USER" -- env FORUM_APP="$APP" FORUM_DATA="$DATA_DIR" "$NODE" --no-warnings "$APP/deploy/host/ctl.ts" "$@"; }
 
 # ---- background mode, for machines without systemd (containers) ----------------
-bg_running() { [ -f "$RUN_DIR/$1.pid" ] && kill -0 "$(cat "$RUN_DIR/$1.pid")" 2>/dev/null; }
+# A stopped process nobody collected (state Z, common in containers without an
+# init) still answers kill -0, so it counts as stopped here.
+bg_running() {
+  local pid
+  [ -f "$RUN_DIR/$1.pid" ] || return 1
+  pid="$(cat "$RUN_DIR/$1.pid")"
+  kill -0 "$pid" 2>/dev/null && ! grep -q '^State:[[:space:]]*Z' "/proc/$pid/status" 2>/dev/null
+}
 bg_start() {
   mkdir -p "$RUN_DIR" && chown "$SERVICE_USER:$SERVICE_USER" "$RUN_DIR"
   if ! bg_running forum; then
@@ -89,7 +96,8 @@ wait_healthy() {
   for _ in $(seq 1 90); do
     body="$(curl -fsS --max-time 3 "http://127.0.0.1:$p/api/version" 2>/dev/null || true)"
     if [ -n "$body" ] && { [ -z "$want" ] || [[ "$body" == *"\"commit\":\"${want:0:12}"* ]]; }; then
-      if curl -fsS -o /dev/null --max-time 5 -H 'User-Agent: forumctl-health' "http://127.0.0.1:$p/"; then
+      # DNT: this check is not a visitor, so it stays out of the visit counts.
+      if curl -fsS -o /dev/null --max-time 5 -H 'User-Agent: forumctl-health' -H 'DNT: 1' "http://127.0.0.1:$p/"; then
         return 0
       fi
     fi

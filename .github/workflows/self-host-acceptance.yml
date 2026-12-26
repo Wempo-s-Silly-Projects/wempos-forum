@@ -1,0 +1,86 @@
+# Copyright 2026 ItsWempo
+#
+# This file is part of Wempo's Forum.
+#
+# Wempo's Forum is free software: you can redistribute it and/or modify it
+# under the terms of the GNU Affero General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful, but
+# WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the
+# GNU Affero General Public License along with this program.  If not,
+# see <https://www.gnu.org/licenses/>.
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 ItsWempo
+#
+# The independence acceptance test (docs/off-cloudflare.md) on a clean
+# machine: a fresh debian:13 container installs the forum from this checkout
+# and deploy/acceptance/run.sh proves sign-in, posts, attachments, search,
+# timed jobs, notifications, restarts, backup + restore into an empty data
+# folder, an update, and zero Cloudflare calls. Made-up data only; no
+# secrets are used or needed.
+name: Self-host acceptance
+
+on:
+  push:
+    branches: [development]
+    paths:
+      - "deploy/**"
+      - "worker.ts"
+      - "api/**"
+      - "migrations/**"
+      - "migrations-search/**"
+      - "scripts/build-anubis.ts"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/self-host-acceptance.yml"
+  pull_request:
+    paths:
+      - "deploy/**"
+      - "worker.ts"
+      - "api/**"
+      - "migrations/**"
+      - "migrations-search/**"
+      - "scripts/build-anubis.ts"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/self-host-acceptance.yml"
+  workflow_dispatch:
+  schedule:
+    - cron: "23 4 * * 1" # Mondays 04:23 UTC
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      image: debian:13
+      # iptables (the egress meter) and /etc/hosts edits need a privileged container.
+      options: --privileged
+    steps:
+      - name: Install git, so the checkout carries its commit
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq git ca-certificates >/dev/null
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the acceptance test
+        shell: bash
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          bash deploy/acceptance/run.sh --source "$GITHUB_WORKSPACE"
+      - name: Forum logs on failure
+        if: failure()
+        shell: bash
+        run: tail -n 200 /var/lib/wempos-forum/forum.log /var/lib/wempos-forum/caddy.log 2>/dev/null || true

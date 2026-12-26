@@ -18,12 +18,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
+import { createClient } from "@libsql/client";
 import worker from "../worker.ts";
-import { isAutoMaintenanceActive } from "../api/core/maintenance.ts";
+import { isAutoMaintenanceActive, setQuotaHold } from "../api/core/maintenance.ts";
 import { parseUsage, runTursoUsageGuard, TURSO_FREE_LIMITS } from "../api/core/turso-usage.ts";
 import { forumDb } from "../api/core/forum-db.ts";
+import { LibsqlForumDb } from "../api/core/forum-db-libsql.ts";
 import { makeEnv } from "./helpers/d1.ts";
 
 const CONFIG = { TURSO_DATABASE_URL: "unused-in-test", TURSO_PLATFORM_TOKEN: "t", TURSO_ORG: "wempo" };
@@ -94,9 +96,9 @@ test("a database from before migration 0124 still answers the maintenance check"
   assert.equal(await isAutoMaintenanceActive(env), true);
 });
 
-test("the minute cron really asks Turso for its usage when the forum runs on Turso", async (t) => {
-  // withRequestDb() blanks TURSO_DATABASE_URL for the run; the guard still has to see it.
-  t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 0, 1, 12, 0) });
+// Runs the minute cron on Turso settings and returns the URLs it fetched.
+async function minuteCron(t: TestContext, dueMinute: number, startedMinute: number): Promise<string[]> {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 0, 1, 12, startedMinute) });
   t.mock.method(console, "error", () => {});
   const asked: string[] = [];
   t.mock.method(globalThis, "fetch", async (input: string | URL | Request) => {
@@ -104,6 +106,35 @@ test("the minute cron really asks Turso for its usage when the forum runs on Tur
     throw new TypeError("offline");
   });
   const env = { ...makeEnv(), ...CONFIG, TURSO_DATABASE_URL: "https://db.example.invalid", TURSO_AUTH_TOKEN: "t" };
-  await worker.scheduled({ cron: "* * * * *" } as ScheduledController, env);
-  assert.ok(asked.includes("https://api.turso.tech/v1/organizations/wempo/usage"), "the usage API was never asked");
+  await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.UTC(2026, 0, 1, 12, dueMinute) } as ScheduledController, env);
+  return asked;
+}
+const USAGE_URL = "https://api.turso.tech/v1/organizations/wempo/usage";
+
+test("the minute cron really asks Turso for its usage when the forum runs on Turso", async (t) => {
+  // withRequestDb() blanks TURSO_DATABASE_URL for the run; the guard still has to see it.
+  assert.ok((await minuteCron(t, 15, 15)).includes(USAGE_URL), "the usage API was never asked");
+});
+
+test("a guard tick that starts a minute late still runs", async (t) => {
+  assert.ok((await minuteCron(t, 15, 16)).includes(USAGE_URL), "the late tick was skipped");
+});
+
+test("a tick due between guard runs stays quiet, however late it starts", async (t) => {
+  assert.ok(!(await minuteCron(t, 14, 15)).includes(USAGE_URL));
+});
+
+test("requests on Turso share the maintenance switch's five-second cache", async () => {
+  const client = createClient({ url: "file::memory:", intMode: "number" });
+  await client.execute("CREATE TABLE automatic_maintenance_state (id INTEGER PRIMARY KEY, active, failure_streak, success_streak, last_checked_at, last_transition_at, quota_hold)");
+  await client.execute("INSERT INTO automatic_maintenance_state VALUES (1, 0, 0, 0, NULL, NULL, 0)");
+  const shared = new LibsqlForumDb(client);
+  const first = LibsqlForumDb.requestView(shared);
+  const second = LibsqlForumDb.requestView(shared);
+  assert.equal(await isAutoMaintenanceActive({ FORUM_DB: first }), false);
+  assert.equal(await isAutoMaintenanceActive({ FORUM_DB: second }), false);
+  assert.equal(shared.roundTrips, 1, "the second request answers from the cache");
+  // A changed switch still empties it for everybody.
+  assert.equal(await setQuotaHold({ FORUM_DB: second }, true), true);
+  assert.equal(await isAutoMaintenanceActive({ FORUM_DB: LibsqlForumDb.requestView(shared) }), true);
 });

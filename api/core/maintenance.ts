@@ -19,6 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 import { type ForumDb } from "./forum-db.ts";
+import { LibsqlForumDb } from "./forum-db-libsql.ts";
 
 const FAILURE_THRESHOLD = 3;
 const RECOVERY_THRESHOLD = 3;
@@ -103,12 +104,15 @@ export async function setQuotaHold(env: MaintenanceEnv, hold: boolean): Promise<
   return changed;
 }
 
+// On Turso every request has its own view of one shared handle.
+const cacheKey = (database: ForumDb): ForumDb => database instanceof LibsqlForumDb ? database.origin : database;
+
 export async function isAutoMaintenanceActive(env: MaintenanceEnv): Promise<boolean> {
   const database = env?.FORUM_DB;
   if (!database) return false;
 
   const now = Date.now();
-  if (cachedDatabase === database && cachedState && now < cachedUntil) {
+  if (cachedDatabase === cacheKey(database) && cachedState && now < cachedUntil) {
     return cachedState.active;
   }
 
@@ -118,7 +122,7 @@ export async function isAutoMaintenanceActive(env: MaintenanceEnv): Promise<bool
     // A scheduled update may have completed while this read was in flight.
     // Do not let that older read repopulate the cache after invalidation.
     if (generation === cacheGeneration) {
-      cachedDatabase = database;
+      cachedDatabase = cacheKey(database);
       cachedState = state;
       cachedUntil = now + CACHE_TTL_MS;
     }

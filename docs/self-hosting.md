@@ -90,7 +90,7 @@ after that, name your forum under **account** menu, **moderation desk**,
   have to be reachable from the internet.
 - **without `--domain`**: you still get HTTPS, with Caddy's own certificate
   made on this machine. your browser warns once; click through, or trust
-  `/var/lib/wempos-forum-caddy/caddy/pki/authorities/local/root.crt`. the
+  `/var/lib/wempos-forum-caddy/pki/authorities/local/root.crt`. the
   forum never runs over plain `http`, because sign-in cookies need HTTPS.
 
 **firewall:** let in TCP 80 and 443. the installer doesn't touch your firewall.

@@ -319,7 +319,7 @@ ADDR="$ORIGIN"
 CERT_NOTE=""
 [ -n "$DOMAIN" ] || CERT_NOTE="
   No --domain, so the certificate is this machine's own: your browser warns
-  once. Click through it, or trust $CADDY_DATA/caddy/pki/authorities/local/root.crt.
+  once. Click through it, or trust $CADDY_DATA/pki/authorities/local/root.crt.
   For a real site, point a domain here and rerun with --domain your.domain"
 OWNER_NOTE="  Owner account:   already made"
 if [ "$START" != 1 ] || grep -q '"required":true' < <(curl -fsS "http://127.0.0.1:$PORT/api/setup/status" 2>/dev/null); then
