@@ -1,0 +1,13 @@
+diff --git a/api/thread-locks.ts b/api/thread-locks.ts
+index 1bd6298..ecd590d 100644
+--- a/api/thread-locks.ts
++++ b/api/thread-locks.ts
+@@ -130,7 +130,7 @@ export async function handleThreadLockRoutes(
+   if (!match) return null;
+   const postId = Number(match[1]);
+   if (method === "GET") {
+-    await requireStaff(request, env, false);
++    await requireStaff(request, env, false).catch(() => null);
+     return readLock(env, postId);
+   }
+   if (method !== "PUT" && method !== "DELETE") throw new HttpError(405, "that method isn't supported.");

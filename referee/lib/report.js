@@ -1,0 +1,139 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// Scoreboard and difference list for two runs of the same case list.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { applyTriage, diffRecordings } from "./compare.js";
+import { PHASES } from "./phases.js";
+import { loadRecordings, REFEREE_DIR } from "./record.js";
+
+function loadCases(preparedDir) {
+  return readFileSync(join(preparedDir, "cases.jsonl"), "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line));
+}
+
+export function loadTriage() {
+  const file = join(REFEREE_DIR, "triage.json");
+  return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")).entries ?? [] : [];
+}
+
+const API_404 = /that API endpoint doesn't exist|couldn't find that|"code":"api_not_found"/;
+
+// A pattern is "reached" when some recording of it got past the router.
+export function coverage(preparedDir, recordings) {
+  const patterns = JSON.parse(readFileSync(join(preparedDir, "inventory.json"), "utf8"));
+  const cases = loadCases(preparedDir);
+  const byPattern = new Map(patterns.map((p) => [p.id, { recorded: 0, reached: 0, methods: new Set() }]));
+  const regexes = patterns.filter((p) => p.kind === "regex").map((p) => [p.id, new RegExp(p.source, p.flags)]);
+  const strings = new Map(patterns.filter((p) => p.kind === "string").map((p) => [p.path, p.id]));
+  for (const testCase of cases) {
+    const path = testCase.path.split("?")[0];
+    const ids = new Set();
+    if (testCase.pattern) ids.add(testCase.pattern);
+    if (strings.has(path)) ids.add(strings.get(path));
+    for (const [id, re] of regexes) if (re.test(path)) ids.add(id);
+    const rec = recordings.get(testCase.id);
+    if (!rec) continue;
+    const text = rec.body?.kind === "json" ? JSON.stringify(rec.body.value) : rec.body?.value ?? "";
+    const reached = !rec.threw && !(rec.status === 404 && API_404.test(text));
+    for (const id of ids) {
+      const entry = byPattern.get(id);
+      entry.recorded += 1;
+      if (reached) { entry.reached += 1; entry.methods.add(testCase.method); }
+    }
+  }
+  const rows = patterns.map((p) => ({ id: p.id, files: p.files, ...byPattern.get(p.id), methods: [...byPattern.get(p.id).methods].sort() }));
+  return {
+    patterns: rows.length,
+    recorded: rows.filter((r) => r.recorded > 0).length,
+    reached: rows.filter((r) => r.reached > 0).length,
+    routeMethods: rows.reduce((n, r) => n + r.methods.length, 0),
+    unreached: rows.filter((r) => r.reached === 0).map((r) => r.id),
+  };
+}
+
+export function compareRuns(runA, runB) {
+  const metaA = JSON.parse(readFileSync(join(runA, "run.json"), "utf8"));
+  const metaB = JSON.parse(readFileSync(join(runB, "run.json"), "utf8"));
+  const cases = loadCases(metaA.prepared);
+  const a = loadRecordings(runA);
+  const b = loadRecordings(runB);
+  const triage = loadTriage();
+  const phases = Object.fromEntries(PHASES.map((p) => [p, { cases: 0, match: 0, accepted: 0, open: 0 }]));
+  const differences = [];
+  const kinds = {};
+  for (const testCase of cases) {
+    const phase = phases[testCase.phase] ?? phases["pages and agents"];
+    phase.cases += 1;
+    const diffs = diffRecordings(a.get(testCase.id), b.get(testCase.id));
+    if (!diffs.length) { phase.match += 1; continue; }
+    const { open, accepted } = applyTriage(testCase.id, diffs, triage);
+    if (!open.length) { phase.accepted += 1; continue; }
+    phase.open += 1;
+    for (const diff of open) {
+      const kind = diff.path.replace(/\[\d+\]/g, "[]").split(" ").slice(0, 2).join(" ").split(".").slice(0, 2).join(".");
+      kinds[kind] = (kinds[kind] ?? 0) + 1;
+    }
+    differences.push({ case: testCase, diffs: open, accepted });
+  }
+  const totals = Object.values(phases).reduce((t, p) => ({ cases: t.cases + p.cases, match: t.match + p.match, accepted: t.accepted + p.accepted, open: t.open + p.open }), { cases: 0, match: 0, accepted: 0, open: 0 });
+  const cov = coverage(metaA.prepared, a);
+  const pct = (n, d) => (d ? ((100 * n) / d).toFixed(1) : "0.0") + "%";
+  const lines = [
+    `wempo referee: ${metaA.build}  vs  ${metaB.build}`,
+    `routes: ${cov.recorded}/${cov.patterns} recorded, ${cov.reached}/${cov.patterns} reached past the router, ${cov.routeMethods} route+method pairs answered`,
+    "",
+    "phase                cases    pass   reviewed   differ",
+    ...Object.entries(phases).map(([name, p]) => `${name.padEnd(18)} ${String(p.cases).padStart(7)} ${pct(p.match + p.accepted, p.cases).padStart(7)} ${String(p.accepted).padStart(10)} ${String(p.open).padStart(8)}`),
+    `${"total".padEnd(18)} ${String(totals.cases).padStart(7)} ${pct(totals.match + totals.accepted, totals.cases).padStart(7)} ${String(totals.accepted).padStart(10)} ${String(totals.open).padStart(8)}`,
+  ];
+  if (differences.length) {
+    lines.push("", "most common differences:");
+    for (const [kind, n] of Object.entries(kinds).sort((x, y) => y[1] - x[1]).slice(0, 12)) lines.push(`  ${String(n).padStart(6)}  ${kind}`);
+  }
+  return { a: metaA, b: metaB, phases, totals, coverage: cov, kinds, differences, text: lines.join("\n") };
+}
+
+function describe(diff) {
+  const fmt = (v) => (v === undefined ? "(none)" : typeof v === "string" ? v : JSON.stringify(v));
+  if (diff.kind === "text") return `- \`${diff.path}\` text differs at char ${diff.at}: \`${fmt(diff.before).slice(0, 120)}\` -> \`${fmt(diff.after).slice(0, 120)}\``;
+  return `- \`${diff.path}\` (${diff.kind}): ${fmt(diff.before)} -> ${fmt(diff.after)}`;
+}
+
+export function writeReport(report, dir) {
+  mkdirSync(dir, { recursive: true });
+  const md = [`# Referee report`, "", "```", report.text, "```", ""];
+  // Group identical difference signatures so one root cause reads once.
+  const groups = new Map();
+  for (const entry of report.differences) {
+    const sig = entry.diffs.map((d) => `${d.path}|${JSON.stringify(d.before)}|${JSON.stringify(d.after)}`).join("\n");
+    const key = `${entry.case.method} ${entry.case.pattern ?? entry.case.path.split("?")[0]}\n${sig}`;
+    if (!groups.has(key)) groups.set(key, { entries: [], diffs: entry.diffs });
+    groups.get(key).entries.push(entry.case);
+  }
+  md.push(`## Differences (${report.differences.length} cases, ${groups.size} distinct)`, "");
+  for (const { entries, diffs } of [...groups.values()].sort((x, y) => y.entries.length - x.entries.length).slice(0, 400)) {
+    const first = entries[0];
+    md.push(`### ${first.method} ${first.path} (${first.phase})`, "", `seen in ${entries.length} case(s), e.g. ${entries.slice(0, 4).map((c) => `${c.viewer}/${c.world}`).join(", ")}`, "", ...diffs.slice(0, 12).map(describe), "");
+  }
+  writeFileSync(join(dir, "report.md"), md.join("\n"));
+  writeFileSync(join(dir, "report.json"), JSON.stringify({ a: report.a, b: report.b, phases: report.phases, totals: report.totals, coverage: report.coverage, kinds: report.kinds, differences: report.differences.slice(0, 5000) }));
+  return join(dir, "report.md");
+}

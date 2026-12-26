@@ -1,0 +1,4 @@
+{
+  "about": "Reviewed, intended differences. Each entry: case (regex on case id), path (regex on difference path), reason, who decided. An entry stops that difference counting against a candidate build.",
+  "entries": []
+}
