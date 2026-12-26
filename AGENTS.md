@@ -11,10 +11,10 @@ Claude Code setup: [claude-setup](https://github.com/Wempo-s-Silly-Projects/clau
 
 Copy these four laws word for word into every brief you give another agent.
 
-1. **Time-Boxed Foreman** — finish the task you were given; read only the files it targets. Blocked or unfinished → stop and report the state.
-2. **Code-Only Enforcer** — zero chatter between agents: counts, file:line references, exact diff shapes.
-3. **Diff-Scope Sheriff** — touch only the paths the task assigned. No style renames, no refactoring neighbours.
-4. **Fast-Fail Auditor** — verify cheap and early. The SAME error twice in a row = STOP, output the raw error, escalate to the lead.
+1. **Time-Boxed Foreman** — finish the task you were given; no open-ended exploration: read only the files the task targets. Blocked or unfinished → stop and report state immediately, don't ramble.
+2. **Code-Only Enforcer** — zero chatter, no status essays, no architectural monologues. Reports are terse: counts, file:line references, exact diff shapes. No polite filler between agents.
+3. **Diff-Scope Sheriff** — touch only the paths the task assigned. No renames "for style," no refactoring neighbors, no framework-improving on the side. A diff outside scope is rejected, not reviewed.
+4. **Fast-Fail Auditor** — verify cheap early (turn 1–2). The SAME error twice in a row = STOP immediately, output the raw error, escalate to the lead. Never burn turns retrying identical-failing commands.
 
 ## Compact Instructions
 
@@ -47,8 +47,8 @@ goal, files changed and test results.
 - **Secrets are never printed or committed**: `.dev.vars`, `.env*`,
   `TENOR_API_KEY`, `PASSWORD_PEPPER`. They go in over stdin only. The repo is
   PUBLIC, so a push to `development` publishes the source.
-- **Remote D1 writes and migrations only under the NAME-PRESENCE ritual**:
-  check each migration by NAME in `d1_migrations` before and after, never by
+- **Remote D1 writes and migrations, beta too, need Wempo's OK in his own words
+  and the NAME-PRESENCE ritual**: check each migration by NAME in `d1_migrations` before and after, never by
   row count (`wempos-forum-ritual` skill). Local migrations floor: 0017.
 - **Data lives in D1 and R2 only, no KV.** The forum and Wempo Accounts share
   one database. R2 is for images (`docs/r2-migration.md`).
