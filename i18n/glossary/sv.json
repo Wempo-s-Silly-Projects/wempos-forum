@@ -1,0 +1,190 @@
+{
+  "address": "informal 'du' throughout",
+  "voice": "relaxed Swedish forum tone: short sentences, du-form, everyday words (testa igen, lite), lowercase where natural, :3 kept; no myndighetssvenska",
+  "confidence": "medium-high",
+  "terms": {
+    "password": {
+      "use": [
+        "lösenord"
+      ],
+      "avoid": [
+        "lösenfras"
+      ]
+    },
+    "passphrase": {
+      "use": [
+        "lösenfras"
+      ],
+      "avoid": []
+    },
+    "secret": {
+      "use": [
+        "hemlig nyckel"
+      ],
+      "avoid": [
+        "hemlighet"
+      ]
+    },
+    "passkey": {
+      "use": [
+        "lösennyckel"
+      ],
+      "avoid": [
+        "hemlig nyckel"
+      ]
+    },
+    "recovery code": {
+      "use": [
+        "återställningskod"
+      ],
+      "avoid": [
+        "reservkod"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "reservkod"
+      ],
+      "avoid": [
+        "återställningskod"
+      ]
+    },
+    "two-factor": {
+      "use": [
+        "tvåfaktor"
+      ],
+      "avoid": []
+    },
+    "sign in": {
+      "use": [
+        "logga in"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "logga ut"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "konto"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "inlägg"
+      ],
+      "avoid": []
+    },
+    "reply": {
+      "use": [
+        "svar"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "avdelning"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "admin"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "ägare"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "avstängning",
+        "avstängd"
+      ],
+      "avoid": [
+        "bannlyst"
+      ]
+    },
+    "report": {
+      "use": [
+        "anmälan",
+        "rapportera"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "blockera"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "tysta"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "profil"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "utkast"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "avisering"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "bokmärke",
+        "sparad"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "forum"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "medlem"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "gäst"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "länk"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}

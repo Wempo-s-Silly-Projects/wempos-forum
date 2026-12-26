@@ -1,0 +1,180 @@
+{
+  "address": "singular informal 'i'",
+  "voice": "plain short Bambara sentences, everyday loanwords (forumu, imɛli, GIF, bot), warm and direct",
+  "confidence": "low",
+  "terms": {
+    "password": {
+      "use": [
+        "gundo daɲɛ"
+      ],
+      "avoid": []
+    },
+    "passphrase": {
+      "use": [
+        "passphrase"
+      ],
+      "avoid": [
+        "gundo daɲɛ"
+      ]
+    },
+    "secret": {
+      "use": [
+        "gundo (secret)"
+      ],
+      "avoid": []
+    },
+    "passkey": {
+      "use": [
+        "donni kile"
+      ],
+      "avoid": []
+    },
+    "recovery code": {
+      "use": [
+        "segin sɔrɔ kode"
+      ],
+      "avoid": [
+        "gundo daɲɛ"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "kode maralen"
+      ],
+      "avoid": []
+    },
+    "two-factor": {
+      "use": [
+        "lajɛli fila"
+      ],
+      "avoid": []
+    },
+    "sign in": {
+      "use": [
+        "don"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "bɔ"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "jatebɔsɛbɛn"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "sɛbɛn"
+      ],
+      "avoid": []
+    },
+    "reply": {
+      "use": [
+        "jaabi"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "tablo"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "ɲɛmaa"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "tigi"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "bali"
+      ],
+      "avoid": []
+    },
+    "report": {
+      "use": [
+        "jalaki"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "sira tigɛ"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "mankan bɔ"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "porofili"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "sɛbɛn cibali"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "kunnafoni"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "maralen"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "forumu"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "tɔnden"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "dunan"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "link",
+        "sira"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}
