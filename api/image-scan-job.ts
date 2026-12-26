@@ -23,7 +23,8 @@
 // per minute, oldest row first. A match is copied to the locked evidence
 // table and taken off the forum in the same batch. Pictures already checked
 // at upload are recognised by their hash and skipped. On the first of the
-// month it starts over, which only costs work for pictures without a verdict.
+// month it starts over, for pictures without a verdict and for clear ones last
+// checked about three months ago: the provider's list keeps growing.
 import { sha256Hex } from "./core/crypto.ts";
 import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import {
@@ -85,6 +86,9 @@ const MAX_SKIPS_PER_TICK = 3;
 // asks about it again.
 const MAX_TRIES = 3;
 const NO_ANSWER_TRIES = 60;
+// A bit under the shortest three months, so a picture checked right after one
+// restart is due again at the third one after it.
+const RECHECK_CLEAR_AFTER_SECONDS = 85 * 24 * 60 * 60;
 
 interface Progress {
   readonly lastRow: number;
@@ -105,10 +109,11 @@ async function loadProgress(db: ForumDb): Promise<ReadonlyMap<string, Progress>>
   ]));
 }
 
-async function startOver(db: ForumDb): Promise<void> {
+async function startOver(db: ForumDb, now: number): Promise<void> {
   await db.batch([
     db.prepare("DELETE FROM image_scan_progress"),
-    db.prepare("DELETE FROM image_scans WHERE verdict = 'unsure'"),
+    db.prepare("DELETE FROM image_scans WHERE verdict = 'unsure' OR (verdict = 'clear' AND checked_at < ?)")
+      .bind(now - RECHECK_CLEAR_AFTER_SECONDS),
   ]);
 }
 
@@ -182,7 +187,7 @@ export async function runImageScanTick(env: ImageScanEnv, at: Date = new Date())
   if (at.getUTCMinutes() === 0) await tryHoldAlerts(env);
   const db = forumDb(env);
   const now = Math.floor(at.getTime() / 1000);
-  if (at.getUTCDate() === 1 && at.getUTCHours() === 0 && at.getUTCMinutes() === 0) await startOver(db);
+  if (at.getUTCDate() === 1 && at.getUTCHours() === 0 && at.getUTCMinutes() === 0) await startOver(db, now);
   const saved = await loadProgress(db);
   let skips = 0;
   for (const table of SOURCES) {

@@ -352,6 +352,22 @@ test("no answer for an hour lets the next picture have its turn, and the month's
   assert.equal(get(env, "SELECT verdict FROM image_scans WHERE hash = ?", hex(png(1)))?.verdict, "clear");
 });
 
+test("clear pictures are asked about again after about three months, and a new match is found", async () => {
+  const { env, provider, member } = await setup({});
+  assert.ok((await upload(env, member, "/api/gifs", "gif", png(1))).ok);
+  Object.assign(env, READY);
+  const first = new Date(Date.UTC(2026, 11, 15));
+  await runImageScanTick(env, first);
+  assert.equal(provider.asked.length, 1);
+  await runImageScanTick(env, new Date(Date.UTC(2027, 1, 1)));
+  assert.equal(provider.asked.length, 1, "too soon to ask again");
+  provider.answer = "csam";
+  await runImageScanTick(env, new Date(Date.UTC(2027, 3, 1)));
+  assert.equal(provider.asked.length, 2);
+  assert.equal(get(env, "SELECT verdict FROM image_scans WHERE hash = ?", hex(png(1)))?.verdict, "match");
+  assert.equal(pictureCount(env), 0);
+});
+
 test("the profile picture search uses its own index", async () => {
   const { env } = await setup({});
   for (const column of ["avatar", "pending_avatar"]) {

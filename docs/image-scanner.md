@@ -23,7 +23,8 @@ A background job also checks the pictures that were there before, one a
 minute. A stored match is copied to the locked table and taken off the forum in
 the same step, together with every other copy of the same file. The words of the
 post stay; an adult decides about those. On the first of each month the job
-starts over, which asks again about pictures that got no clear answer.
+starts over: it asks again about pictures that got no clear answer, and about
+clear ones last checked about three months ago.
 
 ## What it can't do
 
@@ -33,8 +34,9 @@ starts over, which asks again about pictures that got no clear answer.
 - Stored pictures stay visible until the background job gets to them. A stored
   picture the provider can't judge is noted as `unsure` in `image_scans`,
   stays where it is, and is asked about again the next month.
-- It asks about each picture once. A picture that joins the provider's list
-  later is only caught when someone uploads it again.
+- The provider's list keeps growing, so stored pictures are asked about again
+  about every three months. In between, a picture that just joined the list is
+  only caught when someone uploads it again.
 - It doesn't file a report. An adult does that.
 
 ## Before switching it on
