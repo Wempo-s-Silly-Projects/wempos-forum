@@ -352,11 +352,12 @@ export async function foundKeys(db: ForumDb, requestId: number): Promise<{ targe
 
 // One decision at a time. Without this a remove and a decline that cross each
 // other would both do their work, and deleted pictures don't come back.
-export async function claimRequest(db: ForumDb, requestId: number, now: number): Promise<boolean> {
+// null when it wasn't free; `held` says if the clock had hidden things by then.
+export async function claimRequest(db: ForumDb, requestId: number, now: number): Promise<{ readonly held: boolean } | null> {
   const row = await db.prepare(
-    "UPDATE ncii_requests SET deciding_at = ?1 WHERE id = ?2 AND status = 'open' AND (deciding_at IS NULL OR deciding_at <= ?1 - ?3) RETURNING id",
+    "UPDATE ncii_requests SET deciding_at = ?1 WHERE id = ?2 AND status = 'open' AND (deciding_at IS NULL OR deciding_at <= ?1 - ?3) RETURNING held_at",
   ).bind(now, requestId, CLAIM_SECONDS).first<Row>();
-  return row !== null;
+  return row && { held: row.held_at !== null };
 }
 
 // An emoji, or a library GIF many posts use, only goes when a person says so:

@@ -227,6 +227,7 @@ export async function scanNext(env: Env, now: number = nowSeconds()): Promise<Sc
   // Already hidden or removed: a near-certain copy goes down at once, and a
   // removed request wakes its people again (they decided before it showed up).
   const hideNow = Boolean(target.blocked) || Boolean(target.held_at);
+  const down = hideNow ? found.filter((hit) => hit.verdict === "copy").map((hit) => hit.key) : [];
   await db.batch([
     db.prepare("UPDATE removal_targets SET scan_cursor = ? WHERE request_id = ? AND image_key = ?").bind(last.id, requestId, target.image_key),
     ...found.flatMap((hit) => [
@@ -239,8 +240,8 @@ export async function scanNext(env: Env, now: number = nowSeconds()): Promise<Sc
       ...(target.status === "open" ? [] : [db.prepare(
         "UPDATE ncii_requests SET next_alert_at = ? WHERE id = ? AND changes() = 1",
       ).bind(now, requestId)]),
-      ...(hideNow && hit.verdict === "copy" ? revokeStatements(db, "removal_suspects", requestId, [hit.key], now) : []),
     ]),
+    ...revokeStatements(db, "removal_suspects", requestId, down, now),
   ]);
   return { compared: results.length, found: found.length };
 }
