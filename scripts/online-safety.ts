@@ -31,11 +31,14 @@
 //
 // `--source DIR --out DIR` builds another folder of templates on the same
 // lists. That folder can add rows with its own safeguards.json, and tokens
-// with a tokens.ts whose default export is an `Extend`.
+// with a tokens.ts whose default export is an `Extend`. Its unreleased.json
+// lists the ids of rows that are in the code but not in the version people use,
+// so its pages never count them.
 //
 // Templates may use these tokens and no others:
 //   {{safeguards:kind=ID}} {{safeguards:surface=ID}} {{safeguards:all}}
 //   {{safeguards:live}} {{rows:S-a,S-b}} {{routes}} {{count:live}} {{count:off}}
+//   {{count:unreleased}}
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -115,6 +118,7 @@ export interface ModuleSurface { readonly surfaces: readonly string[]; readonly 
 export interface Registry {
   readonly safeguards: readonly Safeguard[];
   readonly surfaces: Readonly<Record<string, ModuleSurface>>;
+  readonly unreleased?: readonly string[];
 }
 export interface Folders { readonly source: string; readonly out: string }
 // What a tokens.ts can add: its own checks, tokens and row links.
@@ -146,9 +150,11 @@ export function foldersFrom(values: { readonly source?: string | undefined; read
 export function loadRegistry(folders: Folders = PUBLIC_FOLDERS): Registry {
   const own = join(folders.source, "safeguards.json");
   const extra = folders.source !== PUBLIC_FOLDERS.source && existsSync(own);
+  const unreleased = join(folders.source, "unreleased.json");
   return {
     safeguards: [...readJson<Safeguard[]>(join(PUBLIC_FOLDERS.source, "safeguards.json")), ...(extra ? readJson<Safeguard[]>(own) : [])],
     surfaces: readJson<Record<string, ModuleSurface>>(join(PUBLIC_FOLDERS.source, "surfaces.json")),
+    unreleased: existsSync(unreleased) ? readJson<string[]>(unreleased) : [],
   };
 }
 
@@ -283,6 +289,7 @@ export function checkRegistry(registry: Registry): string[] {
   return [
     ...ids.filter((id, index) => ids.indexOf(id) !== index).map((id) => `${id}: used twice`),
     ...registry.safeguards.flatMap((row) => safeguardProblems(row, routes).map((problem) => `${row.id}: ${problem}`)),
+    ...(registry.unreleased ?? []).filter((id) => !ids.includes(id)).map((id) => `${id}: in unreleased.json but not in the list`),
     ...checkSurfaces(registry.surfaces),
   ];
 }
@@ -314,6 +321,21 @@ class Renderer {
     this.sourceLink = sourceLinker(out);
   }
 
+  // Every row is in exactly one of these groups.
+  private group(row: Safeguard): Status | "unreleased" {
+    return this.registry.unreleased?.includes(row.id) ? "unreleased" : row.status;
+  }
+
+  private count(group: Status | "unreleased"): string {
+    return String(this.registry.safeguards.filter((row) => this.group(row) === group).length);
+  }
+
+  private statusText(row: Safeguard): string {
+    const group = this.group(row);
+    if (group === "unreleased") return "built, not live yet";
+    return group === "live" ? "on" : `off by default (\`${row.switch}\`)`;
+  }
+
   render(template: string): string {
     return template.replace(/\{\{([^{}]*)\}\}/g, (_, token: string) => this.token(token.trim()));
   }
@@ -322,16 +344,21 @@ class Renderer {
   private rows(rows: readonly Safeguard[], anchors = false): string {
     if (!rows.length) return NONE;
     return table(["Id", "What it does", "Status", "Route", "Test"], rows.map((row) => [
-      anchors ? anchor(row.id) : row.id, row.claim, row.status === "live" ? "on" : `off by default (\`${row.switch}\`)`,
+      anchors ? anchor(row.id) : row.id, row.claim, this.statusText(row),
       row.routes.map((route) => `\`${route}\``).join("<br>") || "every route that uses it",
       this.sourceLink(row.test.name, row.test.file),
     ]));
   }
 
   private safeguards(rows: readonly Safeguard[], anchors = false): string {
-    const live = rows.filter((row) => row.status === "live");
-    const off = rows.filter((row) => row.status === "switch-off");
-    return [this.rows(live, anchors), ...(off.length ? ["Built, but off by default, so not counted:", this.rows(off, anchors)] : [])].join("\n\n");
+    const only = (group: Status | "unreleased"): Safeguard[] => rows.filter((row) => this.group(row) === group);
+    const off = only("switch-off");
+    const unreleased = only("unreleased");
+    return [
+      this.rows(only("live"), anchors),
+      ...(off.length ? ["Built, but off by default, so not counted:", this.rows(off, anchors)] : []),
+      ...(unreleased.length ? ["Built, but not in the version people use yet, so not counted:", this.rows(unreleased, anchors)] : []),
+    ].join("\n\n");
   }
 
   private routes(): string {
@@ -344,9 +371,10 @@ class Renderer {
   }
 
   private links(ids: string): string {
+    const words = { live: "on", "switch-off": "switched off", unreleased: "not live yet" } as const;
     return ids.split(",").map((part) => part.trim()).map((id) => {
       const row = this.registry.safeguards.find((entry) => entry.id === id);
-      const link = row ? `[${id}](safeguards.md#${id.toLowerCase()}) (${row.status === "live" ? "on" : "switched off"})` : this.extension.link(id);
+      const link = row ? `[${id}](safeguards.md#${id.toLowerCase()}) (${words[this.group(row)]})` : this.extension.link(id);
       if (!link) throw new Error(`unknown row "${id}" in {{rows:${ids}}}`);
       return link;
     }).join(", ");
@@ -356,14 +384,14 @@ class Renderer {
     if (token.startsWith("rows:")) return this.links(token.slice("rows:".length));
     const [name = "", filter = ""] = token.split("=");
     const { safeguards } = this.registry;
-    const live = safeguards.filter((row) => row.status === "live");
     if (name === "safeguards:kind" && Object.hasOwn(KINDS, filter)) return this.safeguards(safeguards.filter((row) => row.kinds.includes(filter)));
     if (name === "safeguards:surface" && Object.hasOwn(SURFACES, filter)) return this.safeguards(safeguards.filter((row) => row.surfaces.includes(filter)));
     if (token === "safeguards:all") return this.safeguards(safeguards, true);
-    if (token === "safeguards:live") return this.rows(live, true);
+    if (token === "safeguards:live") return this.rows(safeguards.filter((row) => this.group(row) === "live"), true);
     if (token === "routes") return this.routes();
-    if (token === "count:live") return String(live.length);
-    if (token === "count:off") return String(safeguards.length - live.length);
+    if (token === "count:live") return this.count("live");
+    if (token === "count:off") return this.count("switch-off");
+    if (token === "count:unreleased") return this.count("unreleased");
     const extra = this.extension.token(name, filter);
     if (extra === null) throw new Error(`unknown token {{${token}}}`);
     return extra;

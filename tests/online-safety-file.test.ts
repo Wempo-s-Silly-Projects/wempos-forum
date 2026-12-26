@@ -105,3 +105,14 @@ test("another folder can add templates, rows and tokens", async (t) => {
   ));
   assert.throws(() => foldersFrom({ source: folders.source }), /go together/);
 });
+
+test("a row in unreleased.json is labelled, never counted, and has to exist", async (t) => {
+  const template = `{{rows:${first.id}}} {{count:live}} {{count:unreleased}}\n\n{{safeguards:all}}`;
+  const { pages, problems } = await build(folderWith(t, { "page.md": template, "unreleased.json": JSON.stringify([first.id]) }));
+  assert.deepEqual(problems, []);
+  const live = registry.safeguards.filter((row) => row.status === "live").length;
+  const page = pages.get("page.md") ?? "";
+  assert.ok(page.includes(`#${first.id.toLowerCase()}) (not live yet) ${live - 1} 1\n`));
+  assert.ok(page.indexOf("not in the version people use yet") < page.indexOf(`<a id="${first.id.toLowerCase()}"></a>`));
+  assert.match(checkRegistry({ ...registry, unreleased: ["S-made-up"] }).join(), /S-made-up: in unreleased\.json but not in the list/);
+});
