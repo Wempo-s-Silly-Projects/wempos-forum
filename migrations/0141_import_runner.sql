@@ -1,5 +1,5 @@
--- 0134: community import runner (2026-12-26). What the every-minute job
--- runner (api/import/jobs.ts) needs on top of 0133:
+-- 0141: community import runner (2026-12-26). What the every-minute job
+-- runner (api/import/jobs.ts) needs on top of 0140:
 --   runner_json       where the reader is, the scan plan, a batch waiting
 --                     for tomorrow's budget, link counts. Never message text
 --                     beyond one batch waiting to be written.

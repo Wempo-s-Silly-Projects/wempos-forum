@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// The import job row (0133 + 0134): reading it, saving it, and the owner's
+// The import job row (0140 + 0141): reading it, saving it, and the owner's
 // Discord bot token sealed at rest. The token is sealed with the same
 // AES-GCM box as 2FA seeds and parent emails (key from PASSWORD_PEPPER),
 // bound to the job id so a sealed value can't be moved to another row.
