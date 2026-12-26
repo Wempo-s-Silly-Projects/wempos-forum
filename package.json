@@ -18,6 +18,7 @@
     "test": "node --test",
     "test:server": "FORUM_TEST_RUNTIME=server node --test",
     "e2e": "node scripts/e2e.js",
+    "preloads": "node scripts/preloads.js",
     "test:watch": "node --test --watch",
     "lint": "pnpm run lint:js && pnpm run lint:licenses",
     "lint:js": "eslint .",

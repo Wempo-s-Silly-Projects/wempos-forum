@@ -265,7 +265,9 @@ test("saved posts come last saved first, without what you can't read any more", 
   assert.deepEqual([(await guest("me/bookmarks")).status, (await ann("me/bookmarks?before=1")).status, (await ann("me/bookmarks", "POST", {})).status], [401, 400, 405]);
 });
 
-test("opening a post costs the same few statements however long it is", async () => {
+test("opening a post costs the same few statements however long it is", async (t) => {
+  // The clock stands still, so no short-lived cache runs out halfway a count.
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   const cost = async (replies, asker) => {
     const site = await forum();
     site.post(1, BOB);
