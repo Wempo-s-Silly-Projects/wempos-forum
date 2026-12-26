@@ -104,6 +104,16 @@ export const PRUNE_NOTIFICATIONS_SQL =
   "DELETE FROM notifications WHERE user_id = ? AND id NOT IN (" +
     "SELECT id FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT " + NOTIFICATIONS_PER_USER + ")";
 
+// The same trim for a whole list of members, in one statement. `whoSql` is a
+// query with one member-id column, `idColumn` its name; it adds no binds of
+// its own. Each member's 51st row is found once and everything from there
+// down goes. Never make the lookup depend on the notification row instead:
+// that rereads 50 rows per row, millions for one post with 500 followers.
+export const pruneBellsSql = (whoSql: string, idColumn: string): string =>
+  "DELETE FROM notifications WHERE id IN (SELECT n.id FROM (" + whoSql + ") who JOIN notifications n ON n.user_id = who." + idColumn +
+  " AND n.id <= (SELECT cut.id FROM notifications cut WHERE cut.user_id = who." + idColumn +
+  " ORDER BY cut.id DESC LIMIT 1 OFFSET " + NOTIFICATIONS_PER_USER + "))";
+
 const NOTIFICATION_SELECT =
   "SELECT n.id, n.target_post_id, n.reply_id, n.created_at, n.read_at, n.label, " +
     "(SELECT body FROM posts WHERE id = n.reply_id) AS reply_body " +
