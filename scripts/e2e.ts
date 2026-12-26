@@ -25,53 +25,138 @@
 // the run. Never points at beta or the live site.
 //   pnpm e2e                 every spec
 //   pnpm e2e posts           only specs whose file name contains "posts"
+// Writing a check? Keep one forum running and re-run a spec in seconds:
+//   pnpm e2e --serve me      starts a forum and leaves it up (Ctrl+C stops it)
+//   pnpm e2e --use me posts  runs specs against it
 import { spawnSync, spawn } from "node:child_process";
-import { mkdirSync, readdirSync } from "node:fs";
-import { join } from "node:path";
-import { ROOT, startForum } from "../tests/e2e/server.ts";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
+import { parseArgs } from "node:util";
+import { readCoverage } from "../tests/e2e/coverage.ts";
+import { ROOT, startForum, type Forum } from "../tests/e2e/server.ts";
 
 const TIME_LIMIT_MS = 9 * 60_000;
 const CONCURRENCY = Math.max(1, Number(process.env.E2E_CONCURRENCY ?? 4));
+const OUT_DIR = join(ROOT, ".e2e-out");
+
+type ForumEnv = Record<string, string>;
 
 function step(label: string, command: string, args: string[]): void {
   const result = spawnSync(command, args, { cwd: ROOT, stdio: "inherit" });
   if (result.status !== 0) throw new Error(`${label} failed`);
 }
 
-async function main(): Promise<number> {
-  const started = Date.now();
-  const filter = process.argv[2] ?? "";
+function specsFor(filter: string): string[] {
   const specs = readdirSync(join(ROOT, "tests", "e2e"))
     .filter((name) => name.endsWith(".e2e.ts") && name.includes(filter))
     .sort()
     .map((name) => join("tests", "e2e", name));
   if (specs.length === 0) throw new Error(`no spec matches "${filter}"`);
+  return specs;
+}
 
+// Runs one call from people.ts in its own process, with a browser of its own.
+function asPeople(call: string, env: ForumEnv): void {
+  const run = spawnSync(process.execPath, ["--input-type=module", "-e",
+    "import { buildWorld, switchExtras } from './tests/e2e/people.ts'; import { closeBrowser } from './tests/e2e/browser.ts';" +
+    `void buildWorld; void switchExtras; try { await ${call}; } finally { await closeBrowser(); }`],
+  { cwd: ROOT, stdio: "inherit", env: { ...process.env, ...env } });
+  if (run.status !== 0) throw new Error(`${call} failed`);
+}
+
+// A fresh forum with its owner, members and admin in place.
+async function openForum(): Promise<{ forum: Forum; env: ForumEnv }> {
   step("vendor cache", process.execPath, ["scripts/vendor-fetch.ts"]);
   step("anubis build", process.execPath, ["scripts/build-anubis.ts", "--optional"]);
   const forum = await startForum();
   const stateDir = join(forum.persistDir, "people");
   mkdirSync(stateDir, { recursive: true });
   const env = {
-    ...process.env,
     E2E_BASE_URL: forum.baseUrl, E2E_ADMIN_URL: forum.adminUrl,
     E2E_SETUP_SECRET: forum.setupSecret, E2E_STATE_DIR: stateDir,
   };
   try {
-    const world = spawnSync(process.execPath, ["--input-type=module", "-e",
-      "import { buildWorld } from './tests/e2e/people.ts'; import { closeBrowser } from './tests/e2e/browser.ts';" +
-      "try { await buildWorld(); } finally { await closeBrowser(); }"], { cwd: ROOT, stdio: "inherit", env });
-    if (world.status !== 0) throw new Error("making the owner, members and admin failed");
-    const code = await new Promise<number>((resolveCode) => {
-      const run = spawn(process.execPath, ["--test", `--test-concurrency=${CONCURRENCY}`, ...specs], { cwd: ROOT, stdio: "inherit", env });
-      const timer = setTimeout(() => { process.stderr.write("browser check ran past its time limit\n"); run.kill("SIGKILL"); }, TIME_LIMIT_MS - (Date.now() - started));
-      run.on("exit", (status) => { clearTimeout(timer); resolveCode(status ?? 1); });
-    });
-    process.stdout.write(`browser check: ${code === 0 ? "pass" : "FAIL"} in ${Math.round((Date.now() - started) / 1000)} s\n`);
+    asPeople("buildWorld()", { ...env, E2E_COVERAGE_DIR: join(stateDir, "touched") });
+  } catch (error) {
+    await forum.stop();
+    throw error;
+  }
+  return { forum, env };
+}
+
+async function runPhase(specs: readonly string[], concurrency: number, env: ForumEnv, deadline: number): Promise<number> {
+  if (specs.length === 0) return 0;
+  return await new Promise<number>((resolveCode) => {
+    const run = spawn(process.execPath, ["--test", `--test-concurrency=${concurrency}`, ...specs],
+      { cwd: ROOT, stdio: "inherit", env: { ...process.env, ...env } });
+    const timer = setTimeout(() => { process.stderr.write("browser check ran past its time limit\n"); run.kill("SIGKILL"); }, deadline - Date.now());
+    run.on("exit", (status) => { clearTimeout(timer); resolveCode(status ?? 1); });
+  });
+}
+
+// Three phases on one forum: the features as they ship, then every optional
+// one switched on (extras-*.e2e.ts), then one at a time the specs that change
+// the whole forum while they run (solo-*.e2e.ts).
+async function runSpecs(specs: readonly string[], env: ForumEnv, limitMs: number, full: boolean): Promise<number> {
+  const coverageDir = mkdtempSync(join(tmpdir(), "wempos-e2e-touched-"));
+  try {
+    const deadline = Date.now() + limitMs;
+    const inPhase = (prefix: string) => specs.filter((spec) => basename(spec).startsWith(prefix));
+    const extras = inPhase("extras-");
+    const solo = inPhase("solo-");
+    const asShipped = specs.filter((spec) => !extras.includes(spec) && !solo.includes(spec));
+    // Every phase runs even after a failure, so one run shows all of them.
+    let code = await runPhase(asShipped, CONCURRENCY, { ...env, E2E_COVERAGE_DIR: coverageDir }, deadline);
+    if (extras.length + solo.length > 0) {
+      asPeople("switchExtras(true)", env);
+      code = await runPhase(extras, CONCURRENCY, { ...env, E2E_COVERAGE_DIR: coverageDir }, deadline) || code;
+      code = await runPhase(solo, 1, { ...env, E2E_COVERAGE_DIR: coverageDir }, deadline) || code;
+      if (!full) asPeople("switchExtras(false)", env);
+    }
+    const worldTouched = join(env.E2E_STATE_DIR ?? "", "touched");
+    const coverage = readCoverage([coverageDir, worldTouched].filter((dir) => existsSync(dir)));
+    for (const { kind, touched, total } of coverage.tallies) process.stdout.write(`touched ${kind}: ${touched} of ${total}\n`);
+    mkdirSync(OUT_DIR, { recursive: true });
+    writeFileSync(join(OUT_DIR, full ? "coverage.json" : "coverage-part.json"), JSON.stringify(coverage, null, 1));
     return code;
   } finally {
-    await forum.stop();
+    rmSync(coverageDir, { recursive: true, force: true });
   }
+}
+
+async function serve(name: string): Promise<number> {
+  const { forum, env } = await openForum();
+  const file = join(OUT_DIR, `serve-${name}.json`);
+  mkdirSync(OUT_DIR, { recursive: true });
+  writeFileSync(file, JSON.stringify(env));
+  process.stdout.write(`forum "${name}" is up at ${forum.baseUrl}\n`);
+  await new Promise<void>((done) => { process.once("SIGINT", () => { done(); }); process.once("SIGTERM", () => { done(); }); });
+  rmSync(file, { force: true });
+  await forum.stop();
+  return 0;
+}
+
+async function main(): Promise<number> {
+  const started = Date.now();
+  const { values, positionals } = parseArgs({ options: { serve: { type: "string" }, use: { type: "string" } }, allowPositionals: true });
+  if (values.serve) return await serve(values.serve);
+  const filter = positionals[0] ?? "";
+  const specs = specsFor(filter);
+  let code: number;
+  if (values.use) {
+    const env = JSON.parse(readFileSync(join(OUT_DIR, `serve-${values.use}.json`), "utf8")) as ForumEnv;
+    code = await runSpecs(specs, env, TIME_LIMIT_MS, false);
+  } else {
+    const { forum, env } = await openForum();
+    try {
+      code = await runSpecs(specs, env, TIME_LIMIT_MS - (Date.now() - started), filter === "");
+    } finally {
+      await forum.stop();
+    }
+  }
+  process.stdout.write(`browser check: ${code === 0 ? "pass" : "FAIL"} in ${Math.round((Date.now() - started) / 1000)} s\n`);
+  return code;
 }
 
 main().then((code) => { process.exitCode = code; }, (error: unknown) => {

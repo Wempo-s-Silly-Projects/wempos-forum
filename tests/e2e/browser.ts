@@ -35,6 +35,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, type Browser, type BrowserContext, type Page, type Response } from "playwright";
 import { VENDOR_PINS } from "../../src/client/vendor-cdn.ts";
+import { saveTouched, writeSentFrom } from "./coverage.ts";
 import { ROOT } from "./server.ts";
 
 export const BASE_URL = process.env.E2E_BASE_URL ?? "";
@@ -80,6 +81,8 @@ export class Person {
   readonly context: BrowserContext;
   readonly page: Page;
   readonly problems: string[] = [];
+  private readonly touched: string[] = [];
+  private closed = false;
   private allowed: Expected[] = [];
 
   private constructor(name: string, context: BrowserContext, page: Page) {
@@ -97,6 +100,31 @@ export class Person {
     context.setDefaultTimeout(STEP_MS);
     const page = await context.newPage();
     const person = new Person(name, context, page);
+    // What this person clicks and submits (tests/e2e/coverage.ts).
+    await context.exposeBinding("e2eTouched", (_source, key: string) => { person.touched.push(key); });
+    await context.addInitScript(() => {
+      const note = (key: string) => (globalThis as unknown as { e2eTouched(key: string): void }).e2eTouched(key);
+      const doc = (globalThis as unknown as { document: { addEventListener(type: string, listener: (event: { target: TouchTarget | null }) => void, capture: boolean): void } }).document;
+      interface TouchTarget { closest?(selector: string): { getAttribute(name: string): string | null } | null }
+      doc.addEventListener("click", ({ target }) => {
+        const name = target?.closest?.("button[data-action]")?.getAttribute("data-action");
+        if (name) note(`action ${name}`);
+      }, true);
+      doc.addEventListener("submit", ({ target }) => {
+        const name = target?.closest?.("form[data-form]")?.getAttribute("data-form");
+        if (name) note(`form ${name}`);
+      }, true);
+    });
+    // Which line of the client sent each write: Chromium keeps the call stack
+    // behind every request, across awaits once the debugger agent is on.
+    const devtools = await context.newCDPSession(page);
+    devtools.on("Network.requestWillBeSent", ({ request, initiator }) => {
+      const site = writeSentFrom(request.method, initiator.stack);
+      if (site) person.touched.push(site);
+    });
+    await devtools.send("Network.enable");
+    await devtools.send("Debugger.enable");
+    await devtools.send("Debugger.setAsyncCallStackDepth", { maxDepth: 16 });
     await context.route(() => true, async (route) => {
       const url = route.request().url();
       if (url.startsWith(BASE_URL) || (ADMIN_URL && url.startsWith(ADMIN_URL)) || url.startsWith("data:") || url.startsWith("blob:")) {
@@ -215,6 +243,9 @@ export class Person {
   }
 
   async close(): Promise<void> {
+    if (this.closed) return;
+    this.closed = true;
+    saveTouched(this.touched);
     await this.context.close();
   }
 }
