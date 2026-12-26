@@ -63,17 +63,37 @@ export function isValidPasswordPepper(value: unknown): value is string {
 }
 
 // Whoever types it first owns the forum, so a code anybody would try won't do:
-// a few characters or a word over and over, or counting ("1234…", "abcd…").
+// a few characters or a word over and over (numbered or not), counting
+// ("1234…", "1a2b…") or sliding along the keyboard.
 const MIN_SETUP_SECRET_VARIETY = 8;
+const MIN_REPEATED_LETTERS = 16;
+// Easy codes score 0.86 or more; none of 9 million random ones passed 0.65.
+const MAX_NEIGHBOUR_SHARE = 0.7;
+// Rows, then columns.
+const KEYBOARD = "qwertyuiopasdfghjklzxcvbnm 1qaz2wsx3edc4rfv5tgb6yhn7ujm8ik9ol0p";
 
-function isEasyToGuess(value: string): boolean {
-  if (new Set(value).size < MIN_SETUP_SECRET_VARIETY) return true;
-  const half = Math.floor(value.length / 2);
-  for (let period = 1; period <= half; period += 1) {
+function repeatsItself(value: string): boolean {
+  for (let period = 1; period <= value.length / 2; period += 1) {
     if (value.startsWith(value.slice(period))) return true;
   }
-  const counted = [...value].filter((_, at) => at > 0 && Math.abs(value.charCodeAt(at) - value.charCodeAt(at - 1)) <= 1);
-  return counted.length > half;
+  return false;
+}
+
+const areNeighbours = (a: string, b: string): boolean =>
+  Math.abs((a.codePointAt(0) ?? 0) - (b.codePointAt(0) ?? 0)) <= 1 || KEYBOARD.includes(a + b) || KEYBOARD.includes(b + a);
+
+// How many characters are next to the one `gap` places earlier.
+function followOns(value: string, gap: number): number {
+  const chars = [...value];
+  return chars.slice(gap).filter((char, at) => areNeighbours(chars[at] ?? "", char)).length;
+}
+
+function isEasyToGuess(value: string): boolean {
+  const lower = value.toLowerCase();
+  if (new Set(lower).size < MIN_SETUP_SECRET_VARIETY) return true;
+  const letters = lower.replace(/\d+/g, "");
+  if (repeatsItself(lower) || (letters.length >= MIN_REPEATED_LETTERS && repeatsItself(letters))) return true;
+  return Math.max(followOns(lower, 1), followOns(lower, 2)) > lower.length * MAX_NEIGHBOUR_SHARE;
 }
 
 export function isValidSetupSecret(value: unknown): value is string {

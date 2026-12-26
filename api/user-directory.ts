@@ -35,15 +35,15 @@
 // Days visited and read time are left out: we don't track visits.
 //
 // D1 reads: each count is one grouped pass over posts or reactions, not a
-// correlated count per member, and guest reads (the same for every guest)
-// are edge-cached for EDGE_TEXT_TTL_SECONDS so crawler bursts don't each hit
+// correlated count per member, and guest reads (the same for every guest, and
+// for every member with no blocks and no hidden profile) are edge-cached for EDGE_TEXT_TTL_SECONDS so crawler bursts don't each hit
 // D1 (the 12-17 read-limit outage). Off by default (the "user-directory"
 // module 404s the API and the /users page).
 import { forumDb } from "./core/forum-db.ts";
 import { readSession } from "./core/auth.ts";
-import { viewerBlockFilterSql } from "./core/blocks.ts";
+import { hasBlockPairs, viewerBlockFilterSql } from "./core/blocks.ts";
 import { edgeCachedGuestText } from "./core/edge-cache.ts";
-import { hiddenProfileSql } from "./core/hidden-profile.ts";
+import { hiddenProfileSql, profileHiddenFrom } from "./core/hidden-profile.ts";
 import { HttpError, json, rateLimit } from "./core/http.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { unlistedFilterSql } from "./core/unlisted.ts";
@@ -162,6 +162,16 @@ async function viewerOf(request: Request, env: Env): Promise<Viewer> {
   }
 }
 
+// Would this viewer get exactly the guests' page? Not staff (they see hidden
+// profiles), not a member whose own profile is hidden (they still see their
+// own row), not a member with a block pair.
+async function seesGuestPage(env: Env, viewer: Viewer): Promise<boolean> {
+  if (!viewer) return true;
+  if (isStaff(viewer)) return false;
+  const [blocked, hidden] = await Promise.all([hasBlockPairs(env, viewer), profileHiddenFrom(env, null, viewer.id)]);
+  return !blocked && !hidden;
+}
+
 const queryKey = (query: DirectoryQuery): string =>
   "/user-directory?order=" + query.order + "&period=" + query.period + "&page=" + query.page + "&name=" + encodeURIComponent(query.name);
 
@@ -172,6 +182,8 @@ export async function handleUserDirectoryRoutes(request: Request, env: Env, url:
   const query = parseDirectoryQuery(url);
   const viewer = await viewerOf(request, env);
   const build = async (): Promise<string> => JSON.stringify(await readDirectory(env, query, viewer));
-  const body = viewer ? await build() : await edgeCachedGuestText(request, env, queryKey(query), build);
+  const body = await seesGuestPage(env, viewer)
+    ? await edgeCachedGuestText(request, env, queryKey(query), async () => JSON.stringify(await readDirectory(env, query, null)))
+    : await build();
   return json(JSON.parse(body));
 }

@@ -221,6 +221,7 @@
   "auth.doorTitle": "pridaj sa ku konverzácii!",
   "auth.lockedBody": "Toto fórum ešte potrebuje SETUP_SECRET a PASSWORD_PEPPER, každý aspoň 32 znakov dlhý. Pridaj ich v Cloudflare, v nastaveniach svojho Workera pod „Variables and Secrets“, a potom túto stránku znova načítaj.",
   "auth.lockedBodyServer": "Ten, kto spravuje server, musí v nastaveniach servera nastaviť platné hodnoty SETUP_SECRET a PASSWORD_PEPPER, než pôjde vytvoriť prvý vlastnícky účet.",
+  "auth.lockedCode": "Toto fórum potrebuje SETUP_SECRET, ktorý má aspoň 32 znakov a ťažko sa uhádne, napríklad náhodné písmená a číslice. Pridaj ho v Cloudflare, v nastaveniach svojho Workera pod „Variables and Secrets“, a potom túto stránku znova načítaj.",
   "auth.lockedTitle": "Prvé nastavenie je zamknuté",
   "auth.ownerCreated": "Vlastnícky účet Wempo bol vytvorený!",
   "auth.ownerUsername": "Používateľské meno vlastníka",

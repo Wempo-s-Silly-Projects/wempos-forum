@@ -28,7 +28,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
-import { CONFIG, MANIFEST, SETTINGS_FILES, type CommunityManifest, type Config } from "./community-rules.ts";
+import { CONFIG, MANIFEST, SETTINGS_FILES, listHashes, type CommunityManifest, type Config } from "./community-rules.ts";
 
 const UPSTREAM = "https://github.com/Wempo-s-Silly-Projects/wempos-forum";
 const SOURCE = "deploy/community";
@@ -99,11 +99,11 @@ export function buildCommunityTree({ root, out, files, sha, branch = "community"
   rewrite("pnpm-workspace.yaml", (text) => text.replace(/^(\w+ExcludePrune): true$/gm, "$1: false"));
   packBotCheck(root, out);
 
-  const community: CommunityManifest = {
+  const community: Omit<CommunityManifest, "files"> & { readonly files: readonly string[] } = {
     branch,
     commit: sha,
     version: manifest.version ?? "",
-    files: hashTree(out),
+    files: listHashes(hashTree(out)),
     settings: { [CONFIG]: parseTemplateConfig(config), "package.json": packageJson },
   };
   writeFileSync(join(out, MANIFEST), JSON.stringify(community, null, 1) + "\n");

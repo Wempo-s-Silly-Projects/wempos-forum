@@ -49,7 +49,7 @@ import { createKidRequestPanel, isKidConsentError } from "../kid-pages.js";
 
                         
                           
-                            
+                                    
                        
  
 
@@ -445,18 +445,27 @@ function setupForm(selfHosted = false)              {
   return panel;
 }
 
-function renderSetupLocked(selfHosted = false)       {
+// What keeps the setup form shut: "open" means nothing does, "code" means only
+// the SETUP_SECRET does (missing, short or easy to guess).
+                                                    
+
+function lockedReason({ setupLock, selfHosted }              )         {
+  if (selfHosted) return t("auth.lockedBodyServer");
+  return setupLock === "code" ? t("auth.lockedCode") : t("auth.lockedBody");
+}
+
+function renderSetupLocked(setup              )       {
   const panel = createPanel(
     t("auth.lockedTitle"),
-    t(selfHosted ? "auth.lockedBodyServer" : "auth.lockedBody"),
+    lockedReason(setup),
   );
   mainContent().append(panel);
 }
 
 // The first-run form, or what is missing before it can open.
-function renderFirstRun({ setupConfigured, selfHosted }              )       {
-  if (setupConfigured) mainContent().append(setupForm(selfHosted));
-  else renderSetupLocked(selfHosted);
+function renderFirstRun(setup              )       {
+  if (setup.setupLock === "open") mainContent().append(setupForm(setup.selfHosted));
+  else renderSetupLocked(setup);
 }
 
 function renderHomeAccess(session                    , setup              )       {

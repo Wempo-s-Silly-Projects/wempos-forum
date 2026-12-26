@@ -24,8 +24,15 @@
 // This is the BUILDERS' forum: it exists to find bugs and measure rows read,
 // never as a score to reach. The examiner builds its own, different forum.
 //
-// Usage: node scripts/cost/seed-forum.ts <out.sqlite> [--threads N]
-//        [--replies N] [--users N] [--seed N] [--long N]
+// Usage: node scripts/cost/seed-forum.ts <out.sqlite> [--scale ci|prod]
+//        [--threads N] [--replies N] [--users N] [--seed N] [--long N]
+// With no --scale: the original builders' forum (300 users, 1,500 threads,
+// 12,000 replies), unchanged so older harness numbers stay comparable.
+// --scale ci: the small forum the route budget test runs on (tests/
+// route-budget.test.ts). --scale prod: production-shaped, ~13,900 members
+// and 100,000 posts with a few very long threads (scripts/cost/route-budget.ts).
+// Both scales also turn every module on (but top-menu) so every route runs
+// its real code, and add notifications, bookmarks and open reports.
 // --long N adds one more thread with N level-1 replies (plus sub-replies,
 // hidden and banned/blocked authors, reactions and a poll) for the thread-
 // view probes; its id goes in .viewers.json as "long". It uses its own random
@@ -98,7 +105,31 @@ function seedLongThread(sqlite: ReturnType<typeof loadSchema>["sqlite"], userIds
   return root;
 }
 
-export function seedForum(out: string, opts: { threads: number; replies: number; users: number; seed: number; long?: number }) {
+export interface SeedOptions {
+  threads: number; replies: number; users: number; seed: number;
+  // Reply counts of extra very long threads (on top of `replies`).
+  longThreads?: readonly number[];
+  // One thread with this many level-1 replies, from its own random stream.
+  long?: number;
+  // Module switches, notifications, bookmarks, reports (the scale presets).
+  extras?: boolean;
+}
+
+export const SCALES: Readonly<Record<string, SeedOptions>> = Object.freeze({
+  ci: { users: 400, threads: 600, replies: 4500, longThreads: [400, 150], seed: 1, extras: true },
+  // 9,000 + 83,500 + 7,500 = 100,000 posts.
+  prod: { users: 13900, threads: 9000, replies: 83500, longThreads: [4000, 2000, 1000, 500], seed: 1, extras: true },
+});
+
+// Every module on but top-menu (which changes what the home page boots).
+const MODULES_KEPT_OFF = new Set(["top-menu"]);
+
+export async function moduleIds(): Promise<string[]> {
+  const { MODULES } = await import("../../api/core/modules.ts");
+  return MODULES.map((module) => module.id).filter((id) => !MODULES_KEPT_OFF.has(id));
+}
+
+export function seedForum(out: string, opts: SeedOptions, modules: readonly string[] = []) {
   for (const suffix of ["", "-wal", "-shm"]) if (existsSync(out + suffix)) rmSync(out + suffix);
   const { sqlite } = loadSchema(out);
   const rand = rng(opts.seed);
@@ -143,6 +174,20 @@ export function seedForum(out: string, opts: { threads: number; replies: number;
     if (!nested) root.l1.push(Number(info.lastInsertRowid));
     if (vis === "public") root.last = Math.max(root.last, at);
   }
+  // Very long threads: spread over old, middle and recent roots.
+  const longRoots: number[] = [];
+  (opts.longThreads ?? []).forEach((size, n) => {
+    const root = roots[Math.max(0, roots.length - 1 - Math.floor((n * roots.length) / 5) - 7)] as (typeof roots)[number];
+    longRoots.push(root.id);
+    for (let i = 0; i < size; i += 1) {
+      const at = Math.min(nowSec - 60, root.last + Math.floor(rand() * 600) + 1);
+      const vis = rand() < 0.02 ? "hidden" : "public";
+      const nested = root.l1.length > 0 && rand() < 0.3;
+      const info = insPost.run(author(), nested ? pick(root.l1) : root.id, sentence(rand, 4 + Math.floor(rand() * 30)), vis, at, at, "general");
+      if (!nested) root.l1.push(Number(info.lastInsertRowid));
+      if (vis === "public") root.last = Math.max(root.last, at);
+    }
+  });
   const bump = sqlite.prepare("UPDATE posts SET last_activity_at = ? WHERE id = ?");
   for (const root of roots) bump.run(root.last, root.id);
   // Pins: two global, one old.
@@ -152,7 +197,7 @@ export function seedForum(out: string, opts: { threads: number; replies: number;
   pin.run(nowSec - 1 * DAY, roots[roots.length - 3]?.id ?? 3);
   // Reactions: skewed to popular posts.
   const insReact = sqlite.prepare("INSERT OR IGNORE INTO reactions (post_id, user_id, value, created_at) VALUES (?, ?, ?, ?)");
-  const maxPost = opts.threads + opts.replies;
+  const maxPost = opts.threads + opts.replies + (opts.longThreads ?? []).reduce((sum, n) => sum + n, 0);
   for (let i = 0; i < Math.floor(maxPost * 1.5); i += 1) {
     const postId = 1 + Math.floor(Math.pow(rand(), 0.5) * maxPost);
     insReact.run(Math.min(postId, maxPost), author(), rand() < 0.85 ? "like" : "dislike", nowSec - Math.floor(rand() * 100 * DAY));
@@ -178,6 +223,7 @@ export function seedForum(out: string, opts: { threads: number; replies: number;
   const insPresence = sqlite.prepare("INSERT OR REPLACE INTO presence (user_id, last_seen, invisible) VALUES (?, ?, ?)");
   for (let i = 0; i < 25; i += 1) insPresence.run(author(), nowSec - Math.floor(rand() * 600), rand() < 0.1 ? 1 : 0);
   const long = opts.long ? seedLongThread(sqlite, userIds, opts.long, opts.seed, nowSec) : null;
+  if (opts.extras) seedExtras(sqlite, { rand, userIds, maxPost, nowSec, modules });
   sqlite.exec("COMMIT");
   const viewers = {
     guest: null,
@@ -188,13 +234,49 @@ export function seedForum(out: string, opts: { threads: number; replies: number;
   };
   sqlite.exec("PRAGMA journal_mode = DELETE");
   sqlite.close();
-  writeFileSync(out + ".viewers.json", JSON.stringify({ viewers, roots: roots.map((r) => r.id), ...(long ? { long } : {}) }, null, 1));
+  writeFileSync(out + ".viewers.json", JSON.stringify({ viewers, roots: roots.map((r) => r.id), ...(longRoots.length ? { longRoots } : {}), ...(long ? { long } : {}) }, null, 1));
   return { viewers };
+}
+
+// Notifications, bookmarks and reports for the viewers, plus module switches.
+function seedExtras(sqlite: ReturnType<typeof loadSchema>["sqlite"], ctx: {
+  rand: () => number; userIds: number[]; maxPost: number; nowSec: number; modules: readonly string[];
+}) {
+  const { rand, userIds, maxPost, nowSec } = ctx;
+  const post = () => 1 + Math.floor(rand() * maxPost);
+  const insModule = sqlite.prepare("INSERT OR REPLACE INTO instance_modules (id, enabled, updated_at, updated_by) VALUES (?, 1, ?, NULL)");
+  for (const id of ctx.modules) insModule.run(id, nowSec - DAY);
+  const insNote = sqlite.prepare("INSERT INTO notifications (user_id, target_post_id, reply_id, created_at, read_at) VALUES (?, ?, ?, ?, ?)");
+  const insMark = sqlite.prepare("INSERT OR IGNORE INTO bookmarks (user_id, post_id, created_at) VALUES (?, ?, ?)");
+  for (const index of [0, 1, 4, 5]) {
+    const userId = userIds[index] as number;
+    for (let i = 0; i < 150; i += 1) {
+      const at = nowSec - Math.floor(rand() * 60 * DAY);
+      insNote.run(userId, post(), post(), at, rand() < 0.7 ? at + 60 : null);
+    }
+    for (let i = 0; i < 60; i += 1) insMark.run(userId, post(), nowSec - Math.floor(rand() * 90 * DAY));
+  }
+  const insReport = sqlite.prepare("INSERT INTO reports (post_id, reporter_id, reason, status, created_at) VALUES (?, ?, 'made-up', ?, ?)");
+  for (let i = 0; i < 40; i += 1) {
+    insReport.run(post(), userIds[10 + (i % 50)] as number, i % 3 === 0 ? "dismissed" : "open", nowSec - Math.floor(rand() * 20 * DAY));
+  }
+}
+
+function scaleArg(): string | null {
+  const at = process.argv.indexOf("--scale");
+  return at > 0 ? (process.argv[at + 1] ?? null) : null;
 }
 
 if (import.meta.main) {
   const out = process.argv[2];
-  if (!out) throw new Error("usage: node scripts/cost/seed-forum.ts <out.sqlite> [--threads N] [--replies N] [--users N] [--seed N]");
-  seedForum(out, { threads: arg("threads", 1500), replies: arg("replies", 12000), users: arg("users", 300), seed: arg("seed", 1), long: arg("long", 0) });
+  if (!out) throw new Error("usage: node scripts/cost/seed-forum.ts <out.sqlite> [--scale ci|prod] [--threads N] [--replies N] [--users N] [--seed N] [--long N]");
+  const scale = scaleArg();
+  if (scale !== null && !SCALES[scale]) throw new Error("--scale must be one of: " + Object.keys(SCALES).join(", "));
+  const preset = scale === null ? null : SCALES[scale] as SeedOptions;
+  const base = preset ?? { threads: 1500, replies: 12000, users: 300, seed: 1 };
+  seedForum(out, {
+    ...base, threads: arg("threads", base.threads), replies: arg("replies", base.replies),
+    users: arg("users", base.users), seed: arg("seed", base.seed), long: arg("long", 0),
+  }, preset?.extras ? await moduleIds() : []);
   console.error("seeded " + out);
 }

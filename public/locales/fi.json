@@ -218,6 +218,7 @@
   "auth.doorTitle": "tule mukaan juttelemaan!",
   "auth.lockedBody": "Tältä foorumilta puuttuu vielä SETUP_SECRET ja PASSWORD_PEPPER, kumpikin vähintään 32 merkkiä pitkä. Lisää ne Cloudflaressa Workerisi asetuksiin kohtaan ”Variables and Secrets” ja lataa sitten tämä sivu uudelleen.",
   "auth.lockedBodyServer": "Palvelimen ylläpitäjän on määritettävä kelvolliset SETUP_SECRET- ja PASSWORD_PEPPER-arvot palvelimen asetuksissa, ennen kuin ensimmäinen omistajatili voidaan luoda.",
+  "auth.lockedCode": "Tämä foorumi tarvitsee SETUP_SECRETin, joka on vähintään 32 merkkiä pitkä ja vaikea arvata, esimerkiksi satunnaisia kirjaimia ja numeroita. Lisää se Cloudflaressa Workerisi asetuksiin kohtaan ”Variables and Secrets” ja lataa sitten tämä sivu uudelleen.",
   "auth.lockedTitle": "Ensiasennus on lukittu",
   "auth.ownerCreated": "Omistajan Wempo Account luotu!",
   "auth.ownerUsername": "Omistajan käyttäjänimi",

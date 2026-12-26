@@ -34,6 +34,7 @@ import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertSameOrigin, requireStaff } from "./core/auth.ts";
 import { json, rateLimit, readLimitedBody } from "./core/http.ts";
 import { utcDay } from "./analytics.ts";
+import { addCount } from "./core/write-behind.ts";
 import { ROUTE_NAMES } from "../src/client/router.ts";
 import {
   VITALS_BUCKET_COUNT, VITALS_MAX_BODY_BYTES, VITALS_METRICS, VITALS_METRIC_MAX, VITALS_RETENTION_DAYS,
@@ -106,12 +107,20 @@ const pruneStatement = (db: ForumDb): ForumStatement => db.prepare(
   "DELETE FROM web_vitals_daily WHERE rowid IN (SELECT rowid FROM web_vitals_daily WHERE day < ? LIMIT ?)",
 ).bind(utcDay(VITALS_RETENTION_DAYS), VITALS_RETENTION_DELETE_LIMIT);
 
-function upsertStatement(db: ForumDb, day: string, route: string, metric: string, value: number): ForumStatement {
+// The daily cron's retention sweep (the beacon no longer runs it per view).
+export async function pruneVitals(env: Env): Promise<void> {
+  await pruneStatement(forumDb(env)).run();
+}
+
+// One sample, held in this isolate and written with the others in one batch
+// later (api/core/write-behind.ts): a beacon writes no row of its own.
+// `column` is always one of BUCKET_COLUMNS, never request input.
+function countSample(day: string, route: string, metric: string, value: number): void {
   const column = BUCKET_COLUMNS[bucketIndex(metric, value)];
-  return db.prepare(
-    `INSERT INTO web_vitals_daily (day, route, metric, count, ${column}) VALUES (?, ?, ?, 1, 1) ` +
-    `ON CONFLICT(day, route, metric) DO UPDATE SET count = count + 1, ${column} = ${column} + 1`,
-  ).bind(day, route, metric);
+  addCount("vital:" + [day, route, metric, column].join("\u0000"), (db, samples) => db.prepare(
+    `INSERT INTO web_vitals_daily (day, route, metric, count, ${column}) VALUES (?, ?, ?, ?, ?) ` +
+    `ON CONFLICT(day, route, metric) DO UPDATE SET count = count + excluded.count, ${column} = ${column} + excluded.${column}`,
+  ).bind(day, route, metric, samples, samples));
 }
 
 // sendBeacon posts a string as text/plain (a JSON Blob type is refused by
@@ -132,12 +141,8 @@ async function recordBeacon(request: Request, env: Env) {
   await rateLimit(request, env, "vitals");
   const beacon = validateVitalsBeacon(await readBeaconBody(request));
   if (!beacon) return;
-  const db = forumDb(env);
   const day = utcDay();
-  await db.batch([
-    pruneStatement(db),
-    ...beacon.metrics.map(([metric, value]) => upsertStatement(db, day, beacon.route, metric, value)),
-  ]);
+  for (const [metric, value] of beacon.metrics) countSample(day, beacon.route, metric, value);
 }
 
 const noContent = () => new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });

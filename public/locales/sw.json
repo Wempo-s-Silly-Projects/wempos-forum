@@ -218,6 +218,7 @@
   "auth.doorTitle": "njoo ujiunge na mazungumzo!",
   "auth.lockedBody": "Jukwaa hili bado linahitaji SETUP_SECRET na PASSWORD_PEPPER, kila moja iwe na angalau herufi 32. Ziongeze kwenye Cloudflare, katika mipangilio ya Worker yako chini ya \"Variables and Secrets\", kisha pakia upya ukurasa huu.",
   "auth.lockedBodyServer": "Anayeendesha seva lazima aweke thamani sahihi za SETUP_SECRET na PASSWORD_PEPPER kwenye mipangilio ya seva kabla akaunti ya kwanza ya mmiliki haijaundwa.",
+  "auth.lockedCode": "Jukwaa hili linahitaji SETUP_SECRET yenye angalau herufi 32 na iliyo ngumu kukisia, kama herufi na nambari za nasibu. Iongeze kwenye Cloudflare, katika mipangilio ya Worker yako chini ya \"Variables and Secrets\", kisha pakia upya ukurasa huu.",
   "auth.lockedTitle": "Usanidi wa kwanza umefungwa",
   "auth.ownerCreated": "Akaunti ya Wempo ya mmiliki imeundwa!",
   "auth.ownerUsername": "Jina la mtumiaji la mmiliki",

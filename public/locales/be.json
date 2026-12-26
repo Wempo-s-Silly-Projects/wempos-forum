@@ -224,6 +224,7 @@
   "auth.doorTitle": "далучайся да размовы!",
   "auth.lockedBody": "Гэтаму форуму яшчэ патрэбныя SETUP_SECRET і PASSWORD_PEPPER, кожны не карацейшы за 32 сімвалы. Дадай іх у Cloudflare, у наладах свайго Worker, у раздзеле «Variables and Secrets», а потым перазагрузі гэту старонку.",
   "auth.lockedBodyServer": "Той, хто трымае сервер, павінен задаць правільныя значэнні SETUP_SECRET і PASSWORD_PEPPER у наладах сервера, перш чым можна будзе стварыць першы ўліковы запіс уладальніка.",
+  "auth.lockedCode": "Гэтаму форуму патрэбны SETUP_SECRET не карацейшы за 32 сімвалы, які цяжка адгадаць, напрыклад выпадковыя літары і лічбы. Дадай яго ў Cloudflare, у наладах свайго Worker, у раздзеле «Variables and Secrets», а потым перазагрузі гэту старонку.",
   "auth.lockedTitle": "Першапачатковая налада заблакаваная",
   "auth.ownerCreated": "Wempo Account уладальніка створаны!",
   "auth.ownerUsername": "Імя карыстальніка ўладальніка",
