@@ -113,14 +113,14 @@ test("the sample: newest, oldest and a code nobody knows, from every board", () 
   const post = (id, placeId, createdAt, body, topicId = null) => ({ sourceId: id, placeId, createdAt, body, topicId, oldPaths: [`/p/${id}`], images: [] });
   picker.add({ places: [{ sourceId: "1", name: "one" }, { sourceId: "2", name: "two" }], posts: [
     post("a", "1", 20, "middle"), post("b", "1", 10, "first"), post("c", "1", 30, "last"), post("d", "1", 31, "re", "c"),
-    post("e", "1", 32, `${"long ".repeat(100)}[members-box]psst[/members-box]`, "a"), post("f", "2", 5, "alone"),
+    post("e", "1", 32, `${"long ".repeat(100)}[members-box]psst[/members-box]`, "a"), post("f", "2", 5, "**alone**\n\n```js\nx\n```"),
   ] });
   const [one, two] = picker.sample();
   assert.deepEqual(one.posts.map(({ url, replies, reply }) => [url, replies, reply]), [
     ["https://old.example/p/e", 0, true], ["https://old.example/p/c", 1, false], ["https://old.example/p/b", 0, false],
   ]);
   assert.match(one.posts[0].text, /members-box/, "the excerpt shows the odd part");
-  assert.deepEqual(two, { board: "two", posts: [{ url: "https://old.example/p/f", text: "alone", replies: 0, reply: false }] });
+  assert.deepEqual(two, { board: "two", posts: [{ url: "https://old.example/p/f", text: "alone\n\nx", replies: 0, reply: false }] });
   const many = new SamplePicker("");
   many.add({ places: [], posts: Array.from({ length: 300 }, (_, i) => post(String(i), String(i % 150), i, "x")) });
   assert.equal(many.sample().length, 150, "every board, however many");

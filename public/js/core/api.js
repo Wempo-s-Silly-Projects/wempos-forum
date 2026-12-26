@@ -49,18 +49,19 @@ async function send(path, { method, body, idempotencyKey, signal }) {
   const reading = READS.includes(method);
   const early = method === "GET" ? await takeEarly(path) : null;
   if (early) return early;
-  const isForm = body instanceof FormData;
+  // A form or a file goes as it is; the browser says what it is.
+  const asIs = body instanceof FormData || body instanceof Blob;
   return fetch(path, {
     method,
     headers: {
       Accept: "application/json",
-      ...(body !== undefined && !isForm ? { "Content-Type": "application/json" } : {}),
+      ...(body !== undefined && !asIs ? { "Content-Type": "application/json" } : {}),
       ...(!reading && csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
       ...(!reading && idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
     },
     credentials: "same-origin",
     signal,
-    body: body === undefined || isForm ? body : JSON.stringify(body),
+    body: body === undefined || asIs ? body : JSON.stringify(body),
   });
 }
 
@@ -130,7 +131,7 @@ function failure(answer, status) {
 
 /**
  * Asks the forum; answers the JSON (null for "nothing to say").
- *   method, body (an object or FormData)
+ *   method, body (an object, FormData or a Blob)
  *   signal          a page passes its own, so a page you left stops asking
  *   idempotent      true: this write may be sent twice
  *   idempotencyKey  the server makes sure it counts once

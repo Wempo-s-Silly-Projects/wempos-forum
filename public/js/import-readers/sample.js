@@ -95,8 +95,12 @@ export class SamplePicker {
   }
 }
 
+/** Bold, headings and code fences only show on a page; the owner compares words. */
+const FORMATTING = /\*\*|^#{1,6} |^```.*\n?/gm;
+
 /** Starts at the code nobody knows, when there is one further down. */
-function excerpt(body) {
+function excerpt(formatted) {
+  const body = formatted.replace(FORMATTING, "");
   const at = LEFTOVER_CODE.exec(body)?.index ?? 0;
   const from = at > EXCERPT / 2 ? at - EXCERPT / 3 : 0;
   const chars = [...body.slice(from)];
