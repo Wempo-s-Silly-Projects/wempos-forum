@@ -25,6 +25,7 @@
 // editor. All DOM building is textContent-based (no innerHTML).
 import { createForm, createInput, createTextarea } from "./forms.ts";
 import { t, tn } from "./i18n.ts";
+import { hasPlainLinks } from "./plain-links.ts";
 
 export const SOCIAL_LABELS: Readonly<Record<string, string>> = {
   youtube: "YouTube",
@@ -177,6 +178,8 @@ export interface SocialLink {
 }
 type SocialHandles = Readonly<Record<string, unknown>>;
 export interface SocialProfile {
+  isNew?: unknown;
+  role?: unknown;
   socials?: SocialHandles | null;
   polytoriaUsername?: unknown;
 }
@@ -259,7 +262,7 @@ export function renderProfileSocials(document: Document, profile: SocialProfile 
     label.className = "social-label";
     label.textContent = `${link.label}: `;
     item.append(label);
-    if (link.url) {
+    if (link.url && !hasPlainLinks(profile)) {
       const anchor = document.createElement("a");
       anchor.className = "social-handle";
       anchor.textContent = link.text;
