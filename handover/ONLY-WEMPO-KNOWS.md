@@ -27,6 +27,9 @@ up. Ticked lines are done.
 - [ ] After how many days without word the trustee may open the envelope.
 - [ ] What the trustee may do with it: only keep the lights on (restore,
       rollback, renew), or also ship fixes.
+- [ ] Who decides after a month without word.
+- [ ] A code word, so the trustee can tell a real message from a scam. Say it in
+      person, don't write it here.
 - [ ] Who the forum's admins should contact if the site is down.
 - [ ] A line from Wempo, somewhere the admins can see it, that says who the
       trustee is. Otherwise they can't tell a real one from a fake one.

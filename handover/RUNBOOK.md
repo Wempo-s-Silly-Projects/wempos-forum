@@ -162,7 +162,25 @@ opens it").
 ## 8. Take a fresh backup of the live site
 
 Needs your own Cloudflare login on the account (SECRETS.md step 4: Wempo
-adds you as a member). Run `pnpm exec wrangler login` once, then:
+adds you as a member). **Try this once while Wempo is still around,** not for
+the first time when something is broken:
+
+```bash
+pnpm exec wrangler login
+pnpm exec wrangler whoami       # your email, and the forum's account in the list
+pnpm exec wrangler d1 list      # has to show wempo-forum-data
+```
+
+- **"command not found":** you're not in the `wempos-forum` folder, or steps 1
+  and 2 aren't done on this computer.
+- **Another account, or no `wempo-forum-data`:** run nothing else. `pnpm exec
+  wrangler logout`, and sign in with the email address Wempo invited. If `whoami`
+  lists several accounts, choose the one with the forum when it asks, or set
+  `CLOUDFLARE_ACCOUNT_ID` to its id.
+- **No terminal at hand?** The Cloudflare dashboard can roll back a Worker,
+  change `MAINTENANCE_MODE`, renew the domain and show the audit log.
+
+Then:
 
 ```bash
 pnpm handover:backup                                              # production; --env beta for beta
@@ -172,7 +190,16 @@ pnpm handover:drill --identity ~/.wempos-forum/trustee.key        # checks the b
 The backup lands in `~/wempos-forum-backups/`, sealed for the keys in
 `handover/recipients.txt`. Make sure **your** public key is in that file first,
 or you can't open it. Taking a backup is a read: it changes nothing on the site
-(the database pauses for a few seconds while it copies).
+(the database pauses for a few seconds while it copies). Look at the size: it
+should be several megabytes, about like the one before.
+
+That covers the forum and accounts. Chat and the blog have their own databases
+that the weekly job doesn't save. For chat (the blog's is `wempo-blog-data`):
+
+```bash
+pnpm exec wrangler d1 export wempo-chat-data --remote --output ~/chat.sql
+age -R handover/recipients.txt -o ~/wempos-forum-backups/chat-$(date +%F).sql.age ~/chat.sql && rm ~/chat.sql
+```
 
 ## 9. Put the data back online
 
@@ -253,6 +280,25 @@ To undo a deploy, see WHAT-BREAKS-IF.md, "The site broke after a deploy".
   database checks fail three times
   ([how](../docs/automatic-maintenance.md)).
 - **Who to ask:** ONLY-WEMPO-KNOWS.md lists what's still in Wempo's head.
+
+## If it's longer than a week
+
+- **What you may do stays the same:** keep it running, restore, renew. New
+  features, rules, and anything about money or the law wait, or go to Wempo's
+  parent or guardian.
+- **Nobody gets the passwords,** family included. If they want someone else to
+  help, that person gets their own login (SECRETS.md step 4).
+- **Ask his family who decides from here,** and write it down. After a month
+  without word it's their call, not yours. Closing the forum kindly is allowed
+  too: take a backup, and tell members well ahead.
+- **Tell members something short and true:** Wempo is away and the forum is
+  being looked after. The reason is private.
+- **Watch the dates.** Cloudflare first tries to renew the domain about 30 days
+  before it runs out, with the card on the account, so check that the card
+  works. Logins and tokens run out too, and the backup job needs one.
+- **Share the work.** Ask an adult admin to be the second person.
+
+## If git complains
 
 If `git pull` complains that `pnpm-workspace.yaml` was changed, pnpm did that
 while installing: `git checkout pnpm-workspace.yaml` and pull again.

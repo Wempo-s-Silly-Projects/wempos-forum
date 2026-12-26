@@ -2,8 +2,20 @@
 
 Find what you're **seeing** and do the steps in order. This is written for
 someone standing in for Wempo who isn't an expert. Most things here can wait
-an hour. Two can't: [a person in danger](#a-member-might-hurt-themselves-or-someone-is-in-danger)
+an hour. Three can't: [a person in danger](#a-member-might-hurt-themselves-or-someone-is-in-danger),
+[an adult after a child](#an-adult-is-writing-to-a-child-in-a-way-that-feels-wrong)
 and [someone has broken in](#someone-has-broken-in).
+
+## Find it fast
+
+- [Is the live site healthy?](#is-the-live-site-healthy), [Nothing on this page matches](#nothing-on-this-page-matches), [Which site uses what](#which-site-uses-what), [Pause the site](#pause-the-site)
+- **[A member might hurt themselves, or someone is in danger](#a-member-might-hurt-themselves-or-someone-is-in-danger)**: [An adult is writing to a child in a way that feels wrong](#an-adult-is-writing-to-a-child-in-a-way-that-feels-wrong), [Someone posted a member's address, school or a threat](#someone-posted-a-members-address-school-or-a-threat)
+- **[Someone has broken in](#someone-has-broken-in)**: [An admin account is doing things its owner wouldn't](#an-admin-account-is-doing-things-its-owner-wouldnt), [Code nobody wrote is going live, or a login box looks wrong](#code-nobody-wrote-is-going-live-or-a-login-box-looks-wrong), [People are logged in as somebody else, or see others' messages](#people-are-logged-in-as-somebody-else-or-see-others-messages), [Opening one thread does strange things](#opening-one-thread-does-strange-things), [A token or key is public (GitHub, a screenshot, a chat)](#a-token-or-key-is-public-github-a-screenshot-a-chat), [Someone says they have the user table and wants money](#someone-says-they-have-the-user-table-and-wants-money), [Someone who says they're Wempo wants the envelope](#someone-who-says-theyre-wempo-wants-the-envelope), [Your computer, your key or the envelope was stolen](#your-computer-your-key-or-the-envelope-was-stolen)
+- **[Posts or members are missing or wrong](#posts-or-members-are-missing-or-wrong)**: [Something is wrong, but people kept posting](#something-is-wrong-but-people-kept-posting), [Rewinding the database (Time Travel)](#rewinding-the-database-time-travel), [I rewound to the wrong time](#i-rewound-to-the-wrong-time), [The database was deleted](#the-database-was-deleted), [The damage is older than 7 days](#the-damage-is-older-than-7-days), [The backups look tiny or old](#the-backups-look-tiny-or-old), [Search is empty or wrong](#search-is-empty-or-wrong)
+- **[The site is down or acting up](#the-site-is-down-or-acting-up)**: ["Error 1027", or pages load but nobody can post](#error-1027-or-pages-load-but-nobody-can-post), [Posting still fails after midnight, "Exceeded maximum DB size"](#posting-still-fails-after-midnight-exceeded-maximum-db-size), ["Sorry, you have been blocked"](#sorry-you-have-been-blocked), [The browser says "Deceptive site ahead"](#the-browser-says-deceptive-site-ahead), [Hundreds of new accounts are posting spam](#hundreds-of-new-accounts-are-posting-spam), [The site broke after a deploy](#the-site-broke-after-a-deploy), [The site is a parking page, or the address doesn't work](#the-site-is-a-parking-page-or-the-address-doesnt-work), [Pushes to `production` don't go live](#pushes-to-production-dont-go-live)
+- **[Sign-in trouble](#sign-in-trouble)**: [Every password is suddenly wrong](#every-password-is-suddenly-wrong), [A member lost their password, email and phone, and asks you to let them in](#a-member-lost-their-password-email-and-phone-and-asks-you-to-let-them-in), ["Sign in with accounts" or chat stopped after a secret changed](#sign-in-with-accounts-or-chat-stopped-after-a-secret-changed), [Replacing a secret](#replacing-a-secret), [Cloudflare wants a code you don't have](#cloudflare-wants-a-code-you-dont-have), [GitHub access is lost](#github-access-is-lost)
+- **[The envelope or a backup won't open](#the-envelope-or-a-backup-wont-open)**
+- **[People](#people)**: [A lawyer, a company or "the police" want something](#a-lawyer-a-company-or-the-police-want-something), [A parent wants their child's account gone](#a-parent-wants-their-childs-account-gone), [A security hole is reported](#a-security-hole-is-reported), [The admins are angry, or don't believe you](#the-admins-are-angry-or-dont-believe-you)
 
 ## Before you touch anything
 
@@ -27,6 +39,46 @@ one exception is stopping a break-in: do that right away and tell him after.
 - You can sign in with your own account, post a reply, and find an older post
   in search.
 - `accounts.`, `chat.` and `blog.wempos-forum.com` open.
+
+**Everything is down, and the Cloudflare dashboard and other websites too?**
+Then it's Cloudflare, not you. Check <https://www.cloudflarestatus.com>, change
+nothing, and wait. Moving to another host would take longer than the outage.
+Tell members somewhere that isn't the forum, if there is such a place, and go
+through the list above when it's over.
+
+### Nothing on this page matches
+
+You will meet things nobody thought of. This order is safe for all of them:
+
+1. **Is a person or members' private data at risk?** Then stop it spreading
+   first: [pause the site](#pause-the-site), ban the account, take the thing
+   down. All of that can be undone.
+2. **What changed last?** A setting, a rule, a deploy, a script, you yourself?
+   Ask the admins and read the audit log. Undo **that one thing** and look
+   again. It's the answer more often than not.
+3. **Write down** the exact words of the error, the time, and who sees it. Try
+   another browser and another network: is it everyone, or only some people?
+4. **Don't** rewind, restore, redeploy or replace secrets just to try
+   something. Those are for problems you've recognised.
+5. **Nothing getting worse?** Then it can wait for Wempo or a developer. Tell
+   members it's known. A quiet forum for a few days is fine, lost data isn't.
+
+### Which site uses what
+
+| Site | Worker | Database | In the weekly backup? |
+|---|---|---|---|
+| wempos-forum.com | `wempos-forum` | `wempo-forum-data` | **yes** |
+| forum search | `wempos-forum` | `wempo-forum-search` | no, it can be rebuilt |
+| accounts | `accounts` | `wempo-forum-data`, the **same one** | yes, it's the forum's |
+| chat | `wempo-chat` | `wempo-chat-data` | **no** |
+| blog | `wempos-blog` | `wempo-blog-data` | **no** |
+| beta.wempos-forum.com | `wempos-forum-beta` | `wempo-forum-data-beta` | no |
+
+Beta has its own database, but it holds a copy of real members' data, so it's
+private too. A command without `beta` in it goes to the **live** site. If
+something you did on beta shows up on the live forum, stop using beta, check
+that the two `database_id`s in `wrangler.toml` still differ, and repair the
+live data as below. A forum backup never goes into another site's database.
 
 ### Pause the site
 
@@ -76,9 +128,44 @@ Do this now. You don't need Wempo's OK, and you don't have to be sure.
 6. **Afterwards:** write down what happened, tell Wempo, and check on the
    members who saw it, and on yourself.
 
-**A child is being sexually exploited, or there's such an image:** hide it,
-don't delete, copy or forward it, and follow section 2 of
-[the runbook](../docs/take-it-down-runbook.md) straight away.
+### An adult is writing to a child in a way that feels wrong
+
+Asking for photos, for secrets, or to meet. You don't have to be sure, and it
+doesn't matter how popular they are.
+
+1. **A meeting is planned, or the child is in danger now:** call the police
+   (the emergency numbers above).
+2. **Answer the child:** "You did the right thing telling me. This isn't your
+   fault. Don't go, don't answer them, don't delete anything, and tell a
+   grown-up you trust today." Don't promise to keep it secret.
+3. **Stop the adult quietly.** Ban the account (desk, **bans & users**) with a
+   neutral reason. Don't write to them, warn them or accuse them in public.
+4. **Keep the evidence where it is.** Delete nothing. Write down both usernames
+   and the dates. **Don't open, copy, save or send on any picture of a child.**
+5. **Report it.** In the US: <https://report.cybertip.org> or 1-800-843-5678.
+   In the UK: the police or <https://www.ceopeducation.co.uk>. Elsewhere: the
+   local police.
+6. **Tell the child's parent,** through the contact on the consent record if
+   there is one, unless the parent may be part of the problem. Then leave that
+   to the police.
+7. **Do this with an adult admin,** and tell Wempo's parent or guardian. Check
+   whether the same person wrote to other children, and tell the police.
+
+**There's a sexual image of a child:** hide it, don't delete, copy or forward
+it, and follow section 2 of [the runbook](../docs/take-it-down-runbook.md)
+straight away.
+
+### Someone posted a member's address, school or a threat
+
+1. **A threat with a place or a time, or a child:** call the police where the
+   member is, now.
+2. Take **one** private screenshot with the link, the username and the time,
+   then **hide** the post. Look for copies in other threads, chat and search,
+   and hide those too. Don't repeat the details anywhere.
+3. **Ban the account that posted it,** and leave its posts and messages in place
+   for the police.
+4. Write to the member: it's not their fault, they shouldn't answer, and they
+   should tell a grown-up they trust. For a kid, tell the parent too, as above.
 
 ## Someone has broken in
 
@@ -130,6 +217,38 @@ Don't type a password into it.
 7. Put `production` right with a revert commit, read the diff, and only then
    reconnect Builds.
 
+### People are logged in as somebody else, or see others' messages
+
+Pages meant for one person are being stored and shown to others. Usually
+someone just turned on caching ("cache everything", a speed setting).
+
+1. Turn **that change off**: Cloudflare dashboard, the domain, **Caching**,
+   **Cache Rules**. Ordinary Cloudflare settings don't store pages.
+2. **Then** throw away the stored pages: **Caching**, **Configuration**, **Purge
+   Everything**. Pausing the forum alone may not help, because stored pages
+   don't reach it.
+3. Test with two accounts in two browsers: each sees only its own name.
+4. If it came from a deploy and not a setting,
+   [roll back](#the-site-broke-after-a-deploy).
+5. Write down since when, and what people could see. It's a data leak, so the
+   72 hours below apply.
+
+### Opening one thread does strange things
+
+Posts nobody wrote, pop-ups, being signed out: a script may be hidden in it. It
+can do anything the person who opens it can do, so **nobody opens it while
+signed in**, least of all an admin.
+
+1. Ban the account that posted it (desk, **bans & users**). That hides all its
+   posts without opening them. Do this before pausing, because the pause locks
+   the desk too.
+2. If it goes on, [pause the site](#pause-the-site) until a developer has fixed
+   the hole. Hiding the thread isn't the cure.
+3. **Everyone who opened it** signs out everywhere, changes their password and
+   checks what their account did. Admins first.
+4. Report it privately, the way `SECURITY.md` says. Don't explain it on the
+   forum.
+
 ### A token or key is public (GitHub, a screenshot, a chat)
 
 Deleting the line isn't enough: the old commit stays readable, and bots copy
@@ -145,13 +264,48 @@ tokens within minutes. **Cancel it first**, tidy up after.
 - **A forum secret** (anything in the SECRETS.md table):
   [replace it](#replacing-a-secret). For `AUTOMOD_KEY`, also check the desk's
   **AutoMod** page and undo what it did.
-- **`PASSWORD_PEPPER`:** don't change it, that locks everyone out. On its own
-  it opens nothing. If the database leaked too, everyone needs a new password,
+- **`PASSWORD_PEPPER`:** take the picture or post down **first**, and write down
+  who may have seen it. Don't change it, that locks everyone out. On its own it
+  opens nothing: it's dangerous together with a copy of the database. So check
+  the audit log for exports, and ask whether a backup or a laptop is missing.
+  If the database leaked too, everyone needs a new password by recovery email,
   and planning that is for Wempo.
 - **A database backup or export:** it holds members' DMs, emails and password
   hashes. Take it down, note where it was and for how long, and get a lawyer's
   advice quickly. Many places have a deadline for reporting it (72 hours in
-  the EU and UK).
+  the EU and UK), and members have to be told if the risk to them is high.
+
+  **In a GitHub repo,** deleting the file isn't enough. This is the one case
+  where the history has to be rewritten, which needs a force-push: get someone
+  who has done it, with a copy of the repo first, following
+  [GitHub's guide](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository).
+  Then ask GitHub Support to clear stored views and forks, and ask the owners of
+  forks to delete them. Making the repo private doesn't make public forks
+  private. Treat the data as copied anyway: plan new passwords for everyone.
+
+### Someone says they have the user table and wants money
+
+1. **Don't pay, don't negotiate, don't answer.** Paying doesn't get data back.
+2. Save the whole message. Don't open its files or links.
+3. **Is it real?** Look up a few of the names they sent. If the emails match
+   real accounts, treat it as real.
+4. **Close the way in:** audit log, tokens and admin accounts, as above.
+5. **Tell the police** (in the US also <https://www.ic3.gov>) and get a lawyer
+   the same day. If it's real, the 72-hour clock above started when you found
+   out, and children's data makes it more serious.
+6. Wempo, his parent or the lawyer decides what members are told. Don't deny it
+   in public meanwhile.
+
+### Someone who says they're Wempo wants the envelope
+
+A new number, a hurry, "don't call", "the site is about to be hacked": that's
+what scams look like, even with his nickname and an in-joke. **Send nothing.**
+
+1. Reach him some way you already had: his old number, his email, his family.
+   If you agreed on a code word, ask for it.
+2. Wempo has his own key and logins, so he never needs **yours**. The envelope
+   and your key never travel together, and never by email or chat.
+3. Warn the admins that someone is pretending to be him.
 
 ### Your computer, your key or the envelope was stolen
 
@@ -172,17 +326,42 @@ as known:
 
 ---
 
-## Posts or members are missing
+## Posts or members are missing or wrong
 
 Is it a lot, or one thing? Hidden posts aren't gone (desk, **hidden posts**).
-Then work out **when** it happened:
+Then work out **when** it happened, to the hour:
 
 | What you see | Do this |
 |---|---|
-| Damage from the **last 7 days** | [Rewind](#rewinding-the-database-time-travel) |
+| A lot is **gone**, and it just happened | [Rewind](#rewinding-the-database-time-travel) |
+| Things are **wrong** (names, dates, text), or people kept posting for a day or more since | [Save the old state, repair later](#something-is-wrong-but-people-kept-posting) |
 | The database is **gone from the list** | [Undelete it](#the-database-was-deleted) |
 | Damage **older than 7 days** | [Copy back only what's missing](#the-damage-is-older-than-7-days) |
 | Only search is wrong | [Search](#search-is-empty-or-wrong) |
+
+### Something is wrong, but people kept posting
+
+Don't rewind and leave it there: everyone would lose everything since. You need
+a **copy** of the old state to repair from. Rewinding reaches back exactly 7
+days, **to the minute**, so if the damage is almost a week old, do this today.
+
+1. **You have a good backup from before the damage?** That's your copy. Keep it
+   where the weekly job can't delete it, and go to step 3.
+2. **You don't?** Borrow the old state for a few minutes. **LIVE**, and not
+   rehearsed yet. Nothing is lost as long as the site stays paused throughout:
+   1. [Pause the site](#pause-the-site), then `pnpm handover:backup` (today).
+   2. Rewind to just before the damage, with the commands in the next section.
+      **Write down the undo bookmark it prints.**
+   3. `pnpm handover:backup` again. This one is the old state. Note its name.
+   4. Restore to the undo bookmark, check that today's posts are there, and
+      open the site.
+3. **Stop it from happening again:** nobody runs that script or button.
+4. **Repairing** means changing only the wrong part of only the damaged rows,
+   from the old copy, matched by id. That's for Wempo or a developer, tested on
+   a local copy first. It can wait now that the old state is safe. After a wrong
+   find-and-replace, never run the opposite one: it breaks words that were
+   right. Afterwards check a few posts and links, and rebuild search once. Tell
+   members you know about it.
 
 ### Rewinding the database (Time Travel)
 
@@ -227,7 +406,8 @@ wrong rewind. Rewinding doesn't erase the newer history while it's inside the
 backup:** a backup loses everything written since it was taken.
 
 1. Get the id from `wrangler.toml`: the top `[[d1_databases]]` block with
-   `binding = "FORUM_DB"`, the `database_id` line. (`SEARCH_DB` is search.)
+   `binding = "FORUM_DB"`, the `database_id` line. (`SEARCH_DB` is search. For
+   chat and the blog, look in the `wrangler` file of their own repo.)
 2. **LIVE**:
 
    ```bash
@@ -244,7 +424,14 @@ backup:** a backup loses everything written since it was taken.
    accident, treat it as [a break-in](#someone-has-broken-in).
 
 Only if the undelete fails, or more than 7 days have passed, load the newest
-backup into a new database: RUNBOOK step 9.
+backup into a new database: RUNBOOK step 9. That's for the **forum's** database
+only.
+
+**It was the chat's or the blog's, more than 7 days ago?** The weekly backup
+doesn't cover those. Unless someone made a separate copy, the old messages are
+gone, and it's best to say so honestly. Wempo or a developer can set up an
+empty one from that site's own repo: a new database, its id in the `wrangler`
+file, then its migrations. Never load the forum's backup into it.
 
 ### The damage is older than 7 days
 
@@ -263,6 +450,20 @@ it.
    ids, never overwriting (`INSERT OR IGNORE`). Leave it for Wempo or a
    developer.
 4. Tell the people who miss their posts that a copy is safe.
+
+### The backups look tiny or old
+
+A real backup is several megabytes, about as big as the one before it. One of a
+few KB is a **failed** backup, whatever its name says. Until you have a good
+one, the 7-day rewind is the only safety net.
+
+1. Copy the last good (big) backup to another folder, before the weekly job
+   deletes it.
+2. Make a fresh one now and test it: RUNBOOK step 8. The drill has to say
+   `DRILL PASSED`.
+3. See why it failed in `~/wempos-forum-backups/weekly.log`. A likely reason is
+   a Cloudflare login that ran out (`pnpm exec wrangler login`).
+4. From now on, look at the size and the drill report every week.
 
 ### Search is empty or wrong
 
@@ -293,6 +494,65 @@ redeploy, don't rebuild search again, and never upgrade the plan.
 If it would happen again tomorrow, find the cause: **Workers & Pages**,
 **wempos-forum**, **Metrics**, and **Security**, **Events**. If one address or
 bot makes most of the requests, block it with a free WAF custom rule.
+
+### Posting still fails after midnight, "Exceeded maximum DB size"
+
+The database is **full**: 500 MB on the free plan. Reading works, writing
+doesn't, on the accounts site too. Waiting won't help, and neither does hiding
+posts. Never upgrade the plan.
+
+1. `pnpm handover:backup`, and drill it. You're about to delete things.
+2. See how big it is: `pnpm exec wrangler d1 info wempo-forum-data`.
+3. Uploaded pictures are usually the biggest part. The safe thing to clear is
+   the pictures waiting for approval: refusing one (desk, **images**) really
+   deletes it. Don't empty tables by hand, and don't touch `users`, posts or
+   `d1_migrations`.
+4. Anything bigger, like moving pictures out or clearing old rows in batches,
+   is for Wempo or a developer. Tell members the forum is read-only for now and
+   nothing is lost.
+
+### "Sorry, you have been blocked"
+
+That page is Cloudflare's, not the forum's: a security rule stops visitors
+before they reach it. The forum is fine, so don't roll back or restore.
+
+1. Did someone add a rule lately, you included? **Security**, **Events** shows
+   which rule blocked whom.
+2. Switch **that rule** off under **Security**, **Security rules**. Check from a
+   phone without Wi-Fi too.
+3. Still need it? Start a new rule on **Managed Challenge**, watch **Events** for
+   a day, and only then think about **Block**. Never block by something ordinary
+   visitors share, like a whole browser or country.
+
+### The browser says "Deceptive site ahead"
+
+That red page comes from Google Safe Browsing, usually because of a link or
+file somebody posted. Tell members not to click past it.
+
+1. Hide the bad post and every copy of the link, without clicking it, and ban
+   the account. Check that no login page was changed (see
+   [a break-in](#code-nobody-wrote-is-going-live-or-a-login-box-looks-wrong)).
+2. In [Google Search Console](https://search.google.com/search-console),
+   **Security Issues** says what they found. (It needs an account that owns the
+   site there, or a TXT record in the DNS.)
+3. Only when it's all gone: **Request Review**. It takes a few days to a few
+   weeks, and asking too early makes it take longer.
+4. Anyone who typed a password on the bad page changes it.
+
+### Hundreds of new accounts are posting spam
+
+1. **Close the door, not the site.** The owner turns on **invite only** in the
+   site settings: new accounts then need a code from an admin, and everyone
+   else carries on. Can't, and it's getting worse?
+   [Pause the site](#pause-the-site).
+2. **Slow them down at Cloudflare.** **Security**, **Events** shows what they
+   have in common (a country, a network, a browser). Make one WAF custom rule
+   for that, with **Managed Challenge**, instead of blocking every address.
+3. **Clean up by pattern, after a sample.** Find what only the spam has (the
+   same link, the same hour), check ten by hand, then ban those accounts. A ban
+   hides all their posts, and unbanning brings them back. Don't mass-delete
+   with SQL.
+4. Keep an eye on the daily limits. Turn **invite only** off when it's quiet.
 
 ### The site broke after a deploy
 
@@ -330,13 +590,41 @@ again at <https://lookup.icann.org>.
   Domains**, and renew it. Do it today: after the grace period it gets
   expensive, and in the end anyone can buy it. This is the one bill it's fine
   to pay. It doesn't change the free plan.
-- **Not expired:** the DNS or the account was changed. Check the audit log and
-  treat it as [a break-in](#someone-has-broken-in).
+- **Not expired:** a DNS record was probably changed or deleted. Ask whether
+  someone was tidying, and read **Manage Account**, **Audit Log**, which shows
+  the change. Nobody you know did it? Then it's
+  [a break-in](#someone-has-broken-in).
+
+  Each address belongs to its Worker, and Cloudflare makes the record itself,
+  so don't type one in by hand. Go to **Workers & Pages**, the Worker,
+  **Settings**, **Domains & Routes**, remove the address if it's still listed,
+  and add it again with **Add**, **Custom domain**. **LIVE**. If a wrong CNAME
+  record is in the way, write it down, then delete it.
+
+  | Address | Worker |
+  |---|---|
+  | `wempos-forum.com`, `admin.wempos-forum.com` | `wempos-forum` |
+  | `accounts.wempos-forum.com` | `accounts` |
+  | `chat.wempos-forum.com` | `wempo-chat` |
+  | `blog.wempos-forum.com` | `wempos-blog` |
+
+  Leave the mail records (MX and TXT) alone. If those were deleted too, copy
+  them back from the audit log.
 
 ### Pushes to `production` don't go live
 
 Look at the build log first (**Workers & Pages**, **wempos-forum**,
-**Deployments**). To deploy by hand, use the live branch and nothing else.
+**Deployments**). The usual reasons:
+
+- **The build failed:** read the last red lines. The live site keeps running
+  the old version, so there's no hurry.
+- **The build token was deleted or rolled:** choose a new one in **Settings**,
+  **Builds**.
+- **The 3,000 free build minutes of this month are used up,** shared by all the
+  sites and beta. They come back next month, not at midnight. Merge less, and
+  let small fixes wait.
+
+If something really can't wait, deploy by hand. For that, use the live branch and nothing else.
 **LIVE**:
 
 ```bash
@@ -372,6 +660,20 @@ who's still signed in, you too, stays signed in.
 value, nothing is lost: leave that secret alone and don't delete the Worker. If
 it's really gone, every member has to reset by recovery email (if they set
 one) and 2FA stops working. That decision is Wempo's.
+
+### A member lost their password, email and phone, and asks you to let them in
+
+It may well be true, and it's also how accounts get stolen. A sad story, a
+hurry or a friend who vouches isn't proof.
+
+1. Point them to the normal ways first: the recovery email (a reset link from the
+   sign-in page) and their 2FA backup codes.
+2. **Don't** change an email address, switch off 2FA or set a password for
+   anyone. Real proof is something set up **before**, like those codes.
+3. No proof? Say no kindly, and offer a new account. Write to the address on
+   record, so the real owner hears that someone tried.
+4. If it looks stolen already, ban the old account to freeze it. Wempo can look
+   at it later.
 
 ### "Sign in with accounts" or chat stopped after a secret changed
 
@@ -459,9 +761,31 @@ it either.
    ([runbook](../docs/take-it-down-runbook.md)), and copyright
    ([guide](../docs/copyright-agent.md)). A post that clearly breaks the rules
    can be hidden like any other. Hiding isn't deleting.
-6. A parent asking about their child's account:
-   [kid accounts](../docs/kid-accounts.md).
-7. Don't post about it on the forum.
+6. Don't post about it on the forum.
+
+### A parent wants their child's account gone
+
+A real parent may see what's stored, stop it and have it deleted, so "delete
+nothing" above isn't for this. But a stranger must not get a child's messages,
+so check who's asking.
+
+1. **Point them to <https://wempos-forum.com/kids/parent>.** They type the
+   child's username, and a link goes to the parent email **on the consent
+   record**. There they can see everything, pause the account and delete it
+   all, without you.
+2. **The mail came from another address?** Send nothing there, not even whether
+   the account exists. If they can't use the old address, write to the one on
+   the record and ask.
+3. **No consent record?** Have an admin ban the account for now, which is safe
+   whoever is asking, and let Wempo's parent or guardian check the request. The
+   owner can delete the account after that.
+4. Do it within days. Look for the child's messages in chat too, and write down
+   the username and date: if anyone ever restores an older backup, the account
+   has to be deleted **again**.
+5. If someone may be hurting the child, delete nothing and go to
+   [this section](#an-adult-is-writing-to-a-child-in-a-way-that-feels-wrong).
+
+How it works: [kid accounts](../docs/kid-accounts.md).
 
 ### A security hole is reported
 
