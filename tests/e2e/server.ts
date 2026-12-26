@@ -43,6 +43,8 @@ export interface Forum {
   // The admin panel's own host (api/admin-host.ts): same server, another
   // origin, so the sign-in handoff runs like on the real site.
   readonly adminUrl: string;
+  // For Node: not every system resolves *.localhost, only browsers always do.
+  readonly loopbackUrl: string;
   readonly setupSecret: string;
   readonly persistDir: string;
   readonly configPath: string;
@@ -113,6 +115,7 @@ export async function startForum(seed?: (persistDir: string) => void): Promise<F
   // Chromium sends every *.localhost name to this machine by itself.
   const baseUrl = `http://forum.localhost:${port}`;
   const adminUrl = `http://admin.forum.localhost:${port}`;
+  const loopbackUrl = `http://127.0.0.1:${port}`;
   const setupSecret = randomBytes(32).toString("hex");
   const vars: Record<string, string> = {
     PASSWORD_PEPPER: randomBytes(32).toString("hex"),
@@ -142,10 +145,10 @@ export async function startForum(seed?: (persistDir: string) => void): Promise<F
     rmSync(persistDir, { recursive: true, force: true });
   };
   try {
-    await waitUntilUp(`http://127.0.0.1:${port}`, child, () => output);
+    await waitUntilUp(loopbackUrl, child, () => output);
   } catch (error) {
     await stop();
     throw error;
   }
-  return { baseUrl, adminUrl, setupSecret, persistDir, configPath, stop };
+  return { baseUrl, adminUrl, loopbackUrl, setupSecret, persistDir, configPath, stop };
 }
