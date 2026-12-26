@@ -32,6 +32,7 @@ const PLAIN_PAGES = Object.freeze({
   "/mine": "mine", "/leaderboard": "leaderboard", "/rules": "rules", "/about": "about", "/tags": "tags",
   "/terms": "terms", "/privacy": "privacy", "/copyright": "copyright", "/take-it-down": "take-it-down",
   "/kids/consent": "kids-consent", "/kids/setup": "kids-setup", "/kids/parent": "kids-parent", "/kids/review": "kids-review",
+  "/recover-owner": "recover-owner",
   [MCP_SETUP_PATH]: "mcp-setup",
 });
 
