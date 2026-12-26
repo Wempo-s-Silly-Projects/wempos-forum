@@ -33,11 +33,12 @@ import worker from "../worker.ts";
 import * as constants from "../constants.ts";
 import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { forgeSession, seedUser } from "./helpers/seed.ts";
+import { flushCounts } from "../api/core/write-behind.ts";
 import { FakeNode, findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { secureResponse } from "../api/core/http.ts";
 import { ROUTE_NAMES, routeForPath } from "#client/router.js";
 import {
-  bucketIndex, p75FromBuckets, vitalsBand, validateVitalsBeacon,
+  bucketIndex, p75FromBuckets, pruneVitals, vitalsBand, validateVitalsBeacon,
 } from "../api/vitals.ts";
 import {
   VITALS_ENDPOINT, VITALS_METRICS, VITALS_ROUTES, WEB_VITALS_SRC,
@@ -68,7 +69,13 @@ function beacon(body: unknown, { origin = ORIGIN, headers = {}, raw }: BeaconOpt
     method: "POST", headers: finalHeaders, body: raw ?? JSON.stringify(body),
   });
 }
-const post = (env: TestEnv, body: unknown, options?: BeaconOptions) => worker.fetch(beacon(body, options), env, { waitUntil() {} } as unknown as ExecutionContext);
+// Samples are held and written in a batch (api/core/write-behind.ts); the
+// flush here makes them visible to the assertions.
+async function post(env: TestEnv, body: unknown, options?: BeaconOptions): Promise<Response> {
+  const response = await worker.fetch(beacon(body, options), env, { waitUntil() {} } as unknown as ExecutionContext);
+  await flushCounts(env);
+  return response;
+}
 const rows = (env: TestEnv) => env.__sqlite.prepare("SELECT * FROM web_vitals_daily ORDER BY route, metric").all() as Row[];
 const bucketsOf = (row: Row) => Array.from({ length: constants.VITALS_BUCKET_COUNT }, (_, i) => Number(row["b" + i]));
 
@@ -263,6 +270,7 @@ test("invalid, oversize, cross-origin, non-JSON and rate-limited beacons answer 
 
 test("nothing identifying is bound: no IP, user agent, member id or cookie; day-granular; < 100 binds", async () => {
   const { env, log } = capturingEnv();
+  await signedIn(env, "member"); // so the sender's id isn't 1, which is also a sample count
   const { id, session } = await signedIn(env, "member");
   const response = await post(env, { route: "profile", metrics: { LCP: 900, INP: 120, CLS: 0.01, FCP: 700, TTFB: 300 } },
     { headers: { Cookie: session.cookie, "X-Forwarded-For": IP, Referer: ORIGIN + "/users/bob" } });
@@ -289,12 +297,13 @@ test("nothing identifying is bound: no IP, user agent, member id or cookie; day-
   for (const leak of [IP, UA, "bob"]) assert.ok(!dump.includes(leak), leak);
 });
 
-test("rows older than the retention window are pruned on write", async () => {
+test("rows older than the retention window are pruned by the daily sweep", async () => {
   const env = makeEnv();
   const insert = env.__sqlite.prepare("INSERT INTO web_vitals_daily (day, route, metric, count, b0) VALUES (?, 'home', 'LCP', 1, 1)");
   insert.run(daysAgo(constants.VITALS_RETENTION_DAYS + 5));
   insert.run(daysAgo(constants.VITALS_RETENTION_DAYS - 5));
   await post(env, { route: "post", metrics: { LCP: 100 } });
+  await pruneVitals(env);
   const days = rows(env).map((row) => row.day).sort();
   assert.deepEqual(days, [daysAgo(constants.VITALS_RETENTION_DAYS - 5), today()].sort());
 });

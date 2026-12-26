@@ -38,6 +38,7 @@
 // Presence is separate, as in Discourse since 2024 (PR 29632): Who's Online
 // has its own invisible switch, and default_hide_presence sets its default.
 import { forumDb } from "./forum-db.ts";
+import { dropGuestCopies } from "./edge-cache.ts";
 import { requireSignedInRead, requireUser } from "./auth.ts";
 import { HttpError, json, rateLimit, readJson } from "./http.ts";
 import { nowSeconds } from "./crypto.ts";
@@ -115,5 +116,7 @@ export async function handleHideProfileRoutes(
   } else {
     await forumDb(env).prepare("DELETE FROM site_settings WHERE key = ?").bind(HIDE_PROFILE_PREFIX + userId).run();
   }
+  // The shared member list drops out of every cache at once.
+  await dropGuestCopies(forumDb(env));
   return json({ allowed, hidden: body.hidden });
 }

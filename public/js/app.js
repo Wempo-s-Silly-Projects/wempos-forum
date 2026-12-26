@@ -54,6 +54,7 @@ import {
   loadedRouteModule,
 } from "./route-modules.js";
                                                       
+                                                  
                                            
                                                          
 import { showFactsPrompt } from "./member-facts.js";
@@ -156,7 +157,7 @@ const versionProbe = createVersionProbe({ api })                                
                         
                             
                                   
-                                    
+                                
                                
  
 // The render function each ROUTE_OWNERS module exports (route-modules.ts).
@@ -257,7 +258,7 @@ async function prepareRouteContext(version         )                            
   return {
     session,
     setupRequired: setup.required,
-    setupConfigured: setup.secretConfigured && setup.passwordSecurityConfigured,
+    setupLock: !setup.passwordSecurityConfigured ? "secrets" : setup.secretConfigured ? "open" : "code",
     selfHosted: setup.selfHosted === true,
   };
 }

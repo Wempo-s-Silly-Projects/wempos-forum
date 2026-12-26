@@ -42,8 +42,8 @@ import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { experimental_readRawConfig } from "wrangler";
 import {
-  CONFIG, EMPTY_DATABASE_ID, MANIFEST, mergeConfig, pepperStep, planUpdate, SETTINGS_FILES, unknownMigrations,
-  type CommunityManifest, type Config, type PepperStep,
+  CONFIG, EMPTY_DATABASE_ID, MANIFEST, mergeConfig, parseManifest, pepperStep, planUpdate, SETTINGS_FILES, unknownMigrations,
+  type Config, type PepperStep,
 } from "./community-rules.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -82,7 +82,7 @@ const readConfig = (root: string): Config =>
   ({ ...experimental_readRawConfig({ config: join(root, CONFIG) }).rawConfig });
 const readSettings = (root: string, path: string): Config =>
   path === CONFIG ? readConfig(root) : JSON.parse(readFileSync(join(root, path), "utf8")) as Config;
-const readManifest = (root: string) => JSON.parse(readFileSync(join(root, MANIFEST), "utf8")) as CommunityManifest;
+const readManifest = (root: string) => parseManifest(readFileSync(join(root, MANIFEST), "utf8"));
 const hashFile = (path: string) => createHash("sha256").update(readFileSync(path)).digest("hex");
 
 function hashesOf(root: string, paths: Iterable<string>): Record<string, string> {

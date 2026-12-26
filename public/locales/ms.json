@@ -218,6 +218,7 @@
   "auth.doorTitle": "jom sertai perbualan!",
   "auth.lockedBody": "Forum ini masih memerlukan SETUP_SECRET dan PASSWORD_PEPPER, setiap satu sekurang-kurangnya 32 aksara. Tambahkannya di Cloudflare, dalam tetapan Worker anda di bawah \"Variables and Secrets\", kemudian muat semula halaman ini.",
   "auth.lockedBodyServer": "Pengendali pelayan mesti menetapkan nilai SETUP_SECRET dan PASSWORD_PEPPER yang sah dalam tetapan pelayan sebelum akaun pemilik pertama boleh dicipta.",
+  "auth.lockedCode": "Forum ini memerlukan SETUP_SECRET yang sekurang-kurangnya 32 aksara dan sukar diteka, contohnya huruf dan nombor rawak. Tambahkannya di Cloudflare, dalam tetapan Worker anda di bawah \"Variables and Secrets\", kemudian muat semula halaman ini.",
   "auth.lockedTitle": "Persediaan kali pertama dikunci",
   "auth.ownerCreated": "Wempo Account pemilik telah dicipta!",
   "auth.ownerUsername": "Nama pengguna pemilik",
