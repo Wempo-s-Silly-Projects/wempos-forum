@@ -23,9 +23,13 @@
 //
 // The shape is the slice of the D1 API the forum uses: prepare(sql) ->
 // bind(...) -> first() / all() / run(), plus batch() (one transaction) and
-// exec(). D1 satisfies it as-is. The libSQL (Turso) and Postgres drivers
-// implement the same shape (api/core/db-libsql.js, api/core/db-postgres.js)
-// and land with their phase of the rebuild.
+// exec(). D1 satisfies it as-is. With TURSO_DATABASE_URL set (and the
+// TURSO_AUTH_TOKEN secret), the forum uses Turso through the libSQL driver
+// (api/core/db-libsql.js) instead; FORUM_DB stays bound so a rollback is just
+// unsetting the URL. The Postgres driver (api/core/db-postgres.js) isn't
+// picked here yet.
+import { createClient } from "@libsql/client/web";
+import { LibsqlForumDb } from "./db-libsql.js";
 
 /** @typedef {{ FORUM_DB?: object, TURSO_DATABASE_URL?: string, TURSO_AUTH_TOKEN?: string }} DbEnv */
 
@@ -34,10 +38,40 @@ const drivers = [];
 
 /**
  * Adds an alternative driver. It answers a database for an env it handles
- * (for example one with TURSO_DATABASE_URL set) and null otherwise.
+ * and null otherwise. Drivers registered later are asked first.
  */
 export function registerDriver(pick) {
-  drivers.push(pick);
+  drivers.unshift(pick);
+}
+
+// One HTTP client per database URL per isolate: the web client holds no
+// connection, so sharing it across requests is safe.
+const tursoByUrl = new Map();
+
+function tursoDriver(env) {
+  const url = env.TURSO_DATABASE_URL;
+  if (!url) return null;
+  const key = url + "\n" + (env.TURSO_AUTH_TOKEN ?? "");
+  if (!tursoByUrl.has(key)) {
+    const auth = env.TURSO_AUTH_TOKEN ? { authToken: env.TURSO_AUTH_TOKEN } : {};
+    tursoByUrl.set(key, new LibsqlForumDb(createClient({ url, intMode: "number", ...auth })));
+  }
+  return tursoByUrl.get(key);
+}
+
+registerDriver(tursoDriver);
+
+/**
+ * Called once at the top of each request and cron run. With Turso on, the
+ * request gets its own handle that answers repeated identical config reads
+ * from memory, which keeps a page under the free plan's 50 fetches. With D1
+ * (the default) env comes back unchanged.
+ */
+export function withRequestDb(env) {
+  if (!env?.FORUM_DB) return env;
+  const shared = boundDb(env);
+  if (!(shared instanceof LibsqlForumDb)) return env;
+  return { ...env, FORUM_DB: LibsqlForumDb.requestView(shared), TURSO_DATABASE_URL: undefined };
 }
 
 /**
@@ -52,7 +86,7 @@ export function db(env) {
 
 /** The database, or null when none is bound (callers that can do without). */
 export function boundDb(env) {
-  if (!env) return null;
+  if (!env?.FORUM_DB) return null;
   for (const pick of drivers) {
     const picked = pick(env);
     if (picked) return picked;

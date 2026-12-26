@@ -28,7 +28,7 @@
 /* global Response, URL, console */
 import { anubisCheck, anubisProxy } from "./api/core/anubis.js";
 import { HttpError, dispatch, errorReply, json, negotiateApiError, secureResponse, unconditional } from "./api/core/http.js";
-import { boundDb } from "./api/core/db.js";
+import { boundDb, withRequestDb } from "./api/core/db.js";
 import { gateModulePath } from "./api/core/modules.js";
 import { configuredOrigin } from "./api/core/site.js";
 import { handleVersionRoutes } from "./api/version.js";
@@ -61,7 +61,8 @@ async function serveStatic(request, env) {
 }
 
 export default {
-  async fetch(request, env, ctx) {
+  async fetch(request, sharedEnv, ctx) {
+    const env = withRequestDb(sharedEnv);
     const url = new URL(request.url);
     const canonical = configuredOrigin(env?.SITE_ORIGIN);
     if (canonical && url.hostname.endsWith(".workers.dev") && url.origin !== canonical) {
