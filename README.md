@@ -90,7 +90,7 @@ code. database migrations are a separate step. teh full steps are in
   [versioning policy](CONTRIBUTING.md#versioning)
 - [contributing](CONTRIBUTING.md) · [security](SECURITY.md) ·
   [code of conduct](CODE_OF_CONDUCT.md) · [changelog](CHANGELOG.md)
-- [governance](GOVERNANCE.md) · [roadmap](ROADMAP.md) ·
+- [governance](GOVERNANCE.md) · [hand-over kit](handover/README.md) ·
   [security requirements](docs/security-requirements.md) ·
   [assurance case](docs/assurance-case.md)
 

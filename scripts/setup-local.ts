@@ -97,6 +97,9 @@ if (isCli) {
     : ".dev.vars already exists; left it untouched.\n");
   const run = spawnSync(process.execPath, [join(ROOT, "scripts", "migrate-local.ts")], {
     cwd: ROOT,
+    // These are the databases on this computer. Without CI, wrangler stops to
+    // ask whether "your database may not be available", which reads as the live one.
+    env: { ...process.env, CI: process.env.CI ?? "true" },
     stdio: "inherit",
     shell: false,
   });
