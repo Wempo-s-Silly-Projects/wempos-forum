@@ -9,6 +9,8 @@ node_modules/
 .env
 .env.*
 !.env.example
+# VAPID key files from `pnpm vapid:keys` (secrets: Worker secrets only)
+.vapid/
 # pnpm 12 reads .npmrc for registry tokens only; settings go in pnpm-workspace.yaml.
 .npmrc
 coverage/

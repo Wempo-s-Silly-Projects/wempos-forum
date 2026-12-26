@@ -103,7 +103,8 @@ test("composer.js restores drafts on build and clears them after both submits", 
   const source = readFileSync(new URL("../public/js/routes/composer.js", import.meta.url), "utf8");
   assert.match(source, /from "\.\.\/drafts\.js"/);
   assert.match(source, /attachDraftAutosave\(/);
-  assert.equal((source.match(/clearFormDraft\(form\)/g) || []).length, 2);
+  // Post submit, reply submit, and a reply queued in the offline outbox (perf wave 2026-12).
+  assert.equal((source.match(/clearFormDraft\(form\)/g) || []).length, 3);
 });
 
 // Wave 2026-11-21-4 F1 (shared-browser leak): drafts are per ACCOUNT, and

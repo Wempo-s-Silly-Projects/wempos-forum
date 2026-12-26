@@ -40,6 +40,11 @@
 // - Thread TL;DRs (v5.50): only summaries the caller WROTE (post id, body,
 //   time) — on their own threads or, for staff, on others'. A summary staff
 //   wrote on the caller's thread is the writer's record.
+// - Phone notification devices (0134): the label the member's browser gave
+//   and the added/last-delivered times. The push endpoint URL and the
+//   browser's encryption keys stay out: they are delivery plumbing that
+//   would let whoever holds the file push to that phone, and the member
+//   can't use them anywhere else. Push prefs ride in `settings`.
 // - Direct messages: only messages the caller AUTHORED (1:1 and group), with
 //   the conversation's other username / group name for context. Replies
 //   written by others belong to them and stay out.
@@ -110,8 +115,20 @@ async function readProfile(db: ForumDb, userId: unknown) {
     twoFactorEnabled,
     twoFactorAlgorithm: twoFactorEnabled ? normalizeTotpAlgorithm(totpAlgorithm?.algorithm) : null,
     invisibleOnline: Boolean(Number(presence?.invisible)),
+    pushPrefs: await readPushPrefsForExport(db, userId),
   };
   return { profile, settings };
+}
+
+// Phone notification choices (0134); null = never changed (all on, no DM preview).
+async function readPushPrefsForExport(db: ForumDb, userId: unknown) {
+  try {
+    const row = await db.prepare("SELECT reply, mention, dm, dm_preview FROM push_prefs WHERE user_id = ? LIMIT 1").bind(userId).first();
+    return row ? { reply: Number(row.reply) === 1, mention: Number(row.mention) === 1, dm: Number(row.dm) === 1, dmPreview: row.dm_preview } : null;
+  } catch (error) {
+    if (/no such table: push_prefs/.test(String((error as Error)?.message ?? error))) return null;
+    throw error;
+  }
 }
 
 const SECTION_READERS: Readonly<Record<string, SectionReader>> = {
@@ -162,6 +179,7 @@ const SECTION_READERS: Readonly<Record<string, SectionReader>> = {
   policies: readPolicies,
   boardWatches: readBoardWatches,
   menuLinks: readMenuLinks,
+  pushDevices: readPushDevicesForExport,
   // Kid accounts (0132): the account's own limits and the consent record's
   // dates. The parent's email stays sealed and out of the file.
   kidAccount: (db, id, cap) => readBefore0132(db,
@@ -238,6 +256,16 @@ async function readMenuLinks(db: ForumDb, id: unknown, cap: number): Promise<Sec
   }
 }
 
+// Phone notification devices (0134); a database without it is empty.
+async function readPushDevicesForExport(db: ForumDb, id: unknown, cap: number): Promise<SectionResult> {
+  try {
+    return await rowsCapped(db, "SELECT label, created_at, last_success_at FROM push_subscriptions WHERE user_id = ? ORDER BY id", [id], cap);
+  } catch (error) {
+    if (/no such table: push_subscriptions/.test(String((error as Error)?.message ?? error))) return { rows: [], truncated: false };
+    throw error;
+  }
+}
+
 // Both DM stores, caller-authored rows only, merged newest first under one cap.
 async function readAuthoredMessages(db: ForumDb, id: unknown, cap: number): Promise<SectionResult> {
   const direct = await rowsCapped(db,
@@ -303,6 +331,7 @@ const SECTION_SHAPERS: Readonly<Record<string, (row: Row) => unknown>> = {
   aboutMe: (row) => ({ field: row.label, value: row.value, updatedAt: isoOrNull(row.updated_at) }),
   boardWatches: (row) => ({ board: row.board, level: row.level, updatedAt: isoOrNull(row.updated_at) }),
   menuLinks: (row) => ({ label: row.label, href: row.href, createdAt: isoOrNull(row.created_at) }),
+  pushDevices: (row) => ({ label: row.label, addedAt: isoOrNull(row.created_at), lastDeliveredAt: isoOrNull(row.last_success_at) }),
   policies: (row) => ({ postId: Number(row.post_id), version: Number(row.version), acceptedAt: isoOrNull(row.accepted_at) }),
 };
 

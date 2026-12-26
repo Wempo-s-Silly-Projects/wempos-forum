@@ -75,6 +75,9 @@ import { organizePostActions } from "../post-more.js";
 import { createSuggestedList, suggestedPath, suggestedTopicsOn } from "../suggested-topics.js";
 import { askFastEdit, fastEditOn, planFastEdit } from "../fast-edit.js";
 import { attachComposerMessages, composerMessagesOn } from "../composer-messages.js";
+import { keepForOffline } from "../offline-app.js";
+import { discardReply, pendingReplies } from "../offline-outbox.js";
+import { createPendingReplies } from "../offline-view.js";
 
                                           
 
@@ -110,6 +113,8 @@ async function renderPostRoute(route                 , context                  
   const main = mainContent();
   const post = await api            (`/api/posts/${String(route.id)}`);
   if (version !== state.renderVersion) return;
+  // Kept on this device for reading with no signal (members only).
+  keepForOffline(post);
   addHeading(main, t("post.conversationTitle"), 1);
   const rootCard = createPostCard(post, document, context.session.user);
   main.append(rootCard);
@@ -254,6 +259,12 @@ async function renderPostRoute(route                 , context                  
     olderReplies.dataset.before = String(post.repliesNextBefore);
     main.append(olderReplies);
   }
+  // Replies written offline that haven't gone out yet.
+  const waiting = createPendingReplies(document, await pendingReplies(post.id), (item) => {
+    void discardReply(item.key).then(() => state.renderRoute?.({ name: "post", id: post.id }));
+  });
+  if (version !== state.renderVersion) return;
+  if (waiting) main.append(waiting);
   if (canReplyToThread(post, context.session.user)) {
     const replyPanel = createComposer("reply", t("post.replyPlaceholder"), t("common.reply"), post.id);
     main.append(replyPanel);

@@ -53,6 +53,7 @@ import type { NavItem, NavRole } from "../nav-items.ts";
 // to the Accounts sign-out land so the Accounts session clears too.
 import { FORUM_SIGN_IN_PATH } from "../sso.ts";
 import { deskHref } from "../admin-host.ts";
+import { clearAllOffline } from "../offline-store.ts";
 // Custom menu links (G4, module custom-sidebar-sections): extra groups in Browse / More.
 import { createMenuLinkGroups, ensureMenuLinks, menuLinksVersion } from "../sidebar-links.ts";
 
@@ -368,6 +369,8 @@ let lastDraftWipe: Promise<unknown> = Promise.resolve();
 // v5.84: fun/ is not on the boot path, so its badge-marker wipe is imported
 // here; sign-out waits for it like the draft wipe.
 let lastFunWipe: Promise<unknown> = Promise.resolve();
+// Offline threads + the reply outbox (IndexedDB) leave with the member too.
+let lastOfflineWipe: Promise<unknown> = Promise.resolve();
 function wipeAccountLocalData(): void {
   clearAllShare();
   clearAllInvite();
@@ -382,6 +385,7 @@ function wipeAccountLocalData(): void {
   clearAllThreadOutline();
   clearAllEmojiPicker();
   clearAllCommunityEmoji();
+  lastOfflineWipe = clearAllOffline();
   clearAllPollStamps();
 }
 
@@ -402,6 +406,7 @@ export const ACTIONS = {
     }
     await lastDraftWipe;
     await lastFunWipe;
+    await lastOfflineWipe;
     // Batch K: other open tabs hear the sign-out (tab-sync.js) and reload.
     bus.emit(EVENTS.signout);
 

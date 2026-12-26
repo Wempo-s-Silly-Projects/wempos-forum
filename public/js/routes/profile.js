@@ -74,6 +74,7 @@ import { createAiBadge, isBotUsername } from "../bots.js";
 import { renderUserSummary } from "../user-summary.js";
 import { renderRewind } from "../rewind.js";
 import { renderProfileFields } from "../user-fields.js";
+import { purgeAuthor } from "../offline-store.js";
 
                                           
 
@@ -595,6 +596,8 @@ function openBlockDialog(button             )       {
     "block",
     async () => {
       await api(`/api/users/${userId}/block`, { method: "POST" });
+      // Their posts leave this device's saved threads right away.
+      await purgeAuthor(userId);
       confirmDialog?.close();
       await state.renderRoute?.(state.activeRoute);
       setMessage(t("profile.blocked", { name: username }));

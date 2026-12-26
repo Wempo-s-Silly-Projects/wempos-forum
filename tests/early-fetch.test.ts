@@ -56,13 +56,17 @@ test("a failed early read resolves to null so the caller fetches itself", async 
   assert.equal(await takeEarly("/early/fail"), null);
 });
 
-test("index.html loads early-fetch.js async, above the stylesheets and app.js, and the module imports nothing", () => {
+test("index.html starts early-fetch.js async, first of the boot scripts and before app.js, and the module imports nothing", () => {
   const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
-  // Site health 2026-12-17: a deferred module waited for the parse, which a
-  // classic script below the stylesheets stalled until all CSS had loaded.
+  // Page speed 2026-12-26: the boot reads used to start above the stylesheets
+  // (site health 2026-12-17), but on a slow phone their ~45 KB of strings
+  // shared the line with the CSS and held back the first paint. They now
+  // start first among the boot scripts, once the CSS is in (js/boot-loader.js),
+  // still ahead of app.js; the first screen's own read rides the HTML.
+  const template = html.indexOf('<template id="boot-modules">');
   const early = html.indexOf('<script type="module" async src="/js/early-fetch.js">');
-  assert.ok(early > 0 && early < html.indexOf('<script type="module" src="/js/app.js">'));
-  assert.ok(early < html.indexOf('<link rel="stylesheet"'), "early reads start before any stylesheet");
+  assert.ok(template > 0 && early > template && early < html.indexOf('<script type="module" src="/js/app.js">'));
+  assert.ok(early > html.lastIndexOf('<link rel="stylesheet"'), "no script competes with the stylesheets");
   const polyfill = html.indexOf('<script src="/js/polyfill-loader.js">');
   assert.ok(polyfill > 0 && polyfill < html.indexOf('<link rel="stylesheet"'),
     "the classic polyfill gate sits above the stylesheets, so it never waits on CSS");

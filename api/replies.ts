@@ -37,6 +37,7 @@ import { filterWords } from "./filterstore.ts";
 import { GENERAL_BOARD_DEFAULT } from "./boards.ts";
 import { notificationBatchStatements } from "./notifications.ts";
 import { mentionFanOutStatements } from "./mentions.ts";
+import { schedulePostPush } from "./push.ts";
 import { runFanOutChunks, subscriptionReplyFanOut } from "./subscriptions.ts";
 import { BOARD_WATCH_MODULE } from "./board-watch.ts";
 import { attachSubReplyCounts, listReplies } from "./posts-feed.ts";
@@ -279,6 +280,8 @@ export async function handleReplyCreateRoute(request: Request, env: Env, url: UR
     } catch {
       // Ignore: notifications are a convenience, not a reply precondition.
     }
+    // Phone notifications: detached, re-checks visibility per recipient.
+    void schedulePostPush(env, request, { postId: replyId, actorId: Number(session.user.id), actorUsername: session.user.username });
     // Search module: detached, best-effort; never fails the reply.
     void syncSearchPosts(env, request, [replyId]);
     // wemposclaude module: a tag answers detached, after the write.

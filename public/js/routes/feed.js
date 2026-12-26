@@ -45,6 +45,7 @@ import { renderPasskeySettings } from "../passkeys.js";
 import { renderBlockedSettings } from "./blocks.js";
 import { renderFollowingSettings } from "../follows.js";
 import { renderNotificationPrefs } from "../notification-prefs.js";
+import { createPushPanel } from "../push-settings.js";
 import { createFolderFilter, createFolderManage, decorateSavedCards, folderAdder, folderItemsPath, FOLDERS_PATH } from "../bookmark-folders.js";
 import { createComposer } from "./composer.js";
 // The §4b door-swap: the guests' sign-in prompts (mine/bookmarks gates) are
@@ -284,6 +285,8 @@ function renderAccountSettings(
   void renderNotificationPrefs(account, {
     extras: [createTabUnreadToggle(document, storage, () => state.unreadNotifications)],
   });
+  // Phone notifications (Web Push): off until the member taps the switch.
+  account.append(createPushPanel(document));
   // Welcome tips (v5.96.0 Part D): the first-week onboarding cards' switch,
   // kept in this browser's per-account dismiss map.
   account.append(createOnboardingPanel(document, session.user));

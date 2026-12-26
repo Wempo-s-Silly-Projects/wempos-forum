@@ -45,6 +45,7 @@ import { listViewerGroups, parseGroupCursor, readDmMessageBody, viewerGroupUnrea
 import { DM_THREAD_LIST_LIMIT } from "../constants.ts";
 import { dmReactionsForPage } from "./dm-reactions.ts";
 import { scheduleAiMentionReplies } from "./ai/mention-replies.ts";
+import { scheduleDmPush } from "./push.ts";
 import { scheduleWemposClaudeAutoModReview } from "./automod.ts";
 import { scheduleClefSort } from "./ai/clef-sorter.ts";
 
@@ -473,6 +474,7 @@ async function handleThreadSendRoute(request: Request, env: Env, url: URL, path:
     " + 1 WHERE id = ?",
   ).bind(threadId).run();
   void scheduleAiMentionReplies(env, request, { kind: "dm", id: Number(result.meta?.last_row_id), body: message });
+  void scheduleDmPush(env, request, { senderId: Number(viewerId), senderUsername: session.user.username, threadId, body: message });
   return json({
     message: {
       id: Number(result.meta?.last_row_id),

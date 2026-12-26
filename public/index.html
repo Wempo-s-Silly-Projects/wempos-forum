@@ -7,6 +7,7 @@
     <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
     <link rel="icon" href="/icons/icon-192.png" sizes="192x192" type="image/png">
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+    <link rel="manifest" href="/manifest.webmanifest">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -255,11 +256,6 @@
          script below a stylesheet waits for that stylesheet, which stalled
          the parse (and every module after it) until all the CSS had loaded. -->
     <script src="/js/polyfill-loader.js"></script>
-    <!-- Boot reads (strings, session, setup status, build stamp) start here,
-         while app.js's module graph is still arriving (public/js/early-fetch.js).
-         `async` so they leave the moment this small file arrives instead of
-         after the whole parse (on a throttled phone that was ~400 ms). -->
-    <script type="module" async src="/js/early-fetch.js"></script>
     <link rel="stylesheet" href="/fonts/forum/forum-font.css">
     <link rel="stylesheet" href="/styles.css">
     <link rel="stylesheet" href="/responsive.css">
@@ -267,12 +263,24 @@
     <!-- v5.73 (B3): browsers that cannot run ES modules skip every module
          below and run only this plain ES5 file, which shows #legacy-notice. -->
     <script nomodule src="/js/legacy-notice.js"></script>
+    <!-- First screen (page speed 2026-12-26): every script below sits in
+         this inert template, so none of it is fetched while the stylesheets
+         load. On a slow phone ~200 module downloads used to share the line
+         with styles.css, and nothing (not even the server-painted first post)
+         could show until the CSS got through, ~4.6 s. js/boot-loader.js, the
+         last thing in the body, runs once the CSS is in and starts these in
+         this order: the boot reads (early-fetch.js), app.js, the hints; the
+         data-boot="later" ones wait for the page's load event.
+         Boot reads (strings, session, setup status, build stamp) start here,
+         while app.js's module graph is still arriving (public/js/early-fetch.js). -->
+    <template id="boot-modules">
+    <script type="module" async src="/js/early-fetch.js"></script>
     <script type="module" src="/js/app.js"></script>
     <!-- Who's Online roster: a self-mounting client module (gates itself on
          its own boot probe; inert when its surface is absent). The old chat
          widget left with chat itself (Wempo Chat, 2026-12-19). -->
-    <script type="module" src="/js/who-online.js"></script>
-    <script type="module" src="/js/webmcp.js"></script>
+    <script type="module" src="/js/who-online.js" data-boot="later"></script>
+    <script type="module" src="/js/webmcp.js" data-boot="later"></script>
     <!-- Boot graph hints (site health 2026-12-16): every module the entries
          above import statically, plus the home and post route modules and
          their imports. Hinting the whole graph lets the browser fetch it in
@@ -311,6 +319,7 @@
     <link rel="modulepreload" href="/js/featured-link.js">
     <link rel="modulepreload" href="/js/feed-end.js">
     <link rel="modulepreload" href="/js/feed-views.js">
+    <link rel="modulepreload" href="/js/first-screen.js">
     <link rel="modulepreload" href="/js/follows.js">
     <link rel="modulepreload" href="/js/forms.js">
     <link rel="modulepreload" href="/js/fun-gate.js">
@@ -331,6 +340,10 @@
     <link rel="modulepreload" href="/js/not-found.js">
     <link rel="modulepreload" href="/js/notification-prefs.js">
     <link rel="modulepreload" href="/js/notifications.js">
+    <link rel="modulepreload" href="/js/offline-app.js">
+    <link rel="modulepreload" href="/js/offline-outbox.js">
+    <link rel="modulepreload" href="/js/offline-store.js">
+    <link rel="modulepreload" href="/js/offline-view.js">
     <link rel="modulepreload" href="/js/passkeys.js">
     <link rel="modulepreload" href="/js/policy.js">
     <link rel="modulepreload" href="/js/post-assign.js">
@@ -342,6 +355,7 @@
     <link rel="modulepreload" href="/js/profile-header.js">
     <link rel="modulepreload" href="/js/profile-identity.js">
     <link rel="modulepreload" href="/js/published-pages.js">
+    <link rel="modulepreload" href="/js/push-settings.js">
     <link rel="modulepreload" href="/js/quiet-board.js">
     <link rel="modulepreload" href="/js/quote-selection.js">
     <link rel="modulepreload" href="/js/quotes.js">
@@ -470,6 +484,7 @@
     <link rel="modulepreload" href="/js/twemoji-flags.js">
     <link rel="modulepreload" href="/js/vendor-cdn.js">
     <link rel="modulepreload" href="/js/vendor-load.js">
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/idb-keyval@6.3.0/dist/index.js" integrity="sha384-6MX9HxdUFDE8aDbEiWuYu16jm4jmhhQJFItTZky0FKFaPevnCGHxI5UlG+Mc2Qd3" crossorigin="anonymous">
     <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/minidenticons@4.2.1/minidenticons.js" integrity="sha384-BH2lO7xa7heN2Q1h4goJgo4DRT744++4acM5okyZrSrFAB82NVJZxapvYnIJ1NwF" crossorigin="anonymous">
     <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/nanoevents@10.0.0/index.js" integrity="sha384-GFmlVWvhQtcAvaqc47uOL6vnIGn5EV4doUARyKgkjqwcpiTgRskPvbRAOTW7ZL33" crossorigin="anonymous">
     <link rel="modulepreload" href="/js/wall-reply.js">
@@ -480,10 +495,10 @@
     <link rel="modulepreload" href="/js/svgkit-lucide.js">
     <link rel="modulepreload" href="/js/translate-languages.js">
     <link rel="modulepreload" href="/js/vendor-loader.js">
-    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/idb-keyval@6.3.0/dist/index.js" integrity="sha384-6MX9HxdUFDE8aDbEiWuYu16jm4jmhhQJFItTZky0FKFaPevnCGHxI5UlG+Mc2Qd3" crossorigin="anonymous">
     <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/punycode@2.3.1/punycode.es6.js" integrity="sha384-PFc26wvBRRy6a4xfJ9oTzm3i3yklyXvLykadL6eLk0UhW2jVTtV7QfZqtC0AEoEl" crossorigin="anonymous">
     <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/text-field-edit@4.1.1/index.js" integrity="sha384-vuIGRkmWiSRHQHgwr99KxwMQSXFMsyireI1T4+GnCy3l3+T8Oy5I8AkVkEUaVS4r" crossorigin="anonymous">
     <!-- modulepreload:end -->
+    </template>
   </head>
   <body>
     <a class="skip-link" href="#main-content" data-i18n="shell.skipToContent">skip to content</a>
@@ -639,5 +654,8 @@
       </form>
     </dialog>
     <noscript><p class="noscript-note">This forum needs JavaScript to load posts and account actions.</p></noscript>
+    <!-- Starts the scripts in #boot-modules once the stylesheets are in (a
+         classic script waits for them); keep it the last thing in the body. -->
+    <script src="/js/boot-loader.js"></script>
   </body>
 </html>

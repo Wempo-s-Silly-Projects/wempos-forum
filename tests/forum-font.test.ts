@@ -160,9 +160,13 @@ test("theme-preload adds the Comic Neue preload only for the default font", () =
   };
   const plain = run({});
   assert.equal(plain.root.dataset.font, undefined);
-  assert.equal(plain.head.children.length, 1);
+  // Page speed 2026-12-26: the bold face rides along, so the first screen
+  // paints its headings in their own font.
+  assert.equal(plain.head.children.length, 2);
   assert.equal(plain.head.children[0]?.href, "/fonts/forum/comic-neue-bold.woff2");
   assert.equal(plain.head.children[0]?.as, "font");
+  assert.equal(plain.head.children[1]?.href, "/fonts/forum/comic-relief-bold-latin.woff2");
+  assert.equal(plain.head.children[1]?.as, "font");
   const standard = run({ [FONT_STORAGE_KEY]: "standard" });
   assert.equal(standard.root.dataset.font, "standard");
   assert.equal(standard.head.children.length, 0, "standard downloads no font");

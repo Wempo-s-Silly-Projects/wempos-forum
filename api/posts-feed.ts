@@ -33,6 +33,7 @@
 import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { attachPostNotices } from "./post-notices.ts";
 import { edgeCachedJson, guestQueryKey } from "./core/edge-cache.ts";
+import { isFirstScreenRead } from "./core/first-screen-read.ts";
 import { attachmentRowsForView } from "./attachments.ts";
 import { bookmarkFlagForViewer, withBookmarkFlags } from "./bookmarks.ts";
 import { subscriberFlagForViewer, withSubscriptionFlags } from "./subscriptions.ts";
@@ -827,12 +828,15 @@ export async function handlePostDetailRoute(request: Request, env: Env, url: URL
     // increment (post deleted mid-request) just keeps the stale read value.
     // Perf: the UPDATE runs on waitUntil, off the response path; the payload
     // counts this view itself (what RETURNING used to hand back).
+    // The first screen's read for the HTML (api/first-screen.ts) counts no
+    // view and unpins nothing: the client's own read right after does both.
     const isOwnView = viewer && viewer.id === Number(row.author_id);
-    if (!isOwnView) {
+    const firstScreen = isFirstScreenRead(request);
+    if (!isOwnView && !firstScreen) {
       scheduleViewIncrement(env, ctx, postId);
       row.view_count = Number(row.view_count || 0) + 1;
     }
-    void scheduleAutoUnpin(env, ctx, request, row, viewer);
+    if (!firstScreen) void scheduleAutoUnpin(env, ctx, request, row, viewer);
     // Depth annotation: this post is a root when parent_id is null, else a
     // level-1 reply; its direct replies are one level deeper.
     const detailDepth = row.parent_id ? 1 : 0;
