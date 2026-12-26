@@ -44,6 +44,7 @@ import { assertPasswordPolicy } from "./core/password-policy.ts";
 import { isValidUsername, publicUser, userByUsernameKey } from "./core/shapers.ts";
 import { revealTotpSecret } from "./core/totp-secret-box.ts";
 import { codeAnswer, verifyCodeAnswer } from "./twofa.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 const DUMMY_SALT = "00000000000000000000000000000000";
 const DUMMY_HASH = "0000000000000000000000000000000000000000000000000000000000000000";
@@ -133,7 +134,7 @@ export async function handleRelayRoutes(
       ).bind(usernameKey),
     ]);
 
-    if (Number(result?.meta?.changes) !== 1) {
+    if (!wroteRow(result)) {
       throw new HttpError(404, "no such user.");
     }
 
@@ -170,14 +171,16 @@ export async function handleRelayRoutes(
     // Sign out everywhere also drops passkeys: one an intruder added would
     // otherwise sign straight back in (security audit 2026-12-17).
     const [result] = await forumDb(env).batch([
-      forumDb(env).prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId),
+      // RETURNING counts this DELETE's own rows: meta.changes would also
+      // count rows a trigger or cascade wrote (api/core/write-result.ts).
+      forumDb(env).prepare("DELETE FROM sessions WHERE user_id = ? RETURNING user_id").bind(userId),
       forumDb(env).prepare("DELETE FROM passkeys WHERE user_id = ?").bind(userId),
     ]);
 
     // Zero rows is the same answer shape as any other count ({ revoked: 0 }):
     // no existence oracle for an unknown/expunged user (the password-verify
     // discipline). Only the count rides back — never token material.
-    return json({ revoked: Number(result?.meta?.changes) || 0 });
+    return json({ revoked: result?.results?.length ?? 0 });
   }
 
   if (path === "/api/relay/totp-verify" && method === "POST") {

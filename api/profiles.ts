@@ -59,6 +59,7 @@ import { earlyV2Sql } from "./core/accounts-v2.ts";
 import { unlistedFilterSql } from "./core/unlisted.ts";
 import { handleHideProfileRoutes, profileHiddenFrom } from "./core/hidden-profile.ts";
 import { AUTO_TRANSLATE_OFF_PREFIX, handleAutoTranslateRoutes } from "./core/auto-translate-pref.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 // PATCH /api/me carries up to a 10,000-character bio, so this route lifts the
 // 16 KB global JSON cap to 64 KB (Task 2 pre-approved per-route interface).
@@ -510,7 +511,7 @@ async function handleCssAdminRoutes(request: Request, env: Env, url: URL, path: 
           "WHERE id = ? AND css_status = 'pending' AND pending_css = ? AND pending_css_version = ?",
         ).bind(reviewedCss, userId, reviewedCss, expectedVersion),
       ]);
-      if (Number(approved[0]?.meta?.changes) !== 1) {
+      if (!wroteRow(approved[0])) {
         throw new HttpError(409, "this CSS submission changed while you were approving it. refresh the moderation queue.");
       }
       return json({ approved: true, id: userId });
@@ -522,7 +523,7 @@ async function handleCssAdminRoutes(request: Request, env: Env, url: URL, path: 
         "WHERE id = ? AND css_status = 'pending' AND pending_css = ? AND pending_css_version = ?",
       ).bind(userId, reviewedCss, expectedVersion),
     ]);
-    if (Number(rejected[0]?.meta?.changes) !== 1) {
+    if (!wroteRow(rejected[0])) {
       throw new HttpError(409, "this CSS submission changed while you were rejecting it. refresh the moderation queue.");
     }
     return json({ rejected: true, id: userId });
@@ -693,7 +694,7 @@ async function handleAccountDeleteRoute(request: Request, env: Env, url: URL, pa
     const results = await db.batch(accountDeletionStatements(
       db, userId, { archiveReason: "account-delete", deletedAt: nowSeconds(), deletedByUserId: userId, deletedByName: session.user.username },
     ));
-    if (Number(results[results.length - 1]?.meta?.changes) !== 1) {
+    if (!wroteRow(results[results.length - 1])) {
       throw new HttpError(404, "couldn't find that account.");
     }
     return json({ deleted: true });

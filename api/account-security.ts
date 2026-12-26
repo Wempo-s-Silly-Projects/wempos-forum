@@ -66,10 +66,11 @@ export async function handleAccountSecurityRoutes(
     // Passkeys go too: a passkey signs in on its own, so one an intruder
     // added would otherwise undo the clean-up (security audit 2026-12-17).
     const [result] = await db.batch([
-      db.prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?").bind(session.user.id, session.tokenHash),
+      db.prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash != ? RETURNING token_hash").bind(session.user.id, session.tokenHash),
       db.prepare("DELETE FROM passkeys WHERE user_id = ?").bind(session.user.id),
     ]);
-    return json({ signedOut: Number(result?.meta.changes) || 0 }, 200, NO_STORE);
+    // RETURNING counts the statement's own rows; D1's meta.changes would add trigger/cascade rows.
+    return json({ signedOut: result?.results?.length ?? 0 }, 200, NO_STORE);
   }
 
   return null;

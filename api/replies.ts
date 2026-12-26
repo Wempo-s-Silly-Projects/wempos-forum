@@ -67,6 +67,7 @@ import { scheduleScreenPost } from "./screened-urls.ts";
 import { attachPostNotices, scheduleAutoNotice } from "./post-notices.ts";
 import { assertSlowModeAllows, withSlowModeGuard } from "./admin-tools.ts";
 import { assertThreadUnlocked } from "./thread-locks.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 export async function handleRepliesReadRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const repliesReadMatch = path.match(/^\/api\/posts\/([0-9]+)\/replies$/);
@@ -215,7 +216,7 @@ export async function handleReplyCreateRoute(request: Request, env: Env, url: UR
       if (replay) return replay;
       throw error;
     }
-    if (Number(results[0]?.meta?.changes) !== 1) {
+    if (!wroteRow(results[0])) {
       // The atomic archive guard can reject a retry whose original post was
       // deleted after the earlier lookup. Re-read the archive to return 410.
       await throwIfArchivedIdempotencyKey(db, session.user.id, idempotencyKey);
