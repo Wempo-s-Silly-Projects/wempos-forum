@@ -23,7 +23,7 @@
 // Nothing posts to the fediverse from a write path. Instead the minute cron
 // (and the admin "sweep now" button) runs sweepFediverse, which
 //   1. notes posts made since its last pass in the fedi_sent ledger,
-//   2. rechecks ledger rows, the ones the 0150 triggers flagged first, and
+//   2. rechecks ledger rows, the ones the 0240 triggers flagged first, and
 //      sends Create, Update or Delete so the outside copy matches what the
 //      federation gate (federatableSql) allows right now, and
 //   3. delivers due chunks.
