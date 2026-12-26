@@ -32,6 +32,10 @@ import { runAvatarMediaTick } from "./avatar-media.ts";
 type Counts = Readonly<Record<string, number>>;
 const LEDGERS = ["r2_attachment_objects", "r2_gif_objects", "r2_avatar_objects"] as const;
 
+function worked(counts: Counts): boolean {
+  return Object.entries(counts).some(([name, value]) => name !== "deleted" && value > 0);
+}
+
 function busy(counts: Counts): boolean {
   return Object.values(counts).some((value) => value > 0);
 }
@@ -39,14 +43,19 @@ function busy(counts: Counts): boolean {
 export async function runMediaTick(env: Env, now = new Date()): Promise<Record<string, Counts>> {
   const report: Record<string, Counts> = {};
   if (!mediaBucket(env)) return report;
-  const kinds: ReadonlyArray<readonly [string, (env: Env) => Promise<Counts>]> = [
+  const kinds: ReadonlyArray<readonly [string, (env: Env, withJob: boolean) => Promise<Counts>]> = [
     ["attachments", runAttachmentMediaTick],
     ["gifs", runGifMediaTick],
     ["avatars", runAvatarMediaTick],
   ];
-  for (const [name, tick] of kinds) {
+  // Every kind deletes what's queued, but only one per tick moves images: free
+  // Workers get 10 ms of CPU. The kind that goes first changes every minute.
+  const first = now.getUTCMinutes() % kinds.length;
+  let jobDone = false;
+  for (const [name, tick] of [...kinds.slice(first), ...kinds.slice(0, first)]) {
     try {
-      const counts = await tick(env);
+      const counts = await tick(env, !jobDone);
+      jobDone = jobDone || worked(counts);
       if (busy(counts)) report[name] = counts;
     } catch (error) {
       console.error(name + " media tick failed:", error instanceof Error ? error.message : "unknown");

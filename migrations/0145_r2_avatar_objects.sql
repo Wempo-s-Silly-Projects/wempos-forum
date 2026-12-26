@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS r2_avatar_objects (
 CREATE TRIGGER IF NOT EXISTS r2_avatar_objects_queue_delete
 AFTER DELETE ON r2_avatar_objects
 BEGIN
-  INSERT OR IGNORE INTO r2_deletions (key, queued_at)
+  INSERT OR REPLACE INTO r2_deletions (key, queued_at)
   VALUES ('avatars/' || OLD.user_id || '/v/' || OLD.version, CAST(strftime('%s', 'now') AS INTEGER));
 END;
 
@@ -49,8 +49,10 @@ END;
 -- ended. A finished pass rests a day; a new mode starts a new pass at once.
 CREATE TABLE IF NOT EXISTS r2_avatar_copy_state (
   id INTEGER PRIMARY KEY CHECK (id = 1),
-  cursor INTEGER NOT NULL DEFAULT 0,
+  cursor TEXT NOT NULL DEFAULT '',
   finished_at INTEGER,
-  mode TEXT
+  -- images the current pass has started and not finished
+  failures INTEGER NOT NULL DEFAULT 0,
+  mode TEXT NOT NULL DEFAULT ''
 );
-INSERT OR IGNORE INTO r2_avatar_copy_state (id, cursor, finished_at, mode) VALUES (1, 0, NULL, NULL);
+INSERT OR IGNORE INTO r2_avatar_copy_state (id, cursor, finished_at, mode) VALUES (1, '', NULL, '');

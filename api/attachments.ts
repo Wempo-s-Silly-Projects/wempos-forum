@@ -41,7 +41,7 @@ import { GIF_FIELD } from "./gifs.ts";
 import { gifBytes } from "./gif-media.ts";
 import { wroteRow } from "./core/write-result.ts";
 import {
-  dropUnusedAttachmentObject, ledgerSize, ledgerUpsert, readAttachmentFromR2, storeUploadInR2,
+  ledgerSize, ledgerUpsert, readAttachmentFromR2, storeUploadInR2,
 } from "./attachment-media.ts";
 import { joinedHexRows, mediaBucket, noteR2, r2Only, readsFromR2 } from "./core/media-store.ts";
 
@@ -286,7 +286,6 @@ export async function insertAttachments(
   env: Env | null = null,
 ) {
   if (files.length === 0 && gifEntries.length === 0) return [];
-  const uploadedIds: string[] = [];
   const ids: string[] = [];
   const useStats: unknown[] = [];
   const referenceInsertIndexes: number[] = [];
@@ -310,10 +309,7 @@ export async function insertAttachments(
     const dimensions = imageDimensionsStatement(db, file.hash, file);
     if (dimensions) statements.push(dimensions);
     const inR2 = env !== null && await storeUploadInR2(env, id, file.bytes, file.hash);
-    if (inR2) {
-      uploadedIds.push(id);
-      statements.push(ledgerUpsert(db, id, file.bytes.length, file.hash));
-    }
+    if (inR2) statements.push(ledgerUpsert(db, id, file.bytes.length, file.hash));
     if (inR2 && env !== null && r2Only(env)) {
       statements.push(
         db.prepare(
@@ -359,8 +355,6 @@ export async function insertAttachments(
   try {
     results = await db.batch(statements);
   } catch (error) {
-    const bucket = mediaBucket(env);
-    if (bucket) for (const uploaded of uploadedIds) await dropUnusedAttachmentObject(db, bucket, uploaded);
     // A selected library GIF may be revoked or rejected after validation but
     // before this batch runs. The reference INSERT deliberately emits an
     // invalid status in that case, tripping the attachments.status CHECK and
@@ -526,8 +520,10 @@ const ATTACHMENT_MODERATION_ROUTE =
 
 // The desk's size_bytes/chunk_count. R2-held bytes (0142) leave one
 // zero-length marker chunk; then (at any step) the size and chunk count come
-// from the ledger's stored size, as D1 would have chunked it.
-function deskSizeColumns(): string {
+// from the ledger's stored size, as D1 would have chunked it. Without MEDIA
+// the ledger table may not exist yet, so it isn't named.
+function deskSizeColumns(env: Env): string {
+  if (!mediaBucket(env)) return "SUM(length(c.data)) AS size_bytes, COUNT(c.seq) AS chunk_count ";
   const stored = "COALESCE((SELECT o.size FROM r2_attachment_objects o WHERE o.attachment_id = a.id), 0)";
   return "CASE WHEN SUM(length(c.data)) > 0 THEN SUM(length(c.data)) ELSE " + stored + " END AS size_bytes, " +
     "CASE WHEN SUM(length(c.data)) > 0 THEN COUNT(c.seq) ELSE (" + stored + " + " + (MAX_ATTACHMENT_CHUNK_BYTES - 1) +
@@ -540,7 +536,7 @@ async function handleAttachmentAdminRoutes(request: Request, env: Env, path: str
     await requireStaff(request, env, false);
     const result = await db.prepare(
       "SELECT a.id, a.post_id, a.mime, a.created_at, u.username AS uploader, " +
-        deskSizeColumns() +
+        deskSizeColumns(env) +
         "FROM attachments a JOIN users u ON u.id = a.created_by " +
         "LEFT JOIN attachment_chunks c ON c.attachment_id = a.id AND c.kind = 'pending' " +
         // Legacy debris: a metadata row committed before the intake was made

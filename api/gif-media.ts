@@ -31,25 +31,27 @@
 import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import {
-  dropUnnamedObject, guardedGet, guardedHeadMatches, guardedPutVerified, joinedHexRows, mediaBucket, mediaStep,
-  noteR2, readsFromR2, restoreRequested, r2Only, sha256Hex, writesToR2,
-  type MediaBucket,
+  drainDeletions, guardedGet, guardedHeadMatches, guardedPutVerified, joinedHexRows, mediaBucket, mediaStep,
+  noteR2, r2Allows, readsFromR2, recordDone, recordPlan, restoreRequested, resumePass, r2Only, sha256Hex, writesToR2,
+  type JobMode, type MediaBucket,
 } from "./core/media-store.ts";
 
 const KEY_PREFIX = "gifs/";
 // D1 caps a BLOB at 2,000,000 bytes; intake has always chunked at this size.
 export const GIF_CHUNK_BYTES = 2_000_000 - 100_000;
-// Copy/move/restore budget per tick: a few images, ~8 MiB (always at least
-// one). One SHA-256 per image (native digest) plus a hex decode.
+// Copy/move/restore budget per tick: a few images, ~1 MiB (always at least
+// one; free Workers get 10 ms of CPU). One SHA-256 per image (native digest) plus a hex decode.
 const JOB_MAX_GIFS = 3;
-const JOB_MAX_BYTES = 8 * 1024 * 1024;
+const JOB_MAX_BYTES = 1024 * 1024;
 const JOB_SCAN_ROWS = 12;
-const JOB_REST_SECONDS = 24 * 60 * 60;
-const DELETE_BATCH = 100;
+const DRAIN = {
+  from: KEY_PREFIX, until: "gifs0",
+  imageExists: "EXISTS (SELECT 1 FROM gifs g WHERE g.id = substr(q.key, 6))",
+  ledgerExists: "EXISTS (SELECT 1 FROM r2_gif_objects o WHERE o.gif_id = substr(q.key, 6))",
+};
 const D1_BYTES_SQL = "SELECT hex(data) AS h FROM gif_chunks WHERE gif_id = ? ORDER BY seq";
 
 export type GifMediaTick = { copied: number; moved: number; restored: number; skipped: number; failed: number; deleted: number };
-type JobMode = "copy" | "move" | "restore";
 type Row = Readonly<Record<string, unknown>>;
 
 export function gifKey(gifId: unknown): string {
@@ -144,46 +146,22 @@ export async function gifStoreStatements(
     return { statements: [...chunks, ledgerUpsert(db, gifId, bytes.length, sha256)], inR2 };
   }
   const chunks = gifChunkStatements(db, gifId, bytes);
-  return { statements: replacing ? [...chunks, ledgerDelete(db, gifId)] : chunks, inR2: false };
-}
-
-// For intake: the batch that would have pointed at a fresh upload failed.
-// Deletes the object unless a gifs row with this id exists after all.
-export async function discardNewGifObject(env: Env, gifId: unknown): Promise<void> {
-  const bucket = mediaBucket(env);
-  if (bucket) await dropUnnamedObject(forumDb(env), bucket, gifKey(gifId), "SELECT 1 AS ok FROM gifs WHERE id = ?", [gifId]);
+  return { statements: replacing && bucket ? [...chunks, ledgerDelete(db, gifId)] : chunks, inR2: false };
 }
 
 // ---- minute cron -----------------------------------------------------------
 
-export async function runGifMediaTick(env: Env): Promise<GifMediaTick> {
+export async function runGifMediaTick(env: Env, withJob = true): Promise<GifMediaTick> {
   const tick: GifMediaTick = { copied: 0, moved: 0, restored: 0, skipped: 0, failed: 0, deleted: 0 };
   const bucket = mediaBucket(env);
   if (!bucket) return tick;
   const db = forumDb(env);
-  tick.deleted = await drainGifDeletions(db, bucket);
+  tick.deleted = await drainDeletions(db, bucket, DRAIN);
+  if (!withJob) return tick;
   const step = mediaStep(env);
   if (restoreRequested(env)) await runJob(env, db, bucket, "restore", tick);
   else if (step >= 1) await runJob(env, db, bucket, step >= 4 ? "move" : "copy", tick);
   return tick;
-}
-
-// Only 'gifs/' keys (the range form uses the primary-key index), and only
-// for gifs whose row is really gone.
-async function drainGifDeletions(db: ForumDb, bucket: MediaBucket): Promise<number> {
-  const queued = await db.prepare(
-    "SELECT q.key, EXISTS (SELECT 1 FROM gifs g WHERE g.id = substr(q.key, " + (KEY_PREFIX.length + 1) + ")) AS still_there " +
-    "FROM r2_deletions q WHERE q.key >= 'gifs/' AND q.key < 'gifs0' ORDER BY q.queued_at, q.key LIMIT " + DELETE_BATCH,
-  ).bind().all();
-  const rows = queued.results || [];
-  if (rows.length === 0) return 0;
-  const gone = rows.filter((row) => !Number(row.still_there)).map((row) => String(row.key));
-  if (gone.length > 0) await bucket.delete(gone);
-  const keys = rows.map((row) => String(row.key));
-  await db.batch([
-    db.prepare("DELETE FROM r2_deletions WHERE key IN (" + keys.map(() => "?").join(", ") + ")").bind(...keys),
-  ]);
-  return gone.length;
 }
 
 // Copy and move scan every gif with its D1 byte length and ledger row;
@@ -215,39 +193,32 @@ function wanted(mode: JobMode, item: Candidate): boolean {
 }
 
 async function runJob(env: Env, db: ForumDb, bucket: MediaBucket, mode: JobMode, tick: GifMediaTick): Promise<void> {
-  const state = await db.prepare("SELECT cursor, mode, finished_at FROM r2_gif_copy_state WHERE id = 1").bind().first();
-  if (!state) return;
-  const sameMode = String(state.mode ?? "") === mode;
-  if (sameMode && state.finished_at != null && nowSeconds() - Number(state.finished_at) < JOB_REST_SECONDS) return;
-  const start = sameMode ? String(state.cursor ?? "") : "";
-  const scanned = await db.prepare(mode === "restore" ? RESTORE_SCAN_SQL : COPY_SCAN_SQL).bind(start).all();
+  const from = await resumePass(db, "r2_gif_copy_state", mode);
+  if (from === null || !(await r2Allows(env, mode === "restore" ? "B" : "A"))) return;
+  const scanned = await db.prepare(mode === "restore" ? RESTORE_SCAN_SQL : COPY_SCAN_SQL).bind(from).all();
   const rows = (scanned.results || []).map(toCandidate);
-  let cursor = start;
-  let handled = 0;
+  const plan: Candidate[] = [];
+  let cursor = from;
   let bytes = 0;
   let stoppedEarly = false;
   for (const item of rows) {
     const size = mode === "restore" ? item.r2Size ?? 0 : item.len;
-    if (wanted(mode, item) && handled > 0 && (handled >= JOB_MAX_GIFS || bytes + size > JOB_MAX_BYTES)) {
+    if (wanted(mode, item) && plan.length > 0 && (plan.length >= JOB_MAX_GIFS || bytes + size > JOB_MAX_BYTES)) {
       stoppedEarly = true;
       break;
     }
     cursor = item.id;
     if (!wanted(mode, item)) continue;
-    handled += 1;
+    plan.push(item);
     bytes += size;
+  }
+  const finished = !stoppedEarly && rows.length < JOB_SCAN_ROWS;
+  await recordPlan(db, "r2_gif_copy_state", mode, { from, cursor, finished, planned: plan.length });
+  for (const item of plan) {
     if (mode === "restore") await restoreOne(env, db, bucket, item, tick);
     else await copyOne(env, db, bucket, mode, item, tick);
   }
-  const finishedPass = !stoppedEarly && rows.length < JOB_SCAN_ROWS;
-  await db.batch([
-    db.prepare("UPDATE r2_gif_copy_state SET cursor = ?, mode = ?, finished_at = ? WHERE id = 1")
-      .bind(finishedPass ? "" : cursor, mode, finishedPass ? nowSeconds() : null),
-  ]);
-}
-
-async function gifStillThere(db: ForumDb, gifId: string): Promise<boolean> {
-  return Boolean(await db.prepare("SELECT 1 AS ok FROM gifs WHERE id = ?").bind(gifId).first());
+  await recordDone(db, "r2_gif_copy_state", tick.copied + tick.moved + tick.restored);
 }
 
 // Copy (steps 1-3) or move (step 4) one image. The SHA-256 is computed from
@@ -263,9 +234,14 @@ async function copyOne(env: Env, db: ForumDb, bucket: MediaBucket, mode: "copy" 
     const alreadyThere = item.r2Size === bytes.length && item.r2Sha === sha256 &&
       await guardedHeadMatches(env, bucket, key, bytes.length, sha256);
     if (!alreadyThere && !(await guardedPutVerified(env, bucket, key, bytes, sha256))) {
-      // A ledger row for an object that no longer checks out must go
-      // (guardedPutVerified already deleted the object); D1 keeps the bytes.
-      if (item.r2Size !== null) await db.batch([ledgerDelete(db, item.id)]);
+      // A ledger row for an object that no longer checks out must go, but
+      // only while D1 still has the bytes: another run may have moved them.
+      if (item.r2Size !== null) {
+        await db.prepare(
+          "DELETE FROM r2_gif_objects WHERE gif_id = ? AND EXISTS " +
+          "(SELECT 1 FROM gif_chunks c WHERE c.gif_id = ? AND length(c.data) > 0)",
+        ).bind(item.id, item.id).run();
+      }
       tick.failed += 1;
       return;
     }
@@ -276,14 +252,9 @@ async function copyOne(env: Env, db: ForumDb, bucket: MediaBucket, mode: "copy" 
         markerStatement(db, item.id),
       );
     }
-    try {
-      await db.batch(statements);
-    } catch (error) {
-      // The gif went away meanwhile (the ledger's foreign key fails): nothing
-      // in D1 points at the upload any more.
-      if (!alreadyThere && !(await gifStillThere(db, item.id))) await bucket.delete(key);
-      throw error;
-    }
+    // Fails on the ledger's foreign key when the gif went away meanwhile; the
+    // drain then deletes the object.
+    await db.batch(statements);
     if (mode === "move") tick.moved += 1;
     else tick.copied += 1;
   } catch (error) {

@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS r2_gif_objects (
 CREATE TRIGGER IF NOT EXISTS r2_gif_objects_queue_delete
 AFTER DELETE ON r2_gif_objects
 BEGIN
-  INSERT OR IGNORE INTO r2_deletions (key, queued_at)
+  INSERT OR REPLACE INTO r2_deletions (key, queued_at)
   VALUES ('gifs/' || OLD.gif_id, CAST(strftime('%s', 'now') AS INTEGER));
 END;
 
@@ -36,6 +36,8 @@ CREATE TABLE IF NOT EXISTS r2_gif_copy_state (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   cursor TEXT NOT NULL DEFAULT '',
   mode TEXT NOT NULL DEFAULT '',
+  -- images the current pass has started and not finished
+  failures INTEGER NOT NULL DEFAULT 0,
   finished_at INTEGER
 );
 INSERT OR IGNORE INTO r2_gif_copy_state (id, cursor, mode, finished_at) VALUES (1, '', '', NULL);

@@ -35,7 +35,7 @@ import { wroteRow } from "./core/write-result.ts";
 import {
   createAvatarVersion, imageDimensionsStatement, imageResponse, inspectImageUpload, sniffImageMime,
 } from "./core/images.ts";
-import { d1GifBytes, discardNewGifObject, gifBytes, gifStoreStatements } from "./gif-media.ts";
+import { d1GifBytes, gifBytes, gifStoreStatements } from "./gif-media.ts";
 
 export const GIF_FIELD = "gifIds";
 
@@ -185,7 +185,6 @@ export async function handleGifUploadRoute(request: Request, env: Env, path: str
   try {
     await db.batch(statements);
   } catch (error) {
-    if (stored.inR2) await discardNewGifObject(env, id);
     // Only an admin's approved insert can trip the UNIQUE approved-hash index
     // (a twin got approved since the lookup above): converge on that twin.
     const twin = autoApprove ? await approvedGifByHash(db, hash) : null;

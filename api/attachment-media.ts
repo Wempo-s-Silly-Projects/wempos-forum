@@ -33,17 +33,21 @@
 import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import {
-  copiesOldImages, dropUnnamedObject, guardedGet, guardedHeadMatches, guardedPutVerified, joinedHexRows, mediaBucket, r2Allows, r2Only,
-  restoreRequested, sha256Hex, writesToR2, type MediaBucket,
+  copiesOldImages, drainDeletions, guardedGet, guardedHeadMatches, guardedPutVerified, joinedHexRows, mediaBucket, r2Allows, r2Only,
+  recordDone, recordPlan, restoreRequested, resumePass, sha256Hex, writesToR2, type JobMode, type MediaBucket,
 } from "./core/media-store.ts";
 import { MAX_ATTACHMENT_CHUNK_BYTES } from "./attachments.ts";
 
 type Row = Readonly<Record<string, unknown>>;
 export type MediaTick = { copied: number; moved: number; restored: number; skipped: number; failed: number; deleted: number };
-type JobMode = "copy" | "move" | "restore";
 
 const KEY_PREFIX = "attachments/";
-const KEY_RANGE_END = "attachments0";
+// 'attachments/' up to 'attachments0' ('0' follows '/') uses the primary key.
+const DRAIN = {
+  from: KEY_PREFIX, until: "attachments0",
+  imageExists: "EXISTS (SELECT 1 FROM attachments a WHERE a.id = substr(q.key, 13))",
+  ledgerExists: "EXISTS (SELECT 1 FROM r2_attachment_objects o WHERE o.attachment_id = substr(q.key, 13))",
+};
 // Job budget per tick. Free Workers get 10 ms of CPU, and reading bytes
 // (decoding D1's hex, or hashing an R2 object on restore) is the costly
 // part, so a tick reads about 1 MiB (always at least one attachment). A move
@@ -52,10 +56,6 @@ const JOB_MAX_BYTES = 1024 * 1024;
 const JOB_MAX_ATTACHMENTS = 4;
 // Chunk rows scanned per tick (an attachment has at most 6 chunks).
 const COPY_SCAN_ROWS = 24;
-// After a full pass the job rests this long before looking again (a change
-// of mode starts a new pass at once).
-const COPY_REST_SECONDS = 24 * 60 * 60;
-const DELETE_BATCH = 100;
 const SHA256_HEX = /^[0-9a-f]{64}$/;
 const CHUNK_HEX_SQL = "SELECT hex(data) AS h FROM attachment_chunks WHERE attachment_id = ? AND kind = ? ORDER BY seq";
 
@@ -98,20 +98,15 @@ export async function readAttachmentFromR2(env: Env, attachmentId: unknown, size
   return bytes && bytes.length === size ? bytes : null;
 }
 
-// After a failed D1 batch: deletes the object unless the attachment exists.
-export function dropUnusedAttachmentObject(db: ForumDb, bucket: MediaBucket, attachmentId: string): Promise<void> {
-  return dropUnnamedObject(db, bucket, attachmentKey(attachmentId), "SELECT 1 AS ok FROM attachments WHERE id = ?", [attachmentId]);
-}
-
 // Every-minute cron entry point (worker.ts scheduled).
-export async function runAttachmentMediaTick(env: Env): Promise<MediaTick> {
+export async function runAttachmentMediaTick(env: Env, withJob = true): Promise<MediaTick> {
   const tick: MediaTick = { copied: 0, moved: 0, restored: 0, skipped: 0, failed: 0, deleted: 0 };
   const bucket = mediaBucket(env);
   if (!bucket) return tick;
   const db = forumDb(env);
-  tick.deleted = await drainDeletions(db, bucket);
+  tick.deleted = await drainDeletions(db, bucket, DRAIN);
   const mode = jobMode(env);
-  if (mode) await jobStep(env, db, bucket, mode, tick);
+  if (withJob && mode) await jobStep(env, db, bucket, mode, tick);
   return tick;
 }
 
@@ -119,26 +114,6 @@ function jobMode(env: Env): JobMode | null {
   if (restoreRequested(env)) return "restore";
   if (r2Only(env)) return "move";
   return copiesOldImages(env) ? "copy" : null;
-}
-
-// Deletes queued R2 objects, but only for attachments that are really gone.
-async function drainDeletions(db: ForumDb, bucket: MediaBucket): Promise<number> {
-  const queued = await db.prepare(
-    "SELECT q.key, EXISTS (SELECT 1 FROM attachments a WHERE a.id = substr(q.key, " + (KEY_PREFIX.length + 1) + ")) AS still_there " +
-    // Only attachment keys: gifs/ and avatars/ share this queue. A prefix
-    // range ('attachments/' up to 'attachments0', '0' follows '/') uses the
-    // primary-key index.
-    "FROM r2_deletions q WHERE q.key >= ? AND q.key < ? ORDER BY q.queued_at, q.key LIMIT " + DELETE_BATCH,
-  ).bind(KEY_PREFIX, KEY_RANGE_END).all();
-  const rows = queued.results || [];
-  if (rows.length === 0) return 0;
-  const gone = rows.filter((row) => !Number(row.still_there)).map((row) => String(row.key));
-  if (gone.length > 0) await bucket.delete(gone);
-  const keys = rows.map((row) => String(row.key));
-  await db.batch([
-    db.prepare("DELETE FROM r2_deletions WHERE key IN (" + keys.map(() => "?").join(", ") + ")").bind(...keys),
-  ]);
-  return gone.length;
 }
 
 type Candidate = { id: string; kinds: Set<string>; bytes: number; r2Size: number | null; r2Sha: string };
@@ -178,38 +153,34 @@ function actionCost(action: Action, group: Candidate): number {
 }
 
 async function jobStep(env: Env, db: ForumDb, bucket: MediaBucket, mode: JobMode, tick: MediaTick): Promise<void> {
-  const state = await db.prepare("SELECT cursor, finished_at, mode FROM r2_copy_state WHERE id = 1").bind().first();
-  if (!state) return;
-  const sameMode = String(state.mode ?? "") === mode;
-  if (sameMode && state.finished_at != null && nowSeconds() - Number(state.finished_at) < COPY_REST_SECONDS) return;
+  const from = await resumePass(db, "r2_copy_state", mode);
+  if (from === null) return;
   // Over the usage caps: wait (the cursor stays put) instead of skipping rows.
   if (!(await r2Allows(env, mode === "restore" ? "B" : "A"))) return;
-  let cursor = sameMode ? String(state.cursor ?? "") : "";
   const scanned = await db.prepare(
     "SELECT c.attachment_id, c.kind, length(c.data) AS len, o.size AS r2_size, o.sha256 AS r2_sha " +
     "FROM attachment_chunks c LEFT JOIN r2_attachment_objects o ON o.attachment_id = c.attachment_id " +
     "WHERE c.attachment_id > ? ORDER BY c.attachment_id, c.kind, c.seq LIMIT " + COPY_SCAN_ROWS,
-  ).bind(cursor).all();
+  ).bind(from).all();
   const rows = scanned.results || [];
   const full = rows.length === COPY_SCAN_ROWS;
   const groups = groupCandidates(rows, full);
-  let handled = 0;
+  const plan: { action: Action; group: Candidate }[] = [];
+  let cursor = from;
   let bytes = 0;
   for (const group of groups) {
     const action = actionFor(mode, group);
     const cost = action ? actionCost(action, group) : 0;
-    if (action && handled > 0 && (handled >= JOB_MAX_ATTACHMENTS || bytes + cost > JOB_MAX_BYTES)) break;
+    if (action && plan.length > 0 && (plan.length >= JOB_MAX_ATTACHMENTS || bytes + cost > JOB_MAX_BYTES)) break;
     cursor = group.id;
     if (!action) continue;
-    handled += 1;
+    plan.push({ action, group });
     bytes += cost;
-    await runAction(env, db, bucket, action, group, tick);
   }
-  const finishedPass = !full && cursor === (groups[groups.length - 1]?.id ?? cursor);
-  await db.batch([
-    db.prepare("UPDATE r2_copy_state SET cursor = ?, finished_at = ?, mode = ? WHERE id = 1")
-      .bind(finishedPass ? "" : cursor, finishedPass ? nowSeconds() : null, mode),
-  ]);
+  const finished = !full && cursor === (groups[groups.length - 1]?.id ?? cursor);
+  await recordPlan(db, "r2_copy_state", mode, { from, cursor, finished, planned: plan.length });
+  for (const { action, group } of plan) await runAction(env, db, bucket, action, group, tick);
+  await recordDone(db, "r2_copy_state", tick.copied + tick.moved + tick.restored);
 }
 
 async function runAction(env: Env, db: ForumDb, bucket: MediaBucket, action: Action, group: Candidate, tick: MediaTick): Promise<void> {
@@ -247,13 +218,9 @@ async function copyOne(env: Env, db: ForumDb, bucket: MediaBucket, id: string, k
   const sha256 = SHA256_HEX.test(stored) ? stored : await sha256Hex(bytes);
   if (!(await guardedPutVerified(env, bucket, attachmentKey(id), bytes, sha256))) { tick.failed += 1; return; }
   const statements = [ledgerUpsert(db, id, bytes.length, sha256), ...(alsoMove ? markerSwap(db, id, kind) : [])];
-  try {
-    await db.batch(statements);
-  } catch (error) {
-    // Usually the attachment went away meanwhile (the ledger's foreign key fails).
-    await dropUnusedAttachmentObject(db, bucket, id);
-    throw error;
-  }
+  // Fails on the ledger's foreign key when the attachment went away meanwhile;
+  // the drain then deletes the object.
+  await db.batch(statements);
   if (alsoMove) tick.moved += 1;
   else tick.copied += 1;
 }

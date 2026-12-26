@@ -33,6 +33,7 @@
 //   and decode the string instead.
 import { forumDb } from "./forum-db.ts";
 import type { ForumDb } from "./forum-db.ts";
+import { nowSeconds } from "./crypto.ts";
 
 // The R2Bucket calls the media code uses (tests hand in an in-memory fake).
 export interface MediaObject { arrayBuffer(): Promise<ArrayBuffer> }
@@ -205,35 +206,90 @@ export async function guardedGet(env: Env, bucket: MediaBucket, key: string): Pr
 }
 
 // put with R2's own SHA-256 check, then head: true only when the stored
-// object has exactly this size and hash. An object that fails the check is
-// deleted again, so nothing unverified is left to serve.
+// object has exactly this size and hash. The key goes into r2_deletions
+// first, so an upload that never gets a ledger row (a failed check, a failed
+// D1 write, a killed Worker) is cleaned up by drainDeletions. Nothing here
+// deletes: another run may have just made this object the only copy.
 export async function guardedPutVerified(env: Env, bucket: MediaBucket, key: string, bytes: Uint8Array, sha256: string): Promise<boolean> {
   if (!(await r2Allows(env, "A", bytes.length)) || !(await r2Allows(env, "B"))) return false;
   try {
+    await forumDb(env).prepare(
+      "INSERT INTO r2_deletions (key, queued_at) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET queued_at = excluded.queued_at",
+    ).bind(key, nowSeconds() + UPLOAD_GRACE_SECONDS).run();
     await bucket.put(key, bytes, { sha256 });
     await noteR2(env, "A");
-    if (await guardedHeadMatches(env, bucket, key, bytes.length, sha256)) return true;
-    await bucket.delete(key);
+    return await guardedHeadMatches(env, bucket, key, bytes.length, sha256);
   } catch (error) {
     console.error("r2 upload failed; keeping D1:", error instanceof Error ? error.message : "unknown");
-    await bucket.delete(key).catch(() => undefined);
+    return false;
   }
-  return false;
 }
 
-// For an upload whose D1 write threw. D1 can report an error for a batch that
-// did commit, and from step 4 the object may then be the only copy, so it is
-// deleted only once D1 answers that no row names it (`namedSql` finds one).
-// If D1 can't say, the object stays: a stray object costs less than an image.
-export async function dropUnnamedObject(
-  db: ForumDb, bucket: MediaBucket, key: string, namedSql: string, binds: readonly unknown[],
+// ---- cleaning up ---------------------------------------------------------
+// The ONLY place objects are deleted. A queued key is due once queued_at has
+// passed. Then: nothing in D1 names the image any more, delete the object; a
+// ledger row vouches for it, just drop the queue entry; the image exists but
+// has no ledger row, leave the entry until one of those becomes true.
+const UPLOAD_GRACE_SECONDS = 10 * 60;
+const DELETE_BATCH = 90;
+export type DrainRules = {
+  readonly from: string; readonly until: string;
+  // SQL conditions over r2_deletions q.
+  readonly imageExists: string; readonly ledgerExists: string; readonly only?: string;
+};
+
+export async function drainDeletions(db: ForumDb, bucket: MediaBucket, rules: DrainRules): Promise<number> {
+  const now = nowSeconds();
+  const queued = await db.prepare(
+    "SELECT q.key, " + rules.imageExists + " AS still_there FROM r2_deletions q " +
+    "WHERE q.key >= ? AND q.key < ? AND q.queued_at <= ? " + (rules.only ?? "") +
+    " AND (NOT " + rules.imageExists + " OR " + rules.ledgerExists + ") ORDER BY q.queued_at, q.key LIMIT " + DELETE_BATCH,
+  ).bind(rules.from, rules.until, now).all();
+  const rows = queued.results || [];
+  if (rows.length === 0) return 0;
+  const gone = rows.filter((row) => !Number(row.still_there)).map((row) => String(row.key));
+  if (gone.length > 0) await bucket.delete(gone);
+  // Clears only what is still true: not an entry that a new upload of the same
+  // key pushed back meanwhile, nor one queued by an image deleted since the read.
+  const clear = (keys: readonly string[], still: string) => db.prepare(
+    "DELETE FROM r2_deletions AS q WHERE q.queued_at <= ? AND q.key IN (" + keys.map(() => "?").join(", ") + ")" + still,
+  ).bind(now, ...keys).run();
+  if (gone.length > 0) await clear(gone, "");
+  const kept = rows.filter((row) => Number(row.still_there)).map((row) => String(row.key));
+  if (kept.length > 0) await clear(kept, " AND " + rules.ledgerExists);
+  return gone.length;
+}
+
+// ---- the jobs' place -----------------------------------------------------
+// Work is written down BEFORE it starts: the cursor moves past it and it
+// counts as failed until it is done. A tick killed over its CPU limit then
+// can't repeat the same image forever, and a pass with anything left undone
+// runs again after RETRY_REST_SECONDS instead of resting a day.
+const PASS_REST_SECONDS = 24 * 60 * 60;
+const RETRY_REST_SECONDS = 10 * 60;
+export type JobMode = "copy" | "move" | "restore";
+export type StateTable = "r2_copy_state" | "r2_gif_copy_state" | "r2_avatar_copy_state";
+
+// Where to go on in `mode`, or null while resting. A new mode starts over.
+export async function resumePass(db: ForumDb, table: StateTable, mode: JobMode): Promise<string | null> {
+  const state = await db.prepare("SELECT cursor, mode, finished_at, failures FROM " + table + " WHERE id = 1").bind().first();
+  if (!state) return null;
+  if (state.mode !== mode) return "";
+  const rest = Number(state.failures) > 0 ? RETRY_REST_SECONDS : PASS_REST_SECONDS;
+  if (state.finished_at != null) return nowSeconds() - Number(state.finished_at) < rest ? null : "";
+  return String(state.cursor ?? "");
+}
+
+export async function recordPlan(
+  db: ForumDb, table: StateTable, mode: JobMode, plan: { from: string; cursor: string; finished: boolean; planned: number },
 ): Promise<void> {
-  try {
-    if (await db.prepare(namedSql).bind(...binds).first()) return;
-    await bucket.delete(key);
-  } catch (error) {
-    console.error("r2 cleanup skipped, object kept:", error instanceof Error ? error.message : "unknown");
-  }
+  await db.prepare(
+    "UPDATE " + table + " SET cursor = ?, mode = ?, finished_at = ?, failures = CASE WHEN ? = '' THEN 0 ELSE failures END + ? WHERE id = 1",
+  ).bind(plan.cursor, mode, plan.finished ? nowSeconds() : null, plan.from, plan.planned).run();
+}
+
+export async function recordDone(db: ForumDb, table: StateTable, done: number): Promise<void> {
+  if (done > 0) await db.prepare("UPDATE " + table + " SET failures = MAX(0, failures - ?) WHERE id = 1").bind(done).run();
 }
 
 export async function guardedHeadMatches(env: Env, bucket: MediaBucket, key: string, size: number, sha256: string): Promise<boolean> {

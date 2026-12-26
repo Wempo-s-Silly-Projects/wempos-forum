@@ -152,8 +152,18 @@ function queued(env: TestEnv): string[] {
   return (env.__sqlite.prepare("SELECT key FROM r2_deletions ORDER BY key").all() as { key: string }[]).map((row) => row.key);
 }
 const key = (userId: number, version: string) => `avatars/${userId}/v/${version}`;
+// Lets the ten minutes an upload's queue entry waits go by.
+function due(env: TestEnv) {
+  env.__sqlite.prepare("UPDATE r2_deletions SET queued_at = 1").run();
+}
+// Drops the entries that uploads leave behind once a ledger row vouches for
+// them, so what is left is what a change of avatar queued.
+function settledQueue(env: TestEnv): string[] {
+  const named = new Set(ledger(env).map((row) => key(row.user_id, row.version)));
+  return queued(env).filter((item) => !named.has(item));
+}
 function rearm(env: TestEnv) {
-  env.__sqlite.prepare("UPDATE r2_avatar_copy_state SET finished_at = NULL, cursor = 0").run();
+  env.__sqlite.prepare("UPDATE r2_avatar_copy_state SET finished_at = NULL, cursor = ''").run();
 }
 function d1Bytes(env: TestEnv, userId: number, column = "avatar_data"): string {
   return String((env.__sqlite.prepare(`SELECT hex(${column}) AS h FROM users WHERE id = ?`).get(userId) as { h: string }).h).toLowerCase();
@@ -216,7 +226,7 @@ test("step 2: member upload goes to D1 and R2; approve keeps the same key; re-up
   // Re-upload while pending: the old pending version's ledger row goes and its key is queued.
   const second = await upload(w.env, w.memberSession, 5);
   assert.deepEqual(ledger(w.env).map((row) => row.version), [second.version]);
-  assert.deepEqual(queued(w.env), [key(w.member, first.version)]);
+  assert.deepEqual(settledQueue(w.env), [key(w.member, first.version)]);
 
   // Approve: the pending version becomes avatar_version, same key, no copy.
   const puts = w.bucket.ops.put;
@@ -229,8 +239,9 @@ test("step 2: member upload goes to D1 and R2; approve keeps the same key; re-up
   const third = await upload(w.env, w.memberSession, 6);
   await decide(w.env, w.adminSession, w.member, "reject");
   assert.deepEqual(ledger(w.env).map((row) => row.version), [second.version]);
-  assert.deepEqual(queued(w.env).sort(), [key(w.member, first.version), key(w.member, third.version)].sort());
+  assert.deepEqual(settledQueue(w.env).sort(), [key(w.member, first.version), key(w.member, third.version)].sort());
 
+  due(w.env);
   const tick = await runAvatarMediaTick(w.env);
   assert.equal(tick.deleted, 2);
   assert.deepEqual([...w.bucket.objects.keys()], [key(w.member, second.version)]);
@@ -245,7 +256,7 @@ test("step 2: an admin's upload is approved at once and replaces the old approve
   assert.ok(Number(userRow(w.env, w.admin).alen) > 0);
   const second = await upload(w.env, w.adminSession, 8);
   assert.deepEqual(ledger(w.env, w.admin).map((row) => row.version), [second.version]);
-  assert.deepEqual(queued(w.env), [key(w.admin, first.version)]);
+  assert.deepEqual(settledQueue(w.env), [key(w.admin, first.version)]);
   await runAvatarMediaTick(w.env);
   assert.deepEqual([...w.bucket.objects.keys()], [key(w.admin, second.version)]);
 });
@@ -298,7 +309,7 @@ test("step 4: uploads keep only the X'' marker in D1; approve, re-upload, reject
 
   const second = await upload(w.env, w.memberSession, 12);
   await decide(w.env, w.adminSession, w.member, "reject");
-  assert.deepEqual(queued(w.env), [key(w.member, second.version)]);
+  assert.deepEqual(settledQueue(w.env), [key(w.member, second.version)]);
   assert.deepEqual(await serve(w.env, w.member), plainPublic, "the approved avatar is back");
 
   const boss = await upload(w.env, w.adminSession, 13);
@@ -324,7 +335,10 @@ test("step 4 move job: verified D1 bytes become the marker; a bad head() keeps t
   assert.equal(refused.moved, 0);
   assert.equal(refused.failed, 2);
   assert.ok(Number(userRow(w.env, w.member).alen) > 0 && Number(userRow(w.env, w.member).plen) > 0);
-  assert.equal(bad.objects.size, 0, "unverified objects are deleted again");
+  assert.deepEqual(ledger(w.env), []);
+  due(w.env);
+  assert.equal((await runAvatarMediaTick(w.env, false)).deleted, 0, "the avatars still exist, so their keys only wait");
+  assert.equal(queued(w.env).length, 2);
 
   setVars(w.env, { MEDIA: w.bucket });
   rearm(w.env);
@@ -392,7 +406,7 @@ test("the drain never touches old avatars/<id> keys or other kinds, and never de
   const live = await upload(w.env, w.memberSession, 22);
   w.bucket.objects.set("avatars/" + w.member, png(1));
   w.bucket.objects.set("attachments/abc", png(2));
-  const insert = w.env.__sqlite.prepare("INSERT INTO r2_deletions (key, queued_at) VALUES (?, 1)");
+  const insert = w.env.__sqlite.prepare("INSERT OR REPLACE INTO r2_deletions (key, queued_at) VALUES (?, 1)");
   insert.run("avatars/" + w.member);
   insert.run("attachments/abc");
   insert.run(key(w.member, live.version)); // what a table rebuild could queue

@@ -26,6 +26,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import worker from "../worker.ts";
 import { gifBytes, runGifMediaTick } from "../api/gif-media.ts";
+import { runMediaTick } from "../api/media-tick.ts";
 import { flushR2Usage, resetR2UsageForTests } from "../api/core/media-store.ts";
 import { ROLE_ADMIN_DB } from "../api/core/roles.ts";
 import { makeEnv, type TestEnv } from "./helpers/d1.ts";
@@ -162,8 +163,12 @@ function d1Bytes(env: TestEnv, id: string): Uint8Array {
 function queued(env: TestEnv): string[] {
   return (env.__sqlite.prepare("SELECT key FROM r2_deletions ORDER BY key").all() as { key: string }[]).map((row) => row.key);
 }
+// Lets the ten minutes an upload's queue entry waits go by.
+function due(env: TestEnv) {
+  env.__sqlite.prepare("UPDATE r2_deletions SET queued_at = 1").run();
+}
 function resetPass(env: TestEnv) {
-  env.__sqlite.prepare("UPDATE r2_gif_copy_state SET finished_at = NULL").run();
+  env.__sqlite.prepare("UPDATE r2_gif_copy_state SET finished_at = NULL, cursor = ''").run();
 }
 
 test("step 0 (and no binding): uploads stay in D1, nothing touches R2, the tick only drains", async () => {
@@ -328,7 +333,12 @@ test("step 4 move never drops D1 bytes when head() doesn't check out", async () 
   assert.equal(tick.failed, 1);
   assert.ok(chunkLens(env, gif.id).every((len) => len > 0));
   assert.equal(ledger(env, gif.id), null);
-  assert.equal(bucket.objects.size, 0, "the unverified object was deleted");
+  // The unverified object waits in the queue, and goes once its gif has gone.
+  due(env);
+  assert.equal((await runGifMediaTick(env, false)).deleted, 0);
+  env.__sqlite.prepare("DELETE FROM gifs WHERE id = ?").run(gif.id);
+  assert.equal((await runGifMediaTick(env, false)).deleted, 1);
+  assert.equal(bucket.objects.size, 0);
 });
 
 test("restore (MEDIA_RESTORE=yes at step 3): marker-only gifs get their D1 bytes back, SHA-256 checked; ledger stays", async () => {
@@ -387,7 +397,7 @@ test("re-upload of an existing gif id (missing bytes) refreshes R2 and the ledge
   assert.equal((await serveGif(env, gif.id)).status, 200);
 
   // At step 1 the replacement is D1-only, so the old ledger row is dropped
-  // (queued deletion is dequeued, not executed: the gif still exists).
+  // and the queued key waits: the gif still exists, so nothing is deleted.
   setStep(env, bucket, 1);
   bucket.objects.delete("gifs/" + gif.id);
   env.__sqlite.prepare("DELETE FROM gif_chunks WHERE gif_id = ?").run(gif.id);
@@ -397,8 +407,90 @@ test("re-upload of an existing gif id (missing bytes) refreshes R2 and the ledge
   assert.deepEqual(queued(env), ["gifs/" + gif.id]);
   const tick = await runGifMediaTick(env);
   assert.equal(tick.deleted, 0);
-  assert.deepEqual(queued(env).filter((k) => k.startsWith("gifs/")), []);
+  assert.equal(tick.copied, 1);
   assert.ok(chunkLens(env, gif.id).every((len) => len > 0));
+  // The copy gave it a ledger row again, so the entry goes and the object stays.
+  due(env);
+  assert.equal((await runGifMediaTick(env)).deleted, 0);
+  assert.deepEqual(queued(env), []);
+  assert.ok(bucket.objects.has("gifs/" + gif.id));
+});
+
+test("overlapping ticks: a failed check in one never costs the only copy the other just made", async () => {
+  const { env, admin } = await world();
+  const gif = await uploadGif(env, admin, 30);
+  const bucket = fakeBucket();
+  setStep(env, bucket, 1);
+  assert.equal((await runGifMediaTick(env)).copied, 1);
+  const before = await serveGif(env, gif.id);
+
+  // The slow tick has read the D1 bytes. Before its check answers, another
+  // tick moves the image; then the slow tick's check and upload both fail.
+  let overlapped = false;
+  const slow: Bucket = {
+    ...bucket,
+    async head() {
+      if (overlapped) return null;
+      overlapped = true;
+      setStep(env, bucket, 4);
+      resetPass(env);
+      assert.equal((await runGifMediaTick(env)).moved, 1);
+      return null;
+    },
+    async put() { throw new Error("R2 is having a moment"); },
+  };
+  setStep(env, slow, 4);
+  assert.equal((await runGifMediaTick(env)).failed, 1);
+  assert.ok(overlapped);
+
+  setStep(env, bucket, 4);
+  assert.deepEqual(chunkLens(env, gif.id), [0], "R2 has the only copy");
+  assert.ok(ledger(env, gif.id));
+  due(env);
+  assert.equal((await runGifMediaTick(env, false)).deleted, 0);
+  assert.ok(bucket.objects.has("gifs/" + gif.id));
+  assert.deepEqual(await serveGif(env, gif.id), before);
+});
+
+test("a tick that dies halfway leaves its place behind, and its pass runs again after ten minutes", async () => {
+  const { env, admin } = await world();
+  const gif = await uploadGif(env, admin, 31);
+  const bucket = fakeBucket();
+  // An upload that never answers is what a killed Worker leaves behind.
+  const started = Promise.withResolvers<void>();
+  const hung: Bucket = { ...bucket, put: () => { started.resolve(); return new Promise<never>(() => {}); } };
+  setStep(env, hung, 1);
+  void runGifMediaTick(env);
+  await started.promise;
+  const state = env.__sqlite.prepare("SELECT cursor, failures FROM r2_gif_copy_state").get() as { cursor: string; failures: number };
+  assert.deepEqual({ ...state }, { cursor: gif.id, failures: 1 });
+
+  setStep(env, bucket, 1);
+  const finishedAgo = (minutes: number) => env.__sqlite.prepare("UPDATE r2_gif_copy_state SET finished_at = ?")
+    .run(Math.floor(Date.now() / 1000) - minutes * 60);
+  finishedAgo(9);
+  assert.deepEqual(await runGifMediaTick(env), ZERO_TICK);
+  finishedAgo(11);
+  assert.equal((await runGifMediaTick(env)).copied, 1);
+  assert.ok(ledger(env, gif.id));
+  // Nothing failed this time, so the next pass is a day away.
+  await uploadGif(env, admin, 34);
+  finishedAgo(11);
+  assert.deepEqual(await runGifMediaTick(env), ZERO_TICK);
+});
+
+test("one tick moves images of one kind, and the kind that goes first takes turns", async () => {
+  const { env, author, admin } = await world();
+  await uploadGif(env, admin, 32);
+  const form = new FormData();
+  form.append("avatar", new File([png(33)], "me.png", { type: "image/png" }));
+  const response = await worker.fetch(new Request(ORIGIN + "/api/me/avatar", { method: "POST", headers: headersFor(author), body: form }), env, ctx);
+  assert.equal(response.status, 200);
+  const bucket = fakeBucket();
+  setStep(env, bucket, 1);
+  const minute = (value: number) => new Date(Date.UTC(2026, 11, 26, 12, value));
+  assert.deepEqual(Object.keys(await runMediaTick(env, minute(1))), ["gifs"]);
+  assert.deepEqual(Object.keys(await runMediaTick(env, minute(2))), ["avatars"]);
 });
 
 test("reject, revoke and TAKE-IT-DOWN-style deletes queue the gif object, and the tick deletes it", async () => {
@@ -437,6 +529,33 @@ test("the gif drain never deletes an object whose gif still exists", async () =>
   assert.equal((await serveGif(env, gif.id)).status, 200);
 });
 
+test("a gif deleted while the drain is running still has its object deleted", async () => {
+  const { env, admin } = await world();
+  const bucket = fakeBucket();
+  setStep(env, bucket, 2);
+  const gif = await uploadGif(env, admin, 35);
+  due(env);
+  // The drain has read the queue and seen the gif. The gif goes just before
+  // the drain clears the entries it read.
+  const db = (env as unknown as { FORUM_DB: { prepare(sql: string): unknown } }).FORUM_DB;
+  const prepare = db.prepare.bind(db);
+  let removed = false;
+  db.prepare = (sql: string) => {
+    if (!removed && sql.startsWith("DELETE FROM r2_deletions")) {
+      removed = true;
+      env.__sqlite.prepare("DELETE FROM gifs WHERE id = ?").run(gif.id);
+      due(env); // the same second, or D1's clock a little behind the Worker's
+    }
+    return prepare(sql);
+  };
+  await runGifMediaTick(env, false);
+  db.prepare = prepare;
+  assert.ok(removed);
+  assert.deepEqual(queued(env), ["gifs/" + gif.id], "the new entry survives");
+  assert.equal((await runGifMediaTick(env, false)).deleted, 1);
+  assert.equal(bucket.objects.size, 0);
+});
+
 test("library-gif references in posts keep serving at steps 0 to 3", async () => {
   const { env, author, admin } = await world();
   const bucket = fakeBucket();
@@ -465,4 +584,40 @@ test("library-gif references serve at step 4", {
   const gif = await uploadGif(env, admin, 25);
   const attachmentId = await postWithGif(env, author, gif.id);
   assert.equal((await serve(env, "/api/attachments/" + attachmentId)).status, 200);
+});
+
+test("without MEDIA nothing needs the R2 tables (production before 0142-0145)", async () => {
+  const { env, author, admin } = await world();
+  for (const trigger of ["r2_attachment_objects_queue_delete", "r2_gif_objects_queue_delete", "r2_avatar_objects_queue_delete", "users_avatar_version_ledger_cleanup"]) {
+    env.__sqlite.exec("DROP TRIGGER " + trigger);
+  }
+  for (const table of ["r2_attachment_objects", "r2_gif_objects", "r2_avatar_objects", "r2_deletions", "r2_usage", "r2_copy_state", "r2_gif_copy_state", "r2_avatar_copy_state"]) {
+    env.__sqlite.exec("DROP TABLE " + table);
+  }
+  const post = new FormData();
+  post.append("title", "pics");
+  post.append("body", "look at this");
+  post.append("images", new File([png(70)], "pic.png", { type: "image/png" }));
+  const posted = await worker.fetch(new Request(ORIGIN + "/api/posts", { method: "POST", headers: headersFor(author), body: post }), env, ctx);
+  assert.equal(posted.status, 201, await posted.clone().text());
+  const desk = await call(env, "/api/admin/attachments", { session: admin });
+  assert.equal(desk.status, 200);
+  const listed = (await desk.json<{ attachments: { id: string; sizeBytes: number }[] }>()).attachments;
+  assert.equal(listed[0]?.sizeBytes, png(70).length);
+  assert.equal((await call(env, "/api/attachments/" + listed[0]?.id, { session: author })).status, 200);
+
+  const gif = await uploadGif(env, admin, 71);
+  env.__sqlite.prepare("DELETE FROM gif_chunks WHERE gif_id = ?").run(gif.id);
+  assert.equal((await uploadGif(env, admin, 71)).body.restored, true);
+  assert.equal((await serveGif(env, gif.id)).status, 200);
+
+  const avatar = new FormData();
+  avatar.append("avatar", new File([png(72)], "me.png", { type: "image/png" }));
+  const saved = await worker.fetch(new Request(ORIGIN + "/api/me/avatar", { method: "POST", headers: headersFor(admin), body: avatar }), env, ctx);
+  assert.equal(saved.status, 200, await saved.clone().text());
+  const { avatarUrl } = await saved.json<{ avatarUrl: string }>();
+  assert.equal((await call(env, avatarUrl)).status, 200);
+  // Same with the binding at step 0: a plain avatar view reads D1 only.
+  setStep(env, fakeBucket(), 0);
+  assert.equal((await call(env, avatarUrl)).status, 200);
 });

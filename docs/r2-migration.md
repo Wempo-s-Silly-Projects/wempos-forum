@@ -28,7 +28,18 @@ the `MEDIA` binding, it is 0.
 `MEDIA_RESTORE = "yes"`. Images that only live in R2 keep being served from R2
 while the cron writes them back into D1. Don't go to step 0, and don't remove
 the `MEDIA` binding, until the restore is done: at 0 an image that has only
-its marker left is a 404.
+its marker left is a 404. It is done when all three of these are 0:
+
+```sql
+SELECT COUNT(*) FROM r2_attachment_objects o WHERE NOT EXISTS
+  (SELECT 1 FROM attachment_chunks c WHERE c.attachment_id = o.attachment_id AND length(c.data) > 0);
+SELECT COUNT(*) FROM r2_gif_objects o WHERE NOT EXISTS
+  (SELECT 1 FROM gif_chunks c WHERE c.gif_id = o.gif_id AND length(c.data) > 0);
+SELECT COUNT(*) FROM users WHERE length(avatar_data) = 0 OR length(pending_avatar_data) = 0;
+```
+
+**Previews** share beta's database and bucket but run at step 0. Once beta is
+at step 4, images that only live in R2 are 404s in a Preview. Nothing is lost.
 
 ## Before each step
 
@@ -62,16 +73,21 @@ its marker left is a 404.
   the only functions that fetch bytes. Don't read the chunk tables directly:
   at step 4 they hold only markers. Who may see an image is decided before
   these are called, from D1 rows.
-- **Deleting:** removing the D1 row in any way removes the ledger row, and a
-  trigger queues the object in `r2_deletions`. The cron deletes it within a
-  minute or so, and only if nothing in D1 names it any more.
-- **Failed writes:** after a failed D1 write, an uploaded object is removed
-  only once D1 confirms no row names it. D1 can report an error for a write
-  that went through, and from step 4 the object may be the only copy.
-- **The cron job** (`api/media-tick.ts`) handles a few images a minute, keeps
-  its place in the `r2_*copy_state` tables, and rests a day after a full pass.
-  That daily pass also picks up images the community importer writes to D1.
-  Changing the step starts a new pass at once.
+- **Deleting:** `drainDeletions` in `api/core/media-store.ts` is the only code
+  that deletes from R2. Removing the D1 row in any way removes the ledger row,
+  and a trigger queues the object in `r2_deletions`. The cron deletes it
+  within a minute or so, and only if nothing in D1 names it any more.
+- **Failed writes:** every upload queues its own key first, ten minutes ahead.
+  If a ledger row turns up, the entry is dropped. If the image is gone from
+  D1, the object is deleted. Otherwise the entry waits. Never delete an object
+  straight after a failed write: D1 can report an error for a write that went
+  through, and from step 4 the object may be the only copy.
+- **The cron job** (`api/media-tick.ts`) handles a few images of one kind a
+  minute, and the kind that goes first takes turns. It writes its place to the
+  `r2_*copy_state` tables before it starts, so a tick that dies can't repeat
+  the same image forever. After a full pass it rests a day, or ten minutes if
+  `failures` isn't 0. The daily pass also picks up images the community
+  importer writes to D1. Changing the step starts a new pass at once.
 
 ## The usage guard
 

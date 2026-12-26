@@ -34,7 +34,7 @@ import {
   cachedImageResponse, createAvatarVersion, imageResponse, inspectImageUpload, sniffImageMime,
 } from "./core/images.ts";
 import {
-  avatarLedgerStatement, dropUnrecordedAvatarObject, fetchAvatarBytes, placeAvatarUpload,
+  avatarLedgerStatement, fetchAvatarBytes, placeAvatarUpload,
 } from "./avatar-media.ts";
 
 export const MAX_AVATAR_BYTES = 1024 * 1024;
@@ -169,17 +169,9 @@ async function handleAvatarUploadRoute(request: Request, env: Env, url: URL, pat
       : "UPDATE users SET pending_avatar_mime = ?, pending_avatar_data = " + dataSql + ", " +
         "pending_avatar_updated_at = ?, pending_avatar_version = ?, avatar_status = 'pending' " + banGuard,
     ).bind(mime, ...dataBinds, updatedAt, avatarVersion, userId, userId, nowSeconds());
-    let result;
-    try {
-      [result] = await db.batch(plan.ledger
-        ? [update, avatarLedgerStatement(db, userId, avatarVersion, plan.ledger)]
-        : [update]);
-    } catch (error) {
-      if (plan.ledger) await dropUnrecordedAvatarObject(env, userId, avatarVersion);
-      throw error;
-    }
-    // At least one row (wroteRow): D1 also counts the trigger's rows.
-    if (!wroteRow(result) && plan.ledger) await dropUnrecordedAvatarObject(env, userId, avatarVersion);
+    const [result] = await db.batch(plan.ledger
+      ? [update, avatarLedgerStatement(db, userId, avatarVersion, plan.ledger)]
+      : [update]);
     requireMutationApplied(result);
     return json({
       avatarUrl: "/api/avatars/" + session.user.id + "?v=" + avatarVersion,

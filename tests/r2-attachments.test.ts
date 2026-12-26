@@ -328,8 +328,13 @@ test("step 4: new uploads go to R2 only (marker + ledger), served and listed lik
   assert.deepEqual(chunks(env, id), [{ kind: "approved", seq: 0, len: 0 }]);
   assert.deepEqual(await serve(env, id, null), await serve(plain.env, plainId, null));
   const posts = await call(env, "/api/posts?limit=5");
-  assert.match(await posts.text(), new RegExp(id));
+  assert.ok((await posts.text()).includes(id));
 });
+
+// Lets the ten minutes an upload's queue entry waits go by.
+function due(env: TestEnv) {
+  env.__sqlite.prepare("UPDATE r2_deletions SET queued_at = 1").run();
+}
 
 test("step 4: a failed R2 upload falls back to D1 bytes with no ledger row", async () => {
   const { env, author } = await world();
@@ -339,8 +344,14 @@ test("step 4: a failed R2 upload falls back to D1 bytes with no ledger row", asy
   const id = await upload(env, author, 11);
   assert.ok(hasD1Bytes(env, id));
   assert.equal(ledger(env, id), undefined);
-  assert.equal(bucket.objects.size, 0, "an unverified object is deleted again");
   assert.equal((await serve(env, id, author)).status, 200);
+  // The unverified object waits in the queue, and goes once its image has gone.
+  due(env);
+  assert.equal((await runAttachmentMediaTick(env, false)).deleted, 0);
+  env.__sqlite.prepare("DELETE FROM attachments WHERE id = ?").run(id);
+  assert.equal((await runAttachmentMediaTick(env, false)).deleted, 1);
+  assert.equal(bucket.objects.size, 0);
+  assert.equal(count(env, "SELECT COUNT(*) AS n FROM r2_deletions"), 0);
 });
 
 test("step 4 move: ledger rows move without a new upload, others copy-then-move, served bytes unchanged", async () => {
@@ -518,7 +529,8 @@ test("the deletion queue only deletes objects whose attachment is gone, and leav
   assert.equal(tick.deleted, 0);
   assert.ok(bucket.objects.has("attachments/" + id));
   assert.ok(bucket.objects.has(gifKey), "a queued gif object is left alone");
-  assert.deepEqual(env.__sqlite.prepare("SELECT key FROM r2_deletions").all().map((r) => (r as { key: string }).key), [gifKey]);
+  assert.deepEqual(env.__sqlite.prepare("SELECT key FROM r2_deletions ORDER BY key").all().map((r) => (r as { key: string }).key),
+    ["attachments/" + id, gifKey], "the attachment's entry waits until a ledger row vouches for it or it is gone");
 });
 
 // D1 can commit a batch and still report an error (a dropped connection).

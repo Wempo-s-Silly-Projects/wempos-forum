@@ -36,29 +36,34 @@ import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { wroteRow } from "./core/write-result.ts";
 import {
-  copiesOldImages, dropUnnamedObject, guardedGet, guardedHeadMatches, guardedPutVerified, joinedHexRows, mediaBucket, noteR2,
-  r2Only, readsFromR2, restoreRequested, sha256Hex, writesToR2, type MediaBucket,
+  copiesOldImages, drainDeletions, guardedGet, guardedHeadMatches, guardedPutVerified, joinedHexRows, mediaBucket, noteR2, r2Allows,
+  r2Only, readsFromR2, recordDone, recordPlan, restoreRequested, resumePass, sha256Hex, writesToR2, type JobMode, type MediaBucket,
 } from "./core/media-store.ts";
 
 export type AvatarSet = "approved" | "pending";
 export type AvatarLedger = { readonly size: number; readonly sha256: string };
 export type AvatarMediaTick = { copied: number; moved: number; restored: number; skipped: number; failed: number; deleted: number };
 type Row = Readonly<Record<string, unknown>>;
-type CopyMode = "copy" | "move" | "restore";
 
 const KEY_PREFIX = "avatars/";
-const VERSIONED_KEY = /^avatars\/[1-9][0-9]*\/v\/.+$/;
+// Only 'avatars/<id>/v/<version>' keys; old 'avatars/<id>' ones aren't ours.
+const NAMED_VERSION = "FROM users u WHERE u.id = CAST(substr(q.key, 9, instr(substr(q.key, 9), '/') - 1) AS INTEGER) ";
+const DRAIN = {
+  from: KEY_PREFIX, until: "avatars0", only: "AND q.key LIKE 'avatars/%/v/%'",
+  imageExists: "EXISTS (SELECT 1 " + NAMED_VERSION +
+    "AND (q.key = 'avatars/' || u.id || '/v/' || u.avatar_version OR q.key = 'avatars/' || u.id || '/v/' || u.pending_avatar_version))",
+  ledgerExists: "EXISTS (SELECT 1 " + NAMED_VERSION +
+    "AND EXISTS (SELECT 1 FROM r2_avatar_objects o WHERE o.user_id = u.id AND q.key = 'avatars/' || o.user_id || '/v/' || o.version))",
+};
 const COLUMNS: Readonly<Record<AvatarSet, { readonly data: string; readonly version: string }>> = {
   approved: { data: "avatar_data", version: "avatar_version" },
   pending: { data: "pending_avatar_data", version: "pending_avatar_version" },
 };
 // Copy job budget per tick: avatars are at most 1 MiB, so a few sets and
-// ~4 MiB; users scanned per tick (keyset cursor, never the whole table).
+// ~1 MiB; users scanned per tick (keyset cursor, never the whole table).
 const COPY_MAX_SETS = 4;
-const COPY_MAX_BYTES = 4 * 1024 * 1024;
+const COPY_MAX_BYTES = 1024 * 1024;
 const COPY_SCAN_USERS = 16;
-const COPY_REST_SECONDS = 24 * 60 * 60;
-const DELETE_BATCH = 100;
 
 export function avatarKey(userId: unknown, version: unknown): string {
   return KEY_PREFIX + String(userId) + "/v/" + String(version);
@@ -94,15 +99,19 @@ export async function fetchAvatarBytes(env: Env, userId: number, set: AvatarSet,
   if (typeof version !== "string" || version === "") return null;
   const db = forumDb(env);
   const bucket = mediaBucket(env);
-  const ledger = bucket ? await ledgerRow(db, userId, version) : null;
-  if (bucket && ledger && readsFromR2(env)) {
-    const fromR2 = await guardedGet(env, bucket, avatarKey(userId, version));
-    if (fromR2 && fromR2.length === ledger.size) return fromR2;
-    await noteR2(env, "fallback");
+  if (bucket && readsFromR2(env)) {
+    const stored = await ledgerRow(db, userId, version);
+    if (stored) {
+      const fromR2 = await guardedGet(env, bucket, avatarKey(userId, version));
+      if (fromR2 && fromR2.length === stored.size) return fromR2;
+      await noteR2(env, "fallback");
+    }
     return readD1Avatar(db, userId, set, version);
   }
   const fromD1 = await readD1Avatar(db, userId, set, version);
-  if (fromD1 || !bucket || !ledger) return fromD1;
+  if (fromD1 || !bucket) return fromD1;
+  const ledger = await ledgerRow(db, userId, version);
+  if (!ledger) return null;
   const rescued = await guardedGet(env, bucket, avatarKey(userId, version));
   return rescued && rescued.length === ledger.size ? rescued : null;
 }
@@ -140,51 +149,18 @@ export function avatarLedgerStatement(db: ForumDb, userId: number, version: stri
   ).bind(userId, version, ledger.size, ledger.sha256, nowSeconds(), userId, version, version);
 }
 
-// After an avatar write that threw or changed no row: deletes the object
-// unless the users row names this version after all.
-export async function dropUnrecordedAvatarObject(env: Env, userId: number, version: string): Promise<void> {
-  const bucket = mediaBucket(env);
-  if (!bucket) return;
-  await dropUnnamedObject(
-    forumDb(env), bucket, avatarKey(userId, version),
-    "SELECT 1 AS ok FROM users WHERE id = ? AND (avatar_version = ? OR pending_avatar_version = ?)", [userId, version, version],
-  );
-}
-
 // ---- minute tick -----------------------------------------------------------
 
-export async function runAvatarMediaTick(env: Env): Promise<AvatarMediaTick> {
+export async function runAvatarMediaTick(env: Env, withJob = true): Promise<AvatarMediaTick> {
   const tick: AvatarMediaTick = { copied: 0, moved: 0, restored: 0, skipped: 0, failed: 0, deleted: 0 };
   const bucket = mediaBucket(env);
   if (!bucket) return tick;
   const db = forumDb(env);
-  tick.deleted = await drainAvatarDeletions(db, bucket);
-  const mode: CopyMode | null = restoreRequested(env) ? "restore" : r2Only(env) ? "move" : copiesOldImages(env) ? "copy" : null;
+  tick.deleted = await drainDeletions(db, bucket, DRAIN);
+  if (!withJob) return tick;
+  const mode: JobMode | null = restoreRequested(env) ? "restore" : r2Only(env) ? "move" : copiesOldImages(env) ? "copy" : null;
   if (mode) await copyPass(env, db, bucket, mode, tick);
   return tick;
-}
-
-// Deletes queued avatars/<id>/v/<version> objects that no users row names.
-// Other keys in r2_deletions (attachments, GIFs, old avatars/<id>) are left
-// alone for their own drains.
-async function drainAvatarDeletions(db: ForumDb, bucket: MediaBucket): Promise<number> {
-  const queued = await db.prepare(
-    "SELECT q.key, EXISTS (SELECT 1 FROM users u " +
-    "WHERE u.id = CAST(substr(q.key, 9, instr(substr(q.key, 9), '/') - 1) AS INTEGER) " +
-    "AND (q.key = 'avatars/' || u.id || '/v/' || u.avatar_version OR q.key = 'avatars/' || u.id || '/v/' || u.pending_avatar_version)" +
-    ") AS still_used FROM r2_deletions q WHERE q.key LIKE 'avatars/%/v/%' ORDER BY q.queued_at, q.key LIMIT " + DELETE_BATCH,
-  ).bind().all();
-  const rows = queued.results || [];
-  if (rows.length === 0) return 0;
-  const gone = rows
-    .filter((row) => !Number(row.still_used) && VERSIONED_KEY.test(String(row.key)))
-    .map((row) => String(row.key));
-  if (gone.length > 0) await bucket.delete(gone);
-  const keys = rows.map((row) => String(row.key));
-  await db.batch([
-    db.prepare("DELETE FROM r2_deletions WHERE key IN (" + keys.map(() => "?").join(", ") + ")").bind(...keys),
-  ]);
-  return gone.length;
 }
 
 type AvatarSetRow = { userId: number; set: AvatarSet; version: string; length: number; ledger: AvatarLedger | null };
@@ -205,12 +181,9 @@ function setsOf(row: Row): AvatarSetRow[] {
   return sets;
 }
 
-async function copyPass(env: Env, db: ForumDb, bucket: MediaBucket, mode: CopyMode, tick: AvatarMediaTick): Promise<void> {
-  const state = await db.prepare("SELECT cursor, finished_at, mode FROM r2_avatar_copy_state WHERE id = 1").bind().first();
-  if (!state) return;
-  const sameMode = state.mode === mode;
-  if (sameMode && state.finished_at != null && nowSeconds() - Number(state.finished_at) < COPY_REST_SECONDS) return;
-  const start = sameMode ? Number(state.cursor) || 0 : 0;
+async function copyPass(env: Env, db: ForumDb, bucket: MediaBucket, mode: JobMode, tick: AvatarMediaTick): Promise<void> {
+  const from = await resumePass(db, "r2_avatar_copy_state", mode);
+  if (from === null || !(await r2Allows(env, mode === "restore" ? "B" : "A"))) return;
   const scanned = await db.prepare(
     "SELECT u.id, u.avatar_version AS a_version, length(u.avatar_data) AS a_len, " +
     "u.pending_avatar_version AS p_version, length(u.pending_avatar_data) AS p_len, " +
@@ -218,35 +191,36 @@ async function copyPass(env: Env, db: ForumDb, bucket: MediaBucket, mode: CopyMo
     "LEFT JOIN r2_avatar_objects a ON a.user_id = u.id AND a.version = u.avatar_version " +
     "LEFT JOIN r2_avatar_objects p ON p.user_id = u.id AND p.version = u.pending_avatar_version " +
     "WHERE u.id > ? AND (u.avatar_data IS NOT NULL OR u.pending_avatar_data IS NOT NULL) ORDER BY u.id LIMIT " + COPY_SCAN_USERS,
-  ).bind(start).all();
+  ).bind(Number(from) || 0).all();
   const rows = scanned.results || [];
-  let cursor = start;
-  let handled = 0;
+  const plan: AvatarSetRow[] = [];
+  let cursor = from;
   let bytes = 0;
   let stoppedEarly = false;
   for (const row of rows) {
     const work = setsOf(row).filter((item) => needsWork(mode, item));
     const cost = work.reduce((sum, item) => sum + Math.max(item.length, item.ledger?.size ?? 0), 0);
-    if (handled > 0 && (handled + work.length > COPY_MAX_SETS || bytes + cost > COPY_MAX_BYTES)) { stoppedEarly = true; break; }
-    for (const item of work) await handleSet(env, db, bucket, mode, item, tick);
-    handled += work.length;
+    if (work.length > 0 && plan.length > 0 && (plan.length + work.length > COPY_MAX_SETS || bytes + cost > COPY_MAX_BYTES)) {
+      stoppedEarly = true;
+      break;
+    }
+    plan.push(...work);
     bytes += cost;
-    cursor = Number(row.id);
+    cursor = String(row.id);
   }
-  const finishedPass = !stoppedEarly && rows.length < COPY_SCAN_USERS;
-  await db.batch([
-    db.prepare("UPDATE r2_avatar_copy_state SET cursor = ?, finished_at = ?, mode = ? WHERE id = 1")
-      .bind(finishedPass ? 0 : cursor, finishedPass ? nowSeconds() : null, mode),
-  ]);
+  const finished = !stoppedEarly && rows.length < COPY_SCAN_USERS;
+  await recordPlan(db, "r2_avatar_copy_state", mode, { from, cursor, finished, planned: plan.length });
+  for (const item of plan) await handleSet(env, db, bucket, mode, item, tick);
+  await recordDone(db, "r2_avatar_copy_state", tick.copied + tick.moved + tick.restored);
 }
 
-function needsWork(mode: CopyMode, item: AvatarSetRow): boolean {
+function needsWork(mode: JobMode, item: AvatarSetRow): boolean {
   if (mode === "restore") return item.length === 0;
   if (item.length === 0) return false;
   return mode === "move" || item.ledger === null;
 }
 
-async function handleSet(env: Env, db: ForumDb, bucket: MediaBucket, mode: CopyMode, item: AvatarSetRow, tick: AvatarMediaTick): Promise<void> {
+async function handleSet(env: Env, db: ForumDb, bucket: MediaBucket, mode: JobMode, item: AvatarSetRow, tick: AvatarMediaTick): Promise<void> {
   try {
     if (mode === "restore") await restoreSet(env, db, bucket, item, tick);
     else await copySet(env, db, bucket, mode, item, tick);
@@ -281,8 +255,7 @@ async function copySet(env: Env, db: ForumDb, bucket: MediaBucket, mode: "copy" 
   }
   const results = await db.batch(statements);
   if (!wroteRow(results[0])) {
-    // The version went away meanwhile: nothing names the object.
-    if (!verified) await bucket.delete(key);
+    // The version went away meanwhile; the drain deletes the object.
     tick.skipped += 1;
     return;
   }
