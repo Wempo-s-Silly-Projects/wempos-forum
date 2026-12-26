@@ -166,6 +166,13 @@
     ],
     "content": "A member's private saved posts."
   },
+  "api/boot-island.ts": {
+    "surfaces": [
+      "posts",
+      "profiles"
+    ],
+    "content": "Puts a page's first reads in the page itself, through the same checks as the routes they come from. Stores nothing."
+  },
   "api/branding.ts": {
     "surfaces": [
       "staff"
@@ -605,6 +612,30 @@
       "posts"
     ],
     "content": "Public posts picked by a filter."
+  },
+  "api/live/hub.ts": {
+    "surfaces": [
+      "posts",
+      "chat",
+      "dms",
+      "profiles"
+    ],
+    "content": "Tells open tabs that something is new, as ids and counts, and who is online. Never the text."
+  },
+  "api/live/live.ts": {
+    "surfaces": [
+      "profiles"
+    ],
+    "content": "Opens a live connection and records that the member is online. No posts."
+  },
+  "api/live/scan.ts": {
+    "surfaces": [
+      "posts",
+      "chat",
+      "dms",
+      "profiles"
+    ],
+    "content": "Finds the ids of new public replies and messages, and who is online. Never reads the text."
   },
   "api/maintenance.ts": {
     "surfaces": [

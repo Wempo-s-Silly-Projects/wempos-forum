@@ -152,6 +152,7 @@ Every server module, what member content it carries and the paths named in it.
 | [api/bookmark-folders.ts](../../api/bookmark-folders.ts) | A member's private folders for saved posts. | posts | `/api/me/bookmark-folders` |
 | [api/bookmark-reminders.ts](../../api/bookmark-reminders.ts) | A member's private reminders about saved posts. | posts | `/api/bookmark-reminders` |
 | [api/bookmarks.ts](../../api/bookmarks.ts) | A member's private saved posts. | posts | `/api/me/bookmarks`<br>`/api/posts/:x/bookmark` |
+| [api/boot-island.ts](../../api/boot-island.ts) | Puts a page's first reads in the page itself, through the same checks as the routes they come from. Stores nothing. | posts, profiles | `/api/emoji`<br>`/api/me/cases`<br>`/api/posts/`<br>`/api/presence`<br>`/api/session`<br>`/api/setup/status`<br>`/api/tags`<br>`/api/version` |
 | [api/branding.ts](../../api/branding.ts) | The forum's name, tagline and footer. | staff | `/api/admin/branding`<br>`/api/branding` |
 | [api/bulk-actions.ts](../../api/bulk-actions.ts) | Staff actions on many posts at once. | posts, staff | `/api/admin/bulk-hide` |
 | [api/canned-replies.ts](../../api/canned-replies.ts) | Saved replies staff share. | staff | `/api/admin/canned-replies`<br>`/api/canned-replies`<br>`/api/canned-replies/:x/use` |
@@ -226,6 +227,9 @@ Every server module, what member content it carries and the paths named in it.
 | [api/legal.ts](../../api/legal.ts) | The terms, privacy and copyright pages. | none | `/api/legal/` |
 | [api/link-preview.ts](../../api/link-preview.ts) | Titles and descriptions of linked pages. | posts | `/api/link-preview` |
 | [api/list-filter.ts](../../api/list-filter.ts) | Public posts picked by a filter. | posts | `/api/list-filter` |
+| [api/live/hub.ts](../../api/live/hub.ts) | Tells open tabs that something is new, as ids and counts, and who is online. Never the text. | posts, chat, dms, profiles | `/connect`<br>`/members`<br>`/poke` |
+| [api/live/live.ts](../../api/live/live.ts) | Opens a live connection and records that the member is online. No posts. | profiles | `/a2a`<br>`/api/`<br>`/api/client-errors`<br>`/api/live`<br>`/api/presence`<br>`/api/vitals`<br>`/mcp` |
+| [api/live/scan.ts](../../api/live/scan.ts) | Finds the ids of new public replies and messages, and who is online. Never reads the text. | posts, chat, dms, profiles | none |
 | [api/maintenance.ts](../../api/maintenance.ts) | The maintenance switch. | staff | `/api/admin/maintenance` |
 | [api/mcp.ts](../../api/mcp.ts) | Reading and, with a token, writing posts for agents. | posts, profiles | none |
 | [api/member-approval.ts](../../api/member-approval.ts) | New accounts waiting for staff. | signup, staff | `/api/admin/member-approvals`<br>`/api/admin/member-approvals/:x/:x` |

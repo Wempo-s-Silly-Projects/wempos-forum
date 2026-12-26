@@ -4948,8 +4948,8 @@
     },
     "proof": {
       "file": "api/chat.ts",
-      "find": "\"WHERE p.invisible = 0 AND p.last_seen >= ? \"",
-      "replace": "\"WHERE p.last_seen >= ? \""
+      "find": "\"WHERE p.invisible = 0 AND \" + onlineSql(\"p\", \">=\", live)",
+      "replace": "\"WHERE \" + onlineSql(\"p\", \">=\", live)"
     }
   },
   {

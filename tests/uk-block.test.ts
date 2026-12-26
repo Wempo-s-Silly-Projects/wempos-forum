@@ -64,7 +64,7 @@ function fetchFrom(env: TestEnv, path: string, country: string | undefined, opti
 
 const SOURCES = [
   "worker.ts", "constants.ts", "src/client/router.ts",
-  ...["api/", "api/core/", "api/ai/", "api/import/"].flatMap((folder) =>
+  ...["api/", "api/core/", "api/ai/", "api/import/", "api/live/"].flatMap((folder) =>
     readdirSync(new URL("../" + folder, import.meta.url)).filter((name) => name.endsWith(".ts")).map((name) => folder + name)),
 ];
 const withoutComments = (source: string) => source.replace(/^\s*\/\/.*$/gm, "");
@@ -78,6 +78,7 @@ function samplePath(source: string): string | null {
     .replace(/\(\?:(?:[^()]|\([^()]*\))*\)[?*]/g, "")
     .replace(/\(\?!(?:[^()])*\)/g, "")
     .replace(/\((\w+)(?:\|\w+)+\)/g, "$1")
+    .replace(/\(\?:((?:\\.|[^()|\\])+)\|[^()]*\)/g, "$1")
     .replace(/\((?:[^()])*\)/g, "\uE000")
     .replace(/(?:\[[^\]]*\]|\\d|\\w)(?:[+*]|\{[^}]*\})?/g, "\uE000")
     .replace(/\uE000+/g, "\uE000")
@@ -209,8 +210,10 @@ test("worker.ts runs the UK gate before every dispatch", () => {
     "answerRequest", "URL", "configuredOrigin", "url.hostname.endsWith", "Response.redirect",
     "hardMaintenanceScene", "maintenanceResponse", "adminHostRouting",
   ], "something new answers before the UK gate");
-  assert.equal(worker.match(/answerRequest\(/g)?.length, 2, "answerRequest has one caller");
-  assert.match(worker, /return withCrawlerBudget\(request, requestEnv, ctx, \(env\) => answerRequest\(request, env, ctx\)\);/);
+  assert.equal(worker.match(/answerRequest\(/g)?.length, 3, "answerRequest has two callers: fetch and the boot island");
+  assert.match(worker, /const response = await withCrawlerBudget\(request, requestEnv, ctx, \(env\) => answerRequest\(request, env, ctx\)\);/);
+  // The boot island asks from inside a page that already passed the gate, and passes it again.
+  assert.match(worker, /\(sub\) => answerRequest\(sub, env, ctx\),/);
 });
 
 // --- who is and isn't blocked --------------------------------------------------
@@ -438,13 +441,15 @@ function register(env: TestEnv, from: string | undefined, picked: string) {
 
 test("sign-up: refused from GB, and from anywhere with the UK picked, only while the block is on", async () => {
   const env = blockedEnv();
+  // A new forum takes no sign-ups before its owner.
+  await seedUser(env.__sqlite, { username: "forumowner", role: "admin" });
   const users = () => Number(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM users").get()?.n);
   for (const [from, picked] of [["GB", "FR"], ["GB", "GB"], ["FR", "GB"], ["FR", "UK"], [undefined, "GB"]] as const) {
     const refused = await register(env, from, picked);
     assert.equal(refused.status, 451, `${from} picking ${picked}`);
     assert.equal((await refused.json<{ code: string }>()).code, "uk_unavailable");
   }
-  assert.equal(users(), 0);
+  assert.equal(users(), 1);
   assert.equal((await register(env, "FR", "FR")).status, 201);
   setBlock(env, false);
   assert.equal((await register(env, "GB", "GB")).status, 201);
