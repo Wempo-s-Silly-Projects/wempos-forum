@@ -653,6 +653,8 @@ export function accountDeletionStatements(db: ForumDb, userId: number, { archive
     ).bind(userId),
     db.prepare("DELETE FROM known_ips WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM bans WHERE user_id = ?").bind(userId),
+    // Appeals name the member without a foreign key, so nothing cascades them.
+    db.prepare("DELETE FROM appeals WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId),
     // Recovery email (0128): the address, any open links and the send count.
     // They cascade off the user row too; deleted explicitly so the erase

@@ -27,9 +27,9 @@
 // member would cost tens of ms of CPU each on the free plan's 10 ms budget.
 // The private half is sealed with an AES-GCM key derived from
 // PASSWORD_PEPPER, like 2FA seeds, so a database export can't sign as us.
-import { forumDb } from "../core/forum-db.ts";
+import { boundForumDb, forumDb } from "../core/forum-db.ts";
 import { nowSeconds } from "../core/crypto.ts";
-import { getSetting } from "../core/site-settings.ts";
+import { readSettingRows, resolveSettings } from "../core/site-settings.ts";
 import { LOGIN_REQUIRED_SETTING } from "../core/login-required.ts";
 import { isValidPasswordPepper } from "../core/passwords.ts";
 
@@ -87,11 +87,12 @@ export async function writeFediSetting(env: Env, key: "enabled" | "remote_replie
 // Federation answers only while the owner's switch is on AND guests can read
 // the forum: a sign-in-only forum never federates (fail closed on a read error).
 export async function federationLive(env: Env): Promise<boolean> {
-  if (!env?.FORUM_DB) return false;
+  if (!boundForumDb(env)) return false;
   try {
     const settings = await readFediSettings(env);
     if (!settings.enabled) return false;
-    return !(await getSetting(env, LOGIN_REQUIRED_SETTING));
+    // A fresh read, not the isolate's copy: going private stops federation at once.
+    return resolveSettings(await readSettingRows(env)).get(LOGIN_REQUIRED_SETTING)?.value === false;
   } catch {
     return false;
   }
@@ -144,7 +145,7 @@ const keyCache = new WeakMap<object, Promise<SiteKey | null>>();
 
 // The site key, made on first need (about 30 ms of CPU, once ever).
 export function siteKey(env: Env, create: boolean = true): Promise<SiteKey | null> {
-  const cacheKey = env.FORUM_DB as unknown as object | undefined;
+  const cacheKey: object | null = boundForumDb(env);
   const cached = cacheKey ? keyCache.get(cacheKey) : undefined;
   if (cached) return cached;
   const pending = loadOrCreateKey(env, create).then((key) => {

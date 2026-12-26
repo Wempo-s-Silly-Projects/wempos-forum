@@ -1,0 +1,179 @@
+{
+  "address": "ཁྱོད་ (the plain 'you' already used across the file); no honorific ནཱ་བྱོན་/གནང་ forms except where the file has them",
+  "voice": "short, plain spoken Dzongkha (ཨིན་/འདུག་/ཡི་ endings); :3 kept; jokes simplified where a natural Dzongkha joke isn't certain",
+  "confidence": "low",
+  "terms": {
+    "password": {
+      "use": [
+        "ཆོག་ཡིག"
+      ],
+      "avoid": [
+        "གསང་བའི་ཨང"
+      ]
+    },
+    "passphrase": {
+      "use": [
+        "ཆོག་ཚིག"
+      ],
+      "avoid": []
+    },
+    "secret": {
+      "use": [
+        "གསང་བ"
+      ],
+      "avoid": [
+        "གསང་ཡིག"
+      ]
+    },
+    "passkey": {
+      "use": [
+        "འཛུལ་ལྡེ"
+      ],
+      "avoid": []
+    },
+    "recovery code": {
+      "use": [
+        "སླར་གསོའི་ཨང་རྟགས"
+      ],
+      "avoid": []
+    },
+    "backup code": {
+      "use": [
+        "ཉེན་སྲུང་ཨང་རྟགས"
+      ],
+      "avoid": []
+    },
+    "two-factor": {
+      "use": [
+        "གནས་རིམ་གཉིས"
+      ],
+      "avoid": []
+    },
+    "sign in": {
+      "use": [
+        "ནང་བསྐྱོད"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "ཕྱིར་བསྐྱོད"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "རྩིས་ཐོ"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "ཡིག་བཀོད"
+      ],
+      "avoid": []
+    },
+    "reply": {
+      "use": [
+        "ལན"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "དབྱེ་ཚན"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "བདག་སྐྱོང་པ"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "བདག་པོ"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "བཀག་དམ"
+      ],
+      "avoid": []
+    },
+    "report": {
+      "use": [
+        "སྙན་ཞུ"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "བཀག་ཆ"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "སྒྲ་སྐད་བཀག"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "གསལ་སྡུད"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "ཟིན་བྲིས"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "བརྡ་བསྐུལ"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "དེབ་རྟགས"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "གླེང་སྟེགས"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "འཐུས་མི"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "འགྲུལ་སྐྱོད་པ"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "འབྲེལ་མཐུད"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}

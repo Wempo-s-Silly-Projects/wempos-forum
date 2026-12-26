@@ -63,6 +63,7 @@ import { createChatAccountList, createChatAccountRow, createChatMessages } from 
 import type { ChatAccount, ChatMessage } from "../desk/wempo-chat.ts";
 import { createSettingsPanel } from "../desk/settings.ts";
 import { createExperimentsPanel, experimentsPath } from "../desk/experiments.ts";
+import { createImportPanel, IMPORT_STATUS_PATH, type ImportStatus } from "../desk/community-import.ts";
 import { createCasesPanel, createReleaseHoldsForm } from "../desk/cases.ts";
 import type { CasesData, HeldEntry } from "../desk/cases.ts";
 import type { MemberPeekData } from "../desk/member-tools.ts";
@@ -172,6 +173,8 @@ const DESK_SECTIONS: readonly DeskSection[] = [
   { slug: "site-health", labelKey: "admin.section.siteHealth" },
   // A/B experiments (api/experiments.ts): owner only (aggregate results, switches).
   { slug: "experiments", labelKey: "admin.section.experiments", ownerOnly: true },
+  // Bring your community in (api/import/routes.ts): owner only.
+  { slug: "import", labelKey: "admin.section.import", ownerOnly: true },
   // Owner only (docs/site-settings.md): every module switch and typed
   // setting for this forum, Discourse-style. Replaced the Modules page.
   { slug: "settings", labelKey: "admin.section.siteSettings", ownerOnly: true },
@@ -339,6 +342,11 @@ const DESK_BUILDERS: Record<string, DeskBuilder> = {
     ledeKey: "admin.lede.experiments",
     load: () => api<First<typeof createExperimentsPanel>>(experimentsPath()),
     build: (data, user) => createExperimentsPanel(data, document, user),
+  }),
+  "import": desk({
+    ledeKey: "admin.lede.import",
+    load: () => api<ImportStatus>(IMPORT_STATUS_PATH),
+    build: (data) => createImportPanel(data, document),
   }),
   "settings": desk({
     ledeKey: "admin.lede.siteSettings",
@@ -579,7 +587,7 @@ async function submitReportResolution(form: HTMLFormElement): Promise<void> {
     method: "POST",
     body: { action: form.dataset.action },
   });
-  await state.renderRoute?.({ name: "admin" });
+  await state.renderRoute?.(state.activeRoute);
   setMessage(t("admin.msg.reportUpdated"));
 }
 
@@ -612,7 +620,7 @@ async function submitBanForm(form: HTMLFormElement, text: FieldText): Promise<vo
     method: "POST",
     body,
   });
-  await state.renderRoute?.({ name: "admin" });
+  await state.renderRoute?.(state.activeRoute);
   setMessage(hours > 0
     ? t("admin.msg.bannedTimed")
     : t("admin.msg.banned"));
@@ -623,7 +631,7 @@ async function submitUnbanForm(form: HTMLFormElement, text: FieldText): Promise<
     method: "DELETE",
     body: { reason: text("reason") },
   });
-  await state.renderRoute?.({ name: "admin" });
+  await state.renderRoute?.(state.activeRoute);
   setMessage(t("admin.msg.unbanned"));
 }
 
@@ -670,7 +678,7 @@ async function submitAvatarModeration(form: HTMLFormElement, action: string): Pr
     // queue showed; a 409 means the member replaced it — rerender re-fetches.
     body: form.dataset.pendingVersion ? { pendingVersion: form.dataset.pendingVersion } : {},
   });
-  await state.renderRoute?.({ name: "admin" });
+  await state.renderRoute?.(state.activeRoute);
   setMessage(action === "approve" ? t("admin.msg.avatarApproved") : t("admin.msg.avatarRejected"));
 }
 
@@ -681,7 +689,7 @@ async function submitAttachmentModeration(form: HTMLFormElement, action: string)
   await api("/api/admin/attachments/" + form.dataset.attachmentId + "/" + action, {
     method: "POST",
   });
-  await state.renderRoute?.({ name: "admin" });
+  await state.renderRoute?.(state.activeRoute);
   setMessage(action === "approve" ? t("admin.msg.imageApproved") : t("admin.msg.imageRejected"));
 }
 export const FORM_HANDLERS = {

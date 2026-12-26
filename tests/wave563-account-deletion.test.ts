@@ -89,6 +89,8 @@ const SEEDS: Record<string, Seed | null> = {
   // Optional recovery email (migration 0128), gone with the account.
   kid_tokens: ({ a, t }) => [`INSERT INTO kid_tokens (token_hash, purpose, user_id, created_at, expires_at) VALUES (?, 'parent', ?, ?, ?)`, ["k".repeat(64), a, t, t + 60]],
   kid_accounts: ({ a, t }) => [`INSERT INTO kid_accounts (user_id, parent_email, created_at, updated_at) VALUES (?, 'peb1.x', ?, ?)`, [a, t, t]],
+  // Community import (migration 0140): a placeholder account's map row, gone with the account.
+  import_members: ({ a, t }) => [`INSERT INTO import_jobs (source, created_at, updated_at) VALUES ('discord', ?, ?); INSERT INTO import_members (job_id, source_id, user_id) SELECT MAX(id), 'old-1', ? FROM import_jobs`, [t, t, a]],
   kid_limit_log: ({ a, t }) => [`INSERT INTO kid_limit_log (user_id, change, changed_by, created_at) VALUES (?, 'dms_off', 'parent', ?)`, [a, t]],
   account_emails: ({ a, t }) => [`INSERT INTO account_emails (user_id, email, consent_version, verified_at, created_at) VALUES (?, 'a@example.com', '2026-12-20', ?, ?)`, [a, t, t]],
   email_tokens: ({ a, t }) => [`INSERT INTO email_tokens (token_hash, user_id, purpose, created_at, expires_at) VALUES (?, ?, 'reset', ?, ?)`, ["e".repeat(64), a, t, t + 60]],
@@ -153,6 +155,11 @@ const SEEDS: Record<string, Seed | null> = {
   // TAKE IT DOWN (0129): alice decided a request and placed a hold (decider/placer go NULL, the records stay).
   // The hold names a post nobody deletes here, so its trigger never blocks this sweep.
   ncii_requests: ({ a, t }) => [`INSERT INTO ncii_requests (status, locations, acting_for, good_faith, created_at, due_at, decided_at, decided_by) VALUES ('declined', '/posts/1', 'self', 1, ?, ?, ?, ?)`, [t, t, t, a]],
+  // Fediverse (0240): alice opted out (goes with her account), blocked a server and
+  // approved an outside post (blocker/decider go NULL, the records stay).
+  fedi_member_prefs: ({ a, t }) => [`INSERT INTO fedi_member_prefs (user_id, opt_out, updated_at) VALUES (?, 1, ?)`, [a, t]],
+  fedi_blocks: ({ a, t }) => [`INSERT INTO fedi_blocks (kind, value, created_by, created_at) VALUES ('domain', 'spam.example', ?, ?)`, [a, t]],
+  fedi_remote_posts: ({ a, t }) => [`INSERT INTO fedi_remote_posts (ap_id, actor_id, domain, board, text, status, created_at, decided_by) VALUES ('https://remote.example/p/1', 'https://remote.example/u/x', 'remote.example', 'general', 'hi', 'visible', ?, ?)`, [t, a]],
   legal_holds: ({ a, t }) => [`INSERT INTO legal_holds (target_kind, target_id, created_by, created_at) VALUES ('post', 999999, ?, ?)`, [a, t]],
 };
 

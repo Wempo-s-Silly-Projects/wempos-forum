@@ -1,0 +1,28 @@
+# Copyright 2026 ItsWempo
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 ItsWempo
+# Installed by deploy/install.sh.
+[Unit]
+Description=Caddy web server for Wempo's Forum (HTTPS)
+After=network-online.target wempos-forum.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=wempos-forum-caddy
+Group=wempos-forum-caddy
+Environment=XDG_DATA_HOME=/var/lib/wempos-forum-caddy
+Environment=HOME=/var/lib/wempos-forum-caddy
+ExecStart=/opt/wempos-forum/runtime/caddy run --config /var/lib/wempos-forum/Caddyfile --adapter caddyfile
+Restart=on-failure
+RestartSec=3
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/wempos-forum-caddy
+
+[Install]
+WantedBy=multi-user.target

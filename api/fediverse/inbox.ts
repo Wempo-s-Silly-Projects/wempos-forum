@@ -32,6 +32,7 @@
 // spam can't fill the free 500 MB database.
 import { forumDb } from "../core/forum-db.ts";
 import { nowSeconds } from "../core/crypto.ts";
+import { maskSpoilers } from "../core/spoilers.ts";
 import {
   ACTOR_CACHE_SECONDS, MAX_INBOUND_BYTES, MAX_REMOTE_POSTS_PER_DOMAIN_DAY, MAX_REMOTE_POSTS_TOTAL, MAX_REMOTE_TEXT, MAX_REMOTE_TITLE,
   PUBLIC_AUDIENCE, dateFresh, domainOf, federationLive, fetchJson, idOf, idsOf, originOf, parseSignatureHeader, readCapped,
@@ -312,7 +313,7 @@ async function onCreate(env: Env, origin: string, actor: RemoteActor, activity: 
     "INSERT OR IGNORE INTO fedi_remote_posts (ap_id, actor_id, domain, board, root_post_id, parent_post_id, parent_remote_id, root_remote_id, title, text, status, created_at) " +
     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
   ).bind(apId.slice(0, 600), actor.id, actor.domain, board, rootPostId, parentPostId, parentRemoteId, rootRemoteId,
-    isThread ? (title || text.split("\n")[0] || "").slice(0, MAX_REMOTE_TITLE) : title, text || title, status, now).run();
+    isThread ? (title || maskSpoilers(text).split("\n")[0] || "").slice(0, MAX_REMOTE_TITLE) : title, text || title, status, now).run();
   if (status === "visible") {
     const inner = JSON.parse(raw) as Json;
     await announceToBoard(env, origin, board, inner, "r" + now + "-" + Math.random().toString(36).slice(2, 8));

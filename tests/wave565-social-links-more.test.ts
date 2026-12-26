@@ -40,6 +40,7 @@ import {
   SOCIAL_PATTERNS,
   SOCIAL_PLATFORM_ORDER,
 } from "#client/profile-editor.js";
+import { mayKeepEnglish } from "./helpers/i18n-expectations.ts";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const MIGRATION = "migrations/0077_social_links_more.sql";
@@ -201,7 +202,7 @@ test("the payment note exists in every locale, translated outside English", () =
     const value = JSON.parse(read("public/locales/" + file))["profileEditor.paymentNote"];
     assert.equal(typeof value, "string", file);
     assert.ok(value.length > 10, file);
-    if (file !== "en.json") assert.notEqual(value, en, file);
+    if (file !== "en.json" && !mayKeepEnglish(file)) assert.notEqual(value, en, file);
   }
 });
 

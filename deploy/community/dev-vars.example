@@ -1,0 +1,6 @@
+# The one secret your forum asks for. Cloudflare shows a box for it when you
+# press the Deploy button. Leave this file as it is: never write real values here.
+
+# Your one-time owner code, at least 32 characters (six or more random words
+# works). You type it once on your new forum to become its owner.
+SETUP_SECRET=""

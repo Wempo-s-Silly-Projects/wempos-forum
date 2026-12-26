@@ -25,7 +25,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import worker from "../worker.ts";
 import { makeEnv, type TestEnv } from "./helpers/d1.ts";
-import { forgeSession, makeRequest, type RequestOptions } from "./helpers/seed.ts";
+import { forgeSession, makeRequest, seedUser, type RequestOptions } from "./helpers/seed.ts";
 import {
   CONSENT_NOTICE_VERSION, consentModeFor, normalizeCountry, readSignupConsent, visitorCountry,
 } from "../api/core/signup-consent.ts";
@@ -90,6 +90,7 @@ test("GET /api/auth/consent answers the guessed country and the itemized list, n
 
 test("combined countries: one box is enough, and no box means no account", async () => {
   const env = makeEnv({ CAPTCHA: "off" });
+  await seedUser(env.__sqlite, { username: "forumowner", role: "admin" });
   const missing = await register(env, undefined, "US");
   assert.equal(missing.status, 400);
   assert.equal((await missing.json<{ code?: string }>()).code, "consent_required");
@@ -107,6 +108,7 @@ test("combined countries: one box is enough, and no box means no account", async
 test("KR and CN: every item has to be ticked separately; one combined box isn't enough", async () => {
   for (const country of ["KR", "CN"]) {
     const env = makeEnv({ CAPTCHA: "off" });
+    await seedUser(env.__sqlite, { username: "forumowner", role: "admin" });
     assert.equal((await register(env, { country, agree: true }, country)).status, 400, country);
     assert.equal((await register(env, { country, terms: true, privacy: true }, country)).status, 400, country);
     assert.equal(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM signup_consents").get()?.n, 0);
@@ -119,6 +121,7 @@ test("KR and CN: every item has to be ticked separately; one combined box isn't 
 
 test("the person can correct the guess either way, and the record keeps both", async () => {
   const env = makeEnv({ CAPTCHA: "off" });
+  await seedUser(env.__sqlite, { username: "forumowner", role: "admin" });
   assert.equal((await register(env, { country: "JP", agree: true }, "KR")).status, 201);
   assert.deepEqual([consentRow(env).country, consentRow(env).detected_country, consentRow(env).mode], ["JP", "KR", "combined"]);
   assert.equal((await register(env, { country: "KR", agree: true }, "US")).status, 400);
@@ -128,6 +131,7 @@ test("the person can correct the guess either way, and the record keeps both", a
 
 test("Download my data carries the sign-up consent record", async () => {
   const env = makeEnv({ CAPTCHA: "off" });
+  await seedUser(env.__sqlite, { username: "forumowner", role: "admin" });
   assert.equal((await register(env, { country: "KR", ...ALL }, "KR")).status, 201);
   const userId = env.__sqlite.prepare("SELECT id FROM users WHERE username = ?").get(`consent${counter}`)?.id;
   const res = await fetchWithCountry(env, "/api/me/export", { session: forgeSession(env.__sqlite, Number(userId)) });
