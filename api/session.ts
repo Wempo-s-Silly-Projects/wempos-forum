@@ -460,6 +460,14 @@ async function handleVersionRoute(request: Request, env: Env, url: URL, path: st
       commit: typeof env.COMMIT_SHA === "string" ? env.COMMIT_SHA : "",
     });
   }
+  // Which migrations the live database has, by name (NAME-PRESENCE), so a
+  // release check can see a missing one from outside. The names are public:
+  // they are the file names in migrations/.
+  if (path === "/api/version/schema" && method === "GET") {
+    await rateLimit(request, env, "read");
+    const { results } = await forumDb(env).prepare("SELECT name FROM d1_migrations ORDER BY name").all<{ name: unknown }>();
+    return json({ migrations: results.map((row) => String(row.name)) });
+  }
   return null;
 }
 

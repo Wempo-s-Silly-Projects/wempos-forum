@@ -22,7 +22,11 @@
   "scripts": {
     "setup:local": "node scripts/setup-local.ts",
     "dev": "node scripts/build-anubis.ts --optional && wrangler dev --local --infer-origin-from-routes=false",
-    "deploy": "node scripts/build-anubis.ts && wrangler deploy --keep-vars --var COMMIT_SHA:$(git rev-parse --short HEAD)",
+    "deploy": "node scripts/build-anubis.ts && node scripts/release/deploy.ts",
+    "release:prepare": "node scripts/release/prepare.ts",
+    "release:gate": "node scripts/release/gate.ts",
+    "release:migrations": "node scripts/release/migration-rules.ts",
+    "release:rollback": "node scripts/release/rollback.ts",
     "db:migrate:local": "node scripts/migrate-local.ts",
     "turso:load": "node scripts/turso.ts load",
     "turso:migrate": "node scripts/turso.ts migrate",

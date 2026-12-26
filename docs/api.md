@@ -18,6 +18,7 @@ The full description is an OpenAPI 3.1 document at
 | `GET /api/posts/{id}/replies` | Public direct replies to a post, 100 per page (`before` cursor optional) |
 | `GET /api/search` | Members and public thread text matching `q` (`by` and `in=replies` optional) |
 | `GET /api/version` | The deployed version and commit |
+| `GET /api/version/schema` | The names of the database migrations applied on this forum |
 
 ```sh
 curl -s 'https://wempos-forum.com/api/posts?board=general'

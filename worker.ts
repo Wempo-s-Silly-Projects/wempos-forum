@@ -154,7 +154,7 @@ import {
 import { attributeEscape, withPageHead } from "./api/seo.ts";
 import { accountsOrigin, configuredOrigin } from "./api/core/site.ts";
 import { sourceUrl } from "./api/core/source-url.ts";
-import { isAutoMaintenanceActive, recordMaintenanceHealth } from "./api/core/maintenance.ts";
+import { isAutoMaintenanceActive, healthCheckedLately, recordMaintenanceHealth } from "./api/core/maintenance.ts";
 import { GUARD_EVERY_MINUTES, runTursoUsageGuard } from "./api/core/turso-usage.ts";
 import { MCP_SETUP_PATH, routeForPath, routeModuleId } from "./src/client/router.ts";
 import { textSizeAttribute } from "./src/client/site-settings.ts";
@@ -285,6 +285,7 @@ const MAINTENANCE_API_EXEMPT = new Set([
   "/api/client-errors",
   "/api/vitals",
   "/api/version",
+  "/api/version/schema",
   // Wempo Accounts' sign out everywhere and password reset: relay-token
   // gated, they end sessions and never start one, so maintenance mustn't
   // block them.
@@ -350,6 +351,8 @@ async function routeApi(request: Request, env: Env, ctx: ExecutionContext): Prom
   if (!response) throw new HttpError(404, "that API endpoint doesn't exist!");
   return response;
 }
+
+const DAILY_CRON = "17 3 * * *";
 
 async function applicationHealthCheck(env: Env) {
   if (!forumDb(env) || !env.ASSETS) return false;
@@ -500,9 +503,13 @@ export default {
         console.error("2FA secret sealing sweep failed:", error instanceof Error ? error.name : "unknown");
       }
     }
+    // Both crons fire at 03:17. Only one may count, or one bad moment is two
+    // of the three strikes that put the maintenance page up.
     try {
-      const healthy = await applicationHealthCheck(env);
-      await recordMaintenanceHealth(env, healthy);
+      if (_controller?.cron !== DAILY_CRON || !(await healthCheckedLately(env))) {
+        const healthy = await applicationHealthCheck(env);
+        await recordMaintenanceHealth(env, healthy);
+      }
     } catch (error) {
       console.error("automatic maintenance monitor could not update state:", error instanceof Error ? error.name : "unknown");
     }

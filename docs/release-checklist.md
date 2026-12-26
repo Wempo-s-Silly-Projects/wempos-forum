@@ -23,13 +23,13 @@ Migrations are numbered and run in order. Never edit a migration that has alread
 
 ## Deploying the code
 
-```sh
-pnpm run deploy
-```
-
-Always use this script, never a bare `wrangler deploy`. It stamps the build with the commit hash (`COMMIT_SHA`), which `/api/version` reports and which the browser uses to load fresh scripts. Without it, `/api/version` shows an empty commit and visitors can keep running stale code.
+Production ships by moving the `production` branch, and the
+[release train](release-train.md) does the rest: it tests the new version
+before anybody gets it and puts the old one back if the site breaks.
 
 If a migration and a code change depend on each other, migrate first, then deploy.
+
+Never use a bare `wrangler deploy`. It goes around the train and leaves the build without its commit stamp (`COMMIT_SHA`), which `/api/version` reports and which the browser uses to load fresh scripts.
 
 ### Reproducing the build
 
@@ -55,8 +55,8 @@ stamp the commit hash into the bundle. `pnpm run deploy` passes it as the
 
 ## After you deploy
 
-1. Open `https://wempos-forum.com/api/version` and confirm `commit` matches the commit you shipped.
-2. Smoke-test the basics: sign in on the forum at `/signin` (and once as an employee through Wempo Accounts SSO), read the feed, post a thread and a reply, upload an image, react, open the chat panel, and load a profile.
+1. Read the end of the Workers Builds log: `SHIPPED`, `STOPPED`, `ROLLED BACK` or `STUCK`. [What each one means](release-train.md#what-happens-in-order).
+2. The train can't sign in as a person. Do that part yourself: sign in on the forum at `/signin` (and once as an employee through Wempo Accounts SSO), post a thread and a reply, upload an image and react.
 3. If you're staff, open the moderation desk and check the report and appeal queues load.
 
 ## Preview environment
@@ -65,7 +65,7 @@ There's a separate `preview` environment in `wrangler.toml` with its own databas
 
 ```sh
 pnpm exec wrangler d1 migrations apply wempo-forum-preview --env preview --remote
-pnpm run deploy -- --env preview
+pnpm run deploy --env preview
 ```
 
 Preview needs its own `SETUP_SECRET` and `PASSWORD_PEPPER`, set as Cloudflare secrets for that environment. Anubis gets a signing key derived from that pepper (HKDF with a fixed label, never used raw), or from an optional `ANUBIS_SECRET`. Never reuse the production values.

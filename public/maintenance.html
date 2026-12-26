@@ -12,95 +12,15 @@
     <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
     <link rel="icon" href="/icons/icon-192.png" sizes="192x192" type="image/png">
     <link rel="stylesheet" href="/maintenance.css">
-    <script type="module" src="/maintenance.js"></script>
+    <script src="/maintenance.js" defer></script>
   </head>
-  <!-- data-scene: "moving" while the database moves house (MAINTENANCE_MODE=moving), "upkeep" otherwise. -->
-  <body data-scene="upkeep">
+  <body>
     <main id="main" class="panel offline-page" aria-live="polite">
-      <!-- Blaxel, the forum's axolotl, drawn once and reused by both scenes. -->
-      <svg class="defs" aria-hidden="true" focusable="false" width="0" height="0">
-        <defs>
-          <symbol id="blaxel" viewBox="0 0 90 100">
-            <path class="bx-tail" d="M58 78c14 4 26 0 30-10 2 10-6 22-24 22-8 0-12-4-12-8z"/>
-            <g class="bx-gills bx-gills-left">
-              <ellipse cx="14" cy="18" rx="10" ry="4" transform="rotate(-35 14 18)"/>
-              <ellipse cx="10" cy="29" rx="10" ry="4"/>
-              <ellipse cx="14" cy="40" rx="10" ry="4" transform="rotate(35 14 40)"/>
-            </g>
-            <g class="bx-gills bx-gills-right">
-              <ellipse cx="76" cy="18" rx="10" ry="4" transform="rotate(35 76 18)"/>
-              <ellipse cx="80" cy="29" rx="10" ry="4"/>
-              <ellipse cx="76" cy="40" rx="10" ry="4" transform="rotate(-35 76 40)"/>
-            </g>
-            <ellipse class="bx-skin" cx="45" cy="72" rx="19" ry="21"/>
-            <ellipse class="bx-belly" cx="45" cy="75" rx="11" ry="14"/>
-            <ellipse class="bx-skin" cx="45" cy="32" rx="30" ry="23"/>
-            <ellipse class="bx-cheek" cx="28" cy="38" rx="5" ry="3"/>
-            <ellipse class="bx-cheek" cx="62" cy="38" rx="5" ry="3"/>
-            <circle class="bx-eye" cx="33" cy="31" r="3.6"/>
-            <circle class="bx-eye" cx="57" cy="31" r="3.6"/>
-            <circle class="bx-shine" cx="34.2" cy="29.8" r="1.2"/>
-            <circle class="bx-shine" cx="58.2" cy="29.8" r="1.2"/>
-            <path class="bx-line" d="M40 39q2.5 3 5 0q2.5 3 5 0"/>
-            <ellipse class="bx-skin" cx="35" cy="96" rx="6" ry="3.5"/>
-            <ellipse class="bx-skin" cx="55" cy="96" rx="6" ry="3.5"/>
-          </symbol>
-        </defs>
-      </svg>
-
-      <div class="scene scene-moving" aria-hidden="true">
-        <svg viewBox="0 0 360 170" focusable="false">
-          <path class="ground" d="M0 152h360"/>
-          <path class="trail" d="M70 96Q180 -6 290 96"/>
-          <g class="house house-old">
-            <path class="roof" d="M14 92l42-34 42 34z"/>
-            <rect class="wall" x="22" y="92" width="68" height="60" rx="3"/>
-            <rect class="door" x="48" y="118" width="16" height="34" rx="2"/>
-          </g>
-          <g class="house house-new">
-            <path class="roof" d="M262 92l42-34 42 34z"/>
-            <rect class="wall" x="270" y="92" width="68" height="60" rx="3"/>
-            <rect class="door" x="296" y="118" width="16" height="34" rx="2"/>
-            <path class="star" d="M304 66l3.5 7 7.5 1-5.5 5 1.5 7.5-7-3.7-7 3.7 1.5-7.5-5.5-5 7.5-1z"/>
-          </g>
-          <!-- What is moving: a post, a member, a picture, a box of data. -->
-          <g class="cargo cargo-1"><path class="bubble" d="M-10-8h20a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-11l-6 5v-5h-3a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3z"/></g>
-          <g class="cargo cargo-2"><circle class="person" cx="0" cy="-5" r="5"/><path class="person" d="M-9 9a9 8 0 0 1 18 0z"/></g>
-          <g class="cargo cargo-3"><rect class="picture" x="-10" y="-8" width="20" height="16" rx="2"/><path class="picture-hill" d="M-8 6l6-7 4 4 3-3 5 6z"/></g>
-          <g class="cargo cargo-4"><rect class="box" x="-9" y="-8" width="18" height="16" rx="2"/><path class="box-tape" d="M-9-2h18M0-8v6"/></g>
-          <g class="walker">
-            <use href="#blaxel" x="137" y="52" width="86" height="96"/>
-            <g class="carried"><rect class="box" x="164" y="104" width="32" height="26" rx="3"/><path class="box-tape" d="M164 113h32M180 104v9"/></g>
-          </g>
-        </svg>
-      </div>
-
-      <div class="scene scene-upkeep" aria-hidden="true">
-        <svg viewBox="0 0 360 170" focusable="false">
-          <path class="ground" d="M0 152h360"/>
-          <g class="rack">
-            <rect class="rack-body" x="198" y="44" width="84" height="108" rx="6"/>
-            <rect class="rack-slot" x="208" y="56" width="64" height="20" rx="3"/>
-            <rect class="rack-slot" x="208" y="86" width="64" height="20" rx="3"/>
-            <rect class="rack-slot" x="208" y="116" width="64" height="20" rx="3"/>
-            <circle class="led led-1" cx="262" cy="66" r="3"/>
-            <circle class="led led-2" cx="262" cy="96" r="3"/>
-            <circle class="led led-3" cx="262" cy="126" r="3"/>
-          </g>
-          <g class="gear"><path class="gear-body" d="M0-18l4 0 1 5 4 2 4-3 3 3-3 4 2 4 5 1 0 4-5 1-2 4 3 4-3 3-4-3-4 2-1 5-4 0-1-5-4-2-4 3-3-3 3-4-2-4-5-1 0-4 5-1 2-4-3-4 3-3 4 3 4-2z"/><circle class="gear-hole" r="5"/></g>
-          <g class="sparkles"><path class="spark spark-1" d="M186 60l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><path class="spark spark-2" d="M300 40l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z"/></g>
-          <use class="fixer" href="#blaxel" x="92" y="56" width="86" height="96"/>
-          <g class="wrench"><path class="wrench-body" d="M0 0l30-30m3-9a8 8 0 1 0 6 6l-5 1-2-2z"/></g>
-        </svg>
-      </div>
-
-      <div id="copy">
-        <noscript>
-          <h1>we're down for maintenance:(</h1>
-          <p>the site is temporarily unavailable as we are making things more awesome. we'll be back soon:3</p>
-          <p><a href="/">reload</a></p>
-        </noscript>
-      </div>
+      <noscript>
+        <h1>We're down for maintenance</h1>
+        <p>Wempo's Forum is temporarily unavailable. We'll be back soon!</p>
+        <p><a href="/">Try again</a></p>
+      </noscript>
     </main>
   </body>
 </html>

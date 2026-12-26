@@ -6,7 +6,7 @@ compatibility_date = "2026-12-08"
 workers_dev = true
 # Option A (owner, 2026-12-13 architecture, 2026-12-17 go): the top level is
 # PRODUCTION (production branch, wempos-forum.com); beta lives under [env.beta] and its
-# Workers Build deploys with `pnpm run deploy -- --env beta`. A deploy without
+# Workers Build deploys with `pnpm run deploy --env beta`. A deploy without
 # --env goes to production, so only the production build may run one.
 routes = [
   { pattern = "wempos-forum.com", custom_domain = true },
@@ -227,7 +227,7 @@ service = "wempo-chat"
 
 # ---------------------------------------------------------------------------
 # BETA (beta.wempos-forum.com, built from development by Workers Builds with
-# `pnpm run deploy -- --env beta`). Bindings, vars and routes are not
+# `pnpm run deploy --env beta`). Bindings, vars and routes are not
 # inherited from the top level, so everything beta needs is declared here.
 # Rate limits use their own 143xxx namespaces so beta traffic never counts
 # against production's limits.
