@@ -1,6 +1,6 @@
 {
   "scripts": {
-    "deploy": "node scripts/build-anubis.ts && wrangler d1 migrations apply FORUM_DB --remote && wrangler deploy --keep-vars --var COMMIT_SHA:$(git rev-parse --short HEAD)"
+    "deploy": "node scripts/build-anubis.js && wrangler d1 migrations apply FORUM_DB --remote && wrangler deploy --keep-vars --var COMMIT_SHA:$(git rev-parse --short HEAD)"
   },
   "cloudflare": {
     "bindings": {

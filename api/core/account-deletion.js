@@ -1,0 +1,72 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// Erasing an account, as one list of statements for a single atomic batch.
+// Most rows would cascade off the user row; the ones here either can't
+// (attachments has no ON DELETE, banned_ips has no foreign key), must run in
+// this order, or are personal enough that the erase shouldn't lean on foreign
+// keys being on. The user row goes last, so callers check the last result.
+import { archivePostsStatement } from "./archive.js";
+import { AUTO_TRANSLATE_OFF_PREFIX, HIDE_PROFILE_PREFIX } from "./member-prefs.js";
+
+// Everything the cascade takes: the member's posts, and other members'
+// replies and sub-replies underneath them.
+const DOOMED_POSTS = "p.author_id = ? OR p.parent_id IN (SELECT id FROM posts WHERE author_id = ?) " +
+  "OR p.parent_id IN (SELECT id FROM posts WHERE parent_id IN (SELECT id FROM posts WHERE author_id = ?))";
+
+// Tags belong to the forum: they move to the owner, or else another admin.
+const TAG_HEIR = "SELECT id FROM users WHERE id != ? AND role IN ('admin', 'moderator') ORDER BY (role = 'admin') DESC, id LIMIT 1";
+
+// One bind each: the member's id. banned_ips goes before the bans it points at.
+const ERASE_SQL = Object.freeze([
+  "DELETE FROM attachments WHERE created_by = ?",
+  "DELETE FROM notifications WHERE user_id = ?",
+  "DELETE FROM reactions WHERE user_id = ?",
+  "DELETE FROM reports WHERE reporter_id = ?",
+  "DELETE FROM banned_ips WHERE ban_id IN (SELECT id FROM bans WHERE user_id = ?)",
+  "DELETE FROM known_ips WHERE user_id = ?",
+  "DELETE FROM bans WHERE user_id = ?",
+  "DELETE FROM sessions WHERE user_id = ?",
+  "DELETE FROM email_tokens WHERE user_id = ?",
+  "DELETE FROM email_sends WHERE user_id = ?",
+  "DELETE FROM account_emails WHERE user_id = ?",
+  "DELETE FROM kid_tokens WHERE user_id = ?",
+  "DELETE FROM kid_limit_log WHERE user_id = ?",
+  "DELETE FROM kid_accounts WHERE user_id = ?",
+]);
+
+/**
+ * @param {number} userId
+ * @param {{ at: number, archive?: { reason: string, byId?: number | null, byName?: string | null } }} options
+ *   `at` is the deletion time in seconds; `archive` keeps the posts in post_archive.
+ */
+export function accountDeletionStatements(database, userId, { at, archive = null }) {
+  const run = (sql, ...binds) => database.prepare(sql).bind(...binds);
+  return [
+    ...(archive ? [archivePostsStatement(database, { where: DOOMED_POSTS, binds: [userId, userId, userId], at, ...archive })] : []),
+    ...ERASE_SQL.map((sql) => run(sql, userId)),
+    // The consent record stays (it holds nothing about the child but the id);
+    // closing it starts its 3-year clock.
+    run("UPDATE parental_consents SET closed_at = ? WHERE user_id = ? AND closed_at IS NULL", at, userId),
+    run("DELETE FROM site_settings WHERE key IN (?, ?)", AUTO_TRANSLATE_OFF_PREFIX + userId, HIDE_PROFILE_PREFIX + userId),
+    run(`UPDATE forum_tags SET created_by = (${TAG_HEIR}) WHERE created_by = ? AND EXISTS (${TAG_HEIR})`, userId, userId, userId),
+    run("DELETE FROM users WHERE id = ?", userId),
+  ];
+}

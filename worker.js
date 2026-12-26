@@ -1,0 +1,151 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// The forum's Worker. Every request comes through here: /api routes, the
+// agent surfaces and the static files (the app shell and its assets).
+//
+// The rebuild adds each piece back as its phase lands (see
+// /mnt/project-files/multiverse-ledger.md); beta's worker.ts is the
+// behaviour reference.
+
+/* global Response, URL, console */
+import { anubisCheck, anubisProxy } from "./api/core/anubis.js";
+import { HttpError, dispatch, errorReply, json, negotiateApiError, secureResponse, unconditional } from "./api/core/http.js";
+import { isSignedIn } from "./api/core/agent-auth.js";
+import { withCrawlerBudget } from "./api/core/crawler-budget.js";
+import { boundDb, withRequestDb } from "./api/core/db.js";
+import { privateWhenLoginRequired, requireLoginForApi } from "./api/core/login-required.js";
+import { gateModulePath } from "./api/core/modules.js";
+import { configuredOrigin } from "./api/core/site.js";
+import { handleVersionRoutes } from "./api/version.js";
+import { handleAuthRoutes } from "./api/session.js";
+import { handleAccountsRoutes } from "./api/accounts.js";
+import { handleAccountsV2Routes } from "./api/accounts-v2.js";
+import { handleAccountSecurityRoutes } from "./api/account-security.js";
+import { handleTotpRoutes } from "./api/twofa.js";
+import { handlePasskeyRoutes } from "./api/passkeys.js";
+import { handleBrandingRoutes } from "./api/branding.js";
+import { handlePronounsRoutes } from "./api/pronouns.js";
+import { handleStatusRoutes } from "./api/user-status.js";
+import { handleProfileReportRoutes } from "./api/profile-reports.js";
+import { handleProfileThemeRoutes } from "./api/profile-theme.js";
+import { handleProfileRoutes } from "./api/profiles.js";
+import { handleWallRoutes } from "./api/wall.js";
+import { handleFollowRoutes } from "./api/follows.js";
+import { handleUserCardRoutes } from "./api/user-cards.js";
+import { handleUserSummaryRoutes } from "./api/user-summary.js";
+import { handleUserFieldRoutes } from "./api/user-fields.js";
+import { handleUserDirectoryRoutes } from "./api/user-directory.js";
+import { handleProfilePinRoutes } from "./api/profile-pin.js";
+import { handleApiKeyRoutes } from "./api/api-keys.js";
+import { handleRecoveryEmailRoutes } from "./api/recovery-email.js";
+import { handleExportRoutes } from "./api/export.js";
+import { handleMaintenanceRoutes, maintenancePage, maintenanceRefusal, maintenanceScene } from "./api/maintenance.js";
+import { handleSiteSettingsRoutes } from "./api/site-settings.js";
+import { handleSiteTextRoutes } from "./api/site-texts.js";
+import { handlePostMarkRoutes } from "./api/post-marks.js";
+import { handlePollRoutes } from "./api/polls.js";
+import { runScheduledJobs } from "./api/scheduled.js";
+import { handleAvatarRoutes } from "./api/avatars.js";
+import { handleNotificationsRoutes } from "./api/notifications.js";
+import { ensureFilterWords, handleFilterAdminRoutes } from "./api/filterstore.js";
+import { handleInviteCodeRoutes } from "./api/invite-codes.js";
+import { handleInviteRoutes } from "./api/invites.js";
+import { handleWelcomeRoutes } from "./api/welcome.js";
+import { handleAutoTranslateRoutes, handleHideProfileRoutes } from "./api/core/member-prefs.js";
+
+// The Durable Object that runs Anubis (wrangler.toml binds ANUBIS to it).
+export { AnubisRuntime } from "./api/core/anubis.js";
+
+const API_HANDLERS = [
+  handleVersionRoutes, handleAuthRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleAccountSecurityRoutes, handleTotpRoutes, handlePasskeyRoutes, handleBrandingRoutes, handleNotificationsRoutes,
+  handleFilterAdminRoutes, handleInviteCodeRoutes, handleInviteRoutes, handleWelcomeRoutes,
+  handleAutoTranslateRoutes, handleHideProfileRoutes, handlePronounsRoutes, handleStatusRoutes, handleProfilePinRoutes, handleAvatarRoutes, handleProfileRoutes, handleProfileThemeRoutes, handleProfileReportRoutes, handleApiKeyRoutes,
+  handleWallRoutes, handleFollowRoutes, handleUserCardRoutes, handleUserSummaryRoutes, handleUserFieldRoutes, handleUserDirectoryRoutes,
+  handleRecoveryEmailRoutes, handleExportRoutes, handleMaintenanceRoutes, handleSiteSettingsRoutes, handleSiteTextRoutes,
+  handlePostMarkRoutes, handlePollRoutes,
+];
+
+const answerApi = dispatch(API_HANDLERS, () => {
+  throw new HttpError(404, "that API endpoint doesn't exist!");
+});
+
+async function routeApi(request, env, ctx) {
+  const url = new URL(request.url);
+  if (!boundDb(env)) throw new HttpError(503, "the forum database is not configured");
+  await ensureFilterWords(env);
+  // A route of a switched-off module is a 404 before any handler runs.
+  await gateModulePath(request, env, url.pathname);
+  return answerApi(request, env, url, url.pathname, request.method.toUpperCase(), ctx);
+}
+
+async function serveStatic(request, env) {
+  if (!env.ASSETS) return json({ error: "static assets are not configured." }, 503);
+  try {
+    return secureResponse(await env.ASSETS.fetch(unconditional(request)));
+  } catch (error) {
+    console.error("static asset request failed:", error instanceof Error ? error.name : "unknown");
+    return json({ error: "the requested page could not be loaded:(" }, 500);
+  }
+}
+
+async function answerApiRequest(request, env, ctx, path) {
+  try {
+    const refused = (await maintenanceRefusal(request, env, path)) ?? (await anubisCheck(request, env, isSignedIn));
+    if (refused) return negotiateApiError(request, refused);
+    await requireLoginForApi(request, env, path);
+    const answer = await privateWhenLoginRequired(await routeApi(request, env, ctx), request, env);
+    return await negotiateApiError(request, answer);
+  } catch (error) {
+    return negotiateApiError(request, errorReply(error));
+  }
+}
+
+async function answerRequest(request, env, ctx) {
+  const url = new URL(request.url);
+  const canonical = configuredOrigin(env?.SITE_ORIGIN);
+  if (canonical && url.hostname.endsWith(".workers.dev") && url.origin !== canonical) {
+    return Response.redirect(canonical + url.pathname + url.search, 301);
+  }
+  const scene = await maintenanceScene(env);
+  if (scene) return maintenancePage(request, env, scene);
+  if (url.pathname.startsWith("/api/")) return answerApiRequest(request, env, ctx, url.pathname);
+  const closed = await maintenanceRefusal(request, env, url.pathname);
+  if (closed) return closed;
+  const anubisPage = await anubisProxy(request, env);
+  if (anubisPage) return anubisPage;
+  const gated = await anubisCheck(request, env);
+  if (gated) return gated;
+  return serveStatic(request, env);
+}
+
+export default {
+  // Members and guests go straight through; crawlers are counted, and refused
+  // once their share of the day is spent (api/core/crawler-budget.js).
+  async fetch(request, sharedEnv, ctx) {
+    return withCrawlerBudget(request, withRequestDb(sharedEnv), ctx, (env) => answerRequest(request, env, ctx));
+  },
+
+  async scheduled(controller, sharedEnv) {
+    // The minute it was due, not the minute it ran: a late tick still does its jobs.
+    const due = controller?.scheduledTime ? new Date(controller.scheduledTime) : new Date();
+    await runScheduledJobs(controller?.cron, withRequestDb(sharedEnv), routeApi, due);
+  },
+};

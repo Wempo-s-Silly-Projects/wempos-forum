@@ -1,0 +1,165 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+import assert from "node:assert/strict";
+import { afterEach, test } from "node:test";
+import { createClient } from "@libsql/client";
+import worker from "../worker.js";
+import { createSession } from "../api/core/auth.js";
+import { isAutoMaintenanceActive, recordMaintenanceHealth } from "../api/core/auto-maintenance.js";
+import { LibsqlForumDb } from "../api/core/db-libsql.js";
+import { setMaintenanceCache } from "../api/core/maintenance-state.js";
+import { parseUsage, runTursoUsageGuard } from "../api/core/turso-usage.js";
+import { runScheduledJobs } from "../api/scheduled.js";
+import { testEnv } from "./helpers/d1.js";
+
+const NOW = Math.floor(Date.now() / 1000);
+const ORIGIN = "https://forum.test";
+const [OWNER, ADMIN, MEMBER] = [1, 2, 3];
+
+// The switch is cached for two seconds, longer than a test takes.
+afterEach(() => setMaintenanceCache(false));
+
+const files = (missing = []) => ({
+  fetch: async (request) => {
+    const { pathname } = new URL(request.url);
+    if (missing.includes(pathname)) return new Response("gone", { status: 404 });
+    const type = pathname.endsWith(".js") ? "text/javascript" : "text/html";
+    return new Response("file " + pathname, { headers: { "Content-Type": type } });
+  },
+});
+
+async function forum(vars = {}) {
+  const env = testEnv({ ASSETS: files(), ...vars });
+  env.FORUM_DB.migrate();
+  const run = (sql, ...binds) => env.FORUM_DB.prepare(sql).bind(...binds).runSync();
+  for (const [id, name, role] of [[OWNER, "Olu", "admin"], [ADMIN, "Mia", "moderator"], [MEMBER, "Ann", "member"]]) {
+    run("INSERT INTO users (id, username, username_key, password_salt, password_hash, created_at, role, totp_enabled) VALUES (?, ?, ?, 's', 'h', ?, ?, ?)",
+      id, name, name.toLowerCase(), NOW, role, role === "member" ? 0 : 1);
+  }
+  const as = async (userId) => {
+    const { setCookie, csrfToken } = await createSession(new Request(ORIGIN), env, userId);
+    const headers = { Origin: ORIGIN, "Sec-Fetch-Site": "same-origin", "Content-Type": "application/json", Cookie: setCookie.split(";")[0], "X-CSRF-Token": csrfToken };
+    return (path, method = "GET", body = undefined) =>
+      worker.fetch(new Request(ORIGIN + path, { method, headers, body: body && JSON.stringify(body) }), env, {});
+  };
+  return { env, run, as };
+}
+
+test("only the owner flips the switch, and then only the owner gets in", async () => {
+  const { as } = await forum();
+  const [owner, admin, member, guest] = await Promise.all([OWNER, ADMIN, MEMBER, null].map(as));
+  const path = "/api/admin/maintenance";
+  assert.equal((await admin(path, "PUT", { enabled: true })).status, 403);
+  assert.equal((await owner(path, "PUT", { enabled: "yes" })).status, 400);
+  assert.equal((await owner(path, "PUT", { enabled: true, extra: 1 })).status, 400);
+  assert.deepEqual(await (await owner(path, "PUT", { enabled: true })).json(), { saved: true, enabled: true });
+  assert.deepEqual(await (await owner(path)).json(), { enabled: true });
+  for (const who of [admin, member]) {
+    const refused = await who("/api/session");
+    assert.deepEqual([refused.status, refused.headers.get("Retry-After"), (await refused.json()).code], [503, "60", "maintenance_mode"]);
+  }
+  assert.equal((await owner("/api/session")).status, 200);
+  assert.equal((await guest("/api/session")).status, 200);
+  assert.equal((await guest("/api/users/ann")).status, 503);
+  assert.equal((await guest("/mcp")).status, 503);
+  assert.equal((await guest("/c/general/feed.xml")).status, 503);
+  assert.equal((await guest("/api/version")).status, 200);
+  assert.equal((await guest("/")).status, 200);
+  await owner(path, "PUT", { enabled: false });
+  assert.equal((await member("/api/session")).status, 200);
+});
+
+test("three failed checks put the page up and three good ones take it down", async () => {
+  const { env, as } = await forum();
+  const guest = await as(null);
+  const check = async (healthy) => (await recordMaintenanceHealth(env, healthy)).active;
+  assert.deepEqual([await check(false), await check(false), await check(true)], [false, false, false]);
+  assert.deepEqual([await check(false), await check(false), await check(false)], [false, false, true]);
+  const page = await guest("/p/1");
+  assert.deepEqual([page.status, page.headers.get("Retry-After"), await page.text()], [503, "300", "file /maintenance.html"]);
+  assert.deepEqual((await (await guest("/api/version")).json()).scene, "upkeep");
+  assert.deepEqual([await check(true), await check(false), await check(true), await check(true)], [true, true, true, true]);
+  assert.equal(await check(true), false);
+  assert.equal(await isAutoMaintenanceActive(env), false);
+});
+
+test("the maintenance page still loads its own files, and works without any", async () => {
+  const { as, env } = await forum({ MAINTENANCE_MODE: "moving" });
+  const guest = await as(null);
+  const locale = await guest("/locales/pt-BR.json");
+  assert.deepEqual([locale.status, await locale.text()], [200, "file /locales/pt-BR.json"]);
+  assert.equal((await guest("/js/app.js")).status, 503);
+  env.ASSETS = files(["/maintenance.html"]);
+  const plain = await guest("/");
+  assert.equal(plain.status, 503);
+  assert.match(plain.headers.get("Content-Type"), /text\/html/);
+  assert.match(await plain.text(), /down for maintenance/);
+});
+
+test("the minute tick checks health; the daily run cleans up and counts no second check", async () => {
+  const { env, run } = await forum();
+  run("INSERT INTO email_tokens (token_hash, user_id, purpose, created_at, expires_at) VALUES ('t', ?, 'reset', 1, 2)", MEMBER);
+  const answer = async () => new Response("{}");
+  const look = () => ({ ...env.FORUM_DB.prepare("SELECT (SELECT COUNT(*) FROM email_tokens) AS links, (SELECT failure_streak FROM automatic_maintenance_state) AS failures").runSync().results[0] });
+  await runScheduledJobs("* * * * *", env, answer);
+  assert.deepEqual(look(), { links: 1, failures: 0 });
+  env.ASSETS = files(["/js/app.js"]);
+  await runScheduledJobs("* * * * *", env, answer);
+  assert.deepEqual(look(), { links: 1, failures: 1 });
+  await runScheduledJobs("17 3 * * *", env, answer);
+  assert.deepEqual(look(), { links: 0, failures: 1 });
+});
+
+test("a broken job doesn't stop the ones after it", async () => {
+  const { env, run } = await forum();
+  run("DROP TABLE email_sends");
+  // By hand, with no cron name: everything runs.
+  await runScheduledJobs(undefined, env, async () => new Response("{}"));
+  assert.ok(env.FORUM_DB.prepare("SELECT last_checked_at FROM automatic_maintenance_state").runSync().results[0].last_checked_at);
+});
+
+test("requests to Turso share one maintenance read", async () => {
+  const { env: onD1 } = await forum();
+  const { sql } = onD1.FORUM_DB.prepare("SELECT sql FROM sqlite_master WHERE name = 'automatic_maintenance_state'").runSync().results[0];
+  const turso = new LibsqlForumDb(createClient({ url: ":memory:", intMode: "number" }));
+  await turso.exec(sql + "; INSERT INTO automatic_maintenance_state (id, active) VALUES (1, 0)");
+  const before = turso.roundTrips;
+  for (let i = 0; i < 5; i++) assert.equal(await isAutoMaintenanceActive({ FORUM_DB: LibsqlForumDb.requestView(turso) }), false);
+  assert.equal(turso.roundTrips - before, 1);
+});
+
+test("the usage guard holds at 95%, lets go below 90%, and never guesses", async () => {
+  const { env: onD1 } = await forum();
+  const { sql } = onD1.FORUM_DB.prepare("SELECT sql FROM sqlite_master WHERE name = 'automatic_maintenance_state'").runSync().results[0];
+  const turso = new LibsqlForumDb(createClient({ url: ":memory:", intMode: "number" }));
+  await turso.exec(sql + "; INSERT INTO automatic_maintenance_state (id, active) VALUES (1, 0)");
+  const keys = { TURSO_PLATFORM_TOKEN: "t", TURSO_ORG: "o" };
+  // What a cron run gets from withRequestDb(): a request handle, no URL.
+  const env = { ...keys, FORUM_DB: LibsqlForumDb.requestView(turso), TURSO_DATABASE_URL: undefined };
+  const guard = (rowsWritten, status = 200) => runTursoUsageGuard(env,
+    async () => new Response(JSON.stringify({ usage: { rows_read: 1, rows_written: rowsWritten } }), { status }));
+  const outcomes = [];
+  for (const written of [1e6, 8e6, 9.5e6, 9.2e6]) outcomes.push([await guard(written), await isAutoMaintenanceActive(env)]);
+  outcomes.push([await guard(1, 500), await isAutoMaintenanceActive(env)], [await guard(1), await isAutoMaintenanceActive(env)]);
+  assert.deepEqual(outcomes, [["ok", false], ["warn", false], ["hold", true], ["warn", true], ["unknown", true], ["ok", false]]);
+  assert.equal(await runTursoUsageGuard({ ...onD1, ...keys }), "off");
+  assert.equal(parseUsage({ anything: 1 }), null);
+});

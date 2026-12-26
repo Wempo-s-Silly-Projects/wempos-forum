@@ -1,0 +1,314 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// Sessions and identity: cookie sessions (only SHA-256 token hashes are
+// stored), CSRF and same-origin checks, the role gates, ban and banned-network
+// checks, the keyed IP hash and the publishing gate.
+import ipaddr from "ipaddr.js";
+import { db, nowSeconds, wroteRow } from "./db.js";
+import { HttpError, fail } from "./errors.js";
+import { cookieValue, sessionCookie } from "./cookies.js";
+import { equalConstantTime, hex, randomToken, sha256Hex } from "./crypto.js";
+import { isModuleOn } from "./modules.js";
+import { isAdminOrOwner, publicRole } from "./roles.js";
+import { assertFactsReady } from "./member-facts.js";
+import { assertKidCanPublish } from "./kid-limits.js";
+
+export const SESSION_COOKIE = "__Host-wempo_session";
+export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
+const SESSION_TOKEN_PATTERN = /^[A-Za-z0-9_-]{40,50}$/;
+const encoder = new TextEncoder();
+
+const ACTIVE_BAN_WHERE = "user_id = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)";
+
+/** Inserts a session only while the member has no active ban (binds 7 values). */
+export const SESSION_INSERT_IF_UNBANNED_SQL =
+  "INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) " +
+  `SELECT ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM bans WHERE ${ACTIVE_BAN_WHERE})`;
+
+// IP bans: the caller's network, never stored raw. The hash is keyed with
+// PASSWORD_PEPPER (HMAC-SHA-256) so rows can't be reversed against a list of
+// addresses; a missing pepper (tests, local dev) falls back to a plain digest.
+// The key is the NETWORK: IPv6 keys on its /64 (one subscriber allocation, so
+// rotating the interface bits doesn't walk out of a ban); IPv4 and
+// IPv4-mapped IPv6 key on the dotted address. Junk folds to "unknown".
+const IPV6_BAN_PREFIX_HEXTETS = 4;
+
+const rawRequestIp = (request) => request.headers.get("CF-Connecting-IP") || "unknown";
+
+export function networkKey(rawIp) {
+  if (!ipaddr.isValid(rawIp)) return "unknown";
+  const address = ipaddr.process(rawIp);
+  if (address.kind() === "ipv4") return address.toString();
+  return "v6/64:" + address.toNormalizedString().split(":").slice(0, IPV6_BAN_PREFIX_HEXTETS).join(":");
+}
+
+async function hashIpKey(key, env) {
+  const data = encoder.encode("wempo-forum-ip:" + key);
+  if (!env?.PASSWORD_PEPPER) return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", data)));
+  const hmac = await crypto.subtle.importKey("raw", encoder.encode(env.PASSWORD_PEPPER), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return hex(new Uint8Array(await crypto.subtle.sign("HMAC", hmac, data)));
+}
+
+export const requestIpHash = (request, env) => hashIpKey(networkKey(rawRequestIp(request)), env);
+
+// The network hash plus the legacy full-address hash, so IPv6 ban rows from
+// before the /64 change keep refusing. Deduped (IPv4 keys equal their legacy form).
+export function requestIpHashCandidates(request, env) {
+  const raw = rawRequestIp(request);
+  return Promise.all([...new Set([networkKey(raw), raw])].map((key) => hashIpKey(key, env)));
+}
+
+// Refuses session creation from a banned network. Checked BEFORE the password
+// so the answer gives nothing away. The join keeps it to ACTIVE bans even if
+// rows outlive the ban.
+export async function assertNetworkNotBanned(request, env) {
+  const hashes = await requestIpHashCandidates(request, env);
+  const row = await db(env).prepare(
+    "SELECT 1 FROM banned_ips bi JOIN bans b ON b.id = bi.ban_id WHERE bi.ip_hash IN (?, ?) AND b.revoked_at IS NULL " +
+      "AND (b.expires_at IS NULL OR b.expires_at > ?) LIMIT 1",
+  ).bind(hashes[0], hashes[1] ?? hashes[0], nowSeconds()).first();
+  if (row) throw new HttpError(403, "this network is banned from the forum.");
+}
+
+function sessionUser(row) {
+  if (row.user_id === null || row.username === null) return null;
+  return {
+    id: Number(row.user_id),
+    username: row.username,
+    role: publicRole(row.role ?? ""),
+    bio: row.bio || "",
+    avatarStatus: row.avatar_status || null,
+    avatarUrl: row.avatar_mime ? `/api/avatars/${row.user_id}?v=${row.avatar_version}` : null,
+    totpEnabled: Number(row.totp_enabled) === 1,
+    joinedAt: row.created_at ? new Date(Number(row.created_at) * 1000).toISOString() : null,
+  };
+}
+
+/**
+ * The caller's session, or null. Only the __Host- cookie counts: a sibling
+ * subdomain can set a bare cookie, so honouring one would let it plant a
+ * session (login CSRF).
+ */
+export async function readSession(request, env) {
+  const token = cookieValue(request, SESSION_COOKIE);
+  if (!token || !SESSION_TOKEN_PATTERN.test(token)) return null;
+  const row = await db(env).prepare(
+    "SELECT s.token_hash, s.user_id, s.csrf_token, s.expires_at, " +
+      "u.username, u.role, u.bio, u.avatar_status, u.avatar_mime, u.avatar_updated_at, u.avatar_version, " +
+      "u.totp_enabled, u.created_at FROM sessions s LEFT JOIN users u ON u.id = s.user_id " +
+      "WHERE s.token_hash = ? AND s.expires_at > ? LIMIT 1",
+  ).bind(await sha256Hex(token), nowSeconds()).first();
+  if (!row) return null;
+  return { tokenHash: row.token_hash, csrfToken: row.csrf_token, expiresAt: Number(row.expires_at), user: sessionUser(row) };
+}
+
+// Member approval (Discourse's must-approve-users, migration 0112). Discourse's
+// advisories GHSA-p63q-jp48-h8xh and GHSA-x7jh-mx5q-6f9q were sign-ins that
+// skipped the check, so it lives in createSession: every signed-in session is
+// minted there. The table is only read while the module is on.
+export const MEMBER_APPROVAL_MODULE = "must-approve-users";
+export const PENDING_APPROVAL_MESSAGE = "your account is waiting for an admin to approve it. check back soon!";
+export const NOT_APPROVED_MESSAGE = "an admin didn't approve this account.";
+
+/** "pending", "rejected" or null. */
+export async function approvalHold(env, userId, request = null) {
+  if (!(await isModuleOn(env, MEMBER_APPROVAL_MODULE, request))) return null;
+  const row = await db(env).prepare("SELECT status FROM user_approvals WHERE user_id = ? LIMIT 1").bind(Number(userId)).first();
+  return row?.status === "pending" || row?.status === "rejected" ? row.status : null;
+}
+
+export async function assertApproved(env, userId, request = null) {
+  const hold = await approvalHold(env, userId, request);
+  if (!hold) return;
+  const message = hold === "pending" ? PENDING_APPROVAL_MESSAGE : NOT_APPROVED_MESSAGE;
+  const code = hold === "pending" ? "account_pending_approval" : "account_not_approved";
+  throw new HttpError(403, message, { payload: { error: message, code, approval: hold } });
+}
+
+// Remember which network a member signed in from (keyed hash only). A
+// tracking failure never blocks sign-in.
+async function rememberNetwork(request, env, userId) {
+  try {
+    await db(env).prepare(
+      "INSERT INTO known_ips (ip_hash, user_id, last_seen) VALUES (?, ?, ?) " +
+        "ON CONFLICT(ip_hash, user_id) DO UPDATE SET last_seen = excluded.last_seen",
+    ).bind(await requestIpHash(request, env), Number(userId), nowSeconds()).run();
+  } catch {
+    // best effort
+  }
+}
+
+// A guest session is a one-time capability: it's consumed in the same batch
+// that inserts the signed-in session, and the insert only happens while the
+// guest row still exists. Two tabs racing can't both rotate the same guest
+// cookie; the loser gets a 409 instead of overwriting the winner's cookie.
+async function rotateGuestSession(env, fields, oldTokenHash, requireUnbanned) {
+  const { tokenHash, userId, csrfToken, now, expiresAt } = fields;
+  const banPredicate = requireUnbanned ? ` AND NOT EXISTS (SELECT 1 FROM bans WHERE ${ACTIVE_BAN_WHERE})` : "";
+  const insert = db(env).prepare(
+    "INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) SELECT ?, ?, ?, ?, ? WHERE " +
+      "EXISTS (SELECT 1 FROM sessions WHERE token_hash = ? AND user_id IS NULL AND expires_at > ?)" + banPredicate,
+  ).bind(tokenHash, userId, csrfToken, now, expiresAt, oldTokenHash, now, ...(requireUnbanned ? [userId, now] : []));
+  const consume = db(env).prepare(
+    "DELETE FROM sessions WHERE token_hash = ? AND EXISTS (SELECT 1 FROM sessions WHERE token_hash = ?)",
+  ).bind(oldTokenHash, tokenHash);
+  const [inserted] = await db(env).batch([insert, consume]);
+  if (wroteRow(inserted)) return true;
+  const guestStillThere = await db(env).prepare(
+    "SELECT 1 FROM sessions WHERE token_hash = ? AND user_id IS NULL AND expires_at > ? LIMIT 1",
+  ).bind(oldTokenHash, now).first();
+  if (!guestStillThere) throw new HttpError(409, "this sign-in finished in another tab. reload to keep going.");
+  return false;
+}
+
+/**
+ * Mints a session (a guest one when userId is null) and returns
+ * { tokenHash, csrfToken, setCookie }, or null when requireUnbanned refused it.
+ */
+export async function createSession(request, env, userId = null, oldTokenHash = null, requireUnbanned = false) {
+  if (userId !== null) {
+    await assertApproved(env, userId, request);
+    await rememberNetwork(request, env, userId);
+  }
+  const token = randomToken();
+  const now = nowSeconds();
+  const fields = { tokenHash: await sha256Hex(token), userId, csrfToken: randomToken(24), now, expiresAt: now + SESSION_TTL_SECONDS };
+  if (oldTokenHash) {
+    if (!(await rotateGuestSession(env, fields, oldTokenHash, requireUnbanned))) return null;
+  } else {
+    const values = [fields.tokenHash, userId, fields.csrfToken, now, fields.expiresAt];
+    const insert = requireUnbanned
+      ? db(env).prepare(SESSION_INSERT_IF_UNBANNED_SQL).bind(...values, userId, now)
+      : db(env).prepare("INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) VALUES (?, ?, ?, ?, ?)").bind(...values);
+    const result = await insert.run();
+    if (requireUnbanned && !wroteRow(result)) return null;
+  }
+  await db(env).prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now).run();
+  return { tokenHash: fields.tokenHash, csrfToken: fields.csrfToken, setCookie: sessionCookie(SESSION_COOKIE, token, SESSION_TTL_SECONDS) };
+}
+
+// Fetch Metadata: only same-origin and a user-started "none" pass; cross-site
+// and same-site (a sibling subdomain) are refused. Without the header (older
+// browsers, scripts) the Origin check still has to match exactly. Token
+// routes (the Accounts relay, MCP) never call this.
+const ALLOWED_FETCH_SITES = new Set(["same-origin", "none"]);
+const ORIGIN_UNVERIFIED = "this request got blocked because we couldn't check where it came from. reload the page and try again.";
+
+export function assertSameOrigin(request) {
+  const fetchSite = request.headers.get("Sec-Fetch-Site");
+  if (fetchSite !== null && !ALLOWED_FETCH_SITES.has(fetchSite.trim().toLowerCase())) throw new HttpError(403, ORIGIN_UNVERIFIED);
+  const origin = request.headers.get("Origin");
+  if (!origin || origin !== new URL(request.url).origin) throw new HttpError(403, ORIGIN_UNVERIFIED);
+}
+
+export async function requireCsrf(request, env) {
+  assertSameOrigin(request);
+  const session = await readSession(request, env);
+  if (!session) throw new HttpError(401, "your session ran out. reload the page and sign in again.");
+  if (!equalConstantTime(request.headers.get("X-CSRF-Token") || "", session.csrfToken)) {
+    throw new HttpError(403, "your security token is out of date. reload the page and try again.");
+  }
+  return session;
+}
+
+/** A signed-in write: same origin, CSRF token, a member. */
+export async function requireUser(request, env) {
+  const session = await requireCsrf(request, env);
+  if (!session.user) throw new HttpError(401, "sign in to do that!");
+  return session;
+}
+
+/** A signed-in read: no CSRF check. */
+export async function requireSignedInRead(request, env) {
+  const session = await readSession(request, env);
+  if (!session?.user) throw new HttpError(401, "sign in to do that!");
+  return session;
+}
+
+// Roles are read at request time, so a demotion takes effect on the next
+// request with no session reset.
+/**
+ * Required staff 2FA (Stage 8): a staff account (admin or owner) without an
+ * authenticator app turned on can't use admin tools or change its password.
+ * The 2FA setup routes are member routes, so nobody is locked out: they turn
+ * 2FA on and everything unlocks. A passkey doesn't count here; only TOTP does.
+ */
+export function assertStaffTwoFactor(user) {
+  if (isAdminOrOwner(user?.role) && !user.totpEnabled) fail(403, "staff_2fa_required");
+}
+
+async function requireRole(request, env, mutating, allowed, message) {
+  const session = mutating ? await requireUser(request, env) : await requireSignedInRead(request, env);
+  if (!allowed.includes(session.user.role)) throw new HttpError(403, message);
+  assertStaffTwoFactor(session.user);
+  return session;
+}
+
+/** Admins and the owner. Writes (the default) also pass the CSRF check. */
+export const requireStaff = (request, env, mutating = true) =>
+  requireRole(request, env, mutating, ["owner", "admin"], "only admins can do that.");
+
+/** The owner only. */
+export const requireAdmin = (request, env, mutating = true) =>
+  requireRole(request, env, mutating, ["owner"], "only the owner can do that.");
+
+export async function assertNotBanned(env, userId) {
+  const ban = await db(env).prepare(`SELECT id FROM bans WHERE ${ACTIVE_BAN_WHERE} LIMIT 1`).bind(userId, nowSeconds()).first();
+  if (ban) throw new HttpError(403, "this account is banned right now.");
+}
+
+// An active, unread warning blocks publishing and contacting others. Ordinary
+// interaction (reactions, votes, follows), safety tools and reading stay
+// allowed. Lifted by "i understand" or an approved appeal.
+export const WARNING_UNACKNOWLEDGED_MESSAGE =
+  "you've got a warning to read first. open it and tap \"i understand\" to keep posting.";
+
+export async function assertNoUnackedWarning(env, userId) {
+  const warning = await db(env).prepare(
+    "SELECT public_id FROM mod_cases WHERE user_id = ? AND outcome = 'warning' AND status = 'active' AND acknowledged_at IS NULL LIMIT 1",
+  ).bind(userId).first();
+  if (warning) throw new HttpError(403, WARNING_UNACKNOWLEDGED_MESSAGE);
+}
+
+const SILENCE_MODULE_ID = "user-silence";
+
+/** Throws 403 while a silence is active (and its module is on). */
+export async function assertNotSilenced(env, userId) {
+  const row = await db(env).prepare(
+    "SELECT expires_at FROM user_silences WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ? LIMIT 1",
+  ).bind(userId, nowSeconds()).first();
+  // A leftover row means nothing while the module is off.
+  if (!row || !(await isModuleOn(env, SILENCE_MODULE_ID))) return;
+  const until = new Date(Number(row.expires_at) * 1000).toISOString().slice(0, 16).replace("T", " ") + " utc";
+  throw new HttpError(403, `you're silenced until ${until}. you can still read and react, but you can't post right now.`);
+}
+
+/**
+ * The publishing gate: not banned, no unread warning, not silenced, the
+ * member facts check done (no age hold), and not a paused kid account.
+ */
+export async function assertCanPublish(env, userId) {
+  await assertNotBanned(env, userId);
+  await assertNoUnackedWarning(env, userId);
+  await assertNotSilenced(env, userId);
+  await assertFactsReady(env, userId);
+  await assertKidCanPublish(env, userId);
+}
