@@ -51,6 +51,7 @@ import {
 } from "./chat-widget-threads.js";
 import { openThread, paintConversation } from "./chat-widget-composer.js";
 import { sessionKnown, state } from "./state.js";
+import { startSharedPoll } from "./shared-poll.js";
 
 const PANEL_POLL_MS = 5_000;
 const UNREAD_POLL_MS = 30_000;
@@ -87,8 +88,10 @@ const boot = async () => {
   // rather than probing /api/dm/threads for a 401 on every signed-out page.
   await sessionKnown();
   if (!state.currentUser) return;
+  let booted                                         ;
   try {
-    applyConversations(await loadThreads());
+    booted = await loadThreads();
+    applyConversations(booted);
   } catch {
     return;
   }
@@ -121,10 +124,24 @@ const boot = async () => {
     ui.lobbyAvailable = false;
   }
   paintBadge();
-  setInterval(() => {
-    if (document.hidden || ui.open) return;
-    refreshUnread().catch(() => { /* transient — the ui.badge keeps its last value */ });
-  }, UNREAD_POLL_MS);
+  // The closed-panel unread poll (request budget, docs/request-budget.md):
+  // one request per 30s shared by every open tab of this account, none from
+  // hidden tabs, none while this tab's panel is open (its own 5s poll covers
+  // the badge then). The boot read above is the first answer.
+  startSharedPoll({
+    key: "dm-unread:" + String(state.currentUser?.id ?? ""),
+    intervalMs: UNREAD_POLL_MS,
+    load: loadThreads,
+    apply: (result) => {
+      // A failed read is transient: the badge keeps its last value.
+      if (!result.ok) return;
+      applyConversations(result.value);
+      paintBadge();
+      if (ui.open && !ui.activeThread) paintThreadList();
+    },
+    primed: { value: booted },
+    paused: () => ui.open,
+  });
 };
 
 const togglePanel = () => {
