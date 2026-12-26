@@ -35,6 +35,7 @@ import { LANG_DETECT_MIN_CHARS, applyPostLanguage, detectLanguage } from "#clien
 import { addPreviewButtons, standaloneLink } from "#client/link-preview.js";
 import { asFake, FakeNode, findByClass, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 import { VENDOR_PINS } from "#client/vendor-cdn.js";
+import { mayKeepEnglish } from "./helpers/i18n-expectations.ts";
 
 const PUNYCODE = "../public/js/vendor/punycode/punycode.es6.js";
 const { toASCII } = (await import(PUNYCODE)) as typeof import("../src/client/vendor/punycode/punycode.es6.js");
@@ -255,7 +256,7 @@ test("every locale carries the safety.* keys as one contiguous block, translated
     assert.deepEqual(keys.slice(first, first + safety.length), safety, file + ": contiguous");
     for (const key of SAFETY_KEYS) assert.ok(String(table[key]).trim(), file + " " + key);
     assert.match(table["safety.linkWarningDomain"], /\{domain\}/, file);
-    if (file !== "en.json") {
+    if (file !== "en.json" && !mayKeepEnglish(file)) {
       const same = SAFETY_KEYS.filter((key) => table[key] === en[key]).length;
       assert.ok(same <= 2, file + ": " + same + " strings left in English");
     }

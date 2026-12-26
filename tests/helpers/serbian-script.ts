@@ -39,11 +39,15 @@ export const LATIN_WORDS = Object.freeze(new Set([
   "Accounts", "Aegis", "NCMEC", "Authenticator", "AutoMod", "Claude", "Cursor", "MCP", "Bitwarden", "CSS", "Ctrl", "End", "Enter", "Esc",
   "GIF", "Google", "HTML", "Home", "IP", "JPEG", "JSON", "KB", "Konami", "Mac", "Mastodon",
   "MiB", "PNG", "Polytoria", "QR", "Resend", "SHA", "Tab", "Twemoji", "URI", "URL", "ZIP", "glob", "graphviz",
+  "API", "KiB", "DMCA", "FTC", "otpauth", "https", "http", "GPS", "CAPTCHA", "Discord", "Anubis", "UTC", "phpBB", "NodeBB", "Discourse", "MB", "CSV", "RSS",
 ]));
 // Multi-word names and code snippets kept verbatim.
-const LATIN_PHRASES = ["Do Not Track", "Wempo Chat", "Global Privacy Control", "Cloudflare Workers AI", "body { font-family: serif; }", "a–z", "CC-BY 4.0", "twemoji-flags", "twemoji-constituent-flags", "(ISC)", "Comic Neue", "Comic Sans", "tweemoji-brazil-state-flags", "MOREmoji", "```graphviz", "```dot", "Clef-flash", "::tag", "Claude Code", "Gemma 4"];
+const LATIN_PHRASES = ["Do Not Track", "Wempo Chat", "Global Privacy Control", "Cloudflare Workers AI", "body { font-family: serif; }", "a–z", "CC-BY 4.0", "twemoji-flags", "twemoji-constituent-flags", "(ISC)", "Comic Neue", "Comic Sans", "tweemoji-brazil-state-flags", "MOREmoji", "```graphviz", "```dot", "Clef-flash", "::tag", "Claude Code", "Gemma 4", "/c/general", "https://",
+  "wempo's forum", "proof-of-work", "Settings → Connectors → Add custom connector", "type:id", "(http, https", "Discord Developer Portal", "disabled:", "optional:", "required:", "staff:", "members:", "latest (", "new (", "bookmarks (", "posted (", "RSS-", "Gark", "Application ID",
+  // Button names quoted from other apps (Discord, Claude).
+  "„custom connector“", "„MCP server“", "„New Application“", "„Create“", "„Installation“", "„User Install“", "„Install Link“", "„None“", "„Save Changes“", "„Bot“", "„Reset Token“", "„Copy“", "„Public Bot“", "„Message Content Intent“", "„General Information“", "„Application ID“", "„bot“", "„View Channels“", "„Read Message History“", "„URL Generator“", "„OAuth2“", "„Continue“", "„Authorize“"].sort((a, b) => b.length - a.length);
 // Single-letter key names, only on the keyboard-shortcut strings.
-const SHORTCUT_KEY = /^(shortcuts|ux\.keys)/;
+const SHORTCUT_KEY = /^(shortcuts|ux\.keys|newcomer\.tipPostKeys|post\.keysHint)/;
 const SHORTCUT_LETTERS = new Set(["C", "G", "H", "J", "K"]);
 
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

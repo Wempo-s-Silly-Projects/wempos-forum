@@ -37,6 +37,7 @@ import {
 import {
   CHAT_JUMP_MAX_PAGES, buildChatSearch, chatSearchPath, jumpToMessage,
 } from "#client/chat-search.js";
+import { mayKeepEnglish } from "./helpers/i18n-expectations.ts";
 
 const need = <T>(value: T | null | undefined, what = "value"): T => value ?? assert.fail(what);
 const byClass = (root: unknown, name: string) => need(findByClass(asFake(root), name), name);
@@ -329,7 +330,7 @@ test("new strings ship in en and all 65 locales, translated", () => {
     const table = JSON.parse(read("public/locales/" + code + ".json"));
     for (const key of NEW_KEYS) {
       assert.ok(table[key], code + " " + key);
-      assert.notEqual(table[key], en[key], code + " " + key + " is English");
+      if (!mayKeepEnglish(code)) assert.notEqual(table[key], en[key], code + " " + key + " is English");
     }
   }
 });

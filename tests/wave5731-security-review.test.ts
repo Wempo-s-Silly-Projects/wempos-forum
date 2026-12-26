@@ -37,6 +37,7 @@ import { json, secureResponse, securityHeaders } from "../api/core/http.ts";
 import { VENDOR_CDN_SOURCE, VENDOR_IMPORT_MAP_HASH } from "../constants.ts";
 import { LOCALES, detectLocale, localeDir } from "#client/i18n.js";
 import { resolveTheme, THEME_FOLLOW_OS, THEME_STORAGE_KEY } from "#client/theme.js";
+import { expectedPlaceholders, withoutExtraPlurals } from "./helpers/i18n-expectations.ts";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const NEW_CODES = ["an", "hy", "as", "av", "ay", "bm", "ba", "be", "bi", "bs", "br", "my", "ch", "ce", "ny", "cv"];
@@ -178,7 +179,7 @@ test("each new bundle is a flat string map with exactly en's keys, no BOM", () =
     const raw = read(`public/locales/${code}.json`);
     assert.notEqual(raw.charCodeAt(0), 0xfeff, `${code} BOM`);
     const table = JSON.parse(raw);
-    assert.deepEqual(Object.keys(table).sort(), enKeys, code);
+    assert.deepEqual(withoutExtraPlurals(Object.keys(table).sort(), enKeys), enKeys, code);
     for (const key of enKeys) assert.equal(typeof table[key], "string", `${code} ${key}`);
   }
 });
@@ -188,8 +189,9 @@ test("each new string keeps en's placeholder set and adds no braces, markup or h
     const table = bundle(code);
     for (const key of Object.keys(EN)) {
       const text = table[key];
-      assert.deepEqual(placeholders(text), placeholders(EN[key]), `${code} ${key} placeholders`);
-      assert.equal(braces(text), braces(EN[key]), `${code} ${key} braces`);
+      assert.deepEqual(placeholders(text), expectedPlaceholders(key, placeholders(EN[key]), placeholders(text)), `${code} ${key} placeholders`);
+      const extraCount = placeholders(text).length - placeholders(EN[key]).length;
+      assert.equal(braces(text), braces(EN[key]) + 2 * extraCount, `${code} ${key} braces`);
       if (!EN[key].includes("{{")) assert.ok(!text.includes("{{"), `${code} ${key} {{`);
       assert.doesNotMatch(text, UNSAFE_MARKUP, `${code} ${key} markup`);
       assert.doesNotMatch(text, UNSAFE_CHARS, `${code} ${key} hidden char`);

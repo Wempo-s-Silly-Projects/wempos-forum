@@ -26,7 +26,7 @@
 import { api, fieldOf } from "./api.js";
 import { addHeading, createPanel, mainContent, setMessage } from "./dom.js";
 import { createInput } from "./forms.js";
-import { t } from "./i18n.js";
+import { t, tPlain } from "./i18n.js";
 import { tokenFromHash } from "./kid-token.js";
 
                                     
@@ -100,7 +100,7 @@ export function createKidRequestPanel(doc          , facts                 )    
       body: { age: facts.age, country: facts.country, region: facts.region, parentEmail: valueOf(node, "parentEmail") },
     });
     setMessage("");
-    const done = createPanel(t("kids.sentTitle"), t("kids.sentBody", { code: str(reply.code), days: String(reply.days ?? "") }));
+    const done = createPanel(t("kids.sentTitle"), tPlain("kids.sentBody", { code: str(reply.code), days: String(reply.days ?? "") }));
     panel.replaceWith(done);
   });
   panel.append(form);
@@ -136,7 +136,7 @@ export async function renderKidConsentPage(doc          , hash        )         
 }
 
 function consentFormPanel(doc          , reply      )              {
-  const panel = createPanel(t("kids.formTitle"), t("kids.formBody", { inbox: str(reply.inbox), code: str(reply.code) }));
+  const panel = createPanel(t("kids.formTitle"), tPlain("kids.formBody", { inbox: str(reply.inbox), code: str(reply.code) }));
   const form = text(doc, "pre", str(reply.form), "kid-form");
   form.style.whiteSpace = "pre-wrap";
   const print = text(doc, "button", t("kids.print"), "button");

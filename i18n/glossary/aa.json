@@ -1,0 +1,208 @@
+{
+  "address": "not verified; the existing text uses singular 'atu'",
+  "voice": "no writer with real knowledge of this language has worked on this file. Terms below are only what the file already uses, NOT verified. New or changed strings stay in English until a fluent speaker writes them. 'reply' and 'search' were checked against Parker's English-Afar Dictionary (Dunwoody Press, public A-C preview, read 2026-12-26); 'geyto' there means an accusation",
+  "confidence": "low",
+  "terms": {
+    "password": {
+      "use": [
+        "sirri-yab"
+      ],
+      "avoid": []
+    },
+    "passphrase": {
+      "use": [
+        "passphrase"
+      ],
+      "avoid": [
+        "sirri-yab"
+      ]
+    },
+    "secret": {
+      "use": [
+        "sirri"
+      ],
+      "avoid": [
+        "backup koodu"
+      ]
+    },
+    "passkey": {
+      "use": [
+        "passkey"
+      ],
+      "avoid": [
+        "culmo furtitte"
+      ]
+    },
+    "recovery code": {
+      "use": [
+        "recovery code"
+      ],
+      "avoid": [
+        "backup koodu"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "backup koodu"
+      ],
+      "avoid": [
+        "sirri-yab"
+      ]
+    },
+    "two-factor": {
+      "use": [
+        "two-factor"
+      ],
+      "avoid": [
+        "nammay gita culmo"
+      ]
+    },
+    "sign in": {
+      "use": [
+        "cul"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "ewqi"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "akaawuntu"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "kitbat"
+      ],
+      "avoid": []
+    },
+    "reply": {
+      "use": [
+        "gacsa",
+        "gacis"
+      ],
+      "avoid": [
+        "gaxsa",
+        "gaxis"
+      ]
+    },
+    "board": {
+      "use": [
+        "boord"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "admin"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "abba"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "ban"
+      ],
+      "avoid": [
+        "kalo"
+      ]
+    },
+    "report": {
+      "use": [
+        "report"
+      ],
+      "avoid": [
+        "cabsi"
+      ]
+    },
+    "block": {
+      "use": [
+        "block"
+      ],
+      "avoid": [
+        "alif"
+      ]
+    },
+    "mute": {
+      "use": [
+        "mute"
+      ],
+      "avoid": [
+        "xiqsis"
+      ]
+    },
+    "profile": {
+      "use": [
+        "profayl"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "draft"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "kassiisa"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "bookmark"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "foorum"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "num"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "marti"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "link"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    },
+    "search": {
+      "use": [
+        "gorris"
+      ],
+      "avoid": [
+        "geyto",
+        "gurrus"
+      ]
+    }
+  }
+}

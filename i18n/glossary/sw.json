@@ -1,0 +1,197 @@
+{
+  "address": "informal singular 'wewe' (verb prefixes u-/ku-, 'yako'); 'sisi' for the forum team",
+  "voice": "plain everyday Kiswahili sanifu, short friendly lowercase sentences like the English; no officialese such as 'tafadhali' in every line, exact wording for security and legal text",
+  "confidence": "medium",
+  "terms": {
+    "password": {
+      "use": [
+        "nenosiri"
+      ],
+      "avoid": [
+        "neno la siri"
+      ]
+    },
+    "passphrase": {
+      "use": [
+        "kaulisiri"
+      ],
+      "avoid": [
+        "neno la siri"
+      ]
+    },
+    "secret": {
+      "use": [
+        "siri"
+      ],
+      "avoid": [
+        "ufunguo wa siri",
+        "funguo za siri"
+      ]
+    },
+    "passkey": {
+      "use": [
+        "ufunguo wa siri",
+        "funguo za siri"
+      ],
+      "avoid": [
+        "msimbo wa siri"
+      ]
+    },
+    "recovery code": {
+      "use": [
+        "msimbo wa urejeshaji"
+      ],
+      "avoid": [
+        "msimbo wa akiba"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "msimbo wa akiba",
+        "misimbo ya akiba"
+      ],
+      "avoid": [
+        "msimbo wa urejeshaji"
+      ]
+    },
+    "two-factor": {
+      "use": [
+        "hatua mbili"
+      ],
+      "avoid": []
+    },
+    "sign in": {
+      "use": [
+        "ingia"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "toka"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "akaunti"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "chapisho",
+        "chapisha"
+      ],
+      "avoid": []
+    },
+    "reply": {
+      "use": [
+        "jibu"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "ubao",
+        "mbao"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "msimamizi",
+        "wasimamizi"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "mmiliki"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "marufuku"
+      ],
+      "avoid": []
+    },
+    "report": {
+      "use": [
+        "ripoti"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "zuia"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "nyamazisha"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "wasifu"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "rasimu"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "arifa"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "hifadhi",
+        "vilivyohifadhiwa"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "jukwaa"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "mwanachama",
+        "wanachama"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "mgeni",
+        "wageni"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "kiungo",
+        "viungo"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}

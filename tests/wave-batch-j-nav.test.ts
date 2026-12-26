@@ -44,6 +44,7 @@ import { countUpStats } from "#client/route-enhance.js";
 import { HEADROOM_QUERY, initHeadroom } from "#client/header-headroom.js";
 import { createLeaderboardTable } from "#client/leaderboard-table.js";
 import { vendorLicense } from "#client/vendor-cdn.js";
+import { mayKeepEnglish } from "./helpers/i18n-expectations.ts";
 
 const ROOT = new URL("../", import.meta.url);
 const need = <T>(value: T | null | undefined, what = "value"): T => value ?? assert.fail(what);
@@ -481,7 +482,7 @@ test("every locale carries the ux.* keys in one contiguous block, translated off
     const start = keys.indexOf(UX_KEYS[0] ?? "");
     assert.deepEqual(keys.slice(start, start + UX_KEYS.length), UX_KEYS, file + " block is contiguous");
     for (const key of UX_KEYS) assert.ok(typeof table[key] === "string" && table[key].trim(), file + " " + key);
-    if (file !== "en.json") {
+    if (file !== "en.json" && !mayKeepEnglish(file)) {
       const same = UX_KEYS.filter((key) => table[key] === en[key]);
       assert.ok(same.length <= 2, file + " is translated (identical to English: " + same.join(", ") + ")");
     }

@@ -1,0 +1,259 @@
+{
+  "address": "respectful plural/polite 'inu', used as the everyday friendly form: mu-/-ni imperatives, 'anu' for your",
+  "voice": "short plain Chichewa sentences like a friendly person on a small forum, everyday loanwords (akaunti, positi, GIF, bot), no office language",
+  "confidence": "medium",
+  "terms": {
+    "password": {
+      "use": [
+        "chinsinsi"
+      ],
+      "avoid": [
+        "mawu achinsinsi"
+      ]
+    },
+    "passphrase": {
+      "use": [
+        "passphrase"
+      ],
+      "avoid": [
+        "chinsinsi"
+      ]
+    },
+    "secret": {
+      "use": [
+        "kiyi yobisika"
+      ],
+      "avoid": []
+    },
+    "passkey": {
+      "use": [
+        "kiyi yolowera"
+      ],
+      "avoid": []
+    },
+    "recovery code": {
+      "use": [
+        "khodi yobwezeretsa"
+      ],
+      "avoid": [
+        "chinsinsi"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "khodi yosungira"
+      ],
+      "avoid": []
+    },
+    "two-factor": {
+      "use": [
+        "kutsimikizira kawiri"
+      ],
+      "avoid": []
+    },
+    "sign in": {
+      "use": [
+        "lowani"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "tulukani"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "akaunti"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "positi",
+        "mapositi"
+      ],
+      "avoid": [
+        "maposti"
+      ]
+    },
+    "reply": {
+      "use": [
+        "yankho"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "bolodi",
+        "mabolodi"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "woyang'anira",
+        "oyang'anira"
+      ],
+      "avoid": [
+        "wamkulu",
+        "akuluakulu"
+      ]
+    },
+    "owner": {
+      "use": [
+        "mwini"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "letsa",
+        "chiletso"
+      ],
+      "avoid": [
+        "tsekerez"
+      ]
+    },
+    "report": {
+      "use": [
+        "dandaulo"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "tsekereza"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "zimitsa zidziwitso (post, board, chat)",
+        "tseka mawu (video sound)"
+      ],
+      "avoid": [
+        "kulemba"
+      ]
+    },
+    "profile": {
+      "use": [
+        "mbiri"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "zolemba zosatumizidwa"
+      ],
+      "avoid": [
+        "kalata"
+      ]
+    },
+    "notification": {
+      "use": [
+        "chidziwitso"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "zosungidwa"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "bwalo"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "membala"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "mlendo"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "ulalo"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    },
+    "unblock": {
+      "use": [
+        "siyani kutsekereza"
+      ],
+      "avoid": [
+        "chotsani chiletso"
+      ]
+    },
+    "silence": {
+      "use": [
+        "imitsa kulemba"
+      ],
+      "avoid": [
+        "letsa chete",
+        "zimitsa zidziwitso"
+      ]
+    },
+    "setup secret": {
+      "use": [
+        "kiyi yobisika yokonzera"
+      ],
+      "avoid": [
+        "chinsinsi"
+      ]
+    },
+    "staff": {
+      "use": [
+        "ogwira ntchito"
+      ],
+      "avoid": []
+    },
+    "appeal": {
+      "use": [
+        "pempho"
+      ],
+      "avoid": []
+    },
+    "terms of service": {
+      "use": [
+        "migwirizano yogwiritsira ntchito"
+      ],
+      "avoid": [
+        "malamulo"
+      ]
+    },
+    "rules": {
+      "use": [
+        "malamulo"
+      ],
+      "avoid": [
+        "migwirizano"
+      ]
+    },
+    "reaction": {
+      "use": [
+        "chizindikiro",
+        "zizindikiro"
+      ],
+      "avoid": [
+        "zoyankha"
+      ]
+    }
+  }
+}

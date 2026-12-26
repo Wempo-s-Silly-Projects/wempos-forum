@@ -32,6 +32,7 @@ import { buildGroupRename } from "#client/dm-extras.js";
 import { DM_GROUP_NAME_MAX_CHARS } from "../constants.ts";
 import { t, LOCALES } from "#client/i18n.js";
 import { findByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { mayKeepEnglish } from "./helpers/i18n-expectations.ts";
 
 const memoryStorage = () => {
   const data = new Map<string, string>();
@@ -193,7 +194,7 @@ test("new strings exist in en and are translated in all 20 locales", () => {
     for (const key of NEW_KEYS) {
       const value = get(bag, key);
       assert.equal(typeof value, "string", `${locale} ${key}`);
-      assert.notEqual(value, get(en, key), `${locale} ${key} is translated`);
+      if (!mayKeepEnglish(locale)) assert.notEqual(value, get(en, key), `${locale} ${key} is translated`);
     }
   }
   assert.match(String(get(en, "dm.muteFull")), /\{count\}/);

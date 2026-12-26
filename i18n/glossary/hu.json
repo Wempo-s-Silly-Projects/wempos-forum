@@ -1,0 +1,199 @@
+{
+  "address": "informal 'te' everywhere (tegezés; imperatives like írd be, próbáld újra)",
+  "voice": "laid-back, friendly Hungarian like a regular on a small forum; everyday words (bejegyzés, admin, link), short sentences, lowercase where it reads naturally, no stiff önözés or officialese; security text stays exact",
+  "confidence": "medium",
+  "terms": {
+    "password": {
+      "use": [
+        "jelszó"
+      ],
+      "avoid": [
+        "jelmondat"
+      ]
+    },
+    "passphrase": {
+      "use": [
+        "jelmondat"
+      ],
+      "avoid": [
+        "jelszó"
+      ]
+    },
+    "secret": {
+      "use": [
+        "titkos kulcs"
+      ],
+      "avoid": [
+        "jelmondat"
+      ]
+    },
+    "passkey": {
+      "use": [
+        "azonosítókulcs"
+      ],
+      "avoid": [
+        "jelmondat"
+      ]
+    },
+    "recovery code": {
+      "use": [
+        "helyreállítási kód"
+      ],
+      "avoid": [
+        "tartalékkód",
+        "tartalék kód"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "tartalékkód"
+      ],
+      "avoid": [
+        "helyreállítási kód"
+      ]
+    },
+    "two-factor": {
+      "use": [
+        "kétlépcsős azonosítás"
+      ],
+      "avoid": []
+    },
+    "sign in": {
+      "use": [
+        "bejelentkezés"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "kijelentkezés"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "fiók"
+      ],
+      "avoid": [
+        "számla"
+      ]
+    },
+    "post": {
+      "use": [
+        "bejegyzés"
+      ],
+      "avoid": [
+        "posta",
+        "poszt"
+      ]
+    },
+    "reply": {
+      "use": [
+        "válasz"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "rovat"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "admin"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "tulajdonos"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "kitiltás"
+      ],
+      "avoid": [
+        "letilt"
+      ]
+    },
+    "report": {
+      "use": [
+        "jelentés",
+        "jelent"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "letiltás"
+      ],
+      "avoid": [
+        "kitilt"
+      ]
+    },
+    "mute": {
+      "use": [
+        "némítás"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "profil"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "piszkozat"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "értesítés"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "mentett",
+        "könyvjelző"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "fórum"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "tag"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "vendég"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "link"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}

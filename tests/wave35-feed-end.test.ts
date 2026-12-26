@@ -29,6 +29,7 @@ import { makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
 import { FEED_PAGE_SIZE } from "../constants.ts";
 import { t } from "#client/i18n.js";
 import { FEED_END_PAGE_SIZE, createFeedEnd, reachedFeedEnd } from "#client/feed-end.js";
+import { mayKeepEnglish } from "./helpers/i18n-expectations.ts";
 
 const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const NEW_KEYS = ["feed.endOfFeed", "feed.backToTop"];
@@ -118,7 +119,7 @@ test("feed end: new strings exist in en and every locale, translated", () => {
     for (const name of locales) {
       const bundle = JSON.parse(readFileSync(new URL(name, dir), "utf8"));
       assert.equal(typeof bundle[key], "string", name + " " + key);
-      assert.notEqual(bundle[key], en[key], name + " " + key + " untranslated");
+      if (!mayKeepEnglish(name)) assert.notEqual(bundle[key], en[key], name + " " + key + " untranslated");
     }
   }
 });

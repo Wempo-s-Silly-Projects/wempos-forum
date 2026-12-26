@@ -29,6 +29,7 @@ import { createTextarea } from "#client/forms.js";
 import { parseBlocks, parseInline } from "#client/markdown.js";
 import { t, LOCALES } from "#client/i18n.js";
 import { makeFakeDocument } from "./helpers/fake-dom.ts";
+import { mayKeepEnglish } from "./helpers/i18n-expectations.ts";
 
 const doc = makeFakeDocument();
 const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
@@ -98,7 +99,7 @@ test("format strings exist in en and every locale, translated", () => {
     const messages = JSON.parse(read(`public/locales/${code}.json`));
     for (const key of keys) {
       assert.equal(typeof messages[key], "string", `${code} ${key}`);
-      if (code !== "en") assert.notEqual(messages[key], en[key], `${code} ${key} is English`);
+      if (code !== "en" && !mayKeepEnglish(code)) assert.notEqual(messages[key], en[key], `${code} ${key} is English`);
     }
   }
 });

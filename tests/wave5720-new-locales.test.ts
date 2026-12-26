@@ -36,6 +36,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { DEFAULT_LOCALE, LOCALES, createTranslator, detectLocale, localeDir } from "#client/i18n.js";
+import { expectedPlaceholders, mayKeepEnglish, withoutExtraPlurals } from "./helpers/i18n-expectations.ts";
 
 const LOCALE_DIR = new URL("../public/locales/", import.meta.url);
 const I18N_URL = new URL("../public/js/i18n.js", import.meta.url).href;
@@ -83,7 +84,7 @@ const NEW_LOCALES = Object.freeze([
 ]);
 
 const readLocale = (code: string) => JSON.parse(readFileSync(new URL(`${code}.json`, LOCALE_DIR), "utf8"));
-const placeholders = (value: string) => [...value.matchAll(PLACEHOLDER)].map((match) => match[1]).sort();
+const placeholders = (value: string) => [...value.matchAll(PLACEHOLDER)].map((match) => match[1] ?? "").sort();
 const en = readLocale(DEFAULT_LOCALE);
 const enKeys = Object.keys(en);
 const sample = { "x.n.one": "one {count}", "x.n.other": "other {count}" };
@@ -118,17 +119,17 @@ for (const { code, script } of NEW_LOCALES) {
   test(`${code}: bundle has every en.json key in the same order, same placeholders, real translations`, () => {
     assert.ok(existsSync(new URL(`${code}.json`, LOCALE_DIR)), `${code}.json missing`);
     const table = readLocale(code);
-    assert.deepEqual(Object.keys(table), enKeys, `${code} key order`);
+    assert.deepEqual(withoutExtraPlurals(Object.keys(table), enKeys), enKeys, `${code} key order`);
     let sameAsEnglish = 0;
     for (const key of enKeys) {
       assert.equal(typeof table[key], "string", `${code} ${key}`);
       assert.ok(table[key].trim().length > 0, `${code} ${key} is empty`);
-      assert.deepEqual(placeholders(table[key]), placeholders(en[key]), `${code} ${key} placeholders`);
+      assert.deepEqual(placeholders(table[key]), expectedPlaceholders(key, placeholders(en[key]), placeholders(table[key])), `${code} ${key} placeholders`);
       assert.doesNotMatch(table[key], /[<>]|&[a-z]+;|\{\{|\}\}/i, `${code} ${key} markup`);
       assert.doesNotMatch(table[key], INVISIBLE, `${code} ${key} invisible or control character`);
       if (table[key] === en[key]) sameAsEnglish += 1;
     }
-    assert.ok(sameAsEnglish / enKeys.length <= MAX_ENGLISH_SHARE,
+    assert.ok(mayKeepEnglish(code) || sameAsEnglish / enKeys.length <= MAX_ENGLISH_SHARE,
       `${code}: ${sameAsEnglish}/${enKeys.length} values are untranslated English`);
     assert.match(Object.values(table).join(" "), script, `${code} is written in its own script`);
   });

@@ -1,0 +1,190 @@
+{
+  "address": "singular informal 'أنت' with masculine-default imperatives (أنشئ، جرّب), the usual neutral Arabic UI form; Modern Standard Arabic, light and friendly, no dialect",
+  "voice": "short, warm Modern Standard Arabic with friendly openers (أوه، تمهّل قليلًا) instead of English slang; :3 kept; security and safety lines stay exact and plain",
+  "confidence": "medium-high",
+  "terms": {
+    "password": {
+      "use": [
+        "كلمة المرور"
+      ],
+      "avoid": []
+    },
+    "passphrase": {
+      "use": [
+        "عبارة المرور"
+      ],
+      "avoid": []
+    },
+    "secret": {
+      "use": [
+        "المفتاح السري"
+      ],
+      "avoid": [
+        "السرّ "
+      ]
+    },
+    "passkey": {
+      "use": [
+        "مفتاح المرور"
+      ],
+      "avoid": []
+    },
+    "recovery code": {
+      "use": [
+        "رمز الاسترداد"
+      ],
+      "avoid": [
+        "رمز احتياطي"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "رمز احتياطي",
+        "الرموز الاحتياطية"
+      ],
+      "avoid": [
+        "رمز الاسترداد"
+      ]
+    },
+    "two-factor": {
+      "use": [
+        "المصادقة الثنائية"
+      ],
+      "avoid": []
+    },
+    "sign in": {
+      "use": [
+        "تسجيل الدخول",
+        "سجّل الدخول"
+      ],
+      "avoid": []
+    },
+    "sign out": {
+      "use": [
+        "تسجيل الخروج"
+      ],
+      "avoid": []
+    },
+    "account": {
+      "use": [
+        "حساب"
+      ],
+      "avoid": []
+    },
+    "post": {
+      "use": [
+        "منشور"
+      ],
+      "avoid": []
+    },
+    "reply": {
+      "use": [
+        "ردّ",
+        "رد"
+      ],
+      "avoid": []
+    },
+    "board": {
+      "use": [
+        "قسم",
+        "الأقسام"
+      ],
+      "avoid": []
+    },
+    "admin": {
+      "use": [
+        "المشرفون",
+        "مشرف"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "المالك"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "حظر",
+        "محظور"
+      ],
+      "avoid": []
+    },
+    "report": {
+      "use": [
+        "بلاغ",
+        "إبلاغ"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "حجب",
+        "محجوب"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "كتم"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "الملف الشخصي"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "مسودة"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "إشعار"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "حفظ",
+        "المحفوظات"
+      ],
+      "avoid": []
+    },
+    "forum": {
+      "use": [
+        "المنتدى"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "عضو"
+      ],
+      "avoid": []
+    },
+    "guest": {
+      "use": [
+        "زائر"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "رابط"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}
