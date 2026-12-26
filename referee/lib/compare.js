@@ -114,6 +114,20 @@ function firstTextDifference(a, b) {
   return { at: i, before: a.slice(Math.max(0, i - 40), i + 80), after: b.slice(Math.max(0, i - 40), i + 80) };
 }
 
+function diffBodies(before, after, path, out) {
+  const ba = before ?? { kind: "none" };
+  const bb = after ?? { kind: "none" };
+  if (ba.kind !== bb.kind) {
+    out.push({ path, kind: "type", before: ba.kind, after: bb.kind });
+  } else if (ba.kind === "json") {
+    jsonDiff(ba.value, bb.value, path, out);
+  } else if (ba.kind === "text") {
+    if (ba.value !== bb.value) out.push({ path, kind: "text", ...firstTextDifference(ba.value, bb.value) });
+  } else if (ba.kind === "bytes") {
+    if (ba.sha256 !== bb.sha256) out.push({ path, kind: "bytes", before: `${ba.length} bytes`, after: `${bb.length} bytes` });
+  }
+}
+
 export function diffRecordings(before, after) {
   const out = [];
   if (!before || !after) {
@@ -129,16 +143,11 @@ export function diffRecordings(before, after) {
   for (const key of [...new Set([...Object.keys(ha), ...Object.keys(hb)])].sort()) {
     if (ha[key] !== hb[key]) out.push({ path: `header ${key}`, kind: key in ha ? (key in hb ? "value" : "header removed") : "header added", before: ha[key], after: hb[key] });
   }
-  const ba = before.body ?? { kind: "none" };
-  const bb = after.body ?? { kind: "none" };
-  if (ba.kind !== bb.kind) {
-    out.push({ path: "body", kind: "type", before: ba.kind, after: bb.kind });
-  } else if (ba.kind === "json") {
-    jsonDiff(ba.value, bb.value, "body", out);
-  } else if (ba.kind === "text") {
-    if (ba.value !== bb.value) out.push({ path: "body", kind: "text", ...firstTextDifference(ba.value, bb.value) });
-  } else if (ba.kind === "bytes") {
-    if (ba.sha256 !== bb.sha256) out.push({ path: "body", kind: "bytes", before: `${ba.length} bytes`, after: `${bb.length} bytes` });
+  diffBodies(before.body, after.body, "body", out);
+  if (before.next || after.next) {
+    if (before.next?.path !== after.next?.path) out.push({ path: "next page", kind: "value", before: before.next?.path, after: after.next?.path });
+    if (before.next?.status !== after.next?.status) out.push({ path: "next page status", kind: "value", before: before.next?.status, after: after.next?.status });
+    diffBodies(before.next?.body, after.next?.body, "next page body", out);
   }
   const da = before.db ?? {};
   const db = after.db ?? {};
@@ -150,6 +159,13 @@ export function diffRecordings(before, after) {
     const sub = [];
     if (da[table] && db[table]) jsonDiff(da[table], db[table], `db ${table}`, sub, 12);
     out.push({ path: `db ${table}`, kind: "write", before: count(da[table]), after: count(db[table]), detail: sub.slice(0, 6) });
+  }
+  // Which limiter was asked, and with whose key: a dropped limiter, or one
+  // whole site sharing a bucket, is a change members would feel.
+  for (const [field, path] of [["rateLimits", "rate limits"], ["ai", "AI calls"]]) {
+    const x = before[field] ?? [];
+    const y = after[field] ?? [];
+    if (JSON.stringify(x) !== JSON.stringify(y)) out.push({ path, kind: "value", before: x, after: y });
   }
   const oa = JSON.stringify(before.outbound ?? []);
   const ob = JSON.stringify(after.outbound ?? []);

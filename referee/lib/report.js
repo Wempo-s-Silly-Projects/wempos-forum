@@ -23,7 +23,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { applyTriage, diffRecordings } from "./compare.js";
 import { PHASES } from "./phases.js";
-import { loadRecordings, REFEREE_DIR } from "./record.js";
+import { recordingsOf, REFEREE_DIR } from "./record.js";
 
 function loadCases(preparedDir) {
   return readFileSync(join(preparedDir, "cases.jsonl"), "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line));
@@ -37,20 +37,17 @@ export function loadTriage() {
 const API_404 = /that API endpoint doesn't exist|couldn't find that|"code":"api_not_found"/;
 
 // A pattern is "reached" when some recording of it got past the router.
-export function coverage(preparedDir, recordings) {
+export function coverageCounter(preparedDir) {
   const patterns = JSON.parse(readFileSync(join(preparedDir, "inventory.json"), "utf8"));
-  const cases = loadCases(preparedDir);
   const byPattern = new Map(patterns.map((p) => [p.id, { recorded: 0, reached: 0, methods: new Set() }]));
   const regexes = patterns.filter((p) => p.kind === "regex").map((p) => [p.id, new RegExp(p.source, p.flags)]);
   const strings = new Map(patterns.filter((p) => p.kind === "string").map((p) => [p.path, p.id]));
-  for (const testCase of cases) {
+  const add = (testCase, rec) => {
     const path = testCase.path.split("?")[0];
     const ids = new Set();
     if (testCase.pattern) ids.add(testCase.pattern);
     if (strings.has(path)) ids.add(strings.get(path));
     for (const [id, re] of regexes) if (re.test(path)) ids.add(id);
-    const rec = recordings.get(testCase.id);
-    if (!rec) continue;
     const text = rec.body?.kind === "json" ? JSON.stringify(rec.body.value) : rec.body?.value ?? "";
     const reached = !rec.threw && !(rec.status === 404 && API_404.test(text));
     for (const id of ids) {
@@ -58,7 +55,11 @@ export function coverage(preparedDir, recordings) {
       entry.recorded += 1;
       if (reached) { entry.reached += 1; entry.methods.add(testCase.method); }
     }
-  }
+  };
+  return { add, summary: () => coverageSummary(patterns, byPattern) };
+}
+
+function coverageSummary(patterns, byPattern) {
   const rows = patterns.map((p) => ({ id: p.id, files: p.files, ...byPattern.get(p.id), methods: [...byPattern.get(p.id).methods].sort() }));
   return {
     patterns: rows.length,
@@ -73,8 +74,9 @@ export function compareRuns(runA, runB) {
   const metaA = JSON.parse(readFileSync(join(runA, "run.json"), "utf8"));
   const metaB = JSON.parse(readFileSync(join(runB, "run.json"), "utf8"));
   const cases = loadCases(metaA.prepared);
-  const a = loadRecordings(runA);
-  const b = loadRecordings(runB);
+  const a = recordingsOf(runA);
+  const b = recordingsOf(runB);
+  const covered = coverageCounter(metaA.prepared);
   const triage = loadTriage();
   const phases = Object.fromEntries(PHASES.map((p) => [p, { cases: 0, match: 0, accepted: 0, open: 0 }]));
   const differences = [];
@@ -82,7 +84,11 @@ export function compareRuns(runA, runB) {
   for (const testCase of cases) {
     const phase = phases[testCase.phase] ?? phases["pages and agents"];
     phase.cases += 1;
-    const diffs = diffRecordings(a.get(testCase.id), b.get(testCase.id));
+    const before = a.next().value;
+    const after = b.next().value;
+    if (before?.id !== testCase.id || after?.id !== testCase.id) throw new Error(`runs are out of step with the case list at ${testCase.id}: record them again`);
+    covered.add(testCase, before);
+    const diffs = diffRecordings(before, after);
     if (!diffs.length) { phase.match += 1; continue; }
     const { open, accepted } = applyTriage(testCase.id, diffs, triage);
     if (!open.length) { phase.accepted += 1; continue; }
@@ -94,7 +100,7 @@ export function compareRuns(runA, runB) {
     differences.push({ case: testCase, diffs: open, accepted });
   }
   const totals = Object.values(phases).reduce((t, p) => ({ cases: t.cases + p.cases, match: t.match + p.match, accepted: t.accepted + p.accepted, open: t.open + p.open }), { cases: 0, match: 0, accepted: 0, open: 0 });
-  const cov = coverage(metaA.prepared, a);
+  const cov = covered.summary();
   const pct = (n, d) => (d ? ((100 * n) / d).toFixed(1) : "0.0") + "%";
   const lines = [
     `wempo referee: ${metaA.build}  vs  ${metaB.build}`,

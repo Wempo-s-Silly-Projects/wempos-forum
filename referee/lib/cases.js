@@ -27,12 +27,17 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { examplesFor, scanRoutes } from "./inventory.js";
 import { phaseOf } from "./phases.js";
+import { featureRequests } from "./features.js";
+import { scriptedRequests } from "./scripted.js";
 import { VIEWERS } from "./world.js";
 
 const WRITE_METHODS = ["POST", "PUT", "PATCH", "DELETE"];
 const WRITE_VIEWERS = ["guest", "guest-session", "member", "member-without-facts", "banned", "kid", "admin", "owner", "relay"];
 const HARVEST_VIEWERS = ["guest", "member", "member-2", "blocked", "banned", "kid", "admin", "owner"];
 const WORLD_VIEWERS = ["guest", "member", "admin", "owner"];
+// Asked every read, and one real request per write route: enough to show who
+// is let in on the edge of a ban, a silence, a session or a staff rule.
+const EDGE_VIEWERS = ["admin-without-2fa", "ban-just-ended", "silence-just-ended", "session-just-ended", "approval-rejected", "silenced", "pending-approval", "2fa"];
 const ROLE_TO_VIEWER = { member: "member", moderator: "admin", admin: "owner", "guest-session": "guest-session" };
 
 function shortHash(text) {
@@ -70,7 +75,7 @@ export function buildCatalogue(baselineDir, harvestFile, { full = true } = {}) {
   const cases = [];
   const ids = new Set();
   const add = (testCase) => {
-    const sig = [testCase.world, testCase.viewer, testCase.method, testCase.host ?? "", testCase.path, testCase.body ?? "", JSON.stringify(testCase.headers ?? {})].join("|");
+    const sig = [testCase.world, testCase.viewer, testCase.method, testCase.host ?? "", testCase.path, testCase.body ?? "", JSON.stringify([testCase.headers ?? {}, testCase.upload, testCase.before])].join("|");
     const id = `${testCase.world}|${testCase.viewer}|${testCase.method} ${testCase.path}|${shortHash(sig)}`;
     if (ids.has(id)) return;
     ids.add(id);
@@ -99,12 +104,34 @@ export function buildCatalogue(baselineDir, harvestFile, { full = true } = {}) {
       add({ source: "harvest", world: "default", viewer, method: shape.method, path: shape.path, host: shape.host, headers: shape.headers, body: shape.body });
     }
   }
+  for (const request of scriptedRequests()) add({ source: "scripted", ...request });
+  for (const request of featureRequests()) add({ source: "features", ...request });
+  // Half the forum is behind module switches: the real requests again with
+  // every module on, and once more with every setting off its default.
+  for (const world of ["modules-on", "settings-flipped"]) {
+    for (const shape of shapes) {
+      if (Object.keys(shape.headers).some((name) => !/^content-type$/i.test(name))) continue;
+      for (const viewer of ["guest", "member", "owner"]) add({ source: "harvest", world, viewer, method: shape.method, path: shape.path, host: shape.host, headers: shape.headers, body: shape.body });
+    }
+  }
+  const seenRoutes = new Set();
+  for (const shape of shapes) {
+    const route = `${shape.method} ${shape.path.split("?")[0].replace(/\d+/g, ":n")}`;
+    if (shape.method === "GET" || seenRoutes.has(route)) continue;
+    seenRoutes.add(route);
+    for (const viewer of EDGE_VIEWERS) add({ source: "edge", world: "default", viewer, method: shape.method, path: shape.path, host: shape.host, headers: shape.headers, body: shape.body });
+  }
+  // Every real read again where every list is longer than a page.
+  for (const shape of shapes) {
+    if (shape.method !== "GET" || Object.keys(shape.headers).length) continue;
+    for (const viewer of WORLD_VIEWERS) add({ source: "harvest", world: "busy", viewer, method: "GET", path: shape.path, host: shape.host });
+  }
   // 3. The other worlds: reads of every route as the four main viewers;
   //    in the rate-limited world every real write too (a missing limiter
   //    shows as a write that still goes through).
-  for (const world of ["modules-on", "modules-off", "login-required", "maintenance", "site-down", "admin-host", "rate-limited"]) {
+  for (const world of ["modules-on", "modules-off", "login-required", "maintenance", "site-down", "admin-host", "rate-limited", "busy", "connected", "settings-flipped", "empty"]) {
     for (const [patternId, paths] of pathsByPattern) {
-      for (const path of paths.slice(0, 1)) {
+      for (const path of paths.slice(0, world === "busy" ? 3 : 1)) {
         for (const viewer of WORLD_VIEWERS) add({ source: "world", pattern: patternId, world, viewer, method: "GET", path, host: world === "admin-host" ? "admin" : undefined });
       }
     }

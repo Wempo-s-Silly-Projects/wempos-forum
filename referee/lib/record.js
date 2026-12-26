@@ -22,10 +22,11 @@
 // Builds on disk, and the recorder that runs a build in parallel runner
 // processes and merges their recordings in catalogue order.
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, rmSync, symlinkSync, writeFileSync, writeSync } from "node:fs";
 import { cpus, homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readJsonLines, readLines } from "./lines.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const REFEREE_DIR = resolve(HERE, "..");
@@ -83,32 +84,39 @@ function runChild(job) {
   });
 }
 
-export async function record({ buildDir, templatesDir, casesFile, outDir, shards = Math.max(1, Math.min(cpus().length, 8)) }) {
+// Shard n holds cases n, n + shards, ...: taking one line from each in turn
+// puts the recordings back in catalogue order.
+function mergeShards(files, out) {
+  const readers = files.map((file) => readLines(file));
+  const fd = openSync(out, "w");
+  let total = 0;
+  for (;;) {
+    const next = readers[total % readers.length].next();
+    if (next.done) break;
+    writeSync(fd, next.value + "\n");
+    total += 1;
+  }
+  closeSync(fd);
+  return total;
+}
+
+export async function record({ buildDir, templatesDir, casesFile, outDir, reverse = false, shards = Math.max(1, Math.min(cpus().length, 8)) }) {
   mkdirSync(outDir, { recursive: true });
   const started = Date.now();
   const jobs = [];
   for (let shard = 0; shard < shards; shard += 1) {
-    const job = { buildDir, templatesDir, casesFile, shard, shards, out: join(outDir, `shard-${shard}.jsonl`) };
+    const job = { buildDir, templatesDir, casesFile, shard, shards, reverse, out: join(outDir, `shard-${shard}.jsonl`) };
     job.jobFile = join(outDir, `shard-${shard}.job.json`);
     writeFileSync(job.jobFile, JSON.stringify(job));
     jobs.push(job);
   }
   await Promise.all(jobs.map(runChild));
-  const byShard = jobs.map((job) => readFileSync(job.out, "utf8").split("\n").filter(Boolean));
-  const total = byShard.reduce((n, lines) => n + lines.length, 0);
-  const merged = [];
-  for (let i = 0; i < total; i += 1) merged.push(byShard[i % shards][Math.floor(i / shards)]);
-  writeFileSync(join(outDir, "recordings.jsonl"), merged.join("\n") + "\n");
+  const total = mergeShards(jobs.map((job) => job.out), join(outDir, "recordings.jsonl"));
   for (const job of jobs) { rmSync(job.out, { force: true }); rmSync(job.jobFile, { force: true }); }
   return { total, seconds: (Date.now() - started) / 1000 };
 }
 
-export function loadRecordings(outDir) {
-  const map = new Map();
-  for (const line of readFileSync(join(outDir, "recordings.jsonl"), "utf8").split("\n")) {
-    if (!line) continue;
-    const recording = JSON.parse(line);
-    map.set(recording.id, recording);
-  }
-  return map;
+// Recordings one at a time, in catalogue order.
+export function recordingsOf(outDir) {
+  return readJsonLines(join(outDir, "recordings.jsonl"));
 }

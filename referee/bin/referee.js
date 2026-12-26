@@ -58,15 +58,15 @@ export async function prepare(base, quick) {
     const { cases, patterns } = buildCatalogue(build.dir, join(REFEREE_DIR, "data", "harvested.jsonl"), { full: !quick });
     writeFileSync(join(dir, "cases.jsonl"), cases.map((c) => JSON.stringify(c)).join("\n") + "\n");
     writeFileSync(join(dir, "inventory.json"), JSON.stringify(patterns, null, 1));
-    writeFileSync(join(dir, "prepared.json"), JSON.stringify({ base: build.label, cases: cases.length, patterns: patterns.length, templates: { migrations: templates.migrations, skipped: templates.skipped.length, seedErrors: templates.seedErrors } }, null, 1));
+    writeFileSync(join(dir, "prepared.json"), JSON.stringify({ base: build.label, cases: cases.length, patterns: patterns.length, templates: { migrations: templates.migrations, skipped: templates.skipped.length, seedErrors: [...templates.seedErrors, ...templates.variantErrors] } }, null, 1));
   }
   return { dir, build, info: JSON.parse(readFileSync(join(dir, "prepared.json"), "utf8")) };
 }
 
-export async function recordBuild(prepared, buildRef, name) {
+export async function recordBuild(prepared, buildRef, name, reverse = false) {
   const build = materialize(buildRef);
   const outDir = join(WORK, "runs", name);
-  const stats = await record({ buildDir: build.dir, templatesDir: join(prepared.dir, "templates"), casesFile: join(prepared.dir, "cases.jsonl"), outDir });
+  const stats = await record({ buildDir: build.dir, templatesDir: join(prepared.dir, "templates"), casesFile: join(prepared.dir, "cases.jsonl"), outDir, reverse });
   writeFileSync(join(outDir, "run.json"), JSON.stringify({ build: build.label, prepared: prepared.dir, ...stats }, null, 1));
   return { outDir, build, stats };
 }
@@ -93,7 +93,9 @@ async function main() {
     const prepared = await prepare(base, quick);
     const stamp = new RealDate().toISOString().replace(/[:.]/g, "-");
     const a = await recordBuild(prepared, base, `base-${stamp}`);
-    const b = await recordBuild(prepared, candidate, `candidate-${stamp}`);
+    // The self-test plays the second run back to front: a case that depends on
+    // the ones before it (a leak in the referee) then differs from itself.
+    const b = await recordBuild(prepared, candidate, `candidate-${stamp}`, candidate === base);
     const report = compareRuns(a.outDir, b.outDir);
     const out = writeReport(report, join(WORK, "reports", `check-${stamp}`));
     console.log(report.text + `\nfull report: ${out}`);

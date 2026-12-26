@@ -29,13 +29,15 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { applyMigrations, openDatabase } from "./d1.js";
 import { EPOCH_MS, installDeterminism, resetDeterminism } from "./determinism.js";
+import { LINK_TOKENS, seedBusy, seedDetails, seedEdges } from "./fullness.js";
 
 export const NOW = Math.floor(EPOCH_MS / 1000);
-const DAY = 86400;
+export const DAY = 86400;
 export const PEPPER = "referee-pepper-0123456789abcdef0123456789abcdef";
-export const PASSWORD = "referee correct horse battery";
+export const PASSWORD = "correct horse battery";
 export const RELAY_TOKEN = "referee-relay-token-0123456789abcdef";
 export const AGENT_TOKEN = "referee-agent-token-0123456789abcdef";
+export const TOTP_SECRET = "JBSWY3DPEHPK3PXP";
 export const API_KEY = "wk_" + "R".repeat(43);
 export const ORIGIN = "https://wempos-forum.com";
 export const ADMIN_ORIGIN = "https://admin.wempos-forum.com";
@@ -44,8 +46,8 @@ export const sha256 = (text) => createHash("sha256").update(text).digest("hex");
 
 // One row per viewer kind. id is fixed: the cast is inserted in this order.
 export const CAST = [
-  { id: 1, name: "wempo", role: "admin", viewer: "owner", password: true },
-  { id: 2, name: "moddy", role: "moderator", viewer: "admin" },
+  { id: 1, name: "wempo", role: "admin", viewer: "owner", password: true, totp: true },
+  { id: 2, name: "moddy", role: "moderator", viewer: "admin", password: true, totp: true },
   { id: 3, name: "alice", role: "member", viewer: "member", password: true },
   { id: 4, name: "bob", role: "member", viewer: "member-2" },
   { id: 5, name: "nofacts", role: "member", viewer: "member-without-facts", facts: false },
@@ -56,9 +58,15 @@ export const CAST = [
   { id: 10, name: "pending", role: "member", viewer: "pending-approval", password: true },
   { id: 11, name: "carol", role: "member", viewer: "blocked" },
   { id: 12, name: "hidey", role: "member", viewer: "hidden-profile" },
-  { id: 13, name: "twofa", role: "member", viewer: "2fa", password: true },
+  { id: 13, name: "twofa", role: "member", viewer: "2fa", password: true, totp: true },
   { id: 14, name: "agentbot", role: "member", viewer: "agent-key" },
   { id: 15, name: "keyholder", role: "member", viewer: "api-key" },
+  { id: 16, name: "newmod", role: "moderator", viewer: "admin-without-2fa", password: true },
+  // On the edge: a ban, a silence and a session that end this very second.
+  { id: 17, name: "unbanned", role: "member", viewer: "ban-just-ended", password: true },
+  { id: 18, name: "unsilenced", role: "member", viewer: "silence-just-ended" },
+  { id: 19, name: "sleepy", role: "member", viewer: "session-just-ended", sessionEnds: 0 },
+  { id: 20, name: "rejected", role: "member", viewer: "approval-rejected", password: true },
 ];
 
 export const VIEWERS = [
@@ -109,7 +117,7 @@ export async function seedWorld(sqlite, hash) {
   run(sqlite, log, "INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (3, 11, ?)", at(10 * DAY));
   run(sqlite, log, "INSERT INTO site_settings (key, value, updated_at) VALUES ('setting.allow_users_to_hide_profile', 'true', ?)", at(DAY));
   run(sqlite, log, "INSERT INTO site_settings (key, value, updated_at) VALUES ('hide_profile.12', '1', ?)", at(DAY));
-  run(sqlite, log, "UPDATE users SET totp_enabled = 1, totp_secret = 'JBSWY3DPEHPK3PXP' WHERE id = 13");
+  for (const member of CAST.filter((m) => m.totp)) run(sqlite, log, "UPDATE users SET totp_enabled = 1, totp_secret = ? WHERE id = ?", TOTP_SECRET, member.id);
   run(sqlite, log, "INSERT INTO api_keys (user_id, name, token_hash, token_prefix, scopes, created_at) VALUES (15, 'referee', ?, ?, 'whoami,unread', ?)",
     sha256(API_KEY), API_KEY.slice(0, 8), at(DAY));
 
@@ -132,6 +140,9 @@ export async function seedWorld(sqlite, hash) {
     [13, null, "twofa member's post with a link https://example.com", "public", "general", 8],
     [4, null, "bob's poll thread", "public", "general", 7],
     [5, null, "nofacts posted before the facts check", "public", "general", 6],
+    [4, null, "how do i bake cookies?", "public", "help", 5],
+    [11, 16, "carol says: use butter", "public", "help", 5],
+    [3, 16, "alice says: ten minutes at 180", "public", "help", 4],
   ];
   for (const [author, parent, body, visibility, board, age] of posts) {
     run(sqlite, log,
@@ -154,10 +165,12 @@ export async function seedWorld(sqlite, hash) {
   run(sqlite, log, "INSERT INTO thread_locks (post_id, locked_by, reason, locked_at) VALUES (10, 2, 'decided', ?)", at(2 * DAY));
   run(sqlite, log, "INSERT INTO user_follows (follower_id, followee_id, created_at) VALUES (4, 3, ?)", at(DAY));
   run(sqlite, log, "INSERT INTO mod_cases (public_id, user_id, created_by, source, outcome, status, created_at) VALUES ('0000000001', 8, 2, 'staff', 'ban', 'active', ?)", at(DAY));
+  seedDetails(sqlite, log, NOW);
+  seedEdges(sqlite, log, NOW);
   // A session row per signed-in viewer, plus one guest session.
   for (const member of CAST) {
     run(sqlite, log, "INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) VALUES (?, ?, ?, ?, ?)",
-      sha256(sessionToken(member.viewer)), member.id, csrfToken(member.viewer), at(DAY), NOW + 30 * DAY);
+      sha256(sessionToken(member.viewer)), member.id, csrfToken(member.viewer), at(DAY), NOW + (member.sessionEnds ?? 30 * DAY));
   }
   run(sqlite, log, "INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) VALUES (?, NULL, ?, ?, ?)",
     sha256(sessionToken("guest-session")), csrfToken("guest-session"), at(3600), NOW + DAY);
@@ -174,6 +187,16 @@ export const WORLDS = {
   "maintenance": { db: ["maintenance"], env: {} },
   "rate-limited": { db: [], env: {}, limited: true },
   "site-down": { db: [], env: { MAINTENANCE_MODE: "on" } },
+  busy: { db: ["busy"], env: {} },
+  // Mail, Wempo Chat, Wempo Accounts and the kid switch all hooked up.
+  connected: {
+    db: ["kids-on"], services: true,
+    env: { RESEND_API_KEY: "referee", MAIL_FROM: "forum@example.test", CHAT_ORIGIN: "https://chat.example.test", CHAT_LINK_TOKEN: LINK_TOKENS.chat, ACCOUNTS_ORIGIN: "https://accounts.example.test", EXPERIMENTS: "on" },
+  },
+  // Every module on and every site setting moved off its default.
+  "settings-flipped": { db: ["modules-on", "settings-flipped"], env: {} },
+  // A forum nobody has set up yet.
+  empty: { db: ["empty"], env: { SETUP_SECRET: LINK_TOKENS.setup } },
   "admin-host": { db: [], env: { ADMIN_ORIGIN, SITE_ORIGIN: ORIGIN } },
 };
 
@@ -182,13 +205,33 @@ export function templateName(world) {
   return variant || "base";
 }
 
-function applyVariant(sqlite, variant, moduleIds, log) {
+// A legal value that is not the default, or null to leave a setting alone.
+function flipped(entry) {
+  if (/^(login_required|invite_only)$/.test(entry.key)) return null;
+  if (typeof entry.default === "boolean") return String(!entry.default);
+  if (typeof entry.default === "number") return String(entry.default + 1 <= entry.max ? entry.default + 1 : entry.min);
+  if (Array.isArray(entry.choices)) return entry.choices.find((choice) => choice !== entry.default) ?? null;
+  return null;
+}
+
+function applyVariant(sqlite, variant, { moduleIds, settings }, log) {
   if (variant === "modules-on" || variant === "modules-off") {
     const on = variant === "modules-on" ? 1 : 0;
     for (const id of moduleIds) {
       run(sqlite, log, "INSERT OR REPLACE INTO instance_modules (id, enabled, updated_at, updated_by) VALUES (?, ?, ?, NULL)", id, on, NOW - DAY);
     }
   }
+  if (variant === "settings-flipped") {
+    for (const entry of settings) {
+      const value = flipped(entry);
+      if (value !== null) run(sqlite, log, "INSERT OR REPLACE INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)", "setting." + entry.key, value, NOW - DAY);
+    }
+  }
+  if (variant === "kids-on") {
+    run(sqlite, log, "INSERT OR REPLACE INTO site_settings (key, value, updated_at) VALUES ('setting.kid_accounts_enabled', 'true', ?)", NOW - DAY);
+    run(sqlite, log, "INSERT OR REPLACE INTO site_settings (key, value, updated_at) VALUES ('setting.kid_consent_inbox', 'kids@example.test', ?)", NOW - DAY);
+  }
+  if (variant === "busy") seedBusy(sqlite, log, NOW);
   if (variant === "login-required") {
     run(sqlite, log, "INSERT OR REPLACE INTO site_settings (key, value, updated_at) VALUES ('setting.login_required', 'true', ?)", NOW - DAY);
   }
@@ -205,12 +248,19 @@ export async function buildTemplates(baselineDir, outDir) {
   resetDeterminism(7);
   const passwords = await import(pathToFileURL(join(baselineDir, findModule(baselineDir, "api/core/passwords"))).href);
   const modules = await import(pathToFileURL(join(baselineDir, findModule(baselineDir, "api/core/modules"))).href);
+  const { SETTINGS: settings } = await import(pathToFileURL(join(baselineDir, findModule(baselineDir, "api/core/site-settings"))).href);
   const moduleIds = modules.MODULES.map((entry) => entry.id);
   const hash = (password) => passwords.hashPassword(password, PEPPER);
   const basePath = join(outDir, "base.sqlite");
   rmSync(basePath, { force: true });
-  const sqlite = openDatabase(basePath);
+  let sqlite = openDatabase(basePath);
   const migrations = applyMigrations(sqlite, join(baselineDir, "migrations"));
+  sqlite.prepare("INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) VALUES (?, NULL, ?, ?, ?)").run(sha256(sessionToken("guest-session")), csrfToken("guest-session"), NOW - 3600, NOW + DAY);
+  sqlite.close();
+  const emptyPath = join(outDir, "fresh.sqlite");
+  copyFileSync(basePath, emptyPath);
+  sqlite = openDatabase(basePath);
+  sqlite.exec("DELETE FROM sessions");
   const seedLog = await seedWorld(sqlite, hash);
   sqlite.close();
   const variantLog = [];
@@ -218,9 +268,9 @@ export async function buildTemplates(baselineDir, outDir) {
     const name = templateName(world);
     if (name === "base") continue;
     const path = join(outDir, name + ".sqlite");
-    copyFileSync(basePath, path);
+    copyFileSync(name === "empty" ? emptyPath : basePath, path);
     const db = openDatabase(path);
-    for (const variant of WORLDS[world].db) applyVariant(db, variant, moduleIds, variantLog);
+    for (const variant of WORLDS[world].db) applyVariant(db, variant, { moduleIds, settings }, variantLog);
     db.close();
   }
   const info = { migrations: migrations.files.length, skipped: migrations.skipped, seedErrors: seedLog, variantErrors: variantLog, moduleIds };

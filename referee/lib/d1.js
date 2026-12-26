@@ -37,6 +37,11 @@ export function totalChanges(sqlite) {
   return Number(sqlite.prepare("SELECT total_changes() AS n").get().n);
 }
 
+// Every AUTOINCREMENT table's last id, as one comparable string.
+export function idCounters(sqlite) {
+  return sqlite.prepare("SELECT group_concat(name || ':' || seq) AS ids FROM (SELECT name, seq FROM sqlite_sequence ORDER BY name)").get().ids ?? "";
+}
+
 class Statement {
   constructor(owner, sql, params = []) {
     this.owner = owner;

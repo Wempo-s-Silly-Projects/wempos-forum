@@ -27,11 +27,12 @@ import { appendFileSync, copyFileSync, existsSync, mkdtempSync, readFileSync, rm
 import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 import { pathToFileURL } from "node:url";
-import { D1, dumpTables, diffTables, openDatabase, totalChanges } from "./d1.js";
-import { installDeterminism, outbound, resetDeterminism } from "./determinism.js";
+import { D1, dumpTables, diffTables, idCounters, openDatabase, totalChanges } from "./d1.js";
+import { EPOCH_MS, installDeterminism, outbound, resetDeterminism } from "./determinism.js";
 import { AGENT_TOKEN, PEPPER, RELAY_TOKEN, WORLDS, sha256, templateName } from "./world.js";
 import { buildRequest } from "./requests.js";
 import { diffRecordings } from "./compare.js";
+import { readJsonLines, readLines, recordingId, writeLines } from "./lines.js";
 
 const BODY_TEXT_CAP = 256 * 1024;
 const WAIT_UNTIL_TIMEOUT_MS = 3000;
@@ -104,6 +105,10 @@ function makeEnv(world, d1, assets, limiters, calls) {
     LINK_PREVIEW_FETCH: async (input) => { outbound.push({ method: "PREVIEW", url: String(input?.url ?? input) }); return new Response("", { status: 404 }); },
     ...spec.env,
   };
+  if (spec.services) {
+    env.CHAT = { fetch: async (request) => { outbound.push({ method: `CHAT ${request.method}`, url: request.url }); return Response.json({ accounts: [], reports: [], messages: [] }); } };
+    env.ACCOUNTS_WORKER = { fetch: async (request) => { outbound.push({ method: `ACCOUNTS ${request.method}`, url: request.url }); return Response.json({ userId: 3, username: "alice", role: "member" }); } };
+  }
   if (world === "modules-on") env.LEGACY_FORUM_CHAT = "on";
   for (const name of limiters) {
     env[name] = {
@@ -139,6 +144,48 @@ function caseSeed(id) {
   return createHash("sha256").update(id).digest().readUInt32LE(0);
 }
 
+// Where a list says there is more, ask for the next page the way the client
+// does. The names are development's own; a list without one has no next page.
+const NEXT_PAGE = [["nextBefore", "before"], ["nextCursor", "cursor"], ["cursor", "after"], ["hasMore", "page"]];
+
+export function nextPagePath(path, body) {
+  if (body?.kind !== "json" || !body.value || typeof body.value !== "object") return null;
+  for (const [field, param] of NEXT_PAGE) {
+    const value = body.value[field];
+    if (value === undefined || value === null || value === false || typeof value === "object") continue;
+    const url = new URL(path, "https://referee.invalid");
+    url.searchParams.set(param, param === "page" ? String(Number(url.searchParams.get("page") ?? (path.includes("page=0") ? 0 : 1)) + 1) : String(value));
+    return url.pathname + url.search;
+  }
+  return null;
+}
+
+// A build may keep things in memory for a few seconds (the maintenance switch
+// and the word filter do). The frozen clock would keep them forever and leak
+// one case into the next, so after a write or a change of world a few
+// throwaway reads are sent, each time an hour later than the last: whatever is
+// cached expires and is read again from the world the next case plays in.
+const SETTLE_REQUESTS = [
+  { viewer: "guest", method: "GET", path: "/api/session", world: "default" },
+  { viewer: "owner", method: "GET", path: "/api/admin/filter", world: "default" },
+];
+const SETTLE_STEP_MS = 60 * 60 * 1000;
+const SETTLE_SESSION_SECONDS = 100 * 365 * 24 * 60 * 60;
+
+function makeSettler(worker) {
+  let count = 0;
+  return async (env) => {
+    count += 1;
+    resetDeterminism(1, EPOCH_MS + count * SETTLE_STEP_MS);
+    const pending = [];
+    const ctx = { waitUntil(promise) { pending.push(Promise.resolve(promise)); }, passThroughOnException() {}, props: {} };
+    for (const request of SETTLE_REQUESTS) {
+      try { await (await worker.fetch(buildRequest(request), env, ctx)).arrayBuffer(); } catch { /* a build that can't answer shows up in the cases */ }
+    }
+    await Promise.race([Promise.allSettled(pending), new Promise((resolve) => setTimeout(resolve, WAIT_UNTIL_TIMEOUT_MS))]);
+  };
+}
+
 export async function runShard({ buildDir, templatesDir, cases, out, baseline = null }) {
   installDeterminism();
   const entry = ["worker.js", "worker.ts"].find((name) => existsSync(join(buildDir, name)));
@@ -151,6 +198,20 @@ export async function runShard({ buildDir, templatesDir, cases, out, baseline = 
   const realConsole = { log: console.log, info: console.info, warn: console.warn, error: console.error, debug: console.debug };
   const silence = () => { for (const key of Object.keys(realConsole)) console[key] = () => {}; };
   writeFileSync(out, "");
+  const settle = makeSettler(worker);
+  // Its own database copies: hours ahead, a read may tidy away sessions.
+  const settleDbs = new Map();
+  const settleDb = (name) => {
+    if (!settleDbs.has(name)) {
+      const path = join(scratch, `${name}-settle.sqlite`);
+      copyFileSync(join(templatesDir, name + ".sqlite"), path);
+      const sqlite = openDatabase(path);
+      sqlite.prepare("UPDATE sessions SET expires_at = expires_at + ?").run(SETTLE_SESSION_SECONDS);
+      settleDbs.set(name, sqlite);
+    }
+    return new D1(settleDbs.get(name));
+  };
+  let settledWorld = null; // the world the build's memory was last read from
   let index = 0;
   for (const testCase of cases) {
     index += 1;
@@ -164,6 +225,12 @@ export async function runShard({ buildDir, templatesDir, cases, out, baseline = 
       open.set(name, slot);
       if (!dumps.has(name)) dumps.set(name, dumpTables(slot.sqlite));
     }
+    if (settledWorld !== testCase.world) {
+      silence();
+      await settle(makeEnv(testCase.world, settleDb(name), assets, limiters, { limits: [], ai: [] }));
+      Object.assign(console, realConsole);
+      settledWorld = testCase.world;
+    }
     resetDeterminism(caseSeed(testCase.id));
     outbound.length = 0;
     const calls = { limits: [], ai: [] };
@@ -172,13 +239,20 @@ export async function runShard({ buildDir, templatesDir, cases, out, baseline = 
     const pending = [];
     const ctx = { waitUntil(promise) { pending.push(Promise.resolve(promise)); }, passThroughOnException() {}, props: {} };
     const before = totalChanges(slot.sqlite);
+    const idsBefore = idCounters(slot.sqlite);
     const record = { id: testCase.id };
     silence();
     try {
+      for (const step of testCase.before ?? []) await worker.fetch(buildRequest({ ...testCase, upload: undefined, ...step }), env, ctx);
       const response = await worker.fetch(buildRequest(testCase), env, ctx);
       record.status = response.status;
       record.headers = headersOf(response);
       record.body = await readBody(response);
+      const nextPath = testCase.world === "busy" ? nextPagePath(testCase.path, record.body) : null;
+      if (nextPath) {
+        const next = await worker.fetch(buildRequest({ ...testCase, path: nextPath }), env, ctx);
+        record.next = { path: nextPath, status: next.status, body: await readBody(next) };
+      }
     } catch (error) {
       record.threw = `${error?.name ?? "Error"}: ${String(error?.message ?? error).slice(0, 300)}`;
     }
@@ -193,6 +267,9 @@ export async function runShard({ buildDir, templatesDir, cases, out, baseline = 
     if (totalChanges(slot.sqlite) !== before) {
       record.db = diffTables(dumps.get(name), dumpTables(slot.sqlite));
       slot.dirty = true;
+      settledWorld = null;
+    } else if (idCounters(slot.sqlite) !== idsBefore) {
+      slot.dirty = true; // an ignored insert changes no row but still uses up an id
     }
     if (outbound.length) record.outbound = outbound.map((o) => `${o.method} ${o.url}`);
     if (calls.limits.length) record.rateLimits = calls.limits;
@@ -201,7 +278,7 @@ export async function runShard({ buildDir, templatesDir, cases, out, baseline = 
     appendFileSync(out, JSON.stringify(record) + "\n");
     // Mutant hunting: stop at the first case that differs from the baseline.
     if (baseline) {
-      const diffs = diffRecordings(baseline.get(testCase.id), JSON.parse(JSON.stringify(record)));
+      const diffs = diffRecordings(JSON.parse(baseline.get(testCase.id)), JSON.parse(JSON.stringify(record)));
       if (diffs.length) {
         writeFileSync(out + ".first-diff.json", JSON.stringify({ case: testCase, diffs: diffs.slice(0, 8) }));
         break;
@@ -209,26 +286,25 @@ export async function runShard({ buildDir, templatesDir, cases, out, baseline = 
     }
   }
   for (const slot of open.values()) slot.sqlite.close();
+  for (const sqlite of settleDbs.values()) sqlite.close();
   rmSync(scratch, { recursive: true, force: true });
 }
 
 // Child entry: node lib/runner.js <job.json>
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const job = JSON.parse(readFileSync(process.argv[2], "utf8"));
-  const all = readFileSync(job.casesFile, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line));
-  const cases = all.filter((_, i) => i % job.shards === job.shard);
+  const cases = [...readJsonLines(job.casesFile)].filter((_, i) => i % job.shards === job.shard);
   let baseline = null;
   if (job.baseline) {
     const wanted = new Set(cases.map((c) => c.id));
     baseline = new Map();
-    for (const line of readFileSync(job.baseline, "utf8").split("\n")) {
-      if (!line) continue;
-      const id = line.slice(7, line.indexOf('","'));
-      if (!wanted.has(id)) continue;
-      const rec = JSON.parse(line);
-      baseline.set(rec.id, rec);
+    for (const line of readLines(job.baseline)) {
+      const id = recordingId(line);
+      if (wanted.has(id)) baseline.set(id, line);
     }
   }
+  if (job.reverse) cases.reverse();
   await runShard({ buildDir: job.buildDir, templatesDir: job.templatesDir, cases, out: job.out, baseline });
+  if (job.reverse) writeLines(job.out, [...readLines(job.out)].reverse());
   process.exit(existsSync(job.out + ".first-diff.json") ? 3 : 0);
 }

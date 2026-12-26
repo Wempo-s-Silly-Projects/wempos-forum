@@ -25,7 +25,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PHASES } from "./phases.js";
-import { loadRecordings } from "./record.js";
+import { recordingsOf } from "./record.js";
 
 function shape(value, depth = 0) {
   if (value === null) return "null";
@@ -59,16 +59,18 @@ function summary(rec) {
 
 export function writeSpec(preparedDir, runDir, outDir) {
   const cases = readFileSync(join(preparedDir, "cases.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
-  const recs = loadRecordings(runDir);
+  const recordings = recordingsOf(runDir);
   mkdirSync(outDir, { recursive: true });
   const byPhase = new Map(PHASES.map((p) => [p, new Map()]));
   for (const c of cases) {
+    const recording = recordings.next().value;
+    if (recording?.id !== c.id) throw new Error(`the run is out of step with the case list at ${c.id}: record it again`);
     if (c.world !== "default") continue;
     const route = `${c.method} ${c.path.split("?")[0].replace(/\/(\d+|[0-9A-F]{10})(?=\/|$)/g, "/:id")}`;
     const routes = byPhase.get(c.phase) ?? byPhase.get("pages and agents");
     if (!routes.has(route)) routes.set(route, new Map());
     const viewers = routes.get(route);
-    const line = summary(recs.get(c.id));
+    const line = summary(recording);
     if (!viewers.has(c.viewer)) viewers.set(c.viewer, new Set());
     if (viewers.get(c.viewer).size < 3) viewers.get(c.viewer).add(line);
   }

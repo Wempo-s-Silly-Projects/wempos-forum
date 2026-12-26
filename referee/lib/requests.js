@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-/* global Headers, Request */
+/* global Buffer, Headers, Request */
 // How each viewer kind shows up in a request: which cookie, which bearer
 // token or relay header, and the same-origin + CSRF headers writes need.
 import { CAST, ORIGIN, ADMIN_ORIGIN, AGENT_TOKEN, API_KEY, RELAY_TOKEN, csrfToken, sessionToken } from "./world.js";
@@ -40,6 +40,18 @@ export function viewerHeaders(viewer, method, origin) {
   return headers;
 }
 
+// A multipart body with a fixed boundary, so both builds get the same bytes.
+const BOUNDARY = "----referee-boundary";
+function uploadRequest(url, { method, upload }, headers) {
+  const parts = Object.entries(upload.fields ?? {}).map(([name, value]) => Buffer.from(`--${BOUNDARY}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`));
+  parts.push(Buffer.from(`--${BOUNDARY}\r\nContent-Disposition: form-data; name="${upload.field}"; filename="${upload.filename}"\r\nContent-Type: ${upload.type}\r\n\r\n`));
+  parts.push(Buffer.from(upload.base64, "base64"), Buffer.from(`\r\n--${BOUNDARY}--\r\n`));
+  const body = Buffer.concat(parts);
+  headers.set("Content-Type", `multipart/form-data; boundary=${BOUNDARY}`);
+  headers.set("Content-Length", String(body.length));
+  return new Request(url, { method, headers, body, redirect: "manual" });
+}
+
 export function buildRequest(testCase) {
   const origin = testCase.host === "admin" ? ADMIN_ORIGIN : ORIGIN;
   const headers = new Headers({ "CF-Connecting-IP": CLIENT_IP, "User-Agent": "wempo-referee/1", ...(testCase.headers ?? {}) });
@@ -49,5 +61,6 @@ export function buildRequest(testCase) {
     body = typeof testCase.body === "string" ? testCase.body : JSON.stringify(testCase.body);
     if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   }
+  if (testCase.upload) return uploadRequest(origin + testCase.path, testCase, headers);
   return new Request(origin + testCase.path, { method: testCase.method, headers, body, redirect: "manual" });
 }
