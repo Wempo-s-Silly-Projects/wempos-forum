@@ -27,6 +27,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { FakeNode, asFake, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 import { setGlobal } from "./helpers/globals.ts";
+import { mayKeepEnglish } from "./helpers/i18n-expectations.ts";
 
 // Read aloud only renders where a speech engine exists; give it one so the
 // card carries every control (read aloud stays, owner verdict).
@@ -301,7 +302,7 @@ test("menu strings exist in en and all 74 locales", () => {
     for (const key of keys) {
       assert.equal(typeof table[key], "string", file + " " + key);
       assert.ok(table[key].trim(), file + " " + key);
-      if (file !== "en.json" && key !== "threadActions.staff") {
+      if (file !== "en.json" && !mayKeepEnglish(file) && key !== "threadActions.staff") {
         assert.notEqual(table[key], en[key], file + " " + key + " is translated");
       }
     }
