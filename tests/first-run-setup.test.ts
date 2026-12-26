@@ -25,6 +25,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import worker from "../worker.ts";
 import { isValidSetupSecret } from "../api/core/passwords.ts";
+import { getSetting, settingByKey } from "../api/core/site-settings.ts";
 import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession } from "./helpers/seed.ts";
 import { LOCALES } from "#client/i18n.js";
@@ -119,7 +120,9 @@ test("nobody can rename the forum with the wrong code or after setup", async () 
 
 test("every page says which language the owner picked, even on a members-only forum", async () => {
   const { env, submit } = freshForum();
+  assert.equal(await getSetting(env, "default_locale"), ""); // the setup page just read the settings
   await submit({ locale: "ja" });
+  assert.equal(await getSetting(env, "default_locale"), "ja");
   env.__sqlite.prepare("INSERT INTO site_settings (key, value, updated_at) VALUES ('setting.login_required', 'true', 0)").run();
   const page = await worker.fetch(new Request("https://wempos-forum.com/signin", { headers: { Accept: "text/html" } }), env,
     { waitUntil() {} } as unknown as ExecutionContext);
@@ -127,6 +130,5 @@ test("every page says which language the owner picked, even on a members-only fo
 });
 
 test("the language setting offers exactly the forum's languages", async () => {
-  const { settingByKey } = await import("../api/core/site-settings.ts");
   assert.deepEqual(settingByKey("default_locale")?.choices, ["", ...LOCALES.map((locale) => locale.code)]);
 });

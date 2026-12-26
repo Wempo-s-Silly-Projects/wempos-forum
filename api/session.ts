@@ -48,7 +48,7 @@ import { invitedBy } from "./invites.ts";
 import { blockFilterSql } from "./core/blocks.ts";
 import { ACTIVE_BAN_SQL } from "./core/visibility.ts";
 import { accountsV2Status, readAccountVersion } from "./core/accounts-v2.ts";
-import { cleanValue, getSetting, settingByKey, storedKey } from "./core/site-settings.ts";
+import { cleanValue, forgetSettingStates, getSetting, settingByKey, storedKey } from "./core/site-settings.ts";
 import { settingWrite, siteNameField, siteNameWrite } from "./branding.ts";
 import { applyDefaultHideProfile } from "./core/hidden-profile.ts";
 import { readAutoTranslate } from "./core/auto-translate-pref.ts";
@@ -287,7 +287,10 @@ async function handleFirstAdminSetupRoute(request: Request, env: Env, url: URL, 
     }
     // Saved before the owner is made: if this fails, the form can be sent again.
     const writes = firstRunWrites(env, body);
-    if (writes.length > 0) await forumDb(env).batch(writes);
+    if (writes.length > 0) {
+      await forumDb(env).batch(writes);
+      forgetSettingStates(request);
+    }
     let user;
     try {
       user = await storeUser(env, credentials, "owner");
