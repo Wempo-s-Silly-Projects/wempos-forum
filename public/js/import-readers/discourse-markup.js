@@ -1,0 +1,421 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// Discourse post `raw` -> forum markup (public/js/markdown.js).
+//
+// Discourse raw is CommonMark plus a few BBCode-style blocks, so most of it
+// is kept as typed: **bold**, *italic*, ~~strike~~, `code`, ``` fences,
+// "> " quotes, [text](url), lists, headings, @mentions and :emoji:.
+// What changes:
+//   [quote="name, post:3, topic:7"]...[/quote] -> "> @name: " quote lines
+//   [details="Summary"]...[/details]          -> **Summary** + the text
+//   [spoiler]...[/spoiler]                    -> ||...||
+//   [poll]...[/poll]                          -> the text, poll listed missing
+//   ![alt|690x388](upload://<base62>.png)     -> an upload ref (the image is
+//                                                attached, not inline)
+//   [name.pdf|attachment](upload://<b62>.pdf) -> an upload ref + the name
+//   other images (![](https://...), <img>)    -> a link, listed missing
+//   inline HTML                               -> tags dropped, text kept
+// Code (fences and `spans`) is never touched. Pure string work: the result
+// is text for the post body, never HTML.
+import { htmlToMarkup, safeLink, visibleHtml } from "./html-text.js";
+import { decodeEntities } from "./markup.js";
+
+const BASE62 = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const SHA1_HEX_LEN = 40;
+const SAFE_LINK = /^(https?:\/\/|mailto:)/i;
+const CODE_MARK = "\u0001";
+/** Nested blocks unwrap innermost first; this caps the passes. */
+const MAX_NESTING = 20;
+
+/** Discourse's upload:// short name -> sha1 hex (40 chars), or null. */
+export function sha1FromBase62(encoded) {
+  if (!/^[0-9A-Za-z]{1,28}$/.test(encoded)) return null;
+  let n = 0n;
+  for (const c of encoded) n = n * 62n + BigInt(BASE62.indexOf(c));
+  const hex = n.toString(16);
+  return hex.length > SHA1_HEX_LEN ? null : hex.padStart(SHA1_HEX_LEN, "0");
+}
+
+/** sha1 hex -> Discourse's base62 short name (not zero-padded). */
+export function base62FromSha1(sha1) {
+  let n = BigInt(`0x${sha1}`);
+  if (n === 0n) return "0";
+  let out = "";
+  while (n > 0n) {
+    out = BASE62[Number(n % 62n)] + out;
+    n /= 62n;
+  }
+  return out;
+}
+
+const SHA_IN_PATH = /\/original\/\d+X\/(?:[./\w-]*\/)?([0-9a-f]{40})(?:\.[\w-]+)?$/i;
+
+/** An upload ref for a link target, or null when it isn't one. */
+export function uploadRef(target, inline, label) {
+  const t = target.trim();
+  const short = /^upload:\/\/([0-9A-Za-z]+)(?:\.[\w-]+)?$/.exec(t);
+  if (short) {
+    const sha1 = sha1FromBase62(short[1] ?? "");
+    return sha1 === null ? null : { sha1, url: null, inline, label };
+  }
+  const at = t.indexOf("/uploads/");
+  if (at === -1 || !(at === 0 || t.startsWith("//") || /^https?:\/\//i.test(t))) return null;
+  const path = t.slice(at).split(/[?#]/)[0] ?? "";
+  const sha = SHA_IN_PATH.exec(path);
+  return { sha1: sha ? (sha[1] ?? "").toLowerCase() : null, url: path, inline, label };
+}
+
+function keep(ctx, code) {
+  ctx.code.push(code);
+  return `${CODE_MARK}${ctx.code.length - 1}${CODE_MARK}`;
+}
+
+/** Fenced blocks out first (kept verbatim), then the rest converted. */
+function splitFences(raw, ctx) {
+  const lines = raw.split("\n");
+  const out = [];
+  let fence = null;
+  for (const line of lines) {
+    if (fence) {
+      fence.body.push(line);
+      const close = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(line);
+      if (close && (close[1] ?? "")[0] === fence.char && (close[1] ?? "").length >= fence.len) {
+        out.push(keep(ctx, fence.body.join("\n")));
+        fence = null;
+      }
+      continue;
+    }
+    const open = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+    if (open) {
+      const mark = open[1] ?? "```";
+      fence = { char: mark[0] ?? "`", len: mark.length, body: [line] };
+      continue;
+    }
+    out.push(line);
+  }
+  if (fence) out.push(keep(ctx, fence.body.join("\n")));
+  return out.join("\n");
+}
+
+// Code between backticks ends with its paragraph: at an empty line, or where
+// raw HTML, a list or a heading starts.
+const INLINE_CODE = new RegExp(
+  "\\\\[\\s\\S]|(`+)(?!`)(?:(?!\\n[ \\t>]*(?:\\n|$|[-*+][ \\t]|\\d+[.)][ \\t]|#{1,6}[ \\t]|<(?:!|/?(?:article|details|div|p|pre|script|section|style|table)\\b)))[\\s\\S])*?[^`]\\1(?!`)|`+", "gi");
+
+function protectInlineCode(s, ctx) {
+  // Typed "\`" and ticks without a partner are plain text.
+  return s.replace(INLINE_CODE, (m, ticks) => (ticks === undefined ? m : keep(ctx, m)));
+}
+
+function altText(alt) {
+  return (alt.split("|")[0] ?? "").trim();
+}
+
+/** A picture: an upload is attached (or, in a quote, named); a remote one
+ *  stays as a link. */
+function image(ctx, alt, src, quoted) {
+  const label = altText(alt);
+  const ref = uploadRef(src, true, label);
+  if (ref) {
+    if (quoted) return label === "" ? "(image)" : `(image: ${label})`;
+    ctx.uploads.push(ref);
+    return "";
+  }
+  const url = src.trim();
+  if (!quoted) ctx.remoteImages.push(url);
+  if (!SAFE_LINK.test(url)) return label;
+  return label === "" ? url : `[${label.replace(/[[\]]/g, "")}](${url})`;
+}
+
+const MD_IMAGE = /!\[([^[\]\n]*)\]\(\s*<?([^)\s>]{1,2000})>?(?:\s+"[^"\n]*")?\s*\)/g;
+const HTML_IMG = /<img\b[^>]*>/gi;
+const BB_IMG = /\[img\]([\s\S]*?)\[\/img\]/gi;
+
+function attr(tag, name) {
+  const m = new RegExp(`\\b${name}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, "i").exec(tag);
+  return m ? (m[2] ?? m[3] ?? m[4] ?? "") : "";
+}
+
+function images(s, ctx, quoted) {
+  return s
+    .replace(MD_IMAGE, (_m, alt, src) => image(ctx, alt, src, quoted))
+    .replace(HTML_IMG, (tag) => image(ctx, attr(tag, "alt"), attr(tag, "src"), quoted))
+    .replace(BB_IMG, (_m, src) => image(ctx, "", src, quoted));
+}
+
+/** [name.pdf|attachment](upload://...) and [text](/uploads/...) links. */
+function uploadLinks(s, ctx, quoted) {
+  return s.replace(/\[([^[\]\n]*)\]\(\s*<?([^)\s>]{1,2000})>?\s*\)/g, (m, text, target) => {
+    const label = altText(text);
+    const ref = uploadRef(target, false, label);
+    if (!ref) return m;
+    if (!quoted) ctx.uploads.push(ref);
+    return label;
+  });
+}
+
+function quoteName(value) {
+  const v = value.trim().replace(/^["']|["']$/g, "");
+  return (v.split(",")[0] ?? "").trim();
+}
+
+/** Unwraps [tag ...]...[/tag] innermost first. */
+function unwrap(s, tag, render) {
+  const re = new RegExp(`\\[${tag}(?:=([^\\]\\n]*))?(?:\\s[^\\]\\n]*)?\\]((?:(?!\\[${tag}[=\\s\\]])[\\s\\S])*?)\\[\\/${tag}\\]`, "gi");
+  let cur = s;
+  for (let i = 0; i < MAX_NESTING; i++) {
+    const next = cur.replace(re, (_m, value, inner) => render(value ?? "", inner));
+    if (next === cur) return cur;
+    cur = next;
+  }
+  return cur;
+}
+
+function trimBlock(s) {
+  return s.replace(/^\s*\n/, "").replace(/\n\s*$/, "").trim();
+}
+
+function blocks(s, ctx) {
+  let out = unwrap(s, "quote", (value, inner) => {
+    const name = quoteName(value);
+    const body = trimBlock(uploadLinks(images(inner, ctx, true), ctx, true)).replace(/\n{3,}/g, "\n\n");
+    const lines = body === "" ? [] : body.split("\n");
+    const [first = "", ...rest] = lines;
+    const head = name === "" ? `> ${first}` : `> @${name}: ${first}`;
+    return `\n\n${[head.trimEnd(), ...rest.map((l) => (l.trim() === "" ? ">" : `> ${l}`))].join("\n")}\n\n`;
+  });
+  out = unwrap(out, "details", (value, inner) => {
+    const summary = value.trim().replace(/^"([^"]*)".*$/, "$1").replace(/^'([^']*)'.*$/, "$1").trim();
+    const body = trimBlock(inner);
+    return `\n\n${summary === "" ? "" : `**${summary}**\n\n`}${body}\n\n`;
+  });
+  out = unwrap(out, "spoiler", (_v, inner) => {
+    const body = inner.trim();
+    return body === "" ? "" : `||${body}||`;
+  });
+  out = unwrap(out, "poll", (_v, inner) => {
+    ctx.polls++;
+    return `\n\n${trimBlock(inner)}\n\n`;
+  });
+  return out;
+}
+
+function bbcodeInline(s) {
+  return s
+    .replace(/\[b\]([\s\S]*?)\[\/b\]/gi, "**$1**")
+    .replace(/\[i\]([\s\S]*?)\[\/i\]/gi, "*$1*")
+    .replace(/\[s\]([\s\S]*?)\[\/s\]/gi, "~~$1~~")
+    .replace(/\[u\]([\s\S]*?)\[\/u\]/gi, "$1")
+    .replace(/\[url=([^\]\n]+)\]([\s\S]*?)\[\/url\]/gi, (_m, href, text) => safeLink(text, href.replace(/^["']|["']$/g, "")))
+    .replace(/\[url\]([\s\S]*?)\[\/url\]/gi, (_m, href) => safeLink("", href));
+}
+
+function finish(s, ctx) {
+  return s
+    .replace(/^(#{4,6})(?=\s)/gm, "###")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+    .replace(new RegExp(`${CODE_MARK}(\\d+)${CODE_MARK}`, "g"), (_m, i) => ctx.code[Number(i)] ?? "");
+}
+
+/** Discourse drops a script with its text; other tags only lose the tag. */
+const SCRIPT = /<script\b[^<>]*>[\s\S]*?(?:<\/script\b[^<>]*>|$)/gi;
+
+// Lines that make markdown-it start a block of raw HTML (CommonMark 4.6),
+// after any quote or list marks.
+const LINE_MARKS = /^[ \t]*(?:(?:>|[-*+]|\d{1,9}[.)])[ \t]*)*/;
+const HTML_BLOCK = new RegExp(
+  "^<(?:[!?]|(?:script|pre|style|textarea)(?:[\\s>]|$)|/?(?:address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|" +
+  "fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|meta|nav|noframes|ol|optgroup|option|p|param|" +
+  "search|section|source|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)(?:[\\s>]|/>|$)|/?[a-z][^<>]*>[ \\t]*$)", "i");
+
+/** Is the text at `at` inside a block of raw HTML? A block runs to the next
+ *  empty line, so any line above it in the same paragraph can start one. */
+function inHtmlBlock(s, at) {
+  const start = Math.max(0, s.lastIndexOf("\n\n", at));
+  const end = s.indexOf("\n", at);
+  return s.slice(start, end < 0 ? s.length : end).split("\n").some((line) => HTML_BLOCK.test(line.replace(LINE_MARKS, "")));
+}
+
+/**
+ * HTML comments out, before pictures and links are collected. One that never
+ * closes hides the rest of the post when it is raw HTML (Discourse's
+ * sanitizer drops it all), and is plain words in the middle of a sentence.
+ */
+function withoutComments(s, ctx) {
+  let out = "";
+  let i = 0;
+  for (;;) {
+    const open = s.indexOf("<!--", i);
+    if (open < 0) return out + s.slice(i);
+    out += s.slice(i, open);
+    const close = s.indexOf("-->", open + 4);
+    if (close >= 0) {
+      ctx.hidden += 1;
+      i = close + 3;
+      continue;
+    }
+    if (!inHtmlBlock(s, open)) return out + s.slice(open);
+    ctx.hidden += 1;
+    return out;
+  }
+}
+
+// A markdown link definition: [name]: address "title". It shows nothing by
+// itself, so people hide notes in it: [//]: # (like this).
+const DEFINITION = /[ \t]{0,3}\[((?:\\.|[^\\[\]]){1,999})\]:[ \t]*\n?[ \t]*(<[^<>\n]*>|[^\s<]\S*)(?:(?:[ \t]+|[ \t]*\n[ \t]*)("(?:\\.|[^"\\\n]|\n(?![ \t]*\n))*"|'(?:\\.|[^'\\\n]|\n(?![ \t]*\n))*'|\((?:\\.|[^()\\\n]|\n(?![ \t]*\n))*\)))?[ \t]*(?=\n|$)/y;
+/** Lines after which a new block can start without an empty line. */
+const BLOCK_LINE = new RegExp(`^(?:#{1,6}(?:\\s|$)|(?:[-*_][ \\t]*){3,}$|=+\\s*$|\\[/?(?:quote|details|spoiler|poll|wrap|event|calendar|chat|grid|policy|code|date-range|timezones)\\b[^\\]]*\\]\\s*$|${CODE_MARK}\\d+${CODE_MARK}$)`, "i");
+
+const refKey = (name) => name.trim().replace(/\s+/g, " ").toLowerCase();
+
+/** Link definitions out; links that use one get its address. */
+function withoutDefinitions(s, ctx) {
+  const links = new Map();
+  let out = "";
+  let fresh = true;
+  let i = 0;
+  while (i < s.length) {
+    const end = s.indexOf("\n", i);
+    const line = s.slice(i, end < 0 ? s.length : end);
+    const marks = LINE_MARKS.exec(line)?.[0] ?? "";
+    const startsBlock = fresh || /[-*+.)][ \t]*$/.test(marks);
+    // Spaces after a list or quote mark are the mark's, not an indent.
+    DEFINITION.lastIndex = i + marks.length;
+    const m = startsBlock && !/^(?: {4}|\t)/.test(line) ? DEFINITION.exec(s) : null;
+    if (m && !(m[1] ?? "").startsWith("^") && (m[1] ?? "").trim() !== "") {
+      const key = refKey(m[1] ?? "");
+      if (!links.has(key)) links.set(key, (m[2] ?? "").replace(/^<|>$/g, ""));
+      if (m[3] !== undefined || (m[1] ?? "").startsWith("//")) ctx.hidden += 1;
+      i = DEFINITION.lastIndex + 1;
+      out += "\n";
+      fresh = true;
+      continue;
+    }
+    out += end < 0 ? line : `${line}\n`;
+    const bare = line.slice(marks.length).trim();
+    fresh = bare === "" || BLOCK_LINE.test(bare);
+    i = end < 0 ? s.length : end + 1;
+  }
+  if (links.size === 0) return out;
+  return out.replace(/\[([^[\]\n]+)\](?:\[([^[\]\n]*)\])?(?![(:])/g, (whole, text, name) => {
+    const href = links.get(refKey(name || text));
+    return href === undefined ? whole : `[${text}](${href})`;
+  });
+}
+
+const HIDE_OPEN = /^\[hide(?:[=\s][^\]\n]*)?\]/i;
+const HIDE_CLOSE = "[/hide]";
+
+/** discourse-hide's boxes out. Only a [hide] that starts its line is one:
+ *  the text ends on the same line, or at a line that is just [/hide]. When
+ *  the forum itself cut more boxes than are found here, everything from the
+ *  first tag to the last goes. */
+function withoutHideBoxes(s, expected, ctx) {
+  const lines = s.split("\n");
+  const bare = lines.map((line) => line.replace(LINE_MARKS, "").trim());
+  const nextClose = new Array(lines.length).fill(-1);
+  const waiting = [];
+  bare.forEach((line, i) => {
+    if (line.toLowerCase() === HIDE_CLOSE) {
+      const open = waiting.pop();
+      if (open !== undefined) nextClose[open] = i;
+    } else if (HIDE_OPEN.exec(line)?.[0].length === line.length && line !== "") waiting.push(i);
+  });
+  const out = [];
+  let found = 0;
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = bare[i] ?? "";
+    const close = nextClose[i] ?? -1;
+    const oneLine = HIDE_OPEN.test(line) && line.toLowerCase().endsWith(HIDE_CLOSE);
+    if (close < 0 && !oneLine) {
+      out.push(lines[i] ?? "");
+      continue;
+    }
+    found += 1;
+    out.push("");
+    if (close >= 0) i = close;
+  }
+  const left = out.join("\n");
+  ctx.hidden += found;
+  if (found >= expected) return left;
+  const from = left.search(/\[hide[=\s\]]/i);
+  const to = left.toLowerCase().lastIndexOf(HIDE_CLOSE);
+  if (from < 0) return left;
+  ctx.hidden += 1;
+  return left.slice(0, from) + (to < from ? "" : left.slice(to + HIDE_CLOSE.length));
+}
+
+// [^name]: text. Shown at the end of the post, but only when something in
+// the post points at it.
+const FOOTNOTE = /^ {0,3}\[\^([^\]\s]+)\]:/;
+
+function withoutUnusedFootnotes(s, ctx) {
+  if (!s.includes("[^")) return s;
+  const used = new Set();
+  const lines = s.split("\n");
+  for (const line of lines) {
+    const own = FOOTNOTE.exec(line)?.[0].length ?? 0;
+    for (const m of line.slice(own).matchAll(/\[\^([^\]\s]{1,200})\]/g)) used.add(m[1] ?? "");
+  }
+  const out = [];
+  let cutting = false;
+  let blank = false;
+  for (const line of lines) {
+    const name = FOOTNOTE.exec(line)?.[1];
+    if (name !== undefined) {
+      cutting = !used.has(name);
+      if (cutting) ctx.hidden += 1;
+    } else if (cutting && blank && !/^(?: {4}|\t|\s*$)/.test(line)) {
+      // After an empty line only an indented one still belongs to the note.
+      cutting = false;
+    }
+    blank = line.trim() === "";
+    if (!cutting) out.push(line);
+  }
+  return out.join("\n");
+}
+
+/** Converts one Discourse post `raw`. `html`: the post is one piece of raw
+ *  HTML (cook_method 2: blog and feed topics), with no markdown in it. */
+export function convertDiscourseRaw(raw, html = false, options = {}) {
+  const ctx = { uploads: [], remoteImages: [], polls: 0, code: [], hidden: 0 };
+  let s = raw.replace(/\r\n?/g, "\n").replaceAll(CODE_MARK, "");
+  if (html) {
+    const seen = visibleHtml(s);
+    ctx.hidden += seen.hidden.length;
+    s = images(seen.text, ctx, false);
+  } else {
+    s = splitFences(s, ctx);
+    s = protectInlineCode(s, ctx);
+    s = withoutComments(s, ctx).replace(SCRIPT, () => { ctx.hidden += 1; return ""; });
+    if (typeof options.hideBoxes === "number") s = withoutHideBoxes(s, options.hideBoxes, ctx);
+    if (options.footnotes !== false) s = withoutUnusedFootnotes(s, ctx);
+    s = withoutDefinitions(s, ctx);
+    s = blocks(s, ctx);
+    s = images(s, ctx, false);
+    s = uploadLinks(s, ctx, false);
+    s = bbcodeInline(s);
+  }
+  s = decodeEntities(htmlToMarkup(s));
+  return { text: finish(s, ctx), uploads: ctx.uploads, remoteImages: ctx.remoteImages, polls: ctx.polls, hiddenParts: ctx.hidden };
+}
