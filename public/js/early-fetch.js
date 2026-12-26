@@ -36,11 +36,9 @@ const started = new Map                                                         
 
 // The boot island (api/boot-island.ts): the document request already
 // answered the start-up reads and put them in
-// <script type="application/json" id="boot-data">, keyed by path ("POST
-// /api/presence" for the heartbeat). Each answer is handed out once like an
+// <script type="application/json" id="boot-data">, keyed by path. Each answer is handed out once like an
 // early read, so a page view costs one Worker request.
 export const BOOT_ISLAND_ID = "boot-data";
-export const PRESENCE_BEAT_KEY = "POST /api/presence";
 const NULL_BODY = new Set([204, 205, 304]);
                                                                                                   
 

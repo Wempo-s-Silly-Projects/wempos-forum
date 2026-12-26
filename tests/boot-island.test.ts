@@ -26,7 +26,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { makeAssets, makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { forgeSession, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
-import { islandScript, mayBeatPresence } from "../api/boot-island.ts";
+import { islandScript } from "../api/boot-island.ts";
 import { seedFromIsland, takeEarly } from "../src/client/early-fetch.ts";
 import worker from "../worker.ts";
 
@@ -145,13 +145,11 @@ test("login_required: a guest's page carries no posts", async () => {
   assert.ok(!html.includes("tricky"));
 });
 
-test("the heartbeat rides only a visit the browser says is the person's own", () => {
-  const visit = (headers: Record<string, string>) => mayBeatPresence(new Request(ORIGIN + "/", { headers }));
-  assert.equal(visit({ "Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "navigate" }), true);
-  assert.equal(visit({ "Sec-Fetch-Site": "none", "Sec-Fetch-Mode": "navigate" }), true);
-  assert.equal(visit({ "Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate" }), false);
-  assert.equal(visit({ "Sec-Fetch-Site": "none", "Sec-Fetch-Mode": "navigate", "Sec-Purpose": "prefetch" }), false);
-  assert.equal(visit({}), false);
+test("opening a page writes no presence: that stays with the client", async () => {
+  const { env, alice } = await forum();
+  const { island } = await open(env, "/", { session: alice });
+  assert.equal(island?.["/api/presence"], undefined);
+  assert.equal(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM presence").get()?.n, 0);
 });
 
 test("the client hands each island answer out once and ignores a broken island", async () => {

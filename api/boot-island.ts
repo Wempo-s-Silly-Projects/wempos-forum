@@ -21,7 +21,7 @@
 // The boot island (request budget, docs/request-budget.md): one Worker
 // request per page view, two on feed pages. The reads every page makes on
 // start-up (setup status, build stamp, session, community emoji, who's
-// online, moderation notices, a thread page's own post) used to be 6-10 separate Worker requests
+// online for guests, moderation notices, a thread page's own post) used to be 6-10 separate Worker requests
 // after the document. Now the document request answers them in-process,
 // through the SAME answerRequest path a browser fetch takes (maintenance,
 // Anubis, login_required, feedback counts all apply), and ships the answers
@@ -34,14 +34,14 @@
 // member's answers can never reach anyone else; guest JSON keeps using its
 // guest-only edge cache inside the API handlers (api/core/edge-cache.ts).
 
-import { BOOT_ISLAND_ID, PRESENCE_BEAT_KEY } from "../src/client/early-fetch.ts";
+import { BOOT_ISLAND_ID } from "../src/client/early-fetch.ts";
 import { robotUserAgent } from "./core/crawler-budget.ts";
 
 // The island goes right before this tag, so it is parsed before
 // early-fetch.js can run; documents without it (offline, maintenance, static
 // pages) get no island.
 export const BOOT_ISLAND_ANCHOR = '<script type="module" async src="/js/early-fetch.js"></script>';
-export { BOOT_ISLAND_ID, PRESENCE_BEAT_KEY };
+export { BOOT_ISLAND_ID };
 
 export type AnswerRequest = (request: Request) => Promise<Response>;
 export interface IslandEntry { readonly s: number; readonly t: string; readonly b: string }
@@ -52,16 +52,6 @@ interface RouteLike { readonly name: string; readonly id?: unknown }
 // only spend D1 rows (docs/crawler-budget.md). HEAD has no body to carry it.
 export function wantsBootIsland(request: Request, html: string): boolean {
   return request.method === "GET" && html.includes(BOOT_ISLAND_ANCHOR) && !robotUserAgent(request);
-}
-
-// The heartbeat writes, so it only rides a navigation the browser itself says
-// came from this site or from the address bar (never a cross-site link, a
-// prefetch or a prerender). Anything else leaves it to who-online's own POST.
-export function mayBeatPresence(request: Request): boolean {
-  const site = (request.headers.get("Sec-Fetch-Site") || "").toLowerCase();
-  const mode = (request.headers.get("Sec-Fetch-Mode") || "").toLowerCase();
-  const purpose = request.headers.get("Sec-Purpose") || request.headers.get("Purpose");
-  return (site === "same-origin" || site === "none") && mode === "navigate" && !purpose;
 }
 
 // The GET paths every start-up asks for, exactly as the client spells them
@@ -80,7 +70,7 @@ export function routeDataPath(route: RouteLike): string | null {
   return route.name === "post" && Number.isSafeInteger(route.id) ? "/api/posts/" + String(route.id) : null;
 }
 
-function subRequest(request: Request, path: string, init: { method?: string; body?: string; csrf?: string } = {}): Request {
+function subRequest(request: Request, path: string): Request {
   const headers = new Headers(request.headers);
   for (const name of ["If-None-Match", "If-Modified-Since", "Range", "Sec-Fetch-User", "Upgrade-Insecure-Requests"]) headers.delete(name);
   headers.set("Accept", "application/json");
@@ -88,16 +78,8 @@ function subRequest(request: Request, path: string, init: { method?: string; bod
   headers.set("Sec-Fetch-Site", "same-origin");
   headers.set("Sec-Fetch-Mode", "cors");
   headers.set("Sec-Fetch-Dest", "empty");
-  const method = init.method ?? "GET";
-  if (method !== "GET") {
-    headers.set("Origin", new URL(request.url).origin);
-    headers.set("Content-Type", "application/json");
-    if (init.csrf) headers.set("X-CSRF-Token", init.csrf);
-  }
   const cf = (request as { cf?: unknown }).cf;
-  return new Request(new URL(path, request.url), {
-    method, headers, ...(init.body === undefined ? {} : { body: init.body }), ...(cf ? { cf } : {}),
-  } as RequestInit);
+  return new Request(new URL(path, request.url), { headers, ...(cf ? { cf } : {}) } as RequestInit);
 }
 
 async function capture(answer: AnswerRequest, request: Request, setCookies: string[]): Promise<IslandEntry | null> {
@@ -164,12 +146,8 @@ export async function buildBootIsland(
   } else if (user) {
     // Moderation notices (app.ts showModNotices) on every signed-in boot.
     later.push(get("/api/me/cases"));
-    // Members' roster rides the heartbeat (who-online.ts beatAndReadRoster).
-    if (mayBeatPresence(request) && typeof session?.csrfToken === "string") {
-      later.push(capture(answer, subRequest(request, "/api/presence", {
-        method: "POST", body: JSON.stringify({ roster: true }), csrf: session.csrfToken,
-      }), setCookies).then((entry) => { if (entry) entries[PRESENCE_BEAT_KEY] = entry; }));
-    }
+    // The roster is left to who-online.ts: a member's comes with a write
+    // (the heartbeat) or over the live connection.
   }
   await Promise.all(later);
   return { entries, setCookies };
