@@ -71,7 +71,7 @@ test("a new account's profile links are text too", () => {
 
 test("a new account's JSON block has no tree button, because the tree draws its own links", () => {
   const body = "```json\n" + JSON.stringify(Object.fromEntries(Array.from({ length: 20 }, (_, n) => ["k" + n, "https://bad.example/" + n])), null, 2) + "\n```";
-  const buttons = (author: unknown) => {
+  const buttons = (author: typeof NEW) => {
     const doc = makeFakeDocument();
     const card = doc.createElement("article");
     renderBodyBlocks({ body, author }, doc, card as unknown as Element);
