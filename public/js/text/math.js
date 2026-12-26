@@ -34,21 +34,28 @@ function display(text, start) {
 }
 
 // "$5 and $10" is money: there's a space before the second $, or a number after it.
-function inLine(text, start) {
-  if (isSpace(text[start + 1]) || text[start + 1] === "$") return null;
-  for (let close = text.indexOf("$", start + 1); close !== -1 && close - start - 1 <= MAX_MATH; close = text.indexOf("$", close + 1)) {
+// The closing $ is remembered, so a text full of lone $ isn't searched again for each one.
+function inLineFinder(text) {
+  const closers = /[^\s\\]\$(?!\d)/g;
+  let close = 0;
+  return (_, start) => {
+    if (isSpace(text[start + 1]) || text[start + 1] === "$") return null;
+    if (close <= start) {
+      closers.lastIndex = start + 1;
+      const found = closers.exec(text);
+      close = found ? found.index + 1 : Infinity;
+    }
+    if (close - start - 1 > MAX_MATH) return null;
     const tex = text.slice(start + 1, close);
-    if (tex.includes("\n")) return null;
-    if (isSpace(text[close - 1]) || text[close - 1] === "\\" || /\d/.test(text[close + 1] ?? "")) continue;
-    return usable(tex) ? { tex, display: false, raw: `$${tex}$` } : null;
-  }
-  return null;
+    return usable(tex) && !tex.includes("\n") ? { tex, display: false, raw: `$${tex}$` } : null;
+  };
 }
 
 /** "so $x^2$ is" -> ["so ", { tex: "x^2", display: false, raw: "$x^2$" }, " is"]. Not in `code`, spoilers or after a backslash. */
 export function splitMath(text) {
   if (!text.includes("$")) return [text];
   const parts = [];
+  const inLine = inLineFinder(text);
   const marks = /`[^`]+`|\|\||\\[\s\S]|\$\$?/g;
   let from = 0;
   let inSpoiler = false;
