@@ -23,6 +23,8 @@
 //   node scripts/build-anubis.ts             build (deploys run this first)
 //   node scripts/build-anubis.ts --optional  `pnpm dev`: without Go, write
 //                                             placeholders instead of failing
+//   node scripts/build-anubis.ts --placeholder  branch previews: always write
+//                                             placeholders, Anubis is off there
 //
 // It downloads upstream's own release source (the tarball with vendored
 // dependencies and prebuilt assets, checked against the SHA-256 below),
@@ -81,13 +83,14 @@ if (existsSync(wasm) && existsSync(glue) && existsSync(stampFile) && readFileSyn
 
 mkdirSync(build, { recursive: true });
 mkdirSync(cache, { recursive: true });
-if (!hasGo()) {
-  if (!process.argv.includes("--optional")) throw new Error("Go is needed to build Anubis (https://go.dev/dl/).");
+const placeholder = process.argv.includes("--placeholder");
+if (placeholder || !hasGo()) {
+  if (!placeholder && !process.argv.includes("--optional")) throw new Error("Go is needed to build Anubis (https://go.dev/dl/).");
   // An empty module and empty glue: the Worker bundles, Anubis fails to
   // start, and the forum serves without the CAPTCHA (it fails open).
   writeFileSync(wasm, Uint8Array.of(0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00));
   writeFileSync(glue, "");
-  console.warn("Go is not installed: wrote placeholders, so the CAPTCHA will not run locally.");
+  console.warn(placeholder ? "Wrote placeholders for Anubis." : "Go is not installed: wrote placeholders, so the CAPTCHA will not run locally.");
   process.exit(0);
 }
 

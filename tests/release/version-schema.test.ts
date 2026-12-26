@@ -29,7 +29,14 @@ import { call } from "../helpers/seed.ts";
 
 const NAMES = ["0001_first.sql", "0002_second.sql"];
 
+// The server runtime's test database already has its own list; start without one.
+function withoutMigrations(env: TestEnv): TestEnv {
+  env.__sqlite.exec("DROP TABLE IF EXISTS d1_migrations");
+  return env;
+}
+
 function withMigrations(env: TestEnv): TestEnv {
+  withoutMigrations(env);
   env.__sqlite.exec("CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP)");
   // Applied out of order on purpose: the answer is sorted by name.
   for (const name of [...NAMES].reverse()) env.__sqlite.prepare("INSERT INTO d1_migrations (name, applied_at) VALUES (?, 'then')").run(name);
@@ -44,7 +51,7 @@ test("lists the applied migration names and nothing else", async () => {
 });
 
 test("a database with no migrations table is an error, never an empty list", async () => {
-  const response = await call(makeEnv(), "/api/version/schema");
+  const response = await call(withoutMigrations(makeEnv()), "/api/version/schema");
   assert.equal(response.status, 500);
 });
 

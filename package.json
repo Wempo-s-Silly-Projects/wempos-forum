@@ -36,6 +36,7 @@
     "libsql:token": "node scripts/libsql-token.ts token",
     "db:migrate:remote": "wrangler d1 migrations apply ${D1_DATABASE:-wempo-forum-data} --remote",
     "test": "node scripts/vendor-fetch.ts && node --test",
+    "test:server": "node scripts/vendor-fetch.ts && FORUM_TEST_RUNTIME=server node --test",
     "e2e": "node scripts/e2e.ts",
     "test:watch": "node scripts/vendor-fetch.ts && node --test --watch",
     "lint": "pnpm run lint:js && pnpm run lint:licenses",
@@ -48,6 +49,8 @@
     "typecheck": "wrangler types --check && tsc -b tsconfig.client.json && tsc -p .",
     "build:client": "node scripts/build-client.ts",
     "types:worker": "wrangler types",
+    "safety:file": "node scripts/online-safety.ts",
+    "safety:prove": "node scripts/vendor-fetch.ts && node scripts/online-safety-prove.ts",
     "check": "pnpm run lint && pnpm run typecheck && pnpm test",
     "i18n:add": "node scripts/i18n-key.ts add",
     "i18n:check": "node scripts/i18n-check.ts",
@@ -62,7 +65,7 @@
     "twemoji:build": "node scripts/emoji/build.ts",
     "forumfont:build": "node scripts/forum-font/build.ts",
     "emoji:data": "node scripts/emoji-data.ts",
-    "preview:beta": "node scripts/build-anubis.ts && wrangler preview --env beta --var COMMIT_SHA:$(git rev-parse --short HEAD)"
+    "preview:beta": "node scripts/preview-beta.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

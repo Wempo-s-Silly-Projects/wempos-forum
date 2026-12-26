@@ -12,6 +12,18 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Added
 
+- **Anyone can report illegal content now, no account needed.** There's a new
+  page at `/report-illegal` (linked in the footer, in the report dialog and,
+  for guests, on every post). Name and email are optional, you get a code to
+  check what we decided, and you can ask us to look again once. Admins get the
+  reports on the desk, with child sexual abuse and terrorism first (migration
+  0250).
+- Three new owner switches in the site settings, all **off**: **EU ages for
+  optional consent** (`eu_consent_age_enforced`, only covers the recovery
+  email), **national minimum ages** (`national_minimum_age_enforced`, new
+  sign-ups only) and **close the forum to the UK** (`uk_block_enabled`, with a
+  dated log of every change). What they do and don't do is in
+  [docs/site-settings.md](docs/site-settings.md#the-country-switches).
 - Releases go through a release train now. A new version gets tested before
   anybody sees it, and the old one comes back by itself if the site breaks.
   `GET /api/version/schema` says which migrations the database has. How it
