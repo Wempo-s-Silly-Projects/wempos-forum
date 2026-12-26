@@ -29,6 +29,11 @@ import { RATE_LIMIT_BINDINGS } from "../../api/core/config.js";
 
 const MIGRATIONS = new URL("../../migrations/", import.meta.url);
 
+// D1 takes at most 100 bound parameters per query
+// (https://developers.cloudflare.com/d1/platform/limits/, read 2026-12-26).
+// Plain SQLite takes thousands, which would hide "too many SQL variables".
+const MAX_BOUND_PARAMETERS = 100;
+
 function normalize(value) {
   if (typeof value === "boolean") return value ? 1 : 0;
   if (value === undefined) return null;
@@ -47,6 +52,9 @@ class Statement {
   }
 
   #prepared() {
+    if (this.values.length > MAX_BOUND_PARAMETERS) {
+      throw new Error("D1_ERROR: too many SQL variables at offset 0: SQLITE_ERROR");
+    }
     return this.database.prepare(this.sql);
   }
 
