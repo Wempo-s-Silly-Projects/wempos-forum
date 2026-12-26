@@ -31,6 +31,7 @@ import { cookieValue, sessionCookie } from "./cookies.ts";
 import { equalConstantTime, hex, nowSeconds, randomToken, sha256Hex } from "./crypto.ts";
 import { HttpError } from "./http.ts";
 import { isModuleOn } from "./modules.ts";
+import { isValidPasswordPepper } from "./passwords.ts";
 import { publicRole } from "./roles.ts";
 import { wroteRow } from "./write-result.ts";
 
@@ -167,8 +168,11 @@ function setCookie(request: Request, token: string, maxAge: number = SESSION_TTL
 // (the signed double-submit pattern): only the server can make it, and only
 // a request carrying that exact __Host- cookie can present a matching pair.
 // Nothing is stored until the guest signs in: createSession then writes a
-// marker row under the guest token's hash in the same batch, so the token
-// stays a one-time capability exactly like a stored guest row was.
+// marker row for the guest token in the same batch, so the token stays a
+// one-time capability exactly like a stored guest row was. A pepper too short
+// for passwords is too short here (the CSRF token is public): such a site
+// keeps stored guest rows.
+const SESSION_RAN_OUT = "your session ran out. reload the page and sign in again.";
 const GUEST_TOKEN_LENGTH = 48;
 const GUEST_ISSUED_DIGITS = 7;
 const GUEST_RANDOM_BYTES = 30; // 40 base64url characters
@@ -177,7 +181,7 @@ const GUEST_TOKEN_PATTERN = /^g[0-9a-z]{7}[A-Za-z0-9_-]{40}$/;
 
 function guestPepper(env: unknown): string | null {
   const pepper = (env as IpHashEnv | null | undefined)?.PASSWORD_PEPPER;
-  return typeof pepper === "string" && pepper ? pepper : null;
+  return isValidPasswordPepper(pepper) ? pepper : null;
 }
 
 export function isStatelessGuestToken(token: string): boolean {
@@ -323,8 +327,10 @@ export async function createSession(
   // two tabs racing login/SSO/TOTP cannot both rotate the same guest cookie.
   // The loser gets 409 rather than a second Set-Cookie overwriting the winner.
   let insert: ForumStatement;
-  const statelessGuest = oldTokenHash ? await statelessGuestBeingConsumed(request, env, oldTokenHash) : null;
-  if (oldTokenHash && statelessGuest) {
+  if (oldTokenHash && isStatelessGuestToken(cookieValue(request, "__Host-wempo_session") || "")) {
+    const statelessGuest = await statelessGuestBeingConsumed(request, env, oldTokenHash);
+    // It ran out since requireCsrf looked: never on to the stored-row path.
+    if (!statelessGuest) throw new HttpError(401, SESSION_RAN_OUT);
     const signedIn = await consumeStatelessGuest(env, {
       tokenHash, userId, csrfToken, now, expiresAt, requireUnbanned,
       guestHash: oldTokenHash, guestExpiresAt: statelessGuest.expiresAt,
@@ -392,11 +398,19 @@ interface StatelessSignIn {
 }
 
 // Signing in from a stateless guest: the new session goes in only while no
-// marker row holds the guest token's hash, and the marker goes in with it
+// marker row exists for the guest token, and the marker goes in with it
 // (one D1 batch, which D1 serializes). The marker is a user-less row that
-// expires with the guest token; readSession never looks it up (a stateless
-// token is checked by its HMAC), so it only ever blocks a second sign-in
-// from the same guest token. A racing second tab gets the same 409 as before.
+// expires with the guest token. Its key is not a bare token hash, so no code
+// that looks a session up (this one, or an older build after a rollback) can
+// take it for one. requireCsrf refuses a used guest before anything happens;
+// a second tab racing past that still gets the same 409 as before.
+const usedGuestKey = (guestHash: string): string => "used:" + guestHash;
+
+async function guestAlreadyUsed(env: Pick<Env, "FORUM_DB">, guestHash: string): Promise<boolean> {
+  return await forumDb(env).prepare("SELECT 1 FROM sessions WHERE token_hash = ? LIMIT 1")
+    .bind(usedGuestKey(guestHash)).first() !== null;
+}
+
 async function consumeStatelessGuest(env: AuthEnv, signIn: StatelessSignIn): Promise<boolean> {
   const { tokenHash, userId, csrfToken, now, expiresAt, requireUnbanned, guestHash, guestExpiresAt } = signIn;
   const banPredicate = requireUnbanned
@@ -407,16 +421,15 @@ async function consumeStatelessGuest(env: AuthEnv, signIn: StatelessSignIn): Pro
     forumDb(env).prepare(
       "INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) " +
         "SELECT ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM sessions WHERE token_hash = ?)" + banPredicate,
-    ).bind(tokenHash, userId, csrfToken, now, expiresAt, guestHash, ...(requireUnbanned ? [userId, now] : [])),
+    ).bind(tokenHash, userId, csrfToken, now, expiresAt, usedGuestKey(guestHash), ...(requireUnbanned ? [userId, now] : [])),
     forumDb(env).prepare(
       "INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) " +
         "SELECT ?, NULL, ?, ?, ? WHERE EXISTS (SELECT 1 FROM sessions WHERE token_hash = ?) " +
         "ON CONFLICT(token_hash) DO NOTHING",
-    ).bind(guestHash, randomToken(24), now, guestExpiresAt, tokenHash),
+    ).bind(usedGuestKey(guestHash), randomToken(24), now, guestExpiresAt, tokenHash),
   ]);
   if (wroteRow(results[0])) return true;
-  const used = await forumDb(env).prepare("SELECT 1 FROM sessions WHERE token_hash = ? LIMIT 1").bind(guestHash).first();
-  if (used) throw new HttpError(409, "this sign-in finished in another tab. reload to keep going.");
+  if (await guestAlreadyUsed(env, guestHash)) throw new HttpError(409, "this sign-in finished in another tab. reload to keep going.");
   return false;
 }
 
@@ -443,10 +456,17 @@ export function assertSameOrigin(request: Request): void {
 export async function requireCsrf(request: Request, env: Pick<Env, "FORUM_DB">): Promise<Session> {
   assertSameOrigin(request);
   const session = await readSession(request, env);
-  if (!session) throw new HttpError(401, "your session ran out. reload the page and sign in again.");
+  if (!session) throw new HttpError(401, SESSION_RAN_OUT);
   const supplied = request.headers.get("X-CSRF-Token") || "";
   if (!equalConstantTime(supplied, session.csrfToken)) {
     throw new HttpError(403, "your security token is out of date. reload the page and try again.");
+  }
+  // A guest cookie that already signed someone in is spent, like the stored
+  // guest row it replaced: refused here, before an account, an invite or a
+  // one-time code is touched.
+  if (!hasUser(session) && isStatelessGuestToken(cookieValue(request, "__Host-wempo_session") || "") &&
+    await guestAlreadyUsed(env, session.tokenHash)) {
+    throw new HttpError(401, SESSION_RAN_OUT);
   }
   return session;
 }

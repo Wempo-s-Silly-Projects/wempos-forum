@@ -27,10 +27,12 @@
 // and a guest can still sign in (once) from the stateless guest cookie.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import worker from "../worker.ts";
 import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { forgeSession, makeRequest, seedPost, seedUser } from "./helpers/seed.ts";
-import { flushCounts, pendingKeys, resetCounts } from "../api/core/write-behind.ts";
+import { createSession, readSession } from "../api/core/auth.ts";
+import { addCount, FLUSH_AT_KEYS, flushCounts, MAX_KEYS_PER_KIND, maybeFlushCounts, pendingKeys, resetCounts, RETRY_AFTER_MS } from "../api/core/write-behind.ts";
 
 const BROWSER = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0";
 const changes = (env: TestEnv): number =>
@@ -141,7 +143,20 @@ test("a stateless guest signs in once: the cookie becomes a member session and c
   assert.match(member, /^__Host-wempo_session=[A-Za-z0-9_-]{43}$/);
   const me = await (await visit(env, get("/api/session", member))).json<{ user: { username: string } | null }>();
   assert.equal(me.user?.username, "alice");
-  assert.equal((await login()).status, 409, "the guest cookie is spent");
+  assert.equal((await login()).status, 401, "the guest cookie is spent");
+  const users = () => (env.__sqlite.prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number }).n;
+  const register = await visit(env, new Request("https://wempos-forum.com/api/auth/register", {
+    method: "POST",
+    headers: {
+      "User-Agent": BROWSER, Cookie: cookie, Origin: "https://wempos-forum.com",
+      "Content-Type": "application/json", "X-CSRF-Token": csrfToken,
+    },
+    body: JSON.stringify({ username: "mallory", password: "correct horse battery staple" }),
+  }));
+  assert.deepEqual([register.status, users()], [401, 1], "and refused before an account is made");
+  const guestHash = createHash("sha256").update(cookie.split("=")[1] ?? "").digest("hex");
+  assert.equal(env.__sqlite.prepare("SELECT 1 FROM sessions WHERE token_hash = ?").get(guestHash), undefined,
+    "an older build can't take the marker for a guest session");
 });
 
 test("a forged guest cookie gets no CSRF pass, and a wrong token is refused", async () => {
@@ -187,5 +202,52 @@ test("a flush nobody finishes never holds up the next one, and a broken table on
     console.error = original;
   }
   assert.equal(pendingKeys(), 1, "the page view waits for its table");
+  resetCounts();
+});
+
+test("two sign-ins racing on one guest cookie: one wins, the other gets 409", async () => {
+  const { env, alice } = await world();
+  const session = await visit(env, get("/api/session", null));
+  const cookie = (session.headers.get("Set-Cookie") || "").split(";")[0] || "";
+  const request = get("/", cookie);
+  const guest = await readSession(request, env);
+  assert.ok(guest);
+  assert.ok(await createSession(request, env, alice, guest.tokenHash, true));
+  await assert.rejects(createSession(request, env, alice, guest.tokenHash, true), { status: 409 });
+});
+
+test("a pepper too short for passwords keeps stored guest sessions", async () => {
+  resetCounts();
+  const env = makeEnv({ PASSWORD_PEPPER: "short" });
+  const cookie = ((await visit(env, get("/api/session", null))).headers.get("Set-Cookie") || "").split(";")[0] || "";
+  assert.match(cookie, /^__Host-wempo_session=[A-Za-z0-9_-]{43}$/);
+});
+
+test("a table that can't be written: no retry on every request, and room left for the other kinds", async () => {
+  resetCounts();
+  let batches = 0;
+  const env = { FORUM_DB: { prepare: () => ({ bind: () => ({}) }), batch: () => { batches += 1; return Promise.reject(new Error("no such table")); } } } as unknown as TestEnv;
+  const statement = (db: { prepare: (sql: string) => unknown }) => db.prepare("x") as never;
+  for (let i = 0; i < MAX_KEYS_PER_KIND * 2; i += 1) addCount("referrer:h" + i, statement);
+  assert.equal(pendingKeys(), MAX_KEYS_PER_KIND);
+  assert.ok(MAX_KEYS_PER_KIND > FLUSH_AT_KEYS);
+  const later: Promise<unknown>[] = [];
+  const ctx = { waitUntil: (task: Promise<unknown>) => { later.push(task); } };
+  const original = console.error;
+  console.error = () => {};
+  try {
+    for (let i = 0; i < 5; i += 1) {
+      maybeFlushCounts(env, ctx);
+      await Promise.all(later);
+    }
+    assert.equal(batches, 1, "one try, then a pause");
+    maybeFlushCounts(env, ctx, Date.now() + RETRY_AFTER_MS + 1);
+    await Promise.all(later);
+    assert.equal(batches, 2, "tried again after the pause");
+  } finally {
+    console.error = original;
+  }
+  addCount("view:1", statement);
+  assert.equal(pendingKeys(), MAX_KEYS_PER_KIND + 1, "views still have room");
   resetCounts();
 });
