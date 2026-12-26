@@ -1,0 +1,48 @@
+# Rebuilds the `community` branch, which the "Deploy to Cloudflare" button
+# clones: the forum source with deploy/community's settings at its root.
+# The branch is generated (one fresh commit, force-pushed); never edit it.
+# For the beta or a demo, run it by hand with ref set to `development`.
+name: community template
+
+on:
+  push:
+    branches: [production]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: branch, tag or commit to build from
+        default: production
+
+permissions:
+  contents: write
+
+concurrency:
+  group: community-template
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: build the community tree
+        run: node scripts/community-template.ts "$RUNNER_TEMP/community"
+      - name: publish it as the community branch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          sha="$(git rev-parse --short HEAD)"
+          cd "$RUNNER_TEMP/community"
+          git init --quiet --initial-branch=community
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --all --force
+          git commit --quiet -m "community template from $sha"
+          git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" community

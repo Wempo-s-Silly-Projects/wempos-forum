@@ -30,7 +30,7 @@
 // attachmentRowsForView — and hosting it in the reply-write module would
 // need a second, reversed seam; resolved at implementation, recorded in the
 // plan-2 ledger). This keeps the posts-feed → replies edge one-directional.
-import { forumDb, type ForumDb } from "./core/forum-db.ts";
+import { forumDb, intList, type ForumDb } from "./core/forum-db.ts";
 import { attachPostNotices } from "./post-notices.ts";
 import { edgeCachedJson, guestQueryKey } from "./core/edge-cache.ts";
 import { attachmentRowsForView } from "./attachments.ts";
@@ -220,15 +220,6 @@ export const ACTIVE_BAN_IDS_SQL = "SELECT b.user_id AS id FROM bans b WHERE b.re
   "AND (b.expires_at IS NULL OR b.expires_at > CAST(strftime('%s','now') AS INTEGER))";
 const BLOCK_PAIR_IDS_SQL = "SELECT blocked_id AS id FROM blocks WHERE blocker_id = ? " +
   "UNION SELECT blocker_id AS id FROM blocks WHERE blocked_id = ?";
-
-const intList = (values: Iterable<number>): string => {
-  const out: string[] = [];
-  for (const value of values) {
-    if (!Number.isSafeInteger(value)) throw new Error("expected an integer id, got " + String(value));
-    out.push(String(value));
-  }
-  return out.join(", ");
-};
 
 export async function tallyReplyCounts(
   db: ForumDb, viewer: Viewer, ids: readonly number[], rootAuthors: ReadonlyMap<number, number>,
