@@ -49,8 +49,6 @@
     "typecheck": "wrangler types --check && tsc -b tsconfig.client.json && tsc -p .",
     "build:client": "node scripts/build-client.ts",
     "types:worker": "wrangler types",
-    "safety:file": "node scripts/online-safety.ts",
-    "safety:prove": "node scripts/vendor-fetch.ts && node scripts/online-safety-prove.ts",
     "check": "pnpm run lint && pnpm run typecheck && pnpm test",
     "i18n:add": "node scripts/i18n-key.ts add",
     "i18n:check": "node scripts/i18n-check.ts",

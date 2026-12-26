@@ -59,7 +59,6 @@ import { addPreviewButtons } from "./link-preview.js";
 import { installLinkGuard } from "./link-safety.js";
 import { BANNER_MODULE, bannerPostId } from "./banner.js";
 import { siteModuleOptedIn } from "./site-modules.js";
-import { illegalReportHref } from "./site-settings.js";
 import { createPostNotice, createPostNoticeButton, postNoticesOn } from "./post-notices.js";
 import { createPinClearButton } from "./pin-options.js";
 import { createFeaturedLinkButton, createFeaturedLinkChip } from "./featured-link.js";
@@ -700,17 +699,6 @@ export const createPostCard = (post            , document          , currentUser
     report.setAttribute("title", reportLabel);
     report.append(createIcon(document, "flag"));
     actions.append(report);
-  }
-  // Guests have no report button (it needs an account), so they get a link to
-  // the illegal-content form instead, with this post named (/report-illegal).
-  if (!currentUser) {
-    const illegal = createElement(document, "a", "button button-quiet icon-button illegal-report-link");
-    illegal.setAttribute("href", illegalReportHref(post.id));
-    illegal.setAttribute("rel", "nofollow"); // i18n-ignore: link relation token
-    illegal.setAttribute("aria-label", t("shell.reportIllegal"));
-    illegal.setAttribute("title", t("shell.reportIllegal"));
-    illegal.append(createIcon(document, "flag"));
-    actions.append(illegal);
   }
   // Post notice control (A9, opt-in): staff, any post; the server re-checks.
   if (currentUser && (currentUser.role === "owner" || currentUser.role === "admin") && postNoticesOn(document)) {
