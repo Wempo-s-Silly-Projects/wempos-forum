@@ -231,7 +231,8 @@ function checkShape({ en, add }: Ctx, key: string, value: string, english: strin
 
 function checkGlossary({ code, add }: Ctx, glossary: Glossary | null, key: string, value: string, english: string): void {
   if (!glossary?.terms) return;
-  const lower = value.toLocaleLowerCase(code);
+  // Setting names like PASSWORD_PEPPER aren't words of either language.
+  const lower = value.replace(/\b[A-Z]+(?:_[A-Z]+)+\b/g, "").toLocaleLowerCase(code);
   for (const [term, rule] of Object.entries(glossary.terms)) {
     if (!new RegExp(`\\b${escapeRe(term)}`, "i").test(english)) continue;
     const bad = rule.avoid?.find((word) => lower.includes(word.toLocaleLowerCase(code)));
