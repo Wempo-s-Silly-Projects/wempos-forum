@@ -1,17 +1,17 @@
 name: Backport
 
 # Adapted from Discourse's backport workflow (https://github.com/discourse/discourse,
-# GPL-2.0-or-later). The forum merges to main without pull requests, so instead
+# GPL-2.0-or-later). The forum merges to decelopmenr without pull requests, so instead
 # of a PR comment this runs by hand from the Actions tab with the commit to
 # backport. It cherry-picks that commit onto a fresh backport/<sha> branch cut
-# from `release` and pushes only that branch. It never pushes to `release`,
+# from `production` and pushes only that branch. It never pushes to `production`,
 # opens no pull request and deploys nothing: shipping stays the owner's call
 # (AGENTS.md, "Branch model").
 on:
   workflow_dispatch:
     inputs:
       commit:
-        description: "Commit on main to backport (7 to 40 hex characters)"
+        description: "Commit on development to backport (7 to 40 hex characters)"
         required: true
         type: string
 
@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   backport:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/development'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -47,17 +47,17 @@ jobs:
         env:
           COMMIT: ${{ inputs.commit }}
         run: |
-          if ! git merge-base --is-ancestor "$COMMIT" origin/main; then
-            echo "::error::$COMMIT is not on main"
+          if ! git merge-base --is-ancestor "$COMMIT" origin/development; then
+            echo "::error::$COMMIT is not on development"
             exit 1
           fi
           full=$(git rev-parse "$COMMIT^{commit}")
           branch="backport/${full:0:12}"
-          git switch -c "$branch" origin/release
+          git switch -c "$branch" origin/production
           git cherry-pick -x "$full"
           git push origin "HEAD:refs/heads/$branch"
           {
-            echo "Pushed \`$branch\` (cherry-pick of $full onto release). Nothing was merged or deployed."
+            echo "Pushed \`$branch\` (cherry-pick of $full onto production). Nothing was merged or deployed."
             echo
-            echo "Review: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/release...$branch"
+            echo "Review: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/production...$branch"
           } >> "$GITHUB_STEP_SUMMARY"

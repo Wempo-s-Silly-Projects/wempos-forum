@@ -116,6 +116,13 @@ test("sqliteToPg ports the mechanical SQLite forms", () => {
   for (const [input, expected] of cases) assert.equal(sqliteToPg(input).text, expected);
 });
 
+test("sqliteToPg drops SQLite's INDEXED BY planner hint (same rows, no Postgres twin)", () => {
+  assert.equal(
+    sqliteToPg("SELECT p.id FROM posts p INDEXED BY idx_posts_activity JOIN users u ON u.id = p.author_id").text,
+    "SELECT p.id FROM posts p JOIN users u ON u.id = p.author_id",
+  );
+});
+
 test("sqliteToPg turns INSERT OR IGNORE into ON CONFLICT DO NOTHING, before RETURNING", () => {
   assert.equal(sqliteToPg("INSERT OR IGNORE INTO t (a) VALUES (?);").text, "INSERT INTO t (a) VALUES (?) ON CONFLICT DO NOTHING RETURNING *");
   assert.equal(sqliteToPg("INSERT OR IGNORE INTO t (a) VALUES (?) RETURNING a").text, "INSERT INTO t (a) VALUES (?) ON CONFLICT DO NOTHING RETURNING a");

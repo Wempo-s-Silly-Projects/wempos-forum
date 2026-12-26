@@ -11,8 +11,8 @@ on:
       - ".github/labeler.yml"
   push:
     branches:
-      - main
-      - release
+      - development
+      - production
   workflow_dispatch:
 
 concurrency:

@@ -10,4 +10,4 @@ paths:
   `makeEnv()`), `seed.ts` (`seedUser`, `seedPost`, `forgeSession`, `call`),
   `fake-dom.ts`, `timing.ts`. Load the `wempos-forum-test-harness` skill.
 - Run one file: `node --test tests/<file>.test.ts`. Whole suite: `pnpm check`.
-- Compare failures against origin/main before blaming your change.
+- Compare failures against origin/development before blaming your change.

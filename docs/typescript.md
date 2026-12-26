@@ -1,7 +1,7 @@
 # TypeScript
 
 The forum is moving from JavaScript to TypeScript, one phase at a time. Each
-phase lands on `main` (beta) by itself and the tests stay green the whole way.
+phase lands on `development` (beta) by itself and the tests stay green the whole way.
 
 ## How it works
 
@@ -58,9 +58,9 @@ phase lands on `main` (beta) by itself and the tests stay green the whole way.
    JavaScript, and the two classic ES5 scripts (`legacy-notice.js`,
    `polyfill-loader.js`) stay hand-written in `public/js/`, like `sw.js`.
    **The output is committed**, not built on deploy: Workers Builds (prod,
-   beta, previews) and the `release` branch ship `public/js` as it is, with no
+   beta, previews) and the `production` branch ship `public/js` as it is, with no
    build step, and tests keep importing it. So: edit
-   `src/client`, run `pnpm build:client`, commit both. Backports to `release`
+   `src/client`, run `pnpm build:client`, commit both. Backports to `production`
    cherry-pick the built `.js`, never the `.ts`.
 5. **Browser typing (done):** phase 4 moved every browser file over with
    `// @ts-nocheck` (its own list, `tests/typescript-nocheck-client.json`,
@@ -127,8 +127,8 @@ phase lands on `main` (beta) by itself and the tests stay green the whole way.
   disable. Left off for now, on purpose: the `no-unsafe-*` family (about 3k
   hits, mostly test JSON bodies), `restrict-*`, `no-base-to-string`,
   `require-await` and `unbound-method`. They're possible follow-ups, not bugs.
-- **Release backports.** `release` stays JavaScript until the next major cut
-  from `main`. A fix backported there gets its types stripped and its imports
+- **Release backports.** `production` stays JavaScript until the next major cut
+  from `development`. A fix backported there gets its types stripped and its imports
   pointed back at `.mjs`/`.js` by hand.
 - **Done** means zero suppressions, strict typecheck green, the same runtime
   behaviour, and every test passing.

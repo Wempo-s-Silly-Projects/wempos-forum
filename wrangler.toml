@@ -5,9 +5,9 @@ minify = true
 compatibility_date = "2026-12-08"
 workers_dev = true
 # Option A (owner, 2026-12-13 architecture, 2026-12-17 go): the top level is
-# PRODUCTION (release, wempos-forum.com); beta lives under [env.beta] and its
+# PRODUCTION (production branch, wempos-forum.com); beta lives under [env.beta] and its
 # Workers Build deploys with `pnpm run deploy -- --env beta`. A deploy without
-# --env goes to production, so only the release build may run one.
+# --env goes to production, so only the production build may run one.
 routes = [
   { pattern = "wempos-forum.com", custom_domain = true },
   # The admin panel's own host (owner, 2026-12-17); see api/admin-host.ts.
@@ -205,6 +205,16 @@ namespace_id = "614202610141012"
 limit = 5
 period = 60
 
+# Crawler budget (api/core/crawler-budget.ts): requests the budget puts in
+# the bot class, per client IP. Per colo and approximate, like every
+# [[ratelimits]] binding; the daily share is the real cap.
+[[ratelimits]]
+name = "BOT_RATE_LIMITER"
+namespace_id = "614202610141014"
+[ratelimits.simple]
+limit = 60
+period = 60
+
 [[services]]
 binding = "ACCOUNTS_WORKER"
 service = "accounts"
@@ -216,7 +226,7 @@ binding = "CHAT"
 service = "wempos-chat-beta"
 
 # ---------------------------------------------------------------------------
-# BETA (beta.wempos-forum.com, built from main by Workers Builds with
+# BETA (beta.wempos-forum.com, built from development by Workers Builds with
 # `pnpm run deploy -- --env beta`). Bindings, vars and routes are not
 # inherited from the top level, so everything beta needs is declared here.
 # Rate limits use their own 143xxx namespaces so beta traffic never counts
@@ -389,6 +399,16 @@ namespace_id = "614202610143012"
 limit = 5
 period = 60
 
+# Crawler budget (api/core/crawler-budget.ts): requests the budget puts in
+# the bot class, per client IP. Per colo and approximate, like every
+# [[ratelimits]] binding; the daily share is the real cap.
+[[env.beta.ratelimits]]
+name = "BOT_RATE_LIMITER"
+namespace_id = "614202610143014"
+[env.beta.ratelimits.simple]
+limit = 60
+period = 60
+
 # No Wempo Accounts on beta (security audit 2026-12-17, owner-approved):
 # Accounts signs in against PRODUCTION's users table, but beta has its own
 # D1, so a redeemed prod user id could open a different beta account, and
@@ -537,6 +557,16 @@ namespace_id = "614202610144012"
 limit = 5
 period = 60
 
+# Crawler budget (api/core/crawler-budget.ts): requests the budget puts in
+# the bot class, per client IP. Per colo and approximate, like every
+# [[ratelimits]] binding; the daily share is the real cap.
+[[env.beta.previews.ratelimits]]
+name = "BOT_RATE_LIMITER"
+namespace_id = "614202610144014"
+[env.beta.previews.ratelimits.simple]
+limit = 60
+period = 60
+
 # Named preview environment: uses its own D1 database and rate-limit
 # namespaces. It deliberately does not declare production's SEARCH_DB,
 # Workers AI, Accounts service binding, or production feature flags.
@@ -648,6 +678,16 @@ name = "IMAGE_UPLOAD_RATE_LIMITER"
 namespace_id = "614202610142012"
 [env.preview.ratelimits.simple]
 limit = 5
+period = 60
+
+# Crawler budget (api/core/crawler-budget.ts): requests the budget puts in
+# the bot class, per client IP. Per colo and approximate, like every
+# [[ratelimits]] binding; the daily share is the real cap.
+[[env.preview.ratelimits]]
+name = "BOT_RATE_LIMITER"
+namespace_id = "614202610142014"
+[env.preview.ratelimits.simple]
+limit = 60
 period = 60
 
 [[env.preview.ratelimits]]

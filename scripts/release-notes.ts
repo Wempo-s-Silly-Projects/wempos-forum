@@ -25,7 +25,7 @@
 // (https://github.com/discourse/discourse, GPL-2.0-or-later).
 //
 //   node scripts/release-notes.ts [from] [to]
-// from defaults to origin/release (what production runs), to to HEAD.
+// from defaults to origin/production (what production runs), to to HEAD.
 
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
@@ -58,7 +58,7 @@ export function formatNotes(groups: readonly (readonly [string, readonly string[
   return groups.map(([title, items]) => `### ${title}\n\n${items.map((item) => `- ${item}`).join("\n")}\n`).join("\n");
 }
 
-function main([from = "origin/release", to = "HEAD"]: readonly string[]): void {
+function main([from = "origin/production", to = "HEAD"]: readonly string[]): void {
   const log = execFileSync("git", ["log", "--no-merges", "--format=%s", `${from}..${to}`], { encoding: "utf8" });
   const subjects = log.split("\n").filter(Boolean);
   process.stdout.write(subjects.length ? formatNotes(groupCommits(subjects)) : `No commits between ${from} and ${to}.\n`);

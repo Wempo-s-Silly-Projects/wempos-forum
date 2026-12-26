@@ -125,6 +125,7 @@ const routeProgress = createRouteProgress();
 // fun-gate.js imports fun/ only once a switch is on.
 import { enhanceFunView, noteUnreadCount, startFunExtras } from "./fun-gate.js";
 import { syncAutoTranslateFromSession } from "./auto-translate-pref.js";
+import { startSharedPoll } from "./shared-poll.js";
 
 // One /api/version answer per minute, shared by the route guard, the
 // version tag and the stale-build timer (each ask is a Worker request).
@@ -816,17 +817,28 @@ async function fillVersionTag() {
   // The stamp only drifts AFTER the tab has been open across a deploy — a
   // boot-time check alone would always match. Re-check on a slow timer that
   // sleeps in background tabs and stops once the banner is up: each check is
-  // a Worker request against the free plan's daily cap.
-  const timer = setInterval(() => {
-    if (staleBuildBannerShown) { clearInterval(timer); return; }
-    if (document.hidden) return;
-    versionProbe().then((info) => {
-      const now = [typeof info?.version === "string" ? info.version : "",
-        typeof info?.commit === "string" ? info.commit : ""].filter(Boolean).join("@");
+  // a Worker request against the free plan's daily cap, so every open tab of
+  // this browser shares one (shared-poll.ts, docs/request-budget.md).
+  // The boot answer above was already checked (with its "no stamp" guard);
+  // only later answers run the drift check, as the old timer's did.
+  let bootAnswer = true;
+  let poll                          = null;
+  poll = startSharedPoll({
+    key: "version",
+    intervalMs: STALE_BUILD_POLL_MS,
+    load: versionProbe,
+    primed: { value: info },
+    paused: () => staleBuildBannerShown,
+    apply: (result) => {
+      if (bootAnswer) { bootAnswer = false; return; }
+      if (staleBuildBannerShown) { poll?.stop(); return; }
+      if (!result.ok) return;
+      const latest = result.value;
+      const now = [typeof latest?.version === "string" ? latest.version : "",
+        typeof latest?.commit === "string" ? latest.commit : ""].filter(Boolean).join("@");
       if (now && now !== served) showStaleBuildBanner();
-    }).catch(() => { /* transient */ });
-  }, STALE_BUILD_POLL_MS);
-  (timer                                     ).unref?.();
+    },
+  });
 }
 
 // The banner shows once per page load; the reload button is a plain

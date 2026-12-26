@@ -14,6 +14,17 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 what's new in 5.1XTENDED! :3
 
+### Changed
+
+- **the forum reads way less from the database.** the home page, board pages,
+  search and the sitemap now cost a fraction of what they did (home went from
+  about 11,000 rows read to about 700 on our test copy), with pages that look
+  exactly the same. that's how we fit lots more members inside the free plan.
+- **bots get their own daily budget.** crawlers can use at most a fifth of the
+  day's allowance, so they can't knock the forum over for members anymore.
+- **one shared check-in per browser.** if you have a few forum tabs open, they
+  share one poll instead of each one asking the server on its own.
+
 ### Added
 
 - **terms of service and privacy policy pages** at /terms and /privacy. the

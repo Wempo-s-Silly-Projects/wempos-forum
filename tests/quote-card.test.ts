@@ -325,11 +325,11 @@ test("canQuoteCard: only visible public content by a present author, never a sta
 test("render.js hook: the Quote card action rides visible cards only", () => {
   const doc = () => makeFakeDocument();
   const actions = (card: unknown) => countByClass(asFake(card), "quote-card-action");
-  assert.equal(actions(createPostCard(post() as never, doc(), member)), 1);
-  assert.equal(actions(createPostCard(post({ parent: { id: 2, body: "x" }, publicLevel: 1 }) as never, doc(), member)), 1, "replies too");
-  assert.equal(actions(createPostCard(post({ visibility: "hidden" }) as never, doc(), staff)), 0);
-  assert.equal(actions(createPostCard(post() as never, doc(), staff)), 0);
-  assert.equal(actions(createPostCard(post({ author: null }) as never, doc(), member)), 0);
+  assert.equal(actions(createPostCard(post(), doc(), member)), 1);
+  assert.equal(actions(createPostCard(post({ parent: { id: 2, body: "x" }, publicLevel: 1 }), doc(), member)), 1, "replies too");
+  assert.equal(actions(createPostCard(post({ visibility: "hidden" }), doc(), staff)), 0);
+  assert.equal(actions(createPostCard(post(), doc(), staff)), 0);
+  assert.equal(actions(createPostCard(post({ author: null }), doc(), member)), 0);
 });
 
 test("chat lobby hook: each message row asks createQuoteCardButton with the widget's viewer", () => {

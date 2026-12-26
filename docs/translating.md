@@ -10,7 +10,7 @@ maintainers will find the translation platform setup at the end.
 volunteers translate through GitHub pull requests only; the forum has no
 translation page of its own. edit the file for your language in
 `public/locales/` (for example `public/locales/de.json`) and open a pull
-request against `main`. read [CONTRIBUTING.md](../CONTRIBUTING.md) first.
+request against `development`. read [CONTRIBUTING.md](../CONTRIBUTING.md) first.
 
 instances that prefer Weblate can use it; the maintainer settings at the end
 of this guide describe a Weblate component for these files, and Weblate also
@@ -136,8 +136,8 @@ Weblate:
 | setting | value |
 |---|---|
 | plan | libre (free, for free software projects) |
-| source code repository | this GitHub repository, branch `main` |
-| version control system | GitHub pull request (Weblate pushes to its own branch and opens a PR against `main`; it never pushes to `main` directly) |
+| source code repository | this GitHub repository, branch `development` |
+| version control system | GitHub pull request (Weblate pushes to its own branch and opens a PR against `development`; it never pushes to `development` directly) |
 | file format | **JSON file** (Weblate id `json`, flat key/value). Not "JSON nested structure file": the keys are flat dotted strings, and a nested format would split them at the dots. |
 | file mask | `public/locales/*.json` |
 | monolingual base language file | `public/locales/en.json` |

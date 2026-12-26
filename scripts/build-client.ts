@@ -29,7 +29,7 @@
 // is dropped, and relative import specifiers ending in .ts become .js (same
 // length, so positions still line up).
 //
-// The output is committed on purpose: Workers Builds and the release branch
+// The output is committed on purpose: Workers Builds and the production branch
 // deploy public/js as it is, with no build step. tests/client-build.test.ts
 // fails when any output is stale, missing or has no source.
 //

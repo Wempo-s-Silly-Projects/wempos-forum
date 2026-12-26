@@ -13,7 +13,7 @@ listed in `src/client/icons.ts`. Need one that isn't here? Add a row to
 
 | Set | Package | Version | Licence | Author | Icons |
 | --- | --- | --- | --- | --- | --- |
-| Lucide | `@iconify-json/lucide` | 1.2.166 | ISC | Lucide Contributors | 148 |
+| Lucide | `@iconify-json/lucide` | 1.2.168 | ISC | Lucide Contributors | 148 |
 
 148 icons in 11 groups.
 

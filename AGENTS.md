@@ -31,8 +31,8 @@ verbatim into any brief you hand to another agent.
 ## Compact Instructions
 
 When a long session is summarized, keep these word for word: NO Workers Paid,
-ever; `release` (production) pushes, deploys and tags need Wempo's OK in his
-own words, `main` (beta) merges don't; pnpm/pnpx only and deploy only with
+ever; `production` (live site) pushes, deploys and tags need Wempo's OK in his
+own words, `development` (beta) merges don't; pnpm/pnpx only and deploy only with
 `pnpm run deploy`; no innerHTML; remote D1 only under the NAME-PRESENCE
 ritual; secrets never printed or committed. Also keep the branch, the task
 goal, files changed and test results.
@@ -49,18 +49,25 @@ goal, files changed and test results.
   (`build:""` on `/api/version`), disables the stale-build banner, and breaks
   the client's `?v=` script cache-buster. (This bit the fleet on 2026-11-17:
   seven bare deploys went out before the cause was found.)
-- **Branch model (since 2026-11-23):** `main` is development; `release` is
-  production. Ship chain: push `main` → `.team/tools/release-gate.sh <sha>
-  <pushed-at>` prints GATE GREEN → fast-forward `release` to that exact SHA
-  (`git push origin <sha>:refs/heads/release`; never `--force` — a rejected
+- **Branch model (since 2026-11-23):** `development` is beta; `production` is
+  the live site. Ship chain: push `development` → `.team/tools/release-gate.sh <sha>
+  <pushed-at>` prints GATE GREEN → fast-forward `production` to that exact SHA
+  (`git push origin <sha>:refs/heads/production`; never `--force` — a rejected
   non-fast-forward means STOP) → `pnpm run deploy` last, from a checkout at
-  that SHA. Cloudflare Workers Builds now watches `release` only and runs
-  `pnpm run deploy` (stamped), so a push to `main` deploys only beta. Rollback =
-  move `release` forward to a revert commit, never backwards with force.
+  that SHA. Cloudflare Workers Builds now watches `production` only and runs
+  `pnpm run deploy` (stamped), so a push to `development` deploys only beta. Rollback =
+  move `production` forward to a revert commit, never backwards with force.
+
+- **Beta deploys need `--env beta`:** the top level of `wrangler.toml` is the
+  live site, so a plain `pnpm run deploy` ships to production from whatever is
+  checked out. Beta by hand is `pnpm run deploy -- --env beta`.
+- **Done means `bash scripts/check.sh` passes.** The Stop hook (cloud sessions)
+  and the `check` job in CI run the same script. For a change people can see,
+  also follow `.claude/skills/verify/SKILL.md`.
 
 ### The repo is PUBLIC
 
-- Pushes to `main` publish the source immediately (but deploys the beta worker at beta.wempos-forum.com; see the branch model above).
+- Pushes to `development` publish the source immediately (but deploys the beta worker at beta.wempos-forum.com; see the branch model above).
 - Never commit `.dev.vars`, `.env` or `.env.*`. They are git-ignored, hold real
   credentials, and are never printed or committed.
 

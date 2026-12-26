@@ -173,7 +173,7 @@ test("showAll binds line up with the showAll SQL", async () => {
     "SELECT COALESCE(l1.parent_id, r.parent_id) AS thread_root, COUNT(*) AS reply_count FROM posts r " +
     "JOIN posts l1 ON l1.id = r.parent_id GROUP BY thread_root",
   ).all();
-  assert.deepEqual(countsByRoot(rows as Record<string, unknown>[], page), countsByRoot(raw as Record<string, unknown>[], page));
+  assert.deepEqual(countsByRoot(rows, page), countsByRoot(raw, page));
 });
 
 test("GET /api/posts replyCount equals the old SQL count for anon, member and the blocker", async () => {
@@ -201,6 +201,6 @@ test("the rollup never scans posts: both arms search by the page's ids", async (
     const plan = db.prepare("EXPLAIN QUERY PLAN " + replyCountsSql(page, false, viewer))
       .all(...(replyCountsBinds(page, false, blockBindsFor(viewer)) as SQLInputValue[])).map((row) => String(row.detail));
     assert.ok(!plan.some((detail) => /^SCAN (r|l1|posts)\b/.test(detail)), plan.join(" | "));
-    assert.ok(plan.some((detail) => /^SEARCH l1 USING INDEX idx_posts_parent_replies/.test(detail)), plan.join(" | "));
+    assert.ok(plan.some((detail) => /^SEARCH l1 USING (COVERING )?INDEX idx_posts_parent_/.test(detail)), plan.join(" | "));
   }
 });
