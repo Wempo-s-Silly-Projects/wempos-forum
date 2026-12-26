@@ -142,6 +142,9 @@ test("with strace, what any program looks at counts", async (t) => {
   await repo.run();
   const back = (...names: string[]): string[] => (canFollow() ? [...names, "writes"].map((name) => `tests/${name}.test.js`).sort() : everyone);
   assert.deepEqual(repo.selected(), back());
+  // A full run doesn't follow the ones that are known already, and still knows them after.
+  assert.ok((await runTests(repo.options, everyone, new Hasher(repo.options))).every(({ passed }) => passed));
+  assert.deepEqual(repo.selected(), back());
   repo.write("unused.txt", "2");
   assert.deepEqual(repo.selected(), back());
   repo.write("data.txt", "2");

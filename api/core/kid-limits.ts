@@ -50,7 +50,9 @@ export async function assertKidCanPublish(env: Pick<Env, "FORUM_DB">, userId: nu
 
 // A backstop, not the safety plan (reports + staff review are): text that
 // looks like an email, a phone number, a street address or a social handle.
-const EMAIL_LIKE = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
+// One character before the @ is enough to say yes. "One or more" gives the same
+// answer but starts over at every letter: 4 seconds for a long post without spaces.
+const EMAIL_LIKE = /[^\s@]@[^\s@]+\.[a-z]{2,}/i;
 const PHONE_LIKE = /(?:\+?\d[\s().-]*){7,}/;
 const ADDRESS_LIKE = /\b\d{1,6}\s+(?:[a-z0-9.'-]+\s+){0,4}(?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr|court|ct|way|place|pl|circle|cir|terrace|parkway|pkwy|highway|hwy)\b/i;
 const HANDLE_LIKE = /(?:^|[\s(])@[a-z0-9_.]{3,30}\b|\b(?:instagram|insta|tiktok|snapchat|snap|discord|roblox|twitter|telegram|whatsapp|kik|facebook)\b\s*[:@-]/i;

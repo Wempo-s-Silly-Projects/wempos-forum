@@ -639,7 +639,9 @@ function keepScript(cache: string, name: string, source: string): string {
 // The arguments and environment that run one test file with the recorder on.
 export function testProcess(options: Options, file: string, preload: string, tracePath: string): { args: string[]; env: NodeJS.ProcessEnv } {
   return {
-    args: [`--import=${preload}`, "--test-reporter=spec", file],
+    // V8 turns a pattern into machine code on its second use. The word filter
+    // has 900 of them and a test uses each a few times, so that never pays off.
+    args: ["--regexp-tier-up-ticks=50", `--import=${preload}`, "--test-reporter=spec", file],
     env: {
       ...process.env,
       NODE_COMPILE_CACHE: join(options.cache, "compiled"),
@@ -670,8 +672,15 @@ function runOne(options: Options, file: string, preload: string, tracePath: stri
 
 // Runs one test file and keeps what it learned. Following programs makes them
 // slower, so a test that fails that way gets a normal run, and that one counts.
+// A test that already has a record that holds gets a normal run too, and keeps it.
 async function runAndRecord(options: Options, file: string, preload: string, tracePath: string, hasher: Hasher, runStart: number, follows: () => boolean): Promise<TestOutcome> {
-  const follow = programsOf(options, file) === "follow" && follows();
+  const starts = programsOf(options, file) === "follow";
+  if (starts && choose(options, [file], hasher).every(({ run }) => !run)) {
+    const again = await runOne(options, file, preload, tracePath, false);
+    if (!again.passed) rmSync(recordPath(options, file), { force: true });
+    return again;
+  }
+  const follow = starts && follows();
   let outcome = await runOne(options, file, preload, tracePath, follow);
   if (follow && !outcome.passed) {
     for (const path of [tracePath, `${tracePath}.programs`]) rmSync(path, { force: true });

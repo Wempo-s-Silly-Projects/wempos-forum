@@ -262,6 +262,9 @@ test("personal-info backstop and the client's token reader", () => {
     assert.equal(looksLikePersonalInfo(bad), true, bad);
   }
   for (const ok of ["i scored 12 points", "see you @ 5", "trains are cool", ""]) assert.equal(looksLikePersonalInfo(ok), false, ok);
+  const started = performance.now();
+  assert.equal(looksLikePersonalInfo("a".repeat(100_000)), false);
+  assert.ok(performance.now() - started < 1000, "one long word takes no time to check"); // it took over 5 seconds once
   assert.equal(tokenFromHash("#token=abcdefghijklmnopqrstuvwxyz012345"), "abcdefghijklmnopqrstuvwxyz012345");
   assert.equal(tokenFromHash("#token=short"), "");
   assert.equal(tokenFromHash(""), "");

@@ -111,7 +111,8 @@ function deployCopy(
     const run = spawnSync(process.execPath, [join(copy, "scripts/community-deploy.ts")], {
       encoding: "utf8",
       // Only these, so a real Cloudflare token in the environment can't get in.
-      env: { PATH: join(copy, "bin") + delimiter + (process.env.PATH ?? ""), STAND_IN_DIR: base, HOME: base, ...extra } as unknown as NodeJS.ProcessEnv,
+      // The compile cache is there because every run loads all of wrangler.
+      env: { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE || join(tmpdir(), "community-deploy-compiled"), PATH: join(copy, "bin") + delimiter + (process.env.PATH ?? ""), STAND_IN_DIR: base, HOME: base, ...extra } as unknown as NodeJS.ProcessEnv,
     });
     const log = join(base, "calls.jsonl");
     const calls = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line) as Call) : [];

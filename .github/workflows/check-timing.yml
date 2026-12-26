@@ -36,4 +36,5 @@ jobs:
           nproc
           node --no-warnings scripts/check.ts --full
       - run: node --no-warnings scripts/affected-tests.ts --all --json "$RUNNER_TEMP/timing.json"
+      - run: node --no-warnings scripts/check.ts --full
       - run: node -e 'const r=JSON.parse(require("fs").readFileSync(process.env.RUNNER_TEMP+"/timing.json","utf8"));const all=Object.entries(r.ms).sort((a,b)=>b[1]-a[1]);console.log("seconds",r.seconds,"sum",all.reduce((s,[,ms])=>s+ms,0)/1000);for(const [f,ms] of all.slice(0,30))console.log("SLOW",ms,f)'
