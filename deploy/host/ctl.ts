@@ -263,6 +263,15 @@ function keepAddress(restored: string, mine: string): string {
   return [...others.slice(0, position), ...own, ...others.slice(position)].join("\n");
 }
 
+function readIfThere(path: string): string | null {
+  try {
+    return readFileSync(path, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+}
+
 function restore(file: string): void {
   const { dir, manifest } = unpack(resolve(file));
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
@@ -277,9 +286,9 @@ function restore(file: string): void {
       if (SETTINGS.includes(name as typeof SETTINGS[number])) chmodSync(join(DATA, name), 0o600);
     }
   }
-  const [settings, replaced] = [join(DATA, "forum.env"), join(keep, "forum.env")];
-  if (existsSync(settings) && existsSync(replaced)) {
-    writeFileSync(settings, keepAddress(readFileSync(settings, "utf8"), readFileSync(replaced, "utf8")));
+  const [restored, mine] = [readIfThere(join(dir, "forum.env")), readIfThere(join(keep, "forum.env"))];
+  if (restored !== null && mine !== null) {
+    writeFileSync(join(DATA, "forum.env"), keepAddress(restored, mine), { mode: 0o600 });
   }
   rmSync(dir, { recursive: true, force: true });
   // Prove the restored files match the backup, table by table.

@@ -315,7 +315,7 @@ if [ "$START" = 1 ]; then
 fi
 
 if [ "$START" != 1 ]; then
-  say "everything is in place; --no-start, so nothing was started or restarted"
+  say "everything is in place, nothing started yet"
   exit 0
 fi
 

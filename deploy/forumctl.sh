@@ -115,7 +115,8 @@ status() {
   echo "release: $(readlink "$APP")"
   echo "version: $(curl -fsS --max-time 3 "http://127.0.0.1:$p/api/version" 2>/dev/null || echo 'not answering')"
   echo "data:    $DATA_DIR ($(du -sh "$DATA_DIR" 2>/dev/null | cut -f1))"
-  newest_first "$DATA_DIR/backups" "*.tar.gz" | head -1 | sed 's/^/newest backup: /' || true
+  local newest; newest="$(newest_first "$DATA_DIR/backups" "*.tar.gz" | head -1 || true)"
+  echo "newest backup: ${newest:-none yet}"
 }
 
 logs() {

@@ -192,7 +192,9 @@ sudo forumctl update
 ```
 
 it backs up, installs the newest `development` version (or the branch or tag
-you name), restarts and checks the forum. if the new version doesn't come up
+you name), restarts and checks the forum. a plain `update` always takes
+`development`, even if you installed another branch with `--ref`: name that
+branch again to stay on it. if the new version doesn't come up
 healthy, it **rolls back by itself**: old code, and data as it was in the
 backup taken just before.
 
