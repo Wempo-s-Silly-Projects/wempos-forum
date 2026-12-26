@@ -28,8 +28,9 @@ workers_dev = true
 # it. leave it empty to serve everything on whatever address teh request used
 # (no redirect).
 SITE_ORIGIN = ""
-# your Wempo Accounts origin, e.g. "https://accounts.example.org". every sign
-# in / sign out link targets it; sign-in does not work until it is set.
+# optional: your Wempo Accounts origin, e.g. "https://accounts.example.org".
+# leave it empty and members sign in on the forum itself. when set, every
+# sign in / sign out link targets it.
 ACCOUNTS_ORIGIN = ""
 # the CAPTCHA is stock Anubis (https://anubis.techaro.lol): upstream's own Go
 # program, compiled to WebAssembly and run inside this worker (the ANUBIS
@@ -216,7 +217,7 @@ period = 60
 # deployed Accounts Worker name.
 [[services]]
 binding = "ACCOUNTS_WORKER"
-service = "accounts"  # CHANGE ME to your Wempo Accounts worker name
+service = "accounts"  # CHANGE ME to your Wempo Accounts worker name, or delete this [[services]] block if you don't run it
 
 
 # OPTIONAL: automatic maintenance mode. its state is stored in teh forum's
@@ -239,6 +240,19 @@ class_name = "AnubisRuntime"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["AnubisRuntime"]
+
+# --- live updates -----------------------------------------------------------
+# one Durable Object holds every open tab's connection, so new replies and
+# the notification bell show up right away and tabs don't have to poll. works
+# on the free plan (docs/request-budget.md). delete these two blocks and tabs
+# go back to polling. nothing else changes.
+[[durable_objects.bindings]]
+name = "LIVE_HUB"
+class_name = "LiveHub"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["LiveHub"]
 
 [[rules]]
 type = "Text"

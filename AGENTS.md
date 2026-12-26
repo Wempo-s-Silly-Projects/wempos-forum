@@ -31,25 +31,30 @@ goal, files changed and test results.
 - **NO Workers Paid, ever.** Free plan only: fix the traffic instead.
 - **No innerHTML**, outerHTML, insertAdjacentHTML or document.write: build
   elements and set `textContent`.
-- **Deploy only with `pnpm run deploy`, never a bare `wrangler deploy`**: that
-  ships an empty build stamp, which breaks the stale-build banner and the
-  `?v=` cache-buster.
-- **A deploy without `--env beta` goes to the LIVE site.** Beta by hand is
-  `pnpm run deploy --env beta`, with no extra `--`: pnpm passes that on and
-  Wrangler then ignores `--env`.
+- **Deploy only with `pnpm run deploy`, never a bare `wrangler deploy`.** It is
+  the release train ([docs/release-train.md](docs/release-train.md)): gate,
+  upload, test at 0%, 100%, watch, roll back by itself. A bare deploy skips all
+  that and ships an empty build stamp, which breaks the stale-build banner and
+  the `?v=` cache-buster.
 - **`development` is beta, `production` is live.** Production pushes, deploys
-  and tags need Wempo's OK in his own words. Ship chain: push `development` →
-  `.team/tools/release-gate.sh <sha> <pushed-at>` prints GATE GREEN →
+  and tags need Wempo's OK in his own words. Ship chain:
+  `pnpm run release:prepare` → push that commit to `release/<name>` and wait
+  for GitHub's checks → `pnpm run release:gate <sha>` is green → Wempo's OK →
   `git push origin <sha>:refs/heads/production` (never `--force`; rejected
-  means STOP) → `pnpm run deploy` last, from a checkout at that SHA. Workers
-  Builds also deploys each of the two branches on push. Roll back with a
-  revert commit.
+  means STOP). Workers Builds then runs the train, and does the same for beta
+  on a push to `development`, so don't deploy by hand on top. Roll back with
+  `pnpm run release:rollback`, then move `production` forward to a revert
+  commit.
+- **A deploy without `--env beta` is for the LIVE site.** Beta by hand is
+  `pnpm run deploy --env beta --by-hand`. The train refuses a branch that
+  doesn't fit the site.
 - **Secrets are never printed or committed**: `.dev.vars`, `.env*`,
   `TENOR_API_KEY`, `PASSWORD_PEPPER`. They go in over stdin only. The repo is
   PUBLIC, so a push to `development` publishes the source.
 - **Remote D1 writes and migrations, beta too, need Wempo's OK in his own words
-  and the NAME-PRESENCE ritual**: check each migration by NAME in `d1_migrations` before and after, never by
-  row count (`wempos-forum-ritual` skill). Local migrations floor: 0017.
+  and the NAME-PRESENCE ritual**: check each migration by NAME in
+  `d1_migrations` before and after, never by row count (`wempos-forum-ritual`
+  skill). Local migrations floor: 0017.
 - **Data lives in D1 and R2 only, no KV.** The forum and Wempo Accounts share
   one database. R2 is for images (`docs/r2-migration.md`).
 - **Free-software browsers only**: Playwright with Firefox (preferred),
