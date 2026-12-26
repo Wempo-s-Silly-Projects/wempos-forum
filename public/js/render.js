@@ -59,6 +59,7 @@ import { addPreviewButtons } from "./link-preview.js";
 import { installLinkGuard } from "./link-safety.js";
 import { BANNER_MODULE, bannerPostId } from "./banner.js";
 import { siteModuleOptedIn } from "./site-modules.js";
+import { illegalReportHref } from "./site-settings.js";
 import { createPostNotice, createPostNoticeButton, postNoticesOn } from "./post-notices.js";
 import { createPinClearButton } from "./pin-options.js";
 import { createFeaturedLinkButton, createFeaturedLinkChip } from "./featured-link.js";
@@ -700,6 +701,17 @@ export const createPostCard = (post            , document          , currentUser
     report.append(createIcon(document, "flag"));
     actions.append(report);
   }
+  // Guests have no report button (it needs an account), so they get a link to
+  // the illegal-content form instead, with this post named (/report-illegal).
+  if (!currentUser) {
+    const illegal = createElement(document, "a", "button button-quiet icon-button illegal-report-link");
+    illegal.setAttribute("href", illegalReportHref(post.id));
+    illegal.setAttribute("rel", "nofollow"); // i18n-ignore: link relation token
+    illegal.setAttribute("aria-label", t("shell.reportIllegal"));
+    illegal.setAttribute("title", t("shell.reportIllegal"));
+    illegal.append(createIcon(document, "flag"));
+    actions.append(illegal);
+  }
   // Post notice control (A9, opt-in): staff, any post; the server re-checks.
   if (currentUser && (currentUser.role === "owner" || currentUser.role === "admin") && postNoticesOn(document)) {
     actions.append(createPostNoticeButton(document, post));
@@ -802,17 +814,7 @@ export const createPostCard = (post            , document          , currentUser
     actions.append(quoteButton);
   }
   if (post.subReplyCount !== undefined && post.subReplyCount > 0) {
-    const expandButton = createElement(
-      document,
-      "button",
-      "button button-quiet",
-      tn("render.showReplies", post.subReplyCount),
-    );
-    expandButton.type = "button";
-    expandButton.dataset.action = "expand-sub-replies";
-    expandButton.dataset.postId = String(post.id);
-    expandButton.setAttribute("aria-expanded", "false");
-    actions.append(expandButton);
+    actions.append(createSubRepliesButton(document, post.id, post.subReplyCount));
   }
   // Pin options (A4, opt-in): members can unpin a pinned post for themselves.
   const pinClear = createPinClearButton(document, post, currentUser);
@@ -906,6 +908,16 @@ export function appendPostList(container         , posts                       ,
   // Solved chips (C1, module discourse-solved): one read, not awaited.
   attachSolvedBadges(list.children, document).catch(() => {});
 }
+
+// "Show N replies" on a level-1 reply; routes/post.ts opens and closes them.
+export const createSubRepliesButton = (document          , postId         , count        )                    => {
+  const button = createElement(document, "button", "button button-quiet", tn("render.showReplies", count));
+  button.type = "button";
+  button.dataset.action = "expand-sub-replies";
+  button.dataset.postId = String(postId);
+  button.setAttribute("aria-expanded", "false");
+  return button;
+};
 
 // Cascade wrapper (plan v2.3): the container div around a level-1 parent's
 // sub-replies on the detail page. app.js's toggleSubReplies keeps owning the

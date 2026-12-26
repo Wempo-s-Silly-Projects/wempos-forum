@@ -25,7 +25,9 @@
 // and migrations/0003_attachments.sql for the pre-chunk history) — D1 caps a
 // single BLOB/row at 2,000,000 bytes, so any attachment above that size is
 // split across rows. R2 is not enabled on this account.
-import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
+import { rowStatements } from "./core/statements.ts";
+import { optionalStatementReason } from "./statements.ts";
+import { forumDb, intList, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertNotBanned, readSession, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, isMultipartRequest, json, readLimitedBody, readJson } from "./core/http.ts";
@@ -541,8 +543,13 @@ async function handleAttachmentAdminRoutes(request: Request, env: Env, path: str
     "SELECT hash, status FROM attachments WHERE id = ? AND status IN ('pending', 'approved')",
   ).bind(attachmentId).first();
   if (!target) throw new HttpError(404, "couldn't find that attachment.");
+  const why = { ...(await optionalStatementReason(request, env)), decidedBy: session.user.id, now: nowSeconds() };
   if (target.status === "approved" && target.hash) {
+    const hash = String(target.hash);
     await db.batch([
+      // Everyone whose copy goes gets a statement, written before the deletes.
+      ...rowStatements(db, "image_reject", "attachments", "hash", [hash], why, "approved"),
+      ...rowStatements(db, "image_reject", "gifs", "hash", [hash], why, "approved"),
       db.prepare(
         "INSERT INTO revoked_attachment_hashes (hash, revoked_at, revoked_by) VALUES (?, ?, ?) " +
         "ON CONFLICT(hash) DO UPDATE SET revoked_at = excluded.revoked_at, revoked_by = excluded.revoked_by",
@@ -554,10 +561,12 @@ async function handleAttachmentAdminRoutes(request: Request, env: Env, path: str
     // The row was pending when read above. Fence the delete to that exact
     // state: if a concurrent approval wins first, do not silently delete an
     // approved row without recording a hash tombstone and removing duplicates.
+    const statements = rowStatements(db, "image_reject", "attachments", "id", [String(attachmentId)], why, "pending");
     const deleted = await db.batch([
+      ...statements,
       db.prepare("DELETE FROM attachments WHERE id = ? AND status = 'pending'").bind(attachmentId),
     ]);
-    if (!wroteRow(deleted[0])) {
+    if (!wroteRow(deleted[statements.length])) {
       throw new HttpError(409, "that attachment changed while you were moderating it. reload the queue and try again.");
     }
   }
@@ -589,14 +598,15 @@ export async function attachmentRowsForView(
   const byPost = new Map();
   if (!Array.isArray(postIds) || postIds.length === 0) return byPost;
   const ids = [...new Set(postIds.map(Number))];
-  const placeholders = ids.map(() => "?").join(", ");
+  // Not bound: a full reply page plus its parent is 101 ids, and D1 takes at
+  // most 100 bound parameters per query.
   const result = await db.prepare(
     "SELECT id, post_id, status, created_by, version, mime, " +
       // Migration 0080: header width/height by content hash (null when the
       // intake predates it or the header carried none).
       "(SELECT d.width FROM image_dimensions d WHERE d.hash = attachments.hash) AS width, " +
       "(SELECT d.height FROM image_dimensions d WHERE d.hash = attachments.hash) AS height " +
-      "FROM attachments WHERE post_id IN (" + placeholders + ") " +
+      "FROM attachments WHERE post_id IN (" + intList(ids) + ") " +
       "AND (status <> 'approved' OR NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = attachments.hash)) " +
       // Byte-existence filter (2026-11-19 full-DB read found legacy debris: a
       // metadata row committed before intake was fully batched can carry zero
@@ -619,7 +629,7 @@ export async function attachmentRowsForView(
       // UUID breaks ties — stable even as row ordering never matters to
       // correctness but must not shuffle between reads).
       "ORDER BY created_at ASC, id ASC",
-  ).bind(...ids).all();
+  ).all();
   const isStaff = Boolean(viewer &&
     (viewer.role === "owner" || viewer.role === "admin"));
   const viewerId = viewer ? Number(viewer.id) : NaN;

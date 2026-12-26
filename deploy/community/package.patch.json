@@ -1,0 +1,15 @@
+{
+  "scripts": {
+    "deploy": "node scripts/community-deploy.ts"
+  },
+  "cloudflare": {
+    "bindings": {
+      "FORUM_DB": {
+        "description": "Your forum's database. It holds posts, members and settings. Leave the suggested choice (create a new one)."
+      },
+      "SETUP_SECRET": {
+        "description": "Your one-time owner code: **at least 32 characters**. Six or more random words works well. You type it once on your new forum to become its owner, so keep a copy."
+      }
+    }
+  }
+}

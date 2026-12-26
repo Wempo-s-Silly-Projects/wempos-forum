@@ -63,6 +63,7 @@ import { createChatAccountList, createChatAccountRow, createChatMessages } from 
 import type { ChatAccount, ChatMessage } from "../desk/wempo-chat.ts";
 import { createSettingsPanel } from "../desk/settings.ts";
 import { createExperimentsPanel, experimentsPath } from "../desk/experiments.ts";
+import { createImportPanel, IMPORT_STATUS_PATH, type ImportStatus } from "../desk/community-import.ts";
 import { createCasesPanel, createReleaseHoldsForm } from "../desk/cases.ts";
 import type { CasesData, HeldEntry } from "../desk/cases.ts";
 import type { MemberPeekData } from "../desk/member-tools.ts";
@@ -172,6 +173,8 @@ const DESK_SECTIONS: readonly DeskSection[] = [
   { slug: "site-health", labelKey: "admin.section.siteHealth" },
   // A/B experiments (api/experiments.ts): owner only (aggregate results, switches).
   { slug: "experiments", labelKey: "admin.section.experiments", ownerOnly: true },
+  // Bring your community in (api/import/routes.ts): owner only.
+  { slug: "import", labelKey: "admin.section.import", ownerOnly: true },
   // Owner only (docs/site-settings.md): every module switch and typed
   // setting for this forum, Discourse-style. Replaced the Modules page.
   { slug: "settings", labelKey: "admin.section.siteSettings", ownerOnly: true },
@@ -340,6 +343,11 @@ const DESK_BUILDERS: Record<string, DeskBuilder> = {
     load: () => api<First<typeof createExperimentsPanel>>(experimentsPath()),
     build: (data, user) => createExperimentsPanel(data, document, user),
   }),
+  "import": desk({
+    ledeKey: "admin.lede.import",
+    load: () => api<ImportStatus>(IMPORT_STATUS_PATH),
+    build: (data) => createImportPanel(data, document),
+  }),
   "settings": desk({
     ledeKey: "admin.lede.siteSettings",
     load: () => api("/api/admin/settings"),
@@ -386,7 +394,7 @@ async function renderAdminRoute(route: AdminRoute, context: AdminContext, versio
   }
   // Dashboard: count every work queue and surface what actually needs eyes —
   // status cards first, then the queue tiles.
-  const [reports, appeals, attachments, avatars, gifs, css, profileReports, hidden, dmReports, emoji] = await Promise.all([
+  const [reports, appeals, attachments, avatars, gifs, css, profileReports, hidden, dmReports, emoji, illegal] = await Promise.all([
     api("/api/admin/reports"),
     api("/api/admin/appeals"),
     api("/api/admin/attachments"),
@@ -397,9 +405,11 @@ async function renderAdminRoute(route: AdminRoute, context: AdminContext, versio
     api("/api/admin/hidden"),
     api("/api/admin/dm-reports"),
     api("/api/admin/emoji"),
+    api("/api/admin/illegal-reports"),
   ]) as [
     Rows<"reports">, { appeals: readonly { status?: unknown }[] }, Rows<"attachments">, Rows<"avatars">, Rows<"gifs">,
     Rows<"cssSubmissions">, Rows<"profileReports">, Rows<"hidden">, Rows<"dmReports">, Rows<"emoji">,
+    { illegalReports: readonly { status?: unknown }[] },
   ];
   if (version !== state.renderVersion) return;
   addHeading(content, t("admin.section.dashboard"), 1);
@@ -407,7 +417,8 @@ async function renderAdminRoute(route: AdminRoute, context: AdminContext, versio
     t("admin.overviewLede"), "page-lede");
   // v5.92: a merged tab's tile counts every queue it holds.
   const counts: Record<string, number> = {
-    "reports": reports.reports.length + profileReports.profileReports.length + dmReports.dmReports.length,
+    "reports": reports.reports.length + profileReports.profileReports.length + dmReports.dmReports.length +
+      illegal.illegalReports.filter((report) => report.status === "open").length,
     "appeals": appeals.appeals.filter((a) => a.status === "pending").length,
     "media": attachments.attachments.length + avatars.avatars.length + gifs.gifs.length + emoji.emoji.length,
     "css": css.cssSubmissions.length,

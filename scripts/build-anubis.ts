@@ -23,6 +23,8 @@
 //   node scripts/build-anubis.ts             build (deploys run this first)
 //   node scripts/build-anubis.ts --optional  `pnpm dev`: without Go, write
 //                                             placeholders instead of failing
+//   node scripts/build-anubis.ts --placeholder  branch previews: always write
+//                                             placeholders, Anubis is off there
 //
 // It downloads upstream's own release source (the tarball with vendored
 // dependencies and prebuilt assets, checked against the SHA-256 below),
@@ -35,8 +37,8 @@
 // anubis/botPolicies.yaml (keep the header and `DENY: 403`), and deploy.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const VERSION = "1.29.0";
@@ -81,13 +83,14 @@ if (existsSync(wasm) && existsSync(glue) && existsSync(stampFile) && readFileSyn
 
 mkdirSync(build, { recursive: true });
 mkdirSync(cache, { recursive: true });
-if (!hasGo()) {
-  if (!process.argv.includes("--optional")) throw new Error("Go is needed to build Anubis (https://go.dev/dl/).");
+const placeholder = process.argv.includes("--placeholder");
+if (placeholder || !hasGo()) {
+  if (!placeholder && !process.argv.includes("--optional")) throw new Error("Go is needed to build Anubis (https://go.dev/dl/).");
   // An empty module and empty glue: the Worker bundles, Anubis fails to
   // start, and the forum serves without the CAPTCHA (it fails open).
   writeFileSync(wasm, Uint8Array.of(0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00));
   writeFileSync(glue, "");
-  console.warn("Go is not installed: wrote placeholders, so the CAPTCHA will not run locally.");
+  console.warn(placeholder ? "Wrote placeholders for Anubis." : "Go is not installed: wrote placeholders, so the CAPTCHA will not run locally.");
   process.exit(0);
 }
 
@@ -110,6 +113,14 @@ writeFileSync(overlay, JSON.stringify({
 console.log(`Compiling Anubis v${VERSION} to WebAssembly ...`);
 const env = { ...process.env, GOOS: "js", GOARCH: "wasm", GOTOOLCHAIN: "auto", GOFLAGS: "-mod=vendor", CGO_ENABLED: "0" };
 go(["build", "-overlay", overlay, "-trimpath", "-ldflags", `-s -w -X github.com/TecharoHQ/anubis.Version=v${VERSION}`, "-o", wasm, "./cmd/anubis"], { cwd: source, env });
-copyFileSync(join(go(["env", "GOROOT"], { cwd: source, env }).trim(), "lib", "wasm", "wasm_exec.js"), glue);
+const goRoot = go(["env", "GOROOT"], { cwd: source, env }).trim();
+copyFileSync(join(goRoot, "lib", "wasm", "wasm_exec.js"), glue);
+// Community copies ship the compiled files, so the notices of Anubis, Go and
+// every library compiled in have to travel with them.
+const notices = readdirSync(source, { recursive: true, encoding: "utf8" })
+  .filter((path) => !path.includes("node_modules") && /(?:^|\/)(?:LICEN[CS]E|COPYING|NOTICE)[^/]*$/i.test(path) && !/\.(?:go|js|ts)$/.test(path))
+  .sort().map((path) => join(source, path)).filter((path) => statSync(path).isFile());
+writeFileSync(join(build, "NOTICES.txt"), [...notices.map((path): [string, string] => [relative(source, path), path]), ["Go", join(goRoot, "LICENSE")] as const]
+  .map(([name, path]) => `==== ${name}\n\n${readFileSync(path, "utf8").trim()}\n`).join("\n"));
 writeFileSync(stampFile, stamp);
 console.log(`Built ${wasm} (${(readFileSync(wasm).length / 1024 / 1024).toFixed(1)} MiB; the Worker cap is 64 MiB).`);

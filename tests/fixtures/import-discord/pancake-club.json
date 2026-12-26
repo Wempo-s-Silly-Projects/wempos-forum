@@ -1,0 +1,606 @@
+{
+ "guild": {
+  "id": "100000000000000000",
+  "name": "Pancake Club"
+ },
+ "roles": [
+  {
+   "id": "100000000000000000",
+   "name": "@everyone",
+   "permissions": "68608"
+  },
+  {
+   "id": "200",
+   "name": "Mod Squad",
+   "permissions": "8"
+  }
+ ],
+ "channels": [
+  {
+   "id": "300",
+   "type": 4,
+   "name": "Chatter",
+   "permission_overwrites": []
+  },
+  {
+   "id": "301",
+   "type": 0,
+   "name": "general",
+   "parent_id": "300",
+   "permission_overwrites": []
+  },
+  {
+   "id": "302",
+   "type": 0,
+   "name": "mods-only",
+   "parent_id": "300",
+   "permission_overwrites": [
+    {
+     "id": "100000000000000000",
+     "type": 0,
+     "allow": "0",
+     "deny": "1024"
+    },
+    {
+     "id": "200",
+     "type": 0,
+     "allow": "1024",
+     "deny": "0"
+    }
+   ]
+  },
+  {
+   "id": "303",
+   "type": 5,
+   "name": "news",
+   "permission_overwrites": []
+  },
+  {
+   "id": "304",
+   "type": 15,
+   "name": "help",
+   "permission_overwrites": []
+  },
+  {
+   "id": "305",
+   "type": 2,
+   "name": "hangout",
+   "permission_overwrites": []
+  }
+ ],
+ "activeThreads": [
+  {
+   "id": "401",
+   "type": 11,
+   "name": "pancake recipes",
+   "parent_id": "301",
+   "thread_metadata": {
+    "archived": false,
+    "archive_timestamp": "2026-01-01T00:00:00.000000+00:00"
+   }
+  },
+  {
+   "id": "402",
+   "type": 12,
+   "name": "private chat",
+   "parent_id": "301"
+  },
+  {
+   "id": "403",
+   "type": 11,
+   "name": "mods thread",
+   "parent_id": "302"
+  },
+  {
+   "id": "1456104642969600000",
+   "type": 11,
+   "name": "how to flip",
+   "parent_id": "304",
+   "thread_metadata": {
+    "archived": false,
+    "archive_timestamp": "2026-01-01T02:00:00.000000+00:00"
+   }
+  }
+ ],
+ "archived": {
+  "304": [
+   {
+    "id": "1456119742464000000",
+    "type": 11,
+    "name": "old post a",
+    "parent_id": "304",
+    "thread_metadata": {
+     "archived": true,
+     "archive_timestamp": "2026-01-03T02:00:00.000000+00:00"
+    }
+   },
+   {
+    "id": "1456134841958400000",
+    "type": 11,
+    "name": "old post b",
+    "parent_id": "304",
+    "thread_metadata": {
+     "archived": true,
+     "archive_timestamp": "2026-01-03T01:00:00.000000+00:00"
+    }
+   },
+   {
+    "id": "1456149941452800000",
+    "type": 11,
+    "name": "old post c",
+    "parent_id": "304",
+    "thread_metadata": {
+     "archived": true,
+     "archive_timestamp": "2026-01-03T00:00:00.000000+00:00"
+    }
+   }
+  ]
+ },
+ "messages": {
+  "301": [
+   {
+    "id": "1456074443980800000",
+    "channel_id": "301",
+    "type": 0,
+    "author": {
+     "id": "111",
+     "username": "alice.w",
+     "global_name": "Alice W"
+    },
+    "content": "hello **all**",
+    "timestamp": "2026-01-01T00:00:00.000000+00:00",
+    "edited_timestamp": null,
+    "pinned": false,
+    "attachments": [],
+    "embeds": [],
+    "mentions": [],
+    "mention_roles": []
+   },
+   {
+    "id": "1456075702272000000",
+    "channel_id": "301",
+    "type": 19,
+    "author": {
+     "id": "112",
+     "username": "bob_b",
+     "global_name": null
+    },
+    "content": "look at this",
+    "timestamp": "2026-01-01T00:05:00.000000+00:00",
+    "edited_timestamp": null,
+    "pinned": false,
+    "attachments": [
+     {
+      "id": "901",
+      "filename": "pancake.png",
+      "size": 2048,
+      "content_type": "image/png",
+      "url": "https://cdn.example.invalid/901/pancake.png"
+     },
+     {
+      "id": "902",
+      "filename": "recipes.zip",
+      "size": 4096,
+      "content_type": "application/zip",
+      "url": "https://cdn.example.invalid/902/recipes.zip"
+     }
+    ],
+    "embeds": [],
+    "mentions": [],
+    "mention_roles": [],
+    "message_reference": {
+     "message_id": "1456074443980800000",
+     "channel_id": "301",
+     "guild_id": "100000000000000000"
+    }
+   },
+   {
+    "id": "1456076960563200000",
+    "channel_id": "301",
+    "type": 7,
+    "author": {
+     "id": "113",
+     "username": "carol",
+     "global_name": "Carol"
+    },
+    "content": "",
+    "timestamp": "2026-01-01T00:10:00.000000+00:00",
+    "edited_timestamp": null,
+    "pinned": false,
+    "attachments": [],
+    "embeds": [],
+    "mentions": [],
+    "mention_roles": []
+   },
+   {
+    "id": "1456180140441600000",
+    "channel_id": "301",
+    "type": 0,
+    "author": {
+     "id": "111",
+     "username": "alice.w",
+     "global_name": "Alice W"
+    },
+    "content": "<@112> check <#303> and <@&200>",
+    "timestamp": "2026-01-01T07:00:00.000000+00:00",
+    "edited_timestamp": null,
+    "pinned": false,
+    "attachments": [],
+    "embeds": [],
+    "mentions": [
+     {
+      "id": "112",
+      "username": "bob_b",
+      "global_name": null
+     }
+    ],
+    "mention_roles": [
+     "200"
+    ]
+   },
+   {
+    "id": "1456180392099840000",
+    "channel_id": "301",
+    "type": 0,
+    "author": {
+     "id": "112",
+     "username": "bob_b",
+     "global_name": null
+    },
+    "content": "",
+    "timestamp": "2026-01-01T07:01:00.000000+00:00",
+    "edited_timestamp": null,
+    "pinned": false,
+    "attachments": [],
+    "embeds": [],
+    "mentions": [],
+    "mention_roles": [],
+    "sticker_items": [
+     {
+      "id": "5",
+      "name": "wave"
+     }
+    ]
+   },
+   {
+    "id": "1456180643758080000",
+    "channel_id": "301",
+    "type": 0,
+    "author": {
+     "id": "111",
+     "username": "alice.w",
+     "global_name": "Alice W"
+    },
+    "content": "see https://example.invalid/x",
+    "timestamp": "2026-01-01T07:02:00.000000+00:00",
+    "edited_timestamp": "2026-01-01T08:00:00.000000+00:00",
+    "pinned": true,
+    "attachments": [],
+    "embeds": [
+     {
+      "type": "link"
+     },
+     {
+      "type": "link"
+     }
+    ],
+    "mentions": [],
+    "mention_roles": [],
+    "reactions": [
+     {
+      "count": 3,
+      "emoji": {
+       "id": null,
+       "name": "🥞"
+      }
+     },
+     {
+      "count": 2,
+      "emoji": {
+       "id": "77",
+       "name": "blobpancake"
+      }
+     }
+    ]
+   },
+   {
+    "id": "1456180895416320000",
+    "channel_id": "301",
+    "type": 0,
+    "author": {
+     "id": "113",
+     "username": "carol",
+     "global_name": "Carol"
+    },
+    "content": "carol's thoughts",
+    "timestamp": "2026-01-01T07:03:00.000000+00:00",
+    "edited_timestamp": null,
+    "pinned": false,
+    "attachments": [],
+    "embeds": [],
+    "mentions": [],
+    "mention_roles": []
+   },
+   {
+    "id": "1456181147074560000",
+    "channel_id": "301",
+    "type": 0,
+    "author": {
+     "id": "114",
+     "username": "helperbot",
+     "bot": true
+    },
+    "content": "",
+    "timestamp": "2026-01-01T07:04:00.000000+00:00",
+    "edited_timestamp": null,
+    "pinned": false,
+    "attachments": [],
+    "embeds": [],
+    "mentions": [],
+    "mention_roles": [],
+    "poll": {
+     "question": {
+      "text": "Syrup or jam?"
+     },
+     "answers": [
+      {
+       "poll_media": {
+        "text": "Syrup"
+       }
+      },
+      {
+       "poll_media": {
+        "text": "Jam"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "id": "1456181398732800000",
+    "channel_id": "301",
+    "type": 0,
+    "author": {
+     "id": "112",
+     "username": "bob_b",
+     "global_name": null
+    },
+    "content": "",
+    "timestamp": "2026-01-01T07:05:00.000000+00:00",
+    "edited_timestamp": null,
+    "pinned": false,
+    "attachments": [],
+    "embeds": [],
+    "mentions": [],
+    "mention_roles": [],
+    "message_snapshots": [
+     {
+      "message": {
+       "content": "forwarded _text_",
+       "attachments": [],
+       "embeds": []
+      }
+     }
+    ]
+   }
+  ],
+  "401": [
+   {
+    "id": "1456181650391040000",
+    "channel_id": "401",
+    "type": 21,
+    "author": {
+     "id": "111",
+     "username": "alice.w",
+     "global_name": "Alice W"
+    },
+    "content": "",
+    "timestamp": "2026-01-01T07:06:00.000000+00:00",
+    "edited_timestamp": null,
+    "pinned": false,
+    "attachments": [],
+    "embeds": [],
+    "mentions": [],
+    "mention_roles": [],
+    "message_reference": {
+     "message_id": "1456180140441600000",
+     "channel_id": "301"
+    }
+   },
+   {
+    "id": "1456181902049280000",
+    "channel_id": "401",
+    "type": 0,
+    "author": {
+     "id": "112",
+     "username": "bob_b",
+     "global_name": null
+    },
+    "content": "first in thread",
+    "timestamp": "2026-01-01T07:07:00.000000+00:00",
+    "edited_timestamp": null,
+    "pinned": false,
+    "attachments": [],
+    "embeds": [],
+    "mentions": [],
+    "mention_roles": []
+   },
+   {
+    "id": "1456527428812800000",
+    "channel_id": "401",
+    "type": 0,
+    "author": {
+     "id": "111",
+     "username": "alice.w",
+     "global_name": "Alice W"
+    },
+    "content": "much later, same topic",
+    "timestamp": "2026-01-02T06:00:00.000000+00:00",
+    "edited_timestamp": null,
+    "pinned": false,
+    "attachments": [],
+    "embeds": [],
+    "mentions": [],
+    "mention_roles": []
+   }
+  ],
+  "303": [
+   {
+    "id": "1456089543475200000",
+    "channel_id": "303",
+    "type": 0,
+    "author": {
+     "id": "111",
+     "username": "alice.w",
+     "global_name": "Alice W"
+    },
+    "content": "# Big news\n-# small print",
+    "timestamp": "2026-01-01T01:00:00.000000+00:00",
+    "edited_timestamp": null,
+    "pinned": false,
+    "attachments": [],
+    "embeds": [],
+    "mentions": [],
+    "mention_roles": []
+   }
+  ],
+  "1456104642969600000": [
+   {
+    "id": "1456104642969600000",
+    "channel_id": "1456104642969600000",
+    "type": 0,
+    "author": {
+     "id": "111",
+     "username": "alice.w",
+     "global_name": "Alice W"
+    },
+    "content": "How do I flip?",
+    "timestamp": "2026-01-01T02:00:00.000000+00:00",
+    "edited_timestamp": null,
+    "pinned": false,
+    "attachments": [],
+    "embeds": [],
+    "mentions": [],
+    "mention_roles": []
+   },
+   {
+    "id": "1456104894627840000",
+    "channel_id": "1456104642969600000",
+    "type": 0,
+    "author": {
+     "id": "112",
+     "username": "bob_b",
+     "global_name": null
+    },
+    "content": "Use a spatula",
+    "timestamp": "2026-01-01T02:01:00.000000+00:00",
+    "edited_timestamp": null,
+    "pinned": false,
+    "attachments": [],
+    "embeds": [],
+    "mentions": [],
+    "mention_roles": []
+   }
+  ],
+  "1456119742464000000": [
+   {
+    "id": "1456119742464000000",
+    "channel_id": "1456119742464000000",
+    "type": 0,
+    "author": {
+     "id": "111",
+     "username": "alice.w",
+     "global_name": "Alice W"
+    },
+    "content": "archived one",
+    "timestamp": "2026-01-01T03:00:00.000000+00:00",
+    "edited_timestamp": null,
+    "pinned": false,
+    "attachments": [],
+    "embeds": [],
+    "mentions": [],
+    "mention_roles": []
+   }
+  ],
+  "1456134841958400000": [
+   {
+    "id": "1456134841958400000",
+    "channel_id": "1456134841958400000",
+    "type": 0,
+    "author": {
+     "id": "111",
+     "username": "alice.w",
+     "global_name": "Alice W"
+    },
+    "content": "archived two",
+    "timestamp": "2026-01-01T04:00:00.000000+00:00",
+    "edited_timestamp": null,
+    "pinned": false,
+    "attachments": [],
+    "embeds": [],
+    "mentions": [],
+    "mention_roles": []
+   }
+  ],
+  "1456149941452800000": [
+   {
+    "id": "1456149941452800000",
+    "channel_id": "1456149941452800000",
+    "type": 0,
+    "author": {
+     "id": "111",
+     "username": "alice.w",
+     "global_name": "Alice W"
+    },
+    "content": "archived three",
+    "timestamp": "2026-01-01T05:00:00.000000+00:00",
+    "edited_timestamp": null,
+    "pinned": false,
+    "attachments": [],
+    "embeds": [],
+    "mentions": [],
+    "mention_roles": []
+   }
+  ],
+  "302": [
+   {
+    "id": "1456074443980800000",
+    "channel_id": "302",
+    "type": 0,
+    "author": {
+     "id": "111",
+     "username": "alice.w",
+     "global_name": "Alice W"
+    },
+    "content": "must never be read",
+    "timestamp": "2026-01-01T00:00:00.000000+00:00",
+    "edited_timestamp": null,
+    "pinned": false,
+    "attachments": [],
+    "embeds": [],
+    "mentions": [],
+    "mention_roles": []
+   }
+  ],
+  "403": [
+   {
+    "id": "1456074443980800000",
+    "channel_id": "403",
+    "type": 0,
+    "author": {
+     "id": "111",
+     "username": "alice.w",
+     "global_name": "Alice W"
+    },
+    "content": "must never be read",
+    "timestamp": "2026-01-01T00:00:00.000000+00:00",
+    "edited_timestamp": null,
+    "pinned": false,
+    "attachments": [],
+    "embeds": [],
+    "mentions": [],
+    "mention_roles": []
+   }
+  ]
+ }
+}

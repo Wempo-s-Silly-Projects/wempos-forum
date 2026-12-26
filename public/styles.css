@@ -469,6 +469,9 @@ a:hover {
   font-size: 1.45rem;
   font-weight: 700;
   transform: rotate(8deg);
+  /* ":3" is a face, not a sentence: an RTL page must not turn it into "3:". */
+  direction: ltr;
+  unicode-bidi: isolate;
 }
 
 .panel,
@@ -648,6 +651,16 @@ img {
   white-space: pre-wrap;
   line-height: 1.75;
 }
+/* Member-written text takes its direction from its own first strong letter
+   (right-to-left pages, src/client/i18n.ts): an English post reads
+   left-to-right on an Arabic page and the other way round. The same goes
+   for what someone is typing in a text box. */
+textarea,
+.post-body,
+.post-heading,
+.post-quote,
+.md-list-item,
+.chat-widget-message-body { unicode-bidi: plaintext; }
 
 .post-actions,
 .form-actions {
@@ -1353,7 +1366,9 @@ dialog h2 {
 }
 .lightbox-previous { inset-inline-start: 0.5rem; }
 .lightbox-next { inset-inline-end: 0.5rem; }
-.lightbox-step:dir(rtl) { scale: -1 1; }
+/* No :dir(rtl) flip here: ‹ and › are Unicode bidi-mirrored, so in a
+   right-to-left page the browser already draws them pointing the other way.
+   A scale(-1) on top flipped them back to the wrong direction. */
 .lightbox-step[hidden],
 .lightbox-counter[hidden] { display: none; }
 .lightbox-step:disabled {
@@ -1941,6 +1956,11 @@ dialog h2 {
 .md-list-item {
   margin: 0.2rem 0;
 }
+/* Code always reads left-to-right, also on a right-to-left page. */
+pre,
+code,
+kbd,
+samp { direction: ltr; unicode-bidi: isolate; }
 .post-codeblock {
   margin: 0.5rem 0;
   padding: 0.6rem 0.75rem;
@@ -5725,3 +5745,7 @@ form[data-form] .form-field textarea[name="body"] {
 .signup-consent .consent-row label { display: inline-flex; align-items: flex-start; gap: 0.4rem; cursor: pointer; }
 .signup-consent .consent-row input[type="checkbox"] { width: 1.1rem; height: 1.1rem; margin-top: 0.15rem; flex: none; }
 .signup-consent .consent-all { font-weight: 700; border-bottom: 1px solid var(--line); padding-bottom: 0.35rem; }
+
+/* Right-to-left pages (ar, he, fa, ur, dv): a filled-in address or password
+   reads left-to-right; the translated placeholder keeps the page's side. */
+input:is([type="email"], [type="url"], [type="password"]):not(:placeholder-shown) { direction: ltr; }

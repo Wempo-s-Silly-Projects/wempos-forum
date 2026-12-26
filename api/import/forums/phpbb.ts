@@ -1,0 +1,258 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// phpBB 3.0-3.3 backup (ACP > Maintenance > Backup, or a phpMyAdmin /
+// mysqldump export) -> bundle batches.
+//
+// A dump lists tables in any order (often alphabetical: posts before
+// topics before users), so the file is read twice:
+//   pass 1: users, forums, topics, attachments (small) into maps
+//   pass 2: posts, streamed, each one out as exactly one ImportPost or one
+//           MissingItem of kind 'post'
+// `reopen` gives the file's text again for each pass.
+//
+// What maps where:
+//   forum_type 1 (or any forum holding topics) -> ImportPlace; its parent
+//   category's name goes in `category`. Link forums (type 2) are skipped.
+//   Global announcements (forum_id 0) -> a "Global announcements" place.
+//   topic_type 1-3 (sticky, announce, global) -> pinned topic start.
+//   post_username on an ANONYMOUS (user_id 1) post -> a guest member.
+//   Unapproved / soft-deleted posts and topics -> missing, "hidden on old forum".
+//   Attachments -> images fetched from <oldSiteUrl>/download/file.php?id=N.
+import type { ImportPlace, ImportPost } from '../bundle.ts';
+import { isS9e, parseBbcode, parseS9e } from './bbcode.ts';
+import {
+  type Attachment, attachmentParts, Batcher, DEFAULT_BATCH_SIZE, type ForumBatch, type ForumReaderOptions, guestId,
+  HIDDEN_DETAIL, markupMissing, MemberBook, num, pickPrefix, type Row, siteBase, splitTable, str,
+  TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer,
+} from './common.ts';
+import { decodeEntities, renderTree, type RenderResult } from './markup.ts';
+import { rows } from './sql-dump.ts';
+
+export const PHPBB_DEFAULT_PREFIX = 'phpbb_';
+const ANONYMOUS = '1';
+const USER_IGNORE = 2;
+const FORUM_POSTS = 1;
+const VISIBLE = 1;
+const GLOBAL_PLACE = '0';
+const PASS1 = ['attachments', 'forums', 'topics', 'users'] as const;
+const CORE = ['posts', 'topics', 'users'] as const;
+const NEWS_NAME = /announce|news|updates/i;
+
+interface Forum { id: string; name: string; parentId: string; type: number }
+interface Topic { id: string; forumId: string; title: string; firstPostId: string; pinned: boolean; hidden: boolean }
+interface Collected {
+  users: Map<string, { name: string; joinedAt: number; type: number }>;
+  forums: Map<string, Forum>;
+  topics: Map<string, Topic>;
+  attachments: Map<string, Attachment[]>;
+}
+
+/** Converts one phpBB post_text (3.0 [b:uid] or 3.1+ s9e XML). */
+export function convertPhpbbText(text: string, bbcodeUid: string): RenderResult {
+  const tree = isS9e(text) ? parseS9e(text) : parseBbcode(text, { uid: bbcodeUid });
+  return renderTree(tree);
+}
+
+/** 3.1+ has *_visibility, 3.0 has *_approved. */
+function hidden(row: Row, kind: 'post' | 'topic'): boolean {
+  const vis = row[`${kind}_visibility`];
+  if (vis !== undefined && vis !== null) return num(vis) !== VISIBLE;
+  const approved = row[`${kind}_approved`];
+  return approved !== undefined && approved !== null && num(approved) === 0;
+}
+
+function emptyCollected(): Collected {
+  return { users: new Map(), forums: new Map(), topics: new Map(), attachments: new Map() };
+}
+
+function collect(c: Collected, suffix: string, row: Row, base: string | undefined): void {
+  if (suffix === 'users') {
+    c.users.set(str(row.user_id), { name: decodeEntities(str(row.username)), joinedAt: num(row.user_regdate), type: num(row.user_type) });
+  } else if (suffix === 'forums') {
+    c.forums.set(str(row.forum_id), {
+      id: str(row.forum_id), name: decodeEntities(str(row.forum_name)), parentId: str(row.parent_id), type: num(row.forum_type),
+    });
+  } else if (suffix === 'topics') {
+    const type = num(row.topic_type);
+    c.topics.set(str(row.topic_id), {
+      id: str(row.topic_id), forumId: str(row.forum_id), title: decodeEntities(str(row.topic_title)),
+      firstPostId: str(row.topic_first_post_id), pinned: type >= 1 && type <= 3, hidden: hidden(row, 'topic'),
+    });
+  } else if (suffix === 'attachments') {
+    if (num(row.is_orphan) === 1 || num(row.in_message) === 1) return;
+    const postId = str(row.post_msg_id);
+    const id = str(row.attach_id);
+    const list = c.attachments.get(postId) ?? [];
+    list.push({
+      id, filename: decodeEntities(str(row.real_filename)), size: num(row.filesize), mime: str(row.mimetype),
+      url: base === undefined ? undefined : `${base}/download/file.php?id=${id}`,
+    });
+    c.attachments.set(postId, list);
+  }
+}
+
+async function firstPass(reopen: () => AsyncIterable<string>, options: ForumReaderOptions): Promise<{ prefix: string; data: Collected }> {
+  const tables = new Set<string>();
+  const buckets = new Map<string, Collected>();
+  const base = siteBase(options.oldSiteUrl);
+  const want = (t: string) => splitTable(t, PASS1, options.prefix) !== null;
+  for await (const { table, row } of rows(reopen(), want, { onCreateTable: (t) => tables.add(t) })) {
+    tables.add(table);
+    const where = splitTable(table, PASS1, options.prefix);
+    if (!where) continue;
+    let c = buckets.get(where.prefix);
+    if (!c) {
+      c = emptyCollected();
+      buckets.set(where.prefix, c);
+    }
+    collect(c, where.suffix, row, base);
+  }
+  const prefix = pickPrefix(tables, CORE, PHPBB_DEFAULT_PREFIX, 'phpBB', options.prefix);
+  return { prefix, data: buckets.get(prefix) ?? emptyCollected() };
+}
+
+class Places {
+  private readonly sent = new Set<string>();
+  private readonly forums: ReadonlyMap<string, Forum>;
+  constructor(forums: ReadonlyMap<string, Forum>) {
+    this.forums = forums;
+  }
+
+  private make(id: string): ImportPlace {
+    if (id === GLOBAL_PLACE) return { sourceId: GLOBAL_PLACE, name: 'Global announcements', kind: 'announcements' };
+    const f = this.forums.get(id);
+    const name = f?.name || `Forum ${id}`;
+    const parent = f ? this.forums.get(f.parentId) : undefined;
+    return {
+      sourceId: id, name, kind: NEWS_NAME.test(name) ? 'announcements' : 'forum',
+      ...(parent ? { category: parent.name } : {}),
+    };
+  }
+
+  /** All real forums up front, so empty ones still show in the report. */
+  all(out: Batcher): void {
+    for (const f of this.forums.values()) if (f.type === FORUM_POSTS) this.use(f.id, out);
+  }
+
+  use(id: string, out: Batcher): ImportPlace {
+    const p = this.make(id);
+    if (!this.sent.has(id)) {
+      this.sent.add(id);
+      out.place(p);
+    }
+    return p;
+  }
+}
+
+function topicStartExtras(t: Topic): Partial<ImportPost> {
+  return {
+    ...(t.pinned ? { pinned: true } : {}),
+    oldPaths: [`/viewtopic.php?t=${t.id}`, `/viewtopic.php?f=${t.forumId}&t=${t.id}`],
+  };
+}
+
+/** Stream a phpBB backup as bundle batches. */
+export async function* readPhpbb(reopen: () => AsyncIterable<string>, options: ForumReaderOptions = {}): AsyncGenerator<ForumBatch> {
+  const { prefix, data } = await firstPass(reopen, options);
+  const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
+  const members = new MemberBook();
+  for (const [id, u] of data.users) {
+    if (id === ANONYMOUS) continue;
+    members.add({
+      sourceId: id, displayName: u.name, sourceUsername: u.name,
+      ...(u.joinedAt > 0 ? { joinedAt: u.joinedAt } : {}), ...(u.type === USER_IGNORE ? { isBot: true } : {}),
+    });
+  }
+  const places = new Places(data.forums);
+  places.all(out);
+  const orderer = new TopicOrderer();
+  const emit = (posts: ImportPost[]) => posts.forEach((p) => out.post(p));
+
+  for await (const { row } of rows(reopen(), new Set([`${prefix}posts`]))) {
+    const id = str(row.post_id);
+    const topic = data.topics.get(str(row.topic_id));
+    if (!topic) {
+      out.missing({ kind: 'post', reason: 'unsupported', sourceId: id, detail: TOPIC_GONE_DETAIL });
+    } else {
+      emit(convertPost(row, topic, { data, members, places, orderer, out }));
+    }
+    const full = out.take();
+    if (full) yield full;
+  }
+  emit(orderer.finish((topicId) => {
+    const t = data.topics.get(topicId);
+    return { title: t?.title ?? '', extras: t ? topicStartExtras(t) : {} };
+  }));
+  const last = out.take(true);
+  if (last) yield last;
+}
+
+interface PostCtx {
+  data: Collected;
+  members: MemberBook;
+  places: Places;
+  orderer: TopicOrderer;
+  out: Batcher;
+}
+
+function placeFor(topic: Topic, ctx: PostCtx): ImportPlace {
+  return ctx.places.use(topic.forumId === '' ? GLOBAL_PLACE : topic.forumId, ctx.out);
+}
+
+function authorOf(row: Row, ctx: PostCtx): string {
+  const poster = str(row.poster_id);
+  const name = decodeEntities(str(row.post_username));
+  if (poster === ANONYMOUS || poster === '' || poster === '0') return ctx.members.use(guestId(name), name || 'Guest', ctx.out);
+  return ctx.members.use(poster, name, ctx.out);
+}
+
+function convertPost(row: Row, topic: Topic, ctx: PostCtx): ImportPost[] {
+  const id = str(row.post_id);
+  const isFirst = id === topic.firstPostId;
+  const place = placeFor(topic, ctx);
+  const extras = topicStartExtras(topic);
+  if (topic.hidden || hidden(row, 'post')) {
+    ctx.out.missing({ kind: 'post', reason: 'unsupported', sourceId: id, place: place.name, detail: topic.hidden ? TOPIC_HIDDEN_DETAIL : HIDDEN_DETAIL });
+    return isFirst ? ctx.orderer.firstGone(topic.id, topic.title, extras) : [];
+  }
+  const rendered = convertPhpbbText(str(row.post_text), str(row.bbcode_uid));
+  const { images, missing } = attachmentParts(ctx.data.attachments.get(id) ?? [], id, place.name);
+  const extra = [...missing, ...markupMissing(rendered, id, place.name)];
+  if (rendered.text === '' && images.length === 0 && !isFirst) {
+    ctx.out.missing({ kind: 'post', reason: 'empty_message', sourceId: id, place: place.name });
+    extra.forEach((m) => ctx.out.missing(m));
+    return [];
+  }
+  extra.forEach((m) => ctx.out.missing(m));
+  const editedAt = num(row.post_edit_time);
+  const post: ImportPost = {
+    sourceId: id,
+    placeId: place.sourceId,
+    authorId: authorOf(row, ctx),
+    createdAt: num(row.post_time),
+    body: rendered.text,
+    topicId: null,
+    images,
+    oldPaths: [`/viewtopic.php?p=${id}`],
+    ...(editedAt > 0 ? { editedAt } : {}),
+  };
+  return ctx.orderer.add(topic.id, topic.firstPostId, post, topic.title, extras);
+}

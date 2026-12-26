@@ -48,12 +48,15 @@ import { invitedBy } from "./invites.ts";
 import { blockFilterSql } from "./core/blocks.ts";
 import { ACTIVE_BAN_SQL } from "./core/visibility.ts";
 import { accountsV2Status, readAccountVersion } from "./core/accounts-v2.ts";
-import { getSetting } from "./core/site-settings.ts";
+import { cleanValue, forgetSettingStates, getSetting, settingByKey, storedKey } from "./core/site-settings.ts";
+import { settingWrite, siteNameField, siteNameWrite } from "./branding.ts";
 import { applyDefaultHideProfile } from "./core/hidden-profile.ts";
 import { readAutoTranslate } from "./core/auto-translate-pref.ts";
 import { giveInviteUseBack, takeInviteUse } from "./invite-codes.ts";
 import { sendWelcomeMessage } from "./welcome.ts";
 import { consentRegionReply, readSignupConsent, storeSignupConsent } from "./core/signup-consent.ts";
+import { assertNationalMinimumAge } from "./core/national-minimum-ages.ts";
+import { assertSignupCountryOpen, closedToUkMember } from "./core/uk-block.ts";
 import { assertOldEnough, KID_CONSENT_MESSAGE, kidConsentEligible } from "./core/age-check.ts";
 import { kidAccountsActive } from "./core/kid-switch.ts";
 import { readFactsStatus, readSignupFacts, storeMemberFacts } from "./core/member-facts.ts";
@@ -211,13 +214,17 @@ async function handleSessionRoute(request: Request, env: Env, url: URL, path: st
       if (!existing.user) {
         return json({ user: existing.user, csrfToken: existing.csrfToken }, 200);
       }
+      // The UK block: enough to sign in, export and delete, and nothing that
+      // comes from other members (who invited them, what's unread, a post to
+      // start with). api/core/uk-block.ts.
+      const closed = await closedToUkMember(env, request);
       // Invite links (v5.34): the welcome card's "Invited by @user" line —
       // null unless the inviter is still unbanned and not block-paired.
       return json({
         user: {
           ...existing.user,
-          invitedBy: await invitedBy(env, existing.user.id),
-          onboarding: await onboardingFacts(env, existing.user),
+          invitedBy: closed ? null : await invitedBy(env, existing.user.id),
+          onboarding: closed ? undefined : await onboardingFacts(env, existing.user),
           // Accounts v2: version + deadline for the countdown banner.
           accountsV2: accountsV2Status(await readAccountVersion(env, existing.user.id)),
           // Auto-translate off switch: the account copy, so a new device follows it.
@@ -227,7 +234,7 @@ async function handleSessionRoute(request: Request, env: Env, url: URL, path: st
           facts: await sessionFacts(env, existing.user.id),
         },
         csrfToken: existing.csrfToken,
-        unreadNotifications: await unreadCount(env, existing.user.id, existing.user.role),
+        unreadNotifications: closed ? 0 : await unreadCount(env, existing.user.id, existing.user.role),
       }, 200);
     }
     await rateLimit(request, env, "guest-session");
@@ -244,9 +251,22 @@ async function handleSetupStatusRoute(request: Request, env: Env, url: URL, path
       required: await setupRequired(env),
       secretConfigured: isValidSetupSecret(env.SETUP_SECRET),
       passwordSecurityConfigured: isValidPasswordPepper(env.PASSWORD_PEPPER),
+      selfHosted: env.SELF_HOSTED === "true",
     });
   }
   return null;
+}
+
+// The forum's name and language from the first-run form, checked before the
+// owner is made. Both are optional and can be changed in the admin panel.
+function firstRunWrites(env: Env, body: Record<string, unknown>) {
+  const name = siteNameField(env, body.siteName);
+  const entry = settingByKey("default_locale");
+  const locale = entry && body.locale !== undefined ? String(cleanValue(entry, body.locale)) : "";
+  return [
+    ...(name ? [siteNameWrite(env, name)] : []),
+    ...(locale ? [settingWrite(env, storedKey("default_locale"), locale)] : []),
+  ];
 }
 
 async function handleFirstAdminSetupRoute(request: Request, env: Env, url: URL, path: string, method: string) {
@@ -255,7 +275,7 @@ async function handleFirstAdminSetupRoute(request: Request, env: Env, url: URL, 
     await rateLimit(request, env, "setup");
     if (!(await setupRequired(env))) throw new HttpError(409, "First-time setup has already been completed.");
     if (!isValidSetupSecret(env.SETUP_SECRET)) {
-      throw new HttpError(503, "first-time setup is locked. configure SETUP_SECRET using Wrangler before creating the owner account.");
+      throw new HttpError(503, "first-time setup is locked. set SETUP_SECRET in the server's settings first (Cloudflare: wrangler secret put; your own server: it's made at install).");
     }
     const body = await readJson(request);
     const credentials = validateNewCredentials(body);
@@ -271,6 +291,12 @@ async function handleFirstAdminSetupRoute(request: Request, env: Env, url: URL, 
     const suppliedKeyHash = await sha256Hex(suppliedKey);
     if (!equalConstantTime(suppliedKeyHash, expectedKeyHash)) {
       throw new HttpError(403, "the setup secret is not correct.");
+    }
+    // Saved before the owner is made: if this fails, the form can be sent again.
+    const writes = firstRunWrites(env, body);
+    if (writes.length > 0) {
+      await forumDb(env).batch(writes);
+      forgetSettingStates(request);
     }
     let user;
     try {
@@ -300,10 +326,14 @@ async function handleRegistrationRoute(request: Request, env: Env, url: URL, pat
     // IP bans (v3.1): no new accounts from a banned network — before any
     // credential work, so the response carries no oracle.
     await assertNetworkNotBanned(request, env);
+    // Nobody joins a brand-new forum before its owner does.
+    if (await setupRequired(env)) throw new HttpError(403, "This forum isn't open yet: its owner still has to set it up.");
     const body = await readJson(request);
     const credentials = validateNewCredentials(body);
     // Sign-up consent (0107): checked before anything is counted or made.
     const consent = readSignupConsent(body, request);
+    // The UK block: no new accounts with GB picked, wherever they come from.
+    await assertSignupCountryOpen(env, request, consent.country);
     // Age screen (COPPA, 2026-12-20): before anything is counted or made.
     // The answer is checked here and never stored or logged.
     try {
@@ -318,6 +348,11 @@ async function handleRegistrationRoute(request: Request, env: Env, url: URL, pat
         throw new HttpError(403, KID_CONSENT_MESSAGE, {}, { error: KID_CONSENT_MESSAGE, code: "kid_consent_needed" });
       }
       throw error;
+    }
+    // National laws with a minimum age for social networks (owner switch, OFF
+    // by default). New accounts only.
+    if (await getSetting(env, "national_minimum_age_enforced", request)) {
+      assertNationalMinimumAge(body, [consent.country, consent.detectedCountry]);
     }
     // Member facts (0131): country (required now), U.S. state, age group.
     // Only the group is kept; the birth answer above is never stored.
@@ -459,6 +494,14 @@ async function handleVersionRoute(request: Request, env: Env, url: URL, path: st
       version: typeof env.VERSION === "string" ? env.VERSION : "",
       commit: typeof env.COMMIT_SHA === "string" ? env.COMMIT_SHA : "",
     });
+  }
+  // Which migrations the live database has, by name (NAME-PRESENCE), so a
+  // release check can see a missing one from outside. The names are public:
+  // they are the file names in migrations/.
+  if (path === "/api/version/schema" && method === "GET") {
+    await rateLimit(request, env, "read");
+    const { results } = await forumDb(env).prepare("SELECT name FROM d1_migrations ORDER BY name").all<{ name: unknown }>();
+    return json({ migrations: results.map((row) => String(row.name)) });
   }
   return null;
 }

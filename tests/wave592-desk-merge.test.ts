@@ -55,6 +55,7 @@ const readLocale = (name: string) => JSON.parse(readFileSync(new URL(name, LOCAL
 const PAYLOADS = {
   "/api/admin/reports": { reports: [] },
   "/api/admin/profile-reports": { profileReports: [{ id: 4, profileUserId: 9, profileUsername: "pat", reporter: "rae", reason: "<i>rude</i>" }] },
+  "/api/admin/illegal-reports": { illegalReports: [] },
   "/api/admin/dm-reports": { dmReports: [{ id: 5, reporter: "a", other: "b", reason: "spam" }] },
   "/api/admin/wempo-chat/reports": { reports: [{ id: 3, reporter: "a", between: ["a", "b"], reason: "secret", createdAt: "2026-11-23T00:00:00Z" }] },
   "/api/admin/wempo-chat/lobby": { messages: [{ id: 1, author: { username: "lou", role: "member" }, body: "hi", createdAt: "2026-11-23T00:00:00Z" }] },
@@ -91,7 +92,7 @@ const switchLinks = (nodes: readonly unknown[]) => {
 test("desk nav shows the merged tabs and none of the old ones", () => {
   assert.deepEqual(deskSlugs(), [
     "dashboard", "reports", "appeals", "approvals", "held-posts", "assigned", "cases", "media", "css", "hidden", "bans", "wempo-chat",
-    "automod", "tags", "rules", "filter", "watched-words", "branding", "sidebar-links", "shared-drafts", "silence", "bulk-actions", "move-reply", "board-moves", "site-texts", "user-fields", "site-health", "experiments", "settings",
+    "automod", "tags", "rules", "filter", "watched-words", "branding", "sidebar-links", "shared-drafts", "silence", "bulk-actions", "move-reply", "board-moves", "site-texts", "user-fields", "site-health", "experiments", "import", "settings",
   ]);
   const admin = read("public/js/routes/admin.js");
   assert.match(admin, /\{ slug: "reports", labelKey: "admin\.section\.allReports" \}/);
@@ -147,20 +148,20 @@ test("router: /admin/<slug>?view=<v> carries a bounded view, junk is dropped", (
 
 // ------------------------------------------------------- Reports (merged)
 
-test("Reports: All loads post, profile and DM reports; a type loads only its own", async () => {
+test("Reports: All loads illegal-content, post, profile and DM reports; a type loads only its own", async () => {
   const all = fakeApi();
   const data = await loadReports(undefined, all.fetcher);
-  assert.deepEqual(all.calls, ["/api/admin/reports", "/api/admin/profile-reports", "/api/admin/dm-reports"]);
+  assert.deepEqual(all.calls, ["/api/admin/illegal-reports", "/api/admin/reports", "/api/admin/profile-reports", "/api/admin/dm-reports"]);
   assert.equal(data.view, "all");
-  for (const [view, url] of [["posts", "/api/admin/reports"], ["profiles", "/api/admin/profile-reports"], ["dms", "/api/admin/dm-reports"]]) {
+  for (const [view, url] of [["illegal", "/api/admin/illegal-reports"], ["posts", "/api/admin/reports"], ["profiles", "/api/admin/profile-reports"], ["dms", "/api/admin/dm-reports"]]) {
     const one = fakeApi();
     assert.equal((await loadReports(view, one.fetcher)).view, view);
     assert.deepEqual(one.calls, [url], view);
   }
   const junk = fakeApi();
   assert.equal((await loadReports("nope", junk.fetcher)).view, "all");
-  assert.equal(junk.calls.length, 3);
-  assert.deepEqual(REPORT_VIEWS.map((v) => v.view), ["all", "posts", "profiles", "dms"]);
+  assert.equal(junk.calls.length, 4);
+  assert.deepEqual(REPORT_VIEWS.map((v) => v.view), ["all", "illegal", "posts", "profiles", "dms"]);
 });
 
 test("Reports: the type filter is links (aria-current on the active one) above one part per type", async () => {
@@ -169,14 +170,14 @@ test("Reports: the type filter is links (aria-current on the active one) above o
   const owner = { id: 1, role: "owner" };
   const nodes = buildReports(await loadReports("all", fetcher), doc, owner);
   const links = switchLinks(nodes);
-  assert.deepEqual(links.map((a) => a.href), ["/admin/reports", "/admin/reports?view=posts", "/admin/reports?view=profiles", "/admin/reports?view=dms"]);
-  assert.deepEqual(links.map((a) => a.getAttribute("aria-current")), ["page", null, null, null]);
+  assert.deepEqual(links.map((a) => a.href), ["/admin/reports", "/admin/reports?view=illegal", "/admin/reports?view=posts", "/admin/reports?view=profiles", "/admin/reports?view=dms"]);
+  assert.deepEqual(links.map((a) => a.getAttribute("aria-current")), ["page", null, null, null, null]);
   assert.ok(links.every((a) => a.hasAttribute("data-app-link")));
   const nav = nodes.find((node) => String(node?.className).includes("desk-switch"));
   assert.equal(nav.tagName, "NAV");
   assert.ok(nav.getAttribute("aria-label"));
   const parts = nodes.filter((node) => String(node?.className).includes("desk-part"));
-  assert.equal(parts.length, 3);
+  assert.equal(parts.length, 4);
   assert.ok(parts.every((part) => part.querySelector("h2")));
   const host = doc.createElement("div");
   host.append(...nodes);
@@ -184,7 +185,7 @@ test("Reports: the type filter is links (aria-current on the active one) above o
   assert.equal(findByClass(host, "profile-report-queue")?.querySelector("p.report-queue-reason")?.textContent, "<i>rude</i>");
   const dmsOnly = buildReports(await loadReports("dms", fakeApi().fetcher), doc, null);
   assert.equal(dmsOnly.filter((node) => String(node?.className).includes("desk-part")).length, 1);
-  assert.equal(switchLinks(dmsOnly)[3]?.getAttribute("aria-current"), "page");
+  assert.equal(switchLinks(dmsOnly)[4]?.getAttribute("aria-current"), "page");
 });
 
 test("profile report queue moved to desk/reports.js unchanged: resolve, visit, ban form; textContent only", () => {

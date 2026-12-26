@@ -29,6 +29,7 @@ import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedBan, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { createShowcaseGallery } from "#client/traditions.js";
 import { findByClass, countByClass, makeFakeDocument } from "./helpers/fake-dom.ts";
+import { mayKeepEnglish } from "./helpers/i18n-expectations.ts";
 
 type Name = "author" | "reader" | "staff" | "other";
 type Tile = { id: number; body: string; authorName: string; createdAt: string; image: { id: string; version: string; mime: string } };
@@ -191,7 +192,7 @@ test("strings: the new tradition keys exist in every locale, translated, placeho
     const bundle = JSON.parse(read("public/locales/" + file));
     for (const key of keys) {
       assert.equal(typeof bundle[key], "string", file + " " + key);
-      if (file !== "en.json") assert.notEqual(bundle[key], en[key], file + " " + key + " left in English");
+      if (file !== "en.json" && !mayKeepEnglish(file)) assert.notEqual(bundle[key], en[key], file + " " + key + " left in English");
     }
     assert.match(bundle["traditions.galleryAlt"], /\{title\}/, file);
   }

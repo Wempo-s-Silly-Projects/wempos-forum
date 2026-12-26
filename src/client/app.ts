@@ -111,6 +111,7 @@ import { paintBetaBanner } from "./beta-banner.ts";
 import { attachRecentSearches } from "./recent-searches.ts";
 import { wireSkipLink } from "./skip-link.ts";
 import { registerServiceWorker } from "./sw-register.ts";
+import { followLive, liveConnected, onLive } from "./live.ts";
 import { captureMoreFocus, restoreMoreFocus } from "./thread-actions.ts";
 // Batch J: route progress bar, after-render polish, global shortcuts,
 // the hiding header on small screens and badge tooltips.
@@ -136,6 +137,7 @@ interface SetupStatus {
   readonly required?: unknown;
   readonly secretConfigured?: unknown;
   readonly passwordSecurityConfigured?: unknown;
+  readonly selfHosted?: unknown;
 }
 interface SessionUser {
   readonly id?: number | string;
@@ -155,6 +157,7 @@ interface RouteContext {
   readonly session: Session;
   readonly setupRequired: unknown;
   readonly setupConfigured: unknown;
+  readonly selfHosted: unknown;
 }
 // The render function each ROUTE_OWNERS module exports (route-modules.ts).
 interface RouteViews extends RouteModule {
@@ -167,6 +170,7 @@ interface RouteViews extends RouteModule {
   renderRulesRoute(...args: unknown[]): unknown;
   renderLegalRoute(...args: unknown[]): unknown;
   renderTakeItDownRoute(...args: unknown[]): unknown;
+  renderIllegalReportRoute(...args: unknown[]): unknown;
   renderKidRoute(...args: unknown[]): unknown;
   renderAboutRoute(...args: unknown[]): unknown;
   renderUsersRoute(...args: unknown[]): unknown;
@@ -255,6 +259,7 @@ async function prepareRouteContext(version: unknown): Promise<RouteContext | nul
     session,
     setupRequired: setup.required,
     setupConfigured: setup.secretConfigured && setup.passwordSecurityConfigured,
+    selfHosted: setup.selfHosted === true,
   };
 }
 
@@ -436,13 +441,14 @@ async function renderRoute(route: AppRoute): Promise<void> {
   if (version !== state.renderVersion) return;
   setRouteTitle(route);
   applyTabUnread(document, state.unreadNotifications, pageStorage());
+  followLive(context.session.user, route.name);
   bus.emit(EVENTS.unread, "notifications", state.unreadNotifications);
 
   // `view` is the route's own module (route-modules.js ROUTE_OWNERS); only
   // the render function its ROUTE_OWNERS entry names is called.
   const {
     renderSetupRoute, renderSignInRoute, renderHomeRoute, renderSettingsRoute, renderMineRoute, renderLeaderboardRoute,
-    renderRulesRoute, renderLegalRoute, renderTakeItDownRoute, renderKidRoute, renderAboutRoute, renderUsersRoute, renderFilterRoute, renderTopRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderTagsRoute, renderTagRoute, renderCategoryRoute, renderPostRoute,
+    renderRulesRoute, renderLegalRoute, renderTakeItDownRoute, renderIllegalReportRoute, renderKidRoute, renderAboutRoute, renderUsersRoute, renderFilterRoute, renderTopRoute, renderPublishedPageRoute, renderMcpSetupRoute, renderTagsRoute, renderTagRoute, renderCategoryRoute, renderPostRoute,
     renderProfileRoute, renderAdminRoute, renderNotificationsRoute, renderBookmarksRoute,
     renderFullSearchRoute,
   } = (view ?? {}) as RouteViews;
@@ -459,6 +465,7 @@ async function renderRoute(route: AppRoute): Promise<void> {
     privacy: () => renderLegalRoute("privacy", version),
     copyright: () => renderLegalRoute("copyright", version),
     "take-it-down": () => renderTakeItDownRoute(version),
+    "report-illegal": () => renderIllegalReportRoute(version),
     "kids-consent": () => renderKidRoute("kids-consent", version),
     "kids-setup": () => renderKidRoute("kids-setup", version),
     "kids-parent": () => renderKidRoute("kids-parent", version),
@@ -701,14 +708,17 @@ function showBootSignInCard() {
 // Batch K: sign-out, theme and unread counts follow across this browser's
 // tabs. Another tab signing out reloads this one into the signed-out view;
 // another tab reading notifications repaints this tab's bell.
+// The live connection says it too, when a notification comes in.
 function startTabSync() {
-  createTabSync({ bus });
-  bus.on(EVENTS.remoteSignout, () => window.location.reload());
-  bus.on(EVENTS.remoteUnread, (source, count) => {
-    if (source !== "notifications" || !state.currentUser) return;
+  const showUnread = (count: number) => {
+    if (!state.currentUser) return;
     state.unreadNotifications = count;
     updateBell(count);
-  });
+  };
+  createTabSync({ bus });
+  bus.on(EVENTS.remoteSignout, () => window.location.reload());
+  bus.on(EVENTS.remoteUnread, (source, count) => { if (source === "notifications") showUnread(count); });
+  onLive("unread", ({ count }) => showUnread(count));
 }
 
 async function boot() {
@@ -813,6 +823,8 @@ async function fillVersionTag() {
   const served = document.querySelector<HTMLMetaElement>('meta[name="app-build"]')?.content || "";
   const live = [typeof info?.version === "string" ? info.version : "", commit].filter(Boolean).join("@");
   if (served && live && served !== live) showStaleBuildBanner();
+  // A live connection names the build itself, so those tabs don't ask.
+  onLive("build", ({ build }) => { if (served && build !== served) showStaleBuildBanner(); });
   if (!live || staleBuildBannerShown) return;
   // The stamp only drifts AFTER the tab has been open across a deploy — a
   // boot-time check alone would always match. Re-check on a slow timer that
@@ -828,7 +840,7 @@ async function fillVersionTag() {
     intervalMs: STALE_BUILD_POLL_MS,
     load: versionProbe,
     primed: { value: info },
-    paused: () => staleBuildBannerShown,
+    paused: () => staleBuildBannerShown || liveConnected(),
     apply: (result) => {
       if (bootAnswer) { bootAnswer = false; return; }
       if (staleBuildBannerShown) { poll?.stop(); return; }

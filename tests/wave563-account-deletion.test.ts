@@ -44,6 +44,7 @@ const json = async (res: Response) => await res.json<{ deleted: boolean }>();
 const SEEDS: Record<string, Seed | null> = {
   sessions: null, // forgeSession seeds it
   bans: ({ a, b, t }) => [`INSERT INTO bans (user_id, reason, created_at, created_by, revoked_by) VALUES (?, 'r', ?, ?, ?)`, [b, t, a, a]],
+  moderation_statements: ({ a, b, t }) => [`INSERT INTO moderation_statements (public_id, user_id, source, target_kind, target_id, restriction, starts_at, facts, origin, ground, ground_ref, explanation, redress, decided_by, created_at) VALUES ('aaaaaaaaaaaaaaaa', ?, 'ban', 'account', '1', 'account_termination', ?, 'f', 'own_initiative', 'house_rule', 'r', 'e', 'ban_appeal', ?, ?), ('bbbbbbbbbbbbbbbb', ?, 'ban', 'account', '2', 'account_termination', ?, 'f', 'own_initiative', 'house_rule', 'r', 'e', 'ban_appeal', ?, ?)`, [a, t, b, t, b, t, a, t]],
   post_archive: ({ a, t }) => [`INSERT INTO post_archive (original_post_id, author_id, author_name, body, created_at, deleted_at, deleted_because, deleted_by_user_id) VALUES (999, ?, 'alice', 'x', ?, ?, 'post-delete', ?)`, [a, t, t, a]],
   profile_reports: ({ a, b, t }) => [`INSERT INTO profile_reports (profile_user_id, reporter_id, reason, created_at) VALUES (?, ?, 'r', ?), (?, ?, 'r', ?)`, [a, b, t, b, a, t]],
   revoked_attachment_hashes: ({ a, t }) => [`INSERT INTO revoked_attachment_hashes (hash, revoked_at, revoked_by) VALUES ('h1', ?, ?)`, [t, a]],
@@ -89,6 +90,8 @@ const SEEDS: Record<string, Seed | null> = {
   // Optional recovery email (migration 0128), gone with the account.
   kid_tokens: ({ a, t }) => [`INSERT INTO kid_tokens (token_hash, purpose, user_id, created_at, expires_at) VALUES (?, 'parent', ?, ?, ?)`, ["k".repeat(64), a, t, t + 60]],
   kid_accounts: ({ a, t }) => [`INSERT INTO kid_accounts (user_id, parent_email, created_at, updated_at) VALUES (?, 'peb1.x', ?, ?)`, [a, t, t]],
+  // Community import (migration 0140): a placeholder account's map row, gone with the account.
+  import_members: ({ a, t }) => [`INSERT INTO import_jobs (source, created_at, updated_at) VALUES ('discord', ?, ?); INSERT INTO import_members (job_id, source_id, user_id) SELECT MAX(id), 'old-1', ? FROM import_jobs`, [t, t, a]],
   kid_limit_log: ({ a, t }) => [`INSERT INTO kid_limit_log (user_id, change, changed_by, created_at) VALUES (?, 'dms_off', 'parent', ?)`, [a, t]],
   account_emails: ({ a, t }) => [`INSERT INTO account_emails (user_id, email, consent_version, verified_at, created_at) VALUES (?, 'a@example.com', '2026-12-20', ?, ?)`, [a, t, t]],
   email_tokens: ({ a, t }) => [`INSERT INTO email_tokens (token_hash, user_id, purpose, created_at, expires_at) VALUES (?, ?, 'reset', ?, ?)`, ["e".repeat(64), a, t, t + 60]],
@@ -154,6 +157,8 @@ const SEEDS: Record<string, Seed | null> = {
   // The hold names a post nobody deletes here, so its trigger never blocks this sweep.
   ncii_requests: ({ a, t }) => [`INSERT INTO ncii_requests (status, locations, acting_for, good_faith, created_at, due_at, decided_at, decided_by) VALUES ('declined', '/posts/1', 'self', 1, ?, ?, ?, ?)`, [t, t, t, a]],
   legal_holds: ({ a, t }) => [`INSERT INTO legal_holds (target_kind, target_id, created_by, created_at) VALUES ('post', 999999, ?, ?)`, [a, t]],
+  // Illegal-content reports (0250): alice decided one (deciders go NULL, the record stays).
+  illegal_notices: ({ a, t }) => [`INSERT INTO illegal_notices (ref_hash, status, locations, reason, good_faith, created_at, decided_at, decided_by, first_decided_by) VALUES (?, 'dismissed', '/posts/1', 'r', 1, ?, ?, ?, ?)`, ["f".repeat(64), t, t, a, a]],
 };
 
 function usersFkColumns(sqlite: DatabaseSync): FkColumn[] {
