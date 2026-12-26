@@ -402,13 +402,17 @@ test("topic starts map their source topic id (one row); no permalink rows are wr
   assert.equal(one(env, "SELECT COUNT(*) AS n FROM site_settings WHERE key LIKE 'permalink.%'").n, 0);
 });
 
-test("imported posts are indexed when SEARCH_DB is bound", async () => {
+test("imported posts are indexed when search is on, and cost nothing when it is off", async () => {
   const { env, jobId } = await setup();
   const batches: unknown[][] = [];
   const searchDb = {
     prepare: () => ({ bind: (...values: unknown[]) => ({ values }) }),
     batch: async (statements: unknown[]) => { batches.push(statements); return statements.map(() => ({ success: true, results: [], meta: { rows_written: 5 } })); },
   };
+  const searchOff = { ...env, SEARCH_DB: searchDb } as unknown as TestEnv;
+  await writePosts(searchOff, jobId, [post("off")], fetchImage, { nowMs: NOW_MS });
+  assert.equal(batches.length, 0, "the owner's rebuild button covers these later");
+  env.__sqlite.prepare("INSERT OR REPLACE INTO instance_modules (id, enabled, updated_at, updated_by) VALUES ('search', 1, 1, NULL)").run();
   const withSearch = { ...env, SEARCH_DB: searchDb } as unknown as TestEnv;
   const result = await writePosts(withSearch, jobId, [post("t"), post("r", { topicId: "t" })], fetchImage, { nowMs: NOW_MS });
   assert.equal(batches.length, 1);

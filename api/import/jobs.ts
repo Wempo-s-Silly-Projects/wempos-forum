@@ -45,6 +45,8 @@ import {
   type JobRow, type JobSave, type JobStatus, type Pending, type RunnerState,
 } from "./jobs-store.ts";
 import { fixupLinksPage, rewriteKnownLinks } from "./links.ts";
+import { syncSearchPosts } from "../search-index.ts";
+import { ROWS, searchIndexOn } from "./batch.ts";
 import type { ImportEnv } from "./writer.ts";
 
 /** Don't start a tick's writing with less than this left today. */
@@ -52,6 +54,7 @@ export const MIN_TICK_ROWS = 500;
 export const MAX_FAILURES = 5;
 const LINK_PAGES_PER_TICK = 5;
 const LINK_ROWS_PER_PAGE = 300;
+const LINK_POSTS_PER_PAGE = 100;
 /** A body UPDATE: the row plus its index entries. */
 const ROWS_PER_LINK_UPDATE = 3;
 const FALLBACK_ORIGIN = "https://wempos-forum.com";
@@ -155,11 +158,15 @@ async function scanTick(tick: Tick): Promise<JobSave> {
 async function linksTick(tick: Tick): Promise<JobSave> {
   const { job, db } = tick;
   let state = job.state;
+  const searchRows = (await searchIndexOn(tick.env)) ? ROWS.searchPerPost : 0;
+  const pageRows = LINK_ROWS_PER_PAGE + LINK_POSTS_PER_PAGE * searchRows;
   for (let page = 0; page < LINK_PAGES_PER_TICK; page += 1) {
     const budget = await loadBudget(db, job.id, tick.nowMs);
-    if (!canSpend(budget, Math.min(LINK_ROWS_PER_PAGE, Math.floor(budget.limit / 10)))) return { fromStatus: job.status, state: { ...state, waitingForBudget: true } };
+    if (!canSpend(budget, Math.min(pageRows, Math.floor(budget.limit / 10)))) return { fromStatus: job.status, state: { ...state, waitingForBudget: true } };
     const result = await fixupLinksPage(db, job.id, state.linksAfter);
-    const rows = result.posts * ROWS_PER_LINK_UPDATE + 1;
+    // They were indexed with the link token still in the text.
+    await syncSearchPosts(tick.env as Env, null, result.changedIds);
+    const rows = result.posts * (ROWS_PER_LINK_UPDATE + searchRows) + 1;
     await saveBudget(db, spend(budget, rows), rows, { phase: "links", afterId: result.afterId }, Math.floor(tick.nowMs / 1000));
     state = {
       ...state, linksAfter: result.afterId, waitingForBudget: false,

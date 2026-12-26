@@ -148,6 +148,32 @@ test("start -> scan -> go -> import -> done: every message is a post or listed, 
   assert.equal((await runImportTick(w.env, NOW, w.deps)).ran, false, "nothing left to run");
 });
 
+test("search follows a link that was fixed after its post was indexed", async () => {
+  const w = await world();
+  const index = new Map<number, string>();
+  const searchDb = {
+    prepare: (sql: string) => ({ bind: (...values: unknown[]) => ({ sql, values }) }),
+    batch: (statements: { sql: string; values: unknown[] }[]) => {
+      for (const { sql, values } of statements) {
+        if (sql.startsWith("DELETE")) { index.delete(Number(values[0])); continue; }
+        for (const [id, body] of JSON.parse(String(values[0])) as [number, string][]) {
+          assert.ok(!index.has(id), "a post is never indexed twice");
+          index.set(id, body);
+        }
+      }
+      return Promise.resolve(statements.map(() => ({ success: true, results: [], meta: { rows_written: 5 } })));
+    },
+  };
+  Object.assign(w.env, { SEARCH_DB: searchDb });
+  w.env.__sqlite.prepare("INSERT OR REPLACE INTO instance_modules (id, enabled, updated_at, updated_by) VALUES ('search', 1, 1, NULL)").run();
+  await call(w.env, "/api/admin/import/discord/start", { method: "POST", session: w.owner, body: startBody() });
+  await tickUntil(w, "scanned");
+  await call(w.env, "/api/admin/import/go", { method: "POST", session: w.owner, body: {} });
+  await tickUntil(w, "done");
+  assert.equal(index.size, count(w.env, "SELECT COUNT(*) AS n FROM import_posts"));
+  assert.deepEqual([...index.values()].filter((body) => body.includes("{{discord-msg:")), []);
+});
+
 test("a small daily budget spreads the import over UTC days and picks up where it stopped", async () => {
   const w = await world();
   await call(w.env, "/api/admin/import/discord/start", { method: "POST", session: w.owner, body: startBody() });

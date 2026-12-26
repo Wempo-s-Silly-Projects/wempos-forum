@@ -98,6 +98,8 @@ export interface FixupPage {
   /** Where the next page starts (forum post id). */
   readonly afterId: number;
   readonly posts: number;
+  /** The posts whose text changed, so the search index can follow. */
+  readonly changedIds: readonly number[];
   readonly counts: LinkCounts;
 }
 
@@ -110,18 +112,21 @@ export async function fixupLinksPage(db: ForumDb, jobId: number, afterId: number
       "WHERE ip.job_id = ? AND p.id > ? AND instr(p.body, '{{discord-msg:') > 0 ORDER BY p.id LIMIT " + FIXUP_PAGE,
   ).bind(jobId, afterId).all<{ id: number; body: string }>();
   const rows = result.results || [];
-  if (rows.length === 0) return { done: true, afterId, posts: 0, counts: { rewritten: 0, original: 0 } };
+  if (rows.length === 0) return { done: true, afterId, posts: 0, changedIds: [], counts: { rewritten: 0, original: 0 } };
   const known = await knownTargets(db, jobId, tokenIds(rows.map((row) => String(row.body))));
   let rewritten = 0;
   let original = 0;
   const statements = [];
+  const changedIds: number[] = [];
   for (const row of rows) {
     const next = replaceTokens(String(row.body), known, true);
     rewritten += next.counts.rewritten;
     original += next.counts.original;
-    if (next.body !== row.body) statements.push(db.prepare("UPDATE posts SET body = ? WHERE id = ?").bind(next.body, Number(row.id)));
+    if (next.body === row.body) continue;
+    statements.push(db.prepare("UPDATE posts SET body = ? WHERE id = ?").bind(next.body, Number(row.id)));
+    changedIds.push(Number(row.id));
   }
   if (statements.length > 0) await db.batch(statements);
   const lastId = Number(rows[rows.length - 1]?.id) || afterId;
-  return { done: rows.length < FIXUP_PAGE, afterId: lastId, posts: statements.length, counts: { rewritten, original } };
+  return { done: rows.length < FIXUP_PAGE, afterId: lastId, posts: statements.length, changedIds, counts: { rewritten, original } };
 }

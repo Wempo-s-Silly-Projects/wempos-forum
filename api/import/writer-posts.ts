@@ -43,7 +43,7 @@ import { maskSpoilers } from "../core/spoilers.ts";
 import type { ImportImage, ImportPost, MissingItem } from "./bundle.ts";
 import {
   addUnit, DETAIL_MAX, EMPTY_BODY_WITH_PICTURES, emptyBatch, flush, idempotencyKey, lookup, missingStatement,
-  MORE_PICTURES_BODY, QUOTE_SNIPPET_LIMIT, ROWS, startRun, WINDOW,
+  MORE_PICTURES_BODY, QUOTE_SNIPPET_LIMIT, ROWS, searchIndexOn, startRun, WINDOW,
   type Batch, type FetchImage, type ImportEnv, type RunState, type WriteOptions, type WriteResult,
 } from "./batch.ts";
 import { databaseBytes, rowsWritten, spend } from "./budget.ts";
@@ -405,7 +405,7 @@ function bumpStatements(db: ForumDb, jobId: number, bumps: ReadonlyMap<string, {
 /** Search index rows for the posts this batch wrote (SEARCH_DB only). */
 async function indexBatch(env: ImportEnv, context: PostContext, sources: readonly string[]): Promise<void> {
   const searchDb = env.SEARCH_DB;
-  if (!searchDb || sources.length === 0) return;
+  if (!searchDb || !context.searchOn || sources.length === 0) return;
   const rows = await lookup<Record<string, unknown>>(context.run.db,
     "SELECT p.id, p.body FROM import_posts ip JOIN posts p ON p.id = ip.post_id " +
       "WHERE ip.job_id = ? AND ip.source_id IN (SELECT value FROM json_each(?))", context.run.jobId, sources);
@@ -430,7 +430,7 @@ export async function writePosts(
   const start = options.startIndex ?? 0;
   const context: PostContext = {
     run, fetchImage, placed: new Map(), members: new Map(), places: await loadPlaces(run.db, jobId),
-    topicLast: topicLastActivity(posts.slice(start)), searchOn: Boolean(env.SEARCH_DB),
+    topicLast: topicLastActivity(posts.slice(start)), searchOn: await searchIndexOn(env),
     dbBytes: await databaseBytes(run.db), queuedBytes: 0,
   };
   const batch: Batch = emptyBatch();

@@ -23,11 +23,17 @@
 // "unit" per item (all statements for that item), and addUnit puts units
 // into one D1 batch until it's full or today's budget would run out.
 import { forumDb, type ForumDb, type ForumDbEnv, type ForumResult, type ForumStatement } from "../core/forum-db.ts";
+import { isModuleOn } from "../core/modules.ts";
 import type { MissingItem } from "./bundle.ts";
 import { canSpend, loadBudget, rowsWritten, saveBudget, sizeAfter, spend, type ImportBudget } from "./budget.ts";
 
 export type ImportEnv = ForumDbEnv & { readonly SEARCH_DB?: ForumDb | undefined };
 /** Fetches an image's bytes, or null when the source won't give them. */
+/** Whether imported posts go in the search index now. With the search module
+ *  off (the default) they don't: it would cost about 40% of the daily writes
+ *  for nothing, and the owner's rebuild button covers them when it goes on. */
+export const searchIndexOn = async (env: ImportEnv): Promise<boolean> =>
+  Boolean(env.SEARCH_DB) && isModuleOn(env, "search");
 export type FetchImage = (url: string) => Promise<Uint8Array | null>;
 
 export interface WriteOptions {

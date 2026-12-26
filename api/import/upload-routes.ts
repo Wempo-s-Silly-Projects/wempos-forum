@@ -38,6 +38,7 @@ import { requireAdmin, assertNotBanned } from "../core/auth.ts";
 import { forumDb, type ForumDb } from "../core/forum-db.ts";
 import { HttpError, json, rateLimit, readJson, readLimitedBody } from "../core/http.ts";
 import type { ImportSource, MissingReason, ScanSummary } from "./bundle.ts";
+import { searchIndexOn } from "./batch.ts";
 import { databaseBytes, sizeAfter } from "./budget.ts";
 import {
   IMAGE_SEQ_BASE, MAX_IMAGE_NUMBER, MAX_UPLOAD_PIECE_BYTES,
@@ -203,7 +204,7 @@ async function done(request: Request, env: Env): Promise<Response> {
   ).bind(JSON.stringify(state), now, job.id).run();
   if (Number(moved.meta?.changes) !== 1) throw fail(409, "import_wrong_state", "there's no upload waiting for pieces. reload the page?");
   const estimate = estimateImport(summary, {
-    searchOn: Boolean((env as { SEARCH_DB?: unknown }).SEARCH_DB), dbBytes: await databaseBytes(db),
+    searchOn: await searchIndexOn(env), dbBytes: await databaseBytes(db),
   });
   return json({ ok: true, jobId: job.id, estimate }, 200, NO_STORE);
 }

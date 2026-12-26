@@ -33,6 +33,7 @@ import { assertNotBanned, requireAdmin } from "../core/auth.ts";
 import { forumDb, type ForumDb } from "../core/forum-db.ts";
 import { HttpError, json, rateLimit, readJson } from "../core/http.ts";
 import { configuredOrigin } from "../core/site.ts";
+import { searchIndexOn } from "./batch.ts";
 import { databaseBytes, loadBudget } from "./budget.ts";
 import { DiscordClient, DiscordError, type FetchImpl } from "./discord/client.ts";
 import { estimateImport } from "./jobs-estimate.ts";
@@ -174,7 +175,7 @@ async function describe(env: Env, db: ForumDb, job: JobRow, origin: string): Pro
   const summary = state.summary;
   const budget = await loadBudget(db, job.id);
   const estimate = summary && job.status !== "scanning"
-    ? estimateImport(summary, { searchOn: Boolean((env as { SEARCH_DB?: unknown }).SEARCH_DB), dbBytes: await databaseBytes(db) })
+    ? estimateImport(summary, { searchOn: await searchIndexOn(env), dbBytes: await databaseBytes(db) })
     : null;
   const report = job.status === "scanning" || job.status === "scanned" ? null : await importReport(db, job.id);
   const staged = isStagedSource(job.source);

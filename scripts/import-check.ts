@@ -67,7 +67,7 @@ export async function dryRun(source: UploadSource, file: UploadFile, oldSiteUrl 
   };
   await runUpload(file, { source, communityName: "dry run", oldSiteUrl, consent: { ownerOfForum: true, membersTold: true } }, io);
   if (!summary) throw new Error("the reader stopped before the end");
-  return { summary, missing, estimate: estimateImport(summary, { searchOn: true, dbBytes: null }) };
+  return { summary, missing, estimate: estimateImport(summary, { searchOn: false, dbBytes: null }) };
 }
 
 const cell = (value: string | undefined): string => (value ?? "").replace(/[\t\r\n]+/g, " ");
