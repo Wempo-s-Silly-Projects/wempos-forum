@@ -24,7 +24,7 @@
 // and the phone bar are drawn here from the one list in nav-items.js — the
 // header as Browse menu + direct links + Account menu, the phone bar as its
 // slots + a More menu holding the same Browse grouping.
-import { forgetPushDevice } from "../push-settings.js";
+import { clearAllPushOwner, forgetPushDevice } from "../push-settings.js";
 import { clearAllShare } from "../share.js";
 import { clearAllInvite } from "../invite.js";
 import { api, setCsrfToken } from "../api.js";
@@ -388,6 +388,7 @@ function wipeAccountLocalData()       {
   clearAllCommunityEmoji();
   lastOfflineWipe = clearAllOffline();
   clearAllPollStamps();
+  clearAllPushOwner();
 }
 
 export const ACTIONS = {

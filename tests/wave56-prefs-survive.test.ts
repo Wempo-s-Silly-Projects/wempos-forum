@@ -122,9 +122,10 @@ const REMOVAL = /\.removeItem\s*\(|(?:local|session)Storage\s*\.\s*clear\s*\(|st
 // it with the picker. 2026-12-16: the custom picker is back (recents + tone,
 // cleared by the wipe). 2026-12-18: + community-emoji.js (the cached
 // community emoji list, cleared by the wipe). 2026-12-26: + shared-poll.js
-// (per-member poll timestamps, request budget; cleared by the wipe).
+// (per-member poll timestamps, request budget; cleared by the wipe), and
+// push-settings.js (which member turned phone notifications on here; same).
 const REMOVAL_FILES = ["catch-up.js", "chat-mutes.js", "chat-pins.js", "community-emoji.js", "drafts.js", "emoji-picker.js", "fun/settings.js", "gallery-picks.js", "invite.js",
-  "newcomer.js", "recent-searches.js", "share.js", "shared-poll.js", "thread-outline.js"];
+  "newcomer.js", "push-settings.js", "recent-searches.js", "share.js", "shared-poll.js", "thread-outline.js"];
 
 test("storage removals appear only in the account-scoped families", () => {
   const removers = [...sources].filter(([, src]) => REMOVAL.test(src)).map(([path]) => path).sort();

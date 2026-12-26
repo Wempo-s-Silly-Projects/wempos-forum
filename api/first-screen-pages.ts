@@ -74,7 +74,7 @@ function filterChips(query: string, since: string, sort: string, t: Translate): 
     `</nav>`;
 }
 
-function replyCard(reply: Json, query: string, t: Translate): string {
+function replyCard(query: string, t: Translate, reply: Json): string {
   const threadId = Number(reply.threadId);
   if (!Number.isSafeInteger(threadId) || threadId < 1) return "";
   // Mask first, then cut and highlight: a hit never reveals a spoiler.
@@ -98,7 +98,7 @@ export function searchMarkup(path: string, json: Json, t: Translate, cards: stri
   const query = params.get("q") ?? "";
   const title = (key: string): string => `<h2>${attributeEscape(t(key))}</h2>`;
   const empty = (key: string): string => `<p class="empty-state">${attributeEscape(t(key))}</p>`;
-  const replies = records(json.replies).slice(0, REPLIES_MAX).map((reply) => replyCard(reply, query, t)).join("");
+  const replies = records(json.replies).slice(0, REPLIES_MAX).map((reply) => replyCard(query, t, reply)).join("");
   const people = records(json.users).slice(0, PEOPLE_MAX).map((user) => personItem(user, query)).join("");
   return title("feed.searchResults") +
     `<p class="muted">${attributeEscape(t("feed.searchResultsFor", { query }))}</p>` +

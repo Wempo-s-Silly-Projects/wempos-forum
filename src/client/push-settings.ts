@@ -132,6 +132,11 @@ function writeOwner(win: Window, owner: PushMember | null): void {
     else win.localStorage.removeItem(OWNER_KEY);
   } catch { /* no storage: the next start-up turns this browser off again */ }
 }
+// Sign-out wipe. If the browser couldn't be turned off just then (offline),
+// the next start-up finds no known member and turns it off.
+export function clearAllPushOwner(win: Window = window): void {
+  writeOwner(win, null);
+}
 
 // The service worker gets the owner too: it must not hand a renewed
 // subscription to whoever happens to be signed in then.
