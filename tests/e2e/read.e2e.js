@@ -50,8 +50,9 @@ const follow = (page) => {
 /** Opens a page and waits until it's drawn. */
 async function open({ page }, path) {
   await page.goto(BASE_URL + path);
-  // The heading that's in index.html from the start doesn't count.
-  await page.locator("#main-content > :is(h1, h2, section, nav, article):not([data-i18n])").first().waitFor();
+  // What the server already put in the page doesn't count: a heading, and on a post its text.
+  const drawn = path.startsWith("/posts/") ? "article.post-card" : "#main-content > :is(h1, h2, section, nav, article):not([data-i18n])";
+  await page.locator(drawn).first().waitFor();
 }
 async function member(username, options) {
   const made = await visitor(options);
@@ -205,6 +206,27 @@ test("search finds the post and the reply, marks the word and remembers it", asy
   assert.ok(await page.evaluate(() => Object.keys(localStorage).some((key) => localStorage[key].includes("chess"))), "the search wasn't remembered");
 });
 
+// Telling the language needs a library from outside, which is blocked here, so this starts right after that.
+test("a translation takes the place of the original, and both buttons work", async () => {
+  const { page } = friend;
+  const spanish = await write(author, "Hola a todos");
+  await page.route("**/api/posts/*/translation?*", (route) => route.fulfill({ json: { translation: { body: "Hello everyone", from: "es", to: "en" } } }));
+  await open(friend, `/posts/${spanish.id}`);
+  await page.evaluate(async (body) => {
+    const [{ translatable }, { renderText }] = await Promise.all([import("/js/read/translate.js"), import("/js/text/index.js")]);
+    const shown = document.querySelector("article.post-card");
+    translatable({ post: { id: shown.dataset.postId, body }, blocks: [shown.querySelector(".post-body")], from: "es", to: "en", render: renderText });
+  }, "Hola a todos");
+  const [original, translated] = [page.locator(".post-body", { hasText: "Hola" }), page.locator(".post-body", { hasText: "Hello" })];
+  await translated.waitFor();
+  assert.equal(await original.isVisible(), false);
+  await page.locator(".post-translation-toggle").click();
+  assert.deepEqual([await original.isVisible(), await translated.isVisible()], [true, false]);
+  await page.locator(".post-translation-off").click();
+  await page.locator(".post-translation-on").waitFor();
+  assert.deepEqual([await original.isVisible(), await translated.count()], [true, 0]);
+});
+
 test("deleting asks first and doesn't leave you on a page that's gone", async () => {
   const { page } = author;
   const gone = await write(author, "a post that goes away again");
@@ -261,6 +283,8 @@ test("with every extra switched on: the pages, reactions, the answer and staff's
 
   await open(owner, `/posts/${post.id}`);
   await page.locator(".thread-more-toggle").click();
+  // Staff has no share button, so the link stays in "more".
+  await page.locator(".thread-more-panel .copy-link").waitFor();
   await page.locator(".thread-staff-toggle").click();
   await page.locator(".slow-mode-form select").selectOption("60");
   await page.locator(".slow-mode-form button").click();

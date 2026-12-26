@@ -156,7 +156,7 @@ on("auto-translate", (isOn) => {
 });
 
 /** render(body): the elements for a translated text. */
-function translatable({ post, blocks, from, to, render }) {
+export function translatable({ post, blocks, from, to, render }) {
   // Everything added under the text; taking it away brings the original back.
   let added = [];
   const originals = blocks.filter((block) => !block.hidden);
@@ -177,7 +177,11 @@ function translatable({ post, blocks, from, to, render }) {
     const translated = render(translation.body);
     if (!translated.length) return;
     for (const node of translated) node.setAttribute("lang", translation.to);
-    put([...translated, translatedNote(translation.from, originals, translated)]);
+    put(translated);
+    // Only now: putting something in shows the original again.
+    const line = translatedNote(translation.from, originals, translated);
+    translated.at(-1).after(line);
+    added = [...translated, line];
   };
   cards.add({ isConnected: () => blocks.at(-1).isConnected, apply });
   apply(translationOn());

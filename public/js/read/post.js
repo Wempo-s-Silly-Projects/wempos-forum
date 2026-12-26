@@ -49,7 +49,8 @@ function later(parts) {
 function rootCard(post, user) {
   if (post.parent) return postCard(post, { viewer: user });
   const card = postCard(post, { viewer: user, menu: false });
-  sortRootCard(card, { share: shareButton(post, user), shareCopiesLink: shareCopiesLink(), staffForms: isStaff(user) ? staffForms(post) : [] });
+  const share = shareButton(post, user);
+  sortRootCard(card, { share, shareCopiesLink: Boolean(share) && shareCopiesLink(), staffForms: isStaff(user) ? staffForms(post) : [] });
   return card;
 }
 
