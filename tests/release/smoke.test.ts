@@ -149,6 +149,8 @@ test("the feed is asked with a cursor no cache has seen, a new one every run", a
 test("one broken kind of thread is enough, and the kinds are looked for", async () => {
   // Thread 5 is the only locked one; thread 7 is the one every check opens.
   assert.deepEqual(await failures({ "/api/posts/5": boom }), ["other threads"]);
+  const mixedUp = json({ ...post(5), replies: [{ ...post(6), parent: { id: 7 } }] });
+  assert.deepEqual(await failures({ "/api/posts/5": mixedUp }), ["other threads"], "a reply from another thread");
   assert.deepEqual(await failures({ "/posts/5": { status: 500, type: "text/html", body: "oops" } }), ["other threads"]);
   const long = (id: number, more = {}) => post(id, { body: "x", ...more });
   const many = [...Array.from({ length: 50 }, (_, at) => long(100 + at)), long(3, { poll: { closed: true } }), long(2, { body: "![a](b)" }), long(1, { createdAt: "2019-01-01T00:00:00Z" })];

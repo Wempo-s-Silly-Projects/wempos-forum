@@ -293,7 +293,12 @@ async function settle(run: Run, versionId: string | null, stage: string): Promis
 // One lost request must not undo a good release, so a failure gets a second
 // look. Anything still wrong then, the same thing or another, counts.
 async function smokeTwice(run: Run, versionId: string | null, depth: SmokeTarget["depth"], stage: string): Promise<number> {
-  const first = await test(run, versionId, depth);
+  let first = await test(run, versionId, depth);
+  // The old build answering somewhere isn't a fault: wait for it, then look.
+  if (first.some(({ otherBuild }) => otherBuild)) {
+    await settle(run, versionId, stage);
+    first = await test(run, versionId, depth);
+  }
   const failed = blocking(run, first);
   if (first.length > 0 && failed.length === 0) {
     requireAll(run, stage, first);
@@ -302,7 +307,6 @@ async function smokeTwice(run: Run, versionId: string | null, depth: SmokeTarget
   // A site that keeps failing every other look isn't having a hiccup.
   if (run.forgiven >= MAX_FORGIVEN) requireAll(run, stage, first);
   run.forgiven += 1;
-  if (first.some(({ otherBuild }) => otherBuild)) await settle(run, versionId, stage);
   const second = await test(run, versionId, depth);
   requireAll(run, stage, second);
   warnOnce(run, stage, `failed once, fine right after: ${failed.map(({ name, detail }) => `${name} (${detail})`).join(", ")}`);

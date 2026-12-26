@@ -428,3 +428,12 @@ test("the full test waits for a straggler too", async () => {
   }, { steps: [] });
   assert.equal(report.outcome, "shipped", report.reason);
 });
+
+test("a straggler doesn't use up the patience for hiccups", async () => {
+  const world = new World();
+  const looks: CheckResult[] = [bad, ok, bad, ok, { ...bad, otherBuild: true }];
+  const report = await ship(world, {
+    smoke: async ({ depth, headers }) => [Object.keys(headers).length || depth === "full" || world.clock < 10_000 ? ok : looks.shift() ?? ok],
+  }, { steps: [] });
+  assert.deepEqual([report.outcome, looks.length], ["shipped", 0], report.reason);
+});

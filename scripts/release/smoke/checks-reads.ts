@@ -92,14 +92,14 @@ async function threadView(context: Context): Promise<string> {
   return `thread ${wanted.id} opens with its replies`;
 }
 
-async function openThread({ client, target }: Context, { id, replyCount }: Post): Promise<void> {
+async function openThread({ client, target }: Context, wanted: Post): Promise<void> {
+  const { id, replyCount } = wanted;
   const label = "/posts/<another thread>";
   const reply = await client.ask(`/api/posts/${id}`, { label: `GET /api${label}` });
   const value = expectJson(reply);
   if (readPost(reply, value).id !== id) fail(reply, "another thread");
   const replies = expectList(reply, value, "replies");
-  if (replyCount > 0 && !replies.length) fail(reply, "the replies are missing");
-  for (const item of replies) readPost(reply, item);
+  if (replyCount > 0 || replies.length) checkReplies(reply, replies, wanted);
   expectPage(await client.ask(`/posts/${id}`, { headers: HTML, label: `GET ${label}` }), target.commit);
 }
 
