@@ -356,6 +356,37 @@ export const RULES = Object.freeze({
   "DELETE /api/admin/wempo-chat/lobby/:id": can(DESK, UNLIMITED),
   "POST /api/admin/wempo-chat/accounts": can(DESK, UNLIMITED),
 
+  // Bringing a community in: the owner alone. The upload also takes the one-time key the owner made for the command.
+  "POST /api/admin/import/discord/check": can(OWNER, "write"),
+  "POST /api/admin/import/discord/start": can(OWNER, "write"),
+  "POST /api/admin/import/nodebb/start": can(OWNER, "write"),
+  "POST /api/admin/import/go": can(OWNER, "write"),
+  "POST /api/admin/import/pause": can(OWNER, "write"),
+  "POST /api/admin/import/resume": can(OWNER, "write"),
+  "POST /api/admin/import/cancel": can(OWNER, "write"),
+  "POST /api/admin/import/claim-link": can(OWNER, "write"),
+  "POST /api/admin/import/claim-link | for an admin's account": nobody,
+  "POST /api/admin/import/upload/start": can(OWNER, "write"),
+  "PUT /api/admin/import/upload/chunk?seq&kind": can(OWNER, "write"),
+  "PUT /api/admin/import/upload/chunk?seq&kind | with the import key": can(EVERYONE, "write"),
+  "PUT /api/admin/import/upload/chunk?seq&kind | with a wrong import key": nobody,
+  "POST /api/admin/import/upload/done": can(OWNER, "write"),
+  "POST /api/admin/import/upload/done | with the import key": can(EVERYONE, "write"),
+  "POST /api/admin/import/upload/done | with a wrong import key": nobody,
+  "POST /api/admin/import/upload/attach": can(EVERYONE, "write"),
+  "POST /api/admin/import/upload/attach | without the key": nobody,
+  "POST /api/admin/import/upload/go": can(EVERYONE, "write"),
+  "POST /api/admin/import/upload/go | without the key": nobody,
+  "POST /api/admin/import/upload/go | a key that ran out": nobody,
+  "POST /api/admin/import/upload/go | the key's maker signed out": nobody,
+  "POST /api/admin/import/upload/go | the key's maker isn't the owner": nobody,
+  // A one-time link, for an imported member who has no password yet.
+  "POST /api/auth/claim": can(EVERYONE, "login"),
+  "POST /api/auth/claim | a wrong link": nobody,
+  "POST /api/auth/claim | the link ran out": nobody,
+  "POST /api/auth/claim | they have a password already": nobody,
+  "POST /api/auth/claim | they're an admin now": nobody,
+
   // Who owns the forum.
   "POST /api/ownership/offer": can(OWNER, "password-change"),
   "POST /api/ownership/accept": can(["admin"], "password-change"),
@@ -489,7 +520,7 @@ const GATES = Object.freeze({
   "POST /api/client-errors": "origin",
   "POST /api/vitals": "open",
 });
-const KEYED = /^POST \/(?:api\/(?:automod|relay|chat-link)\/|mcp\b|a2a\b)/;
+const KEYED = /^POST \/(?:api\/(?:automod|relay|chat-link|admin\/import\/upload\/(?:attach|go)$)\/?|mcp\b|a2a\b)| \| with the import key$/;
 export const gateOf = (action) => GATES[action.split(" | ")[0]] ?? (KEYED.test(action) ? "key" : "browser");
 
 /** Too many: most say 429. Reports from the browser itself are dropped without a word, and MCP puts its "no" in a 200. */

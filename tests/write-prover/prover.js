@@ -57,7 +57,7 @@ export function attempt(action, by, side = "theirs", { headers = (all) => all, l
       body: made.body ?? valueOf(recipe.body, { ...made, by }),
       headers: headers({ ...(recipe.noBrowser ? {} : browserHeaders(by)), ...own }),
     };
-  }, { limitersRefuse });
+  }, { limitersRefuse, web: recipe.web });
 }
 
 /** Did it do anything a refusal may not do? */

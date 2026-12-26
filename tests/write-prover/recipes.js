@@ -27,6 +27,7 @@
 // path are filled from it. `whose` is the id of the member the thing belongs to,
 // `by` who asks ("member", "owner", ...), `me` their id (null for a guest).
 import { createHmac } from "node:crypto";
+import { gzipSync } from "node:zlib";
 import { png } from "../helpers/png.js";
 import { registration, signIn } from "./passkey.js";
 import { DAY, ORIGIN, PASSWORD, PEOPLE, SECRETS, TOTP_SECRET, add, agentToken, get, nameOf, networkHash, now, run, sealedEmail, sessionHash, sha256Hex } from "./world.js";
@@ -122,6 +123,31 @@ const tool = (name, make, args) => ({ make, headers: asAgent, noBrowser: true, b
 const makeDraft = (id = 1) => add("shared_drafts", { id, author_id: ADMIN, body: "news soon", board: "general", created_at: now(), updated_at: now() });
 const kidRequest = async (more = {}) => add("kid_requests", { id: 1, code: "KIDCODE1", parent_email: await sealedEmail("kid-request:KIDCODE1"), region: "FL", status: "waiting", created_at: now(), ...more });
 const offer = () => add("ownership_offers", { id: 1, from_id: OWNER, to_id: ADMIN, created_at: now(), expires_at: now() + DAY });
+
+// The old-forum importer.
+const BOT_TOKEN = "t".repeat(60);
+const GUILD = "1".repeat(18);
+const importConsent = { ownerOfForum: true, membersTold: true };
+const PIECE = gzipSync("{}");
+const UPLOADED = { summary: { posts: 0, imageBytes: 0, images: 0, members: 0, places: [] }, pieces: { records: 0, images: 0 } };
+const importJob = (status, settings = {}) => add("import_jobs", { id: 1, source: "phpbb", status, community_name: "old place", settings_json: JSON.stringify(settings), runner_json: "{}", created_at: now(), updated_at: now() });
+const pieceQuery = { query: { seq: 1, kind: "records" } };
+/** An import in `status`, asked from the import page. */
+const importing = (status, body = {}) => plain(body, () => { importJob(status); return body === PIECE ? pieceQuery : {}; });
+/** The same, asked by the command, with the key `maker` made for it. */
+const keyedImport = (status, body = {}, { key = LINK, until = DAY, maker = "owner", session: keySession } = {}) =>
+  withKey({ "X-Import-Key": key }, async () => {
+    importJob(status, { createdBy: PEOPLE[maker].id, keyHash: await sha256Hex(LINK), keyUntil: now() + until, keySession: keySession ?? await sessionHash(maker) });
+    return body === PIECE ? pieceQuery : {};
+  }, body);
+const claimToken = (letter = "L", until = 9_000_000_000) => `1.${Buffer.from("7").toString("base64url")}.${until}.${letter.repeat(43)}`;
+/** An old member nobody has claimed yet, with a link that works. */
+const imported = (user = {}, token = claimToken()) => async () => {
+  importJob("done");
+  const id = add("users", { username: "old_friend", username_key: "old_friend", password_salt: "s", password_hash: "!", role: "member", created_at: now(), ...user });
+  add("import_members", { job_id: 1, source_id: "7", user_id: id, claim_code_hash: await sha256Hex(token) });
+  return {};
+};
 
 export const RECIPES = {
   // Getting in and out.
@@ -429,6 +455,36 @@ export const RECIPES = {
   "POST /api/admin/wempo-chat/reports/:id/resolve": plain({ action: "dismiss" }, () => ({ id: 1 })),
   "DELETE /api/admin/wempo-chat/lobby/:id": plain(undefined, () => ({ id: 1 })),
   "POST /api/admin/wempo-chat/accounts": plain({ username: "x", disabled: true }),
+
+  // Bringing a community in.
+  "POST /api/admin/import/discord/check": { ...plain({ token: BOT_TOKEN }), web: (url) => (url.endsWith("/guilds") ? [{ id: GUILD, name: "snacks" }] : { id: "1", username: "bot" }) },
+  "POST /api/admin/import/discord/start": plain({ token: BOT_TOKEN, guildId: GUILD, consent: { ownerOfServer: true, membersTold: true, noPrivate: true } }),
+  "POST /api/admin/import/nodebb/start": { ...plain({ address: "https://old.example", consent: importConsent }), web: () => ({ siteTitle: "old place" }) },
+  "POST /api/admin/import/go": importing("scanned"),
+  "POST /api/admin/import/pause": importing("importing"),
+  "POST /api/admin/import/resume": importing("paused"),
+  "POST /api/admin/import/cancel": importing("scanning"),
+  "POST /api/admin/import/claim-link": plain({ jobId: 1, sourceId: "7" }, imported()),
+  "POST /api/admin/import/claim-link | for an admin's account": plain({ jobId: 1, sourceId: "7" }, imported({ role: "moderator" })),
+  "POST /api/admin/import/upload/start": plain({ source: "phpbb", communityName: "old place", consent: importConsent }),
+  "PUT /api/admin/import/upload/chunk?seq&kind": importing("scanning", PIECE),
+  "PUT /api/admin/import/upload/chunk?seq&kind | with the import key": keyedImport("scanning", PIECE),
+  "PUT /api/admin/import/upload/chunk?seq&kind | with a wrong import key": keyedImport("scanning", PIECE, { key: "W".repeat(43) }),
+  "POST /api/admin/import/upload/done": importing("scanning", UPLOADED),
+  "POST /api/admin/import/upload/done | with the import key": keyedImport("scanning", UPLOADED),
+  "POST /api/admin/import/upload/done | with a wrong import key": keyedImport("scanning", UPLOADED, { key: "W".repeat(43) }),
+  "POST /api/admin/import/upload/attach": keyedImport("scanning", { fileBytes: 500 }),
+  "POST /api/admin/import/upload/attach | without the key": importing("scanning", { fileBytes: 500 }),
+  "POST /api/admin/import/upload/go": keyedImport("scanned"),
+  "POST /api/admin/import/upload/go | without the key": importing("scanned"),
+  "POST /api/admin/import/upload/go | a key that ran out": keyedImport("scanned", {}, { until: -1 }),
+  "POST /api/admin/import/upload/go | the key's maker signed out": keyedImport("scanned", {}, { session: "nobody's" }),
+  "POST /api/admin/import/upload/go | the key's maker isn't the owner": keyedImport("scanned", {}, { maker: "admin" }),
+  "POST /api/auth/claim": plain({ token: claimToken(), password: NEW_PASSWORD }, imported()),
+  "POST /api/auth/claim | a wrong link": plain({ token: claimToken("W"), password: NEW_PASSWORD }, imported()),
+  "POST /api/auth/claim | the link ran out": plain({ token: claimToken("L", 1_000_000_000), password: NEW_PASSWORD }, imported({}, claimToken("L", 1_000_000_000))),
+  "POST /api/auth/claim | they have a password already": plain({ token: claimToken(), password: NEW_PASSWORD }, imported({ password_hash: "h" })),
+  "POST /api/auth/claim | they're an admin now": plain({ token: claimToken(), password: NEW_PASSWORD }, imported({ role: "moderator" })),
 
   // Who owns the forum.
   "POST /api/ownership/offer": plain(() => ({ username: "colleague", ...proof() })),

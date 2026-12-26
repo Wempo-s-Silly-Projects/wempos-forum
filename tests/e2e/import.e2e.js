@@ -55,6 +55,9 @@ before(async () => {
   await switchImport(true);
 });
 after(async () => {
+  // So do the tags its boards became: the next files count tags.
+  const { tags } = await owner.expectStatus(200, "GET", "/api/tags");
+  for (const { id } of tags) await owner.expectStatus(200, "DELETE", `/api/admin/tags/${id}`);
   await switchImport(false);
   // The next file signs in as the owner too, without a code.
   await owner.expectStatus(200, "POST", "/api/me/totp/disable", { currentPassword: PASSWORD, code: await codeAt(TOTP_STEP) });
