@@ -422,13 +422,15 @@ export function ranScopes(module: Module, hash: string, { ends, marks }: Report)
   return module.scopes.map(({ id }) => id).filter((id) => ran.has(id));
 }
 
-// One hash over everything a test depends on in this file, given the scopes it
-// ran and the exported data it could read; null when one of those is gone.
-export function printOf(module: Module, ran: readonly string[], data: readonly string[]): string | null {
+// Everything reached from these scopes, by following the names they mention:
+// its hash for a scope, and where it comes from for an import. Null when one
+// of the scopes isn't there.
+function reach(module: Module, from: readonly string[]): { lines: Map<string, string>; locals: Set<string> } | null {
   const scopes = new Map(module.scopes.map((scope) => [scope.id, scope]));
   const imported = new Map(module.names.map((name) => [name.local, name]));
   const lines = new Map<string, string>();
-  const queue = ["", ...data.map((name) => `#${name}`), ...ran];
+  const locals = new Set<string>();
+  const queue = ["", ...from];
   for (let id = queue.pop(); id !== undefined; id = queue.pop()) {
     if (lines.has(id)) continue;
     const scope = scopes.get(id);
@@ -436,10 +438,25 @@ export function printOf(module: Module, ran: readonly string[], data: readonly s
     lines.set(id, scope.hash);
     for (const name of scope.uses) {
       const source = imported.get(name);
-      if (source) lines.set(`import ${name}`, `${source.name} ${source.from}`);
-      else queue.push(`#${name}`);
+      if (source) {
+        lines.set(`import ${name}`, `${source.name} ${source.from}`);
+        locals.add(name);
+      } else queue.push(`#${name}`);
     }
   }
-  const sorted = [...lines].map(([id, hash]) => `${id} ${hash}`).sort();
+  return { lines, locals };
+}
+
+// The imported names, as the file calls them, that code which ran could read.
+export function importsReached(module: Module, ran: readonly string[]): ReadonlySet<string> | null {
+  return reach(module, ran)?.locals ?? null;
+}
+
+// One hash over everything a test depends on in this file, given the scopes it
+// ran and the exported data it could read; null when one of those is gone.
+export function printOf(module: Module, ran: readonly string[], data: readonly string[]): string | null {
+  const reached = reach(module, [...data.map((name) => `#${name}`), ...ran]);
+  if (reached === null) return null;
+  const sorted = [...reached.lines].map(([id, hash]) => `${id} ${hash}`).sort();
   return createHash("sha256").update(sorted.join("\n")).digest("hex").slice(0, 24);
 }

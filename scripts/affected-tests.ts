@@ -53,8 +53,8 @@ import { stripTypeScriptTypes } from "node:module";
 import { availableParallelism } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { markBranches, printOf, ranScopes, readModule, toJavaScript } from "./function-prints.ts";
-import type { Module } from "./function-prints.ts";
+import { importsReached, markBranches, printOf, ranScopes, readModule, toJavaScript } from "./function-prints.ts";
+import type { ImportedName, Module } from "./function-prints.ts";
 import { printOfSchema, readSchema } from "./schema-prints.ts";
 import type { Schema } from "./schema-prints.ts";
 import { canFollow, readProgramTrace, STRACE } from "./program-trace.ts";
@@ -126,6 +126,10 @@ export function findTests(root: string): string[] {
   const exclude = (entry: string): boolean => SKIPPED_DIRS.has(entry.split(sep).at(-1) ?? "");
   return [...new Set(globSync(TEST_PATTERNS, { cwd: root, exclude }))].sort();
 }
+
+// Every file a test touched when it passed: its content then, and which parts
+// of it ran; null when that isn't known.
+type Loaded = ReadonlyMap<string, { hash: string; ran: string | null }>;
 
 // Hashes one entry of an input list. Results are kept for the whole run, so a
 // file edited while the tests run is recorded as it was, and runs again.
@@ -212,19 +216,21 @@ export class Hasher {
     return null;
   }
 
-  // Whether an entry of a record still holds. `loaded` is every file the test
-  // touched back then.
-  same(line: string, loaded: ReadonlySet<string>): boolean {
+  // Whether an entry of a record still holds.
+  same(line: string, loaded: Loaded): boolean {
     const [kind = "", path = "", hash = "", ran = ""] = line.split("\t");
     if (kind === "q") return this.schemaHash(path, ran) === hash;
     if (kind !== "f") return this.hash(kind, path) === hash;
     if (this.hash("c", path) === hash) return true;
     const change = this.#change(path, hash);
     if (change === null || !this.#samePrint(path, hash, ran, this.#dataRead(path, hash, loaded))) return false;
-    // An import of a module the test never loaded would run new code. A new
-    // export only shows to code that holds the whole module as one object.
+    // An import of a module the test never loaded would run new code. A new or
+    // dropped export shows to code that holds the whole module as one object,
+    // and a dropped one also to whoever asks for it, used or not.
+    const files = [...loaded.keys()];
     return change.imports.every((file) => loaded.has(file)) &&
-      (!change.exports || ![...loaded].some((file) => this.#holdsWhole(file, path)));
+      (!change.exports || !files.some((file) => this.#holdsWhole(file, path))) &&
+      (change.dropped.length === 0 || !files.some((file) => this.#namesTaken(file, path).some(({ name }) => change.dropped.includes(name))));
   }
 
   // The part of the database that SQL with these words can reach. The finished
@@ -256,27 +262,46 @@ export class Hasher {
     return schema;
   }
 
-  // The exported data of a module that other loaded files take. All of it when
-  // one of them holds the whole module, or when it isn't clear who loaded it.
-  #dataRead(path: string, hash: string, loaded: ReadonlySet<string>): readonly string[] {
+  // The exported data of a module that code in other loaded files could read:
+  // what ran there has to mention it. All of it when one of them holds the
+  // whole module, or when it isn't clear who loaded it.
+  #dataRead(path: string, hash: string, loaded: Loaded): readonly string[] {
     const data = this.keptModule(hash)?.data ?? [];
     if (data.length === 0) return data;
-    const taken = new Set<string>();
-    for (const file of loaded) {
+    let takers = 0;
+    const read = new Set<string>();
+    for (const [file, then] of loaded) {
       if (this.#holdsWhole(file, path)) return data;
-      for (const name of this.#namesTaken(file, path)) taken.add(name);
+      const taken = this.#namesTaken(file, path);
+      if (taken.length === 0) continue;
+      takers += 1;
+      const reached = this.#reached(then);
+      // A name without a local one is handed on, to who knows whom.
+      for (const { name, local } of taken) if (reached === null || local === "" || reached.has(local)) read.add(name);
     }
-    return taken.size === 0 ? data : data.filter((name) => taken.has(name));
+    return takers === 0 ? data : data.filter((name) => read.has(name));
   }
 
-  readonly #taken = new Map<string, Map<string, string[]>>();
-  #namesTaken(file: string, target: string): readonly string[] {
+  readonly #reachedBy = new Map<string, ReadonlySet<string> | null>();
+  #reached({ hash, ran }: { hash: string; ran: string | null }): ReadonlySet<string> | null {
+    if (ran === null) return null;
+    const key = `${hash}\t${ran}`;
+    const known = this.#reachedBy.get(key);
+    if (known !== undefined) return known;
+    const module = this.keptModule(hash);
+    const reached = module && importsReached(module, ran.split(",").filter(Boolean));
+    this.#reachedBy.set(key, reached);
+    return reached;
+  }
+
+  readonly #taken = new Map<string, Map<string, ImportedName[]>>();
+  #namesTaken(file: string, target: string): readonly ImportedName[] {
     let byFile = this.#taken.get(file);
     if (byFile === undefined) {
       byFile = new Map();
       const names = /\.[cm]?[jt]s$/.test(file) && !file.includes("/vendor/") ? this.module(file)?.names ?? [] : [];
-      for (const { from, name } of names) {
-        const source = this.resolve(from, file);
+      for (const name of names) {
+        const source = this.resolve(name.from, file);
         if (source !== null) byFile.set(source, [...byFile.get(source) ?? [], name]);
       }
       this.#taken.set(file, byFile);
@@ -297,10 +322,10 @@ export class Hasher {
   }
 
   // What an edit did to a module's imports and exports: the files it imports
-  // on top, and whether it exports more. Null when it did anything that could
+  // on top, whether it exports other names, and which are gone. Null when it did anything that could
   // reach a test whatever functions it ran.
-  readonly #changes = new Map<string, { imports: string[]; exports: boolean } | null>();
-  #change(path: string, hash: string): { imports: string[]; exports: boolean } | null {
+  readonly #changes = new Map<string, Change | null>();
+  #change(path: string, hash: string): Change | null {
     const key = `${path}\t${hash}`;
     const known = this.#changes.get(key);
     if (known !== undefined) return known;
@@ -309,8 +334,9 @@ export class Hasher {
     return change;
   }
 
-  #compare(path: string, before: Module | null, now: Module | null): { imports: string[]; exports: boolean } | null {
-    if (!before || !now || now.exports.includes("*") || !before.exports.every((name) => now.exports.includes(name))) return null;
+  #compare(path: string, before: Module | null, now: Module | null): Change | null {
+    if (!before || !now || now.exports.includes("*") || before.exports.includes("*")) return null;
+    const dropped = before.exports.filter((name) => !now.exports.includes(name));
     // The old imports, still in the old order, with others in between.
     const added: string[] = [];
     let next = 0;
@@ -325,7 +351,7 @@ export class Hasher {
     });
     // Two modules that import each other can find one another half loaded.
     if (!allThere || imports.some((file) => file === null || this.#reaches(file, path))) return null;
-    return { imports: imports.filter((file) => file !== null), exports: now.exports.some((name) => !before.exports.includes(name)) };
+    return { imports: imports.filter((file) => file !== null), exports: dropped.length > 0 || now.exports.some((name) => !before.exports.includes(name)), dropped };
   }
 
   #reaches(from: string, target: string): boolean {
@@ -410,6 +436,7 @@ export class Hasher {
   }
 }
 
+interface Change { imports: string[]; exports: boolean; dropped: string[] }
 interface Package { type?: unknown; imports?: Record<string, unknown>; exports?: unknown }
 
 function readPackage(root: string): Package {
@@ -463,7 +490,10 @@ export function choose(options: Options, files: readonly string[], hasher: Hashe
     if (record.inputs[0] !== base) return { file, run: true, why: "Node, packages or the runner changed" };
     if (now - record.at > MAX_AGE_MS || record.at > now) return { file, run: true, why: "last passed over a day ago" };
     const inputs = record.inputs.slice(1);
-    const loaded = new Set(inputs.filter((line) => /^[cf]\t/.test(line)).map((line) => line.split("\t")[1] ?? ""));
+    const loaded = new Map(inputs.filter((line) => /^[cf]\t/.test(line)).map((line) => {
+      const [kind, path = "", hash = "", ran = ""] = line.split("\t");
+      return [path, { hash, ran: kind === "f" ? ran : null }];
+    }));
     const changed = inputs.find((line) => !hasher.same(line, loaded));
     return changed === undefined ? { file, run: false, why: "nothing it reads changed" } : { file, run: true, why: `${changed.split("\t")[1]} changed` };
   });

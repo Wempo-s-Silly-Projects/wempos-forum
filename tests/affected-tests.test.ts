@@ -206,7 +206,7 @@ const EDITS: readonly { name: string; edit: (lib: string) => string; back: reado
   { name: "a function one test runs", edit: (lib) => lib.replace("toUpperCase()", "trim()"), back: [USED] },
   { name: "a constant that function mentions", edit: (lib) => lib.replace("LOUD = 2", "LOUD = 3"), back: [USED] },
   { name: "a constant only the other function mentions", edit: (lib) => lib.replace("QUIET = 1", "QUIET = 0"), back: [] },
-  { name: "exported data, which anyone can read", edit: (lib) => lib.replace("max: 10", "max: 11"), back: [IDLE, USED] },
+  { name: "exported data, which only code that never ran in the other test reads", edit: (lib) => lib.replace("max: 10", "max: 11"), back: [IDLE] },
   { name: "a new private helper", edit: (lib) => lib.replace("export function whisper", "const extra = (): number => 1;\nexport function whisper"), back: [] },
   { name: "a new helper named like a global that function uses", edit: (lib) => `${lib}\nfunction String(): string { return ""; }`, back: [USED] },
   { name: "a new export", edit: (lib) => `${lib}\nexport const MORE = 1;`, back: ["tests/whole.test.ts"] },
@@ -271,6 +271,31 @@ test("exported data brings back the tests that can read it", async (t) => {
   assert.deepEqual(repo.selected(), [PASSED_ON, TYPED]);
   repo.write("src/data.ts", `${DATA}export const FOUR = 4;\n`);
   assert.deepEqual(repo.selected(), [PASSED_ON, TYPED]);
+  // One that goes can only be missed by who asked for it.
+  repo.write("src/data.ts", DATA.replace("export const TWO = 2;\n", ""));
+  assert.deepEqual(repo.selected(), [PASSED_ON, TYPED]);
+  repo.write("src/data.ts", DATA.replace("export const ONE = 1;\n", ""));
+  assert.deepEqual(repo.selected(), [LAZY, NAMED, PASSED_ON, SPACE, TYPED].sort());
+});
+
+test("exported data counts when the code that mentions it ran", async (t) => {
+  const user = `import { LIMIT as MOST, START } from "./data.ts"; export { NAME } from "./data.ts"; const first = START;
+    export function most(on: boolean): number { if (on) { return MOST; } return first; }
+    export function other(): number { return 0; }`;
+  const uses = (code: string): string => `${HEAD} import { most, other } from "../src/user.ts"; test("u", () => { assert.ok(${code} >= 0); });`;
+  const [ran, notThere, never] = ["tests/a-ran.test.ts", "tests/b-not-there.test.ts", "tests/c-never.test.ts"];
+  const data = 'export const LIMIT = 50;\nexport const START = 1;\nexport const NAME = "x";\n';
+  const repo = makeRepo(t, { "src/data.ts": data, "src/user.ts": user, [ran]: uses("most(true)"), [notThere]: uses("most(false)"), [never]: uses("other()") });
+  assert.deepEqual((await repo.run()).failed, []);
+  assert.deepEqual(repo.selected(), []);
+  repo.write("src/data.ts", data.replace("50", "60"));
+  assert.deepEqual(repo.selected(), [ran]);
+  repo.write("src/data.ts", data.replace("START = 1", "START = 2"));
+  assert.deepEqual(repo.selected(), [ran, notThere, never], "read while the module loads");
+  repo.write("src/data.ts", data.replace('"x"', '"y"'));
+  assert.deepEqual(repo.selected(), [ran, notThere, never], "handed on to who knows whom");
+  repo.write("src/data.ts", data.replace("export const LIMIT = 50;\n", ""));
+  assert.deepEqual(repo.selected(), [ran, notThere, never], "its import no longer works");
 });
 
 test("what ran is believed only when it is known: a killed process or a read of source text counts whole files", async (t) => {
