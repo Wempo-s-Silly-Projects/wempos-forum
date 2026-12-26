@@ -28,7 +28,7 @@
 //     (no database);
 //   - one read looks the id up in the import maps the writer keeps anyway:
 //     import_posts (source post id -> post) and import_topics (source topic
-//     id -> topic start, one row per topic, migration 0142);
+//     id -> topic start, one row per topic, migration 0160);
 //   - only finished ('done') import jobs of the matching source count, the
 //     newest first.
 // Staff permalinks (api/permalinks.ts) are checked first and win.

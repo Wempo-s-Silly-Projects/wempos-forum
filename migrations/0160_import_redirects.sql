@@ -1,4 +1,4 @@
--- 0142: import redirects (2026-12-26). Old forum links are worked out by
+-- 0160: import redirects (2026-12-26). Old forum links are worked out by
 -- rule (api/import/redirects.ts) instead of one site_settings row per old
 -- address, which a big forum could never afford on the free plan's daily
 -- written rows. Posts are found through import_posts (0140); topics need
