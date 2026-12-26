@@ -30,8 +30,7 @@
 //      body bound once instead of looked up per reply;
 //   3. the attachments of the post and its replies;
 //   4. the poll, only when there is one.
-// Every rule is the one the old reads applied (canViewPost, listReplies,
-// attachSubReplyCounts, subscriberFlagForViewer, bookmarkFlagForViewer,
+// Every rule is the one the old reads applied (canViewPost, subscriberFlagForViewer, bookmarkFlagForViewer,
 // threadMuteFlagForViewer, pollPayload): the responses are byte-for-byte the
 // same (scripts/cost/compare.ts, tests/post-detail-budget.test.ts).
 import { forumDb } from "./core/forum-db.ts";
@@ -118,7 +117,8 @@ export function detailFlags(row: Row, viewer: Viewer) {
   };
 }
 
-// attachSubReplyCounts' count, as a column of the replies query.
+// How many replies under a reply this viewer can see, as a column of the
+// replies query.
 function subReplyCountSql(showAll: boolean, viewer: Viewer): string {
   if (showAll) return "(SELECT COUNT(*) FROM posts c WHERE c.parent_id = p.id) AS sub_reply_count";
   return "(SELECT COUNT(*) FROM posts c WHERE c.parent_id = p.id AND ((c.visibility = 'public' AND NOT " +
@@ -126,11 +126,14 @@ function subReplyCountSql(showAll: boolean, viewer: Viewer): string {
     ") AS sub_reply_count";
 }
 
-// listReplies (first page, newest 100 shown oldest first) + its attachments
-// lookup with the detail post folded in + attachSubReplyCounts, in one
-// replies statement. Nuke rule (v3.0.1) as in listReplies: the author bypass
-// binds -1 for every viewer.
-export async function detailReplies(env: Env, row: Row, viewer: Viewer, showAll: boolean, detailDepth: number) {
+// One page of direct replies (the newest 100 below `before`, shown oldest
+// first), each with its sub-reply count, plus the attachments of the page and
+// of the post itself. Serves the thread view and GET /api/posts/<id>/replies.
+// Nuke rule (v3.0.1): the author bypass binds -1 for every viewer, so nobody
+// gets hidden or banned replies inline without showAll.
+export async function detailReplies(
+  env: Env, row: Row, viewer: Viewer, showAll: boolean, detailDepth: number, before: number | null = null,
+) {
   const viewerId = viewer ? viewer.id : null;
   const postId = Number(row.id);
   const blockFilter = showAll ? "" : viewerBlockFilterSql(viewer, "p.author_id");
@@ -138,10 +141,10 @@ export async function detailReplies(env: Env, row: Row, viewer: Viewer, showAll:
   const visibilityFilter = showAll ? "" : "AND ((p.visibility = 'public' AND NOT " + ACTIVE_BAN_SQL("p.author_id") + ") OR p.author_id = ?) ";
   const sql = SELECT_PREFIX + subReplyCountSql(showAll, viewer) + ", " +
     POST_COLUMNS.replace(PARENT_BODY_SQL, "? AS parent_body") +
-    "WHERE p.parent_id = ? " + visibilityFilter + blockFilter + "ORDER BY p.id DESC LIMIT 101";
+    "WHERE p.parent_id = ? " + (before === null ? "" : "AND p.id < ? ") + visibilityFilter + blockFilter + "ORDER BY p.id DESC LIMIT 101";
   const values: unknown[] = [
     ...(showAll ? [] : [-1, ...blockBinds]),
-    row.body ?? null, viewerId || -1, postId,
+    row.body ?? null, viewerId || -1, postId, ...(before === null ? [] : [before]),
     ...(showAll ? [] : [-1]), ...blockBinds,
   ];
   const db = forumDb(env);

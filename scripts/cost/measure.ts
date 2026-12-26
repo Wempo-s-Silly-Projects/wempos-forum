@@ -35,7 +35,7 @@ import { pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
 
 type Viewers = Record<string, string | null>;
-interface Counter { rowsRead: number; rowsWritten: number; statements: number }
+export interface Counter { rowsRead: number; rowsWritten: number; statements: number; queries?: number }
 
 const DB_ID = "00000000-0000-0000-0000-00000000c057";
 
@@ -45,6 +45,7 @@ export function countingDb(db: D1Database, counter: Counter, log?: (sql: string,
   const add = (meta: { rows_read?: number; rows_written?: number } | undefined, sql = "") => {
     log?.(sql, Number(meta?.rows_read ?? 0));
     counter.statements += 1;
+    counter.queries = (counter.queries ?? 0) + 1;
     counter.rowsRead += Number(meta?.rows_read ?? 0);
     counter.rowsWritten += Number(meta?.rows_written ?? 0);
   };
@@ -89,6 +90,8 @@ export function countingDb(db: D1Database, counter: Counter, log?: (sql: string,
     async batch(statements: D1PreparedStatement[]) {
       const reals = statements.map((s) => unwrap.get(s) ?? s);
       const results = await db.batch(reals);
+      // Cloudflare counts a batch() as one query against the per-request limit.
+      counter.queries = (counter.queries ?? 0) + 1 - results.length;
       results.forEach((r, i) => add(r.meta, "[batch] " + (sqlOf.get(reals[i] as object) ?? "")));
       return results;
     },
