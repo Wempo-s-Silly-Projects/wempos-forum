@@ -72,6 +72,7 @@ const BUILD_PREFIXES = ["/js/", "/locales/"];
 const BUILD_FILES = new Set(["/styles.css", "/responsive.css", "/fun.css", "/maintenance.css"]);
 // Media is the same in every build, so it's plain cache-first.
 const MEDIA_PREFIXES = ["/icons/", "/img/", "/fonts/"];
+const ICON_PREFIX = "/icons/lucide/"; // also in the start-up archive
 const MEDIA_FILES = new Set(["/og-image.png", "/og-image.svg"]);
 
 const isBuildFile = (url) => BUILD_FILES.has(url.pathname) || BUILD_PREFIXES.some((prefix) => url.pathname.startsWith(prefix));
@@ -452,6 +453,12 @@ async function cacheFirstMedia(request) {
   return response;
 }
 
+async function iconFile(event) {
+  const build = await buildForClient(event.clientId);
+  const hit = build && await fileFromBuild(build, event.request.url).catch(() => null);
+  return hit || cacheFirstMedia(event.request);
+}
+
 // Drops build caches no open tab needs (and their client notes).
 async function pruneCaches() {
   const windows = self.clients && typeof self.clients.matchAll === "function"
@@ -509,6 +516,10 @@ self.addEventListener("fetch", (event) => {
   }
   if (isBuildFile(url)) {
     event.respondWith(buildFile(event));
+    return;
+  }
+  if (url.pathname.startsWith(ICON_PREFIX)) {
+    event.respondWith(iconFile(event));
     return;
   }
   if (isMedia(url)) event.respondWith(cacheFirstMedia(request));

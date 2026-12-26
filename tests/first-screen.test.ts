@@ -30,8 +30,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { makeAssets, makeEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedBan, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
-import { acceptLanguages, firstScreenPath, renderFirstScreen } from "../api/first-screen.ts";
+import { acceptLanguages, firstScreenPath, renderFirstScreen, SIGN_IN_SCREEN } from "../api/first-screen.ts";
 import { routeForPath } from "#client/router.js";
+import { searchPath } from "#client/early-fetch.js";
+import { searchApiPath } from "#client/search-filters.js";
 
 const SHELL = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 const localeFile = (code: string) => {
@@ -197,10 +199,67 @@ test("first screen: only the plain home feed and a thread get one, matching the 
   assert.equal(at("/?view=new"), "/api/posts?sort=new");
   assert.equal(at("/posts/12"), "/api/posts/12");
   assert.equal(at("/", ["top-menu"]), null, "the top menu can pick the view client-side");
-  assert.equal(at("/?q=hi"), null);
+  assert.equal(at("/?q=hi"), "/api/search?q=hi&in=replies");
+  assert.equal(at("/signin"), SIGN_IN_SCREEN);
   assert.equal(at("/c/general"), null);
   assert.equal(at("/users/alice"), null);
   assert.equal(renderFirstScreen("/api/posts", { posts: [] }), "", "an empty feed keeps the plain shell");
+});
+
+test("first screen: a search page carries its results, marked like the app's, and nobody's hidden words", async () => {
+  const w = await world();
+  const { res, html } = await page(w, "/?q=visibleok");
+  assert.equal(res.headers.get("Cache-Control"), "no-store");
+  const body = main(html);
+  assert.match(body, /<h2>search results<\/h2><p class="muted">results for “visibleok”<\/p><nav class="search-filters">/);
+  assert.match(body, /<article class="post-card" data-post-id="\d+">/);
+  const people = main((await page(w, "/?q=alic")).html);
+  assert.match(people, /<a href="\/users\/alice"><mark[^>]*>alic<\/mark>e<\/a>/);
+  for (const word of ["hiddenroottxt", "bannedtxt"]) {
+    const found = main((await page(w, "/?q=" + word)).html);
+    assert.doesNotMatch(found, /<article/, word);
+    assert.doesNotMatch(found, /<ul class="result-list">/, word);
+  }
+  for (const [who, name] of [["zzblocker", "blockedtxt"], ["zzblocked", "blockertxt"]] as const) {
+    const session = forgeSession(w.db, w.id[who]);
+    assert.doesNotMatch(main((await page(w, "/?q=" + name, session)).html), /<article/, who + " never sees the other side");
+  }
+  const staff = forgeSession(w.db, w.id.boss);
+  assert.doesNotMatch((await page(w, "/?q=visibleok", staff)).html, /data-first-screen/);
+});
+
+test("first screen: a search query and found text are escaped, spoilers stay masked", () => {
+  const chrome = { t: (key: string, vars?: Record<string, unknown>) => key + (vars?.query ?? ""), guest: true, view: "latest" as const };
+  const html = renderFirstScreen('/api/search?q=%3Cimg+src%3Dx%3E&in=replies', {
+    users: [{ username: '"><img src=x>', bio: "<img src=x>" }], posts: [],
+    replies: [{ id: 3, threadId: 2, body: "<img src=x> ||SECRETWORD||" }, { id: 4, threadId: "javascript:1", body: "BADTHREAD" }],
+  }, chrome);
+  assert.doesNotMatch(html, /<img/);
+  assert.doesNotMatch(html, /SECRETWORD|BADTHREAD/);
+  assert.match(html, /href="\/posts\/2"/);
+});
+
+test("first screen: the early search read is exactly the app's own", () => {
+  for (const path of ["/?q=hi", "/?q=a+b%26c", "/?q=%20caf%C3%A9%20", "/?q=x&since=week", "/?q=x&since=any&sort=new", "/?q=x&since=bogus&sort=relevant"]) {
+    const url = new URL("https://forum.test" + path);
+    const route = routeForPath(url.pathname, url.search);
+    assert.equal(route.name, "search", path);
+    assert.equal(searchPath(url), searchApiPath(route as Parameters<typeof searchApiPath>[0]), path);
+  }
+  for (const path of ["/", "/?q=", "/?q=+", "/?q=x&wt=1", "/search?q=x"]) {
+    assert.equal(searchPath(new URL("https://forum.test" + path)), null, path);
+  }
+});
+
+test("first screen: sign-in paints its form, which can't send a password before the app is ready", async () => {
+  const w = await world();
+  const body = main((await page(w, "/signin")).html);
+  assert.match(body, /data-first-screen/);
+  assert.match(body, /<form data-form="signin" method="post" action="\/signin">/, "never a GET, so never in the address bar or a log");
+  assert.match(body, /<button type="submit" class="button button-primary" disabled>/, "a disabled default button also stops Enter");
+  assert.match(body, /<input id="signin-password" name="password" type="password" autocomplete="current-password" required maxlength="128">/);
+  const viewer = forgeSession(w.db, w.id.viewer);
+  assert.doesNotMatch(main((await page(w, "/signin", viewer)).html), /signin-password/, "a signed-in member is sent home");
 });
 
 test("first screen: Accept-Language order is the browser's preference order", () => {

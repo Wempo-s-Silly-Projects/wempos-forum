@@ -23,7 +23,7 @@
 // exactly once, the same code line for line, with everything a page starts with in the first.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { tokenizer } from "acorn";
 import { BOOT_PACK_URL, REST_PACK_URL, blankComments, buildPacks, packBytes } from "../scripts/app-pack.ts";
@@ -36,9 +36,10 @@ const { boot, rest } = buildPacks("abc1234");
 test("the two archives hold every build file once", () => {
   const packed = [...Object.keys(boot.files), ...Object.keys(rest.files)];
   assert.equal(new Set(packed).size, packed.length, "no file twice");
-  const expected = [...buildManifest().build.filter((path) => !path.endsWith(".html")), "/locales/en.json"];
+  const expected = [...buildManifest().build.filter((path) => !path.endsWith(".html")), "/locales/en.json",
+    ...readdirSync(new URL("../public/icons/lucide/", import.meta.url)).filter((name) => name.endsWith(".svg")).map((name) => "/icons/lucide/" + name)];
   assert.deepEqual([...packed].sort(), [...expected].sort());
-  for (const path of ["/js/app.js", "/js/routes/feed.js", "/js/routes/post.js", "/js/routes/auth.js", "/locales/en.json"]) {
+  for (const path of ["/js/app.js", "/js/routes/feed.js", "/js/routes/post.js", "/js/routes/auth.js", "/locales/en.json", "/fun.css", "/icons/lucide/reply.svg"]) {
     assert.ok(boot.files[path], path);
   }
   assert.deepEqual(rest.manifest, buildManifest());

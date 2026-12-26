@@ -36,7 +36,8 @@
 import { attributeEscape } from "./seo.ts";
 import { maskSpoilers } from "./core/spoilers.ts";
 import { isSafeLinkUrl, parseBlocks, parseInline, type MarkdownBlock } from "../src/client/markdown.ts";
-import { homeFeedPath } from "../src/client/early-fetch.ts";
+import { homeFeedPath, searchPath } from "../src/client/early-fetch.ts";
+import { PAGE_KEYS, searchMarkup, signInMarkup } from "./first-screen-pages.ts";
 import type { AppRoute } from "../src/client/state.ts";
 
 type Json = Record<string, unknown>;
@@ -49,6 +50,9 @@ const THREAD_TEXT_MAX = 2400;
 const CARD_BLOCKS_MAX = 4;
 const THREAD_BLOCKS_MAX = 16;
 
+// The sign-in page reads nothing: its screen is only the form.
+export const SIGN_IN_SCREEN = "/signin";
+
 // firstScreenPath(route, url, optInModules) -> the API path the client's first
 // render reads for this page, or null when this page gets no first screen.
 // Home uses early-fetch's own rule, so the server and client always agree.
@@ -57,6 +61,8 @@ export function firstScreenPath(route: AppRoute, url: URL, optInModules: readonl
     const id = (route as { id?: unknown }).id;
     return typeof id === "number" && Number.isSafeInteger(id) && id > 0 ? "/api/posts/" + String(id) : null;
   }
+  if (route.name === "search") return searchPath(url);
+  if (route.name === "signin") return SIGN_IN_SCREEN;
   if (route.name !== "home") return null;
   const modulesOn = optInModules.join(",");
   return homeFeedPath(url, { querySelector: () => ({ getAttribute: () => modulesOn }) });
@@ -169,9 +175,9 @@ export const CHROME_KEYS = Object.freeze([
   "feed.introTitle", "intro.welcome", "intro.interestOnline", "intro.interestThemes", "intro.interestFlairs",
   "intro.interestBanners", "intro.interestMore", "auth.doorTitle", "auth.signInBody", "common.signIn",
   "security.passkeySignIn", "feed.recentActivity", "feed.viewLabel", "feed.viewActive", "feed.viewNewest",
-  "post.repliesTitle", "post.noReplies",
+  "post.repliesTitle", "post.noReplies", ...PAGE_KEYS,
 ]);
-export type Translate = (key: string) => string;
+export type Translate = (key: string, vars?: Record<string, string>) => string;
 export interface PageChrome { readonly t: Translate; readonly guest: boolean; readonly view: "latest" | "new" }
 
 function homeChromeTop(chrome: PageChrome): string {
@@ -203,6 +209,8 @@ function holdsHidden(value: unknown, depth = 0): boolean {
   return Object.values(record).some((item) => typeof item === "object" && holdsHidden(item, depth + 1));
 }
 
+const screen = (markup: string): string => `<div class="first-screen" data-first-screen>${markup}</div>`;
+
 // renderFirstScreen(path, data, chrome) -> the markup for <main>, or "" for
 // nothing. Every top-level piece carries data-first-screen.
 export function renderFirstScreen(path: string, data: unknown, chrome: PageChrome | null = null): string {
@@ -218,7 +226,9 @@ export function renderFirstScreen(path: string, data: unknown, chrome: PageChrom
     return `<div class="first-screen" data-first-screen>${opening}${repliesTitle}` +
       `${replies ? `<div class="post-list replies-list">${replies}</div>` : noReplies}</div>`;
   }
+  if (path === SIGN_IN_SCREEN) return chrome?.guest ? screen(signInMarkup(chrome.t)) : "";
   const cards = asPosts(json.posts).slice(0, FEED_CARDS_MAX).map((post) => postCard(post, CARD_TEXT_MAX, CARD_BLOCKS_MAX)).join("");
+  if (path.startsWith("/api/search?")) return chrome ? screen(searchMarkup(path, json, chrome.t, cards)) : "";
   if (!cards) return "";
   return `<div class="first-screen" data-first-screen>${chrome ? homeChromeTop(chrome) : ""}<div class="post-list">${cards}</div></div>`;
 }

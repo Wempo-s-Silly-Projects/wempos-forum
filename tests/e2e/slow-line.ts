@@ -83,7 +83,8 @@ function fromForum(target: URL, request: http2.Http2ServerRequest): Promise<Answ
   return new Promise((resolve, reject) => {
     const upstream = http.request({
       host: target.hostname, port: target.port, method: request.method, path: request.url,
-      headers: { ...headers, host: target.host, "accept-encoding": "identity" },
+      // The forum checks a write's Origin against its own address, not this front's.
+      headers: { ...headers, host: target.host, "accept-encoding": "identity", ...(headers.origin ? { origin: target.origin } : {}) },
     }, (reply) => {
       const parts: Buffer[] = [];
       reply.on("data", (part: Buffer) => parts.push(part));

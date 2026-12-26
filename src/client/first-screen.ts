@@ -26,6 +26,25 @@
 
 let used = false;
 
+type Field = HTMLInputElement;
+const fieldsOf = (nodes: readonly Node[]): Field[] =>
+  nodes.flatMap((node) => Array.from((node as Partial<ParentNode>).querySelectorAll?.<Field>("input[id]") ?? []));
+
+// The sign-in form is typed into before the app is up: what's in it, and the
+// cursor, move to the app's own form. The app's own values always win.
+export function carryTyping(old: readonly Node[], fresh: readonly Node[], active: Element | null = globalThis.document?.activeElement ?? null): void {
+  const targets = new Map(fieldsOf(fresh).map((field) => [field.id, field]));
+  for (const field of fieldsOf(old)) {
+    const target = targets.get(field.id);
+    if (!target) continue;
+    if (field.value && !target.value) target.value = field.value;
+    if (field !== active) continue;
+    const { selectionStart, selectionEnd } = field;
+    target.focus();
+    if (selectionStart !== null && target.value === field.value) target.setSelectionRange(selectionStart, selectionEnd);
+  }
+}
+
 // holdFirstScreen(main) -> true when main still shows the server's first
 // screen and the caller should NOT clear main; only ever true once.
 export function holdFirstScreen(main: HTMLElement, Observer: typeof MutationObserver = MutationObserver): boolean {
@@ -38,6 +57,7 @@ export function holdFirstScreen(main: HTMLElement, Observer: typeof MutationObse
     const cleared = old.every((node) => node.parentNode !== main);
     if (!added && !cleared) return;
     observer.disconnect();
+    carryTyping(old, Array.from(main.childNodes).filter((node) => !old.includes(node)));
     for (const node of old) if (node.parentNode === main) node.remove();
   });
   observer.observe(main, { childList: true });

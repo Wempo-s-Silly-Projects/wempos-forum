@@ -153,7 +153,7 @@ import {
 } from "./api/core/login-required.ts";
 import { attributeEscape, withPageHead } from "./api/seo.ts";
 import {
-  acceptLanguages, firstScreenPath, localeStrings, renderFirstScreen, type PageChrome,
+  acceptLanguages, firstScreenPath, localeStrings, renderFirstScreen, SIGN_IN_SCREEN, type PageChrome,
 } from "./api/first-screen.ts";
 import { DEFAULT_SITE_NAME, createTranslator, detectLocale } from "./src/client/i18n.ts";
 import { markFirstScreenRead } from "./api/core/first-screen-read.ts";
@@ -238,7 +238,8 @@ async function stampedAssetResponse(assetResponse: Response, env: Env, request: 
   // First screen: only a real 200 page the visitor may see gets one.
   // Staff get none: their reads can hold the desk view (hidden posts, banned
   // members' replies), and a saved copy of a page must never hold those.
-  const firstScreenPathRead = guest || assetResponse.status !== 200 ? Promise.resolve(null)
+  // A members-only guest still gets the sign-in form: it holds no forum data.
+  const firstScreenPathRead = (guest && routeName !== "signin") || assetResponse.status !== 200 ? Promise.resolve(null)
     : Promise.all([optInRead, notStaff(request, env)])
       .then(([optIn, allowed]) => allowed ? firstScreenPath(routeForPath(url.pathname, url.search), url, optIn) : null);
   const firstScreenRead = firstScreenPathRead.then((path) => readFirstScreen(request, env, ctx, path));
@@ -406,6 +407,7 @@ async function notStaff(request: Request, env: Env): Promise<boolean> {
 // but a 200 JSON answer means no first screen (the page loads as before).
 async function readFirstScreen(request: Request, env: Env, ctx: ExecutionContext, path: string | null): Promise<FirstScreenRead | null> {
   if (!path || request.method !== "GET") return null;
+  if (path === SIGN_IN_SCREEN) return { path, data: {} };
   try {
     const apiUrl = new URL(path, request.url);
     const headers = new Headers(request.headers);
@@ -457,7 +459,7 @@ async function readPageChrome(
       siteName: brand.name || DEFAULT_SITE_NAME, tagline: brand.tagline || "", footer: brand.footer || "",
     });
     return {
-      t: (key) => translator.t(key),
+      t: (key, vars) => translator.t(key, vars),
       guest: !(session && session.user),
       view: url.searchParams.get("view") === "new" ? "new" : "latest",
     };

@@ -28,7 +28,7 @@
 // commented files stay public at their own addresses.
 //
 // - boot: what app.js, home, a thread, a profile and the sign-in page import,
-//   the fun layer and the English strings. The page waits for this one, so it has to stay small.
+//   the fun layer, the icons and the English strings. The page waits for this one, so it has to stay small.
 // - rest: everything else in the build. It follows once the page is running.
 //
 // Both carry the commit they were made from, the same one `pnpm run deploy`
@@ -40,7 +40,7 @@
 //   node scripts/app-pack.ts    write both
 
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { constants, gzipSync } from "node:zlib";
@@ -57,6 +57,11 @@ const BOOT_ROUTES = [...HOT_ROUTE_MODULES, "/js/routes/auth.js"];
 const BOOT_FOLDER = "/js/fun/";
 // Every page needs the English table; other languages are fetched apart.
 const PACKED_LOCALE = "/locales/en.json";
+// The reply box alone draws a dozen icons of ~300 bytes: a request each.
+const ICON_FOLDER = "/icons/lucide/";
+const FUN_STYLES = "/fun.css";
+const iconFiles = (): string[] => readdirSync(join(PUBLIC_DIR, ICON_FOLDER))
+  .filter((name) => name.endsWith(".svg")).sort().map((name) => ICON_FOLDER + name);
 
 export interface AppPack {
   readonly commit: string;
@@ -97,10 +102,10 @@ export function buildPacks(commit: string): { boot: AppPack; rest: RestPack } {
   // Pages are stamped by the Worker, so the disk copy isn't what a browser gets.
   const packed = manifest.build.filter((path) => !path.endsWith(".html"));
   // index.html starts early-fetch.js beside app.js; it imports nothing.
-  const start = new Set(["/js/early-fetch.js", ...packed.filter((path) => path.startsWith(BOOT_FOLDER)),
+  const start = new Set(["/js/early-fetch.js", FUN_STYLES, ...packed.filter((path) => path.startsWith(BOOT_FOLDER)),
     ...buildGraph([...moduleEntries(), ...BOOT_ROUTES]).modules.map((module) => module.path)]);
   return {
-    boot: { commit, notice: NOTICE, files: contents([...packed.filter((path) => start.has(path)), PACKED_LOCALE]) },
+    boot: { commit, notice: NOTICE, files: contents([...packed.filter((path) => start.has(path)), PACKED_LOCALE, ...iconFiles()]) },
     rest: { commit, notice: NOTICE, manifest, files: contents(packed.filter((path) => !start.has(path))) },
   };
 }

@@ -92,7 +92,7 @@ const complete = (build: string, extra: Record<string, string> = {}) => ({
 const packs = (build: string): Record<string, unknown> => {
   const commit = build.split("@")[1] ?? "";
   return {
-    "/js/app-pack-boot.bin": { commit, files: { "/js/app.js": `packed app of ${build}`, "/locales/en.json": `{"build":"${build}"}` } },
+    "/js/app-pack-boot.bin": { commit, files: { "/js/app.js": `packed app of ${build}`, "/locales/en.json": `{"build":"${build}"}`, "/icons/lucide/reply.svg": "<svg/>" } },
     "/js/app-pack-rest.bin": { commit, manifest: MANIFEST, files: { "/js/icons.js": `packed icons of ${build}`, "/styles.css": `packed css of ${build}` } },
   };
 };
@@ -215,6 +215,19 @@ test("with archives, install takes one download and the page starts from it", as
   const restarted = loadWorker({ deploy, caches: worker.caches });
   assert.equal(await text(await restarted.fire("fetch", sub("/js/app.js", "tab"))), "packed app of " + X);
   assert.equal(deploy.fetched.length, 1);
+});
+
+test("small icons come out of the archive; one it lacks is fetched and kept as before", async () => {
+  const deploy: Deploy = { build: X, online: true, fetched: [], packed: packs(X) };
+  const worker = loadWorker({ deploy });
+  await worker.fire("install");
+  assert.equal(await buildReady(worker, X, "tab"), true);
+  const icon = need(await worker.fire("fetch", sub("/icons/lucide/reply.svg", "tab")), "icon");
+  assert.equal(icon.headers.get("Content-Type"), "image/svg+xml");
+  assert.equal(await icon.text(), "<svg/>");
+  assert.equal(deploy.fetched.length, 1, "only the archive");
+  await worker.fire("fetch", sub("/icons/lucide/new.svg", "tab"));
+  assert.equal(deploy.fetched.at(-1)?.url, "/icons/lucide/new.svg");
 });
 
 test("the rest of the build follows after start-up; only then is it good for offline", async () => {

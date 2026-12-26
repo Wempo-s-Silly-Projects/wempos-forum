@@ -34,6 +34,7 @@ import { asFake, FakeNode, makeFakeDocument, findByClass, toDom } from "./helper
 import {
   GLOBAL_KEY_BINDINGS, GLOBAL_SHORTCUT_ROWS, bindGlobalKeys, createShortcutHelp, ignoreGlobalKey,
   readGlobalKeysOn, writeGlobalKeysOn,
+  keyboardInUse,
 } from "#client/global-keys.js";
 import { createRouteProgress } from "#client/route-progress.js";
 import { TOOLTIP_SELECTOR, hideTooltip, prepareTooltipTrigger, showTooltip } from "#client/tooltips.js";
@@ -437,6 +438,23 @@ test("Headroom only on small screens, frozen while focus is inside, still under 
   const still = new FakeNode("header");
   initHeadroom(toDom(still), { Headroom: Headroom, win: { matchMedia: () => ({ matches: true }) } as never });
   assert.equal(still.classList.contains("headroom-still"), true);
+});
+
+test("the shortcut library loads at once with a mouse around, and on a phone only after a first key", async () => {
+  const listeners: (() => void)[] = [];
+  const docWith = (fine: boolean): Parameters<typeof keyboardInUse>[0] => ({
+    defaultView: { matchMedia: () => ({ matches: fine }) },
+    addEventListener: (_name: string, listener: () => void) => { listeners.push(listener); },
+  });
+  await keyboardInUse(docWith(true));
+  assert.equal(listeners.length, 0);
+  let ready = false;
+  const waiting = keyboardInUse(docWith(false)).then(() => { ready = true; });
+  await Promise.resolve();
+  assert.equal(ready, false);
+  listeners[0]?.();
+  await waiting;
+  assert.equal(ready, true);
 });
 
 // ---------------------------------------------------------------- wiring

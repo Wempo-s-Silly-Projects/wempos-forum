@@ -34,7 +34,7 @@ import { gzipSync } from "node:zlib";
 import { makeAssets, makeEnv } from "./helpers/d1.ts";
 import { call, seedPost, seedUser } from "./helpers/seed.ts";
 import { threadPath } from "#client/early-fetch.js";
-import { holdFirstScreen, resetFirstScreenForTests } from "#client/first-screen.js";
+import { carryTyping, holdFirstScreen, resetFirstScreenForTests } from "#client/first-screen.js";
 
 const read = (path: string) => readFileSync(new URL("../public" + path, import.meta.url));
 const SHELL = read("/index.html").toString("utf8");
@@ -116,6 +116,7 @@ function fakeMain(withFirstScreen: boolean) {
 
 type HoldMain = Parameters<typeof holdFirstScreen>[0];
 type HoldObserver = NonNullable<Parameters<typeof holdFirstScreen>[1]>;
+type CarryNode = Parameters<typeof carryTyping>[0][number];
 const asMain = (main: unknown): HoldMain => main as HoldMain;
 const asObserver = (observer: unknown): HoldObserver => observer as HoldObserver;
 
@@ -134,4 +135,20 @@ test("first screen hand-over: the server's posts stay until the app's own conten
   resetFirstScreenForTests();
   const plain = fakeMain(false);
   assert.equal(holdFirstScreen(asMain(plain.main), asObserver(plain.Observer)), false);
+});
+
+test("first screen hand-over: typed text and the cursor move to the app's form; the app's own values win", () => {
+  const field = (id: string, value = "") => ({
+    id, value, selectionStart: value.length, selectionEnd: value.length, focused: false, range: [] as unknown[],
+    focus() { this.focused = true; }, setSelectionRange(start: number, end: number) { this.range = [start, end]; },
+  });
+  const panel = (...fields: unknown[]) => ({ querySelectorAll: () => fields }) as unknown as CarryNode;
+  const [oldName, oldPass, oldGone] = [field("signin-username", "wem"), field("signin-password", "pw"), field("gone", "x")];
+  const [newName, newPass] = [field("signin-username"), field("signin-password", "kept")];
+  carryTyping([panel(oldName, oldPass, oldGone), {} as CarryNode], [panel(newName, newPass)], oldName as unknown as Element);
+  assert.equal(newName.value, "wem");
+  assert.equal(newName.focused, true);
+  assert.deepEqual(newName.range, [3, 3]);
+  assert.equal(newPass.value, "kept");
+  assert.equal(newPass.focused, false);
 });

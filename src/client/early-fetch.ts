@@ -84,6 +84,23 @@ export function homeFeedPath(
   return modulesOn.split(",").map((id) => id.trim()).includes("top-menu") ? null : "/api/posts";
 }
 
+// Search (page speed 2026-12-26): the read renderHomeRoute makes for "/?q=".
+// Written out here because this module imports nothing; the since/sort values
+// are router.ts SEARCH_SINCE / SEARCH_SORTS minus their defaults, and
+// tests/first-screen.test.ts pins this to search-filters.ts searchApiPath.
+const SEARCH_WINDOWS = ["week", "month", "year"];
+export function searchPath(loc: { readonly pathname?: string; readonly search?: string } | null | undefined): string | null {
+  if (loc?.pathname !== "/") return null;
+  const params = new URLSearchParams(loc.search || "");
+  const query = params.get("q")?.trim() ?? "";
+  if (!query || params.has("wt")) return null;
+  const read = new URLSearchParams({ q: query, in: "replies" });
+  const since = params.get("since") ?? "";
+  if (SEARCH_WINDOWS.includes(since)) read.set("since", since);
+  if (params.get("sort") === "new") read.set("sort", "new");
+  return "/api/search?" + read.toString();
+}
+
 // Thread pages (page speed 2026-12-26): the server already painted the
 // opening post (api/first-screen.ts); the app's own read of it starts here
 // too, so it paints its full card without one more wait. Exactly the path
@@ -100,8 +117,8 @@ function readStoredLocale(): string | null {
 
 if (typeof globalThis.document !== "undefined" && typeof globalThis.fetch === "function") {
   startEarly(bootPaths(globalThis.location, readStoredLocale(), Boolean(globalThis.document.documentElement?.dataset?.heldBuild)));
-  const thread = threadPath(globalThis.location);
-  if (thread) startEarly([thread]);
+  const known = threadPath(globalThis.location) ?? searchPath(globalThis.location);
+  if (known) startEarly([known]);
   // The worker stamps its metas just before </head>, below this script, so
   // the feed waits for the parse to end. readyState turns "interactive"
   // before deferred modules (app.js) run, so api() still finds it.
