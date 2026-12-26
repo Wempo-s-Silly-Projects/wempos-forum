@@ -47,11 +47,17 @@ import { handleStatusRoutes } from "./api/user-status.js";
 import { handleProfileReportRoutes } from "./api/profile-reports.js";
 import { handleProfileThemeRoutes } from "./api/profile-theme.js";
 import { handleProfileRoutes } from "./api/profiles.js";
+import { handleWallRoutes } from "./api/wall.js";
+import { handleFollowRoutes } from "./api/follows.js";
+import { handleUserCardRoutes } from "./api/user-cards.js";
+import { handleUserSummaryRoutes } from "./api/user-summary.js";
+import { handleUserFieldRoutes } from "./api/user-fields.js";
+import { handleUserDirectoryRoutes } from "./api/user-directory.js";
 import { handleProfilePinRoutes } from "./api/profile-pin.js";
 import { handleApiKeyRoutes } from "./api/api-keys.js";
 import { handleAvatarRoutes } from "./api/avatars.js";
 import { handleNotificationsRoutes } from "./api/notifications.js";
-import { handleFilterAdminRoutes } from "./api/filterstore.js";
+import { ensureFilterWords, handleFilterAdminRoutes } from "./api/filterstore.js";
 import { handleInviteCodeRoutes } from "./api/invite-codes.js";
 import { handleInviteRoutes } from "./api/invites.js";
 import { handleWelcomeRoutes } from "./api/welcome.js";
@@ -64,6 +70,7 @@ const API_HANDLERS = [
   handleVersionRoutes, handleAuthRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleAccountSecurityRoutes, handleTotpRoutes, handlePasskeyRoutes, handleBrandingRoutes, handleNotificationsRoutes,
   handleFilterAdminRoutes, handleInviteCodeRoutes, handleInviteRoutes, handleWelcomeRoutes,
   handleAutoTranslateRoutes, handleHideProfileRoutes, handlePronounsRoutes, handleStatusRoutes, handleProfilePinRoutes, handleAvatarRoutes, handleProfileRoutes, handleProfileThemeRoutes, handleProfileReportRoutes, handleApiKeyRoutes,
+  handleWallRoutes, handleFollowRoutes, handleUserCardRoutes, handleUserSummaryRoutes, handleUserFieldRoutes, handleUserDirectoryRoutes,
 ];
 
 const answerApi = dispatch(API_HANDLERS, () => {
@@ -73,6 +80,7 @@ const answerApi = dispatch(API_HANDLERS, () => {
 async function routeApi(request, env, ctx) {
   const url = new URL(request.url);
   if (!boundDb(env)) throw new HttpError(503, "the forum database is not configured");
+  await ensureFilterWords(env);
   // A route of a switched-off module is a 404 before any handler runs.
   await gateModulePath(request, env, url.pathname);
   return answerApi(request, env, url, url.pathname, request.method.toUpperCase(), ctx);

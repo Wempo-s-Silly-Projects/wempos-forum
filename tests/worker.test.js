@@ -76,3 +76,14 @@ test("the sign-in routes answer through the worker: guest session, then a bad lo
   const branding = await worker.fetch(new Request("https://forum.test/api/branding"), env, {});
   assert.equal((await branding.json()).name, "Wempo's Forum");
 });
+
+test("the owner's saved word list is loaded before any API route answers", async () => {
+  const env = testEnv();
+  env.FORUM_DB.migrate();
+  const run = (sql, ...binds) => env.FORUM_DB.prepare(sql).bind(...binds).runSync();
+  run("INSERT INTO users (id, username, username_key, password_salt, password_hash, created_at, flair) VALUES (1, 'Ann', 'ann', 's', 'h', 1, 'zorble fan')");
+  run("INSERT INTO site_settings (key, value, updated_at) VALUES ('filtered_words', 'zorble', 1)");
+  const response = await worker.fetch(new Request("https://forum.test/api/users/ann"), env, {});
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).flair, "###### fan");
+});

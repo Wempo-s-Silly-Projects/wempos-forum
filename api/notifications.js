@@ -65,6 +65,12 @@ export function mutedThreadSql(recipientExpr, postExpr) {
     " AND tm.post_id = COALESCE(mt_parent.parent_id, mt_parent.id, mt_p.id) WHERE mt_p.id = " + postExpr + ")";
 }
 
+/** "The recipient muted the board this root post is in". Both are columns; binds nothing. */
+export function mutedBoardSql(recipientExpr, rootPostExpr) {
+  return "EXISTS (SELECT 1 FROM posts bm_p JOIN board_watches bm ON bm.user_id = " + recipientExpr +
+    " AND bm.board = COALESCE(bm_p.board, 'general') AND bm.level = 'mute' WHERE bm_p.id = " + rootPostExpr + ")";
+}
+
 // One row per (recipient, reply): the batch that inserts the reply already
 // checked the target and the author, so this guard is about duplicates from
 // retries. Then the kind mute and the thread mute. 9 binds unlabelled, 10

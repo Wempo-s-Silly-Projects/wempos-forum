@@ -155,3 +155,19 @@ test("a member edits their profile and theme, changes their password, and delete
   await guest.expectStatus(401, "POST", "/api/auth/login", { username: "e2eprofile", password: newPassword });
   await Promise.all([member.close(), guest.close()]);
 });
+
+test("two members meet: a wall note, a pin and a follow", async () => {
+  const [host, friend] = [await visitor(), await visitor()];
+  await signUp(host, "e2ehost");
+  await signUp(friend, "e2efriend");
+  const { id } = await friend.get("/api/users/e2ehost");
+  const { wallPost } = await friend.expectStatus(201, "POST", `/api/users/${id}/wall`, { body: "nice place!" });
+  await friend.expectStatus(403, "POST", `/api/wall/${wallPost.id}/pin`);
+  await host.expectStatus(200, "POST", `/api/wall/${wallPost.id}/pin`);
+  assert.ok((await friend.get(`/api/users/${id}/wall`)).wall[0].pinnedAt);
+  await friend.expectStatus(200, "POST", "/api/users/e2ehost/follow");
+  assert.deepEqual((await friend.get("/api/me/following")).following.map((row) => row.username), ["e2ehost"]);
+  // Off until the owner turns the module on.
+  await friend.expectStatus(404, "GET", "/api/user-card/e2ehost");
+  await Promise.all([host.close(), friend.close()]);
+});
