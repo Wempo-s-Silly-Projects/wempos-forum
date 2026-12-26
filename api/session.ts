@@ -254,7 +254,7 @@ async function handleFirstAdminSetupRoute(request: Request, env: Env, url: URL, 
     await rateLimit(request, env, "setup");
     if (!(await setupRequired(env))) throw new HttpError(409, "First-time setup has already been completed.");
     if (!isValidSetupSecret(env.SETUP_SECRET)) {
-      throw new HttpError(503, "first-time setup is locked. configure SETUP_SECRET using Wrangler before creating the owner account.");
+      throw new HttpError(503, "first-time setup is locked. set SETUP_SECRET in the server's settings first (Cloudflare: wrangler secret put; your own server: it's made at install).");
     }
     const body = await readJson(request);
     const credentials = validateNewCredentials(body);
