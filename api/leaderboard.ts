@@ -110,17 +110,20 @@ export async function handleLeaderboardRoutes(
   // guests' board shares one copy: only a member with a block pair gets their
   // own, built live. Moderation bumps the generation, so it shows at once.
   const shared = !(await hasBlockPairs(env, viewer));
+  // The shared copy is built as a guest: a block made since that check must
+  // not end up in it.
+  const boardViewer = shared ? null : viewer;
   const share = <T>(key: string, build: () => Promise<T>): Promise<T> =>
     shared ? edgeCachedJson(request, env, "/leaderboard/" + key, build, EDGE_TEXT_TTL_SECONDS) : build();
   // Module off: the plain all-time board, unchanged (period and weights ignored).
   if (!(await isModuleOn(env, GAMIFICATION_MODULE, request))) {
-    return json({ allTime: { leaderboard: await share("plain", () => buildBoard(env, viewer, 0, PLAIN_WEIGHTS)) } });
+    return json({ allTime: { leaderboard: await share("plain", () => buildBoard(env, boardViewer, 0, PLAIN_WEIGHTS)) } });
   }
   const period = parsePeriod(url.searchParams.get("period"));
   const weights = await readWeights(env, request);
   const build = async () => {
     const since = LEADERBOARD_PERIODS[period] ? nowSeconds() - LEADERBOARD_PERIODS[period] : 0;
-    return { period, weights, board: { leaderboard: await buildBoard(env, viewer, since, weights) } };
+    return { period, weights, board: { leaderboard: await buildBoard(env, boardViewer, since, weights) } };
   };
   // The key carries the weights, so an owner change shows at once.
   const body = await share(`${period}/${weights.thread}-${weights.reply}-${weights.reaction}`, build);

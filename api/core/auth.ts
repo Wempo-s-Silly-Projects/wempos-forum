@@ -411,6 +411,14 @@ async function guestAlreadyUsed(env: Pick<Env, "FORUM_DB">, guestHash: string): 
     .bind(usedGuestKey(guestHash)).first() !== null;
 }
 
+// Is this request's guest cookie one that already signed someone in? Then
+// GET /api/session hands out a new one: if the sign-in answer got lost on the
+// way, the browser still holds the old cookie and could never sign in again.
+export async function isSpentGuest(request: Request, env: Pick<Env, "FORUM_DB">, session: Session): Promise<boolean> {
+  return !hasUser(session) && isStatelessGuestToken(cookieValue(request, "__Host-wempo_session") || "") &&
+    await guestAlreadyUsed(env, session.tokenHash);
+}
+
 async function consumeStatelessGuest(env: AuthEnv, signIn: StatelessSignIn): Promise<boolean> {
   const { tokenHash, userId, csrfToken, now, expiresAt, requireUnbanned, guestHash, guestExpiresAt } = signIn;
   const banPredicate = requireUnbanned
@@ -464,10 +472,7 @@ export async function requireCsrf(request: Request, env: Pick<Env, "FORUM_DB">):
   // A guest cookie that already signed someone in is spent, like the stored
   // guest row it replaced: refused here, before an account, an invite or a
   // one-time code is touched.
-  if (!hasUser(session) && isStatelessGuestToken(cookieValue(request, "__Host-wempo_session") || "") &&
-    await guestAlreadyUsed(env, session.tokenHash)) {
-    throw new HttpError(401, SESSION_RAN_OUT);
-  }
+  if (await isSpentGuest(request, env, session)) throw new HttpError(401, SESSION_RAN_OUT);
   return session;
 }
 

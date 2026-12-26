@@ -25,8 +25,8 @@
 // Secrets are random per run; the Anubis check is off (CAPTCHA=off) like in
 // `pnpm dev`, because a browser check can't solve a proof-of-work captcha
 // in a fixed time. Rate limits are raised so one machine can play many
-// members at once; everything else is the top-level (production) config
-// plus beta's live connection.
+// members at once, and the live connection is on, as on beta; everything else
+// is the top-level (production) config.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -52,21 +52,25 @@ export interface Forum {
   stop(): Promise<void>;
 }
 
-// wrangler.toml with every [ratelimits.simple] limit raised, written next to
-// it so relative paths (main, assets) still work.
-// The live connection is on for beta only, and beta is what development ships
-// to, so the check's forum gets it as well. live.e2e.ts also cuts it, and then
-// the page polls like the live site does.
-export function e2eConfigText(toml: string): string {
-  return withLiveHub(toml).replace(/^(\s*limit\s*=\s*)\d+/gm, `$1${E2E_RATE_LIMIT}`);
-}
+// The live connection is on for beta only (wrangler.toml, env.beta), and this
+// forum runs the top level. live.e2e.ts needs it, so it is switched on here.
+const LIVE_HUB_CONFIG = `
+[[durable_objects.bindings]]
+name = "LIVE_HUB"
+class_name = "LiveHub"
 
-function withLiveHub(toml: string): string {
-  if (/^\[\[durable_objects\.bindings\]\]\nname = "LIVE_HUB"/m.test(toml)) return toml;
-  const first = /^\[\[migrations\]\]\ntag = "v1"\nnew_sqlite_classes = .*\n/m;
-  if (!first.test(toml)) throw new Error("wrangler.toml: no top-level v1 migration to put the live hub next to");
-  return toml.replace(first, (v1) => '[[durable_objects.bindings]]\nname = "LIVE_HUB"\nclass_name = "LiveHub"\n\n' +
-    v1 + '\n[[migrations]]\ntag = "v2"\nnew_sqlite_classes = ["LiveHub"]\n');
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["LiveHub"]
+`;
+const HAS_TOP_LEVEL_LIVE_HUB = /^\[\[durable_objects\.bindings\]\]\s*name\s*=\s*"LIVE_HUB"/m;
+
+// wrangler.toml with every [ratelimits.simple] limit raised and the live
+// connection on; same file otherwise, written next to it so relative paths
+// (main, assets) still work.
+export function e2eConfigText(toml: string): string {
+  const raised = toml.replace(/^(\s*limit\s*=\s*)\d+/gm, `$1${E2E_RATE_LIMIT}`);
+  return HAS_TOP_LEVEL_LIVE_HUB.test(raised) ? raised : `${raised}\n${LIVE_HUB_CONFIG}`;
 }
 
 async function freePort(): Promise<number> {
@@ -108,8 +112,11 @@ async function waitUntilUp(baseUrl: string, child: ChildProcess, log: () => stri
   throw new Error(`the forum did not answer within ${timeoutMs} ms:\n${log()}`);
 }
 
-// seed: fills the migrated database before the Worker starts (scripts/live-soak.ts).
-export async function startForum(seed?: (persistDir: string) => void): Promise<Forum> {
+// `commit` stamps the pages like a real deploy, which turns the service
+// worker and the app archives on; without it the forum runs like `pnpm dev`.
+// `seed` fills the migrated database before the Worker starts (scripts/live-soak.ts).
+interface ForumOptions { commit?: string; seed?: (persistDir: string) => void }
+export async function startForum({ commit = "", seed }: ForumOptions = {}): Promise<Forum> {
   const persistDir = mkdtempSync(join(tmpdir(), "wempos-e2e-"));
   const configPath = join(ROOT, `.wrangler-e2e-${process.pid}.toml`);
   writeFileSync(configPath, e2eConfigText(readFileSync(join(ROOT, "wrangler.toml"), "utf8")));
@@ -136,6 +143,7 @@ export async function startForum(seed?: (persistDir: string) => void): Promise<F
     CAPTCHA: "off",
     SITE_ORIGIN: baseUrl,
     ADMIN_ORIGIN: adminUrl,
+    ...(commit ? { COMMIT_SHA: commit } : {}),
   };
   const varArgs = Object.entries(vars).flatMap(([key, value]) => ["--var", `${key}:${value}`]);
   let output = "";

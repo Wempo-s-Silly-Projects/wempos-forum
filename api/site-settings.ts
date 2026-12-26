@@ -41,6 +41,7 @@ import {
 import type { SettingEntry, SettingState } from "./core/site-settings.ts";
 import { ROLE_OWNER_DB } from "./core/roles.ts";
 import { ACTIVE_BAN_SQL } from "./core/visibility.ts";
+import { siteLockUrl } from "./site-lock.js";
 
 // Every write lands only while the caller is still an unbanned owner (stored
 // role literal; never user input), so a demotion or ban between the session
@@ -127,6 +128,8 @@ async function settingsPayload(env: Env, request: Request) {
   return {
     categories: SETTING_CATEGORIES.filter((category) => used.has(category.id)),
     settings: rows,
+    // Only a site that can be locked (beta) says where its code is changed.
+    ...siteLockUrl(env, new URL(request.url)),
   };
 }
 

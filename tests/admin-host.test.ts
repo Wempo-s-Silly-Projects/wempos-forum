@@ -200,6 +200,7 @@ test("the sign-in handoff link is a real page load, not a router navigation", ()
   // it from the admin host to the forum host, where it was a 404.
   assert.equal(isServerOnlyPath(new URL(handoffStartHref({ pathname: "/admin/branding" }), "https://x").pathname), true);
   assert.equal(isServerOnlyPath("/admin-handoff/redeem"), true);
+  assert.equal(isServerOnlyPath("/site-lock"), true);
   assert.equal(isServerOnlyPath("/admin"), false);
   assert.equal(isServerOnlyPath("/admin-handoffs"), false);
   const app = readFileSync(new URL("../src/client/app.ts", import.meta.url), "utf8");

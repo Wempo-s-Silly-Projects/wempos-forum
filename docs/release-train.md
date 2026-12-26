@@ -18,7 +18,9 @@ sure that what he approved arrives whole, or not at all.
    there on the new one, by name. Values are never printed.
 4. **Test at 0%.** The train visits the new version with a header that only
    picks a version: build stamp, maintenance mode, migrations, pages, a thread,
-   the scripts, the sign-in link to Accounts.
+   the scripts, the sign-in link to Accounts. While beta is behind its
+   [site code](site-lock.md) the train sees only the lock page there: it checks
+   that page's build stamp, that everything is locked, and the scripts.
 5. **Steps** (off for now, see below).
 6. **100%, then watch.** The same test again on the real address, and again for
    three minutes. If it fails, the old version goes back by itself.
@@ -142,7 +144,10 @@ itself after a direct release.
   again and live connections reconnect.
 - **Beta** gets the same upload, test and rollback, and is watched for one
   minute. A red GitHub check or a migration that isn't applied yet only prints
-  a warning there.
+  a warning there. Beta may also be empty (no owner, no threads, no replies):
+  what can't be looked at is counted as "not checked". An empty feed is only
+  believed when there is no owner or the sitemap has no threads either. The
+  live site always refuses an empty forum.
 - **Wempo Accounts** rides the same train. `release.mjs` in its repository
   fetches one pinned commit of this one and runs `deploy.ts --app accounts
   --root <its folder>` when its `main` moves. A change to the train reaches

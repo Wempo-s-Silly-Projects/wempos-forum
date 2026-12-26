@@ -45,6 +45,21 @@ This is a real change to the forum's privacy posture, so here it is plainly:
 `docs/security-requirements.md` and `docs/using-the-forum.md` say the same in
 shorter form.
 
+## When jsDelivr is blocked
+
+Ad blockers and some school or work networks refuse `cdn.jsdelivr.net`. The
+forum's start-up needs six of these files, so (since 2026-12-26):
+
+- The service worker (`cacheCdn` in `public/sw.js`) gives jsDelivr five
+  seconds, then asks the forum's own address for the same file:
+  `/cdn-copy/npm/<package>@<version>/<file>` (`api/cdn-copy.ts`). That route
+  answers only for the pinned files, checks the same sha384, and passes
+  nothing about the visitor on. The worker checks the hash again and stores
+  the file, so a visitor asks once per file.
+- A browser without the service worker (some private windows) can't be helped
+  that way, because the import map can't change after the page starts. It shows
+  `#boot-notice`, which names the blocked address.
+
 ## How it is wired
 
 - **ES modules** still import `./vendor/…` paths. The inline

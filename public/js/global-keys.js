@@ -156,6 +156,14 @@ function openShortcutHelp(document          , state           )       {
   dialog.showModal();
 }
 
+// A phone has no keyboard to press these on, so there the library waits for a
+// first key press (that press only fetches it; shortcuts work from the next).
+export function keyboardInUse(document          )                {
+  const view = document.defaultView;
+  if (!view?.matchMedia || view.matchMedia("(any-pointer: fine)").matches) return Promise.resolve(); // i18n-ignore
+  return new Promise((resolve) => document.addEventListener("keydown", () => resolve(), { once: true }));
+}
+
 export async function initGlobalKeys(
   document          ,
   {
@@ -175,6 +183,7 @@ export async function initGlobalKeys(
     help: () => openShortcutHelp(document, state),
   };
   try {
+    await keyboardInUse(document);
     const { tinykeys } = await loadTinykeys();
     return bindGlobalKeys(document.defaultView ?? globalThis, actions, { tinykeys });
   } catch (error) {

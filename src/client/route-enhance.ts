@@ -36,6 +36,14 @@ type AutoAnimate = (element: HTMLElement, options: { duration: number }) => unkn
 
 const quietly = <T>(promise: Promise<T>): Promise<T | void> => promise.catch(() => {});
 
+let touched: Promise<void> | null = null;
+export function firstTouch(target: EventTarget = globalThis): Promise<void> {
+  touched ??= new Promise((resolve) => {
+    for (const name of ["pointerdown", "keydown"]) target.addEventListener(name, () => resolve(), { once: true, passive: true });
+  });
+  return touched;
+}
+
 export function enhanceRoute(root: ParentNode | null | undefined, { win = globalThis }: { win?: MotionWin } = {}): Promise<unknown[]> {
   prepareTooltips(root);
   const jobs: Promise<unknown>[] = [];
@@ -46,8 +54,11 @@ export function enhanceRoute(root: ParentNode | null | undefined, { win = global
   if (!still && root?.querySelector?.("[data-count-up]")) {
     jobs.push(quietly(import("./vendor/countUp.js").then(({ CountUp }) => countUpStats(root, { CountUp, win }))));
   }
+  // Lists only move once the reader does something, so this one waits for
+  // that, and nobody waits for it (it isn't one of the jobs).
   if (!still && motionTargets(root).length) {
-    jobs.push(quietly(import("./vendor/auto-animate.js").then(({ default: autoAnimate }) => animateLists(root, { autoAnimate, win }))));
+    void quietly(firstTouch().then(() => import("./vendor/auto-animate.js"))
+      .then(({ default: autoAnimate }) => animateLists(root, { autoAnimate, win })));
   }
   return Promise.all(jobs);
 }

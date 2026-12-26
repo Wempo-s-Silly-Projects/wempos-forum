@@ -20,7 +20,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { betaGate, liveIsBroken, parseRequest, parseSteps, requireIntent, summary } from "../../scripts/release/deploy.ts";
+import { betaGate, liveIsBroken, parseRequest, parseSteps, requireIntent, summary, trainOptions } from "../../scripts/release/deploy.ts";
 import { acknowledged, directReason, isOurs, plainArguments, readIdentity, SITES } from "../../scripts/release/route.ts";
 import { VERSION_CHECK } from "../../scripts/release/smoke/checks-deployment.ts";
 import type { CheckResult, TrainReport } from "../../scripts/release/types.ts";
@@ -83,6 +83,12 @@ test("our own config rides the train, whichever single part of it is left", asyn
     assert.ok(isOurs({ name: "typo", origin: mine.origin, databases: [] }));
     assert.ok(isOurs({ name: "typo", origin: "https://typo.test", databases: mine.databases.slice(1) }));
   }
+});
+
+test("only beta may be empty, locked or miss a migration", () => {
+  const settings = (site: keyof typeof SITES) => { const { mayBeEmpty = false, mayBeLocked = false, warnOnly = [] } = trainOptions(SITES[site], ROOT); return { mayBeEmpty, mayBeLocked, warnOnly }; };
+  assert.deepEqual(settings("beta"), { mayBeEmpty: true, mayBeLocked: true, warnOnly: ["migrations"] });
+  assert.deepEqual(settings("production"), { mayBeEmpty: false, mayBeLocked: false, warnOnly: [] });
 });
 
 test("someone else's forum and the preview environment get a plain, stamped deploy", async () => {

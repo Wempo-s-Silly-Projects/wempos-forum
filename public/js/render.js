@@ -50,6 +50,8 @@ import { createMathNode, splitMath } from "./math.js";
 import { createJsonTreeToggle, enhanceRenderedBody, isAnsiFence, isMermaidFence, jsonTreePlan } from "./rich-blocks.js";
 import { dotToMermaid, graphvizOn, isGraphvizFence } from "./graphviz.js";
 import { embedParagraph } from "./embeds/lazy.js";
+import { hasPlainLinks, plainOutboundLinks } from "./plain-links.js";
+                                                   
 import { attachAutoTranslate } from "./post-translate.js";
 import { createQuoteCardButton } from "./quote-card-action.js";
 import { createFoldedBody, isLongPost } from "./long-post.js";
@@ -132,7 +134,8 @@ import { attachSolvedBadges } from "./solved.js";
 // blocks it hid so Cancel can restore them.
                                                                           
                                                                                
-                                     
+// plainLinks: a new account wrote this, so links show as text and nothing embeds.
+                                                                        
 
 const createElement =                                        (document          , tagName   , className                , text         )                           => {
   const element = document.createElement(tagName);
@@ -282,7 +285,8 @@ function createCodeBlock(document          , block           , work          ) {
   code.textContent = text;
   const tools = createCopyCodeButton(document, () => code.textContent);
   const tree = jsonTreePlan(block.info, text);
-  if (tree) tools.append(createJsonTreeToggle(document, pre, code, tree.value));
+  // The tree draws its own links, so plain-links posts go without it.
+  if (tree && !work.plainLinks) tools.append(createJsonTreeToggle(document, pre, code, tree.value));
   pre.append(tools, code);
   if (isMermaidFence(block.info)) work.mermaid.push({ pre, source: text });
   // ```graphviz / ```dot (B5, opt-in): DOT turned into a Mermaid flowchart;
@@ -298,13 +302,14 @@ function createCodeBlock(document          , block           , work          ) {
 // options.checklist ({ postId, body }): only for the post's own author, so
 // they can tick its checklist (markup-extras.js); the server still decides.
 export const renderBodyBlocks = (
-  post                             ,
+  post                                                                  ,
   document          ,
   article         ,
   options                                                   = {},
 ) => {
   const highlightable                = [];
-  const work           = { math: [], mermaid: [], ansi: [] };
+  const work           = { math: [], mermaid: [], ansi: [], plainLinks: hasPlainLinks(post.author) };
+  const before = article.children.length;
   const flags = markupFlags(document);
   const { body, defs } = flags.footnote ? extractFootnoteDefs(post.body) : { body: post.body          , defs: new Map                () };
   appendMarkup(document, article, flags.details ? splitDetails(body) : [{ kind: "text"         , body }], highlightable, work);
@@ -316,6 +321,8 @@ export const renderBodyBlocks = (
       // text stays as typed.
     }
   }
+  // Before the reader-safety pass, so a new account's link gets no preview button either.
+  if (work.plainLinks) plainOutboundLinks(document, Array.from(article.children).slice(before));
   highlightCodeBlocks(document, highlightable);
   void enhanceRenderedBody(document, work);
   applyReaderSafety(document, article, post.body);
@@ -373,7 +380,7 @@ function appendBlocks(document          , article         , body        , highli
       continue;
     }
     // v5.76: a run that is one embeddable link becomes an embed.
-    const embedded = embedParagraph(document, block.text.join("\n"), (text) => {
+    const embedded = work.plainLinks ? null : embedParagraph(document, block.text.join("\n"), (text) => {
       const run = createElement(document, "p", "post-body");
       renderInline(document, run, text);
       return run;

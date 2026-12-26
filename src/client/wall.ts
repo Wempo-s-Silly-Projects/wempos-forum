@@ -28,6 +28,7 @@ import { addSubmit, createPanel, element, mainContent, setMessage } from "./dom.
 import { createTextarea } from "./forms.ts";
 import { state } from "./state.ts";
 import { currentLocale, t } from "./i18n.ts";
+import type { LinkAuthor } from "./plain-links.ts";
 import { renderBodyBlocks } from "./render.ts";
 import { createWallReplyButton } from "./wall-reply.ts";
 
@@ -40,15 +41,15 @@ const WALL_MAX_CHARS = 280;
 interface WallPost {
   id: unknown;
   pinnedAt?: unknown;
-  author: { id: unknown; username: string; role?: string };
+  author: { id: unknown; username: string; role?: string; isNew?: boolean };
   createdAt: string;
   body: unknown;
 }
 
-export function renderWallBody(document: Document, text: unknown): HTMLDivElement {
+export function renderWallBody(document: Document, text: unknown, author: LinkAuthor | null = null): HTMLDivElement {
   const body = document.createElement("div");
   body.className = "wall-post-body";
-  renderBodyBlocks({ body: text }, document, body);
+  renderBodyBlocks({ body: text, author }, document, body);
   return body;
 }
 
@@ -115,7 +116,7 @@ export async function renderProfileWall(
     when.textContent = new Date(post.createdAt).toLocaleString(currentLocale());
     header.append(when);
     row.append(header);
-    row.append(renderWallBody(document, post.body));
+    row.append(renderWallBody(document, post.body, post.author));
     // Wave 5.9 F3: Reply puts "@name " in the wall box (members, not on
     // their own posts; nothing is sent until they post).
     if (viewer && Number(post.author.id) !== Number(viewer.id)) {

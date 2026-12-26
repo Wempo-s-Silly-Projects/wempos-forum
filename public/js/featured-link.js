@@ -24,6 +24,7 @@
 // api/featured-link.ts.
 import { t } from "./i18n.js";
 import { siteModuleOptedIn } from "./site-modules.js";
+import { createPlainLink, hasPlainLinks } from "./plain-links.js";
 import { featuredLinkHost, safeFeaturedLink } from "./featured-link-url.js";
 
 export const FEATURED_LINK_MODULE = "featured-link";
@@ -36,7 +37,7 @@ export const featuredLinkOn = (doc = globalThis.document) => siteModuleOptedIn(F
                
                    
                          
-                                   
+                                                                    
  
 
 /** The signed-in member, as far as the edit button cares. */
@@ -45,11 +46,12 @@ export const featuredLinkOn = (doc = globalThis.document) => siteModuleOptedIn(F
                  
  
 
-export function createFeaturedLinkChip(doc          , post                  )                           {
+export function createFeaturedLinkChip(doc          , post                  )                     {
   if (post.parent || !featuredLinkOn(doc)) return null;
   const href = safeFeaturedLink(post.featuredLink);
   const host = href ? featuredLinkHost(href) : "";
   if (!host) return null;
+  if (hasPlainLinks(post.author)) return createPlainLink(doc, host);
   const link = doc.createElement("a");
   link.className = "featured-link";
   link.setAttribute("href", href);

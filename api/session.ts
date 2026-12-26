@@ -26,7 +26,7 @@ import { unreadCount } from "./notifications.ts";
 import { applyWordFilter, containsFilteredWord, normalizeUsernameForFilter } from "./filter.ts";
 import { deskFilterWords, filterWords } from "./filterstore.ts";
 import {
-  createSession, assertNetworkNotBanned, MEMBER_APPROVAL_MODULE, PENDING_APPROVAL_MESSAGE, readSession, requireCsrf,
+  createSession, isSpentGuest, assertNetworkNotBanned, MEMBER_APPROVAL_MODULE, PENDING_APPROVAL_MESSAGE, readSession, requireCsrf,
   requireUser, type SessionUser,
 } from "./core/auth.ts";
 import { isModuleOn } from "./core/modules.ts";
@@ -207,7 +207,7 @@ async function sessionFacts(env: Env, userId: number | string) {
 async function handleSessionRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path === "/api/session" && method === "GET") {
     const existing = await readSession(request, env);
-    if (existing) {
+    if (existing && !(await isSpentGuest(request, env, existing))) {
       // Guest-shaped sessions carry no user and must not report a count.
       if (!existing.user) {
         return json({ user: existing.user, csrfToken: existing.csrfToken }, 200);

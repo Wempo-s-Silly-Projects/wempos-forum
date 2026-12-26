@@ -288,6 +288,19 @@ export function createTranslator(
 let active = createTranslator(DEFAULT_LOCALE);
 let readyPromise                         = null;
 
+// For the Worker (api/first-screen-lists.ts), which answers many languages at
+// once: runs one page builder with its own translator. `run` must not wait for
+// anything, or another request's text could mix in.
+export function withTranslator   (translator            , run         )    {
+  const before = active;
+  active = translator;
+  try {
+    return run();
+  } finally {
+    active = before;
+  }
+}
+
 export const t = (key        , vars       )         => active.t(key, vars);
 export const tn = (key        , count        , vars       )         => active.tn(key, count, vars);
 export const tPlain = (key        , vars       )         => active.tPlain(key, vars);

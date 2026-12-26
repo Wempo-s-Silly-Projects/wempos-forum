@@ -157,6 +157,37 @@ test("a stateless guest signs in once: the cookie becomes a member session and c
   const guestHash = createHash("sha256").update(cookie.split("=")[1] ?? "").digest("hex");
   assert.equal(env.__sqlite.prepare("SELECT 1 FROM sessions WHERE token_hash = ?").get(guestHash), undefined,
     "an older build can't take the marker for a guest session");
+  // The sign-in answer can get lost on the way: a reload must not hand the
+  // spent cookie back, or this browser could never sign in again.
+  const reload = await visit(env, get("/api/session", cookie));
+  const fresh = (reload.headers.get("Set-Cookie") || "").split(";")[0] || "";
+  assert.match(fresh, /^__Host-wempo_session=g/, "a spent guest cookie is replaced");
+  assert.notEqual(fresh, cookie);
+});
+
+test("the leaderboard copy everyone shares is built as a guest, whoever asks first", async () => {
+  const { env, alice } = await world();
+  const bob = await seedUser(env.__sqlite, { username: "bob", password: "correct horse battery staple" });
+  const { cookie } = forgeSession(env.__sqlite, bob);
+  const seen: string[] = [];
+  // Bob blocks alice after the "any blocks?" check and before the board query.
+  const racing = new Proxy(env.FORUM_DB, {
+    get(target, key) {
+      const value = Reflect.get(target, key) as unknown;
+      if (key !== "prepare") return typeof value === "function" ? (value as (...a: unknown[]) => unknown).bind(target) : value;
+      return (sql: string) => {
+        if (sql.includes("reactions_received") && !seen.length) {
+          seen.push(sql);
+          env.__sqlite.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, 1)").run(bob, alice);
+        }
+        return target.prepare(sql);
+      };
+    },
+  });
+  const response = await visit({ ...env, FORUM_DB: racing }, get("/api/leaderboard", cookie));
+  const { allTime } = await response.json<{ allTime: { leaderboard: { username: string }[] } }>();
+  assert.equal(seen.length, 1);
+  assert.deepEqual(allTime.leaderboard.map((row) => row.username), ["alice"], "bob's block must not leak into the shared copy");
 });
 
 test("a forged guest cookie gets no CSRF pass, and a wrong token is refused", async () => {
