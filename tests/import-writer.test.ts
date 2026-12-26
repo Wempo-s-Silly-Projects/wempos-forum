@@ -34,6 +34,7 @@ import { baseUsername, tagSlug, usernameCandidate } from "../api/import/names.ts
 import { csvCell, importReport, missingCsv } from "../api/import/report.ts";
 import { reactionsLine } from "../api/import/writer-posts.ts";
 import { createImportJob, recordMissing, writeMembers, writePlaces, writePosts, type FetchImage } from "../api/import/writer.ts";
+import { forgetConfigCache } from "../api/core/config-cache.ts";
 
 const NOW_MS = Date.UTC(2026, 11, 26, 12, 0, 0);
 const DAY = 86_400_000;
@@ -413,6 +414,7 @@ test("imported posts are indexed when search is on, and cost nothing when it is 
   await writePosts(searchOff, jobId, [post("off")], fetchImage, { nowMs: NOW_MS });
   assert.equal(batches.length, 0, "the owner's rebuild button covers these later");
   env.__sqlite.prepare("INSERT OR REPLACE INTO instance_modules (id, enabled, updated_at, updated_by) VALUES ('search', 1, 1, NULL)").run();
+  forgetConfigCache();
   const withSearch = { ...env, SEARCH_DB: searchDb } as unknown as TestEnv;
   const result = await writePosts(withSearch, jobId, [post("t"), post("r", { topicId: "t" })], fetchImage, { nowMs: NOW_MS });
   assert.equal(batches.length, 1);
