@@ -162,7 +162,7 @@ export async function handleScreenedUrlRoutes(request, env, url, path, method) {
 async function reportIfFlagged(env, postId, author, entries, now) {
   if (!entries.length || !author || isAdminOrOwner(publicRole(author.role))) return false;
   const reason = `Screened link: ${entries.map(({ url }) => url).join(", ")}`;
-  return wroteRow(await automodReport(db(env), { postId, authorId: author.id, reason, now }).run());
+  return wroteRow(await automodReport(db(env), { targetId: postId, authorId: author.id, reason, now }).run());
 }
 
 /** Counts every entry this stored text matches, and reports the flagged ones. */

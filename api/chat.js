@@ -24,6 +24,7 @@
 //   DELETE /api/chat/:id                  admins only
 //   GET    /api/presence                  who's online
 //   POST   /api/presence {invisible, roster}   "still here", once a minute from a tab with no live connection
+import { aiAfterWrite } from "./ai/after-write.js";
 import { applyWordFilter } from "./filter.js";
 import { filterWords } from "./filterstore.js";
 import { assertCanPublish, readSession, requireUser } from "./core/auth.js";
@@ -60,6 +61,9 @@ async function whoIsOnline(env, viewer, seconds) {
   const apart = new Set(viewer && !isStaffViewer(viewer) ? await blockedIdList(env, viewer.id) : []);
   return { count: online.length, members: online.filter((member) => !apart.has(member.id)) };
 }
+
+/** Who is in the chat room right now. Exactly that long ago is too long ago. */
+export const peopleInChat = (env, viewer) => whoIsOnline(env, viewer, IN_CHAT_SECONDS - 1);
 
 async function roster(env, viewer) {
   const now = nowSeconds();
@@ -143,8 +147,7 @@ async function read(request, env) {
   const after = readCursor(request);
   const user = (await readSession(request, env).catch(() => null))?.user;
   const messages = await lobbyMessages(env, user, after);
-  // Exactly that long ago is too long ago.
-  const { count, members } = await whoIsOnline(env, user, IN_CHAT_SECONDS - 1);
+  const { count, members } = await peopleInChat(env, user);
   const byName = members.toSorted((a, b) => (a.username < b.username ? -1 : 1));
   return json({
     messages,
@@ -156,13 +159,15 @@ async function read(request, env) {
   });
 }
 
-async function send(request, env) {
+async function send(request, env, ctx) {
   const { user } = await requireUser(request, env);
   await assertCanPublish(env, user.id);
   await assertNotKidAccount(env, user.id);
   await rateLimit(request, env, "write", `chat:${user.id}`);
   const { body } = await readJson(request, jsonBytesFor(user.role));
-  return json({ message: await postToLobby(env, user, body) }, 201);
+  const message = await postToLobby(env, user, body);
+  aiAfterWrite(env, request, ctx, { kind: "chat", id: message.id, body: message.body });
+  return json({ message }, 201);
 }
 
 /** Deleting one that is already gone is fine: two admins can press it at once. */

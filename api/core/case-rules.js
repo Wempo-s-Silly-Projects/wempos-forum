@@ -39,8 +39,9 @@ export const LADDER = Object.freeze([
   { min: 1, outcome: "warning", hours: null },
 ]);
 
-const REASONS = Object.freeze(["spam", "advertising", "harassment", "hate", "nsfw", "personal_info", "ban_evasion", "impersonation", "other"]);
+export const REASONS = Object.freeze(["spam", "advertising", "harassment", "hate", "nsfw", "personal_info", "ban_evasion", "impersonation", "other"]);
 const POINTS = Object.freeze({ light: 1, moderate: 3, severe: 6 });
+export const SEVERITIES = Object.freeze(Object.keys(POINTS));
 const CONTENT_KINDS = Object.freeze(["post", "reply", "lobby", "dm", "group_dm", "wall", "profile"]);
 const PROFILE_FIELDS = Object.freeze(["bio", "status", "custom_css"]);
 const MAX_INFRACTIONS = 10;

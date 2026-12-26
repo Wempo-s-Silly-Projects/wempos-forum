@@ -20,7 +20,8 @@
 
 // Who hears about a new post or reply. A member gets one ping per post at
 // most, so the order matters: a reply to you beats a mention, and a mention
-// beats a post you follow.
+// beats a post you follow. `toLists: false` leaves out the author's followers
+// and the board's watchers, for what the forum's own bot writes.
 import { BOARD_WATCH_MODULE, boardWatchLabel, newPostWatchers } from "./board-watch.js";
 import { blockPairSql } from "./core/blocks.js";
 import { db } from "./core/db.js";
@@ -33,16 +34,16 @@ const MOST_REPLY_PINGS = 100;
 
 const mentionLabel = (username) => `You were mentioned by ${username ?? "a member"}`;
 
-export async function pingAboutPost(env, request, { postId, author, board, body, now }) {
+export async function pingAboutPost(env, request, { postId, author, board, body, now, toLists = true }) {
   const [watching, mentioned] = await Promise.all([
-    isModuleOn(env, BOARD_WATCH_MODULE, request),
+    toLists && isModuleOn(env, BOARD_WATCH_MODULE, request),
     mentionedMembers(env, body, author.id),
   ]);
   const database = db(env);
   const about = { targetPostId: postId, replyId: postId, now };
   await database.batch([
     ...fanOutStatements(database, mentioned, { ...about, kind: "mention", label: mentionLabel(author.username) }),
-    ...pingMany(database, newPostFollowers(author.id, watching ? postId : null), { ...about, label: newPostLabel(author.username) }),
+    ...(toLists ? pingMany(database, newPostFollowers(author.id, watching ? postId : null), { ...about, label: newPostLabel(author.username) }) : []),
     ...(watching ? pingMany(database, newPostWatchers(board, author.id), { ...about, label: boardWatchLabel(board) }) : []),
   ]);
 }
@@ -64,9 +65,9 @@ function replyFollowers(rootId, authorId, watching) {
 }
 
 /** `target` is the post or reply that was answered, `rootId` the post it all hangs under. */
-export async function pingAboutReply(env, request, { replyId, author, target, rootId, body, now }) {
+export async function pingAboutReply(env, request, { replyId, author, target, rootId, body, now, toLists = true }) {
   const [watching, mentioned] = await Promise.all([
-    isModuleOn(env, BOARD_WATCH_MODULE, request),
+    toLists && isModuleOn(env, BOARD_WATCH_MODULE, request),
     mentionedMembers(env, body, author.id),
   ]);
   const database = db(env);

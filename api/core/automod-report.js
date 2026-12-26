@@ -18,12 +18,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// A report AutoMod files about a post, for staff to look at. One per post:
-// a second reason for the same post adds nothing.
+// A report AutoMod files about something a member wrote, for staff to look at.
+// One each: a second reason for the same post adds nothing. Without an author
+// it's about the words only, and goes on nobody's record.
 const MAX_REASON = 480;
 
-export const automodReport = (database, { postId, authorId, reason, now }) => database.prepare(
+export const automodReport = (database, { type = "post", targetId, authorId, reason, now }) => database.prepare(
   "INSERT INTO automod_actions (actor, action, target_type, target_id, target_user_id, reason, created_at) " +
-    "SELECT 'AutoMod', 'report', 'post', ?1, ?2, ?3, ?4 WHERE NOT EXISTS (" +
-    "SELECT 1 FROM automod_actions WHERE action = 'report' AND target_type = 'post' AND target_id = ?1)",
-).bind(postId, authorId, reason.slice(0, MAX_REASON), now);
+    "SELECT 'AutoMod', 'report', ?1, ?2, ?3, ?4, ?5 WHERE NOT EXISTS (" +
+    "SELECT 1 FROM automod_actions WHERE action = 'report' AND target_type = ?1 AND target_id = ?2)",
+).bind(type, targetId, authorId, reason.slice(0, MAX_REASON), now);

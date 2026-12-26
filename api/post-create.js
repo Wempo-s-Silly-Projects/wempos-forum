@@ -27,6 +27,7 @@
 // pictures is stored hidden and shown once they are all in. The answer is 201
 // { id }, 200 for a repeat of the same try, or 202 { id, held } when it waits
 // for staff.
+import { aiAfterWrite } from "./ai/after-write.js";
 import { readComposed, storePictures } from "./attachment-intake.js";
 import { assertCanPublish, requireUser } from "./core/auth.js";
 import { inBackground } from "./core/background.js";
@@ -76,7 +77,7 @@ const fingerprintFor = (draft, place) =>
  * earlier try and `conditions` ({ sql, binds }) are checked by the INSERT
  * itself, so nothing slips in between the checks and the write.
  */
-async function insertPost(env, user, draft, { parentId = null, board, fingerprint, now, waits, conditions = [] }) {
+export async function insertPost(env, user, draft, { parentId = null, board, fingerprint, now, waits, conditions = [] }) {
   const staged = draft.pictures > 0;
   const row = {
     author_id: user.id, parent_id: parentId, body: draft.body, visibility: staged || waits ? "hidden" : "public", created_at: now,
@@ -142,6 +143,7 @@ async function finish(request, env, ctx, { postId, user, draft, waits, ping }) {
   if (waits) return waitingReply(postId);
   inBackground(ctx, "telling members about a post", ping);
   afterTextStored(env, request, ctx, { postId, body: draft.body });
+  aiAfterWrite(env, request, ctx, { kind: "post", id: postId, body: draft.body });
   // Awaited: the page shows the notice as soon as it opens the new post.
   await inBackground(ctx, "noting a new or returning member", () => noteNewOrReturning(env, { postId, authorId: user.id }));
   return json({ id: postId }, 201);
@@ -181,7 +183,7 @@ async function refuseReply(env, targetId) {
 }
 
 /** { target, rootId, board }: what is being answered, and the post it all hangs under. */
-async function findTarget(env, user, targetId) {
+export async function findTarget(env, user, targetId) {
   const target = await db(env).prepare(
     "SELECT t.id, t.author_id, t.parent_id, t.visibility, t.board, p.visibility AS parent_visibility, p.parent_id AS grandparent_id, " +
       "p.board AS parent_board FROM posts t LEFT JOIN posts p ON p.id = t.parent_id WHERE t.id = ?",
@@ -200,8 +202,17 @@ async function findTarget(env, user, targetId) {
 const STILL_OPEN_SQL = "EXISTS (SELECT 1 FROM posts t LEFT JOIN posts root ON root.id = t.parent_id WHERE t.id = ? AND t.visibility = 'public' " +
   "AND (t.parent_id IS NULL OR (root.parent_id IS NULL AND root.visibility = 'public')))";
 
+/** What must still hold when a reply is stored, for insertPost. Staff are held back by neither a lock nor slow mode. */
+export function replyConditions(user, targetId, rootId, now) {
+  const tooSoon = tooSoonSql(user, rootId, now);
+  return [
+    { sql: STILL_OPEN_SQL, binds: [targetId] },
+    ...(tooSoon ? [{ sql: UNLOCKED_SQL, binds: [rootId] }, { sql: `NOT ${tooSoon.sql}`, binds: tooSoon.binds }] : []),
+  ];
+}
+
 /** Moves the post up the feed. Missing it is no reason to refuse a reply that is already there. */
-async function bump(env, rootId, replyId, now) {
+export async function bump(env, rootId, replyId, now) {
   await db(env).prepare(
     "UPDATE posts SET last_activity_at = MAX(COALESCE(last_activity_at, 0), ?) WHERE id = ? AND visibility = 'public' " +
       "AND EXISTS (SELECT 1 FROM posts r WHERE r.id = ? AND r.visibility = 'public')",
@@ -225,11 +236,7 @@ async function createReply(request, env, ctx, idText) {
 
   const now = nowSeconds();
   const waits = draft.hold || await mustWaitForStaff(env, request, user);
-  const tooSoon = tooSoonSql(user, rootId, now);
-  const conditions = [
-    { sql: STILL_OPEN_SQL, binds: [targetId] },
-    ...(tooSoon ? [{ sql: UNLOCKED_SQL, binds: [rootId] }, { sql: `NOT ${tooSoon.sql}`, binds: tooSoon.binds }] : []),
-  ];
+  const conditions = replyConditions(user, targetId, rootId, now);
   const { postId, answer } = await insertOnce(env, user, draft, { parentId: targetId, board, fingerprint, now, waits, conditions });
   if (!postId) {
     if (answer) return answer;

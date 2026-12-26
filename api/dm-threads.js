@@ -25,6 +25,7 @@
 //   POST /api/dm/threads/:id {body}           send
 //   POST /api/dm/threads/:id/read             nothing is unread any more
 //   PUT | DELETE /api/dm/messages/:id/reaction {value}
+import { aiAfterWrite } from "./ai/after-write.js";
 import { assertNoUnackedWarning, assertNotBanned, requireSignedInRead, requireUser } from "./core/auth.js";
 import { blockPairExists, blockPairSql } from "./core/blocks.js";
 import {
@@ -136,7 +137,9 @@ async function send(request, env, ctx, id) {
   const text = await readMessageText(request, env, user);
   await assertKidText(env, user.id, text);
   const now = nowSeconds();
-  return json(await sendMessage(env, user, text, now, threadMessageStatements(db(env), thread, user.id, text, now)), 201);
+  const sent = await sendMessage(env, user, text, now, threadMessageStatements(db(env), thread, user.id, text, now));
+  aiAfterWrite(env, request, ctx, { kind: "dm", id: sent.message.id, body: text });
+  return json(sent, 201);
 }
 
 async function markRead(request, env, ctx, id) {
