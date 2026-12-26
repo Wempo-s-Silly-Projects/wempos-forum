@@ -58,7 +58,7 @@ export const isValidSetupSecret = (value) =>
 
 async function derivePassword(password, saltHex, pepper) {
   if (!isValidPasswordPepper(pepper)) {
-    throw new HttpError(503, "password security is not configured. set PASSWORD_PEPPER using Wrangler.");
+    throw new HttpError(503, "password security is not configured. set PASSWORD_PEPPER in the server's settings (Cloudflare: wrangler secret put; your own server: it's made at install).");
   }
   const pepperKey = await crypto.subtle.importKey("raw", encoder.encode(pepper), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const peppered = await crypto.subtle.sign("HMAC", pepperKey, encoder.encode(password));

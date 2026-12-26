@@ -33,9 +33,10 @@ import { publicChainSql } from "./core/visibility.js";
 
 const ROWS_PER_INSERT = 50;
 const MAX_IDS = 100;
+const REBUILD_STEP = 500;
 
-/** Statements that add these { id, body } rows. */
-export function indexInserts(searchDb, posts) {
+// Statements that add these { id, body } rows.
+function indexInserts(searchDb, posts) {
   const chunks = Array.from({ length: Math.ceil(posts.length / ROWS_PER_INSERT) },
     (_, index) => posts.slice(index * ROWS_PER_INSERT, (index + 1) * ROWS_PER_INSERT));
   return chunks.map((chunk) => searchDb.prepare(
@@ -64,4 +65,24 @@ export function updateSearchIndex(env, request, ctx, postIds) {
   const ids = [...new Set(postIds.map(Number))].filter((id) => Number.isSafeInteger(id) && id > 0).slice(0, MAX_IDS);
   if (!env.SEARCH_DB || !ids.length) return Promise.resolve(null);
   return inBackground(ctx, "updating the search index", () => reindex(env, request, ids));
+}
+
+/**
+ * One step of rebuilding the whole index: the next posts after `after` are
+ * cleared from it and put back if everyone may read them. The last step also
+ * clears whatever is above the newest post. Go on from the returned `after`
+ * until `done`; doing a step twice is fine.
+ */
+export async function rebuildIndexStep(forumDb, searchDb, after) {
+  const step = await rows(forumDb.prepare(`SELECT id FROM posts WHERE id > ? ORDER BY id LIMIT ${REBUILD_STEP}`).bind(after));
+  const last = step.length ? Number(step.at(-1).id) : after;
+  const done = step.length < REBUILD_STEP;
+  const open = step.length
+    ? await rows(forumDb.prepare(`SELECT p.id, p.body FROM posts p WHERE p.id > ? AND p.id <= ? AND ${publicChainSql("p")}`).bind(after, last))
+    : [];
+  await searchDb.batch([
+    searchDb.prepare(`DELETE FROM post_search WHERE rowid > ?${done ? "" : " AND rowid <= ?"}`).bind(after, ...(done ? [] : [last])),
+    ...indexInserts(searchDb, open),
+  ]);
+  return { indexed: open.length, after: last, done };
 }

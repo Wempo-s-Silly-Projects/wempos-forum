@@ -124,13 +124,19 @@ export function readSignupFacts(body, country, detectedCountry, now = new Date()
   return { country, region, ageBracket: ageBracketFromBody(body, [country, detectedCountry], now) };
 }
 
+const UPSERT_SQL =
+  "INSERT INTO member_facts (user_id, country, region, age_bracket, updated_at) VALUES (?, ?, ?, ?, ?) " +
+  "ON CONFLICT(user_id) DO UPDATE SET country = excluded.country, region = excluded.region, " +
+  "age_bracket = excluded.age_bracket, updated_at = excluded.updated_at";
+
 export async function storeMemberFacts(env, userId, facts) {
-  await db(env).prepare(
-    "INSERT INTO member_facts (user_id, country, region, age_bracket, updated_at) VALUES (?, ?, ?, ?, ?) " +
-      "ON CONFLICT(user_id) DO UPDATE SET country = excluded.country, region = excluded.region, " +
-      "age_bracket = excluded.age_bracket, updated_at = excluded.updated_at",
-  ).bind(Number(userId), facts.country, facts.region, facts.ageBracket, nowSeconds()).run();
+  await db(env).prepare(UPSERT_SQL).bind(Number(userId), facts.country, facts.region, facts.ageBracket, nowSeconds()).run();
 }
+
+/** Stores an answer, unless the age group isn't what it was any more: of two answers at once, the first one counts. */
+export const fillFactsStatement = (database, userId, facts, ageBracketBefore) =>
+  database.prepare(`${UPSERT_SQL} WHERE member_facts.age_bracket = ?`)
+    .bind(Number(userId), facts.country, facts.region, facts.ageBracket, nowSeconds(), ageBracketBefore);
 
 // The quick check for existing members: fills only what's missing.
 export function mergeFactsAnswer(current, body, request, now = new Date()) {

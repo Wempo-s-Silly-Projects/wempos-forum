@@ -208,3 +208,52 @@ test("a block ends following both ways, and only its maker can undo it", async (
   assert.equal((await ann("me/blocks")).body.blocks.length, 2);
   assert.deepEqual((await ann(`users/${BOB}/block`, "DELETE")).body, { blocked: false });
 });
+
+// ---- the quick check and age locks -----------------------------------------------------
+
+const AGE = (birthYear) => ({ birthYear, birthMonth: 1 });
+const THIS_YEAR = new Date().getUTCFullYear();
+
+test("the quick check fills blanks only, and a missing answer keeps you from posting", async () => {
+  const { ann, guest, run } = await setup();
+  run("DELETE FROM member_facts WHERE user_id = ?", ANN);
+  assert.equal((await guest("me/facts")).status, 401);
+  const { body, headers } = await ann("me/facts");
+  assert.deepEqual([body.missing, body.held, body.usStates.length], [["country", "age"], false, 51]);
+  assert.match(headers["cache-control"] ?? headers.get?.("cache-control"), /no-store/);
+  assert.equal((await ann("posts", "POST", { body: "hi" })).body.code, "facts_required");
+  const answer = (more) => ann("me/facts", "POST", { country: "US", region: "CA", age: AGE(1990), ...more });
+  assert.equal((await answer({ country: "" })).status, 400);
+  assert.equal((await answer({ region: "XX" })).status, 400);
+  assert.deepEqual((await answer()).body, { missing: [], held: false });
+  assert.equal((await answer({ country: "CA", age: AGE(THIS_YEAR - 5) })).status, 200);
+  assert.deepEqual({ ...run("SELECT country, region, age_bracket FROM member_facts WHERE user_id = ?", ANN)[0] }, { country: "US", region: "CA", age_bracket: "18+" });
+});
+
+test("an answer below the minimum age locks posting until the owner has checked", async () => {
+  const { ann, admin, owner, run, one } = await setup();
+  run("DELETE FROM member_facts WHERE user_id = ?", ANN);
+  const answer = (year) => ann("me/facts", "POST", { country: "CA", age: AGE(year) });
+  assert.deepEqual((await answer(THIS_YEAR - 5)).body, { missing: [], held: true });
+  assert.equal((await answer(1990)).status, 403, "answering again doesn't open it");
+  assert.equal((await ann("posts", "POST", { body: "hi" })).status, 403);
+  assert.equal(one("SELECT COUNT(*) FROM profile_reports WHERE status = 'open'"), 1);
+
+  const check = (asker, ageGroup, id = ANN) => asker(`admin/users/${id}/age-hold`, "POST", { ageGroup });
+  assert.equal((await check(admin, "18+")).status, 403);
+  assert.equal((await check(owner, "under")).status, 400);
+  assert.equal((await check(owner, "18+", BOB)).status, 404);
+  assert.deepEqual((await check(owner, "13-15")).body, { cleared: true });
+  assert.equal((await check(owner, "13-15")).status, 404);
+  assert.equal(one("SELECT COUNT(*) FROM profile_reports WHERE status = 'open'"), 0);
+  assert.equal((await ann("posts", "POST", { body: "hi" })).status, 201);
+});
+
+test("of two answers at once, the first one counts", async () => {
+  const { env, ann, run, one } = await setup();
+  run("DELETE FROM member_facts WHERE user_id = ?", ANN);
+  const answer = (year) => ann("me/facts", "POST", { country: "CA", age: AGE(year) });
+  justBefore(env, "INTO member_facts", () => answer(THIS_YEAR - 5));
+  assert.deepEqual((await answer(1990)).body, { missing: [], held: true });
+  assert.equal(one("SELECT COUNT(*) FROM profile_reports"), 1);
+});

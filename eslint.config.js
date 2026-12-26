@@ -104,7 +104,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['tests/**/*.{js,mjs}', 'scripts/**/*.{js,mjs}', '*.config.{js,mjs}'],
+    files: ['tests/**/*.{js,mjs}', 'scripts/**/*.{js,mjs}', 'deploy/**/*.{js,mjs}', '*.config.{js,mjs}'],
     languageOptions: { globals: { ...globals.node } },
   },
 ]);

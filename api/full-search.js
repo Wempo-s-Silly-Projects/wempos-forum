@@ -32,9 +32,9 @@ import { HttpError, fail, json, rateLimit, readJson } from "./core/http.js";
 import { unlistedFilterSql } from "./core/post-flags.js";
 import { isStaffViewer } from "./core/roles.js";
 import { maskSpoilers, maskedExcerpt } from "./core/spoilers.js";
-import { publicChainSql, viewableBySql } from "./core/visibility.js";
+import { viewableBySql } from "./core/visibility.js";
 import { FEED_PAGE_SIZE } from "./posts-feed.js";
-import { indexInserts } from "./search-index.js";
+import { rebuildIndexStep } from "./search-index.js";
 
 const CANDIDATES = 60;
 const MAX_QUERY_CHARS = 100;
@@ -43,7 +43,6 @@ const MAX_WORD_CHARS = 40;
 const EXCERPT_CHARS = 200;
 // How much of the text to show before the first word that was found.
 const EXCERPT_LEAD = 40;
-const BACKFILL_STEP = 500;
 
 /**
  * The words to look for: runs of letters, digits and marks in lower case,
@@ -157,28 +156,13 @@ async function fullSearch(request, env, url) {
 
 // ---- rebuilding -----------------------------------------------------------------
 
-/**
- * One step: the next posts after `after` are cleared from the index and put
- * back if everyone may read them. The last step also clears whatever is above
- * the newest post. The page repeats it until `done`; running it again is fine.
- */
+/** One step of the rebuild; the page repeats it until `done`. */
 async function backfill(request, env) {
   const { user } = await requireAdmin(request, env);
   await rateLimit(request, env, "write", String(user.id));
   const { after = 0 } = (await readJson(request)) ?? {};
   if (!Number.isSafeInteger(after) || after < 0) throw new HttpError(400, "the after value must be a whole number.");
-  const step = await rows(db(env).prepare(`SELECT id FROM posts WHERE id > ? ORDER BY id LIMIT ${BACKFILL_STEP}`).bind(after));
-  const last = step.length ? Number(step.at(-1).id) : after;
-  const done = step.length < BACKFILL_STEP;
-  const open = step.length
-    ? await rows(db(env).prepare(`SELECT p.id, p.body FROM posts p WHERE p.id > ? AND p.id <= ? AND ${publicChainSql("p")}`).bind(after, last))
-    : [];
-  const searchDb = env.SEARCH_DB;
-  await searchDb.batch([
-    searchDb.prepare(`DELETE FROM post_search WHERE rowid > ?${done ? "" : " AND rowid <= ?"}`).bind(after, ...(done ? [] : [last])),
-    ...indexInserts(searchDb, open),
-  ]);
-  return json({ indexed: open.length, after: last, done });
+  return json(await rebuildIndexStep(db(env), env.SEARCH_DB, after));
 }
 
 const ROUTES = Object.freeze({

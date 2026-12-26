@@ -109,6 +109,7 @@ import { handleAppealRoutes } from "./api/appeals.js";
 import { handleBanRoutes } from "./api/bans.js";
 import { handleStaffPostRoutes } from "./api/staff-posts.js";
 import { handleMemberAdminRoutes } from "./api/members-admin.js";
+import { handleMemberFactsRoutes } from "./api/member-facts.js";
 import { handleModLogRoutes } from "./api/modlogs.js";
 import { handleSilenceRoutes } from "./api/silence.js";
 import { handleBlockRoutes } from "./api/blocks.js";
@@ -143,7 +144,7 @@ const API_HANDLERS = [
   handleMoveBoardRoutes, handleMoveReplyRoutes, handleTagRoutes, handleSuggestedPostRoutes, handlePostListRoutes,
   handlePublishedPageRoutes, handlePermalinkRoutes, handleBookmarkFolderRoutes, handleBookmarkReminderRoutes,
   handleReportRoutes, handleDsaReportRoutes, handleCaseRoutes, handleAppealRoutes, handleBanRoutes,
-  handleStaffPostRoutes, handleMemberAdminRoutes, handleModLogRoutes, handleSilenceRoutes, handleBlockRoutes,
+  handleStaffPostRoutes, handleMemberAdminRoutes, handleMemberFactsRoutes, handleModLogRoutes, handleSilenceRoutes, handleBlockRoutes,
 ];
 
 const answerApi = dispatch(API_HANDLERS, () => {

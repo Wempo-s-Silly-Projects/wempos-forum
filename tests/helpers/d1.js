@@ -21,11 +21,20 @@
 // A D1 stand-in for tests, backed by Node's built-in SQLite. It keeps D1's
 // shape: prepare().bind().first()/all()/run(), batch() as one transaction,
 // exec(). Migrations can be loaded so tests run against the real schema.
+//
+// FORUM_TEST_RUNTIME=server (`pnpm run test:server`) runs the suite on the
+// parts a self-hosted forum is made of instead (deploy/host/): its database,
+// its migration runner and its rate limiters.
 
 import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { RATE_LIMIT_BINDINGS } from "../../api/core/config.js";
+import { makeLimiter, readLimitRules } from "../../deploy/host/limiter.js";
+import { applyMigrations } from "../../deploy/host/migrate.js";
+import { SqliteD1 } from "../../deploy/host/sqlite-d1.js";
+
+const ON_SERVER = process.env.FORUM_TEST_RUNTIME === "server";
 
 const MIGRATIONS = new URL("../../migrations/", import.meta.url);
 
@@ -36,7 +45,7 @@ const MAX_BOUND_PARAMETERS = 100;
 
 function normalize(value) {
   if (typeof value === "boolean") return value ? 1 : 0;
-  if (value === undefined) return null;
+  if (value === undefined) throw new TypeError("D1_TYPE_ERROR: Type 'undefined' not supported for value 'undefined'");
   return value;
 }
 
@@ -95,7 +104,7 @@ class Statement {
   }
 }
 
-export class TestD1 {
+class FakeD1 {
   constructor() {
     this.database = new DatabaseSync(":memory:");
     this.database.exec("PRAGMA foreign_keys = ON");
@@ -136,8 +145,32 @@ export class TestD1 {
   }
 }
 
+class ServerD1 extends SqliteD1 {
+  constructor() {
+    super(":memory:");
+    this.database = this.sqlite;
+  }
+
+  migrate(through = Infinity) {
+    if (through !== Infinity) return FakeD1.prototype.migrate.call(this, through);
+    applyMigrations(this, MIGRATIONS.pathname);
+    return this;
+  }
+}
+
+export const TestD1 = ON_SERVER ? ServerD1 : FakeD1;
+
 /** A rate limiter that always lets the call through. */
 export const openLimiter = Object.freeze({ limit: async () => ({ success: true }) });
+
+// The real limiters with a lot more room: tests knock far more often than one
+// visitor may. tests/selfhost-parts.test.js checks the exact numbers.
+const SERVER_ROOM = 1000;
+
+function serverLimiters() {
+  const rules = readLimitRules(readFileSync(new URL("../../wrangler.toml", import.meta.url), "utf8"));
+  return Object.fromEntries([...rules].map(([name, { limit, period }]) => [name, makeLimiter({ limit: limit * SERVER_ROOM, period })]));
+}
 
 /**
  * A minimal env: a fresh database, an open limiter for every rate-limit
@@ -147,5 +180,6 @@ export function testEnv(extra = {}) {
   const limiters = Object.fromEntries([...new Set(Object.values(RATE_LIMIT_BINDINGS))].map((name) => [name, openLimiter]));
   // Test requests carry no user agent, which the crawler budget counts as a
   // robot, so it's off unless a test turns it on.
-  return { FORUM_DB: new TestD1(), CRAWLER_BUDGET: "off", ...limiters, ...extra };
+  const server = ON_SERVER ? { ...serverLimiters(), SELF_HOSTED: "true" } : {};
+  return { FORUM_DB: new TestD1(), CRAWLER_BUDGET: "off", ...limiters, ...server, ...extra };
 }
