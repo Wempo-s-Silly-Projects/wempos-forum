@@ -1,6 +1,7 @@
 # Rebuilds the `community` branch, which the "Deploy to Cloudflare" button
 # clones: the forum source with deploy/community's settings at its root.
-# The branch is generated (one fresh commit, force-pushed); never edit it.
+# The branch is generated, one new commit per build; never edit it. It only
+# moves forward, so a real fork of it can use "Sync fork".
 # For the beta or a demo, run it by hand with ref set to `development`.
 name: community template
 
@@ -32,6 +33,9 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
+      # Copies get the bot check already compiled, so their build needs no Go.
+      - name: compile the bot check
+        run: node scripts/build-anubis.ts
       - name: build the community tree
         run: node scripts/community-template.ts "$RUNNER_TEMP/community"
       - name: publish it as the community branch
@@ -39,10 +43,17 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           sha="$(git rev-parse --short HEAD)"
+          remote="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           cd "$RUNNER_TEMP/community"
           git init --quiet --initial-branch=community
+          # Commit on top of the branch as it is; a first run has none.
+          if git ls-remote --exit-code "$remote" refs/heads/community > /dev/null; then
+            git fetch --quiet --depth 1 "$remote" community
+            git update-ref refs/heads/community FETCH_HEAD
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add --all --force
+          git diff --cached --quiet && { echo "nothing changed"; exit 0; }
           git commit --quiet -m "community template from $sha"
-          git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" community
+          git push "$remote" community

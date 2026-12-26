@@ -48,7 +48,8 @@ import { invitedBy } from "./invites.ts";
 import { blockFilterSql } from "./core/blocks.ts";
 import { ACTIVE_BAN_SQL } from "./core/visibility.ts";
 import { accountsV2Status, readAccountVersion } from "./core/accounts-v2.ts";
-import { getSetting } from "./core/site-settings.ts";
+import { cleanValue, getSetting, settingByKey, storedKey } from "./core/site-settings.ts";
+import { settingWrite, siteNameField, siteNameWrite } from "./branding.ts";
 import { applyDefaultHideProfile } from "./core/hidden-profile.ts";
 import { readAutoTranslate } from "./core/auto-translate-pref.ts";
 import { giveInviteUseBack, takeInviteUse } from "./invite-codes.ts";
@@ -249,6 +250,18 @@ async function handleSetupStatusRoute(request: Request, env: Env, url: URL, path
   return null;
 }
 
+// The forum's name and language from the first-run form, checked before the
+// owner is made. Both are optional and can be changed in the admin panel.
+function firstRunWrites(env: Env, body: Record<string, unknown>) {
+  const name = siteNameField(env, body.siteName);
+  const entry = settingByKey("default_locale");
+  const locale = entry && body.locale !== undefined ? String(cleanValue(entry, body.locale)) : "";
+  return [
+    ...(name ? [siteNameWrite(env, name)] : []),
+    ...(locale ? [settingWrite(env, storedKey("default_locale"), locale)] : []),
+  ];
+}
+
 async function handleFirstAdminSetupRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path === "/api/setup" && method === "POST") {
     const guest = await requireCsrf(request, env);
@@ -272,6 +285,7 @@ async function handleFirstAdminSetupRoute(request: Request, env: Env, url: URL, 
     if (!equalConstantTime(suppliedKeyHash, expectedKeyHash)) {
       throw new HttpError(403, "the setup secret is not correct.");
     }
+    const writes = firstRunWrites(env, body);
     let user;
     try {
       user = await storeUser(env, credentials, "owner");
@@ -281,6 +295,13 @@ async function handleFirstAdminSetupRoute(request: Request, env: Env, url: URL, 
         throw new HttpError(409, "First-time setup has already been completed.");
       }
       throw error;
+    }
+    // The owner exists from here on, so a failed save must not lock them out of
+    // the reply: the name and language can still be set in the admin panel.
+    if (writes.length > 0) {
+      await forumDb(env).batch(writes).catch((error: unknown) => {
+        console.error("Could not save the forum's name and language at setup:", error);
+      });
     }
     const session = await createSession(request, env, Number(user.id), guest.tokenHash);
     if (!session) throw new Error("could not start the owner's session");

@@ -94,16 +94,23 @@ function cleanField(body: Record<string, unknown>, field: BrandingField, words: 
   return applyWordFilter(value, words);
 }
 
+export const settingWrite = (env: Env, key: string, value: string): ForumStatement => forumDb(env).prepare(
+  "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
+  "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+).bind(key, value, nowSeconds());
+
 // One batch: a value upserts its row, an empty value removes it (default back).
 function brandingWrites(env: Env, values: Branding): ForumStatement[] {
-  const at = nowSeconds();
   return FIELDS.map((field) => (values[field]
-    ? forumDb(env).prepare(
-      "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
-      "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-    ).bind(SETTING_KEYS[field], values[field], at)
+    ? settingWrite(env, SETTING_KEYS[field], values[field])
     : forumDb(env).prepare("DELETE FROM site_settings WHERE key = ?").bind(SETTING_KEYS[field])));
 }
+
+// The first-run form's forum name (api/session.ts). siteNameField(env, raw) ->
+// the cleaned name, "" when it was left out; 400 for a bad one.
+export const siteNameField = (env: Env, raw: unknown): string =>
+  (raw === undefined ? "" : cleanField({ name: raw }, "name", filterWords(env)));
+export const siteNameWrite = (env: Env, name: string): ForumStatement => settingWrite(env, SETTING_KEYS.name, name);
 
 async function saveBranding(request: Request, env: Env) {
   await requireStaff(request, env);

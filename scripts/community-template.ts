@@ -105,11 +105,12 @@ const parseTemplateConfig = (text: string): Config => JSON.parse(text.replace(/^
 // done sooner. Without a local build the copy compiles it itself.
 function packBotCheck(root: string, out: string): void {
   const build = join(root, "anubis", "build");
-  if (!existsSync(join(build, "stamp"))) return;
+  // Never the binary without its licence notices.
+  if (!["stamp", "NOTICES.txt"].every((name) => existsSync(join(build, name)))) return;
   const packed = join(out, "anubis", "prebuilt");
   mkdirSync(packed, { recursive: true });
   writeFileSync(join(packed, "anubis.wasm.gz"), gzipSync(readFileSync(join(build, "anubis.wasm")), { level: 9 }));
-  for (const name of ["wasm_exec.js", "stamp"]) cpSync(join(build, name), join(packed, name));
+  for (const name of ["wasm_exec.js", "stamp", "NOTICES.txt"]) cpSync(join(build, name), join(packed, name));
 }
 
 // Every file's SHA-256, except the settings files, which updates merge.

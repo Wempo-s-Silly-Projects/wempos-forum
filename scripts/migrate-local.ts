@@ -23,7 +23,7 @@
 // Plain Node instead of `${VAR:-default}` so it also runs under Windows' shell.
 //   D1_DATABASE         optional, must match FORUM_DB database_name
 //   D1_SEARCH_DATABASE  optional, must match SEARCH_DB database_name
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -83,9 +83,11 @@ export function migrationTargets(env: MigrationEnv, toml: string): string[] {
 
 const isCli = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isCli) {
-  const toml = readFileSync(join(ROOT, "wrangler.toml"), "utf8");
+  const config = join(ROOT, "wrangler.toml");
+  // Community copies (deploy/community) have wrangler.jsonc and one database.
+  const targets = existsSync(config) ? migrationTargets(process.env, readFileSync(config, "utf8")) : ["FORUM_DB"];
   const wrangler = join(ROOT, "node_modules", "wrangler", "bin", "wrangler.js");
-  for (const db of migrationTargets(process.env, toml)) {
+  for (const db of targets) {
     const run = spawnSync(process.execPath, [wrangler, "d1", "migrations", "apply", db, "--local"], {
       cwd: ROOT,
       stdio: "inherit",

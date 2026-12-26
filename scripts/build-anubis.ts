@@ -35,8 +35,8 @@
 // anubis/botPolicies.yaml (keep the header and `DENY: 403`), and deploy.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const VERSION = "1.29.0";
@@ -110,6 +110,14 @@ writeFileSync(overlay, JSON.stringify({
 console.log(`Compiling Anubis v${VERSION} to WebAssembly ...`);
 const env = { ...process.env, GOOS: "js", GOARCH: "wasm", GOTOOLCHAIN: "auto", GOFLAGS: "-mod=vendor", CGO_ENABLED: "0" };
 go(["build", "-overlay", overlay, "-trimpath", "-ldflags", `-s -w -X github.com/TecharoHQ/anubis.Version=v${VERSION}`, "-o", wasm, "./cmd/anubis"], { cwd: source, env });
-copyFileSync(join(go(["env", "GOROOT"], { cwd: source, env }).trim(), "lib", "wasm", "wasm_exec.js"), glue);
+const goRoot = go(["env", "GOROOT"], { cwd: source, env }).trim();
+copyFileSync(join(goRoot, "lib", "wasm", "wasm_exec.js"), glue);
+// Community copies ship the compiled files, so the notices of Anubis, Go and
+// every library compiled in have to travel with them.
+const notices = readdirSync(source, { recursive: true, encoding: "utf8" })
+  .filter((path) => !path.includes("node_modules") && /(?:^|\/)(?:LICEN[CS]E|COPYING|NOTICE)[^/]*$/i.test(path) && !/\.(?:go|js|ts)$/.test(path))
+  .sort().map((path) => join(source, path)).filter((path) => statSync(path).isFile());
+writeFileSync(join(build, "NOTICES.txt"), [...notices.map((path): [string, string] => [relative(source, path), path]), ["Go", join(goRoot, "LICENSE")] as const]
+  .map(([name, path]) => `==== ${name}\n\n${readFileSync(path, "utf8").trim()}\n`).join("\n"));
 writeFileSync(stampFile, stamp);
 console.log(`Built ${wasm} (${(readFileSync(wasm).length / 1024 / 1024).toFixed(1)} MiB; the Worker cap is 64 MiB).`);

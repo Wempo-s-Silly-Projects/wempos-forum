@@ -20,6 +20,7 @@
 
 import { takeEarly } from "./early-fetch.js";
 import { siteModuleOptedIn } from "./site-modules.js";
+import { siteSetting } from "./site-settings.js";
 // Wave i18n (v4.6.0): the forum's own translations, no third-party service.
 // Strings live in /locales/<code>.json (flat dotted keys, en.json is the
 // source table). t(key, vars) is synchronous, so every surface awaits
@@ -360,7 +361,9 @@ export function translateStatic(root            )       {
 }
 
 async function init()                  {
-  const code = detectLocale(readStoredLocale(), navigator.languages ?? [navigator.language]);
+  // The language the owner picked for the forum comes before the browser's.
+  const siteLocale = siteSetting("default_locale");
+  const code = detectLocale(readStoredLocale(), siteLocale ? [siteLocale] : navigator.languages ?? [navigator.language]);
   const [fallback, messages, custom] = await Promise.all([
     fetchMessages(DEFAULT_LOCALE),
     code === DEFAULT_LOCALE ? null : fetchMessages(code),

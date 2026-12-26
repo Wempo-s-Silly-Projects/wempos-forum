@@ -37,6 +37,7 @@ import { boundForumDb, type ForumDb } from "./forum-db.ts";
 import { cleanReservedList } from "./username-rules.ts";
 import { HttpError } from "./http.ts";
 import { safeLegalUrl } from "../../src/client/site-settings.ts";
+import { LOCALES } from "../../src/client/i18n.ts";
 import { cleanTopMenu } from "../../src/client/top-menu.ts";
 import { cleanEmojiList, DEFAULT_MAIN_REACTION, DEFAULT_REACTION_SET, isSingleEmoji, MAX_REACTION_SET } from "../../src/client/reaction-set.ts";
 
@@ -219,6 +220,13 @@ export const SETTINGS = Object.freeze([
   setting({
     key: "default_hide_profile", category: "users", type: SETTING_TYPES.BOOL, default: false,
     labelKey: "siteSettings.label.defaultHideProfile", descriptionKey: "siteSettings.desc.defaultHideProfile",
+  }),
+  // Discourse default_locale: the language everyone starts in until they pick
+  // their own. "" follows each visitor's browser. The first-run form sets it.
+  setting({
+    key: "default_locale", category: "localization", type: SETTING_TYPES.ENUM,
+    choices: Object.freeze(["", ...LOCALES.map((locale) => locale.code)]),
+    default: "", labelKey: "siteSettings.label.defaultLocale", descriptionKey: "siteSettings.desc.defaultLocale", public: true,
   }),
   setting({
     key: "default_text_size", category: "users", type: SETTING_TYPES.ENUM, choices: Object.freeze(["normal", "larger", "largest"]),

@@ -97,11 +97,11 @@ test("builds a tree with community settings and without our own", () => {
 test("packs the compiled bot check when there is one", () => {
   withTree((out, root, files) => {
     mkdirSync(join(root, "anubis/build"), { recursive: true });
-    for (const name of ["anubis.wasm", "wasm_exec.js", "stamp"]) writeFileSync(join(root, "anubis/build", name), name);
+    for (const name of ["anubis.wasm", "wasm_exec.js", "stamp", "NOTICES.txt"]) writeFileSync(join(root, "anubis/build", name), name);
     buildCommunityTree({ root, out, files, sha: SHA });
     const packed = join(out, "anubis/prebuilt");
     assert.equal(gunzipSync(readFileSync(join(packed, "anubis.wasm.gz"))).toString(), "anubis.wasm");
-    assert.equal(readFileSync(join(packed, "stamp"), "utf8"), "stamp");
+    for (const name of ["wasm_exec.js", "stamp", "NOTICES.txt"]) assert.equal(readFileSync(join(packed, name), "utf8"), name);
   });
 });
 

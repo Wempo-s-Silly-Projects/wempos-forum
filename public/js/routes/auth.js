@@ -24,11 +24,11 @@
 // /api/auth/totp when 2FA is on; POST /api/auth/register for new accounts).
 // Wempo Accounts is employee-only now: the page keeps one small link to it,
 // and a `?wt` ticket from it still redeems at boot (sso.js, called from app.js).
-import { addText, createForm, createInput } from "../forms.js";
+import { addText, createForm, createInput, createSelect } from "../forms.js";
 import { api, fieldOf, setCsrfToken } from "../api.js";
 import { createPanel, element, mainContent, setMessage } from "../dom.js";
 import { state } from "../state.js";
-import { t } from "../i18n.js";
+import { LOCALES, t } from "../i18n.js";
 import { FORUM_SIGN_IN_PATH, SSO_TOTP_CHALLENGE_KEY, markSsoStarted, wempoAccountsOrigin, wempoAccountsSignInUrl } from "../sso.js";
 import { passkeySignInButton } from "../passkeys.js";
 import { attachStrengthMeter } from "../password-strength.js";
@@ -372,6 +372,13 @@ function setupForm()              {
   const panel = createPanel(t("auth.setupTitle"), t("auth.setupIntro"));
   panel.append(createForm(document, "setup", [
     createInput(document, {
+      id: "setup-site-name", name: "siteName", label: t("desk.branding.nameLabel"), autoComplete: "off", maxLength: 60,
+    }),
+    createSelect(document, {
+      id: "setup-locale", name: "locale", label: t("auth.forumLanguage"), description: t("auth.forumLanguageHelp"),
+      options: [{ value: "", label: t("auth.forumLanguageAuto") }, ...LOCALES.map(({ code, name }) => ({ value: code, label: name }))],
+    }),
+    createInput(document, {
       id: "setup-username", name: "username", label: t("auth.ownerUsername"),
       autoComplete: "username", required: true, minLength: 3, maxLength: 24,
     }),
@@ -425,9 +432,17 @@ async function submitSetupForm(_form                 , text           )         
       username: text("username"),
       password: text("password"),
       setupKey: text("setupKey"),
+      siteName: text("siteName"),
+      locale: text("locale"),
     },
   });
   setCsrfToken(result.csrfToken);
+  // The forum's name and language are stamped into the page by the worker, so
+  // a full load shows them.
+  if (text("siteName").trim() || text("locale")) {
+    location.assign("/");
+    return;
+  }
   state.router?.navigate("/");
   setMessage(t("auth.ownerCreated"));
 }
