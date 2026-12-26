@@ -36,6 +36,7 @@ import { nowSeconds } from "./core/crypto.ts";
 import { profileHiddenFrom } from "./core/hidden-profile.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { isAdminOrOwner } from "./core/roles.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 export const USER_FIELDS_MODULE = "user-fields";
 export const MAX_USER_FIELDS = 20;
@@ -240,7 +241,7 @@ async function createField(request: Request, env: Env): Promise<Response> {
     label, body.kind, JSON.stringify(options), body.showOnProfile === false ? 0 : 1, body.editable === false ? 0 : 1,
     nowSeconds(), MAX_USER_FIELDS,
   ).run();
-  if (Number(result?.meta?.changes) !== 1) throw new HttpError(409, `you've got the most fields there can be (${MAX_USER_FIELDS}).`);
+  if (!wroteRow(result)) throw new HttpError(409, `you've got the most fields there can be (${MAX_USER_FIELDS}).`);
   return json({ id: Number(result.meta.last_row_id) }, 201, NO_STORE);
 }
 

@@ -48,6 +48,7 @@ import { filterWords } from "./filterstore.ts";
 import { banFilterSql } from "./posts-feed.ts";
 import { previewExcerpt } from "./traditions.ts";
 import { unlistedFilterSql } from "./core/unlisted.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 export const TAG_TOTAL_MAX = 50;
 export const THREAD_TAG_MAX = 3;
@@ -107,7 +108,7 @@ async function createTag(request: Request, env: Env) {
     "SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM forum_tags) < " + TAG_TOTAL_MAX + " " +
     "ON CONFLICT(slug) DO NOTHING",
   ).bind(slug, label, Number(session.user.id), nowSeconds()).run();
-  if (Number(inserted.meta?.changes) !== 1) {
+  if (!wroteRow(inserted)) {
     const taken = await db.prepare("SELECT 1 AS hit FROM forum_tags WHERE slug = ? LIMIT 1").bind(slug).first();
     throw new HttpError(409, taken ? "That tag already exists." : "The forum already has " + TAG_TOTAL_MAX + " tags.");
   }
@@ -118,7 +119,7 @@ async function createTag(request: Request, env: Env) {
 async function deleteTag(request: Request, env: Env, tagId: number): Promise<Response> {
   await memberWrite(request, env, true);
   const removed = await forumDb(env).prepare("DELETE FROM forum_tags WHERE id = ?").bind(tagId).run();
-  if (Number(removed.meta?.changes) !== 1) throw new HttpError(404, "tag not found.");
+  if (!wroteRow(removed)) throw new HttpError(404, "tag not found.");
   return json({ ok: true });
 }
 

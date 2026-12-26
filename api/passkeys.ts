@@ -53,6 +53,7 @@ import { revealTotpSecret } from "./core/totp-secret-box.ts";
 import { assertMaintenanceLoginAllowed } from "./core/maintenance-state.ts";
 import { publicUser, userByUsernameKey } from "./core/shapers.ts";
 import { siteName } from "./branding.ts";
+import { wroteRow } from "./core/write-result.ts";
 
 const EXPIRED_REGISTRATION = "This passkey request has expired. Start again.";
 const EXPIRED_SIGN_IN = "This passkey sign-in has expired. Try again.";
@@ -130,7 +131,7 @@ async function claimChallenge(db: ForumDb, challenge: string, purpose: string, s
     "DELETE FROM webauthn_challenges WHERE challenge_hash = ? AND purpose = ? AND session_hash = ? AND " +
       userClause + " AND expires_at > ?",
   ).bind(...binds).run();
-  return Number(claimed.meta?.changes) === 1;
+  return wroteRow(claimed);
 }
 
 function shapePasskey(row: Readonly<Record<string, unknown>>) {
@@ -231,7 +232,7 @@ async function registrationVerify(request: Request, env: Env, url: URL) {
       "ON CONFLICT(credential_id) DO NOTHING",
   ).bind(session.user.id, credential.id, bytesToBase64url(credential.publicKey), Number(credential.counter) || 0,
     transports, name, at, PASSKEY_MAX_PER_USER).run();
-  if (Number(inserted.meta?.changes) !== 1) {
+  if (!wroteRow(inserted)) {
     const taken = await db.prepare("SELECT 1 FROM passkeys WHERE credential_id = ? LIMIT 1").bind(credential.id).first();
     throw new HttpError(409, taken ? "that passkey is already registered." : "you've hit the passkey limit. remove one first.");
   }
@@ -318,7 +319,7 @@ export async function handlePasskeyRoutes(request: Request, env: Env, url: URL, 
     const session = await requireUser(request, env);
     const removed = await forumDb(env).prepare("DELETE FROM passkeys WHERE id = ? AND user_id = ?")
       .bind(Number(removeMatch[1]), session.user.id).run();
-    if (Number(removed.meta?.changes) !== 1) throw new HttpError(404, "couldn't find that.");
+    if (!wroteRow(removed)) throw new HttpError(404, "couldn't find that.");
     return json({ removed: true });
   }
   if (path === "/api/auth/passkey/options" && method === "POST") return signInOptions(request, env, url);

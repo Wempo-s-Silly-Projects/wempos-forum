@@ -27,6 +27,7 @@
 // word-filtered at intake, ban-hidden at read time, block-pair gated both
 // directions, and the unread counters are the canonical thread row's own —
 // a send bumps the OTHER side, a read zeroes the viewer's own.
+import { wroteRow } from "./core/write-result.ts";
 import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertCanPublish, assertNoUnackedWarning, assertNotBanned, readSession, requireSignedInRead, requireStaff, requireUser } from "./core/auth.ts";
 import { blockPairExists, viewerBlockFilterSql } from "./core/blocks.ts";
@@ -643,7 +644,7 @@ async function handleLobbyChatDeleteRoute(request: Request, env: Env, url: URL, 
   await rateLimit(request, env, "write");
   const deleted = await forumDb(env).prepare("DELETE FROM chat_messages WHERE id = ?")
     .bind(Number(match[1])).run();
-  if (Number(deleted.meta?.changes) !== 1) throw new HttpError(404, "couldn't find that message.");
+  if (!wroteRow(deleted)) throw new HttpError(404, "couldn't find that message.");
   return json({ ok: true });
 }
 
