@@ -258,3 +258,23 @@ test("an edit in a branch brings back only the tests that got into it", async (t
     assert.deepEqual(repo.selected(), back, name);
   }
 });
+
+test("a .js module is known by what ran of it too, unless the test reads its text or it isn't a module", async (t) => {
+  const lib = "export function used() { return 1; }\nexport function unused() { return 2; }\n";
+  const repo = makeRepo(t, {
+    "public/lib.js": lib,
+    "old.cjs": "exports.used = () => 1;\nexports.unused = () => 2;\n",
+    "tests/old.test.ts": `${HEAD} import old from "../old.cjs"; test("o", () => { assert.equal(old.used(), 1); });`,
+    "tests/plain.test.ts": `${HEAD} import { used } from "../public/lib.js"; test("p", () => { assert.equal(used(), 1); });`,
+    "tests/reads.test.ts": `${HEAD} import { readFileSync } from "node:fs"; import { used } from "../public/lib.js"; test("r", () => { assert.equal(used(), 1); assert.match(readFileSync("public/lib.js", "utf8"), /unused/); });`,
+  });
+  assert.deepEqual((await repo.run()).failed, []);
+  assert.deepEqual(repo.selected(), []);
+  repo.write("public/lib.js", lib.replace("return 2", "return 3"));
+  assert.deepEqual(repo.selected(), ["tests/reads.test.ts"]);
+  repo.write("public/lib.js", lib.replace("return 1", "return 0 + 1"));
+  assert.deepEqual(repo.selected(), ["tests/plain.test.ts", "tests/reads.test.ts"]);
+  repo.write("public/lib.js", lib);
+  repo.write("old.cjs", "exports.used = () => 1;\nexports.unused = () => 3;\n");
+  assert.deepEqual(repo.selected(), ["tests/old.test.ts"]);
+});

@@ -105,9 +105,12 @@ function start(rootDir: string, outFile: string, stripDir: string): void {
     if (Buffer.isBuffer(target)) return resolve(target.toString());
     return null;
   }
+  // The module Node is loading right now: its own read of that file isn't the
+  // test's, which is known by what it ran of it.
+  let loading: string | null = null;
   function note(kind: Kind, target: unknown): void {
     const path = toPath(target);
-    if (path === null) return;
+    if (path === null || path === loading) return;
     // Git's own files change with every commit, so no list can cover them.
     if (under(path, gitDir)) opaque("reads the .git folder");
     else if (insideRepo(path)) write(`${kind}\t${path}`);
@@ -247,7 +250,20 @@ function start(rootDir: string, outFile: string, stripDir: string): void {
       const path = url.startsWith("file:") ? fileURLToPath(url) : null;
       if (path === null || !insideRepo(path)) return nextLoad(url, context);
       write(`m\t${path}\t${process.pid}`);
-      if (!path.endsWith(".ts")) return nextLoad(url, context);
+      if (!path.endsWith(".ts")) {
+        loading = path;
+        try {
+          const loaded = nextLoad(url, context);
+          // Anything but a module (JSON, CommonJS) counts as a file read whole.
+          if (loaded.format !== "module") write(`c\t${path}`);
+          return loaded;
+        } catch (error) {
+          write(`c\t${path}`);
+          throw error;
+        } finally {
+          loading = null;
+        }
+      }
       return { format: "module", shortCircuit: true, source: stripped(readFileSync(path, "utf8")) };
     },
   });
