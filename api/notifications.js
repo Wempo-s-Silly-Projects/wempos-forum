@@ -196,10 +196,11 @@ export function pingMany(database, who, { targetPostId, replyId, now, label = nu
         `AND NOT ${mutedThreadSql("e.user_id", "p.id")}`,
     ).bind(targetPostId, now, label, ...who.binds, replyId, except),
     database.prepare(
-      // Numbered in one pass: looking up each member's newest rows once per
-      // notification would read a million rows for a big list.
-      "DELETE FROM notifications WHERE id IN (SELECT id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY id DESC) AS place " +
-        `FROM notifications WHERE user_id IN (SELECT user_id FROM (${who.sql}))) WHERE place > ${NOTIFICATIONS_PER_USER})`,
+      // Finds each member's 51st newest once, then trims from there down. Tied to
+      // the notification row instead, it would read millions for a big list.
+      `DELETE FROM notifications WHERE id IN (SELECT n.id FROM (${who.sql}) who JOIN notifications n ON n.user_id = who.user_id ` +
+        "AND n.id <= (SELECT cut.id FROM notifications cut WHERE cut.user_id = who.user_id " +
+        `ORDER BY cut.id DESC LIMIT 1 OFFSET ${NOTIFICATIONS_PER_USER}))`,
     ).bind(...who.binds),
   ];
 }
