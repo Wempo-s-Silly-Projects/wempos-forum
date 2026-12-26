@@ -292,16 +292,20 @@ export async function withCrawlerBudget(request, env, ctx, answer) {
   if ((await classifyRequest(request, env, path)) !== "bot") return answer(env);
   const now = Date.now();
   rollDay(now);
-  const status = shareIsSpent() ? 503 : (await hammering(request, env)) ? 429 : null;
-  if (status) {
+  const refuse = (status) => {
     count("blocked", 1);
     flushWhenDue(env, ctx, now);
     return refusal(path, now, status);
-  }
+  };
+  if (shareIsSpent()) return refuse(503);
+  if (await hammering(request, env)) return refuse(429);
+  // Others may have come in during that wait. From this check to the count
+  // nothing waits, so bots that arrive together can't all slip through.
+  if (shareIsSpent()) return refuse(503);
+  count("requests", 1);
   try {
     return await answer(countingEnv(env));
   } finally {
-    count("requests", 1);
     flushWhenDue(env, ctx, Date.now());
   }
 }

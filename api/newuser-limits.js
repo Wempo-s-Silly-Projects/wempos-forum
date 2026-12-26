@@ -31,9 +31,11 @@ import { mentionedNames } from "./mentions.js";
 import { linksIn } from "./screened-urls.js";
 import { isNewMember } from "./welcome.js";
 
-const MARKDOWN_PICTURE = /!\[[^\]\n]*\]\(/g;
-
-const picturesIn = (body) => (body.match(MARKDOWN_PICTURE) ?? []).length;
+/** How many ![text](...) there are: a "](" with a "![" between it and the "]" or line break before it. */
+function picturesIn(body) {
+  const pieces = body.split(/(\]\(|\]|\n)/);
+  return pieces.filter((piece, index) => piece === "](" && pieces[index - 1].includes("![")).length;
+}
 
 const repliesUnder = (env, userId, rootId) => scalar(db(env).prepare(
   "SELECT COUNT(*) AS n FROM posts WHERE author_id = ? AND (parent_id = ? OR parent_id IN (SELECT id FROM posts WHERE parent_id = ?))",
