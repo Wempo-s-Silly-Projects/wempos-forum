@@ -18,5 +18,33 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// The chat widget and who's online.
-export default { modules: [] };
+// Private messages, the lobby and who's online. The old forum chat is
+// switched off on most forums (docs/modules.md): then there's only the
+// who's-online card, which everybody gets on every page.
+import { onLive } from "../core/live.js";
+import { device } from "../core/storage.js";
+
+/** Kept in this browser per member: "forum-chat-pins:u5". */
+export const PINS = "forum-chat-pins";
+export const MUTES = "forum-chat-mutes";
+
+// The greeting of the live connection brings the roster, maybe before the card is here.
+let roster = null;
+let card = null;
+
+export default {
+  modules: [[() => import("./widget.js"), { actions: ["message-member"] }]],
+  onStart() {
+    onLive("roster", ({ online }) => {
+      roster = online;
+      card?.showRoster(online);
+    });
+  },
+  async onSession(user) {
+    card ??= await import("./who-online.js");
+    await card.watchRoster(user, () => roster);
+  },
+  onSignOut() {
+    for (const kept of [PINS, MUTES]) device.removeAll(kept);
+  },
+};

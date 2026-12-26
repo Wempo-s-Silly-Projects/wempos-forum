@@ -73,8 +73,8 @@ async function untilUp(baseUrl, child, log) {
   throw new Error("the forum didn't start:\n" + log());
 }
 
-/** Starts the forum; answers { baseUrl, setupSecret, stop }. */
-export async function startForum() {
+/** Starts the forum; answers { baseUrl, setupSecret, stop }. extraVars: settings this forum has and the usual one doesn't. */
+export async function startForum(extraVars = {}) {
   const persistDir = mkdtempSync(join(tmpdir(), "wempos-e2e-"));
   // Next to wrangler.toml, so its relative paths still work.
   const configPath = join(ROOT, `.wrangler-e2e-${process.pid}.toml`);
@@ -100,7 +100,7 @@ export async function startForum() {
     for (const database of databases) migrate(configPath, persistDir, database);
     const [port, inspector, setupSecret] = [await freePort(), await freePort(), secret()];
     const baseUrl = `http://127.0.0.1:${port}`;
-    const vars = { PASSWORD_PEPPER: secret(), SETUP_SECRET: setupSecret, CAPTCHA: "off", SITE_ORIGIN: baseUrl };
+    const vars = { PASSWORD_PEPPER: secret(), SETUP_SECRET: setupSecret, CAPTCHA: "off", SITE_ORIGIN: baseUrl, ...extraVars };
     let output = "";
     child = spawn(process.execPath, [
       WRANGLER, "dev", "--local", "--config", configPath, "--persist-to", persistDir, "--port", String(port),
