@@ -56,22 +56,34 @@ class Statement {
     return column ? row[column] ?? null : { ...row };
   }
 
-  async all() {
-    const results = this.#prepared().all(...this.values).map((row) => ({ ...row }));
-    return { success: true, results, meta: { rows_read: results.length } };
+  #totalChanges() {
+    return Number(this.database.prepare("SELECT total_changes() AS n").get().n);
   }
 
-  async run() {
-    const info = this.#prepared().run(...this.values);
+  // meta.changes counts like D1 does (hosted and local): the difference in
+  // total_changes(), so trigger and cascade rows are in it. node:sqlite's own
+  // `changes` leaves them out and would hide "exactly one row" bugs.
+  runSync() {
+    const statement = this.#prepared();
+    const before = this.#totalChanges();
+    if (statement.columns().length > 0) {
+      const results = statement.all(...this.values).map((row) => ({ ...row }));
+      return { success: true, results, meta: { changes: this.#totalChanges() - before, last_row_id: 0, rows_read: results.length } };
+    }
+    const info = statement.run(...this.values);
     return {
       success: true,
       results: [],
-      meta: { changes: Number(info.changes), last_row_id: Number(info.lastInsertRowid) },
+      meta: { changes: this.#totalChanges() - before, last_row_id: Number(info.lastInsertRowid), rows_read: 0 },
     };
   }
 
-  runSync() {
-    return this.#prepared().run(...this.values);
+  async all() {
+    return this.runSync();
+  }
+
+  async run() {
+    return this.runSync();
   }
 }
 
@@ -89,10 +101,7 @@ export class TestD1 {
     this.database.exec("BEGIN");
     try {
       const results = [];
-      for (const statement of statements) {
-        const isRead = /^\s*(SELECT|WITH)\b/i.test(statement.sql) && !/\bRETURNING\b/i.test(statement.sql);
-        results.push(isRead ? await statement.all() : await statement.run());
-      }
+      for (const statement of statements) results.push(await statement.all());
       this.database.exec("COMMIT");
       return results;
     } catch (error) {
@@ -126,5 +135,7 @@ export const openLimiter = Object.freeze({ limit: async () => ({ success: true }
  */
 export function testEnv(extra = {}) {
   const limiters = Object.fromEntries([...new Set(Object.values(RATE_LIMIT_BINDINGS))].map((name) => [name, openLimiter]));
-  return { FORUM_DB: new TestD1(), ...limiters, ...extra };
+  // Test requests carry no user agent, which the crawler budget counts as a
+  // robot, so it's off unless a test turns it on.
+  return { FORUM_DB: new TestD1(), CRAWLER_BUDGET: "off", ...limiters, ...extra };
 }

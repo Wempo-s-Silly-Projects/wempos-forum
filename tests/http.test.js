@@ -20,6 +20,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { cspSources } from "./helpers/csp.js";
 import {
   HttpError, dispatch, errorReply, fail, json, negotiateApiError, rateLimit, readJson, requireRowChanged,
   requiredText, unconditional,
@@ -34,7 +35,7 @@ test("json replies are uncached and carry the security headers", async () => {
   assert.equal(response.headers.get("Cache-Control"), "no-store");
   assert.equal(response.headers.get("X-Frame-Options"), "DENY");
   assert.match(response.headers.get("Content-Security-Policy"), /frame-ancestors 'none'/);
-  assert.doesNotMatch(response.headers.get("Content-Security-Policy"), /challenges\.cloudflare\.com/);
+  assert.deepEqual(cspSources(response, "script-src"), ["'self'"]);
   assert.deepEqual(await response.json(), { ok: true });
 });
 

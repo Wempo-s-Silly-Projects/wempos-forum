@@ -16,6 +16,7 @@
   "scripts": {
     "dev": "node scripts/build-anubis.js --optional && wrangler dev --local --infer-origin-from-routes=false",
     "test": "node --test",
+    "e2e": "node scripts/e2e.js",
     "test:watch": "node --test --watch",
     "lint": "pnpm run lint:js && pnpm run lint:licenses",
     "lint:js": "eslint .",
@@ -39,6 +40,7 @@
     "lefthook": "^2.3.3",
     "licensee": "^13.0.0",
     "pg": "^8.23.1",
+    "playwright": "1.63.0",
     "stylelint": "^18.2.0",
     "stylelint-config-recommended": "^19.1.0",
     "typescript": "7.1.2",

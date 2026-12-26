@@ -107,9 +107,16 @@ export async function rows(statement) {
   return result?.results ?? [];
 }
 
-/** Rows changed by a run() result. */
-export function changes(result) {
-  return Number(result?.meta?.changes) || 0;
+/**
+ * Did this write hit its row? D1's meta.changes is the difference in SQLite's
+ * total_changes(), so rows written by triggers and foreign-key cascades count
+ * too (an edited post reports 2). Always ask "at least one", never "exactly
+ * one", and never use the number as a count of the statement's own rows: use
+ * RETURNING for that. Zero still means the guard refused, because triggers
+ * only fire when the statement itself changed something.
+ */
+export function wroteRow(result) {
+  return Number(result?.meta?.changes) >= 1;
 }
 
 /** A Unix timestamp in seconds. */

@@ -34,6 +34,17 @@ export const EDGE_TEXT_TTL_SECONDS = 300;
 export const EDGE_GUEST_JSON_TTL_SECONDS = 60;
 const KEY_PREFIX = "/__edge-text";
 
+// Crawlers (docs/crawler-budget.md) get the same guest text from copies that
+// ignore the generation and live a minute, so a busy day of new posts doesn't
+// make each crawler request rebuild a big sitemap or feed. People never read
+// or write these copies.
+export const CRAWLER_EDGE_TTL_SECONDS = 60;
+const crawlerRequests = new WeakSet();
+
+export const markCrawlerRequest = (request) => {
+  crawlerRequests.add(request);
+};
+
 /**
  * The cached text for `key`, else `build()` (cached unless it's null).
  * `key` must name every input of `build`.
@@ -77,6 +88,7 @@ export async function guestCacheGeneration(database) {
  * generation they keep the plain five-minute cache.
  */
 export async function edgeCachedGuestText(request, env, key, build, ttlSeconds = EDGE_TEXT_TTL_SECONDS) {
+  if (crawlerRequests.has(request)) return edgeCachedText(request, "/crawler" + key, build, CRAWLER_EDGE_TTL_SECONDS);
   const generation = await guestCacheGeneration(db(env));
   return edgeCachedText(request, generation === null ? key : "/g" + generation + key, build, ttlSeconds);
 }
@@ -87,15 +99,16 @@ export async function edgeCachedGuestText(request, env, key, build, ttlSeconds =
  * serving something a moderator just took down.
  */
 export async function edgeCachedJson(request, env, key, build, ttlSeconds = EDGE_GUEST_JSON_TTL_SECONDS) {
-  const generation = await guestCacheGeneration(db(env));
-  if (generation === null) return build();
+  const crawler = crawlerRequests.has(request);
+  const generation = crawler ? null : await guestCacheGeneration(db(env));
+  if (generation === null && !crawler) return build();
   let built;
   let didBuild = false;
-  const text = await edgeCachedText(request, "/json/g" + generation + key, async () => {
+  const text = await edgeCachedText(request, crawler ? "/crawler/json" + key : "/json/g" + generation + key, async () => {
     built = await build();
     didBuild = true;
     return JSON.stringify(built);
-  }, ttlSeconds);
+  }, crawler ? Math.min(ttlSeconds, CRAWLER_EDGE_TTL_SECONDS) : ttlSeconds);
   return didBuild ? built : JSON.parse(text);
 }
 

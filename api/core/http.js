@@ -28,6 +28,7 @@ import {
   MAX_JSON_BYTES, RATE_LIMIT_BINDINGS, VENDOR_CDN_SOURCE, VENDOR_IMPORT_MAP_HASH, WAVESURFER_STYLE_HASH,
   YOUTUBE_EMBED_ORIGIN,
 } from "./config.js";
+import { wroteRow } from "./db.js";
 import { ERROR_MESSAGES, HttpError, fail, isLegalHoldAbort } from "./errors.js";
 
 export { HttpError, fail };
@@ -306,7 +307,7 @@ export function requiredText(value, field, maximum) {
  * row when allowed; a save that may change nothing must check bans itself.
  */
 export function requireRowChanged(result) {
-  if (Number(result?.meta?.changes) < 1) fail(403, "account_banned");
+  if (!wroteRow(result)) fail(403, "account_banned");
   return result;
 }
 

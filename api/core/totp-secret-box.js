@@ -32,7 +32,7 @@
 // Rows from before sealing hold the plain seed. They still verify, get sealed
 // on first use (revealTotpSecret), and the daily cron seals dormant ones
 // (sealLegacyTotpSecrets). Wempo Accounts reads the same column.
-import { db } from "./db.js";
+import { db, wroteRow } from "./db.js";
 import { base64Url, fromBase64Url } from "./crypto.js";
 import { isValidPasswordPepper } from "./passwords.js";
 
@@ -107,7 +107,7 @@ export async function revealTotpSecret(env, userId, column, stored) {
   const box = await sealTotpSecret(env, userId, secret);
   try {
     const result = await db(env).prepare(`UPDATE users SET ${column} = ? WHERE id = ? AND ${column} = ?`).bind(box, userId, stored).run();
-    return { secret, stored: Number(result.meta?.changes) === 1 ? box : stored };
+    return { secret, stored: wroteRow(result) ? box : stored };
   } catch (error) {
     // The verify still runs on the plain seed; the daily sweep retries the seal.
     console.error("could not seal a legacy 2FA secret:", error instanceof Error ? error.name : "unknown");

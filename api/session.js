@@ -20,7 +20,7 @@
 
 // Sessions and accounts' front door: the session read (with a guest session
 // for visitors), first-time owner setup, sign-up, sign-in and sign-out.
-import { db, nowSeconds } from "./core/db.js";
+import { db, nowSeconds, wroteRow } from "./core/db.js";
 import { unreadCount } from "./notifications.js";
 import { applyWordFilter, containsFilteredWord, normalizeUsernameForFilter } from "./filter.js";
 import { deskFilterWords, filterWords } from "./filterstore.js";
@@ -124,7 +124,7 @@ export async function storeUser(env, credentials, role = "member", holdForApprov
       ]))[0]
       : await insert.run();
     if (!result) throw new Error("the new account batch returned no result");
-    if (role === "owner" && Number(result.meta?.changes) !== 1) throw new HttpError(409, SETUP_DONE);
+    if (role === "owner" && !wroteRow(result)) throw new HttpError(409, SETUP_DONE);
     const row = await db(env).prepare(
       "SELECT id, username, username_key, password_salt, password_hash, role, bio, " + SOCIAL_SELECT_COLUMNS +
         "avatar_status, avatar_mime, avatar_updated_at, avatar_version FROM users WHERE id = ? LIMIT 1",

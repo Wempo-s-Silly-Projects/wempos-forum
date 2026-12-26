@@ -146,6 +146,8 @@ function portDates(text) {
  */
 export function sqliteToPg(sql) {
   let text = portDates(sql.trim().replace(/;\s*$/, ""));
+  // INDEXED BY is only a planner hint (same rows either way); Postgres has none.
+  text = text.replace(/\s+INDEXED\s+BY\s+[A-Za-z_]\w*/gi, "");
   text = text.replace(/\binstr\s*\(/gi, "strpos(");
   // SQLite LIKE ignores case (for ASCII); Postgres LIKE doesn't.
   text = text.replace(/\bLIKE\b/g, "ILIKE").replace(/\blike\b/g, "ILIKE");

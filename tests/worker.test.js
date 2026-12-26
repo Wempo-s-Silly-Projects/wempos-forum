@@ -21,6 +21,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import worker from "../worker.js";
+import { cspSources } from "./helpers/csp.js";
 import { testEnv } from "./helpers/d1.js";
 
 test("GET /api/version answers the build stamp", async () => {
@@ -31,7 +32,9 @@ test("GET /api/version answers the build stamp", async () => {
 });
 
 test("an unknown API path is a 404 with Vary: Accept", async () => {
-  const response = await worker.fetch(new Request("https://forum.test/api/nope"), testEnv(), {});
+  const env = testEnv();
+  env.FORUM_DB.migrate();
+  const response = await worker.fetch(new Request("https://forum.test/api/nope"), env, {});
   assert.equal(response.status, 404);
   assert.equal(response.headers.get("Vary"), "Accept");
   assert.equal((await response.json()).error, "that API endpoint doesn't exist!");
@@ -53,7 +56,7 @@ test("static files ride the page security headers", async () => {
   const env = testEnv({ ASSETS: { fetch: async () => new Response("<html></html>", { headers: { "Content-Type": "text/html" } }) } });
   const response = await worker.fetch(new Request("https://forum.test/"), env, {});
   assert.equal(response.status, 200);
-  assert.match(response.headers.get("Content-Security-Policy"), /cdn\.jsdelivr\.net/);
+  assert.ok(cspSources(response, "script-src").includes("https://cdn.jsdelivr.net/npm/"));
 });
 
 test("the sign-in routes answer through the worker: guest session, then a bad login is 401", async () => {

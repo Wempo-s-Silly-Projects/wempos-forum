@@ -133,8 +133,10 @@ function hasOverlappingAlternation(pattern) {
 
 // Polynomial shapes: more than two wide quantified atoms (.*, \w+, [^x]*),
 // or the same atom quantified twice in a row (a*a*).
-const WIDE_QUANTIFIED = /(?:\.|\\[wWdDS]|\[\^(?:\\.|[^\]])*\])(?:[+*]|\{[0-9]+,\})/g;
-const REPEATED_QUANTIFIED = /(\\.|\.|\[(?:\\.|[^\]])*\]|[^\\()[\]|?*+{}^$])[+*]\1[+*]/u;
+// Inside a class a backslash always starts an escape ([^\]\\]): if it could
+// also match alone, these two checks would backtrack exponentially themselves.
+const WIDE_QUANTIFIED = /(?:\.|\\[wWdDS]|\[\^(?:\\.|[^\]\\])*\])(?:[+*]|\{[0-9]+,\})/g;
+const REPEATED_QUANTIFIED = /(\\.|\.|\[(?:\\.|[^\]\\])*\]|[^\\()[\]|?*+{}^$])[+*]\1[+*]/u;
 const hasPolynomialRun = (pattern) =>
   (pattern.match(WIDE_QUANTIFIED) || []).length > MAX_WIDE_QUANTIFIERS || REPEATED_QUANTIFIED.test(pattern);
 const unboundedQuantifiers = (pattern) => (pattern.match(/[+*]|\{[0-9]+,\}/g) || []).length;

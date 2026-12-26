@@ -22,7 +22,7 @@
 // them once, within a week of joining; the inviter must have joined first,
 // not be banned, and not be in a block pair with them. The inviter gets a
 // notification, and the welcome line shows who brought them.
-import { db, nowSeconds } from "./core/db.js";
+import { db, nowSeconds, wroteRow } from "./core/db.js";
 import { assertNotBanned, requireUser } from "./core/auth.js";
 import { HttpError } from "./core/errors.js";
 import { json, rateLimit, readJson } from "./core/http.js";
@@ -72,7 +72,7 @@ async function claimInvite(request, env) {
   if (!inviter) return json({ inviter: null });
   const inserted = await db(env).prepare("INSERT OR IGNORE INTO invites (user_id, inviter_id, created_at) VALUES (?, ?, ?)")
     .bind(me.id, Number(inviter.id), now).run();
-  if (Number(inserted.meta?.changes) !== 1) return json({ inviter: null });
+  if (!wroteRow(inserted)) return json({ inviter: null });
   await notifyStatement(db(env), Number(inviter.id), inviteJoinLabel(me.username), "invite_joined").run();
   return json({ inviter: String(inviter.username) });
 }

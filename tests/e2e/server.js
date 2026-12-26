@@ -1,0 +1,117 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// The browser check's own forum: a throwaway copy of the Worker on workerd
+// with the real local D1 engine, migrated from migrations/ on every run. It
+// never touches .wrangler/state, .dev.vars, beta or the live site. Secrets
+// are random per run, the CAPTCHA is off, and rate limits are raised so one
+// machine can play several members.
+import { spawn, spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const ROOT = fileURLToPath(new URL("../../", import.meta.url));
+const WRANGLER = join(ROOT, "node_modules", "wrangler", "bin", "wrangler.js");
+const RAISED_LIMIT = 100_000;
+const START_TIMEOUT_MS = 90_000;
+const STOP_TIMEOUT_MS = 5_000;
+const LOG_CHARS = 20_000;
+const CHILD_ENV = { ...process.env, CI: "1", WRANGLER_HIDE_BANNER: "true", WRANGLER_SEND_METRICS: "false" };
+
+const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
+const secret = () => randomBytes(32).toString("hex");
+
+function freePort() {
+  return new Promise((done, failed) => {
+    const probe = createServer();
+    probe.once("error", failed);
+    probe.listen(0, "127.0.0.1", () => {
+      const { port } = probe.address();
+      probe.close(() => done(port));
+    });
+  });
+}
+
+function migrate(configPath, persistDir, database) {
+  const run = spawnSync(process.execPath, [
+    WRANGLER, "d1", "migrations", "apply", database, "--local", "--config", configPath, "--persist-to", persistDir,
+  ], { cwd: ROOT, encoding: "utf8", env: CHILD_ENV, maxBuffer: 256 * 1024 * 1024 });
+  if (run.status !== 0) throw new Error(`migrating ${database} failed:\n${(run.stdout + run.stderr).slice(-LOG_CHARS)}`);
+}
+
+async function untilUp(baseUrl, child, log) {
+  const deadline = Date.now() + START_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null) break;
+    const up = await fetch(baseUrl + "/api/version", { signal: AbortSignal.timeout(2000) }).then((r) => r.ok, () => false);
+    if (up) return;
+    await wait(300);
+  }
+  throw new Error("the forum didn't start:\n" + log());
+}
+
+/** Starts the forum; answers { baseUrl, setupSecret, stop }. */
+export async function startForum() {
+  const persistDir = mkdtempSync(join(tmpdir(), "wempos-e2e-"));
+  // Next to wrangler.toml, so its relative paths still work.
+  const configPath = join(ROOT, `.wrangler-e2e-${process.pid}.toml`);
+  const toml = readFileSync(join(ROOT, "wrangler.toml"), "utf8").replace(/^(\s*limit\s*=\s*)\d+/gm, `$1${RAISED_LIMIT}`);
+  let child = null;
+  const stop = async () => {
+    if (child?.pid && child.exitCode === null) {
+      const gone = new Promise((done) => { child.once("exit", done); });
+      try {
+        process.kill(-child.pid, "SIGTERM");
+      } catch {
+        // already gone
+      }
+      await Promise.race([gone, wait(STOP_TIMEOUT_MS)]);
+    }
+    rmSync(configPath, { force: true });
+    rmSync(persistDir, { recursive: true, force: true });
+  };
+  try {
+    writeFileSync(configPath, toml);
+    // The top level's two databases come first; the other environments follow.
+    const databases = [...new Set([...toml.matchAll(/^\s*database_name\s*=\s*"([^"]+)"/gm)].map((match) => match[1]))].slice(0, 2);
+    for (const database of databases) migrate(configPath, persistDir, database);
+    const [port, inspector, setupSecret] = [await freePort(), await freePort(), secret()];
+    const baseUrl = `http://127.0.0.1:${port}`;
+    const vars = { PASSWORD_PEPPER: secret(), SETUP_SECRET: setupSecret, CAPTCHA: "off", SITE_ORIGIN: baseUrl };
+    let output = "";
+    child = spawn(process.execPath, [
+      WRANGLER, "dev", "--local", "--config", configPath, "--persist-to", persistDir, "--port", String(port),
+      "--inspector-port", String(inspector), "--ip", "127.0.0.1", "--infer-origin-from-routes=false",
+      "--show-interactive-dev-session=false", ...Object.entries(vars).flatMap(([key, value]) => ["--var", `${key}:${value}`]),
+    ], { cwd: ROOT, env: CHILD_ENV, stdio: ["ignore", "pipe", "pipe"], detached: true });
+    const keep = (chunk) => { output = (output + chunk).slice(-LOG_CHARS); };
+    child.stdout.on("data", keep);
+    child.stderr.on("data", keep);
+    await untilUp(baseUrl, child, () => output);
+    return { baseUrl, setupSecret, stop };
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+}

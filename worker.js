@@ -28,7 +28,10 @@
 /* global Response, URL, console */
 import { anubisCheck, anubisProxy } from "./api/core/anubis.js";
 import { HttpError, dispatch, errorReply, json, negotiateApiError, secureResponse, unconditional } from "./api/core/http.js";
+import { isSignedIn } from "./api/core/agent-auth.js";
+import { withCrawlerBudget } from "./api/core/crawler-budget.js";
 import { boundDb, withRequestDb } from "./api/core/db.js";
+import { privateWhenLoginRequired, requireLoginForApi } from "./api/core/login-required.js";
 import { gateModulePath } from "./api/core/modules.js";
 import { configuredOrigin } from "./api/core/site.js";
 import { handleVersionRoutes } from "./api/version.js";
@@ -42,6 +45,7 @@ import { handleBrandingRoutes } from "./api/branding.js";
 import { handlePronounsRoutes } from "./api/pronouns.js";
 import { handleStatusRoutes } from "./api/user-status.js";
 import { handleProfilePinRoutes } from "./api/profile-pin.js";
+import { handleApiKeyRoutes } from "./api/api-keys.js";
 import { handleAvatarRoutes } from "./api/avatars.js";
 import { handleNotificationsRoutes } from "./api/notifications.js";
 import { handleFilterAdminRoutes } from "./api/filterstore.js";
@@ -56,7 +60,7 @@ export { AnubisRuntime } from "./api/core/anubis.js";
 const API_HANDLERS = [
   handleVersionRoutes, handleAuthRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleAccountSecurityRoutes, handleTotpRoutes, handlePasskeyRoutes, handleBrandingRoutes, handleNotificationsRoutes,
   handleFilterAdminRoutes, handleInviteCodeRoutes, handleInviteRoutes, handleWelcomeRoutes,
-  handleAutoTranslateRoutes, handleHideProfileRoutes, handlePronounsRoutes, handleStatusRoutes, handleProfilePinRoutes, handleAvatarRoutes,
+  handleAutoTranslateRoutes, handleHideProfileRoutes, handlePronounsRoutes, handleStatusRoutes, handleProfilePinRoutes, handleAvatarRoutes, handleApiKeyRoutes,
 ];
 
 const answerApi = dispatch(API_HANDLERS, () => {
@@ -81,28 +85,37 @@ async function serveStatic(request, env) {
   }
 }
 
+async function answerApiRequest(request, env, ctx, path) {
+  try {
+    const refused = await anubisCheck(request, env, isSignedIn);
+    if (refused) return negotiateApiError(request, refused);
+    await requireLoginForApi(request, env, path);
+    const answer = await privateWhenLoginRequired(await routeApi(request, env, ctx), request, env);
+    return await negotiateApiError(request, answer);
+  } catch (error) {
+    return negotiateApiError(request, errorReply(error));
+  }
+}
+
+async function answerRequest(request, env, ctx) {
+  const url = new URL(request.url);
+  const canonical = configuredOrigin(env?.SITE_ORIGIN);
+  if (canonical && url.hostname.endsWith(".workers.dev") && url.origin !== canonical) {
+    return Response.redirect(canonical + url.pathname + url.search, 301);
+  }
+  if (url.pathname.startsWith("/api/")) return answerApiRequest(request, env, ctx, url.pathname);
+  const anubisPage = await anubisProxy(request, env);
+  if (anubisPage) return anubisPage;
+  const gated = await anubisCheck(request, env);
+  if (gated) return gated;
+  return serveStatic(request, env);
+}
+
 export default {
+  // Members and guests go straight through; crawlers are counted, and refused
+  // once their share of the day is spent (api/core/crawler-budget.js).
   async fetch(request, sharedEnv, ctx) {
-    const env = withRequestDb(sharedEnv);
-    const url = new URL(request.url);
-    const canonical = configuredOrigin(env?.SITE_ORIGIN);
-    if (canonical && url.hostname.endsWith(".workers.dev") && url.origin !== canonical) {
-      return Response.redirect(canonical + url.pathname + url.search, 301);
-    }
-    if (url.pathname.startsWith("/api/")) {
-      try {
-        const refused = await anubisCheck(request, env);
-        if (refused) return negotiateApiError(request, refused);
-        return await negotiateApiError(request, await routeApi(request, env, ctx));
-      } catch (error) {
-        return negotiateApiError(request, errorReply(error));
-      }
-    }
-    const anubisPage = await anubisProxy(request, env);
-    if (anubisPage) return anubisPage;
-    const gated = await anubisCheck(request, env);
-    if (gated) return gated;
-    return serveStatic(request, env);
+    return withCrawlerBudget(request, withRequestDb(sharedEnv), ctx, (env) => answerRequest(request, env, ctx));
   },
 
   async scheduled() {

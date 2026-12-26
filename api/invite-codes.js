@@ -23,7 +23,7 @@
 // exists only in the reply that made it. A code works while it has uses
 // left, hasn't expired, and the admin or owner who made it still holds the
 // role and isn't banned.
-import { db, nowSeconds } from "./core/db.js";
+import { db, nowSeconds, wroteRow } from "./core/db.js";
 import { assertNotBanned, requireStaff } from "./core/auth.js";
 import { HttpError, fail } from "./core/errors.js";
 import { json, rateLimit, readJson } from "./core/http.js";
@@ -59,7 +59,7 @@ export async function takeInviteUse(env, code) {
     "UPDATE site_settings SET value = json_set(value, '$.left', json_extract(value, '$.left') - 1) " +
       "WHERE key = ?2 AND json_extract(value, '$.left') > 0 AND json_extract(value, '$.expires') > ?1 " + ISSUER_OK,
   ).bind(nowSeconds(), key).run();
-  return Number(result.meta?.changes) === 1 ? key : null;
+  return wroteRow(result) ? key : null;
 }
 
 /** Gives a use back when the account couldn't be made after all. */

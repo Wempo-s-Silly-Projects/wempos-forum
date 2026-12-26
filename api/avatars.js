@@ -22,7 +22,7 @@
 // upload waits in the pending_* columns until an admin approves it; only the
 // uploader and admins see a pending picture. Admins and the owner skip review.
 import { assertCanPublish, assertNotBanned, readSession, requireStaff, requireUser } from "./core/auth.js";
-import { db, nowSeconds } from "./core/db.js";
+import { db, nowSeconds, wroteRow } from "./core/db.js";
 import { HttpError } from "./core/errors.js";
 import { isMultipartRequest, json, rateLimit, readJson, readLimitedBody, requireRowChanged } from "./core/http.js";
 import {
@@ -174,7 +174,7 @@ export async function resolveAvatarPending(database, userId, approve, pendingVer
       ? database.prepare(APPROVE_SQL + " AND pending_avatar_version = ?").bind(userId, pendingVersion)
       : database.prepare(APPROVE_SQL).bind(userId);
   const result = await statement.run();
-  if (Number(result.meta?.changes) === 1) return;
+  if (wroteRow(result)) return;
   throw new HttpError(409, requiresVersion
     ? "That avatar changed since it was reviewed — reload the desk and review the current upload."
     : "that avatar isn't waiting for review.");

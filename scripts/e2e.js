@@ -1,0 +1,64 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// `pnpm e2e`: the browser check. Starts a throwaway forum on the real local
+// engine and runs every tests/e2e/*.e2e.js against it in Chromium.
+//   pnpm e2e            every spec
+//   pnpm e2e identity   only specs whose name contains "identity"
+import { spawn, spawnSync } from "node:child_process";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+import { ROOT, startForum } from "../tests/e2e/server.js";
+
+const TIME_LIMIT_MS = 9 * 60_000;
+
+function specFiles(filter) {
+  const found = readdirSync(join(ROOT, "tests", "e2e")).filter((name) => name.endsWith(".e2e.js") && name.includes(filter)).sort();
+  if (found.length === 0) throw new Error(`no spec matches "${filter}"`);
+  return found.map((name) => join("tests", "e2e", name));
+}
+
+function runSpecs(specs, env) {
+  return new Promise((done) => {
+    const run = spawn(process.execPath, ["--test", ...specs], { cwd: ROOT, stdio: "inherit", env });
+    const timer = setTimeout(() => run.kill("SIGKILL"), TIME_LIMIT_MS);
+    run.once("exit", (code) => {
+      clearTimeout(timer);
+      done(code ?? 1);
+    });
+  });
+}
+
+async function main() {
+  const specs = specFiles(process.argv[2] ?? "");
+  const built = spawnSync(process.execPath, ["scripts/build-anubis.js", "--optional"], { cwd: ROOT, stdio: "inherit" });
+  if (built.status !== 0) throw new Error("the Anubis build failed");
+  const forum = await startForum();
+  try {
+    return await runSpecs(specs, { ...process.env, E2E_BASE_URL: forum.baseUrl, E2E_SETUP_SECRET: forum.setupSecret });
+  } finally {
+    await forum.stop();
+  }
+}
+
+process.exitCode = await main().catch((error) => {
+  process.stderr.write(`browser check: ${error instanceof Error ? error.message : String(error)}\n`);
+  return 1;
+});

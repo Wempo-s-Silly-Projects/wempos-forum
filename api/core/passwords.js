@@ -22,6 +22,7 @@
 // the Workers Web Crypto ceiling. Plaintext passwords are never stored and the
 // pepper never leaves this derivation.
 import { equalConstantTime, fromHex, hex } from "./crypto.js";
+import { wroteRow } from "./db.js";
 import { HttpError } from "./errors.js";
 
 /** Workers' Web Crypto refuses PBKDF2 above 100,000 iterations. */
@@ -94,7 +95,7 @@ export async function rehashPasswordRow(db, row, password, pepper) {
   const result = await db.prepare(
     "UPDATE users SET password_salt = ?, password_hash = ?, password_version = ? WHERE id = ? AND password_salt = ? AND password_hash = ?",
   ).bind(next.salt, next.hash, next.version, Number(row.id), row.password_salt, row.password_hash).run();
-  return Number(result?.meta?.changes) === 1;
+  return wroteRow(result);
 }
 
 /**

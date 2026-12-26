@@ -153,6 +153,10 @@ export const SETTINGS = Object.freeze([
   }),
   // Answers can be marked in every board, not just the help board.
   setting("allow_solved_on_all_topics", "posting", BOOL, false, "solvedAllTopics"),
+  // The daily crawler budget (api/core/crawler-budget.js): the percent of the
+  // free plan's requests and rows read that bots may use before they get a 503
+  // until 00:00 UTC. 0 turns every crawler away; members are never counted.
+  setting("crawler_share_percent", "spam", INT, 20, "crawlerShare", { min: 0, max: 100 }),
   // New-member limits (newuser-limits module). "New" = younger than
   // newuser_period_days (0 = nobody). Staff are never limited.
   setting("newuser_period_days", "spam", INT, 1, "newuserPeriodDays", { min: 0, max: 365 }),

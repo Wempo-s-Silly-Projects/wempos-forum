@@ -2,7 +2,7 @@ name: Dependency audit
 
 on:
   push:
-    branches: [development]
+    branches: [development, production]
   pull_request:
   schedule:
     - cron: "17 6 * * 1" # weekly, Monday 06:17 UTC: new advisories land without code changes

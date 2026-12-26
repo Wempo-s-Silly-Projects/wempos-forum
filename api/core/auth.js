@@ -22,7 +22,7 @@
 // stored), CSRF and same-origin checks, the role gates, ban and banned-network
 // checks, the keyed IP hash and the publishing gate.
 import ipaddr from "ipaddr.js";
-import { db, nowSeconds } from "./db.js";
+import { db, nowSeconds, wroteRow } from "./db.js";
 import { HttpError, fail } from "./errors.js";
 import { cookieValue, sessionCookie } from "./cookies.js";
 import { equalConstantTime, hex, randomToken, sha256Hex } from "./crypto.js";
@@ -171,7 +171,7 @@ async function rotateGuestSession(env, fields, oldTokenHash, requireUnbanned) {
     "DELETE FROM sessions WHERE token_hash = ? AND EXISTS (SELECT 1 FROM sessions WHERE token_hash = ?)",
   ).bind(oldTokenHash, tokenHash);
   const [inserted] = await db(env).batch([insert, consume]);
-  if (Number(inserted?.meta?.changes) === 1) return true;
+  if (wroteRow(inserted)) return true;
   const guestStillThere = await db(env).prepare(
     "SELECT 1 FROM sessions WHERE token_hash = ? AND user_id IS NULL AND expires_at > ? LIMIT 1",
   ).bind(oldTokenHash, now).first();
@@ -199,7 +199,7 @@ export async function createSession(request, env, userId = null, oldTokenHash = 
       ? db(env).prepare(SESSION_INSERT_IF_UNBANNED_SQL).bind(...values, userId, now)
       : db(env).prepare("INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) VALUES (?, ?, ?, ?, ?)").bind(...values);
     const result = await insert.run();
-    if (requireUnbanned && Number(result.meta?.changes) !== 1) return null;
+    if (requireUnbanned && !wroteRow(result)) return null;
   }
   await db(env).prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now).run();
   return { tokenHash: fields.tokenHash, csrfToken: fields.csrfToken, setCookie: sessionCookie(SESSION_COOKIE, token, SESSION_TTL_SECONDS) };

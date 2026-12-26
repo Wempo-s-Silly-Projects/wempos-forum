@@ -48,10 +48,10 @@ async function signOutOthers(request, env) {
   const session = await requireUser(request, env);
   await rateLimit(request, env, "write", String(session.user.id));
   const [result] = await db(env).batch([
-    db(env).prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?").bind(session.user.id, session.tokenHash),
+    db(env).prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash != ? RETURNING token_hash").bind(session.user.id, session.tokenHash),
     db(env).prepare("DELETE FROM passkeys WHERE user_id = ?").bind(session.user.id),
   ]);
-  return json({ signedOut: Number(result?.meta?.changes) || 0 }, 200, NO_STORE);
+  return json({ signedOut: result?.results?.length ?? 0 }, 200, NO_STORE);
 }
 
 /** GET /api/me/security and POST /api/me/sessions/sign-out-others. */

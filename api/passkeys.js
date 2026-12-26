@@ -25,7 +25,7 @@
 import {
   generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse,
 } from "@simplewebauthn/server";
-import { db, nowSeconds } from "./core/db.js";
+import { db, nowSeconds, wroteRow } from "./core/db.js";
 import { assertNetworkNotBanned, createSession, requireCsrf, requireSignedInRead, requireUser } from "./core/auth.js";
 import { sha256Hex } from "./core/crypto.js";
 import { HttpError } from "./core/errors.js";
@@ -102,7 +102,7 @@ async function claimChallenge(env, challenge, purpose, sessionHash, userId) {
   const claimed = await db(env).prepare(
     "DELETE FROM webauthn_challenges WHERE challenge_hash = ? AND purpose = ? AND session_hash = ? AND " + userClause + " AND expires_at > ?",
   ).bind(...binds).run();
-  return Number(claimed.meta?.changes) === 1;
+  return wroteRow(claimed);
 }
 
 const shapePasskey = (row) => ({
@@ -166,7 +166,7 @@ async function storeNewPasskey(env, userId, credential, name) {
       "SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7 WHERE (SELECT COUNT(*) FROM passkeys WHERE user_id = ?1) < ?8 " +
       "ON CONFLICT(credential_id) DO NOTHING",
   ).bind(userId, credential.id, bytesToBase64url(credential.publicKey), Number(credential.counter) || 0, transports, name, nowSeconds(), PASSKEY_MAX_PER_USER).run();
-  if (Number(inserted.meta?.changes) !== 1) {
+  if (!wroteRow(inserted)) {
     const taken = await db(env).prepare("SELECT 1 FROM passkeys WHERE credential_id = ? LIMIT 1").bind(credential.id).first();
     throw new HttpError(409, taken ? "that passkey is already registered." : AT_LIMIT);
   }
@@ -251,7 +251,7 @@ async function listPasskeys(request, env) {
 async function removePasskey(request, env, id) {
   const session = await requireUser(request, env);
   const removed = await db(env).prepare("DELETE FROM passkeys WHERE id = ? AND user_id = ?").bind(id, session.user.id).run();
-  if (Number(removed.meta?.changes) !== 1) throw new HttpError(404, "couldn't find that.");
+  if (!wroteRow(removed)) throw new HttpError(404, "couldn't find that.");
   return json({ removed: true });
 }
 

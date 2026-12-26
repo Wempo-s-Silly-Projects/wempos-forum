@@ -22,7 +22,7 @@
 // current password and then a real code, so a typo'd secret can't lock
 // anyone out. Each time step is spent once (a code can't be replayed), and
 // backup codes burn on use. Seeds are sealed at rest (totp-secret-box.js).
-import { db, nowSeconds } from "./core/db.js";
+import { db, nowSeconds, wroteRow } from "./core/db.js";
 import { assertNetworkNotBanned, createSession, requireCsrf, requireUser } from "./core/auth.js";
 import { randomToken, sha256Hex } from "./core/crypto.js";
 import { HttpError } from "./core/errors.js";
@@ -67,7 +67,7 @@ async function claimTotpStep(database, userId, step) {
     "INSERT INTO totp_used_steps (user_id, last_step) VALUES (?, ?) " +
       "ON CONFLICT(user_id) DO UPDATE SET last_step = excluded.last_step WHERE excluded.last_step > totp_used_steps.last_step",
   ).bind(userId, step).run();
-  return Number(claimed.meta?.changes) === 1;
+  return wroteRow(claimed);
 }
 
 /** Checks an authenticator code (spending its step) or burns a backup code. */
@@ -81,7 +81,7 @@ export async function verifyCodeAnswer(database, userId, secret, code, algorithm
   if (!backup) return false;
   const burned = await database.prepare("DELETE FROM totp_backup_codes WHERE user_id = ? AND code_hash = ? AND used_at IS NULL")
     .bind(userId, await sha256Hex(backup)).run();
-  return Number(burned.meta?.changes) === 1;
+  return wroteRow(burned);
 }
 
 /** Mints the short-lived token the password step hands to the code step. */
@@ -155,7 +155,7 @@ async function confirmSetup(request, env) {
     "UPDATE users SET totp_secret = totp_pending_secret, totp_pending_secret = NULL, totp_enabled = 1 " +
       "WHERE id = ? AND totp_enabled = 0 AND totp_pending_secret = ?",
   ).bind(userId, pending.stored).run();
-  if (Number(result.meta?.changes) !== 1) throw new HttpError(409, "two-factor setup already finished in another tab.");
+  if (!wroteRow(result)) throw new HttpError(409, "two-factor setup already finished in another tab.");
   return json({ totpEnabled: true });
 }
 
@@ -219,7 +219,7 @@ async function signInWithCode(request, env) {
   const { secret } = await revealTotpSecret(env, userId, "totp_secret", keyRow.totp_secret);
   if (!(await verifyCodeAnswer(db(env), userId, secret, code, keyRow.algorithm))) throw new HttpError(401, "that code isn't right.");
   const consumed = await db(env).prepare("DELETE FROM totp_challenges WHERE token_hash = ? AND expires_at > ?").bind(tokenHash, nowSeconds()).run();
-  if (Number(consumed.meta?.changes) !== 1) throw new HttpError(401, RAN_OUT);
+  if (!wroteRow(consumed)) throw new HttpError(401, RAN_OUT);
   const session = await createSession(request, env, userId, guest.tokenHash, true);
   if (!session) throw new HttpError(403, "this account is banned right now.");
   return json({ user: publicUser(user), csrfToken: session.csrfToken }, 200, { "Set-Cookie": session.setCookie });

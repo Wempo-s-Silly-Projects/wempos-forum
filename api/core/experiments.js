@@ -33,7 +33,7 @@
 //
 // Live only on release: EXPERIMENTS=on|off forces it; otherwise experiments
 // run only when SITE_ORIGIN is the production origin.
-import { db, nowSeconds } from "./db.js";
+import { db, nowSeconds, wroteRow } from "./db.js";
 import { hex } from "./crypto.js";
 
 export const PRODUCTION_ORIGIN = "https://wempos-forum.com";
@@ -163,7 +163,7 @@ async function insertMarker(env, marker, value, at) {
   const inserted = await db(env).prepare(
     "INSERT OR IGNORE INTO site_settings (key, value, updated_at) VALUES (?, ?, ?)",
   ).bind(marker, value, at).run();
-  return Number(inserted.meta?.changes) === 1;
+  return wroteRow(inserted);
 }
 
 /**

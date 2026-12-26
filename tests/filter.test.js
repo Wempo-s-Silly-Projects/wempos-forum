@@ -56,3 +56,10 @@ test("username and loose checks", () => {
   assert.equal(containsFilteredWord("xxbadwordxx", "badword"), true);
   assert.equal(containsFilteredWord("fine", ""), false);
 });
+
+test("the slow-pattern check can't be hung itself", () => {
+  const started = performance.now();
+  isPatternTooSlow("[^" + "\\a".repeat(2000));
+  isPatternTooSlow("[" + "\\a".repeat(2000));
+  assert.ok(performance.now() - started < 200);
+});

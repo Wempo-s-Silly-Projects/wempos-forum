@@ -23,7 +23,7 @@
 // is a per-day count under the same peppered network hash IP bans use. Rows
 // are "signup_ip.<YYYY-MM-DD>.<hash>" in site_settings; earlier days are
 // pruned on every counted sign-up, so nothing outlives a day.
-import { db, nowSeconds } from "./db.js";
+import { db, nowSeconds, wroteRow } from "./db.js";
 import { requestIpHash } from "./auth.js";
 import { getSetting } from "./settings.js";
 
@@ -45,7 +45,7 @@ export async function takeSignupSlot(env, request) {
       "updated_at = ?2 WHERE CAST(site_settings.value AS INTEGER) < ?3",
   ).bind(key, nowSeconds(), cap).run();
   await db(env).prepare("DELETE FROM site_settings WHERE key >= ?1 AND key < ?2").bind(SIGNUP_IP_PREFIX, SIGNUP_IP_PREFIX + day).run();
-  return Number(result?.meta?.changes ?? 0) === 1 ? key : false;
+  return wroteRow(result) ? key : false;
 }
 
 /** Gives the slot back when the account couldn't be made after all. */
