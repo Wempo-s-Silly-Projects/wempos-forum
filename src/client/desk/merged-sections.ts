@@ -131,7 +131,8 @@ const REPORT_BUILDERS = Object.freeze({
   illegal: (items: ReportItems<typeof createIllegalReportQueue>, document: Document) => createIllegalReportQueue(items, document),
   posts: (items: ReportItems<typeof createReportQueue>, document: Document, user: { role?: unknown } | null) =>
     createReportQueue(items, document, user),
-  profiles: (items: ReportItems<typeof createProfileReportQueue>, document: Document) => createProfileReportQueue(items, document),
+  profiles: (items: ReportItems<typeof createProfileReportQueue>, document: Document, user: { role?: unknown } | null) =>
+    createProfileReportQueue(items, document, user),
   dms: (items: ReportItems<typeof createDmReportQueue>, document: Document) => createDmReportQueue(items, document),
 });
 

@@ -38,7 +38,7 @@ import { handlePasskeyRoutes } from "./api/passkeys.ts";
 import { anubisCheck, anubisProxy } from "./api/core/anubis.ts";
 import { withCrawlerBudget } from "./api/core/crawler-budget.ts";
 import { LIVE_PATH, openLiveConnection, pokeAfterWrite } from "./api/live/live.ts";
-import { adminHostRouting, adminOrigin, handleAdminHandoff, markAdminHost } from "./api/admin-host.ts";
+import { adminHostRouting, adminOrigin, envForHost, handleAdminHandoff, markAdminHost } from "./api/admin-host.ts";
 import { EMOJI_SETS, emojiSetFor, handleEmojiStylesheet } from "./api/core/emoji-set.ts";
 import { BOOT_ISLAND_ANCHOR, buildBootIsland, islandScript, wantsBootIsland, type AnswerRequest } from "./api/boot-island.ts";
 import { handlePollRoutes } from "./api/polls.ts";
@@ -607,7 +607,7 @@ export default {
     }
   },
   async fetch(request: Request, sharedEnv: Env, ctx: ExecutionContext): Promise<Response> {
-    const requestEnv = withRequestDb(sharedEnv);
+    const requestEnv = withRequestDb(envForHost(sharedEnv, new URL(request.url)));
     rememberExecutionContext(request, ctx);
     // The daily crawler budget (api/core/crawler-budget.ts): members and
     // guests go straight through; crawlers are counted, and refused once
