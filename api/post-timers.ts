@@ -34,13 +34,14 @@
 // manual lock wins). The timer row is removed only if it is unchanged, so a
 // double run or a timer replaced mid-run is harmless.
 // Off by default (the "topic-timers" module).
-import { forumDb } from "./core/forum-db.ts";
+import { forumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertNotBanned, readSession, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { isModuleOn } from "./core/modules.ts";
-import { canViewPost } from "./core/visibility.ts";
+import { ROLE_ADMIN_DB, ROLE_OWNER_DB } from "./core/roles.ts";
+import { ACTIVE_BAN_SQL, canViewPost } from "./core/visibility.ts";
 import { wroteRow } from "./core/write-result.ts";
 
 export const POST_TIMERS_MODULE = "topic-timers";
@@ -181,30 +182,24 @@ export async function handlePostTimerRoutes(request: Request, env: Env, url: URL
   throw new HttpError(405, ERROR_CODES.method_not_supported);
 }
 
-async function setterStillAllowed(env: Env, userId: number): Promise<boolean> {
-  const row = await forumDb(env).prepare(
-    "SELECT u.role FROM users u WHERE u.id = ? AND NOT EXISTS (SELECT 1 FROM bans b WHERE b.user_id = u.id " +
-    "AND b.revoked_at IS NULL AND (b.expires_at IS NULL OR b.expires_at > CAST(strftime('%s','now') AS INTEGER))) LIMIT 1",
-  ).bind(userId).first<{ role: string }>();
-  return row?.role === "owner" || row?.role === "admin";
-}
+// Whoever set the timer is still staff and not banned. Binds one user id.
+// These are the STORED role names (api/core/roles.ts), not the public ones.
+const SETTER_ALLOWED = `EXISTS (SELECT 1 FROM users u WHERE u.id = ? AND u.role IN ('${ROLE_OWNER_DB}', '${ROLE_ADMIN_DB}') ` +
+  `AND NOT ${ACTIVE_BAN_SQL("u.id")})`;
 
-async function fireTimer(env: Env, postId: number, kind: TimerKind, timer: StoredTimer, now: number): Promise<boolean> {
-  if (!(await setterStillAllowed(env, timer.setBy))) return false;
+function fireStatement(env: Env, postId: number, kind: TimerKind, timer: StoredTimer, now: number): ForumStatement {
   if (kind === "close") {
-    const result = await forumDb(env).prepare(
+    return forumDb(env).prepare(
       "INSERT INTO thread_locks (post_id, locked_by, reason, locked_at) SELECT ?, ?, ?, ? " +
-      `WHERE ${ROOT_EXISTS} ON CONFLICT(post_id) DO NOTHING`,
-    ).bind(postId, timer.setBy, SCHEDULED_CLOSE_REASON, now, postId).run();
-    return wroteRow(result);
+      `WHERE ${ROOT_EXISTS} AND ${SETTER_ALLOWED} ON CONFLICT(post_id) DO NOTHING`,
+    ).bind(postId, timer.setBy, SCHEDULED_CLOSE_REASON, now, postId, timer.setBy);
   }
   // A lock a close timer made can always be lifted by an open timer (so
   // "close in 1 hour, reopen tomorrow" works); a manual lock placed after
   // this timer was set wins.
-  const result = await forumDb(env).prepare(
-    "DELETE FROM thread_locks WHERE post_id = ? AND (locked_at <= ? OR reason = ?)",
-  ).bind(postId, timer.setAt, SCHEDULED_CLOSE_REASON).run();
-  return wroteRow(result);
+  return forumDb(env).prepare(
+    `DELETE FROM thread_locks WHERE post_id = ? AND (locked_at <= ? OR reason = ?) AND ${SETTER_ALLOWED}`,
+  ).bind(postId, timer.setAt, SCHEDULED_CLOSE_REASON, timer.setBy);
 }
 
 // runDuePostTimers(env, now) -> { fired, skipped }: one bounded batch of due
@@ -217,13 +212,17 @@ export async function runDuePostTimers(env: Env, now: number = nowSeconds()): Pr
     "AND CASE WHEN json_valid(value) THEN CAST(json_extract(value, '$.at') AS INTEGER) END <= ? " +
     "ORDER BY key LIMIT ?",
   ).bind(POST_TIMER_PREFIX.length, POST_TIMER_PREFIX, now, TIMER_BATCH).all<TimerRow>();
-  for (const row of results) {
+  if (!results.length) return outcome;
+  // One batch() for all of them: it counts as a single query against the free
+  // plan's 50 per run, and a timer fires and goes in the same transaction.
+  const fires = results.flatMap((row) => {
     const match = /^topic_timer\.([1-9][0-9]{0,14})\.(close|open)$/.exec(row.key);
     const timer = decodeTimer(row.value);
-    if (match && timer && isKind(match[2]) && (await fireTimer(env, Number(match[1]), match[2], timer, now))) outcome.fired += 1;
-    else outcome.skipped += 1;
-    // Only the exact row we read goes: a timer replaced meanwhile stays.
-    await forumDb(env).prepare("DELETE FROM site_settings WHERE key = ? AND value = ?").bind(row.key, row.value).run();
-  }
-  return outcome;
+    return match && timer && isKind(match[2]) ? [fireStatement(env, Number(match[1]), match[2], timer, now)] : [];
+  });
+  // Only the exact rows we read go: a timer replaced meanwhile stays.
+  const clears = results.map((row) => forumDb(env).prepare("DELETE FROM site_settings WHERE key = ? AND value = ?").bind(row.key, row.value));
+  const written = await forumDb(env).batch([...fires, ...clears]);
+  const fired = written.slice(0, fires.length).filter((result) => wroteRow(result)).length;
+  return { fired, skipped: results.length - fired };
 }

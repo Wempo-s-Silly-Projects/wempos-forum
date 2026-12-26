@@ -1,7 +1,10 @@
 # Rebuilds the `community` branch, which the "Deploy to Cloudflare" button
 # clones: the forum source with deploy/community's settings at its root.
-# The branch is generated (one fresh commit, force-pushed); never edit it.
-# For the beta or a demo, run it by hand with ref set to `development`.
+# The branch is generated, one new commit per build; never edit it. It only
+# moves forward, so a real fork of it can use "Sync fork".
+# Every community's forum updates itself from `community`, so only the live
+# version goes there. Run by hand from any other ref, this publishes
+# `community-beta` instead, for trying things out.
 name: community template
 
 on:
@@ -17,12 +20,15 @@ permissions:
   contents: write
 
 concurrency:
-  group: community-template
+  # One group per branch: a trial build must not cancel the live one.
+  group: community-template-${{ (inputs.ref || 'production') == 'production' }}
   cancel-in-progress: true
 
 jobs:
   publish:
     runs-on: ubuntu-latest
+    env:
+      BRANCH: ${{ (inputs.ref || 'production') == 'production' && 'community' || 'community-beta' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,17 +38,27 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
+      # Copies get the bot check already compiled, so their build needs no Go.
+      - name: compile the bot check
+        run: node scripts/build-anubis.ts
       - name: build the community tree
-        run: node scripts/community-template.ts "$RUNNER_TEMP/community"
-      - name: publish it as the community branch
+        run: node scripts/community-template.ts "$RUNNER_TEMP/community" "$BRANCH"
+      - name: publish the branch
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           sha="$(git rev-parse --short HEAD)"
+          remote="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           cd "$RUNNER_TEMP/community"
-          git init --quiet --initial-branch=community
+          git init --quiet --initial-branch="$BRANCH"
+          # Commit on top of the branch as it is; a first run has none.
+          if git ls-remote --exit-code "$remote" "refs/heads/$BRANCH" > /dev/null; then
+            git fetch --quiet --depth 1 "$remote" "$BRANCH"
+            git update-ref "refs/heads/$BRANCH" FETCH_HEAD
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add --all --force
+          git diff --cached --quiet && { echo "nothing changed"; exit 0; }
           git commit --quiet -m "community template from $sha"
-          git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" community
+          git push "$remote" "$BRANCH"

@@ -33,6 +33,8 @@ import { assertCanPublish, assertNoUnackedWarning, assertNotBanned, readSession,
 import { blockPairExists, viewerBlockFilterSql } from "./core/blocks.ts";
 import { ACTIVE_BAN_SQL } from "./core/visibility.ts";
 import { nowSeconds } from "./core/crypto.ts";
+import { liveMemberIds, pokeLiveHub } from "./live/live.ts";
+import { executionContextFor } from "./search-index.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { normalizeBodyText } from "./core/text.ts";
 import { bodyCapFor, jsonBytesFor, publicRole } from "./core/roles.ts";
@@ -114,13 +116,20 @@ async function lobbyMessageRows(db: ForumDb, after: number | null, limit: number
   return after === null ? rows.slice().reverse() : rows;
 }
 
+// Online = a heartbeat inside the window, or an open live connection (those
+// tabs send no heartbeat, api/live/). Binds the window start, then liveBind.
+const onlineSql = (table: string, compare: ">" | ">=", live: readonly number[]): string =>
+  live.length === 0 ? `${table}.last_seen ${compare} ?`
+    : `(${table}.last_seen ${compare} ? OR ${table}.user_id IN (SELECT value FROM json_each(?)))`;
+const liveBind = (live: readonly number[]): string[] => (live.length === 0 ? [] : [JSON.stringify(live)]);
+
 // The visible online count: presence window, invisible excluded, banned excluded.
-async function lobbyOnlineCount(db: ForumDb) {
+async function lobbyOnlineCount(db: ForumDb, live: readonly number[] = []) {
   const onlineRow = await db.prepare(
-    "SELECT COUNT(*) AS online FROM presence WHERE invisible = 0 AND last_seen > ? " +
+    "SELECT COUNT(*) AS online FROM presence WHERE invisible = 0 AND " + onlineSql("presence", ">", live) + " " +
     "AND NOT EXISTS (SELECT 1 FROM bans b WHERE b.user_id = presence.user_id AND b.revoked_at IS NULL " +
     "AND (b.expires_at IS NULL OR b.expires_at > CAST(strftime('%s','now') AS INTEGER)))",
-  ).bind(nowSeconds() - LOBBY_PRESENCE_WINDOW_SECONDS).first();
+  ).bind(nowSeconds() - LOBBY_PRESENCE_WINDOW_SECONDS, ...liveBind(live)).first();
   return Number(onlineRow?.online || 0);
 }
 
@@ -222,9 +231,9 @@ const PRESENCE_KEEP_SQL =
   "INSERT INTO presence (user_id, last_seen, invisible) VALUES (?, ?, " +
   "EXISTS (SELECT 1 FROM site_settings WHERE key = 'setting.default_hide_presence' AND value = 'true')) " +
   "ON CONFLICT(user_id) DO UPDATE SET last_seen = excluded.last_seen";
-const PRESENCE_SELECT_SQL =
+const presenceSelectSql = (live: readonly number[]): string =>
   "SELECT u.id, u.username, u.role FROM presence p JOIN users u ON u.id = p.user_id " +
-  "WHERE p.invisible = 0 AND p.last_seen >= ? " +
+  "WHERE p.invisible = 0 AND " + onlineSql("p", ">=", live) + " " +
   // Wave 39: actively-banned members drop at read time, like the lobby count
   // (expired/revoked bans don't count; an unban restores with no write).
   "AND NOT EXISTS (SELECT 1 FROM bans b WHERE b.user_id = p.user_id AND b.revoked_at IS NULL " +
@@ -265,8 +274,9 @@ function dmMessageShape(row: Row, viewerId: unknown) {
 async function readPresenceRoster(env: Env, viewer: Parameters<typeof viewerBlockFilterSql>[0]) {
   const blocks = viewerBlockFilterSql(viewer, "p.user_id");
   const now = nowSeconds();
-  const rows = (await forumDb(env).prepare(PRESENCE_SELECT_SQL + blocks.trim() + " " + PRESENCE_ORDER_SQL)
-    .bind(now - PRESENCE_WINDOW, ...(blocks ? [viewer?.id, viewer?.id] : [])).all()).results || [];
+  const live = await liveMemberIds(env);
+  const rows = (await forumDb(env).prepare(presenceSelectSql(live) + blocks.trim() + " " + PRESENCE_ORDER_SQL)
+    .bind(now - PRESENCE_WINDOW, ...liveBind(live), ...(blocks ? [viewer?.id, viewer?.id] : [])).all()).results || [];
   return {
     now,
     online: rows.map((row) => ({
@@ -303,6 +313,9 @@ async function handlePresenceWriteRoute(request: Request, env: Env, url: URL, pa
   if (invisible !== null) {
     await forumDb(env).prepare(PRESENCE_UPSERT_SQL)
       .bind(session.user.id, nowSeconds(), invisible).run();
+    // Live tabs get a fresh roster soon, not at their next change.
+    const poke = pokeLiveHub(env, true);
+    if (poke) executionContextFor(request)?.waitUntil?.(poke);
     return reply({ ok: true, invisible });
   }
   await forumDb(env).prepare(PRESENCE_KEEP_SQL)
@@ -574,7 +587,8 @@ async function handleLobbyChatReadRoute(request: Request, env: Env, url: URL, pa
   }
   const session = await readSession(request, env).catch(() => null);
   const messages = await lobbyMessageRows(db, after, LOBBY_CHAT_PAGE_LIMIT, session?.user || null);
-  const online = await lobbyOnlineCount(db);
+  const live = await liveMemberIds(env);
+  const online = await lobbyOnlineCount(db, live);
   // Who's online: the same window, naming the visible (non-lurking) members
   // so the lobby can list them. Invisible members stay off the list, exactly
   // matching the count; the count itself is uncapped, the roster is not.
@@ -584,11 +598,11 @@ async function handleLobbyChatReadRoute(request: Request, env: Env, url: URL, pa
   const onlineMemberRows = (await db.prepare(
     "SELECT p.user_id AS id, u.username, u.role " +
     "FROM presence p JOIN users u ON u.id = p.user_id " +
-    "WHERE p.invisible = 0 AND p.last_seen > ? " +
+    "WHERE p.invisible = 0 AND " + onlineSql("p", ">", live) + " " +
     "AND NOT EXISTS (SELECT 1 FROM bans b WHERE b.user_id = u.id AND b.revoked_at IS NULL " +
     "AND (b.expires_at IS NULL OR b.expires_at > CAST(strftime('%s','now') AS INTEGER)))" + rosterBlocks +
     " ORDER BY u.username LIMIT " + LOBBY_ONLINE_ROSTER_LIMIT,
-  ).bind(nowSeconds() - LOBBY_PRESENCE_WINDOW_SECONDS,
+  ).bind(nowSeconds() - LOBBY_PRESENCE_WINDOW_SECONDS, ...liveBind(live),
     ...(rosterBlocks ? [session?.user?.id, session?.user?.id] : [])).all()).results || [];
   let dmUnread = 0;
   let bellUnread = 0;

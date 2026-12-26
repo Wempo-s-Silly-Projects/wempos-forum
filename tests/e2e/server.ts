@@ -94,7 +94,8 @@ async function waitUntilUp(baseUrl: string, child: ChildProcess, log: () => stri
   throw new Error(`the forum did not answer within ${timeoutMs} ms:\n${log()}`);
 }
 
-export async function startForum(): Promise<Forum> {
+// seed: fills the migrated database before the Worker starts (scripts/live-soak.ts).
+export async function startForum(seed?: (persistDir: string) => void): Promise<Forum> {
   const persistDir = mkdtempSync(join(tmpdir(), "wempos-e2e-"));
   const configPath = join(ROOT, `.wrangler-e2e-${process.pid}.toml`);
   writeFileSync(configPath, e2eConfigText(readFileSync(join(ROOT, "wrangler.toml"), "utf8")));
@@ -103,6 +104,7 @@ export async function startForum(): Promise<Forum> {
     .filter((name, index, all) => all.indexOf(name) === index)
     .slice(0, 2); // top level: FORUM_DB and SEARCH_DB; [env.beta] comes later
   for (const name of names) migrate(configPath, persistDir, name);
+  seed?.(persistDir);
 
   const port = await freePort();
   const inspector = await freePort();
