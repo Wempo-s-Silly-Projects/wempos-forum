@@ -137,7 +137,7 @@ test("tn honours key.zero / key.two for languages that have them (Arabic, Hebrew
     "x.n.zero": "zero {count}", "x.n.one": "one {count}", "x.n.two": "two {count}",
     "x.n.few": "few {count}", "x.n.many": "many {count}", "x.n.other": "other {count}",
   };
-  const pick = (code: string, n: number) => createTranslator(code, table, {}).tn("x.n", n);
+  const pick = (code: string, n: number) => createTranslator(code, table, {}).tnPlain("x.n", n);
   assert.equal(pick("ar", 0), "zero 0");
   assert.equal(pick("ar", 2), "two 2");
   assert.equal(pick("ar", 3), "few 3");
