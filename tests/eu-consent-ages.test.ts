@@ -98,6 +98,8 @@ test("both switches are off by default and never public", async () => {
 
 test("the EU consent switch never blocks a sign-up or an account", async () => {
   const env = makeEnv();
+  // A new forum takes no sign-ups before its owner.
+  await seedUser(env.__sqlite, { username: "forumowner", role: "admin" });
   turnOn(env, "eu_consent_age_enforced");
   const fourteen = new Date().getUTCFullYear() - 14;
   for (const country of ["DE", "DK", "FR", "CH"]) {
@@ -166,6 +168,8 @@ test("Greece: under 15 by birth year alone, from 1 January 2027 and not a second
 test("the national minimum age switch: refuses a new Greek sign-up with the neutral message, stores nothing, and only when on", async (t: TestContext) => {
   t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2027-06-15T12:00:00Z") });
   const env = makeEnv();
+  // A new forum takes no sign-ups before its owner.
+  await seedUser(env.__sqlite, { username: "forumowner", role: "admin" });
   const users = () => Number(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM users").get()?.n);
   assert.equal((await register(env, 2013, "GR", "GR")).status, 201, "off");
   turnOn(env, "national_minimum_age_enforced");

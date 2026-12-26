@@ -210,7 +210,8 @@ const statusText = (status         )         => {
   return t("dsaReports.decisionPending");
 };
 
-export const illegalStatusPath = (code        )         => "/api/illegal-reports/status?ref=" + encodeURIComponent(code.trim());
+// Sent in the body: request logs keep addresses, and the code is the key.
+export const illegalStatusBody = (code        )                  => ({ ref: code.trim() });
 
 function complaintForm(doc          , code        )                  {
   const form = node(doc, "form", undefined, "panel");

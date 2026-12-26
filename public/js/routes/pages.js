@@ -44,7 +44,7 @@ import { createPublishedPage, publishedPageApiPath, readPublishedPage } from "..
 import { renderKidConsentPage, renderKidParentPage, renderKidReviewPage, renderKidSetupPage } from "../kid-pages.js";
 import { createTakeItDownForm, createTakeItDownOwnerPanel, prefilledLocation, takeItDownBody, takeItDownReceipt } from "../safety-notices.js";
 import {
-  createIllegalReportForm, createIllegalResultBox, createIllegalStatusForm, illegalReportBody, illegalReportReceipt, illegalStatusPath, illegalStatusView,
+  createIllegalReportForm, createIllegalResultBox, createIllegalStatusForm, illegalReportBody, illegalReportReceipt, illegalStatusBody, illegalStatusView,
 } from "../illegal-report.js";
 
                                           
@@ -136,7 +136,7 @@ async function submitIllegalReport(form                 , values            )   
 }
 
 async function showIllegalStatus(code        )                {
-  const reply = await api(illegalStatusPath(code));
+  const reply = await api("/api/illegal-reports/status", { method: "POST", body: illegalStatusBody(code) });
   document.querySelector(".illegal-report-result")?.replaceChildren(illegalStatusView(document, reply, code));
 }
 
