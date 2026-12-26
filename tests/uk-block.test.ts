@@ -439,7 +439,7 @@ function register(env: TestEnv, from: string | undefined, picked: string) {
 test("sign-up: refused from GB, and from anywhere with the UK picked, only while the block is on", async () => {
   const env = blockedEnv();
   const users = () => Number(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM users").get()?.n);
-  for (const [from, picked] of [["GB", "FR"], ["GB", "GB"], ["FR", "GB"], [undefined, "GB"]] as const) {
+  for (const [from, picked] of [["GB", "FR"], ["GB", "GB"], ["FR", "GB"], ["FR", "UK"], [undefined, "GB"]] as const) {
     const refused = await register(env, from, picked);
     assert.equal(refused.status, 451, `${from} picking ${picked}`);
     assert.equal((await refused.json<{ code: string }>()).code, "uk_unavailable");

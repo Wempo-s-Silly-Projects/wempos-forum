@@ -1157,7 +1157,7 @@
   },
   {
     "id": "S-ban-appeal",
-    "claim": "While signed-out visitors can use the forum, a banned member can appeal each ban once without signing in, by proving the account is theirs with the password and any two-factor code.",
+    "claim": "While signed-out visitors can use the forum, a banned member can appeal without signing in, by proving the account is theirs with the password and any two-factor code. Each moderation case gets one appeal, so a ban that grew out of a case they already appealed can't be appealed again.",
     "status": "live",
     "surfaces": [
       "staff",
@@ -2912,7 +2912,7 @@
   },
   {
     "id": "S-image-type",
-    "claim": "An uploaded picture has to be built like a JPEG, PNG, WebP or GIF file. A file that only starts like one is refused.",
+    "claim": "An uploaded picture has to have the basic structure of a JPEG, PNG, WebP or GIF file, from its start to its end marker. Anything after the end is cut off. It isn't checked that the file holds a real picture.",
     "status": "live",
     "surfaces": [
       "images"
@@ -3155,7 +3155,7 @@
   },
   {
     "id": "S-block-posts",
-    "claim": "While both are signed in, a block hides each member's posts from the other. It doesn't hide them from someone who signs out, or from admins and the owner.",
+    "claim": "While both are signed in, a block hides each member's posts from the other on the forum's normal pages. It doesn't hide them in the public RSS feeds or the plain-text versions of pages, from someone who signs out, or from admins and the owner.",
     "status": "live",
     "surfaces": [
       "posts"
@@ -5387,7 +5387,7 @@
   },
   {
     "id": "S-illegal-rate-limit",
-    "claim": "There's a limit on how fast reports can be sent from one internet address.",
+    "claim": "There's a limit on how fast illegal-content reports can be sent from one internet address.",
     "status": "live",
     "surfaces": [
       "staff"
