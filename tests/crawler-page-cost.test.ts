@@ -100,17 +100,11 @@ const planOf = (sqlite: DatabaseSync, sql: string, binds: SQLInputValue[] = []):
     id: Number(row.id), parent: Number(row.parent), detail: String(row.detail),
   }));
 
-function subtree(plan: readonly PlanRow[], rootId: number): PlanRow[] {
-  const ids = new Set([rootId]);
-  for (const row of plan) if (ids.has(row.parent)) ids.add(row.id);
-  return plan.filter((row) => ids.has(row.id) && row.id !== rootId);
-}
-
 // A bare "SCAN p" / "SCAN posts" (no index) reads the whole posts table.
 const fullPostScans = (plan: readonly PlanRow[]): string[] =>
   plan.map((row) => row.detail).filter((detail) => /^SCAN (p|posts|rc|rl|r|l1|pp)\b(?! USING)/.test(detail));
 
-test("two-phase feed returns exactly the old one-phase rows, same order", async () => {
+test("the index-pinned feed returns exactly the old rows, same order", async () => {
   const { sqlite } = loadSchema();
   await world(sqlite);
   for (const limit of [1, 5, 20, 30, 200]) {
@@ -121,17 +115,16 @@ test("two-phase feed returns exactly the old one-phase rows, same order", async 
   }
 });
 
-test("feed id picker walks idx_posts_activity unsorted; reply counts only for picked ids", () => {
+test("feeds walk the root activity index in order: no sort, counts only for returned rows", () => {
   const { sqlite } = loadSchema();
-  for (const [sql, binds] of [[feedSql(false), [30]], [feedSql(true), ["general", 30]]] as const) {
+  for (const [sql, binds, index] of [
+    [feedSql(false), [30], "idx_posts_root_activity"],
+    [feedSql(true), ["general", 30], "idx_posts_root_board_activity"],
+  ] as const) {
     const plan = planOf(sqlite, sql, [...binds]);
-    const list = plan.find((row) => row.detail.startsWith("LIST SUBQUERY"));
-    assert.ok(list, "id picker is an IN (...) list subquery");
-    const picker = subtree(plan, list.id);
-    assert.ok(picker.some((row) => row.detail === "SCAN p USING INDEX idx_posts_activity"), JSON.stringify(picker));
-    assert.ok(!picker.some((row) => row.detail.includes("TEMP B-TREE")), "picker must not sort every root");
     const outer = plan.filter((row) => row.parent === 0).map((row) => row.detail);
-    assert.ok(outer.includes("SEARCH p USING INTEGER PRIMARY KEY (rowid=?)"), JSON.stringify(outer));
+    assert.ok(outer.some((detail) => detail.startsWith("SEARCH p USING INDEX " + index + " ")), JSON.stringify(outer));
+    assert.ok(!plan.some((row) => row.detail.includes("TEMP B-TREE")), "the feed must not sort every root");
     assert.deepEqual(fullPostScans(plan), []);
   }
 });
@@ -173,9 +166,11 @@ test("crawler pages: one posts statement each, no full posts scan, no all-roots 
       const plan = planOf(env.__sqlite, sql, binds);
       assert.deepEqual(fullPostScans(plan), [], page.name);
       if (sql.includes("SELECT COUNT(*) FROM posts rc")) {
-        // Correlated reply counts may only run for rows fetched by id.
+        // Correlated reply counts run per returned row: the outer walk must
+        // be an index search with no all-roots sort behind it.
         const outer = plan.filter((row) => row.parent === 0).map((row) => row.detail);
-        assert.ok(outer.includes("SEARCH p USING INTEGER PRIMARY KEY (rowid=?)"), page.name + " " + JSON.stringify(outer));
+        assert.ok(outer.some((detail) => /^SEARCH p USING (INTEGER PRIMARY KEY|INDEX idx_posts_root_)/.test(detail)), page.name + " " + JSON.stringify(outer));
+        assert.ok(!plan.some((row) => row.detail.includes("TEMP B-TREE FOR ORDER BY")), page.name + ": no all-roots sort");
       }
     }
     assert.ok(!seen.some((s) => /GROUP BY p\.board/.test(s.sql)), page.name + ": no per-board GROUP BY under the cap");

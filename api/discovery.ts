@@ -148,21 +148,20 @@ type DocumentRoute = (request: Request, env: Env, origin: string) => Response | 
 interface RespondOptions { status?: number; cache?: string; extra?: Record<string, string> }
 export type MarkdownTarget = { kind: "home" } | { kind: "board"; board: string } | { kind: "post"; id: number };
 
-// Two phases (cost work, 2026-12): the inner SELECT picks the page's ids by
-// walking idx_posts_activity in order and stops at LIMIT; only those rows
-// then get the correlated reply counts. One phase let SQLite pick
-// idx_posts_feed, compute both counts for EVERY public root and sort them
-// all (~5,000 rows read per feed). The inner query keeps the whole filter
-// (users join included) so it picks exactly the ids the old query returned;
-// the outer ORDER BY repeats the same keys, so the order is identical.
-// Binds are unchanged: [board,] limit.
+// Cost work (2026-12): left alone, SQLite picked idx_posts_feed, computed
+// both reply counts for EVERY public root and sorted them all (~5,000 rows
+// read per feed). INDEXED BY pins the (parent_id, visibility[, board],
+// last_activity_at DESC, id DESC) index from migration 0134: SQLite walks
+// it in feed order, filters as it goes, stops at LIMIT, and computes the
+// correlated reply counts only for the rows it returns. Same WHERE, same
+// ORDER BY, same binds ([board,] limit), so the same rows in the same order.
 export function feedSql(withBoard: boolean): string {
-  const pickIds = "SELECT p.id FROM posts p INDEXED BY idx_posts_activity JOIN users u ON u.id = p.author_id " +
+  const index = withBoard ? "idx_posts_root_board_activity" : "idx_posts_root_activity";
+  return "SELECT p.id, p.body, p.board, p.created_at, u.username AS author_username, " +
+    PUBLIC_REPLY_COUNT_SQL + " AS reply_count FROM posts p INDEXED BY " + index +
+    " JOIN users u ON u.id = p.author_id " +
     "WHERE " + PUBLIC_ROOT_WHERE + (withBoard ? " AND p.board = ?" : "") +
     " ORDER BY p.last_activity_at DESC, p.id DESC LIMIT ?";
-  return "SELECT p.id, p.body, p.board, p.created_at, u.username AS author_username, " +
-    PUBLIC_REPLY_COUNT_SQL + " AS reply_count FROM posts p JOIN users u ON u.id = p.author_id " +
-    "WHERE p.id IN (" + pickIds + ") ORDER BY p.last_activity_at DESC, p.id DESC";
 }
 
 export const POST_ROW_SQL =
