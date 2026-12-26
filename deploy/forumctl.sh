@@ -213,6 +213,24 @@ rollback() {
   say "back on $(basename "$prev")"
 }
 
+# import: replace this forum's data with a Cloudflare D1 export (.sql), for
+# moving a live forum here. Backs up first; the old files are kept too.
+import_d1() {
+  local file="${1:?usage: forumctl import <export.sql>}"
+  [ -f "$file" ] || die "no file $file"
+  local staged="$DATA_DIR/backups/.import-$$.sql"
+  cp "$file" "$staged" && chown "$SERVICE_USER:$SERVICE_USER" "$staged"
+  say "taking a safety backup of what's here now"
+  ctl backup >/dev/null || { rm -f "$staged"; die "couldn't take a safety backup first; nothing was changed"; }
+  say "stopping the forum"
+  stop
+  if ! ctl import-d1 "$staged"; then rm -f "$staged"; start; die "import failed; the old data is still in place"; fi
+  rm -f "$staged"
+  start
+  wait_healthy || die "the forum didn't come back after the import; see: sudo forumctl logs"
+  say "imported and running"
+}
+
 case "${1:-help}" in
   start) start; wait_healthy && say "running" ;;
   stop) stop ;;
@@ -223,6 +241,7 @@ case "${1:-help}" in
   backup) backup "${2:-}" ;;
   verify) [ -n "${2:-}" ] || die "usage: forumctl verify <backup.tar.gz>"; cp "$2" "$DATA_DIR/backups/.v-$$.tar.gz"; chown "$SERVICE_USER" "$DATA_DIR/backups/.v-$$.tar.gz"; ctl verify "$DATA_DIR/backups/.v-$$.tar.gz"; rm -f "$DATA_DIR/backups/.v-$$.tar.gz" ;;
   restore) restore "${2:-}" ;;
+  import) import_d1 "${2:-}" ;;
   update) shift; update "$@" ;;
   rollback) rollback "${2:-}" ;;
   counts) ctl counts ;;
@@ -239,6 +258,8 @@ forumctl: run your Wempo's Forum
                       without FILE it goes in /var/lib/wempos-forum/backups
   verify FILE         check a backup without touching anything
   restore FILE        replace this forum's data with a backup (keeps a copy)
+  import FILE.sql     replace this forum's data with a Cloudflare D1 export,
+                      to move a live forum here (backs up first)
   update [REF]        install a newer version (default: development branch);
                       backs up first and rolls back by itself if it fails
   rollback [--with-data]  go back to the release before the last update

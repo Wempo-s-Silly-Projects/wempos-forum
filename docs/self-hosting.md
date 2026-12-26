@@ -166,6 +166,35 @@ installed with (they're saved in `/var/lib/wempos-forum/install.conf`).
 `--with-data` also restores the **newest** backup, so anything posted after that
 backup is gone.
 
+### moving a forum from Cloudflare
+
+already running the forum on Cloudflare? you can bring everything over, pictures
+and all.
+
+1. on the computer where you use wrangler, export the live database (it only
+   reads; nothing on Cloudflare changes):
+
+   ```bash
+   pnpx wrangler d1 export YOUR_DATABASE_NAME --remote --output forum-export.sql
+   ```
+
+2. copy `forum-export.sql` to the new machine, then:
+
+   ```bash
+   sudo forumctl import forum-export.sql
+   ```
+
+it backs up whatever's on the new machine first. Then it loads the export,
+checks that nothing in it is broken, brings it up to this version's database,
+rebuilds search and starts the forum again. The files it replaced are kept in
+`/var/lib/wempos-forum/before-import/`. Members sign in with their old
+passwords only if `PASSWORD_PEPPER` in `/var/lib/wempos-forum/secrets.env` is
+the same one the Cloudflare forum uses. Copy it over (through stdin or a
+file, never in chat or a commit), then run `sudo forumctl restart`.
+
+anything posted on the old forum after you export is not in the copy, so stop
+posting there (or put it in maintenance) before step 1.
+
 ### where things live
 
 | path | what's there |

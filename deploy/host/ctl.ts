@@ -40,6 +40,7 @@ import { fileURLToPath } from "node:url";
 import { loadConfig, parseEnvFile } from "./config.ts";
 import { SqliteD1 } from "./sqlite-d1.ts";
 import { applyMigrations } from "./migrate.ts";
+import { importD1 } from "./import-d1.ts";
 
 const APP = resolve(process.env.FORUM_APP || join(dirname(fileURLToPath(import.meta.url)), "..", ".."));
 const config = loadConfig(APP);
@@ -301,6 +302,16 @@ switch (command) {
   case "restore": if (!argument) fail("usage: restore <backup.tar.gz>"); restore(argument); break;
   case "counts": counts(); break;
   case "migrate": migrate(); break;
+  case "import-d1": {
+    if (!argument) fail("usage: import-d1 <export.sql>");
+    try {
+      const report = await importD1(argument, DATA, APP, say);
+      say(`imported ${report.users} users and ${report.posts} posts (${report.tables} tables, ${report.migrations} new migrations, ${report.indexed} posts in search). The files it replaced are in ${report.keptIn}`);
+    } catch (err) {
+      fail(`import failed, nothing was changed: ${(err as Error).message}`);
+    }
+    break;
+  }
   case "setup-key": {
     const secrets = parseEnvFile(existsSync(join(DATA, "secrets.env")) ? readFileSync(join(DATA, "secrets.env"), "utf8") : "");
     const key = secrets.SETUP_SECRET;
@@ -309,5 +320,5 @@ switch (command) {
     break;
   }
   default:
-    fail("commands: init-secrets | backup [file] | verify <file> | restore <file> | counts | migrate | setup-key");
+    fail("commands: init-secrets | backup [file] | verify <file> | restore <file> | counts | migrate | import-d1 <export.sql> | setup-key");
 }
