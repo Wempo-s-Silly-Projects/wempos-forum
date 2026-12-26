@@ -221,7 +221,8 @@ export const SETTINGS = Object.freeze([
     key: "default_hide_profile", category: "users", type: SETTING_TYPES.BOOL, default: false,
     labelKey: "siteSettings.label.defaultHideProfile", descriptionKey: "siteSettings.desc.defaultHideProfile",
   }),
-  // Discourse default_locale: the language everyone starts in until they pick
+  // Named after Discourse's default_locale (read 2026-12-26,
+  // https://github.com/discourse/discourse/blob/main/config/site_settings.yml): the language everyone starts in until they pick
   // their own. "" follows each visitor's browser. The first-run form sets it.
   setting({
     key: "default_locale", category: "localization", type: SETTING_TYPES.ENUM,

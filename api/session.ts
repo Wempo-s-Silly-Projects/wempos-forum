@@ -285,7 +285,9 @@ async function handleFirstAdminSetupRoute(request: Request, env: Env, url: URL, 
     if (!equalConstantTime(suppliedKeyHash, expectedKeyHash)) {
       throw new HttpError(403, "the setup secret is not correct.");
     }
+    // Saved before the owner is made: if this fails, the form can be sent again.
     const writes = firstRunWrites(env, body);
+    if (writes.length > 0) await forumDb(env).batch(writes);
     let user;
     try {
       user = await storeUser(env, credentials, "owner");
@@ -295,13 +297,6 @@ async function handleFirstAdminSetupRoute(request: Request, env: Env, url: URL, 
         throw new HttpError(409, "First-time setup has already been completed.");
       }
       throw error;
-    }
-    // The owner exists from here on, so a failed save must not lock them out of
-    // the reply: the name and language can still be set in the admin panel.
-    if (writes.length > 0) {
-      await forumDb(env).batch(writes).catch((error: unknown) => {
-        console.error("Could not save the forum's name and language at setup:", error);
-      });
     }
     const session = await createSession(request, env, Number(user.id), guest.tokenHash);
     if (!session) throw new Error("could not start the owner's session");

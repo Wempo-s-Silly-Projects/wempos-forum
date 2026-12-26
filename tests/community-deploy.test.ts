@@ -40,6 +40,8 @@ interface Cloud {
   secrets?: string[] | null | "down";
   members?: number;
   applied?: string[];
+  // What another build changes while this one is migrating.
+  meanwhile?: Partial<Cloud>;
 }
 
 // Answers like `pnpm exec wrangler ...`, from cloud.json, and logs each call.
@@ -58,6 +60,7 @@ else if (call.includes("sqlite_master") && call.includes("'users'")) rows(cloud.
 else if (call.includes("sqlite_master")) rows(cloud.applied.length ? [{ name: "d1_migrations" }] : []);
 else if (call.includes("FROM d1_migrations")) rows(cloud.applied.map((name) => ({ name })));
 else if (call.includes("FROM users")) rows([{ members: cloud.members }]);
+else if (call.startsWith("d1 migrations")) fs.writeFileSync(file, JSON.stringify({ ...cloud, ...cloud.meanwhile }));
 else if (call.startsWith("secret list")) {
   if (!Array.isArray(cloud.secrets)) { console.error(cloud.secrets === null ? 'Worker "' + args[args.indexOf("--name") + 1] + '" not found.' : "server error [code: 10013]"); process.exit(1); }
   say(cloud.secrets.map((name) => ({ name, type: "secret_text" })));
@@ -122,7 +125,7 @@ const windows = process.platform === "win32" && "the stand-in is a shell script"
 test("an empty account: makes the database, migrates, then deploys with a new pepper and a build stamp", { skip: windows }, () => {
   const { status, output, calls, did, config } = deployCopy({});
   assert.equal(status, 0, output);
-  assert.deepEqual(did, ["d1 list", "d1 create", "d1 list", "secret", "d1 migrations", "deploy"]);
+  assert.deepEqual(did, ["d1 list", "d1 create", "d1 list", "secret", "d1 migrations", "secret", "deploy"]);
   assert.ok(config.includes(REAL_ID));
   const last = calls.at(-1);
   assert.match(last?.pepper ?? "", /^[0-9a-f]{64}$/);
@@ -131,7 +134,7 @@ test("an empty account: makes the database, migrates, then deploys with a new pe
 });
 
 test("a database that is already there is reused, by ID or by name", { skip: windows }, () => {
-  assert.deepEqual(deployCopy({}, REAL_ID).did, ["secret", "d1 migrations", "deploy"]);
+  assert.deepEqual(deployCopy({}, REAL_ID).did, ["secret", "d1 migrations", "secret", "deploy"]);
   const byName = deployCopy({ databases: [{ name: "cat-data", uuid: REAL_ID }] });
   assert.ok(!byName.did.includes("d1 create"));
   assert.ok(byName.config.includes(REAL_ID));
@@ -156,6 +159,19 @@ for (const [name, cloud, words] of [
     assert.ok(!did.includes("d1 migrations"));
   });
 }
+
+test("a pepper made by another build in the meantime is kept", { skip: windows }, () => {
+  const { status, output, calls } = deployCopy({ meanwhile: { secrets: ["PASSWORD_PEPPER"], members: 1 } }, REAL_ID);
+  assert.equal(status, 0, output);
+  assert.ok(!calls.at(-1)?.args.includes("--secrets-file"));
+});
+
+test("a newer build that migrated in the meantime isn't replaced", { skip: windows }, () => {
+  const { status, output, did } = deployCopy({ meanwhile: { applied: ["0001_first.sql", "0002_later.sql"] } }, REAL_ID);
+  assert.equal(status, 1);
+  assert.match(output, /0002_later\.sql/);
+  assert.ok(!did.includes("deploy"));
+});
 
 // Upstream with two releases on its community branch; returns their commits.
 function publishTwo(base: string): { upstream: string; first: string; second: string } {

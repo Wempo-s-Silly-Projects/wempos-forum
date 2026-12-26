@@ -56,6 +56,15 @@ test("setup saves the forum's name and language with the owner", async () => {
   assert.equal(branding.name, "Cat Club");
 });
 
+test("when the name can't be saved, setup says so and can be tried again", async () => {
+  const { env, submit } = freshForum();
+  env.__sqlite.exec("CREATE TRIGGER broken BEFORE INSERT ON site_settings WHEN NEW.key = 'site_name' BEGIN SELECT RAISE(ABORT, 'broken'); END");
+  assert.equal((await submit({ siteName: "Cat Club" })).status, 500);
+  env.__sqlite.exec("DROP TRIGGER broken");
+  assert.equal((await submit({ siteName: "Cat Club" })).status, 201);
+  assert.deepEqual(stored(env), { site_name: "Cat Club" });
+});
+
 test("name and language are optional, and leaving them out stores nothing", async () => {
   for (const extra of [{}, { siteName: "", locale: "" }]) {
     const { env, submit } = freshForum();

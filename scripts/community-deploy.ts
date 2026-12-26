@@ -304,7 +304,10 @@ function main(): void {
   const secrets = checkSecrets();
   say("Getting your database ready.");
   wrangler(["d1", "migrations", "apply", "FORUM_DB", "--remote"]);
-  deploy(secrets);
+  // Paid Cloudflare accounts can run two builds at once. Look again, so this
+  // one never replaces a pepper or a version that arrived while it migrated.
+  assertNotOlderThanDatabase();
+  deploy(secrets.step === "make" ? checkSecrets() : secrets);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

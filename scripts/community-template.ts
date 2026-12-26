@@ -90,10 +90,13 @@ export function buildCommunityTree({ root, out, files, sha, branch = "community"
   writeFileSync(join(out, ".dev.vars.example"), read(SOURCE + "/dev-vars.example"));
   // The owner's guide is the copy's front page; ours is about this repository.
   writeFileSync(join(out, "README.md"), read(SOURCE + "/README.md"));
-  rewrite(join(out, "docs", "self-hosting.md"), (text) => text.replaceAll(`../${SOURCE}/README.md`, "../README.md"));
+  const rewrite = (path: string, change: (text: string) => string) => {
+    if (files.includes(path)) writeFileSync(join(out, path), change(read(path)));
+  };
+  rewrite("docs/self-hosting.md", (text) => text.replaceAll(`../${SOURCE}/README.md`, "../README.md"));
   // With pruning on, every pnpm install drops entries that aged out. In a copy
   // that would look like the owner's own edit and block an update to the file.
-  rewrite(join(out, "pnpm-workspace.yaml"), (text) => text.replace(/^(\w+ExcludePrune): true$/gm, "$1: false"));
+  rewrite("pnpm-workspace.yaml", (text) => text.replace(/^(\w+ExcludePrune): true$/gm, "$1: false"));
   packBotCheck(root, out);
 
   const community: CommunityManifest = {
@@ -104,10 +107,6 @@ export function buildCommunityTree({ root, out, files, sha, branch = "community"
     settings: { [CONFIG]: parseTemplateConfig(config), "package.json": packageJson },
   };
   writeFileSync(join(out, MANIFEST), JSON.stringify(community, null, 1) + "\n");
-}
-
-function rewrite(path: string, change: (text: string) => string): void {
-  if (existsSync(path)) writeFileSync(path, change(readFileSync(path, "utf8")));
 }
 
 // deploy/community/wrangler.jsonc uses whole-line comments only (tested).
