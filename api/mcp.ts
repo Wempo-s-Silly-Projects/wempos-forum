@@ -56,6 +56,7 @@ import { wroteRow } from "./core/write-result.ts";
 import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { THREAD_REPLY_INSERT_SQL } from "../constants.ts";
 import { LOBBY_CHAT_MAX_CHARS, insertLobbyMessage, lobbyMessageRows, lobbyOnlineCount } from "./chat.ts";
+import { liveMemberIds } from "./live/live.ts";
 import { publicRole } from "./core/roles.ts";
 import { BOARD_VALUES, GENERAL_BOARD_DEFAULT, SUGGESTIONS_BOARD, boardField, isStaffOnlyBoard } from "./boards.ts";
 import { applyWordFilter } from "./filter.ts";
@@ -953,7 +954,7 @@ async function lobbyRead(env: Env, args: Args, viewer: Agent | null = null): Pro
   if ("error" in parsed) return parsed;
   const db = forumDb(env);
   const rows = await lobbyMessageRows(db, parsed.after, parsed.limit, viewer);
-  const online = await lobbyOnlineCount(db);
+  const online = await lobbyOnlineCount(db, await liveMemberIds(env));
   const latestId = rows.length ? Number(rows[rows.length - 1]?.id) : (parsed.after || 0);
   return { data: { messages: rows.map(shapeLobbyMessage), online, latest_id: latestId } };
 }

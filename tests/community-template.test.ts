@@ -129,5 +129,10 @@ test("community config has no shared-account, paid or live-site bindings", () =>
   for (const key of ["services", "r2_buckets", "kv_namespaces", "routes"]) assert.equal(key in config, false, key);
   assert.deepEqual(config.d1_databases.map((db: { binding: string }) => db.binding), ["FORUM_DB"]);
   assert.deepEqual(config.triggers.crons, ["17 3 * * *", "* * * * *"]);
-  assert.equal(config.ratelimits.length, real("wrangler.example.toml").match(/^\[\[ratelimits\]\]$/gm)?.length);
+  const example = real("wrangler.example.toml");
+  assert.deepEqual(config.durable_objects.bindings.map((item: { class_name: string }) => item.class_name),
+    [...example.matchAll(/^class_name = "(\w+)"$/gm)].map((found) => found[1]), "a copy gets every Durable Object");
+  assert.deepEqual(config.migrations.map((item: { new_sqlite_classes: string[] }) => item.new_sqlite_classes),
+    [...example.matchAll(/^new_sqlite_classes = \["(\w+)"\]$/gm)].map((found) => [found[1]]));
+  assert.equal(config.ratelimits.length, example.match(/^\[\[ratelimits\]\]$/gm)?.length);
 });
