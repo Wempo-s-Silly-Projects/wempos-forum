@@ -1,0 +1,77 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// The scheduled jobs (wrangler.toml [triggers]): one tick every minute, one
+// daily run at 03:17 UTC. Each job fails on its own, so one broken job never
+// stops the rest. Jobs come back here as their features land.
+import { recordMaintenanceHealth } from "./core/auto-maintenance.js";
+import { db } from "./core/db.js";
+import { sealLegacyTotpSecrets } from "./core/totp-secret-box.js";
+import { runTursoUsageGuard } from "./core/turso-usage.js";
+import { pruneEmailTokens } from "./recovery-email.js";
+
+const EVERY_MINUTE = "* * * * *";
+const USAGE_GUARD_MINUTES = 15;
+
+async function fileWorks(env, path, type) {
+  const response = await env.ASSETS.fetch(new Request("https://health.internal" + path));
+  await response.body?.cancel();
+  return response.status === 200 && (response.headers.get("Content-Type") ?? "").toLowerCase().includes(type);
+}
+
+/** Can the forum read its database, serve its page and answer the API? */
+export async function forumWorks(env, answerApi) {
+  try {
+    await db(env).batch([
+      db(env).prepare("SELECT key FROM site_settings LIMIT 1"),
+      db(env).prepare("SELECT id FROM users LIMIT 1"),
+    ]);
+    if (!(await fileWorks(env, "/", "text/html")) || !(await fileWorks(env, "/js/app.js", "javascript"))) return false;
+    const version = await answerApi(new Request("https://health.internal/api/version"), env);
+    await version.body?.cancel();
+    return version.status === 200;
+  } catch (error) {
+    console.error("health check failed:", error instanceof Error ? error.name : "unknown");
+    return false;
+  }
+}
+
+// Only a cron that says it's the minute tick skips the daily jobs: a run by
+// hand has no cron name and does everything.
+const daily = ({ cron }) => cron !== EVERY_MINUTE;
+const everyQuarterHour = ({ cron, now }) => cron === EVERY_MINUTE && now.getUTCMinutes() % USAGE_GUARD_MINUTES === 0;
+
+const JOBS = Object.freeze([
+  { name: "recovery email clean-up", when: daily, run: pruneEmailTokens },
+  { name: "sealing old 2FA secrets", when: daily, run: sealLegacyTotpSecrets },
+  { name: "health check", when: () => true, run: async (env, answerApi) => recordMaintenanceHealth(env, await forumWorks(env, answerApi)) },
+  { name: "turso usage guard", when: everyQuarterHour, run: (env) => runTursoUsageGuard(env) },
+]);
+
+/** Runs what's due. `answerApi(request, env)` is the Worker's own API router. */
+export async function runScheduledJobs(cron, env, answerApi, now = new Date()) {
+  for (const job of JOBS.filter(({ when }) => when({ cron, now }))) {
+    try {
+      await job.run(env, answerApi);
+    } catch (error) {
+      console.error(`scheduled job "${job.name}" failed:`, error instanceof Error ? error.name + ": " + error.message : "unknown");
+    }
+  }
+}

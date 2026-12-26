@@ -75,7 +75,7 @@ async function changePassword(request, env) {
     throw new HttpError(401, "your current password isn't right.");
   }
   const { salt, hash, version } = await hashPassword(newPassword, env.PASSWORD_PEPPER);
-  // Other sessions and every passkey go only if the new password landed.
+  // Other sessions, every passkey and waiting email links go only if the new password landed.
   const landed = "EXISTS (SELECT 1 FROM users WHERE id = ? AND password_salt = ? AND password_hash = ?)";
   const [changed] = await db(env).batch([
     db(env).prepare(
@@ -84,6 +84,7 @@ async function changePassword(request, env) {
     ).bind(salt, hash, version, user.id, user.id, nowSeconds()),
     db(env).prepare(`DELETE FROM sessions WHERE user_id = ? AND token_hash != ? AND ${landed}`).bind(user.id, tokenHash, user.id, salt, hash),
     db(env).prepare(`DELETE FROM passkeys WHERE user_id = ? AND ${landed}`).bind(user.id, user.id, salt, hash),
+    db(env).prepare(`DELETE FROM email_tokens WHERE user_id = ? AND ${landed}`).bind(user.id, user.id, salt, hash),
   ]);
   requireRowChanged(changed);
   return json({ ok: true });

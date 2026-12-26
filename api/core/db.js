@@ -94,6 +94,9 @@ export function boundDb(env) {
   return env.FORUM_DB ?? null;
 }
 
+/** Whether this env reads and writes Turso, a per-request handle included. */
+export const usesTurso = (env) => boundDb(env) instanceof LibsqlForumDb;
+
 /** The first column of the first row, or null. */
 export async function scalar(statement, column) {
   const row = await statement.first();

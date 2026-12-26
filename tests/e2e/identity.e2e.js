@@ -169,5 +169,12 @@ test("two members meet: a wall note, a pin and a follow", async () => {
   assert.deepEqual((await friend.get("/api/me/following")).following.map((row) => row.username), ["e2ehost"]);
   // Off until the owner turns the module on.
   await friend.expectStatus(404, "GET", "/api/user-card/e2ehost");
+  // "Download my data" on the real database: their own note, and no recovery
+  // email, because this server has no mail set up.
+  const mine = await friend.get("/api/me/export");
+  assert.deepEqual([mine.profile.username, mine.wallPosts.map(({ body }) => body), mine.recoveryEmail], ["e2efriend", ["nice place!"], null]);
+  assert.deepEqual((await host.get("/api/me/export")).wallPosts, []);
+  assert.equal((await friend.get("/api/auth/recovery")).available, false);
+  await friend.expectStatus(503, "POST", "/api/auth/password/forgot", { identity: "e2ehost" });
   await Promise.all([host.close(), friend.close()]);
 });

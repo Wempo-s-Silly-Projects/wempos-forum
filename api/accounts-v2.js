@@ -33,7 +33,7 @@ import { ACCOUNT_VERSION_V2, accountsV2Status, readAccountVersion } from "./core
 const UPGRADE_FIELDS_MESSAGE = "enter your current password and a new password of 12–128 characters.";
 export const ACCOUNTS_V2_SAME_PASSWORD_MESSAGE = "pick a new password that's different from your current one.";
 
-// The password swap only lands on a legacy, unbanned account. The two clean-up
+// The password swap only lands on a legacy, unbanned account. The clean-up
 // statements only run when the swap did (they check the new hash is stored).
 function upgradeStatements(env, session, password, now) {
   const userId = session.user.id;
@@ -47,6 +47,7 @@ function upgradeStatements(env, session, password, now) {
     db(env).prepare(`DELETE FROM sessions WHERE user_id = ? AND token_hash != ? AND ${newHashStored}`)
       .bind(userId, session.tokenHash, userId, password.salt, password.hash),
     db(env).prepare(`DELETE FROM passkeys WHERE user_id = ? AND ${newHashStored}`).bind(userId, userId, password.salt, password.hash),
+    db(env).prepare(`DELETE FROM email_tokens WHERE user_id = ? AND ${newHashStored}`).bind(userId, userId, password.salt, password.hash),
   ];
 }
 

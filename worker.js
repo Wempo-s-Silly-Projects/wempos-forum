@@ -55,6 +55,10 @@ import { handleUserFieldRoutes } from "./api/user-fields.js";
 import { handleUserDirectoryRoutes } from "./api/user-directory.js";
 import { handleProfilePinRoutes } from "./api/profile-pin.js";
 import { handleApiKeyRoutes } from "./api/api-keys.js";
+import { handleRecoveryEmailRoutes } from "./api/recovery-email.js";
+import { handleExportRoutes } from "./api/export.js";
+import { handleMaintenanceRoutes, maintenancePage, maintenanceRefusal, maintenanceScene } from "./api/maintenance.js";
+import { runScheduledJobs } from "./api/scheduled.js";
 import { handleAvatarRoutes } from "./api/avatars.js";
 import { handleNotificationsRoutes } from "./api/notifications.js";
 import { ensureFilterWords, handleFilterAdminRoutes } from "./api/filterstore.js";
@@ -71,6 +75,7 @@ const API_HANDLERS = [
   handleFilterAdminRoutes, handleInviteCodeRoutes, handleInviteRoutes, handleWelcomeRoutes,
   handleAutoTranslateRoutes, handleHideProfileRoutes, handlePronounsRoutes, handleStatusRoutes, handleProfilePinRoutes, handleAvatarRoutes, handleProfileRoutes, handleProfileThemeRoutes, handleProfileReportRoutes, handleApiKeyRoutes,
   handleWallRoutes, handleFollowRoutes, handleUserCardRoutes, handleUserSummaryRoutes, handleUserFieldRoutes, handleUserDirectoryRoutes,
+  handleRecoveryEmailRoutes, handleExportRoutes, handleMaintenanceRoutes,
 ];
 
 const answerApi = dispatch(API_HANDLERS, () => {
@@ -98,7 +103,7 @@ async function serveStatic(request, env) {
 
 async function answerApiRequest(request, env, ctx, path) {
   try {
-    const refused = await anubisCheck(request, env, isSignedIn);
+    const refused = (await maintenanceRefusal(request, env, path)) ?? (await anubisCheck(request, env, isSignedIn));
     if (refused) return negotiateApiError(request, refused);
     await requireLoginForApi(request, env, path);
     const answer = await privateWhenLoginRequired(await routeApi(request, env, ctx), request, env);
@@ -114,7 +119,11 @@ async function answerRequest(request, env, ctx) {
   if (canonical && url.hostname.endsWith(".workers.dev") && url.origin !== canonical) {
     return Response.redirect(canonical + url.pathname + url.search, 301);
   }
+  const scene = await maintenanceScene(env);
+  if (scene) return maintenancePage(request, env, scene);
   if (url.pathname.startsWith("/api/")) return answerApiRequest(request, env, ctx, url.pathname);
+  const closed = await maintenanceRefusal(request, env, url.pathname);
+  if (closed) return closed;
   const anubisPage = await anubisProxy(request, env);
   if (anubisPage) return anubisPage;
   const gated = await anubisCheck(request, env);
@@ -129,7 +138,7 @@ export default {
     return withCrawlerBudget(request, withRequestDb(sharedEnv), ctx, (env) => answerRequest(request, env, ctx));
   },
 
-  async scheduled() {
-    // Crons come back with their features (guard, sweeps, pruning).
+  async scheduled(controller, sharedEnv) {
+    await runScheduledJobs(controller?.cron, withRequestDb(sharedEnv), routeApi);
   },
 };
