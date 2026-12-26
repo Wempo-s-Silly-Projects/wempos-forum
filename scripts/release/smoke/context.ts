@@ -21,7 +21,7 @@
 // What the checks share: the site, what earlier checks learned (a real thread
 // to open, the home page's HTML), and the shape of a check.
 import { NotChecked, SmokeFailure, type Client } from "./http.ts";
-import type { Post } from "./judge.ts";
+import type { Post, Stamp } from "./judge.ts";
 import type { SmokeTarget } from "../types.ts";
 
 export interface Context {
@@ -32,10 +32,14 @@ export interface Context {
   readonly salt: number;
   // Found along the way; a check that needs one that is missing fails.
   homeHtml?: string;
+  // The whole build stamp, "<version>@<commit>", as /api/version gives it.
+  build?: string;
   threads: readonly Post[];
   // Beta, and two answers agree that it has no threads.
   empty?: boolean;
 }
+
+export const stampOf = ({ target, build }: Context): Stamp => ({ commit: target.commit, build });
 
 export interface Check {
   readonly name: string;
