@@ -130,8 +130,7 @@ export function loadSchema(...args) {
   const schema = Reflect.get(Object(recorder), "schema");
   if (args.length > 0 || typeof schema !== "function") return loadSchemaAsWritten(...args);
   const made = schema(() => loadSchemaAsWritten());
-  const lookAtAll = (value) => { for (const file of readdirSync(MIGRATIONS_DIR)) readFileSync(join(MIGRATIONS_DIR, file)); return value; };
-  return { ...made, get files() { return lookAtAll(made.files); }, get skipped() { return lookAtAll(made.skipped); } };
+  return { ...made, get files() { readdirSync(MIGRATIONS_DIR); return made.files; } };
 }
 `;
 
