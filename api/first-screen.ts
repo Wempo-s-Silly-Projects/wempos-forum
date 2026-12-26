@@ -35,12 +35,14 @@
 //
 // Escaping: every text and attribute value goes through attributeEscape.
 import { attributeEscape } from "./seo.ts";
-import { MARKUP_DOCUMENT } from "./core/markup-dom.ts";
+import { MARKUP_DOCUMENT, plainOutboundMarkup } from "./core/markup-dom.ts";
 import { maskSpoilers } from "./core/spoilers.ts";
 import { isSafeLinkUrl, parseBlocks, parseInline, type MarkdownBlock } from "../src/client/markdown.ts";
+import { hasPlainLinks } from "../src/client/plain-links.ts";
 import { boardFeedPath, homeFeedPath, profilePath, searchPath } from "../src/client/early-fetch.ts";
 import { PAGE_KEYS, boardMarkup, profileMarkup, searchMarkup, settingsMarkup, signInMarkup } from "./first-screen-pages.ts";
 import { LIST_KEYS, LIST_KEY_PREFIXES, MINE_PATH, listPagePath, listPageMarkup, readsNothingHere } from "./first-screen-lists.ts";
+import type { LinkAuthor } from "../src/client/plain-links.ts";
 import type { Translator } from "../src/client/i18n.ts";
 import type { AppRoute } from "../src/client/state.ts";
 
@@ -87,34 +89,37 @@ export function firstScreenPath(route: AppRoute, url: URL, optInModules: readonl
 // renders); spoilers are masked before parsing, so none reach parseInline.
 const DOCUMENT = MARKUP_DOCUMENT as Parameters<typeof parseInline>[0];
 
-function inlineHtml(text: string): string {
+function inlineHtml(text: string, plainLinks: boolean): string {
   try {
-    return (parseInline(DOCUMENT, text) as unknown as { toHtml(): string }[]).map((node) => node.toHtml()).join("");
+    const nodes: readonly unknown[] = parseInline(DOCUMENT, text);
+    return ((plainLinks ? plainOutboundMarkup(nodes) : nodes) as { toHtml(): string }[]).map((node) => node.toHtml()).join("");
   } catch {
     return attributeEscape(text);
   }
 }
 
-// The same block shapes and classes as render.ts appendBlocks.
-function blockHtml(block: MarkdownBlock): string {
+// The same block shapes and classes as render.ts appendBlocks. plainLinks: a
+// new account wrote it, so its links out are text here too.
+function blockHtml(block: MarkdownBlock, plainLinks: boolean): string {
+  const inline = (text: string): string => inlineHtml(text, plainLinks);
   if (block.kind === "code") {
     return `<pre class="post-codeblock"><code>${attributeEscape(block.text.join("\n"))}</code></pre>`;
   }
   if (block.kind === "heading") {
     const tag = block.level === 1 ? "h3" : block.level === 2 ? "h4" : "h5";
-    return `<${tag} class="post-heading">${inlineHtml(block.text.join("\n"))}</${tag}>`;
+    return `<${tag} class="post-heading">${inline(block.text.join("\n"))}</${tag}>`;
   }
   if (block.kind === "list") {
-    return `<ul class="md-list">${block.text.map((item) => `<li class="md-list-item">${inlineHtml(item)}</li>`).join("")}</ul>`;
+    return `<ul class="md-list">${block.text.map((item) => `<li class="md-list-item">${inline(item)}</li>`).join("")}</ul>`;
   }
   if (block.kind === "quote") {
-    return `<blockquote class="post-quote">${block.text.map((line) => `<p class="quote-line">${inlineHtml(line)}</p>`).join("")}</blockquote>`;
+    return `<blockquote class="post-quote">${block.text.map((line) => `<p class="quote-line">${inline(line)}</p>`).join("")}</blockquote>`;
   }
-  return `<p class="post-body">${inlineHtml(block.text.join("\n"))}</p>`;
+  return `<p class="post-body">${inline(block.text.join("\n"))}</p>`;
 }
 
-function bodyBlocks(body: unknown, textMax: number, blocksMax: number): string {
-  return parseBlocks(maskSpoilers(String(body ?? "")).slice(0, textMax)).slice(0, blocksMax).map(blockHtml).join("");
+function bodyBlocks(body: unknown, textMax: number, blocksMax: number, plainLinks = false): string {
+  return parseBlocks(maskSpoilers(String(body ?? "")).slice(0, textMax)).slice(0, blocksMax).map((block) => blockHtml(block, plainLinks)).join("");
 }
 
 function authorBlock(author: unknown): string {
@@ -139,7 +144,7 @@ function postCard(post: Json, textMax: number, blocksMax: number): string {
   const hidden = post.visibility === "hidden" ? " post-hidden" : "";
   return `<article class="post-card${hidden}" data-post-id="${id}">` +
     `<header class="post-header">${authorBlock(post.author)}${timeTag(post)}</header>` +
-    bodyBlocks(post.body, textMax, blocksMax) +
+    bodyBlocks(post.body, textMax, blocksMax, hasPlainLinks(post.author as LinkAuthor | null | undefined)) +
     `</article>`;
 }
 

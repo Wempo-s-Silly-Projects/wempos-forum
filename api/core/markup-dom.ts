@@ -28,6 +28,7 @@
 // up (buttons are disabled; so are the pickers whose choice would get lost).
 import { attributeEscape } from "../seo.ts";
 import { isSafeLinkUrl } from "../../src/client/markdown.ts";
+import { isOutboundHref, plainLinkText } from "../../src/client/plain-links.ts";
 
 const SAFE_TAGS = new Set(["a", "article", "blockquote", "button", "code", "del", "div", "em", "form", "h1", "h2", "h3", "h4", "h5", "img",
   "input", "label", "li", "mark", "nav", "ol", "p", "pre", "section", "small", "span", "strong", "table", "tbody", "td", "th", "thead", "time", "tr", "ul"]);
@@ -89,6 +90,20 @@ export class MarkupElement {
   addEventListener(): void {}
   querySelector(): null { return null; }
   querySelectorAll(): [] { return []; }
+  // A copy with every outbound link as its text (src/client/plain-links.ts).
+  withPlainLinks(): MarkupElement {
+    const href = this.tagName === "a" ? this.getAttribute("href") ?? "" : "";
+    const copy = new MarkupElement(href && isOutboundHref(href) ? "span" : this.tagName, this.ownerDocument);
+    if (href && isOutboundHref(href)) {
+      copy.setAttribute("class", "plain-link");
+      copy.textContent = plainLinkText(this.textContent, href);
+      return copy;
+    }
+    for (const [name, value] of this.attributes) copy.setAttribute(name, value);
+    copy.hidden = this.hidden;
+    copy.children = this.children.map((child) => child instanceof MarkupElement ? child.withPlainLinks() : child);
+    return copy;
+  }
   get textContent(): string { return this.children.map((child) => child.textContent).join(""); }
   set textContent(value: unknown) { this.children = [new MarkupText(value)]; }
 
@@ -120,5 +135,8 @@ export const MARKUP_DOCUMENT: unknown = Object.freeze({
   createTextNode: (text: unknown) => new MarkupText(text),
   querySelector: () => null,
 });
+// What a new account wrote: its links out are shown, not clickable.
+export const plainOutboundMarkup = (nodes: readonly unknown[]): unknown[] =>
+  nodes.map((node) => node instanceof MarkupElement ? node.withPlainLinks() : node);
 export const readyMarkup = (html: string): unknown => new ReadyMarkup(html);
 export const newMarkupRoot = (): MarkupElement => new MarkupElement("div", MARKUP_DOCUMENT);
