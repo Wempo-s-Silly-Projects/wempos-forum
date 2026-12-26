@@ -19,7 +19,7 @@ reaches members.
 
 Even with the switch on, nothing happens until outgoing mail works
 (`RESEND_API_KEY` and `MAIL_FROM`) and the inbox is filled in
-(`kidAccountsActive`, `api/core/kid-switch.ts`). The parent gets the notice
+(`kidAccountsActive`, `api/core/kid-switch.js`). The parent gets the notice
 by email, so without mail there's no lawful way to ask.
 
 ## The flow
@@ -52,7 +52,7 @@ daily cron).
 
 ## Limits on kid accounts
 
-Enforced on the server (`api/core/kid-limits.ts`):
+Enforced on the server (`api/core/kid-limits.js`):
 
 - **No photos** (avatars, post uploads, custom emoji, GIF uploads),
   **no bio, socials, banner text, flair, status, profile pin, custom CSS,
@@ -92,7 +92,7 @@ fresh link.
 - `member_facts`: the age group only. **No birthdate is ever stored.**
 
 The parent email is sealed with AES-GCM (key from `PASSWORD_PEPPER` via HKDF,
-`api/core/parent-email-box.ts`) and bound to its row, so a copied value
+`api/kids/sealed-email.js`) and bound to its row, so a copied value
 won't open anywhere else. The export never includes it.
 
 ## Before the switch goes on
@@ -155,8 +155,9 @@ guardian's verified consent" after "at least 13 years old".
 ## Files
 
 - `migrations/0132_kid_accounts.sql`
-- `api/kid-accounts.ts` (routes, notice and form text, parent actions, sweep)
-- `api/core/kid-limits.ts`, `api/core/kid-switch.ts`, `api/core/parent-email-box.ts`
-- `api/core/age-check.ts` (`kidConsentEligible`), `api/session.ts` (the sign-up branch)
-- `src/client/kid-pages.ts` (pages), `src/client/routes/auth.ts` (the sign-up step)
-- `tests/kid-accounts.test.ts`
+- `api/kids/` (routes, the parent's page and letters, reviews, the sealed
+  parent address)
+- `api/core/kid-limits.js`, `api/core/kid-switch.js`
+- `api/core/age-check.js` (`kidConsentEligible`), `api/session.js` (the sign-up branch)
+- `public/js/members/kids.js` (pages), `public/js/members/sign-in.js` (the sign-up step)
+- `tests/kids.test.js`

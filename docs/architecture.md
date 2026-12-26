@@ -6,27 +6,25 @@ to change something, read [CONTRIBUTING.md](../CONTRIBUTING.md) too.
 ## The big picture
 
 ```
-browser ──▶ Cloudflare Worker (worker.ts) ──▶ D1 database (FORUM_DB)
+browser ──▶ Cloudflare Worker (worker.js) ──▶ D1 database (FORUM_DB)
                │                                   ▲
-               ├─ /api/*      → api/*.mjs handlers │
+               ├─ /api/*      → api/*.js handlers  │
                ├─ /mcp, /sitemap.xml, /.well-known/*, markdown for agents
-               ├─ /feed.xml, /c/<board>/feed.xml, /llms.txt (api/feeds.ts)
+               ├─ /feed.xml, /c/<board>/feed.xml, /llms.txt (api/feeds.js)
                └─ everything else → static files in public/
-                    (HTML gets its own <head> from api/seo.ts; a page view
-                     may add one to the private visit totals, api/analytics.ts)
-                                                   │
-Wempo Accounts (separate worker, same database) ───┘
-   └─ asks this worker to check passwords over a private service binding
+                    (HTML gets its own <head> from api/seo.js; a page view
+                     may add one to the private visit totals, api/analytics.js)
 ```
 
 - **One Cloudflare Worker** serves the whole site, hosted on Cloudflare's
   servers at `wempos-forum.com`.
 - **One D1 database** (Cloudflare's SQLite) holds everything — users, posts,
-  chat, notifications, and even image bytes (split into chunks, because D1
+  notifications, and even image bytes (split into chunks, because D1
   rows are capped at about 2 MB). Moving images to R2 is planned; see
   [r2-migration.md](r2-migration.md).
-- **No framework, no bundler, no build step**, on either side. Both the
-  server and the browser run plain ES modules exactly as they're written.
+- **No framework, no bundler, no build step**, on either side. It's plain
+  JavaScript everywhere: the browser runs the ES modules exactly as they're
+  written, and the Worker's are only packed into one file on upload.
 
 ## Automatic maintenance
 
@@ -40,51 +38,53 @@ updated with one atomic SQL statement. An owner can force the page with the
 `off` to return to automatic control. See
 [automatic-maintenance.md](automatic-maintenance.md).
 
-## Server: `worker.ts` and `api/`
+## Server: `worker.js` and `api/`
 
-`worker.ts` is the entry point. For each request it applies rate limits
+`worker.js` is the entry point. For each request it applies rate limits
 (Workers rate-limit bindings listed in `wrangler.toml`), then hands `/api/*`
-paths to feature handlers, one module per area:
+paths to feature handlers, one module per area. These are the main ones:
 
 | Area | Modules |
 |---|---|
-| Posts and threads | `posts.mjs`, `posts-feed.mjs`, `posts-write.mjs`, `replies.mjs`, `boards.mjs`, `polls.mjs`, `traditions.mjs`, `tags.mjs`, `thread-locks.mjs`, `thread-mutes.mjs` |
-| People | `profiles.mjs` (also recent threads, header style), `profile-pin.mjs`, `profile-css.mjs`, `pronouns.mjs`, `user-status.mjs`, `avatars.mjs`, `wall.mjs`, `blocks.mjs`, `follows.mjs`, `leaderboard.mjs` |
-| Sign-in and accounts | `session.mjs`, `accounts.mjs`, `relay.mjs`, `twofa.mjs`, `account-security.mjs` (signed-in devices), `invites.mjs`, `export.mjs` |
+| Posts and replies | `posts-feed.js` (the lists), `post-page.js` (one post and its replies), `post-create.js`, `post-edit.js`, `post-text.js`, `post-marks.js` (save, follow, mute), `thread-gates.js` (locks and slow mode), `polls.js`, `tags.js`, `traditions.js` |
+| People | `profiles.js`, `profile-pin.js`, `profile-theme.js`, `pronouns.js`, `user-status.js`, `avatars.js`, `wall.js`, `blocks.js`, `follows.js`, `leaderboard.js`, `user-directory.js` |
+| Sign-in and accounts | `session.js`, `twofa.js`, `passkeys.js`, `recovery-email.js`, `account-security.js` (signed-in devices), `accounts-v2.js`, `invites.js`, `export.js` |
 | Who's online | `presence.js` |
-| Notifications and saving | `notifications.mjs` (also the notification-type settings), `mentions.mjs`, `subscriptions.mjs`, `bookmarks.mjs`, `bookmark-folders.mjs`, `search.mjs` |
-| Media | `attachments.mjs`, `gifs.mjs` |
-| Moderation | `moderation.mjs`, `mod-tools.mjs`, `staff-tools.mjs` (staff notes, report claims, slow mode), `reports.mjs`, `bans.mjs`, `appeals.mjs`, `members-admin.mjs`, `filter.mjs`, `filterstore.mjs`, `archive.mjs`, `rules.mjs`, `automod.mjs` (the optional AutoMod API) |
-| Site | `branding.mjs` (forum name, tagline, footer), `analytics.mjs` (private visit totals and the desk's Visits page) |
-| Machine readers | `discovery.mjs` (sitemap, OpenAPI, `.well-known`), `feeds.mjs` (RSS feeds, `/llms.txt`), `seo.mjs` (per-page titles, descriptions, link-preview tags and structured data), `mcp.mjs` (the `/mcp` tool server) |
+| Notifications and saving | `notifications.js` (also the notification-type settings), `mentions.js`, `post-pings.js`, `saved-posts.js`, `bookmark-folders.js`, `search.js` |
+| Media | `attachments.js`, `attachment-intake.js`, `gifs.js` |
+| Moderation | `cases.js`, `reports.js`, `staff-posts.js`, `bans.js`, `appeals.js`, `silence.js`, `members-admin.js`, `filter.js`, `filterstore.js`, `rules.js`, `automod.js` (the optional AutoMod API) |
+| AI | `ai/`, `post-translations.js`, `wemposclaude.js` |
+| Site | `site-settings.js`, `branding.js` (forum name, tagline, footer), `maintenance.js`, `analytics.js` (private visit totals and the desk's Visits page), `scheduled.js` (the timed jobs) |
+| Machine readers | `discovery.js` (the fixed addresses and the headers that point at them), `agent-docs.js` (robots.txt, `.well-known`), `openapi.js`, `markdown-pages.js`, `feeds.js` (RSS feeds, the sitemap, `/llms.txt`), `seo.js` (per-page titles, descriptions, link-preview tags and structured data), `mcp/` (the `/mcp` tool server), `a2a.js` |
 
 The public read API and the `/mcp` tool server are described for outside
 readers in [api.md](api.md).
 
-Shared building blocks live in `api/core/`: sessions and CSRF (`auth.mjs`),
-roles (`roles.mjs`), the visibility rules (`visibility.mjs`, `blocks.mjs`),
-errors (`http.mjs`, `error-codes.mjs`), password hashing, TOTP, image
-checks, and pagination cursors (`db.mjs`). `http-base.mjs` holds the shared
-response, dispatch, security-header and rate-limit plumbing.
+Shared building blocks live in `api/core/`: sessions and CSRF (`auth.js`),
+roles (`roles.js`), the visibility rules (`visibility.js`, `post-access.js`,
+`blocks.js`), errors (`errors.js`), requests, dispatch, security headers and
+rate limits (`http.js`), route tables (`routes.js`), the database port
+(`db.js`), password hashing, TOTP, image checks, and pagination cursors
+(`cursors.js`).
 
 ### The visibility rule
 
 Anything that shows posts, replies, people or chat to a non-staff viewer must
 leave out hidden posts, posts by actively banned members, and anything across
 a block (in either direction). That's enforced at read time with the shared
-helpers in `api/core/visibility.ts` and `api/core/blocks.ts`, so a ban or
+helpers in `api/core/visibility.js` and `api/core/blocks.js`, so a ban or
 hide never edits or deletes the content — lift it and everything comes back.
 
 ### Sign-in
 
 Members and staff sign in on the forum itself, at `/signin`
 (`POST /api/auth/login`, then `/api/auth/totp` when 2FA is on; new accounts
-use `POST /api/auth/register`). Wempo Accounts
-(<https://accounts.wempos-forum.com>), a separate worker on the same database,
-is employee-only single sign-on: it never sees password hashes, it asks this
-worker (`api/relay.ts`) to check or set a password over a private service
-binding guarded by a shared secret, and sends the employee back with a
-one-time ticket the forum redeems (`api/accounts.ts`).
+use `POST /api/auth/register`). There is no other way in.
+
+`api/relay.js` is not part of that. Wempo's Blog still signs people in through
+Wempo Accounts, a separate worker on the same database that never sees password
+hashes: it asks the relay to check a password, guarded by the shared secret
+`RELAY_TOKEN`. The relay goes away when the blog signs people in by itself.
 
 **Accounts v2 (deadline Feb 1, 2027).** `users.account_version` marks each account: 1 for legacy
 accounts, 2 once upgraded (new sign-ups start at 2). Upgrading is
@@ -92,21 +92,23 @@ accounts, 2 once upgraded (new sign-ups start at 2). Upgrading is
 password, stores a fresh one, flips the account to 2 and signs out other
 devices. Nothing is ever deleted. After the deadline, legacy accounts keep
 everything but can't use features whose routes call `requireAccountsV2`
-(`api/core/accounts-v2.ts`); they can still upgrade at any time.
+(`api/core/accounts-v2.js`); they can still upgrade at any time.
 
 ## Browser: `public/`
 
 - `public/index.html` is the single page shell. The worker serves it for any
-  page route; `public/js/router.js` decides which view to draw (and unknown
+  page route; `public/js/core/router.js` decides which view to draw (and unknown
   paths get a real 404).
-- `public/js/app.js` boots the app; views live in `public/js/routes/`, the
-  moderation desk in `public/js/desk/`, and each feature has its own small
-  module (drafts, auto-translate, chat widget, mention picker, and so on).
-- Every request goes through one `api()` wrapper in `public/js/api.js`, built
-  on `fetch`.
-- User text is put on the page with `textContent`; markdown is rendered by
-  `public/js/markdown.js` into DOM nodes, never raw HTML.
-- Translations: `public/js/i18n.js` loads a table from `public/locales/`
+- `public/js/app.js` boots the app. The rest is split by area: `core/` (shared
+  parts), `read/`, `write/`, `members/`, `desk/` (the moderation desk), `online/`,
+  `fun/` and `text/`. Each area registers its own pages in its `index.js`.
+  `shared/` holds the few modules the Worker imports too.
+- Every request goes through one `api()` wrapper in `public/js/core/api.js`,
+  built on `fetch`.
+- Elements are built with `el()` (`public/js/core/dom.js`) and `textContent`;
+  post text goes through `public/js/text/`, which makes DOM nodes, never raw
+  HTML.
+- Translations: `public/js/core/i18n.js` loads a table from `public/locales/`
   (74 languages, `en.json` is the source) and handles plurals and
   right-to-left layouts.
 - Device-only preferences (theme, text size, language) are kept in the
@@ -119,35 +121,13 @@ by `wrangler d1 migrations apply`. A shipped migration is never edited; a
 change always gets a new file. Applying migrations and deploying code are
 separate steps — see the [release checklist](release-checklist.md).
 
-The newest migrations, and what they add (all create new tables only):
-
-| Migration | Adds |
-|---|---|
-| `0060_automod.sql` | AutoMod's action log, DM reports, AutoMod's view of profile edits |
-| `0061_totp_algorithm.sql` | the SHA-256 two-factor choice |
-| `0062_profile_pronouns.sql` | pronouns on profiles (feature removed; the table stays and only feeds the data export) |
-| `0063_page_view_counts.sql` | private visit totals (page type per day, referring sites) |
-| `0064_invites.sql` | invite links (who invited whom) |
-| `0065_featured_posts.sql` | staff picks and the staff-pick log (feature removed; the tables stay, unused) |
-| `0066_profile_extras.sql` | pinned profile threads, custom status, poll closing times |
-| `0067_folders_follows.sql` | bookmark folders and following members |
-| `0068_notification_prefs.sql` | notification-type settings |
-| `0069_staff_tools.sql` | staff notes, report claims, thread slow mode |
-| `0070_reactions_tags.sql` | DM message reactions, tags and thread tags |
-| `0071_thread_mutes.sql` | muted threads |
-| `0072_private_notes.sql` | private notes about members (feature removed 2026-12-15; rows kept for the data export) |
-| `0073_saved_searches.sql` | saved searches (feature removed 2026-12-15; table kept, still in the export) |
-| `0074_thread_summaries.sql` | thread TL;DR summaries |
-| `0075_thread_locks.sql` | thread locks |
-| `0076_gc_fk_targets.sql` | empty stand-ins for two old chat tables, so account deletion works on a database built only from these migrations |
-
 ## Tests
 
-`pnpm test` runs Node's built-in test runner over `tests/`. Server tests run
-the real handlers against an in-memory SQLite database built from
-`migrations/` (`tests/helpers/d1.ts`, `tests/helpers/seed.ts`); browser
-modules are tested against a small fake DOM (`tests/helpers/fake-dom.ts`).
-No browser or network is needed.
+`pnpm test` runs Node's built-in test runner over `tests/`. The tests call the
+real Worker against an in-memory SQLite database built from `migrations/`
+(`tests/helpers/d1.js`, `tests/helpers/forum.js`), and `pnpm test:server` runs
+the same ones on the self-host database driver. No browser or network is
+needed. `pnpm e2e` walks the real pages in a real browser (`tests/e2e/`).
 
 Security analysis tools (ESLint, CodeQL, ShellCheck, Gitleaks, pnpm audit,
 OWASP ZAP) and how to run each one are listed in

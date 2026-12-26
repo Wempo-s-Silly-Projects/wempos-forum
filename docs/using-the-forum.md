@@ -9,7 +9,7 @@ who want to know every little trick :3
 you don't need an account to read! guests can browse every board, open
 posts, search, and see profiles, the rules page and the leaderboard.
 
-to post, reply, react, chat or subscribe to posts, you'll need an account
+to post, reply, react or subscribe to posts, you'll need an account
 (it's free, come say hi).
 
 prefer a feed reader? the forum has RSS feeds: `/feed.xml` for the newest
@@ -274,9 +274,7 @@ section** list, and four groups:
   - **notification types**: the optional unread count in the browser tab
     title (this device only, off until you turn it on) sits at the top,
     then one checkbox for each kind of notification (replies to your posts,
-    replies on posts you subscribed to, mentions in posts, mentions in chat,
-    new posts from members you follow, friends who
-    joined with your invite link). everything starts ticked.
+    replies on posts you subscribed to, mentions in posts, new posts from members you follow, friends who joined with your invite link). everything starts ticked.
 - **people & privacy**:
   - **blocks**: members you've blocked. their posts and messages stay out of
     your view everywhere.
@@ -299,15 +297,15 @@ translated, so write in whatever language you like.)
 **download my data** saves a file with what you wrote and set: your profile,
 posts and replies, saved posts, followed posts, blocks, wall posts you wrote,
 the chat and direct messages you sent back when the forum had those, your
-reactions on direct messages, your private notes, any saved searches you made before that feature was removed and the
-TL;DR summaries you wrote back when posts had them. it never
-includes passwords, two-factor secrets, sign-in sessions, network addresses,
+reactions on direct messages, your private notes, any saved searches you made
+before that feature was removed and the TL;DR summaries you wrote back when
+posts had them. it never includes passwords, two-factor secrets, sign-in sessions, network addresses,
 image files, or anything other members wrote (notes others keep about you
 included).
 
 ### signing out
 
-signing out clears your drafts, read marks, pinned and muted chats, GIF
+signing out clears your drafts, read marks, GIF
 recents, recent searches, the post outline setting, your
 Mastodon server and dismissed cards from this browser. device settings like
 theme, text size and language stay.

@@ -9,7 +9,7 @@ overview. thanks for helping keep the forum chill :3
 
 | role | can do |
 |---|---|
-| user | read, post, reply, react, chat, report |
+| user | read, post, reply, react, report |
 | admin | everything a user can, plus the moderation desk, posting on the Updates board, marking suggestions resolved or declined, pinning and locking posts, slow mode, tags, and editing any post's tags |
 | owner | everything an admin can, plus promoting members to admin and demoting admins |
 

@@ -11,10 +11,10 @@ made about 170k requests (Error 1027, site down), and on 2026-12-17 a load test 
 about 800 page requests read 5M rows (error 7500, site down). both times members
 lost the forum too.
 
-code: `api/core/crawler-budget.ts`, wired in `worker.ts` (`withCrawlerBudget`
+code: `api/core/crawler-budget.js`, wired in `worker.js` (`withCrawlerBudget`
 wraps every request), table
 `crawler_budget` (migration 0152), setting `crawler_share_percent`, tests in
-`tests/crawler-budget.test.ts`.
+`tests/agents.test.js`.
 
 ## who counts as what
 
@@ -104,15 +104,6 @@ minute. never again. the daily share is what keeps the rebuilds affordable.
   Durable Object request but no D1.
 - a member's own agent token is a member: a runaway member script isn't capped
   by this.
-
-## measuring
-
-`node scripts/cost/measure.ts <root> <forum.sqlite> <out>` has crawl probes
-(`crawl-*`, a robot user agent on pages and agent surfaces, and
-`browser-html-post` for comparison). `node scripts/cost/crawl.ts <root>
-<forum.sqlite> <work> [rounds]` runs a crawl with one colo's edge cache
-modelled and a member write before each round, then spends a 1% share and shows
-the cut-off; run it against `/tmp/claude-0/cost/base` for the old numbers.
 
 ## looking at today's numbers
 

@@ -13,17 +13,12 @@ themes:
   - changed-files:
       - any-glob-to-any-file: themes/**/*
 
-chat:
-  - changed-files:
-      - any-glob-to-any-file:
-          - api/chat*.mjs
-          - public/js/chat*.js
-
 moderation:
   - changed-files:
       - any-glob-to-any-file:
-          - api/moderation*.mjs
-          - api/core/cases.mjs
+          - api/cases.js
+          - api/core/case-*.js
+          - api/reports.js
           - public/js/desk/**/*
 
 captcha:
@@ -44,8 +39,8 @@ i18n:
   - changed-files:
       - any-glob-to-any-file:
           - public/locales/**/*
-          - public/js/i18n.js
-          - scripts/i18n-key.js
+          - public/js/core/i18n.js
+          - i18n/**/*
           - translator.yml
 
 dependencies:
@@ -54,7 +49,6 @@ dependencies:
           - package.json
           - pnpm-lock.yaml
           - pnpm-workspace.yaml
-          - public/js/vendor-cdn.js
 
 ci:
   - changed-files:

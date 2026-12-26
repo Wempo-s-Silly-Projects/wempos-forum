@@ -1,7 +1,7 @@
 # copyright agent (DMCA) runbook
 
 the forum has a built-in copyright page at `/copyright` (text in
-`api/legal.ts`, `COPYRIGHT_MARKDOWN`). it explains takedown notices
+`api/legal/copyright.js`). it explains takedown notices
 (17 U.S.C. § 512(c)(3)), counter-notices (§ 512(g)) and the repeat-infringer
 policy (§ 512(i)). it's linked from the footer on every page, always, and
 guests can read it even with `login_required` on.
@@ -47,15 +47,14 @@ register anything, and never put up an address.
 
 ## then update the page
 
-in `api/legal.ts`:
+in `api/legal/copyright.js`:
 
-- fill `DMCA_AGENT` (`provider`, `providerAddress`, `mailingAddress`,
+- fill `AGENT` (`provider`, `providerAddress`, `mailingAddress`,
   `phone`; `email` is already `LEGAL_CONTACT`);
-- set `DMCA_AGENT_REGISTERED = true`;
-- bump `LEGAL_UPDATED`.
+- set `AGENT_REGISTERED = true`;
+- bump `LEGAL_UPDATED` in `api/legal.js`.
 
-`tests/legal-pages.test.ts` fails if those get out of step (details filled
-in but the flag still false, or the other way round). shipping it to
+do those together, so the details and the flag never disagree. shipping it to
 production needs Wempo's OK like any release.
 
 ## handling a notice (admins)
