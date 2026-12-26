@@ -54,9 +54,15 @@ const TYPES: Record<string, string> = {
   js: "text/javascript", mjs: "text/javascript", css: "text/css", json: "application/json", wasm: "application/wasm",
 };
 
+// Everything that isn't this machine goes to a proxy that doesn't exist. The
+// route filter in Person.open only sees a request's first address, so a
+// redirect to the live site would slip past it; it can't slip past this.
+const LOCAL_ONLY = { server: "http://127.0.0.1:9", bypass: "localhost,*.localhost,127.0.0.1" };
+const isLocal = (url: string): boolean => /^(localhost|127\.0\.0\.1|.+\.localhost)$/.test(new URL(url).hostname);
+
 let browser: Browser | null = null;
 export async function getBrowser(): Promise<Browser> {
-  browser ??= await chromium.launch();
+  browser ??= await chromium.launch({ proxy: LOCAL_ONLY });
   return browser;
 }
 export async function closeBrowser(): Promise<void> {
@@ -96,7 +102,12 @@ export class Person {
   static async open(name: string, signedInAs?: string): Promise<Person> {
     assert.ok(BASE_URL, "E2E_BASE_URL is not set: run the check with `pnpm e2e`");
     const storageState = signedInAs ? stateFile(signedInAs) : undefined;
-    const context = await (await getBrowser()).newContext({ locale: "en-US", timezoneId: "UTC", reducedMotion: "reduce", ...(storageState ? { storageState } : {}) });
+    const launched = await getBrowser();
+    // Headless Chromium says so in its user agent, and the forum then treats a
+    // signed-out visitor as a crawler (api/core/crawler-budget.ts): a copy of
+    // the feed up to 60 s old. People don't get that, so say what people say.
+    const userAgent = `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${launched.version().split(".")[0]}.0.0.0 Safari/537.36`;
+    const context = await launched.newContext({ userAgent, locale: "en-US", timezoneId: "UTC", reducedMotion: "reduce", ...(storageState ? { storageState } : {}) });
     context.setDefaultTimeout(STEP_MS);
     const page = await context.newPage();
     const person = new Person(name, context, page);
@@ -140,6 +151,9 @@ export class Person {
       }
       person.problems.push(`outside request refused: ${url}`);
       return route.abort("blockedbyclient");
+    });
+    page.on("request", (request) => {
+      if (request.redirectedFrom() && !isLocal(request.url())) person.problems.push(`redirected outside: ${request.url()}`);
     });
     page.on("dialog", (dialog) => { void dialog.accept(); });
     page.on("pageerror", (error) => person.problems.push(`page error: ${error.message}`));
