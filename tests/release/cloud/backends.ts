@@ -103,8 +103,10 @@ export class WranglerBackend implements Backend {
   #closed: Promise<void> | null = null;
   readonly #workDir: string;
   readonly #persistDir: string;
+  readonly #beside: readonly StackVersion[];
 
-  constructor(workDir: string, rules: LocalRules) {
+  constructor(workDir: string, rules: LocalRules, beside: readonly StackVersion[] = []) {
+    this.#beside = beside;
     this.#workDir = workDir;
     this.#persistDir = join(workDir, "state");
     this.#rules = rules;
@@ -137,7 +139,7 @@ export class WranglerBackend implements Backend {
 
   async #restart(): Promise<void> {
     if (this.#versions.length === 0) return;
-    this.#stack = await startStack(this.#versions, this.#rules, { workDir: this.#workDir, persistDir: this.#persistDir });
+    this.#stack = await startStack([...this.#beside, ...this.#versions], this.#rules, { workDir: this.#workDir, persistDir: this.#persistDir });
   }
 
   async offline<T>(work: () => Promise<T>): Promise<T> {

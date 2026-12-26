@@ -37,6 +37,7 @@ import {
   type Version, without,
 } from "./cloud/options.ts";
 import { removeOnExit } from "./cloud/processes.ts";
+import type { StackVersion } from "./cloud/stack.ts";
 import { AFFINITY_HEADER, deploymentProblem, OVERRIDE_HEADER, pickVersion, startsWorker } from "./cloud/routing.ts";
 import { Traffic, type VersionTraffic } from "./cloud/traffic.ts";
 import { type Crowd, type CrowdOptions, reportOf, startCrowd, visit, VISIT_HEADER, type VisitOptions, type VisitorReport } from "./cloud/visitors.ts";
@@ -52,6 +53,7 @@ export class LocalCloud implements Platform {
   readonly #faults = new Faults();
   readonly #versions = new Map<string, Version>();
   readonly #setupSecret = randomSecret();
+  readonly #relayToken = randomSecret();
   #deployments: readonly Deployment[] = [];
   #source: Source;
   #worker: string;
@@ -81,12 +83,16 @@ export class LocalCloud implements Platform {
       await this.#listen();
       const settings = await readSettings(this.#source);
       this.#worker = this.#options.worker ?? settings.worker ?? this.#worker;
+      const { beside } = this.#options;
+      if (beside !== undefined && typeof this.#source !== "string") throw new Error("cheap mode runs nothing beside the source");
+      const neighbors = beside === undefined ? [] : [await this.#neighbor(beside)];
       const rules: LocalRules = {
-        origins: this.#localOrigins(settings.vars), captcha: this.#options.captcha ?? false,
+        origins: this.#localOrigins(neighbors[0]?.vars ?? settings.vars), captcha: this.#options.captcha ?? false,
         raiseRateLimits: this.#options.raiseRateLimits ?? true,
       };
-      this.#backend = typeof this.#source === "string" ? new WranglerBackend(this.#workDir, rules) : new FunctionBackend(rules);
-      if (typeof this.#source === "string") await migrateFresh(this.#source, this.#workDir);
+      this.#backend = typeof this.#source === "string" ? new WranglerBackend(this.#workDir, rules, neighbors) : new FunctionBackend(rules);
+      if (typeof this.#source === "string") await migrateFresh(beside ?? this.#source, this.#workDir);
+      if (typeof this.#source === "string" && beside !== undefined) await migrate(this.#source, this.#workDir);
       const vars = { ...this.#options.dashboardVars, [STAMP]: this.#options.commit ?? stampOf(this.#source) };
       await this.deployDirectly({ commit: vars[STAMP], message: "first version", vars });
       return this;
@@ -347,13 +353,24 @@ export class LocalCloud implements Platform {
     return { versionId: randomUUID(), order: this.#versions.size, createdOn: new Date().toISOString(), message };
   }
 
+  #forumSecrets(): Text {
+    return { PASSWORD_PEPPER: randomSecret(), SETUP_SECRET: this.#setupSecret, RELAY_TOKEN: this.#relayToken };
+  }
+
+  async #neighbor(source: string): Promise<StackVersion> {
+    const build = await takeBuild(source, this.#workDir, this.#options.captcha ?? false);
+    const { worker, vars } = build.settings;
+    if (!worker) throw new Error("the app beside the source has no name in its wrangler.toml");
+    return { versionId: `beside-${worker}`, worker, build, vars: { ...vars, [STAMP]: stampOf(source) }, secrets: this.#forumSecrets() };
+  }
+
   // --keep-vars: the newest version's vars stay unless the source or the
   // upload sets them. Secrets always stay.
   async #build(options: UploadOptions, keepVars: boolean): Promise<Version> {
     const build = await takeBuild(this.#source, this.#workDir, this.#options.captcha ?? false);
     const first = this.#versions.size === 0;
     const secrets = first ? {
-      PASSWORD_PEPPER: randomSecret(), SETUP_SECRET: this.#setupSecret, RELAY_TOKEN: randomSecret(), ...this.#options.secrets,
+      ...(this.#options.beside === undefined ? this.#forumSecrets() : { RELAY_TOKEN: this.#relayToken }), ...this.#options.secrets,
     } : this.#latest().secrets;
     const set = { ...build.settings.vars, ...options.vars };
     const vars = { ...(keepVars && !first ? without(this.#latest().vars, secrets) : {}), ...set };

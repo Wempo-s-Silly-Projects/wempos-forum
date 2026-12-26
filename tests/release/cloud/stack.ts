@@ -72,6 +72,8 @@ export default {
 
 export interface StackVersion {
   readonly versionId: string;
+  // The Worker name others bind to, for an app that isn't being released.
+  readonly worker?: string;
   readonly build: Build;
   readonly vars: Readonly<Record<string, string>>;
   readonly secrets: Readonly<Record<string, string>>;
@@ -90,15 +92,16 @@ export interface Stack {
   stop(): Promise<void>;
 }
 
-const workerName = (versionId: string): string => `rehearsal-${versionId}`;
+const workerName = ({ versionId, worker }: StackVersion): string => worker ?? `rehearsal-${versionId}`;
 
 async function writeConfigs(versions: readonly StackVersion[], rules: LocalRules, workDir: string): Promise<string[]> {
   const paths: string[] = [];
   const databases = new Map<string, D1Entry>();
-  for (const { versionId, build, vars, secrets } of versions) {
+  for (const version of versions) {
+    const { versionId, build, vars, secrets } = version;
     if (build.kind !== "directory") throw new Error("a function can't run in wrangler dev");
     const env = { ...runtimeVars(vars, rules), ...secrets };
-    const config = localConfig(build.config, workerName(versionId), env, { service: ROUTER, entrypoint: "AiStub" }, rules);
+    const config = localConfig(build.config, workerName(version), env, { service: ROUTER, entrypoint: "AiStub" }, rules);
     const path = join(build.dir, `wrangler.rehearsal-${versionId}.json`);
     await writeFile(path, JSON.stringify(config), { mode: 0o600 });
     paths.push(path);
@@ -110,7 +113,7 @@ async function writeConfigs(versions: readonly StackVersion[], rules: LocalRules
   await writeFile(join(routerDir, "wrangler.json"), JSON.stringify({
     name: ROUTER, main: "router.js", compatibility_date: "2026-12-08",
     compatibility_flags: ["service_binding_extra_handlers"],
-    services: versions.map(({ versionId }) => ({ binding: `V_${versionId.replaceAll("-", "_")}`, service: workerName(versionId) })),
+    services: versions.map((version) => ({ binding: `V_${version.versionId.replaceAll("-", "_")}`, service: workerName(version) })),
     d1_databases: [...databases.values()].map(({ binding, database_name, database_id }) => ({ binding, database_name, database_id })),
   }));
   return [join(routerDir, "wrangler.json"), ...paths];
