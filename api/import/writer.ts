@@ -101,7 +101,7 @@ export async function pickUsername(db: ForumDb, base: string, claimed: ReadonlyS
     if (!claimed.has(key) && !(await usernameKeyTaken(db, key))) return candidate;
   }
   // A name taken 500 times over: a random tail always lands.
-  return usernameCandidate(base, MAX_NAME_ATTEMPTS + 1 + Math.floor(Math.random() * 1_000_000));
+  return usernameCandidate(base, MAX_NAME_ATTEMPTS + 1 + (crypto.getRandomValues(new Uint32Array(1))[0] ?? 0) % 1_000_000);
 }
 
 function placeholderUserStatement(db: ForumDb, username: string, createdAt: number): ForumStatement {

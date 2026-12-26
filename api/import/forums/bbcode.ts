@@ -66,12 +66,24 @@ function parseOptions(opt: string, decode: (s: string) => string): { value: stri
 
 /** phpBB 3.0 stores smilies and auto-links as HTML; keep their text. */
 function cleanPhpbb3Html(s: string): string {
+  // Repeat until stable so a split marker like "<!<!---->--" can't rebuild itself.
+  let prev = s;
+  for (let i = 0; i < 20; i++) {
+    const next = cleanPhpbb3HtmlPass(prev);
+    if (next === prev) return next;
+    prev = next;
+  }
+  return prev.replace(/<!--/g, '');
+}
+
+function cleanPhpbb3HtmlPass(s: string): string {
   return s
     .replace(/<!-- s(\S*?) --><img [^>]*?\/?><!-- s\1 -->/g, (_m, code: string) => code)
     .replace(/<!-- [mlw] --><a [^>]*?href="([^"]*)"[^>]*>[\s\S]*?<\/a><!-- [mlw] -->/g, (_m, href: string) => href)
     .replace(/<!-- e --><a [^>]*>([\s\S]*?)<\/a><!-- e -->/g, (_m, text: string) => text)
     .replace(/<!-- ia\d+ -->/g, '')
-    .replace(/<!--[\s\S]*?-->/g, '');
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<!--/g, '');
 }
 
 interface Token {

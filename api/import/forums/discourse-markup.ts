@@ -256,7 +256,22 @@ function bbcodeInline(s: string): string {
 
 const INLINE_MARKS: Record<string, string> = { b: '**', strong: '**', i: '*', em: '*', s: '~~', del: '~~', strike: '~~' };
 
+/** Apply a stripping pass until nothing changes, so nested leftovers like "<scr<script>ipt>" can't survive. */
+function untilStable(s: string, pass: (t: string) => string): string {
+  let prev = s;
+  for (let i = 0; i < 20; i++) {
+    const next = pass(prev);
+    if (next === prev) return next;
+    prev = next;
+  }
+  return prev.replace(/</g, '‹');
+}
+
 function html(s: string): string {
+  return untilStable(s, htmlPass);
+}
+
+function htmlPass(s: string): string {
   return s
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi, (_m, attrs: string, text: string) => safeLink(text, attr(attrs, 'href')))
