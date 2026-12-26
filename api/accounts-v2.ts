@@ -28,12 +28,11 @@
 // normal password change). It never touches posts, profile or anything else.
 // Upgrading is open before AND after the deadline: missing Feb 1 only means
 // v2-only features stay off until the member upgrades.
-import { wroteRow } from "./core/write-result.ts";
-import { forumDb } from "./core/forum-db.ts";
 import { assertNotBanned, requireSignedInRead, requireUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson, requireMutationApplied } from "./core/http.ts";
-import { hashPassword, isValidPassword, verifyPassword } from "./core/passwords.ts";
+import { isValidPassword, verifyPassword } from "./core/passwords.ts";
+import { setPassword } from "./core/set-password.ts";
 import { assertPasswordPolicy } from "./core/password-policy.ts";
 import { userByUsernameKey } from "./core/shapers.ts";
 import {
@@ -76,32 +75,24 @@ export async function handleAccountsV2Routes(
     if (body.newPassword === body.currentPassword) {
       throw new HttpError(400, ACCOUNTS_V2_SAME_PASSWORD_MESSAGE);
     }
-    const password = await hashPassword(body.newPassword, env.PASSWORD_PEPPER);
     const now = nowSeconds();
-    const db = forumDb(env);
-    const results = await db.batch([
-      db.prepare(
-        // account_version = 1 keeps this a one-time flip: if another tab's
-        // upgrade lands first, this write changes nothing instead of
-        // replacing the password that tab just set.
-        "UPDATE users SET password_salt = ?, password_hash = ?, password_version = ?, account_version = 2, accounts_v2_at = ? " +
-          "WHERE id = ? AND account_version = 1 AND NOT EXISTS (" +
-          "SELECT 1 FROM bans WHERE user_id = ? AND revoked_at IS NULL " +
-          "AND (expires_at IS NULL OR expires_at > ?))",
-      ).bind(password.salt, password.hash, password.version, now, session.user.id, session.user.id, now),
-      db.prepare(
-        "DELETE FROM sessions WHERE user_id = ? AND token_hash != ? AND EXISTS (" +
-          "SELECT 1 FROM users WHERE id = ? AND password_salt = ? AND password_hash = ?)",
-      ).bind(session.user.id, session.tokenHash, session.user.id, password.salt, password.hash),
-      // A new password also drops passkeys (an intruder's could outlive it).
-      db.prepare(
-        "DELETE FROM passkeys WHERE user_id = ? AND EXISTS (" +
-          "SELECT 1 FROM users WHERE id = ? AND password_salt = ? AND password_hash = ?)",
-      ).bind(session.user.id, session.user.id, password.salt, password.hash),
-    ]);
+    // The one writer (api/core/set-password.ts). account_version = 1 keeps
+    // this a one-time flip: if another tab's upgrade lands first, this write
+    // changes nothing instead of replacing the password that tab just set.
+    // A new password also drops passkeys (an intruder's could outlive it).
+    const { written, results } = await setPassword(env, {
+      userId: session.user.id,
+      password: body.newPassword,
+      keepSessionHash: session.tokenHash,
+      dropPasskeys: true,
+      requireNotBanned: true,
+      secondProof: body.totpCode,
+      extraSet: { sql: "account_version = 2, accounts_v2_at = ?", binds: [now] },
+      extraWhere: { sql: "account_version = 1", binds: [] },
+    });
     // Nothing written: either the other upgrade won (settle quietly, same
     // as the already-upgraded answer above) or a ban landed (the shared 403).
-    if (!wroteRow(results[0]) &&
+    if (!written &&
       (await readAccountVersion(env, session.user.id)) === ACCOUNT_VERSION_V2) {
       return json(accountsV2Status(ACCOUNT_VERSION_V2, now));
     }

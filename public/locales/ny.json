@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Wolemba yekha ndi amene angasinthe positi iyi.",
   "errors.originUnverified": "Pempholi laletsedwa chifukwa komwe lachokera sikunatsimikizidwe.",
   "errors.passwordIncorrect": "Chinsinsi chanu chapano si cholondola.",
+  "errors.staffPasswordTwoFactor": "Maakaunti a ogwira ntchito amafunika kuyatsa 2FA kuti asinthe mawu achinsinsi. Yatsani 2FA mu zokonda kaye, kenako yesaninso.",
+  "errors.staffPasswordCode": "Maakaunti a ogwira ntchito amafunika khodi yatsopano ya 2FA kuti asinthe mawu achinsinsi. Lembani khodi kuchokera ku pulogalamu yanu ndipo yesaninso.",
   "errors.pictureNotFound": "Chithunzi sichinapezeke.",
   "errors.pollChooseOption": "Sankhani imodzi mwa zosankha za voti.",
   "errors.pollClosed": "Voti iyi yatsekedwa.",

@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Hanya penulis boleh menyunting siaran ini.",
   "errors.originUnverified": "Permintaan ini disekat kerana asalnya tidak dapat disahkan.",
   "errors.passwordIncorrect": "Kata laluan semasa anda salah.",
+  "errors.staffPasswordTwoFactor": "Akaun staf perlu menghidupkan 2FA untuk menukar kata laluan. Hidupkan 2FA dalam tetapan dahulu, kemudian cuba lagi.",
+  "errors.staffPasswordCode": "Akaun staf perlukan kod 2FA baharu untuk menukar kata laluan. Taip kod daripada aplikasi anda dan cuba lagi.",
   "errors.pictureNotFound": "Gambar tidak ditemui.",
   "errors.pollChooseOption": "Pilih salah satu pilihan undian.",
   "errors.pollClosed": "Undian ini sudah ditutup.",

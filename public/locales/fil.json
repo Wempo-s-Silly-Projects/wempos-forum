@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Ang may-akda lang ang puwedeng mag-edit ng post na ito.",
   "errors.originUnverified": "Na-block ang request na ito dahil hindi ma-verify ang pinagmulan nito.",
   "errors.passwordIncorrect": "Mali ang kasalukuyan mong password.",
+  "errors.staffPasswordTwoFactor": "Kailangang naka-on ang 2FA ng mga staff account para mapalitan ang password. I-on muna ang 2FA sa settings, tapos subukan ulit.",
+  "errors.staffPasswordCode": "Kailangan ng bagong 2FA code ng mga staff account para mapalitan ang password. I-type ang code mula sa app mo at subukan ulit.",
   "errors.pictureNotFound": "Hindi nahanap ang larawan.",
   "errors.pollChooseOption": "Pumili ng isa sa mga opsyon ng poll.",
   "errors.pollClosed": "Sarado na ang poll na ito.",

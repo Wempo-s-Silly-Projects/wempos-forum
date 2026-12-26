@@ -120,12 +120,12 @@ test("CAPTCHA: production runs stock anubis in its Durable Object, never off or 
   assert.equal(captchaMode({ CAPTCHA: "altcha" }), "anubis", "the retired altcha value means anubis");
 });
 
-test("relay: an unauthenticated call is 403", async () => {
+test("relay: the public path is not there at all (404)", async () => {
   const env = makeEnv();
   const res = await worker.fetch(new Request("https://wempos-forum.com/api/relay/password-verify", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: "a", password: "b" }),
   }), env, CTX);
-  assert.equal(res.status, 403);
+  assert.equal(res.status, 404);
 });
 
 test("vitals: a cross-origin beacon answers 204 and writes nothing", async () => {

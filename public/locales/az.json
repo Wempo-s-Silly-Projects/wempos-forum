@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Bu yazını yalnız müəllifi redaktə edə bilər.",
   "errors.originUnverified": "Bu sorğu bloklandı, çünki mənbəyini yoxlamaq mümkün olmadı.",
   "errors.passwordIncorrect": "Hazırkı parolun yanlışdır.",
+  "errors.staffPasswordTwoFactor": "Komanda hesablarının şifrəni dəyişmək üçün 2FA-sı açıq olmalıdır. Əvvəlcə ayarlardan 2FA-nı aç, sonra yenidən yoxla.",
+  "errors.staffPasswordCode": "Komanda hesablarına şifrəni dəyişmək üçün yeni 2FA kodu lazımdır. Tətbiqindəki kodu yaz və yenidən yoxla.",
   "errors.pictureNotFound": "Şəkil tapılmadı.",
   "errors.pollChooseOption": "Sorğu variantlarından birini seç.",
   "errors.pollClosed": "Bu sorğu bağlanıb.",

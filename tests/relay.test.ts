@@ -18,14 +18,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
+// SignInRelay (api/internal-entrypoints.ts + api/relay.ts): the questions
+// Wempo Accounts asks over its service binding.
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import type { SQLInputValue } from "node:sqlite";
-import { makeEnv, TEST_RELAY_TOKEN, type TestEnv } from "./helpers/d1.ts";
-import { call, forgeSession, seedUser } from "./helpers/seed.ts";
+import { makeEnv, TEST_RELAY_KEY, type TestEnv } from "./helpers/d1.ts";
+import { forgeSession, seedUser } from "./helpers/seed.ts";
+import { relayCall } from "./helpers/service-door.ts";
 
 const PASSWORD = "correct horse battery";
-const ROUTES = ["/api/relay/password-verify", "/api/relay/password-set", "/api/relay/session-revoke-all"] as const;
+const ROUTES = ["/password-verify", "/sessions-end"] as const;
 let env: TestEnv;
 let aliceId: number;
 let bobId: number;
@@ -36,31 +39,29 @@ before(async () => {
   bobId = await seedUser(env.__sqlite, { username: "Bob", password: "another long password" });
 });
 
-const relay = (path: string, body: unknown, token: string | null = TEST_RELAY_TOKEN, targetEnv: TestEnv = env) =>
-  call(targetEnv, path, { method: "POST", body, headers: token === null ? {} : { "X-Relay-Token": token } });
+const count = (sql: string, ...args: SQLInputValue[]) => (env.__sqlite.prepare(sql).get(...args) as { n: number }).n;
+const epoch = (id: number) => (env.__sqlite.prepare("SELECT auth_epoch AS e FROM users WHERE id = ?").get(id) as { e: number }).e;
 
 for (const path of ROUTES) {
-  test(path + ": missing token answers 403 Relay refused.", async () => {
-    const response = await relay(path, { username: "Alice", password: PASSWORD, userId: 1 }, null);
+  test(path + ": no key answers 403", async () => {
+    const response = await relayCall(env, path, { username: "Alice", password: PASSWORD, userId: 1 }, { key: null });
     assert.equal(response.status, 403);
-    assert.deepEqual(await response.json(), { error: "relay refused." });
   });
 
-  test(path + ": wrong token answers the same 403", async () => {
-    const response = await relay(path, { username: "Alice", password: PASSWORD, userId: 1 }, TEST_RELAY_TOKEN + "x");
+  test(path + ": a wrong key answers the same 403", async () => {
+    const response = await relayCall(env, path, { username: "Alice", password: PASSWORD, userId: 1 }, { key: TEST_RELAY_KEY + "x" });
     assert.equal(response.status, 403);
-    assert.deepEqual(await response.json(), { error: "relay refused." });
   });
 
-  test(path + ": RELAY_TOKEN unset answers 503", async () => {
-    const unset = { ...env, RELAY_TOKEN: undefined };
-    const response = await relay(path, { username: "Alice", password: PASSWORD, userId: 1 }, TEST_RELAY_TOKEN, unset);
+  test(path + ": RELAY_KEYS_ACCOUNTS unset answers 503", async () => {
+    const unset = { ...env, RELAY_KEYS_ACCOUNTS: undefined };
+    const response = await relayCall(unset, path, { username: "Alice", password: PASSWORD, userId: 1 });
     assert.equal(response.status, 503);
   });
 }
 
 test("password-verify: correct credentials answer valid=true with a public user and no hash material", async () => {
-  const response = await relay(ROUTES[0], { username: "alice", password: PASSWORD });
+  const response = await relayCall(env, ROUTES[0], { username: "alice", password: PASSWORD });
   assert.equal(response.status, 200);
   const text = await response.text();
   const body = JSON.parse(text);
@@ -75,70 +76,54 @@ test("password-verify: correct credentials answer valid=true with a public user 
 
 test("password-verify: wrong password and unknown user both answer exactly { valid: false }", async () => {
   for (const body of [{ username: "Alice", password: "wrong password here" }, { username: "Nobody", password: PASSWORD }]) {
-    const response = await relay(ROUTES[0], body);
+    const response = await relayCall(env, ROUTES[0], body);
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { valid: false });
   }
 });
 
-test("password-set: stores a new hash that password-verify then accepts", async () => {
-  const response = await relay(ROUTES[1], { username: "Bob", password: "a brand new password" });
-  assert.equal(response.status, 200);
-  const text = await response.text();
-  assert.equal(JSON.parse(text).changed, true);
-  assert.ok(!/salt|hash/i.test(text));
-  const verify = await (await relay(ROUTES[0], { username: "Bob", password: "a brand new password" })).json<{ valid: boolean }>();
-  assert.equal(verify.valid, true);
+test("there is no password-set path on the relay", async () => {
+  const response = await relayCall(env, "/password-set", { username: "Bob", password: "a brand new password" });
+  assert.equal(response.status, 404);
+  const verify = await (await relayCall(env, ROUTES[0], { username: "Bob", password: "a brand new password" })).json<{ valid: boolean }>();
+  assert.equal(verify.valid, false);
 });
 
-test("session-revoke-all: deletes only that user's sessions", async () => {
+test("sessions-end: deletes only that user's sessions and bumps their epoch", async () => {
   forgeSession(env.__sqlite, aliceId);
   forgeSession(env.__sqlite, aliceId);
   forgeSession(env.__sqlite, bobId);
   env.__sqlite.prepare("INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) VALUES ('guest', NULL, 'c', 1, 9999999999)").run();
-  const response = await relay(ROUTES[2], { userId: aliceId });
+  const aliceEpoch = epoch(aliceId);
+  const bobEpoch = epoch(bobId);
+  const response = await relayCall(env, ROUTES[1], { userId: aliceId });
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { revoked: 2 });
-  const count = (sql: string, ...args: SQLInputValue[]) => (env.__sqlite.prepare(sql).get(...args) as { n: number }).n;
   assert.equal(count("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?", aliceId), 0);
   assert.equal(count("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?", bobId), 1);
   assert.equal(count("SELECT COUNT(*) AS n FROM sessions WHERE user_id IS NULL"), 1);
+  assert.equal(epoch(aliceId), aliceEpoch + 1);
+  assert.equal(epoch(bobId), bobEpoch);
 });
 
-test("session-revoke-all: a string userId is rejected with 400 and deletes nothing", async () => {
+test("sessions-end: a string userId is rejected with 400 and deletes nothing", async () => {
   forgeSession(env.__sqlite, bobId);
-  const before = (env.__sqlite.prepare("SELECT COUNT(*) AS n FROM sessions").get() as { n: number }).n;
+  const before = count("SELECT COUNT(*) AS n FROM sessions");
   for (const userId of [String(bobId), 0, 1.5, null]) {
-    const response = await relay(ROUTES[2], { userId });
+    const response = await relayCall(env, ROUTES[1], { userId });
     assert.equal(response.status, 400, "userId=" + JSON.stringify(userId));
   }
-  assert.equal((env.__sqlite.prepare("SELECT COUNT(*) AS n FROM sessions").get() as { n: number }).n, before);
+  assert.equal(count("SELECT COUNT(*) AS n FROM sessions"), before);
 });
 
-test("password-set: a new password ends every forum session of that member, and only theirs", async () => {
-  forgeSession(env.__sqlite, bobId);
-  forgeSession(env.__sqlite, bobId);
-  forgeSession(env.__sqlite, aliceId);
-  const count = (id: number) => (env.__sqlite.prepare("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?").get(id) as { n: number }).n;
-  const aliceBefore = count(aliceId);
-  const response = await relay(ROUTES[1], { username: "Bob", password: "yet another new password" });
-  assert.equal(response.status, 200);
-  assert.equal(count(bobId), 0);
-  assert.equal(count(aliceId), aliceBefore);
-});
-
-test("password-set and session-revoke-all also drop that member's passkeys, and only theirs", async () => {
+test("sessions-end also drops that member's passkeys, and only theirs", async () => {
   const addPasskey = (id: number, cred: string) => env.__sqlite.prepare(
     "INSERT INTO passkeys (user_id, credential_id, public_key, name, created_at) VALUES (?, ?, 'pk', 'n', 1)",
   ).run(id, cred);
-  const passkeys = (id: number) => (env.__sqlite.prepare("SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?").get(id) as { n: number }).n;
+  const passkeys = (id: number) => count("SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?", id);
   addPasskey(bobId, "bob-1");
   addPasskey(aliceId, "alice-1");
-  assert.equal((await relay(ROUTES[1], { username: "Bob", password: "a different new password" })).status, 200);
-  assert.equal(passkeys(bobId), 0);
-  assert.equal(passkeys(aliceId), 1);
-  addPasskey(bobId, "bob-2");
-  assert.equal((await relay(ROUTES[2], { userId: bobId })).status, 200);
+  assert.equal((await relayCall(env, ROUTES[1], { userId: bobId })).status, 200);
   assert.equal(passkeys(bobId), 0);
   assert.equal(passkeys(aliceId), 1);
 });

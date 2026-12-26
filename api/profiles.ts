@@ -33,7 +33,8 @@ import { assertNotKidAccount } from "./core/kid-limits.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, parseJsonSafely, rateLimit, readJson, readLimitedBody, requestContentType, requireMutationApplied } from "./core/http.ts";
 import { normalizeBodyText } from "./core/text.ts";
-import { hashPassword, isValidPassword, verifyPassword } from "./core/passwords.ts";
+import { isValidPassword, verifyPassword } from "./core/passwords.ts";
+import { setPassword } from "./core/set-password.ts";
 import { assertPasswordPolicy } from "./core/password-policy.ts";
 import { isAdminOrOwner, publicRole } from "./core/roles.ts";
 import { publicChainSql } from "./core/visibility.ts";
@@ -532,7 +533,6 @@ async function handleCssAdminRoutes(request: Request, env: Env, url: URL, path: 
 }
 
 async function handlePasswordChangeRoute(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = forumDb(env);
   if (path === "/api/me/password" && method === "PATCH") {
     const session = await requireUser(request, env);
     await assertNotBanned(env, session.user.id);
@@ -547,24 +547,17 @@ async function handlePasswordChangeRoute(request: Request, env: Env, url: URL, p
     if (!row || !(await verifyPassword(body.currentPassword, row.password_salt, row.password_hash, env.PASSWORD_PEPPER, row.password_version))) {
       throw new HttpError(401, "your current password isn't right.");
     }
-    const password = await hashPassword(body.newPassword, env.PASSWORD_PEPPER);
-    const results = await db.batch([
-      db.prepare(
-        "UPDATE users SET password_salt = ?, password_hash = ?, password_version = ? WHERE id = ? AND NOT EXISTS (" +
-          "SELECT 1 FROM bans WHERE user_id = ? AND revoked_at IS NULL " +
-          "AND (expires_at IS NULL OR expires_at > ?))",
-      ).bind(password.salt, password.hash, password.version, session.user.id, session.user.id, nowSeconds()),
-      db.prepare(
-        "DELETE FROM sessions WHERE user_id = ? AND token_hash != ? AND EXISTS (" +
-          "SELECT 1 FROM users WHERE id = ? AND password_salt = ? AND password_hash = ?)",
-      ).bind(session.user.id, session.tokenHash, session.user.id, password.salt, password.hash),
-      // Passkeys sign in on their own, so one an intruder added must not
-      // outlive the new password either (security audit 2026-12-17).
-      db.prepare(
-        "DELETE FROM passkeys WHERE user_id = ? AND EXISTS (" +
-          "SELECT 1 FROM users WHERE id = ? AND password_salt = ? AND password_hash = ?)",
-      ).bind(session.user.id, session.user.id, password.salt, password.hash),
-    ]);
+    // The one writer (api/core/set-password.ts): this session stays, every
+    // other one ends, and passkeys go too: one an intruder added must not
+    // outlive the new password (security audit 2026-12-17).
+    const { results } = await setPassword(env, {
+      userId: session.user.id,
+      password: body.newPassword,
+      keepSessionHash: session.tokenHash,
+      dropPasskeys: true,
+      requireNotBanned: true,
+      secondProof: body.totpCode,
+    });
     requireMutationApplied(results[0]);
     return json({ ok: true });
   }

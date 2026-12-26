@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "কেৱল লেখকেহে এই পোষ্টটো সম্পাদনা কৰিব পাৰে।",
   "errors.originUnverified": "এই অনুৰোধটোৰ উৎস সত্যাপন কৰিব নোৱাৰাৰ বাবে ইয়াক অৱৰুদ্ধ কৰা হ'ল।",
   "errors.passwordIncorrect": "আপোনাৰ বৰ্তমানৰ পাছৱৰ্ড ভুল।",
+  "errors.staffPasswordTwoFactor": "দলৰ একাউণ্টত পাছৱৰ্ড সলনি কৰিবলৈ 2FA অন থাকিব লাগিব। প্ৰথমে ছেটিংছত 2FA অন কৰা, তাৰ পিছত আকৌ চেষ্টা কৰা।",
+  "errors.staffPasswordCode": "দলৰ একাউণ্টত পাছৱৰ্ড সলনি কৰিবলৈ নতুন 2FA ক'ড লাগিব। তোমাৰ এপৰ পৰা ক'ডটো লিখা আৰু আকৌ চেষ্টা কৰা।",
   "errors.pictureNotFound": "ছবি পোৱা নগ'ল।",
   "errors.pollChooseOption": "মতদানৰ বিকল্পবোৰৰ এটা বাছক।",
   "errors.pollClosed": "এই মতদান বন্ধ হৈছে।",

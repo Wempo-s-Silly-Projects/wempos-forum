@@ -19,32 +19,33 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Wempo Chat account linking, the forum's half: /api/chat-link/start hands a
-// signed-in member a one-time code (via a redirect to the chat), and
-// /api/chat-link/redeem trades it, server to server, for who they are.
+// signed-in member a one-time code (via a redirect to the chat), and the
+// ChatLink entrypoint's /redeem trades it, over the chat's service binding,
+// for who they are.
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { makeEnv, TEST_CHAT_LINK_KEY, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedBan, seedUser, type ForgedSession } from "./helpers/seed.ts";
+import { chatLinkCall } from "./helpers/service-door.ts";
 import { ACCOUNTS_V2_DEADLINE } from "../api/core/accounts-v2.ts";
 
 const CHAT = "https://chat.example";
-const TOKEN = "chat-link-token-for-tests-0123456789";
 const STATE = "state-state-state-state-0001";
 let env: TestEnv;
 let aliceId = 0;
 let alice: ForgedSession;
 
 before(async () => {
-  env = makeEnv({ CHAT_ORIGIN: CHAT, CHAT_LINK_TOKEN: TOKEN });
+  env = makeEnv({ CHAT_ORIGIN: CHAT });
   aliceId = await seedUser(env.__sqlite, { username: "Alice" });
   alice = forgeSession(env.__sqlite, aliceId);
 });
 
 const start = (state: string, session: ForgedSession | null, targetEnv: TestEnv = env) =>
   call(targetEnv, "/api/chat-link/start?state=" + state, { session });
-const redeem = (body: unknown, token: string | null = TOKEN, targetEnv: TestEnv = env) =>
-  call(targetEnv, "/api/chat-link/redeem", { method: "POST", body, headers: token === null ? {} : { "X-Chat-Link-Token": token } });
+const redeem = (body: unknown, key: string | null = TEST_CHAT_LINK_KEY, targetEnv: TestEnv = env) =>
+  chatLinkCall(targetEnv, "/redeem", body, { key });
 
 async function codeFor(state: string, session: ForgedSession = alice, targetEnv: TestEnv = env): Promise<string> {
   const response = await start(state, session, targetEnv);
@@ -79,14 +80,23 @@ test("redeem: an expired code is refused", async () => {
   assert.equal((await redeem({ code, state: "state-state-state-state-0003" })).status, 400);
 });
 
-test("redeem: the shared token is the whole gate", async () => {
+test("redeem: the chat's key is required, and an unset key list turns the door off", async () => {
   const body = { code: "x".repeat(43), state: STATE };
-  for (const token of [null, TOKEN + "x"]) {
-    const response = await redeem(body, token);
+  for (const key of [null, TEST_CHAT_LINK_KEY + "x"]) {
+    const response = await redeem(body, key);
     assert.equal(response.status, 403);
-    assert.deepEqual(await response.json(), { error: "chat link refused." });
   }
-  assert.equal((await redeem(body, TOKEN, { ...env, CHAT_LINK_TOKEN: undefined })).status, 503);
+  assert.equal((await redeem(body, TEST_CHAT_LINK_KEY, { ...env, CHAT_LINK_KEYS_CHAT: undefined })).status, 503);
+});
+
+test("redeem: the public fetch handler answers 404 for the old redeem path", async () => {
+  const code = await codeFor("state-state-state-state-0009");
+  const response = await call(env, "/api/chat-link/redeem", {
+    method: "POST", body: { code, state: "state-state-state-state-0009" }, headers: { "X-Chat-Link-Key": TEST_CHAT_LINK_KEY },
+  });
+  assert.equal(response.status, 404);
+  // The code is still unspent: the public path never reached it.
+  assert.equal((await redeem({ code, state: "state-state-state-state-0009" })).status, 200);
 });
 
 test("start: signed out, banned or a bad state never mints a code", async () => {

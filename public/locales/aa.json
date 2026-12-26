@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Kutbe yekke ah kitbat massossam dudda.",
   "errors.originUnverified": "Ah esserti alifime, isi ugtuma wagittimuh maduddumeemih sababah.",
   "errors.passwordIncorrect": "Ku away tan sirri-yab meqe hinna.",
+  "errors.staffPasswordTwoFactor": "Gudda akkawuntitte sirri-yab korissah 2FA fakkoyse le. Awwali settings addal 2FA fakkoys, tokkel qagitak gabbat.",
+  "errors.staffPasswordCode": "Gudda akkawuntitte sirri-yab korissah qusbâ 2FA koodi faxxa. Ku app addak koodi ab, qagitak gabbat.",
   "errors.pictureNotFound": "Suurat ma geytimin.",
   "errors.pollChooseOption": "Doortoh dooriyyak inki doorit.",
   "errors.pollClosed": "Ah doorto dummime.",

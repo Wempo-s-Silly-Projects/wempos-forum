@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Només l'autor pot editar aquesta publicació.",
   "errors.originUnverified": "Aquesta petició s'ha bloquejat perquè no s'ha pogut verificar-ne l'origen.",
   "errors.passwordIncorrect": "La teva contrasenya actual no és correcta.",
+  "errors.staffPasswordTwoFactor": "Els comptes de l'equip necessiten la 2FA activada per canviar la contrasenya. Activa primer la 2FA a la configuració i torna-ho a provar.",
+  "errors.staffPasswordCode": "Els comptes de l'equip necessiten un codi 2FA nou per canviar la contrasenya. Escriu el codi de la teva app i torna-ho a provar.",
   "errors.pictureNotFound": "No s'ha trobat la foto.",
   "errors.pollChooseOption": "Tria una de les opcions de l'enquesta.",
   "errors.pollClosed": "Aquesta enquesta és tancada.",

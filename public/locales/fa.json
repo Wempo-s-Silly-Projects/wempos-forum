@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "فقط نویسنده می‌تواند این پست را ویرایش کند.",
   "errors.originUnverified": "این درخواست مسدود شد چون مبدأ آن قابل تأیید نبود.",
   "errors.passwordIncorrect": "گذرواژهٔ فعلی شما درست نیست.",
+  "errors.staffPasswordTwoFactor": "حساب‌های تیم برای تغییر رمز عبور باید 2FA روشن داشته باشند. اول 2FA را در تنظیمات روشن کن، بعد دوباره امتحان کن.",
+  "errors.staffPasswordCode": "حساب‌های تیم برای تغییر رمز عبور یک کد 2FA تازه لازم دارند. کد را از برنامه‌ات وارد کن و دوباره امتحان کن.",
   "errors.pictureNotFound": "تصویر پیدا نشد.",
   "errors.pollChooseOption": "یکی از گزینه‌های نظرسنجی را انتخاب کنید.",
   "errors.pollClosed": "این نظرسنجی بسته شده است.",

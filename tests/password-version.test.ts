@@ -23,7 +23,9 @@
 // the scheme by version, and sign-in re-hashes rows older than the current one.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv, TEST_PEPPER, TEST_RELAY_TOKEN } from "./helpers/d1.ts";
+import { makeEnv, TEST_PEPPER } from "./helpers/d1.ts";
+import { relayCall } from "./helpers/service-door.ts";
+import { setPassword } from "../api/core/set-password.ts";
 import { call, forgeSession, seedUser } from "./helpers/seed.ts";
 import { forumDb } from "../api/core/forum-db.ts";
 import {
@@ -114,21 +116,16 @@ test("sign-in and relay password-verify still work on a version-1 row and keep i
     method: "POST", session: forgeSession(env.__sqlite, null), body: { username: "signer", password: PASSWORD },
   });
   assert.equal(login.status, 200);
-  const relay = await call(env, "/api/relay/password-verify", {
-    method: "POST", body: { username: "signer", password: PASSWORD }, headers: { "X-Relay-Token": TEST_RELAY_TOKEN },
-  });
+  const relay = await relayCall(env, "/password-verify", { username: "signer", password: PASSWORD });
   assert.equal((await relay.json<{ valid: boolean }>()).valid, true);
   assert.deepEqual(readUser(env, id), before, "nothing to upgrade while scheme 1 is current");
 });
 
-test("a relay password reset tags the new hash with the current version", async () => {
+test("the one password writer tags the new hash with the current version", async () => {
   const env = makeEnv();
   const id = await seedUser(env.__sqlite, { username: "resetme", password: PASSWORD });
   env.__sqlite.prepare("UPDATE users SET password_version = 7 WHERE id = ?").run(id);
-  const reset = await call(env, "/api/relay/password-set", {
-    method: "POST", body: { username: "resetme", password: "a brand new long password" },
-    headers: { "X-Relay-Token": TEST_RELAY_TOKEN },
-  });
-  assert.equal(reset.status, 200);
+  const { written } = await setPassword(env, { userId: id, password: "a brand new long password" });
+  assert.equal(written, true);
   assert.equal(readUser(env, id).password_version, PASSWORD_HASH_VERSION);
 });

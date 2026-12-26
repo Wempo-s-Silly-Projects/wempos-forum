@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Kun forfatteren kan redigere dette indlæg.",
   "errors.originUnverified": "Anmodningen blev blokeret, fordi dens oprindelse ikke kunne bekræftes.",
   "errors.passwordIncorrect": "Din nuværende adgangskode er forkert.",
+  "errors.staffPasswordTwoFactor": "Personalekonti skal have 2FA slået til for at skifte adgangskode. Slå 2FA til i indstillingerne først, og prøv så igen.",
+  "errors.staffPasswordCode": "Personalekonti skal bruge en frisk 2FA-kode for at skifte adgangskode. Skriv koden fra din app, og prøv igen.",
   "errors.pictureNotFound": "Billedet blev ikke fundet.",
   "errors.pollChooseOption": "Vælg en af afstemningens muligheder.",
   "errors.pollClosed": "Denne afstemning er lukket.",

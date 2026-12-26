@@ -20,14 +20,14 @@
 
 // Wempo Chat moderation from the admin panel (2026-12-19): staff-only
 // pass-through to chat's /api/forum-mod/* door over the CHAT binding, with
-// the shared token and the acting forum role; a fixed path allowlist; 503
+// its own moderation key (CHAT_MOD_KEY, not the linking key) and the acting forum role; a fixed path allowlist; 503
 // when chat isn't wired up.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { makeEnv, TEST_CHAT_MOD_KEY, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, type ForgedSession, seedUser } from "./helpers/seed.ts";
 
-const TOKEN = "chat-link-token-for-tests-0123456789";
+const TOKEN = TEST_CHAT_MOD_KEY;
 
 interface Seen { url: string; method: string; token: string | null; role: string | null; body: string }
 
@@ -38,14 +38,14 @@ function chatEnv(answer: unknown = { ok: true }, status = 200): { env: TestEnv; 
       seen.push({
         url: request.url,
         method: request.method,
-        token: request.headers.get("x-chat-mod-token"),
+        token: request.headers.get("x-chat-mod-key"),
         role: request.headers.get("x-forum-role"),
         body: request.method === "GET" ? "" : await request.text(),
       });
       return Response.json(answer, { status });
     },
   };
-  return { env: makeEnv({ CHAT, CHAT_LINK_TOKEN: TOKEN, CHAT_ORIGIN: "https://chat.wempos-forum.com" }), seen };
+  return { env: makeEnv({ CHAT, CHAT_ORIGIN: "https://chat.wempos-forum.com" }), seen };
 }
 
 let counter = 0;
@@ -63,7 +63,7 @@ test("wempo chat mod: members and guests are refused, nothing reaches chat", asy
   assert.equal(seen.length, 0);
 });
 
-test("wempo chat mod: an admin's read goes to chat with the token and their role", async () => {
+test("wempo chat mod: an admin's read goes to chat with the moderation key and their role", async () => {
   const { env, seen } = chatEnv({ reports: [{ id: 1 }] });
   const admin = await person(env, "moderator");
   const response = await call(env, "/api/admin/wempo-chat/reports", { session: admin });
@@ -104,4 +104,10 @@ test("wempo chat mod: chat's errors pass through, its outages read as 502, no bi
   const bare = makeEnv();
   const admin3 = await person(bare, "moderator");
   assert.equal((await call(bare, "/api/admin/wempo-chat/lobby", { session: admin3 })).status, 503);
+  // A binding but no CHAT_MOD_KEY is also off; the linking key never stands in.
+  const keyless = chatEnv();
+  const env = { ...keyless.env, CHAT_MOD_KEY: undefined, CHAT_LINK_KEYS_CHAT: TEST_CHAT_MOD_KEY } as TestEnv;
+  const admin4 = await person(env, "moderator");
+  assert.equal((await call(env, "/api/admin/wempo-chat/lobby", { session: admin4 })).status, 503);
+  assert.equal(keyless.seen.length, 0);
 });

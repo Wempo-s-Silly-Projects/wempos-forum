@@ -45,14 +45,14 @@ import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { requireCsrf, requireSignedInRead, requireUser } from "./core/auth.ts";
 import { nowSeconds, randomToken, sha256Hex } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
-import { hashPassword, isValidPassword, verifyPassword } from "./core/passwords.ts";
+import { isValidPassword, verifyPassword } from "./core/passwords.ts";
+import { setPassword } from "./core/set-password.ts";
 import { assertPasswordPolicy } from "./core/password-policy.ts";
 import { revealTotpSecret } from "./core/totp-secret-box.ts";
 import { mailConfigured, sendMail } from "./core/mailer.ts";
 import { codeAnswer, verifyCodeAnswer } from "./twofa.ts";
 import { siteName } from "./branding.ts";
 import { executionContextFor } from "./search-index.ts";
-import { wroteRow } from "./core/write-result.ts";
 
 export const VERIFY_TTL_SECONDS = 24 * 60 * 60;
 export const RESET_TTL_SECONDS = 30 * 60;
@@ -420,16 +420,15 @@ async function handleResetRoute(request: Request, env: Env) {
   ).bind(await sha256Hex(token), nowSeconds()).first();
   if (!claimed) throw new HttpError(400, LINK_INVALID);
   const userId = Number(claimed.user_id);
-  const password = await hashPassword(body.password, env.PASSWORD_PEPPER);
-  // New password, every session gone, any other reset link gone. Passkeys,
-  // 2FA and backup codes stay (see the header).
-  const results = await db.batch([
-    db.prepare("UPDATE users SET password_salt = ?, password_hash = ?, password_version = ? WHERE id = ?")
-      .bind(password.salt, password.hash, password.version, userId),
-    db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId),
-    db.prepare("DELETE FROM email_tokens WHERE user_id = ? AND purpose = 'reset'").bind(userId),
-  ]);
-  if (!wroteRow(results[0])) throw new HttpError(400, LINK_INVALID);
+  // New password through the one writer: every session gone, any other
+  // reset link gone. Passkeys, 2FA and backup codes stay (see the header).
+  const { written } = await setPassword(env, {
+    userId,
+    password: body.password,
+    secondProof: body.totpCode,
+    alsoRun: [db.prepare("DELETE FROM email_tokens WHERE user_id = ? AND purpose = 'reset'").bind(userId)],
+  });
+  if (!written) throw new HttpError(400, LINK_INVALID);
   const row = await db.prepare(
     "SELECT u.username, e.email FROM users u JOIN account_emails e ON e.user_id = u.id WHERE u.id = ? LIMIT 1",
   ).bind(userId).first();

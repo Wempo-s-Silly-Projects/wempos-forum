@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "この投稿を編集できるのは作成者だけです。",
   "errors.originUnverified": "リクエスト元を確認できなかったため、このリクエストはブロックされました。",
   "errors.passwordIncorrect": "現在のパスワードが正しくありません。",
+  "errors.staffPasswordTwoFactor": "スタッフのアカウントでパスワードを変えるには 2FA をオンにする必要があるよ。先に設定で 2FA をオンにしてから、もう一度試してね。",
+  "errors.staffPasswordCode": "スタッフのアカウントでパスワードを変えるには、新しい 2FA コードが必要だよ。アプリのコードを入力して、もう一度試してね。",
   "errors.pictureNotFound": "画像が見つかりません。",
   "errors.pollChooseOption": "アンケートの選択肢から 1 つ選んでください。",
   "errors.pollClosed": "このアンケートは終了しています。",

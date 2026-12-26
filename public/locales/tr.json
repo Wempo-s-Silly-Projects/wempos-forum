@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Bu gönderiyi yalnızca yazarı düzenleyebilir.",
   "errors.originUnverified": "Bu istek, kaynağı doğrulanamadığı için engellendi.",
   "errors.passwordIncorrect": "Mevcut parolan yanlış.",
+  "errors.staffPasswordTwoFactor": "Ekip hesaplarının şifre değiştirmek için 2FA'yı açık tutması gerekiyor. Önce ayarlardan 2FA'yı aç, sonra tekrar dene.",
+  "errors.staffPasswordCode": "Ekip hesaplarının şifre değiştirmek için yeni bir 2FA koduna ihtiyacı var. Uygulamandaki kodu yaz ve tekrar dene.",
   "errors.pictureNotFound": "Resim bulunamadı.",
   "errors.pollChooseOption": "Anket seçeneklerinden birini seç.",
   "errors.pollClosed": "Bu anket kapalı.",

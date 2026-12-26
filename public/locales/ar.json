@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "يمكن لكاتب المنشور فقط تعديله.",
   "errors.originUnverified": "تم حظر هذا الطلب لأنه تعذّر التحقق من مصدره.",
   "errors.passwordIncorrect": "كلمة المرور الحالية غير صحيحة.",
+  "errors.staffPasswordTwoFactor": "حسابات الفريق تحتاج تفعيل 2FA لتغيير كلمة المرور. فعّل 2FA من الإعدادات أولًا، ثم حاول مرة أخرى.",
+  "errors.staffPasswordCode": "حسابات الفريق تحتاج رمز 2FA جديدًا لتغيير كلمة المرور. اكتب الرمز من تطبيقك وحاول مرة أخرى.",
   "errors.pictureNotFound": "الصورة غير موجودة.",
   "errors.pollChooseOption": "اختر أحد خيارات الاستطلاع.",
   "errors.pollClosed": "هذا الاستطلاع مغلق.",

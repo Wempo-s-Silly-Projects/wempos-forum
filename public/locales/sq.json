@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Vetëm autori mund ta ndryshojë këtë postim.",
   "errors.originUnverified": "Kjo kërkesë u bllokua sepse origjina e saj nuk mundi të verifikohej.",
   "errors.passwordIncorrect": "Fjalëkalimi yt aktual është i pasaktë.",
+  "errors.staffPasswordTwoFactor": "Llogaritë e ekipit duhet ta kenë 2FA aktive për të ndryshuar fjalëkalimin. Aktivizo fillimisht 2FA te cilësimet, pastaj provo sërish.",
+  "errors.staffPasswordCode": "Llogaritë e ekipit kanë nevojë për një kod të ri 2FA për të ndryshuar fjalëkalimin. Shkruaj kodin nga aplikacioni dhe provo sërish.",
   "errors.pictureNotFound": "Fotoja nuk u gjet.",
   "errors.pollChooseOption": "Zgjidh një nga opsionet e sondazhit.",
   "errors.pollClosed": "Ky sondazh është i mbyllur.",

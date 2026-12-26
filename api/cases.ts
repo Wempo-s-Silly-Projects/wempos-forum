@@ -26,6 +26,7 @@
 // the same db.batch that applies them; an overturn undoes only what this
 // case owns (see the hold helpers below).
 import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
+import { bumpAuthEpoch } from "./core/auth-epoch.ts";
 import { applyWordFilter } from "./filter.ts";
 import { filterWords } from "./filterstore.ts";
 import { notifyStatement } from "./notifications.ts";
@@ -384,6 +385,8 @@ function banStatements(db: ForumDb, { targetId, publicId, actorId, reason, expir
         `SELECT ${caseIdSql}, NULL, 'ban', 'bans', ${banIdSql}, ? WHERE ${banIdSql} IS NOT NULL`,
     ).bind(publicId, publicId, now, publicId),
     db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(targetId),
+    // Sign-ins on Wempo Accounts, the blog and the chat end too (0133).
+    bumpAuthEpoch(db, Number(targetId)),
   ];
   if (ipBan) {
     statements.push(

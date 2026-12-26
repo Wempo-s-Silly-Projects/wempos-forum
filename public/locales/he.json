@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "רק הכותב יכול לערוך את הפוסט הזה.",
   "errors.originUnverified": "הבקשה נחסמה כי לא ניתן היה לאמת את מקורה.",
   "errors.passwordIncorrect": "הסיסמה הנוכחית שלכם שגויה.",
+  "errors.staffPasswordTwoFactor": "חשבונות צוות צריכים 2FA פעיל כדי לשנות סיסמה. קודם צריך להפעיל 2FA בהגדרות, ואז לנסות שוב.",
+  "errors.staffPasswordCode": "חשבונות צוות צריכים קוד 2FA טרי כדי לשנות סיסמה. צריך להקליד את הקוד מהאפליקציה ולנסות שוב.",
   "errors.pictureNotFound": "התמונה לא נמצאה.",
   "errors.pollChooseOption": "בחרו אחת מאפשרויות הסקר.",
   "errors.pollClosed": "הסקר הזה סגור.",

@@ -25,7 +25,8 @@ import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import worker from "../worker.ts";
-import { makeEnv, TEST_RELAY_TOKEN, type TestEnv } from "./helpers/d1.ts";
+import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { relayCall } from "./helpers/service-door.ts";
 import { ORIGIN, call, forgeSession, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { equalConstantTime } from "../api/core/crypto.ts";
 import { parseJsonSafely, parseContentType } from "../api/core/http.ts";
@@ -175,12 +176,9 @@ test("the session-less appeal route refuses a cross-site POST", async () => {
   assert.equal(response.status, 403);
 });
 
-test("the Accounts relay (token route) is unaffected by Sec-Fetch-Site", async () => {
-  const response = await call(env, "/api/relay/password-verify", {
-    method: "POST",
-    body: { username: "Hardy", password: "correct horse battery" },
-    headers: { "X-Relay-Token": TEST_RELAY_TOKEN, "Sec-Fetch-Site": "cross-site" },
-  });
+test("the Accounts relay entrypoint is unaffected by Sec-Fetch-Site", async () => {
+  const response = await relayCall(env, "/password-verify",
+    { username: "Hardy", password: "correct horse battery" }, { headers: { "Sec-Fetch-Site": "cross-site" } });
   assert.equal(response.status, 200, await response.clone().text());
 });
 

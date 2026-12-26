@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Chỉ tác giả mới có thể sửa bài viết này.",
   "errors.originUnverified": "Yêu cầu này bị chặn vì không xác minh được nguồn gốc.",
   "errors.passwordIncorrect": "Mật khẩu hiện tại của bạn không đúng.",
+  "errors.staffPasswordTwoFactor": "Tài khoản đội ngũ cần bật 2FA để đổi mật khẩu. Bật 2FA trong phần cài đặt trước, rồi thử lại nhé.",
+  "errors.staffPasswordCode": "Tài khoản đội ngũ cần mã 2FA mới để đổi mật khẩu. Nhập mã từ ứng dụng của bạn rồi thử lại nhé.",
   "errors.pictureNotFound": "Không tìm thấy ảnh.",
   "errors.pollChooseOption": "Hãy chọn một lựa chọn của cuộc thăm dò.",
   "errors.pollClosed": "Cuộc thăm dò này đã đóng.",

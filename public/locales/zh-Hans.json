@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "只有作者可以编辑这篇帖子。",
   "errors.originUnverified": "由于无法验证请求来源，此请求已被拦截。",
   "errors.passwordIncorrect": "你当前的密码不正确。",
+  "errors.staffPasswordTwoFactor": "员工账号要先开启 2FA 才能修改密码。请先在设置里开启 2FA，然后再试一次。",
+  "errors.staffPasswordCode": "员工账号修改密码需要一个新的 2FA 验证码。输入应用里的验证码，然后再试一次。",
   "errors.pictureNotFound": "未找到该图片。",
   "errors.pollChooseOption": "请选择一个投票选项。",
   "errors.pollClosed": "此投票已关闭。",

@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Ny yll saw an awtour golegi an messach ma.",
   "errors.originUnverified": "An govyn ma a veu lettys drefenn na allas y dharddhans bos prevys.",
   "errors.passwordIncorrect": "Dha ger-tremena a-lemmyn yw kamm.",
+  "errors.staffPasswordTwoFactor": "Akontow an skoodhyans a res dhedha 2FA rag chanjya an ger-tremena. Gwrewgh 2FA yn settyansow kyns, ha assayewgh arta.",
+  "errors.staffPasswordCode": "Akontow an skoodhyans a res dhedha kod 2FA nowydh rag chanjya an ger-tremena. Skrifewgh an kod a'gas app hag assayewgh arta.",
   "errors.pictureNotFound": "Ny veu kevys an imaj.",
   "errors.pollChooseOption": "Dewis onan a dhewisyow an ragleva.",
   "errors.pollClosed": "An ragleva ma yw degeys.",

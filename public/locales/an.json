@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Nomás l'autor puede editar ista publicación.",
   "errors.originUnverified": "Ista petición s'ha bloqueyau porque no s'ha puesto verificar o suyo orichen.",
   "errors.passwordIncorrect": "A tuya clau actual no ye correcta.",
+  "errors.staffPasswordTwoFactor": "As cuentas de l'equipo amenesten a 2FA activada ta cambiar a clau. Activa primero a 2FA en os achustes y torna a intentar-lo.",
+  "errors.staffPasswordCode": "As cuentas de l'equipo amenesten un codigo 2FA nuevo ta cambiar a clau. Escribe o codigo d'a tuya app y torna a intentar-lo.",
   "errors.pictureNotFound": "Foto no trobada.",
   "errors.pollChooseOption": "Tría una d'as opcions d'a encuesta.",
   "errors.pollClosed": "Ista encuesta ye zarrada.",

@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "सिर्फ़ लेखक ही इस पोस्ट को एडिट कर सकता है।",
   "errors.originUnverified": "यह रिक्वेस्ट रोक दी गई क्योंकि इसका ऑरिजिन वेरिफ़ाई नहीं हो सका।",
   "errors.passwordIncorrect": "आपका मौजूदा पासवर्ड गलत है।",
+  "errors.staffPasswordTwoFactor": "टीम खातों को पासवर्ड बदलने के लिए 2FA चालू होना चाहिए। पहले सेटिंग्स में 2FA चालू करो, फिर दोबारा कोशिश करो।",
+  "errors.staffPasswordCode": "टीम खातों को पासवर्ड बदलने के लिए नया 2FA कोड चाहिए। अपने ऐप से कोड डालो और दोबारा कोशिश करो।",
   "errors.pictureNotFound": "तस्वीर नहीं मिली।",
   "errors.pollChooseOption": "पोल का कोई एक विकल्प चुनें।",
   "errors.pollClosed": "यह पोल बंद हो चुका है।",

@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Tylko autor może edytować ten post.",
   "errors.originUnverified": "To żądanie zostało zablokowane, bo nie udało się zweryfikować jego pochodzenia.",
   "errors.passwordIncorrect": "Twoje obecne hasło jest nieprawidłowe.",
+  "errors.staffPasswordTwoFactor": "Konta zespołu muszą mieć włączone 2FA, żeby zmienić hasło. Najpierw włącz 2FA w ustawieniach, a potem spróbuj ponownie.",
+  "errors.staffPasswordCode": "Konta zespołu potrzebują świeżego kodu 2FA, żeby zmienić hasło. Wpisz kod z aplikacji i spróbuj ponownie.",
   "errors.pictureNotFound": "Nie znaleziono obrazka.",
   "errors.pollChooseOption": "Wybierz jedną z opcji ankiety.",
   "errors.pollClosed": "Ta ankieta jest zamknięta.",

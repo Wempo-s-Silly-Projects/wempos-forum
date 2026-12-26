@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "ᐅᒪᓯᓇᐦᐃᑫᐤ ᐱᑯ ᑲᑿᔭᐢᑯᐦᑖᐟ ᐆᒪ ᒪᓯᓇᐦᐃᑲᐣ᙮",
   "errors.originUnverified": "ᐆᒪ ᑲᑵᒋᒧᐏᐣ ᑮᑭᐸᐦᐃᑳᑌᐤ, ᓇᒨᔭ ᐅᐦᒌᐏᐣ ᑮᑭᐢᑫᔨᐦᑖᑿᐣ᙮",
   "errors.passwordIncorrect": "ᐊᓄᐦᐨ ᑭᑮᒨᒋᐲᑭᐢᑵᐏᐣ ᓇᒨᔭ ᑿᔭᐢᐠ᙮",
+  "errors.staffPasswordTwoFactor": "ᐊᑐᐢᑫᐤ ᐊᑳᐅᐣᐟᐦ ᑕᐱᒪᐢᑲᒥᑲᐠ 2FA ᑭᒋ ᐱᑭᐢᑵᐏᐣ ᒥᔅᑲᒋᑲᐣ᙮ ᓂᑕᑦ 2FA ᐋᐸᐦᐊ ᐊᓄᐦᐨ ᑕᑕᐢᑕᒼ᙮",
+  "errors.staffPasswordCode": "ᐊᑐᐢᑫᐤ ᐊᑳᐅᐣᐟᐦ ᐅᔅᑭ 2FA ᑯᑦ ᑕᐱᒪᐢᑲᒥᑲᐠ᙮ ᑭᑦ app ᐅᒋ ᑯᑦ ᒪᓯᓇᐦᐊᒼ ᐁᑯ ᑕᑕᐢᑕᒼ᙮",
   "errors.pictureNotFound": "ᒪᓯᓂᐸᔨᐏᐣ ᓇᒨᔭ ᒥᐢᑳᑌᐤ᙮",
   "errors.pollChooseOption": "ᓇᐘᓲᓇ ᐯᔭᐠ ᓇᐘᓲᓇᒧᐏᐣ᙮",
   "errors.pollClosed": "ᐆᒪ ᓇᐘᓲᓂᑫᐏᐣ ᑭᐸᐦᐃᑳᑌᐤ᙮",

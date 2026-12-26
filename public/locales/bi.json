@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Man we i raetem nomo i save janjem pos ia.",
   "errors.originUnverified": "Oli blokem rikwes ia from we i no save jekem ples we i kam long hem.",
   "errors.passwordIncorrect": "Paswod we yu yusum naoia i no stret.",
+  "errors.staffPasswordTwoFactor": "Ol akaon blong staf oli nidim 2FA i stap on blong jenisim pasword. Tanem 2FA i on long setting fastaem, nao traem bakegen.",
+  "errors.staffPasswordCode": "Ol akaon blong staf oli nidim wan niu 2FA kod blong jenisim pasword. Raetem kod long app blong yu mo traem bakegen.",
   "errors.pictureNotFound": "Mi no faenem pija.",
   "errors.pollChooseOption": "Joosem wan long ansa blong pol.",
   "errors.pollClosed": "Pol ia i sut finis.",

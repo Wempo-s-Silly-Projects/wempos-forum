@@ -35,9 +35,10 @@ import { sessionCookie } from "./core/cookies.ts";
 import { equalConstantTime, nowSeconds, sha256Hex } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson, securityHeaders } from "./core/http.ts";
 import {
-  hashPassword, isValidPassword, isValidPasswordPepper, isValidSetupSecret, upgradeStalePasswordHash, verifyPassword,
+  isValidPassword, isValidPasswordPepper, isValidSetupSecret, upgradeStalePasswordHash, verifyPassword,
 } from "./core/passwords.ts";
 import { assertPasswordPolicy } from "./core/password-policy.ts";
+import { newAccountStatement } from "./core/set-password.ts";
 import { mailConfigured } from "./core/mailer.ts";
 import { assertUsernameRules } from "./core/username-rules.ts";
 import { giveSignupSlotBack, takeSignupSlot } from "./core/signup-ip-cap.ts";
@@ -111,24 +112,19 @@ export async function storeUser(
   // role arrives in the PUBLIC vocabulary; users.role stores the frozen
   // pre-rename values, so translate on the way in (v3.1 rename).
   const storedRole = role === "owner" ? ROLE_OWNER_DB : role === "admin" ? ROLE_ADMIN_DB : role;
-  const password = await hashPassword(credentials.password, env.PASSWORD_PEPPER);
   const now = nowSeconds();
   try {
     // First-owner setup is a one-time privilege boundary. Keep the "no owner
     // exists" check inside the INSERT itself so two concurrent setup requests
-    // cannot both pass setupRequired() and create separate owners. The SQL
-    // literal is the STORED owner value ('admin'), not the public 'owner'.
-    const insert = role === "owner"
-      ? forumDb(env).prepare(
-        "INSERT INTO users (username, username_key, password_salt, password_hash, password_version, role, bio, created_at, " +
-          "account_version, accounts_v2_at) " +
-          "SELECT ?, ?, ?, ?, ?, ?, '', ?, 2, ? WHERE NOT EXISTS " +
-          "(SELECT 1 FROM users WHERE role = 'admin')",
-      ).bind(credentials.username, credentials.usernameKey, password.salt, password.hash, password.version, storedRole, now, now)
-      : forumDb(env).prepare(
-        "INSERT INTO users (username, username_key, password_salt, password_hash, password_version, role, bio, created_at, " +
-          "account_version, accounts_v2_at) VALUES (?, ?, ?, ?, ?, ?, '', ?, 2, ?)",
-      ).bind(credentials.username, credentials.usernameKey, password.salt, password.hash, password.version, storedRole, now, now);
+    // cannot both pass setupRequired() and create separate owners. The row
+    // itself is built by the one password writer (api/core/set-password.ts).
+    const insert = await newAccountStatement(env, {
+      username: credentials.username,
+      usernameKey: credentials.usernameKey,
+      password: credentials.password,
+      storedRole,
+      onlyIfNoOwner: role === "owner",
+    });
     // Member approval (E3): the pending row rides the same batch as the
     // account, so there is never an unapproved account without its hold.
     // The owner's first-time setup is never held.

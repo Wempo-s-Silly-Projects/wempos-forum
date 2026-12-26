@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Tento príspevok môže upraviť len jeho autor.",
   "errors.originUnverified": "Táto požiadavka bola zablokovaná, pretože sa nepodarilo overiť jej pôvod.",
   "errors.passwordIncorrect": "Tvoje súčasné heslo nie je správne.",
+  "errors.staffPasswordTwoFactor": "Účty tímu potrebujú na zmenu hesla zapnuté 2FA. Najprv zapni 2FA v nastaveniach a potom to skús znova.",
+  "errors.staffPasswordCode": "Účty tímu potrebujú na zmenu hesla čerstvý kód 2FA. Zadaj kód zo svojej aplikácie a skús to znova.",
   "errors.pictureNotFound": "Obrázok sa nenašiel.",
   "errors.pollChooseOption": "Vyber jednu z možností ankety.",
   "errors.pollClosed": "Táto anketa je uzavretá.",

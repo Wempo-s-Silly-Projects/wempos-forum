@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Nur la aŭtoro povas redakti ĉi tiun afiŝon.",
   "errors.originUnverified": "Ĉi tiu peto estis blokita ĉar ĝia origino ne povis esti kontrolita.",
   "errors.passwordIncorrect": "Via nuna pasvorto estas malĝusta.",
+  "errors.staffPasswordTwoFactor": "Teamaj kontoj bezonas ŝaltitan 2FA por ŝanĝi la pasvorton. Unue ŝaltu 2FA en la agordoj, poste reprovu.",
+  "errors.staffPasswordCode": "Teamaj kontoj bezonas freŝan 2FA-kodon por ŝanĝi la pasvorton. Tajpu la kodon el via aplikaĵo kaj reprovu.",
   "errors.pictureNotFound": "Bildo ne trovita.",
   "errors.pollChooseOption": "Elektu unu el la balotaj opcioj.",
   "errors.pollClosed": "Ĉi tiu baloto estas fermita.",

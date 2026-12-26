@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Хӏара пост нисдан автора бен йиш яц.",
   "errors.originUnverified": "Хӏара дехар дӏакъевлина, цуьнан мичара ю хаьа ца кхийтира.",
   "errors.passwordIncorrect": "Хьан хӏинцалера пароль нийса дац.",
+  "errors.staffPasswordTwoFactor": "Тобанан аккаунташна пароль хийца 2FA оьшу. Хьалха нисдарехь 2FA латаеш, тӀаккха юха а хьажа.",
+  "errors.staffPasswordCode": "Тобанан аккаунташна пароль хийца керла 2FA код оьшу. Хьайн программера код язъе, юха а хьажа.",
   "errors.pictureNotFound": "Сурт ца карийна.",
   "errors.pollChooseOption": "Голосан жопийн цхьаъ харжа.",
   "errors.pollClosed": "Хӏара голос дӏакъовлина ю.",

@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Ainult autor saab seda postitust muuta.",
   "errors.originUnverified": "See päring blokeeriti, sest selle päritolu ei õnnestunud kontrollida.",
   "errors.passwordIncorrect": "Sinu praegune parool on vale.",
+  "errors.staffPasswordTwoFactor": "Meeskonna kontodel peab parooli muutmiseks olema 2FA sees. Lülita 2FA esmalt seadetes sisse ja proovi siis uuesti.",
+  "errors.staffPasswordCode": "Meeskonna kontod vajavad parooli muutmiseks värsket 2FA-koodi. Sisesta kood oma rakendusest ja proovi uuesti.",
   "errors.pictureNotFound": "Pilti ei leitud.",
   "errors.pollChooseOption": "Vali üks küsitluse valikutest.",
   "errors.pollClosed": "See küsitlus on suletud.",

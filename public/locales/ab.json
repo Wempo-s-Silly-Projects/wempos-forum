@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Ари аҭыжьымҭа ариашара автор мацара илшоит.",
   "errors.originUnverified": "Ари азҵаара иблокуп, избанзар иаахыҵыз аҭыԥ агәаҭара ауамызт.",
   "errors.passwordIncorrect": "Шәуажәтәи ажәамаӡа иашам.",
+  "errors.staffPasswordTwoFactor": "Агәыԥ аккаунтқәа ажәамаӡа аԥсахразы 2FA рыҭахуп. Раԥхьа архиарақәа рҿы 2FA аҿакы, нас еиҭах иалшәа.",
+  "errors.staffPasswordCode": "Агәыԥ аккаунтқәа ажәамаӡа аԥсахразы 2FA акод ҿыц рыҭахуп. Ааԥҳәа аҟынтә акод ҩы, еиҭах иалшәа.",
   "errors.pictureNotFound": "Асахьа ԥшаам.",
   "errors.pollChooseOption": "Аопрос аҭакқәа руак алышәх.",
   "errors.pollClosed": "Ари аопрос аркуп.",
