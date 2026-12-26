@@ -21,7 +21,8 @@
 // Test harness: a tiny D1-compatible adapter over node:sqlite (a REAL SQL
 // referee), a migrations loader, and makeEnv() — the env bindings the worker
 // touches (FORUM_DB, the rate-limiter map from constants.ts, secrets, ASSETS).
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -212,15 +213,16 @@ export function splitSql(text: string): string[] {
   return statements;
 }
 
-// Applies migrations/*.sql in order to a fresh in-memory DB. Each file runs
-// in one transaction (so PRAGMA defer_foreign_keys behaves like D1); a
-// statement node:sqlite refuses is skipped and recorded in `skipped`.
-export function loadSchema(path = ":memory:") {
+const migrationFiles = (): string[] => readdirSync(MIGRATIONS_DIR).filter((name) => name.endsWith(".sql")).sort();
+
+// Applies migrations/*.sql in order to an empty DB. Each file runs in one
+// transaction (so PRAGMA defer_foreign_keys behaves like D1); a statement
+// node:sqlite refuses is skipped and recorded in `skipped`.
+export function replayMigrations(path = ":memory:") {
   const sqlite = new DatabaseSync(path);
   sqlite.exec("PRAGMA foreign_keys = ON");
   const skipped: SkippedStatement[] = [];
-  const files = readdirSync(MIGRATIONS_DIR).filter((name) => name.endsWith(".sql")).sort();
-  for (const file of files) {
+  for (const file of migrationFiles()) {
     sqlite.exec("BEGIN");
     for (const statement of splitSql(readFileSync(join(MIGRATIONS_DIR, file), "utf8"))) {
       try {
@@ -231,6 +233,62 @@ export function loadSchema(path = ":memory:") {
     }
     sqlite.exec("COMMIT");
   }
+  return { sqlite, skipped };
+}
+
+// Replaying every migration takes about 110 ms, so it happens once: the result
+// is kept as a SQLite file under node_modules/.cache, named after a hash of
+// the migrations and this file, and each test opens its own copy (about 2 ms).
+// Rows a migration stamps with the clock are stamped again on every copy.
+// tests/d1-template.test.ts holds a copy to a full replay, table by table.
+const TEMPLATE_DIR = join(ROOT, "node_modules", ".cache", "forum-test-db");
+const CLOCK_ROWS = "UPDATE mod_v4_reset SET cutoff = CAST(strftime('%s', 'now') AS INTEGER), armed_at = CAST(strftime('%s', 'now') AS INTEGER) WHERE completed_at IS NULL";
+
+interface SchemaTemplate { path: string; files: string[] }
+let template: SchemaTemplate | null = null;
+
+function schemaTemplate(): SchemaTemplate {
+  if (template) return template;
+  const files = migrationFiles();
+  const hash = createHash("sha256").update(process.versions.sqlite ?? "").update(readFileSync(fileURLToPath(import.meta.url)));
+  for (const file of files) hash.update(`\0${file}\0`).update(readFileSync(join(MIGRATIONS_DIR, file)));
+  const path = join(TEMPLATE_DIR, `${hash.digest("hex").slice(0, 32)}.sqlite`);
+  if (!existsSync(path)) {
+    // Test files run side by side: build under a private name, then rename.
+    mkdirSync(TEMPLATE_DIR, { recursive: true });
+    const draft = `${path}.${process.pid}`;
+    const { sqlite, skipped } = replayMigrations(draft);
+    sqlite.close();
+    // A template can't carry skipped statements, so refuse to make one.
+    if (skipped.length > 0) {
+      rmSync(draft, { force: true });
+      throw new Error(`migrations node:sqlite refused: ${JSON.stringify(skipped)}`);
+    }
+    renameSync(draft, path);
+  }
+  template = { path, files };
+  return template;
+}
+
+const COPY_ROOT = existsSync("/dev/shm") ? "/dev/shm" : tmpdir();
+let copies = 0;
+
+// A fresh database with the full schema. With a path the copy stays there;
+// without one it lives in a file that is unlinked as soon as it is open, so it
+// goes away with the connection, the way an in-memory database does.
+export function loadSchema(path?: string) {
+  const { path: source, files } = schemaTemplate();
+  copies += 1;
+  const target = path ?? join(COPY_ROOT, `forum-test-${process.pid}-${copies}-${Math.random().toString(36).slice(2)}.sqlite`);
+  copyFileSync(source, target);
+  const sqlite = new DatabaseSync(target);
+  if (path === undefined) {
+    sqlite.exec("PRAGMA journal_mode = MEMORY; PRAGMA synchronous = OFF");
+    rmSync(target);
+  }
+  sqlite.exec("PRAGMA foreign_keys = ON");
+  sqlite.exec(CLOCK_ROWS);
+  const skipped: SkippedStatement[] = [];
   return { sqlite, db: new D1Database(sqlite), skipped, files };
 }
 
