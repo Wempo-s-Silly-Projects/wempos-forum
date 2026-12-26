@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Kyerɛwfo no nkutoo na otumi sesa nkyerɛwee yi.",
   "errors.originUnverified": "Wɔasiw abisa yi efisɛ yɛantumi anhu baabi a efi bae.",
   "errors.passwordIncorrect": "Wo ahintasɛm a wode di dwuma seesei no nteɛ.",
+  "errors.staffPasswordTwoFactor": "Adwumayɛfoɔ akawnt hia 2FA a wɔabue ansa na wɔasesa password. Di kan bue 2FA wɔ settings mu, na san bɔ mmɔden.",
+  "errors.staffPasswordCode": "Adwumayɛfoɔ akawnt hia 2FA kood foforɔ ansa na wɔasesa password. Kyerɛw kood a ɛwɔ wo app no so na san bɔ mmɔden.",
   "errors.pictureNotFound": "Yɛanhu mfonini no.",
   "errors.pollChooseOption": "Paw abatow no mu nea wopɛ baako.",
   "errors.pollClosed": "Wɔato abatow yi mu.",

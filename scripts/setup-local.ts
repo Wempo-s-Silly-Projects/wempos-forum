@@ -32,7 +32,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 // The secrets the Worker needs to boot locally; 32 random bytes = 64 hex
 // characters, inside PASSWORD_PEPPER's 32-256 range and SETUP_SECRET's 32+.
-export const DEV_SECRETS = ["PASSWORD_PEPPER", "SETUP_SECRET", "RELAY_TOKEN"];
+export const DEV_SECRETS = ["PASSWORD_PEPPER", "SETUP_SECRET", "RELAY_KEYS_ACCOUNTS"];
 
 export function devVarsText(random = () => randomBytes(32).toString("hex")) {
   const lines = [

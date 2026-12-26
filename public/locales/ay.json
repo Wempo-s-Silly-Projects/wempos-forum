@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Qillqirikiw aka qillqat askichaspa.",
   "errors.originUnverified": "Aka mayiwix jark'atawa, kawkit juti uk janiw uñakipañjamäkänti.",
   "errors.passwordIncorrect": "Jichha imantat arumax janiw chiqäkiti.",
+  "errors.staffPasswordTwoFactor": "Irpirinakan cuentanakapax 2FA ukax ch'amanchatäñapawa, pasawor mayjt'ayañataki. Nayraqatax ajustes ukan 2FA ch'amanchma, ukat wasitat yant'ama.",
+  "errors.staffPasswordCode": "Irpirinakan cuentanakapax machaq 2FA codigo munasi, pasawor mayjt'ayañataki. App ukat codigo qillqt'am, ukat wasitat yant'ama.",
   "errors.pictureNotFound": "Jamuqax janiw jikxataskiti.",
   "errors.pollChooseOption": "Chhijllawin ajlliñanakapat maya ajllim.",
   "errors.pollClosed": "Aka chhijllawix jist'antatawa.",

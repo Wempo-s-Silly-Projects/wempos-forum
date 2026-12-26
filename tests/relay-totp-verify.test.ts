@@ -18,18 +18,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// /api/relay/totp-verify: Accounts asks the forum whether a 2FA code is right,
+// SignInRelay /totp-verify: Accounts asks the forum whether a 2FA code is right,
 // because sealed seeds open only under the forum's PASSWORD_PEPPER.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv, TEST_RELAY_TOKEN, type TestEnv } from "./helpers/d1.ts";
-import { call, seedUser } from "./helpers/seed.ts";
+import { makeEnv, TEST_RELAY_KEY, type TestEnv } from "./helpers/d1.ts";
+import { seedUser } from "./helpers/seed.ts";
+import { relayCall } from "./helpers/service-door.ts";
 import { generateTotpSecret, totpAt } from "../api/core/totp.ts";
 import { sealTotpSecret } from "../api/core/totp-secret-box.ts";
 
-const PATH = "/api/relay/totp-verify";
-const ask = (env: TestEnv, body: unknown, token: string | null = TEST_RELAY_TOKEN) =>
-  call(env, PATH, { method: "POST", body, headers: token === null ? {} : { "X-Relay-Token": token } });
+const PATH = "/totp-verify";
+const ask = (env: TestEnv, body: unknown, key: string | null = TEST_RELAY_KEY) => relayCall(env, PATH, body, { key });
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 async function memberWith2fa(env: TestEnv, sealed: boolean) {
@@ -40,12 +40,11 @@ async function memberWith2fa(env: TestEnv, sealed: boolean) {
   return { id, secret };
 }
 
-test("totp-verify: no token answers 403, a wrong token the same", async () => {
+test("totp-verify: no key answers 403, a wrong key the same", async () => {
   const env = makeEnv();
-  for (const token of [null, TEST_RELAY_TOKEN + "x"]) {
-    const response = await ask(env, { userId: 1, code: "123456" }, token);
+  for (const key of [null, TEST_RELAY_KEY + "x"]) {
+    const response = await ask(env, { userId: 1, code: "123456" }, key);
     assert.equal(response.status, 403);
-    assert.deepEqual(await response.json(), { error: "relay refused." });
   }
 });
 

@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Sɛbɛnbaga dɔrɔn de bɛ se ka sɛbɛn in yɛlɛma.",
   "errors.originUnverified": "Ɲininkali in balira bawo a bɔyɔrɔ ma se ka lajɛ.",
   "errors.passwordIncorrect": "I ka gundo daɲɛ sisan tɛ tiɲɛ ye.",
+  "errors.staffPasswordTwoFactor": "Baarakɛlaw ka jatebɔsɛbɛnw mago bɛ 2FA la walasa ka tɔgɔ gundo yɛlɛma. 2FA dabɔ settings kɔnɔ fɔlɔ, o kɔ i ka a lajɛ tugun.",
+  "errors.staffPasswordCode": "Baarakɛlaw ka jatebɔsɛbɛnw mago bɛ 2FA kodi kura la ka tɔgɔ gundo yɛlɛma. I ka app kodi sɛbɛn ani i ka a lajɛ tugun.",
   "errors.pictureNotFound": "Ja ma sɔrɔ.",
   "errors.pollChooseOption": "Kalata sugandiliw dɔ kelen sugandi.",
   "errors.pollClosed": "Kalata in datugulen don.",

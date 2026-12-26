@@ -62,7 +62,6 @@ import { handleChatRoutes } from "./api/chat.ts";
 import { handleDmGroupRoutes } from "./api/dm-groups.ts";
 import { handleConversationSearchRoutes } from "./api/conversation-search.ts";
 import { handleDmImageRoutes } from "./api/dm-images.ts";
-import { handleRelayRoutes } from "./api/relay.ts";
 import { handleChatLinkRoutes } from "./api/chat-link.ts";
 import { handleWempoChatModRoutes } from "./api/wempo-chat-mod.ts";
 import { handleTraditionRoutes } from "./api/traditions.ts";
@@ -178,6 +177,9 @@ export {
 } from "./api/core/images.ts";
 export { rateLimit } from "./api/core/http.ts";
 export { AnubisRuntime } from "./api/core/anubis.ts";
+// Service-binding doors for Wempo Accounts and Wempo Chat (named
+// entrypoints, never routed from the internet): api/internal-entrypoints.ts.
+export { SignInRelay, ChatLink } from "./api/internal-entrypoints.ts";
 export { createUserBan } from "./api/moderation.ts";
 export { fanOutStatements, notificationBatchStatements, unreadCount } from "./api/notifications.ts";
 function notFound(request: Request, env: Env, url: URL, path: string): never {
@@ -185,7 +187,7 @@ function notFound(request: Request, env: Env, url: URL, path: string): never {
   throw new HttpError(404, "not found");
 }
 
-const API_HANDLERS = [handleAuthRoutes, handlePostRoutes, handleProfileRoutes, handleModerationRoutes, handleNotificationsRoutes, handleSubscriptionsRoutes, handleThreadMuteRoutes, handlePollRoutes, handleBookmarkRoutes, handleAttachmentRoutes, handleGifRoutes, handleLeaderboardRoutes, handleRulesRoutes, handleLegalRoutes, handleAppealRoutes, handleWallRoutes, handleModLogRoutes, handleBlockRoutes, handleTotpRoutes, handleAccountSecurityRoutes, handleRecoveryEmailRoutes, handleKidAccountRoutes, handleMemberFactsRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleFilterAdminRoutes, handleRelayRoutes, handleChatLinkRoutes, handleWempoChatModRoutes, handleChatRoutes, handleDmGroupRoutes, handleConversationSearchRoutes, handleDmImageRoutes, handleTraditionRoutes, handleExportRoutes, handleAutoModRoutes, handleCaseRoutes, handleDmReportRoutes, handleBrandingRoutes, handleSaturdayFoolsRoutes, handleAnalyticsRoutes, handleVitalsRoutes, handleClientErrorRoutes, handleMaintenanceRoutes, handleInviteRoutes, handleBookmarkFolderRoutes, handleFollowRoutes, handleAdminToolRoutes, handleDmReactionRoutes, handleTagRoutes, handleThreadLockRoutes, handlePasskeyRoutes, handleLinkPreviewRoutes, handleModuleRoutes, handleSiteSettingsRoutes, handleFullSearchRoutes, handlePostTranslationRoutes, handleBannerRoutes, handleWelcomeRoutes, handleUnlistRoutes, handlePinOptionsRoutes, handleFeaturedLinkRoutes, handleSuggestedTopicsRoutes, handleInviteCodeRoutes, handleExperimentRoutes, handleAboutRoutes, handlePermalinkRoutes, handleComposerMessageRoutes, handleScreenedUrlRoutes, handlePostNoticeRoutes, handleDsaReportRoutes, handleCannedReplyRoutes, handleBoardTemplateRoutes, handlePostTimerRoutes, handlePostReactionRoutes, handleUserCardRoutes, handleSolvedRoutes, handleUserSummaryRoutes, handleRewindRoutes, handleListFilterRoutes, handleTopListsRoutes, handleSharedDraftRoutes, handleApiKeyRoutes, handleTutorialRoutes, handleSilenceRoutes, handleBulkRoutes, handleMoveRoutes, handleMoveBoardRoutes, handleWhisperRoutes, handleUserDirectoryRoutes, handleWikiPostRoutes, handleBookmarkReminderRoutes, handlePostVoteRoutes, handlePublishedPageRoutes, handleMemberApprovalRoutes, handlePostApprovalRoutes, handleServerDraftRoutes, handlePostAssignRoutes, handleSiteTextRoutes, handleWatchedWordRoutes, handleUserFieldRoutes, handlePolicyRoutes, handleBoardWatchRoutes, handleSidebarLinkRoutes, handleCommunityEmojiRoutes, handleTakeItDownRoutes, handleImportRoutes];
+const API_HANDLERS = [handleAuthRoutes, handlePostRoutes, handleProfileRoutes, handleModerationRoutes, handleNotificationsRoutes, handleSubscriptionsRoutes, handleThreadMuteRoutes, handlePollRoutes, handleBookmarkRoutes, handleAttachmentRoutes, handleGifRoutes, handleLeaderboardRoutes, handleRulesRoutes, handleLegalRoutes, handleAppealRoutes, handleWallRoutes, handleModLogRoutes, handleBlockRoutes, handleTotpRoutes, handleAccountSecurityRoutes, handleRecoveryEmailRoutes, handleKidAccountRoutes, handleMemberFactsRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleFilterAdminRoutes, handleChatLinkRoutes, handleWempoChatModRoutes, handleChatRoutes, handleDmGroupRoutes, handleConversationSearchRoutes, handleDmImageRoutes, handleTraditionRoutes, handleExportRoutes, handleAutoModRoutes, handleCaseRoutes, handleDmReportRoutes, handleBrandingRoutes, handleSaturdayFoolsRoutes, handleAnalyticsRoutes, handleVitalsRoutes, handleClientErrorRoutes, handleMaintenanceRoutes, handleInviteRoutes, handleBookmarkFolderRoutes, handleFollowRoutes, handleAdminToolRoutes, handleDmReactionRoutes, handleTagRoutes, handleThreadLockRoutes, handlePasskeyRoutes, handleLinkPreviewRoutes, handleModuleRoutes, handleSiteSettingsRoutes, handleFullSearchRoutes, handlePostTranslationRoutes, handleBannerRoutes, handleWelcomeRoutes, handleUnlistRoutes, handlePinOptionsRoutes, handleFeaturedLinkRoutes, handleSuggestedTopicsRoutes, handleInviteCodeRoutes, handleExperimentRoutes, handleAboutRoutes, handlePermalinkRoutes, handleComposerMessageRoutes, handleScreenedUrlRoutes, handlePostNoticeRoutes, handleDsaReportRoutes, handleCannedReplyRoutes, handleBoardTemplateRoutes, handlePostTimerRoutes, handlePostReactionRoutes, handleUserCardRoutes, handleSolvedRoutes, handleUserSummaryRoutes, handleRewindRoutes, handleListFilterRoutes, handleTopListsRoutes, handleSharedDraftRoutes, handleApiKeyRoutes, handleTutorialRoutes, handleSilenceRoutes, handleBulkRoutes, handleMoveRoutes, handleMoveBoardRoutes, handleWhisperRoutes, handleUserDirectoryRoutes, handleWikiPostRoutes, handleBookmarkReminderRoutes, handlePostVoteRoutes, handlePublishedPageRoutes, handleMemberApprovalRoutes, handlePostApprovalRoutes, handleServerDraftRoutes, handlePostAssignRoutes, handleSiteTextRoutes, handleWatchedWordRoutes, handleUserFieldRoutes, handlePolicyRoutes, handleBoardWatchRoutes, handleSidebarLinkRoutes, handleCommunityEmojiRoutes, handleTakeItDownRoutes, handleImportRoutes];
 const answerApiRoute = dispatch(API_HANDLERS, notFound);
 
 interface ShellBranding { readonly name: string; readonly tagline: string; readonly footer: string }
@@ -285,11 +287,6 @@ const MAINTENANCE_API_EXEMPT = new Set([
   "/api/client-errors",
   "/api/vitals",
   "/api/version",
-  // Wempo Accounts' sign out everywhere and password reset: relay-token
-  // gated, they end sessions and never start one, so maintenance mustn't
-  // block them.
-  "/api/relay/session-revoke-all",
-  "/api/relay/password-set",
 ]);
 
 const MAINTENANCE_AUTH_EXEMPT = new Set([
@@ -298,7 +295,6 @@ const MAINTENANCE_AUTH_EXEMPT = new Set([
   "/api/auth/passkey/options",
   "/api/auth/passkey",
   "/api/auth/sso/redeem",
-  "/api/relay/password-verify",
 ]);
 
 async function maintenanceApiResponse(request: Request, env: Env, path: string) {

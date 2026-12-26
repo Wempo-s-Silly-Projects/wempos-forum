@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "শুধু লেখকই এই পোস্ট সম্পাদনা করতে পারেন।",
   "errors.originUnverified": "অনুরোধের উৎস যাচাই করা যায়নি, তাই এটি আটকে দেওয়া হয়েছে।",
   "errors.passwordIncorrect": "আপনার বর্তমান পাসওয়ার্ড ভুল।",
+  "errors.staffPasswordTwoFactor": "টিম অ্যাকাউন্টে পাসওয়ার্ড বদলাতে 2FA চালু থাকতে হবে। আগে সেটিংসে 2FA চালু করো, তারপর আবার চেষ্টা করো।",
+  "errors.staffPasswordCode": "টিম অ্যাকাউন্টে পাসওয়ার্ড বদলাতে নতুন 2FA কোড লাগবে। তোমার অ্যাপ থেকে কোডটা লেখো আর আবার চেষ্টা করো।",
   "errors.pictureNotFound": "ছবি পাওয়া যায়নি।",
   "errors.pollChooseOption": "ভোটের একটি বিকল্প বেছে নিন।",
   "errors.pollClosed": "এই ভোট বন্ধ হয়ে গেছে।",

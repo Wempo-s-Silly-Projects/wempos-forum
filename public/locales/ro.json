@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Doar autorul poate edita această postare.",
   "errors.originUnverified": "Cererea a fost blocată pentru că nu i s-a putut verifica originea.",
   "errors.passwordIncorrect": "Parola ta actuală este incorectă.",
+  "errors.staffPasswordTwoFactor": "Conturile echipei au nevoie de 2FA ca să schimbe parola. Activează mai întâi 2FA din setări, apoi încearcă din nou.",
+  "errors.staffPasswordCode": "Conturile echipei au nevoie de un cod 2FA nou ca să schimbe parola. Scrie codul din aplicație și încearcă din nou.",
   "errors.pictureNotFound": "Poza nu a fost găsită.",
   "errors.pollChooseOption": "Alege una dintre opțiunile sondajului.",
   "errors.pollClosed": "Acest sondaj este închis.",

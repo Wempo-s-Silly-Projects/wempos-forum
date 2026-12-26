@@ -34,7 +34,7 @@ import { assertNotBanned, assertSameOrigin, requireStaff } from "./core/auth.ts"
 import { overturnCase } from "./cases.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson, requiredText } from "./core/http.ts";
-import { verifyPassword } from "./core/passwords.ts";
+import { PASSWORD_HASH_VERSION, verifyPassword } from "./core/passwords.ts";
 import { userByUsernameKey } from "./core/shapers.ts";
 import { codeAnswer, verifyCodeAnswer } from "./twofa.ts";
 import { revealTotpSecret } from "./core/totp-secret-box.ts";
@@ -226,7 +226,7 @@ async function handleBanAppealRoute(request: Request, env: Env, url: URL, path: 
     user ? user.password_salt : DUMMY_SALT,
     user ? user.password_hash : DUMMY_HASH,
     env.PASSWORD_PEPPER,
-    user ? user.password_version : 1,
+    user ? user.password_version : PASSWORD_HASH_VERSION,
   );
   const wrong = new HttpError(401, "that username or password isn't right.");
   if (!user || !valid) throw wrong;

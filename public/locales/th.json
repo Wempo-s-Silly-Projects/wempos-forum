@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "เฉพาะผู้เขียนเท่านั้นที่แก้ไขโพสต์นี้ได้",
   "errors.originUnverified": "คำขอนี้ถูกบล็อกเพราะตรวจสอบต้นทางไม่ได้",
   "errors.passwordIncorrect": "รหัสผ่านปัจจุบันของคุณไม่ถูกต้อง",
+  "errors.staffPasswordTwoFactor": "บัญชีทีมงานต้องเปิด 2FA ก่อนถึงจะเปลี่ยนรหัสผ่านได้ เปิด 2FA ในการตั้งค่าก่อน แล้วลองใหม่นะ",
+  "errors.staffPasswordCode": "บัญชีทีมงานต้องใช้รหัส 2FA ใหม่เพื่อเปลี่ยนรหัสผ่าน พิมพ์รหัสจากแอปของคุณแล้วลองใหม่นะ",
   "errors.pictureNotFound": "ไม่พบรูปภาพ",
   "errors.pollChooseOption": "เลือกหนึ่งในตัวเลือกของโพล",
   "errors.pollClosed": "โพลนี้ปิดแล้ว",

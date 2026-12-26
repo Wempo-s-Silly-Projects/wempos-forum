@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "I manuge' ha' siña ma'edita este na mensåhi.",
   "errors.originUnverified": "Ma'blokea este na petision sa' ti siña ma'bendise i orihen-ña.",
   "errors.passwordIncorrect": "Ti kabales i kontrasenia-mu på'go.",
+  "errors.staffPasswordTwoFactor": "I kuentan i ekipo debi na mañaña' i 2FA para u tulaika i kontrasenia. Na'mañaña' fine'nina i 2FA gi settings, ayu nai na'ayek ta'lo.",
+  "errors.staffPasswordCode": "I kuentan i ekipo debi na guaha nuebu na 2FA code para u tulaika i kontrasenia. Tuge' i code ginen i app-mu ya na'ayek ta'lo.",
   "errors.pictureNotFound": "Ti ma'sodda' i litråtu.",
   "errors.pollChooseOption": "Pili uno gi opsion i pulu.",
   "errors.pollClosed": "Ma'serra este na pulu.",

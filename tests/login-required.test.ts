@@ -86,8 +86,8 @@ test("on: the sign-in endpoints stay open to guests", async () => {
       headers: { Origin: "https://wempos-forum.com" } });
   assert.notEqual((await login.clone().json<{ code?: string }>()).code, "sign_in_required", "login is never walled");
   assert.ok(guestApiAllowed("/api/auth/passkey/options"));
-  assert.ok(guestApiAllowed("/api/relay/password-verify"));
-  assert.ok(guestApiAllowed("/api/chat-link/redeem"));
+  assert.ok(!guestApiAllowed("/api/relay/password-verify"), "the relay is an entrypoint now, not a public path");
+  assert.ok(guestApiAllowed("/api/chat-link/start"));
   assert.ok(guestApiAllowed("/api/automod/queue"));
   assert.ok(!guestApiAllowed("/api/posts"));
   assert.ok(!guestApiAllowed("/api/authx"), "prefix needs the slash");

@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Ŋlɔlaa ɖeɖe koe ate ŋu atrɔ asi le nuŋɔŋlɔ sia ŋu.",
   "errors.originUnverified": "Woxe mɔ ɖe biabia sia ŋu elabena womete ŋu kpɔ afi si wòtso o.",
   "errors.passwordIncorrect": "Wò nyagbe ɣaɣla si nèzãna fifia mesɔ o.",
+  "errors.staffPasswordTwoFactor": "Dɔwɔlawo ƒe akɔntawo hiã 2FA be woatrɔ nyagbe ɣaɣla. Ʋu 2FA le ɖoɖowo me gbã, eye nàgate kpɔ.",
+  "errors.staffPasswordCode": "Dɔwɔlawo ƒe akɔntawo hiã 2FA kɔd yeye be woatrɔ nyagbe ɣaɣla. Ŋlɔ kɔd si le wò app me eye nàgate kpɔ.",
   "errors.pictureNotFound": "Womekpɔ fotoa o.",
   "errors.pollChooseOption": "Tia tiatiamɔawo dometɔ ɖeka.",
   "errors.pollClosed": "Wotu tiatia sia.",

@@ -54,7 +54,7 @@ ACCOUNTS_ORIGIN = "https://accounts.wempos-forum.com"
 RELAY_WORKER_NAME = "wempos-forum"
 
 # Wempo Chat account linking (api/chat-link.ts): the one origin a member's
-# browser is sent back to. Needs the CHAT_LINK_TOKEN secret too.
+# browser is sent back to. Needs the CHAT_LINK_KEYS_CHAT secret too.
 CHAT_ORIGIN = "https://chat.wempos-forum.com"
 
 ANALYTICS_ENABLED = "true"
@@ -215,15 +215,34 @@ namespace_id = "614202610141014"
 limit = 60
 period = 60
 
+# Service bindings go to NAMED entrypoints, which are never reachable from
+# the internet; props.caller tells the other Worker who is calling.
+# Secrets each Worker needs (names only; Wempo sets the values, stdin only):
+#   forum (this one)   REDEEM_KEY, CHAT_MOD_KEY, RELAY_KEYS_ACCOUNTS,
+#                      CHAT_LINK_KEYS_CHAT
+#   forum beta         CHAT_MOD_KEY, CHAT_LINK_KEYS_CHAT (no Accounts on beta)
+#   accounts           RELAY_KEY, REDEEM_KEYS_FORUM, REDEEM_KEYS_FORUM_BETA,
+#                      REDEEM_KEYS_CHAT, REDEEM_KEYS_BLOG
+#   chat               REDEEM_KEY, CHAT_LINK_KEY, CHAT_MOD_KEYS_FORUM,
+#                      CHAT_MOD_KEYS_FORUM_BETA
+#   blog               REDEEM_KEY
+# The *_KEYS_* values are space-separated lists of accepted keys (32+
+# characters each), so a key rotates with no failed sign-ins: add the new
+# key on the callee, switch the caller, then drop the old key.
+# Wempo Accounts' ticket redeem (api/accounts.ts).
 [[services]]
 binding = "ACCOUNTS_WORKER"
 service = "accounts"
+entrypoint = "TicketRedeem"
+props = { caller = "forum" }
 
 # Wempo Chat, for moderating it from the admin panel (api/wempo-chat-mod.ts).
 # The plain-JS rebuild (repo wempo-chat) took over this door on 2026-12-26.
 [[services]]
 binding = "CHAT"
 service = "wempo-chat"
+entrypoint = "ForumMod"
+props = { caller = "forum" }
 
 # ---------------------------------------------------------------------------
 # BETA (beta.wempos-forum.com, built from development by Workers Builds with
@@ -253,7 +272,7 @@ EMOJI_SET = "twemoji"
 RELAY_WORKER_NAME = "wempos-forum-beta"
 
 # Wempo Chat account linking (api/chat-link.ts): the one origin a member's
-# browser is sent back to. Needs the CHAT_LINK_TOKEN secret too.
+# browser is sent back to. Needs the CHAT_LINK_KEYS_CHAT secret too.
 CHAT_ORIGIN = "https://chat.wempos-forum.com"
 
 ANALYTICS_ENABLED = "true"
@@ -279,11 +298,14 @@ not_found_handling = "single-page-application"
 # https://developers.cloudflare.com/workers/static-assets/binding/#run_worker_first
 run_worker_first = ["/*", "!/js/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fun.css", "!/img/*", "!/fonts/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
 
-# Wempo Chat for admin-panel moderation (same live chat as production; beta's
-# CHAT_LINK_TOKEN holds the same value, so beta admins can moderate it too).
+# No ACCOUNTS_WORKER on beta: see "No Wempo Accounts on beta" below.
+# Wempo Chat for admin-panel moderation (same live chat as production, with
+# beta's own CHAT_MOD_KEY, so beta admins can moderate it too).
 [[env.beta.services]]
 binding = "CHAT"
 service = "wempo-chat"
+entrypoint = "ForumMod"
+props = { caller = "forum-beta" }
 
 [[env.beta.durable_objects.bindings]]
 name = "ANUBIS"

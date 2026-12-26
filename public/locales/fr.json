@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Seul l’auteur peut modifier ce post.",
   "errors.originUnverified": "Cette requête a été bloquée car son origine n’a pas pu être vérifiée.",
   "errors.passwordIncorrect": "Ton mot de passe actuel est incorrect.",
+  "errors.staffPasswordTwoFactor": "Les comptes de l'équipe doivent avoir la 2FA pour changer le mot de passe. Active d'abord la 2FA dans les paramètres, puis réessaie.",
+  "errors.staffPasswordCode": "Les comptes de l'équipe ont besoin d'un code 2FA tout frais pour changer le mot de passe. Tape le code de ton appli et réessaie.",
   "errors.pictureNotFound": "Image introuvable.",
   "errors.pollChooseOption": "Choisis l’une des options du sondage.",
   "errors.pollClosed": "Ce sondage est clos.",

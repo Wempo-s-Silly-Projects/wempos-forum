@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "only the author can edit this post.",
   "errors.originUnverified": "this request got blocked because we couldn't check where it came from. reload the page and try again.",
   "errors.passwordIncorrect": "your current password isn't right.",
+  "errors.staffPasswordTwoFactor": "staff accounts need 2FA on to change the password. turn on 2FA in settings first, then try again.",
+  "errors.staffPasswordCode": "staff accounts need a fresh 2FA code to change the password. type the code from your app and try again.",
   "errors.pictureNotFound": "couldn't find that picture.",
   "errors.pollChooseOption": "pick one of the poll options first!",
   "errors.pollClosed": "this poll is closed.",

@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Solo el autor puede editar esta publicación.",
   "errors.originUnverified": "Se bloqueó esta solicitud porque no se pudo verificar su origen.",
   "errors.passwordIncorrect": "Tu contraseña actual no es correcta.",
+  "errors.staffPasswordTwoFactor": "Las cuentas del equipo necesitan la 2FA activada para cambiar la contraseña. Activa primero la 2FA en los ajustes y vuelve a intentarlo.",
+  "errors.staffPasswordCode": "Las cuentas del equipo necesitan un código 2FA nuevo para cambiar la contraseña. Escribe el código de tu app y vuelve a intentarlo.",
   "errors.pictureNotFound": "No se encontró la imagen.",
   "errors.pollChooseOption": "Elige una de las opciones de la encuesta.",
   "errors.pollClosed": "Esta encuesta está cerrada.",

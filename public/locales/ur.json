@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "صرف مصنف ہی یہ پوسٹ ایڈٹ کر سکتا ہے۔",
   "errors.originUnverified": "یہ درخواست روک دی گئی کیونکہ اس کے ماخذ کی تصدیق نہیں ہو سکی۔",
   "errors.passwordIncorrect": "آپ کا موجودہ پاس ورڈ غلط ہے۔",
+  "errors.staffPasswordTwoFactor": "ٹیم کے اکاؤنٹس کو پاس ورڈ بدلنے کے لیے 2FA آن ہونا چاہیے۔ پہلے سیٹنگز میں 2FA آن کریں، پھر دوبارہ کوشش کریں۔",
+  "errors.staffPasswordCode": "ٹیم کے اکاؤنٹس کو پاس ورڈ بدلنے کے لیے نیا 2FA کوڈ چاہیے۔ اپنی ایپ سے کوڈ لکھیں اور دوبارہ کوشش کریں۔",
   "errors.pictureNotFound": "تصویر نہیں ملی۔",
   "errors.pollChooseOption": "رائے شماری کا کوئی ایک اختیار چنیں۔",
   "errors.pollClosed": "یہ رائے شماری بند ہو چکی ہے۔",

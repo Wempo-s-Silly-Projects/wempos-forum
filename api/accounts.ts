@@ -34,7 +34,6 @@ import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { publicUser, userById } from "./core/shapers.ts";
 import { issueTotpChallenge } from "./twofa.ts";
-import { relayWorkerName } from "./core/site.ts";
 
 // Anchored both ends (the unanchored-regex advisory lesson): the code is
 // exactly the 32 bytes accounts' login issues, 64 hex characters.
@@ -47,30 +46,24 @@ const SSO_REFUSED = "That sign-in link has expired. Sign in again.";
 
 const BANNED_MESSAGE = "this account is banned right now.";
 
-// One hop: binding → accounts → { userId, username, role }. The token rides
-// the header only. !ok / unreachable / unparsable all return null — the
-// caller answers its shared 401 rather than leaking which leg broke.
+// One hop: binding → accounts' TicketRedeem entrypoint → { userId,
+// username, role, authEpoch }. The binding's props name this Worker (forum
+// or forum-beta), and accounts fixes the ticket's site from that, so a
+// ticket minted for another site never redeems here. REDEEM_KEY rides the
+// header only. !ok / unreachable / unparsable all return null: the caller
+// answers its shared 401 rather than leaking which leg broke.
 async function redeemCode(env: Env, code: string): Promise<{ userId: number; username: string; role: string } | null> {
   const binding = env.ACCOUNTS_WORKER;
-  const token = env.RELAY_TOKEN;
-  if (!binding || typeof binding.fetch !== "function" || !token || typeof token !== "string") {
+  const key = env.REDEEM_KEY;
+  if (!binding || typeof binding.fetch !== "function" || !key || typeof key !== "string") {
     return null;
   }
 
   let response;
   try {
-    response = await binding.fetch(new Request("https://sso.internal/api/sso/redeem", {
+    response = await binding.fetch(new Request("https://accounts.internal/redeem", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Relay-Token": token,
-        // The calling worker's declared identity: accounts makes this slug
-        // the enforced return_site predicate (a ticket minted for one member
-        // site redeems only here). A convenience stamp, NOT an auth boundary
-        // — the relay token is the whole auth. RELAY_WORKER_NAME (v5.17.0)
-        // names it per instance; unset keeps "wempos-forum".
-        "X-Relay-Worker": relayWorkerName(env),
-      },
+      headers: { "Content-Type": "application/json", "X-Redeem-Key": key },
       body: JSON.stringify({ code }),
     }));
   } catch {

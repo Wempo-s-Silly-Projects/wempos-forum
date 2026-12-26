@@ -34,7 +34,11 @@ import { LibsqlForumDb } from "../../api/core/forum-db-libsql.ts";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const MIGRATIONS_DIR = join(ROOT, "migrations");
 export const TEST_PEPPER = "test-pepper-0123456789abcdef0123456789abcdef";
-export const TEST_RELAY_TOKEN = "relay-token-for-tests-0123456789";
+// Obviously fake service keys (32+ characters) for the service-binding doors.
+export const TEST_RELAY_KEY = "test-key-accounts-relay-000000000000000";
+export const TEST_CHAT_LINK_KEY = "test-key-chat-link-00000000000000000000";
+export const TEST_REDEEM_KEY = "test-key-forum-redeem-00000000000000000";
+export const TEST_CHAT_MOD_KEY = "test-key-forum-chat-mod-000000000000000";
 
 type Row = Record<string, SQLOutputValue>;
 export interface D1TestResult {
@@ -291,10 +295,13 @@ export function makeEnv(overrides: Readonly<Record<string, unknown>> = {}): Test
     // Off by default; suites that test the CAPTCHA set CAPTCHA: "anubis" and
     // hand in a fake ANUBIS binding (tests/anubis.test.ts).
     CAPTCHA: "off",
+    RELAY_KEYS_ACCOUNTS: TEST_RELAY_KEY,
+    CHAT_LINK_KEYS_CHAT: TEST_CHAT_LINK_KEY,
+    REDEEM_KEY: TEST_REDEEM_KEY,
+    CHAT_MOD_KEY: TEST_CHAT_MOD_KEY,
     // Off by default too: test requests carry no user agent, which the
     // crawler budget counts as a robot. tests/crawler-budget.test.ts turns it on.
     CRAWLER_BUDGET: "off",
-    RELAY_TOKEN: TEST_RELAY_TOKEN,
     AGENT_TOKENS: "",
     VERSION: "9.9.9-test",
     COMMIT_SHA: "abc1234",

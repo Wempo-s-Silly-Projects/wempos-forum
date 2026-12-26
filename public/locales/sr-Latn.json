@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Samo autor može da izmeni ovu objavu.",
   "errors.originUnverified": "Ovaj zahtev je blokiran jer njegovo poreklo nije moglo da se potvrdi.",
   "errors.passwordIncorrect": "Tvoja trenutna lozinka nije ispravna.",
+  "errors.staffPasswordTwoFactor": "Nalozi tima moraju imati uključen 2FA da bi promenili lozinku. Prvo uključi 2FA u podešavanjima, pa pokušaj ponovo.",
+  "errors.staffPasswordCode": "Nalozima tima treba svež 2FA kod da bi promenili lozinku. Upiši kod iz svoje aplikacije i pokušaj ponovo.",
   "errors.pictureNotFound": "Slika nije pronađena.",
   "errors.pollChooseOption": "Izaberi jednu od opcija ankete.",
   "errors.pollClosed": "Ova anketa je zatvorena.",

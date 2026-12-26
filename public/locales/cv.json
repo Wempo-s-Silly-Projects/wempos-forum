@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Ку постӑ автор ҫеҫ улӑштарма пултарать.",
   "errors.originUnverified": "Ыйтӑва чарчӗҫ: ӑна ӑҫтан килнине тӗрӗслеме май килмерӗ.",
   "errors.passwordIncorrect": "Хальхи пароль тӗрӗс мар.",
+  "errors.staffPasswordTwoFactor": "Команда аккаунчӗсене пароль улӑштарма 2FA кирлӗ. Малтан ӗнерленӳсенче 2FA ҫут, кайран тепӗр хут тӑрӑш.",
+  "errors.staffPasswordCode": "Команда аккаунчӗсене пароль улӑштарма ҫӗнӗ 2FA кочӗ кирлӗ. Хушӑмри кода ҫыр та тепӗр хут тӑрӑш.",
   "errors.pictureNotFound": "Ӳкерчӗк тупӑнмарӗ.",
   "errors.pollChooseOption": "Ыйтура вариантсенчен пӗрне суйла.",
   "errors.pollClosed": "Ку ыйтӑва хупнӑ.",

@@ -37,6 +37,7 @@ import {
   setMessage,
 } from "../dom.js";
 import { addText, createInput } from "../forms.js";
+import { sendWithStaffCode } from "../staff-code.js";
 import { state } from "../state.js";
 import { UPLOAD_AVATAR_TARGET_MAX_MB, prepareImageUpload } from "../upload-prep.js";
 import { formatBanCountdown } from "../banned.js";
@@ -543,11 +544,11 @@ async function submitAvatarForm(values          )                {
   setMessage(t("profile.pictureUpdated"));
 }
 
-async function submitPasswordForm(text           )                {
-  await api("/api/me/password", {
+async function submitPasswordForm(form                 , text           )                {
+  await sendWithStaffCode(form, (code) => api("/api/me/password", {
     method: "PATCH",
-    body: { currentPassword: text("currentPassword"), newPassword: text("newPassword") },
-  });
+    body: { currentPassword: text("currentPassword"), newPassword: text("newPassword"), ...code },
+  }));
   await state.renderRoute?.({ name: "home" });
   setMessage(t("profile.passwordChanged"));
 }
@@ -636,7 +637,7 @@ function appendProfileSocials(profile         , isOwnProfile         )       {
 export const FORM_HANDLERS = {
   "profile-editor": (form                 , text           ) => submitProfileEditorForm(form, text),
   avatar: (form                 , text           , values          ) => submitAvatarForm(values),
-  password: (form                 , text           ) => submitPasswordForm(text),
+  password: (form                 , text           ) => submitPasswordForm(form, text),
   // v5.38.0 F2: the custom status; "today" ends at the browser's midnight.
   "profile-status": async (form                 , text           ) => {
     await api("/api/me/status", {

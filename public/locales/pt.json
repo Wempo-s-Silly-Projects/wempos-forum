@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Só o autor pode editar este post.",
   "errors.originUnverified": "Esta solicitação foi bloqueada porque não foi possível verificar a origem.",
   "errors.passwordIncorrect": "Sua senha atual está incorreta.",
+  "errors.staffPasswordTwoFactor": "Contas da equipe precisam da 2FA ativada para mudar a senha. Ative a 2FA nas configurações primeiro e tente de novo.",
+  "errors.staffPasswordCode": "Contas da equipe precisam de um código 2FA novo para mudar a senha. Digite o código do seu app e tente de novo.",
   "errors.pictureNotFound": "Imagem não encontrada.",
   "errors.pollChooseOption": "Escolha uma das opções da enquete.",
   "errors.pollClosed": "Esta enquete está encerrada.",

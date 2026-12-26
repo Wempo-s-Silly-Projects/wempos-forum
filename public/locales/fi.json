@@ -675,6 +675,8 @@
   "errors.onlyAuthorEdit": "Vain kirjoittaja voi muokata tätä viestiä.",
   "errors.originUnverified": "Pyyntö estettiin, koska sen alkuperää ei voitu vahvistaa.",
   "errors.passwordIncorrect": "Nykyinen salasanasi on väärä.",
+  "errors.staffPasswordTwoFactor": "Ylläpidon tileillä pitää olla 2FA päällä, jotta salasanan voi vaihtaa. Laita 2FA ensin päälle asetuksista ja yritä sitten uudelleen.",
+  "errors.staffPasswordCode": "Ylläpidon tilit tarvitsevat tuoreen 2FA-koodin salasanan vaihtoon. Kirjoita koodi sovelluksestasi ja yritä uudelleen.",
   "errors.pictureNotFound": "Kuvaa ei löytynyt.",
   "errors.pollChooseOption": "Valitse jokin kyselyn vaihtoehdoista.",
   "errors.pollClosed": "Tämä kysely on suljettu.",
