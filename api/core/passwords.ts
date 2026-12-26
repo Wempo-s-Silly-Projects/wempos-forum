@@ -67,6 +67,8 @@ export function isValidPasswordPepper(value: unknown): value is string {
 // ("1234…", "1a2b…") or sliding along the keyboard.
 const MIN_SETUP_SECRET_VARIETY = 8;
 const MIN_REPEATED_LETTERS = 16;
+// Easy codes score 0.86 or more; none of 9 million random ones passed 0.65.
+const MAX_NEIGHBOUR_SHARE = 0.7;
 // Rows, then columns.
 const KEYBOARD = "qwertyuiopasdfghjklzxcvbnm 1qaz2wsx3edc4rfv5tgb6yhn7ujm8ik9ol0p";
 
@@ -91,7 +93,7 @@ function isEasyToGuess(value: string): boolean {
   if (new Set(lower).size < MIN_SETUP_SECRET_VARIETY) return true;
   const letters = lower.replace(/\d+/g, "");
   if (repeatsItself(lower) || (letters.length >= MIN_REPEATED_LETTERS && repeatsItself(letters))) return true;
-  return Math.max(followOns(lower, 1), followOns(lower, 2)) > lower.length / 2;
+  return Math.max(followOns(lower, 1), followOns(lower, 2)) > lower.length * MAX_NEIGHBOUR_SHARE;
 }
 
 export function isValidSetupSecret(value: unknown): value is string {
