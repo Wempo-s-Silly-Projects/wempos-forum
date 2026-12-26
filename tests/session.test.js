@@ -25,14 +25,14 @@ import { handleTotpRoutes } from "../api/twofa.js";
 import { handleAccountsRoutes, redeemCode } from "../api/accounts.js";
 import { createSession } from "../api/core/auth.js";
 import { HttpError } from "../api/core/errors.js";
-import { hashPassword } from "../api/core/passwords.js";
+import { hashPassword, isValidSetupSecret } from "../api/core/passwords.js";
 import { forgetOwnerConfig } from "../api/core/owner-config.js";
 import { testEnv } from "./helpers/d1.js";
 
 const NOW = Math.floor(Date.now() / 1000);
 const ORIGIN = "https://forum.test";
 const PEPPER = "p".repeat(40);
-const SETUP_SECRET = "s".repeat(40);
+const SETUP_SECRET = "maple lantern orbit pickle quartz velvet";
 const PASSWORD = "correct horse battery";
 const BASE_HEADERS = Object.freeze({ Origin: ORIGIN, "Sec-Fetch-Site": "same-origin", "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113.5" });
 
@@ -96,8 +96,27 @@ test("first-time setup: locked without a secret, checks the key, makes one owner
   assert.equal((await call(env, undefined, "GET", "/api/setup/status")).body.required, false);
 });
 
+test("the first-run form can name the forum and pick its language", async () => {
+  const { env, one } = forum({ SETUP_SECRET });
+  const setup = (extra) => call(env, null, "POST", "/api/setup", { username: "wempo", password: PASSWORD, setupKey: SETUP_SECRET, ...extra });
+  await rejects(setup({ siteName: "x".repeat(61) }), 400);
+  await rejects(setup({ locale: "klingon" }), 400);
+  assert.equal(await one("SELECT 1 FROM users"), null, "a refused form makes no owner");
+  assert.equal((await setup({ siteName: " Frog Pond ", locale: "ar" })).status, 201);
+  assert.equal((await one("SELECT value FROM site_settings WHERE key = 'site_name'")).value, "Frog Pond");
+  assert.equal((await one("SELECT value FROM site_settings WHERE key = 'setting.default_locale'")).value, "ar");
+});
+
+test("a setup secret anybody would try isn't one", () => {
+  const easy = ["a".repeat(40), "abc".repeat(12), "letmeinplease".repeat(3), "1234567890".repeat(4), "abcdefghijklmnopqrstuvwxyz0123456789", "short"];
+  for (const secret of easy) assert.equal(isValidSetupSecret(secret), false, secret);
+  for (const secret of [SETUP_SECRET, "9f3c0a7be1d24856b7c9e05f1a3d8842"]) assert.equal(isValidSetupSecret(secret), true, secret);
+});
+
 test("sign-up: consent, age, name rules, invite-only and approval holds", async () => {
   const { env, run, one } = forum();
+  await rejects(call(env, null, "POST", "/api/auth/register", adult()), 403, (e) => /isn't open yet/.test(e.message));
+  await addMember(env, run, 1, "olu", "admin");
   await rejects(call(env, null, "POST", "/api/auth/register", adult({ consent: {} })), 400);
   await rejects(call(env, null, "POST", "/api/auth/register", adult({ age: { birthYear: new Date().getUTCFullYear() - 5, birthMonth: 1 } })), 403);
   await rejects(call(env, null, "POST", "/api/auth/register", adult({ username: "Wempo_GPT" })), 400, (e) => e.message === "that username isn't allowed.");

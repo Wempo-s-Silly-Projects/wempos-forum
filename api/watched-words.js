@@ -39,8 +39,8 @@ import { ERROR_MESSAGES } from "./core/errors.js";
 import { HttpError, fail, json, rateLimit, readJson } from "./core/http.js";
 import { isModuleOn } from "./core/modules.js";
 import { isAdminOrOwner } from "./core/roles.js";
-import { POST_APPROVAL_MODULE } from "./post-approvals.js";
 
+const POST_APPROVAL_MODULE = "approve-post-count";
 const ACTIONS = Object.freeze(["block", "require_approval", "flag", "replace", "link"]);
 // One site_settings row per word: "watched_word.<action>.<word>".
 const PREFIX = "watched_word.";
@@ -78,7 +78,7 @@ export function watchedIn(text, words) {
 }
 
 // Code, link targets and addresses stay as typed.
-const LEAVE_ALONE = /(```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$)|`[^`\n]*`|\]\([^)\n]*\)?|<[^>\s]+>|(?:https?:\/\/|www\.)\S+)/gi;
+const LEAVE_ALONE = /(```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$)|`[^`\n]*`|\]\([^)\n]*\)?|<[^<>\s]+>|(?:https?:\/\/|www\.)\S+)/gi;
 const PART_OF_A_LINK = /:\/\/|\]\(|^\[|www\.|^</i;
 
 function insideLink(text, offset) {
@@ -86,24 +86,24 @@ function insideLink(text, offset) {
   return PART_OF_A_LINK.test(text.slice(offset === 0 ? 0 : start).split(/\s/, 1)[0]);
 }
 
-function swapIn(text, entries) {
-  const swapsFor = (action) => new Map(entries.filter((entry) => entry.action === action).map(({ word, replacement }) => [word, replacement]));
-  const swap = (input, swaps, make) => {
-    const pattern = anyOf([...swaps.keys()]);
-    if (!pattern) return input;
-    return input.replace(pattern, (word, offset, whole) => {
-      const to = swaps.get(word.toLowerCase());
-      return to === undefined ? word : make(word, to, offset, whole);
-    });
-  };
-  const replaced = swap(text, swapsFor("replace"), (word, to) => to);
-  return swap(replaced, swapsFor("link"), (word, to, offset, whole) => (insideLink(whole, offset) ? word : `[${word}](${to})`));
+/** A function that swaps the words of one action in a text. */
+function swapper(entries, action, make) {
+  const swaps = new Map(entries.filter((entry) => entry.action === action).map(({ word, replacement }) => [word, replacement]));
+  const pattern = anyOf([...swaps.keys()]);
+  if (!pattern) return (text) => text;
+  return (text) => text.replace(pattern, (word, offset, whole) => {
+    const to = swaps.get(word.toLowerCase());
+    return to === undefined ? word : make(word, to, offset, whole);
+  });
 }
 
 /** The text with its "replace" and "link" words swapped. */
 export function swapWatched(text, entries) {
+  // Made once: a post can split into thousands of parts.
+  const replace = swapper(entries, "replace", (word, to) => to);
+  const link = swapper(entries, "link", (word, to, offset, whole) => (insideLink(whole, offset) ? word : `[${word}](${to})`));
   // split() with one group puts what matched at the odd places.
-  return text.split(LEAVE_ALONE).map((part, index) => (index % 2 ? part : swapIn(part, entries))).join("");
+  return text.split(LEAVE_ALONE).map((part, index) => (index % 2 ? part : link(replace(part)))).join("");
 }
 
 // ---- the check every post, reply and edit goes through --------------------------

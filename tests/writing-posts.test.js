@@ -251,3 +251,26 @@ test("reactions, suggestion status and a post's link", async () => {
   assert.equal((await ann("posts/1/featured-link", "PUT", { url: "https://a.test" })).body.featuredLink, "https://a.test/");
   for (const bad of ["javascript:alert(1)", "https://u:p@a.test", "https://a.test/\\x", "", 5]) assert.equal(safeFeaturedLink(bad), "");
 });
+
+test("a lock that lands while a reply is on its way still stops it", async () => {
+  const { env, run, post, bob } = await forum();
+  post(1, ANN);
+  const { prepare } = env.FORUM_DB;
+  env.FORUM_DB.prepare = (sql) => {
+    if (sql.includes("INSERT INTO posts")) run("INSERT OR IGNORE INTO thread_locks (post_id, locked_by, locked_at) VALUES (1, ?, ?)", ANN, NOW);
+    return prepare.call(env.FORUM_DB, sql);
+  };
+  assert.equal((await bob("posts/1/replies", "POST", { body: "too late" })).status, 423);
+  assert.equal(run("SELECT COUNT(*) AS n FROM posts WHERE parent_id = 1")[0].n, 0);
+});
+
+test("a member's bell keeps the newest 50 pings, and only theirs is trimmed", async () => {
+  const { run, post, ann } = await forum();
+  post(1, BOB);
+  for (let n = 0; n < 60; n += 1) run("INSERT INTO notifications (user_id, created_at, label) VALUES (?, ?, 'old')", BOB, NOW - 100);
+  for (let n = 0; n < 55; n += 1) run("INSERT INTO notifications (user_id, created_at, label) VALUES (?, ?, 'old')", ANN, NOW - 100);
+  assert.equal((await ann("posts/1/replies", "POST", { body: "hi" })).status, 201);
+  const kept = (id) => run("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ?", id)[0].n;
+  assert.deepEqual([kept(BOB), kept(ANN)], [50, 55]);
+  assert.equal(run("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND reply_id IS NOT NULL", BOB)[0].n, 1);
+});

@@ -57,9 +57,10 @@ export async function tryQuietEdit(env, request, post, body) {
     ["editing_grace_period", "editing_grace_period_max_diff"].map((key) => getNumberSetting(env, key, request)),
   );
   if (!seconds || changedCharacters(String(post.body ?? ""), body) > most) return false;
-  // The conditions are in the UPDATE, so a reply that lands meanwhile wins.
+  // The conditions are in the UPDATE, so a reply or another edit that lands
+  // meanwhile wins, and this one goes into the history after all.
   return wroteRow(await db(env).prepare(
-    "UPDATE posts SET body = ?1 WHERE id = ?2 AND author_id = ?3 AND COALESCE(edited_at, created_at) >= ?4 " +
+    "UPDATE posts SET body = ?1 WHERE id = ?2 AND author_id = ?3 AND body = ?5 AND COALESCE(edited_at, created_at) >= ?4 " +
       "AND NOT EXISTS (SELECT 1 FROM posts r WHERE r.parent_id = ?2) AND NOT EXISTS (SELECT 1 FROM reactions r WHERE r.post_id = ?2)",
-  ).bind(body, Number(post.id), Number(post.author_id), nowSeconds() - seconds).run());
+  ).bind(body, Number(post.id), Number(post.author_id), nowSeconds() - seconds, post.body).run());
 }

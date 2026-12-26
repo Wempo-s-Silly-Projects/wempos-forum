@@ -33,8 +33,9 @@ import { isModuleOn } from "./core/modules.js";
 import { isAdminOrOwner } from "./core/roles.js";
 import { getNumberSetting } from "./core/settings.js";
 import { maskSpoilers } from "./core/spoilers.js";
+import { afterTextStored } from "./post-text.js";
 
-export const POST_APPROVAL_MODULE = "approve-post-count";
+const POST_APPROVAL_MODULE = "approve-post-count";
 const APPROVED_LABEL = "approval:post";
 const LIST_LIMIT = 100;
 const PREVIEW_CHARS = 500;
@@ -61,6 +62,8 @@ export const queueForStaff = (database, authorId, now) => database.prepare(
     "WHERE changes() = 1 AND id = last_insert_rowid() AND author_id = ? AND visibility = 'hidden'",
 ).bind(now, authorId);
 
+/** "This row of posts isn't let out by staff": it waits, or they said no. */
+export const HELD_BACK_SQL = "EXISTS (SELECT 1 FROM post_approvals pa WHERE pa.post_id = posts.id AND pa.status IN ('pending', 'rejected'))";
 /** "This row of posts waits for staff". */
 export const WAITING_SQL = "EXISTS (SELECT 1 FROM post_approvals pa WHERE pa.post_id = posts.id AND pa.status = 'pending')";
 
@@ -98,7 +101,7 @@ const DECISIONS = Object.freeze({
   reject: { status: "rejected", from: "status = 'pending'" },
 });
 
-async function decide(request, env, postId, { status, from }) {
+async function decide(request, env, ctx, postId, { status, from }) {
   const { user } = await requireStaff(request, env);
   await assertNotBanned(env, user.id);
   await rateLimit(request, env, "write", `post-approvals:${user.id}`);
@@ -119,14 +122,18 @@ async function decide(request, env, postId, { status, from }) {
       tellAuthor(database, postId, now),
     );
   }
-  const [decided] = await database.batch(statements);
+  const [decided, shown] = await database.batch(statements);
   if (!wroteRow(decided)) fail(404, "not_found");
+  if (shown && wroteRow(shown)) {
+    const { body } = await database.prepare("SELECT body FROM posts WHERE id = ?").bind(postId).first() ?? {};
+    if (body !== undefined) afterTextStored(env, request, ctx, { postId, body });
+  }
   return json({ ok: true, id: postId, status });
 }
 
-export function handlePostApprovalRoutes(request, env, url, path, method) {
+export function handlePostApprovalRoutes(request, env, url, path, method, ctx) {
   if (path === ROUTE) return method === "GET" ? list(request, env) : fail(405, "method_not_supported");
   if (!path.startsWith(`${ROUTE}/`)) return null;
   const [, id, decision] = /^\/([1-9]\d{0,14})\/(approve|reject)$/.exec(path.slice(ROUTE.length)) ?? fail(404, "not_found");
-  return method === "POST" ? decide(request, env, Number(id), DECISIONS[decision]) : fail(405, "method_not_supported");
+  return method === "POST" ? decide(request, env, ctx, Number(id), DECISIONS[decision]) : fail(405, "method_not_supported");
 }

@@ -20,7 +20,7 @@
 
 // Sessions and accounts' front door: the session read (with a guest session
 // for visitors), first-time owner setup, sign-up, sign-in and sign-out.
-import { db, nowSeconds, wroteRow } from "./core/db.js";
+import { db, nowSeconds, saveSettingRow, wroteRow } from "./core/db.js";
 import { unreadCount } from "./notifications.js";
 import { applyWordFilter, containsFilteredWord, normalizeUsernameForFilter } from "./filter.js";
 import { deskFilterWords, filterWords } from "./filterstore.js";
@@ -45,7 +45,8 @@ import { invitedBy } from "./invites.js";
 import { blockFilterSql } from "./core/blocks.js";
 import { ACTIVE_BAN_SQL } from "./core/visibility.js";
 import { accountsV2Status, readAccountVersion } from "./core/accounts-v2.js";
-import { getSetting } from "./core/settings.js";
+import { cleanValue, forgetSettingStates, getSetting, settingByKey, storedKey } from "./core/settings.js";
+import { cleanSiteName, saveSiteName } from "./branding.js";
 import { applyDefaultHideProfile, readAutoTranslate } from "./core/member-prefs.js";
 import { giveInviteUseBack, takeInviteUse } from "./invite-codes.js";
 import { sendWelcomeMessage } from "./welcome.js";
@@ -189,6 +190,16 @@ const setupStatus = async (env) => json({
   passwordSecurityConfigured: isValidPasswordPepper(env.PASSWORD_PEPPER),
 });
 
+/** The forum's name and language from the first-run form. Both can be left out, and changed later. */
+function firstRunChoices(env, body) {
+  const name = body.siteName === undefined ? "" : cleanSiteName(env, body.siteName);
+  const locale = body.locale === undefined ? "" : cleanValue(settingByKey("default_locale"), body.locale);
+  return [
+    ...(name ? [saveSiteName(env, name)] : []),
+    ...(locale ? [saveSettingRow(db(env), storedKey("default_locale"), locale)] : []),
+  ];
+}
+
 // The very first account becomes the owner, gated on the SETUP_SECRET.
 async function firstOwnerSetup(request, env) {
   const guest = await requireCsrf(request, env);
@@ -202,6 +213,12 @@ async function firstOwnerSetup(request, env) {
   if (usernameFiltered(env, credentials.username)) throw new HttpError(400, NAME_NOT_ALLOWED);
   const supplied = typeof body.setupKey === "string" ? body.setupKey : "";
   if (!equalConstantTime(await sha256Hex(supplied), await sha256Hex(env.SETUP_SECRET))) throw new HttpError(403, "the setup secret is not correct.");
+  // Saved before the owner exists: if this fails, the form can be sent again.
+  const choices = firstRunChoices(env, body);
+  if (choices.length) {
+    await db(env).batch(choices);
+    forgetSettingStates(request);
+  }
   let user;
   try {
     user = await storeUser(env, credentials, "owner");
@@ -234,6 +251,7 @@ async function register(request, env) {
   const guest = await requireCsrf(request, env);
   await rateLimit(request, env, "register");
   await assertNetworkNotBanned(request, env);
+  if (await setupRequired(env)) throw new HttpError(403, "This forum isn't open yet: its owner still has to set it up.");
   const body = await readJson(request);
   const credentials = validateNewCredentials(body);
   const consent = readSignupConsent(body, request);

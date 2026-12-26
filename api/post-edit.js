@@ -88,7 +88,7 @@ async function edit(request, env, ctx, idText) {
   const quiet = isAuthor && await tryQuietEdit(env, request, post, body);
   const now = nowSeconds();
   if (!quiet && !(await saveEdit(env, user, post, body, now, asWiki))) fail(404, "post_not_found");
-  await reportWatchedWords(env, { postId, authorId: post.author_id, words: flagged });
+  await reportWatchedWords(env, { postId, authorId: user.id, words: flagged });
   afterTextStored(env, request, ctx, { postId, body });
   return json({ id: postId, editedAt: toIso(quiet ? post.edited_at : now) });
 }

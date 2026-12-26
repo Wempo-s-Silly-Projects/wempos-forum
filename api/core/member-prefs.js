@@ -32,7 +32,7 @@
 // checks it, after Discourse's GHSA-jwww-46gv-564m (bio in <meta>) and
 // GHSA-q83g-cj26-j4x5 (user onebox). Turning the setting off shows every
 // profile again; choices stay stored for next time.
-import { db, nowSeconds } from "./db.js";
+import { db, nowSeconds, saveSettingRow } from "./db.js";
 import { requireSignedInRead, requireUser } from "./auth.js";
 import { HttpError } from "./errors.js";
 import { json, rateLimit, readJson } from "./http.js";
@@ -56,10 +56,7 @@ async function writeFlag(env, prefix, userId, on) {
     return;
   }
   const now = nowSeconds();
-  await db(env).prepare(
-    "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
-      "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-  ).bind(flagKey(prefix, userId), String(now), now).run();
+  await saveSettingRow(db(env), flagKey(prefix, userId), String(now), now).run();
 }
 
 /** Is auto-translate on for this member? A failed read means on. */

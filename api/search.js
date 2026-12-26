@@ -30,7 +30,7 @@
 import { readSession } from "./core/auth.js";
 import { viewerBlockFilterSql } from "./core/blocks.js";
 import { db, nowSeconds, rows } from "./core/db.js";
-import { HttpError, json } from "./core/http.js";
+import { HttpError, json, rateLimit } from "./core/http.js";
 import { NOT_KID_SQL } from "./core/kid-limits.js";
 import { blockBinds } from "./core/post-cards.js";
 import { hiddenProfileSql, profileHiddenFrom, unlistedFilterSql } from "./core/post-flags.js";
@@ -115,6 +115,8 @@ async function findReplies(env, viewer, { term, authorId, since, byDate }) {
 }
 
 async function search(request, env, url) {
+  // Each search reads a lot of rows, and guests can search too.
+  await rateLimit(request, env, "read");
   const wanted = readSearch(url.searchParams);
   if (!wanted) return json({ users: [], posts: [] });
   const viewer = (await readSession(request, env))?.user ?? null;

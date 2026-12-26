@@ -126,3 +126,9 @@ export function wroteRow(result) {
 export function nowSeconds() {
   return Math.floor(Date.now() / 1000);
 }
+
+/** Saves one site_settings row, new or not. A statement, so it can go in a batch. */
+export const saveSettingRow = (database, key, value, now = nowSeconds()) => database.prepare(
+  "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
+    "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+).bind(key, value, now);

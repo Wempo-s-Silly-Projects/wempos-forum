@@ -34,6 +34,7 @@ import { HttpError } from "./errors.js";
 import { forgetOwnerConfig, ownerConfig, readOwnerConfig } from "./owner-config.js";
 import { cleanReservedList } from "./username-rules.js";
 import { safeLegalUrl } from "../../public/js/shared/legal-url.js";
+import { LOCALES } from "../../public/js/shared/locales.js";
 import { cleanTopMenu } from "../../public/js/shared/top-menu.js";
 import {
   DEFAULT_MAIN_REACTION, DEFAULT_REACTION_SET, MAX_REACTION_SET, cleanEmojiList, isSingleEmoji,
@@ -106,6 +107,11 @@ export const SETTINGS = Object.freeze([
   setting("default_hide_presence", "users", BOOL, false, "defaultHidePresence"),
   // Defaults for members who haven't chosen.
   setting("default_hide_profile", "users", BOOL, false, "defaultHideProfile"),
+  // The language everyone starts in until they pick one ("" = the browser's).
+  // The first-run form sets it.
+  setting("default_locale", "localization", ENUM, "", "defaultLocale", {
+    choices: choices("", ...LOCALES.map(({ code }) => code)), public: true,
+  }),
   setting("default_text_size", "users", ENUM, "normal", "defaultTextSize", {
     choices: choices("normal", "larger", "largest"), public: true,
   }),

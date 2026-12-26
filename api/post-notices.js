@@ -27,7 +27,7 @@
 // Kept as site_settings rows, "post_notice.<post>" = { type, text?,
 // lastPostedAt?, at }.
 import { assertNotBanned, requireStaff } from "./core/auth.js";
-import { db, nowSeconds, rows, scalar } from "./core/db.js";
+import { db, nowSeconds, rows, saveSettingRow, scalar } from "./core/db.js";
 import { HttpError, fail, json, rateLimit, readJson, requireRowChanged } from "./core/http.js";
 import { isModuleOn } from "./core/modules.js";
 import { getSetting } from "./core/settings.js";
@@ -124,10 +124,7 @@ async function changeNotice(request, env, postId, remove) {
   }
   const text = noticeText((await readJson(request)).text);
   const at = nowSeconds();
-  requireRowChanged(await db(env).prepare(
-    "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
-      "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-  ).bind(PREFIX + postId, JSON.stringify({ type: "custom", text, at }), at).run());
+  requireRowChanged(await saveSettingRow(db(env), PREFIX + postId, JSON.stringify({ type: "custom", text, at }), at).run());
   return json({ ok: true, notice: { type: "custom", text } });
 }
 

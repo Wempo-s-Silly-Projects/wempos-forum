@@ -31,7 +31,7 @@
 // through PATCH /api/posts/:id.
 import { assertNotBanned, readSession, requireUser } from "./core/auth.js";
 import { viewerBlockFilterSql } from "./core/blocks.js";
-import { db, nowSeconds, rows } from "./core/db.js";
+import { db, nowSeconds, rows, saveSettingRow } from "./core/db.js";
 import { isEditWindowOpen } from "./core/edit-rules.js";
 import { HttpError, fail, json, rateLimit } from "./core/http.js";
 import { isModuleOn } from "./core/modules.js";
@@ -105,9 +105,7 @@ async function setWiki(request, env, url, wiki) {
   if (!allowed) throw new HttpError(403, "you can't change whether this post is a wiki.");
   const now = nowSeconds();
   await (wiki
-    ? db(env).prepare("INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
-      "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
-      .bind(PREFIX + id, JSON.stringify({ author: Number(post.author_id), by: user.id, at: now }), now)
+    ? saveSettingRow(db(env), PREFIX + id, JSON.stringify({ author: Number(post.author_id), by: user.id, at: now }), now)
     : db(env).prepare("DELETE FROM site_settings WHERE key = ?").bind(PREFIX + id)
   ).run();
   return json({ ok: true, wiki });

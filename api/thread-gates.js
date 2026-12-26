@@ -40,6 +40,9 @@ const SLOW_MODE_SECONDS = Object.freeze([30, 60, 300, 900]);
 
 // ---- for new replies ------------------------------------------------------------
 
+/** For the INSERT of a member's reply; binds the post it hangs under. */
+export const UNLOCKED_SQL = "NOT EXISTS (SELECT 1 FROM thread_locks WHERE post_id = ?)";
+
 export async function assertUnlocked(env, user, rootId) {
   if (isAdminOrOwner(user.role)) return;
   if (await db(env).prepare("SELECT 1 FROM thread_locks WHERE post_id = ?").bind(rootId).first()) fail(423, "thread_locked");

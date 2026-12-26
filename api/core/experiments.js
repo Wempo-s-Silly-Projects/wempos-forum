@@ -33,7 +33,7 @@
 //
 // Live only on release: EXPERIMENTS=on|off forces it; otherwise experiments
 // run only when SITE_ORIGIN is the production origin.
-import { db, nowSeconds, wroteRow } from "./db.js";
+import { db, nowSeconds, saveSettingRow, wroteRow } from "./db.js";
 import { hex } from "./crypto.js";
 
 export const PRODUCTION_ORIGIN = "https://wempos-forum.com";
@@ -106,10 +106,7 @@ export async function readState(env, id) {
 
 export async function writeState(env, id, state) {
   const value = JSON.stringify({ on: state.on, share: clampShare(state.share), started: state.started });
-  await db(env).prepare(
-    "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
-      "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-  ).bind(EXPERIMENT_PREFIX + id, value, nowSeconds()).run();
+  await saveSettingRow(db(env), EXPERIMENT_PREFIX + id, value, nowSeconds()).run();
 }
 
 /** bucketFor(id, started, userId) -> 0..99, the same every time. */

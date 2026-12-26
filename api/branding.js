@@ -20,7 +20,7 @@
 
 // The forum's name, tagline and footer. Empty means the built-in default;
 // admins edit them, and the word filter runs over what they save.
-import { db, nowSeconds } from "./core/db.js";
+import { db, nowSeconds, saveSettingRow } from "./core/db.js";
 import { requireStaff } from "./core/auth.js";
 import { HttpError } from "./core/errors.js";
 import { json, rateLimit, readJson } from "./core/http.js";
@@ -71,6 +71,10 @@ function cleanField(body, field, words) {
   return applyWordFilter(value, words);
 }
 
+/** For the first-run form (session.js). */
+export const cleanSiteName = (env, raw) => cleanField({ name: raw }, "name", filterWords(env));
+export const saveSiteName = (env, name) => saveSettingRow(db(env), SETTING_KEYS.name, name);
+
 async function saveBranding(request, env) {
   await requireStaff(request, env);
   await rateLimit(request, env, "write");
@@ -81,10 +85,7 @@ async function saveBranding(request, env) {
   const at = nowSeconds();
   // An empty field drops its row, so the default shows again.
   await db(env).batch(FIELDS.map((field) => (values[field]
-    ? db(env).prepare(
-      "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
-        "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-    ).bind(SETTING_KEYS[field], values[field], at)
+    ? saveSettingRow(db(env), SETTING_KEYS[field], values[field], at)
     : db(env).prepare("DELETE FROM site_settings WHERE key = ?").bind(SETTING_KEYS[field]))));
   return json({ saved: true, ...(await readBranding(env)) });
 }

@@ -31,7 +31,7 @@
 // Built against GHSA-9c7p-fqc5-c24f (putting a pin away re-checks that the
 // member can see the post) and GHSA-8v26-9f7h-jc8x (only the staff route
 // reads these options; creating and editing posts don't know they exist).
-import { db } from "./db.js";
+import { db, saveSettingRow } from "./db.js";
 
 export const PIN_OPTIONS_MODULE = "pin-options";
 const UNTIL = "pin_until.";
@@ -58,10 +58,7 @@ export function effectivePinSql(viewer, { onHome }) {
     `'${PIN_OPTIONS_MODULE}' AND m.enabled = 1) AND (${gone.join(" OR ")}) THEN NULL ELSE p.pinned_at END)`;
 }
 
-const save = (env, key, value, now) => db(env).prepare(
-  "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
-    "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-).bind(key, String(value), now);
+const save = (env, key, value, now) => saveSettingRow(db(env), key, String(value), now);
 
 /** Statements that drop everything an earlier pin of this post left behind. */
 export function forgetPinStatements(env, postId) {

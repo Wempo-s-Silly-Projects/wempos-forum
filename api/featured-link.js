@@ -24,7 +24,7 @@
 //   DELETE /api/posts/:id/featured-link
 import { safeFeaturedLink } from "../public/js/shared/featured-link.js";
 import { assertCanPublish, requireUser } from "./core/auth.js";
-import { db, nowSeconds } from "./core/db.js";
+import { db, nowSeconds, saveSettingRow } from "./core/db.js";
 import { HttpError, fail, json, rateLimit, readJson } from "./core/http.js";
 import { assertNotKidAccount } from "./core/kid-limits.js";
 import { isReply, postIdFrom, requireViewablePost } from "./core/post-access.js";
@@ -49,10 +49,7 @@ async function setLink(request, env, idText) {
   const postId = await requireOwnPost(request, env, idText);
   const link = safeFeaturedLink((await readJson(request)).url);
   if (!link) throw new HttpError(400, "that link doesn't work. paste a full web address.");
-  await db(env).prepare(
-    "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
-      "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-  ).bind(FEATURED_LINK_PREFIX + postId, link, nowSeconds()).run();
+  await saveSettingRow(db(env), FEATURED_LINK_PREFIX + postId, link, nowSeconds()).run();
   return json({ ok: true, postId, featuredLink: link });
 }
 

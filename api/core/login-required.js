@@ -117,9 +117,9 @@ export async function loginRequiredAgentResponse(request, env, path, markdown, a
 // What a guest may see of the public settings while the gate is on: the
 // switch itself, invite_only when it's on (so the form asks for a code), the
 // terms and privacy links (an owner's "" counts too, or the browser would fall
-// back to the built-in pages), and the sign-up rules the server already
+// back to the built-in pages), the forum's language, and the sign-up rules the server already
 // spells out in its refusals.
-const GUEST_VISIBLE_LINKS = ["tos_url", "privacy_policy_url"];
+const GUEST_VISIBLE_LINKS = ["tos_url", "privacy_policy_url", "default_locale"];
 const GUEST_VISIBLE_RULES = ["min_username_length", "max_username_length", "min_password_length", "password_unique_characters"];
 
 export async function settingsForVisitor(request, env, settings) {

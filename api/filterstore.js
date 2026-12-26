@@ -23,7 +23,7 @@
 // been saved; until then the FILTERED_WORDS secret is the source. The
 // bad-words-next lists are always added on top, compiled to entries that
 // mask whole words only.
-import { db, nowSeconds } from "./core/db.js";
+import { db, nowSeconds, saveSettingRow } from "./core/db.js";
 import { requireStaff } from "./core/auth.js";
 import { HttpError } from "./core/errors.js";
 import { json, parseJsonSafely, rateLimit, readLimitedBody } from "./core/http.js";
@@ -101,10 +101,7 @@ export function filterWords(env) {
 export const filterWordsSource = (env) => (cache.loaded ? "database" : env.FILTERED_WORDS ? "secret" : "none");
 
 async function saveFilterWords(env, raw) {
-  await db(env).prepare(
-    "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
-      "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-  ).bind(FILTER_KEY, raw, nowSeconds()).run();
+  await saveSettingRow(db(env), FILTER_KEY, raw, nowSeconds()).run();
   Object.assign(cache, { raw, loaded: true, at: Date.now() });
 }
 

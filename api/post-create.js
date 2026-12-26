@@ -38,12 +38,12 @@ import { isReply, postIdFrom } from "./core/post-access.js";
 import { isAdminOrOwner } from "./core/roles.js";
 import { ACTIVE_BAN_SQL, canViewPost } from "./core/visibility.js";
 import { assertNewUserLimits } from "./newuser-limits.js";
-import { WAITING_SQL, mustWaitForStaff, queueForStaff, waitingReply } from "./post-approvals.js";
+import { HELD_BACK_SQL, mustWaitForStaff, queueForStaff, waitingReply } from "./post-approvals.js";
 import { noteNewOrReturning } from "./post-notices.js";
 import { pingAboutPost, pingAboutReply } from "./post-pings.js";
 import { earlierTry, fingerprintOf, replayKey, replayed } from "./post-replay.js";
 import { afterTextStored, readPostText, reportWatchedWords } from "./post-text.js";
-import { assertNotTooSoon, assertUnlocked, tooSoonSql } from "./thread-gates.js";
+import { UNLOCKED_SQL, assertNotTooSoon, assertUnlocked, tooSoonSql } from "./thread-gates.js";
 
 // ---- reading what was sent --------------------------------------------------------
 
@@ -116,7 +116,7 @@ const PARENTS_PUBLIC_SQL = "(parent_id IS NULL OR EXISTS (SELECT 1 FROM posts ta
 /** Shows a post whose pictures are all in, unless it waits for staff. */
 async function publish(env, postId) {
   return wroteRow(await db(env).prepare(
-    `UPDATE posts SET visibility = CASE WHEN ${WAITING_SQL} THEN 'hidden' ELSE 'public' END, staged_at = NULL ` +
+    `UPDATE posts SET visibility = CASE WHEN ${HELD_BACK_SQL} THEN 'hidden' ELSE 'public' END, staged_at = NULL ` +
       `WHERE id = ? AND visibility = 'hidden' AND staged_at IS NOT NULL AND ${PARENTS_PUBLIC_SQL} ` +
       "AND NOT EXISTS (SELECT 1 FROM attachments a JOIN revoked_attachment_hashes r ON r.hash = a.hash WHERE a.post_id = posts.id AND a.status = 'approved')",
   ).bind(postId).run());
@@ -219,12 +219,13 @@ async function createReply(request, env, ctx, idText) {
   const tooSoon = tooSoonSql(user, rootId, now);
   const conditions = [
     { sql: STILL_OPEN_SQL, binds: [targetId] },
-    ...(tooSoon ? [{ sql: `NOT ${tooSoon.sql}`, binds: tooSoon.binds }] : []),
+    ...(tooSoon ? [{ sql: UNLOCKED_SQL, binds: [rootId] }, { sql: `NOT ${tooSoon.sql}`, binds: tooSoon.binds }] : []),
   ];
   const { postId, answer } = await insertOnce(env, user, draft, { parentId: targetId, board, fingerprint, now, waits, conditions });
   if (!postId) {
     if (answer) return answer;
-    // Another reply of theirs may have landed just before this one.
+    // Staff may have locked it, or another reply of theirs landed, just before this one.
+    await assertUnlocked(env, user, rootId);
     await assertNotTooSoon(env, user, rootId);
     throw new HttpError(409, "this post isn't public anymore, or your account can't post right now.");
   }

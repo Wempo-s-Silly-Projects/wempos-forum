@@ -58,12 +58,19 @@ function cleanEntry(raw) {
   return HOST.test(plainHost(host)) ? [plainHost(host), ...path].join("/") : null;
 }
 
+// A loop: a pattern for this takes seconds on a long run of dots.
+function withoutEndPunctuation(address) {
+  let end = address.length;
+  while (end > 0 && ".,;:!?*_~".includes(address[end - 1])) end -= 1;
+  return address.slice(0, end);
+}
+
 /** Every different link in a text, as "site/page" without the query. */
 export function linksIn(text) {
   const found = new Set();
   for (const [match] of String(text ?? "").matchAll(LINK)) {
     if (found.size >= MAX_LINKS) break;
-    const address = match.replace(/[.,;:!?*_~]+$/, "");
+    const address = withoutEndPunctuation(match);
     if (!URL.canParse(address)) continue;
     const { host, pathname } = new URL(address);
     if (HOST.test(plainHost(host))) found.add(plainHost(host) + pathname.replace(/\/+$/, ""));

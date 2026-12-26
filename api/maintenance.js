@@ -28,7 +28,7 @@
 /* global HTMLRewriter */
 import { readSession, requireAdmin } from "./core/auth.js";
 import { isAutoMaintenanceActive } from "./core/auto-maintenance.js";
-import { db, nowSeconds } from "./core/db.js";
+import { db, nowSeconds, saveSettingRow } from "./core/db.js";
 import { HttpError, json, rateLimit, readJson, securityHeaders } from "./core/http.js";
 import { MAINTENANCE_SETTING, maintenanceEnabled, setMaintenanceCache } from "./core/maintenance-state.js";
 
@@ -39,10 +39,7 @@ import { MAINTENANCE_SETTING, maintenanceEnabled, setMaintenanceCache } from "./
 let lastSave = Promise.resolve();
 
 async function saveSwitch(env, enabled) {
-  await db(env).prepare(
-    "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, ?) " +
-      "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-  ).bind(MAINTENANCE_SETTING, enabled ? "1" : "0", nowSeconds()).run();
+  await saveSettingRow(db(env), MAINTENANCE_SETTING, enabled ? "1" : "0", nowSeconds()).run();
   setMaintenanceCache(enabled);
 }
 

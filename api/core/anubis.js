@@ -224,6 +224,17 @@ export function anubisRequestParts(request) {
   return [url, pairs];
 }
 
+/** What the program answered, as a Response, unpacked when it was compressed. */
+export function anubisResponse({ status, headers: pairs, body }) {
+  const headers = new Headers();
+  for (const [name, value] of pairs) headers.append(name, value);
+  const bytes = body.byteLength ? body : null;
+  if (headers.get("Content-Encoding") !== "gzip") return new Response(bytes, { status, headers });
+  headers.delete("Content-Encoding");
+  headers.delete("Content-Length");
+  return new Response(bytes && new Response(bytes).body.pipeThrough(new DecompressionStream("gzip")), { status, headers });
+}
+
 let running;
 
 // The Durable Object that runs the one Anubis for the whole forum, so its
@@ -260,9 +271,7 @@ export class AnubisRuntime {
       running = undefined; // the program died; the next request starts a fresh one
       throw error;
     }
-    const headers = new Headers();
-    for (const [name, value] of answer.headers) headers.append(name, value);
-    return new Response(answer.body.byteLength ? answer.body : null, { status: answer.status, headers });
+    return anubisResponse(answer);
   }
 }
 
@@ -273,8 +282,9 @@ function askInit(request, url, withBody) {
   headers.set("X-Forwarded-Host", url.host);
   headers.set("X-Forwarded-Uri", url.pathname + url.search);
   headers.set("X-Original-Uri", url.pathname + url.search);
-  // Anubis answers uncompressed; Cloudflare compresses for the visitor.
-  headers.delete("Accept-Encoding");
+  // Anubis turns away one in 64 challenges from anyone who can't take gzip
+  // (lib/http.go), so it always hears that we can; anubisResponse unpacks it.
+  headers.set("Accept-Encoding", "gzip");
   const init = { method: request.method, headers, redirect: "manual", signal: AbortSignal.timeout(ASK_TIMEOUT_MS) };
   if (!withBody) {
     // proxy_pass_request_body off: the check never needs the body.
@@ -310,6 +320,20 @@ function jsonReply(status, error) {
 }
 
 /**
+ * Anubis only sends visitors on to the hosts it was started with. A forum
+ * without SITE_ORIGIN (a fresh copy on workers.dev) has none to give it, and
+ * Anubis would redirect anywhere. There, only the host the visitor is on and
+ * the admin host are fine.
+ */
+function leavesForum(answer, url, env) {
+  const location = answer.headers.get("Location");
+  if (!location || hostOf(env?.SITE_ORIGIN)) return false;
+  if (!URL.canParse(location, url)) return true;
+  const { host } = new URL(location, url);
+  return !host || ![url.host, hostOf(env?.ADMIN_ORIGIN)].includes(host);
+}
+
+/**
  * anubisProxy(request, env) -> Anubis's answer for a /.within.website/**
  * request (challenge page, assets, pass endpoint), untouched; null for any
  * other path or when Anubis isn't configured.
@@ -318,6 +342,7 @@ export async function anubisProxy(request, env) {
   const url = new URL(request.url);
   if (!url.pathname.startsWith(ANUBIS_RESERVED_PREFIX) || !captchaConfigured(env)) return null;
   const answer = await ask(request, env, url.pathname + url.search, true);
+  if (answer && leavesForum(answer, url, env)) return jsonReply(400, "That link leads to another site.");
   return answer || new Response("Anubis can't be reached right now. Try again in a moment!", {
     status: 503,
     headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "5" },

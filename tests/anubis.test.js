@@ -22,7 +22,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
-  ANUBIS_API_CHALLENGE_ERROR, ANUBIS_CHECK_PATH, AnubisRuntime, anubisCheck, anubisEnv, anubisProxy, anubisRequestParts,
+  ANUBIS_API_CHALLENGE_ERROR, ANUBIS_CHECK_PATH, AnubisRuntime, anubisCheck, anubisEnv, anubisProxy, anubisRequestParts, anubisResponse,
 } from "../api/core/anubis.js";
 import worker, { AnubisRuntime as ExportedRuntime } from "../worker.js";
 
@@ -48,7 +48,7 @@ const page = (path, init = {}) => new Request("https://forum.test" + path, init)
 test("a page that passes the check is served, and Anubis gets nginx's forwarding headers", async () => {
   const anubis = fakeAnubis(() => new Response(null, { status: 200 }));
   const request = page("/thread/4?x=1", {
-    headers: { "CF-Connecting-IP": "203.0.113.9", "Accept-Encoding": "gzip", "User-Agent": "Firefox" },
+    headers: { "CF-Connecting-IP": "203.0.113.9", "Accept-Encoding": "br", "User-Agent": "Firefox" },
   });
   assert.equal(await anubisCheck(request, envWith(anubis)), null);
   const [{ name, request: asked }] = anubis.asked;
@@ -60,8 +60,29 @@ test("a page that passes the check is served, and Anubis gets nginx's forwarding
   assert.equal(asked.headers.get("X-Forwarded-Uri"), "/thread/4?x=1");
   assert.equal(asked.headers.get("X-Forwarded-Host"), "forum.test");
   assert.equal(asked.headers.get("X-Forwarded-Proto"), "https");
-  assert.equal(asked.headers.get("Accept-Encoding"), null);
+  assert.equal(asked.headers.get("Accept-Encoding"), "gzip");
   assert.equal(asked.headers.get("User-Agent"), "Firefox");
+});
+
+test("a compressed answer is unpacked", async () => {
+  const packed = await new Response(new Blob(["hello"]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
+  const headers = [["Content-Encoding", "gzip"], ["Content-Length", String(packed.byteLength)], ["Set-Cookie", "a=1"], ["Set-Cookie", "b=2"]];
+  const answer = anubisResponse({ status: 200, headers, body: new Uint8Array(packed) });
+  assert.equal(await answer.text(), "hello");
+  assert.deepEqual([answer.headers.get("Content-Encoding"), answer.headers.get("Content-Length")], [null, null]);
+  assert.deepEqual(answer.headers.getSetCookie(), ["a=1", "b=2"]);
+  assert.equal(anubisResponse({ status: 302, headers: [["Content-Encoding", "gzip"]], body: new Uint8Array() }).body, null);
+});
+
+test("a forum that doesn't know its own address never sends a visitor to another site", async () => {
+  const goTo = async (location, extra) => {
+    const anubis = fakeAnubis(() => new Response(null, { status: 302, headers: { Location: location } }));
+    return (await anubisProxy(page("/.within.website/x/pass"), envWith(anubis, extra))).status;
+  };
+  for (const away of ["https://evil.test/", "//evil.test/x", "http://"]) assert.equal(await goTo(away), 400, away);
+  for (const home of ["/thread/4", "https://forum.test/"]) assert.equal(await goTo(home), 302, home);
+  assert.equal(await goTo("https://admin.test/", { ADMIN_ORIGIN: "https://admin.test" }), 302);
+  assert.equal(await goTo("https://evil.test/", { SITE_ORIGIN: "https://forum.test" }), 302, "Anubis checks it itself then");
 });
 
 test("a visitor can't plant an address in the query or in forwarding headers", async () => {

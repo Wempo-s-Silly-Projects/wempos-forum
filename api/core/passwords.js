@@ -38,7 +38,23 @@ const HASH_PATTERN = new RegExp(`^[0-9a-fA-F]{${HASH_BITS / 4}}$`);
 
 export const isValidPassword = (value) => typeof value === "string" && value.length >= 12 && value.length <= 128;
 export const isValidPasswordPepper = (value) => typeof value === "string" && value.length >= 32 && value.length <= 256;
-export const isValidSetupSecret = (value) => typeof value === "string" && value.length >= 32 && value.length <= 4096;
+
+// Whoever types the setup secret first owns the forum, so one that anybody
+// would try isn't enough: a few characters or a word over and over, or
+// counting ("12345...", "abcde...").
+const MIN_SECRET_VARIETY = 8;
+
+function isEasyToGuess(secret) {
+  if (new Set(secret).size < MIN_SECRET_VARIETY) return true;
+  const half = Math.floor(secret.length / 2);
+  // The shift where the secret first lines up with itself is its repeating part.
+  const repeats = Array.from({ length: half }, (_, index) => index + 1).some((shift) => secret.startsWith(secret.slice(shift)));
+  const steps = [...secret.slice(1)].filter((_, index) => Math.abs(secret.charCodeAt(index + 1) - secret.charCodeAt(index)) <= 1);
+  return repeats || steps.length > half;
+}
+
+export const isValidSetupSecret = (value) =>
+  typeof value === "string" && value.length >= 32 && value.length <= 4096 && !isEasyToGuess(value);
 
 async function derivePassword(password, saltHex, pepper) {
   if (!isValidPasswordPepper(pepper)) {
