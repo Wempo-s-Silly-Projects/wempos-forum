@@ -78,6 +78,8 @@ test("a guest who only reads writes no row", async () => {
   for (const path of ["/api/posts", "/api/posts?board=general", "/api/posts/1", "/api/posts/1", "/api/search?q=post", "/api/version", "/api/profiles/Ann"]) {
     assert.ok((await visit(path, { cookie: first.cookie })).status < 500, path);
   }
+  const vitals = await visit("/api/vitals", { cookie: first.cookie, body: { route: "post", metrics: { LCP: 1200, CLS: 0.02 } } });
+  assert.equal(vitals.status, 204);
   assert.equal(written() - before, 0);
   assert.equal(pendingCount("view:1"), 2, "held, not dropped");
 });
