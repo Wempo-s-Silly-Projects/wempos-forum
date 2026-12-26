@@ -73,6 +73,9 @@ export class SmokeFailure extends Error {
 // going at some Cloudflare location.
 export class OtherBuild extends SmokeFailure {}
 
+// There was nothing to look at and that is allowed, so this is no failure.
+export class NotChecked extends Error {}
+
 // Only our own messages are known to be safe to print.
 export function failure(error: unknown): { readonly detail: string; readonly otherBuild?: boolean } {
   if (error instanceof OtherBuild) return { detail: error.message, otherBuild: true };

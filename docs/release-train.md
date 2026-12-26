@@ -142,7 +142,10 @@ itself after a direct release.
   again and live connections reconnect.
 - **Beta** gets the same upload, test and rollback, and is watched for one
   minute. A red GitHub check or a migration that isn't applied yet only prints
-  a warning there.
+  a warning there. Beta may also be empty (no owner, no threads, no replies):
+  what can't be looked at is counted as "not checked". An empty feed is only
+  believed when there is no owner or the sitemap has no threads either. The
+  live site always refuses an empty forum.
 - **Wempo Accounts** rides the same train. `release.mjs` in its repository
   fetches one pinned commit of this one and runs `deploy.ts --app accounts
   --root <its folder>` when its `main` moves. A change to the train reaches
