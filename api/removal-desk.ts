@@ -132,7 +132,7 @@ const requestFields = (row: Row, now: number) => ({
 
 async function copySearchState(env: Env) {
   const row = await forumDb(env).prepare(
-    "SELECT (SELECT COUNT(*) FROM print_queue) AS waiting, (SELECT COUNT(*) FROM image_prints WHERE state = 'failed') AS failed, (SELECT MAX(id) FROM image_prints) AS latest",
+    "SELECT (SELECT COUNT(*) FROM (SELECT 1 FROM print_queue LIMIT 1000)) AS waiting, (SELECT COUNT(*) FROM image_prints WHERE state = 'failed') AS failed, (SELECT MAX(id) FROM image_prints) AS latest",
   ).first<Row>();
   return { working: canFingerprint(env), waiting: Number(row?.waiting) || 0, failed: Number(row?.failed) || 0, latest: Number(row?.latest) || 0 };
 }

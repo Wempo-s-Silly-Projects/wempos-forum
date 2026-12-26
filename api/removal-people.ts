@@ -59,7 +59,9 @@ export interface AlertResult { readonly userId: number; readonly channel: AlertC
 // The owner(s) and every second responder who can act right now.
 export async function removalPeople(db: ForumDb): Promise<RemovalPerson[]> {
   const { results = [] } = await db.prepare(
-    "SELECT u.id, r.alert_email FROM users u LEFT JOIN removal_responders r ON r.user_id = u.id " +
+    // The few candidates first, by index: starting from users would read every member.
+    `WITH candidates AS (SELECT id FROM users WHERE role = '${ROLE_OWNER_DB}' UNION SELECT user_id FROM removal_responders) ` +
+      "SELECT u.id, r.alert_email FROM candidates c CROSS JOIN users u ON u.id = c.id LEFT JOIN removal_responders r ON r.user_id = u.id " +
       `WHERE (u.role = '${ROLE_OWNER_DB}' OR (r.user_id IS NOT NULL AND u.role = '${ROLE_ADMIN_DB}')) AND NOT ${ACTIVE_BAN_SQL("u.id")} ` +
       // The same rule as when they were added, in case the account changed since.
       `AND (u.role = '${ROLE_OWNER_DB}' OR (EXISTS (SELECT 1 FROM member_facts f WHERE f.user_id = u.id AND f.age_bracket = '18+') ` +

@@ -81,6 +81,9 @@ CREATE TABLE image_prints (
   CHECK ((state = 'done') = (print IS NOT NULL) AND (print IS NULL) = (sealed IS NULL))
 );
 
+-- The responder screen counts the ones that failed.
+CREATE INDEX idx_image_prints_failed ON image_prints(id) WHERE state = 'failed';
+
 -- Pictures waiting for a fingerprint. Filled by the triggers below so the
 -- minute cron reads one row instead of searching every picture table.
 CREATE TABLE print_queue (
