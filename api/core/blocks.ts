@@ -53,5 +53,5 @@ export const viewerBlockFilterSql = gate.viewerBlockFilterSql;
 // they get from a block-filtered list is exactly what a guest gets.
 export async function hasBlockPairs(env: Pick<Env, "FORUM_DB">, viewer: Parameters<typeof gate.viewerBlockFilterSql>[0]): Promise<boolean> {
   if (!viewer || !viewerBlockFilterSql(viewer, "x")) return false;
-  return (await blockedIdList(env, viewer.id)).length > 0;
+  return gate.hasAnyBlock(env, viewer.id);
 }

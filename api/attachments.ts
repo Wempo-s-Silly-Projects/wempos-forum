@@ -34,6 +34,7 @@ import {
   sniffImageMime,
 } from "./core/images.ts";
 import { assembledGifBytes, GIF_FIELD } from "./gifs.ts";
+import { isNciiBlockedHash, isRemovedUpload, REMOVED_IMAGE_MESSAGE } from "./core/removed-images.ts";
 import { wroteRow } from "./core/write-result.ts";
 
 export const MAX_ATTACHMENT_FILES = 3;
@@ -160,7 +161,7 @@ export async function readComposedBody(request: Request, env: Env, options: Comp
       const hash = await sha256Hex(clean);
       // TAKE IT DOWN (migration 0129): bytes removed under a request can't
       // be posted again, by anyone.
-      if (await isNciiBlockedHash(forumDb(env), hash)) throw new HttpError(400, "this image can't be posted here.");
+      if (await isRemovedUpload(forumDb(env), inspected)) throw new HttpError(400, REMOVED_IMAGE_MESSAGE);
       const canonical = await lookupCanonicalByHash(forumDb(env), hash);
       // options.autoApprove: the author is an admin or the owner, so the
       // upload skips the review queue (insertAttachments still refuses
@@ -202,7 +203,8 @@ async function gifReferenceEntries(db: ForumDb, gifIds: readonly string[], repla
     const gif = await db.prepare(
       "SELECT id, hash, mime FROM gifs WHERE id = ? AND status = 'approved' " +
       "AND EXISTS (SELECT 1 FROM gif_chunks c WHERE c.gif_id = gifs.id) " +
-      "AND NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = gifs.hash) LIMIT 1",
+      "AND NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = gifs.hash) " +
+      "AND NOT EXISTS (SELECT 1 FROM ncii_hashes n WHERE n.hash = gifs.hash) LIMIT 1",
     ).bind(id).first();
     if (!gif) {
       // Exact retries are identified before this parser runs. If the library
@@ -236,12 +238,6 @@ async function gifReferenceEntries(db: ForumDb, gifIds: readonly string[], repla
 export async function sha256Hex(bytes: BufferSource): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-// Hashes removed under a TAKE IT DOWN request (api/take-it-down.ts).
-export async function isNciiBlockedHash(db: ForumDb, hash: unknown): Promise<boolean> {
-  if (typeof hash !== "string" || !hash) return false;
-  return Boolean(await db.prepare("SELECT 1 FROM ncii_hashes WHERE hash = ? LIMIT 1").bind(hash).first());
 }
 
 // Content-addressed lookup (v2.5): finds existing approved content by hash.
@@ -511,7 +507,7 @@ async function handleAttachmentAdminRoutes(request: Request, env: Env, path: str
     if (!pending) throw new HttpError(404, "couldn't find that attachment.");
     // Approving would lift the hash's revocation; removed-under-TAKE-IT-DOWN
     // bytes must stay down, so reject is the only way out for these.
-    if (await isNciiBlockedHash(db, pending.hash)) throw new HttpError(409, "this image can't be posted here.");
+    if (await isNciiBlockedHash(db, pending.hash)) throw new HttpError(409, REMOVED_IMAGE_MESSAGE);
     const results = await db.batch([
       db.prepare(
         "UPDATE attachments SET status = 'approved', version = ? WHERE id = ? AND status = 'pending'",
