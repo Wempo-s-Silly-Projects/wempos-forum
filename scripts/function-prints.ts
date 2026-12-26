@@ -25,11 +25,14 @@
 //   ""        the code that runs when the module loads
 //   "#name"   a top-level function, or a constant that only holds plain data
 //             or a function: loading it does nothing by itself
-//   "x.0"     the body of the first function inside scope x, and so on down
-// A scope's hash covers its own tokens. Functions inside it show up as a
+//   "x.0"     the first function body or branch inside scope x, and so on down.
+//             A branch is what an if or a case holds, or everything after an
+//             if that returns or throws: most of a handler comes after its
+//             "not my page" check
+// A scope's hash covers its own tokens. Scopes inside it show up as a
 // marker, and comments, layout and types don't count.
 //
-// What a test depends on in a file is then: the "" scope, the bodies it ran,
+// What a test depends on in a file is then: the "" scope, the ones it ran,
 // and every #name those mention, followed until nothing new turns up. Same
 // hashes for all of that means the test would run the same code.
 //
@@ -44,6 +47,7 @@ import type { AnyNode, Expression, ModuleDeclaration, Pattern, Program, Statemen
 export interface Scope {
   id: string;
   end: number; // where the function ends, which is how V8's coverage names it; -1 when it isn't one
+  branch?: [start: number, end: number]; // where a branch is
   hash: string;
   uses: string[]; // the #names and imported names its tokens mention
 }
@@ -57,7 +61,7 @@ export interface Module {
   whole: string[]; // imported as one object, where a new export shows; "*" when it can't be told what
 }
 
-interface Piece { id: string; start: number; end: number; functionEnd: number }
+interface Piece { id: string; start: number; end: number; functionEnd: number; marker?: string }
 interface Open extends Piece { children: number; hash: ReturnType<typeof createHash>; words: Set<string> }
 type TopLevel = Statement | ModuleDeclaration;
 
@@ -165,7 +169,7 @@ function cut(code: string, tokens: readonly Token[], pieces: readonly Piece[], k
       if (piece.id === "") { // a function body: named after its place in the scope around it
         scope.id = `${parent.id}.${parent.children}`;
         parent.children += 1;
-        parent.hash.update("\0{function}");
+        parent.hash.update(`\0{${piece.marker ?? "function"}}`);
       }
       all.push(scope);
       open.push(scope);
@@ -178,7 +182,62 @@ function cut(code: string, tokens: readonly Token[], pieces: readonly Piece[], k
     if (known.has(text)) scope.words.add(text);
     last = token.end;
   }
-  return all.map(({ id, functionEnd, hash, words }) => ({ id, end: functionEnd, hash: hash.digest("hex").slice(0, 24), uses: [...words] }));
+  return all.map(({ id, start: from, end, functionEnd, marker, hash, words }) => ({
+    id, end: functionEnd, ...(marker === undefined ? {} : { branch: [from, end] }), hash: hash.digest("hex").slice(0, 24), uses: [...words],
+  }));
+}
+
+function boundNames(pattern: Pattern): string[] {
+  switch (pattern.type) {
+    case "Identifier": return [pattern.name];
+    case "ObjectPattern": return pattern.properties.flatMap((item) => boundNames(item.type === "RestElement" ? item.argument : item.value));
+    case "ArrayPattern": return pattern.elements.flatMap((item) => (item ? boundNames(item) : []));
+    case "RestElement": return boundNames(pattern.argument);
+    case "AssignmentPattern": return boundNames(pattern.left);
+    default: return [];
+  }
+}
+
+function leaves(statement: Statement): boolean {
+  const last = statement.type === "BlockStatement" ? statement.body.at(-1) : statement;
+  return last !== undefined && ["ReturnStatement", "ThrowStatement", "ContinueStatement", "BreakStatement"].includes(last.type);
+}
+
+// The branches of a file. Declaring a name in one can change what the same
+// name means in code before it, which did run. Those names go in the marker,
+// so that adding one shows in the scope around the branch.
+function findBranches(program: Program, tokens: readonly Token[], code: string): Piece[] {
+  const pieces: Piece[] = [];
+  const add = (body: readonly Statement[], kind: string, around: AnyNode, shared: boolean): void => {
+    const [first, last] = [body[0], body.at(-1)];
+    if (!first || !last) return;
+    const names = shared ? body.flatMap((node) => (node.type === "VariableDeclaration" ? node.declarations.flatMap(({ id }) => boundNames(id))
+      : node.type === "FunctionDeclaration" || node.type === "ClassDeclaration" ? [node.id.name] : [])) : [];
+    for (const statement of body) {
+      everyNode(statement, (node) => {
+        if (node.type === "VariableDeclaration" && node.kind === "var") names.push(...node.declarations.flatMap(({ id }) => boundNames(id)));
+      });
+    }
+    const wanted = new Set(names);
+    const clash = wanted.size === 0 ? [] : tokens.filter(({ start, end }) => start >= around.start && end <= around.end && (start < first.start || start >= last.end))
+      .map(({ start, end }) => code.slice(start, end)).filter((text) => wanted.has(text));
+    pieces.push({ id: "", start: first.start, end: last.end, functionEnd: -1, marker: [kind, ...new Set(clash)].join(" ") });
+  };
+  const walk = (node: AnyNode, around: AnyNode): void => {
+    const inside = node.type === "FunctionDeclaration" || node.type === "FunctionExpression" || node.type === "ArrowFunctionExpression" ? node : around;
+    if (node.type === "IfStatement") {
+      for (const branch of [node.consequent, node.alternate]) if (branch?.type === "BlockStatement") add(branch.body, "branch", inside, false);
+    }
+    if (node.type === "SwitchCase") add(node.consequent, "case", inside, true);
+    if (node.type === "BlockStatement") {
+      node.body.forEach((statement, index) => {
+        if (statement.type === "IfStatement" && leaves(statement.consequent)) add(node.body.slice(index + 1), "rest", inside, true);
+      });
+    }
+    for (const child of children(node)) walk(child, inside);
+  };
+  walk(program, program);
+  return pieces;
 }
 
 // `code` is plain JavaScript; null when it doesn't parse as a module.
@@ -209,6 +268,7 @@ export function readModule(code: string): Module | null {
     if (node.type !== "FunctionDeclaration" && node.type !== "FunctionExpression" && node.type !== "ArrowFunctionExpression") return;
     pieces.push({ id: "", start: node.body.start, end: node.body.end, functionEnd: node.end });
   });
+  pieces.push(...findBranches(program, tokens, code));
   pieces.sort((a, b) => a.start - b.start || b.end - a.end);
   const imported = readImports(program);
   const words = new Set([...known, ...imported.names.map(({ local }) => local)]);
@@ -225,15 +285,26 @@ export function toJavaScript(path: string, source: string): string | null {
   }
 }
 
-// The scopes of the functions that ran, given the end offsets V8 reported. A
-// function counts as run when any function ending at the same place did, and so
-// does everything around it.
-export function ranScopes(module: Module, ends: ReadonlySet<number>): string[] {
-  const ran = new Set<string>();
+export interface Report { ends: ReadonlySet<number>; skipped: readonly (readonly [number, number])[] }
+
+// The scopes that ran, given what V8 reported: where the functions that ran
+// end, and the stretches in them that didn't. A function counts as run when
+// any function ending at the same place did, and so does everything around it.
+// The only way into a branch is its first statement, so it didn't run when that
+// was skipped; the last one is asked too, to be sure. (V8 cuts what it skipped
+// into pieces around a switch, so the whole branch may not be in one of them.)
+export function ranScopes(module: Module, { ends, skipped }: Report): string[] {
+  const parentOf = (id: string): string => id.slice(0, id.lastIndexOf("."));
+  const ran = new Set<string>([""]);
+  const wasSkipped = (at: number): boolean => skipped.some(([start, end]) => start <= at && at < end);
   for (const { id, end } of module.scopes) {
     if (end < 0 || !ends.has(end)) continue;
     const parts = id.split(".");
     parts.forEach((_, index) => ran.add(parts.slice(0, index + 1).join(".")));
+  }
+  for (const { id, branch } of module.scopes) {
+    if (!branch || !ran.has(parentOf(id))) continue;
+    if (!wasSkipped(branch[0]) || !wasSkipped(branch[1] - 1)) ran.add(id);
   }
   ran.delete("");
   return module.scopes.map(({ id }) => id).filter((id) => ran.has(id));

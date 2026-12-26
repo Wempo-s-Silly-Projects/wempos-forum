@@ -34,7 +34,7 @@
 // day (some tests look at the calendar). With no records it runs everything.
 //
 // Code counts function by function: the list says which functions of a module
-// the test ran. An edit inside a function it never entered, or a new helper
+// the test ran. An edit inside a function or branch it never entered, or a new helper
 // that nothing it ran mentions, doesn't bring it back
 // (scripts/function-prints.ts). A file read as text counts whole.
 //
@@ -49,10 +49,10 @@ import { availableParallelism } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { printOf, ranScopes, readModule, toJavaScript } from "./function-prints.ts";
-import type { Module } from "./function-prints.ts";
+import type { Module, Report } from "./function-prints.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const RECORD_VERSION = 2;
+const RECORD_VERSION = 3;
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 // Node's own patterns for `node --test` (nodejs.org/api/test.html), so this
 // finds exactly the files `pnpm test` finds.
@@ -106,7 +106,7 @@ export class Hasher {
   // know later what a file looked like when a test last passed.
   constructor({ root, cache }: Options) {
     this.root = root;
-    this.#kept = join(cache, "modules");
+    this.#kept = join(cache, "modules-2");
     mkdirSync(this.#kept, { recursive: true });
     const imports = readPackage(root).imports ?? {};
     this.#aliases = Object.entries(imports).flatMap(([from, to]) => {
@@ -364,22 +364,31 @@ interface Input { kind: string; path: string; ran?: string }
 export function readTrace(root: string, trace: string, hasher: Hasher): Input[] {
   const inputs: Input[] = [];
   const loadedBy = new Map<string, Set<string>>();
-  const ran = new Map<string, Map<string, string>>();
+  const ran = new Map<string, Map<string, Report[]>>();
   for (const line of new Set(trace.split("\n").filter(Boolean))) {
-    const [kind = "", target = "", pid = "", ends = ""] = line.split("\t");
+    const [kind = "", target = "", pid = "", ends = "", skipped = ""] = line.split("\t");
     const path = kind === "o" || kind === "s" ? target : relative(root, target) || ".";
     if (kind === "m") loadedBy.set(path, (loadedBy.get(path) ?? new Set()).add(pid));
-    else if (kind === "x") ran.set(path, (ran.get(path) ?? new Map<string, string>()).set(pid, ends));
+    else if (kind === "x") {
+      const reports = ran.get(path) ?? new Map<string, Report[]>();
+      const report = { ends: new Set(ends.split(",").map(Number)), skipped: skipped.split(",").filter(Boolean).map((range): [number, number] => {
+        const [start = 0, end = 0] = range.split("-").map(Number);
+        return [start, end];
+      }) };
+      // A process can load a file more than once; every load has to be known.
+      reports.set(pid, [...(reports.get(pid) ?? []), ...(ends === "" ? [] : [report])]);
+      ran.set(path, reports);
+    }
     else inputs.push({ kind, path });
   }
   const whole = new Set(inputs.filter(({ kind }) => kind === "c").map(({ path }) => path));
   const sourceRead = inputs.some(({ kind }) => kind === "s");
   for (const [path, pids] of loadedBy) {
     if (whole.has(path)) continue;
-    const reports = [...pids].map((pid) => ran.get(path)?.get(pid) ?? "");
-    const module = sourceRead || reports.includes("") ? null : hasher.module(path);
-    const scopes = module && ranScopes(module, new Set(reports.flatMap((ends) => ends.split(",").map(Number))));
-    inputs.push(scopes ? { kind: "f", path, ran: scopes.join(",") } : { kind: "c", path });
+    const reports = [...pids].map((pid) => ran.get(path)?.get(pid) ?? []);
+    const module = sourceRead || reports.some((known) => known.length === 0) ? null : hasher.module(path);
+    const scopes = module && new Set(reports.flat().flatMap((report) => ranScopes(module, report)));
+    inputs.push(scopes ? { kind: "f", path, ran: [...scopes].sort().join(",") } : { kind: "c", path });
   }
   return inputs.filter(({ kind }) => kind !== "s");
 }

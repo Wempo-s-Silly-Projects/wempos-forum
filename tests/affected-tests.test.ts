@@ -215,3 +215,46 @@ test("what ran is believed only when it is known: a killed process or a read of 
   repo.write("src/lib.ts", lib.replace("return 2", "return 3"));
   assert.deepEqual(repo.selected(), ["tests/killed.test.ts", "tests/late.test.ts", "tests/text.test.ts"]);
 });
+
+// Like the forum's own handlers: every request passes through, few get far.
+const HANDLER = `
+export function handle(path: string, late: boolean): string | null {
+  const limit = Number("3");
+  if (path !== "/mine") return null;
+  if (late) {
+    return "late".slice(0, limit);
+  }
+  switch (path) {
+    case "/other": return "never";
+    default: break;
+  }
+  const answer = "answer";
+  return answer.slice(0, limit);
+}
+`;
+const PASSES = "tests/passes.test.ts";
+const STAYS = "tests/stays.test.ts";
+const BRANCH_EDITS: readonly { name: string; from: string; to: string; back: readonly string[] }[] = [
+  { name: "the part after the check", from: '"answer"', to: '"changed"', back: [STAYS] },
+  { name: "a new line in that part", from: "  const answer", to: "  const more = 1;\n  const answer", back: [STAYS] },
+  { name: "a branch nobody takes", from: '"late".slice', to: '"later".slice', back: [] },
+  { name: "a case nobody reaches", from: '"never"', to: '"ever"', back: [] },
+  { name: "the check itself", from: '"/mine"', to: '"/ours"', back: [PASSES, STAYS] },
+  { name: "code before the check", from: 'Number("3")', to: 'Number("4")', back: [PASSES, STAYS] },
+  { name: "a name in that part that code before it also uses", from: "  const answer", to: "  const Number = 1;\n  const answer", back: [PASSES, STAYS] },
+  { name: "a var that reaches out of its branch", from: '    return "late"', to: '    var Number = 1;\n    return "late"', back: [PASSES, STAYS] },
+];
+
+test("an edit in a branch brings back only the tests that got into it", async (t) => {
+  const repo = makeRepo(t, {
+    "src/handler.ts": HANDLER,
+    [PASSES]: `${HEAD} import { handle } from "../src/handler.ts"; test("p", () => { assert.equal(handle("/else", false), null); });`,
+    [STAYS]: `${HEAD} import { handle } from "../src/handler.ts"; test("s", () => { assert.equal(handle("/mine", false), "ans"); });`,
+  });
+  assert.deepEqual((await repo.run()).failed, []);
+  for (const { name, from, to, back } of BRANCH_EDITS) {
+    assert.ok(HANDLER.includes(from), name);
+    repo.write("src/handler.ts", HANDLER.replace(from, to));
+    assert.deepEqual(repo.selected(), back, name);
+  }
+});

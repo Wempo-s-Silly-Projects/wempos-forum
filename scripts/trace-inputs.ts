@@ -26,9 +26,10 @@
 // A line is "<kind>\t<absolute path>":
 //   c  the file's content (or that it is missing)
 //   m  a module that was loaded, then a tab and the process that loaded it
-//   x  the functions of that module this process ran: a tab, the process, a
-//      tab, where each one ends. No x for an m (the process was killed) means
-//      nobody knows, so the whole file counts.
+//   x  what of that module this process ran: a tab, the process, a tab, where
+//      each function that ran ends, a tab, the stretches inside those that
+//      didn't run. No x for an m (the process was killed) means nobody knows,
+//      so the whole file counts.
 //   s  a function's source text was read, so every loaded file counts whole
 //   e  only whether it exists, and as what
 //   d  a folder's direct entries
@@ -66,13 +67,13 @@ if (root && out && strip && !Reflect.has(process, started)) {
   start(root, out, strip);
 }
 
-// Asks V8 which functions run from here on. Reading it is synchronous, so it
+// Asks V8 which functions, and which branches in them, run from here on. Reading it is synchronous, so it
 // also works in the last moment before the process ends.
 function watchFunctions(): () => Profiler.ScriptCoverage[] {
   const session = new Session();
   session.connect();
   session.post("Profiler.enable");
-  session.post("Profiler.startPreciseCoverage", { callCount: false, detailed: false });
+  session.post("Profiler.startPreciseCoverage", { callCount: false, detailed: true });
   return () => {
     let scripts: Profiler.ScriptCoverage[] = [];
     session.post("Profiler.takePreciseCoverage", (error, result) => { if (!error) scripts = result.result; });
@@ -198,14 +199,15 @@ function start(rootDir: string, outFile: string, stripDir: string): void {
   // --- which functions ran ---------------------------------------------------
   const ranFunctions = watchFunctions();
   const finish = (): void => {
-    const ends = new Map<string, Set<number>>();
     for (const { url, functions } of ranFunctions()) {
       const path = url.startsWith("file:") ? fileURLToPath(url) : null;
       if (path === null || !insideRepo(path)) continue;
-      const ran = functions.flatMap(({ ranges }) => ranges.slice(0, 1).filter(({ count }) => count > 0).map(({ endOffset }) => endOffset));
-      ends.set(path, new Set([...(ends.get(path) ?? []), ...ran]));
+      const ran = functions.filter(({ ranges }) => (ranges[0]?.count ?? 0) > 0);
+      const ends = [...new Set(ran.flatMap(({ ranges }) => ranges.slice(0, 1).map(({ endOffset }) => endOffset)))];
+      const skipped = ran.flatMap(({ ranges }) => ranges.slice(1).filter((range) => range.count === 0 &&
+        !ranges.some((other) => other.count > 0 && other.startOffset >= range.startOffset && other.endOffset <= range.endOffset)));
+      write(`x\t${path}\t${process.pid}\t${ends.join(",")}\t${skipped.map(({ startOffset, endOffset }) => `${startOffset}-${endOffset}`).join(",")}`);
     }
-    for (const [path, ran] of ends) write(`x\t${path}\t${process.pid}\t${[...ran].sort((a, b) => a - b).join(",")}`);
   };
   // Wrapping emit instead of listening for "exit": other listeners still run
   // code, and this has to come after the last of them.
