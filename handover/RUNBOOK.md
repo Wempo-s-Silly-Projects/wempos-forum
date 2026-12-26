@@ -260,12 +260,20 @@ pnpm exec wrangler d1 execute wempo-forum-data-restored --remote --command "SELE
    `database_name` and `database_id` (`pnpm exec wrangler d1 list` shows it).
 2. Apply newer migrations:
    `D1_DATABASE=wempo-forum-data-restored pnpm run db:migrate:remote`.
-3. **Commit that change to `production` and push it** (step 10). If you only
-   deploy it from your computer, the next push puts the old database back.
+3. **Commit that change to `production` and push it** (step 10). The deploy
+   refuses a different database unless the commit says it's on purpose, so use
+   this commit:
+
+   ```bash
+   git commit -am "fix: use the restored database" -m "Release-Ack: d1"
+   ```
+
+   If you only deploy it from your computer, the next push puts the old
+   database back.
 4. **Do the same for the accounts site**, which uses the same database: the
    `database_name` and `database_id` in `wrangler.toml` of
-   <https://github.com/Wempo-s-Silly-Projects/wempo-accounts>, on `main`.
-   Pushing there deploys it live.
+   <https://github.com/Wempo-s-Silly-Projects/wempo-accounts>, on `main`,
+   with the same `Release-Ack: d1` line. Pushing there deploys it live.
 5. The secrets are still on the Workers, so leave them alone. Only if the
    Worker itself was deleted: `pnpm handover:unseal <envelope> --identity
    ~/.wempos-forum/trustee.key --wrangler`.
@@ -280,11 +288,22 @@ Cloudflare Workers Builds deploy it.
 ```bash
 git switch production && git pull
 git add wrangler.toml && git commit -m "fix: what you changed"
+git push origin HEAD:refs/heads/release/fix     # GitHub checks it, nothing goes live
+```
+
+Wait until `Check` and `Browser check` are green on that commit on GitHub (10
+to 30 minutes). The deploy refuses a commit without them. Then, **LIVE**:
+
+```bash
 git push origin production
 ```
 
-If Builds isn't working, run `pnpm run deploy` from that same branch. Never a
-bare `wrangler deploy` (it ships without a version stamp), never from
+Cloudflare tests the new version before visitors get it, and puts the old one
+back if a test fails. The build log ends with `SHIPPED` when it worked. If it
+says anything else, or Builds isn't working, see WHAT-BREAKS-IF.md, "Pushes to
+`production` don't go live". It also has the way to deploy by hand.
+
+Never a bare `wrangler deploy` (it skips all those tests), never from
 `development` (that puts beta code on the live site), and never force-push.
 To undo a deploy, see WHAT-BREAKS-IF.md, "The site broke after a deploy".
 

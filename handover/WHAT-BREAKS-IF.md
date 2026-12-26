@@ -556,25 +556,38 @@ file somebody posted. Tell members not to click past it.
 
 ### The site broke after a deploy
 
-**Did the change add a file in `migrations/`?** Look at the commit first.
+A new version tests itself, and puts the old one back if a test fails. Read the
+last lines of the build log first (**Workers & Pages**, **wempos-forum**,
+**Deployments**):
 
-**No migration.** Run `pnpm exec wrangler rollback` and pick the last good
-version (**LIVE**). Then **also** put a revert commit on `production`, or the
-next deploy brings the bug back:
+- **`STOPPED`** or **`ROLLED BACK`:** the old version is running, so there's no
+  hurry. Until a new version ships, don't change a setting or secret in
+  Cloudflare unless you must: that can put the failed version live.
+- **`SHIPPED`** or **`STUCK`**, and the site is broken: roll back yourself.
+
+**Roll back.** Run `pnpm exec wrangler rollback` and pick the last good version
+(**LIVE**). It's also a button in the dashboard: **wempos-forum**,
+**Deployments**, the old version, **Rollback**. Then **also** put a revert
+commit on `production`, or the next deploy brings the bug back:
 
 ```bash
 git switch production && git pull
-git revert --no-edit <the bad commit>
-git push origin production
+git revert --no-commit <the bad commit>
+git restore --source=HEAD --staged --worktree migrations
+git commit -m "revert: what broke"
 ```
 
-**There was a migration.** A rollback changes the **code only**, the database
-stays as it is. Old code on a new database gives errors like `no such column`
-or `no such table`. So don't roll back. If you already did, **go forward
+The `restore` line keeps the files in `migrations/`: without them the deploy is
+refused. Then push it the way RUNBOOK step 10 says.
+
+A rollback changes the **code only**, the database stays as it is. New
+migrations may only add things, so the old code should still work. If you do get
+errors like `no such column` or `no such table` after a rollback, **go forward
 again**: `pnpm exec wrangler rollback` lets you pick the newer version too. If
-it's still broken, [pause the site](#pause-the-site) and wait for someone who
-can write the small code fix. Rewinding the database is the last resort,
-because it loses every post since.
+it's still broken, or Cloudflare refuses to go back that far,
+[pause the site](#pause-the-site) and wait for someone who can write the small
+code fix. Rewinding the database is the last resort, because it loses every post
+since.
 
 Go through the healthy list after each step, sign-in included: a rollback can
 bring back the old value of a secret that was changed since that version.
@@ -616,21 +629,33 @@ again at <https://lookup.icann.org>.
 Look at the build log first (**Workers & Pages**, **wempos-forum**,
 **Deployments**). The usual reasons:
 
-- **The build failed:** read the last red lines. The live site keeps running
-  the old version, so there's no hurry.
+- **`STOPPED` because GitHub's checks aren't green yet:** the build only waits 5
+  minutes, and the checks can take longer. Wait until `Check` and `Browser
+  check` are green on your commit, then run the build again from its page.
+- **`STOPPED` for another reason, or `ROLLED BACK`:** the log says which test
+  failed. The live site keeps running the old version, so there's no hurry.
+  What each word means: [the release train](../docs/release-train.md).
 - **The build token was deleted or rolled:** choose a new one in **Settings**,
   **Builds**.
 - **The 3,000 free build minutes of this month are used up,** shared by all the
   sites and beta. They come back next month, not at midnight. Merge less, and
   let small fixes wait.
 
-If something really can't wait, deploy by hand. For that, use the live branch and nothing else.
-**LIVE**:
+If something really can't wait, deploy by hand, from the live branch and nothing
+else. It needs a Cloudflare API token: dashboard, **My Profile**, **API
+Tokens**, start from the **Edit Cloudflare Workers** template and add **D1**.
+The account ID is on the **Workers & Pages** page. **LIVE**:
 
 ```bash
 git switch production && git pull
-pnpm install --frozen-lockfile && pnpm run deploy
+pnpm install --frozen-lockfile
+read -rs CLOUDFLARE_API_TOKEN && export CLOUDFLARE_API_TOKEN    # paste the token, press Enter
+export CLOUDFLARE_ACCOUNT_ID=<the account ID>
+pnpm run deploy --doctor      # says what the token can't do yet, changes nothing
+pnpm run deploy --by-hand
 ```
+
+Delete the token in the dashboard afterwards. (Not rehearsed yet.)
 
 ---
 
