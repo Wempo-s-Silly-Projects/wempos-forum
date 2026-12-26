@@ -42,7 +42,31 @@ Sundays at 09:00 it takes a sealed backup and drills it. Results:
 
 ## Rehearsal
 
-Not done yet. The plan: a fresh agent that has never seen this repository
-gets only this kit, a sealed backup, a rehearsal envelope and a key, and is
-timed from a bare folder to a working forum with the data back. Write the
-result and the time here when it has happened.
+Done twice on December 26, 2026. Each time a fresh AI agent got a clean
+Debian 13 computer with only this kit, a sealed copy of the December 17 data, a
+fake envelope and a key.
+
+| | First run | Second run, after fixes |
+|---|---|---|
+| Forum up, showing the posts | 2 min 34 s | 2 min 0 s |
+| Signed in with a password (envelope opened) | 3 min 5 s | 2 min 22 s |
+| Restore drill passed | 3 min 56 s | 3 min 17 s |
+
+All 183 tables matched both times. A person will be slower: plan an hour.
+
+**The emergency guide** was tested with questions it had never seen, answered
+from the kit alone and marked against a separate key:
+
+| Round | Guide | Score |
+|---|---|---|
+| 20 new questions | first version | 25% |
+| 14 new questions | rewritten | 48% |
+| 10 new questions | with round 2's gaps filled | 42% |
+
+So it covers what we thought of, and only part of a real surprise. The gaps from
+round 3 are filled too, but not tested again. A large part of what's missing is
+in ONLY-WEMPO-KNOWS.md: who the trustee is, and what they may do.
+
+**Never rehearsed:** steps 8 to 10 (anything on the live site), the pause and
+undelete commands, a real envelope, the weekly job on Wempo's Mac, and macOS,
+Fedora or Windows.

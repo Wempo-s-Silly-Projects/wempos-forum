@@ -104,13 +104,16 @@ pnpm handover:restore ~/path/to/wempos-forum-production-....tar.age --identity ~
 
 It opens the backup, checks its checksum and every table's row count against
 the manifest, loads it into the local database, applies newer migrations and
-rebuilds search. The last line says how many members and posts came back.
+rebuilds search. Look for `row counts match the manifest in all ... tables`:
+that means nothing was lost. The last line says how many members and posts came
+back. Fewer posts are "searchable" than there are posts, and that's normal:
+search only holds public ones.
 
 If it says the local database already has data, add `--replace`. If it can't
 open the file, see WHAT-BREAKS-IF.md, "The envelope or a backup won't open".
 
 Your computer now holds members' private data. Don't copy it anywhere, and
-when you're done, delete it: `rm -r .wrangler/state`.
+delete it when you're done ("Clean up", after step 7).
 
 ## 5. Start it and look (2 min)
 
@@ -118,10 +121,16 @@ when you're done, delete it: `rm -r .wrangler/state`.
 pnpm dev
 ```
 
-This Terminal stays busy while the forum runs. Open <http://localhost:8787>:
-you should see the real posts. Warnings about remote bindings or AI charges are
-fine to ignore. You aren't signed in to Cloudflare, so it can't reach or cost
-anything. Never add `--remote` to make one go away.
+It prints a lot of warnings. Wait for `Ready on http://localhost:8787`, then
+open <http://localhost:8787>: you should see the real posts. The Terminal stays
+busy while the forum runs.
+
+- **Warnings about remote bindings or AI charges** are fine to ignore. You
+  aren't signed in to Cloudflare, so it can't reach or cost anything. Never add
+  `--remote` to make one go away.
+- **Stuck on "loading"?** The page needs `cdn.jsdelivr.net`. An ad blocker or a
+  school or work network may block it. Your data is fine: try another browser
+  or network.
 
 **Press Ctrl+C in that Terminal to stop it** before the next step.
 
@@ -153,6 +162,17 @@ pnpm handover:drill ~/path/to/wempos-forum-production-....tar.age --identity ~/.
 
 It restores into a throwaway folder, proves the copy is whole, boots the
 forum and checks it answers. `DRILL PASSED` means the backup is good.
+
+### Clean up
+
+When you don't need the local copy any more, stop the forum (Ctrl+C) and delete
+the members' data **and** the opened secrets, both in the `wempos-forum` folder:
+
+```bash
+rm -r .wrangler/state .dev.vars
+```
+
+To use it again, start at step 3.
 
 That's a working copy. **Steps 8 to 10 are only for when the live site itself
 needs work**, and steps 9 and 10 change it: do them only with Wempo's OK, or
