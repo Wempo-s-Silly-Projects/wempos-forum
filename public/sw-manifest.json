@@ -195,6 +195,7 @@
     "/js/profile-header.js",
     "/js/profile-identity.js",
     "/js/published-pages.js",
+    "/js/push-settings.js",
     "/js/quiet-board.js",
     "/js/quote-card-action.js",
     "/js/quote-card.js",
