@@ -146,6 +146,38 @@ export async function startSlowLine(forumUrl: string, profile: LineProfile = SLO
       response.end();
     });
   });
+  // The live connection (a WebSocket) goes through too, as on a real line. If it
+  // couldn't, the page would keep retrying and the visit would count each try.
+  const live = new Set<Duplex>();
+  const tie = (one: Duplex, other: Duplex) => {
+    for (const end of [one, other]) {
+      live.add(end);
+      end.on("error", () => { one.destroy(); other.destroy(); });
+      end.on("close", () => { live.delete(end); one.destroy(); other.destroy(); });
+    }
+    one.pipe(other).pipe(one);
+  };
+  server.on("upgrade", (request: http.IncomingMessage, socket: Duplex) => {
+    socket.on("error", () => { socket.destroy(); });
+    const upstream = http.request({
+      host: "127.0.0.1", port: target.port, path: request.url,
+      headers: { ...request.headers, host: target.host, origin: target.origin },
+    });
+    const refuse = (status: number) => {
+      log.push({ at: performance.now(), host: "localhost", path: request.url ?? "", bytes: 0, status });
+      socket.end(`HTTP/1.1 ${status} Refused\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+    };
+    upstream.on("upgrade", (reply, hub, first) => {
+      log.push({ at: performance.now(), host: "localhost", path: request.url ?? "", bytes: 0, status: 101 });
+      const headers = Object.entries(reply.headers).flatMap(([name, value]) => [value ?? []].flat().map((one) => `${name}: ${one}\r\n`));
+      socket.write("HTTP/1.1 101 Switching Protocols\r\n" + headers.join("") + "\r\n");
+      if (first.length > 0) socket.write(first);
+      tie(socket, hub);
+    });
+    upstream.on("response", (reply) => { reply.resume(); refuse(reply.statusCode ?? 502); });
+    upstream.on("error", () => { refuse(502); });
+    setTimeout(() => { upstream.end(); }, profile.delayMs);
+  });
   const sessions = new Set<http2.ServerHttp2Session>();
   server.on("session", (session) => {
     sessions.add(session);
@@ -157,6 +189,7 @@ export async function startSlowLine(forumUrl: string, profile: LineProfile = SLO
     origin: `https://localhost:${port}`, port, log, rewrite: null,
     certificateKey: createHash("sha256").update(publicKey).digest("base64"),
     stop: async () => {
+      for (const socket of live) socket.destroy();
       for (const session of sessions) session.destroy();
       await new Promise<void>((done) => { server.close(() => done()); });
       rmSync(dir, { recursive: true, force: true });

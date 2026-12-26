@@ -130,7 +130,7 @@ async function until(page: Page, expression: string): Promise<void> {
 }
 const appIsUp = (page: Page) => until(page, APP_IS_UP);
 
-interface Visit { readonly content: number; readonly kbBefore: number; readonly requests: number; readonly paths: string }
+interface Visit { readonly content: number; readonly kbBefore: number; readonly requests: number; readonly paths: string; readonly statuses: [string, number][] }
 async function visit(page: Page, path: string, quietMs: number): Promise<Visit> {
   const from = line.log.length;
   const start = performance.now();
@@ -141,7 +141,7 @@ async function visit(page: Page, path: string, quietMs: number): Promise<Visit> 
   const content = await page.evaluate<number>(CONTENT_AT);
   const seen = line.log.slice(from);
   const before = seen.filter((entry) => entry.at <= start + content).reduce((sum, entry) => sum + entry.bytes, 0);
-  return { content: Math.round(content), kbBefore: Math.round(before / 1024), requests: seen.length, paths: seen.map((entry) => entry.path).join("\n") };
+  return { content: Math.round(content), kbBefore: Math.round(before / 1024), requests: seen.length, paths: seen.map((entry) => entry.path).join("\n"), statuses: seen.map((entry) => [entry.path, entry.status]) };
 }
 
 function report(row: string): void {
@@ -224,6 +224,8 @@ for (const engine of (process.env.E2E_BROWSERS ?? "chromium").split(",")) {
           const warm = await visit(page, target.path(), 1000);
           report(`| ${target.name} | ${cold.content} ms | ${cold.kbBefore} | ${cold.requests} | ${warm.content} ms | ${warm.requests} |`);
           assert.deepEqual(errors, []);
+          const live = cold.statuses.filter(([path]) => path === "/api/live");
+          assert.deepEqual(live, [["/api/live", 101]], "the live connection opens once, on the first try");
           assert.ok(cold.content <= COLD_CONTENT_MS, `first visit took ${cold.content} ms, limit ${COLD_CONTENT_MS}`);
           assert.ok(cold.kbBefore <= KB_BEFORE_CONTENT, `${cold.kbBefore} KB before content, limit ${KB_BEFORE_CONTENT}`);
           const limit = target.requests ?? (target.member ? COLD_REQUESTS.member : COLD_REQUESTS.guest);
