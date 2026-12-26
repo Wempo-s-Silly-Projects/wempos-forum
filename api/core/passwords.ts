@@ -62,8 +62,22 @@ export function isValidPasswordPepper(value: unknown): value is string {
   return typeof value === "string" && value.length >= 32 && value.length <= 256;
 }
 
+// Whoever types it first owns the forum, so a code anybody would try won't do:
+// a few characters or a word over and over, or counting ("1234…", "abcd…").
+const MIN_SETUP_SECRET_VARIETY = 8;
+
+function isEasyToGuess(value: string): boolean {
+  if (new Set(value).size < MIN_SETUP_SECRET_VARIETY) return true;
+  const half = Math.floor(value.length / 2);
+  for (let period = 1; period <= half; period += 1) {
+    if (value.startsWith(value.slice(period))) return true;
+  }
+  const counted = [...value].filter((_, at) => at > 0 && Math.abs(value.charCodeAt(at) - value.charCodeAt(at - 1)) <= 1);
+  return counted.length > half;
+}
+
 export function isValidSetupSecret(value: unknown): value is string {
-  return typeof value === "string" && value.length >= 32 && value.length <= 4096;
+  return typeof value === "string" && value.length >= 32 && value.length <= 4096 && !isEasyToGuess(value);
 }
 
 async function derivePassword(password: string, saltHex: string, pepper: unknown): Promise<string> {

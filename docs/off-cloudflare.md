@@ -35,6 +35,7 @@ every external service the forum leans on today, and what replaces it.
 | D1 `SEARCH_DB` (optional) | full-text search index | PostgreSQL `tsvector`/GIN in the same database | with the DB move |
 | Workers Assets `ASSETS` | the static files in `public/` | Caddy `file_server` | migration period |
 | Durable Object `AnubisRuntime` | Anubis captcha (compiled to WebAssembly) | stock Anubis as a normal service, or the same WASM in-process | migration period |
+| Durable Object `LiveHub` (optional) | live updates: holds every open tab's WebSocket and says when something changed (`api/live/`) | nothing at first (without the binding tabs poll), later the same class on workerd or a small WebSocket service | migration period |
 | `[[ratelimits]]` bindings (12) | per-route rate limits | an in-process or Postgres-backed limiter behind a small `RateLimiter` port | migration period |
 | Cron trigger (daily 03:17, optional every minute) | maintenance, digests, cleanup | systemd timers calling the same scheduled handler | migration period |
 | Workers AI + AI Gateway | auto-translate, WempoGPT, WemposClaude, Clef sorter | a replaceable backend behind the AI engine: a local open-weights model (m2m100 and friends) via an OpenAI-compatible server such as vLLM or llama.cpp. AI stays report-only | migration period |

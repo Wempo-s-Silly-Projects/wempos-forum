@@ -134,8 +134,9 @@ export async function loginRequiredAgentResponse(
 // sign-in page knows to stay put (GHSA-5f4f-35fx-gqhq: no global notice),
 // plus invite_only when it's on, so the sign-up form asks for a code, and the
 // terms and privacy links (G16), which someone signing up should be able to
-// read. Links the owner chose, never forum content.
-const GUEST_VISIBLE_LINKS = ["tos_url", "privacy_policy_url"];
+// read. Links the owner chose, never forum content. The forum's language comes
+// along, so the sign-in page is in it too.
+const GUEST_VISIBLE_LINKS = ["tos_url", "privacy_policy_url", "default_locale"];
 // The sign-up rules too: the form reads them for its length checks, and the
 // server already spells them out in its refusals, so they hide nothing.
 const GUEST_VISIBLE_RULES = ["min_username_length", "max_username_length", "min_password_length", "password_unique_characters"];

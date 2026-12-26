@@ -129,6 +129,7 @@ test("fuzz POST /api/auth/login: junk bodies answer 400/401/413/415, never 500",
 
 test("fuzz POST /api/auth/register: invalid credentials always answer 400 (or 413/415)", async () => {
   const env = makeEnv();
+  await seedUser(env.__sqlite, { username: "forumowner", role: "admin" });
   const guest = forgeGuestSession(env.__sqlite);
   await fc.assert(fc.asyncProperty(
     fc.oneof(fc.anything(), fc.string({ maxLength: 30 }), fc.stringMatching(/^[A-Za-z0-9_]{0,26}$/)),
