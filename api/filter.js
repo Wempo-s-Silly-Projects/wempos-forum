@@ -46,7 +46,8 @@
 // Case folding goes one UTF-16 unit at a time, because folding can lengthen
 // text ("İ" becomes "i" + U+0307); every folded and skeleton position maps
 // back to the original characters it came from.
-import { REGEX_HINT, compileGlobEntry, compilePatternRegex, compileRegexEntry } from "./core/filter-patterns.js";
+import { WordIndex, holdsStretched, letterRuns, likelyRegexes } from "./core/filter-lazy.js";
+import { REGEX_HINT, compileGlobEntry, compilePattern, compilePatternRegex, compileRegexEntry } from "./core/filter-patterns.js";
 
 export { isPatternTooSlow } from "./core/filter-patterns.js";
 
@@ -75,7 +76,7 @@ const LEET_UNITS = Object.freeze({ "@": "a", $: "s", 0: "o", 1: "i", 3: "e", 4: 
 const isCombiningMark = (part) => part.charCodeAt(0) >= 0x0300 && part.charCodeAt(0) <= 0x036f;
 
 /** The lowercase a-z letters one original unit adds to a skeleton (maybe none, maybe several). */
-function skeletonLetters(unit) {
+function unitLetters(unit) {
   if (INVISIBLE_UNITS.has(unit)) return "";
   let lowered = unit.toLowerCase();
   if (lowered.charCodeAt(0) > 0x7f) {
@@ -90,23 +91,14 @@ function skeletonLetters(unit) {
   return letters;
 }
 
+// Nearly every unit is plain ASCII, so those are worked out once.
+const ASCII_LETTERS = Array.from({ length: 128 }, (_, code) => unitLetters(String.fromCharCode(code)));
+const skeletonLetters = (unit) => ASCII_LETTERS[unit.charCodeAt(0)] ?? unitLetters(unit);
+
 function entrySkeleton(entry) {
   let out = "";
   for (const unit of String(entry).toLowerCase()) if (!/\s/.test(unit)) out += skeletonLetters(unit);
   return out;
-}
-
-// "word" -> /w+o+r+d+/, "book" -> /b+o{2,}k+/: stretched letters still match.
-function elongationPattern(skeleton) {
-  let pattern = "";
-  for (let index = 0; index < skeleton.length;) {
-    const letter = skeleton[index];
-    let run = 1;
-    while (skeleton[index + run] === letter) run += 1;
-    pattern += run >= 2 ? `${letter}{${run},}` : letter + "+";
-    index += run;
-  }
-  return pattern ? new RegExp(pattern) : null;
 }
 
 /**
@@ -122,19 +114,19 @@ export function splitFilterEntries(wordsRaw) {
   });
 }
 
-function compileFilter(wordsRaw) {
+function readList(wordsRaw) {
   const words = [];
   const entries = [];
-  const regexes = [];
+  const patterns = [];
   const seen = new Set();
   for (const entry of splitFilterEntries(wordsRaw)) {
     const trimmed = entry.trim().replace(/\\,/g, ",");
     if (!trimmed) continue;
-    const regex = compileRegexEntry(trimmed) ||
-      (REGEX_HINT.test(trimmed) ? compilePatternRegex(trimmed) : null) ||
+    const pattern = compileRegexEntry(trimmed) ||
+      (REGEX_HINT.test(trimmed) ? compilePattern(trimmed) : null) ||
       (trimmed.includes("*") ? compileGlobEntry(trimmed) : null);
-    if (regex) {
-      regexes.push(regex);
+    if (pattern) {
+      patterns.push(pattern);
       continue;
     }
     const word = trimmed.toLowerCase();
@@ -142,9 +134,32 @@ function compileFilter(wordsRaw) {
     const skeleton = entrySkeleton(word);
     if (skeleton.length < 2 || seen.has(skeleton)) continue;
     seen.add(skeleton);
-    entries.push({ skeleton, regex: elongationPattern(skeleton) });
+    entries.push({ skeleton, ...letterRuns(skeleton) });
   }
-  return { words, entries, regexes };
+  return { words, entries, patterns };
+}
+
+// The built-in list sits at the end of nearly every list, so it's read once,
+// while the Worker starts, and not during somebody's first post.
+let prepared = null;
+export function prepareWordFilter(wordsRaw) {
+  prepared = { ending: "\n" + wordsRaw, list: readList(wordsRaw) };
+}
+
+function compileFilter(wordsRaw) {
+  const raw = "\n" + wordsRaw;
+  if (!prepared || !raw.endsWith(prepared.ending)) {
+    const list = readList(wordsRaw);
+    return { ...list, index: new WordIndex(list.entries) };
+  }
+  const own = readList(raw.slice(0, -prepared.ending.length));
+  const entries = [...own.entries, ...prepared.list.entries];
+  return {
+    words: [...own.words, ...prepared.list.words],
+    entries,
+    index: new WordIndex(entries),
+    patterns: [...own.patterns, ...prepared.list.patterns],
+  };
 }
 
 function compiledFilter(wordsRaw) {
@@ -166,7 +181,7 @@ function buildSkeleton(text) {
   const spans = [];
   for (let i = 0; i < text.length; i++) {
     const unit = text.charAt(i);
-    if (/\s/.test(unit)) {
+    if (unit === " " || /\s/.test(unit)) {
       chars.push(" ");
       spans.push(null);
       continue;
@@ -191,19 +206,10 @@ function spanAt(spans, at) {
 
 const maskSkeleton = (masked, spans, from, to) => maskRange(masked, spanAt(spans, from)[0], spanAt(spans, to)[1]);
 
-// Does the entry consume the whole haystack? Cheap first/last letter checks first.
-function wholeMatch(haystack, entry) {
-  const { skeleton, regex } = entry;
-  if (!regex || haystack.length < skeleton.length || haystack[0] !== skeleton[0] || haystack.at(-1) !== skeleton.at(-1)) return false;
-  const match = regex.exec(haystack);
-  return Boolean(match) && match[0].length === haystack.length;
-}
-
-function scrambledMatch(token, entries) {
+function scrambledMatch(token, index) {
   if (token.length < SCRAMBLE_MIN_TOKEN) return false;
   for (let deleted = 0; deleted < token.length; deleted++) {
-    const variant = token.slice(0, deleted) + token.slice(deleted + 1);
-    if (entries.some((entry) => entry.skeleton.length >= SCRAMBLE_MIN_ENTRY && wholeMatch(variant, entry))) return true;
+    if (index.has(token.slice(0, deleted) + token.slice(deleted + 1), SCRAMBLE_MIN_ENTRY)) return true;
   }
   return false;
 }
@@ -220,8 +226,8 @@ function splitTokens(skeleton) {
   return tokens;
 }
 
-function maskPatternsOnSkeleton(masked, skeleton, spans, regexes) {
-  for (const pattern of regexes) {
+function maskPatternsOnSkeleton(masked, skeleton, spans, patterns) {
+  for (const pattern of likelyRegexes(patterns, skeleton)) {
     pattern.lastIndex = 0;
     for (let match = pattern.exec(skeleton); match; match = pattern.exec(skeleton)) {
       // Trim whitespace (no span) off both ends of the hit.
@@ -235,7 +241,7 @@ function maskPatternsOnSkeleton(masked, skeleton, spans, regexes) {
   }
 }
 
-function maskStitchedRuns(masked, skeleton, spans, tokens, entries) {
+function maskStitchedRuns(masked, skeleton, spans, tokens, index) {
   for (let runStart = 0; runStart < tokens.length;) {
     let runEnd = runStart;
     while (runEnd < tokens.length && tokens[runEnd].end - tokens[runEnd].start <= STITCH_MAX_TOKEN) runEnd += 1;
@@ -247,8 +253,7 @@ function maskStitchedRuns(masked, skeleton, spans, tokens, entries) {
       let offset = run.slice(0, firstMin).reduce((sum, token) => sum + token.end - token.start, 0);
       for (let first = firstMin; first < run.length; first++) {
         if (first > firstMin) offset += run[first - 1].end - run[first - 1].start;
-        const tail = stitched.slice(offset);
-        if (entries.some((entry) => entry.skeleton.length <= tail.length && wholeMatch(tail, entry))) {
+        if (index.has(stitched.slice(offset))) {
           maskSkeleton(masked, spans, run[first].start, run[run.length - 1].end - 1);
           break;
         }
@@ -258,18 +263,17 @@ function maskStitchedRuns(masked, skeleton, spans, tokens, entries) {
   }
 }
 
-function applySkeletonPasses(masked, text, entries, regexes) {
-  if (entries.length === 0 && regexes.length === 0) return;
+function applySkeletonPasses(masked, text, index, patterns) {
   const { skeleton, spans } = buildSkeleton(text);
   if (!skeleton) return;
-  maskPatternsOnSkeleton(masked, skeleton, spans, regexes);
+  maskPatternsOnSkeleton(masked, skeleton, spans, patterns);
   const tokens = splitTokens(skeleton);
   for (const { start, end } of tokens) {
     if (end - start > TOKEN_MATCH_MAX_CHARS) continue;
     const token = skeleton.slice(start, end);
-    if (entries.some((entry) => wholeMatch(token, entry)) || scrambledMatch(token, entries)) maskSkeleton(masked, spans, start, end - 1);
+    if (index.has(token) || scrambledMatch(token, index)) maskSkeleton(masked, spans, start, end - 1);
   }
-  maskStitchedRuns(masked, skeleton, spans, tokens, entries);
+  maskStitchedRuns(masked, skeleton, spans, tokens, index);
 }
 
 // The middle finger emoji (with any skin tone or presentation selector) is
@@ -300,8 +304,8 @@ function maskExactWords(masked, text, folded, origin, words) {
   }
 }
 
-function maskPatternsOnText(masked, folded, origin, regexes) {
-  for (const pattern of regexes) {
+function maskPatternsOnText(masked, folded, origin, patterns) {
+  for (const pattern of likelyRegexes(patterns, folded)) {
     pattern.lastIndex = 0;
     for (let match = pattern.exec(folded); match; match = pattern.exec(folded)) {
       maskRange(masked, origin[match.index] ?? 0, (origin[match.index + match[0].length - 1] ?? 0) + 1);
@@ -315,13 +319,13 @@ export function applyWordFilter(input, wordsRaw) {
   if (typeof input !== "string") return input;
   const text = maskBannedEmoji(input);
   if (typeof wordsRaw !== "string") return text;
-  const { words, entries, regexes } = compiledFilter(wordsRaw);
-  if (words.length === 0 && entries.length === 0 && regexes.length === 0) return text;
+  const { words, index, patterns } = compiledFilter(wordsRaw);
+  if (words.length === 0 && patterns.length === 0) return text;
   const { folded, origin } = foldWithMap(text);
   const masked = text.split("");
   maskExactWords(masked, text, folded, origin, words);
-  maskPatternsOnText(masked, folded, origin, regexes);
-  applySkeletonPasses(masked, text, entries, regexes);
+  maskPatternsOnText(masked, folded, origin, patterns);
+  applySkeletonPasses(masked, text, index, patterns);
   return masked.join("");
 }
 
@@ -336,10 +340,11 @@ export function normalizeUsernameForFilter(value) {
 export function containsFilteredWord(text, wordsRaw) {
   if (typeof wordsRaw !== "string" || !wordsRaw.trim()) return false;
   const lowered = String(text ?? "").toLowerCase();
-  const { words, entries, regexes } = compiledFilter(wordsRaw);
+  const { words, entries, patterns } = compiledFilter(wordsRaw);
   if (words.some((piece) => lowered.includes(piece))) return true;
-  if (entries.some((entry) => lowered.includes(entry.skeleton) || (entry.regex && entry.regex.test(lowered)))) return true;
-  return regexes.some((pattern) => {
+  const { letters } = letterRuns(lowered);
+  if (entries.some((entry) => holdsStretched(lowered, letters, entry))) return true;
+  return likelyRegexes(patterns, lowered).some((pattern) => {
     pattern.lastIndex = 0;
     return pattern.test(lowered);
   });

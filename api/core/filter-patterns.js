@@ -21,6 +21,8 @@
 // Owner-written regex and glob entries for the word filter, compiled only
 // when they can't be made to backtrack for ages: the filter runs on every
 // post, so one slow pattern would price every post in CPU time.
+import { lazyPattern, patternNeedles, readyPattern } from "./filter-lazy.js";
+
 const MAX_PATTERN_QUANTIFIERS = 6;
 const MAX_GLOB_WILDCARDS = 4;
 const MAX_WIDE_QUANTIFIERS = 2;
@@ -166,10 +168,21 @@ export function compilePatternRegex(body, ownerFlags = "") {
   }
 }
 
+// A plain pattern (letters and a few wildcards) is built when a text could
+// match it; every other one now, to know whether it's valid and fast enough.
+export function compilePattern(body, ownerFlags = "") {
+  const needles = patternNeedles(body, ownerFlags);
+  if (needles && !(unboundedQuantifiers(body) > 1 && isPatternTooSlow(body))) {
+    return lazyPattern(needles, body, ownerFlags.replace("i", "") + "ig");
+  }
+  const regex = compilePatternRegex(body, ownerFlags);
+  return regex && readyPattern(regex);
+}
+
 /** "/body/flags" entries. */
 export function compileRegexEntry(word) {
   const match = word.match(/^\/(.+)\/([a-z]*)$/);
-  return match ? compilePatternRegex(match[1], match[2]) : null;
+  return match ? compilePattern(match[1], match[2]) : null;
 }
 
 const escapeRegexUnit = (unit) => unit.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -187,5 +200,5 @@ export function compileGlobEntry(word) {
       pattern += unit === "*" ? "\\S*" : escapeRegexUnit(unit);
     }
   }
-  return compilePatternRegex(pattern, "");
+  return compilePattern(pattern);
 }
