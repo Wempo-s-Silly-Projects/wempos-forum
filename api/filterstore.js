@@ -27,7 +27,7 @@ import { db, nowSeconds, saveSettingRow } from "./core/db.js";
 import { requireStaff } from "./core/auth.js";
 import { HttpError } from "./core/errors.js";
 import { json, parseJsonSafely, rateLimit, readLimitedBody } from "./core/http.js";
-import { splitFilterEntries } from "./filter.js";
+import { splitFilterEntries, useBuiltinEntries } from "./filter.js";
 import badWordsCh from "bad-words-next/lib/ch";
 import badWordsDe from "bad-words-next/lib/de";
 import badWordsEn from "bad-words-next/lib/en";
@@ -88,6 +88,7 @@ function builtinEntry(word, spaceless) {
 
 export const BUILTIN_FILTER_WORDS = [...new Set(BUILTIN_LISTS.flatMap((list) =>
   (Array.isArray(list?.words) ? list.words : []).map((word) => builtinEntry(word, SPACELESS_LISTS.has(list.id)))).filter(Boolean))].join("\n");
+useBuiltinEntries(BUILTIN_FILTER_WORDS);
 
 /** The owner's own list: the saved one, else the secret. */
 export const deskFilterWords = (env) => (cache.loaded ? cache.raw : env.FILTERED_WORDS ?? "");

@@ -5,10 +5,9 @@ on:
     types: [opened, synchronize, ready_for_review, reopened]
     # Optional: Only run on specific file changes
     # paths:
-    #   - "src/**/*.ts"
-    #   - "src/**/*.tsx"
-    #   - "src/**/*.js"
-    #   - "src/**/*.jsx"
+    #   - "api/**/*.js"
+    #   - "public/js/**/*.js"
+    #   - "scripts/**/*.js"
 
 # Each job asks for exactly the scopes it needs; nothing else gets a token.
 permissions: {}

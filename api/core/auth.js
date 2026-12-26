@@ -36,14 +36,20 @@ import { assertKidCanPublish } from "./kid-limits.js";
 export const SESSION_COOKIE = "__Host-wempo_session";
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
 const SESSION_TOKEN_PATTERN = /^[A-Za-z0-9_-]{40,50}$/;
+export const PASSWORD_JUST_CHANGED = "your password just changed. sign in again with the new one.";
 const encoder = new TextEncoder();
 
 const ACTIVE_BAN_WHERE = "user_id = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)";
 
-/** Inserts a session only while the member has no active ban (binds 7 values). */
-export const SESSION_INSERT_IF_UNBANNED_SQL =
-  "INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) " +
-  `SELECT ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM bans WHERE ${ACTIVE_BAN_WHERE})`;
+// What has to be true at the moment a session is inserted: no active ban, and
+// for a sign-in, still the password that was there when it was checked.
+function sessionConditions(userId, now, requireUnbanned, passwordHash) {
+  const conditions = [
+    ...(requireUnbanned ? [{ sql: `NOT EXISTS (SELECT 1 FROM bans WHERE ${ACTIVE_BAN_WHERE})`, binds: [userId, now] }] : []),
+    ...(passwordHash ? [{ sql: "EXISTS (SELECT 1 FROM users WHERE id = ? AND password_hash = ?)", binds: [userId, passwordHash] }] : []),
+  ];
+  return { sql: conditions.map(({ sql }) => ` AND ${sql}`).join(""), binds: conditions.flatMap(({ binds }) => binds) };
+}
 
 // IP bans: the caller's network, never stored raw. The hash is keyed with
 // PASSWORD_PEPPER (HMAC-SHA-256) so rows can't be reversed against a list of
@@ -208,24 +214,30 @@ const SIGNED_IN_ELSEWHERE = "this sign-in finished in another tab. reload to kee
 // that inserts the signed-in session, and the insert only happens while it's
 // still unused. Two tabs racing can't both rotate the same guest cookie; the
 // loser gets a 409 instead of overwriting the winner's cookie.
-async function rotateGuestSession(request, env, fields, oldTokenHash, requireUnbanned) {
+async function rotateGuestSession(request, env, fields, oldTokenHash, conditions) {
   const { tokenHash, userId, csrfToken, now, expiresAt } = fields;
-  const banPredicate = requireUnbanned ? ` AND NOT EXISTS (SELECT 1 FROM bans WHERE ${ACTIVE_BAN_WHERE})` : "";
   const guest = await guestBeingUsed(request, env, oldTokenHash, now);
   const insert = db(env).prepare(
-    `INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) SELECT ?, ?, ?, ?, ? WHERE ${guest.unusedSql}${banPredicate}`,
-  ).bind(tokenHash, userId, csrfToken, now, expiresAt, ...guest.binds, ...(requireUnbanned ? [userId, now] : []));
+    `INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) SELECT ?, ?, ?, ?, ? WHERE ${guest.unusedSql}${conditions.sql}`,
+  ).bind(tokenHash, userId, csrfToken, now, expiresAt, ...guest.binds, ...conditions.binds);
   const [inserted] = await db(env).batch([insert, guest.useUp(tokenHash)]);
   if (wroteRow(inserted)) return true;
   if (await guest.isUsed()) throw new HttpError(409, SIGNED_IN_ELSEWHERE);
   return false;
 }
 
+async function assertSamePassword(env, userId, passwordHash) {
+  const same = await db(env).prepare("SELECT 1 FROM users WHERE id = ? AND password_hash = ?").bind(userId, passwordHash).first();
+  if (!same) throw new HttpError(401, PASSWORD_JUST_CHANGED);
+}
+
 /**
  * Mints a session (a guest one when userId is null) and returns
  * { tokenHash, csrfToken, setCookie }, or null when requireUnbanned refused it.
+ * A sign-in also passes the stored password hash from when it was checked, and
+ * gets a 401 when the password changed since then.
  */
-export async function createSession(request, env, userId = null, oldTokenHash = null, requireUnbanned = false) {
+export async function createSession(request, env, userId = null, oldTokenHash = null, requireUnbanned = false, passwordHash = null) {
   if (userId !== null) {
     await assertApproved(env, userId, request);
     await rememberNetwork(request, env, userId);
@@ -238,15 +250,15 @@ export async function createSession(request, env, userId = null, oldTokenHash = 
   }
   const token = randomToken();
   const fields = { tokenHash: await sha256Hex(token), userId, csrfToken: randomToken(24), now, expiresAt: now + SESSION_TTL_SECONDS };
-  if (oldTokenHash) {
-    if (!(await rotateGuestSession(request, env, fields, oldTokenHash, requireUnbanned))) return null;
-  } else {
-    const values = [fields.tokenHash, userId, fields.csrfToken, now, fields.expiresAt];
-    const insert = requireUnbanned
-      ? db(env).prepare(SESSION_INSERT_IF_UNBANNED_SQL).bind(...values, userId, now)
-      : db(env).prepare("INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) VALUES (?, ?, ?, ?, ?)").bind(...values);
-    const result = await insert.run();
-    if (requireUnbanned && !wroteRow(result)) return null;
+  const conditions = sessionConditions(userId, now, requireUnbanned, passwordHash);
+  const isIn = oldTokenHash
+    ? await rotateGuestSession(request, env, fields, oldTokenHash, conditions)
+    : wroteRow(await db(env).prepare(
+      `INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) SELECT ?, ?, ?, ?, ? WHERE 1${conditions.sql}`,
+    ).bind(fields.tokenHash, userId, fields.csrfToken, now, fields.expiresAt, ...conditions.binds).run());
+  if (!isIn) {
+    if (passwordHash) await assertSamePassword(env, userId, passwordHash);
+    return null;
   }
   await db(env).prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now).run();
   return { tokenHash: fields.tokenHash, csrfToken: fields.csrfToken, setCookie: sessionCookie(SESSION_COOKIE, token, SESSION_TTL_SECONDS) };

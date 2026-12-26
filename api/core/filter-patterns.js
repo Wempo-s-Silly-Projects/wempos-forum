@@ -189,3 +189,74 @@ export function compileGlobEntry(word) {
   }
   return compilePatternRegex(pattern, "");
 }
+
+// Building a pattern and trying it the first time takes about a millisecond,
+// and the list has hundreds. Nearly all need some piece of plain text to be
+// there, so a text without that piece never touches the pattern.
+
+// Upper case last: it brings "ſ" and "s", or "ς" and "σ", to one letter, as
+// the "i" flag does.
+const caseless = (text) => text.toLowerCase().toUpperCase();
+
+/** The longest plain text every match has to hold, or "" when it isn't clear. */
+export function requiredText(pattern) {
+  if (topLevelBranches(pattern).length > 1) return "";
+  let best = "";
+  let run = "";
+  let depth = 0;
+  const endRun = () => {
+    if (run.length > best.length) best = run;
+    run = "";
+  };
+  for (let i = 0; i < pattern.length; i++) {
+    let unit = String.fromCodePoint(pattern.codePointAt(i));
+    if (unit === "[") {
+      endRun();
+      i = classEnd(pattern, i);
+      continue;
+    }
+    if (unit === "\\") {
+      unit = pattern[i + 1] ?? "";
+      i += 1;
+      if (/[dDwWsSbB]/.test(unit)) {
+        endRun();
+        continue;
+      }
+      // Any other letter or number starts something longer, like \u0041.
+      if (!/^[!-/:-@[-`{-~]$/.test(unit)) break;
+    } else if ("()".includes(unit)) {
+      endRun();
+      depth += unit === "(" ? 1 : -1;
+      continue;
+    } else if (unit === "{") {
+      endRun();
+      const end = pattern.indexOf("}", i);
+      if (end === -1) break;
+      i = end;
+      continue;
+    } else if (".^$+*?|}]".includes(unit)) {
+      endRun();
+      continue;
+    } else {
+      i += unit.length - 1;
+    }
+    if (depth > 0) continue;
+    const next = pattern[i + 1];
+    if (next !== "?" && next !== "*" && next !== "{") run += unit;
+    if (next === "?" || next === "*" || next === "{" || next === "+") endRun();
+  }
+  endRun();
+  return best;
+}
+
+/** One pattern of the list: the text it needs, and the regex, built when it's first needed. */
+export function lazyPattern(source, build) {
+  let regex;
+  return { needs: caseless(requiredText(source)), regex: () => (regex ??= build()) };
+}
+
+/** The regexes that could match this text at all. */
+export function patternsFor(text, patterns) {
+  const folded = caseless(text);
+  return patterns.filter(({ needs }) => folded.includes(needs)).map(({ regex }) => regex());
+}

@@ -34,8 +34,7 @@ goal, files changed and test results.
 - **Deploy only with `pnpm run deploy`, never a bare `wrangler deploy`.** It is
   the release train ([docs/release-train.md](docs/release-train.md)): gate,
   upload, test at 0%, 100%, watch, roll back by itself. A bare deploy skips all
-  that and ships an empty build stamp, which breaks the stale-build banner and
-  the `?v=` cache-buster.
+  that and ships an empty build stamp, which breaks the stale-build banner.
 - **`development` is beta, `production` is live.** Production pushes, deploys
   and tags need Wempo's OK in his own words. Ship chain:
   `pnpm run release:prepare` → push that commit to `release/<name>` and wait
@@ -55,8 +54,9 @@ goal, files changed and test results.
   and the NAME-PRESENCE ritual**: check each migration by NAME in
   `d1_migrations` before and after, never by row count (`wempos-forum-ritual`
   skill). Local migrations floor: 0017.
-- **Data lives in D1 and R2 only, no KV.** The forum and Wempo Accounts share
-  one database. R2 is for images (`docs/r2-migration.md`).
+- **Data lives in D1 and R2 only, no KV.** The forum's database still holds
+  Wempo Accounts' own `wa_` tables too. R2 is for images
+  (`docs/r2-migration.md`).
 - **Free-software browsers only**: Playwright with Firefox (preferred),
   Chromium or WebKit. Never Chrome, Edge, Safari, Opera, Vivaldi or Brave.
 - **Never touch `public/js/vendor/**`** (third-party files, own banner).
