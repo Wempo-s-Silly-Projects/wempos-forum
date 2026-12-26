@@ -53,6 +53,39 @@ path.
 after a restore or a bulk hide, the desk redraws and puts keyboard focus on the
 page heading, so screen reader and keyboard users don't lose their place.
 
+## statements of reasons
+
+every decision that restricts a member (hiding or locking a thread, rejecting
+an image, a warning, a silence, a ban, AutoMod's actions, ...) saves a statement
+of reasons in the same step, so there's never a restriction without one. that's
+article 17 of the EU's Digital Services Act. you don't have to do anything for
+it, but you can add your own words.
+
+- the member reads theirs in settings, under their moderation cases: what we
+  did and until when, what it was based on, whether it came from a report or
+  from us, whether an automatic tool was involved, the rule or law, why, and
+  how to challenge it (the forum's appeal, email, or a court). it's in their
+  data export too.
+- they never see who reported them, who decided, a staff note, or the reason
+  you give for a lock or a bulk hide. **they do see the reason for a ban or a
+  silence**, so write it for them.
+- optional fields in the JSON body of the deciding request: `memberReason` (up
+  to 1000 characters, shown to the member), `rule` and `law` (up to 200 each).
+  naming a law makes it a legal ground instead of a house rule. without them
+  the statement uses a standard text for that kind of decision. the desk has
+  no boxes for these yet.
+- restoring a post, lifting a ban, lock or silence, an approved appeal and an
+  overturned case all mark the statement reversed; it isn't deleted.
+- `GET /api/admin/statements` lists them for admins, newest first, 20 a page:
+  `user` (a username), `kind` (`post`, `reply`, `image`, `account`, ...),
+  `restriction` and `before` narrow it down.
+- they're deleted 6 months after the restriction ends or is reversed, 3 years
+  after the decision at most, and together with the account.
+
+which path writes which statement, and the few that write none and why, is
+the table in `api/core/statements.ts`. a new restricting path that isn't on it
+fails `tests/statements-sweep.test.ts`.
+
 ## what members see
 
 - a hidden post disappears from feeds, search, profiles, the showcase gallery

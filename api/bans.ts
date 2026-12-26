@@ -24,6 +24,8 @@
 // moderation seam is "who bans vs who reviews vs who manages roles"). The
 // composer re-exports createUserBan — worker.ts imports it from moderation
 // .mjs and that surface does not change.
+import { BAN_SOURCES, banRestriction, memberStatement, reverseStatements, type StatementInput } from "./core/statements.ts";
+import { readStatementReason } from "./statements.ts";
 import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { UNBAN_ACTIVE_UPDATE_SQL } from "../constants.ts";
 import { overturnCase } from "./cases.ts";
@@ -68,10 +70,11 @@ export interface UserBanInput {
   readonly reason: string;
   readonly expiresAt: number | null;
   readonly ipBan?: boolean;
+  readonly told?: Pick<StatementInput, "rule" | "law">;
 }
 
 export async function applyUserBan(
-  db: ForumDb, { targetId, modId, reason, expiresAt, ipBan = false }: UserBanInput,
+  db: ForumDb, { targetId, modId, reason, expiresAt, ipBan = false, told = {} }: UserBanInput,
 ): Promise<number> {
   const now = nowSeconds();
   const results = await db.batch([
@@ -85,6 +88,9 @@ export async function applyUserBan(
         "SELECT 1 FROM bans WHERE user_id = ? AND revoked_at IS NULL " +
         "AND (expires_at IS NULL OR expires_at > ?))",
     ).bind(targetId, reason, now, modId, expiresAt, targetId, now),
+    memberStatement(db, "ban", { userId: targetId, kind: "account", id: targetId }, {
+      ...told, explanation: reason, decidedBy: modId, endsAt: expiresAt, restriction: banRestriction(expiresAt), now,
+    }, { chained: true }),
     db.prepare(
       "DELETE FROM sessions WHERE user_id = ? AND EXISTS (" +
         "SELECT 1 FROM bans WHERE user_id = ? AND revoked_at IS NULL " +
@@ -136,7 +142,8 @@ export async function createUserBan(
   const ipBan = body.ipBan === true || body.ipBan === "true";
   // IP bans stay owner-only, as on the case route (api/cases.ts).
   if (ipBan && actorRole !== "owner") throw new HttpError(403, "only the owner can do that.");
-  await applyUserBan(db, { targetId, modId, reason, expiresAt, ipBan });
+  const { rule = null, law = null } = readStatementReason(body, env);
+  await applyUserBan(db, { targetId, modId, reason, expiresAt, ipBan, told: { rule, law } });
   return json({ ok: true, expiresAt }, 201);
 }
 
@@ -158,8 +165,10 @@ async function revokeUserBan(db: ForumDb, targetId: number, modId: number, reque
     }
   }
   const now = nowSeconds();
-  const result = await db.prepare(UNBAN_ACTIVE_UPDATE_SQL)
-    .bind(now, modId, reason, Number(active.id), targetId, now).run();
+  const [result] = await db.batch([
+    db.prepare(UNBAN_ACTIVE_UPDATE_SQL).bind(now, modId, reason, Number(active.id), targetId, now),
+    reverseStatements(db, BAN_SOURCES, "account", targetId, "lifted", now),
+  ]);
   if (!wroteRow(result)) {
     throw new HttpError(409, "another admin already lifted this ban.");
   }

@@ -654,7 +654,9 @@ const STAFF_ONLY_GETS = (w: World) => ["/api/admin/reports", "/api/admin/profile
   // Wave 5.43: staff notes on the viewer (migration 0069).
   "/api/admin/members/" + w.id.viewer + "/notes",
   // Wave 5.51: the desk's read of a thread lock (the reason lives here only).
-  "/api/admin/threads/" + w.publicRoot + "/lock"];
+  "/api/admin/threads/" + w.publicRoot + "/lock",
+  // Statements of reasons (0251).
+  "/api/admin/statements"];
 
 test("wave 5.32 sweep: every staff-only read refuses guests and members and leaks nothing", async () => {
   const w = await seedWorld();
