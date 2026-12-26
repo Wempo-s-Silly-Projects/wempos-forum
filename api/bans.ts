@@ -91,7 +91,7 @@ export async function applyUserBan(
         "SELECT 1 FROM bans WHERE user_id = ? AND revoked_at IS NULL " +
         "AND (expires_at IS NULL OR expires_at > ?))",
     ).bind(targetId, targetId, now),
-    // Sign-ins on Wempo Accounts, the blog and the chat end too (0133).
+    // Sign-ins on Wempo Accounts, the blog and the chat end too (0170).
     bumpAuthEpoch(db, targetId),
   ]);
   if (!wroteRow(results[1])) {

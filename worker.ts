@@ -36,6 +36,7 @@ import { handleThreadMuteRoutes } from "./api/thread-mutes.ts";
 import { handleThreadLockRoutes } from "./api/thread-locks.ts";
 import { handlePasskeyRoutes } from "./api/passkeys.ts";
 import { anubisCheck, anubisProxy } from "./api/core/anubis.ts";
+import { withCrawlerBudget } from "./api/core/crawler-budget.ts";
 import { adminHostRouting, adminOrigin, handleAdminHandoff, markAdminHost } from "./api/admin-host.ts";
 import { handleEmojiStylesheet } from "./api/core/emoji-set.ts";
 import { handlePollRoutes } from "./api/polls.ts";
@@ -130,6 +131,8 @@ import { handleUserFieldRoutes } from "./api/user-fields.ts";
 import { handleSidebarLinkRoutes } from "./api/sidebar-links.ts";
 import { handleCommunityEmojiRoutes } from "./api/community-emoji.ts";
 import { clearOldTakeItDownContacts, handleTakeItDownRoutes } from "./api/take-it-down.ts";
+import { handleImportRoutes } from "./api/import/routes.ts";
+import { runImportTick } from "./api/import/jobs.ts";
 import { handleWatchedWordRoutes } from "./api/watched-words.ts";
 import { handleComposerMessageRoutes } from "./api/composer-messages.ts";
 import { handleUnlistRoutes } from "./api/unlist.ts";
@@ -184,7 +187,7 @@ function notFound(request: Request, env: Env, url: URL, path: string): never {
   throw new HttpError(404, "not found");
 }
 
-const API_HANDLERS = [handleAuthRoutes, handlePostRoutes, handleProfileRoutes, handleModerationRoutes, handleNotificationsRoutes, handleSubscriptionsRoutes, handleThreadMuteRoutes, handlePollRoutes, handleBookmarkRoutes, handleAttachmentRoutes, handleGifRoutes, handleLeaderboardRoutes, handleRulesRoutes, handleLegalRoutes, handleAppealRoutes, handleWallRoutes, handleModLogRoutes, handleBlockRoutes, handleTotpRoutes, handleAccountSecurityRoutes, handleRecoveryEmailRoutes, handleKidAccountRoutes, handleMemberFactsRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleFilterAdminRoutes, handleChatLinkRoutes, handleWempoChatModRoutes, handleChatRoutes, handleDmGroupRoutes, handleConversationSearchRoutes, handleDmImageRoutes, handleTraditionRoutes, handleExportRoutes, handleAutoModRoutes, handleCaseRoutes, handleDmReportRoutes, handleBrandingRoutes, handleSaturdayFoolsRoutes, handleAnalyticsRoutes, handleVitalsRoutes, handleClientErrorRoutes, handleMaintenanceRoutes, handleInviteRoutes, handleBookmarkFolderRoutes, handleFollowRoutes, handleAdminToolRoutes, handleDmReactionRoutes, handleTagRoutes, handleThreadLockRoutes, handlePasskeyRoutes, handleLinkPreviewRoutes, handleModuleRoutes, handleSiteSettingsRoutes, handleFullSearchRoutes, handlePostTranslationRoutes, handleBannerRoutes, handleWelcomeRoutes, handleUnlistRoutes, handlePinOptionsRoutes, handleFeaturedLinkRoutes, handleSuggestedTopicsRoutes, handleInviteCodeRoutes, handleExperimentRoutes, handleAboutRoutes, handlePermalinkRoutes, handleComposerMessageRoutes, handleScreenedUrlRoutes, handlePostNoticeRoutes, handleDsaReportRoutes, handleCannedReplyRoutes, handleBoardTemplateRoutes, handlePostTimerRoutes, handlePostReactionRoutes, handleUserCardRoutes, handleSolvedRoutes, handleUserSummaryRoutes, handleRewindRoutes, handleListFilterRoutes, handleTopListsRoutes, handleSharedDraftRoutes, handleApiKeyRoutes, handleTutorialRoutes, handleSilenceRoutes, handleBulkRoutes, handleMoveRoutes, handleMoveBoardRoutes, handleWhisperRoutes, handleUserDirectoryRoutes, handleWikiPostRoutes, handleBookmarkReminderRoutes, handlePostVoteRoutes, handlePublishedPageRoutes, handleMemberApprovalRoutes, handlePostApprovalRoutes, handleServerDraftRoutes, handlePostAssignRoutes, handleSiteTextRoutes, handleWatchedWordRoutes, handleUserFieldRoutes, handlePolicyRoutes, handleBoardWatchRoutes, handleSidebarLinkRoutes, handleCommunityEmojiRoutes, handleTakeItDownRoutes];
+const API_HANDLERS = [handleAuthRoutes, handlePostRoutes, handleProfileRoutes, handleModerationRoutes, handleNotificationsRoutes, handleSubscriptionsRoutes, handleThreadMuteRoutes, handlePollRoutes, handleBookmarkRoutes, handleAttachmentRoutes, handleGifRoutes, handleLeaderboardRoutes, handleRulesRoutes, handleLegalRoutes, handleAppealRoutes, handleWallRoutes, handleModLogRoutes, handleBlockRoutes, handleTotpRoutes, handleAccountSecurityRoutes, handleRecoveryEmailRoutes, handleKidAccountRoutes, handleMemberFactsRoutes, handleAccountsRoutes, handleAccountsV2Routes, handleFilterAdminRoutes, handleChatLinkRoutes, handleWempoChatModRoutes, handleChatRoutes, handleDmGroupRoutes, handleConversationSearchRoutes, handleDmImageRoutes, handleTraditionRoutes, handleExportRoutes, handleAutoModRoutes, handleCaseRoutes, handleDmReportRoutes, handleBrandingRoutes, handleSaturdayFoolsRoutes, handleAnalyticsRoutes, handleVitalsRoutes, handleClientErrorRoutes, handleMaintenanceRoutes, handleInviteRoutes, handleBookmarkFolderRoutes, handleFollowRoutes, handleAdminToolRoutes, handleDmReactionRoutes, handleTagRoutes, handleThreadLockRoutes, handlePasskeyRoutes, handleLinkPreviewRoutes, handleModuleRoutes, handleSiteSettingsRoutes, handleFullSearchRoutes, handlePostTranslationRoutes, handleBannerRoutes, handleWelcomeRoutes, handleUnlistRoutes, handlePinOptionsRoutes, handleFeaturedLinkRoutes, handleSuggestedTopicsRoutes, handleInviteCodeRoutes, handleExperimentRoutes, handleAboutRoutes, handlePermalinkRoutes, handleComposerMessageRoutes, handleScreenedUrlRoutes, handlePostNoticeRoutes, handleDsaReportRoutes, handleCannedReplyRoutes, handleBoardTemplateRoutes, handlePostTimerRoutes, handlePostReactionRoutes, handleUserCardRoutes, handleSolvedRoutes, handleUserSummaryRoutes, handleRewindRoutes, handleListFilterRoutes, handleTopListsRoutes, handleSharedDraftRoutes, handleApiKeyRoutes, handleTutorialRoutes, handleSilenceRoutes, handleBulkRoutes, handleMoveRoutes, handleMoveBoardRoutes, handleWhisperRoutes, handleUserDirectoryRoutes, handleWikiPostRoutes, handleBookmarkReminderRoutes, handlePostVoteRoutes, handlePublishedPageRoutes, handleMemberApprovalRoutes, handlePostApprovalRoutes, handleServerDraftRoutes, handlePostAssignRoutes, handleSiteTextRoutes, handleWatchedWordRoutes, handleUserFieldRoutes, handlePolicyRoutes, handleBoardWatchRoutes, handleSidebarLinkRoutes, handleCommunityEmojiRoutes, handleTakeItDownRoutes, handleImportRoutes];
 const answerApiRoute = dispatch(API_HANDLERS, notFound);
 
 interface ShellBranding { readonly name: string; readonly tagline: string; readonly footer: string }
@@ -524,6 +527,14 @@ export default {
       } catch (error) {
         console.error("bookmark reminders sweep failed:", error instanceof Error ? error.message : "unknown");
       }
+      // Community import (api/import/jobs.ts): one bounded step of the
+      // active job, if any (one small read and nothing else otherwise).
+      try {
+        const step = await runImportTick(env);
+        if (step.ran) console.info("community import", step);
+      } catch (error) {
+        console.error("community import tick failed:", error instanceof Error ? error.name : "unknown");
+      }
     }
     // The every-minute cron runs a bounded sweep during the nightly UTC
     // window. The separate 03:17 cron remains available for other scheduled
@@ -541,87 +552,95 @@ export default {
     }
   },
   async fetch(request: Request, sharedEnv: Env, ctx: ExecutionContext): Promise<Response> {
-    const env = withRequestDb(sharedEnv);
+    const requestEnv = withRequestDb(sharedEnv);
     rememberExecutionContext(request, ctx);
-    const url = new URL(request.url);
-    const canonicalOrigin = configuredOrigin(env && env.SITE_ORIGIN);
-    if (canonicalOrigin && url.hostname.endsWith(".workers.dev") && url.origin !== canonicalOrigin) {
-      return Response.redirect(`${canonicalOrigin}${url.pathname}${url.search}`, 301);
-    }
-    const scene = await hardMaintenanceScene(env);
-    if (scene) return maintenanceResponse(request, env, scene);
-    const otherHost = adminHostRouting(request, env, url);
-    if (otherHost) return otherHost;
-    if (url.pathname.startsWith("/api/")) {
-      try {
-        const maintenance = await maintenanceApiResponse(request, env, url.pathname);
-        if (maintenance) return negotiateApiError(request, maintenance);
-        const refused = await anubisCheck(request, env);
-        if (refused) return negotiateApiError(request, refused);
-        await requireLoginForApi(request, env, url.pathname);
-        // Australian visitors get no feedback counts (api/core/feedback-counts.ts).
-        return await negotiateApiError(request, await withoutFeedbackCounts(request, await privateWhenLoginRequired(await routeApi(request, env, ctx), request, env)));
-      } catch (error) {
-        return negotiateApiError(request, codedErrorReply(error, "forum request failed:"));
-      }
-    }
-    const maintenanceSurface = await maintenancePublicResponse(request, env, url.pathname);
-    if (maintenanceSurface) return maintenanceSurface;
-    const loginWall = await loginRequiredAgentResponse(request, env, url.pathname, wantsMarkdown(request));
-    if (loginWall) return loginWall;
-    const emojiSheet = await handleEmojiStylesheet(request, env, url.pathname);
-    if (emojiSheet) return emojiSheet;
-    if (url.pathname === "/mcp") {
-      try {
-        return await handleMcp(request, env);
-      } catch (error) {
-        return errorReply(error, "MCP request failed:");
-      }
-    }
-    if (url.pathname === "/a2a") {
-      try {
-        return await withoutFeedbackCounts(request, await handleA2a(request, env));
-      } catch (error) {
-        return errorReply(error, "A2A request failed:");
-      }
-    }
-    try {
-      const feed = await handleFeeds(request, env, url.pathname);
-      if (feed) return await privateWhenLoginRequired(feed, request, env);
-      const discovery = await handleDiscovery(request, env, url.pathname);
-      if (discovery) return await privateWhenLoginRequired(discovery, request, env);
-    } catch (error) {
-      return errorReply(error, "discovery request failed:");
-    }
-    const toMarkdown = challengeMarkdownRedirect(request, url);
-    if (toMarkdown) return toMarkdown;
-    const anubisPage = await anubisProxy(request, env);
-    if (anubisPage) return withChallengeLinkHeader(anubisPage, url.pathname);
-    const gated = await anubisCheck(request, env);
-    if (gated) return gated;
-    try {
-      const handoff = await handleAdminHandoff(request, env, url);
-      if (handoff) return secureResponse(handoff);
-    } catch (error) {
-      return errorReply(error, "admin handoff failed:");
-    }
-    if (!env.ASSETS) return json({ error: "static assets are not configured." }, 503);
-    try {
-      const page = markAdminHost(withDiscoveryHeaders(
-        secureResponse(await stampedAssetResponse(honestAssetResponse(await env.ASSETS.fetch(unconditional(request)), url), env, request, url)),
-        url.pathname,
-      ), env, url);
-      // Permalinks (G6): only a path that ended up a 404 is looked up.
-      if (page.status === 404) {
-        const moved = await permalinkRedirect(request, env, url);
-        if (moved) return secureResponse(moved);
-      }
-      scheduleCount(ctx, request, env, url, page);
-      return page;
-    } catch (error) {
-      console.error("static asset request failed:", error);
-      return json({ error: "the requested page could not be loaded:(" }, 500);
-    }
+    // The daily crawler budget (api/core/crawler-budget.ts): members and
+    // guests go straight through; crawlers are counted, and refused once
+    // their share is spent. It never skips Anubis or any check below.
+    return withCrawlerBudget(request, requestEnv, ctx, (env) => answerRequest(request, env, ctx));
   },
 
 };
+
+async function answerRequest(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const url = new URL(request.url);
+  const canonicalOrigin = configuredOrigin(env && env.SITE_ORIGIN);
+  if (canonicalOrigin && url.hostname.endsWith(".workers.dev") && url.origin !== canonicalOrigin) {
+    return Response.redirect(`${canonicalOrigin}${url.pathname}${url.search}`, 301);
+  }
+  const scene = await hardMaintenanceScene(env);
+  if (scene) return maintenanceResponse(request, env, scene);
+  const otherHost = adminHostRouting(request, env, url);
+  if (otherHost) return otherHost;
+  if (url.pathname.startsWith("/api/")) {
+    try {
+      const maintenance = await maintenanceApiResponse(request, env, url.pathname);
+      if (maintenance) return negotiateApiError(request, maintenance);
+      const refused = await anubisCheck(request, env);
+      if (refused) return negotiateApiError(request, refused);
+      await requireLoginForApi(request, env, url.pathname);
+      // Australian visitors get no feedback counts (api/core/feedback-counts.ts).
+      return await negotiateApiError(request, await withoutFeedbackCounts(request, await privateWhenLoginRequired(await routeApi(request, env, ctx), request, env)));
+    } catch (error) {
+      return negotiateApiError(request, codedErrorReply(error, "forum request failed:"));
+    }
+  }
+  const maintenanceSurface = await maintenancePublicResponse(request, env, url.pathname);
+  if (maintenanceSurface) return maintenanceSurface;
+  const loginWall = await loginRequiredAgentResponse(request, env, url.pathname, wantsMarkdown(request));
+  if (loginWall) return loginWall;
+  const emojiSheet = await handleEmojiStylesheet(request, env, url.pathname);
+  if (emojiSheet) return emojiSheet;
+  if (url.pathname === "/mcp") {
+    try {
+      return await handleMcp(request, env);
+    } catch (error) {
+      return errorReply(error, "MCP request failed:");
+    }
+  }
+  if (url.pathname === "/a2a") {
+    try {
+      return await withoutFeedbackCounts(request, await handleA2a(request, env));
+    } catch (error) {
+      return errorReply(error, "A2A request failed:");
+    }
+  }
+  try {
+    const feed = await handleFeeds(request, env, url.pathname);
+    if (feed) return await privateWhenLoginRequired(feed, request, env);
+    const discovery = await handleDiscovery(request, env, url.pathname);
+    if (discovery) return await privateWhenLoginRequired(discovery, request, env);
+  } catch (error) {
+    return errorReply(error, "discovery request failed:");
+  }
+  const toMarkdown = challengeMarkdownRedirect(request, url);
+  if (toMarkdown) return toMarkdown;
+  const anubisPage = await anubisProxy(request, env);
+  if (anubisPage) return withChallengeLinkHeader(anubisPage, url.pathname);
+  const gated = await anubisCheck(request, env);
+  if (gated) return gated;
+  try {
+    const handoff = await handleAdminHandoff(request, env, url);
+    if (handoff) return secureResponse(handoff);
+  } catch (error) {
+    return errorReply(error, "admin handoff failed:");
+  }
+  if (!env.ASSETS) return json({ error: "static assets are not configured." }, 503);
+  try {
+    const page = markAdminHost(withDiscoveryHeaders(
+      secureResponse(await stampedAssetResponse(honestAssetResponse(await env.ASSETS.fetch(unconditional(request)), url), env, request, url)),
+      url.pathname,
+    ), env, url);
+    // Permalinks (G6): only a path that ended up a 404 is looked up.
+    if (page.status === 404) {
+      const moved = await permalinkRedirect(request, env, url);
+      if (moved) return secureResponse(moved);
+    }
+    scheduleCount(ctx, request, env, url, page);
+    return page;
+  } catch (error) {
+    console.error("static asset request failed:", error);
+    return json({ error: "the requested page could not be loaded:(" }, 500);
+  }
+}
+

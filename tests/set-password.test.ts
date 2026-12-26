@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // The one password writer (api/core/set-password.ts) and the sign-in epoch
-// (users.auth_epoch, migration 0133, api/core/auth-epoch.ts).
+// (users.auth_epoch, migration 0170, api/core/auth-epoch.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv, type TestEnv } from "./helpers/d1.ts";
@@ -54,7 +54,7 @@ async function signIn(env: TestEnv, username: string, password: string) {
   return call(env, "/api/auth/login", { method: "POST", session: forgeSession(env.__sqlite, null), body: { username, password } });
 }
 
-test("migration 0133 adds users.auth_epoch, default 0", async () => {
+test("migration 0170 adds users.auth_epoch, default 0", async () => {
   const env = makeEnv();
   const id = await seedUser(env.__sqlite, { username: "fresh" });
   assert.equal(epoch(env, id), 0);

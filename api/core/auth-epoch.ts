@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// users.auth_epoch (migration 0133): a counter that moves whenever a
+// users.auth_epoch (migration 0170): a counter that moves whenever a
 // member's sign-ins elsewhere must end: a new password, sign out
 // everywhere, a role change or a ban. Wempo Accounts stores the epoch in
 // its sessions and the blog and chat store it from a ticket redeem; any of

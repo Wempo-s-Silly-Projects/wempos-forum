@@ -290,6 +290,9 @@ export function makeEnv(overrides: Readonly<Record<string, unknown>> = {}): Test
     CHAT_LINK_KEYS_CHAT: TEST_CHAT_LINK_KEY,
     REDEEM_KEY: TEST_REDEEM_KEY,
     CHAT_MOD_KEY: TEST_CHAT_MOD_KEY,
+    // Off by default too: test requests carry no user agent, which the
+    // crawler budget counts as a robot. tests/crawler-budget.test.ts turns it on.
+    CRAWLER_BUDGET: "off",
     AGENT_TOKENS: "",
     VERSION: "9.9.9-test",
     COMMIT_SHA: "abc1234",

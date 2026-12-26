@@ -385,7 +385,7 @@ function banStatements(db: ForumDb, { targetId, publicId, actorId, reason, expir
         `SELECT ${caseIdSql}, NULL, 'ban', 'bans', ${banIdSql}, ? WHERE ${banIdSql} IS NOT NULL`,
     ).bind(publicId, publicId, now, publicId),
     db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(targetId),
-    // Sign-ins on Wempo Accounts, the blog and the chat end too (0133).
+    // Sign-ins on Wempo Accounts, the blog and the chat end too (0170).
     bumpAuthEpoch(db, Number(targetId)),
   ];
   if (ipBan) {

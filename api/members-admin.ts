@@ -73,7 +73,7 @@ async function handleRoleChangeRoute(request: Request, env: Env, url: URL, path:
 
   const nextRole = match[2] === "promote" ? ROLE_ADMIN_DB : ROLE_MEMBER_DB;
   // The epoch moves in the same statement, so Wempo Accounts, the blog and
-  // the chat drop a session that still carries the old role (0133).
+  // the chat drop a session that still carries the old role (0170).
   const result = await db.prepare(
     "UPDATE users SET role = ?, " + AUTH_EPOCH_BUMP_SQL + " WHERE id = ? AND role = ?",
   ).bind(nextRole, targetId, storedRole).run();
