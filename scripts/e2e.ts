@@ -98,7 +98,7 @@ async function runPhase(specs: readonly string[], concurrency: number, env: Foru
 // Three phases on one forum: the features as they ship, then every optional
 // one switched on (extras-*.e2e.ts), then one at a time the specs that change
 // the whole forum while they run (solo-*.e2e.ts).
-async function runSpecs(specs: readonly string[], env: ForumEnv, limitMs: number, full: boolean): Promise<number> {
+async function runSpecs(specs: readonly string[], env: ForumEnv, limitMs: number, usedForum?: string): Promise<number> {
   const coverageDir = mkdtempSync(join(tmpdir(), "wempos-e2e-touched-"));
   try {
     const deadline = Date.now() + limitMs;
@@ -112,13 +112,13 @@ async function runSpecs(specs: readonly string[], env: ForumEnv, limitMs: number
       asPeople("switchExtras(true)", env);
       code = await runPhase(extras, CONCURRENCY, { ...env, E2E_COVERAGE_DIR: coverageDir }, deadline) || code;
       code = await runPhase(solo, 1, { ...env, E2E_COVERAGE_DIR: coverageDir }, deadline) || code;
-      if (!full) asPeople("switchExtras(false)", env);
+      if (usedForum) asPeople("switchExtras(false)", env);
     }
     const worldTouched = join(env.E2E_STATE_DIR ?? "", "touched");
     const coverage = readCoverage([coverageDir, worldTouched].filter((dir) => existsSync(dir)));
     for (const { kind, touched, total } of coverage.tallies) process.stdout.write(`touched ${kind}: ${touched} of ${total}\n`);
     mkdirSync(OUT_DIR, { recursive: true });
-    writeFileSync(join(OUT_DIR, full ? "coverage.json" : "coverage-part.json"), JSON.stringify(coverage, null, 1));
+    writeFileSync(join(OUT_DIR, usedForum ? `coverage-${usedForum}.json` : "coverage.json"), JSON.stringify(coverage, null, 1));
     return code;
   } finally {
     rmSync(coverageDir, { recursive: true, force: true });
@@ -146,11 +146,11 @@ async function main(): Promise<number> {
   let code: number;
   if (values.use) {
     const env = JSON.parse(readFileSync(join(OUT_DIR, `serve-${values.use}.json`), "utf8")) as ForumEnv;
-    code = await runSpecs(specs, env, TIME_LIMIT_MS, false);
+    code = await runSpecs(specs, env, TIME_LIMIT_MS, values.use);
   } else {
     const { forum, env } = await openForum();
     try {
-      code = await runSpecs(specs, env, TIME_LIMIT_MS - (Date.now() - started), filter === "");
+      code = await runSpecs(specs, env, TIME_LIMIT_MS - (Date.now() - started));
     } finally {
       await forum.stop();
     }

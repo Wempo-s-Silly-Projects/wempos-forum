@@ -76,6 +76,8 @@ export async function signIn(person: Person, username: string): Promise<void> {
 // token. Only for setting up the world; every checked action goes through
 // the real buttons.
 export async function callAs(person: Person, method: string, path: string, body: unknown = {}): Promise<{ status: number; data: unknown }> {
+  // The call needs the forum's own origin, so a blank page opens it first.
+  if (person.page.url() === "about:blank") await person.goto("/about");
   return person.page.evaluate(async ({ method, path, body }) => {
     // The page's own fetch (the Worker typings describe another one).
     const browserFetch = fetch as unknown as (url: string, init?: Record<string, unknown>) => Promise<{ status: number; json(): Promise<unknown> }>;
