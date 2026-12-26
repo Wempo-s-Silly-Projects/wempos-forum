@@ -102,6 +102,19 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Fixed
 
+- "which U.S. state?" only shows up when you pick the United States now. It
+  used to stay on screen for every country.
+- Anything marked hidden really is hidden now, on every page. Some boxes with
+  their own layout used to stay on screen.
+- Approving a ban appeal that was already denied doesn't lift the ban anymore.
+  It used to say "already decided" and unban them anyway.
+- Deleting your account deletes your ban appeals too.
+- If you're banned and sign in with your password, you get the ban screen with
+  the reason and the appeal form again, not just a one-line error.
+- The admin desk stays on the page you're on after you handle a report, a ban
+  or a picture. It used to jump back to the overview.
+- Admins don't see the "block their networks" box on a ban anymore. Only the
+  owner can use it, so for admins it always failed.
 - One bad moment at 03:17 UTC counted twice towards the automatic maintenance
   page, because the minute job and the daily job both check the site then. It
   counts once now.

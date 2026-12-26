@@ -22,11 +22,11 @@
 // the cron firing rules, and the post-page notices and admin panel.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { countQueries, makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
 import { asFake, makeFakeDocument } from "./helpers/fake-dom.ts";
 import {
-  parseTimerTime, runDuePostTimers, timerKey, MIN_TIMER_LEAD_SECONDS, MAX_TIMER_LEAD_SECONDS, SCHEDULED_CLOSE_REASON,
+  parseTimerTime, runDuePostTimers, timerKey, MIN_TIMER_LEAD_SECONDS, MAX_TIMER_LEAD_SECONDS, SCHEDULED_CLOSE_REASON, TIMER_BATCH,
 } from "../api/post-timers.ts";
 import {
   createPostTimerNotices, createPostTimersPanel, fromLocalInput, loadPostTimers, toLocalInput,
@@ -176,6 +176,63 @@ test("cron: a setter who lost admin or got banned fires nothing, and the timer i
   assert.deepEqual(await runDuePostTimers(env), { fired: 0, skipped: 1 });
   assert.equal(lockOf(env, post), null);
   assert.equal(timerRows(env).length, 0);
+});
+
+test("cron: a timer an admin set fires too, not only the owner's", async () => {
+  const { env, member, post } = await setup();
+  const staff = await person(env, "moderator"); // stored name for the admin tier
+  assert.equal((await put(env, staff, post, "close", isoIn(120))).status, 200);
+  assert.deepEqual(await runDuePostTimers(env, now() + 180), { fired: 1, skipped: 0 });
+  assert.deepEqual(lockOf(env, post), { reason: SCHEDULED_CLOSE_REASON, locked_by: staff.id });
+  dueTimer(env, post, "open", staff.id);
+  assert.deepEqual(await runDuePostTimers(env), { fired: 1, skipped: 0 });
+  assert.equal(lockOf(env, post), null);
+  dueTimer(env, post, "close", member.id);
+  assert.deepEqual(await runDuePostTimers(env), { fired: 0, skipped: 1 });
+});
+
+// The free plan allows 50 D1 queries per run, shared with everything else on
+// the minute tick. A batch() counts as one query.
+test("cron: a full batch of timers costs a handful of queries, not a few each", async () => {
+  const { env, admin, member } = await setup();
+  const posts = Array.from({ length: TIMER_BATCH }, () => seedPost(env.__sqlite, { authorId: member.id, body: "busy day" }));
+  for (const post of posts) dueTimer(env, post, "close", admin.id);
+  const { watched, queries } = countQueries(env);
+  assert.deepEqual(await runDuePostTimers(watched), { fired: TIMER_BATCH, skipped: 0 });
+  assert.ok(posts.every((post) => locked(env, post)));
+  assert.equal(timerRows(env).length, 0);
+  assert.ok(queries() > 0 && queries() <= 5, `used ${queries()} queries`);
+});
+
+test("cron: an open and a close due together fire in the order they were set for", async () => {
+  const { env, admin, post } = await setup();
+  dueTimer(env, post, "open", admin.id, { at: now() - 60 });
+  dueTimer(env, post, "close", admin.id, { at: now() - 5 });
+  await runDuePostTimers(env);
+  assert.equal(lockOf(env, post)?.reason, SCHEDULED_CLOSE_REASON, "the later close wins");
+  dueTimer(env, post, "close", admin.id, { at: now() - 60 });
+  dueTimer(env, post, "open", admin.id, { at: now() - 5 });
+  await runDuePostTimers(env);
+  assert.equal(lockOf(env, post), null, "the later open wins");
+});
+
+test("cron: a timer cancelled or moved after the run read it doesn't fire", async () => {
+  const { env, admin, post } = await setup();
+  dueTimer(env, post, "close", admin.id);
+  // Moves the timer an hour out at the last moment: right before the batch runs.
+  const db = new Proxy(env.FORUM_DB, {
+    get(target, key) {
+      const value: unknown = Reflect.get(target, key, target);
+      if (typeof value !== "function") return value;
+      return (...args: unknown[]): unknown => {
+        if (key === "batch") dueTimer(env, post, "close", admin.id, { at: now() + 3600 });
+        return Reflect.apply(value, target, args);
+      };
+    },
+  });
+  assert.deepEqual(await runDuePostTimers({ ...env, FORUM_DB: db }), { fired: 0, skipped: 1 });
+  assert.equal(lockOf(env, post), null);
+  assert.equal(timerRows(env).length, 1, "the moved timer is still there");
 });
 
 test("cron: only the row it read is removed, so a timer replaced mid-run stays", async () => {
