@@ -187,3 +187,30 @@ can use the API) came from `deploy/.env`.
   a real browser in the container, pictures in the backup.
 - Rough edge seen: `ctl.ts verify` of a non-gzip file prints a Node stack
   trace before refusing (same on the installer's forumctl).
+
+## 2026-12-26 17:43 UTC: acceptance test, first run (`55b4519`): FAILED
+
+`deploy/acceptance/run.sh` in a fresh privileged debian:13 container, builder-
+run, made-up data only. 9 checks passed, then **failed** on "backup, restore
+into an empty data folder": `crawler_budget` and `page_view_counts` differed
+after the restore. No data was lost: `forumctl` loads the home page to see if
+the forum is healthy, and the forum counted that as a visit.
+
+Fixed in `399b667`:
+
+- the health check asks not to be counted (`DNT: 1`), so restarts stop adding
+  visits to the owner's numbers
+- the test now also checks the backup file itself against the source, every
+  table, no exceptions. After a restore only the two running tallies
+  (`automatic_maintenance_state`, `crawler_budget`) may differ in content, never
+  in row count
+- `forumctl` counted dead processes as running in a container without an init
+  and waited 20 s for each: a restart took 43 s, now 5 s
+- the installer and the docs printed a wrong path for the local certificate
+
+## 2026-12-26 17:49 UTC: acceptance test, second run (`399b667`): PASSED
+
+Same setup, new container. All 12 checks, 2 min 1 s: install 39 s, restore
+matched the source on all 142 tables, update kept everything. The running
+forum sent 0 packets to Cloudflare or to its blocked names. Downloads made by
+the installer aren't in that count (see off-cloudflare.md).

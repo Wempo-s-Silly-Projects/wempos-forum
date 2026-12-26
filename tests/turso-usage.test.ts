@@ -96,8 +96,10 @@ test("a database from before migration 0124 still answers the maintenance check"
   assert.equal(await isAutoMaintenanceActive(env), true);
 });
 
-// Runs the minute cron on Turso settings and returns the URLs it fetched.
-async function minuteCron(t: TestContext, dueMinute: number, startedMinute: number): Promise<string[]> {
+const USAGE_URL = "https://api.turso.tech/v1/organizations/wempo/usage";
+
+// Runs the minute cron on Turso settings; returns how often it asked for the usage.
+async function usageReads(t: TestContext, dueMinute: number, startedMinute: number): Promise<number> {
   t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 0, 1, 12, startedMinute) });
   t.mock.method(console, "error", () => {});
   const asked: string[] = [];
@@ -107,21 +109,20 @@ async function minuteCron(t: TestContext, dueMinute: number, startedMinute: numb
   });
   const env = { ...makeEnv(), ...CONFIG, TURSO_DATABASE_URL: "https://db.example.invalid", TURSO_AUTH_TOKEN: "t" };
   await worker.scheduled({ cron: "* * * * *", scheduledTime: Date.UTC(2026, 0, 1, 12, dueMinute) } as ScheduledController, env);
-  return asked;
+  return asked.filter((url) => url === USAGE_URL).length;
 }
-const USAGE_URL = "https://api.turso.tech/v1/organizations/wempo/usage";
 
 test("the minute cron really asks Turso for its usage when the forum runs on Turso", async (t) => {
   // withRequestDb() blanks TURSO_DATABASE_URL for the run; the guard still has to see it.
-  assert.ok((await minuteCron(t, 15, 15)).includes(USAGE_URL), "the usage API was never asked");
+  assert.equal(await usageReads(t, 15, 15), 1);
 });
 
 test("a guard tick that starts a minute late still runs", async (t) => {
-  assert.ok((await minuteCron(t, 15, 16)).includes(USAGE_URL), "the late tick was skipped");
+  assert.equal(await usageReads(t, 15, 16), 1);
 });
 
 test("a tick due between guard runs stays quiet, however late it starts", async (t) => {
-  assert.ok(!(await minuteCron(t, 14, 15)).includes(USAGE_URL));
+  assert.equal(await usageReads(t, 14, 15), 0);
 });
 
 test("requests on Turso share the maintenance switch's five-second cache", async () => {
