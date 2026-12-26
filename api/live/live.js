@@ -105,7 +105,7 @@ export const markPresent = (env, userId, invisible = null) => db(env).prepare(
 ).bind(userId, nowSeconds(), invisible).first();
 
 const READING = new Set(["GET", "HEAD", "OPTIONS"]);
-// Writes that can't change anything a live tab shows.
+// Writes that can't change anything a live tab shows. (/a2a only reads, so it never counts.)
 const QUIET_PATHS = new Set(["/api/presence", "/api/vitals", "/api/client-errors"]);
 // Bans, roles and blocks change who sees whom online.
 const ROSTER_PATH = /^\/api\/(?:admin\/|users\/[0-9]+\/block$)/;
@@ -115,7 +115,7 @@ const ROSTER_PATH = /^\/api\/(?:admin\/|users\/[0-9]+\/block$)/;
 export function pokeAfterWrite(request, response, env, ctx) {
   if (READING.has(request.method) || response.status >= 400) return;
   const { pathname } = new URL(request.url);
-  const canChangeSomething = pathname.startsWith("/api/") || pathname === "/mcp" || pathname === "/a2a";
+  const canChangeSomething = pathname.startsWith("/api/") || pathname === "/mcp";
   if (!canChangeSomething || QUIET_PATHS.has(pathname)) return;
   const poke = pokeLiveHub(env, ROSTER_PATH.test(pathname));
   if (poke) ctx?.waitUntil?.(poke);

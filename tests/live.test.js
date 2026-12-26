@@ -25,6 +25,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { HEARTBEAT_MS, MAX_SOCKETS_PER_KEY, SOCKET_MAX_AGE_MS } from "../api/live/hub.js";
+import { pokeAfterWrite } from "../api/live/live.js";
 import { ADMIN, ANN, BANNED, BLOCKED, BOB, NOW, forum } from "./helpers/forum.js";
 import { hubRuntime, liveBinding } from "./helpers/live.js";
 
@@ -321,6 +322,24 @@ test("a write reaches open tabs, reads and refused writes don't wake the hub, an
   assert.equal((await ann("posts/1/replies", "POST", { body: "and again" })).status, 201);
   assert.equal(seen.calls.length, 1, "it's left alone for a while");
   assert.equal(await open(guest), 503);
+});
+
+test("only finished requests that can change something wake the hub", async () => {
+  const asked = [];
+  const env = { LIVE_HUB: { getByName: () => ({ fetch: async (url) => { asked.push(new URL(url).pathname); return new Response(null); } }) } };
+  const pokesFor = async (path, method = "POST", status = 200) => {
+    asked.length = 0;
+    const waiting = [];
+    pokeAfterWrite(new Request(`https://forum.test${path}`, { method }), new Response(null, { status }), env, { waitUntil: (task) => waiting.push(task) });
+    await Promise.all(waiting);
+    return asked.length;
+  };
+  assert.equal(await pokesFor("/api/posts"), 1);
+  assert.equal(await pokesFor("/mcp"), 1, "MCP has tools that write");
+  assert.equal(await pokesFor("/a2a"), 0, "the A2A agent only reads");
+  assert.equal(await pokesFor("/api/vitals"), 0);
+  assert.equal(await pokesFor("/api/posts", "GET"), 0);
+  assert.equal(await pokesFor("/api/posts", "POST", 403), 0);
 });
 
 test("beta has the live connection; the live site polls and needs no new Durable Object class", async () => {
