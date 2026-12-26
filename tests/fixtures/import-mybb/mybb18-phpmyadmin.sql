@@ -164,7 +164,7 @@ CREATE TABLE `mybb_users` (
 
 INSERT INTO `mybb_users` (`uid`, `username`, `password`, `salt`, `loginkey`, `email`, `usergroup`, `regdate`) VALUES
 (1, 'Admin', '0123456789abcdef0123456789abcdef', 'Ab3dEf7h', 'k1', 'admin@example.invalid', 4, 1600000000),
-(2, 'Bob', '$2y$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234', '', 'k2', 'bob@example.invalid', 2, 1600000100),
+(2, 'Bob', '$2y$10$fake-test-hash-abcdef', '', 'k2', 'bob@example.invalid', 2, 1600000100),
 (3, 'Banned Bert', 'fedcba9876543210fedcba9876543210', 'zzzz9999', 'k3', 'bert@example.invalid', 7, 1600000200),
 (4, 'Lurker', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'qqqq1111', 'k4', 'lurk@example.invalid', 2, 1600000300);
 

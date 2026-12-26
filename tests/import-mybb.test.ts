@@ -150,7 +150,7 @@ test('MyBB: members, banned members, guests, password hashes, places', async () 
   const m = Object.fromEntries(r.members.map((x) => [x.sourceId, x]));
   assert.deepEqual(m['1']?.passwordHash, { scheme: 'mybb-md5', hash: '0123456789abcdef0123456789abcdef', salt: 'Ab3dEf7h' });
   assert.equal(m['1']?.joinedAt, 1600000000);
-  assert.deepEqual(m['2']?.passwordHash, { scheme: 'bcrypt', hash: '$2y$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234' });
+  assert.deepEqual(m['2']?.passwordHash, { scheme: 'bcrypt', hash: '$2y$10$fake-test-hash-abcdef' });
   assert.equal(m['3']?.displayName, 'Banned Bert', 'banned members still come');
   assert.equal(byId(r, '4').authorId, '3');
   assert.equal(m['guest:Drive-by']?.passwordHash, undefined);

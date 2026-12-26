@@ -172,7 +172,7 @@ test('Flarum 1.x: members, nicknames, deleted users, password hashes', async () 
   assert.equal(m['1']?.displayName, 'The Admin');
   assert.equal(m['1']?.sourceUsername, 'admin');
   assert.equal(m['1']?.joinedAt, Date.UTC(2023, 0, 1) / 1000);
-  assert.deepEqual(m['1']?.passwordHash, { scheme: 'flarum-bcrypt', hash: '$2y$10$adminadminadminadminadOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO' });
+  assert.deepEqual(m['1']?.passwordHash, { scheme: 'flarum-bcrypt', hash: '$2y$10$fake-test-hash-admina' });
   assert.equal(m['3']?.displayName, 'carol', 'empty nickname falls back to username');
   assert.equal(m['3']?.passwordHash, undefined);
   assert.equal(byId(r, '9').authorId, 'deleted');

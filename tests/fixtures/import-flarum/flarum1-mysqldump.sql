@@ -130,5 +130,5 @@ CREATE TABLE `users` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 LOCK TABLES `users` WRITE;
-INSERT INTO `users` VALUES (1,'admin','The Admin','admin@example.invalid',1,'$2y$10$adminadminadminadminadOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO',NULL,'2023-01-01 00:00:00'),(2,'bob',NULL,'bob@example.invalid',1,'$2y$10$bobbobbobbobbobbobbobuPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP',NULL,'2023-02-01 12:30:00'),(3,'carol','','carol@example.invalid',0,'',NULL,NULL);
+INSERT INTO `users` VALUES (1,'admin','The Admin','admin@example.invalid',1,'$2y$10$fake-test-hash-admina',NULL,'2023-01-01 00:00:00'),(2,'bob',NULL,'bob@example.invalid',1,'$2y$10$fake-test-hash-bobbob',NULL,'2023-02-01 12:30:00'),(3,'carol','','carol@example.invalid',0,'',NULL,NULL);
 UNLOCK TABLES;

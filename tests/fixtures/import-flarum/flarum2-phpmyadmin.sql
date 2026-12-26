@@ -109,7 +109,7 @@ CREATE TABLE `flarum_users` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 INSERT INTO `flarum_users` (`id`, `username`, `email`, `password`, `preferences`, `joined_at`) VALUES
-(1, 'ann', 'ann@example.invalid', '$2y$10$annannannannannannannuQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ', '{}', '2025-12-01 00:00:00'),
-(2, 'ben', 'ben@example.invalid', '$2y$10$benbenbenbenbenbenbenuRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR', NULL, '2025-12-02 00:00:00');
+(1, 'ann', 'ann@example.invalid', '$2y$10$fake-test-hash-annann', '{}', '2025-12-01 00:00:00'),
+(2, 'ben', 'ben@example.invalid', '$2y$10$fake-test-hash-benben', NULL, '2025-12-02 00:00:00');
 
 COMMIT;
