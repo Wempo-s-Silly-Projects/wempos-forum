@@ -28,9 +28,10 @@
 // only shapes that. A post the API wouldn't show this viewer can't be here.
 // The page is no-store, and a member's render is never shared with anyone.
 //
-// The client still makes its own read (early-fetch.js starts it as soon as
-// the scripts boot); the worker's read counts no view (core/first-screen-read.ts).
-// The raw JSON never rides in the HTML: it holds unmasked spoilers.
+// A thread is painted from the answer the boot island already holds
+// (api/boot-island.ts), so it is read once. Everywhere else the client still
+// makes its own read (early-fetch.js starts it as soon as the scripts boot),
+// and the worker's read counts no view (core/first-screen-read.ts).
 //
 // Escaping: every text and attribute value goes through attributeEscape.
 import { attributeEscape } from "./seo.ts";

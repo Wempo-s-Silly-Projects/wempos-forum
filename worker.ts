@@ -39,7 +39,8 @@ import { handlePasskeyRoutes } from "./api/passkeys.ts";
 import { anubisCheck, anubisProxy } from "./api/core/anubis.ts";
 import { withCrawlerBudget } from "./api/core/crawler-budget.ts";
 import { adminHostRouting, adminOrigin, handleAdminHandoff, markAdminHost } from "./api/admin-host.ts";
-import { handleEmojiStylesheet } from "./api/core/emoji-set.ts";
+import { EMOJI_SETS, emojiSetFor, handleEmojiStylesheet } from "./api/core/emoji-set.ts";
+import { BOOT_ISLAND_ANCHOR, buildBootIsland, islandScript, routeDataPath, wantsBootIsland, type AnswerRequest, type IslandEntry } from "./api/boot-island.ts";
 import { handlePollRoutes } from "./api/polls.ts";
 import { handleBookmarkRoutes } from "./api/bookmarks.ts";
 import { handleGifRoutes } from "./api/gifs.ts";
@@ -220,13 +221,26 @@ function shellMetas(
     .join("");
 }
 
-async function stampedAssetResponse(assetResponse: Response, env: Env, request: Request, url: URL, ctx: ExecutionContext): Promise<Response> {
+// The document links the emoji set's own stylesheet (an edge asset under
+// /fonts/) instead of /emoji.css, so the page view costs no Worker request
+// for it; /emoji.css still answers for anyone who asks.
+const EMOJI_LINK = '<link rel="stylesheet" href="/emoji.css">';
+export function withEmojiStylesheet(html: string, env: Env): string {
+  if (!html.includes(EMOJI_LINK)) return html;
+  const source = EMOJI_SETS[emojiSetFor(env)];
+  return html.replace(EMOJI_LINK, () => (source ? `<link rel="stylesheet" href="${attributeEscape(source)}">` : ""));
+}
+
+async function stampedAssetResponse(
+  assetResponse: Response, env: Env, request: Request, url: URL, ctx: ExecutionContext, answer: AnswerRequest | null = null,
+): Promise<Response> {
   const type = assetResponse.headers.get("Content-Type") || "";
   if (!type.includes("text/html")) return assetResponse;
   // login_required: a guest gets the sign-in page's head (never a post's)
   // and is sent to /signin from any other page (api/core/login-required.ts).
   const guest = await loginGate(request, env);
-  const routeName = routeForPath(url.pathname, url.search).name;
+  const route = routeForPath(url.pathname, url.search);
+  const routeName = route.name;
   if (guest && assetResponse.status === 200 && !GUEST_ROUTES.includes(routeName) && routeName !== "not-found") {
     await assetResponse.body?.cancel();
     return new Response(null, {
@@ -237,25 +251,38 @@ async function stampedAssetResponse(assetResponse: Response, env: Env, request: 
   const headUrl = guest ? new URL("/signin", url) : url;
   const brandingRead = readStoredBranding(env);
   const optInRead = optInClientModuleIds(env, request);
+  const offRead = offClientModuleIds(env, request);
+  const pageModule = routeModuleId(routeName);
+  const pageOff = (off: readonly string[]) => assetResponse.status === 200 && pageModule !== null && off.includes(pageModule);
+  const shellRead = assetResponse.text();
+  // The boot island (api/boot-island.ts): start-up reads answered in this
+  // request. Built per request into a no-store document, never cached.
+  const islandRead = Promise.all([shellRead, offRead]).then(([shell, off]) =>
+    answer && assetResponse.status === 200 && !pageOff(off) && wantsBootIsland(request, shell) ? buildBootIsland(request, url, route, answer) : null);
   // First screen: only a real 200 page the visitor may see gets one.
   // Staff get none: their reads can hold the desk view (hidden posts, banned
   // members' replies), and a saved copy of a page must never hold those.
   // A members-only guest still gets the sign-in form: it holds no forum data.
   const firstScreenPathRead = (guest && routeName !== "signin") || assetResponse.status !== 200 ? Promise.resolve(null)
     : Promise.all([optInRead, notStaff(request, env)])
-      .then(([optIn, allowed]) => allowed ? firstScreenPath(routeForPath(url.pathname, url.search), url, optIn) : null);
-  const firstScreenRead = firstScreenPathRead.then((path) => readFirstScreen(request, env, ctx, path));
+      .then(([optIn, allowed]) => allowed ? firstScreenPath(route, url, optIn) : null);
+  const firstScreenRead = firstScreenPathRead.then(async (path) => {
+    // A thread is already in the island: paint that answer, don't read twice.
+    const answered = path !== null && path === routeDataPath(route) ? (await islandRead)?.entries[path] : undefined;
+    return answered ? firstScreenFromIsland(path, answered) : readFirstScreen(request, env, ctx, path);
+  });
   const chromeRead = firstScreenRead.then((read) => read
     ? optInRead.then((optIn) => readPageChrome(request, env, ctx, url, optIn, brandingRead, !read.path.startsWith("/api/posts/"))) : null);
-  const [branding, offModules, fools, settings, shellHtml, optInModules, firstScreen, chrome] = await Promise.all([
+  const [branding, offModules, fools, settings, shellHtml, optInModules, firstScreen, chrome, island] = await Promise.all([
     brandingRead,
-    offClientModuleIds(env, request),
+    offRead,
     saturdayFoolsMeta(env),
     publicSettings(env, request).then((all) => settingsForVisitor(request, env, all)),
-    assetResponse.text().then((shell) => withPageHead(shell, request, env, headUrl, brandingRead)),
+    shellRead.then((shell) => withPageHead(shell, request, env, headUrl, brandingRead)),
     optInRead,
     firstScreenRead,
     chromeRead,
+    islandRead,
   ]);
   const html = withFirstScreen(shellHtml, firstScreen, chrome);
   const stamp = shellMetas(env, branding, fools, offModules, settings, optInModules);
@@ -265,13 +292,17 @@ async function stampedAssetResponse(assetResponse: Response, env: Env, request: 
   headers.delete("Last-Modified");
   headers.set("Cache-Control", "no-store");
   if (guest) headers.set("X-Robots-Tag", "noindex, nofollow");
-  const pageModule = routeModuleId(routeName);
-  const moduleOff = assetResponse.status === 200 && pageModule !== null && offModules.includes(pageModule);
+  const moduleOff = pageOff(offModules);
   // default_text_size (G15): painted before CSS for devices with no saved
   // size; theme-preload.js drops it for an explicit "default".
   const textSize = textSizeAttribute(String(settings?.default_text_size));
   const sized = textSize ? html.replace("<html", () => `<html data-text-size="${textSize}"`) : html;
-  return new Response(sized.includes("</head>") ? sized.replace("</head>", () => stamp + "</head>") : sized, {
+  let page = withEmojiStylesheet(sized.includes("</head>") ? sized.replace("</head>", () => stamp + "</head>") : sized, env);
+  if (island) {
+    page = page.replace(BOOT_ISLAND_ANCHOR, () => islandScript(island.entries) + BOOT_ISLAND_ANCHOR);
+    for (const cookie of island.setCookies) headers.append("Set-Cookie", cookie);
+  }
+  return new Response(page, {
     status: moduleOff ? 404 : assetResponse.status,
     statusText: moduleOff ? "not found" : assetResponse.statusText,
     headers,
@@ -401,6 +432,15 @@ async function notStaff(request: Request, env: Env): Promise<boolean> {
     return !session?.user || session.user.role === "member";
   } catch {
     return false;
+  }
+}
+
+function firstScreenFromIsland(path: string | null, entry: IslandEntry): FirstScreenRead | null {
+  if (!path || entry.s !== 200) return null;
+  try {
+    return { path, data: JSON.parse(entry.b) as unknown };
+  } catch {
+    return null;
   }
 }
 
@@ -753,7 +793,10 @@ async function answerRequest(request: Request, env: Env, ctx: ExecutionContext):
   if (!env.ASSETS) return json({ error: "static assets are not configured." }, 503);
   try {
     const page = markAdminHost(withDiscoveryHeaders(
-      secureResponse(await stampedAssetResponse(honestAssetResponse(await env.ASSETS.fetch(unconditional(request)), url), env, request, url, ctx)),
+      secureResponse(await stampedAssetResponse(
+        honestAssetResponse(await env.ASSETS.fetch(unconditional(request)), url), env, request, url, ctx,
+        (sub) => answerRequest(sub, env, ctx),
+      )),
       url.pathname,
     ), env, url);
     // Permalinks (G6): only a path that ended up a 404 is looked up.

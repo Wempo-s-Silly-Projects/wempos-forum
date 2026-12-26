@@ -4,6 +4,37 @@
 
 my little small forum you can self host :3 **<https://wempos-forum.com>**.
 
+![a demo forum's home page: a big hello at the top, then a pinned welcome post and what people posted lately](docs/images/new-forum.jpg)
+
+## get your own forum for $0
+
+press the button, answer a few questions, and you've got a forum. it runs on
+your own free Cloudflare account, so there's no server to rent and no terminal
+to open.
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Wempo-s-Silly-Projects/wempos-forum/tree/community)
+
+[step-by-step guide](deploy/community/README.md) · you'll need free Cloudflare
+and GitHub accounts · the button is brand new, so if it trips up, please
+[tell us](https://github.com/Wempo-s-Silly-Projects/wempos-forum/issues)
+
+| | your own Wempo's Forum | Discourse, hosted by them | NodeBB, hosted by them |
+|---|---|---|---|
+| price a month | $0 | $0 to try it out, then $100 | $20, after a 14-day trial |
+| who runs the server | nobody has to | they do | they do |
+| what's included | 100,000 requests a day, 500 MB database | free: 500k page views a month, 5 GB, 10 categories, 2 staff | 50,000 page views a month, 5 GB |
+| at the limit | it pauses until midnight UTC (you're never billed) | see their plans | see their plans |
+| help when stuck | our issues page, no paid support | email support on paid plans | priority support |
+| licence | AGPL-3.0-or-later | GPL-2.0 | GPL-3.0 |
+
+all three are free software you can also run on your own server. prices and
+limits were read on 2026-12-26 from
+[Discourse](https://www.discourse.org/pricing),
+[NodeBB](https://nodebb.org/pricing/) and Cloudflare
+([Workers](https://developers.cloudflare.com/workers/platform/limits/),
+[D1](https://developers.cloudflare.com/d1/platform/limits/)). they count
+different things, so a page view and a request aren't the same size.
+
 ## pages
 
 | you are... | start here |
@@ -90,7 +121,7 @@ code. database migrations are a separate step. teh full steps are in
   [versioning policy](CONTRIBUTING.md#versioning)
 - [contributing](CONTRIBUTING.md) · [security](SECURITY.md) ·
   [code of conduct](CODE_OF_CONDUCT.md) · [changelog](CHANGELOG.md)
-- [governance](GOVERNANCE.md) · [roadmap](ROADMAP.md) ·
+- [governance](GOVERNANCE.md) ·
   [security requirements](docs/security-requirements.md) ·
   [assurance case](docs/assurance-case.md)
 
@@ -118,6 +149,6 @@ repository at teh running commit, or at your own instance once you set
 `SOURCE_URL` (see [self-hosting](docs/self-hosting.md#sharing-your-source-code)) :3
 
 ## contributors
-<a href="https://github.com/inttter/md-badges/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=Wempo-s-Silly-Projects/wempos-forum" />
+<a href="https://github.com/Wempo-s-Silly-Projects/wempos-forum/graphs/contributors">
+  <img alt="the people who have contributed code" src="https://contrib.rocks/image?repo=Wempo-s-Silly-Projects/wempos-forum" />
 </a>
