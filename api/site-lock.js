@@ -23,7 +23,8 @@
 // answer nothing but the lock page until the visitor types the code. It has
 // nothing to do with accounts: being signed in, even as the owner, doesn't
 // open it. The idea (one shared password in front of the whole site, asked for
-// on a small page of its own) comes from VERTEXIA's site lock; the code is ours.
+// on a small page of its own) comes from VERTEXIA's site lock; the code and the
+// look are ours.
 //
 //   GET  /site-lock   locked: the lock page. Open: the owner sets, changes or
 //                     removes the code here; everybody else goes home.
@@ -187,33 +188,33 @@ async function passCookie(env, lock, url) {
 const escaped = (value) => String(value)
   .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
+// The forum's own look (public/styles.css): its paper, header, taped notebook
+// card and lopsided buttons. Kept in here so the page needs no other style.
 const STYLE = `
 @font-face{font-family:"Forum";src:url(/fonts/forum/comic-neue-bold.woff2);font-display:swap}
 @font-face{font-family:"Forum";src:url(/fonts/forum/comic-relief-bold-latin.woff2);font-weight:700;font-display:swap}
-:root{color-scheme:light dark;--bg:#397357;--dot:#4b8a6b;--bar:#245f49;--pane:#fffaf0;--ink:#24364a;--muted:#52606f;--line:#8a7d62;--field:#fff;--red:#a33d3d;--focus:#0758c9}
-@media (prefers-color-scheme:dark){:root{--bg:#131b27;--dot:#26344a;--bar:#245f49;--pane:#1d2836;--ink:#e8e4d8;--muted:#a4aeba;--line:#71839a;--field:#131b27;--red:#ff8f8f;--focus:#8ab6ff}}
+:root{color-scheme:light dark;--desk:#f7efdc;--dot:#cfbf9c;--paper:#fffaf0;--shadow:#e5d7bc;--ink:#24364a;--muted:#52606f;--title:#2d573f;--edge:#687f5f;--rule:rgb(91 124 91/12%);--field:#fffdf8;--field-line:#9a9d82;--green:#397357;--green-dark:#28583f;--link:#245f49;--red:#842f27;--focus:#0758c9}
+@media (prefers-color-scheme:dark){:root{--desk:#131b27;--dot:#26344a;--paper:#1d2836;--shadow:#0c1219;--ink:#e8e4d8;--muted:#a4aeba;--title:#d7ecd9;--field:#232f40;--field-line:#71839a;--green:#2d6543;--green-dark:#28583f;--link:#7fd0a2;--red:#f4b0a4;--focus:#8ab6ff}}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;min-height:100svh;padding:clamp(1rem,12vh,7rem) 1rem 1rem;color:var(--ink);background:var(--bg) radial-gradient(var(--dot) 1.5px,transparent 1.5px) 0 0/18px 18px;font:1rem/1.5 "Comic Sans MS","Forum","Trebuchet MS","Segoe UI",sans-serif}
-main{width:min(100%,40rem);margin:0 auto;filter:drop-shadow(0 3px 6px #0006)}
-.studs{height:8px;margin:0 14px;background-image:linear-gradient(90deg,transparent 6px,var(--bar) 6px 26px,transparent 26px);background-size:32px 100%;background-repeat:round no-repeat}
-.bar{margin:0;padding:.8rem 1.2rem;border-radius:.5rem .5rem 0 0;color:#fff;background:var(--bar);font-size:1.6rem;font-weight:700;line-height:1.3}
-.pane{padding:clamp(1.2rem,6vw,2.5rem);min-height:18rem;border-radius:0 0 .5rem .5rem;background:var(--pane)}
-h1{margin:0;font-size:1.6rem;line-height:1.3}
-p{margin:.4rem 0 1.2rem;color:var(--muted);text-wrap:pretty}
+body{margin:0;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;color:var(--ink);background:var(--desk) radial-gradient(var(--dot) .6px,transparent .6px) 0 0/12px 12px;font:1rem/1.6 "Comic Sans MS","Forum","Trebuchet MS","Segoe UI",sans-serif}
+header{border-bottom:3px dashed #a79a7a;background:var(--paper)}
+.brand{display:flex;align-items:center;gap:.6rem;width:min(100% - 2rem,1120px);min-height:76px;margin:0 auto;font-size:1.12rem;font-weight:700}
+.mark{display:grid;place-items:center;width:2.15rem;aspect-ratio:1;border:2px solid #24364a;border-radius:44% 56% 51% 49%;color:#24364a;background:#f3cf67;font:700 1.25rem Georgia,serif;transform:rotate(-5deg)}
+main{position:relative;width:min(100% - 2rem,34rem);margin:clamp(2.5rem,12vh,6rem) auto auto;padding:clamp(1.6rem,6vw,2.4rem) clamp(1.15rem,5vw,2rem);border:2px solid var(--edge);border-radius:1.15rem .75rem 1rem .6rem;background:repeating-linear-gradient(transparent 0 1.9rem,var(--rule) 1.93rem,transparent 1.98rem),var(--paper);box-shadow:5px 6px 0 var(--shadow);transform:rotate(-.25deg)}
+main::before{content:"";position:absolute;top:-.8rem;left:1.4rem;width:5.5rem;height:1.35rem;border:solid #d3a954;border-width:0 1px;background:rgb(243 207 103/72%);transform:rotate(-3deg)}
+h1{margin:0;color:var(--title);font-size:clamp(1.75rem,6vw,2.35rem);letter-spacing:-.035em;line-height:1.2}
+p{margin:.65rem 0 1.4rem;color:var(--muted);text-wrap:pretty}
 label{display:block;margin-bottom:.35rem;font-weight:700}
-.field{position:relative;max-width:22rem}
-.field svg{position:absolute;left:.8rem;top:50%;width:1.1rem;height:1.1rem;translate:0 -50%;fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round;pointer-events:none}
-input{width:100%;min-height:2.75rem;padding:.4rem .8rem .4rem 2.5rem;border:2px solid var(--line);border-radius:.5rem;color:inherit;background:var(--field);font:inherit}
+input{width:100%;min-height:2.8rem;padding:.55rem .8rem;border:2px solid var(--field-line);border-radius:.45rem;color:inherit;background:var(--field);font:inherit}
 input[aria-invalid]{border-color:var(--red)}
 .error{margin:.4rem 0 0;color:var(--red);font-weight:700}
-button{min-height:2.75rem;margin-top:1rem;padding:.4rem 1.4rem;border:0;border-radius:.5rem;color:#fff;background:#245f49;font:inherit;font-weight:700;cursor:pointer}
-button:hover{filter:brightness(1.15)}
-.plain{color:var(--red);background:none;border:2px solid currentcolor}
-a{color:inherit}
-:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-@media (prefers-reduced-motion:no-preference){main{animation:in .3s ease-out}@keyframes in{from{opacity:0;translate:0 12px}}}
+button{min-height:2.8rem;margin-top:1rem;padding:.55rem 1.2rem;border:2px solid var(--ink);border-radius:.45rem .65rem .4rem .55rem;color:#fff;background:var(--green);box-shadow:3px 4px 0 var(--shadow);font:inherit;font-weight:700;cursor:pointer}
+button:hover{background:var(--green-dark);transform:translateY(-1px) rotate(-.3deg)}
+.plain,.plain:hover{color:var(--red);background:var(--field);border-color:currentcolor}
+a{color:var(--link);text-underline-offset:.2em}
+footer{width:min(100% - 2rem,34rem);margin:3rem auto 0;padding:1.2rem 0 2rem;border-top:2px dashed #b6a884;color:var(--muted);font-size:.9rem}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
 `;
-const KEY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="16" r="4.5"/><path d="M11.5 12.5 20 4m-4 4 3 3"/></svg>';
 
 /**
  * @param {Env} env @param {Request} request @param {string} title @param {string} body
@@ -234,17 +235,17 @@ function pageResponse(env, request, title, body, status, extra = {}) {
 <meta name="robots" content="noindex, nofollow">${status === 200 ? "" : '<meta name="site-lock" content="1">'}${build ? `<meta name="app-build" content="${escaped(build)}">` : ""}
 <title>${escaped(title)} · Wempo's Forum beta</title><link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
 <style nonce="${nonce}">${STYLE}</style></head>
-<body><main><div class="studs"></div><div class="bar">Wempo's Forum</div><div class="pane">
-<h1>${escaped(title)}</h1>
+<body><header><div class="brand"><span class="mark" aria-hidden="true">W</span>Wempo's Forum</div></header>
+<main><h1>${escaped(title)}</h1>
 ${body}
-</div></main></body></html>`;
+</main><footer>made by ItsWempo. be chill, be kind, and have fun :3${env.VERSION ? `<br>${escaped(env.VERSION)}` : ""}</footer></body></html>`;
   return new Response(request.method === "HEAD" ? null : html, { status, headers });
 }
 
 /** @param {string} type @param {string} label @param {string} error @param {string} complete */
 function codeField(type, label, error, complete) {
   return `<label for="code">${escaped(label)}</label>
-<div class="field">${KEY_ICON}<input id="code" name="code" type="${type}" maxlength="${MAX_CODE_LENGTH}" autocomplete="${complete}" autocapitalize="none" spellcheck="false" required autofocus${error ? ' aria-invalid="true" aria-describedby="error"' : ""}></div>
+<input id="code" name="code" type="${type}" maxlength="${MAX_CODE_LENGTH}" autocomplete="${complete}" autocapitalize="none" spellcheck="false" required autofocus${error ? ' aria-invalid="true" aria-describedby="error"' : ""}>
 ${error ? `<p class="error" id="error" role="alert">${escaped(error)}</p>` : ""}`;
 }
 
@@ -253,7 +254,7 @@ ${error ? `<p class="error" id="error" role="alert">${escaped(error)}</p>` : ""}
  * @param {{ error?: string, status?: number, headers?: Record<string, string> }} [options]
  */
 function lockPage(env, request, next, { error = "", status = 403, headers } = {}) {
-  return pageResponse(env, request, "enter the site code", `<p>this is Wempo's test site, so it's friends only for now. got the code? pop it in :3<br>${escaped(env.VERSION ?? "")}</p>
+  return pageResponse(env, request, "enter the site code", `<p>this is Wempo's test site, so it's friends only for now. got the code? pop it in!</p>
 <form method="post" action="${SITE_LOCK_PATH}"><input type="hidden" name="next" value="${escaped(next)}">
 ${codeField("password", "site code", error, "current-password")}
 <button>let me in</button></form>`, status, headers);
