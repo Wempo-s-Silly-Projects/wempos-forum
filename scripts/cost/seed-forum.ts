@@ -1,0 +1,157 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// Builds a made-up forum in a SQLite file for the cost harness
+// (scripts/cost/measure.ts). Deterministic: the same --seed gives the same
+// forum, byte for byte, so two code versions can be compared on equal data.
+// This is the BUILDERS' forum: it exists to find bugs and measure rows read,
+// never as a score to reach. The examiner builds its own, different forum.
+//
+// Usage: node scripts/cost/seed-forum.ts <out.sqlite> [--threads N]
+//        [--replies N] [--users N] [--seed N]
+// Writes <out.sqlite> and <out.sqlite>.viewers.json (session cookies for the
+// five viewer kinds: guest, member, blocker, admin, owner).
+import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { loadSchema } from "../../tests/helpers/d1.ts";
+import { forgeSession } from "../../tests/helpers/seed.ts";
+
+const DAY = 86400;
+const BOARDS = ["general", "general", "general", "general", "general", "general", "help", "game-dev", "showcase", "suggestions"];
+
+function arg(name: string, fallback: number): number {
+  const at = process.argv.indexOf("--" + name);
+  return at > 0 ? Number(process.argv[at + 1]) : fallback;
+}
+
+// mulberry32: small, seedable, good enough for made-up data.
+function rng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const WORDS = ("hello game forum post reply idea build level map texture bug fix help question " +
+  "music art share update thanks cool nice wow lol test release beta patch server code").split(" ");
+
+function sentence(rand: () => number, words: number): string {
+  const out: string[] = [];
+  for (let i = 0; i < words; i += 1) out.push(WORDS[Math.floor(rand() * WORDS.length)] ?? "x");
+  return out.join(" ");
+}
+
+export function seedForum(out: string, opts: { threads: number; replies: number; users: number; seed: number }) {
+  for (const suffix of ["", "-wal", "-shm"]) if (existsSync(out + suffix)) rmSync(out + suffix);
+  const { sqlite } = loadSchema(out);
+  const rand = rng(opts.seed);
+  const pick = <T>(list: readonly T[]): T => list[Math.floor(rand() * list.length)] as T;
+  // A fixed "now" keeps the data stable; created times sit in the past 180 days.
+  const nowSec = Math.floor(Date.now() / 1000);
+  const start = nowSec - 180 * DAY;
+  sqlite.exec("BEGIN");
+  const insUser = sqlite.prepare(
+    "INSERT INTO users (username, username_key, password_salt, password_hash, role, created_at, bio) VALUES (?, ?, ?, ?, ?, ?, ?)");
+  const insFacts = sqlite.prepare(
+    "INSERT OR REPLACE INTO member_facts (user_id, country, region, age_bracket, updated_at) VALUES (?, 'US', 'FL', '18+', ?)");
+  const userIds: number[] = [];
+  const roles = (i: number) => (i === 0 ? "admin" : i < 4 ? "moderator" : "member");
+  for (let i = 0; i < opts.users; i += 1) {
+    const name = i === 0 ? "owner" : i === 1 ? "admin1" : i === 4 ? "member1" : i === 5 ? "blocker" : "user" + i;
+    const info = insUser.run(name, name.toLowerCase(), "0".repeat(32), "0".repeat(64), roles(i),
+      start - Math.floor(rand() * 400 * DAY) + (i > opts.users - 6 ? 176 * DAY : 0), sentence(rand, 8));
+    const id = Number(info.lastInsertRowid);
+    insFacts.run(id, nowSec);
+    userIds.push(id);
+  }
+  // Activity is skewed: a few members write most posts.
+  const author = () => userIds[Math.min(userIds.length - 1, Math.floor(Math.pow(rand(), 2.2) * userIds.length))] as number;
+  const insPost = sqlite.prepare(
+    "INSERT INTO posts (author_id, parent_id, body, visibility, created_at, last_activity_at, board) VALUES (?, ?, ?, ?, ?, ?, ?)");
+  const roots: { id: number; at: number; last: number; l1: number[] }[] = [];
+  for (let i = 0; i < opts.threads; i += 1) {
+    const at = start + Math.floor((i / opts.threads) * 178 * DAY + rand() * DAY);
+    const vis = rand() < 0.03 ? "hidden" : "public";
+    const info = insPost.run(author(), null, sentence(rand, 12 + Math.floor(rand() * 60)), vis, at, at, pick(BOARDS));
+    roots.push({ id: Number(info.lastInsertRowid), at, last: at, l1: [] });
+  }
+  for (let i = 0; i < opts.replies; i += 1) {
+    // Newer and popular threads get more replies.
+    const root = roots[Math.min(roots.length - 1, Math.floor(Math.pow(rand(), 0.6) * roots.length))] as (typeof roots)[number];
+    const at = Math.min(nowSec - 60, root.last + Math.floor(rand() * 2 * DAY) + 1);
+    const vis = rand() < 0.02 ? "hidden" : "public";
+    const nested = root.l1.length > 0 && rand() < 0.3;
+    const parent = nested ? pick(root.l1) : root.id;
+    const info = insPost.run(author(), parent, sentence(rand, 4 + Math.floor(rand() * 30)), vis, at, at, "general");
+    if (!nested) root.l1.push(Number(info.lastInsertRowid));
+    if (vis === "public") root.last = Math.max(root.last, at);
+  }
+  const bump = sqlite.prepare("UPDATE posts SET last_activity_at = ? WHERE id = ?");
+  for (const root of roots) bump.run(root.last, root.id);
+  // Pins: two global, one old.
+  const pin = sqlite.prepare("UPDATE posts SET pinned_at = ? WHERE id = ?");
+  pin.run(nowSec - 5 * DAY, roots[10]?.id ?? 1);
+  pin.run(nowSec - 2 * DAY, roots[Math.floor(roots.length / 2)]?.id ?? 2);
+  pin.run(nowSec - 1 * DAY, roots[roots.length - 3]?.id ?? 3);
+  // Reactions: skewed to popular posts.
+  const insReact = sqlite.prepare("INSERT OR IGNORE INTO reactions (post_id, user_id, value, created_at) VALUES (?, ?, ?, ?)");
+  const maxPost = opts.threads + opts.replies;
+  for (let i = 0; i < Math.floor(maxPost * 1.5); i += 1) {
+    const postId = 1 + Math.floor(Math.pow(rand(), 0.5) * maxPost);
+    insReact.run(Math.min(postId, maxPost), author(), rand() < 0.85 ? "like" : "dislike", nowSec - Math.floor(rand() * 100 * DAY));
+  }
+  // Bans: three active (one temporary), one expired, one revoked; pick active posters.
+  const insBan = sqlite.prepare("INSERT INTO bans (user_id, reason, created_at, expires_at, revoked_at) VALUES (?, 'made-up', ?, ?, ?)");
+  insBan.run(userIds[8], nowSec - 10 * DAY, null, null);
+  insBan.run(userIds[12], nowSec - 3 * DAY, nowSec + 7 * DAY, null);
+  insBan.run(userIds[20], nowSec - 3 * DAY, null, null);
+  insBan.run(userIds[9], nowSec - 30 * DAY, nowSec - 20 * DAY, null);
+  insBan.run(userIds[10], nowSec - 30 * DAY, null, nowSec - 25 * DAY);
+  // Blocks: "blocker" (index 5) blocks some busy members; two members block them back.
+  const insBlock = sqlite.prepare("INSERT OR IGNORE INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)");
+  for (const i of [6, 7, 11, 15, 30]) insBlock.run(userIds[5], userIds[i], nowSec - DAY);
+  for (const i of [13, 40]) insBlock.run(userIds[i], userIds[5], nowSec - DAY);
+  for (let i = 0; i < 40; i += 1) insBlock.run(author(), author(), nowSec - DAY);
+  // Presence: a handful online.
+  const insPresence = sqlite.prepare("INSERT OR REPLACE INTO presence (user_id, last_seen, invisible) VALUES (?, ?, ?)");
+  for (let i = 0; i < 25; i += 1) insPresence.run(author(), nowSec - Math.floor(rand() * 600), rand() < 0.1 ? 1 : 0);
+  sqlite.exec("COMMIT");
+  const viewers = {
+    guest: null,
+    member: forgeSession(sqlite, userIds[4] as number).cookie,
+    blocker: forgeSession(sqlite, userIds[5] as number).cookie,
+    admin: forgeSession(sqlite, userIds[1] as number).cookie,
+    owner: forgeSession(sqlite, userIds[0] as number).cookie,
+  };
+  sqlite.exec("PRAGMA journal_mode = DELETE");
+  sqlite.close();
+  writeFileSync(out + ".viewers.json", JSON.stringify({ viewers, roots: roots.map((r) => r.id) }, null, 1));
+  return { viewers };
+}
+
+if (import.meta.main) {
+  const out = process.argv[2];
+  if (!out) throw new Error("usage: node scripts/cost/seed-forum.ts <out.sqlite> [--threads N] [--replies N] [--users N] [--seed N]");
+  seedForum(out, { threads: arg("threads", 1500), replies: arg("replies", 12000), users: arg("users", 300), seed: arg("seed", 1) });
+  console.error("seeded " + out);
+}
