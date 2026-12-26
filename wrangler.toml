@@ -113,6 +113,15 @@ migrations_dir = "migrations-search"
 binding = "AI"
 
 # No R2 in production yet (owner: prod stays unbound until R2 Step 0 is approved).
+# Images in R2 (docs/r2-migration.md, "What Wempo needs to do"). Safe to leave
+# off: without MEDIA every image stays in D1 exactly as today. Once Wempo has
+# turned R2 on and made the bucket, uncomment these three lines:
+# [[r2_buckets]]
+# binding = "MEDIA"
+# bucket_name = "wempos-forum-media"
+# The copy job that moves OLD images out of D1 is a separate switch, off unless
+# set under [vars]: MEDIA_COPY_JOB = "copy" (copy + verify, D1 keeps its bytes)
+# or "move" (copy + verify, then the D1 bytes are deleted).
 
 [[ratelimits]]
 name = "READ_RATE_LIMITER"
