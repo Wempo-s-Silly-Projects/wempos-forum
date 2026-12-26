@@ -130,7 +130,10 @@ backup() {
     out="$(realpath -m "$out")"
     mkdir -p "$(dirname "$out")"
     local tmp="$DATA_DIR/backups/.export-$$.tar.gz"
-    ctl backup "$tmp" | sed "s|$tmp|$out|" && [ -s "$tmp" ] && mv "$tmp" "$out" && chown root:root "$out" && chmod 600 "$out"
+    local line; line="$(ctl backup "$tmp")"
+    [ -s "$tmp" ] || die "couldn't write the backup"
+    mv "$tmp" "$out" && chown root:root "$out" && chmod 600 "$out"
+    printf '%s\n' "${line/"$tmp"/"$out"}"
   else
     ctl backup
   fi
