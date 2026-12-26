@@ -22,7 +22,9 @@
 // name and language along, so a new forum is ready after one form.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import worker from "../worker.ts";
+import { isValidSetupSecret } from "../api/core/passwords.ts";
 import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession } from "./helpers/seed.ts";
 import { LOCALES } from "#client/i18n.js";
@@ -71,14 +73,20 @@ test("a bad name or language is refused before any owner exists", async () => {
   }
 });
 
-test("a setup code that's too short or one character over and over stays locked", async () => {
-  for (const weak of ["short", "a".repeat(40), "12".repeat(20), "1234567".repeat(6)]) {
+test("a setup code that's too short or easy to guess stays locked", async () => {
+  for (const weak of ["short", "a".repeat(40), "12".repeat(20), "1234567".repeat(6), "password".repeat(4), "password123".repeat(4), "qwertyuiop".repeat(3) + "qwe",
+    "12345678".repeat(4), "abcdefghijklmnopqrstuvwxyz0123456789"]) {
     const env = makeEnv({ CAPTCHA: "off", SETUP_SECRET: weak });
     assert.equal((await (await call(env, "/api/setup/status")).json<{ secretConfigured: boolean }>()).secretConfigured, false, weak);
     const reply = await call(env, "/api/setup", { method: "POST", session: forgeSession(env.__sqlite, null), body: { ...OWNER, setupKey: weak } });
     assert.equal(reply.status, 503, weak);
     assert.equal(owners(env), 0);
   }
+});
+
+test("random codes and random words are never refused", () => {
+  for (let i = 0; i < 2000; i += 1) assert.ok(isValidSetupSecret(randomBytes(16).toString("hex")));
+  for (const code of [CODE, "maple-orbit-candle-river-tiger-lamp", "k7wm-2hjq-x9ap-4rtd-m3vz-8bne-c5yf-6gus"]) assert.ok(isValidSetupSecret(code), code);
 });
 
 test("nobody can sign up before the owner exists", async () => {

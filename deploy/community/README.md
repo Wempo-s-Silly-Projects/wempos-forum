@@ -5,6 +5,9 @@ Cloudflare account. You don't need to type any commands.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Wempo-s-Silly-Projects/wempos-forum/tree/community)
 
+Already have your copy? Skip to [getting updates](#getting-updates). Pressing
+the button again starts a second forum.
+
 ## Before you start
 
 You need two free accounts:
@@ -18,8 +21,8 @@ You need two free accounts:
 2. Pick a name for your forum. It becomes part of your web address.
 3. Keep the suggested database (a new one).
 4. Type a `SETUP_SECRET`. It's your one-time owner code and needs **at least
-   32 characters**: six or more random words is an easy way. The same
-   few characters over and over are refused. Keep a copy.
+   32 characters**: six or more random words is an easy way. Repeating
+   a word or counting up is refused. Keep a copy.
 5. Press **Deploy** and wait. The first time takes a few minutes.
 6. Open your forum's address. Name your forum, pick its language, choose your
    username and password, and type your `SETUP_SECRET`. You're the owner.
