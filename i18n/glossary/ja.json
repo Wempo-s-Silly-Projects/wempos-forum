@@ -1,0 +1,222 @@
+{
+  "address": "friendly polite です/ます (丁寧語) everywhere, softened with ね/よ after です/ます where it fits; no plain-form (タメ口) sentence endings like だよ/してね/しよう; the reader is 「あなた」 only when needed (usually omitted); button labels stay short dictionary form",
+  "voice": "short, warm, plain everyday Japanese like a kind moderator on a small forum: soft particles (ね/よ), 〜してみてください instead of stiff 〜してください when inviting a retry, no keigo (尊敬語/謙譲語) and no legalese; keep :3; security and safety text stays exact",
+  "confidence": "medium",
+  "terms": {
+    "password": {
+      "use": [
+        "パスワード"
+      ],
+      "avoid": [
+        "暗証番号",
+        "合言葉"
+      ]
+    },
+    "passphrase": {
+      "use": [
+        "パスフレーズ"
+      ],
+      "avoid": [
+        "合言葉"
+      ]
+    },
+    "secret": {
+      "use": [
+        "シークレット",
+        "秘密"
+      ],
+      "avoid": [
+        "秘密鍵",
+        "暗証"
+      ]
+    },
+    "passkey": {
+      "use": [
+        "パスキー"
+      ],
+      "avoid": [
+        "パスコード"
+      ]
+    },
+    "recovery code": {
+      "use": [
+        "復旧コード"
+      ],
+      "avoid": [
+        "リカバリーキー"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "バックアップコード"
+      ],
+      "avoid": [
+        "予備コード",
+        "復旧コード"
+      ]
+    },
+    "two-factor": {
+      "use": [
+        "二段階認証"
+      ],
+      "avoid": [
+        "二要素",
+        "2要素"
+      ]
+    },
+    "sign in": {
+      "use": [
+        "ログイン"
+      ],
+      "avoid": [
+        "サインイン"
+      ]
+    },
+    "sign out": {
+      "use": [
+        "ログアウト"
+      ],
+      "avoid": [
+        "サインアウト"
+      ]
+    },
+    "account": {
+      "use": [
+        "アカウント"
+      ],
+      "avoid": [
+        "口座"
+      ]
+    },
+    "post": {
+      "use": [
+        "投稿"
+      ],
+      "avoid": []
+    },
+    "reply": {
+      "use": [
+        "返信"
+      ],
+      "avoid": [
+        "回答"
+      ]
+    },
+    "board": {
+      "use": [
+        "ボード"
+      ],
+      "avoid": [
+        "掲示板ボード"
+      ]
+    },
+    "admin": {
+      "use": [
+        "管理者"
+      ],
+      "avoid": [
+        "アドミン"
+      ]
+    },
+    "owner": {
+      "use": [
+        "オーナー"
+      ],
+      "avoid": [
+        "所有者"
+      ]
+    },
+    "ban": {
+      "use": [
+        "BAN"
+      ],
+      "avoid": [
+        "禁止令"
+      ]
+    },
+    "report": {
+      "use": [
+        "通報"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "ブロック"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "ミュート"
+      ],
+      "avoid": [
+        "消音"
+      ]
+    },
+    "profile": {
+      "use": [
+        "プロフィール"
+      ],
+      "avoid": [
+        "プロファイル"
+      ]
+    },
+    "draft": {
+      "use": [
+        "下書き"
+      ],
+      "avoid": [
+        "草稿"
+      ]
+    },
+    "notification": {
+      "use": [
+        "通知"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "ブックマーク",
+        "保存"
+      ],
+      "avoid": [
+        "しおり"
+      ]
+    },
+    "forum": {
+      "use": [
+        "フォーラム"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "メンバー"
+      ],
+      "avoid": [
+        "会員"
+      ]
+    },
+    "guest": {
+      "use": [
+        "ゲスト"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "リンク"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA",
+        "人間チェック"
+      ],
+      "avoid": []
+    }
+  }
+}
