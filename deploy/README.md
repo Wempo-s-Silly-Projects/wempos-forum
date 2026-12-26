@@ -16,6 +16,11 @@ version is `sudo bash install.sh`, then `sudo forumctl help`.
 | `install.sh` | the one-command installer (and what `forumctl update` runs) |
 | `forumctl.sh` | installed as `forumctl`: status, logs, backup, restore, update, rollback |
 | `versions.env` | pinned Node, pnpm, Caddy and Go versions |
+| `../Dockerfile` | the container image: same runtime as `install.sh`, built from source |
+| `compose.yaml` | Docker: the forum image plus Caddy for HTTPS (`docker compose up -d --build`) |
+| `Caddyfile` | Caddy's settings for `compose.yaml` (the installer writes its own) |
+| `container/forumctl.sh` | `forumctl` inside the image: start, backup, verify, restore, counts |
+| `container/update.sh` | Docker update: back up, build, switch, roll back by itself |
 | `systemd/` | the forum and Caddy services, and the nightly backup timer |
 | `host/start.ts` | entry point: registers the loaders and starts the forum |
 | `host/server.ts` | HTTP server in front of the unchanged `worker.ts`, plus the timed jobs |
@@ -32,10 +37,11 @@ version is `sudo bash install.sh`, then `sudo forumctl help`.
 
 ## old sketch, not used
 
-`compose.yaml`, `backup.sh` (`pg_dump`) and `Caddyfile` are the earlier
-Docker + Postgres idea from [docs/off-cloudflare.md](../docs/off-cloudflare.md).
-`compose.yaml` was never runnable, and the installer uses none of the three
-(it writes its own Caddyfile). they're kept for reference.
+`backup.sh` (`pg_dump`) is from the earlier Docker + Postgres idea in
+[docs/off-cloudflare.md](../docs/off-cloudflare.md). nothing uses it; it's
+kept for reference. (`compose.yaml` and `Caddyfile` from that sketch were
+replaced by the runnable Docker setup above, which uses SQLite and the
+forum's own sign-in.)
 
 ## test it
 
