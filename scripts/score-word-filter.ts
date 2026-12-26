@@ -35,7 +35,7 @@ import { join } from "node:path";
 import { applyWordFilter } from "../api/filter.ts";
 import { BUILTIN_EXTRA_WORDS, BUILTIN_FILTER_WORDS } from "../api/filterstore.ts";
 import {
-  defaultDirectory, frequencyWords, HELD_OUT_END, LANGUAGES, RANKS, UNGUARDED_WORDS,
+  frequencyWords, HELD_OUT_END, LANGUAGES, RANKS, UNGUARDED_WORDS,
 } from "./build-filter-safe-words.ts";
 
 const require = createRequire(import.meta.url);
@@ -86,7 +86,7 @@ function catchRates(list: string) {
   }));
 }
 
-async function falseMasks(language: string, directory: string) {
+async function falseMasks(language: string, directory?: string) {
   const held = (await frequencyWords(language, directory)).slice(RANKS, HELD_OUT_END);
   const before = held.filter((word) => masks(word, OLD));
   const after = held.filter((word) => masks(word, NOW));
@@ -115,7 +115,7 @@ function interfaceLines() {
   };
 }
 
-const directory = process.argv[2] ?? defaultDirectory();
+const directory = process.argv[2];
 const out = process.argv[3];
 const falseRates: Record<string, Awaited<ReturnType<typeof falseMasks>>> = {};
 for (const language of LANGUAGES) falseRates[language] = await falseMasks(language, directory);
