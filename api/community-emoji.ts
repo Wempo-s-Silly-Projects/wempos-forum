@@ -36,6 +36,7 @@ import {
   blobToUint8Array, cachedImageResponse, createAvatarVersion, imageResponse, inspectImageUpload,
 } from "./core/images.ts";
 import { shortcodeSrc } from "../src/client/twemoji-flags.ts";
+import { isNciiBlockedHash } from "./core/blocked-pictures.ts";
 import { wroteRow } from "./core/write-result.ts";
 
 export const MAX_EMOJI_BYTES = 128 * 1024;
@@ -125,7 +126,8 @@ async function listMine(request: Request, env: Env) {
 async function serveImage(request: Request, env: Env, id: number) {
   const db = forumDb(env);
   const row = await db.prepare(
-    "SELECT id, status, uploader_id, mime, version FROM community_emoji WHERE id = ? LIMIT 1",
+    "SELECT id, status, uploader_id, mime, version FROM community_emoji WHERE id = ? " +
+      "AND NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = community_emoji.hash) LIMIT 1",
   ).bind(id).first();
   if (!row) throw new HttpError(404, NOT_FOUND);
   if (row.status === "approved") {
@@ -195,6 +197,7 @@ async function upload(request: Request, env: Env) {
   const total = await db.prepare("SELECT COUNT(*) AS n FROM community_emoji").first();
   if (Number(total?.n) >= MAX_COMMUNITY_EMOJI) throw new HttpError(409, "the forum's emoji list is full right now.");
   const hash = bytesToHex(await crypto.subtle.digest("SHA-256", inspected.bytes));
+  if (await isNciiBlockedHash(db, hash)) throw new HttpError(400, "this image can't be posted here.");
   const now = nowSeconds();
   const status = autoApprove ? "approved" : "pending";
   let inserted;

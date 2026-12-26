@@ -31,6 +31,7 @@ import { assertNotKidAccount } from "./core/kid-limits.ts";
 import { isAdminOrOwner } from "./core/roles.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, isMultipartRequest, json, rateLimit, readLimitedBody } from "./core/http.ts";
+import { isNciiBlockedHash } from "./core/blocked-pictures.ts";
 import { wroteRow } from "./core/write-result.ts";
 import {
   blobToUint8Array, createAvatarVersion, imageDimensionsStatement, imageResponse, inspectImageUpload, sniffImageMime,
@@ -142,6 +143,7 @@ export async function handleGifUploadRoute(request: Request, env: Env, path: str
   }
   bytes = inspected.bytes;
   const hash = bytesToHex(await crypto.subtle.digest("SHA-256", bytes));
+  if (await isNciiBlockedHash(db, hash)) throw new HttpError(400, "this image can't be posted here.");
   const existing = await db.prepare(
     "SELECT id, (SELECT COUNT(*) FROM gif_chunks c WHERE c.gif_id = gifs.id) AS chunk_count " +
     "FROM gifs WHERE hash = ? AND status = 'approved' " +
@@ -300,6 +302,10 @@ async function handleGifAdminRoutes(request: Request, env: Env, url: URL, path: 
     const gifId = adminMatch[1];
     const decision = adminMatch[2];
     if (decision === "approve") {
+      // Approving lifts the hash's revocation; pictures taken down under a
+      // TAKE IT DOWN request stay down (same rule as attachments).
+      const wanted = await db.prepare("SELECT hash FROM gifs WHERE id = ? LIMIT 1").bind(gifId).first();
+      if (await isNciiBlockedHash(db, wanted?.hash)) throw new HttpError(409, "this image can't be posted here.");
       // The UNIQUE(hash) index enforces one approved row per hash: a racing
       // approval shows 0 changes, then converges on the approved twin.
       let approved;

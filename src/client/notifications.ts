@@ -131,6 +131,7 @@ const storedLabel = (label: string, targetPostId: number | null): string => {
   if (dsa !== null) return dsa;
   // TAKE IT DOWN (api/take-it-down.ts): the owner's 48-hour heads-up.
   if (label === "takeitdown:new") return t("takeItDown.ownerNotification");
+  if (label === "takeitdown:waiting") return t("takeItDown.waitingNotification");
   if (targetPostId === null && label.startsWith(WELCOME_PREFIX)) {
     return label.slice(WELCOME_PREFIX.length).trim() || t("welcome.message");
   }

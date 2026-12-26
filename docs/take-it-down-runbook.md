@@ -25,15 +25,40 @@ Stored in `ncii_requests` (migration 0129). `due_at` = received + 48 hours.
 
 ### Who is told, and when
 
-- On submit, every account with the stored role `admin` (the public **owner**
-  role, at most 5) gets a forum notification, "new take it down request".
-  There is **no email or push** for this: the owner sees it only when they
-  open the forum.
-- Emailed requests arrive in the `itswempo@` inbox only. Enter them by hand
-  through the same form (on the requester's behalf, with their details) so
-  the 48-hour clock and the record live in one place.
-- The owner queue is on `/take-it-down` itself (only the owner sees it):
-  open requests first, soonest deadline first, overdue ones flagged in red.
+The people told are the owner and up to five **second responders**: admins the
+owner names on `/take-it-down`, who say they're 18 or older. They can see
+requests and contact details, and decide them. Naming responders, legal holds
+and the report packet stay with the owner.
+
+- A forum notification on submit, and another with every later alert.
+- An alert **outside the forum**, by push and by email, straight away and then
+  1, 4, 12, 20, 24, 30, 36, 42, 45, 46 and 47 hours after the request, at the
+  deadline, and every 2 hours once it's overdue. "i'm on it" quiets the ones
+  in the first 24 hours, never the later ones. An alert nobody accepted is
+  tried again after 10 minutes. Alerts never contain anything from the request.
+- Push needs the push notification keys and a device signed up. Email needs an
+  address per person that's **verified in our own Cloudflare account** (Email
+  Routing > Destination addresses; the person clicks a link in one email).
+  The panel says loudly when nobody can be reached outside the forum. Use
+  "send me a test alert" after any change.
+- Emailed requests join the same queue once the mail address is set up (see
+  "Requests by email" below). Until then they only reach the `itswempo@`
+  inbox: enter them by hand through the same form.
+
+### What the forum does by itself after 24 hours
+
+If nobody decided within 24 hours, the forum hides the posts the request
+names, stops serving their pictures everywhere, and does the same for
+near-certain copies. Nothing is deleted, a person still has to decide, and
+declining puts everything back exactly as it was. The law protects taking
+something down in good faith (§ 223a(a)(4)). The brakes:
+
+- At most 60 posts and pictures a day for requests about up to three things,
+  and another 60 for bigger ones. Over the limit it tries again every hour.
+- Never for an emailed request that misses something the law asks for.
+- Never an emoji, or a library GIF more than five posts use: one link would
+  take it away from everybody. Those wait for a person, so answer the alert.
+- Never when the links don't lead to anything on the forum.
 
 ### The 48 hours
 
@@ -46,8 +71,9 @@ received; the page promises removal within 48 hours **of a valid request**.
    intimate image of an identifiable person shared without consent (including
    fake/AI-made images). If an item is missing, contact the requester; if it
    isn't a TAKE IT DOWN matter, decline it and handle it as a normal report.
-3. Type the post numbers and press **remove** (twice, to confirm). In one
-   database transaction this:
+3. Check the listed posts and possible copies, untick what doesn't belong, add
+   other post numbers if you found more, and press **remove** (twice, to
+   confirm). In one database transaction this:
    - hides each post and puts a staff hold on it;
    - revokes every image hash on those posts (stops serving it everywhere,
      including DM images, which check the revoked list);
@@ -57,39 +83,80 @@ received; the page promises removal within 48 hours **of a valid request**.
      the same hash, except where a legal hold covers them (those stay hidden
      and unserved, see §3);
    - marks the request removed, with counts of posts and other copies.
-4. Look for copies the hash can't find (see below) and remove them by hand.
+4. Look for copies the search can't find (see below) and remove them by hand.
 
-### How duplicates are matched, and what that misses
+### Requests by email
 
-Matching is **exact SHA-256 of the stored (cleaned) image bytes**. So it finds
-the same file posted again, wherever it was posted on the forum. It does
-**not** find:
+`api/removal-email.ts` turns a mail into the same kind of request as the form,
+and answers the sender once. It's built but not connected. **Status
+2026-12-26: nothing below is set up.**
 
-- re-encoded, resized, cropped, screenshotted or edited copies (there is no
-  perceptual hashing);
-- avatars, profile headers, and images linked from other sites;
-- text in posts that describes or links the image.
+Mail for `wempos-forum.com` goes to Zoho. Don't change the MX records of
+`wempos-forum.com` itself: that would cut off `itswempo@wempos-forum.com`.
+Removal mail gets its own subdomain instead:
 
-Search for those by hand (the requester's description and the poster's other
-posts are the best leads) and use the normal hide/delete tools.
+1. Cloudflare > Compute > Email Service > Email Routing > the domain >
+   Settings > Subdomains: add `removals.wempos-forum.com`. Cloudflare adds the
+   DNS records for that name only. If it refuses because the main domain has
+   Zoho's MX records (error 2008), STOP: don't delete them. Use a subdomain of
+   another domain we own.
+2. Add a routing rule: `takedown@removals.wempos-forum.com`, action "Send to a
+   Worker", the forum's Worker. Try it with the beta Worker first.
+3. In Zoho, add a filter on `itswempo@`: mail with "take it down" in the
+   subject is **copied** (never moved) to that address. The original stays in
+   the inbox, so a broken step here can't lose a request.
+4. Send a test mail from an address outside the forum. It has to show up on
+   `/take-it-down` within a minute. Decline it afterwards.
+
+Alert emails use the same service: add the `ALERT_EMAIL` send binding and the
+`ALERT_MAIL_FROM` variable to `wrangler.toml`, and verify each person's
+address under Destination addresses. Sending to verified addresses is free.
+Never add an address of somebody who hasn't agreed to be a second responder.
+
+Sources, read 2026-12-26:
+<https://developers.cloudflare.com/email-service/configuration/subdomains/>,
+<https://developers.cloudflare.com/email-service/get-started/route-emails/>,
+<https://developers.cloudflare.com/email-service/platform/limits/>.
+
+### How copies are found, and what that misses
+
+- **The same file**, wherever it was uploaded: exact SHA-256 of the stored
+  bytes. Removed together with the original.
+- **Changed copies** (smaller, cropped, re-saved, screenshotted, mirrored):
+  every picture on the forum gets a fingerprint (`api/core/image-print.ts`),
+  one a minute, reported pictures first. "Almost certainly a copy" and "maybe a
+  copy" show up on the request. A person always decides before one is deleted.
+- After a removal every new upload is compared with the removed pictures. A
+  near-certain copy stops being served at once and wakes the responders.
+
+It still misses heavy edits, a small part of a picture, video frames, images
+linked from other sites, and text that describes an image. Search for those by
+hand: the requester's description and the poster's other posts are the best
+leads.
+
+Fingerprints need the `IMAGES` binding (Cloudflare Images, free up to 5,000
+different pictures a month; past that it answers with an error, never a bill,
+and the queue waits). The panel says when the search isn't working.
 
 ### If the owner is away
 
-Today **only the owner can act**, and the owner is told only inside the
-forum. That's a real gap: a request that arrives while the owner is away can
-miss the 48 hours. Until there's a backup:
+The second responder decides instead, and the 24-hour hide covers the gap.
+**Open item for Wempo:** name one trusted adult. Until then only the owner can
+act.
 
-- check `/take-it-down` before going away, and while away if at all possible;
-- forward or monitor the `itswempo@` inbox;
-- **open item for Wempo:** pick a trusted adult as a second owner-level
-  contact, or add an email alert for new requests.
+### Drills
+
+On beta only (`REMOVAL_DRILLS`), the forum files a made-up request about a
+made-up picture at a random hour about once a week, and times the first alert
+and the removal. A drill looks like any other request until it's decided.
 
 ### What we keep
 
 Signature, contact details and the optional details are cleared one year
 after the decision, by the daily cron (`clearOldTakeItDownContacts`). While a
 request is open they stay, so we can reach the requester. Where the image was,
-what we did and when stay as the record. Requests are never shown to the
+what we did and when stay as the record, with a sealed fingerprint of the
+removed pictures (shape numbers only, no thumbnail) so copies are recognised. Requests are never shown to the
 person who posted the image.
 
 ## 2. Child sexual abuse material (18 U.S.C. § 2258A)

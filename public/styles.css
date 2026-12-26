@@ -5725,3 +5725,59 @@ form[data-form] .form-field textarea[name="body"] {
 .signup-consent .consent-row label { display: inline-flex; align-items: flex-start; gap: 0.4rem; cursor: pointer; }
 .signup-consent .consent-row input[type="checkbox"] { width: 1.1rem; height: 1.1rem; margin-top: 0.15rem; flex: none; }
 .signup-consent .consent-all { font-weight: 700; border-bottom: 1px solid var(--line); padding-bottom: 0.35rem; }
+/* Picture removal desk on /take-it-down (removal-desk*.ts): the owner and
+   second responders. Every state is said in words and has its own icon and
+   border, so nothing here rests on colour alone. */
+.take-it-down-owner { margin-top: 2rem; min-width: 0; overflow-wrap: anywhere; }
+.take-it-down-owner :is(h3, h4, h5) { margin: 1.25rem 0 0.4rem; font-family: var(--forum-font); line-height: 1.3; }
+.take-it-down-owner h4 { margin-top: 0; font-size: 1rem; }
+.take-it-down-owner h5 { font-size: 1rem; }
+.take-it-down-owner p { margin: 0.4rem 0; }
+.take-it-down-owner ul { list-style: none; margin: 0; padding: 0; }
+.take-it-down-owner .button { max-width: 100%; min-height: 2.75rem; }
+.take-it-down-owner .button[aria-disabled="true"] { cursor: progress; opacity: 0.62; }
+.take-it-down-item { margin: 0 0 1rem; padding: 0.8rem; border: 1px solid var(--line); border-radius: 0.6rem; background: var(--paper); }
+.take-it-down-item.is-open { border: 2px solid var(--ink); }
+.take-it-down-text { padding: 0.5rem 0.7rem; border-inline-start: 0.2rem solid var(--line); background: var(--field); white-space: pre-wrap; }
+.removal-clock { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.8rem; border: 2px solid var(--line); border-radius: 0.6rem; color: var(--ink); background: var(--field); font-size: 1.35rem; font-weight: 700; line-height: 1.25; }
+.removal-clock > :first-child { flex: none; width: 1.8rem; height: 1.8rem; }
+.removal-clock[data-stage="soon"] { border: 3px dashed var(--on-yellow); color: var(--on-yellow); background: var(--yellow); }
+.removal-clock[data-stage="urgent"] { border: 4px solid var(--error-chip-border); color: var(--error-chip-ink); background: var(--error-chip-bg); }
+.removal-clock[data-stage="late"] { border: 4px double #fff; color: #fff; background: var(--coral-dark); }
+.removal-note,
+.removal-warning { padding: 0.5rem 0.7rem; border-radius: 0.4rem; }
+.removal-note { border-inline-start: 0.3rem solid var(--green); background: var(--field); }
+.removal-warning { border: 2px solid var(--error-chip-border); color: var(--error-chip-ink); background: var(--error-chip-bg); font-weight: 700; }
+.removal-unreachable { border-width: 4px; font-size: 1.1rem; }
+.removal-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; }
+.removal-row > p { margin: 0; }
+.removal-people > li,
+.take-it-down-holds > li { min-height: 2.75rem; }
+.removal-tick { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 2.75rem; min-height: 2.75rem; cursor: pointer; }
+.removal-tick input { flex: none; width: 1.3rem; height: 1.3rem; margin: 0 0.35rem; }
+.removal-post .removal-row { gap: 0 0.3rem; }
+.removal-viewer { margin-block: 0.3rem 0.7rem; }
+.take-it-down-owner .removal-people { margin-bottom: 0.7rem; }
+.removal-post a,
+.removal-places a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.removal-picture { min-width: 0; margin: 0 0 0.6rem; padding: 0.5rem 0.7rem; border: 1px solid var(--line); border-radius: 0.5rem; }
+.removal-picture legend { padding: 0 0.3rem; font-weight: 700; }
+.removal-viewer img { display: block; max-width: 100%; max-height: 20rem; margin-top: 0.6rem; border: 1px solid var(--line); object-fit: contain; }
+.removal-field { display: grid; flex: 1 1 12rem; gap: 0.3rem; min-width: 0; margin-block: 0.5rem; font-weight: 700; }
+.removal-field :is(input, select),
+.removal-packet textarea { width: 100%; min-width: 0; min-height: 2.75rem; padding: 0.55rem 0.7rem; border: 2px solid var(--field-line); border-radius: 0.5rem; color: var(--ink); background: var(--field); font-size: 1rem; }
+.removal-form { align-items: end; }
+.removal-form > .button { margin-block: 0.5rem; }
+.removal-decide { margin-top: 1rem; }
+.removal-packet-tool { margin-top: 0.8rem; }
+.removal-drills { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.removal-drills :is(th, td) { padding: 0.35rem 0.25rem; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
+.removal-drills [scope="row"] { white-space: nowrap; }
+/* The answer to the last button, always in view while the desk is. */
+.take-it-down-owner .removal-status:not(:empty) { position: sticky; z-index: 2; bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px)); padding: 0.7rem 0.9rem; border: 2px solid var(--ink); border-radius: 0.6rem; color: var(--ink); background: var(--field); font-weight: 700; }
+/* Keyboard focus never ends up behind it (WCAG 2.4.11). */
+html:has(.removal-status:not(:empty)) { scroll-padding-bottom: 11rem; }
+/* Phones: above the bottom bar (.mobile-bar in responsive.css). */
+@media (width <= 640px) {
+  .take-it-down-owner .removal-status:not(:empty) { bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px)); }
+}

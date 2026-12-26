@@ -27,8 +27,9 @@ import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertCanPublish, assertNotBanned, readSession, requireStaff, requireUser } from "./core/auth.ts";
 import { assertNotKidAccount } from "./core/kid-limits.ts";
 import { isAdminOrOwner } from "./core/roles.ts";
-import { nowSeconds } from "./core/crypto.ts";
+import { hex, nowSeconds } from "./core/crypto.ts";
 import { HttpError, isMultipartRequest, json, rateLimit, readJson, readLimitedBody, requireMutationApplied } from "./core/http.ts";
+import { isNciiBlockedHash } from "./core/blocked-pictures.ts";
 import { wroteRow } from "./core/write-result.ts";
 import {
   blobToUint8Array, cachedImageResponse, createAvatarVersion, imageResponse, inspectImageUpload, sniffImageMime,
@@ -56,7 +57,8 @@ async function handleAvatarReadRoute(request: Request, env: Env, url: URL, path:
     // numbers, which is CPU-heavy to build, so bytes are read only when they
     // are about to be served (and approved ones come from the edge cache).
     const row = await db.prepare(
-      "SELECT avatar_mime, avatar_version, avatar_data IS NOT NULL AS has_avatar, " +
+      "SELECT avatar_mime, avatar_version, avatar_data IS NOT NULL AND NOT EXISTS (" +
+      "SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = 'avatar:' || users.id || ':' || users.avatar_version) AS has_avatar, " +
       "pending_avatar_mime, pending_avatar_data IS NOT NULL AS has_pending FROM users WHERE id = ? LIMIT 1",
     ).bind(userId).first();
     if (!row) throw new HttpError(404, "couldn't find that picture.");
@@ -137,6 +139,7 @@ async function handleAvatarUploadRoute(request: Request, env: Env, url: URL, pat
       throw new HttpError(400, "couldn't read that image. try saving it again and re-uploading?");
     }
     const clean = inspected.bytes;
+    if (await isNciiBlockedHash(db, hex(new Uint8Array(await crypto.subtle.digest("SHA-256", clean))))) throw new HttpError(400, "this image can't be posted here.");
     const updatedAt = nowSeconds();
     const avatarVersion = createAvatarVersion();
     // Uploads land in the pending mirror set: any previously approved
@@ -270,6 +273,12 @@ async function handleAvatarModerationRoute(request: Request, env: Env, url: URL,
   }
   if (match[2] === "approve" && typeof body.pendingVersion === "string" && body.pendingVersion) {
     pendingVersion = body.pendingVersion;
+  }
+  if (match[2] === "approve") {
+    // The picture may have been removed on request while this waited.
+    const waiting = await db.prepare("SELECT pending_avatar_data AS bytes FROM users WHERE id = ? LIMIT 1").bind(userId).first();
+    const digest = waiting?.bytes ? await crypto.subtle.digest("SHA-256", blobToUint8Array(waiting.bytes)) : null;
+    if (digest && await isNciiBlockedHash(db, hex(new Uint8Array(digest)))) throw new HttpError(409, "this image was removed on request, so it can't be approved. reject it instead.");
   }
   await resolveAvatarPending(db, userId, match[2] === "approve", pendingVersion);
   return json({ ok: true });
