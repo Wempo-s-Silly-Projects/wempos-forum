@@ -65,7 +65,7 @@ const DAY_MS = 86_400_000;
 export const CRAWLER_BUDGET_CODE = "crawler_budget";
 
 // Server-to-server paths with their own secrets (the same list Anubis skips).
-const UNCOUNTED_PREFIXES = Object.freeze(["/api/automod/", "/api/relay/", "/api/chat-link/", "/api/key/"]);
+const UNCOUNTED_PREFIXES = Object.freeze(["/api/automod/", "/api/relay/", "/api/chat-link/", "/api/key/", "/api/admin/import/upload/"]);
 const AGENT_PATHS = new Set(["/mcp", "/a2a", "/feed.xml", "/llms.txt", "/sitemap.xml", "/robots.txt", "/openapi.json", "/auth.md"]);
 const BOARD_FEED = /^\/c\/[a-z0-9-]+\/feed\.xml$/;
 // Every browser sends "Mozilla/5.0 ..." (Opera's old one says Opera). Many

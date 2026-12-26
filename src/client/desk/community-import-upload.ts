@@ -27,11 +27,14 @@
 // pieces, with live counts. Once it says done the page can close and the
 // forum's cron writes everything in, day by day.
 import { api } from "../api.ts";
+import { copyText } from "../copy-code.ts";
 import { t } from "../i18n.ts";
 import { button, el, type ImportRequest } from "./community-import-setup.ts";
 
 export type ForumSource = "phpbb" | "xenforo" | "discourse" | "mybb" | "flarum";
 export const FORUM_SOURCES: readonly ForumSource[] = ["phpbb", "xenforo", "discourse", "mybb", "flarum"];
+/** What to type, not prose: the same in every language. */
+const COMMAND = ["pnpm", "import:run", "backup.sql"];
 // Resolved against this module's own URL (public/js/desk/).
 const UPLOAD_RUN_URL = "../import-readers/upload-run.js";
 
@@ -97,6 +100,8 @@ export interface UploadSetupOptions {
   readonly communityName?: string;
   /** The size of the file that upload started with. */
   readonly fileBytes?: number;
+  /** The old address it started with: the same one, or links differ. */
+  readonly oldSiteUrl?: string;
   readonly load?: LoadRunUpload;
 }
 
@@ -107,6 +112,38 @@ export function failureText(error: unknown): string {
   if (e.code === "backup_unreadable") return t("import.upload.badFile");
   const why = Number(e.status) > 0 && typeof e.message === "string" && e.message ? e.message : t("import.error.generic");
   return t("import.upload.failed", { why });
+}
+
+/** "use one command instead": makes the job and its one-time key, then shows
+ *  the command and the key once (api/import/upload-key.ts). */
+function commandBox(document: Document, request: ImportRequest, startBody: () => Record<string, unknown>, onMade: () => void): HTMLElement {
+  const box = el(document, "details", undefined, "import-command");
+  const make = button(document, t("import.command.make"), "button-link");
+  const said = el(document, "p", undefined, "import-status");
+  said.setAttribute("role", "status");
+  make.addEventListener("click", async () => {
+    make.disabled = true;
+    said.textContent = "";
+    try {
+      const made = await request<{ key?: unknown }>("/api/admin/import/upload/start", { method: "POST", body: { ...startBody(), command: true } });
+      if (typeof made?.key !== "string") throw new TypeError("key");
+      onMade();
+      const key = el(document, "input");
+      key.readOnly = true;
+      key.value = made.key;
+      const copy = button(document, t("import.command.copy"), "button-link");
+      copy.addEventListener("click", async () => {
+        said.textContent = (await copyText(globalThis.navigator?.clipboard, key.value)) ? t("import.notice.copied") : t("import.error.generic");
+      });
+      const command = el(document, "code", [...COMMAND, globalThis.location?.origin ?? ""].join(" "), "import-command-line");
+      make.replaceWith(command, labelled(document, t("import.command.key"), key), copy);
+    } catch (error) {
+      said.textContent = failureText(error);
+      make.disabled = false;
+    }
+  });
+  box.append(el(document, "summary", t("import.command.title")), el(document, "p", t("import.command.help"), "muted"), make, said);
+  return box;
 }
 
 /** The old-forum steps: file, address, agreements, start + live counts. */
@@ -124,6 +161,7 @@ export function createUploadSetup(document: Document, options: UploadSetupOption
   const oldSite = el(document, "input");
   oldSite.type = "url";
   oldSite.placeholder = "https://";
+  oldSite.value = options.oldSiteUrl ?? "";
   const ticks = [tick(document, "ownerOfForum", t("import.upload.ownerOfForum")), tick(document, "membersTold", t("import.consent.membersTold"))];
   const consentBox = el(document, "fieldset", undefined, "import-consents");
   consentBox.append(el(document, "legend", t("import.upload.consent")), ...ticks.map((item) => item.label));
@@ -134,6 +172,7 @@ export function createUploadSetup(document: Document, options: UploadSetupOption
   status.setAttribute("role", "status");
   let jobId = options.jobId;
   let fileBytes = options.fileBytes ?? 0;
+  const consent = () => ({ ownerOfForum: ticks[0]?.box.checked === true, membersTold: ticks[1]?.box.checked === true });
   start.addEventListener("click", async () => {
     const picked = file.files?.[0];
     if (!picked) { status.textContent = t("import.upload.file"); return; }
@@ -141,7 +180,6 @@ export function createUploadSetup(document: Document, options: UploadSetupOption
     start.disabled = true;
     bar.hidden = false;
     status.textContent = t("import.uploading");
-    const consent = { ownerOfForum: ticks[0]?.box.checked === true, membersTold: ticks[1]?.box.checked === true };
     try {
       const run = await (options.load ?? defaultLoad)();
       const io = uploadIo(request);
@@ -156,7 +194,7 @@ export function createUploadSetup(document: Document, options: UploadSetupOption
         },
       };
       await run(picked, {
-        source, communityName: name.value.trim(), oldSiteUrl: oldSite.value.trim(), consent, ...(jobId ? { jobId } : {}),
+        source, communityName: name.value.trim(), oldSiteUrl: oldSite.value.trim(), consent: consent(), ...(jobId ? { jobId } : {}),
       }, startOnce, (p) => {
         bar.max = Math.max(1, p.totalBytes * p.passes);
         bar.value = Math.min(bar.max, p.totalBytes * (p.pass - 1) + p.bytesRead);
@@ -171,5 +209,10 @@ export function createUploadSetup(document: Document, options: UploadSetupOption
   const fields = [labelled(document, t("import.upload.file"), file), labelled(document, t("import.upload.name"), name)];
   if (source !== "discourse") fields.push(labelled(document, t("import.upload.oldSite"), oldSite));
   section.append(...fields, consentBox, start, bar, status);
+  if (!options.jobId) {
+    section.append(commandBox(document, request, () => ({
+      source, communityName: name.value.trim(), oldSiteUrl: oldSite.value.trim(), consent: consent(),
+    }), () => { start.disabled = true; }));
+  }
   return section;
 }

@@ -188,7 +188,7 @@ async function describe(env: Env, db: ForumDb, job: JobRow, origin: string): Pro
     createdAt: job.createdAt,
     updatedAt: job.updatedAt,
     lastError: job.lastError,
-    ...(staged ? { fileBytes: job.settings.fileBytes } : {}),
+    ...(staged ? { fileBytes: job.settings.fileBytes, oldSiteUrl: job.settings.oldSiteUrl } : {}),
     scan: summary,
     scanProgress: job.status === "scanning" && !staged ? { phase: state.scan.phase, places: state.scan.plan.places.length, counted: state.scan.countIndex, units: state.scan.plan.units.length } : null,
     estimate,

@@ -40,6 +40,7 @@ const MB = 1024 * 1024;
                  
                   
                      
+                      
                          
                             
                                                                                        
@@ -144,7 +145,7 @@ function jobView(view      , job           )                {
     case "uploading": {
       // Cut off part way (page closed): the same file again carries on.
       const again = isForum(job.source)
-        ? [createUploadSetup(document, { source: job.source, request: view.request, onStarted: () => void view.refresh(), jobId: job.id, communityName: job.communityName ?? "", fileBytes: job.fileBytes ?? 0 })]
+        ? [createUploadSetup(document, { source: job.source, request: view.request, onStarted: () => void view.refresh(), jobId: job.id, communityName: job.communityName ?? "", fileBytes: job.fileBytes ?? 0, oldSiteUrl: job.oldSiteUrl ?? "" })]
         : [];
       return [title, el(document, "p", t("import.uploading"), "notice"), ...again, cancel(view)];
     }
@@ -169,7 +170,9 @@ function jobView(view      , job           )                {
       token.autocomplete = "off";
       const label = el(document, "label", undefined, "import-field");
       label.append(el(document, "span", t("import.token.label")), token);
-      return [title, el(document, "p", t(errorKey(job.lastError)), "notice"), label,
+      // A backup import has no bot: nothing to paste to carry on.
+      const problem = isForum(job.source) && !job.lastError ? [] : [el(document, "p", t(errorKey(job.lastError)), "notice")];
+      return [title, ...problem, ...(isForum(job.source) ? [] : [label]),
         actionButton(view, t("import.resume"), "/api/admin/import/resume", () => (token.value ? { token: token.value } : {})), cancel(view)];
     }
     case "done": {

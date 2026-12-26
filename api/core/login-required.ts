@@ -57,7 +57,7 @@ const GUEST_API_PATHS = new Set([
   // able to ask, account or not.
   "/api/take-it-down",
 ]);
-const GUEST_API_PREFIXES = ["/api/auth/", "/api/relay/", "/api/chat-link/", "/api/automod/", "/api/key/", "/api/legal/"];
+const GUEST_API_PREFIXES = ["/api/auth/", "/api/relay/", "/api/chat-link/", "/api/automod/", "/api/key/", "/api/legal/", "/api/admin/import/upload/"];
 
 export const guestApiAllowed = (path: string): boolean =>
   GUEST_API_PATHS.has(path) || GUEST_API_PREFIXES.some((prefix) => path.startsWith(prefix));

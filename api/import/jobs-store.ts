@@ -61,6 +61,12 @@ export interface JobSettings {
   /** Size of the backup file being uploaded, so carrying on with another
    *  file is refused instead of mixing two backups. 0 = not known. */
   readonly fileBytes: number;
+  /** SHA-256 of the one-time key for `pnpm import:run` (upload-key.ts) and
+   *  when it stops working. "" and 0 when the page does the upload. */
+  readonly keyHash: string;
+  readonly keyUntil: number;
+  /** The sign-in (sessions.token_hash) the key was made with. */
+  readonly keySession: string;
 }
 
 export type PendingStage = "places" | "members" | "posts" | "missing";
@@ -133,6 +139,9 @@ export function parseJobSettings(raw: unknown): JobSettings {
     consentAt: Number(s.consentAt) || 0,
     oldSiteUrl: typeof s.oldSiteUrl === "string" ? s.oldSiteUrl : "",
     fileBytes: Number(s.fileBytes) || 0,
+    keyHash: typeof s.keyHash === "string" ? s.keyHash : "",
+    keyUntil: Number(s.keyUntil) || 0,
+    keySession: typeof s.keySession === "string" ? s.keySession : "",
   };
 }
 

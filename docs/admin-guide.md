@@ -180,3 +180,20 @@ would come over, what can't, and how many days it takes on the free plan.
 Nothing is uploaded, and it never prints post text, email addresses or
 passwords. `missing.tsv` lists everything that can't come over; it can hold
 names of boards and files, so treat it as private.
+
+You can do the whole import with one command too, which is handy for a big
+backup. On the import page, pick your old forum, fill in its name and
+address, tick the boxes, open **use one command instead** and make your
+command. You need [Node.js](https://nodejs.org/) and
+[pnpm](https://pnpm.io/installation), then, in a copy of this repository:
+
+```
+pnpm install
+pnpm import:run backup.sql https://your-admin-address
+```
+
+It asks for the key from the page, reads the backup on your computer, shows
+how much will come over, and asks before it starts. The backup file itself is
+never uploaded. If it gets cut off, run the same command again. Paste the key
+only when the command asks for it: anyone who has it can put posts in your
+forum until the import starts.

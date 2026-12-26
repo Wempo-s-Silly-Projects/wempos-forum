@@ -5756,6 +5756,8 @@ form[data-form] .form-field textarea[name="body"] {
 .import-consent { display: flex; gap: 0.5rem; align-items: flex-start; padding-block: 0.4rem; }
 .import-consent input { flex: none; margin-top: 0.3rem; }
 .community-import progress { display: block; width: 100%; max-width: 30rem; margin-block: 0.8rem; accent-color: var(--green); }
+.import-command { margin-block: 1rem; }
+.import-command-line { display: block; padding: 0.5rem; overflow-wrap: anywhere; user-select: all; }
 .import-claim-list { display: grid; gap: 0.5rem; padding: 0; list-style: none; }
 .import-claim-list li { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
 .import-claim-list input { flex: 1 1 14rem; padding: 0.4rem; }

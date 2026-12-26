@@ -34,6 +34,8 @@ import { runUpload, type UploadIo, type UploadSource } from "../api/import/forum
 import { encodeImageFrame, decodeImageFrame, stageImageNumber } from "../api/import/forums/upload-format.ts";
 import { linesToBatch, oldSiteHost, stagedImageFetcher } from "../api/import/jobs-staged.ts";
 import { runImportTick } from "../api/import/jobs.ts";
+import { forumOrigin, runImport } from "../scripts/import-run.ts";
+import { forgetConfigCache } from "../api/core/config-cache.ts";
 import { forumDb } from "../api/core/forum-db.ts";
 
 const TEST_CONTEXT = { waitUntil() {} } as unknown as ExecutionContext;
@@ -240,4 +242,143 @@ test("picture frames round-trip and broken ones read as null", () => {
   assert.equal(stageImageNumber("stage-image:7"), 7);
   assert.equal(stageImageNumber("stage-image:0"), null);
   assert.equal(stageImageNumber("https://x/7"), null);
+});
+
+// ------------------------------------------------ pnpm import:run
+
+const ORIGIN = "https://wempos-forum.com";
+const phpbb = (): Uint8Array => fixture("import-forums/phpbb33-backup.sql");
+
+interface Command { readonly key: string; readonly paths: string[]; readonly said: string[]; readonly run: (over?: Partial<Parameters<typeof runImport>[0]>) => Promise<boolean> }
+
+async function command(w: World): Promise<Command> {
+  const made = await w.io.json("/api/admin/import/upload/start", {
+    source: "phpbb", communityName: "Old Place", oldSiteUrl: "https://old.example.com/", consent: CONSENT, command: true,
+  }) as { key: string };
+  const paths: string[] = [];
+  const said: string[] = [];
+  const fetchImpl = (url: string, init: RequestInit) => {
+    paths.push(new URL(url).pathname);
+    return worker.fetch(new Request(url, init), w.env, TEST_CONTEXT);
+  };
+  const run: Command["run"] = (over = {}) => runImport({
+    file: fileOf(phpbb()), forum: ORIGIN, key: made.key, fetchImpl, say: (line) => { said.push(line); }, confirm: async () => true, ...over,
+  });
+  return { key: made.key, paths, said, run };
+}
+
+const refusedWith = (status: number) => (e: { status?: number }): boolean => e.status === status;
+
+test("one command brings a backup in with its one-time key, no sign-in", async () => {
+  const w = await world();
+  const { key, said, run } = await command(w);
+  assert.ok(!JSON.stringify(row(w.env, "SELECT * FROM import_jobs")).includes(key), "only the key's hash is kept");
+  assert.equal(await run(), true);
+  assert.ok(!said.join("\n").includes(key));
+  await tickUntilDone(w.env);
+  assert.ok(count(w.env, "SELECT COUNT(*) AS n FROM import_posts") > 0);
+  await assert.rejects(run(), refusedWith(401), "the key is spent once the import starts");
+});
+
+test("the command waits when the person says no, and carries on later", async () => {
+  const w = await world();
+  const { paths, run } = await command(w);
+  assert.equal(await run({ confirm: async () => false }), false);
+  assert.equal(jobStatus(w.env), "scanned");
+  const sent = paths.filter((path) => path.endsWith("/chunk")).length;
+  assert.equal(await run(), true);
+  assert.equal(paths.filter((path) => path.endsWith("/chunk")).length, sent, "nothing is sent twice");
+  assert.equal(jobStatus(w.env), "importing");
+});
+
+test("the command refuses another file than the one it started with", async () => {
+  const w = await world();
+  const { run } = await command(w);
+  await run({ confirm: async () => false });
+  await assert.rejects(run({ file: fileOf(discourseBackup()) }), refusedWith(409));
+});
+
+test("the key opens nothing else, and stops working when it should", async () => {
+  const w = await world();
+  const { key, run } = await command(w);
+  const withKey = (path: string, value = key) => call(w.env, path, { method: "POST", headers: { "X-Import-Key": value }, body: {} });
+  for (const path of ["go", "cancel", "pause", "upload/start", "discord/check"]) {
+    assert.ok([401, 403].includes((await withKey("/api/admin/import/" + path)).status), path);
+  }
+  assert.equal((await withKey("/api/admin/import/upload/attach", "A".repeat(43))).status, 401);
+  assert.equal((await withKey("/api/admin/import/upload/go")).status, 409, "not before the backup is here");
+  assert.equal((await call(w.env, "/api/admin/import/status", { headers: { "X-Import-Key": key } })).status, 401);
+  const status = await (await call(w.env, "/api/admin/import/status", { session: w.owner })).text();
+  assert.ok(!status.includes("keyHash"), "the page never gets the hash");
+  const setUser = (role: string) => w.env.__sqlite.prepare("UPDATE users SET role = ? WHERE username = 'owner'").run(role);
+  setUser("moderator");
+  await assert.rejects(run(), refusedWith(401), "the maker isn't the owner anymore");
+  setUser("admin");
+  w.env.__sqlite.prepare("UPDATE import_jobs SET settings_json = json_set(settings_json, '$.keyUntil', 1)").run();
+  await assert.rejects(run(), refusedWith(401), "a day later");
+});
+
+test("signing out everywhere kills the key", async () => {
+  const w = await world();
+  const { run } = await command(w);
+  w.env.__sqlite.prepare("DELETE FROM sessions").run();
+  await assert.rejects(run(), refusedWith(401));
+});
+
+test("a planted piece stops the upload instead of getting imported", async () => {
+  const w = await world();
+  const { key, run } = await command(w);
+  const planted = await worker.fetch(new Request(ORIGIN + "/api/admin/import/upload/chunk?seq=1&kind=records", {
+    method: "PUT", headers: { "X-Import-Key": key }, body: gzipSync("something else entirely\n"),
+  }), w.env, TEST_CONTEXT);
+  assert.equal(planted.status, 201);
+  await assert.rejects(run(), refusedWith(409));
+  assert.equal(jobStatus(w.env), "scanning");
+});
+
+test("a piece squeezed differently is still the same piece", async () => {
+  const { io } = await world();
+  await io.json("/api/admin/import/upload/start", { source: "phpbb", communityName: "x", consent: CONSENT });
+  const text = "{}\n".repeat(500);
+  const path = "/api/admin/import/upload/chunk?seq=1&kind=records";
+  await io.put(path, gzipSync(text, { level: 1 }));
+  assert.deepEqual(await io.put(path, gzipSync(text, { level: 9 })), { ok: true, already: true });
+});
+
+test("a slow piece can't land once the job stopped taking them", async () => {
+  const w = await world();
+  await w.io.json("/api/admin/import/upload/start", { source: "phpbb", communityName: "x", consent: CONSENT });
+  const base = makeRequest("/api/admin/import/upload/chunk?seq=9&kind=records", { method: "PUT", session: w.owner });
+  const body = new ReadableStream({
+    pull(controller) {
+      w.env.__sqlite.prepare("UPDATE import_jobs SET status = 'scanned'").run();
+      controller.enqueue(new Uint8Array(gzipSync("late\n".repeat(20))));
+      controller.close();
+    },
+  }, { highWaterMark: 0 });
+  const res = await worker.fetch(new Request(base, { body, duplex: "half" } as RequestInit), w.env, TEST_CONTEXT);
+  assert.equal(res.status, 409);
+  assert.equal(count(w.env, "SELECT COUNT(*) AS n FROM import_stage"), 0);
+});
+
+test("members-only mode lets the command in, and only with its key", async () => {
+  const w = await world();
+  const { run } = await command(w);
+  w.env.__sqlite.prepare("INSERT OR REPLACE INTO site_settings (key, value, updated_at) VALUES ('setting.login_required', 'true', 1)").run();
+  forgetConfigCache();
+  assert.ok([401, 403].includes((await call(w.env, "/api/admin/import/upload/done", { method: "POST", body: {} })).status));
+  assert.equal(await run(), true);
+});
+
+test("a page upload has no key, so no key opens it", async () => {
+  const w = await world();
+  await w.io.json("/api/admin/import/upload/start", { source: "phpbb", communityName: "x", consent: CONSENT });
+  const res = await call(w.env, "/api/admin/import/upload/attach", { method: "POST", headers: { "X-Import-Key": "" }, body: { fileBytes: 5 } });
+  assert.equal(res.status, 401);
+});
+
+test("the command only talks to https, or this computer", () => {
+  assert.equal(forumOrigin("https://admin.example.com/admin?x"), "https://admin.example.com");
+  assert.equal(forumOrigin("http://localhost:8787"), "http://localhost:8787");
+  assert.throws(() => forumOrigin("http://example.com"));
 });

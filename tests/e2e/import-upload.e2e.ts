@@ -22,6 +22,8 @@
 // the browser, the pieces go up, the every-minute cron writes them in, and
 // an old topic link lands on the imported post.
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { text } from "node:stream/consumers";
 import { after, test } from "node:test";
 import { join } from "node:path";
 import { ADMIN_URL, BASE_URL, closeBrowser, PASSWORD, Person } from "./browser.ts";
@@ -36,6 +38,16 @@ const cronTick = async (): Promise<void> => {
   const answer = await fetch(`${BASE_URL}/cdn-cgi/handler/scheduled?cron=*+*+*+*+*`);
   assert.equal(answer.status, 200, `cron: ${answer.status} ${await answer.text()}`);
 };
+
+/** Runs `pnpm import:run` for real, typing the key and a yes. */
+async function importRun(file: string, forum: string, key: string): Promise<{ code: number; said: string }> {
+  const child = spawn(process.execPath, [join(ROOT, "scripts", "import-run.ts"), file, forum], { stdio: ["pipe", "pipe", "pipe"] });
+  child.stdin.end(`${key}\ny\n`);
+  const [out, err, code] = await Promise.all([
+    text(child.stdout), text(child.stderr), new Promise<number>((resolve) => { child.on("close", (n) => { resolve(n ?? 1); }); }),
+  ]);
+  return { code, said: out + err };
+}
 
 test("the owner uploads an old MyBB backup and its topics come in", async () => {
   const me = await Person.open("owner", "owner");
@@ -53,7 +65,7 @@ test("the owner uploads an old MyBB backup and its topics come in", async () => 
     await form.locator("input[type=file]").setInputFiles(BACKUP);
     await form.locator("input[type=text], input:not([type])").first().fill("Old Place");
     for (const box of await form.locator("input[type=checkbox]").all()) await box.check();
-    await form.locator("button").click();
+    await form.getByRole("button", { name: "start reading the backup" }).click();
     await panel.locator("h3", { hasText: "Old Place" }).waitFor();
     await me.expectClean("uploading the backup");
 
@@ -95,5 +107,31 @@ test("the owner uploads an old MyBB backup and its topics come in", async () => 
     assert.match(page.url(), /\/posts\/\d+/, "the old topic link redirects");
     await page.locator("article.post-card").first().waitFor();
     await me.expectClean("following an old link");
+  });
+});
+
+test("one command with the page's one-time key does the same", async () => {
+  const me = await Person.open("owner", "owner");
+  await me.run("import-command", async () => {
+    const { page } = me;
+    const start = await page.request.get(`${ADMIN_URL}/admin-handoff/start?next=/admin/import`, { maxRedirects: 0 });
+    await page.goto(start.headers().location ?? "", { waitUntil: "domcontentloaded" });
+    await me.settle();
+    const panel = page.locator(".community-import");
+    await panel.getByRole("button", { name: "bring in another one" }).click();
+    await panel.getByRole("button", { name: "MyBB" }).click();
+    const form = panel.locator(".import-upload");
+    await form.locator("input[type=text], input:not([type])").first().fill("Command Place");
+    for (const box of await form.locator("input[type=checkbox]").all()) await box.check();
+    const box = form.locator(".import-command");
+    await box.locator("summary").click();
+    await box.getByRole("button", { name: "make my command" }).click();
+    const key = await box.locator("input").inputValue();
+    assert.match(await box.locator("code").innerText(), /^pnpm import:run backup\.sql http/);
+    await me.expectClean("making the command");
+    const ran = await importRun(BACKUP, ADMIN_URL, key);
+    assert.equal(ran.code, 0, ran.said);
+    assert.match(ran.said, /started!/);
+    assert.ok(!ran.said.includes(key), "the key is never printed");
   });
 });

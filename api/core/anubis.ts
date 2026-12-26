@@ -59,7 +59,9 @@ export const ANUBIS_API_CHALLENGE_ERROR = "captcha required";
 // holding a key has no browser to solve a challenge, and the routes answer 401
 // without a valid key, are rate limited per IP before any database read, and
 // only exist while the user-api-keys module is on. No header skips the check.
-const UNCHECKED_PREFIXES = Object.freeze(["/api/automod/", "/api/relay/", "/api/chat-link/", "/api/key/"]);
+// /api/admin/import/upload/ is the same: `pnpm import:run` has a one-time key
+// (api/import/upload-key.ts), everyone else needs the owner's session.
+const UNCHECKED_PREFIXES = Object.freeze(["/api/automod/", "/api/relay/", "/api/chat-link/", "/api/key/", "/api/admin/import/upload/"]);
 
 const RUNTIME_NAME = "anubis";
 const POLICY_PATH = "/etc/anubis/botPolicies.yaml";
