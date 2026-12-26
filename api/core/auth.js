@@ -23,11 +23,11 @@
 // checks, the keyed IP hash and the publishing gate.
 import ipaddr from "ipaddr.js";
 import { db, nowSeconds } from "./db.js";
-import { HttpError } from "./errors.js";
+import { HttpError, fail } from "./errors.js";
 import { cookieValue, sessionCookie } from "./cookies.js";
 import { equalConstantTime, hex, randomToken, sha256Hex } from "./crypto.js";
 import { isModuleOn } from "./modules.js";
-import { publicRole } from "./roles.js";
+import { isAdminOrOwner, publicRole } from "./roles.js";
 import { assertFactsReady } from "./member-facts.js";
 import { assertKidCanPublish } from "./kid-limits.js";
 
@@ -245,9 +245,20 @@ export async function requireSignedInRead(request, env) {
 
 // Roles are read at request time, so a demotion takes effect on the next
 // request with no session reset.
+/**
+ * Required staff 2FA (Stage 8): a staff account (admin or owner) without an
+ * authenticator app turned on can't use admin tools or change its password.
+ * The 2FA setup routes are member routes, so nobody is locked out: they turn
+ * 2FA on and everything unlocks. A passkey doesn't count here; only TOTP does.
+ */
+export function assertStaffTwoFactor(user) {
+  if (isAdminOrOwner(user?.role) && !user.totpEnabled) fail(403, "staff_2fa_required");
+}
+
 async function requireRole(request, env, mutating, allowed, message) {
   const session = mutating ? await requireUser(request, env) : await requireSignedInRead(request, env);
   if (!allowed.includes(session.user.role)) throw new HttpError(403, message);
+  assertStaffTwoFactor(session.user);
   return session;
 }
 

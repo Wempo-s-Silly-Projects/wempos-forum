@@ -42,6 +42,7 @@ test("admins read, add to and replace the desk list; members can't", async () =>
   for (const [id, role] of [[1, "member"], [2, "moderator"]]) {
     env.FORUM_DB.prepare("INSERT INTO users (id, username, username_key, password_salt, password_hash, created_at, role) VALUES (?, ?, ?, 's', 'h', ?, ?)").bind(id, "u" + id, "u" + id, NOW, role).runSync();
   }
+  env.FORUM_DB.prepare("UPDATE users SET totp_enabled = 1 WHERE role IN ('moderator', 'admin')").bind().runSync();
   await assert.rejects(call(env, 1, "/api/admin/filter", "GET"), (e) => e instanceof HttpError && e.status === 403);
   const first = await call(env, 2, "/api/admin/filter", "GET");
   assert.equal(first.words, "fromsecret");

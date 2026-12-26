@@ -145,6 +145,7 @@ export const ERROR_MESSAGES = Object.freeze({
   warning_unacknowledged: "you've got a warning to read first. open it and tap \"i understand\" to keep posting.",
   accounts_v2_required: "this needs Accounts v2. upgrade your account in settings to use it!",
   accounts_v2_same_password: "pick a new password that's different from your current one.",
+  staff_2fa_required: "turn on two-factor sign-in in settings first. admins and the owner need it to use admin tools.",
   watched_word_blocked: "that has a word this forum doesn't allow. take it out and try again.",
   watched_word_too_long: "that's a bit too long once the forum's word swaps go in. trim it a little?",
 });

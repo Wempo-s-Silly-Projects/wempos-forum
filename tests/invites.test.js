@@ -39,6 +39,7 @@ function forum(settings = {}) {
   for (const [id, name, role, age] of [[1, "ann", "member", 30], [2, "boss", "moderator", 60], [3, "newbie", "member", 0]]) {
     run("INSERT INTO users (id, username, username_key, password_salt, password_hash, created_at, role) VALUES (?, ?, ?, 's', 'h', ?, ?)", id, name, name, NOW - age * 86400, role);
   }
+  run("UPDATE users SET totp_enabled = 1 WHERE role IN ('moderator', 'admin')");
   return { env, run };
 }
 

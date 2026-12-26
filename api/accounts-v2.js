@@ -22,7 +22,7 @@
 // sets a new password (it must differ), signs every other session out and
 // drops passkeys, so a leaked old password or device stops working.
 import { db, nowSeconds } from "./core/db.js";
-import { assertNotBanned, requireSignedInRead, requireUser } from "./core/auth.js";
+import { assertNotBanned, assertStaffTwoFactor, requireSignedInRead, requireUser } from "./core/auth.js";
 import { HttpError } from "./core/errors.js";
 import { json, rateLimit, readJson, requireRowChanged } from "./core/http.js";
 import { hashPassword, isValidPassword, verifyPassword } from "./core/passwords.js";
@@ -53,6 +53,8 @@ function upgradeStatements(env, session, password, now) {
 async function upgrade(request, env) {
   const session = await requireUser(request, env);
   await assertNotBanned(env, session.user.id);
+  // A password change, so staff need 2FA on first (required staff 2FA).
+  assertStaffTwoFactor(session.user);
   const body = await readJson(request);
   if (typeof body.currentPassword !== "string" || typeof body.newPassword !== "string" ||
     body.currentPassword.length > 128 || !isValidPassword(body.newPassword)) {

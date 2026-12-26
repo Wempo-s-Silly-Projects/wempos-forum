@@ -38,6 +38,8 @@ function forum() {
     run("INSERT INTO users (id, username, username_key, password_salt, password_hash, created_at, role) VALUES (?, ?, ?, 's', 'h', ?, ?)",
       id, name, name, NOW - 86400, role);
   }
+  // Staff need 2FA on for the admin gates (required staff 2FA).
+  run("UPDATE users SET totp_enabled = 1 WHERE role IN ('moderator', 'admin')");
   return { env, run };
 }
 
@@ -119,6 +121,21 @@ test("CSRF and role gates", async () => {
   await rejectsWith(requireAdmin(as(admin), env), 403);
   assert.equal((await requireAdmin(as(owner), env)).user.role, "owner");
   assert.equal((await requireStaff(request(tokenOf(admin.setCookie), { csrf: null, method: "GET" }), env, false)).user.id, 2);
+});
+
+test("required staff 2FA: admin tools stay shut until the staff account turns 2FA on", async () => {
+  const { env, run } = forum();
+  run("UPDATE users SET totp_enabled = 0");
+  const admin = await createSession(request(null), env, 2);
+  const owner = await createSession(request(null), env, 3);
+  const as = (s) => request(tokenOf(s.setCookie), { csrf: s.csrfToken });
+  await assert.rejects(requireStaff(as(admin), env), (e) => e.status === 403 && e.code === "staff_2fa_required");
+  await assert.rejects(requireAdmin(as(owner), env), (e) => e.status === 403 && e.code === "staff_2fa_required");
+  await assert.rejects(requireStaff(request(tokenOf(admin.setCookie), { csrf: null, method: "GET" }), env, false), (e) => e.code === "staff_2fa_required");
+  // Plain member routes still work, so they can go turn it on.
+  assert.equal((await requireUser(as(admin), env)).user.id, 2);
+  run("UPDATE users SET totp_enabled = 1 WHERE id = 2");
+  assert.equal((await requireStaff(as(admin), env)).user.id, 2);
 });
 
 test("a banned network is refused only while its ban is active", async () => {

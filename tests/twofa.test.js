@@ -42,6 +42,7 @@ async function forum() {
   for (const [id, name, role] of [[1, "ann", "member"], [2, "boss", "moderator"]]) {
     run("INSERT INTO users (id, username, username_key, password_salt, password_hash, created_at, role) VALUES (?, ?, ?, ?, ?, ?, ?)", id, name, name, salt, hash, NOW, role);
   }
+  run("UPDATE users SET totp_enabled = 1 WHERE role IN ('moderator', 'admin')");
   return { env, run };
 }
 

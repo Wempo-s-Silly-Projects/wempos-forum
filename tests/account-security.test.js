@@ -98,3 +98,15 @@ test("security card counts, and sign out everywhere else keeps this session", as
   assert.equal((await call(handleAccountSecurityRoutes, "GET", "/api/me/security")).body.otherSessions, 0);
   assert.equal(handleAccountSecurityRoutes(new Request(ORIGIN), env, null, "/api/me/security", "POST"), null);
 });
+
+test("required staff 2FA: an admin without 2FA can't change their password through the upgrade", async () => {
+  const { env, run, one } = await forum();
+  run("UPDATE users SET role = 'moderator' WHERE id = 1");
+  const call = await signedIn(env);
+  await assert.rejects(call(handleAccountsV2Routes, "POST", "/api/me/accounts-v2/upgrade", { currentPassword: OLD, newPassword: NEW }),
+    (e) => e instanceof HttpError && e.code === "staff_2fa_required");
+  assert.equal((await one("SELECT account_version FROM users WHERE id = 1")).account_version, 1);
+  run("UPDATE users SET totp_enabled = 1 WHERE id = 1");
+  const after = await signedIn(env);
+  assert.equal((await after(handleAccountsV2Routes, "POST", "/api/me/accounts-v2/upgrade", { currentPassword: OLD, newPassword: NEW })).body.version, 2);
+});
