@@ -58,7 +58,7 @@ export function countingDb(db: D1Database, counter: Counter, log?: (sql: string,
         // first() hides meta, so run all() and take row 0 the same way D1 does.
         return async (column?: string) => {
           const r = await target.all(); add(r.meta);
-          const row = (r.results[0] ?? null) as Record<string, unknown> | null;
+          const row = (r.results[0] ?? null);
           if (row === null) return null;
           return column === undefined ? row : (row[column] ?? null);
         };
@@ -123,6 +123,9 @@ export interface Probe { name: string; path: string; headers?: Record<string, st
 
 // The requests a viewer's page loads make, plus the server-rendered pages.
 // `next:` paths are filled from an earlier response's cursor at run time.
+export const CRAWL_UA = "Mozilla/5.0 (compatible; ExampleBot/1.0; +https://example.com/bot)";
+export const BROWSER_UA = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0";
+
 export function probesFor(roots: number[], usernames: string[]): Probe[] {
   const recent = roots.slice(-1)[0] ?? 1;
   const busy = roots[Math.floor(roots.length * 0.9)] ?? 1;
@@ -150,6 +153,16 @@ export function probesFor(roots: number[], usernames: string[]): Probe[] {
     { name: "rss", path: "/feed.xml" },
     { name: "sitemap", path: "/sitemap.xml" },
     { name: "llms", path: "/llms.txt" },
+    // A crawl (docs/crawler-budget.md): a robot user agent on pages and agent
+    // surfaces, plus a browser on the same post page for comparison. With a
+    // viewer's cookie these show that members are not counted.
+    { name: "crawl-html-home", path: "/", headers: { "User-Agent": CRAWL_UA, Accept: "text/html" } },
+    { name: "crawl-html-post", path: "/posts/" + busy, headers: { "User-Agent": CRAWL_UA, Accept: "text/html" } },
+    { name: "browser-html-post", path: "/posts/" + busy, headers: { "User-Agent": BROWSER_UA, Accept: "text/html" } },
+    { name: "crawl-md-post", path: "/posts/" + old, headers: { "User-Agent": CRAWL_UA, Accept: "text/markdown" } },
+    { name: "crawl-api-post", path: "/api/posts/" + old, headers: { "User-Agent": "python-requests/2.32" } },
+    { name: "crawl-feed", path: "/feed.xml", headers: { "User-Agent": CRAWL_UA } },
+    { name: "crawl-sitemap", path: "/sitemap.xml", headers: { "User-Agent": CRAWL_UA } },
   ];
   for (const name of usernames) list.push({ name: "profile-" + name, path: "/api/users/" + name });
   return list;
@@ -167,6 +180,8 @@ export async function measure(root: string, sqliteFile: string, outDir: string) 
   const meta = JSON.parse(readFileSync(sqliteFile + ".viewers.json", "utf8")) as { viewers: Viewers; roots: number[] };
   const { db, dispose } = await openLocalD1(absRoot, sqliteFile, join(outDir, ".work"));
   const worker = (await import(pathToFileURL(join(absRoot, "worker.ts")).href) as { default: ExportedHandler<Env> }).default;
+  const fetchHandler = worker.fetch;
+  if (!fetchHandler) throw new Error("worker.ts has no fetch handler");
   const { makeEnv } = await import(pathToFileURL(join(absRoot, "tests/helpers/d1.ts")).href) as typeof import("../../tests/helpers/d1.ts");
   const report: Record<string, Record<string, Counter & { status: number; hash: string }>> = {};
   mkdirSync(join(outDir, "bodies"), { recursive: true });
@@ -178,12 +193,14 @@ export async function measure(root: string, sqliteFile: string, outDir: string) 
       if (!path) continue;
       const counter: Counter = { rowsRead: 0, rowsWritten: 0, statements: 0 };
       const verbose = process.env.COST_LOG && (process.env.COST_LOG === probe.name + ":" + viewer);
-      const env = makeEnv({ FORUM_DB: countingDb(db, counter, verbose ? (sql, rows) => console.log(String(rows).padStart(7), sql.replace(/\s+/g, " ")) : undefined) });
+      // The crawler budget runs as in production (COST_CRAWLER_BUDGET=off to compare without).
+      const env = makeEnv({ CRAWLER_BUDGET: process.env.COST_CRAWLER_BUDGET ?? "on", FORUM_DB: countingDb(db, counter, verbose ? (sql, rows) => console.log(String(rows).padStart(7), sql.replace(/\s+/g, " ")) : undefined) });
       const pending: Promise<unknown>[] = [];
       const ctx = { waitUntil: (p: Promise<unknown>) => { pending.push(p); }, passThroughOnException() {} } as unknown as ExecutionContext;
-      const headers = new Headers(probe.headers ?? {});
+      // People's requests come from a browser; crawl probes set their own user agent.
+      const headers = new Headers({ "User-Agent": BROWSER_UA, ...probe.headers });
       if (cookie) headers.set("Cookie", cookie);
-      const response = await worker.fetch!(new Request("https://wempos-forum.com" + path, { headers }) as never, env as never, ctx);
+      const response = await fetchHandler(new Request("https://wempos-forum.com" + path, { headers }) as never, env, ctx);
       const body = await response.text();
       await Promise.allSettled(pending);
       if (probe.name === "home") { const n = nextPath(body); if (n) cursors.home = n; }
