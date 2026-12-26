@@ -58,6 +58,23 @@ test("the leaderboard counts what a guest could see", async () => {
   assert.equal((await board(bob)).length, 3);
 });
 
+test("the board everyone shares is built as a guest, also when the asker blocks somebody meanwhile", async () => {
+  const { env, run, bob, post } = await rated();
+  post(1, ANN);
+  const { prepare } = env.FORUM_DB;
+  let blocked = false;
+  env.FORUM_DB.prepare = function prepareAndBlock(sql) {
+    if (!blocked && sql.includes("AS reactions")) {
+      blocked = true;
+      run("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, 1)", BOB, ANN);
+    }
+    return prepare.call(this, sql);
+  };
+  const { allTime } = (await bob("leaderboard")).body;
+  assert.ok(blocked);
+  assert.deepEqual(allTime.leaderboard.map((row) => row.username), ["Ann"]);
+});
+
 test("with gamification on, the owner sets the points and a period can be picked", async () => {
   const { guest, bob, post, setting, switchOn } = await rated();
   switchOn("discourse-gamification");

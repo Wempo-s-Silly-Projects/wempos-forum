@@ -74,6 +74,9 @@ export async function guestCacheGeneration(database) {
   }
 }
 
+/** The drop as a statement, for a change that must not be saved without it. */
+export const dropGuestCopiesStatement = (database) => database.prepare("UPDATE guest_cache_gen SET gen = gen + 1 WHERE id = 1");
+
 /**
  * Makes every guest copy old at once, for a change no trigger watches (a site
  * setting, a hidden profile). The change itself is already saved, so a failure
@@ -81,7 +84,7 @@ export async function guestCacheGeneration(database) {
  */
 export async function dropGuestCopies(database) {
   try {
-    await database.prepare("UPDATE guest_cache_gen SET gen = gen + 1 WHERE id = 1").run();
+    await dropGuestCopiesStatement(database).run();
   } catch (error) {
     console.error("dropping the guest copies failed:", error instanceof Error ? error.message : "unknown");
   }

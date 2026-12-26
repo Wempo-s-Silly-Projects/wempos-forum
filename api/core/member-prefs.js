@@ -34,7 +34,7 @@
 // profile again; choices stay stored for next time.
 import { db, nowSeconds, saveSettingRow } from "./db.js";
 import { requireSignedInRead, requireUser } from "./auth.js";
-import { dropGuestCopies } from "./edge-cache.js";
+import { dropGuestCopiesStatement } from "./edge-cache.js";
 import { HttpError } from "./errors.js";
 import { json, rateLimit, readJson } from "./http.js";
 import { getSetting } from "./settings.js";
@@ -51,13 +51,10 @@ async function readFlag(env, prefix, userId) {
   return Boolean(await db(env).prepare("SELECT 1 AS flag FROM site_settings WHERE key = ? LIMIT 1").bind(flagKey(prefix, userId)).first());
 }
 
-async function writeFlag(env, prefix, userId, on) {
-  if (!on) {
-    await db(env).prepare("DELETE FROM site_settings WHERE key = ?").bind(flagKey(prefix, userId)).run();
-    return;
-  }
+function flagStatement(env, prefix, userId, on) {
+  if (!on) return db(env).prepare("DELETE FROM site_settings WHERE key = ?").bind(flagKey(prefix, userId));
   const now = nowSeconds();
-  await saveSettingRow(db(env), flagKey(prefix, userId), String(now), now).run();
+  return saveSettingRow(db(env), flagKey(prefix, userId), String(now), now);
 }
 
 /** Is auto-translate on for this member? A failed read means on. */
@@ -105,7 +102,7 @@ export async function handleAutoTranslateRoutes(request, env, url, path, method)
   const userId = await prefSession(request, env, method);
   if (method === "GET") return json({ on: await readAutoTranslate(env, userId) });
   const on = await readBoolean(request, "on");
-  await writeFlag(env, AUTO_TRANSLATE_OFF_PREFIX, userId, !on);
+  await flagStatement(env, AUTO_TRANSLATE_OFF_PREFIX, userId, !on).run();
   return json({ on });
 }
 
@@ -117,7 +114,8 @@ export async function handleHideProfileRoutes(request, env, url, path, method) {
   if (method === "GET") return json({ allowed, hidden: await readFlag(env, HIDE_PROFILE_PREFIX, userId) });
   const hidden = await readBoolean(request, "hidden");
   if (hidden && !allowed) throw new HttpError(403, "hiding profiles isn't turned on here.");
-  await writeFlag(env, HIDE_PROFILE_PREFIX, userId, hidden);
-  await dropGuestCopies(db(env));
+  // Together or not at all: nobody hears they're hidden while an old copy of
+  // the member list still shows them.
+  await db(env).batch([flagStatement(env, HIDE_PROFILE_PREFIX, userId, hidden), dropGuestCopiesStatement(db(env))]);
   return json({ allowed, hidden });
 }
