@@ -220,12 +220,22 @@ export function diffRecordings(before, after) {
   return out;
 }
 
-// triage.json: [{ "case": "<regex on case id>", "path": "<regex on diff path>", "reason": "..." }]
-export function applyTriage(caseId, diffs, triage) {
+// triage.json entries: `case` and `path` are regexes on the case id and the
+// difference's path. Optional, to accept no more than was reviewed: `kind`
+// (exact), `before` and `after` (regexes on the value as JSON) and `code`, the
+// error code the candidate answers with.
+function accepts(entry, caseId, diff, code) {
+  const fits = (pattern, value) => pattern === undefined || new RegExp(pattern).test(JSON.stringify(value) ?? "");
+  return new RegExp(entry.case).test(caseId) && new RegExp(entry.path).test(diff.path) &&
+    (entry.kind === undefined || entry.kind === diff.kind) && (entry.code === undefined || entry.code === code) &&
+    fits(entry.before, diff.before) && fits(entry.after, diff.after);
+}
+
+export function applyTriage(caseId, diffs, triage, code) {
   const open = [];
   const accepted = [];
   for (const diff of diffs) {
-    const rule = triage.find((entry) => new RegExp(entry.case).test(caseId) && new RegExp(entry.path).test(diff.path));
+    const rule = triage.find((entry) => accepts(entry, caseId, diff, code));
     if (rule) accepted.push({ ...diff, reason: rule.reason });
     else open.push(diff);
   }

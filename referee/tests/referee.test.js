@@ -131,6 +131,16 @@ test("triage only accepts the difference it names", () => {
   assert.deepEqual([open.map((d) => d.path), accepted.map((d) => d.reason)], [["status"], ["wanted"]]);
 });
 
+test("a triage entry can name the values and the error code it was reviewed with", () => {
+  const accepted = (entry, diff, code) => applyTriage("x", [diff], [{ case: "", path: "", reason: "r", ...entry }], code).accepted.length;
+  const status = { path: "status", kind: "value", before: 200, after: 403 };
+  assert.equal(accepted({ code: "staff_2fa_required" }, status, "staff_2fa_required"), 1);
+  assert.equal(accepted({ code: "staff_2fa_required" }, status, "banned"), 0);
+  assert.equal(accepted({ before: "^200$", after: "^403$" }, status), 1);
+  assert.equal(accepted({ after: "^404$" }, status), 0);
+  assert.equal(accepted({ kind: "field added" }, status), 0);
+});
+
 test("a private triage list is added to the public one, and a missing one stops the run", () => {
   const dir = mkdtempSync(join(tmpdir(), "referee-triage-"));
   try {

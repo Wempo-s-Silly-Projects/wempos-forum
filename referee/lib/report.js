@@ -104,14 +104,14 @@ export function compareRuns(runA, runB) {
     covered.add(testCase, before);
     const diffs = diffRecordings(before, after);
     if (!diffs.length) { phase.match += 1; continue; }
+    const { open, accepted } = applyTriage(testCase.id, diffs, triage, after.body?.value?.code);
+    if (!open.length) { phase.accepted += 1; continue; }
     if (notBuiltYet(before, after)) {
       phase.notBuilt += 1;
       const route = `${testCase.method} ${testCase.pattern ?? testCase.path.split("?")[0]}`;
       notBuilt.set(route, (notBuilt.get(route) ?? 0) + 1);
       continue;
     }
-    const { open, accepted } = applyTriage(testCase.id, diffs, triage);
-    if (!open.length) { phase.accepted += 1; continue; }
     phase.open += 1;
     for (const diff of open) {
       const kind = diff.path.replace(/\[\d+\]/g, "[]").split(" ").slice(0, 2).join(" ").split(".").slice(0, 2).join(".");

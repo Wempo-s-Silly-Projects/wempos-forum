@@ -234,9 +234,12 @@ export function nextPagePath(path, body) {
 
 // A build may keep things in memory for a few seconds (the maintenance switch
 // and the word filter do). The frozen clock would keep them forever and leak
-// one case into the next, so after a write or a change of world a few
-// throwaway reads are sent, each time an hour later than the last: whatever is
-// cached expires and is read again from the world the next case plays in.
+// one case into the next, so before every case a few throwaway reads are sent,
+// each time an hour later than the last and never on the case's own day (a
+// daily counter starts over then): whatever is cached expires and is read
+// again from the world the next case plays in. Before EVERY case, because a
+// plain read can leave something behind too: a build may hold its view counts
+// in memory and write them a minute later.
 const SETTLE_REQUESTS = [
   { viewer: "guest", method: "GET", path: "/api/session", world: "default" },
   { viewer: "owner", method: "GET", path: "/api/admin/filter", world: "default" },
@@ -244,8 +247,10 @@ const SETTLE_REQUESTS = [
 const SETTLE_STEP_MS = 60 * 60 * 1000;
 const SETTLE_SESSION_SECONDS = 100 * 365 * 24 * 60 * 60;
 
+const SETTLE_FROM_STEP = 24; // tomorrow
+
 function makeSettler(worker) {
-  let count = 0;
+  let count = SETTLE_FROM_STEP;
   return async (env, pastMs = 0) => {
     count = Math.max(count + 1, Math.ceil(pastMs / SETTLE_STEP_MS) + 1);
     resetDeterminism(1, EPOCH_MS + count * SETTLE_STEP_MS);
@@ -285,7 +290,6 @@ export async function runShard({ buildDir, templatesDir, cases, out, baseline = 
     return new D1(settleDbs.get(name));
   };
   let farthest = 0; // how far ahead a check has moved the clock, in ms
-  let settledWorld = null; // the world the build's memory was last read from
   let index = 0;
   for (const testCase of cases) {
     index += 1;
@@ -299,12 +303,9 @@ export async function runShard({ buildDir, templatesDir, cases, out, baseline = 
       open.set(name, slot);
       if (!dumps.has(name)) dumps.set(name, dumpTables(slot.sqlite));
     }
-    if (settledWorld !== testCase.world) {
-      silence();
-      await settle(makeEnv(testCase.world, settleDb(name), assets, limiters, { limits: [], ai: [] }), farthest);
-      Object.assign(console, realConsole);
-      settledWorld = testCase.world;
-    }
+    silence();
+    await settle(makeEnv(testCase.world, settleDb(name), assets, limiters, { limits: [], ai: [] }), farthest);
+    Object.assign(console, realConsole);
     ran?.take(); // whatever ran since the last check isn't this one's
     resetDeterminism(caseSeed(testCase.id));
     outbound.length = 0;
@@ -346,20 +347,15 @@ export async function runShard({ buildDir, templatesDir, cases, out, baseline = 
     if (totalChanges(slot.sqlite) !== before) {
       record.db = diffTables(dumps.get(name), dumpTables(slot.sqlite));
       slot.dirty = true;
-      settledWorld = null;
     } else if (idCounters(slot.sqlite) !== idsBefore) {
       slot.dirty = true; // an ignored insert changes no row but still uses up an id
     }
     if (search && totalChanges(search.sqlite) !== searchBefore) {
       record.db = { ...record.db, ...diffTables(slot.search.template, searchRows(search.sqlite)) };
       slot.dirty = true;
-      settledWorld = null;
     }
     const ahead = Math.max(0, ...[testCase, ...(testCase.before ?? [])].map((step) => (step.later ?? 0) * 1000));
-    if (ahead) {
-      farthest = Math.max(farthest, ahead);
-      settledWorld = null;
-    }
+    farthest = Math.max(farthest, ahead);
     if (outbound.length) record.outbound = outbound.map((o) => `${o.method} ${o.url}`);
     if (calls.limits.length) record.rateLimits = calls.limits;
     if (calls.ai.length) record.ai = calls.ai;
