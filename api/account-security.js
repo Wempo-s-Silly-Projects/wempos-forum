@@ -97,8 +97,14 @@ async function changePassword(request, env) {
 // can't lift or lengthen a ban.
 async function deleteAccount(request, env) {
   const { user } = await requireUser(request, env);
-  await rateLimit(request, env, "write");
   const userId = Number(user.id);
+  const { currentPassword } = await readJson(request);
+  if (typeof currentPassword !== "string" || !currentPassword || currentPassword.length > 128) throw new HttpError(400, "enter your current password to delete your account.");
+  await rateLimit(request, env, "password-change", String(userId));
+  const row = await userById(env, userId);
+  if (!row || !(await verifyPassword(currentPassword, row.password_salt, row.password_hash, env.PASSWORD_PEPPER, row.password_version))) {
+    throw new HttpError(401, "your current password isn't right.");
+  }
   const results = await db(env).batch(accountDeletionStatements(db(env), userId, { at: nowSeconds(), mark: { reason: "account-delete", byId: userId } }));
   if (!wroteRow(results.at(-1))) throw new HttpError(404, "couldn't find that account.");
   return json({ deleted: true });

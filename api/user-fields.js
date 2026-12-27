@@ -25,7 +25,7 @@
 // to the member it belongs to. The profile read sends public fields only,
 // behind the profile's own gate. The "user-fields" module (off by default)
 // 404s all of it.
-import { assertNotBanned, requireAdmin, requireSignedInRead, requireUser } from "./core/auth.js";
+import { assertNoUnackedWarning, assertNotBanned, assertNotSilenced, requireAdmin, requireSignedInRead, requireUser } from "./core/auth.js";
 import { db, nowSeconds, rows, wroteRow } from "./core/db.js";
 import { HttpError, json, rateLimit, readJson } from "./core/http.js";
 import { memberNameFrom, readGatedMember, viewerOrGuest } from "./core/profile-gate.js";
@@ -131,6 +131,8 @@ function answerStatement(env, userId, field, value) {
 async function saveMine(request, env) {
   const userId = Number((await requireUser(request, env)).user.id);
   await assertNotBanned(env, userId);
+  await assertNoUnackedWarning(env, userId);
+  await assertNotSilenced(env, userId);
   await rateLimit(request, env, "write", "user-fields:" + userId);
   const wanted = (await readJson(request))?.values;
   if (!wanted || typeof wanted !== "object" || Array.isArray(wanted)) throw new HttpError(400, "send your answers as values.");

@@ -66,9 +66,10 @@ export const PEOPLE = Object.freeze({
   "paused-kid": { id: 11, kid: "suspended" },
   bystander: { id: 12 },
   colleague: { id: 13, role: "moderator", totp: true },
+  "banned-admin": { id: 14, role: "moderator", totp: true },
 });
 /** Who asks, in the rulebook's words. The rest of PEOPLE only have things done to them. */
-export const VIEWERS = Object.freeze(["guest", "member", "blocked", "banned", "silenced", "warned", "kid", "paused-kid", "admin", "admin-no-2fa", "owner"]);
+export const VIEWERS = Object.freeze(["guest", "member", "blocked", "banned", "silenced", "warned", "kid", "paused-kid", "admin", "admin-no-2fa", "banned-admin", "owner"]);
 export const nameOf = (who) => who.replaceAll("-", "_");
 
 // Modules that would answer for the rule under test: holding every newcomer or
@@ -115,6 +116,7 @@ database.exec("CREATE TABLE IF NOT EXISTS d1_migrations (id INTEGER PRIMARY KEY,
 export const add = inserter(database);
 export const run = (sql, ...values) => database.prepare(sql).run(...values);
 export const get = (sql, ...values) => database.prepare(sql).get(...values);
+export const all = (sql, ...values) => database.prepare(sql).all(...values);
 export { sha256Hex };
 
 /** The parent's address as it is stored on `row` ("kid-request:CODE" or "user:ID"). */
@@ -148,6 +150,7 @@ async function settle() {
   }
   add("sessions", { token_hash: await sha256Hex(token("guest")), user_id: null, csrf_token: csrf("guest"), created_at: at, expires_at: now() + 365 * DAY });
   add("bans", { id: 1, user_id: PEOPLE.banned.id, reason: "x", created_by: 1, created_at: at });
+  add("bans", { id: 2, user_id: PEOPLE["banned-admin"].id, reason: "x", created_by: 1, created_at: at });
   add("user_silences", { id: 1, user_id: PEOPLE.silenced.id, reason: "loud", created_by: 1, created_at: at, expires_at: now() + 365 * DAY });
   add("mod_cases", { id: 1, public_id: "ABCDEF0001", user_id: PEOPLE.warned.id, created_by: 1, source: "staff", outcome: "warning", points: 1, status: "active", created_at: at });
   add("blocks", { blocker_id: PEOPLE.other.id, blocked_id: PEOPLE.blocked.id, created_at: at });
@@ -255,6 +258,40 @@ export function addTwins(changes) {
   return twins;
 }
 
+/**
+ * For every row in `changes` that ties a member to something: the same member
+ * and something else. Their other bookmark, say. { key: the row }.
+ */
+export function addSiblings(changes) {
+  const siblings = new Map();
+  for (const { table, op, after } of changes) {
+    if (op !== "added" || table === "users") continue;
+    const { columns, parents, people } = factsOf(table);
+    const keys = columns.filter(({ pk }) => pk).map(({ name }) => name);
+    const row = Object.fromEntries(columns.map(({ name }, at) => [name, after[at]]));
+    if (keys.length < 2 || !keys.some((name) => people.includes(name))) continue;
+    for (const name of keys.filter((key) => !people.includes(key))) {
+      const parent = parents.find(({ child }) => child === name)?.parent;
+      const another = parent === "posts" ? anotherPost() : parent ? anotherOne(parent, row[name]) : typeof row[name] === "string" ? `${row[name]}x` : null;
+      if (another === null) continue;
+      const key = addTwin(table, { ...row, [name]: another });
+      if (key) siblings.set(key, { table, row: { ...row, [name]: another } });
+    }
+  }
+  return siblings;
+}
+const anotherOne = (table, id) => {
+  const key = addTwin(table, { ...database.prepare(`SELECT * FROM "${table}" WHERE rowid = ?`).get(id) });
+  return key && Number(key.split(" ").at(-1));
+};
+const anotherPost = () => add("posts", { author_id: PEOPLE.bystander.id, body: "something else", created_at: now() - DAY, last_activity_at: now() - DAY, board: "general", visibility: "public" });
+
+/** Which columns of a changed row are different now. */
+export const changedColumns = ({ table, before, after }) => factsOf(table).columns.filter(({ pk }, at) => !pk && after[at] !== undefined && after[at] !== before[at]).map(({ name }) => name);
+
+/** "added posts", "removed sessions", "changed users role". */
+export const effectOf = (change) => `${change.op} ${change.table}${change.op === "changed" ? ` ${changedColumns(change).join(", ")}` : ""}`;
+
 /** The members a row names; a member's own row names them. */
 const namedIn = ({ table, before, after }) => {
   const { columns, people } = factsOf(table);
@@ -296,9 +333,9 @@ export async function rowsOf(work, taken = []) {
 /**
  * One try. `prepare(ask)` writes what the request needs, or asks for it with
  * `ask(request)`, and returns the request ({ method, path, body, headers }). `web(url)` is what other
- * websites answer. Gives { status, text, changes, limits, sent }.
+ * websites answer, and `after()` is asked about the forum when it said yes. Gives { status, text, changes, limits, sent, leftOver }.
  */
-export async function trying(prepare, { limitersRefuse = false, web = () => ({ id: "1" }) } = {}) {
+export async function trying(prepare, { limitersRefuse = false, web = () => ({ id: "1" }), after } = {}) {
   clock += STEP_MS;
   const heard = { limits: [], sent: [] };
   const webFetch = globalThis.fetch;
@@ -310,7 +347,7 @@ export async function trying(prepare, { limitersRefuse = false, web = () => ({ i
     const reply = await send(request, envFor(heard, limitersRefuse));
     const changes = readChanges(session.changeset()).filter((change) => !NOISE.has(change.table) && !isSealing(change));
     session.close();
-    return { ...reply, ...heard, changes };
+    return { ...reply, ...heard, changes, leftOver: reply.status < 300 ? after?.() ?? null : null };
   } finally {
     globalThis.fetch = webFetch;
     database.exec("ROLLBACK TO trying; RELEASE trying");

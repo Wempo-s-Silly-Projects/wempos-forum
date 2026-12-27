@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Silencing a member for a while (module user-silence): they can still read,
-// react and follow, but not post. assertNotSilenced in core/auth.js is what
+// react and follow, but not post or change what others read on their profile. assertNotSilenced in core/auth.js is what
 // stops them. It tells them until when, not why.
 //
 //   GET    /api/admin/silence            who is silenced right now

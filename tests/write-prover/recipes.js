@@ -30,6 +30,7 @@ import { createHmac } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { png } from "../helpers/png.js";
 import { registration, signIn } from "./passkey.js";
+import { AFTER, STATES } from "./states.js";
 import { DAY, ORIGIN, PASSWORD, PEOPLE, SECRETS, TOTP_SECRET, add, agentToken, get, nameOf, networkHash, now, run, sealedEmail, sessionHash, sha256Hex } from "./world.js";
 
 const { owner: OWNER, admin: ADMIN, colleague: COLLEAGUE, other: OTHER, bystander: BYSTANDER, kid: KID, banned: BANNED, silenced: SILENCED } =
@@ -200,7 +201,8 @@ export const RECIPES = {
   "PATCH /api/me | a bio": plain({ bio: "i like snacks" }),
   "POST /api/me/avatar": { make: () => ({ body: form({ avatar: png({ width: 64, height: 64 }) }) }) },
   "PATCH /api/me/password": plain(() => ({ ...proof(), newPassword: NEW_PASSWORD })),
-  "POST /api/me/delete": plain(() => proof()),
+  "POST /api/me/delete": plain({ currentPassword: PASSWORD }),
+  "POST /api/me/delete | a wrong password": plain({ currentPassword: "not it at all" }),
   "POST /api/me/sessions/sign-out-others": plain({}, async ({ me }) => { if (me) await session(me, "another one"); return {}; }),
   "POST /api/me/email": plain(() => ({ ...proof(), email: "new@example.test", consent: true })),
   "DELETE /api/me/email": plain(() => proof(), ({ me }) => { if (me) add("account_emails", { user_id: me, email: "me@example.test", consent_version: "1", verified_at: now(), created_at: now() }); return {}; }),
@@ -326,12 +328,15 @@ export const RECIPES = {
   "POST /api/admin/cases": plain(caseOn(BYSTANDER)),
   "POST /api/admin/cases | against an admin": plain(caseOn(COLLEAGUE)),
   "POST /api/admin/cases | against the owner": plain(caseOn(OWNER)),
+  "POST /api/admin/cases | about their post": plain(({ id }) => caseOn(BYSTANDER, { outcome: "removal", infractions: [{ ...wrongly[0], contentKind: "post", contentId: id }] }), () => ({ id: post(BYSTANDER) })),
+  "POST /api/admin/cases | about somebody else's post": plain(({ id }) => caseOn(BYSTANDER, { outcome: "removal", infractions: [{ ...wrongly[0], contentKind: "post", contentId: id }] }), () => ({ id: post(OTHER) })),
   "POST /api/admin/cases | a ban": about([BYSTANDER], plain(caseOn(BYSTANDER, { outcome: "ban", hours: 24 }))),
   "POST /api/admin/cases | a ban with networks": about([BYSTANDER], plain(caseOn(BYSTANDER, { outcome: "ban", hours: 24, ipBan: true }))),
   "POST /api/admin/cases/:case/amend": plain({ moderatorNote: "softer words", reason: "tone" }, () => { kase(BYSTANDER); return { case: "ABCDEF0123" }; }),
   "POST /api/admin/cases/:case/confirm": plain({ reason: "agreed" }, () => { kase(BYSTANDER, { status: "pending_review", source: "automod", created_by: null }); return { case: "ABCDEF0123" }; }),
   "POST /api/admin/cases/:case/overturn": plain({ reason: "our mistake" }, () => { kase(BYSTANDER); return { case: "ABCDEF0123" }; }),
-  "POST /api/admin/cases/:case/overturn | your own": plain({ reason: "my mistake" }, ({ me }) => { kase(me ?? BYSTANDER); return { case: "ABCDEF0123" }; }),
+  "POST /api/admin/cases/:case/overturn | you made it": plain({ reason: "my mistake" }, ({ me }) => { kase(BYSTANDER, { created_by: me ?? OWNER }); return { case: "ABCDEF0123" }; }),
+  "POST /api/admin/cases/:case/overturn | it's about you": plain({ reason: "my mistake" }, ({ me }) => { kase(me ?? BYSTANDER); return { case: "ABCDEF0123" }; }),
   "PATCH /api/admin/cases/:case/notes": plain({ staffNote: "third time" }, () => { kase(BYSTANDER); return { case: "ABCDEF0123" }; }),
   "POST /api/admin/appeals/:id/approve": plain(REASON, () => ({ id: add("appeals", { user_id: BANNED, ban_id: 1, kind: "ban", body: "please", status: "pending", created_at: now() }) })),
   "POST /api/admin/appeals/:id/deny": plain(REASON, () => ({ id: add("appeals", { user_id: BANNED, ban_id: 1, kind: "ban", body: "please", status: "pending", created_at: now() }) })),
@@ -411,7 +416,7 @@ export const RECIPES = {
   "PUT /api/admin/site-texts": plain({ locale: "en", key: "nav.home", value: "front porch" }),
   "DELETE /api/admin/site-texts?locale&key": plain(undefined, () => { setting("site_text.en.nav.home", "front porch"); return { query: { locale: "en", key: "nav.home" } }; }),
   "PUT /api/admin/filter": plain({ words: "zorkword" }),
-  "POST /api/admin/filter/entries": plain({ entries: "one\ntwo" }),
+  "POST /api/admin/filter/entries": plain({ entries: "zorkling\nzorkish" }),
   "PUT /api/admin/watched-words": plain({ action: "block", word: "zap" }),
   "DELETE /api/admin/watched-words?action&word": { before: { method: "PUT", path: "/api/admin/watched-words", body: { action: "block", word: "zorkword" } }, make: () => ({ query: { action: "block", word: "zorkword" } }) },
   "POST /api/admin/screened-urls": plain({ url: "spam.example", action: "flag" }),
@@ -575,8 +580,31 @@ export const RECIPES = {
   "POST /api/relay/password-verify | without the key": withKey({}, () => ({}), { username: "other", password: PASSWORD }),
   "POST /mcp | create_post without a key": { noBrowser: false, headers: {}, body: rpc("create_post", { body: "a post by a program", board: "general" }) },
   "POST /mcp | reply to a locked post": tool("reply", () => { const id = post(OTHER); add("thread_locks", { post_id: id, locked_by: OWNER, locked_at: now() }); return { id }; }, ({ id }) => ({ post_id: id, body: "a reply by a program" })),
+  "POST /mcp | post in a staff board": tool("create_post", () => ({}), () => ({ body: "a post by a program", board: "updates" })),
+  "POST /mcp | reply in slow mode, right after another": tool("reply", ({ me }) => { const id = post(OTHER); add("thread_slowmode", { post_id: id, seconds: 900, set_by: OWNER, set_at: now() }); if (me) reply(me, id); return { id }; }, ({ id }) => ({ post_id: id, body: "a reply by a program" })),
   "POST /mcp | reply to a hidden post": tool("reply", () => ({ id: post(OTHER, { visibility: "hidden" }) }), ({ id }) => ({ post_id: id, body: "a reply by a program" })),
 };
+
+/** The action's own recipe, with one thing changed right before it's asked. */
+function inState(base, [change, body, whole, headers]) {
+  const own = (made) => (typeof base.body === "function" ? base.body(made) : base.body);
+  return {
+    ...base, oneTarget: true,
+    make: async (asker) => {
+      const made = await base.make?.(asker) ?? {};
+      const more = await change(made, asker);
+      return { ...made, ...more, ...(whole ? { body: whole() } : {}) };
+    },
+    body: body ? (made) => ({ ...own(made), ...body }) : base.body,
+    headers: headers ? { ...base.headers, ...headers } : base.headers,
+  };
+}
+for (const [action, state] of Object.entries(STATES)) RECIPES[action] = inState(RECIPES[action.slice(0, action.lastIndexOf(" | "))], state);
+// Loose ends belong to whoever they belong to: the plain action already proves it leaves bystanders alone.
+for (const action of Object.keys(STATES)) if (action.endsWith("with loose ends")) RECIPES[action].forAll = true;
+for (const [action, after] of Object.entries(AFTER)) RECIPES[action] = { ...RECIPES[action], after, forAll: RECIPES[action].forAll || after.forAll };
+// The same for owner recovery, which gives back whatever closed the account.
+RECIPES["POST /api/auth/owner-recovery | with things left open"].forAll = true;
 
 // ---- longer ones, hoisted so the table above can use them ------------------------
 

@@ -35,6 +35,7 @@ import { accountDeletionStatements } from "./core/account-deletion.js";
 import { requireAdmin, requireStaff } from "./core/auth.js";
 import { db, isoTime, nowSeconds, rows, wroteRow } from "./core/db.js";
 import { HttpError, fail, json, readJson, requiredText } from "./core/http.js";
+import { isKidAccount } from "./core/kid-limits.js";
 import { ROLE_ADMIN_DB, ROLE_MEMBER_DB, ROLE_OWNER_DB, publicRole } from "./core/roles.js";
 import { routesFrom } from "./core/routes.js";
 import { startStaffWrite } from "./core/writers.js";
@@ -72,6 +73,7 @@ const setRole = (from, to) => async (request, env, ctx, idText) => {
   if (reason !== undefined && (typeof reason !== "string" || reason.length > MAX_REASON)) throw new HttpError(400, "type a valid reason.");
   const member = await findMember(env, idText);
   if (member.role === ROLE_OWNER_DB) throw ownerIsSafe();
+  if (to === ROLE_ADMIN_DB && await isKidAccount(db(env), member.id)) throw new HttpError(403, "a kid account can't be an admin.");
   const changed = await db(env).prepare("UPDATE users SET role = ? WHERE id = ? AND role = ?").bind(to, member.id, from).run();
   if (!wroteRow(changed)) throw new HttpError(409, "That member already has this role.");
   return json({ ok: true, role: publicRole(to) });

@@ -83,7 +83,7 @@ on a post, admins get a **admin** menu inside **more**:
 - **pin** / **unpin** keeps a post at the top of the feed.
 - **lock** / **unlock**: a locked post shows "this post is locked" and
   no reply box. users can't reply on the site or through the agent (MCP)
-  reply tool; admins can’t either. reading, reactions and edits to existing
+  reply tool; admins still can. reading, reactions and edits to existing
   replies carry on, and unlocking brings replies back. you can add an
   optional reason (up to 200 characters, one line). the reason and who
   locked the post are shown to admins only.

@@ -21,13 +21,18 @@
 // Every action, asked by every kind of person, about their own thing and
 // somebody else's: the answer has to be the rulebook's.
 import assert from "node:assert/strict";
+import { readFileSync, writeFileSync } from "node:fs";
 import test from "node:test";
+import { EFFECTS } from "./effects.js";
 import { attempt, didSomething, wentThrough } from "./prover.js";
 import { RECIPES } from "./recipes.js";
 import { ANSWERS_ONLY, RULES, UNSETTLED } from "./rulebook.js";
-import { VIEWERS } from "./world.js";
+import { VIEWERS, effectOf } from "./world.js";
 
 const told = ({ status, changes, sent }) => `${status}, changed ${[...new Set(changes.map(({ table }) => table))].join(", ") || "nothing"}${sent.length ? ", sent something" : ""}`;
+
+/** What each action really changed, whoever was allowed to ask: { action: Set of "changed posts body, edited_at" }. */
+const seen = Object.fromEntries(Object.keys(RULES).map((action) => [action, new Set()]));
 
 /** What's wrong with one cell, or null. */
 async function judge(action, by, side) {
@@ -41,8 +46,9 @@ async function judge(action, by, side) {
     return RULES[action].guessers?.includes(by) ? limitsWrong : null;
   }
   if (!wentThrough(result) || (!ANSWERS_ONLY.includes(action) && !didSomething(result))) return `${cell}should go through, but ${told(result)} ${result.text.slice(0, 160)}`;
+  for (const change of result.changes) seen[action].add(effectOf(change));
   if (result.touched.length) return `${cell}also changed somebody else's ${[...new Set(result.touched.map(({ table }) => table))].join(", ")}`;
-  return limitsWrong;
+  return result.leftOver ? `${cell}${result.leftOver}` : limitsWrong;
 }
 
 test("every action has a rule, and every rule an action", () => {
@@ -64,4 +70,23 @@ test("everybody gets the rulebook's answer, everywhere", async (t) => {
   }
   t.diagnostic(`${proven} answers proven over ${Object.keys(RULES).length} actions`);
   assert.equal(wrong.length, 0, `\n${wrong.join("\n")}`);
+});
+
+// Runs after the one above, on what it saw. A yes that does half of the job, or
+// writes something it never wrote before, is a mistake or a decision. For a
+// decision: WRITE_PROVER_NOTE=1 node --test tests/write-prover/cells.test.js,
+// and read the difference in effects.js like any other change.
+test("a yes changes what it always changed, no more and no less", async () => {
+  if (process.env.WRITE_PROVER_NOTE) {
+    const file = new URL("effects.js", import.meta.url);
+    const lines = Object.entries(seen).filter(([, effects]) => effects.size).map(([action, effects]) => `  ${JSON.stringify(action)}: ${JSON.stringify([...effects].sort(), null, 1).replace(/\n */g, " ").replace(/^\[ | \]$/g, (edge) => edge.trim())},`);
+    const text = readFileSync(file, "utf8");
+    writeFileSync(file, `${text.slice(0, text.indexOf("export const EFFECTS"))}export const EFFECTS = Object.freeze({\n${lines.join("\n")}\n});\n`);
+    return;
+  }
+  const wrong = Object.entries(seen).flatMap(([action, effects]) => {
+    const noted = new Set(EFFECTS[action]);
+    return [...[...noted].filter((effect) => !effects.has(effect)).map((effect) => `${action}: not any more: ${effect}`), ...[...effects].filter((effect) => !noted.has(effect)).map((effect) => `${action}: new: ${effect}`)];
+  });
+  assert.equal(wrong.length, 0, `\n${wrong.join("\n")}\nOn purpose? WRITE_PROVER_NOTE=1 node --test tests/write-prover/cells.test.js`);
 });

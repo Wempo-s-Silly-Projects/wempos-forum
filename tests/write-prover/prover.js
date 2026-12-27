@@ -21,7 +21,7 @@
 // Asks one action as one viewer and says what really happened.
 import { RECIPES } from "./recipes.js";
 import { RULES, UNSETTLED } from "./rulebook.js";
-import { PEOPLE, VIEWERS, addTwins, browserHeaders, membersIn, rowsOf, strangersRows, trying, wentWithParent } from "./world.js";
+import { PEOPLE, VIEWERS, addSiblings, addTwins, browserHeaders, changedColumns, membersIn, rowsOf, strangersRows, trying, wentWithParent } from "./world.js";
 
 /** "/api/x/:id/y/:id?post" and { id, second, query } to a real address. */
 function address(path, made) {
@@ -70,6 +70,7 @@ export async function attempt(action, by, side = "theirs", { headers = (all) => 
   let uninvolved = new Set();
   let twins = new Map();
   let involved = null;
+  let wrote = {};
   const result = await trying(async (ask) => {
     if (recipe.before) {
       const early = await ask({ ...recipe.before, headers: browserHeaders("owner") });
@@ -77,19 +78,26 @@ export async function attempt(action, by, side = "theirs", { headers = (all) => 
     }
     const { result: made = {}, rows, changes } = await rowsOf(() => recipe.make?.(asker));
     if (withBystander && !recipe.oneTarget) uninvolved = new Set(await bystanderRows(recipe, rows));
-    if (withBystander) involved = new Set([me, asker.whose, made.id, made.userId, ...(recipe.about ?? []), ...membersIn(changes)]);
-    if (withBystander) twins = addTwins(changes);
+    if (withBystander && !recipe.forAll) involved = new Set([me, asker.whose, made.id, made.userId, ...(recipe.about ?? []), ...membersIn(changes)]);
+    if (withBystander && !recipe.forAll) twins = new Map([...addTwins(changes), ...addSiblings(changes)]);
+    wrote = made;
     const own = valueOf(recipe.headers, asker) ?? {};
     return {
       method, path: address(path, made),
       body: spoil(made.body ?? valueOf(recipe.body, { ...made, by })),
       headers: headers({ ...(recipe.noBrowser ? {} : browserHeaders(by)), ...own }),
     };
-  }, { limitersRefuse, web: recipe.web });
+  }, { limitersRefuse, web: recipe.web, after: () => recipe.after?.(wrote, asker) });
   const others = result.changes.filter(({ key }) => uninvolved.has(key) || (twins.has(key) && !wentWithParent(twins.get(key), result.changes)));
   return { ...result, touched: involved ? [...others, ...strangersRows(result.changes, involved)] : others };
 }
 
+/** What works once is used up when somebody tries it, also when the answer is no. A sign-in key counts how often it was used. */
+const isUsedUp = (change) => (["totp_challenges", "webauthn_challenges"].includes(change.table) && change.op === "removed")
+  || (change.table === "totp_used_steps" && change.op === "added")
+  || (change.table === "passkeys" && change.op === "changed" && changedColumns(change).every((name) => ["counter", "last_used_at"].includes(name)));
+const CLOSED = 503;
+
 /** Did it do anything a refusal may not do? */
-export const didSomething = ({ status, changes, sent }) => changes.length > 0 || sent.length > 0 || (status >= 500);
+export const didSomething = ({ status, changes, sent }) => (status < 300 ? changes : changes.filter((change) => !isUsedUp(change))).length > 0 || sent.length > 0 || (status >= 500 && status !== CLOSED);
 export const wentThrough = ({ status }) => status >= 200 && status < 300;

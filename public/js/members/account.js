@@ -159,15 +159,17 @@ async function takeData(button) {
 // ---- deleting it ------------------------------------------------------------------------------
 
 export const deletePanel = () => panel(t("feed.deleteAccountTitle"), t("feed.deleteAccountNote"),
-  el("button", { type: "button", class: "button button-danger", data: { action: "delete-account" }, text: t("feed.deleteAccount") }));
+  form("delete-account", [inputField({
+    id: "delete-account-password", name: "currentPassword", label: t("feed.currentPassword"), type: "password", autocomplete: "current-password", required: true, maxlength: 128,
+  }), el("button", { type: "submit", class: "button button-danger", text: t("feed.deleteAccount") })]));
 
-const askToDelete = () => askFirst(t("profile.deleteAccountTitle"), t("profile.deleteAccountBody"), "delete", async () => {
-  await api("/api/me/delete", { method: "POST" });
+const askToDelete = (_sent, text) => askFirst(t("profile.deleteAccountTitle"), t("profile.deleteAccountBody"), "delete", async () => {
+  await api("/api/me/delete", { method: "POST", body: { currentPassword: text("currentPassword") } });
   setCsrfToken("");
   closeQuestion();
   await navigate("/");
   setMessage(t("profile.accountDeleted"));
 });
 
-export const ACTIONS = { "download-my-data": takeData, "delete-account": askToDelete };
-export const FORMS = { "accounts-v2-upgrade": upgrade };
+export const ACTIONS = { "download-my-data": takeData };
+export const FORMS = { "accounts-v2-upgrade": upgrade, "delete-account": askToDelete };
