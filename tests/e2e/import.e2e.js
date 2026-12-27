@@ -47,6 +47,7 @@ before(async () => {
   await ownerIsSetUp();
   owner = await visitor();
   await owner.expectStatus(200, "POST", "/api/auth/login", { username: "e2eowner", password: PASSWORD });
+  await owner.expectStatus(200, "POST", "/api/me/facts", { country: "CA", age: { birthYear: 1990, birthMonth: 5 } });
   // Admin tools open only for an owner with two-factor sign-in.
   ({ secret } = await owner.expectStatus(200, "POST", "/api/me/totp/setup", { currentPassword: PASSWORD }));
   await owner.expectStatus(200, "POST", "/api/me/totp/confirm", { code: await codeAt(0) });
@@ -54,15 +55,14 @@ before(async () => {
   await owner.expectStatus(404, "GET", "/api/admin/import/status");
   await switchImport(true);
 });
-after(async () => {
-  // So do the tags its boards became: the next files count tags.
+/** The next files start with this forum: switch off, no tags from the boards, no second step. */
+async function cleanUp() {
+  await switchImport(false);
   const { tags } = await owner.expectStatus(200, "GET", "/api/tags");
   for (const { id } of tags) await owner.expectStatus(200, "DELETE", `/api/admin/tags/${id}`);
-  await switchImport(false);
-  // The next file signs in as the owner too, without a code.
   await owner.expectStatus(200, "POST", "/api/me/totp/disable", { currentPassword: PASSWORD, code: await codeAt(TOTP_STEP) });
-  await closeBrowser();
-});
+}
+after(() => cleanUp().finally(closeBrowser));
 
 const switchImport = (enabled) => owner.expectStatus(200, "PUT", "/api/admin/modules", { id: "community-import", enabled });
 const panel = () => owner.page.locator(".community-import");
