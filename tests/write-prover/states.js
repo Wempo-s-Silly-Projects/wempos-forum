@@ -141,7 +141,25 @@ const belongings = async (user) => {
   ownReply(theirs, theirs, COLLEAGUE);
 };
 
+const heldWord = [() => {
+  run("UPDATE instance_modules SET enabled = 1 WHERE id IN ('watched-words', 'approve-post-count')");
+  add("site_settings", { key: "watched_word.require_approval.zorkword", value: "", updated_at: now() });
+}, { body: "that's so zorkword" }];
+const notWaiting = sql("DELETE FROM user_approvals");
+const crowd = (many) => Array.from({ length: many }, (_, n) => add("users", { username: `crowd${n}`, username_key: `crowd${n}`, password_salt: "s", password_hash: "!", created_at: 1 }));
+
 export const STATES = {
+  "POST /api/users/:name/follow | they follow two hundred": [(made, { me }) => { if (me) for (const id of crowd(200)) add("user_follows", { follower_id: me, followee_id: id, created_at: 1 }); }],
+  "PUT /api/bookmark-reminders?post | they have a hundred": [(made, { me }) => {
+    if (me) for (let n = 0; n < 100; n += 1) add("bookmark_reminders", { user_id: me, post_id: add("posts", { author_id: OTHER, body: "x", created_at: 1, last_activity_at: 1, board: "general", visibility: "public" }), remind_at: now() + DAY, set_at: 1 });
+  }],
+  "POST /api/whispers | the post has fifty": [({ id }) => { for (let n = 0; n < 50; n += 1) add("whispers", { root_id: id, author_id: ADMIN, body: "x", created_at: 1 }); }],
+  "POST /api/auth/password/reset | an admin without 2FA": [() => { run("UPDATE email_tokens SET user_id = ?", PEOPLE["admin-no-2fa"].id); }],
+  "POST /api/posts | with a word that has to wait": heldWord,
+  "POST /api/posts/:id/replies | with a word that has to wait": heldWord,
+  "POST /api/admin/member-approvals/:id/approve | they weren't waiting": notWaiting,
+  "POST /api/admin/member-approvals/:id/reject | they weren't waiting": notWaiting,
+  "POST /api/admin/users/:id/bans | with their networks, spelled \"true\"": [() => {}, { ipBan: "true" }],
   // Loose ends.
   "POST /api/me/totp/disable | with loose ends": secondFactors,
   "PUT /api/posts/:id/tags | with loose ends": [({ id }) => { add("forum_tags", { id: 2, slug: "old", label: "Old", created_by: 1, created_at: 1 }); add("thread_tags", { post_id: id, tag_id: 2 }); }],
@@ -370,7 +388,14 @@ const staysHidden = (made, asker) => (newest() === "hidden" || isStaff(asker) ? 
 const noSessions = (made, asker, user = OTHER) => (get("SELECT 1 FROM sessions WHERE user_id = ?", user) ? "whoever was signed in still is" : null);
 
 /** What has to be true after a yes: a sentence says what isn't. */
+const waits = (made, { me }) => {
+  if (get("SELECT role FROM users WHERE id = ?", me).role !== "member") return null;
+  return get("SELECT visibility FROM posts WHERE author_id = ? ORDER BY id DESC", me).visibility === "public" ? "it's up without anybody looking at it" : null;
+};
+
 export const AFTER = {
+  "POST /api/posts | with a word that has to wait": waits,
+  "POST /api/posts/:id/replies | with a word that has to wait": waits,
   "POST /api/auth/password/reset": noSessions,
   "PATCH /api/me/password": (made, { me }) => (get("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?", me).n > 1 ? "their other devices are still signed in" : null),
   "DELETE /api/me/email | with things left open": (made, { me }) => (get("SELECT 1 FROM email_tokens WHERE user_id = ?", me) ? "a link from an old letter still works" : null),
