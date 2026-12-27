@@ -58,7 +58,7 @@ import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, isMultipartRequest, json, rateLimit, requiredText } from "./core/http.ts";
 import { normalizeBodyText } from "./core/text.ts";
 import { postById } from "./core/shapers.ts";
-import { canViewPost, replyRefusal } from "./core/visibility.ts";
+import { canViewPost } from "./core/visibility.ts";
 import { syncSearchPosts } from "./search-index.ts";
 import { scheduleWemposClaude } from "./wemposclaude.ts";
 import { scheduleWemposClaudeAutoModReview } from "./automod.ts";
@@ -147,7 +147,14 @@ export async function handleReplyCreateRoute(request: Request, env: Env, url: UR
     }
 
     const target = await postById(env, targetId, session.user.id);
-    if (!target || target.visibility !== "public") {
+    // A target the actor can't view (hidden, banned author, banned/hidden
+    // ancestor, block pair either way) answers exactly like a missing id, the
+    // same 404 the GET routes give, so this route is no existence oracle.
+    // Staff pass canViewPost and keep the descriptive refusals below.
+    if (!(await canViewPost(env, target, session.user)) || !target) {
+      throw new HttpError(404, "couldn't find that post.");
+    }
+    if (target.visibility !== "public") {
       throw new HttpError(400, "replies go on a public post, not on another reply.");
     }
     // The bump lands on the conversation root: the target itself, or the
@@ -168,15 +175,6 @@ export async function handleReplyCreateRoute(request: Request, env: Env, url: UR
       }
       bumpTargetId = Number(parent.id);
       threadBoard = parent.board || GENERAL_BOARD_DEFAULT;
-    }
-    // Banning auto-hides posts (v2.4.1): a reply into a banned author's thread
-    // would create content nobody can see while the ban holds (hidden-post
-    // parity — hidden roots already refuse replies via the visibility check
-    // above). The viewer's exemptions mirror canViewPost: their own threads
-    // and admins still pass. The depth refusal above stays authoritative; this
-    // check runs after it so its own message is not shadowed.
-    if (!(await canViewPost(env, target, session.user))) {
-      throw await replyRefusal(env, Number(target.id));
     }
     // Thread lock (v5.51): one primary-key lookup on the conversation root;
     // staff are exempt. Refuses with 423 before anything is written.

@@ -38,6 +38,7 @@ import { DSA_JOIN_SQL, finishIllegalReport, illegalDetailsFrom, illegalFromRow, 
 import { syncSearchPosts } from "./search-index.ts";
 import { autoHideFlaggedPost, releaseFlagHoldStatements } from "./flag-auto-hide.ts";
 import { wroteRow } from "./core/write-result.ts";
+import { rootActivityRecomputeSql } from "./core/thread-activity.ts";
 
 async function handleReportCreateRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const db = forumDb(env);
@@ -49,7 +50,7 @@ async function handleReportCreateRoute(request: Request, env: Env, url: URL, pat
     const postId = Number(reportMatch[1]);
     if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
     const post = await postById(env, postId, session.user.id);
-    if (!post || !(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
+    if (!(await canViewPost(env, post, session.user)) || !post) throw new HttpError(404, "couldn't find that post.");
     if (Number(post.author_id) === session.user.id) throw new HttpError(400, "you can't report your own post.");
     const body = await readJson(request);
     const reason = applyWordFilter(requiredText(body.reason, "report reason", 500), filterWords(env));
@@ -154,6 +155,8 @@ async function hidePostForOpenReport(db: ForumDb, reportId: number, modId: numbe
     ).bind(now, modId, reportId),
     // v5.43: a resolved report keeps no claim.
     db.prepare("DELETE FROM report_claims WHERE report_id = ?").bind(reportId),
+    // A hidden reply stops floating its thread.
+    db.prepare(rootActivityRecomputeSql("SELECT post_id FROM reports WHERE id = ?")).bind(reportId),
   ]);
   if (!wroteRow(results[2])) {
     throw new HttpError(409, "another admin already resolved this report.");

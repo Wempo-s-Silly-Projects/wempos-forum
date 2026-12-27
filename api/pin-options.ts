@@ -93,7 +93,7 @@ async function clearForMe(request: Request, env: Env, postId: number): Promise<R
   const row = await postById(env, postId, viewer.id);
   // GHSA-9c7p-fqc5-c24f: a post you can't see answers like one that
   // doesn't exist.
-  if (!row || !(await canViewPost(env, row, viewer))) throw new HttpError(404, ERROR_CODES.thread_not_found);
+  if (!(await canViewPost(env, row, viewer)) || !row) throw new HttpError(404, ERROR_CODES.thread_not_found);
   if (row.parent_id !== null || row.pinned_at === null || row.pinned_at === undefined) {
     throw new HttpError(409, "this post isn't pinned.");
   }

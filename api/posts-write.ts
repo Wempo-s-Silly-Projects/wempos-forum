@@ -48,6 +48,7 @@ import { bodyCapFor, isAdminOrOwner, jsonBytesFor } from "./core/roles.ts";
 import {
   PUBLISH_VISIBILITY_SQL, heldPostResponse, isPendingApproval, queueHeldPostStatement, shouldHoldPost,
 } from "./post-approvals.ts";
+import { noLiveHoldSql, reparentGuardStatements } from "./publish-gate.ts";
 import { nowSeconds, sha256Hex } from "./core/crypto.ts";
 import { HttpError, isMultipartRequest, json, rateLimit, readJson, requireMutationApplied, requiredText } from "./core/http.ts";
 import { normalizeBodyText } from "./core/text.ts";
@@ -247,7 +248,7 @@ export async function persistStagedPostAttachments(
     const publish = db.prepare(
       // Post approval (F1): a post with a pending approval row stays hidden.
       "UPDATE posts SET visibility = " + PUBLISH_VISIBILITY_SQL + ", staged_at = NULL WHERE id = ? AND author_id = ? AND visibility = 'hidden' " +
-      "AND staged_at IS NOT NULL " +
+      "AND staged_at IS NOT NULL AND " + noLiveHoldSql("posts.id") + " " +
       "AND (parent_id IS NULL OR EXISTS (" +
       "SELECT 1 FROM posts target WHERE target.id = posts.parent_id AND target.visibility = 'public' AND (" +
       "target.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts root WHERE root.id = target.parent_id " +
@@ -480,6 +481,8 @@ export async function handlePostEditRoute(request: Request, env: Env, url: URL, 
     const isAuthor = Number(post.author_id) === session.user.id;
     const wikiEdit = await canEditWiki(env, request, post, session.user);
     if (!isAuthor && !wikiEdit) {
+      // A post the actor can't view answers like a missing one (no 403 oracle).
+      if (!(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
       throw new HttpError(403, "only the author can edit this post.");
     }
     if (!wikiEdit) await assertEditWindow(env, request, post);
@@ -550,7 +553,7 @@ export async function handlePostEditHistoryRoute(request: Request, env: Env, url
     const session = await readSession(request, env);
     const viewer = session && session.user ? session.user : null;
     const row = await postById(env, postId, viewer && viewer.id ? viewer.id : null);
-    if (!row || !(await canViewPost(env, row, viewer))) throw new HttpError(404, "couldn't find that post.");
+    if (!(await canViewPost(env, row, viewer)) || !row) throw new HttpError(404, "couldn't find that post.");
     const result = await db.prepare(
       "SELECT body, edited_at FROM post_edits WHERE post_id = ? ORDER BY edited_at DESC, id DESC",
     ).bind(postId).all();
@@ -625,7 +628,9 @@ export function postDeletionStatements(
   if (parentId === null || parentId === undefined) {
     return [...archiveStatements, deletePost];
   }
-  return [...archiveStatements, db.prepare(REPLY_REPARENT_SQL).bind(parentId, postId), deletePost];
+  // Publish gate: children of a hidden/held reply stay hidden after the move.
+  const guard = reparentGuardStatements(db, postId, Number(deletedAt ?? nowSeconds()));
+  return [...archiveStatements, ...guard, db.prepare(REPLY_REPARENT_SQL).bind(parentId, postId), deletePost];
 }
 
 export async function handlePostDeleteRoute(request: Request, env: Env, url: URL, path: string, method: string) {
@@ -647,12 +652,14 @@ export async function handlePostDeleteRoute(request: Request, env: Env, url: URL
 // reparent / root cascade, and the 0-change 404 are identical. The caller
 // owns the gates (auth, ban, rate limits). Ownership is identity-only — no
 // role path. Throws 404 (missing/vanished) or 403 (not the author).
-export async function deleteAuthoredPost(env: Env, user: { readonly id: number; readonly username: unknown }, postId: number): Promise<void> {
+export async function deleteAuthoredPost(env: Env, user: { readonly id: number; readonly username: unknown; readonly role?: unknown }, postId: number): Promise<void> {
   const db = forumDb(env);
   if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
   const post = await postById(env, postId, user.id);
   if (!post) throw new HttpError(404, "couldn't find that post.");
   if (Number(post.author_id) !== user.id) {
+    // A post the actor can't view answers like a missing one (no 403 oracle).
+    if (!(await canViewPost(env, post, user))) throw new HttpError(404, "couldn't find that post.");
     throw new HttpError(403, "only the author can delete this post.");
   }
   const parentId = post.parent_id === null || post.parent_id === undefined

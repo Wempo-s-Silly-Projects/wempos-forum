@@ -45,7 +45,7 @@ async function guardedRoot(request: Request, env: Env, postId: number): Promise<
   await assertNotKidAccount(env, viewer.id);
   await rateLimit(request, env, "write", "featured-link:" + viewer.id);
   const row = await postById(env, postId, viewer.id);
-  if (!row || !(await canViewPost(env, row, viewer))) throw new HttpError(404, ERROR_CODES.thread_not_found);
+  if (!(await canViewPost(env, row, viewer)) || !row) throw new HttpError(404, ERROR_CODES.thread_not_found);
   if (row.parent_id !== null) throw new HttpError(400, "only a post can have a link, not a reply.");
   const isStaff = viewer.role === "owner" || viewer.role === "admin";
   if (!isStaff && Number(row.author_id) !== Number(viewer.id)) {

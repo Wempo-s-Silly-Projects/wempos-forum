@@ -153,7 +153,7 @@ async function addItem(env: Env, user: SessionUser, folderId: number, postId: nu
   ).bind(user.id, postId).first();
   if (!saved) throw new HttpError(404, "couldn't find that post.");
   const post = await postById(env, postId, user.id);
-  if (!post || !(await canViewPost(env, post, user))) throw new HttpError(404, "couldn't find that post.");
+  if (!(await canViewPost(env, post, user)) || !post) throw new HttpError(404, "couldn't find that post.");
   await forumDb(env).prepare(
     "INSERT INTO bookmark_folder_items (folder_id, post_id, added_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
   ).bind(folderId, postId, nowSeconds()).run();

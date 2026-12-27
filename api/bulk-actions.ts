@@ -34,6 +34,7 @@ import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { postHoldStatement } from "./cases.ts";
 import { syncSearchPosts } from "./search-index.ts";
+import { recomputeRootActivity } from "./core/thread-activity.ts";
 
 export const BULK_MODULE = "bulk-actions";
 export const BULK_HIDE_PATH = "/api/admin/bulk-hide";
@@ -75,6 +76,8 @@ export async function handleBulkRoutes(request: Request, env: Env, url: URL): Pr
       .bind(now, me, ...eligible),
     db.prepare(`DELETE FROM report_claims WHERE report_id IN (SELECT id FROM reports WHERE post_id IN (${inList}) AND status <> 'open')`)
       .bind(...eligible),
+    // Hidden replies stop floating their threads.
+    recomputeRootActivity(db, eligible),
   ]);
   // RETURNING, not meta.changes: D1 also counts the guest-cache trigger rows.
   const hidden = out[0]?.results?.length ?? 0;
