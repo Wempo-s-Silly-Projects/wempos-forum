@@ -36,6 +36,8 @@ import { HttpError, json, rateLimit, readJson, requiredText } from "./core/http.
 import { publicRole } from "./core/roles.ts";
 import { clearSolvedForReply } from "./solved.ts";
 import { wroteRow } from "./core/write-result.ts";
+import { publishIfUnheldStatement } from "./publish-gate.ts";
+import { recomputeRootActivity } from "./core/thread-activity.ts";
 
 // Moderation v4: severity points, the 90-day window and the *suggested*
 // escalation ladder. Staff can always pick something else; nothing here
@@ -176,13 +178,10 @@ export function releaseHoldStatement(db: ForumDb, holdId: unknown, actorId: unkn
   ).bind(now, actorId, reason, holdId);
 }
 
-// Make a post public again only when no live hold remains on it.
+// Make a post public again only when no live hold remains on it (and it
+// isn't waiting for approval): the shared publish gate.
 export function restoreIfUnheldStatement(db: ForumDb, postId: unknown) {
-  return db.prepare(
-    "UPDATE posts SET visibility = 'public' WHERE id = ? AND visibility = 'hidden' AND staged_at IS NULL " +
-      "AND NOT EXISTS (SELECT 1 FROM mod_holds h WHERE h.target_kind IN ('post', 'reply') " +
-      "AND h.target_id = posts.id AND h.released_at IS NULL)",
-  ).bind(postId);
+  return publishIfUnheldStatement(db, postId);
 }
 
 export const CASE_OUTCOMES = Object.freeze(["removal", "warning", "ban", "permanent_ban"]);
@@ -287,6 +286,8 @@ async function contentPlan(db: ForumDb, inf: Infraction, targetId: number, publi
       postId: Number(row.id),
       statements: [
         db.prepare("UPDATE posts SET visibility = 'hidden' WHERE id = ? AND staged_at IS NULL").bind(row.id),
+        // A removed reply stops floating its thread.
+        recomputeRootActivity(db, [row.id]),
         db.prepare(
           "INSERT OR IGNORE INTO mod_holds (target_kind, target_id, target_field, holder_kind, holder_id, created_at) " +
             `VALUES (?, ?, NULL, 'case', ${caseIdSql}, ?)`,

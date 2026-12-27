@@ -26,8 +26,10 @@
 // block that person, and they can't interact with your posts / or see your
 // profile"): a single row from EITHER direction hides content between the
 // pair everywhere. Reactions, replies, and detail reads already gate through
-// canViewPost, which consults blockPairExists — list SQL uses the fragment
-// helpers below instead, since feeds filter rows in the SELECT, not per row.
+// canViewPost, which checks the block pair inside its own single chain query
+// (the same both-direction test as blockPairExists, not a call to it) — list
+// SQL uses the fragment helpers below instead, since feeds filter rows in the
+// SELECT, not per row.
 // Staff never lose desk visibility: every read-path check bypasses for
 // owner/admin viewers (stored-vocabulary roles — publicRole is NOT fed here).
 //

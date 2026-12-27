@@ -199,6 +199,8 @@ async function handleAvatarQueueRoute(request: Request, env: Env, url: URL, path
   return null;
 }
 
+const AVATAR_CHANGED = "That avatar changed since it was reviewed — reload the desk and review the current upload.";
+
 export async function resolveAvatarPending(
   db: ForumDb, userId: unknown, approve: boolean, pendingVersion: string | null = null,
 ): Promise<void> {
@@ -221,7 +223,11 @@ export async function resolveAvatarPending(
     // replaced the pending upload since (each upload bumps
     // pending_avatar_version). A stale desk page 409s instead of approving
     // whatever the member swapped in.
-    const requiresVersion = pendingVersion !== null && pendingVersion !== undefined;
+    // The version is required: an approve that names no reviewed version is
+    // refused like a stale one, never applied to whatever is pending now.
+    if (pendingVersion === null || pendingVersion === undefined || pendingVersion === "") {
+      throw new HttpError(409, AVATAR_CHANGED);
+    }
     const result = await db.prepare(
       "UPDATE users SET " +
         "avatar_mime = pending_avatar_mime, avatar_data = pending_avatar_data, " +
@@ -229,14 +235,9 @@ export async function resolveAvatarPending(
         "pending_avatar_mime = NULL, pending_avatar_data = NULL, " +
         "pending_avatar_updated_at = NULL, pending_avatar_version = NULL, " +
         "avatar_status = 'approved' " +
-        "WHERE id = ? AND avatar_status = 'pending'" +
-        (requiresVersion ? " AND pending_avatar_version = ?" : ""),
-    ).bind(...(requiresVersion ? [userId, pendingVersion] : [userId])).run();
-    if (!wroteRow(result)) {
-      throw new HttpError(409, requiresVersion
-        ? "That avatar changed since it was reviewed — reload the desk and review the current upload."
-        : "that avatar isn't waiting for review.");
-    }
+        "WHERE id = ? AND avatar_status = 'pending' AND pending_avatar_version = ?",
+    ).bind(userId, pendingVersion).run();
+    if (!wroteRow(result)) throw new HttpError(409, AVATAR_CHANGED);
     return;
   }
   // Reject: clear the pending set. An already-approved avatar reappears for

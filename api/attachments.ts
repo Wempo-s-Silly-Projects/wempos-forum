@@ -27,6 +27,7 @@
 // split across rows. R2 is not enabled on this account.
 import { forumDb, intList, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertNotBanned, readSession, requireStaff } from "./core/auth.ts";
+import { canViewPost, publicChainSql } from "./core/visibility.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, isMultipartRequest, json, readLimitedBody, readJson } from "./core/http.ts";
 import {
@@ -373,16 +374,27 @@ async function assembledChunkBytes(db: ForumDb, attachmentId: unknown, kind: str
   return bytes;
 }
 
-// Serving — GET /api/attachments/:id?v=. Approved attachments serve their
-// approved chunk set to anyone (no auth) with year-long immutable public
-// caching — safe because every URL carries its `?v=` version, which is a cache
-// buster only: mismatches or absence are never rejected or used as an
-// authorization gate. Pending attachments serve the pending chunk set only to
-// the author or to a mod/admin, with a private five-minute cache.
+// Serving — GET /api/attachments/:id?v=. An attachment is part of its post,
+// so it follows the post's visibility (canViewPost, staff bypass):
+// - approved, on a post a GUEST can read: served to anyone with year-long
+//   immutable public caching — every URL carries its `?v=` version, which is
+//   a cache buster only (mismatches or absence are never rejected or used as
+//   an authorization gate);
+// - approved, on a post a guest can't read (hidden, author banned, hidden or
+//   banned ancestor): served only to viewers canViewPost lets through (staff),
+//   with `private, no-store`, and the shared 404 to everyone else. The post
+//   check runs live on every request, so a URL first fetched while the post
+//   was public stops working here the moment it is hidden (copies a browser
+//   already stored under the old public header are out of our reach);
+// - pending: the pending chunk set only to the author or staff, with a
+//   private five-minute cache.
 // Rejected and unknown ids, and any non-rejected row whose required chunk set
 // is empty, are a plain 404 — the endpoint never confirms an attachment's
-// existence, much less serves half of one.
+// existence, much less serves half of one. Every path that isn't a public
+// serve does the same database work (row, session, one canViewPost query),
+// so timing doesn't tell an unknown id from a hidden post's attachment.
 const ATTACHMENT_ID_ROUTE = /^\/api\/attachments\/([0-9a-f-]{36})$/;
+const PRIVATE_ATTACHMENT_CACHE = "private, no-store";
 
 async function handleAttachmentServingRoute(request: Request, env: Env, path: string, method: string) {
   const attachmentMatch = path.match(ATTACHMENT_ID_ROUTE);
@@ -390,25 +402,43 @@ async function handleAttachmentServingRoute(request: Request, env: Env, path: st
   if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
 
   const row = await forumDb(env).prepare(
-    "SELECT id, status, created_by, mime, hash FROM attachments WHERE id = ? " +
-    "AND (status <> 'approved' OR NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = attachments.hash)) " +
-    "AND NOT EXISTS (SELECT 1 FROM ncii_hashes n WHERE n.hash = attachments.hash) LIMIT 1",
+    "SELECT a.id, a.status, a.created_by, a.mime, a.hash, p.id AS post_id, p.author_id AS post_author_id, " +
+    "p.visibility AS post_visibility, p.parent_id AS post_parent_id, " +
+    "CASE WHEN p.id IS NOT NULL AND " + publicChainSql("p") + " THEN 1 ELSE 0 END AS guest_visible " +
+    "FROM attachments a LEFT JOIN posts p ON p.id = a.post_id WHERE a.id = ? " +
+    "AND (a.status <> 'approved' OR NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = a.hash)) " +
+    "AND NOT EXISTS (SELECT 1 FROM ncii_hashes n WHERE n.hash = a.hash) LIMIT 1",
   ).bind(attachmentMatch[1]).first();
-  if (!row) throw new HttpError(404, "couldn't find that attachment.");
-
-  if (row.status === "approved" && row.mime) {
-    // Only the bytes come from the edge cache; the row check above (approval
-    // and revocation) runs every time. Keyed by id + content hash.
-    const served = await cachedImageResponse(
-      request, `/__edge-cache/attachments/${row.id}/${row.hash || "none"}`,
-      () => approvedAttachmentResponse(env, row),
-    );
+  const approved = row && row.status === "approved" && row.mime ? row : null;
+  // Only the bytes come from the edge cache; the row check above (approval,
+  // revocation, the post's visibility) runs every time. Keyed by id + hash.
+  const approvedBytes = (found: Row) => cachedImageResponse(
+    request, `/__edge-cache/attachments/${found.id}/${found.hash || "none"}`,
+    () => approvedAttachmentResponse(env, found),
+  );
+  if (approved && Number(approved.guest_visible) === 1) {
+    const served = await approvedBytes(approved);
     if (served) return served;
     throw new HttpError(404, "couldn't find that attachment.");
   }
-  if (row.status === "pending") {
-    const session = await readSession(request, env);
-    const viewer = session && session.user;
+
+  const session = await readSession(request, env);
+  const viewer = session && session.user;
+  const post = approved && approved.post_id !== null && approved.post_id !== undefined
+    ? { visibility: approved.post_visibility, author_id: approved.post_author_id, parent_id: approved.post_parent_id }
+    : null;
+  const allowed = await canViewPost(env, post, viewer);
+  if (approved && allowed) {
+    const served = await approvedBytes(approved);
+    if (served) {
+      // A cache hit carries the public header it was stored with; this
+      // post isn't public, so nobody downstream may keep a copy.
+      const headers = new Headers(served.headers);
+      headers.set("Cache-Control", PRIVATE_ATTACHMENT_CACHE);
+      return new Response(served.body, { status: 200, headers });
+    }
+  }
+  if (row && row.status === "pending") {
     const isStaff = viewer && (viewer.role === "owner" || viewer.role === "admin");
     if (viewer && (viewer.id === Number(row.created_by) || isStaff)) {
       const bytes = await assembledChunkBytes(forumDb(env), row.id, "pending");

@@ -143,7 +143,7 @@ async function pollForWrite(request: Request, env: Env, path: string) {
   const postId = Number(path.match(/^\/api\/posts\/([0-9]+)\/poll$/)?.[1] ?? "");
   if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
   const post = await postById(env, postId, session.user.id);
-  if (!post || !(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
+  if (!(await canViewPost(env, post, session.user)) || !post) throw new HttpError(404, "couldn't find that post.");
   const poll = await forumDb(env).prepare(POLL_BY_POST_SQL).bind(postId).first();
   if (!poll) throw new HttpError(404, "that post doesn't have a poll.");
   return { session, post, poll };
@@ -219,7 +219,7 @@ async function handlePollCreateRoute(request: Request, env: Env, url: URL, path:
     const postId = Number(match[1]);
     if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
     const post = await postById(env, postId, session.user.id);
-    if (!post || !(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
+    if (!(await canViewPost(env, post, session.user)) || !post) throw new HttpError(404, "couldn't find that post.");
     // Root-only: a poll lives on the thread root, like boards and pins.
     if (post.parent_id !== null && post.parent_id !== undefined) {
       throw new HttpError(400, "only a post can have a poll, not a reply.");
@@ -285,7 +285,7 @@ async function handlePollVoteRoute(request: Request, env: Env, url: URL, path: s
     const postId = Number(match[1]);
     if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
     const post = await postById(env, postId, session.user.id);
-    if (!post || !(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
+    if (!(await canViewPost(env, post, session.user)) || !post) throw new HttpError(404, "couldn't find that post.");
     const poll = await db.prepare(POLL_BY_POST_SQL).bind(postId).first();
     if (!poll) throw new HttpError(404, "that post doesn't have a poll.");
     await assertPollOpen(db, poll, postId);
