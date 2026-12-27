@@ -82,7 +82,7 @@ let greeted = false;
 
 function onStart() {
   on("place", (name, box) => {
-    if (Object.hasOwn(PLACES, name)) PLACES[name](box);
+    if (Object.hasOwn(PLACES, name)) Promise.resolve(PLACES[name](box)).catch((error) => console.error("Members:", error));
   });
   // The server won't take posts until the warning is read.
   on("warning", showNotices);

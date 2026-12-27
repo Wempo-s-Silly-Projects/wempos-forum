@@ -62,12 +62,29 @@ function migrate(configPath, persistDir, database) {
   if (run.status !== 0) throw new Error(`migrating ${database} failed:\n${(run.stdout + run.stderr).slice(-LOG_CHARS)}`);
 }
 
-async function untilUp(baseUrl, child, log) {
+/**
+ * WebKit keeps no Secure cookies on plain http, not even on this machine.
+ * This makes a certificate that only our own test processes trust: answers the
+ * settings they need for it.
+ */
+export function madeUpCertificate(folder) {
+  const [key, cert] = [join(folder, "key.pem"), join(folder, "cert.pem")];
+  const made = spawnSync("openssl", [
+    "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1",
+    "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1", "-keyout", key, "-out", cert,
+  ], { encoding: "utf8" });
+  if (made.status !== 0) throw new Error(`openssl couldn't make a certificate:\n${made.stderr ?? made.error}`);
+  return { E2E_CERTIFICATE: folder, NODE_EXTRA_CA_CERTS: cert };
+}
+
+const answers = (baseUrl) => fetch(baseUrl + "/api/version", { signal: AbortSignal.timeout(2000) }).then((reply) => reply.ok, () => false);
+
+async function untilUp(baseUrl, child, log, isHttps) {
   const deadline = Date.now() + START_TIMEOUT_MS;
   while (Date.now() < deadline) {
     if (child.exitCode !== null) break;
-    const up = await fetch(baseUrl + "/api/version", { signal: AbortSignal.timeout(2000) }).then((r) => r.ok, () => false);
-    if (up) return;
+    // scripts/e2e.js itself doesn't trust the certificate, so there we go by what wrangler says.
+    if (isHttps ? log().includes("Ready on") : await answers(baseUrl)) return;
     await wait(300);
   }
   throw new Error("the forum didn't start:\n" + log());
@@ -104,18 +121,21 @@ export async function startForum(extraVars = {}, fill = null) {
     for (const database of databases) migrate(configPath, persistDir, database);
     await fill?.(persistDir);
     const [port, inspector, setupSecret] = [await freePort(), await freePort(), secret()];
-    const baseUrl = `http://127.0.0.1:${port}`;
+    const certificate = process.env.E2E_CERTIFICATE;
+    const protocol = certificate ? "https" : "http";
+    const baseUrl = `${protocol}://127.0.0.1:${port}`;
     const vars = { PASSWORD_PEPPER: secret(), SETUP_SECRET: setupSecret, CAPTCHA: "off", SITE_ORIGIN: baseUrl, ...extraVars };
     let output = "";
     child = spawn(process.execPath, [
       WRANGLER, "dev", "--local", "--config", configPath, "--persist-to", persistDir, "--port", String(port),
-      "--inspector-port", String(inspector), "--ip", "127.0.0.1", "--infer-origin-from-routes=false",
+      "--inspector-port", String(inspector), "--ip", "127.0.0.1", "--local-protocol", protocol, "--infer-origin-from-routes=false",
       "--show-interactive-dev-session=false", ...Object.entries(vars).flatMap(([key, value]) => ["--var", `${key}:${value}`]),
+      ...(certificate ? ["--https-key-path", join(certificate, "key.pem"), "--https-cert-path", join(certificate, "cert.pem")] : []),
     ], { cwd: ROOT, env: CHILD_ENV, stdio: ["ignore", "pipe", "pipe"], detached: true });
     const keep = (chunk) => { output = (output + chunk).slice(-LOG_CHARS); };
     child.stdout.on("data", keep);
     child.stderr.on("data", keep);
-    await untilUp(baseUrl, child, () => output);
+    await untilUp(baseUrl, child, () => output, Boolean(certificate));
     return { baseUrl, setupSecret, stop };
   } catch (error) {
     await stop();
