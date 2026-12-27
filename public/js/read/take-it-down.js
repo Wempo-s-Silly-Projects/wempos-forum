@@ -157,8 +157,9 @@ function ownerPanel(signal) {
     heading(t("takeItDown.holdsTitle"), 3), muted(t("takeItDown.holdsNote")), holds, holdForm());
 }
 
+const showNotice = legalText("take-it-down");
 async function takeItDown(page) {
-  await legalText(page, "take-it-down", "takeItDown.title");
+  await showNotice(page);
   page.main.append(requestForm());
   if (page.user?.role === "owner") page.main.append(ownerPanel(page.signal));
 }

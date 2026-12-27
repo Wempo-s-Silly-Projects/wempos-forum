@@ -104,6 +104,36 @@ test("the app takes over in one step: never empty, never double, nothing asked t
   }
 });
 
+// [address, what the page asks for first, whether it needs the member]
+const SMALL_PAGES = [
+  ["/?q=painted", "/api/search"], ["/users/e2epaint", "/api/users/e2epaint"], ["/users/e2epaint", "/api/users/e2epaint", true], ["/?settings=fun", null, true],
+  ["/?settings", null], ["/notifications", "/api/me/notifications", true], ["/bookmarks", "/api/me/bookmarks", true], ["/leaderboard", "/api/leaderboard"], ["/tags", "/api/tags"],
+  ["/rules", "/api/rules"], ["/terms", "/api/legal/terms"], ["/take-it-down", "/api/legal/take-it-down"], ["/join?ref=e2epaint", null], ["/.well-known/mcp-setup", null],
+];
+
+test("the smaller pages say the same before and after the app is up, and ask nothing twice", async () => {
+  const member = await author.page.context().cookies();
+  const titles = (root) => root.locator("h1:visible, h2:visible, h3:visible").allInnerTexts();
+  for (const [path, first, isMember] of SMALL_PAGES) {
+    const cookies = isMember ? member : [];
+    const bare = await paintedPage(path, cookies);
+    const painted = await titles(bare.page.locator("#main-content .first-screen"));
+    await bare.close();
+    assert.ok(painted.length > 0, path);
+    const { page, close } = await visitor(PHONE);
+    await page.context().addCookies(cookies);
+    const asked = [];
+    page.on("request", (request) => asked.push(new URL(request.url()).pathname));
+    await page.goto(BASE_URL + path);
+    await page.locator(".first-screen").waitFor({ state: "detached" });
+    await page.locator("#main-content").locator("h1, h2").first().waitFor();
+    const drawn = await titles(page.locator("#main-content"));
+    assert.deepEqual(drawn.slice(0, painted.length), painted, path);
+    assert.ok(!asked.includes(first), `${path} asked for ${first} again`);
+    await close();
+  }
+});
+
 test("a name typed before the app was ready is still there after", async () => {
   const { page, close } = await visitor(PHONE);
   let letGo;

@@ -24,7 +24,7 @@
 import { adminOrigin } from "../admin-host.js";
 import { withBootAnswers } from "../boot-island.js";
 import { readStoredBranding } from "../branding.js";
-import { firstRead, readerLanguage, siteTextsRead, withFirstScreen } from "../first-screen.js";
+import { firstReads, readerLanguage, siteTextsRead, withFirstScreen } from "../first-screen.js";
 import { hasSaturdayFools } from "../saturday-fools.js";
 import { MCP_SETUP_PATH, pageAt, pageModule } from "../../public/js/shared/routes.js";
 import { withPageHead } from "../seo.js";
@@ -97,9 +97,9 @@ function fillPage(html, env, metas, settings) {
 /** The page with its start-up answers and its first screen, and the cookies they came with. */
 async function withContent(html, { env, request, page, metas, answer }) {
   const language = readerLanguage(request, metas);
-  const readsOf = (user) => [firstRead(page, metas, user), siteTextsRead(language, metas)].filter(Boolean);
+  const readsOf = (user) => [...firstReads(page, metas, user), siteTextsRead(language, metas)].filter(Boolean);
   const ready = await withBootAnswers(html, request, page, answer, readsOf);
-  return ready.answers ? { ...ready, html: await withFirstScreen(ready.html, page, { env, metas, answers: ready.answers, language }) } : ready;
+  return ready.answers ? { ...ready, html: await withFirstScreen(ready.html, page, { env, metas, answers: ready.answers, language, url: new URL(request.url) }) } : ready;
 }
 
 /**
