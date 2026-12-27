@@ -150,10 +150,10 @@
    "reason": "guests see a switch at once"
   },
   {
-   "case": "\\|[^|]*\\|(PATCH /api/me/password|POST /api/me/accounts-v2/upgrade|POST /api/relay/password-set)",
+   "case": "\\|[^|]*\\|POST /api/me/accounts-v2/upgrade",
    "path": "^db email_tokens$",
    "before": "^\"no change\"$",
-   "reason": "a new password ends old email links"
+   "reason": "upgrading ends old email links"
   },
   {
    "case": "\\|[^|]*\\|DELETE /api/admin/members/",
@@ -200,6 +200,18 @@
    "case": "\\|[^|]*\\|POST /api/(posts|chat)",
    "path": "^(AI calls|rate limits|db (clef_sorts|site_settings|wemposclaude_replies|ai_dm_replies|chat_messages))",
    "reason": "which waiting AI job tries first is timing"
+  },
+  {
+   "case": "\\|[^|]*\\|[A-Z]+ /api/(chat|dm|dm-messages|chat-link|admin/(chat|dms|dm-reports|wempo-chat))(/|\\?|\\|)",
+   "path": "",
+   "code": "api_not_found",
+   "reason": "both chats and private messages are out (Wempo, 2026-12-26)"
+  },
+  {
+   "case": "\\|[^|]*\\|GET /api/me/export",
+   "path": "^body\\.chatMessages$",
+   "kind": "field added",
+   "reason": "the export gains old chat messages"
   }
  ]
 }
