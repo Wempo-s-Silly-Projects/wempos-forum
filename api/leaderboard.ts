@@ -30,7 +30,7 @@ import { EDGE_TEXT_TTL_SECONDS, edgeCachedJson } from "./core/edge-cache.ts";
 import { json } from "./core/http.ts";
 import { isModuleOn } from "./core/modules.ts";
 import { getNumberSetting } from "./core/site-settings.ts";
-import { viewerBlockFilterSql } from "./core/blocks.ts";
+import { hasBlockPairs, viewerBlockFilterSql } from "./core/blocks.ts";
 import { ACTIVE_BAN_SQL, publicChainSql } from "./core/visibility.ts";
 
 const LEADERBOARD_SIZE = 10;
@@ -106,21 +106,26 @@ export async function handleLeaderboardRoutes(
   if (path !== "/api/leaderboard" || method !== "GET") return null;
   const session = await readSession(request, env);
   const viewer = session && session.user ? session.user : null;
+  // A board reads every post and reaction, so everyone who would see the
+  // guests' board shares one copy: only a member with a block pair gets their
+  // own, built live. Moderation bumps the generation, so it shows at once.
+  const shared = !(await hasBlockPairs(env, viewer));
+  // The shared copy is built as a guest: a block made since that check must
+  // not end up in it.
+  const boardViewer = shared ? null : viewer;
+  const share = <T>(key: string, build: () => Promise<T>): Promise<T> =>
+    shared ? edgeCachedJson(request, env, "/leaderboard/" + key, build, EDGE_TEXT_TTL_SECONDS) : build();
   // Module off: the plain all-time board, unchanged (period and weights ignored).
   if (!(await isModuleOn(env, GAMIFICATION_MODULE, request))) {
-    return json({ allTime: { leaderboard: await buildBoard(env, viewer, 0, PLAIN_WEIGHTS) } });
+    return json({ allTime: { leaderboard: await share("plain", () => buildBoard(env, boardViewer, 0, PLAIN_WEIGHTS)) } });
   }
   const period = parsePeriod(url.searchParams.get("period"));
   const weights = await readWeights(env, request);
   const build = async () => {
     const since = LEADERBOARD_PERIODS[period] ? nowSeconds() - LEADERBOARD_PERIODS[period] : 0;
-    return { period, weights, board: { leaderboard: await buildBoard(env, viewer, since, weights) } };
+    return { period, weights, board: { leaderboard: await buildBoard(env, boardViewer, since, weights) } };
   };
-  // Guests share one cached board per period + weights (the key carries the
-  // weights, so an owner change shows at once; moderation bumps the
-  // generation). Signed-in viewers get their own (block-filtered) board live.
-  const body = viewer
-    ? await build()
-    : await edgeCachedJson(request, env, `/leaderboard/${period}/${weights.thread}-${weights.reply}-${weights.reaction}`, build, EDGE_TEXT_TTL_SECONDS);
+  // The key carries the weights, so an owner change shows at once.
+  const body = await share(`${period}/${weights.thread}-${weights.reply}-${weights.reaction}`, build);
   return json(body);
 }

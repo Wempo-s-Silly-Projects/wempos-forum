@@ -34,16 +34,18 @@ import { asFake, FakeNode, makeFakeDocument, findByClass, toDom } from "./helper
 import {
   GLOBAL_KEY_BINDINGS, GLOBAL_SHORTCUT_ROWS, bindGlobalKeys, createShortcutHelp, ignoreGlobalKey,
   readGlobalKeysOn, writeGlobalKeysOn,
+  keyboardInUse,
 } from "#client/global-keys.js";
 import { createRouteProgress } from "#client/route-progress.js";
 import { TOOLTIP_SELECTOR, hideTooltip, prepareTooltipTrigger, showTooltip } from "#client/tooltips.js";
 import { createThreadOutline, pickActiveReply } from "#client/thread-outline.js";
-import { animateLists, motionTargets } from "#client/route-enhance.js";
+import { animateLists, firstTouch, motionTargets } from "#client/route-enhance.js";
 import { SORTABLE_TABLE_SELECTOR, makeTablesSortable } from "#client/route-enhance.js";
 import { countUpStats } from "#client/route-enhance.js";
 import { HEADROOM_QUERY, initHeadroom } from "#client/header-headroom.js";
 import { createLeaderboardTable } from "#client/leaderboard-table.js";
 import { vendorLicense } from "#client/vendor-cdn.js";
+import { mayKeepEnglish } from "./helpers/i18n-expectations.ts";
 
 const ROOT = new URL("../", import.meta.url);
 const need = <T>(value: T | null | undefined, what = "value"): T => value ?? assert.fail(what);
@@ -439,12 +441,41 @@ test("Headroom only on small screens, frozen while focus is inside, still under 
   assert.equal(still.classList.contains("headroom-still"), true);
 });
 
+test("list motion waits for the reader's first touch or key", async () => {
+  const target = new EventTarget();
+  let ready = false;
+  const waiting = firstTouch(target).then(() => { ready = true; });
+  await Promise.resolve();
+  assert.equal(ready, false);
+  target.dispatchEvent(new Event("pointerdown"));
+  await waiting;
+  assert.equal(ready, true);
+});
+
+test("the shortcut library loads at once with a mouse around, and on a phone only after a first key", async () => {
+  const listeners: (() => void)[] = [];
+  const docWith = (fine: boolean): Parameters<typeof keyboardInUse>[0] => ({
+    defaultView: { matchMedia: () => ({ matches: fine }) },
+    addEventListener: (_name: string, listener: () => void) => { listeners.push(listener); },
+  });
+  await keyboardInUse(docWith(true));
+  assert.equal(listeners.length, 0);
+  let ready = false;
+  const waiting = keyboardInUse(docWith(false)).then(() => { ready = true; });
+  await Promise.resolve();
+  assert.equal(ready, false);
+  listeners[0]?.();
+  await waiting;
+  assert.equal(ready, true);
+});
+
 // ---------------------------------------------------------------- wiring
 
 test("app.js runs the progress bar around each route and enhances the page after it", () => {
   const app = read("public/js/app.js");
-  assert.match(app, /routeProgress\.start\(\)/);
-  assert.match(app, /routeProgress\.done\(\)/);
+  assert.match(app, /pageStart \? null : routeProgress/, "every route but the page start");
+  assert.match(app, /bar\?\.start\(\)/);
+  assert.match(app, /bar\?\.done\(\)/);
   assert.match(app, /enhanceRoute\(main\)/);
   assert.match(app, /initGlobalKeys\(/);
   assert.match(app, /initHeaderHeadroom\(/);
@@ -481,7 +512,7 @@ test("every locale carries the ux.* keys in one contiguous block, translated off
     const start = keys.indexOf(UX_KEYS[0] ?? "");
     assert.deepEqual(keys.slice(start, start + UX_KEYS.length), UX_KEYS, file + " block is contiguous");
     for (const key of UX_KEYS) assert.ok(typeof table[key] === "string" && table[key].trim(), file + " " + key);
-    if (file !== "en.json") {
+    if (file !== "en.json" && !mayKeepEnglish(file)) {
       const same = UX_KEYS.filter((key) => table[key] === en[key]);
       assert.ok(same.length <= 2, file + " is translated (identical to English: " + same.join(", ") + ")");
     }

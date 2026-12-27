@@ -26,6 +26,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { FakeNode, makeFakeDocument, findByClass } from "./helpers/fake-dom.ts";
 import { t } from "#client/i18n.js";
 import { applyUnreadOnly, createUnreadOnlyToggle } from "#client/notification-filter.js";
+import { mayKeepEnglish } from "./helpers/i18n-expectations.ts";
 
 const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const NEW_KEYS = ["bell.unreadOnly", "bell.noUnread"];
@@ -88,7 +89,7 @@ test("createUnreadOnlyToggle builds a labelled checkbox that filters on change",
 });
 
 test("renderNotificationsPage wires the toggle only when there are rows", () => {
-  const source = read("public/js/notifications.js");
+  const source = read("public/js/notification-list.js");
   assert.match(source, /from "\.\/notification-filter\.js"/);
   assert.match(source, /createUnreadOnlyToggle\(document, section\)/);
   const emptyReturn = source.indexOf('t("bell.empty")');
@@ -114,7 +115,7 @@ test("wave 37: every new key is in en.json and translated in all 20 locales", ()
     for (const name of others) {
       const messages = JSON.parse(readFileSync(new URL(name, dir), "utf8"));
       assert.equal(typeof messages[key], "string", name + " " + key);
-      assert.notEqual(messages[key], en[key], name + " " + key + " is untranslated");
+      if (!mayKeepEnglish(name)) assert.notEqual(messages[key], en[key], name + " " + key + " is untranslated");
     }
   }
 });

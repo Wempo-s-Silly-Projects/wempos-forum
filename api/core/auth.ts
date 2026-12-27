@@ -28,9 +28,10 @@ import { forumDb, type ForumStatement } from "./forum-db.ts";
 import ipaddr from "ipaddr.js";
 import { SESSION_INSERT_IF_UNBANNED_SQL } from "../../constants.ts";
 import { cookieValue, sessionCookie } from "./cookies.ts";
-import { equalConstantTime, nowSeconds, randomToken, sha256Hex } from "./crypto.ts";
+import { equalConstantTime, hex, nowSeconds, randomToken, sha256Hex } from "./crypto.ts";
 import { HttpError } from "./http.ts";
 import { isModuleOn } from "./modules.ts";
+import { isValidPasswordPepper } from "./passwords.ts";
 import { publicRole } from "./roles.ts";
 import { wroteRow } from "./write-result.ts";
 
@@ -158,13 +159,71 @@ function setCookie(request: Request, token: string, maxAge: number = SESSION_TTL
   return sessionCookie("__Host-wempo_session", token, maxAge);
 }
 
-export async function readSession(request: Request, env: Pick<Env, "FORUM_DB">): Promise<Session | null> {
+// Guest sessions that write nothing (cost work 2026-12-26). A guest who only
+// reads used to cost a sessions row (plus its index entries) on the first
+// visit. Now, when PASSWORD_PEPPER is set, a guest token is self-describing:
+// "g" + the issue time (7 base-36 digits, seconds) + 40 random characters, 48
+// in all. A member token is randomToken() = 43 characters, so the two never
+// mix. The guest's CSRF token is an HMAC of the cookie keyed with the pepper
+// (the signed double-submit pattern): only the server can make it, and only
+// a request carrying that exact __Host- cookie can present a matching pair.
+// Nothing is stored until the guest signs in: createSession then writes a
+// marker row for the guest token in the same batch, so the token stays a
+// one-time capability exactly like a stored guest row was. A pepper too short
+// for passwords is too short here (the CSRF token is public): such a site
+// keeps stored guest rows.
+const SESSION_RAN_OUT = "your session ran out. reload the page and sign in again.";
+const GUEST_TOKEN_LENGTH = 48;
+const GUEST_ISSUED_DIGITS = 7;
+const GUEST_RANDOM_BYTES = 30; // 40 base64url characters
+const GUEST_CLOCK_SKEW_SECONDS = 300;
+const GUEST_TOKEN_PATTERN = /^g[0-9a-z]{7}[A-Za-z0-9_-]{40}$/;
+
+function guestPepper(env: unknown): string | null {
+  const pepper = (env as IpHashEnv | null | undefined)?.PASSWORD_PEPPER;
+  return isValidPasswordPepper(pepper) ? pepper : null;
+}
+
+export function isStatelessGuestToken(token: string): boolean {
+  return token.length === GUEST_TOKEN_LENGTH && GUEST_TOKEN_PATTERN.test(token);
+}
+
+function guestIssuedAt(token: string): number {
+  return Number.parseInt(token.slice(1, 1 + GUEST_ISSUED_DIGITS), 36);
+}
+
+async function guestCsrfToken(pepper: string, token: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(pepper), { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
+  );
+  const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode("wempo-forum-guest-csrf:" + token));
+  return hex(new Uint8Array(mac)).slice(0, 40);
+}
+
+function mintGuestToken(now: number): string {
+  return "g" + now.toString(36).padStart(GUEST_ISSUED_DIGITS, "0") + randomToken(GUEST_RANDOM_BYTES);
+}
+
+async function statelessGuestSession(env: unknown, token: string): Promise<Session | null> {
+  const pepper = guestPepper(env);
+  if (!pepper) return null;
+  const issuedAt = guestIssuedAt(token);
+  const now = nowSeconds();
+  const expiresAt = issuedAt + SESSION_TTL_SECONDS;
+  if (!Number.isSafeInteger(issuedAt) || issuedAt > now + GUEST_CLOCK_SKEW_SECONDS || expiresAt <= now) return null;
+  return { tokenHash: await sha256Hex(token), csrfToken: await guestCsrfToken(pepper, token), expiresAt, user: null };
+}
+
+export async function readSession(
+  request: Request, env: Pick<Env, "FORUM_DB"> & { readonly PASSWORD_PEPPER?: string | undefined },
+): Promise<Session | null> {
   // Only the __Host- cookie counts. The old bare wempo_session fallback is
   // gone (security audit 2026-12-17): a sibling subdomain can set a bare
   // cookie, so honouring it let one plant a session (login CSRF). __Host-
   // cookies can only come from this exact origin.
   const token = cookieValue(request, "__Host-wempo_session");
   if (!token || !/^[A-Za-z0-9_-]{40,50}$/.test(token)) return null;
+  if (isStatelessGuestToken(token)) return statelessGuestSession(env, token);
   const tokenHash = await sha256Hex(token);
   const row = await forumDb(env).prepare(
     "SELECT s.token_hash, s.user_id, s.csrf_token, s.expires_at, " +
@@ -234,6 +293,16 @@ export async function createSession(
   requireUnbanned: boolean = false,
 ): Promise<{ tokenHash: string; csrfToken: string; setCookie: string } | null> {
   if (userId !== null) await assertApproved(env, userId, request);
+  // A new guest with the pepper set: a stateless token, no row (see above).
+  const pepper = guestPepper(env);
+  if (userId === null && pepper) {
+    const token = mintGuestToken(nowSeconds());
+    return {
+      tokenHash: await sha256Hex(token),
+      csrfToken: await guestCsrfToken(pepper, token),
+      setCookie: setCookie(request, token),
+    };
+  }
   // IP bans (v3.1): remember which network each member signed in from —
   // keyed hash only, best-effort (a tracking failure never blocks sign-in).
   if (userId !== null) {
@@ -258,7 +327,16 @@ export async function createSession(
   // two tabs racing login/SSO/TOTP cannot both rotate the same guest cookie.
   // The loser gets 409 rather than a second Set-Cookie overwriting the winner.
   let insert: ForumStatement;
-  if (oldTokenHash) {
+  if (oldTokenHash && isStatelessGuestToken(cookieValue(request, "__Host-wempo_session") || "")) {
+    const statelessGuest = await statelessGuestBeingConsumed(request, env, oldTokenHash);
+    // It ran out since requireCsrf looked: never on to the stored-row path.
+    if (!statelessGuest) throw new HttpError(401, SESSION_RAN_OUT);
+    const signedIn = await consumeStatelessGuest(env, {
+      tokenHash, userId, csrfToken, now, expiresAt, requireUnbanned,
+      guestHash: oldTokenHash, guestExpiresAt: statelessGuest.expiresAt,
+    });
+    if (!signedIn) return null;
+  } else if (oldTokenHash) {
     const guestPredicate =
       "EXISTS (SELECT 1 FROM sessions WHERE token_hash = ? AND user_id IS NULL AND expires_at > ?)";
     const banPredicate = requireUnbanned
@@ -303,6 +381,66 @@ export async function createSession(
   return { tokenHash, csrfToken, setCookie: setCookie(request, token) };
 }
 
+// The guest session being signed in from, when it is a stateless one: the
+// request's own cookie, and only when it hashes to the hash the caller holds.
+async function statelessGuestBeingConsumed(
+  request: Request, env: AuthEnv, guestHash: string,
+): Promise<Session | null> {
+  const guestToken = cookieValue(request, "__Host-wempo_session");
+  if (!guestToken || !isStatelessGuestToken(guestToken)) return null;
+  const guest = await statelessGuestSession(env, guestToken);
+  return guest && guest.tokenHash === guestHash ? guest : null;
+}
+
+interface StatelessSignIn {
+  tokenHash: string; userId: number | string | null; csrfToken: string; now: number; expiresAt: number;
+  requireUnbanned: boolean; guestHash: string; guestExpiresAt: number;
+}
+
+// Signing in from a stateless guest: the new session goes in only while no
+// marker row exists for the guest token, and the marker goes in with it
+// (one D1 batch, which D1 serializes). The marker is a user-less row that
+// expires with the guest token. Its key is not a bare token hash, so no code
+// that looks a session up (this one, or an older build after a rollback) can
+// take it for one. requireCsrf refuses a used guest before anything happens;
+// a second tab racing past that still gets the same 409 as before.
+const usedGuestKey = (guestHash: string): string => "used:" + guestHash;
+
+async function guestAlreadyUsed(env: Pick<Env, "FORUM_DB">, guestHash: string): Promise<boolean> {
+  return await forumDb(env).prepare("SELECT 1 FROM sessions WHERE token_hash = ? LIMIT 1")
+    .bind(usedGuestKey(guestHash)).first() !== null;
+}
+
+// Is this request's guest cookie one that already signed someone in? Then
+// GET /api/session hands out a new one: if the sign-in answer got lost on the
+// way, the browser still holds the old cookie and could never sign in again.
+export async function isSpentGuest(request: Request, env: Pick<Env, "FORUM_DB">, session: Session): Promise<boolean> {
+  return !hasUser(session) && isStatelessGuestToken(cookieValue(request, "__Host-wempo_session") || "") &&
+    await guestAlreadyUsed(env, session.tokenHash);
+}
+
+async function consumeStatelessGuest(env: AuthEnv, signIn: StatelessSignIn): Promise<boolean> {
+  const { tokenHash, userId, csrfToken, now, expiresAt, requireUnbanned, guestHash, guestExpiresAt } = signIn;
+  const banPredicate = requireUnbanned
+    ? " AND NOT EXISTS (SELECT 1 FROM bans WHERE user_id = ? AND revoked_at IS NULL " +
+      "AND (expires_at IS NULL OR expires_at > ?))"
+    : "";
+  const results = await forumDb(env).batch([
+    forumDb(env).prepare(
+      "INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) " +
+        "SELECT ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM sessions WHERE token_hash = ?)" + banPredicate,
+    ).bind(tokenHash, userId, csrfToken, now, expiresAt, usedGuestKey(guestHash), ...(requireUnbanned ? [userId, now] : [])),
+    forumDb(env).prepare(
+      "INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) " +
+        "SELECT ?, NULL, ?, ?, ? WHERE EXISTS (SELECT 1 FROM sessions WHERE token_hash = ?) " +
+        "ON CONFLICT(token_hash) DO NOTHING",
+    ).bind(usedGuestKey(guestHash), randomToken(24), now, guestExpiresAt, tokenHash),
+  ]);
+  if (wroteRow(results[0])) return true;
+  if (await guestAlreadyUsed(env, guestHash)) throw new HttpError(409, "this sign-in finished in another tab. reload to keep going.");
+  return false;
+}
+
 // Fetch Metadata: a browser that sends Sec-Fetch-Site says where the write
 // came from. The origin policy below is exact-origin (no sibling subdomain),
 // so only same-origin and a user-initiated "none" pass this gate; cross-site
@@ -326,11 +464,15 @@ export function assertSameOrigin(request: Request): void {
 export async function requireCsrf(request: Request, env: Pick<Env, "FORUM_DB">): Promise<Session> {
   assertSameOrigin(request);
   const session = await readSession(request, env);
-  if (!session) throw new HttpError(401, "your session ran out. reload the page and sign in again.");
+  if (!session) throw new HttpError(401, SESSION_RAN_OUT);
   const supplied = request.headers.get("X-CSRF-Token") || "";
   if (!equalConstantTime(supplied, session.csrfToken)) {
     throw new HttpError(403, "your security token is out of date. reload the page and try again.");
   }
+  // A guest cookie that already signed someone in is spent, like the stored
+  // guest row it replaced: refused here, before an account, an invite or a
+  // one-time code is touched.
+  if (await isSpentGuest(request, env, session)) throw new HttpError(401, SESSION_RAN_OUT);
   return session;
 }
 

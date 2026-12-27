@@ -50,12 +50,12 @@ const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 const need = <T>(value: T | null | undefined, what: string): T => value ?? assert.fail(what);
 const doc = makeFakeDocument();
 
-// The 20 panels in the order renderAccountSettings builds them (backup codes
+// The 21 panels in the order renderAccountSettings builds them (backup codes
 // only render while two-factor is on, Accounts v2 only before the upgrade).
 // Without a loaded locale t() returns the key, so each heading reads as its
 // title key.
 const PANEL_TITLES: string[] = [
-  "feed.appearanceTitle", "fun.title", "notifPrefs.title",
+  "feed.appearanceTitle", "fun.title", "push.title", "notifPrefs.title",
   "newcomer.onboardSettingTitle", "profileEditor.title", "status.label", "profile.pictureTitle",
   "accountsV2.panelTitle",
   "feed.changePasswordTitle", "twofa.title", "security.passkeysTitle", "twofa.backupTitle",
@@ -73,7 +73,7 @@ const EXPECTED_GROUPS: Record<string, string[]> = {
   "settingsGroups.twofactor": ["twofa.title", "security.passkeysTitle", "twofa.backupTitle"],
   "settingsGroups.appearance": ["feed.appearanceTitle"],
   "settingsGroups.fun": ["fun.title"],
-  "settingsGroups.notifications": ["notifPrefs.title", "newcomer.onboardSettingTitle"],
+  "settingsGroups.notifications": ["push.title", "notifPrefs.title", "newcomer.onboardSettingTitle"],
   "settingsGroups.people": ["blocks.title", "follow.title", "feed.presenceTitle", "invite.title"],
   "settingsGroups.moderation": ["modnotice.historyTitle"],
 };
@@ -110,7 +110,7 @@ test("/?settings is the settings view on the home page; a search or plain / keep
   assert.deepEqual(routeForPath("/", ""), { name: "home" });
 });
 
-test("the 20 settings panels land in 9 labelled groups, in a fixed order", () => {
+test("the 21 settings panels land in 9 labelled groups, in a fixed order", () => {
   const { root, groups } = hubFixture();
   assert.equal(groups.length, 9);
   assert.deepEqual(KEYS, ["profile", "account", "security", "twofactor", "appearance", "fun", "notifications", "people", "moderation"]);
@@ -126,7 +126,7 @@ test("the 20 settings panels land in 9 labelled groups, in a fixed order", () =>
     assert.deepEqual(panelTitlesIn(group), EXPECTED_GROUPS[groupHeadingText(group)]);
   }
   const placed = groups.flatMap(panelTitlesIn);
-  assert.equal(placed.length, 20);
+  assert.equal(placed.length, 21);
   assert.deepEqual([...placed].sort(), [...PANEL_TITLES].sort(), "every panel placed exactly once");
 });
 

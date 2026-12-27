@@ -27,8 +27,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import worker from "../worker.ts";
 import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { forgetConfigCache } from "../api/core/config-cache.ts";
 import { call, forgeSession, makeRequest, seedBan, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { FakeNode, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
+import { flushCounts } from "../api/core/write-behind.ts";
 import {
   MODULES, MODULE_OFF, MODULE_ON, dependentsOf, isModuleOn, moduleEnvName, moduleForPath, resolveModules,
 } from "../api/core/modules.ts";
@@ -76,9 +78,13 @@ async function member(env: TestEnv, role = "member") {
 }
 const owner = (env: TestEnv) => member(env, "admin"); // stored 'admin' = public owner
 const staff = (env: TestEnv) => member(env, "moderator"); // stored 'moderator' = public admin
-const storeRow = (env: TestEnv, id: string, on: boolean) => env.__sqlite
-  .prepare("INSERT INTO instance_modules (id, enabled, updated_at, updated_by) VALUES (?, ?, 1, NULL)")
-  .run(id, on ? 1 : 0);
+// A direct row write stands in for the owner's desk write, which also drops
+// the isolate's copy of the switchboard (api/core/config-cache.ts).
+const storeRow = (env: TestEnv, id: string, on: boolean) => {
+  env.__sqlite.prepare("INSERT INTO instance_modules (id, enabled, updated_at, updated_by) VALUES (?, ?, 1, NULL)")
+    .run(id, on ? 1 : 0);
+  forgetConfigCache();
+};
 const putModule = (env: TestEnv, session: ForgedSession, body: unknown) => call(env, "/api/admin/modules", { method: "PUT", session, body });
 
 // ------------------------------------------------------------------ registry
@@ -293,6 +299,7 @@ test("analytics: the owner's off row stops new page counts", async () => {
     await worker.fetch(new Request("https://wempos-forum.com/rules", { headers }), env,
       { waitUntil: (promise: Promise<unknown>) => { pending.push(promise); } } as unknown as ExecutionContext);
     await Promise.all(pending);
+    await flushCounts(env);
     return (env.__sqlite.prepare("SELECT COALESCE(SUM(views), 0) AS n FROM page_view_counts").get() as { n: number }).n;
   };
   const first = await count();

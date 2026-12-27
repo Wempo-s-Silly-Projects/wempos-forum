@@ -107,7 +107,7 @@ everything but can't use features whose routes call `requireAccountsV2`
 - User text is put on the page with `textContent`; markdown is rendered by
   `public/js/markdown.js` into DOM nodes, never raw HTML.
 - Translations: `public/js/i18n.js` loads a table from `public/locales/`
-  (41 languages, `en.json` is the source) and handles plurals and
+  (74 languages, `en.json` is the source) and handles plurals and
   right-to-left layouts.
 - Device-only preferences (theme, text size, language) are kept in the
   browser's local storage.
@@ -155,6 +155,7 @@ OWASP ZAP) and how to run each one are listed in
 
 ## Deploys
 
-`pnpm run deploy` deploys the worker and stamps it with the current commit,
-which `/api/version` reports. The browser uses that stamp to notice when new
+`pnpm run deploy` sends the worker through the
+[release train](release-train.md) and stamps it with the current commit, which
+`/api/version` reports. The browser uses that stamp to notice when new
 code is live and load fresh scripts.

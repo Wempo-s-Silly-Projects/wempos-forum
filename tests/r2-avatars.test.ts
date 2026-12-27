@@ -444,3 +444,20 @@ test("a banned member's upload leaves nothing behind in R2", async () => {
   assert.equal(w.bucket.objects.size, 0);
   assert.deepEqual(ledger(w.env), []);
 });
+
+test("step 4: a waiting picture that was taken down since can't be approved, nor one R2 can't hand over", async () => {
+  const { env, bucket, member, memberSession, adminSession } = await world(4);
+  const { version } = await upload(env, memberSession, 7);
+  assert.equal(d1Bytes(env, member, "pending_avatar_data"), "", "only the marker is in D1");
+  const approve = () => call(env, `/api/admin/avatars/${member}/approve`, { method: "POST", session: adminSession, body: {} });
+  env.__sqlite.prepare("INSERT INTO ncii_hashes (hash, created_at) VALUES (?, 1)").run(sha(png(7)));
+  assert.equal((await approve()).status, 409);
+  assert.equal(userRow(env, member).avatar_status, "pending");
+  env.__sqlite.prepare("UPDATE ncii_hashes SET hash = ?").run("0".repeat(64));
+  const bytes = bucket.objects.get(key(member, version)) as Uint8Array;
+  bucket.objects.delete(key(member, version));
+  assert.equal((await approve()).status, 503);
+  assert.equal(userRow(env, member).avatar_status, "pending");
+  bucket.objects.set(key(member, version), bytes);
+  assert.equal((await approve()).status, 200);
+});

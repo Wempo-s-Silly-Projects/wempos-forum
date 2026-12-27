@@ -30,14 +30,39 @@ import { forumDb } from "./core/forum-db.ts";
 import { requireAdmin, requireSignedInRead, requireUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
+import { AGE_REQUIRED_MESSAGE } from "./core/age-check.ts";
+import { errorCodeFor } from "./core/error-codes.ts";
 import {
-  AGE_HOLD_MESSAGE, AGE_HOLD_REPORT_REASON, US_STATES, mergeFactsAnswer, readFactsStatus,
+  AGE_HOLD_MESSAGE, AGE_HOLD_REPORT_REASON, COUNTRY_REQUIRED_MESSAGE, STATE_REQUIRED_MESSAGE, US_STATES,
+  mergeFactsAnswer, readFactsStatus,
   readMemberFacts, storeMemberFacts, type AgeBracket,
 } from "./core/member-facts.ts";
 
 const NO_STORE = { "Cache-Control": "private, no-store" };
 const CONFIRMABLE_GROUPS: readonly AgeBracket[] = ["13-15", "16-17", "18+"];
 const AGE_HOLD_CLEAR_400 = "pick the age group you checked: 13-15, 16-17 or 18+.";
+
+// The body fields each refusal is about, for API callers (the page has its own
+// form). The message and code stay what they were.
+const REFUSED_FIELDS: Readonly<Record<string, readonly string[]>> = {
+  [COUNTRY_REQUIRED_MESSAGE]: ["country"],
+  [STATE_REQUIRED_MESSAGE]: ["region"],
+  [AGE_REQUIRED_MESSAGE]: ["age.birthYear", "age.birthMonth"],
+};
+
+function withRefusedFields(error: unknown): unknown {
+  const fields = error instanceof HttpError && error.status === 400 ? REFUSED_FIELDS[error.message] : undefined;
+  if (!(error instanceof HttpError) || !fields) return error;
+  return new HttpError(400, error.message, error.headers, { error: error.message, code: errorCodeFor(error.message), fields });
+}
+
+function readFactsAnswer(...args: Parameters<typeof mergeFactsAnswer>): ReturnType<typeof mergeFactsAnswer> {
+  try {
+    return mergeFactsAnswer(...args);
+  } catch (error: unknown) {
+    throw withRefusedFields(error);
+  }
+}
 
 async function handleOwnFactsRoute(request: Request, env: Env, method: string): Promise<Response | null> {
   if (method === "GET") {
@@ -51,7 +76,7 @@ async function handleOwnFactsRoute(request: Request, env: Env, method: string): 
   const db = forumDb(env);
   const current = await readMemberFacts(db, session.user.id);
   if (current.ageBracket === "under") throw new HttpError(403, AGE_HOLD_MESSAGE);
-  const next = mergeFactsAnswer(current, await readJson(request), request);
+  const next = readFactsAnswer(current, await readJson(request), request);
   await storeMemberFacts(env, session.user.id, next);
   if (next.ageBracket === "under") {
     await db.prepare(

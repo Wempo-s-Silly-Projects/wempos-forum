@@ -25,7 +25,8 @@
 // Secrets are random per run; the Anubis check is off (CAPTCHA=off) like in
 // `pnpm dev`, because a browser check can't solve a proof-of-work captcha
 // in a fixed time. Rate limits are raised so one machine can play many
-// members at once; everything else is the top-level (production) config.
+// members at once, and the live connection is on, as on beta; everything else
+// is the top-level (production) config.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -43,16 +44,33 @@ export interface Forum {
   // The admin panel's own host (api/admin-host.ts): same server, another
   // origin, so the sign-in handoff runs like on the real site.
   readonly adminUrl: string;
+  // For Node: not every system resolves *.localhost, only browsers always do.
+  readonly loopbackUrl: string;
   readonly setupSecret: string;
   readonly persistDir: string;
   readonly configPath: string;
   stop(): Promise<void>;
 }
 
-// wrangler.toml with every [ratelimits.simple] limit raised; same file
-// otherwise, written next to it so relative paths (main, assets) still work.
+// The live connection is on for beta only (wrangler.toml, env.beta), and this
+// forum runs the top level. live.e2e.ts needs it, so it is switched on here.
+const LIVE_HUB_CONFIG = `
+[[durable_objects.bindings]]
+name = "LIVE_HUB"
+class_name = "LiveHub"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["LiveHub"]
+`;
+const HAS_TOP_LEVEL_LIVE_HUB = /^\[\[durable_objects\.bindings\]\]\s*name\s*=\s*"LIVE_HUB"/m;
+
+// wrangler.toml with every [ratelimits.simple] limit raised and the live
+// connection on; same file otherwise, written next to it so relative paths
+// (main, assets) still work.
 export function e2eConfigText(toml: string): string {
-  return toml.replace(/^(\s*limit\s*=\s*)\d+/gm, `$1${E2E_RATE_LIMIT}`);
+  const raised = toml.replace(/^(\s*limit\s*=\s*)\d+/gm, `$1${E2E_RATE_LIMIT}`);
+  return HAS_TOP_LEVEL_LIVE_HUB.test(raised) ? raised : `${raised}\n${LIVE_HUB_CONFIG}`;
 }
 
 async function freePort(): Promise<number> {
@@ -94,7 +112,11 @@ async function waitUntilUp(baseUrl: string, child: ChildProcess, log: () => stri
   throw new Error(`the forum did not answer within ${timeoutMs} ms:\n${log()}`);
 }
 
-export async function startForum(): Promise<Forum> {
+// `commit` stamps the pages like a real deploy, which turns the service
+// worker and the app archives on; without it the forum runs like `pnpm dev`.
+// `seed` fills the migrated database before the Worker starts (scripts/live-soak.ts).
+interface ForumOptions { commit?: string; seed?: (persistDir: string) => void }
+export async function startForum({ commit = "", seed }: ForumOptions = {}): Promise<Forum> {
   const persistDir = mkdtempSync(join(tmpdir(), "wempos-e2e-"));
   const configPath = join(ROOT, `.wrangler-e2e-${process.pid}.toml`);
   writeFileSync(configPath, e2eConfigText(readFileSync(join(ROOT, "wrangler.toml"), "utf8")));
@@ -103,17 +125,25 @@ export async function startForum(): Promise<Forum> {
     .filter((name, index, all) => all.indexOf(name) === index)
     .slice(0, 2); // top level: FORUM_DB and SEARCH_DB; [env.beta] comes later
   for (const name of names) migrate(configPath, persistDir, name);
+  seed?.(persistDir);
 
   const port = await freePort();
   const inspector = await freePort();
+  // Two hosts of one site, like wempos-forum.com and admin.wempos-forum.com:
+  // the admin sign-in handoff refuses a trip between unrelated sites.
+  // Chromium sends every *.localhost name to this machine by itself.
+  const baseUrl = `http://forum.localhost:${port}`;
+  const adminUrl = `http://admin.forum.localhost:${port}`;
+  const loopbackUrl = `http://127.0.0.1:${port}`;
   const setupSecret = randomBytes(32).toString("hex");
   const vars: Record<string, string> = {
     PASSWORD_PEPPER: randomBytes(32).toString("hex"),
     SETUP_SECRET: setupSecret,
     RELAY_TOKEN: randomBytes(32).toString("hex"),
     CAPTCHA: "off",
-    SITE_ORIGIN: `http://127.0.0.1:${port}`,
-    ADMIN_ORIGIN: `http://localhost:${port}`,
+    SITE_ORIGIN: baseUrl,
+    ADMIN_ORIGIN: adminUrl,
+    ...(commit ? { COMMIT_SHA: commit } : {}),
   };
   const varArgs = Object.entries(vars).flatMap(([key, value]) => ["--var", `${key}:${value}`]);
   let output = "";
@@ -126,7 +156,6 @@ export async function startForum(): Promise<Forum> {
   const keep = (chunk: Buffer) => { output = (output + chunk.toString()).slice(-20_000); };
   child.stdout?.on("data", keep);
   child.stderr?.on("data", keep);
-  const baseUrl = `http://127.0.0.1:${port}`;
   const stop = async () => {
     if (child.exitCode === null && child.pid) {
       try { process.kill(-child.pid, "SIGTERM"); } catch { /* already gone */ }
@@ -136,10 +165,10 @@ export async function startForum(): Promise<Forum> {
     rmSync(persistDir, { recursive: true, force: true });
   };
   try {
-    await waitUntilUp(baseUrl, child, () => output);
+    await waitUntilUp(loopbackUrl, child, () => output);
   } catch (error) {
     await stop();
     throw error;
   }
-  return { baseUrl, adminUrl: `http://localhost:${port}`, setupSecret, persistDir, configPath, stop };
+  return { baseUrl, adminUrl, loopbackUrl, setupSecret, persistDir, configPath, stop };
 }

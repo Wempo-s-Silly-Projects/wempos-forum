@@ -47,3 +47,11 @@ export const blockPairExists = gate.blockPairExists;
 export const blockFilterSql = gate.blockFilterSql;
 export const blockedIdList = gate.blockedIdList;
 export const viewerBlockFilterSql = gate.viewerBlockFilterSql;
+
+// Does viewerBlockFilterSql hide anyone from this viewer? False for guests and
+// staff (no filter), and for members with no block in either direction: what
+// they get from a block-filtered list is exactly what a guest gets.
+export async function hasBlockPairs(env: Pick<Env, "FORUM_DB">, viewer: Parameters<typeof gate.viewerBlockFilterSql>[0]): Promise<boolean> {
+  if (!viewer || !viewerBlockFilterSql(viewer, "x")) return false;
+  return gate.hasAnyBlock(env, viewer.id);
+}

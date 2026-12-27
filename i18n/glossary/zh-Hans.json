@@ -1,0 +1,217 @@
+{
+  "address": "informal 你 (never 您) throughout",
+  "voice": "short, warm, everyday mainland Simplified Chinese like a friendly moderator on a small forum: plain words, light particles (吧/啦/哦) only where natural, no bureaucratic phrasing (请您/予以/敬请); keep :3; security and safety text stays exact",
+  "confidence": "high",
+  "terms": {
+    "password": {
+      "use": [
+        "密码"
+      ],
+      "avoid": [
+        "口令"
+      ]
+    },
+    "passphrase": {
+      "use": [
+        "密码短语"
+      ],
+      "avoid": [
+        "口令"
+      ]
+    },
+    "secret": {
+      "use": [
+        "密钥",
+        "保密"
+      ],
+      "avoid": [
+        "私钥",
+        "秘钥"
+      ]
+    },
+    "passkey": {
+      "use": [
+        "通行密钥"
+      ],
+      "avoid": [
+        "密匙",
+        "通行码"
+      ]
+    },
+    "recovery code": {
+      "use": [
+        "恢复码"
+      ],
+      "avoid": [
+        "备用码"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "备用码"
+      ],
+      "avoid": [
+        "恢复码",
+        "后备码"
+      ]
+    },
+    "two-factor": {
+      "use": [
+        "两步验证"
+      ],
+      "avoid": [
+        "双因素",
+        "二因素"
+      ]
+    },
+    "sign in": {
+      "use": [
+        "登录"
+      ],
+      "avoid": [
+        "登陆",
+        "签到"
+      ]
+    },
+    "sign out": {
+      "use": [
+        "退出登录"
+      ],
+      "avoid": [
+        "注销"
+      ]
+    },
+    "account": {
+      "use": [
+        "账号"
+      ],
+      "avoid": [
+        "帐号",
+        "账户",
+        "帳"
+      ]
+    },
+    "post": {
+      "use": [
+        "帖子",
+        "帖"
+      ],
+      "avoid": []
+    },
+    "reply": {
+      "use": [
+        "回复"
+      ],
+      "avoid": [
+        "答复"
+      ]
+    },
+    "board": {
+      "use": [
+        "版块"
+      ],
+      "avoid": [
+        "板块"
+      ]
+    },
+    "admin": {
+      "use": [
+        "管理员"
+      ],
+      "avoid": []
+    },
+    "owner": {
+      "use": [
+        "站长"
+      ],
+      "avoid": []
+    },
+    "ban": {
+      "use": [
+        "封禁"
+      ],
+      "avoid": []
+    },
+    "report": {
+      "use": [
+        "举报"
+      ],
+      "avoid": []
+    },
+    "block": {
+      "use": [
+        "屏蔽",
+        "拉黑"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "静音"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "个人主页",
+        "资料"
+      ],
+      "avoid": []
+    },
+    "draft": {
+      "use": [
+        "草稿"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "通知"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "收藏"
+      ],
+      "avoid": [
+        "书签"
+      ]
+    },
+    "forum": {
+      "use": [
+        "论坛"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "成员"
+      ],
+      "avoid": [
+        "会员"
+      ]
+    },
+    "guest": {
+      "use": [
+        "访客"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "链接"
+      ],
+      "avoid": [
+        "連結"
+      ]
+    },
+    "CAPTCHA": {
+      "use": [
+        "人机验证",
+        "CAPTCHA"
+      ],
+      "avoid": []
+    }
+  }
+}

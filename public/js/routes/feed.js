@@ -36,7 +36,7 @@ import {
   setMessage,
 } from "../dom.js";
 import { state } from "../state.js";
-import { renderHomeAccess } from "./auth.js";
+import { renderHomeAccess,                } from "./auth.js";
 import { renderTotpSettings } from "./twofa.js";
 import { renderAccountSecurity } from "../account-security.js";
 import { renderRecoveryEmailSettings } from "../recovery-email.js";
@@ -44,7 +44,9 @@ import { createAccountsV2Panel } from "../accounts-v2.js";
 import { renderPasskeySettings } from "../passkeys.js";
 import { renderBlockedSettings } from "./blocks.js";
 import { renderFollowingSettings } from "../follows.js";
+import { createInstallPanel } from "../install-app.js";
 import { renderNotificationPrefs } from "../notification-prefs.js";
+import { createPushPanel } from "../push-settings.js";
 import { createFolderFilter, createFolderManage, decorateSavedCards, folderAdder, folderItemsPath, FOLDERS_PATH } from "../bookmark-folders.js";
 import { createComposer } from "./composer.js";
 // The §4b door-swap: the guests' sign-in prompts (mine/bookmarks gates) are
@@ -146,7 +148,8 @@ import { createSavedSearch } from "../saved-search.js";
                        
                                 
                                    
-                                     
+                                 
+                                
  
                                       
                          
@@ -284,6 +287,10 @@ function renderAccountSettings(
   void renderNotificationPrefs(account, {
     extras: [createTabUnreadToggle(document, storage, () => state.unreadNotifications)],
   });
+  // The forum as an app, with its own icon and window.
+  account.append(createInstallPanel(document));
+  // Phone notifications (Web Push): off until the member taps the switch.
+  account.append(createPushPanel(document));
   // Welcome tips (v5.96.0 Part D): the first-week onboarding cards' switch,
   // kept in this browser's per-account dismiss map.
   account.append(createOnboardingPanel(document, session.user));
@@ -421,7 +428,8 @@ async function renderSettingsRoute(context             , version        ) {
   renderAccountSettings({ user: context.session.user }, (fun?.createFunExtrasPanel ?? null)                   , profileSettings);
 }
 
-function renderHome(session             , setupRequired         , setupConfigured         , data          , route           ) {
+function renderHome(context             , data          , route           ) {
+  const { session } = context;
   const main = mainContent();
   if (route.name === "home") {
     // Welcome banner (Discourse-parity D11): guests and new members only;
@@ -431,7 +439,11 @@ function renderHome(session             , setupRequired         , setupConfigure
     void loadWelcomeBanner({ doc: document, slot: welcomeSlot });
   }
   renderIntroduction();
-  renderHomeAccess(session, setupRequired, setupConfigured);
+  renderHomeAccess(session, {
+    setupRequired: Boolean(context.setupRequired),
+    setupLock: context.setupLock,
+    selfHosted: Boolean(context.selfHosted),
+  });
   renderHomeContent(session, data, route);
   // v5.56: where the collapsed settings used to sit, one link into the hub.
   if (session.user) main.append(createSettingsLinkPanel(document));
@@ -529,7 +541,7 @@ async function renderHomeRoute(givenRoute           , context             , vers
     ? { search: await api(searchApiPath(route)) }
     : { feed: await api("/api/posts" + (feedViewQuery(route.view) ? "?" + feedViewQuery(route.view) : "")) })                       ;
   if (version !== state.renderVersion) return;
-  renderHome(context.session, Boolean(context.setupRequired), Boolean(context.setupConfigured), data, route);
+  renderHome(context, data, route);
 }
 
 // Suggestions board route (v2.4.1): the existing feed UI, pointed at

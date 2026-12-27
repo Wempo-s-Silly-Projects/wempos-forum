@@ -309,6 +309,17 @@ function threadBody(thread: ThreadText): string {
     `<p class="server-thread-excerpt">${attributeEscape(thread.excerpt)}</p>`;
 }
 
+// The shell carries the owner's Ahrefs verification tag. It proves who owns
+// wempos-forum.com, so a self-hosted copy's pages leave it out.
+const OWNER_DOMAIN = "wempos-forum.com";
+const SHELL_OWNER_TAG = /[ \t]*<meta name="ahrefs-site-verification" content="[^"]*">\n?/i;
+
+function withoutOwnerTag(html: string, origin: string): string {
+  const { hostname } = new URL(origin);
+  const isOwnerSite = hostname === OWNER_DOMAIN || hostname.endsWith("." + OWNER_DOMAIN);
+  return isOwnerSite ? html : html.replace(SHELL_OWNER_TAG, "");
+}
+
 // withPageHead(html, request, env, url, storedBranding) -> the shell with its
 // static title + description swapped for this page's head (before </head>).
 // storedBranding may be a promise of it.
@@ -340,7 +351,7 @@ export async function withPageHead(
   const tags = renderHead({ ...head, feeds, ld: [...siteBlocks(site, origin, image), ...head.ld] }, site, image);
   // Function replacement: a string one would expand $' $` $& $$ in member
   // text and splice the rest of the shell into an attribute (v5.33 M1).
-  const withHead = html.replace(SHELL_TITLE, "").replace(SHELL_DESCRIPTION, "").replace("</head>", () => tags + "</head>");
+  const withHead = withoutOwnerTag(html, origin).replace(SHELL_TITLE, "").replace(SHELL_DESCRIPTION, "").replace("</head>", () => tags + "</head>");
   const thread = head.thread;
   return thread ? withHead.replace(SHELL_TAGLINE, () => threadBody(thread)) : withHead;
 }

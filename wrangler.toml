@@ -6,13 +6,18 @@ compatibility_date = "2026-12-08"
 workers_dev = true
 # Option A (owner, 2026-12-13 architecture, 2026-12-17 go): the top level is
 # PRODUCTION (production branch, wempos-forum.com); beta lives under [env.beta] and its
-# Workers Build deploys with `pnpm run deploy -- --env beta`. A deploy without
+# Workers Build deploys with `pnpm run deploy --env beta`. A deploy without
 # --env goes to production, so only the production build may run one.
 routes = [
   { pattern = "wempos-forum.com", custom_domain = true },
   # The admin panel's own host (owner, 2026-12-17); see api/admin-host.ts.
   { pattern = "admin.wempos-forum.com", custom_domain = true },
 ]
+# The app archives a first visit starts from (scripts/app-pack.ts): made fresh
+# for every deploy, preview and local run, on beta too.
+[build]
+command = "node scripts/app-pack.ts"
+
 # Workers Logs (free plan, 500 MB/day shared per account; ChatGPT + owner-delegated
 # pick 2026-12-17). Logs must stay structured and never carry secrets, PII or
 # whole request bodies. https://developers.cloudflare.com/workers/observability/logs/workers-logs/
@@ -87,6 +92,9 @@ run_worker_first = ["/*", "!/js/*", "!/locales/*", "!/icons/*", "!/styles.css", 
 name = "ANUBIS"
 class_name = "AnubisRuntime"
 
+# The live connection (LIVE_HUB) is on for beta only, see env.beta. The live site
+# polls: a release that adds a Durable Object class can't be tested before
+# everybody gets it. To switch it on here, copy beta's LIVE_HUB binding and v2.
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["AnubisRuntime"]
@@ -236,7 +244,7 @@ service = "wempo-chat"
 
 # ---------------------------------------------------------------------------
 # BETA (beta.wempos-forum.com, built from development by Workers Builds with
-# `pnpm run deploy -- --env beta`). Bindings, vars and routes are not
+# `pnpm run deploy --env beta`). Bindings, vars and routes are not
 # inherited from the top level, so everything beta needs is declared here.
 # Rate limits use their own 143xxx namespaces so beta traffic never counts
 # against production's limits.
@@ -297,6 +305,24 @@ service = "wempo-chat"
 [[env.beta.durable_objects.bindings]]
 name = "ANUBIS"
 class_name = "AnubisRuntime"
+
+# The live connection's hub (api/live/hub.ts): holds every open tab's
+# WebSocket, so tabs don't have to poll. Works on the free plan
+# (docs/request-budget.md). Without it, tabs poll.
+# To switch it off, remove only this binding. Keep both migrations below and the
+# LiveHub class: v2 is live on beta, and a config without it makes wrangler
+# apply v1 again, which fails.
+[[env.beta.durable_objects.bindings]]
+name = "LIVE_HUB"
+class_name = "LiveHub"
+
+[[env.beta.migrations]]
+tag = "v1"
+new_sqlite_classes = ["AnubisRuntime"]
+
+[[env.beta.migrations]]
+tag = "v2"
+new_sqlite_classes = ["LiveHub"]
 
 [[env.beta.d1_databases]]
 binding = "FORUM_DB"
@@ -428,11 +454,13 @@ period = 60
 # ---------------------------------------------------------------------------
 # WORKER PREVIEWS (trial, 2026-12-17). Each git branch gets its own Preview
 # URL under the BETA Worker: `pnpm run preview:beta` runs
-# `wrangler preview --env beta`. Docs:
+# `wrangler preview --env beta` (scripts/preview-beta.ts). Docs:
 # https://developers.cloudflare.com/workers/previews/compare-workflows/#wrangler-environments
 # URL: <branch-slug>-wempos-forum-beta.<subdomain>.workers.dev (noindex).
-# Previews share beta's D1 and R2 (same rows as beta.wempos-forum.com) but get
-# their own Durable Object namespace each, so Anubis state is per branch.
+# Previews share beta's D1 and R2 (same rows as beta.wempos-forum.com). They get
+# no Durable Objects: Cloudflare would give each Preview its own namespaces, and
+# the free plan stops at 100 for the whole account (hit on 2026-12-26). So no
+# Anubis (Cloudflare Access guards them) and no live connection (pages poll).
 # Rules (tests/worker-previews.test.ts):
 # - prod's top level never gets a `previews` block, so a run without
 #   `--env beta` fails in CI instead of uploading under wempos-forum;
@@ -441,7 +469,7 @@ period = 60
 #   desk stays at /admin. Crons don't run in Previews.
 # Secrets come from the Preview base config (`wrangler preview secret`).
 [env.beta.previews.vars]
-CAPTCHA = "anubis"
+CAPTCHA = "off"
 EMOJI_SET = "twemoji"
 RELAY_WORKER_NAME = "wempos-forum-beta"
 CHAT_ORIGIN = "https://chat.wempos-forum.com"
@@ -450,10 +478,6 @@ ANALYTICS_ENABLED = "false"
 AUTOMOD_ENABLED = "false"
 SATURDAY_FOOLS = "on"
 VERSION = "6.0 Alpha 3 (preview)"
-
-[[env.beta.previews.durable_objects.bindings]]
-name = "ANUBIS"
-class_name = "AnubisRuntime"
 
 [[env.beta.previews.d1_databases]]
 binding = "FORUM_DB"

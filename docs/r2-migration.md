@@ -73,6 +73,8 @@ at step 4, images that only live in R2 are 404s in a Preview. Nothing is lost.
   the only functions that fetch bytes. Don't read the chunk tables directly:
   at step 4 they hold only markers. Who may see an image is decided before
   these are called, from D1 rows.
+  The picture scanner looks in D1 first and calls these when it finds only a
+  marker; if R2 can't answer, it waits and asks again the next minute.
 - **Deleting:** `drainDeletions` in `api/core/media-store.ts` is the only code
   that deletes from R2. Removing the D1 row in any way removes the ledger row,
   and a trigger queues the object in `r2_deletions`. The cron deletes it

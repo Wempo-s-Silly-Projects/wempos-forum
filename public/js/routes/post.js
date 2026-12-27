@@ -49,7 +49,7 @@ import { createShortcutSheet } from "../shortcut-sheet.js";
 import {
   createFirstPostJump, createLatestReplyJump, createMyReplyJump, createNextAuthorReplyJump,
 } from "../latest-reply.js";
-import { createReplyFilter, refreshReplyFilter } from "../reply-filter.js";
+import { createReplyFilter } from "../reply-filter.js";
 import { selectedQuoteText } from "../quote-selection.js";
 import { openLightbox } from "../lightbox.js";
 import { anchorReplyCard, bindReplyHashChange, highlightReplyFromHash } from "../reply-anchor.js";
@@ -72,9 +72,15 @@ import { createTagChips, createTagEditor, postTagsPath } from "../tags.js";
 import { createThreadOutline } from "../thread-outline.js";
 import { organizeThreadActions, placeInThreadHeader } from "../thread-actions.js";
 import { organizePostActions } from "../post-more.js";
+import { createReplyCards, finishReplyCards } from "../reply-cards.js";
+                                                     
+import { startLiveReplies } from "../live-replies.js";
 import { createSuggestedList, suggestedPath, suggestedTopicsOn } from "../suggested-topics.js";
 import { askFastEdit, fastEditOn, planFastEdit } from "../fast-edit.js";
 import { attachComposerMessages, composerMessagesOn } from "../composer-messages.js";
+import { keepForOffline } from "../offline-app.js";
+import { discardReply, pendingReplies } from "../offline-outbox.js";
+import { createPendingReplies } from "../offline-view.js";
 
                                           
 
@@ -86,11 +92,6 @@ import { attachComposerMessages, composerMessagesOn } from "../composer-messages
                                          
                         
                               
- 
-
-                       
-                        
-                       
  
 
                       
@@ -110,6 +111,8 @@ async function renderPostRoute(route                 , context                  
   const main = mainContent();
   const post = await api            (`/api/posts/${String(route.id)}`);
   if (version !== state.renderVersion) return;
+  // Kept on this device for reading with no signal (members only).
+  keepForOffline(post);
   addHeading(main, t("post.conversationTitle"), 1);
   const rootCard = createPostCard(post, document, context.session.user);
   main.append(rootCard);
@@ -175,6 +178,7 @@ async function renderPostRoute(route                 , context                  
   }
   addHeading(main, t("post.repliesTitle"), 2);
   let replyList                     = null;
+  let emptyNote                     = null;
   if (post.replies.length) {
     // J/K post navigation (wave 2026-11-21-8 F3): hint shown only with replies.
     main.append(createPostKeysHint(document));
@@ -224,7 +228,7 @@ async function renderPostRoute(route                 , context                  
     if (starterId) replyList.dataset.starterId = String(starterId);
     markThreadStarterReplies(document, replyList, post.replies, starterId);
   } else {
-    addText(document, main, "p", t("post.noReplies"), "empty-state");
+    emptyNote = addText(document, main, "p", t("post.noReplies"), "empty-state");
   }
   bindPostKeys(main, [rootCard, replyList]);
   // Emoji reactions (C5, module discourse-reactions): one read, not awaited.
@@ -254,12 +258,20 @@ async function renderPostRoute(route                 , context                  
     olderReplies.dataset.before = String(post.repliesNextBefore);
     main.append(olderReplies);
   }
+  // Replies written offline that haven't gone out yet.
+  const waiting = createPendingReplies(document, await pendingReplies(post.id), (item) => {
+    void discardReply(item.key).then(() => state.renderRoute?.({ name: "post", id: post.id }));
+  });
+  if (version !== state.renderVersion) return;
+  if (waiting) main.append(waiting);
   if (canReplyToThread(post, context.session.user)) {
     const replyPanel = createComposer("reply", t("post.replyPlaceholder"), t("common.reply"), post.id);
     main.append(replyPanel);
     // Composer nudges (Discourse-parity A25, opt-in): one read on first keystroke.
     if (!post.parent && composerMessagesOn(document)) void attachComposerMessages({ panel: replyPanel, postId: post.id });
   }
+  // New replies show up by themselves from here on (the live connection).
+  startLiveReplies({ postId: Number(post.id), starterId: threadStarterId(post), locked: lockedForViewer, emptyNote });
   // A #reply-<id> hash lands on that reply when it is on this page; else no-op.
   highlightReplyFromHash(main, location.hash);
   bindReplyHashChange(window, () => main);
@@ -423,24 +435,9 @@ async function loadOlderReplies(button             )                {
   const older = await api             ("/api/posts/" + postId + "/replies?before=" + String(button.dataset.before));
   const replyList = main.querySelector             ('.replies-list[data-replies-for="' + postId + '"]');
   if (!replyList) throw new Error(t("post.replyListGone"));
-  const fragment = document.createDocumentFragment();
-  const olderCards                                      = [];
-  for (const reply of older.replies) {
-    const card = createPostCard(reply, document, state.currentUser);
-    anchorReplyCard(document, card, postId);
-    organizePostActions(document, card);
-    olderCards.push(card);
-    fragment.append(card);
-  }
-  attachEmojiReactions(olderCards, document, state.currentUser).catch(() => {});
-  attachWikiControls(olderCards, document).catch(() => {});
-  attachBookmarkReminders(olderCards, document).catch(() => {});
-  replyList.prepend(fragment);
-  const rootCard = main.querySelector             (`article[data-post-id="${postId}"]`);
-  if (rootCard) attachSolvedControls(rootCard, replyList.children, document).catch(() => {});
-  if (replyList.dataset.locked === "true") stripReplyControls(replyList);
-  markThreadStarterReplies(document, replyList, older.replies, Number(replyList.dataset.starterId));
-  refreshReplyFilter(replyList);
+  const olderCards = createReplyCards(document, older.replies, postId);
+  replyList.prepend(...olderCards);
+  finishReplyCards(document, replyList, olderCards, older.replies, main.querySelector             (`article[data-post-id="${postId}"]`));
   if (older.nextBefore) button.dataset.before = String(older.nextBefore);
   else button.remove();
 }

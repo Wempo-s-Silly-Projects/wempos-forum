@@ -31,6 +31,8 @@ import { assertNotKidAccount } from "./core/kid-limits.ts";
 import { isAdminOrOwner } from "./core/roles.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, isMultipartRequest, json, rateLimit, readLimitedBody } from "./core/http.ts";
+import { isNciiBlockedHash, isRemovedUpload, REMOVED_IMAGE_MESSAGE } from "./core/removed-images.ts";
+import { assertUploadScanned } from "./core/image-scan.ts";
 import { wroteRow } from "./core/write-result.ts";
 import {
   createAvatarVersion, imageDimensionsStatement, imageResponse, inspectImageUpload, sniffImageMime,
@@ -140,6 +142,8 @@ export async function handleGifUploadRoute(request: Request, env: Env, path: str
   if (!inspected) {
     throw new HttpError(400, "couldn't read that image. try saving it again and re-uploading?");
   }
+  if (await isRemovedUpload(db, inspected)) throw new HttpError(400, REMOVED_IMAGE_MESSAGE);
+  await assertUploadScanned(env, inspected, { source: "gif", uploaderId: Number(session.user.id) });
   bytes = inspected.bytes;
   const hash = bytesToHex(await crypto.subtle.digest("SHA-256", bytes));
   const existing = await db.prepare(
@@ -281,6 +285,10 @@ async function handleGifAdminRoutes(request: Request, env: Env, url: URL, path: 
     const gifId = adminMatch[1];
     const decision = adminMatch[2];
     if (decision === "approve") {
+      // Approving lifts the hash's revocation, so bytes removed under a
+      // take-it-down request can only be rejected (same as attachments).
+      const pending = await db.prepare("SELECT hash FROM gifs WHERE id = ? AND status = 'pending'").bind(gifId).first();
+      if (pending && await isNciiBlockedHash(db, pending.hash)) throw new HttpError(409, REMOVED_IMAGE_MESSAGE);
       // The UNIQUE(hash) index enforces one approved row per hash: a racing
       // approval shows 0 changes, then converges on the approved twin.
       let approved;

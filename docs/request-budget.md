@@ -4,6 +4,31 @@ The free Workers plan allows **100,000 requests a day for the whole account**, a
 
 Counted from the code in `src/client/` (timers with `setInterval`/`setTimeout` that end in an `api()` call). One-off requests made when a page loads aren't covered here, only the repeating ones.
 
+## The live connection
+
+With the live connection (`api/live/`, `src/client/live.ts`; on for beta only, the live site still polls), a visible tab holds **one WebSocket** to one Durable Object, the hub, and the timers below stand still while it's up. The hub tells the tab when a reply, a notification or a chat message lands, who's online, and which build is running. A signal carries ids and counts, never text: the page then asks the normal routes, which apply every privacy rule again. When the socket can't open or goes quiet, every timer below starts again by itself, so the rest of this page is what the **fallback** costs.
+
+| Viewer, one visible tab | Polling, req/h | Live, Worker req/h |
+|---|---|---|
+| Guest | 72 | about 0.3 |
+| Member, chat off | 72 | about 0.3 |
+| Member, chat on, panel closed | 192 | about 0.3 |
+
+The 0.3 is the socket being renewed every 3 to 4 hours. On top of that come one connect per full page load, one when a tab comes back after more than 5 minutes hidden, one read per tab that has the post open when a reply lands there, and one hub request per write on the forum. With the chat panel open it still checks now and then: conversations every 30 s and the lobby every 60 s, instead of 5 s and 15 s.
+
+**500 idle tabs, all day**, against the free plan's limits:
+
+| Free limit, per day | Polling (chat off) | Live |
+|---|---|---|
+| 100,000 Worker requests | 864,000 | about 3,500 |
+| 100,000 Durable Object requests | 0 | about 5,300 (connects, plus a heartbeat every 50 s) |
+| 13,000 GB-s of Durable Object time | 0 | at most 11,060, and that's if it never slept |
+| 5,000,000 D1 rows read, for the hub | | about 17,000 for heartbeats, at most 1,450,000 for the roster |
+
+The roster figure is with 500 different members online all day. It's read about every 5 minutes at that size, and more often when fewer are online.
+
+Measured on 2026-12-26 with `node scripts/live-soak.ts` (local Workers engine, real D1 meter): 500 members connected in 3 s and none dropped. With 249 of them reading one post, each reply reached every one of them within 8 ms of being saved. A heartbeat read 10 rows and a new reply 18. In a real browser the reply was on the other screen 98 to 209 ms after it was saved (`tests/e2e/live.e2e.ts`). Those are local times; the internet adds its own.
+
 ## Every repeating request
 
 | Timer | Where | Interval | Who | Paused when hidden? | Visible tab, req/h | Hidden tab, req/h |
@@ -59,3 +84,33 @@ Making intervals longer would trade freshness for requests. That's your call, so
 | All three | | 98 (192 → 94 with chat on, 72 → 34 with chat off) |
 
 Rough daily total, if each of 500 members has a visible tab open for about 30 minutes a day: polling went from about 63,000 requests (chat on) or 33,000 (chat off) to about 48,000 or 18,000. With all three longer intervals it would be about 23,500 or 8,500. Those are just the repeating polls, before any page views or crawler traffic.
+
+## One request per page view
+
+The page's document already carries the answers every page asks for on start-up, as JSON in `<script type="application/json" id="boot-data">` (`api/boot-island.ts`): setup status, build stamp, session, community emoji, moderation notices, who's online for guests, and on a thread page the thread itself. Each answer goes through the same checks a separate request would, and is handed out once (`src/client/early-fetch.ts`).
+
+| Page | Guest | Member |
+|---|---|---|
+| Home or a board | 7 → **2** | 8 → **3** |
+| A thread | 8 → **1** | 10 → **2** |
+
+The first posts are also painted in the HTML (`api/first-screen.ts`). A thread is painted from the island's own answer, so it's read once. A feed is read once for the paint and once by the page: with 100,000 posts, a member's home view reads about 1,830 rows, up from about 1,240 (2026-12-26). Guests' feeds come from the shared copy both times. The painted feed leaves out reply previews for members, which cost one query per card. A member's page takes 30 to 35 database queries, counting each statement of a batch (2026-12-26); `tests/boot-island.test.ts` stops at 45.
+
+Counted in Chromium on a local forum. A feed stays its own request, so the page always gets a fresh one and the document stays small. A member's extra request is the presence heartbeat, which `who-online.ts` sends. Robots never run the page's scripts, so they get no answers in the page; a headless browser counts as one unless you give it a normal user agent.
+
+## Database writes: reading is free
+
+The free plan allows 100,000 rows written a day, so a guest who only reads writes none (`tests/guest-zero-writes.test.ts`).
+
+- **Guest sessions aren't stored.** With `PASSWORD_PEPPER` set, a guest cookie carries its own issue time, and its CSRF token is an HMAC of the cookie (`api/core/auth.ts`). Signing in stores a used-up marker, so a guest cookie can start one member session only. Without the pepper, guests get a stored session as before.
+- **Counts go out in batches.** Views, page views, referrers and web vitals are held in memory and written about once a minute (`api/core/write-behind.ts`). A view count can be up to a minute behind on other servers, and counts still in memory are lost when Cloudflare shuts that copy of the Worker down.
+- **The minute cron writes only when something changed.** A healthy check on a calm forum only updates its time, every five minutes, and due timers and reminders are found through an index.
+
+## The budget test: every route has a ceiling
+
+`tests/route-budget.test.ts` seeds a made-up forum, asks the real worker for every GET route as five kinds of viewer, and compares D1's own numbers with `tests/route-budgets.json`. It fails when a route takes more statements or rows than its budget, passes 50 queries in one request (a `batch()` counts as one), starts more requests per page view, or has no budget at all.
+
+- Made a route cheaper, or more expensive on purpose? `node scripts/cost/route-budget.ts --scale ci --write`, then the same with `--scale prod`, and look at the diff.
+- `--scale prod` seeds 100,000 posts, to show which routes grow with the forum. The budgets are for a cold cache, so the shared copies described next don't show up in them.
+
+The routes that read every post (leaderboard, member list, the about page's counts) share one five-minute copy between everyone who would get the guests' answer. Members with a block pair or a hidden profile, and staff on the member list, get their own.

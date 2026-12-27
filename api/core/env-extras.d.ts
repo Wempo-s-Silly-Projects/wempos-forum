@@ -41,6 +41,8 @@ interface ForumEnvExtras {
   // the upkeep scene, "moving" the database-move scene (Blaxel carrying boxes).
   readonly MAINTENANCE_MODE?: string | undefined;
   readonly SOURCE_URL?: string | undefined;
+  // "true" on a copy that runs on its own server (deploy/host/server.ts sets it).
+  readonly SELF_HOSTED?: string | undefined;
   // Turso (libSQL) database for the 5.x to 6.x move off D1; unset = D1.
   readonly TURSO_DATABASE_URL?: string | undefined;
   readonly TURSO_AUTH_TOKEN?: string | undefined;
@@ -58,6 +60,22 @@ interface ForumEnvExtras {
   readonly MAIL_REPLY_TO?: string | undefined;
   // Test-only hook: tests swap the mail provider's fetch for a fake.
   readonly MAIL_FETCH?: typeof fetch | undefined;
+  // Web Push (api/push.ts): the owner's VAPID key pair and contact, set as
+  // Worker secrets (stdin only). Any one missing = phone notifications off.
+  readonly VAPID_PUBLIC_KEY?: string | undefined;
+  readonly VAPID_PRIVATE_KEY?: string | undefined;
+  readonly VAPID_SUBJECT?: string | undefined;
+  // Test-only hook: tests swap the push services' fetch for a fake.
+  readonly PUSH_FETCH?: typeof fetch | undefined;
+  // The picture scanner (api/core/image-scan.ts, docs/image-scanner.md):
+  // "on" turns it on; the login is two secrets (stdin only), the addresses
+  // are the adults who hear about a match, comma-separated.
+  readonly IMAGE_SCAN?: string | undefined;
+  readonly IMAGE_SCAN_USERNAME?: string | undefined;
+  readonly IMAGE_SCAN_PASSWORD?: string | undefined;
+  readonly IMAGE_SCAN_ALERT_EMAILS?: string | undefined;
+  // Test-only hook: tests swap the scanner's fetch for a fake.
+  readonly IMAGE_SCAN_FETCH?: typeof fetch | undefined;
   // Test-only hook: tests swap the link preview's network fetch for a fake.
   readonly LINK_PREVIEW_FETCH?: typeof fetch | undefined;
 }

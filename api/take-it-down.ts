@@ -39,6 +39,7 @@
 // must be kept (NCMEC report, preservation request). Database triggers refuse
 // every delete of held content; see docs/ncmec-procedure.md.
 import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
+import { removeCopiesStatements } from "./core/removed-images.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { requireAdmin, requireCsrf } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
@@ -155,11 +156,6 @@ export function readPostIds(raw: unknown): number[] {
 }
 
 const marks = (count: number): string => Array.from({ length: count }, () => "?").join(", ");
-// Rows on held posts or by held accounts are never deleted (the triggers
-// would refuse the whole batch); revocation already stops them being served.
-const NOT_HELD_SQL =
-  "NOT EXISTS (SELECT 1 FROM legal_holds h WHERE (h.target_kind = 'post' AND h.target_id = attachments.post_id) " +
-  "OR (h.target_kind = 'user' AND h.target_id = attachments.created_by))";
 
 // The statements that take the named posts' images off the forum: hide the
 // posts (with the owner's mod hold so nothing auto-unhides them), revoke and
@@ -176,24 +172,7 @@ export function removalStatements(db: ForumDb, postIds: readonly number[], hashe
       ).bind(ownerId, now, ...postIds),
     );
   }
-  for (const hash of hashes) {
-    statements.push(
-      db.prepare(
-        "INSERT INTO revoked_attachment_hashes (hash, revoked_at, revoked_by) VALUES (?, ?, ?) " +
-          "ON CONFLICT(hash) DO UPDATE SET revoked_at = excluded.revoked_at, revoked_by = excluded.revoked_by",
-      ).bind(hash, now, ownerId),
-      db.prepare("INSERT OR IGNORE INTO ncii_hashes (hash, request_id, created_at) VALUES (?, ?, ?)").bind(hash, requestId, now),
-    );
-  }
-  if (hashes.length) {
-    const list = marks(hashes.length);
-    statements.push(
-      db.prepare(`DELETE FROM attachments WHERE hash IN (${list}) AND ${NOT_HELD_SQL}`).bind(...hashes),
-      db.prepare(`DELETE FROM gifs WHERE hash IN (${list})`).bind(...hashes),
-      db.prepare(`DELETE FROM community_emoji WHERE hash IN (${list})`).bind(...hashes),
-    );
-  }
-  return statements;
+  return [...statements, ...removeCopiesStatements(db, hashes, ownerId, requestId, now)];
 }
 
 async function removeForRequest(request: Request, env: Env, requestId: number): Promise<Response> {

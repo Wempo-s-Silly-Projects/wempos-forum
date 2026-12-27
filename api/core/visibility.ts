@@ -37,6 +37,7 @@
 // review never breaks on a member block.
 import { forumDb } from "./forum-db.ts";
 import { blockPairExists } from "./blocks.ts";
+import { HttpError } from "./http.ts";
 interface VisibilityRow {
   readonly visibility?: unknown;
   readonly author_id?: unknown;
@@ -155,10 +156,23 @@ export const ACTIVE_BAN_SQL = (column: string): string =>
   " AND b.revoked_at IS NULL AND (b.expires_at IS NULL OR b.expires_at > " +
   "CAST(strftime('%s','now') AS INTEGER)))";
 
-const viewableLevelSql = (alias: string): string =>
+// Why a reply on a post canViewPost refused can't be written. Only a real ban
+// is called one; anything else (a block, say) reads like a missing post, the
+// same answer the post's own page gives.
+export async function replyRefusal(env: Env, postId: number): Promise<HttpError> {
+  const banned = await forumDb(env).prepare(
+    "SELECT 1 FROM posts p LEFT JOIN posts parent ON parent.id = p.parent_id WHERE p.id = ? AND (" +
+    ACTIVE_BAN_SQL("p.author_id") + " OR " + ACTIVE_BAN_SQL("parent.author_id") + ") LIMIT 1",
+  ).bind(postId).first();
+  return banned
+    ? new HttpError(400, "replies are closed while this post's author is banned.")
+    : new HttpError(404, "couldn't find that post.");
+}
+
+const viewableLevelSql = (alias: string, viewer = "?"): string =>
   alias + ".visibility = 'public' AND NOT " + ACTIVE_BAN_SQL(alias + ".author_id") +
-  " AND NOT EXISTS (SELECT 1 FROM blocks bk WHERE (bk.blocker_id = ? AND bk.blocked_id = " +
-  alias + ".author_id) OR (bk.blocked_id = ? AND bk.blocker_id = " + alias + ".author_id))";
+  " AND NOT EXISTS (SELECT 1 FROM blocks bk WHERE (bk.blocker_id = " + viewer + " AND bk.blocked_id = " +
+  alias + ".author_id) OR (bk.blocked_id = " + viewer + " AND bk.blocker_id = " + alias + ".author_id))";
 
 // Wave 5.10: canViewPost for a GUEST as one bind-free predicate on a posts
 // alias — the row, its parent and the root each public and by an author with
@@ -181,9 +195,16 @@ export function publicChainSql(alias: string): string {
 // skip it (their reads bypass, as canViewPost does).
 export const VIEWABLE_POST_BINDS = 6;
 export function viewablePostSql(idExpr: string): string {
-  return "EXISTS (SELECT 1 FROM posts vp0 WHERE vp0.id = " + idExpr + " AND " + viewableLevelSql("vp0") +
+  return viewablePostForViewerSql(idExpr, "?");
+}
+
+// The same predicate with the viewer as a column (or "?"), for one query over
+// many recipients: push notifications check every recipient's view of the
+// post at send time (api/push.ts). Binds nothing when `viewerExpr` is a column.
+export function viewablePostForViewerSql(idExpr: string, viewerExpr: string): string {
+  return "EXISTS (SELECT 1 FROM posts vp0 WHERE vp0.id = " + idExpr + " AND " + viewableLevelSql("vp0", viewerExpr) +
     " AND (vp0.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts vp1 WHERE vp1.id = vp0.parent_id AND " +
-    viewableLevelSql("vp1") +
+    viewableLevelSql("vp1", viewerExpr) +
     " AND (vp1.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts vp2 WHERE vp2.id = vp1.parent_id AND " +
-    viewableLevelSql("vp2") + ")))))";
+    viewableLevelSql("vp2", viewerExpr) + ")))))";
 }

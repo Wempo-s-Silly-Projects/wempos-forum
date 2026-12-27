@@ -82,6 +82,7 @@ const count = (env: TestEnv, table: string) => Number(env.__sqlite.prepare(`SELE
 
 test("sign-up: no age is a 400, too young is one 403, and nothing is stored either way", async () => {
   const env = makeEnv({ CAPTCHA: "off" });
+  await seedUser(env.__sqlite, { username: "forumowner", role: "admin" });
   const before = { users: count(env, "users"), consents: count(env, "signup_consents"), settings: count(env, "site_settings") };
   const missing = await register(env, undefined);
   assert.equal(missing.status, 400);
@@ -105,6 +106,7 @@ test("sign-up: no age is a 400, too young is one 403, and nothing is stored eith
 
 test("KR and CN: the minimum is 14, by the picked country", async () => {
   const env = makeEnv({ CAPTCHA: "off" });
+  await seedUser(env.__sqlite, { username: "forumowner", role: "admin" });
   const ALL = { terms: true, privacy: true, overseas: true };
   for (const country of ["KR", "CN"]) {
     assert.equal((await register(env, bornAged(13), { country, ...ALL })).status, 403, country);
@@ -161,14 +163,14 @@ async function eraseSetup() {
 const erase = (env: TestEnv, actorId: number, targetId: number, confirm: unknown) =>
   call(env, `/api/admin/users/${targetId}/erase`, { method: "POST", session: forgeSession(env.__sqlite, actorId), body: { confirm } });
 
-test("owner erase removes the account, its posts AND its private archive rows; others' replies stay archived", async () => {
+test("owner erase removes the account, its posts AND its older private copies; others' replies leave no copy", async () => {
   const { env, ownerId, kidId, otherId } = await eraseSetup();
   const res = await erase(env, ownerId, kidId, "erasekid");
   assert.equal(res.status, 200, await res.clone().text());
   assert.equal(env.__sqlite.prepare("SELECT 1 FROM users WHERE id = ?").get(kidId), undefined);
   assert.equal(count(env, "posts"), 0);
   assert.equal(Number(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM post_archive WHERE author_id = ?").get(kidId)?.n), 0);
-  assert.equal(Number(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM post_archive WHERE author_id = ?").get(otherId)?.n), 1);
+  assert.equal(Number(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM post_archive WHERE author_id = ?").get(otherId)?.n), 0);
   assert.equal(Number(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM post_archive WHERE author_name = 'erasekid' OR body LIKE '%my post%'").get()?.n), 0);
 });
 

@@ -1,0 +1,224 @@
+{
+  "address": "해요체 (friendly polite) everywhere; no 합니다체 (-습니다/-ㅂ니다) and no 반말 endings (-해/-어/-줘/-봐/-자); the reader is not called 당신 (omitted); button labels stay short noun or -기 forms",
+  "voice": "short, warm everyday Korean like a kind moderator on a small community forum: 해요체 with soft endings (-네요, -해 보세요), plain words, no stiff officialese (-하시기 바랍니다); keep :3; security and safety text stays exact",
+  "confidence": "medium",
+  "terms": {
+    "password": {
+      "use": [
+        "비밀번호"
+      ],
+      "avoid": [
+        "패스워드",
+        "암호 문구"
+      ]
+    },
+    "passphrase": {
+      "use": [
+        "암호 문구"
+      ],
+      "avoid": [
+        "패스워드"
+      ]
+    },
+    "secret": {
+      "use": [
+        "비밀 키",
+        "비밀"
+      ],
+      "avoid": [
+        "개인 키"
+      ]
+    },
+    "passkey": {
+      "use": [
+        "패스키"
+      ],
+      "avoid": [
+        "패스코드"
+      ]
+    },
+    "recovery code": {
+      "use": [
+        "복구 코드"
+      ],
+      "avoid": [
+        "백업 코드"
+      ]
+    },
+    "backup code": {
+      "use": [
+        "백업 코드"
+      ],
+      "avoid": [
+        "예비 코드",
+        "복구 코드"
+      ]
+    },
+    "two-factor": {
+      "use": [
+        "2단계 인증"
+      ],
+      "avoid": [
+        "이중 인증",
+        "2요소"
+      ]
+    },
+    "sign in": {
+      "use": [
+        "로그인"
+      ],
+      "avoid": [
+        "사인인"
+      ]
+    },
+    "sign out": {
+      "use": [
+        "로그아웃"
+      ],
+      "avoid": [
+        "사인아웃"
+      ]
+    },
+    "account": {
+      "use": [
+        "계정"
+      ],
+      "avoid": [
+        "계좌"
+      ]
+    },
+    "post": {
+      "use": [
+        "게시물",
+        "글"
+      ],
+      "avoid": [
+        "포스팅"
+      ]
+    },
+    "reply": {
+      "use": [
+        "답글"
+      ],
+      "avoid": [
+        "답장"
+      ]
+    },
+    "board": {
+      "use": [
+        "게시판"
+      ],
+      "avoid": [
+        "보드"
+      ]
+    },
+    "admin": {
+      "use": [
+        "관리자"
+      ],
+      "avoid": [
+        "어드민"
+      ]
+    },
+    "owner": {
+      "use": [
+        "소유자"
+      ],
+      "avoid": [
+        "오너"
+      ]
+    },
+    "ban": {
+      "use": [
+        "이용 정지"
+      ],
+      "avoid": [
+        "금지령"
+      ]
+    },
+    "report": {
+      "use": [
+        "신고"
+      ],
+      "avoid": [
+        "리포트"
+      ]
+    },
+    "block": {
+      "use": [
+        "차단"
+      ],
+      "avoid": []
+    },
+    "mute": {
+      "use": [
+        "음소거",
+        "뮤트"
+      ],
+      "avoid": []
+    },
+    "profile": {
+      "use": [
+        "프로필"
+      ],
+      "avoid": [
+        "프로파일"
+      ]
+    },
+    "draft": {
+      "use": [
+        "초안",
+        "임시 저장"
+      ],
+      "avoid": []
+    },
+    "notification": {
+      "use": [
+        "알림"
+      ],
+      "avoid": []
+    },
+    "bookmark": {
+      "use": [
+        "북마크",
+        "저장"
+      ],
+      "avoid": [
+        "책갈피"
+      ]
+    },
+    "forum": {
+      "use": [
+        "포럼"
+      ],
+      "avoid": []
+    },
+    "member": {
+      "use": [
+        "멤버"
+      ],
+      "avoid": [
+        "회원님"
+      ]
+    },
+    "guest": {
+      "use": [
+        "손님"
+      ],
+      "avoid": []
+    },
+    "link": {
+      "use": [
+        "링크"
+      ],
+      "avoid": []
+    },
+    "CAPTCHA": {
+      "use": [
+        "CAPTCHA",
+        "사람 확인"
+      ],
+      "avoid": []
+    }
+  }
+}

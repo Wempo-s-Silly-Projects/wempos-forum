@@ -21,9 +21,8 @@
 // v4.0 plan 2, Task 4: the reply routes — the replies page read and reply
 // creation. Moved verbatim from api/posts.ts.
 //
-// Seams (both one-directional): decorations come from posts-feed.mjs
-// (listReplies, attachSubReplyCounts — the Task-3 ruling keeps listReplies in
-// the read module); shared creation plumbing comes from posts-write.mjs
+// Seams (both one-directional): the page read is post-detail.ts's
+// detailReplies, as on the thread view; shared creation plumbing comes from posts-write.mjs
 // (idempotency family, staged persistence, attachment staging —
 // the Task-5 ruling places it there since both create routes consume it).
 import { forumDb } from "./core/forum-db.ts";
@@ -37,9 +36,10 @@ import { filterWords } from "./filterstore.ts";
 import { GENERAL_BOARD_DEFAULT } from "./boards.ts";
 import { notificationBatchStatements } from "./notifications.ts";
 import { mentionFanOutStatements } from "./mentions.ts";
+import { schedulePostPush } from "./push.ts";
 import { runFanOutChunks, subscriptionReplyFanOut } from "./subscriptions.ts";
 import { BOARD_WATCH_MODULE } from "./board-watch.ts";
-import { attachSubReplyCounts, listReplies } from "./posts-feed.ts";
+import { canViewDetailRow, detailReplies, detailRowById } from "./post-detail.ts";
 import {
   MAX_COMPOSER_BODY_CHARS,
   bumpThreadForReply,
@@ -58,7 +58,7 @@ import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, isMultipartRequest, json, rateLimit, requiredText } from "./core/http.ts";
 import { normalizeBodyText } from "./core/text.ts";
 import { postById } from "./core/shapers.ts";
-import { canViewPost } from "./core/visibility.ts";
+import { canViewPost, replyRefusal } from "./core/visibility.ts";
 import { syncSearchPosts } from "./search-index.ts";
 import { scheduleWemposClaude } from "./wemposclaude.ts";
 import { scheduleWemposClaudeAutoModReview } from "./automod.ts";
@@ -76,10 +76,8 @@ export async function handleRepliesReadRoute(request: Request, env: Env, url: UR
     if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
     const session = await readSession(request, env);
     const viewer = session && session.user ? session.user : null;
-    const parent = await postById(env, postId, viewer ? viewer.id : null);
-    if (!parent || !(await canViewPost(env, parent, viewer))) {
-      throw new HttpError(404, "couldn't find that post.");
-    }
+    const parent = await detailRowById(env, postId, viewer);
+    if (!parent || !canViewDetailRow(parent, viewer)) throw new HttpError(404, "couldn't find that post.");
     const beforeRaw = url.searchParams.get("before");
     let before: number | null = null;
     if (beforeRaw !== null) {
@@ -92,18 +90,13 @@ export async function handleRepliesReadRoute(request: Request, env: Env, url: UR
     const targetDepth = parent.parent_id ? 1 : 0;
     // Nuke rule (v3.0.1): replies never carry hidden/banned content inline —
     // showAll is gone; the desk's hidden-posts page is the only mod door.
-    const page = await listReplies(env, postId,
-      viewer, false, before, targetDepth + 1);
-    // Level-1 rows can be replied to, so they need expand-counts; level-2 rows
-    // never do (replying to them is server-forbidden), so no batch runs.
+    const page = await detailReplies(env, parent, viewer, false, targetDepth, before);
+    // Level-1 rows can be replied to, so they carry expand-counts; level-2
+    // rows never do (replying to them is server-forbidden).
     const replies = targetDepth === 0
-      ? await attachSubReplyCounts(env, page.replies, {
-        showAll: false,
-        viewerId: viewer ? viewer.id : null,
-        viewer,
-      })
-      : page.replies;
-    await attachPostNotices(env, viewer, replies);
+      ? page.replies
+      : page.replies.map((reply) => ({ ...reply, subReplyCount: undefined }));
+    await attachPostNotices(env, viewer, replies as never[]);
     return json({ replies, nextBefore: page.nextBefore });
   }
   return null;
@@ -126,6 +119,7 @@ export async function handleReplyCreateRoute(request: Request, env: Env, url: UR
     const { fields, files, gifIds, gifEntries } = await readComposedBody(request, env, {
       replayPostId: priorIdempotent ? Number(priorIdempotent.id) : null,
       autoApprove: isAdminOrOwner(session.user.role),
+      uploaderId: Number(session.user.id),
       jsonBytes: jsonBytesFor(session.user.role),
     });
     if (files.length + gifIds.length > MAX_ATTACHMENT_FILES) {
@@ -182,7 +176,7 @@ export async function handleReplyCreateRoute(request: Request, env: Env, url: UR
     // and admins still pass. The depth refusal above stays authoritative; this
     // check runs after it so its own message is not shadowed.
     if (!(await canViewPost(env, target, session.user))) {
-      throw new HttpError(400, "replies are closed while this post's author is banned.");
+      throw await replyRefusal(env, Number(target.id));
     }
     // Thread lock (v5.51): one primary-key lookup on the conversation root;
     // staff are exempt. Refuses with 423 before anything is written.
@@ -279,6 +273,8 @@ export async function handleReplyCreateRoute(request: Request, env: Env, url: UR
     } catch {
       // Ignore: notifications are a convenience, not a reply precondition.
     }
+    // Phone notifications: detached, re-checks visibility per recipient.
+    void schedulePostPush(env, request, { postId: replyId, actorId: Number(session.user.id), actorUsername: session.user.username });
     // Search module: detached, best-effort; never fails the reply.
     void syncSearchPosts(env, request, [replyId]);
     // wemposclaude module: a tag answers detached, after the write.

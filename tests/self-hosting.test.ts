@@ -26,7 +26,9 @@
 // CAPTCHA (rate limits stay on).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import worker from "../worker.ts";
+import { withPageHead } from "../api/seo.ts";
 import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { setGlobal } from "./helpers/globals.ts";
 import { forgeSession, makeRequest, seedPost, seedUser } from "./helpers/seed.ts";
@@ -106,6 +108,25 @@ test("robots.txt is served by the worker and points its Sitemap at the instance 
   const ownerBody = await (await fetchAt(owner, OWNER_ORIGIN + "/robots.txt")).text();
   assert.match(ownerBody, /^# Wempo's Forum — https:\/\/wempos-forum\.com$/m);
   assert.match(ownerBody, /^Sitemap: https:\/\/wempos-forum\.com\/sitemap\.xml$/m);
+});
+
+test("auth.md: a copy without Wempo Accounts describes the forum's own sign-in", async () => {
+  const auth = await (await fetchAt(makeEnv({ ...UNSET, ACCOUNTS_ORIGIN: "" }), SELF_HOST + "/auth.md")).text();
+  assert.equal(auth.split("Wempo Accounts").length, 1, "a copy has no Wempo Accounts");
+  assert.ok(auth.includes(SELF_HOST + "/signin"), auth);
+
+  const owner = makeEnv({ SITE_ORIGIN: OWNER_ORIGIN, ACCOUNTS_ORIGIN: "https://accounts.example.org" });
+  assert.ok((await (await fetchAt(owner, OWNER_ORIGIN + "/auth.md")).text()).includes("Wempo Accounts (https://accounts.example.org)"));
+});
+
+test("the owner's Ahrefs verification tag stays on the owner's site only", async () => {
+  const shell = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  const pageAt = (origin: string) => withPageHead(
+    shell, new Request(origin + "/"), makeEnv({ SITE_ORIGIN: origin }), new URL(origin + "/"), {});
+  assert.ok((await pageAt(OWNER_ORIGIN)).includes("ahrefs-site-verification"));
+  assert.ok((await pageAt("https://beta.wempos-forum.com")).includes("ahrefs-site-verification"));
+  assert.ok(!(await pageAt(SELF_HOST)).includes("ahrefs-site-verification"));
+  assert.ok(!(await pageAt("https://notwempos-forum.com")).includes("ahrefs-site-verification"));
 });
 
 // ---- SITE_ORIGIN set: the owner's behavior, pinned ------------------------

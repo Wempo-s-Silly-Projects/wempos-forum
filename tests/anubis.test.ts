@@ -26,10 +26,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { gzipSync } from "node:zlib";
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import worker, { AnubisRuntime } from "../worker.ts";
-import { ANUBIS_API_CHALLENGE_ERROR, ANUBIS_CHECK_PATH, anubisEnv, anubisRequestParts } from "../api/core/anubis.ts";
+import { ANUBIS_API_CHALLENGE_ERROR, ANUBIS_CHECK_PATH, anubisEnv, anubisProxy, anubisRequestParts, anubisResponse } from "../api/core/anubis.ts";
 import { CAPTCHA_REQUIRED_ERROR, shouldReloadForCAPTCHA } from "#client/api.js";
 import { makeEnv } from "./helpers/d1.ts";
 import { forgeSession, makeRequest, seedUser } from "./helpers/seed.ts";
@@ -196,7 +197,7 @@ import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 const root = new URL("../../", import.meta.url);
 await import(new URL("anubis/build/wasm_exec.js", root));
-const { startAnubis, ANUBIS_CHECK_PATH } = await import(new URL("api/core/anubis.ts", root));
+const { startAnubis, anubisResponse, ANUBIS_CHECK_PATH } = await import(new URL("api/core/anubis.ts", root));
 const log = console.log;
 console.log = () => {};
 const send = await startAnubis({
@@ -205,10 +206,10 @@ const send = await startAnubis({
   env: { ED25519_PRIVATE_KEY_HEX: "11".repeat(32), REDIRECT_DOMAINS: "forum.example.org" },
 });
 const ask = async (path, agent) => {
-  const headers = [["X-Real-IP", "198.51.100.7"], ["X-Forwarded-Proto", "https"], ["X-Forwarded-Host", "forum.example.org"], ["X-Forwarded-Uri", "/t/1"]];
+  const headers = [["X-Real-IP", "198.51.100.7"], ["X-Forwarded-Proto", "https"], ["X-Forwarded-Host", "forum.example.org"], ["X-Forwarded-Uri", "/t/1"], ["Accept-Encoding", "gzip"]];
   if (agent) headers.push(["User-Agent", agent]);
   const answer = await send("GET", "https://forum.example.org" + path, headers, null);
-  return { status: answer.status, text: new TextDecoder().decode(answer.body) };
+  return { status: answer.status, text: await anubisResponse(answer).text() };
 };
 const browser = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0";
 log(JSON.stringify({
@@ -252,6 +253,47 @@ test("a pass is tied to the browser's User-Agent, not the visitor's address", as
   assert.match(env.ED25519_PRIVATE_KEY_HEX ?? "", /^[0-9a-f]{64}$/);
   const bare = await anubisEnv({});
   assert.equal(bare.JWT_RESTRICTION_HEADER, "User-Agent", "set even with no secret or origin");
+});
+
+// Anubis answers one in 64 challenges with "please ensure your browser is up
+// to date" when the request doesn't accept gzip.
+test("Anubis always hears that the visitor takes gzip, and its packed answer is unpacked", async () => {
+  const heard: (string | null)[] = [];
+  const runtime = { fetch: async (request: Request) => { heard.push(request.headers.get("Accept-Encoding")); return new Response("ok"); } };
+  for (const accepts of ["br", "identity", null]) {
+    await anubisProxy(new Request("https://forum.example.org/.within.website/", { headers: accepts ? { "Accept-Encoding": accepts } : {} }),
+      { SITE_ORIGIN: "https://forum.example.org", ANUBIS: { getByName: () => runtime } } as unknown as Env);
+  }
+  assert.deepEqual(heard, ["gzip", "gzip", "gzip"]);
+
+  const text = "challenge page ".repeat(50);
+  const packed = anubisResponse({
+    status: 200, body: new Uint8Array(gzipSync(text)),
+    headers: [["Content-Encoding", "gzip"], ["Content-Length", "9"], ["Set-Cookie", "a=1"], ["Set-Cookie", "b=2"]],
+  });
+  assert.equal(await packed.text(), text);
+  assert.equal(packed.headers.get("Content-Encoding"), null);
+  assert.equal(packed.headers.get("Content-Length"), null);
+  assert.deepEqual(packed.headers.getSetCookie(), ["a=1", "b=2"]);
+  const plain = anubisResponse({ status: 401, body: new Uint8Array(), headers: [] });
+  assert.equal(plain.status, 401);
+  assert.equal(await plain.text(), "");
+});
+
+test("a forum with no SITE_ORIGIN never lets the bot check send a visitor to another site", async () => {
+  const go = async (location: string, env: Record<string, unknown> = {}) => {
+    const runtime = { fetch: async () => new Response(null, { status: 302, headers: { Location: location } }) };
+    const request = new Request("https://cats.example.workers.dev/.within.website/x/cmd/anubis/api/pass-challenge?redir=x");
+    const answer = await anubisProxy(request, { ...env, ANUBIS: { getByName: () => runtime } } as unknown as Env);
+    return answer?.status;
+  };
+  assert.equal(await go("https://cats.example.workers.dev/t/1"), 302);
+  assert.equal(await go("/t/1"), 302);
+  for (const away of ["https://evil.example/login", "//evil.example", "/\\evil.example", "javascript:alert(1)"]) {
+    assert.equal(await go(away), 400, away);
+  }
+  // With an origin, upstream checks the domains itself, as before.
+  assert.equal(await go("https://admin.forum.example.org/", { SITE_ORIGIN: "https://forum.example.org" }), 302);
 });
 
 test("client and server agree on the API challenge error string", () => {

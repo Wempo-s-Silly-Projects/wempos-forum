@@ -64,6 +64,7 @@ const PAYLOADS = {
   "/api/admin/gifs": { gifs: [] },
   "/api/admin/emoji": { emoji: [] },
   "/api/admin/site-health": { rows: [], retentionDays: 90 },
+  "/api/admin/push-stats?days=30": { configured: true, days: 30, membersOn: 2, membersSignedIn: 9, daily: [{ day: "2026-12-26", sent: 5, failed: 1, opened: 3 }] },
   "/api/admin/analytics?days=7": { enabled: true, days: 7, totals: [], routes: [], referrers: [], retentionDays: 90 },
 };
 const fakeApi = () => {
@@ -260,7 +261,7 @@ test("Media: loads attachments, avatars, GIFs and community emoji, one part each
 test("Site health: loads web vitals and the 7-day visits, Visits is a part of the page", async () => {
   const api = fakeApi();
   const data = await loadSiteHealth(api.fetcher);
-  assert.deepEqual(api.calls, ["/api/admin/site-health", "/api/admin/analytics?days=7"]);
+  assert.deepEqual(api.calls, ["/api/admin/site-health", "/api/admin/analytics?days=7", "/api/admin/push-stats?days=30"]);
   const doc = makeFakeDocument();
   const nodes = buildSiteHealth(data, doc);
   const host = doc.createElement("div");
