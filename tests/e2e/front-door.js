@@ -47,7 +47,7 @@ export async function openFrontDoor() {
       if (response.destroyed) return void reply.destroy(); // they left already
       response.writeHead(reply.statusCode, reply.rawHeaders);
       // Broken off halfway on one side ends the other side too.
-      pipeline(reply, response, () => {});
+      pipeline(reply, response, (error) => { if (error) inner.destroy(error); });
     });
     inner.on("error", () => response.destroy());
     response.on("close", () => inner.destroy());
@@ -61,7 +61,7 @@ export async function openFrontDoor() {
       const headers = Object.entries(reply.headers).map(([name, value]) => `${name}: ${value}\r\n`).join("");
       socket.write(`HTTP/1.1 101 Switching Protocols\r\n${headers}\r\n`);
       socket.write(first); // what the forum said right behind it
-      pipeline(line, socket, line, () => {});
+      pipeline(line, socket, line, (error) => { if (error) { socket.destroy(); inner.destroy(); } });
     });
     inner.on("response", () => socket.destroy());
     inner.on("error", () => socket.destroy());
