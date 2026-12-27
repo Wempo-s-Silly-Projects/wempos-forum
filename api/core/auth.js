@@ -110,12 +110,28 @@ function sessionUser(row) {
   };
 }
 
+// Requests that share one look at the session: { found: Promise }.
+const lookups = new WeakMap();
+
+/** `read` is a request a page made for itself, with its own visitor's cookies: they look the session up once. */
+export function shareSessionLookup(page, read) {
+  const lookup = lookups.get(page) ?? {};
+  lookups.set(page, lookup).set(read, lookup);
+}
+
 /**
  * The caller's session, or null. Only the __Host- cookie counts: a sibling
  * subdomain can set a bare cookie, so honouring one would let it plant a
  * session (login CSRF).
  */
-export async function readSession(request, env) {
+export function readSession(request, env) {
+  const lookup = lookups.get(request);
+  if (!lookup) return findSession(request, env);
+  lookup.found ??= findSession(request, env);
+  return lookup.found;
+}
+
+async function findSession(request, env) {
   const token = cookieValue(request, SESSION_COOKIE);
   if (!token || !SESSION_TOKEN_PATTERN.test(token)) return null;
   if (isGuestToken(token)) return readGuestToken(env, token, SESSION_TTL_SECONDS);

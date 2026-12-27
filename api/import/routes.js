@@ -189,7 +189,7 @@ function scanProgress({ scan, nodebb }) {
 
 async function describe(request, env, job) {
   const { state, status, settings } = job;
-  const { summary, counts, waitingForBudget } = state;
+  const { summary, counts, waitingForBudget, waitingForScanner } = state;
   const { day, used, limit } = await loadBudget(db(env), job.id);
   const isUpload = isUploaded(job.source);
   const isScanning = status === "scanning";
@@ -203,7 +203,7 @@ async function describe(request, env, job) {
       phase: state.phase, messagesRead: counts.messages, totalPosts: summary?.posts ?? 0,
       linksRewritten: counts.linksRewritten, linksOriginal: counts.linksOriginal,
     },
-    budget: { day, used, limit }, waitingForBudget, resumesAt: waitingForBudget ? nextMidnight(Date.now()) : null,
+    budget: { day, used, limit }, waitingForBudget, resumesAt: waitingForBudget ? nextMidnight(Date.now()) : null, waitingForScanner,
     report: isScanning || status === "scanned" ? null : await importReport(db(env), job.id),
     forumUrl: siteOrigin(env, request),
   };

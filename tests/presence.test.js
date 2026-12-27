@@ -74,3 +74,19 @@ test("a forum that hides new members starts them invisible, and a banned one get
   await ann("presence", "POST", { invisible: true });
   assert.equal(run("SELECT COUNT(*) AS n FROM presence")[0].n, 0);
 });
+
+test("the list that comes with a heartbeat is the one a plain read gives", async () => {
+  const { ann, bob, run } = await room();
+  await bob("presence", "POST", {});
+  const { body: read } = await ann("presence");
+  const { body: beat } = await ann("presence", "POST", { roster: true });
+  // Ann's own heartbeat is stored after the list is read, so she isn't on it yet.
+  assert.deepEqual([names(read.online), beat.online], [["Bob"], read.online]);
+  assert.deepEqual(names((await ann("presence", "POST", { roster: true })).body.online), ["Ann", "Bob"]);
+  assert.deepEqual((await ann("presence", "POST", { roster: "yes" })).body, { ok: true, invisible: 0 }, "only a real true asks for it");
+
+  run("DELETE FROM presence WHERE user_id = ?", ANN);
+  run("INSERT INTO bans (user_id, reason, created_by, created_at) VALUES (?, 'spam', ?, 1)", ANN, OWNER);
+  assert.deepEqual(names((await ann("presence", "POST", { roster: true })).body.online), ["Bob"], "a banned member may still look");
+  assert.equal(run("SELECT COUNT(*) AS n FROM presence WHERE user_id = ?", ANN)[0].n, 0);
+});

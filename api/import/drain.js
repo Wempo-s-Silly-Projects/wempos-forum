@@ -24,9 +24,10 @@
 // on the job for the next tick.
 //
 // `tick` is one run of the timer: { env, db, job, nowMs, fetch, sleep,
-// requests: { used, cap }, stopped, budgetHit, names, fetchImage }. `names`
+// requests: { used, cap }, stopped, budgetHit, scannerDown, names, fetchImage }. `names`
 // maps an old member's id to their name here, and grows as members go in.
 import { rows } from "../core/db.js";
+import { scannerOn } from "../core/image-scan.js";
 import { lookup, loadBudget, worthStarting } from "./budget.js";
 import { writePosts } from "./write-posts.js";
 import { recordMissing, writeMembers, writePlaces } from "./writer.js";
@@ -34,7 +35,7 @@ import { recordMissing, writeMembers, writePlaces } from "./writer.js";
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 /** One byte over the limit: the writer lists it as too big. */
 export const tooBig = () => new Uint8Array(MAX_IMAGE_BYTES + 1);
-/** More pictures than this in one post never fit in a tick, so they are listed. */
+/** More pictures than this in one post never fit in a tick, so they are listed. Fewer fit with the picture scanner on. */
 const MAX_IMAGES_PER_POST = 40;
 /** A tick doesn't start writing with less than this left today. */
 const MIN_ROWS = 500;
@@ -74,24 +75,35 @@ export const discordPictures = (tick) => async (address) => {
   return url?.protocol === "https:" && DISCORD_FILES.includes(url.hostname) ? fetchPicture(tick, url) : null;
 };
 
-function listExtraImages(batch) {
-  const extra = batch.posts.flatMap((post) => (post.images ?? []).slice(MAX_IMAGES_PER_POST));
+/** What one picture takes of a tick's requests: getting it, and asking the scanner about it. */
+const requestsPerPicture = (env) => (scannerOn(env) ? 2 : 1);
+
+/** `fetchImage`, with the scanner's request counted too. */
+export const countingScans = ({ env, requests }, fetchImage) => (address) => {
+  requests.used += requestsPerPicture(env) - 1;
+  return fetchImage(address);
+};
+
+/** Takes what never fits off the posts from `index`, and lists it. Posts before that are in already. */
+function listExtraImages(tick, batch, index) {
+  const most = Math.min(MAX_IMAGES_PER_POST, Math.floor(tick.requests.cap / requestsPerPicture(tick.env)));
+  const extra = batch.posts.slice(index).flatMap((post) => (post.images ?? []).slice(most));
   if (!extra.length) return batch;
   return {
     ...batch,
-    posts: batch.posts.map((post) => ({ ...post, images: (post.images ?? []).slice(0, MAX_IMAGES_PER_POST) })),
+    posts: batch.posts.map((post, at) => (at < index ? post : { ...post, images: (post.images ?? []).slice(0, most) })),
     missing: [...batch.missing, ...extra.map(({ sourceId }) => ({
-      kind: "image", reason: "unsupported", sourceId, detail: `more than ${MAX_IMAGES_PER_POST} pictures in one post`,
+      kind: "image", reason: "unsupported", sourceId, detail: `more than ${most} pictures in one post`,
     }))],
   };
 }
 
 /** The end of the posts from `index` whose pictures fit in the requests left. */
-function endOfFitting(posts, index, requests) {
+function endOfFitting(posts, index, requests, each) {
   let left = requests;
   const tooMany = posts.findIndex((post, at) => {
     if (at < index) return false;
-    left -= post.images?.length ?? 0;
+    left -= (post.images?.length ?? 0) * each;
     return left < 0;
   });
   return tooMany < 0 ? posts.length : tooMany;
@@ -115,18 +127,20 @@ async function writeStage(tick, { batch, stage, index }) {
     if (result.done) await learnNames(tick, batch.members.map((member) => member.sourceId));
   }
   if (stage === "posts") {
-    end = endOfFitting(batch.posts, index, tick.requests.cap - tick.requests.used);
+    end = endOfFitting(batch.posts, index, tick.requests.cap - tick.requests.used, requestsPerPicture(env));
     if (end === index && end < batch.posts.length) return index;
     result = await writePosts(env, job.id, batch.posts.slice(0, end), tick.fetchImage, options);
   }
-  if (!result.done) tick.budgetHit = true;
+  if (result.isWaiting) tick.scannerDown = true;
+  else if (!result.done) tick.budgetHit = true;
   if (!result.done) return result.nextIndex;
   return end < batch[stage].length ? end : null;
 }
 
 /** Writes as much as today allows. Answers what is left, or null. */
 export async function drain(tick, { batch: whole, stage = STAGES[0], index = 0 }) {
-  const batch = listExtraImages(whole);
+  const isAfterPosts = STAGES.indexOf(stage) > STAGES.indexOf("posts");
+  const batch = isAfterPosts ? whole : listExtraImages(tick, whole, stage === "posts" ? index : 0);
   let from = index;
   for (const now of STAGES.slice(STAGES.indexOf(stage))) {
     const left = await writeStage(tick, { batch, stage: now, index: from });

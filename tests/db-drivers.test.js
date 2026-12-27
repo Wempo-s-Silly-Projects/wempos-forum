@@ -20,10 +20,12 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readFileSync, readdirSync } from "node:fs";
 import { createClient } from "@libsql/client";
-import { boundDb, db, withRequestDb } from "../api/core/db.js";
+import { boundDb, db, withRequestDb, wroteRow } from "../api/core/db.js";
 import { LibsqlForumDb } from "../api/core/db-libsql.js";
 import { PgForumDb, UnportedSqlError, sqliteToPg, toPgSql } from "../api/core/db-postgres.js";
+import { ANN, forum } from "./helpers/forum.js";
 
 async function libsql(options) {
   const handle = new LibsqlForumDb(createClient({ url: ":memory:", intMode: "number" }), options);
@@ -147,4 +149,24 @@ test("the Postgres driver maps results like D1", async () => {
   const batch = await pg.batch([pg.prepare("SELECT 1"), pg.prepare("INSERT INTO t (a) VALUES (2)")]);
   assert.equal(batch.length, 2);
   await assert.rejects(pg.batch([{}]), TypeError);
+});
+
+test("a write whose triggers write too still counts as a hit, and a refused one doesn't", async () => {
+  const { env, run, post } = await forum();
+  post(1, ANN);
+  post(2, ANN, { parent: 1 });
+  const hide = () => db(env).prepare("UPDATE posts SET visibility = 'hidden' WHERE id = 2 AND visibility = 'public'").run();
+  const hit = await hide();
+  assert.ok(hit.meta.changes > 1, "the triggers' rows are in the number");
+  assert.equal(wroteRow(hit), true);
+  assert.equal(wroteRow(await hide()), false);
+  assert.equal(run("SELECT visibility FROM posts WHERE id = 2")[0].visibility, "hidden");
+});
+
+test("nothing talks to the database binding directly", () => {
+  const api = new URL("../api/", import.meta.url);
+  const files = readdirSync(api, { recursive: true }).filter((file) => file.endsWith(".js") && file.replaceAll("\\", "/") !== "core/db.js");
+  const sources = [new URL("../worker.js", import.meta.url), ...files.map((file) => new URL(file.replaceAll("\\", "/"), api))];
+  assert.ok(sources.length > 100);
+  assert.deepEqual(sources.filter((file) => /FORUM_DB\s*\??\.\s*\w/.test(readFileSync(file, "utf8"))).map(String), [], "use db(env)");
 });

@@ -36,7 +36,7 @@ const TRADITIONAL_CHINESE = ["hant", "tw", "hk", "mo"];
 // Plural forms English doesn't have, so there's no English text to fall back to.
 const OWN_PLURALS = ["zero", "two", "few", "many"];
 
-const directionOf = (code) => BY_CODE.get(code.toLowerCase())?.dir ?? "ltr";
+export const directionOf = (code) => BY_CODE.get(code.toLowerCase())?.dir ?? "ltr";
 
 /** Our language for a browser's tag ("pt-BR" -> "pt"), or null. */
 export function matchLocale(tag) {
@@ -97,6 +97,17 @@ export const tn = (key, count, vars) => active.tn(key, count, vars);
 export const tPlain = (key, vars) => active.tPlain(key, vars);
 export const tnPlain = (key, count, vars) => active.tnPlain(key, count, vars);
 export const currentLocale = () => active.code;
+
+/** Runs `work` with these texts instead. For the server, which paints for many readers: work may not wait for anything. */
+export function withTranslator(translator, work) {
+  const before = active;
+  active = translator;
+  try {
+    return work();
+  } finally {
+    active = before;
+  }
+}
 
 async function readJson(path) {
   const response = await takeEarly(path) ?? await fetch(path, { headers: { Accept: "application/json" }, credentials: "same-origin" });

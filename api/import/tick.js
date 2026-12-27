@@ -33,7 +33,7 @@ import { ROWS, chargeBudget, loadBudget, searchIndexOn, worthStarting } from "./
 import { discordClient, effectOfRefusal } from "./discord/client.js";
 import { readDiscordTick } from "./discord/posts.js";
 import { scanDiscord } from "./discord/scan.js";
-import { discordPictures, memberNames, waitForTomorrow } from "./drain.js";
+import { countingScans, discordPictures, memberNames, waitForTomorrow } from "./drain.js";
 import { MAX_FAILURES, broken, countKilledTick, isUploaded, runnableJob, saveJob, takeLease } from "./jobs.js";
 import { fixLinksPage } from "./links.js";
 import { nodebbTick } from "./nodebb/tick.js";
@@ -90,7 +90,7 @@ async function workOn(tick) {
   const { job } = tick;
   if (job.state.failures >= MAX_FAILURES) return { state: job.state, status: "failed", error: "tick_failed" };
   tick.names = await memberNames(tick.db, job.id);
-  tick.fetchImage = job.source === "discord" ? discordPictures(tick) : oldForumPictures(tick);
+  tick.fetchImage = countingScans(tick, job.source === "discord" ? discordPictures(tick) : oldForumPictures(tick));
   if (isUploaded(job.source)) return uploadedTick(tick);
   return job.source === "nodebb" ? nodebbTick(tick) : discordTick(tick);
 }
@@ -114,13 +114,14 @@ export async function runImportTick(env, nowMs = Date.now(), deps = {}) {
   if (!(await takeLease(database, found.id, now))) return { ran: false, jobId: found.id, note: "busy" };
   const job = await countKilledTick(database, found);
   const tick = {
-    env, db: database, job, nowMs, stopped: false, budgetHit: false,
+    env, db: database, job, nowMs, stopped: false, budgetHit: false, scannerDown: false,
     requests: { used: 0, cap: deps.requestCap ?? REQUESTS_PER_TICK },
     fetch: deps.fetch ?? ((url, init) => fetch(url, init)),
     sleep: deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
     forumUrl: configuredOrigin(env.SITE_ORIGIN) || "https://wempos-forum.com",
   };
   let save = await workOn(tick).catch((error) => tickFailed(job, "tick", error));
+  save = { ...save, state: { ...save.state, waitingForScanner: tick.scannerDown } };
   try {
     await saveJob(database, job, save, now);
   } catch (error) {

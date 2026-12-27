@@ -49,13 +49,19 @@ export async function startCostForum(root, sqliteFile, workDir, { bindings = {},
   // are kept per database, and a new one for each request would make every
   // request the first of a cold start.
   const counter = newCounter();
-  // The real page, so the Worker writes the start-up answers into it too.
+  // The real page and texts, so the Worker writes the start-up answers and the
+  // drawn first screen into it too.
   const shell = readFileSync(join(checkout, "public/index.html"), "utf8");
+  const assets = async (request) => {
+    const [, locale] = /^\/locales\/([\w-]+)\.json$/.exec(new URL(request.url).pathname) ?? [];
+    if (locale) return new Response(readFileSync(join(checkout, "public/locales", `${locale}.json`)), { headers: { "Content-Type": "application/json" } });
+    return new Response(shell, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+  };
   const env = testEnv({
     CRAWLER_BUDGET: "on",
     // With one set, guests' sessions aren't stored, as on the real site.
     PASSWORD_PEPPER: randomUUID(),
-    ASSETS: { fetch: async () => new Response(shell, { headers: { "Content-Type": "text/html; charset=utf-8" } }) },
+    ASSETS: { fetch: assets },
     ...bindings,
     FORUM_DB: countingDb(db, counter, log),
   });

@@ -17,7 +17,7 @@ read 2026-12-26).
 | --- | --- |
 | No known match | The upload carries on as normal. A new picture still waits for approval. |
 | Match | The upload is refused with a plain "can't be posted here". A locked copy is kept as evidence, the file is blocked for good, and the adults get an email without the picture. |
-| No answer, or an unclear one | The upload is refused with "try again in a few minutes". Nothing is stored. |
+| No answer, or an unclear one | The upload is refused with "try again in a few minutes". Nothing is stored. An import waits when there is no answer, and lists an unclear picture as missing. |
 
 A background job also checks the pictures that were there before, one a
 minute, pictures from the old private messages too. A stored match is copied to the locked table and taken off the forum in

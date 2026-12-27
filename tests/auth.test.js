@@ -19,6 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import {
   SESSION_COOKIE, assertCanPublish, assertNetworkNotBanned, assertSameOrigin, createSession, networkKey,
@@ -154,4 +155,15 @@ test("the publishing gate refuses bans and unread warnings", async () => {
   await rejectsWith(assertCanPublish(env, 1), 403);
   run("INSERT INTO mod_cases (public_id, user_id, source, outcome, status, created_at) VALUES ('case000001', 3, 'staff', 'warning', 'active', ?)", NOW);
   await rejectsWith(assertCanPublish(env, 3), 403);
+});
+
+test("a ban from before IPv6 networks were folded together still holds", async () => {
+  const { env, run } = forum();
+  const ip = "2001:db8:1:2:aaaa::1";
+  const oldHash = createHash("sha256").update(`wempo-forum-ip:${ip}`).digest("hex");
+  run("INSERT INTO bans (id, user_id, reason, created_at) VALUES (7, 1, 'spam', ?)", NOW);
+  run("INSERT INTO banned_ips (ip_hash, ban_id, created_at) VALUES (?, 7, ?)", oldHash, NOW);
+  assert.notEqual(await requestIpHash(request(null, { ip }), env), oldHash);
+  await rejectsWith(assertNetworkNotBanned(request(null, { ip }), env), 403);
+  await assertNetworkNotBanned(request(null, { ip: "2001:db8:1:2:bbbb::9" }), env);
 });

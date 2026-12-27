@@ -284,3 +284,22 @@ test("a member's bell keeps the newest 50 pings, and only theirs is trimmed", as
   assert.deepEqual([kept(BOB), kept(ANN)], [50, 55]);
   assert.equal(run("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND reply_id IS NOT NULL", BOB)[0].n, 1);
 });
+
+test("pictures and GIFs share the three places, and the fourth is refused unread", async () => {
+  const { run, ann } = await forum();
+  const gifs = [1, 2].map((n) => `00000000-0000-4000-8000-00000000000${n}`);
+  const send = (pictures) => {
+    const form = withPictures("a mix", ...pictures);
+    for (const id of gifs) form.append("gifIds", id);
+    return ann("posts", "POST", form);
+  };
+  // These GIFs aren't in the library, so getting that answer means the count was fine.
+  const three = await send([PIXEL]);
+  const four = await send([PIXEL, PIXEL]);
+  assert.deepEqual([three.status, four.status], [400, 400]);
+  assert.doesNotMatch(three.body.error, /up to 3/);
+  assert.match(four.body.error, /up to 3 images and GIFs/);
+  // Not even looked at: a broken fourth gives the same answer.
+  assert.equal((await ann("posts", "POST", withPictures("no", PIXEL, PIXEL, PIXEL, new Uint8Array([1])))).body.error, four.body.error);
+  assert.equal(run("SELECT COUNT(*) AS n FROM attachments")[0].n, 0);
+});
