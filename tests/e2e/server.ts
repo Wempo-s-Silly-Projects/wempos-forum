@@ -58,7 +58,7 @@ export function e2eConfigText(toml: string): string {
   // The browser tests exercise the beta-only live connection. Keep the real
   // production config unchanged; add its Durable Object binding and migration
   // only to this throwaway local config, before Wrangler enters [env.beta].
-  const beta = "\\n# ---------------------------------------------------------------------------\\n# BETA";
+  const beta = "\n# ---------------------------------------------------------------------------\n# BETA";
   const at = raised.indexOf(beta);
   if (at < 0) throw new Error("wrangler.toml: cannot find the beta config boundary");
   return `${raised.slice(0, at)}
