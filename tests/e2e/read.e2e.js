@@ -24,7 +24,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { totpAt } from "../../api/core/totp.js";
-import { BASE_URL, PASSWORD, closeBrowser, openBrowser, ownerIsSetUp, signUp, visitor } from "./visitor.js";
+import { BROWSER, BASE_URL, PASSWORD, closeBrowser, openBrowser, ownerIsSetUp, signUp, visitor } from "./visitor.js";
 
 const PHONE = { viewport: { width: 390, height: 844 }, reducedMotion: "reduce" };
 const EXTRAS = [
@@ -43,9 +43,11 @@ const replies = [];
 const troubles = [];
 
 const card = (page, id) => page.locator(`article[data-post-id="${id}"]`).first();
+// WebKit's words for a request of ours that ended because the page was left. The code catches it; the browser reports it anyway.
+const isCutOff = ({ message }) => BROWSER === "webkit" && message.includes(new URL(BASE_URL).host) && message.endsWith("due to access control checks.");
 const follow = (page) => {
   page.setDefaultTimeout(10_000);
-  page.on("pageerror", (error) => troubles.push(error.message));
+  page.on("pageerror", (error) => { if (!isCutOff(error)) troubles.push(error.message); });
 };
 /** Opens a page and waits until it's drawn. */
 async function open({ page }, path) {

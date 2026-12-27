@@ -299,7 +299,7 @@ export function decodeSettingRows(rows) {
   for (const row of rows) {
     const entry = settingByKey(String(row.key).slice(SETTING_KEY_PREFIX.length));
     const value = entry && decodeValue(entry, String(row.value ?? ""));
-    if (value !== undefined) stored.set(entry.key, value);
+    if (entry && value !== undefined) stored.set(entry.key, value);
   }
   return stored;
 }
