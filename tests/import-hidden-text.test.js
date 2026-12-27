@@ -245,7 +245,7 @@ test("Flarum: login2seeplus keeps links, code, pictures and long posts back", ()
   const key = (name) => `jslirola.login2seeplus.${name}`;
   assert.equal(convertFlarumText(link, { hiding: settings({ [key("link")]: "1" }) }).text, "see");
   assert.equal(convertFlarumText(link, { hiding: settings({ [key("link")]: "2" }) }).text, "see the site");
-  assert.ok(convertFlarumText(link, { hiding: settings({}) }).text.includes("https://secret.example/a"));
+  assert.deepEqual(convertFlarumText(link, { hiding: settings({}) }).text.match(/https:[^\s()\]]+/g), ["https://secret.example/a"]);
   assert.equal(convertFlarumText("<r><p>a <C><s>`</s>secret<e>`</e></C></p></r>", { hiding: settings({ [key("code")]: "1" }) }).text, "a");
   assert.ok(!convertFlarumText('<r><p>a <IMG src="https://a.example/secret.png">x</IMG></p></r>', { hiding: settings({ [key("image")]: "1" }) }).text.includes("secret"));
   const short = convertFlarumText("<t>12345secret</t>", { hiding: settings({ [key("post")]: "5" }) });
