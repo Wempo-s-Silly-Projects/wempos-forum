@@ -118,7 +118,7 @@ test("every page kind comes painted for a guest, in their language, and shows no
         assert.ok(main.includes(title), `${path} in ${code} says "${title}"`);
         assert.match(main, data, path);
         assert.doesNotMatch(main, RAW_KEY, `${path} in ${code}: no untranslated key`);
-        assert.doesNotMatch(main, /HIDDENTXT|BANNEDTXT|<img src=x|<b>Art|<script/, path);
+        assert.doesNotMatch(main, /HIDDENTXT|BANNEDTXT|<img src=x|<b>Art|<script/i, path);
         assert.doesNotMatch(main, /<button(?![^>]* disabled)/, `${path}: nothing to press before the app is up`);
       });
     }
