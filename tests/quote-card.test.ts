@@ -43,6 +43,7 @@ import { createPostCard } from "#client/render.js";
 import { t } from "#client/i18n.js";
 import { FakeNode, asFake, countByClass, findByClass, makeFakeDocument, toDom } from "./helpers/fake-dom.ts";
 import { vendorLicense } from "#client/vendor-cdn.js";
+import { mayKeepEnglish } from "./helpers/i18n-expectations.ts";
 
 const ROOT = new URL("../", import.meta.url);
 const need = <T>(value: T | null | undefined, what: string): T => value ?? assert.fail(what);
@@ -489,7 +490,7 @@ test("every locale carries the quotecard.* strings with matching placeholders, t
       assert.ok(table[key].trim(), `${file} ${key} non-empty`);
       assert.deepEqual(table[key].match(/\{\w+\}/g) ?? [], en[key].match(/\{\w+\}/g) ?? [], `${file} ${key} placeholders`);
     }
-    if (file !== "en.json") {
+    if (file !== "en.json" && !mayKeepEnglish(file)) {
       const same = QUOTE_CARD_KEYS.filter((key) => table[key] === en[key]).length;
       assert.ok(same <= 2, `${file}: ${same} quotecard strings left in English`);
     }

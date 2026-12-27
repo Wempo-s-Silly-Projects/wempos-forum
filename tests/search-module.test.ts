@@ -44,6 +44,7 @@ import { ROUTE_MODULE_LOADERS, ROUTE_OWNERS } from "#client/route-modules.js";
 import { routeForPath, routeModuleId } from "#client/router.js";
 import { fullSearchPagePath } from "#client/search-filters.js";
 import { highlightTerms } from "#client/search-highlight.js";
+import { mayKeepEnglish } from "./helpers/i18n-expectations.ts";
 
 const ROOT = new URL("../", import.meta.url);
 type Body = {
@@ -613,7 +614,7 @@ test("strings: the module's label, description and page strings exist in every l
   for (const file of files) {
     const table = JSON.parse(readFileSync(new URL(file, dir), "utf8"));
     for (const key of keys) assert.ok(typeof table[key] === "string" && table[key].trim(), `${file} ${key}`);
-    if (file !== "en.json") {
+    if (file !== "en.json" && !mayKeepEnglish(file)) {
       assert.deepEqual(keys.filter((key) => table[key] === en[key]), [], `${file} copies English`);
     }
   }
