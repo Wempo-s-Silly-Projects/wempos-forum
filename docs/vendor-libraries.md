@@ -47,17 +47,17 @@ shorter form.
 ## When jsDelivr is blocked
 
 Ad blockers and some school or work networks refuse `cdn.jsdelivr.net`. The
-forum's start-up needs six of these files, so (since 2026-12-26):
+forum's start-up uses a few of these files, so:
 
-- The service worker (`cacheCdn` in `public/sw.js`) gives jsDelivr five
+- The service worker (`library` in `public/sw.js`) gives jsDelivr five
   seconds, then asks the forum's own address for the same file:
   `/cdn-copy/npm/<package>@<version>/<file>` (`api/cdn-copy.js`). That route
   answers only for the pinned files, checks the same sha384, and passes
   nothing about the visitor on. The worker checks the hash again and stores
   the file, so a visitor asks once per file.
 - A browser without the service worker (some private windows) can't be helped
-  that way, because the import map can't change after the page starts. It shows
-  `#boot-notice`, which names the blocked address.
+  that way, because the import map can't change after the page starts. The
+  forum still starts there; the parts that need a blocked library don't work.
 
 ## How it is wired
 
