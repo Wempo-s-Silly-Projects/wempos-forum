@@ -163,14 +163,14 @@ async function eraseSetup() {
 const erase = (env: TestEnv, actorId: number, targetId: number, confirm: unknown) =>
   call(env, `/api/admin/users/${targetId}/erase`, { method: "POST", session: forgeSession(env.__sqlite, actorId), body: { confirm } });
 
-test("owner erase removes the account, its posts AND its private archive rows; others' replies stay archived", async () => {
+test("owner erase removes the account, its posts AND its older private copies; others' replies leave no copy", async () => {
   const { env, ownerId, kidId, otherId } = await eraseSetup();
   const res = await erase(env, ownerId, kidId, "erasekid");
   assert.equal(res.status, 200, await res.clone().text());
   assert.equal(env.__sqlite.prepare("SELECT 1 FROM users WHERE id = ?").get(kidId), undefined);
   assert.equal(count(env, "posts"), 0);
   assert.equal(Number(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM post_archive WHERE author_id = ?").get(kidId)?.n), 0);
-  assert.equal(Number(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM post_archive WHERE author_id = ?").get(otherId)?.n), 1);
+  assert.equal(Number(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM post_archive WHERE author_id = ?").get(otherId)?.n), 0);
   assert.equal(Number(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM post_archive WHERE author_name = 'erasekid' OR body LIKE '%my post%'").get()?.n), 0);
 });
 

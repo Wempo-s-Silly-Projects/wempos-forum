@@ -238,11 +238,11 @@ test("POST /api/me/delete wipes the member from every users-FK table and leaves 
   }
   assert.deepEqual(sqlite.prepare("PRAGMA foreign_key_check").all(), []);
   // The bystander and their own root threads survive; the bystander's reply
-  // inside the member's thread goes with that thread and is archived.
+  // inside the member's thread goes with that thread, and no copy is kept.
   assert.equal(rows("SELECT COUNT(*) AS n FROM users WHERE id = ?", b), 1);
   assert.equal(rows("SELECT COUNT(*) AS n FROM posts WHERE id IN (?, ?)", p.bob, p.bob2), 2);
   assert.equal(rows("SELECT COUNT(*) AS n FROM posts WHERE id = ?", p.replyInAlice), 0);
-  assert.equal(rows("SELECT COUNT(*) AS n FROM post_archive WHERE original_post_id = ?", p.replyInAlice), 1);
+  assert.equal(rows("SELECT COUNT(*) AS n FROM post_archive WHERE original_post_id = ?", p.replyInAlice), 0);
   // The edit alice made to bob's post stays in his history, under his name.
   assert.deepEqual({ ...sqlite.prepare("SELECT post_id, editor_id, body FROM post_edits").get() }, { post_id: p.bob, editor_id: b, body: "bob before" });
   assert.equal(rows("SELECT COUNT(*) AS n FROM post_edits"), 1);

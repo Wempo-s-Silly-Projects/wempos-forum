@@ -314,7 +314,7 @@ async function seedArchive(w: World) {
   // driven: the local schema lacks the retired gc_messages table that
   // fleet_boosts still references, so the users DELETE cannot run here.
   const [archive] = accountDeletionStatements(w.env.FORUM_DB, w.id.zzwiped,
-    { archiveReason: "account-delete", deletedAt: now(), deletedByName: "zzwiped" });
+    { archiveReason: "account-delete", deletedAt: now() });
   await need(archive, "archive statement").run();
   w.db.prepare("DELETE FROM bans WHERE user_id = ?").run(w.id.zzwiped);
   w.db.prepare("DELETE FROM posts WHERE author_id = ?").run(w.id.zzwiped);
@@ -567,8 +567,6 @@ test("wave 5.10 sweep: positive controls — expired bans, unrelated members, ow
   for (const needle of ["VISIBLEOKTXT", "BLOCKERTXT", "BLOCKEDTXT", "EXPIREDOKTXT"]) assert.ok(feed.includes(needle), needle);
   assert.ok((await fetchText(w.env, "/api/posts/" + w.publicRoot)).includes("EXPIREDOKTXT reply"));
   assert.ok((await fetchText(w.env, "/api/posts/" + w.publicRoot + "/edits")).includes("VISIBLEEDITTXT"));
-  // The public archive page is gone; a plain deletion is still recorded in D1.
-  assert.equal(Number(w.db.prepare("SELECT COUNT(*) AS n FROM post_archive WHERE body LIKE '%ARCHIVEOKTXT%'").get()?.n), 1);
   const rss = await fetchText(w.env, "/feed.xml");
   for (const needle of ["VISIBLEOKTXT", "EXPIREDOKTXT", "BLOCKERTXT"]) assert.ok(rss.includes(needle), "feed " + needle);
   const presence = await fetchText(w.env, "/api/presence", { session: viewer });
@@ -590,21 +588,11 @@ test("wave 5.10 sweep: positive controls — expired bans, unrelated members, ow
   assert.ok((await fetchText(w.env, "/api/posts/" + w.publicRoot, { session: boss })).includes("BANNEDTXT reply"));
   const bossPresence = await fetchText(w.env, "/api/presence", { session: boss });
   assert.ok(bossPresence.includes("zzblocker") && bossPresence.includes("zzblocked"));
-  // The hidden/banned archive rows still exist for staff in D1.
-  const archived = w.db.prepare("SELECT COUNT(*) AS n FROM post_archive WHERE body LIKE '%DOOMEDREPLYTXT%' OR body LIKE '%WIPEDTXT%'").get();
-  assert.equal(Number(archived?.n), 3);
+  // Deleted posts leave no text behind, not even for staff.
+  assert.equal(Number(w.db.prepare("SELECT COUNT(*) AS n FROM post_archive WHERE body != ''").get()?.n), 0);
 });
 
 // ---- per-fix pins (RED before the wave-5.10 fixes) ----
-
-test("F1 archive: replies under a deleted hidden root and a banned member's wiped posts archive as hidden", async () => {
-  const w = await seedWorld();
-  const rows = w.db.prepare("SELECT body, visibility FROM post_archive ORDER BY id").all();
-  for (const row of rows) {
-    const expected = /DOOMED|WIPED|doomed root/.test(String(row.body)) ? "hidden" : "public";
-    assert.equal(row.visibility, expected, String(row.body));
-  }
-});
 
 test("F2 bell: a lobby @mention row naming a banned or block-paired member drops from the list and the badge", async () => {
   const w = await seedWorld();
