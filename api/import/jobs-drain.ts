@@ -24,6 +24,7 @@
 // is left comes back as a Pending batch for the next tick.
 import { MAX_ATTACHMENT_BYTES } from "../attachments.ts";
 import { forumDb } from "../core/forum-db.ts";
+import { imageScanOn } from "../core/image-scan.ts";
 import type { ImportPost } from "./bundle.ts";
 import type { FetchImpl } from "./discord/client.ts";
 import { lookup } from "./batch.ts";
@@ -76,13 +77,16 @@ async function readCapped(res: Response, cap: number): Promise<Uint8Array | null
   return out;
 }
 
+/** Requests one image costs: the picture, and the scanner when it's on. */
+export const requestsPerImage = (env: ImportEnv): number => imageScanOn(env) ? 2 : 1;
+
 /** Fetches a Discord attachment (Discord's own file hosts only). */
-export function discordImageFetcher(fetchImpl: FetchImpl, subrequests: Subrequests): FetchImage {
+export function discordImageFetcher(fetchImpl: FetchImpl, subrequests: Subrequests, cost: number): FetchImage {
   return async (url) => {
     let parsed: URL;
     try { parsed = new URL(url); } catch { return null; }
     if (parsed.protocol !== "https:" || !IMAGE_HOSTS.has(parsed.hostname)) return null;
-    subrequests.used += 1;
+    subrequests.used += cost;
     const res = await fetchImpl(parsed.toString(), { method: "GET", redirect: "manual" });
     if (!res.ok) return null;
     const declared = Number(res.headers.get("content-length"));
@@ -95,11 +99,11 @@ export function discordImageFetcher(fetchImpl: FetchImpl, subrequests: Subreques
 }
 
 /** How many posts from `index` fit in the subrequests left (images). */
-function postsThatFit(posts: readonly ImportPost[], index: number, left: number): number {
+function postsThatFit(posts: readonly ImportPost[], index: number, left: number, perImage: number): number {
   let end = index;
   let need = 0;
   while (end < posts.length) {
-    need += (posts[end] as ImportPost).images?.length ?? 0;
+    need += ((posts[end] as ImportPost).images?.length ?? 0) * perImage;
     if (need > left) break;
     end += 1;
   }
@@ -129,7 +133,7 @@ async function runStage(ctx: DrainContext, pending: Pending): Promise<Pending | 
       if (result.done) await rememberNames(ctx, batch.members.map((member) => member.sourceId));
       break;
     case "posts": {
-      end = postsThatFit(batch.posts, pending.index, ctx.subrequests.cap - ctx.subrequests.used);
+      end = postsThatFit(batch.posts, pending.index, ctx.subrequests.cap - ctx.subrequests.used, requestsPerImage(env));
       if (end === pending.index && end < batch.posts.length) { ctx.requestsHit = true; return pending; }
       result = await writePosts(env, jobId, batch.posts.slice(0, end), ctx.fetchImage, options);
       break;

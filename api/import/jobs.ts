@@ -38,7 +38,7 @@ import { BudgetSpent, DiscordClient, DiscordError, type FetchImpl } from "./disc
 import { importStep, type ImportBatch } from "./discord/import.ts";
 import { scanStep } from "./discord/scan.ts";
 import type { DiscordMessage } from "./discord/types.ts";
-import { discordImageFetcher, drain, TICK_SUBREQUESTS, type DrainContext, type Subrequests } from "./jobs-drain.ts";
+import { discordImageFetcher, requestsPerImage, drain, TICK_SUBREQUESTS, type DrainContext, type Subrequests } from "./jobs-drain.ts";
 import {
   loadRunnableJob, openBotToken, saveJob, takeLease,
   type JobRow, type JobSave, type JobStatus, type Pending, type RunnerState,
@@ -177,7 +177,7 @@ function drainContext(tick: Tick, userNames: Map<string, string>): DrainContext 
   const fetchImpl = tick.deps.fetchImpl ?? realFetch;
   return {
     env: tick.env, jobId: tick.job.id, nowMs: tick.nowMs, creatorId: tick.job.settings.createdBy,
-    fetchImage: discordImageFetcher(fetchImpl, tick.control.subrequests), subrequests: tick.control.subrequests,
+    fetchImage: discordImageFetcher(fetchImpl, tick.control.subrequests, requestsPerImage(tick.env)), subrequests: tick.control.subrequests,
     userNames, budgetHit: false, requestsHit: false,
   };
 }
