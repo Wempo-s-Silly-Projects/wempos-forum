@@ -129,7 +129,7 @@ test("start -> scan -> go -> import -> done: every message is a post or listed, 
   assert.match(body("1456180895416320000"), new RegExp(`\\[/posts/${target("1456074443980800000")}\\]\\(/posts/${target("1456074443980800000")}\\)`));
   assert.match(body("1456180643758080000"), new RegExp(`/posts/${target("1456527428812800000")}\\)`));
   const addresses = body("1456180643758080000").match(/https:[^\s()\]]+/g);
-  assert.ok(addresses.includes("https://discord.com/channels/100000000000000000/301/999999999999999999"), "a link to a post that isn't here stays");
+  assert.ok(addresses.some((address) => address === "https://discord.com/channels/100000000000000000/301/999999999999999999"), "a link to a post that isn't here stays");
   assert.equal(one(w.env, "SELECT bot_token_sealed FROM import_jobs WHERE id = ?", jobId).bot_token_sealed, null, "token wiped");
   assert.equal(one(w.env, "SELECT u.username FROM import_members m JOIN users u ON u.id = m.user_id WHERE m.job_id = ? AND m.source_id = '112'", jobId).username, "former_member", "opt-out by name anonymised");
   assert.equal(count(w.env, "SELECT COUNT(*) AS n FROM users WHERE username = 'bob_b'"), 0, "the opted-out name isn't used");
