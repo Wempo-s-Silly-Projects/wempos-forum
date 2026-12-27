@@ -156,8 +156,10 @@ test("the request keeps only a sealed parent email and sends the direct notice",
   assert.deepEqual(firstMail().to, ["parent@example.com"]);
   assert.match(firstMail().text, /\/kids\/consent#token=/);
   assert.match(firstMail().text, new RegExp(String(body.code)));
-  // No birthdate anywhere in the database.
-  const dump = JSON.stringify(db.prepare("SELECT * FROM kid_requests").all());
+  // No birthdate anywhere in the database. The time is checked on its own: its
+  // digits hold the birth year by luck now and then (1798320155 has a 2015).
+  assert.ok(Math.abs(Number(row.created_at) - Date.now() / 1000) < 60);
+  const dump = JSON.stringify(db.prepare("SELECT * FROM kid_requests").all().map((kept) => ({ ...kept, created_at: null })));
   assert.ok(!dump.includes(String(KID_AGE.birthYear)));
   assert.equal((await kidRequest({ parentEmail: "nope" })).status, 400);
 });
@@ -260,6 +262,9 @@ test("personal-info backstop and the client's token reader", () => {
     assert.equal(looksLikePersonalInfo(bad), true, bad);
   }
   for (const ok of ["i scored 12 points", "see you @ 5", "trains are cool", ""]) assert.equal(looksLikePersonalInfo(ok), false, ok);
+  const started = performance.now();
+  assert.equal(looksLikePersonalInfo("a".repeat(100_000)), false);
+  assert.ok(performance.now() - started < 1000, "one long word takes no time to check"); // it took over 5 seconds once
   assert.equal(tokenFromHash("#token=abcdefghijklmnopqrstuvwxyz012345"), "abcdefghijklmnopqrstuvwxyz012345");
   assert.equal(tokenFromHash("#token=short"), "");
   assert.equal(tokenFromHash(""), "");
