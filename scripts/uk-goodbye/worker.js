@@ -27,23 +27,19 @@ const FILES = new Map([
   ["/goodbye/goodbye.jpg", "image/jpeg"],
 ]);
 
-const CSS = `*{box-sizing:border-box;margin:0}
-html{color-scheme:dark}
-body{min-height:100vh;display:grid;place-items:center;padding:24px 16px;color:#f7f4ff;text-align:center;
-font:400 1.125rem/1.5 "Comic Relief","Comic Neue","Forum Emoji",system-ui,sans-serif;
-background:radial-gradient(circle at 50% 20%,#3b2a7a,#171433 75%) fixed}
-main{width:min(800px,100%);display:grid;gap:20px;justify-items:center}
-h1{font-size:clamp(1.8rem,6vw,2.9rem);line-height:1.2}
-video{width:100%;aspect-ratio:16/9;border-radius:20px;background:#171433;box-shadow:0 14px 40px #0007}
-p{max-width:56ch}
-.big{display:inline-block;padding:16px 34px;border-radius:18px;background:#ffcf5c;color:#1c1a33;font-weight:700;
-font-size:1.35rem;text-decoration:none;box-shadow:0 7px 0 #b88a1f}
-.big:hover{background:#ffdb85}.big:active{transform:translateY(4px);box-shadow:0 3px 0 #b88a1f}
-.row{display:flex;flex-wrap:wrap;gap:8px 22px;justify-content:center}
-a{color:#ffdf94}:focus-visible{outline:3px solid #fff;outline-offset:4px;border-radius:8px}
-small{color:#cfc9ea;font-size:.95rem}`;
+// Everything else about the look comes from the forum's own stylesheets.
+const CSS = `.header-inner{grid-template-columns:auto}
+.main-content{min-height:0;margin-block:1.6rem 2.5rem}
+.goodbye{text-align:center}
+.goodbye h1{margin:0 0 1rem;font-size:clamp(1.6rem,5vw,2.2rem);line-height:1.2;letter-spacing:-.025em}
+.goodbye video{display:block;width:100%;aspect-ratio:16/9;border:2px solid var(--ink);border-radius:.7rem .9rem .65rem .8rem;background:#171433}
+.goodbye p{max-width:56ch;margin:1rem auto;line-height:1.55}
+.goodbye .big{min-height:3.4rem;padding:.8rem 1.6rem;font-size:1.25rem}
+.goodbye .note{margin-block:.9rem .2rem;color:var(--muted);font-size:.95rem}
+.links{display:flex;flex-wrap:wrap;gap:.4rem 1.2rem}`;
 
-const JS = `const b=document.getElementById("export"),s=document.getElementById("note");
+const JS = `try{const t=localStorage.getItem("forum-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch{}
+const b=document.getElementById("export"),s=document.getElementById("note");
 const signedIn=async()=>{try{const r=await fetch("/api/session",{headers:{Accept:"application/json"},cache:"no-store"});
 return r.ok&&Boolean((await r.json()).user)}catch{return false}};
 let known=signedIn();
@@ -63,17 +59,24 @@ const PAGE = `<!doctype html>
 <link rel="icon" href="/favicon.ico">
 <link rel="stylesheet" href="/fonts/forum/forum-font.css">
 <link rel="stylesheet" href="/fonts/twemoji/twemoji.css">
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/responsive.css">
 <style nonce="NONCE">${CSS}</style>
 </head>
 <body>
-<main>
+<header class="site-header"><div class="header-inner">
+<a class="brand" href="/goodbye"><span class="brand-mark" aria-hidden="true">W</span><span>Wempo's Forum</span></a>
+</div></header>
+<main class="main-content">
+<section class="panel goodbye">
 <h1>👋 bye for now, UK friends</h1>
 <video controls playsinline preload="metadata" poster="/goodbye/goodbye.jpg" src="/goodbye/goodbye.mp4" aria-label="a short goodbye video from wempo's forum, with captions"></video>
 <p>wempo's forum isn't available in the UK right now. the UK's Online Safety Act sets rules for every forum people there can use, even tiny ones, so for now it's closed there. it's not about anything you did.</p>
-<a class="big" id="export" href="/signin">📦 export your data</a>
-<small id="note" role="status">you'll sign in first, then you land back here. press it again and your data downloads.</small>
-<p class="row"><a href="/?settings">delete my account</a><a href="/privacy">privacy</a><a href="/take-it-down">take it down</a></p>
+<a class="button button-primary big" id="export" href="/signin">📦 export your data</a>
+<p class="note" id="note" role="status">you'll sign in first, then you land back here. press it again and your data downloads.</p>
+</section>
 </main>
+<footer class="site-footer"><p class="links"><a href="/?settings">delete my account</a><a href="/privacy">privacy</a><a href="/terms">terms</a><a href="/copyright">copyright</a><a href="/take-it-down">take it down</a></p></footer>
 <script nonce="NONCE">${JS}</script>
 </body>
 </html>`;
@@ -93,7 +96,7 @@ function page() {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
       "X-Robots-Tag": "noindex",
-      "Content-Security-Policy": `default-src 'none'; media-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; style-src 'self' 'nonce-${nonce}'; script-src 'nonce-${nonce}'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+      "Content-Security-Policy": `default-src 'none'; media-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; style-src 'self' 'nonce-${nonce}'; script-src 'nonce-${nonce}'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
     },
   });
 }
