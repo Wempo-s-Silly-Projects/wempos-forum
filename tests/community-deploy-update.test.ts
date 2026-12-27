@@ -18,14 +18,27 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// How a community copy brings in a new version of the forum when it deploys,
-// against the same stand-in for wrangler as community-deploy.test.ts.
+// How a community copy brings in a new version of the forum when it deploys, and
+// what it does when another build got there first, against the same stand-in for wrangler as community-deploy.test.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { deployCopy, publishTwo, REAL_ID, ROOT, windows } from "./helpers/community-copy.ts";
+
+test("a pepper made by another build in the meantime is kept", { skip: windows }, () => {
+  const { status, output, calls } = deployCopy({ meanwhile: { secrets: ["PASSWORD_PEPPER"], members: 1 } }, REAL_ID);
+  assert.equal(status, 0, output);
+  assert.ok(!calls.at(-1)?.args.includes("--secrets-file"));
+});
+
+test("a newer build that migrated in the meantime isn't replaced", { skip: windows }, () => {
+  const { status, output, did } = deployCopy({ meanwhile: { applied: ["0001_first.sql", "0002_later.sql"] } }, REAL_ID);
+  assert.equal(status, 1);
+  assert.match(output, /0002_later\.sql/);
+  assert.ok(!did.includes("deploy"));
+});
 
 test("a build brings the newest version in, keeps the database, and says how to stay on it", { skip: windows }, () => {
   let second = "";

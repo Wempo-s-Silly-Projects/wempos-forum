@@ -67,19 +67,6 @@ for (const [name, cloud, words] of [
   });
 }
 
-test("a pepper made by another build in the meantime is kept", { skip: windows }, () => {
-  const { status, output, calls } = deployCopy({ meanwhile: { secrets: ["PASSWORD_PEPPER"], members: 1 } }, REAL_ID);
-  assert.equal(status, 0, output);
-  assert.ok(!calls.at(-1)?.args.includes("--secrets-file"));
-});
-
-test("a newer build that migrated in the meantime isn't replaced", { skip: windows }, () => {
-  const { status, output, did } = deployCopy({ meanwhile: { applied: ["0001_first.sql", "0002_later.sql"] } }, REAL_ID);
-  assert.equal(status, 1);
-  assert.match(output, /0002_later\.sql/);
-  assert.ok(!did.includes("deploy"));
-});
-
 test("an owner's own edit changes the version stamp, so browsers fetch it", { skip: windows }, () => {
   const stamp = (text: string) => deployCopy({}, REAL_ID, (_base, copy) => {
     writeFileSync(join(copy, "migrations/0001_first.sql"), text);
