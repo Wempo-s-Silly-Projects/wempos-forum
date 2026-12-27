@@ -325,3 +325,21 @@ test("bookmark reminders: sent once, and only for a saved post you can still rea
   assert.deepEqual(run("SELECT user_id, reply_id, label FROM notifications"), [{ user_id: ANN, reply_id: 1, label: "bookmark:reminder" }]);
   assert.equal(run("SELECT COUNT(*) AS n FROM bookmark_reminders")[0].n, 0);
 });
+
+test("a tag's posts come a page at a time, none twice and none missed", async () => {
+  const { post, run, owner, guest } = await forum();
+  await owner("admin/tags", "POST", { slug: "one", label: "One" });
+  for (let id = 1; id <= 45; id += 1) {
+    post(id, ANN, { visibility: id === 30 ? "hidden" : "public" });
+    run("INSERT INTO thread_tags (post_id, tag_id) VALUES (?, 1)", id);
+  }
+  const seen = [];
+  let next = "";
+  do {
+    const { body } = await guest(`tags/one/posts${next}`);
+    seen.push(...idsOf(body.threads));
+    next = body.nextBefore && `?before=${body.nextBefore}`;
+  } while (next && seen.length < 100);
+  assert.deepEqual(seen, Array.from({ length: 45 }, (_, index) => 45 - index).filter((id) => id !== 30));
+  assert.equal((await guest("tags/one/posts?before=soon")).status, 400);
+});

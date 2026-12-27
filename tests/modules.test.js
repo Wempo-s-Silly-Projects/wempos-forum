@@ -78,3 +78,11 @@ test("the owner's row turns a module on", async () => {
   assert.ok((await optInClientModuleIds(env)).includes("banner"));
   assert.ok(!(await offClientModuleIds(env)).includes("banner"));
 });
+
+test("only these modules start switched on", () => {
+  // A new feature ships off. One that changes this list needs Wempo's word.
+  assert.deepEqual(MODULES.filter((entry) => entry.default === "on").map(({ id }) => id).sort(), [
+    "analytics", "automod", "captcha", "embeds", "emoji-picker", "fun", "link-previews", "polls", "saturday-fools",
+    "translate", "wall", "web-vitals",
+  ]);
+});
