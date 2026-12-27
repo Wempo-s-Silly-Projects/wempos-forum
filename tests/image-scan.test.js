@@ -327,13 +327,14 @@ test("clear pictures are asked about again after about three months", async () =
 });
 
 test("an imported picture only comes along when the scanner says it's clear", async () => {
-  for (const [answer, pictures] of [["no-known-match", 1], ["csam", 0], [500, 0]]) {
+  // Clear: in. A match: listed. No answer: the post waits for the next try, nothing is listed.
+  for (const [answer, ...wanted] of [["no-known-match", 1, 0, 1], ["csam", 0, 1, 1], [500, 0, 0, 0]]) {
     const { env, provider, count } = await setup();
     provider.answer = answer;
     const jobId = await createImportJob(env, { source: "phpbb", communityName: "old" });
     await writeMembers(env, jobId, [{ sourceId: "m", displayName: "Mo", sourceUsername: "mo" }]);
     const post = { sourceId: "p", placeId: "x", authorId: "m", createdAt: 5, body: "look", topicId: null, images: [{ sourceId: "i", url: "https://old.example/i.png" }] };
     await writePosts(env, jobId, [post], async () => dot(3));
-    assert.deepEqual([count("attachments"), count("import_missing"), count("import_posts")], [pictures, 1 - pictures, 1], String(answer));
+    assert.deepEqual([count("attachments"), count("import_missing"), count("import_posts")], wanted, String(answer));
   }
 });
