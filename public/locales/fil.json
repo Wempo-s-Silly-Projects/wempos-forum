@@ -1992,6 +1992,8 @@
   "modules.desc.wempogpt": "sumasagot kapag na-mention sa pampublikong chatroom o sa pribadong DM. ang usapang pinag-imbitahan lang dito ang ginagamit bilang konteksto.",
   "modules.label.clefSorter": "Unang pag-uuri gamit ang Clef-flash",
   "modules.desc.clefSorter": "hayaang tahimik na uriin ng clef-flash ang mga bagong post at mensahe para sa posibleng spam o pang-aabuso, tapos ipadala sa pila ng AutoMod ang mga resultang mataas ang kumpiyansa nito. hindi ito kailanman kumikilos nang mag-isa :3",
+  "modules.label.lookout": "Lookout (tagabasa ng mga post buong araw at gabi)",
+  "modules.desc.lookout": "Binabasa ang bawat bagong pampublikong post at sagot sa loob ng isa o dalawang minuto, araw at gabi, at ipinapadala sa pila ng AutoMod ang posibleng spam, pang-aabuso, pagbabanta o kumalat na personal na impormasyon. Hindi ito kailanman nagtatago o nagba-ban: ang mga admin ang laging nagpapasya.",
   "modules.label.translate": "Awtomatikong isalin ang mga post",
   "modules.desc.translate": "Ang mga post sa ibang wika ay lalabas sa wika mo, may button para sa orihinal. Ipinapadala ang teksto sa Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] sa post ay nagiging checkbox.",

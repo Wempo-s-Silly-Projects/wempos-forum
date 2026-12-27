@@ -1992,6 +1992,8 @@
   "modules.desc.wempogpt": "Manoppe yanggen ma tag gue' gi publiko na chat pat gi privåo na DM. Ayu ha' na kombetsasion ma usa.",
   "modules.label.clefSorter": "clef-flash first-pass sorting",
   "modules.desc.clefSorter": "let clef-flash quietly sort new posts and messages for possible spam or abuse, then send high-confidence results to the automod queue. it never takes action on its own :3",
+  "modules.label.lookout": "Lookout (manaitai i mensåhi ha'åni yan puengi)",
+  "modules.desc.lookout": "Ha taitai kada nuebu na mensåhi publiku yan respuesta gi unu pat dos minutu, ha'åni yan puengi, ya ha na'hånåo i siña na spam, abusu, amenasa pat infotmasion personåt ni' humuyong guato gi AutoMod. Ti ha na'atok pat ha prohibe håfa na'ña: i atministradot siha manmandisidi todu i tiempo.",
   "modules.label.translate": "Tradusi i tinige' siha otomatikamente",
   "modules.desc.translate": "posts in another language show up in yours, with a button for the original. post text goes to Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] gi post manmama'tinas kahon chek.",

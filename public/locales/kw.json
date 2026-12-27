@@ -1992,6 +1992,8 @@
   "modules.desc.wempogpt": "ow korthybi pan vydh henwys y'n keskows poblek po yn DM privedh. an keskows na yn unnik a vydh devnydhys avel kettesten.",
   "modules.label.clefSorter": "clef-flash first-pass sorting",
   "modules.desc.clefSorter": "let clef-flash quietly sort new posts and messages for possible spam or abuse, then send high-confidence results to the automod queue. it never takes action on its own :3",
+  "modules.label.lookout": "Lookout (redyer postow dydh ha nos)",
+  "modules.desc.lookout": "Ev a red pub post poblek ha gorthyp nowydh kyns penn unn vynysen po diw, dydh ha nos, hag a dhannvon spam, tebelgows, godrosow po kedhlow personel diskudhys possybyl dhe lost AutoMod. Ny wra nevra kudha na difenna travyth: an venystroryon a ervir pub prys.",
   "modules.label.translate": "Treylya postow yn awtomatek",
   "modules.desc.translate": "Postow yn yeth aral a vydh diskwedhys y'th yeth jy, gans boton rag an derowel. An tekst a wra mos dhe Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] yn post a dhe ha bos boksow checkya.",

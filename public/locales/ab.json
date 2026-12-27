@@ -1992,6 +1992,8 @@
   "modules.desc.wempogpt": "answers when mentioned in the public chatroom or a private dm. only the invited conversation is used as context.",
   "modules.label.clefSorter": "Clef-flash актәи аҳәаԥшра",
   "modules.desc.clefSorter": "let clef-flash quietly sort new posts and messages for possible spam or abuse, then send high-confidence results to the automod queue. it never takes action on its own :3",
+  "modules.label.lookout": "Lookout (ҽнагьы-уахгьы аҭыжьымҭақәа аԥхьаҩ)",
+  "modules.desc.lookout": "Иҿыцу, зегьы ирбо аҭыжьымҭеи аҭаки зегьы минуҭк-ҩ-минуҭк рыла дрыԥхьоит, уахгьы-ҽнагьы, насгьы спам, аҵәҳәара, ашәарҭадара ма ихадоу ахатәы информациа ацәырҵра ыҟазар ҳәа агәҩара зцу AutoMod ахь иаишьҭуеит. Уи акгьы аҵәахӡом, аӡәгьы диԥкӡом: аӡбара еснагь админцәа роуп изтәу.",
   "modules.label.translate": "Аҭыжьымҭақәа автоматикала реиҭагара",
   "modules.desc.translate": "posts in another language show up in yours, with a button for the original. post text goes to Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] in a post turn into checkboxes.",

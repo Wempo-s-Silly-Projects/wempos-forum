@@ -1992,6 +1992,8 @@
   "modules.desc.wempogpt": "Risponde quandu hè mentuvatu in a chjachjarata publica o in un messaghju privatu. Solu a cunversazione induve hè statu invitatu hè aduprata cum'è cuntestu.",
   "modules.label.clefSorter": "Prima cernita cù Clef-flash",
   "modules.desc.clefSorter": "lasciate chì Clef-flash cerna in silenziu i novi messaghji, publichi è privati, per truvà spam o abusi pussibuli, è mandi i casi quasi sicuri à a fila d'AutoMod. Ùn face mai nunda da per ellu :3",
+  "modules.label.lookout": "Lookout (lettore di messaghji ghjornu è notte)",
+  "modules.desc.lookout": "Leghje ogni novu messaghju publicu è risposta in un minutu o dui, ghjornu è notte, è manda u spam, l'abusi, e minacce o i dati persunali sparsi pussibuli à a fila d'AutoMod. Ùn piatta nè ùn bandisce mai nunda: sò sempre l'amministratori chì decidenu.",
   "modules.label.translate": "Traduce i messaghji autumaticamente",
   "modules.desc.translate": "I messaghji in un'altra lingua si mostranu in a vostra, cù un buttone per l'uriginale. U testu di i messaghji và à Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] in un messaghju diventanu casette.",

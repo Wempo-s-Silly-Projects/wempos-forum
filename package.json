@@ -69,6 +69,7 @@
     "twemoji:build": "node scripts/emoji/build.ts",
     "forumfont:build": "node scripts/forum-font/build.ts",
     "emoji:data": "node scripts/emoji-data.ts",
+    "filter:safe-words": "node scripts/build-filter-safe-words.ts",
     "preview:beta": "node scripts/preview-beta.ts"
   },
   "devDependencies": {
@@ -101,6 +102,7 @@
     "css-tree": "^3.2.1",
     "escape-html": "^1.0.3",
     "file-type": "^22.4.0",
+    "franc": "6.2.0",
     "fresh": "^3.0.0",
     "image-dimensions": "^2.6.0",
     "ipaddr.js": "^2.5.0",

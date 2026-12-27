@@ -1992,6 +1992,8 @@
   "modules.desc.wempogpt": "Imayankha mukaitchula pa macheza a anthu onse kapena mu DM yachinsinsi. Imagwiritsa ntchito macheza amenewo okha.",
   "modules.label.clefSorter": "Kusankha koyamba kwa Clef-flash",
   "modules.desc.clefSorter": "lolani clef-flash isanje mwakachetechete mapositi ndi mauthenga atsopano kuti ipeze omwe angakhale sipamu kapena chipongwe, kenako itumize omwe ikutsimikiza kwambiri ku mzere wa AutoMod. siichita kanthu yokha konse :3",
+  "modules.label.lookout": "Lookout (wowerenga mapositi usana ndi usiku)",
+  "modules.desc.lookout": "Imawerenga positi ndi yankho lililonse latsopano la onse pasanathe mphindi imodzi kapena ziwiri, usana ndi usiku, ndipo imatumiza zomwe zingakhale spam, chipongwe, ziopsezo kapena zambiri zaumwini zotulutsidwa ku mzere wa AutoMod. Siibisa kapena kuletsa chilichonse: oyang'anira ndiwo amasankha nthawi zonse.",
   "modules.label.translate": "kumasulira mapositi kokha",
   "modules.desc.translate": "mapositi a chilankhulo china amaoneka m'chilankhulo chanu, ndi batani loonera choyambirira. mawu a positiyo amapita ku Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] mu positi zimasanduka mabokosi osankha.",

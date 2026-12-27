@@ -1992,6 +1992,8 @@
   "modules.desc.wempogpt": "respondas, kiam oni mencias ĝin en la publika babilejo aŭ en privata mesaĝo. nur la konversacio, al kiu ĝi estis invitita, estas uzata kiel kunteksto.",
   "modules.label.clefSorter": "Unua ordigo per Clef-flash",
   "modules.desc.clefSorter": "lasu clef-flash kviete ordigi novajn afiŝojn kaj mesaĝojn laŭ ebla spamo aŭ misuzo kaj poste sendi la tre certajn trovojn al la vico de AutoMod. ĝi neniam agas mem :3",
+  "modules.label.lookout": "Lookout (ĉiuhora leganto de afiŝoj)",
+  "modules.desc.lookout": "Legas ĉiun novan publikan afiŝon kaj respondon ene de unu-du minutoj, tage kaj nokte, kaj sendas eblan spamon, misuzon, minacojn aŭ likitajn personajn informojn al la vico de AutoMod. Ĝi neniam kaŝas aŭ forbaras ion: ĉiam decidas la administrantoj.",
   "modules.label.translate": "Aŭtomate traduki afiŝojn",
   "modules.desc.translate": "Afiŝoj en alia lingvo aperas en via, kun butono por la originalo. La teksto iras al Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] en afiŝo fariĝas markobutonoj.",

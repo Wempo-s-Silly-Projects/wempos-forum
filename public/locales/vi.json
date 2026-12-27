@@ -1992,6 +1992,8 @@
   "modules.desc.wempogpt": "Trả lời khi được nhắc tên trong phòng chat công khai hoặc tin nhắn riêng. Chỉ cuộc trò chuyện đã mời nó vào được dùng làm ngữ cảnh.",
   "modules.label.clefSorter": "Lọc sơ bộ bằng Clef-flash",
   "modules.desc.clefSorter": "để clef-flash lặng lẽ phân loại bài viết và tin nhắn mới có thể là spam hoặc lạm dụng, rồi gửi những kết quả có độ chắc chắn cao vào hàng chờ AutoMod. nó không bao giờ tự hành động :3",
+  "modules.label.lookout": "Lookout (đọc bài viết suốt ngày đêm)",
+  "modules.desc.lookout": "Đọc mọi bài viết và trả lời công khai mới trong vòng một đến hai phút, cả ngày lẫn đêm, rồi gửi những gì có thể là spam, lạm dụng, đe dọa hoặc lộ thông tin cá nhân vào hàng đợi AutoMod. Nó không bao giờ ẩn hay cấm bất cứ thứ gì: quản trị viên luôn là người quyết định.",
   "modules.label.translate": "Tự động dịch bài viết",
   "modules.desc.translate": "Bài viết bằng ngôn ngữ khác sẽ hiện bằng ngôn ngữ của bạn, kèm nút xem bản gốc. Văn bản được gửi tới Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] trong bài viết thành ô đánh dấu.",

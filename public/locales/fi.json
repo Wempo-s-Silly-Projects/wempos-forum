@@ -1992,6 +1992,8 @@
   "modules.desc.wempogpt": "Vastaa, kun se mainitaan julkisessa chatissa tai yksityisviestissä. Kontekstina käytetään vain sitä keskustelua, johon se on kutsuttu.",
   "modules.label.clefSorter": "Clef-flash-esilajittelu",
   "modules.desc.clefSorter": "anna clef-flashin lajitella hiljaa uusia viestejä mahdollisen roskapostin tai häirinnän varalta ja lähettää varmimmat osumat AutoModin jonoon. se ei koskaan tee mitään omin päin :3",
+  "modules.label.lookout": "Lookout (ympäri vuorokauden viestejä lukeva)",
+  "modules.desc.lookout": "Lukee jokaisen uuden julkisen viestin ja vastauksen minuutissa tai parissa, yötä päivää, ja lähettää mahdollisen roskapostin, häirinnän, uhkaukset tai vuotaneet henkilötiedot AutoModin jonoon. Se ei koskaan piilota eikä estä mitään: ylläpitäjät päättävät aina.",
   "modules.label.translate": "Käännä viestit automaattisesti",
   "modules.desc.translate": "Muunkieliset viestit näytetään sinun kielelläsi, ja alkuperäiselle on oma painike. Teksti menee Cloudflare Workers AI:lle.",
   "modules.desc.checklist": "[ ] / [x] viestissä muuttuvat valintaruuduiksi.",

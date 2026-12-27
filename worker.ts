@@ -127,6 +127,7 @@ import { handleTutorialRoutes } from "./api/tutorial.ts";
 import { handleUserDirectoryRoutes } from "./api/user-directory.ts";
 import { handleWikiPostRoutes } from "./api/wiki-posts.ts";
 import { handleBookmarkReminderRoutes, runDueBookmarkReminders } from "./api/bookmark-reminders.ts";
+import { runLookoutTick } from "./api/lookout/lookout.ts";
 import { flushCounts, maybeFlushCounts } from "./api/core/write-behind.ts";
 import { handlePostVoteRoutes } from "./api/post-votes.ts";
 import { handlePublishedPageRoutes } from "./api/published-pages.ts";
@@ -748,6 +749,14 @@ export default {
         if (reminders.sent || reminders.dropped) console.info("bookmark reminders", reminders);
       } catch (error) {
         console.error("bookmark reminders sweep failed:", error instanceof Error ? error.message : "unknown");
+      }
+      // Lookout: reads every new public post within a minute or two, report
+      // only (one settings read and nothing else while the module is off).
+      try {
+        const lookout = await runLookoutTick(env);
+        if (lookout.read || lookout.reported || lookout.raid) console.info("lookout", lookout);
+      } catch (error) {
+        console.error("lookout sweep failed:", error instanceof Error ? error.message : "unknown");
       }
       // Community import (api/import/jobs.ts): one bounded step of the
       // active job, if any (one small read and nothing else otherwise).

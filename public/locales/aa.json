@@ -1992,6 +1992,8 @@
   "modules.desc.wempogpt": "answers when mentioned in the public chatroom or a private dm. only the invited conversation is used as context.",
   "modules.label.clefSorter": "clef-flash first-pass sorting",
   "modules.desc.clefSorter": "let clef-flash quietly sort new posts and messages for possible spam or abuse, then send high-confidence results to the automod queue. it never takes action on its own :3",
+  "modules.label.lookout": "Lookout (ayróobih kulli saaku kutbe kitba)",
+  "modules.desc.lookout": "Cusub kulli ummattah kitbat kee gaxsa inki hinnay namma daqiiqah addat, bar kee laqo xiiqah, kaadu spam, qaxxaq, meysiisiyya hinnay yuybulleh yan nafsi macluumaat takkem duuddah tan wayta AutoMod safrat fartaah. Inkittinnah tu ma dummuswaa, ma diggoysa: admin kulli saaku qaddoysa.",
   "modules.label.translate": "auto-translate posts",
   "modules.desc.translate": "posts in another language show up in yours, with a button for the original. post text goes to Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] in a post turn into checkboxes.",

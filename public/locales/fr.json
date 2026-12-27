@@ -1992,6 +1992,8 @@
   "modules.desc.wempogpt": "Répond quand on le mentionne dans le chat public ou dans un MP. Seule la conversation où on l’invite lui sert de contexte.",
   "modules.label.clefSorter": "Premier tri par Clef-flash",
   "modules.desc.clefSorter": "laisse clef-flash trier discrètement les nouveaux posts et messages pour repérer un éventuel spam ou abus, puis envoyer les résultats dont il est très sûr dans la file d'AutoMod. il n'agit jamais tout seul :3",
+  "modules.label.lookout": "Lookout (lecteur de messages jour et nuit)",
+  "modules.desc.lookout": "Lit chaque nouveau message et chaque réponse publics en une minute ou deux, jour et nuit, et envoie dans la file d'AutoMod les spams, abus, menaces ou fuites d'infos personnelles possibles. Il ne masque et ne bannit jamais rien : ce sont toujours les admins qui décident.",
   "modules.label.translate": "Traduire les posts automatiquement",
   "modules.desc.translate": "Les posts dans une autre langue s'affichent dans la tienne, avec un bouton pour l'original. Le texte des posts part chez Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] dans un post deviennent des cases à cocher.",

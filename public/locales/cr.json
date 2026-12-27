@@ -1992,6 +1992,8 @@
   "modules.desc.wempogpt": "answers when mentioned in the public chatroom or a private dm. only the invited conversation is used as context.",
   "modules.label.clefSorter": "clef-flash first-pass sorting",
   "modules.desc.clefSorter": "let clef-flash quietly sort new posts and messages for possible spam or abuse, then send high-confidence results to the automod queue. it never takes action on its own :3",
+  "modules.label.lookout": "Lookout (ᑳᐊᔭᒥᐦᑖᐟ ᒪᓯᓇᐦᐃᑲᓇ ᑮᓯᑳᐤ ᑎᐱᐢᑳᐤ)",
+  "modules.desc.lookout": "ᐊᔭᒥᐦᑖᐤ ᑲᐦᑭᔭᐤ ᐅᐢᑭ ᑲᐦᑭᔭᐘᔭᐠ ᒪᓯᓇᐦᐃᑲᓇ ᐁᑿ ᓇᐢᑵᐘᓯᐦᑕᐏᓇ ᐯᔭᐠ ᐊᐦᐴ ᓃᓱ ᒥᓂᐢᐠ, ᑮᓯᑳᐤ ᑎᐱᐢᑳᐤ, ᐁᑿ spam, ᒪᒋ ᐱᑯᐢᑫᐏᐣ, ᑯᐢᑖᒋᐦᐃᐍᐏᓇ ᐊᐦᐴ ᐁᐃᔑ ᐃᔨᓂᐃᐧᐟ ᐋᒋᒧᐏᓇ AutoMod ᐃᐦᑕ ᐃᓯᑕᐢᑕᐤ᙮ ᓇᒨᔭ ᐐᐦᑳᐟ ᑫᑳᐟ ᑳᑖᐤ ᐊᐦᐴ ᓇᑭᓀᐤ: ᐅᑭᒫᐘᐠ ᑖᐱᑕᐤ ᐃᑖᔨᐦᑕᒧᒃ᙮",
   "modules.label.translate": "auto-translate posts",
   "modules.desc.translate": "posts in another language show up in yours, with a button for the original. post text goes to Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] in a post turn into checkboxes.",
