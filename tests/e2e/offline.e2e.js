@@ -20,7 +20,7 @@
 
 // Without a line: a member reads what they opened before, and what they write
 // goes out once, when the line is back. Signing out leaves nothing.
-/* global caches, document, indexedDB, location, requestAnimationFrame */
+/* global caches, document, indexedDB */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { after, before, test } from "node:test";
@@ -54,31 +54,9 @@ after(async () => {
   await forum?.stop();
 });
 
-// Temporary: what it looked like when a wait failed.
-const look = async (page, wait, selector) => {
-  try {
-    return await wait;
-  } catch (error) {
-    const seen = await page.evaluate(async (wanted) => {
-      let frames = 0;
-      const count = () => { frames += 1; requestAnimationFrame(count); };
-      requestAnimationFrame(count);
-      await new Promise((done) => { setTimeout(done, 1000); });
-      const box = document.querySelector(wanted)?.getBoundingClientRect();
-      const texts = Object.fromEntries(["#status-message", "#error-message", ".form-error", ".waiting-replies"].map((name) => [name, document.querySelector(name)?.textContent.slice(0, 200)]));
-      return {
-        frames, count: document.querySelectorAll(wanted).length, top: box?.top, bottom: box?.bottom, high: globalThis.innerHeight, y: globalThis.scrollY,
-        hidden: document.hidden, focus: document.hasFocus(), online: navigator.onLine, controlled: Boolean(navigator.serviceWorker?.controller), texts, at: location.href,
-      };
-    }, selector).catch(String);
-    process.stdout.write(`DIAG ${selector} ${JSON.stringify(seen)}\n`);
-    throw error;
-  }
-};
 
 async function memberWithPost(name) {
   const member = await visitor(PHONE);
-  member.page.on("console", (message) => { if (["error", "warning"].includes(message.type())) process.stdout.write(`DIAG ${name} ${message.text().slice(0, 300)}\n`); });
   await signUp(member, name);
   const { id } = await member.expectStatus(201, "POST", "/api/posts", { body: `# a day by the sea\n\n${name} saw a ||whale||`, board: "general" });
   await member.expectStatus(201, "POST", `/api/posts/${id}/replies`, { body: "what a day" });
@@ -151,7 +129,7 @@ test("a reply without a line waits, then goes out once", async () => {
   await page.locator('form[data-form="reply"] button[type="submit"]').click();
 
   const waiting = page.locator(".pending-reply");
-  await look(page, waiting.waitFor(), ".pending-reply");
+  await waiting.waitFor();
   assert.ok((await waiting.innerText()).includes("written in a tunnel"));
   assert.equal(await box.inputValue(), "");
   assert.ok((await page.locator("#status-message").innerText()).trim());
