@@ -28,7 +28,7 @@
 //
 // Staff can't edit or delete someone's post here; hiding one is moderation.
 import { aiAfterEdit } from "./ai/after-write.js";
-import { archivePostsStatement } from "./core/archive.js";
+import { markDeletedPostsStatement } from "./core/archive.js";
 import { assertCanPublish, assertNotBanned, readSession, requireStaff, requireUser } from "./core/auth.js";
 import { GENERAL_BOARD, SUGGESTIONS_BOARD } from "./core/boards.js";
 import { db, nowSeconds, rows, wroteRow } from "./core/db.js";
@@ -107,7 +107,7 @@ async function history(request, env, ctx, idText) {
 /**
  * Deletes a member's own post or reply. A post takes all its replies with it.
  * A reply doesn't: the ones under it move up to the post, so nobody else's
- * words are lost. What goes is copied to the archive first.
+ * words are lost.
  */
 export async function deleteOwnPost(env, user, idText) {
   const post = await findPost(env, user, idText);
@@ -116,10 +116,10 @@ export async function deleteOwnPost(env, user, idText) {
   const reply = isReply(post);
   const database = db(env);
   const results = await database.batch([
-    archivePostsStatement(database, {
+    markDeletedPostsStatement(database, {
       where: reply ? "p.id = ?" : "p.id = ? OR p.parent_id = ? OR p.parent_id IN (SELECT id FROM posts WHERE parent_id = ?)",
       binds: reply ? [postId] : [postId, postId, postId],
-      reason: "post-delete", at: nowSeconds(), byId: user.id, byName: user.username,
+      reason: "post-delete", at: nowSeconds(), byId: user.id,
     }),
     // Before the delete, or the database would remove them along with it.
     ...(reply ? [database.prepare("UPDATE posts SET parent_id = ? WHERE parent_id = ?").bind(post.parent_id, postId)] : []),

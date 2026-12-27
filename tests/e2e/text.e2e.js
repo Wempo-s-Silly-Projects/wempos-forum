@@ -114,7 +114,7 @@ test("a new account's links are text with the address, and nothing they link to 
   for (const author of [null, { isNew: false, role: "member" }, { isNew: true, role: "admin" }, { isNew: true, role: "owner" }]) {
     await show(page, body, { author });
     assert.equal(await card.locator(".plain-link").count(), 0);
-    assert.ok((await links()).includes("https://bad.example/x"));
+    assert.ok(new Set(await links()).has("https://bad.example/x"));
     assert.equal(await card.locator(".json-tree-toggle").count(), 1);
   }
   await close();
