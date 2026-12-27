@@ -33,7 +33,7 @@ const modules = [
   [() => import("./kids.js"), { pages: ["kids-consent", "kids-setup", "kids-parent", "kids-review"] }],
   [() => import("./banned.js"), { pages: ["banned"], forms: ["ban-appeal"] }],
   [() => import("./settings.js"), { pages: ["settings"] }],
-  [() => import("./account.js"), { actions: ["download-my-data", "delete-account"], forms: ["accounts-v2-upgrade"] }],
+  [() => import("./account.js"), { actions: ["download-my-data"], forms: ["accounts-v2-upgrade", "delete-account"] }],
   [() => import("./security.js"), {
     actions: ["sessions-sign-out-others"], forms: ["password", "recovery-email", "recovery-email-remove"],
   }],

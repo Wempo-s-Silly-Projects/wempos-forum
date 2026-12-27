@@ -214,12 +214,20 @@ test("account delete: works after editing somebody else's wiki post, whose old v
   post(1, 1, null);
   post(3, 2, null);
   run("INSERT INTO post_edits (post_id, editor_id, body, edited_at) VALUES (1, 1, 'mine', ?), (3, 1, 'before Ann', ?), (3, 2, 'before Ben', ?)", NOW, NOW, NOW);
-  assert.deepEqual(await (await caller(env, 1))("POST", "/api/me/delete"), { deleted: true });
+  assert.deepEqual(await (await caller(env, 1))("POST", "/api/me/delete", { currentPassword: PASSWORD }), { deleted: true });
   assert.equal(await one("SELECT id FROM users WHERE id = 1"), null);
   assert.deepEqual((await env.FORUM_DB.prepare("SELECT post_id, editor_id, body FROM post_edits ORDER BY id").all()).results.map((row) => ({ ...row })), [
     { post_id: 3, editor_id: 2, body: "before Ann" },
     { post_id: 3, editor_id: 2, body: "before Ben" },
   ]);
+});
+
+test("account delete: asks for the password", async () => {
+  const { env, one } = await forum();
+  const ann = await caller(env, 1);
+  await rejects(ann("POST", "/api/me/delete", {}), 400);
+  await rejects(ann("POST", "/api/me/delete", { currentPassword: PASSWORD + "x" }), 401);
+  assert.equal((await one("SELECT id FROM users WHERE id = 1")).id, 1);
 });
 
 test("account delete: keeps no copy of any post, marks other members' replies it takes, clears personal rows, works while banned", async () => {
@@ -232,7 +240,7 @@ test("account delete: keeps no copy of any post, marks other members' replies it
   run("INSERT INTO bans (id, user_id, reason, created_by, created_at) VALUES (7, 1, 'spam', 3, ?)", NOW);
   run("INSERT INTO site_settings (key, value, updated_at) VALUES ('translate_off.1', '1', ?), ('hide_profile.1', '1', ?), ('hide_profile.2', '1', ?)", NOW, NOW, NOW);
   const ann = await caller(env, 1);
-  assert.deepEqual(await ann("POST", "/api/me/delete"), { deleted: true });
+  assert.deepEqual(await ann("POST", "/api/me/delete", { currentPassword: PASSWORD }), { deleted: true });
   assert.equal(await one("SELECT id FROM users WHERE id = 1"), null);
   assert.deepEqual((await env.FORUM_DB.prepare("SELECT id FROM posts").all()).results.map(({ id }) => id), [3]);
   const archived = (await env.FORUM_DB.prepare("SELECT original_post_id AS id, author_name, body, board, visibility, deleted_because, deleted_by_name, idempotency_key FROM post_archive ORDER BY 1").all()).results;
@@ -241,5 +249,5 @@ test("account delete: keeps no copy of any post, marks other members' replies it
   ], "only an empty marker for the reply somebody else could send again");
   assert.equal(await one("SELECT id FROM bans WHERE user_id = 1"), null);
   assert.deepEqual((await env.FORUM_DB.prepare("SELECT key FROM site_settings WHERE key LIKE '%.1' OR key LIKE '%.2'").all()).results.map(({ key }) => key), ["hide_profile.2"]);
-  await rejects(ann("POST", "/api/me/delete"), 401);
+  await rejects(ann("POST", "/api/me/delete", { currentPassword: PASSWORD }), 401);
 });

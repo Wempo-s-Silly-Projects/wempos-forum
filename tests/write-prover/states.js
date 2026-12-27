@@ -24,6 +24,7 @@
 // "ACTION | what changed": [change, body, whole, headers]. `change(made, asker)` runs after the
 // action's own recipe wrote what it needs, so only that one thing is different.
 // `body` is mixed into the request's own; `whole()` replaces it. `headers` go on top.
+import { AGE_HOLD_REPORT_REASON } from "../../api/core/member-facts.js";
 import { png } from "../helpers/png.js";
 import { DAY, PEOPLE, SECRETS, TOTP_SECRET, add, all, get, networkHash, now, run, sha256Hex } from "./world.js";
 
@@ -81,6 +82,25 @@ const subscribed = [({ id }, { me }) => {
   add("notification_prefs", { user_id: COLLEAGUE, muted: "subscription", updated_at: now() });
   add("thread_mutes", { user_id: ADMIN, post_id: id, created_at: now() });
 }];
+/** They have as many as they may: `row(n, me)` is one of them. */
+const full = (table, most, row) => [(made, { me }) => {
+  if (!me) return;
+  for (let n = 0; n < most; n += 1) add(table, { created_at: now(), ...row(n, me) });
+}];
+const claiming = [() => { add("site_settings", { key: "setting.reviewable_claiming", value: "required", updated_at: now() }); }];
+/** Every authenticator code of this half minute was typed before. */
+const codeUsed = [() => { run("INSERT OR REPLACE INTO totp_used_steps (user_id, last_step) SELECT id, ? FROM users", Math.floor(now() / 30)); }];
+const letter = async (user, purpose = "verify") => { add("email_tokens", { token_hash: await sha256Hex(`${purpose} letter`), user_id: user, purpose, ...(purpose === "verify" ? { email: "old@example.test", consent_version: "1" } : {}), created_at: now(), expires_at: now() + HOUR }); };
+/** Everything a thief could have left open: letters, a sign-in key, a half-done sign-in, an offer to hand the forum over. */
+const leaveOpen = async (user) => {
+  await letter(user);
+  await letter(user, "reset");
+  add("passkeys", { user_id: user, credential_id: "left-open", public_key: "x", name: "key", created_at: now() });
+  add("totp_challenges", { token_hash: "left-open", user_id: user, created_at: now(), expires_at: now() + HOUR });
+  session(user);
+  add("ownership_offers", { id: 1, from_id: user, to_id: user === ADMIN ? COLLEAGUE : ADMIN, created_at: now(), expires_at: now() + DAY });
+};
+const leftOpen = [async (made, { me }) => { if (me) await leaveOpen(me); }];
 const pictured = () => {
   const data = new FormData();
   data.set("body", "look at my snacks");
@@ -89,7 +109,85 @@ const pictured = () => {
   return data;
 };
 
+// Loose ends: what an action has to tidy up besides the thing itself. effects.js
+// says what a yes changes, so a clean-up that's forgotten shows there.
+const HASH = "ab".repeat(32);
+const session = (user) => add("sessions", { token_hash: "left-open", user_id: user, csrf_token: "c", created_at: now(), expires_at: now() + DAY });
+const secondFactors = [(made, { me }) => {
+  if (!me) return;
+  add("totp_backup_codes", { user_id: me, code_hash: "old", created_at: now() });
+  run("INSERT OR IGNORE INTO totp_algorithms (user_id, algorithm, created_at) VALUES (?, 'SHA1', ?)", me, now());
+}];
+const consent = (more) => add("parental_consents", { request_code: "KIDCODE1", method: "signed_form", public_posts_ok: 1, dms_ok: 0, reviewer_id: OWNER, consented_at: now(), ...more });
+const reported = (postId, holder = ADMIN) => {
+  const id = add("reports", { post_id: postId, reporter_id: BYSTANDER, reason: "rude", status: "open", created_at: now() });
+  add("report_claims", { report_id: id, staff_id: holder, claimed_at: now() });
+};
+const banNetwork = () => add("banned_ips", { ip_hash: "old network", ban_id: 1, created_at: now() });
+const gifOf = (hash) => add("gifs", { id: "left-open", hash, uploader_id: OTHER, mime: "image/gif", status: "approved", version: "v1", created_at: now() });
+const pinned = [({ id }) => {
+  for (const key of ["pin_until", "pin_board_only", `pin_cleared.${id}`]) setting(`${key}.${id}`, 1);
+}];
+const REPLIES = [({ id }) => { ownReply(id, id, BYSTANDER); }];
+const kid = PEOPLE.kid.id;
+/** Whatever hangs on one member and has to go when they go. */
+const belongings = async (user) => {
+  await leaveOpen(user);
+  add("banned_ips", { ip_hash: "old network", ban_id: add("bans", { user_id: user, reason: "x", created_at: 1, created_by: OWNER, revoked_at: 2 }), created_at: 1 });
+  setting(`translate_off.${user}`, 1);
+  setting(`hide_profile.${user}`, 1);
+  add("forum_tags", { slug: "theirs", label: "Theirs", created_by: user, created_at: 1 });
+  const theirs = add("posts", { author_id: user, body: "mine", created_at: 1, last_activity_at: 1, board: "general", visibility: "public" });
+  ownReply(theirs, theirs, COLLEAGUE);
+};
+
 export const STATES = {
+  // Loose ends.
+  "POST /api/me/totp/disable | with loose ends": secondFactors,
+  "PUT /api/posts/:id/tags | with loose ends": [({ id }) => { add("forum_tags", { id: 2, slug: "old", label: "Old", created_by: 1, created_at: 1 }); add("thread_tags", { post_id: id, tag_id: 2 }); }],
+  "POST /api/admin/reports/:id/resolve | with loose ends": [({ id }) => { add("report_claims", { report_id: id, staff_id: ADMIN, claimed_at: now() }); }],
+  "POST /api/admin/bulk-hide | with loose ends": [({ id }) => reported(id)],
+  "POST /api/admin/attachments/:id/approve | with loose ends": [() => { run("INSERT INTO revoked_attachment_hashes (hash, revoked_at, revoked_by) SELECT hash, 1, ? FROM attachments", OWNER); }],
+  "POST /api/admin/attachments/:id/reject | one that was approved | with loose ends": [() => gifOf(get("SELECT hash FROM attachments").hash)],
+  "POST /api/admin/appeals/:id/approve | with loose ends": [banNetwork],
+  "DELETE /api/admin/users/:id/bans | with loose ends": [banNetwork],
+  "POST /api/admin/cases/:case/overturn | with loose ends": [() => {
+    const { id, user_id: user } = get("SELECT id, user_id FROM mod_cases WHERE public_id = 'ABCDEF0123'");
+    const ban = add("bans", { user_id: user, reason: "x", created_at: now(), created_by: OWNER, case_id: id });
+    run("UPDATE mod_cases SET outcome = 'ban', ban_id = ? WHERE id = ?", ban, id);
+    add("banned_ips", { ip_hash: "old network", ban_id: ban, created_at: now() });
+    add("mod_case_effects", { case_id: id, kind: "ban", target_table: "bans", target_id: ban, applied_at: now() });
+    add("appeals", { user_id: user, case_id: id, kind: "case", body: "please", status: "pending", created_at: now() });
+  }],
+  "POST /api/admin/kid-requests/:id/refuse | with loose ends": [() => { consent(); }],
+  "POST /api/auth/kid-setup | with loose ends": [() => { consent(); }],
+  "POST /api/kids/parent | they're 13 now | with loose ends": [() => { consent({ user_id: kid }); add("kid_tokens", { token_hash: "left-open", purpose: "parent", user_id: kid, created_at: now(), expires_at: now() + DAY }); }],
+  "POST /api/kids/parent | delete everything | with loose ends": [async () => { consent({ user_id: kid }); await belongings(kid); }],
+  "POST /api/admin/users/:id/erase | with loose ends": [() => belongings(BYSTANDER)],
+  "POST /api/admin/threads/:id/unpin | with loose ends": pinned,
+  "PUT /api/admin/threads/:id/pin-options | with loose ends": pinned,
+  "POST /api/admin/take-it-down/:id/remove | with loose ends": [({ second }) => {
+    add("attachments", { id: "left-open", post_id: second, created_by: OTHER, created_at: 1, mime: "image/png", version: "v1", status: "approved", hash: HASH, source_kind: "upload" });
+    gifOf(HASH);
+    add("community_emoji", { name: "leftopen", uploader_id: OTHER, mime: "image/png", data: new Uint8Array([1]), hash: HASH, status: "approved", version: "v1", created_at: 1 });
+  }],
+  "PUT /api/published-pages?post | with loose ends": [({ query }) => { setting(`published_page.${query.post}`, { slug: "old-address", at: 1, by: OWNER }); add("site_settings", { key: "published_slug.old-address", value: String(query.post), updated_at: 1 }); }],
+  "DELETE /api/published-pages?post | with loose ends": [({ query }) => { add("site_settings", { key: "published_slug.welcome-page", value: String(query.post), updated_at: 1 }); }],
+  "POST /api/users/:id/block | with loose ends": [(made, { me }) => { if (me && me !== BYSTANDER) { add("user_follows", { follower_id: me, followee_id: BYSTANDER, created_at: 1 }); add("user_follows", { follower_id: BYSTANDER, followee_id: me, created_at: 1 }); } }],
+  "POST /api/admin/move-board | with loose ends": REPLIES,
+  "POST /api/admin/move-reply | with loose ends": [({ id }) => { ownReply(id, id, COLLEAGUE); }, { reason: "to help" }],
+  "DELETE /api/posts/:id | with loose ends": REPLIES,
+  "POST /api/admin/users/:id/age-hold | with loose ends": [() => { add("profile_reports", { profile_user_id: BYSTANDER, reporter_id: OTHER, reason: AGE_HOLD_REPORT_REASON, status: "open", created_at: 1 }); }],
+  "POST /api/auth/password/forgot | with loose ends": [() => letter(OTHER, "reset")],
+  "POST /api/posts | naming somebody": [() => {}, { body: "hey @other look" }],
+  "POST /api/posts/:id/replies | naming somebody": [() => {}, { body: "hey @bystander look" }],
+  "POST /api/posts/:id/reports | the last one it takes": [({ id }) => {
+    run("UPDATE instance_modules SET enabled = 1 WHERE id = 'hide-post-sensitivity'");
+    setting("setting.hide_post_sensitivity", "high");
+    run("UPDATE users SET created_at = 1");
+    add("reports", { post_id: id, reporter_id: COLLEAGUE, reason: "rude", status: "open", created_at: now() });
+  }],
+
   // Links and codes work once, for one thing, for a while.
   "POST /api/auth/register | an invite code": invited(),
   "POST /api/auth/register | the invite code ran out": invited({ expires: 1 }),
@@ -100,6 +198,16 @@ export const STATES = {
   "POST /api/auth/email/verify | the link ran out": past("email_tokens"),
   "POST /api/auth/email/verify | a link for a new password": sql("UPDATE email_tokens SET purpose = 'reset'"),
   "POST /api/auth/totp | the code step ran out": past("totp_challenges"),
+  "POST /api/auth/totp | the code was used before": codeUsed,
+  "POST /api/me/totp/disable | the code was used before": codeUsed,
+  "POST /api/me/totp/backups/generate | the code was used before": codeUsed,
+  "DELETE /api/me/email | with things left open": leftOpen,
+  "PATCH /api/me/password | with things left open": leftOpen,
+  "POST /api/auth/password/reset | with things left open": [() => leaveOpen(OTHER)],
+  "POST /api/me/accounts-v2/upgrade | with things left open": leftOpen,
+  "POST /api/me/sessions/sign-out-others | with things left open": leftOpen,
+  "POST /api/auth/owner-recovery | with things left open": [async () => { await leaveOpen(ADMIN); add("bans", { user_id: ADMIN, reason: "x", created_at: now(), created_by: OWNER }); }],
+  "POST /api/me/delete | with things left open": leftOpen,
   "POST /api/auth/passkey | asked too long ago": past("webauthn_challenges"),
   "POST /api/auth/passkey | asked in another browser": sql("UPDATE webauthn_challenges SET session_hash = 'x'"),
   "POST /api/auth/passkey | a challenge for adding one": sql("UPDATE webauthn_challenges SET purpose = 'register'"),
@@ -164,6 +272,8 @@ export const STATES = {
 
   // Polls, votes and posts.
   "PUT /api/posts/:id/poll | closed by hand": sql("UPDATE polls SET closed_at = 1"),
+  "PATCH /api/posts/:id/poll | the poll is over": [({ id }) => { add("poll_deadlines", { post_id: id, closes_at: now() - 1 }); }, { closesIn: 3600, closed: undefined }],
+  "PATCH /api/posts/:id/poll | a later end": [({ id }) => { add("poll_deadlines", { post_id: id, closes_at: now() + DAY }); }, { closesIn: 3600, closed: undefined }],
   "DELETE /api/posts/:id/poll | closed by hand": sql("UPDATE polls SET closed_at = 1"),
   "DELETE /api/posts/:id/poll | the poll is over": [({ id }) => { add("poll_deadlines", { post_id: id, closes_at: now() - 1 }); }],
   "PUT /api/posts/:id/poll | an option of another poll": [() => {
@@ -178,6 +288,7 @@ export const STATES = {
   "POST /api/posts/:id/replies | slow mode, and they just replied": [({ id }, { me }) => { slow(id); if (me) ownReply(id, id, me); }],
   "POST /api/posts/:id/replies | slow mode, and they just replied to a reply": [({ id }, { me }) => { slow(id); if (me) ownReply(id, ownReply(id, id, BYSTANDER), me); }],
   "PUT /api/me/user-fields | filled in for good": [(made, { me }) => { run("UPDATE user_fields SET editable = 0"); if (me) add("user_field_values", { user_id: me, field_id: 1, value: "cake", updated_at: now() }); }],
+  "PUT /api/me/user-fields | emptied, but it was for good": [(made, { me }) => { run("UPDATE user_fields SET editable = 0"); if (me) add("user_field_values", { user_id: me, field_id: 1, value: "cake", updated_at: now() }); }, { values: { 1: "" } }],
   "PUT /api/drafts/:key | others have other drafts": [() => { add("user_drafts", { user_id: BYSTANDER, draft_key: "post:new:help", body: "mine", updated_at: now() }); }],
   "DELETE /api/emoji/:id | approved already": sql("UPDATE community_emoji SET status = 'approved'"),
 
@@ -185,6 +296,21 @@ export const STATES = {
   "POST /api/posts | with a picture, and newcomers' posts wait": [waiting[0], undefined, pictured],
   "POST /api/posts/:id/replies | newcomers' posts wait": waiting,
   "POST /api/admin/post-approvals/:id/approve | hidden for something else too": [({ id }) => { add("mod_holds", { target_kind: "post", target_id: id, holder_kind: "staff", holder_id: COLLEAGUE, created_at: now() }); }],
+
+  // One more than anybody may have.
+  "POST /api/me/bookmark-folders | they have twenty": full("bookmark_folders", 20, (n, me) => ({ user_id: me, name: `folder ${n}` })),
+  "POST /api/api-keys | they have five": full("api_keys", 5, (n, me) => ({ user_id: me, name: "robot", token_hash: `k${me}-${n}`, token_prefix: "x", scopes: "whoami" })),
+  "POST /api/me/passkeys | they have ten": full("passkeys", 10, (n, me) => ({ user_id: me, credential_id: `p${me}-${n}`, public_key: "x", name: "key" })),
+  "POST /api/sidebar-links | they have ten": full("sidebar_links", 10, (n, me) => ({ user_id: me, label: "a link", href: "/bookmarks", position: n })),
+  "POST /api/emoji | five of theirs are waiting": full("community_emoji", 5, (n, me) => ({ name: `waiting${n}`, uploader_id: me, mime: "image/png", data: new Uint8Array(1), hash: `e${n}`, status: "pending", version: "v1" })),
+  "POST /api/me/email | three letters this hour": full("email_sends", 3, (n, me) => ({ user_id: me, kind: "verify" })),
+  "POST /api/me/email | six letters today": full("email_sends", 6, (n, me) => ({ user_id: me, kind: "verify", created_at: now() - 5 * HOUR })),
+  "PUT /api/posts/:id/tags | four tags": [() => { for (const id of [2, 3, 4]) add("forum_tags", { id, slug: `tag-${id}`, label: `Tag ${id}`, created_by: OWNER, created_at: now() }); }, { tagIds: [1, 2, 3, 4] }],
+  "POST /api/auth/kid-request | fifty today": [() => { for (let n = 0; n < 50; n += 1) add("kid_requests", { code: `KIDCODE-${n}`, parent_email: "x", region: "FL", status: "waiting", created_at: now() }); }],
+  "POST /api/auth/register | their network made one today": [async () => {
+    add("site_settings", { key: "setting.max_new_accounts_per_registration_ip", value: "1", updated_at: now() });
+    add("site_settings", { key: `signup_ip.${new Date().toISOString().slice(0, 10)}.${await networkHash(NETWORK)}`, value: "1", updated_at: now() });
+  }, undefined, undefined, { "CF-Connecting-IP": NETWORK }],
 
   // Somebody already decided.
   "POST /api/me/cases/:case/appeal | they did already": appealed,
@@ -197,6 +323,7 @@ export const STATES = {
   "POST /api/admin/cases/:case/confirm | overturned already": decidedCase,
   "POST /api/admin/cases/:case/confirm | nothing to confirm": sql("UPDATE mod_cases SET status = 'active'"),
   "POST /api/admin/reports/:id/resolve | decided already": sql("UPDATE reports SET status = 'dismissed'"),
+  "POST /api/admin/reports/:id/resolve | nobody claimed it, but somebody has to": claiming,
   "POST /api/admin/reports/:id/claim | decided already": sql("UPDATE reports SET status = 'dismissed'"),
   "POST /api/admin/reports/:id/claim | somebody else has it": [({ id }) => { add("report_claims", { report_id: id, staff_id: COLLEAGUE, claimed_at: now() }); }],
   "POST /api/admin/take-it-down/:id/remove | decided already": sql("UPDATE ncii_requests SET status = 'declined'"),
@@ -227,6 +354,12 @@ const rings = (made, { by, me }) => {
 // All of them are in it on purpose, so nobody is a bystander here.
 rings.forAll = true;
 
+const nothingOpen = (user, ...kept) => {
+  const open = ["email_tokens", "passkeys", "totp_challenges"].filter((table) => !kept.includes(table)).filter((table) => get(`SELECT 1 FROM ${table} WHERE user_id = ?`, user));
+  if (get("SELECT 1 FROM ownership_offers WHERE from_id = ?", user)) open.push("ownership_offers");
+  return open.length ? `still open: ${open.join(", ")}` : null;
+};
+
 const isStaff = ({ by }) => ["admin", "admin-no-2fa", "owner"].includes(by);
 const newest = () => get("SELECT visibility FROM posts ORDER BY id DESC LIMIT 1").visibility;
 const staysHidden = (made, asker) => (newest() === "hidden" || isStaff(asker) ? null : "it's public without anybody looking at it");
@@ -236,6 +369,12 @@ const noSessions = (made, asker, user = OTHER) => (get("SELECT 1 FROM sessions W
 export const AFTER = {
   "POST /api/auth/password/reset": noSessions,
   "PATCH /api/me/password": (made, { me }) => (get("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?", me).n > 1 ? "their other devices are still signed in" : null),
+  "DELETE /api/me/email | with things left open": (made, { me }) => (get("SELECT 1 FROM email_tokens WHERE user_id = ?", me) ? "a link from an old letter still works" : null),
+  "POST /api/kids/parent | they're 13 now | with loose ends": () => (get("SELECT 1 FROM kid_tokens WHERE user_id = ?", kid) ? "the parent's other link still works" : null),
+  "PATCH /api/me/password | with things left open": (made, { me }) => nothingOpen(me),
+  "POST /api/auth/password/reset | with things left open": () => nothingOpen(OTHER, "passkeys"), // recovery-email.js: a new password by mail keeps those
+  "POST /api/me/accounts-v2/upgrade | with things left open": (made, { me }) => nothingOpen(me),
+  "POST /api/auth/owner-recovery | with things left open": () => nothingOpen(ADMIN),
   "POST /api/auth/owner-recovery": (made, asker) => noSessions(made, asker, PEOPLE.admin.id),
   "POST /api/relay/password-set": noSessions,
   "POST /api/admin/users/:id/bans": ({ id }, asker) => noSessions({}, asker, id),

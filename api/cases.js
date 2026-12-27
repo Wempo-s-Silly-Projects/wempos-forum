@@ -124,9 +124,16 @@ const change = (confirm) => async (request, env, ctx, publicId) => {
   return json({ case: await staffCase(db(env), publicId) });
 };
 
+// A second pair of eyes: an admin doesn't undo a case they made, or one about themselves. The owner can.
+async function assertSomebodyElses(env, publicId, staffId) {
+  const own = await db(env).prepare("SELECT 1 FROM mod_cases WHERE public_id = ?1 AND (created_by = ?2 OR user_id = ?2)").bind(publicId, staffId).first();
+  if (own) throw new HttpError(403, "you made this case or it's about you. ask another admin or the owner to undo it.");
+}
+
 async function overturn(request, env, ctx, publicId) {
   const user = await startStaffWrite(request, env, "");
   const reason = reasonIn(await readJson(request));
+  if (user.role !== "owner") await assertSomebodyElses(env, publicId, user.id);
   const { skipped, restoredPosts } = await overturnCase(env, publicId, { staffId: user.id, reason });
   updateSearchIndex(env, request, ctx, restoredPosts);
   return json({ case: await staffCase(db(env), publicId), skipped });

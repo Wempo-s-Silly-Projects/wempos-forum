@@ -102,12 +102,12 @@ test("an offer ends when the owner secures their account or the admin steps down
 
 test("the owner can't delete their account before handing the forum over", async () => {
   const { owner, admin, offer, accept, owners, run } = await setup();
-  const refused = await owner("me/delete", "POST", {});
+  const refused = await owner("me/delete", "POST", { currentPassword: PASSWORD });
   assert.deepEqual([refused.status, refused.body.code, owners()], [409, "owner_must_stay", [OWNER]]);
   assert.equal(run("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?", OWNER)[0].n, 1, "nothing was erased");
   await offer();
   await accept();
-  assert.equal((await owner("me/delete", "POST", {})).status, 200);
+  assert.equal((await owner("me/delete", "POST", { currentPassword: PASSWORD })).status, 200);
   assert.equal((await admin("ownership")).status, 200);
 });
 

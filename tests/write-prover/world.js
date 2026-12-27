@@ -289,6 +289,9 @@ const anotherPost = () => add("posts", { author_id: PEOPLE.bystander.id, body: "
 /** Which columns of a changed row are different now. */
 export const changedColumns = ({ table, before, after }) => factsOf(table).columns.filter(({ pk }, at) => !pk && after[at] !== undefined && after[at] !== before[at]).map(({ name }) => name);
 
+/** "added posts", "removed sessions", "changed users role". */
+export const effectOf = (change) => `${change.op} ${change.table}${change.op === "changed" ? ` ${changedColumns(change).join(", ")}` : ""}`;
+
 /** The members a row names; a member's own row names them. */
 const namedIn = ({ table, before, after }) => {
   const { columns, people } = factsOf(table);
