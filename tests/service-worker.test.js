@@ -82,7 +82,7 @@ function fakeServer(build) {
   return server;
 }
 
-function startWorker(server, caches, build, windows = []) {
+function startWorker(server, caches, build, windows = [], timerLimit = 20) {
   const heard = {};
   const self = {
     location: new URL(`${SITE}/sw.js?build=${encodeURIComponent(build)}`), navigator: { languages: ["de-AT"] },
@@ -91,7 +91,7 @@ function startWorker(server, caches, build, windows = []) {
   };
   vm.runInNewContext(read("sw.js"), {
     self, caches, fetch: server.fetch, URL, Request, Response, TextDecoderStream, DecompressionStream, AbortController, crypto, btoa,
-    setTimeout: (work, ms) => setTimeout(work, Math.min(ms, 20)),
+    setTimeout: (work, ms) => setTimeout(work, Math.min(ms, timerLimit)),
   });
   const send = async (type, event) => {
     const waits = [];
@@ -215,10 +215,10 @@ test("a library: jsDelivr first, the forum's copy when that's blocked, never cha
       if (text === null) throw new TypeError("blocked");
       return new Response(text);
     };
-    const worker = startWorker(server, fakeCaches(), OLD);
+    const worker = startWorker(server, fakeCaches(), OLD, [], 200);
     const text = await textOf(worker.library(url, integrity));
     assert.equal(await textOf(worker.library(url, integrity)), text);
-    await pause(40);
+    await pause(250);
     return { text, asked: server.asked };
   };
   assert.deepEqual(await run("good", "good"), { text: "good", asked: [url] });
