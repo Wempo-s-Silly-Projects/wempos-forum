@@ -96,10 +96,24 @@ function visits(first) {
     el("div", { class: "visits-window", role: "group", "aria-label": t("desk.visits.windowLabel") }, buttons), body);
 }
 
+function push({ configured, membersOn, membersSignedIn, daily }) {
+  const heads = [t("desk.visits.dayColumn"), ...["sent", "failed", "opened"].map((what) => t(`desk.push.${what}`))];
+  return el("div", { class: "visits-panel" },
+    !configured && muted(t("push.notSetUp")),
+    el("p", { class: "visits-total", text: t("desk.push.optIn", { count: count(membersOn), total: count(membersSignedIn) }) }),
+    daily.length > 0 && table("visits-table", t("push.title"), heads, daily.map(({ day, sent, failed, opened }) =>
+      el("tr", {}, el("td", { text: day }), [sent, failed, opened].map((sum) => el("td", { class: "visits-count", text: count(sum) }))))));
+}
+
 export const siteHealth = {
   load: async (ask) => {
-    const [health, seen] = await Promise.all([ask("/api/admin/site-health"), ask(visitsPath(WINDOWS[0]))]);
-    return { health, seen };
+    const [health, seen, pushed] = await Promise.all([
+      ask("/api/admin/site-health"), ask(visitsPath(WINDOWS[0])),
+      // Extra: the page is fine without it.
+      ask(`/api/admin/push-stats?days=${WINDOWS[1]}`).catch(() => null),
+    ]);
+    return { health, seen, pushed };
   },
-  build: ({ health, seen }) => [speed(health), deskPart("admin.section.visits", "admin.lede.visits", visits(seen))],
+  build: ({ health, seen, pushed }) => [speed(health), deskPart("admin.section.visits", "admin.lede.visits", visits(seen)),
+    ...(pushed ? [deskPart("push.title", "desk.push.lede", push(pushed))] : [])],
 };

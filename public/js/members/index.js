@@ -79,6 +79,7 @@ const showNotices = async () => (await import("./mod-notices.js")).showNotices()
 
 let cards = null;
 let greeted = false;
+let checkedFor = null; // whose phone notifications were looked at, 0 for a guest
 
 function onStart() {
   on("place", (name, box) => {
@@ -91,8 +92,16 @@ function onStart() {
   });
 }
 
+// Only a browser that once said yes can have notifications on.
+async function checkPush(id) {
+  if (checkedFor === id || globalThis.Notification?.permission !== "granted") return;
+  checkedFor = id;
+  await (await import("./push-device.js")).keepFresh();
+}
+
 /** What waits for a member is shown once per visit, on top of whatever page they came in on. */
 async function onSession(user) {
+  checkPush(user?.id ?? 0).catch((error) => console.warn("Phone notifications:", error));
   if (!user || greeted) return;
   greeted = true;
   await Promise.all([
@@ -108,6 +117,7 @@ async function onSignOut() {
   cards?.forgetCards();
   (await import("./newcomer.js")).forgetNewcomer();
   (await import("./mod-notices.js")).clearNotices();
+  if (globalThis.Notification?.permission === "granted") await (await import("./push-device.js")).forgetDevice();
 }
 
 const plain = (event) => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && !event.defaultPrevented;

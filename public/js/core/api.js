@@ -43,6 +43,12 @@ const inFlight = new Map();
 
 export const setCsrfToken = (token) => { csrfToken = typeof token === "string" ? token : ""; };
 
+/** A short mark of this sign-in: the same until you sign in again, and no use to anyone who reads it. */
+export async function signInMark() {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`wempos-forum-sign-in:${csrfToken}`)));
+  return [...digest.slice(0, 8)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 
 async function send(path, { method, body, idempotencyKey, signal }) {
