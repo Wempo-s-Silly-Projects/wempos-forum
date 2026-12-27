@@ -36,7 +36,6 @@ import { socialsBox } from "./socials.js";
 import { aboutMe } from "./user-fields.js";
 import { wallPanel } from "./wall.js";
 
-const CHAT_URL = "https://chat.wempos-forum.com/";
 const HEX = /^#[0-9a-f]{6}$/i;
 const empty = (text, tag = "p") => el(tag, { class: "empty-state", text });
 
@@ -138,7 +137,6 @@ function ownerTools({ id, role, ageHold: held }) {
 // ---- the parts of the page ------------------------------------------------------------------------
 
 const memberButtons = ({ id, username }) => [
-  el("a", { class: "button button-quiet", href: CHAT_URL, rel: "noopener", text: t("profile.chatOnWempoChat") }),
   actionButton("block-user", t("common.block"), "button button-quiet", { profileId: id, username }),
   followButton(username),
   actionButton("report-profile", t("profile.reportProfile"), "button button-quiet", { profileId: id }),

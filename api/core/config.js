@@ -41,7 +41,6 @@ export const RATE_LIMIT_BINDINGS = Object.freeze({
   "link-preview": "WRITE_RATE_LIMITER",
   "full-search": "READ_RATE_LIMITER",
   wemposclaude: "WRITE_RATE_LIMITER",
-  wempogpt: "WRITE_RATE_LIMITER",
 });
 
 // An account younger than this (strictly) wears the new-member chip.

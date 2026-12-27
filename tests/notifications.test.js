@@ -20,7 +20,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { chatMentionLabel, fanOutStatements, handleNotificationsRoutes, notificationBatchStatements, notifyStatement, unreadCount } from "../api/notifications.js";
+import { fanOutStatements, handleNotificationsRoutes, notificationBatchStatements, unreadCount } from "../api/notifications.js";
 import { maskedExcerpt, maskSpoilers, SPOILER_MASK } from "../api/core/spoilers.js";
 import { createSession } from "../api/core/auth.js";
 import { testEnv } from "./helpers/d1.js";
@@ -74,7 +74,8 @@ test("muting a kind skips the insert; a blocked actor's label row hides", async 
   assert.deepEqual((await as(env, 3, "/api/me/notification-prefs", "PUT", { muted: ["mention"] })).muted, ["mention"]);
   await env.FORUM_DB.batch(fanOutStatements(env.FORUM_DB, [3], { targetPostId: 1, replyId: 2, now: NOW, kind: "mention", label: "x" }));
   assert.equal(await unreadCount(env, 3), 0);
-  await notifyStatement(env.FORUM_DB, 1, chatMentionLabel("cy"), "chat_mention").run();
+  // The chat is gone, its old notices aren't.
+  run("INSERT INTO notifications (user_id, label, created_at) VALUES (1, 'You were mentioned by cy in chat', ?)", NOW);
   assert.equal(await unreadCount(env, 1), 1);
   run("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (1, 3, ?)", NOW);
   assert.equal(await unreadCount(env, 1), 0);

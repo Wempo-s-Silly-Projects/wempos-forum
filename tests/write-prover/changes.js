@@ -57,17 +57,18 @@ function reader(bytes) {
   return { byte, varint, slice, value, name, isDone: () => at >= bytes.length };
 }
 
-/** [{ table, op, before, after }]; before and after are the row's values by column number. */
+/** [{ table, key, op, before, after }]: `key` names the row; before and after are its values by column number. */
 export function readChanges(changeset) {
   const read = reader(changeset);
   const changes = [];
   let table = null;
   let columns = 0;
+  let isKey = [];
   while (!read.isDone()) {
     const mark = read.byte();
     if (mark === 0x54) { // "T": the next changes are in this table
       columns = read.varint();
-      read.slice(columns); // which columns are the primary key
+      isKey = [...read.slice(columns)];
       table = read.name();
       continue;
     }
@@ -77,7 +78,8 @@ export function readChanges(changeset) {
     const row = () => Array.from({ length: columns }, () => read.value());
     const before = op === "added" ? null : row();
     const after = op === "removed" ? null : row();
-    changes.push({ table, op, before, after });
+    const key = `${table} ${(before ?? after).filter((_, column) => isKey[column]).join(" ")}`;
+    changes.push({ table, key, op, before, after });
   }
   return changes;
 }

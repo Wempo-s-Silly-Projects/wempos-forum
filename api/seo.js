@@ -39,7 +39,7 @@ import { tagNamed } from "./tags.js";
 import { pageAt } from "../public/js/shared/routes.js";
 
 const DESCRIPTION_CHARS = 150;
-const DEFAULT_DESCRIPTION = "A friendly forum for the Polytoria community and friends. Post topics, chat with members and meet new people.";
+const DEFAULT_DESCRIPTION = "A friendly forum for the Polytoria community and friends. Post topics, talk with members and meet new people.";
 // A post shorter than this doesn't describe itself.
 const DESCRIPTION_LEAST = 40;
 const BODY_CHARS = 300;

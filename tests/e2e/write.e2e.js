@@ -272,7 +272,7 @@ test("the modules an owner can switch on: board templates, hints, link previews,
   // The forum itself has them off, so its answers are made up here.
   const answers = {
     "/api/board-templates": { templates: { general: "what happened:\n", help: "what did you try?\n" } },
-    "/api/composer-messages": { message: { id: "get_a_room", username: "sam" } },
+    "/api/composer-messages": { message: { id: "dominating_topic" } },
     "/api/link-preview": { ok: true, preview: { url: "https://example.com/a", title: "A page", description: "About it", siteName: "", host: "example.com" } },
     "/api/shared-drafts": { drafts: [{ id: "d1", body: "soon", board: "help", author: "sam", updatedAt: "2026-12-26T10:00:00Z" }], max: 20 },
   };
@@ -298,7 +298,7 @@ test("the modules an owner can switch on: board templates, hints, link previews,
   await compose(page, { name: "reply", id: "reply-body", postId: "7", threadId: "7" });
   await page.locator("#reply-body").pressSequentially("hello there", { delay: 40 });
   await page.locator(".composer-message").waitFor();
-  assert.match(await page.locator(".composer-message").textContent(), /sam/);
+  assert.match(await page.locator(".composer-message").textContent(), /big chunk/);
 
   await page.evaluate(async () => {
     const card = Object.assign(document.createElement("article"), { className: "post-card" });

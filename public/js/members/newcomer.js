@@ -43,7 +43,7 @@ const CARDS = Object.freeze([
   { id: "onboard-say-hi", from: 1, until: 3, fits: ({ postCount }) => postCount === 0 },
   { id: "onboard-profile", from: 3, until: 5, fits: ({ profileDefault }) => profileDefault === true },
   { id: "onboard-stuck", from: 5, until: 8, fits: ({ postCount }) => postCount === 0 },
-  { id: "onboard-things", from: 8, until: FIRST_DAYS, fits: (_facts, on) => on("polls") || on("chat") },
+  { id: "onboard-things", from: 8, until: FIRST_DAYS, fits: (_facts, on) => on("polls") },
 ]);
 
 // ---- what's put away ------------------------------------------------------------------
@@ -118,19 +118,14 @@ const nudge = (name, href, text) => ({ title: `newcomer.${name}Title`, hide: "ne
 const things = () => ({
   title: "newcomer.onboardThingsTitle",
   hide: "newcomer.hideOnboard",
-  body: [el("ul", { class: "newcomer-tips" },
-    moduleOn("polls") && linkItem("/c/polls", t("newcomer.onboardThingsPolls")),
-    moduleOn("chat") && el("li", {}, el("button", {
-      type: "button", class: "button button-quiet newcomer-chat", text: t("newcomer.onboardThingsChat"),
-      on: { click: () => document.querySelector(".chat-widget-launcher")?.click() },
-    })))],
+  body: [el("ul", { class: "newcomer-tips" }, linkItem("/c/polls", t("newcomer.onboardThingsPolls")))],
 });
 
 const tips = () => ({
   title: "newcomer.tipsTitle",
   hide: "newcomer.hideTips",
   body: [copy(t("newcomer.tipsBody")), el("ul", { class: "newcomer-tips" },
-    ["tipSpoilers", "tipShortcut", "tipPostKeys", "tipPinnedChats"].map((tip) => el("li", { text: t(`newcomer.${tip}`) })))],
+    ["tipSpoilers", "tipShortcut", "tipPostKeys"].map((tip) => el("li", { text: t(`newcomer.${tip}`) })))],
 });
 
 const CONTENT = Object.freeze({

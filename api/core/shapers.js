@@ -40,6 +40,10 @@ const CAKEDAY_SQL = "(strftime('%Y','now') > strftime('%Y', u.created_at, 'unixe
 const reactionCountSql = (value) =>
   `(SELECT COUNT(*) FROM reactions r WHERE r.post_id = p.id AND r.value = '${value}' AND NOT ${ACTIVE_BAN_SQL("r.user_id")})`;
 
+/** For a query with the author as u. Strictly younger than the window: exactly 7 days isn't new. */
+export const AUTHOR_IS_NEW_SQL =
+  `(u.created_at > CAST(strftime('%s','now') AS INTEGER) - ${NEW_MEMBER_WINDOW_SECONDS}) AS author_is_new`;
+
 // Binds one value: the viewer's id (or -1) for viewer_reaction. Everything
 // else is bind-free; join times and upgrade stamps never leave the server,
 // only the booleans worked out from them.
@@ -52,8 +56,7 @@ export const postSelect = (pinSql = "p.pinned_at") => [
   "u.flair AS author_flair, u.profile_accent AS author_accent",
   "p.suggestion_status",
   "u.role AS author_role",
-  // Strictly younger than the window: exactly 7 days isn't new.
-  `(u.created_at > CAST(strftime('%s','now') AS INTEGER) - ${NEW_MEMBER_WINDOW_SECONDS}) AS author_is_new`,
+  AUTHOR_IS_NEW_SQL,
   `${earlyV2Sql("u")} AS author_early_v2`,
   `${CAKEDAY_SQL} AS author_cakeday`,
   "(SELECT s.seconds FROM thread_slowmode s WHERE s.post_id = p.id) AS slow_mode_seconds",

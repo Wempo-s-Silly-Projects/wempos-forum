@@ -62,7 +62,6 @@ different things, so a page view and a request aren't the same size.
 - **keeping up** subscribe to or mute a post, follow users, sort saved
   posts into folders, save searches, and choose which kinds of notification
   reach you!
-- **chat** a global chatroom, DMs, and GCs of up to 10 people, so you can chat with other forumers without going off-site:3
 - **profiles** with avatars, bios, pronouns, a custom status, a pinned post,
   custom profile styling, milestone badges, recent posts, a wall where
   friends can leave messages, you can make your profile as good as you!
@@ -112,7 +111,6 @@ code. database migrations are a separate step. teh full steps are in
 - [using the forum](docs/using-the-forum.md) — for users and guests
 - [admin and moderation guide](docs/admin-guide.md) and teh
   [moderation desk reference](docs/moderation.md)
-- [chat and who's online](docs/chat-widget.md)
 - [architecture overview](docs/architecture.md)
 - [public API](docs/api.md) — read endpoints
 - [running your own instance](docs/self-hosting.md) — host your own instance

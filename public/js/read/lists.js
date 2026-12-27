@@ -139,7 +139,7 @@ function leaders(rows) {
   const count = (value, name = "leaderboard-count") => el("td", { class: name, text: number(value) });
   const withPoints = rows.some(({ score, reactionsReceived }) => score !== undefined || reactionsReceived !== undefined);
   return table("leaderboard-table",
-    ["ux.lbRank", "ux.lbMember", "ux.lbThreads", "feed.repliesTitle", ...(withPoints ? ["dm.reactionsLabel", "ux.lbScore"] : [])].map((key) => header(t(key))),
+    ["ux.lbRank", "ux.lbMember", "ux.lbThreads", "feed.repliesTitle", ...(withPoints ? ["ux.lbReactions", "ux.lbScore"] : [])].map((key) => header(t(key))),
     rows.map(({ username, threads, replies, reactionsReceived, score }, index) => {
       const points = count(score, "leaderboard-score");
       points.dataset.countUp = Number(score) || 0;

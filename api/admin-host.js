@@ -56,6 +56,8 @@ const LOCAL_HOST = /^(?:localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/;
 const NOINDEX = "noindex, nofollow";
 const encoder = new TextEncoder();
 
+export const isLocalHost = (hostname) => LOCAL_HOST.test(hostname);
+
 /** The admin host's origin, or "" when the panel stays on the forum. */
 export function adminOrigin(env) {
   const admin = configuredOrigin(env?.ADMIN_ORIGIN);
@@ -71,7 +73,7 @@ const isAdminHost = (env, url) => url.origin === adminOrigin(env);
  */
 export function envForHost(env, url) {
   const admin = configuredOrigin(env?.ADMIN_ORIGIN);
-  const leavesThisMachine = admin && LOCAL_HOST.test(url.hostname) && !LOCAL_HOST.test(new URL(admin).hostname);
+  const leavesThisMachine = admin && isLocalHost(url.hostname) && !isLocalHost(new URL(admin).hostname);
   return leavesThisMachine ? { ...env, ADMIN_ORIGIN: "" } : env;
 }
 

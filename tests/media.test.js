@@ -100,8 +100,7 @@ test("staff uploads go straight in, unless the picture was taken down", async ()
 });
 
 test("a file under a take-down request gets in through no door, and can't be approved or posted later", async () => {
-  const { env, run, ann, bob, admin } = await forum();
-  env.LEGACY_FORUM_CHAT = "on";
+  const { run, ann, bob, admin } = await forum();
   const waiting = (await ann("gifs", "POST", png())).body.id;
   assert.equal((await ann("me/avatar", "POST", form({ avatar: png() }))).status, 200);
   const [{ hash }] = run("SELECT hash FROM gifs");
@@ -109,9 +108,7 @@ test("a file under a take-down request gets in through no door, and can't be app
 
   assert.equal((await admin(`admin/avatars/${ANN}/approve`, "POST", {})).status, 409);
   assert.equal(run("SELECT avatar_status AS s FROM users WHERE id = ?", ANN)[0].s, "pending");
-  const chat = (await bob("dm/threads", "POST", { userId: ANN })).body.id;
   for (const member of [bob, admin]) assert.equal((await member("me/avatar", "POST", form({ avatar: png() }))).status, 400);
-  assert.equal((await bob(`dm/threads/${chat}/images`, "POST", form({ image: png() }))).status, 400);
   // Approved before the request came in.
   run("UPDATE gifs SET status = 'approved' WHERE id = ?", waiting);
   assert.equal((await bob("posts", "POST", { body: "look", gifIds: [waiting] })).body.code, "gif_unavailable");

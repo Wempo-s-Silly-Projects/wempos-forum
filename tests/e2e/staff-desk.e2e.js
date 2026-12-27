@@ -32,11 +32,6 @@ const MODULES = [...new Set(SECTIONS.map(({ module }) => module).filter(Boolean)
 const PHONE = { width: 390, height: 800 };
 const WIDE = { width: 1280, height: 900 };
 
-const CHAT_ANSWERS = {
-  // The chat is an app of its own, so its answers are made up here.
-  "/api/admin/wempo-chat/reports": { reports: [{ id: 1, reporter: "soupfan", between: ["soupfan", null], reason: "cold soup", createdAt: "2026-12-20T10:00:00.000Z" }] },
-};
-
 let owner;
 let member;
 let post;
@@ -65,10 +60,6 @@ before(async () => {
   const known = (await owner.get("/api/admin/settings")).settings.map(({ key }) => key);
   switched = MODULES.filter((id) => known.includes(id));
   for (const key of switched) await owner.expectStatus(200, "PUT", "/api/admin/settings", { key, value: true });
-  await owner.page.context().route(/\/api\/admin\/wempo-chat\//, (route) => {
-    const answer = CHAT_ANSWERS[new URL(route.request().url()).pathname];
-    return route.fulfill({ status: answer ? 200 : 404, json: answer ?? { error: "not in this test" } });
-  });
   owner.troubles = [];
   owner.page.on("pageerror", (error) => owner.troubles.push(error.message));
   owner.page.on("console", (message) => { if (/Content Security Policy|Refused to/.test(message.text())) owner.troubles.push(message.text()); });
@@ -138,8 +129,10 @@ test("every page of the desk opens, wide and on a phone", async () => {
 
 test("old addresses land on their new page", async () => {
   const { page } = owner;
+  await page.goto(`${BASE_URL}/admin/profile-reports`);
+  await page.waitForURL(`${BASE_URL}/admin/reports?view=profiles`, WAIT);
   await page.goto(`${BASE_URL}/admin/dm-reports`);
-  await page.waitForURL(`${BASE_URL}/admin/reports?view=dms`, WAIT);
+  await page.locator(".desk-tiles").waitFor(WAIT);
   await page.goto(`${BASE_URL}/admin/nope`);
   await page.locator(".desk-tiles").waitFor(WAIT);
 });

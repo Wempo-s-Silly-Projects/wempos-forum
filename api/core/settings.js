@@ -44,7 +44,7 @@ export const SETTING_KEY_PREFIX = "setting.";
 
 // Discourse's category names, in its order. Empty categories are hidden.
 export const SETTING_CATEGORIES = Object.freeze(
-  ["basic", "posting", "users", "chat", "onebox", "search", "spam", "ai", "localization", "dashboard"]
+  ["basic", "posting", "users", "onebox", "search", "spam", "ai", "localization", "dashboard"]
     .map((id) => Object.freeze({ id, labelKey: "siteSettings.category." + id })),
 );
 
@@ -97,7 +97,6 @@ export const SETTINGS = Object.freeze([
   setting("suggested_topics_max_days_old", "posting", INT, 180, "suggestedTopicsMaxDaysOld", { min: 0, max: 3650 }),
   // Composer nudges (composer-messages module).
   setting("educate_until_posts", "posting", INT, 2, "educateUntilPosts", { min: 0, max: 1000 }),
-  setting("get_a_room_threshold", "posting", INT, 3, "getARoomThreshold", { min: 2, max: 20 }),
   setting("dont_feed_the_trolls_threshold", "posting", INT, 2, "dontFeedTheTrollsThreshold", { min: 1, max: 50 }),
   setting("dominating_topic_minimum_percent", "posting", INT, 40, "dominatingTopicMinimumPercent", { min: 1, max: 100 }),
   setting("summary_posts_required", "posting", INT, 50, "summaryPostsRequired", { min: 2, max: 10000 }),

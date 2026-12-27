@@ -49,7 +49,7 @@ export const ANUBIS_API_CHALLENGE_ERROR = "captcha required";
 // terms. A script holding a member API key has no browser to solve a
 // challenge; those routes answer 401 without a valid key and are rate
 // limited per IP first. No header skips the check, only the path.
-const UNCHECKED_PREFIXES = Object.freeze(["/api/automod/", "/api/relay/", "/api/chat-link/", "/api/key/", "/api/admin/import/upload/"]);
+const UNCHECKED_PREFIXES = Object.freeze(["/api/automod/", "/api/relay/", "/api/key/", "/api/admin/import/upload/"]);
 
 const RUNTIME_NAME = "anubis";
 const POLICY_PATH = "/etc/anubis/botPolicies.yaml";

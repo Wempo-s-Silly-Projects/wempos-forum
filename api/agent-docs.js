@@ -139,7 +139,7 @@ registration endpoint or attempt to create an account during discovery.
   requests to \`/mcp\`. The credential exposes only the forum bot's
   token-gated tools; it is not a general-purpose member session.
 
-The MCP endpoint's write tools (posting, replying, lobby chat, mentions,
+The MCP endpoint's write tools (posting, replying, mentions,
 deleting the bot's own posts: ${namesOf(WRITE_TOOLS)}) are
 available only to that authorized bot. There is no public registration
 and no way for an external agent to request a token; every other client gets
@@ -195,7 +195,6 @@ Every app does this a little differently. If yours isn't listed, look for "custo
 - \`recent_posts\`: the newest public posts
 - \`list_board\`: the newest public posts on one board
 - \`get_post\`: one post with its public replies
-- \`lobby_read\`: the public lobby chat
 
 It sees exactly what a guest sees, so anything hidden from guests, spoilers included, stays hidden.
 
@@ -238,7 +237,7 @@ Use this skill when asked to find, read, or summarise public content on Wempo's 
 ## Access rules
 
 - Public reads do not require an account, session, API key, or bearer token.
-- Use only the public read surfaces below. Do not attempt to create posts, replies, chat messages, or other writes.
+- Use only the public read surfaces below. Do not attempt to create posts, replies, or other writes.
 - Hidden posts and content by banned members are excluded by the service. Do not try to infer or retrieve content that the service does not expose.
 
 ## HTTP API
@@ -259,7 +258,6 @@ The Streamable HTTP MCP endpoint is \`https://wempos-forum.com/mcp\`. Its public
 - \`recent_posts\` with \`{ "limit": 10 }\`
 - \`list_board\` with \`{ "board": "lobby", "limit": 10 }\`
 - \`get_post\` with \`{ "id": 123 }\`
-- \`lobby_read\` with \`{ "after_id": 0, "limit": 20 }\`
 
 Use only these read tools. Do not call token-gated write tools. No public agent registration or token-issuance endpoint exists.
 

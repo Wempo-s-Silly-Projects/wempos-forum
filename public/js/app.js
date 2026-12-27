@@ -19,7 +19,6 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Where the forum starts in the browser.
-import chat from "./chat/index.js";
 import { startServiceWorker, watchBuild } from "./core/build.js";
 import { on } from "./core/bus.js";
 import { ACTIONS as questionActions } from "./core/dialogs.js";
@@ -42,11 +41,12 @@ import { startTooltips } from "./core/tooltips.js";
 import desk from "./desk/index.js";
 import fun from "./fun/index.js";
 import members from "./members/index.js";
+import online from "./online/index.js";
 import read from "./read/index.js";
 import text from "./text/index.js";
 import write from "./write/index.js";
 
-const areas = createRegistry([read, write, members, desk, chat, fun, text], {
+const areas = createRegistry([read, write, members, desk, online, fun, text], {
   onHookError(hook, error) {
     console.error(`${hook}:`, error);
     reportError("unhandled-rejection", error);

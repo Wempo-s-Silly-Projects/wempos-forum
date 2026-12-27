@@ -7,8 +7,6 @@ changelog:
   categories:
     - title: Moderation
       labels: [moderation]
-    - title: Chat
-      labels: [chat]
     - title: Captcha
       labels: [captcha]
     - title: Translations

@@ -42,6 +42,7 @@ const FORGERIES = { browser: { ...FORGED_TOKEN, ...FORGED_ORIGIN }, origin: FORG
 
 /** Somebody the rulebook lets through, so that only the gate can say no. */
 function somebodyAllowed(action) {
+  if (RULES[action].guessers) return [RULES[action].guessers[0], "theirs"];
   for (const side of ["mine", "theirs"]) {
     const by = VIEWERS.find((name) => RULES[action][side].includes(name) && !UNSETTLED[action]?.includes(name));
     if (by) return [by, side];

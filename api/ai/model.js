@@ -31,14 +31,12 @@ const GATEWAY = "default";
 export const CLEF = "@cf/cloudflare/clef-flash";
 export const M2M100 = "@cf/meta/m2m100-1.2b";
 export const GEMMA = "@cf/google/gemma-4-26b-a4b-it";
-const GPT_OSS = "@cf/openai/gpt-oss-20b";
 const GRANITE = "@cf/ibm-granite/granite-4.0-h-micro";
 
 // Neurons per million tokens [in, out]
 // (developers.cloudflare.com/workers-ai/platform/pricing, 2026-12-17). A model
 // that isn't here counts as a dear one, so we stop early rather than late.
 const PRICES = Object.freeze({
-  [GPT_OSS]: [18182, 27273],
   [GRANITE]: [1542, 10158],
   [M2M100]: [31050, 31050],
   [GEMMA]: [9091, 27273],
@@ -79,7 +77,6 @@ export async function runModel(env, model, input, { guess = null, keepFor = 0, k
 
 // Who is asked what is fixed here; nothing a member writes picks a model or its limits.
 const CHATS = Object.freeze({
-  wempogpt: { model: GPT_OSS, maxTokens: 700, temperature: 0.55 },
   wemposclaude: { model: GRANITE, maxTokens: 200, temperature: 0.4 },
   review: { model: GRANITE, maxTokens: 180, temperature: 0.1 },
 });

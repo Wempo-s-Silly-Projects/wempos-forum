@@ -47,7 +47,6 @@ export const SECTIONS = Object.freeze([
   page("css", media, "css"),
   page("hidden", media, "hidden"),
   page("bans", people, "bans"),
-  page("wempo-chat", () => import("./chat-desk.js"), "wempoChat"),
   page("automod", () => import("./reports.js"), "automod"),
   page("tags", look, "tags"),
   page("rules", look, "rules"),
@@ -72,10 +71,7 @@ export const SECTIONS = Object.freeze([
 /** Where pages that became part of another one went. */
 export const MOVED = Object.freeze({
   visits: "/admin/site-health",
-  "dm-log": "/admin/wempo-chat",
-  "chat-log": "/admin/wempo-chat",
   "profile-reports": "/admin/reports?view=profiles",
-  "dm-reports": "/admin/reports?view=dms",
   images: "/admin/media",
   avatars: "/admin/media",
   gifs: "/admin/media",

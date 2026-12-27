@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// The two bots, the AI's look at new posts, the spam sorter and the free
+// WemposClaude, the AI's look at new posts, the spam sorter and the free
 // allowance they share, over HTTP with a pretend Workers AI.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
@@ -29,7 +29,7 @@ import { reviewMissed } from "../api/ai/post-review.js";
 import { AiRestingError, PAUSE_KEY, SPENT_KEY_PREFIX, aiRestsUntil, isQuotaError, withinQuota } from "../api/ai/quota.js";
 import { botsStayQuietFor } from "../api/ai/regions.js";
 import { forgetOwnerConfig } from "../api/core/owner-config.js";
-import { ADMIN, ANN, BLOCKED, BOB, NOW, forum } from "./helpers/forum.js";
+import { ANN, BOB, NOW, forum } from "./helpers/forum.js";
 
 const [GPT, CLAUDE] = [20, 21];
 const TODAY = Math.floor(NOW / 86400);
@@ -37,7 +37,7 @@ const isReview = ({ input }) => input.messages?.[0].content.includes("AutoMod du
 const isSort = ({ model }) => model.includes("clef");
 const isAnswer = (call) => !isReview(call) && !isSort(call);
 
-/** The forum with both bots and every AI module on. `say` holds what the models answer; `calls` is what they were asked. */
+/** The forum with its bot accounts and every AI module on. `say` holds what the models answer; `calls` is what they were asked. */
 async function withAi() {
   const f = await forum();
   const calls = [];
@@ -54,25 +54,20 @@ async function withAi() {
     },
   };
   f.env.AUTOMOD_ENABLED = "true";
-  f.env.LEGACY_FORUM_CHAT = "on";
   for (const [id, name] of [[GPT, "WempoGPT"], [CLAUDE, "WemposClaude"]]) {
     f.run("INSERT OR IGNORE INTO users (id, username, username_key, password_salt, password_hash, created_at) VALUES (?, ?, ?, 's', 'h', ?)", id, name, name.toLowerCase(), NOW);
     f.run("UPDATE users SET id = ? WHERE username_key = ?", id, name.toLowerCase());
   }
-  for (const id of ["wempogpt", "wemposclaude", "clef-sorter"]) f.switchOn(id);
-  f.run("INSERT INTO dm_threads (id, user_a, user_b, created_at) VALUES (1, ?, ?, 1)", ANN, BOB);
-  f.run("INSERT INTO dm_groups (id, creator_id, name, created_at) VALUES (1, ?, 'g', 1)", ANN);
-  for (const id of [ADMIN, ANN, BOB]) f.run("INSERT INTO dm_group_members (group_id, user_id, joined_at) VALUES (1, ?, 1)", id);
+  for (const id of ["wemposclaude", "clef-sorter"]) f.switchOn(id);
   const answers = () => calls.filter(isAnswer);
   const repliesTo = (id) => f.run("SELECT * FROM posts WHERE parent_id = ? AND author_id = ?", id, CLAUDE);
-  const chatBy = (id) => f.run("SELECT body FROM chat_messages WHERE user_id = ? ORDER BY id", id).map(({ body }) => body);
   const reports = () => f.run("SELECT target_type, target_id, target_user_id, reason FROM automod_actions ORDER BY id");
   const newPost = async (asker, body) => {
     const reply = await asker("posts", "POST", { body, board: "general" });
     assert.equal(reply.status, 201);
     return f.run("SELECT MAX(id) AS id FROM posts WHERE author_id NOT IN (?, ?)", GPT, CLAUDE)[0].id;
   };
-  return { ...f, calls, say, answers, repliesTo, chatBy, reports, newPost };
+  return { ...f, calls, say, answers, repliesTo, reports, newPost };
 }
 
 let f;
@@ -127,70 +122,29 @@ test("ten answers a day for one member, and an empty answer isn't posted", async
   assert.equal(f.answers().length, 1);
 });
 
-// ---- in conversations -------------------------------------------------------------------
-
-test("both bots answer in the chat room, one after the other", async () => {
-  await f.ann("chat", "POST", { body: "earlier\nline" });
-  assert.equal((await f.ann("chat", "POST", { body: "@WempoGPT @WemposClaude hi" })).status, 201);
-  assert.deepEqual([f.chatBy(GPT).length, f.chatBy(CLAUDE).length], [1, 1]);
-  for (const { input } of f.answers()) assert.match(input.messages[1].content, /\n@Ann: earlier line\n@Ann: @WempoGPT @WemposClaude hi$/);
-  assert.deepEqual(f.run("SELECT user_id FROM chat_messages ORDER BY id DESC LIMIT 2").map(({ user_id: id }) => id), [CLAUDE, GPT]);
-});
-
-test("in private conversations they read only the one they were tagged in", async () => {
-  f.run("INSERT INTO dm_threads (id, user_a, user_b, created_at) VALUES (2, ?, ?, 1)", ADMIN, BOB);
-  f.run("INSERT INTO dm_messages (thread_id, user_id, body, created_at) VALUES (2, ?, 'elsewhere', 1), (1, ?, 'before', 1)", BOB, BOB);
-  assert.equal((await f.ann("dm/threads/1", "POST", { body: "@WempoGPT hello" })).status, 201);
-  assert.equal((await f.ann("dm/groups/1", "POST", { body: "@WempoGPT hello" })).status, 201);
-  const [direct, group] = f.answers().map(({ input }) => input.messages[1].content);
-  assert.ok(direct.includes("before") && !direct.includes("elsewhere"));
-  assert.ok(!group.includes("before"));
-  assert.equal(f.run("SELECT 1 FROM dm_messages WHERE user_id = ? AND thread_id = 1", GPT).length, 1);
-  assert.equal(f.run("SELECT 1 FROM dm_group_messages WHERE user_id = ?", GPT).length, 1);
-  assert.equal(f.calls.length, 2, "private messages are never sorted or reviewed");
-});
-
-test("no bot in a conversation with a kid account or a block", async () => {
-  f.run("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, 1)", BOB, GPT);
-  await f.ann("dm/threads/1", "POST", { body: "@WempoGPT hello" });
-  f.run("DELETE FROM blocks");
-  f.run("INSERT INTO kid_accounts (user_id, parent_email, dms_allowed, created_at, updated_at) VALUES (?, 'p@example.test', 1, 1, 1)", BOB);
-  await f.ann("dm/groups/1", "POST", { body: "@WempoGPT hello" });
-  assert.equal(f.answers().length, 0);
-});
-
-test("whoever left the group while the model was thinking gets no answer there", async () => {
-  f.say.during = async () => f.run("DELETE FROM dm_group_members WHERE user_id = ?", ANN);
-  await f.ann("dm/groups/1", "POST", { body: "@WempoGPT hello" });
-  assert.equal(f.answers().length, 1);
-  assert.equal(f.run("SELECT 1 FROM dm_group_messages WHERE user_id = ?", GPT).length, 0);
-});
-
 // ---- New York ----------------------------------------------------------------------------
 
-test("the bots stay quiet for visitors in New York, and only there", async () => {
+test("the bot stays quiet for visitors in New York, and only there", async () => {
   const at = (cf) => botsStayQuietFor({ cf });
   assert.equal(at({ country: "US", regionCode: "NY" }), true);
   for (const cf of [undefined, {}, { country: "US", regionCode: "NJ" }, { country: "CA", regionCode: "NY" }, { country: "US" }]) assert.equal(at(cf), false);
 });
 
-test("a tag from New York gets no answer anywhere, but AutoMod still looks", async () => {
-  const askFrom = async (cf, path, body) => {
+test("a tag from New York gets no answer, but AutoMod still looks", async () => {
+  const postFrom = async (cf) => {
     const tasks = [];
     const { headers } = await signedIn(f.env, ANN);
-    const request = new Request(`https://forum.test/api/${path}`, { method: "POST", headers, body: JSON.stringify(body) });
+    const request = new Request("https://forum.test/api/posts", { method: "POST", headers, body: JSON.stringify({ body: "@WemposClaude hi there", board: "general" }) });
     Object.defineProperty(request, "cf", { value: cf });
     const reply = await worker.fetch(request, f.env, { waitUntil: (task) => tasks.push(task) });
     await Promise.all(tasks);
     return reply.status;
   };
-  const NEW_YORK = { country: "US", regionCode: "NY" };
-  const tagged = { body: "@WemposClaude @WempoGPT hi there" };
-  for (const path of ["posts", "chat", "dm/threads/1", "dm/groups/1"]) assert.equal(await askFrom(NEW_YORK, path, { ...tagged, board: "general" }), 201, path);
+  assert.equal(await postFrom({ country: "US", regionCode: "NY" }), 201);
   assert.equal(f.answers().length, 0);
-  assert.equal(f.calls.filter(isReview).length, 2);
-  assert.equal(await askFrom({ country: "US", regionCode: "CA" }, "chat", tagged), 201);
-  assert.equal(f.answers().length, 2);
+  assert.equal(f.calls.filter(isReview).length, 1);
+  assert.equal(await postFrom({ country: "US", regionCode: "CA" }), 201);
+  assert.equal(f.answers().length, 1);
 });
 
 async function signedIn(env, userId) {
@@ -208,8 +162,6 @@ test("a sure finding becomes one report for staff and nothing else", async () =>
   const id = await f.newPost(f.ann, "please buy my things");
   assert.deepEqual(f.reports(), [{ target_type: "post", target_id: id, target_user_id: ANN, reason: "WemposClaude review (spam): an ad" }]);
   assert.equal(f.run("SELECT visibility FROM posts WHERE id = ?", id)[0].visibility, "public");
-  await f.bob("chat", "POST", { body: "please buy my things" });
-  assert.equal(f.reports()[1].target_type, "lobby");
 });
 
 test("anything less than sure, or that makes no sense, is no report", async () => {
@@ -330,12 +282,11 @@ test("a resting AI uses up nobody's turns, and never gets in the way of a post",
   f.setting(PAUSE_KEY, NOW + 5000);
   await f.newPost(f.ann, "@WemposClaude hello there");
   assert.equal(f.calls.length, 0);
-  for (const table of ["wemposclaude_replies", "clef_sorts", "ai_dm_replies"]) assert.equal(f.run(`SELECT 1 FROM ${table}`).length, 0, table);
+  for (const table of ["wemposclaude_replies", "clef_sorts"]) assert.equal(f.run(`SELECT 1 FROM ${table}`).length, 0, table);
 });
 
 test("without Workers AI everything still works", async () => {
   delete f.env.AI;
   await f.newPost(f.ann, "@WemposClaude hello there");
-  assert.equal((await f.blocked("chat", "POST", { body: "@WempoGPT hello" })).status, 201);
-  assert.equal(f.run("SELECT 1 FROM chat_messages WHERE user_id <> ?", BLOCKED).length, 0);
+  assert.equal(f.run("SELECT 1 FROM posts WHERE author_id = ?", CLAUDE).length, 0);
 });

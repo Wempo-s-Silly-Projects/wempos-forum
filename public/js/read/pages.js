@@ -84,7 +84,7 @@ async function publishedPage({ main, route, signal }) {
 const SERVER_NAME = "wempos-forum";
 const TOOLS = [
   ["search_posts", "mcpSetup.tool.searchPosts"], ["recent_posts", "mcpSetup.tool.recentPosts"], ["list_board", "mcpSetup.tool.listBoard"],
-  ["get_post", "mcpSetup.tool.getPost"], ["lobby_read", "mcpSetup.tool.lobbyRead"],
+  ["get_post", "mcpSetup.tool.getPost"],
 ];
 const LINKS = [
   ["/.well-known/mcp/server-card.json", "mcpSetup.serverCard"], ["/.well-known/agent-card.json", "mcpSetup.agentCard"],

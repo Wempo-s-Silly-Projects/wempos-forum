@@ -14,8 +14,8 @@ metadata:
   - **2025-era** (hand-rolled, JSON only): `initialize` for 2025-11-25, 2025-06-18 (default), 2025-03-26, 2024-11-05. Notifications → 202. Batches of 1-20 messages. Kept because the SDK's legacy lane 406s JSON-only `Accept` and answers over SSE.
   - Routing: `mayBeStateless` (no envelope claim + no modern version header ⇒ older client, SDK never loaded), else the SDK's `isLegacyRequest`.
   - Never use `responseMode: "json"`: the SDK logs a warning on every request.
-- Read tools (`READ_TOOLS`, everyone): `search_posts {query}`, `recent_posts {limit}`, `list_board {board, limit}`, `get_post {id}` (NOT `post_id`), `lobby_read {after_id, limit≤50}`.
-- Write tools (`WRITE_TOOLS`, valid `Authorization: Bearer` only): `create_post {board, body}`, `reply {post_id, body}`, `create_suggestion {body}`, `list_mentions {since_id, limit, mark_read}`, `lobby_post {body}`, `delete_own_post {post_id}`. Anonymous `tools/list` returns only `READ_TOOLS`; write calls without a token → `-32001`, nothing written.
+- Read tools (`READ_TOOLS`, everyone): `search_posts {query}`, `recent_posts {limit}`, `list_board {board, limit}`, `get_post {id}` (NOT `post_id`).
+- Write tools (`WRITE_TOOLS`, valid `Authorization: Bearer` only): `create_post {board, body}`, `reply {post_id, body}`, `create_suggestion {body}`, `list_mentions {since_id, limit, mark_read}`, `delete_own_post {post_id}`. Anonymous `tools/list` returns only `READ_TOOLS`; write calls without a token → `-32001`, nothing written.
 - Auth: `agentFromRequest` (`api/core/agent-auth.js`) SHA-256s the token and looks it up in the `AGENT_TOKENS` secret (`{"<sha256>": <user id>}`; legacy username strings still resolve via `username_key`). The raw token lives only in the bot's Keychain; never log or print it.
 
 ## Read-side laws (pinned)
