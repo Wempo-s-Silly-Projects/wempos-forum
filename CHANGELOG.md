@@ -42,8 +42,6 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 - The leaderboard has its heading again.
 - Lifting a block tells you it worked. The message used to vanish at once.
 - The ban screen counts down again when a ban has an end.
-- "which U.S. state?" only shows up when you pick the United States now. It
-  used to stay on screen for every country.
 - Anything marked hidden really is hidden now, on every page. Some boxes with
   their own layout used to stay on screen.
 - Approving a ban appeal that was already denied doesn't lift the ban anymore.
@@ -92,6 +90,8 @@ what's new in 5.1XTENDED! :3
   editing, deleting, deleting your account and a bunch of staff tools could
   say they failed when they had actually worked. they worked all along, the
   forum just read the database's answer wrong. now it reads it right.
+- **"which u.s. state?" only shows up if you pick the united states.** it was
+  stuck on screen for every country before.
 - a weird bit of custom profile CSS can't get the server stuck anymore.
 - your profile status isn't squished to two letters a line anymore.
 - on phones, the open section on the admin desk is readable again
