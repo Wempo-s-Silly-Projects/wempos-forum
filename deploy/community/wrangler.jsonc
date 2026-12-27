@@ -13,6 +13,10 @@
   "workers_dev": true,
   "upload_source_maps": true,
 
+  // Packs the scripts into two downloads before every deploy, so phones start
+  // the forum faster.
+  "build": { "command": "node scripts/app-pack.js" },
+
   // Keeps error logs you can read in the Cloudflare dashboard.
   "observability": { "enabled": true },
 

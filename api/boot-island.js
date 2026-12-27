@@ -32,7 +32,7 @@ import { robotUserAgent } from "./core/crawler-budget.js";
 
 // The answers go right before this tag, so they're there when it runs. Pages
 // without it (offline, maintenance) get none.
-export const ANCHOR = '<script type="module" async src="/js/early-fetch.js"></script>';
+export const ANCHOR = '<script src="/js/boot-loader.js"></script>';
 const NOT_PASSED_ON = Object.freeze(["If-None-Match", "If-Modified-Since", "Range", "Sec-Fetch-User", "Upgrade-Insecure-Requests"]);
 // So that no "</script" or "<!--" can end the block early.
 const ESCAPED = /[<>&\u2028\u2029]/g;

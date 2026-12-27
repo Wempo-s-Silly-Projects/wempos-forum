@@ -199,6 +199,9 @@ importers:
       '@simplewebauthn/server':
         specifier: ^14.2.1
         version: 14.2.1
+      acorn:
+        specifier: 8.19.2
+        version: 8.19.2
       bad-words-next:
         specifier: 3.2.0
         version: 3.2.0
