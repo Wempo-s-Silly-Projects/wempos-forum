@@ -24,8 +24,6 @@ import { api } from "../core/api.js";
 import { el } from "../core/dom.js";
 import { t, tn } from "../core/i18n.js";
 import { avatar, botChip, isBot, profileHref, roleChip } from "../core/people.js";
-import { moduleOn } from "../core/site.js";
-import { state } from "../core/state.js";
 import { longDate } from "./bits.js";
 
 // The same name again within a minute doesn't ask again.
@@ -58,7 +56,7 @@ export function closeIfOutside(target) {
 
 export const forgetCards = () => answers.clear();
 
-function content({ id, username, avatarUrl, role, minimal, reason, bio, joinedAt, postCount, self }) {
+function content({ username, avatarUrl, role, minimal, reason, bio, joinedAt, postCount }) {
   const close = el("button", { type: "button", class: "button button-quiet user-card-close", "aria-label": t("common.close"), text: "×", on: { click: () => closeCard() } });
   const head = el("div", { class: "user-card-head" },
     avatar({ username, avatarUrl, role: minimal ? null : role }, { class: "avatar user-card-avatar", alt: "" }),
@@ -76,11 +74,7 @@ function content({ id, username, avatarUrl, role, minimal, reason, bio, joinedAt
       // No number at all where counts are kept from the reader.
       postCount != null && Number.isFinite(count) && el("span", { class: "user-card-posts", text: tn("userCard.posts", count) })),
     el("div", { class: "user-card-actions" },
-      el("a", { class: "button button-secondary", href: profileHref(username), text: t("userCard.viewProfile") }),
-      state.user && !self && moduleOn("chat") && el("button", {
-        type: "button", class: "button button-secondary", data: { action: "message-member", userId: id }, text: t("userCard.message"),
-        on: { click: () => closeCard({ focus: false }) },
-      })),
+      el("a", { class: "button button-secondary", href: profileHref(username), text: t("userCard.viewProfile") })),
   ].filter(Boolean);
 }
 

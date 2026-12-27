@@ -18,7 +18,7 @@ Staff (`owner`/`admin`) bypass all four.
 ## Helpers
 - Single post: `canViewPost(env, row, viewer)` (`null` = anonymous) — walks ancestors, checks bans + blocks per level. Many at once: `canViewPosts`. In a route: `requireViewablePost(env, idText, user)` (`api/core/post-access.js`), a 404 for what the viewer can't see.
 - Lists: `ACTIVE_BAN_SQL(column)` (active-ban predicate on any user-id column, binds nothing); `banFilterSql(alias)` (on `alias.author_id`); `viewablePostSql(idExpr)` = canViewPost as one EXISTS over post+parent+root for a signed-in non-staff viewer, binding the viewer id `VIEWABLE_POST_BINDS` (6) times in text order; `viewerBlockFilterSql(viewer, col)` / `blockPairExists` (`api/core/blocks.js`), no binds for guests/staff.
-- Chat: lobby (`chat_messages.user_id`), DMs and presence (`/api/presence`) apply the same read-time ban filter in `api/chat.js`; presence also drops invisible/stale members.
+- Presence (`/api/presence`, `api/presence.js`) applies the same read-time ban filter and drops invisible/stale members. The chat and private messages are gone; their stored rows are read only by the export, account deletion and old moderation cases.
 - Never select `password_hash`, `password_salt`, emails or IP data into a response; shape rows with `publicPost`/`publicUser` (`api/core/shapers.js`).
 - Read-time filtering: an unban restores content with no write — never "fix" by deleting rows.
 

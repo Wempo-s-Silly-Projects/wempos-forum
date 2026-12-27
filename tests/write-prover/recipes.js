@@ -60,13 +60,6 @@ const attachment = async (author, status = "pending") => {
   add("attachments", { id: UUID, post_id: postId, created_by: author, created_at: now(), mime: "image/png", version: "v1", status, hash: await sha256Hex(picture.data), source_kind: "upload" });
   add("attachment_chunks", { attachment_id: UUID, kind: status, seq: 0, data: picture.data });
 };
-const dm = (one, two) => add("dm_threads", { user_a: Math.min(one, two), user_b: Math.max(one, two), created_at: now() });
-const dmLine = (threadId, author) => add("dm_messages", { thread_id: threadId, user_id: author, created_at: now(), body: "psst" });
-const group = (creator, ...members) => {
-  const id = add("dm_groups", { creator_id: creator, name: "snack club", created_at: now() });
-  for (const user of new Set([creator, ...members])) add("dm_group_members", { group_id: id, user_id: user, joined_at: now(), unread: 1 });
-  return id;
-};
 const kase = (user, more = {}) => {
   const id = add("mod_cases", { public_id: "ABCDEF0123", user_id: user, created_by: OWNER, source: "staff", outcome: "warning", moderator_note: "be nice", points: 1, status: "active", created_at: now() - 60, ...more });
   add("mod_infractions", { case_id: id, reason: "spam", severity: "light", points: 1 });
@@ -283,30 +276,6 @@ export const RECIPES = {
   "POST /api/client-errors": plain({ build: "x", kind: "window-error", route: "home", message: "oops", stack: "" }),
   "POST /api/vitals": plain({ route: "home", metrics: { LCP: 300 } }),
 
-  // Chat and private messages.
-  "POST /api/chat": plain({ body: "hi all" }),
-  "DELETE /api/chat/:id": plain({}, ({ whose }) => ({ id: add("chat_messages", { user_id: whose, created_at: now(), body: "hi all" }) })),
-  "POST /api/dm/threads": plain(({ id }) => ({ userId: id }), ({ whose }) => ({ id: whose })),
-  "POST /api/dm/threads/:id": plain({ body: "psst" }, ({ me }) => ({ id: dm(me ?? BYSTANDER, OTHER) })),
-  "POST /api/dm/threads/:id | somebody else's": plain({ body: "psst" }, () => ({ id: dm(OTHER, BYSTANDER) })),
-  "POST /api/dm/threads/:id/read": plain({}, ({ whose, me }) => { const id = dm(whose, me === whose ? OTHER : BYSTANDER); run("UPDATE dm_threads SET unread_a = 2, unread_b = 2 WHERE id = ?", id); return { id }; }),
-  "PUT /api/dm/messages/:id/reaction": plain({ value: "like" }, ({ whose, me }) => ({ id: dmLine(dm(whose, me === whose ? OTHER : BYSTANDER), me === whose ? OTHER : BYSTANDER) })),
-  "DELETE /api/dm/messages/:id/reaction": plain(undefined, ({ whose, me }) => { const id = dmLine(dm(whose, me === whose ? OTHER : BYSTANDER), BYSTANDER); add("dm_message_reactions", { message_id: id, user_id: whose, emoji: "like", created_at: now() }); return { id }; }),
-  "POST /api/dm/threads/:id/images": { make: ({ whose, me }) => ({ id: dm(whose, me === whose ? OTHER : BYSTANDER), body: form({ image: png({ width: 8, height: 8 }) }) }) },
-  "POST /api/dm/threads/:id/reports": plain({ reason: "mean" }, ({ whose, me }) => { const id = dm(whose, me === whose ? OTHER : BYSTANDER); dmLine(id, me === whose ? OTHER : BYSTANDER); return { id }; }),
-  "DELETE /api/dm-messages/:id": plain({}, ({ whose }) => ({ id: dmLine(dm(whose, whose === BYSTANDER ? OTHER : BYSTANDER), whose) })),
-  "POST /api/dm/groups": plain({ usernames: ["bystander", "colleague"], name: "pals" }),
-  "POST /api/dm/groups/:id": plain({ body: "hi club" }, ({ whose }) => ({ id: group(BYSTANDER, whose) })),
-  "PATCH /api/dm/groups/:id": plain({ name: "crisp club" }, ({ whose }) => ({ id: group(whose, BYSTANDER) })),
-  "PATCH /api/dm/groups/:id | a member who didn't make it": plain({ name: "crisp club" }, ({ whose }) => ({ id: group(BYSTANDER, whose) })),
-  "POST /api/dm/groups/:id/read": plain(undefined, ({ whose }) => ({ id: group(BYSTANDER, whose) })),
-  "POST /api/dm/groups/:id/leave": plain(undefined, ({ whose }) => ({ id: group(BYSTANDER, whose, COLLEAGUE) })),
-  "POST /api/dm/groups/:id/members": plain({ username: "colleague" }, ({ whose }) => ({ id: group(whose, BYSTANDER) })),
-  "POST /api/dm/groups/:id/members | a member who didn't make it": plain({ username: "colleague" }, ({ whose }) => ({ id: group(BYSTANDER, whose) })),
-  "DELETE /api/dm/groups/:id/members/:id": plain(undefined, ({ whose }) => ({ id: group(whose, BYSTANDER, COLLEAGUE), second: BYSTANDER })),
-  "DELETE /api/dm/groups/:id/members/:id | a member who didn't make it": plain(undefined, ({ whose }) => ({ id: group(BYSTANDER, whose, COLLEAGUE), second: COLLEAGUE })),
-  "POST /api/dm/groups/:id/images": { make: ({ whose }) => ({ id: group(BYSTANDER, whose), body: form({ image: png({ width: 8, height: 8 }) }) }) },
-
   // My cases.
   "POST /api/me/cases/:case/acknowledge": plain({}, ({ whose }) => { run("UPDATE mod_cases SET acknowledged_at = ? WHERE user_id = ?", now(), whose); kase(whose); return { case: "ABCDEF0123" }; }),
   "POST /api/me/cases/:case/seen": plain({}, ({ whose }) => { kase(whose, { outcome: "removal" }); return { case: "ABCDEF0123" }; }),
@@ -317,7 +286,6 @@ export const RECIPES = {
   "POST /api/admin/reports/:id/claim": plain(undefined, () => ({ id: report(post(OTHER)) })),
   "DELETE /api/admin/reports/:id/claim": plain(undefined, ({ me }) => { const id = report(post(OTHER)); add("report_claims", { report_id: id, staff_id: me ?? COLLEAGUE, claimed_at: now() }); return { id }; }),
   "POST /api/admin/profile-reports/:id/resolve": plain({ action: "dismiss" }, () => ({ id: add("profile_reports", { profile_user_id: OTHER, reporter_id: BYSTANDER, reason: "rude", status: "open", created_at: now() }) })),
-  "POST /api/admin/dm-reports/:id/resolve": plain({ action: "dismiss" }, () => { const thread = dm(OTHER, BYSTANDER); dmLine(thread, OTHER); return { id: add("dm_reports", { thread_id: thread, reporter_id: BYSTANDER, reason: "mean", status: "open", created_at: now() }) }; }),
   "POST /api/admin/cases": plain(caseOn(BYSTANDER)),
   "POST /api/admin/cases | against an admin": plain(caseOn(COLLEAGUE)),
   "POST /api/admin/cases | against the owner": plain(caseOn(OWNER)),
@@ -398,7 +366,7 @@ export const RECIPES = {
   // The desk: how the forum is set up.
   "POST /api/admin/branding": plain({ name: "Maple Commons", tagline: "pancakes for everyone", footer: "x" }),
   "PUT /api/admin/settings": plain({ key: "login_required", value: true }),
-  "PUT /api/admin/modules": plain({ id: "chat", enabled: false }),
+  "PUT /api/admin/modules": plain({ id: "wall", enabled: false }),
   "PUT /api/admin/maintenance": plain({ enabled: true }),
   "PUT /api/admin/site-texts": plain({ locale: "en", key: "nav.home", value: "front porch" }),
   "DELETE /api/admin/site-texts?locale&key": plain(undefined, () => { setting("site_text.en.nav.home", "front porch"); return { query: { locale: "en", key: "nav.home" } }; }),
@@ -431,9 +399,6 @@ export const RECIPES = {
   "PUT /api/shared-drafts/:anything": plain({ body: "second draft", board: "general" }, () => ({ anything: makeDraft() })),
   "DELETE /api/shared-drafts/:anything": plain(undefined, () => ({ anything: makeDraft() })),
   "POST /api/shared-drafts/:anything/claim": plain({}, () => ({ anything: makeDraft() })),
-  "POST /api/admin/wempo-chat/reports/:id/resolve": plain({ action: "dismiss" }, () => ({ id: 1 })),
-  "DELETE /api/admin/wempo-chat/lobby/:id": plain(undefined, () => ({ id: 1 })),
-  "POST /api/admin/wempo-chat/accounts": plain({ username: "x", disabled: true }),
 
   // Who owns the forum.
   "POST /api/ownership/offer": plain(() => ({ username: "colleague", ...proof() })),
@@ -452,12 +417,9 @@ export const RECIPES = {
   "POST /api/relay/session-revoke-all | without the key": withKey({}, async () => { await session(OTHER, "one"); return {}; }, { userId: OTHER }),
   "POST /api/relay/totp-verify": withKey(relay, () => ({}), () => ({ userId: ADMIN, code: totpCode() })),
   "POST /api/relay/totp-verify | without the key": withKey({}, () => ({}), () => ({ userId: ADMIN, code: totpCode() })),
-  "POST /api/chat-link/redeem": withKey({ "X-Chat-Link-Token": SECRETS.chat, Authorization: `Bearer ${SECRETS.chat}` }, chatCode, { code: LINK, state: "state-state-state-0001" }),
-  "POST /api/chat-link/redeem | without the key": withKey({}, chatCode, { code: LINK, state: "state-state-state-0001" }),
   "POST /mcp | create_post": tool("create_post", () => ({}), () => ({ body: "a post by a program", board: "general" })),
   "POST /mcp | reply": tool("reply", () => ({ id: post(OTHER) }), ({ id }) => ({ post_id: id, body: "a reply by a program" })),
   "POST /mcp | create_suggestion": tool("create_suggestion", () => ({}), () => ({ body: "more snacks please" })),
-  "POST /mcp | lobby_post": tool("lobby_post", () => ({}), () => ({ body: "beep" })),
   "POST /mcp | delete_own_post": tool("delete_own_post", ({ whose }) => ({ id: post(whose) }), ({ id }) => ({ post_id: id })),
   "POST /a2a": withKey({}, () => ({}), { jsonrpc: "2.0", id: 2, method: "GetTask", params: {} }),
 
@@ -516,13 +478,6 @@ export const RECIPES = {
   "PUT /api/me/bookmark-folders/:id/items/:id | the post is hidden": plain(undefined, ({ whose, me }) => { const second = post(BYSTANDER, { visibility: "hidden" }); if (me) add("bookmarks", { user_id: me, post_id: second, created_at: now() }); return { id: add("bookmark_folders", { user_id: whose, name: "recipes", created_at: now() }), second }; }),
   "POST /api/canned-replies/:id/use | members may too": plain(undefined, () => { option("canned_replies_groups", "members"); canned(); return { id: CANNED }; }),
 
-  "POST /api/dm/threads | yourself": plain(({ id }) => ({ userId: id }), ({ me }) => ({ id: me ?? BYSTANDER })),
-  "POST /api/dm/threads | a kid without messages": plain(({ id }) => ({ userId: id }), () => { quietKid(); return { id: KID }; }),
-  "POST /api/dm/threads/:id | a kid without messages": plain({ body: "psst" }, ({ me }) => { quietKid(); return { id: dm(me ?? BYSTANDER, me === KID ? OTHER : KID) }; }),
-  "POST /api/dm/groups | with a kid without messages": plain({ usernames: ["bystander", "kid"], name: "pals" }, () => { quietKid(); return {}; }),
-  "POST /api/dm/groups/:id/members | a kid without messages": plain({ username: "kid" }, ({ whose }) => { quietKid(); return { id: group(whose, BYSTANDER) }; }),
-  "DELETE /api/chat/:id | the owner's": plain({}, () => ({ id: add("chat_messages", { user_id: OWNER, created_at: now(), body: "hi all" }) })),
-  "DELETE /api/dm-messages/:id | in a reported conversation": plain({}, ({ whose }) => { const thread = dm(whose, whose === BYSTANDER ? OTHER : BYSTANDER); add("dm_reports", { thread_id: thread, reporter_id: BYSTANDER, reason: "mean", status: "open", created_at: now() }); return { id: dmLine(thread, whose) }; }),
 
   "POST /api/admin/cases | against yourself": plain(({ id }) => caseOn(id), ({ me }) => ({ id: me ?? BYSTANDER })),
   "POST /api/admin/users/:id/bans | yourself": plain({ reason: "spam" }, ({ me }) => ({ id: me ?? BYSTANDER })),
@@ -546,7 +501,6 @@ export const RECIPES = {
   "POST /api/ownership/offer | a wrong password": plain(() => ({ username: "colleague", ...proof(), currentPassword: NEW_PASSWORD })),
   "POST /api/ownership/accept | a wrong password": plain(() => ({ ...proof(), currentPassword: NEW_PASSWORD }), () => { offer(); return {}; }),
   "POST /api/ownership/accept | the offer ran out": plain(() => proof(), () => { offer(); run("UPDATE ownership_offers SET expires_at = ?", now() - 60); return {}; }),
-  "POST /api/automod/action | in a conversation nobody reported": withKey(automod, () => ({ id: dmLine(dm(OTHER, BYSTANDER), OTHER) }), ({ id }) => ({ type: "dm", id, action: "hide", reason: "spam" })),
   "POST /api/relay/password-verify | without the key": withKey({}, () => ({}), { username: "other", password: PASSWORD }),
   "POST /mcp | create_post without a key": { noBrowser: false, headers: {}, body: rpc("create_post", { body: "a post by a program", board: "general" }) },
   "POST /mcp | reply to a locked post": tool("reply", () => { const id = post(OTHER); add("thread_locks", { post_id: id, locked_by: OWNER, locked_at: now() }); return { id }; }, ({ id }) => ({ post_id: id, body: "a reply by a program" })),
@@ -602,11 +556,6 @@ function userField() {
   return add("user_fields", { label: "snack", kind: "text", options: "[]", show_on_profile: 1, editable: 1, position: 1, created_at: now() });
 }
 
-async function chatCode() {
-  add("chat_link_codes", { code_hash: await sha256Hex(LINK), state_hash: await sha256Hex("state-state-state-0001"), user_id: OTHER, expires_at: now() + 60 });
-  return {};
-}
-
 async function bannedNetwork() {
   add("banned_ips", { ip_hash: await networkHash(NETWORK), ban_id: 1, created_at: now() });
   return {};
@@ -621,10 +570,6 @@ function waitingMember() {
 function withTotp({ me }) {
   if (me) run("UPDATE users SET totp_enabled = 1, totp_secret = ? WHERE id = ?", TOTP_SECRET, me);
   return {};
-}
-
-function quietKid() {
-  run("UPDATE kid_accounts SET dms_allowed = 0 WHERE user_id = ?", KID);
 }
 
 function onHidden(body, more) {

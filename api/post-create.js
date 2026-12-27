@@ -143,7 +143,7 @@ async function finish(request, env, ctx, { postId, user, draft, waits, ping }) {
   if (waits) return waitingReply(postId);
   inBackground(ctx, "telling members about a post", ping);
   afterTextStored(env, request, ctx, { postId, body: draft.body });
-  aiAfterWrite(env, request, ctx, { kind: "post", id: postId, body: draft.body });
+  aiAfterWrite(env, request, ctx, { id: postId, body: draft.body });
   // Awaited: the page shows the notice as soon as it opens the new post.
   await inBackground(ctx, "noting a new or returning member", () => noteNewOrReturning(env, { postId, authorId: user.id }));
   return json({ id: postId }, 201);

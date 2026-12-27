@@ -86,7 +86,6 @@ export const ACTIONS = {
   ...both("emoji", ({ emojiId }, answer) => `/api/admin/emoji/${inPath(emojiId)}/${answer}`, "emoji"),
   ...both("css", ({ userId, version = "" }, answer) => `/api/admin/css/${inPath(userId)}/${answer}?version=${inPath(version)}`, "css"),
   "resolve-profile-report": settle("profile-reports"),
-  "resolve-dm-report": settle("dm-reports"),
   "report-claim": claim("POST", "desk.claim.claimed"),
   "report-release": claim("DELETE", "desk.claim.released"),
   "post-restore": restorePost,

@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Community emoji: members add a small picture under a :name:, staff approve
-// it, and then anyone can use it in posts, replies and chat.
+// it, and then anyone can use it in posts and replies.
 //   GET    /api/emoji                      every approved one: name and picture
 //   POST   /api/emoji                      a form with `name` and an `image` file
 //   GET    /api/emoji/mine                 your own, waiting ones too

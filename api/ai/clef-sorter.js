@@ -18,8 +18,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// WempoGPT's first pass over new public posts, replies and chat messages: is
-// this fine, spam or abuse? Clef-flash is a model that only decides: it gives
+// WempoGPT's first pass over new public posts and replies: is this
+// fine, spam or abuse? Clef-flash is a model that only decides: it gives
 // each answer a probability and writes no text. When it's sure enough about
 // spam or abuse, staff get a report. It never hides, bans or answers.
 //
@@ -32,7 +32,7 @@ import { isModuleOn } from "../core/modules.js";
 import { maskedExcerpt } from "../core/spoilers.js";
 import { today } from "./bots.js";
 import { CLEF, hasAi, runModel, tokensIn } from "./model.js";
-import { REPORT_TYPES, publicText } from "./post-review.js";
+import { publicText } from "./post-review.js";
 import { aiRestsUntil } from "./quota.js";
 
 const SORTS_PER_DAY = 300;
@@ -99,10 +99,10 @@ export function readAnswer(result) {
   return { verdict, scores, tokens: Number.isSafeInteger(tokens) && tokens >= 0 ? tokens : null };
 }
 
-async function sort(env, kind, text) {
+async function sort(env, text) {
   const input = {
     model: "clef-flash",
-    state: { content_type: kind === "chat" ? "chatroom message" : "post", text: maskedExcerpt(text, MAX_CHARS) },
+    state: { content_type: "post", text: maskedExcerpt(text, MAX_CHARS) },
     questions: { verdict: QUESTION },
   };
   return readAnswer(await runModel(env, CLEF, input, { guess: { input: tokensIn(JSON.stringify(input).length), output: 0 } }));
@@ -114,35 +114,35 @@ const percent = (score) => `${Math.round(score * 100)}%`;
 const inWords = ({ verdict, scores }) =>
   `${verdict} ${percent(scores[verdict])} (${ANSWERS.map((answer) => `${answer} ${percent(scores[answer])}`).join(", ")})`;
 
-// ---- one message -----------------------------------------------------------------------
+// ---- one post -----------------------------------------------------------------------
 
 /** Takes the turn before asking, so a model that keeps failing can't be asked forever. */
-const claimSort = async (env, kind, id, authorId) => wroteRow(await db(env).prepare(
-  "INSERT OR IGNORE INTO clef_sorts (source_kind, source_id, author_id, day, created_at) SELECT ?, ?, ?, ?, ? " +
+const claimSort = async (env, id, authorId) => wroteRow(await db(env).prepare(
+  "INSERT OR IGNORE INTO clef_sorts (source_kind, source_id, author_id, day, created_at) SELECT 'post', ?, ?, ?, ? " +
     `WHERE (SELECT COUNT(*) FROM clef_sorts WHERE day = ?) < ${SORTS_PER_DAY}`,
-).bind(kind, id, authorId, today(), nowSeconds(), today()).run());
+).bind(id, authorId, today(), nowSeconds(), today()).run());
 
 /** { own, all }: the scores of the author's own words, and of everything when their own words are fine but they quote something. */
-async function scoresOf(env, kind, body) {
+async function scoresOf(env, body) {
   const ownWords = body.replace(QUOTE, QUOTE_MARKER);
-  if (ownWords === body) return { own: await sort(env, kind, body), all: null };
-  const own = isTooShort(ownWords.replaceAll(QUOTE_MARKER, " ")) ? null : await sort(env, kind, ownWords);
-  return { own, all: isBad(own) ? null : await sort(env, kind, body), quotes: true };
+  if (ownWords === body) return { own: await sort(env, body), all: null };
+  const own = isTooShort(ownWords.replaceAll(QUOTE_MARKER, " ")) ? null : await sort(env, ownWords);
+  return { own, all: isBad(own) ? null : await sort(env, body), quotes: true };
 }
 
-export async function sortNew(env, request, { kind, id }) {
+export async function sortNew(env, request, id) {
   if (env.AUTOMOD_ENABLED !== "true" || !hasAi(env) || !(await isModuleOn(env, "clef-sorter", request))) return;
-  const text = await publicText(env, kind, id);
-  if (!text || isTooShort(text.body) || await aiRestsUntil(env) || !(await claimSort(env, kind, id, text.authorId))) return;
-  const { own, all, quotes } = await scoresOf(env, kind, text.body);
+  const text = await publicText(env, id);
+  if (!text || isTooShort(text.body) || await aiRestsUntil(env) || !(await claimSort(env, id, text.authorId))) return;
+  const { own, all, quotes } = await scoresOf(env, text.body);
   const kept = own ?? all;
   if (!kept) return;
   const { fine, spam, abuse } = kept.scores;
-  await db(env).prepare("UPDATE clef_sorts SET verdict = ?, fine = ?, spam = ?, abuse = ?, input_tokens = ?, sorter_version = ? WHERE source_kind = ? AND source_id = ?")
-    .bind(kept.verdict, fine, spam, abuse, kept.tokens, VERSION, kind, id).run();
+  await db(env).prepare("UPDATE clef_sorts SET verdict = ?, fine = ?, spam = ?, abuse = ?, input_tokens = ?, sorter_version = ? WHERE source_kind = 'post' AND source_id = ?")
+    .bind(kept.verdict, fine, spam, abuse, kept.tokens, VERSION, id).run();
   if (!isBad(own) && !isBad(all)) return;
   const [authorId, finding] = isBad(own)
     ? [text.authorId, inWords(own) + (quotes ? "; also contains quoted text" : "")]
     : [null, `quoted material scored ${inWords(all)}; the author's own words didn't, so check who said it (not added to the author's record)`];
-  await automodReport(db(env), { type: REPORT_TYPES[kind], targetId: id, authorId, reason: `WempoGPT first pass (Clef-flash): ${finding}`, now: nowSeconds() }).run();
+  await automodReport(db(env), { type: "post", targetId: id, authorId, reason: `WempoGPT first pass (Clef-flash): ${finding}`, now: nowSeconds() }).run();
 }

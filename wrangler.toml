@@ -50,10 +50,6 @@ CAPTCHA = "anubis"
 # Colour emoji font: twemoji (default) or system (the reader's own emoji).
 EMOJI_SET = "twemoji"
 
-# Wempo Chat account linking (api/chat-link.js): the one origin a member's
-# browser is sent back to. Needs the CHAT_LINK_TOKEN secret too.
-CHAT_ORIGIN = "https://chat.wempos-forum.com"
-
 ANALYTICS_ENABLED = "true"
 
 AUTOMOD_ENABLED = "true"
@@ -215,12 +211,6 @@ namespace_id = "614202610141014"
 limit = 60
 period = 60
 
-# Wempo Chat, for moderating it from the admin panel (api/wempo-chat-mod.js).
-# The plain-JS rebuild (repo wempo-chat) took over this door on 2026-12-26.
-[[services]]
-binding = "CHAT"
-service = "wempo-chat"
-
 # ---------------------------------------------------------------------------
 # BETA (beta.wempos-forum.com, built from development by Workers Builds with
 # `pnpm run deploy --env beta`). Bindings, vars and routes are not
@@ -246,10 +236,6 @@ CAPTCHA = "anubis"
 # Colour emoji font: twemoji (default) or system (the reader's own emoji).
 EMOJI_SET = "twemoji"
 
-# Wempo Chat account linking (api/chat-link.js): the one origin a member's
-# browser is sent back to. Needs the CHAT_LINK_TOKEN secret too.
-CHAT_ORIGIN = "https://chat.wempos-forum.com"
-
 ANALYTICS_ENABLED = "true"
 
 AUTOMOD_ENABLED = "true"
@@ -272,12 +258,6 @@ not_found_handling = "single-page-application"
 # against the free plan's daily request cap. Docs, 2026-12-17:
 # https://developers.cloudflare.com/workers/static-assets/binding/#run_worker_first
 run_worker_first = ["/*", "!/js/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fun.css", "!/img/*", "!/fonts/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
-
-# Wempo Chat for admin-panel moderation (same live chat as production; beta's
-# CHAT_LINK_TOKEN holds the same value, so beta admins can moderate it too).
-[[env.beta.services]]
-binding = "CHAT"
-service = "wempo-chat"
 
 [[env.beta.durable_objects.bindings]]
 name = "ANUBIS"
@@ -441,7 +421,6 @@ period = 60
 [env.beta.previews.vars]
 CAPTCHA = "off"
 EMOJI_SET = "twemoji"
-CHAT_ORIGIN = "https://chat.wempos-forum.com"
 # Off in Previews: they'd spend the shared free D1 writes / Workers AI quota.
 ANALYTICS_ENABLED = "false"
 AUTOMOD_ENABLED = "false"

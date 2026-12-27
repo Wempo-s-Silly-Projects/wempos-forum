@@ -13,12 +13,6 @@ themes:
   - changed-files:
       - any-glob-to-any-file: themes/**/*
 
-chat:
-  - changed-files:
-      - any-glob-to-any-file:
-          - api/chat*.js
-          - public/js/chat/**/*
-
 moderation:
   - changed-files:
       - any-glob-to-any-file:

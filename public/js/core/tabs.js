@@ -28,7 +28,7 @@ const CHANNEL = "wempos-forum-sync";
 const COUNT_PREF = "forum-tab-unread";
 const TITLE_CAP = 99;
 const ICON_CAP = 9;
-const SOURCES = ["notifications", "dms"];
+const SOURCES = ["notifications"];
 const THEMES = ["light", "dark"];
 const isCount = (value) => Number.isSafeInteger(value) && value >= 0;
 

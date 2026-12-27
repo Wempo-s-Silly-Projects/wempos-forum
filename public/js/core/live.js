@@ -23,7 +23,7 @@
 // down, or on a forum without it, they carry on (docs/request-budget.md).
 //   hello { gap }          connected; with a gap, something may have been missed
 //   reply { id, parent, root, n }, unread { count }, roster { online }
-//   build { build }, dm, lobby
+//   build { build }
 import { liveConnectionOn } from "./site.js";
 
 // The hub says something at least every 50 seconds.
@@ -138,8 +138,6 @@ export function createLive({ enabled, open }) {
     hello: ({ gap }) => greet(gap === true),
     // A hub that couldn't say hello properly still has a heartbeat.
     hb: () => { if (!greeted) greet(true); },
-    dm: () => tell("dm", {}),
-    lobby: () => tell("lobby", {}),
     reply: ({ id, parent, root, n }) => {
       if ([id, parent, root].every(isCount)) tell("reply", { id, parent, root, n: isCount(n) ? n : 1 });
     },

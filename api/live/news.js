@@ -32,7 +32,7 @@ const FAN_OUT_LIMIT = 1_000;
 
 // The highest id of each table, in the order CURSOR_NAMES lists them.
 const CURSOR_TABLES = {
-  posts: "posts", notifications: "notifications", lobby: "chat_messages", dms: "dm_messages", groups: "dm_group_messages",
+  posts: "posts", notifications: "notifications",
 };
 const CURSOR_SQL = "SELECT " + Object.entries(CURSOR_TABLES)
   .map(([name, table]) => `(SELECT COALESCE(MAX(id), 0) FROM ${table}) AS "${name}"`).join(", ");
@@ -45,13 +45,6 @@ const REPLY_SQL = `SELECT p.id, p.author_id, above.id AS parent, above.author_id
 const NEWS_SQL = {
   replies: `${REPLY_SQL} WHERE p.id > ? ORDER BY p.id LIMIT ${REPLY_LIMIT}`,
   bells: `SELECT DISTINCT user_id FROM notifications WHERE id > ? LIMIT ${FAN_OUT_LIMIT}`,
-  lobby: `SELECT DISTINCT m.user_id AS author FROM chat_messages m
-    WHERE m.id > ? AND NOT ${ACTIVE_BAN_SQL("m.user_id")} LIMIT ${REPLY_LIMIT}`,
-  dms: `SELECT DISTINCT m.user_id AS author, t.user_a, t.user_b FROM dm_messages m JOIN dm_threads t ON t.id = m.thread_id
-    WHERE m.id > ? AND NOT ${ACTIVE_BAN_SQL("m.user_id")} LIMIT ${REPLY_LIMIT}`,
-  groups: `SELECT DISTINCT m.user_id AS author, g.user_id AS member FROM dm_group_messages m
-    JOIN dm_group_members g ON g.group_id = m.group_id
-    WHERE m.id > ? AND NOT ${ACTIVE_BAN_SQL("m.user_id")} LIMIT ${FAN_OUT_LIMIT}`,
 };
 
 const readCursors = (row) => Object.fromEntries(Object.keys(CURSOR_TABLES).map((name) => [name, Number(row?.[name] ?? 0)]));
@@ -87,14 +80,11 @@ export async function readNews(database, since, held) {
     database.prepare(CURSOR_SQL),
     database.prepare(NEWS_SQL.replies).bind(since.posts),
     database.prepare(NEWS_SQL.bells).bind(since.notifications),
-    database.prepare(NEWS_SQL.lobby).bind(since.lobby),
-    database.prepare(NEWS_SQL.dms).bind(since.dms),
-    database.prepare(NEWS_SQL.groups).bind(since.groups),
   ];
   if (held.length > 0) {
     statements.push(database.prepare(`${REPLY_SQL} WHERE p.id IN (SELECT value FROM json_each(?)) ORDER BY p.id`).bind(JSON.stringify(held)));
   }
-  const [now, fresh, bells, lobby, dms, groups, waiting = []] = (await database.batch(statements)).map(({ results }) => results ?? []);
+  const [now, fresh, bells, waiting = []] = (await database.batch(statements)).map(({ results }) => results ?? []);
   const cursors = readCursors(now[0]);
   // A full page means there may be more: carry on from its last reply.
   if (fresh.length === REPLY_LIMIT) cursors.posts = Number(fresh.at(-1).id);
@@ -102,12 +92,6 @@ export async function readNews(database, since, held) {
     cursors,
     replies: [...waiting, ...fresh].map(shapeReply),
     bells: bells.map((row) => Number(row.user_id)),
-    // Who wrote in which kind of chat, and who may hear of it (null: everyone).
-    chats: [
-      ...lobby.map((row) => ({ kind: "lobby", author: Number(row.author), to: null })),
-      ...dms.map((row) => ({ kind: "dm", author: Number(row.author), to: [Number(row.user_a), Number(row.user_b)] })),
-      ...groups.map((row) => ({ kind: "dm", author: Number(row.author), to: [Number(row.member)] })),
-    ],
   };
 }
 

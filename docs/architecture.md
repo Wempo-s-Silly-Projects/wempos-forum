@@ -19,7 +19,7 @@ browser ──▶ Cloudflare Worker (worker.js) ──▶ D1 database (FORUM_DB)
 - **One Cloudflare Worker** serves the whole site, hosted on Cloudflare's
   servers at `wempos-forum.com`.
 - **One D1 database** (Cloudflare's SQLite) holds everything — users, posts,
-  chat, notifications, and even image bytes (split into chunks, because D1
+  notifications, and even image bytes (split into chunks, because D1
   rows are capped at about 2 MB). Moving images to R2 is planned; see
   [r2-migration.md](r2-migration.md).
 - **No framework, no bundler, no build step**, on either side. It's plain
@@ -49,10 +49,10 @@ paths to feature handlers, one module per area. These are the main ones:
 | Posts and replies | `posts-feed.js` (the lists), `post-page.js` (one post and its replies), `post-create.js`, `post-edit.js`, `post-text.js`, `post-marks.js` (save, follow, mute), `thread-gates.js` (locks and slow mode), `polls.js`, `tags.js`, `traditions.js` |
 | People | `profiles.js`, `profile-pin.js`, `profile-theme.js`, `pronouns.js`, `user-status.js`, `avatars.js`, `wall.js`, `blocks.js`, `follows.js`, `leaderboard.js`, `user-directory.js` |
 | Sign-in and accounts | `session.js`, `twofa.js`, `passkeys.js`, `recovery-email.js`, `account-security.js` (signed-in devices), `accounts-v2.js`, `invites.js`, `export.js` |
-| Chat | `chat.js`, `dm-threads.js`, `dm-groups.js`, `dm-images.js`, `dm-reports.js`, `dm-search.js` |
+| Who's online | `presence.js` |
 | Notifications and saving | `notifications.js` (also the notification-type settings), `mentions.js`, `post-pings.js`, `saved-posts.js`, `bookmark-folders.js`, `search.js` |
 | Media | `attachments.js`, `attachment-intake.js`, `gifs.js` |
-| Moderation | `cases.js`, `reports.js`, `staff-posts.js`, `bans.js`, `appeals.js`, `silence.js`, `members-admin.js`, `filter.js`, `filterstore.js`, `modlogs.js`, `rules.js`, `automod.js` (the optional AutoMod API) |
+| Moderation | `cases.js`, `reports.js`, `staff-posts.js`, `bans.js`, `appeals.js`, `silence.js`, `members-admin.js`, `filter.js`, `filterstore.js`, `rules.js`, `automod.js` (the optional AutoMod API) |
 | AI | `ai/`, `post-translations.js`, `wemposclaude.js` |
 | Site | `site-settings.js`, `branding.js` (forum name, tagline, footer), `maintenance.js`, `analytics.js` (private visit totals and the desk's Visits page), `scheduled.js` (the timed jobs) |
 | Machine readers | `discovery.js` (the fixed addresses and the headers that point at them), `agent-docs.js` (robots.txt, `.well-known`), `openapi.js`, `markdown-pages.js`, `feeds.js` (RSS feeds, the sitemap, `/llms.txt`), `seo.js` (per-page titles, descriptions, link-preview tags and structured data), `mcp/` (the `/mcp` tool server), `a2a.js` |
@@ -100,7 +100,7 @@ everything but can't use features whose routes call `requireAccountsV2`
   page route; `public/js/core/router.js` decides which view to draw (and unknown
   paths get a real 404).
 - `public/js/app.js` boots the app. The rest is split by area: `core/` (shared
-  parts), `read/`, `write/`, `members/`, `desk/` (the moderation desk), `chat/`,
+  parts), `read/`, `write/`, `members/`, `desk/` (the moderation desk), `online/`,
   `fun/` and `text/`. Each area registers its own pages in its `index.js`.
   `shared/` holds the few modules the Worker imports too.
 - Every request goes through one `api()` wrapper in `public/js/core/api.js`,

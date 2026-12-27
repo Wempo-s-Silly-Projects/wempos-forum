@@ -95,7 +95,6 @@ import { handleSearchRoutes } from "./api/search.js";
 import { handleFullSearchRoutes } from "./api/full-search.js";
 import { handleAttachmentRoutes } from "./api/attachments.js";
 import { handleGifRoutes } from "./api/gifs.js";
-import { handleChatRoutes } from "./api/chat.js";
 import { handleCommunityEmojiRoutes } from "./api/community-emoji.js";
 import { handleLinkPreviewRoutes } from "./api/link-preview.js";
 import { handlePinOptionsRoutes } from "./api/pin-options.js";
@@ -115,11 +114,6 @@ import { handlePermalinkRoutes, permalinkRedirect } from "./api/permalinks.js";
 import { handleBookmarkFolderRoutes } from "./api/bookmark-folders.js";
 import { handleBookmarkReminderRoutes } from "./api/bookmark-reminders.js";
 import { handleReportRoutes } from "./api/reports.js";
-import { handleDmGroupRoutes } from "./api/dm-groups.js";
-import { handleDmImageRoutes } from "./api/dm-images.js";
-import { handleDmReportRoutes } from "./api/dm-reports.js";
-import { handleDmSearchRoutes } from "./api/dm-search.js";
-import { handleDmThreadRoutes } from "./api/dm-threads.js";
 import { handleDsaReportRoutes } from "./api/dsa-reports.js";
 import { handleAutoModRoutes } from "./api/automod.js";
 import { handlePostTranslationRoutes } from "./api/post-translations.js";
@@ -130,7 +124,6 @@ import { handleStaffPostRoutes } from "./api/staff-posts.js";
 import { handleMemberAdminRoutes } from "./api/members-admin.js";
 import { handleMemberFactsRoutes } from "./api/member-facts.js";
 import { handleOwnershipRoutes } from "./api/ownership.js";
-import { handleModLogRoutes } from "./api/modlogs.js";
 import { handleSilenceRoutes } from "./api/silence.js";
 import { handleBlockRoutes } from "./api/blocks.js";
 import { handleKidRoutes } from "./api/kids/index.js";
@@ -151,10 +144,10 @@ import { handleWelcomeRoutes } from "./api/welcome.js";
 import { handleAutoTranslateRoutes, handleHideProfileRoutes } from "./api/core/member-prefs.js";
 import { adminHostRouting, envForHost, handleAdminHandoff, markAdminHost } from "./api/admin-host.js";
 import { countPageView, handleAnalyticsRoutes } from "./api/analytics.js";
-import { handleChatLinkRoutes } from "./api/chat-link.js";
 import { handleClientErrorRoutes } from "./api/client-errors.js";
 import { handleExperimentRoutes } from "./api/experiments.js";
 import { handleLeaderboardRoutes } from "./api/leaderboard.js";
+import { handlePresenceRoutes } from "./api/presence.js";
 import { handleRelayRoutes } from "./api/relay.js";
 import { handleRewindRoutes } from "./api/rewind.js";
 import { handleSaturdayFoolsRoutes } from "./api/saturday-fools.js";
@@ -162,7 +155,6 @@ import { handleSidebarLinkRoutes } from "./api/sidebar-links.js";
 import { handleTraditionRoutes } from "./api/traditions.js";
 import { handleTutorialRoutes } from "./api/tutorial.js";
 import { handleVitalsRoutes } from "./api/vitals.js";
-import { handleWempoChatModRoutes } from "./api/wempo-chat-mod.js";
 
 // The Durable Objects wrangler.toml binds: ANUBIS runs the bot check, LIVE_HUB
 // holds the open tabs' live connections.
@@ -184,12 +176,12 @@ const API_HANDLERS = [
   handleSharedDraftRoutes, handleServerDraftRoutes, handleCannedReplyRoutes, handleBoardTemplateRoutes, handleComposerHintRoutes,
   handleMoveBoardRoutes, handleMoveReplyRoutes, handleTagRoutes, handleSuggestedPostRoutes, handlePostListRoutes,
   handlePublishedPageRoutes, handlePermalinkRoutes, handleBookmarkFolderRoutes, handleBookmarkReminderRoutes,
-  handleChatRoutes, handleDmThreadRoutes, handleDmGroupRoutes, handleDmImageRoutes, handleDmReportRoutes, handleDmSearchRoutes,
+  handlePresenceRoutes,
   handleReportRoutes, handleDsaReportRoutes, handleCaseRoutes, handleAppealRoutes, handleBanRoutes, handleAutoModRoutes, handlePostTranslationRoutes,
-  handleStaffPostRoutes, handleMemberAdminRoutes, handleMemberFactsRoutes, handleOwnershipRoutes, handleModLogRoutes, handleSilenceRoutes, handleBlockRoutes,
+  handleStaffPostRoutes, handleMemberAdminRoutes, handleMemberFactsRoutes, handleOwnershipRoutes, handleSilenceRoutes, handleBlockRoutes,
   handleLeaderboardRoutes, handleTraditionRoutes, handleTutorialRoutes, handleRewindRoutes, handleSidebarLinkRoutes, handleExperimentRoutes,
   handleAnalyticsRoutes, handleClientErrorRoutes, handleVitalsRoutes, handleSaturdayFoolsRoutes,
-  handleRelayRoutes, handleChatLinkRoutes, handleWempoChatModRoutes,
+  handleRelayRoutes,
   handleKidRoutes, handleTakeItDownRoutes, handleLegalHoldRoutes, handleMemberApprovalRoutes, handleRulesRoutes, handleAboutRoutes, handleLegalRoutes,
 ];
 

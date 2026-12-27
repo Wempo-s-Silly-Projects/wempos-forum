@@ -36,7 +36,7 @@ Legend:
 | Settings link | `account-nav.js` (v5.56) | M | 0 | v5.56: opens the settings hub `/?settings` |
 | Notifications bell | `notifications.js:115` | M | 0 | OVERLAP with mobile bar item |
 | Mobile bar (Home, My posts, Alerts, Profile/Sign in, More) | `account-nav.js` from `nav-items.js` | G M | 0 (narrow screens) | v5.58: drawn from the header's list; More holds the same Browse group plus (members) Saved posts, Settings, desk, shortcuts, Sign out, which phones did not reach before |
-| Chat widget launcher + panel (lobby, DMs, Who's Online) | `chat-widget.js` | M | 0 / 1 | |
+| Who's Online card | `online/who-online.js` | M | 0 / 1 | |
 | Status / error bars | `index.html:125-126` | G M | — | |
 | Report dialog | `index.html:135` | M | 1 (from Report) | |
 | Confirm dialog (delete/block) | `index.html:182` | M | 1 | |

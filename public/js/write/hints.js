@@ -29,7 +29,6 @@ export function hintText(message) {
   switch (message?.id) {
     case "dont_feed_the_trolls": return t("composerMessages.dontFeedTheTrolls");
     case "dominating_topic": return t("composerMessages.dominatingTopic");
-    case "get_a_room": return message.username ? t("composerMessages.getARoom", { name: message.username }) : "";
     default: return "";
   }
 }

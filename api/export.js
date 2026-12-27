@@ -40,6 +40,7 @@ const iso = (seconds) => (seconds === null || seconds === undefined ? null : new
 
 const messageOf = (row, extra) => ({ id: Number(row.id), ...extra, body: row.body, sentAt: iso(row.created_at) });
 
+// The chat is gone from the forum; what members wrote there is still theirs.
 // Two message stores share one section, newest first, under one cap.
 const DIRECT_MESSAGES = Object.freeze([
   {
@@ -86,6 +87,11 @@ export const EXPORT_SECTIONS = Object.freeze([
     sql: "SELECT w.id, w.body, w.created_at, u.username AS wall_owner FROM wall_posts w " +
       "LEFT JOIN users u ON u.id = w.owner_id WHERE w.author_id = ?1 ORDER BY w.id DESC",
     shape: (row) => ({ id: Number(row.id), wallOwner: row.wall_owner ?? null, body: row.body, createdAt: iso(row.created_at) }),
+  },
+  {
+    name: "chatMessages", cap: 2000,
+    sql: "SELECT id, body, created_at FROM chat_messages WHERE user_id = ?1 ORDER BY id DESC",
+    shape: (row) => messageOf(row, {}),
   },
   { name: "directMessages", cap: 2000, sources: DIRECT_MESSAGES },
   {

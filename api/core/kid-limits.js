@@ -19,24 +19,19 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Kid account limits (migration 0132, docs/kid-accounts.md), read by the rest
-// of the forum: the publishing gate, DMs, profile edits, AI replies and member
+// of the forum: the publishing gate, profile edits, AI replies and member
 // lists. Routes and the consent flow live with the kid accounts feature.
 import { db } from "./db.js";
 import { HttpError } from "./errors.js";
 
 export const KID_SUSPENDED_MESSAGE = "your grown-up paused this account for now. you can still read.";
-export const KID_DM_OFF_MESSAGE = "direct messages are off for this account.";
 export const KID_PRIVATE_INFO_MESSAGE = "keep your info private! posts can't have emails, phone numbers, addresses or social media handles.";
 export const KID_PROFILE_OFF_MESSAGE = "kid accounts can't change that.";
-export const KID_DM_RECIPIENT_MESSAGE = "that member can't get direct messages.";
 
 export async function readKidAccount(database, userId) {
-  const row = await database.prepare("SELECT status, dms_allowed FROM kid_accounts WHERE user_id = ? LIMIT 1").bind(Number(userId)).first();
-  if (!row) return null;
-  return { status: row.status === "suspended" ? "suspended" : "live", dmsAllowed: Number(row.dms_allowed) === 1 };
+  const row = await database.prepare("SELECT status FROM kid_accounts WHERE user_id = ? LIMIT 1").bind(Number(userId)).first();
+  return row && { status: row.status === "suspended" ? "suspended" : "live" };
 }
-
-const dmsOff = (kid) => kid && (kid.status === "suspended" || !kid.dmsAllowed);
 
 /** The publishing gate's part: a paused kid account reads only. */
 export async function assertKidCanPublish(env, userId) {
@@ -62,10 +57,6 @@ export async function assertKidText(env, userId, ...texts) {
   if (await readKidAccount(db(env), userId)) throw new HttpError(400, KID_PRIVATE_INFO_MESSAGE);
 }
 
-export async function assertKidCanDm(env, userId) {
-  if (dmsOff(await readKidAccount(db(env), userId))) throw new HttpError(403, KID_DM_OFF_MESSAGE);
-}
-
 export async function assertNotKidAccount(env, userId) {
   if (await readKidAccount(db(env), userId)) throw new HttpError(403, KID_PROFILE_OFF_MESSAGE);
 }
@@ -74,20 +65,3 @@ export const isKidAccount = async (database, userId) => (await readKidAccount(da
 
 /** SQL for lists that leave kid accounts out (member directory, search). */
 export const NOT_KID_SQL = (alias) => `NOT EXISTS (SELECT 1 FROM kid_accounts k WHERE k.user_id = ${alias}.id)`;
-
-// Both sides of a DM. A kid recipient with DMs off gets the neutral message,
-// so nobody learns which accounts are kid accounts.
-export async function assertKidDmPair(env, senderId, recipientIds) {
-  await assertKidCanDm(env, senderId);
-  const others = recipientIds.map(Number).filter((id) => id !== Number(senderId));
-  const refuses = others.length && await db(env).prepare(
-    "SELECT 1 FROM kid_accounts WHERE user_id IN (SELECT value FROM json_each(?)) AND (status = 'suspended' OR dms_allowed <> 1) LIMIT 1",
-  ).bind(JSON.stringify(others)).first();
-  if (refuses) throw new HttpError(403, KID_DM_RECIPIENT_MESSAGE);
-}
-
-/** Group DMs: everyone else in the group counts as a recipient. */
-export async function assertKidGroupDm(env, senderId, groupId) {
-  const { results } = await db(env).prepare("SELECT user_id FROM dm_group_members WHERE group_id = ? LIMIT 100").bind(Number(groupId)).all();
-  await assertKidDmPair(env, senderId, (results ?? []).map((row) => Number(row.user_id)));
-}
