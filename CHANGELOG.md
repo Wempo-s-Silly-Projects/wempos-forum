@@ -67,6 +67,10 @@ what's new in 5.1XTENDED! :3
 
 ### Fixed
 
+- **way better translations** in all 73 other languages: old, broken and
+  half-english lines got redone. where we couldn't be sure of a line, you see
+  english instead of a bad guess.
+- arabic, hebrew, persian, urdu and dhivehi pages read the right way round.
 - **no more fake "your post didn't go up" errors.** posting with a picture,
   editing, deleting, deleting your account and a bunch of staff tools could
   say they failed when they had actually worked. they worked all along, the

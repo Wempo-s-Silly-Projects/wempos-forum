@@ -29,7 +29,8 @@
 //   cancelled               the owner stopped it
 //
 // runner_json is where the work is: { scan, summary, importCursor, nodebb,
-// pending, phase, stage, linksAfter, counts, waitingForBudget, failures }.
+// pending, phase, stage, linksAfter, counts, waitingForBudget, waitingForScanner,
+// failures }.
 // Running imports carry over from older versions, so its shape stays.
 import { nowSeconds, parsedRow, wroteRow } from "../core/db.js";
 import { newImportCursor } from "./discord/posts.js";
@@ -66,7 +67,7 @@ function settingsOf(json) {
 
 export const newState = (guildId) => ({
   scan: newScanCursor(guildId), summary: null, importCursor: newImportCursor(), pending: null, phase: "read", stage: { seq: 0, offset: 0 },
-  linksAfter: 0, counts: { messages: 0, linksRewritten: 0, linksOriginal: 0 }, waitingForBudget: false, failures: 0,
+  linksAfter: 0, counts: { messages: 0, linksRewritten: 0, linksOriginal: 0 }, waitingForBudget: false, waitingForScanner: false, failures: 0,
 });
 
 function stateOf(json, guildId) {

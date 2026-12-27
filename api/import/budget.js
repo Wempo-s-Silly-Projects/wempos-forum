@@ -181,15 +181,20 @@ export class Run {
 
 /**
  * Writes `items` from `startIndex`, in order. `unitFor(item, index)` gives the
- * unit, or null for one that is already there; `added(unit)` runs once it is
- * in the batch. Answers { done, nextIndex, rowsWritten, stoppedForBudget }.
+ * unit, or null for one that is already there, or { isWaiting: true } for one
+ * that has to be tried again later; `added(unit)` runs once it is in the batch.
+ * Answers { done, nextIndex, rowsWritten, stoppedForBudget, isWaiting }.
  */
 export async function writeAll(run, phase, items, startIndex, unitFor, added = () => {}) {
-  const answer = (done, nextIndex) => ({ done, nextIndex, rowsWritten: run.written, stoppedForBudget: !done });
+  const answer = (done, nextIndex, isWaiting = false) => ({ done, nextIndex, rowsWritten: run.written, stoppedForBudget: !done && !isWaiting, isWaiting });
   for (let index = startIndex; index < items.length; index += 1) {
     const unit = await unitFor(items[index], index);
     if (!unit) continue;
     const cursor = { phase, nextIndex: index };
+    if (unit.isWaiting) {
+      await run.flush(cursor);
+      return answer(false, index, true);
+    }
     if (!(await run.add(unit, cursor, unit.reserve))) {
       await run.flush(cursor);
       return answer(false, index);
