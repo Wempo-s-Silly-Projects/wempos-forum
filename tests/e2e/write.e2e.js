@@ -359,3 +359,19 @@ test("the gallery: pick, sort, not more than fit, and take one off again", async
   assert.deepEqual(troubles, []);
   await close();
 });
+
+test("without animations, the gallery's pictures stand still", async () => {
+  const { page, troubles, close } = await member("e2estill", { reducedMotion: "reduce" });
+  const id = "aaaaaaaa-0000-4000-8000-000000000000";
+  await page.route("**/api/gifs", (route) => route.fulfill({ json: { gifs: [{ id, url: `/api/gifs/${id}`, useCount: 1 }] } }));
+  await page.route("**/api/gifs/*", (route) => route.fulfill({ body: PNG, contentType: "image/png" }));
+  await compose(page);
+  await page.click('[data-action="open-gif-picker"]');
+  await page.locator("#gif-grid canvas").waitFor();
+  assert.equal(await page.locator("#gif-grid img").isVisible(), false);
+  await page.click("#gif-grid .gif-grid-item");
+  await page.click('[data-action="confirm-gif-picker"]');
+  await page.locator(".gif-chip canvas").waitFor();
+  assert.deepEqual(troubles, []);
+  await close();
+});
