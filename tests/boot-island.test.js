@@ -142,3 +142,20 @@ test("an answer that broke isn't kept, so the app asks for it itself", async () 
   assert.ok(kept["/api/session"]);
   assert.equal(kept["/api/version"], undefined);
 });
+
+test("the page and its answers look up who's signed in once, and the next page looks again", async () => {
+  const { env, open, run } = await pages();
+  const { prepare } = env.FORUM_DB;
+  let lookups = 0;
+  env.FORUM_DB.prepare = function counted(sql) {
+    if (sql.includes("FROM sessions s ")) lookups += 1;
+    return prepare.call(this, sql);
+  };
+  const userIn = ({ answers }) => JSON.parse(answers["/api/session"].b).user;
+  assert.equal(userIn(await open("/", ANN)).id, ANN);
+  assert.equal(lookups, 1);
+  assert.equal(userIn(await open("/", BOB)).id, BOB, "never another visitor's");
+  run("UPDATE users SET username = 'Annie' WHERE id = ?", ANN);
+  assert.equal(userIn(await open("/", ANN)).username, "Annie");
+  assert.equal(lookups, 3);
+});

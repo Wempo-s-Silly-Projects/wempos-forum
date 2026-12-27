@@ -28,6 +28,7 @@
 // The answers come from the Worker's own front door, so the bot check, the
 // sign-in wall and the rest apply to them too. The page is made fresh for every
 // request and never cached: nobody gets another member's answers.
+import { shareSessionLookup } from "./core/auth.js";
 import { robotUserAgent } from "./core/crawler-budget.js";
 
 // The answers go right before this tag, so they're there when it runs. Pages
@@ -48,7 +49,9 @@ function readRequest(request, path) {
   for (const [name, value] of [["Accept", "application/json"], ["Sec-Fetch-Site", "same-origin"], ["Sec-Fetch-Mode", "cors"], ["Sec-Fetch-Dest", "empty"]]) {
     headers.set(name, value);
   }
-  return new Request(new URL(path, request.url), { headers, ...(request.cf ? { cf: request.cf } : {}) });
+  const read = new Request(new URL(path, request.url), { headers, ...(request.cf ? { cf: request.cf } : {}) });
+  shareSessionLookup(request, read);
+  return read;
 }
 
 /** What the page would still ask for once it knows who is looking at which post. */
