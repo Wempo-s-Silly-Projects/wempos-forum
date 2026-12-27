@@ -240,16 +240,15 @@ test("a changed environment variable the code asks for, and a day going by, brin
 });
 
 test("a file edited while its test runs is not taken for the version that passed", async (t) => {
-  // The two wait for each other through files outside the repo, so a slow
+  // The two wait for each other through files next to the repo, so a slow
   // machine can't put the edit before the read.
-  const signals = mkdtempSync(join(tmpdir(), "affected-signals-"));
-  t.after(() => rmSync(signals, { recursive: true, force: true }));
-  const [hasRead, edited] = [join(signals, "read"), join(signals, "edited")];
   const until = 'const until = async (path) => { while (!existsSync(path)) await new Promise((r) => setTimeout(r, 5)); };';
   const repo = makeRepo(t, {
     "value.txt": "good",
-    "tests/slow.test.js": `${HEAD} import { existsSync, readFileSync, writeFileSync } from "node:fs"; ${until} test("s", { timeout: 20_000 }, async () => { assert.equal(readFileSync("value.txt", "utf8"), "good"); writeFileSync(${JSON.stringify(hasRead)}, ""); await until(${JSON.stringify(edited)}); });`,
+    "tests/slow.test.js": `${HEAD} import { existsSync, readFileSync, writeFileSync } from "node:fs"; ${until} test("s", { timeout: 20_000 }, async () => { assert.equal(readFileSync("value.txt", "utf8"), "good"); writeFileSync(process.cwd() + "-read", ""); await until(process.cwd() + "-edited"); });`,
   });
+  const [hasRead, edited] = [`${repo.root}-read`, `${repo.root}-edited`];
+  t.after(() => { for (const file of [hasRead, edited]) rmSync(file, { force: true }); });
   const running = repo.run();
   for (const end = Date.now() + 20_000; !existsSync(hasRead) && Date.now() < end;) await new Promise((resolve) => { setTimeout(resolve, 5); });
   repo.write("value.txt", "bad");
