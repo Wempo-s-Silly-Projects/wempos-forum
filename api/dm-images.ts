@@ -39,6 +39,7 @@ import { HttpError, json, rateLimit, readLimitedBody } from "./core/http.ts";
 import {
   blobToUint8Array, imageDimensionsStatement, imageResponse, inspectImageUpload, sniffImageMime,
 } from "./core/images.ts";
+import { assertUploadScanned } from "./core/image-scan.ts";
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_CHUNK_BYTES, sha256Hex } from "./attachments.ts";
 import { activeBanSql, groupMessageStatements, loadGroupForMember } from "./dm-groups.ts";
 import { isoTime } from "./chat.ts";
@@ -69,7 +70,7 @@ async function readUploadForm(request: Request) {
 }
 
 // The validated image: { mime, bytes, hash } or a 400/413.
-async function readDmImage(request: Request, env: Env) {
+async function readDmImage(request: Request, env: Env, uploaderId: number) {
   const form = await readUploadForm(request);
   const file = form.get(IMAGE_FIELD);
   if (!file || typeof file === "string") throw new HttpError(400, "pick an image first!");
@@ -84,6 +85,7 @@ async function readDmImage(request: Request, env: Env) {
     "SELECT 1 FROM revoked_attachment_hashes WHERE hash = ? UNION ALL SELECT 1 FROM ncii_hashes WHERE hash = ? LIMIT 1",
   ).bind(hash, hash).first();
   if (revoked) throw new HttpError(400, "that image can't be sent.");
+  await assertUploadScanned(env, inspected, { source: "dm", uploaderId });
   return { mime, bytes: inspected.bytes, hash, width: inspected.width, height: inspected.height };
 }
 
@@ -141,7 +143,7 @@ async function handleThreadImageRoute(request: Request, env: Env, url: URL, path
   // Kid accounts never send photos, in DMs or anywhere else.
   await assertNotKidAccount(env, viewerId);
   await assertKidDmPair(env, viewerId, [Number(thread.user_a), Number(thread.user_b)]);
-  const image = await readDmImage(request, env);
+  const image = await readDmImage(request, env, viewerId);
   const db = forumDb(env);
   const imageId = crypto.randomUUID();
   const body = "[img:" + imageId + "]";
@@ -172,7 +174,7 @@ async function handleGroupImageRoute(request: Request, env: Env, url: URL, path:
   await assertNotKidAccount(env, viewerId);
   await assertKidGroupDm(env, viewerId, Number(group.id));
   await rateLimit(request, env, "image-upload");
-  const image = await readDmImage(request, env);
+  const image = await readDmImage(request, env, viewerId);
   const db = forumDb(env);
   const imageId = crypto.randomUUID();
   const body = "[img:" + imageId + "]";
@@ -201,6 +203,7 @@ async function handleImageServeRoute(request: Request, env: Env, url: URL, path:
     "AND gm.user_id = ?))) " +
     "AND NOT " + activeBanSql("i.uploader_id") + " " +
     "AND NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = i.hash) " +
+    "AND NOT EXISTS (SELECT 1 FROM ncii_hashes n WHERE n.hash = i.hash) " +
     "AND (i.uploader_id = ? OR NOT EXISTS (SELECT 1 FROM blocks bk WHERE " +
     "(bk.blocker_id = ? AND bk.blocked_id = i.uploader_id) OR (bk.blocked_id = ? AND bk.blocker_id = i.uploader_id))) " +
     "LIMIT 1",

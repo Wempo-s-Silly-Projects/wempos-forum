@@ -321,6 +321,7 @@ export async function handlePostCreateRoute(request: Request, env: Env, url: URL
     const { fields, files, gifIds, gifEntries } = await readComposedBody(request, env, {
       replayPostId: priorIdempotent ? Number(priorIdempotent.id) : null,
       autoApprove: isAdminOrOwner(session.user.role),
+      uploaderId: Number(session.user.id),
       jsonBytes: jsonBytesFor(session.user.role),
     });
     if (files.length + gifIds.length > MAX_ATTACHMENT_FILES) {
