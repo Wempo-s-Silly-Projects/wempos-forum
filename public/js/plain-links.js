@@ -38,6 +38,10 @@ export function plainLinkText(label        , href        )         {
   return label === href ? href : `${label} (${href})`;
 }
 
+// Links inside the forum (mentions, hashtags, footnotes, /posts/…) stay links.
+export const isOutboundHref = (href        )          =>
+  !href.startsWith("#") && (!href.startsWith("/") || href.startsWith("//"));
+
 export function createPlainLink(document          , text        )                  {
   const span = document.createElement("span");
   span.className = "plain-link";
@@ -46,13 +50,13 @@ export function createPlainLink(document          , text        )               
   return span;
 }
 
-// Swaps every outbound link under `roots` for its text. Links inside the
-// forum (mentions, hashtags, footnotes, /posts/…) stay links.
+// Swaps every outbound link under `roots` for its text. The painted first
+// screen does the same (api/core/markup-dom.ts plainOutboundMarkup).
 export function plainOutboundLinks(document          , roots                    )       {
   for (const root of roots) {
     for (const link of Array.from(root.querySelectorAll("a"))) {
       const href = String(link.getAttribute("href") ?? link.href);
-      if (href.startsWith("#") || (href.startsWith("/") && !href.startsWith("//"))) continue;
+      if (!isOutboundHref(href)) continue;
       link.replaceWith(createPlainLink(document, plainLinkText(link.textContent, href)));
     }
   }

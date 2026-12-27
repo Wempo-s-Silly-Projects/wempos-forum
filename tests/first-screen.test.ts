@@ -204,6 +204,21 @@ test("first screen: member text and names are escaped", () => {
   assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/);
 });
 
+test("first screen: a new account's outbound links are text, like in the app", () => {
+  const body = "[free](https://spam.test/a?b=1&c=2) [here](/posts/3) @bob\n\n- [item](https://spam.test/list)\n\n> [quoted](https://spam.test/quote)";
+  const thread = (author: Record<string, unknown>) => renderFirstScreen("/api/posts/7", {
+    id: 7, body, createdAt: "2026-01-01T00:00:00.000Z", author: { username: "a", ...author },
+    replies: [{ id: 8, body: "[reply](https://spam.test/reply)", createdAt: "2026-01-01T00:00:00.000Z", author: { username: "a", ...author } }],
+  });
+  const fresh = thread({ isNew: true, role: "user" });
+  assert.doesNotMatch(fresh, /href="https?:/);
+  assert.match(fresh, /<span class="plain-link">free \(https:\/\/spam\.test\/a\?b=1&amp;c=2\)<\/span>/);
+  assert.match(fresh, /<a [^>]*href="\/posts\/3"/, "links inside the forum stay");
+  for (const author of [{ isNew: false, role: "user" }, { isNew: true, role: "admin" }]) {
+    assert.match(thread(author), /href="https:\/\/spam\.test\/reply"/);
+  }
+});
+
 test("first screen: no link or avatar can leave the site dressed as a local path", () => {
   // Browsers read "/\\host" and "/<tab>/host" as "//host" (another site).
   for (const target of ["//evil.test", "/\\evil.test", "/\t/evil.test"]) {

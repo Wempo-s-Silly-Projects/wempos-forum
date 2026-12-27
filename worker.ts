@@ -141,6 +141,7 @@ import { handleCommunityEmojiRoutes } from "./api/community-emoji.ts";
 import { clearOldTakeItDownContacts, handleTakeItDownRoutes } from "./api/take-it-down.ts";
 import { handleImportRoutes } from "./api/import/routes.ts";
 import { runImportTick } from "./api/import/jobs.ts";
+import { runImageScanTick } from "./api/image-scan-job.ts";
 import { handleWatchedWordRoutes } from "./api/watched-words.ts";
 import { handleComposerMessageRoutes } from "./api/composer-messages.ts";
 import { handleUnlistRoutes } from "./api/unlist.ts";
@@ -763,6 +764,13 @@ export default {
         if (step.ran) console.info("community import", step);
       } catch (error) {
         console.error("community import tick failed:", error instanceof Error ? error.name : "unknown");
+      }
+      // Picture scanner (docs/image-scanner.md): checks one stored picture.
+      // Off by default, and then it returns without touching the database.
+      try {
+        await runImageScanTick(env, new Date(_controller.scheduledTime));
+      } catch (error) {
+        console.error("image scan tick failed:", error instanceof Error ? error.name : "unknown");
       }
     }
     // The every-minute cron runs a bounded sweep during the nightly UTC
