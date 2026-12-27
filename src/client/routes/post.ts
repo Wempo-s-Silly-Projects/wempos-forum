@@ -78,6 +78,9 @@ import { startLiveReplies } from "../live-replies.ts";
 import { createSuggestedList, suggestedPath, suggestedTopicsOn } from "../suggested-topics.ts";
 import { askFastEdit, fastEditOn, planFastEdit } from "../fast-edit.ts";
 import { attachComposerMessages, composerMessagesOn } from "../composer-messages.ts";
+import { keepForOffline } from "../offline-app.ts";
+import { discardReply, pendingReplies } from "../offline-outbox.ts";
+import { createPendingReplies } from "../offline-view.ts";
 
 type FieldText = (name: string) => string;
 
@@ -108,6 +111,8 @@ async function renderPostRoute(route: { id: unknown }, context: PostRouteContext
   const main = mainContent();
   const post = await api<PostDetail>(`/api/posts/${String(route.id)}`);
   if (version !== state.renderVersion) return;
+  // Kept on this device for reading with no signal (members only).
+  keepForOffline(post);
   addHeading(main, t("post.conversationTitle"), 1);
   const rootCard = createPostCard(post, document, context.session.user);
   main.append(rootCard);
@@ -253,6 +258,12 @@ async function renderPostRoute(route: { id: unknown }, context: PostRouteContext
     olderReplies.dataset.before = String(post.repliesNextBefore);
     main.append(olderReplies);
   }
+  // Replies written offline that haven't gone out yet.
+  const waiting = createPendingReplies(document, await pendingReplies(post.id), (item) => {
+    void discardReply(item.key).then(() => state.renderRoute?.({ name: "post", id: post.id }));
+  });
+  if (version !== state.renderVersion) return;
+  if (waiting) main.append(waiting);
   if (canReplyToThread(post, context.session.user)) {
     const replyPanel = createComposer("reply", t("post.replyPlaceholder"), t("common.reply"), post.id);
     main.append(replyPanel);

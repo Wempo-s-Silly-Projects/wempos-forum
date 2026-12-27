@@ -73,6 +73,16 @@ test("a thread page carries its start-up reads and the thread itself", async () 
   }
 });
 
+// boot-loader.js copies only scripts with a src out of the template, and
+// getElementById never looks inside one.
+test("the island sits after the painted posts and outside the template of scripts", async () => {
+  const { env, root } = await forum();
+  const { html } = await open(env, "/posts/" + root);
+  const island = html.indexOf('id="boot-data"');
+  assert.ok(island > html.lastIndexOf("</template>") && island > html.indexOf("</main>"));
+  assert.ok(island < html.indexOf('<script src="/js/boot-loader.js">'));
+});
+
 test("a feed page leaves the feed to its own request", async () => {
   const { env, alice } = await forum();
   const { island } = await open(env, "/", { session: alice });
@@ -86,13 +96,29 @@ test("every page stays under 50 database queries", async () => {
   const real = db.prepare.bind(db);
   let count = 0;
   db.prepare = (sql: string) => { count += 1; return real(sql); };
+  // A feed of 20 cards, each one a query if the page read reply previews.
+  for (let i = 0; i < 25; i += 1) seedPost(env.__sqlite, { authorId: 1, body: "thread " + i });
   for (const session of [undefined, alice]) {
-    for (const path of ["/", "/posts/" + root]) {
+    for (const path of ["/", "/posts/" + root, "/?q=thread", "/c/general", "/users/alice", "/rules", "/privacy", "/tags", "/leaderboard", "/notifications", "/bookmarks", "/mine"]) {
       count = 0;
       await open(env, path, session ? { session } : {});
       assert.ok(count <= MAX_QUERIES, path + " took " + count + " queries");
     }
   }
+});
+
+test("a thread's first screen is painted from the island's answer, not a second read", async () => {
+  const { env, root, alice } = await forum();
+  const db = env.FORUM_DB as unknown as { prepare: (sql: string) => unknown };
+  const real = db.prepare.bind(db);
+  const seen = new Map<string, number>();
+  db.prepare = (sql: string) => { seen.set(sql, (seen.get(sql) ?? 0) + 1); return real(sql); };
+  const { html, island } = await open(env, "/posts/" + root, { session: alice });
+  assert.ok(island?.["/api/posts/" + root]);
+  assert.match(html, /<div class="first-screen" data-first-screen>/);
+  const replyReads = [...seen].filter(([sql]) => /FROM posts/.test(sql) && /parent_id/.test(sql) && /ORDER BY/.test(sql));
+  assert.ok(replyReads.length > 0, "the thread read runs");
+  assert.deepEqual(replyReads.map(([, times]) => times), replyReads.map(() => 1));
 });
 
 test("post text can't break out of the island's script tag", async () => {

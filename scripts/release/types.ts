@@ -86,6 +86,12 @@ export interface SmokeTarget {
   readonly migrations: readonly string[];
   // "full" once per stage, "light" for the repeated checks while watching.
   readonly depth: "full" | "light";
+  // Beta only: a forum with nothing in it yet is fine. Production has members,
+  // so there an empty forum means the wrong database or a broken build.
+  readonly mayBeEmpty?: boolean;
+  // Beta only: the owner may have put the whole site behind a code
+  // (api/site-lock.js). On the live site a lock is a failure.
+  readonly mayBeLocked?: boolean;
 }
 
 export interface CheckResult {
@@ -94,6 +100,10 @@ export interface CheckResult {
   readonly ms: number;
   // Safe to print: a status, a path, a reason. Never a body or a token.
   readonly detail: string;
+  // The answer came from another build than the one being tested.
+  readonly otherBuild?: boolean;
+  // Nothing was there to look at, and that was allowed (see mayBeEmpty, mayBeLocked).
+  readonly skipped?: boolean;
 }
 
 export type Smoke = (target: SmokeTarget) => Promise<readonly CheckResult[]>;

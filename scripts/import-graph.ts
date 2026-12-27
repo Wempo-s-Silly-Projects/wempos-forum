@@ -82,6 +82,8 @@ export interface GraphModule { path: string; depth: number; exists: boolean }
 export interface LazyEdge { from: string; path: string }
 export interface ImportGraph { count: number; maxDepth: number; modules: GraphModule[]; lazy: LazyEdge[] }
 
+const VENDOR_CACHE = "/js/vendor/";
+
 export function buildGraph(entries: readonly string[] = moduleEntries(), preloaded: readonly string[] = []): ImportGraph {
   const depth = new Map<string, number>();
   const edges = new Map<string, string[]>();
@@ -100,6 +102,13 @@ export function buildGraph(entries: readonly string[] = moduleEntries(), preload
   while (queue.length) {
     const file = queue.shift();
     if (file === undefined) break;
+    // Browser libraries come from jsDelivr; their local copies are a test
+    // cache (scripts/vendor-fetch.ts) that a fresh checkout doesn't have, and
+    // a deploy runs from one. Any other missing file still fails here.
+    if (fileToSitePath(file).startsWith(VENDOR_CACHE) && !existsSync(file)) {
+      edges.set(file, []);
+      continue;
+    }
     const source = readFileSync(file, "utf8");
     const children = specifiers(source, STATIC_IMPORT).map((spec) => resolveSpecifier(file, spec));
     edges.set(file, children);

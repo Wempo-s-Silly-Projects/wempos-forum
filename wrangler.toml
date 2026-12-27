@@ -13,6 +13,11 @@ routes = [
   # The admin panel's own host (owner, 2026-12-17); see api/admin-host.ts.
   { pattern = "admin.wempos-forum.com", custom_domain = true },
 ]
+# The app archives a first visit starts from (scripts/app-pack.ts): made fresh
+# for every deploy, preview and local run, on beta too.
+[build]
+command = "node scripts/app-pack.ts"
+
 # Workers Logs (free plan, 500 MB/day shared per account; ChatGPT + owner-delegated
 # pick 2026-12-17). Logs must stay structured and never carry secrets, PII or
 # whole request bodies. https://developers.cloudflare.com/workers/observability/logs/workers-logs/
@@ -87,23 +92,12 @@ run_worker_first = ["/*", "!/js/*", "!/locales/*", "!/icons/*", "!/styles.css", 
 name = "ANUBIS"
 class_name = "AnubisRuntime"
 
-# The live connection's hub (api/live/hub.ts): holds every open tab's
-# WebSocket, so tabs don't have to poll. Works on the free plan
-# (docs/request-budget.md). Without it, tabs poll.
-# To switch it off, remove only this binding (here and under env.beta). Keep the
-# v2 migration below and the LiveHub class: once v2 is live, a config without it
-# makes wrangler apply v1 again, and the deploy fails.
-[[durable_objects.bindings]]
-name = "LIVE_HUB"
-class_name = "LiveHub"
-
+# The live connection (LIVE_HUB) is on for beta only, see env.beta. The live site
+# polls: a release that adds a Durable Object class can't be tested before
+# everybody gets it. To switch it on here, copy beta's LIVE_HUB binding and v2.
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["AnubisRuntime"]
-
-[[migrations]]
-tag = "v2"
-new_sqlite_classes = ["LiveHub"]
 
 # Lets the Worker import Anubis's policy file as text.
 [[rules]]
@@ -303,9 +297,23 @@ service = "wempo-chat"
 name = "ANUBIS"
 class_name = "AnubisRuntime"
 
+# The live connection's hub (api/live/hub.ts): holds every open tab's
+# WebSocket, so tabs don't have to poll. Works on the free plan
+# (docs/request-budget.md). Without it, tabs poll.
+# To switch it off, remove only this binding. Keep both migrations below and the
+# LiveHub class: v2 is live on beta, and a config without it makes wrangler
+# apply v1 again, which fails.
 [[env.beta.durable_objects.bindings]]
 name = "LIVE_HUB"
 class_name = "LiveHub"
+
+[[env.beta.migrations]]
+tag = "v1"
+new_sqlite_classes = ["AnubisRuntime"]
+
+[[env.beta.migrations]]
+tag = "v2"
+new_sqlite_classes = ["LiveHub"]
 
 [[env.beta.d1_databases]]
 binding = "FORUM_DB"

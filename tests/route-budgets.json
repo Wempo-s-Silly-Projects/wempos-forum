@@ -1,0 +1,4135 @@
+{
+  "about": [
+      "Route budget: the most D1 statements and rows read each GET route may cost, per viewer kind, at each seed scale.",
+      "Checked by tests/route-budget.test.ts (scale ci) and node scripts/cost/route-budget.ts --scale prod.",
+      "Rows read are exact D1 meta.rows_read from a local workerd D1 (scripts/cost/route-budget.ts explains the meter).",
+      "Budgets were set from the measured numbers plus a margin (withMargin in scripts/cost/route-budget.ts): +10% (min +1) statements, +10% +20 rows.",
+      "Lower a number when a route gets cheaper; refresh with node scripts/cost/route-budget.ts --scale ci --write (and --scale prod --write).",
+      "bootRequests (pages): Worker requests a page view starts before app.js runs (the document plus any early-fetch.js boot read its data island didn't answer); later client fetches are not counted.",
+      "Paths take {placeholders} filled from the seeded forum: recent, busy, old, long (the longest thread), board, user, userId."
+  ],
+  "routes": {
+    "/.well-known/agent-card.json": {
+      "path": "/.well-known/agent-card.json",
+      "budget": {
+        "ci": {
+          "guest": {"statements":6,"rowsRead":105},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":2,"rowsRead":23},
+          "owner": {"statements":2,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":6,"rowsRead":105},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":2,"rowsRead":23},
+          "owner": {"statements":2,"rowsRead":23}
+        }
+      }
+    },
+    "/.well-known/agent-skills/index.json": {
+      "path": "/.well-known/agent-skills/index.json",
+      "budget": {
+        "ci": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":2,"rowsRead":23},
+          "owner": {"statements":2,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":2,"rowsRead":23},
+          "owner": {"statements":2,"rowsRead":23}
+        }
+      }
+    },
+    "/.well-known/agent-skills/wempos-forum-public-api/SKILL.md": {
+      "path": "/.well-known/agent-skills/wempos-forum-public-api/SKILL.md",
+      "budget": {
+        "ci": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":2,"rowsRead":23},
+          "owner": {"statements":2,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":2,"rowsRead":23},
+          "owner": {"statements":2,"rowsRead":23}
+        }
+      }
+    },
+    "/.well-known/api-catalog": {
+      "path": "/.well-known/api-catalog",
+      "budget": {
+        "ci": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":2,"rowsRead":23},
+          "owner": {"statements":2,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":2,"rowsRead":23},
+          "owner": {"statements":2,"rowsRead":23}
+        }
+      }
+    },
+    "/.well-known/mcp/server-card.json": {
+      "path": "/.well-known/mcp/server-card.json",
+      "budget": {
+        "ci": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":2,"rowsRead":23},
+          "owner": {"statements":2,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":2,"rowsRead":23},
+          "owner": {"statements":2,"rowsRead":23}
+        }
+      }
+    },
+    "/a2a": {
+      "path": "/a2a",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":2,"rowsRead":23},
+          "owner": {"statements":2,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":2,"rowsRead":23},
+          "owner": {"statements":2,"rowsRead":23}
+        }
+      }
+    },
+    "/api/about": {
+      "path": "/api/about",
+      "budget": {
+        "ci": {
+          "guest": {"statements":8,"rowsRead":28662},
+          "member": {"statements":6,"rowsRead":28581},
+          "blocker": {"statements":6,"rowsRead":28581},
+          "admin": {"statements":6,"rowsRead":28581},
+          "owner": {"statements":6,"rowsRead":28581}
+        },
+        "prod": {
+          "guest": {"statements":8,"rowsRead":514471},
+          "member": {"statements":6,"rowsRead":514389},
+          "blocker": {"statements":6,"rowsRead":514389},
+          "admin": {"statements":6,"rowsRead":514389},
+          "owner": {"statements":6,"rowsRead":514389}
+        }
+      }
+    },
+    "/api/admin/analytics": {
+      "path": "/api/admin/analytics",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":8,"rowsRead":35},
+          "owner": {"statements":8,"rowsRead":35}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":8,"rowsRead":35},
+          "owner": {"statements":8,"rowsRead":35}
+        }
+      }
+    },
+    "/api/admin/appeals": {
+      "path": "/api/admin/appeals",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":25},
+          "owner": {"statements":4,"rowsRead":25}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":25},
+          "owner": {"statements":4,"rowsRead":25}
+        }
+      }
+    },
+    "/api/admin/assignments": {
+      "path": "/api/admin/assignments",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":5,"rowsRead":26},
+          "owner": {"statements":5,"rowsRead":26}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":5,"rowsRead":26},
+          "owner": {"statements":5,"rowsRead":26}
+        }
+      }
+    },
+    "/api/admin/assignments/post/1": {
+      "path": "/api/admin/assignments/post/1",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":6,"rowsRead":469},
+          "owner": {"statements":6,"rowsRead":469}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":6,"rowsRead":15319},
+          "owner": {"statements":6,"rowsRead":15319}
+        }
+      }
+    },
+    "/api/admin/attachments": {
+      "path": "/api/admin/attachments",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":25},
+          "owner": {"statements":4,"rowsRead":25}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":25},
+          "owner": {"statements":4,"rowsRead":25}
+        }
+      }
+    },
+    "/api/admin/automod": {
+      "path": "/api/admin/automod",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        }
+      }
+    },
+    "/api/admin/avatars": {
+      "path": "/api/admin/avatars",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":464},
+          "owner": {"statements":4,"rowsRead":464}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":15314},
+          "owner": {"statements":4,"rowsRead":15314}
+        }
+      }
+    },
+    "/api/admin/bans": {
+      "path": "/api/admin/bans",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":35},
+          "owner": {"statements":4,"rowsRead":35}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":35},
+          "owner": {"statements":4,"rowsRead":35}
+        }
+      }
+    },
+    "/api/admin/board-templates": {
+      "path": "/api/admin/board-templates",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        }
+      }
+    },
+    "/api/admin/canned-replies": {
+      "path": "/api/admin/canned-replies",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        }
+      }
+    },
+    "/api/admin/case-events": {
+      "path": "/api/admin/case-events",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        }
+      }
+    },
+    "/api/admin/cases": {
+      "path": "/api/admin/cases",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        }
+      }
+    },
+    "/api/admin/cases/0000000000": {
+      "path": "/api/admin/cases/0000000000",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        }
+      }
+    },
+    "/api/admin/chat": {
+      "path": "/api/admin/chat",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":5,"rowsRead":24},
+          "owner": {"statements":5,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":5,"rowsRead":24},
+          "owner": {"statements":5,"rowsRead":24}
+        }
+      }
+    },
+    "/api/admin/client-errors": {
+      "path": "/api/admin/client-errors",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":25},
+          "owner": {"statements":4,"rowsRead":25}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":25},
+          "owner": {"statements":4,"rowsRead":25}
+        }
+      }
+    },
+    "/api/admin/css": {
+      "path": "/api/admin/css",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":463},
+          "owner": {"statements":4,"rowsRead":463}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":15313},
+          "owner": {"statements":4,"rowsRead":15313}
+        }
+      }
+    },
+    "/api/admin/dm-reports": {
+      "path": "/api/admin/dm-reports",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        }
+      }
+    },
+    "/api/admin/dms": {
+      "path": "/api/admin/dms",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        }
+      }
+    },
+    "/api/admin/dsa-reports": {
+      "path": "/api/admin/dsa-reports",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":25},
+          "owner": {"statements":4,"rowsRead":25}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":25},
+          "owner": {"statements":4,"rowsRead":25}
+        }
+      }
+    },
+    "/api/admin/emoji": {
+      "path": "/api/admin/emoji",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        }
+      }
+    },
+    "/api/admin/experiments": {
+      "path": "/api/admin/experiments",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        }
+      }
+    },
+    "/api/admin/filter": {
+      "path": "/api/admin/filter",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        }
+      }
+    },
+    "/api/admin/gifs": {
+      "path": "/api/admin/gifs",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        }
+      }
+    },
+    "/api/admin/gifs/00000000-0000-4000-8000-000000000000/approve": {
+      "path": "/api/admin/gifs/00000000-0000-4000-8000-000000000000/approve",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        }
+      }
+    },
+    "/api/admin/hidden": {
+      "path": "/api/admin/hidden",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":7426},
+          "owner": {"statements":4,"rowsRead":7426}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":117015},
+          "owner": {"statements":4,"rowsRead":117015}
+        }
+      }
+    },
+    "/api/admin/import/missing.csv": {
+      "path": "/api/admin/import/missing.csv",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":24}
+        }
+      }
+    },
+    "/api/admin/import/status": {
+      "path": "/api/admin/import/status",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":24}
+        }
+      }
+    },
+    "/api/admin/invite-codes": {
+      "path": "/api/admin/invite-codes",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":25},
+          "owner": {"statements":4,"rowsRead":25}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":25},
+          "owner": {"statements":4,"rowsRead":25}
+        }
+      }
+    },
+    "/api/admin/invite-codes/general": {
+      "path": "/api/admin/invite-codes/general",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        }
+      }
+    },
+    "/api/admin/kid-requests": {
+      "path": "/api/admin/kid-requests",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":25}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":25}
+        }
+      }
+    },
+    "/api/admin/legal-holds": {
+      "path": "/api/admin/legal-holds",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":25}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":25}
+        }
+      }
+    },
+    "/api/admin/maintenance": {
+      "path": "/api/admin/maintenance",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        }
+      }
+    },
+    "/api/admin/member-approvals": {
+      "path": "/api/admin/member-approvals",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":5,"rowsRead":23},
+          "owner": {"statements":5,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":5,"rowsRead":23},
+          "owner": {"statements":5,"rowsRead":23}
+        }
+      }
+    },
+    "/api/admin/member-approvals/1/general": {
+      "path": "/api/admin/member-approvals/1/general",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        }
+      }
+    },
+    "/api/admin/members/1/notes": {
+      "path": "/api/admin/members/1/notes",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":5,"rowsRead":24},
+          "owner": {"statements":3,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":5,"rowsRead":24},
+          "owner": {"statements":3,"rowsRead":23}
+        }
+      }
+    },
+    "/api/admin/moderation/member": {
+      "path": "/api/admin/moderation/member",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        }
+      }
+    },
+    "/api/admin/modules": {
+      "path": "/api/admin/modules",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        }
+      }
+    },
+    "/api/admin/move-board": {
+      "path": "/api/admin/move-board",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":5,"rowsRead":898},
+          "owner": {"statements":5,"rowsRead":898}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":5,"rowsRead":12136},
+          "owner": {"statements":5,"rowsRead":12136}
+        }
+      }
+    },
+    "/api/admin/permalinks": {
+      "path": "/api/admin/permalinks",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        }
+      }
+    },
+    "/api/admin/post-approvals": {
+      "path": "/api/admin/post-approvals",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":5,"rowsRead":23},
+          "owner": {"statements":5,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":5,"rowsRead":23},
+          "owner": {"statements":5,"rowsRead":23}
+        }
+      }
+    },
+    "/api/admin/post-approvals/1/general": {
+      "path": "/api/admin/post-approvals/1/general",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        }
+      }
+    },
+    "/api/admin/post-timers": {
+      "path": "/api/admin/post-timers",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        }
+      }
+    },
+    "/api/admin/profile-reports": {
+      "path": "/api/admin/profile-reports",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        }
+      }
+    },
+    "/api/admin/push-stats": {
+      "path": "/api/admin/push-stats",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":7,"rowsRead":30},
+          "owner": {"statements":7,"rowsRead":30}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":7,"rowsRead":30},
+          "owner": {"statements":7,"rowsRead":30}
+        }
+      }
+    },
+    "/api/admin/reports": {
+      "path": "/api/admin/reports",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":194},
+          "owner": {"statements":4,"rowsRead":194}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":194},
+          "owner": {"statements":4,"rowsRead":194}
+        }
+      }
+    },
+    "/api/admin/saturday-fools": {
+      "path": "/api/admin/saturday-fools",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        }
+      }
+    },
+    "/api/admin/screened-urls": {
+      "path": "/api/admin/screened-urls",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        }
+      }
+    },
+    "/api/admin/settings": {
+      "path": "/api/admin/settings",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        }
+      }
+    },
+    "/api/admin/silence": {
+      "path": "/api/admin/silence",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":25},
+          "owner": {"statements":4,"rowsRead":25}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":25},
+          "owner": {"statements":4,"rowsRead":25}
+        }
+      }
+    },
+    "/api/admin/site-health": {
+      "path": "/api/admin/site-health",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":6,"rowsRead":29},
+          "owner": {"statements":6,"rowsRead":29}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":6,"rowsRead":29},
+          "owner": {"statements":6,"rowsRead":29}
+        }
+      }
+    },
+    "/api/admin/site-texts": {
+      "path": "/api/admin/site-texts",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":24}
+        }
+      }
+    },
+    "/api/admin/take-it-down": {
+      "path": "/api/admin/take-it-down",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":25}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":25}
+        }
+      }
+    },
+    "/api/admin/threads/1/lock": {
+      "path": "/api/admin/threads/1/lock",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":5,"rowsRead":25},
+          "owner": {"statements":5,"rowsRead":25}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":5,"rowsRead":25},
+          "owner": {"statements":5,"rowsRead":25}
+        }
+      }
+    },
+    "/api/admin/user-fields": {
+      "path": "/api/admin/user-fields",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":5,"rowsRead":26}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":5,"rowsRead":26}
+        }
+      }
+    },
+    "/api/admin/users/1/moderation": {
+      "path": "/api/admin/users/1/moderation",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":8,"rowsRead":26},
+          "owner": {"statements":8,"rowsRead":26}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":8,"rowsRead":26},
+          "owner": {"statements":8,"rowsRead":26}
+        }
+      }
+    },
+    "/api/admin/users/1/recent-posts": {
+      "path": "/api/admin/users/1/recent-posts",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":6,"rowsRead":1317},
+          "owner": {"statements":6,"rowsRead":1317}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":6,"rowsRead":4514},
+          "owner": {"statements":6,"rowsRead":4514}
+        }
+      }
+    },
+    "/api/admin/users/search": {
+      "path": "/api/admin/users/search",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        }
+      }
+    },
+    "/api/admin/watched-words": {
+      "path": "/api/admin/watched-words",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        }
+      }
+    },
+    "/api/api-keys": {
+      "path": "/api/api-keys",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":23},
+          "blocker": {"statements":4,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":23},
+          "blocker": {"statements":4,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        }
+      }
+    },
+    "/api/attachments/00000000-0000-4000-8000-000000000000": {
+      "path": "/api/attachments/00000000-0000-4000-8000-000000000000",
+      "budget": {
+        "ci": {
+          "guest": {"statements":3,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":20},
+          "blocker": {"statements":3,"rowsRead":20},
+          "admin": {"statements":3,"rowsRead":20},
+          "owner": {"statements":3,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":3,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":20},
+          "blocker": {"statements":3,"rowsRead":20},
+          "admin": {"statements":3,"rowsRead":20},
+          "owner": {"statements":3,"rowsRead":20}
+        }
+      }
+    },
+    "/api/auth/consent": {
+      "path": "/api/auth/consent",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        }
+      }
+    },
+    "/api/auth/recovery": {
+      "path": "/api/auth/recovery",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        }
+      }
+    },
+    "/api/automod": {
+      "path": "/api/automod",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        }
+      }
+    },
+    "/api/automod/action": {
+      "path": "/api/automod/action",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        }
+      }
+    },
+    "/api/automod/queue": {
+      "path": "/api/automod/queue",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        }
+      }
+    },
+    "/api/avatars/1": {
+      "path": "/api/avatars/1",
+      "budget": {
+        "ci": {
+          "guest": {"statements":3,"rowsRead":22},
+          "member": {"statements":3,"rowsRead":22},
+          "blocker": {"statements":3,"rowsRead":22},
+          "admin": {"statements":3,"rowsRead":22},
+          "owner": {"statements":3,"rowsRead":22}
+        },
+        "prod": {
+          "guest": {"statements":3,"rowsRead":22},
+          "member": {"statements":3,"rowsRead":22},
+          "blocker": {"statements":3,"rowsRead":22},
+          "admin": {"statements":3,"rowsRead":22},
+          "owner": {"statements":3,"rowsRead":22}
+        }
+      }
+    },
+    "/api/banner": {
+      "path": "/api/banner",
+      "budget": {
+        "ci": {
+          "guest": {"statements":3,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":23},
+          "blocker": {"statements":4,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":3,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":23},
+          "blocker": {"statements":4,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        }
+      }
+    },
+    "/api/board-templates": {
+      "path": "/api/board-templates",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":24},
+          "blocker": {"statements":4,"rowsRead":24},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":24},
+          "blocker": {"statements":4,"rowsRead":24},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        }
+      }
+    },
+    "/api/board-watch": {
+      "path": "/api/board-watch",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":23},
+          "blocker": {"statements":4,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":23},
+          "blocker": {"statements":4,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        }
+      }
+    },
+    "/api/bookmark-reminders": {
+      "path": "/api/bookmark-reminders",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        }
+      }
+    },
+    "/api/branding": {
+      "path": "/api/branding",
+      "budget": {
+        "ci": {
+          "guest": {"statements":3,"rowsRead":24},
+          "member": {"statements":3,"rowsRead":24},
+          "blocker": {"statements":3,"rowsRead":24},
+          "admin": {"statements":3,"rowsRead":24},
+          "owner": {"statements":3,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":3,"rowsRead":24},
+          "member": {"statements":3,"rowsRead":24},
+          "blocker": {"statements":3,"rowsRead":24},
+          "admin": {"statements":3,"rowsRead":24},
+          "owner": {"statements":3,"rowsRead":24}
+        }
+      }
+    },
+    "/api/canned-replies": {
+      "path": "/api/canned-replies",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        }
+      }
+    },
+    "/api/chat": {
+      "path": "/api/chat",
+      "budget": {
+        "ci": {
+          "guest": {"statements":5,"rowsRead":123},
+          "member": {"statements":9,"rowsRead":422},
+          "blocker": {"statements":9,"rowsRead":426},
+          "admin": {"statements":9,"rowsRead":297},
+          "owner": {"statements":9,"rowsRead":297}
+        },
+        "prod": {
+          "guest": {"statements":5,"rowsRead":125},
+          "member": {"statements":9,"rowsRead":458},
+          "blocker": {"statements":9,"rowsRead":445},
+          "admin": {"statements":9,"rowsRead":299},
+          "owner": {"statements":9,"rowsRead":299}
+        }
+      }
+    },
+    "/api/chat-link/start": {
+      "path": "/api/chat-link/start",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        }
+      }
+    },
+    "/api/composer-messages": {
+      "path": "/api/composer-messages",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        }
+      }
+    },
+    "/api/dm/groups/1": {
+      "path": "/api/dm/groups/1",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":24},
+          "blocker": {"statements":4,"rowsRead":24},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":24},
+          "blocker": {"statements":4,"rowsRead":24},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        }
+      }
+    },
+    "/api/dm/groups/1/search": {
+      "path": "/api/dm/groups/1/search",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        }
+      }
+    },
+    "/api/dm/images/00000000-0000-4000-8000-000000000000": {
+      "path": "/api/dm/images/00000000-0000-4000-8000-000000000000",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":23},
+          "blocker": {"statements":4,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":23},
+          "blocker": {"statements":4,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        }
+      }
+    },
+    "/api/dm/threads": {
+      "path": "/api/dm/threads",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":8,"rowsRead":35},
+          "blocker": {"statements":8,"rowsRead":35},
+          "admin": {"statements":8,"rowsRead":35},
+          "owner": {"statements":8,"rowsRead":35}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":8,"rowsRead":35},
+          "blocker": {"statements":8,"rowsRead":35},
+          "admin": {"statements":8,"rowsRead":35},
+          "owner": {"statements":8,"rowsRead":35}
+        }
+      }
+    },
+    "/api/dm/threads/1": {
+      "path": "/api/dm/threads/1",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":24},
+          "blocker": {"statements":4,"rowsRead":24},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":24},
+          "blocker": {"statements":4,"rowsRead":24},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        }
+      }
+    },
+    "/api/dm/threads/1/search": {
+      "path": "/api/dm/threads/1/search",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        }
+      }
+    },
+    "/api/emoji": {
+      "path": "/api/emoji",
+      "budget": {
+        "ci": {
+          "guest": {"statements":3,"rowsRead":22},
+          "member": {"statements":3,"rowsRead":22},
+          "blocker": {"statements":3,"rowsRead":22},
+          "admin": {"statements":3,"rowsRead":22},
+          "owner": {"statements":3,"rowsRead":22}
+        },
+        "prod": {
+          "guest": {"statements":3,"rowsRead":22},
+          "member": {"statements":3,"rowsRead":22},
+          "blocker": {"statements":3,"rowsRead":22},
+          "admin": {"statements":3,"rowsRead":22},
+          "owner": {"statements":3,"rowsRead":22}
+        }
+      }
+    },
+    "/api/emoji/i/1": {
+      "path": "/api/emoji/i/1",
+      "budget": {
+        "ci": {
+          "guest": {"statements":3,"rowsRead":22},
+          "member": {"statements":3,"rowsRead":22},
+          "blocker": {"statements":3,"rowsRead":22},
+          "admin": {"statements":3,"rowsRead":22},
+          "owner": {"statements":3,"rowsRead":22}
+        },
+        "prod": {
+          "guest": {"statements":3,"rowsRead":22},
+          "member": {"statements":3,"rowsRead":22},
+          "blocker": {"statements":3,"rowsRead":22},
+          "admin": {"statements":3,"rowsRead":22},
+          "owner": {"statements":3,"rowsRead":22}
+        }
+      }
+    },
+    "/api/emoji/mine": {
+      "path": "/api/emoji/mine",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":24},
+          "blocker": {"statements":4,"rowsRead":24},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":24},
+          "blocker": {"statements":4,"rowsRead":24},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        }
+      }
+    },
+    "/api/experiments": {
+      "path": "/api/experiments",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        }
+      }
+    },
+    "/api/gifs": {
+      "path": "/api/gifs",
+      "budget": {
+        "ci": {
+          "guest": {"statements":3,"rowsRead":22},
+          "member": {"statements":3,"rowsRead":22},
+          "blocker": {"statements":3,"rowsRead":22},
+          "admin": {"statements":3,"rowsRead":22},
+          "owner": {"statements":3,"rowsRead":22}
+        },
+        "prod": {
+          "guest": {"statements":3,"rowsRead":22},
+          "member": {"statements":3,"rowsRead":22},
+          "blocker": {"statements":3,"rowsRead":22},
+          "admin": {"statements":3,"rowsRead":22},
+          "owner": {"statements":3,"rowsRead":22}
+        }
+      }
+    },
+    "/api/gifs/00000000-0000-4000-8000-000000000000": {
+      "path": "/api/gifs/00000000-0000-4000-8000-000000000000",
+      "budget": {
+        "ci": {
+          "guest": {"statements":3,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":20},
+          "blocker": {"statements":3,"rowsRead":20},
+          "admin": {"statements":3,"rowsRead":20},
+          "owner": {"statements":3,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":3,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":20},
+          "blocker": {"statements":3,"rowsRead":20},
+          "admin": {"statements":3,"rowsRead":20},
+          "owner": {"statements":3,"rowsRead":20}
+        }
+      }
+    },
+    "/api/kids/consent": {
+      "path": "/api/kids/consent",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        }
+      }
+    },
+    "/api/kids/parent": {
+      "path": "/api/kids/parent",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        }
+      }
+    },
+    "/api/leaderboard": {
+      "path": "/api/leaderboard",
+      "budget": {
+        "ci": {
+          "guest": {"statements":4,"rowsRead":88898},
+          "member": {"statements":5,"rowsRead":89201},
+          "blocker": {"statements":5,"rowsRead":85211},
+          "admin": {"statements":5,"rowsRead":88900},
+          "owner": {"statements":5,"rowsRead":88900}
+        },
+        "prod": {
+          "guest": {"statements":4,"rowsRead":1519755},
+          "member": {"statements":5,"rowsRead":1529535},
+          "blocker": {"statements":5,"rowsRead":1519374},
+          "admin": {"statements":5,"rowsRead":1519757},
+          "owner": {"statements":5,"rowsRead":1519757}
+        }
+      }
+    },
+    "/api/link-preview": {
+      "path": "/api/link-preview",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":23},
+          "blocker": {"statements":4,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":23},
+          "blocker": {"statements":4,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        }
+      }
+    },
+    "/api/list-filter": {
+      "path": "/api/list-filter",
+      "budget": {
+        "ci": {
+          "guest": {"statements":4,"rowsRead":766},
+          "member": {"statements":4,"rowsRead":806},
+          "blocker": {"statements":4,"rowsRead":814},
+          "admin": {"statements":4,"rowsRead":767},
+          "owner": {"statements":4,"rowsRead":767}
+        },
+        "prod": {
+          "guest": {"statements":4,"rowsRead":3539},
+          "member": {"statements":4,"rowsRead":3581},
+          "blocker": {"statements":4,"rowsRead":3591},
+          "admin": {"statements":4,"rowsRead":3541},
+          "owner": {"statements":4,"rowsRead":3541}
+        }
+      }
+    },
+    "/api/me/accounts-v2": {
+      "path": "/api/me/accounts-v2",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":24},
+          "blocker": {"statements":4,"rowsRead":24},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":24},
+          "blocker": {"statements":4,"rowsRead":24},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        }
+      }
+    },
+    "/api/me/auto-translate": {
+      "path": "/api/me/auto-translate",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":23},
+          "blocker": {"statements":4,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":23},
+          "blocker": {"statements":4,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        }
+      }
+    },
+    "/api/me/blocks": {
+      "path": "/api/me/blocks",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":27},
+          "blocker": {"statements":4,"rowsRead":48},
+          "admin": {"statements":4,"rowsRead":35},
+          "owner": {"statements":4,"rowsRead":41}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":33},
+          "blocker": {"statements":4,"rowsRead":48},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        }
+      }
+    },
+    "/api/me/bookmark-folders": {
+      "path": "/api/me/bookmark-folders",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":24},
+          "blocker": {"statements":4,"rowsRead":24},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":24},
+          "blocker": {"statements":4,"rowsRead":24},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        }
+      }
+    },
+    "/api/me/bookmarks": {
+      "path": "/api/me/bookmarks",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":6,"rowsRead":350},
+          "blocker": {"statements":6,"rowsRead":345},
+          "admin": {"statements":6,"rowsRead":300},
+          "owner": {"statements":6,"rowsRead":297}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":6,"rowsRead":369},
+          "blocker": {"statements":6,"rowsRead":380},
+          "admin": {"statements":6,"rowsRead":302},
+          "owner": {"statements":6,"rowsRead":291}
+        }
+      }
+    },
+    "/api/me/cases": {
+      "path": "/api/me/cases",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":23},
+          "blocker": {"statements":4,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":23},
+          "blocker": {"statements":4,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        }
+      }
+    },
+    "/api/me/email": {
+      "path": "/api/me/email",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":6,"rowsRead":25},
+          "blocker": {"statements":6,"rowsRead":25},
+          "admin": {"statements":6,"rowsRead":25},
+          "owner": {"statements":6,"rowsRead":25}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":6,"rowsRead":25},
+          "blocker": {"statements":6,"rowsRead":25},
+          "admin": {"statements":6,"rowsRead":25},
+          "owner": {"statements":6,"rowsRead":25}
+        }
+      }
+    },
+    "/api/me/export": {
+      "path": "/api/me/export",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":33,"rowsRead":338},
+          "blocker": {"statements":33,"rowsRead":338},
+          "admin": {"statements":33,"rowsRead":520},
+          "owner": {"statements":33,"rowsRead":1002}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":33,"rowsRead":764},
+          "blocker": {"statements":33,"rowsRead":704},
+          "admin": {"statements":33,"rowsRead":1246},
+          "owner": {"statements":33,"rowsRead":3132}
+        }
+      }
+    },
+    "/api/me/facts": {
+      "path": "/api/me/facts",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":28},
+          "blocker": {"statements":4,"rowsRead":28},
+          "admin": {"statements":4,"rowsRead":28},
+          "owner": {"statements":4,"rowsRead":28}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":28},
+          "blocker": {"statements":4,"rowsRead":28},
+          "admin": {"statements":4,"rowsRead":28},
+          "owner": {"statements":4,"rowsRead":28}
+        }
+      }
+    },
+    "/api/me/following": {
+      "path": "/api/me/following",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":24},
+          "blocker": {"statements":4,"rowsRead":24},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":24},
+          "blocker": {"statements":4,"rowsRead":24},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        }
+      }
+    },
+    "/api/me/hide-profile": {
+      "path": "/api/me/hide-profile",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":23},
+          "blocker": {"statements":4,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":23},
+          "blocker": {"statements":4,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        }
+      }
+    },
+    "/api/me/notification-prefs": {
+      "path": "/api/me/notification-prefs",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":24},
+          "blocker": {"statements":4,"rowsRead":24},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":24},
+          "blocker": {"statements":4,"rowsRead":24},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        }
+      }
+    },
+    "/api/me/notifications": {
+      "path": "/api/me/notifications",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":258},
+          "blocker": {"statements":4,"rowsRead":288},
+          "admin": {"statements":4,"rowsRead":133},
+          "owner": {"statements":4,"rowsRead":133}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":254},
+          "blocker": {"statements":4,"rowsRead":267},
+          "admin": {"statements":4,"rowsRead":133},
+          "owner": {"statements":4,"rowsRead":133}
+        }
+      }
+    },
+    "/api/me/passkeys": {
+      "path": "/api/me/passkeys",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":24},
+          "blocker": {"statements":4,"rowsRead":24},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":24},
+          "blocker": {"statements":4,"rowsRead":24},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        }
+      }
+    },
+    "/api/me/push": {
+      "path": "/api/me/push",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":5,"rowsRead":24},
+          "blocker": {"statements":5,"rowsRead":24},
+          "admin": {"statements":5,"rowsRead":24},
+          "owner": {"statements":5,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":5,"rowsRead":24},
+          "blocker": {"statements":5,"rowsRead":24},
+          "admin": {"statements":5,"rowsRead":24},
+          "owner": {"statements":5,"rowsRead":24}
+        }
+      }
+    },
+    "/api/me/rewind": {
+      "path": "/api/me/rewind",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":9,"rowsRead":21241},
+          "blocker": {"statements":9,"rowsRead":21032},
+          "admin": {"statements":9,"rowsRead":23322},
+          "owner": {"statements":9,"rowsRead":29790}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":9,"rowsRead":346150},
+          "blocker": {"statements":9,"rowsRead":345218},
+          "admin": {"statements":9,"rowsRead":352454},
+          "owner": {"statements":9,"rowsRead":376806}
+        }
+      }
+    },
+    "/api/me/security": {
+      "path": "/api/me/security",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":26},
+          "blocker": {"statements":4,"rowsRead":25},
+          "admin": {"statements":4,"rowsRead":26},
+          "owner": {"statements":4,"rowsRead":26}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":26},
+          "blocker": {"statements":4,"rowsRead":25},
+          "admin": {"statements":4,"rowsRead":26},
+          "owner": {"statements":4,"rowsRead":26}
+        }
+      }
+    },
+    "/api/me/tutorial": {
+      "path": "/api/me/tutorial",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":8,"rowsRead":27},
+          "blocker": {"statements":8,"rowsRead":27},
+          "admin": {"statements":8,"rowsRead":27},
+          "owner": {"statements":8,"rowsRead":27}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":8,"rowsRead":27},
+          "blocker": {"statements":8,"rowsRead":27},
+          "admin": {"statements":8,"rowsRead":27},
+          "owner": {"statements":8,"rowsRead":27}
+        }
+      }
+    },
+    "/api/me/user-fields": {
+      "path": "/api/me/user-fields",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":5,"rowsRead":25},
+          "blocker": {"statements":5,"rowsRead":25},
+          "admin": {"statements":5,"rowsRead":25},
+          "owner": {"statements":5,"rowsRead":25}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":5,"rowsRead":25},
+          "blocker": {"statements":5,"rowsRead":25},
+          "admin": {"statements":5,"rowsRead":25},
+          "owner": {"statements":5,"rowsRead":25}
+        }
+      }
+    },
+    "/api/policy": {
+      "path": "/api/policy",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        }
+      }
+    },
+    "/api/post-reactions": {
+      "path": "/api/post-reactions",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        }
+      }
+    },
+    "/api/post-timers": {
+      "path": "/api/post-timers",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        }
+      }
+    },
+    "/api/post-votes": {
+      "path": "/api/post-votes",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        }
+      }
+    },
+    "/api/posts": {
+      "path": "/api/posts",
+      "budget": {
+        "ci": {
+          "guest": {"statements":32,"rowsRead":706},
+          "member": {"statements":36,"rowsRead":983},
+          "blocker": {"statements":36,"rowsRead":1611},
+          "admin": {"statements":35,"rowsRead":730},
+          "owner": {"statements":35,"rowsRead":731}
+        },
+        "prod": {
+          "guest": {"statements":32,"rowsRead":649},
+          "member": {"statements":36,"rowsRead":1054},
+          "blocker": {"statements":36,"rowsRead":1536},
+          "admin": {"statements":35,"rowsRead":673},
+          "owner": {"statements":35,"rowsRead":673}
+        }
+      }
+    },
+    "/api/posts/{busy}": {
+      "path": "/api/posts/{busy}",
+      "budget": {
+        "ci": {
+          "guest": {"statements":7,"rowsRead":111},
+          "member": {"statements":7,"rowsRead":129},
+          "blocker": {"statements":7,"rowsRead":147},
+          "admin": {"statements":7,"rowsRead":112},
+          "owner": {"statements":7,"rowsRead":112}
+        },
+        "prod": {
+          "guest": {"statements":7,"rowsRead":140},
+          "member": {"statements":7,"rowsRead":170},
+          "blocker": {"statements":7,"rowsRead":168},
+          "admin": {"statements":7,"rowsRead":142},
+          "owner": {"statements":7,"rowsRead":143}
+        }
+      }
+    },
+    "/api/posts/{busy}/edits": {
+      "path": "/api/posts/{busy}/edits",
+      "budget": {
+        "ci": {
+          "guest": {"statements":5,"rowsRead":29},
+          "member": {"statements":7,"rowsRead":31},
+          "blocker": {"statements":7,"rowsRead":31},
+          "admin": {"statements":6,"rowsRead":31},
+          "owner": {"statements":6,"rowsRead":31}
+        },
+        "prod": {
+          "guest": {"statements":5,"rowsRead":27},
+          "member": {"statements":7,"rowsRead":29},
+          "blocker": {"statements":7,"rowsRead":29},
+          "admin": {"statements":6,"rowsRead":29},
+          "owner": {"statements":6,"rowsRead":29}
+        }
+      }
+    },
+    "/api/posts/{busy}/suggested": {
+      "path": "/api/posts/{busy}/suggested",
+      "budget": {
+        "ci": {
+          "guest": {"statements":5,"rowsRead":1974},
+          "member": {"statements":7,"rowsRead":2620},
+          "blocker": {"statements":7,"rowsRead":2503},
+          "admin": {"statements":6,"rowsRead":1976},
+          "owner": {"statements":6,"rowsRead":1977}
+        },
+        "prod": {
+          "guest": {"statements":5,"rowsRead":28887},
+          "member": {"statements":7,"rowsRead":38418},
+          "blocker": {"statements":7,"rowsRead":38160},
+          "admin": {"statements":6,"rowsRead":28889},
+          "owner": {"statements":6,"rowsRead":28889}
+        }
+      }
+    },
+    "/api/posts/{busy}/tags": {
+      "path": "/api/posts/{busy}/tags",
+      "budget": {
+        "ci": {
+          "guest": {"statements":5,"rowsRead":23},
+          "member": {"statements":7,"rowsRead":25},
+          "blocker": {"statements":7,"rowsRead":25},
+          "admin": {"statements":6,"rowsRead":25},
+          "owner": {"statements":6,"rowsRead":25}
+        },
+        "prod": {
+          "guest": {"statements":5,"rowsRead":23},
+          "member": {"statements":7,"rowsRead":25},
+          "blocker": {"statements":7,"rowsRead":25},
+          "admin": {"statements":6,"rowsRead":25},
+          "owner": {"statements":6,"rowsRead":25}
+        }
+      }
+    },
+    "/api/posts/{busy}/translation": {
+      "path": "/api/posts/{busy}/translation",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        }
+      }
+    },
+    "/api/posts/{long}": {
+      "path": "/api/posts/{long}",
+      "budget": {
+        "ci": {
+          "guest": {"statements":7,"rowsRead":1301},
+          "member": {"statements":7,"rowsRead":1435},
+          "blocker": {"statements":7,"rowsRead":1463},
+          "admin": {"statements":7,"rowsRead":1311},
+          "owner": {"statements":7,"rowsRead":1299}
+        },
+        "prod": {
+          "guest": {"statements":7,"rowsRead":1268},
+          "member": {"statements":7,"rowsRead":1401},
+          "blocker": {"statements":7,"rowsRead":1409},
+          "admin": {"statements":7,"rowsRead":1270},
+          "owner": {"statements":7,"rowsRead":1276}
+        }
+      }
+    },
+    "/api/posts/{long}/replies": {
+      "path": "/api/posts/{long}/replies",
+      "budget": {
+        "ci": {
+          "guest": {"statements":6,"rowsRead":1298},
+          "member": {"statements":7,"rowsRead":1433},
+          "blocker": {"statements":7,"rowsRead":1460},
+          "admin": {"statements":7,"rowsRead":1309},
+          "owner": {"statements":7,"rowsRead":1321}
+        },
+        "prod": {
+          "guest": {"statements":6,"rowsRead":1265},
+          "member": {"statements":7,"rowsRead":1399},
+          "blocker": {"statements":7,"rowsRead":1406},
+          "admin": {"statements":7,"rowsRead":1268},
+          "owner": {"statements":7,"rowsRead":1273}
+        }
+      }
+    },
+    "/api/posts/{old}": {
+      "path": "/api/posts/{old}",
+      "budget": {
+        "ci": {
+          "guest": {"statements":7,"rowsRead":31},
+          "member": {"statements":7,"rowsRead":33},
+          "blocker": {"statements":7,"rowsRead":33},
+          "admin": {"statements":7,"rowsRead":33},
+          "owner": {"statements":7,"rowsRead":33}
+        },
+        "prod": {
+          "guest": {"statements":7,"rowsRead":31},
+          "member": {"statements":7,"rowsRead":33},
+          "blocker": {"statements":7,"rowsRead":33},
+          "admin": {"statements":7,"rowsRead":33},
+          "owner": {"statements":7,"rowsRead":33}
+        }
+      }
+    },
+    "/api/posts?board={board}": {
+      "path": "/api/posts?board={board}",
+      "budget": {
+        "ci": {
+          "guest": {"statements":32,"rowsRead":724},
+          "member": {"statements":36,"rowsRead":1014},
+          "blocker": {"statements":36,"rowsRead":1689},
+          "admin": {"statements":35,"rowsRead":749},
+          "owner": {"statements":35,"rowsRead":750}
+        },
+        "prod": {
+          "guest": {"statements":32,"rowsRead":650},
+          "member": {"statements":36,"rowsRead":1056},
+          "blocker": {"statements":36,"rowsRead":1569},
+          "admin": {"statements":35,"rowsRead":674},
+          "owner": {"statements":35,"rowsRead":674}
+        }
+      }
+    },
+    "/api/posts?mine=1": {
+      "path": "/api/posts?mine=1",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":20,"rowsRead":349},
+          "blocker": {"statements":18,"rowsRead":335},
+          "admin": {"statements":33,"rowsRead":701},
+          "owner": {"statements":33,"rowsRead":715}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":62},
+          "blocker": {"statements":35,"rowsRead":1035},
+          "admin": {"statements":33,"rowsRead":641},
+          "owner": {"statements":33,"rowsRead":645}
+        }
+      }
+    },
+    "/api/posts?sort=new": {
+      "path": "/api/posts?sort=new",
+      "budget": {
+        "ci": {
+          "guest": {"statements":31,"rowsRead":712},
+          "member": {"statements":35,"rowsRead":991},
+          "blocker": {"statements":35,"rowsRead":1594},
+          "admin": {"statements":33,"rowsRead":737},
+          "owner": {"statements":33,"rowsRead":738}
+        },
+        "prod": {
+          "guest": {"statements":31,"rowsRead":655},
+          "member": {"statements":35,"rowsRead":1060},
+          "blocker": {"statements":35,"rowsRead":1550},
+          "admin": {"statements":33,"rowsRead":679},
+          "owner": {"statements":33,"rowsRead":679}
+        }
+      }
+    },
+    "/api/posts?unanswered=1": {
+      "path": "/api/posts?unanswered=1",
+      "budget": {
+        "ci": {
+          "guest": {"statements":32,"rowsRead":1539},
+          "member": {"statements":36,"rowsRead":2845},
+          "blocker": {"statements":36,"rowsRead":2823},
+          "admin": {"statements":35,"rowsRead":1563},
+          "owner": {"statements":35,"rowsRead":1564}
+        },
+        "prod": {
+          "guest": {"statements":32,"rowsRead":18129},
+          "member": {"statements":36,"rowsRead":35953},
+          "blocker": {"statements":36,"rowsRead":35530},
+          "admin": {"statements":35,"rowsRead":18153},
+          "owner": {"statements":35,"rowsRead":18153}
+        }
+      }
+    },
+    "/api/presence": {
+      "path": "/api/presence",
+      "budget": {
+        "ci": {
+          "guest": {"statements":3,"rowsRead":95},
+          "member": {"statements":4,"rowsRead":125},
+          "blocker": {"statements":4,"rowsRead":124},
+          "admin": {"statements":4,"rowsRead":97},
+          "owner": {"statements":4,"rowsRead":97}
+        },
+        "prod": {
+          "guest": {"statements":3,"rowsRead":97},
+          "member": {"statements":4,"rowsRead":132},
+          "blocker": {"statements":4,"rowsRead":137},
+          "admin": {"statements":4,"rowsRead":100},
+          "owner": {"statements":4,"rowsRead":100}
+        }
+      }
+    },
+    "/api/published-pages": {
+      "path": "/api/published-pages",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        }
+      }
+    },
+    "/api/rules": {
+      "path": "/api/rules",
+      "budget": {
+        "ci": {
+          "guest": {"statements":3,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":20},
+          "blocker": {"statements":3,"rowsRead":20},
+          "admin": {"statements":3,"rowsRead":20},
+          "owner": {"statements":3,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":3,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":20},
+          "blocker": {"statements":3,"rowsRead":20},
+          "admin": {"statements":3,"rowsRead":20},
+          "owner": {"statements":3,"rowsRead":20}
+        }
+      }
+    },
+    "/api/search/backfill": {
+      "path": "/api/search/backfill",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        }
+      }
+    },
+    "/api/search/full": {
+      "path": "/api/search/full",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        }
+      }
+    },
+    "/api/search?q=": {
+      "path": "/api/search?q=texture",
+      "budget": {
+        "ci": {
+          "guest": {"statements":31,"rowsRead":799},
+          "member": {"statements":36,"rowsRead":1178},
+          "blocker": {"statements":36,"rowsRead":1490},
+          "admin": {"statements":35,"rowsRead":825},
+          "owner": {"statements":35,"rowsRead":826}
+        },
+        "prod": {
+          "guest": {"statements":31,"rowsRead":782},
+          "member": {"statements":36,"rowsRead":1309},
+          "blocker": {"statements":36,"rowsRead":1819},
+          "admin": {"statements":35,"rowsRead":807},
+          "owner": {"statements":35,"rowsRead":807}
+        }
+      }
+    },
+    "/api/session": {
+      "path": "/api/session",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":8,"rowsRead":294},
+          "blocker": {"statements":8,"rowsRead":297},
+          "admin": {"statements":8,"rowsRead":196},
+          "owner": {"statements":8,"rowsRead":196}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":8,"rowsRead":324},
+          "blocker": {"statements":8,"rowsRead":305},
+          "admin": {"statements":8,"rowsRead":196},
+          "owner": {"statements":8,"rowsRead":196}
+        }
+      }
+    },
+    "/api/setup/status": {
+      "path": "/api/setup/status",
+      "budget": {
+        "ci": {
+          "guest": {"statements":3,"rowsRead":22},
+          "member": {"statements":3,"rowsRead":22},
+          "blocker": {"statements":3,"rowsRead":22},
+          "admin": {"statements":3,"rowsRead":22},
+          "owner": {"statements":3,"rowsRead":22}
+        },
+        "prod": {
+          "guest": {"statements":3,"rowsRead":22},
+          "member": {"statements":3,"rowsRead":22},
+          "blocker": {"statements":3,"rowsRead":22},
+          "admin": {"statements":3,"rowsRead":22},
+          "owner": {"statements":3,"rowsRead":22}
+        }
+      }
+    },
+    "/api/shared-drafts": {
+      "path": "/api/shared-drafts",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        }
+      }
+    },
+    "/api/sidebar-links": {
+      "path": "/api/sidebar-links",
+      "budget": {
+        "ci": {
+          "guest": {"statements":3,"rowsRead":20},
+          "member": {"statements":5,"rowsRead":23},
+          "blocker": {"statements":5,"rowsRead":23},
+          "admin": {"statements":5,"rowsRead":23},
+          "owner": {"statements":5,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":3,"rowsRead":20},
+          "member": {"statements":5,"rowsRead":23},
+          "blocker": {"statements":5,"rowsRead":23},
+          "admin": {"statements":5,"rowsRead":23},
+          "owner": {"statements":5,"rowsRead":23}
+        }
+      }
+    },
+    "/api/site": {
+      "path": "/api/site",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        }
+      }
+    },
+    "/api/site-texts": {
+      "path": "/api/site-texts",
+      "budget": {
+        "ci": {
+          "guest": {"statements":3,"rowsRead":22},
+          "member": {"statements":3,"rowsRead":22},
+          "blocker": {"statements":3,"rowsRead":22},
+          "admin": {"statements":3,"rowsRead":22},
+          "owner": {"statements":3,"rowsRead":22}
+        },
+        "prod": {
+          "guest": {"statements":3,"rowsRead":22},
+          "member": {"statements":3,"rowsRead":22},
+          "blocker": {"statements":3,"rowsRead":22},
+          "admin": {"statements":3,"rowsRead":22},
+          "owner": {"statements":3,"rowsRead":22}
+        }
+      }
+    },
+    "/api/solved": {
+      "path": "/api/solved",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        }
+      }
+    },
+    "/api/tags": {
+      "path": "/api/tags",
+      "budget": {
+        "ci": {
+          "guest": {"statements":3,"rowsRead":23},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":3,"rowsRead":23},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        }
+      }
+    },
+    "/api/tags/help/posts": {
+      "path": "/api/tags/help/posts",
+      "budget": {
+        "ci": {
+          "guest": {"statements":3,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":20},
+          "blocker": {"statements":3,"rowsRead":20},
+          "admin": {"statements":3,"rowsRead":20},
+          "owner": {"statements":3,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":3,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":20},
+          "blocker": {"statements":3,"rowsRead":20},
+          "admin": {"statements":3,"rowsRead":20},
+          "owner": {"statements":3,"rowsRead":20}
+        }
+      }
+    },
+    "/api/top-lists": {
+      "path": "/api/top-lists",
+      "budget": {
+        "ci": {
+          "guest": {"statements":4,"rowsRead":629},
+          "member": {"statements":4,"rowsRead":734},
+          "blocker": {"statements":4,"rowsRead":727},
+          "admin": {"statements":4,"rowsRead":630},
+          "owner": {"statements":4,"rowsRead":630}
+        },
+        "prod": {
+          "guest": {"statements":4,"rowsRead":5292},
+          "member": {"statements":4,"rowsRead":6816},
+          "blocker": {"statements":4,"rowsRead":6767},
+          "admin": {"statements":4,"rowsRead":5293},
+          "owner": {"statements":4,"rowsRead":5293}
+        }
+      }
+    },
+    "/api/traditions/showcase": {
+      "path": "/api/traditions/showcase",
+      "budget": {
+        "ci": {
+          "guest": {"statements":3,"rowsRead":667},
+          "member": {"statements":4,"rowsRead":1314},
+          "blocker": {"statements":4,"rowsRead":1281},
+          "admin": {"statements":4,"rowsRead":669},
+          "owner": {"statements":4,"rowsRead":669}
+        },
+        "prod": {
+          "guest": {"statements":3,"rowsRead":9645},
+          "member": {"statements":4,"rowsRead":19242},
+          "blocker": {"statements":4,"rowsRead":19159},
+          "admin": {"statements":4,"rowsRead":9648},
+          "owner": {"statements":4,"rowsRead":9648}
+        }
+      }
+    },
+    "/api/user-directory": {
+      "path": "/api/user-directory",
+      "budget": {
+        "ci": {
+          "guest": {"statements":4,"rowsRead":105764},
+          "member": {"statements":6,"rowsRead":106201},
+          "blocker": {"statements":6,"rowsRead":106160},
+          "admin": {"statements":4,"rowsRead":105765},
+          "owner": {"statements":4,"rowsRead":105765}
+        },
+        "prod": {
+          "guest": {"statements":4,"rowsRead":1995179},
+          "member": {"statements":6,"rowsRead":2010463},
+          "blocker": {"statements":6,"rowsRead":2010425},
+          "admin": {"statements":4,"rowsRead":1995180},
+          "owner": {"statements":4,"rowsRead":1995180}
+        }
+      }
+    },
+    "/api/user-fields": {
+      "path": "/api/user-fields",
+      "budget": {
+        "ci": {
+          "guest": {"statements":3,"rowsRead":23},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":3,"rowsRead":23},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        }
+      }
+    },
+    "/api/users/1/profile.css": {
+      "path": "/api/users/1/profile.css",
+      "budget": {
+        "ci": {
+          "guest": {"statements":4,"rowsRead":22},
+          "member": {"statements":6,"rowsRead":24},
+          "blocker": {"statements":6,"rowsRead":24},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":4,"rowsRead":22},
+          "member": {"statements":6,"rowsRead":24},
+          "blocker": {"statements":6,"rowsRead":24},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        }
+      }
+    },
+    "/api/users/general/follow": {
+      "path": "/api/users/general/follow",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":23},
+          "blocker": {"statements":4,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":23},
+          "blocker": {"statements":4,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":23},
+          "owner": {"statements":4,"rowsRead":23}
+        }
+      }
+    },
+    "/api/users/{userId}/threads": {
+      "path": "/api/users/{userId}/threads",
+      "budget": {
+        "ci": {
+          "guest": {"statements":5,"rowsRead":27},
+          "member": {"statements":5,"rowsRead":29},
+          "blocker": {"statements":7,"rowsRead":29},
+          "admin": {"statements":5,"rowsRead":29},
+          "owner": {"statements":5,"rowsRead":29}
+        },
+        "prod": {
+          "guest": {"statements":5,"rowsRead":27},
+          "member": {"statements":5,"rowsRead":29},
+          "blocker": {"statements":7,"rowsRead":29},
+          "admin": {"statements":5,"rowsRead":29},
+          "owner": {"statements":5,"rowsRead":29}
+        }
+      }
+    },
+    "/api/users/{userId}/wall": {
+      "path": "/api/users/{userId}/wall",
+      "budget": {
+        "ci": {
+          "guest": {"statements":4,"rowsRead":22},
+          "member": {"statements":4,"rowsRead":24},
+          "blocker": {"statements":6,"rowsRead":24},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":4,"rowsRead":22},
+          "member": {"statements":4,"rowsRead":24},
+          "blocker": {"statements":6,"rowsRead":24},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        }
+      }
+    },
+    "/api/users/{user}": {
+      "path": "/api/users/{user}",
+      "budget": {
+        "ci": {
+          "guest": {"statements":10,"rowsRead":195},
+          "member": {"statements":10,"rowsRead":111},
+          "blocker": {"statements":13,"rowsRead":198},
+          "admin": {"statements":10,"rowsRead":111},
+          "owner": {"statements":11,"rowsRead":112}
+        },
+        "prod": {
+          "guest": {"statements":10,"rowsRead":631},
+          "member": {"statements":10,"rowsRead":322},
+          "blocker": {"statements":13,"rowsRead":633},
+          "admin": {"statements":10,"rowsRead":322},
+          "owner": {"statements":11,"rowsRead":323}
+        }
+      }
+    },
+    "/api/version": {
+      "path": "/api/version",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        }
+      }
+    },
+    "/api/version/schema": {
+      "path": "/api/version/schema",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        }
+      }
+    },
+    "/api/welcome": {
+      "path": "/api/welcome",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":24},
+          "blocker": {"statements":4,"rowsRead":24},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":24},
+          "blocker": {"statements":4,"rowsRead":24},
+          "admin": {"statements":4,"rowsRead":24},
+          "owner": {"statements":4,"rowsRead":24}
+        }
+      }
+    },
+    "/api/whispers": {
+      "path": "/api/whispers",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        }
+      }
+    },
+    "/api/wiki-posts": {
+      "path": "/api/wiki-posts",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        }
+      }
+    },
+    "/auth.md": {
+      "path": "/auth.md",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":22},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":2,"rowsRead":23},
+          "owner": {"statements":2,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":22},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":2,"rowsRead":23},
+          "owner": {"statements":2,"rowsRead":23}
+        }
+      }
+    },
+    "/c/{board}/feed.xml": {
+      "path": "/c/{board}/feed.xml",
+      "budget": {
+        "ci": {
+          "guest": {"statements":4,"rowsRead":1599},
+          "member": {"statements":5,"rowsRead":1601},
+          "blocker": {"statements":5,"rowsRead":1601},
+          "admin": {"statements":5,"rowsRead":1601},
+          "owner": {"statements":5,"rowsRead":1601}
+        },
+        "prod": {
+          "guest": {"statements":4,"rowsRead":8934},
+          "member": {"statements":5,"rowsRead":8936},
+          "blocker": {"statements":5,"rowsRead":8936},
+          "admin": {"statements":5,"rowsRead":8936},
+          "owner": {"statements":5,"rowsRead":8936}
+        }
+      }
+    },
+    "/emoji.css": {
+      "path": "/emoji.css",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":22},
+          "member": {"statements":1,"rowsRead":20},
+          "blocker": {"statements":1,"rowsRead":20},
+          "admin": {"statements":1,"rowsRead":20},
+          "owner": {"statements":1,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":22},
+          "member": {"statements":1,"rowsRead":20},
+          "blocker": {"statements":1,"rowsRead":20},
+          "admin": {"statements":1,"rowsRead":20},
+          "owner": {"statements":1,"rowsRead":20}
+        }
+      }
+    },
+    "/feed.xml": {
+      "path": "/feed.xml",
+      "budget": {
+        "ci": {
+          "guest": {"statements":5,"rowsRead":1567},
+          "member": {"statements":5,"rowsRead":1568},
+          "blocker": {"statements":5,"rowsRead":1568},
+          "admin": {"statements":5,"rowsRead":1568},
+          "owner": {"statements":5,"rowsRead":1568}
+        },
+        "prod": {
+          "guest": {"statements":5,"rowsRead":8972},
+          "member": {"statements":5,"rowsRead":8973},
+          "blocker": {"statements":5,"rowsRead":8973},
+          "admin": {"statements":5,"rowsRead":8973},
+          "owner": {"statements":5,"rowsRead":8973}
+        }
+      }
+    },
+    "/llms.txt": {
+      "path": "/llms.txt",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":24},
+          "member": {"statements":3,"rowsRead":26},
+          "blocker": {"statements":3,"rowsRead":26},
+          "admin": {"statements":3,"rowsRead":26},
+          "owner": {"statements":3,"rowsRead":26}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":24},
+          "member": {"statements":3,"rowsRead":26},
+          "blocker": {"statements":3,"rowsRead":26},
+          "admin": {"statements":3,"rowsRead":26},
+          "owner": {"statements":3,"rowsRead":26}
+        }
+      }
+    },
+    "/mcp": {
+      "path": "/mcp",
+      "budget": {
+        "ci": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":2,"rowsRead":23},
+          "owner": {"statements":2,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":2,"rowsRead":23},
+          "owner": {"statements":2,"rowsRead":23}
+        }
+      }
+    },
+    "/openapi.json": {
+      "path": "/openapi.json",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":24},
+          "member": {"statements":3,"rowsRead":26},
+          "blocker": {"statements":3,"rowsRead":26},
+          "admin": {"statements":3,"rowsRead":26},
+          "owner": {"statements":3,"rowsRead":26}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":24},
+          "member": {"statements":3,"rowsRead":26},
+          "blocker": {"statements":3,"rowsRead":26},
+          "admin": {"statements":3,"rowsRead":26},
+          "owner": {"statements":3,"rowsRead":26}
+        }
+      }
+    },
+    "/robots.txt": {
+      "path": "/robots.txt",
+      "budget": {
+        "ci": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":2,"rowsRead":23},
+          "owner": {"statements":2,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":2,"rowsRead":23},
+          "owner": {"statements":2,"rowsRead":23}
+        }
+      }
+    },
+    "/sitemap.xml": {
+      "path": "/sitemap.xml",
+      "budget": {
+        "ci": {
+          "guest": {"statements":3,"rowsRead":697},
+          "member": {"statements":4,"rowsRead":699},
+          "blocker": {"statements":4,"rowsRead":699},
+          "admin": {"statements":4,"rowsRead":699},
+          "owner": {"statements":4,"rowsRead":699}
+        },
+        "prod": {
+          "guest": {"statements":3,"rowsRead":9721},
+          "member": {"statements":4,"rowsRead":9724},
+          "blocker": {"statements":4,"rowsRead":9724},
+          "admin": {"statements":4,"rowsRead":9724},
+          "owner": {"statements":4,"rowsRead":9724}
+        }
+      }
+    },
+    "md /": {
+      "path": "/",
+      "headers": {"Accept":"text/markdown"},
+      "budget": {
+        "ci": {
+          "guest": {"statements":4,"rowsRead":1922},
+          "member": {"statements":5,"rowsRead":1925},
+          "blocker": {"statements":5,"rowsRead":1925},
+          "admin": {"statements":5,"rowsRead":1925},
+          "owner": {"statements":5,"rowsRead":1925}
+        },
+        "prod": {
+          "guest": {"statements":4,"rowsRead":9342},
+          "member": {"statements":5,"rowsRead":9344},
+          "blocker": {"statements":5,"rowsRead":9344},
+          "admin": {"statements":5,"rowsRead":9344},
+          "owner": {"statements":5,"rowsRead":9344}
+        }
+      }
+    },
+    "md /.well-known/mcp-setup": {
+      "path": "/.well-known/mcp-setup",
+      "headers": {"Accept":"text/markdown"},
+      "budget": {
+        "ci": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":2,"rowsRead":23},
+          "owner": {"statements":2,"rowsRead":23}
+        },
+        "prod": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":2,"rowsRead":23},
+          "owner": {"statements":2,"rowsRead":23}
+        }
+      }
+    },
+    "md /c/{board}": {
+      "path": "/c/{board}",
+      "headers": {"Accept":"text/markdown"},
+      "budget": {
+        "ci": {
+          "guest": {"statements":4,"rowsRead":1866},
+          "member": {"statements":5,"rowsRead":1869},
+          "blocker": {"statements":5,"rowsRead":1869},
+          "admin": {"statements":5,"rowsRead":1869},
+          "owner": {"statements":5,"rowsRead":1869}
+        },
+        "prod": {
+          "guest": {"statements":4,"rowsRead":9359},
+          "member": {"statements":5,"rowsRead":9362},
+          "blocker": {"statements":5,"rowsRead":9362},
+          "admin": {"statements":5,"rowsRead":9362},
+          "owner": {"statements":5,"rowsRead":9362}
+        }
+      }
+    },
+    "md /posts/{busy}": {
+      "path": "/posts/{busy}",
+      "headers": {"Accept":"text/markdown"},
+      "budget": {
+        "ci": {
+          "guest": {"statements":5,"rowsRead":62},
+          "member": {"statements":6,"rowsRead":64},
+          "blocker": {"statements":6,"rowsRead":64},
+          "admin": {"statements":6,"rowsRead":64},
+          "owner": {"statements":6,"rowsRead":64}
+        },
+        "prod": {
+          "guest": {"statements":5,"rowsRead":76},
+          "member": {"statements":6,"rowsRead":78},
+          "blocker": {"statements":6,"rowsRead":78},
+          "admin": {"statements":6,"rowsRead":78},
+          "owner": {"statements":6,"rowsRead":78}
+        }
+      }
+    },
+    "md /posts/{long}": {
+      "path": "/posts/{long}",
+      "headers": {"Accept":"text/markdown"},
+      "budget": {
+        "ci": {
+          "guest": {"statements":5,"rowsRead":1465},
+          "member": {"statements":6,"rowsRead":1467},
+          "blocker": {"statements":6,"rowsRead":1467},
+          "admin": {"statements":6,"rowsRead":1467},
+          "owner": {"statements":6,"rowsRead":1467}
+        },
+        "prod": {
+          "guest": {"statements":5,"rowsRead":8225},
+          "member": {"statements":6,"rowsRead":8228},
+          "blocker": {"statements":6,"rowsRead":8228},
+          "admin": {"statements":6,"rowsRead":8228},
+          "owner": {"statements":6,"rowsRead":8228}
+        }
+      }
+    },
+    "page /": {
+      "path": "/",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 2,
+      "budget": {
+        "ci": {
+          "guest": {"statements":46,"rowsRead":788},
+          "member": {"statements":36,"rowsRead":951},
+          "blocker": {"statements":36,"rowsRead":1349},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        },
+        "prod": {
+          "guest": {"statements":46,"rowsRead":733},
+          "member": {"statements":36,"rowsRead":994},
+          "blocker": {"statements":36,"rowsRead":1320},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        }
+      }
+    },
+    "page /.well-known/mcp-setup": {
+      "path": "/.well-known/mcp-setup",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":14,"rowsRead":103},
+          "member": {"statements":24,"rowsRead":310},
+          "blocker": {"statements":24,"rowsRead":312},
+          "admin": {"statements":20,"rowsRead":209},
+          "owner": {"statements":20,"rowsRead":209}
+        },
+        "prod": {
+          "guest": {"statements":14,"rowsRead":105},
+          "member": {"statements":24,"rowsRead":339},
+          "blocker": {"statements":24,"rowsRead":321},
+          "admin": {"statements":20,"rowsRead":209},
+          "owner": {"statements":20,"rowsRead":209}
+        }
+      }
+    },
+    "page /?q=": {
+      "path": "/?q=texture",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":25,"rowsRead":1094},
+          "member": {"statements":40,"rowsRead":1623},
+          "blocker": {"statements":40,"rowsRead":1684},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        },
+        "prod": {
+          "guest": {"statements":25,"rowsRead":1046},
+          "member": {"statements":40,"rowsRead":1671},
+          "blocker": {"statements":40,"rowsRead":2020},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        }
+      }
+    },
+    "page /?settings": {
+      "path": "/?settings",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":13,"rowsRead":102},
+          "member": {"statements":22,"rowsRead":308},
+          "blocker": {"statements":22,"rowsRead":310},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        },
+        "prod": {
+          "guest": {"statements":13,"rowsRead":104},
+          "member": {"statements":22,"rowsRead":337},
+          "blocker": {"statements":22,"rowsRead":319},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        }
+      }
+    },
+    "page /?view=new": {
+      "path": "/?view=new",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 2,
+      "budget": {
+        "ci": {
+          "guest": {"statements":43,"rowsRead":794},
+          "member": {"statements":35,"rowsRead":959},
+          "blocker": {"statements":35,"rowsRead":1340},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        },
+        "prod": {
+          "guest": {"statements":43,"rowsRead":739},
+          "member": {"statements":35,"rowsRead":993},
+          "blocker": {"statements":35,"rowsRead":1326},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        }
+      }
+    },
+    "page /about": {
+      "path": "/about",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":19,"rowsRead":28663},
+          "member": {"statements":28,"rowsRead":28868},
+          "blocker": {"statements":28,"rowsRead":28870},
+          "admin": {"statements":25,"rowsRead":28767},
+          "owner": {"statements":25,"rowsRead":28767}
+        },
+        "prod": {
+          "guest": {"statements":19,"rowsRead":514474},
+          "member": {"statements":28,"rowsRead":514706},
+          "blocker": {"statements":28,"rowsRead":514687},
+          "admin": {"statements":25,"rowsRead":514575},
+          "owner": {"statements":25,"rowsRead":514575}
+        }
+      }
+    },
+    "page /admin": {
+      "path": "/admin",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":10,"rowsRead":101},
+          "member": {"statements":19,"rowsRead":304},
+          "blocker": {"statements":19,"rowsRead":306},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        },
+        "prod": {
+          "guest": {"statements":10,"rowsRead":103},
+          "member": {"statements":19,"rowsRead":334},
+          "blocker": {"statements":19,"rowsRead":315},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        }
+      }
+    },
+    "page /bookmarks": {
+      "path": "/bookmarks",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":14,"rowsRead":102},
+          "member": {"statements":28,"rowsRead":638},
+          "blocker": {"statements":28,"rowsRead":634},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        },
+        "prod": {
+          "guest": {"statements":14,"rowsRead":104},
+          "member": {"statements":28,"rowsRead":686},
+          "blocker": {"statements":28,"rowsRead":678},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        }
+      }
+    },
+    "page /c/{board}": {
+      "path": "/c/{board}",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":44,"rowsRead":806},
+          "member": {"statements":36,"rowsRead":971},
+          "blocker": {"statements":36,"rowsRead":1392},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        },
+        "prod": {
+          "guest": {"statements":44,"rowsRead":733},
+          "member": {"statements":36,"rowsRead":997},
+          "blocker": {"statements":36,"rowsRead":1329},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        }
+      }
+    },
+    "page /copyright": {
+      "path": "/copyright",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":14,"rowsRead":102},
+          "member": {"statements":24,"rowsRead":308},
+          "blocker": {"statements":24,"rowsRead":310},
+          "admin": {"statements":20,"rowsRead":206},
+          "owner": {"statements":20,"rowsRead":206}
+        },
+        "prod": {
+          "guest": {"statements":14,"rowsRead":104},
+          "member": {"statements":24,"rowsRead":337},
+          "blocker": {"statements":24,"rowsRead":319},
+          "admin": {"statements":20,"rowsRead":206},
+          "owner": {"statements":20,"rowsRead":206}
+        }
+      }
+    },
+    "page /filter": {
+      "path": "/filter?q=texture",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":16,"rowsRead":848},
+          "member": {"statements":26,"rowsRead":1093},
+          "blocker": {"statements":26,"rowsRead":1103},
+          "admin": {"statements":22,"rowsRead":953},
+          "owner": {"statements":22,"rowsRead":953}
+        },
+        "prod": {
+          "guest": {"statements":16,"rowsRead":3623},
+          "member": {"statements":26,"rowsRead":3898},
+          "blocker": {"statements":26,"rowsRead":3889},
+          "admin": {"statements":22,"rowsRead":3726},
+          "owner": {"statements":22,"rowsRead":3726}
+        }
+      }
+    },
+    "page /join": {
+      "path": "/join",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":13,"rowsRead":102},
+          "member": {"statements":22,"rowsRead":308},
+          "blocker": {"statements":22,"rowsRead":310},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        },
+        "prod": {
+          "guest": {"statements":13,"rowsRead":104},
+          "member": {"statements":22,"rowsRead":337},
+          "blocker": {"statements":22,"rowsRead":319},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        }
+      }
+    },
+    "page /kids/consent": {
+      "path": "/kids/consent",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":10,"rowsRead":101},
+          "member": {"statements":19,"rowsRead":304},
+          "blocker": {"statements":19,"rowsRead":306},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        },
+        "prod": {
+          "guest": {"statements":10,"rowsRead":103},
+          "member": {"statements":19,"rowsRead":334},
+          "blocker": {"statements":19,"rowsRead":315},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        }
+      }
+    },
+    "page /kids/parent": {
+      "path": "/kids/parent",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":10,"rowsRead":101},
+          "member": {"statements":19,"rowsRead":304},
+          "blocker": {"statements":19,"rowsRead":306},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        },
+        "prod": {
+          "guest": {"statements":10,"rowsRead":103},
+          "member": {"statements":19,"rowsRead":334},
+          "blocker": {"statements":19,"rowsRead":315},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        }
+      }
+    },
+    "page /kids/review": {
+      "path": "/kids/review",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":10,"rowsRead":101},
+          "member": {"statements":19,"rowsRead":304},
+          "blocker": {"statements":19,"rowsRead":306},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        },
+        "prod": {
+          "guest": {"statements":10,"rowsRead":103},
+          "member": {"statements":19,"rowsRead":334},
+          "blocker": {"statements":19,"rowsRead":315},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        }
+      }
+    },
+    "page /kids/setup": {
+      "path": "/kids/setup",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":10,"rowsRead":101},
+          "member": {"statements":19,"rowsRead":304},
+          "blocker": {"statements":19,"rowsRead":306},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        },
+        "prod": {
+          "guest": {"statements":10,"rowsRead":103},
+          "member": {"statements":19,"rowsRead":334},
+          "blocker": {"statements":19,"rowsRead":315},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        }
+      }
+    },
+    "page /leaderboard": {
+      "path": "/leaderboard",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":16,"rowsRead":88980},
+          "member": {"statements":27,"rowsRead":89488},
+          "blocker": {"statements":27,"rowsRead":85500},
+          "admin": {"statements":24,"rowsRead":89086},
+          "owner": {"statements":24,"rowsRead":89086}
+        },
+        "prod": {
+          "guest": {"statements":16,"rowsRead":1519839},
+          "member": {"statements":27,"rowsRead":1529852},
+          "blocker": {"statements":27,"rowsRead":1519672},
+          "admin": {"statements":24,"rowsRead":1519943},
+          "owner": {"statements":24,"rowsRead":1519943}
+        }
+      }
+    },
+    "page /mine": {
+      "path": "/mine",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":14,"rowsRead":102},
+          "member": {"statements":35,"rowsRead":529},
+          "blocker": {"statements":35,"rowsRead":466},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        },
+        "prod": {
+          "guest": {"statements":14,"rowsRead":104},
+          "member": {"statements":26,"rowsRead":379},
+          "blocker": {"statements":35,"rowsRead":849},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        }
+      }
+    },
+    "page /no-such-page": {
+      "path": "/no-such-page",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 4,
+      "budget": {
+        "ci": {
+          "guest": {"statements":3,"rowsRead":24},
+          "member": {"statements":3,"rowsRead":24},
+          "blocker": {"statements":3,"rowsRead":24},
+          "admin": {"statements":3,"rowsRead":24},
+          "owner": {"statements":3,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":3,"rowsRead":24},
+          "member": {"statements":3,"rowsRead":24},
+          "blocker": {"statements":3,"rowsRead":24},
+          "admin": {"statements":3,"rowsRead":24},
+          "owner": {"statements":3,"rowsRead":24}
+        }
+      }
+    },
+    "page /notifications": {
+      "path": "/notifications",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":14,"rowsRead":102},
+          "member": {"statements":26,"rowsRead":545},
+          "blocker": {"statements":26,"rowsRead":577},
+          "admin": {"statements":22,"rowsRead":319},
+          "owner": {"statements":22,"rowsRead":319}
+        },
+        "prod": {
+          "guest": {"statements":14,"rowsRead":104},
+          "member": {"statements":26,"rowsRead":570},
+          "blocker": {"statements":26,"rowsRead":565},
+          "admin": {"statements":22,"rowsRead":319},
+          "owner": {"statements":22,"rowsRead":319}
+        }
+      }
+    },
+    "page /posts/{busy}": {
+      "path": "/posts/{busy}",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":27,"rowsRead":223},
+          "member": {"statements":42,"rowsRead":485},
+          "blocker": {"statements":40,"rowsRead":537},
+          "admin": {"statements":39,"rowsRead":381},
+          "owner": {"statements":39,"rowsRead":395}
+        },
+        "prod": {
+          "guest": {"statements":27,"rowsRead":263},
+          "member": {"statements":40,"rowsRead":581},
+          "blocker": {"statements":40,"rowsRead":577},
+          "admin": {"statements":39,"rowsRead":404},
+          "owner": {"statements":39,"rowsRead":406}
+        }
+      }
+    },
+    "page /posts/{long}": {
+      "path": "/posts/{long}",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":27,"rowsRead":2290},
+          "member": {"statements":40,"rowsRead":3431},
+          "blocker": {"statements":40,"rowsRead":3425},
+          "admin": {"statements":39,"rowsRead":3217},
+          "owner": {"statements":39,"rowsRead":3215}
+        },
+        "prod": {
+          "guest": {"statements":27,"rowsRead":9578},
+          "member": {"statements":40,"rowsRead":17239},
+          "blocker": {"statements":40,"rowsRead":17120},
+          "admin": {"statements":39,"rowsRead":16970},
+          "owner": {"statements":39,"rowsRead":16976}
+        }
+      }
+    },
+    "page /privacy": {
+      "path": "/privacy",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":14,"rowsRead":102},
+          "member": {"statements":24,"rowsRead":308},
+          "blocker": {"statements":24,"rowsRead":310},
+          "admin": {"statements":20,"rowsRead":206},
+          "owner": {"statements":20,"rowsRead":206}
+        },
+        "prod": {
+          "guest": {"statements":14,"rowsRead":104},
+          "member": {"statements":24,"rowsRead":337},
+          "blocker": {"statements":24,"rowsRead":319},
+          "admin": {"statements":20,"rowsRead":206},
+          "owner": {"statements":20,"rowsRead":206}
+        }
+      }
+    },
+    "page /pub/{slug}": {
+      "path": "/pub/made-up-page",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":13,"rowsRead":101},
+          "member": {"statements":21,"rowsRead":304},
+          "blocker": {"statements":21,"rowsRead":306},
+          "admin": {"statements":21,"rowsRead":206},
+          "owner": {"statements":21,"rowsRead":206}
+        },
+        "prod": {
+          "guest": {"statements":13,"rowsRead":103},
+          "member": {"statements":21,"rowsRead":334},
+          "blocker": {"statements":21,"rowsRead":315},
+          "admin": {"statements":21,"rowsRead":206},
+          "owner": {"statements":21,"rowsRead":206}
+        }
+      }
+    },
+    "page /rules": {
+      "path": "/rules",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":15,"rowsRead":102},
+          "member": {"statements":25,"rowsRead":308},
+          "blocker": {"statements":25,"rowsRead":310},
+          "admin": {"statements":21,"rowsRead":206},
+          "owner": {"statements":21,"rowsRead":206}
+        },
+        "prod": {
+          "guest": {"statements":15,"rowsRead":104},
+          "member": {"statements":25,"rowsRead":337},
+          "blocker": {"statements":25,"rowsRead":319},
+          "admin": {"statements":21,"rowsRead":206},
+          "owner": {"statements":21,"rowsRead":206}
+        }
+      }
+    },
+    "page /search": {
+      "path": "/search?q=texture",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 4,
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":24},
+          "member": {"statements":3,"rowsRead":26},
+          "blocker": {"statements":3,"rowsRead":26},
+          "admin": {"statements":3,"rowsRead":26},
+          "owner": {"statements":3,"rowsRead":26}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":24},
+          "member": {"statements":3,"rowsRead":26},
+          "blocker": {"statements":3,"rowsRead":26},
+          "admin": {"statements":3,"rowsRead":26},
+          "owner": {"statements":3,"rowsRead":26}
+        }
+      }
+    },
+    "page /setup": {
+      "path": "/setup",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":10,"rowsRead":101},
+          "member": {"statements":19,"rowsRead":304},
+          "blocker": {"statements":19,"rowsRead":306},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        },
+        "prod": {
+          "guest": {"statements":10,"rowsRead":103},
+          "member": {"statements":19,"rowsRead":334},
+          "blocker": {"statements":19,"rowsRead":315},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        }
+      }
+    },
+    "page /signin": {
+      "path": "/signin",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":13,"rowsRead":102},
+          "member": {"statements":22,"rowsRead":308},
+          "blocker": {"statements":22,"rowsRead":310},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        },
+        "prod": {
+          "guest": {"statements":13,"rowsRead":104},
+          "member": {"statements":22,"rowsRead":337},
+          "blocker": {"statements":22,"rowsRead":319},
+          "admin": {"statements":19,"rowsRead":206},
+          "owner": {"statements":19,"rowsRead":206}
+        }
+      }
+    },
+    "page /tag/{tag}": {
+      "path": "/tag/help",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":14,"rowsRead":101},
+          "member": {"statements":22,"rowsRead":304},
+          "blocker": {"statements":22,"rowsRead":306},
+          "admin": {"statements":22,"rowsRead":206},
+          "owner": {"statements":22,"rowsRead":206}
+        },
+        "prod": {
+          "guest": {"statements":14,"rowsRead":103},
+          "member": {"statements":22,"rowsRead":334},
+          "blocker": {"statements":22,"rowsRead":315},
+          "admin": {"statements":22,"rowsRead":206},
+          "owner": {"statements":22,"rowsRead":206}
+        }
+      }
+    },
+    "page /tags": {
+      "path": "/tags",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":15,"rowsRead":104},
+          "member": {"statements":25,"rowsRead":310},
+          "blocker": {"statements":25,"rowsRead":312},
+          "admin": {"statements":21,"rowsRead":209},
+          "owner": {"statements":21,"rowsRead":209}
+        },
+        "prod": {
+          "guest": {"statements":15,"rowsRead":106},
+          "member": {"statements":25,"rowsRead":339},
+          "blocker": {"statements":25,"rowsRead":321},
+          "admin": {"statements":21,"rowsRead":209},
+          "owner": {"statements":21,"rowsRead":209}
+        }
+      }
+    },
+    "page /take-it-down": {
+      "path": "/take-it-down",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":14,"rowsRead":102},
+          "member": {"statements":24,"rowsRead":308},
+          "blocker": {"statements":24,"rowsRead":310},
+          "admin": {"statements":20,"rowsRead":206},
+          "owner": {"statements":20,"rowsRead":206}
+        },
+        "prod": {
+          "guest": {"statements":14,"rowsRead":104},
+          "member": {"statements":24,"rowsRead":337},
+          "blocker": {"statements":24,"rowsRead":319},
+          "admin": {"statements":20,"rowsRead":206},
+          "owner": {"statements":20,"rowsRead":206}
+        }
+      }
+    },
+    "page /terms": {
+      "path": "/terms",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":14,"rowsRead":102},
+          "member": {"statements":24,"rowsRead":308},
+          "blocker": {"statements":24,"rowsRead":310},
+          "admin": {"statements":20,"rowsRead":206},
+          "owner": {"statements":20,"rowsRead":206}
+        },
+        "prod": {
+          "guest": {"statements":14,"rowsRead":104},
+          "member": {"statements":24,"rowsRead":337},
+          "blocker": {"statements":24,"rowsRead":319},
+          "admin": {"statements":20,"rowsRead":206},
+          "owner": {"statements":20,"rowsRead":206}
+        }
+      }
+    },
+    "page /top": {
+      "path": "/top",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":16,"rowsRead":710},
+          "member": {"statements":26,"rowsRead":1022},
+          "blocker": {"statements":26,"rowsRead":1016},
+          "admin": {"statements":22,"rowsRead":816},
+          "owner": {"statements":22,"rowsRead":816}
+        },
+        "prod": {
+          "guest": {"statements":16,"rowsRead":5375},
+          "member": {"statements":26,"rowsRead":7133},
+          "blocker": {"statements":26,"rowsRead":7065},
+          "admin": {"statements":22,"rowsRead":5479},
+          "owner": {"statements":22,"rowsRead":5479}
+        }
+      }
+    },
+    "page /users": {
+      "path": "/users",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":16,"rowsRead":105845},
+          "member": {"statements":28,"rowsRead":106488},
+          "blocker": {"statements":28,"rowsRead":106449},
+          "admin": {"statements":22,"rowsRead":105951},
+          "owner": {"statements":22,"rowsRead":105951}
+        },
+        "prod": {
+          "guest": {"statements":16,"rowsRead":1995262},
+          "member": {"statements":28,"rowsRead":2010780},
+          "blocker": {"statements":28,"rowsRead":2010723},
+          "admin": {"statements":22,"rowsRead":1995366},
+          "owner": {"statements":22,"rowsRead":1995366}
+        }
+      }
+    },
+    "page /users/{user}": {
+      "path": "/users/{user}",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":24,"rowsRead":278},
+          "member": {"statements":35,"rowsRead":401},
+          "blocker": {"statements":38,"rowsRead":490},
+          "admin": {"statements":22,"rowsRead":210},
+          "owner": {"statements":22,"rowsRead":210}
+        },
+        "prod": {
+          "guest": {"statements":24,"rowsRead":716},
+          "member": {"statements":35,"rowsRead":642},
+          "blocker": {"statements":38,"rowsRead":935},
+          "admin": {"statements":22,"rowsRead":210},
+          "owner": {"statements":22,"rowsRead":210}
+        }
+      }
+    }
+  }
+}

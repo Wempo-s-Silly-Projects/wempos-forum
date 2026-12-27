@@ -33,6 +33,7 @@ import { readFileSync } from "node:fs";
 import worker from "../worker.ts";
 import { asEnv, makeAssets, makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, seedPost, seedUser } from "./helpers/seed.ts";
+import { flushCounts } from "../api/core/write-behind.ts";
 import { AUTOMOD_MAX_BAN_HOURS } from "../api/automod.ts";
 
 const ROOT = new URL("../", import.meta.url);
@@ -67,7 +68,8 @@ test("M1: $-patterns in a thread's first line stay literal in the head", async (
   assert.equal(metaContent(head, "name", "description"), DOLLARS + " — a discussion in general chatter on Wempo's Forum");
   assert.equal(metaContent(head, "property", "og:title"), DOLLARS + " — Wempo's Forum");
   // v5.96.0 B1: the body <h1> uses a function replacer too.
-  const h1 = html.match(/<h1 class="server-thread-title">([^<]*)<\/h1>/);
+  // (Page speed 2026-12-26: it doubles as the page heading under a first screen.)
+  const h1 = html.match(/<h1 class="server-thread-title(?: page-heading)?">([^<]*)<\/h1>/);
   assert.ok(h1, "server thread title present");
   assert.equal(decode(h1[1] ?? ""), DOLLARS);
   const ld = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1] ?? ""));
@@ -110,6 +112,7 @@ async function visit(env: TestEnv, referer: string) {
   const ctx = { waitUntil: (promise: Promise<unknown>) => { pending.push(promise); } } as unknown as ExecutionContext;
   await worker.fetch(new Request("https://wempos-forum.com/", { headers: { "User-Agent": BROWSER, Referer: referer } }), env, ctx);
   await Promise.allSettled(pending);
+  await flushCounts(env);
 }
 const hosts = (env: TestEnv) => env.__sqlite.prepare("SELECT referrer_host FROM referrer_counts ORDER BY referrer_host").all()
   .map((row) => row.referrer_host);

@@ -55,6 +55,10 @@ export interface TrainOptions {
   readonly allowRemoved: readonly string[];
   // Checks that are reported here but don't stop anything (beta's migrations).
   readonly warnOnly?: readonly string[];
+  // Beta may have no threads or owner yet.
+  readonly mayBeEmpty?: boolean;
+  // Beta may be behind its site code (api/site-lock.js).
+  readonly mayBeLocked?: boolean;
   // When whoever runs this gets cut off. Nobody gets the new version unless
   // there's time left to watch it and to take it back.
   readonly deadline?: number;
@@ -73,7 +77,7 @@ export interface TrainDeps {
   readonly signal?: AbortSignal;
 }
 
-const MAINTENANCE_VAR = "MAINTENANCE_MODE";
+export const MAINTENANCE_VAR = "MAINTENANCE_MODE";
 const STAMP_VAR = "COMMIT_SHA";
 const RESTORE_ATTEMPTS = 6;
 const RESTORE_WAIT_MS = 5_000;
@@ -267,21 +271,23 @@ async function shift(run: Run, shares: readonly Share[], message: string): Promi
 }
 
 function targetFor(run: Run, versionId: string | null, depth: SmokeTarget["depth"]): SmokeTarget {
-  const { app, origin, commit, migrations } = run.options;
+  const { app, origin, commit, migrations, mayBeEmpty = false, mayBeLocked = false } = run.options;
   const headers = versionId ? run.deps.platform.overrideHeaders(versionId) : {};
-  return { app, origin, headers, commit, migrations, depth };
+  return { app, origin, headers, commit, migrations, depth, mayBeEmpty, mayBeLocked };
 }
 
-// A deployment takes a moment to reach every Cloudflare location. While the
-// old version still answers, failures don't count until the time is up. Once
-// the new build answers and still fails twice in a row, waiting won't help.
+// A deployment takes a moment to reach every Cloudflare location, and until then
+// one round can get answers from both builds. While the old version still
+// answers anything, failures don't count until the time is up. Once only the new
+// build answers and it still fails twice in a row, waiting won't help.
 async function settle(run: Run, versionId: string | null, stage: string): Promise<void> {
   const deadline = run.deps.now() + run.options.settleMs;
   for (let brokenInARow = 0; ;) {
     stopIfAborted(run);
     const results = await test(run, versionId, "light");
     if (results.length > 0 && blocking(run, results).length === 0) return;
-    const arrived = results.some((result) => result.name === run.options.versionCheck && result.ok);
+    const arrived = results.some((result) => result.name === run.options.versionCheck && result.ok)
+      && !results.some(({ otherBuild }) => otherBuild);
     brokenInARow = arrived ? brokenInARow + 1 : 0;
     if (brokenInARow >= 2 || run.deps.now() >= deadline) requireAll(run, stage, results);
     await pause(run, run.options.pollMs);
@@ -290,12 +296,17 @@ async function settle(run: Run, versionId: string | null, stage: string): Promis
 
 // One lost request must not undo a good release, so a failure gets a second
 // look. Anything still wrong then, the same thing or another, counts.
-async function smokeTwice(run: Run, versionId: string | null, depth: SmokeTarget["depth"], stage: string): Promise<number> {
-  const first = await test(run, versionId, depth);
+async function smokeTwice(run: Run, versionId: string | null, depth: SmokeTarget["depth"], stage: string): Promise<readonly CheckResult[]> {
+  let first = await test(run, versionId, depth);
+  // The old build answering somewhere isn't a fault: wait for it, then look.
+  if (first.some(({ otherBuild }) => otherBuild)) {
+    await settle(run, versionId, stage);
+    first = await test(run, versionId, depth);
+  }
   const failed = blocking(run, first);
   if (first.length > 0 && failed.length === 0) {
     requireAll(run, stage, first);
-    return first.length;
+    return first;
   }
   // A site that keeps failing every other look isn't having a hiccup.
   if (run.forgiven >= MAX_FORGIVEN) requireAll(run, stage, first);
@@ -303,12 +314,14 @@ async function smokeTwice(run: Run, versionId: string | null, depth: SmokeTarget
   const second = await test(run, versionId, depth);
   requireAll(run, stage, second);
   warnOnce(run, stage, `failed once, fine right after: ${failed.map(({ name, detail }) => `${name} (${detail})`).join(", ")}`);
-  return second.length;
+  return second;
 }
 
 async function fullSmoke(run: Run, versionId: string | null, stage: string): Promise<void> {
   await settle(run, versionId, stage);
-  say(run, stage, `${await smokeTwice(run, versionId, "full", stage)} checks passed`);
+  const results = await smokeTwice(run, versionId, "full", stage);
+  const skipped = results.filter((result) => result.skipped).length;
+  say(run, stage, `${results.length - skipped} checks passed${skipped ? `, ${skipped} not checked: the forum is empty or locked` : ""}`);
 }
 
 async function readErrors(run: Run, versionId: string, since: number): Promise<ErrorRate | null> {

@@ -75,14 +75,16 @@ export function isOurs({ name, origin, databases }: Identity): boolean {
     site.worker === name || site.origin === origin || databases.some((id) => site.databases.includes(id)));
 }
 
-export function plainArguments(stamp: string, env: string | undefined): readonly string[] {
-  return ["deploy", "--keep-vars", "--var", `COMMIT_SHA:${stamp}`, ...(env ? ["--env", env] : [])];
+// "immediate" as in cloudflare/deploy.ts: Wrangler's own default leaves a busy
+// Anubis on its old code for up to 5 minutes, and nobody can reach it then.
+export function plainArguments(stamp: string, env: string | undefined, vars: Readonly<Record<string, string>> = {}): readonly string[] {
+  return ["deploy", "--keep-vars", "--durable-objects-code-update-mode", "immediate", ...Object.entries({ COMMIT_SHA: stamp, ...vars }).flatMap(([name, value]) => ["--var", `${name}:${value}`]), ...(env ? ["--env", env] : [])];
 }
 
 // Everything to 100% at once, with Wrangler talking to the person directly.
-export function plainDeploy(root: string, stamp: string, env: string | undefined): boolean {
+export function plainDeploy(root: string, stamp: string, env: string | undefined, vars?: Readonly<Record<string, string>>): boolean {
   const wrangler = join(root, "node_modules", "wrangler", "bin", "wrangler.js");
-  return spawnSync(process.execPath, [wrangler, ...plainArguments(stamp, env)], { cwd: root, stdio: "inherit" }).status === 0;
+  return spawnSync(process.execPath, [wrangler, ...plainArguments(stamp, env, vars)], { cwd: root, stdio: "inherit" }).status === 0;
 }
 
 function trailer(message: string, key: string): string | null {

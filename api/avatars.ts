@@ -27,8 +27,10 @@ import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertCanPublish, assertNotBanned, readSession, requireStaff, requireUser } from "./core/auth.ts";
 import { assertNotKidAccount } from "./core/kid-limits.ts";
 import { isAdminOrOwner } from "./core/roles.ts";
-import { nowSeconds } from "./core/crypto.ts";
+import { nowSeconds, sha256Hex } from "./core/crypto.ts";
 import { HttpError, isMultipartRequest, json, rateLimit, readJson, readLimitedBody, requireMutationApplied } from "./core/http.ts";
+import { isNciiBlockedHash, isRemovedUpload, REMOVED_IMAGE_MESSAGE } from "./core/removed-images.ts";
+import { assertUploadScanned } from "./core/image-scan.ts";
 import { wroteRow } from "./core/write-result.ts";
 import {
   blobToUint8Array, cachedImageResponse, createAvatarVersion, imageResponse, inspectImageUpload, sniffImageMime,
@@ -136,6 +138,8 @@ async function handleAvatarUploadRoute(request: Request, env: Env, url: URL, pat
     if (!inspected) {
       throw new HttpError(400, "couldn't read that image. try saving it again and re-uploading?");
     }
+    if (await isRemovedUpload(db, inspected)) throw new HttpError(400, REMOVED_IMAGE_MESSAGE);
+    await assertUploadScanned(env, inspected, { source: "avatar", uploaderId: Number(session.user.id) });
     const clean = inspected.bytes;
     const updatedAt = nowSeconds();
     const avatarVersion = createAvatarVersion();
@@ -199,6 +203,15 @@ export async function resolveAvatarPending(
   db: ForumDb, userId: unknown, approve: boolean, pendingVersion: string | null = null,
 ): Promise<void> {
   if (approve) {
+    // Users rows hold no image hash, so the waiting bytes are only read and
+    // hashed when there is a take-it-down list to compare them with.
+    const waiting = await db.prepare(
+      "SELECT pending_avatar_data AS data FROM users WHERE id = ? AND avatar_status = 'pending' " +
+        "AND EXISTS (SELECT 1 FROM ncii_hashes)",
+    ).bind(userId).first();
+    if (waiting?.data && await isNciiBlockedHash(db, await sha256Hex(blobToUint8Array(waiting.data)))) {
+      throw new HttpError(409, REMOVED_IMAGE_MESSAGE);
+    }
     // Copy the pending set into the approved set and clear pending in one
     // statement — SQLite evaluates every RHS against the pre-update row, so
     // the mirror-set CHECKs hold. The avatar_status guard makes the update
