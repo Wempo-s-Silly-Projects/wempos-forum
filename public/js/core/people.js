@@ -33,7 +33,9 @@ export const profileHref = (username) => `/users/${encodeURIComponent(username)}
 // Nobody has to upload a picture: the name alone makes a small drawing.
 let drawer = null;
 async function drawFor(image, username) {
-  drawer ??= import("/js/vendor/minidenticons.js");
+  // The .catch() also lets the Worker's bundle carry this file: it draws first
+  // content with it, but never loads the drawing library.
+  drawer ??= import("/js/vendor/minidenticons.js").catch(() => null);
   try {
     const { minidenticon } = await drawer;
     image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(minidenticon(username, DRAWING.saturation, DRAWING.lightness));

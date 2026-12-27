@@ -43,7 +43,7 @@ async function pages() {
   return { ...site, open };
 }
 
-const START = ["/api/emoji", "/api/session", "/api/setup/status", "/api/version"];
+const EVERY_PAGE = ["/api/emoji", "/api/session", "/api/setup/status", "/api/version"];
 const asked = ({ answers }) => Object.keys(answers).sort();
 
 test("the page still has the tag the answers go in front of", () => {
@@ -53,10 +53,10 @@ test("the page still has the tag the answers go in front of", () => {
 test("guests get the roster, members their notices", async () => {
   const { open } = await pages();
   const guest = await open("/");
-  assert.deepEqual(asked(guest), [...START, "/api/presence"].sort());
+  assert.deepEqual(asked(guest), [...EVERY_PAGE, "/api/posts", "/api/presence"].sort());
   assert.ok(guest.html.indexOf('id="boot-data"') < guest.html.indexOf(ANCHOR));
   const member = await open("/", ANN);
-  assert.deepEqual(asked(member), [...START, "/api/me/cases"].sort());
+  assert.deepEqual(asked(member), [...EVERY_PAGE, "/api/posts", "/api/me/cases"].sort());
   const { s, t, b } = member.answers["/api/session"];
   assert.equal(s, 200);
   assert.match(t, /^application\/json/);
@@ -86,6 +86,20 @@ test("a post page brings its post, and tags for whoever may change them", async 
   const hidden = await open("/posts/3", BOB);
   assert.equal(hidden.answers["/api/posts/3"].s, 404);
   assert.doesNotMatch(hidden.html, /post 3/);
+});
+
+test("a feed comes with its page, at the address the page asks", async () => {
+  const { open, setting, switchOn } = await pages();
+  const feeds = async (path, userId = null) => asked(await open(path, userId)).filter((address) => address.startsWith("/api/posts"));
+  assert.deepEqual(await feeds("/?view=new"), ["/api/posts?sort=new"]);
+  assert.deepEqual(await feeds("/c/help"), ["/api/posts?board=help"]);
+  assert.deepEqual(await feeds("/c/help?view=new"), ["/api/posts?board=help&sort=new"]);
+  assert.deepEqual(await feeds("/mine", ANN), ["/api/posts?mine=1"]);
+  assert.deepEqual(await feeds("/mine"), [], "a guest has none");
+  // The owner's own menu can make another list the home page.
+  switchOn("top-menu");
+  setting("setting.top_menu", "new|latest");
+  assert.deepEqual(await feeds("/"), ["/api/posts?sort=new"]);
 });
 
 test("robots and lost pages", async () => {
@@ -118,4 +132,13 @@ test("an answer that isn't JSON, or fails, is left for the page to ask", async (
   assert.doesNotMatch(html, /api\/emoji|api\/version/);
   assert.equal(cookies.length, 3);
   assert.deepEqual(new Set(seen.map(String)), new Set([",empty,application/json"]));
+});
+
+test("an answer that broke isn't kept, so the app asks for it itself", async () => {
+  const answer = async ({ url }) => Response.json({ user: null }, { status: url.endsWith("/api/version") ? 500 : 200 });
+  const request = new Request("https://forum.test/", { headers: { "User-Agent": BROWSER } });
+  const { html } = await withBootAnswers(SHELL, request, { name: "home" }, answer);
+  const kept = JSON.parse(/id="boot-data">(.*?)<\/script>/s.exec(html)[1]);
+  assert.ok(kept["/api/session"]);
+  assert.equal(kept["/api/version"], undefined);
 });
