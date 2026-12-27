@@ -110,6 +110,8 @@ export function inserter(database) {
 const forumDb = new NestedD1();
 forumDb.migrate();
 const { database } = forumDb;
+// Wrangler's own list of what was applied.
+database.exec("CREATE TABLE IF NOT EXISTS d1_migrations (id INTEGER PRIMARY KEY, name TEXT, applied_at TEXT)");
 export const add = inserter(database);
 export const run = (sql, ...values) => database.prepare(sql).run(...values);
 export const get = (sql, ...values) => database.prepare(sql).get(...values);

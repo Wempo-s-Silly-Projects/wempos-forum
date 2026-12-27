@@ -18,8 +18,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Legal holds: a post or an account that has to be kept, for a NCMEC report or
-// a preservation request (docs/ncmec-procedure.md). Owner only.
+// Legal holds: a post or an account that has to be kept, for a legal report or
+// a preservation request. Owner only.
 //
 //   GET    /api/admin/legal-holds       the newest 200
 //   POST   /api/admin/legal-holds       { kind: "post", target: number } or { kind: "user", target: username }

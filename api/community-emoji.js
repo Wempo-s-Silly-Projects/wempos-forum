@@ -36,6 +36,7 @@ import { actAsStaff, assertCanPublish, assertNotBanned, readSession, requireSign
 import { sha256Hex } from "./core/crypto.js";
 import { db, isoTime, nowSeconds, rows, wroteRow } from "./core/db.js";
 import { fail, isMultipartRequest, json, rateLimit, readUploadForm } from "./core/http.js";
+import { assertPictureAllowed } from "./core/image-scan.js";
 import { PRIVATE_PICTURE, blobToUint8Array, cachedImageResponse, createAvatarVersion, imageResponse, inspectImageUpload } from "./core/images.js";
 import { assertNotKidAccount } from "./core/kid-limits.js";
 import { isAdminOrOwner, isStaffViewer } from "./core/roles.js";
@@ -142,7 +143,7 @@ async function add(request, env) {
   const name = readName(form.get("name"));
   const image = await readPicture(file);
   const hash = await sha256Hex(image.bytes);
-  if (await isTakenDownHash(env, hash)) fail(400, "image_blocked");
+  await assertPictureAllowed(env, image, hash, { source: "emoji", uploaderId: user.id });
   const stored = await store(env, user, name, image, hash);
   if (stored) return json({ id: stored.id, name, status: stored.status, url: pictureUrl(stored) }, 201);
   // One of the two limits said no.

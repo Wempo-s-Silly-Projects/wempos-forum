@@ -20,7 +20,8 @@
 
 // Asks one action as one viewer and says what really happened.
 import { RECIPES } from "./recipes.js";
-import { PEOPLE, browserHeaders, rowsOf, trying } from "./world.js";
+import { RULES, UNSETTLED } from "./rulebook.js";
+import { PEOPLE, VIEWERS, browserHeaders, rowsOf, trying } from "./world.js";
 
 /** "/api/x/:id/y/:id?post" and { id, second, query } to a real address. */
 function address(path, made) {
@@ -32,6 +33,16 @@ function address(path, made) {
     return encodeURIComponent(String(value));
   });
   return made.query ? `${filled}?${new URLSearchParams(made.query)}` : filled;
+}
+
+/** Somebody the rulebook lets through, so that only the gate can say no. */
+export function somebodyAllowed(action) {
+  if (RULES[action].guessers) return [RULES[action].guessers[0], "theirs"];
+  for (const side of ["mine", "theirs"]) {
+    const by = VIEWERS.find((name) => RULES[action][side].includes(name) && !UNSETTLED[action]?.includes(name));
+    if (by) return [by, side];
+  }
+  return null;
 }
 
 /** The same thing once more, belonging to a member who has nothing to do with it. Of some things there can only be one: then there's none. */
@@ -49,9 +60,9 @@ const valueOf = (part, ...given) => (typeof part === "function" ? part(...given)
 
 /**
  * Does `action` as `by`. `side` is "mine" (the thing is the asker's own) or
- * "theirs" (it's another member's). `headers(all)` may spoil what the browser sends.
+ * "theirs" (it's another member's). `headers(all)` and `spoil(body)` may change what the browser sends.
  */
-export async function attempt(action, by, side = "theirs", { headers = (all) => all, limitersRefuse = false, withBystander = false } = {}) {
+export async function attempt(action, by, side = "theirs", { headers = (all) => all, spoil = (body) => body, limitersRefuse = false, withBystander = false } = {}) {
   const recipe = RECIPES[action];
   const [method, path] = action.split(" | ")[0].split(" ");
   const me = PEOPLE[by]?.id ?? null;
@@ -67,7 +78,7 @@ export async function attempt(action, by, side = "theirs", { headers = (all) => 
     const own = valueOf(recipe.headers, asker) ?? {};
     return {
       method, path: address(path, made),
-      body: made.body ?? valueOf(recipe.body, { ...made, by }),
+      body: spoil(made.body ?? valueOf(recipe.body, { ...made, by })),
       headers: headers({ ...(recipe.noBrowser ? {} : browserHeaders(by)), ...own }),
     };
   }, { limitersRefuse });

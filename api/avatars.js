@@ -27,6 +27,7 @@ import { sha256Hex } from "./core/crypto.js";
 import { db, nowSeconds, wroteRow } from "./core/db.js";
 import { HttpError } from "./core/errors.js";
 import { fail, isMultipartRequest, json, rateLimit, readJson, readLimitedBody, requireRowChanged } from "./core/http.js";
+import { assertPictureAllowed } from "./core/image-scan.js";
 import {
   blobToUint8Array, cachedImageResponse, createAvatarVersion, imageResponse, inspectImageUpload, sniffImageMime,
 } from "./core/images.js";
@@ -123,7 +124,7 @@ async function uploadAvatar(request, env) {
   if (!mime) throw new HttpError(415, "only JPEG, PNG and WebP images work here.");
   const inspected = await inspectImageUpload(bytes);
   if (!inspected) throw new HttpError(400, "couldn't read that image. try saving it again and re-uploading?");
-  if (await isTakenDownHash(env, await sha256Hex(inspected.bytes))) fail(400, "image_blocked");
+  await assertPictureAllowed(env, inspected, await sha256Hex(inspected.bytes), { source: "avatar", uploaderId: userId });
   const version = createAvatarVersion();
   const autoApprove = isAdminOrOwner(session.user.role);
   // Every allowed upload writes a new version, so no change here means banned.
