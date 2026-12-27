@@ -32,6 +32,10 @@ import { CONFIG, MANIFEST, SETTINGS_FILES, listHashes } from "./community-rules.
 
 const UPSTREAM = "https://github.com/Wempo-s-Silly-Projects/wempos-forum";
 const SOURCE = "deploy/community";
+// Copies made before the forum left TypeScript start every update with this
+// file, and nothing is ever written back to them, so it has to stay for good.
+// It's plain JavaScript, and only copies get it.
+const FIRST_COPIES_START = "scripts/community-deploy.ts";
 
 // Files that are ours alone: live-site settings and internal tooling.
 const DROPPED = ["wrangler.toml", "wrangler.example.toml", ".team/", ".claude/", ".github/", SOURCE + "/"];
@@ -80,6 +84,14 @@ export function buildCommunityTree({ root, out, files, sha, branch = "community"
   // With pruning on, every pnpm install drops entries that aged out. In a copy
   // that would look like the owner's own edit and block an update to the file.
   rewrite("pnpm-workspace.yaml", (text) => text.replace(/^(\w+ExcludePrune): true$/gm, "$1: false"));
+  const notice = read("scripts/community-deploy.js").split("\n\n", 1)[0];
+  writeFileSync(join(out, FIRST_COPIES_START), notice + `
+
+// The first copies start their updates with this file name.
+import { start } from "./community-deploy.js";
+
+start(process.argv.slice(2));
+`);
   packBotCheck(root, out);
 
   const community = {

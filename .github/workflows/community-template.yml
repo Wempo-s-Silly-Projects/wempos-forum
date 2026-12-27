@@ -42,7 +42,10 @@ jobs:
       - name: compile the bot check
         run: node scripts/build-anubis.js
       - name: build the community tree
-        run: node scripts/community-template.js "$RUNNER_TEMP/community" "$BRANCH"
+        run: |
+          node scripts/community-template.js "$RUNNER_TEMP/community" "$BRANCH"
+          # Without this every copy would have to compile it.
+          test -s "$RUNNER_TEMP/community/anubis/prebuilt/anubis.wasm.gz"
       - name: publish the branch
         env:
           GITHUB_TOKEN: ${{ github.token }}
