@@ -120,6 +120,13 @@ export const RULES = Object.freeze({
   "PUT /api/me/auto-translate": can(SIGNED_IN, "write"),
   "PUT /api/me/hide-profile": can(SIGNED_IN, "write"),
   "PUT /api/me/notification-prefs": can(MEMBERS, "write"),
+  // Phone notifications. A banned member can still take a device off.
+  "PUT /api/me/push/prefs": can(MEMBERS, "write"),
+  "POST /api/me/push/subscriptions": can(MEMBERS, "write"),
+  "DELETE /api/me/push/subscriptions/:id": own(SIGNED_IN, "write"),
+  "POST /api/me/push/unsubscribe": own(SIGNED_IN, "write"),
+  "POST /api/me/push/test": can(MEMBERS, "write"),
+  "POST /api/me/push/opened": can(SIGNED_IN, "write"),
   "POST /api/me/notifications/read-all": can(SIGNED_IN, UNLIMITED),
   "POST /api/me/notifications/read-thread/:id": can(SIGNED_IN, UNLIMITED),
   "POST /api/me/notifications/:id/read": own(SIGNED_IN, UNLIMITED),

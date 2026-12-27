@@ -44,6 +44,7 @@ import { noteNewOrReturning } from "./post-notices.js";
 import { pingAboutPost, pingAboutReply } from "./post-pings.js";
 import { earlierTry, fingerprintOf, replayKey, replayed } from "./post-replay.js";
 import { afterTextStored, readPostText, reportWatchedWords } from "./post-text.js";
+import { pushAboutPost } from "./push.js";
 import { UNLOCKED_SQL, assertNotTooSoon, assertUnlocked, tooSoonSql } from "./thread-gates.js";
 
 // ---- reading what was sent --------------------------------------------------------
@@ -141,7 +142,10 @@ async function finish(request, env, ctx, { postId, user, draft, waits, ping }) {
   await reportWatchedWords(env, { postId, authorId: user.id, words: draft.flagged });
   // Nobody hears about a post they can't open yet.
   if (waits) return waitingReply(postId);
-  inBackground(ctx, "telling members about a post", ping);
+  inBackground(ctx, "telling members about a post", async () => {
+    await ping();
+    await pushAboutPost(env, { postId, author: user });
+  });
   afterTextStored(env, request, ctx, { postId, body: draft.body });
   aiAfterWrite(env, request, ctx, { id: postId, body: draft.body });
   // Awaited: the page shows the notice as soon as it opens the new post.

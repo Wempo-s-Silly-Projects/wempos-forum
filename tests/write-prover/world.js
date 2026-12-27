@@ -22,7 +22,7 @@
 // database, built once. `trying()` runs one request inside a savepoint, says
 // which rows it changed, and puts everything back.
 import { pathToFileURL } from "node:url";
-import { createHash } from "node:crypto";
+import { createECDH, createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { TestD1, testEnv } from "../helpers/d1.js";
@@ -171,6 +171,10 @@ const isSealing = ({ table, before, after }) => table === "users" && Boolean(bef
 
 const EXPERIMENTS = [{ id: "running", labelKey: "a", descriptionKey: "b", ready: true }];
 
+// Made up from a word, like the other secrets.
+const pushKeys = createECDH("prime256v1");
+pushKeys.setPrivateKey(createHash("sha256").update("push").digest());
+
 /** The bindings and secrets of one try. `heard` fills with every limiter asked and every letter or call sent. */
 function envFor(heard, limitersRefuse) {
   const limiter = (name) => ({ limit: async () => { heard.limits.push(name.replace("_RATE_LIMITER", "").toLowerCase().replaceAll("_", "-")); return { success: !limitersRefuse }; } });
@@ -178,6 +182,7 @@ function envFor(heard, limitersRefuse) {
     FORUM_DB: forumDb, SEARCH_DB: searchDb, PASSWORD_PEPPER: PEPPER, RELAY_TOKEN: SECRETS.relay, AUTOMOD_ENABLED: "true", AUTOMOD_KEY: SECRETS.automod,
     ACCOUNTS_ORIGIN: "https://accounts.example.test", RESEND_API_KEY: "made up", MAIL_FROM: "forum@example.test",
     SETUP_SECRET: SECRETS.setup, OWNER_RECOVERY_KEY: SECRETS.recovery, AGENT_TOKENS: JSON.stringify(agentTokens), EXPERIMENTS: "on", __experimentRegistry: EXPERIMENTS,
+    VAPID_PUBLIC_KEY: pushKeys.getPublicKey("base64url"), VAPID_PRIVATE_KEY: pushKeys.getPrivateKey("base64url"), VAPID_SUBJECT: "mailto:forum@example.test",
   });
   for (const name of Object.keys(env).filter((key) => key.endsWith("_RATE_LIMITER"))) env[name] = limiter(name);
   return env;

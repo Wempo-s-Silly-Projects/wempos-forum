@@ -86,3 +86,5 @@ yarn-error.log
 
 # The browser check's screenshots of failed steps (scripts/e2e.ts)
 .e2e-out/
+# pnpm vapid:keys
+.vapid/

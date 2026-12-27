@@ -26,7 +26,7 @@
 // writes what's needed and returns the request's parts: `:id` and friends in the
 // path are filled from it. `whose` is the id of the member the thing belongs to,
 // `by` who asks ("member", "owner", ...), `me` their id (null for a guest).
-import { createHmac } from "node:crypto";
+import { createECDH, createHash, createHmac } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { png } from "../helpers/png.js";
 import { registration, signIn } from "./passkey.js";
@@ -73,6 +73,17 @@ const legalHold = (kind, id) => add("legal_holds", { target_kind: kind, target_i
 const report = (postId, reporter = BYSTANDER) => add("reports", { post_id: postId, reporter_id: reporter, reason: "rude", status: "open", created_at: now() });
 const session = async (user, name) => add("sessions", { token_hash: await sha256Hex(name), user_id: user, csrf_token: "c", created_at: now(), expires_at: now() + DAY });
 const link = async (purpose, whose) => add("kid_tokens", { token_hash: await sha256Hex(LINK), purpose, created_at: now(), expires_at: now() + DAY, ...whose });
+
+/** A browser that gets notifications, with keys made up from a word. */
+const phoneKeys = createECDH("prime256v1");
+phoneKeys.setPrivateKey(createHash("sha256").update("phone").digest());
+const PHONE = {
+  endpoint: "https://fcm.googleapis.com/fcm/send/made-up", label: "Firefox · Android",
+  keys: { p256dh: phoneKeys.getPublicKey("base64url"), auth: Buffer.from("sixteen bytes ok").toString("base64url") },
+};
+const phone = (user) => add("push_subscriptions", {
+  user_id: user, session_hash: get("SELECT token_hash FROM sessions WHERE user_id = ?", user).token_hash, endpoint: PHONE.endpoint, ...PHONE.keys, created_at: now(),
+});
 
 /** The six digits an authenticator app shows right now. */
 export function totpCode() {
@@ -220,6 +231,12 @@ export const RECIPES = {
   "PUT /api/me/auto-translate": plain({ on: false }),
   "PUT /api/me/hide-profile": plain({ hidden: true }),
   "PUT /api/me/notification-prefs": plain({ muted: ["mention"] }),
+  "PUT /api/me/push/prefs": plain({ reply: false, mention: true }),
+  "POST /api/me/push/subscriptions": plain(PHONE),
+  "DELETE /api/me/push/subscriptions/:id": plain(undefined, ({ whose }) => ({ id: phone(whose) })),
+  "POST /api/me/push/unsubscribe": plain({ endpoint: PHONE.endpoint }, ({ whose }) => { phone(whose); return {}; }),
+  "POST /api/me/push/test": plain({}, ({ me }) => { if (me) phone(me); return {}; }),
+  "POST /api/me/push/opened": plain(() => ({ type: "reply", at: now() }), () => { add("push_daily", { day: new Date(now() * 1000).toISOString().slice(0, 10), kind: "reply", sent: 5 }); return {}; }),
   "POST /api/me/notifications/read-all": plain({}, ({ me }) => { if (me) add("notifications", { user_id: me, target_post_id: post(OTHER), created_at: now() }); return {}; }),
   "POST /api/me/notifications/read-thread/:id": plain({}, ({ me }) => { const id = post(BYSTANDER); if (me) add("notifications", { user_id: me, target_post_id: id, created_at: now() }); return { id }; }),
   "POST /api/me/notifications/:id/read": plain({}, ({ whose }) => ({ id: add("notifications", { user_id: whose, target_post_id: post(BYSTANDER), created_at: now() }) })),

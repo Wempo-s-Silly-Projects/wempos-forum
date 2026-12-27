@@ -392,6 +392,114 @@ self.addEventListener("sync", (event) => {
   }));
 });
 
+// ---- Phone notifications (api/push.js sends them, js/members/push-device.js turns them on)
+
+// Apart from the builds, so it outlives them: the words in the member's
+// language, and which member said yes in this browser.
+const PUSH_CACHE = "forum-push-strings";
+const PUSH_WORDS = "/__forum-push-strings.json";
+const PUSH_OWNER = "/__forum-push-owner.json";
+const PUSH_ICON = "/icons/icon-192.png";
+const PUSH_API = "/api/me/push";
+const LONGEST_WORDS = 200;
+const LONGEST_NAME = 40;
+const LONGEST_TAG = 64;
+const COUNTED_SECONDS = 3600;
+const COUNTED_TYPES = ["reply", "mention", "thread"];
+const ENGLISH = {
+  title: "Wempo's Forum",
+  reply: "{name} replied to you",
+  mention: "{name} mentioned you",
+  thread: "{name} posted in a thread you follow",
+  test: "phone notifications are working :3",
+};
+
+async function keepWords(strings, owner) {
+  const usable = Object.keys(ENGLISH).filter((name) => typeof strings?.[name] === "string" && strings[name].trim() && strings[name].length <= LONGEST_WORDS);
+  const cache = await caches.open(PUSH_CACHE);
+  await cache.put(PUSH_WORDS, Response.json(Object.fromEntries(usable.map((name) => [name, strings[name]]))));
+  await cache.put(PUSH_OWNER, Response.json(Number.isSafeInteger(owner) ? owner : 0));
+}
+
+const keptForPush = async (key) => (await (await caches.open(PUSH_CACHE)).match(key))?.json();
+
+/** Only an address on this forum, never another site. */
+function ownPath(path) {
+  if (typeof path !== "string" || !path.startsWith("/") || !URL.canParse(path, self.location.origin)) return "/";
+  const { origin, pathname, search, hash } = new URL(path, self.location.origin);
+  return origin === self.location.origin ? pathname + search + hash : "/";
+}
+
+function pushedData(event) {
+  try {
+    return event.data.json() ?? {};
+  } catch {
+    return {};
+  }
+}
+
+// Browsers want something shown for every push, so there's always a text.
+async function showPush({ type, actor, url, tag, at }) {
+  const words = { ...ENGLISH, ...await keptForPush(PUSH_WORDS).catch(() => null) };
+  const name = String(actor ?? "").slice(0, LONGEST_NAME);
+  const text = Object.hasOwn(ENGLISH, type ?? "") && type !== "title" ? words[type] : "";
+  await self.registration.showNotification(words.title, {
+    body: text.split("{name}").join(name), tag: String(tag ?? "forum").slice(0, LONGEST_TAG),
+    icon: PUSH_ICON, badge: PUSH_ICON, data: { url: ownPath(url), type, at },
+  });
+}
+
+/** Writes like a page does: with the member's token, asked for first. Nothing happens when mayWrite says no. */
+async function writeAsMember(path, body, mayWrite = () => true) {
+  const { user, csrfToken } = await (await fetch("/api/session", { credentials: "same-origin", cache: "no-store" })).json();
+  if (!user || !csrfToken || !mayWrite(user)) return;
+  await fetch(path, {
+    method: "POST", credentials: "same-origin", body: JSON.stringify(body),
+    headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
+  });
+}
+
+// A tab that's already there comes to the front. Any other tab stays as it is:
+// somebody may be writing in it.
+async function openPushed(path) {
+  const address = here(path);
+  const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  const there = windows.find(({ url }) => url === address);
+  await (there ? there.focus() : self.clients.openWindow(address));
+}
+
+// A daily total for the desk, never who.
+async function countTap({ type, at }) {
+  if (COUNTED_TYPES.includes(type) && Date.now() / 1000 - at <= COUNTED_SECONDS) await writeAsMember(`${PUSH_API}/opened`, { type, at });
+}
+
+function keyBytes(text) {
+  const base64 = text.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(text.length / 4) * 4, "=");
+  return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+}
+
+/** The browser swapped or dropped its address by itself. Untold, the phone would just go quiet. */
+async function renewPush({ oldSubscription: old, newSubscription: given }) {
+  const manager = self.registration.pushManager;
+  let next = given ?? await manager.getSubscription();
+  if (!next) {
+    const { publicKey } = await (await fetch(PUSH_API, { credentials: "same-origin", cache: "no-store" })).json();
+    if (!publicKey) return;
+    next = await manager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
+  }
+  // Whoever is signed in by now may never have asked for them.
+  const owner = await keptForPush(PUSH_OWNER);
+  await writeAsMember(`${PUSH_API}/subscriptions`, { ...next.toJSON(), replaces: old?.endpoint }, ({ id }) => id === owner);
+}
+
+self.addEventListener("push", (event) => event.waitUntil(showPush(pushedData(event))));
+self.addEventListener("notificationclick", (event) => {
+  const { notification } = event;
+  notification.close();
+  event.waitUntil(Promise.all([openPushed(ownPath(notification.data?.url)), countTap(notification.data ?? {}).catch(() => {})]));
+});
+self.addEventListener("pushsubscriptionchange", (event) => event.waitUntil(renewPush(event).catch(() => {})));
+
 // ---- Messages from pages
 
 // Yes means: this tab is ours and its files come from this build.
@@ -407,7 +515,8 @@ async function answerReady({ ports, source }, build) {
 
 self.addEventListener("message", (event) => {
   if (event.origin !== self.location.origin) return;
-  const { type, build, language } = event.data ?? {};
+  const { type, build, language, strings, owner } = event.data ?? {};
   if (type === "build-ready" && typeof build === "string" && event.ports[0] && event.source) event.waitUntil(answerReady(event, build));
   if (type === "finish-build") event.waitUntil(finishOnce(language));
+  if (type === "forum-push-strings") event.waitUntil(keepWords(strings, owner));
 });

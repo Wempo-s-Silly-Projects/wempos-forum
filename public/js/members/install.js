@@ -27,7 +27,7 @@ import { t } from "../core/i18n.js";
 
 // An iPad says it's a Mac, but no Mac has a touch screen.
 export const isApple = ({ userAgent, platform, maxTouchPoints }) => /iPhone|iPad|iPod/.test(userAgent) || (platform === "MacIntel" && maxTouchPoints > 1);
-const isInstalled = () => globalThis.forumInstall?.isDone || navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+export const isInstalled = () => globalThis.forumInstall?.isDone || navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
 
 export function installPanel() {
   const status = el("p", { class: "muted push-status", role: "status" });
