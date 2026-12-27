@@ -63,9 +63,11 @@ async function hidden(request, env) {
     `SELECT p.id, p.body, p.visibility, p.board, p.created_at, p.staged_at, p.author_id, u.username, ${ROOT_ID}, ` +
       "b.id AS ban_id, b.reason AS ban_reason, b.expires_at AS ban_expires_at, (SELECT a.reason FROM automod_actions a WHERE a.action = 'hide' " +
       "AND a.target_type = 'post' AND a.target_id = p.id ORDER BY a.id DESC LIMIT 1) AS automod_reason " +
-      "FROM posts p JOIN users u ON u.id = p.author_id LEFT JOIN bans b ON b.id = (SELECT id FROM bans WHERE user_id = p.author_id AND revoked_at IS NULL " +
-      "AND (expires_at IS NULL OR expires_at > CAST(strftime('%s','now') AS INTEGER)) LIMIT 1) " +
-      `WHERE p.visibility <> 'public' OR b.id IS NOT NULL ORDER BY p.created_at DESC LIMIT ${HIDDEN_LIMIT}`,
+      // The 100 posts are picked first, so names and bans are only read for those.
+      "FROM (SELECT * FROM posts WHERE visibility <> 'public' OR author_id IN (SELECT user_id FROM bans WHERE revoked_at IS NULL " +
+      `AND (expires_at IS NULL OR expires_at > CAST(strftime('%s','now') AS INTEGER))) ORDER BY created_at DESC LIMIT ${HIDDEN_LIMIT}) p ` +
+      "JOIN users u ON u.id = p.author_id LEFT JOIN bans b ON b.id = (SELECT id FROM bans WHERE user_id = p.author_id AND revoked_at IS NULL " +
+      "AND (expires_at IS NULL OR expires_at > CAST(strftime('%s','now') AS INTEGER)) LIMIT 1) ORDER BY p.created_at DESC",
   ));
   return json({
     hidden: posts.map((row) => ({

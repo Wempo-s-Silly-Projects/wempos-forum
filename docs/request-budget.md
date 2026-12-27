@@ -27,7 +27,7 @@ The 0.3 is the socket being renewed every 3 to 4 hours. On top of that come one 
 
 The roster figure is with 500 different members online all day. It's read about every 5 minutes at that size, and more often when fewer are online.
 
-Measured on 2026-12-26 on the TypeScript version (local Workers engine, real D1 meter): 500 members connected in 3 s and none dropped. With 249 of them reading one post, each reply reached every one of them within 8 ms of being saved. A heartbeat read 10 rows and a new reply 18. In a real browser the reply was on the other screen 98 to 209 ms after it was saved. Those are local times; the internet adds its own.
+Measured on 2026-12-27 with `scripts/live-soak.js` (local Workers engine, real D1 meter): 500 members connected in 3 s and none dropped. With 249 of them reading one post, each reply had reached every one of them by the time its author heard it was saved. A heartbeat read 10 rows and a new reply 18. In a real browser, on the TypeScript version, the reply was on the other screen 98 to 209 ms after it was saved. Those are local times; the internet adds its own.
 
 ## Every repeating request
 
@@ -106,6 +106,17 @@ The free plan allows 100,000 rows written a day, so a guest who only reads write
 
 ## What each route may cost
 
-`tests/route-budgets.json` holds the ceilings measured on the TypeScript version: for every GET route and five kinds of viewer, how many statements it takes and how many rows it reads on a made-up forum with a cold cache. The free plan's hard limit is 50 queries in one request (a `batch()` counts as one).
+`tests/route-budgets.json` holds a ceiling for every GET route and five kinds of viewer: how many statements it may take and how many rows it may read on two made-up forums, a small one and one with 100,000 posts. The free plan's hard limit is 50 queries in one request (a `batch()` counts as one).
+
+`tests/route-budget.test.js` runs the real Worker on Cloudflare's own local database engine and checks the small forum on every test run. A route that got dearer fails, and so does a new route, page or document without a ceiling.
+
+| To | Run |
+|---|---|
+| See what every route costs | `node scripts/cost/route-budget.js`, or with `--scale prod` for the big forum |
+| Keep new numbers | the same with `--write`, once for each size |
+| Add routes that have no ceiling yet | `node scripts/cost/route-budget.js --discover`, then `--write` |
+| Show that a change made things cheaper and changed nothing else | `scripts/cost/measure.js` before and after, then `scripts/cost/compare.js` |
+| See what a crawl costs | `scripts/cost/crawl.js` ([crawler budget](crawler-budget.md)) |
+| Test the live connection with 500 open tabs | `node scripts/live-soak.js`, about two minutes |
 
 The routes that read every post (leaderboard, member list, the about page's counts) share one five-minute copy between everyone who would get the guests' answer. Members with a block pair or a hidden profile, and staff on the member list, get their own.
