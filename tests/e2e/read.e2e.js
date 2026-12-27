@@ -20,7 +20,7 @@
 
 // Reading: the feeds, a post with its replies, search, lists and text pages,
 // clicked through like a member would.
-/* global document, innerHeight, innerWidth */
+/* global document, innerHeight, innerWidth, location, requestAnimationFrame */
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { totpAt } from "../../api/core/totp.js";
@@ -43,6 +43,27 @@ const replies = [];
 const troubles = [];
 
 const card = (page, id) => page.locator(`article[data-post-id="${id}"]`).first();
+// Temporary: what it looked like when a wait failed.
+const look = async (page, wait, selector) => {
+  try {
+    return await wait;
+  } catch (error) {
+    const seen = await page.evaluate(async (wanted) => {
+      let frames = 0;
+      const count = () => { frames += 1; requestAnimationFrame(count); };
+      requestAnimationFrame(count);
+      await new Promise((done) => { setTimeout(done, 1000); });
+      const box = document.querySelector(wanted)?.getBoundingClientRect();
+      const texts = Object.fromEntries(["#status-message", "#error-message", ".form-error", ".waiting-replies"].map((name) => [name, document.querySelector(name)?.textContent.slice(0, 200)]));
+      return {
+        frames, count: document.querySelectorAll(wanted).length, top: box?.top, bottom: box?.bottom, high: globalThis.innerHeight, y: globalThis.scrollY,
+        hidden: document.hidden, focus: document.hasFocus(), online: navigator.onLine, controlled: Boolean(navigator.serviceWorker?.controller), texts, at: location.href,
+      };
+    }, selector).catch(String);
+    process.stdout.write(`DIAG ${selector} ${JSON.stringify(seen)}\n`);
+    throw error;
+  }
+};
 const follow = (page) => {
   page.setDefaultTimeout(10_000);
   page.on("pageerror", (error) => troubles.push(error.message));
@@ -123,10 +144,10 @@ test("a post: the filter, the list of replies, and a linked reply", async () => 
   const { page } = friend;
   await open(friend, `/posts/${post.id}#reply-${replies[4].id}`);
   await page.locator(`#reply-${replies[4].id}.reply-target`).waitFor();
-  await page.waitForFunction((id) => {
+  await look(page, page.waitForFunction((id) => {
     const { top, bottom } = document.getElementById(id).getBoundingClientRect();
     return top >= 0 && bottom <= innerHeight;
-  }, `reply-${replies[4].id}`);
+  }, `reply-${replies[4].id}`), `#reply-${replies[4].id}`);
   await page.locator(".reply-filter-input").fill("chess");
   assert.equal(await page.locator(".replies-list > article:visible").count(), 5);
   await page.keyboard.press("Escape");
@@ -146,7 +167,7 @@ test("a new reply shows up by itself, and what you're writing stays", async () =
   const box = page.locator(`#reply-${post.id}-body`);
   await box.fill("still thinking");
   const fresh = await reply(friend, post.id, "Reply 10, hot off the press");
-  await page.locator(`#reply-${fresh.id}`).waitFor();
+  await look(page, page.locator(`#reply-${fresh.id}`).waitFor(), `#reply-${fresh.id}`);
   assert.equal(await box.inputValue(), "still thinking");
   assert.equal(await box.evaluate((node) => node === document.activeElement), true);
   // Replies to it open under it.
