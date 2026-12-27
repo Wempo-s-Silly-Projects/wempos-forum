@@ -203,6 +203,8 @@ export const RULES = Object.freeze({
   "DELETE /api/me/bookmark-folders/:id/items/:id": own(MEMBERS, "write"),
   "PUT /api/drafts/:key": can(MEMBERS, "write"),
   "DELETE /api/drafts/:key": can(SIGNED_IN, "write"),
+  // Changes nothing: which of the posts kept for offline may I still read?
+  "POST /api/posts/still-visible": can(SIGNED_IN, "read"),
   "POST /api/sidebar-links": can(MEMBERS, "write"),
   "POST /api/sidebar-links | for everybody": can(DESK, "write"),
   "DELETE /api/sidebar-links/:anything": own(MEMBERS, "write"),
@@ -660,7 +662,7 @@ export const UNSETTLED = Object.freeze({
 });
 
 /** These answer without changing anything, so a yes is judged by the answer alone. */
-export const ANSWERS_ONLY = Object.freeze(["POST /api/vitals", "POST /api/client-errors", "POST /api/relay/password-verify", "POST /a2a"]);
+export const ANSWERS_ONLY = Object.freeze(["POST /api/vitals", "POST /api/client-errors", "POST /api/posts/still-visible", "POST /api/relay/password-verify", "POST /a2a"]);
 
 /**
  * What stops another website from doing it in a member's name.

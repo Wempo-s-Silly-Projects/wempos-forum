@@ -41,12 +41,13 @@ import { startTooltips } from "./core/tooltips.js";
 import desk from "./desk/index.js";
 import fun from "./fun/index.js";
 import members from "./members/index.js";
+import offline from "./offline/index.js";
 import online from "./online/index.js";
 import read from "./read/index.js";
 import text from "./text/index.js";
 import write from "./write/index.js";
 
-const areas = createRegistry([read, write, members, desk, online, fun, text], {
+const areas = createRegistry([read, write, members, desk, online, fun, text, offline], {
   onHookError(hook, error) {
     console.error(`${hook}:`, error);
     reportError("unhandled-rejection", error);

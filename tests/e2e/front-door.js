@@ -65,10 +65,14 @@ export async function openFrontDoor() {
     socket.on("error", () => inner.destroy());
     inner.end();
   });
-  await new Promise((done) => { server.listen(0, HOST, done); });
+  const open = (port) => new Promise((done) => { server.listen(port, HOST, done); });
+  await open(0);
+  const { port } = server.address();
 
   return {
-    baseUrl: `${protocol}://${HOST}:${server.address().port}`,
+    baseUrl: `${protocol}://${HOST}:${port}`,
+    /** After close(): the line is back. */
+    openAgain: () => open(port),
     leadTo(baseUrl) {
       target = baseUrl;
     },

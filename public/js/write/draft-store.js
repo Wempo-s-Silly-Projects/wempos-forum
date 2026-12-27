@@ -21,10 +21,10 @@
 // Where unsent text is kept in this browser: a small database of its own
 // (IndexedDB), or localStorage when that's blocked. Every draft says whose it
 // is, so a shared computer never shows one member's words to another.
+import { openStore } from "../core/database.js";
 import { device } from "../core/storage.js";
 
-const DATABASE = "wempos-forum-drafts";
-const STORE = "drafts";
+const kept = openStore("wempos-forum-drafts", "drafts");
 const PREFIX = "forum-draft:";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const KEPT_MS = 7 * DAY_MS;
@@ -43,40 +43,9 @@ export function readable(text, now = Date.now()) {
   }
 }
 
-let opening = null;
-
-function openDatabase() {
-  opening ??= new Promise((done, failed) => {
-    const request = indexedDB.open(DATABASE);
-    request.onupgradeneeded = () => request.result.createObjectStore(STORE);
-    request.onerror = () => failed(request.error);
-    request.onsuccess = () => {
-      // The browser may close it on its own; the next one opens it again.
-      request.result.onclose = () => { opening = null; };
-      done(request.result);
-    };
-  });
-  return opening;
-}
-
-/** Runs one request on the store and waits until it's really written. */
-async function run(mode, ask) {
-  try {
-    const transaction = (await openDatabase()).transaction(STORE, mode);
-    const request = ask(transaction.objectStore(STORE));
-    return await new Promise((done, failed) => {
-      transaction.oncomplete = () => done(request.result);
-      transaction.onabort = () => failed(transaction.error);
-    });
-  } catch (error) {
-    opening = null;
-    throw error;
-  }
-}
-
 /** The newest one of what the database and localStorage have, or null. */
 export async function readDraft(key) {
-  const inDatabase = await run("readonly", (store) => store.get(key)).catch(() => null);
+  const inDatabase = await kept.get(key).catch(() => null);
   const found = [readable(inDatabase), readable(device.get(key))].filter(Boolean).sort((a, b) => b.savedAt - a.savedAt);
   return found[0] ?? null;
 }
@@ -84,7 +53,7 @@ export async function readDraft(key) {
 export async function saveDraft(key, body) {
   const text = JSON.stringify({ body, savedAt: Date.now() });
   try {
-    await run("readwrite", (store) => store.put(text, key));
+    await kept.set(key, text);
     device.remove(key);
   } catch {
     device.set(key, text);
@@ -93,7 +62,7 @@ export async function saveDraft(key, body) {
 
 export async function forgetDraft(key) {
   device.remove(key);
-  await run("readwrite", (store) => store.delete(key)).catch(() => {});
+  await kept.remove(key).catch(() => {});
 }
 
 let wipes = 0;
@@ -104,5 +73,5 @@ export const wipeCount = () => wipes;
 export async function forgetAllDrafts() {
   wipes += 1;
   device.removeAll(PREFIX);
-  await run("readwrite", (store) => store.clear()).catch(() => {});
+  await kept.clear().catch(() => {});
 }

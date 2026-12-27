@@ -28,6 +28,7 @@
 //     onStart(),            once, before the first page; nobody waits for it
 //     onSession(user),      every time we know who's looking (null for a guest)
 //     onSignOut(),          forget what this browser kept for the member
+//     onPageFailure({ main, route, error, signal, user }),  true: it drew something instead
 //     afterPage(main),      a page was drawn
 //     onClick(event),       true: this click is dealt with
 //     beforeAction(button)  may answer a function to run after the button's action

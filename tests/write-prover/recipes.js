@@ -301,6 +301,7 @@ export const RECIPES = {
   "DELETE /api/me/bookmark-folders/:id/items/:id": plain(undefined, ({ whose }) => { const id = add("bookmark_folders", { user_id: whose, name: "recipes", created_at: now() }); const second = post(BYSTANDER); add("bookmark_folder_items", { folder_id: id, post_id: second, added_at: now() }); return { id, second }; }),
   "PUT /api/drafts/:key": plain({ body: "half a thought" }, () => ({ key: "post:new:general" })),
   "DELETE /api/drafts/:key": plain(undefined, ({ me }) => { if (me) add("user_drafts", { user_id: me, draft_key: "post:new:general", body: "x", updated_at: now() }); return { key: "post:new:general" }; }),
+  "POST /api/posts/still-visible": plain({ threads: [] }),
   "POST /api/sidebar-links": plain({ scope: "mine", label: "my link", href: "/bookmarks" }),
   "POST /api/sidebar-links | for everybody": plain({ scope: "community", label: "a link", href: "/bookmarks" }),
   "DELETE /api/sidebar-links/:anything": plain(undefined, ({ whose }) => ({ anything: add("sidebar_links", { user_id: whose, label: "my link", href: "/bookmarks", position: 1, created_at: now() }) })),

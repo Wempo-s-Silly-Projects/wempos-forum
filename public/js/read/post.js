@@ -111,16 +111,20 @@ async function post({ main, route, user, signal }) {
   const { parts, list, emptyNote } = repliesPart(opened, card, { user, signal, main, locked, starterId });
   // Notes between staff (the desk fills it).
   const whispers = isStaff(user) && el("div", { class: "whispers-slot" });
+  // Replies that couldn't be sent yet (the offline area fills it).
+  const waiting = user && el("div", { class: "waiting-replies" });
   const canReply = user && opened.visibility !== "hidden" && !parent && !locked;
   main.append(...[
     heading(t("post.conversationTitle")), card, whispers, slowNote(opened.slowModeSeconds), lockNotes(opened, user),
     !parent && later(timerParts(opened, user, signal)), parts,
     opened.repliesNextBefore && olderReplies(id, opened.repliesNextBefore),
-    canReply && replyBox(id, id, t("post.replyPlaceholder")),
+    waiting, canReply && replyBox(id, id, t("post.replyPlaceholder")),
     !parent && moduleOptedIn("suggested-topics") && later(suggested(id, signal)),
   ].flat().filter(Boolean));
 
   if (whispers) emit("place", "whispers", whispers, opened);
+  if (waiting) emit("place", "waiting-replies", waiting, id);
+  emit("post-opened", opened);
   markNew(id, opened.replies, list, user?.id);
   stepKeys(main, [card, list]);
   attachToCards([card, ...list?.querySelectorAll(":scope > article") ?? []]);

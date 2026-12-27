@@ -71,6 +71,7 @@ import { handleSiteSettingsRoutes } from "./api/site-settings.js";
 import { handleSiteTextRoutes } from "./api/site-texts.js";
 import { handlePostMarkRoutes } from "./api/post-marks.js";
 import { handlePollRoutes } from "./api/polls.js";
+import { handleOfflineVisibilityRoutes } from "./api/offline-visibility.js";
 import { handlePostFeedRoutes } from "./api/posts-feed.js";
 import { handlePostCreateRoutes } from "./api/post-create.js";
 import { handlePostEditRoutes } from "./api/post-edit.js";
@@ -175,7 +176,7 @@ const API_HANDLERS = [
   handleThreadGateRoutes, handleBoardWatchRoutes, handleWikiPostRoutes, handleFeaturedLinkRoutes,
   handlePostVoteRoutes, handleEmojiReactionRoutes, handleSolvedRoutes, handlePolicyRoutes, handlePostTimerRoutes, handlePostAssignRoutes,
   handleBannerRoutes, handleWhisperRoutes, handleUnlistRoutes,
-  handlePostFeedRoutes, handlePostPageRoutes, handlePostMarkRoutes, handlePollRoutes, handleSavedPostRoutes,
+  handlePostFeedRoutes, handleOfflineVisibilityRoutes, handlePostPageRoutes, handlePostMarkRoutes, handlePollRoutes, handleSavedPostRoutes,
   handleAttachmentRoutes, handleGifRoutes, handleCommunityEmojiRoutes, handleLinkPreviewRoutes, handlePinOptionsRoutes, handlePostNoticeRoutes, handleSearchRoutes, handleFullSearchRoutes,
   handleSharedDraftRoutes, handleServerDraftRoutes, handleCannedReplyRoutes, handleBoardTemplateRoutes, handleComposerHintRoutes,
   handleMoveBoardRoutes, handleMoveReplyRoutes, handleTagRoutes, handleSuggestedPostRoutes, handlePostListRoutes,

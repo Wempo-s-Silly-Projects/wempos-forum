@@ -9,10 +9,11 @@
     <meta name="robots" content="noindex">
     <title>Offline · Wempo's Forum</title>
     <link rel="stylesheet" href="/styles.css">
+    <script type="module" src="/js/offline/reader.js"></script>
   </head>
-  <!-- Batch K: the service worker's offline page. Static on purpose: it is
-       cached once per deploy and must never hold anything personal, so it
-       carries no script and no member data. -->
+  <!-- The service worker's offline page, kept once per build. It never holds
+       anything personal itself: js/offline/reader.js fills it with the posts
+       this browser saved. Without that script the text below stays. -->
   <body>
     <main id="main" class="panel offline-page">
       <h1>You're offline</h1>

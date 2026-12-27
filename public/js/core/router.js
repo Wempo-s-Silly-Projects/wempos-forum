@@ -132,6 +132,16 @@ function paintFailure(error, title = t("app.errorHeading"), text = error.message
   main().replaceChildren(heading(title), el("p", { class: "error-copy", text }));
 }
 
+/** Without a line a page may have something kept in this browser to show instead. */
+async function isDrawnWithoutLine(route, error, signal) {
+  const root = main();
+  const answers = await registry.tell("onPageFailure", { main: root, route, error, signal, user: state.user });
+  if (signal.aborted) return true;
+  const isDrawn = answers.includes(true);
+  if (isDrawn) polish(root);
+  return isDrawn;
+}
+
 /** Draws a page. The one before it is told to stop, and what it still brings is ignored. */
 async function show(asked) {
   const elsewhere = otherHostUrl(asked.name);
@@ -149,7 +159,7 @@ async function show(asked) {
   try {
     await draw(route, signal);
   } catch (error) {
-    if (signal.aborted) return;
+    if (signal.aborted || await isDrawnWithoutLine(route, error, signal)) return;
     reportError("route-render", error, route.name);
     setMessage(error.message, true);
     paintFailure(error);
