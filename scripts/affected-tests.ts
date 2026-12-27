@@ -53,6 +53,7 @@ import { stripTypeScriptTypes } from "node:module";
 import { availableParallelism } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { bundlePackages, shippedOf } from "./test-packages.ts";
 import { importsReached, markBranches, printOf, ranScopes, readModule, toJavaScript } from "./function-prints.ts";
 import type { ImportedName, Module, Need } from "./function-prints.ts";
 import { printOfSchema, readSchema } from "./schema-prints.ts";
@@ -202,6 +203,12 @@ export class Hasher {
       writeFileSync(`${target}.${process.pid}`, markBranches(code, module, sha(source)));
       renameSync(`${target}.${process.pid}`, target);
     }
+  }
+
+  // The packages the repo's own modules import.
+  packages(): string[] {
+    const files = this.#tree(this.root).filter((path) => /\.m?[jt]s$/.test(path) && !path.endsWith(".d.ts") && !path.includes("/vendor/"));
+    return shippedOf(this.root, files.flatMap((path) => this.module(path)?.names.map(({ from }) => from) ?? []));
   }
 
   // The repo file an import means; null for packages and anything unclear.
@@ -478,7 +485,7 @@ export function baseKey(root: string): string {
   return sha(JSON.stringify([
     process.version, process.platform, process.arch, pkg.type, pkg.imports, pkg.exports, nestedPackages(root),
     optional(join(root, "pnpm-lock.yaml")), optional(join(root, "node_modules", ".pnpm", "lock.yaml")),
-    optional(join(HERE, "trace-inputs.ts")), optional(join(HERE, "function-prints.ts")), optional(join(HERE, "schema-prints.ts")), optional(join(HERE, "sql-words.ts")), optional(join(HERE, "program-trace.ts")), optional(fileURLToPath(import.meta.url)),
+    optional(join(HERE, "trace-inputs.ts")), optional(join(HERE, "function-prints.ts")), optional(join(HERE, "schema-prints.ts")), optional(join(HERE, "sql-words.ts")), optional(join(HERE, "program-trace.ts")), optional(join(HERE, "test-packages.ts")), optional(fileURLToPath(import.meta.url)),
   ]));
 }
 
@@ -651,7 +658,7 @@ function keepScript(cache: string, name: string, source: string): string {
 }
 
 // The arguments and environment that run one test file with the recorder on.
-export function testProcess(options: Options, file: string, preload: string, tracePath: string): { args: string[]; env: NodeJS.ProcessEnv } {
+export function testProcess(options: Options, file: string, preload: string, tracePath: string, packages: string | null = null): { args: string[]; env: NodeJS.ProcessEnv } {
   return {
     // V8 turns a pattern into machine code on its second use. The word filter
     // has 900 of them and a test uses each a few times, so that never pays off.
@@ -660,14 +667,17 @@ export function testProcess(options: Options, file: string, preload: string, tra
       ...process.env,
       NODE_COMPILE_CACHE: join(options.cache, "compiled"),
       FORUM_TRACE_ROOT: options.root, FORUM_TRACE_OUT: tracePath, FORUM_TRACE_STRIP: join(options.cache, STRIPPED),
+      FORUM_TRACE_PACKAGES: packages ?? "",
     },
   };
 }
 
-function runOne(options: Options, file: string, preload: string, tracePath: string, follow: boolean): Promise<TestOutcome> {
+interface Setup { preload: string; packages: string | null }
+
+function runOne(options: Options, file: string, { preload, packages }: Setup, tracePath: string, follow: boolean): Promise<TestOutcome> {
   return new Promise((done) => {
     const started = performance.now();
-    const { args, env } = testProcess(options, file, preload, tracePath);
+    const { args, env } = testProcess(options, file, preload, tracePath, packages);
     const [program, all] = follow ? ["strace", [...STRACE, "-o", `${tracePath}.programs`, process.execPath, ...args]] : [process.execPath, args];
     const child = spawn(program, all, { cwd: options.root, stdio: ["ignore", "pipe", "pipe"], env });
     // strace also waits for a program the test left behind; the test itself doesn't.
@@ -687,18 +697,18 @@ function runOne(options: Options, file: string, preload: string, tracePath: stri
 // Runs one test file and keeps what it learned. Following programs makes them
 // slower, so a test that fails that way gets a normal run, and that one counts.
 // A test that already has a record that holds gets a normal run too, and keeps it.
-async function runAndRecord(options: Options, file: string, preload: string, tracePath: string, hasher: Hasher, runStart: number, follows: () => boolean): Promise<TestOutcome> {
+async function runAndRecord(options: Options, file: string, setup: Setup, tracePath: string, hasher: Hasher, runStart: number, follows: () => boolean): Promise<TestOutcome> {
   const starts = programsOf(options, file) === "follow";
   if (starts && choose(options, [file], hasher).every(({ run }) => !run)) {
-    const again = await runOne(options, file, preload, tracePath, false);
+    const again = await runOne(options, file, setup, tracePath, false);
     if (!again.passed) rmSync(recordPath(options, file), { force: true });
     return again;
   }
   const follow = starts && follows();
-  let outcome = await runOne(options, file, preload, tracePath, follow);
+  let outcome = await runOne(options, file, setup, tracePath, follow);
   if (follow && !outcome.passed) {
     for (const path of [tracePath, `${tracePath}.programs`]) rmSync(path, { force: true });
-    outcome = await runOne(options, file, preload, tracePath, false);
+    outcome = await runOne(options, file, setup, tracePath, false);
     if (outcome.passed) writeFileSync(programsPath(options, file), "alone");
   }
   if (outcome.passed) saveRecord(options, file, tracePath, hasher, runStart, outcome.ms);
@@ -708,7 +718,7 @@ async function runAndRecord(options: Options, file: string, preload: string, tra
 
 export async function runTests(options: Options, files: readonly string[], hasher: Hasher, onDone: (outcome: TestOutcome) => void = () => undefined, jobs = availableParallelism()): Promise<TestOutcome[]> {
   for (const dir of ["records", STRIPPED, "compiled"]) mkdirSync(join(options.cache, dir), { recursive: true });
-  const preload = buildPreload(options.cache);
+  const setup: Setup = { preload: buildPreload(options.cache), packages: bundlePackages(options.root, options.cache, hasher.hash("b", "base"), hasher.packages()) };
   hasher.markModules(join(options.cache, STRIPPED));
   const traces = mkdtempSync(join(options.cache, "run-"));
   const runStart = Date.now();
@@ -721,7 +731,7 @@ export async function runTests(options: Options, files: readonly string[], hashe
   const worker = async (): Promise<void> => {
     for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
       const tracePath = join(traces, file.replaceAll(sep, "+"));
-      const outcome = await runAndRecord(options, file, preload, tracePath, hasher, runStart, follows);
+      const outcome = await runAndRecord(options, file, setup, tracePath, hasher, runStart, follows);
       outcomes.push(outcome);
       onDone(outcome);
     }

@@ -24,7 +24,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { askLiveCommit, createGate, formatGate, isGreen, type GateOptions } from "../../scripts/release/gate.ts";
-import { createGit } from "../../scripts/release/gate/git.ts";
+import { createGit, readAt, type Git } from "../../scripts/release/gate/git.ts";
 import type { CheckResult } from "../../scripts/release/types.ts";
 import { CONFIG, fakeClock, fakeGitHub, GREEN, makeRepo, type Repo } from "./gate-fixtures.ts";
 
@@ -200,4 +200,22 @@ test("the live commit comes from /api/version, and anything unclear stops", asyn
   await assert.rejects(askLiveCommit("forum", git, answer({ commit: "abcdef12" })), /names no commit/);
   await assert.rejects(askLiveCommit("forum", git, answer({}, 503)), /503; pass --live/);
   await assert.rejects(askLiveCommit("forum", git, () => Promise.reject(new Error("offline"))), /didn't answer/);
+});
+
+test("a full SHA's files are read once, a failed read or a name again", async () => {
+  const asked: string[] = [];
+  let broken = true;
+  const git: Git = (args) => {
+    asked.push(args.join(" "));
+    return Promise.resolve(broken ? { status: 1, stdout: "", stderr: "no" } : { status: 0, stdout: "text", stderr: "" });
+  };
+  const sha = "a".repeat(40);
+  await assert.rejects(readAt(git, sha, "a.txt"), /failed/);
+  broken = false;
+  assert.deepEqual([await readAt(git, sha, "a.txt"), await readAt(git, sha, "a.txt")], ["text", "text"]);
+  assert.equal(asked.length, 2);
+  await readAt(git, sha, "b.txt");
+  await readAt(git, "HEAD", "a.txt");
+  await readAt(git, "HEAD", "a.txt");
+  assert.equal(asked.length, 5);
 });

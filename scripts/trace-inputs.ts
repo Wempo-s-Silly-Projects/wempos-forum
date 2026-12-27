@@ -57,7 +57,7 @@ import { Session } from "node:inspector";
 import type { Profiler } from "node:inspector";
 import { registerHooks, stripTypeScriptTypes, syncBuiltinESMExports } from "node:module";
 import { dirname, join, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { EVERYTHING, wordsOf } from "./sql-words.ts";
 import workerThreads from "node:worker_threads";
@@ -84,6 +84,14 @@ if (root && out && strip && mine && !Reflect.has(process, started)) {
   recorder.schema = start(root, out, strip);
 }
 
+function bundledPackages(): ReadonlyMap<string, string> {
+  try {
+    return new Map(Object.entries(JSON.parse(fs.readFileSync(process.env.FORUM_TRACE_PACKAGES ?? "", "utf8")) as Record<string, string>));
+  } catch {
+    return new Map(); // there are none
+  }
+}
+
 // Asks V8 which functions run from here on. Reading it is synchronous, so it
 // also works in the last moment before the process ends.
 function watchFunctions(): () => Profiler.ScriptCoverage[] {
@@ -99,7 +107,7 @@ function watchFunctions(): () => Profiler.ScriptCoverage[] {
 }
 
 function start(rootDir: string, outFile: string, stripDir: string): (prepare: () => unknown) => unknown {
-  const { readFileSync, writeFileSync, renameSync, openSync, writeSync } = fs;
+  const { lstatSync, readFileSync, writeFileSync, renameSync, openSync, writeSync } = fs;
   // Appended line by line, so a test that is killed still leaves its trace.
   const fd = openSync(outFile, "a");
   const prefix = rootDir + sep;
@@ -289,7 +297,24 @@ function start(rootDir: string, outFile: string, stripDir: string): (prepare: ()
       return code;
     }
   }
+  const bundles = bundledPackages();
   registerHooks({
+    // Finds what the repo imports without asking the disk several times: a
+    // package that has a bundle (scripts/test-packages.ts), and a .ts file next
+    // to it. Everything else goes the normal way, and so do errors.
+    resolve(specifier, context, nextResolve) {
+      const parent = context.parentURL;
+      if (parent === undefined || !parent.startsWith("file:") || context.conditions.includes("require")) return nextResolve(specifier, context);
+      const from = fileURLToPath(parent);
+      if (!insideRepo(from)) return nextResolve(specifier, context);
+      const bundle = bundles.get(specifier);
+      if (bundle !== undefined) return { url: bundle, format: "module", shortCircuit: true };
+      if (/^\.\.?\/[\w./-]+\.ts$/.test(specifier)) {
+        const path = join(dirname(from), specifier);
+        if (insideRepo(path) && lstatSync(path, { throwIfNoEntry: false })?.isFile()) return { url: pathToFileURL(path).href, format: "module-typescript", shortCircuit: true };
+      }
+      return nextResolve(specifier, context);
+    },
     load(url, context, nextLoad) {
       const path = url.startsWith("file:") ? fileURLToPath(url) : null;
       if (path === null || !insideRepo(path)) return nextLoad(url, context);
