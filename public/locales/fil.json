@@ -1749,7 +1749,7 @@
   "ux.keysHome": "G tapos H: pumunta sa home page",
   "ux.keysSearch": "/: lumipat sa search box",
   "ux.keysHelp": "?: ipakita ang listahang ito ng mga shortcut",
-  "ux.keysToggle": "Gamitin ang mga shortcut na iisang key (G H, G C, / at ?)",
+  "ux.keysToggle": "Gamitin ang mga shortcut na iisang key (G H, / at ?)",
   "ux.lbRank": "Ranggo",
   "ux.lbMember": "Miyembro",
   "ux.lbThreads": "Mga post",

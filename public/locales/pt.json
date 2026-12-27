@@ -1749,7 +1749,7 @@
   "ux.keysHome": "G e depois H: ir para a página inicial",
   "ux.keysSearch": "/: ir para a caixa de pesquisa",
   "ux.keysHelp": "?: mostrar esta lista de atalhos",
-  "ux.keysToggle": "Usar os atalhos de uma só tecla (G H, G C, / e ?)",
+  "ux.keysToggle": "Usar os atalhos de uma só tecla (G H, / e ?)",
   "ux.lbRank": "Posição",
   "ux.lbMember": "Membro",
   "ux.lbThreads": "Posts",

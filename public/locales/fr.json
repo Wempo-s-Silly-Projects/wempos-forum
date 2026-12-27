@@ -1749,7 +1749,7 @@
   "ux.keysHome": "G puis H : aller à la page d'accueil",
   "ux.keysSearch": "/ : aller au champ de recherche",
   "ux.keysHelp": "? : afficher cette liste de raccourcis",
-  "ux.keysToggle": "Utiliser les raccourcis à une touche (G H, G C, / et ?)",
+  "ux.keysToggle": "Utiliser les raccourcis à une touche (G H, / et ?)",
   "ux.lbRank": "Rang",
   "ux.lbMember": "Membre",
   "ux.lbThreads": "Posts",

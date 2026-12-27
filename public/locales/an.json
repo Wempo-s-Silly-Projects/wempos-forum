@@ -1749,7 +1749,7 @@
   "ux.keysHome": "G y dimpués H: ir ta la pachina d'inicio",
   "ux.keysSearch": "/: blincar ta la caixa de busqueda",
   "ux.keysHelp": "?: amostrar ista lista d'alcorces",
-  "ux.keysToggle": "Fer servir os alcorces d'una sola tecla (G H, G C, / y ?)",
+  "ux.keysToggle": "Fer servir os alcorces d'una sola tecla (G H, / y ?)",
   "ux.lbRank": "Puesto",
   "ux.lbMember": "Miembro",
   "ux.lbThreads": "Publicacions",

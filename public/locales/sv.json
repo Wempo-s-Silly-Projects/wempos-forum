@@ -1749,7 +1749,7 @@
   "ux.keysHome": "G och sedan H: gå till startsidan",
   "ux.keysSearch": "/: hoppa till sökrutan",
   "ux.keysHelp": "?: visa den här listan med kortkommandon",
-  "ux.keysToggle": "Använd kortkommandon med en tangent (G H, G C, / och ?)",
+  "ux.keysToggle": "Använd kortkommandon med en tangent (G H, / och ?)",
   "ux.lbRank": "Placering",
   "ux.lbMember": "Medlem",
   "ux.lbThreads": "Inlägg",

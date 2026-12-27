@@ -1749,7 +1749,7 @@
   "ux.keysHome": "G eta gero H: joan hasierako orrira",
   "ux.keysSearch": "/: jauzi bilaketa-koadrora",
   "ux.keysHelp": "?: erakutsi laster-teklen zerrenda hau",
-  "ux.keysToggle": "Erabili tekla bakarreko lasterbideak (G H, G C, / eta ?)",
+  "ux.keysToggle": "Erabili tekla bakarreko lasterbideak (G H, / eta ?)",
   "ux.lbRank": "Postua",
   "ux.lbMember": "Kidea",
   "ux.lbThreads": "Bidalketak",

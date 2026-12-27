@@ -1749,7 +1749,7 @@
   "ux.keysHome": "G then H: go to the home page",
   "ux.keysSearch": "/: jump to the search box",
   "ux.keysHelp": "?: show this list of shortcuts",
-  "ux.keysToggle": "use the single-key shortcuts (G H, G C, / and ?)",
+  "ux.keysToggle": "use the single-key shortcuts (G H, / and ?)",
   "ux.lbRank": "Darajaa",
   "ux.lbMember": "Miembar",
   "ux.lbThreads": "posts",

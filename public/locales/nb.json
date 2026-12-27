@@ -1749,7 +1749,7 @@
   "ux.keysHome": "G og så H: gå til forsiden",
   "ux.keysSearch": "/: hopp til søkefeltet",
   "ux.keysHelp": "?: vis denne listen over snarveier",
-  "ux.keysToggle": "Bruk snarveier med én tast (G H, G C, / og ?)",
+  "ux.keysToggle": "Bruk snarveier med én tast (G H, / og ?)",
   "ux.lbRank": "Plass",
   "ux.lbMember": "Medlem",
   "ux.lbThreads": "Innlegg",

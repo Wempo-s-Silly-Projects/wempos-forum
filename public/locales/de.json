@@ -1749,7 +1749,7 @@
   "ux.keysHome": "G, dann H: zur Startseite",
   "ux.keysSearch": "/: zum Suchfeld springen",
   "ux.keysHelp": "?: diese Liste der Tastenkürzel zeigen",
-  "ux.keysToggle": "Einzeltasten-Kürzel verwenden (G H, G C, / und ?)",
+  "ux.keysToggle": "Einzeltasten-Kürzel verwenden (G H, / und ?)",
   "ux.lbRank": "Rang",
   "ux.lbMember": "Mitglied",
   "ux.lbThreads": "Beiträge",

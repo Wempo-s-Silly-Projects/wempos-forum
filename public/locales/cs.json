@@ -1805,7 +1805,7 @@
   "ux.keysHome": "G a pak H: přejít na úvodní stránku",
   "ux.keysSearch": "/: skočit do vyhledávacího pole",
   "ux.keysHelp": "?: zobrazit tento seznam zkratek",
-  "ux.keysToggle": "Používat jednoklávesové zkratky (G H, G C, / a ?)",
+  "ux.keysToggle": "Používat jednoklávesové zkratky (G H, / a ?)",
   "ux.lbRank": "Pořadí",
   "ux.lbMember": "Člen",
   "ux.lbThreads": "Příspěvky",

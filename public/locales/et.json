@@ -1749,7 +1749,7 @@
   "ux.keysHome": "G, seejärel H: mine avalehele",
   "ux.keysSearch": "/: hüppa otsingukasti",
   "ux.keysHelp": "?: näita seda kiirklahvide loendit",
-  "ux.keysToggle": "Kasuta üheklahvilisi kiirklahve (G H, G C, / ja ?)",
+  "ux.keysToggle": "Kasuta üheklahvilisi kiirklahve (G H, / ja ?)",
   "ux.lbRank": "Koht",
   "ux.lbMember": "Liige",
   "ux.lbThreads": "Postitused",

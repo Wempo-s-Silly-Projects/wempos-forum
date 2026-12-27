@@ -1749,7 +1749,7 @@
   "ux.keysHome": "G তারপর H: হোম পেজে যান",
   "ux.keysSearch": "/: সার্চ বক্সে যান",
   "ux.keysHelp": "?: শর্টকাটের এই তালিকা দেখান",
-  "ux.keysToggle": "এক-কী শর্টকাট ব্যবহার করুন (G H, G C, / এবং ?)",
+  "ux.keysToggle": "এক-কী শর্টকাট ব্যবহার করুন (G H, / এবং ?)",
   "ux.lbRank": "র‍্যাংক",
   "ux.lbMember": "সদস্য",
   "ux.lbThreads": "পোস্ট",
