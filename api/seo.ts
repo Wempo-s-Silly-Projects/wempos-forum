@@ -158,12 +158,13 @@ async function threadRecord(request: Request, env: Env, id: unknown): Promise<Th
     blockViewer(request, env),
     forumDb(env).prepare(POST_ROW_SQL).bind(id).first<Row>(),
   ]);
-  if (!row) return null;
+  // No early return on a missing row: canViewPost's one query runs either
+  // way, so a missing id costs what a hidden one does.
   const [visible, counted] = await Promise.all([
     canViewPost(env, row, viewer),
     replyCountStatement(forumDb(env), viewer, id).first<{ reply_count: unknown }>(),
   ]);
-  return visible ? { row, counted } : null;
+  return visible && row ? { row, counted } : null;
 }
 
 // Shapes a record threadRecord let through (never call it on anything else).

@@ -89,7 +89,7 @@ export async function handleSuggestedTopicsRoutes(
   const session = await readSession(request, env);
   const viewer = session && session.user ? session.user : null;
   const row = await postById(env, postId, viewer ? viewer.id : null);
-  if (!row || !(await canViewPost(env, row, viewer))) throw new HttpError(404, ERROR_CODES.thread_not_found);
+  if (!(await canViewPost(env, row, viewer)) || !row) throw new HttpError(404, ERROR_CODES.thread_not_found);
   const [count, maxDaysOld] = await Promise.all([
     getSetting(env, "suggested_topics", request),
     getSetting(env, "suggested_topics_max_days_old", request),

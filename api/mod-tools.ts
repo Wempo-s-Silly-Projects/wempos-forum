@@ -37,6 +37,8 @@ import { publicRole } from "./core/roles.ts";
 import { syncSearchPosts } from "./search-index.ts";
 import { liveHoldsForPost, postHoldStatement, releaseHoldStatement, restoreIfUnheldStatement } from "./cases.ts";
 import { clearSolvedForReply } from "./solved.ts";
+import { STILL_HELD_MESSAGE, holdReleasableBy, ownerHeldIds } from "./publish-gate.ts";
+import { recomputeRootActivity } from "./core/thread-activity.ts";
 
 export const PEEK_LIMIT = 10;
 export const HIDE_RECENT_MAX = 50;
@@ -130,6 +132,8 @@ export async function hidePostsBatch(
     db.prepare(
       `DELETE FROM report_claims WHERE report_id IN (SELECT id FROM reports WHERE post_id IN (${inList}) AND status <> 'open')`,
     ).bind(...ids),
+    // Last, after the hide: a hidden reply stops floating its thread.
+    recomputeRootActivity(db, ids),
   ]);
   // RETURNING, not meta.changes: D1 also counts the guest-cache trigger rows.
   return results[0]?.results?.length ?? 0;
@@ -172,8 +176,10 @@ function readIds(body: Readonly<Record<string, unknown>> | null | undefined): nu
 // staff member's own hold is released by default; any other non-case hold
 // (another moderator's, AutoMod's, WemposClaude's, a legacy pre-v4 hide) only
 // when ticked individually in `release` with a reason, logged before/after.
-// A case hold is never released here (overturn or appeal only). A post comes
-// back only when no live hold remains on it.
+// A case hold is never released here (overturn or appeal only), nor a Take
+// It Down hold (ever), nor a hold the owner placed unless the owner is the
+// one restoring (api/publish-gate.ts). A post comes back only when no live
+// hold remains on it and it isn't waiting in the approval queue.
 async function handleRestoreRoute(request: Request, env: Env, path: string, method: string) {
   if (path !== RESTORE_ROUTE || method !== "POST") return null;
   const session = await requireStaff(request, env);
@@ -190,14 +196,17 @@ async function handleRestoreRoute(request: Request, env: Env, path: string, meth
   const db = forumDb(env);
   const now = nowSeconds();
   const me = Number(session.user.id);
+  const actor = { id: me, isOwner: session.user.role === "owner" };
   const statements = [];
   const stillHeld = [];
   for (const id of ids) {
     const holds = await liveHoldsForPost(db, id);
+    const ownerHeld = await ownerHeldIds(db, holds);
     const remaining = [];
     for (const hold of holds) {
-      const own = hold.holderKind === "staff" && hold.holderId === me;
-      const ticked = release.includes(hold.id) && hold.holderKind !== "case";
+      const releasable = holdReleasableBy(hold, actor, ownerHeld);
+      const own = releasable && hold.holderKind === "staff" && hold.holderId === me;
+      const ticked = releasable && release.includes(hold.id);
       if (own || ticked) {
         statements.push(releaseHoldStatement(db, hold.id, me, own && !ticked ? "restore" : reason, now));
         statements.push(db.prepare(
@@ -224,7 +233,7 @@ async function handleRestoreRoute(request: Request, env: Env, path: string, meth
   const restored = (Number(publicRows?.n) || 0) - (Number(before?.n) || 0);
   if (!restored) {
     if (stillHeld.length) {
-      return json({ error: "Someone else still holds that content. Tick their holds and give a reason to release them.", stillHeld }, 409);
+      return json({ error: STILL_HELD_MESSAGE, stillHeld }, 409);
     }
     throw new HttpError(409, "nothing there is waiting to be restored.");
   }

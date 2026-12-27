@@ -47,6 +47,8 @@ import { syncSearchPosts } from "./search-index.ts";
 import { notifyStatement } from "./notifications.ts";
 import { ROLE_OWNER_DB } from "./core/roles.ts";
 import { wroteRow } from "./core/write-result.ts";
+import { takeItDownHolderId } from "./publish-gate.ts";
+import { recomputeRootActivity } from "./core/thread-activity.ts";
 
 export const TAKE_IT_DOWN_DEADLINE_SECONDS = 48 * 60 * 60;
 export const CONTACT_RETENTION_SECONDS = 365 * 24 * 60 * 60;
@@ -162,7 +164,8 @@ const NOT_HELD_SQL =
   "OR (h.target_kind = 'user' AND h.target_id = attachments.created_by))";
 
 // The statements that take the named posts' images off the forum: hide the
-// posts (with the owner's mod hold so nothing auto-unhides them), revoke and
+// posts (with a Take It Down mod hold that only this flow writes and nothing
+// else may release, see api/publish-gate.ts), revoke and
 // block every hash, and delete every same-hash upload, library GIF and
 // community emoji. Exported for the tests.
 export function removalStatements(db: ForumDb, postIds: readonly number[], hashes: readonly string[], ownerId: number, requestId: number, now: number): ForumStatement[] {
@@ -173,7 +176,9 @@ export function removalStatements(db: ForumDb, postIds: readonly number[], hashe
       db.prepare(
         "INSERT OR IGNORE INTO mod_holds (target_kind, target_id, target_field, holder_kind, holder_id, created_at) " +
           `SELECT CASE WHEN p.parent_id IS NULL THEN 'post' ELSE 'reply' END, p.id, NULL, 'staff', ?, ? FROM posts p WHERE p.id IN (${marks(postIds.length)})`,
-      ).bind(ownerId, now, ...postIds),
+      ).bind(takeItDownHolderId(requestId), now, ...postIds),
+      // After the hide: a removed reply stops floating its thread.
+      recomputeRootActivity(db, postIds),
     );
   }
   for (const hash of hashes) {

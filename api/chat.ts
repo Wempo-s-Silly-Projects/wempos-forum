@@ -499,6 +499,9 @@ async function handleThreadOpenRoute(request: Request, env: Env, url: URL, path:
   if (path !== "/api/dm/threads" || method !== "POST") return null;
   const session = await requireUser(request, env);
   const viewerId = session.user.id;
+  // Same ban refusal as the send route: a banned account must not land in
+  // anyone's thread list by opening an (empty) conversation.
+  await assertNotBanned(env, viewerId);
   await assertNoUnackedWarning(env, viewerId);
   await rateLimit(request, env, "write");
   const body = await readJson(request);

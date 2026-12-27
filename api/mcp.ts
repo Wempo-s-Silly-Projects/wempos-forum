@@ -649,7 +649,7 @@ async function getPost(env: Env, args: Args, viewer: Agent | null, origin: strin
   const row = await forumDb(env).prepare(ROW_SELECT + "WHERE p.id = ? LIMIT 1").bind(args.id).first();
   // The visibility law: public, author unbanned, every ancestor the same,
   // and (wave 40) no block pair with an agent caller's member.
-  if (!row || !(await canViewPost(env, row, viewer))) return { error: "couldn't find that post." };
+  if (!(await canViewPost(env, row, viewer)) || !row) return { error: "couldn't find that post." };
   return { data: { ...shapePost(row, null, origin), replies: await publicReplies(env, args.id, viewer, origin) } };
 }
 
@@ -770,7 +770,9 @@ const REPLY_TARGET_REFUSAL = "replies go on a public post, not on another reply.
 // and visibility refusals, in the same order.
 async function resolveReplyTarget(env: Env, agent: Agent, targetId: number) {
   const target = await postById(env, targetId, agent.id);
-  if (!target || target.visibility !== "public") throw new HttpError(400, REPLY_TARGET_REFUSAL);
+  // Unviewable = missing (same answer as the web reply route and get_post).
+  if (!(await canViewPost(env, target, agent)) || !target) throw new HttpError(404, "couldn't find that post.");
+  if (target.visibility !== "public") throw new HttpError(400, REPLY_TARGET_REFUSAL);
   let bumpTargetId = Number(target.id);
   let threadBoard = target.board || GENERAL_BOARD_DEFAULT;
   if (target.parent_id !== null && target.parent_id !== undefined) {
@@ -781,9 +783,6 @@ async function resolveReplyTarget(env: Env, agent: Agent, targetId: number) {
     }
     bumpTargetId = Number(parent.id);
     threadBoard = parent.board || GENERAL_BOARD_DEFAULT;
-  }
-  if (!(await canViewPost(env, target, agent))) {
-    throw new HttpError(400, "replies are closed while this post's author is banned.");
   }
   return { target, bumpTargetId, threadBoard };
 }

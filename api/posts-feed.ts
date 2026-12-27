@@ -647,7 +647,7 @@ export async function handlePostDetailRoute(request: Request, env: Env, url: URL
     const viewerId = viewer ? viewer.id : null;
     const showAll = Boolean(viewer && viewer.role === "owner");
     const row = await postById(env, postId, viewerId);
-    if (!row || !(await canViewPost(env, row, viewer))) throw new HttpError(404, "couldn't find that post.");
+    if (!(await canViewPost(env, row, viewer)) || !row) throw new HttpError(404, "couldn't find that post.");
     // View counter (v2.4.3, raw impressions): every non-author detail read is
     // one view. RETURNING keeps the payload's count fresh; a failed/0-change
     // increment (post deleted mid-request) just keeps the stale read value.

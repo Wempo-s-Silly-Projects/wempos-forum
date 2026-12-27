@@ -36,11 +36,30 @@
 // doesn't see the blockee's. Staff bypass, like the ban check, so desk
 // review never breaks on a member block.
 import { forumDb } from "./forum-db.ts";
-import { blockPairExists } from "./blocks.ts";
 interface VisibilityRow {
   readonly visibility?: unknown;
   readonly author_id?: unknown;
   readonly parent_id?: unknown;
+}
+
+// Constant work (hidden-posts audit): canViewPost always runs exactly ONE
+// query, whatever the answer and whatever the reason, so response time can't
+// tell a missing id from a hidden post, a banned author, a hidden or banned
+// ancestor or a block pair (each D1 query is a network round trip). The query
+// fetches the parent and the grandparent with the ban and block facts for all
+// three levels; the decision below is the same truth table as before.
+interface ChainRow {
+  readonly ban0?: unknown;
+  readonly block0?: unknown;
+  readonly p1_id?: unknown;
+  readonly p1_visibility?: unknown;
+  readonly p1_parent?: unknown;
+  readonly ban1?: unknown;
+  readonly block1?: unknown;
+  readonly p2_id?: unknown;
+  readonly p2_visibility?: unknown;
+  readonly ban2?: unknown;
+  readonly block2?: unknown;
 }
 
 export async function canViewPost(
@@ -48,39 +67,25 @@ export async function canViewPost(
   row: VisibilityRow | null | undefined,
   viewer: { readonly id?: unknown; readonly role?: unknown } | null | undefined,
 ): Promise<boolean> {
-  if (!row) return false;
   const isStaff = Boolean(viewer && (viewer.role === "owner" || viewer.role === "admin"));
-  if (row.visibility !== "public" && !isStaff) return false;
-  const bannedAuthor = await forumDb(env).prepare(
-    "SELECT 1 FROM bans b WHERE b.user_id = ? AND b.revoked_at IS NULL " +
-    "AND (b.expires_at IS NULL OR b.expires_at > CAST(strftime('%s','now') AS INTEGER)) LIMIT 1",
-  ).bind(Number(row.author_id)).first();
-  if (bannedAuthor && !isStaff) return false;
-  // Blocks (v4.4): both directions — a signed-in non-staff viewer is cut off
-  // from a blocked member's content (and the blockee from the blocker's).
-  if (!isStaff && viewer && viewer.id) {
-    if (await blockPairExists(env, viewer.id, row.author_id)) return false;
-  }
-  // Every ancestor up to the root (parent, and the grandparent root for
-  // level-2 replies) must be viewable: hidden ancestors never leak through a
-  // public reply chain. The same mod-only rule applies per ancestor.
-  let ancestorId = row.parent_id;
-  for (let depth = 0; ancestorId !== null && ancestorId !== undefined && depth < 2; depth++) {
-    const ancestor = await forumDb(env).prepare(
-      "SELECT id, author_id, visibility, parent_id FROM posts WHERE id = ? LIMIT 1",
-    ).bind(Number(ancestorId)).first<VisibilityRow>();
-    if (!ancestor || (ancestor.visibility !== "public" && !isStaff)) return false;
-    const ancestorBanned = await forumDb(env).prepare(
-      "SELECT 1 FROM bans b WHERE b.user_id = ? AND b.revoked_at IS NULL " +
-      "AND (b.expires_at IS NULL OR b.expires_at > CAST(strftime('%s','now') AS INTEGER)) LIMIT 1",
-    ).bind(Number(ancestor.author_id)).first();
-    if (ancestorBanned && !isStaff) return false;
-    if (!isStaff && viewer && viewer.id) {
-      if (await blockPairExists(env, viewer.id, ancestor.author_id)) return false;
-    }
-    ancestorId = ancestor.parent_id;
-  }
-  return true;
+  const viewerId = !isStaff && viewer && viewer.id ? Number(viewer.id) : null;
+  const parentId = row && row.parent_id !== null && row.parent_id !== undefined ? Number(row.parent_id) : null;
+  const chain = await forumDb(env).prepare(chainSql()).bind(
+    row ? Number(row.author_id) : null, parentId, viewerId,
+  ).first<ChainRow>();
+  if (!row) return false;
+  // Same order as the old sequential checks: the row, then each ancestor.
+  // Staff bypass visibility, bans and blocks, but a missing ancestor row
+  // still fails for everyone.
+  const levelOk = (visibility: unknown, banned: unknown, blocked: unknown): boolean =>
+    isStaff || (visibility === "public" && !Number(banned) && !Number(blocked));
+  if (!levelOk(row.visibility, chain?.ban0, chain?.block0)) return false;
+  if (parentId === null) return true;
+  if (!chain || chain.p1_id === null || chain.p1_id === undefined) return false;
+  if (!levelOk(chain.p1_visibility, chain.ban1, chain.block1)) return false;
+  if (chain.p1_parent === null || chain.p1_parent === undefined) return true;
+  if (chain.p2_id === null || chain.p2_id === undefined) return false;
+  return levelOk(chain.p2_visibility, chain.ban2, chain.block2);
 }
 
 // canViewPost for a whole list at once, with the same answer per row, in at
@@ -154,6 +159,24 @@ export const ACTIVE_BAN_SQL = (column: string): string =>
   "EXISTS (SELECT 1 FROM bans b WHERE b.user_id = " + column +
   " AND b.revoked_at IS NULL AND (b.expires_at IS NULL OR b.expires_at > " +
   "CAST(strftime('%s','now') AS INTEGER)))";
+
+// canViewPost's one query. Binds ?1 the row's author, ?2 its parent id (or
+// NULL), ?3 the non-staff viewer's id (or NULL: no block can match).
+const chainBlockSql = (column: string): string =>
+  "EXISTS (SELECT 1 FROM blocks bk WHERE (bk.blocker_id = ?3 AND bk.blocked_id = " + column +
+  ") OR (bk.blocked_id = ?3 AND bk.blocker_id = " + column + "))";
+let chainSqlText = "";
+function chainSql(): string {
+  if (!chainSqlText) {
+    chainSqlText = "SELECT " + ACTIVE_BAN_SQL("?1") + " AS ban0, " + chainBlockSql("?1") + " AS block0, " +
+      "p1.id AS p1_id, p1.visibility AS p1_visibility, p1.parent_id AS p1_parent, " +
+      ACTIVE_BAN_SQL("p1.author_id") + " AS ban1, " + chainBlockSql("p1.author_id") + " AS block1, " +
+      "p2.id AS p2_id, p2.visibility AS p2_visibility, " +
+      ACTIVE_BAN_SQL("p2.author_id") + " AS ban2, " + chainBlockSql("p2.author_id") + " AS block2 " +
+      "FROM (SELECT 1) AS one LEFT JOIN posts p1 ON p1.id = ?2 LEFT JOIN posts p2 ON p2.id = p1.parent_id";
+  }
+  return chainSqlText;
+}
 
 const viewableLevelSql = (alias: string): string =>
   alias + ".visibility = 'public' AND NOT " + ACTIVE_BAN_SQL(alias + ".author_id") +
