@@ -31,6 +31,7 @@ import { timeTag } from "../core/time.js";
 import { featuredLinkHost, safeFeaturedLink } from "../shared/featured-link.js";
 import { maskSpoilers } from "../shared/markdown-core.js";
 import { renderText } from "../text/index.js";
+import { hasPlainLinks, plainLink } from "../text/plain-links.js";
 import { addMenu } from "./card-menu.js";
 import { copyLinkButton, postLink } from "./copy-link.js";
 import { pollBlock } from "./poll-block.js";
@@ -67,6 +68,7 @@ const FEATURED_REL = "nofollow ugc noopener noreferrer";
 function featuredChip(post) {
   const href = moduleOptedIn("featured-link") ? safeFeaturedLink(post.featuredLink) : "";
   const host = href && featuredLinkHost(href);
+  if (host && hasPlainLinks(post.author)) return plainLink(host);
   return host && el("a", { class: "featured-link", href, rel: FEATURED_REL, target: "_blank", "aria-label": t("featuredLink.aria", { host }), text: host });
 }
 
@@ -263,7 +265,8 @@ function buttons(post, viewer, threadId) {
 /** viewer: who's looking. menu: false leaves every button in the row (a post's own page sorts them itself).
  * threadId: the post whose page this reply is on. */
 export function postCard(post, { viewer = null, menu = true, threadId = null } = {}) {
-  const text = renderText(post.body, {
+  const drawn = (body, options) => renderText(body, { author: post.author, ...options });
+  const text = drawn(post.body, {
     checklist: isOwn(post, viewer) ? { postId: post.id, body: post.body } : null,
     // Only the feeds bring the newest replies along, and only there a long post folds.
     fold: Array.isArray(post.latestReplies) ? post.id : null,
@@ -279,6 +282,6 @@ export function postCard(post, { viewer = null, menu = true, threadId = null } =
   if (menu) addMenu(card);
   // A folded post keeps its text one box further in. Without it the post stays as it was written.
   const inside = card.querySelector(":scope > .post-body-fold .post-body-fold-content");
-  addTranslation(card, post, inside ? [...inside.children] : text, renderText).catch(() => {});
+  addTranslation(card, post, inside ? [...inside.children] : text, (body) => drawn(body)).catch(() => {});
   return card;
 }

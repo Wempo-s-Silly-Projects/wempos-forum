@@ -65,6 +65,7 @@ import { handleApiKeyRoutes } from "./api/api-keys.js";
 import { handleRecoveryEmailRoutes } from "./api/recovery-email.js";
 import { handleExportRoutes } from "./api/export.js";
 import { handleMaintenanceRoutes, maintenancePage, maintenanceRefusal, maintenanceScene } from "./api/maintenance.js";
+import { siteLock } from "./api/site-lock.js";
 import { handleSiteSettingsRoutes } from "./api/site-settings.js";
 import { handleSiteTextRoutes } from "./api/site-texts.js";
 import { handlePostMarkRoutes } from "./api/post-marks.js";
@@ -262,6 +263,8 @@ async function answerRequest(request, env, ctx) {
   }
   const scene = await maintenanceScene(env);
   if (scene) return maintenancePage(request, env, scene);
+  const locked = await siteLock(request, env, url);
+  if (locked) return locked;
   const otherHost = adminHostRouting(request, env, url);
   if (otherHost) return otherHost;
   if (url.pathname.startsWith("/api/")) return answerApiRequest(request, env, ctx, url.pathname);

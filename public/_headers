@@ -14,3 +14,15 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   Cross-Origin-Resource-Policy: same-origin
   Cross-Origin-Opener-Policy: same-origin
+
+# Fonts, icons and pictures are the same in every deploy, so a return visit
+# takes them from the browser's own copy: fresh for a day, then still used
+# right away while a newer one is fetched behind it. Scripts, styles and
+# languages keep the default (always checked): they belong to one deploy, and
+# public/sw.js keeps those.
+/fonts/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000
+/icons/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000
+/img/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000

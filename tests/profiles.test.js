@@ -89,6 +89,16 @@ test("profile: hidden posts only count for the member and staff", async () => {
   await rejects((await caller(env))("GET", "/api/users/%E0%A4%A"), 404);
 });
 
+test("profile: new for the first 7 days", async () => {
+  const { env, run } = await forum();
+  const isNew = async (joinedAt) => {
+    run("UPDATE users SET created_at = ? WHERE id = 1", joinedAt);
+    return (await (await caller(env))("GET", "/api/users/ann")).isNew;
+  };
+  const now = Math.floor(Date.now() / 1000);
+  assert.deepEqual([await isNew(now - 6 * 86_400), await isNew(now - 7 * 86_400)], [true, false]);
+});
+
 test("profile: a block empties it both ways, and a ban shows its reason to staff only", async () => {
   const { env, run } = await forum();
   run("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (1, 2, ?)", NOW);

@@ -24,6 +24,7 @@ import { assertNoUnackedWarning, assertNotBanned, readSession, requireUser } fro
 import { earlyV2Sql } from "./core/accounts-v2.js";
 import { recordProfileEdit } from "./core/automod-gate.js";
 import { blockPairExists } from "./core/blocks.js";
+import { NEW_MEMBER_WINDOW_SECONDS } from "./core/config.js";
 import { db, nowSeconds } from "./core/db.js";
 import { HttpError } from "./core/errors.js";
 import { json, rateLimit, readJson, requireRowChanged } from "./core/http.js";
@@ -116,6 +117,7 @@ async function fullProfile(env, user, viewer) {
     postsCount: Number(facts?.posts_count || 0),
     repliesCount: Number(facts?.replies_count || 0),
     earlyV2: Number(facts?.early_v2) === 1,
+    isNew: Number(facts?.joined_at ?? 0) > nowSeconds() - NEW_MEMBER_WINDOW_SECONDS,
     joinedAt: facts?.joined_at ? iso(facts.joined_at) : null,
     profileAccent: normalizeProfileAccent(user.profile_accent),
     bannerColor: normalizeBannerColor(user.banner_color),

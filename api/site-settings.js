@@ -39,6 +39,7 @@ import {
   SETTINGS, SETTING_CATEGORIES, cleanValue, encodeValue, forgetSettingStates, publicSettings, settingByKey, settingStates, storedKey,
 } from "./core/settings.js";
 import { ACTIVE_BAN_SQL } from "./core/visibility.js";
+import { siteLockUrl } from "./site-lock.js";
 
 // Every write checks again that the caller is an unbanned owner, so losing
 // the role between the session read and the write stops it.
@@ -99,7 +100,7 @@ async function settingsPage(env, request) {
     ...SETTINGS.map((entry) => settingRow(entry, settings.get(entry.key))),
   ];
   const used = new Set(list.map(({ category }) => category));
-  return { categories: SETTING_CATEGORIES.filter(({ id }) => used.has(id)), settings: list };
+  return { categories: SETTING_CATEGORIES.filter(({ id }) => used.has(id)), settings: list, ...siteLockUrl(env, new URL(request.url)) };
 }
 
 async function modulesPage(env, request) {
