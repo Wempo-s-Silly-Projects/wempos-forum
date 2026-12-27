@@ -20,18 +20,20 @@
 
 // A member in a real browser page, for the browser checks.
 import assert from "node:assert/strict";
-import { chromium } from "playwright";
+import * as playwright from "playwright";
 
 export let BASE_URL = process.env.E2E_BASE_URL;
 let setupSecret = process.env.E2E_SETUP_SECRET;
 export const PASSWORD = "correct horse battery staple 42";
+// "chromium", "firefox" or "webkit"; the last two run on GitHub (.github/workflows/other-browsers.yml).
+export const BROWSER = process.env.E2E_BROWSER || "chromium";
 let browser;
 
 /** forum: one the spec started itself, instead of the one all specs share. */
 export async function openBrowser(forum) {
   if (forum) ({ baseUrl: BASE_URL, setupSecret } = forum);
   assert.ok(BASE_URL, "run this with `pnpm e2e`");
-  browser = await chromium.launch();
+  browser = await playwright[BROWSER].launch();
 }
 export const closeBrowser = () => browser?.close();
 

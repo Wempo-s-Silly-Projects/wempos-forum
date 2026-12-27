@@ -25,7 +25,7 @@
 /* global document */
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { BASE_URL, closeBrowser, openBrowser, ownerIsSetUp, signUp, visitor } from "./visitor.js";
+import { BROWSER, BASE_URL, closeBrowser, openBrowser, ownerIsSetUp, signUp, visitor } from "./visitor.js";
 
 before(async () => {
   await openBrowser();
@@ -121,11 +121,19 @@ test("a new account's links are text with the address, and nothing they link to 
 });
 
 test("copying a code block copies what was written", async () => {
-  const { page, close } = await open(await visitor({ permissions: ["clipboard-read", "clipboard-write"] }));
+  const { page, close } = await open(await visitor(BROWSER === "chromium" ? { permissions: ["clipboard-write"] } : {}));
   await show(page, "```console\n$ ls\na.txt\n```");
   await page.locator(".copy-code").click();
   await page.locator('.copy-code[data-copied="true"]').waitFor();
-  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "ls\na.txt");
+  // Pasted into a box of our own: not every browser lets a page read the clipboard.
+  await page.evaluate(() => {
+    const box = document.createElement("textarea");
+    box.id = "paste-here";
+    document.body.append(box);
+    box.focus();
+  });
+  await page.keyboard.press("Control+V");
+  assert.equal(await page.locator("#paste-here").inputValue(), "ls\na.txt");
   assert.notEqual(await page.locator(".copy-code-status").textContent(), "");
   await close();
 });
