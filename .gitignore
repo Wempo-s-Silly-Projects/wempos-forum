@@ -39,6 +39,9 @@ coverage/
 # Stock Anubis compiled to WebAssembly by scripts/build-anubis.js.
 /anubis/build/
 
+# The archives scripts/app-pack.js makes on every deploy and local start.
+/public/js/app-pack-*.bin
+
 # Emoji font build scratch (scripts/emoji/build.ts)
 /build/
 

@@ -21,13 +21,14 @@
 // Which build of the forum this page is, and which one is live now.
 import { api } from "./api.js";
 import { el } from "./dom.js";
-import { t } from "./i18n.js";
+import { currentLocale, t } from "./i18n.js";
 import { liveConnected, onLive } from "./live.js";
 import { startPoll } from "./poll.js";
 import { servedBuild } from "./site.js";
 
 const FRESH_MS = 60_000;
 const CHECK_EVERY_MS = 5 * 60_000;
+const KEEP_AFTER_MS = 4000;
 
 let asked = null;
 
@@ -77,9 +78,11 @@ export async function watchBuild() {
   });
 }
 
-/** Keeps this build's scripts and texts on the device, and an offline page. */
-export async function startServiceWorker() {
-  if (servedBuild() && "serviceWorker" in navigator) {
-    await navigator.serviceWorker.register(`/sw.js?build=${encodeURIComponent(servedBuild())}`, { scope: "/" });
-  }
+/** Has the service worker (js/boot-loader.js started it) keep the rest of this build, for offline. */
+export async function keepBuild() {
+  if (!servedBuild().includes("@") || !navigator.serviceWorker) return;
+  const { active } = await navigator.serviceWorker.ready;
+  // Not while the reader still waits for something on a slow line.
+  await new Promise((done) => { setTimeout(done, KEEP_AFTER_MS); });
+  active.postMessage({ type: "finish-build", language: currentLocale() });
 }

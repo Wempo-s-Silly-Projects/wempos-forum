@@ -227,14 +227,17 @@
     <!-- Fills in built-ins for older browsers. Above the stylesheets: a script
          below one waits for it. -->
     <script src="/js/polyfill-loader.js"></script>
-    <!-- The first requests leave while the other scripts are still coming in. -->
-    <script type="module" async src="/js/early-fetch.js"></script>
     <link rel="stylesheet" href="/fonts/forum/forum-font.css">
     <link rel="stylesheet" href="/styles.css">
     <link rel="stylesheet" href="/responsive.css">
     <link rel="stylesheet" href="/emoji.css">
     <!-- Browsers without modules run only this one, which says so. -->
     <script nomodule src="/js/legacy-notice.js"></script>
+    <!-- Nothing in here is fetched while the stylesheets load: js/boot-loader.js,
+         the last thing in the body, starts it, in this order. The first requests
+         (early-fetch.js) leave while the other scripts are still coming in. -->
+    <template id="boot-modules">
+    <script type="module" async src="/js/early-fetch.js"></script>
     <script type="module" src="/js/app.js"></script>
     <!-- Every script the first page needs, written by scripts/preloads.js. -->
     <!-- modulepreload:start -->
@@ -339,6 +342,7 @@
     <link rel="modulepreload" href="/js/write/popup.js">
     <link rel="modulepreload" href="/js/write/snippet.js">
     <!-- modulepreload:end -->
+    </template>
   </head>
   <body>
     <a class="skip-link" href="#main-content" data-i18n="shell.skipToContent">skip to content</a>
@@ -483,5 +487,8 @@
       </form>
     </dialog>
     <noscript><p class="noscript-note">This forum needs JavaScript to load posts and account actions.</p></noscript>
+    <!-- Starts what's in #boot-modules. Keep it last: a plain script waits for
+         the stylesheets above it. -->
+    <script src="/js/boot-loader.js"></script>
   </body>
 </html>

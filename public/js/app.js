@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Where the forum starts in the browser.
-import { startServiceWorker, watchBuild } from "./core/build.js";
+import { keepBuild, watchBuild } from "./core/build.js";
 import { on } from "./core/bus.js";
 import { ACTIONS as questionActions } from "./core/dialogs.js";
 import { forgetCustomEmoji, loadCustomEmoji, onCustomEmoji, upgradeEmoji } from "./core/emoji.js";
@@ -86,7 +86,7 @@ async function start() {
   followUnread();
   quietly(loadBanner());
   quietly(watchBuild());
-  quietly(startServiceWorker());
+  quietly(keepBuild());
   areas.tell("onStart");
   onCustomEmoji(() => upgradeEmoji(document));
   loadCustomEmoji();

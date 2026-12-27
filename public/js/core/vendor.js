@@ -36,6 +36,13 @@ const STYLESHEETS = Object.freeze({
   "plyr.css": ["plyr@3.8.5/dist/plyr.css", "sha384-p0YVfjKTNwLVaOGiWwKhfEDyw4UgjInvxOpaqAyiSXGO4isZ8rwBkISLMxXR6ji/"],
 });
 
+/** Every library that comes from jsDelivr, read from the page's own text: address here -> { url, integrity }. */
+export function vendorPins(html) {
+  const { imports, integrity } = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
+  return new Map([...Object.entries(imports).map(([path, url]) => [path, { url, integrity: integrity[url] }]),
+    ...Object.entries(STYLESHEETS).map(([name, [file, hash]]) => [PATH + name, { url: CDN + file, integrity: hash }])]);
+}
+
 let importMap = null;
 
 /** { url, integrity } of a library file; one of our own copies has no integrity. */

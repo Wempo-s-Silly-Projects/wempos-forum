@@ -39,6 +39,7 @@ import { loginRequiredAgentResponse, privateWhenLoginRequired, requireLoginForAp
 import { gateModulePath } from "./api/core/modules.js";
 import { configuredOrigin } from "./api/core/site.js";
 import { handleA2a } from "./api/a2a.js";
+import { handleCdnCopy } from "./api/cdn-copy.js";
 import { answerDocument, challengeMarkdownRedirect, withChallengeLinks, withDiscoveryHeaders } from "./api/discovery.js";
 import { wantsMarkdown } from "./api/markdown-pages.js";
 import { handleMcp } from "./api/mcp/server.js";
@@ -272,6 +273,8 @@ async function answerRequest(request, env, ctx) {
   const otherHost = adminHostRouting(request, env, url);
   if (otherHost) return otherHost;
   if (url.pathname.startsWith("/api/")) return answerApiRequest(request, env, ctx, url.pathname);
+  const library = await handleCdnCopy(request, env, url);
+  if (library) return library;
   const closed = await maintenanceRefusal(request, env, url.pathname);
   if (closed) return closed;
   if (url.pathname === "/emoji.css") return serveEmojiStylesheet(request, env);

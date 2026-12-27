@@ -68,7 +68,7 @@ RUN GOCACHE=/tmp/go-build GOPATH=/tmp/go GOFLAGS=-modcacherw node --no-warnings 
 # Shown by /api/version, and how an update knows the new build is the one
 # answering: docker compose build --build-arg COMMIT=$(git rev-parse HEAD)
 ARG COMMIT=""
-RUN printf '%s\n' "$COMMIT" > COMMIT
+RUN printf '%s\n' "$COMMIT" > COMMIT && node --no-warnings scripts/app-pack.js >/dev/null
 
 FROM debian:13-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 RUN apt-get update -qq \
