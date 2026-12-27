@@ -296,7 +296,7 @@ export async function rowsOf(work, taken = []) {
   }
 }
 
-export async function trying(prepare, { limitersRefuse = false } = {}) {
+export async function trying(prepare, { limitersRefuse = false, after } = {}) {
   clock += STEP_MS;
   const heard = { limits: [], sent: [] };
   const webFetch = globalThis.fetch;
@@ -308,7 +308,7 @@ export async function trying(prepare, { limitersRefuse = false } = {}) {
     const reply = await send(request, envFor(heard, limitersRefuse));
     const changes = readChanges(session.changeset()).filter((change) => !NOISE.has(change.table) && !isSealing(change));
     session.close();
-    return { ...reply, ...heard, changes };
+    return { ...reply, ...heard, changes, leftOver: reply.status < 300 ? after?.() ?? null : null };
   } finally {
     globalThis.fetch = webFetch;
     database.exec("ROLLBACK TO trying; RELEASE trying");

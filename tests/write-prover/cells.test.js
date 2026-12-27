@@ -42,7 +42,7 @@ async function judge(action, by, side) {
   }
   if (!wentThrough(result) || (!ANSWERS_ONLY.includes(action) && !didSomething(result))) return `${cell}should go through, but ${told(result)} ${result.text.slice(0, 160)}`;
   if (result.touched.length) return `${cell}also changed somebody else's ${[...new Set(result.touched.map(({ table }) => table))].join(", ")}`;
-  return limitsWrong;
+  return result.leftOver ? `${cell}${result.leftOver}` : limitsWrong;
 }
 
 test("every action has a rule, and every rule an action", () => {

@@ -59,6 +59,7 @@ export async function attempt(action, by, side = "theirs", { headers = (all) => 
   let uninvolved = new Set();
   let twins = new Map();
   let involved = null;
+  let wrote = {};
   const result = await trying(async (ask) => {
     if (recipe.before) {
       const early = await ask({ ...recipe.before, headers: browserHeaders("owner") });
@@ -68,17 +69,21 @@ export async function attempt(action, by, side = "theirs", { headers = (all) => 
     if (withBystander && !recipe.oneTarget) uninvolved = new Set(await bystanderRows(recipe, rows));
     if (withBystander && !recipe.forAll) involved = new Set([me, asker.whose, made.id, made.userId, ...(recipe.about ?? []), ...membersIn(changes)]);
     if (withBystander && !recipe.forAll) twins = addTwins(changes);
+    wrote = made;
     const own = valueOf(recipe.headers, asker) ?? {};
     return {
       method, path: address(path, made),
       body: made.body ?? valueOf(recipe.body, { ...made, by }),
       headers: headers({ ...(recipe.noBrowser ? {} : browserHeaders(by)), ...own }),
     };
-  }, { limitersRefuse });
+  }, { limitersRefuse, after: () => recipe.after?.(wrote, asker) });
   const others = result.changes.filter(({ key }) => uninvolved.has(key) || (twins.has(key) && !wentWithParent(twins.get(key), result.changes)));
   return { ...result, touched: involved ? [...others, ...strangersRows(result.changes, involved)] : others };
 }
 
+/** A code step that ran out is thrown away when somebody tries it. */
+const isSweepingUp = ({ table, op }) => table === "totp_challenges" && op === "removed";
+
 /** Did it do anything a refusal may not do? */
-export const didSomething = ({ status, changes, sent }) => changes.length > 0 || sent.length > 0 || (status >= 500);
+export const didSomething = ({ status, changes, sent }) => (status < 300 ? changes : changes.filter((change) => !isSweepingUp(change))).length > 0 || sent.length > 0 || (status >= 500);
 export const wentThrough = ({ status }) => status >= 200 && status < 300;

@@ -29,6 +29,7 @@
 import { createHmac } from "node:crypto";
 import { png } from "../helpers/png.js";
 import { registration, signIn } from "./passkey.js";
+import { AFTER, STATES } from "./states.js";
 import { DAY, ORIGIN, PASSWORD, PEOPLE, SECRETS, TOTP_SECRET, add, agentToken, get, nameOf, networkHash, now, run, sealedEmail, sessionHash, sha256Hex } from "./world.js";
 
 const { owner: OWNER, admin: ADMIN, colleague: COLLEAGUE, other: OTHER, bystander: BYSTANDER, kid: KID, banned: BANNED, silenced: SILENCED } =
@@ -571,6 +572,22 @@ export const RECIPES = {
   "POST /mcp | reply to a locked post": tool("reply", () => { const id = post(OTHER); add("thread_locks", { post_id: id, locked_by: OWNER, locked_at: now() }); return { id }; }, ({ id }) => ({ post_id: id, body: "a reply by a program" })),
   "POST /mcp | reply to a hidden post": tool("reply", () => ({ id: post(OTHER, { visibility: "hidden" }) }), ({ id }) => ({ post_id: id, body: "a reply by a program" })),
 };
+
+/** The action's own recipe, with one thing changed right before it's asked. */
+function inState(base, [change, body, whole]) {
+  const own = (made) => (typeof base.body === "function" ? base.body(made) : base.body);
+  return {
+    ...base, oneTarget: true,
+    make: async (asker) => {
+      const made = await base.make?.(asker) ?? {};
+      const more = await change(made, asker);
+      return { ...made, ...more, ...(whole ? { body: whole() } : {}) };
+    },
+    body: body ? (made) => ({ ...own(made), ...body }) : base.body,
+  };
+}
+for (const [action, state] of Object.entries(STATES)) RECIPES[action] = inState(RECIPES[action.split(" | ")[0]], state);
+for (const [action, after] of Object.entries(AFTER)) RECIPES[action] = { ...RECIPES[action], after };
 
 // ---- longer ones, hoisted so the table above can use them ------------------------
 
