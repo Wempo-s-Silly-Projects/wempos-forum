@@ -405,8 +405,10 @@ test("shell: only the default-off modules ride the meta by default; off browser 
   assert.doesNotMatch(await shell(env), /site-modules-off/);
   storeRow(env, "chat", false);
   storeRow(env, "embeds", false);
-  storeRow(env, "polls", false); // server-only: not in the meta
-  assert.match(await shell(env), /<meta name="site-modules-off" content="chat,embeds">/);
+  storeRow(env, "polls", false); // the composer hides its poll button
+  storeRow(env, "wall", false); // server-only: not in the meta
+  const off = /<meta name="site-modules-off" content="([^"]*)">/.exec(await shell(env))?.[1]?.split(",").sort();
+  assert.deepEqual(off, ["chat", "embeds", "polls"]);
 });
 
 const docWith = (content: string | null) => makeFakeDocument({

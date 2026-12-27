@@ -27,6 +27,7 @@
 import { api } from "../api.ts";
 import { addSubmit, createPanel, element, need, setMessage } from "../dom.ts";
 import { fieldOf } from "../api.ts";
+import { siteModuleOn } from "../site-modules.ts";
 import { state } from "../state.ts";
 import { createSelect, createTextarea } from "../forms.ts";
 import { createBoardBlurb, createBoardHint } from "../board-hint.ts";
@@ -201,7 +202,7 @@ function createComposerAttachmentRow(withPollButton = false): HTMLDivElement {
   // { question, options } draft on the form (composerPoll) and the create
   // submit posts it to /api/posts/:id/poll once the thread exists.
   const pollBits: HTMLButtonElement[] = [];
-  if (withPollButton) {
+  if (withPollButton && siteModuleOn("polls")) {
     const pollButton = iconAction("chart-column", t("composer.pollLabel"));
     pollButton.dataset.action = "open-poll-dialog";
     pollBits.push(pollButton);

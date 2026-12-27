@@ -25,6 +25,7 @@
 import { api, fieldOf, setCsrfToken } from "../api.js";
 import { addHeading, mainContent, setMessage } from "../dom.js";
 import { addText } from "../forms.js";
+import { otherHostUrl } from "../admin-host.js";
 import { state } from "../state.js";
 import { renderBodyBlocks } from "../render.js";
 import { t, currentLocale } from "../i18n.js";
@@ -214,18 +215,19 @@ async function renderLeaderboardRoute(context         , version        )        
     // Batch J: a sortable table (route-enhance.js) with counting scores.
     into.append(createLeaderboardTable(document, rows));
   };
-  if (!gamified) {
-    paint(main, first);
-  } else {
-    const body = document.createElement("div");
-    body.className = "leaderboard-body";
+  // paint() empties what it paints into, so the board gets a box of its own:
+  // painting into main took the page's heading along.
+  const body = document.createElement("div");
+  body.className = "leaderboard-body";
+  if (gamified) {
     main.append(createPeriodTabs(document, "all", (period) => {
       api         (leaderboardApiPath(period)).then((data) => {
         if (version === state.renderVersion) paint(body, readLeaderboardReply(data));
       }).catch(() => {});
-    }), body);
-    paint(body, first);
+    }));
   }
+  main.append(body);
+  paint(body, first);
   if (!siteModuleOptedIn("user-directory", document)) return;
   const { createAllMembersLink } = await directoryModule();
   if (version === state.renderVersion) main.append(createAllMembersLink(document));
@@ -298,7 +300,9 @@ export const ACTIONS = {
       const input = document.querySelector                     ("#rules-input");
       if (!input) return;
       await api("/api/rules", { method: "POST", body: input.value });
-      state.router?.navigate("/rules");
+      // The admin panel's own host has no rules page: going there loads the
+      // forum from scratch and the message below would never be seen.
+      if (!otherHostUrl("rules")) state.router?.navigate("/rules");
       setMessage(t("pages.rulesSaved"));
     },
     "load-more-tag": (button             ) => loadMoreTag(button),

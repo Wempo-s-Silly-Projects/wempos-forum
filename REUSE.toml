@@ -37,6 +37,7 @@ path = [
   "tests/typescript-nocheck*.json",
   "tests/route-budgets.json",
   "tests/e2e/files/**",
+  "tests/e2e/not-covered.json",
   "worker-configuration.d.ts",
   ".dev.vars.example",
   ".gitignore",

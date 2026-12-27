@@ -314,8 +314,8 @@ async function handlePresenceWriteRoute(request: Request, env: Env, url: URL, pa
   if (invisible !== null) {
     await forumDb(env).prepare(PRESENCE_UPSERT_SQL)
       .bind(session.user.id, nowSeconds(), invisible).run();
-    // Live tabs get a fresh roster soon, not at their next change.
-    const poke = pokeLiveHub(env, true);
+    // Live tabs and new visitors see the choice at once.
+    const poke = pokeLiveHub(env, true, Number(session.user.id));
     if (poke) executionContextFor(request)?.waitUntil?.(poke);
     return reply({ ok: true, invisible });
   }

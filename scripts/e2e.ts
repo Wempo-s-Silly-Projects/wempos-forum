@@ -27,6 +27,7 @@
 //   pnpm e2e:phone           the slow-phone gate and the notification check
 //                            (tests/e2e/*.phone.ts), one at a time
 //   pnpm e2e posts           only specs whose file name contains "posts"
+//   pnpm e2e --part 2/5      the second of five shares (GitHub runs seven at once)
 // Writing a check? Keep one forum running and re-run a spec in seconds:
 //   pnpm e2e --serve me      starts a forum and leaves it up (Ctrl+C stops it)
 //   pnpm e2e --use me posts  runs specs against it
@@ -36,6 +37,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { parseArgs } from "node:util";
 import { readCoverage } from "../tests/e2e/coverage.ts";
+import { partOf } from "../tests/e2e/parts.ts";
 import { ROOT, startForum, type Forum } from "../tests/e2e/server.ts";
 
 const TIME_LIMIT_MS = 9 * 60_000;
@@ -73,7 +75,10 @@ function asPeople(call: string, env: ForumEnv): void {
 // A fresh forum with its owner, members and admin in place.
 async function openForum(phone = false): Promise<{ forum: Forum; env: ForumEnv }> {
   step("vendor cache", process.execPath, ["scripts/vendor-fetch.ts"]);
-  step("anubis build", process.execPath, ["scripts/build-anubis.ts", "--optional"]);
+  // The captcha is off here (tests/e2e/server.ts), so its program never runs:
+  // a stand-in saves compiling it. One that was built already stays.
+  const built = existsSync(join(ROOT, "anubis", "build", "stamp"));
+  step("anubis build", process.execPath, ["scripts/build-anubis.ts", built ? "--optional" : "--placeholder"]);
   const forum = await startForum(phone ? { commit: headCommit() } : {});
   const stateDir = join(forum.persistDir, "people");
   mkdirSync(stateDir, { recursive: true });
@@ -162,14 +167,16 @@ async function serve(name: string): Promise<number> {
 
 async function main(): Promise<number> {
   const started = Date.now();
-  const { values, positionals } = parseArgs({ options: { phone: { type: "boolean" }, serve: { type: "string" }, use: { type: "string" } }, allowPositionals: true });
+  const { values, positionals } = parseArgs({ options: { phone: { type: "boolean" }, part: { type: "string" }, serve: { type: "string" }, use: { type: "string" } }, allowPositionals: true });
   if (values.serve) return await serve(values.serve);
   const filter = positionals[0] ?? "";
   // The slow-phone gate wants the machine to itself and a stamped forum (that
   // turns the service worker on), so it is its own run.
   const phone = values.phone === true;
   if (phone && values.use) throw new Error("--phone starts its own forum, so leave out --use");
-  const specs = specsFor(filter, phone ? ".phone.ts" : ".e2e.ts");
+  if (phone && values.part !== undefined) throw new Error("--phone is one run of its own, so leave out --part");
+  const found = specsFor(filter, phone ? ".phone.ts" : ".e2e.ts");
+  const specs = values.part === undefined ? found : partOf(found, values.part);
   let code: number;
   if (values.use) {
     const env = JSON.parse(readFileSync(join(OUT_DIR, `serve-${values.use}.json`), "utf8")) as ForumEnv;

@@ -28,7 +28,7 @@
 // members at once, and the live connection is on, as on beta; everything else
 // is the top-level (production) config.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -86,6 +86,15 @@ async function freePort(): Promise<number> {
   });
 }
 
+// Phone notifications are on with keys made for this run only. Nothing is ever
+// sent: no check leaves a device on the list when it presses the test button.
+function pushVars(): Record<string, string> {
+  const { privateKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  const { x = "", y = "", d = "" } = privateKey.export({ format: "jwk" });
+  const point = Buffer.concat([Buffer.of(4), Buffer.from(x, "base64url"), Buffer.from(y, "base64url")]);
+  return { VAPID_PUBLIC_KEY: point.toString("base64url"), VAPID_PRIVATE_KEY: d, VAPID_SUBJECT: "https://forum.localhost" };
+}
+
 function migrate(configPath: string, persistDir: string, database: string): void {
   const run = spawnSync(process.execPath, [WRANGLER, "d1", "migrations", "apply", database, "--local",
     "--config", configPath, "--persist-to", persistDir], {
@@ -140,6 +149,7 @@ export async function startForum({ commit = "", seed }: ForumOptions = {}): Prom
     PASSWORD_PEPPER: randomBytes(32).toString("hex"),
     SETUP_SECRET: setupSecret,
     RELAY_TOKEN: randomBytes(32).toString("hex"),
+    ...pushVars(),
     CAPTCHA: "off",
     SITE_ORIGIN: baseUrl,
     ADMIN_ORIGIN: adminUrl,

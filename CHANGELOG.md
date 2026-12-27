@@ -23,6 +23,25 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Fixed
 
+- With "sign in required" on, an owner whose admin panel session had ended
+  couldn't get back in to turn it off. The panel shows its sign-in button
+  again. The forum's sign-in page also stopped asking for things a visitor
+  can't have.
+- `/users`, `/top`, `/filter` and `/pub/...` say "page not found" while their
+  feature is off, not "something went wrong".
+- The "remove banner" button on the site banner's own post no longer says
+  "make banner" when the post loads faster than the banner does.
+- Going invisible takes you off the who's online list at once again. With the
+  live connection on, it could take a minute or more.
+- Deleting an account works again for members who edited someone else's wiki
+  post. The post keeps its edit history.
+- The composer hides the poll button while polls are switched off, and a
+  refused invite code says why.
+- Making or deleting a bookmark folder and saving the rules show their message
+  again. It used to vanish right away.
+- The leaderboard has its heading again.
+- Lifting a block tells you it worked. The message used to vanish at once.
+- The ban screen counts down again when a ban has an end.
 - Anything marked hidden really is hidden now, on every page. Some boxes with
   their own layout used to stay on screen.
 - Approving a ban appeal that was already denied doesn't lift the ban anymore.

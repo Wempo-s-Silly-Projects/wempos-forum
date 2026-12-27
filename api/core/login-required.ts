@@ -130,6 +130,12 @@ export async function loginRequiredAgentResponse(
   );
 }
 
+// Browser features that ask the server something on every page, the sign-in
+// page included. A guest at a closed forum only gets a 403 for them, so their
+// page isn't told about them (signing in always loads a fresh page).
+const MEMBERS_ONLY_FEATURES: readonly string[] = ["site-texts", "banner", "custom-sidebar-sections"];
+export const featuresForGuest = (ids: readonly string[]): string[] => ids.filter((id) => !MEMBERS_ONLY_FEATURES.includes(id));
+
 // settingsForVisitor(request, env, settings) -> the public settings a guest
 // may see while login_required is on: only the switch itself, so the
 // sign-in page knows to stay put (GHSA-5f4f-35fx-gqhq: no global notice),

@@ -304,13 +304,15 @@ function finishSignIn(result         )       {
 async function submitSignIn(form                 , text           )                {
   const username = text("username");
   const password = text("password");
+  const version = state.renderVersion;
   let result;
   try {
     result = await api("/api/auth/login", { method: "POST", body: { username, password } });
   } catch (error) {
     // The right password on a banned account: show why, until when, and the
     // appeal form. This is the only way in to it for a password sign-in.
-    if (fieldOf(error, "banned") !== true) throw error;
+    // Someone who went to another page meanwhile keeps that page.
+    if (fieldOf(error, "banned") !== true || version !== state.renderVersion) throw error;
     const main = mainContent();
     main.replaceChildren();
     renderBannedScreen(main, {

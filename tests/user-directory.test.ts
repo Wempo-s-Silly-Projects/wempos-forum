@@ -28,7 +28,8 @@ import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, now, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
 import { asFake, makeFakeDocument } from "./helpers/fake-dom.ts";
 import { PAGE_SIZE, parseDirectoryQuery } from "../api/user-directory.ts";
-import { routeForPath, routeModuleId } from "#client/router.js";
+import { MODULES } from "../api/core/modules.ts";
+import { MODULE_ROUTES, OPT_IN_PAGE_MODULES, routeForPath, routeModuleId } from "#client/router.js";
 import { createAllMembersLink, createUserDirectory, directoryApiPath, directoryPagePath } from "#client/user-directory.js";
 
 let counter = 0;
@@ -168,4 +169,10 @@ test("client: the page paints rows, sort links, ranges and paging with text only
   assert.equal(empty.querySelectorAll(".empty-state").length, 1);
   assert.equal(empty.querySelector(".user-directory-pager"), null);
   assert.equal(createAllMembersLink(doc).querySelector(".user-directory-all-link").getAttribute("href"), "/users");
+});
+
+test("the pages that are off until the owner opts in match the server's list", () => {
+  const optIn = new Set(MODULES.filter((module) => module.optIn).map((module) => module.id));
+  const pages = Object.values(MODULE_ROUTES).filter((id) => optIn.has(id));
+  assert.deepEqual([...OPT_IN_PAGE_MODULES].sort(), pages.sort());
 });
