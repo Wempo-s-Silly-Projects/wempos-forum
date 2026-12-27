@@ -99,7 +99,8 @@ test("planted errors in a copy of the locale files are all caught", () => {
       let [code, key] = fresh(all, withPlaceholder);
       plant(code, key, (table(code)[key] ?? "").replace(/\{(\w+)\}/, "{$1x}"), ["placeholder"], "renamed placeholder");
       [code, key] = fresh(all, withPlaceholder);
-      plant(code, key, (table(code)[key] ?? "").replace(/\{\w+\}/, ""), ["placeholder"], "dropped placeholder");
+      // Some texts are only a placeholder ("{siteName}"): without it they are caught as empty.
+      plant(code, key, (table(code)[key] ?? "").replace(/\{\w+\}/, ""), ["placeholder", "empty"], "dropped placeholder");
       [code, key] = fresh(all, withPlaceholder);
       plant(code, key, (table(code)[key] ?? "").replace(/\{(\w+)\}/, "{$1"), ["placeholder"], "broken brace");
       if (withTag.length) {
