@@ -20,18 +20,18 @@
 
 // The feeds: home, a board and your own posts.
 import { api } from "../core/api.js";
-import { BOARD_SLUGS, boardBlurb, boardChoices, boardLabel } from "../core/boards.js";
+import { boardBlurb, boardChoices, boardLabel } from "../core/boards.js";
 import { emit } from "../core/bus.js";
 import { el, heading, panel } from "../core/dom.js";
 import { selectField } from "../core/forms.js";
 import { t } from "../core/i18n.js";
-import { moduleOptedIn, setting } from "../core/site.js";
+import { moduleOptedIn } from "../core/site.js";
 import { isStaff } from "../core/state.js";
 import { device } from "../core/storage.js";
 import { BOARDS } from "../shared/boards.js";
-import { HOMEPAGE_VIEWS, TOP_MENU_MODULE, homepageView, topMenuItems } from "../shared/top-menu.js";
 import { composer } from "../write/composer.js";
 import { boardHint } from "./board-hint.js";
+import { boardTabs, feedPath, introduction, ownMenu, viewChips, viewOf } from "./feed-top.js";
 import { PAGE_SIZE, addOlder, feedEnd, olderButton, postList, signInPrompt } from "./post-list.js";
 
 const SUGGESTIONS = "suggestions";
@@ -44,13 +44,6 @@ function spot(name, className) {
 }
 
 // ---- What's on top of home
-
-const INTERESTS = ["Online", "Themes", "Flairs", "Banners", "More"];
-const introduction = () => el("section", { class: "personal-intro" },
-  heading(t("feed.introTitle")),
-  el("p", { class: "personal-intro-copy", text: t("intro.welcome") }),
-  el("ul", { class: "personal-tags" }, INTERESTS.map((name) => el("li", { text: t(`intro.interest${name}`) }))),
-  el("span", { class: "intro-doodle", "aria-hidden": "true", text: ":3" }));
 
 const WELCOME_KEY = "wempo:welcome-banner-dismissed";
 /** The owner's hello (module "welcome"). Closing it hides this text on this device; a new text shows again. */
@@ -80,11 +73,6 @@ export const homeEnd = (user) => user && spot("settings-link");
 
 // ---- The boards, and writing a post
 
-const tab = (href, label, active, title) => el("a", { class: "feed-tab", href, title, "aria-selected": String(active), text: label });
-const boardTabs = (active) => el("div", { class: "feed-tabs" },
-  tab("/", t("feed.recentActivity"), active === "all"),
-  BOARD_SLUGS.map((slug) => tab(`/c/${slug}`, boardLabel(slug), active === slug, boardBlurb(slug))));
-
 function newPost({ label = t("feed.composerLabel"), submitLabel = t("feed.postMessage"), board = null, choices = null } = {}) {
   const fields = choices ? [selectField({ id: "post-create-new-board", name: "board", label: t("composer.category"), options: choices })] : [];
   const form = composer({ name: "post-create", id: "post-create-new-body", label, submitLabel, fields });
@@ -93,36 +81,7 @@ function newPost({ label = t("feed.composerLabel"), submitLabel = t("feed.postMe
   return panel(t(board === SUGGESTIONS ? "composer.shareSuggestion" : "composer.startConversation"), "", form);
 }
 
-// ---- Active or newest
-
-/** The chips of the owner's own menu (module "top-menu"), or null for the usual two. */
-function ownMenu(user, isHome) {
-  if (!moduleOptedIn(TOP_MENU_MODULE)) return null;
-  const items = topMenuItems(setting("top_menu"), Boolean(user));
-  return isHome
-    ? { items, home: homepageView(setting("top_menu"), setting("default_homepage")) }
-    : { items: items.filter((item) => HOMEPAGE_VIEWS.includes(item)), home: "latest" };
-}
-/** "new" or "latest" */
-const viewOf = (route, menu) => route.view ?? menu?.home ?? "latest";
-
-const CHIPS = {
-  latest: ["feed.viewActive", (base, home) => (home === "new" ? `${base}?view=latest` : base)],
-  new: ["feed.viewNewest", (base) => `${base}?view=new`],
-  bookmarks: ["nav.savedPosts", () => "/bookmarks"],
-  posted: ["feed.myPosts", () => "/mine"],
-};
-const viewChips = (base, view, menu) => el("nav", { class: "feed-views", "aria-label": t("feed.viewLabel") },
-  (menu?.items ?? HOMEPAGE_VIEWS).map((item) => {
-    const [label, address] = CHIPS[item];
-    return el("a", { class: "feed-view", href: address(base, menu?.home), "aria-current": item === view ? "page" : null, text: t(label) });
-  }));
-
 // ---- The posts
-
-const feedPath = ({ board, mine, view, before }) => "/api/posts?" + new URLSearchParams(Object.entries({
-  board, mine, sort: view === "new" ? "new" : null, before,
-}).filter(([, value]) => value));
 
 const olderPosts = (label, { nextBefore }, data) => olderButton(t(label), { ...data, before: nextBefore });
 

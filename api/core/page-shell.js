@@ -24,6 +24,7 @@
 import { adminOrigin } from "../admin-host.js";
 import { withBootAnswers } from "../boot-island.js";
 import { readStoredBranding } from "../branding.js";
+import { firstRead, readerLanguage, siteTextsRead, withFirstScreen } from "../first-screen.js";
 import { hasSaturdayFools } from "../saturday-fools.js";
 import { MCP_SETUP_PATH, pageAt, pageModule } from "../../public/js/shared/routes.js";
 import { withPageHead } from "../seo.js";
@@ -78,18 +79,27 @@ function pageMetas(env, { branding, off, on, settings, fools }) {
     "live-connection": env.LIVE_HUB ? "1" : "",
     "site-settings": Object.keys(settings).length ? JSON.stringify(settings) : "",
   };
-  return Object.entries(metas).filter(([, content]) => content)
-    .map(([name, content]) => `<meta name="${name}" content="${escapeAttribute(content)}">`).join("");
+  return Object.fromEntries(Object.entries(metas).filter(([, content]) => content));
 }
 
-function fillPage(html, env, facts) {
-  const textSize = TEXT_SIZES.get(facts.settings.default_text_size);
+const metaTags = (metas) => Object.entries(metas).map(([name, content]) => `<meta name="${name}" content="${escapeAttribute(content)}">`).join("");
+
+function fillPage(html, env, metas, settings) {
+  const textSize = TEXT_SIZES.get(settings.default_text_size);
   const emoji = emojiStylesheet(env);
   return html
     .replace("<html", () => (textSize ? `<html data-text-size="${textSize}"` : "<html"))
     // Straight to the font's own file, which costs no Worker request.
     .replace(EMOJI_LINK, () => (emoji ? `<link rel="stylesheet" href="${escapeAttribute(emoji)}">` : ""))
-    .replace("</head>", () => pageMetas(env, facts) + "</head>");
+    .replace("</head>", () => metaTags(metas) + "</head>");
+}
+
+/** The page with its start-up answers and its first screen, and the cookies they came with. */
+async function withContent(html, { env, request, page, metas, answer }) {
+  const language = readerLanguage(request, metas);
+  const readsOf = (user) => [firstRead(page, metas, user), siteTextsRead(language, metas)].filter(Boolean);
+  const ready = await withBootAnswers(html, request, page, answer, readsOf);
+  return ready.answers ? { ...ready, html: await withFirstScreen(ready.html, page, { env, metas, answers: ready.answers, language }) } : ready;
 }
 
 /**
@@ -119,8 +129,9 @@ export async function stampPage(file, env, request, url, answer) {
   if (guest) headers.set("X-Robots-Tag", NOINDEX);
   // A switched-off feature's page is a 404 that still opens the app.
   const switchedOff = file.status === 200 && off.includes(pageModule(name));
-  const filled = fillPage(html, env, { branding, off, on, settings, fools });
-  const ready = file.status === 200 && !switchedOff ? await withBootAnswers(filled, request, page, answer) : { html: filled, cookies: [] };
+  const metas = pageMetas(env, { branding, off, on, settings, fools });
+  const filled = fillPage(html, env, metas, settings);
+  const ready = file.status === 200 && !switchedOff ? await withContent(filled, { env, request, page, metas, answer }) : { html: filled, cookies: [] };
   for (const cookie of ready.cookies) headers.append("Set-Cookie", cookie);
   return new Response(ready.html, {
     status: switchedOff ? 404 : file.status, statusText: switchedOff ? "not found" : file.statusText, headers,

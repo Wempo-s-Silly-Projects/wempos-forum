@@ -29,6 +29,14 @@ const WEEK_DAYS = 7;
 
 const valueOf = (when) => new Date(when ?? NaN).getTime();
 
+// Making one of these takes longer than using it, and a page has a lot of dates.
+const formatters = new Map();
+function formatter(Kind, locale, options) {
+  const key = `${Kind.name} ${locale} ${JSON.stringify(options)}`;
+  if (!formatters.has(key)) formatters.set(key, new Kind(locale, options));
+  return formatters.get(key);
+}
+
 /** "3d 2h 14m" for what's left of a ban or a timer. Zeroes in front are left out, the minutes never are. */
 export function durationText(milliseconds, locale = currentLocale()) {
   const all = Math.max(0, Math.floor(milliseconds / MINUTE) || 0);
@@ -45,8 +53,8 @@ export function timeAgo(when, { now = Date.now(), locale = currentLocale() } = {
   // A clock that runs behind says "now", never "in 3 minutes".
   const minutes = Math.floor(Math.max(0, now - then) / MINUTE);
   const days = Math.floor(minutes / DAY_MINUTES);
-  if (days >= WEEK_DAYS) return new Date(then).toLocaleDateString(locale, { dateStyle: "medium" });
-  const words = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  if (days >= WEEK_DAYS) return formatter(Intl.DateTimeFormat, locale, { dateStyle: "medium" }).format(then);
+  const words = formatter(Intl.RelativeTimeFormat, locale, { numeric: "auto" });
   if (minutes < 1) return words.format(0, "second");
   if (minutes < HOUR_MINUTES) return words.format(-minutes, "minute");
   return minutes < DAY_MINUTES ? words.format(-Math.floor(minutes / HOUR_MINUTES), "hour") : words.format(-days, "day");
@@ -56,7 +64,7 @@ export function timeAgo(when, { now = Date.now(), locale = currentLocale() } = {
 export function shortTimeAgo(when, { now = Date.now(), locale = currentLocale() } = {}) {
   const then = valueOf(when);
   if (Number.isNaN(then)) return "";
-  const words = new Intl.RelativeTimeFormat(locale, { numeric: "auto", style: "narrow" });
+  const words = formatter(Intl.RelativeTimeFormat, locale, { numeric: "auto", style: "narrow" });
   const minutes = Math.round(Math.max(0, now - then) / MINUTE);
   if (minutes < 1) return words.format(0, "second");
   if (minutes < HOUR_MINUTES) return words.format(-minutes, "minute");
@@ -69,7 +77,7 @@ export function shortTimeAgo(when, { now = Date.now(), locale = currentLocale() 
 /** The whole date and time. */
 export function fullTime(when, locale = currentLocale()) {
   const then = valueOf(when);
-  return Number.isNaN(then) ? "" : new Date(then).toLocaleString(locale, { dateStyle: "long", timeStyle: "short" });
+  return Number.isNaN(then) ? "" : formatter(Intl.DateTimeFormat, locale, { dateStyle: "long", timeStyle: "short" }).format(then);
 }
 
 /** <time> that says how long ago, with the whole date as its tooltip. text: timeAgo or shortTimeAgo. */

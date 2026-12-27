@@ -52,7 +52,7 @@ function readRequest(request, path) {
 }
 
 /** What the page would still ask for once it knows who is looking at which post. */
-function laterPaths({ session, post }) {
+function laterPaths(session, post) {
   const user = session?.user;
   const paths = [];
   if (post && !post.parent) {
@@ -66,12 +66,16 @@ function laterPaths({ session, post }) {
 }
 
 /**
- * `html` with the answers in it, and the cookies those answers wanted to set.
- * `page` is what the address opens; `answer(request)` asks this Worker.
+ * `html` with the answers in it, the cookies those answers wanted to set, and
+ * the data of the ones that went well (null when the page gets none).
+ * `answer(request)` asks this Worker. `readsOf(user)` lists what this page asks
+ * for besides what every page does; it's asked once without a member and, when
+ * there is one, once with.
  */
-export async function withBootAnswers(html, request, page, answer) {
-  if (!wantsAnswers(request, html)) return { html, cookies: [] };
+export async function withBootAnswers(html, request, page, answer, readsOf = () => []) {
+  if (!wantsAnswers(request, html)) return { html, cookies: [], answers: null };
   const entries = {};
+  const answers = {};
   const cookies = [];
   // Keeps one answer for the page; gives back its data when it went well.
   const ask = async (path) => {
@@ -79,25 +83,27 @@ export async function withBootAnswers(html, request, page, answer) {
       const reply = await answer(readRequest(request, path));
       cookies.push(...reply.headers.getSetCookie());
       const type = reply.headers.get("Content-Type") ?? "";
-      if (!type.includes("json")) {
+      // Something broke here: the app asks for it again by itself.
+      if (reply.status >= 500 || !type.includes("json")) {
         await reply.body?.cancel();
         return null;
       }
       const body = await reply.text();
       entries[path] = { s: reply.status, t: type, b: body };
-      return reply.status === 200 ? JSON.parse(body) : null;
+      if (reply.status !== 200) return null;
+      answers[path] = JSON.parse(body);
+      return answers[path];
     } catch (error) {
       console.error("a start-up answer is missing:", error instanceof Error ? error.name : "unknown");
       return null;
     }
   };
-  // A post is about 5 database queries and fits; a feed is about 30 and doesn't.
-  const [session, post] = await Promise.all([
-    ask("/api/session"),
-    page.name === "post" && Number.isSafeInteger(page.id) ? ask(`/api/posts/${page.id}`) : null,
-    ...["/api/setup/status", "/api/version", "/api/emoji"].map(ask),
-  ]);
-  await Promise.all(laterPaths({ session, post }).map(ask));
+  const ownReads = readsOf(null);
+  // A batch counts as one query, so a feed (about 10) fits into the 50 a request may make.
+  const [session] = await Promise.all(["/api/session", "/api/setup/status", "/api/version", "/api/emoji", ...ownReads].map(ask));
+  const memberReads = session?.user ? readsOf(session.user).filter((path) => !ownReads.includes(path)) : [];
+  const post = page.name === "post" ? answers[`/api/posts/${page.id}`] : null;
+  await Promise.all([...memberReads, ...laterPaths(session, post)].map(ask));
   const data = JSON.stringify(entries).replace(ESCAPED, escapeCharacter);
-  return { html: html.replace(ANCHOR, () => `<script type="application/json" id="boot-data">${data}</script>${ANCHOR}`), cookies };
+  return { html: html.replace(ANCHOR, () => `<script type="application/json" id="boot-data">${data}</script>${ANCHOR}`), cookies, answers };
 }

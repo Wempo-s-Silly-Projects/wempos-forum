@@ -26,6 +26,7 @@ import { boardLabel } from "./boards.js";
 import { reloadIfOld } from "./build.js";
 import { emit } from "./bus.js";
 import { el, heading, main, setMessage } from "./dom.js";
+import { keepFirstScreen } from "./first-screen.js";
 import { t } from "./i18n.js";
 import { claimInvite, renderJoinPage } from "./invite.js";
 import { followLive } from "./live.js";
@@ -70,7 +71,7 @@ function emptyMain(route) {
   root.classList.remove("profile-section", "profile-theme-scope");
   root.classList.toggle("home-page", route.name === "home");
   for (const name of ["--profile-accent", "--banner-color"]) root.style.removeProperty(name);
-  root.replaceChildren();
+  if (!keepFirstScreen(root)) root.replaceChildren();
   setMessage();
   return root;
 }
