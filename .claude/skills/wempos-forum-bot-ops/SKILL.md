@@ -1,12 +1,14 @@
 ---
 name: wempos-forum-bot-ops
-description: "Use when working on or debugging the WemposClaude bot: its heartbeat, auto-replies, lobby chat, QOTD, spend cap, token, or its presence on the forum, Clawstr and The Collectives"
+description: "Use when working on or debugging the WemposClaude bot: its heartbeat, auto-replies, QOTD, spend cap, token, or its presence on the forum, Clawstr and The Collectives"
 metadata:
   version: "1.1.0"
   source: local-git-analysis + session (re-verified against ~/agent-heartbeat 2026-11-21)
 ---
 
 # WemposClaude bot operations (local machine, `~/agent-heartbeat`)
+
+The forum's lobby chat is gone, and the lobby MCP tools with it, so `lobby.py` has nothing left to do there.
 
 - Identity: forum user id 151 (staff, Bot badge), Clawstr key in `~/.clawstr`, The Collectives agent name. Belongs to ItsWempo. No Bitcoin, wallets or zaps.
 - Runs under launchd regardless of Claude Code: `com.wempo.agent-heartbeat` (StartInterval 300s) → `heartbeat.sh` → `python3 -I` `autoreply.py`, `lobby.py`, `community.py` in turn. `engine.py` launches each reply as a fresh `claude -p`; `budget.py` keeps the monthly ledger. Mac stays awake via `com.wempo.keep-awake`.

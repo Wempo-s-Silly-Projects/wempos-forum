@@ -298,7 +298,7 @@ existing table kept its row count.
 8. **ship**: the forum release with the driver (Wempo's OK, the normal
    release gate).
 9. **unfreeze**: unset `MAINTENANCE_MODE`, click through sign-in, a post, a
-   reply, an image, a DM.
+   reply, an image.
 - **rollback**: delete `TURSO_DATABASE_URL` from the Worker. it goes
   straight back to D1, which still holds everything up to the freeze.
   writes made on Turso after the unfreeze would need copying back (`turso

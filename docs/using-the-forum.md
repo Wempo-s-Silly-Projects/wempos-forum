@@ -37,7 +37,7 @@ open it before you sign up. your welcome card will say who invited you, and
 they get a notification. nothing about it is shown publicly.
 
 want extra protection? turn on **two-factor sign-in** in your settings
-(**Account & data**): you'll use an authenticator app, plus a set of one-time
+(**two-factor & passkeys**): you'll use an authenticator app, plus a set of one-time
 backup codes in case you lose your phone. each backup code works once, and
 they're only shown when you create them, so write them down. when you set it
 up you can tick **use SHA-256** for a stronger code, but only if your app
@@ -49,7 +49,7 @@ does not); left unticked it works with every app.
 the header at the top of every page has:
 
 - the forum's name, which takes you home,
-- **browse**: Suggestions, deleted posts, leaderboard, rules and tags,
+- **browse**: Suggestions, leaderboard, rules, tags and all the boards,
 - **saved posts**, **my posts**, **account settings** and the notification
   bell (when you're signed in),
 - **account**: your profile, the keyboard shortcuts list and **sign out**
@@ -58,8 +58,8 @@ the header at the top of every page has:
 
 on a phone, a bar along the bottom shows **home**, **my posts**, **alerts**,
 your profile (or **sign in**) and **more**. **more** holds the browse links,
-saved posts, settings, the keyboard shortcuts list, sign out and the
-language menu.
+the boards, saved posts, settings, the keyboard shortcuts list, sign out and
+the language menu.
 
 ## the boards
 
@@ -83,7 +83,6 @@ page always shows the whole thing.
 - **drafts save themselves** in your browser while you type, so a refresh
   never loses your words. when a draft comes back you'll see when it was saved
   and a **discard draft** button.
-- **preview** shows your post exactly as it will look.
 - **formatting**: the **formatting help** link under the box lists all the
   markup the forum understands (bold, italics, lists, quotes, links, code
   blocks and more).
@@ -109,8 +108,7 @@ page always shows the whole thing.
   offers **lower the caps**. nothing changes unless you press it, and
   **undo** puts your original back.
 - **editing**: you can edit your posts later; edited posts show "(edited)" and
-  a public **history**. the history marks the words that were added
-  (underlined) and removed (struck through) in each version. cancelling an
+  a public **history** with the earlier versions, newest first. cancelling an
   edit after you've changed something asks before throwing your changes away.
 
 ## reading posts
@@ -119,7 +117,7 @@ a post keeps four buttons: **like**, **dislike**,
 **share** and **more**. **more** holds everything else, in groups:
 
 - **following**: subscribe, mute post, save post.
-- **sharing**: copy link, and a link to the post.
+- **sharing**: copy link (when **share** doesn't already do that).
 - **this post**: edit, delete, report and edit tags (when they apply to you).
 
 menus open with their button and close with Esc, which puts you back on the
@@ -139,15 +137,12 @@ other things you'll find on a post:
   the post** (each when it applies); posts with 8 or more replies
   also list every reply there, with its author and how long ago it was
   posted. whether jump to is open is remembered in this browser until you
-  sign out. **fold all replies** and **filter replies** sit beside it.
+  sign out. **filter replies** sits beside it.
 - replies from the post's author carry an **author** chip; your own replies
   carry a **you** chip. members who joined in the last 7 days carry a
   **new 👋** chip.
-- **fold** a reply (or **fold all replies**, in the toolbar) to shrink it to
-  its author line.
 - **filter replies**: on posts with three or more replies, type a word to
   show only the replies that mention it.
-- **show spoilers** uncovers every spoiler in a post at once.
 - **posts in another language** show up translated into yours, with a
   "translated from …" note under them. hit **show original** to see what the
   author actually wrote (and **show translation** to flip back). code, links,
@@ -174,9 +169,11 @@ remembered in this browser until you sign out.
 ### keyboard shortcuts
 
 once you're inside a post, **J** and **K** move to the next and previous
-reply. the **keyboard shortcuts** link beside that hint (also in the
-**account** menu) lists every key the forum knows, including Ctrl+Enter, the
-image viewer's arrow keys, and Esc.
+reply. three more work on every page: **/** goes to the search box, **G** then
+**H** goes home, and **?** shows the whole list, including Ctrl+Enter, the
+image viewer's arrow keys, and Esc. that list also has a switch that turns
+the single-key shortcuts off. **keyboard shortcuts** in the **account** menu
+has the list of page keys too.
 
 ## reactions, saving and following
 
@@ -215,7 +212,8 @@ on the same post are grouped into one row. the notifications page groups
 everything under today, yesterday and earlier, shows when each one arrived,
 and has an **unread only** checkbox.
 
-you choose which kinds can reach you under **settings → notifications**.
+you choose which kinds can reach you under **account settings →
+notifications**.
 decisions about your account, like appeal results, always arrive.
 
 ## who's online
@@ -260,31 +258,29 @@ avatars and profile CSS are reviewed by the admins before they show publicly.
 ## settings
 
 **account settings** has its own page (`/?settings`), linked from the header
-(on phones, from **more**). it has a **find a setting** box and a **jump to a
-section** list, and four groups:
+(on phones, from **more**). it has a **find a setting** box and these tabs:
 
-- **appearance & reading** (saved in this browser only):
-  - **appearance**: light or dark theme, text size (default, large, larger),
-    square corners, line spacing, always-underlined links, **Easy-reading
-    spacing** (more space between letters, words, lines and paragraphs),
-    and high contrast (auto, on, off). **reset appearance** puts every
-    display choice back to the default (your theme and language are left
-    alone).
-- **notifications**:
-  - **notification types**: the optional unread count in the browser tab
-    title (this device only, off until you turn it on) sits at the top,
-    then one checkbox for each kind of notification (replies to your posts,
-    replies on posts you subscribed to, mentions in posts, new posts from members you follow, friends who joined with your invite link). everything starts ticked.
-- **people & privacy**:
-  - **blocks**: members you've blocked. their posts and messages stay out of
-    your view everywhere.
-  - **following**: the members you follow, with **unfollow**.
-  - **Who's Online**: go invisible if you'd rather not appear on the roster.
-    your messages and notifications still arrive.
-- **Account & data**: change your password, two-factor sign-in, backup
-  codes, signed-in devices (sign out everywhere else), **download my data**,
-  **invite a friend** (your own `/join?ref=<you>` link) and delete your
-  account.
+- **profile**: your bio, links, pronouns, colours, status and picture.
+- **account & data**: the Accounts v2 upgrade, hiding your profile,
+  **download my data** and deleting your account.
+- **security**: your password, a recovery email, and signed-in devices (sign
+  out everywhere else).
+- **two-factor & passkeys**: two-factor sign-in, backup codes and passkeys.
+- **appearance & reading** (saved in this browser only): light or dark theme,
+  text size, square corners, line spacing, always-underlined links,
+  **easy-reading spacing** (more space between letters, words, lines and
+  paragraphs), high contrast (auto, on, off) and the translated posts.
+  **reset appearance** puts every display choice back to the default (your
+  theme and language are left alone).
+- **fun stuff**: switches for the forum's little extras.
+- **notifications**: the optional unread count in the browser tab title (this
+  device only, off until you turn it on), then one checkbox for each kind of
+  notification. everything starts ticked.
+- **people & privacy**: the members you've blocked, the members you follow,
+  **Who's Online** (go invisible if you'd rather not appear on the roster;
+  your notifications still arrive) and **invite a friend** (your own
+  `/join?ref=<you>` link).
+- **moderation**: what happened on your account, if anything did.
 
 **language** lives in the header (on phones, at the end of **more**). the
 forum is translated into 73 languages, each listed by its own name. Arabic,
@@ -306,7 +302,7 @@ included).
 ### signing out
 
 signing out clears your drafts, read marks, GIF
-recents, recent searches, the post outline setting, your
+recents, recent searches, whether **jump to** was open, your
 Mastodon server and dismissed cards from this browser. device settings like
 theme, text size and language stay.
 

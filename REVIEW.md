@@ -1,13 +1,13 @@
 # Review instructions
 
 Failure in this repo means someone sees what they shouldn't (a hidden post, a
-banned or blocked member, a private message, another member's data), someone
+banned or blocked member, another member's data), someone
 acts as another member, or the live site or its database breaks. Those are
 always Important.
 
 ## Always check
 
-- Every new read that returns posts, replies, members or chat uses the helpers
+- Every new read that returns posts, replies or members uses the helpers
   in `api/core/visibility.js` and `api/core/blocks.js`.
 - User text reaches the page through `textContent`, never an HTML sink.
 - SQL values are bound, not joined into the query.

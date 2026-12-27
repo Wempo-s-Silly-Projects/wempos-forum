@@ -69,7 +69,7 @@ then add the plugins listed in its `PLUGINS.md`.
 ## making a change
 
 1. fork the repo (or create a branch if you have access). branch off `development`
-   with a short, descriptive name, like `fix-chat-badge`.
+   with a short, descriptive name, like `fix-bell-count`.
 2. make your change. keep it focused: one fix or feature per pull request.
 3. add or update tests. bug fixes should come with a test that fails without
    the fix.
@@ -201,7 +201,7 @@ types: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`, `ci`.
 examples:
 
 ```
-fix: keep the chat badge in sync after muting a group
+fix: keep the bell count right after muting a post
 docs: explain backup codes in the member guide
 ```
 
