@@ -25,7 +25,7 @@
 // Secrets are random per run; the Anubis check is off (CAPTCHA=off) like in
 // `pnpm dev`, because a browser check can't solve a proof-of-work captcha
 // in a fixed time. Rate limits are raised so one machine can play many
-// members at once; everything else is the top-level (production) config.
+// members at once; the generated config adds the beta live hub locally, without touching beta or production.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -54,7 +54,23 @@ export interface Forum {
 // wrangler.toml with every [ratelimits.simple] limit raised; same file
 // otherwise, written next to it so relative paths (main, assets) still work.
 export function e2eConfigText(toml: string): string {
-  return toml.replace(/^(\s*limit\s*=\s*)\d+/gm, `$1${E2E_RATE_LIMIT}`);
+  const raised = toml.replace(/^(\s*limit\s*=\s*)\d+/gm, `$1${E2E_RATE_LIMIT}`);
+  // The browser tests exercise the beta-only live connection. Keep the real
+  // production config unchanged; add its Durable Object binding and migration
+  // only to this throwaway local config, before Wrangler enters [env.beta].
+  const beta = "\\n# ---------------------------------------------------------------------------\\n# BETA";
+  const at = raised.indexOf(beta);
+  if (at < 0) throw new Error("wrangler.toml: cannot find the beta config boundary");
+  return `${raised.slice(0, at)}
+# E2E-only: beta's live connection, on the isolated local workerd instance.
+[[durable_objects.bindings]]
+name = "LIVE_HUB"
+class_name = "LiveHub"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["LiveHub"]
+${raised.slice(at)}`;
 }
 
 async function freePort(): Promise<number> {
