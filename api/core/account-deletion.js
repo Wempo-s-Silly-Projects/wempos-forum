@@ -23,13 +23,13 @@
 // (attachments and post_edits have no ON DELETE, banned_ips has no foreign key), must run in
 // this order, or are personal enough that the erase shouldn't lean on foreign
 // keys being on. The user row goes last, so callers check the last result.
-import { archivePostsStatement } from "./archive.js";
+import { markDeletedPostsStatement } from "./archive.js";
 import { AUTO_TRANSLATE_OFF_PREFIX, HIDE_PROFILE_PREFIX } from "./member-prefs.js";
 
-// Everything the cascade takes: the member's posts, and other members'
-// replies and sub-replies underneath them.
-const DOOMED_POSTS = "p.author_id = ? OR p.parent_id IN (SELECT id FROM posts WHERE author_id = ?) " +
-  "OR p.parent_id IN (SELECT id FROM posts WHERE parent_id IN (SELECT id FROM posts WHERE author_id = ?))";
+// Other members' replies and sub-replies that the cascade takes along. The
+// member's own posts leave nothing: nobody is left to send them again.
+const REPLIES_TAKEN_ALONG = "p.author_id != ? AND (p.parent_id IN (SELECT id FROM posts WHERE author_id = ?) " +
+  "OR p.parent_id IN (SELECT id FROM posts WHERE parent_id IN (SELECT id FROM posts WHERE author_id = ?)))";
 
 // Tags belong to the forum: they move to the owner, or else another admin.
 const TAG_HEIR = "SELECT id FROM users WHERE id != ? AND role IN ('admin', 'moderator') ORDER BY (role = 'admin') DESC, id LIMIT 1";
@@ -57,13 +57,14 @@ const ERASE_SQL = Object.freeze([
 
 /**
  * @param {number} userId
- * @param {{ at: number, archive?: { reason: string, byId?: number | null, byName?: string | null } }} options
- *   `at` is the deletion time in seconds; `archive` keeps the posts in post_archive.
+ * @param {{ at: number, mark?: { reason: string, byId?: number | null } }} options
+ *   `at` is the deletion time in seconds; `mark` leaves an empty marker
+ *   for other members' replies that go too (core/archive.js).
  */
-export function accountDeletionStatements(database, userId, { at, archive = null }) {
+export function accountDeletionStatements(database, userId, { at, mark = null }) {
   const run = (sql, ...binds) => database.prepare(sql).bind(...binds);
   return [
-    ...(archive ? [archivePostsStatement(database, { where: DOOMED_POSTS, binds: [userId, userId, userId], at, ...archive })] : []),
+    ...(mark ? [markDeletedPostsStatement(database, { where: REPLIES_TAKEN_ALONG, binds: [userId, userId, userId], at, ...mark })] : []),
     ...ERASE_SQL.map((sql) => run(sql, userId)),
     // The consent record stays (it holds nothing about the child but the id);
     // closing it starts its 3-year clock.

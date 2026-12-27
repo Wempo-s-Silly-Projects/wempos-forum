@@ -34,6 +34,7 @@
 import { requireAdmin, requireCsrf } from "./core/auth.js";
 import { db, isoTime, nowSeconds, rows, scalar, wroteRow } from "./core/db.js";
 import { HttpError, fail, json, rateLimit, readJson } from "./core/http.js";
+import { removeCopiesStatements } from "./core/removed-pictures.js";
 import { ROLE_OWNER_DB } from "./core/roles.js";
 import { routesFrom } from "./core/routes.js";
 import { notifyStatement } from "./notifications.js";
@@ -137,26 +138,15 @@ async function assertPostsExist(database, ids) {
   if (missing.length) throw new HttpError(404, `couldn't find post ${missing.join(", ")}.`);
 }
 
-// A held upload stays in the database (its trigger would refuse the whole
-// batch), but nobody is shown it: its file is shut out like the others.
-const NOT_HELD = "NOT EXISTS (SELECT 1 FROM legal_holds h WHERE (h.target_kind = 'post' AND h.target_id = attachments.post_id) " +
-  "OR (h.target_kind = 'user' AND h.target_id = attachments.created_by))";
-
 // Hides the posts, with a hold so nothing brings them back by itself; shuts
 // their files out for good; and deletes every copy of those files.
-function removalStatements(database, { posts, files, ownerId, requestId, now }) {
+function removalStatements(database, { posts, hashes, ownerId, requestId, now }) {
   const run = (sql, ...binds) => database.prepare(sql).bind(...binds);
   return [
     run(`UPDATE posts SET visibility = 'hidden' WHERE id ${IN_LIST}`, posts),
     run("INSERT OR IGNORE INTO mod_holds (target_kind, target_id, holder_kind, holder_id, created_at) " +
       `SELECT CASE WHEN parent_id IS NULL THEN 'post' ELSE 'reply' END, id, 'staff', ?, ? FROM posts WHERE id ${IN_LIST}`, ownerId, now, posts),
-    // "WHERE true" is how SQLite tells an upsert after SELECT from a join.
-    run("INSERT INTO revoked_attachment_hashes (hash, revoked_at, revoked_by) SELECT value, ?, ? FROM json_each(?) WHERE true " +
-      "ON CONFLICT(hash) DO UPDATE SET revoked_at = excluded.revoked_at, revoked_by = excluded.revoked_by", now, ownerId, files),
-    run("INSERT OR IGNORE INTO ncii_hashes (hash, request_id, created_at) SELECT value, ?, ? FROM json_each(?)", requestId, now, files),
-    run(`DELETE FROM attachments WHERE hash ${IN_LIST} AND ${NOT_HELD}`, files),
-    run(`DELETE FROM gifs WHERE hash ${IN_LIST}`, files),
-    run(`DELETE FROM community_emoji WHERE hash ${IN_LIST}`, files),
+    ...removeCopiesStatements(database, hashes, { ownerId, requestId, now }),
   ];
 }
 
@@ -178,7 +168,7 @@ async function remove(request, env, ctx, idText) {
   ).bind(files, posts)));
   const [ownerId, now] = [Number(user.id), nowSeconds()];
   const results = await database.batch([
-    ...removalStatements(database, { posts, files, ownerId, requestId, now }),
+    ...removalStatements(database, { posts, hashes, ownerId, requestId, now }),
     database.prepare("UPDATE ncii_requests SET status = 'removed', decided_at = ?, decided_by = ?, removed_posts = ?, removed_copies = ? WHERE id = ? AND status = 'open'")
       .bind(now, ownerId, ids.length, copies, requestId),
   ]);

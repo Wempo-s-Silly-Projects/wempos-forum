@@ -17,7 +17,7 @@ metadata:
 - `worker.js`: single Workers entry. Order: `*.workers.dev` → 301 to the forum's own address; maintenance page; admin host; `/api/*` → `routeApi` → `dispatch(API_HANDLERS, …)` (`api/core/http.js`); `/mcp`, `/a2a` and the other documents for programs; the browser check; everything else → `env.ASSETS`, where `stampPage` (`api/core/page-shell.js`) gives HTML its `app-build` tag + `no-store`.
 - `api/*.js`: one feature per module exporting a `handle…Routes(request, env, url, path, method, ctx)` that returns `null`/`undefined` when the path isn't its own; add it to `API_HANDLERS`. Most are a table of routes (`routesFrom`, `api/core/routes.js`).
 - `api/core/*.js`: what features share (auth, http, crypto, passwords, visibility, blocks, shapers, spoilers, writers, db).
-- `public/js`: ES modules, one folder per area (`read`, `write`, `members`, `desk`, `chat`, `fun`, `text`), each with an `index.js` that names its pages and actions; `core/` is what they share, `shared/` is also used by the Worker. One `api()` fetch wrapper in `public/js/core/api.js` (fetch only, XHR banned). Strings via `t()` from `public/js/core/i18n.js`, locales in `public/locales/*.json`.
+- `public/js`: ES modules, one folder per area (`read`, `write`, `members`, `desk`, `online`, `fun`, `text`), each with an `index.js` that names its pages and actions; `core/` is what they share, `shared/` is also used by the Worker. One `api()` fetch wrapper in `public/js/core/api.js` (fetch only, XHR banned). Strings via `t()` from `public/js/core/i18n.js`, locales in `public/locales/*.json`.
 - Every source file starts with the 19-line AGPLv3 notice (`//` JS, `/* */` CSS); `tests/license-headers.test.js` enforces it on scripts.
 
 ## Client laws

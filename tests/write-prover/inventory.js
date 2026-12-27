@@ -84,7 +84,7 @@ function examples(pattern) {
 }
 
 /** Every address worth trying. One that ends in a slash is the start of longer ones. */
-function addresses() {
+export function addresses() {
   const all = new Set(sources().flatMap(spelled).flatMap(examples));
   for (const path of [...all]) if (path.endsWith("/")) for (const rest of ["1", "member", "1/member"]) all.add(path + rest);
   return [...all].filter((path) => /^\/[\w./:@-]*$/.test(path)).sort();
@@ -119,3 +119,7 @@ export function covers(action, { method, path }) {
   const pattern = template.split("?")[0].replace("/:anything", "(?:/.*)?").replace(/:(\w+)/g, (_, name) => PARTS[name]);
   return verb === method && new RegExp(`^${pattern}$`).test(path);
 }
+
+/** Every name the build reads from the part of an address after the "?". */
+export const queryNames = () => [...new Set(sources().flatMap((text) =>
+  [...text.matchAll(/(?:searchParams|params|query)\.(?:get|getAll|has)\("([^"]+)"\)/g)].map(([, name]) => name)))].sort();

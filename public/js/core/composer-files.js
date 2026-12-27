@@ -34,12 +34,15 @@ function refusal({ type, size, name }, count) {
   return count >= MAX_PICTURES ? tn("attachments.tooMany", MAX_PICTURES, { name }) : null;
 }
 
-/** Picked, pasted or dropped files go through here: { files, notices }, a notice for each one left out. */
-export function addPictures(current, picked) {
+/**
+ * Picked, pasted or dropped files go through here: { files, notices }, a
+ * notice for each one left out. taken: places something else already uses.
+ */
+export function addPictures(current, picked, taken = 0) {
   const files = [...current];
   const notices = [];
   for (const file of picked) {
-    const why = refusal(file, files.length);
+    const why = refusal(file, files.length + taken);
     if (why) notices.push(why);
     else files.push(file);
   }

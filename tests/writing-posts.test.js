@@ -229,17 +229,19 @@ test("a wiki can be edited by others until it stops being one", async () => {
   assert.equal((await bob("posts/1", "PATCH", { body: "worse" })).status, 403);
 });
 
-test("deleting a reply keeps the replies under it; deleting a post takes them all, archived", async () => {
+test("deleting a reply keeps the replies under it; deleting a post takes them all, and keeps no copy", async () => {
   const { run, post, ann, bob } = await forum();
   post(1, ANN);
   post(2, BOB, { parent: 1 });
   post(3, ANN, { parent: 2 });
+  run("UPDATE posts SET idempotency_key = 'key-' || id, board = 'general' WHERE id IN (1, 3)");
   assert.equal((await ann("posts/2", "DELETE")).status, 403);
   assert.deepEqual((await bob("posts/2", "DELETE")).body, { deleted: true });
   assert.equal(run("SELECT parent_id FROM posts WHERE id = 3")[0].parent_id, 1);
   await ann("posts/1", "DELETE");
   assert.equal(run("SELECT COUNT(*) AS n FROM posts")[0].n, 0);
-  assert.equal(run("SELECT COUNT(*) AS n FROM post_archive")[0].n, 3);
+  const marker = (id) => ({ id, author_name: "removed", body: "", board: null, deleted_by_name: null, visibility: "hidden", idempotency_key: `key-${id}` });
+  assert.deepEqual(run("SELECT original_post_id AS id, author_name, body, board, deleted_by_name, visibility, idempotency_key FROM post_archive ORDER BY 1").map((row) => ({ ...row })), [marker(1), marker(3)]);
 });
 
 test("reactions, suggestion status and a post's link", async () => {

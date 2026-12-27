@@ -44,6 +44,21 @@ This is a real change to the forum's privacy posture, so here it is plainly:
 `docs/security-requirements.md` and `docs/using-the-forum.md` say the same in
 shorter form.
 
+## When jsDelivr is blocked
+
+Ad blockers and some school or work networks refuse `cdn.jsdelivr.net`. The
+forum's start-up needs six of these files, so (since 2026-12-26):
+
+- The service worker (`cacheCdn` in `public/sw.js`) gives jsDelivr five
+  seconds, then asks the forum's own address for the same file:
+  `/cdn-copy/npm/<package>@<version>/<file>` (`api/cdn-copy.js`). That route
+  answers only for the pinned files, checks the same sha384, and passes
+  nothing about the visitor on. The worker checks the hash again and stores
+  the file, so a visitor asks once per file.
+- A browser without the service worker (some private windows) can't be helped
+  that way, because the import map can't change after the page starts. It shows
+  `#boot-notice`, which names the blocked address.
+
 ## How it is wired
 
 - **ES modules** import `/js/vendor/…` paths. The inline
@@ -111,8 +126,6 @@ about visitors reaches Iconify. The list and the licence manifest are in
 
 | Package | Version | Licence | Files under `/js/vendor/` |
 |---|---|---|---|
-| [@floating-ui/core](https://www.jsdelivr.com/package/npm/@floating-ui/core?version=1.8.0) | 1.8.0 | MIT | `floating-ui.core.umd.min.js` |
-| [@floating-ui/dom](https://www.jsdelivr.com/package/npm/@floating-ui/dom?version=1.8.0) | 1.8.0 | MIT | `floating-ui.dom.umd.min.js` |
 | [@formkit/auto-animate](https://www.jsdelivr.com/package/npm/@formkit/auto-animate?version=0.11.0) | 0.11.0 | MIT | `auto-animate.js` |
 | [@google/model-viewer](https://www.jsdelivr.com/package/npm/@google/model-viewer?version=4.4.0) | 4.4.0 | Apache-2.0 AND BSD-3-Clause AND MIT | `model-viewer.min.js` |
 | [@melloware/coloris](https://www.jsdelivr.com/package/npm/@melloware/coloris?version=0.26.0) | 0.26.0 | MIT | `coloris.min.css` |
@@ -128,7 +141,6 @@ about visitors reaches Iconify. The list and the licence manifest are in
 | [canvas-txt](https://www.jsdelivr.com/package/npm/canvas-txt?version=5.0.2) | 5.0.2 | MIT | `canvas-txt.js` |
 | [client-zip](https://www.jsdelivr.com/package/npm/client-zip?version=2.6.0) | 2.6.0 | MIT | `client-zip.js` |
 | [colord](https://www.jsdelivr.com/package/npm/colord?version=2.14.1) | 2.14.1 | MIT | `colord-a11y.mjs`, `colord.mjs` |
-| [countup.js](https://www.jsdelivr.com/package/npm/countup.js?version=2.10.1) | 2.10.1 | MIT | `countUp.js` |
 | [cropperjs](https://www.jsdelivr.com/package/npm/cropperjs?version=2.3.1) | 2.3.1 | MIT | `cropper.esm.js` |
 | [cursor-effects](https://www.jsdelivr.com/package/npm/cursor-effects?version=1.0.18) | 1.0.18 | MIT | `cursor-effects.browser.js` |
 | [dompurify](https://www.jsdelivr.com/package/npm/dompurify?version=3.5.1) | 3.5.1 | MPL-2.0 OR Apache-2.0 | `purify.min.js` |
@@ -136,9 +148,7 @@ about visitors reaches Iconify. The list and the licence manifest are in
 | [exifr](https://www.jsdelivr.com/package/npm/exifr?version=7.1.3) | 7.1.3 | MIT | `exifr/lite.esm.mjs` |
 | [franc-min](https://www.jsdelivr.com/package/npm/franc-min?version=6.2.0) | 6.2.0 | MIT | `franc-min/data.js`, `franc-min/expressions.js` |
 | [fuzzysort](https://www.jsdelivr.com/package/npm/fuzzysort?version=4.0.2) | 4.0.2 | MIT | `fuzzysort.min.js` |
-| [headroom.js](https://www.jsdelivr.com/package/npm/headroom.js?version=0.12.0) | 0.12.0 | MIT | `headroom.js` |
 | [hls.js](https://www.jsdelivr.com/package/npm/hls.js?version=1.7.5) | 1.7.5 | Apache-2.0 | `hls.light.min.mjs` |
-| [idb-keyval](https://www.jsdelivr.com/package/npm/idb-keyval?version=6.3.0) | 6.3.0 | Apache-2.0 | `idb-keyval.js` |
 | [is-animated](https://www.jsdelivr.com/package/npm/is-animated?version=3.0.22) | 3.0.22 | MIT | `is-animated/` (5 files) |
 | [json-formatter-js](https://www.jsdelivr.com/package/npm/json-formatter-js?version=2.5.23) | 2.5.23 | MIT | `json-formatter.umd.js` |
 | [katex](https://www.jsdelivr.com/package/npm/katex?version=0.19.1) | 0.19.1 | MIT | `katex/` (22 files) |
@@ -147,10 +157,8 @@ about visitors reaches Iconify. The list and the licence manifest are in
 | [mermaid](https://www.jsdelivr.com/package/npm/mermaid?version=13.0.0) | 13.0.0 | MIT | `mermaid.min.js` |
 | [minidenticons](https://www.jsdelivr.com/package/npm/minidenticons?version=4.2.1) | 4.2.1 | MIT | `minidenticons.js` |
 | [minisearch](https://www.jsdelivr.com/package/npm/minisearch?version=7.2.0) | 7.2.0 | MIT | `minisearch.js` |
-| [nanoevents](https://www.jsdelivr.com/package/npm/nanoevents?version=10.0.0) | 10.0.0 | MIT | `nanoevents.js` |
 | [node-vibrant](https://www.jsdelivr.com/package/npm/node-vibrant?version=4.0.4) | 4.0.4 | MIT | `node-vibrant/` (4 files) |
 | [@vibrant/*](https://www.jsdelivr.com/package/npm/@vibrant/core?version=4.0.4) (color, core, generator-default, image, image-browser, quantizer-mmcq, types, worker) | 4.0.4 | MIT | `vibrant/` (20 files, bare-mapped) |
-| [nprogress](https://www.jsdelivr.com/package/npm/nprogress?version=0.2.0) | 0.2.0 | MIT | `nprogress.js` |
 | [plyr](https://www.jsdelivr.com/package/npm/plyr?version=3.8.5) | 3.8.5 | MIT | `plyr.css`, `plyr.min.mjs` |
 | [prismjs](https://www.jsdelivr.com/package/npm/prismjs?version=1.30.0) | 1.30.0 | MIT | `prism-command-line.min.js` |
 | [punycode](https://www.jsdelivr.com/package/npm/punycode?version=2.3.1) | 2.3.1 | MIT | `punycode/punycode.es6.js` |
@@ -159,9 +167,6 @@ about visitors reaches Iconify. The list and the licence manifest are in
 | [signature_pad](https://www.jsdelivr.com/package/npm/signature_pad?version=5.1.9) | 5.1.9 | MIT | `signature_pad.umd.min.js` |
 | [splitting](https://www.jsdelivr.com/package/npm/splitting?version=1.1.0) | 1.1.0 | MIT | `splitting.min.js` |
 | [svg-pan-zoom](https://www.jsdelivr.com/package/npm/svg-pan-zoom?version=3.6.2) | 3.6.2 | BSD-2-Clause | `svg-pan-zoom.min.js` |
-| [tablesort](https://www.jsdelivr.com/package/npm/tablesort?version=5.8.0) | 5.8.0 | MIT | `tablesort.min.js`, `tablesort.number.min.js` |
-| [text-field-edit](https://www.jsdelivr.com/package/npm/text-field-edit?version=4.1.1) | 4.1.1 | MIT | `text-field-edit.js` |
-| [tinykeys](https://www.jsdelivr.com/package/npm/tinykeys?version=4.0.1) | 4.0.1 | MIT | `tinykeys.js` |
 | [tldts](https://www.jsdelivr.com/package/npm/tldts?version=7.6.9) | 7.6.9 | MIT | `tldts/index.esm.min.js` |
 | [turndown](https://www.jsdelivr.com/package/npm/turndown?version=7.2.5) | 7.2.5 | MIT | `turndown.js` |
 | [vanilla-tilt](https://www.jsdelivr.com/package/npm/vanilla-tilt?version=1.8.1) | 1.8.1 | MIT | `vanilla-tilt.min.js` |

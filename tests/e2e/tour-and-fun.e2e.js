@@ -68,14 +68,10 @@ test("the tour button and the drawing board do nothing bad without their library
   assert.deepEqual(problems, []);
 });
 
-test("with the old forum chat off, a message button leaves no chat behind", async () => {
+test("who's online is there, the chat isn't", async () => {
   const { page } = member;
-  await page.evaluate(() => {
-    const button = Object.assign(document.createElement("button"), { type: "button", id: "e2e-message" });
-    Object.assign(button.dataset, { action: "message-member", userId: 1 });
-    document.querySelector("#main-content").prepend(button);
-  });
-  await Promise.all([page.waitForResponse((reply) => reply.url().endsWith("/api/dm/threads")), page.locator("#e2e-message").dispatchEvent("click")]);
-  await page.locator("#error-message", { hasText: /\S/ }).waitFor();
-  assert.equal(await page.locator(".chat-widget-launcher, .chat-widget-panel").count(), 0);
+  await page.locator(".who-online").waitFor();
+  assert.match(await page.locator(".who-online-group[data-group=members]").innerText(), /[1-9]/);
+  assert.equal(await page.locator('[class*="chat"], [data-action="message-member"]').count(), 0);
+  assert.equal((await page.request.get(BASE_URL + "/api/chat")).status(), 404);
 });

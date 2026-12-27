@@ -272,7 +272,7 @@ test("the modules an owner can switch on: board templates, hints, link previews,
   // The forum itself has them off, so its answers are made up here.
   const answers = {
     "/api/board-templates": { templates: { general: "what happened:\n", help: "what did you try?\n" } },
-    "/api/composer-messages": { message: { id: "get_a_room", username: "sam" } },
+    "/api/composer-messages": { message: { id: "dominating_topic" } },
     "/api/link-preview": { ok: true, preview: { url: "https://example.com/a", title: "A page", description: "About it", siteName: "", host: "example.com" } },
     "/api/shared-drafts": { drafts: [{ id: "d1", body: "soon", board: "help", author: "sam", updatedAt: "2026-12-26T10:00:00Z" }], max: 20 },
   };
@@ -298,7 +298,7 @@ test("the modules an owner can switch on: board templates, hints, link previews,
   await compose(page, { name: "reply", id: "reply-body", postId: "7", threadId: "7" });
   await page.locator("#reply-body").pressSequentially("hello there", { delay: 40 });
   await page.locator(".composer-message").waitFor();
-  assert.match(await page.locator(".composer-message").textContent(), /sam/);
+  assert.match(await page.locator(".composer-message").textContent(), /big chunk/);
 
   await page.evaluate(async () => {
     const card = Object.assign(document.createElement("article"), { className: "post-card" });
@@ -356,6 +356,22 @@ test("the gallery: pick, sort, not more than fit, and take one off again", async
   await open();
   assert.equal(await page.locator("#gif-recents .gif-grid-item").count(), 3);
   await page.click('[data-action="cancel-gif-picker"]');
+  assert.deepEqual(troubles, []);
+  await close();
+});
+
+test("without animations, the gallery's pictures stand still", async () => {
+  const { page, troubles, close } = await member("e2estill", { reducedMotion: "reduce" });
+  const id = "aaaaaaaa-0000-4000-8000-000000000000";
+  await page.route("**/api/gifs", (route) => route.fulfill({ json: { gifs: [{ id, url: `/api/gifs/${id}`, useCount: 1 }] } }));
+  await page.route("**/api/gifs/*", (route) => route.fulfill({ body: PNG, contentType: "image/png" }));
+  await compose(page);
+  await page.click('[data-action="open-gif-picker"]');
+  await page.locator("#gif-grid canvas").waitFor();
+  assert.equal(await page.locator("#gif-grid img").isVisible(), false);
+  await page.click("#gif-grid .gif-grid-item");
+  await page.click('[data-action="confirm-gif-picker"]');
+  await page.locator(".gif-chip canvas").waitFor();
   assert.deepEqual(troubles, []);
   await close();
 });

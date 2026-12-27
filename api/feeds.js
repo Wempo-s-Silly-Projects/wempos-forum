@@ -142,7 +142,7 @@ function llmsText(env, origin, { name, tagline }) {
 
 > ${tagline}
 
-${name} is a community forum: members start topics in boards, reply, react, and chat. Everything below is public and can be read without signing in.
+${name} is a community forum: members start topics in boards, reply and react. Everything below is public and can be read without signing in.
 
 ## Boards
 

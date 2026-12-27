@@ -19,10 +19,10 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // The desk's other tools, over HTTP: hidden posts, pins, members, notes, the
-// message logs, silences and blocks.
+// silences and blocks.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ADMIN, ANN, BANNED, BLOCKED, BOB, OWNER, forum, justBefore } from "./helpers/forum.js";
+import { ADMIN, ANN, BOB, OWNER, forum, justBefore } from "./helpers/forum.js";
 
 async function setup() {
   const f = await forum();
@@ -146,36 +146,6 @@ test("notes about a member, which that member can't read as an admin", async () 
   assert.equal((await admin("admin/members/99/notes", "POST", { body: "x" })).status, 404);
   assert.equal((await admin(`admin/members/${ANN}/notes/${note.id}`, "DELETE")).status, 404, "it's about Bob");
   assert.equal((await owner(`admin/members/${BOB}/notes/${note.id}`, "DELETE")).status, 200);
-});
-
-test("the lobby log goes back a page at a time", async () => {
-  const { admin, ann, run, env } = await setup();
-  env.LEGACY_FORUM_CHAT = "on";
-  for (let id = 1; id <= 101; id++) run("INSERT INTO chat_messages (user_id, created_at, body) VALUES (?, 1, ?)", id === 101 ? BANNED : ANN, `m${id}`);
-  const page = (await admin("admin/chat")).body;
-  assert.deepEqual([page.messages.length, page.messages[0].authorBanned, page.nextBefore], [100, true, 2]);
-  assert.deepEqual((await admin("admin/chat?before=2")).body.messages.map(({ body }) => body), ["m1"]);
-  assert.equal((await admin("admin/chat?before=x")).status, 400);
-  assert.equal((await ann("chat/1", "DELETE")).status, 403);
-  assert.equal((await admin("chat/1", "DELETE")).status, 200);
-  assert.equal((await admin("chat/1", "DELETE")).status, 200, "a second press is harmless");
-});
-
-test("staff see and delete private messages of reported conversations only", async () => {
-  const { admin, ann, bob, run, env } = await setup();
-  env.LEGACY_FORUM_CHAT = "on";
-  run("INSERT INTO dm_threads (user_a, user_b, created_at) VALUES (?, ?, 1), (?, ?, 1)", ANN, BOB, BOB, BLOCKED);
-  run("INSERT INTO dm_messages (thread_id, user_id, created_at, body) VALUES (1, ?, 1, 'one'), (2, ?, 1, 'two'), (2, ?, 1, 'three')", ANN, BOB, BOB);
-  run("INSERT INTO dm_reports (thread_id, reporter_id, reason, created_at) VALUES (1, ?, 'r', 1)", BOB);
-  const { messages } = (await admin("admin/dms")).body;
-  assert.deepEqual(messages.map(({ body, between }) => [body, between]), [["one", ["Ann", "Bob"]]]);
-  assert.equal((await admin("dm-messages/2", "DELETE")).status, 404);
-  assert.equal((await ann("dm-messages/2", "DELETE")).status, 404);
-  assert.equal((await bob("dm-messages/2", "DELETE")).status, 200);
-  run("UPDATE users SET totp_enabled = 0 WHERE id = ?", ADMIN);
-  assert.equal((await admin("dm-messages/1", "DELETE")).body.code, "staff_2fa_required");
-  run("UPDATE users SET totp_enabled = 1 WHERE id = ?", ADMIN);
-  assert.equal((await admin("dm-messages/1", "DELETE")).status, 200);
 });
 
 test("silencing stops a member from posting until it's lifted", async () => {

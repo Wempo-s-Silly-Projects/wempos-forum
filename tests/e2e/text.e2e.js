@@ -97,6 +97,29 @@ test("a text with everything in it shows without the libraries, and HTML stays t
   await close();
 });
 
+test("a new account's links are text with the address, and nothing they link to plays", async () => {
+  const { page, close } = await open(await visitor());
+  const body = [
+    "hi [free stuff](https://bad.example/x) and [https://bad.example/z](https://bad.example/z)", "", "> [quoted](https://bad.example/y)", "", "and [rules](/rules) @wempo", "",
+    "[a video](https://www.youtube.com/watch?v=dQw4w9WgXcQ)", "", "```json", JSON.stringify(Array.from({ length: 25 }, (_, n) => `https://bad.example/${n}`), null, 2), "```",
+  ].join("\n");
+  const card = page.locator("#card");
+  const links = () => card.locator("a").evaluateAll((all) => all.map((link) => link.getAttribute("href")));
+  await show(page, body, { author: { isNew: true, role: "member" } });
+  assert.deepEqual(await links(), ["/rules", "/users/wempo"]);
+  assert.deepEqual(await card.locator(".plain-link").allTextContents(), [
+    "free stuff (https://bad.example/x)", "https://bad.example/z", "quoted (https://bad.example/y)", "a video (https://www.youtube.com/watch?v=dQw4w9WgXcQ)",
+  ]);
+  assert.equal(await card.locator(".json-tree-toggle, .post-embed").count(), 0);
+  for (const author of [null, { isNew: false, role: "member" }, { isNew: true, role: "admin" }, { isNew: true, role: "owner" }]) {
+    await show(page, body, { author });
+    assert.equal(await card.locator(".plain-link").count(), 0);
+    assert.ok(new Set(await links()).has("https://bad.example/x"));
+    assert.equal(await card.locator(".json-tree-toggle").count(), 1);
+  }
+  await close();
+});
+
 test("copying a code block copies what was written", async () => {
   const { page, close } = await open(await visitor({ permissions: ["clipboard-read", "clipboard-write"] }));
   await show(page, "```console\n$ ls\na.txt\n```");

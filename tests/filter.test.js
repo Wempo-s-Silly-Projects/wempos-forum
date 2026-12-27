@@ -22,7 +22,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { applyWordFilter, containsFilteredWord, isPatternTooSlow, normalizeUsernameForFilter, splitFilterEntries } from "../api/filter.js";
 import { BUILTIN_FILTER_WORDS } from "../api/filterstore.js";
-import { compileRegexEntry, lazyPattern, patternsFor, requiredText } from "../api/core/filter-patterns.js";
+import { asciiPattern, compileRegexEntry, lazyPattern, patternsFor, requiredText } from "../api/core/filter-patterns.js";
 
 test("exact pass masks whole words only, keeping length", () => {
   assert.equal(applyWordFilter("ill but not chill, my_ill", "ill"), "### but not chill, my_###");
@@ -87,4 +87,16 @@ test("the text a pattern needs is only ever text every match has", () => {
   };
   for (const [pattern, text] of Object.entries(needs)) assert.equal(requiredText(pattern), text, pattern);
   assert.equal(applyWordFilter("a \u017Fhout and a STRA\u1E9EE", "/shout/u\n/stra\u00DFe/u"), "a ##### and a ######");
+});
+
+test("the cheap pattern for ASCII texts finds what the full one finds", () => {
+  const texts = ["shit", "SHIT!", "xshit", "shits9", "9shit", "_shit_", "shit-shit shit", "bullshitter", "sh it"];
+  for (const entry of ["/(?<![\\p{L}\\p{N}])shit(?![\\p{L}\\p{N}])/u", "/(?<![\\p{L}\\p{N}])[\\p{L}\\p{N}]*shit[\\p{L}\\p{N}]*(?![\\p{L}\\p{N}])/u"]) {
+    assert.notEqual(asciiPattern(entry), entry);
+    const hits = (source) => texts.map((text) => [...text.matchAll(compileRegexEntry(source))].map((match) => [match.index, match[0]]));
+    assert.deepEqual(hits(asciiPattern(entry)), hits(entry));
+  }
+  // A text with a letter outside ASCII gets the full pattern.
+  const either = lazyPattern("shit", () => "full", () => "ascii");
+  assert.deepEqual(["shit", "\u00E9shit"].map((text) => patternsFor(text, [either])[0]), ["ascii", "full"]);
 });

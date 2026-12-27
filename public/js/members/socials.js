@@ -22,6 +22,7 @@
 // (SOCIAL_PLATFORMS in api/core/shapers.js; a test compares the two lists).
 import { el } from "../core/dom.js";
 import { tn } from "../core/i18n.js";
+import { hasPlainLinks } from "../text/plain-links.js";
 
 // key, name, what a handle looks like, and the address around it. Without an
 // address the handle stays plain text. In the order of the form and the profile.
@@ -86,9 +87,10 @@ export function socialLinks({ socials, polytoriaUsername }) {
 /** The list on a profile, open on your own. Null when there's nothing in it. */
 export function socialsBox(profile, own) {
   const links = socialLinks(profile);
+  const clickable = !hasPlainLinks(profile);
   return links.length ? el("details", { class: "socials-details", open: own },
     el("summary", { class: "socials-summary", text: tn("profileEditor.links", links.length) }),
     el("ul", { class: "profile-socials" }, links.map(({ name, handle, url }) => el("li", { class: "profile-social" },
       el("span", { class: "social-label", text: `${name}: ` }),
-      url ? el("a", { class: "social-handle", href: url, rel: "me nofollow noopener ugc", text: handle }) : el("span", { class: "social-handle", text: handle }))))) : null;
+      url && clickable ? el("a", { class: "social-handle", href: url, rel: "me nofollow noopener ugc", text: handle }) : el("span", { class: "social-handle", text: handle }))))) : null;
 }

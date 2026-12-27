@@ -58,7 +58,7 @@ function note({ id, author, body, createdAt, pinnedAt }, { viewer, ownWall, box 
       Object.hasOwn(ROLES, author.role ?? "") && chip(author.role, t(ROLES[author.role])),
       pinnedAt && el("span", { class: "post-pinned", text: t("wall.pinned") }),
       el("time", { class: "wall-post-time", datetime: createdAt, text: new Date(createdAt).toLocaleString(currentLocale()) })),
-    el("div", { class: "wall-post-body" }, renderText(body)),
+    el("div", { class: "wall-post-body" }, renderText(body, { author })),
     viewer && Number(author.id) !== Number(viewer.id) && replyButton(author.username, box),
     pinButton);
 }

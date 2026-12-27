@@ -39,7 +39,7 @@ const slugs = (role, isOn) => sectionsFor({ role }, isOn).map(({ slug }) => slug
 
 test("the menu: admins never see the owner's pages, and a page goes with its module", () => {
   const owners = SECTIONS.filter(({ ownerOnly }) => ownerOnly).map(({ slug }) => slug);
-  assert.deepEqual(owners, ["site-texts", "user-fields", "staff-log", "experiments", "settings"]);
+  assert.deepEqual(owners, ["site-texts", "user-fields", "staff-log", "experiments", "import", "settings"]);
   assert.deepEqual(slugs("admin", () => true).filter((slug) => owners.includes(slug)), []);
   assert.equal(slugs("owner", () => true).length, SECTIONS.length);
   assert.ok(!slugs("owner", () => false).includes("silence"));

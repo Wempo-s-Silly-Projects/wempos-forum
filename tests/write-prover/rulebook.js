@@ -45,7 +45,7 @@ const NOT_BLOCKED = but(MEMBERS, "blocked");
 /** May put words where others read them: not silenced, not holding an unread warning, not paused. */
 const PUBLISHERS = but(MEMBERS, "silenced", "warned", "paused-kid");
 const PUBLISHERS_NOT_BLOCKED = but(PUBLISHERS, "blocked");
-/** Kid accounts have no pictures, no lobby chat and no profile texts. */
+/** Kid accounts have no pictures and no profile texts. */
 const ADULT_PUBLISHERS = but(PUBLISHERS, "kid");
 const STAFF = ["admin", "admin-no-2fa", "owner"];
 /** Admins do admin things only with 2FA on. */
@@ -87,8 +87,6 @@ export const RULES = Object.freeze({
   "POST /api/kids/consent": can(EVERYONE, "register"),
   "POST /api/kids/parent/link": can(EVERYONE, "register"),
   "POST /api/kids/parent": can(EVERYONE, "write"),
-  "POST /api/kids/parent | allow messages": can(EVERYONE, "write"),
-  "POST /api/kids/parent | no messages": can(EVERYONE, "write"),
   "POST /api/kids/parent | end the pause": can(EVERYONE, "write"),
   "POST /api/kids/parent | they're 13 now": can(EVERYONE, "write"),
   "POST /api/kids/parent | delete everything": can(EVERYONE, "write"),
@@ -218,30 +216,6 @@ export const RULES = Object.freeze({
   "POST /api/client-errors": can(EVERYONE, "read"),
   "POST /api/vitals": can(EVERYONE, "read"),
 
-  // Chat and private messages.
-  "POST /api/chat": can(ADULT_PUBLISHERS, "write"),
-  "DELETE /api/chat/:id": can(DESK, "write"),
-  "POST /api/dm/threads": split(NOBODY, ["member", "silenced", "kid", "admin", "admin-no-2fa", "owner"], "write"),
-  "POST /api/dm/threads/:id": can(PUBLISHERS_NOT_BLOCKED, "write"),
-  "POST /api/dm/threads/:id | somebody else's": nobody,
-  "POST /api/dm/threads/:id/read": own(SIGNED_IN, UNLIMITED),
-  "PUT /api/dm/messages/:id/reaction": own(but(MEMBERS, "blocked", "paused-kid"), "reaction"),
-  "DELETE /api/dm/messages/:id/reaction": own(NOT_BLOCKED, "reaction"),
-  "POST /api/dm/threads/:id/images": own(but(PUBLISHERS, "blocked", "kid"), "image-upload"),
-  "POST /api/dm/threads/:id/reports": own(MEMBERS, "report"),
-  "DELETE /api/dm-messages/:id": own(MEMBERS, "write"),
-  "POST /api/dm/groups": can(PUBLISHERS, "write"),
-  "POST /api/dm/groups/:id": own(PUBLISHERS, "write"),
-  "PATCH /api/dm/groups/:id": own(PUBLISHERS, "write"),
-  "PATCH /api/dm/groups/:id | a member who didn't make it": nobody,
-  "POST /api/dm/groups/:id/read": own(SIGNED_IN, UNLIMITED),
-  "POST /api/dm/groups/:id/leave": own(SIGNED_IN, UNLIMITED),
-  "POST /api/dm/groups/:id/members": own(PUBLISHERS, "write"),
-  "POST /api/dm/groups/:id/members | a member who didn't make it": nobody,
-  "DELETE /api/dm/groups/:id/members/:id": own(PUBLISHERS, "write"),
-  "DELETE /api/dm/groups/:id/members/:id | a member who didn't make it": nobody,
-  "POST /api/dm/groups/:id/images": own(ADULT_PUBLISHERS, "image-upload"),
-
   // My cases.
   "POST /api/me/cases/:case/acknowledge": own(SIGNED_IN, "write"),
   "POST /api/me/cases/:case/seen": own(SIGNED_IN, "write"),
@@ -252,7 +226,6 @@ export const RULES = Object.freeze({
   "POST /api/admin/reports/:id/claim": can(DESK, "write"),
   "DELETE /api/admin/reports/:id/claim": can(DESK, "write"),
   "POST /api/admin/profile-reports/:id/resolve": can(DESK, UNLIMITED),
-  "POST /api/admin/dm-reports/:id/resolve": can(DESK, "write"),
   "POST /api/admin/cases": can(DESK, "write"),
   "POST /api/admin/cases | against an admin": nobody,
   "POST /api/admin/cases | against the owner": nobody,
@@ -369,9 +342,37 @@ export const RULES = Object.freeze({
   "PUT /api/shared-drafts/:anything": can(DESK, "write"),
   "DELETE /api/shared-drafts/:anything": can(DESK, "write"),
   "POST /api/shared-drafts/:anything/claim": can(DESK, "write"),
-  "POST /api/admin/wempo-chat/reports/:id/resolve": can(DESK, UNLIMITED),
-  "DELETE /api/admin/wempo-chat/lobby/:id": can(DESK, UNLIMITED),
-  "POST /api/admin/wempo-chat/accounts": can(DESK, UNLIMITED),
+
+  // Bringing a community in: the owner alone. The upload also takes the one-time key the owner made for the command.
+  "POST /api/admin/import/discord/check": can(OWNER, "write"),
+  "POST /api/admin/import/discord/start": can(OWNER, "write"),
+  "POST /api/admin/import/nodebb/start": can(OWNER, "write"),
+  "POST /api/admin/import/go": can(OWNER, "write"),
+  "POST /api/admin/import/pause": can(OWNER, "write"),
+  "POST /api/admin/import/resume": can(OWNER, "write"),
+  "POST /api/admin/import/cancel": can(OWNER, "write"),
+  "POST /api/admin/import/claim-link": can(OWNER, "write"),
+  "POST /api/admin/import/claim-link | for an admin's account": nobody,
+  "POST /api/admin/import/upload/start": can(OWNER, "write"),
+  "PUT /api/admin/import/upload/chunk?seq&kind": can(OWNER, "write"),
+  "PUT /api/admin/import/upload/chunk?seq&kind | with the import key": can(EVERYONE, "write"),
+  "PUT /api/admin/import/upload/chunk?seq&kind | with a wrong import key": guess(EVERYONE, "write"),
+  "POST /api/admin/import/upload/done": can(OWNER, "write"),
+  "POST /api/admin/import/upload/done | with the import key": can(EVERYONE, "write"),
+  "POST /api/admin/import/upload/done | with a wrong import key": guess(EVERYONE, "write"),
+  "POST /api/admin/import/upload/attach": can(EVERYONE, "write"),
+  "POST /api/admin/import/upload/attach | without the key": guess(EVERYONE, "write"),
+  "POST /api/admin/import/upload/go": can(EVERYONE, "write"),
+  "POST /api/admin/import/upload/go | without the key": guess(EVERYONE, "write"),
+  "POST /api/admin/import/upload/go | a key that ran out": guess(EVERYONE, "write"),
+  "POST /api/admin/import/upload/go | the key's maker signed out": guess(EVERYONE, "write"),
+  "POST /api/admin/import/upload/go | the key's maker isn't the owner": guess(EVERYONE, "write"),
+  // A one-time link, for an imported member who has no password yet.
+  "POST /api/auth/claim": can(EVERYONE, "login"),
+  "POST /api/auth/claim | a wrong link": guess(EVERYONE, "login"),
+  "POST /api/auth/claim | the link ran out": guess(EVERYONE, "login"),
+  "POST /api/auth/claim | they have a password already": guess(EVERYONE, "login"),
+  "POST /api/auth/claim | they're an admin now": guess(EVERYONE, "login"),
 
   // Who owns the forum.
   "POST /api/ownership/offer": can(OWNER, "password-change"),
@@ -391,12 +392,9 @@ export const RULES = Object.freeze({
   "POST /api/relay/session-revoke-all | without the key": nobody,
   "POST /api/relay/totp-verify": can(EVERYONE, "totp"),
   "POST /api/relay/totp-verify | without the key": nobody,
-  "POST /api/chat-link/redeem": can(EVERYONE, UNLIMITED),
-  "POST /api/chat-link/redeem | without the key": nobody,
   "POST /mcp | create_post": can(PUBLISHERS, "write post-write"),
   "POST /mcp | reply": can(PUBLISHERS_NOT_BLOCKED, "write post-write"),
   "POST /mcp | create_suggestion": can(PUBLISHERS, "write post-write"),
-  "POST /mcp | lobby_post": can(ADULT_PUBLISHERS, "write"),
   "POST /mcp | delete_own_post": own(MEMBERS, "write post-write"),
   "POST /a2a": can(EVERYONE, UNLIMITED),
 
@@ -449,13 +447,6 @@ export const RULES = Object.freeze({
   "PUT /api/solved?post | a reply from another post": nobody,
   "PUT /api/me/bookmark-folders/:id/items/:id | the post is hidden": own(STAFF, "write"),
   "POST /api/canned-replies/:id/use | members may too": can(MEMBERS, "write"),
-  "POST /api/dm/threads | yourself": nobody,
-  "POST /api/dm/threads | a kid without messages": nobody,
-  "POST /api/dm/threads/:id | a kid without messages": nobody,
-  "POST /api/dm/groups | with a kid without messages": nobody,
-  "POST /api/dm/groups/:id/members | a kid without messages": nobody,
-  "DELETE /api/chat/:id | the owner's": can(DESK, "write"),
-  "DELETE /api/dm-messages/:id | in a reported conversation": split(MEMBERS, DESK, "write"),
   "POST /api/admin/cases | against yourself": nobody,
   "POST /api/admin/users/:id/bans | yourself": nobody,
   "POST /api/admin/silence | yourself": nobody,
@@ -477,7 +468,6 @@ export const RULES = Object.freeze({
   "POST /api/ownership/offer | a wrong password": guess(OWNER, "password-change"),
   "POST /api/ownership/accept | a wrong password": guess(["admin"], "password-change"),
   "POST /api/ownership/accept | the offer ran out": nobody,
-  "POST /api/automod/action | in a conversation nobody reported": nobody,
   "POST /api/relay/password-verify | without the key": nobody,
   "POST /mcp | create_post without a key": nobody,
   "POST /mcp | reply to a locked post": can(STAFF, "write post-write"),
@@ -608,7 +598,6 @@ export const UNSETTLED = Object.freeze({
   "POST /api/admin/cases/:case/overturn | your own": ["admin", "owner"],
   "POST /api/admin/users/:id/hide-recent | an admin's": ["admin"],
   "POST /api/admin/users/:id/promote | a kid": ["owner"],
-  "POST /mcp | lobby_post": ["kid", "paused-kid"],
 });
 
 /** These answer without changing anything, so a yes is judged by the answer alone. */
@@ -624,7 +613,7 @@ const GATES = Object.freeze({
   "POST /api/client-errors": "origin",
   "POST /api/vitals": "open",
 });
-const KEYED = /^POST \/(?:api\/(?:automod|relay|chat-link)\/|mcp\b|a2a\b)/;
+const KEYED = /^POST \/(?:api\/(?:(?:automod|relay)\/|admin\/import\/upload\/(?:attach|go)$)|mcp\b|a2a\b)| \| with the import key$/;
 export const gateOf = (action) => GATES[action.split(" | ")[0]] ?? (KEYED.test(action) ? "key" : "browser");
 
 /** Too many: most say 429. Reports from the browser itself are dropped without a word, and MCP puts its "no" in a 200. */

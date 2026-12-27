@@ -33,13 +33,14 @@ import { inline, inlineWithMath, noteText } from "./inline.js";
 import { guardLinks } from "./link-guard.js";
 import { markupOn, splitDetails, takeFootnotes, tokenPattern } from "./markup.js";
 import { fillPictures } from "./pictures.js";
+import { hasPlainLinks, plainOutboundLinks } from "./plain-links.js";
 
 const LONG_CHARACTERS = 900;
 const LONG_LINES = 14;
 
 function paragraph(text, context) {
-  const players = withPlayers(text, (run) => el("p", { class: "post-body" }, inline(run, context)));
-  return players ?? el("p", { class: "post-body" }, inlineWithMath(text, context));
+  const players = !context.plainLinks && withPlayers(text, (run) => el("p", { class: "post-body" }, inline(run, context)));
+  return players || el("p", { class: "post-body" }, inlineWithMath(text, context));
 }
 
 const BLOCKS = Object.freeze({
@@ -63,17 +64,18 @@ function finish({ coloured, drawn, math }) {
   if (drawn.length || math.length) later(import("./rich.js").then(({ enrich }) => enrich({ drawn, math })));
 }
 
-function draw(text, checklist) {
+function draw(text, checklist, plainLinks) {
   const markup = markupOn();
   const { body, footnotes } = markup.footnotes ? takeFootnotes(text) : { body: text, footnotes: new Map() };
   const context = {
     hashtags: moduleOptedIn(HASHTAGS_MODULE), typographer: markup.typographer, pattern: tokenPattern(markup), footnotes,
-    notes: [], numbers: new Map(), boxes: [], math: [], coloured: [], drawn: [],
+    notes: [], numbers: new Map(), boxes: [], math: [], coloured: [], drawn: [], plainLinks,
   };
   const elements = drawParts(markup.details ? splitDetails(body) : [body], context);
   const { notes, boxes } = context;
   if (notes.length) elements.push(el("ol", { class: "md-footnotes", "aria-label": t("markup.footnotes") }, notes.map((note) => el("li", {}, noteText(note, context)))));
   if (checklist && boxes.length) letTick(boxes, checklist);
+  if (plainLinks) plainOutboundLinks(elements);
   finish(context);
   return elements;
 }
@@ -100,13 +102,14 @@ function folded(id, elements) {
 /**
  * The elements for a text.
  *   checklist  { postId, body }: the reader wrote this post and may tick its boxes
+ *   author     who wrote it: a new account's links are only text
  *   fold       a post's id: when the text is long, answers one box that opens and closes
  */
-export function renderText(text, { checklist = null, fold = null } = {}) {
+export function renderText(text, { checklist = null, author = null, fold = null } = {}) {
   const typed = String(text ?? "");
   let elements;
   try {
-    elements = draw(typed, checklist);
+    elements = draw(typed, checklist, hasPlainLinks(author));
   } catch (error) {
     // Never a broken page over what somebody typed.
     console.error("This text is shown as it was typed:", error);

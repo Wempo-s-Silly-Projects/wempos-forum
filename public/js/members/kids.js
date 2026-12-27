@@ -141,8 +141,6 @@ const askForLink = () => panel(t("kids.parentTitle"), t("kids.parentAskIntro"), 
 const CHOICES = Object.freeze([
   { action: "suspend", label: "kids.actionSuspend", fits: (kid) => kid.status !== "suspended" },
   { action: "resume", label: "kids.actionResume", fits: (kid) => kid.status === "suspended" },
-  { action: "allow_dms", label: "kids.actionAllowDms", confirm: "kids.confirmAllowDms", fits: (kid) => kid.dmsAllowed !== true },
-  { action: "block_dms", label: "kids.actionBlockDms", fits: (kid) => kid.dmsAllowed === true },
   { action: "turned_13", label: "kids.actionTurned13", confirm: "kids.confirmTurned13", fits: () => true },
   { action: "delete", label: "kids.actionDelete", confirm: "kids.confirmDelete", fits: () => true },
 ]);
@@ -163,7 +161,6 @@ function overview(token, kid) {
   const box = el("div", { class: "kid-parent" },
     heading(kid.username, 2),
     line(t("kids.parentStatus", { status: t(kid.status === "suspended" ? "kids.statusSuspended" : "kids.statusLive") })),
-    line(t("kids.parentDms", { state: t(kid.dmsAllowed === true ? "kids.on" : "kids.off") })),
     el("div", { class: "kid-parent-actions" }, CHOICES.filter(({ fits }) => fits(kid)).map(choice)),
     heading(t("kids.parentConsents"), 3),
     list(kid.consents?.map((row) => [row.method, row.consentedAt, row.revokedAt])),

@@ -34,6 +34,7 @@ import { assertCanPublish, assertNotBanned, readSession, requireStaff, requireUs
 import { sha256Hex } from "./core/crypto.js";
 import { db, isoTime, nowSeconds, rows, wroteRow } from "./core/db.js";
 import { HttpError, fail, isMultipartRequest, json, rateLimit, readLimitedBody, readUploadForm } from "./core/http.js";
+import { assertPictureAllowed } from "./core/image-scan.js";
 import {
   PRIVATE_PICTURE, cachedImageResponse, createAvatarVersion, imageChunks, imageDimensionsStatement, imageResponse, inspectImageUpload, sniffImageMime,
 } from "./core/images.js";
@@ -128,7 +129,7 @@ async function add(request, env) {
   await rateLimit(request, env, "image-upload", String(user.id));
   const image = await readPicture(request);
   const hash = await sha256Hex(image.bytes);
-  if (await isTakenDownHash(env, hash)) fail(400, "image_blocked");
+  await assertPictureAllowed(env, image, hash, { source: "gif", uploaderId: user.id });
   const known = await reuse(env, hash, image.bytes);
   if (known) return known;
 

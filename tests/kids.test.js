@@ -211,7 +211,7 @@ test("the parent's link comes by email and never says whose account it is", asyn
   const token = await f.parentLink();
   assert.deepEqual(f.mails.at(-1).to, [PARENT]);
   const { body } = await f.guest(`kids/parent?token=${token}`);
-  assert.deepEqual([body.username, body.status, body.dmsAllowed, body.consents.length, body.changes], ["Kiddo", "live", false, 1, []]);
+  assert.deepEqual([body.username, body.status, body.consents.length, body.changes], ["Kiddo", "live", 1, []]);
   assert.equal(body.data.format, "wempos-forum-export");
   for (let i = 0; i < 6; i += 1) await f.parentLink();
   assert.equal(f.one("SELECT COUNT(*) AS n FROM kid_tokens WHERE user_id = ?", id).n, 5, "five live links at most");
@@ -220,21 +220,15 @@ test("the parent's link comes by email and never says whose account it is", asyn
 test("each change uses its link up, is logged and does what it says", async () => {
   const f = await kidForum();
   const { id, kid } = await f.join();
-  const account = () => f.one("SELECT status, dms_allowed FROM kid_accounts WHERE user_id = ?", id);
+  const account = () => f.one("SELECT status FROM kid_accounts WHERE user_id = ?", id);
   const token = await f.parentLink();
   assert.deepEqual((await f.guest("kids/parent", "POST", { token, action: "suspend" })).body, { ok: true, done: "suspend" });
   assert.equal((await f.guest("kids/parent", "POST", { token, action: "resume" })).status, 410);
   assert.equal((await kid("posts", "POST", { body: "hello there", board: "general" })).body.error, "your grown-up paused this account for now. you can still read.");
   await f.change("resume");
   assert.equal(account().status, "live");
-  assert.equal((await f.change("allow_dms")).status, 400);
-  await f.change("allow_dms", { confirm: true });
-  assert.equal(account().dms_allowed, 1);
-  assert.equal(f.one("SELECT dms_ok FROM parental_consents").dms_ok, 1);
-  await f.change("block_dms");
-  assert.equal(account().dms_allowed, 0);
-  for (const action of ["nope", "constructor", undefined]) assert.equal((await f.change(action)).body.error, "pick one of the parent page's actions.");
-  assert.deepEqual(f.run("SELECT change FROM kid_limit_log ORDER BY id").map((row) => row.change), ["suspend", "resume", "allow_dms", "block_dms"]);
+  for (const action of ["nope", "allow_dms", "constructor", undefined]) assert.equal((await f.change(action)).body.error, "pick one of the parent page's actions.");
+  assert.deepEqual(f.run("SELECT change FROM kid_limit_log ORDER BY id").map((row) => row.change), ["suspend", "resume"]);
 });
 
 test("a kid who turned 13 becomes an ordinary member", async () => {
@@ -256,7 +250,7 @@ test("deleting takes the account and the kid's words, and keeps only the closed 
   assert.equal((await f.change("delete")).status, 400);
   assert.deepEqual((await f.change("delete", { confirm: true })).body, { ok: true, done: "delete" });
   assert.equal(f.one("SELECT COUNT(*) AS n FROM users WHERE id = ?", id).n, 0);
-  assert.deepEqual(f.run("SELECT body FROM post_archive").map((row) => row.body), ["ann's reply"]);
+  assert.equal(f.one("SELECT COUNT(*) AS n FROM post_archive").n, 0, "no copy of anyone's words");
   const consent = f.one("SELECT * FROM parental_consents");
   assert.ok(consent.revoked_at && consent.closed_at);
 });

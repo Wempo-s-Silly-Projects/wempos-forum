@@ -98,11 +98,12 @@ async function pendingPicture(request, env, row) {
   return bytes && imageResponse(bytes, row.mime, PRIVATE_PICTURE);
 }
 
+const NOT_TAKEN_DOWN_SQL = "NOT EXISTS (SELECT 1 FROM ncii_hashes n WHERE n.hash = attachments.hash)";
 const NOT_REVOKED_SQL = "NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = attachments.hash)";
 
 async function servePicture(request, env, id) {
   const row = await db(env).prepare(
-    `SELECT id, status, created_by, mime, hash FROM attachments WHERE id = ? AND (status <> 'approved' OR ${NOT_REVOKED_SQL}) LIMIT 1`,
+    `SELECT id, status, created_by, mime, hash FROM attachments WHERE id = ? AND (status <> 'approved' OR ${NOT_REVOKED_SQL}) AND ${NOT_TAKEN_DOWN_SQL}`,
   ).bind(id).first();
   let picture = null;
   // The row is checked on every request; only the bytes come from the cache.

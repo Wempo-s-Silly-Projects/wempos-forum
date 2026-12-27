@@ -47,7 +47,7 @@ export const DAY = 86400;
 export const PASSWORD = "correct horse battery";
 const PEPPER = "made-up pepper ".repeat(4);
 export const TOTP_SECRET = "JBSWY3DPEHPK3PXP";
-export const SECRETS = Object.freeze({ relay: "relay ".repeat(8).trim(), automod: "automod-".repeat(5), chat: "chat-".repeat(8), setup: createHash("sha256").update("setup").digest("hex"), recovery: createHash("sha256").update("recovery").digest("hex") });
+export const SECRETS = Object.freeze({ relay: "relay ".repeat(8).trim(), automod: "automod-".repeat(5), setup: createHash("sha256").update("setup").digest("hex"), recovery: createHash("sha256").update("recovery").digest("hex") });
 export const ORIGIN = "https://forum.test";
 
 // Every kind of member. "other" is whose things the "theirs" cells reach for;
@@ -111,6 +111,8 @@ export function inserter(database) {
 const forumDb = new NestedD1();
 forumDb.migrate();
 const { database } = forumDb;
+// Wrangler's own list of what was applied.
+database.exec("CREATE TABLE IF NOT EXISTS d1_migrations (id INTEGER PRIMARY KEY, name TEXT, applied_at TEXT)");
 export const add = inserter(database);
 export const run = (sql, ...values) => database.prepare(sql).run(...values);
 export const get = (sql, ...values) => database.prepare(sql).get(...values);
@@ -173,10 +175,9 @@ const EXPERIMENTS = [{ id: "running", labelKey: "a", descriptionKey: "b", ready:
 function envFor(heard, limitersRefuse) {
   const limiter = (name) => ({ limit: async () => { heard.limits.push(name.replace("_RATE_LIMITER", "").toLowerCase().replaceAll("_", "-")); return { success: !limitersRefuse }; } });
   const env = testEnv({
-    FORUM_DB: forumDb, SEARCH_DB: searchDb, PASSWORD_PEPPER: PEPPER, RELAY_TOKEN: SECRETS.relay, AUTOMOD_ENABLED: "true", AUTOMOD_KEY: SECRETS.automod, CHAT_LINK_TOKEN: SECRETS.chat,
-    LEGACY_FORUM_CHAT: "on", CHAT_ORIGIN: "https://chat.example.test", ACCOUNTS_ORIGIN: "https://accounts.example.test", RESEND_API_KEY: "made up", MAIL_FROM: "forum@example.test",
+    FORUM_DB: forumDb, SEARCH_DB: searchDb, PASSWORD_PEPPER: PEPPER, RELAY_TOKEN: SECRETS.relay, AUTOMOD_ENABLED: "true", AUTOMOD_KEY: SECRETS.automod,
+    ACCOUNTS_ORIGIN: "https://accounts.example.test", RESEND_API_KEY: "made up", MAIL_FROM: "forum@example.test",
     SETUP_SECRET: SECRETS.setup, OWNER_RECOVERY_KEY: SECRETS.recovery, AGENT_TOKENS: JSON.stringify(agentTokens), EXPERIMENTS: "on", __experimentRegistry: EXPERIMENTS,
-    CHAT: { fetch: async (request) => { heard.sent.push(request.url); return Response.json({ ok: true }); } },
   });
   for (const name of Object.keys(env).filter((key) => key.endsWith("_RATE_LIMITER"))) env[name] = limiter(name);
   return env;
@@ -306,10 +307,6 @@ export const strangersRows = (changes, involved) => changes.filter((change) => {
 export const wentWithParent = ({ table, row }, changes) => factsOf(table).parents.some(({ parent, child }) =>
   changes.some((change) => change.op === "removed" && change.key === `${parent} ${row[child]}`));
 
-/**
- * One try. `prepare(ask)` writes what the request needs, or asks for it with
- * `ask(request)`, and returns the request ({ method, path, body, headers }). Gives { status, text, changes, limits, sent }.
- */
 /** Does `work` and says which rows it wrote. If one of them is `taken`, all of it is undone. */
 export async function rowsOf(work, taken = []) {
   const session = database.createSession();
@@ -330,11 +327,16 @@ export async function rowsOf(work, taken = []) {
   }
 }
 
-export async function trying(prepare, { limitersRefuse = false, after } = {}) {
+/**
+ * One try. `prepare(ask)` writes what the request needs, or asks for it with
+ * `ask(request)`, and returns the request ({ method, path, body, headers }). `web(url)` is what other
+ * websites answer, and `after()` is asked about the forum when it said yes. Gives { status, text, changes, limits, sent, leftOver }.
+ */
+export async function trying(prepare, { limitersRefuse = false, web = () => ({ id: "1" }), after } = {}) {
   clock += STEP_MS;
   const heard = { limits: [], sent: [] };
   const webFetch = globalThis.fetch;
-  globalThis.fetch = async (input) => { heard.sent.push(String(input?.url ?? input)); return Response.json({ id: "1" }); };
+  globalThis.fetch = async (input) => { const url = String(input?.url ?? input); heard.sent.push(url); return Response.json(web(url)); };
   database.exec("SAVEPOINT trying");
   try {
     const request = await prepare((earlier) => send(earlier, envFor({ limits: [], sent: [] }, false)));

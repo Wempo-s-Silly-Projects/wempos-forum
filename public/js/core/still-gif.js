@@ -43,10 +43,13 @@ function firstFrame(img, className) {
 /** Hides the picture until it's loaded, then calls onStill with its first frame. False when it isn't ours. */
 export function whenStill(img, { stillClass = "", loadingClass = "still-gif-loading" }, onStill) {
   if (!isOurs(img)) return false;
+  const show = () => img.classList.remove(loadingClass);
   img.classList.add(loadingClass);
+  // Its alt text shows then.
+  img.addEventListener("error", show, { once: true });
   img.addEventListener("load", () => {
     const still = firstFrame(img, stillClass);
-    img.classList.remove(loadingClass);
+    show();
     if (still) onStill(still);
   }, { once: true });
   return true;

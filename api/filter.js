@@ -46,7 +46,7 @@
 // Case folding goes one UTF-16 unit at a time, because folding can lengthen
 // text ("İ" becomes "i" + U+0307); every folded and skeleton position maps
 // back to the original characters it came from.
-import { REGEX_HINT, compileGlobEntry, compilePatternRegex, compileRegexEntry, lazyPattern, patternsFor } from "./core/filter-patterns.js";
+import { REGEX_HINT, asciiPattern, compileGlobEntry, compilePatternRegex, compileRegexEntry, lazyPattern, patternsFor } from "./core/filter-patterns.js";
 import { hasStretchedWord, isStretchedWord, stretchedWords } from "./core/stretched-words.js";
 
 export { isPatternTooSlow } from "./core/filter-patterns.js";
@@ -142,7 +142,9 @@ export function useBuiltinEntries(raw) {
   builtin = {
     raw,
     words: words.map((word) => word.toLowerCase()),
-    patterns: patterns.map((entry) => lazyPattern(entry.slice(1, entry.lastIndexOf("/")), () => compileRegexEntry(entry))),
+    patterns: patterns.map((entry) => lazyPattern(
+      entry.slice(1, entry.lastIndexOf("/")), () => compileRegexEntry(entry), () => compileRegexEntry(asciiPattern(entry)),
+    )),
   };
 }
 

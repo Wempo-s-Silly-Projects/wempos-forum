@@ -40,6 +40,6 @@ export function png({ width = 1, height = 1, shade = 0, text = "" } = {}) {
   header.writeUInt8(8, 8);
   return new Uint8Array(Buffer.concat([
     MAGIC, chunk("IHDR", header), ...(text ? [chunk("tEXt", Buffer.from("Comment\0" + text))] : []),
-    chunk("IDAT", deflateSync(Buffer.alloc((width + 1) * height, shade ? [0, ...Array(width).fill(shade)] : 0))), chunk("IEND", Buffer.alloc(0)),
+    chunk("IDAT", deflateSync(Buffer.alloc((width + 1) * height, Buffer.from([0, ...Array(width).fill(shade)])))), chunk("IEND", Buffer.alloc(0)),
   ]));
 }

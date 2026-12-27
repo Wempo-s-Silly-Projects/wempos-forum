@@ -41,7 +41,6 @@ export const RATE_LIMIT_BINDINGS = Object.freeze({
   "link-preview": "WRITE_RATE_LIMITER",
   "full-search": "READ_RATE_LIMITER",
   wemposclaude: "WRITE_RATE_LIMITER",
-  wempogpt: "WRITE_RATE_LIMITER",
 });
 
 // An account younger than this (strictly) wears the new-member chip.
@@ -51,7 +50,7 @@ export const NEW_MEMBER_WINDOW_SECONDS = 7 * 24 * 60 * 60;
 // (public/js/vendor-cdn.js). Only its /npm/ path is admitted.
 export const VENDOR_CDN_SOURCE = "https://cdn.jsdelivr.net/npm/";
 // The inline import map in public/index.html, by its exact hash.
-export const VENDOR_IMPORT_MAP_HASH = "sha256-Rzu8DUWX75JKbWMXumsmT5HUDrv2YJ+9JY+6ybNc7sc=";
+export const VENDOR_IMPORT_MAP_HASH = "sha256-sPAvAf/N4DlqlHnB84H8r2cMadFhKJZ6vUrcXk/l9lw=";
 // WaveSurfer's static shadow <style>.
 export const WAVESURFER_STYLE_HASH = "sha256-x/KmdM/SGREoWmRNaCGscEMcg0v66RABBc4c26fxqKA=";
 // Video embeds load only after the reader presses play.

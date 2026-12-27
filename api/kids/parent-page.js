@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // The parent's page (16 CFR 312.6): see everything the account holds, pause it,
-// turn private messages on or off, say the kid is 13 now, or delete it all.
+// say the kid is 13 now, or delete it all.
 //
 //   POST /api/kids/parent/link   { username }        emails the parent a link; it works for 30 minutes
 //   GET  /api/kids/parent?token=                     the page
@@ -69,7 +69,7 @@ export async function askForLink(request, env) {
 }
 
 const readKid = async (env, userId) => (await db(env).prepare(
-  "SELECT u.username, k.status, k.dms_allowed FROM users u JOIN kid_accounts k ON k.user_id = u.id WHERE u.id = ?",
+  "SELECT u.username, k.status FROM users u JOIN kid_accounts k ON k.user_id = u.id WHERE u.id = ?",
 ).bind(userId).first()) ?? linkExpired();
 
 export async function showPage(request, env) {
@@ -83,7 +83,6 @@ export async function showPage(request, env) {
   return json({
     username: kid.username,
     status: kid.status,
-    dmsAllowed: Number(kid.dms_allowed) === 1,
     consents: consents.map((row) => ({
       method: row.method, publicPostsOk: Number(row.public_posts_ok) === 1, dmsOk: Number(row.dms_ok) === 1, consentedAt: isoTime(row.consented_at),
     })),
@@ -104,17 +103,6 @@ const setStatus = (status, change) => (run, userId, now) => [
   logged(run, userId, now, change),
 ];
 
-const allowMessages = (run, userId, now) => [
-  run("UPDATE kid_accounts SET dms_allowed = 1, updated_at = ? WHERE user_id = ?", now, userId),
-  run("UPDATE parental_consents SET dms_ok = 1 WHERE user_id = ? AND closed_at IS NULL", userId),
-  logged(run, userId, now, "allow_dms"),
-];
-
-const blockMessages = (run, userId, now) => [
-  run("UPDATE kid_accounts SET dms_allowed = 0, updated_at = ? WHERE user_id = ?", now, userId),
-  logged(run, userId, now, "block_dms"),
-];
-
 // We never keep a birthday, so a parent tells us. The limits, the links and the
 // parent's address all go with the kid_accounts row.
 const turnedThirteen = (run, userId, now) => [
@@ -125,10 +113,9 @@ const turnedThirteen = (run, userId, now) => [
   run("DELETE FROM kid_accounts WHERE user_id = ?", userId),
 ];
 
-// Other people's replies under the kid's posts stay in the private archive; the
-// kid's own words don't. The account goes last, so the last result tells.
+// Copies from before December 2026 still hold the kid's words, so they go too. The account goes last, so the last result tells.
 const eraseEverything = (run, userId, now, database) => {
-  const erase = accountDeletionStatements(database, userId, { at: now, archive: { reason: "account-delete", byId: userId } });
+  const erase = accountDeletionStatements(database, userId, { at: now, mark: { reason: "account-delete", byId: userId } });
   return [
     run("UPDATE parental_consents SET revoked_at = ?, closed_at = ? WHERE user_id = ? AND closed_at IS NULL", now, now, userId),
     ...erase.slice(0, -1),
@@ -140,8 +127,6 @@ const eraseEverything = (run, userId, now, database) => {
 const ACTIONS = Object.freeze({
   suspend: { statements: setStatus("suspended", "suspend") },
   resume: { statements: setStatus("live", "resume") },
-  allow_dms: { statements: allowMessages, confirm: "tick the box to confirm you're ok with direct messages." },
-  block_dms: { statements: blockMessages },
   turned_13: { statements: turnedThirteen, confirm: "tick the box to confirm your child is 13 now." },
   delete: { statements: eraseEverything, confirm: "tick the box to confirm you want everything deleted." },
 });

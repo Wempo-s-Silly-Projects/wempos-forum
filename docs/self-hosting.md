@@ -445,11 +445,6 @@ pnpm exec wrangler secret put SETUP_SECRET
   2FA and recovery email are gone. each key works once. take it off the server
   again afterwards.
 
-optional, only if you also run Wempo Chat and want members to link their
-accounts: `pnpm exec wrangler secret put CHAT_LINK_TOKEN` (a long random
-value, the same on both workers) and set `CHAT_ORIGIN` in `wrangler.toml`
-`[vars]` to the chat's origin. without both, linking is simply off.
-
 `.dev.vars.example` lists every name with a short note, for local testing
 with `pnpm run dev` (copy it to `.dev.vars`, which is never committed).
 

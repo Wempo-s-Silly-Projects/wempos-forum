@@ -75,8 +75,8 @@ devices. These limits are stated in
   are off by default.
 - **Complete mediation.** Every state-changing request goes through
   `requireUser` (`api/core/auth.js`), which checks the session, the CSRF
-  token and the same-origin header. Every read that returns posts, people or
-  chat to a non-staff viewer goes through the shared visibility helpers
+  token and the same-origin header. Every read that returns posts or people
+  to a non-staff viewer goes through the shared visibility helpers
   (`api/core/visibility.js`, `api/core/blocks.js`). The tests check it
   route by route.
 - **Open design.** The whole system is public under AGPLv3. Nothing depends
@@ -106,7 +106,7 @@ devices. These limits are stated in
 | A06 Vulnerable components | Few dependencies; lockfile with integrity hashes; `pnpm audit` on every push and weekly; Dependabot alerts | `.github/workflows/audit.yml` |
 | A07 Authentication failures (CWE-287, CWE-307) | Rate limits; the Anubis CAPTCHA (`CAPTCHA`, stock Anubis as WebAssembly) in front of pages and signed-out API calls; TOTP two-factor; passkeys; recovery codes; `__Host-` Secure HttpOnly cookies; server-side session revocation | `api/core/auth.js`, `api/core/totp.js`, `api/passkeys.js`, `api/core/captcha.js`, `worker.js` |
 | A08 Integrity failures | Signed release tags; Actions pinned by hash; frozen lockfile | [SECURITY.md](../SECURITY.md#verifying-a-release), `.github/workflows/` |
-| A09 Logging and monitoring | Moderation log of staff actions; no secrets or passwords in logs | `api/modlogs.js` |
+| A09 Logging and monitoring | Moderation log of staff actions; no secrets or passwords in logs | `api/core/staff-log.js` |
 | A10 SSRF (CWE-918) | The one route that fetches a URL a user supplies is `GET /api/link-preview`: signed-in only, run only on a member's explicit click, HTTP(S) only, host resolved over DNS-over-HTTPS at a fixed endpoint and refused unless every address is public unicast (private, loopback and link-local refused), redirects followed by hand and re-checked, images never fetched. The Anubis check goes to its Durable Object over a binding, never to a URL. | `api/link-preview.js`, `api/core/anubis.js` |
 | CSRF (CWE-352) | CSRF token, same-origin check and SameSite cookie on every write | `requireUser` / `assertSameOrigin` in `api/core/auth.js` |
 | Clickjacking (CWE-1021) | `X-Frame-Options` and CSP `frame-ancestors 'none'` | `api/core/http.js` |

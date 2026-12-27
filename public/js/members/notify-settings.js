@@ -31,7 +31,6 @@ export const KINDS = Object.freeze({
   reply: "notifPrefs.kindReply",
   subscription: "notifPrefs.kindSubscription",
   mention: "notifPrefs.kindMention",
-  chat_mention: "notifPrefs.kindChatMention",
   follow_thread: "notifPrefs.kindFollowThread",
   invite_joined: "notifPrefs.kindInviteJoined",
 });

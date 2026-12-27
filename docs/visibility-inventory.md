@@ -67,12 +67,7 @@ through every sign-in, sign-out and role change. Swept-count floor: 338
 | Profile threads `/api/users/:id/threads` | api/profiles.ts (handleProfileThreadsRoute) | H B K (403 for the pair) | sweep (pair refusal swept) |
 | Wall `/api/users/:id/wall` | api/wall.ts:71 | B K (pair 403 + row filter) | sweep |
 | Leaderboard `/api/leaderboard` | api/leaderboard.ts:34 | H B K, counts on the whole chain, reactions B | sweep; wave510 F4 |
-| Presence `/api/presence` | api/chat.ts:229 | B K, invisible + stale dropped | sweep; wave510 F3; wave39 presence |
-| Lobby `/api/chat` (+ roster) | api/chat.ts:522 | B K | sweep; wave510 F3 |
-| DM thread list `/api/dm/threads` (+ groups, `dmUnread`) | api/chat.ts:311, api/dm-groups.ts:128 | B K on previews and counters; partner name kept by design | sweep (`keepParticipantNames`) |
-| DM thread `/api/dm/threads/:id` | api/chat.ts:361 | members only (403), B K rows | sweep; wave510 non-member test |
-| Group DM `/api/dm/groups/:id` | api/dm-groups.ts:261 | members only (404), B K rows and member list | sweep |
-| DM images `/api/dm/images/:id` | api/dm-images.ts:171 | membership, B K, revocation | tests/dm-images.test.ts |
+| Presence `/api/presence` | api/presence.js | B K, invisible + stale dropped | sweep; wave510 F3; wave39 presence |
 | GIF library `/api/gifs` | api/gifs.ts:211 | approved only, uploader B | sweep |
 | Traditions `/api/traditions/showcase` | api/traditions.ts:117 | H B K, roots only | sweep |
 | Notifications `/api/me/notifications` | api/notifications.ts:286 | H B K (`viewablePostSql`), chat-mention actor B K, M (client) | sweep; wave510 F2; wave37–39 |
@@ -99,8 +94,6 @@ through every sign-in, sign-out and role change. Swept-count floor: 338
 | `session.user.invitedBy` | api/session.ts:121 (api/invites.ts:68) | O (own row), B K read-time | wave534-invites |
 | Invite bell label ("Your friend X joined…") | api/notifications.ts:125 | B K on the named actor read-time (list + badge) | sweep (bell rows naming each actor); F2 pin; positive control |
 | Search `since` / `sort` | api/search.ts:43, api/posts-feed.ts:348, api/search.ts:111 | same H B K as plain search (`listRootPosts`, `canViewPost` per reply) | sweep (3 filtered searches, all viewers); wave536-search-filters |
-| Conversation search `/api/dm/threads/:id/search` | api/conversation-search.ts:97 | participants only (404 like missing), B K rows (`DM_VISIBLE_MESSAGE_SQL`), M | sweep (pair members); non-member test; wave536-conversation-search |
-| Conversation search `/api/dm/groups/:id/search` | api/conversation-search.ts:110 | members only (404), B K rows (`VISIBLE_GROUP_MESSAGE_SQL`), M | sweep (viewer); non-member test |
 | Recent searches (client) | public/js/recent-searches.js:86 | O: `:u<id>` localStorage, wiped on sign-out; never sent | wave27 storage-wipe sweep |
 | Profile pin (`pinnedThread` on `/api/users/:name`) | api/profile-pin.ts:36 (api/profiles.ts:148) | H B (own public root; hidden off for staff), K via the profile's pair refusal | wave 5.38 pin; wave538-profile-extras; wave 5.42 staff/owner pass |
 | Custom status (`status` on `/api/users/:name`) | api/user-status.ts:105 | X (expiry vs now), B, K via the pair refusal, word filter at read | sweep (`STALESTATUSTXT` on every route); wave 5.38 pin |
@@ -124,8 +117,6 @@ through every sign-in, sign-out and role change. Swept-count floor: 338
 | Slow-mode writes `PUT/DELETE /api/admin/threads/:id/slowmode` | api/staff-tools.mjs:107 | S (requireStaff + CSRF, not banned, write limiter) | wave 5.52 staff-write pass; wave543 |
 | Report claim writes `POST/DELETE /api/admin/reports/:id/claim` | api/staff-tools.mjs:118 | S; claimer name reaches the desk queue only | wave 5.52 staff-write pass (+ queue positive control); wave543 |
 | Staff-note writes `POST /api/admin/members/:id/notes`, `DELETE …/notes/:noteId` | api/staff-tools.mjs:170, :197 | S; no member-facing read, export, feed, search, MCP tool or head joins `member_notes` | sweep (`STAFFNOTETXT` forbidden on every route, the noted member's own included); wave 5.52 staff-write pass |
-| DM reaction writes `PUT/DELETE /api/dm/messages/:id/reaction` | api/dm-reactions.ts:64 | participants only (404 to anyone else, staff included), banned author's message 404, K (403 either way) | wave 5.44 sweep pin; wave544-dm-reactions |
-| DM reactions in the 1:1 thread read | api/chat.ts:382, api/dm-reactions.ts:89 | participants only (rides the thread gate), B on reactors, K: the other side's reactions dropped while the pair (or their ban) holds; read-time | wave 5.52 DM reaction pin (both ways + unblock control); mutation-checked |
 | Tag list `/api/tags` | api/tags.ts:121 | staff-written labels only, no post or member data | sweep (all viewers, new v5.52) |
 | Tag writes `POST /api/admin/tags`, `DELETE /api/admin/tags/:id` | api/tags.ts:246 | S, word filter at create | wave 5.52 staff-write pass; wave544-thread-tags |
 | A thread's tags `GET/PUT /api/posts/:id/tags` | api/tags.ts:181 | GET: H B K via `canViewPost` (404); PUT: root, author or staff, `canViewPost` first | sweep (chips on the public root); wave 5.44 sweep pin (hidden, banned, pair = 404) |
@@ -172,7 +163,6 @@ through every sign-in, sign-out and role change. Swept-count floor: 338
 | Static docs (`/openapi.json`, `/.well-known/*`, `auth.md`) | api/discovery.ts:690 | no member content | tests/discovery.test.ts |
 | MCP `search_posts`, `recent_posts`, `list_board` | api/mcp.ts:106, :120, :130 | H B K (token's member) | sweep |
 | MCP `get_post` | api/mcp.ts:494 | H B K via `canViewPost` | sweep (by-id test, v5.32) |
-| MCP `lobby_read` | api/mcp.ts:155 | B K | sweep |
 | MCP `list_mentions` | api/mcp.ts:685 | H B K (`viewablePostSql`) | sweep |
 
 ## Staff-only stores (S)
@@ -186,11 +176,9 @@ staff-only sweep, which also checks staff do read the store.
 | Post reports `/api/admin/reports` | api/reports.ts:71 |
 | Hidden posts desk `/api/admin/hidden` | api/reports.ts:215 |
 | Profile reports `/api/admin/profile-reports` | api/reports.ts:294 |
-| DM reports `/api/admin/dm-reports` | api/dm-reports.ts:93 |
 | Appeals `/api/admin/appeals` | api/appeals.ts:92 |
 | AutoMod log `/api/admin/automod`, queue `/api/automod/queue` | api/automod.ts:333, :337 |
 | Analytics `/api/admin/analytics` | api/analytics.ts:193 |
-| Mod logs `/api/admin/chat`, `/api/admin/dms` | api/modlogs.ts:114, :145 |
 | Bans `/api/admin/bans` | api/bans.ts:37 |
 | Member search `/api/admin/users/search` | api/members-admin.ts:85 |
 | Recent-posts peek `/api/admin/users/:id/recent-posts` | api/mod-tools.ts:73 |
@@ -301,10 +289,8 @@ staff-only sweep, which also checks staff do read the store.
 
 - Staff (owner/admin) read everything, except the page head, which always
   shows the public face.
-- 1:1 DM rows and the data export keep the other participant's username.
+- The data export keeps the other participant's username.
 - Per-member pages by name keep the ban banner (reason for staff only).
-- DM and group previews are not spoiler-masked: chat never renders spoilers
-  (`NOT_A_SPOILER_SURFACE` in tests/wave17-spoiler-paths.test.ts).
 - (v5.42) RSS feeds are the anonymous feed for everyone (no per-viewer K).
 - (v5.42) Private stores (folders, follows, notification preferences) are
   owner-only with no staff bypass.

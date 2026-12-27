@@ -99,10 +99,7 @@ async function deleteAccount(request, env) {
   const { user } = await requireUser(request, env);
   await rateLimit(request, env, "write");
   const userId = Number(user.id);
-  const results = await db(env).batch(accountDeletionStatements(db(env), userId, {
-    at: nowSeconds(),
-    archive: { reason: "account-delete", byId: userId, byName: user.username },
-  }));
+  const results = await db(env).batch(accountDeletionStatements(db(env), userId, { at: nowSeconds(), mark: { reason: "account-delete", byId: userId } }));
   if (!wroteRow(results.at(-1))) throw new HttpError(404, "couldn't find that account.");
   return json({ deleted: true });
 }

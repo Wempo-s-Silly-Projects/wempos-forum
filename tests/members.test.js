@@ -147,6 +147,18 @@ test("wall: filtered notes, owner-only pins, and blocks stop writes both ways", 
   assert.deepEqual(await authors(guest), ["Ben"]);
 });
 
+test("the wall says who is new, and a week later it doesn't", async () => {
+  const { as, run } = await forum();
+  const [ben, guest] = await Promise.all([BEN, null].map(as));
+  await ben("POST", "/api/users/1/wall", { body: "hi" });
+  const isNew = async () => (await guest("GET", "/api/users/1/wall")).wall[0].author.isNew;
+  const joinedAgo = (seconds) => run("UPDATE users SET created_at = ? WHERE id = ?", Math.floor(Date.now() / 1000) - seconds, BEN);
+  joinedAgo(6 * 86_400);
+  assert.equal(await isNew(), true);
+  joinedAgo(7 * 86_400);
+  assert.equal(await isNew(), false);
+});
+
 test("a kid account's wall only takes the kid's own notes", async () => {
   const { as, run } = await forum();
   run("INSERT INTO kid_accounts (user_id, parent_email, created_at, updated_at) VALUES (?, 'x@example.test', ?, ?)", ANN, NOW, NOW);

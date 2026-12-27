@@ -20,11 +20,11 @@ For the bigger picture read [docs/architecture.md](docs/architecture.md).
 | Path | What's there |
 |---|---|
 | `worker.js` | The Worker entry. Answers maintenance mode, the admin host and `/api/*`, then the documents (`/mcp`, feeds, robots, markdown), then `public/` as static assets. |
-| `api/*.js` | One module per feature area (`posts-feed.js`, `post-create.js`, `chat.js`, `notifications.js`, `cases.js`, ...). Each exports its route table or handler, listed in `API_HANDLERS`. |
+| `api/*.js` | One module per feature area (`posts-feed.js`, `post-create.js`, `presence.js`, `notifications.js`, `cases.js`, ...). Each exports its route table or handler, listed in `API_HANDLERS`. |
 | `api/core/` | Shared pieces: `auth.js` (sessions, CSRF), `visibility.js`, `post-access.js`, `blocks.js`, `http.js` (dispatch, security headers, rate limits), `routes.js`, `errors.js`, `roles.js`, `crypto.js`, `passwords.js`, `cursors.js`, `shapers.js`, `images.js`, `spoilers.js`, `totp.js`, `db.js` and the self-host drivers `db-libsql.js` and `db-postgres.js`. Limits live in the module that uses them. |
 | `api/ai/`, `api/kids/`, `api/legal/`, `api/live/`, `api/mcp/` | Bigger features with their own folder. |
 | `public/index.html` | The single page shell, with the import map. |
-| `public/js/` | The browser code, exactly as it's served: there is no build. `app.js` boots. `core/` has the shared parts (`api.js`, `router.js`, `i18n.js`, `dom.js`, `icons.js`), `shared/` is what the Worker imports too, and `read/`, `write/`, `members/`, `desk/`, `chat/`, `fun/` and `text/` are the areas, each with an `index.js` that registers its pages. |
+| `public/js/` | The browser code, exactly as it's served: there is no build. `app.js` boots. `core/` has the shared parts (`api.js`, `router.js`, `i18n.js`, `dom.js`, `icons.js`), `shared/` is what the Worker imports too, and `read/`, `write/`, `members/`, `desk/`, `online/`, `fun/` and `text/` are the areas, each with an `index.js` that registers its pages. |
 | `public/js/vendor/` | Three self-hosted library files, never edited. Every other library comes from jsDelivr through the import map (exact version + SRI hash). See [docs/vendor-libraries.md](docs/vendor-libraries.md). |
 | `public/locales/*.json` | 74 translation tables (English + 73); `en.json` is the source. Checked by `pnpm i18n:check` (ledger and glossaries in `i18n/`). |
 | `public/styles.css`, `public/responsive.css` | All styling. |
@@ -32,7 +32,7 @@ For the bigger picture read [docs/architecture.md](docs/architecture.md).
 | `migrations/` | Numbered D1 migrations, applied in order. Never edit one that has shipped; add a new one, numbered one above the highest file here. |
 | `tests/` | `node --test` suite, one file per feature. `tests/e2e/` walks the pages in a real browser (`pnpm e2e`). Helpers live in `tests/helpers/`. |
 | `docs/` | Human docs. `docs/archive/drafts/` holds feature slates. `docs/sql/` holds one-off repair scripts (not migrations). |
-| `scripts/` | Small maintenance scripts, run through `pnpm`: `check.sh`, `e2e.js`, `preloads.js`, `emoji-data.js`, `build-anubis.js`. |
+| `scripts/` | Small maintenance scripts, run through `pnpm`: `check.sh`, `e2e.js`, `preloads.js`, `emoji-data.js`, `build-anubis.js`. `scripts/release/` is the release train. |
 | `wrangler.toml` | Bindings: D1, rate limiters, assets, and beta under `[env.beta]`. |
 
 ## Code conventions
@@ -56,7 +56,7 @@ For the bigger picture read [docs/architecture.md](docs/architecture.md).
 - **Every visible string is translated.** Use `t("key")` / `tn("key", count)`
   from `public/js/core/i18n.js`. Add the key to `public/locales/en.json` **and** to
   every other locale file (`pnpm i18n:add` does both).
-- **The visibility law.** Any query that returns posts, replies, users or chat
+- **The visibility law.** Any query that returns posts, replies or users
   to someone who might not be staff must hide content that is hidden, by an
   actively banned member, or across a block. Use the helpers in
   `api/core/visibility.js`, `api/core/post-access.js` and
@@ -82,7 +82,7 @@ pnpm test:server                             # the same tests on the self-host d
 pnpm lint                                    # ESLint + package licences
 pnpm e2e                                     # walks the pages in a real browser
 pnpm test:watch                              # re-run tests on save
-node --test tests/chat.test.js               # one file
+node --test tests/presence.test.js           # one file
 ```
 
 Helpers in `tests/helpers/`:
@@ -148,12 +148,11 @@ so every clone has them. Invoke the one that matches your task:
 |---|---|
 | `wempos-forum-patterns` | Editing `worker.js`, `api/` or `public/js`; placing tests; writing commits |
 | `wempos-forum-test-harness` | Adding or fixing tests, faking D1, forging a session |
-| `wempos-forum-visibility-law` | Writing any query that returns posts/users/chat |
+| `wempos-forum-visibility-law` | Writing any query that returns posts or users |
 | `wempos-forum-ritual` | Any remote D1 migration |
 | `wempos-forum-feature-wave`, `wempos-forum-wave-lead` | Planning or leading a feature wave |
 | `wempos-forum-ship-review` | Giving a SHIP/BLOCK verdict on a commit range |
 | `wempos-forum-fleet-ops`, `wempos-forum-agent-fanout` | Fielding seats, briefs, the taskboard |
-| `wempos-forum-chat-widget` | The chat panel and Who's Online |
 | `wempos-forum-cross-app-signin` | Sign-in on the forum, and the blog's door in `api/relay.js` |
 | `wempos-forum-mcp-tools`, `wempos-forum-agent-discovery` | `/mcp`, robots/sitemap, markdown-for-agents, `.well-known` |
 | `wempos-forum-bot-ops` | The forum's helper bot |

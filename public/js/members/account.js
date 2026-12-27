@@ -47,7 +47,7 @@ function whatsNew(status) {
   return el("details", { class: "accounts-v2-whats-new" }, el("summary", { text: t("accountsV2.whatsNew") }), el("ul", {},
     // Only while it can still be earned.
     !status.deadlinePassed && perk(t("accountsV2.perkBadge", { date: lastDay(status.deadline) }), " accounts-v2-perk-badge"),
-    perk(t("accountsV2.perkChat")), perk(t("accountsV2.perkPassword")), perk(t("accountsV2.perkFirst"))));
+    perk(t("accountsV2.perkPassword")), perk(t("accountsV2.perkFirst"))));
 }
 
 /** On top of the page, once per page load, while the account is still on the old system. */
@@ -101,7 +101,7 @@ export function exportFiles(data) {
   const isReply = ({ parentId }) => parentId !== null && parentId !== undefined;
   const files = {
     data, profile: { profile: data?.profile ?? null, settings: data?.settings ?? null },
-    posts: posts.filter((post) => !isReply(post)), replies: posts.filter(isReply), "direct-messages": data?.directMessages ?? [],
+    posts: posts.filter((post) => !isReply(post)), replies: posts.filter(isReply), "chat-messages": data?.chatMessages ?? [], "direct-messages": data?.directMessages ?? [],
   };
   return Object.entries(files).map(([name, content]) => ({ name: `${name}.json`, input: JSON.stringify(content, null, 2) }));
 }

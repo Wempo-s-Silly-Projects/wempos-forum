@@ -107,7 +107,7 @@ function drawing(info, text) {
   return ["ansi", "console"].includes(info.toLowerCase()) && text.includes("\u001b") ? "ansi" : null;
 }
 
-/** later: lists for what comes after the page is there, { coloured: [code], drawn: [{ kind, pre, code, text }] }. */
+/** later: lists for what comes after the page is there, { coloured: [code], drawn: [{ kind, pre, code, text }] }, and plainLinks. */
 export function codeBlock({ info, text: lines }, later) {
   const text = lines.join("\n");
   const kind = drawing(info, text);
@@ -123,7 +123,8 @@ export function codeBlock({ info, text: lines }, later) {
     data: session ? { prompt: PROMPT, output: session.output || null } : {},
   }, tools, code);
   const value = jsonForTree(info, text);
-  if (value) tools.append(treeButton(pre, code, value));
+  // The tree makes links of its own.
+  if (value && !later.plainLinks) tools.append(treeButton(pre, code, value));
   if (coloured) later.coloured.push(code);
   if (kind) later.drawn.push({ kind, pre, code, text });
   return pre;

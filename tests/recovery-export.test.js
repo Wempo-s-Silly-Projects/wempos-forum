@@ -200,13 +200,15 @@ test("the export holds the member's own words, no secrets and nobody else's", as
   for (const [who, body] of [[ANN, "hi ben"], [BEN, "bens reply"]]) run("INSERT INTO dm_messages (thread_id, user_id, body, created_at) VALUES (1, ?, ?, ?)", who, body, NOW);
   run("INSERT INTO dm_groups (id, creator_id, name, created_at) VALUES (1, ?, 'club', ?)", BEN, NOW);
   run("INSERT INTO dm_group_messages (group_id, user_id, body, created_at) VALUES (1, ?, 'later', ?)", ANN, NOW + 5);
+  for (const [who, body] of [[ANN, "hi all"], [BEN, "bens chat line"]]) run("INSERT INTO chat_messages (user_id, body, created_at) VALUES (?, ?, ?)", who, body, NOW);
   const response = await (await as(ANN))("GET", "/api/me/export");
   assert.equal(response.headers.get("Content-Disposition"), 'attachment; filename="wempos-forum-data-1.json"');
   const text = await response.text();
-  for (const secret of ["bens post", "bens note", "bens reply", stored.hash, stored.salt]) assert.ok(!text.includes(secret), secret);
+  for (const secret of ["bens post", "bens note", "bens reply", "bens chat line", stored.hash, stored.salt]) assert.ok(!text.includes(secret), secret);
   const data = JSON.parse(text);
   assert.deepEqual(data.posts.map(({ body }) => body), ["mine but hidden", "mine"]);
   assert.deepEqual(data.bookmarks.map(({ postId }) => postId), [3]);
+  assert.deepEqual(data.chatMessages.map(({ body }) => body), ["hi all"]);
   assert.deepEqual(data.directMessages.map(({ kind, body, with: other, groupName }) => [kind, body, other, groupName]),
     [["group", "later", null, "club"], ["direct", "hi ben", "Ben", null]]);
   await refuses((await as(null))("GET", "/api/me/export"), 401);

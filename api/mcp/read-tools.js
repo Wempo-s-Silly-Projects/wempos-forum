@@ -21,15 +21,13 @@
 // The /mcp tools everybody may use. They read what a guest can read; an agent
 // token reads as its member, so blocks count for it too. Spoilers are masked.
 // Each tool is (env, args, { viewer, origin }) and refuses with an HttpError.
-import { lobbyMessages, peopleInChat } from "../chat.js";
 import { BOARDS, boardNamed } from "../core/boards.js";
 import { HttpError, rateLimit } from "../core/http.js";
-import { isModuleOn } from "../core/modules.js";
 import { siteOrigin } from "../core/site.js";
 import { maskSpoilers, maskedExcerpt } from "../core/spoilers.js";
 import { canViewPost } from "../core/visibility.js";
 import { newestRoots, openReplies, postRow } from "../public-posts.js";
-import { LOBBY_LIMIT, POST_LIMIT, QUERY_CHARS } from "./tools.js";
+import { POST_LIMIT, QUERY_CHARS } from "./tools.js";
 
 const LIST_CHARS = 500;
 const MOST_REPLIES = 100;
@@ -88,30 +86,11 @@ async function getPost(env, { id }, { viewer, origin }) {
   return { ...shapePost(row, origin), replies: replies.map((reply) => ({ ...shapePost(reply, origin), parent_id: Number(reply.parent_id) })) };
 }
 
-/** The chat tools are gone when the chat is switched off. */
-export async function assertChatOn(env, request) {
-  if (!(await isModuleOn(env, "chat", request))) throw new HttpError(404, "couldn't find that.");
-}
-
-async function readLobby(env, args, { viewer, request }) {
-  await assertChatOn(env, request);
-  const after = readAfter("after_id", args.after_id);
-  const messages = await lobbyMessages(env, viewer, after, readLimit(args.limit, LOBBY_LIMIT));
-  const { count } = await peopleInChat(env, null);
-  return {
-    messages: messages.map(({ id, author, body, createdAt }) =>
-      ({ id, author: author.username || null, role: author.role, body, created_at: createdAt })),
-    online: count,
-    latest_id: messages.at(-1)?.id ?? after ?? 0,
-  };
-}
-
 export const READERS = Object.freeze({
   search_posts: searchPosts,
   recent_posts: (env, args, caller) => listPosts(env, args, caller),
   list_board: listBoard,
   get_post: getPost,
-  lobby_read: readLobby,
 });
 
 /** Counts one read: guests by their network, an agent by its member. */

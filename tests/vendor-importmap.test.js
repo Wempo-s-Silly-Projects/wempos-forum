@@ -21,7 +21,7 @@
 // The list of other people's libraries (the import map in public/index.html)
 // and the page policy that admits it.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { VENDOR_IMPORT_MAP_HASH } from "../api/core/config.js";
 import { importMapHash, importMapText, unpinned } from "../scripts/vendor-importmap.js";
@@ -36,6 +36,15 @@ test("the page policy admits the import map as it is now (run pnpm vendor:import
 
 test("every library is one exact version, with its hash", () => {
   assert.deepEqual(unpinned(JSON.parse(TEXT)), []);
+});
+
+// The ones in folders are parts that import each other.
+test("no library is listed that nothing uses any more", () => {
+  const cwd = new URL("../public/js/", import.meta.url);
+  const ours = globSync("**/*.js", { cwd, exclude: (name) => name === "vendor" }).map((path) => readFileSync(new URL(path, cwd), "utf8")).join("\n");
+  const names = Object.keys(JSON.parse(TEXT).imports).map((path) => path.replace("/js/vendor/", "")).filter((name) => !name.includes("/"));
+  assert.ok(names.length > 0);
+  assert.deepEqual(names.filter((name) => !ours.includes(name)), []);
 });
 
 test("a range, another host, or a missing or weaker hash is spotted", () => {

@@ -22,28 +22,14 @@
 import { api } from "../core/api.js";
 import { el, panel, reducedMotion } from "../core/dom.js";
 import { t } from "../core/i18n.js";
+import { GIF, freeze } from "../core/still-gif.js";
 import { excerpt } from "./bits.js";
-
-// Somebody who asked for less movement sees a GIF's first picture.
-function holdStill(image) {
-  image.classList.add("still-gif-loading");
-  image.addEventListener("load", () => {
-    image.classList.remove("still-gif-loading");
-    const still = el("canvas", { class: "gallery-image", role: "img", "aria-label": image.alt });
-    [still.width, still.height] = [image.naturalWidth, image.naturalHeight];
-    const pen = still.getContext("2d");
-    if (!pen) return;
-    pen.drawImage(image, 0, 0);
-    image.before(still);
-    image.hidden = true;
-  }, { once: true });
-}
 
 function tile({ id, body, image, authorName }) {
   const title = excerpt(body);
   const picture = el("img", { class: "gallery-image", loading: "lazy", alt: t("traditions.galleryAlt", { title }) });
-  if (image.mime === "image/gif" && reducedMotion()) holdStill(picture);
   picture.src = `/api/attachments/${image.id}?v=${encodeURIComponent(image.version)}`;
+  if (image.mime === GIF && reducedMotion()) freeze(picture, { stillClass: "gallery-image" });
   return el("a", { class: "gallery-tile", href: `/posts/${Number(id)}`, "data-app-link": "" },
     picture, el("span", { class: "gallery-caption", text: title }), authorName && el("span", { class: "gallery-author muted", text: authorName }));
 }

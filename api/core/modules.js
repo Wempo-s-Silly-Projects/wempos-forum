@@ -81,13 +81,6 @@ export const MODULES = Object.freeze([
   module("captcha", "spam", "modules.label.captcha", "modules.desc.captcha", MODULE_ON, {
     envKill: "CAPTCHA", readOnly: true, envAllows: (env) => captchaMode(env) !== CAPTCHA_MODES.OFF,
   }),
-  // Chat moved to Wempo Chat on 2026-12-19. The forum's own chat stays off
-  // whatever the owner's switch says; LEGACY_FORUM_CHAT=on is the emergency
-  // undo. Stored chat and DM rows are kept and still exported.
-  module("chat", "chat", "chat.title", "modules.desc.chat", MODULE_ON, {
-    client: true, envAllows: (env) => String(env.LEGACY_FORUM_CHAT ?? "") === MODULE_ON,
-    paths: paths("/api/chat", "/api/chat/", "/api/dm/", "/api/dm-messages/"),
-  }),
   module("polls", "posting", "boards.pollsLabel", "modules.desc.polls", MODULE_ON, {
     paths: paths(/^\/api\/posts\/[0-9]+\/poll$/),
   }),
@@ -108,13 +101,10 @@ export const MODULES = Object.freeze([
   module("search", "search", "modules.label.search", "modules.desc.search", MODULE_OFF, {
     client: true, paths: paths("/api/search/"), setupDone: (env) => Boolean(env.SEARCH_DB),
   }),
-  // The AI agents answer when tagged, on Workers AI's free allocation.
+  // The AI agent answers when tagged, on Workers AI's free allocation.
   module("wemposclaude", "ai", "modules.label.wemposclaude", "modules.desc.wemposclaude", MODULE_OFF, { setupDone: hasAi }),
-  module("wempogpt", "ai", "modules.label.wempogpt", "modules.desc.wempogpt", MODULE_OFF, { setupDone: hasAi }),
   // WempoGPT's first-pass sorter: only ever files AutoMod reports.
-  module("clef-sorter", "ai", "modules.label.clefSorter", "modules.desc.clefSorter", MODULE_OFF, {
-    deps: Object.freeze(["wempogpt"]), setupDone: hasAi,
-  }),
+  module("clef-sorter", "ai", "modules.label.clefSorter", "modules.desc.clefSorter", MODULE_OFF, { setupDone: hasAi }),
   // Posts in another language show in the reader's, with "show original".
   module("translate", "localization", "modules.label.translate", "modules.desc.translate", MODULE_ON, {
     client: true, setupDone: hasAi, paths: paths(/^\/api\/posts\/[0-9]+\/translation$/),
@@ -186,6 +176,11 @@ export const MODULES = Object.freeze([
   parity("post-notices", "posting", "postNotices", { paths: paths("/api/admin/post-notices/") }),
   parity("composer-messages", "posting", "composerMessages", { paths: paths("/api/composer-messages") }),
   parity("top-menu", "basic", "topMenu"),
+  // "Bring your community in": the page, the one-command version and the timer.
+  // Old links and accounts of an import that already ran keep working.
+  module("community-import", "basic", "admin.section.import", "admin.lede.import", MODULE_OFF, {
+    client: true, optIn: true, paths: paths("/api/admin/import/"),
+  }),
   module("emoji-picker", "posting", "modules.label.emojiPicker", "modules.desc.emojiPicker", MODULE_ON, { client: true }),
 ]);
 

@@ -86,7 +86,8 @@ async function erase(request, env, ctx, idText) {
   if (typeof confirm !== "string" || confirm.trim() !== member.username) throw new HttpError(400, "type the member's username exactly to erase the account.");
   const results = await db(env).batch([
     // Last in here is the account itself.
-    ...accountDeletionStatements(db(env), userId, { at: nowSeconds(), archive: { reason: "account-delete", byId: user.id, byName: user.username } }),
+    ...accountDeletionStatements(db(env), userId, { at: nowSeconds(), mark: { reason: "account-delete", byId: user.id } }),
+    // Copies from before December 2026 still hold the member's words.
     db(env).prepare("DELETE FROM post_archive WHERE author_id = ?").bind(userId),
   ]);
   if (!wroteRow(results.at(-2))) noMember();
