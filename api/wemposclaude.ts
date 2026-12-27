@@ -52,6 +52,7 @@ import { applyWordFilter } from "./filter.ts";
 import { ensureFilterWords, filterWords } from "./filterstore.ts";
 import { scanMentions } from "./mentions.ts";
 import { notificationBatchStatements } from "./notifications.ts";
+import { schedulePostPush } from "./push.ts";
 import { bumpThreadForReply } from "./posts-write.ts";
 import { pokeLiveHub } from "./live/live.ts";
 import { executionContextFor, syncSearchPosts } from "./search-index.ts";
@@ -226,6 +227,7 @@ async function postReply(env: Env, request: Request, bot: Bot, row: Row, text: s
   } catch (error) {
     console.error("wemposclaude: notification failed", replyId, errorMessage(error));
   }
+  void schedulePostPush(env, request, { postId: replyId, actorId: bot.id, actorUsername: WEMPOSCLAUDE_USERNAME });
   void syncSearchPosts(env, request, [replyId]);
   // The member's own request ended long ago, so this reply tells the hub itself.
   await pokeLiveHub(env);

@@ -171,19 +171,21 @@ test("list_mentions returns a seeded mention and mark_read marks it", async () =
   assert.equal(again.mentions.find((m: { id: number }) => m.id === notificationId).read, true);
 });
 
-test("delete_own_post deletes the agent's own topic, cascades its replies, and archives both", async () => {
+test("delete_own_post deletes the agent's own topic, cascades its replies, and leaves empty markers", async () => {
   const db = env.__sqlite;
   const own = seedPost(db, { authorId: claudeId, body: "agent topic to delete" });
   const reply = seedPost(db, { authorId: aliceId, body: "reply under agent topic", parentId: own });
+  db.prepare("UPDATE posts SET idempotency_key = 'mcp-delete-' || id WHERE id IN (?, ?)").run(own, reply);
   const result = await tool(40, "delete_own_post", { post_id: own }, TOKEN);
   assert.equal(result.json.result.isError, false, result.text);
   assert.deepEqual(toolData(result), { deleted: true, id: own });
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM posts WHERE id IN (?, ?)").get(own, reply)?.n, 0);
   const archived = db.prepare(
-    "SELECT original_post_id, deleted_because, deleted_by_user_id FROM post_archive WHERE original_post_id IN (?, ?) ORDER BY original_post_id",
+    "SELECT original_post_id, body, deleted_because, deleted_by_user_id FROM post_archive WHERE original_post_id IN (?, ?) ORDER BY original_post_id",
   ).all(own, reply);
   assert.equal(archived.length, 2);
   for (const row of archived) {
+    assert.equal(row.body, "");
     assert.equal(row.deleted_because, "post-delete");
     assert.equal(row.deleted_by_user_id, claudeId);
   }

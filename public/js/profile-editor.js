@@ -25,6 +25,7 @@
 // editor. All DOM building is textContent-based (no innerHTML).
 import { createForm, createInput, createTextarea } from "./forms.js";
 import { t, tn } from "./i18n.js";
+import { hasPlainLinks } from "./plain-links.js";
 
 export const SOCIAL_LABELS                                   = {
   youtube: "YouTube",
@@ -177,6 +178,8 @@ export const createPaymentNote = (document          )                       => {
  
                                                        
                                 
+                  
+                 
                                  
                               
  
@@ -259,7 +262,7 @@ export function renderProfileSocials(document          , profile                
     label.className = "social-label";
     label.textContent = `${link.label}: `;
     item.append(label);
-    if (link.url) {
+    if (link.url && !hasPlainLinks(profile)) {
       const anchor = document.createElement("a");
       anchor.className = "social-handle";
       anchor.textContent = link.text;

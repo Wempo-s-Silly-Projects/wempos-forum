@@ -62,6 +62,7 @@ interface SettingCategory {
 export interface SettingsData {
   categories?: readonly SettingCategory[] | null;
   settings?: readonly SettingRow[] | null;
+  siteLockUrl?: string | null;
 }
 
 interface SettingsPayload {
@@ -219,6 +220,13 @@ export function createSettingsPanel(data: SettingsData | null | undefined, docum
   changed.type = "checkbox";
   changedLabel.append(changed, text(document, "span", t("siteSettings.onlyChanged")));
   tools.append(searchLabel, changedLabel);
+
+  // Beta only (api/site-lock.js): the page where the owner sets the site code.
+  if (typeof data?.siteLockUrl === "string") {
+    const lock = text(document, "a", t("siteLock.link"), "button");
+    lock.href = data.siteLockUrl;
+    tools.append(lock);
+  }
 
   const layout = text(document, "div", "", "desk-settings-layout");
   const rail = document.createElement("nav");

@@ -129,6 +129,16 @@ export function makeBlockGate({
     return Boolean(row);
   }
 
+  // Is this member in any block pair, in either direction? Two index lookups,
+  // however long their block list is.
+  async function hasAnyBlock(env: Pick<Env, "FORUM_DB">, viewerId: unknown): Promise<boolean> {
+    const row = await forumDb(env).prepare(
+      `SELECT EXISTS (SELECT 1 FROM ${table} WHERE ${blockerColumn} = ?1) ` +
+      `OR EXISTS (SELECT 1 FROM ${table} WHERE ${blockedColumn} = ?1) AS found`,
+    ).bind(Number(viewerId)).first<{ found: number }>();
+    return Number(row?.found) === 1;
+  }
+
   // List-surface fragment: exclude every author (column) on either side of a
   // block pair with the viewer. Bound twice with the same id — D1's
   // positional binding makes the doubled bind the cheap, safe shape.
@@ -161,6 +171,7 @@ export function makeBlockGate({
     blockPairExists,
     blockFilterSql,
     blockedIdList,
+    hasAnyBlock,
     viewerBlockFilterSql,
   };
 }

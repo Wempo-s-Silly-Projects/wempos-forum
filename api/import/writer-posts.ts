@@ -37,7 +37,9 @@
 // author, 3 each, so no picture is lost.
 import type { ForumDb, ForumStatement } from "../core/forum-db.ts";
 import { createAvatarVersion, imageDimensionsStatement, inspectImageUpload, sniffImageMime } from "../core/images.ts";
-import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_CHUNK_BYTES, MAX_ATTACHMENT_FILES, isNciiBlockedHash, sha256Hex } from "../attachments.ts";
+import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_CHUNK_BYTES, MAX_ATTACHMENT_FILES, sha256Hex } from "../attachments.ts";
+import { isRemovedUpload } from "../core/removed-images.ts";
+import { checkUpload } from "../core/image-scan.ts";
 import { indexInsertStatements } from "../search-index.ts";
 import { maskSpoilers } from "../core/spoilers.ts";
 import type { ImportImage, ImportPost, MissingItem } from "./bundle.ts";
@@ -77,6 +79,7 @@ interface PreparedImage {
 
 interface PostContext {
   readonly run: RunState;
+  readonly env: ImportEnv;
   readonly fetchImage: FetchImage;
   readonly placed: Map<string, Placed>;
   readonly members: Map<string, Member>;
@@ -197,8 +200,15 @@ async function prepareImages(
     const inspected = await inspectImageUpload(raw);
     if (!inspected) { missing.push(missingImage(post, image, place, "file", "file_not_image", "couldn't read it")); continue; }
     const hash = await sha256Hex(inspected.bytes);
-    if (await isNciiBlockedHash(context.run.db, hash)) {
+    if (await isRemovedUpload(context.run.db, inspected)) {
       missing.push(missingImage(post, image, place, "image", "unsupported", "removed under a takedown"));
+      continue;
+    }
+    const scan = await checkUpload(context.env, inspected, { source: "import", uploaderId: null, ref: String(post.sourceId) });
+    // Stops the tick instead of losing the picture; the job tries again.
+    if (scan === "down") throw new Error("import: the picture check isn't answering");
+    if (scan !== "clear") {
+      missing.push(missingImage(post, image, place, "image", "unsupported", "not cleared by the picture check"));
       continue;
     }
     const size = inspected.bytes.length;
@@ -429,7 +439,7 @@ export async function writePosts(
   const run = await startRun(env, jobId, options);
   const start = options.startIndex ?? 0;
   const context: PostContext = {
-    run, fetchImage, placed: new Map(), members: new Map(), places: await loadPlaces(run.db, jobId),
+    run, env, fetchImage, placed: new Map(), members: new Map(), places: await loadPlaces(run.db, jobId),
     topicLast: topicLastActivity(posts.slice(start)), searchOn: Boolean(env.SEARCH_DB),
     dbBytes: await databaseBytes(run.db), queuedBytes: 0,
   };
@@ -460,8 +470,14 @@ export async function writePosts(
     const post = posts[index] as ImportPost;
     const sourceId = String(post.sourceId);
     if (context.placed.has(sourceId)) { counts.alreadyThere = (counts.alreadyThere ?? 0) + 1; continue; }
-    const built = await buildPost(context, post);
     const cursor = { phase: "posts", nextIndex: index };
+    let built: Awaited<ReturnType<typeof buildPost>>;
+    try {
+      built = await buildPost(context, post);
+    } catch (error) {
+      await flushAll(cursor);
+      throw error;
+    }
     // Leave room for this batch's topic bumps (+1 for a new one).
     const reserve = (bumps.size + 1) * ROWS.rootBump;
     const unit = { statements: built.statements, estimate: built.estimate + reserve, bytes: built.bytes };

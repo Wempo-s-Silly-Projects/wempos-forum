@@ -26,6 +26,7 @@ import { SEARCH_USERS_SQL } from "../constants.ts";
 import { hiddenProfileSql, profileHiddenFrom } from "./core/hidden-profile.ts";
 import { banFilterSql, listRootPosts } from "./posts-feed.ts";
 import { readSession } from "./core/auth.ts";
+import { isFirstScreenRead } from "./core/first-screen-read.ts";
 import { HttpError, json } from "./core/http.ts";
 import { publicPost, publicUser, userByUsernameKey } from "./core/shapers.ts";
 import { viewerBlockFilterSql } from "./core/blocks.ts";
@@ -120,6 +121,7 @@ export async function handleSearchRoute(
     const posts = await listRootPosts(env, viewer, {
       searchTerm: query, ...(authorId !== null ? { authorId } : {}),
       sinceSeconds: filters.sinceSeconds, sortNew: filters.sortNew,
+      ...(isFirstScreenRead(request) ? { previews: false } : {}),
     });
     const payload: { users: unknown[]; posts: unknown; replies?: unknown[] } = {
       // A member who hid their profile keeps their bio from everyone but

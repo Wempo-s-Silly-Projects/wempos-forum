@@ -13,6 +13,11 @@ routes = [
   # The admin panel's own host (owner, 2026-12-17); see api/admin-host.ts.
   { pattern = "admin.wempos-forum.com", custom_domain = true },
 ]
+# The app archives a first visit starts from (scripts/app-pack.ts): made fresh
+# for every deploy, preview and local run, on beta too.
+[build]
+command = "node scripts/app-pack.ts"
+
 # Workers Logs (free plan, 500 MB/day shared per account; ChatGPT + owner-delegated
 # pick 2026-12-17). Logs must stay structured and never carry secrets, PII or
 # whole request bodies. https://developers.cloudflare.com/workers/observability/logs/workers-logs/

@@ -57,6 +57,8 @@ export interface TrainOptions {
   readonly warnOnly?: readonly string[];
   // Beta may have no threads or owner yet.
   readonly mayBeEmpty?: boolean;
+  // Beta may be behind its site code (api/site-lock.js).
+  readonly mayBeLocked?: boolean;
   // When whoever runs this gets cut off. Nobody gets the new version unless
   // there's time left to watch it and to take it back.
   readonly deadline?: number;
@@ -269,9 +271,9 @@ async function shift(run: Run, shares: readonly Share[], message: string): Promi
 }
 
 function targetFor(run: Run, versionId: string | null, depth: SmokeTarget["depth"]): SmokeTarget {
-  const { app, origin, commit, migrations, mayBeEmpty = false } = run.options;
+  const { app, origin, commit, migrations, mayBeEmpty = false, mayBeLocked = false } = run.options;
   const headers = versionId ? run.deps.platform.overrideHeaders(versionId) : {};
-  return { app, origin, headers, commit, migrations, depth, mayBeEmpty };
+  return { app, origin, headers, commit, migrations, depth, mayBeEmpty, mayBeLocked };
 }
 
 // A deployment takes a moment to reach every Cloudflare location, and until then
@@ -319,7 +321,7 @@ async function fullSmoke(run: Run, versionId: string | null, stage: string): Pro
   await settle(run, versionId, stage);
   const results = await smokeTwice(run, versionId, "full", stage);
   const skipped = results.filter((result) => result.skipped).length;
-  say(run, stage, `${results.length - skipped} checks passed${skipped ? `, ${skipped} not checked: the forum is empty` : ""}`);
+  say(run, stage, `${results.length - skipped} checks passed${skipped ? `, ${skipped} not checked: the forum is empty or locked` : ""}`);
 }
 
 async function readErrors(run: Run, versionId: string, since: number): Promise<ErrorRate | null> {

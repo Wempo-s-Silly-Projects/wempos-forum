@@ -36,6 +36,14 @@ import { loadVendorScripts } from "./vendor-load.js";
 
 const quietly =    (promise            )                    => promise.catch(() => {});
 
+let touched                       = null;
+export function firstTouch(target              = globalThis)                {
+  touched ??= new Promise((resolve) => {
+    for (const name of ["pointerdown", "keydown"]) target.addEventListener(name, () => resolve(), { once: true, passive: true });
+  });
+  return touched;
+}
+
 export function enhanceRoute(root                               , { win = globalThis }                      = {})                     {
   prepareTooltips(root);
   const jobs                     = [];
@@ -46,8 +54,11 @@ export function enhanceRoute(root                               , { win = global
   if (!still && root?.querySelector?.("[data-count-up]")) {
     jobs.push(quietly(import("./vendor/countUp.js").then(({ CountUp }) => countUpStats(root, { CountUp, win }))));
   }
+  // Lists only move once the reader does something, so this one waits for
+  // that, and nobody waits for it (it isn't one of the jobs).
   if (!still && motionTargets(root).length) {
-    jobs.push(quietly(import("./vendor/auto-animate.js").then(({ default: autoAnimate }) => animateLists(root, { autoAnimate, win }))));
+    void quietly(firstTouch().then(() => import("./vendor/auto-animate.js"))
+      .then(({ default: autoAnimate }) => animateLists(root, { autoAnimate, win })));
   }
   return Promise.all(jobs);
 }

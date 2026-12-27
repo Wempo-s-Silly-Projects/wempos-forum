@@ -40,6 +40,7 @@ import { stripTypeScriptTypes } from "node:module";
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { writeManifest } from "./sw-manifest.ts";
 
 export const ROOT = fileURLToPath(new URL("..", import.meta.url).href);
 export const SRC_DIR = join(ROOT, "src", "client");
@@ -125,6 +126,8 @@ function main(): void {
       writeFileSync(out, code);
     }
     console.log(`built ${sources.length} files into public/js (${stale.length + missing.length} changed)`);
+    // The service worker precaches every public/js file: keep its list in step.
+    if (writeManifest()) console.log("updated public/sw-manifest.json");
   } else if (stale.length || missing.length) {
     console.error("public/js is out of date; run `pnpm build:client`:\n  " + [...stale, ...missing].join("\n  "));
   }

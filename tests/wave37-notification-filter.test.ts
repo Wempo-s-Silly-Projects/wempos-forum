@@ -89,7 +89,7 @@ test("createUnreadOnlyToggle builds a labelled checkbox that filters on change",
 });
 
 test("renderNotificationsPage wires the toggle only when there are rows", () => {
-  const source = read("public/js/notifications.js");
+  const source = read("public/js/notification-list.js");
   assert.match(source, /from "\.\/notification-filter\.js"/);
   assert.match(source, /createUnreadOnlyToggle\(document, section\)/);
   const emptyReturn = source.indexOf('t("bell.empty")');

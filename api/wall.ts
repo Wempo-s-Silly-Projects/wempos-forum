@@ -26,6 +26,7 @@
 // background (a trip deletes the row; the action is appealable), and rows by
 // actively banned authors vanish at read time — read-time only, so an unban
 // restores the wall without any write.
+import { NEW_MEMBER_WINDOW_SECONDS } from "../constants.ts";
 import { forumDb } from "./core/forum-db.ts";
 import { assertCanPublish, readSession, requireUser } from "./core/auth.ts";
 import { assertKidText, isKidAccount } from "./core/kid-limits.ts";
@@ -51,7 +52,8 @@ const WALL_BAN_FILTER_SQL =
 
 const WALL_SELECT =
   "SELECT w.id, w.body, w.pinned_at, w.created_at, w.owner_id, w.author_id, " +
-  "u.username AS author_username, u.role AS author_role " +
+  "u.username AS author_username, u.role AS author_role, " +
+  "(u.created_at > CAST(strftime('%s','now') AS INTEGER) - " + NEW_MEMBER_WINDOW_SECONDS + ") AS author_is_new " +
   "FROM wall_posts w JOIN users u ON u.id = w.author_id ";
 
 function publicWallPost(row: Record<string, unknown>) {
@@ -64,6 +66,7 @@ function publicWallPost(row: Record<string, unknown>) {
       id: Number(row.author_id),
       username: row.author_username,
       role: row.author_role ? publicRole(String(row.author_role)) : null,
+      isNew: Number(row.author_is_new) === 1,
     },
   };
 }

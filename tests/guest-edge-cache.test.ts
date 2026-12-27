@@ -26,7 +26,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { guestQueryKey } from "../api/core/edge-cache.ts";
-import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { readFileSync } from "node:fs";
+import { makeAssets, makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedBan, seedPost, seedUser } from "./helpers/seed.ts";
 
 interface CacheEntry { body: string; headers: [string, string][] }
@@ -293,6 +294,32 @@ test("about page: the counts are one shared copy, and a hidden post leaves them 
     assert.equal(postReads(), 0);
     sqlite.prepare("UPDATE posts SET visibility = 'hidden' WHERE id = ?").run(rootId);
     assert.equal(await topics(), 0);
+  } finally {
+    fake.remove();
+  }
+});
+
+// The page answers these lists itself (api/boot-island.ts), so the shared copy
+// has to hold there too: tests/route-budgets.json only shows the cold read.
+test("a page that carries the leaderboard or member list uses the shared copy too", async () => {
+  const fake = installFakeCache();
+  try {
+    const shell = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+    const env = makeEnv({ ASSETS: makeAssets(() => new Response(shell, { headers: { "Content-Type": "text/html; charset=utf-8" } })) });
+    await seedThread(env);
+    const plain = await seedUser(env.__sqlite, { username: "cache_plain" });
+    turnOn(env, "user-directory");
+    const headers = { "User-Agent": "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0", Accept: "text/html" };
+    for (const path of ["/leaderboard", "/users"]) {
+      const first = await (await call(env, path, { headers })).text();
+      assert.match(first, /cache_author/, path);
+      const { puts, hits } = fake.stats;
+      assert.ok(puts > 0, path + ": the first view saves the list");
+      const member = await (await call(env, path, { headers, session: forgeSession(env.__sqlite, plain) })).text();
+      assert.match(member, /cache_author/, path);
+      assert.equal(fake.stats.puts, puts, path + ": the next view builds nothing");
+      assert.equal(fake.stats.hits, hits + 1, path + ": one read of the shared copy per page view");
+    }
   } finally {
     fake.remove();
   }
