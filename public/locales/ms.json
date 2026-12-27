@@ -1749,7 +1749,7 @@
   "ux.keysHome": "G kemudian H: pergi ke halaman utama",
   "ux.keysSearch": "/: lompat ke kotak carian",
   "ux.keysHelp": "?: tunjukkan senarai pintasan ini",
-  "ux.keysToggle": "Gunakan pintasan satu kekunci (G H, G C, / dan ?)",
+  "ux.keysToggle": "Gunakan pintasan satu kekunci (G H, / dan ?)",
   "ux.lbRank": "Kedudukan",
   "ux.lbMember": "Ahli",
   "ux.lbThreads": "Siaran",

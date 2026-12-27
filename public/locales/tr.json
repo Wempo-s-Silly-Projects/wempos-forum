@@ -1749,7 +1749,7 @@
   "ux.keysHome": "G sonra H: ana sayfaya git",
   "ux.keysSearch": "/: arama kutusuna atla",
   "ux.keysHelp": "?: bu kısayol listesini göster",
-  "ux.keysToggle": "Tek tuşlu kısayolları kullan (G H, G C, / ve ?)",
+  "ux.keysToggle": "Tek tuşlu kısayolları kullan (G H, / ve ?)",
   "ux.lbRank": "Sıra",
   "ux.lbMember": "Üye",
   "ux.lbThreads": "Gönderiler",

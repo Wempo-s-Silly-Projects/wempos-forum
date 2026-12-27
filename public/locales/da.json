@@ -1749,7 +1749,7 @@
   "ux.keysHome": "G og så H: gå til forsiden",
   "ux.keysSearch": "/: hop til søgefeltet",
   "ux.keysHelp": "?: vis denne liste over genveje",
-  "ux.keysToggle": "Brug genveje med én tast (G H, G C, / og ?)",
+  "ux.keysToggle": "Brug genveje med én tast (G H, / og ?)",
   "ux.lbRank": "Placering",
   "ux.lbMember": "Medlem",
   "ux.lbThreads": "Opslag",

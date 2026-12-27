@@ -1749,7 +1749,7 @@
   "ux.keysHome": "G 다음 H: 홈 페이지로 이동",
   "ux.keysSearch": "/: 검색창으로 이동",
   "ux.keysHelp": "?: 이 단축키 목록 보기",
-  "ux.keysToggle": "단일 키 단축키 사용 (G H, G C, / 및 ?)",
+  "ux.keysToggle": "단일 키 단축키 사용 (G H, / 및 ?)",
   "ux.lbRank": "순위",
   "ux.lbMember": "멤버",
   "ux.lbThreads": "게시물",

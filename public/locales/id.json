@@ -1749,7 +1749,7 @@
   "ux.keysHome": "G lalu H: buka halaman beranda",
   "ux.keysSearch": "/: lompat ke kotak pencarian",
   "ux.keysHelp": "?: tampilkan daftar pintasan ini",
-  "ux.keysToggle": "Gunakan pintasan satu tombol (G H, G C, / dan ?)",
+  "ux.keysToggle": "Gunakan pintasan satu tombol (G H, / dan ?)",
   "ux.lbRank": "Peringkat",
   "ux.lbMember": "Anggota",
   "ux.lbThreads": "Postingan",

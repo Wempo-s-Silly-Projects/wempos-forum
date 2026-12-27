@@ -1749,7 +1749,7 @@
   "ux.keysHome": "G y luego H: ir a la página de inicio",
   "ux.keysSearch": "/: saltar al cuadro de búsqueda",
   "ux.keysHelp": "?: mostrar esta lista de atajos",
-  "ux.keysToggle": "Usar los atajos de una sola tecla (G H, G C, / y ?)",
+  "ux.keysToggle": "Usar los atajos de una sola tecla (G H, / y ?)",
   "ux.lbRank": "Puesto",
   "ux.lbMember": "Miembro",
   "ux.lbThreads": "Publicaciones",

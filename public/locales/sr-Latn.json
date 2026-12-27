@@ -1777,7 +1777,7 @@
   "ux.keysHome": "G pa H: idi na početnu stranu",
   "ux.keysSearch": "/: skoči na polje za pretragu",
   "ux.keysHelp": "?: prikaži ovu listu prečica",
-  "ux.keysToggle": "Koristi prečice sa jednim tasterom (G H, G C, / i ?)",
+  "ux.keysToggle": "Koristi prečice sa jednim tasterom (G H, / i ?)",
   "ux.lbRank": "Mesto",
   "ux.lbMember": "Član",
   "ux.lbThreads": "Objave",

@@ -1749,7 +1749,7 @@
   "ux.keysHome": "G then H: go to the home page",
   "ux.keysSearch": "/: jump to the search box",
   "ux.keysHelp": "?: na'annok este na lista",
-  "ux.keysToggle": "Usa i atåhu ni un tekla ha' (G H, G C, / yan ?)",
+  "ux.keysToggle": "Usa i atåhu ni un tekla ha' (G H, / yan ?)",
   "ux.lbRank": "Lugåt",
   "ux.lbMember": "Membro",
   "ux.lbThreads": "Post siha",

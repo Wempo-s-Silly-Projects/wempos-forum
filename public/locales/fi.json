@@ -1749,7 +1749,7 @@
   "ux.keysHome": "G ja sitten H: siirry etusivulle",
   "ux.keysSearch": "/: hyppää hakukenttään",
   "ux.keysHelp": "?: näytä tämä pikanäppäinluettelo",
-  "ux.keysToggle": "Käytä yhden näppäimen pikanäppäimiä (G H, G C, / ja ?)",
+  "ux.keysToggle": "Käytä yhden näppäimen pikanäppäimiä (G H, / ja ?)",
   "ux.lbRank": "Sija",
   "ux.lbMember": "Jäsen",
   "ux.lbThreads": "Viestit",

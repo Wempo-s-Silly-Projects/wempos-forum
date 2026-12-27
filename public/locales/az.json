@@ -1749,7 +1749,7 @@
   "ux.keysHome": "G, sonra H: ana səhifəyə keç",
   "ux.keysSearch": "/: axtarış qutusuna keç",
   "ux.keysHelp": "?: bu qısayollar siyahısını göstər",
-  "ux.keysToggle": "Tək düyməli qısayollardan istifadə et (G H, G C, / və ?)",
+  "ux.keysToggle": "Tək düyməli qısayollardan istifadə et (G H, / və ?)",
   "ux.lbRank": "Yer",
   "ux.lbMember": "Üzv",
   "ux.lbThreads": "Paylaşımlar",
