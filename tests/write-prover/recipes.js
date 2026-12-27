@@ -570,11 +570,13 @@ export const RECIPES = {
   "POST /api/relay/password-verify | without the key": withKey({}, () => ({}), { username: "other", password: PASSWORD }),
   "POST /mcp | create_post without a key": { noBrowser: false, headers: {}, body: rpc("create_post", { body: "a post by a program", board: "general" }) },
   "POST /mcp | reply to a locked post": tool("reply", () => { const id = post(OTHER); add("thread_locks", { post_id: id, locked_by: OWNER, locked_at: now() }); return { id }; }, ({ id }) => ({ post_id: id, body: "a reply by a program" })),
+  "POST /mcp | post in a staff board": tool("create_post", () => ({}), () => ({ body: "a post by a program", board: "updates" })),
+  "POST /mcp | reply in slow mode, right after another": tool("reply", ({ me }) => { const id = post(OTHER); add("thread_slowmode", { post_id: id, seconds: 900, set_by: OWNER, set_at: now() }); if (me) reply(me, id); return { id }; }, ({ id }) => ({ post_id: id, body: "a reply by a program" })),
   "POST /mcp | reply to a hidden post": tool("reply", () => ({ id: post(OTHER, { visibility: "hidden" }) }), ({ id }) => ({ post_id: id, body: "a reply by a program" })),
 };
 
 /** The action's own recipe, with one thing changed right before it's asked. */
-function inState(base, [change, body, whole]) {
+function inState(base, [change, body, whole, headers]) {
   const own = (made) => (typeof base.body === "function" ? base.body(made) : base.body);
   return {
     ...base, oneTarget: true,
@@ -584,10 +586,11 @@ function inState(base, [change, body, whole]) {
       return { ...made, ...more, ...(whole ? { body: whole() } : {}) };
     },
     body: body ? (made) => ({ ...own(made), ...body }) : base.body,
+    headers: headers ? { ...base.headers, ...headers } : base.headers,
   };
 }
 for (const [action, state] of Object.entries(STATES)) RECIPES[action] = inState(RECIPES[action.split(" | ")[0]], state);
-for (const [action, after] of Object.entries(AFTER)) RECIPES[action] = { ...RECIPES[action], after };
+for (const [action, after] of Object.entries(AFTER)) RECIPES[action] = { ...RECIPES[action], after, forAll: RECIPES[action].forAll || after.forAll };
 
 // ---- longer ones, hoisted so the table above can use them ------------------------
 

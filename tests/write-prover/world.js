@@ -113,6 +113,7 @@ const { database } = forumDb;
 export const add = inserter(database);
 export const run = (sql, ...values) => database.prepare(sql).run(...values);
 export const get = (sql, ...values) => database.prepare(sql).get(...values);
+export const all = (sql, ...values) => database.prepare(sql).all(...values);
 export { sha256Hex };
 
 /** The parent's address as it is stored on `row` ("kid-request:CODE" or "user:ID"). */
@@ -253,6 +254,33 @@ export function addTwins(changes) {
   }
   return twins;
 }
+
+/**
+ * For every row in `changes` that ties a member to something: the same member
+ * and something else. Their other bookmark, say. { key: the row }.
+ */
+export function addSiblings(changes) {
+  const siblings = new Map();
+  for (const { table, op, after } of changes) {
+    if (op !== "added" || table === "users") continue;
+    const { columns, parents, people } = factsOf(table);
+    const keys = columns.filter(({ pk }) => pk).map(({ name }) => name);
+    const row = Object.fromEntries(columns.map(({ name }, at) => [name, after[at]]));
+    if (keys.length < 2 || !keys.some((name) => people.includes(name))) continue;
+    for (const name of keys.filter((key) => !people.includes(key))) {
+      const parent = parents.find(({ child }) => child === name)?.parent;
+      const another = parent === "posts" ? anotherPost() : typeof row[name] === "string" ? `${row[name]}x` : null;
+      if (another === null) continue;
+      const key = addTwin(table, { ...row, [name]: another });
+      if (key) siblings.set(key, { table, row: { ...row, [name]: another } });
+    }
+  }
+  return siblings;
+}
+const anotherPost = () => add("posts", { author_id: PEOPLE.bystander.id, body: "something else", created_at: now() - DAY, last_activity_at: now() - DAY, board: "general", visibility: "public" });
+
+/** Which columns of a changed row are different now. */
+export const changedColumns = ({ table, before, after }) => factsOf(table).columns.filter(({ pk }, at) => !pk && after[at] !== undefined && after[at] !== before[at]).map(({ name }) => name);
 
 /** The members a row names; a member's own row names them. */
 const namedIn = ({ table, before, after }) => {

@@ -20,7 +20,7 @@
 
 // Asks one action as one viewer and says what really happened.
 import { RECIPES } from "./recipes.js";
-import { PEOPLE, addTwins, browserHeaders, membersIn, rowsOf, strangersRows, trying, wentWithParent } from "./world.js";
+import { PEOPLE, addSiblings, addTwins, browserHeaders, changedColumns, membersIn, rowsOf, strangersRows, trying, wentWithParent } from "./world.js";
 
 /** "/api/x/:id/y/:id?post" and { id, second, query } to a real address. */
 function address(path, made) {
@@ -68,7 +68,7 @@ export async function attempt(action, by, side = "theirs", { headers = (all) => 
     const { result: made = {}, rows, changes } = await rowsOf(() => recipe.make?.(asker));
     if (withBystander && !recipe.oneTarget) uninvolved = new Set(await bystanderRows(recipe, rows));
     if (withBystander && !recipe.forAll) involved = new Set([me, asker.whose, made.id, made.userId, ...(recipe.about ?? []), ...membersIn(changes)]);
-    if (withBystander && !recipe.forAll) twins = addTwins(changes);
+    if (withBystander && !recipe.forAll) twins = new Map([...addTwins(changes), ...addSiblings(changes)]);
     wrote = made;
     const own = valueOf(recipe.headers, asker) ?? {};
     return {
@@ -81,9 +81,12 @@ export async function attempt(action, by, side = "theirs", { headers = (all) => 
   return { ...result, touched: involved ? [...others, ...strangersRows(result.changes, involved)] : others };
 }
 
-/** A code step that ran out is thrown away when somebody tries it. */
-const isSweepingUp = ({ table, op }) => table === "totp_challenges" && op === "removed";
+/** What works once is used up when somebody tries it, also when the answer is no. A sign-in key counts how often it was used. */
+const isUsedUp = (change) => (["totp_challenges", "webauthn_challenges"].includes(change.table) && change.op === "removed")
+  || (change.table === "totp_used_steps" && change.op === "added")
+  || (change.table === "passkeys" && change.op === "changed" && changedColumns(change).every((name) => ["counter", "last_used_at"].includes(name)));
+const CLOSED = 503;
 
 /** Did it do anything a refusal may not do? */
-export const didSomething = ({ status, changes, sent }) => (status < 300 ? changes : changes.filter((change) => !isSweepingUp(change))).length > 0 || sent.length > 0 || (status >= 500);
+export const didSomething = ({ status, changes, sent }) => (status < 300 ? changes : changes.filter((change) => !isUsedUp(change))).length > 0 || sent.length > 0 || (status >= 500 && status !== CLOSED);
 export const wentThrough = ({ status }) => status >= 200 && status < 300;

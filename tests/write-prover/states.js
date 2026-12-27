@@ -21,13 +21,13 @@
 // Too late, or not any more: a request that works, asked after one thing about
 // it changed. The link ran out, the poll closed, somebody else already decided.
 //
-// "ACTION | what changed": [change, body, whole]. `change(made, asker)` runs after the
+// "ACTION | what changed": [change, body, whole, headers]. `change(made, asker)` runs after the
 // action's own recipe wrote what it needs, so only that one thing is different.
-// `body` is mixed into the request's own; `whole()` replaces it.
+// `body` is mixed into the request's own; `whole()` replaces it. `headers` go on top.
 import { png } from "../helpers/png.js";
-import { DAY, PEOPLE, SECRETS, TOTP_SECRET, add, get, now, run, sha256Hex } from "./world.js";
+import { DAY, PEOPLE, SECRETS, TOTP_SECRET, add, all, get, networkHash, now, run, sha256Hex } from "./world.js";
 
-const { owner: OWNER, colleague: COLLEAGUE, other: OTHER, bystander: BYSTANDER } = Object.fromEntries(Object.entries(PEOPLE).map(([who, { id }]) => [who, id]));
+const { owner: OWNER, admin: ADMIN, banned: BANNED, colleague: COLLEAGUE, other: OTHER, bystander: BYSTANDER } = Object.fromEntries(Object.entries(PEOPLE).map(([who, { id }]) => [who, id]));
 const HOUR = 3600;
 const sql = (...statement) => [() => { run(...statement); }];
 const past = (table, column = "expires_at") => sql(`UPDATE ${table} SET ${column} = ?`, now() - HOUR);
@@ -47,6 +47,39 @@ const appealed = [(made, { whose }) => { run("INSERT INTO appeals (user_id, case
 const waiting = [() => {
   run("UPDATE instance_modules SET enabled = 1 WHERE id = 'approve-post-count'");
   setting("setting.approve_post_count", 100);
+}];
+const maintenance = [() => { add("site_settings", { key: "maintenance_mode", value: "1", updated_at: now() }); }];
+const NETWORK = "203.0.113.77";
+const bannedNetwork = [async () => { add("banned_ips", { ip_hash: await networkHash(NETWORK), ban_id: 1, created_at: now() }); }, undefined, undefined, { "CF-Connecting-IP": NETWORK }];
+const taken = (name) => [() => { add("site_settings", { key: "setting.reserved_usernames", value: name, updated_at: now() }); }];
+const kidsOff = [() => { setting("setting.kid_accounts_enabled", false); }];
+const PHONE = "call me on 555 123 45 67";
+const phone = (name = "body", value = PHONE) => [() => {}, { [name]: value }];
+/** Everybody joined today, and there's a limit for that. */
+const allNew = (key, most) => () => {
+  run("UPDATE instance_modules SET enabled = 1 WHERE id = 'newuser-limits'");
+  run("UPDATE users SET created_at = ?", now() - 60);
+  setting(`setting.${key}`, most);
+};
+const links = { body: "https://a.example.test https://b.example.test https://c.example.test" };
+const noFacts = [(made, { me }) => { if (me) run("DELETE FROM member_facts WHERE user_id = ?", me); }];
+const onReply = [({ id }) => ({ id: ownReply(id, id, BYSTANDER) })];
+const PALS = [BYSTANDER, ADMIN, COLLEAGUE, OTHER];
+/** All of them follow the asker, and one doesn't want to hear about it. */
+const followed = [(made, { me }) => {
+  if (!me) return;
+  for (const pal of [...PALS, ...(me ? [me] : [])]) add("user_follows", { follower_id: pal, followee_id: me, created_at: now() });
+  add("notification_prefs", { user_id: COLLEAGUE, muted: "follow_thread,subscription", updated_at: now() });
+  add("board_watches", { user_id: ADMIN, board: "general", level: "mute", updated_at: now() });
+}];
+const watched = [(made, { me }) => {
+  for (const pal of [...PALS, BANNED, ...(me ? [me] : [])]) add("board_watches", { user_id: pal, board: "general", level: pal === ADMIN ? "mute" : "watch", updated_at: now() });
+  add("notification_prefs", { user_id: COLLEAGUE, muted: "subscription", updated_at: now() });
+}];
+const subscribed = [({ id }, { me }) => {
+  for (const pal of [...PALS, ...(me ? [me] : [])]) add("thread_subscriptions", { user_id: pal, post_id: id, created_at: now() });
+  add("notification_prefs", { user_id: COLLEAGUE, muted: "subscription", updated_at: now() });
+  add("thread_mutes", { user_id: ADMIN, post_id: id, created_at: now() });
 }];
 const pictured = () => {
   const data = new FormData();
@@ -81,6 +114,52 @@ export const STATES = {
   "POST /api/kids/consent | the link ran out": past("kid_tokens"),
   "POST /api/kids/parent | the link ran out": past("kid_tokens"),
   "POST /api/admin/kid-requests/:id/approve | the parent hasn't said yes": sql("UPDATE kid_requests SET status = 'waiting', ticked_at = NULL"),
+
+  // Getting in while the site is closed, from a banned network, or with a name that's off limits.
+  "POST /api/auth/login | the site is in maintenance": maintenance,
+  "POST /api/auth/totp | the site is in maintenance": maintenance,
+  "POST /api/auth/passkey | the site is in maintenance": maintenance,
+  "POST /api/posts | the site is in maintenance": maintenance,
+  "POST /api/auth/totp | from a banned network": bannedNetwork,
+  "POST /api/auth/passkey | from a banned network": bannedNetwork,
+  "POST /api/auth/kid-request | from a banned network": bannedNetwork,
+  "POST /api/auth/kid-setup | from a banned network": bannedNetwork,
+  "POST /api/auth/register | a name that's off limits": taken("newcomer"),
+  "POST /api/auth/kid-setup | a name that's off limits": taken("littleone"),
+  "POST /api/auth/register | too young": [() => {}, { age: { birthYear: new Date().getUTCFullYear() - 11, birthMonth: 1 } }],
+  "POST /api/auth/register | the forum has no owner yet": sql("UPDATE users SET role = 'member' WHERE role = 'admin'"),
+  "POST /api/auth/kid-setup | kid accounts are off": kidsOff,
+  "POST /api/kids/consent | kid accounts are off": kidsOff,
+  "POST /api/admin/kid-requests/:id/approve | kid accounts are off": kidsOff,
+  "POST /api/appeals | 2FA is on, no code": sql("UPDATE users SET totp_enabled = 1, totp_secret = ? WHERE id = ?", TOTP_SECRET, BANNED),
+  "POST /api/appeals | they did already": sql("INSERT INTO appeals (user_id, ban_id, kind, body, status, created_at) VALUES (?, 1, 'ban', 'please', 'denied', 1)", BANNED),
+  "POST /api/ownership/accept | the offer isn't from the owner": sql("UPDATE ownership_offers SET from_id = ?", COLLEAGUE),
+  "PUT /api/me/hide-profile | hiding is off": [() => { setting("setting.allow_users_to_hide_profile", false); }],
+
+  // A kid's phone number stays out of it, and somebody new can't do everything yet.
+  "POST /api/posts | a phone number": phone(),
+  "PATCH /api/posts/:id | a phone number": phone(),
+  "POST /api/posts/:id/replies | a phone number": phone(),
+  "POST /api/posts/:id/poll | a phone number": phone("options", ["tea", PHONE]),
+  "POST /api/users/:id/wall | a phone number": phone(),
+  "POST /api/posts | too many links for somebody new": [allNew("newuser_max_links", 2), links],
+  "PATCH /api/posts/:id | too many links for somebody new": [allNew("newuser_max_links", 2), links],
+  "POST /api/posts/:id/replies | too many links for somebody new": [allNew("newuser_max_links", 2), links],
+  "POST /api/posts/:id/replies | too many replies for somebody new": [({ id }, { me }) => { allNew("newuser_max_replies_per_topic", 1)(); if (me) ownReply(id, id, me); }],
+  "POST /api/posts | they never said where they live or how old they are": noFacts,
+  "POST /api/posts/:id/replies | they never said where they live or how old they are": noFacts,
+
+  // Who hears about it.
+  "POST /api/posts | with followers": followed,
+  "POST /api/posts | with people watching the board": watched,
+  "POST /api/posts/:id/replies | with people following the post": subscribed,
+
+  // Only posts have these, not replies.
+  "PUT /api/admin/threads/:id/lock | a reply": onReply,
+  "PUT /api/admin/threads/:id/slowmode | a reply": onReply,
+  "POST /api/admin/threads/:id/pin | a reply": onReply,
+  "PUT /api/bookmark-reminders?post | not saved": sql("DELETE FROM bookmarks"),
+  "PUT /api/me/bookmark-folders/:id/items/:id | not saved": sql("DELETE FROM bookmarks"),
 
   // Polls, votes and posts.
   "PUT /api/posts/:id/poll | closed by hand": sql("UPDATE polls SET closed_at = 1"),
@@ -126,12 +205,26 @@ export const STATES = {
   "POST /api/admin/attachments/:id/approve | taken down elsewhere": takenDown("attachments"),
   "POST /api/admin/gifs/:id/approve | taken down elsewhere": takenDown("gifs"),
   "POST /api/admin/emoji/:id/approve | taken down elsewhere": takenDown("community_emoji"),
+  "POST /api/admin/avatars/:id/approve | taken down elsewhere": [async () => { add("ncii_hashes", { hash: await sha256Hex(new Uint8Array(get("SELECT pending_avatar_data AS data FROM users WHERE avatar_status = 'pending'").data)), created_at: 1 }); }],
+  "POST /api/admin/avatars/:id/approve | they sent another one": sql("UPDATE users SET pending_avatar_version = 'v2' WHERE avatar_status = 'pending'"),
+  "POST /api/admin/cases | a ban, but they're banned": [() => { add("bans", { user_id: BYSTANDER, reason: "x", created_by: OWNER, created_at: now() }); }, { outcome: "ban", hours: 24 }],
   "POST /api/admin/css/:userId/approve | they sent another one": sql("UPDATE users SET pending_css_version = 'fedcba9876543210fedcba9876543210' WHERE css_status = 'pending'"),
   "POST /api/me/avatar | a picture that was taken down": wasTakenDown(({ body }) => body.get("avatar")),
   "POST /api/emoji | a picture that was taken down": wasTakenDown(({ body }) => body.get("image")),
   "POST /api/gifs | a GIF that was taken down": wasTakenDown(({ body }) => body.get("gif")),
   "POST /api/shared-drafts/:anything/claim | somebody is publishing it": [() => { run("UPDATE shared_drafts SET claimed_at = ?", now()); }],
 };
+
+/** Who got a new bell, against who should: never the asker, a banned member, somebody who muted it, or somebody who blocked them. */
+const rings = (made, { by, me }) => {
+  const heard = all("SELECT DISTINCT user_id AS id FROM notifications WHERE created_at >= ?", now()).map(({ id }) => id);
+  const wrong = heard.filter((id) => [me, ADMIN, COLLEAGUE, BANNED].includes(id) || (by === "blocked" && id === OTHER));
+  if (wrong.length) return `it rings for ${wrong.map((id) => Object.keys(PEOPLE)[id - 1]).join(", ")}`;
+  return heard.includes(BYSTANDER) ? null : "nobody hears about it";
+};
+
+// All of them are in it on purpose, so nobody is a bystander here.
+rings.forAll = true;
 
 const isStaff = ({ by }) => ["admin", "admin-no-2fa", "owner"].includes(by);
 const newest = () => get("SELECT visibility FROM posts ORDER BY id DESC LIMIT 1").visibility;
@@ -145,6 +238,9 @@ export const AFTER = {
   "POST /api/auth/owner-recovery": (made, asker) => noSessions(made, asker, PEOPLE.admin.id),
   "POST /api/relay/password-set": noSessions,
   "POST /api/admin/users/:id/bans": ({ id }, asker) => noSessions({}, asker, id),
+  "POST /api/posts | with followers": rings,
+  "POST /api/posts | with people watching the board": rings,
+  "POST /api/posts/:id/replies | with people following the post": rings,
   "POST /api/posts | newcomers' posts wait": staysHidden,
   "POST /api/posts | with a picture, and newcomers' posts wait": staysHidden,
   "POST /api/posts/:id/replies | newcomers' posts wait": staysHidden,
