@@ -140,7 +140,9 @@ export function readerLanguage(request, metas) {
 
 async function translatorFor(code, env, metas, own) {
   const [english, texts] = await Promise.all(["en", code].map((language) => textsOf(env.ASSETS, language)));
-  return createTranslator(code, { ...texts, ...own?.texts }, { ...english, ...own?.fallback }, onPaper({ metas }, brand));
+  // Copying all the texts takes a while, so only for an owner who changed some.
+  const withOwn = (shipped, changed) => (changed ? { ...shipped, ...changed } : shipped);
+  return createTranslator(code, withOwn(texts, own?.texts), withOwn(english, own?.fallback), onPaper({ metas }, brand));
 }
 
 // ---- Into the page

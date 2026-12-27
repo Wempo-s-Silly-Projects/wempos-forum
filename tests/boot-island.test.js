@@ -133,3 +133,12 @@ test("an answer that isn't JSON, or fails, is left for the page to ask", async (
   assert.equal(cookies.length, 3);
   assert.deepEqual(new Set(seen.map(String)), new Set([",empty,application/json"]));
 });
+
+test("an answer that broke isn't kept, so the app asks for it itself", async () => {
+  const answer = async ({ url }) => Response.json({ user: null }, { status: url.endsWith("/api/version") ? 500 : 200 });
+  const request = new Request("https://forum.test/", { headers: { "User-Agent": BROWSER } });
+  const { html } = await withBootAnswers(SHELL, request, { name: "home" }, answer);
+  const kept = JSON.parse(/id="boot-data">(.*?)<\/script>/s.exec(html)[1]);
+  assert.ok(kept["/api/session"]);
+  assert.equal(kept["/api/version"], undefined);
+});

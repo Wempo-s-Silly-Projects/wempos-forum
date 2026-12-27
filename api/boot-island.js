@@ -83,7 +83,8 @@ export async function withBootAnswers(html, request, page, answer, readsOf = () 
       const reply = await answer(readRequest(request, path));
       cookies.push(...reply.headers.getSetCookie());
       const type = reply.headers.get("Content-Type") ?? "";
-      if (!type.includes("json")) {
+      // Something broke here: the app asks for it again by itself.
+      if (reply.status >= 500 || !type.includes("json")) {
         await reply.body?.cancel();
         return null;
       }
