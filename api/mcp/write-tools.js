@@ -36,6 +36,7 @@ import { ensureFilterWords, filterWords } from "../filterstore.js";
 import { bump, findTarget, insertPost, replyConditions } from "../post-create.js";
 import { deleteOwnPost } from "../post-edit.js";
 import { pingAboutPost, pingAboutReply } from "../post-pings.js";
+import { pushAboutPost } from "../push.js";
 import { updateSearchIndex } from "../search-index.js";
 import { assertNotTooSoon, assertUnlocked } from "../thread-gates.js";
 import { isoTime, readAfter, readLimit } from "./read-tools.js";
@@ -59,8 +60,9 @@ async function countWrite(env, { request, viewer }) {
 const draftOf = (body) => ({ body, key: null, pictures: 0 });
 
 /** A missed ping is no reason to say that the post isn't there. */
-async function announce(env, { request, ctx }, postId, ping) {
+async function announce(env, { viewer: author, request, ctx }, postId, ping) {
   await ping().catch((error) => console.error("mcp: telling members about a post failed:", postId, error?.message ?? error));
+  inBackground(ctx, "sending phone notifications", () => pushAboutPost(env, { postId, author }));
   updateSearchIndex(env, request, ctx, [postId]);
 }
 

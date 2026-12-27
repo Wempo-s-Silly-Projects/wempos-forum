@@ -34,6 +34,7 @@ import { readSignupConsentRecord } from "./core/signup-consent.js";
 import { normalizeTotpAlgorithm } from "./core/totp.js";
 import { readProfileHeader } from "./profiles.js";
 import { readPronouns } from "./pronouns.js";
+import { pushForExport } from "./push.js";
 import { recoveryEmailForExport } from "./recovery-email.js";
 
 const iso = (seconds) => (seconds === null || seconds === undefined ? null : new Date(Number(seconds) * 1000).toISOString());
@@ -203,9 +204,9 @@ async function readAccount(env, userId) {
 
 /** Everything the forum keeps about a member, for their download and the parent page. */
 export async function buildExport(env, userId) {
-  const [account, sections, signupConsent, memberFacts, recoveryEmail] = await Promise.all([
+  const [account, sections, signupConsent, memberFacts, recoveryEmail, push] = await Promise.all([
     readAccount(env, userId), readSections(env, userId), readSignupConsentRecord(db(env), userId),
-    readMemberFactsForExport(db(env), userId), recoveryEmailForExport(env, userId),
+    readMemberFactsForExport(db(env), userId), recoveryEmailForExport(env, userId), pushForExport(env, userId),
   ]);
   return {
     format: "wempos-forum-export",
@@ -214,6 +215,9 @@ export async function buildExport(env, userId) {
     caps: Object.fromEntries(EXPORT_SECTIONS.map(({ name, cap }) => [name, cap])),
     truncated: Object.fromEntries(sections.map(([name, { truncated }]) => [name, truncated])),
     ...account,
+    settings: { ...account.settings, pushPrefs: push.prefs },
+    // Names and times only, not what it takes to reach that phone.
+    pushDevices: push.devices,
     signupConsent,
     memberFacts,
     recoveryEmail,

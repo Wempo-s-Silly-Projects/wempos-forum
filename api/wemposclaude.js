@@ -24,12 +24,14 @@
 import { MAX_ANSWER_CHARS, MAX_EXCERPT_CHARS, WEMPOSCLAUDE, botAccount, claimAnswer, cleanAnswer } from "./ai/bots.js";
 import { askChat, quoted, safeName } from "./ai/model.js";
 import { aiRestsUntil } from "./ai/quota.js";
+import { inBackground } from "./core/background.js";
 import { db, nowSeconds, scalar } from "./core/db.js";
 import { isModuleOn } from "./core/modules.js";
 import { isReply, viewablePost } from "./core/post-access.js";
 import { pokeLiveHub } from "./live/live.js";
 import { notificationBatchStatements } from "./notifications.js";
 import { bump, findTarget, insertPost, replyConditions } from "./post-create.js";
+import { pushAboutPost } from "./push.js";
 import { updateSearchIndex } from "./search-index.js";
 import { assertNotTooSoon, assertUnlocked } from "./thread-gates.js";
 
@@ -59,6 +61,7 @@ async function postAnswer(env, request, ctx, account, post, body) {
   const database = db(env);
   const ping = notificationBatchStatements(database, post.author_id, account.id, targetId, replyId, now);
   if (ping.length) await database.batch(ping).catch((error) => console.error("wemposclaude: telling the member failed:", replyId, error?.message ?? error));
+  inBackground(ctx, "sending phone notifications", () => pushAboutPost(env, { postId: replyId, author: account }));
   updateSearchIndex(env, request, ctx, [replyId]);
   // The member's own request is long done, so this tells the open tabs itself.
   await pokeLiveHub(env);

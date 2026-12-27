@@ -32,7 +32,9 @@ import { fanOutStatements, mutedKindSql, notificationBatchStatements, pingMany }
 
 const MOST_REPLY_PINGS = 100;
 
-const mentionLabel = (username) => `You were mentioned by ${username ?? "a member"}`;
+/** How every mention's label starts; api/push.js knows them by it. */
+export const MENTIONED_BY = "You were mentioned by ";
+const mentionLabel = (username) => MENTIONED_BY + (username ?? "a member");
 
 export async function pingAboutPost(env, request, { postId, author, board, body, now, toLists = true }) {
   const [watching, mentioned] = await Promise.all([
