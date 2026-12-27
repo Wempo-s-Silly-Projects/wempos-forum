@@ -91,9 +91,15 @@
     const cache = await openCache();
     try {
       const hit = await cache?.match(url);
-      if (hit) return new Uint8Array(await hit.arrayBuffer());
+      if (hit) {
+        const bytes = new Uint8Array(await hit.arrayBuffer());
+        if ((await sha256Hex(bytes)) === hash) return bytes;
+        // A stale or corrupted cache entry must never bypass the registry hash.
+        await cache?.delete(url);
+      }
     } catch {
-      // A broken cache entry: download it again.
+      // A broken cache entry: discard it and download it again.
+      try { await cache?.delete(url); } catch { /* cache is optional */ }
     }
     const response = await fetch(url, { credentials: "same-origin" });
     if (!response.ok) throw new Error("download");
