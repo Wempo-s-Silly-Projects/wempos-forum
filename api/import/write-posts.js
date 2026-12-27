@@ -72,10 +72,13 @@ export function reactionsLine(reactions) {
   return parts.length ? `*reactions: ${parts.join(" · ")}*` : "";
 }
 
-/** The finished text, or null when there is nothing to show. */
+/**
+ * The finished text, or null when there is nothing to show. A zero character
+ * shows nothing, and SQLite takes a text that starts with one for empty.
+ */
 function composeBody(post, quote, hasPictures) {
   const reactions = reactionsLine(post.reactions);
-  const written = String(post.body ?? "");
+  const written = String(post.body ?? "").replaceAll("\0", "");
   const main = written.trim() ? written : hasPictures ? "*(picture)*" : "";
   const text = quote + main + (reactions ? "\n\n" + reactions : "");
   return text.trim() ? text : null;
@@ -148,7 +151,7 @@ const fetchOrNull = async (fetchImage, url) => {
   return bytes instanceof Uint8Array ? bytes : null;
 };
 
-/** One picture, ready to store, or { missing: [kind, reason, note] }. */
+/** One picture, ready to store, or { missing: [kind, reason, note] }, or { isWaiting } while the picture scanner is down. */
 async function readPicture(context, picture, waitingBytes) {
   const missing = (kind, reason, note = "") => ({ missing: [kind, reason, note] });
   if (Number(picture.size) > MAX_PICTURE_BYTES) return missing("image", "image_too_big");
@@ -162,6 +165,7 @@ async function readPicture(context, picture, waitingBytes) {
   const hash = await sha256Hex(clean.bytes);
   if (await isTakenDownHash(context.run.env, hash)) return missing("image", "unsupported", "removed under a takedown");
   const verdict = await scanUpload(context.run.env, clean, hash, { source: "import", ref: String(picture.sourceId ?? "") });
+  if (verdict === "down") return { isWaiting: true };
   if (verdict !== "clear") return missing("image", "unsupported", "didn't pass the picture check");
   const { dbBytes, run } = context;
   if (dbBytes !== null && dbBytes + run.batch.bytes + waitingBytes + clean.bytes.length > run.budget.maxBytes) return missing("image", "over_size_budget");
@@ -174,6 +178,7 @@ async function readPictures(context, post, place) {
   let bytes = 0;
   for (const picture of post.images ?? []) {
     const result = await readPicture(context, picture, bytes);
+    if (result.isWaiting) return { isWaiting: true };
     if (result.missing) {
       const [kind, reason, note] = result.missing;
       const detail = String(picture.filename ?? "").slice(0, DETAIL_MAX - 40) + (note ? ` (${note})` : "");
@@ -278,6 +283,7 @@ async function buildPost(context, post) {
 
   const placement = placementOf(context, post);
   const pictures = await readPictures(context, post, place?.name);
+  if (pictures.isWaiting) return { isWaiting: true };
   const body = composeBody(post, placement.quote, pictures.ready.length > 0);
   if (body === null) return lost("empty_message", "");
 

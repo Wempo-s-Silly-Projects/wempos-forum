@@ -65,4 +65,4 @@ export function tagSlug(name) {
 
 /** A tag's label: the place's name in 24 characters at most, never empty. */
 export const tagLabel = (name) =>
-  Array.from((name || "").replace(/\s+/g, " ").trim()).slice(0, TAG_MAX).join("").trim() || "imported";
+  Array.from((name || "").replace(/[\s\0]+/g, " ").trim()).slice(0, TAG_MAX).join("").trim() || "imported";
