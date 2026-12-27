@@ -64,7 +64,7 @@ import { executionContextFor } from "./search-index.ts";
 
 export const MAX_PUSH_DEVICES_PER_MEMBER = 10;
 // Free plan: 50 subrequests per invocation, shared with the request itself.
-export const MAX_PUSH_SENDS_PER_EVENT = 10;
+export const MAX_PUSH_SENDS_PER_EVENT = 5;
 export const DM_PREVIEW_CHARS = 100;
 export const DM_PREVIEWS: readonly string[] = Object.freeze(["none", "sender", "text"]);
 // A tap counts as "came back because of it" for this long after the push.
