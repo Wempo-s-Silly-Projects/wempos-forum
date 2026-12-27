@@ -20,6 +20,7 @@
 
 // The people around a member: who they follow and who they blocked.
 import { api } from "../core/api.js";
+import { emit } from "../core/bus.js";
 import { askFirst, closeQuestion } from "../core/dialogs.js";
 import { el, panel, setMessage } from "../core/dom.js";
 import { t } from "../core/i18n.js";
@@ -108,6 +109,7 @@ function askToBlock({ dataset: { profileId, username } }) {
   const name = username || t("profile.thisMember");
   askFirst(t("profile.blockTitle", { name }), t("profile.blockBody"), "block", async () => {
     await api(`/api/users/${Number(profileId)}/block`, { method: "POST" });
+    emit("blocked", Number(profileId));
     closeQuestion();
     await rerender();
     setMessage(t("profile.blocked", { name }));

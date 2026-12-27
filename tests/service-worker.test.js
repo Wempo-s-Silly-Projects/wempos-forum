@@ -87,7 +87,7 @@ function startWorker(server, caches, build, windows = []) {
   const self = {
     location: new URL(`${SITE}/sw.js?build=${encodeURIComponent(build)}`), navigator: { languages: ["de-AT"] },
     addEventListener: (type, listener) => { heard[type] = listener; }, skipWaiting: async () => {},
-    clients: { claim: async () => {}, matchAll: async () => windows.map((id) => ({ id })) },
+    clients: { claim: async () => {}, matchAll: async () => windows.map((id) => (typeof id === "string" ? { id } : id)) },
   };
   vm.runInNewContext(read("sw.js"), {
     self, caches, fetch: server.fetch, URL, Request, Response, TextDecoderStream, DecompressionStream, AbortController, crypto, btoa,
@@ -102,6 +102,7 @@ function startWorker(server, caches, build, windows = []) {
     return reply;
   };
   return {
+    send,
     install: async () => { await send("install"); await send("activate"); },
     finish: (language) => send("message", { origin: SITE, data: { type: "finish-build", language }, ports: [] }),
     isReady: async (tab, wanted) => {
@@ -259,9 +260,10 @@ function boot({ build = OLD, live = build, restarted = "", controller = null, re
     seen.registered.push(address);
     return register();
   } };
-  vm.runInNewContext(read("js/boot-loader.js"), {
+  const heard = {};
+  const page = {
     document: {
-      querySelector: () => ({ content: build }), getElementById: () => ({ content: { children: [entry] } }),
+      querySelector: (selector) => (selector === ".install-panel" ? null : { content: build }), getElementById: () => ({ content: { children: [entry] } }),
       createElement: (localName) => ({ localName, setAttribute(name, value) { this[name] = value; }, addEventListener: (_, listener) => failures.push(listener) }),
       head: { append: ({ src }) => { seen.started.push(src); } },
     },
@@ -271,8 +273,12 @@ function boot({ build = OLD, live = build, restarted = "", controller = null, re
     sessionStorage: { getItem: (key) => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) },
     location: { reload: () => { seen.reloads += 1; } },
     setTimeout: (work) => timers.push(work),
-  });
+    addEventListener: (type, listener) => { heard[type] = listener; },
+  };
+  vm.runInNewContext(read("js/boot-loader.js"), page);
   return Object.assign(seen, {
+    heard,
+    install: page.forumInstall,
     fail: () => failures.forEach((listener) => listener()),
     timeIsUp: () => timers.forEach((work) => work()),
   });
@@ -329,4 +335,23 @@ test("another build went live meanwhile: the page loads again, but only once", a
   late.fail();
   await settle();
   assert.equal(late.reloads, 1);
+});
+
+test("the browser's install question is kept from before the app is there", () => {
+  const page = boot({ controller: fakeWorker(OLD, "activated") });
+  assert.deepEqual({ ...page.install }, { question: null, isDone: false });
+  const question = {};
+  page.heard.beforeinstallprompt(question);
+  assert.equal(page.install.question, question);
+  page.heard.appinstalled();
+  assert.equal(page.install.isDone, true);
+});
+
+test("when the line is back, open pages are told to send what waits", async () => {
+  const told = [];
+  const worker = startWorker(fakeServer(OLD), fakeCaches(), OLD, [{ id: "a", postMessage: ({ type }) => told.push(type) }]);
+  await worker.send("sync", { tag: "something-else" });
+  assert.deepEqual(told, []);
+  await worker.send("sync", { tag: "forum-outbox" });
+  assert.deepEqual(told, ["outbox-flush"]);
 });

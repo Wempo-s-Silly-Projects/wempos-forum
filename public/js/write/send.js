@@ -20,12 +20,14 @@
 
 // Sending a post or a reply.
 import { api } from "../core/api.js";
+import { emit } from "../core/bus.js";
 import { uploadBody } from "../core/composer-files.js";
 import { setMessage } from "../core/dom.js";
 import { t } from "../core/i18n.js";
+import { isNetworkFailure, queueReply } from "../core/outbox.js";
 import { navigate, rerender } from "../core/router.js";
 import { prepareImageUploads } from "../core/upload-prep.js";
-import { finishDraft } from "./drafts.js";
+import { emptyDraft, finishDraft } from "./drafts.js";
 import { attachedTo } from "./pictures.js";
 
 const GONE = 410;
@@ -78,10 +80,34 @@ async function sendPost(form, text) {
   setMessage(t(made.held ? "composer.postHeld" : pollIsOn ? "composer.postLive" : "composer.postLivePollFailed"));
 }
 
+/** No line: the reply waits in this browser (core/outbox.js), under the key it was tried with. */
+async function keepForLater(form, draft, noAnswer) {
+  if (draft.files.length || draft.gifs.length) throw new Error(t("offline.picturesNeedSignal"));
+  const threadId = Number(form.dataset.threadId);
+  try {
+    await queueReply({ threadId, targetId: draft.targetId, body: draft.body, key: keyFor(form, draft) });
+  } catch {
+    throw noAnswer; // this browser keeps nothing
+  }
+  tries.delete(form);
+  await emptyDraft(form);
+  const box = document.querySelector(".waiting-replies");
+  if (box) emit("place", "waiting-replies", box, threadId);
+  setMessage(t("offline.replyQueued"));
+}
+
 async function sendReply(form, text) {
   const { files, gifs } = attachedTo(form);
   const targetId = Number(form.dataset.postId);
-  const made = await send(form, `/api/posts/${targetId}/replies`, { body: text("body"), targetId, files, gifs });
+  const draft = { body: text("body"), targetId, files, gifs };
+  let made;
+  try {
+    made = await send(form, `/api/posts/${targetId}/replies`, draft);
+  } catch (error) {
+    if (!isNetworkFailure(error)) throw error;
+    await keepForLater(form, draft, error);
+    return;
+  }
   await rerender();
   setMessage(t(made.held ? "composer.replyHeld" : "composer.replyAdded"));
 }

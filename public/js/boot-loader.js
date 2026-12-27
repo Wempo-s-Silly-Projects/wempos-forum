@@ -74,6 +74,20 @@
     }
   }
 
+  // The browser's own "install this?" may come before the app is there to keep it
+  // (js/members/install.js).
+  const install = { question: null, isDone: false };
+  globalThis.forumInstall = install;
+  const changed = () => document.querySelector(".install-panel")?.dispatchEvent(new Event("install-change"));
+  addEventListener("beforeinstallprompt", (event) => {
+    install.question = event;
+    changed();
+  });
+  addEventListener("appinstalled", () => {
+    install.isDone = true;
+    changed();
+  });
+
   let isStarted = false;
   function start() {
     if (isStarted) return;

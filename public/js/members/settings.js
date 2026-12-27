@@ -28,6 +28,7 @@ import { t } from "../core/i18n.js";
 import { SIGN_IN_PATH } from "../core/nav.js";
 import { deletePanel, exportPanel, upgradePanel } from "./account.js";
 import { appearancePanel } from "./appearance.js";
+import { installPanel } from "./install.js";
 import { historyPanel } from "./mod-notices.js";
 import { emojiPanel } from "./my-emoji.js";
 import { linksPanel } from "./my-links.js";
@@ -68,7 +69,7 @@ function groupsFor(user) {
   }).catch(() => {});
   return {
     profile: [...profilePanels(user), aboutMePanel, () => place("tutorial")],
-    account: [() => upgradePanel(user.accountsV2), hideProfilePanel, exportPanel, deletePanel],
+    account: [() => upgradePanel(user.accountsV2), hideProfilePanel, installPanel, exportPanel, deletePanel],
     security: [passwordPanel, recoveryPanel, () => devices, apiKeysPanel, () => ownershipPanel(user)],
     twofactor: [() => twoStepPanel(user.totpEnabled), () => backups, passkeyPanel],
     appearance: [appearancePanel, () => place("auto-translate-setting"), linksPanel],

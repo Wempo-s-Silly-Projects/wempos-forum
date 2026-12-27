@@ -103,9 +103,12 @@ export async function keepDraft(form, field, name) {
     here.start();
     if (forum) there.start();
   });
-  running.set(form, () => {
-    live = false;
-    return forget();
+  running.set(form, {
+    forget,
+    finish() {
+      live = false;
+      return forget();
+    },
   });
 
   const empty = field.value;
@@ -125,4 +128,10 @@ export async function keepDraft(form, field, name) {
 }
 
 /** It was sent, so it's no draft any more, and what's still in the box isn't saved again. */
-export const finishDraft = (form) => running.get(form)?.();
+export const finishDraft = (form) => running.get(form)?.finish();
+
+/** Empties the box, and its draft with it. What's typed next is kept again. */
+export async function emptyDraft(form) {
+  setText(form.elements.body, "");
+  await running.get(form)?.forget();
+}

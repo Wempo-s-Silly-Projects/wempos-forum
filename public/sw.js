@@ -384,6 +384,14 @@ self.addEventListener("fetch", (event) => {
   else if (MEDIA.test(pathname)) event.respondWith(media(event, pathname));
 });
 
+// The line is back: an open page sends the replies that wait (js/core/outbox.js).
+self.addEventListener("sync", (event) => {
+  if (event.tag !== "forum-outbox") return;
+  event.waitUntil(self.clients.matchAll({ type: "window" }).then((windows) => {
+    for (const page of windows) page.postMessage({ type: "outbox-flush" });
+  }));
+});
+
 // ---- Messages from pages
 
 // Yes means: this tab is ours and its files come from this build.
