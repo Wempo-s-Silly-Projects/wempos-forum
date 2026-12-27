@@ -371,3 +371,11 @@ path = ["tests/fixtures/import-mybb/**", "tests/fixtures/import-flarum/**"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 ItsWempo"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# The goodbye video for the UK page, its cover picture and its script, made for
+# the forum. The emoji in it are Twemoji (CC-BY 4.0), the text is Comic Relief.
+[[annotations]]
+path = ["scripts/uk-goodbye/goodbye.mp4", "scripts/uk-goodbye/goodbye.jpg", "scripts/uk-goodbye/script.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 ItsWempo", "2014 Twitter, Inc and other contributors"]
+SPDX-License-Identifier = "AGPL-3.0-or-later AND CC-BY-4.0"
