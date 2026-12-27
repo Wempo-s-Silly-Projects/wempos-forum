@@ -43,34 +43,7 @@ const replies = [];
 const troubles = [];
 
 const card = (page, id) => page.locator(`article[data-post-id="${id}"]`).first();
-const began = Date.now();
-const say = (...what) => process.stdout.write(`DIAG ${Date.now() - began} ${what.map((one) => (typeof one === "string" ? one : JSON.stringify(one))).join(" ")}\n`);
-const explain = async (page, label, promise, id) => {
-  let done = false;
-  const watch = (async () => {
-    for (let tries = 0; tries < 14 && !done; tries += 1) {
-      say(label, tries, await page.evaluate((name) => {
-        const box = document.getElementById(name)?.getBoundingClientRect();
-        return { top: box?.top, bottom: box?.bottom, innerHeight, y: globalThis.scrollY, height: document.documentElement.scrollHeight, lit: document.getElementById(name)?.className, active: document.activeElement?.id, hidden: document.hidden, focus: document.hasFocus() };
-      }, id ?? "").catch(String));
-      await new Promise((next) => { setTimeout(next, 700); });
-    }
-  })();
-  try {
-    return await promise;
-  } finally {
-    done = true;
-    await watch;
-  }
-};
 const follow = (page) => {
-  page.on("console", (message) => say("console", message.type(), message.text().slice(0, 200)));
-  page.on("websocket", (socket) => {
-    say(page.url(), "ws opening");
-    socket.on("framereceived", ({ payload }) => say(page.url(), "ws got", String(payload).slice(0, 60)));
-    socket.on("close", () => say(page.url(), "ws closed"));
-    socket.on("socketerror", (error) => say(page.url(), "ws error", String(error)));
-  });
   page.setDefaultTimeout(10_000);
   page.on("pageerror", (error) => troubles.push(error.message));
 };
@@ -150,10 +123,10 @@ test("a post: the filter, the list of replies, and a linked reply", async () => 
   const { page } = friend;
   await open(friend, `/posts/${post.id}#reply-${replies[4].id}`);
   await page.locator(`#reply-${replies[4].id}.reply-target`).waitFor();
-  await explain(page, "scroll", page.waitForFunction((id) => {
+  await page.waitForFunction((id) => {
     const { top, bottom } = document.getElementById(id).getBoundingClientRect();
     return top >= 0 && bottom <= innerHeight;
-  }, `reply-${replies[4].id}`), `reply-${replies[4].id}`);
+  }, `reply-${replies[4].id}`);
   await page.locator(".reply-filter-input").fill("chess");
   assert.equal(await page.locator(".replies-list > article:visible").count(), 5);
   await page.keyboard.press("Escape");
@@ -173,7 +146,7 @@ test("a new reply shows up by itself, and what you're writing stays", async () =
   const box = page.locator(`#reply-${post.id}-body`);
   await box.fill("still thinking");
   const fresh = await reply(friend, post.id, "Reply 10, hot off the press");
-  await explain(page, "fresh", page.locator(`#reply-${fresh.id}`).waitFor(), `reply-${fresh.id}`);
+  await page.locator(`#reply-${fresh.id}`).waitFor();
   assert.equal(await box.inputValue(), "still thinking");
   assert.equal(await box.evaluate((node) => node === document.activeElement), true);
   // Replies to it open under it.

@@ -69,7 +69,7 @@ const PALS = [BYSTANDER, ADMIN, COLLEAGUE, OTHER];
 /** All of them follow the asker, and one doesn't want to hear about it. */
 const followed = [(made, { me }) => {
   if (!me) return;
-  for (const pal of [...PALS, ...(me ? [me] : [])]) add("user_follows", { follower_id: pal, followee_id: me, created_at: now() });
+  for (const pal of [...PALS, me]) add("user_follows", { follower_id: pal, followee_id: me, created_at: now() });
   add("notification_prefs", { user_id: COLLEAGUE, muted: "follow_thread,subscription", updated_at: now() });
   add("board_watches", { user_id: ADMIN, board: "general", level: "mute", updated_at: now() });
 }];

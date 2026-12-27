@@ -25,6 +25,7 @@ import { readFileSync } from "node:fs";
 import http from "node:http";
 import https from "node:https";
 import { join } from "node:path";
+import { pipeline } from "node:stream";
 
 const HOST = "127.0.0.1";
 
@@ -44,7 +45,8 @@ export async function openFrontDoor() {
     const inner = passOn(request);
     inner.on("response", (reply) => {
       response.writeHead(reply.statusCode, reply.rawHeaders);
-      reply.pipe(response);
+      // Broken off halfway on one side ends the other side too.
+      pipeline(reply, response, () => {});
     });
     inner.on("error", () => response.destroy());
     response.on("close", () => inner.destroy());
@@ -56,8 +58,7 @@ export async function openFrontDoor() {
     inner.on("upgrade", (reply, line) => {
       const headers = Object.entries(reply.headers).map(([name, value]) => `${name}: ${value}\r\n`).join("");
       socket.write(`HTTP/1.1 101 Switching Protocols\r\n${headers}\r\n`);
-      line.on("error", () => socket.destroy());
-      line.pipe(socket).pipe(line);
+      pipeline(line, socket, line, () => {});
     });
     inner.on("response", () => socket.destroy());
     inner.on("error", () => socket.destroy());
