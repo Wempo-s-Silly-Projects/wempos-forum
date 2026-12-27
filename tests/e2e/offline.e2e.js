@@ -144,6 +144,7 @@ test("inside the forum: the saved list, a saved post, and the real one when the 
 test("a reply without a line waits, then goes out once", async () => {
   const { page, id, get, close } = await memberWithPost("offwriter");
   await isSaved(page, id);
+  await page.waitForLoadState("networkidle"); // what sends a reply comes in by itself, before anybody presses Send
   await page.context().setOffline(true);
   const box = page.locator('form[data-form="reply"] textarea[name="body"]');
   await box.fill("written in a tunnel");
