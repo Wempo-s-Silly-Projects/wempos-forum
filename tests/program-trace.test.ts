@@ -37,10 +37,15 @@ const FOLLOWED: { name: string; lines: string[]; inputs: string[]; covered?: str
     '10  openat(AT_FDCWD</repo>, "a.txt", O_RDONLY) = 3</repo/a.txt>',
     '10  newfstatat(AT_FDCWD</repo>, "/repo/b.txt", 0x7ffd, 0) = -1 ENOENT (No such file or directory)',
   ] },
-  { name: "nothing outside the repo or in node_modules", inputs: [], lines: [
+  { name: "nothing outside the repo; in node_modules, whose package it is", inputs: ["n *", "n ?@a/b", "n ?c", "n x"], lines: [
     '10  openat(AT_FDCWD</repo>, "/etc/passwd", O_RDONLY) = 3</etc/passwd>',
     '10  access("/repository/a.txt", R_OK) = 0',
     '10  openat(AT_FDCWD</repo>, "node_modules/x/index.js", O_RDONLY) = 3</repo/node_modules/x/index.js>',
+    '10  access("node_modules/.pnpm/@a+b@1.0.0/node_modules/@a/b/index.js", R_OK) = 0',
+    '10  access("node_modules/.bin/x", R_OK) = 0',
+    '10  access("node_modules/.cache/x", R_OK) = 0',
+    '10  access("node_modules/.pnpm/node_modules", R_OK) = 0',
+    '10  access("node_modules/.pnpm/c@1.0.0/node_modules", R_OK) = 0',
   ] },
   { name: "a folder it listed", inputs: ["c /repo/docs", "d /repo/docs"], lines: [
     '10  openat(AT_FDCWD</repo>, "docs", O_RDONLY|O_DIRECTORY) = 3</repo/docs>',

@@ -99,6 +99,61 @@ test("a new test, an edited test and a nested package.json always run what they 
   assert.equal(repo.selected().length, 3);
 });
 
+test("a package update brings back only the tests that use the package", async (t) => {
+  const lock = (one: string, two: string, extra = ""): string => `lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    dependencies:
+      one:
+        specifier: '*'
+        version: ${one}
+      two:
+        specifier: '*'
+        version: ${two}
+${extra}
+packages:
+
+  one@${one}:
+    resolution: {integrity: a}
+
+  two@${two}:
+    resolution: {integrity: b}
+
+snapshots:
+
+  one@${one}: {}
+
+  two@${two}: {}
+`;
+  const INSTALLED = "node_modules/.pnpm/lock.yaml";
+  const repo = makeRepo(t, {
+    [INSTALLED]: lock("1.0.0", "1.0.0"),
+    "node_modules/one/package.json": '{"name":"one","type":"module","exports":"./index.js"}',
+    "node_modules/one/index.js": "export const one = 1;",
+    "node_modules/two/package.json": '{"name":"two"}',
+    "node_modules/two/index.js": "exports.two = 2;",
+    "src/one.ts": 'export { one } from "one";',
+    "tests/none.test.js": `${HEAD} test("n", () => { assert.ok(true); });`,
+    "tests/one.test.ts": `${HEAD} import { one } from "../src/one.ts"; test("1", () => { assert.equal(one, 1); });`,
+    "tests/two.test.js": `${HEAD} import { createRequire } from "node:module"; test("2", () => { assert.equal(createRequire(import.meta.url)("two").two, 2); });`,
+    "tests/missing.test.js": `${HEAD} test("m", async () => { await assert.rejects(import("three")); });`,
+    "tests/read.test.js": `${HEAD} import { readFileSync } from "node:fs"; test("r", () => { assert.ok(readFileSync("node_modules/two/package.json", "utf8")); });`,
+    "tests/list.test.js": `${HEAD} import { readdirSync } from "node:fs"; test("l", () => { assert.ok(readdirSync("node_modules").length); });`,
+  });
+  assert.deepEqual((await repo.run()).failed, []);
+  assert.deepEqual(repo.selected(), []);
+  repo.write(INSTALLED, lock("1.0.1", "1.0.0"));
+  assert.deepEqual(repo.selected(), ["tests/list.test.js", "tests/one.test.ts"]);
+  repo.write(INSTALLED, lock("1.0.0", "1.0.1"));
+  assert.deepEqual(repo.selected(), ["tests/list.test.js", "tests/read.test.js", "tests/two.test.js"]);
+  repo.write(INSTALLED, lock("1.0.0", "1.0.0", "      three:\n        specifier: '*'\n        version: 1.0.0\n"));
+  assert.equal(repo.selected().length, 6, "another package to choose from");
+  repo.write(INSTALLED, lock("1.0.0", "1.0.0").replace("9.0", "10.0"));
+  assert.equal(repo.selected().length, 6, "a layout nobody knows yet");
+});
+
 test("a test that mostly waits gets a lane of its own, and every test still runs once", async (t) => {
   const plain = `${HEAD} test("a", () => { assert.ok(true); });`;
   const files = ["tests/a.test.js", "tests/b.test.js", "tests/c.test.js", "tests/d.test.js"];
@@ -248,7 +303,7 @@ test("an edit to a shared module brings back only the tests whose code it can ch
     "src/lib.ts": LIB,
     "src/mark.ts": 'export function mark(count: number): string { return "!".repeat(count); }',
     "src/side.ts": "export const side = 1;",
-    "src/fresh.ts": "export const fresh = 1;",
+    "src/fresh.ts": "export const fresh = 1; globalThis.fresh = true;",
     "src/round.ts": 'import { LIMITS } from "./lib.ts"; export const round = (): number => LIMITS.max;',
     [USED]: `${HEAD} import { shout } from "../src/lib.ts"; import "../src/side.ts"; import "../src/round.ts"; test("u", () => { assert.equal(shout("a"), "A!!"); });`,
     [IDLE]: `${HEAD} import { LIMITS } from "../src/lib.ts"; import "../src/side.ts"; import "../src/round.ts"; test("i", () => { assert.equal(LIMITS.max, 10); });`,
@@ -271,6 +326,39 @@ const LAZY = "tests/lazy.test.ts";
 const SPACE = "tests/space.test.ts";
 const PASSED_ON = "tests/passed-on.test.ts";
 const TYPED = "tests/typed.test.ts";
+
+test("a new or dropped import counts only when loading that file does something", async (t) => {
+  const page = (imports: string, body = "1"): string => `${imports}\nexport const used = () => 1;\nexport const spare = () => ${body};\n`;
+  const repo = makeRepo(t, {
+    "src/page.ts": page("// none"),
+    "src/calm.ts": 'import { deep } from "./calm-deep.ts"; export const calm = () => deep(); export const LIST = ["a"];',
+    "src/calm-deep.ts": "export function deep(): number { return 1; }",
+    "src/loud.ts": "export const loud = () => 1; globalThis.seen = true;",
+    "src/built.ts": "export const built = () => 1; export const MADE = new Set([built()]);",
+    "src/leads.ts": 'import { loud } from "./loud.ts"; export const leads = () => loud();',
+    "src/borrows.ts": 'import { MADE } from "./built.ts"; export const TEXT = "a" + MADE;',
+    "tests/used.test.ts": `${HEAD} import { used } from "../src/page.ts"; test("u", () => { assert.equal(used(), 1); });`,
+    "tests/spare.test.ts": `${HEAD} import { spare } from "../src/page.ts"; test("s", () => { assert.equal(spare(), 1); });`,
+  });
+  await repo.run();
+  repo.write("src/page.ts", page('import { calm } from "./calm.ts";', "calm()"));
+  assert.deepEqual(repo.selected(), ["tests/spare.test.ts"]);
+  for (const name of ["loud", "built", "leads", "borrows"]) {
+    repo.write("src/page.ts", page(`import * as it from "./${name}.ts";`));
+    assert.deepEqual(repo.selected(), ["tests/spare.test.ts", "tests/used.test.ts"], name);
+  }
+
+  // The other way round, and a name that comes from another file now.
+  repo.write("src/page.ts", page('import { calm } from "./calm.ts"; import { leads } from "./leads.ts";', "calm() && leads()"));
+  await repo.run();
+  repo.write("src/page.ts", page('import { leads } from "./leads.ts";', "leads()"));
+  assert.deepEqual(repo.selected(), ["tests/spare.test.ts"]);
+  repo.write("src/page.ts", page('import { calm } from "./calm.ts";', "calm()"));
+  assert.deepEqual(repo.selected(), ["tests/spare.test.ts", "tests/used.test.ts"], "leads.ts brought loud.ts in");
+  repo.write("src/calm-too.ts", "export const calm = () => 1;");
+  repo.write("src/page.ts", page('import { calm } from "./calm-too.ts"; import { leads } from "./leads.ts";', "calm() && leads()"));
+  assert.deepEqual(repo.selected(), ["tests/spare.test.ts"]);
+});
 
 test("exported data brings back the tests that can read it", async (t) => {
   const repo = makeRepo(t, {

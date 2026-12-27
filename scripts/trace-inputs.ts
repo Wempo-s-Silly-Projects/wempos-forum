@@ -45,6 +45,9 @@
 //      and * when that goes for every process.
 //   o  something no list of files can describe (a write into the repo): the
 //      test then always runs. The path is a note.
+//   n  a package the repo's code asked for by this name, "@bundles" for the
+//      ones the runner put into single files, "?name" for one that came along
+//      with another package (or didn't), or "*" when it isn't clear which
 //   z  not something it read: how many milliseconds the processor worked for
 //      this process. The runner uses it to plan the next run.
 //
@@ -57,10 +60,11 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { Session } from "node:inspector";
 import type { Profiler } from "node:inspector";
-import { registerHooks, stripTypeScriptTypes, syncBuiltinESMExports } from "node:module";
+import { isBuiltin, registerHooks, stripTypeScriptTypes, syncBuiltinESMExports } from "node:module";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
+import { packageAt } from "./package-paths.ts";
 import { EVERYTHING, wordsOf } from "./sql-words.ts";
 import workerThreads from "node:worker_threads";
 
@@ -143,12 +147,21 @@ function start(rootDir: string, outFile: string, stripDir: string): (prepare: ()
   // The module Node is loading right now: its own read of that file isn't the
   // test's, which is known by what it ran of it.
   let loading: string | null = null;
+  // Node looking for a package, or reading one. Its name is known by then.
+  let inPackages = false;
+  // Files of packages that an import led to. Those packages are on record.
+  const reached = new Set<string>();
+  const usesPackage = (name: string): void => write(`n\t${name}`);
   function note(kind: Kind, target: unknown): void {
     const path = toPath(target);
     if (path === null || path === loading) return;
     // Git's own files change with every commit, so no list can cover them.
     if (under(path, gitDir)) unseen(me, "reads the .git folder");
     else if (insideRepo(path)) write(`${kind}\t${path}`);
+    else if (!inPackages && under(path, nodeModules) && !reached.has(path)) {
+      const name = packageAt(path.slice(nodeModules.length), kind === "d" || kind === "t");
+      if (name !== null) usesPackage(name);
+    }
   }
 
   // --- node:fs ---------------------------------------------------------------
@@ -199,7 +212,9 @@ function start(rootDir: string, outFile: string, stripDir: string): (prepare: ()
     symlink: (args) => {
       const [target, link] = [args[0], toPath(args[1])];
       // Whoever goes through the link looks at the repo under another name.
-      if (link !== null && target !== undefined && insideRepo(resolve(dirname(link), toPath(typeof target === "string" ? resolve(dirname(link), target) : target) ?? ""))) unseen("*", "links to the repo");
+      const end = link === null || target === undefined ? null : resolve(dirname(link), toPath(typeof target === "string" ? resolve(dirname(link), target) : target) ?? "");
+      if (end !== null && insideRepo(end)) unseen("*", "links to the repo");
+      if (end !== null && under(end, nodeModules)) usesPackage("*");
       changes(1)(args);
     },
     link: changes(1),
@@ -302,17 +317,49 @@ function start(rootDir: string, outFile: string, stripDir: string): (prepare: ()
     }
   }
   const bundles = bundledPackages();
+  function withPackages<T>(work: () => T): T {
+    const before = inPackages;
+    inPackages = true;
+    try {
+      return work();
+    } finally {
+      inPackages = before;
+    }
+  }
+  // The package an import from this file is about, null when it isn't about one.
+  function packageAsked(specifier: string, from: string | null): string | null {
+    if (specifier.startsWith("file:") || specifier.startsWith("/")) {
+      const path = specifier.startsWith("/") ? specifier : fileURLToPath(specifier);
+      return under(path, nodeModules) && (from === null || insideRepo(from)) ? packageAt(path.slice(nodeModules.length), false) : null;
+    }
+    if (/^(?:[.#]|data:|node:)/.test(specifier) || isBuiltin(specifier)) return null;
+    const name = specifier.split("/").slice(0, specifier.startsWith("@") ? 2 : 1).join("/");
+    if (from === null || !under(from, nodeModules)) return name;
+    // One package asking for another it lists comes with the first. A name it
+    // doesn't list may be there or not, and in any version.
+    const home = from.slice(0, from.lastIndexOf(`${sep}node_modules${sep}`));
+    return lstatSync(join(home, "node_modules", name), { throwIfNoEntry: false }) ? null : `?${name}`;
+  }
   registerHooks({
     // Finds what the repo imports without asking the disk several times: a
     // package that has a bundle (scripts/test-packages.ts), and a .ts file next
     // to it. Everything else goes the normal way, and so do errors.
     resolve(specifier, context, nextResolve) {
       const parent = context.parentURL;
-      if (parent === undefined || !parent.startsWith("file:") || context.conditions.includes("require")) return nextResolve(specifier, context);
-      const from = fileURLToPath(parent);
-      if (!insideRepo(from)) return nextResolve(specifier, context);
-      const bundle = bundles.get(specifier);
-      if (bundle !== undefined) return { url: bundle, format: "module", shortCircuit: true };
+      const from = parent?.startsWith("file:") ? fileURLToPath(parent) : null;
+      const bundle = from === null || !insideRepo(from) || context.conditions.includes("require") ? undefined : bundles.get(specifier);
+      if (bundle !== undefined) {
+        usesPackage("@bundles");
+        return { url: bundle, format: "module", shortCircuit: true };
+      }
+      const outside = packageAsked(specifier, from);
+      if (outside !== null) usesPackage(outside);
+      if (outside !== null || from === null || !insideRepo(from)) {
+        const found = withPackages(() => nextResolve(specifier, context));
+        if (found.url.startsWith("file:")) reached.add(fileURLToPath(found.url));
+        return found;
+      }
+      if (context.conditions.includes("require")) return nextResolve(specifier, context);
       if (/^\.\.?\/[\w./-]+\.ts$/.test(specifier)) {
         const path = join(dirname(from), specifier);
         if (insideRepo(path) && lstatSync(path, { throwIfNoEntry: false })?.isFile()) return { url: pathToFileURL(path).href, format: "module-typescript", shortCircuit: true };
@@ -321,7 +368,7 @@ function start(rootDir: string, outFile: string, stripDir: string): (prepare: ()
     },
     load(url, context, nextLoad) {
       const path = url.startsWith("file:") ? fileURLToPath(url) : null;
-      if (path === null || !insideRepo(path)) return nextLoad(url, context);
+      if (path === null || !insideRepo(path)) return withPackages(() => nextLoad(url, context));
       if (!path.endsWith(".ts")) {
         loading = path;
         try {

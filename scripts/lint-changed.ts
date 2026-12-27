@@ -34,15 +34,17 @@ import { existsSync, globSync, mkdirSync, readFileSync, renameSync, writeFileSyn
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
+import { installed } from "./lock-prints.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CACHE = join(ROOT, "node_modules", ".cache", "forum-lint");
 const TSC = join(ROOT, "node_modules", "typescript", "bin", "tsc");
 // A change to one of these can change any file's result.
 const SHARED = [
-  "eslint.config.js", "tsconfig.json", "tsconfig.client.json", "package.json", "pnpm-lock.yaml", "worker-configuration.d.ts",
-  "node_modules/.pnpm/lock.yaml", "scripts/lint-changed.ts",
+  "eslint.config.js", "tsconfig.json", "tsconfig.client.json", "worker-configuration.d.ts", "scripts/lint-changed.ts", "scripts/lock-prints.ts",
 ];
+// Packages every file is linted with, on top of those the ESLint config names.
+const TOOLS = ["eslint", "typescript", "typescript-eslint", "@types/node"];
 const SPECIFIER = /\b(?:from|import|require)\s*\(?\s*["']([^"']+)["']/g;
 const AMBIENT = /\bdeclare\s+(?:global|module)\b/;
 
@@ -69,14 +71,43 @@ function writeDeclarations(outDir: string): boolean {
   }
 }
 
+const packageOf = (specifier: string): string => specifier.split("/").slice(0, specifier.startsWith("@") ? 2 : 1).join("/");
+
+// What a package and its types hold, by the installed lockfile; the whole
+// lockfile when it can't be read by package.
+function packagePrinter(root: string): { settings: string; print: (name: string) => string } {
+  const { text, lock } = installed(root);
+  if (lock === null) return { settings: text, print: () => "" };
+  const one = (name: string): string => lock.print(name) ?? lock.anywhere(name);
+  return {
+    settings: JSON.stringify([lock.settings, lock.names]),
+    print: (name) => `${one(name)} ${one(`@types/${name.replace(/^@(.*)\//, "$1__")}`)}`,
+  };
+}
+
+// What can change any file's result, apart from ambient types.
+export function sharedBy(root: string): string {
+  const { settings, print } = packagePrinter(root);
+  const config = read(join(root, "eslint.config.js")) ?? "";
+  const named = [...config.matchAll(SPECIFIER)].map((match) => match[1] ?? "").filter((specifier) => /^[@\w]/.test(specifier) && !specifier.startsWith("node:"));
+  const { type, imports, exports } = JSON.parse(read(join(root, "package.json")) ?? "{}") as Record<string, unknown>;
+  return sha([
+    process.version, settings, JSON.stringify([type, imports, exports]),
+    ...[...new Set([...TOOLS, ...named.map(packageOf)])].map((name) => `${name}\0${print(name)}`),
+    ...SHARED.map((path) => read(join(root, path)) ?? "missing"),
+  ].join("\0\0"));
+}
+
 // Works out one key per file from its text and the declarations it can see.
 export function keyMaker(root: string, declarations: string, shared: string): (file: string) => string {
   const clientSource = (specifier: string): string => join(root, "src", "client", specifier.replace(/^#client\//, "").replace(/\.js$/, ".ts"));
   const resolveFrom = (file: string, specifier: string): string | null => {
     if (specifier.startsWith("#client/")) return clientSource(specifier);
     if (specifier.startsWith(".")) return resolve(dirname(file), specifier);
-    return null; // a package: the lockfile is part of `shared`
+    return null; // a package
   };
+  const { print } = packagePrinter(root);
+  const packages = (text: string): string[] => [...text.matchAll(SPECIFIER)].map((match) => match[1] ?? "").filter((specifier) => /^[@\w]/.test(specifier) && !specifier.startsWith("node:")).map(packageOf);
   // What importers see of a module: its declarations, or its text when it has
   // none (.json, .js, a .d.ts written by hand).
   const surface = (file: string): string =>
@@ -88,13 +119,16 @@ export function keyMaker(root: string, declarations: string, shared: string): (f
   return (file) => {
     const own = read(join(root, file)) ?? "missing";
     const seen = new Set<string>();
+    const used = new Set(packages(own));
     const queue = imports(join(root, file), own);
     for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
       if (seen.has(next)) continue;
       seen.add(next);
-      queue.push(...imports(next, surface(next)));
+      const text = surface(next);
+      queue.push(...imports(next, text));
+      for (const name of packages(text)) used.add(name);
     }
-    return sha([shared, own, ...[...seen].sort().map((path) => `${relative(root, path)}\0${sha(surface(path))}`)].join("\0\0"));
+    return sha([shared, own, ...[...seen].sort().map((path) => `${relative(root, path)}\0${sha(surface(path))}`), ...[...used].sort().map((name) => `${name}\0${print(name)}`)].join("\0\0"));
   };
 }
 
@@ -106,7 +140,7 @@ async function main(argv: readonly string[]): Promise<number> {
   mkdirSync(CACHE, { recursive: true });
   const typed = writeDeclarations(declarations);
   const ambient = files.map((file) => ({ file, text: read(join(ROOT, file)) ?? "" })).filter(({ file, text }) => /ts$/.test(file) && AMBIENT.test(text));
-  const shared = sha([process.version, ...SHARED.map((path) => read(join(ROOT, path)) ?? "missing"), ...ambient.map(({ text }) => text)].join("\0\0"));
+  const shared = sha([sharedBy(ROOT), ...ambient.map(({ text }) => text)].join("\0\0"));
   const keyOf = keyMaker(ROOT, declarations, shared);
   const keys = new Map(files.map((file) => [file, keyOf(file)]));
   const clean = new Map(Object.entries(JSON.parse(read(cachePath) ?? "{}") as Record<string, string>));

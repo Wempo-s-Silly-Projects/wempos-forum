@@ -31,6 +31,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
+import { packageAt } from "./package-paths.ts";
 
 export const STRACE = [
   "-f", "--seccomp-bpf", "-y", "-s", "4096", "-e", "signal=none", "-e", "quiet=attach,personality",
@@ -44,7 +45,8 @@ export function canFollow(): boolean {
   return spawnSync("strace", [...STRACE, "-o", "/dev/null", process.execPath, "--version"], { stdio: "ignore" }).status === 0;
 }
 
-export interface ProgramInput { kind: "c" | "d" | "o"; path: string }
+// Kind n is a package, by its name as package-paths.ts writes it.
+export interface ProgramInput { kind: "c" | "d" | "o" | "n"; path: string }
 
 // One run of one process id. `stages` starts a new list at every exec: a shell
 // that turns into Node read its script before the recorder was there.
@@ -215,14 +217,19 @@ class Trace {
   // A look through a link in some temporary folder is a look at the repo.
   #link(call: string, link: string): void {
     const target = resolve(dirname(link), unquote(/"((?:[^"\\]|\\.)*)"/.exec(call)?.[1] ?? ""));
-    if (this.#watched.some((folder) => under(target, folder)) && !under(target, join(this.#root, "node_modules"))) this.#links.set(link, target);
+    if (this.#watched.some((folder) => under(target, folder))) this.#links.set(link, target);
   }
 
   #note(process: Process, kind: ProgramInput["kind"], path: string): void {
     // Changing the link itself (removing it, say) leaves the repo alone.
     for (const [link, target] of this.#links) if (under(path, link) && !(kind === "o" && path === link)) this.#note(process, kind, target + path.slice(link.length));
     if (!this.#watched.some((folder) => under(path, folder))) return;
-    if (under(path, join(this.#root, "node_modules"))) return; // the lockfile stands for these
+    const packages = join(this.#root, "node_modules");
+    if (under(path, packages)) {
+      const name = packageAt(path.slice(packages.length), kind === "d");
+      if (name !== null) process.stages.at(-1)?.push({ kind: "n", path: name });
+      return;
+    }
     process.stages.at(-1)?.push({ kind, path });
   }
 }

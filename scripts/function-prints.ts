@@ -525,6 +525,13 @@ function reach(module: Module, from: readonly string[]): { lines: Map<string, st
   return { lines, locals };
 }
 
+// Does the file run nothing of its own when it loads? What it imports and its
+// `needs` are for the caller to look at.
+export function runsNothing(module: Module): boolean {
+  return module.scopes[0]?.hash === NOTHING;
+}
+const NOTHING = readModule("")?.scopes[0]?.hash;
+
 // The imported names, as the file calls them, that code which ran could read.
 export function importsReached(module: Module, ran: readonly string[]): ReadonlySet<string> | null {
   return reach(module, ran)?.locals ?? null;
