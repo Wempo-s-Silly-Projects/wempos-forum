@@ -51,7 +51,7 @@ const follow = (page) => {
 async function open({ page }, path) {
   await page.goto(BASE_URL + path);
   // What the server already put in the page doesn't count: a heading, and on a post its text.
-  const drawn = path.startsWith("/posts/") ? "article.post-card" : "#main-content > :is(h1, h2, section, nav, article):not([data-i18n])";
+  const drawn = path.startsWith("/posts/") ? "article[data-post-id]" : "#main-content > :is(h1, h2, section, nav, article):not([data-i18n])";
   await page.locator(drawn).first().waitFor();
 }
 async function member(username, options) {

@@ -24,38 +24,22 @@
 import { on } from "../core/bus.js";
 import { el } from "../core/dom.js";
 import { t } from "../core/i18n.js";
-import { moduleOptedIn } from "../core/site.js";
-import { HASHTAGS_MODULE, parseBlocks } from "../shared/markdown-core.js";
 import { letTick } from "./checklist.js";
 import { codeBlock } from "./code.js";
+import { drawText, plainParagraph } from "./draw.js";
 import { withPlayers } from "./embeds.js";
-import { inline, inlineWithMath, noteText } from "./inline.js";
 import { guardLinks } from "./link-guard.js";
-import { markupOn, splitDetails, takeFootnotes, tokenPattern } from "./markup.js";
 import { fillPictures } from "./pictures.js";
-import { hasPlainLinks, plainOutboundLinks } from "./plain-links.js";
+import { hasPlainLinks } from "./plain-links.js";
 
 const LONG_CHARACTERS = 900;
 const LONG_LINES = 14;
 
-function paragraph(text, context) {
-  const players = !context.plainLinks && withPlayers(text, (run) => el("p", { class: "post-body" }, inline(run, context)));
-  return players || el("p", { class: "post-body" }, inlineWithMath(text, context));
-}
-
-const BLOCKS = Object.freeze({
-  code: (block, context) => codeBlock(block, context),
-  heading: ({ level, text: [text] }, context) => el(`h${Math.min(level + 2, 5)}`, { class: "post-heading" }, inlineWithMath(text, context)),
-  list: ({ text }, context) => el("ul", { class: "md-list" }, text.map((item) => el("li", { class: "md-list-item" }, inlineWithMath(item, context)))),
-  quote: ({ text }, context) => el("blockquote", { class: "post-quote" }, text.map((line) => el("p", { class: "quote-line" }, inlineWithMath(line, context)))),
-  paragraph: ({ text }, context) => paragraph(text.join("\n"), context),
+// The app's own way for the blocks that can do more than show text.
+const RICH_BLOCKS = Object.freeze({
+  code: codeBlock,
+  paragraph: ({ text }, context) => (context.plainLinks ? null : withPlayers(text.join("\n"), (run) => plainParagraph(run, context))),
 });
-
-const drawBlocks = (body, context) => parseBlocks(body).flatMap((block) => BLOCKS[block.kind](block, context));
-
-const drawParts = (parts, context) => parts.flatMap((part) => (typeof part === "string" ? drawBlocks(part, context)
-  : el("details", { class: "md-details", open: part.open }, el("summary", { class: "md-details-summary" }, part.summary || t("markup.detailsSummary")),
-    drawParts(part.parts, context))));
 
 // Late, and only when there's something for it to do.
 function finish({ coloured, drawn, math }) {
@@ -65,17 +49,8 @@ function finish({ coloured, drawn, math }) {
 }
 
 function draw(text, checklist, plainLinks) {
-  const markup = markupOn();
-  const { body, footnotes } = markup.footnotes ? takeFootnotes(text) : { body: text, footnotes: new Map() };
-  const context = {
-    hashtags: moduleOptedIn(HASHTAGS_MODULE), typographer: markup.typographer, pattern: tokenPattern(markup), footnotes,
-    notes: [], numbers: new Map(), boxes: [], math: [], coloured: [], drawn: [], plainLinks,
-  };
-  const elements = drawParts(markup.details ? splitDetails(body) : [body], context);
-  const { notes, boxes } = context;
-  if (notes.length) elements.push(el("ol", { class: "md-footnotes", "aria-label": t("markup.footnotes") }, notes.map((note) => el("li", {}, noteText(note, context)))));
-  if (checklist && boxes.length) letTick(boxes, checklist);
-  if (plainLinks) plainOutboundLinks(elements);
+  const { elements, context } = drawText(text, { plainLinks, blocks: RICH_BLOCKS });
+  if (checklist && context.boxes.length) letTick(context.boxes, checklist);
   finish(context);
   return elements;
 }

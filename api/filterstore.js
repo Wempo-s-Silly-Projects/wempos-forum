@@ -45,18 +45,17 @@ const CACHE_TTL_MS = 30_000;
 
 // Per isolate: a save here updates it at once; other isolates catch up
 // within the TTL.
-const cache = { loaded: false, raw: "", at: 0 };
+const cache = { loaded: false, raw: "", at: -Infinity, none: null };
 
 /** Loads the desk list into the cache. A missing table keeps the secret as the source. */
 export async function ensureFilterWords(env) {
-  if (cache.loaded && Date.now() - cache.at < CACHE_TTL_MS) return;
+  if ((cache.loaded || cache.none === env.FORUM_DB) && Date.now() - cache.at < CACHE_TTL_MS) return;
   try {
     const row = await db(env).prepare("SELECT value, updated_at FROM site_settings WHERE key = ? LIMIT 1").bind(FILTER_KEY).first();
-    if (row) {
-      cache.raw = String(row.value ?? "");
-      cache.loaded = true;
-      cache.at = Date.now();
-    }
+    // Without a saved list, that answer is kept too: this runs before every API call.
+    Object.assign(cache, row
+      ? { raw: String(row.value ?? ""), loaded: true, at: Date.now(), none: null }
+      : { at: Date.now(), none: cache.loaded ? null : env.FORUM_DB });
   } catch {
     // no site_settings yet
   }
