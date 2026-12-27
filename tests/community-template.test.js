@@ -20,7 +20,8 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,6 +40,8 @@ function withTree(run) {
   const root = join(base, "root");
   const tracked = {
     "worker.js": "export default {};\n",
+    "scripts/community-deploy.js": real("scripts/community-deploy.js"),
+    "scripts/community-rules.js": real("scripts/community-rules.js"),
     "wrangler.toml": "name = \"live\"\n",
     ".claude/settings.json": "{}",
     ".github/workflows/check.yml": "on: push\n",
@@ -99,9 +102,25 @@ test("builds a tree with community settings and without our own", () => {
     assert.equal(community.branch, "community");
     assert.equal(community.version, "1.2.3");
     assert.deepEqual(community.settings, { "wrangler.jsonc": config, "package.json": manifest });
-    assert.deepEqual(Object.keys(community.files), [".dev.vars.example", "README.md", "docs/self-hosting.md", "pnpm-workspace.yaml", "worker.js"]);
+    assert.deepEqual(Object.keys(community.files), [".dev.vars.example", "README.md", "docs/self-hosting.md", "pnpm-workspace.yaml",
+      "scripts/community-deploy.js", "scripts/community-deploy.ts", "scripts/community-rules.js", "worker.js"]);
     // One "<path> <checksum>" line each, so no scanner takes a checksum for a key.
     for (const line of written.files) assert.match(line, /^\S.* [0-9a-f]{64}$/);
+  });
+});
+
+test("the first copies, which start updates with community-deploy.ts, still can", () => {
+  withTree((out, root, files) => {
+    const copy = out + "-old";
+    buildCommunityTree({ root, out: copy, files, sha: "b".repeat(40) });
+    writeFileSync(join(root, "worker.js"), "export default { new: true };\n");
+    buildCommunityTree({ root, out, files, sha: SHA });
+    symlinkSync(join(ROOT, "node_modules"), join(out, "node_modules"), "dir");
+
+    execFileSync(process.execPath, [join(out, "scripts/community-deploy.ts"), "--update", copy], { stdio: "pipe" });
+
+    assert.match(readFileSync(join(copy, "worker.js"), "utf8"), /new: true/);
+    assert.equal(parseManifest(readFileSync(join(copy, "community.json"), "utf8")).commit, SHA);
   });
 });
 

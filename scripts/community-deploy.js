@@ -208,7 +208,7 @@ function ensureDatabase() {
 
 function query(sql) {
   const reply = parseJson(wrangler(["d1", "execute", "FORUM_DB", "--remote", "--json", "--command", sql], true));
-  return (reply)[0]?.results ?? [];
+  return reply[0]?.results ?? [];
 }
 
 function assertNotOlderThanDatabase() {
@@ -303,12 +303,15 @@ function main() {
   deploy(secrets.step === "make" ? checkSecrets() : secrets);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+/** Runs the command line; scripts/community-deploy.ts in a copy starts it too. */
+export function start([option, folder]) {
   try {
-    if (process.argv[2] === "--update" && process.argv[3]) updateInto(resolve(process.argv[3]));
+    if (option === "--update" && folder) updateInto(resolve(folder));
     else main();
   } catch (error) {
     console.error("\n! " + (error instanceof Stop ? error.message : error instanceof Error ? error.stack : String(error)));
     process.exit(1);
   }
 }
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) start(process.argv.slice(2));

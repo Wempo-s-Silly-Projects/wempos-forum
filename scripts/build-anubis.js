@@ -37,8 +37,8 @@
 // anubis/botPolicies.yaml (keep the header and `DENY: 403`), and deploy.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const VERSION = "1.29.0";
@@ -55,6 +55,7 @@ const source = join(cache, `anubis-src-vendor-npm-${VERSION}`);
 const wasm = join(build, "anubis.wasm");
 const glue = join(build, "wasm_exec.js");
 const stampFile = join(build, "stamp");
+const noticesFile = join(build, "NOTICES.txt");
 
 // Where each shim file goes inside upstream's tree.
 const OVERLAY = Object.freeze({
@@ -85,7 +86,7 @@ function currentStamp() {
 }
 
 function upToDate(stamp) {
-  return existsSync(wasm) && existsSync(glue) && existsSync(stampFile) && readFileSync(stampFile, "utf8") === stamp;
+  return [wasm, glue, noticesFile, stampFile].every((file) => existsSync(file)) && readFileSync(stampFile, "utf8") === stamp;
 }
 
 async function fetchSource() {
@@ -98,6 +99,16 @@ async function fetchSource() {
   execFileSync("tar", ["-xzf", "-", "-C", cache], { input: bytes, stdio: ["pipe", "inherit", "inherit"] });
 }
 
+// Community copies ship the compiled files, so the notices of Anubis, Go and
+// every library compiled in have to travel with them.
+function writeNotices(goRoot) {
+  const notices = readdirSync(source, { recursive: true, encoding: "utf8" })
+    .filter((path) => !path.includes("node_modules") && /(?:^|\/)(?:LICEN[CS]E|COPYING|NOTICE)[^/]*$/i.test(path) && !/\.(?:go|js|ts)$/.test(path))
+    .sort().map((path) => join(source, path)).filter((path) => statSync(path).isFile());
+  const sections = [...notices.map((path) => [relative(source, path), path]), ["Go", join(goRoot, "LICENSE")]];
+  writeFileSync(noticesFile, sections.map(([name, path]) => `==== ${name}\n\n${readFileSync(path, "utf8").trim()}\n`).join("\n"));
+}
+
 function compile(stamp) {
   const overlay = join(cache, "overlay.json");
   const replace = Object.fromEntries(Object.entries(OVERLAY).map(([file, target]) => [join(source, target), join(shim, file)]));
@@ -106,7 +117,9 @@ function compile(stamp) {
   const env = { ...process.env, GOOS: "js", GOARCH: "wasm", GOTOOLCHAIN: "auto", GOFLAGS: "-mod=vendor", CGO_ENABLED: "0" };
   const ldflags = `-s -w -X github.com/TecharoHQ/anubis.Version=v${VERSION}`;
   go(["build", "-overlay", overlay, "-trimpath", "-ldflags", ldflags, "-o", wasm, "./cmd/anubis"], { cwd: source, env });
-  copyFileSync(join(go(["env", "GOROOT"], { cwd: source, env }).trim(), "lib", "wasm", "wasm_exec.js"), glue);
+  const goRoot = go(["env", "GOROOT"], { cwd: source, env }).trim();
+  copyFileSync(join(goRoot, "lib", "wasm", "wasm_exec.js"), glue);
+  writeNotices(goRoot);
   writeFileSync(stampFile, stamp);
   const mebibytes = (readFileSync(wasm).length / 1024 / 1024).toFixed(1);
   console.log(`Built ${wasm} (${mebibytes} MiB; the Worker cap is 64 MiB).`);
