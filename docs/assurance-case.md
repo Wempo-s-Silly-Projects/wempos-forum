@@ -75,8 +75,8 @@ devices. These limits are stated in
   are off by default.
 - **Complete mediation.** Every state-changing request goes through
   `requireUser` (`api/core/auth.js`), which checks the session, the CSRF
-  token and the same-origin header. Every read that returns posts, people or
-  chat to a non-staff viewer goes through the shared visibility helpers
+  token and the same-origin header. Every read that returns posts or people
+  to a non-staff viewer goes through the shared visibility helpers
   (`api/core/visibility.js`, `api/core/blocks.js`). The tests check it
   route by route.
 - **Open design.** The whole system is public under AGPLv3. Nothing depends

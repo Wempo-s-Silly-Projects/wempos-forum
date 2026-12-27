@@ -41,7 +41,7 @@ How the design meets these requirements is argued in the
 
 - Hidden posts, posts by banned members, and anything across a block (in
   either direction) are left out of every non-staff view: feeds, threads,
-  search, profiles, notifications, chat and the public API. That rule is
+  search, profiles, notifications and the public API. That rule is
   applied in one shared place (`api/core/visibility.js`,
   `api/core/blocks.js`), and the tests check it.
 - Text that members write is always shown as text, never run as HTML or

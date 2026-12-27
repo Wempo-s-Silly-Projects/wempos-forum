@@ -32,7 +32,7 @@ For the bigger picture read [docs/architecture.md](docs/architecture.md).
 | `migrations/` | Numbered D1 migrations, applied in order. Never edit one that has shipped; add a new one, numbered one above the highest file here. |
 | `tests/` | `node --test` suite, one file per feature. `tests/e2e/` walks the pages in a real browser (`pnpm e2e`). Helpers live in `tests/helpers/`. |
 | `docs/` | Human docs. `docs/archive/drafts/` holds feature slates. `docs/sql/` holds one-off repair scripts (not migrations). |
-| `scripts/` | Small maintenance scripts, run through `pnpm`: `check.sh`, `e2e.js`, `preloads.js`, `emoji-data.js`, `build-anubis.js`. |
+| `scripts/` | Small maintenance scripts, run through `pnpm`: `check.sh`, `e2e.js`, `preloads.js`, `emoji-data.js`, `build-anubis.js`. `scripts/release/` is the release train. |
 | `wrangler.toml` | Bindings: D1, rate limiters, assets, and beta under `[env.beta]`. |
 
 ## Code conventions
@@ -56,7 +56,7 @@ For the bigger picture read [docs/architecture.md](docs/architecture.md).
 - **Every visible string is translated.** Use `t("key")` / `tn("key", count)`
   from `public/js/core/i18n.js`. Add the key to `public/locales/en.json` **and** to
   every other locale file (`pnpm i18n:add` does both).
-- **The visibility law.** Any query that returns posts, replies, users or chat
+- **The visibility law.** Any query that returns posts, replies or users
   to someone who might not be staff must hide content that is hidden, by an
   actively banned member, or across a block. Use the helpers in
   `api/core/visibility.js`, `api/core/post-access.js` and
@@ -148,7 +148,7 @@ so every clone has them. Invoke the one that matches your task:
 |---|---|
 | `wempos-forum-patterns` | Editing `worker.js`, `api/` or `public/js`; placing tests; writing commits |
 | `wempos-forum-test-harness` | Adding or fixing tests, faking D1, forging a session |
-| `wempos-forum-visibility-law` | Writing any query that returns posts/users/chat |
+| `wempos-forum-visibility-law` | Writing any query that returns posts or users |
 | `wempos-forum-ritual` | Any remote D1 migration |
 | `wempos-forum-feature-wave`, `wempos-forum-wave-lead` | Planning or leading a feature wave |
 | `wempos-forum-ship-review` | Giving a SHIP/BLOCK verdict on a commit range |

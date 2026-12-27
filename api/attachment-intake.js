@@ -24,10 +24,11 @@
 // A post is sent as JSON, or as a form when it has files. An upload is
 // stripped of its metadata and waits for staff, unless staff wrote the post or
 // those exact bytes were approved before. GIFs are stored as a reference.
-import { approvedCopyOf, isTakenDownHash } from "./attachments.js";
+import { approvedCopyOf } from "./attachments.js";
 import { sha256Hex } from "./core/crypto.js";
 import { db, nowSeconds, rows } from "./core/db.js";
-import { HttpError, fail, isMultipartRequest, readJson, readLimitedBody } from "./core/http.js";
+import { HttpError, fail, isMultipartRequest, readJson, readLimitedBody, withoutZerosFirst } from "./core/http.js";
+import { assertPictureAllowed } from "./core/image-scan.js";
 import { createAvatarVersion, imageChunks, imageDimensionsStatement, inspectImageUpload, sniffImageMime } from "./core/images.js";
 import { isAdminOrOwner, jsonBytesFor } from "./core/roles.js";
 
@@ -56,7 +57,7 @@ async function readPicture(env, file, user) {
   if (!mime) throw new HttpError(400, "only JPEG, PNG, WebP and GIF images can be attached.");
   const picture = (await inspectImageUpload(raw)) ?? fail(400, "image_unreadable");
   const hash = await sha256Hex(picture.bytes);
-  if (await isTakenDownHash(env, hash)) fail(400, "image_blocked");
+  await assertPictureAllowed(env, picture, hash, { source: "attachment", uploaderId: user.id });
   const approved = isAdminOrOwner(user.role) || Boolean(await approvedCopyOf(env, hash));
   return { mime, hash, approved, bytes: picture.bytes, width: picture.width, height: picture.height };
 }
@@ -110,7 +111,7 @@ export async function readComposed(request, env, user, earlierPostId = null) {
       assertRoomFor(files.length + gifIds.length + 1);
       gifIds.push(String(value));
     } else if (name !== "images" && isText) {
-      fields[name] = value;
+      fields[name] = withoutZerosFirst(value);
     }
   }
   return { fields, files, gifs: await pickedGifs(env, gifIds, earlierPostId), pictures: files.length + gifIds.length, hasUpload: true };

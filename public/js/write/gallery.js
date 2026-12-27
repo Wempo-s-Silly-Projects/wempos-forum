@@ -21,12 +21,13 @@
 // The gallery: pictures members added and staff approved. You can put them on
 // your post, or add one of your own.
 import { api } from "../core/api.js";
+import { MAX_PICTURES } from "../core/composer-files.js";
 import { el, setMessage } from "../core/dom.js";
 import { t, tn } from "../core/i18n.js";
 import { state } from "../core/state.js";
 import { device } from "../core/storage.js";
 import { prepareImageUpload } from "../core/upload-prep.js";
-import { MOST_PICTURES, attach, attachedTo, freeSlots, holdStill } from "./pictures.js";
+import { attach, attachedTo, freeSlots, holdStill } from "./pictures.js";
 
 const RECENT_KEY = "forum-gallery-recents";
 const MOST_RECENT = 8;
@@ -67,7 +68,7 @@ const picked = () => [...dialog().querySelectorAll('.gif-grid-item[aria-pressed=
 function toggle(event) {
   const button = event.currentTarget;
   const on = button.getAttribute("aria-pressed") === "true";
-  if (!on && picked().length >= freeSlots(target)) setMessage(t("composer.slotsExceeded", { max: MOST_PICTURES }), true);
+  if (!on && picked().length >= freeSlots(target)) setMessage(t("composer.slotsExceeded", { max: MAX_PICTURES }), true);
   else button.setAttribute("aria-pressed", String(!on));
 }
 

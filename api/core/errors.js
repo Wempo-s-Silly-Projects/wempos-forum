@@ -92,6 +92,7 @@ export const ERROR_MESSAGES = Object.freeze({
   tid_too_long: "one of the boxes is too long. shorten it and try again.",
   legal_hold: "this can't be deleted right now. email the owner if you need help with it.",
   image_blocked: "this image can't be posted here.",
+  image_check_down: "we couldn't check that picture just now, so it wasn't uploaded. try again in a few minutes.",
   account_pending_approval: "your account is waiting for an admin to approve it. check back soon!",
   account_not_approved: "an admin didn't approve this account.",
   newuser_too_many_links: "new members can't add that many links yet. take a few out and try again.",

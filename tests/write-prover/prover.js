@@ -20,7 +20,8 @@
 
 // Asks one action as one viewer and says what really happened.
 import { RECIPES } from "./recipes.js";
-import { PEOPLE, browserHeaders, rowsOf, trying } from "./world.js";
+import { RULES, UNSETTLED } from "./rulebook.js";
+import { PEOPLE, VIEWERS, addTwins, browserHeaders, membersIn, rowsOf, strangersRows, trying, wentWithParent } from "./world.js";
 
 /** "/api/x/:id/y/:id?post" and { id, second, query } to a real address. */
 function address(path, made) {
@@ -32,6 +33,16 @@ function address(path, made) {
     return encodeURIComponent(String(value));
   });
   return made.query ? `${filled}?${new URLSearchParams(made.query)}` : filled;
+}
+
+/** Somebody the rulebook lets through, so that only the gate can say no. */
+export function somebodyAllowed(action) {
+  if (RULES[action].guessers) return [RULES[action].guessers[0], "theirs"];
+  for (const side of ["mine", "theirs"]) {
+    const by = VIEWERS.find((name) => RULES[action][side].includes(name) && !UNSETTLED[action]?.includes(name));
+    if (by) return [by, side];
+  }
+  return null;
 }
 
 /** The same thing once more, belonging to a member who has nothing to do with it. Of some things there can only be one: then there's none. */
@@ -49,29 +60,34 @@ const valueOf = (part, ...given) => (typeof part === "function" ? part(...given)
 
 /**
  * Does `action` as `by`. `side` is "mine" (the thing is the asker's own) or
- * "theirs" (it's another member's). `headers(all)` may spoil what the browser sends.
+ * "theirs" (it's another member's). `headers(all)` and `spoil(body)` may change what the browser sends.
  */
-export async function attempt(action, by, side = "theirs", { headers = (all) => all, limitersRefuse = false, withBystander = false } = {}) {
+export async function attempt(action, by, side = "theirs", { headers = (all) => all, spoil = (body) => body, limitersRefuse = false, withBystander = false } = {}) {
   const recipe = RECIPES[action];
   const [method, path] = action.split(" | ")[0].split(" ");
   const me = PEOPLE[by]?.id ?? null;
   const asker = { by, me, whose: side === "mine" ? me : PEOPLE.other.id };
   let uninvolved = new Set();
+  let twins = new Map();
+  let involved = null;
   const result = await trying(async (ask) => {
     if (recipe.before) {
       const early = await ask({ ...recipe.before, headers: browserHeaders("owner") });
       if (early.status >= 300) throw new Error(`${action}: the step before it said ${early.status} ${early.text}`);
     }
-    const { result: made = {}, rows } = await rowsOf(() => recipe.make?.(asker));
+    const { result: made = {}, rows, changes } = await rowsOf(() => recipe.make?.(asker));
     if (withBystander && !recipe.oneTarget) uninvolved = new Set(await bystanderRows(recipe, rows));
+    if (withBystander) involved = new Set([me, asker.whose, made.id, made.userId, ...(recipe.about ?? []), ...membersIn(changes)]);
+    if (withBystander) twins = addTwins(changes);
     const own = valueOf(recipe.headers, asker) ?? {};
     return {
       method, path: address(path, made),
-      body: made.body ?? valueOf(recipe.body, { ...made, by }),
+      body: spoil(made.body ?? valueOf(recipe.body, { ...made, by })),
       headers: headers({ ...(recipe.noBrowser ? {} : browserHeaders(by)), ...own }),
     };
-  }, { limitersRefuse });
-  return { ...result, touched: result.changes.filter(({ key }) => uninvolved.has(key)) };
+  }, { limitersRefuse, web: recipe.web });
+  const others = result.changes.filter(({ key }) => uninvolved.has(key) || (twins.has(key) && !wentWithParent(twins.get(key), result.changes)));
+  return { ...result, touched: involved ? [...others, ...strangersRows(result.changes, involved)] : others };
 }
 
 /** Did it do anything a refusal may not do? */

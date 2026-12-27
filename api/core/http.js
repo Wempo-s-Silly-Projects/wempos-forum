@@ -272,9 +272,20 @@ export async function readUploadForm(request, maximum) {
 
 const SAFE_JSON = Object.freeze({ protoAction: "error", constructorAction: "error" });
 
-/** JSON.parse that refuses __proto__ and constructor.prototype keys. */
+/** SQLite stops reading a text at a zero character, so one that starts with it is empty there and fails its own checks. */
+export const withoutZerosFirst = (text) => text.replace(/^[\s\0]*\0/, "");
+
+// An object that brings its own toString or valueOf breaks String() and Number().
+const BREAKS_CONVERSION = new Set(["toString", "valueOf"]);
+const NEEDS_CLEANING = /\\u00|"(?:toString|valueOf)"/;
+function cleaned(key, value) {
+  if (BREAKS_CONVERSION.has(key)) return undefined;
+  return typeof value === "string" ? withoutZerosFirst(value) : value;
+}
+
+/** JSON.parse that refuses __proto__ and constructor.prototype keys, and leaves out what breaks later reads. */
 export function parseJsonSafely(text) {
-  return secureJson.parse(text, null, SAFE_JSON);
+  return secureJson.parse(text, NEEDS_CLEANING.test(text) ? cleaned : null, SAFE_JSON);
 }
 
 /**

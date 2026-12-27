@@ -113,10 +113,9 @@ const turnedThirteen = (run, userId, now) => [
   run("DELETE FROM kid_accounts WHERE user_id = ?", userId),
 ];
 
-// Other people's replies under the kid's posts stay in the private archive; the
-// kid's own words don't. The account goes last, so the last result tells.
+// Copies from before December 2026 still hold the kid's words, so they go too. The account goes last, so the last result tells.
 const eraseEverything = (run, userId, now, database) => {
-  const erase = accountDeletionStatements(database, userId, { at: now, archive: { reason: "account-delete", byId: userId } });
+  const erase = accountDeletionStatements(database, userId, { at: now, mark: { reason: "account-delete", byId: userId } });
   return [
     run("UPDATE parental_consents SET revoked_at = ?, closed_at = ? WHERE user_id = ? AND closed_at IS NULL", now, now, userId),
     ...erase.slice(0, -1),

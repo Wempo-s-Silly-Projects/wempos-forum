@@ -18,26 +18,26 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// The accountability archive: deleted posts are copied to post_archive as the
-// FIRST statement of the batch that deletes them. A post is archived once.
-// Visibility is judged now, over the whole reply chain, because the parents
-// and the author's bans may be gone by the time anyone reads the archive.
-import { publicChainSql } from "./visibility.js";
+// What stays behind when a post is deleted: no text and no names, only an empty
+// marker for a post that was sent with an idempotency key, so a retry of that
+// same send hears "deleted since" (410) instead of posting it again. It's the
+// FIRST statement of the batch that deletes the posts, and a post is marked
+// once. Always 'hidden': nothing may ever show these rows.
+// (Before December 2026 the whole post was copied here. Those rows are still there.)
 
-const ARCHIVE_COLUMNS = "original_post_id, author_id, author_name, body, board, created_at, deleted_at, deleted_because, " +
+const MARKER_COLUMNS = "original_post_id, author_id, author_name, body, board, created_at, deleted_at, deleted_because, " +
   "deleted_by_user_id, deleted_by_name, idempotency_key, idempotency_fingerprint, visibility";
 
 /**
- * The INSERT that archives every post matching `where` (alias p).
- * @param {{ where: string, binds: unknown[], reason: string, at: number, byId?: number | null, byName?: string | null }} what
+ * The INSERT that marks every post matching `where` (alias p).
+ * @param {{ where: string, binds: unknown[], reason: string, at: number, byId?: number | null }} what
  */
-export function archivePostsStatement(database, { where, binds, reason, at, byId = null, byName = null }) {
-  if (!Number.isInteger(at) || at <= 0) throw new TypeError("archiving posts needs the deletion time in seconds");
+export function markDeletedPostsStatement(database, { where, binds, reason, at, byId = null }) {
+  if (!Number.isInteger(at) || at <= 0) throw new TypeError("marking deleted posts needs the deletion time in seconds");
   return database.prepare(
-    `INSERT INTO post_archive (${ARCHIVE_COLUMNS}) ` +
-      "SELECT p.id, p.author_id, COALESCE(u.username, 'removed'), p.body, p.board, p.created_at, ?, ?, ?, ?, " +
-      `p.idempotency_key, p.idempotency_fingerprint, CASE WHEN ${publicChainSql("p")} THEN 'public' ELSE 'hidden' END ` +
-      "FROM posts p LEFT JOIN users u ON u.id = p.author_id " +
-      `WHERE (${where}) AND NOT EXISTS (SELECT 1 FROM post_archive a WHERE a.original_post_id = p.id)`,
-  ).bind(at, reason, byId, byName, ...binds);
+    `INSERT INTO post_archive (${MARKER_COLUMNS}) ` +
+      "SELECT p.id, p.author_id, 'removed', '', NULL, p.created_at, ?, ?, ?, NULL, p.idempotency_key, p.idempotency_fingerprint, 'hidden' " +
+      `FROM posts p WHERE p.idempotency_key IS NOT NULL AND (${where}) ` +
+      "AND NOT EXISTS (SELECT 1 FROM post_archive a WHERE a.original_post_id = p.id)",
+  ).bind(at, reason, byId, ...binds);
 }

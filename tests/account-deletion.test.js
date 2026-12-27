@@ -44,7 +44,7 @@ const MEMBER_COLUMNS = Object.freeze({
 
 // What stays on purpose, as a bare number that leads to nobody (the forum never
 // gives a member's number out twice): which staff member decided something, the
-// private archive of deleted posts, and a parent's consent until its clock runs out.
+// empty marker of a deleted post, and a parent's consent until its clock runs out.
 const STAYS = Object.freeze([
   "appeals.decided_by", "automod_actions.actor", "instance_modules.updated_by", "kid_limit_log.changed_by", "mod_holds.released_by",
   "parental_consents.user_id", "post_archive.author_id", "posts.suggestion_decided_by",

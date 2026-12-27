@@ -222,22 +222,23 @@ test("account delete: works after editing somebody else's wiki post, whose old v
   ]);
 });
 
-test("account delete: archives the posts and replies it takes, clears personal rows, works while banned", async () => {
+test("account delete: keeps no copy of any post, marks other members' replies it takes, clears personal rows, works while banned", async () => {
   const { env, run, one, post } = await forum();
   post(1, 1, null);
   post(2, 2, 1); // Ben's reply under Ann's post
   post(3, 2, null);
+  post(4, 2, 1); // and one more, which Ben's browser could still send again
+  run("UPDATE posts SET idempotency_key = 'key-' || id WHERE id IN (1, 3, 4)");
   run("INSERT INTO bans (id, user_id, reason, created_by, created_at) VALUES (7, 1, 'spam', 3, ?)", NOW);
   run("INSERT INTO site_settings (key, value, updated_at) VALUES ('translate_off.1', '1', ?), ('hide_profile.1', '1', ?), ('hide_profile.2', '1', ?)", NOW, NOW, NOW);
   const ann = await caller(env, 1);
   assert.deepEqual(await ann("POST", "/api/me/delete"), { deleted: true });
   assert.equal(await one("SELECT id FROM users WHERE id = 1"), null);
   assert.deepEqual((await env.FORUM_DB.prepare("SELECT id FROM posts").all()).results.map(({ id }) => id), [3]);
-  const archived = (await env.FORUM_DB.prepare("SELECT original_post_id AS id, author_name, visibility, deleted_because, deleted_by_name FROM post_archive ORDER BY 1").all()).results;
+  const archived = (await env.FORUM_DB.prepare("SELECT original_post_id AS id, author_name, body, board, visibility, deleted_because, deleted_by_name, idempotency_key FROM post_archive ORDER BY 1").all()).results;
   assert.deepEqual(archived.map((row) => ({ ...row })), [
-    { id: 1, author_name: "Ann", visibility: "hidden", deleted_because: "account-delete", deleted_by_name: "Ann" },
-    { id: 2, author_name: "Ben", visibility: "hidden", deleted_because: "account-delete", deleted_by_name: "Ann" },
-  ], "a banned member's posts, and replies under them, archive as hidden");
+    { id: 4, author_name: "removed", body: "", board: null, visibility: "hidden", deleted_because: "account-delete", deleted_by_name: null, idempotency_key: "key-4" },
+  ], "only an empty marker for the reply somebody else could send again");
   assert.equal(await one("SELECT id FROM bans WHERE user_id = 1"), null);
   assert.deepEqual((await env.FORUM_DB.prepare("SELECT key FROM site_settings WHERE key LIKE '%.1' OR key LIKE '%.2'").all()).results.map(({ key }) => key), ["hide_profile.2"]);
   await rejects(ann("POST", "/api/me/delete"), 401);

@@ -20,6 +20,7 @@
 
 // Sending a post or a reply.
 import { api } from "../core/api.js";
+import { uploadBody } from "../core/composer-files.js";
 import { setMessage } from "../core/dom.js";
 import { t } from "../core/i18n.js";
 import { navigate, rerender } from "../core/router.js";
@@ -45,20 +46,9 @@ function keyFor(form, draft) {
   return tries.get(form).key;
 }
 
-/** Plain JSON, or a form when there are pictures. */
-export function requestBody({ body, board, gifs }, images) {
-  if (!images.length && !gifs.length) return { body, ...(board ? { board } : {}) };
-  const parts = new FormData();
-  parts.append("body", body);
-  if (board) parts.append("board", board);
-  for (const image of images) parts.append("images", image, image.name);
-  for (const id of gifs) parts.append("gifIds", id);
-  return parts;
-}
-
 async function send(form, path, draft) {
   const idempotencyKey = keyFor(form, draft);
-  const body = requestBody(draft, await prepareImageUploads(draft.files));
+  const body = uploadBody({ ...draft, files: await prepareImageUploads(draft.files) });
   try {
     const made = await api(path, { method: "POST", body, idempotencyKey });
     tries.delete(form);

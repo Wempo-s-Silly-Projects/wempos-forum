@@ -30,6 +30,8 @@ import { pruneStaffActions } from "./core/staff-log.js";
 import { sealLegacyTotpSecrets } from "./core/totp-secret-box.js";
 import { runTursoUsageGuard } from "./core/turso-usage.js";
 import { flushCounts } from "./core/write-behind.js";
+import { scanStoredPictures } from "./image-scan-job.js";
+import { runImportTick } from "./import/tick.js";
 import { pruneKidRequests } from "./kids/index.js";
 import { runDueTimers } from "./post-timers.js";
 import { pruneEmailTokens } from "./recovery-email.js";
@@ -90,6 +92,8 @@ const JOBS = Object.freeze([
   { name: "health check", when: always, run: checkHealth },
   { name: "post timers", when: everyMinute, run: (env) => runDueTimers(env) },
   { name: "bookmark reminders", when: everyMinute, run: (env) => sendDueReminders(env) },
+  { name: "picture scanner", when: everyMinute, run: (env, answerApi, cron, now) => scanStoredPictures(env, now) },
+  { name: "community import", when: everyMinute, run: (env) => runImportTick(env) },
   { name: "turso usage guard", when: everyQuarterHour, run: (env) => runTursoUsageGuard(env) },
   { name: "automod catch-up", when: nightly, run: (env) => reviewMissed(env) },
 ]);
@@ -98,7 +102,7 @@ const JOBS = Object.freeze([
 export async function runScheduledJobs(cron, env, answerApi, now = new Date()) {
   for (const job of JOBS.filter(({ when }) => when({ cron, now }))) {
     try {
-      await job.run(env, answerApi, cron);
+      await job.run(env, answerApi, cron, now);
     } catch (error) {
       console.error(`scheduled job "${job.name}" failed:`, error instanceof Error ? error.name + ": " + error.message : "unknown");
     }

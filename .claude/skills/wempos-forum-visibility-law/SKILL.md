@@ -1,6 +1,6 @@
 ---
 name: wempos-forum-visibility-law
-description: "Use when writing or reviewing ANY query that returns forum posts, replies, users or chat to someone who might not be staff — feeds, search, sitemap, markdown, MCP tools, notifications — so hidden or banned content never leaks"
+description: "Use when writing or reviewing ANY query that returns forum posts, replies or users to someone who might not be staff — feeds, search, sitemap, markdown, MCP tools, notifications — so hidden or banned content never leaks"
 metadata:
   version: "1.2.0"
   source: local-git-analysis + session (re-verified 2026-11-21 at v5.0.0, wave-40 audit)

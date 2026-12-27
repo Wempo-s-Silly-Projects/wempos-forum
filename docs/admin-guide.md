@@ -25,11 +25,11 @@ notes:
 ## the moderation desk
 
 open **moderation desk** from the **account** menu in the header (on phones,
-from **more** in the bottom bar) while signed in as an admin or the owner. usees never see
+from **more** in the bottom bar) while signed in as an admin or the owner. users never see
 the entry. its sections:
 
 - **overview** — the front page of the desk, with a tile for each section.
-- **post reports** and **profile reports** — what users have flagged. each
+- **reports** — the posts and profiles users have flagged. each
   report lets you dismiss it, hide the post, or ban the user. **recent
   activity** shows the user’s 10 newest posts at a glance, and **hide posts**
   cleans up a spam run (1–50 of their newest public posts) in one step.
@@ -49,8 +49,8 @@ the entry. its sections:
   whole words; `/regex/` and `*glob*` entries keep their pattern power. saving
   an empty list turns the filter off.
 - **rules** — edit the house rules shown on the rules page.
-- **images**, **avatars**, **profile CSS** and **GIF library** — uploads and
-  profile styling waiting for approval. nothing a user uploads goes public
+- **media** and **profile CSS** — images, avatars, GIFs and profile styling
+  waiting for approval. nothing a user uploads goes public
   until it's approved here.
 - **AutoMod** — everything AutoMod did, with its reason. restore a hide right
   there; lift an AutoMod ban from **bans & users** like any other ban.
@@ -59,7 +59,8 @@ the entry. its sections:
   its page address `/tag/<slug>`, and a label of up to 24 characters.
 - **branding** — the forum's name, tagline and footer. an empty box goes back
   to the default.
-- **visits** — the private visit totals: visits per day, the most visited
+- **site health** — how fast pages feel for visitors, and the private visit
+  totals: visits per day, the most visited
   kinds of page and the referring sites, for the last 7 or 30 days. only
   totals are kept (see [Privacy: what the forum counts](using-the-forum.md#privacy-what-the-forum-counts)).
   if counting is switched off (`ANALYTICS_ENABLED`), the page says so and

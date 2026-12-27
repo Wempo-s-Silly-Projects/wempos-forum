@@ -8,7 +8,7 @@ paths:
 
 - One module per feature in `api/`, each exporting a `handle…Routes` function;
   shared leaves live in `api/core/` (edit them like any other file).
-- Visibility law: any query returning posts, replies, users or chat to a
+- Visibility law: any query returning posts, replies or users to a
   possible non-staff viewer must hide hidden content, actively banned members
   and blocked users. Use `canViewPost`, `viewablePostSql`, `ACTIVE_BAN_SQL`
   (`api/core/visibility.js`) and `api/core/blocks.js`; load the

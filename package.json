@@ -18,6 +18,8 @@
     "test": "node --test",
     "test:server": "FORUM_TEST_RUNTIME=server node --test",
     "e2e": "node scripts/e2e.js",
+    "import:run": "node scripts/import-run.js",
+    "import:check": "node scripts/import-check.js",
     "preloads": "node scripts/preloads.js",
     "emoji:data": "node scripts/emoji-data.js",
     "twemoji:build": "node scripts/emoji/build.js",

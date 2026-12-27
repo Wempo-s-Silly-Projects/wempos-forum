@@ -110,6 +110,8 @@ export function inserter(database) {
 const forumDb = new NestedD1();
 forumDb.migrate();
 const { database } = forumDb;
+// Wrangler's own list of what was applied.
+database.exec("CREATE TABLE IF NOT EXISTS d1_migrations (id INTEGER PRIMARY KEY, name TEXT, applied_at TEXT)");
 export const add = inserter(database);
 export const run = (sql, ...values) => database.prepare(sql).run(...values);
 export const get = (sql, ...values) => database.prepare(sql).get(...values);
@@ -199,20 +201,89 @@ async function send({ method, path, body, headers }, env) {
   return { status: reply.status, text: text.slice(0, 300) };
 }
 
+const NAMES_SOMEBODY = /(?:^|_)(?:user|member|author|creator|reporter|blocker|blocked|follower|followed|owner|from|to|actor|by)(?:_id)?$|^user_[ab]$|^created_by$/;
+const tableFacts = new Map();
+function factsOf(table) {
+  if (!tableFacts.has(table)) {
+    const columns = database.prepare("SELECT name, type, pk FROM pragma_table_info(?) ORDER BY cid").all(table);
+    const parents = database.prepare('SELECT "table" AS parent, "from" AS child FROM pragma_foreign_key_list(?)').all(table);
+    const isPerson = ({ name, type }) => /INT/i.test(type) && (parents.some(({ parent, child }) => parent === "users" && child === name) || NAMES_SOMEBODY.test(name));
+    tableFacts.set(table, { columns, parents, people: columns.filter(isPerson).map(({ name }) => name) });
+  }
+  return tableFacts.get(table);
+}
+
+/** Puts a row in, with a new number or a new code when the old one is taken. Its key, or null when there can only be one. */
+function addTwin(table, row) {
+  const { columns } = factsOf(table);
+  const numbered = columns.filter(({ pk }) => pk);
+  const fresh = numbered.length === 1 && /INT/i.test(numbered[0].type) && !factsOf(table).people.includes(numbered[0].name) ? { ...row, [numbered[0].name]: null } : row;
+  const recoded = Object.fromEntries(Object.entries(fresh).map(([name, value]) => [name, /(?:hash|code|token|public_id)$|^id$/.test(name) && typeof value === "string" ? `${value.slice(0, -1)}${value.endsWith("0") ? "1" : "0"}` : value]));
+  for (const twin of [fresh, recoded]) {
+    try {
+      const names = Object.keys(twin);
+      const added = database.prepare(`INSERT INTO "${table}" (${names.map((name) => `"${name}"`).join(", ")}) VALUES (${names.map(() => "?").join(", ")}) RETURNING *`).get(...Object.values(twin));
+      return `${table} ${numbered.map(({ name }) => added[name]).join(" ")}`;
+    } catch (error) {
+      if (error.code !== "ERR_SQLITE_ERROR") throw error;
+    }
+  }
+  return null;
+}
+
+const STAND_INS = [PEOPLE.bystander.id, PEOPLE.colleague.id, PEOPLE.other.id];
 /**
- * One try. `prepare(ask)` writes what the request needs, or asks for it with
- * `ask(request)`, and returns the request ({ method, path, body, headers }). Gives { status, text, changes, limits, sent }.
+ * For every row in `changes` that names members: the same row about the same
+ * thing, but with somebody else in place of one of them, and with the two of
+ * them swapped. Somebody else's vote on the same post, say. { key: the row }.
  */
+export function addTwins(changes) {
+  const twins = new Map();
+  for (const { table, op, after } of changes) {
+    if (op !== "added" || table === "users") continue;
+    const { columns, people } = factsOf(table);
+    const row = Object.fromEntries(columns.map(({ name }, at) => [name, after[at]]));
+    const named = people.filter((name) => row[name] !== null);
+    const standIn = STAND_INS.find((id) => !named.some((name) => row[name] === id));
+    const versions = named.map((name) => ({ ...row, [name]: standIn }));
+    if (named.length === 2 && row[named[0]] !== row[named[1]]) versions.push({ ...row, [named[0]]: row[named[1]], [named[1]]: row[named[0]] });
+    for (const version of versions) {
+      const key = addTwin(table, version);
+      if (key) twins.set(key, { table, row: version });
+    }
+  }
+  return twins;
+}
+
+/** The members a row names; a member's own row names them. */
+const namedIn = ({ table, before, after }) => {
+  const { columns, people } = factsOf(table);
+  const row = before ?? after;
+  return columns.flatMap(({ name }, at) => ((table === "users" ? name === "id" : people.includes(name)) && row[at] ? [row[at]] : []));
+};
+export const membersIn = (changes) => new Set(changes.flatMap(namedIn));
+
+/** Rows that were there before and only name members this has nothing to do with. */
+export const strangersRows = (changes, involved) => changes.filter((change) => {
+  const members = change.op === "added" ? [] : namedIn(change);
+  return members.length > 0 && !members.some((id) => involved.has(id));
+});
+
+/** The thing it hangs on is gone, so it went along. */
+export const wentWithParent = ({ table, row }, changes) => factsOf(table).parents.some(({ parent, child }) =>
+  changes.some((change) => change.op === "removed" && change.key === `${parent} ${row[child]}`));
+
 /** Does `work` and says which rows it wrote. If one of them is `taken`, all of it is undone. */
 export async function rowsOf(work, taken = []) {
   const session = database.createSession();
   database.exec("SAVEPOINT work");
   try {
     const result = await work();
-    const rows = readChanges(session.changeset()).map(({ key }) => key);
-    if (!rows.some((row) => taken.includes(row))) return { result, rows };
+    const changes = readChanges(session.changeset());
+    const rows = changes.map(({ key }) => key);
+    if (!rows.some((row) => taken.includes(row))) return { result, rows, changes };
     database.exec("ROLLBACK TO work");
-    return { result: undefined, rows: [] };
+    return { result: undefined, rows: [], changes: [] };
   } catch (error) {
     database.exec("ROLLBACK TO work");
     throw error;
@@ -222,11 +293,16 @@ export async function rowsOf(work, taken = []) {
   }
 }
 
-export async function trying(prepare, { limitersRefuse = false } = {}) {
+/**
+ * One try. `prepare(ask)` writes what the request needs, or asks for it with
+ * `ask(request)`, and returns the request ({ method, path, body, headers }). `web(url)` is what other
+ * websites answer. Gives { status, text, changes, limits, sent }.
+ */
+export async function trying(prepare, { limitersRefuse = false, web = () => ({ id: "1" }) } = {}) {
   clock += STEP_MS;
   const heard = { limits: [], sent: [] };
   const webFetch = globalThis.fetch;
-  globalThis.fetch = async (input) => { heard.sent.push(String(input?.url ?? input)); return Response.json({ id: "1" }); };
+  globalThis.fetch = async (input) => { const url = String(input?.url ?? input); heard.sent.push(url); return Response.json(web(url)); };
   database.exec("SAVEPOINT trying");
   try {
     const request = await prepare((earlier) => send(earlier, envFor({ limits: [], sent: [] }, false)));

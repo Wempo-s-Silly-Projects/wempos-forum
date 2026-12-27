@@ -69,7 +69,7 @@ rate limits (`http.js`), route tables (`routes.js`), the database port
 
 ### The visibility rule
 
-Anything that shows posts, replies, people or chat to a non-staff viewer must
+Anything that shows posts, replies or people to a non-staff viewer must
 leave out hidden posts, posts by actively banned members, and anything across
 a block (in either direction). That's enforced at read time with the shared
 helpers in `api/core/visibility.js` and `api/core/blocks.js`, so a ban or

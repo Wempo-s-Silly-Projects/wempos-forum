@@ -107,3 +107,36 @@ UNLOCK TABLES;
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
 
 -- Dump completed on 2026-12-01 10:00:00
+
+CREATE TABLE `oldbb_acl_groups` (
+  `group_id` mediumint(8) UNSIGNED NOT NULL,
+  `forum_id` mediumint(8) UNSIGNED NOT NULL,
+  `auth_option_id` mediumint(8) UNSIGNED NOT NULL,
+  `auth_role_id` mediumint(8) UNSIGNED NOT NULL,
+  `auth_setting` tinyint(2) NOT NULL
+);
+INSERT INTO `oldbb_acl_groups` VALUES (1, 1, 0, 17, 0), (1, 2, 0, 17, 0), (1, 3, 0, 17, 0), (1, 4, 0, 17, 0), (1, 5, 0, 17, 0), (1, 6, 0, 17, 0), (1, 7, 0, 17, 0), (1, 8, 0, 17, 0), (1, 9, 0, 17, 0);
+CREATE TABLE `oldbb_acl_options` (
+  `auth_option_id` mediumint(8) UNSIGNED NOT NULL,
+  `auth_option` varchar(50) NOT NULL
+);
+INSERT INTO `oldbb_acl_options` VALUES (13, 'f_list'), (20, 'f_read');
+CREATE TABLE `oldbb_acl_roles_data` (
+  `role_id` mediumint(8) UNSIGNED NOT NULL,
+  `auth_option_id` mediumint(8) UNSIGNED NOT NULL,
+  `auth_setting` tinyint(2) NOT NULL
+);
+INSERT INTO `oldbb_acl_roles_data` VALUES (17, 13, 1), (17, 20, 1);
+CREATE TABLE `oldbb_acl_users` (
+  `user_id` mediumint(8) UNSIGNED NOT NULL,
+  `forum_id` mediumint(8) UNSIGNED NOT NULL,
+  `auth_option_id` mediumint(8) UNSIGNED NOT NULL,
+  `auth_role_id` mediumint(8) UNSIGNED NOT NULL,
+  `auth_setting` tinyint(2) NOT NULL
+);
+CREATE TABLE `oldbb_user_group` (
+  `group_id` mediumint(8) UNSIGNED NOT NULL,
+  `user_id` mediumint(8) UNSIGNED NOT NULL,
+  `user_pending` tinyint(1) UNSIGNED NOT NULL
+);
+INSERT INTO `oldbb_user_group` VALUES (1, 1, 0);

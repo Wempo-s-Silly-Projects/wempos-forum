@@ -23,9 +23,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { covers, writeRoutes } from "./inventory.js";
-import { attempt, didSomething } from "./prover.js";
-import { RULES, UNSETTLED, gateOf, quietWhenLimited } from "./rulebook.js";
-import { VIEWERS } from "./world.js";
+import { attempt, didSomething, somebodyAllowed } from "./prover.js";
+import { RULES, gateOf, quietWhenLimited } from "./rulebook.js";
 
 const without = (...names) => (headers) => Object.fromEntries(Object.entries(headers).filter(([name]) => !names.includes(name)));
 const FORGED_TOKEN = {
@@ -40,15 +39,6 @@ const FORGED_ORIGIN = {
 };
 const FORGERIES = { browser: { ...FORGED_TOKEN, ...FORGED_ORIGIN }, origin: FORGED_ORIGIN, key: {}, open: {} };
 
-/** Somebody the rulebook lets through, so that only the gate can say no. */
-function somebodyAllowed(action) {
-  if (RULES[action].guessers) return [RULES[action].guessers[0], "theirs"];
-  for (const side of ["mine", "theirs"]) {
-    const by = VIEWERS.find((name) => RULES[action][side].includes(name) && !UNSETTLED[action]?.includes(name));
-    if (by) return [by, side];
-  }
-  return null;
-}
 const doable = Object.keys(RULES).filter(somebodyAllowed);
 
 test("there's no way to change something that the rulebook doesn't know", async (t) => {

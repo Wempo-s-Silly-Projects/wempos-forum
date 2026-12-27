@@ -250,7 +250,7 @@ test("deleting takes the account and the kid's words, and keeps only the closed 
   assert.equal((await f.change("delete")).status, 400);
   assert.deepEqual((await f.change("delete", { confirm: true })).body, { ok: true, done: "delete" });
   assert.equal(f.one("SELECT COUNT(*) AS n FROM users WHERE id = ?", id).n, 0);
-  assert.deepEqual(f.run("SELECT body FROM post_archive").map((row) => row.body), ["ann's reply"]);
+  assert.equal(f.one("SELECT COUNT(*) AS n FROM post_archive").n, 0, "no copy of anyone's words");
   const consent = f.one("SELECT * FROM parental_consents");
   assert.ok(consent.revoked_at && consent.closed_at);
 });

@@ -109,9 +109,15 @@ export async function hashPassword(password, pepper) {
   return { salt, hash: await PASSWORD_DERIVERS[PASSWORD_HASH_VERSION](password, salt, pepper), version: PASSWORD_HASH_VERSION };
 }
 
+const isHex = (pattern, value) => typeof value === "string" && pattern.test(value);
+
 export async function verifyPassword(password, salt, expectedHash, pepper, version = 1) {
-  if (typeof salt !== "string" || !SALT_PATTERN.test(salt)) return false;
-  if (typeof expectedHash !== "string" || !HASH_PATTERN.test(expectedHash)) return false;
+  if (!isHex(SALT_PATTERN, salt) || !isHex(HASH_PATTERN, expectedHash)) {
+    // As much work as a real check. A fast "no" would tell a stranger which
+    // names are imported members who haven't claimed their account.
+    await derivePassword(password, "0".repeat(SALT_BYTES * 2), pepper);
+    return false;
+  }
   // A version this build doesn't know (written by a newer deploy that was
   // rolled back) fails closed instead of guessing.
   const derive = PASSWORD_DERIVERS[normalizePasswordVersion(version)];
