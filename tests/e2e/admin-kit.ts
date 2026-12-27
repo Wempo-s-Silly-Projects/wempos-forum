@@ -26,7 +26,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Locator } from "playwright";
 import { ADMIN_URL, PASSWORD, Person } from "./browser.ts";
-import { cardControl } from "./kit.ts";
+import { cardControl, openUntilSeen } from "./kit.ts";
 import { callAs } from "./people.ts";
 import { ROOT } from "./server.ts";
 
@@ -73,11 +73,9 @@ export async function staffControl(person: Person, postId: number, selector: str
   const root = page.locator(`article.post-card[data-post-id="${postId}"]`).first();
   const target = root.locator(selector).first();
   await target.waitFor({ state: "attached" });
-  for (const panel of [`thread-more-${postId}`, `thread-staff-${postId}`]) {
-    const toggle = root.locator(`[aria-controls="${panel}"]`);
-    if (await toggle.getAttribute("aria-expanded") !== "true") await toggle.click();
-  }
-  await target.waitFor({ state: "visible" });
+  // More first; the Admin menu inside it only shows once More is open.
+  const closed = [`thread-more-${postId}`, `thread-staff-${postId}`].map((panel) => `[aria-controls="${panel}"][aria-expanded="false"]:visible`);
+  await openUntilSeen(target, root.locator(closed.join(", ")).first());
   return target;
 }
 

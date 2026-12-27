@@ -71,23 +71,31 @@ const SECONDS: Readonly<Record<string, number>> = {
   "extras-smoke.e2e.ts": 7,
   "signup-state.e2e.ts": 4,
 };
-// solo-* specs have the machine to themselves, the others share it four at a
-// time: a second of solo work holds a part up as long as four of the rest.
-const SOLO_COST = 4;
-const secondsFor = (spec: string): number =>
-  (SECONDS[basename(spec)] ?? USUAL_SECONDS) * (basename(spec).startsWith("solo-") ? SOLO_COST : 1);
+const secondsFor = (spec: string): number => SECONDS[basename(spec)] ?? USUAL_SECONDS;
 
-/** The specs of one part ("2/5"): the slowest go first, each to the part with the least so far. */
+// How long a part takes: the plain files run four at a time, then the extras-*
+// ones do, then the solo-* ones go one by one (scripts/e2e.ts). Four at a time
+// is never faster than the slowest file.
+const AT_ONCE = 4;
+export function secondsOf(specs: readonly string[]): number {
+  const phase = (prefix: string) => specs.filter((spec) => basename(spec).startsWith(prefix)).map(secondsFor);
+  const total = (seconds: readonly number[]) => seconds.reduce((sum, next) => sum + next, 0);
+  const [extras, solo] = [phase("extras-"), phase("solo-")];
+  const plain = specs.filter((spec) => !/^(?:extras|solo)-/.test(basename(spec))).map(secondsFor);
+  const shared = (seconds: readonly number[]) => Math.max(0, ...seconds, total(seconds) / AT_ONCE);
+  return shared(plain) + shared(extras) + total(solo) + total([...plain, ...extras]) / 1000; // the last bit settles ties
+}
+
+/** The specs of one part ("2/5"): the slowest go first, each to the part that stays quickest with it. */
 export function partOf(specs: readonly string[], part: string): string[] {
   const [, index = 0, count = 0] = (/^(\d+)\/(\d+)$/.exec(part) ?? []).map(Number);
   if (index < 1 || index > count) throw new Error(`--part takes something like 2/5, not "${part}"`);
-  const parts = Array.from({ length: count }, () => ({ seconds: 0, specs: [] as string[] }));
+  const parts = Array.from({ length: count }, (): string[] => []);
   for (const spec of [...specs].sort((a, b) => secondsFor(b) - secondsFor(a) || a.localeCompare(b, "en"))) {
-    const lightest = parts.reduce((best, next) => (next.seconds < best.seconds ? next : best));
-    lightest.seconds += secondsFor(spec);
-    lightest.specs.push(spec);
+    const costs = parts.map((mine) => secondsOf([...mine, spec]));
+    parts[costs.indexOf(Math.min(...costs))]?.push(spec);
   }
-  const mine = parts[index - 1]?.specs ?? [];
+  const mine = parts[index - 1] ?? [];
   if (mine.length === 0) throw new Error(`part ${part} has no specs: use fewer parts`);
   return mine.sort();
 }

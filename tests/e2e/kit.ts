@@ -72,14 +72,20 @@ export async function cardControl(person: Person, postId: number, selector: stri
   const target = card(person, postId).locator(selector).first();
   await card(person, postId).waitFor();
   await target.waitFor({ state: "attached" });
-  const closedMenu = card(person, postId).locator(':is(.post-more-toggle, .thread-more-toggle)[aria-expanded="false"]').first();
+  await openUntilSeen(target, card(person, postId).locator(':is(.post-more-toggle, .thread-more-toggle)[aria-expanded="false"]').first());
+  return target;
+}
+
+// Opens closed menus until the target is in sight. The page can open one by
+// itself between the look and the click: then there's nothing closed left to
+// click, and the next look finds the target.
+export async function openUntilSeen(target: Locator, closedMenu: Locator): Promise<void> {
   const deadline = Date.now() + STEP_MS;
   while (!(await target.isVisible()) && Date.now() < deadline) {
-    if (await closedMenu.isVisible()) await closedMenu.click();
-    await target.waitFor({ state: "visible", timeout: 1000 }).catch(() => undefined);
+    if (await closedMenu.isVisible()) await closedMenu.click({ timeout: 1000 }).catch(() => undefined);
+    await target.waitFor({ state: "visible", timeout: 250 }).catch(() => undefined);
   }
   await target.waitFor({ state: "visible" });
-  return target;
 }
 
 // Posts a reply through the thread's own reply box; returns the new id.

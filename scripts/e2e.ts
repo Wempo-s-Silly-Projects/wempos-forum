@@ -27,7 +27,7 @@
 //   pnpm e2e:phone           the slow-phone gate and the notification check
 //                            (tests/e2e/*.phone.ts), one at a time
 //   pnpm e2e posts           only specs whose file name contains "posts"
-//   pnpm e2e --part 2/5      the second of five shares (GitHub runs all five at once)
+//   pnpm e2e --part 2/5      the second of five shares (GitHub runs seven at once)
 // Writing a check? Keep one forum running and re-run a spec in seconds:
 //   pnpm e2e --serve me      starts a forum and leaves it up (Ctrl+C stops it)
 //   pnpm e2e --use me posts  runs specs against it
@@ -75,7 +75,10 @@ function asPeople(call: string, env: ForumEnv): void {
 // A fresh forum with its owner, members and admin in place.
 async function openForum(phone = false): Promise<{ forum: Forum; env: ForumEnv }> {
   step("vendor cache", process.execPath, ["scripts/vendor-fetch.ts"]);
-  step("anubis build", process.execPath, ["scripts/build-anubis.ts", "--optional"]);
+  // The captcha is off here (tests/e2e/server.ts), so its program never runs:
+  // a stand-in saves compiling it. One that was built already stays.
+  const built = existsSync(join(ROOT, "anubis", "build", "stamp"));
+  step("anubis build", process.execPath, ["scripts/build-anubis.ts", built ? "--optional" : "--placeholder"]);
   const forum = await startForum(phone ? { commit: headCommit() } : {});
   const stateDir = join(forum.persistDir, "people");
   mkdirSync(stateDir, { recursive: true });

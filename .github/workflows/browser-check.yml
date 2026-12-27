@@ -22,7 +22,7 @@ permissions:
   contents: read
 
 jobs:
-  # The specs shared out over five machines, each with a forum of its own
+  # The specs shared out over seven machines, each with a forum of its own
   # (tests/e2e/parts.ts), so the whole check fits in ten minutes.
   parts:
     name: Browser part ${{ matrix.part }}
@@ -30,7 +30,7 @@ jobs:
       # One red part shouldn't hide what the others find.
       fail-fast: false
       matrix:
-        part: ["1/5", "2/5", "3/5", "4/5", "5/5"]
+        part: ["1/7", "2/7", "3/7", "4/7", "5/7", "6/7", "7/7"]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -97,7 +97,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'browser-coverage-*' --dir covered
-          node scripts/e2e-coverage.ts covered 5
+          node scripts/e2e-coverage.ts covered 7
 
   # The slow-phone gate (tests/e2e/phone-speed.phone.ts): every main page on a
   # 150 ms / 1.6 Mbps line, first and return visit, plus pretend deploys. The
