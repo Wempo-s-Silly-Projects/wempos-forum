@@ -22,10 +22,13 @@
 // engine and runs every tests/e2e/*.e2e.js against it in Chromium.
 //   pnpm e2e            every spec
 //   pnpm e2e identity   only specs whose name contains "identity"
+// E2E_BROWSER=firefox or webkit picks another browser; WebKit gets https.
+// E2E_HTTPS=1 does that for the others too.
 import { spawn, spawnSync } from "node:child_process";
-import { readdirSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ROOT, startForum } from "../tests/e2e/server.js";
+import { madeUpCertificate, ROOT, startForum } from "../tests/e2e/server.js";
 
 const TIME_LIMIT_MS = 9 * 60_000;
 
@@ -51,11 +54,15 @@ async function main() {
   const specs = specFiles(process.argv[2] ?? "");
   const built = spawnSync(process.execPath, ["scripts/build-anubis.js", "--optional"], { cwd: ROOT, stdio: "inherit" });
   if (built.status !== 0) throw new Error("the Anubis build failed");
-  const forum = await startForum();
+  const folder = mkdtempSync(join(tmpdir(), "wempos-e2e-cert-"));
+  if (process.env.E2E_BROWSER === "webkit" || process.env.E2E_HTTPS === "1") Object.assign(process.env, madeUpCertificate(folder));
+  let forum = null;
   try {
+    forum = await startForum();
     return await runSpecs(specs, { ...process.env, E2E_BASE_URL: forum.baseUrl, E2E_SETUP_SECRET: forum.setupSecret });
   } finally {
-    await forum.stop();
+    await forum?.stop();
+    rmSync(folder, { recursive: true, force: true });
   }
 }
 

@@ -21,7 +21,7 @@
 // The forum's name, tagline and footer. Empty means the built-in default;
 // admins edit them, and the word filter runs over what they save.
 import { db, nowSeconds, saveSettingRow } from "./core/db.js";
-import { requireStaff } from "./core/auth.js";
+import { assertNotBanned, requireStaff } from "./core/auth.js";
 import { HttpError } from "./core/errors.js";
 import { json, rateLimit, readJson } from "./core/http.js";
 import { applyWordFilter } from "./filter.js";
@@ -76,7 +76,8 @@ export const cleanSiteName = (env, raw) => cleanField({ name: raw }, "name", fil
 export const saveSiteName = (env, name) => saveSettingRow(db(env), SETTING_KEYS.name, name);
 
 async function saveBranding(request, env) {
-  await requireStaff(request, env);
+  const { user } = await requireStaff(request, env);
+  await assertNotBanned(env, user.id);
   await rateLimit(request, env, "write");
   const body = await readJson(request);
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new HttpError(400, "send the forum name, tagline and footer.");

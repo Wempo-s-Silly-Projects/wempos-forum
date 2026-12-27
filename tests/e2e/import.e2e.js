@@ -34,8 +34,6 @@ import { BASE_URL, closeBrowser, openBrowser, ownerIsSetUp, PASSWORD, visitor } 
 const BACKUP = join(ROOT, "tests", "fixtures", "import-mybb", "mybb18-phpmyadmin.sql");
 const MAX_TICKS = 20;
 const START = "start reading the backup";
-// Browsers know every *.localhost; Node asks the system, which may not.
-const loopback = () => `http://127.0.0.1:${new URL(BASE_URL).port}`;
 let owner;
 let secret;
 
@@ -148,7 +146,7 @@ test("it comes in, an old member gets back in, and an old link finds its topic",
   await panel().getByText("copying…").waitFor();
   const forum = panel().locator("a[href='/']");
   for (let tick = 0; tick < MAX_TICKS && await forum.count() === 0; tick += 1) {
-    const answer = await fetch(`${loopback()}/cdn-cgi/handler/scheduled?cron=*+*+*+*+*`);
+    const answer = await fetch(`${BASE_URL}/cdn-cgi/handler/scheduled?cron=*+*+*+*+*`);
     assert.equal(answer.status, 200, await answer.text());
     await openImportPage();
   }
@@ -178,7 +176,7 @@ test("one command with the page's one-time key does the same", async () => {
   assert.match(await panel().locator("code").innerText(), /^pnpm import:run backup\.sql http/);
   await shot("command");
 
-  const child = spawn(process.execPath, [join(ROOT, "scripts", "import-run.js"), BACKUP, loopback()]);
+  const child = spawn(process.execPath, [join(ROOT, "scripts", "import-run.js"), BACKUP, BASE_URL]);
   // The key, no add-on hid things, the sample looks the same, start.
   child.stdin.end(`${key}\ny\ny\ny\n`);
   const [out, err, code] = await Promise.all([text(child.stdout), text(child.stderr), new Promise((done) => { child.on("close", done); })]);

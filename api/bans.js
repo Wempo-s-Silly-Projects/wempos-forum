@@ -26,7 +26,7 @@
 //
 // A ban that came with a case is lifted by overturning that case, so the two
 // always agree.
-import { requireStaff } from "./core/auth.js";
+import { assertNotBanned, requireStaff } from "./core/auth.js";
 import { activeBan, banStatements, liftBanStatements } from "./core/bans.js";
 import { overturnCase } from "./core/case-store.js";
 import { db, isoTime, nowSeconds, rows, wroteRow } from "./core/db.js";
@@ -57,6 +57,7 @@ async function list(request, env) {
 
 async function startOn(request, env, idText) {
   const { user } = await requireStaff(request, env);
+  await assertNotBanned(env, user.id);
   const target = await db(env).prepare("SELECT id, role FROM users WHERE id = ?").bind(Number(idText)).first();
   if (!target) fail(404, "member_not_found");
   if (target.role === ROLE_OWNER_DB || Number(target.id) === user.id) throw new HttpError(403, "owner accounts can't be banned here.");

@@ -137,7 +137,7 @@ test("illegal-content reports come first, and both sides hear what was decided",
 // ---- cases ----------------------------------------------------------------------
 
 test("a removal hides the post, and overturning it brings back just that", async () => {
-  const { ann, admin, bob, one, visibility } = await setup();
+  const { ann, admin, owner, bob, one, visibility } = await setup();
   await ann("posts/10/reports", "POST", WHY);
   const made = await opened(admin, caseAgainst("bob", "removal", [spam("post", 10)]));
   assert.deepEqual([made.points, made.removedContent, made.infractions[0].snapshot, made.effects[0].kind], [1, true, "post 10", "hide_post"]);
@@ -148,10 +148,11 @@ test("a removal hides the post, and overturning it brings back just that", async
   assert.equal("staffNote" in mine.cases[0] || "events" in mine.cases[0], false);
   // Nobody lets go of a case's hold from the hidden list.
   assert.equal((await admin("admin/posts/unhide", "POST", { ids: [10], release: [1], reason: "please" })).status, 409);
-  const undone = await admin(`admin/cases/${made.id}/overturn`, "POST", { reason: "my mistake" });
+  assert.equal((await admin(`admin/cases/${made.id}/overturn`, "POST", { reason: "my mistake" })).status, 403, "not by the one who made it");
+  const undone = await owner(`admin/cases/${made.id}/overturn`, "POST", { reason: "my mistake" });
   assert.deepEqual([undone.status, undone.body.skipped, undone.body.case.status], [200, [], "overturned"]);
   assert.equal(visibility(10), "public");
-  assert.equal((await admin(`admin/cases/${made.id}/overturn`, "POST", { reason: "again" })).status, 409);
+  assert.equal((await owner(`admin/cases/${made.id}/overturn`, "POST", { reason: "again" })).status, 409);
 });
 
 test("overturning leaves what someone else holds or what changed since", async () => {
@@ -165,14 +166,14 @@ test("overturning leaves what someone else holds or what changed since", async (
 });
 
 test("profile fields come back, deleted messages don't", async () => {
-  const { admin, run, one } = await setup();
+  const { admin, owner, run, one } = await setup();
   run("UPDATE users SET bio = 'rude' WHERE id = ?", BOB);
   run("INSERT INTO user_status (user_id, text, emoji, updated_at) VALUES (?, 'ruder', '', 1)", BOB);
   run("INSERT INTO chat_messages (user_id, created_at, body) VALUES (?, 1, 'rudest')", BOB);
   const made = await opened(admin, caseAgainst("bob", "warning",
     [spam("profile", BOB, { field: "bio" }), spam("profile", BOB, { field: "status" }), spam("lobby", 1)], { removeContent: true }));
   assert.deepEqual([one("SELECT bio FROM users WHERE id = ?", BOB), one("SELECT COUNT(*) FROM user_status"), one("SELECT COUNT(*) FROM chat_messages")], ["", 0, 0]);
-  const { skipped } = (await admin(`admin/cases/${made.id}/overturn`, "POST", { reason: "x" })).body;
+  const { skipped } = (await owner(`admin/cases/${made.id}/overturn`, "POST", { reason: "x" })).body;
   assert.deepEqual(skipped, [{ kind: "remove_message", targetId: 1, reason: "not_restorable" }]);
   assert.deepEqual([one("SELECT bio FROM users WHERE id = ?", BOB), one("SELECT text FROM user_status")], ["rude", "ruder"]);
 });
@@ -356,9 +357,9 @@ test("overturning a case that was just changed to a ban is refused, so no ban is
   justBefore(env, OVERTURNING, async () => {
     assert.equal(await statusOf(owner(`admin/cases/${id}/amend`, "POST", { reason: "worse", outcome: "permanent_ban" })), 200);
   });
-  assert.equal(await statusOf(admin(`admin/cases/${id}/overturn`, "POST", { reason: "sorry" })), 409);
+  assert.equal(await statusOf(owner(`admin/cases/${id}/overturn`, "POST", { reason: "sorry" })), 409);
   assert.equal(one("SELECT status FROM mod_cases"), "active");
-  assert.equal(await statusOf(admin(`admin/cases/${id}/overturn`, "POST", { reason: "sorry" })), 200);
+  assert.equal(await statusOf(owner(`admin/cases/${id}/overturn`, "POST", { reason: "sorry" })), 200);
   assert.equal(one("SELECT COUNT(*) FROM bans WHERE user_id = ? AND revoked_at IS NULL", BOB), 0);
 });
 
@@ -395,7 +396,7 @@ test("two cases about the same things, overturned at once, bring them back", asy
     await owner(`admin/cases/${second.id}/overturn`, "POST", { reason: "sorry" });
     assert.equal(visibility(10), "hidden", "the first case still holds it");
   });
-  assert.equal(await statusOf(admin(`admin/cases/${first.id}/overturn`, "POST", { reason: "sorry" })), 200);
+  assert.equal(await statusOf(owner(`admin/cases/${first.id}/overturn`, "POST", { reason: "sorry" })), 200);
   assert.deepEqual([visibility(10), one("SELECT bio FROM users WHERE id = ?", BOB), one("SELECT text FROM user_status")], ["public", "rude", "ruder"]);
 });
 
@@ -408,13 +409,13 @@ test("two admins who each edit one note keep both", async () => {
 });
 
 test("approving a waiting post doesn't show one that a case holds, until that lets go", async () => {
-  const { admin, run, switchOn, visibility } = await setup();
+  const { admin, owner, run, switchOn, visibility } = await setup();
   switchOn("approve-post-count");
   run("UPDATE posts SET visibility = 'hidden' WHERE id = 10");
   run("INSERT INTO post_approvals (post_id, status, created_at) VALUES (10, 'pending', 1)");
   const { id } = await opened(admin, caseAgainst("bob", "removal", [spam("post", 10)]));
   assert.equal(await statusOf(admin("admin/post-approvals/10/approve", "POST")), 200);
   assert.equal(visibility(10), "hidden");
-  await admin(`admin/cases/${id}/overturn`, "POST", { reason: "sorry" });
+  await owner(`admin/cases/${id}/overturn`, "POST", { reason: "sorry" });
   assert.equal(visibility(10), "public", "approved, and nobody holds it any more");
 });

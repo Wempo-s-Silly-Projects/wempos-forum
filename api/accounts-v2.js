@@ -49,6 +49,7 @@ function upgradeStatements(env, session, password, now) {
     db(env).prepare(`DELETE FROM passkeys WHERE user_id = ? AND ${newHashStored}`).bind(userId, userId, password.salt, password.hash),
     db(env).prepare(`DELETE FROM email_tokens WHERE user_id = ? AND ${newHashStored}`).bind(userId, userId, password.salt, password.hash),
     db(env).prepare(`DELETE FROM totp_challenges WHERE user_id = ? AND ${newHashStored}`).bind(userId, userId, password.salt, password.hash),
+    db(env).prepare(`DELETE FROM ownership_offers WHERE from_id = ? AND ${newHashStored}`).bind(userId, userId, password.salt, password.hash),
   ];
 }
 

@@ -24,7 +24,7 @@
 // bad-words-next lists are always added on top, compiled to entries that
 // mask whole words only.
 import { db, nowSeconds, saveSettingRow } from "./core/db.js";
-import { requireStaff } from "./core/auth.js";
+import { assertNotBanned, requireStaff } from "./core/auth.js";
 import { HttpError } from "./core/errors.js";
 import { json, parseJsonSafely, rateLimit, readLimitedBody } from "./core/http.js";
 import { splitFilterEntries, useBuiltinEntries } from "./filter.js";
@@ -128,7 +128,8 @@ async function readFilter(request, env) {
 
 // Adds pasted entries, skipping any already listed (case-insensitive).
 async function addEntries(request, env) {
-  await requireStaff(request, env);
+  const { user } = await requireStaff(request, env);
+  await assertNotBanned(env, user.id);
   await rateLimit(request, env, "write");
   const body = await readFilterBody(request, ENTRIES_MAX_BYTES);
   const incoming = splitFilterEntries(String(body.entries ?? "")).map((entry) => entry.trim()).filter(Boolean);
@@ -152,7 +153,8 @@ async function addEntries(request, env) {
 }
 
 async function replaceList(request, env) {
-  await requireStaff(request, env);
+  const { user } = await requireStaff(request, env);
+  await assertNotBanned(env, user.id);
   await rateLimit(request, env, "write");
   const body = await readFilterBody(request, FILTER_MAX_BYTES * 2);
   const clean = (typeof body.words === "string" ? body.words : "").replace(/\r\n?/g, "\n").trimEnd();

@@ -20,7 +20,7 @@
 
 // Member profiles: the public page, its recent posts, and the member's own
 // edits to it (bio, socials, colours, banner text, flair, header style).
-import { assertNoUnackedWarning, assertNotBanned, readSession, requireUser } from "./core/auth.js";
+import { assertNoUnackedWarning, assertNotBanned, assertNotSilenced, readSession, requireUser } from "./core/auth.js";
 import { earlyV2Sql } from "./core/accounts-v2.js";
 import { recordProfileEdit } from "./core/automod-gate.js";
 import { blockPairExists } from "./core/blocks.js";
@@ -226,6 +226,7 @@ async function updateProfile(request, env) {
   await assertNotBanned(env, user.id);
   await rateLimit(request, env, "write", String(user.id));
   await assertNoUnackedWarning(env, user.id);
+  await assertNotSilenced(env, user.id); // others read a bio, like a post
   const body = await readJson(request, PROFILE_JSON_BYTES);
   const sent = FIELDS.filter((field) => body[field.key] !== undefined);
   const hasSocials = body.socials !== undefined;

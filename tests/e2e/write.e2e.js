@@ -72,7 +72,10 @@ const paste = (page, content) => page.locator(FIELD).evaluate((field, { html, te
   if (text) clipboardData.setData("text/plain", text);
   if (png) clipboardData.items.add(new File([Uint8Array.from(atob(png), (char) => char.charCodeAt(0))], "shot.png", { type: "image/png" }));
   field.focus();
-  return !field.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  const event = new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true });
+  // Firefox leaves files out of a made-up paste (a real one has them).
+  Object.defineProperty(event, "clipboardData", { value: clipboardData });
+  return !field.dispatchEvent(event);
 }, content);
 
 test("a draft survives a reload, and leaves with you when you sign out", async () => {

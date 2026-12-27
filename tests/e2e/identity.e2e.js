@@ -30,7 +30,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { totpAt } from "../../api/core/totp.js";
 import { ROOT } from "./server.js";
-import { PASSWORD, closeBrowser, openBrowser, signUp, visitor } from "./visitor.js";
+import { BASE_URL, PASSWORD, closeBrowser, openBrowser, signUp, visitor } from "./visitor.js";
 
 before(() => openBrowser());
 after(closeBrowser);
@@ -100,7 +100,10 @@ test("a member edits their profile and theme, changes their password, and delete
   await member.expectStatus(401, "PATCH", "/api/me/password", { currentPassword: newPassword, newPassword });
   await member.expectStatus(200, "PATCH", "/api/me/password", { currentPassword: PASSWORD, newPassword });
   await guest.expectStatus(401, "POST", "/api/auth/login", { username: "e2eprofile", password: PASSWORD });
-  await member.expectStatus(200, "POST", "/api/me/delete");
+  await member.page.goto(`${BASE_URL}/?settings=account`);
+  await member.page.fill("#delete-account-password", newPassword);
+  await member.page.click('[data-form="delete-account"] button');
+  await Promise.all([member.page.waitForResponse((answer) => answer.url().endsWith("/api/me/delete") && answer.status() === 200), member.page.click("#confirm-delete")]);
   await guest.expectStatus(404, "GET", "/api/users/e2eprofile");
   await guest.expectStatus(401, "POST", "/api/auth/login", { username: "e2eprofile", password: newPassword });
   await Promise.all([member.close(), guest.close()]);

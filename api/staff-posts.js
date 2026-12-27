@@ -123,6 +123,7 @@ async function hideRecent(request, env, ctx, idText) {
   const staff = await startStaffWrite(request, env, "");
   const member = await requireMember(env, idText);
   if (member.role === ROLE_OWNER_DB || member.id === staff.id) throw new HttpError(403, "that account's posts can't be hidden here.");
+  if (member.role !== ROLE_MEMBER_DB && staff.role !== "owner") throw new HttpError(403, "only the owner can hide an admin's posts.");
   const { count } = await readJson(request);
   if (!Number.isInteger(count) || count < 1 || count > MOST_POSTS) throw new HttpError(400, `Choose between 1 and ${MOST_POSTS} posts.`);
   const database = db(env);
