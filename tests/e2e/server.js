@@ -73,8 +73,12 @@ async function untilUp(baseUrl, child, log) {
   throw new Error("the forum didn't start:\n" + log());
 }
 
-/** Starts the forum; answers { baseUrl, setupSecret, stop }. extraVars: settings this forum has and the usual one doesn't. */
-export async function startForum(extraVars = {}) {
+/**
+ * Starts the forum; answers { baseUrl, setupSecret, stop }. extraVars: settings
+ * this forum has and the usual one doesn't. fill(persistDir) may put rows in
+ * the migrated databases before the forum opens (scripts/live-soak.js).
+ */
+export async function startForum(extraVars = {}, fill = null) {
   const persistDir = mkdtempSync(join(tmpdir(), "wempos-e2e-"));
   // Next to wrangler.toml, so its relative paths still work.
   const configPath = join(ROOT, `.wrangler-e2e-${process.pid}.toml`);
@@ -98,6 +102,7 @@ export async function startForum(extraVars = {}) {
     // The top level's two databases come first; the other environments follow.
     const databases = [...new Set([...toml.matchAll(/^\s*database_name\s*=\s*"([^"]+)"/gm)].map((match) => match[1]))].slice(0, 2);
     for (const database of databases) migrate(configPath, persistDir, database);
+    await fill?.(persistDir);
     const [port, inspector, setupSecret] = [await freePort(), await freePort(), secret()];
     const baseUrl = `http://127.0.0.1:${port}`;
     const vars = { PASSWORD_PEPPER: secret(), SETUP_SECRET: setupSecret, CAPTCHA: "off", SITE_ORIGIN: baseUrl, ...extraVars };
