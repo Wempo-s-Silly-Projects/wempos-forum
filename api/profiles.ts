@@ -25,7 +25,7 @@
 // account deletion — stays here this plan.
 import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { NEW_MEMBER_WINDOW_SECONDS, PROFILE_HEADER_STYLES } from "../constants.ts";
-import { archivePostRowsStatement } from "./core/archive.ts";
+import { deletedPostMarkerStatement } from "./core/archive.ts";
 import { blockPairExists } from "./core/blocks.ts";
 import { isAgeHeld } from "./core/member-facts.ts";
 import { assertCanPublish, assertNoUnackedWarning, assertNotBanned, readSession, requireStaff, requireUser } from "./core/auth.ts";
@@ -615,28 +615,24 @@ type AccountDeletionOptions = {
   readonly archiveReason?: string;
   readonly deletedAt?: number;
   readonly deletedByUserId?: number | null;
-  readonly deletedByName?: string | null;
 };
 
-export function accountDeletionStatements(db: ForumDb, userId: number, { archiveReason, deletedAt, deletedByUserId = userId, deletedByName = null }: AccountDeletionOptions = {}) {
-  // Accountability archive (v2.4.1): everything that will vanish goes to
-  // post_archive FIRST, in the same atomic batch — the account's own posts
-  // plus every child and grandchild row (other members' replies inside the
-  // account's threads and sub-replies off the account's replies) that the
-  // CASCADE will take with it.
-  // The archive rows need their deletion time; both callers always pass it.
+export function accountDeletionStatements(db: ForumDb, userId: number, { archiveReason, deletedAt, deletedByUserId = userId }: AccountDeletionOptions = {}) {
+  // Other members' replies that the CASCADE will take with this account get an
+  // empty marker in post_archive FIRST, in the same atomic batch, so their
+  // retries are still answered "deleted since". The account's own posts leave
+  // nothing: nobody is left to retry them.
+  // The markers need their deletion time; every caller passes it.
   if (archiveReason && deletedAt === undefined) throw new TypeError("accountDeletionStatements: deletedAt is required with archiveReason");
   const archiveStatements = archiveReason
-    ? [archivePostRowsStatement(
+    ? [deletedPostMarkerStatement(
         db,
-        "p.author_id = ? " +
-        "OR p.parent_id IN (SELECT id FROM posts WHERE author_id = ?) " +
-        "OR p.parent_id IN (SELECT id FROM posts WHERE parent_id IN (SELECT id FROM posts WHERE author_id = ?))",
+        "p.author_id != ? AND (p.parent_id IN (SELECT id FROM posts WHERE author_id = ?) " +
+        "OR p.parent_id IN (SELECT id FROM posts WHERE parent_id IN (SELECT id FROM posts WHERE author_id = ?)))",
         [userId, userId, userId],
         archiveReason,
         Number(deletedAt),
         deletedByUserId,
-        deletedByName,
       )]
     : [];
   return [
@@ -695,7 +691,7 @@ async function handleAccountDeleteRoute(request: Request, env: Env, url: URL, pa
     // final user DELETE must change exactly one row — 0 means the account
     // vanished between the session read and the write.
     const results = await db.batch(accountDeletionStatements(
-      db, userId, { archiveReason: "account-delete", deletedAt: nowSeconds(), deletedByUserId: userId, deletedByName: session.user.username },
+      db, userId, { archiveReason: "account-delete", deletedAt: nowSeconds(), deletedByUserId: userId },
     ));
     if (!wroteRow(results[results.length - 1])) {
       throw new HttpError(404, "couldn't find that account.");
