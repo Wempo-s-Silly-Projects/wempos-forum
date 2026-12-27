@@ -31,6 +31,7 @@ import { sealLegacyTotpSecrets } from "./core/totp-secret-box.js";
 import { runTursoUsageGuard } from "./core/turso-usage.js";
 import { flushCounts } from "./core/write-behind.js";
 import { scanStoredPictures } from "./image-scan-job.js";
+import { runImportTick } from "./import/tick.js";
 import { pruneKidRequests } from "./kids/index.js";
 import { runDueTimers } from "./post-timers.js";
 import { pruneEmailTokens } from "./recovery-email.js";
@@ -92,6 +93,7 @@ const JOBS = Object.freeze([
   { name: "post timers", when: everyMinute, run: (env) => runDueTimers(env) },
   { name: "bookmark reminders", when: everyMinute, run: (env) => sendDueReminders(env) },
   { name: "picture scanner", when: everyMinute, run: (env, answerApi, cron, now) => scanStoredPictures(env, now) },
+  { name: "community import", when: everyMinute, run: (env) => runImportTick(env) },
   { name: "turso usage guard", when: everyQuarterHour, run: (env) => runTursoUsageGuard(env) },
   { name: "automod catch-up", when: nightly, run: (env) => reviewMissed(env) },
 ]);

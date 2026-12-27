@@ -35,8 +35,8 @@ const ROWS_PER_INSERT = 50;
 const MAX_IDS = 100;
 const REBUILD_STEP = 500;
 
-// Statements that add these { id, body } rows.
-function indexInserts(searchDb, posts) {
+/** Statements that add these { id, body } rows. Only for posts everyone may read. */
+export function indexInserts(searchDb, posts) {
   const chunks = Array.from({ length: Math.ceil(posts.length / ROWS_PER_INSERT) },
     (_, index) => posts.slice(index * ROWS_PER_INSERT, (index + 1) * ROWS_PER_INSERT));
   return chunks.map((chunk) => searchDb.prepare(

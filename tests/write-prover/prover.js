@@ -81,7 +81,7 @@ export async function attempt(action, by, side = "theirs", { headers = (all) => 
       body: spoil(made.body ?? valueOf(recipe.body, { ...made, by })),
       headers: headers({ ...(recipe.noBrowser ? {} : browserHeaders(by)), ...own }),
     };
-  }, { limitersRefuse });
+  }, { limitersRefuse, web: recipe.web });
   return { ...result, touched: result.changes.filter(({ key }) => uninvolved.has(key)) };
 }
 

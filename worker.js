@@ -147,6 +147,9 @@ import { countPageView, handleAnalyticsRoutes } from "./api/analytics.js";
 import { handleClientErrorRoutes } from "./api/client-errors.js";
 import { handleExperimentRoutes } from "./api/experiments.js";
 import { handleLeaderboardRoutes } from "./api/leaderboard.js";
+import { handleClaimRoutes } from "./api/import/claim.js";
+import { handleImportRoutes } from "./api/import/routes.js";
+import { handleImportUploadRoutes } from "./api/import/uploads.js";
 import { handlePresenceRoutes } from "./api/presence.js";
 import { handleRelayRoutes } from "./api/relay.js";
 import { handleRewindRoutes } from "./api/rewind.js";
@@ -182,6 +185,7 @@ const API_HANDLERS = [
   handleLeaderboardRoutes, handleTraditionRoutes, handleTutorialRoutes, handleRewindRoutes, handleSidebarLinkRoutes, handleExperimentRoutes,
   handleAnalyticsRoutes, handleClientErrorRoutes, handleVitalsRoutes, handleSaturdayFoolsRoutes,
   handleRelayRoutes,
+  handleImportRoutes, handleImportUploadRoutes, handleClaimRoutes,
   handleKidRoutes, handleTakeItDownRoutes, handleLegalHoldRoutes, handleMemberApprovalRoutes, handleRulesRoutes, handleAboutRoutes, handleLegalRoutes,
 ];
 
