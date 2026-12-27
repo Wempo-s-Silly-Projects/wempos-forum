@@ -9,7 +9,7 @@ not its code). it lives in the moderation desk at **`/admin/settings`**
 ## what's on the page
 
 - **categories** down the side, named like Discourse's: basics, posting,
-  members, chat, link previews, search, spam, AI, languages, stats. "all"
+  members, link previews, search, spam, AI, languages, stats. "all"
   shows everything. each one shows how many settings match right now.
 - **find a setting**: searches the label, the description and the setting's
   key (so `global_notice` works too).
@@ -52,7 +52,6 @@ two kinds of row share the list:
 | `suggested_topics` | posting | int | 5 | with the `suggested-topics` module on, how many posts show under a post (0 to 25; 0 shows none). same name and default as Discourse's |
 | `suggested_topics_max_days_old` | posting | int | 180 | with the `suggested-topics` module on, posts with no activity for this many days aren't suggested (0 means no limit). same name and default as Discourse's |
 | `educate_until_posts` | posting | int | 2 | with the `composer-messages` module on, members with fewer posts than this don't get the get-a-room or dominating hints (0 to 1000). same name and default as Discourse's |
-| `get_a_room_threshold` | posting | int | 3 | with the `composer-messages` module on, replies in a row, each right after the same member, before the get-a-room hint (2 to 20). same name and default as Discourse's |
 | `dont_feed_the_trolls_threshold` | posting | int | 2 | with the `composer-messages` module on, distinct reporters before replying to a post shows the troll heads-up (your own report counts right away) (1 to 50). same name and default as Discourse's |
 | `dominating_topic_minimum_percent` | posting | int | 40 | with the `composer-messages` module on, share of a conversation one member must have written to get the dominating hint (1 to 100). same name and default as Discourse's |
 | `summary_posts_required` | posting | int | 50 | with the `composer-messages` module on, posts a conversation needs (counting the post) before the dominating hint can show (2 to 10000). same name and default as Discourse's |
@@ -122,7 +121,7 @@ the forum aims to feel familiar if you've run Discourse. so:
 - `PUT /api/admin/settings` (owner only, CSRF, write rate limit) with
   `{"key": "global_notice", "value": "back in 5 :3"}` saves one value;
   `{"key": "global_notice", "reset": true}` puts it back to its default.
-  module keys are module ids (`{"key": "chat", "value": false}`). a locked
+  module keys are module ids (`{"key": "wall", "value": false}`). a locked
   module, an unknown key or a value of the wrong type or size answers `400`.
   the write lands only while you're still an unbanned owner.
 - **public settings** (marked `public` in the registry) that the owner

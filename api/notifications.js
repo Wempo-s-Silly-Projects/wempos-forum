@@ -36,11 +36,10 @@ const PREVIEW_CHARS = 80;
 //   reply          a reply to your post or reply;
 //   subscription   a reply in a thread you subscribed to;
 //   mention        an @mention in a post or reply;
-//   chat_mention   an @mention in the lobby chat;
 //   follow_thread  a new thread from someone you follow;
 //   invite_joined  a friend joined with your invite link.
 // Appeal outcomes have no kind: they're safety notices and always land.
-export const NOTIFICATION_KINDS = Object.freeze(["reply", "subscription", "mention", "chat_mention", "follow_thread", "invite_joined"]);
+export const NOTIFICATION_KINDS = Object.freeze(["reply", "subscription", "mention", "follow_thread", "invite_joined"]);
 const MAX_PREFS_ENTRIES = NOTIFICATION_KINDS.length * 4;
 
 /**
@@ -105,11 +104,11 @@ const NOTIFICATION_SELECT = NOTIFICATION_COLUMNS + " ORDER BY n.id DESC LIMIT " 
 // "Your friend X joined using your invite link") drop while that member is
 // actively banned or in a block pair with the recipient, read-time like
 // every other row, so an unban or unblock brings them back with no write.
+// The chat room is gone; its old rows still follow this.
 const CHAT_MENTION_PREFIX = "You were mentioned by ";
 const CHAT_MENTION_SUFFIX = " in chat";
 const INVITE_JOIN_PREFIX = "Your friend ";
 const INVITE_JOIN_SUFFIX = " joined using your invite link";
-export const chatMentionLabel = (username) => CHAT_MENTION_PREFIX + username + CHAT_MENTION_SUFFIX;
 export const inviteJoinLabel = (username) => INVITE_JOIN_PREFIX + username + INVITE_JOIN_SUFFIX;
 
 const labelActorHiddenSql = (prefix, suffix) =>

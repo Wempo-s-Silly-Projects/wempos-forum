@@ -49,9 +49,6 @@ export const VIEWERS = ["guest", "member", "blocker", "admin", "owner"];
 // Workers Free stops a request at 50 D1 queries; a batch() counts as one.
 export const FREE_PLAN_QUERIES = 50;
 
-// Chat and DMs are leaving the forum, so they get no budget.
-const LEAVING = /^\/api\/(?:admin\/)?(?:chat|dms?|wempo-chat)\b/;
-
 // Margin over the measured number: small, so a regression shows, but enough
 // that a run minutes later (who's online, timestamps) doesn't flap.
 export const withMargin = (cost) => ({
@@ -139,7 +136,7 @@ export async function findGaps(forum, routes, values) {
   const known = entries.map((entry) => new URL(fillPath(entry.path, values), "https://forum.test").pathname);
   const api = [];
   for (const { source, sample, matches } of await apiRoutes(forum.ask)) {
-    if (known.some(matches) || LEAVING.test(sample ?? source.replace(/[\\^]/g, ""))) continue;
+    if (known.some(matches)) continue;
     // One nobody can make an address for has to be added by hand.
     if (sample && !answersGet(await forum.ask(sample, { viewer: "owner", headers: { Accept: "application/json" } }))) continue;
     api.push({ source, sample });

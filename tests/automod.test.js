@@ -25,7 +25,7 @@ import { ADMIN, ANN, BOB, NOW, OWNER, forum } from "./helpers/forum.js";
 
 const KEY = "k".repeat(24);
 const AUTH = { Authorization: `Bearer ${KEY}` };
-const START = "p0.l0.w0.u0.d0";
+const START = "p0.w0.u0";
 
 let f;
 beforeEach(async () => {
@@ -52,8 +52,8 @@ test("off means it isn't there; on means only the key opens it", async () => {
 
 test("without a cursor the queue starts at now", async () => {
   f.post(100, ANN);
-  assert.deepEqual((await queue()).body, { items: [], cursor: "p100.l0.w0.u0.d0" });
-  for (const bad of ["?after=x", "?after=p1.l1", "?limit=0", "?limit=x", `?after=${START}&limit=-1`]) assert.equal((await queue(bad)).status, 400, bad);
+  assert.deepEqual((await queue()).body, { items: [], cursor: "p100.w0.u0" });
+  for (const bad of ["?after=x", "?after=p1.w1", "?limit=0", "?limit=x", `?after=${START}&limit=-1`]) assert.equal((await queue(bad)).status, 400, bad);
 });
 
 test("walking the queue gives everything members wrote once, oldest first, and nothing by staff", async () => {
@@ -72,24 +72,20 @@ test("walking the queue gives everything members wrote once, oldest first, and n
     seen.push(...body.items);
     cursor = body.cursor;
   }
-  assert.deepEqual(seen.map(({ type, id }) => `${type} ${id}`), ["post 100", "lobby 1", "wall 1", "reply 101", "lobby 3", `profile ${ANN}`]);
-  assert.deepEqual([seen[3].hidden, seen[3].parentId, seen[2].wallOwnerId, seen[5].body], [true, 100, ANN, "me\nbanner"]);
+  assert.deepEqual(seen.map(({ type, id }) => `${type} ${id}`), ["post 100", "wall 1", "reply 101", `profile ${ANN}`]);
+  assert.deepEqual([seen[2].hidden, seen[2].parentId, seen[1].wallOwnerId, seen[3].body], [true, 100, ANN, "me\nbanner"]);
   assert.deepEqual(seen[0].author, { id: ANN, username: "Ann", role: "member" });
 });
 
-test("private messages come along only when one of the two reported them, the last 30", async () => {
-  f.run("INSERT INTO dm_threads (id, user_a, user_b, created_at) VALUES (1, ?, ?, 1), (2, ?, ?, 1)", ANN, BOB, ADMIN, ANN);
-  for (let id = 1; id <= 35; id += 1) f.run("INSERT INTO dm_messages (id, thread_id, user_id, body, created_at) VALUES (?, 1, ?, ?, ?)", id, BOB, `m${id}`, id);
-  f.run("INSERT INTO dm_messages (id, thread_id, user_id, body, created_at) VALUES (99, 2, ?, 'private', 1)", ANN);
-  assert.deepEqual((await queue(`?after=${START}`)).body.items, []);
-  assert.equal((await act({ type: "dm", action: "report", id: 1 })).status, 404);
+test("a cursor from before the chat went still works, and nothing from the chat comes along", async () => {
+  f.post(100, ANN);
+  f.run("INSERT INTO dm_threads (id, user_a, user_b, created_at) VALUES (1, ?, ?, 1)", ANN, BOB);
+  f.run("INSERT INTO dm_messages (id, thread_id, user_id, body, created_at) VALUES (1, 1, ?, 'rude', 1)", BOB);
   f.run("INSERT INTO dm_reports (id, thread_id, reporter_id, reason, created_at) VALUES (1, 1, ?, 'rude', 9)", ANN);
-  const { body } = await queue(`?after=${START}`);
-  assert.equal(body.items.length, 1);
-  assert.deepEqual([body.items[0].messages.length, body.items[0].messages[0].body, body.items[0].messages.at(-1).body], [30, "m6", "m35"]);
-  assert.ok(!JSON.stringify(body).includes("private"));
-  assert.equal((await act({ type: "dm", action: "report", id: 1 })).status, 200);
-  assert.equal((await act({ type: "dm", action: "report", id: 99 })).status, 404);
+  const { status, body } = await queue("?after=p0.l0.w0.u0.d0");
+  assert.equal(status, 200);
+  assert.deepEqual([body.items.map(({ type, id }) => `${type} ${id}`), body.cursor], [["post 100"], "p100.w0.u0"]);
+  for (const type of ["dm", "lobby"]) assert.equal((await act({ type, action: "report", id: 1 })).status, 400, type);
 });
 
 test("what it asks for is checked first, in words that say what's wrong", async () => {

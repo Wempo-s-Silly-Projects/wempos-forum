@@ -162,27 +162,15 @@ test("a burst of bells is finished by the next alarms", async () => {
   assert.ok(tabs.every((ws) => ws.of("unread").length === 1));
 });
 
-test("chat signals reach only the people in it, and never cross a block or come from someone banned", async () => {
+test("old chat tables reach nobody", async () => {
   const { run, runtime } = await live();
-  const tabs = [await runtime.member(ANN), await runtime.member(BOB), await runtime.member(BLOCKED), await runtime.join()];
-  const heard = async (write) => {
-    const before = tabs.map((ws) => ws.sent.length);
-    write();
-    await runtime.poke();
-    return tabs.map((ws, index) => ws.sent.slice(before[index]).map(({ t }) => t).join());
-  };
-  run("INSERT INTO dm_threads (id, user_a, user_b, created_at) VALUES (1, ?, ?, 1), (2, ?, ?, 1)", ANN, BOB, ANN, BLOCKED);
-  run("INSERT INTO dm_groups (id, name, creator_id, created_at) VALUES (1, 'g', ?, 1)", BOB);
-  for (const id of [ANN, BOB, BLOCKED, BANNED]) run("INSERT INTO dm_group_members (group_id, user_id, joined_at) VALUES (1, ?, 1)", id);
-  const dm = (thread, from) => () => say(run, "dm_messages", "thread_id, user_id, body", thread, from, "psst");
-  const group = (from) => () => say(run, "dm_group_messages", "group_id, user_id, body", 1, from, "psst");
-  const lobby = (from) => () => say(run, "chat_messages", "user_id, body", from, "psst");
-  assert.deepEqual(await heard(dm(1, ANN)), ["dm", "dm", "", ""]);
-  assert.deepEqual(await heard(dm(2, ANN)), ["dm", "", "", ""]);
-  assert.deepEqual(await heard(group(ANN)), ["dm", "dm", "", ""]);
-  assert.deepEqual(await heard(lobby(ANN)), ["lobby", "lobby", "", ""], "guests can't read the lobby");
-  for (const write of [group(BANNED), lobby(BANNED)]) assert.deepEqual(await heard(write), ["", "", "", ""]);
-  assert.doesNotMatch(JSON.stringify(tabs.map((ws) => ws.sent)), /psst/);
+  const tabs = [await runtime.member(ANN), await runtime.member(BOB), await runtime.join()];
+  const before = tabs.map((ws) => ws.sent.length);
+  run("INSERT INTO dm_threads (id, user_a, user_b, created_at) VALUES (1, ?, ?, 1)", ANN, BOB);
+  say(run, "dm_messages", "thread_id, user_id, body", 1, ANN, "psst");
+  say(run, "chat_messages", "user_id, body", ANN, "psst");
+  await runtime.poke();
+  assert.deepEqual(tabs.map((ws) => ws.sent.length), before);
 });
 
 test("who's online: connected members are on it, invisible and banned ones aren't, and blocks work both ways", async () => {

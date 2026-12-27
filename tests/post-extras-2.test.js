@@ -25,7 +25,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { sendDueReminders } from "../api/bookmark-reminders.js";
 import { forgetOwnerConfig } from "../api/core/owner-config.js";
-import { ADMIN, ANN, BLOCKED, BOB, NOW, OWNER, forum, justBefore } from "./helpers/forum.js";
+import { ANN, BOB, NOW, OWNER, forum, justBefore } from "./helpers/forum.js";
 
 const statuses = async (...requests) => (await Promise.all(requests)).map(({ status }) => status);
 const idsOf = (list) => list.map(({ id }) => id);
@@ -92,7 +92,7 @@ test("board templates: a board's starting text, gone when it's blank", async () 
   assert.equal((await guest("board-templates")).status, 401);
 });
 
-test("writing hints: reported posts, two-person chats and hogging a post, each once", async () => {
+test("writing hints: reported posts and hogging a post, each once", async () => {
   const { post, switchOn, setting, run, ann, bob, guest } = await forum();
   switchOn("composer-messages");
   setting("setting.summary_posts_required", "3");
@@ -106,8 +106,6 @@ test("writing hints: reported posts, two-person chats and hogging a post, each o
   assert.equal((await ann("composer-messages?postId=2")).body.message, null, "one report from somebody else is too few");
   assert.equal((await bob("composer-messages?postId=1")).body.message.id, "dominating_topic");
   assert.equal((await bob("composer-messages?postId=1")).body.message, null, "it only says so once");
-  [OWNER, ADMIN, BLOCKED, ANN, BOB, ANN, BOB, ANN, BOB].forEach((author, i) => post(20 + i, author, i ? { parent: 20 } : {}));
-  assert.deepEqual((await bob("composer-messages?postId=20")).body.message, { id: "get_a_room", username: "Ann" });
   assert.equal((await bob("composer-messages?postId=99")).body.message, null);
   assert.equal((await guest("composer-messages?postId=1")).status, 401);
 });

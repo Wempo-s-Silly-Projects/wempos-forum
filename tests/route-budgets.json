@@ -13,14 +13,14 @@
       "path": "/.well-known/agent-card.json",
       "budget": {
         "ci": {
-          "guest": {"statements":6,"rowsRead":184},
+          "guest": {"statements":6,"rowsRead":180},
           "member": {"statements":2,"rowsRead":23},
           "blocker": {"statements":2,"rowsRead":23},
           "admin": {"statements":2,"rowsRead":23},
           "owner": {"statements":2,"rowsRead":23}
         },
         "prod": {
-          "guest": {"statements":6,"rowsRead":184},
+          "guest": {"statements":6,"rowsRead":180},
           "member": {"statements":2,"rowsRead":23},
           "blocker": {"statements":2,"rowsRead":23},
           "admin": {"statements":2,"rowsRead":23},
@@ -821,8 +821,8 @@
           "guest": {"statements":2,"rowsRead":20},
           "member": {"statements":3,"rowsRead":23},
           "blocker": {"statements":3,"rowsRead":23},
-          "admin": {"statements":5,"rowsRead":9246},
-          "owner": {"statements":5,"rowsRead":9246}
+          "admin": {"statements":5,"rowsRead":9258},
+          "owner": {"statements":5,"rowsRead":9258}
         }
       }
     },
@@ -1838,17 +1838,17 @@
       "budget": {
         "ci": {
           "guest": {"statements":2,"rowsRead":20},
-          "member": {"statements":29,"rowsRead":337},
-          "blocker": {"statements":29,"rowsRead":337},
-          "admin": {"statements":29,"rowsRead":519},
-          "owner": {"statements":29,"rowsRead":1001}
+          "member": {"statements":30,"rowsRead":338},
+          "blocker": {"statements":30,"rowsRead":338},
+          "admin": {"statements":30,"rowsRead":520},
+          "owner": {"statements":30,"rowsRead":1002}
         },
         "prod": {
           "guest": {"statements":2,"rowsRead":20},
-          "member": {"statements":29,"rowsRead":763},
-          "blocker": {"statements":29,"rowsRead":702},
-          "admin": {"statements":29,"rowsRead":1245},
-          "owner": {"statements":29,"rowsRead":3131}
+          "member": {"statements":30,"rowsRead":764},
+          "blocker": {"statements":30,"rowsRead":704},
+          "admin": {"statements":30,"rowsRead":1246},
+          "owner": {"statements":30,"rowsRead":3132}
         }
       }
     },

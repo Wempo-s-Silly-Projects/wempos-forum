@@ -1,24 +1,23 @@
 # Request budget: what an open tab costs
 
-The free Workers plan allows **100,000 requests a day for the whole account**, and Wempo Chat uses the same allowance. Every timer that calls the Worker counts against it, so this page lists them all, what each costs per hour, and what changed on 2026-12-26.
+The free Workers plan allows **100,000 requests a day for the whole account**. Every timer that calls the Worker counts against it, so this page lists them all, what each costs per hour, and what changed on 2026-12-26.
 
 Counted from the code in `public/js/` (timers that end in an `api()` call). One-off requests made when a page loads aren't covered here, only the repeating ones.
 
 ## The live connection
 
-With the live connection (`api/live/`, `public/js/core/live.js`; on for beta only, the live site still polls), a visible tab holds **one WebSocket** to one Durable Object, the hub, and the timers below stand still while it's up. The hub tells the tab when a reply, a notification or a chat message lands, who's online, and which build is running. A signal carries ids and counts, never text: the page then asks the normal routes, which apply every privacy rule again. When the socket can't open or goes quiet, every timer below starts again by itself, so the rest of this page is what the **fallback** costs.
+With the live connection (`api/live/`, `public/js/core/live.js`; on for beta only, the live site still polls), a visible tab holds **one WebSocket** to one Durable Object, the hub, and the timers below stand still while it's up. The hub tells the tab when a reply or a notification lands, who's online, and which build is running. A signal carries ids and counts, never text: the page then asks the normal routes, which apply every privacy rule again. When the socket can't open or goes quiet, every timer below starts again by itself, so the rest of this page is what the **fallback** costs.
 
 | Viewer, one visible tab | Polling, req/h | Live, Worker req/h |
 |---|---|---|
 | Guest | 72 | about 0.3 |
-| Member, chat off | 72 | about 0.3 |
-| Member, chat on, panel closed | 192 | about 0.3 |
+| Member | 72 | about 0.3 |
 
-The 0.3 is the socket being renewed every 3 to 4 hours. On top of that come one connect per full page load, one when a tab comes back after more than 5 minutes hidden, one read per tab that has the post open when a reply lands there, and one hub request per write on the forum. With the chat panel open it still checks now and then: conversations every 30 s and the lobby every 60 s, instead of 5 s and 15 s.
+The 0.3 is the socket being renewed every 3 to 4 hours. On top of that come one connect per full page load, one when a tab comes back after more than 5 minutes hidden, one read per tab that has the post open when a reply lands there, and one hub request per write on the forum.
 
 **500 idle tabs, all day**, against the free plan's limits:
 
-| Free limit, per day | Polling (chat off) | Live |
+| Free limit, per day | Polling | Live |
 |---|---|---|
 | 100,000 Worker requests | 864,000 | about 3,500 |
 | 100,000 Durable Object requests | 0 | about 5,300 (connects, plus a heartbeat every 50 s) |
@@ -33,12 +32,9 @@ Measured on 2026-12-27 with `scripts/live-soak.js` (local Workers engine, real D
 
 | Timer | Where | Interval | Who | Paused when hidden? | Visible tab, req/h | Hidden tab, req/h |
 |---|---|---|---|---|---|---|
-| Who's online roster (`GET /api/presence`) | `chat/who-online.js` | 60 s | everyone | yes | 60 | 0 |
-| Presence heartbeat (`POST /api/presence`) | `chat/who-online.js` | 60 s | members | yes | 60 → **0** (folded into the roster call) | 0 |
+| Who's online roster (`GET /api/presence`) | `online/who-online.js` | 60 s | everyone | yes | 60 | 0 |
+| Presence heartbeat (`POST /api/presence`) | `online/who-online.js` | 60 s | members | yes | 60 → **0** (folded into the roster call) | 0 |
 | Stale-build check (`GET /api/version`) | `core/build.js` | 5 min, stops once the reload banner shows | everyone | yes | 12 | 0 |
-| Chat unread badge (`GET /api/dm/threads`) | `chat/widget.js` | 30 s while the chat panel is closed | members, with the `chat` module on | yes | 120 | 0 |
-| Chat panel refresh (`GET /api/dm/threads`, plus the open thread) | `chat/widget.js` | 5 s while the panel is open | members | yes | 720 to 1,440 | 0 |
-| Lobby stream (`GET /api/chat`) | `chat/widget.js` | 15 s while the panel is open | members | yes | 240 | 0 |
 
 Timers that never call the Worker (left alone): the ban countdown (`members/banned.js`, 1 s, text only), draft autosave debounce (`write/draft-store.js`, runs only while typing), search and mention debounces, tooltip and copy-button timers, the Saturday Fools midnight timer.
 
@@ -48,27 +44,23 @@ Hidden tabs were already making no polling requests before this change: every ti
 
 1. **One request a minute for presence, not two.** A signed-in tab's heartbeat now asks for the roster back (`POST /api/presence` with `{ "roster": true }`). The server reads the roster first, then writes the heartbeat, which is the same order the old GET-then-POST pair ran in. So the list is exactly what the old GET returned: same window, invisible members still hidden, banned members still dropped, blocks still filtered both ways (staff and guests unfiltered). If the heartbeat fails (a 429, or an older Worker that answers without a roster), the tab falls back to the plain GET, so the roster shows whenever it showed before. A plain heartbeat without the flag still answers `{ ok, invisible }`.
 2. **All tabs of one browser share each poll** (`public/js/core/poll.js`). Each visible tab sets its next check for "last answer + interval". The check runs inside a Web Lock and re-reads the time of the last answer, which is kept in localStorage (only a timestamp, never the data). Only the first tab to get there makes the request. The answer goes to the other tabs over a BroadcastChannel, which never leaves the device. A tab opened next to a fresh answer asks its peers for it instead of fetching. If the tab that's doing the polling closes or hides, another visible tab takes over within one interval. Without Web Locks, BroadcastChannel or localStorage, every tab polls on its own as before.
-3. **Data is as fresh as before.** No interval was made longer, and no visible tab shows an answer older than its interval. The shared poll covers who's online (one per viewer: guests together, each member separately because of blocks), the chat unread badge (one per member, skipped while that tab's panel is open, like before) and the stale-build check.
-
-The chat panel's own 5 s and 15 s polls aren't shared. They only run while someone has the panel open and is chatting.
+3. **Data is as fresh as before.** No interval was made longer, and no visible tab shows an answer older than its interval. The shared poll covers who's online (one per viewer: guests together, each member separately because of blocks) and the stale-build check.
 
 ## Requests per hour, before and after
 
-Polling only (panel closed). "Chat on" is for when the owner has the `chat` module switched on.
+Polling only.
 
 | Viewer, tabs | Before | After |
 |---|---|---|
 | Guest, 1 visible tab | 72 | 72 |
 | Guest, 3 visible tabs | 216 | 72 |
-| Member, 1 visible tab (chat off) | 132 | 72 |
-| Member, 1 visible tab (chat on) | 252 | 192 |
-| Member, 3 visible tabs (chat off) | 396 | 72 |
-| Member, 3 visible tabs (chat on) | 756 | 192 |
+| Member, 1 visible tab | 132 | 72 |
+| Member, 3 visible tabs | 396 | 72 |
 | Any viewer, hidden tab | 0 | 0 |
 
-The earlier measurement of about 130 requests an hour for a member tab matches the "chat off" row.
+The earlier measurement of about 130 requests an hour for a member tab matches the "before" number.
 
-A new tab opened next to a fresh answer also skips its first roster request and heartbeat (2 requests). The boot requests that decide what to show (`/api/session`, the version tag, the chat widget's first `/api/dm/threads` and `/api/chat`) are unchanged.
+A new tab opened next to a fresh answer also skips its first roster request and heartbeat (2 requests). The boot requests that decide what to show (`/api/session`, the version tag) are unchanged.
 
 Database cost: `GET /api/presence` reads exactly what it read before. The harness probe `presence` gives identical bodies and rows for all five viewers. The roster query was already an index range on `presence(last_seen, invisible)`, so its cost grows with the number of members online, not with the total number of members. The folded heartbeat saves one request's fixed overhead each minute (the maintenance-state, site-settings and session reads).
 
@@ -79,11 +71,10 @@ Making intervals longer would trade freshness for requests. That's your call, so
 | Change | Freshness | Saves per visible member-hour |
 |---|---|---|
 | Who's online 60 s → 120 s (heartbeat too; the 300 s "online" window still covers it) | list up to 2 min old | 30 |
-| Chat unread badge 30 s → 60 s | badge up to 1 min late | 60 |
 | Stale-build check 5 min → 15 min | reload banner up to 15 min late | 8 |
-| All three | | 98 (192 → 94 with chat on, 72 → 34 with chat off) |
+| Both | | 38 (72 → 34) |
 
-Rough daily total, if each of 500 members has a visible tab open for about 30 minutes a day: polling went from about 63,000 requests (chat on) or 33,000 (chat off) to about 48,000 or 18,000. With all three longer intervals it would be about 23,500 or 8,500. Those are just the repeating polls, before any page views or crawler traffic.
+Rough daily total, if each of 500 members has a visible tab open for about 30 minutes a day: polling went from about 33,000 requests to about 18,000. With both longer intervals it would be about 8,500. Those are just the repeating polls, before any page views or crawler traffic.
 
 ## One request per page view
 
@@ -94,7 +85,7 @@ The page's document already carries the answers every page asks for on start-up,
 | Home or a board | 7 → **2** | 8 → **3** |
 | A thread | 8 → **1** | 10 → **2** |
 
-Counted in Chromium on a local forum. A feed stays its own request, because the document and a feed together would come close to the free plan's 50 database queries per request. A member's extra request is the presence heartbeat, which `chat/who-online.js` sends. Robots never run the page's scripts, so they get no answers in the page; a headless browser counts as one unless you give it a normal user agent.
+Counted in Chromium on a local forum. A feed stays its own request, because the document and a feed together would come close to the free plan's 50 database queries per request. A member's extra request is the presence heartbeat, which `online/who-online.js` sends. Robots never run the page's scripts, so they get no answers in the page; a headless browser counts as one unless you give it a normal user agent.
 
 ## Database writes: reading is free
 

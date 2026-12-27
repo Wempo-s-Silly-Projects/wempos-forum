@@ -32,7 +32,7 @@ export default {
     }],
     [() => import("./queue-actions.js"), {
       actions: [
-        "gif-approve", "gif-reject", "emoji-approve", "emoji-reject", "css-approve", "css-reject", "resolve-profile-report", "resolve-dm-report",
+        "gif-approve", "gif-reject", "emoji-approve", "emoji-reject", "css-approve", "css-reject", "resolve-profile-report",
         "report-claim", "report-release", "post-restore", "member-peek", "member-note-delete",
       ],
       forms: [
@@ -40,7 +40,6 @@ export default {
         "admin-member-search", "member-note-add",
       ],
     }],
-    [() => import("./chat-desk.js"), { actions: ["wchat-read", "wchat-resolve", "wchat-remove", "wchat-find", "wchat-toggle"] }],
     [() => import("./member-forms.js"), {
       forms: ["admin-ban", "admin-unban", "admin-promote", "admin-demote", "admin-erase", "admin-age-hold", "admin-hide-recent"],
     }],

@@ -34,7 +34,7 @@ import { readEmoji } from "../public/js/core/emoji.js";
 import { importsOf, withPreloads } from "../scripts/preloads.js";
 
 const JS = new URL("../public/js/", import.meta.url);
-const AREAS = ["read", "write", "members", "desk", "chat", "fun", "text"];
+const AREAS = ["read", "write", "members", "desk", "online", "fun", "text"];
 
 test("every area's modules export exactly the names they list", async () => {
   const areas = await Promise.all(AREAS.map(async (name) => (await import(new URL(`${name}/index.js`, JS))).default));

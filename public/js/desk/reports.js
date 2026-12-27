@@ -73,14 +73,9 @@ const profileReports = (all, viewer) => el("div", { class: "profile-report-queue
     el("a", { class: "button button-quiet", href: `/users/${encodeURIComponent(profileUsername)}`, text: t("admin.viewProfile") }),
     banForm({ id: profileUserId, username: profileUsername }, viewer))) : empty("admin.noProfileReports"));
 
-const messageReports = (all) => el("div", { class: "dm-report-queue" },
-  all.length ? all.map(({ id, reporter, other, reason }) => queueItem(t("admin.dmReportHead", { reporter, other }), reason,
-    actionButton("resolve-dm-report", t("admin.resolve"), { reportId: id }))) : empty("admin.noDmReports"));
-
 const PARTS = Object.freeze({
   posts: { path: "/api/admin/reports", field: "reports", name: "reports", list: postReports },
   profiles: { path: "/api/admin/profile-reports", field: "profileReports", name: "profileReports", list: profileReports },
-  dms: { path: "/api/admin/dm-reports", field: "dmReports", name: "dmReports", list: messageReports },
 });
 const VIEWS = Object.freeze([["all", "desk.reports.all"], ...Object.entries(PARTS).map(([id, { name }]) => [id, `admin.section.${name}`])]);
 

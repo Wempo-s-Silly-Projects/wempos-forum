@@ -22,7 +22,6 @@
 // passes the same bans, limits, locks and word filter as a person; its token
 // takes the place of the session and the browser check.
 // Each tool is (env, args, { viewer, origin, request, ctx }).
-import { postToLobby } from "../chat.js";
 import { assertCanPublish, assertNotBanned } from "../core/auth.js";
 import { inBackground } from "../core/background.js";
 import { SUGGESTIONS_BOARD, boardField, isStaffOnlyBoard } from "../core/boards.js";
@@ -39,7 +38,7 @@ import { deleteOwnPost } from "../post-edit.js";
 import { pingAboutPost, pingAboutReply } from "../post-pings.js";
 import { updateSearchIndex } from "../search-index.js";
 import { assertNotTooSoon, assertUnlocked } from "../thread-gates.js";
-import { assertChatOn, isoTime, readAfter, readLimit } from "./read-tools.js";
+import { isoTime, readAfter, readLimit } from "./read-tools.js";
 import { BODY_CHARS, MENTION_LIMIT } from "./tools.js";
 
 const EXCERPT_CHARS = 200;
@@ -147,23 +146,10 @@ async function listMentions(env, args, { viewer, origin }) {
   return { mentions, marked_read: unread.length };
 }
 
-// ---- the chat room -----------------------------------------------------------------------
-
-async function postInLobby(env, args, { viewer, request }) {
-  await assertChatOn(env, request);
-  if (typeof args.body !== "string") fail(400, "write_message");
-  await assertCanPublish(env, viewer.id);
-  await rateLimit(request, env, "write");
-  await ensureFilterWords(env);
-  const { id, body } = await postToLobby(env, viewer, args.body);
-  return { id, body };
-}
-
 export const WRITERS = Object.freeze({
   create_post: createPost,
   reply: createReply,
   create_suggestion: (env, args, caller) => createPost(env, { ...args, board: SUGGESTIONS_BOARD }, caller),
   list_mentions: listMentions,
-  lobby_post: postInLobby,
   delete_own_post: deletePost,
 });
