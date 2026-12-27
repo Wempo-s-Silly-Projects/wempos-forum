@@ -28,9 +28,9 @@
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 // The part of esbuild used here; it comes with wrangler.
 interface Esbuild { buildSync: (options: Record<string, unknown>) => unknown }
@@ -75,7 +75,9 @@ export function bundlePackages(root: string, cache: string, key: string, specifi
     const { buildSync } = createRequire(fromRoot.resolve("wrangler/package.json"))("esbuild") as Esbuild;
     mkdirSync(draft, { recursive: true });
     buildSync({
-      absWorkingDir: root,
+      // Paths end up in the output: this makes it the same from every worktree
+      // that shares these packages.
+      absWorkingDir: dirname(realpathSync(join(root, "node_modules"))),
       entryPoints: Object.fromEntries(specifiers.map((specifier, index) => [`p${index}`, specifier])),
       // Shared code goes into shared files, so two entries of one package see the same state.
       bundle: true, splitting: true, format: "esm", outdir: draft, outExtension: { ".js": ".mjs" }, logLevel: "silent",
