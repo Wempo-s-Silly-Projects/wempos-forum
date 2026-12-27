@@ -22,7 +22,7 @@
 // a test can depend on the repo has to bring it back. Each case runs a small
 // made-up repo in a temp folder.
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -240,13 +240,20 @@ test("a changed environment variable the code asks for, and a day going by, brin
 });
 
 test("a file edited while its test runs is not taken for the version that passed", async (t) => {
+  // The two wait for each other through files outside the repo, so a slow
+  // machine can't put the edit before the read.
+  const signals = mkdtempSync(join(tmpdir(), "affected-signals-"));
+  t.after(() => rmSync(signals, { recursive: true, force: true }));
+  const [hasRead, edited] = [join(signals, "read"), join(signals, "edited")];
+  const until = 'const until = async (path) => { while (!existsSync(path)) await new Promise((r) => setTimeout(r, 5)); };';
   const repo = makeRepo(t, {
     "value.txt": "good",
-    "tests/slow.test.js": `${HEAD} import { readFileSync } from "node:fs"; test("s", async () => { assert.equal(readFileSync("value.txt", "utf8"), "good"); await new Promise((r) => setTimeout(r, 400)); });`,
+    "tests/slow.test.js": `${HEAD} import { existsSync, readFileSync, writeFileSync } from "node:fs"; ${until} test("s", { timeout: 20_000 }, async () => { assert.equal(readFileSync("value.txt", "utf8"), "good"); writeFileSync(${JSON.stringify(hasRead)}, ""); await until(${JSON.stringify(edited)}); });`,
   });
   const running = repo.run();
-  await new Promise((resolve) => { setTimeout(resolve, 300); });
+  for (const end = Date.now() + 20_000; !existsSync(hasRead) && Date.now() < end;) await new Promise((resolve) => { setTimeout(resolve, 5); });
   repo.write("value.txt", "bad");
+  writeFileSync(edited, "");
   assert.deepEqual((await running).failed, []);
   assert.deepEqual(repo.selected(), ["tests/slow.test.js"]);
 });
