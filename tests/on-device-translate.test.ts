@@ -531,8 +531,10 @@ test("route: with no MEDIA binding (the live site), files stream straight from M
   });
 });
 
-test("worker: every downloaded file is checked against its sha256 before it is used or cached", () => {
+test("worker: cached and downloaded files are checked against their sha256 before use", () => {
   const source = readFileSync(new URL("../src/client/on-device-translate-worker.ts", import.meta.url), "utf8");
+  assert.match(source, /const bytes = new Uint8Array\(await hit\.arrayBuffer\(\)\);\n {8}if \(\(await sha256Hex\(bytes\)\) === hash\) return bytes;/);
+  assert.match(source, /await cache\?\.delete\(url\);/);
   assert.match(source, /if \(\(await sha256Hex\(bytes\)\) !== hash\) throw new Error\("hash"\);\n {4}try \{\n {6}await cache\?\.put/);
 });
 
