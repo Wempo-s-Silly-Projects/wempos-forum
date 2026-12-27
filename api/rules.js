@@ -20,7 +20,7 @@
 
 // The rules page: GET /api/rules for everyone, POST /api/rules for staff. The
 // text is markdown, shown through the same safe subset as posts.
-import { requireStaff } from "./core/auth.js";
+import { assertNotBanned, requireStaff } from "./core/auth.js";
 import { db, isoTime, nowSeconds } from "./core/db.js";
 import { HttpError, json, parseContentType, parseJsonSafely, rateLimit, readLimitedBody } from "./core/http.js";
 import { routesFrom } from "./core/routes.js";
@@ -50,7 +50,8 @@ function rulesIn(text, type) {
 }
 
 async function save(request, env) {
-  await requireStaff(request, env);
+  const { user } = await requireStaff(request, env);
+  await assertNotBanned(env, user.id);
   await rateLimit(request, env, "write");
   const text = new TextDecoder().decode(await readLimitedBody(request, MAX_BYTES + ROOM_FOR_JSON)).trim();
   const typed = rulesIn(text, parseContentType(request.headers.get("Content-Type"))?.type).trim();

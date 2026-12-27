@@ -134,6 +134,7 @@ export const STATES = {
   "POST /api/appeals | 2FA is on, no code": sql("UPDATE users SET totp_enabled = 1, totp_secret = ? WHERE id = ?", TOTP_SECRET, BANNED),
   "POST /api/appeals | they did already": sql("INSERT INTO appeals (user_id, ban_id, kind, body, status, created_at) VALUES (?, 1, 'ban', 'please', 'denied', 1)", BANNED),
   "POST /api/ownership/accept | the offer isn't from the owner": sql("UPDATE ownership_offers SET from_id = ?", COLLEAGUE),
+  "DELETE /api/me/email | a wrong password": [() => {}, { currentPassword: "not my password" }],
   "PUT /api/me/hide-profile | hiding is off": [() => { setting("setting.allow_users_to_hide_profile", false); }],
 
   // A kid's phone number stays out of it, and somebody new can't do everything yet.

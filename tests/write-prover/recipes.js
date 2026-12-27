@@ -337,6 +337,8 @@ export const RECIPES = {
   "POST /api/admin/cases": plain(caseOn(BYSTANDER)),
   "POST /api/admin/cases | against an admin": plain(caseOn(COLLEAGUE)),
   "POST /api/admin/cases | against the owner": plain(caseOn(OWNER)),
+  "POST /api/admin/cases | about their post": plain(({ id }) => caseOn(BYSTANDER, { outcome: "removal", infractions: [{ ...wrongly[0], contentKind: "post", contentId: id }] }), () => ({ id: post(BYSTANDER) })),
+  "POST /api/admin/cases | about somebody else's post": plain(({ id }) => caseOn(BYSTANDER, { outcome: "removal", infractions: [{ ...wrongly[0], contentKind: "post", contentId: id }] }), () => ({ id: post(OTHER) })),
   "POST /api/admin/cases | a ban": about([BYSTANDER], plain(caseOn(BYSTANDER, { outcome: "ban", hours: 24 }))),
   "POST /api/admin/cases | a ban with networks": about([BYSTANDER], plain(caseOn(BYSTANDER, { outcome: "ban", hours: 24, ipBan: true }))),
   "POST /api/admin/cases/:case/amend": plain({ moderatorNote: "softer words", reason: "tone" }, () => { kase(BYSTANDER); return { case: "ABCDEF0123" }; }),

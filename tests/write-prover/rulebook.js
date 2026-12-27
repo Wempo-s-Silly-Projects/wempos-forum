@@ -34,7 +34,8 @@ import { VIEWERS } from "./world.js";
 
 const but = (who, ...names) => who.filter((name) => !names.includes(name));
 
-const EVERYONE = VIEWERS;
+/** An admin who got banned is a banned member, not an admin. */
+const EVERYONE = but(VIEWERS, "banned-admin");
 const GUEST = ["guest"];
 const NOBODY = [];
 const SIGNED_IN = but(EVERYONE, "guest");
@@ -53,11 +54,12 @@ const OWNER = ["owner"];
 
 const UNLIMITED = "";
 const names = (limits) => limits.split(" ").filter(Boolean);
-const can = (who, limits) => ({ mine: but(who, "guest"), theirs: who, limits: names(limits) });
-const own = (who, limits) => ({ mine: who, theirs: NOBODY, limits: names(limits) });
-const split = (mine, theirs, limits) => ({ mine, theirs, limits: names(limits) });
+const all = (who) => (who.includes("banned") ? [...who, "banned-admin"] : who);
+const can = (who, limits) => ({ mine: all(but(who, "guest")), theirs: all(who), limits: names(limits) });
+const own = (who, limits) => ({ mine: all(who), theirs: NOBODY, limits: names(limits) });
+const split = (mine, theirs, limits) => ({ mine: all(mine), theirs: all(theirs), limits: names(limits) });
 const nobody = { mine: NOBODY, theirs: NOBODY, limits: [] };
-const guess = (who, limits) => ({ ...nobody, guessers: who, limits: names(limits) });
+const guess = (who, limits) => ({ ...nobody, guessers: all(who), limits: names(limits) });
 
 export const RULES = Object.freeze({
   // Getting in and out.
@@ -177,7 +179,8 @@ export const RULES = Object.freeze({
   "PUT /api/posts/:id/poll": split(MEMBERS, NOT_BLOCKED, "write"),
   "DELETE /api/posts/:id/poll": split(MEMBERS, NOT_BLOCKED, "write"),
   "PATCH /api/posts/:id/poll": split(MEMBERS, DESK, "write"),
-  "POST /api/threads/:id/pin-clear": split(MEMBERS, but(SIGNED_IN, "blocked"), "write"),
+  // A banned member doesn't see their own posts any more; somebody who was an admin still does.
+  "POST /api/threads/:id/pin-clear": split([...MEMBERS, "banned-admin"], but(SIGNED_IN, "blocked"), "write"),
   "PUT /api/solved?post": split(MEMBERS, DESK, "write"),
   "DELETE /api/solved?post": split(MEMBERS, DESK, "write"),
   "PUT /api/policy": can(DESK, "write"),
@@ -523,6 +526,9 @@ export const RULES = Object.freeze({
   "POST /api/admin/kid-requests/:id/approve | kid accounts are off": nobody,
   "POST /api/appeals | 2FA is on, no code": guess(EVERYONE, "write login login"),
   "POST /api/appeals | they did already": nobody,
+  "DELETE /api/me/email | a wrong password": guess(SIGNED_IN, "password-change"),
+  "POST /api/admin/cases | about their post": can(DESK, "write"),
+  "POST /api/admin/cases | about somebody else's post": nobody,
   "POST /api/ownership/accept | the offer isn't from the owner": nobody,
   "PUT /api/me/hide-profile | hiding is off": nobody,
   "POST /api/posts | a phone number": can(ADULT_PUBLISHERS, "write post-write"),

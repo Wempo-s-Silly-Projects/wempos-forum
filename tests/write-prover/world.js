@@ -66,9 +66,10 @@ export const PEOPLE = Object.freeze({
   "paused-kid": { id: 11, kid: "suspended" },
   bystander: { id: 12 },
   colleague: { id: 13, role: "moderator", totp: true },
+  "banned-admin": { id: 14, role: "moderator", totp: true },
 });
 /** Who asks, in the rulebook's words. The rest of PEOPLE only have things done to them. */
-export const VIEWERS = Object.freeze(["guest", "member", "blocked", "banned", "silenced", "warned", "kid", "paused-kid", "admin", "admin-no-2fa", "owner"]);
+export const VIEWERS = Object.freeze(["guest", "member", "blocked", "banned", "silenced", "warned", "kid", "paused-kid", "admin", "admin-no-2fa", "banned-admin", "owner"]);
 export const nameOf = (who) => who.replaceAll("-", "_");
 
 // Modules that would answer for the rule under test: holding every newcomer or
@@ -147,6 +148,7 @@ async function settle() {
   }
   add("sessions", { token_hash: await sha256Hex(token("guest")), user_id: null, csrf_token: csrf("guest"), created_at: at, expires_at: now() + 365 * DAY });
   add("bans", { id: 1, user_id: PEOPLE.banned.id, reason: "x", created_by: 1, created_at: at });
+  add("bans", { id: 2, user_id: PEOPLE["banned-admin"].id, reason: "x", created_by: 1, created_at: at });
   add("user_silences", { id: 1, user_id: PEOPLE.silenced.id, reason: "loud", created_by: 1, created_at: at, expires_at: now() + 365 * DAY });
   add("mod_cases", { id: 1, public_id: "ABCDEF0001", user_id: PEOPLE.warned.id, created_by: 1, source: "staff", outcome: "warning", points: 1, status: "active", created_at: at });
   add("blocks", { blocker_id: PEOPLE.other.id, blocked_id: PEOPLE.blocked.id, created_at: at });
@@ -269,7 +271,7 @@ export function addSiblings(changes) {
     if (keys.length < 2 || !keys.some((name) => people.includes(name))) continue;
     for (const name of keys.filter((key) => !people.includes(key))) {
       const parent = parents.find(({ child }) => child === name)?.parent;
-      const another = parent === "posts" ? anotherPost() : typeof row[name] === "string" ? `${row[name]}x` : null;
+      const another = parent === "posts" ? anotherPost() : parent ? anotherOne(parent, row[name]) : typeof row[name] === "string" ? `${row[name]}x` : null;
       if (another === null) continue;
       const key = addTwin(table, { ...row, [name]: another });
       if (key) siblings.set(key, { table, row: { ...row, [name]: another } });
@@ -277,6 +279,10 @@ export function addSiblings(changes) {
   }
   return siblings;
 }
+const anotherOne = (table, id) => {
+  const key = addTwin(table, { ...database.prepare(`SELECT * FROM "${table}" WHERE rowid = ?`).get(id) });
+  return key && Number(key.split(" ").at(-1));
+};
 const anotherPost = () => add("posts", { author_id: PEOPLE.bystander.id, body: "something else", created_at: now() - DAY, last_activity_at: now() - DAY, board: "general", visibility: "public" });
 
 /** Which columns of a changed row are different now. */
