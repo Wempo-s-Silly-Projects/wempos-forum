@@ -176,7 +176,11 @@ export const STATES = {
   "POST /api/users/:id/block | with loose ends": [(made, { me }) => { if (me && me !== BYSTANDER) { add("user_follows", { follower_id: me, followee_id: BYSTANDER, created_at: 1 }); add("user_follows", { follower_id: BYSTANDER, followee_id: me, created_at: 1 }); } }],
   "POST /api/admin/move-board | with loose ends": REPLIES,
   "POST /api/admin/move-reply | with loose ends": [({ id }) => { ownReply(id, id, COLLEAGUE); }, { reason: "to help" }],
-  "DELETE /api/posts/:id | with loose ends": REPLIES,
+  "DELETE /api/posts/:id | with loose ends": [({ id }) => { run("UPDATE posts SET idempotency_key = 'sent once' WHERE id = ?", ownReply(id, id, BYSTANDER)); }],
+  "DELETE /api/posts/:id | a reply with a reply under it, with loose ends": [({ id }) => {
+    run("UPDATE posts SET parent_id = ? WHERE id = ?", add("posts", { author_id: BYSTANDER, body: "the post", created_at: 1, last_activity_at: 1, board: "general", visibility: "public" }), id);
+    ownReply(id, id, COLLEAGUE);
+  }],
   "POST /api/admin/users/:id/age-hold | with loose ends": [() => { add("profile_reports", { profile_user_id: BYSTANDER, reporter_id: OTHER, reason: AGE_HOLD_REPORT_REASON, status: "open", created_at: 1 }); }],
   "POST /api/auth/password/forgot | with loose ends": [() => letter(OTHER, "reset")],
   "POST /api/posts | naming somebody": [() => {}, { body: "hey @other look" }],

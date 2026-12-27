@@ -512,6 +512,7 @@ export const RULES = Object.freeze({
   "POST /api/admin/move-board | with loose ends": can(DESK, "write"),
   "POST /api/admin/move-reply | with loose ends": can(DESK, "write"),
   "DELETE /api/posts/:id | with loose ends": own(MEMBERS, "write post-write"),
+  "DELETE /api/posts/:id | a reply with a reply under it, with loose ends": own(MEMBERS, "write post-write"),
   "POST /api/admin/users/:id/age-hold | with loose ends": can(OWNER, UNLIMITED),
   "POST /api/auth/password/forgot | with loose ends": can(EVERYONE, "login login"),
   "POST /api/posts | naming somebody": can(ADULT_PUBLISHERS, "write post-write"),
