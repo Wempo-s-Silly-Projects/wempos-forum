@@ -181,6 +181,8 @@ STAMP="$(date -u +%Y%m%d%H%M%S)${COMMIT:+-${COMMIT:0:8}}"
 RELEASE="$HOME_DIR/releases/$STAMP"
 say "installing forum packages"
 (cd "$SRC" && CI=1 pnpm install --prod --frozen-lockfile --ignore-scripts >/dev/null) || die "pnpm install failed"
+# The two downloads a phone starts the forum from. Without them it still works, only slower.
+(cd "$SRC" && node --no-warnings scripts/app-pack.js >/dev/null) || echo "couldn't make the start-up archives; going on without them" >&2
 
 # The CAPTCHA (Anubis) is a Go program compiled to WebAssembly. The build is
 # cached by its recipe, so updates only rebuild it when Anubis changes.

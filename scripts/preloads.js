@@ -27,6 +27,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { posix } from "node:path";
 import { fileURLToPath } from "node:url";
+import { vendorPins } from "../public/js/core/vendor.js";
 
 const PUBLIC = new URL("../public/", import.meta.url);
 const INDEX = new URL("index.html", PUBLIC);
@@ -59,13 +60,15 @@ export function preloadList(html) {
   return moduleGraph([...entries, ...hot, ...HOT_LIBRARIES]).filter((path) => !entries.includes(path));
 }
 
-const { imports, integrity } = JSON.parse(readFileSync(INDEX, "utf8").match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
-const tag = (path) => (imports[path]
-  ? `<link rel="modulepreload" href="${imports[path]}" integrity="${integrity[imports[path]]}" crossorigin="anonymous">`
-  : `<link rel="modulepreload" href="${path}">`);
-
-export const withPreloads = (html) => html.replace(BLOCK, (_, indent) =>
-  indent + ["<!-- modulepreload:start -->", ...preloadList(html).map(tag), "<!-- modulepreload:end -->"].join(`\n${indent}`));
+export function withPreloads(html) {
+  const pins = vendorPins(html);
+  const tag = (path) => {
+    const pin = pins.get(path);
+    return `<link rel="modulepreload" href="${pin ? `${pin.url}" integrity="${pin.integrity}" crossorigin="anonymous` : path}">`;
+  };
+  return html.replace(BLOCK, (_, indent) =>
+    indent + ["<!-- modulepreload:start -->", ...preloadList(html).map(tag), "<!-- modulepreload:end -->"].join(`\n${indent}`));
+}
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const html = readFileSync(INDEX, "utf8");

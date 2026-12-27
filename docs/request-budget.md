@@ -87,6 +87,14 @@ The page's document already carries the answers every page asks for on start-up,
 
 Counted in Chromium on a local forum. A feed stays its own request, because the document and a feed together would come close to the free plan's 50 database queries per request. A member's extra request is the presence heartbeat, which `online/who-online.js` sends. Robots never run the page's scripts, so they get no answers in the page; a headless browser counts as one unless you give it a normal user agent.
 
+## One download for the scripts
+
+A first visit used to ask for every script on its own. Now `js/boot-loader.js` first has the service worker (`public/sw.js`) fetch `/js/app-pack-start.bin`: the scripts a page starts with, English and the icons, about 160 KB, with only the comments taken out. The browser then gets each file from that. Once the page runs, `/js/app-pack-rest.bin` brings everything else for later pages and for offline. `scripts/app-pack.js` makes both before every deploy and local start, so there's nothing to do by hand. The first one has a limit of 170 KB (`tests/app-pack.test.js`).
+
+- One build never mixes with another: a tab keeps the build that served it, and an old tab that needs a script nobody has any more loads the page again.
+- Without a service worker, or without the archives, the same files load one by one.
+- A script the app loads on nearly every visit, but only on demand, belongs in `EARLY` in `scripts/app-pack.js`. `tests/e2e/start-up.e2e.js` fails when a home page fetches one on its own.
+
 ## Database writes: reading is free
 
 The free plan allows 100,000 rows written a day, so a guest who only reads writes none (`tests/guest-reading.test.js`).
