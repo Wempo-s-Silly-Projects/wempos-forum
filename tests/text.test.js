@@ -182,6 +182,7 @@ test("pictures for a post: wrong ones stay out, the rest travel as a form", () =
   const { files, notices } = addPictures([file("1")], [file("2", "text/html"), file("3", "image/png", MAX_PICTURE_BYTES + 1), file("4"), file("5", "IMAGE/JPEG"), file("6")]);
   assert.deepEqual(files.map(({ name }) => name), ["1", "4", "5"]);
   assert.equal(notices.length, 3);
+  assert.deepEqual(addPictures([], [file("7"), file("8")], 2).files.map(({ name }) => name), ["7"]);
   assert.deepEqual(uploadBody({ body: "hi" }), { body: "hi" });
   assert.deepEqual(uploadBody({ body: "hi", board: "help" }), { body: "hi", board: "help" });
   const form = uploadBody({ body: "hi", board: "help", files: [new File(["x"], "a.png", { type: "image/png" })], gifs: [7, 8] });

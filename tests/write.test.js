@@ -28,11 +28,10 @@ import { placeOf } from "../public/js/write/edit.js";
 import { findEmoji, unpack, withTone } from "../public/js/write/emoji-picker.js";
 import { arrange } from "../public/js/write/gallery.js";
 import { bestMatches, mentionAt } from "../public/js/write/mentions.js";
-import { sift } from "../public/js/write/pictures.js";
 import { repeated } from "../public/js/write/poll.js";
 import { quoteLine } from "../public/js/write/quotes.js";
 import { formattedHtml, linkTarget } from "../public/js/write/rich-paste.js";
-import { requestBody, signature } from "../public/js/write/send.js";
+import { signature } from "../public/js/write/send.js";
 import { emojiModule, readSource } from "../scripts/emoji-data.js";
 import { SPOILER_MASK } from "../public/js/shared/markdown-core.js";
 
@@ -69,13 +68,6 @@ test("a draft says whose it is and goes stale after a week", () => {
   assert.notEqual(draftKey("reply:42", 5), draftKey("reply:42", 6));
   assert.deepEqual(readable(kept(now - HOUR), now), { body: "hi", savedAt: now - HOUR });
   for (const bad of [kept(now - 8 * 24 * HOUR), kept(now + 25 * HOUR), "{", "null", null, '{"body":1,"savedAt":1}']) assert.equal(readable(bad, now), null, String(bad));
-});
-
-test("pictures: three at most, the right kind, and not too big", () => {
-  const file = (name, type = "image/png", size = 10) => ({ name, type, size });
-  const { fitting, notices } = sift([file("a"), file("b.svg", "image/svg+xml"), file("big", "image/png", 11 * 1024 * 1024), file("c"), file("d")], 2);
-  assert.deepEqual(fitting.map(({ name }) => name), ["a", "c"]);
-  assert.equal(notices.length, 3);
 });
 
 test("the gallery puts yours first and can sort by use", () => {
@@ -117,12 +109,6 @@ test("the same post keeps its key, a changed one doesn't", () => {
   const post = { body: "hi", board: "general", files: [picture], gifs: [] };
   assert.equal(signature(post), signature({ ...post, files: [{ ...picture }] }));
   for (const change of [{ body: "ho" }, { board: "help" }, { targetId: 4 }, { files: [] }, { gifs: ["x"] }]) assert.notEqual(signature(post), signature({ ...post, ...change }));
-});
-
-test("a post without pictures goes out as plain JSON", () => {
-  assert.deepEqual(requestBody({ body: "hi", board: null, gifs: [] }, []), { body: "hi" });
-  const parts = requestBody({ body: "hi", board: "help", gifs: ["g1", "g2"] }, [new File(["x"], "a.png")]);
-  assert.deepEqual([parts.get("body"), parts.get("board"), parts.get("images").name, parts.getAll("gifIds")], ["hi", "help", "a.png", ["g1", "g2"]]);
 });
 
 test("the emoji list is what Unicode's file says", () => {
