@@ -83,12 +83,14 @@ const ALWAYS_ENV = ["CI", "TZ", "LANG", "LC_ALL", "NODE_OPTIONS"];
 const SESSION_ENV = /^(?:_|PWD|OLDPWD|SHLVL|(?:CLAUDE|ANTHROPIC)\w*)$/;
 const ALL_ENV = "*";
 const FOLLOW_LIMIT_MS = 5 * 60 * 1000;
+// Below this, waiting isn't worth a lane of its own.
+const WAITS_MS = 1000;
 const SHELL_ENV_USE = /\$\{?([A-Za-z_]\w*)/g;
 const ENV_USE = /\bprocess\.env(?:\.([A-Za-z_]\w*)|\[\s*["']([A-Za-z_]\w*)["']\s*\])/g;
 
 const sha = (data: string | Buffer): string => createHash("sha256").update(data).digest("hex").slice(0, 24);
 
-export interface TestRecord { version: number; at: number; ms: number; inputs: string[] }
+export interface TestRecord { version: number; at: number; ms: number; busyMs: number; inputs: string[] }
 export interface Choice { file: string; run: boolean; why: string }
 export interface TestOutcome { file: string; passed: boolean; ms: number; output: string }
 export interface Options { root: string; cache: string }
@@ -609,10 +611,15 @@ function programsOf(options: Options, file: string): Programs | null {
   return kept === "follow" || kept === "alone" ? kept : null;
 }
 
+// The recorder's note of how long the processor worked, in milliseconds.
+const BUSY = /^z\t(\d+)\n/gm;
+
 function saveRecord(options: Options, file: string, tracePath: string, hasher: Hasher, runStart: number, ms: number): void {
   const target = recordPath(options, file);
   const programs = contentOf(`${tracePath}.programs`)?.toString("utf8") ?? null;
-  const all = readTrace(options.root, contentOf(tracePath)?.toString("utf8") ?? "", hasher, programs);
+  const trace = contentOf(tracePath)?.toString("utf8") ?? "";
+  const busyMs = [...trace.matchAll(BUSY)].reduce((sum, [, used]) => sum + Number(used), 0);
+  const all = readTrace(options.root, trace.replaceAll(BUSY, ""), hasher, programs);
   const inputs = all.filter(({ kind }) => kind !== "v");
   const settings = all.filter(({ kind }) => kind === "v").map(({ path }) => path);
   const needsPrograms = inputs.some(({ kind }) => kind === NEEDS_PROGRAMS);
@@ -626,7 +633,7 @@ function saveRecord(options: Options, file: string, tracePath: string, hasher: H
   }
   const env = new Set([...ALWAYS_ENV, ...settings, ...inputs.flatMap(({ kind, path }) => (kind === "c" || kind === "f" ? hasher.envNames(path) : []))]);
   const record: TestRecord = {
-    version: RECORD_VERSION, at: runStart, ms,
+    version: RECORD_VERSION, at: runStart, ms, busyMs,
     inputs: [
       `b\tbase\t${hasher.hash("b", "base")}`,
       `c\t${file}\t${hasher.hash("c", file)}`, // first, so --list blames the test itself when it changed
@@ -660,9 +667,8 @@ function keepScript(cache: string, name: string, source: string): string {
 // The arguments and environment that run one test file with the recorder on.
 export function testProcess(options: Options, file: string, preload: string, tracePath: string, packages: string | null = null): { args: string[]; env: NodeJS.ProcessEnv } {
   return {
-    // V8 turns a pattern into machine code on its second use. The word filter
-    // has 900 of them and a test uses each a few times, so that never pays off.
-    args: ["--regexp-tier-up-ticks=50", `--import=${preload}`, "--test-reporter=spec", file],
+    // No V8 flags here: with any, Node can't use its own precompiled code.
+    args: [`--import=${preload}`, "--test-reporter=spec", file],
     env: {
       ...process.env,
       NODE_COMPILE_CACHE: join(options.cache, "compiled"),
@@ -716,6 +722,13 @@ async function runAndRecord(options: Options, file: string, setup: Setup, traceP
   return outcome;
 }
 
+// Does this test mostly wait for a clock? Then it doesn't need a processor of
+// its own. One that starts programs may keep them busy, so that never counts.
+function mostlyWaits(options: Options, file: string): boolean {
+  const record = readRecord(options, file);
+  return record !== null && programsOf(options, file) === null && record.ms > WAITS_MS && record.busyMs < record.ms / 3;
+}
+
 export async function runTests(options: Options, files: readonly string[], hasher: Hasher, onDone: (outcome: TestOutcome) => void = () => undefined, jobs = availableParallelism()): Promise<TestOutcome[]> {
   for (const dir of ["records", STRIPPED, "compiled"]) mkdirSync(join(options.cache, dir), { recursive: true });
   const setup: Setup = { preload: buildPreload(options.cache), packages: bundlePackages(options.root, options.cache, hasher.hash("b", "base"), hasher.packages()) };
@@ -725,11 +738,13 @@ export async function runTests(options: Options, files: readonly string[], hashe
   // Longest first, so a slow file doesn't start last and hold everyone up.
   const cost = new Map(files.map((file) => [file, readRecord(options, file)?.ms ?? Infinity]));
   const queue = [...files].sort((a, b) => (cost.get(b) ?? 0) - (cost.get(a) ?? 0) || a.localeCompare(b));
+  const waiting = jobs > 1 ? queue.filter((file) => mostlyWaits(options, file)) : [];
+  const working = queue.filter((file) => !waiting.includes(file));
   const outcomes: TestOutcome[] = [];
   let followable: boolean | null = null;
   const follows = (): boolean => (followable ??= canFollow());
-  const worker = async (): Promise<void> => {
-    for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
+  const worker = async (next: () => string | undefined): Promise<void> => {
+    for (let file = next(); file !== undefined; file = next()) {
       const tracePath = join(traces, file.replaceAll(sep, "+"));
       const outcome = await runAndRecord(options, file, setup, tracePath, hasher, runStart, follows);
       outcomes.push(outcome);
@@ -737,7 +752,11 @@ export async function runTests(options: Options, files: readonly string[], hashe
     }
   };
   try {
-    await Promise.all(Array.from({ length: Math.max(1, Math.min(jobs, files.length)) }, worker));
+    // One lane on top for the tests that wait, or they'd each hold up a processor.
+    await Promise.all([
+      worker(() => waiting.shift()),
+      ...Array.from({ length: Math.max(1, Math.min(jobs, files.length)) }, () => worker(() => working.shift() ?? waiting.shift())),
+    ]);
   } finally {
     rmSync(traces, { recursive: true, force: true });
   }

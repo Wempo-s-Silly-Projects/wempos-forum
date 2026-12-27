@@ -45,6 +45,8 @@
 //      and * when that goes for every process.
 //   o  something no list of files can describe (a write into the repo): the
 //      test then always runs. The path is a note.
+//   z  not something it read: how many milliseconds the processor worked for
+//      this process. The runner uses it to plan the next run.
 //
 // The load hook takes modules from the copies the runner prepared, with types
 // stripped and markers in. A .ts file it has no copy of is stripped and kept,
@@ -245,6 +247,8 @@ function start(rootDir: string, outFile: string, stripDir: string): (prepare: ()
   const marks = new Uint8Array(2 ** 22); // MARKS in scripts/function-prints.ts
   Object.defineProperty(globalThis, "__forumRan", { value: marks });
   const finish = (): void => {
+    const { user, system } = process.cpuUsage();
+    write(`z\t${Math.round((user + system) / 1000)}`);
     const passed: number[] = [];
     for (let at = marks.indexOf(1); at >= 0; at = marks.indexOf(1, at + 1)) passed.push(at);
     if (passed.length > 0) write(`r\t${passed.join(",")}`);

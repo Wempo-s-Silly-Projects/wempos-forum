@@ -22,13 +22,13 @@
 // a test can depend on the repo has to bring it back. Each case runs a small
 // made-up repo in a temp folder.
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import type { TestContext } from "node:test";
 import { choose, findTests, Hasher, runTests } from "../scripts/affected-tests.ts";
-import type { Options } from "../scripts/affected-tests.ts";
+import type { Options, TestRecord } from "../scripts/affected-tests.ts";
 import { canFollow } from "../scripts/program-trace.ts";
 import { wordsOf } from "../scripts/sql-words.ts";
 
@@ -97,6 +97,21 @@ test("a new test, an edited test and a nested package.json always run what they 
   await repo.run();
   repo.write("tests/package.json", '{"type":"commonjs"}');
   assert.equal(repo.selected().length, 3);
+});
+
+test("a test that mostly waits gets a lane of its own, and every test still runs once", async (t) => {
+  const plain = `${HEAD} test("a", () => { assert.ok(true); });`;
+  const files = ["tests/a.test.js", "tests/b.test.js", "tests/c.test.js", "tests/d.test.js"];
+  const repo = makeRepo(t, Object.fromEntries(files.map((file) => [file, plain])));
+  await repo.run();
+  const path = join(repo.options.cache, "records", "tests+c.test.js.json");
+  const record = JSON.parse(readFileSync(path, "utf8")) as TestRecord;
+  assert.ok(record.busyMs > 0);
+  writeFileSync(path, JSON.stringify({ ...record, ms: 60_000, busyMs: 1 }));
+  for (const jobs of [1, 2]) {
+    const outcomes = await runTests(repo.options, files, new Hasher(repo.options), undefined, jobs);
+    assert.deepEqual(outcomes.map(({ file, passed }) => `${file} ${passed}`).sort(), files.map((file) => `${file} true`), `${jobs} jobs`);
+  }
 });
 
 test("what a Node child process reads counts; without strace any other program makes the test always run", async (t) => {
