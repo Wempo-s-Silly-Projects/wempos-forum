@@ -36,9 +36,11 @@ async function offerPreviews(root) {
 // What other areas ask for, with something to put it in.
 const PLACES = { "shared-drafts": async (box) => (await import("./shared-drafts.js")).fillSharedDrafts(box) };
 
+const sending = () => import("./send.js");
+
 export default {
   modules: [
-    [() => import("./send.js"), { forms: ["post-create", "reply"] }],
+    [sending, { forms: ["post-create", "reply"] }],
     [() => import("./edit.js"), { actions: ["edit-post", "cancel-edit"], forms: ["post-edit"] }],
     [() => import("./quotes.js"), { actions: ["quote"] }],
     [() => import("./pictures.js"), { actions: ["composer-attach", "remove-composer-file", "attach-pending-files", "dismiss-pending-files", "remove-gif"] }],
@@ -46,6 +48,8 @@ export default {
     [() => import("./poll.js"), { actions: ["open-poll-dialog", "cancel-poll-dialog"], forms: ["poll-dialog"] }],
   ],
   onStart() {
+    // The line may be gone by the time they press Send, and a reply that waits needs this too.
+    on("post-opened", () => { if (state.user) sending().catch(() => {}); });
     on("cards-drawn", offerPreviews);
     on("mentions", async (field) => (await import("./mentions.js")).attachMentions(field));
     on("place", (name, box) => (Object.hasOwn(PLACES, name) ? PLACES[name](box) : null));

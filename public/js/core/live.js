@@ -89,6 +89,7 @@ export function createLive({ enabled, open }) {
   let viewer = null;
   let socket = null;
   let openedAt = 0;
+  let wantedAt = 0;
   let greeted = false;
   let greetedBefore = false;
   let failures = 0;
@@ -130,7 +131,8 @@ export function createLive({ enabled, open }) {
 
   function greet(gap) {
     greeted = true;
-    tell("hello", { gap: gap || greetedBefore });
+    // A first hello that took long is a gap too: the page was read well before it.
+    tell("hello", { gap: gap || greetedBefore || Date.now() - wantedAt > SETTLE_MS });
     greetedBefore = true;
     settle();
   }
@@ -184,6 +186,7 @@ export function createLive({ enabled, open }) {
       if (who === viewer) return;
       viewer = who;
       greetedBefore = false;
+      wantedAt = Date.now();
       drop();
       connect();
     },

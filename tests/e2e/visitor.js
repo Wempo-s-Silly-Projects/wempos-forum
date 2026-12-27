@@ -27,13 +27,16 @@ let setupSecret = process.env.E2E_SETUP_SECRET;
 export const PASSWORD = "correct horse battery staple 42";
 // "chromium", "firefox" or "webkit"; the last two run on GitHub (.github/workflows/other-browsers.yml).
 export const BROWSER = process.env.E2E_BROWSER || "chromium";
+// Walks go through pages faster than a person. Firefox then waits up to a
+// minute before it opens the next live connection.
+const OPTIONS = BROWSER === "firefox" ? { firefoxUserPrefs: { "network.websocket.delay-failed-reconnects": false } } : {};
 let browser;
 
 /** forum: one the spec started itself, instead of the one all specs share. */
 export async function openBrowser(forum) {
   if (forum) ({ baseUrl: BASE_URL, setupSecret } = forum);
   assert.ok(BASE_URL, "run this with `pnpm e2e`");
-  browser = await playwright[BROWSER].launch();
+  browser = await playwright[BROWSER].launch(OPTIONS);
 }
 export const closeBrowser = () => browser?.close();
 
