@@ -40,13 +40,16 @@ const CSS = `.header-inner{grid-template-columns:auto}
 
 const JS = `try{const t=localStorage.getItem("forum-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch{}
 const b=document.getElementById("export"),s=document.getElementById("note");
-const signedIn=async()=>{try{const r=await fetch("/api/session",{headers:{Accept:"application/json"},cache:"no-store"});
-return r.ok&&Boolean((await r.json()).user)}catch{return false}};
-let known=signedIn();
-known.then(yes=>{if(yes)s.textContent="you're signed in, so the button downloads your data right away."});
-b.addEventListener("click",async e=>{e.preventDefault();
-if(await known){s.textContent="your download is starting. check your downloads folder!";location.assign("/api/me/export")}
-else location.assign("/signin")});
+const session=async()=>{try{const r=await fetch("/api/session",{headers:{Accept:"application/json"},cache:"no-store"});const d=await r.json();
+return r.ok?(d.user?"in":"out"):d.error==="captcha required"?"check":"out"}catch{return "out"}};
+// A run-out browser check looks like being signed out, so pass it first and come back here.
+const run=async back=>{const now=await session();
+if(now==="in"){s.textContent="your download is starting. check your downloads folder!";location.assign("/api/me/export")}
+else if(now==="check"&&!back)location.assign("/.within.website/?redir="+encodeURIComponent(location.origin+"/goodbye?export"));
+else location.assign("/signin")};
+if(location.search==="?export"){history.replaceState(null,"","/goodbye");run(true)}
+else session().then(now=>{if(now==="in")s.textContent="you're signed in, so the button downloads your data right away."});
+b.addEventListener("click",e=>{e.preventDefault();run(false)});
 addEventListener("pageshow",e=>{if(e.persisted)location.reload()});`;
 
 const PAGE = `<!doctype html>
