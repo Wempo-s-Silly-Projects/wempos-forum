@@ -229,7 +229,8 @@ export function safeLink(text, href) {
 }
 
 const INLINE_MARKS = { b: "**", strong: "**", i: "*", em: "*", s: "~~", del: "~~", strike: "~~" };
-const BLOCK_TAGS = new Set(["p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "ul", "ol", "li", "table", "tr"]);
+const BLOCK_TAGS = new Set(["address", "article", "aside", "center", "dd", "dl", "dt", "fieldset", "figcaption", "figure", "footer", "header", "hr", "main", "nav", "pre", "section",
+  "p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "ul", "ol", "li", "table", "tr"]);
 
 /**
  * Leftover HTML -> forum markup, by scanning tags one at a time (links
@@ -261,6 +262,7 @@ export function htmlToMarkup(s) {
     } else if (tag.name === "br") out += "\n";
     else if (INLINE_MARKS[tag.name] !== undefined) out += INLINE_MARKS[tag.name];
     else if (BLOCK_TAGS.has(tag.name)) out += "\n";
+    else if (tag.name === "td" || tag.name === "th") out += " ";
   }
   return out;
 }

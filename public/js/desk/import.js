@@ -86,13 +86,13 @@ const STATES = {
     return [line(source === "nodebb" ? "import.nodebb.scanning" : "import.scanning", { done: count(counted), total: count(units) }), bar(counted, units), pause(), cancel()];
   },
   scanned: (job, { act, cancel }) => [...estimate(job), act("import.go", "go"), cancel()],
-  importing: ({ report, progress, budget, waitingForBudget }, { pause, cancel }) => {
+  importing: ({ report, progress, budget, waitingForBudget, waitingForScanner }, { pause, cancel }) => {
     const total = progress?.totalPosts ?? 0;
     return [
       line("import.importing", { done: count(report?.posts), total: count(total) }),
       bar((report?.posts ?? 0) + (report?.missingTotal ?? 0), total),
       muted(t("import.budget", { used: count(budget?.used), limit: count(budget?.limit) })),
-      waitingForBudget && notice(t("import.waiting")), pause(), cancel(),
+      waitingForBudget && notice(t("import.waiting")), waitingForScanner && notice(t("import.scannerDown")), pause(), cancel(),
     ];
   },
   paused: ({ source, lastError }, { act, cancel }) => {
@@ -154,7 +154,7 @@ function importPage(first) {
   }
 
   paint(first.job);
-  const page = el("div", { class: "community-import" }, muted(t("import.intro")), body, status);
+  const page = el("div", { class: "community-import" }, muted(t("import.intro")), notice(t("import.untried")), body, status);
   const timer = setInterval(() => {
     if (!page.isConnected) return clearInterval(timer);
     // A refresh would lose the token, the file or the name somebody is busy with.

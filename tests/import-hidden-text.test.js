@@ -324,3 +324,8 @@ test("a picture the old page didn't show stays behind too", () => {
   const hidden = asPageShowed(convertDiscourseRaw(raw), "<p>look</p>");
   assert.deepEqual([hidden.uploads.length, hidden.hiddenParts], [0, 1]);
 });
+
+test("words from two boxes or two table cells never run together", () => {
+  assert.equal(htmlToMarkup("<center>small</center><marquee>passing</marquee>").trim(), "small\npassing");
+  assert.deepEqual(htmlToMarkup("<table><tr><td>one</td><th>two</th></tr><tr><td>three</td></tr></table>").split(/\s+/).filter(Boolean), ["one", "two", "three"]);
+});
