@@ -684,6 +684,8 @@
   "errors.onlyAuthorEdit": "only the author can edit this post.",
   "errors.originUnverified": "this request got blocked because we couldn't check where it came from. reload the page and try again.",
   "errors.passwordIncorrect": "your current password isn't right.",
+  "errors.staffPasswordTwoFactor": "Dɔwɔlawo ƒe akɔntawo hiã 2FA be woatrɔ nyagbe ɣaɣla. Ʋu 2FA le ɖoɖowo me gbã, eye nàgate kpɔ.",
+  "errors.staffPasswordCode": "Dɔwɔlawo ƒe akɔntawo hiã 2FA kɔd yeye be woatrɔ nyagbe ɣaɣla. Ŋlɔ kɔd si le wò app me eye nàgate kpɔ.",
   "errors.pictureNotFound": "couldn't find that picture.",
   "errors.pollChooseOption": "pick one of the poll options first!",
   "errors.pollClosed": "this poll is closed.",

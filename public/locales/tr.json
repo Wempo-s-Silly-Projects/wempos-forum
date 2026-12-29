@@ -684,6 +684,8 @@
   "errors.onlyAuthorEdit": "Bu gönderiyi yalnızca yazarı düzenleyebilir.",
   "errors.originUnverified": "bu istek engellendi çünkü nereden geldiğini kontrol edemedik. sayfayı yenileyip tekrar dene.",
   "errors.passwordIncorrect": "mevcut şifren yanlış.",
+  "errors.staffPasswordTwoFactor": "Ekip hesaplarının şifre değiştirmek için 2FA'yı açık tutması gerekiyor. Önce ayarlardan 2FA'yı aç, sonra tekrar dene.",
+  "errors.staffPasswordCode": "Ekip hesaplarının şifre değiştirmek için yeni bir 2FA koduna ihtiyacı var. Uygulamandaki kodu yaz ve tekrar dene.",
   "errors.pictureNotFound": "o resim bulunamadı.",
   "errors.pollChooseOption": "önce anket seçeneklerinden birini seç!",
   "errors.pollClosed": "Bu anket kapalı.",

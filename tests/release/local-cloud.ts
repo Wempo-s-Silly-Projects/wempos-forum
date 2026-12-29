@@ -53,7 +53,7 @@ export class LocalCloud implements Platform {
   readonly #faults = new Faults();
   readonly #versions = new Map<string, Version>();
   readonly #setupSecret = randomSecret();
-  readonly #relayToken = randomSecret();
+  readonly #relayKey = randomSecret();
   #deployments: readonly Deployment[] = [];
   #source: Source;
   #worker: string;
@@ -354,7 +354,7 @@ export class LocalCloud implements Platform {
   }
 
   #forumSecrets(): Text {
-    return { PASSWORD_PEPPER: randomSecret(), SETUP_SECRET: this.#setupSecret, RELAY_TOKEN: this.#relayToken };
+    return { PASSWORD_PEPPER: randomSecret(), SETUP_SECRET: this.#setupSecret, RELAY_KEYS_ACCOUNTS: this.#relayKey };
   }
 
   async #neighbor(source: string): Promise<StackVersion> {
@@ -370,7 +370,7 @@ export class LocalCloud implements Platform {
     const build = await takeBuild(this.#source, this.#workDir, this.#options.captcha ?? false);
     const first = this.#versions.size === 0;
     const secrets = first ? {
-      ...(this.#options.beside === undefined ? this.#forumSecrets() : { RELAY_TOKEN: this.#relayToken }), ...this.#options.secrets,
+      ...(this.#options.beside === undefined ? this.#forumSecrets() : { RELAY_KEY: this.#relayKey }), ...this.#options.secrets,
     } : this.#latest().secrets;
     const set = { ...build.settings.vars, ...options.vars };
     const vars = { ...(keepVars && !first ? without(this.#latest().vars, secrets) : {}), ...set };

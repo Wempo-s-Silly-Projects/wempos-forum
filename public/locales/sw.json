@@ -684,6 +684,8 @@
   "errors.onlyAuthorEdit": "Mwandishi pekee ndiye anayeweza kuhariri chapisho hili.",
   "errors.originUnverified": "ombi hili limezuiwa kwa sababu hatukuweza kuhakikisha lilikotoka. pakia upya ukurasa ujaribu tena.",
   "errors.passwordIncorrect": "nenosiri lako la sasa si sahihi.",
+  "errors.staffPasswordTwoFactor": "Akaunti za timu zinahitaji 2FA iwashwe ili kubadilisha nenosiri. Washa 2FA kwenye mipangilio kwanza, kisha ujaribu tena.",
+  "errors.staffPasswordCode": "Akaunti za timu zinahitaji msimbo mpya wa 2FA ili kubadilisha nenosiri. Andika msimbo kutoka kwenye programu yako kisha ujaribu tena.",
   "errors.pictureNotFound": "picha hiyo haikupatikana.",
   "errors.pollChooseOption": "chagua kwanza mojawapo ya chaguo za kura!",
   "errors.pollClosed": "Kura hii imefungwa.",

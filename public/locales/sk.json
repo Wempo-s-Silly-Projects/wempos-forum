@@ -699,6 +699,8 @@
   "errors.onlyAuthorEdit": "Tento príspevok môže upraviť len jeho autor.",
   "errors.originUnverified": "táto požiadavka bola zablokovaná, lebo sme nevedeli overiť, odkiaľ prišla. obnov stránku a skús to znova.",
   "errors.passwordIncorrect": "tvoje súčasné heslo nesedí.",
+  "errors.staffPasswordTwoFactor": "Účty tímu potrebujú na zmenu hesla zapnuté 2FA. Najprv zapni 2FA v nastaveniach a potom to skús znova.",
+  "errors.staffPasswordCode": "Účty tímu potrebujú na zmenu hesla čerstvý kód 2FA. Zadaj kód zo svojej aplikácie a skús to znova.",
   "errors.pictureNotFound": "ten obrázok sa nepodarilo nájsť.",
   "errors.pollChooseOption": "najprv vyber jednu z možností ankety!",
   "errors.pollClosed": "Táto anketa je uzavretá.",

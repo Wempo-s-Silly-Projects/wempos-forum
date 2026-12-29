@@ -684,6 +684,8 @@
   "errors.onlyAuthorEdit": "7774bd4f0d",
   "errors.originUnverified": "b61943d1ed",
   "errors.passwordIncorrect": "71162db1e8",
+  "errors.staffPasswordTwoFactor": "641811ee91",
+  "errors.staffPasswordCode": "2721a9bd9d",
   "errors.pictureNotFound": "0b6eab6007",
   "errors.pollChooseOption": "4668071bb5",
   "errors.pollClosed": "6b4deda454",

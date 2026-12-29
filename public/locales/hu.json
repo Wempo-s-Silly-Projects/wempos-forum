@@ -684,6 +684,8 @@
   "errors.onlyAuthorEdit": "Ezt a bejegyzést csak a szerzője szerkesztheti.",
   "errors.originUnverified": "ezt a kérést blokkoltuk, mert nem tudtuk ellenőrizni, honnan jött. töltsd újra az oldalt, és próbáld újra.",
   "errors.passwordIncorrect": "a jelenlegi jelszavad nem jó.",
+  "errors.staffPasswordTwoFactor": "A csapattagok fiókjához 2FA kell a jelszó módosításához. Előbb kapcsold be a 2FA-t a beállításokban, aztán próbáld újra.",
+  "errors.staffPasswordCode": "A csapattagok fiókjához friss 2FA-kód kell a jelszó módosításához. Írd be a kódot az alkalmazásodból, és próbáld újra.",
   "errors.pictureNotFound": "nem találtuk ezt a képet.",
   "errors.pollChooseOption": "előbb válassz egyet a szavazás lehetőségei közül!",
   "errors.pollClosed": "Ez a szavazás lezárult.",

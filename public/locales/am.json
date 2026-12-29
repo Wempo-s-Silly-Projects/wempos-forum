@@ -684,6 +684,8 @@
   "errors.onlyAuthorEdit": "ይህን ልጥፍ ማርትዕ የሚችለው ጸሐፊው ብቻ ነው።",
   "errors.originUnverified": "ይህ ጥያቄ ከየት እንደመጣ ማረጋገጥ ስላልቻልን ታግዷል። ገጹን እንደገና ጭነው ይሞክሩ።",
   "errors.passwordIncorrect": "የአሁኑ የይለፍ ቃልዎ ትክክል አይደለም።",
+  "errors.staffPasswordTwoFactor": "የቡድን መለያዎች የይለፍ ቃል ለመቀየር 2FA መብራት አለበት። መጀመሪያ በቅንብሮች ውስጥ 2FA አብራ፣ ከዚያ እንደገና ሞክር።",
+  "errors.staffPasswordCode": "የቡድን መለያዎች የይለፍ ቃል ለመቀየር አዲስ የ2FA ኮድ ያስፈልጋቸዋል። ከመተግበሪያህ ኮዱን አስገብተህ እንደገና ሞክር።",
   "errors.pictureNotFound": "ያንን ሥዕል ማግኘት አልተቻለም።",
   "errors.pollChooseOption": "መጀመሪያ ከድምጽ መስጫው አማራጮች አንዱን ይምረጡ!",
   "errors.pollClosed": "ይህ የድምጽ መስጫ ተዘግቷል።",

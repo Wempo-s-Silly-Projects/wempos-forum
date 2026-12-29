@@ -112,15 +112,13 @@ test("the same rules apply to change password and the Accounts v2 upgrade", asyn
   }
 });
 
-test("the employee relay's password reset follows the policy too", async () => {
+test("there is no relay password reset that could skip the policy", async () => {
   const { env, member } = await setup({ min_password_length: 20 });
-  Reflect.set(env, "RELAY_TOKEN", "relay-token-for-tests-0123456789");
   const username = env.__sqlite.prepare("SELECT username FROM users WHERE id = ?").get(member.id)?.username;
-  const reset = (password: string) => call(env, "/api/relay/password-set", {
-    method: "POST", headers: { "X-Relay-Token": String(env.RELAY_TOKEN) }, body: { username, password },
-  });
-  assert.equal((await reset("abcdefghijklmnop")).status, 400);
-  assert.equal((await reset("abcdefghijklmnopqrst")).status, 200);
+  const before = env.__sqlite.prepare("SELECT password_hash FROM users WHERE id = ?").get(member.id)?.password_hash;
+  const reset = await call(env, "/api/relay/password-set", { method: "POST", body: { username, password: "abcdefghijklmnop" } });
+  assert.equal(reset.status, 404);
+  assert.equal(env.__sqlite.prepare("SELECT password_hash FROM users WHERE id = ?").get(member.id)?.password_hash, before);
 });
 
 test("max_new_accounts_per_registration_ip caps one network per day, others unaffected", async () => {

@@ -30,8 +30,16 @@ interface ForumEnvExtras {
   readonly AGENT_TOKENS?: string | undefined;
   readonly ANUBIS_SECRET?: string | undefined;
   readonly AUTOMOD_KEY?: string | undefined;
-  readonly RELAY_TOKEN?: string | undefined;
-  readonly CHAT_LINK_TOKEN?: string | undefined;
+  // Service-binding keys (api/core/service-keys.ts). Accepted keys are
+  // space-separated lists so a key can rotate with no failed sign-ins:
+  // Wempo Accounts' key for the SignInRelay entrypoint and Wempo Chat's key
+  // for the ChatLink entrypoint.
+  readonly RELAY_KEYS_ACCOUNTS?: string | undefined;
+  readonly CHAT_LINK_KEYS_CHAT?: string | undefined;
+  // This Worker's own keys: one for Accounts' TicketRedeem entrypoint and
+  // one for Wempo Chat's ForumMod entrypoint (separate from linking).
+  readonly REDEEM_KEY?: string | undefined;
+  readonly CHAT_MOD_KEY?: string | undefined;
   readonly SETUP_SECRET?: string | undefined;
   readonly FILTERED_WORDS?: string | undefined;
   readonly AGENT_SEARCH?: string | undefined;

@@ -684,6 +684,8 @@
   "errors.onlyAuthorEdit": "Nur der Autor kann diesen Beitrag bearbeiten.",
   "errors.originUnverified": "diese Anfrage wurde blockiert, weil wir nicht prüfen konnten, woher sie kommt. lade die Seite neu und versuch es nochmal.",
   "errors.passwordIncorrect": "dein aktuelles Passwort stimmt nicht.",
+  "errors.staffPasswordTwoFactor": "Team-Konten brauchen 2FA, um das Passwort zu ändern. Schalte zuerst 2FA in den Einstellungen ein und versuch es dann nochmal.",
+  "errors.staffPasswordCode": "Team-Konten brauchen einen frischen 2FA-Code, um das Passwort zu ändern. Gib den Code aus deiner App ein und versuch es nochmal.",
   "errors.pictureNotFound": "dieses Bild wurde nicht gefunden.",
   "errors.pollChooseOption": "wähl zuerst eine der Umfrageoptionen aus!",
   "errors.pollClosed": "Diese Umfrage ist geschlossen.",

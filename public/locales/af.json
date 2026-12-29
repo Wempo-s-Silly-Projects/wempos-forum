@@ -684,6 +684,8 @@
   "errors.onlyAuthorEdit": "Net die skrywer kan hierdie plasing wysig.",
   "errors.originUnverified": "hierdie versoek is geblokkeer omdat ons nie kon nagaan waar dit vandaan kom nie. herlaai die bladsy en probeer weer.",
   "errors.passwordIncorrect": "jou huidige wagwoord is nie reg nie.",
+  "errors.staffPasswordTwoFactor": "Spanrekeninge moet 2FA aan hê om die wagwoord te verander. Skakel eers 2FA in die instellings aan en probeer dan weer.",
+  "errors.staffPasswordCode": "Spanrekeninge het 'n vars 2FA-kode nodig om die wagwoord te verander. Tik die kode uit jou app in en probeer weer.",
   "errors.pictureNotFound": "kon nie daardie foto vind nie.",
   "errors.pollChooseOption": "kies eers een van die peiling se opsies!",
   "errors.pollClosed": "Hierdie peiling is gesluit.",

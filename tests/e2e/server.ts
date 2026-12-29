@@ -152,6 +152,7 @@ export async function startForum({ commit = "", seed }: ForumOptions = {}): Prom
     PASSWORD_PEPPER: randomBytes(32).toString("hex"),
     SETUP_SECRET: setupSecret,
     RELAY_TOKEN: randomBytes(32).toString("hex"),
+    RELAY_KEYS_ACCOUNTS: randomBytes(32).toString("hex"),
     ...pushVars(),
     CAPTCHA: "off",
     SITE_ORIGIN: baseUrl,

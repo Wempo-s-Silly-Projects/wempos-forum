@@ -67,7 +67,6 @@ import { handleChatRoutes } from "./api/chat.ts";
 import { handleDmGroupRoutes } from "./api/dm-groups.ts";
 import { handleConversationSearchRoutes } from "./api/conversation-search.ts";
 import { handleDmImageRoutes } from "./api/dm-images.ts";
-import { handleRelayRoutes } from "./api/relay.ts";
 import { handleChatLinkRoutes } from "./api/chat-link.ts";
 import { handleWempoChatModRoutes } from "./api/wempo-chat-mod.ts";
 import { handleTraditionRoutes } from "./api/traditions.ts";
@@ -196,6 +195,9 @@ export {
 } from "./api/core/images.ts";
 export { rateLimit } from "./api/core/http.ts";
 export { AnubisRuntime } from "./api/core/anubis.ts";
+// Service-binding doors for Wempo Accounts and Wempo Chat (named
+// entrypoints, never routed from the internet): api/internal-entrypoints.ts.
+export { SignInRelay, ChatLink } from "./api/internal-entrypoints.ts";
 export { LiveHub } from "./api/live/hub.ts";
 export { createUserBan } from "./api/moderation.ts";
 export { fanOutStatements, notificationBatchStatements, unreadCount } from "./api/notifications.ts";
@@ -394,11 +396,6 @@ const MAINTENANCE_API_EXEMPT = new Set([
   "/api/vitals",
   "/api/version",
   "/api/version/schema",
-  // Wempo Accounts' sign out everywhere and password reset: relay-token
-  // gated, they end sessions and never start one, so maintenance mustn't
-  // block them.
-  "/api/relay/session-revoke-all",
-  "/api/relay/password-set",
 ]);
 
 const MAINTENANCE_AUTH_EXEMPT = new Set([
@@ -407,7 +404,6 @@ const MAINTENANCE_AUTH_EXEMPT = new Set([
   "/api/auth/passkey/options",
   "/api/auth/passkey",
   "/api/auth/sso/redeem",
-  "/api/relay/password-verify",
 ]);
 
 async function maintenanceApiResponse(request: Request, env: Env, path: string) {

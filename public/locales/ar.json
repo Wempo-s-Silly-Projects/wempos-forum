@@ -748,6 +748,8 @@
   "errors.onlyAuthorEdit": "يمكن لكاتب المنشور فقط تعديله.",
   "errors.originUnverified": "حُجب هذا الطلب لأننا لم نتمكن من التحقق من مصدره. أعد تحميل الصفحة وحاول مرة أخرى.",
   "errors.passwordIncorrect": "كلمة المرور الحالية غير صحيحة.",
+  "errors.staffPasswordTwoFactor": "حسابات الفريق تحتاج تفعيل 2FA لتغيير كلمة المرور. فعّل 2FA من الإعدادات أولًا، ثم حاول مرة أخرى.",
+  "errors.staffPasswordCode": "حسابات الفريق تحتاج رمز 2FA جديدًا لتغيير كلمة المرور. اكتب الرمز من تطبيقك وحاول مرة أخرى.",
   "errors.pictureNotFound": "لم نعثر على هذه الصورة.",
   "errors.pollChooseOption": "اختر أحد خيارات الاستطلاع أولًا!",
   "errors.pollClosed": "هذا الاستطلاع مغلق.",

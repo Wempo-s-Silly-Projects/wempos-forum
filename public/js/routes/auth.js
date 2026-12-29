@@ -27,6 +27,7 @@
 import { addText, createForm, createInput, createSelect } from "../forms.js";
 import { api, fieldOf, setCsrfToken } from "../api.js";
 import { createPanel, element, mainContent, setMessage } from "../dom.js";
+import { sendWithStaffCode } from "../staff-code.js";
 import { state } from "../state.js";
 import { renderBannedScreen } from "../banned.js";
 import { focusPageHeading } from "../focus-utils.js";
@@ -172,7 +173,9 @@ async function submitForgot(_form                 , text           )            
 }
 
 async function submitReset(form                 , text           )                {
-  await api("/api/auth/password/reset", { method: "POST", body: { token: pendingResetToken, password: text("password") } });
+  await sendWithStaffCode(form, (code) => api("/api/auth/password/reset", {
+    method: "POST", body: { token: pendingResetToken, password: text("password"), ...code },
+  }));
   pendingResetToken = "";
   form.closest?.(".panel")?.replaceWith(signInPanel());
   setMessage(t("auth.resetDone"));

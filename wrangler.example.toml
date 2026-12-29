@@ -218,6 +218,8 @@ period = 60
 [[services]]
 binding = "ACCOUNTS_WORKER"
 service = "accounts"  # CHANGE ME to your Wempo Accounts worker name, or delete this [[services]] block if you don't run it
+entrypoint = "TicketRedeem"
+props = { caller = "forum" }
 
 
 # OPTIONAL: automatic maintenance mode. its state is stored in teh forum's

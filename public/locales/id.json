@@ -684,6 +684,8 @@
   "errors.onlyAuthorEdit": "Hanya penulis yang bisa mengedit postingan ini.",
   "errors.originUnverified": "permintaan ini diblokir karena kami tidak bisa memastikan dari mana asalnya. muat ulang halaman lalu coba lagi.",
   "errors.passwordIncorrect": "kata sandi saat ini yang kamu masukkan salah.",
+  "errors.staffPasswordTwoFactor": "Akun staf harus menyalakan 2FA untuk mengganti kata sandi. Nyalakan 2FA di pengaturan dulu, lalu coba lagi.",
+  "errors.staffPasswordCode": "Akun staf butuh kode 2FA baru untuk mengganti kata sandi. Ketik kode dari aplikasimu lalu coba lagi.",
   "errors.pictureNotFound": "gambar itu tidak ditemukan.",
   "errors.pollChooseOption": "pilih salah satu opsi polling dulu!",
   "errors.pollClosed": "Polling ini sudah ditutup.",

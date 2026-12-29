@@ -684,6 +684,8 @@
   "errors.onlyAuthorEdit": "Bare forfatteren kan redigere dette innlegget.",
   "errors.originUnverified": "denne forespørselen ble blokkert fordi vi ikke kunne sjekke hvor den kom fra. last inn siden på nytt og prøv igjen.",
   "errors.passwordIncorrect": "det nåværende passordet ditt stemmer ikke.",
+  "errors.staffPasswordTwoFactor": "Ansattkontoer må ha 2FA på for å bytte passord. Slå på 2FA i innstillingene først, og prøv igjen.",
+  "errors.staffPasswordCode": "Ansattkontoer trenger en fersk 2FA-kode for å bytte passord. Skriv inn koden fra appen din og prøv igjen.",
   "errors.pictureNotFound": "fant ikke det bildet.",
   "errors.pollChooseOption": "velg et av alternativene i avstemningen først!",
   "errors.pollClosed": "Denne avstemningen er stengt.",

@@ -716,6 +716,8 @@
   "errors.onlyAuthorEdit": "Tenhle příspěvek může upravit jen jeho autor.",
   "errors.originUnverified": "tenhle požadavek byl zablokovaný, protože jsme nemohli ověřit, odkud přišel. obnov stránku a zkus to znovu.",
   "errors.passwordIncorrect": "tvoje současné heslo nesedí.",
+  "errors.staffPasswordTwoFactor": "Účty týmu potřebují ke změně hesla zapnuté 2FA. Nejdřív zapni 2FA v nastavení a pak to zkus znovu.",
+  "errors.staffPasswordCode": "Účty týmu potřebují ke změně hesla čerstvý kód 2FA. Zadej kód ze své aplikace a zkus to znovu.",
   "errors.pictureNotFound": "ten obrázek se nepodařilo najít.",
   "errors.pollChooseOption": "nejdřív vyber jednu z možností ankety!",
   "errors.pollClosed": "Tahle anketa je uzavřená.",

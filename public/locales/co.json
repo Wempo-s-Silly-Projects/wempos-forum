@@ -684,6 +684,8 @@
   "errors.onlyAuthorEdit": "Solu l'autore pò mudificà stu messaghju.",
   "errors.originUnverified": "sta dumanda hè stata bluccata perchè ùn avemu pussutu verificà da induve venia. ricaricate a pagina è pruvate torna.",
   "errors.passwordIncorrect": "a vostra parolla d'ordine attuale ùn hè micca bona.",
+  "errors.staffPasswordTwoFactor": "I conti di a squadra anu bisognu di a 2FA attiva per cambià a parolla d'intrata. Attiva prima a 2FA in e preferenze, po riprova.",
+  "errors.staffPasswordCode": "I conti di a squadra anu bisognu d'un codice 2FA novu per cambià a parolla d'intrata. Scrivi u codice di a to app è riprova.",
   "errors.pictureNotFound": "ùn avemu micca trovu sta fiura.",
   "errors.pollChooseOption": "sciglite prima una di e scelte di u scandagliu!",
   "errors.pollClosed": "Stu scandagliu hè chjosu.",

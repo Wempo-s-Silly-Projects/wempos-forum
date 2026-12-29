@@ -82,8 +82,8 @@ Members and staff sign in on the forum itself, at `/signin`
 use `POST /api/auth/register`). Wempo Accounts
 (<https://accounts.wempos-forum.com>), a separate worker on the same database,
 is employee-only single sign-on: it never sees password hashes, it asks this
-worker (`api/relay.ts`) to check or set a password over a private service
-binding guarded by a shared secret, and sends the employee back with a
+worker (`api/internal-entrypoints.ts`, `api/relay.ts`) to check a password over
+a private service binding guarded by its own key, and sends the employee back with a
 one-time ticket the forum redeems (`api/accounts.ts`).
 
 **Accounts v2 (deadline Feb 1, 2027).** `users.account_version` marks each account: 1 for legacy

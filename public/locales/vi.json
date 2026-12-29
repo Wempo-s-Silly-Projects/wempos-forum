@@ -684,6 +684,8 @@
   "errors.onlyAuthorEdit": "Chỉ tác giả mới có thể sửa bài viết này.",
   "errors.originUnverified": "yêu cầu này bị chặn vì chúng mình không kiểm tra được nó đến từ đâu. tải lại trang rồi thử lại nhé.",
   "errors.passwordIncorrect": "mật khẩu hiện tại của bạn không đúng.",
+  "errors.staffPasswordTwoFactor": "Tài khoản đội ngũ cần bật 2FA để đổi mật khẩu. Bật 2FA trong phần cài đặt trước, rồi thử lại nhé.",
+  "errors.staffPasswordCode": "Tài khoản đội ngũ cần mã 2FA mới để đổi mật khẩu. Nhập mã từ ứng dụng của bạn rồi thử lại nhé.",
   "errors.pictureNotFound": "không tìm thấy ảnh đó.",
   "errors.pollChooseOption": "chọn một trong các lựa chọn bình chọn trước đã!",
   "errors.pollClosed": "bình chọn này đã đóng.",

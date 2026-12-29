@@ -18,7 +18,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
+// Password-hash iteration counts, one per users.password_version (see
+// api/core/passwords.ts). Version 1 stays readable for rows not yet upgraded.
+// Version 2 is sized to fit the Workers Free 10 ms CPU limit with room for the
+// rest of the sign-in request: ~3.9 ms CPU per derive in local workerd vs
+// ~12.5 ms at 100,000. The HMAC pepper (a Worker secret, never in D1) is
+// what keeps a database-only leak from being guessable at all.
 export const PBKDF2_ITERATIONS = 100000;
+export const PBKDF2_ITERATIONS_V2 = 30000;
 
 export const BROWSER_FLOOR = Object.freeze({
   chrome: "85",

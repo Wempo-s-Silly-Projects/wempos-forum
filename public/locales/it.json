@@ -684,6 +684,8 @@
   "errors.onlyAuthorEdit": "Solo l’autore può modificare questo post.",
   "errors.originUnverified": "questa richiesta è stata bloccata perché non siamo riusciti a verificare da dove arrivava. ricarica la pagina e riprova.",
   "errors.passwordIncorrect": "la tua password attuale non è corretta.",
+  "errors.staffPasswordTwoFactor": "Gli account dello staff devono avere la 2FA attiva per cambiare la password. Attiva prima la 2FA nelle impostazioni, poi riprova.",
+  "errors.staffPasswordCode": "Gli account dello staff hanno bisogno di un codice 2FA nuovo per cambiare la password. Inserisci il codice dalla tua app e riprova.",
   "errors.pictureNotFound": "non abbiamo trovato quella foto.",
   "errors.pollChooseOption": "prima scegli una delle opzioni del sondaggio!",
   "errors.pollClosed": "Questo sondaggio è chiuso.",

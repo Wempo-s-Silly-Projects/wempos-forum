@@ -684,6 +684,8 @@
   "errors.onlyAuthorEdit": "Bara författaren kan redigera det här inlägget.",
   "errors.originUnverified": "den här begäran blockerades eftersom vi inte kunde kolla var den kom ifrån. ladda om sidan och försök igen.",
   "errors.passwordIncorrect": "ditt nuvarande lösenord stämmer inte.",
+  "errors.staffPasswordTwoFactor": "Personalkonton måste ha 2FA på för att byta lösenord. Slå på 2FA i inställningarna först och försök sedan igen.",
+  "errors.staffPasswordCode": "Personalkonton behöver en färsk 2FA-kod för att byta lösenord. Skriv koden från din app och försök igen.",
   "errors.pictureNotFound": "hittade inte den bilden.",
   "errors.pollChooseOption": "välj ett av alternativen i omröstningen först!",
   "errors.pollClosed": "Den här omröstningen är stängd.",

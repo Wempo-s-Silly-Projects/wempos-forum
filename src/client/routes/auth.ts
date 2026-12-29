@@ -27,6 +27,7 @@
 import { addText, createForm, createInput, createSelect } from "../forms.ts";
 import { api, fieldOf, setCsrfToken } from "../api.ts";
 import { createPanel, element, mainContent, setMessage } from "../dom.ts";
+import { sendWithStaffCode } from "../staff-code.ts";
 import { state } from "../state.ts";
 import { renderBannedScreen } from "../banned.ts";
 import { focusPageHeading } from "../focus-utils.ts";
@@ -172,7 +173,9 @@ async function submitForgot(_form: HTMLFormElement, text: FieldText): Promise<vo
 }
 
 async function submitReset(form: HTMLFormElement, text: FieldText): Promise<void> {
-  await api("/api/auth/password/reset", { method: "POST", body: { token: pendingResetToken, password: text("password") } });
+  await sendWithStaffCode(form, (code) => api("/api/auth/password/reset", {
+    method: "POST", body: { token: pendingResetToken, password: text("password"), ...code },
+  }));
   pendingResetToken = "";
   form.closest?.(".panel")?.replaceWith(signInPanel());
   setMessage(t("auth.resetDone"));

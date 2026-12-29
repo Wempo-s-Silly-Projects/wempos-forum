@@ -684,6 +684,8 @@
   "errors.onlyAuthorEdit": "Nomás l'autor puede editar ista publicación.",
   "errors.originUnverified": "ista petición s'ha bloqueyau porque no hemos puesto comprebar d'án veniba. recarga a pachina y torna-lo a prebar.",
   "errors.passwordIncorrect": "a tuya clau actual no ye correcta.",
+  "errors.staffPasswordTwoFactor": "As cuentas de l'equipo amenesten a 2FA activada ta cambiar a clau. Activa primero a 2FA en os achustes y torna a intentar-lo.",
+  "errors.staffPasswordCode": "As cuentas de l'equipo amenesten un codigo 2FA nuevo ta cambiar a clau. Escribe o codigo d'a tuya app y torna a intentar-lo.",
   "errors.pictureNotFound": "no hemos trobau ixa foto.",
   "errors.pollChooseOption": "tría primero una d'as opcions d'a encuesta!",
   "errors.pollClosed": "Ista encuesta ye zarrada.",

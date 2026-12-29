@@ -684,6 +684,8 @@
   "errors.onlyAuthorEdit": "only the author can edit this post.",
   "errors.originUnverified": "this request got blocked because we couldn't check where it came from. reload the page and try again.",
   "errors.passwordIncorrect": "your current password isn't right.",
+  "errors.staffPasswordTwoFactor": "I kuentan i ekipo debi na mañaña' i 2FA para u tulaika i kontrasenia. Na'mañaña' fine'nina i 2FA gi settings, ayu nai na'ayek ta'lo.",
+  "errors.staffPasswordCode": "I kuentan i ekipo debi na guaha nuebu na 2FA code para u tulaika i kontrasenia. Tuge' i code ginen i app-mu ya na'ayek ta'lo.",
   "errors.pictureNotFound": "couldn't find that picture.",
   "errors.pollChooseOption": "pick one of the poll options first!",
   "errors.pollClosed": "this poll is closed.",

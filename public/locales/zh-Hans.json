@@ -684,6 +684,8 @@
   "errors.onlyAuthorEdit": "只有作者可以编辑这篇帖子。",
   "errors.originUnverified": "这个请求被拦下了，因为我们没法确认它是从哪里来的。重新加载页面再试一次吧。",
   "errors.passwordIncorrect": "你当前的密码不对。",
+  "errors.staffPasswordTwoFactor": "员工账号要先开启 2FA 才能修改密码。请先在设置里开启 2FA，然后再试一次。",
+  "errors.staffPasswordCode": "员工账号修改密码需要一个新的 2FA 验证码。输入应用里的验证码，然后再试一次。",
   "errors.pictureNotFound": "找不到那张图片。",
   "errors.pollChooseOption": "先选一个投票选项吧！",
   "errors.pollClosed": "此投票已关闭。",

@@ -11,14 +11,21 @@ PASSWORD_PEPPER=
 # 32+ characters.
 SETUP_SECRET=
 
-# Required for Wempo Accounts sign-in. The SAME value must be set on your
-# Wempo Accounts worker; it authenticates the calls between the two workers.
-RELAY_TOKEN=
+# Wempo Accounts sign-in (service bindings, api/internal-entrypoints.ts).
+# Each key is 32+ characters. RELAY_KEYS_ACCOUNTS lists the keys this forum
+# accepts from Accounts (space-separated, so a key can rotate); Accounts
+# holds one of them as RELAY_KEY. REDEEM_KEY is this forum's own key for
+# Accounts' ticket redeem (Accounts lists it in REDEEM_KEYS_FORUM).
+RELAY_KEYS_ACCOUNTS=
+REDEEM_KEY=
 
-# Optional: lets members link a Wempo Chat account to their forum account.
-# The SAME value must be set on your Wempo Chat worker, and CHAT_ORIGIN
-# (wrangler.toml [vars]) must be the chat's origin. Leave empty for no linking.
-CHAT_LINK_TOKEN=
+# Optional: Wempo Chat. CHAT_LINK_KEYS_CHAT lists the keys this forum accepts
+# from the chat for account linking (the chat holds one as CHAT_LINK_KEY), and
+# CHAT_ORIGIN (wrangler.toml [vars]) must be the chat's origin. CHAT_MOD_KEY
+# is this forum's key for moderating the chat from the admin panel (the chat
+# lists it in CHAT_MOD_KEYS_FORUM). Leave empty for no chat.
+CHAT_LINK_KEYS_CHAT=
+CHAT_MOD_KEY=
 
 # Optional: which CAPTCHA mode runs. Not a secret (it can also go in
 # wrangler.toml [vars]). One of:

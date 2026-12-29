@@ -684,6 +684,8 @@
   "errors.onlyAuthorEdit": "An aozer hepken a c'hall kemmañ ar gemennadenn-mañ.",
   "errors.originUnverified": "Stanket eo bet ar reked-mañ rak n'hon eus ket gallet gwiriañ eus pelec'h e teue. Adkargit ar bajenn ha klaskit en-dro.",
   "errors.passwordIncorrect": "N'eo ket mat ho ker-tremen a-vremañ.",
+  "errors.staffPasswordTwoFactor": "Kontoù ar skipailh o deus ezhomm eus ar 2FA evit cheñch ar ger-tremen. Gweredekait ar 2FA en arventennoù da gentañ, ha klaskit en-dro.",
+  "errors.staffPasswordCode": "Kontoù ar skipailh o deus ezhomm eus ur c'hod 2FA nevez evit cheñch ar ger-tremen. Skrivit ar c'hod eus hoc'h arload ha klaskit en-dro.",
   "errors.pictureNotFound": "N'eus ket bet gallet kavout ar skeudenn-se.",
   "errors.pollChooseOption": "Dibabit unan eus dibaboù ar sontadeg da gentañ!",
   "errors.pollClosed": "Serret eo ar sontadeg-mañ.",

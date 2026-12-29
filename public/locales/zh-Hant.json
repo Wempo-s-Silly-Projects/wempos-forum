@@ -684,6 +684,8 @@
   "errors.onlyAuthorEdit": "只有作者可以編輯這則貼文。",
   "errors.originUnverified": "這個請求被擋下來了，因為我們沒辦法確認它是從哪裡來的。重新載入頁面再試一次吧。",
   "errors.passwordIncorrect": "你目前的密碼不對。",
+  "errors.staffPasswordTwoFactor": "員工帳號要先開啟 2FA 才能修改密碼。請先在設定裡開啟 2FA，然後再試一次。",
+  "errors.staffPasswordCode": "員工帳號修改密碼需要一組新的 2FA 驗證碼。輸入應用程式裡的驗證碼，然後再試一次。",
   "errors.pictureNotFound": "找不到那張圖片。",
   "errors.pollChooseOption": "先選一個投票選項吧！",
   "errors.pollClosed": "此投票已關閉。",

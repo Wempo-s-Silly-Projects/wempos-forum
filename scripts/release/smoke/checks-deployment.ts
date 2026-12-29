@@ -48,15 +48,14 @@ async function secrets({ client, empty }: Context): Promise<string> {
   return "the password secret is set and the forum has its owner";
 }
 
-// Without RELAY_TOKEN this answers 503; with it, a caller that sends no token
-// gets a 403 before anything is read.
+// Wempo Accounts asks over a private service binding (SignInRelay), so the old
+// public path must be gone.
 async function relay({ client }: Context): Promise<string> {
   const reply = await client.ask("/api/relay/password-verify", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
   });
-  if (reply.status === 503 && !errorCode(reply)) fail(reply, "503, the relay secret is missing");
-  expectJson(reply, 403);
-  return "refuses a caller without the relay secret";
+  expectJson(reply, 404);
+  return "the sign-in relay isn't reachable from the internet";
 }
 
 async function migrations({ client, target }: Context): Promise<string> {
@@ -103,7 +102,7 @@ export const VERSION_CHECK: Check = { name: "version", light: true, run: version
 
 export const DEPLOYMENT_CHECKS: readonly Check[] = [
   { name: "secrets", run: secrets },
-  { name: "relay secret", light: true, run: relay },
+  { name: "relay closed", light: true, run: relay },
   { name: "migrations", run: migrations },
   { name: "sign-in page", run: signInPage },
   { name: "bad sign-in", run: badSignIn },

@@ -684,6 +684,8 @@
   "errors.onlyAuthorEdit": "Egileak bakarrik edita dezake bidalketa hau.",
   "errors.originUnverified": "eskaera hau blokeatu egin da, ezin izan dugulako egiaztatu nondik zetorren. birkargatu orria eta saiatu berriro.",
   "errors.passwordIncorrect": "zure uneko pasahitza ez da zuzena.",
+  "errors.staffPasswordTwoFactor": "Taldeko kontuek 2FA aktibatuta behar dute pasahitza aldatzeko. Aktibatu lehenik 2FA ezarpenetan, eta saiatu berriro.",
+  "errors.staffPasswordCode": "Taldeko kontuek 2FA kode berri bat behar dute pasahitza aldatzeko. Idatzi zure aplikazioko kodea eta saiatu berriro.",
   "errors.pictureNotFound": "ez da irudi hori aurkitu.",
   "errors.pollChooseOption": "aukeratu inkestako aukera bat lehenik!",
   "errors.pollClosed": "Inkesta hau itxita dago.",

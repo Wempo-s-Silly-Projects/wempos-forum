@@ -684,6 +684,8 @@
   "errors.onlyAuthorEdit": "この投稿を編集できるのは作成者だけです。",
   "errors.originUnverified": "どこから来たリクエストか確認できなかったので、ブロックしました。ページを再読み込みして、もう一度試してみてください。",
   "errors.passwordIncorrect": "今のパスワードが違います。",
+  "errors.staffPasswordTwoFactor": "スタッフのアカウントでパスワードを変えるには 2FA をオンにする必要があるよ。先に設定で 2FA をオンにしてから、もう一度試してね。",
+  "errors.staffPasswordCode": "スタッフのアカウントでパスワードを変えるには、新しい 2FA コードが必要だよ。アプリのコードを入力して、もう一度試してね。",
   "errors.pictureNotFound": "その画像が見つかりませんでした。",
   "errors.pollChooseOption": "まずアンケートの選択肢を 1 つ選んでください！",
   "errors.pollClosed": "このアンケートは終了しています。",

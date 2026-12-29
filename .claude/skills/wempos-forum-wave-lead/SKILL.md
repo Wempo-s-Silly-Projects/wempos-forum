@@ -32,7 +32,7 @@ Lead-side mechanics that wempos-forum-feature-wave assumes.
   - unknown locale (e.g. `/locales/xx.json`) → 404 `text/plain` (honest 404 since v5.2.0, 03c80c0); a made-up page (e.g. `/this-page-does-not-exist`) → 404 HTML shell, known routes → 200;
   - `curl -sI /` → `cache-control: no-store` + the Link header;
   - anonymous probe of each new route: expected status/shape, no hidden/banned/blocked content, writes refuse without CSRF;
-  - relay alive: unauthenticated `POST /api/relay/password-verify` → 403.
+  - relay closed to the internet: `POST /api/relay/password-verify` → 404 (Accounts asks over the `SignInRelay` binding).
 - Post the release notes as `.team/release-<ver>.md` (renamed `.posted.md` once posted) after a green probe set.
 
 ## Machine-load law (owner Nov 21, after wave 5.3)

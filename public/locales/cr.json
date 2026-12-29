@@ -684,6 +684,8 @@
   "errors.onlyAuthorEdit": "only the author can edit this post.",
   "errors.originUnverified": "this request got blocked because we couldn't check where it came from. reload the page and try again.",
   "errors.passwordIncorrect": "your current password isn't right.",
+  "errors.staffPasswordTwoFactor": "ᐊᑐᐢᑫᐤ ᐊᑳᐅᐣᐟᐦ ᑕᐱᒪᐢᑲᒥᑲᐠ 2FA ᑭᒋ ᐱᑭᐢᑵᐏᐣ ᒥᔅᑲᒋᑲᐣ᙮ ᓂᑕᑦ 2FA ᐋᐸᐦᐊ ᐊᓄᐦᐨ ᑕᑕᐢᑕᒼ᙮",
+  "errors.staffPasswordCode": "ᐊᑐᐢᑫᐤ ᐊᑳᐅᐣᐟᐦ ᐅᔅᑭ 2FA ᑯᑦ ᑕᐱᒪᐢᑲᒥᑲᐠ᙮ ᑭᑦ app ᐅᒋ ᑯᑦ ᒪᓯᓇᐦᐊᒼ ᐁᑯ ᑕᑕᐢᑕᒼ᙮",
   "errors.pictureNotFound": "couldn't find that picture.",
   "errors.pollChooseOption": "pick one of the poll options first!",
   "errors.pollClosed": "this poll is closed.",

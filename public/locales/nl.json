@@ -684,6 +684,8 @@
   "errors.onlyAuthorEdit": "Alleen de auteur kan dit bericht bewerken.",
   "errors.originUnverified": "dit verzoek is geblokkeerd omdat we niet konden checken waar het vandaan kwam. herlaad de pagina en probeer het nog een keer.",
   "errors.passwordIncorrect": "je huidige wachtwoord klopt niet.",
+  "errors.staffPasswordTwoFactor": "Teamaccounts hebben 2FA nodig om het wachtwoord te wijzigen. Zet eerst 2FA aan in de instellingen en probeer het dan opnieuw.",
+  "errors.staffPasswordCode": "Teamaccounts hebben een verse 2FA-code nodig om het wachtwoord te wijzigen. Typ de code uit je app en probeer het opnieuw.",
   "errors.pictureNotFound": "die afbeelding is niet gevonden.",
   "errors.pollChooseOption": "kies eerst een van de opties in de poll!",
   "errors.pollClosed": "Deze poll is gesloten.",
