@@ -15,6 +15,7 @@
   "packageManager": "pnpm@12.29.0",
   "scripts": {
     "dev": "node scripts/build-anubis.js --optional && wrangler dev --local --infer-origin-from-routes=false",
+    "preview:beta": "node scripts/preview-beta.js",
     "test": "node --test",
     "test:server": "FORUM_TEST_RUNTIME=server node --test",
     "e2e": "node scripts/e2e.js",
