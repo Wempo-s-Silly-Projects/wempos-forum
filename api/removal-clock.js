@@ -46,6 +46,9 @@ const MINUTE = 60;
 const HOUR = 60 * MINUTE;
 export const TAKE_IT_DOWN_DEADLINE_SECONDS = 48 * HOUR;
 export const SAFETY_HIDE_SECONDS = 24 * HOUR;
+// People get at least this long after the first alert before the clock hides
+// anything, so requests from before the clock aren't hidden the minute it starts.
+export const HIDE_AFTER_FIRST_ALERT = 12 * HOUR;
 export const MAX_REMOVE_POSTS = 20;
 // Label-only notification; the client says it in their language.
 export const OWNER_NOTICE_LABEL = "takeitdown:new";
@@ -229,9 +232,11 @@ async function claimDue(db, now) {
     return row.status === "open" ? nextAlertAt(Number(row.created_at), now, row.acked_at !== null) : now + COPY_REMINDER;
   };
   const claimed = await db.prepare(
-    "UPDATE ncii_requests SET next_alert_at = c.value ->> 'next', alert_step = alert_step + 1 FROM json_each(?) c " +
+    "UPDATE ncii_requests SET next_alert_at = c.value ->> 'next', alert_step = alert_step + 1, " +
+      // MAX with a NULL is NULL: one that is never hidden by itself stays that way.
+      "hide_after = CASE alert_step WHEN 0 THEN MAX(hide_after, ?) ELSE hide_after END FROM json_each(?) c " +
       "WHERE ncii_requests.id = c.value ->> 'id' AND next_alert_at = c.value ->> 'at' RETURNING ncii_requests.id AS id",
-  ).bind(JSON.stringify(results.map((row) => ({ id: row.id, at: row.next_alert_at, next: next(row) })))).all();
+  ).bind(now + HIDE_AFTER_FIRST_ALERT, JSON.stringify(results.map((row) => ({ id: row.id, at: row.next_alert_at, next: next(row) })))).all();
   const ours = new Set((claimed.results ?? []).map((row) => Number(row.id)));
   return results.filter((row) => wanted(row) && ours.has(Number(row.id))).map((row) => ({
     id: Number(row.id), open: row.status === "open", dueAt: Number(row.due_at), held: row.held_at !== null, step: Number(row.alert_step),
@@ -251,6 +256,12 @@ function logStatements(db, due, people, results, now) {
     ).bind(now, ids, rows),
   ];
 }
+
+// A request the older form filed once the tables were there has no clock yet.
+export const startMissingClocks = (env, now = nowSeconds()) => forumDb(env).prepare(
+  "UPDATE ncii_requests SET next_alert_at = ?1, hide_after = CASE missing WHEN '' THEN created_at + ?2 END " +
+    "WHERE status = 'open' AND next_alert_at IS NULL AND alert_step = 0",
+).bind(now, SAFETY_HIDE_SECONDS).run();
 
 export async function alertDue(env, now = nowSeconds()) {
   const db = forumDb(env);
@@ -401,12 +412,12 @@ async function hideOne(env, row, now) {
   return true;
 }
 
-// Requests older than 24 hours nobody decided. Emailed ones that miss
+// Requests older than 24 hours nobody decided, once people had time to answer the first alert. Emailed ones that miss
 // something the law asks for are never hidden by themselves; their alerts go on.
 export async function hideWaiting(env, now = nowSeconds()) {
   const db = forumDb(env);
   const { results = [] } = await db.prepare(
-    `SELECT id, locations FROM ncii_requests WHERE hide_after IS NOT NULL AND hide_after <= ? AND status = 'open' AND held_at IS NULL ORDER BY hide_after LIMIT ${HIDES_PER_TICK}`,
+    `SELECT id, locations FROM ncii_requests WHERE hide_after IS NOT NULL AND hide_after <= ? AND status = 'open' AND held_at IS NULL AND alert_step > 0 ORDER BY hide_after LIMIT ${HIDES_PER_TICK}`,
   ).bind(now).all();
   const hidden = [];
   for (const row of results) {
@@ -447,6 +458,7 @@ async function guarded(name, step) {
 // First thing in the tick: whatever runs later can't cost anybody an alert.
 export async function runRemovalClock(env, now = nowSeconds()) {
   if (!(await isClockReady(env))) return;
+  await guarded("missing clocks", () => startMissingClocks(env, now));
   await guarded("alerts", () => alertDue(env, now));
   await guarded("hide", () => hideWaiting(env, now));
 }

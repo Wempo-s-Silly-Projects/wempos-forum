@@ -378,6 +378,7 @@ test("huge junk requests can't use up the room of a small one, and skipped ones 
     await fileRemovalRequest(env, null, filing(ids.map((post) => `/posts/${post}`).join(" ")), START + round);
   }
   const real = await fileRemovalRequest(env, null, filing(`/posts/${linkPost(env, member.id)}`), START + 6);
+  await alertDue(env, START + 11 * 60); // the flood's bundled alert
   for (let minute = 0; minute < 5; minute += 1) await hideWaiting(env, START + 25 * HOUR + minute * 60);
   assert.ok(value(env, "SELECT held_at FROM ncii_requests WHERE id = ?", real.id));
   assert.equal(value(env, "SELECT COUNT(*) FROM posts WHERE visibility = 'hidden'"), 61);
@@ -572,4 +573,40 @@ test("requests whose hide keeps failing don't hold up the ones behind them", asy
   env.sqlite.exec("DROP TRIGGER broken");
   await hideWaiting(env, START + 25 * HOUR + 700);
   assert.deepEqual(bad.map((post) => visibility(env, post)), ["hidden", "hidden"], "tried again later");
+});
+
+// What migration 0180 does to the open requests it finds.
+const fromBeforeTheClock = (env, post, createdAt) => Number(env.sqlite.prepare(
+  "INSERT INTO ncii_requests (locations, details, acting_for, good_faith, signature, contact, created_at, due_at, next_alert_at, hide_after) " +
+    "VALUES (?, '', 'self', 1, 'Sam', 'sam@example.com', ?, ?, ?, ?)",
+).run(`/posts/${post}`, createdAt, createdAt + 48 * HOUR, createdAt, createdAt + 24 * HOUR).lastInsertRowid);
+
+test("requests from before the clock ring first, and nothing is hidden for 12 hours", async () => {
+  const { env, mails, owner, member } = await setup();
+  const [old, recent, answered] = [linkPost(env, member.id), linkPost(env, member.id), linkPost(env, member.id)];
+  fromBeforeTheClock(env, old, START - 240 * HOUR);
+  fromBeforeTheClock(env, recent, START - 2 * HOUR);
+  const declined = fromBeforeTheClock(env, answered, START - 240 * HOUR);
+  await hideWaiting(env, START);
+  assert.equal(visibility(env, old), "public", "never before anybody was told");
+  await runRemovalClock(env, START);
+  assert.equal(mails.length, 1, "one alert for all of them");
+  assert.equal((await act(env, owner, declined, "decline")).status, 200);
+  await runRemovalClock(env, START + 12 * HOUR - 60);
+  assert.deepEqual([old, recent, answered].map((post) => visibility(env, post)), ["public", "public", "public"]);
+  await runRemovalClock(env, START + 12 * HOUR);
+  assert.deepEqual([old, recent, answered].map((post) => visibility(env, post)), ["hidden", "public", "public"]);
+  await runRemovalClock(env, START + 22 * HOUR);
+  assert.equal(visibility(env, recent), "hidden", "24 hours after it was made");
+});
+
+test("a request the older form filed after the migration gets a clock too", async () => {
+  const { env, mails, member } = await setup();
+  const post = linkPost(env, member.id);
+  const id = fromBeforeTheClock(env, post, START);
+  env.sqlite.prepare("UPDATE ncii_requests SET next_alert_at = NULL, hide_after = NULL WHERE id = ?").run(id);
+  await runRemovalClock(env, START + 60);
+  assert.equal(mails.length, 1);
+  await runRemovalClock(env, START + 24 * HOUR);
+  assert.equal(visibility(env, post), "hidden");
 });
