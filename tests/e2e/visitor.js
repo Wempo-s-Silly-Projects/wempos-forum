@@ -21,6 +21,7 @@
 // A member in a real browser page, for the browser checks.
 import assert from "node:assert/strict";
 import * as playwright from "playwright";
+import { saveTouched, watchTouches } from "./coverage.js";
 
 export let BASE_URL = process.env.E2E_BASE_URL;
 let setupSecret = process.env.E2E_SETUP_SECRET;
@@ -35,6 +36,9 @@ const OPTIONS = {
   ...(process.env.E2E_EXECUTABLE ? { executablePath: process.env.E2E_EXECUTABLE } : {}),
 };
 let browser;
+// What the walks click, submit and send (tests/e2e/coverage.js).
+const touched = [];
+process.once("exit", () => { saveTouched(touched); });
 
 /** forum: one the spec started itself, instead of the one all specs share. */
 export async function openBrowser(forum) {
@@ -50,6 +54,7 @@ export async function visitor(options) {
   const context = await browser.newContext({ ignoreHTTPSErrors: BASE_URL.startsWith("https:"), ...options });
   await context.route((url) => url.origin !== BASE_URL, (route) => route.abort());
   const page = await context.newPage();
+  if (BROWSER === "chromium" && process.env.E2E_COVERAGE_DIR) await watchTouches(context, page, (key) => { touched.push(key); });
   await page.goto(BASE_URL + "/api/version");
   const send = async (method, path, body, upload) => page.evaluate(async (call) => {
     const session = await (await fetch("/api/session")).json();
