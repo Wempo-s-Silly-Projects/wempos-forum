@@ -1,0 +1,13 @@
+diff --git a/api/wall.ts b/api/wall.ts
+index fabe2be..9ef8293 100644
+--- a/api/wall.ts
++++ b/api/wall.ts
+@@ -142,7 +142,7 @@ async function handleWallCreateRoute(request: Request, env: Env, url: URL, path:
+   ).bind(wallPostId).first<Record<string, unknown>>();
+   // Read back right after its own insert; a miss is a server fault (500).
+   if (!row) throw new Error("the new wall post could not be read back");
+-  return json({ wallPost: publicWallPost(row) }, 201);
++  return json({ wallPost: publicWallPost(row) }, 200);
+ }
+ 
+ // POST/DELETE /api/wall/:id/pin — the wall OWNER's only power over the posts

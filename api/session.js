@@ -21,6 +21,7 @@
 // Sessions and accounts' front door: the session read (with a guest session
 // for visitors), first-time owner setup, sign-up, sign-in and sign-out.
 import { db, nowSeconds, saveSettingRow, wroteRow } from "./core/db.js";
+import { assertAltchaSolution } from "./core/altcha.js";
 import { unreadCount } from "./notifications.js";
 import { applyWordFilter, containsFilteredWord, normalizeUsernameForFilter } from "./filter.js";
 import { deskFilterWords, filterWords } from "./filterstore.js";
@@ -261,6 +262,9 @@ async function register(request, env) {
   await assertNetworkNotBanned(request, env);
   if (await setupRequired(env)) throw new HttpError(403, "This forum isn't open yet: its owner still has to set it up.");
   const body = await readJson(request);
+  // Declared native clients prove their proof-of-work here, before any
+  // credential work (api/core/altcha.js); browsers send no field.
+  await assertAltchaSolution(request, env, body);
   const credentials = validateNewCredentials(body);
   const consent = readSignupConsent(body, request);
   await assertSignupAge(env, request, body, consent);
@@ -315,6 +319,9 @@ async function login(request, env) {
   const guest = await requireCsrf(request, env);
   await rateLimit(request, env, "login");
   const body = await readJson(request);
+  // Declared native clients prove their proof-of-work here, before any
+  // username oracle can run (api/core/altcha.js); browsers send no field.
+  await assertAltchaSolution(request, env, body);
   const username = typeof body.username === "string" ? body.username.trim() : "";
   const password = typeof body.password === "string" ? body.password : "";
   if (!isValidUsername(username) || password.length < 1 || password.length > 128) throw new HttpError(400, "enter your username and password.");

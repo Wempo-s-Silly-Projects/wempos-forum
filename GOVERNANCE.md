@@ -13,7 +13,7 @@ dictator"). I **ItsWempo** (GitHub
 <https://wempos-forum.com>, and makes the final call on:
 
 - what gets built, merged and released;
-- the roadmap ([ROADMAP.md](ROADMAP.md));
+- the roadmap;
 - security fixes and disclosures ([SECURITY.md](SECURITY.md));
 - moderation of the project's own spaces under the
   [Code of Conduct](CODE_OF_CONDUCT.md).
@@ -63,6 +63,9 @@ What exists today:
   versioning ([CONTRIBUTING.md](CONTRIBUTING.md#versioning)), migrations and
   deploys ([docs/architecture.md](docs/architecture.md)) are all documented,
   so a successor wouldn't have to work them out again.
+- **There's a hand-over kit.** [handover/](handover/README.md) takes someone
+  from a clean computer to a working copy with the data back from a sealed
+  backup, and says what to do when something breaks.
 - **Account recovery.** My GitHub and hosting accounts have
   my providers' normal recovery options.
 
@@ -77,9 +80,11 @@ What is missing rn:
   can't be checked without the original pepper.
 
 Fixing this means adding a second trusted maintainer with organization owner
-rights, plus a sealed, documented hand-over of the hosting credentials. That
-is on the [roadmap](ROADMAP.md). Until then, the project does **not** meet
-the "continue within a week" bar for access continuity.
+rights, plus a sealed, documented hand-over of the hosting credentials. The
+routine for sealing them is written ([handover/SECRETS.md](handover/SECRETS.md)),
+but nobody has been picked to hold the envelope and nothing real is sealed
+yet. Until then, the project does **not** meet the "continue within a week"
+bar for access continuity.
 
 ## Changing this document
 

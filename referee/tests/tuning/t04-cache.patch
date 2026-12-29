@@ -1,0 +1,13 @@
+diff --git a/api/feeds.ts b/api/feeds.ts
+index 1be48b2..acee8d1 100644
+--- a/api/feeds.ts
++++ b/api/feeds.ts
+@@ -65,7 +65,7 @@ export const feedPath = (board: string | null | undefined): string => (board ? "
+ function baseHeaders(contentType: string, cache: string): Headers {
+   const headers = securityHeaders(new Headers());
+   headers.set("Content-Type", contentType);
+-  headers.set("Cache-Control", cache);
++  headers.set("Cache-Control", "public, max-age=1");
+   headers.set("Access-Control-Allow-Origin", "*");
+   return headers;
+ }

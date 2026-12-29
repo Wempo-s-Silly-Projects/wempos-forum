@@ -12,7 +12,7 @@ what it writes.
 
 | Set | Package | Version | Licence | Author | Icons |
 | --- | --- | --- | --- | --- | --- |
-| Lucide | `@iconify-json/lucide` | 1.2.168 | ISC | Lucide Contributors | 148 |
+| Lucide | `@iconify-json/lucide` | 1.2.169 | ISC | Lucide Contributors | 148 |
 
 148 icons in 11 groups.
 

@@ -4,12 +4,17 @@
 # REUSE 3.3 (https://reuse.software/spec-3.3/): licensing for the files that
 # cannot carry a comment header (JSON, images, the lockfile, config files),
 # plus the documentation. Every .js/.mjs/.css file carries its own SPDX lines
-# and is pinned by tests/license-headers.test.ts. Check with `reuse lint`.
+# and is pinned by tests/license-headers.test.js. Check with `reuse lint`.
 version = 1
 
 [[annotations]]
 path = [
   "public/locales/**",
+  "referee/data/**",
+  "referee/tests/tuning/**",
+  "referee/README.md",
+  "referee/triage.json",
+  "referee/.gitignore",
   "i18n/**",
   "public/icons/**",
   "public/og-image.svg",
@@ -52,6 +57,8 @@ path = [
   "migrations/**",
   "migrations-search/**",
   "docs/**",
+  "handover/**/*.md",
+  "handover/*.txt",
   "*.md",
 ]
 precedence = "aggregate"
@@ -75,7 +82,7 @@ SPDX-License-Identifier = "CC-BY-SA-4.0"
 # and 16 plugins, kept byte-for-byte as public/js/vendor/prism.js with no
 # added banner (slate 2026-11-22-d). Prism is MIT-licensed, which is
 # compatible with AGPL-3.0-or-later; the sha256 is pinned by
-# tests/wave574-prism.test.ts.
+# tests/config-guards.test.js.
 [[annotations]]
 path = "public/js/vendor/**"
 precedence = "override"
@@ -85,9 +92,9 @@ SPDX-License-Identifier = "MIT"
 # core-js 3.51.0 (https://github.com/zloirock/core-js): a core-js-builder
 # 3.51.0 bundle of only es.array.at and es.object.has-own for the browser
 # floor (slate 2026-11-22-e), kept byte-for-byte as public/js/vendor/core-js.js
-# with core-js's own banner. Rebuilt by scripts/build-core-js.ts. MIT,
+# with core-js's own banner. Rebuilt by scripts/build-core-js.js. MIT,
 # compatible with AGPL-3.0-or-later; the sha256 is pinned by
-# tests/core-js-polyfill.test.ts. Listed after the public/js/vendor/** block
+# tests/core-js-polyfill.test.js. Listed after the public/js/vendor/** block
 # so this narrower path wins.
 [[annotations]]
 path = "public/js/vendor/core-js.js"
@@ -103,6 +110,19 @@ precedence = "override"
 SPDX-FileCopyrightText = "2017 Sam Potts"
 SPDX-License-Identifier = "MIT"
 
+# Firefox's translation engine glue (Bergamot, built from
+# https://github.com/mozilla/translations, BERGAMOT_VERSION_FULL
+# "v0.6.0+eea6e5a8"), kept byte for byte with its own MPL-2.0 header as
+# public/translate/bergamot-translator.js for on-device translation
+# (api/translate-models.js, once it's ported). MPL-2.0 is file-level copyleft and compatible
+# with AGPL-3.0-or-later (MPL-2.0 section 3.3); the sha256 is pinned by
+# tests/on-device-translate.test.js.
+[[annotations]]
+path = "public/translate/bergamot-translator.js"
+precedence = "override"
+SPDX-FileCopyrightText = "Mozilla Foundation and the Bergamot project contributors"
+SPDX-License-Identifier = "MPL-2.0"
+
 [[annotations]]
 path = "public/icons/lucide/**"
 precedence = "override"
@@ -116,19 +136,6 @@ path = ["public/icons/lucide/ellipsis.svg", "public/icons/lucide/lock.svg", "pub
 precedence = "override"
 SPDX-FileCopyrightText = ["2026 Lucide Icons and Contributors", "2013-present Cole Bemis"]
 SPDX-License-Identifier = "ISC AND MIT"
-
-# Firefox's translation engine glue (Bergamot, built from
-# https://github.com/mozilla/translations, BERGAMOT_VERSION_FULL
-# "v0.6.0+eea6e5a8"), kept byte for byte with its own MPL-2.0 header as
-# public/translate/bergamot-translator.js for on-device translation
-# (api/translate-models.js). MPL-2.0 is file-level copyleft and compatible
-# with AGPL-3.0-or-later (MPL-2.0 section 3.3); the sha256 is pinned by
-# tests/on-device-translate.test.js.
-[[annotations]]
-path = "public/translate/bergamot-translator.js"
-precedence = "override"
-SPDX-FileCopyrightText = "Mozilla Foundation and the Bergamot project contributors"
-SPDX-License-Identifier = "MPL-2.0"
 
 # SVGKit icons filled from Iconify (public/icons/svgkit/): copied from the
 # pinned @iconify-json/<set> packages by `pnpm icons`; one entry per set.
@@ -294,7 +301,7 @@ SPDX-License-Identifier = "ISC"
 # woff2 files are built by `pnpm twemoji:build` from ez-me/twemoji-fork v3 (a
 # fork of jdecked/twemoji) graphics, which are CC-BY 4.0. The CSS next to
 # them is ours and carries its own header. Emoji Twemoji lacks are drawn by
-# us in its style (scripts/emoji/twemoji-extra.ts), some adapted from
+# us in its style (scripts/emoji/twemoji-extra.js), some adapted from
 # Twemoji art, and ship under the same CC-BY 4.0. The Flags file also holds Lauren
 # Herda's Belgian, German and Dutch region flags (lrenhrda/twemoji-constituent-
 # flags, ISC per its package.json) and Vincent Caetano's Brazilian state flags
@@ -338,7 +345,7 @@ SPDX-FileCopyrightText = "2026 Unicode, Inc."
 SPDX-License-Identifier = "Unicode-3.0"
 
 # The forum's text font and its Unicode fallback chain, built by
-# `pnpm forumfont:build` (scripts/forum-font/build.ts) from pinned upstream
+# `pnpm forumfont:build` (scripts/forum-font/build.js) from pinned upstream
 # files: Comic Neue and Comic Relief (Google Fonts), Noto historic-script
 # fonts, GNU Unifont 18.0.02 (dual-licensed; used under OFL 1.1) and Unicode's
 # Last Resort 18.000. All SIL OFL 1.1. The CSS next to them is ours.
@@ -361,8 +368,21 @@ precedence = "override"
 SPDX-FileCopyrightText = "2026 Unicode, Inc."
 SPDX-License-Identifier = "Unicode-3.0"
 
+# The Polytoria script preview's engine, committed as built output.
+# runner.js is one emscripten file (WebAssembly inlined) compiled from
+# upstream Luau 0.720 (MIT, Roblox) plus the forum's host (AGPL-3.0-or-later
+# AND MPL-2.0: it follows Polytoria's MPL-2.0 engine behaviour). prelude.luau
+# is the generated script prelude, built from Polytoria's MPL-2.0 API data.
+# Neither can be rebuilt at deploy: that needs emsdk and a Luau checkout,
+# which the Workers Builds image does not have (unlike Go for Anubis).
+[[annotations]]
+path = ["public/polytoria/runner.js", "public/polytoria/prelude.luau"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 ItsWempo", "2019-2025 Roblox Corporation", "Polytoria contributors"]
+SPDX-License-Identifier = "AGPL-3.0-or-later AND MPL-2.0 AND MIT"
+
 # Settings for the "Deploy to Cloudflare" community copy (deploy/community/),
-# and the same files once scripts/community-template.ts moves them to the root.
+# and the same files once scripts/community-template.js moves them to the root.
 [[annotations]]
 path = ["deploy/community/**", "wrangler.jsonc"]
 precedence = "aggregate"
@@ -370,7 +390,7 @@ SPDX-FileCopyrightText = "2026 ItsWempo"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 
 # Made-up MySQL dumps the old-forum import tests read
-# (tests/import-forums*.test.ts). No real forum data.
+# (tests/import-forums*.test.js). No real forum data.
 [[annotations]]
 path = "tests/fixtures/import-forums/**"
 precedence = "aggregate"
@@ -378,7 +398,7 @@ SPDX-FileCopyrightText = "2026 ItsWempo"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 
 # Made-up MyBB and Flarum dumps the import tests read
-# (tests/import-mybb*.test.ts, tests/import-flarum*.test.ts). No real forum data.
+# (tests/import-mybb*.test.js, tests/import-flarum*.test.js). No real forum data.
 [[annotations]]
 path = ["tests/fixtures/import-mybb/**", "tests/fixtures/import-flarum/**"]
 precedence = "aggregate"
@@ -392,3 +412,11 @@ path = ["scripts/uk-goodbye/goodbye.mp4", "scripts/uk-goodbye/goodbye.jpg", "scr
 precedence = "override"
 SPDX-FileCopyrightText = ["2026 ItsWempo", "2014 Twitter, Inc and other contributors"]
 SPDX-License-Identifier = "AGPL-3.0-or-later AND CC-BY-4.0"
+
+# The clients' Rust workspace files, and our list of awesome lists with the
+# script that copies them (only names and addresses, nobody's text).
+[[annotations]]
+path = ["clients/**/Cargo.toml", "clients/Cargo.toml", "clients/Cargo.lock", "awesome/awesome-index.md", "awesome/pull-all.sh", "awesome/repo-list.txt"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 ItsWempo"
+SPDX-License-Identifier = "AGPL-3.0-or-later"

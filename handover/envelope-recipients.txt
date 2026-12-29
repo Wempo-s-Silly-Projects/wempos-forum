@@ -1,0 +1,2 @@
+# age public keys the sealed envelope opens with, one per line (age1...).
+# Public keys aren't secret. Add the trustee's and Wempo's: SECRETS.md step 1.

@@ -633,7 +633,7 @@ export const RULES = Object.freeze({
   "POST /api/posts | newcomers' posts wait": can(PUBLISHERS, "write post-write"),
   "POST /api/posts | with a picture, and newcomers' posts wait": can(ADULT_PUBLISHERS, "write post-write image-upload"),
   "POST /api/posts/:id/replies | newcomers' posts wait": split(PUBLISHERS, PUBLISHERS_NOT_BLOCKED, "write post-write"),
-  "POST /api/admin/post-approvals/:id/approve | hidden for something else too": can(DESK, "write"),
+  "POST /api/admin/post-approvals/:id/approve | hidden for something else too": nobody,
   "POST /api/me/cases/:case/appeal | they did already": nobody,
   "POST /api/me/cases/:case/appeal | it was overturned": nobody,
   "POST /api/me/cases/:case/acknowledge | it was overturned": nobody,

@@ -21,6 +21,7 @@
 // This forum's own facts, which the server writes into the page as <meta>
 // tags: its name, what's switched on, the settings its owner changed.
 import { GUEST_ROUTES } from "../shared/guest-routes.js";
+import { OPT_IN_PAGE_MODULES } from "../shared/routes.js";
 
 export const DEFAULT_SITE_NAME = "Wempo's Forum";
 
@@ -36,6 +37,8 @@ export const brand = () => ({ siteName: meta("site-name") || DEFAULT_SITE_NAME, 
 export const moduleOn = (id) => !ids("site-modules-off").includes(id);
 /** Features that are off until the owner switches them on. */
 export const moduleOptedIn = (id) => ids("site-modules-on").includes(id);
+/** A page that belongs to a feature is there only while that feature is on. */
+export const pageModuleOn = (id) => (OPT_IN_PAGE_MODULES.includes(id) ? moduleOptedIn(id) : moduleOn(id));
 
 // The settings a page may read, at their defaults (api/core/settings.js has
 // the full list; a test keeps the two the same).
@@ -87,7 +90,11 @@ export function setting(key) {
 }
 
 /** On a members-only forum a guest gets only the pages it takes to come in. */
-export const guestMustSignIn = (pageName, user) => !user && setting("login_required") && !GUEST_ROUTES.includes(pageName);
+export function guestMustSignIn(pageName, user) {
+  if (user || !setting("login_required")) return false;
+  // The admin panel's own host has its own way in.
+  return !GUEST_ROUTES.includes(pageName) && !(pageName === "admin" && onAdminHost());
+}
 
 // The admin pages can live on a host of their own.
 const adminOrigin = () => meta("admin-origin");

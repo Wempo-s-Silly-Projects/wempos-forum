@@ -1,0 +1,21 @@
+[package]
+name = "wempos-forum-core"
+description = "Shared Rust core for Wempo's Forum native clients: API session, Altcha solver, live websocket."
+license.workspace = true
+version = "0.1.0"
+edition.workspace = true
+
+[dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["json", "cookies", "rustls-tls"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = "0.10"
+base64 = "0.22"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+tokio-tungstenite = { version = "0.26", default-features = false, features = ["rustls-tls-webpki-roots", "connect"] }
+tungstenite = { version = "0.26", default-features = false }
+futures-util = "0.3"
+
+[dev-dependencies]
+hmac = "0.12"

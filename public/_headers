@@ -3,9 +3,9 @@
 # favicon) skip the Worker, so they never get secureResponse()'s headers.
 # This file gives them the same set. Cloudflare applies it to edge-served
 # assets only, never to Worker responses, and doesn't serve the file itself.
-# Keep in step with securityHeaders() in api/core/http-base.mjs (the CSP
+# Keep in step with securityHeaders() in api/core/http.js (the CSP
 # stays Worker-only: it only matters on documents, which the Worker serves).
-# tests/static-asset-headers.test.ts fails on drift.
+# tests/config-guards.test.js fails on drift.
 /*
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000

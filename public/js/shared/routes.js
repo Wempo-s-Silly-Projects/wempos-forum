@@ -40,6 +40,9 @@ const PLAIN_PAGES = Object.freeze({
 export const MODULE_PAGES = Object.freeze({
   "full-search": "search", about: "about", users: "user-directory", filter: "list-filter", top: "top-lists", "published-page": "page-publishing",
 });
+// These are off until the owner opts in, and the page is told only which of
+// them are ON, so "is it listed as off?" would always say it's fine.
+export const OPT_IN_PAGE_MODULES = Object.freeze(["user-directory", "list-filter", "top-lists", "page-publishing"]);
 export const pageModule = (name) => (Object.hasOwn(MODULE_PAGES, name) ? MODULE_PAGES[name] : null);
 
 export const DIRECTORY_ORDERS = Object.freeze(["likes_received", "likes_given", "posts", "replies", "joined"]);
