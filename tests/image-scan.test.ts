@@ -28,6 +28,7 @@ import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, ORIGIN, seedPost, seedUser } from "./helpers/seed.ts";
 import { runImageScanTick } from "../api/image-scan-job.ts";
 import { checkUpload } from "../api/core/image-scan.ts";
+import { resetR2UsageForTests } from "../api/core/media-store.ts";
 import { requestsPerImage } from "../api/import/jobs-drain.ts";
 import worker from "../worker.ts";
 
@@ -374,4 +375,79 @@ test("the profile picture search uses its own index", async () => {
     const plan = env.__sqlite.prepare(`EXPLAIN QUERY PLAN SELECT id FROM users INDEXED BY idx_users_scan_${column} WHERE id > 0 AND ${column}_mime IS NOT NULL ORDER BY id LIMIT 1`).all();
     assert.match(JSON.stringify(plan), new RegExp("idx_users_scan_" + column));
   }
+});
+
+// Bytes in R2 (docs/r2-migration.md): at MEDIA_STEP 4 the database holds only
+// a zero-length marker, so the scanner has to look where the picture really is.
+const buffer = (bytes: Uint8Array) => bytes.slice().buffer;
+function fakeBucket() {
+  const objects = new Map<string, Uint8Array>();
+  const state = { objects, down: false };
+  return Object.assign(state, {
+    get: async (key: string) => {
+      if (state.down) throw new Error("R2 is away");
+      const bytes = objects.get(key);
+      return bytes ? { arrayBuffer: async () => buffer(bytes) } : null;
+    },
+    head: async (key: string) => {
+      const bytes = objects.get(key);
+      return bytes ? { size: bytes.length, checksums: { sha256: buffer(Uint8Array.from(Buffer.from(hex(bytes), "hex"))) } } : null;
+    },
+    put: async (key: string, value: Uint8Array) => { objects.set(key, value.slice()); },
+    delete: async (keys: string | string[]) => { for (const key of [keys].flat()) objects.delete(key); },
+  });
+}
+
+async function picturesInR2() {
+  resetR2UsageForTests();
+  const bucket = fakeBucket();
+  const off = await setup({ MEDIA: bucket, MEDIA_STEP: "4" });
+  const { env, admin, member, other } = off;
+  for (const [door, res] of await everyDoor(env, admin, other, () => png(1))) assert.ok(res.ok, door);
+  assert.equal((await upload(env, member, "/api/me/avatar", "avatar", png(2))).status, 200);
+  assert.equal(bucket.objects.size, 4, "attachment, gif and two profile pictures");
+  assert.equal(get(env, "SELECT SUM(length(data)) AS n FROM attachment_chunks")?.n, 0);
+  return { ...off, bucket, env: Object.assign(env, READY) };
+}
+
+test("pictures that live only in R2 are checked with their real bytes", async () => {
+  const { env, provider } = await picturesInR2();
+  for (let n = 1; n <= 12; n += 1) await runImageScanTick(env, minute(n));
+  assert.deepEqual(provider.asked.map(({ bytes }) => hex(bytes)).sort(), [hex(png(1)), hex(png(2))].sort());
+  assert.equal(pictureCount(env), 6, "clear pictures stay");
+});
+
+test("a match in R2 is locked with its real bytes and gone everywhere", async () => {
+  const { env, provider, admin, member } = await picturesInR2();
+  provider.answer = "csam";
+  for (let n = 1; n <= 12; n += 1) await runImageScanTick(env, minute(n));
+  assert.equal(count(env, "attachments") + count(env, "gifs"), 0);
+  for (const { id } of [admin, member]) {
+    assert.equal(get(env, "SELECT COALESCE(avatar_mime, pending_avatar_mime) AS m FROM users WHERE id = ?", id)?.m, null);
+  }
+  assert.equal(get(env, "SELECT MIN(length(data)) AS n FROM image_scan_hold_chunks")?.n, png(1).length);
+  assert.equal(count(env, "r2_attachment_objects") + count(env, "r2_gif_objects") + count(env, "r2_avatar_objects"), 0);
+});
+
+test("a match also clears other people's profile pictures that live only in R2, and nobody else's", async () => {
+  const { env, provider, admin, member, other } = await picturesInR2();
+  Object.assign(env, { IMAGE_SCAN: "off" });
+  assert.equal((await upload(env, other, "/api/me/avatar", "avatar", png(1))).status, 200);
+  Object.assign(env, READY);
+  provider.answer = "csam";
+  assert.equal((await upload(env, member, "/api/gifs", "gif", png(1))).status, 400);
+  const has = (id: number) => Boolean(get(env, "SELECT COALESCE(avatar_mime, pending_avatar_mime) AS m FROM users WHERE id = ?", id)?.m);
+  assert.deepEqual([has(admin.id), has(other.id), has(member.id)], [false, false, true]);
+});
+
+test("a picture R2 can't hand over right now is waited for, not skipped", async () => {
+  const { env, provider, bucket } = await picturesInR2();
+  bucket.down = true;
+  assert.deepEqual(await runImageScanTick(env, minute(1)), { checked: 0 });
+  assert.equal(get(env, "SELECT last_row FROM image_scan_progress WHERE source = 'attachment'")?.last_row, 0);
+  assert.equal(get(env, "SELECT no_answers FROM image_scan_progress WHERE source = 'attachment'")?.no_answers, 1);
+  assert.equal(provider.asked.length, 0);
+  bucket.down = false;
+  assert.deepEqual(await runImageScanTick(env, minute(2)), { checked: 1 });
+  assert.equal(hex(provider.asked[0]?.bytes ?? new Uint8Array(0)), hex(png(1)));
 });

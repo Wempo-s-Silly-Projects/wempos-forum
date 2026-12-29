@@ -25,11 +25,14 @@
 // at upload are recognised by their hash and skipped. On the first of the
 // month it starts over, for pictures without a verdict and for clear ones last
 // checked about three months ago: the provider's list keeps growing.
+import { attachmentBytes } from "./attachments.ts";
+import { fetchAvatarBytes } from "./avatar-media.ts";
+import { gifBytes } from "./gif-media.ts";
 import { sha256Hex } from "./core/crypto.ts";
 import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import {
   askScanner, imageScanOn, imageScanReady, matchStatements, tryHoldAlerts, verdictStatement,
-  type ImageScanEnv, type ImageSource,
+  type ImageSource,
 } from "./core/image-scan.ts";
 import { blobToUint8Array } from "./core/images.ts";
 
@@ -38,17 +41,21 @@ type StoredSource = Exclude<ImageSource, "import">;
 
 interface SourceTable {
   readonly source: StoredSource;
-  // Next row after the bound cursor: row_no, ref, hash (null for avatars), mime, uploader_id, post_id.
+  // Next row after the bound cursor: row_no, ref, hash (null for avatars), mime, uploader_id, post_id (and version, for avatars).
   readonly nextSql: string;
   readonly bytesSql: string;
+  // Where the bytes are when the database holds only the zero-length marker
+  // (docs/r2-migration.md, step 4).
+  readonly bytesInR2?: (env: Env, row: Row) => Promise<Uint8Array | null>;
 }
 
 const avatarTable = (source: "avatar" | "pending_avatar"): SourceTable => ({
   source,
-  nextSql: `SELECT id AS row_no, id AS ref, NULL AS hash, ${source}_mime AS mime, id AS uploader_id, NULL AS post_id FROM users ` +
+  nextSql: `SELECT id AS row_no, id AS ref, NULL AS hash, ${source}_mime AS mime, id AS uploader_id, NULL AS post_id, ${source}_version AS version FROM users ` +
     // Without the hint SQLite walks every account from the cursor on.
     `INDEXED BY idx_users_scan_${source} WHERE id > ? AND ${source}_mime IS NOT NULL ORDER BY id LIMIT 1`,
   bytesSql: `SELECT ${source}_data AS data FROM users WHERE id = ?`,
+  bytesInR2: (env, row) => fetchAvatarBytes(env, Number(row.ref), source === "avatar" ? "approved" : "pending", row.version),
 });
 
 const SOURCES: readonly SourceTable[] = [
@@ -56,11 +63,13 @@ const SOURCES: readonly SourceTable[] = [
     source: "attachment",
     nextSql: "SELECT rowid AS row_no, id AS ref, hash, mime, created_by AS uploader_id, post_id FROM attachments WHERE rowid > ? ORDER BY rowid LIMIT 1",
     bytesSql: "SELECT data FROM attachment_chunks WHERE attachment_id = ? ORDER BY kind, seq",
+    bytesInR2: async (env, row) => await attachmentBytes(env, row.ref, "approved") ?? attachmentBytes(env, row.ref, "pending"),
   },
   {
     source: "gif",
     nextSql: "SELECT rowid AS row_no, id AS ref, hash, mime, uploader_id, NULL AS post_id FROM gifs WHERE rowid > ? ORDER BY rowid LIMIT 1",
     bytesSql: "SELECT data FROM gif_chunks WHERE gif_id = ? ORDER BY seq",
+    bytesInR2: (env, row) => gifBytes(env, row.ref),
   },
   {
     source: "emoji",
@@ -122,6 +131,7 @@ async function hasVerdict(db: ForumDb, hash: unknown): Promise<boolean> {
   return Boolean(await db.prepare("SELECT 1 FROM image_scans WHERE hash = ? AND verdict IN ('clear', 'unsure')").bind(hash).first());
 }
 
+// Null: no bytes on this row at all. Empty: only the marker.
 async function readBytes(db: ForumDb, table: SourceTable, ref: unknown): Promise<Uint8Array | null> {
   const { results = [] } = await db.prepare(table.bytesSql).bind(ref).all<Row>();
   const parts = results.filter((row) => row.data).map((row) => blobToUint8Array(row.data));
@@ -136,7 +146,7 @@ async function readBytes(db: ForumDb, table: SourceTable, ref: unknown): Promise
 
 type StepResult = "skipped" | "checked" | "wait";
 
-async function checkRow(env: ImageScanEnv, db: ForumDb, table: SourceTable, row: Row, progress: Progress, now: number): Promise<StepResult> {
+async function checkRow(env: Env, db: ForumDb, table: SourceTable, row: Row, progress: Progress, now: number): Promise<StepResult> {
   const rowNo = Number(row.row_no);
   const done = saveProgress(db, table.source, { ...START, lastRow: rowNo });
   if (await hasVerdict(db, row.hash)) {
@@ -149,11 +159,19 @@ async function checkRow(env: ImageScanEnv, db: ForumDb, table: SourceTable, row:
     return "checked";
   }
   await saveProgress(db, table.source, { ...progress, tries: progress.tries + 1 }).run();
-  const bytes = await readBytes(db, table, row.ref);
-  if (!bytes) {
+  // No answer this time, from the provider or from R2: the same picture again
+  // next minute.
+  const waitForNextTick = async (): Promise<StepResult> => {
+    await saveProgress(db, table.source, { ...progress, tries: 0, noAnswers: progress.noAnswers + 1 }).run();
+    return "wait";
+  };
+  const stored = await readBytes(db, table, row.ref);
+  if (!stored) {
     await done.run();
     return "skipped";
   }
+  const bytes = stored.length === 0 && table.bytesInR2 ? await table.bytesInR2(env, row) : stored;
+  if (!bytes || bytes.length === 0) return waitForNextTick();
   const hash = await sha256Hex(bytes);
   if (hash !== row.hash && await hasVerdict(db, hash)) {
     await done.run();
@@ -161,16 +179,13 @@ async function checkRow(env: ImageScanEnv, db: ForumDb, table: SourceTable, row:
   }
   const image = { bytes, mime: String(row.mime) };
   const answer = await askScanner(env, image, hash);
-  if (answer.verdict === "down") {
-    await saveProgress(db, table.source, { ...progress, tries: 0, noAnswers: progress.noAnswers + 1 }).run();
-    return "wait";
-  }
+  if (answer.verdict === "down") return waitForNextTick();
   if (answer.verdict === "match") {
     const origin = {
       source: table.source, ref: String(row.ref), uploaderId: row.uploader_id === null ? null : Number(row.uploader_id),
       postId: row.post_id === null ? null : Number(row.post_id),
     };
-    await db.batch([...matchStatements(db, image, hash, origin, answer, now), done]);
+    await db.batch([...matchStatements(env, db, image, hash, origin, answer, now), done]);
     await tryHoldAlerts(env);
     return "checked";
   }
@@ -178,7 +193,7 @@ async function checkRow(env: ImageScanEnv, db: ForumDb, table: SourceTable, row:
   return "checked";
 }
 
-export async function runImageScanTick(env: ImageScanEnv, at: Date = new Date()): Promise<{ readonly checked: number }> {
+export async function runImageScanTick(env: Env, at: Date = new Date()): Promise<{ readonly checked: number }> {
   if (!imageScanOn(env)) return { checked: 0 };
   if (!imageScanReady(env)) {
     if (at.getUTCMinutes() === 0) console.error("image scan: switched on, but not fully set up (docs/image-scanner.md)");

@@ -128,6 +128,7 @@ import { handleTutorialRoutes } from "./api/tutorial.ts";
 import { handleUserDirectoryRoutes } from "./api/user-directory.ts";
 import { handleWikiPostRoutes } from "./api/wiki-posts.ts";
 import { handleBookmarkReminderRoutes, runDueBookmarkReminders } from "./api/bookmark-reminders.ts";
+import { runMediaTick } from "./api/media-tick.ts";
 import { runLookoutTick } from "./api/lookout/lookout.ts";
 import { flushCounts, maybeFlushCounts } from "./api/core/write-behind.ts";
 import { handlePostVoteRoutes } from "./api/post-votes.ts";
@@ -809,6 +810,16 @@ export default {
         if (lookout.read || lookout.reported || lookout.raid) console.info("lookout", lookout);
       } catch (error) {
         console.error("lookout sweep failed:", error instanceof Error ? error.message : "unknown");
+      }
+      // Image bytes in R2 (api/media-tick.ts, docs/r2-migration.md): nothing
+      // at all without the MEDIA binding; with it, queued deletions plus the
+      // copy / move / restore job that MEDIA_STEP and MEDIA_RESTORE call for.
+      try {
+        const media = await runMediaTick(env);
+        if (Object.keys(media).length > 0) console.info("image media", media);
+      } catch (error) {
+        console.error("image media tick failed:", error instanceof Error ? error.message : "unknown");
+      }
       }
       // Community import (api/import/jobs.ts): one bounded step of the
       // active job, if any (one small read and nothing else otherwise).

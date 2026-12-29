@@ -31,6 +31,7 @@ import { nowSeconds, sha256Hex } from "./crypto.ts";
 import { forumDb, type ForumDb, type ForumDbEnv, type ForumStatement } from "./forum-db.ts";
 import { HttpError } from "./http.ts";
 import { mailConfigured, sendMail } from "./mailer.ts";
+import { mediaBucket } from "./media-store.ts";
 import { REMOVED_IMAGE_MESSAGE, removeCopiesStatements } from "./removed-images.ts";
 
 const SHIELD_ENDPOINT = "https://shield.projectarachnid.com/v1/media";
@@ -141,20 +142,29 @@ function foundRowStatements(db: ForumDb, hash: string, { source, ref }: ImageOri
 }
 
 // Profile pictures live on the account row without a hash, so they are found
-// by their bytes. An old approved one comes back when only the waiting one
-// matched (the same rule as rejecting it).
-function clearAvatarStatements(db: ForumDb, image: ScannableImage, { source, ref }: ImageOrigin): ForumStatement[] {
+// by their bytes, or by R2's list of hashes when the bytes live there and the
+// row holds only a marker (that table exists only where R2 is bound). An old
+// approved one comes back when only the waiting one matched (the same rule as
+// rejecting it).
+function clearAvatarStatements(
+  env: ImageScanEnv, db: ForumDb, image: ScannableImage, hash: string, { source, ref }: ImageOrigin,
+): ForumStatement[] {
   if (image.bytes.length > MAX_COMPARED_BYTES) return [];
   const rowFor = (wanted: ImageSource) => source === wanted && ref ? Number(ref) : null;
+  const inR2 = mediaBucket(env) !== null;
+  const orInR2 = (version: string) => inR2 ? ` OR (id, ${version}) IN (SELECT user_id, version FROM r2_avatar_objects WHERE sha256 = ?)` : "";
+  const hashes = inR2 ? [hash] : [];
   return [
     db.prepare(
       "UPDATE users SET avatar_mime = NULL, avatar_data = NULL, avatar_updated_at = NULL, avatar_version = NULL, " +
-        "avatar_status = CASE WHEN pending_avatar_mime IS NOT NULL THEN 'pending' ELSE NULL END WHERE avatar_data = ? OR id = ?",
-    ).bind(image.bytes, rowFor("avatar")),
+        "avatar_status = CASE WHEN pending_avatar_mime IS NOT NULL THEN 'pending' ELSE NULL END WHERE avatar_data = ? OR id = ?" +
+        orInR2("avatar_version"),
+    ).bind(image.bytes, rowFor("avatar"), ...hashes),
     db.prepare(
       "UPDATE users SET pending_avatar_mime = NULL, pending_avatar_data = NULL, pending_avatar_updated_at = NULL, pending_avatar_version = NULL, " +
-        "avatar_status = CASE WHEN avatar_mime IS NOT NULL THEN 'approved' ELSE NULL END WHERE pending_avatar_data = ? OR id = ?",
-    ).bind(image.bytes, rowFor("pending_avatar")),
+        "avatar_status = CASE WHEN avatar_mime IS NOT NULL THEN 'approved' ELSE NULL END WHERE pending_avatar_data = ? OR id = ?" +
+        orInR2("pending_avatar_version"),
+    ).bind(image.bytes, rowFor("pending_avatar"), ...hashes),
   ];
 }
 
@@ -162,7 +172,7 @@ function clearAvatarStatements(db: ForumDb, image: ScannableImage, { source, ref
 // out of every upload door, and the end of every copy already on the forum.
 // One batch: all of it or none of it.
 export function matchStatements(
-  db: ForumDb, image: ScannableImage, hash: string, origin: ImageOrigin,
+  env: ImageScanEnv, db: ForumDb, image: ScannableImage, hash: string, origin: ImageOrigin,
   match: { readonly classification: string; readonly matchType: string | null }, now: number,
 ): ForumStatement[] {
   const chunks: ForumStatement[] = [];
@@ -180,7 +190,7 @@ export function matchStatements(
     verdictStatement(db, hash, "match", now),
     ...foundRowStatements(db, hash, origin),
     ...removeCopiesStatements(db, [hash], null, null, now),
-    ...clearAvatarStatements(db, image, origin),
+    ...clearAvatarStatements(env, db, image, hash, origin),
   ];
 }
 
@@ -230,7 +240,7 @@ export async function checkUpload(env: ImageScanEnv, image: ScannableImage, orig
     const hash = await sha256Hex(image.bytes);
     const answer = await askScanner(env, image, hash);
     if (answer.verdict === "match") {
-      await db.batch(matchStatements(db, image, hash, origin, answer, nowSeconds()));
+      await db.batch(matchStatements(env, db, image, hash, origin, answer, nowSeconds()));
       await tryHoldAlerts(env);
       return "match";
     }
