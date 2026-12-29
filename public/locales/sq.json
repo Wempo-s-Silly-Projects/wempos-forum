@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "anëtarët e rinj marrin një shënim mirëseardhjeje te njoftimet menjëherë pasi bashkohen.",
   "siteSettings.desc.welcomeMessageText": "një rresht tekst i thjeshtë për shënimin e mirëseardhjes. lëre bosh për të përdorur atë të gatshëm.",
   "siteSettings.desc.translationUseGemma": "Përkthe postimet automatikisht me Gemma 4 në vend të m2m100.",
-  "siteSettings.desc.translationOnDevice": "Postimet përkthehen në shfletuesin e çdo lexuesi me modele të hapura falas. Pa kufi ditor, dhe teksti nuk largohet kurrë nga pajisja e tij.",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "pikësim i bukur",
   "siteSettings.label.loginRequired": "kërkohet hyrja",
   "siteSettings.label.inviteOnly": "vetëm me ftesë",

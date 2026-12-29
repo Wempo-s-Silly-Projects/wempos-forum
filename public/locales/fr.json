@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "les nouveaux membres reçoivent une note de bienvenue dans leurs notifications juste après leur inscription.",
   "siteSettings.desc.welcomeMessageText": "une ligne de texte simple pour la note de bienvenue. laisse vide pour utiliser celle intégrée.",
   "siteSettings.desc.translationUseGemma": "Traduire les posts automatiquement avec Gemma 4 au lieu de m2m100.",
-  "siteSettings.desc.translationOnDevice": "Les messages sont traduits dans le navigateur de chaque lecteur avec des modèles ouverts et gratuits. Aucune limite par jour, et le texte ne quitte jamais son appareil.",
+  "siteSettings.desc.translationOnDevice": "Les messages sont traduits dans le navigateur de chaque lecteur avec des modèles ouverts et gratuits, sans limite par jour. S'il n'y a pas de modèle pour une langue, l'IA du forum s'en charge toujours.",
   "siteSettings.label.typographer": "jolie ponctuation",
   "siteSettings.label.loginRequired": "connexion obligatoire",
   "siteSettings.label.inviteOnly": "sur invitation seulement",

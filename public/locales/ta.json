@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "புதிய உறுப்பினர்கள் சேர்ந்தவுடனே அறிவிப்புகளில் ஒரு வரவேற்புக் குறிப்பைப் பெறுவார்கள்.",
   "siteSettings.desc.welcomeMessageText": "வரவேற்புக் குறிப்புக்கு ஒரு வரி எளிய உரை. உள்ளமைந்ததைப் பயன்படுத்த காலியாக விடுங்கள்.",
   "siteSettings.desc.translationUseGemma": "m2m100-க்குப் பதிலாக Gemma 4 மூலம் இடுகைகளைத் தானாக மொழிபெயர்.",
-  "siteSettings.desc.translationOnDevice": "ஒவ்வொரு வாசகரின் உலாவியிலேயே இலவச திறந்த மாடல்களால் பதிவுகள் மொழிபெயர்க்கப்படும். தினசரி வரம்பு இல்லை, உரை அவர்களின் சாதனத்தை விட்டு வெளியேறாது.",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "அழகான நிறுத்தக்குறிகள்",
   "siteSettings.label.loginRequired": "உள்நுழைவு அவசியம்",
   "siteSettings.label.inviteOnly": "அழைப்பின் மூலம் மட்டும்",

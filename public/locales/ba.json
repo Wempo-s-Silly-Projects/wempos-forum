@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "яңы ағзалар ҡушылыу менән белдереүҙәрендә бер сәләмләү яҙмаһы ала.",
   "siteSettings.desc.welcomeMessageText": "Сәләмләү хәбәре өсөн бер юл ябай текст. Әҙерен ҡулланыу өсөн буш ҡалдырығыҙ.",
   "siteSettings.desc.translationUseGemma": "Яҙмаларҙы m2m100 урынына Gemma 4 менән автоматик тәржемә итеү.",
-  "siteSettings.desc.translationOnDevice": "Яҙмалар һәр уҡыусының үҙ браузерында түләүһеҙ асыҡ моделдәр менән тәржемә ителә. Көндәлек сик юҡ, текст уның ҡоролмаһынан бер ҡасан да сыҡмай.",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "матур тыныш билдәләре",
   "siteSettings.label.loginRequired": "инеү кәрәк",
   "siteSettings.label.inviteOnly": "саҡырыу буйынса ғына",

@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "az új tagok a csatlakozás után rögtön kapnak egy üdvözlő jegyzetet az értesítéseik közé.",
   "siteSettings.desc.welcomeMessageText": "egy sor sima szöveg az üdvözlő jegyzethez. hagyd üresen a beépítetthez.",
   "siteSettings.desc.translationUseGemma": "Bejegyzések automatikus fordítása Gemma 4-gyel az m2m100 helyett.",
-  "siteSettings.desc.translationOnDevice": "A posztokat minden olvasó saját böngészője fordítja le ingyenes, nyílt modellekkel. Nincs napi korlát, és a szöveg sosem hagyja el a készülékét.",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "szép írásjelek",
   "siteSettings.label.loginRequired": "bejelentkezés kötelező",
   "siteSettings.label.inviteOnly": "csak meghívóval",

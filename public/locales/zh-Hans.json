@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "新成员一加入就会在通知里收到一条欢迎消息。",
   "siteSettings.desc.welcomeMessageText": "欢迎消息的一行纯文本。留空就用自带的。",
   "siteSettings.desc.translationUseGemma": "用 Gemma 4 代替 m2m100 自动翻译帖子。",
-  "siteSettings.desc.translationOnDevice": "帖子会在每位读者自己的浏览器里用免费的开放模型翻译。没有每日上限，文字也永远不会离开他们的设备。",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "漂亮的标点",
   "siteSettings.label.loginRequired": "必须登录",
   "siteSettings.label.inviteOnly": "仅限邀请",

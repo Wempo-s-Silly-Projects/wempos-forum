@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "novaj membroj ricevas unu bonvenan noton en siaj sciigoj tuj post aliĝo.",
   "siteSettings.desc.welcomeMessageText": "unu linio de simpla teksto por la bonvena noto. lasu ĝin malplena por uzi la enkonstruitan.",
   "siteSettings.desc.translationUseGemma": "Aŭtomate traduki afiŝojn per Gemma 4 anstataŭ m2m100.",
-  "siteSettings.desc.translationOnDevice": "Afiŝoj tradukiĝas en la propra retumilo de ĉiu leganto per senpagaj malfermaj modeloj. Neniu taga limo, kaj la teksto neniam forlasas ilian aparaton.",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "bela interpunkcio",
   "siteSettings.label.loginRequired": "ensaluto necesas",
   "siteSettings.label.inviteOnly": "nur per invito",
