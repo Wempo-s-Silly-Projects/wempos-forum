@@ -226,19 +226,23 @@ async function settle(run, versionId, stage) {
   }
 }
 
-// The old build answering somewhere isn't a fault: wait for it, then look.
-async function lookOnce(run, versionId, depth, stage) {
-  const results = await test(run, versionId, depth);
-  if (!results.some(({ otherBuild }) => otherBuild)) return results;
-  await settle(run, versionId, stage);
-  return await test(run, versionId, depth);
+// The old build answering somewhere isn't a fault: look again until it's gone or
+// the time is up. The same look every time, because the quick one doesn't open
+// the files.
+async function lookOnce(run, versionId, depth) {
+  const deadline = run.deps.now() + run.options.settleMs;
+  for (;;) {
+    const results = await test(run, versionId, depth);
+    if (!results.some(({ otherBuild }) => otherBuild) || run.deps.now() >= deadline) return results;
+    await pause(run, run.options.pollMs);
+  }
 }
 
 // One lost request must not undo a good release, so a failure gets a second
 // look, and then several more. Anything wrong in any of them, the same thing or
 // another, counts.
 async function smokeAgain(run, versionId, depth, stage) {
-  const first = await lookOnce(run, versionId, depth, stage);
+  const first = await lookOnce(run, versionId, depth);
   const failed = blocking(run, first);
   if (first.length > 0 && failed.length === 0) {
     requireAll(run, stage, first);
@@ -250,7 +254,7 @@ async function smokeAgain(run, versionId, depth, stage) {
   const second = await test(run, versionId, depth);
   requireAll(run, stage, second);
   for (let look = 0; look < LOOKS_AFTER_FAILURE; look += 1) {
-    requireAll(run, `${stage}, a failure that comes and goes`, await lookOnce(run, versionId, depth, stage));
+    requireAll(run, `${stage}, a failure that comes and goes`, await lookOnce(run, versionId, depth));
   }
   warnOnce(run, stage, `failed once, fine right after: ${failed.map(({ name, detail }) => `${name} (${detail})`).join(", ")}`);
   return second;

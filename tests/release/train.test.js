@@ -452,6 +452,22 @@ test("the full test waits for a straggler too", async () => {
   assert.equal(report.outcome, "shipped", report.reason);
 });
 
+// The quick test never opens the files, so it can't be what the train waits on.
+test("a straggler only the full test can see gets the same time, and no more", async () => {
+  const report = async (until) => {
+    const world = new World();
+    const smoke = async ({ depth }) => [depth === "full" && world.clock < until ? { ...bad, name: "scripts", otherBuild: true } : ok];
+    return { world, ...await ship(world, { smoke }, { steps: [] }) };
+  };
+  const slow = await report(25_000);
+  assert.equal(slow.outcome, "shipped", slow.reason);
+  const never = await report(Infinity);
+  assert.equal(never.outcome, "stopped");
+  assert.match(never.reason, /scripts/);
+  assert.equal(never.world.worstNewShare, 0);
+  assert.ok(never.world.clock <= OPTIONS.settleMs + OPTIONS.pollMs, String(never.world.clock));
+});
+
 test("a straggler doesn't use up the patience for hiccups", async () => {
   const world = new World();
   const fine = Array(9).fill(ok); // what forgiving one takes
