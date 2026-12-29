@@ -23,7 +23,7 @@
 
 const KEPT = [
   "`[^`\\n]*`", // code
-  "\\]\\([^)\\s]*\\)", // where a link goes; its text is translated
+  "\\]\\([^)\\]\\s]*\\)", // where a link goes; its text is translated. No "]" in it: a wall of "](" would take ages
   "<?\\bhttps?:\\/\\/[^\\s<>]+>?",
   "@[A-Za-z0-9_]+",
   ":[a-z0-9_+-]+:", // :shortcodes:

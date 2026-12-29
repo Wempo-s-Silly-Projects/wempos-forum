@@ -52,6 +52,13 @@ test("the pieces are the post again, and a spoiler is the only part of its line 
   assert.deepEqual(proseIn("mira `git log` @ann :tada: https://a.test/b [guía](https://x.test) $x^2$"), ["mira", "guía"]);
 });
 
+test("a wall of half links doesn't keep the splitter busy", () => {
+  const body = "](".repeat(20_000);
+  const start = performance.now();
+  assert.equal(piecesOf(body).map(({ text }) => text).join(""), body);
+  assert.ok(performance.now() - start < 500, "it used to take over a second");
+});
+
 test("languages go by Firefox's codes, straight there or through English", () => {
   assert.deepEqual(["es-MX", "zh-TW", "zh-Hant", "zh", "zh-Hans", "no", "fil"].map(deviceLanguage), ["es", "zh-Hant", "zh-Hant", "zh-Hans", "zh-Hans", "nb", "tl"]);
   const pairs = { "es-en": 1, "en-ja": 1, "de-fr": 1 };
