@@ -59,6 +59,9 @@ export const ERROR_CODES = Object.freeze({
   image_unreadable: "couldn't read that image. try saving it again and re-uploading?",
   image_too_large: "each image has to be 10 MiB or smaller.",
   images_too_large: "images have to be 10 MiB or smaller.",
+  // `.poly` world attachments (api/core/poly-world.ts).
+  poly_world_too_large: "each world file has to be 2 MB or smaller.",
+  poly_world_invalid: "that .poly file doesn't look like a world.",
   avatar_too_large: "profile pictures have to be 1 MiB or smaller.",
   image_type_upload: "upload a JPEG, PNG or WebP image.",
   image_type_unsupported: "only JPEG, PNG and WebP images work here.",

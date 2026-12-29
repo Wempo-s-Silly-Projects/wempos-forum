@@ -47,6 +47,8 @@ const EXTENSION_KINDS = Object.freeze({
   mp4: "video", webm: "video", ogv: "video",
   mp3: "audio", ogg: "audio", oga: "audio", opus: "audio", wav: "audio", flac: "audio", m4a: "audio",
   glb: "model", gltf: "model",
+  // Polytoria worlds: an "open in 3D" card (poly-world-card.ts).
+  poly: "world",
 });
 const EXTENSION = /\.([a-z0-9]{2,5})$/i;
 export type EmbedKind = (typeof EXTENSION_KINDS)[keyof typeof EXTENSION_KINDS];

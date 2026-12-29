@@ -160,6 +160,7 @@ export const VENDOR_PINS = Object.freeze(([
   ["tablesort.min.js", "tablesort@5.8.0/dist/tablesort.min.js", "sha384-BF8BerSBzF+s4++V0+/ufS8sKsrZZnCL/ONx8oqjP5qDvXPtWp9lS1dAI1rjxbHf", "MIT"],
   ["tablesort.number.min.js", "tablesort@5.8.0/dist/sorts/tablesort.number.min.js", "sha384-VOkiL9AeOeov8tjB4PZROKVwMhhkGRKbCpOEbyXVPQYbywKyVC8TWb5r6tptS39Z", "MIT"],
   ["text-field-edit.js", "text-field-edit@4.1.1/index.js", "sha384-vuIGRkmWiSRHQHgwr99KxwMQSXFMsyireI1T4+GnCy3l3+T8Oy5I8AkVkEUaVS4r", "MIT"],
+  ["three.module.js", "three@0.128.0/build/three.module.js", "sha384-LKlxEdW8EIaLsGQXf6tbodzIk3iElYdwYuFHYRIoTn89xvUzXM/9Ld9KPYTxk4Zc", "MIT"],
   ["tinykeys.js", "tinykeys@4.0.1/dist/tinykeys.mjs", "sha384-UbfUyCc14HWE2wy1RWv+W7PsEUauzvmV1+NqdyCxbhGn/Iay40sJnLOeA688rpYd", "MIT"],
   ["tldts/index.esm.min.js", "tldts@7.6.9/dist/index.esm.min.js", "sha384-Bqzz9tTSnPUPYgIYsh04wibqjVb7Ww+YGRCV6gD7xSfmQtWOZJFU4eQZp2aqA2MX", "MIT"],
   ["turndown.js", "turndown@7.2.5/lib/turndown.browser.es.js", "sha384-1JMk1vWH6WlOjPJeF+OpGNtROjUnT9hTmKLuJdcLEgBE+jhbL8rjPYjIxc0KMl9K", "MIT"],
