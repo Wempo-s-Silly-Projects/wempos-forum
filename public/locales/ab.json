@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "new members get one welcome note in their notifications right after they join.",
   "siteSettings.desc.welcomeMessageText": "one line of plain text for the welcome note. leave it empty to use the built-in one.",
   "siteSettings.desc.translationUseGemma": "auto-translate posts with Gemma 4 instead of m2m100.",
-  "siteSettings.desc.translationOnDevice": "Аҭыжьымҭақәа аԥхьаҩ ибраузер аҿы ихы иақәиҭу амодельқәа рыла еиҭаргоит. Амш ахь аҳәаа ыҟаӡам, атекст имаруга иалымҵуеит.",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "fancy punctuation",
   "siteSettings.label.loginRequired": "sign-in required",
   "siteSettings.label.inviteOnly": "ааԥхьара мацара",

@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "new members get one welcome note in their notifications right after they join.",
   "siteSettings.desc.welcomeMessageText": "one line of plain text for the welcome note. leave it empty to use the built-in one.",
   "siteSettings.desc.translationUseGemma": "Tradusi i tinige' siha otomatikamente yan i Gemma 4, ti i m2m100.",
-  "siteSettings.desc.translationOnDevice": "Ma tradusi i posts gi browser kada manmañaitaitai yan i dibåtdi yan abiettu na modelu. Taya' limitasion kada dia, ya ti humånao i tinige' ginen i aparåtun-ñiha.",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "bunitu na senyas",
   "siteSettings.label.loginRequired": "nisisariu i sign in",
   "siteSettings.label.inviteOnly": "invitasion ha'",

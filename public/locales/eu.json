@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "kide berriek ongietorri ohar bat jasotzen dute jakinarazpenetan sartu bezain laster.",
   "siteSettings.desc.welcomeMessageText": "testu soileko lerro bat ongietorri-oharrerako. utzi hutsik barnekoa erabiltzeko.",
   "siteSettings.desc.translationUseGemma": "Itzuli bidalketak automatikoki Gemma 4rekin, m2m100 erabili beharrean.",
-  "siteSettings.desc.translationOnDevice": "Argitalpenak irakurle bakoitzaren nabigatzailean itzultzen dira, doako eredu irekiekin. Eguneko mugarik ez, eta testua ez da inoiz haren gailutik ateratzen.",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "puntuazio polita",
   "siteSettings.label.loginRequired": "saioa hasi behar da",
   "siteSettings.label.inviteOnly": "gonbidapenez soilik",

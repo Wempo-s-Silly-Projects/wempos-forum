@@ -75,3 +75,25 @@ The newest `heldout*` folder in `/mnt/project-files/multiverse-referee/` holds
 seeded changes written by someone who didn't build the referee. Whoever tunes the referee never opens
 them and scores with `--quiet`. Once a miss from that set is used to improve
 the referee, the set is spent and a new one has to be written.
+
+## What it proved, and what it can't see
+
+Results from 27 December 2026:
+
+- `development` against itself, the second time back to front: 451,798 checks,
+  0 differences.
+- Hidden changes it had never seen: 39, 36 and 35 of 50 caught in three sets.
+  The third set was scored once, so 70% is the honest number. The goal was
+  95%, and that is **not met**: a clean scoreboard doesn't prove a build is the same.
+- 98 changes that make one old test fail: 94 caught.
+
+What it doesn't cover:
+
+- It asks the server and reads the answers. It never opens a browser, so
+  buttons, layout and scripts need the browser checks.
+- It sends no real browser's user agent, so whatever is painted into a page
+  only for browsers (the first screen, the boot answers) isn't compared.
+- For a page's text it reports the first difference only. Fix that one, then
+  run it again.
+- "Every module on" means the modules the base build knows. A switch that only
+  the candidate has stays off, and so does everything behind it.

@@ -2745,6 +2745,42 @@
         }
       }
     },
+    "/api/translate-models/general/0000000000000000000000000000000000000000000000000000000000000000/general": {
+      "path": "/api/translate-models/general/0000000000000000000000000000000000000000000000000000000000000000/general",
+      "budget": {
+        "ci": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":1,"rowsRead":20},
+          "blocker": {"statements":1,"rowsRead":20},
+          "admin": {"statements":1,"rowsRead":20},
+          "owner": {"statements":1,"rowsRead":20}
+        }
+      }
+    },
+    "/api/translate-models/index": {
+      "path": "/api/translate-models/index",
+      "budget": {
+        "ci": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":1,"rowsRead":20},
+          "blocker": {"statements":1,"rowsRead":20},
+          "admin": {"statements":1,"rowsRead":20},
+          "owner": {"statements":1,"rowsRead":20}
+        }
+      }
+    },
+    "/api/translate-models/worker.js": {
+      "path": "/api/translate-models/worker.js",
+      "budget": {
+        "ci": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":1,"rowsRead":20},
+          "blocker": {"statements":1,"rowsRead":20},
+          "admin": {"statements":1,"rowsRead":20},
+          "owner": {"statements":1,"rowsRead":20}
+        }
+      }
+    },
     "/api/user-directory": {
       "path": "/api/user-directory",
       "budget": {

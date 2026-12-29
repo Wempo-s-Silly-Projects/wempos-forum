@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "አዲስ አባላት ከተቀላቀሉ ወዲያው በማሳወቂያዎቻቸው ውስጥ አንድ የእንኳን ደህና መጡ ማስታወሻ ያገኛሉ።",
   "siteSettings.desc.welcomeMessageText": "ለእንኳን ደህና መጡ ማስታወሻው አንድ መስመር ተራ ጽሑፍ። አብሮ የተሠራውን ለመጠቀም ባዶ ይተዉት።",
   "siteSettings.desc.translationUseGemma": "ልጥፎችን ከm2m100 ይልቅ በGemma 4 በራስ-ሰር ተርጉም።",
-  "siteSettings.desc.translationOnDevice": "ልጥፎች በእያንዳንዱ አንባቢ አሳሽ ውስጥ በነጻ ክፍት ሞዴሎች ይተረጎማሉ። የዕለት ገደብ የለም፣ ጽሑፉም ከመሣሪያቸው አይወጣም።",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "ቆንጆ ሥርዓተ ነጥብ",
   "siteSettings.label.loginRequired": "መግባት ያስፈልጋል",
   "siteSettings.label.inviteOnly": "በግብዣ ብቻ",

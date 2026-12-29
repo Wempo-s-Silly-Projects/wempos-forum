@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "neue Mitglieder bekommen direkt nach dem Beitritt eine Willkommensnotiz in ihre Benachrichtigungen.",
   "siteSettings.desc.welcomeMessageText": "eine Zeile reiner Text für die Willkommensnotiz. lass sie leer für die eingebaute.",
   "siteSettings.desc.translationUseGemma": "Beiträge automatisch mit Gemma 4 statt m2m100 übersetzen.",
-  "siteSettings.desc.translationOnDevice": "Beiträge werden direkt im Browser jedes Lesers mit freien, offenen Modellen übersetzt. Kein Tageslimit, und der Text verlässt nie sein Gerät.",
+  "siteSettings.desc.translationOnDevice": "Beiträge werden im Browser der Lesenden mit freien, offenen Modellen übersetzt, ohne Tageslimit. Gibt es für eine Sprache kein Modell, übernimmt das weiterhin die KI des Forums.",
   "siteSettings.label.typographer": "Schöne Satzzeichen",
   "siteSettings.label.loginRequired": "Anmeldung erforderlich",
   "siteSettings.label.inviteOnly": "nur mit Einladung",
