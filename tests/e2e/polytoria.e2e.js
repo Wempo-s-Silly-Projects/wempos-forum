@@ -81,12 +81,28 @@ test("an endless script ends by itself, and Stop ends it sooner", async () => {
   assert.equal(await page.locator(FRAME).count(), 0);
 });
 
-test("a script that breaks the engine says so, and the next press works", async () => {
-  const { panel } = await openScript("local function f() return pcall(f) end\nprint(f())");
-  for (let press = 0; press < 2; press += 1) {
-    await panel.locator(".polytoria-run").click();
-    await panel.locator(".polytoria-status", { hasText: "crashed" }).waitFor({ timeout: 6_000 });
-  }
+test("thousands of values and hundreds of pcalls in each other don't break the engine", async () => {
+  const { panel } = await openScript(`local function deep() return pcall(deep) end
+print("deep", select("#", deep()))
+local many = {}
+for i = 1, 5000 do many[i] = i end
+local function same(...) return ... end
+print("many", select("#", pcall(same, table.unpack(many))), select("#", coroutine.wrap(same)(table.unpack(many))))`);
+  await panel.locator(".polytoria-run").click();
+  await panel.locator(".polytoria-line-print", { hasText: /many\s+5001\s+5000/ }).waitFor();
+  await panel.locator(".polytoria-line-print", { hasText: /deep\s+\d+/ }).waitFor();
+  await panel.locator(".polytoria-status", { hasText: "done" }).waitFor();
+});
+
+test("an engine that breaks says so right away, and the button works again", async () => {
+  const { page } = author;
+  const broken = (route) => route.fulfill({ contentType: "text/javascript", body: "const createPolyRunner = async () => { throw new Error('broken'); };" });
+  await page.route("**/polytoria/runner.js", broken);
+  const { panel } = await openScript("print(1)");
+  await panel.locator(".polytoria-run").click();
+  await panel.locator(".polytoria-status", { hasText: "crashed" }).waitFor({ timeout: 6_000 });
+  assert.equal(await panel.locator(".polytoria-run").isEnabled(), true);
+  await page.unroute("**/polytoria/runner.js", broken);
 });
 
 test("the panel is out of the way while you edit the post", async () => {
