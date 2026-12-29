@@ -33,11 +33,8 @@ path = [
   "wrangler.example.toml",
   "tests/route-budgets.json",
   "tests/e2e/files/**",
-<<<<<<< HEAD
   "tests/e2e/not-covered.json",
   "worker-configuration.d.ts",
-=======
->>>>>>> origin/claude/project-thread-d14gsv
   ".dev.vars.example",
   ".gitignore",
   ".worktreeinclude",
