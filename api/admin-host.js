@@ -65,7 +65,7 @@ export function adminOrigin(env) {
   return admin && site && admin !== site ? admin : "";
 }
 
-const isAdminHost = (env, url) => url.origin === adminOrigin(env);
+export const isAdminHost = (env, url) => url.origin === adminOrigin(env);
 
 /**
  * `wrangler dev` runs with the live site's config. A forum opened at a local

@@ -663,6 +663,7 @@
   "errors.verificationExpired": "ova provjera je istekla. prijavi se ponovno.",
   "errors.wallBlocked": "objave na zidu nisu dostupne između vas dvoje.",
   "errors.wallUnavailable": "taj zid nije dostupan.",
+  "errors.writeSomething": "Prvo napiši nešto.",
   "feed.appearanceNote": "Sprema se samo u ovom pregledniku.",
   "feed.appearanceTitle": "Izgled",
   "feed.bookmarkRemoved": "Uklonjeno iz spremljenih objava.",

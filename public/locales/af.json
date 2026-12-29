@@ -649,6 +649,7 @@
   "errors.verificationExpired": "hierdie verifikasie het verval. meld weer aan.",
   "errors.wallBlocked": "julle twee kan nie op mekaar se mure plaas nie.",
   "errors.wallUnavailable": "daardie muur is nie beskikbaar nie.",
+  "errors.writeSomething": "Skryf eers iets.",
   "feed.appearanceNote": "Slegs in hierdie blaaier gestoor.",
   "feed.appearanceTitle": "Voorkoms",
   "feed.bookmarkRemoved": "Uit jou gestoorde plasings verwyder.",

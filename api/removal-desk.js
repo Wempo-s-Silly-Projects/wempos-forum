@@ -30,7 +30,7 @@
 // POST /api/admin/take-it-down/:id/decline  undo what the clock did
 import { sha256Hex } from "./core/crypto.js";
 import { db as forumDb, isoTime, nowSeconds, wroteRow } from "./core/db.js";
-import { removalHolderId } from "./core/holds.js";
+import { holdPosts, removalHolderId, settleActivity, thesePosts } from "./core/holds.js";
 import { HttpError, json, readJson } from "./core/http.js";
 import { imageResponse, sniffImageMime } from "./core/images.js";
 import { routesFrom } from "./core/routes.js";
@@ -217,13 +217,12 @@ async function fingerprintFirst(env, keys) {
 
 function hidePostStatements(db, postIds, requestId, now) {
   if (!postIds.length) return [];
+  const removed = thesePosts(postIds);
   return [
     db.prepare("UPDATE posts SET visibility = 'hidden' WHERE id IN (SELECT value FROM json_each(?))").bind(list(postIds)),
     // The request's own hold: nobody can let go of it.
-    db.prepare(
-      "INSERT OR IGNORE INTO mod_holds (target_kind, target_id, target_field, holder_kind, holder_id, created_at) " +
-        "SELECT CASE WHEN p.parent_id IS NULL THEN 'post' ELSE 'reply' END, p.id, NULL, 'staff', ?, ? FROM posts p WHERE p.id IN (SELECT value FROM json_each(?))",
-    ).bind(removalHolderId(requestId), now, list(postIds)),
+    holdPosts(db, removed, { kind: "staff", id: removalHolderId(requestId) }, now),
+    settleActivity(db, removed),
   ];
 }
 

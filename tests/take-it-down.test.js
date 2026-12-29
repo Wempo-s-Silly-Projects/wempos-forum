@@ -82,7 +82,7 @@ test("removing hides the posts, deletes every copy of their files and blocks the
   const { body } = await f.owner(`admin/take-it-down/${id}/remove`, "POST", { postIds: [10, "11", 10] });
   assert.deepEqual(body, { removed: true, posts: 2, images: 2, copies: 1 });
   assert.deepEqual(f.run("SELECT id FROM posts WHERE visibility = 'hidden' ORDER BY id").map((row) => row.id), [10, 11]);
-  assert.deepEqual(f.run("SELECT target_kind, target_id, holder_id FROM mod_holds ORDER BY target_id").map(Object.values), [["post", 10, -id], ["reply", 11, -id]]);
+  assert.deepEqual(f.run("SELECT target_kind, target_id, holder_id FROM mod_holds ORDER BY target_id").map(Object.values), [["post", 10, -id], ["reply", 11, -id]], "held by the request, not by a person");
   assert.deepEqual(f.run("SELECT hash FROM attachments").map((row) => row.hash), ["other"]);
   for (const table of ["revoked_attachment_hashes", "ncii_hashes"]) assert.deepEqual(f.run(`SELECT hash FROM ${table} ORDER BY hash`).map((row) => row.hash), ["reply", "same"]);
   const [listed] = (await f.owner("admin/take-it-down")).body.requests;

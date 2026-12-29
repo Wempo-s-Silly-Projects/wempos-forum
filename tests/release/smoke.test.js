@@ -68,7 +68,7 @@ const healthy = {
   "/api/version": json({ version: "6.0", commit: "01234567" }),
   "/api/version/schema": json({ migrations: ["0000_older.sql", ...MIGRATIONS] }),
   "/api/setup/status": json({ required: false, secretConfigured: false, passwordSecurityConfigured: true }),
-  "/api/relay/password-verify": json({ error: "not found." }, 404),
+  "/api/relay/password-verify": json({ error: "relay refused." }, 403),
   "/api/posts": (_request, url) => (url.searchParams.get("board") === "suggestions" ? json({ posts: [], nextBefore: null }) : json(FEED)),
   "/api/posts/7": json({ ...post(7), replies: REPLIES }),
   "/api/posts/7/replies": json({ replies: REPLIES, nextBefore: null }),
@@ -219,11 +219,11 @@ test("maintenance left on, for the whole site, its API or its pages", async () =
   assert.ok((await failures(pageOnly, { depth: "light" })).includes("maintenance"), "even with a 200");
 });
 
-test("a relay the internet can reach, a missing password secret or owner", async () => {
-  const relay = { "/api/relay/password-verify": json({ error: "relay refused." }, 403) };
-  assert.deepEqual(await failures(relay), ["relay closed"]);
-  assert.deepEqual(await failures(relay, { depth: "light" }), ["relay closed"]);
-  assert.deepEqual(await failures({ "/api/relay/password-verify": json({ valid: false }) }), ["relay closed"], "an open relay");
+test("a missing relay secret, password secret or owner", async () => {
+  const relay = { "/api/relay/password-verify": json({ error: "relay is not configured." }, 503) };
+  assert.deepEqual(await failures(relay), ["relay secret"]);
+  assert.deepEqual(await failures(relay, { depth: "light" }), ["relay secret"]);
+  assert.deepEqual(await failures({ "/api/relay/password-verify": json({ valid: false }) }), ["relay secret"], "an open relay");
   assert.deepEqual(await failures({ "/api/setup/status": json({ required: false, passwordSecurityConfigured: false }) }), ["secrets"]);
   assert.deepEqual(await failures({ "/api/setup/status": json({ required: true, passwordSecurityConfigured: true }) }), ["secrets"]);
 });

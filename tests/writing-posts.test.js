@@ -93,10 +93,10 @@ test("replies go two deep, bump the post and tell its author", async () => {
   };
   assert.deepEqual(await refused(blocked), [404, "post_not_found"], "a block isn't called a ban");
   run("INSERT INTO bans (id, user_id, reason, created_by, created_at) VALUES (77, ?, 'x', 1, ?)", ANN, NOW);
-  assert.deepEqual(await refused(bob), [400, "replies_closed_banned"]);
+  assert.deepEqual(await refused(bob), [404, "post_not_found"], "and neither is a ban");
   run("UPDATE bans SET revoked_at = 1 WHERE id = 77");
   post(50, ANN, { visibility: "hidden" });
-  assert.equal((await bob("posts/50/replies", "POST", { body: "hi" })).status, 400);
+  assert.equal((await bob("posts/50/replies", "POST", { body: "hi" })).status, 404);
 });
 
 test("a new picture waits for staff, and an unreadable one leaves nothing behind", async () => {

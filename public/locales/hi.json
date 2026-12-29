@@ -649,6 +649,7 @@
   "errors.verificationExpired": "यह वेरिफ़िकेशन ख़त्म हो गया। फिर से साइन इन करें।",
   "errors.wallBlocked": "आप दोनों के बीच वॉल पोस्ट उपलब्ध नहीं हैं।",
   "errors.wallUnavailable": "वह वॉल उपलब्ध नहीं है।",
+  "errors.writeSomething": "पहले कुछ लिखें।",
   "feed.appearanceNote": "सिर्फ़ इसी ब्राउज़र में सहेजा जाता है।",
   "feed.appearanceTitle": "रूप-रंग",
   "feed.bookmarkRemoved": "सेव की गई पोस्ट से हटा दिया।",

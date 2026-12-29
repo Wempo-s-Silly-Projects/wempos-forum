@@ -159,7 +159,7 @@ const APPROVE_SQL = "UPDATE users SET " +
   "pending_avatar_mime = NULL, pending_avatar_data = NULL, " +
   "pending_avatar_updated_at = NULL, pending_avatar_version = NULL, " +
   "avatar_status = 'approved' " +
-  "WHERE id = ? AND avatar_status = 'pending'";
+  "WHERE id = ? AND avatar_status = 'pending' AND pending_avatar_version = ?";
 
 const REJECT_SQL = "UPDATE users SET " +
   "pending_avatar_mime = NULL, pending_avatar_data = NULL, " +
@@ -168,20 +168,16 @@ const REJECT_SQL = "UPDATE users SET " +
   "WHERE id = ? AND avatar_status = 'pending'";
 
 /**
- * Approves or rejects a pending picture. With a pendingVersion, approval only
- * lands if that exact upload is still the pending one, so an admin never
- * approves a picture they didn't see. Also used by the moderation desk.
+ * Approves or rejects a pending picture. Approving takes the version that was
+ * looked at and only lands while that upload is still the pending one, so an
+ * admin never approves a picture they didn't see.
  */
-export async function resolveAvatarPending(database, userId, approve, pendingVersion = null) {
-  const requiresVersion = approve && pendingVersion !== null && pendingVersion !== undefined;
-  const statement = !approve
-    ? database.prepare(REJECT_SQL).bind(userId)
-    : requiresVersion
-      ? database.prepare(APPROVE_SQL + " AND pending_avatar_version = ?").bind(userId, pendingVersion)
-      : database.prepare(APPROVE_SQL).bind(userId);
-  const result = await statement.run();
-  if (wroteRow(result)) return;
-  throw new HttpError(409, requiresVersion
+async function resolveAvatarPending(database, userId, approve, pendingVersion) {
+  const statement = approve
+    ? database.prepare(APPROVE_SQL).bind(userId, pendingVersion)
+    : database.prepare(REJECT_SQL).bind(userId);
+  if (wroteRow(await statement.run())) return;
+  throw new HttpError(409, approve
     ? "That avatar changed since it was reviewed — reload the desk and review the current upload."
     : "that avatar isn't waiting for review.");
 }
@@ -205,10 +201,10 @@ async function moderateAvatar(request, env, userId, action) {
   try {
     body = await readJson(request);
   } catch {
-    body = {}; // an empty body is fine: approve whatever is pending
+    body = {}; // an empty body is fine for a rejection
   }
   const approve = action === "approve";
-  const pendingVersion = approve && typeof body?.pendingVersion === "string" && body.pendingVersion ? body.pendingVersion : null;
+  const pendingVersion = typeof body?.pendingVersion === "string" ? body.pendingVersion : "";
   if (approve) await assertNotTakenDown(env, userId);
   await resolveAvatarPending(db(env), userId, approve, pendingVersion);
   return json({ ok: true });

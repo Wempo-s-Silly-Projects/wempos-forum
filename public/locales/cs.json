@@ -677,6 +677,7 @@
   "errors.verificationExpired": "tohle ověření vypršelo. přihlas se znovu.",
   "errors.wallBlocked": "příspěvky na zeď mezi vámi dvěma nejsou dostupné.",
   "errors.wallUnavailable": "tahle zeď není dostupná.",
+  "errors.writeSomething": "Nejdřív něco napiš.",
   "feed.appearanceNote": "Uloženo jen v tomhle prohlížeči.",
   "feed.appearanceTitle": "Vzhled",
   "feed.bookmarkRemoved": "Odebráno z uložených příspěvků.",

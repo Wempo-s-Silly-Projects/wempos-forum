@@ -81,7 +81,7 @@ function listBoard(env, args, caller) {
 async function getPost(env, { id }, { viewer, origin }) {
   if (!Number.isInteger(id) || id < 1) throw new HttpError(400, "id must be an integer >= 1.");
   const row = await postRow(env, id);
-  if (!row || !(await canViewPost(env, row, viewer))) throw new HttpError(404, "couldn't find that post.");
+  if (!(await canViewPost(env, row, viewer))) throw new HttpError(404, "couldn't find that post.");
   const replies = await openReplies(env, viewer, id, MOST_REPLIES);
   return { ...shapePost(row, origin), replies: replies.map((reply) => ({ ...shapePost(reply, origin), parent_id: Number(reply.parent_id) })) };
 }

@@ -677,6 +677,7 @@
   "errors.verificationExpired": "ta weryfikacja wygasła. zaloguj się ponownie.",
   "errors.wallBlocked": "wpisy na tablicy między wami są niedostępne.",
   "errors.wallUnavailable": "ta tablica jest niedostępna.",
+  "errors.writeSomething": "Najpierw coś napisz.",
   "feed.appearanceNote": "Zapisywane tylko w tej przeglądarce.",
   "feed.appearanceTitle": "Wygląd",
   "feed.bookmarkRemoved": "Usunięto z zapisanych postów.",

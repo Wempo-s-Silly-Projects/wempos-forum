@@ -649,6 +649,7 @@
   "errors.verificationExpired": "cette vérification a expiré. reconnecte-toi.",
   "errors.wallBlocked": "les posts sur le mur ne sont pas possibles entre vous deux.",
   "errors.wallUnavailable": "ce mur n'est pas disponible.",
+  "errors.writeSomething": "Écris quelque chose d’abord.",
   "feed.appearanceNote": "Enregistré uniquement dans ce navigateur.",
   "feed.appearanceTitle": "Apparence",
   "feed.bookmarkRemoved": "Retiré de tes posts enregistrés.",

@@ -7,7 +7,7 @@
   "name": "Wempo's Forum",
   "image": "mcr.microsoft.com/devcontainers/javascript-node:26-bookworm",
   "features": {
-    // Builds the Anubis CAPTCHA to WebAssembly (scripts/build-anubis.ts).
+    // Builds the Anubis CAPTCHA to WebAssembly (scripts/build-anubis.js).
     "ghcr.io/devcontainers/features/go:1": {}
   },
   "workspaceMount": "source=${localWorkspaceFolder},target=/workspace/wempos-forum,type=bind",

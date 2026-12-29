@@ -33,7 +33,7 @@
 // logged. The post shows again once nobody holds it (core/holds.js).
 import { assertNotBanned, requireStaff } from "./core/auth.js";
 import { db, isoTime, nowSeconds, rows, wroteRow } from "./core/db.js";
-import { hidePublicPosts, liveHolds, mayRelease, releaseHold, settleActivity, showUnheldPosts, thesePosts } from "./core/holds.js";
+import { STILL_HELD, hidePublicPosts, liveHolds, mayRelease, releaseHold, settleActivity, showUnheldPosts, thesePosts } from "./core/holds.js";
 import { HttpError, fail, json, rateLimit, readJson } from "./core/http.js";
 import { forgetPinStatements } from "./core/pins.js";
 import { isPostId, isReply, postIdFrom } from "./core/post-access.js";
@@ -202,7 +202,7 @@ async function unhide(request, env, ctx) {
   ]);
   const restored = results.at(-1).results?.length ?? 0;
   if (!restored && stillHeld.length) {
-    return json({ error: "Someone else still holds that content. Tick their holds and give a reason to release them.", stillHeld }, 409);
+    return json({ error: STILL_HELD, stillHeld }, 409);
   }
   if (!restored) throw new HttpError(409, "nothing there is waiting to be restored.");
   updateSearchIndex(env, request, ctx, ids);

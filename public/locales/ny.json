@@ -649,6 +649,7 @@
   "errors.verificationExpired": "kutsimikizira kumeneku kwatha nthawi. lowaninso.",
   "errors.wallBlocked": "kulemba pakhoma sikutheka pakati pa inu awiri.",
   "errors.wallUnavailable": "khoma limenelo silikupezeka.",
+  "errors.writeSomething": "Lembani kanthu poyamba.",
   "feed.appearanceNote": "Zasungidwa mu msakatuli uyu wokha.",
   "feed.appearanceTitle": "Maonekedwe",
   "feed.bookmarkRemoved": "Yachotsedwa pa mapositi anu osungidwa.",

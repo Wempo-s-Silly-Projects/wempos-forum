@@ -395,5 +395,4 @@ export const EFFECTS = Object.freeze({
   "POST /api/posts | newcomers' posts wait": ["added post_approvals", "added posts", "added site_settings"],
   "POST /api/posts | with a picture, and newcomers' posts wait": ["added attachment_chunks", "added attachments", "added image_dimensions", "added post_approvals", "added posts", "added print_queue", "added site_settings"],
   "POST /api/posts/:id/replies | newcomers' posts wait": ["added notifications", "added post_approvals", "added posts", "added site_settings", "added thread_reply_tally", "added thread_reply_totals", "changed posts last_activity_at"],
-  "POST /api/admin/post-approvals/:id/approve | hidden for something else too": ["added staff_actions", "changed post_approvals status, decided_by, decided_at"],
 });

@@ -32,7 +32,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 // The secrets the Worker needs to boot locally; 32 random bytes = 64 hex
 // characters, inside PASSWORD_PEPPER's 32-256 range and SETUP_SECRET's 32+.
-export const DEV_SECRETS = ["PASSWORD_PEPPER", "SETUP_SECRET", "RELAY_KEYS_ACCOUNTS"];
+export const DEV_SECRETS = ["PASSWORD_PEPPER", "SETUP_SECRET", "RELAY_TOKEN"];
 
 export function devVarsText(random = () => randomBytes(32).toString("hex")) {
   const lines = [
@@ -97,9 +97,6 @@ if (isCli) {
     : ".dev.vars already exists; left it untouched.\n");
   const run = spawnSync(process.execPath, [join(ROOT, "scripts", "migrate-local.js")], {
     cwd: ROOT,
-    // These are the databases on this computer. Without CI, wrangler stops to
-    // ask whether "your database may not be available", which reads as the live one.
-    env: { ...process.env, CI: process.env.CI ?? "true" },
     stdio: "inherit",
     shell: false,
   });

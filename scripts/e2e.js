@@ -29,17 +29,13 @@ import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { madeUpCertificate, ROOT, startForum } from "../tests/e2e/server.js";
-import { partOf } from "../tests/e2e/parts.ts";
 
 const TIME_LIMIT_MS = 9 * 60_000;
 
-function specFiles(filter, part) {
-  const found = readdirSync(join(ROOT, "tests", "e2e"))
-    .filter((name) => /\\.e2e\\.(?:js|ts)$/.test(name) && name.includes(filter))
-    .sort()
-    .map((name) => join("tests", "e2e", name));
+function specFiles(filter) {
+  const found = readdirSync(join(ROOT, "tests", "e2e")).filter((name) => name.endsWith(".e2e.js") && name.includes(filter)).sort();
   if (found.length === 0) throw new Error(`no spec matches "${filter}"`);
-  return part ? partOf(found, part) : found;
+  return found.map((name) => join("tests", "e2e", name));
 }
 
 function runSpecs(specs, env) {
@@ -55,12 +51,7 @@ function runSpecs(specs, env) {
 }
 
 async function main() {
-  const args = process.argv.slice(2);
-  const partFlag = args.indexOf("--part");
-  const part = partFlag === -1 ? null : args[partFlag + 1];
-  if (partFlag !== -1 && (!part || args.length !== 2)) throw new Error(`usage: pnpm e2e [spec-name] or pnpm e2e --part 2/7`);
-  const filter = partFlag === -1 ? (args[0] ?? "") : "";
-  const specs = specFiles(filter, part);
+  const specs = specFiles(process.argv[2] ?? "");
   const built = spawnSync(process.execPath, ["scripts/build-anubis.js", "--optional"], { cwd: ROOT, stdio: "inherit" });
   if (built.status !== 0) throw new Error("the Anubis build failed");
   const folder = mkdtempSync(join(tmpdir(), "wempos-e2e-cert-"));

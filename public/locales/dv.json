@@ -649,6 +649,7 @@
   "errors.verificationExpired": "މި ވެރިފިކޭޝަން ރިކުއެސްޓް ހަމަވެއްޖެ. އަލުން ސައިން އިން ކުރޭ.",
   "errors.wallBlocked": "ތިޔަ ދެމީހުންގެ މެދުގައި ވޯލް ޕޯސްޓް ލިބެން ނެތް.",
   "errors.wallUnavailable": "އެ ވޯލް ލިބެން ނެތް.",
+  "errors.writeSomething": "ފުރަތަމަ ކޮންމެވެސް އެއްޗެއް ލިޔޭ.",
   "feed.appearanceNote": "ރައްކާކުރެވެނީ މި ބްރައުޒަރުގައި އެކަނި.",
   "feed.appearanceTitle": "ފެނުން",
   "feed.bookmarkRemoved": "ތިބާގެ ރައްކާކުރި ޕޯސްޓްތަކުން ނަގާލެވިއްޖެ.",

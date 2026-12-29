@@ -677,6 +677,7 @@
   "errors.verificationExpired": "час гэтай праверкі скончыўся. увайдзі зноў.",
   "errors.wallBlocked": "допісы на сцяне паміж вамі дваімі недаступныя.",
   "errors.wallUnavailable": "гэтая сцяна недаступная.",
+  "errors.writeSomething": "спачатку напішы што-небудзь!",
   "feed.appearanceNote": "Захоўваецца толькі ў гэтым браўзеры.",
   "feed.appearanceTitle": "Выгляд",
   "feed.bookmarkRemoved": "Выдалена з захаваных допісаў.",

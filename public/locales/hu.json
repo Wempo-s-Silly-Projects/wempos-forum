@@ -649,6 +649,7 @@
   "errors.verificationExpired": "ez az ellenőrzés lejárt. jelentkezz be újra.",
   "errors.wallBlocked": "kettőtök között nem érhetők el a faliüzenetek.",
   "errors.wallUnavailable": "ez a fal nem érhető el.",
+  "errors.writeSomething": "Előbb írj valamit.",
   "feed.appearanceNote": "Csak ebben a böngészőben van mentve.",
   "feed.appearanceTitle": "Megjelenés",
   "feed.bookmarkRemoved": "Eltávolítva a mentett bejegyzéseidből.",

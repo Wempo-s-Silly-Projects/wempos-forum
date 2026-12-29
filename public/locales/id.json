@@ -649,6 +649,7 @@
   "errors.verificationExpired": "verifikasi ini sudah habis waktunya. masuk lagi.",
   "errors.wallBlocked": "postingan dinding tidak tersedia di antara kalian berdua.",
   "errors.wallUnavailable": "dinding itu tidak tersedia.",
+  "errors.writeSomething": "Tulis sesuatu dulu.",
   "feed.appearanceNote": "Hanya disimpan di peramban ini.",
   "feed.appearanceTitle": "Tampilan",
   "feed.bookmarkRemoved": "Dihapus dari postingan tersimpanmu.",

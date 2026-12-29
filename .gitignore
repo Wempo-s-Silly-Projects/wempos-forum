@@ -29,7 +29,7 @@ coverage/
 .firecrawl/
 
 # Vendored browser libraries are served from jsDelivr (public/js/vendor-cdn.js);
-# this folder is a local cache filled by scripts/vendor-fetch.ts for the tests.
+# this folder is a local cache.
 # The four self-hosted files (SELF_HOSTED_VENDOR) stay committed.
 /public/js/vendor/*
 !/public/js/vendor/core-js.js
@@ -42,7 +42,7 @@ coverage/
 # The archives scripts/app-pack.js makes on every deploy and local start.
 /public/js/app-pack-*.bin
 
-# Emoji font build scratch (scripts/emoji/build.ts)
+# Emoji font build scratch (scripts/emoji/build.js)
 /build/
 
 # Adapted from Discourse's .gitignore (https://github.com/discourse/discourse,
@@ -79,12 +79,12 @@ yarn-error.log
 /.cursor
 .playwright-mcp
 
-# The browser check writes its own wrangler config per run (tests/e2e/server.ts)
+# The browser check writes its own wrangler config per run (tests/e2e/server.js)
 .wrangler-e2e-*.toml
-# The config of branch previews (scripts/preview-beta.ts)
+# The config of branch previews (scripts/preview-beta.js)
 .wrangler-preview.json
 
-# The browser check's screenshots of failed steps (scripts/e2e.ts)
+# The browser check's screenshots of failed steps (scripts/e2e.js)
 .e2e-out/
 # pnpm vapid:keys
 .vapid/

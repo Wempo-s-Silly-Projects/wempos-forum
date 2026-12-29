@@ -649,6 +649,7 @@
   "errors.verificationExpired": "ista verificación ha caducau. torna a dentrar.",
   "errors.wallBlocked": "as publicacions en o muro no son disponibles entre vusatros dos.",
   "errors.wallUnavailable": "ixe muro no ye disponible.",
+  "errors.writeSomething": "Escribe bella cosa primero.",
   "feed.appearanceNote": "Alzau nomás en iste navegador.",
   "feed.appearanceTitle": "Aparencia",
   "feed.bookmarkRemoved": "Quitau d'as tuyas publicacions alzadas.",

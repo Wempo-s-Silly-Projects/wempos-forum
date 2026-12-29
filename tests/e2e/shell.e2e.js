@@ -115,6 +115,17 @@ test("the look is there before the first paint, in the reader's language", async
   await guest.close();
 });
 
+test("when the app can't load, the page says what may be blocking it", async () => {
+  const { page, close } = await visitor();
+  await page.goto(`${BASE_URL}/`);
+  await page.waitForFunction(() => document.querySelector("#version-tag")?.textContent);
+  assert.equal(await page.locator("#boot-notice").isVisible(), false);
+  await page.route("**/js/app.js*", (route) => route.abort());
+  await page.goto(`${BASE_URL}/`);
+  await page.locator("#boot-notice", { hasText: "cdn.jsdelivr.net" }).waitFor();
+  await close();
+});
+
 test("? shows the shortcuts, and typing in a box doesn't", async () => {
   const { page, close } = await open("/nope");
   await page.locator(".not-found-code").waitFor({ timeout: 10_000 });

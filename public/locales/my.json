@@ -649,6 +649,7 @@
   "errors.verificationExpired": "ဒီအတည်ပြုမှု သက်တမ်းကုန်သွားပါပြီ။ ထပ်ဝင်ရောက်ပါ။",
   "errors.wallBlocked": "သင်တို့နှစ်ယောက်ကြားမှာ နံရံပို့စ် ရေးလို့မရပါ။",
   "errors.wallUnavailable": "အဲဒီနံရံကို ကြည့်လို့မရပါ။",
+  "errors.writeSomething": "တစ်ခုခုကို အရင်ရေးပါ။",
   "feed.appearanceNote": "ဒီဘရောက်ဇာမှာပဲ သိမ်းထားပါတယ်။",
   "feed.appearanceTitle": "အသွင်အပြင်",
   "feed.bookmarkRemoved": "သိမ်းထားတဲ့ ပို့စ်တွေထဲက ဖယ်ရှားပြီးပါပြီ။",

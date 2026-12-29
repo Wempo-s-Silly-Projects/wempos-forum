@@ -649,6 +649,7 @@
   "errors.verificationExpired": "Aet eo ar gwiriadur-mañ d'e dermen. Kevreit en-dro.",
   "errors.wallBlocked": "N'eus ket tu da lezel kemennadennoù moger etrezoc'h.",
   "errors.wallUnavailable": "N'eo ket hegerz ar moger-se.",
+  "errors.writeSomething": "Skrivit un dra bennak da gentañ.",
   "feed.appearanceNote": "Enrollet er merdeer-mañ hepken.",
   "feed.appearanceTitle": "Neuz",
   "feed.bookmarkRemoved": "Lamet eus ho kemennadennoù enrollet.",

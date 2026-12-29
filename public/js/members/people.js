@@ -121,8 +121,8 @@ function askToUnblock({ dataset: { userId, username } }) {
   askFirst(t("blocks.unblockTitle", { username: name }), t("blocks.unblockMessage"), "unblock", async () => {
     await api(`/api/users/${Number(userId)}/block`, { method: "DELETE" });
     closeQuestion();
-    setMessage(t("blocks.unblocked", { username: name }));
     await rerender();
+    setMessage(t("blocks.unblocked", { username: name }));
   });
 }
 

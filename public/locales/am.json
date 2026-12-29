@@ -649,6 +649,7 @@
   "errors.verificationExpired": "የዚህ ማረጋገጫ ጊዜ አልፏል። እንደገና ይግቡ።",
   "errors.wallBlocked": "በእናንተ በሁለታችሁ መካከል የግድግዳ ልጥፎች አይገኙም።",
   "errors.wallUnavailable": "ያ ግድግዳ አይገኝም።",
+  "errors.writeSomething": "መጀመሪያ የሆነ ነገር ይጻፉ።",
   "feed.appearanceNote": "በዚህ አሳሽ ውስጥ ብቻ የተቀመጠ።",
   "feed.appearanceTitle": "ገጽታ",
   "feed.bookmarkRemoved": "ከተቀመጡ ልጥፎችዎ ተወግዷል።",

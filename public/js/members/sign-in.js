@@ -88,7 +88,8 @@ async function signIn(sent, text) {
   try {
     answer = await api("/api/auth/login", { method: "POST", body: { username, password } });
   } catch (error) {
-    if (error.banned !== true) throw error;
+    // Someone who went to another page meanwhile keeps that page.
+    if (error.banned !== true || !sent.isConnected) throw error;
     const { reason, expiresAt, caseId } = error;
     setMessage();
     showBanned({ reason, expiresAt, caseId, username, password });

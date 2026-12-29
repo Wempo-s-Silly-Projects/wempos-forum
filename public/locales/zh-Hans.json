@@ -649,6 +649,7 @@
   "errors.verificationExpired": "这次验证已经过期了。请重新登录。",
   "errors.wallBlocked": "你们俩之间不能互相在留言墙上留言。",
   "errors.wallUnavailable": "那面留言墙现在用不了。",
+  "errors.writeSomething": "先写点什么吧。",
   "feed.appearanceNote": "仅保存在此浏览器中。",
   "feed.appearanceTitle": "外观",
   "feed.bookmarkRemoved": "已从收藏中移除。",

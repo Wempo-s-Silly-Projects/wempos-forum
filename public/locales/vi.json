@@ -649,6 +649,7 @@
   "errors.verificationExpired": "lần xác minh này đã hết hạn. hãy đăng nhập lại.",
   "errors.wallBlocked": "hai bạn không thể viết lên tường của nhau.",
   "errors.wallUnavailable": "tường đó hiện không xem được.",
+  "errors.writeSomething": "Hãy viết gì đó trước đã.",
   "feed.appearanceNote": "Chỉ lưu trên trình duyệt này.",
   "feed.appearanceTitle": "Giao diện",
   "feed.bookmarkRemoved": "Đã xoá khỏi bài đã lưu.",

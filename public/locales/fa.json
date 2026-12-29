@@ -649,6 +649,7 @@
   "errors.verificationExpired": "مهلت این تأیید تمام شد. دوباره وارد شو.",
   "errors.wallBlocked": "بین شما دو نفر نمی‌شود روی دیوار پست گذاشت.",
   "errors.wallUnavailable": "آن دیوار در دسترس نیست.",
+  "errors.writeSomething": "اول یک چیزی بنویس!",
   "feed.appearanceNote": "فقط در همین مرورگر ذخیره می‌شود.",
   "feed.appearanceTitle": "ظاهر",
   "feed.bookmarkRemoved": "از پست‌های ذخیره‌شده‌ات برداشته شد.",

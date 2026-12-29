@@ -649,6 +649,7 @@
   "errors.verificationExpired": "এই ভেরিফিকেশনের সময় শেষ। আবার সাইন ইন করুন।",
   "errors.wallBlocked": "আপনাদের দুজনের মধ্যে ওয়াল পোস্ট চলবে না।",
   "errors.wallUnavailable": "সেই ওয়ালটা পাওয়া যাচ্ছে না।",
+  "errors.writeSomething": "আগে কিছু লিখুন।",
   "feed.appearanceNote": "শুধু এই ব্রাউজারে সংরক্ষিত।",
   "feed.appearanceTitle": "চেহারা",
   "feed.bookmarkRemoved": "আপনার সংরক্ষিত পোস্ট থেকে সরানো হয়েছে।",
