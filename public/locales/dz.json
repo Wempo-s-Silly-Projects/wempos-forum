@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "འཐུས་མི་གསརཔ་ཚུ་གིས་མཉམ་འབྲེལ་འབད་ཞིནམ་ལས་ དེ་འཕྲལ་ལས་བརྡ་བསྐུལ་ནང་ བྱོན་པ་ལེགས་སོ་ཟིན་བྲིས་གཅིག་ཐོབ་ཨིན།",
   "siteSettings.desc.welcomeMessageText": "བྱོན་པ་ལེགས་སོ་ཟིན་བྲིས་ཀྱི་དོན་ལུ་ཡིག་ཐིག་གཅིག ནང་སྒྲིག་ཅན་ལག་ལེན་འཐབ་ནི་ལུ་སྟོངམ་བཞག",
   "siteSettings.desc.translationUseGemma": "ཡིག་བཀོད་ཚུ་ m2m100 གི་ཚབ་ལུ་ Gemma 4 གིས་ རང་བཞིན་གྱིས་ སྐད་བསྒྱུར་འབད།",
-  "siteSettings.desc.translationOnDevice": "ལྷག་མཁན་རེ་རེའི་བརའུ་ཟར་ནང་ རིན་མེད་ཀྱི་ཁ་ཕྱེ་བའི་དཔེ་གཞི་ཚུ་གིས་ སྐད་བསྒྱུར་འབདཝ་ཨིན། ཉིན་རེའི་ཚད་མེད་ ཡིག་འབྲུ་ཚུ་ཡང་ ཁོང་གི་ཡོ་ཆས་ལས་ ནམ་ཡང་མི་ཐོན།",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "ཚེག་རྟགས་མཛེས་ཤོམ།",
   "siteSettings.label.loginRequired": "ནང་འཛུལ་དགོཔ་ཨིན།",
   "siteSettings.label.inviteOnly": "མགྲོན་འབོད་ཁོ་ན།",

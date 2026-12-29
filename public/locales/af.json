@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "nuwe lede kry een welkom-nota in hul kennisgewings net nadat hulle aangesluit het.",
   "siteSettings.desc.welcomeMessageText": "een reël gewone teks vir die welkom-nota. laat dit leeg vir die ingeboude een.",
   "siteSettings.desc.translationUseGemma": "Vertaal plasings outomaties met Gemma 4 in plaas van m2m100.",
-  "siteSettings.desc.translationOnDevice": "Plasings word in elke leser se eie blaaier vertaal met gratis oop modelle. Geen daaglikse limiet nie, en die teks verlaat nooit hul toestel nie.",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "mooi leestekens",
   "siteSettings.label.loginRequired": "aanmelding vereis",
   "siteSettings.label.inviteOnly": "slegs op uitnodiging",

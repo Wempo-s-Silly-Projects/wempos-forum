@@ -198,6 +198,8 @@ export const SETTINGS = Object.freeze([
   setting("welcome_message_text", "users", STRING, "", "welcomeMessageText", { maxLength: 200 }),
   // Auto-translate with Gemma instead of m2m100 (the translate module must be on too).
   setting("translation_use_gemma", "localization", BOOL, false, "translationUseGemma"),
+  // Readers' browsers translate by themselves (api/translate-models.js).
+  setting("translation_on_device", "localization", BOOL, false, "translationOnDevice", { public: true }),
 ]);
 
 const BY_KEY = new Map(SETTINGS.map((entry) => [entry.key, entry]));

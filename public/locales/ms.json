@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "ahli baharu terus dapat satu nota alu-aluan dalam pemberitahuan mereka selepas menyertai.",
   "siteSettings.desc.welcomeMessageText": "satu baris teks biasa untuk nota alu-aluan. biarkan kosong untuk guna yang terbina dalam.",
   "siteSettings.desc.translationUseGemma": "Terjemah siaran secara automatik dengan Gemma 4, bukan m2m100.",
-  "siteSettings.desc.translationOnDevice": "Hantaran diterjemah dalam pelayar setiap pembaca dengan model terbuka percuma. Tiada had harian, dan teks tidak pernah keluar dari peranti mereka.",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "tanda baca cantik",
   "siteSettings.label.loginRequired": "perlu log masuk",
   "siteSettings.label.inviteOnly": "jemputan sahaja",

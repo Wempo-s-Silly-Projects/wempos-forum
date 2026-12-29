@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "nye medlemmer får én velkomstnote i deres notifikationer, lige efter de er meldt ind.",
   "siteSettings.desc.welcomeMessageText": "én linje almindelig tekst til velkomstnoten. lad den være tom for at bruge den indbyggede.",
   "siteSettings.desc.translationUseGemma": "Oversæt opslag automatisk med Gemma 4 i stedet for m2m100.",
-  "siteSettings.desc.translationOnDevice": "Opslag bliver oversat i hver læsers egen browser med gratis åbne modeller. Ingen daglig grænse, og teksten forlader aldrig deres enhed.",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "pæn tegnsætning",
   "siteSettings.label.loginRequired": "log ind påkrævet",
   "siteSettings.label.inviteOnly": "kun med invitation",
