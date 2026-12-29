@@ -23,6 +23,7 @@
 /* global MutationObserver, document, window */
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { isDeepStrictEqual } from "node:util";
 import { BASE_URL, PASSWORD, closeBrowser, openBrowser, ownerIsSetUp, signUp, visitor } from "./visitor.js";
 
 // Playwright's own name, HeadlessChrome, counts as a robot here, and robots get a bare page.
@@ -130,7 +131,11 @@ test("the smaller pages say the same before and after the app is up, and ask not
     await page.goto(BASE_URL + path);
     await page.locator(".first-screen").waitFor({ state: "detached" });
     await page.locator("#main-content").locator("h1, h2").first().waitFor();
-    const drawn = await titles(page.locator("#main-content"));
+    // A guest's way in (js/members/index.js) comes a moment after the rest.
+    const deadline = performance.now() + 5000;
+    let drawn;
+    do drawn = await titles(page.locator("#main-content"));
+    while (!isDeepStrictEqual(drawn.slice(0, painted.length), painted) && performance.now() < deadline);
     assert.deepEqual(drawn.slice(0, painted.length), painted, path);
     assert.ok(!asked.includes(first), `${path} asked for ${first} again`);
     await close();
