@@ -32,7 +32,7 @@ export const LANG_TIE = 0.95;
 // ISO 639-3 (franc) -> the forum's locale file names (public/locales).
 // Macrolanguage members fold into the code the forum uses (Malay, Persian,
 // Norwegian, Estonian, Latvian, Swahili, Azerbaijani, Uzbek-free etc.).
-const TO_LOCALE: Readonly<Record<string, string>> = Object.freeze({
+const TO_LOCALE = Object.freeze({
   afr: "af", amh: "am", arb: "ar", azj: "az", bak: "ba", bel: "be", ben: "bn", bos: "bs", bul: "bg", cat: "ca",
   ces: "cs", cmn: "zh", dan: "da", deu: "de", ekk: "et", ell: "el", eng: "en", epo: "eo", eus: "eu", ewe: "ee",
   fin: "fi", fra: "fr", heb: "he", hin: "hi", hrv: "hr", hun: "hu", hye: "hy", ind: "id", ita: "it", jpn: "ja",
@@ -46,7 +46,7 @@ const TO_LOCALE: Readonly<Record<string, string>> = Object.freeze({
 // confuses short French with Norwegian and the like.
 const ONLY = Object.keys(TO_LOCALE);
 
-export function detectLanguage(text: string): string {
+export function detectLanguage(text) {
   const sample = [...String(text ?? "")].slice(0, LANG_MAX_CHARS).join("")
     .replace(/https?:\/\/\S+/g, " ").replace(/:[a-z0-9_+-]{1,40}:/gi, " ");
   if (sample.replace(/[\s\p{P}\p{S}\p{N}]/gu, "").length < LANG_MIN_CHARS) return "und";

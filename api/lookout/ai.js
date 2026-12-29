@@ -18,9 +18,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Lookout's AI stage (api/lookout/lookout.ts calls it). Two Cloudflare Clef
-// decision models, chosen 2026-12-26 for the free plan
-// (/mnt/project-files/lookout/research-models.md on the project's drive):
+// Lookout's AI stage (api/lookout/lookout.js calls it). Two Cloudflare Clef
+// decision models, chosen 2026-12-26 to fit the free plan:
 //   1. screen: Clef-flash reads a BATCH of posts and answers one yes/no
 //      ("noul") question per post: does it break the rules? ~1.2 neurons a post.
 //   2. judge: Clef (27B, stronger, ~6x the price) reads only the posts the
@@ -28,14 +27,12 @@
 // Decision models return probabilities for fixed options, never free text,
 // so there's nothing to parse or police. Member text is DATA: the policy says
 // so and the posts sit in `state`, never in the instructions.
-import { maskSpoilers } from "../core/spoilers.ts";
+import { CLEF, CLEF_JUDGE } from "../ai/model.js";
+import { maskSpoilers } from "../core/spoilers.js";
 
-export const SCREEN_MODEL = "@cf/cloudflare/clef-flash";
-export const JUDGE_MODEL = "@cf/cloudflare/clef";
-export const JUDGE_CLASSES = Object.freeze(["ok", "spam", "abuse", "threat", "personal_info"] as const);
-export type JudgeClass = typeof JUDGE_CLASSES[number];
-export type FlagKind = Exclude<JudgeClass, "ok">;
-export type JudgeAnswer = { readonly top: JudgeClass; readonly probabilities: Readonly<Record<JudgeClass, number>> };
+export const SCREEN_MODEL = CLEF;
+export const JUDGE_MODEL = CLEF_JUDGE;
+export const JUDGE_CLASSES = Object.freeze(["ok", "spam", "abuse", "threat", "personal_info"]);
 
 // Long posts are cut to head + tail: rule-breaking text is rarely only in the
 // middle, and it keeps one batch inside Clef-flash's window (24k tokens).
@@ -66,25 +63,23 @@ const JUDGE_CRITERIA = Object.freeze({
   personal_info: "Personal info: someone's private address, phone, email, ID or card numbers, or doxxing.",
 });
 
-export type AiPost = { readonly key: string; readonly text: string };
-
 // Head + tail cut that never splits a surrogate pair. Spoilers are masked
 // first, the same way every other AI path here sends text.
-export function clipForAi(text: string, max: number): string {
+export function clipForAi(text, max) {
   const chars = [...maskSpoilers(text)];
   if (chars.length <= max) return chars.join("");
   const head = Math.ceil(max * 0.7);
   return chars.slice(0, head).join("") + " [...] " + chars.slice(chars.length - (max - head)).join("");
 }
 
-const questionId = (key: string) => "p_" + key.replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 90);
+const questionId = (key) => "p_" + key.replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 90);
 
-function stateFor(posts: readonly AiPost[]) {
+function stateFor(posts) {
   return { policy: POLICY, posts: posts.map((post) => ({ id: questionId(post.key), text: post.text })) };
 }
 
-export function buildScreenInput(posts: readonly AiPost[]) {
-  const questions: Record<string, { type: "noul"; instructions: string }> = {};
+export function buildScreenInput(posts) {
+  const questions = {};
   for (const post of posts) {
     const id = questionId(post.key);
     questions[id] = { type: "noul", instructions: SCREEN_QUESTION.replaceAll("%ID%", id) };
@@ -92,8 +87,8 @@ export function buildScreenInput(posts: readonly AiPost[]) {
   return { model: "clef-flash", state: stateFor(posts), questions };
 }
 
-export function buildJudgeInput(posts: readonly AiPost[]) {
-  const questions: Record<string, { type: "choice"; instructions: string; criteria: typeof JUDGE_CRITERIA }> = {};
+export function buildJudgeInput(posts) {
+  const questions = {};
   for (const post of posts) {
     const id = questionId(post.key);
     questions[id] = { type: "choice", instructions: JUDGE_QUESTION.replaceAll("%ID%", id), criteria: JUDGE_CRITERIA };
@@ -101,19 +96,18 @@ export function buildJudgeInput(posts: readonly AiPost[]) {
   return { model: "clef", state: stateFor(posts), questions };
 }
 
-const unit = (value: unknown): number | null =>
+const unit = (value) =>
   typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1 ? value : null;
 
-type Answers = Record<string, { type?: unknown; noul?: unknown; choice?: unknown; probabilities?: Record<string, unknown> }>;
-const answersOf = (result: unknown): Answers | null => {
-  const answers = (result as { answers?: unknown } | null)?.answers;
-  return answers && typeof answers === "object" ? answers as Answers : null;
+const answersOf = (result) => {
+  const answers = result?.answers;
+  return answers && typeof answers === "object" ? answers : null;
 };
 
 // Probability of "breaks the rules" per post key. A missing or odd answer is
 // left out (the caller treats it as not checked, never as fine).
-export function parseScreen(result: unknown, posts: readonly AiPost[]): Map<string, number> {
-  const out = new Map<string, number>();
+export function parseScreen(result, posts) {
+  const out = new Map();
   const answers = answersOf(result);
   if (!answers) return out;
   for (const post of posts) {
@@ -124,8 +118,8 @@ export function parseScreen(result: unknown, posts: readonly AiPost[]): Map<stri
   return out;
 }
 
-export function parseJudge(result: unknown, posts: readonly AiPost[]): Map<string, JudgeAnswer> {
-  const out = new Map<string, JudgeAnswer>();
+export function parseJudge(result, posts) {
+  const out = new Map();
   const answers = answersOf(result);
   if (!answers) return out;
   for (const post of posts) {
@@ -139,14 +133,14 @@ export function parseJudge(result: unknown, posts: readonly AiPost[]): Map<strin
       probabilities[name] = value;
     }
     if (broken) continue;
-    const top = JUDGE_CLASSES.reduce<JudgeClass>((best, name) => (probabilities[name] > probabilities[best] ? name : best), "ok");
+    const top = JUDGE_CLASSES.reduce((best, name) => (probabilities[name] > probabilities[best] ? name : best), "ok");
     if (probabilities[top] === 0) continue;
     out.set(post.key, { top, probabilities });
   }
   return out;
 }
 
-export function inputTokens(result: unknown): number | null {
-  const tokens = Number((result as { usage?: { input_tokens?: unknown } } | null)?.usage?.input_tokens);
+export function inputTokens(result) {
+  const tokens = Number(result?.usage?.input_tokens);
   return Number.isSafeInteger(tokens) && tokens >= 0 ? tokens : null;
 }

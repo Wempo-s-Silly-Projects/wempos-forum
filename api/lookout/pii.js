@@ -20,9 +20,7 @@
 
 // Personal-information rules: emails, phones, cards, IBANs, US SSNs, IP
 // addresses, street addresses and "here is where they live" phrasing.
-import { finding, maskMiddle, matches, mergeSpans, overlaps, phrases, snippet, type Finding, type Post } from "./text.ts";
-
-type Span = readonly [number, number];
+import { finding, maskMiddle, matches, mergeSpans, overlaps, phrases, snippet } from "./text.js";
 
 const EMAIL = /(?<![\w.%+-])([\w.%+-]{1,64})@((?:[a-z0-9-]{1,63}\.){1,8}[a-z]{2,24})(?![a-z0-9-])/gi;
 const EMAIL_SPELLED =
@@ -31,11 +29,11 @@ const SPELLED_AT = /[[({] ?at ?[\])}]/i;
 const ROLE_MAILBOX = /^(?:support|info|help|contact|press|abuse|admin|sales|hello|team|privacy|security|legal|no-?reply)$/i;
 const OWN = /(?:\bmy|\bmein(?:e)?|\bmi|\bmon|\bmeu|\bmoja?|\bмой)\s[\p{L}\s-]{0,20}$|(?:reach|contact|email|text|call) me\b[^.\n]{0,20}$/iu;
 
-function isOwn(raw: string, start: number): boolean {
+function isOwn(raw, start) {
   return OWN.test(raw.slice(Math.max(0, start - 40), start));
 }
 
-function emails(post: Post, out: Finding[]): void {
+function emails(post, out) {
   // Cheap pre-checks: most posts have neither an "@" nor a spelled-out "(at)".
   const patterns = [...(post.raw.includes("@") ? [EMAIL] : []), ...(SPELLED_AT.test(post.raw) ? [EMAIL_SPELLED] : [])];
   for (const re of patterns) {
@@ -56,7 +54,7 @@ function emails(post: Post, out: Finding[]): void {
 const CARD = /(?<![\w.+-])\d(?:[ -]?\d){12,18}(?![\w-]|\.\d)/g;
 const CARD_PREFIX = /^(?:4|5[1-5]|2[2-7]|3[0-8]|6(?:011|5|2))/;
 
-function luhn(digits: string): boolean {
+function luhn(digits) {
   let sum = 0;
   for (let i = 0; i < digits.length; i++) {
     let d = digits.charCodeAt(digits.length - 1 - i) - 48;
@@ -66,7 +64,7 @@ function luhn(digits: string): boolean {
   return sum % 10 === 0;
 }
 
-function cards(post: Post, out: Finding[], used: Span[]): void {
+function cards(post, out, used) {
   for (const m of post.raw.matchAll(CARD)) {
     const digits = m[0].replace(/[ -]/g, "");
     const end = m.index + m[0].length;
@@ -78,13 +76,13 @@ function cards(post: Post, out: Finding[], used: Span[]): void {
 }
 
 const IBAN = /(?<![A-Za-z0-9])[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}/g;
-const IBAN_LENGTHS: Readonly<Record<string, number>> = {
+const IBAN_LENGTHS = {
   AD: 24, AE: 23, AT: 20, BE: 16, BG: 22, BR: 29, CH: 21, CY: 28, CZ: 24, DE: 22, DK: 18, EE: 20, ES: 24, FI: 18,
   FR: 27, GB: 22, GR: 27, HR: 21, HU: 28, IE: 22, IL: 23, IS: 26, IT: 27, LI: 21, LT: 20, LU: 20, LV: 21, MT: 31,
   NL: 18, NO: 15, PL: 28, PT: 25, RO: 24, SA: 24, SE: 24, SI: 19, SK: 24, TR: 26, UA: 29,
 };
 
-function mod97(iban: string): boolean {
+function mod97(iban) {
   let rest = 0;
   for (const c of iban.slice(4) + iban.slice(0, 4)) {
     const v = parseInt(c, 36);
@@ -93,7 +91,7 @@ function mod97(iban: string): boolean {
   return rest === 1;
 }
 
-function ibans(post: Post, out: Finding[], used: Span[]): void {
+function ibans(post, out, used) {
   for (const m of post.raw.matchAll(IBAN)) {
     const length = IBAN_LENGTHS[m[0].slice(0, 2)];
     const compact = m[0].replace(/ /g, "").slice(0, length);
@@ -108,7 +106,7 @@ function ibans(post: Post, out: Finding[], used: Span[]): void {
 const SSN = /(?<![\w.-])(?!000|666|9)\d{3}([- ]?)(?!00)\d{2}\1(?!0000)\d{4}(?![\w-]|\.\d)/g;
 const SSN_CONTEXT = /\bssn\b|social security|social insurance|seguro social|seguridad social/i;
 
-function ssns(post: Post, out: Finding[], used: Span[]): void {
+function ssns(post, out, used) {
   if (!SSN_CONTEXT.test(post.raw)) return;
   for (const m of post.raw.matchAll(SSN)) {
     used.push([m.index, m.index + m[0].length]);
@@ -123,7 +121,7 @@ const IPV4_HARMLESS = /^(?:0\.|10\.|127\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2
 const VERSION_BEFORE = /(?:\bv|\bver(?:sion)?|\brelease|\bbuild|\bupdate|\bpatch|\bfirmware|\bdriver)[ .:=]{0,3}$/i;
 const IPV6 = /(?<![\w:.])[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}(?![\w:])/gi;
 
-function isPublicIpv6(s: string): boolean {
+function isPublicIpv6(s) {
   const groups = s.split(":");
   const filled = groups.filter((g) => g !== "").length;
   const compressed = s.includes("::");
@@ -131,7 +129,7 @@ function isPublicIpv6(s: string): boolean {
   return /\d/.test(s) && !/^(?:fe80|f[cd][0-9a-f]{2}|2001:0?db8):/i.test(s);
 }
 
-function ips(post: Post, out: Finding[], used: Span[]): void {
+function ips(post, out, used) {
   for (const m of post.raw.matchAll(IPV4)) {
     const before = post.raw.slice(Math.max(0, m.index - 30), m.index);
     if (IPV4_HARMLESS.test(m[0]) || VERSION_BEFORE.test(before)) continue;
@@ -152,7 +150,7 @@ function ips(post: Post, out: Finding[], used: Span[]): void {
 // ---- phone numbers ----
 
 const PHONE = /(?<![\w+#=/.,:$€£¥-])(?:\+ ?|00)?\(?\d(?:[ .()/-]{0,2}\d){6,16}(?![\w=/]|[.,:-]\d)/g;
-const NATIONAL: readonly RegExp[] = [
+const NATIONAL = [
   /^\(?[2-9]\d{2}\)?[ .-]?[2-9]\d{2}[.-]\d{4}$/, // North America: (415) 555-0132
   /^\([2-9]\d{2}\) ?[2-9]\d{2} \d{4}$/,
   /^07\d{3} ?\d{3} ?\d{3}$/, // UK mobile
@@ -164,7 +162,7 @@ const PHONE_WORDS =
 const DATE_LIKE = /^(?:\d{4}([-./ ])\d{1,2}\1\d{1,2}|\d{1,2}([-./])\d{1,2}\2(?:19|20)\d{2})(?!\d)|^(?:19|20)\d\d ?[-/] ?(?:19|20)\d\d$/;
 const MONEY_AFTER = /^ ?(?:[$€£¥]|usd|eur|gbp|zł|руб|points?|coins?|xp|views|subs)/i;
 
-function phoneScore(raw: string, text: string, start: number): number {
+function phoneScore(raw, text, start) {
   const digits = text.replace(/\D/g, "");
   // A bare "00…" run is more often a zero-padded ID than a phone number.
   const international = text.startsWith("+") || /^00[1-9]\d{0,2}[ .()/-]/.test(text);
@@ -177,7 +175,7 @@ function phoneScore(raw: string, text: string, start: number): number {
   return PHONE_WORDS.test(raw.slice(Math.max(0, start - 40), start)) ? 0.6 : 0;
 }
 
-function phones(post: Post, out: Finding[], used: readonly Span[]): void {
+function phones(post, out, used) {
   const taken = mergeSpans([...used, ...post.linkSpans]);
   for (const m of post.raw.matchAll(PHONE)) {
     const end = m.index + m[0].length;
@@ -199,7 +197,7 @@ function phones(post: Post, out: Finding[], used: readonly Span[]): void {
 
 const NAME = "\\p{Lu}[\\p{L}'’.-]{0,30}";
 const LINK_WORDS = "(?:(?:de|del|da|do|dos|das|di|du|des|la|le|las|los|della|degli) |l'|d')?";
-const STREETS: readonly RegExp[] = [
+const STREETS = [
   // English: 42 Maple Hollow Road
   `\\d(?<![\\p{L}\\p{N}]\\d)\\d{0,4}[a-z]? (?:${NAME} ){1,3}(?:Street|St|Road|Rd|Avenue|Ave|Lane|Ln|Drive|Dr|Court|Ct|Boulevard|Blvd|Way|Close|Crescent|Terrace|Place)(?![\\p{L}])`,
   // French: 12 bis rue des Lilas
@@ -216,9 +214,9 @@ const HOME_WORDS = phrases([
 ]);
 const POSTCODE = /(?<![\w-])(?:[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}|(?:[A-Z]{2} |\d{2}-)\d{3,5}|\d{5}(?= \p{Lu}))(?![\w-])/u;
 
-function addresses(post: Post, out: Finding[]): void {
+function addresses(post, out) {
   if (!/\d/.test(post.raw)) return;
-  let context: boolean | undefined;
+  let context;
   for (const re of STREETS) {
     for (const m of matches(re, post.raw)) {
       context ??= !matches(HOME_WORDS, post.folded).next().done || POSTCODE.test(post.raw);
@@ -243,13 +241,13 @@ const DOXXING = phrases([
   "onun (?:adresi|numarasi) (?:bu|su)", "(?:ini )?alamat rumahnya (?:di|ada)", "ini nomor (?:dia|hpnya)",
 ]);
 
-function doxxing(post: Post, out: Finding[]): void {
+function doxxing(post, out) {
   for (const m of matches(DOXXING, post.folded)) out.push(finding("personal_info", "doxxing-phrase", 0.6, snippet(m[0])));
 }
 
-export function personalInfo(post: Post): Finding[] {
-  const out: Finding[] = [];
-  const used: Span[] = [];
+export function personalInfo(post) {
+  const out = [];
+  const used = [];
   emails(post, out);
   cards(post, out, used);
   ibans(post, out, used);

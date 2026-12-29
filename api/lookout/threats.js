@@ -21,20 +21,11 @@
 // Threats of violence and "go hurt yourself" messages, plus a tiny set of slurs
 // aimed straight at the reader. Precision over recall: the AI stage covers the
 // rest. Game talk and quoted words score low instead of being dropped.
-import { finding, matches, overlaps, phrases, snippet, type Finding, type FindingKind, type Post } from "./text.ts";
-
-type Rule = {
-  kind: FindingKind;
-  rule: string;
-  score: number;
-  /** How much of the score survives next to game talk or "lol". */
-  banter: number;
-  re: RegExp;
-};
+import { finding, matches, overlaps, phrases, snippet } from "./text.js";
 
 const I_WILL = "(?:i(?:'ll| will|'m going to| am going to|'m gonna| am gonna|m gonna| gonna|ma|'ma)|imma)";
 
-const RULES: readonly Rule[] = [
+const RULES = [
   { kind: "threat", rule: "violence-threat", score: 0.85, banter: 0.3, re: phrases([
     `${I_WILL} (?:fucking |actually )?(?:kill|murder|stab|shoot|strangle|behead) (?:you|u|ya|your (?:family|mom|mum|dad))(?! (?:a |an |some |the |my )?(?:message|msg|dm|pm|text|email|link|invite|friend request))`,
     "te voy a matar", "voy a matarte", "te matare",
@@ -89,8 +80,8 @@ const REPORTED = /(?:\b(?:he|she|they|someone|somebody|people) (?:said|says|told
 
 const WINDOW = 90;
 
-export function threats(post: Post): Finding[] {
-  const out: Finding[] = [];
+export function threats(post) {
+  const out = [];
   const text = post.folded;
   for (const { kind, rule, score, banter, re } of RULES) {
     for (const m of matches(re, text)) {

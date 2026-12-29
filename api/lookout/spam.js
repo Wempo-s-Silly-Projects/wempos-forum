@@ -20,12 +20,12 @@
 
 // Spam rules: what the links look like, who is posting them, repeated text and
 // well-known scam wording (en es pt fr de ru pl id tr).
-import { finding, maskMiddle, matches, overlaps, phrases, snippet, type Finding, type Post } from "./text.ts";
+import { finding, maskMiddle, matches, overlaps, phrases, snippet } from "./text.js";
 
 const SHORTENER = /^(?:https?:\/\/)?(?:www\.)?(?:bit\.ly|tinyurl\.com|goo\.gl|t\.co|is\.gd|cutt\.ly|rb\.gy|shorturl\.at|ow\.ly|buff\.ly|tiny\.cc|rebrand\.ly)\//i;
 const INVITE = /^(?:https?:\/\/)?(?:www\.)?(?:discord\.gg|discord(?:app)?\.com\/invite|t\.me|chat\.whatsapp\.com|wa\.me)\//i;
 
-const CATEGORIES: readonly (readonly [rule: string, base: number, re: RegExp])[] = [
+const CATEGORIES = [
   ["crypto", 0.45, phrases([
     "crypto (?:giveaway|signals|investment|investing|trading platform)", "claim (?:your )?(?:free )?air ?drop", "airdrop is live",
     "double your (?:bitcoin|btc|eth|crypto|money)", "guaranteed (?:daily )?(?:profits?|returns)", "seed phrase",
@@ -65,11 +65,11 @@ const CATEGORIES: readonly (readonly [rule: string, base: number, re: RegExp])[]
   ])],
 ];
 
-function domainOf(link: string): string {
+function domainOf(link) {
   return link.replace(/^https?:\/\//i, "").split(/[/?#]/)[0] ?? "";
 }
 
-function links(post: Post, out: Finding[]): void {
+function links(post, out) {
   const fresh = post.isNewAuthor;
   if (fresh && post.linkCount >= 3) out.push(finding("spam", "link-heavy-new-account", 0.75, `${post.linkCount} links`));
   else if (post.linkCount >= 8) out.push(finding("spam", "link-heavy", 0.4, `${post.linkCount} links`));
@@ -79,9 +79,9 @@ function links(post: Post, out: Finding[]): void {
   }
 }
 
-function wording(post: Post, out: Finding[]): void {
+function wording(post, out) {
   const hasLink = post.links.length > 0;
-  const hits: { rule: string; base: number; text: string; index: number }[] = [];
+  const hits = [];
   for (const [rule, base, re] of CATEGORIES) {
     const m = matches(re, post.folded).next().value;
     if (m) hits.push({ rule, base, text: m[0], index: m.index });
@@ -97,7 +97,7 @@ const CHAR_RUN = /([^\s\-=_*#~.`|+])\1{29,}/u;
 const WORD_RUN_LENGTH = 15;
 
 /** The first word written `WORD_RUN_LENGTH` times in a row, if any. */
-function repeatedWord(text: string): string | undefined {
+function repeatedWord(text) {
   let last = "";
   let count = 0;
   for (const word of text.split(/\s+/)) {
@@ -108,12 +108,12 @@ function repeatedWord(text: string): string | undefined {
   return undefined;
 }
 
-function repetition(post: Post, out: Finding[]): void {
+function repetition(post, out) {
   const run = CHAR_RUN.exec(post.raw);
   if (run) out.push(finding("spam", "repeated-characters", 0.3, `${run[0].slice(0, 8)}…`));
   const word = repeatedWord(post.folded);
   if (word) out.push(finding("spam", "repeated-word", 0.4, maskMiddle(word, 8, 0)));
-  const seen = new Map<string, number>();
+  const seen = new Map();
   for (const line of post.folded.split("\n")) {
     const key = line.trim();
     if (key.length < 8 || key.startsWith("|")) continue;
@@ -123,7 +123,7 @@ function repetition(post: Post, out: Finding[]): void {
   }
 }
 
-function shouting(post: Post, out: Finding[]): void {
+function shouting(post, out) {
   if (post.links.length === 0) return;
   const prose = post.raw.replace(/https?:\/\/[^\s]+/gi, "");
   const upper = prose.match(/\p{Lu}/gu)?.length ?? 0;
@@ -133,8 +133,8 @@ function shouting(post: Post, out: Finding[]): void {
   }
 }
 
-export function spam(post: Post): Finding[] {
-  const out: Finding[] = [];
+export function spam(post) {
+  const out = [];
   links(post, out);
   wording(post, out);
   repetition(post, out);

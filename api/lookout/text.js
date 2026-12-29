@@ -20,31 +20,6 @@
 
 // Shared types and string helpers for the Lookout first-stage detectors.
 
-export type FindingKind = "personal_info" | "spam" | "threat" | "abuse";
-
-export type Finding = {
-  kind: FindingKind;
-  rule: string;
-  /** 0..1, how sure the rule is. Admins decide; nothing acts on this alone. */
-  score: number;
-  /** Short masked snippet: never a whole email, phone, card or account number. */
-  evidence: string;
-};
-
-export type Post = {
-  /** Title and body together. */
-  raw: string;
-  /** Lowercased, accent-free copy of `raw` for phrase matching. */
-  folded: string;
-  /** Ranges of `folded` that quote someone else (">" lines and quote marks). */
-  quotes: readonly (readonly [number, number])[];
-  /** URLs and bare link-like domains found in `raw`. */
-  links: readonly string[];
-  linkSpans: readonly (readonly [number, number])[];
-  linkCount: number;
-  isNewAuthor: boolean;
-};
-
 const INVISIBLE = /[\u00ad\u200b-\u200f\u2060\ufeff]/g;
 
 /**
@@ -52,7 +27,7 @@ const INVISIBLE = /[\u00ad\u200b-\u200f\u2060\ufeff]/g;
  * patterns go through this too (Cyrillic й/ё fold the same way on both sides),
  * so they must not use upper-case regex escapes such as \S or \B.
  */
-export function fold(s: string): string {
+export function fold(s) {
   return s
     .replace(INVISIBLE, "")
     .normalize("NFD")
@@ -67,7 +42,7 @@ export function fold(s: string): string {
  * matches through `matches()`, which checks the start. A leading lookbehind made
  * V8 about ten times slower here.
  */
-export function phrases(list: readonly string[]): RegExp {
+export function phrases(list) {
   const body = list.map((p) => fold(p)).join("|");
   return new RegExp(`(?:${body})(?![\\p{L}\\p{N}])`, "gu");
 }
@@ -75,7 +50,7 @@ export function phrases(list: readonly string[]): RegExp {
 const WORD_CHAR = /[\p{L}\p{N}]/u;
 
 /** Matches of a global regex that don't start in the middle of a word. */
-export function* matches(re: RegExp, text: string): Generator<RegExpExecArray> {
+export function* matches(re, text) {
   re.lastIndex = 0;
   let from = 0;
   for (;;) {
@@ -91,30 +66,28 @@ export function* matches(re: RegExp, text: string): Generator<RegExpExecArray> {
   }
 }
 
-export function finding(kind: FindingKind, rule: string, score: number, evidence: string): Finding {
+export function finding(kind, rule, score, evidence) {
   const clamped = Math.round(Math.min(1, Math.max(0, score)) * 100) / 100;
   return { kind, rule, score: clamped, evidence };
 }
 
 /** Keeps a few characters at each end and hides the rest. */
-export function maskMiddle(s: string, head = 2, tail = 2): string {
+export function maskMiddle(s, head = 2, tail = 2) {
   if (s.length <= head + tail) return "***";
   return `${s.slice(0, head)}***${s.slice(s.length - tail)}`;
 }
 
 /** For phrase evidence: trims it and blanks any email or long number inside. */
-export function snippet(s: string): string {
+export function snippet(s) {
   return s
     .slice(0, 60)
     .replace(/[\w.%+-]{1,64}@[\w.-]{1,80}/g, "***@***")
     .replace(/\d(?:[ .()-]?\d){3,}/g, "***");
 }
 
-type Span = readonly [start: number, end: number];
-
 /** Sorted spans with the overlapping ones joined, ready for `overlaps()`. */
-export function mergeSpans(spans: readonly Span[]): Span[] {
-  const out: Span[] = [];
+export function mergeSpans(spans) {
+  const out = [];
   for (const [start, end] of [...spans].sort((a, b) => a[0] - b[0])) {
     const last = out.at(-1);
     if (last && start < last[1]) out[out.length - 1] = [last[0], Math.max(last[1], end)];
@@ -128,7 +101,7 @@ export function mergeSpans(spans: readonly Span[]): Span[] {
  * `matchAll` gives, or `mergeSpans`): it is a binary search, because a post
  * full of quotes and matches made a plain scan quadratic.
  */
-export function overlaps(spans: readonly Span[], start: number, end: number): boolean {
+export function overlaps(spans, start, end) {
   let low = 0;
   let high = spans.length;
   while (low < high) {
