@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "ni atendas la gepatron",
   "kids.statusTicked": "la gepatro diris jes, ni atendas la subskribitan formularon",
   "kids.statusApproved": "aprobita",
-<<<<<<< HEAD
   "polytoria.run": "ruli antaŭrigardon",
   "polytoria.stop": "haltigi",
   "polytoria.note": "nur antaŭrigardo: montras, kion ĉi tiu skripto presas, ne ludebla ludo",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "daŭris tro longe, do la antaŭrigardo haltigis ĝin",
   "polytoria.crashed": "la antaŭrigardo kraŝis :(",
   "polytoria.loadFailed": "la antaŭrigardo ne ŝargiĝis :( ĉu reprovi?",
-  "import.intro": "ĉi tio kopias la publikan historion de via servilo en vian forumon. faru tion nur kun la konsento de la posedanto de la servilo, kaj unue informu viajn membrojn.",
-=======
   "import.untried": "ankoraŭ neniu vera komunumo uzis ĉi tion. kiam ĝi finiĝos, kontrolu la liston de mankantaĵoj antaŭ ol malfermi vian kopion al iu ajn.",
   "import.intro": "ĉi tio kopias la publikan historion de via servilo aŭ malnova forumo en vian forumon. faru tion nur kun la konsento de ĝia posedanto, kaj unue informu viajn membrojn.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. kie nun estas via komunumo?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. faru vian propran roboton",

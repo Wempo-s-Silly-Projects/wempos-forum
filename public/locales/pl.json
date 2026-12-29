@@ -2508,7 +2508,6 @@
   "kids.statusWaiting": "czekamy na rodzica",
   "kids.statusTicked": "rodzic się zgodził, czekamy na podpisany formularz",
   "kids.statusApproved": "zatwierdzona",
-<<<<<<< HEAD
   "polytoria.run": "uruchom podgląd",
   "polytoria.stop": "zatrzymaj",
   "polytoria.note": "tylko podgląd: pokazuje, co wypisuje ten skrypt, to nie jest grywalna gra",
@@ -2521,11 +2520,8 @@
   "polytoria.timedOut": "trwało za długo, więc podgląd to zatrzymał",
   "polytoria.crashed": "podgląd się wysypał :(",
   "polytoria.loadFailed": "podgląd się nie załadował :( spróbować jeszcze raz?",
-  "import.intro": "to kopiuje publiczną historię twojego serwera na twoje forum. rób to tylko za zgodą właściciela serwera i najpierw uprzedź członków.",
-=======
   "import.untried": "żadna prawdziwa społeczność jeszcze tego nie używała. gdy się skończy, sprawdź listę braków, zanim otworzysz swoją kopię dla kogokolwiek.",
   "import.intro": "to kopiuje publiczną historię twojego serwera albo starego forum na twoje forum. rób to tylko za zgodą właściciela i najpierw uprzedź członków.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. gdzie jest teraz twoja społeczność?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. zrób własnego bota",

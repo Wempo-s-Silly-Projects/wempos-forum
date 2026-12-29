@@ -18,21 +18,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-<<<<<<< HEAD:tests/release/gate.test.ts
-// scripts/release/gate.ts against real throwaway git repositories. What it says
-// about wrangler's settings is in gate-config.test.ts.
-=======
 // scripts/release/gate.js against real throwaway git repositories.
->>>>>>> origin/claude/project-thread-d14gsv:tests/release/gate.test.js
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-<<<<<<< HEAD:tests/release/gate.test.ts
-import { askLiveCommit, formatGate, isGreen } from "../../scripts/release/gate.ts";
-import { createGit, readAt, type Git } from "../../scripts/release/gate/git.ts";
-import { assertStops, run, setup, TABLE } from "./gate-setup.ts";
-=======
 import { askLiveCommit, createGate, formatGate, isGreen } from "../../scripts/release/gate.js";
 import { createGit } from "../../scripts/release/gate/git.js";
 import { CONFIG, fakeClock, fakeGitHub, GREEN, makeRepo } from "./gate-fixtures.js";
@@ -55,7 +45,6 @@ function assertStops(results, name, detail) {
   assert.deepEqual(stopped.map((result) => result.name), [name], formatGate(results));
   assert.match(stopped[0]?.detail ?? "", detail);
 }
->>>>>>> origin/claude/project-thread-d14gsv:tests/release/gate.test.js
 
 test("a clean fast-forward with additions only is green", async (t) => {
   const state = setup(t);
@@ -124,8 +113,6 @@ test("the vendor cache may be there, another commit may not", async (t) => {
   assertStops(await run(state, state.live), "checkout", /the checkout is at/);
 });
 
-<<<<<<< HEAD:tests/release/gate.test.ts
-=======
 const CONFIG_CASES = [
   ["another worker", 'name = "wempos-forum"\n', 'name = "other"\n', "same worker", /top-level name/],
   ["another route", '"wempos-forum.com", c', '"www.wempos-forum.com", c', "same worker", /top-level routes/],
@@ -178,7 +165,6 @@ test("whatever makes wrangler read another config stops", async (t) => {
   assertStops(await run(state, ignoring), "release settings", /would be used instead/);
 });
 
->>>>>>> origin/claude/project-thread-d14gsv:tests/release/gate.test.js
 test("shipped migrations can't change, vanish or be renamed", async (t) => {
   const state = setup(t);
   const edited = state.repo.commit({ "migrations/0001_a.sql": `${TABLE}-- a note\n` });
@@ -211,22 +197,4 @@ test("the live commit comes from /api/version, and anything unclear stops", asyn
   await assert.rejects(askLiveCommit("forum", git, answer({ commit: "abcdef12" })), /names no commit/);
   await assert.rejects(askLiveCommit("forum", git, answer({}, 503)), /503; pass --live/);
   await assert.rejects(askLiveCommit("forum", git, () => Promise.reject(new Error("offline"))), /didn't answer/);
-});
-
-test("a full SHA's files are read once, a failed read or a name again", async () => {
-  const asked: string[] = [];
-  let broken = true;
-  const git: Git = (args) => {
-    asked.push(args.join(" "));
-    return Promise.resolve(broken ? { status: 1, stdout: "", stderr: "no" } : { status: 0, stdout: "text", stderr: "" });
-  };
-  const sha = "a".repeat(40);
-  await assert.rejects(readAt(git, sha, "a.txt"), /failed/);
-  broken = false;
-  assert.deepEqual([await readAt(git, sha, "a.txt"), await readAt(git, sha, "a.txt")], ["text", "text"]);
-  assert.equal(asked.length, 2);
-  await readAt(git, sha, "b.txt");
-  await readAt(git, "HEAD", "a.txt");
-  await readAt(git, "HEAD", "a.txt");
-  assert.equal(asked.length, 5);
 });

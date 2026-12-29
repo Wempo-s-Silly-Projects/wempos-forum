@@ -79,21 +79,12 @@ hide never edits or deletes the content — lift it and everything comes back.
 
 Members and staff sign in on the forum itself, at `/signin`
 (`POST /api/auth/login`, then `/api/auth/totp` when 2FA is on; new accounts
-<<<<<<< HEAD
-use `POST /api/auth/register`). Wempo Accounts
-(<https://accounts.wempos-forum.com>), a separate worker on the same database,
-is employee-only single sign-on: it never sees password hashes, it asks this
-worker (`api/internal-entrypoints.ts`, `api/relay.ts`) to check a password over
-a private service binding guarded by its own key, and sends the employee back with a
-one-time ticket the forum redeems (`api/accounts.ts`).
-=======
 use `POST /api/auth/register`). There is no other way in.
 
 `api/relay.js` is not part of that. Wempo's Blog still signs people in through
 Wempo Accounts, a separate worker on the same database that never sees password
 hashes: it asks the relay to check a password, guarded by the shared secret
 `RELAY_TOKEN`. The relay goes away when the blog signs people in by itself.
->>>>>>> origin/claude/project-thread-d14gsv
 
 **Accounts v2 (deadline Feb 1, 2027).** `users.account_version` marks each account: 1 for legacy
 accounts, 2 once upgraded (new sign-ups start at 2). Upgrading is

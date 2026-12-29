@@ -18,13 +18,7 @@ Everybody signs in on the forum itself, members and staff alike. There is no oth
 | Passkey | `POST /api/auth/passkey/options`, then `POST /api/auth/passkey` | `api/passkeys.js` |
 | Old accounts moving to v2 | Settings | `api/accounts-v2.js` |
 
-<<<<<<< HEAD
-## The relay is load-bearing
-- Accounts never holds `PASSWORD_PEPPER` or sees hashes; it calls the forum's `SignInRelay` entrypoint (`api/internal-entrypoints.ts`, handlers in `api/relay.ts`): `/password-verify`, `/totp-verify`, `/sessions-end`. The binding's `props.caller` names the caller and each caller has its own key (`RELAY_KEYS_ACCOUNTS` is a space-separated list, so keys rotate). Tests: `tests/relay.test.ts`, `tests/service-entrypoints.test.ts`, and the local lab in `lab/sign-in/`.
-- Dropping the `SignInRelay` export from worker.ts breaks ALL Accounts sign-ins (the relay went missing once, 2026-11-20). It is never on the internet: `curl -X POST https://wempos-forum.com/api/relay/password-verify` must be a 404.
-=======
 The pages (`/signin`, sign-up, settings) are in `public/js/members/`.
->>>>>>> origin/claude/project-thread-d14gsv
 
 ## Sessions
 - The cookie is `__Host-wempo_session`. A session row stores `sha256(token)` and `csrf_token` (`api/core/auth.js`).

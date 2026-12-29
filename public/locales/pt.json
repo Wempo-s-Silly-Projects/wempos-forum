@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "aguardando o responsável",
   "kids.statusTicked": "o responsável disse sim, aguardando o formulário assinado",
   "kids.statusApproved": "aprovado",
-<<<<<<< HEAD
   "polytoria.run": "executar prévia",
   "polytoria.stop": "parar",
   "polytoria.note": "só uma prévia: mostra o que este script imprime, não é um jogo jogável",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "demorou demais, então a prévia parou",
   "polytoria.crashed": "a prévia travou :(",
   "polytoria.loadFailed": "a prévia não carregou :( tentar de novo?",
-  "import.intro": "isso copia o histórico público do seu servidor para o seu fórum. só faça com o ok do dono do servidor, e avise seus membros antes.",
-=======
   "import.untried": "nenhuma comunidade real usou isto ainda. quando terminar, confira a lista do que falta antes de abrir sua cópia para alguém.",
   "import.intro": "isso copia o histórico público do seu servidor ou fórum antigo para o seu fórum. só faça com o ok do dono, e avise seus membros antes.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. onde sua comunidade está agora?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. crie seu próprio bot",

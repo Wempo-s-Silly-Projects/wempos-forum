@@ -106,14 +106,8 @@ written: a phone lying on a table is anyone's to read.
 - When an event has more devices than it can send to, everyone's newest device
   goes first, and people who were mentioned or replied to go before followers.
 - At most 10 devices per member (the oldest is dropped), and at most 10
-<<<<<<< HEAD
-  pushes per event (`MAX_PUSH_SENDS_PER_EVENT`). This leaves extra CPU headroom
-  for Web Push signing and encryption; each event costs 2 database calls and
-  up to 5 outbound requests, inside the free plan's 50.
-=======
   pushes per event (`MOST_SENDS` in `api/push.js`). Each event costs 2 database
   calls and up to 10 outbound requests, inside the free plan's 50.
->>>>>>> origin/claude/project-thread-d14gsv
 - A push service answering 404 or 410 means the browser dropped the
   subscription: that device row is deleted. Other errors keep it.
 - The Worker only calls known push services (FCM, Mozilla, Apple, Windows):

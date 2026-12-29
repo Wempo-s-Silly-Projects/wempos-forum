@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "inamsubiri mzazi",
   "kids.statusTicked": "mzazi amekubali, inasubiri fomu iliyosainiwa",
   "kids.statusApproved": "limeidhinishwa",
-<<<<<<< HEAD
   "polytoria.run": "endesha onyesho",
   "polytoria.stop": "simamisha",
   "polytoria.note": "onyesho tu: linaonyesha hati hii inachapisha nini, si mchezo wa kuchezwa",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "ilichukua muda mrefu mno, kwa hiyo onyesho likaisimamisha",
   "polytoria.crashed": "onyesho limeanguka :(",
   "polytoria.loadFailed": "onyesho halikupakia :( tujaribu tena?",
-  "import.intro": "hii inanakili historia ya hadharani ya seva yako kwenye jukwaa lako. fanya hivyo tu kwa ruhusa ya mmiliki wa seva, na uwaambie wanachama wako kwanza.",
-=======
   "import.untried": "hakuna jumuiya halisi iliyotumia hii bado. ikimaliza, angalia orodha ya vinavyokosekana kabla ya kumfungulia mtu yeyote nakala yako.",
   "import.intro": "hii inanakili historia ya hadharani ya seva yako au jukwaa lako la zamani kwenye jukwaa lako. fanya hivyo tu kwa ruhusa ya mmiliki, na uwaambie wanachama wako kwanza.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. jumuiya yako iko wapi sasa?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. tengeneza boti yako mwenyewe",

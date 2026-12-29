@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "in attesa del genitore",
   "kids.statusTicked": "il genitore ha detto di sì, in attesa del modulo firmato",
   "kids.statusApproved": "approvata",
-<<<<<<< HEAD
   "polytoria.run": "avvia anteprima",
   "polytoria.stop": "ferma",
   "polytoria.note": "solo un’anteprima: mostra cosa stampa questo script, non è un gioco giocabile",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "ci ha messo troppo, quindi l’anteprima l’ha fermato",
   "polytoria.crashed": "l’anteprima si è bloccata :(",
   "polytoria.loadFailed": "l’anteprima non si è caricata :( riprovi?",
-  "import.intro": "questo copia la cronologia pubblica del tuo server nel tuo forum. fallo solo con l'ok del proprietario del server, e avvisa prima i tuoi membri.",
-=======
   "import.untried": "nessuna comunità vera l'ha ancora usato. quando ha finito, controlla l'elenco di ciò che manca prima di aprire la tua copia a chiunque.",
   "import.intro": "questo copia la cronologia pubblica del tuo server o del tuo vecchio forum nel tuo forum. fallo solo con l'ok del proprietario, e avvisa prima i tuoi membri.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. dov'è adesso la tua community?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. crea il tuo bot",

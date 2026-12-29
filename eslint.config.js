@@ -34,6 +34,7 @@ export default defineConfig([
     '.tsbuild/**', // generated declarations from tsc -b (git-ignored)
     '.remember/**', // local session notes (git-ignored)
     'anubis/build/**',
+    'awesome/repos/**', // third-party awesome-list mirror (git-ignored, read-only)
     'node_modules/**',
     '.wrangler/**',
     'docs/**',

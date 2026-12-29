@@ -38,25 +38,6 @@ import { AFFINITY_HEADER, deploymentProblem, OVERRIDE_HEADER, pickVersion, start
 import { Traffic } from "./cloud/traffic.js";
 import { reportOf, startCrowd, visit, VISIT_HEADER } from "./cloud/visitors.js";
 
-<<<<<<< HEAD:tests/release/local-cloud.ts
-export type { Fault } from "./cloud/faults.ts";
-export type { FunctionBuild, HandlerEnv, Source } from "./cloud/builds.ts";
-export type { Deployment, LocalCloudOptions, SettingsChange } from "./cloud/options.ts";
-export type { Crowd, Sighting, VisitorReport } from "./cloud/visitors.ts";
-
-export class LocalCloud implements Platform {
-  readonly #options: LocalCloudOptions;
-  readonly #traffic = new Traffic();
-  readonly #faults = new Faults();
-  readonly #versions = new Map<string, Version>();
-  readonly #setupSecret = randomSecret();
-  readonly #relayKey = randomSecret();
-  #deployments: readonly Deployment[] = [];
-  #source: Source;
-  #worker: string;
-  #appliedTag: string | null = null;
-  #triggers: Triggers = { crons: [], routes: [] };
-=======
 export class LocalCloud {
    #options;
    #traffic = new Traffic();
@@ -69,7 +50,6 @@ export class LocalCloud {
   #worker;
   #appliedTag = null;
   #triggers = { crons: [], routes: [] };
->>>>>>> origin/claude/project-thread-d14gsv:tests/release/local-cloud.js
   #triggerRuns = 0;
   #server = null;
   #port = 0;
@@ -364,13 +344,8 @@ export class LocalCloud {
     return { versionId: randomUUID(), order: this.#versions.size, createdOn: new Date().toISOString(), message };
   }
 
-<<<<<<< HEAD:tests/release/local-cloud.ts
-  #forumSecrets(): Text {
-    return { PASSWORD_PEPPER: randomSecret(), SETUP_SECRET: this.#setupSecret, RELAY_KEYS_ACCOUNTS: this.#relayKey };
-=======
   #forumSecrets() {
     return { PASSWORD_PEPPER: randomSecret(), SETUP_SECRET: this.#setupSecret, RELAY_TOKEN: this.#relayToken };
->>>>>>> origin/claude/project-thread-d14gsv:tests/release/local-cloud.js
   }
 
   async #neighbor(source) {
@@ -386,7 +361,7 @@ export class LocalCloud {
     const build = await takeBuild(this.#source, this.#workDir, this.#options.captcha ?? false);
     const first = this.#versions.size === 0;
     const secrets = first ? {
-      ...(this.#options.beside === undefined ? this.#forumSecrets() : { RELAY_KEY: this.#relayKey }), ...this.#options.secrets,
+      ...(this.#options.beside === undefined ? this.#forumSecrets() : { RELAY_TOKEN: this.#relayToken }), ...this.#options.secrets,
     } : this.#latest().secrets;
     const set = { ...build.settings.vars, ...options.vars };
     const vars = { ...(keepVars && !first ? without(this.#latest().vars, secrets) : {}), ...set };

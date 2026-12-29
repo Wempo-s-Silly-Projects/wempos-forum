@@ -18,22 +18,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-<<<<<<< HEAD
-// v4.0 plan 5 (spec step 6), task 1: the moderation desk's media review queues (attachments, avatars, GIFs) section
-// builders — bodies moved verbatim out of ../admin.js (now dissolved).
-import { addText } from "../forms.js";
-import { prefersReducedMotion } from "../focus-utils.js";
-import { currentLocale, t, tn } from "../i18n.js";
-import { stillGifToggle } from "../still-gif.js";
-import { createPolyWorldCard, POLY_WORLD_MIME } from "../embeds/poly-world-card.js";
-=======
 // Pictures, avatars, GIFs, emoji and profile styles that wait for a yes, and
 // the posts that are hidden.
 import { el, reducedMotion } from "../core/dom.js";
 import { t, tn } from "../core/i18n.js";
 import { actionButton, actions, button, dateTime, empty, oneButtonForm } from "./parts.js";
 import { deskPart } from "./views.js";
->>>>>>> origin/claude/project-thread-d14gsv
 
 const [EMOJI_SMALL, EMOJI_BIG] = [24, 96];
 
@@ -59,57 +49,6 @@ const avatarCard = ({ userId, username, uploadedAt, avatarUrl, pendingVersion })
   picture({ class: "avatar avatar-preview", src: avatarUrl, alt: t("desk.media.avatarAlt", { username }) }),
   approveForms("avatar", { userId, pendingVersion: pendingVersion || "" }));
 
-<<<<<<< HEAD
-function createAttachmentQueue(attachments                              , document          )                 {
-  const list = document.createElement("div");
-  list.className = "attachment-queue";
-  if (!attachments.length) {
-    addText(document, list, "p", t("desk.media.attachmentsEmpty"), "empty-state");
-    return list;
-  }
-  for (const attachment of attachments) {
-    const card = document.createElement("article");
-    card.className = "attachment-card";
-    addText(document, card, "h3", attachment.uploader);
-    addText(document, card, "p",
-      t("desk.media.attachmentPost", { postId: attachment.postId, when: new Date(attachment.createdAt).toLocaleString(currentLocale()) }));
-    addText(document, card, "p",
-      // sizeBytes/chunkCount come from SQL aggregation over the attachment's
-      // D1 chunks (display-only; size is what moderation acts on).
-      tn("desk.media.attachmentMeta", attachment.chunkCount, { mime: attachment.mime, kb: Math.max(1, Math.ceil(attachment.sizeBytes / 1024)) }), "muted");
-    if (attachment.mime === POLY_WORLD_MIME) {
-      // A `.poly` world: staff open it in 3D like readers will.
-      card.append(createPolyWorldCard(document, { url: `/api/attachments/${attachment.id}` }));
-    } else {
-      const image = document.createElement("img");
-      image.className = "attachment-preview";
-      image.src = `/api/attachments/${attachment.id}`;
-      image.alt = t("desk.media.attachmentAlt", { uploader: attachment.uploader });
-      image.loading = "lazy";
-      image.addEventListener("error", () => image.remove());
-      card.append(image);
-    }
-    const actions = document.createElement("div");
-    actions.className = "form-actions";
-    for (const [formName, label, className] of [
-      ["admin-attachment-approve", t("desk.media.approve"), "button button-primary"],
-      ["admin-attachment-reject", t("desk.media.reject"), "button button-danger"],
-    ]         ) {
-      const form = document.createElement("form");
-      form.dataset.form = formName;
-      form.dataset.attachmentId = String(attachment.id);
-      const button = document.createElement("button");
-      button.type = "submit";
-      button.className = className;
-      button.textContent = label;
-      form.append(button);
-      actions.append(form);
-    }
-    card.append(actions);
-    list.append(card);
-  }
-  return list;
-=======
 /** For readers who asked for less motion: the GIF waits behind a button. */
 function stillGif(image) {
   const src = image.getAttribute("src");
@@ -126,7 +65,6 @@ function stillGif(image) {
   toggle.setAttribute("aria-label", t("chat.gifAlt"));
   toggle.setAttribute("aria-pressed", "false");
   return toggle;
->>>>>>> origin/claude/project-thread-d14gsv
 }
 
 function gifCard({ id, uploader, createdAt, previewUrl }) {

@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "waiting for the parent",
   "kids.statusTicked": "parent said yes, waiting for the signed form",
   "kids.statusApproved": "approved",
-<<<<<<< HEAD
   "polytoria.run": "ޕްރީވިއު ދުއްވާ",
   "polytoria.stop": "ހުއްޓާ",
   "polytoria.note": "ޕްރީވިއު އެކަނި: މި ސްކްރިޕްޓް ޕްރިންޓް ކުރާ އެއްޗެއް ދައްކާ، ކުޅެވޭ ގޭމެއް ނޫން",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "ވަރަށް ލަސްވީ، އެހެންވެ ޕްރީވިއު ހުއްޓާލީ",
   "polytoria.crashed": "ޕްރީވިއު ކްރޭޝްވެއްޖެ :(",
   "polytoria.loadFailed": "ޕްރީވިއު ލޯޑް ނުވި :( އަލުން މަސައްކަތް ކުރަންތަ؟",
-  "import.intro": "this copies the public history of your server into your forum. only do it with the server owner's ok, and tell your members first.",
-=======
   "import.untried": "no real community has used this yet. when it's done, check the list of what's missing before you open your copy to anyone.",
   "import.intro": "this copies the public history of your server or old forum into your forum. only do it with its owner's ok, and tell your members first.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. where's your community now?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. make your own bot",

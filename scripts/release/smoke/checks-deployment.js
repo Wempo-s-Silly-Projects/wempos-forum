@@ -48,20 +48,15 @@ async function secrets({ client, empty }) {
   return "the password secret is set and the forum has its owner";
 }
 
-<<<<<<< HEAD:scripts/release/smoke/checks-deployment.ts
-// Wempo Accounts asks over a private service binding (SignInRelay), so the old
-// public path must be gone.
-async function relay({ client }: Context): Promise<string> {
-=======
 // Without RELAY_TOKEN this answers 503; with it, a caller that sends no token
 // gets a 403 before anything is read.
 async function relay({ client }) {
->>>>>>> origin/claude/project-thread-d14gsv:scripts/release/smoke/checks-deployment.js
   const reply = await client.ask("/api/relay/password-verify", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
   });
-  expectJson(reply, 404);
-  return "the sign-in relay isn't reachable from the internet";
+  if (reply.status === 503 && !errorCode(reply)) fail(reply, "503, the relay secret is missing");
+  expectJson(reply, 403);
+  return "refuses a caller without the relay secret";
 }
 
 async function migrations({ client, target }) {
@@ -108,7 +103,7 @@ export const VERSION_CHECK = { name: "version", light: true, run: version };
 
 export const DEPLOYMENT_CHECKS = [
   { name: "secrets", run: secrets },
-  { name: "relay closed", light: true, run: relay },
+  { name: "relay secret", light: true, run: relay },
   { name: "migrations", run: migrations },
   { name: "sign-in page", run: signInPage },
   { name: "bad sign-in", run: badSignIn },

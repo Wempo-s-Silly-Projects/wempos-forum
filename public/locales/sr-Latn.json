@@ -2480,7 +2480,6 @@
   "kids.statusWaiting": "čeka roditelja",
   "kids.statusTicked": "roditelj je rekao da, čeka se potpisani obrazac",
   "kids.statusApproved": "odobren",
-<<<<<<< HEAD
   "polytoria.run": "pokreni pregled",
   "polytoria.stop": "zaustavi",
   "polytoria.note": "samo pregled: pokazuje šta ova skripta ispisuje, nije igra za igranje",
@@ -2493,11 +2492,8 @@
   "polytoria.timedOut": "trajalo je predugo, pa ga je pregled zaustavio",
   "polytoria.crashed": "pregled se srušio :(",
   "polytoria.loadFailed": "pregled nije uspeo da se učita :( probaj opet?",
-  "import.intro": "ovo kopira javnu istoriju tvog servera na tvoj forum. radi to samo uz pristanak vlasnika servera i prvo reci članovima.",
-=======
   "import.untried": "nijedna prava zajednica ovo još nije koristila. kad se završi, proveri spisak onoga što nedostaje pre nego što ikome otvoriš svoju kopiju.",
   "import.intro": "ovo kopira javnu istoriju tvog servera ili starog foruma na tvoj forum. radi to samo uz pristanak vlasnika i prvo reci članovima.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. gde je tvoja zajednica sada?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. napravi svog bota",

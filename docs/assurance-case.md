@@ -42,19 +42,12 @@ devices. These limits are stated in
 2. **Worker ↔ D1 database.** The database is trusted to store data, but
    never to supply code. Queries are parameterized, and stored values are
    still treated as data when rendered.
-<<<<<<< HEAD
-3. **Forum worker ↔ Wempo Accounts worker.** These talk over a private
-   service binding, to a named entrypoint, each caller with its own key
-   (`api/internal-entrypoints.ts`).
-   Accounts never sees password hashes.
-=======
 3. **Wempo Accounts worker → forum worker.** Members sign in on the forum
    itself, so the forum never calls Accounts. Accounts, which Wempo's Blog
    still uses, can ask the forum to check or set a password
    (`api/relay.js`), authenticated with a shared secret. It never sees
    password hashes. The relay goes away when the blog signs people in by
    itself.
->>>>>>> origin/claude/project-thread-d14gsv
 4. **Worker ↔ outbound internet.** Cloudflare Turnstile is retired
    (v5.80.0) and ALTCHA was removed (Dec 2026); the CAPTCHA is stock Anubis,
    compiled to WebAssembly and run in a Durable Object of the worker

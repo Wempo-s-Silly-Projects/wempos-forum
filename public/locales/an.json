@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "asperando a o pai u a la mai",
   "kids.statusTicked": "o pai u a mai ha dito que sí, asperando o formulario firmau",
   "kids.statusApproved": "aprebada",
-<<<<<<< HEAD
   "polytoria.run": "executar a previsualización",
   "polytoria.stop": "aturar",
   "polytoria.note": "nomás una previsualización: amuestra lo que imprenta iste script, no ye un chuego chugable",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "tardó masiau, asinas que a previsualización l’aturó",
   "polytoria.crashed": "a previsualización ha petau :(",
   "polytoria.loadFailed": "a previsualización no s’ha puesto cargar :( tornamos a prebar?",
-  "import.intro": "isto copia l'historia publica d'o tuyo servidor en o tuyo foro. fe-lo nomás con o permiso d'o propietario d'o servidor, y avisa antes a os tuyos miembros.",
-=======
   "import.untried": "no real community has used this yet. when it's done, check the list of what's missing before you open your copy to anyone.",
   "import.intro": "isto copia l'historia publica d'o tuyo servidor u foro viello en o tuyo foro. fe-lo nomás con o permiso d'o suyo propietario, y avisa antes a os tuyos miembros.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. án ye agora a tuya comunidat?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. creya o tuyo propio bot",

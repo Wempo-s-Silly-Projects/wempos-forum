@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "đang chờ phụ huynh",
   "kids.statusTicked": "phụ huynh đã đồng ý, đang chờ đơn đã ký",
   "kids.statusApproved": "đã duyệt",
-<<<<<<< HEAD
   "polytoria.run": "chạy xem trước",
   "polytoria.stop": "dừng",
   "polytoria.note": "chỉ là xem trước: cho thấy script này in ra gì, không phải trò chơi chơi được",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "chạy quá lâu nên bản xem trước đã dừng nó",
   "polytoria.crashed": "bản xem trước bị lỗi :(",
   "polytoria.loadFailed": "không tải được bản xem trước :( thử lại nhé?",
-  "import.intro": "việc này sao chép lịch sử công khai của máy chủ vào diễn đàn của bạn. chỉ làm khi chủ máy chủ đã đồng ý, và nhớ báo cho thành viên trước nhé.",
-=======
   "import.untried": "chưa có cộng đồng thật nào dùng cái này. khi xong, hãy xem danh sách những gì còn thiếu trước khi mở bản sao của bạn cho bất kỳ ai.",
   "import.intro": "việc này sao chép lịch sử công khai của máy chủ hoặc diễn đàn cũ vào diễn đàn của bạn. chỉ làm khi chủ sở hữu đã đồng ý, và nhớ báo cho thành viên trước nhé.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. cộng đồng của bạn đang ở đâu?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. tạo bot của riêng bạn",

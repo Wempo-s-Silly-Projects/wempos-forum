@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "မိဘကို စောင့်နေပါတယ်",
   "kids.statusTicked": "မိဘက ခွင့်ပြုပြီးပြီ၊ လက်မှတ်ထိုးထားတဲ့ဖောင်ကို စောင့်နေပါတယ်",
   "kids.statusApproved": "အတည်ပြုပြီး",
-<<<<<<< HEAD
   "polytoria.run": "အစမ်းကြည့်ကို ဖွင့်ရန်",
   "polytoria.stop": "ရပ်ရန်",
   "polytoria.note": "အစမ်းကြည့်သာ - ဤ script က ဘာထုတ်သလဲ ပြသည်၊ ကစားနိုင်သော ဂိမ်းမဟုတ်ပါ",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "ကြာလွန်းသဖြင့် အစမ်းကြည့်က ရပ်လိုက်သည်",
   "polytoria.crashed": "အစမ်းကြည့် ပျက်သွားသည် :(",
   "polytoria.loadFailed": "အစမ်းကြည့်ကို ဖွင့်မရပါ :( ထပ်စမ်းမလား?",
-  "import.intro": "ဒါက သင့်ဆာဗာရဲ့ အများမြင်ရတဲ့ မှတ်တမ်းကို သင့်ဖိုရမ်ထဲ ကူးပေးပါတယ်။ ဆာဗာပိုင်ရှင် ခွင့်ပြုမှသာ လုပ်ပါ၊ အဖွဲ့ဝင်တွေကိုလည်း အရင်ပြောပါနော်။",
-=======
   "import.untried": "no real community has used this yet. when it's done, check the list of what's missing before you open your copy to anyone.",
   "import.intro": "ဒါက သင့်ဆာဗာ ဒါမှမဟုတ် ဖိုရမ်အဟောင်းရဲ့ အများမြင်ရတဲ့ မှတ်တမ်းကို သင့်ဖိုရမ်ထဲ ကူးပေးပါတယ်။ ပိုင်ရှင် ခွင့်ပြုမှသာ လုပ်ပါ၊ အဖွဲ့ဝင်တွေကိုလည်း အရင်ပြောပါနော်။",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. သင့်အသိုင်းအဝိုင်း အခု ဘယ်မှာရှိလဲ?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. ကိုယ်ပိုင်ဘော့ လုပ်ပါ",

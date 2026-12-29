@@ -148,11 +148,6 @@ about visitors reaches Iconify. The list and the licence manifest are in
 | [exifr](https://www.jsdelivr.com/package/npm/exifr?version=7.1.3) | 7.1.3 | MIT | `exifr/lite.esm.mjs` |
 | [franc-min](https://www.jsdelivr.com/package/npm/franc-min?version=6.2.0) | 6.2.0 | MIT | `franc-min/data.js`, `franc-min/expressions.js` |
 | [fuzzysort](https://www.jsdelivr.com/package/npm/fuzzysort?version=4.0.2) | 4.0.2 | MIT | `fuzzysort.min.js` |
-<<<<<<< HEAD
-| [fzstd](https://www.jsdelivr.com/package/npm/fzstd?version=0.1.1) | 0.1.1 | MIT | `fzstd.mjs` (unpacks on-device translation models where the browser has no built-in zstd) |
-| [headroom.js](https://www.jsdelivr.com/package/npm/headroom.js?version=0.12.0) | 0.12.0 | MIT | `headroom.js` |
-=======
->>>>>>> origin/claude/project-thread-d14gsv
 | [hls.js](https://www.jsdelivr.com/package/npm/hls.js?version=1.7.5) | 1.7.5 | Apache-2.0 | `hls.light.min.mjs` |
 | [is-animated](https://www.jsdelivr.com/package/npm/is-animated?version=3.0.22) | 3.0.22 | MIT | `is-animated/` (5 files) |
 | [json-formatter-js](https://www.jsdelivr.com/package/npm/json-formatter-js?version=2.5.23) | 2.5.23 | MIT | `json-formatter.umd.js` |

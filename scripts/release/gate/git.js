@@ -74,38 +74,9 @@ export async function isAncestor(git, older, newer) {
   throw new Error(`git can't compare the commits: ${stderr.trim().split("\n")[0] ?? ""}`);
 }
 
-<<<<<<< HEAD:scripts/release/gate/git.ts
-// What a full SHA holds never changes, so each part of it is read once per Git.
-// Only answers that worked are kept.
-const contents = new WeakMap<Git, Map<string, Promise<string>>>();
-
-function readOnce(git: Git, commit: string, args: readonly string[]): Promise<string> {
-  if (!FULL_SHA.test(commit)) return mustGit(git, args);
-  const known = contents.get(git) ?? new Map<string, Promise<string>>();
-  contents.set(git, known);
-  const key = args.join("\0");
-  const before = known.get(key);
-  if (before) return before;
-  const reading = mustGit(git, args);
-  known.set(key, reading);
-  reading.catch(() => { known.delete(key); });
-  return reading;
-}
-
-export interface TreeFile {
-  readonly path: string;
-  readonly mode: string;
-  readonly blob: string;
-}
-
-// The files directly inside one folder of a commit.
-export async function filesIn(git: Git, commit: string, folder: string): Promise<readonly TreeFile[]> {
-  const out = await readOnce(git, commit, ["ls-tree", "-z", "--full-tree", commit, "--", `${folder}/`]);
-=======
 // The files directly inside one folder of a commit.
 export async function filesIn(git, commit, folder) {
   const out = await mustGit(git, ["ls-tree", "-z", "--full-tree", commit, "--", `${folder}/`]);
->>>>>>> origin/claude/project-thread-d14gsv:scripts/release/gate/git.js
   return out.split("\0").filter(Boolean).flatMap((line) => {
     const match = /^(\d+) (\w+) ([0-9a-f]+)\t(.*)$/s.exec(line);
     if (!match) throw new Error("git ls-tree printed something unexpected");
@@ -118,11 +89,6 @@ export async function filesChanged(git, from, to) {
   return (await mustGit(git, ["diff-tree", "-r", "-z", "--name-only", "--no-renames", from, to])).split("\0").filter(Boolean);
 }
 
-<<<<<<< HEAD:scripts/release/gate/git.ts
-export function readAt(git: Git, commit: string, path: string): Promise<string> {
-  return readOnce(git, commit, ["cat-file", "blob", `${commit}:${path}`]);
-=======
 export function readAt(git, commit, path) {
   return mustGit(git, ["cat-file", "blob", `${commit}:${path}`]);
->>>>>>> origin/claude/project-thread-d14gsv:scripts/release/gate/git.js
 }

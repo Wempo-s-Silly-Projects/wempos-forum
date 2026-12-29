@@ -18,12 +18,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// The notification bell in the header, and the way in to the page's list
-// (notification-list.ts). All DOM building is textContent-based.
+// The notification bell in the header, and the way in to the page's list.
+// All DOM building is textContent-based.
 import { t } from "./i18n.js";
 import { createIcon } from "./icons.js";
 import { applyTabUnread, pageStorage } from "./tab-unread.js";
 import { EVENTS, bus } from "./event-bus.js";
+import { maskSpoilers } from "./shared/markdown-core.js";
 
 const SPOILER_MARK = "||";
 
@@ -69,12 +70,6 @@ export const groupNotifications = (items) => {
   }
   return groups;
 };
-
-// v5.39.0: a followed member's new thread is stored as "New thread from <name>"
-// (api/follows.ts) and painted in the viewer's language.
-const FOLLOW_THREAD_PREFIX = "New thread from ";
-
-export { notificationPreview, groupNotifications, notificationItemView, renderNotificationsPage } from "./notification-list.js";
 
 // Header bell: shown for signed-in users only (renderAccountNavigation decides
 // whether to append it). The unread badge is hidden when the count is zero but

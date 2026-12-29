@@ -24,15 +24,8 @@
 // as much as the status. Scripts also have to parse: one syntax error in the
 // app's modules is a blank page for everyone.
 import { spawn } from "node:child_process";
-<<<<<<< HEAD:scripts/release/smoke/checks-assets.ts
-import { createHash } from "node:crypto";
-import { SmokeFailure, type Client } from "./http.ts";
-import { expectJson, expectText, fail } from "./judge.ts";
-import type { Check, Context } from "./context.ts";
-=======
 import { SmokeFailure } from "./http.js";
 import { expectJson, expectText, fail } from "./judge.js";
->>>>>>> origin/claude/project-thread-d14gsv:scripts/release/smoke/checks-assets.js
 
 const JS_TYPES = ["text/javascript", "application/javascript"];
 const MODULE_SAMPLE = 4;
@@ -70,27 +63,8 @@ export function sampleModules(modules, commit, size = MODULE_SAMPLE) {
   return [first, ...picked.filter((script) => script !== undefined)];
 }
 
-<<<<<<< HEAD:scripts/release/smoke/checks-assets.ts
-// Whether a text parses never changes, and a smoke test looks at the same
-// scripts more than once. Only answers are kept, not runs that broke off.
-const answers = new Map<string, Promise<boolean>>();
-
-export function parses(code: string, module: boolean): Promise<boolean> {
-  const key = `${module ? "module" : "script"} ${createHash("sha256").update(code).digest("hex")}`;
-  const before = answers.get(key);
-  if (before) return before;
-  const answer = askNode(code, module);
-  answers.set(key, answer);
-  answer.catch(() => { answers.delete(key); });
-  return answer;
-}
-
-// Asks Node to parse the file without running it.
-function askNode(code: string, module: boolean): Promise<boolean> {
-=======
 // Asks Node to parse the file without running it.
 export function parses(code, module) {
->>>>>>> origin/claude/project-thread-d14gsv:scripts/release/smoke/checks-assets.js
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [`--input-type=${module ? "module" : "commonjs"}`, "--check", "-"], {
       env: {}, stdio: ["pipe", "ignore", "ignore"], timeout: PARSE_TIMEOUT_MS, killSignal: "SIGKILL",

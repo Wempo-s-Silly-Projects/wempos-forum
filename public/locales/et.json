@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "ootame vanemat",
   "kids.statusTicked": "vanem on nõus, ootame allkirjastatud vormi",
   "kids.statusApproved": "heaks kiidetud",
-<<<<<<< HEAD
   "polytoria.run": "käivita eelvaade",
   "polytoria.stop": "peata",
   "polytoria.note": "ainult eelvaade: näitab, mida see skript prindib, see pole mängitav mäng",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "võttis liiga kaua, nii et eelvaade peatas selle",
   "polytoria.crashed": "eelvaade jooksis kokku :(",
   "polytoria.loadFailed": "eelvaade ei laadinud :( proovime uuesti?",
-  "import.intro": "see kopeerib sinu serveri avaliku ajaloo sinu foorumisse. tee seda ainult serveri omaniku loal ja räägi enne liikmetele.",
-=======
   "import.untried": "ükski päris kogukond pole seda veel kasutanud. kui see valmis on, vaata puuduolevate asjade nimekiri üle, enne kui oma koopia kellelegi avad.",
   "import.intro": "see kopeerib sinu serveri või vana foorumi avaliku ajaloo sinu foorumisse. tee seda ainult omaniku loal ja räägi enne liikmetele.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. kus su kogukond praegu on?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. tee oma bot",

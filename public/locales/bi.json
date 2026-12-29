@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "I stap wet long papa o mama",
   "kids.statusTicked": "Papa o mama i talem yes, mifala i stap wet long fom we hem i saenem",
   "kids.statusApproved": "Oli agri finis",
-<<<<<<< HEAD
   "polytoria.run": "ronem priviu",
   "polytoria.stop": "stop",
   "polytoria.note": "priviu nomo: i soem wanem skrip ia i printim, i no wan gem blong pleplei",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "i tekem tumas taem, ale priviu i stopem",
   "polytoria.crashed": "priviu i krasem :(",
   "polytoria.loadFailed": "priviu i no lod :( traem bakegen?",
-  "import.intro": "Hemia i kopiem pablik histri blong seva blong yu i go long forum blong yu. Mekem nomo sapos wona blong seva i agri, mo talem long ol memba blong yu fastaem.",
-=======
   "import.untried": "no real community has used this yet. when it's done, check the list of what's missing before you open your copy to anyone.",
   "import.intro": "Hemia i kopiem pablik histri blong seva o olfala forum blong yu i go long forum blong yu. Mekem nomo sapos wona blong hem i agri, mo talem long ol memba blong yu fastaem.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. Komuniti blong yu i stap wea naoia?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. Mekem prapa bot blong yu",

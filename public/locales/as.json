@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "অভিভাৱকৰ অপেক্ষাত",
   "kids.statusTicked": "অভিভাৱকে হয় বুলি কৈছে, চহী কৰা ফৰ্মৰ অপেক্ষাত",
   "kids.statusApproved": "অনুমোদিত",
-<<<<<<< HEAD
   "polytoria.run": "পূৰ্বদৰ্শন চলাওক",
   "polytoria.stop": "বন্ধ কৰক",
   "polytoria.note": "কেৱল পূৰ্বদৰ্শন: এই স্ক্ৰিপ্টে কি প্ৰিণ্ট কৰে দেখুৱায়, খেলিব পৰা গেম নহয়",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "বহুত সময় ল'লে, গতিকে পূৰ্বদৰ্শনে বন্ধ কৰিলে",
   "polytoria.crashed": "পূৰ্বদৰ্শন ক্ৰেশ্ব হ'ল :(",
   "polytoria.loadFailed": "পূৰ্বদৰ্শন লোড নহ'ল :( আকৌ চেষ্টা কৰিবনে?",
-  "import.intro": "ইয়াৰ দ্বাৰা আপোনাৰ চাৰ্ভাৰৰ ৰাজহুৱা ইতিহাস আপোনাৰ ফ'ৰামলৈ কপি হয়। চাৰ্ভাৰৰ গৰাকীৰ অনুমতি থাকিলেহে কৰিব, আৰু আগতে সদস্যসকলক জনাব।",
-=======
   "import.untried": "no real community has used this yet. when it's done, check the list of what's missing before you open your copy to anyone.",
   "import.intro": "ইয়াৰ দ্বাৰা আপোনাৰ চাৰ্ভাৰ বা পুৰণি ফ'ৰামৰ ৰাজহুৱা ইতিহাস আপোনাৰ ফ'ৰামলৈ কপি হয়। গৰাকীৰ অনুমতি থাকিলেহে কৰিব, আৰু আগতে সদস্যসকলক জনাব।",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. আপোনাৰ সমুদায়টো এতিয়া ক'ত আছে?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. নিজৰ বট এটা বনাওক",

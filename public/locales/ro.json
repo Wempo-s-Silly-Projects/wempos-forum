@@ -2479,7 +2479,6 @@
   "kids.statusWaiting": "așteptăm părintele",
   "kids.statusTicked": "părintele a spus da, așteptăm formularul semnat",
   "kids.statusApproved": "aprobată",
-<<<<<<< HEAD
   "polytoria.run": "pornește previzualizarea",
   "polytoria.stop": "oprește",
   "polytoria.note": "doar previzualizare: arată ce afișează acest script, nu e un joc jucabil",
@@ -2492,11 +2491,8 @@
   "polytoria.timedOut": "a durat prea mult, așa că previzualizarea l-a oprit",
   "polytoria.crashed": "previzualizarea s-a blocat :(",
   "polytoria.loadFailed": "previzualizarea nu s-a încărcat :( mai încercăm?",
-  "import.intro": "asta copiază istoricul public al serverului tău pe forumul tău. fă-o doar cu acordul proprietarului serverului și anunță-ți membrii înainte.",
-=======
   "import.untried": "nicio comunitate reală nu a folosit asta încă. când e gata, verifică lista cu ce lipsește înainte să-ți deschizi copia pentru oricine.",
   "import.intro": "asta copiază istoricul public al serverului tău sau al forumului tău vechi pe forumul tău. fă-o doar cu acordul proprietarului și anunță-ți membrii înainte.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. unde e comunitatea ta acum?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. fă-ți propriul bot",

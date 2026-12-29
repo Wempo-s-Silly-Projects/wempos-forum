@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "odotetaan vanhempaa",
   "kids.statusTicked": "vanhempi suostui, odotetaan allekirjoitettua lomaketta",
   "kids.statusApproved": "hyväksytty",
-<<<<<<< HEAD
   "polytoria.run": "käynnistä esikatselu",
   "polytoria.stop": "pysäytä",
   "polytoria.note": "vain esikatselu: näyttää, mitä skripti tulostaa, ei pelattava peli",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "kesti liian kauan, joten esikatselu pysäytti sen",
   "polytoria.crashed": "esikatselu kaatui :(",
   "polytoria.loadFailed": "esikatselu ei latautunut :( yritetäänkö uudelleen?",
-  "import.intro": "tämä kopioi palvelimesi julkisen historian foorumillesi. tee se vain palvelimen omistajan luvalla, ja kerro jäsenille ensin.",
-=======
   "import.untried": "mikään oikea yhteisö ei ole vielä käyttänyt tätä. kun se on valmis, tarkista puuttuvien lista ennen kuin avaat kopiosi kenellekään.",
   "import.intro": "tämä kopioi palvelimesi tai vanhan foorumisi julkisen historian foorumillesi. tee se vain omistajan luvalla, ja kerro jäsenille ensin.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. missä yhteisösi on nyt?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. tee oma botti",

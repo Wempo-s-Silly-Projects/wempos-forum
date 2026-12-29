@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "ebeveyn bekleniyor",
   "kids.statusTicked": "ebeveyn evet dedi, imzalı form bekleniyor",
   "kids.statusApproved": "onaylandı",
-<<<<<<< HEAD
   "polytoria.run": "önizlemeyi çalıştır",
   "polytoria.stop": "durdur",
   "polytoria.note": "sadece önizleme: bu betiğin ne yazdırdığını gösterir, oynanabilir bir oyun değil",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "çok uzun sürdü, önizleme durdurdu",
   "polytoria.crashed": "önizleme çöktü :(",
   "polytoria.loadFailed": "önizleme yüklenemedi :( tekrar denesek mi?",
-  "import.intro": "bu, sunucunun herkese açık geçmişini forumuna kopyalar. bunu yalnızca sunucu sahibinin izniyle yap ve önce üyelerine haber ver.",
-=======
   "import.untried": "bunu henüz gerçek bir topluluk kullanmadı. bitince, kopyanı kimseye açmadan önce eksiklerin listesine bak.",
   "import.intro": "bu, sunucunun ya da eski forumunun herkese açık geçmişini forumuna kopyalar. bunu yalnızca sahibinin izniyle yap ve önce üyelerine haber ver.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. topluluğun şu an nerede?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. kendi botunu yap",
