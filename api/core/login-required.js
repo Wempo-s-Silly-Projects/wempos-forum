@@ -47,6 +47,12 @@ const GUEST_API_PREFIXES = ["/api/auth/", "/api/relay/", "/api/automod/", "/api/
 
 export const guestApiAllowed = (path) => GUEST_API_PATHS.has(path) || GUEST_API_PREFIXES.some((prefix) => path.startsWith(prefix));
 
+// Browser features that ask the server something on every page, the sign-in
+// page included. A guest at a closed forum only gets a 403 for them, so their
+// page isn't told about them (signing in always loads a fresh page).
+const MEMBERS_ONLY_FEATURES = ["site-texts", "banner", "custom-sidebar-sections"];
+export const featuresForGuest = (ids) => ids.filter((id) => !MEMBERS_ONLY_FEATURES.includes(id));
+
 const gateCache = new WeakMap();
 
 /**

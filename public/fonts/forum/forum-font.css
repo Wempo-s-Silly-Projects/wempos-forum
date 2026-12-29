@@ -23,7 +23,7 @@
 /* The forum's text font: the reader's own Comic Sans MS (never bundled), else
    Comic Neue tuned to stand in for it (Comic Neue Bold at Comic Sans size
    and line box, Comic Relief Bold for bold), and a fallback chain that gives every Unicode 18.0.0 character a glyph.
-   Built by `pnpm forumfont:build` (scripts/forum-font/build.ts); don't edit
+   Built by `pnpm forumfont:build` (scripts/forum-font/build.js); don't edit
    by hand. All fonts are SIL Open Font License 1.1 (LICENSES/OFL-1.1.txt):
      Comic Neue (c) 2014 The Comic Neue Project Authors
      Comic Relief (c) 2013 The Comic Relief Project Authors (bold, Greek, Cyrillic)

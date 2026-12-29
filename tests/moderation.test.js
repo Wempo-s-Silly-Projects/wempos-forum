@@ -408,14 +408,15 @@ test("two admins who each edit one note keep both", async () => {
   assert.deepEqual({ ...run("SELECT moderator_note, staff_note FROM mod_cases")[0] }, { moderator_note: "for bob", staff_note: "for us" });
 });
 
-test("approving a waiting post doesn't show one that a case holds, until that lets go", async () => {
+test("a waiting post that a case holds can't be approved until that lets go", async () => {
   const { admin, owner, run, switchOn, visibility } = await setup();
   switchOn("approve-post-count");
   run("UPDATE posts SET visibility = 'hidden' WHERE id = 10");
   run("INSERT INTO post_approvals (post_id, status, created_at) VALUES (10, 'pending', 1)");
   const { id } = await opened(admin, caseAgainst("bob", "removal", [spam("post", 10)]));
-  assert.equal(await statusOf(admin("admin/post-approvals/10/approve", "POST")), 200);
-  assert.equal(visibility(10), "hidden");
+  assert.equal(await statusOf(admin("admin/post-approvals/10/approve", "POST")), 409);
   await owner(`admin/cases/${id}/overturn`, "POST", { reason: "sorry" });
-  assert.equal(visibility(10), "public", "approved, and nobody holds it any more");
+  assert.equal(visibility(10), "hidden", "it still waits");
+  assert.equal(await statusOf(admin("admin/post-approvals/10/approve", "POST")), 200);
+  assert.equal(visibility(10), "public");
 });
