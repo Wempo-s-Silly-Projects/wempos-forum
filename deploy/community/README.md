@@ -28,13 +28,16 @@ You need two free accounts:
    username and password, and type your `SETUP_SECRET`. You're the owner.
 7. The forum asks for your country and age once, like it asks every member.
    Answer that and you can post.
+8. Open `/admin` on your forum. It asks you to set up two-factor sign-in with
+   an authenticator app on your phone. After that, all the owner's tools open.
 
 ## Getting updates
 
 In the Cloudflare dashboard, open your Worker, then **Deployments**, then
 **View build history**. Open the menu next to the latest build and press
 **Retry build**. Each build fetches the newest version of the forum, updates
-your database and keeps your settings. If an update can't be done safely it
+your database and keeps your settings. If the admin pages ask for two-factor
+sign-in after an update, set it up once and they open again. If an update can't be done safely it
 stops, and your forum keeps running as it was.
 
 To stay on one version, look in the build log for the line that starts with
