@@ -147,7 +147,7 @@ test("base64, quoted-printable, latin1 and encoded names are decoded", () => {
   const coded = (encoding, body, charset = "utf-8") =>
     parse(rawMail({ headers: { "Content-Type": `text/plain; charset=${charset}`, "Content-Transfer-Encoding": encoding }, body }));
   assert.match(coded("base64", b64(`caf\u00e9 ${GOOD_BODY}`)).ownText, /^caf\u00e9 Hello/);
-  assert.match(coded("quoted-printable", `caf=C3=A9 ${ORIGIN}/po=\r\nsts/12?a=3D1`).ownText, new RegExp(`^caf\u00e9 ${ORIGIN}/posts/12\\?a=1$`));
+  assert.equal(coded("quoted-printable", `caf=C3=A9 ${ORIGIN}/po=\r\nsts/12?a=3D1`).ownText, `caf\u00e9 ${ORIGIN}/posts/12?a=1`);
   assert.equal(coded("quoted-printable", "caf=E9", "iso-8859-1").ownText, "caf\u00e9");
   assert.equal(coded("quoted-printable", "caf=E9", "no-such-charset").ownText, "caf\u00e9");
   const named = parse(rawMail({ headers: { From: "=?utf-8?B?U8OhbQ==?= =?ISO-8859-1?Q?_Ex=E1mple?= <sam@example.com>", Subject: "=?utf-8?q?caf=C3=A9_picture?=" } }));
@@ -164,7 +164,7 @@ test("html-only mail becomes plain words with the forum links kept", () => {
   assert.match(mail.text, /Hi & hello/);
   assert.equal(mail.signature, "Sam Smith");
   assert.equal(mail.goodFaith, true);
-  assert.match(findLocations(mail.text, ORIGIN, false), new RegExp(`${ORIGIN}/posts/7\\?a=1&b=2`));
+  assert.ok(findLocations(mail.text, ORIGIN, false).includes(`${ORIGIN}/posts/7?a=1&b=2`));
   assert.equal(htmlToText("i <3 you"), "i <3 you");
 });
 
