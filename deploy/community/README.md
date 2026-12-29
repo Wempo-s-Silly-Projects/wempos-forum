@@ -37,8 +37,9 @@ In the Cloudflare dashboard, open your Worker, then **Deployments**, then
 **View build history**. Open the menu next to the latest build and press
 **Retry build**. Each build fetches the newest version of the forum, updates
 your database and keeps your settings. If the admin pages ask for two-factor
-sign-in after an update, set it up once and they open again. If an update can't be done safely it
-stops, and your forum keeps running as it was.
+sign-in after an update, set it up once and they open again. If an update
+can't be done safely it stops, and your forum keeps running as it was. A file
+you deleted comes back when the new version changes that file.
 
 To stay on one version, look in the build log for the line that starts with
 "To stay on exactly this version later" and add the build variable it names.
