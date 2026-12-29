@@ -24,19 +24,18 @@ import { api } from "../core/api.js";
 import { boardLabel } from "../core/boards.js";
 import { el, heading } from "../core/dom.js";
 import { currentLocale, t, tn } from "../core/i18n.js";
-import { profileHref } from "../core/people.js";
 import { polish } from "../core/polish.js";
 import { navigate } from "../core/router.js";
 import { moduleOptedIn } from "../core/site.js";
 import { maskedExcerpt } from "../shared/markdown-core.js";
 import { DIRECTORY_ORDERS, DIRECTORY_PERIODS, TOP_PERIODS } from "../shared/routes.js";
+import { empty, header, leaderboardAddress, leaderboardParts, memberLink, number, table, withPeriods } from "./leaderboard.js";
 import { tagChips } from "./tags.js";
 
 const EXCERPT_CHARS = 120;
 const FILTER_CHARS = 200;
 
 const excerpt = (body) => maskedExcerpt(String(body ?? "").replace(/\s+/g, " ").trim(), EXCERPT_CHARS);
-const empty = (text) => el("p", { class: "empty-state", text });
 /** path plus the values that say something. */
 function address(path, values) {
   const query = new URLSearchParams(Object.entries(values).filter(([, value]) => value)).toString();
@@ -44,10 +43,6 @@ function address(path, values) {
 }
 const isDate = (when) => !Number.isNaN(new Date(when ?? NaN).getTime());
 const date = (when, options) => (isDate(when) ? new Date(when).toLocaleDateString(currentLocale(), options) : "");
-const number = (value) => (Number(value) || 0).toLocaleString(currentLocale());
-const memberLink = (username, name) => el("a", { class: name, href: profileHref(username), text: username });
-const header = (label, options = {}, ...children) => el("th", { scope: "col", ...options, text: children.length ? undefined : label }, ...children);
-const table = (name, headers, rows, options = {}) => el("table", { class: name, ...options }, el("thead", {}, el("tr", {}, headers)), el("tbody", {}, rows));
 
 // ---- Members (module "user-directory")
 
@@ -135,28 +130,6 @@ async function top({ main, route, signal }) {
 
 // ---- Leaderboard
 
-function leaders(rows) {
-  const count = (value, name = "leaderboard-count") => el("td", { class: name, text: number(value) });
-  const withPoints = rows.some(({ score, reactionsReceived }) => score !== undefined || reactionsReceived !== undefined);
-  return table("leaderboard-table",
-    ["ux.lbRank", "ux.lbMember", "ux.lbThreads", "feed.repliesTitle", ...(withPoints ? ["ux.lbReactions", "ux.lbScore"] : [])].map((key) => header(t(key))),
-    rows.map(({ username, threads, replies, reactionsReceived, score }, index) => {
-      const points = count(score, "leaderboard-score");
-      points.dataset.countUp = Number(score) || 0;
-      return el("tr", { class: "leaderboard-row" }, el("td", { class: "leaderboard-rank", text: `#${index + 1}` }),
-        el("td", {}, memberLink(username, "leaderboard-name")), count(threads), count(replies), withPoints && [count(reactionsReceived), points]);
-    }), { "aria-label": t("pages.leaderboardTitle") });
-}
-
-function leaderboardParts(reply) {
-  const rows = reply.board?.leaderboard ?? reply.allTime?.leaderboard ?? [];
-  const { weights } = reply;
-  return [
-    weights && el("p", { class: "muted leaderboard-points", text: t("gamification.pointsLine", { thread: weights.thread, reply: weights.reply, reaction: weights.reaction }) }),
-    rows.length ? leaders(rows) : empty(t("pages.leaderboardEmpty")),
-  ].filter(Boolean);
-}
-
 const LEADER_PERIODS = [["month", "gamification.periodMonth"], ["year", "gamification.periodYear"], ["all", "gamification.periodAll"]];
 /** With points (module "discourse-gamification") there's a board for the month and the year too. */
 function periodButtons(body, signal) {
@@ -178,10 +151,9 @@ function periodButtons(body, signal) {
 }
 
 async function leaderboard({ main, signal }) {
-  const withPeriods = moduleOptedIn("discourse-gamification");
-  const reply = await api(withPeriods ? "/api/leaderboard?period=all" : "/api/leaderboard", { signal });
+  const reply = await api(leaderboardAddress(), { signal });
   main.append(heading(t("pages.leaderboardTitle"), 2));
-  if (withPeriods) {
+  if (withPeriods()) {
     const body = el("div", { class: "leaderboard-body" }, leaderboardParts(reply));
     main.append(periodButtons(body, signal), body);
   } else main.append(...leaderboardParts(reply));

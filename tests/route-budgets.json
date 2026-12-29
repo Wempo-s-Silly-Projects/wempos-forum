@@ -2635,18 +2635,18 @@
       "path": "/api/site-texts",
       "budget": {
         "ci": {
-          "guest": {"statements":3,"rowsRead":23},
-          "member": {"statements":3,"rowsRead":23},
-          "blocker": {"statements":3,"rowsRead":23},
-          "admin": {"statements":3,"rowsRead":23},
-          "owner": {"statements":3,"rowsRead":23}
+          "guest": {"statements":2,"rowsRead":22},
+          "member": {"statements":2,"rowsRead":22},
+          "blocker": {"statements":2,"rowsRead":22},
+          "admin": {"statements":2,"rowsRead":22},
+          "owner": {"statements":2,"rowsRead":22}
         },
         "prod": {
-          "guest": {"statements":3,"rowsRead":23},
-          "member": {"statements":3,"rowsRead":23},
-          "blocker": {"statements":3,"rowsRead":23},
-          "admin": {"statements":3,"rowsRead":23},
-          "owner": {"statements":3,"rowsRead":23}
+          "guest": {"statements":2,"rowsRead":22},
+          "member": {"statements":2,"rowsRead":22},
+          "blocker": {"statements":2,"rowsRead":22},
+          "admin": {"statements":2,"rowsRead":22},
+          "owner": {"statements":2,"rowsRead":22}
         }
       }
     },
@@ -3397,18 +3397,18 @@
       "bootRequests": 1,
       "budget": {
         "ci": {
-          "guest": {"statements":7,"rowsRead":128},
-          "member": {"statements":16,"rowsRead":308},
-          "blocker": {"statements":16,"rowsRead":310},
-          "admin": {"statements":16,"rowsRead":210},
-          "owner": {"statements":16,"rowsRead":210}
+          "guest": {"statements":6,"rowsRead":127},
+          "member": {"statements":18,"rowsRead":672},
+          "blocker": {"statements":18,"rowsRead":651},
+          "admin": {"statements":18,"rowsRead":553},
+          "owner": {"statements":18,"rowsRead":553}
         },
         "prod": {
-          "guest": {"statements":7,"rowsRead":132},
-          "member": {"statements":16,"rowsRead":337},
-          "blocker": {"statements":16,"rowsRead":319},
-          "admin": {"statements":16,"rowsRead":210},
-          "owner": {"statements":16,"rowsRead":210}
+          "guest": {"statements":6,"rowsRead":131},
+          "member": {"statements":18,"rowsRead":716},
+          "blocker": {"statements":18,"rowsRead":687},
+          "admin": {"statements":18,"rowsRead":565},
+          "owner": {"statements":18,"rowsRead":553}
         }
       }
     },
@@ -3586,18 +3586,18 @@
       "bootRequests": 1,
       "budget": {
         "ci": {
-          "guest": {"statements":7,"rowsRead":128},
-          "member": {"statements":16,"rowsRead":308},
-          "blocker": {"statements":16,"rowsRead":310},
-          "admin": {"statements":16,"rowsRead":210},
-          "owner": {"statements":16,"rowsRead":210}
+          "guest": {"statements":8,"rowsRead":89005},
+          "member": {"statements":17,"rowsRead":89482},
+          "blocker": {"statements":17,"rowsRead":85486},
+          "admin": {"statements":17,"rowsRead":89086},
+          "owner": {"statements":17,"rowsRead":89086}
         },
         "prod": {
-          "guest": {"statements":7,"rowsRead":132},
-          "member": {"statements":16,"rowsRead":337},
-          "blocker": {"statements":16,"rowsRead":319},
-          "admin": {"statements":16,"rowsRead":210},
-          "owner": {"statements":16,"rowsRead":210}
+          "guest": {"statements":8,"rowsRead":1519865},
+          "member": {"statements":17,"rowsRead":1529843},
+          "blocker": {"statements":17,"rowsRead":1519657},
+          "admin": {"statements":17,"rowsRead":1519943},
+          "owner": {"statements":17,"rowsRead":1519943}
         }
       }
     },
@@ -3985,18 +3985,18 @@
       "bootRequests": 1,
       "budget": {
         "ci": {
-          "guest": {"statements":8,"rowsRead":129},
-          "member": {"statements":18,"rowsRead":311},
-          "blocker": {"statements":19,"rowsRead":313},
-          "admin": {"statements":19,"rowsRead":213},
-          "owner": {"statements":19,"rowsRead":213}
+          "guest": {"statements":16,"rowsRead":302},
+          "member": {"statements":25,"rowsRead":397},
+          "blocker": {"statements":28,"rowsRead":486},
+          "admin": {"statements":26,"rowsRead":299},
+          "owner": {"statements":27,"rowsRead":300}
         },
         "prod": {
-          "guest": {"statements":8,"rowsRead":133},
-          "member": {"statements":18,"rowsRead":341},
-          "blocker": {"statements":19,"rowsRead":322},
-          "admin": {"statements":19,"rowsRead":213},
-          "owner": {"statements":19,"rowsRead":213}
+          "guest": {"statements":16,"rowsRead":741},
+          "member": {"statements":25,"rowsRead":638},
+          "blocker": {"statements":28,"rowsRead":930},
+          "admin": {"statements":26,"rowsRead":510},
+          "owner": {"statements":27,"rowsRead":511}
         }
       }
     }
