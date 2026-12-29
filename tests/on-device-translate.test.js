@@ -219,7 +219,7 @@ const wanted = (src, trg) => ({ key: `${src}-${trg}`, src, trg, files: { model: 
 
 test("the script checks its files, goes through English, and reuses a loaded model", async () => {
   const { say, answer, downloads } = background({ "/engine": "E", "/model": "M", "/vocab": "V" });
-  const work = { engine: { ...fileAt("/engine", "E"), script: "/glue" } };
+  const work = { engine: fileAt("/engine", "E") };
   say({ ...work, id: 1, models: [wanted("es", "en"), wanted("en", "ja")], texts: ["hola", "ya"] });
   assert.deepEqual([...(await answer("done")).texts], ["en-ja(es-en(hola))", "en-ja(es-en(ya))"]);
   assert.equal(downloads.length, 5);
@@ -231,7 +231,7 @@ test("the script checks its files, goes through English, and reuses a loaded mod
 test("a file that isn't what the list says is never used, and a later try starts over", async () => {
   const files = { "/engine": "EVIL", "/model": "M", "/vocab": "V" };
   const { say, answer } = background(files);
-  const work = { id: 1, engine: { ...fileAt("/engine", "E"), script: "/glue" }, models: [wanted("es", "en")], texts: ["hola"] };
+  const work = { id: 1, engine: fileAt("/engine", "E"), models: [wanted("es", "en")], texts: ["hola"] };
   say(work);
   assert.match((await answer("failed")).message, /isn't the file/);
   files["/engine"] = "E";

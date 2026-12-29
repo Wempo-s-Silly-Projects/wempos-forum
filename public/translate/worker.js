@@ -30,6 +30,7 @@
 "use strict";
 (() => {
   const KEPT_FILES = "forum-translate-models";
+  const ENGINE_SCRIPT = "/translate/bergamot-translator.js";
   const MEMORY_AT_START = 41_943_040;
   // How the engine wants each file placed in its memory.
   const ALIGNED_TO = { model: 256, lex: 64, vocab: 64, srcvocab: 64, trgvocab: 64 };
@@ -92,7 +93,7 @@
 
   async function startEngine(file) {
     const wasmBinary = await bytesOf(file);
-    if (typeof loadBergamot !== "function") importScripts(file.script);
+    if (typeof loadBergamot !== "function") importScripts(ENGINE_SCRIPT);
     const engine = await new Promise((resolve, reject) => {
       const started = loadBergamot({
         INITIAL_MEMORY: MEMORY_AT_START,
@@ -125,15 +126,16 @@
   const loaded = new Map();
 
   async function loadModel(engine, { src, trg, files }, unpacker) {
-    const memory = {};
+    const memory = new Map();
     for (const [type, file] of Object.entries(files)) {
       const bytes = await unpacked(await bytesOf(file), unpacker);
-      memory[type] = new engine.AlignedMemory(bytes.byteLength, ALIGNED_TO[type]);
-      memory[type].getByteArrayView().set(bytes);
+      const place = new engine.AlignedMemory(bytes.byteLength, ALIGNED_TO[type]);
+      place.getByteArrayView().set(bytes);
+      memory.set(type, place);
     }
     const vocabs = new engine.AlignedMemoryList();
-    for (const vocab of memory.vocab ? [memory.vocab] : [memory.srcvocab, memory.trgvocab]) vocabs.push_back(vocab);
-    return new engine.TranslationModel(src, trg, optionsFor(files.model.name), memory.model, memory.lex ?? null, vocabs, null);
+    for (const vocab of memory.has("vocab") ? [memory.get("vocab")] : [memory.get("srcvocab"), memory.get("trgvocab")]) vocabs.push_back(vocab);
+    return new engine.TranslationModel(src, trg, optionsFor(files.model.name), memory.get("model"), memory.get("lex") ?? null, vocabs, null);
   }
 
   async function modelFor(engine, wanted, unpacker) {

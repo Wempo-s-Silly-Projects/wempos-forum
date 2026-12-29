@@ -29,7 +29,6 @@ import { piecesOf } from "../shared/translate-pieces.js";
 const FILES = "/api/translate-models/";
 // Our own checked copy (api/cdn-copy.js): a background script can't check a hash by itself.
 const unpacker = () => "/cdn-copy" + new URL(vendorFile("fzstd.mjs").url).pathname;
-const ENGINE_SCRIPT = "/translate/bergamot-translator.js";
 // A phone shouldn't work on one post for minutes. The rest stays as written.
 const MOST_CHARS = 20_000;
 
@@ -67,7 +66,7 @@ export async function deviceModels(from, to) {
   if (!way) return null;
   const fileAt = (group, { name, hash }) => ({ name, hash, url: `${FILES}${group}/${hash}/${name}` });
   return {
-    engine: { ...fileAt("engine", engine), script: ENGINE_SCRIPT },
+    engine: fileAt("engine", engine),
     unpacker: unpacker(),
     models: way.map((key) => {
       const { src, trg, files } = pairs[key];
