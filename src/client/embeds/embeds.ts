@@ -29,6 +29,7 @@ import { createVendorLoader } from "./loader.ts";
 import { createYouTubeFacade } from "./youtube.ts";
 import { createMediaPlayer } from "./media.ts";
 import { createModelEmbed } from "./model.ts";
+import { createPolyWorldCard } from "./poly-world-card.ts";
 import type { Embed } from "./classify.ts";
 import type { VendorLoader } from "./loader.ts";
 
@@ -48,6 +49,7 @@ function prefersReducedMotion(): boolean {
 function buildFigure(document: Document, embed: Embed, ctx: EmbedContext): Node {
   if (embed.kind === "youtube") return createYouTubeFacade(document, embed, ctx);
   if (embed.kind === "model") return createModelEmbed(document, embed, ctx);
+  if (embed.kind === "world") return createPolyWorldCard(document, { url: embed.url, name: ctx.label || embed.name });
   return createMediaPlayer(document, embed, ctx);
 }
 

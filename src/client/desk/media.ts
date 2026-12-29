@@ -24,6 +24,7 @@ import { addText } from "../forms.ts";
 import { prefersReducedMotion } from "../focus-utils.ts";
 import { currentLocale, t, tn } from "../i18n.ts";
 import { stillGifToggle } from "../still-gif.ts";
+import { createPolyWorldCard, POLY_WORLD_MIME } from "../embeds/poly-world-card.ts";
 
 // Pending image moderation queue (plan Task 6/7): oldest uploads first from
 // GET /api/admin/attachments. Mirrors the avatar queue above, sized down to a
@@ -83,13 +84,18 @@ function createAttachmentQueue(attachments: readonly PendingAttachment[], docume
       // sizeBytes/chunkCount come from SQL aggregation over the attachment's
       // D1 chunks (display-only; size is what moderation acts on).
       tn("desk.media.attachmentMeta", attachment.chunkCount, { mime: attachment.mime, kb: Math.max(1, Math.ceil(attachment.sizeBytes / 1024)) }), "muted");
-    const image = document.createElement("img");
-    image.className = "attachment-preview";
-    image.src = `/api/attachments/${attachment.id}`;
-    image.alt = t("desk.media.attachmentAlt", { uploader: attachment.uploader });
-    image.loading = "lazy";
-    image.addEventListener("error", () => image.remove());
-    card.append(image);
+    if (attachment.mime === POLY_WORLD_MIME) {
+      // A `.poly` world: staff open it in 3D like readers will.
+      card.append(createPolyWorldCard(document, { url: `/api/attachments/${attachment.id}` }));
+    } else {
+      const image = document.createElement("img");
+      image.className = "attachment-preview";
+      image.src = `/api/attachments/${attachment.id}`;
+      image.alt = t("desk.media.attachmentAlt", { uploader: attachment.uploader });
+      image.loading = "lazy";
+      image.addEventListener("error", () => image.remove());
+      card.append(image);
+    }
     const actions = document.createElement("div");
     actions.className = "form-actions";
     for (const [formName, label, className] of [

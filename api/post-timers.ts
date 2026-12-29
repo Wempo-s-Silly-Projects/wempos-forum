@@ -120,7 +120,7 @@ async function readTimers(request: Request, env: Env, url: URL): Promise<Respons
   const row = await forumDb(env).prepare(POST_SQL).bind(postId).first<PostRow>();
   // A broken session read is a guest view, never an error (like the banner).
   const viewer = await readSession(request, env).then((session) => session?.user ?? null, () => null);
-  const visible = row !== null && row.parent_id === null && await canViewPost(env, row, viewer);
+  const visible = (await canViewPost(env, row, viewer)) && row !== null && row.parent_id === null;
   const timers = visible ? (await timersFor(env, postId)).map((timer) => ({ kind: timer.kind, at: iso(timer.at) })) : [];
   return json({ timers }, 200, NO_STORE);
 }

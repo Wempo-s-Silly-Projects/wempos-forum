@@ -96,7 +96,9 @@ test("migrations 0079-0087: CREATE-only (no DROP, DELETE, UPDATE, ALTER or INSER
 test("service worker: never answers /api/ or navigations from cache; refuses HTML and no-store", () => {
   const sw = read("public/sw.js");
   assert.match(sw, /url\.pathname\.startsWith\("\/api\/"\)\) return;/);
-  assert.match(sw, /request\.mode === "navigate"\) \{\s*event\.respondWith\(networkOrOffline\(request\)\)/);
+  // Navigations: the network first; only with no signal the offline shell (perf wave 2026-12).
+  assert.match(sw, /request\.mode === "navigate"\) \{\s*event\.respondWith\(navigate\(event\)\)/);
+  assert.match(sw, /const response = await fetch\(request\);[\s\S]*?catch \(error\) \{\s*const found = await anyCompleteShell\(\);/);
   assert.match(sw, /no-store\|private/);
   assert.match(sw, /includes\("text\/html"\)/);
 });
@@ -123,12 +125,12 @@ test("CAPTCHA: production runs stock anubis in its Durable Object, never off or 
   assert.equal(captchaMode({ CAPTCHA: "altcha" }), "anubis", "the retired altcha value means anubis");
 });
 
-test("relay: an unauthenticated call is 403", async () => {
+test("relay: the public path is not there at all (404)", async () => {
   const env = makeEnv();
   const res = await worker.fetch(new Request("https://wempos-forum.com/api/relay/password-verify", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: "a", password: "b" }),
   }), env, CTX);
-  assert.equal(res.status, 403);
+  assert.equal(res.status, 404);
 });
 
 test("vitals: a cross-origin beacon answers 204 and writes nothing", async () => {

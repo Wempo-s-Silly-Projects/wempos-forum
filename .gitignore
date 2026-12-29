@@ -1,8 +1,6 @@
 .DS_Store
 node_modules/
 .wrangler/
-# tsc -b declarations for the client project (tsconfig.client.json)
-.tsbuild/
 .dev.vars
 .dev.vars.*
 !.dev.vars.example
@@ -38,8 +36,11 @@ coverage/
 !/public/js/vendor/plyr.svg
 !/public/js/vendor/prism.js
 
-# Stock Anubis compiled to WebAssembly by scripts/build-anubis.ts.
+# Stock Anubis compiled to WebAssembly by scripts/build-anubis.js.
 /anubis/build/
+
+# The archives scripts/app-pack.js makes on every deploy and local start.
+/public/js/app-pack-*.bin
 
 # Emoji font build scratch (scripts/emoji/build.ts)
 /build/
@@ -53,7 +54,6 @@ coverage/
 yarn-error.log
 .eslintcache
 .stylelintcache
-*.tsbuildinfo
 # licensed/licensee cache
 /.licenses
 
@@ -86,10 +86,5 @@ yarn-error.log
 
 # The browser check's screenshots of failed steps (scripts/e2e.ts)
 .e2e-out/
-
-# Verity — machine-local state. Everything in .verity/ is ignored. The Standard
-# is held by the Verity service (verity standard pull writes it here), and the
-# knowledge graph under .verity/memory/ is rebuilt from it. Committing either
-# puts generated files in every diff and pull request.
-.verity/*
-.claude/settings.local.json
+# pnpm vapid:keys
+.vapid/

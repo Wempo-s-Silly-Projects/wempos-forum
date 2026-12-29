@@ -45,11 +45,15 @@ import { formatFullTime, formatPostTime } from "./reltime.ts";
 import { createCopyLinkButton } from "./copy-link.ts";
 import { createCopyCodeButton } from "./copy-code.ts";
 import { codeBlockPlan, highlightCodeBlocks } from "./code-highlight.ts";
+import { createPolytoriaPanel, isPolytoriaFence } from "./polytoria-panel.ts";
+import { createPolyWorldCard, POLY_WORLD_MIME } from "./embeds/poly-world-card.ts";
 import { COMMAND_LINE_LANGUAGE, COMMAND_PROMPT, commandLinePlan } from "./command-line.ts";
 import { createMathNode, splitMath } from "./math.ts";
 import { createJsonTreeToggle, enhanceRenderedBody, isAnsiFence, isMermaidFence, jsonTreePlan } from "./rich-blocks.ts";
 import { dotToMermaid, graphvizOn, isGraphvizFence } from "./graphviz.ts";
 import { embedParagraph } from "./embeds/lazy.ts";
+import { hasPlainLinks, plainOutboundLinks } from "./plain-links.ts";
+import type { LinkAuthor } from "./plain-links.ts";
 import { attachAutoTranslate } from "./post-translate.ts";
 import { createQuoteCardButton } from "./quote-card-action.ts";
 import { createFoldedBody, isLongPost } from "./long-post.ts";
@@ -57,7 +61,7 @@ import { avatarSource, crownOwnerAvatar } from "./profile-identity.ts";
 import { applyPostLanguage } from "./lang-detect.ts";
 import { addPreviewButtons } from "./link-preview.ts";
 import { installLinkGuard } from "./link-safety.ts";
-import { BANNER_MODULE, bannerPostId } from "./banner.ts";
+import { BANNER_MODULE, paintBannerButton } from "./banner.ts";
 import { siteModuleOptedIn } from "./site-modules.ts";
 import { createPostNotice, createPostNoticeButton, postNoticesOn } from "./post-notices.ts";
 import { createPinClearButton } from "./pin-options.ts";
@@ -132,7 +136,8 @@ export interface RenderViewer {
 // blocks it hid so Cancel can restore them.
 export interface PostCardElement extends HTMLElement { postBody?: string }
 interface EditForm extends HTMLFormElement { editHiddenBlocks?: HTMLElement[] }
-type BodyWork = Required<RenderWork>;
+// plainLinks: a new account wrote this, so links show as text and nothing embeds.
+type BodyWork = Required<RenderWork> & { readonly plainLinks: boolean };
 
 const createElement = <K extends keyof HTMLElementTagNameMap>(document: Document, tagName: K, className?: string | null, text?: string): HTMLElementTagNameMap[K] => {
   const element = document.createElement(tagName);
@@ -184,6 +189,11 @@ const renderAttachments = (post: RenderPost, document: Document, article: Elemen
   const strip = createElement(document, "div", "post-attachments");
   const total = attachments.length;
   for (const [index, attachment] of attachments.entries()) {
+    // `.poly` worlds: an "open in 3D" card instead of an image.
+    if (attachment.mime === POLY_WORLD_MIME) {
+      strip.append(createPolyWorldCard(document, { url: attachmentUrl(attachment), awaiting: Boolean(attachment.awaiting) }));
+      continue;
+    }
     const image = createElement(document, "img", "post-attachment");
     image.src = attachmentUrl(attachment);
     image.alt = "";
@@ -282,7 +292,8 @@ function createCodeBlock(document: Document, block: CodeBlock, work: BodyWork) {
   code.textContent = text;
   const tools = createCopyCodeButton(document, () => code.textContent);
   const tree = jsonTreePlan(block.info, text);
-  if (tree) tools.append(createJsonTreeToggle(document, pre, code, tree.value));
+  // The tree draws its own links, so plain-links posts go without it.
+  if (tree && !work.plainLinks) tools.append(createJsonTreeToggle(document, pre, code, tree.value));
   pre.append(tools, code);
   if (isMermaidFence(block.info)) work.mermaid.push({ pre, source: text });
   // ```graphviz / ```dot (B5, opt-in): DOT turned into a Mermaid flowchart;
@@ -292,19 +303,22 @@ function createCodeBlock(document: Document, block: CodeBlock, work: BodyWork) {
     if (source) work.mermaid.push({ pre, source });
   }
   if (ansi) work.ansi.push({ code, source: text });
-  return { pre, code: plan.highlight ? code : null };
+  // ```polytoria: a Run button and output panel under the block (lazy).
+  const panel = isPolytoriaFence(block.info) ? createPolytoriaPanel(document, () => text) : null;
+  return { pre, code: plan.highlight ? code : null, panel };
 }
 
 // options.checklist ({ postId, body }): only for the post's own author, so
 // they can tick its checklist (markup-extras.js); the server still decides.
 export const renderBodyBlocks = (
-  post: { readonly body?: unknown },
+  post: { readonly body?: unknown; readonly author?: LinkAuthor | null },
   document: Document,
   article: Element,
   options: { readonly checklist?: ChecklistOptions | null } = {},
 ) => {
   const highlightable: HTMLElement[] = [];
-  const work: BodyWork = { math: [], mermaid: [], ansi: [] };
+  const work: BodyWork = { math: [], mermaid: [], ansi: [], plainLinks: hasPlainLinks(post.author) };
+  const before = article.children.length;
   const flags = markupFlags(document);
   const { body, defs } = flags.footnote ? extractFootnoteDefs(post.body) : { body: post.body as string, defs: new Map<string, string>() };
   appendMarkup(document, article, flags.details ? splitDetails(body) : [{ kind: "text" as const, body }], highlightable, work);
@@ -316,6 +330,8 @@ export const renderBodyBlocks = (
       // text stays as typed.
     }
   }
+  // Before the reader-safety pass, so a new account's link gets no preview button either.
+  if (work.plainLinks) plainOutboundLinks(document, Array.from(article.children).slice(before));
   highlightCodeBlocks(document, highlightable);
   void enhanceRenderedBody(document, work);
   applyReaderSafety(document, article, post.body);
@@ -340,9 +356,10 @@ function appendMarkup(
 function appendBlocks(document: Document, article: Element, body: string, highlightable: HTMLElement[], work: BodyWork) {
   for (const block of parseBlocks(body)) {
     if (block.kind === "code") {
-      const { pre, code } = createCodeBlock(document, block, work);
+      const { pre, code, panel } = { panel: null, ...createCodeBlock(document, block, work) };
       if (code) highlightable.push(code);
       article.append(pre);
+      if (panel) article.append(panel);
       continue;
     }
     if (block.kind === "heading") {
@@ -373,7 +390,7 @@ function appendBlocks(document: Document, article: Element, body: string, highli
       continue;
     }
     // v5.76: a run that is one embeddable link becomes an embed.
-    const embedded = embedParagraph(document, block.text.join("\n"), (text) => {
+    const embedded = work.plainLinks ? null : embedParagraph(document, block.text.join("\n"), (text) => {
       const run = createElement(document, "p", "post-body");
       renderInline(document, run, text);
       return run;
@@ -833,12 +850,9 @@ export const createPostCard = (post: RenderPost, document: Document, currentUser
     // Banner (opt-in module, Discourse "make banner"): one root post at a
     // time; the server re-checks staff and that the post is public.
     if (siteModuleOptedIn(BANNER_MODULE, document)) {
-      const isBanner = bannerPostId() === post.id;
-      const bannerButton = createElement(document, "button", "button button-quiet",
-        isBanner ? t("banner.remove") : t("banner.make"));
+      const bannerButton = createElement(document, "button", "button button-quiet");
       bannerButton.type = "button";
-      bannerButton.dataset.action = isBanner ? "banner-clear" : "banner-set";
-      bannerButton.dataset.postId = String(post.id);
+      paintBannerButton(bannerButton, Number(post.id));
       actions.append(bannerButton);
     }
     // Unlist (opt-in module, Discourse "unlist topic"): the payload's

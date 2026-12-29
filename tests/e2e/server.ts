@@ -25,9 +25,11 @@
 // Secrets are random per run; the Anubis check is off (CAPTCHA=off) like in
 // `pnpm dev`, because a browser check can't solve a proof-of-work captcha
 // in a fixed time. Rate limits are raised so one machine can play many
-// members at once; everything else is the top-level (production) config.
+// members at once, and the live connection is on, as on beta; everything else
+// is the top-level (production) config. The generated config adds the beta
+// live hub locally, without touching beta or production.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -51,10 +53,28 @@ export interface Forum {
   stop(): Promise<void>;
 }
 
-// wrangler.toml with every [ratelimits.simple] limit raised; same file
-// otherwise, written next to it so relative paths (main, assets) still work.
+// The live connection is on for beta only (wrangler.toml, env.beta), and this
+// forum runs the top level. live.e2e.ts needs it, so it is switched on here.
+// wrangler.toml with every [ratelimits.simple] limit raised and the live
+// connection on; same file otherwise, written next to it so relative paths
+// (main, assets) still work.
 export function e2eConfigText(toml: string): string {
-  return toml.replace(/^(\s*limit\s*=\s*)\d+/gm, `$1${E2E_RATE_LIMIT}`);
+  const raised = toml.replace(/^(\s*limit\s*=\s*)\d+/gm, `$1${E2E_RATE_LIMIT}`);
+  // Browser tests exercise beta's live connection. Add its binding only to
+  // this throwaway local config; production and beta config stay untouched.
+  const beta = "\n# ---------------------------------------------------------------------------\n# BETA";
+  const at = raised.indexOf(beta);
+  if (at < 0) throw new Error("wrangler.toml: cannot find the beta config boundary");
+  return `${raised.slice(0, at)}
+# E2E-only: beta's live connection on the isolated local workerd instance.
+[[durable_objects.bindings]]
+name = "LIVE_HUB"
+class_name = "LiveHub"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["LiveHub"]
+${raised.slice(at)}`;
 }
 
 async function freePort(): Promise<number> {
@@ -68,6 +88,15 @@ async function freePort(): Promise<number> {
       server.close(() => resolvePort(port));
     });
   });
+}
+
+// Phone notifications are on with keys made for this run only. Nothing is ever
+// sent: no check leaves a device on the list when it presses the test button.
+function pushVars(): Record<string, string> {
+  const { privateKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  const { x = "", y = "", d = "" } = privateKey.export({ format: "jwk" });
+  const point = Buffer.concat([Buffer.of(4), Buffer.from(x, "base64url"), Buffer.from(y, "base64url")]);
+  return { VAPID_PUBLIC_KEY: point.toString("base64url"), VAPID_PRIVATE_KEY: d, VAPID_SUBJECT: "https://forum.localhost" };
 }
 
 function migrate(configPath: string, persistDir: string, database: string): void {
@@ -96,8 +125,11 @@ async function waitUntilUp(baseUrl: string, child: ChildProcess, log: () => stri
   throw new Error(`the forum did not answer within ${timeoutMs} ms:\n${log()}`);
 }
 
-// seed: fills the migrated database before the Worker starts (scripts/live-soak.ts).
-export async function startForum(seed?: (persistDir: string) => void): Promise<Forum> {
+// `commit` stamps the pages like a real deploy, which turns the service
+// worker and the app archives on; without it the forum runs like `pnpm dev`.
+// `seed` fills the migrated database before the Worker starts (scripts/live-soak.ts).
+interface ForumOptions { commit?: string; seed?: (persistDir: string) => void }
+export async function startForum({ commit = "", seed }: ForumOptions = {}): Promise<Forum> {
   const persistDir = mkdtempSync(join(tmpdir(), "wempos-e2e-"));
   const configPath = join(ROOT, `.wrangler-e2e-${process.pid}.toml`);
   writeFileSync(configPath, e2eConfigText(readFileSync(join(ROOT, "wrangler.toml"), "utf8")));
@@ -121,9 +153,12 @@ export async function startForum(seed?: (persistDir: string) => void): Promise<F
     PASSWORD_PEPPER: randomBytes(32).toString("hex"),
     SETUP_SECRET: setupSecret,
     RELAY_TOKEN: randomBytes(32).toString("hex"),
+    RELAY_KEYS_ACCOUNTS: randomBytes(32).toString("hex"),
+    ...pushVars(),
     CAPTCHA: "off",
     SITE_ORIGIN: baseUrl,
     ADMIN_ORIGIN: adminUrl,
+    ...(commit ? { COMMIT_SHA: commit } : {}),
   };
   const varArgs = Object.entries(vars).flatMap(([key, value]) => ["--var", `${key}:${value}`]);
   let output = "";

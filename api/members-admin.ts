@@ -22,6 +22,7 @@
 // (owner-only gate) and the member search that feeds the desk's unban flow.
 // Moved verbatim from api/moderation.ts.
 import { forumDb } from "./core/forum-db.ts";
+import { AUTH_EPOCH_BUMP_SQL } from "./core/auth-epoch.ts";
 import { requireAdmin, requireStaff } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, readJson } from "./core/http.ts";
@@ -71,8 +72,10 @@ async function handleRoleChangeRoute(request: Request, env: Env, url: URL, path:
   }
 
   const nextRole = match[2] === "promote" ? ROLE_ADMIN_DB : ROLE_MEMBER_DB;
+  // The epoch moves in the same statement, so Wempo Accounts, the blog and
+  // the chat drop a session that still carries the old role (0133).
   const result = await db.prepare(
-    "UPDATE users SET role = ? WHERE id = ? AND role = ?",
+    "UPDATE users SET role = ?, " + AUTH_EPOCH_BUMP_SQL + " WHERE id = ? AND role = ?",
   ).bind(nextRole, targetId, storedRole).run();
   if (!wroteRow(result)) {
     // The role changed between the read and the write; report the stale-role
@@ -113,10 +116,10 @@ async function handleEraseAccountRoute(request: Request, env: Env, url: URL, pat
   const statements = [
     ...accountDeletionStatements(db, targetId, {
       archiveReason: "account-delete", deletedAt: nowSeconds(),
-      deletedByUserId: Number(session.user.id), deletedByName: session.user.username,
+      deletedByUserId: Number(session.user.id),
     }),
-    // After the archive copy above, so the member's own rows (old and new)
-    // all go; other members' cascaded replies stay archived.
+    // Copies kept before December 2026 still hold the member's text, so an
+    // erase clears them too.
     db.prepare("DELETE FROM post_archive WHERE author_id = ?").bind(targetId),
   ];
   const results = await db.batch(statements);

@@ -28,11 +28,21 @@ import { t, tn } from "./i18n.js";
 // are chunked in D1) so the client can reject bad choices up front instead of
 // discovering them in a 400/413 round trip. The server still validates
 // everything; these are convenience limits only.
-export const COMPOSER_ACCEPT = "image/jpeg,image/png,image/webp,image/gif";
+const COMPOSER_IMAGE_ACCEPT = "image/jpeg,image/png,image/webp,image/gif";
+// `.poly` world files (Polytoria) ride the same picker; browsers give them no
+// MIME type, so the name decides (the server still checks the bytes).
+export const COMPOSER_ACCEPT = COMPOSER_IMAGE_ACCEPT + ",.poly";
 export const MAX_COMPOSER_FILES = 3;
 export const MAX_COMPOSER_FILE_BYTES = 10 * 1024 * 1024;
 export const MAX_COMPOSER_FILE_BYTES_LABEL = "10 MiB"; // i18n-ignore
-const COMPOSER_IMAGE_TYPES = Object.freeze(COMPOSER_ACCEPT.split(","));
+// Mirrors MAX_POLY_WORLD_BYTES in constants.ts (pinned by tests/polytoria-preview.test.ts).
+export const MAX_COMPOSER_WORLD_BYTES = 2 * 1024 * 1024;
+export const MAX_COMPOSER_WORLD_BYTES_LABEL = "2 MB"; // i18n-ignore
+const COMPOSER_IMAGE_TYPES = Object.freeze(COMPOSER_IMAGE_ACCEPT.split(","));
+const POLY_WORLD_NAME = /\.poly$/i;
+
+export const isComposerWorldFile = (file                                       )          =>
+  POLY_WORLD_NAME.test(String(file?.name ?? "").trim());
 
 // Wave 30: pasted or dropped files skip the picker's accept filter, so the
 // type check lives here beside the size and count caps — every route into the
@@ -52,8 +62,11 @@ export function addComposerFiles(
   const files = [...(currentFiles ?? [])];
   const notices           = [];
   for (const picked of pickedFiles ?? []) {
-    if (!isComposerImageType(picked)) {
+    const world = isComposerWorldFile(picked);
+    if (!world && !isComposerImageType(picked)) {
       notices.push(t("attachments.wrongType", { name: picked.name }));
+    } else if (world && picked.size > MAX_COMPOSER_WORLD_BYTES) {
+      notices.push(t("attachments.worldTooLarge", { name: picked.name, limit: MAX_COMPOSER_WORLD_BYTES_LABEL }));
     } else if (picked.size > MAX_COMPOSER_FILE_BYTES) {
       notices.push(
         t("attachments.tooLarge", { name: picked.name, limit: MAX_COMPOSER_FILE_BYTES_LABEL }),

@@ -1,0 +1,2 @@
+# age public keys backups are sealed for, one per line (age1...).
+# Usually the same keys as envelope-recipients.txt: SECRETS.md step 1.

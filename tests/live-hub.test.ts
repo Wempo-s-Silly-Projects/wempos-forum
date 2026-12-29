@@ -279,6 +279,31 @@ test("someone joining while the roster rests finds themselves on it, unless they
   assert.deepEqual(await names(ben), ["ben"]);
 });
 
+test("going invisible or visible shows at once, also while the roster rests, and blocks still count", async () => {
+  const { db, live, ana, ben, cat } = await world();
+  block(db, ana, ben);
+  await live.join({ userId: ana, key: "a", blocked: [ben] });
+  const guest = await live.join();
+  const blocked = await live.join({ userId: ben, key: "b", blocked: [ana] });
+  await live.join({ userId: cat, key: "c" });
+  const names = (list: unknown) => (list as { username: string }[]).map((member) => member.username);
+  const press = async (invisible: number) => {
+    db.prepare("INSERT INTO presence (user_id, last_seen, invisible) VALUES (?, ?, ?) " +
+      "ON CONFLICT(user_id) DO UPDATE SET last_seen = excluded.last_seen, invisible = excluded.invisible").run(ana, now(), invisible);
+    await live.hub.fetch(new Request("https://live.invalid/poke?roster=1&member=" + ana, { method: "POST" }));
+  };
+  const heard = guest.of("roster").length;
+  await press(1);
+  assert.equal(guest.of("roster").length, heard + 1, "open tabs hear it");
+  assert.ok(!names(guest.of("roster").at(-1)?.online).includes("ana"));
+  assert.ok(!names((await live.join()).of("hello")[0]?.online).includes("ana"), "new visitors don't see them either");
+  await press(0);
+  assert.ok(names(guest.of("roster").at(-1)?.online).includes("ana"));
+  assert.ok(!names(blocked.of("roster").at(-1)?.online).includes("ana"), "not to somebody they blocked");
+  await press(0);
+  assert.equal(guest.of("roster").length, heard + 2, "nothing new, nothing sent");
+});
+
 test("the roster isn't sent again while it stays the same", async () => {
   const { live, ana } = await world();
   const ws = await live.join({ userId: ana, key: "a" });

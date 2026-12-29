@@ -3,7 +3,7 @@
 #
 # This is data/botPolicies.yaml from TecharoHQ/anubis v1.29.0, Anubis's
 # default policy, copied as it is. The only edit is status_codes.DENY (search
-# for "Wempo's Forum" below). When scripts/build-anubis.ts moves to a new Anubis
+# for "Wempo's Forum" below). When scripts/build-anubis.js moves to a new Anubis
 # version, copy that version's file over this one and redo that one edit.
 
 ## Anubis has the ability to let you import snippets of configuration into the main

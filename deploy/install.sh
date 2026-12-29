@@ -141,7 +141,7 @@ else
   COMMIT="$({ gzip -dc "$WORK/src.tar.gz" 2>/dev/null || true; } | head -c 1024 | grep -ao 'comment=[0-9a-f]\{40\}' | cut -d= -f2 || true)"
   [ -n "$COMMIT" ] || COMMIT="$(curl -fsSL -H 'Accept: application/vnd.github.sha' "https://api.github.com/repos/$REPO/commits/$REF" 2>/dev/null || true)"
 fi
-[ -f "$SRC/worker.ts" ] && [ -f "$SRC/deploy/host/start.ts" ] || die "that source has no self-host files (deploy/host/start.ts); pick a newer --ref."
+[ -f "$SRC/worker.js" ] && [ -f "$SRC/deploy/host/start.js" ] || die "that source has no self-host files (deploy/host/start.js); pick a newer --ref."
 [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || COMMIT=""
 printf '%s\n' "$COMMIT" > "$SRC/COMMIT"
 # shellcheck disable=SC1091 # versions.env sits next to this script
@@ -181,10 +181,12 @@ STAMP="$(date -u +%Y%m%d%H%M%S)${COMMIT:+-${COMMIT:0:8}}"
 RELEASE="$HOME_DIR/releases/$STAMP"
 say "installing forum packages"
 (cd "$SRC" && CI=1 pnpm install --prod --frozen-lockfile --ignore-scripts >/dev/null) || die "pnpm install failed"
+# The two downloads a phone starts the forum from. Without them it still works, only slower.
+(cd "$SRC" && node --no-warnings scripts/app-pack.js >/dev/null) || echo "couldn't make the start-up archives; going on without them" >&2
 
 # The CAPTCHA (Anubis) is a Go program compiled to WebAssembly. The build is
 # cached by its recipe, so updates only rebuild it when Anubis changes.
-ANUBIS_KEY="$(sha256sum "$SRC/scripts/build-anubis.ts" | cut -c1-16)"
+ANUBIS_KEY="$(sha256sum "$SRC/scripts/build-anubis.js" | cut -c1-16)"
 ANUBIS_CACHE="$HOME_DIR/cache/anubis-$ANUBIS_KEY"
 if [ ! -f "$ANUBIS_CACHE/anubis.wasm" ]; then
   GO_DIR="$HOME_DIR/runtime/go-$GO_VERSION"
@@ -199,7 +201,7 @@ if [ ! -f "$ANUBIS_CACHE/anubis.wasm" ]; then
     rm -rf "$GO_DIR.tmp" && mkdir -p "$GO_DIR.tmp" && tar -xzf "$WORK/$file" -C "$GO_DIR.tmp" --strip-components=1 && mv "$GO_DIR.tmp" "$GO_DIR"
   fi
   say "building the CAPTCHA (a minute or two)"
-  (cd "$SRC" && PATH="$GO_DIR/bin:$PATH" GOCACHE="$HOME_DIR/cache/go-build" GOPATH="$HOME_DIR/cache/go" GOFLAGS=-modcacherw node --no-warnings scripts/build-anubis.ts >/dev/null) \
+  (cd "$SRC" && PATH="$GO_DIR/bin:$PATH" GOCACHE="$HOME_DIR/cache/go-build" GOPATH="$HOME_DIR/cache/go" GOFLAGS=-modcacherw node --no-warnings scripts/build-anubis.js >/dev/null) \
     || die "building the CAPTCHA failed"
   mkdir -p "$ANUBIS_CACHE" && cp "$SRC/anubis/build/"* "$ANUBIS_CACHE/"
 else
@@ -239,7 +241,7 @@ else
   sed -i "s|^PORT=.*|PORT=$PORT|" "$DATA_DIR/forum.env"
 fi
 printf '# What install.sh last used; reruns and updates keep it.\nDOMAIN=%s\nPORT=%s\n' "$DOMAIN" "$PORT" > "$DATA_DIR/install.conf"
-FORUM_APP="$RELEASE" FORUM_DATA="$DATA_DIR" node --no-warnings "$RELEASE/deploy/host/ctl.ts" init-secrets >/dev/null
+FORUM_APP="$RELEASE" FORUM_DATA="$DATA_DIR" node --no-warnings "$RELEASE/deploy/host/ctl.js" init-secrets >/dev/null
 
 # Caddy: a real HTTPS certificate for a domain. Without one, HTTPS with
 # Caddy's own local certificate (browsers warn once): sign-in cookies are

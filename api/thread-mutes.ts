@@ -57,7 +57,7 @@ async function muteGate(request: Request, env: Env, rawId: string | undefined) {
   const postId = Number(rawId);
   if (!Number.isSafeInteger(postId) || postId < 1) throw notFound();
   const post = await postById(env, postId, userId);
-  if (!post || !(await canViewPost(env, post, session.user))) throw notFound();
+  if (!(await canViewPost(env, post, session.user)) || !post) throw notFound();
   if (post.parent_id !== null && post.parent_id !== undefined) {
     throw new HttpError(400, "only a post can be muted, not a reply.");
   }

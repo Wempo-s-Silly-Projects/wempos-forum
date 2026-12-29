@@ -27,6 +27,7 @@
 // sessions are never touched. Forum sessions only: the Wempo Accounts relay,
 // the SSO redeem and the session cookie contract are unchanged.
 import { forumDb, type ForumDb } from "./core/forum-db.ts";
+import { bumpAuthEpoch } from "./core/auth-epoch.ts";
 import { requireSignedInRead, requireUser } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { json, rateLimit } from "./core/http.ts";
@@ -68,6 +69,8 @@ export async function handleAccountSecurityRoutes(
     const [result] = await db.batch([
       db.prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash != ? RETURNING token_hash").bind(session.user.id, session.tokenHash),
       db.prepare("DELETE FROM passkeys WHERE user_id = ?").bind(session.user.id),
+      // Wempo Accounts, the blog and the chat end theirs on the next check.
+      bumpAuthEpoch(db, session.user.id),
     ]);
     // RETURNING counts the statement's own rows; D1's meta.changes would add trigger/cascade rows.
     return json({ signedOut: result?.results?.length ?? 0 }, 200, NO_STORE);

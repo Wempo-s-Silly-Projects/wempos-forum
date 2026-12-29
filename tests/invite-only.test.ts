@@ -185,6 +185,22 @@ test("desk panel: lists codes, shows a new code once as text, revokes", async ()
   assert.ok(calls.some((entry) => entry[0] === "DELETE" && entry[1].endsWith("a".repeat(64))));
 });
 
+test("a refused invite code says why, and the button works again", async () => {
+  const { asFake, makeFakeDocument, toDom } = await import("./helpers/fake-dom.ts");
+  const { createInviteCodesPanel } = await import("#client/desk/invite-codes.js");
+  const request = async (_path: string, options: { method?: string } = {}) => {
+    if (options.method === "POST") throw new Error("pick uses from 1 to 50.");
+    return { codes: [] };
+  };
+  const panel = createInviteCodesPanel(toDom(makeFakeDocument()), request, "https://forum.test");
+  await panel.ready;
+  const make = asFake(panel).querySelector(".invite-codes-form")?.querySelector("button") ?? assert.fail("make button");
+  make.dispatch("click");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(asFake(panel).querySelector(".invite-codes-fresh")?.textContent, "pick uses from 1 to 50.");
+  assert.equal(make.disabled, false);
+});
+
 // Security audit #19: a code stops working once its issuer is no longer an
 // admin, or is banned; the desk shows who made each code.
 test("codes die with their issuer's admin role or a ban", async () => {

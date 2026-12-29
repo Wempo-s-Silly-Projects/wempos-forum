@@ -24,7 +24,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { makeEnv, type TestEnv } from "./helpers/d1.ts";
-import { call, forgeSession, seedUser, type ForgedSession } from "./helpers/seed.ts";
+import { call, forgeSession, seedPost, seedUser, type ForgedSession } from "./helpers/seed.ts";
 import { storedKey } from "../api/core/site-settings.ts";
 import { looksLikePersonalInfo } from "../api/core/kid-limits.ts";
 import { kidConsentEligible } from "../api/core/age-check.ts";
@@ -156,8 +156,10 @@ test("the request keeps only a sealed parent email and sends the direct notice",
   assert.deepEqual(firstMail().to, ["parent@example.com"]);
   assert.match(firstMail().text, /\/kids\/consent#token=/);
   assert.match(firstMail().text, new RegExp(String(body.code)));
-  // No birthdate anywhere in the database.
-  const dump = JSON.stringify(db.prepare("SELECT * FROM kid_requests").all());
+  // No birthdate anywhere in the database. The time is checked on its own: its
+  // digits hold the birth year by luck now and then (1798320155 has a 2015).
+  assert.ok(Math.abs(Number(row.created_at) - Date.now() / 1000) < 60);
+  const dump = JSON.stringify(db.prepare("SELECT * FROM kid_requests").all().map((kept) => ({ ...kept, created_at: null })));
   assert.ok(!dump.includes(String(KID_AGE.birthYear)));
   assert.equal((await kidRequest({ parentEmail: "nope" })).status, 400);
 });
@@ -237,6 +239,10 @@ test("parent dashboard: link by email, one change per link, pause stops posting"
 test("parent delete erases the account and closes the consent record", async () => {
   switchOn();
   const kid = await makeKid();
+  // The kid once edited a grownup's wiki post: that must not block the delete.
+  const grownup = await seedUser(db, { username: "wikigrownup" });
+  const wiki = seedPost(db, { authorId: grownup, body: "after the edit" });
+  db.prepare("INSERT INTO post_edits (post_id, editor_id, body, edited_at) VALUES (?, ?, 'before the edit', 1)").run(wiki, kid.id);
   await post("/api/kids/parent/link", { username: "littlewempo" });
   const token = tokenIn(sent.at(-1), "/kids/parent");
   assert.equal((await post("/api/kids/parent", { token, action: "delete", confirm: false })).status, 400);
@@ -244,6 +250,7 @@ test("parent delete erases the account and closes the consent record", async () 
   const fresh = tokenIn(sent.at(-1), "/kids/parent");
   assert.equal((await post("/api/kids/parent", { token: fresh, action: "delete", confirm: true })).status, 200);
   assert.equal(one("SELECT id FROM users WHERE id = ?", kid.id), undefined);
+  assert.equal(mustRow("SELECT editor_id FROM post_edits WHERE post_id = ?", wiki).editor_id, grownup);
   assert.ok(mustRow("SELECT closed_at FROM parental_consents").closed_at, "consent record closed, kept as proof");
 });
 
@@ -260,6 +267,9 @@ test("personal-info backstop and the client's token reader", () => {
     assert.equal(looksLikePersonalInfo(bad), true, bad);
   }
   for (const ok of ["i scored 12 points", "see you @ 5", "trains are cool", ""]) assert.equal(looksLikePersonalInfo(ok), false, ok);
+  const started = performance.now();
+  assert.equal(looksLikePersonalInfo("a".repeat(100_000)), false);
+  assert.ok(performance.now() - started < 1000, "one long word takes no time to check"); // it took over 5 seconds once
   assert.equal(tokenFromHash("#token=abcdefghijklmnopqrstuvwxyz012345"), "abcdefghijklmnopqrstuvwxyz012345");
   assert.equal(tokenFromHash("#token=short"), "");
   assert.equal(tokenFromHash(""), "");

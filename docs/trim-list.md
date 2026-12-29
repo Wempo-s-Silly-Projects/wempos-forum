@@ -1,5 +1,9 @@
 # Trim list (proposal for the owner)
 
+**This is a record, not a map of today's code.** It describes v5.58, from before
+the forum was rewritten in plain JavaScript, and it's kept as it was. File
+names, line numbers and test names in it are that version's.
+
 **Status: DECIDED and applied (after v5.97).** Each row went its "lean" way;
 the Decision column in the summary records what was done. Nothing members
 relied on was removed and no table was dropped.

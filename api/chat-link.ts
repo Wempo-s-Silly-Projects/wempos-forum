@@ -24,8 +24,9 @@
 //
 //   GET  /api/chat-link/start?state=…  (the member's browser, signed in here)
 //        makes a one-time code and sends the browser back to the chat with it.
-//   POST /api/chat-link/redeem {code, state}  (the chat's Worker, not a browser)
-//        trades the code for { forumUserId, username }.
+//   ChatLink /redeem {code, state}  (the chat's Worker over its service
+//        binding, api/internal-entrypoints.ts; never on the public
+//        internet) trades the code for { forumUserId, username }.
 //
 // Trust model: the chat made `state` for one signed-in chat account and only
 // finishes for that same account, so a link somebody else sends you can't
@@ -36,14 +37,14 @@
 // state"). A cross-site GET here is fine because of it: keep it if you touch
 // either side. The code goes to the
 // member's own browser, lives a minute, works once, and is useless without
-// env.CHAT_LINK_TOKEN (a secret on BOTH workers, never in git; the
-// constant-time compare below is the whole auth for redeem). Only ids and
-// usernames ever leave: no email, no hash, no session.
+// the chat's service binding and its key (CHAT_LINK_KEYS_CHAT here, checked
+// by the entrypoint). Only ids and usernames ever leave: no email, no hash,
+// no session.
 import { wroteRow } from "./core/write-result.ts";
 import { forumDb } from "./core/forum-db.ts";
 import { requireAccountsV2 } from "./core/accounts-v2.ts";
 import { assertNotBanned, readSession } from "./core/auth.ts";
-import { equalConstantTime, nowSeconds, randomToken, sha256Hex } from "./core/crypto.ts";
+import { nowSeconds, randomToken, sha256Hex } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 
 const CODE_TTL_SECONDS = 60;
@@ -89,17 +90,10 @@ async function startLink(request: Request, env: Env, url: URL) {
   return sendTo(chat + "/api/link/forum/callback?code=" + code + "&state=" + state);
 }
 
-// A present-but-wrong token gets the same 403 as no token at all.
-function requireChatLinkToken(request: Request, env: Env) {
-  const expected = env.CHAT_LINK_TOKEN;
-  if (!expected || typeof expected !== "string") throw new HttpError(503, "chat linking is not configured.");
-  if (!equalConstantTime(request.headers.get("X-Chat-Link-Token") || "", expected)) {
-    throw new HttpError(403, "chat link refused.");
-  }
-}
-
-async function redeemLink(request: Request, env: Env) {
-  requireChatLinkToken(request, env);
+// The chat's redeem, called by the ChatLink entrypoint after it checked the
+// caller and key. Rate limited per caller.
+export async function redeemLink(request: Request, env: Env, caller: string): Promise<Response> {
+  await rateLimit(request, env, "write", "chat-link-redeem:" + caller);
   const body = await readJson(request);
   const code = typeof body.code === "string" ? body.code : "";
   const state = typeof body.state === "string" ? body.state : "";
@@ -126,6 +120,5 @@ export async function handleChatLinkRoutes(
   request: Request, env: Env, url: URL, path: string, method: string,
 ): Promise<Response | null> {
   if (path === "/api/chat-link/start" && method === "GET") return startLink(request, env, url);
-  if (path === "/api/chat-link/redeem" && method === "POST") return redeemLink(request, env);
   return null;
 }

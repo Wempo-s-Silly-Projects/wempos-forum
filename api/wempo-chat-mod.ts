@@ -20,9 +20,10 @@
 
 // Wempo Chat moderation from the admin panel (owner ask, 2026-12-19: "wempo
 // chat should be moderated via the admin panel at admin.wempos-forum.com").
-// Staff-only pass-through to Wempo Chat's /api/forum-mod/* door over the CHAT
-// service binding. The forum proves itself with CHAT_LINK_TOKEN (the secret
-// both Workers already share for account linking) and says which forum role
+// Staff-only pass-through to Wempo Chat's ForumMod entrypoint over the CHAT
+// service binding (a named entrypoint, never on the public internet; the
+// binding's props name this Worker). The forum proves itself with its own
+// CHAT_MOD_KEY, separate from account linking, and says which forum role
 // is acting; chat applies its own rank rule (an admin acts on members, the
 // owner on members and chat admins).
 //   GET    /api/admin/wempo-chat/reports                 open DM reports
@@ -75,14 +76,15 @@ export async function handleWempoChatModRoutes(
   const session = await requireStaff(request, env, writes);
   if (writes) await assertNotBanned(env, session.user.id);
   const chat = env.CHAT;
-  if (!chat || typeof chat.fetch !== "function" || !env.CHAT_LINK_TOKEN) {
+  const key = env.CHAT_MOD_KEY;
+  if (!chat || typeof chat.fetch !== "function" || !key) {
     throw new HttpError(503, "Wempo Chat isn't hooked up to this forum yet.");
   }
   const response = await chat.fetch(new Request(chatTarget(env, rest, url), {
     method,
     headers: {
       "content-type": "application/json",
-      "x-chat-mod-token": env.CHAT_LINK_TOKEN,
+      "x-chat-mod-key": key,
       "x-forum-role": session.user.role,
     },
     body: await forwardBody(request),

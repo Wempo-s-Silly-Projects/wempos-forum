@@ -25,6 +25,7 @@
 // composer re-exports createUserBan — worker.ts imports it from moderation
 // .mjs and that surface does not change.
 import { forumDb, type ForumDb } from "./core/forum-db.ts";
+import { bumpAuthEpoch } from "./core/auth-epoch.ts";
 import { UNBAN_ACTIVE_UPDATE_SQL } from "../constants.ts";
 import { overturnCase } from "./cases.ts";
 import { applyWordFilter } from "./filter.ts";
@@ -90,6 +91,8 @@ export async function applyUserBan(
         "SELECT 1 FROM bans WHERE user_id = ? AND revoked_at IS NULL " +
         "AND (expires_at IS NULL OR expires_at > ?))",
     ).bind(targetId, targetId, now),
+    // Sign-ins on Wempo Accounts, the blog and the chat end too (0133).
+    bumpAuthEpoch(db, targetId),
   ]);
   if (!wroteRow(results[1])) {
     throw new HttpError(409, "this member is already banned.");

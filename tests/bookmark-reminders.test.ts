@@ -177,7 +177,7 @@ test("a post deleted or a reminder cancelled mid-run is skipped, and everyone el
       };
     },
   });
-  await runDueBookmarkReminders({ ...env, FORUM_DB: db }, nowSec() + 200);
+  assert.deepEqual(await runDueBookmarkReminders({ ...env, FORUM_DB: db }, nowSec() + 200), { sent: 1, dropped: 2 });
   assert.deepEqual([ann, bob, admin].map((who) => pings(env, who.id).length), [0, 1, 0]);
   assert.equal(pending(env), 0);
 });

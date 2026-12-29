@@ -8,10 +8,14 @@
   // The name of your forum's Worker. It becomes part of your web address:
   // <name>.<your-account>.workers.dev
   "name": "my-forum",
-  "main": "worker.ts",
+  "main": "worker.js",
   "compatibility_date": "2026-12-08",
   "workers_dev": true,
   "upload_source_maps": true,
+
+  // Packs the scripts into two downloads before every deploy, so phones start
+  // the forum faster.
+  "build": { "command": "node scripts/app-pack.js" },
 
   // Keeps error logs you can read in the Cloudflare dashboard.
   "observability": { "enabled": true },
@@ -20,12 +24,10 @@
     // Your own web address, if you add one later. Empty means "use whatever
     // address the visitor came to".
     "SITE_ORIGIN": "",
-    // Empty means people sign up and sign in on your forum itself.
-    "ACCOUNTS_ORIGIN": "",
     // The picture shown in link previews. Empty uses the built-in one.
     "OG_IMAGE_URL": "",
     // Where the "source code" link at the bottom of each page goes.
-    "SOURCE_URL": "https://github.com/Wempo-s-Silly-Projects/wempos-forum/tree/ea1784fad9231c08c34a10de4cf0aa4983bfebf1",
+    "SOURCE_URL": "https://github.com/Wempo-s-Silly-Projects/wempos-forum/tree/cb88afe5b045a8f0eb57fcebe3d52521d85a80d3",
     // Private page-view counting. "true" turns it on.
     "ANALYTICS_ENABLED": "false",
     // The forum release you're running.
@@ -49,7 +51,7 @@
     "directory": "./public",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/*", "!/js/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fun.css", "!/img/*", "!/fonts/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
+    "run_worker_first": ["/*", "!/js/*", "!/polytoria/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fun.css", "!/img/*", "!/fonts/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
   },
 
   // Timed jobs: a daily clean-up, and a once-a-minute tick that keeps

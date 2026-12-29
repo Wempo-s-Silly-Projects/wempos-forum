@@ -153,7 +153,7 @@ async function setWiki(request: Request, env: Env, url: URL, on: boolean): Promi
   await assertNotBanned(env, viewer.id);
   await rateLimit(request, env, "write", "wiki:" + viewer.id);
   const row = await forumDb(env).prepare(POST_SQL).bind(postId).first<PostRow>();
-  if (!row || row.visibility !== "public" || !(await canViewPost(env, row, viewer))) {
+  if (!(await canViewPost(env, row, viewer)) || !row || row.visibility !== "public") {
     throw new HttpError(404, "that post doesn't seem to exist anymore.");
   }
   const own = Number(row.author_id) === viewer.id;

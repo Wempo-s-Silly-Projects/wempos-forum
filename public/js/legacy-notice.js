@@ -18,11 +18,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// No-module notice (v5.73, wave B3). index.html loads this file with
-// `nomodule`, so only browsers that cannot run the forum's ES modules execute
-// it; they would otherwise see a blank page. It un-hides the static
-// #legacy-notice block and does nothing else. Plain ES5 on purpose: no
-// arrow functions, no let/const, no modules.
+// Only browsers that can't run modules load this. They get a line that says
+// so instead of an empty page. Old JavaScript on purpose.
 (function () {
   var notice = document.getElementById("legacy-notice");
   if (notice) notice.removeAttribute("hidden");

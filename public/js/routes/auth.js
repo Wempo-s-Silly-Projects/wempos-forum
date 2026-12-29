@@ -27,6 +27,7 @@
 import { addText, createForm, createInput, createSelect } from "../forms.js";
 import { api, fieldOf, setCsrfToken } from "../api.js";
 import { createPanel, element, mainContent, setMessage } from "../dom.js";
+import { sendWithStaffCode } from "../staff-code.js";
 import { state } from "../state.js";
 import { renderBannedScreen } from "../banned.js";
 import { focusPageHeading } from "../focus-utils.js";
@@ -172,7 +173,9 @@ async function submitForgot(_form                 , text           )            
 }
 
 async function submitReset(form                 , text           )                {
-  await api("/api/auth/password/reset", { method: "POST", body: { token: pendingResetToken, password: text("password") } });
+  await sendWithStaffCode(form, (code) => api("/api/auth/password/reset", {
+    method: "POST", body: { token: pendingResetToken, password: text("password"), ...code },
+  }));
   pendingResetToken = "";
   form.closest?.(".panel")?.replaceWith(signInPanel());
   setMessage(t("auth.resetDone"));
@@ -304,13 +307,15 @@ function finishSignIn(result         )       {
 async function submitSignIn(form                 , text           )                {
   const username = text("username");
   const password = text("password");
+  const version = state.renderVersion;
   let result;
   try {
     result = await api("/api/auth/login", { method: "POST", body: { username, password } });
   } catch (error) {
     // The right password on a banned account: show why, until when, and the
     // appeal form. This is the only way in to it for a password sign-in.
-    if (fieldOf(error, "banned") !== true) throw error;
+    // Someone who went to another page meanwhile keeps that page.
+    if (fieldOf(error, "banned") !== true || version !== state.renderVersion) throw error;
     const main = mainContent();
     main.replaceChildren();
     renderBannedScreen(main, {

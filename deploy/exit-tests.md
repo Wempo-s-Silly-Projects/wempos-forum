@@ -48,10 +48,10 @@ server refuses to run as root, so the drill ran it as the `postgres` OS user.
 
 ## 2026-12-17: Postgres driver against a real throwaway PostgreSQL 16
 
-`FORUM_PG_TEST_URL=<throwaway db> node --test tests/forum-db-postgres-live.test.ts`:
+`FORUM_PG_TEST_URL=<throwaway db> node --test tests/db-postgres-live.test.js`:
 **5/5 pass.** It covers binding, `last_row_id` via the added `RETURNING *`,
 booleans stored as 1/0, `count(*)` coming back as a number (pg returns
-strings unless told otherwise; `tests/helpers/pg.ts` fixes that), case-
+strings unless told otherwise; the test itself fixes that), case-
 insensitive `LIKE`, `INSERT OR IGNORE` on a duplicate, both `strftime` ports
 against JS time, a foreign-key error rejecting, a failed batch rolling back,
 and 20 concurrent batches with no lost writes. Synthetic tables only, the

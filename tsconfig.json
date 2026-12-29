@@ -12,6 +12,9 @@
     "moduleResolution": "nodenext",
     "allowImportingTsExtensions": true,
     "noEmit": true,
+    // New Worker files are plain JavaScript (owner, 2026-12-26); their JSDoc
+    // types reach the TypeScript that imports them.
+    "allowJs": true,
     "verbatimModuleSyntax": true,
     "erasableSyntaxOnly": true,
     "isolatedModules": true,
@@ -26,7 +29,7 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["worker-configuration.d.ts", "*.ts", "api/**/*.ts", "tests/**/*.ts", "scripts/**/*.ts", "deploy/**/*.ts"],
+  "include": ["worker-configuration.d.ts", "*.ts", "api/**/*.ts", "tests/**/*.ts", "scripts/**/*.ts", "handover/**/*.ts", "deploy/**/*.ts"],
   // Browser modules the Worker imports are typed by the client project.
   "references": [{ "path": "./tsconfig.client.json" }],
   "exclude": ["node_modules", "public/js/vendor", "anubis/build"]

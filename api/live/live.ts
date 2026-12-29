@@ -130,12 +130,13 @@ export function pokeAfterWrite(request: Request, response: Response, env: LiveEn
   if (task) ctx?.waitUntil?.(task);
 }
 
-export function pokeLiveHub(env: LiveEnv, roster = false): Promise<void> | null {
+// member: somebody who just chose to be seen online or not.
+export function pokeLiveHub(env: LiveEnv, roster = false, member = 0): Promise<void> | null {
   const hub = liveHub(env);
   if (!hub || resting(env)) return null;
   return (async () => {
     try {
-      const answer = await hub.fetch(HUB_ORIGIN + "/poke" + (roster ? "?roster=1" : ""), { method: "POST" });
+      const answer = await hub.fetch(HUB_ORIGIN + "/poke" + (roster ? "?roster=1" : "") + (roster && member ? "&member=" + member : ""), { method: "POST" });
       await answer.body?.cancel();
     } catch (error) {
       rest(env, "poke", error);
