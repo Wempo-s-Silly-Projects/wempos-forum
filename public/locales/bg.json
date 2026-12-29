@@ -649,6 +649,7 @@
   "errors.verificationExpired": "тази проверка изтече. влез отново.",
   "errors.wallBlocked": "публикациите на стената не са налични между вас двамата.",
   "errors.wallUnavailable": "тази стена не е достъпна.",
+  "errors.writeSomething": "Първо напиши нещо.",
   "feed.appearanceNote": "Запазва се само в този браузър.",
   "feed.appearanceTitle": "Външен вид",
   "feed.bookmarkRemoved": "Премахнато от запазените ти публикации.",

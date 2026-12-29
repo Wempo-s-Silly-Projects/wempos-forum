@@ -649,6 +649,7 @@
   "errors.verificationExpired": "sta verificazione hè scaduta. cunnettitevi torna.",
   "errors.wallBlocked": "i messaghji di muru ùn sò micca dispunibuli trà voi dui.",
   "errors.wallUnavailable": "stu muru ùn hè micca dispunibule.",
+  "errors.writeSomething": "Scrivite qualcosa prima.",
   "feed.appearanceNote": "Arregistratu solu in stu navigatore.",
   "feed.appearanceTitle": "Aspettu",
   "feed.bookmarkRemoved": "Cacciatu da i vostri messaghji arregistrati.",

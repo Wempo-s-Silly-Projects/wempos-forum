@@ -649,6 +649,7 @@
   "errors.verificationExpired": "αυτή η επαλήθευση έληξε. συνδέσου ξανά.",
   "errors.wallBlocked": "οι αναρτήσεις στον τοίχο δεν είναι διαθέσιμες ανάμεσα σε εσάς τους δύο.",
   "errors.wallUnavailable": "αυτός ο τοίχος δεν είναι διαθέσιμος.",
+  "errors.writeSomething": "Γράψε πρώτα κάτι.",
   "feed.appearanceNote": "Αποθηκεύεται μόνο σε αυτό το πρόγραμμα περιήγησης.",
   "feed.appearanceTitle": "Εμφάνιση",
   "feed.bookmarkRemoved": "Αφαιρέθηκε από τις αποθηκευμένες αναρτήσεις σου.",

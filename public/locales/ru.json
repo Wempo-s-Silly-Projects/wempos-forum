@@ -677,6 +677,7 @@
   "errors.verificationExpired": "время проверки вышло. войди снова.",
   "errors.wallBlocked": "записи на стене между вами двоими недоступны.",
   "errors.wallUnavailable": "эта стена недоступна.",
+  "errors.writeSomething": "Сначала напиши что-нибудь.",
   "feed.appearanceNote": "Сохраняется только в этом браузере.",
   "feed.appearanceTitle": "Оформление",
   "feed.bookmarkRemoved": "Убрано из сохранённых постов.",

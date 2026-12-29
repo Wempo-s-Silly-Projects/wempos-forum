@@ -649,6 +649,7 @@
   "errors.verificationExpired": "pengesahan ini sudah tamat tempoh. log masuk semula.",
   "errors.wallBlocked": "siaran dinding tidak tersedia antara anda berdua.",
   "errors.wallUnavailable": "dinding itu tidak tersedia.",
+  "errors.writeSomething": "Tulis sesuatu dahulu.",
   "feed.appearanceNote": "Disimpan dalam pelayar ini sahaja.",
   "feed.appearanceTitle": "Penampilan",
   "feed.bookmarkRemoved": "Dibuang daripada siaran disimpan anda.",

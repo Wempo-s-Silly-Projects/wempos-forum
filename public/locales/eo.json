@@ -649,6 +649,7 @@
   "errors.verificationExpired": "ĉi tiu kontrolo eksvalidiĝis. ensalutu denove.",
   "errors.wallBlocked": "muraj afiŝoj ne estas disponeblaj inter vi du.",
   "errors.wallUnavailable": "tiu muro ne estas disponebla.",
+  "errors.writeSomething": "Unue skribu ion.",
   "feed.appearanceNote": "Konservita nur en ĉi tiu retumilo.",
   "feed.appearanceTitle": "Aspekto",
   "feed.bookmarkRemoved": "Forigita el viaj konservitaj afiŝoj.",

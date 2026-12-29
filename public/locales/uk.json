@@ -677,6 +677,7 @@
   "errors.verificationExpired": "час перевірки минув. увійди знову.",
   "errors.wallBlocked": "записи на стіні між вами двома недоступні.",
   "errors.wallUnavailable": "ця стіна недоступна.",
+  "errors.writeSomething": "Спершу напиши щось.",
   "feed.appearanceNote": "Зберігається лише в цьому браузері.",
   "feed.appearanceTitle": "Вигляд",
   "feed.bookmarkRemoved": "Прибрано зі збережених дописів.",

@@ -649,6 +649,7 @@
   "errors.verificationExpired": "aquesta verificació ha caducat. torna a iniciar la sessió.",
   "errors.wallBlocked": "entre vosaltres dos no es poden deixar missatges al mur.",
   "errors.wallUnavailable": "aquest mur no està disponible.",
+  "errors.writeSomething": "Escriu alguna cosa primer.",
   "feed.appearanceNote": "Es desa només en aquest navegador.",
   "feed.appearanceTitle": "Aparença",
   "feed.bookmarkRemoved": "S'ha tret de les publicacions desades.",

@@ -649,6 +649,7 @@
   "errors.verificationExpired": "questa verifica è scaduta. accedi di nuovo.",
   "errors.wallBlocked": "tra voi due non è possibile scrivere in bacheca.",
   "errors.wallUnavailable": "quella bacheca non è disponibile.",
+  "errors.writeSomething": "Scrivi prima qualcosa.",
   "feed.appearanceNote": "Salvato solo in questo browser.",
   "feed.appearanceTitle": "Aspetto",
   "feed.bookmarkRemoved": "Rimosso dai tuoi post salvati.",

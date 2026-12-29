@@ -649,6 +649,7 @@
   "errors.verificationExpired": "այս ստուգման ժամկետը լրացավ։ նորից մուտք գործիր։",
   "errors.wallBlocked": "պատի գրառումները ձեր երկուսի միջև հասանելի չեն։",
   "errors.wallUnavailable": "այդ պատը հասանելի չէ։",
+  "errors.writeSomething": "նախ մի բան գրիր!",
   "feed.appearanceNote": "Պահպանվում է միայն այս դիտարկիչում։",
   "feed.appearanceTitle": "Արտաքին տեսք",
   "feed.bookmarkRemoved": "հեռացվեց քո պահպանված գրառումներից։",

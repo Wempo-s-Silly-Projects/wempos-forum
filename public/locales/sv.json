@@ -649,6 +649,7 @@
   "errors.verificationExpired": "den här verifieringen har gått ut. logga in igen.",
   "errors.wallBlocked": "vägginlägg är inte tillgängliga mellan er två.",
   "errors.wallUnavailable": "den väggen är inte tillgänglig.",
+  "errors.writeSomething": "Skriv något först.",
   "feed.appearanceNote": "Sparas bara i den här webbläsaren.",
   "feed.appearanceTitle": "Utseende",
   "feed.bookmarkRemoved": "Borttaget från dina sparade inlägg.",

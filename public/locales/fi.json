@@ -649,6 +649,7 @@
   "errors.verificationExpired": "tämä vahvistus vanheni. kirjaudu uudelleen sisään.",
   "errors.wallBlocked": "seinäviestit eivät ole käytettävissä teidän kahden välillä.",
   "errors.wallUnavailable": "tuo seinä ei ole saatavilla.",
+  "errors.writeSomething": "Kirjoita ensin jotain.",
   "feed.appearanceNote": "Tallennetaan vain tähän selaimeen.",
   "feed.appearanceTitle": "Ulkoasu",
   "feed.bookmarkRemoved": "Poistettu tallennetuistasi.",

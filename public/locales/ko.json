@@ -649,6 +649,7 @@
   "errors.verificationExpired": "이 인증은 만료됐어요. 다시 로그인해 주세요.",
   "errors.wallBlocked": "두 사람 사이에서는 방명록 글을 쓸 수 없어요.",
   "errors.wallUnavailable": "그 방명록은 볼 수 없어요.",
+  "errors.writeSomething": "먼저 무언가를 써 주세요.",
   "feed.appearanceNote": "이 브라우저에만 저장돼요.",
   "feed.appearanceTitle": "화면 설정",
   "feed.bookmarkRemoved": "저장한 게시물에서 뺐어요.",

@@ -33,7 +33,7 @@ import { followLive } from "./live.js";
 import { SIGN_IN_PATH, drawNav, setUnread } from "./nav.js";
 import { renderNotFoundPage } from "./not-found.js";
 import { createProgressBar, polish } from "./polish.js";
-import { guestMustSignIn, isServerPath, moduleOn, otherHostUrl } from "./site.js";
+import { guestMustSignIn, isServerPath, otherHostUrl, pageModuleOn } from "./site.js";
 import { markSessionKnown, state } from "./state.js";
 import { paintTitle } from "./tabs.js";
 import { reportError } from "./telemetry.js";
@@ -150,7 +150,7 @@ async function show(asked) {
     return;
   }
   const module = pageModule(asked.name);
-  const route = module && !moduleOn(module) ? { name: "not-found" } : asked;
+  const route = module && !pageModuleOn(module) ? { name: "not-found" } : asked;
   turn.abort();
   turn = new AbortController();
   const { signal } = turn;

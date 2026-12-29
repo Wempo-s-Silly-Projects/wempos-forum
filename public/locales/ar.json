@@ -705,6 +705,7 @@
   "errors.verificationExpired": "انتهت مهلة هذا التحقق. سجّل الدخول من جديد.",
   "errors.wallBlocked": "منشورات الحائط غير متاحة بينكما.",
   "errors.wallUnavailable": "هذا الحائط غير متاح.",
+  "errors.writeSomething": "اكتب شيئًا أولًا.",
   "feed.appearanceNote": "يُحفظ في هذا المتصفح فقط.",
   "feed.appearanceTitle": "المظهر",
   "feed.bookmarkRemoved": "أُزيل من منشوراتك المحفوظة.",

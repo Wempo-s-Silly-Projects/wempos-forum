@@ -649,6 +649,7 @@
   "errors.verificationExpired": "egiaztapen hau iraungi da. hasi saioa berriro.",
   "errors.wallBlocked": "hormako bidalketak ez daude erabilgarri zuen bion artean.",
   "errors.wallUnavailable": "horma hori ez dago eskuragarri.",
+  "errors.writeSomething": "Idatzi zerbait lehenengo.",
   "feed.appearanceNote": "Nabigatzaile honetan bakarrik gordeta.",
   "feed.appearanceTitle": "Itxura",
   "feed.bookmarkRemoved": "Zure gordetako bidalketetatik kendu da.",

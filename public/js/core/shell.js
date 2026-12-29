@@ -62,11 +62,20 @@ let banner = null;
 /** The post in the banner, for the desk. */
 export const bannerPostId = () => banner?.postId ?? null;
 
+/** The staff button on a post: make it the banner, or take the banner down. */
+export function paintBannerButton(button) {
+  const isBanner = bannerPostId() === Number(button.dataset.postId);
+  button.textContent = t(isBanner ? "banner.remove" : "banner.make");
+  button.dataset.action = isBanner ? "banner-clear" : "banner-set";
+}
+
 /** The post staff put on top of every page (module "banner"). Closing it hides that one on this device. */
 export async function loadBanner() {
   if (!moduleOptedIn("banner")) return;
   // A guest on a members-only forum is refused: no banner.
   banner = (await api("/api/banner").catch(() => null))?.banner ?? null;
+  // A post can be on screen before this answer is in.
+  document.querySelectorAll('[data-action="banner-set"], [data-action="banner-clear"]').forEach(paintBannerButton);
   document.querySelector(".site-banner")?.remove();
   const id = String(banner?.postId);
   if (!banner || device.get(DISMISSED_KEY) === id) return;

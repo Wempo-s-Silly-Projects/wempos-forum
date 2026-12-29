@@ -123,7 +123,7 @@ function replyList(postId, replies, origin) {
 
 async function postPage(env, id, origin) {
   const row = Number.isSafeInteger(id) && id > 0 ? await postRow(env, id) : null;
-  if (!row || !(await canViewPost(env, row, null))) return null;
+  if (!(await canViewPost(env, row, null))) return null;
   const replies = await openReplies(env, null, id, MOST_REPLIES);
   return `# ${escaped(postTitle(row))}
 

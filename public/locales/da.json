@@ -649,6 +649,7 @@
   "errors.verificationExpired": "denne bekræftelse er udløbet. log ind igen.",
   "errors.wallBlocked": "vægopslag er ikke mulige mellem jer to.",
   "errors.wallUnavailable": "den væg er ikke tilgængelig.",
+  "errors.writeSomething": "Skriv først noget.",
   "feed.appearanceNote": "Gemmes kun i denne browser.",
   "feed.appearanceTitle": "Udseende",
   "feed.bookmarkRemoved": "Fjernet fra dine gemte opslag.",

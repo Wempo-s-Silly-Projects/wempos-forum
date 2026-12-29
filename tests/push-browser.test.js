@@ -23,7 +23,7 @@
 // owner's keys. The sending side is in tests/push.test.js.
 import assert from "node:assert/strict";
 import { createECDH } from "node:crypto";
-import { mkdtempSync, readFileSync, statSync } from "node:fs";
+import { closeSync, fstatSync, mkdtempSync, openSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -237,11 +237,13 @@ test("a device is named after its browser and system", () => {
 
 // ---- The owner's keys
 
-test("the key script makes a pair the forum takes, keeps the private one quiet, and never writes over it", () => {
+test("the key script makes a pair the forum takes, keeps the private one quiet, and never writes over it", (t) => {
   const folder = join(mkdtempSync(join(tmpdir(), "wempo-vapid-")), "keys");
   const files = makeVapidKeys(folder);
-  const secret = readFileSync(files.privatePath, "utf8");
-  assert.equal(statSync(files.privatePath).mode & 0o777, 0o600);
+  const key = openSync(files.privatePath);
+  t.after(() => closeSync(key));
+  const secret = readFileSync(key, "utf8");
+  assert.equal(fstatSync(key).mode & 0o777, 0o600);
   assert.equal(readFileSync(files.publicPath, "utf8"), files.publicKey);
   const pair = createECDH("prime256v1");
   pair.setPrivateKey(secret, "base64url");

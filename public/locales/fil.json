@@ -649,6 +649,7 @@
   "errors.verificationExpired": "nag-expire na ang verification na ito. mag-sign in ulit.",
   "errors.wallBlocked": "hindi available ang mga wall post sa pagitan ninyong dalawa.",
   "errors.wallUnavailable": "hindi available ang wall na iyan.",
+  "errors.writeSomething": "Magsulat muna ng kahit ano.",
   "feed.appearanceNote": "Sa browser na ito lang naka-save.",
   "feed.appearanceTitle": "Hitsura",
   "feed.bookmarkRemoved": "Naalis sa mga naka-save mong post.",

@@ -649,6 +649,7 @@
   "errors.verificationExpired": "この確認は期限切れです。もう一度ログインしてください。",
   "errors.wallBlocked": "あなたたち二人の間では、ウォールへの投稿は使えません。",
   "errors.wallUnavailable": "そのウォールは利用できません。",
+  "errors.writeSomething": "まず何か書いてみてください。",
   "feed.appearanceNote": "このブラウザにのみ保存されます。",
   "feed.appearanceTitle": "表示",
   "feed.bookmarkRemoved": "保存した投稿から外しました。",

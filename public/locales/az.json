@@ -649,6 +649,7 @@
   "errors.verificationExpired": "bu doğrulamanın vaxtı bitdi. yenidən daxil ol.",
   "errors.wallBlocked": "sizin aranızda divar paylaşımları əlçatan deyil.",
   "errors.wallUnavailable": "o divar əlçatan deyil.",
+  "errors.writeSomething": "Əvvəlcə nəsə yaz.",
   "feed.appearanceNote": "Yalnız bu brauzerdə saxlanılır.",
   "feed.appearanceTitle": "Görünüş",
   "feed.bookmarkRemoved": "Saxlanılan paylaşımlardan çıxarıldı.",

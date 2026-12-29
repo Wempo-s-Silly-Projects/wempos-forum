@@ -649,6 +649,7 @@
   "errors.verificationExpired": "תוקף האימות פג. התחברו שוב.",
   "errors.wallBlocked": "פוסטים על הקיר לא זמינים ביניכם.",
   "errors.wallUnavailable": "הקיר הזה לא זמין.",
+  "errors.writeSomething": "כתבו משהו קודם.",
   "feed.appearanceNote": "נשמר בדפדפן הזה בלבד.",
   "feed.appearanceTitle": "מראה",
   "feed.bookmarkRemoved": "הוסר מהפוסטים השמורים שלכם.",
