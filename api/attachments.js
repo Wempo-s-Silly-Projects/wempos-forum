@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Pictures on posts: showing them, and the staff queue for new ones.
-//   GET  /api/attachments/:id?v=               the picture itself
+//   GET  /api/attachments/:id?v=               the picture itself, for whoever can read its post
 //   GET  /api/admin/attachments                waiting pictures, oldest first
 //   POST /api/admin/attachments/:id/approve
 //   POST /api/admin/attachments/:id/reject     also takes an approved one down
@@ -39,6 +39,7 @@ import { HttpError, fail, json } from "./core/http.js";
 import { CHUNK_BYTES, PRIVATE_PICTURE, cachedImageResponse, createAvatarVersion, imageResponse } from "./core/images.js";
 import { mediaBucket } from "./core/media-store.js";
 import { isStaffViewer } from "./core/roles.js";
+import { canViewPost, publicChainSql } from "./core/visibility.js";
 import { gifBytes } from "./gif-media.js";
 
 const QUEUE_LIMIT = 100;
@@ -77,8 +78,8 @@ async function approvedPicture(env, row) {
 // A waiting picture shows only to whoever uploaded it, and to staff.
 const seesPending = (viewer, row) => Boolean(viewer) && (viewer.id === Number(row.created_by) || isStaffViewer(viewer));
 
-async function pendingPicture(request, env, row) {
-  if (!seesPending((await readSession(request, env))?.user, row)) return null;
+async function pendingPicture(env, row, viewer) {
+  if (!seesPending(viewer, row)) return null;
   const bytes = await attachmentBytes(env, row.id, "pending");
   return bytes && imageResponse(bytes, row.mime, PRIVATE_PICTURE);
 }
@@ -86,17 +87,37 @@ async function pendingPicture(request, env, row) {
 const NOT_TAKEN_DOWN_SQL = "NOT EXISTS (SELECT 1 FROM ncii_hashes n WHERE n.hash = attachments.hash)";
 const NOT_REVOKED_SQL = "NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = attachments.hash)";
 
+// The edge cache keeps every picture as a public one. This one isn't.
+function keptByNobody(picture) {
+  const answer = new Response(picture.body, picture);
+  answer.headers.set("Cache-Control", PRIVATE_PICTURE);
+  return answer;
+}
+
+// For everybody who isn't simply reading an open post. A missing picture and
+// one they may not see take the same steps and get the same answer.
+async function guardedPicture(request, env, row, approved) {
+  const viewer = (await readSession(request, env))?.user ?? null;
+  const post = row && row.author_id !== null ? row : null;
+  const mayRead = await canViewPost(env, post, viewer);
+  if (row?.status === "pending") return pendingPicture(env, row, viewer);
+  const picture = mayRead ? await approved() : null;
+  return picture && keptByNobody(picture);
+}
+
 async function servePicture(request, env, id) {
+  // Asked on every request, so a picture goes when its post does; only the
+  // bytes come from the cache.
   const row = await db(env).prepare(
-    `SELECT id, status, created_by, mime, hash FROM attachments WHERE id = ? AND (status <> 'approved' OR ${NOT_REVOKED_SQL}) AND ${NOT_TAKEN_DOWN_SQL}`,
+    "SELECT attachments.id, attachments.status, attachments.created_by, attachments.mime, attachments.hash, p.author_id, p.visibility, p.parent_id, " +
+      `${publicChainSql("p")} AS is_open FROM attachments LEFT JOIN posts p ON p.id = attachments.post_id ` +
+      `WHERE attachments.id = ? AND (attachments.status <> 'approved' OR ${NOT_REVOKED_SQL}) AND ${NOT_TAKEN_DOWN_SQL}`,
   ).bind(id).first();
-  let picture = null;
-  // The row is checked on every request; only the bytes come from the cache.
-  if (row?.status === "approved" && row.mime) {
-    picture = await cachedImageResponse(request, `/__edge-cache/attachments/${row.id}/${row.hash || "none"}`, () => approvedPicture(env, row));
-  } else if (row?.status === "pending") {
-    picture = await pendingPicture(request, env, row);
-  }
+  const isApproved = row?.status === "approved" && Boolean(row.mime);
+  const approved = async () => (isApproved
+    ? cachedImageResponse(request, `/__edge-cache/attachments/${row.id}/${row.hash || "none"}`, () => approvedPicture(env, row))
+    : null);
+  const picture = isApproved && row.is_open ? await approved() : await guardedPicture(request, env, row, approved);
   return picture ?? fail(404, "attachment_not_found");
 }
 

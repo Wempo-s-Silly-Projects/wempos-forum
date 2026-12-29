@@ -65,7 +65,8 @@ async function upload(env, session, seed) {
   return { status: body.avatarStatus, version: body.avatarUrl.split("?v=")[1] ?? "" };
 }
 
-async function decide(env, admin, userId, action, pendingVersion) {
+// Approving names the version that was looked at, like the desk does.
+async function decide(env, admin, userId, action, pendingVersion = userRow(env, userId).pending_avatar_version) {
   const response = await call(env, `/api/admin/avatars/${userId}/${action}`, {
     method: "POST", session: admin, body: pendingVersion ? { pendingVersion } : {},
   });
@@ -390,7 +391,7 @@ test("step 4: a waiting picture that was taken down since can't be approved, nor
   const { env, bucket, member, memberSession, adminSession } = await world(4);
   const { version } = await upload(env, memberSession, 7);
   assert.equal(d1Bytes(env, member, "pending_avatar_data"), "", "only the marker is in D1");
-  const approve = () => call(env, `/api/admin/avatars/${member}/approve`, { method: "POST", session: adminSession, body: {} });
+  const approve = () => call(env, `/api/admin/avatars/${member}/approve`, { method: "POST", session: adminSession, body: { pendingVersion: version } });
   env.__sqlite.prepare("INSERT INTO ncii_hashes (hash, created_at) VALUES (?, 1)").run(sha(png(7)));
   assert.equal((await approve()).status, 409);
   assert.equal(userRow(env, member).avatar_status, "pending");

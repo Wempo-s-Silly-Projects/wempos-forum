@@ -1,0 +1,67 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+//! Every failure the core can hand to a UI. The `message` values are written
+//! to be shown to the member as they are, in the same voice the site's own
+//! API errors use: what happened and what to do next.
+
+use thiserror::Error;
+
+#[derive(Debug, Error)]
+pub enum ForumError {
+    /// The forum answered with a status and a message to show.
+    #[error("{0}: {1}")]
+    Http(u16, String),
+    /// The network itself failed: DNS, TLS, timeouts, connection refused.
+    #[error("the forum didn't answer: {0}")]
+    Network(String),
+    /// The answer wasn't the JSON shape we were promised.
+    #[error("the forum's answer didn't make sense: {0}")]
+    Json(String),
+    /// The live websocket failed or spoke nonsense.
+    #[error("the live connection failed: {0}")]
+    Live(String),
+    /// An Altcha challenge came in a shape that can't be solved.
+    #[error("the challenge didn't make sense: {0}")]
+    Altcha(String),
+}
+
+impl ForumError {
+    /// The message a UI shows. For `Http` this is the forum's own copy; for
+    /// anything else it's this crate's honest description of the failure.
+    pub fn message(&self) -> String {
+        self.to_string()
+    }
+}
+
+impl From<reqwest::Error> for ForumError {
+    fn from(error: reqwest::Error) -> Self {
+        if let Some(status) = error.status() {
+            return ForumError::Http(status.as_u16(), error.to_string());
+        }
+        ForumError::Network(error.to_string())
+    }
+}
+
+impl From<serde_json::Error> for ForumError {
+    fn from(error: serde_json::Error) -> Self {
+        ForumError::Json(error.to_string())
+    }
+}

@@ -83,6 +83,10 @@ function watchedPost(message) {
   }
 }
 
+// Who mustn't see whom, as the plain list the roster is stored with, and back.
+const pairList = (apart) => [...apart].flatMap(([from, others]) => [...others].map((to) => [from, to]));
+const fromPairs = (pairs) => new Map([...Map.groupBy(pairs, ([from]) => from)].map(([from, found]) => [from, new Set(found.map(([, to]) => to))]));
+
 // Bigger rosters change more often and cost more to read, so they rest longer.
 const rosterRest = (roster) => Math.min(ROSTER_MAX_MS, Math.max(ROSTER_MIN_MS, roster.online.length * ROSTER_MS_PER_MEMBER));
 
@@ -108,6 +112,8 @@ export class LiveHub {
     if (pathname !== "/poke") return new Response(null, { status: 404 });
     if (this.ctx.getWebSockets().length > 0) {
       if (searchParams.has("roster")) await this.#change({ rosterDirty: true });
+      const member = Number(searchParams.get("member"));
+      if (member > 0) await this.#updateMember(member).catch((error) => report("roster", error));
       await this.#look();
     }
     return new Response(null, { status: 204 });
@@ -316,12 +322,27 @@ export class LiveHub {
       await this.#change({ rosterDirty: true });
       throw error;
     });
-    const pairs = [...apart].flatMap(([from, others]) => [...others].map((to) => [from, to]));
+    const pairs = pairList(apart);
     const roster = { at: Date.now(), connected: members.join(","), online, pairs };
     await this.ctx.storage.put("roster", roster);
     const same = known && JSON.stringify([known.online, known.pairs]) === JSON.stringify([online, pairs]);
     if (!same) this.#tellRoster(online, apart);
     return roster;
+  }
+
+  // Somebody chose to be seen or not. The rest of the list may rest for
+  // minutes, but that choice counts at once: re-read just this one member.
+  async #updateMember(userId) {
+    const known = await this.ctx.storage.get("roster");
+    if (!known) return;
+    const member = await readOnlineMember(db(this.env), userId);
+    if (known.online.some(({ id }) => id === userId) === Boolean(member)) return;
+    const others = known.online.filter(({ id }) => id !== userId);
+    const online = [...others, ...(member ? [member] : [])].toSorted((a, b) => a.id - b.id);
+    // Whoever comes back brings their blocks, so nobody they blocked sees them.
+    const pairs = member ? [...known.pairs, ...pairList(await blocksAround(db(this.env), [userId]))] : known.pairs;
+    await this.ctx.storage.put("roster", { ...known, online, pairs });
+    this.#tellRoster(online, fromPairs(pairs));
   }
 
   async #queryRoster(members) {

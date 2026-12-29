@@ -82,7 +82,7 @@ export const MODULES = Object.freeze([
     envKill: "CAPTCHA", readOnly: true, envAllows: (env) => captchaMode(env) !== CAPTCHA_MODES.OFF,
   }),
   module("polls", "posting", "boards.pollsLabel", "modules.desc.polls", MODULE_ON, {
-    paths: paths(/^\/api\/posts\/[0-9]+\/poll$/),
+    client: true, paths: paths(/^\/api\/posts\/[0-9]+\/poll$/),
   }),
   module("wall", "users", "wall.title", "modules.desc.wall", MODULE_ON, {
     paths: paths(/^\/api\/users\/[0-9]+\/wall$/, "/api/wall/"),
