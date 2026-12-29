@@ -29,6 +29,8 @@
 {
   const ANSWER_MS = 1500;
   const PREPARE_MS = 12_000;
+  const NOTICE_MS = 30_000;
+  const APP = "/js/app.js";
   const RESTARTED = "forum-boot-restart";
   // Only a deploy has a commit in its name; a local copy runs without a worker.
   const build = document.querySelector('meta[name="app-build"]')?.content ?? "";
@@ -88,6 +90,21 @@
     changed();
   });
 
+  // The app needs libraries from jsDelivr. The service worker has another way
+  // when that's blocked (public/sw.js); without one, or when that fails too,
+  // #boot-notice says so. After a very slow start it goes away again.
+  function watch(app) {
+    const notice = document.getElementById("boot-notice");
+    const show = (isShown) => { if (notice) notice.hidden = !isShown; };
+    const late = setTimeout(show, NOTICE_MS, true);
+    for (const [type, isShown] of [["load", false], ["error", true]]) {
+      app.addEventListener(type, () => {
+        clearTimeout(late);
+        show(isShown);
+      });
+    }
+  }
+
   let isStarted = false;
   function start() {
     if (isStarted) return;
@@ -99,6 +116,7 @@
         // Made by a script it would be async; the app's own order matters.
         node.async = waiting.hasAttribute("async");
         if (isDeploy) node.addEventListener("error", restartIfOld);
+        if ([...waiting.attributes].some(({ name, value }) => name === "src" && value.startsWith(APP))) watch(node);
       }
       document.head.append(node);
     }

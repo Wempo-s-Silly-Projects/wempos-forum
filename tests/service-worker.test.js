@@ -316,6 +316,7 @@ function boot({ build = OLD, live = build, restarted = "", controller = null, re
     sessionStorage: { getItem: (key) => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) },
     location: { reload: () => { seen.reloads += 1; } },
     setTimeout: (work) => timers.push(work),
+    clearTimeout: (id) => { timers[id - 1] = () => {}; },
     addEventListener: (type, listener) => { heard[type] = listener; },
   };
   vm.runInNewContext(read("js/boot-loader.js"), page);

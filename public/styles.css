@@ -83,7 +83,7 @@
      warm dark tone because quiet's text is light sage there. */
   --quiet-hover: #e9d9a7;
   /* Code highlighting tokens (v5.74, Prism): each at least 4.5:1 on --field
-     (the code block background), pinned by tests/wave574-prism.test.ts. */
+     (the code block background). */
   --code-comment: #5c6670;
   --code-punctuation: #4a5560;
   --code-keyword: #86378b;
@@ -649,7 +649,7 @@ img {
   line-height: 1.75;
 }
 /* Member-written text takes its direction from its own first strong letter
-   (right-to-left pages, src/client/i18n.ts): an English post reads
+   (right-to-left pages, public/js/core/i18n.js): an English post reads
    left-to-right on an Arabic page and the other way round. The same goes
    for what someone is typing in a text box. */
 textarea,
@@ -4822,7 +4822,7 @@ form[data-form] .form-field textarea[name="body"] {
 .solved-button { margin-inline-start: 0.4rem; }
 .solved-status { margin-block: 0.3rem 0; font-size: 0.9em; }
 .solved-status:empty { display: none; }
-/* Policy posts (C7, module discourse-policy; src/client/policy.ts). */
+/* Policy posts (C7, module discourse-policy). */
 .policy-box { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-block-start: 0.75rem; padding: 0.6rem 0.75rem; border: 2px dashed var(--green-ink); border-radius: 0.6rem; }
 .policy-title { flex-basis: 100%; margin: 0; font-size: 1em; }
 .policy-meta, .policy-accepted, .policy-sign-in { margin: 0; flex-basis: 100%; }
@@ -4831,7 +4831,7 @@ form[data-form] .form-field textarea[name="body"] {
 .policy-members ul { margin-block: 0.3rem 0; padding-inline-start: 1.2rem; }
 .policy-status { flex-basis: 100%; margin: 0; font-size: 0.9em; }
 .policy-status:empty { display: none; }
-/* Watch or mute boards (A18, module category-notification-levels; src/client/board-watch.ts). */
+/* Watch or mute boards (A18, module category-notification-levels). */
 .board-watch { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-block: 0.25rem 0.75rem; }
 .board-watch-select { margin-inline-start: 0.25rem; }
 .board-watch-status { font-size: 0.9em; }
@@ -4993,7 +4993,7 @@ form[data-form] .form-field textarea[name="body"] {
 .signup-consent .consent-row label { display: inline-flex; align-items: flex-start; gap: 0.4rem; cursor: pointer; }
 .signup-consent .consent-row input[type="checkbox"] { width: 1.1rem; height: 1.1rem; margin-top: 0.15rem; flex: none; }
 .signup-consent .consent-all { font-weight: 700; border-bottom: 1px solid var(--line); padding-bottom: 0.35rem; }
-/* Picture removal desk on /take-it-down (removal-desk*.ts): the owner and
+/* Picture removal desk on /take-it-down: the owner and
    second responders. Every state is said in words and has its own icon and
    border, so nothing here rests on colour alone. */
 .take-it-down-owner { margin-top: 2rem; min-width: 0; overflow-wrap: anywhere; }

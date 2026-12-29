@@ -63,8 +63,8 @@ async function stillHere(request, env, ctx) {
   const more = body.roster === true ? await roster(env, user) : {};
   const stored = await markPresent(env, user.id, invisible);
   if (stored && invisible !== null) {
-    // Other tabs hear of the change soon, not at the next one.
-    const poke = pokeLiveHub(env, true);
+    // Other tabs and new visitors see the choice at once.
+    const poke = pokeLiveHub(env, true, user.id);
     if (poke) ctx?.waitUntil?.(poke);
   }
   return json({ ok: true, invisible: Number(stored?.invisible ?? invisible ?? 0), ...more });

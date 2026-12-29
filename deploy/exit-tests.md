@@ -128,7 +128,7 @@ copied anywhere else, and no rows are quoted here). Builder-run, not sealed.
 ## 2026-12-26 16:08 UTC: an update that fails and rolls back (`ce9b2e0`)
 
 Same container as the 16:00 drill. A copy of the source with
-`throw new Error(...)` added to the end of `worker.ts`, then
+`throw new Error(...)` added to the end of `worker.js`, then
 `forumctl update --source <that copy>`.
 
 - A good update first: passed.
@@ -179,13 +179,13 @@ can use the API) came from `deploy/.env`.
   backup `forum-before-restore-*.tar.gz` written, counts unchanged, home 200.
 - `container/update.sh` (good update to `b0fdb7a`): 147 s, health check saw
   the new commit, counts unchanged.
-- `container/update.sh` from a copy with `throw` added to `worker.ts`: built,
+- `container/update.sh` from a copy with `throw` added to `worker.js`: built,
   failed its health check, **rolled back by itself** (old image re-tagged,
   pre-update backup restored), exit 1 in 132 s. Same commit answering
   afterwards, home 200, counts unchanged.
 - Not covered: a real `DOMAIN` certificate (needs DNS), arm64, Anubis on with
   a real browser in the container, pictures in the backup.
-- Rough edge seen: `ctl.ts verify` of a non-gzip file prints a Node stack
+- Rough edge seen: `ctl.js verify` of a non-gzip file prints a Node stack
   trace before refusing (same on the installer's forumctl).
 
 ## 2026-12-26 17:43 UTC: acceptance test, first run (`55b4519`): FAILED

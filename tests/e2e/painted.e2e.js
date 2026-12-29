@@ -98,7 +98,10 @@ test("the app takes over in one step: never empty, never double, nothing asked t
     const seen = counts.slice(counts.findIndex((count) => count > 0));
     assert.ok(seen.length > 0, path);
     assert.deepEqual([...new Set(seen)], [1], `${path}: ${seen.join(" ")}`);
-    assert.deepEqual(asked.filter((address) => /^\/api\/(posts|session|categories)/.test(address)), [], path);
+    // A live connection that came late, or a hub that just started, looks once for replies it may have missed.
+    const catchUp = asked.indexOf(`/api${path}/replies`);
+    const again = asked.filter((address, at) => at !== catchUp && /^\/api\/(posts|session|categories)/.test(address));
+    assert.deepEqual(again, [], path);
     assert.deepEqual(troubles, []);
     await close();
   }

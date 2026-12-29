@@ -21,8 +21,11 @@ a chat, an issue, a commit, or a Claude/ChatGPT window, ever.
 | `CHAT_LINK_TOKEN` | links forum accounts to Wempo Chat, chat moderation | new one on both forum and chat |
 | `AUTOMOD_KEY` | AI moderation helpers | new one |
 | `ANUBIS_SECRET` | signs bot-check pass cookies | new one; visitors redo the bot check once |
+| `ALTCHA_SECRET` | signs the bot check's puzzles | new one; visitors redo the bot check once |
 | `AGENT_TOKENS` | API keys for AI agents | new ones, hand them out again |
 | `RESEND_API_KEY` | recovery emails | new key in Resend |
+| `OWNER_RECOVERY_KEY` | recovering or handing over the owner's account | new one |
+| `IMAGE_SCAN_PASSWORD` | the picture scanner's account, if in use | new one from the scanner's provider |
 | `TURSO_AUTH_TOKEN`, `TURSO_PLATFORM_TOKEN` | Turso, if in use | new ones in Turso |
 | `TENOR_API_KEY` | old GIF key; the code no longer reads it | nothing |
 
@@ -30,7 +33,7 @@ Plus free-text **account recovery notes**: Cloudflare login and its 2FA
 recovery codes, GitHub recovery codes, the domain registrar login, and the
 email account all of those reset through.
 
-The list lives in `handover/bin/envelope.ts`. A test fails if the forum ever
+The list lives in `handover/bin/envelope.js`. A test fails if the forum ever
 starts reading a secret that isn't on it, so the envelope can't silently go
 stale.
 
