@@ -108,13 +108,6 @@ export const ERROR_MESSAGES = Object.freeze({
   origin_unverified: "this request got blocked because we couldn't check where it came from. reload the page and try again.",
   bad_credentials: "that username or password isn't right.",
   password_incorrect: "your current password isn't right.",
-<<<<<<< HEAD:api/core/error-codes.ts
-  // Staff second proof for a new password (api/core/set-password.ts).
-  staff_password_two_factor: "staff accounts need 2FA on to change the password. turn on 2FA in settings first, then try again.",
-  staff_password_code: "staff accounts need a fresh 2FA code to change the password. type the code from your app and try again.",
-  // Recovery email (api/recovery-email.ts, 2026-12-20).
-=======
->>>>>>> origin/claude/project-thread-d14gsv:api/core/errors.js
   email_invalid: "that doesn't look like an email address.",
   email_consent_required: "tick the box to say we can use this address for resets and security notices.",
   email_link_invalid: "that link expired or was already used. ask for a new one.",

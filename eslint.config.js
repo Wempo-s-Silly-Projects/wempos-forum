@@ -30,21 +30,15 @@ import globals from 'globals';
 export default defineConfig([
   globalIgnores([
     'public/js/vendor/**',
-<<<<<<< HEAD
     'public/translate/**', // Firefox's Bergamot glue, verbatim (MPL-2.0, REUSE.toml)
     '.tsbuild/**', // generated declarations from tsc -b (git-ignored)
-=======
->>>>>>> origin/claude/project-thread-d14gsv
     '.remember/**', // local session notes (git-ignored)
     'anubis/build/**',
     'node_modules/**',
     '.wrangler/**',
     'docs/**',
-<<<<<<< HEAD
     'worker-configuration.d.ts',
     'public/polytoria/runner.js', // emscripten build output (REUSE.toml)
-=======
->>>>>>> origin/claude/project-thread-d14gsv
   ]),
   js.configs.recommended,
   {
