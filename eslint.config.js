@@ -30,6 +30,7 @@ import globals from 'globals';
 export default defineConfig([
   globalIgnores([
     'public/js/vendor/**',
+    'public/translate/bergamot-translator.js', // Firefox's, kept as it is
     '.remember/**', // local session notes (git-ignored)
     'anubis/build/**',
     'node_modules/**',
@@ -48,6 +49,10 @@ export default defineConfig([
   {
     files: ['public/sw.js'],
     languageOptions: { sourceType: 'script', globals: { ...globals.serviceworker } },
+  },
+  {
+    files: ['public/translate/worker.js'],
+    languageOptions: { sourceType: 'script', globals: { ...globals.worker } },
   },
   {
     files: ['public/maintenance.js'],
