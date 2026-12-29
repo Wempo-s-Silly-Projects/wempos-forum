@@ -24,7 +24,7 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { ADMIN_URL, closeBrowser, Person } from "./browser.js";
-import { postAs, refused, unique } from "./kit.js";
+import { expectGone, postAs, refused, unique } from "./kit.js";
 import { deskPage, openDesk, seeStatus, userId } from "./owner-kit.js";
 import { callAs, signUp, turnOnTwoSteps } from "./people.js";
 
@@ -113,8 +113,7 @@ test("the owner erases a fresh member after typing their username, and everythin
     // Gone for everyone: the profile, the post and the member's own session.
     reader.allow({ method: "GET", path: new RegExp(`^/api/users/${name}$`), status: 404 });
     assert.equal((await callAs(reader, "GET", `/api/users/${name}`)).status, 404, "the erased profile");
-    reader.allow({ method: "GET", path: new RegExp(`^/api/posts/${postId}$`), status: 404 });
-    assert.equal((await callAs(reader, "GET", `/api/posts/${postId}`)).status, 404, "the erased member's post");
+    await expectGone(reader, postId);
     await reader.expectClean("looking up the erased account");
     const session = await callAs(member, "GET", "/api/session");
     assert.equal(session.data.user ?? null, null, "the erased member is signed out");

@@ -229,12 +229,20 @@ export async function postInBrowser(person, body, board) {
   return id;
 }
 
-// A post this person may not see: the server says 404, and its page is the
-// not-found page. The page arrives with its first answers built in
-// (api/boot-island.js), so its own 404s may or may not show up as requests.
-export async function openMissingPost(person, postId) {
+// A post this person may not see (anymore): the server says 404. If they had it
+// open and their live connection came late, the page looks once for replies it
+// missed (public/js/read/live-replies.js); 404 is the right answer to that too.
+export async function expectGone(person, postId) {
   person.allow({ method: "GET", path: new RegExp(`^/api/posts/${postId}(/replies)?$`), status: 404, maybe: true });
   assert.equal((await callAs(person, "GET", `/api/posts/${postId}`)).status, 404, `post ${postId} is not for ${person.name}`);
+  person.problems = person.problems.filter((problem) => problem !== `GET /api/posts/${postId}/replies answered 404`);
+}
+
+// The same, and its page is the not-found page. The page arrives with its first
+// answers built in (api/boot-island.js), so its own 404s may or may not show up
+// as requests.
+export async function openMissingPost(person, postId) {
+  await expectGone(person, postId);
   await person.goto(`/posts/${postId}`);
   await person.page.locator("h1", { hasText: "page not found :(" }).waitFor();
   assert.equal(await card(person, postId).count(), 0, `post ${postId} is on nobody's screen`);

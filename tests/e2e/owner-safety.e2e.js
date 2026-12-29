@@ -25,9 +25,8 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { closeBrowser, Person } from "./browser.js";
-import { card, cardControl, freshMember, postAs, unique } from "./kit.js";
+import { card, cardControl, expectGone, freshMember, postAs, unique } from "./kit.js";
 import { expectRefused, freshPicture, userId } from "./owner-kit.js";
-import { callAs } from "./people.js";
 
 after(closeBrowser);
 
@@ -128,8 +127,7 @@ test("a visitor asks for a removal; the owner is told, removes the post and its 
       await owner.expectClean("removing a post");
     });
 
-    reader.allow({ method: "GET", path: new RegExp(`^/api/posts/${postId}$`), status: 404 });
-    assert.equal((await callAs(reader, "GET", `/api/posts/${postId}`)).status, 404, "the removed post is hidden");
+    await expectGone(reader, postId);
     await reader.goto(`/posts/${copyId}`);
     await card(reader, copyId).getByText(copyText).waitFor();
     assert.equal(await card(reader, copyId).locator('img[src*="/attachments/"], img[src*="/api/attachments"]').count(), 0, "the copy lost its picture");
