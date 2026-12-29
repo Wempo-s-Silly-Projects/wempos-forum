@@ -67,8 +67,13 @@ client  ── X-Wempo-Client: desktop-rust/<version> ──▶  /api/...
 
 client brute-forces the number locally (milliseconds on real hardware)
 
-client  ── retry + solution ──▶  server re-checks HMAC + hash ──▶ proceed
+client  ── retry with X-Altcha-Solution: <base64 JSON answer> ──▶
+        server re-checks HMAC + hash + the salt's embedded expiry ──▶ proceed
 ```
+
+The solved payload also rides in the sign-in/sign-up body as `altcha`,
+which the routes verify in front of any username oracle. The mode needs
+`ALTCHA_SECRET`; `ALTCHA_DIFFICULTY` (default 200 000) tunes the bound.
 
 Properties that make this hold:
 

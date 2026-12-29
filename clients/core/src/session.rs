@@ -77,6 +77,7 @@ impl ForumClient {
         path: &str,
         csrf: Option<&str>,
         body: Option<Value>,
+        altcha: Option<&str>,
     ) -> Result<(StatusCode, Value), ForumError> {
         let mut request = self
             .http
@@ -92,13 +93,20 @@ impl ForumClient {
                 })?,
             );
         }
+        // A solved altcha payload rides on every gated request, and the
+        // sign-in body carries the same one (docs/native-clients.md).
+        if let Some(solution) = altcha {
+            request = request.header(
+                "X-Altcha-Solution",
+                HeaderValue::from_str(solution).map_err(|error| {
+                    ForumError::Network(format!("altcha payload isn't header-safe: {error}"))
+                })?,
+            );
+        }
         if let Some(payload) = body {
             request = request.json(&payload);
         }
-        let response = request
-            .send()
-            .await
-            .map_err(ForumError::from)?;
+        let response = request.send().await.map_err(ForumError::from)?;
         let status = response.status();
         let text = response
             .text()
@@ -117,7 +125,7 @@ impl ForumClient {
     /// Idempotent: call it after sign-in too, to refresh the token.
     pub async fn session(&self) -> Result<Session, ForumError> {
         let (status, body) = self
-            .send(reqwest::Method::GET, "/api/session", None, None)
+            .send(reqwest::Method::GET, "/api/session", None, None, None)
             .await?;
         if !status.is_success() {
             return Err(ForumError::Http(status.as_u16(), session_message(&body)));
@@ -149,6 +157,7 @@ impl ForumClient {
                 "/api/auth/login",
                 current.csrf(),
                 Some(body),
+                altcha,
             )
             .await?;
         if !status.is_success() {
@@ -161,7 +170,13 @@ impl ForumClient {
     /// desktop notifier buzzes about.
     pub async fn notifications(&self) -> Result<Vec<Notification>, ForumError> {
         let (status, body) = self
-            .send(reqwest::Method::GET, "/api/me/notifications", None, None)
+            .send(
+                reqwest::Method::GET,
+                "/api/me/notifications",
+                None,
+                None,
+                None,
+            )
             .await?;
         if !status.is_success() {
             return Err(ForumError::Http(status.as_u16(), session_message(&body)));
@@ -183,6 +198,7 @@ impl ForumClient {
                 reqwest::Method::POST,
                 "/api/me/notifications/read-all",
                 session.csrf(),
+                None,
                 None,
             )
             .await?;
