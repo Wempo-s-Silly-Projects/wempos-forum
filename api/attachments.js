@@ -25,41 +25,26 @@
 //   POST /api/admin/attachments/:id/reject     also takes an approved one down
 //
 // The bytes sit in attachment_chunks, cut up because a D1 row holds 2 MB at
-// most. A row without bytes of its own (a GIF from the library, or an old
+// most, or in R2 with an empty chunk here (docs/r2-migration.md): only
+// attachmentBytes() reads them. A row without bytes of its own (a GIF from the library, or an old
 // copy) shows the bytes of any approved picture with the same hash.
 //
 // A hash can be shut out in two ways: revoked_attachment_hashes (staff took
 // it down; approving it again lifts that) and ncii_hashes (a TAKE IT DOWN
 // request; nothing lifts that).
+import { attachmentBytes } from "./attachment-media.js";
 import { assertNotBanned, readSession, requireStaff } from "./core/auth.js";
 import { db, nowSeconds, rows, wroteRow } from "./core/db.js";
 import { HttpError, fail, json } from "./core/http.js";
-import { PRIVATE_PICTURE, blobToUint8Array, cachedImageResponse, createAvatarVersion, imageResponse } from "./core/images.js";
+import { CHUNK_BYTES, PRIVATE_PICTURE, cachedImageResponse, createAvatarVersion, imageResponse } from "./core/images.js";
+import { mediaBucket } from "./core/media-store.js";
 import { isStaffViewer } from "./core/roles.js";
+import { gifBytes } from "./gif-media.js";
 
 const QUEUE_LIMIT = 100;
 const FOREVER = "public, max-age=31536000, immutable";
 
-// ---- the bytes ------------------------------------------------------------------
-
-export async function joinedChunks(statement) {
-  const chunks = (await rows(statement)).map(({ data }) => blobToUint8Array(data));
-  if (!chunks.length) return null;
-  const bytes = new Uint8Array(chunks.reduce((sum, { length }) => sum + length, 0));
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.length;
-  }
-  return bytes;
-}
-
-const attachmentBytes = (env, id, kind) => joinedChunks(
-  db(env).prepare("SELECT data FROM attachment_chunks WHERE attachment_id = ? AND kind = ? ORDER BY seq").bind(id, kind),
-);
-
-export const gifBytes = (env, id) =>
-  joinedChunks(db(env).prepare("SELECT data FROM gif_chunks WHERE gif_id = ? ORDER BY seq").bind(id));
+// ---- which picture ----------------------------------------------------------------
 
 /** Was this picture removed under a TAKE IT DOWN request? */
 export async function isTakenDownHash(env, hash) {
@@ -167,11 +152,14 @@ export async function withAttachments(env, viewer, posts) {
 
 // ---- the staff queue -----------------------------------------------------------------
 
+// Without MEDIA the table may not exist yet, so it isn't named.
+const sizeInR2 = (env) => (mediaBucket(env) ? ", (SELECT o.size FROM r2_attachment_objects o WHERE o.attachment_id = a.id) AS r2_size" : "");
+
 async function queue(request, env) {
   await requireStaff(request, env, false);
   // An inner join on the chunks: a row that lost its bytes can't be judged.
   const waiting = await rows(db(env).prepare(
-    "SELECT a.id, a.post_id, a.mime, a.created_at, u.username, SUM(length(c.data)) AS size_bytes, COUNT(c.seq) AS chunk_count " +
+    `SELECT a.id, a.post_id, a.mime, a.created_at, u.username, SUM(length(c.data)) AS size_bytes, COUNT(c.seq) AS chunk_count${sizeInR2(env)} ` +
       "FROM attachments a JOIN users u ON u.id = a.created_by JOIN attachment_chunks c ON c.attachment_id = a.id AND c.kind = 'pending' " +
       `WHERE a.status = 'pending' GROUP BY a.id ORDER BY a.created_at ASC LIMIT ${QUEUE_LIMIT}`,
   ));
@@ -181,8 +169,9 @@ async function queue(request, env) {
       postId: Number(row.post_id),
       uploader: row.username,
       mime: row.mime,
-      sizeBytes: Number(row.size_bytes),
-      chunkCount: Number(row.chunk_count),
+      sizeBytes: Number(row.size_bytes) || Number(row.r2_size ?? 0),
+      // As many as D1 would have needed, also when the bytes are in R2.
+      chunkCount: Number(row.size_bytes) ? Number(row.chunk_count) : Math.ceil(Number(row.r2_size ?? 0) / CHUNK_BYTES),
       createdAt: new Date(Number(row.created_at) * 1000).toISOString(),
     })),
   });

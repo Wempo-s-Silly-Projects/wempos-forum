@@ -114,6 +114,8 @@ migrations_dir = "migrations-search"
 binding = "AI"
 
 # No R2 in production yet (owner: prod stays unbound until R2 Step 0 is approved).
+# Where images are kept is MEDIA_STEP under [vars], "0" to "4": docs/r2-migration.md.
+# Unset, or without a MEDIA bucket, they all stay in D1.
 
 [[ratelimits]]
 name = "READ_RATE_LIMITER"
