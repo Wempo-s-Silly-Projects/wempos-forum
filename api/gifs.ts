@@ -31,7 +31,8 @@ import { assertNotKidAccount } from "./core/kid-limits.ts";
 import { isAdminOrOwner } from "./core/roles.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, isMultipartRequest, json, rateLimit, readLimitedBody } from "./core/http.ts";
-import { isNciiBlockedHash, isRemovedUpload, REMOVED_IMAGE_MESSAGE } from "./core/removed-images.ts";
+import { isNciiBlockedHash } from "./core/blocked-pictures.ts";
+import { isRemovedUpload, REMOVED_IMAGE_MESSAGE } from "./core/removed-images.ts";
 import { assertUploadScanned } from "./core/image-scan.ts";
 import { wroteRow } from "./core/write-result.ts";
 import {
@@ -146,6 +147,7 @@ export async function handleGifUploadRoute(request: Request, env: Env, path: str
   await assertUploadScanned(env, inspected, { source: "gif", uploaderId: Number(session.user.id) });
   bytes = inspected.bytes;
   const hash = bytesToHex(await crypto.subtle.digest("SHA-256", bytes));
+  if (await isNciiBlockedHash(db, hash)) throw new HttpError(400, "this image can't be posted here.");
   const existing = await db.prepare(
     "SELECT id, (SELECT COUNT(*) FROM gif_chunks c WHERE c.gif_id = gifs.id) AS chunk_count " +
     "FROM gifs WHERE hash = ? AND status = 'approved' " +

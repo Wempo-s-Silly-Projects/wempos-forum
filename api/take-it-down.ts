@@ -29,11 +29,10 @@
 // they act for, the good-faith statement (+ optional details), a typed
 // signature and a way to reach them. Never an age, never the image itself.
 //
-// Owner only (requireAdmin): the queue with each request's 48-hour deadline,
-// "remove" (hides the named posts, deletes every upload with the same bytes
-// across the forum, blocks those bytes from coming back) and "decline". The
-// owner reaches the person at the contact they gave; signature and contact are
-// cleared a year after the decision (clearOldTakeItDownContacts, daily cron).
+// What happens next lives in api/removal-clock.ts (alerts, the 24-hour safety
+// hide), api/removal-desk.ts (the queue, removing, declining) and
+// api/removal-people.ts (who may do that). Signature and contact are cleared a
+// year after the decision (clearOldTakeItDownContacts, daily cron).
 //
 // Legal holds (migration 0129): owner-only flag on a post or an account that
 // must be kept (NCMEC report, preservation request). Database triggers refuse
@@ -44,22 +43,23 @@ import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { requireAdmin, requireCsrf } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
-import { syncSearchPosts } from "./search-index.ts";
-import { notifyStatement } from "./notifications.ts";
-import { ROLE_OWNER_DB } from "./core/roles.ts";
 import { wroteRow } from "./core/write-result.ts";
 import { takeItDownHolderId } from "./publish-gate.ts";
 import { recomputeRootActivity } from "./core/thread-activity.ts";
+import { fileRemovalRequest } from "./removal-clock.ts";
+import { handleRemovalDeskRoutes } from "./removal-desk.ts";
+import { handleRemovalPeopleRoutes } from "./removal-people.ts";
+import { handleRemovalDrillRoutes } from "./removal-drill.ts";
+import { handleRemovalPacketRoute } from "./removal-packet.ts";
 
-export const TAKE_IT_DOWN_DEADLINE_SECONDS = 48 * 60 * 60;
+export { TAKE_IT_DOWN_DEADLINE_SECONDS } from "./removal-clock.ts";
+export { readPostIds } from "./removal-desk.ts";
+
 export const CONTACT_RETENTION_SECONDS = 365 * 24 * 60 * 60;
 export const MAX_LOCATIONS = 2000;
 export const MAX_DETAILS = 2000;
 export const MAX_SIGNATURE = 200;
 export const MAX_CONTACT = 320;
-export const MAX_REMOVE_POSTS = 20;
-// Label-only notification for the owner; the client says it in their language.
-export const OWNER_NOTICE_LABEL = "takeitdown:new";
 const ACTING_FOR = Object.freeze(["self", "behalf"]);
 type Row = Readonly<Record<string, unknown>>;
 
@@ -296,7 +296,6 @@ async function releaseHold(request: Request, env: Env, holdId: number): Promise<
   return json({ released: true });
 }
 
-const REQUEST_ACTION = /^\/api\/admin\/take-it-down\/([0-9]+)\/(remove|decline)$/;
 const HOLD_ROUTE = /^\/api\/admin\/legal-holds\/([0-9]+)$/;
 
 export async function handleTakeItDownRoutes(
@@ -306,15 +305,9 @@ export async function handleTakeItDownRoutes(
     if (method !== "POST") throw new HttpError(405, ERROR_CODES.method_not_supported);
     return submitRequest(request, env);
   }
-  if (path === "/api/admin/take-it-down") {
-    if (method !== "GET") throw new HttpError(405, ERROR_CODES.method_not_supported);
-    return listRequests(request, env);
-  }
-  const action = path.match(REQUEST_ACTION);
-  if (action) {
-    if (method !== "POST") throw new HttpError(405, ERROR_CODES.method_not_supported);
-    const id = Number(action[1]);
-    return action[2] === "remove" ? removeForRequest(request, env, id) : declineRequest(request, env, id);
+  for (const handle of [handleRemovalDeskRoutes, handleRemovalPacketRoute, handleRemovalPeopleRoutes, handleRemovalDrillRoutes]) {
+    const answer = await handle(request, env, path, method);
+    if (answer) return answer;
   }
   if (path === "/api/admin/legal-holds") {
     if (method === "GET") return listHolds(request, env);

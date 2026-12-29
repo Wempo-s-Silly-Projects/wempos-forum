@@ -190,4 +190,6 @@ test("client helpers: report-menu link, prefill, body and post ids", () => {
   const values = new Map<string, string>([["locations", "x"], ["actingFor", "self"], ["goodFaith", "on"], ["signature", "S"], ["contact", "c"]]);
   assert.equal(takeItDownBody(values).goodFaith, true);
   assert.deepEqual(postIdsIn("see /posts/12 and https://wempos-forum.com/posts/15#r and /posts/12"), [12, 15]);
+  // A reply link means the reply, never the thread it's in.
+  assert.deepEqual(postIdsIn("https://wempos-forum.com/posts/12#reply-34\n/posts/7?x=1#reply-8, /posts/12#other"), [34, 8, 12]);
 });

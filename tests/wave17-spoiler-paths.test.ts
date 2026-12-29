@@ -196,7 +196,9 @@ const NOT_A_SPOILER_SURFACE = new Map([
   ["api/lookout/detectors.ts:MAX_CHARS", "Lookout's rule checks read the whole post, spoilers included, to find abuse hidden in them; never shown (evidence is masked separately)"],
   ["api/lookout/lang.ts:LANG_MAX_CHARS", "language-guess sample, never shown"],
   ["public/js/offline-outbox.js:OUTBOX_ERROR_MAX", "the server's refusal message kept on a failed queued reply, not a post body"],
-  ["api/fediverse/objects.ts:24", "content hash that spots an edit (hashed, never rendered)"],
+  ["api/removal-email.ts:limit", "stored-length clamp on an emailed removal request (the sender's own mail, not a post)"],
+  ["api/removal-email.ts:4096", "the top of an incoming mail, read to spot auto-replies, never shown"],
+  ["api/removal-email.ts:to", "finds the line around a link in an incoming mail, not a post"],
   ["api/watched-words.ts:offset", "watched-word link swap checks whether a match sits inside a URL or link, never shown"],
 ]);
 

@@ -26,7 +26,8 @@
 // `pnpm dev`, because a browser check can't solve a proof-of-work captcha
 // in a fixed time. Rate limits are raised so one machine can play many
 // members at once, and the live connection is on, as on beta; everything else
-// is the top-level (production) config.
+// is the top-level (production) config. The generated config adds the beta
+// live hub locally, without touching beta or production.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

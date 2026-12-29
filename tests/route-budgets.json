@@ -1192,17 +1192,55 @@
       "budget": {
         "ci": {
           "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":28},
+          "blocker": {"statements":4,"rowsRead":28},
+          "admin": {"statements":4,"rowsRead":28},
+          "owner": {"statements":10,"rowsRead":42}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":28},
+          "blocker": {"statements":4,"rowsRead":28},
+          "admin": {"statements":4,"rowsRead":28},
+          "owner": {"statements":10,"rowsRead":42}
+        }
+      }
+    },
+    "/api/admin/take-it-down/1/packet": {
+      "path": "/api/admin/take-it-down/1/packet",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
           "member": {"statements":3,"rowsRead":23},
           "blocker": {"statements":3,"rowsRead":23},
           "admin": {"statements":3,"rowsRead":23},
-          "owner": {"statements":4,"rowsRead":25}
+          "owner": {"statements":4,"rowsRead":24}
         },
         "prod": {
           "guest": {"statements":2,"rowsRead":20},
           "member": {"statements":3,"rowsRead":23},
           "blocker": {"statements":3,"rowsRead":23},
           "admin": {"statements":3,"rowsRead":23},
-          "owner": {"statements":4,"rowsRead":25}
+          "owner": {"statements":4,"rowsRead":24}
+        }
+      }
+    },
+    "/api/admin/take-it-down/1/picture": {
+      "path": "/api/admin/take-it-down/1/picture",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":28},
+          "blocker": {"statements":4,"rowsRead":28},
+          "admin": {"statements":4,"rowsRead":28},
+          "owner": {"statements":5,"rowsRead":28}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":4,"rowsRead":28},
+          "blocker": {"statements":4,"rowsRead":28},
+          "admin": {"statements":4,"rowsRead":28},
+          "owner": {"statements":5,"rowsRead":28}
         }
       }
     },

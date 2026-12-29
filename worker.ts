@@ -142,6 +142,10 @@ import { handleUserFieldRoutes } from "./api/user-fields.ts";
 import { handleSidebarLinkRoutes } from "./api/sidebar-links.ts";
 import { handleCommunityEmojiRoutes } from "./api/community-emoji.ts";
 import { clearOldTakeItDownContacts, handleTakeItDownRoutes } from "./api/take-it-down.ts";
+import { runPictureSearch, runRemovalClock } from "./api/removal-clock.ts";
+import { runRemovalDrills } from "./api/removal-drill.ts";
+import { handleRemovalEmail } from "./api/removal-email.ts";
+import { pruneOrphanPrints } from "./api/image-copies.ts";
 import { handleImportRoutes } from "./api/import/routes.ts";
 import { runImportTick } from "./api/import/jobs.ts";
 import { runImageScanTick } from "./api/image-scan-job.ts";
@@ -700,8 +704,15 @@ export async function maintenanceResponse(request: Request, env: Env, scene: Mai
 }
 
 export default {
+  // Removal requests by email. Only a dedicated address may be routed here.
+  async email(message: ForwardableEmailMessage, sharedEnv: Env, ctx: ExecutionContext): Promise<void> {
+    await handleRemovalEmail(message, withRequestDb(sharedEnv), ctx);
+  },
   async scheduled(_controller: ScheduledController | null | undefined, sharedEnv: Env): Promise<void> {
     const env = withRequestDb(sharedEnv);
+    // Picture removal requests (47 USC 223a): alerts and the 24-hour safety
+    // hide come before everything else in the tick.
+    if (_controller?.cron === "* * * * *") await runRemovalClock(env);
     // client_errors_daily is keyed by UTC day with 90-day retention, so the
     // prune only ever finds work once a day: run it on the daily 03:17 cron,
     // not on all 1,440 minute ticks (each one cost Free-plan CPU, profiled
@@ -742,6 +753,11 @@ export default {
         await clearOldTakeItDownContacts(env);
       } catch (error) {
         console.error("take it down contact cleanup failed:", error instanceof Error ? error.name : "unknown");
+      }
+      try {
+        await pruneOrphanPrints(env);
+      } catch (error) {
+        console.error("picture fingerprint cleanup failed:", error instanceof Error ? error.name : "unknown");
       }
       // 2FA secrets at rest: seal any legacy plain seed nobody used since.
       try {
@@ -850,6 +866,17 @@ export default {
       } catch (error) {
         console.error("wemposclaude nightly automod sweep failed:", (error as { message?: unknown } | null | undefined)?.message ?? error);
       }
+    }
+    // The search for altered copies of reported pictures: one small slice.
+    if (_controller?.cron === "* * * * *") {
+      // A tick that set up or cleaned a drill has spent its CPU budget.
+      let drill: string | null = null;
+      try {
+        drill = await runRemovalDrills(env);
+      } catch (error) {
+        console.error("removal drill failed:", error instanceof Error ? error.name : "unknown");
+      }
+      if (!drill) await runPictureSearch(env);
     }
   },
   // Fediverse delivery queue (optional FEDI_QUEUE binding): each message

@@ -25,6 +25,81 @@ import { createIcon } from "./icons.ts";
 import { applyTabUnread, pageStorage } from "./tab-unread.ts";
 import { EVENTS, bus } from "./event-bus.ts";
 
+const SPOILER_MARK = "||";
+
+// A row of GET /api/me/notifications, untrusted until read field by field.
+export interface NotificationRow {
+  id?: unknown;
+  targetPostId?: unknown;
+  read?: unknown;
+  label?: unknown;
+  postPreview?: unknown;
+  createdAt?: unknown;
+}
+
+export interface NotificationGroup {
+  ids: number[];
+  count: number;
+  read: boolean;
+  targetPostId: number | null;
+  preview: string;
+  first: NotificationRow;
+}
+
+export interface NotificationView {
+  id: number;
+  targetPostId: number | null;
+  read: boolean;
+  href: string | null;
+  createdAt: string | null;
+  label: string;
+}
+
+// v4.21: previews pass through maskSpoilers (the v4.20 law). The server cuts
+// bodies at 80 chars, which can leave a spoiler's opener without its closer
+// ("the twist: ||he di") — maskSpoilers cannot pair that, so anything from a
+// leftover "||" on is dropped behind an ellipsis.
+export const notificationPreview = (raw: unknown): string => {
+  const masked = maskSpoilers(String(raw ?? ""));
+  const open = masked.indexOf(SPOILER_MARK);
+  if (open === -1) return masked;
+  return masked.slice(0, open).trim() + "…";
+};
+
+// v4.21: label-less reply notifications that share a thread fold into one
+// row, sitting where the newest of them sat. Labelled rows (mentions, appeal
+// outcomes, chat pings) and post-less rows stay their own items. Pure.
+export const groupNotifications = (items: readonly NotificationRow[] | null | undefined): NotificationGroup[] => {
+  const groups: NotificationGroup[] = [];
+  const byThread = new Map<number, NotificationGroup>();
+  for (const entry of items ?? []) {
+    const target = Number(entry?.targetPostId);
+    const groupable = !entry?.label && target > 0;
+    const existing = groupable ? byThread.get(target) : null;
+    if (existing) {
+      existing.ids.push(Number(entry.id));
+      existing.count += 1;
+      existing.read = existing.read && Boolean(entry.read);
+      continue;
+    }
+    const group: NotificationGroup = {
+      ids: [Number(entry?.id)],
+      count: 1,
+      read: Boolean(entry?.read),
+      targetPostId: target > 0 ? target : null,
+      preview: String(entry?.postPreview ?? ""),
+      first: entry,
+    };
+    if (groupable) byThread.set(target, group);
+    groups.push(group);
+  }
+  return groups;
+};
+
+// v5.39.0: a followed member's new thread is stored as "New thread from <name>"
+// (api/follows.ts) and painted in the viewer's language.
+const FOLLOW_THREAD_PREFIX = "New thread from ";
+
 export { notificationPreview, groupNotifications, notificationItemView, renderNotificationsPage } from "./notification-list.ts";
 export type { NotificationRow, NotificationGroup, NotificationView } from "./notification-list.ts";
 

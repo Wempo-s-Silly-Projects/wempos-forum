@@ -46,6 +46,8 @@ import {
   isPolyWorldName, MAX_POLY_WORLD_BYTES, POLY_WORLD_MIME, polyWorldResponse, sniffPolyWorld,
 } from "./core/poly-world.ts";
 import { wroteRow } from "./core/write-result.ts";
+import { isNciiBlockedHash } from "./core/blocked-pictures.ts";
+export { isNciiBlockedHash };
 import {
   ledgerSize, ledgerUpsert, readAttachmentFromR2, storeUploadInR2,
 } from "./attachment-media.ts";

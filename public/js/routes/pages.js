@@ -37,7 +37,7 @@ import { HASHTAGS_MODULE } from "../markdown.js";
 import { createPublishedPage, publishedPageApiPath, readPublishedPage } from "../published-pages.js";
                                              
 import { renderKidConsentPage, renderKidParentPage, renderKidReviewPage, renderKidSetupPage } from "../kid-pages.js";
-import { createTakeItDownForm, createTakeItDownOwnerPanel, prefilledLocation, takeItDownBody, takeItDownReceipt } from "../safety-notices.js";
+import { createTakeItDownForm, prefilledLocation, takeItDownBody, takeItDownReceipt } from "../safety-notices.js";
 
 // Each of these serves one page, so it loads with that page: a phone opening
 // the rules doesn't also fetch the member directory.
@@ -106,13 +106,18 @@ async function renderLegalRoute(id         , version        )                {
 }
 
 // TAKE IT DOWN (47 USC 223a): the notice (legal document "take-it-down"),
-// the request form for anyone (guests too), and the owner's panel under it.
+// the request form for anyone (guests too), and under it the removal desk for
+// the owner and second responders (admins; the server says which ones).
 async function renderTakeItDownRoute(version        )                {
   await renderLegalRoute("take-it-down", version);
   if (version !== state.renderVersion) return;
   const main = mainContent();
   main.append(createTakeItDownForm(document, prefilledLocation(location.search, location.origin)));
-  if (state.currentUser?.role === "owner") main.append(createTakeItDownOwnerPanel(document));
+  const role = state.currentUser?.role;
+  if (role !== "owner" && role !== "admin") return;
+  const { openRemovalDesk } = await import("../removal-desk.js");
+  const desk = await openRemovalDesk(document, role);
+  if (desk && version === state.renderVersion) main.append(desk);
 }
 
 // Kid accounts with a parent's ok (docs/kid-accounts.md). The token rides the
