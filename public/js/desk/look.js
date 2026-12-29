@@ -27,6 +27,7 @@ import { form, inputField, textareaField } from "../core/forms.js";
 import { currentLocale, t, tn } from "../core/i18n.js";
 import { forgetMenuLinks, readMenuLinks, safeMenuHref } from "../core/menu-links.js";
 import { navigate } from "../core/router.js";
+import { otherHostUrl } from "../core/site.js";
 import { BOARDS } from "../shared/boards.js";
 import { actionButton, button, count, dateTime, empty, list, listEditor, muted, refreshed } from "./parts.js";
 
@@ -198,7 +199,9 @@ export const ACTIONS = {
   },
   "save-forum-rules": async () => {
     await api("/api/rules", { method: "POST", body: document.querySelector("#rules-input").value });
-    await navigate("/rules");
+    // From the admin panel's own host that's a whole new page load, and the
+    // message below would never be seen.
+    if (!otherHostUrl("rules")) await navigate("/rules");
     setMessage(t("pages.rulesSaved"));
   },
 };
