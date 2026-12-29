@@ -30,6 +30,7 @@
 // kept. Everything stays inside the free Workers AI allowance (ai/quota.js)
 // and under a limit of its own; past either, people read the original.
 import { modelLanguage } from "../public/js/shared/translate-languages.js";
+import { piecesOf } from "../public/js/shared/translate-pieces.js";
 import { GEMMA, M2M100, hasAi, neuronsFor, runModel, tokensIn } from "./ai/model.js";
 import { aiRestsUntil, countNeurons, isAiResting } from "./ai/quota.js";
 import { readSession } from "./core/auth.js";
@@ -55,52 +56,6 @@ export const USED_KEY_PREFIX = "translate_usage.";
 const KEEP_FOR = 6 * 3600;
 
 // ---- what goes to the model ------------------------------------------------------------
-
-const KEPT = new RegExp([
-  "`[^`\\n]*`", // code
-  "\\]\\([^)\\s]*\\)", // where a link goes; its text is translated
-  "<?\\bhttps?:\\/\\/[^\\s<>]+>?",
-  "@[A-Za-z0-9_]+",
-  ":[a-z0-9_+-]+:", // :shortcodes:
-  "\\$\\$[^$]*\\$\\$|\\$[^$\\n]+\\$", // math
-  "!?\\[", // the start of a link or an image
-].join("|"), "g");
-// Quotes, headings, lists and to-dos: the marks at the start of a line.
-const LINE_MARKS = /^(\s*(?:>\s?)*(?:#{1,6}\s+|[-*+]\s+(?:\[[ xX]\]\s+)?|\d{1,9}[.)]\s+)?)/;
-const FENCE = /^\s*(?:```|~~~)/;
-const LETTER = /\p{L}/u;
-
-const kept = (text) => ({ text, prose: false });
-
-/** Prose without the spaces around it, which a model drops. */
-function prosePieces(text) {
-  const words = text.trim();
-  if (!words) return [kept(text)];
-  const start = text.indexOf(words);
-  return [kept(text.slice(0, start)), { text: words, prose: LETTER.test(words) }, kept(text.slice(start + words.length))];
-}
-
-function linePieces(line) {
-  const [marks] = LINE_MARKS.exec(line);
-  const rest = line.slice(marks.length);
-  const keep = [...rest.matchAll(KEPT)];
-  const ends = [0, ...keep.map((match) => match.index + match[0].length)];
-  return [
-    kept(marks),
-    ...ends.flatMap((end, index) => [...prosePieces(rest.slice(end, keep[index]?.index)), kept(keep[index]?.[0] ?? "")]),
-  ];
-}
-
-/** A post as pieces { text, prose }. All texts in a row are the post again; only prose is translated. */
-export function piecesOf(body) {
-  let inCode = false;
-  return body.split("\n").flatMap((line, index) => {
-    const fence = FENCE.test(line);
-    const asIs = fence || inCode || line.includes("||");
-    if (fence) inCode = !inCode;
-    return [kept(index ? "\n" : ""), ...(asIs ? [kept(line)] : linePieces(line))];
-  }).filter(({ text }) => text);
-}
 
 /** The first pieces of prose that fit in one request. */
 function withinLimits(pieces) {

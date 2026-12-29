@@ -22,8 +22,9 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { PAUSE_KEY } from "../api/ai/quota.js";
-import { CHARS_PER_DAY, USED_KEY_PREFIX, piecesOf } from "../api/post-translations.js";
+import { CHARS_PER_DAY, USED_KEY_PREFIX } from "../api/post-translations.js";
 import { modelLanguage } from "../public/js/shared/translate-languages.js";
+import { piecesOf } from "../public/js/shared/translate-pieces.js";
 import { ANN, NOW, forum } from "./helpers/forum.js";
 
 let f;

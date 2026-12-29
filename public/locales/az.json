@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "yeni üzvlər qoşulan kimi bildirişlərində bir xoş gəldin qeydi alır.",
   "siteSettings.desc.welcomeMessageText": "xoş gəldin qeydi üçün bir sətir sadə mətn. hazırını istifadə etmək üçün boş burax.",
   "siteSettings.desc.translationUseGemma": "Paylaşımları m2m100 əvəzinə Gemma 4 ilə avtomatik tərcümə et.",
-  "siteSettings.desc.translationOnDevice": "Paylaşımlar hər oxucunun öz brauzerində pulsuz açıq modellərlə tərcümə olunur. Gündəlik limit yoxdur və mətn heç vaxt onların cihazından çıxmır.",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "gözəl durğu işarələri",
   "siteSettings.label.loginRequired": "giriş tələb olunur",
   "siteSettings.label.inviteOnly": "yalnız dəvətlə",

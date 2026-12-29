@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "အဖွဲ့ဝင်အသစ်တွေ ဝင်ပြီးပြီးချင်း အသိပေးချက်ထဲမှာ ကြိုဆိုစာ တစ်စောင် ရပါတယ်။",
   "siteSettings.desc.welcomeMessageText": "ကြိုဆိုစာအတွက် ရိုးရိုးစာသား တစ်ကြောင်း။ အသင့်ပါတာကို သုံးချင်ရင် ဗလာထားပါ။",
   "siteSettings.desc.translationUseGemma": "ပို့စ်တွေကို m2m100 အစား Gemma 4 နဲ့ အလိုအလျောက် ဘာသာပြန်ပါ။",
-  "siteSettings.desc.translationOnDevice": "ပို့စ်များကို စာဖတ်သူတိုင်း၏ ကိုယ်ပိုင် browser ထဲတွင် အခမဲ့ open model များဖြင့် ဘာသာပြန်သည်။ နေ့စဉ်ကန့်သတ်ချက်မရှိ၊ စာသားသည် ၎င်းတို့၏ စက်ထဲမှ ဘယ်တော့မှ မထွက်ပါ။",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "လှလှပပ ပုဒ်ဖြတ်ပုဒ်ရပ်များ",
   "siteSettings.label.loginRequired": "ဝင်ရောက်ဖို့ လိုအပ်",
   "siteSettings.label.inviteOnly": "ဖိတ်ကြားမှသာ",
