@@ -177,6 +177,7 @@ export async function openSlowLine() {
     };
     const inner = inward(request, request.headers);
     inner.on("upgrade", (reply, wire, first) => {
+      if (socket.destroyed) return void wire.destroy(); // the page left meanwhile
       keepTrack(wire);
       note(101);
       const headers = Object.entries(reply.headers).map(([name, value]) => `${name}: ${value}\r\n`).join("");
@@ -224,6 +225,7 @@ export async function openTunnel(linePort, hasCdn = true) {
     socket.on("error", () => socket.destroy());
     if (!known.includes(request.url)) return void socket.end("HTTP/1.1 403 Forbidden\r\n\r\n");
     const inner = connect(linePort, HOST, () => {
+      if (socket.destroyed) return void inner.destroy();
       socket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
       pipeline(inner, socket, inner, () => {});
     });

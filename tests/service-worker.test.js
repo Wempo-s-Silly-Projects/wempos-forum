@@ -223,6 +223,17 @@ test("files that trickle in share questions about the live build: one at a time,
   assert.equal((await worker.file("a", "/js/five.js")).type, "error", "a deploy after the last question still shows");
 });
 
+test("files asked for together are checked together, also when one takes longer", async () => {
+  const server = fakeServer(OLD);
+  const worker = startWorker(server, fakeCaches(), OLD);
+  await worker.install();
+  await textOf(worker.page("a"));
+  server.files = async (path) => (path === "/js/slow.js" ? pause(45) : null);
+  const from = server.asked.length;
+  await Promise.all([worker.file("a", "/js/quick.js"), worker.file("a", "/js/slow.js")]);
+  assert.deepEqual(server.asked.slice(from), ["/js/quick.js", "/js/slow.js", "/api/version"]);
+});
+
 test("the API and other people's sites are left alone, and no page is kept", async () => {
   const server = fakeServer(OLD);
   const caches = fakeCaches();
