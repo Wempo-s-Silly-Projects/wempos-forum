@@ -38,11 +38,12 @@ import { removeCopiesStatements } from "./core/removed-pictures.js";
 import { ROLE_OWNER_DB } from "./core/roles.js";
 import { routesFrom } from "./core/routes.js";
 import { notifyStatement } from "./notifications.js";
+import { fileRemovalRequest, isClockReady } from "./removal-clock.js";
 import { updateSearchIndex } from "./search-index.js";
 
 const DEADLINE_SECONDS = 48 * 60 * 60;
 const PERSONAL_KEPT_SECONDS = 365 * 24 * 60 * 60;
-const MAX_LENGTH = Object.freeze({ locations: 2000, details: 2000, signature: 200, contact: 320 });
+export const MAX_LENGTH = Object.freeze({ locations: 2000, details: 2000, signature: 200, contact: 320 });
 const MAX_POSTS = 20;
 const MAX_FILES = 100;
 const LIST_LIMIT = 100;
@@ -69,11 +70,15 @@ export function cleanRequest(body) {
   return clean;
 }
 
-async function ask(request, env) {
+async function ask(request, env, ctx) {
   // Guests have a session with a CSRF token too.
   await requireCsrf(request, env);
   await rateLimit(request, env, "report");
   const { locations, details, actingFor, signature, contact } = cleanRequest(await readJson(request));
+  if (await isClockReady(env)) {
+    const filed = await fileRemovalRequest(env, ctx, { locations, details, actingFor, signature, contact, source: "form", missing: [], mailKey: null, drill: false });
+    return json({ id: filed.id, dueAt: isoTime(filed.dueAt) }, 201);
+  }
   const database = db(env);
   const owners = await rows(database.prepare("SELECT id FROM users WHERE role = ? LIMIT 5").bind(ROLE_OWNER_DB));
   const now = nowSeconds();
@@ -88,6 +93,8 @@ async function ask(request, env) {
   return json({ id: Number(row.id), dueAt: isoTime(row.due_at) }, 201);
 }
 
+// With migration 0180 the list and the decisions below are api/removal-desk.js's,
+// which comes first. Without it, these still do the job.
 // ---- the owner's list ------------------------------------------------------
 
 async function list(request, env) {

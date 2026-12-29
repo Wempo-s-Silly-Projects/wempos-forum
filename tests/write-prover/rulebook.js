@@ -313,6 +313,16 @@ export const RULES = Object.freeze({
   "POST /api/admin/css/:userId/reject": can(DESK, UNLIMITED),
   "POST /api/admin/take-it-down/:id/remove": can(OWNER, UNLIMITED),
   "POST /api/admin/take-it-down/:id/decline": can(OWNER, UNLIMITED),
+  "POST /api/admin/take-it-down/:id/copies": can(OWNER, UNLIMITED),
+  "POST /api/admin/take-it-down/:id/ack": can(OWNER, UNLIMITED),
+  // An admin the owner named as a second responder.
+  "POST /api/admin/take-it-down/:id/ack | second responders": can(DESK, UNLIMITED),
+  "POST /api/admin/take-it-down/:id/decline | second responders": can(DESK, UNLIMITED),
+  "POST /api/admin/removal-responders": can(OWNER, UNLIMITED),
+  "DELETE /api/admin/removal-responders/:userId": can(OWNER, UNLIMITED),
+  "POST /api/admin/removal-responders/test": can(OWNER, UNLIMITED),
+  // Only where REMOVAL_DRILLS is on, which this forum isn't.
+  "POST /api/admin/removal-drills": nobody,
   "POST /api/admin/legal-holds": can(OWNER, UNLIMITED),
   "DELETE /api/admin/legal-holds/:id": can(OWNER, UNLIMITED),
 

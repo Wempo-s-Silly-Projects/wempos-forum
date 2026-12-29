@@ -1035,6 +1035,25 @@
         }
       }
     },
+    "/api/admin/removal-drills": {
+      "path": "/api/admin/removal-drills",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":1,"rowsRead":20},
+          "blocker": {"statements":1,"rowsRead":20},
+          "admin": {"statements":1,"rowsRead":20},
+          "owner": {"statements":1,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":1,"rowsRead":20},
+          "blocker": {"statements":1,"rowsRead":20},
+          "admin": {"statements":1,"rowsRead":20},
+          "owner": {"statements":1,"rowsRead":20}
+        }
+      }
+    },
     "/api/admin/reports": {
       "path": "/api/admin/reports",
       "budget": {
@@ -1175,15 +1194,53 @@
           "guest": {"statements":1,"rowsRead":20},
           "member": {"statements":2,"rowsRead":23},
           "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":28},
+          "owner": {"statements":10,"rowsRead":42}
+        },
+        "prod": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":28},
+          "owner": {"statements":10,"rowsRead":42}
+        }
+      }
+    },
+    "/api/admin/take-it-down/1/packet": {
+      "path": "/api/admin/take-it-down/1/packet",
+      "budget": {
+        "ci": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
           "admin": {"statements":2,"rowsRead":23},
-          "owner": {"statements":3,"rowsRead":25}
+          "owner": {"statements":3,"rowsRead":24}
         },
         "prod": {
           "guest": {"statements":1,"rowsRead":20},
           "member": {"statements":2,"rowsRead":23},
           "blocker": {"statements":2,"rowsRead":23},
           "admin": {"statements":2,"rowsRead":23},
-          "owner": {"statements":3,"rowsRead":25}
+          "owner": {"statements":3,"rowsRead":24}
+        }
+      }
+    },
+    "/api/admin/take-it-down/1/picture": {
+      "path": "/api/admin/take-it-down/1/picture",
+      "budget": {
+        "ci": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":28},
+          "owner": {"statements":4,"rowsRead":28}
+        },
+        "prod": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":28},
+          "owner": {"statements":4,"rowsRead":28}
         }
       }
     },

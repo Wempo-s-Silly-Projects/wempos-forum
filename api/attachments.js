@@ -36,6 +36,7 @@ import { db, nowSeconds, rows, wroteRow } from "./core/db.js";
 import { HttpError, fail, json } from "./core/http.js";
 import { PRIVATE_PICTURE, blobToUint8Array, cachedImageResponse, createAvatarVersion, imageResponse } from "./core/images.js";
 import { isStaffViewer } from "./core/roles.js";
+import { isClockReady } from "./removal-clock.js";
 
 const QUEUE_LIMIT = 100;
 const FOREVER = "public, max-age=31536000, immutable";
@@ -61,10 +62,13 @@ const attachmentBytes = (env, id, kind) => joinedChunks(
 export const gifBytes = (env, id) =>
   joinedChunks(db(env).prepare("SELECT data FROM gif_chunks WHERE gif_id = ? ORDER BY seq").bind(id));
 
-/** Was this picture removed under a TAKE IT DOWN request? */
+/** Was this picture removed under a TAKE IT DOWN request, or hidden by one that waits for a decision? */
 export async function isTakenDownHash(env, hash) {
   if (typeof hash !== "string" || !hash) return false;
-  return Boolean(await db(env).prepare("SELECT 1 FROM ncii_hashes WHERE hash = ? LIMIT 1").bind(hash).first());
+  const hidden = await isClockReady(env)
+    ? "UNION ALL SELECT 1 FROM removal_targets WHERE image_key = ?1 AND revoked = 1 UNION ALL SELECT 1 FROM removal_suspects WHERE image_key = ?1 AND revoked = 1 "
+    : "";
+  return Boolean(await db(env).prepare(`SELECT 1 FROM ncii_hashes WHERE hash = ?1 ${hidden}LIMIT 1`).bind(hash).first());
 }
 
 /** An approved picture with these exact bytes: { from: "attachments" | "gifs", id, mime }, or null. */

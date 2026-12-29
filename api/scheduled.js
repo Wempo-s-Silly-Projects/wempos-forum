@@ -30,11 +30,14 @@ import { pruneStaffActions } from "./core/staff-log.js";
 import { sealLegacyTotpSecrets } from "./core/totp-secret-box.js";
 import { runTursoUsageGuard } from "./core/turso-usage.js";
 import { flushCounts } from "./core/write-behind.js";
+import { pruneOrphanPrints } from "./image-copies.js";
 import { scanStoredPictures } from "./image-scan-job.js";
 import { runImportTick } from "./import/tick.js";
 import { pruneKidRequests } from "./kids/index.js";
 import { runDueTimers } from "./post-timers.js";
 import { pruneEmailTokens } from "./recovery-email.js";
+import { isClockReady, runPictureSearch, runRemovalClock } from "./removal-clock.js";
+import { runRemovalDrills } from "./removal-drill.js";
 import { clearOldTakeItDownContacts } from "./take-it-down.js";
 
 const EVERY_MINUTE = "* * * * *";
@@ -70,9 +73,17 @@ const everyMinute = ({ cron }) => cron !== DAILY;
 const everyQuarterHour = ({ cron, now }) => cron === EVERY_MINUTE && now.getUTCMinutes() % USAGE_GUARD_MINUTES === 0;
 
 // The minutes after the daily run, until four.
+const minuteOnly = ({ cron }) => cron === EVERY_MINUTE;
 const nightly = ({ cron, now }) => cron === EVERY_MINUTE && now.getUTCHours() === 3 && now.getUTCMinutes() >= 17;
 
 const always = () => true;
+
+const pruneOldPrints = async (env) => { if (await isClockReady(env)) await pruneOrphanPrints(env); };
+
+// A tick that set up or cleaned a drill has spent its CPU budget.
+async function drillOrPictureSearch(env) {
+  if (!(await runRemovalDrills(env))) await runPictureSearch(env);
+}
 
 // Both crons fire at 03:17, and that minute must count as one check, not two.
 // A copy of the forum with only the daily cron still gets its check.
@@ -82,9 +93,12 @@ async function checkHealth(env, answerApi, cron) {
 }
 
 const JOBS = Object.freeze([
+  // First: whatever runs later can't cost anybody an alert.
+  { name: "removal clock", when: minuteOnly, run: (env) => runRemovalClock(env) },
   { name: "recovery email clean-up", when: daily, run: pruneEmailTokens },
   { name: "kid account clean-up", when: daily, run: pruneKidRequests },
   { name: "take-it-down contacts clean-up", when: daily, run: clearOldTakeItDownContacts },
+  { name: "picture fingerprints clean-up", when: daily, run: pruneOldPrints },
   { name: "sealing old 2FA secrets", when: daily, run: sealLegacyTotpSecrets },
   { name: "staff action log clean-up", when: daily, run: pruneStaffActions },
   { name: "saving counts", when: always, run: (env) => flushCounts(env) },
@@ -96,6 +110,8 @@ const JOBS = Object.freeze([
   { name: "community import", when: everyMinute, run: (env) => runImportTick(env) },
   { name: "turso usage guard", when: everyQuarterHour, run: (env) => runTursoUsageGuard(env) },
   { name: "automod catch-up", when: nightly, run: (env) => reviewMissed(env) },
+  // Last: the heaviest work, and it can always wait a minute.
+  { name: "removal picture search", when: minuteOnly, run: drillOrPictureSearch },
 ]);
 
 /** Runs what's due. `answerApi(request, env)` is the Worker's own API router. */
