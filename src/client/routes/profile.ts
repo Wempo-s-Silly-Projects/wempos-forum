@@ -37,7 +37,6 @@ import {
   setMessage,
 } from "../dom.ts";
 import { addText, createInput } from "../forms.ts";
-import { sendWithStaffCode } from "../staff-code.ts";
 import { state } from "../state.ts";
 import { UPLOAD_AVATAR_TARGET_MAX_MB, prepareImageUpload } from "../upload-prep.ts";
 import { formatBanCountdown } from "../banned.ts";
@@ -75,7 +74,6 @@ import { createAiBadge, isBotUsername } from "../bots.ts";
 import { renderUserSummary } from "../user-summary.ts";
 import { renderRewind } from "../rewind.ts";
 import { renderProfileFields } from "../user-fields.ts";
-import { purgeAuthor } from "../offline-store.ts";
 
 type FieldText = (name: string) => string;
 
@@ -331,21 +329,6 @@ function renderProfile(profile: Profile, session: ProfileSession): void {
   void renderProfileWall(profile, threadsSettled);
 }
 
-const NEAR_SCREEN = "300px";
-
-// Runs once, when any of the elements is on or near the screen. A browser
-// without IntersectionObserver runs it straight away.
-function whenNear(elements: Iterable<Element>, run: () => void): void {
-  const Observer = globalThis.IntersectionObserver;
-  if (typeof Observer !== "function") return run();
-  const observer = new Observer((entries) => {
-    if (!entries.some((entry) => entry.isIntersecting)) return;
-    observer.disconnect();
-    run();
-  }, { rootMargin: NEAR_SCREEN });
-  for (const element of elements) observer.observe(element);
-}
-
 // 2026-12-16: the owner's profile config (bio + socials, colours, header,
 // status, picture), drawn into the settings page's Account group. Saving
 // re-renders the current route, so you stay where you are.
@@ -354,12 +337,9 @@ function appendProfileSettings(container: HTMLElement, profile: Profile): void {
   // profile instead of trusting the asymmetric PATCH echo.
   renderProfileEditor(container, profile);
   // Batch I: contrast notes + the Coloris picker on the colour fields. Lazy:
-  // only the member's own editor pulls in colord and the picker, and only
-  // when a colour field comes near the screen (it is a long way down).
-  whenNear(container.querySelectorAll("#profile-banner-color, .accent-color-input"), () => {
-    import("../profile-colours.ts").then(({ enhanceProfileColours }) => enhanceProfileColours(container), () => {
-      // The plain hex fields remain the designed fallback.
-    });
+  // only the member's own editor pulls in colord and the picker.
+  import("../profile-colours.ts").then(({ enhanceProfileColours }) => enhanceProfileColours(container), () => {
+    // The plain hex fields remain the designed fallback.
   });
   const headerStyleSelect = container.querySelector<HTMLSelectElement>("#profile2-header-style");
   if (headerStyleSelect) {
@@ -563,11 +543,11 @@ async function submitAvatarForm(values: FormData): Promise<void> {
   setMessage(t("profile.pictureUpdated"));
 }
 
-async function submitPasswordForm(form: HTMLFormElement, text: FieldText): Promise<void> {
-  await sendWithStaffCode(form, (code) => api("/api/me/password", {
+async function submitPasswordForm(text: FieldText): Promise<void> {
+  await api("/api/me/password", {
     method: "PATCH",
-    body: { currentPassword: text("currentPassword"), newPassword: text("newPassword"), ...code },
-  }));
+    body: { currentPassword: text("currentPassword"), newPassword: text("newPassword") },
+  });
   await state.renderRoute?.({ name: "home" });
   setMessage(t("profile.passwordChanged"));
 }
@@ -615,8 +595,6 @@ function openBlockDialog(button: HTMLElement): void {
     "block",
     async () => {
       await api(`/api/users/${userId}/block`, { method: "POST" });
-      // Their posts leave this device's saved threads right away.
-      await purgeAuthor(userId);
       confirmDialog?.close();
       await state.renderRoute?.(state.activeRoute);
       setMessage(t("profile.blocked", { name: username }));
@@ -658,7 +636,7 @@ function appendProfileSocials(profile: Profile, isOwnProfile: boolean): void {
 export const FORM_HANDLERS = {
   "profile-editor": (form: HTMLFormElement, text: FieldText) => submitProfileEditorForm(form, text),
   avatar: (form: HTMLFormElement, text: FieldText, values: FormData) => submitAvatarForm(values),
-  password: (form: HTMLFormElement, text: FieldText) => submitPasswordForm(form, text),
+  password: (form: HTMLFormElement, text: FieldText) => submitPasswordForm(text),
   // v5.38.0 F2: the custom status; "today" ends at the browser's midnight.
   "profile-status": async (form: HTMLFormElement, text: FieldText) => {
     await api("/api/me/status", {

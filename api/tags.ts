@@ -144,7 +144,7 @@ async function viewablePost(env: Env, postId: number, viewer: Viewer): Promise<R
   const post = await forumDb(env).prepare(
     "SELECT id, parent_id, author_id, visibility FROM posts WHERE id = ? LIMIT 1",
   ).bind(postId).first();
-  if (!(await canViewPost(env, post, viewer)) || !post) throw new HttpError(404, "couldn't find that post.");
+  if (!post || !(await canViewPost(env, post, viewer))) throw new HttpError(404, "couldn't find that post.");
   return post;
 }
 

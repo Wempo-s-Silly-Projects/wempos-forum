@@ -18,105 +18,212 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// The owner's own wording: pick a language, find a line, write another one.
-import { api } from "../core/api.js";
-import { el } from "../core/dom.js";
-import { currentLocale, t } from "../core/i18n.js";
-import { LOCALES } from "../shared/locales.js";
-import { button, errorText, list, picker } from "./parts.js";
+// Customise text on the desk (Discourse-parity G2, module site-texts;
+// api/site-texts.ts): the owner picks a language, searches the forum's
+// wording, and swaps any line for their own. Overrides are plain text and
+// painted with textContent, like every t() string, so they can't become markup.
+import { api } from "../api.js";
+import { currentLocale, LOCALES, t } from "../i18n.js";
 
-const PATH = "/api/admin/site-texts";
-const MOST_RESULTS = 30;
-const LONGEST = 1000;
+export const SITE_TEXTS_MODULE = "site-texts";
+export const SITE_TEXTS_ADMIN_PATH = "/api/admin/site-texts";
+export const SITE_TEXT_RESULTS = 30;
+                                                                                                              
+                                                                                
+                                              
 
-const blanks = (text) => new Set([...text.matchAll(/\{(\w+)\}/g)].map(([, name]) => name));
-/** The {names} that went missing or turned up. A line has to keep its own. */
-export const changedBlanks = (original, text) => [...blanks(original).symmetricDifference(blanks(text))].sort();
+const text = (key        , params                          )         => String(t(key, params));
+const defaultRequest                   = (path, init) => api(path, init);
 
-/** The keys whose name, wording or own wording has the words in it. */
-export function findTexts(texts, own, query, most = MOST_RESULTS) {
+export function readOverrides(data         )                     {
+  const list = (data                                  )?.texts;
+  if (!Array.isArray(list)) return [];
+  return list.flatMap((raw         ) => {
+    const row = raw                                  ;
+    return row && typeof row.locale === "string" && typeof row.key === "string" && typeof row.value === "string"
+      ? [{ locale: row.locale, key: row.key, value: row.value }]
+      : [];
+  });
+}
+
+function readTable(data         )        {
+  const table                         = {};
+  if (data && typeof data === "object") {
+    for (const [key, value] of Object.entries(data)) if (typeof value === "string") table[key] = value;
+  }
+  return table;
+}
+
+// The {name} bits a line fills in; an override has to keep the same set.
+export function placeholders(value        )           {
+  return [...new Set([...value.matchAll(/\{(\w+)\}/g)].map((match) => match[1] ?? ""))].sort();
+}
+
+export function samePlaceholders(original        , value        )          {
+  return placeholders(original).join(",") === placeholders(value).join(",");
+}
+
+// The {name} bits that went missing or showed up, so the warning names them.
+export function placeholderDiff(original        , value        )           {
+  const before = placeholders(original);
+  const after = placeholders(value);
+  return [...before.filter((name) => !after.includes(name)), ...after.filter((name) => !before.includes(name))];
+}
+
+// Keys whose name, original or current wording contains the query.
+export function searchTexts(table       , overrides       , query        , limit = SITE_TEXT_RESULTS)           {
   const needle = query.trim().toLocaleLowerCase();
   if (!needle) return [];
-  return Object.keys(texts).filter((key) => [key, texts[key], own.get(key) ?? ""].join("\n").toLocaleLowerCase().includes(needle)).slice(0, most);
+  const hits           = [];
+  for (const [key, value] of Object.entries(table)) {
+    const haystack = [key, value, overrides[key] ?? ""].join("\n").toLocaleLowerCase();
+    if (haystack.includes(needle)) hits.push(key);
+    if (hits.length >= limit) break;
+  }
+  return hits;
 }
 
-function textRow(key, original, own, save) {
-  const box = el("textarea", { class: "site-text-input", rows: 2, maxlength: LONGEST, "aria-label": key, value: own ?? original });
-  const status = el("p", { class: "site-text-status", "aria-live": "polite", text: own === undefined ? "" : t("siteTexts.changed") });
-  const buttons = [];
-  const store = async (value) => {
-    for (const each of buttons) each.disabled = true;
-    try {
-      await save(key, value);
-      status.textContent = t("siteTexts.saved");
-    } catch (error) {
-      status.textContent = errorText(error, "siteTexts.failed");
-    }
-    for (const each of buttons) each.disabled = false;
+function node                                       (doc          , tag   , value         , className         )                           {
+  const element = doc.createElement(tag);
+  if (className) element.className = className;
+  if (value !== undefined) element.textContent = value;
+  return element;
+}
+
+                      
+                 
+               
+                                
+ 
+
+function localeOverrides(state            )        {
+  const table                         = {};
+  for (const row of state.overrides) if (row.locale === state.locale) table[row.key] = row.value;
+  return table;
+}
+
+function errorText(error         )         {
+  return error instanceof Error && error.message ? error.message : text("siteTexts.failed");
+}
+
+function editRow(doc          , key        , original        , current                    ,
+  save                                                      )                {
+  const item = node(doc, "li", undefined, "site-text-row");
+  const name = node(doc, "code", key, "site-text-key");
+  const was = node(doc, "p", text("siteTexts.original", { text: original }), "site-text-original");
+  const input = node(doc, "textarea", undefined, "site-text-input");
+  input.value = current ?? original;
+  input.rows = 2;
+  input.maxLength = 1000;
+  input.setAttribute("aria-label", key);
+  const status = node(doc, "p", current === undefined ? "" : text("siteTexts.changed"), "site-text-status");
+  status.setAttribute("aria-live", "polite");
+  const saveButton = node(doc, "button", text("siteTexts.save"), "button site-text-save");
+  saveButton.type = "button";
+  const resetButton = node(doc, "button", text("siteTexts.reset"), "button button-quiet site-text-reset");
+  resetButton.type = "button";
+  resetButton.hidden = current === undefined;
+  const run = (value               )       => {
+    saveButton.disabled = true;
+    resetButton.disabled = true;
+    save(key, value).then(() => {
+      status.textContent = text("siteTexts.saved");
+    }, (error         ) => {
+      status.textContent = errorText(error);
+      saveButton.disabled = false;
+      resetButton.disabled = false;
+    });
   };
-  buttons.push(button(t("siteTexts.save"), () => {
-    const value = box.value.trim();
+  saveButton.addEventListener("click", () => {
+    const value = input.value.trim();
     if (!value) return;
-    const changed = changedBlanks(original, value);
-    if (changed.length) status.textContent = t("siteTexts.placeholders", { names: changed.map((name) => `{${name}}`).join(" ") });
-    else store(value);
-  }, "button site-text-save"));
-  if (own !== undefined) buttons.push(button(t("siteTexts.reset"), () => store(null), "button button-quiet site-text-reset"));
-  return el("li", { class: "site-text-row" }, el("code", { class: "site-text-key", text: key }),
-    el("p", { class: "site-text-original", text: t("siteTexts.original", { text: original }) }), box, buttons, status);
+    if (!samePlaceholders(original, value)) {
+      status.textContent = text("siteTexts.placeholders", { names: placeholderDiff(original, value).map((p) => "{" + p + "}").join(" ") });
+      return;
+    }
+    run(value);
+  });
+  resetButton.addEventListener("click", () => run(null));
+  item.append(name, was, input, saveButton, resetButton, status);
+  return item;
 }
 
-function siteTextsPage(first) {
-  let saved = list(first.texts);
-  let texts = {};
-  let locale = currentLocale();
-  const own = () => new Map(saved.filter((row) => row.locale === locale).map((row) => [row.key, row.value]));
-  const nothing = (tag, key) => el(tag, { class: "site-texts-empty", text: t(key) });
-  const results = el("ul", { class: "site-texts-results" });
-  const changed = el("section", { class: "site-texts-changed" });
+// createSiteTextsPanel(data, doc, request) -> the panel. data is the admin list.
+export function createSiteTextsPanel(data         , doc          , request                   = defaultRequest)              {
+  const panel = node(doc, "div", undefined, "site-texts-panel");
+  const state             = { locale: currentLocale(), table: {}, overrides: readOverrides(data) };
+  const picker = node(doc, "select", undefined, "site-texts-locale");
+  picker.setAttribute("aria-label", text("siteTexts.locale"));
+  for (const locale of LOCALES) {
+    const option = node(doc, "option", locale.name);
+    option.value = locale.code;
+    option.selected = locale.code === state.locale;
+    picker.append(option);
+  }
+  const search = node(doc, "input", undefined, "site-texts-search");
+  search.type = "search";
+  search.placeholder = text("siteTexts.search");
+  search.setAttribute("aria-label", text("siteTexts.search"));
+  const results = node(doc, "ul", undefined, "site-texts-results");
+  const changed = node(doc, "section", undefined, "site-texts-changed");
 
-  const save = async (key, value) => {
-    const where = { locale, key };
-    if (value === null) await api(`${PATH}?${new URLSearchParams(where)}`, { method: "DELETE" });
-    else await api(PATH, { method: "PUT", body: { ...where, value } });
-    const others = saved.filter((row) => row.locale !== where.locale || row.key !== key);
-    saved = value === null ? others : [...others, { ...where, value }];
+  const save = async (key        , value               )                => {
+    const locale = state.locale;
+    if (value === null) {
+      await request(SITE_TEXTS_ADMIN_PATH + "?locale=" + encodeURIComponent(locale) + "&key=" + encodeURIComponent(key), { method: "DELETE" });
+      state.overrides = state.overrides.filter((row) => !(row.locale === locale && row.key === key));
+    } else {
+      await request(SITE_TEXTS_ADMIN_PATH, { method: "PUT", body: { locale, key, value } });
+      state.overrides = [...state.overrides.filter((row) => !(row.locale === locale && row.key === key)), { locale, key, value }];
+    }
     paintChanged();
   };
-  const row = (key, value) => textRow(key, texts[key] ?? "", value, save);
-  const paintResults = () => {
-    const mine = own();
-    const found = findTexts(texts, mine, search.value);
-    if (!search.value.trim()) results.replaceChildren();
-    else results.replaceChildren(...(found.length ? found.map((key) => row(key, mine.get(key))) : [nothing("li", "siteTexts.noMatch")]));
+
+  const paintResults = ()       => {
+    const mine = localeOverrides(state);
+    const hits = searchTexts(state.table, mine, search.value);
+    if (!search.value.trim()) {
+      results.replaceChildren();
+      return;
+    }
+    if (!hits.length) {
+      results.replaceChildren(node(doc, "li", text("siteTexts.noMatch"), "site-texts-empty"));
+      return;
+    }
+    results.replaceChildren(...hits.map((key) => editRow(doc, key, state.table[key] ?? "", mine[key], save)));
   };
-  const paintChanged = () => {
-    const mine = [...own()];
-    changed.replaceChildren(el("h2", { text: t("siteTexts.overridden") }),
-      mine.length ? el("ul", {}, mine.map(([key, value]) => row(key, value))) : nothing("p", "siteTexts.none"));
-  };
-  const loadTexts = async () => {
-    const asked = locale;
-    try {
-      const answer = await api(`/locales/${asked}.json`);
-      if (locale !== asked) return;
-      texts = answer;
+
+  function paintChanged()       {
+    const mine = Object.entries(localeOverrides(state));
+    changed.replaceChildren(node(doc, "h2", text("siteTexts.overridden")));
+    if (!mine.length) {
+      changed.append(node(doc, "p", text("siteTexts.none"), "site-texts-empty"));
+      return;
+    }
+    const list = node(doc, "ul");
+    for (const [key, value] of mine) list.append(editRow(doc, key, state.table[key] ?? "", value, save));
+    changed.append(list);
+  }
+
+  const loadLocale = ()       => {
+    const locale = state.locale;
+    request("/locales/" + encodeURIComponent(locale) + ".json").then((body) => {
+      if (state.locale !== locale) return;
+      state.table = readTable(body);
       paintResults();
       paintChanged();
-    } catch {
-      results.replaceChildren(nothing("li", "siteTexts.failed"));
-    }
+    }, () => {
+      results.replaceChildren(node(doc, "li", text("siteTexts.failed"), "site-texts-empty"));
+    });
   };
 
-  const language = picker(LOCALES.map(({ code, name }) => [code, name]), { class: "site-texts-locale", "aria-label": t("siteTexts.locale"), value: locale });
-  language.addEventListener("change", () => {
-    locale = language.value;
-    loadTexts();
+  picker.addEventListener("change", () => {
+    state.locale = picker.value;
+    loadLocale();
   });
-  const search = el("input", { type: "search", class: "site-texts-search", placeholder: t("siteTexts.search"), "aria-label": t("siteTexts.search"), on: { input: paintResults } });
+  search.addEventListener("input", paintResults);
+  panel.append(picker, search, results, changed);
   paintChanged();
-  loadTexts();
-  return el("div", { class: "site-texts-panel" }, language, search, results, changed);
+  loadLocale();
+  return panel;
 }
-
-export const siteTexts = { load: (ask) => ask(PATH), build: siteTextsPage };

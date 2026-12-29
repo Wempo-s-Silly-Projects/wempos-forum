@@ -18,14 +18,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Older browsers miss some built-ins we use. This loads our core-js build for
-// them, before the modules run; everybody else downloads nothing. Written in
-// old JavaScript on purpose, because those browsers have to read it.
+// Polyfill gate (slate 2026-11-22-e, E1). index.html runs this as a blocking
+// classic script ahead of every module. It checks the built-ins that the
+// self-hosted core-js build (public/js/vendor/core-js.js, rebuilt by
+// scripts/build-core-js.ts) fills, and only when one is missing does it add
+// the build's same-origin <script>. It runs from <head> before the parser
+// reaches the module tags, so the fetch starts ahead of the module graph and
+// async = false keeps it in insertion order. No HTML is written (the client
+// never uses document.write). Current browsers download nothing extra.
+// Plain ES5 on purpose: it must parse on browsers older than the floor.
 (function () {
-  if (typeof Array.prototype.at === "function" && typeof Object.hasOwn === "function") return;
+  var needsPolyfill =
+    typeof Array.prototype.at !== "function" ||
+    typeof Object.hasOwn !== "function";
+  if (!needsPolyfill) return;
   var script = document.createElement("script");
   script.src = "/js/vendor/core-js.js";
-  // Keeps its place in the line.
   script.async = false;
   document.head.appendChild(script);
 })();

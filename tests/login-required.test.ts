@@ -86,8 +86,8 @@ test("on: the sign-in endpoints stay open to guests", async () => {
       headers: { Origin: "https://wempos-forum.com" } });
   assert.notEqual((await login.clone().json<{ code?: string }>()).code, "sign_in_required", "login is never walled");
   assert.ok(guestApiAllowed("/api/auth/passkey/options"));
-  assert.ok(!guestApiAllowed("/api/relay/password-verify"), "the relay is an entrypoint now, not a public path");
-  assert.ok(guestApiAllowed("/api/chat-link/start"));
+  assert.ok(guestApiAllowed("/api/relay/password-verify"));
+  assert.ok(guestApiAllowed("/api/chat-link/redeem"));
   assert.ok(guestApiAllowed("/api/automod/queue"));
   assert.ok(!guestApiAllowed("/api/posts"));
   assert.ok(!guestApiAllowed("/api/authx"), "prefix needs the slash");
@@ -201,19 +201,4 @@ test("off: feeds keep their public cache headers", async () => {
   const { env } = await setup({ on: false });
   const reply = await page(env, "/feed.xml");
   assert.match(reply.headers.get("Cache-Control") || "", /\bpublic\b/);
-});
-
-test("on: a guest's page isn't told about features that would only answer 403", async () => {
-  const { env, owner, member } = await setup();
-  for (const id of ["site-texts", "banner", "custom-sidebar-sections", "user-fields"]) {
-    const saved = await call(env, "/api/admin/modules", { method: "PUT", session: owner, body: { id, enabled: true } });
-    assert.equal(saved.status, 200, id);
-  }
-  const live = { ...env, LIVE_HUB: {} } as unknown as TestEnv;
-  const guest = await (await page(live, "/signin")).text();
-  assert.match(guest, /<meta name="site-modules-on" content="user-fields">/, "the sign-up form still needs this one");
-  assert.doesNotMatch(guest, /live-connection/);
-  const signedIn = await (await page(live, "/signin", { Cookie: member.cookie })).text();
-  assert.match(signedIn, /site-modules-on" content="[^"]*banner/);
-  assert.match(signedIn, /name="live-connection" content="1"/);
 });

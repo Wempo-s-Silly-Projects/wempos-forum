@@ -18,225 +18,470 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Moderation cases: what waits for a look, opening one, finding one, a
-// member's whole history, and the log. Forms here send themselves.
-import { api } from "../core/api.js";
-import { el } from "../core/dom.js";
-import { checkboxField, form, inputField, selectField, textareaField } from "../core/forms.js";
-import { t } from "../core/i18n.js";
-import { button, caseStatusLabel, dateTime, empty, errorText, list, muted, outcomeLabel, reasonLabel, statusLine, uniqueId, whileBusy } from "./parts.js";
+// Moderation v4, the desk's Cases page: open a case, look up a member
+// (points, cases, the collapsed v3 history), find a case by id (amend,
+// confirm, notes, overturn), the pending-review queue and the mod log.
+// The Restore dialog's hold picker lives here too. Forms here handle their
+// own submit (app.js's delegation ignores form names it does not own).
+// Every string is painted with textContent; requests go through api().
+import { api } from "../api.js";
+                                            
+import { addText, createCheckbox, createForm, createInput, createSelect, createTextarea } from "../forms.js";
+import { currentLocale, t } from "../i18n.js";
+import { outcomeLabel, reasonLabel, reasonList, statusLabel } from "../mod-notices.js";
 
 const OUTCOMES = ["removal", "warning", "ban", "permanent_ban"];
 const REASONS = ["spam", "advertising", "harassment", "hate", "nsfw", "personal_info", "ban_evasion", "impersonation", "other"];
 const SEVERITIES = ["light", "moderate", "severe"];
 const CONTENT = /^(post|reply|lobby|dm|group_dm|wall|profile):(\d{1,15})(?::(bio|status|custom_css))?$/;
-const CONTENT_EXAMPLE = "post:42";
-const MOST_REASONS = 10;
-const [REASON_LENGTH, NOTE_LENGTH, NAME_LENGTH] = [500, 1000, 24];
 
-const choices = (values, label) => values.map((value) => ({ value, label: label(value) }));
-const field = (make, name, label, more = {}) => make({ id: uniqueId(`case-${name}`), name, label: t(`desk.cases.${label}`), ...more });
-const outcomeField = (value) => field(selectField, "outcome", "outcome", { options: choices(OUTCOMES, outcomeLabel), value });
-const hoursField = () => field(inputField, "hours", "hours", { type: "number" });
-const whyField = () => field(inputField, "reason", "actionReason", { required: true, maxlength: REASON_LENGTH });
-const noteFields = ({ moderatorNote = "", staffNote = "" } = {}) => [
-  field(textareaField, "moderatorNote", "moderatorNote", { maxlength: NOTE_LENGTH, rows: 2, value: moderatorNote ?? "" }),
-  field(textareaField, "staffNote", "staffNote", { maxlength: NOTE_LENGTH, rows: 2, value: staffNote ?? "" }),
-];
+                                                                                   
+                                                                            
 
-/** A form that sends itself: run(text) with text("name"); what it gives back is shown. */
-function ownForm(name, fields, label, status, run) {
-  const made = form(name, fields, t(label));
-  made.addEventListener("submit", async (event) => {
+                     
+                            
+                        
+                  
+                         
+                         
+                         
+ 
+                     
+                      
+                                             
+                   
+                  
+                                
+                            
+                                 
+                                                                        
+                                           
+                              
+ 
+                                       
+                                                                                             
+                                   
+                             
+                        
+                             
+                                                                                     
+ 
+                                                                                        
+                                     
+                           
+                 
+                   
+                   
+                       
+                     
+                 
+ 
+                                                                                   
+                                                                               
+
+let uid = 0;
+const nextId = (base        )         => base + "-" + (++uid);
+const when = (iso                           )         => (iso ? new Date(iso).toLocaleString(currentLocale()) : "");
+// By the element's name property (not a [name] selector), so it reads the
+// same in browsers and in the tests' fake DOM.
+const field = (form            , name        )                   =>
+  [...form.querySelectorAll           ("input, select, textarea")].find((element) => element.name === name) ?? null;
+const submitButton = (form            )                           => [...form.querySelectorAll("button")].find((button) => button.type === "submit") ?? null;
+const isChecked = (form            , name        )          => {
+  const node = field(form, name);
+  return node !== null && "checked" in node && node.checked === true;
+};
+const value = (form            , name        )         => String(field(form, name)?.value ?? "").trim();
+
+const outcomeOptions = () => OUTCOMES.map((outcome) => ({ value: outcome, label: outcomeLabel(outcome) }));
+const reasonOptions = () => REASONS.map((reason) => ({ value: reason, label: reasonLabel(reason) }));
+const severityOptions = () => SEVERITIES.map((severity) => ({ value: severity, label: t("desk.cases.severity." + severity) }));
+
+function statusLine(document          )                       {
+  const line = document.createElement("p");
+  line.className = "desk-cases-status";
+  line.setAttribute("role", "status");
+  return line;
+}
+
+// Wraps a form's submit: run(), then paint the message or the error.
+function onSubmit(form                 , status             , run                       )       {
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const values = new FormData(made);
+    const submit = submitButton(form);
+    if (submit) submit.disabled = true;
     try {
-      status.textContent = await whileBusy(made.querySelector("[type=submit]"), () => run((key) => String(values.get(key) ?? "").trim())) ?? "";
-    } catch (error) {
-      status.textContent = errorText(error);
+      const message = await run();
+      if (message) status.textContent = message;
+    } catch (error         ) {
+      const message          = error ? Reflect.get(Object(error), "message") : undefined;
+      status.textContent = message ? String(message) : t("api.requestFailed", { status: 0 });
+    } finally {
+      if (submit) submit.disabled = false;
     }
   });
-  return made;
 }
 
-const reasonFields = () => el("fieldset", { class: "case-infraction" },
-  field(selectField, "infReason", "reason", { options: choices(REASONS, reasonLabel) }),
-  field(selectField, "infSeverity", "severity", { options: choices(SEVERITIES, (level) => t(`desk.cases.severity.${level}`)) }),
-  field(inputField, "infDetails", "details", { maxlength: REASON_LENGTH }),
-  inputField({ id: uniqueId("case-content"), name: "infContent", label: t("desk.cases.content", { example: CONTENT_EXAMPLE }), maxlength: 40 }));
-
-/** "profile:7:bio" -> what the server wants; null when it's no such thing. */
-export function readContent(text) {
-  const [, contentKind, id, part] = CONTENT.exec(text) ?? [];
-  return contentKind ? { contentKind, contentId: Number(id), ...(part && { field: part }) } : null;
-}
-
-function readReason(box) {
-  const text = (name) => box.querySelector(`[name=${name}]`).value.trim();
-  const [details, content] = [text("infDetails"), text("infContent")];
-  const about = content && readContent(content);
-  if (about === null) throw new Error(t("desk.cases.contentInvalid", { example: CONTENT_EXAMPLE }));
-  return { reason: text("infReason"), severity: text("infSeverity"), ...(details && { details }), ...(about || {}) };
-}
-
-function openCase(viewer, show) {
-  const status = statusLine("desk-cases-status");
-  const more = button(t("desk.cases.addReason"), () => {
-    if (made.querySelectorAll(".case-infraction").length < MOST_REASONS) more.before(reasonFields());
-  });
-  const made = ownForm("case-open", [
-    field(inputField, "username", "username", { required: true, maxlength: NAME_LENGTH }), outcomeField(), hoursField(), reasonFields(), more, ...noteFields(),
-    field(checkboxField, "removeContent", "removeContent"),
-    ...(viewer.role === "owner" ? [field(checkboxField, "ipBan", "ipBan")] : []),
-  ], "desk.cases.openButton", status, async (text) => {
-    const outcome = text("outcome");
-    const { case: opened } = await api("/api/admin/cases", { method: "POST", body: {
-      username: text("username"), outcome, infractions: [...made.querySelectorAll(".case-infraction")].map(readReason),
-      moderatorNote: text("moderatorNote") || null, staffNote: text("staffNote") || null,
-      removeContent: text("removeContent") === "on", ipBan: text("ipBan") === "on",
-      ...(outcome === "ban" && { hours: Number(text("hours")) }),
-    } });
-    show(opened);
-    return t("desk.cases.opened", { id: opened.id });
-  });
-  return el("section", { class: "desk-cases-open" }, el("h2", { text: t("desk.cases.openTitle") }), made, status);
-}
-
-const caseHead = (item) => t("desk.cases.caseHead", {
-  id: item.id, username: item.user?.username || "?", outcome: outcomeLabel(item.outcome), status: caseStatusLabel(item.status),
+const reasonField = (document          )                 => createInput(document, {
+  id: nextId("case-action-reason"), name: "reason", label: t("desk.cases.actionReason"), required: true, maxLength: 500,
 });
-const suggested = (item) => item.suggestedHours > 0 && muted(t("desk.cases.suggested", { hours: item.suggestedHours }));
-const line = (text) => el("p", { text });
+const hoursField = (document          , required = false)                 => createInput(document, {
+  id: nextId("case-hours"), name: "hours", label: t("desk.cases.hours"), type: "number", required,
+});
 
-function caseFacts(item) {
-  const reasons = [...new Set(list(item.infractions).map(({ reason }) => reasonLabel(reason)))].join(", ");
-  return [
-    el("h3", { text: caseHead(item) }),
-    reasons && line(t("modnotice.reasons", { list: reasons })),
-    item.moderatorNote && line(t("modnotice.note", { note: item.moderatorNote })),
-    item.staffNote && muted(t("desk.cases.staffNoteLine", { note: item.staffNote })),
-    item.status === "pending_review" && suggested(item),
-    list(item.infractions).filter(({ snapshot }) => snapshot).map(({ snapshot }) => el("blockquote", { class: "mod-case-snapshot", text: snapshot })),
-    list(item.effects).some(({ skipped }) => skipped === "not_restorable") && muted(t("modnotice.notRestorable")),
-    list(item.events).length > 0 && el("ol", { class: "case-events" }, item.events.map((event) => el("li", { text: t("desk.cases.eventLine", {
-      when: dateTime(event.createdAt), actor: event.actor || "?", action: event.action, reason: event.reason || "",
-    }) }))),
-  ];
+function infractionFields(document          )                      {
+  const box = document.createElement("fieldset");
+  box.className = "case-infraction";
+  box.append(
+    createSelect(document, { id: nextId("case-reason"), name: "infReason", label: t("desk.cases.reason"), options: reasonOptions() }),
+    createSelect(document, { id: nextId("case-severity"), name: "infSeverity", label: t("desk.cases.severity"), options: severityOptions() }),
+    createInput(document, { id: nextId("case-details"), name: "infDetails", label: t("desk.cases.details"), maxLength: 500 }),
+    createInput(document, { id: nextId("case-content"), name: "infContent", label: t("desk.cases.content", { example: "post:42" }), maxLength: 40 }),
+  );
+  return box;
 }
 
-/** Everything about one case, and the forms that change it. */
-export function caseCard(item) {
-  const status = statusLine("desk-cases-status");
-  const change = (action, body, method = "POST") => async (text) => {
-    const { case: now } = await api(`/api/admin/cases/${item.id}/${action}`, { method, body: body(text) });
-    const next = caseCard(now);
+function readInfractions(form            )                    {
+  return [...form.querySelectorAll(".case-infraction")].map((box) => {
+    const item                  = {
+      reason: value(box, "infReason"),
+      severity: value(box, "infSeverity"),
+    };
+    const details = value(box, "infDetails");
+    if (details) item.details = details;
+    const content = value(box, "infContent");
+    if (content) {
+      const match = content.match(CONTENT);
+      if (!match) throw new Error(t("desk.cases.contentInvalid", { example: "post:42" }));
+      item.contentKind = match[1] ?? "";
+      item.contentId = Number(match[2]);
+      if (match[3]) item.field = match[3];
+    }
+    return item;
+  });
+}
+
+function createOpenCaseForm(document          , request             , user                 , showCase                           )              {
+  const status = statusLine(document);
+  const fields = [
+    createInput(document, { id: nextId("case-username"), name: "username", label: t("desk.cases.username"), required: true, maxLength: 24 }),
+    createSelect(document, { id: nextId("case-outcome"), name: "outcome", label: t("desk.cases.outcome"), options: outcomeOptions() }),
+    hoursField(document),
+    infractionFields(document),
+  ];
+  const form = createForm(document, "case-open", fields, t("desk.cases.openButton"));
+  const more = document.createElement("button");
+  more.type = "button";
+  more.className = "button";
+  more.textContent = t("desk.cases.addReason");
+  more.addEventListener("click", () => {
+    if (form.querySelectorAll(".case-infraction").length < 10) more.before(infractionFields(document));
+  });
+  const submit = submitButton(form);
+  submit?.before(
+    more,
+    createTextarea(document, { id: nextId("case-mod-note"), name: "moderatorNote", label: t("desk.cases.moderatorNote"), maxLength: 1000, rows: 2 }),
+    createTextarea(document, { id: nextId("case-staff-note"), name: "staffNote", label: t("desk.cases.staffNote"), maxLength: 1000, rows: 2 }),
+    createCheckbox(document, { id: nextId("case-remove"), name: "removeContent", label: t("desk.cases.removeContent") }),
+  );
+  if (user?.role === "owner") {
+    submit?.before(createCheckbox(document, { id: nextId("case-ip"), name: "ipBan", label: t("desk.cases.ipBan") }));
+  }
+  onSubmit(form, status, async () => {
+    const outcome = value(form, "outcome");
+    const body                          = {
+      username: value(form, "username"),
+      outcome,
+      infractions: readInfractions(form),
+      moderatorNote: value(form, "moderatorNote") || null,
+      staffNote: value(form, "staffNote") || null,
+      removeContent: isChecked(form, "removeContent"),
+      ipBan: isChecked(form, "ipBan"),
+    };
+    if (outcome === "ban") body.hours = Number(value(form, "hours"));
+    const result = await request           ("/api/admin/cases", { method: "POST", body });
+    showCase(result.case);
+    return t("desk.cases.opened", { id: result.case.id });
+  });
+  const section = document.createElement("section");
+  section.className = "desk-cases-open";
+  addText(document, section, "h2", t("desk.cases.openTitle"));
+  section.append(form, status);
+  return section;
+}
+
+// The full case for staff: what happened, every log line, and the forms.
+export function createCaseDetail(
+  item           ,
+  document          ,
+  request              = api,
+  onChange                            = () => {},
+)              {
+  const card = document.createElement("article");
+  card.className = "case-card";
+  card.dataset.caseId = String(item.id);
+  addText(document, card, "h3", t("desk.cases.caseHead", {
+    id: item.id, username: item.user?.username || "?", outcome: outcomeLabel(item.outcome), status: statusLabel(item.status),
+  }));
+  const reasons = reasonList(item.infractions);
+  if (reasons) addText(document, card, "p", t("modnotice.reasons", { list: reasons }));
+  if (item.moderatorNote) addText(document, card, "p", t("modnotice.note", { note: item.moderatorNote }));
+  if (item.staffNote) addText(document, card, "p", t("desk.cases.staffNoteLine", { note: item.staffNote }), "muted");
+  if (item.status === "pending_review" && item.suggestedHours) {
+    addText(document, card, "p", t("desk.cases.suggested", { hours: item.suggestedHours }), "muted");
+  }
+  for (const inf of item.infractions || []) {
+    if (!inf.snapshot) continue;
+    const quote = document.createElement("blockquote");
+    quote.className = "mod-case-snapshot";
+    quote.textContent = inf.snapshot;
+    card.append(quote);
+  }
+  if ((item.effects || []).some((effect) => effect.skipped === "not_restorable")) {
+    addText(document, card, "p", t("modnotice.notRestorable"), "muted");
+  }
+  if (Array.isArray(item.events) && item.events.length) {
+    const log = document.createElement("ol");
+    log.className = "case-events";
+    for (const event of item.events) {
+      addText(document, log, "li", t("desk.cases.eventLine", {
+        when: when(event.createdAt), actor: event.actor || "?", action: event.action, reason: event.reason || "",
+      }));
+    }
+    card.append(log);
+  }
+  const status = statusLine(document);
+  const refresh = (shaped           )       => {
+    const next = createCaseDetail(shaped, document, request, onChange);
     card.replaceWith(next);
-    next.querySelector(".desk-cases-status").textContent = t("desk.cases.saved");
-    next.focus({ preventScroll: true });
+    onChange(shaped);
   };
-  const hours = (text) => (text("hours") ? { hours: Number(text("hours")) } : {});
-  const overturn = () => {
-    const made = ownForm("case-overturn", [whyField()], "desk.cases.overturnButton", status, change("overturn", (text) => ({ reason: text("reason") })));
-    made.querySelector("[type=submit]").className = "button button-danger";
-    return made;
-  };
-  const card = el("article", { class: "case-card", tabindex: "-1", data: { caseId: item.id } }, caseFacts(item),
-    item.status === "pending_review" && ownForm("case-confirm", [hoursField(), whyField()], "desk.cases.confirmButton", status,
-      change("confirm", (text) => ({ reason: text("reason"), ...hours(text) }))),
-    item.status !== "overturned" && [
-      ownForm("case-amend", [outcomeField(item.outcome), hoursField(), whyField()], "desk.cases.amendButton", status,
-        change("amend", (text) => ({ outcome: text("outcome"), reason: text("reason"), ...hours(text) }))),
-      overturn(),
-    ],
-    ownForm("case-notes", noteFields(item), "desk.cases.notesButton", status,
-      change("notes", (text) => ({ moderatorNote: text("moderatorNote"), staffNote: text("staffNote") }), "PATCH")),
-    status);
+  const post = (action        , body        )                     => request           ("/api/admin/cases/" + item.id + "/" + action, { method: action === "notes" ? "PATCH" : "POST", body });
+  if (item.status !== "overturned") {
+    if (item.status === "pending_review") {
+      const confirm = createForm(document, "case-confirm", [hoursField(document), reasonField(document)], t("desk.cases.confirmButton"));
+      onSubmit(confirm, status, async () => {
+        const body                                     = { reason: value(confirm, "reason") };
+        if (value(confirm, "hours")) body.hours = Number(value(confirm, "hours"));
+        refresh((await post("confirm", body)).case);
+        return t("desk.cases.saved");
+      });
+      card.append(confirm);
+    }
+    const amend = createForm(document, "case-amend", [
+      createSelect(document, { id: nextId("case-amend-outcome"), name: "outcome", label: t("desk.cases.outcome"), options: outcomeOptions() }),
+      hoursField(document),
+      reasonField(document),
+    ], t("desk.cases.amendButton"));
+    const amendOutcome = field(amend, "outcome");
+    if (amendOutcome) amendOutcome.value = item.outcome ?? "";
+    onSubmit(amend, status, async () => {
+      const body                                                      = { outcome: value(amend, "outcome"), reason: value(amend, "reason") };
+      if (value(amend, "hours")) body.hours = Number(value(amend, "hours"));
+      refresh((await post("amend", body)).case);
+      return t("desk.cases.saved");
+    });
+    const overturn = createForm(document, "case-overturn", [reasonField(document)], t("desk.cases.overturnButton"));
+    const overturnSubmit = submitButton(overturn);
+    if (overturnSubmit) overturnSubmit.className = "button button-danger";
+    onSubmit(overturn, status, async () => {
+      refresh((await post("overturn", { reason: value(overturn, "reason") })).case);
+      return t("desk.cases.saved");
+    });
+    card.append(amend, overturn);
+  }
+  const notes = createForm(document, "case-notes", [
+    createTextarea(document, { id: nextId("case-notes-mod"), name: "moderatorNote", label: t("desk.cases.moderatorNote"), maxLength: 1000, rows: 2 }),
+    createTextarea(document, { id: nextId("case-notes-staff"), name: "staffNote", label: t("desk.cases.staffNote"), maxLength: 1000, rows: 2 }),
+  ], t("desk.cases.notesButton"));
+  const modNote = field(notes, "moderatorNote");
+  if (modNote) modNote.value = item.moderatorNote || "";
+  const staffNote = field(notes, "staffNote");
+  if (staffNote) staffNote.value = item.staffNote || "";
+  onSubmit(notes, status, async () => {
+    refresh((await post("notes", {
+      moderatorNote: value(notes, "moderatorNote"), staffNote: value(notes, "staffNote"),
+    })).case);
+    return t("desk.cases.saved");
+  });
+  card.append(notes, status);
   return card;
 }
 
-function finder({ name, title, label, input, run }) {
-  const status = statusLine("desk-cases-status");
-  return [el("h2", { text: t(title) }), ownForm(name, [input], label, status, run), status];
-}
-
-const findCase = (show) => el("section", {}, finder({
-  name: "case-find", title: "desk.cases.findTitle", label: "desk.cases.findButton",
-  input: field(inputField, "caseId", "caseId", { required: true, maxlength: 10 }),
-  run: async (text) => show((await api(`/api/admin/cases/${encodeURIComponent(text("caseId").toUpperCase())}`)).case),
-}));
-
-// What happened before there were cases is folded away at the end.
-function oldHistory({ bans, automod }) {
-  const entry = (action) => ({ createdAt, reason, action: did }) => el("li", { text: t("desk.cases.archiveLine", {
-    when: dateTime(createdAt), action: action ?? `AutoMod ${did}`, reason: reason || "" }) });
-  const lines = [...list(bans).map(entry(outcomeLabel("ban"))), ...list(automod).map(entry())];
-  return lines.length > 0 && el("details", { class: "v3-archive" }, el("summary", { text: t("desk.cases.archive") }), el("ul", {}, lines));
-}
-
-const memberHistory = ({ user, activePoints, cases: all, archive }) => el("div", { class: "member-moderation" },
-  line(t("desk.cases.points", { username: user.username, points: activePoints })),
-  list(all).length ? all.map(caseCard) : empty("modnotice.historyEmpty"),
-  oldHistory(archive ?? {}));
-
-function findMember() {
-  const results = el("div");
-  return el("section", {}, finder({
-    name: "case-member", title: "desk.cases.lookupTitle", label: "desk.cases.lookupButton",
-    input: field(inputField, "username", "username", { required: true, maxlength: NAME_LENGTH }),
-    run: async (text) => results.replaceChildren(memberHistory(await api(`/api/admin/moderation/member?username=${encodeURIComponent(text("username"))}`))),
-  }), results);
-}
-
-function waitingCase(item) {
-  const row = el("div", { class: "case-row" }, line(caseHead(item)), suggested(item),
-    button(t("desk.cases.findButton"), async ({ currentTarget }) => {
-      try {
-        const { case: found } = await whileBusy(currentTarget, () => api(`/api/admin/cases/${item.id}`));
-        row.replaceChildren(caseCard(found));
-        row.firstChild.focus({ preventScroll: true });
-      } catch (error) {
-        status.textContent = errorText(error);
-      }
-    }));
-  const status = statusLine("desk-cases-status");
-  row.append(status);
-  return row;
-}
-
-const waitingCases = (pending) => el("section", { class: "desk-cases-pending" }, el("h2", { text: t("desk.cases.pendingTitle") }),
-  pending.length ? el("div", {}, pending.map(waitingCase)) : empty("desk.cases.pendingEmpty"));
-
-const caseLog = (events) => el("section", { class: "desk-cases-log" }, el("h2", { text: t("desk.cases.logTitle") }),
-  events.length ? el("ol", {}, events.map((event) => el("li", { text: t("desk.cases.logLine", {
-    when: dateTime(event.createdAt), actor: event.actor || "?", action: event.action, id: event.caseId || "-", target: event.target || "-", reason: event.reason || "",
-  }) }))) : empty("desk.cases.logEmpty"));
-
-export const cases = {
-  load: async (ask) => {
-    const [waiting, log] = await Promise.all([ask("/api/admin/cases?status=pending_review"), ask("/api/admin/case-events")]);
-    return { pending: list(waiting.cases), events: list(log.events) };
-  },
-  build: ({ pending, events }, viewer) => {
-    const found = el("div", { class: "desk-cases-found" });
-    const show = (item) => { found.replaceChildren(caseCard(item)); };
-    return el("div", { class: "desk-cases" }, waitingCases(pending), openCase(viewer, show), findCase(show), found, findMember(), caseLog(events));
-  },
-};
-
-/**
- * Something else still keeps this post hidden. Tick what to let go of and say
- * why; a case's own hold only goes away with the case.
- */
-export function releaseHolds(stillHeld, release) {
-  const status = statusLine("desk-cases-status");
-  const holds = stillHeld.flatMap((entry) => entry.holds);
-  const loose = holds.filter(({ holderKind }) => holderKind !== "case");
-  const made = ownForm("release-holds", [
-    ...holds.map(({ id, holderKind }) => (holderKind === "case" ? muted(t("desk.holds.caseHold", { id }))
-      : checkboxField({ id: uniqueId("hold"), name: `hold-${id}`, label: t("desk.holds.hold", { kind: holderKind, id }) }))),
-    inputField({ id: uniqueId("hold-reason"), name: "reason", label: t("desk.holds.reason"), required: true, maxlength: REASON_LENGTH }),
-  ], "desk.holds.release", status, async (text) => {
-    await release({ release: loose.filter(({ id }) => text(`hold-${id}`) === "on").map(({ id }) => id), reason: text("reason") });
+function createCaseFinder(document          , request             , results             )              {
+  const status = statusLine(document);
+  const form = createForm(document, "case-find", [
+    createInput(document, { id: nextId("case-find-id"), name: "caseId", label: t("desk.cases.caseId"), required: true, maxLength: 10 }),
+  ], t("desk.cases.findButton"));
+  onSubmit(form, status, async () => {
+    const id = value(form, "caseId").toUpperCase();
+    const data = await request           ("/api/admin/cases/" + encodeURIComponent(id));
+    results.replaceChildren(createCaseDetail(data.case, document, request));
+    return "";
   });
-  return el("div", { class: "release-holds" }, line(t("desk.holds.title")), made, status);
+  const section = document.createElement("section");
+  addText(document, section, "h2", t("desk.cases.findTitle"));
+  section.append(form, status);
+  return section;
+}
+
+// A member's moderation: active points, every case, then the v3 history
+// (bans and AutoMod actions from before cases) collapsed underneath.
+export function createMemberModeration(data                  , document          , request              = api)                 {
+  const wrap = document.createElement("div");
+  wrap.className = "member-moderation";
+  addText(document, wrap, "p", t("desk.cases.points", { username: data.user.username, points: data.activePoints }));
+  const cases = Array.isArray(data.cases) ? data.cases : [];
+  if (!cases.length) addText(document, wrap, "p", t("modnotice.historyEmpty"), "empty-state");
+  for (const item of cases) wrap.append(createCaseDetail(item, document, request));
+  const archive                                           = data.archive || {};
+  const bans = Array.isArray(archive.bans) ? archive.bans : [];
+  const automod = Array.isArray(archive.automod) ? archive.automod : [];
+  if (bans.length || automod.length) {
+    const details = document.createElement("details");
+    details.className = "v3-archive";
+    addText(document, details, "summary", t("desk.cases.archive"));
+    const list = document.createElement("ul");
+    for (const ban of bans) {
+      addText(document, list, "li", t("desk.cases.archiveLine", { when: when(ban.createdAt), action: outcomeLabel("ban"), reason: ban.reason || "" }));
+    }
+    for (const entry of automod) {
+      addText(document, list, "li", t("desk.cases.archiveLine", { when: when(entry.createdAt), action: "AutoMod " + entry.action, reason: entry.reason || "" }));
+    }
+    details.append(list);
+    wrap.append(details);
+  }
+  return wrap;
+}
+
+function createMemberLookup(document          , request             )              {
+  const status = statusLine(document);
+  const results = document.createElement("div");
+  const form = createForm(document, "case-member", [
+    createInput(document, { id: nextId("case-member-name"), name: "username", label: t("desk.cases.username"), required: true, maxLength: 24 }),
+  ], t("desk.cases.lookupButton"));
+  onSubmit(form, status, async () => {
+    const data = await request                  ("/api/admin/moderation/member?username=" + encodeURIComponent(value(form, "username")));
+    results.replaceChildren(createMemberModeration(data, document, request));
+    return "";
+  });
+  const section = document.createElement("section");
+  addText(document, section, "h2", t("desk.cases.lookupTitle"));
+  section.append(form, status, results);
+  return section;
+}
+
+function createPendingQueue(cases                      , document          , request             )              {
+  const section = document.createElement("section");
+  section.className = "desk-cases-pending";
+  addText(document, section, "h2", t("desk.cases.pendingTitle"));
+  if (!cases.length) {
+    addText(document, section, "p", t("desk.cases.pendingEmpty"), "empty-state");
+    return section;
+  }
+  const list = document.createElement("div");
+  for (const item of cases) {
+    const row = document.createElement("div");
+    row.className = "case-row";
+    addText(document, row, "p", t("desk.cases.caseHead", {
+      id: item.id, username: item.user?.username || "?", outcome: outcomeLabel(item.outcome), status: statusLabel(item.status),
+    }));
+    if (item.suggestedHours) addText(document, row, "p", t("desk.cases.suggested", { hours: item.suggestedHours }), "muted");
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "button";
+    open.textContent = t("desk.cases.findButton");
+    open.addEventListener("click", async () => {
+      const data = await request           ("/api/admin/cases/" + item.id);
+      row.replaceChildren(createCaseDetail(data.case, document, request));
+    });
+    row.append(open);
+    list.append(row);
+  }
+  section.append(list);
+  return section;
+}
+
+function createModLog(events                      , document          )              {
+  const section = document.createElement("section");
+  section.className = "desk-cases-log";
+  addText(document, section, "h2", t("desk.cases.logTitle"));
+  if (!events.length) {
+    addText(document, section, "p", t("desk.cases.logEmpty"), "empty-state");
+    return section;
+  }
+  const list = document.createElement("ol");
+  for (const event of events) {
+    addText(document, list, "li", t("desk.cases.logLine", {
+      when: when(event.createdAt), actor: event.actor || "?", action: event.action,
+      id: event.caseId || "-", target: event.target || "-", reason: event.reason || "",
+    }));
+  }
+  section.append(list);
+  return section;
+}
+
+// createCasesPanel({ pending, events }, document, request, user) -> the page.
+export function createCasesPanel(
+  data                              ,
+  document          ,
+  request              = api,
+  user                  = null,
+)                 {
+  const panel = document.createElement("div");
+  panel.className = "desk-cases";
+  const found = document.createElement("div");
+  found.className = "desk-cases-found";
+  const showCase = (item           )       => found.replaceChildren(createCaseDetail(item, document, request));
+  panel.append(
+    createPendingQueue(Array.isArray(data?.pending) ? data.pending : [], document, request),
+    createOpenCaseForm(document, request, user, showCase),
+    createCaseFinder(document, request, found),
+    found,
+    createMemberLookup(document, request),
+    createModLog(Array.isArray(data?.events) ? data.events : [], document),
+  );
+  return panel;
+}
+
+// Restore (v4): the server answered 409 with the holds still in place.
+// Case holds can't be released here (overturn the case); the others are
+// ticked one by one and need a reason. Resolves with { release, reason }.
+export function createReleaseHoldsForm(
+  document          ,
+  stillHeld                      ,
+  onRelease                                    ,
+)                 {
+  const status = statusLine(document);
+  const boxes                                      = [];
+  const fields                = [];
+  for (const entry of stillHeld) {
+    for (const hold of entry.holds) {
+      if (hold.holderKind === "case") {
+        const line = document.createElement("p");
+        line.className = "muted";
+        line.textContent = t("desk.holds.caseHold", { id: hold.id });
+        fields.push(line);
+        continue;
+      }
+      const box = createCheckbox(document, {
+        id: nextId("hold"), name: "hold-" + hold.id,
+        label: t("desk.holds.hold", { kind: hold.holderKind, id: hold.id }),
+      });
+      boxes.push([hold.id, box]);
+      fields.push(box);
+    }
+  }
+  fields.push(createInput(document, { id: nextId("hold-reason"), name: "reason", label: t("desk.holds.reason"), required: true, maxLength: 500 }));
+  const form = createForm(document, "release-holds", fields, t("desk.holds.release"));
+  onSubmit(form, status, async () => {
+    const release = boxes.filter(([, box]) => box.querySelector                  ("input")?.checked).map(([id]) => id);
+    await onRelease({ release, reason: value(form, "reason") });
+    return "";
+  });
+  const wrap = document.createElement("div");
+  wrap.className = "release-holds";
+  addText(document, wrap, "p", t("desk.holds.title"));
+  wrap.append(form, status);
+  return wrap;
 }

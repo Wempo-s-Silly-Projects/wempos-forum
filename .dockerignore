@@ -7,6 +7,7 @@
 .git
 **/node_modules
 .wrangler
+.tsbuild
 .claude
 .team
 .remember

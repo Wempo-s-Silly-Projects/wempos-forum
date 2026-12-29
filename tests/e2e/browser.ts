@@ -68,13 +68,10 @@ export async function getBrowser(): Promise<Browser> {
 }
 export async function closeBrowser(): Promise<void> {
   // Specs that never close their people still count what those people did.
-  try {
-    for (const save of unsaved) save();
-  } finally {
-    unsaved.clear();
-    await browser?.close();
-    browser = null;
-  }
+  for (const save of unsaved) save();
+  unsaved.clear();
+  await browser?.close();
+  browser = null;
 }
 
 // Where the world step keeps each person's signed-in browser state.
@@ -87,8 +84,7 @@ export function stateFile(who: string): string {
 // One write's answer, read before the page could move on.
 export interface Answer { status: number; ok: boolean; text: string; json(): unknown }
 
-// maybe: may come any number of times, or never.
-export interface Expected { method?: string; path: RegExp; status: number; maybe?: boolean }
+export interface Expected { method?: string; path: RegExp; status: number }
 
 export class Person {
   readonly name: string;
@@ -186,7 +182,7 @@ export class Person {
     const index = this.allowed.findIndex((rule) =>
       rule.status === status && rule.path.test(url.pathname) && (!rule.method || rule.method === method));
     if (index >= 0) {
-      if (!this.allowed[index]?.maybe) this.allowed.splice(index, 1);
+      this.allowed.splice(index, 1);
       return;
     }
     this.problems.push(`${method} ${url.pathname} answered ${status}`);
@@ -256,17 +252,13 @@ export class Person {
     const line = await this.errorLine();
     const problems = [...this.problems, ...(line ? [`error shown to ${this.name}: "${line}"`] : [])];
     this.problems.length = 0;
-    const leftover = this.allowed.filter((rule) => !rule.maybe).map((rule) => `expected ${rule.method ?? ""} ${rule.path} ${rule.status} never came`);
+    const leftover = this.allowed.map((rule) => `expected ${rule.method ?? ""} ${rule.path} ${rule.status} never came`);
     this.allowed = [];
     assert.deepEqual([...problems, ...leftover], [], `${this.name}, ${step}`);
   }
 
   async saveState(who: string): Promise<void> {
-    const state = await this.context.storageState();
-    // The browser trusts its remembered emoji list for five minutes. Someone
-    // opened from this file later should ask the forum for today's list.
-    const origins = state.origins.map((origin) => ({ ...origin, localStorage: origin.localStorage.filter(({ name }) => name !== "community-emoji.v1") }));
-    writeFileSync(stateFile(who), JSON.stringify({ ...state, origins }));
+    await this.context.storageState({ path: stateFile(who) });
   }
 
   // Screenshot + page text for a failed step, in .e2e-out/ (git-ignored).

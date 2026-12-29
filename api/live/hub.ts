@@ -94,15 +94,6 @@ interface Roster {
 
 interface Client { readonly ws: WebSocket; readonly info: Attachment }
 
-// Block pairs as a plain list, the way the roster is stored, and back.
-const pairList = (pairs: BlockPairs): Roster["pairs"] =>
-  [...pairs].flatMap(([from, to]) => [...to].map((id) => [from, id] as const));
-function pairMap(list: Roster["pairs"]): Map<number, Set<number>> {
-  const pairs = new Map<number, Set<number>>();
-  for (const [from, to] of list) pairs.set(from, new Set([...(pairs.get(from) ?? []), to]));
-  return pairs;
-}
-
 const watches = (info: Attachment, reply: NewReply): boolean =>
   info.watch > 0 && (info.watch === reply.parent || info.watch === reply.root);
 
@@ -144,8 +135,6 @@ export class LiveHub {
     if (url.pathname === "/poke") {
       if (this.ctx.getWebSockets().length > 0) {
         if (url.searchParams.has("roster")) await this.markRosterDirty();
-        const member = Number(url.searchParams.get("member"));
-        if (member > 0) await this.updateRosterMember(member);
         await this.scan();
       }
       return new Response(null, { status: 204 });
@@ -381,29 +370,13 @@ export class LiveHub {
     const pairs = online.length > 0 ? await blockPairs(db, online.map((member) => member.id)) : new Map<number, Set<number>>();
     const roster: Roster = {
       at: Date.now(), connected, online,
-      pairs: pairList(pairs),
+      pairs: [...pairs].flatMap(([from, to]) => [...to].map((id) => [from, id] as const)),
     };
     await this.ctx.storage.put("roster", roster);
     if (state.rosterDirty) await this.saveState(state, { ...state, rosterDirty: false });
     const same = known && JSON.stringify([known.online, known.pairs]) === JSON.stringify([online, roster.pairs]);
     if (!same) this.tellRoster(online, pairs);
     return roster;
-  }
-
-  // Somebody chose to be seen or not. The rest of the roster may rest for
-  // minutes, but that choice counts at once: re-read just this one member.
-  private async updateRosterMember(userId: number): Promise<void> {
-    const known = await this.ctx.storage.get<Roster>("roster");
-    if (!known) return;
-    const db = forumDb(this.env);
-    const member = await readJoiner(db, userId);
-    if (known.online.some(({ id }) => id === userId) === Boolean(member)) return;
-    const online = [...known.online.filter(({ id }) => id !== userId), ...(member ? [member] : [])].sort((a, b) => a.id - b.id);
-    // Whoever comes back brings their blocks, so nobody they blocked sees them.
-    const pairs = pairMap(known.pairs);
-    for (const [from, to] of member ? await blockPairs(db, [userId]) : []) pairs.set(from, new Set([...(pairs.get(from) ?? []), ...to]));
-    await this.ctx.storage.put("roster", { ...known, online, pairs: pairList(pairs) });
-    this.tellRoster(online, pairs);
   }
 
   private tellRoster(online: readonly OnlineMember[], pairs: BlockPairs): void {

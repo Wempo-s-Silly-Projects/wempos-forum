@@ -47,7 +47,7 @@ die() { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
 port() { sed -n 's/^PORT=\([0-9]*\).*/\1/p' "$DATA_DIR/forum.env" 2>/dev/null | tail -1 | grep . || echo 8787; }
 systemd() { [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; }
-ctl() { runuser -u "$SERVICE_USER" -- env FORUM_APP="$APP" FORUM_DATA="$DATA_DIR" "$NODE" --no-warnings "$APP/deploy/host/ctl.js" "$@"; }
+ctl() { runuser -u "$SERVICE_USER" -- env FORUM_APP="$APP" FORUM_DATA="$DATA_DIR" "$NODE" --no-warnings "$APP/deploy/host/ctl.ts" "$@"; }
 
 # ---- background mode, for machines without systemd (containers) ----------------
 # A stopped process nobody collected (state Z, common in containers without an
@@ -62,7 +62,7 @@ bg_start() {
   mkdir -p "$RUN_DIR" && chown "$SERVICE_USER:$SERVICE_USER" "$RUN_DIR"
   if ! bg_running forum; then
     runuser -u "$SERVICE_USER" -- env FORUM_APP="$APP" FORUM_DATA="$DATA_DIR" NODE_ENV=production \
-      nohup "$NODE" --no-warnings "$APP/deploy/host/start.js" >>"$DATA_DIR/forum.log" 2>&1 &
+      nohup "$NODE" --no-warnings "$APP/deploy/host/start.ts" >>"$DATA_DIR/forum.log" 2>&1 &
     echo $! > "$RUN_DIR/forum.pid"
   fi
   if ! bg_running caddy; then

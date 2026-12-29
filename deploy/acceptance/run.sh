@@ -252,7 +252,7 @@ IMAGE_SHA=""
 # ================================ the steps ================================================
 preflight() {
   [ "$(id -u)" = 0 ] || die "run as root (sudo bash deploy/acceptance/run.sh)"
-  [ -f "$SRC/deploy/install.sh" ] && [ -f "$SRC/worker.js" ] || die "$SRC is not a forum checkout"
+  [ -f "$SRC/deploy/install.sh" ] && [ -f "$SRC/worker.ts" ] || die "$SRC is not a forum checkout"
   [ ! -e "$DATA" ] || die "$DATA already exists: this test needs a clean machine"
   command -v apt-get >/dev/null 2>&1 || die "this test runs on Debian or Ubuntu"
   export DEBIAN_FRONTEND=noninteractive

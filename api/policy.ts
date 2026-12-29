@@ -65,7 +65,7 @@ async function readViewer(request: Request, env: Env): Promise<Viewer | null> {
 // The post, if this viewer may see it and it's a root post; null otherwise.
 async function visibleRoot(env: Env, postId: number, viewer: Viewer | null): Promise<PostRow | null> {
   const row = await forumDb(env).prepare(POST_SQL).bind(postId).first<PostRow>();
-  if (!(await canViewPost(env, row, viewer)) || !row || row.parent_id !== null) return null;
+  if (!row || row.parent_id !== null || !(await canViewPost(env, row, viewer))) return null;
   return row;
 }
 

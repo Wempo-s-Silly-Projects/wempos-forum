@@ -28,7 +28,7 @@ pre-commit:
     - rebase
   commands:
     eslint:
-      glob: &eslint_glob "**/*.{js,mjs,cjs}"
+      glob: &eslint_glob "**/*.{js,mjs,cjs,ts,mts}"
       run: pnpm eslint --max-warnings 0 --no-warn-ignored {staged_files}
     stylelint:
       glob: &stylelint_glob
@@ -43,9 +43,7 @@ pre-commit:
       glob: &i18n_glob
         - "public/locales/*.json"
         - "public/js/**/*.js"
-      run: node --test tests/i18n.test.js
-      # Back on once the rebuild's i18n phase brings tests/i18n.test.js.
-      skip: true
+      run: node --test tests/i18n.test.ts
     licenses:
       glob: &licenses_glob
         - "package.json"
@@ -102,6 +100,4 @@ lints:
     licenses:
       run: pnpm lint:licenses
     i18n:
-      run: node --test tests/i18n.test.js
-      # Back on once the rebuild's i18n phase brings tests/i18n.test.js.
-      skip: true
+      run: node --test tests/i18n.test.ts

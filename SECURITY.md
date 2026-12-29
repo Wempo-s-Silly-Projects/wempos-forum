@@ -127,12 +127,12 @@ patch. The live version is shown at <https://wempos-forum.com/api/version>.
 In scope:
 
 - the forum at <https://wempos-forum.com>
-- Wempo Accounts at <https://accounts.wempos-forum.com>, for as long as it's
-  online (the forum doesn't use it to sign anybody in anymore)
+- Wempo Accounts at <https://accounts.wempos-forum.com>
 - the code in this repository
 
 This includes security issues involving authentication, account recovery,
-session management, authorisation and private information.
+session management, authorisation, private information, shared account data,
+and interactions between the forum and Wempo Accounts.
 
 Out of scope:
 

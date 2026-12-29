@@ -95,36 +95,3 @@ CREATE TABLE phpbb_users (
 ) CHARACTER SET `utf8` COLLATE `utf8_bin`;
 
 INSERT INTO phpbb_users (user_id, user_type, username, username_clean, user_regdate) VALUES (1, 2, 'Anonymous', 'anonymous', 0), (2, 3, 'Admin &amp; Co', 'admin & co', 1690000000), (3, 0, 'bob', 'bob', 1690000100), (4, 2, 'Testbot [Bot]', 'testbot [bot]', 1690000200), (5, 1, 'never_posted', 'never_posted', 1690000300);
-
-CREATE TABLE phpbb_acl_groups (
-  group_id mediumint(8) UNSIGNED NOT NULL,
-  forum_id mediumint(8) UNSIGNED NOT NULL,
-  auth_option_id mediumint(8) UNSIGNED NOT NULL,
-  auth_role_id mediumint(8) UNSIGNED NOT NULL,
-  auth_setting tinyint(2) NOT NULL
-);
-INSERT INTO phpbb_acl_groups VALUES (1, 1, 0, 17, 0), (1, 2, 0, 17, 0), (1, 3, 0, 17, 0), (1, 4, 0, 17, 0);
-CREATE TABLE phpbb_acl_options (
-  auth_option_id mediumint(8) UNSIGNED NOT NULL,
-  auth_option varchar(50) NOT NULL
-);
-INSERT INTO phpbb_acl_options VALUES (13, 'f_list'), (20, 'f_read');
-CREATE TABLE phpbb_acl_roles_data (
-  role_id mediumint(8) UNSIGNED NOT NULL,
-  auth_option_id mediumint(8) UNSIGNED NOT NULL,
-  auth_setting tinyint(2) NOT NULL
-);
-INSERT INTO phpbb_acl_roles_data VALUES (17, 13, 1), (17, 20, 1);
-CREATE TABLE phpbb_acl_users (
-  user_id mediumint(8) UNSIGNED NOT NULL,
-  forum_id mediumint(8) UNSIGNED NOT NULL,
-  auth_option_id mediumint(8) UNSIGNED NOT NULL,
-  auth_role_id mediumint(8) UNSIGNED NOT NULL,
-  auth_setting tinyint(2) NOT NULL
-);
-CREATE TABLE phpbb_user_group (
-  group_id mediumint(8) UNSIGNED NOT NULL,
-  user_id mediumint(8) UNSIGNED NOT NULL,
-  user_pending tinyint(1) UNSIGNED NOT NULL
-);
-INSERT INTO phpbb_user_group VALUES (1, 1, 0);

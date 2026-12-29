@@ -112,7 +112,7 @@ async function readOne(request: Request, env: Env, url: URL): Promise<Response> 
   const postId = positiveId(url.searchParams.get("post"), "send the post's id.");
   const viewer = await readViewer(request, env);
   const row = await forumDb(env).prepare(POST_SQL).bind(postId).first<PostRow>();
-  if (!(await canViewPost(env, row, viewer)) || !row || !(await solvedAllowedOn(env, row))) {
+  if (!row || !(await canViewPost(env, row, viewer)) || !(await solvedAllowedOn(env, row))) {
     return json({ eligible: false, canMark: false, answerId: null }, 200, NO_STORE);
   }
   const answer = await liveAnswer(env, postId);
@@ -146,7 +146,7 @@ async function markerFor(request: Request, env: Env, postId: number): Promise<{ 
   await assertNotBanned(env, viewer.id);
   await rateLimit(request, env, "write", "solved:" + viewer.id);
   const row = await forumDb(env).prepare(POST_SQL).bind(postId).first<PostRow>();
-  if (!(await canViewPost(env, row, viewer)) || !row) throw new HttpError(404, "that post doesn't seem to exist anymore.");
+  if (!row || !(await canViewPost(env, row, viewer))) throw new HttpError(404, "that post doesn't seem to exist anymore.");
   if (!(await solvedAllowedOn(env, row))) throw new HttpError(400, "answers can't be marked on this post.");
   if (!canMark(row, viewer)) throw new HttpError(403, "only the post's author or an admin can pick the answer.");
   return { viewer, row };
@@ -162,7 +162,7 @@ async function markAnswer(request: Request, env: Env, url: URL): Promise<Respons
   const body = (await readJson(request)) as { replyId?: unknown } | null;
   const replyId = positiveId(body?.replyId, "pick a reply to mark as the answer.");
   const reply = await forumDb(env).prepare(POST_SQL).bind(replyId).first<PostRow>();
-  if (!(await canViewPost(env, reply, viewer)) || !reply || reply.parent_id !== postId || reply.visibility !== "public") {
+  if (!reply || reply.parent_id !== postId || reply.visibility !== "public" || !(await canViewPost(env, reply, viewer))) {
     throw new HttpError(400, "only a visible reply to this post can be the answer.");
   }
   const now = nowSeconds();

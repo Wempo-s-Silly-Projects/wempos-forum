@@ -1,8 +1,8 @@
 # A/B experiments
 
 Try a change on part of the forum before everyone gets it. Code:
-`api/core/experiments.js` (rules), `api/core/experiment-results.js`
-(results), `api/experiments.js` (routes), `public/js/desk/experiments.js`
+`api/core/experiments.ts` (rules), `api/core/experiment-results.ts`
+(results), `api/experiments.ts` (routes), `public/js/desk/experiments.js`
 (Desk > Experiments, owner only).
 
 There are no experiments right now: the registry is empty. Flatmoji v2 was

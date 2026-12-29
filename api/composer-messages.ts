@@ -111,7 +111,7 @@ export async function findComposerMessage(
 ): Promise<ComposerMessage | null> {
   const post = await first(forumDb(env),
     "SELECT id, author_id, parent_id, visibility FROM posts WHERE id = ? LIMIT 1", postId);
-  if (!(await canViewPost(env, post, viewer)) || !post || post.parent_id !== null) return null;
+  if (!post || post.parent_id !== null || !(await canViewPost(env, post, viewer))) return null;
   const userId = Number(viewer.id);
   const setting = (key: string) => getNumberSetting(env, key, request);
   if (Number(post.author_id) === userId) return null;

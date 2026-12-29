@@ -26,10 +26,8 @@
 // block that person, and they can't interact with your posts / or see your
 // profile"): a single row from EITHER direction hides content between the
 // pair everywhere. Reactions, replies, and detail reads already gate through
-// canViewPost, which checks the block pair inside its own single chain query
-// (the same both-direction test as blockPairExists, not a call to it) — list
-// SQL uses the fragment helpers below instead, since feeds filter rows in the
-// SELECT, not per row.
+// canViewPost, which consults blockPairExists — list SQL uses the fragment
+// helpers below instead, since feeds filter rows in the SELECT, not per row.
 // Staff never lose desk visibility: every read-path check bypasses for
 // owner/admin viewers (stored-vocabulary roles — publicRole is NOT fed here).
 //
@@ -55,5 +53,5 @@ export const viewerBlockFilterSql = gate.viewerBlockFilterSql;
 // they get from a block-filtered list is exactly what a guest gets.
 export async function hasBlockPairs(env: Pick<Env, "FORUM_DB">, viewer: Parameters<typeof gate.viewerBlockFilterSql>[0]): Promise<boolean> {
   if (!viewer || !viewerBlockFilterSql(viewer, "x")) return false;
-  return gate.hasAnyBlock(env, viewer.id);
+  return (await blockedIdList(env, viewer.id)).length > 0;
 }

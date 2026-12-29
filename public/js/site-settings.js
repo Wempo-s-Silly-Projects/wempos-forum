@@ -23,8 +23,6 @@
 // <meta name="site-settings" content='{"global_notice":"..."}'>. No meta (or
 // a broken one) means every setting is at its default. Nothing here fetches.
 
-import { onAdminHost } from "./admin-host.js";
-
 export const SITE_SETTINGS_META = "site-settings";
 
 // Mirrors the public entries of SETTINGS in api/core/site-settings.ts
@@ -58,7 +56,6 @@ export const PUBLIC_SETTING_DEFAULTS = Object.freeze({
   self_wiki_allowed_groups: "staff",
   discourse_reactions_enabled_reactions: "❤️ 👍 😆 😮 👏 🎊 🤗",
   discourse_reactions_reaction_for_like: "❤️",
-  translation_on_device: false,
 });
 
 // Discourse-parity G15: default_text_size (Discourse's names) -> the
@@ -166,9 +163,7 @@ export const GUEST_ROUTES = Object.freeze(["signin", "setup", "join", "terms", "
   "kids-consent", "kids-setup", "kids-parent"]);
 
 export function guestMustSignIn(routeName        , session                                       , doc                       = globalThis.document)          {
-  if (session?.user || siteSetting("login_required", doc) !== true) return false;
-  // The admin panel's own host has its own way in (admin-host.ts).
-  return !GUEST_ROUTES.includes(routeName) && !(routeName === "admin" && onAdminHost(globalThis.location, doc));
+  return siteSetting("login_required", doc) === true && !session?.user && !GUEST_ROUTES.includes(routeName);
 }
 
 export function paintGlobalNotice(doc           = globalThis.document)                        {

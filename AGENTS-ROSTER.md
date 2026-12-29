@@ -29,7 +29,7 @@ ritual, compliance, roster) goes to these seats.
 | Psychological & human-simulation | theory-of-mind, load-balancer, mediator, persona-tester |
 | Epistemic & truth-seeking | falsificationist, uncertainty-quantifier, fact-checker |
 | Hardware, compute & infrastructure | inference-router, prefetcher, cryo-archivist, schema-guardian |
-| Cross-system cohesion & rewrite survival | dependency-sync, sign-in-tester, dx-critic, fanout-sim, reconnect-saboteur, parity-shadow, dead-abstraction |
+| Cross-system cohesion & rewrite survival | dependency-sync, sso-tester, dx-critic, fanout-sim, reconnect-saboteur, parity-shadow, dead-abstraction |
 | Data, state & real-time protocol | cache-auditor, search-sync, media-pipeline, backpressure, notif-aggregator, budget-enforcer, split-brain, service-binding, do-specialist |
 | Ecosystem & edge governance | feature-flag, gdpr-reaper, api-advocate, cold-start, viewport-saboteur |
 | Compiler, runtime & distributed systems | leak-profiler, ast-codemod, runtime-compat, nodejs-compat, idempotency-verifier, snowflake-auditor, clock-skew, deadlock-hunter |

@@ -17,10 +17,10 @@ can turn it off:
 
 With either switch off, the page shell has no
 `<meta name="saturday-fools" content="on">`. Without that meta, the client
-never downloads any gag code. With it, `public/js/fun/index.js` imports
-`public/js/fun/fools.js` only on a local Saturday, which looks in its `GAGS`
-list for the gag dated today. If no gag has today's date, nothing happens.
-There is no fallback pool.
+never downloads any gag code. With it, `public/js/fun-gate.js` imports
+`public/js/fun/saturday-fools.js` only on a local Saturday. The framework then
+looks in `public/js/fun/saturday-fools/index.js` for the gag dated today. If
+no gag has today's date, nothing happens. There is no fallback pool.
 
 A small banner names the gag: "🃏 Saturday Fools: <name>". Closing it hides
 the banner for the rest of the day. The gag keeps running.
@@ -31,46 +31,50 @@ Keep these files when you strip a gag:
 
 | File | Role |
 |---|---|
-| `api/saturday-fools.js` | Env mode, owner switch, shell meta, `/api/admin/saturday-fools` |
-| `api/core/page-shell.js` (`saturday-fools` meta) | Stamps the meta into the shell |
-| `public/js/fun/index.js` | Meta on + local Saturday → import |
-| `public/js/fun/fools.js` | The gag list (can be empty), dated pick, midnight auto-off, reduced motion, banner |
-| `public/js/desk/look.js` | Owner-only desk switch |
+| `api/saturday-fools.ts` | Env mode, owner switch, shell meta, `/api/admin/saturday-fools` |
+| `constants.ts` (`SATURDAY_FOOLS_*`) | Modes, default, settings key |
+| `worker.ts` (`saturday-fools` meta) | Stamps the meta into the shell |
+| `public/js/fun-gate.js` | Lazy seam: meta on + local Saturday → import |
+| `public/js/fun/saturday-fools.js` | Dated pick, midnight auto-off, reduced motion, banner |
+| `public/js/fun/saturday-fools/helpers.js` | Accessibility + CSP helpers for gags |
+| `public/js/fun/saturday-fools/index.js` | The gag list (can be empty) |
+| `public/js/desk/saturday-fools.js` | Owner-only desk switch |
 | `public/styles.css` (`.fools-banner`) | Banner styles |
 | `fools.banner`, `desk.fools.*`, `admin.msg.foolsSaved` | Framework strings |
-| `tests/fun.test.js` | Framework tests (they run with zero gags) |
+| `tests/saturday-fools.test.ts` | Framework tests (they run with zero gags) |
 
 ## (a) How to ADD a gag
 
 Take the Saturday's date, e.g. `2026-12-05`. Write it as `yyyymmdd`
 (`20261205`) where a dash isn't allowed. Then add these five pieces:
 
-1. **The module** `public/js/fun/gags/<date>-<slug>.js`
+1. **The module** `public/js/fun/saturday-fools/<date>-<slug>.js`
    (e.g. `2026-12-05-comic-sans.js`). Start it with the 19-line license
    header. The default export is a frozen object:
 
    ```js
    export default Object.freeze({
+     id: "2026-12-05-comic-sans",   // "<date>-<slug>", same as the file name
      date: "2026-12-05",            // must be a Saturday
      name: "fools.20261205.name",   // t() key for the banner
-     apply() { /* … */ return () => { /* undo everything */ }; },
-     stillApply() { /* the still variant, when apply() moves */ },
-     afterPage(main) { /* optional: runs after each page */ },
+     motion: false,                 // true if anything moves
+     apply(doc, ctx) { /* … */ return () => { /* undo everything */ }; },
+     reducedMotionApply(doc, ctx) { /* still variant: required when motion is true */ },
+     enhance(root, ctx) { /* optional: runs after each route render */ },
    });
    ```
 
    `apply` must return an undo function that removes everything it added.
-   A gag that moves and has no still variant says `stillApply: null`: then it's
+   If `motion` is true and there is no `reducedMotionApply`, the gag is
    skipped for visitors who ask for reduced motion.
 
-2. **Two lines** in `public/js/fun/fools.js`, both tagged with the date:
+2. **Two index lines** in `public/js/fun/saturday-fools/index.js`, both
+   tagged with the date:
 
    ```js
-   import gag20261205 from "./gags/2026-12-05-comic-sans.js"; // saturday-fools:2026-12-05
+   import gag20261205 from "./2026-12-05-comic-sans.js"; // saturday-fools:2026-12-05
    …
-   const GAGS = Object.freeze([
      gag20261205, // saturday-fools:2026-12-05
-   ]);
    ```
 
 3. **One CSS block** at the end of `public/styles.css`, between delimiters.
@@ -84,9 +88,9 @@ Take the Saturday's date, e.g. `2026-12-05`. Write it as `yyyymmdd`
 
 4. **Strings** under `fools.<yyyymmdd>.*` (at least `.name`). Add them to
    **every** file in `public/locales/`, really translated.
-   The translation tests must stay green.
+   `tests/i18n.test.ts` and the no-copy sweep must stay green.
 
-5. **One test** `tests/saturday-fools-<date>.test.js`. It should show that
+5. **One test** `tests/saturday-fools-<date>.test.ts`. It should show that
    the gag is picked only on its date, that undo restores the page, that
    accessible names are unchanged, that no listener is added to a form, and
    what happens under reduced motion. Keep the strings and CSS checks too.
@@ -97,12 +101,12 @@ Take the Saturday's date, e.g. `2026-12-05`. Write it as `yyyymmdd`
   posting, replies, moderation, sign-in, settings or any form submit. Never
   add a listener to a form or a submit button.
 - **CSP-safe.** No inline `<style>` text, no `innerHTML`, no new third-party
-  script and no raw CDN URL (a library comes only through a pinned row, see
-  [vendor-libraries.md](vendor-libraries.md)). Put CSS in the delimited block. If CSS needs a
-  translated string, pass it through a custom property set with
-  `style.setProperty`.
-- **Accessible.** Accessible names stay the real labels (set `aria-label`
-  before repainting a label, and hide generated text
+  script and no raw CDN URL (a library comes only through a pinned row in
+  `public/js/vendor-cdn.js`, see [vendor-libraries.md](vendor-libraries.md)). Put CSS in the delimited block. If CSS needs a
+  translated string, pass it through a custom property set with the CSSOM
+  (`setCssVar` + `cssString` from `helpers.js`).
+- **Accessible.** Accessible names stay the real labels (use
+  `preserveAccessibleName` before repainting a label, and hide generated text
   with `content: … / ""`). No flashing (WCAG 2.3.1). No layout shift that
   hides a control. Every moving gag has a reduced-motion still variant, or it
   is skipped.
@@ -114,13 +118,13 @@ Take the Saturday's date, e.g. `2026-12-05`. Write it as `yyyymmdd`
 
 For gag `<date>` = `2026-11-28` (`yyyymmdd` = `20261128`), delete:
 
-1. The module `public/js/fun/gags/2026-11-28-yell.js`.
+1. The module `public/js/fun/saturday-fools/2026-11-28-yell.js`.
 2. Both lines tagged `// saturday-fools:2026-11-28` in
-   `public/js/fun/fools.js`.
+   `public/js/fun/saturday-fools/index.js`.
 3. The block from `/* saturday-fools:2026-11-28 start */` to
    `/* saturday-fools:2026-11-28 end */` (inclusive) in `public/styles.css`.
 4. Every `fools.20261128.*` key in **all** `public/locales/*.json`.
-5. The test `tests/saturday-fools-2026-11-28.test.js`.
+5. The test `tests/saturday-fools-2026-11-28.test.ts`.
 
 Then run `node --test --test-reporter=tap` (`# fail 0`) and `pnpm lint`. The
 framework tests run with zero gags and must stay green. Don't touch any of

@@ -26,11 +26,7 @@
 // Deliberately NOT here: changing a post's author or timestamp (history
 // integrity). The source must be a reply and the target a public, published
 // root post that is not the thread it already sits in (a root can never sit
-// inside a reply's subtree, so no loops). Publish gate (api/publish-gate.ts):
-// both ends must be readable by a guest right now — the reply, its parent and
-// its root public, by unbanned authors and free of live mod holds, and the
-// same for the target root — so a move never lifts a reply out of a hidden,
-// held or banned-author thread. The reply and its children take the
+// inside a reply's subtree, so no loops). The reply and its children take the
 // target's board, the target root's last_activity_at is bumped, a solved mark
 // pointing at the moved reply is cleared, the search index is resynced, and
 // the move is logged to mod_staff_events with before/after parents.
@@ -41,7 +37,6 @@ import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { SOLVED_PREFIX } from "./solved.ts";
 import { syncSearchPosts } from "./search-index.ts";
-import { guestViewableUnheldSql } from "./publish-gate.ts";
 
 export const MOVE_MODULE = "move-posts";
 export const MOVE_PATH = "/api/admin/move-reply";
@@ -61,14 +56,13 @@ export async function handleMoveRoutes(request: Request, env: Env, url: URL): Pr
   const db = forumDb(env);
   const reply = await db.prepare(
     "SELECT r.id, r.parent_id, p.parent_id AS grand_id FROM posts r JOIN posts p ON p.id = r.parent_id " +
-    "WHERE r.id = ? AND r.parent_id IS NOT NULL AND r.staged_at IS NULL AND " + guestViewableUnheldSql("r") + " LIMIT 1",
+    "WHERE r.id = ? AND r.parent_id IS NOT NULL AND r.staged_at IS NULL LIMIT 1",
   ).bind(body.replyId).first<{ id: number; parent_id: number; grand_id: number | null }>();
   if (!reply) throw new HttpError(404, "couldn't find that reply.");
   const currentRoot = reply.grand_id === null ? Number(reply.parent_id) : Number(reply.grand_id);
   if (currentRoot === body.rootId) throw new HttpError(409, "that reply is already in that post.");
   const target = await db.prepare(
-    "SELECT t.id, t.board FROM posts t WHERE t.id = ? AND t.parent_id IS NULL AND t.staged_at IS NULL AND " +
-    guestViewableUnheldSql("t") + " LIMIT 1",
+    "SELECT id, board FROM posts WHERE id = ? AND parent_id IS NULL AND visibility = 'public' AND staged_at IS NULL LIMIT 1",
   ).bind(body.rootId).first<{ id: number; board: string }>();
   if (!target) throw new HttpError(404, "couldn't find a public post to move it under.");
   const now = nowSeconds();

@@ -18,83 +18,109 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// What staff can do about a member, on a report card and in the member search:
-// ban, hide a run of posts, look at their recent posts, leave a note.
-import { el } from "../core/dom.js";
-import { checkboxField, form, inputField, selectField } from "../core/forms.js";
-import { t, tn } from "../core/i18n.js";
-import { actionButton, dateTime, empty, muted, uniqueId } from "./parts.js";
+// Moderator tools on a report card (wave 2026-11-21-9): the "recent activity"
+// peek (a member's newest posts, hidden ones flagged) and the hide-a-spam-run
+// form. createElement/textContent only — post bodies are never parsed as HTML.
+import { currentLocale, t, tn } from "../i18n.js";
 
-const REASON_LENGTH = 500;
-const NOTE_LENGTH = 500;
-const MOST_HIDDEN = 50;
-const USUAL_HIDDEN = 5;
-// The picker's hours; 0 is for good.
-const BAN_LENGTHS = Object.freeze([[0, "durPermanent"], [24, "dur1d"], [72, "dur3d"], [168, "dur7d"], [720, "dur30d"]]);
+export const HIDE_RECENT_MAX = 50;
+export const HIDE_RECENT_DEFAULT = 5;
 
-const aboutMember = (made, userId) => {
-  made.dataset.userId = userId;
-  return made;
+                           
+                             
+                    
+                   
+               
+ 
+
+                                 
+                               
+                      
+                      
+                             
+ 
+
+const text =                                        (
+  document          ,
+  tag   ,
+  className        ,
+  value        ,
+)                           => {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  node.textContent = value;
+  return node;
 };
 
-export const reasonForm = (name, userId, label, button, required = false) => aboutMember(form(name, [
-  inputField({ id: uniqueId("reason"), name: "reason", label, required, maxlength: REASON_LENGTH }),
-], button), userId);
-
-// Only the owner can block a whole network.
-export const banForm = (member, viewer) => aboutMember(form("admin-ban", [
-  inputField({ id: uniqueId("ban-reason"), name: "reason", label: t("desk.bans.reasonLabel", { username: member.username }), required: true, maxlength: REASON_LENGTH }),
-  selectField({
-    id: uniqueId("ban-duration"), name: "duration", label: t("desk.bans.durationLabel"), description: t("desk.bans.durationHelp"),
-    options: BAN_LENGTHS.map(([hours, key]) => ({ value: hours, label: t(`desk.bans.${key}`) })),
-  }),
-  viewer.role === "owner" && checkboxField({ id: uniqueId("ban-ip"), name: "ipBan", label: t("desk.bans.ipLabel"), description: t("desk.bans.ipHelp") }),
-].filter(Boolean), t("desk.bans.banButton")), member.id);
-
-export const unbanForm = (member, button) =>
-  reasonForm("admin-unban", member.id, t("desk.bans.unbanReason", { username: member.username }), button, true);
-
-export function hideRecentForm(member) {
-  const id = uniqueId("hide-recent");
-  return el("form", { class: "hide-recent-form", data: { form: "admin-hide-recent", userId: member.id, username: member.username } },
-    el("label", { for: id, text: t("desk.hideRecent.label", { username: member.username }) }),
-    el("input", { id, name: "count", type: "number", min: 1, max: MOST_HIDDEN, value: String(USUAL_HIDDEN), required: true }),
-    el("button", { type: "submit", class: "button button-danger", text: t("desk.hideRecent.button") }));
+// The toggle that loads the peek into its sibling region on first open.
+export function createMemberPeekToggle(document          , userId         , reportId         )                 {
+  const wrap = document.createElement("div");
+  wrap.className = "member-peek-wrap";
+  const region = document.createElement("div");
+  region.className = "member-peek-region";
+  region.id = `member-peek-${reportId}`;
+  region.hidden = true;
+  const button = text(document, "button", "button button-quiet", t("desk.peek.show"));
+  button.type = "button";
+  button.dataset.action = "member-peek";
+  button.dataset.userId = String(userId);
+  button.setAttribute("aria-expanded", "false");
+  button.setAttribute("aria-controls", region.id);
+  wrap.append(button, region);
+  return wrap;
 }
 
-/** Opens the member's recent posts and the staff's notes; they load on the first click. */
-export function peekToggle(userId) {
-  const id = uniqueId("member-peek");
-  const toggle = actionButton("member-peek", t("desk.peek.show"), { userId }, "button button-quiet");
-  toggle.setAttribute("aria-expanded", "false");
-  toggle.setAttribute("aria-controls", id);
-  return el("div", { class: "member-peek-wrap" }, toggle, el("div", { id, class: "member-peek-region", hidden: true }));
+function peekItem(document          , post          )                {
+  const item = document.createElement("li");
+  item.className = "member-peek-item";
+  const meta = document.createElement("p");
+  meta.className = "member-peek-meta";
+  const link = text(document, "a", "", new Date(post.createdAt).toLocaleString(currentLocale()));
+  link.href = `/posts/${post.threadId}`;
+  meta.append(link);
+  if (post.hidden) meta.append(text(document, "span", "member-peek-hidden", t("desk.peek.hiddenTag")));
+  item.append(meta, text(document, "p", "member-peek-body", post.body));
+  return item;
 }
 
-const peekPost = (post) => el("li", { class: "member-peek-item" },
-  el("p", { class: "member-peek-meta" }, el("a", { href: `/posts/${post.threadId}`, text: dateTime(post.createdAt) }),
-    post.hidden && el("span", { class: "member-peek-hidden", text: t("desk.peek.hiddenTag") })),
-  el("p", { class: "member-peek-body", text: post.body }));
+export function createMemberPeek(document          , data                )              {
+  const section = document.createElement("section");
+  section.className = "member-peek";
+  section.append(text(document, "h3", "member-peek-title", t("desk.peek.title", { username: data.member.username })));
+  const facts = [tn("desk.peek.publicCount", data.publicCount)];
+  if (data.activeBan) facts.push(t("desk.peek.banned"));
+  section.append(text(document, "p", "muted", facts.join(" · ")));
+  if (!data.posts.length) {
+    section.append(text(document, "p", "empty-state", t("desk.peek.empty")));
+    return section;
+  }
+  const list = document.createElement("ol");
+  list.className = "member-peek-list";
+  for (const post of data.posts) list.append(peekItem(document, post));
+  section.append(list);
+  return section;
+}
 
-export const memberPeek = ({ member, publicCount, activeBan, posts }) => el("section", { class: "member-peek" },
-  el("h3", { class: "member-peek-title", text: t("desk.peek.title", { username: member.username }) }),
-  muted([tn("desk.peek.publicCount", publicCount), activeBan && t("desk.peek.banned")].filter(Boolean).join(" · ")),
-  posts.length ? el("ol", { class: "member-peek-list" }, posts.map(peekPost)) : empty("desk.peek.empty"));
-
-const memberNote = (memberId, note) => el("li", { class: "member-note" },
-  el("p", { class: "member-note-body", text: note.body }),
-  el("p", { class: "member-note-meta muted", text: t("desk.notes.by", { username: note.author?.username ?? "", date: dateTime(note.createdAt) }) }),
-  actionButton("member-note-delete", t("desk.notes.delete"), { memberId, noteId: note.id }, "button button-quiet"));
-
-/** The staff's own notes about a member. The member never sees them. */
-export function memberNotes({ member, notes }) {
-  const id = `member-note-${member.id}`;
-  return el("section", { class: "member-notes", data: { memberId: member.id } },
-    el("h4", { class: "member-notes-title", text: t("desk.notes.title") }),
-    el("p", { class: "member-notes-hint muted", text: t("desk.notes.hint") }),
-    notes.length ? el("ol", { class: "member-notes-list" }, notes.map((note) => memberNote(member.id, note))) : empty("desk.notes.empty"),
-    el("form", { class: "member-note-form", data: { form: "member-note-add", memberId: member.id } },
-      el("label", { for: id, text: t("desk.notes.label", { username: member.username }) }),
-      el("textarea", { id, name: "body", rows: 2, maxlength: NOTE_LENGTH, required: true }),
-      el("button", { type: "submit", class: "button button-secondary", text: t("desk.notes.add") })));
+// Hide-a-spam-run: a bounded count; the submit handler confirms before sending.
+export function createHideRecentForm(document          , userId         , username        , reportId         )                  {
+  const form = document.createElement("form");
+  form.className = "hide-recent-form";
+  form.dataset.form = "admin-hide-recent";
+  form.dataset.userId = String(userId);
+  form.dataset.username = username;
+  const id = `hide-recent-${reportId}`;
+  const label = text(document, "label", "", t("desk.hideRecent.label", { username }));
+  label.setAttribute("for", id);
+  const input = document.createElement("input");
+  input.id = id;
+  input.name = "count";
+  input.type = "number";
+  input.min = "1";
+  input.max = String(HIDE_RECENT_MAX);
+  input.value = String(HIDE_RECENT_DEFAULT);
+  input.required = true;
+  const button = text(document, "button", "button button-danger", t("desk.hideRecent.button"));
+  button.type = "submit";
+  form.append(label, input, button);
+  return form;
 }

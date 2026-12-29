@@ -36,8 +36,6 @@ import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { isModuleOn } from "./core/modules.ts";
 import { getSetting } from "./core/site-settings.ts";
 import { ACTIVE_BAN_SQL } from "./core/visibility.ts";
-import { publishableSql } from "./publish-gate.ts";
-import { recomputeRootActivity } from "./core/thread-activity.ts";
 
 export const FLAG_HIDE_MODULE = "hide-post-sensitivity";
 export const FLAG_HOLD_ID = -1;
@@ -79,9 +77,6 @@ export async function autoHideFlaggedPost(env: Env, request: Request | null, pos
     db.prepare(HIDE_SQL).bind(postId),
     db.prepare(HOLD_SQL).bind(FLAG_HOLD_ID, now, postId),
     db.prepare(NOTIFY_SQL).bind(now, FLAG_HIDDEN_LABEL, postId),
-    // Last, after the changes()-guarded statements: a hidden reply stops
-    // floating its thread.
-    recomputeRootActivity(db, [postId]),
   ]);
   return wroteRow(hidden);
 }
@@ -99,7 +94,8 @@ export function releaseFlagHoldStatements(db: ForumDb, reportId: number, staffId
     ).bind(now, staffId, reportId, FLAG_HOLD_ID, reportId),
     db.prepare(
       "UPDATE posts SET visibility = 'public' WHERE id = " + target + " AND visibility = 'hidden' AND staged_at IS NULL " +
-      "AND changes() = 1 AND " + publishableSql("posts"),
+      "AND changes() = 1 AND NOT EXISTS (SELECT 1 FROM mod_holds h WHERE h.target_kind IN ('post', 'reply') " +
+      "AND h.target_id = posts.id AND h.released_at IS NULL)",
     ).bind(reportId),
   ];
 }

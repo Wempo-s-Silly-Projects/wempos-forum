@@ -30,11 +30,11 @@ export interface LocalCloudOptions {
   readonly source: Source;
   // A second app, as a directory: always up under its own Worker name, so the
   // source's service binding finds it, on the same databases. Accounts needs
-  // the forum: its migrations go first, and it holds the key the forum accepts.
+  // the forum: its migrations go first, and both get one RELAY_TOKEN.
   readonly beside?: string;
   readonly worker?: string;
-  // Added to random PASSWORD_PEPPER, SETUP_SECRET and RELAY_KEYS_ACCOUNTS; with
-  // `beside`, to RELAY_KEY only.
+  // Added to random PASSWORD_PEPPER, SETUP_SECRET and RELAY_TOKEN; with
+  // `beside`, to RELAY_TOKEN only.
   readonly secrets?: Readonly<Record<string, string>>;
   readonly dashboardVars?: Readonly<Record<string, string>>;
   // COMMIT_SHA of the first version; git's short SHA of the source otherwise.

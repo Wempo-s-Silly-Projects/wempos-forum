@@ -26,7 +26,7 @@ import assert from "node:assert/strict";
 import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
 import { cleanTakeItDownRequest, clearOldTakeItDownContacts, readPostIds, CONTACT_RETENTION_SECONDS, TAKE_IT_DOWN_DEADLINE_SECONDS } from "../api/take-it-down.ts";
-import { isNciiBlockedHash } from "../api/core/removed-images.ts";
+import { isNciiBlockedHash } from "../api/attachments.ts";
 import { postIdsIn, prefilledLocation, takeItDownBody, takeItDownHref } from "#client/safety-notices.js";
 
 const GOOD = { locations: "https://wempos-forum.com/posts/1", actingFor: "self", goodFaith: true, details: "", signature: "Sam Example", contact: "sam@example.com" };
@@ -190,6 +190,4 @@ test("client helpers: report-menu link, prefill, body and post ids", () => {
   const values = new Map<string, string>([["locations", "x"], ["actingFor", "self"], ["goodFaith", "on"], ["signature", "S"], ["contact", "c"]]);
   assert.equal(takeItDownBody(values).goodFaith, true);
   assert.deepEqual(postIdsIn("see /posts/12 and https://wempos-forum.com/posts/15#r and /posts/12"), [12, 15]);
-  // A reply link means the reply, never the thread it's in.
-  assert.deepEqual(postIdsIn("https://wempos-forum.com/posts/12#reply-34\n/posts/7?x=1#reply-8, /posts/12#other"), [34, 8, 12]);
 });

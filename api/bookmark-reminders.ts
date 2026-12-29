@@ -41,7 +41,6 @@ import { isModuleOn } from "./core/modules.ts";
 import { postById } from "./core/shapers.ts";
 import { publicRole } from "./core/roles.ts";
 import { ACTIVE_BAN_SQL, canViewPost, canViewPosts } from "./core/visibility.ts";
-import { wroteRow } from "./core/write-result.ts";
 import { PRUNE_NOTIFICATIONS_SQL } from "./notifications.ts";
 
 export const BOOKMARK_REMINDERS_MODULE = "bookmark-reminders";
@@ -210,10 +209,6 @@ export async function runDueBookmarkReminders(
   const clears = due.map((row) => forumDb(env).prepare(
     "DELETE FROM bookmark_reminders WHERE user_id = ? AND post_id = ? AND remind_at = ?",
   ).bind(row.user_id, row.post_id, row.remind_at));
-  const perReminder = sending.map((row) => reminderStatements(env, row, now));
-  const written = await forumDb(env).batch([...perReminder.flat(), ...clears]);
-  // A reminder cancelled meanwhile writes no notification, so count the writes.
-  const inserts = perReminder.map((_, index) => perReminder.slice(0, index).flat().length);
-  const sent = inserts.filter((index) => wroteRow(written[index])).length;
-  return { sent, dropped: due.length - sent };
+  await forumDb(env).batch([...sending.flatMap((row) => reminderStatements(env, row, now)), ...clears]);
+  return { sent: sending.length, dropped: due.length - sending.length };
 }

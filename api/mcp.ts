@@ -56,7 +56,6 @@ import { wroteRow } from "./core/write-result.ts";
 import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { THREAD_REPLY_INSERT_SQL } from "../constants.ts";
 import { LOBBY_CHAT_MAX_CHARS, insertLobbyMessage, lobbyMessageRows, lobbyOnlineCount } from "./chat.ts";
-import { schedulePostPush } from "./push.ts";
 import { liveMemberIds } from "./live/live.ts";
 import { publicRole } from "./core/roles.ts";
 import { BOARD_VALUES, GENERAL_BOARD_DEFAULT, SUGGESTIONS_BOARD, boardField, isStaffOnlyBoard } from "./boards.ts";
@@ -75,7 +74,7 @@ import { serializeError } from "serialize-error";
 import type { CallToolResult, ListToolsResult } from "@modelcontextprotocol/server";
 import { normalizeBodyText } from "./core/text.ts";
 import { postById } from "./core/shapers.ts";
-import { VIEWABLE_POST_BINDS, canViewPost, viewablePostSql } from "./core/visibility.ts";
+import { VIEWABLE_POST_BINDS, canViewPost, replyRefusal, viewablePostSql } from "./core/visibility.ts";
 import { viewerBlockFilterSql } from "./core/blocks.ts";
 import { maskSpoilers, maskedExcerpt } from "./core/spoilers.ts";
 import { siteOrigin } from "./core/site.ts";
@@ -651,7 +650,7 @@ async function getPost(env: Env, args: Args, viewer: Agent | null, origin: strin
   const row = await forumDb(env).prepare(ROW_SELECT + "WHERE p.id = ? LIMIT 1").bind(args.id).first();
   // The visibility law: public, author unbanned, every ancestor the same,
   // and (wave 40) no block pair with an agent caller's member.
-  if (!(await canViewPost(env, row, viewer)) || !row) return { error: "couldn't find that post." };
+  if (!row || !(await canViewPost(env, row, viewer))) return { error: "couldn't find that post." };
   return { data: { ...shapePost(row, null, origin), replies: await publicReplies(env, args.id, viewer, origin) } };
 }
 
@@ -762,7 +761,6 @@ async function createRootPost(env: Env, ctx: AgentCtx, rawBody: unknown, rawBoar
   } catch (error) {
     console.error("mcp: mention fan-out failed", postId, loggable(error));
   }
-  void schedulePostPush(env, ctx.request, { postId, actorId: agent.id, actorUsername: agent.username });
   void syncSearchPosts(env, ctx.request, [postId]);
   return { id: postId, url: ctx.origin + "/posts/" + postId, board };
 }
@@ -773,9 +771,7 @@ const REPLY_TARGET_REFUSAL = "replies go on a public post, not on another reply.
 // and visibility refusals, in the same order.
 async function resolveReplyTarget(env: Env, agent: Agent, targetId: number) {
   const target = await postById(env, targetId, agent.id);
-  // Unviewable = missing (same answer as the web reply route and get_post).
-  if (!(await canViewPost(env, target, agent)) || !target) throw new HttpError(404, "couldn't find that post.");
-  if (target.visibility !== "public") throw new HttpError(400, REPLY_TARGET_REFUSAL);
+  if (!target || target.visibility !== "public") throw new HttpError(400, REPLY_TARGET_REFUSAL);
   let bumpTargetId = Number(target.id);
   let threadBoard = target.board || GENERAL_BOARD_DEFAULT;
   if (target.parent_id !== null && target.parent_id !== undefined) {
@@ -786,6 +782,9 @@ async function resolveReplyTarget(env: Env, agent: Agent, targetId: number) {
     }
     bumpTargetId = Number(parent.id);
     threadBoard = parent.board || GENERAL_BOARD_DEFAULT;
+  }
+  if (!(await canViewPost(env, target, agent))) {
+    throw await replyRefusal(env, Number(target.id));
   }
   return { target, bumpTargetId, threadBoard };
 }
@@ -818,7 +817,6 @@ async function createReply(env: Env, args: Args, ctx: AgentCtx) {
   await bumpThreadForReply(db, now, bumpTargetId, replyId);
   const recipientId = target.author_id === null || target.author_id === undefined ? null : Number(target.author_id);
   await replyFanOut(db, { agent, message, targetId, replyId, recipientId, bumpTargetId, now });
-  void schedulePostPush(env, ctx.request, { postId: replyId, actorId: agent.id, actorUsername: agent.username });
   void syncSearchPosts(env, ctx.request, [replyId]);
   return { id: replyId, url: ctx.origin + "/posts/" + replyId, parent_id: targetId };
 }

@@ -29,7 +29,6 @@
 import { forumDb, intList, type ForumDb } from "./core/forum-db.ts";
 import { attachPostNotices } from "./post-notices.ts";
 import { edgeCachedJson, guestQueryKey } from "./core/edge-cache.ts";
-import { isFirstScreenRead } from "./core/first-screen-read.ts";
 import { attachmentRowsForView } from "./attachments.ts";
 import { withBookmarkFlags } from "./bookmarks.ts";
 import { withSubscriptionFlags } from "./subscriptions.ts";
@@ -62,8 +61,6 @@ export { POST_SELECT };
 type Viewer = { readonly id?: unknown; readonly role?: unknown } | null | undefined;
 type Row = Readonly<Record<string, unknown>>;
 type FeedOptions = {
-  // false: no latest-reply previews (one query per card).
-  previews?: boolean;
   readonly before?: ActivityCursor | ScoreCursor | number | null;
   readonly board?: string | null;
   readonly byActivity?: boolean;
@@ -273,7 +270,7 @@ export async function tallyReplyCounts(
   return counts;
 }
 
-export async function withReplyMetadata<T extends { readonly id?: unknown }>(db: ForumDb, viewer: Viewer, posts: T[], previews = true) {
+export async function withReplyMetadata<T extends { readonly id?: unknown }>(db: ForumDb, viewer: Viewer, posts: T[]) {
   if (!posts.length) return posts;
   const ids = [...new Set(posts.map((post) => Number(post.id)))];
   // Nuke rule (v3.0.1): reply metadata never counts hidden/banned content —
@@ -290,7 +287,7 @@ export async function withReplyMetadata<T extends { readonly id?: unknown }>(db:
   // then the level-1 r.author_id filter), first set right after the
   // sub-count's viewer bind per SQL text order.
   const latestSql = latestRepliesForRootSql(showAll, viewer);
-  const latestStatements = (previews ? ids : []).map((id) => db.prepare(latestSql)
+  const latestStatements = ids.map((id) => db.prepare(latestSql)
     .bind(...(showAll ? [id] : [-1, ...blockBinds, id, -1, ...blockBinds])));
   const rootAuthors = new Map<number, number>();
   for (const post of posts) {
@@ -299,7 +296,7 @@ export async function withReplyMetadata<T extends { readonly id?: unknown }>(db:
   }
   const [replyCounts, latestResults] = await Promise.all([
     tallyReplyCounts(db, viewer, ids, rootAuthors),
-    latestStatements.length ? db.batch(latestStatements) : [],
+    db.batch(latestStatements),
   ]);
   const latestByRoot = new Map<number, unknown[]>();
   for (const result of latestResults) {
@@ -476,7 +473,7 @@ export async function listRootPosts(env: Env, viewer: Viewer, options: FeedOptio
     return {
       // Root queries only (parent_id IS NULL): every shown row is a level-0 root.
       posts: await withSubscriptionFlags(forumDb(env), viewer, await withBookmarkFlags(forumDb(env), viewer, await withReplyMetadata(forumDb(env), viewer,
-        await withAttachments(forumDb(env), viewer, shown.map((row) => publicPost(row, 0))), options.previews))),
+        await withAttachments(forumDb(env), viewer, shown.map((row) => publicPost(row, 0)))))),
       nextBefore: hasMore && last
         ? encodeActivityCursor(last)
         : null,
@@ -509,7 +506,7 @@ export async function listRootPosts(env: Env, viewer: Viewer, options: FeedOptio
       // latestReplies, attachments, and publicLevel annotate every card
       // unchanged — the board filter never touches the decoration SQL.
       posts: await withSubscriptionFlags(forumDb(env), viewer, await withBookmarkFlags(forumDb(env), viewer, await withReplyMetadata(forumDb(env), viewer,
-        await withAttachments(forumDb(env), viewer, shown.map((row) => publicPost(row, 0))), options.previews))),
+        await withAttachments(forumDb(env), viewer, shown.map((row) => publicPost(row, 0)))))),
       // The cursor's score half comes from the row's own like/dislike counts —
       // the identical tally the ORDER BY expression computes, so the emitted
       // cursor always sorts exactly where the row was shown.
@@ -548,7 +545,7 @@ export async function listRootPosts(env: Env, viewer: Viewer, options: FeedOptio
   const hasMore = ids.length > FEED_PAGE_SIZE;
   const shown = rows.slice(0, FEED_PAGE_SIZE).map((row) => publicPost(row, 0));
   const posts = await withSubscriptionFlags(forumDb(env), viewer, await withBookmarkFlags(forumDb(env), viewer, await withReplyMetadata(forumDb(env), viewer,
-    await withAttachments(forumDb(env), viewer, shown), options.previews)));
+    await withAttachments(forumDb(env), viewer, shown))));
   return { posts, nextBefore: hasMore && shown.length ? shown[shown.length - 1]?.id : null };
 }
 
@@ -599,14 +596,10 @@ export async function handlePostFeedRoute(request: Request, env: Env, url: URL, 
     // identity comes from the session only, never a spoofable param. Guests
     // asking for a private view are refused before any database work.
     const viewer = session && session.user ? session.user : null;
-    // The painted first screen shows no reply previews, and one query per
-    // card would take a member's page past the free plan's 50. Guests
-    // keep them: their answer is cached for the page's own read.
-    const noPreviews = viewer !== null && isFirstScreenRead(request);
     const buildFeed = () => listRootPosts(
       env, viewer,
       mineOnly
-        ? { before, authorId: Number(session?.user?.id), ...(noPreviews ? { previews: false } : {}) }
+        ? { before, authorId: Number(session?.user?.id) }
         : {
           before,
           ...(board ? { board } : {}),
@@ -615,7 +608,6 @@ export async function handlePostFeedRoute(request: Request, env: Env, url: URL, 
           // score cursor reached the activity keyset).
           ...(discovery.sortNew || isSuggestions ? {} : { byActivity: true }),
           ...(discovery.unanswered ? { unanswered: true } : {}),
-          ...(noPreviews ? { previews: false } : {}),
         },
     );
     // Guests (and agents) share one cached page per query string for 60 s;
@@ -661,7 +653,6 @@ interface DetailTail {
   viewerMuted?: unknown;
   poll?: unknown;
   notice?: unknown;
-  fediverseLikes?: number;
 }
 
 async function detailTail(
@@ -674,11 +665,9 @@ async function detailTail(
   const isRoot = !row.parent_id;
   const canManagePoll = Boolean(viewer && (viewer.id === Number(row.author_id) ||
     viewer.role === "owner" || viewer.role === "admin"));
-  const [replyPage, poll, fediLikes] = await Promise.all([
+  const [replyPage, poll] = await Promise.all([
     detailReplies(env, row, viewer, showAll, detailDepth),
     isRoot && Number(row.has_poll) === 1 ? detailPoll(env, Number(row.id), viewerId, canManagePoll) : null,
-    // Likes from the fediverse (api/fediverse): one indexed count.
-    forumDb(env).prepare("SELECT COUNT(*) AS n FROM fedi_likes WHERE post_id = ?").bind(Number(row.id)).first<{ n: number }>().catch(() => null),
   ]);
   const flags = detailFlags(row, viewer);
   // Post notices (A9): the post and its replies, one bounded read. A copy of
@@ -694,7 +683,6 @@ async function detailTail(
     ...(flags.viewerMuted !== undefined ? { viewerMuted: flags.viewerMuted } : {}),
     ...(poll ? { poll } : {}),
     ...(postCopy.notice ? { notice: postCopy.notice } : {}),
-    ...(Number(fediLikes?.n) > 0 ? { fediverseLikes: Number(fediLikes?.n) } : {}),
   };
 }
 
@@ -713,12 +701,9 @@ export async function handlePostDetailRoute(request: Request, env: Env, url: URL
     // one view. It is held in this isolate and written in a batch later
     // (api/core/write-behind.ts), so the read itself writes no row;
     // publicPost adds the held views, this one included.
-    // The first screen's read for the HTML (api/first-screen.ts) counts no
-    // view and unpins nothing: the client's own read right after does both.
     const isOwnView = viewer && viewer.id === Number(row.author_id);
-    const firstScreen = isFirstScreenRead(request);
-    if (!isOwnView && !firstScreen) countPostView(postId);
-    if (!firstScreen) void scheduleAutoUnpin(env, ctx, request, row, viewer);
+    if (!isOwnView) countPostView(postId);
+    void scheduleAutoUnpin(env, ctx, request, row, viewer);
     // Depth annotation: this post is a root when parent_id is null, else a
     // level-1 reply; its direct replies are one level deeper.
     const detailDepth = row.parent_id ? 1 : 0;
@@ -740,7 +725,6 @@ export async function handlePostDetailRoute(request: Request, env: Env, url: URL
     if (tail.viewerMuted !== undefined) post.viewerMuted = tail.viewerMuted;
     if (tail.poll) post.poll = tail.poll;
     if (tail.notice) post.notice = tail.notice;
-    if (tail.fediverseLikes) post.fediverseLikes = tail.fediverseLikes;
     return json(post);
   }
   return null;

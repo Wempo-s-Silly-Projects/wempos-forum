@@ -370,7 +370,7 @@ function repliesSection(targetId: number, replies: readonly Row[], origin: strin
 async function postMarkdown(env: Env, id: number, origin: string): Promise<string | null> {
   if (!Number.isSafeInteger(id) || id < 1) return null;
   const row = await forumDb(env).prepare(POST_ROW_SQL).bind(id).first<Row>();
-  if (!(await canViewPost(env, row, null)) || !row) return null;
+  if (!row || !(await canViewPost(env, row, null))) return null;
   const result = await forumDb(env).prepare(PUBLIC_REPLIES_SQL).bind(id, id).all<Row>();
   const meta = [
     "- Author: " + userLink(row.author_username, origin),

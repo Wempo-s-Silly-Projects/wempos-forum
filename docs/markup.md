@@ -21,10 +21,11 @@ None of this touches code, inline code, links, spoilers or math.
 
 ## How it's built
 
-`public/js/text/markup.js` reads the extra markup and `inline.js` and `index.js`
-next to it draw it, so posts, replies, profile walls and pages all get it.
-`[details]` blocks and footnote definition lines are taken out of the raw text
-before the normal blocks are read. Every node is built with `createElement` and `textContent`
+`public/js/markup-extras.js`, called from `renderBodyBlocks` in
+`public/js/render.js`, so posts, replies, profile walls and pages all get it.
+`[details]` blocks and footnote definition lines are handled on the raw body
+before the normal block parser runs. Everything else is a pass over the rendered
+text nodes. Every node is built with `createElement` and `textContent`
 (footnote text goes through the same safe inline parser as posts), never
 `innerHTML`. If the pass throws, the body stays as rendered without it.
 

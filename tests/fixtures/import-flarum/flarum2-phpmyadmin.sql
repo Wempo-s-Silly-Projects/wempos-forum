@@ -57,12 +57,6 @@ CREATE TABLE `flarum_fof_upload_files` (
 INSERT INTO `flarum_fof_upload_files` (`id`, `actor_id`, `base_name`, `path`, `url`, `type`, `size`) VALUES
 (1, 2, 'c.jpg', '2026-01-01/c.jpg', 'assets/files/2026-01-01/c.jpg', 'image/jpeg', 4321);
 
-CREATE TABLE `flarum_group_permission` (
-  `group_id` int unsigned NOT NULL,
-  `permission` varchar(100) NOT NULL
-);
-INSERT INTO `flarum_group_permission` (`group_id`, `permission`) VALUES (2,'viewForum'),(3,'viewForum'),(4,'tag3.viewForum');
-
 CREATE TABLE `flarum_polls` (
   `id` int(10) UNSIGNED NOT NULL,
   `question` varchar(255) NOT NULL,

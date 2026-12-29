@@ -119,10 +119,10 @@ test("stale flags, hidden posts and blocks never grant an edit", async () => {
   await makeWiki(env, admin, post);
   env.__sqlite.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, 1)").run(ann.id, bob.id);
   assert.deepEqual((await list(env, bob, [post])).wiki, [], "blocked: not even listed");
-  assert.equal((await edit(env, bob, post, "blocked edit")).status, 404, "unviewable answers like missing");
+  assert.equal((await edit(env, bob, post, "blocked edit")).status, 403);
   env.__sqlite.prepare("DELETE FROM blocks").run();
   env.__sqlite.prepare("UPDATE posts SET visibility = 'hidden' WHERE id = ?").run(post);
-  assert.equal((await edit(env, bob, post, "hidden edit")).status, 404, "unviewable answers like missing");
+  assert.equal((await edit(env, bob, post, "hidden edit")).status, 403);
   assert.equal((await makeWiki(env, admin, post)).status, 404, "only public posts can be wikis");
   assert.equal((await edit(env, ann, post, "the author still can")).status, 200);
 });

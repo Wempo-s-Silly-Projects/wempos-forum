@@ -25,32 +25,27 @@
 import { api, fieldOf, setCsrfToken } from "../api.js";
 import { addHeading, mainContent, setMessage } from "../dom.js";
 import { addText } from "../forms.js";
-import { otherHostUrl } from "../admin-host.js";
 import { state } from "../state.js";
 import { renderBodyBlocks } from "../render.js";
 import { t, currentLocale } from "../i18n.js";
+import { GAMIFICATION_MODULE, createLeaderboardTable, createPeriodTabs, createPointsLine, leaderboardApiPath, readLeaderboardReply } from "../leaderboard-table.js";
 import { createLoadMoreTag, createTagIndex, createTagPage, createTagThreadRows, tagListingPath } from "../tags.js";
 import { rememberSearch } from "../recent-searches.js";
 import { fullSearchPagePath, searchPagePath } from "../search-filters.js";
 import { siteModuleOn, siteModuleOptedIn } from "../site-modules.js";
 import { HASHTAGS_MODULE } from "../markdown.js";
+import { createAboutPage } from "../about.js";
+import { createMcpSetupPage } from "../mcp-setup.js";
+import { USER_DIRECTORY_MODULE, createAllMembersLink, createUserDirectory, directoryApiPath, directoryPagePath } from "../user-directory.js";
+import { cleanFilterQuery, createFilterPage, filterApiPath, filterPagePath } from "../list-filter.js";
+import { cleanTopPeriod, createTopPage, topApiPath } from "../top-lists.js";
 import { createPublishedPage, publishedPageApiPath, readPublishedPage } from "../published-pages.js";
                                              
 import { renderKidConsentPage, renderKidParentPage, renderKidReviewPage, renderKidSetupPage } from "../kid-pages.js";
-import { createTakeItDownForm, prefilledLocation, takeItDownBody, takeItDownReceipt } from "../safety-notices.js";
-
-// Each of these serves one page, so it loads with that page: a phone opening
-// the rules doesn't also fetch the member directory.
-const aboutModule = () => import("../about.js");
-const directoryModule = () => import("../user-directory.js");
-const filterModule = () => import("../list-filter.js");
-const leaderboardModule = () => import("../leaderboard-table.js");
-const mcpSetupModule = () => import("../mcp-setup.js");
-const topModule = () => import("../top-lists.js");
+import { createTakeItDownForm, createTakeItDownOwnerPanel, prefilledLocation, takeItDownBody, takeItDownReceipt } from "../safety-notices.js";
 
                                           
-                                                                                                        
-                                                                                                          
+                                                                
 
                      
                  
@@ -106,18 +101,13 @@ async function renderLegalRoute(id         , version        )                {
 }
 
 // TAKE IT DOWN (47 USC 223a): the notice (legal document "take-it-down"),
-// the request form for anyone (guests too), and under it the removal desk for
-// the owner and second responders (admins; the server says which ones).
+// the request form for anyone (guests too), and the owner's panel under it.
 async function renderTakeItDownRoute(version        )                {
   await renderLegalRoute("take-it-down", version);
   if (version !== state.renderVersion) return;
   const main = mainContent();
   main.append(createTakeItDownForm(document, prefilledLocation(location.search, location.origin)));
-  const role = state.currentUser?.role;
-  if (role !== "owner" && role !== "admin") return;
-  const { openRemovalDesk } = await import("../removal-desk.js");
-  const desk = await openRemovalDesk(document, role);
-  if (desk && version === state.renderVersion) main.append(desk);
+  if (state.currentUser?.role === "owner") main.append(createTakeItDownOwnerPanel(document));
 }
 
 // Kid accounts with a parent's ok (docs/kid-accounts.md). The token rides the
@@ -144,7 +134,7 @@ async function submitTakeItDown(form                 , values                   
 // About page (Discourse-parity D12): only reachable while the about module
 // is on (router.js MODULE_ROUTES); the body is built in about.js.
 async function renderAboutRoute(context         , version        )                {
-  const [data, { createAboutPage }] = await Promise.all([api           ("/api/about"), aboutModule()]);
+  const data = await api           ("/api/about");
   if (version !== state.renderVersion) return;
   mainContent().append(createAboutPage(document, data));
 }
@@ -162,7 +152,6 @@ async function renderPublishedPageRoute(route           , version        )      
 // worker already 404s the page while the module is off.
 async function renderUsersRoute(route            , context         , version        )                {
   const query = { order: route.order, period: route.period, page: route.page, name: route.query };
-  const { createUserDirectory, directoryApiPath } = await directoryModule();
   const data = await api                (directoryApiPath(query));
   if (version !== state.renderVersion) return;
   const main = mainContent();
@@ -173,7 +162,6 @@ async function renderUsersRoute(route            , context         , version    
 // Filter query language (/filter, A28): the worker already 404s the page
 // while the module is off.
 async function renderFilterRoute(route                                     , context         , version        )                {
-  const { cleanFilterQuery, createFilterPage, filterApiPath } = await filterModule();
   const query = { q: cleanFilterQuery(route.query), page: Number(route.page) || 0 };
   const data = await api         (filterApiPath(query));
   if (version !== state.renderVersion) return;
@@ -184,7 +172,6 @@ async function renderFilterRoute(route                                     , con
 
 // Top lists (/top, A16): the worker already 404s the page while the module is off.
 async function renderTopRoute(route                                      , context         , version        )                {
-  const { cleanTopPeriod, createTopPage, topApiPath } = await topModule();
   const query = { period: cleanTopPeriod(route.period), page: Number(route.page) || 0 };
   const data = await api         (topApiPath(query));
   if (version !== state.renderVersion) return;
@@ -194,22 +181,19 @@ async function renderTopRoute(route                                      , conte
 }
 
 // MCP setup (/.well-known/mcp-setup): static, nothing to fetch.
-async function renderMcpSetupRoute(version        )                {
-  const { createMcpSetupPage } = await mcpSetupModule();
-  if (version !== state.renderVersion) return;
+function renderMcpSetupRoute()       {
   mainContent().append(createMcpSetupPage(document, location.origin));
 }
 
 async function renderLeaderboardRoute(context         , version        )                {
   // Points and leaderboards (C10): with the module on there are month / year /
   // all-time tabs and the owner's point values; off, it is the plain board.
-  const { GAMIFICATION_MODULE, createLeaderboardTable, createPeriodTabs, createPointsLine, leaderboardApiPath, readLeaderboardReply } = await leaderboardModule();
   const gamified = siteModuleOptedIn(GAMIFICATION_MODULE, document);
   const first = readLeaderboardReply(await api         (gamified ? leaderboardApiPath("all") : "/api/leaderboard"));
   if (version !== state.renderVersion) return;
   const main = mainContent();
   addHeading(main, t("pages.leaderboardTitle"), 2);
-  const paint = (into             , reply                  )       => {
+  const paint = (into             , reply                                         )       => {
     into.replaceChildren();
     if (reply.weights) into.append(createPointsLine(document, reply.weights));
     const { rows } = reply;
@@ -220,22 +204,19 @@ async function renderLeaderboardRoute(context         , version        )        
     // Batch J: a sortable table (route-enhance.js) with counting scores.
     into.append(createLeaderboardTable(document, rows));
   };
-  // paint() empties what it paints into, so the board gets a box of its own:
-  // painting into main took the page's heading along.
-  const body = document.createElement("div");
-  body.className = "leaderboard-body";
-  if (gamified) {
+  if (!gamified) {
+    paint(main, first);
+  } else {
+    const body = document.createElement("div");
+    body.className = "leaderboard-body";
     main.append(createPeriodTabs(document, "all", (period) => {
       api         (leaderboardApiPath(period)).then((data) => {
         if (version === state.renderVersion) paint(body, readLeaderboardReply(data));
       }).catch(() => {});
-    }));
+    }), body);
+    paint(body, first);
   }
-  main.append(body);
-  paint(body, first);
-  if (!siteModuleOptedIn("user-directory", document)) return;
-  const { createAllMembersLink } = await directoryModule();
-  if (version === state.renderVersion) main.append(createAllMembersLink(document));
+  if (siteModuleOptedIn(USER_DIRECTORY_MODULE, document)) main.append(createAllMembersLink(document));
 }
 
 // Thread tags (v5.44): /tag/<slug> — the tagged threads, newest first, for
@@ -280,24 +261,13 @@ async function submitSiteSearch(text           )                {
   // links back to the classic people-and-threads search.
   state.router?.navigate(siteModuleOn("search") ? fullSearchPagePath(query) : searchPagePath(query));
 }
-
-async function openFilter(typed        )                {
-  const { cleanFilterQuery, filterPagePath } = await filterModule();
-  state.router?.navigate(filterPagePath({ q: cleanFilterQuery(typed), page: 0 }));
-}
-
-async function openDirectory(query                                                               )                {
-  const { directoryPagePath } = await directoryModule();
-  state.router?.navigate(directoryPagePath(query));
-}
-
 export const FORM_HANDLERS = {
   "take-it-down": (form                 , _text           , values                                 ) => submitTakeItDown(form, values),
-  "list-filter": (form                 , text           ) => openFilter(text("q")),
+  "list-filter": (form                 , text           ) => state.router?.navigate(filterPagePath({ q: cleanFilterQuery(text("q")), page: 0 })),
   "site-search": (form                 , text           ) => submitSiteSearch(text),
-  "user-directory-search": (form                 , text           ) => openDirectory({
+  "user-directory-search": (form                 , text           ) => state.router?.navigate(directoryPagePath({
     order: text("order"), period: text("period"), page: 0, name: text("name"),
-  }),
+  })),
 };
 
 export const ACTIONS = {
@@ -305,9 +275,7 @@ export const ACTIONS = {
       const input = document.querySelector                     ("#rules-input");
       if (!input) return;
       await api("/api/rules", { method: "POST", body: input.value });
-      // The admin panel's own host has no rules page: going there loads the
-      // forum from scratch and the message below would never be seen.
-      if (!otherHostUrl("rules")) state.router?.navigate("/rules");
+      state.router?.navigate("/rules");
       setMessage(t("pages.rulesSaved"));
     },
     "load-more-tag": (button             ) => loadMoreTag(button),

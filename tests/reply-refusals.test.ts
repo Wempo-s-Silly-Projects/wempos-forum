@@ -18,8 +18,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// What a refused reply says: the same as the post's own page, which is that
-// there's no such post.
+// What a refused reply says: a ban is called a ban, and a block never is
+// (it used to tell people the author was banned when the two of them had
+// one blocking the other).
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -51,8 +52,8 @@ test("a block in either direction reads as a missing post, not as a ban", async 
   }
 });
 
-test("a banned author's post reads as a missing post too", async () => {
+test("a banned author's post still says so", async () => {
   const { db, author, reply } = await setup();
   db.prepare("INSERT INTO bans (user_id, reason, created_at, created_by) VALUES (?, 'x', 1, ?)").run(author, author);
-  assert.deepEqual(await reply(), [404, "post_not_found"]);
+  assert.deepEqual(await reply(), [400, "replies_closed_banned"]);
 });

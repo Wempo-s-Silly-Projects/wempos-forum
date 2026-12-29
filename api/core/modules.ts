@@ -136,7 +136,7 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
   }),
   entry({
     id: "polls", category: "posting", labelKey: "boards.pollsLabel", descriptionKey: "modules.desc.polls",
-    default: MODULE_ON, client: true, paths: Object.freeze([/^\/api\/posts\/[0-9]+\/poll$/]),
+    default: MODULE_ON, paths: Object.freeze([/^\/api\/posts\/[0-9]+\/poll$/]),
   }),
   entry({
     id: "wall", category: "users", labelKey: "wall.title", descriptionKey: "modules.desc.wall",
@@ -188,14 +188,6 @@ export const MODULES: readonly ModuleEntry[] = Object.freeze([
     id: "clef-sorter", category: "ai", labelKey: "modules.label.clefSorter", descriptionKey: "modules.desc.clefSorter",
     default: MODULE_OFF, deps: Object.freeze(["wempogpt"]),
     setupDone: (env) => typeof env.AI?.run === "function",
-  }),
-  // Lookout (api/lookout/lookout.ts, owner ask 2026-12-26): reads every new
-  // public post and reply on the minute cron (free rule checks, then Clef
-  // screen/judge inside its own daily neuron cap) and only ever files AutoMod
-  // reports. The rule checks need no AI binding, so it works without one.
-  entry({
-    id: "lookout", category: "ai", labelKey: "modules.label.lookout", descriptionKey: "modules.desc.lookout",
-    default: MODULE_OFF,
   }),
   // Auto-translated posts (api/post-translations.ts, owner ask 2026-12-15):
   // posts in another language show in the reader's, with a "show original"

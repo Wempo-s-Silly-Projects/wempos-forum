@@ -30,18 +30,12 @@
 // text" keep the original. Off for everyone with the "translate" module;
 // off for one reader with the auto-translate switch (auto-translate-pref.ts),
 // which lives on every translated note and in Settings.
-//
-// On-device (translation_on_device, off by default): when the forum has it on
-// and this browser has models for the pair (on-device-translate.ts), the post
-// is translated right here and never sent anywhere; the note then says so.
-// Any other pair, or an on-device run that fails, keeps the server path.
 import { api, fieldOf } from "./api.ts";
 import { AUTO_TRANSLATE_EVENT, autoTranslateOn, setAutoTranslate } from "./auto-translate-pref.ts";
 import { currentLocale, t } from "./i18n.ts";
 import { detectLanguage } from "./lang-detect.ts";
 import { siteModuleOn } from "./site-modules.ts";
 import { modelLanguage } from "./translate-languages.ts";
-import { deviceLanguage, onDeviceTranslator, type OnDeviceTranslator } from "./on-device-translate.ts";
 
 export const TRANSLATE_CONCURRENCY = 2;
 export const TRANSLATE_ROOT_MARGIN = "400px";
@@ -50,8 +44,6 @@ export interface Translation {
   body: string;
   from: string;
   to: string;
-  /** Made on this device (on-device-translate.ts), not by the server. */
-  onDevice?: boolean;
 }
 
 type TranslationRequest = (path: string) => Promise<unknown>;
@@ -64,8 +56,6 @@ export interface AutoTranslateOptions {
   moduleOn?: (id: string) => boolean;
   /** Is auto-translate on for this reader? (auto-translate-pref.ts) */
   enabled?: () => boolean;
-  /** The on-device translator (on-device-translate.ts). */
-  onDevice?: OnDeviceTranslator;
 }
 
 interface QueueItem {
@@ -149,38 +139,6 @@ export function fetchTranslation(
   return answer;
 }
 
-// On-device first when the forum has it on and the pair has models here;
-// otherwise (or if the device run fails) the server, exactly as before.
-// Device answers are kept per post, body and pair for this page load.
-const deviceAnswers = new Map<string, Promise<Translation | null>>();
-export async function translatePost(
-  postId: number | string,
-  body: string,
-  from: string,
-  to: string,
-  { request = api, onDevice = onDeviceTranslator, locale = currentLocale() }:
-    { request?: TranslationRequest; onDevice?: OnDeviceTranslator; locale?: string } = {},
-): Promise<Translation | null> {
-  const deviceFrom = deviceLanguage(from);
-  const deviceTo = deviceLanguage(locale) ?? deviceLanguage(to);
-  if (deviceFrom && deviceTo && deviceFrom !== deviceTo && await onDevice.canTranslate(deviceFrom, deviceTo)) {
-    const key = postId + ":" + deviceFrom + ":" + deviceTo + ":" + bodyKey(body);
-    let answer = deviceAnswers.get(key);
-    if (!answer) {
-      const pending = onDevice.translate(body, deviceFrom, deviceTo).then(
-        (out): Translation | null => (out ? { body: out, from, to, onDevice: true } : null),
-        () => null,
-      );
-      deviceAnswers.set(key, pending);
-      void pending.then((translation) => { if (!translation) deviceAnswers.delete(key); });
-      answer = pending;
-    }
-    const translation = await answer;
-    if (translation) return translation;
-  }
-  return fetchTranslation(postId, body, from, to, request);
-}
-
 const setShown = (nodes: readonly HTMLElement[], shown: boolean): void => {
   for (const node of nodes) node.hidden = !shown;
 };
@@ -242,14 +200,13 @@ function createNote(
   from: string,
   originals: readonly HTMLElement[],
   translated: readonly HTMLElement[],
-  onDevice = false,
 ): HTMLElement {
   const note = document.createElement("p");
   note.className = "post-translation-note";
   const label = document.createElement("span");
   label.className = "post-translation-label";
   // Says plainly that a machine wrote this version (AI transparency).
-  label.textContent = t(onDevice ? "autoTranslate.translatedOnDevice" : "autoTranslate.translatedByAi", { language: languageName(from) });
+  label.textContent = t("autoTranslate.translatedByAi", { language: languageName(from) });
   const toggle = document.createElement("button");
   toggle.type = "button";
   toggle.className = "button button-quiet post-translation-toggle";
@@ -307,7 +264,7 @@ function paintTranslation(
   for (const node of translated) node.setAttribute("lang", translation.to);
   // Blocks the original render left hidden (a diagram's source) stay hidden.
   const originals = nodes.filter((node) => !node.hidden);
-  const note = createNote(document, translation.from, originals, translated, translation.onDevice === true);
+  const note = createNote(document, translation.from, originals, translated);
   last.after(...translated, note);
   return { note, translated, originals };
 }
@@ -348,14 +305,12 @@ interface CardContext {
   to: string;
   request: TranslationRequest;
   enabled: () => boolean;
-  onDevice: OnDeviceTranslator;
-  locale: string;
 }
 
 // One foreign post's card: shows the translation or the off line, and
 // follows the switch both ways.
 function registerCard(context: CardContext): LiveCard {
-  const { document, nodes, renderInto, postId, body, from, to, request, enabled, onDevice, locale } = context;
+  const { document, nodes, renderInto, postId, body, from, to, request, enabled } = context;
   const last = nodes[nodes.length - 1] as HTMLElement;
   let painted: Painted | null = null;
   let offNote: HTMLElement | null = null;
@@ -369,7 +324,7 @@ function registerCard(context: CardContext): LiveCard {
     if (painted || asking) return;
     asking = true;
     try {
-      const translation = await translatePost(postId, body, from, to, { request, onDevice, locale });
+      const translation = await fetchTranslation(postId, body, from, to, request);
       // The switch may have flipped while the answer was on its way.
       if (!enabled()) {
         showOff();
@@ -417,7 +372,7 @@ export function attachAutoTranslate(
   renderInto: RenderInto,
   {
     locale = currentLocale(), request = api, detect = detectLanguage, moduleOn = siteModuleOn,
-    enabled = autoTranslateOn, onDevice = onDeviceTranslator,
+    enabled = autoTranslateOn,
   }: AutoTranslateOptions = {},
 ): void {
   try {
@@ -430,7 +385,7 @@ export function attachAutoTranslate(
       try {
         const from = modelLanguage(await detect(body));
         if (!from || from === to) return;
-        registerCard({ document, nodes, renderInto, postId, body, from, to, request, enabled: () => enabled(), onDevice, locale });
+        registerCard({ document, nodes, renderInto, postId, body, from, to, request, enabled: () => enabled() });
       } catch {
         // The post stays as written.
       }

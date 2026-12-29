@@ -19,7 +19,7 @@ reaches members.
 
 Even with the switch on, nothing happens until outgoing mail works
 (`RESEND_API_KEY` and `MAIL_FROM`) and the inbox is filled in
-(`kidAccountsActive`, `api/core/kid-switch.js`). The parent gets the notice
+(`kidAccountsActive`, `api/core/kid-switch.ts`). The parent gets the notice
 by email, so without mail there's no lawful way to ask.
 
 ## The flow
@@ -39,7 +39,7 @@ by email, so without mail there's no lawful way to ask.
 4. **Signed form.** The parent signs it and emails a scan or photo to the
    consent inbox with the code in the subject. This is the 312.5(b)(2)(i)
    method (a signed form returned by scan). Email plus is NOT allowed here,
-   because posts and profiles count as disclosure.
+   because posts, profiles and DMs count as disclosure.
 5. **Review.** The owner opens `/kids/review`, matches the sender to the
    parent email shown and types the code to approve or refuse. Opening the
    link or ticking boxes is never approval.
@@ -52,16 +52,22 @@ daily cron).
 
 ## Limits on kid accounts
 
-Enforced on the server (`api/core/kid-limits.js`):
+Enforced on the server (`api/core/kid-limits.ts`):
 
-- **No photos** (avatars, post uploads, custom emoji, GIF uploads),
+- **DMs off** unless the parent allows them. Checked on both sides: a kid
+  without DMs can't send, and nobody can DM them ("that member can't get
+  direct messages", which doesn't say why). Group DMs count everyone.
+- **No photos** (avatars, post and DM uploads, custom emoji, GIF uploads),
   **no bio, socials, banner text, flair, status, profile pin, custom CSS,
   header or featured links.** Accent and banner colours are fine.
-- **A personal-info backstop** on posts, replies, wall notes and polls:
+- **No live lobby chat.**
+- **A personal-info backstop** on posts, replies, wall notes, polls and DMs:
   text that looks like an email, a phone number, a street address or a
   social handle is refused. This is a backstop. The safety plan is still
   reports and human review.
 - **Nobody else writes on a kid's wall.**
+- **AI bots** (WempoGPT, WemposClaude) never answer in a chat, DM or group
+  that has a kid account.
 - **Hidden** from member search and the member directory.
 - **Paused** accounts can read but not post (the publishing gate).
 
@@ -74,6 +80,7 @@ and the change log. Each change uses the link up, so every change needs a
 fresh link.
 
 - pause / unpause (stop collection without deleting, 312.6(a)(2))
+- DMs on (needs a tick) / off
 - "my child is 13 now": the age group becomes `13-15`, consent is closed and
   the kid limits come off
 - delete everything (needs a tick): the whole account, like an owner erase
@@ -84,15 +91,14 @@ fresh link.
   Deleted at setup, refusal or after 14 days.
 - `kid_tokens`: SHA-256 of each link token, never the token.
 - `kid_accounts`: the parent email (sealed again for the account), status,
-  and a DMs switch nothing reads any more (the forum's private messages are
-  gone; the parent's form still has the optional box).
+  DMs switch.
 - `parental_consents`: method, ticks, reviewer, dates. Kept 3 years after it
   closes, as proof of consent. No user FK, so it outlives the account.
 - `kid_limit_log`: what changed and who changed it.
 - `member_facts`: the age group only. **No birthdate is ever stored.**
 
 The parent email is sealed with AES-GCM (key from `PASSWORD_PEPPER` via HKDF,
-`api/kids/sealed-email.js`) and bound to its row, so a copied value
+`api/core/parent-email-box.ts`) and bound to its row, so a copied value
 won't open anywhere else. The export never includes it.
 
 ## Before the switch goes on
@@ -155,9 +161,8 @@ guardian's verified consent" after "at least 13 years old".
 ## Files
 
 - `migrations/0132_kid_accounts.sql`
-- `api/kids/` (routes, the parent's page and letters, reviews, the sealed
-  parent address)
-- `api/core/kid-limits.js`, `api/core/kid-switch.js`
-- `api/core/age-check.js` (`kidConsentEligible`), `api/session.js` (the sign-up branch)
-- `public/js/members/kids.js` (pages), `public/js/members/sign-in.js` (the sign-up step)
-- `tests/kids.test.js`
+- `api/kid-accounts.ts` (routes, notice and form text, parent actions, sweep)
+- `api/core/kid-limits.ts`, `api/core/kid-switch.ts`, `api/core/parent-email-box.ts`
+- `api/core/age-check.ts` (`kidConsentEligible`), `api/session.ts` (the sign-up branch)
+- `src/client/kid-pages.ts` (pages), `src/client/routes/auth.ts` (the sign-up step)
+- `tests/kid-accounts.test.ts`

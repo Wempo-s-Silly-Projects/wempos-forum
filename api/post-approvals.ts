@@ -42,8 +42,6 @@ import { isModuleOn } from "./core/modules.ts";
 import { isAdminOrOwner } from "./core/roles.ts";
 import { getSetting } from "./core/site-settings.ts";
 import { maskSpoilers } from "./core/spoilers.ts";
-import { liveHoldsForPost } from "./cases.ts";
-import { STILL_HELD_MESSAGE, noLiveHoldSql } from "./publish-gate.ts";
 
 export const POST_APPROVAL_MODULE = "approve-post-count";
 export const POST_APPROVAL_ROUTE = "/api/admin/post-approvals";
@@ -152,9 +150,6 @@ const APPROVED_NOTIFICATION_SQL =
 
 // approve: from pending or rejected (staff can change their mind);
 // reject: only from pending. Only posts still hidden by the hold move.
-// Approve goes through the publish gate: while any live mod hold sits on the
-// post (a case removal, a Take It Down removal, a staff hide) nothing moves,
-// not even the queue row; the hold is released elsewhere first.
 async function decide(request: Request, env: Env, postId: number, decision: PostDecision): Promise<Response> {
   const session = await requireStaff(request, env);
   await assertNotBanned(env, session.user.id);
@@ -162,25 +157,18 @@ async function decide(request: Request, env: Env, postId: number, decision: Post
   const db = forumDb(env);
   const now = nowSeconds();
   const status = DECISIONS[decision];
-  const approving = decision === "approve";
-  if (approving) {
-    const holds = await liveHoldsForPost(db, postId);
-    if (holds.length) return json({ error: STILL_HELD_MESSAGE, stillHeld: [{ postId, holds }] }, 409);
-  }
-  const from = approving ? "status IN ('pending', 'rejected')" : "status = 'pending'";
-  const unheld = approving ? " AND " + noLiveHoldSql("posts.id") : "";
+  const from = decision === "approve" ? "status IN ('pending', 'rejected')" : "status = 'pending'";
   const statements = [
     db.prepare(
       "UPDATE post_approvals SET status = ?, decided_by = ?, decided_at = ? WHERE post_id = ? AND " + from +
-      " AND EXISTS (SELECT 1 FROM posts WHERE id = ? AND visibility = 'hidden'" + unheld + ")",
+      " AND EXISTS (SELECT 1 FROM posts WHERE id = ? AND visibility = 'hidden')",
     ).bind(status, session.user.id, now, postId, postId),
   ];
-  if (approving) {
+  if (decision === "approve") {
     statements.push(
       db.prepare(
         "UPDATE posts SET visibility = 'public' WHERE id = ? AND visibility = 'hidden' AND staged_at IS NULL " +
-        "AND EXISTS (SELECT 1 FROM post_approvals WHERE post_id = ? AND status = 'approved' AND decided_at = ?) AND " +
-        noLiveHoldSql("posts.id"),
+        "AND EXISTS (SELECT 1 FROM post_approvals WHERE post_id = ? AND status = 'approved' AND decided_at = ?)",
       ).bind(postId, postId, now),
       db.prepare(APPROVED_NOTIFICATION_SQL).bind(now, POST_APPROVED_LABEL, postId, POST_APPROVED_LABEL),
     );

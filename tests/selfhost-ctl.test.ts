@@ -78,7 +78,7 @@ test("init-secrets makes a private file, once", () => {
   const path = join(data, "secrets.env");
   const { text, mode } = readWithMode(path);
   assert.equal(mode, 0o600);
-  for (const key of ["PASSWORD_PEPPER", "ANUBIS_SECRET", "SETUP_SECRET", "RELAY_KEYS_ACCOUNTS"]) {
+  for (const key of ["PASSWORD_PEPPER", "ANUBIS_SECRET", "SETUP_SECRET", "RELAY_TOKEN"]) {
     const value = new RegExp(`^${key}=(\\S{32,})$`, "m").exec(text)?.[1];
     assert.ok(value, key);
     assert.ok(!first.includes(value), key + " was printed");

@@ -87,11 +87,9 @@ async function handleChatDeleteRoute(request: Request, env: Env, url: URL, path:
   return json({ ok: true });
 }
 
-// DM message deletion: the author's own message, or — for staff — a message
-// in a conversation one of its members reported (any dm_reports row), the
-// same door as the desk's DM log. Anything else answers exactly like a
-// missing id (same 404), so the route never confirms an unreported DM
-// exists. Permanent (DMs are not archived).
+// DM message deletion: the author's own message, or any message for staff —
+// the same author/staff split as post deletion. Permanent (DMs are not
+// archived).
 async function handleDmMessageDeleteRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   const match = path.match(/^\/api\/dm-messages\/([0-9]{1,15})$/);
   if (!match) return null;
@@ -101,13 +99,12 @@ async function handleDmMessageDeleteRoute(request: Request, env: Env, url: URL, 
   await rateLimit(request, env, "write");
   const messageId = Number(match[1]);
   const row = await forumDb(env).prepare(
-    "SELECT m.user_id, EXISTS (SELECT 1 FROM dm_reports r WHERE r.thread_id = m.thread_id) AS reported " +
-    "FROM dm_messages m WHERE m.id = ? LIMIT 1",
+    "SELECT m.user_id FROM dm_messages m WHERE m.id = ? LIMIT 1",
   ).bind(messageId).first();
-  const isAuthor = !!row && Number(row.user_id) === Number(session.user.id);
+  if (!row) throw new HttpError(404, "couldn't find that message.");
+  const isAuthor = Number(row.user_id) === Number(session.user.id);
   const isStaff = session.user.role === "owner" || session.user.role === "admin";
-  const staffMayDelete = !!row && isStaff && Number(row.reported) === 1;
-  if (!isAuthor && !staffMayDelete) throw new HttpError(404, "couldn't find that message.");
+  if (!isAuthor && !isStaff) throw new HttpError(403, "only the author or admins can delete that message.");
   await forumDb(env).prepare("DELETE FROM dm_messages WHERE id = ?").bind(messageId).run();
   return json({ ok: true });
 }
@@ -143,12 +140,9 @@ async function handleAdminChatRoute(request: Request, env: Env, url: URL, path: 
   });
 }
 
-// The desk's DM log: REPORTED conversations only, newest first. Privacy rule
-// (owner, 2026-12-26; v4 spec): staff — admins and the owner alike — see DM
-// content only from a 1:1 conversation one of its two members reported
-// (any dm_reports row, open or resolved). An unreported DM never appears
-// here. Each message carries both participants and the author's active-ban
-// state, unfiltered by the read-time ban filter, for review-and-delete.
+// The desk's DM log (v3.1): the FULL stream, newest first — every message with
+// both participants named and the author's active-ban state, unfiltered by
+// the read-time ban filter. Same review-and-delete posture as the chat log.
 async function handleAdminDmLogRoute(request: Request, env: Env, url: URL, path: string, method: string) {
   if (path !== "/api/admin/dms" || method !== "GET") return null;
   await requireStaff(request, env, false);
@@ -166,14 +160,13 @@ async function handleAdminDmLogRoute(request: Request, env: Env, url: URL, path:
     "AND (ba.expires_at IS NULL OR ba.expires_at > CAST(strftime('%s','now') AS INTEGER))) AS author_banned " +
     "FROM dm_messages m JOIN users u ON u.id = m.user_id " +
     "JOIN dm_threads t ON t.id = m.thread_id " +
-    "JOIN users a ON a.id = t.user_a JOIN users b ON b.id = t.user_b " +
-    "WHERE EXISTS (SELECT 1 FROM dm_reports r WHERE r.thread_id = m.thread_id) ";
+    "JOIN users a ON a.id = t.user_a JOIN users b ON b.id = t.user_b ";
   const rows = before === null
     ? (await forumDb(env).prepare(
       adminSelect + "ORDER BY m.id DESC LIMIT " + (ADMIN_DM_PAGE_LIMIT + 1),
     ).all()).results || []
     : (await forumDb(env).prepare(
-      adminSelect + "AND m.id < ? ORDER BY m.id DESC LIMIT " + (ADMIN_DM_PAGE_LIMIT + 1),
+      adminSelect + "WHERE m.id < ? ORDER BY m.id DESC LIMIT " + (ADMIN_DM_PAGE_LIMIT + 1),
     ).bind(before).all()).results || [];
   const hasMore = rows.length > ADMIN_DM_PAGE_LIMIT;
   const page = rows.slice(0, ADMIN_DM_PAGE_LIMIT);

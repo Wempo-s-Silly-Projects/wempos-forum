@@ -315,7 +315,7 @@ export async function handlePostTranslationRoutes(
   const actor = viewer ? "u" + viewer.id : "ip" + (request.headers.get("CF-Connecting-IP") || "unknown");
   await rateLimit(request, env, "read", "translate:" + actor);
   const post = await postById(env, postId, viewer ? viewer.id : null);
-  if (!(await canViewPost(env, post, viewer)) || !post) throw notFound();
+  if (!post || !(await canViewPost(env, post, viewer))) throw notFound();
   const original = String(post.body ?? "");
   if (from === to || !original.trim()) return json({ translation: null });
   const model: TranslationModel =

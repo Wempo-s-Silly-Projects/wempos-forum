@@ -57,8 +57,6 @@ export function renderBannedScreen(main             , { reason, expiresAt, caseI
   const document = main.ownerDocument;
   const panel = document.createElement("section");
   panel.className = "panel banned-screen";
-  // On the page first: the countdown stops itself once its line is gone.
-  main.append(panel);
   const heading = document.createElement("h1");
   heading.className = "page-heading";
   heading.textContent = t("banned.heading");
@@ -119,5 +117,6 @@ export function renderBannedScreen(main             , { reason, expiresAt, caseI
     }),
   ], t("banned.appealButton"));
   panel.append(appealForm);
+  main.append(panel);
   return panel;
 }

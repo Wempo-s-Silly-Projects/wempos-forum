@@ -32,7 +32,7 @@
 import { parse as parseMediaType } from "content-type";
 import secureJson from "secure-json-parse";
 import {
-  POLYTORIA_SANDBOX_SCRIPT_HASH, RATE_LIMIT_BINDINGS, VENDOR_CDN_SOURCE, VENDOR_IMPORT_MAP_HASH, WAVESURFER_STYLE_HASH, YOUTUBE_EMBED_ORIGIN,
+  RATE_LIMIT_BINDINGS, VENDOR_CDN_SOURCE, VENDOR_IMPORT_MAP_HASH, WAVESURFER_STYLE_HASH, YOUTUBE_EMBED_ORIGIN,
 } from "../../constants.ts";
 import {
   HttpError,
@@ -100,10 +100,7 @@ const DOCUMENT_CSP_SPLICES: ReadonlyArray<readonly [from: string, to: string]> =
   ["style-src 'self';", "style-src 'self' '" + WAVESURFER_STYLE_HASH + "' " + VENDOR_CDN_SOURCE + ";"],
   ["img-src 'self' data:;", "img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' " + VENDOR_CDN_SOURCE + ";"],
   ["connect-src 'self';", "connect-src 'self' blob: " + VENDOR_CDN_SOURCE + ";"],
-  // 'self' is for the Polytoria preview's sealed page only: every other
-  // same-origin document answers frame-ancestors 'none' and X-Frame-Options
-  // DENY, so it is the one page a forum document can actually frame.
-  ["object-src 'none';", "frame-src 'self' " + YOUTUBE_EMBED_ORIGIN + "; object-src 'none';"],
+  ["object-src 'none';", "frame-src " + YOUTUBE_EMBED_ORIGIN + "; object-src 'none';"],
 ];
 
 export function forumDocumentSecurityHeaders(headers: HeadersInit = new Headers()): Headers {
@@ -116,40 +113,6 @@ export function forumDocumentSecurityHeaders(headers: HeadersInit = new Headers(
     "Content-Security-Policy",
     DOCUMENT_CSP_SPLICES.reduce((policy, [from, to]) => policy.replace(from, to), csp),
   );
-  return result;
-}
-
-export const POLYTORIA_SANDBOX_CSP =
-  "default-src 'none'; script-src '" + POLYTORIA_SANDBOX_SCRIPT_HASH + "' blob: 'wasm-unsafe-eval'; " +
-  "worker-src blob:; connect-src 'none'; img-src 'none'; style-src 'none'; font-src 'none'; " +
-  "media-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'; " +
-  "frame-ancestors 'self'; sandbox allow-scripts";
-
-export function polytoriaSandboxHeaders(headers: HeadersInit = new Headers()): Headers {
-  const result = securityHeaders(headers);
-  result.set("Content-Security-Policy", POLYTORIA_SANDBOX_CSP);
-  result.set("X-Frame-Options", "SAMEORIGIN");
-  result.set("Referrer-Policy", "no-referrer");
-  result.set("X-Robots-Tag", "noindex, nofollow");
-  result.set("Cache-Control", "no-cache");
-  return result;
-}
-
-// On-device translation (translation_on_device, off by default): the reader's
-// browser compiles Firefox's translation engine, which is WebAssembly, and
-// CSP blocks that without 'wasm-unsafe-eval'. Only while the setting is on,
-// and only on the page shell and the translation worker's own script, does
-// script-src gain that one token (it allows compiling WebAssembly, not
-// eval). The models come from this origin, so connect-src stays as it is.
-// Off, the policy is byte for byte the document policy above.
-export const ON_DEVICE_WORKER_PATH = "/js/on-device-translate-worker.js";
-const WASM_SCRIPT_SRC = "script-src 'self' ";
-
-export function withWasmCompile(headers: Headers): Headers {
-  const csp = headers.get("Content-Security-Policy") ?? "";
-  if (!csp.includes(WASM_SCRIPT_SRC) || csp.includes("'wasm-unsafe-eval'")) return headers;
-  const result = new Headers(headers);
-  result.set("Content-Security-Policy", csp.replace(WASM_SCRIPT_SRC, WASM_SCRIPT_SRC + "'wasm-unsafe-eval' "));
   return result;
 }
 

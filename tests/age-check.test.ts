@@ -163,25 +163,15 @@ async function eraseSetup() {
 const erase = (env: TestEnv, actorId: number, targetId: number, confirm: unknown) =>
   call(env, `/api/admin/users/${targetId}/erase`, { method: "POST", session: forgeSession(env.__sqlite, actorId), body: { confirm } });
 
-test("owner erase removes the account, its posts AND its older private copies; others' replies leave no copy", async () => {
+test("owner erase removes the account, its posts AND its private archive rows; others' replies stay archived", async () => {
   const { env, ownerId, kidId, otherId } = await eraseSetup();
   const res = await erase(env, ownerId, kidId, "erasekid");
   assert.equal(res.status, 200, await res.clone().text());
   assert.equal(env.__sqlite.prepare("SELECT 1 FROM users WHERE id = ?").get(kidId), undefined);
   assert.equal(count(env, "posts"), 0);
   assert.equal(Number(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM post_archive WHERE author_id = ?").get(kidId)?.n), 0);
-  assert.equal(Number(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM post_archive WHERE author_id = ?").get(otherId)?.n), 0);
+  assert.equal(Number(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM post_archive WHERE author_id = ?").get(otherId)?.n), 1);
   assert.equal(Number(env.__sqlite.prepare("SELECT COUNT(*) AS n FROM post_archive WHERE author_name = 'erasekid' OR body LIKE '%my post%'").get()?.n), 0);
-});
-
-test("owner erase works for a member who edited someone else's wiki post, and keeps that post's history", async () => {
-  const { env, ownerId, kidId, otherId } = await eraseSetup();
-  const wiki = seedPost(env.__sqlite, { authorId: otherId, body: "after the edit" });
-  env.__sqlite.prepare("INSERT INTO post_edits (post_id, editor_id, body, edited_at) VALUES (?, ?, 'before the edit', ?)").run(wiki, kidId, now());
-  const res = await erase(env, ownerId, kidId, "erasekid");
-  assert.equal(res.status, 200, await res.clone().text());
-  assert.equal(env.__sqlite.prepare("SELECT 1 FROM users WHERE id = ?").get(kidId), undefined);
-  assert.deepEqual({ ...env.__sqlite.prepare("SELECT editor_id, body FROM post_edits WHERE post_id = ?").get(wiki) }, { editor_id: otherId, body: "before the edit" });
 });
 
 test("erase: only the owner, never an owner account, and only with the exact username", async () => {

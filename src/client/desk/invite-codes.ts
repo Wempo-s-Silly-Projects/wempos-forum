@@ -66,11 +66,6 @@ export function createInviteCodesPanel(
   form.append(uses.wrap, days.wrap, make);
   panel.append(form, fresh, list);
 
-  // A refusal ("pick uses from 1 to 50.") shows where a new code would.
-  const showProblem = (error: unknown): void => {
-    fresh.textContent = error instanceof Error ? error.message : t("common.unknownError");
-  };
-
   async function refresh(): Promise<void> {
     const data = await request(PATH);
     const raw = fieldOf(data, "codes");
@@ -91,13 +86,8 @@ export function createInviteCodesPanel(
       revoke.dataset.codeId = String(code.id);
       revoke.addEventListener("click", async () => {
         revoke.disabled = true;
-        try {
-          await request(PATH + "/" + String(code.id), { method: "DELETE" });
-          await refresh();
-        } catch (error) {
-          showProblem(error);
-          revoke.disabled = false;
-        }
+        await request(PATH + "/" + String(code.id), { method: "DELETE" });
+        await refresh();
       });
       item.append(revoke);
       return item;
@@ -115,8 +105,6 @@ export function createInviteCodesPanel(
         fresh.textContent = t("inviteCodes.created", { code, link: origin + "/signin?invite=" + String(code) });
       }
       await refresh();
-    } catch (error) {
-      showProblem(error);
     } finally {
       make.disabled = false;
     }

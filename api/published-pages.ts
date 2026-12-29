@@ -151,7 +151,7 @@ async function readForPost(request: Request, env: Env, url: URL): Promise<Respon
   const postId = positiveId(url.searchParams.get("post"), "send the post's id.");
   const viewer = await viewerOf(request, env);
   const row = await loadPost(env, postId);
-  if (!(await canViewPost(env, row, viewer)) || !row) return json({ slug: null, canPublish: false }, 200, NO_STORE);
+  if (!row || !(await canViewPost(env, row, viewer))) return json({ slug: null, canPublish: false }, 200, NO_STORE);
   const isPublic = await publishable(env, row);
   const page = isPublic ? await livePage(env, postId) : null;
   return json({ slug: page?.slug ?? null, canPublish: isStaff(viewer) && isPublic }, 200, NO_STORE);

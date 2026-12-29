@@ -95,7 +95,7 @@ export async function callAs(person: Person, method: string, path: string, body:
 export const MEMBERS = ["member_a", "member_b", "admin_c"] as const;
 
 // The world every spec starts from: the owner, two members and an admin,
-// each saved as a signed-in browser state, and one post.
+// each saved as a signed-in browser state.
 export async function buildWorld(): Promise<void> {
   const owner = await Person.open("owner");
   await setupOwner(owner);
@@ -111,10 +111,6 @@ export async function buildWorld(): Promise<void> {
   assert.ok(id > 0, `look up admin_c: ${JSON.stringify(found)}`);
   const promoted = await callAs(owner, "POST", `/api/admin/users/${id}/promote`, {});
   assert.equal(promoted.status, 200, `promote admin_c: ${JSON.stringify(promoted)}`);
-  // One post for everybody: many specs look for "a post" on the front page, and
-  // which specs ran before them on this machine must not matter.
-  const welcome = await callAs(owner, "POST", "/api/posts", { body: "welcome to the forum" });
-  assert.equal(welcome.status, 201, `the welcome post: ${JSON.stringify(welcome)}`);
   await owner.close();
 }
 

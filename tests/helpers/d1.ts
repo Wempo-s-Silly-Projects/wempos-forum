@@ -21,8 +21,7 @@
 // Test harness: a tiny D1-compatible adapter over node:sqlite (a REAL SQL
 // referee), a migrations loader, and makeEnv() — the env bindings the worker
 // touches (FORUM_DB, the rate-limiter map from constants.ts, secrets, ASSETS).
-import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,11 +38,7 @@ import { installCaches } from "../../deploy/host/cache.ts";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const MIGRATIONS_DIR = join(ROOT, "migrations");
 export const TEST_PEPPER = "test-pepper-0123456789abcdef0123456789abcdef";
-// Obviously fake service keys (32+ characters) for the service-binding doors.
-export const TEST_RELAY_KEY = "test-key-accounts-relay-000000000000000";
-export const TEST_CHAT_LINK_KEY = "test-key-chat-link-00000000000000000000";
-export const TEST_REDEEM_KEY = "test-key-forum-redeem-00000000000000000";
-export const TEST_CHAT_MOD_KEY = "test-key-forum-chat-mod-000000000000000";
+export const TEST_RELAY_TOKEN = "relay-token-for-tests-0123456789";
 
 type Row = Record<string, SQLOutputValue>;
 export interface D1TestResult {
@@ -221,16 +216,15 @@ export function splitSql(text: string): string[] {
   return statements;
 }
 
-const migrationFiles = (): string[] => readdirSync(MIGRATIONS_DIR).filter((name) => name.endsWith(".sql")).sort();
-
-// Applies migrations/*.sql in order to an empty DB. Each file runs in one
-// transaction (so PRAGMA defer_foreign_keys behaves like D1); a statement
-// node:sqlite refuses is skipped and recorded in `skipped`.
-export function replayMigrations(path = ":memory:") {
+// Applies migrations/*.sql in order to a fresh in-memory DB. Each file runs
+// in one transaction (so PRAGMA defer_foreign_keys behaves like D1); a
+// statement node:sqlite refuses is skipped and recorded in `skipped`.
+export function loadSchema(path = ":memory:") {
   const sqlite = new DatabaseSync(path);
   sqlite.exec("PRAGMA foreign_keys = ON");
   const skipped: SkippedStatement[] = [];
-  for (const file of migrationFiles()) {
+  const files = readdirSync(MIGRATIONS_DIR).filter((name) => name.endsWith(".sql")).sort();
+  for (const file of files) {
     sqlite.exec("BEGIN");
     for (const statement of splitSql(readFileSync(join(MIGRATIONS_DIR, file), "utf8"))) {
       try {
@@ -241,81 +235,7 @@ export function replayMigrations(path = ":memory:") {
     }
     sqlite.exec("COMMIT");
   }
-  return { sqlite, skipped };
-}
-
-// Replaying every migration takes about 110 ms, so it happens once: the result
-// is kept as a SQLite file under node_modules/.cache, named after a hash of
-// the migrations and this file, and each test opens its own copy (about 2 ms).
-// Rows a migration stamps with the clock are stamped again on every copy.
-// tests/d1-template.test.ts holds a copy to a full replay, table by table.
-const TEMPLATE_DIR = join(ROOT, "node_modules", ".cache", "forum-test-db");
-const CLOCK_ROWS = "UPDATE mod_v4_reset SET cutoff = CAST(strftime('%s', 'now') AS INTEGER), armed_at = CAST(strftime('%s', 'now') AS INTEGER) WHERE completed_at IS NULL";
-
-interface SchemaTemplate { path: string }
-let template: SchemaTemplate | null = null;
-
-function schemaTemplate(): SchemaTemplate {
-  if (template) return template;
-  const files = migrationFiles();
-  const hash = createHash("sha256").update(process.versions.sqlite ?? "").update(readFileSync(fileURLToPath(import.meta.url)));
-  for (const file of files) hash.update(`\0${file}\0`).update(readFileSync(join(MIGRATIONS_DIR, file)));
-  const path = join(TEMPLATE_DIR, `${hash.digest("hex").slice(0, 32)}.sqlite`);
-  if (!existsSync(path)) {
-    // Test files run side by side: build under a private name, then rename.
-    mkdirSync(TEMPLATE_DIR, { recursive: true });
-    const draft = `${path}.${process.pid}`;
-    const { sqlite, skipped } = replayMigrations(draft);
-    sqlite.close();
-    // A template can't carry skipped statements, so refuse to make one.
-    if (skipped.length > 0) {
-      rmSync(draft, { force: true });
-      throw new Error(`migrations node:sqlite refused: ${JSON.stringify(skipped)}`);
-    }
-    renameSync(draft, path);
-  }
-  template = { path };
-  return template;
-}
-
-// When scripts/trace-inputs.ts is watching, a test is tied to the tables its
-// SQL can reach instead of to every migration, so a new table only brings back
-// the tests that use it. Reads in `prepare` are the same for every test.
-function prepareDatabase<T>(prepare: () => T): T {
-  const recorder: unknown = Reflect.get(process, Symbol.for("forum.trace-inputs"));
-  const schema: unknown = Reflect.get(Object(recorder), "schema");
-  return typeof schema === "function" ? schema(prepare) as T : prepare();
-}
-
-const COPY_ROOT = existsSync("/dev/shm") ? "/dev/shm" : tmpdir();
-let copies = 0;
-
-// A fresh database with the full schema. With a path the copy stays there;
-// without one it lives in a file that is unlinked as soon as it is open, so it
-// goes away with the connection, the way an in-memory database does.
-export function loadSchema(path?: string) {
-  // A database left at a path can be opened by something nobody watches, so
-  // then every migration counts.
-  if (path === undefined) return prepareDatabase(() => copyTemplate());
-  for (const file of migrationFiles()) readFileSync(join(MIGRATIONS_DIR, file));
-  return copyTemplate(path);
-}
-
-function copyTemplate(path?: string) {
-  const source = schemaTemplate().path;
-  copies += 1;
-  const target = path ?? join(COPY_ROOT, `forum-test-${process.pid}-${copies}-${Math.random().toString(36).slice(2)}.sqlite`);
-  copyFileSync(source, target);
-  const sqlite = new DatabaseSync(target);
-  if (path === undefined) {
-    sqlite.exec("PRAGMA journal_mode = MEMORY; PRAGMA synchronous = OFF");
-    rmSync(target);
-  }
-  sqlite.exec("PRAGMA foreign_keys = ON");
-  sqlite.exec(CLOCK_ROWS);
-  const skipped: SkippedStatement[] = [];
-  // Looked up when asked for: a test that wants the list depends on all of it.
-  return { sqlite, db: new D1Database(sqlite), skipped, get files() { return migrationFiles(); } };
+  return { sqlite, db: new D1Database(sqlite), skipped, files };
 }
 
 // Limiter shape api/core/http-base.ts rateLimit expects: env[binding].limit({key})
@@ -423,13 +343,10 @@ export function makeEnv(overrides: Readonly<Record<string, unknown>> = {}): Test
     // Off by default; suites that test the CAPTCHA set CAPTCHA: "anubis" and
     // hand in a fake ANUBIS binding (tests/anubis.test.ts).
     CAPTCHA: "off",
-    RELAY_KEYS_ACCOUNTS: TEST_RELAY_KEY,
-    CHAT_LINK_KEYS_CHAT: TEST_CHAT_LINK_KEY,
-    REDEEM_KEY: TEST_REDEEM_KEY,
-    CHAT_MOD_KEY: TEST_CHAT_MOD_KEY,
     // Off by default too: test requests carry no user agent, which the
     // crawler budget counts as a robot. tests/crawler-budget.test.ts turns it on.
     CRAWLER_BUDGET: "off",
+    RELAY_TOKEN: TEST_RELAY_TOKEN,
     AGENT_TOKENS: "",
     VERSION: "9.9.9-test",
     COMMIT_SHA: "abc1234",

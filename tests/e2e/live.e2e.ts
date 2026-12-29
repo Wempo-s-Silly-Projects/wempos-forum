@@ -24,7 +24,6 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { closeBrowser, Person } from "./browser.ts";
-import { freshMember } from "./kit.ts";
 import { callAs } from "./people.ts";
 
 after(closeBrowser);
@@ -101,9 +100,7 @@ test("a reply typed in one browser shows up in the others within a second, no re
 });
 
 test("the bell lights up by itself, and a connected tab stops polling", async () => {
-  // Ben is brand new, so no check running next to this one rings his bell.
-  const { person: ben } = await freshMember("ben");
-  const ana = await Person.open("ana", "member_a");
+  const [ana, ben] = [await Person.open("ana", "member_a"), await Person.open("ben", "member_b")];
   await ben.goto("/");
   const root = await post(ben, "/api/posts", `bell root ${Date.now()}`);
   await callAs(ben, "POST", "/api/me/notifications/read-all", {});
@@ -119,21 +116,18 @@ test("the bell lights up by itself, and a connected tab stops polling", async ()
   await post(ana, `/api/posts/${root}/replies`, "ding");
   await dot.waitFor({ timeout: LIMIT_MS + 1_000 });
   // The roster came over the connection too.
-  await ben.page.locator(".who-online-name").first().waitFor();
+  await ben.page.locator(".who-online-name", { hasText: "member_b" }).waitFor();
   assert.deepEqual(polls, []);
   await ben.expectClean("live bell");
 });
 
 test("a reply by someone you blocked never reaches your screen, not even its id", async () => {
-  // Ana is brand new: blocking a shared member would hide their posts in the
-  // checks that run next to this one.
-  const { person: ana, username: anaName } = await freshMember("ana");
-  const [ben, admin, guest] = [await Person.open("ben", "member_b"),
+  const [ana, ben, admin, guest] = [await Person.open("ana", "member_a"), await Person.open("ben", "member_b"),
     await Person.open("admin", "admin_c"), await Person.open("guest")];
   await Promise.all([ana.goto("/"), admin.goto("/")]);
   const root = await post(admin, "/api/posts", `visibility root ${Date.now()}`);
   await ben.goto("/");
-  const anaId = await idOf(ben, anaName);
+  const anaId = await idOf(ben, "member_a");
   const blocked = await callAs(ben, "POST", `/api/users/${anaId}/block`, {});
   assert.ok(blocked.status < 300, JSON.stringify(blocked));
   try {

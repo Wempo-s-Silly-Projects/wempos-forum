@@ -147,7 +147,7 @@ function initSecrets(): void {
     PASSWORD_PEPPER: () => randomBytes(32).toString("hex"),
     ANUBIS_SECRET: () => randomBytes(32).toString("hex"),
     SETUP_SECRET: () => randomBytes(24).toString("base64url"),
-    RELAY_KEYS_ACCOUNTS: () => randomBytes(32).toString("hex"),
+    RELAY_TOKEN: () => randomBytes(32).toString("hex"),
   };
   const added: string[] = [];
   const lines = current !== null ? current.replace(/\n*$/, "\n") : "# Made by the installer. Keep this file private and in your backups.\n# Losing PASSWORD_PEPPER means nobody can sign in with a password.\n";

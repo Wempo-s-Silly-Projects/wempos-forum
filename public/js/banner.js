@@ -76,22 +76,6 @@ export function paintBanner(doc          , banner                   , storage   
   return bar;
 }
 
-// The staff button on a post: make it the banner, or take the banner down.
-export function paintBannerButton(button             , postId        )       {
-  const isBanner = Number(bannerPostId()) === postId;
-  button.textContent = isBanner ? t("banner.remove") : t("banner.make");
-  button.dataset.action = isBanner ? "banner-clear" : "banner-set";
-  button.dataset.postId = String(postId);
-}
-
-// A post can be on screen before the banner's answer is in, so buttons that
-// are already there get checked again.
-function repaintBannerButtons(doc          )       {
-  for (const button of doc?.querySelectorAll?.             ('[data-action="banner-set"], [data-action="banner-clear"]') ?? []) {
-    paintBannerButton(button, Number(button.dataset.postId));
-  }
-}
-
 // loadBanner({ doc, fetcher, storage }) -> the banner this viewer may see.
 // Off module, guests on a login-required forum (403) and network trouble
 // all mean no banner.
@@ -113,6 +97,5 @@ export async function loadBanner({ doc = globalThis.document, fetcher = api, sto
     current = null;
   }
   paintBanner(doc, current, storage);
-  repaintBannerButtons(doc);
   return current;
 }

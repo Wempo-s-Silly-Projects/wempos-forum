@@ -41,14 +41,13 @@ import { boardField, isStaffOnlyBoard } from "./boards.ts";
 import { mentionFanOutStatements } from "./mentions.ts";
 import { followerFanOutStatements } from "./follows.ts";
 import { BOARD_WATCH_MODULE, boardWatchNewPostStatements } from "./board-watch.ts";
-import { deletedPostMarkerStatement } from "./core/archive.ts";
+import { archivePostRowsStatement } from "./core/archive.ts";
 import { assertCanPublish, assertNotBanned, readSession, requireUser } from "./core/auth.ts";
 import { assertKidText, assertNotKidAccount } from "./core/kid-limits.ts";
 import { bodyCapFor, isAdminOrOwner, jsonBytesFor } from "./core/roles.ts";
 import {
   PUBLISH_VISIBILITY_SQL, heldPostResponse, isPendingApproval, queueHeldPostStatement, shouldHoldPost,
 } from "./post-approvals.ts";
-import { noLiveHoldSql, reparentGuardStatements } from "./publish-gate.ts";
 import { nowSeconds, sha256Hex } from "./core/crypto.ts";
 import { HttpError, isMultipartRequest, json, rateLimit, readJson, requireMutationApplied, requiredText } from "./core/http.ts";
 import { normalizeBodyText } from "./core/text.ts";
@@ -57,11 +56,9 @@ import { assertEditWindow, tryQuietEdit } from "./core/edit-rules.ts";
 import { canEditWiki, WIKI_EDIT_GUARD_SQL } from "./wiki-posts.ts";
 import { canViewPost } from "./core/visibility.ts";
 import { syncSearchPosts } from "./search-index.ts";
-import { schedulePostPush } from "./push.ts";
 import { scheduleWemposClaude } from "./wemposclaude.ts";
 import { scheduleAutoModReviewAfterEdit, scheduleWemposClaudeAutoModReview } from "./automod.ts";
 import { scheduleClefSort } from "./ai/clef-sorter.ts";
-import { queueLookoutRead } from "./lookout/lookout.ts";
 import { scheduleScreenPost } from "./screened-urls.ts";
 import { assertNewUserLimits } from "./newuser-limits.ts";
 import { scheduleAutoNotice } from "./post-notices.ts";
@@ -93,6 +90,7 @@ export interface PostDeletionOptions {
   archiveReason?: string;
   deletedAt?: number;
   deletedByUserId?: number | string | null;
+  deletedByName?: string | null;
 }
 
 export async function existingIdempotentPost(db: ForumDb, authorId: unknown, key: unknown): Promise<IdempotentPost | null> {
@@ -238,18 +236,18 @@ export async function bumpThreadForReply(db: ForumDb, now: number, bumpTargetId:
 // dependent rows; the client receives an error without a live duplicate on retry.
 export async function persistStagedPostAttachments(
   db: ForumDb, postId: unknown, authorId: unknown, files: readonly ComposedFile[], gifEntries: readonly GifEntry[],
-  options: { bumpTargetId?: unknown; env?: Env | null } = {},
+  options: { bumpTargetId?: unknown } = {},
 ) {
-  const { bumpTargetId = null, env = null } = options;
+  const { bumpTargetId = null } = options;
   try {
     // The inserted attachment ids ride back out for the Vision first-pass
     // — but ONLY after the publish below
     // runs: an early return here would strand every staged post hidden.
-    const attachmentIds = await insertAttachments(db, postId, authorId, files, gifEntries, env);
+    const attachmentIds = await insertAttachments(db, postId, authorId, files, gifEntries);
     const publish = db.prepare(
       // Post approval (F1): a post with a pending approval row stays hidden.
       "UPDATE posts SET visibility = " + PUBLISH_VISIBILITY_SQL + ", staged_at = NULL WHERE id = ? AND author_id = ? AND visibility = 'hidden' " +
-      "AND staged_at IS NOT NULL AND " + noLiveHoldSql("posts.id") + " " +
+      "AND staged_at IS NOT NULL " +
       "AND (parent_id IS NULL OR EXISTS (" +
       "SELECT 1 FROM posts target WHERE target.id = posts.parent_id AND target.visibility = 'public' AND (" +
       "target.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts root WHERE root.id = target.parent_id " +
@@ -322,7 +320,6 @@ export async function handlePostCreateRoute(request: Request, env: Env, url: URL
     const { fields, files, gifIds, gifEntries } = await readComposedBody(request, env, {
       replayPostId: priorIdempotent ? Number(priorIdempotent.id) : null,
       autoApprove: isAdminOrOwner(session.user.role),
-      uploaderId: Number(session.user.id),
       jsonBytes: jsonBytesFor(session.user.role),
     });
     if (files.length + gifIds.length > MAX_ATTACHMENT_FILES) {
@@ -398,7 +395,7 @@ export async function handlePostCreateRoute(request: Request, env: Env, url: URL
     }
     const postId = Number(result?.meta.last_row_id);
     if (hasAttachments) {
-      await persistStagedPostAttachments(db, postId, session.user.id, files, gifEntries, { env });
+      await persistStagedPostAttachments(db, postId, session.user.id, files, gifEntries);
     } else {
       await insertAttachments(db, postId, session.user.id, files, gifEntries);
     }
@@ -437,8 +434,6 @@ export async function handlePostCreateRoute(request: Request, env: Env, url: URL
     } catch {
       // Ignore: a follow ping is a convenience, not a post precondition.
     }
-    // Phone notifications for the mentions above: detached, visibility re-checked.
-    void schedulePostPush(env, request, { postId, actorId: Number(session.user.id), actorUsername: session.user.username });
     // Search module: detached, best-effort; never fails the post.
     void syncSearchPosts(env, request, [postId]);
     // wemposclaude module: a tag answers detached, after the write.
@@ -482,8 +477,6 @@ export async function handlePostEditRoute(request: Request, env: Env, url: URL, 
     const isAuthor = Number(post.author_id) === session.user.id;
     const wikiEdit = await canEditWiki(env, request, post, session.user);
     if (!isAuthor && !wikiEdit) {
-      // A post the actor can't view answers like a missing one (no 403 oracle).
-      if (!(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
       throw new HttpError(403, "only the author can edit this post.");
     }
     if (!wikiEdit) await assertEditWindow(env, request, post);
@@ -505,7 +498,6 @@ export async function handlePostEditRoute(request: Request, env: Env, url: URL, 
       void syncSearchPosts(env, request, [postId]);
       void scheduleScreenPost(env, request, { postId, body: message });
       void scheduleAutoModReviewAfterEdit(env, request, postId, session.user.id);
-      void queueLookoutRead(env, request, postId);
       return json({ id: postId, editedAt: post.edited_at ? new Date(Number(post.edited_at) * 1000).toISOString() : null });
     }
     const editedAt = nowSeconds();
@@ -537,7 +529,6 @@ export async function handlePostEditRoute(request: Request, env: Env, url: URL, 
     void syncSearchPosts(env, request, [postId]);
     void scheduleScreenPost(env, request, { postId, body: message });
     void scheduleAutoModReviewAfterEdit(env, request, postId, session.user.id);
-    void queueLookoutRead(env, request, postId);
     return json({ id: postId, editedAt: new Date(editedAt * 1000).toISOString() });
   }
   return null;
@@ -556,7 +547,7 @@ export async function handlePostEditHistoryRoute(request: Request, env: Env, url
     const session = await readSession(request, env);
     const viewer = session && session.user ? session.user : null;
     const row = await postById(env, postId, viewer && viewer.id ? viewer.id : null);
-    if (!(await canViewPost(env, row, viewer)) || !row) throw new HttpError(404, "couldn't find that post.");
+    if (!row || !(await canViewPost(env, row, viewer))) throw new HttpError(404, "couldn't find that post.");
     const result = await db.prepare(
       "SELECT body, edited_at FROM post_edits WHERE post_id = ? ORDER BY edited_at DESC, id DESC",
     ).bind(postId).all();
@@ -604,19 +595,19 @@ export const REPLY_REPARENT_SQL = "UPDATE posts SET parent_id = ? WHERE parent_i
 // is a thread root.
 export function postDeletionStatements(
   db: ForumDb, authorId: number, postId: number, parentId: number | null | undefined,
-  { archiveReason, deletedAt, deletedByUserId = authorId }: PostDeletionOptions = {},
+  { archiveReason, deletedAt, deletedByUserId = authorId, deletedByName = null }: PostDeletionOptions = {},
 ): ForumStatement[] {
-  // An empty marker per doomed row goes into post_archive FIRST, in the same
-  // atomic batch (no text, no names: see api/core/archive.ts). A root delete
-  // marks the whole thread, including other members' replies, which cascade
-  // away with it. A reply delete marks just that row (its sub-replies are
-  // reparented, so their content stays live). Omit {archiveReason, deletedAt}
-  // to delete without a marker (legacy callers / tests).
+  // Accountability archive (v2.4.1): the doomed rows are copied into
+  // post_archive FIRST, in the same atomic batch. A root delete archives the
+  // whole thread — including other members' replies, which cascade away with
+  // it. A reply delete archives just that row (its sub-replies are reparented,
+  // so their content stays live). Omit {archiveReason, deletedAt} to delete
+  // without archiving (legacy callers / tests).
   const archiveStatements: ForumStatement[] = [];
   if (archiveReason) {
     if (deletedAt === undefined) throw new TypeError("postDeletionStatements: archiveReason needs deletedAt");
     const isRoot = parentId === null || parentId === undefined;
-    archiveStatements.push(deletedPostMarkerStatement(
+    archiveStatements.push(archivePostRowsStatement(
       db,
       isRoot
         ? "p.id = ? OR p.parent_id = ? OR p.parent_id IN (SELECT id FROM posts WHERE parent_id = ?)"
@@ -625,15 +616,14 @@ export function postDeletionStatements(
       archiveReason,
       deletedAt,
       deletedByUserId,
+      deletedByName,
     ));
   }
   const deletePost = db.prepare(POST_DELETE_SQL).bind(postId, authorId);
   if (parentId === null || parentId === undefined) {
     return [...archiveStatements, deletePost];
   }
-  // Publish gate: children of a hidden/held reply stay hidden after the move.
-  const guard = reparentGuardStatements(db, postId, Number(deletedAt ?? nowSeconds()));
-  return [...archiveStatements, ...guard, db.prepare(REPLY_REPARENT_SQL).bind(parentId, postId), deletePost];
+  return [...archiveStatements, db.prepare(REPLY_REPARENT_SQL).bind(parentId, postId), deletePost];
 }
 
 export async function handlePostDeleteRoute(request: Request, env: Env, url: URL, path: string, method: string) {
@@ -655,14 +645,12 @@ export async function handlePostDeleteRoute(request: Request, env: Env, url: URL
 // reparent / root cascade, and the 0-change 404 are identical. The caller
 // owns the gates (auth, ban, rate limits). Ownership is identity-only — no
 // role path. Throws 404 (missing/vanished) or 403 (not the author).
-export async function deleteAuthoredPost(env: Env, user: { readonly id: number; readonly username: unknown; readonly role?: unknown }, postId: number): Promise<void> {
+export async function deleteAuthoredPost(env: Env, user: { readonly id: number; readonly username: unknown }, postId: number): Promise<void> {
   const db = forumDb(env);
   if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
   const post = await postById(env, postId, user.id);
   if (!post) throw new HttpError(404, "couldn't find that post.");
   if (Number(post.author_id) !== user.id) {
-    // A post the actor can't view answers like a missing one (no 403 oracle).
-    if (!(await canViewPost(env, post, user))) throw new HttpError(404, "couldn't find that post.");
     throw new HttpError(403, "only the author can delete this post.");
   }
   const parentId = post.parent_id === null || post.parent_id === undefined
@@ -670,7 +658,7 @@ export async function deleteAuthoredPost(env: Env, user: { readonly id: number; 
     : Number(post.parent_id);
   const results = await db.batch(postDeletionStatements(
     db, user.id, postId, parentId,
-    { archiveReason: "post-delete", deletedAt: nowSeconds(), deletedByUserId: user.id },
+    { archiveReason: "post-delete", deletedAt: nowSeconds(), deletedByUserId: user.id, deletedByName: typeof user.username === "string" ? user.username : null },
   ));
   // The author-guarded DELETE must be the statement that changed exactly one
   // row; a 0-change delete means the post vanished between the read and the

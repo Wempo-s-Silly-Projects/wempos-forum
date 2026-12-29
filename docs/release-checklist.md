@@ -56,7 +56,7 @@ stamp the commit hash into the bundle. `pnpm run deploy` passes it as the
 ## After you deploy
 
 1. Read the end of the Workers Builds log: `SHIPPED`, `STOPPED`, `ROLLED BACK` or `STUCK`. [What each one means](release-train.md#what-happens-in-order).
-2. The train can't sign in as a person. Do that part yourself: sign in on the forum at `/signin`, post a thread and a reply, upload an image and react.
+2. The train can't sign in as a person. Do that part yourself: sign in on the forum at `/signin` (and once as an employee through Wempo Accounts SSO), post a thread and a reply, upload an image and react.
 3. If you're staff, open the moderation desk and check the report and appeal queues load.
 
 ## Preview environment

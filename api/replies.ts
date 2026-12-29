@@ -36,7 +36,6 @@ import { filterWords } from "./filterstore.ts";
 import { GENERAL_BOARD_DEFAULT } from "./boards.ts";
 import { notificationBatchStatements } from "./notifications.ts";
 import { mentionFanOutStatements } from "./mentions.ts";
-import { schedulePostPush } from "./push.ts";
 import { runFanOutChunks, subscriptionReplyFanOut } from "./subscriptions.ts";
 import { BOARD_WATCH_MODULE } from "./board-watch.ts";
 import { canViewDetailRow, detailReplies, detailRowById } from "./post-detail.ts";
@@ -58,7 +57,7 @@ import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, isMultipartRequest, json, rateLimit, requiredText } from "./core/http.ts";
 import { normalizeBodyText } from "./core/text.ts";
 import { postById } from "./core/shapers.ts";
-import { canViewPost } from "./core/visibility.ts";
+import { canViewPost, replyRefusal } from "./core/visibility.ts";
 import { syncSearchPosts } from "./search-index.ts";
 import { scheduleWemposClaude } from "./wemposclaude.ts";
 import { scheduleWemposClaudeAutoModReview } from "./automod.ts";
@@ -119,7 +118,6 @@ export async function handleReplyCreateRoute(request: Request, env: Env, url: UR
     const { fields, files, gifIds, gifEntries } = await readComposedBody(request, env, {
       replayPostId: priorIdempotent ? Number(priorIdempotent.id) : null,
       autoApprove: isAdminOrOwner(session.user.role),
-      uploaderId: Number(session.user.id),
       jsonBytes: jsonBytesFor(session.user.role),
     });
     if (files.length + gifIds.length > MAX_ATTACHMENT_FILES) {
@@ -147,14 +145,7 @@ export async function handleReplyCreateRoute(request: Request, env: Env, url: UR
     }
 
     const target = await postById(env, targetId, session.user.id);
-    // A target the actor can't view (hidden, banned author, banned/hidden
-    // ancestor, block pair either way) answers exactly like a missing id, the
-    // same 404 the GET routes give, so this route is no existence oracle.
-    // Staff pass canViewPost and keep the descriptive refusals below.
-    if (!(await canViewPost(env, target, session.user)) || !target) {
-      throw new HttpError(404, "couldn't find that post.");
-    }
-    if (target.visibility !== "public") {
+    if (!target || target.visibility !== "public") {
       throw new HttpError(400, "replies go on a public post, not on another reply.");
     }
     // The bump lands on the conversation root: the target itself, or the
@@ -175,6 +166,15 @@ export async function handleReplyCreateRoute(request: Request, env: Env, url: UR
       }
       bumpTargetId = Number(parent.id);
       threadBoard = parent.board || GENERAL_BOARD_DEFAULT;
+    }
+    // Banning auto-hides posts (v2.4.1): a reply into a banned author's thread
+    // would create content nobody can see while the ban holds (hidden-post
+    // parity — hidden roots already refuse replies via the visibility check
+    // above). The viewer's exemptions mirror canViewPost: their own threads
+    // and admins still pass. The depth refusal above stays authoritative; this
+    // check runs after it so its own message is not shadowed.
+    if (!(await canViewPost(env, target, session.user))) {
+      throw await replyRefusal(env, Number(target.id));
     }
     // Thread lock (v5.51): one primary-key lookup on the conversation root;
     // staff are exempt. Refuses with 423 before anything is written.
@@ -228,7 +228,7 @@ export async function handleReplyCreateRoute(request: Request, env: Env, url: UR
     // succeeds. The row id is always the new reply, not its bump target.
     if (hasAttachments) {
       await persistStagedPostAttachments(db, replyId, session.user.id, files, gifEntries, {
-        bumpTargetId, env,
+        bumpTargetId,
       });
     } else {
       await insertAttachments(db, replyId, session.user.id, files, gifEntries);
@@ -271,8 +271,6 @@ export async function handleReplyCreateRoute(request: Request, env: Env, url: UR
     } catch {
       // Ignore: notifications are a convenience, not a reply precondition.
     }
-    // Phone notifications: detached, re-checks visibility per recipient.
-    void schedulePostPush(env, request, { postId: replyId, actorId: Number(session.user.id), actorUsername: session.user.username });
     // Search module: detached, best-effort; never fails the reply.
     void syncSearchPosts(env, request, [replyId]);
     // wemposclaude module: a tag answers detached, after the write.

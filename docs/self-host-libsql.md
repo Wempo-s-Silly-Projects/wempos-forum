@@ -1,6 +1,6 @@
 # running our own libSQL server (sqld)
 
-the Turso driver (`api/core/db-libsql.js`) doesn't care whose server
+the Turso driver (`api/core/forum-db-libsql.ts`) doesn't care whose server
 it talks to. point `TURSO_DATABASE_URL` at **our own** `sqld` and the forum
 runs on it, no Turso account, no Supabase terms. this page is how to run
 one, on Wempo's Mac or on a rented server (VPS).
@@ -31,7 +31,8 @@ this page runs. you can keep `tursodb` installed, it just isn't used here.
   you can't mix them up by accident.
 - **without a key file sqld lets anyone in.** never expose it without one.
 
-we make the keys and tokens with our own script (plain `node:crypto`):
+we make the keys and tokens with our own script (plain `node:crypto`,
+tested in `tests/libsql-token.test.ts`):
 
 ```sh
 pnpm libsql:keys <dir>                                   # jwt-private.pem (0600) + jwt-public.pem
@@ -163,6 +164,7 @@ only the import step changes (no `turso` CLI needed):
 ```sh
 pnpm turso:load wempo-forum.sql wempo-forum.db
 pnpm turso:migrate --url file:wempo-forum.db
+pnpm turso:migrate --url file:wempo-forum.db --dir ../wempo-accounts/migrations
 export TURSO_AUTH_TOKEN=$(pnpm -s libsql:token <dir>/jwt-private.pem)
 pnpm turso:push wempo-forum.db --url https://db.example.org    # refuses a non-empty server
 pnpm turso:check https://db.example.org file:wempo-forum.db    # "row counts match on every table"
@@ -176,7 +178,7 @@ every schema object, every row and every counter matched the source.
 
 then the Worker secrets, typed in at the prompt (stdin), never pasted
 anywhere else: `pnpm exec wrangler secret put TURSO_DATABASE_URL` and
-`TURSO_AUTH_TOKEN` (beta first). leave
+`TURSO_AUTH_TOKEN` (forum and Accounts; beta first). leave
 `TURSO_PLATFORM_TOKEN` unset: the usage guard is for Turso's hosted quota
 and switches itself off without it.
 

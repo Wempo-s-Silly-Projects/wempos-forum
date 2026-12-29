@@ -9,7 +9,7 @@ who want to know every little trick :3
 you don't need an account to read! guests can browse every board, open
 posts, search, and see profiles, the rules page and the leaderboard.
 
-to post, reply, react or subscribe to posts, you'll need an account
+to post, reply, react, chat or subscribe to posts, you'll need an account
 (it's free, come say hi).
 
 prefer a feed reader? the forum has RSS feeds: `/feed.xml` for the newest
@@ -37,7 +37,7 @@ open it before you sign up. your welcome card will say who invited you, and
 they get a notification. nothing about it is shown publicly.
 
 want extra protection? turn on **two-factor sign-in** in your settings
-(**two-factor & passkeys**): you'll use an authenticator app, plus a set of one-time
+(**Account & data**): you'll use an authenticator app, plus a set of one-time
 backup codes in case you lose your phone. each backup code works once, and
 they're only shown when you create them, so write them down. when you set it
 up you can tick **use SHA-256** for a stronger code, but only if your app
@@ -49,7 +49,7 @@ does not); left unticked it works with every app.
 the header at the top of every page has:
 
 - the forum's name, which takes you home,
-- **browse**: Suggestions, leaderboard, rules, tags and all the boards,
+- **browse**: Suggestions, deleted posts, leaderboard, rules and tags,
 - **saved posts**, **my posts**, **account settings** and the notification
   bell (when you're signed in),
 - **account**: your profile, the keyboard shortcuts list and **sign out**
@@ -58,8 +58,8 @@ the header at the top of every page has:
 
 on a phone, a bar along the bottom shows **home**, **my posts**, **alerts**,
 your profile (or **sign in**) and **more**. **more** holds the browse links,
-the boards, saved posts, settings, the keyboard shortcuts list, sign out and
-the language menu.
+saved posts, settings, the keyboard shortcuts list, sign out and the
+language menu.
 
 ## the boards
 
@@ -83,6 +83,7 @@ page always shows the whole thing.
 - **drafts save themselves** in your browser while you type, so a refresh
   never loses your words. when a draft comes back you'll see when it was saved
   and a **discard draft** button.
+- **preview** shows your post exactly as it will look.
 - **formatting**: the **formatting help** link under the box lists all the
   markup the forum understands (bold, italics, lists, quotes, links, code
   blocks and more).
@@ -108,7 +109,8 @@ page always shows the whole thing.
   offers **lower the caps**. nothing changes unless you press it, and
   **undo** puts your original back.
 - **editing**: you can edit your posts later; edited posts show "(edited)" and
-  a public **history** with the earlier versions, newest first. cancelling an
+  a public **history**. the history marks the words that were added
+  (underlined) and removed (struck through) in each version. cancelling an
   edit after you've changed something asks before throwing your changes away.
 
 ## reading posts
@@ -117,7 +119,7 @@ a post keeps four buttons: **like**, **dislike**,
 **share** and **more**. **more** holds everything else, in groups:
 
 - **following**: subscribe, mute post, save post.
-- **sharing**: copy link (when **share** doesn't already do that).
+- **sharing**: copy link, and a link to the post.
 - **this post**: edit, delete, report and edit tags (when they apply to you).
 
 menus open with their button and close with Esc, which puts you back on the
@@ -137,12 +139,15 @@ other things you'll find on a post:
   the post** (each when it applies); posts with 8 or more replies
   also list every reply there, with its author and how long ago it was
   posted. whether jump to is open is remembered in this browser until you
-  sign out. **filter replies** sits beside it.
+  sign out. **fold all replies** and **filter replies** sit beside it.
 - replies from the post's author carry an **author** chip; your own replies
   carry a **you** chip. members who joined in the last 7 days carry a
   **new 👋** chip.
+- **fold** a reply (or **fold all replies**, in the toolbar) to shrink it to
+  its author line.
 - **filter replies**: on posts with three or more replies, type a word to
   show only the replies that mention it.
+- **show spoilers** uncovers every spoiler in a post at once.
 - **posts in another language** show up translated into yours, with a
   "translated from …" note under them. hit **show original** to see what the
   author actually wrote (and **show translation** to flip back). code, links,
@@ -169,11 +174,9 @@ remembered in this browser until you sign out.
 ### keyboard shortcuts
 
 once you're inside a post, **J** and **K** move to the next and previous
-reply. three more work on every page: **/** goes to the search box, **G** then
-**H** goes home, and **?** shows the whole list, including Ctrl+Enter, the
-image viewer's arrow keys, and Esc. that list also has a switch that turns
-the single-key shortcuts off. **keyboard shortcuts** in the **account** menu
-has the list of page keys too.
+reply. the **keyboard shortcuts** link beside that hint (also in the
+**account** menu) lists every key the forum knows, including Ctrl+Enter, the
+image viewer's arrow keys, and Esc.
 
 ## reactions, saving and following
 
@@ -212,14 +215,30 @@ on the same post are grouped into one row. the notifications page groups
 everything under today, yesterday and earlier, shows when each one arrived,
 and has an **unread only** checkbox.
 
-you choose which kinds can reach you under **account settings →
-notifications**.
+you choose which kinds can reach you under **settings → notifications**.
 decisions about your account, like appeal results, always arrive.
 
-## who's online
+## Chat
+
+when you're signed in, the chat button in the bottom-right corner opens the
+chat panel. say hi!
+
+- **Lobby**: one public room for everyone.
+- **messages**: private direct messages, one-to-one or in groups of up to 10
+  people. you can send images in DMs.
+- in a one-to-one conversation, either of you can like or dislike a message
+  (press it again to take it back). group chats don't have reactions yet.
+- **search this conversation** from the box in the chat header finds
+  messages in that DM or group; pick a result to jump to it. searches are
+  not saved.
+- pin up to 5 chats to the top, mute a chat so it stops counting toward the
+  unread badge, filter your chat list, or tick **unread only**.
+- whoever made a group chat can rename it.
+- **message effects** (optional) make emoji-only messages big and bouncy, on
+  your device only.
 
 the **Who's Online** card in the bottom-left lists who's around, split into
-admins and members.
+admins and members. more detail: [chat and who's online](chat-widget.md).
 
 ## your profile
 
@@ -258,29 +277,33 @@ avatars and profile CSS are reviewed by the admins before they show publicly.
 ## settings
 
 **account settings** has its own page (`/?settings`), linked from the header
-(on phones, from **more**). it has a **find a setting** box and these tabs:
+(on phones, from **more**). it has a **find a setting** box and a **jump to a
+section** list, and four groups:
 
-- **profile**: your bio, links, pronouns, colours, status and picture.
-- **account & data**: the Accounts v2 upgrade, hiding your profile,
-  **download my data** and deleting your account.
-- **security**: your password, a recovery email, and signed-in devices (sign
-  out everywhere else).
-- **two-factor & passkeys**: two-factor sign-in, backup codes and passkeys.
-- **appearance & reading** (saved in this browser only): light or dark theme,
-  text size, square corners, line spacing, always-underlined links,
-  **easy-reading spacing** (more space between letters, words, lines and
-  paragraphs), high contrast (auto, on, off) and the translated posts.
-  **reset appearance** puts every display choice back to the default (your
-  theme and language are left alone).
-- **fun stuff**: switches for the forum's little extras.
-- **notifications**: the optional unread count in the browser tab title (this
-  device only, off until you turn it on), then one checkbox for each kind of
-  notification. everything starts ticked.
-- **people & privacy**: the members you've blocked, the members you follow,
-  **Who's Online** (go invisible if you'd rather not appear on the roster;
-  your notifications still arrive) and **invite a friend** (your own
-  `/join?ref=<you>` link).
-- **moderation**: what happened on your account, if anything did.
+- **appearance & reading** (saved in this browser only):
+  - **appearance**: light or dark theme, text size (default, large, larger),
+    square corners, line spacing, always-underlined links, **Easy-reading
+    spacing** (more space between letters, words, lines and paragraphs),
+    and high contrast (auto, on, off). **reset appearance** puts every
+    display choice back to the default (your theme and language are left
+    alone).
+- **notifications**:
+  - **notification types**: the optional unread count in the browser tab
+    title (this device only, off until you turn it on) sits at the top,
+    then one checkbox for each kind of notification (replies to your posts,
+    replies on posts you subscribed to, mentions in posts, mentions in chat,
+    new posts from members you follow, friends who
+    joined with your invite link). everything starts ticked.
+- **people & privacy**:
+  - **blocks**: members you've blocked. their posts and messages stay out of
+    your view everywhere.
+  - **following**: the members you follow, with **unfollow**.
+  - **Who's Online**: go invisible if you'd rather not appear on the roster.
+    your messages and notifications still arrive.
+- **Account & data**: change your password, two-factor sign-in, backup
+  codes, signed-in devices (sign out everywhere else), **download my data**,
+  **invite a friend** (your own `/join?ref=<you>` link) and delete your
+  account.
 
 **language** lives in the header (on phones, at the end of **more**). the
 forum is translated into 73 languages, each listed by its own name. Arabic,
@@ -292,17 +315,17 @@ translated, so write in whatever language you like.)
 
 **download my data** saves a file with what you wrote and set: your profile,
 posts and replies, saved posts, followed posts, blocks, wall posts you wrote,
-the chat and direct messages you sent back when the forum had those, your
-reactions on direct messages, your private notes, any saved searches you made
-before that feature was removed and the TL;DR summaries you wrote back when
-posts had them. it never includes passwords, two-factor secrets, sign-in sessions, network addresses,
+the direct messages you sent, your reactions on direct messages, your private
+notes, any saved searches you made before that feature was removed and the
+TL;DR summaries you wrote back when posts had them. it never
+includes passwords, two-factor secrets, sign-in sessions, network addresses,
 image files, or anything other members wrote (notes others keep about you
 included).
 
 ### signing out
 
-signing out clears your drafts, read marks, GIF
-recents, recent searches, whether **jump to** was open, your
+signing out clears your drafts, read marks, pinned and muted chats, GIF
+recents, recent searches, the post outline setting, your
 Mastodon server and dismissed cards from this browser. device settings like
 theme, text size and language stay.
 
@@ -352,8 +375,8 @@ any website you open. it gets no cookies, no page address and nothing you
 write. details are in [vendor-libraries.md](vendor-libraries.md).
 
 if the forum runs the **WemposClaude** helper bot (an optional module that
-is off unless the owner turns it on), tagging `@WemposClaude` in a post or
-a reply sends that text (with spoilers hidden, cut to 1,500
+is off unless the owner turns it on), tagging `@WemposClaude` in a post, a
+reply or a lobby message sends that text (with spoilers hidden, cut to 1,500
 characters) and your username to Cloudflare Workers AI, the same provider
 that already hosts the forum, so the bot can answer. nothing is sent when you
 don't tag it. the forum only notes which post was answered, who asked and the

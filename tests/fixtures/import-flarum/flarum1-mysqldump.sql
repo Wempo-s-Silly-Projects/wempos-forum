@@ -16,7 +16,7 @@ CREATE TABLE `discussion_tag` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 LOCK TABLES `discussion_tag` WRITE;
-INSERT INTO `discussion_tag` VALUES (1,1,NULL),(1,2,NULL),(2,4,NULL),(3,3,NULL),(4,1,NULL),(5,1,NULL),(7,1,NULL),(8,5,NULL);
+INSERT INTO `discussion_tag` VALUES (1,1,NULL),(1,2,NULL),(2,4,NULL),(3,3,NULL),(4,1,NULL),(5,1,NULL),(7,1,NULL),(8,3,NULL),(8,5,NULL);
 UNLOCK TABLES;
 
 DROP TABLE IF EXISTS `discussions`;
@@ -61,12 +61,6 @@ CREATE TABLE `fof_upload_files` (
 LOCK TABLES `fof_upload_files` WRITE;
 INSERT INTO `fof_upload_files` VALUES (1,1,2,4,'a.png','2024-01-02/a.png','https://cdn.example.org/files/a.png','image/png',1234,'local','2024-01-02 09:00:00','u-1'),(2,1,2,4,'b.pdf','2024-01-02/b.pdf','https://cdn.example.org/files/b.pdf','application/pdf',999,'local','2024-01-02 09:00:00','u-2'),(3,1,NULL,NULL,'never.png','x/never.png','https://cdn.example.org/files/never.png','image/png',5,'local',NULL,'u-3');
 UNLOCK TABLES;
-
-CREATE TABLE `group_permission` (
-  `group_id` int unsigned NOT NULL,
-  `permission` varchar(100) NOT NULL
-);
-INSERT INTO `group_permission` (`group_id`, `permission`) VALUES (2,'viewForum'),(3,'viewForum'),(4,'tag3.viewForum');
 
 DROP TABLE IF EXISTS `polls`;
 CREATE TABLE `polls` (

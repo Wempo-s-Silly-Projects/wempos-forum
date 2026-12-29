@@ -27,7 +27,6 @@
 import { api } from "../api.ts";
 import { addSubmit, createPanel, element, need, setMessage } from "../dom.ts";
 import { fieldOf } from "../api.ts";
-import { siteModuleOn } from "../site-modules.ts";
 import { state } from "../state.ts";
 import { createSelect, createTextarea } from "../forms.ts";
 import { createBoardBlurb, createBoardHint } from "../board-hint.ts";
@@ -61,9 +60,6 @@ import { attachBoardTemplates } from "../board-templates.ts";
 import { vendorIcon } from "../icons.ts";
 import { attachRichPaste } from "../rich-paste.ts";
 import { attachAutogrow } from "../autogrow.ts";
-import { isNetworkFailure, queueReply } from "../offline-outbox.ts";
-import { createPendingReplies } from "../offline-view.ts";
-import type { OutboxItem } from "../offline-store.ts";
 
 type FieldText = (name: string) => string;
 
@@ -202,7 +198,7 @@ function createComposerAttachmentRow(withPollButton = false): HTMLDivElement {
   // { question, options } draft on the form (composerPoll) and the create
   // submit posts it to /api/posts/:id/poll once the thread exists.
   const pollBits: HTMLButtonElement[] = [];
-  if (withPollButton && siteModuleOn("polls")) {
+  if (withPollButton) {
     const pollButton = iconAction("chart-column", t("composer.pollLabel"));
     pollButton.dataset.action = "open-poll-dialog";
     pollBits.push(pollButton);
@@ -365,33 +361,6 @@ async function submitNewPost(form: ComposerDraftForm, text: FieldText): Promise<
   setMessage(pollFailed ? t("composer.postLivePollFailed") : t("composer.postLive"));
 }
 
-// Offline outbox (perf wave 2026-12): a text reply that couldn't reach the
-// server keeps its Idempotency-Key and waits in offline-outbox.ts, so it goes
-// out exactly once when the signal is back. Pictures need a connection.
-async function queueOfflineReply(form: ComposerDraftForm, error: unknown, reply: {
-  postId: number; threadId: number; body: string; idempotencyKey: string | undefined; hasMedia: boolean;
-}): Promise<boolean> {
-  if (!isNetworkFailure(error, globalThis.navigator?.onLine === false) || !reply.idempotencyKey) return false;
-  if (reply.hasMedia) throw new Error(t("offline.picturesNeedSignal"));
-  let item: OutboxItem;
-  try {
-    item = await queueReply({ threadId: reply.threadId, targetId: reply.postId, body: reply.body, idempotencyKey: reply.idempotencyKey });
-  } catch {
-    return false;
-  }
-  delete form.dataset.idempotencyKey;
-  delete form.dataset.idempotencySignature;
-  clearFormDraft(form);
-  clearServerDraft(form);
-  // No re-render (it would need the network): the waiting card goes in right
-  // above this composer and the form empties, so another reply can follow.
-  const waiting = createPendingReplies(document, [item]);
-  if (waiting) form.before(waiting);
-  form.reset();
-  setMessage(t("offline.replyQueued"));
-  return true;
-}
-
 async function submitReplyForm(form: ComposerDraftForm, text: FieldText): Promise<void> {
   const postId = Number(form.dataset.postId);
   const threadId = form.dataset.threadId ?? postId;
@@ -409,15 +378,12 @@ async function submitReplyForm(form: ComposerDraftForm, text: FieldText): Promis
   });
   let created: CreatedPost;
   try {
-    // Known offline: skip the doomed send (and its retries) and queue it.
-    if (globalThis.navigator?.onLine === false) throw new TypeError("offline");
     created = await api<CreatedPost>("/api/posts/" + postId + "/replies", {
       method: "POST",
       body: submission.body,
       idempotencyKey,
     });
   } catch (error) {
-    if (await queueOfflineReply(form, error, { postId, threadId: Number(threadId), body, idempotencyKey, hasMedia: files.length > 0 || gifs.length > 0 })) return;
     clearComposerKeyForChangedSubmission(form, error);
   }
   delete form.dataset.idempotencyKey;

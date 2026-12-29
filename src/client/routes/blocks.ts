@@ -84,9 +84,8 @@ async function unblock(button: HTMLElement): Promise<void> {
     async () => {
       await api(`/api/users/${userId}/block`, { method: "DELETE" });
       confirmDialog?.close();
-      // Drawing a page clears the message line, so say it afterwards.
-      await state.renderRoute?.(state.activeRoute);
       setMessage(t("blocks.unblocked", { username }));
+      await state.renderRoute?.(state.activeRoute);
     },
   );
 }

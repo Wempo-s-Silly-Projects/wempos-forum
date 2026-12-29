@@ -18,14 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Password-hash iteration counts, one per users.password_version (see
-// api/core/passwords.ts). Version 1 stays readable for rows not yet upgraded.
-// Version 2 is sized to fit the Workers Free 10 ms CPU limit with room for the
-// rest of the sign-in request: ~3.9 ms CPU per derive in local workerd vs
-// ~12.5 ms at 100,000. The HMAC pepper (a Worker secret, never in D1) is
-// what keeps a database-only leak from being guessable at all.
 export const PBKDF2_ITERATIONS = 100000;
-export const PBKDF2_ITERATIONS_V2 = 30000;
 
 export const BROWSER_FLOOR = Object.freeze({
   chrome: "85",
@@ -159,8 +152,6 @@ export const EXPORT_SECTION_CAPS = Object.freeze({
   policies: 1000,
   boardWatches: 50,
   menuLinks: 10,
-  // Phone notification devices (0134): label and times only.
-  pushDevices: 10,
 });
 
 export const CODE_LINE_NUMBERS_MIN_LINES = 5;
@@ -223,17 +214,7 @@ export const WAVESURFER_STYLE_HASH = "sha256-x/KmdM/SGREoWmRNaCGscEMcg0v66RABBc4
 // its /npm/ path, and the hash of the inline import map in public/index.html
 // (rewritten by scripts/vendor-importmap.ts, pinned by tests/vendor-cdn.test.ts).
 export const VENDOR_CDN_SOURCE = "https://cdn.jsdelivr.net/npm/";
-export const VENDOR_IMPORT_MAP_HASH = "sha256-EJlcYplrQKoSHepaM4lpdN6/haKus040QNATwE4e/uk=";
-
-// The Polytoria script preview's sealed page (public/polytoria-sandbox.html)
-// and the sha256 of its one inline script, the only script its policy admits
-// (POLYTORIA_SANDBOX_CSP in api/core/http.ts; pinned by
-// tests/polytoria-preview.test.ts). `.poly` world files may be attached to
-// posts up to 2 MB; they are stored and served under POLY_WORLD_MIME.
-export const POLYTORIA_SANDBOX_PATH = "/polytoria-sandbox";
-export const POLYTORIA_SANDBOX_SCRIPT_HASH = "sha256-slW57xKIw8XQcoOnC9UoriAcfYU9wLM3CHBVG22K6aM=";
-export const POLY_WORLD_MIME = "application/x-poly-world";
-export const MAX_POLY_WORLD_BYTES = 2 * 1024 * 1024;
+export const VENDOR_IMPORT_MAP_HASH = "sha256-Rzu8DUWX75JKbWMXumsmT5HUDrv2YJ+9JY+6ybNc7sc=";
 
 export const STATIC_HTML_PAGES = Object.freeze(["/offline.html", "/maintenance.html"]);
 

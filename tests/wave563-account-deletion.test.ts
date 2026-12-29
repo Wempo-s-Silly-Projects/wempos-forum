@@ -42,17 +42,12 @@ const json = async (res: Response) => await res.json<{ deleted: boolean }>();
 // One INSERT per users-FK table; `a` is the member being deleted, `b` a
 // bystander. Every users column that can hold `a` does.
 const SEEDS: Record<string, Seed | null> = {
-  removal_responders: ({ a, t }) => [`INSERT INTO removal_responders (user_id, alert_email, added_by, created_at) VALUES (?, 'x@example.com', ?, ?)`, [a, a, t]],
-  removal_alerts: ({ a, t }) => [`INSERT INTO ncii_requests (id, locations, acting_for, good_faith, created_at, due_at, acked_by) VALUES (77, 'x', 'self', 1, ?, ?, ?);
-     INSERT INTO removal_alerts (request_id, step, user_id, channel, ok, created_at) VALUES (77, 0, ?, 'email', 1, ?)`, [t, t, a, a, t]],
   sessions: null, // forgeSession seeds it
   bans: ({ a, b, t }) => [`INSERT INTO bans (user_id, reason, created_at, created_by, revoked_by) VALUES (?, 'r', ?, ?, ?)`, [b, t, a, a]],
   post_archive: ({ a, t }) => [`INSERT INTO post_archive (original_post_id, author_id, author_name, body, created_at, deleted_at, deleted_because, deleted_by_user_id) VALUES (999, ?, 'alice', 'x', ?, ?, 'post-delete', ?)`, [a, t, t, a]],
   profile_reports: ({ a, b, t }) => [`INSERT INTO profile_reports (profile_user_id, reporter_id, reason, created_at) VALUES (?, ?, 'r', ?), (?, ?, 'r', ?)`, [a, b, t, b, a, t]],
   revoked_attachment_hashes: ({ a, t }) => [`INSERT INTO revoked_attachment_hashes (hash, revoked_at, revoked_by) VALUES ('h1', ?, ?)`, [t, a]],
   gifs: ({ a, t }) => [`INSERT INTO gifs (id, hash, uploader_id, mime, version, created_at) VALUES ('g1', 'h', ?, 'image/gif', 'v', ?)`, [a, t]],
-  // Avatar bytes in R2 (0145): the ledger row goes with the account and its key is queued for deletion.
-  r2_avatar_objects: ({ a, t }) => [`INSERT INTO r2_avatar_objects (user_id, version, size, sha256, stored_at) VALUES (?, 'v1', 1, ?, ?)`, [a, "a".repeat(64), t]],
   presence: ({ a, t }) => [`INSERT INTO presence (user_id, last_seen) VALUES (?, ?)`, [a, t]],
   chat_messages: ({ a, t }) => [`INSERT INTO chat_messages (user_id, body, created_at) VALUES (?, 'hi', ?)`, [a, t]],
   dm_threads: ({ a, b, t }) => [`INSERT INTO dm_threads (id, user_a, user_b, created_at) VALUES (1, ?, ?, ?)`, [Math.min(a, b), Math.max(a, b), t]],
@@ -61,8 +56,7 @@ const SEEDS: Record<string, Seed | null> = {
   posts: null, // seeded in seedEverything
   reactions: ({ a, p, t }) => [`INSERT INTO reactions (post_id, user_id, value, created_at) VALUES (?, ?, 'like', ?)`, [p.bob, a, t]],
   reports: ({ a, b, p, t }) => [`INSERT INTO reports (post_id, reporter_id, reason, created_at, resolved_by) VALUES (?, ?, 'r', ?, NULL), (?, ?, 'r', ?, ?)`, [p.bob, a, t, p.bob2, b, t, a]],
-  // alice edited her own post and bob's wiki post: bob's history has to stay.
-  post_edits: ({ a, p, t }) => [`INSERT INTO post_edits (post_id, editor_id, body, edited_at) VALUES (?, ?, 'old', ?), (?, ?, 'bob before', ?)`, [p.alice, a, t, p.bob, a, t]],
+  post_edits: ({ a, p, t }) => [`INSERT INTO post_edits (post_id, editor_id, body, edited_at) VALUES (?, ?, 'old', ?)`, [p.alice, a, t]],
   thread_subscriptions: ({ a, p, t }) => [`INSERT INTO thread_subscriptions (user_id, post_id, created_at) VALUES (?, ?, ?)`, [a, p.bob, t]],
   bookmarks: ({ a, p, t }) => [`INSERT INTO bookmarks (user_id, post_id, created_at) VALUES (?, ?, ?)`, [a, p.bob, t]],
   attachments: ({ a, p, t }) => [`INSERT INTO attachments (id, post_id, created_by, created_at, mime, version) VALUES ('at1', ?, ?, ?, 'image/png', 'v')`, [p.alice, a, t]],
@@ -91,9 +85,6 @@ const SEEDS: Record<string, Seed | null> = {
   chat_link_codes: ({ a, t }) => [`INSERT INTO chat_link_codes (code_hash, state_hash, user_id, expires_at) VALUES (?, ?, ?, ?)`, ["c".repeat(64), "s".repeat(64), a, t + 60]],
   // Sign-up consent record (migration 0107), gone with the account.
   member_facts: ({ a, t }) => [`INSERT OR REPLACE INTO member_facts (user_id, country, region, age_bracket, updated_at) VALUES (?, 'US', 'NY', '16-17', ?)`, [a, t]],
-  // Phone notifications (migration 0134), gone with the account.
-  push_subscriptions: ({ a, t }) => [`INSERT OR IGNORE INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) VALUES ('push-session', ?, 'c', ?, ?); INSERT INTO push_subscriptions (user_id, session_hash, endpoint, p256dh, auth, label, created_at) VALUES (?, 'push-session', 'https://fcm.googleapis.com/fcm/send/x', 'k', 'a', 'phone', ?)`, [a, t, t + 60, a, t]],
-  push_prefs: ({ a, t }) => [`INSERT INTO push_prefs (user_id, updated_at) VALUES (?, ?)`, [a, t]],
   signup_consents: ({ a, t }) => [`INSERT INTO signup_consents (user_id, country, detected_country, mode, items, notice_version, created_at) VALUES (?, 'KR', 'KR', 'itemized', 'terms,privacy,overseas', '2026-12-17', ?)`, [a, t]],
   // Optional recovery email (migration 0128), gone with the account.
   kid_tokens: ({ a, t }) => [`INSERT INTO kid_tokens (token_hash, purpose, user_id, created_at, expires_at) VALUES (?, 'parent', ?, ?, ?)`, ["k".repeat(64), a, t, t + 60]],
@@ -164,11 +155,6 @@ const SEEDS: Record<string, Seed | null> = {
   // TAKE IT DOWN (0129): alice decided a request and placed a hold (decider/placer go NULL, the records stay).
   // The hold names a post nobody deletes here, so its trigger never blocks this sweep.
   ncii_requests: ({ a, t }) => [`INSERT INTO ncii_requests (status, locations, acting_for, good_faith, created_at, due_at, decided_at, decided_by) VALUES ('declined', '/posts/1', 'self', 1, ?, ?, ?, ?)`, [t, t, t, a]],
-  // Fediverse (0240): alice opted out (goes with her account), blocked a server and
-  // approved an outside post (blocker/decider go NULL, the records stay).
-  fedi_member_prefs: ({ a, t }) => [`INSERT INTO fedi_member_prefs (user_id, opt_out, updated_at) VALUES (?, 1, ?)`, [a, t]],
-  fedi_blocks: ({ a, t }) => [`INSERT INTO fedi_blocks (kind, value, created_by, created_at) VALUES ('domain', 'spam.example', ?, ?)`, [a, t]],
-  fedi_remote_posts: ({ a, t }) => [`INSERT INTO fedi_remote_posts (ap_id, actor_id, domain, board, text, status, created_at, decided_by) VALUES ('https://remote.example/p/1', 'https://remote.example/u/x', 'remote.example', 'general', 'hi', 'visible', ?, ?)`, [t, a]],
   legal_holds: ({ a, t }) => [`INSERT INTO legal_holds (target_kind, target_id, created_by, created_at) VALUES ('post', 999999, ?, ?)`, [a, t]],
 };
 
@@ -248,14 +234,11 @@ test("POST /api/me/delete wipes the member from every users-FK table and leaves 
   }
   assert.deepEqual(sqlite.prepare("PRAGMA foreign_key_check").all(), []);
   // The bystander and their own root threads survive; the bystander's reply
-  // inside the member's thread goes with that thread, and no copy is kept.
+  // inside the member's thread goes with that thread and is archived.
   assert.equal(rows("SELECT COUNT(*) AS n FROM users WHERE id = ?", b), 1);
   assert.equal(rows("SELECT COUNT(*) AS n FROM posts WHERE id IN (?, ?)", p.bob, p.bob2), 2);
   assert.equal(rows("SELECT COUNT(*) AS n FROM posts WHERE id = ?", p.replyInAlice), 0);
-  assert.equal(rows("SELECT COUNT(*) AS n FROM post_archive WHERE original_post_id = ?", p.replyInAlice), 0);
-  // The edit alice made to bob's post stays in his history, under his name.
-  assert.deepEqual({ ...sqlite.prepare("SELECT post_id, editor_id, body FROM post_edits").get() }, { post_id: p.bob, editor_id: b, body: "bob before" });
-  assert.equal(rows("SELECT COUNT(*) AS n FROM post_edits"), 1);
+  assert.equal(rows("SELECT COUNT(*) AS n FROM post_archive WHERE original_post_id = ?", p.replyInAlice), 1);
   assert.equal(rows("SELECT COUNT(*) AS n FROM dm_messages WHERE id = 2"), 0); // the DM thread cascaded
   assert.equal(rows("SELECT COUNT(*) AS n FROM dm_groups WHERE id = 1"), 1); // creator SET NULL keeps the group
 });

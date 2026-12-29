@@ -178,7 +178,7 @@ async function subscriptionGate(request: Request, env: Env, subscriptionMatch: R
   const postId = Number(subscriptionMatch[1]);
   if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
   const post = await postById(env, postId, session.user.id);
-  if (!(await canViewPost(env, post, session.user)) || !post) throw new HttpError(404, "couldn't find that post.");
+  if (!post || !(await canViewPost(env, post, session.user))) throw new HttpError(404, "couldn't find that post.");
   // Root-only dimension (mirrors the board's root-only rule): a reply has no
   // subscription of its own — its thread root does.
   if (post.parent_id !== null && post.parent_id !== undefined) {
