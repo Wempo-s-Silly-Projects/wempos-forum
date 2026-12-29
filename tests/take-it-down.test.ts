@@ -26,7 +26,7 @@ import assert from "node:assert/strict";
 import { makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
 import { cleanTakeItDownRequest, clearOldTakeItDownContacts, readPostIds, CONTACT_RETENTION_SECONDS, TAKE_IT_DOWN_DEADLINE_SECONDS } from "../api/take-it-down.ts";
-import { isNciiBlockedHash } from "../api/attachments.ts";
+import { isNciiBlockedHash } from "../api/core/removed-images.ts";
 import { postIdsIn, prefilledLocation, takeItDownBody, takeItDownHref } from "#client/safety-notices.js";
 
 const GOOD = { locations: "https://wempos-forum.com/posts/1", actingFor: "self", goodFaith: true, details: "", signature: "Sam Example", contact: "sam@example.com" };
@@ -118,7 +118,7 @@ test("removal hides the posts, deletes identical copies elsewhere and blocks the
   assert.equal(env.__sqlite.prepare("SELECT visibility FROM posts WHERE id = ?").get(target)?.visibility, "hidden");
   assert.equal(count(env, "SELECT COUNT(*) AS n FROM attachments WHERE hash = 'hash-a'"), 0);
   assert.equal(count(env, "SELECT COUNT(*) AS n FROM attachments WHERE hash = 'hash-b'"), 1, "other images untouched");
-  assert.equal(await isNciiBlockedHash(env.FORUM_DB as never, "hash-a"), true);
+  assert.equal(await isNciiBlockedHash(env.FORUM_DB, "hash-a"), true);
   assert.equal(count(env, "SELECT COUNT(*) AS n FROM revoked_attachment_hashes WHERE hash = 'hash-a'"), 1);
   const [request] = await list(env, owner);
   assert.equal(request?.status, "removed");
@@ -188,6 +188,8 @@ test("client helpers: report-menu link, prefill, body and post ids", () => {
   assert.equal(prefilledLocation("?post=42", "https://wempos-forum.com"), "https://wempos-forum.com/posts/42");
   assert.equal(prefilledLocation("?post=abc", "https://wempos-forum.com"), "");
   const values = new Map<string, string>([["locations", "x"], ["actingFor", "self"], ["goodFaith", "on"], ["signature", "S"], ["contact", "c"]]);
-  assert.equal(takeItDownBody(values as never).goodFaith, true);
+  assert.equal(takeItDownBody(values).goodFaith, true);
   assert.deepEqual(postIdsIn("see /posts/12 and https://wempos-forum.com/posts/15#r and /posts/12"), [12, 15]);
+  // A reply link means the reply, never the thread it's in.
+  assert.deepEqual(postIdsIn("https://wempos-forum.com/posts/12#reply-34\n/posts/7?x=1#reply-8, /posts/12#other"), [34, 8, 12]);
 });

@@ -130,15 +130,15 @@ export function publicReplyCountSql(extraWhere = "") {
 
 export const PUBLIC_REPLY_COUNT_SQL = publicReplyCountSql();
 
-const SITEMAP_POSTS_SQL =
-  "SELECT p.id, MAX(p.created_at, COALESCE(p.edited_at, 0)) AS lastmod FROM posts p " +
+export const SITEMAP_POSTS_SQL =
+  "SELECT p.id, p.board, MAX(p.created_at, COALESCE(p.edited_at, 0)) AS lastmod FROM posts p " +
   "WHERE " + PUBLIC_ROOT_WHERE + " ORDER BY p.id DESC LIMIT ?";
 
 // v5.96.0 B4: each board's latest public activity (the same public-root
 // created/edited time the thread entries use, so a hidden or banned post
 // never moves a date). Member profiles are no longer listed (privacy: the
 // sitemap does not advertise members to crawlers).
-const SITEMAP_BOARD_LASTMOD_SQL =
+export const SITEMAP_BOARD_LASTMOD_SQL =
   "SELECT p.board, MAX(MAX(p.created_at, COALESCE(p.edited_at, 0))) AS lastmod FROM posts p " +
   "WHERE " + PUBLIC_ROOT_WHERE + " GROUP BY p.board";
 
@@ -148,9 +148,18 @@ type DocumentRoute = (request: Request, env: Env, origin: string) => Response | 
 interface RespondOptions { status?: number; cache?: string; extra?: Record<string, string> }
 export type MarkdownTarget = { kind: "home" } | { kind: "board"; board: string } | { kind: "post"; id: number };
 
+// Cost work (2026-12): left alone, SQLite picked idx_posts_feed, computed
+// both reply counts for EVERY public root and sorted them all (~5,000 rows
+// read per feed). INDEXED BY pins the (parent_id, visibility[, board],
+// last_activity_at DESC, id DESC) index from migration 0150: SQLite walks
+// it in feed order, filters as it goes, stops at LIMIT, and computes the
+// correlated reply counts only for the rows it returns. Same WHERE, same
+// ORDER BY, same binds ([board,] limit), so the same rows in the same order.
 export function feedSql(withBoard: boolean): string {
+  const index = withBoard ? "idx_posts_root_board_activity" : "idx_posts_root_activity";
   return "SELECT p.id, p.body, p.board, p.created_at, u.username AS author_username, " +
-    PUBLIC_REPLY_COUNT_SQL + " AS reply_count FROM posts p JOIN users u ON u.id = p.author_id " +
+    PUBLIC_REPLY_COUNT_SQL + " AS reply_count FROM posts p INDEXED BY " + index +
+    " JOIN users u ON u.id = p.author_id " +
     "WHERE " + PUBLIC_ROOT_WHERE + (withBoard ? " AND p.board = ?" : "") +
     " ORDER BY p.last_activity_at DESC, p.id DESC LIMIT ?";
 }
@@ -428,16 +437,31 @@ function urlEntry(loc: string, lastmod: string | null): string {
     (lastmod ? "<lastmod>" + xmlEscape(lastmod) + "</lastmod>" : "") + "</url>";
 }
 
+// Each board's latest public-root lastmod. Under the cap the posts list
+// already holds every public root (same WHERE), so the per-board maximum is
+// taken from it in JS: the GROUP BY re-read the whole posts table (~1,500
+// rows a hit) for numbers already in hand. At the cap some roots are
+// missing from the list, so the full GROUP BY runs as before.
+export async function sitemapBoardLastmod(env: Env, posts: readonly Row[], postCap: number): Promise<Map<unknown, number>> {
+  if (posts.length >= postCap) {
+    const rows = (await forumDb(env).prepare(SITEMAP_BOARD_LASTMOD_SQL).all<Row>()).results || [];
+    return new Map(rows.map((row): [unknown, number] => [row.board, Number(row.lastmod) || 0]));
+  }
+  const latest = new Map<unknown, number>();
+  for (const row of posts) {
+    const lastmod = Number(row.lastmod) || 0;
+    latest.set(row.board, Math.max(latest.get(row.board) ?? 0, lastmod));
+  }
+  return latest;
+}
+
 export async function buildSitemap(env: Env, origin: string): Promise<string> {
   const fixedCount = 2 + BOARD_VALUES.length;
-  const [boardRows, postRows] = await Promise.all([
-    forumDb(env).prepare(SITEMAP_BOARD_LASTMOD_SQL).all<Row>(),
-    forumDb(env).prepare(SITEMAP_POSTS_SQL).bind(SITEMAP_URL_CAP - fixedCount).all<Row>(),
-  ]);
-  const boardLastmod = new Map((boardRows.results || []).map((row): [unknown, number] => [row.board, Number(row.lastmod) || 0]));
+  const postCap = SITEMAP_URL_CAP - fixedCount;
+  const posts = (await forumDb(env).prepare(SITEMAP_POSTS_SQL).bind(postCap).all<Row>()).results || [];
+  const boardLastmod = await sitemapBoardLastmod(env, posts, postCap);
   const siteLastmod = Math.max(0, ...boardLastmod.values());
   const dated = (seconds: number | undefined): string | null => (seconds ? isoDate(seconds) : null);
-  const posts = postRows.results || [];
   const entries = [
     urlEntry(origin + "/", dated(siteLastmod)),
     ...BOARD_VALUES.map((slug) => urlEntry(origin + "/c/" + slug, dated(boardLastmod.get(slug)))),
@@ -476,10 +500,24 @@ export function serverCard(env: Env, origin: string) {
   };
 }
 
-// Accounts unset (a self-hosted copy that has not configured ACCOUNTS_ORIGIN
-// yet) names no address rather than someone else's.
+// Accounts unset (a self-hosted copy): people sign in on the forum itself, so
+// the section describes that and never mentions Wempo Accounts.
+function peopleSignIn(origin: string, accounts: string): string {
+  if (!accounts) {
+    return `## People: sign in on this forum
+
+Humans sign in at ${origin}/signin with the forum's own accounts. Posting,
+reacting, and every other write needs that browser session.`;
+  }
+  return `## People: sign in through Wempo Accounts
+
+Humans sign in at Wempo Accounts (${accounts}). After sign-in, Accounts
+sends the browser back to the forum with a one-time code that the forum
+redeems for its own session cookie. Posting, reacting, and every other write
+needs that browser session.`;
+}
+
 export function authMarkdown(origin: string, accounts: string): string {
-  const accountsAt = accounts ? "Wempo Accounts (" + accounts + ")" : "Wempo Accounts";
   return `# Wempo's Forum auth.md
 
 How authentication works on ${origin}, for people and for automated agents.
@@ -507,12 +545,7 @@ Public, unauthenticated read surfaces:
 
 Hidden posts and content by banned members are never served on any of these.
 
-## People: sign in through Wempo Accounts
-
-Humans sign in at ${accountsAt}. After sign-in, Accounts
-sends the browser back to the forum with a one-time code that the forum
-redeems for its own session cookie. Posting, reacting, and every other write
-needs that browser session.
+${peopleSignIn(origin, accounts)}
 
 ## Agent registration and provisioning
 
@@ -805,6 +838,19 @@ const OPENAPI_PATHS = {
           type: "object",
           required: ["version", "commit"],
           properties: { version: { type: "string" }, commit: { type: "string" } },
+        }),
+      },
+    },
+  },
+  "/api/version/schema": {
+    get: {
+      operationId: "getSchemaVersion",
+      summary: "Names of the database migrations applied on this forum",
+      responses: {
+        200: okJson({
+          type: "object",
+          required: ["migrations"],
+          properties: { migrations: { type: "array", items: { type: "string" } } },
         }),
       },
     },

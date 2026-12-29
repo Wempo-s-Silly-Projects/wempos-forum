@@ -1,0 +1,13 @@
+diff --git a/api/blocks.ts b/api/blocks.ts
+index 992028a..a23a6c6 100644
+--- a/api/blocks.ts
++++ b/api/blocks.ts
+@@ -69,7 +69,7 @@ export async function handleBlockRoutes(
+       ).bind(session.user.id, targetId, nowSeconds()),
+       unfollowPairStatement(db, Number(session.user.id), targetId),
+     ]);
+-    return json({ blocked: true });
++    return json({ isBlocked: true });
+   }
+   if (path === "/api/me/blocks" && method === "GET") {
+     const user = (await requireSignedInRead(request, env)).user;

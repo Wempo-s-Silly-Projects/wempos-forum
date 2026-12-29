@@ -24,11 +24,11 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeEnv, type TestEnv } from "./helpers/d1.ts";
+import { countQueries, makeEnv, type TestEnv } from "./helpers/d1.ts";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/seed.ts";
 import { asFake, makeFakeDocument, toDom, type FakeDocument, type FakeNode } from "./helpers/fake-dom.ts";
 import {
-  BOOKMARK_REMINDER_LABEL, MAX_REMINDER_LIST, MAX_PENDING_REMINDERS, runDueBookmarkReminders,
+  BOOKMARK_REMINDER_LABEL, MAX_REMINDER_LIST, REMINDER_BATCH, MAX_PENDING_REMINDERS, runDueBookmarkReminders,
 } from "../api/bookmark-reminders.ts";
 import { attachBookmarkReminders, presetTime } from "#client/bookmark-reminders.js";
 
@@ -125,6 +125,61 @@ test("the sweep drops a reminder whose bookmark is gone or whose post is hidden 
   await remind(env, ann, reply, nowSec() + 120);
   env.__sqlite.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, 1)").run(bob.id, ann.id);
   assert.deepEqual(await runDueBookmarkReminders(env, nowSec() + 200), { sent: 0, dropped: 1 });
+});
+
+test("an admin's reminder on a hidden post still goes out, like the owner's", async () => {
+  const { env, bob, admin, post } = await setup();
+  const staff = await person(env, "moderator"); // stored name for the admin tier
+  for (const who of [admin, staff, bob]) { await save(env, who, post); await remind(env, who, post, nowSec() + 120); }
+  env.__sqlite.prepare("UPDATE posts SET visibility = 'hidden' WHERE id = ?").run(post);
+  assert.deepEqual(await runDueBookmarkReminders(env, nowSec() + 200), { sent: 2, dropped: 1 });
+  assert.equal(pings(env, staff.id).length, 1);
+  assert.equal(pings(env, admin.id).length, 1);
+});
+
+// The free plan allows 50 D1 queries per run, shared with everything else on
+// the minute tick.
+test("a busy minute stays well under the query limit, and nobody's reminder is lost", async () => {
+  const { env, reply } = await setup();
+  const people: Person[] = [];
+  for (let i = 0; i < REMINDER_BATCH; i++) people.push(await person(env));
+  for (const [i, who] of people.entries()) {
+    env.__sqlite.prepare("INSERT INTO bookmarks (user_id, post_id, created_at) VALUES (?, ?, 1)").run(who.id, reply);
+    env.__sqlite.prepare("INSERT INTO bookmark_reminders (user_id, post_id, remind_at, set_at) VALUES (?, ?, ?, 1)").run(who.id, reply, 100 + i);
+  }
+  let sent = 0;
+  for (let minute = 0; minute < REMINDER_BATCH && pending(env) > 0; minute++) {
+    const { watched, queries } = countQueries(env);
+    sent += (await runDueBookmarkReminders(watched, nowSec())).sent;
+    assert.ok(queries() > 0 && queries() <= 30, `used ${queries()} queries`);
+  }
+  assert.equal(sent, REMINDER_BATCH);
+  assert.ok(people.every((who) => pings(env, who.id).length === 1));
+});
+
+test("a post deleted or a reminder cancelled mid-run is skipped, and everyone else's still goes out", async () => {
+  const { env, ann, bob, admin, post, reply } = await setup();
+  for (const [who, id] of [[ann, reply], [bob, post], [admin, post]] as const) {
+    await save(env, who, id);
+    await remind(env, who, id, nowSec() + 120);
+  }
+  // At the last moment, right before the batch runs.
+  const db = new Proxy(env.FORUM_DB, {
+    get(target, key) {
+      const value: unknown = Reflect.get(target, key, target);
+      if (typeof value !== "function") return value;
+      return (...args: unknown[]): unknown => {
+        if (key === "batch") {
+          env.__sqlite.prepare("DELETE FROM posts WHERE id = ?").run(reply);
+          env.__sqlite.prepare("DELETE FROM bookmark_reminders WHERE user_id = ?").run(admin.id);
+        }
+        return Reflect.apply(value, target, args);
+      };
+    },
+  });
+  assert.deepEqual(await runDueBookmarkReminders({ ...env, FORUM_DB: db }, nowSec() + 200), { sent: 1, dropped: 2 });
+  assert.deepEqual([ann, bob, admin].map((who) => pings(env, who.id).length), [0, 1, 0]);
+  assert.equal(pending(env), 0);
 });
 
 test("no reminders on posts you can't see; list limits and bad input", async () => {

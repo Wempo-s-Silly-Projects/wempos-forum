@@ -50,6 +50,7 @@ const GUEST_API_PATHS = new Set([
   "/api/setup",
   "/api/setup/status",
   "/api/version",
+  "/api/version/schema",
   "/api/branding",
   "/api/vitals",
   "/api/client-errors",
@@ -57,7 +58,7 @@ const GUEST_API_PATHS = new Set([
   // able to ask, account or not.
   "/api/take-it-down",
 ]);
-const GUEST_API_PREFIXES = ["/api/auth/", "/api/relay/", "/api/chat-link/", "/api/automod/", "/api/key/", "/api/legal/"];
+const GUEST_API_PREFIXES = ["/api/auth/", "/api/chat-link/", "/api/automod/", "/api/key/", "/api/legal/"];
 
 export const guestApiAllowed = (path: string): boolean =>
   GUEST_API_PATHS.has(path) || GUEST_API_PREFIXES.some((prefix) => path.startsWith(prefix));
@@ -129,13 +130,20 @@ export async function loginRequiredAgentResponse(
   );
 }
 
+// Browser features that ask the server something on every page, the sign-in
+// page included. A guest at a closed forum only gets a 403 for them, so their
+// page isn't told about them (signing in always loads a fresh page).
+const MEMBERS_ONLY_FEATURES: readonly string[] = ["site-texts", "banner", "custom-sidebar-sections"];
+export const featuresForGuest = (ids: readonly string[]): string[] => ids.filter((id) => !MEMBERS_ONLY_FEATURES.includes(id));
+
 // settingsForVisitor(request, env, settings) -> the public settings a guest
 // may see while login_required is on: only the switch itself, so the
 // sign-in page knows to stay put (GHSA-5f4f-35fx-gqhq: no global notice),
 // plus invite_only when it's on, so the sign-up form asks for a code, and the
 // terms and privacy links (G16), which someone signing up should be able to
-// read. Links the owner chose, never forum content.
-const GUEST_VISIBLE_LINKS = ["tos_url", "privacy_policy_url"];
+// read. Links the owner chose, never forum content. The forum's language comes
+// along, so the sign-in page is in it too.
+const GUEST_VISIBLE_LINKS = ["tos_url", "privacy_policy_url", "default_locale"];
 // The sign-up rules too: the form reads them for its length checks, and the
 // server already spells them out in its refusals, so they hide nothing.
 const GUEST_VISIBLE_RULES = ["min_username_length", "max_username_length", "min_password_length", "password_unique_characters"];

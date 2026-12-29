@@ -21,13 +21,14 @@
 import { loadCommunityEmoji, onCommunityEmojiChange, upgradeCommunityShortcodes } from "./community-emoji.ts";
 import { isServerOnlyPath, otherHostUrl } from "./admin-host.ts";
 import { api, fieldOf, setCsrfToken } from "./api.ts";
+import { holdFirstScreen } from "./first-screen.ts";
 import { i18nReady, t } from "./i18n.ts";
 import { createVersionProbe, reloadIfStaleBuild } from "./build-guard.ts";
 import { prepareRouteModule } from "./route-preparation.ts";
 import { addText } from "./forms.ts";
 import { renderBannedScreen } from "./banned.ts";
 import { boardLabel } from "./boards.ts";
-import { isPlainLeftClick, routeModuleId, startRouter } from "./router.ts";
+import { isPlainLeftClick, OPT_IN_PAGE_MODULES, routeModuleId, startRouter } from "./router.ts";
 import { buildNotFoundLinks } from "./not-found.ts";
 import { applyCornerPreference, initTheme } from "./theme.ts";
 // v4.0 plan 4 Task 1: the shell singletons + panel helpers live in dom.js.
@@ -54,6 +55,7 @@ import {
   loadedRouteModule,
 } from "./route-modules.ts";
 import type { RouteModule } from "./route-modules.ts";
+import type { SetupLock } from "./routes/auth.ts";
 import type { AppRoute } from "./state.ts";
 import type { AccountsV2Status } from "./accounts-v2.ts";
 import { showFactsPrompt } from "./member-facts.ts";
@@ -103,7 +105,7 @@ import { createTabSync } from "./tab-sync.ts";
 import { updateBell } from "./notifications.ts";
 import { paintSourceLink } from "./source-link.ts";
 // Module-owned pages exist only while their module is on (site-modules-off meta).
-import { siteModuleOn } from "./site-modules.ts";
+import { siteModuleOn, siteModuleOptedIn } from "./site-modules.ts";
 import { userCardClick } from "./user-card.ts";
 import { guestMustSignIn, paintGlobalNotice, paintLegalLinks } from "./site-settings.ts";
 import { loadBanner } from "./banner.ts";
@@ -111,6 +113,9 @@ import { paintBetaBanner } from "./beta-banner.ts";
 import { attachRecentSearches } from "./recent-searches.ts";
 import { wireSkipLink } from "./skip-link.ts";
 import { registerServiceWorker } from "./sw-register.ts";
+import { keepPushFresh, pushMember } from "./push-settings.ts";
+import { renderOfflineFallback, startOfflineSync, syncOfflineSession } from "./offline-app.ts";
+import { followLive, liveConnected, onLive } from "./live.ts";
 import { captureMoreFocus, restoreMoreFocus } from "./thread-actions.ts";
 // Batch J: route progress bar, after-render polish, global shortcuts,
 // the hiding header on small screens and badge tooltips.
@@ -125,16 +130,18 @@ const routeProgress = createRouteProgress();
 // fun-gate.js imports fun/ only once a switch is on.
 import { enhanceFunView, noteUnreadCount, startFunExtras } from "./fun-gate.ts";
 import { syncAutoTranslateFromSession } from "./auto-translate-pref.ts";
+import { startSharedPoll } from "./shared-poll.ts";
 
 // One /api/version answer per minute, shared by the route guard, the
 // version tag and the stale-build timer (each ask is a Worker request).
 interface VersionInfo { readonly version?: unknown; readonly commit?: unknown }
-const versionProbe = createVersionProbe({ api }) as () => Promise<VersionInfo | null | undefined>;
+const versionProbe = createVersionProbe({ api, held: document.documentElement.dataset.heldBuild }) as () => Promise<VersionInfo | null | undefined>;
 
 interface SetupStatus {
   readonly required?: unknown;
   readonly secretConfigured?: unknown;
   readonly passwordSecurityConfigured?: unknown;
+  readonly selfHosted?: unknown;
 }
 interface SessionUser {
   readonly id?: number | string;
@@ -153,7 +160,8 @@ interface Session {
 interface RouteContext {
   readonly session: Session;
   readonly setupRequired: unknown;
-  readonly setupConfigured: unknown;
+  readonly setupLock: SetupLock;
+  readonly selfHosted: unknown;
 }
 // The render function each ROUTE_OWNERS module exports (route-modules.ts).
 interface RouteViews extends RouteModule {
@@ -205,13 +213,15 @@ function readSetupStatus(): Promise<SetupStatus> {
   });
 }
 
+const servedBuild = (): string => document.querySelector<HTMLMetaElement>('meta[name="app-build"]')?.content || "";
+
 async function prepareRouteContext(version: unknown): Promise<RouteContext | null> {
   const [sessionReply, setup, staleBuild] = await Promise.all([
     api("/api/session"),
     readSetupStatus(),
     reloadIfStaleBuild({
       api: versionProbe,
-      servedBuild: document.querySelector<HTMLMetaElement>('meta[name="app-build"]')?.content || "",
+      servedBuild: servedBuild(),
       reload: () => location.reload(),
     }),
   ]);
@@ -229,6 +239,13 @@ async function prepareRouteContext(version: unknown): Promise<RouteContext | nul
     if (version !== state.renderVersion) return null;
   }
   state.currentUser = session.user;
+  // Offline copies + reply outbox belong to this member (wiped on a change).
+  syncOfflineSession(session.user);
+  if (pushFreshFor !== session.csrfToken) {
+    pushFreshFor = session.csrfToken;
+    const { user, csrfToken } = session;
+    (user ? pushMember(user.id, csrfToken) : Promise.resolve(null)).then((who) => keepPushFresh(who)).catch(() => {});
+  }
   // Auto-translate off switch: a member's account choice wins on this device.
   syncAutoTranslateFromSession(session.user);
   markSessionKnown();
@@ -253,7 +270,8 @@ async function prepareRouteContext(version: unknown): Promise<RouteContext | nul
   return {
     session,
     setupRequired: setup.required,
-    setupConfigured: setup.secretConfigured && setup.passwordSecurityConfigured,
+    setupLock: !setup.passwordSecurityConfigured ? "secrets" : setup.secretConfigured ? "open" : "code",
+    selfHosted: setup.selfHosted === true,
   };
 }
 
@@ -378,6 +396,8 @@ function installClientErrorReporting() {
   });
 }
 
+const pageModuleOn = (id: string): boolean => (OPT_IN_PAGE_MODULES.includes(id) ? siteModuleOptedIn(id) : siteModuleOn(id));
+
 async function renderRoute(route: AppRoute): Promise<void> {
   const main = mainContent();
   // The admin panel has its own host (2026-12-17): the desk opens there, and
@@ -389,7 +409,7 @@ async function renderRoute(route: AppRoute): Promise<void> {
   }
   // An off module's page is the not-found page; its module never loads.
   const pageModule = routeModuleId(route.name);
-  if (pageModule && !siteModuleOn(pageModule)) return renderRoute({ name: "not-found" });
+  if (pageModule && !pageModuleOn(pageModule)) return renderRoute({ name: "not-found" });
   const version = ++state.renderVersion;
   // Reading progress (wave 5.26 F2): the bar and its listeners leave too.
   stopReadingProgress();
@@ -412,7 +432,9 @@ async function renderRoute(route: AppRoute): Promise<void> {
   // v5.84: a profile theme can only be applied once routes/profile.js has
   // loaded; before that there is nothing to clear.
   (loadedRouteModule("profile") as ProfileThemeModule | null)?.clearProfileTheme();
-  main.replaceChildren();
+  // First screen: the server's painted posts stay until this render's own
+  // content goes in (first-screen.ts), instead of a blank main meanwhile.
+  if (!holdFirstScreen(main)) main.replaceChildren();
   setMessage();
 
   // A deploy can happen while this tab is open. Check its build stamp
@@ -435,6 +457,7 @@ async function renderRoute(route: AppRoute): Promise<void> {
   if (version !== state.renderVersion) return;
   setRouteTitle(route);
   applyTabUnread(document, state.unreadNotifications, pageStorage());
+  followLive(context.session.user, route.name);
   bus.emit(EVENTS.unread, "notifications", state.unreadNotifications);
 
   // `view` is the route's own module (route-modules.js ROUTE_OWNERS); only
@@ -467,7 +490,7 @@ async function renderRoute(route: AppRoute): Promise<void> {
     filter: () => renderFilterRoute(route, context, version),
     top: () => renderTopRoute(route, context, version),
     "published-page": () => renderPublishedPageRoute(route, version),
-    "mcp-setup": () => renderMcpSetupRoute(),
+    "mcp-setup": () => renderMcpSetupRoute(version),
     tags: () => renderTagsRoute(context, version),
     tag: () => renderTagRoute(route, context, version),
     category: () => renderCategoryRoute(route, context, version),
@@ -509,7 +532,7 @@ async function submitForm(form: HTMLFormElement) {
     ...wallFormHandlers,
     ...passkeyFormHandlers,
     ...recoveryEmailFormHandlers,
-    "accounts-v2-upgrade": (_form: HTMLFormElement, formText: (name: string) => string) => submitAccountsV2Upgrade(formText, {
+    "accounts-v2-upgrade": (form: HTMLFormElement, formText: (name: string) => string) => submitAccountsV2Upgrade(form, formText, {
       rerender: () => state.renderRoute?.(state.activeRoute),
       setMessage,
     }),
@@ -700,14 +723,17 @@ function showBootSignInCard() {
 // Batch K: sign-out, theme and unread counts follow across this browser's
 // tabs. Another tab signing out reloads this one into the signed-out view;
 // another tab reading notifications repaints this tab's bell.
+// The live connection says it too, when a notification comes in.
 function startTabSync() {
-  createTabSync({ bus });
-  bus.on(EVENTS.remoteSignout, () => window.location.reload());
-  bus.on(EVENTS.remoteUnread, (source, count) => {
-    if (source !== "notifications" || !state.currentUser) return;
+  const showUnread = (count: number) => {
+    if (!state.currentUser) return;
     state.unreadNotifications = count;
     updateBell(count);
-  });
+  };
+  createTabSync({ bus });
+  bus.on(EVENTS.remoteSignout, () => window.location.reload());
+  bus.on(EVENTS.remoteUnread, (source, count) => { if (source === "notifications") showUnread(count); });
+  onLive("unread", ({ count }) => showUnread(count));
 }
 
 async function boot() {
@@ -730,6 +756,8 @@ async function boot() {
     fillVersionTag().catch(() => {});
     // Batch K: static-asset cache + offline page, versioned by the build stamp.
     registerServiceWorker().catch(() => {});
+    // Saved threads re-check + waiting replies go out whenever we're online.
+    startOfflineSync();
     startTabSync();
     // The §4b door-swap: the forum has no
     // password sign-in UI anymore, so a signed-out open carrying
@@ -749,11 +777,21 @@ async function boot() {
     // background, and upgrade already-painted posts when the set changes.
     onCommunityEmojiChange(() => { upgradeCommunityShortcodes(document); });
     void loadCommunityEmoji();
+    let pageStart = true;
     state.router = startRouter((route) => {
       // Batch J: the progress bar runs for the whole route (fetch + paint);
-      // a newer route's start simply carries the same bar on.
-      void routeProgress.start();
-      renderRoute(route).finally(() => routeProgress.done()).catch((error) => {
+      // a newer route's start simply carries the same bar on. Not for the page
+      // start: the browser shows its own progress there, and the bar's library
+      // would only share the line with the content.
+      const bar = pageStart ? null : routeProgress;
+      pageStart = false;
+      void bar?.start();
+      renderRoute(route).finally(() => bar?.done()).catch(async (error) => {
+        // No signal: a saved thread (or the saved list) instead of an error.
+        if (await renderOfflineFallback(route, error).catch(() => false)) return;
+        // A deploy landed under this tab and sw.js refused the new build's
+        // module: start over on the new build. Asked fresh, not from the probe.
+        if (await reloadIfStaleBuild({ api, servedBuild: servedBuild(), reload: () => location.reload() })) return;
         reportClientError("route-render", error, route.name);
         setMessage(error.message, true);
         const main = mainContent();
@@ -812,26 +850,41 @@ async function fillVersionTag() {
   const served = document.querySelector<HTMLMetaElement>('meta[name="app-build"]')?.content || "";
   const live = [typeof info?.version === "string" ? info.version : "", commit].filter(Boolean).join("@");
   if (served && live && served !== live) showStaleBuildBanner();
+  // A live connection names the build itself, so those tabs don't ask.
+  onLive("build", ({ build }) => { if (served && build !== served) showStaleBuildBanner(); });
   if (!live || staleBuildBannerShown) return;
   // The stamp only drifts AFTER the tab has been open across a deploy — a
   // boot-time check alone would always match. Re-check on a slow timer that
   // sleeps in background tabs and stops once the banner is up: each check is
-  // a Worker request against the free plan's daily cap.
-  const timer = setInterval(() => {
-    if (staleBuildBannerShown) { clearInterval(timer); return; }
-    if (document.hidden) return;
-    versionProbe().then((info) => {
-      const now = [typeof info?.version === "string" ? info.version : "",
-        typeof info?.commit === "string" ? info.commit : ""].filter(Boolean).join("@");
+  // a Worker request against the free plan's daily cap, so every open tab of
+  // this browser shares one (shared-poll.ts, docs/request-budget.md).
+  // The boot answer above was already checked (with its "no stamp" guard);
+  // only later answers run the drift check, as the old timer's did.
+  let bootAnswer = true;
+  let poll: { stop(): void } | null = null;
+  poll = startSharedPoll({
+    key: "version",
+    intervalMs: STALE_BUILD_POLL_MS,
+    load: versionProbe,
+    primed: { value: info },
+    paused: () => staleBuildBannerShown || liveConnected(),
+    apply: (result) => {
+      if (bootAnswer) { bootAnswer = false; return; }
+      if (staleBuildBannerShown) { poll?.stop(); return; }
+      if (!result.ok) return;
+      const latest = result.value;
+      const now = [typeof latest?.version === "string" ? latest.version : "",
+        typeof latest?.commit === "string" ? latest.commit : ""].filter(Boolean).join("@");
       if (now && now !== served) showStaleBuildBanner();
-    }).catch(() => { /* transient */ });
-  }, STALE_BUILD_POLL_MS);
-  (timer as unknown as { unref?: () => void }).unref?.();
+    },
+  });
 }
 
 // The banner shows once per page load; the reload button is a plain
 // location.reload() and the copy rides textContent — the CSP stays pure.
 let staleBuildBannerShown = false;
+// The service worker's words are handed over once per page load.
+let pushFreshFor: unknown = null;
 function showStaleBuildBanner() {
   if (staleBuildBannerShown || document.querySelector(".stale-build-banner")) return;
   staleBuildBannerShown = true;

@@ -5,21 +5,23 @@ on:
     types: [opened, synchronize, ready_for_review, reopened]
     # Optional: Only run on specific file changes
     # paths:
-    #   - "src/**/*.ts"
-    #   - "src/**/*.tsx"
-    #   - "src/**/*.js"
-    #   - "src/**/*.jsx"
+    #   - "api/**/*.js"
+    #   - "public/js/**/*.js"
+    #   - "scripts/**/*.js"
 
 # Each job asks for exactly the scopes it needs; nothing else gets a token.
 permissions: {}
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  # Only a superseded pull-request run is cancelled; runs on main finish.
+  # Only a superseded pull-request run is cancelled; runs on development finish.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   claude-review:
+    # Not on every push to a draft. "ready_for_review" above runs it once the
+    # draft is marked ready.
+    if: ${{ !github.event.pull_request.draft }}
     # Optional: Filter by PR author
     # if: |
     #   github.event.pull_request.user.login == 'external-contributor' ||

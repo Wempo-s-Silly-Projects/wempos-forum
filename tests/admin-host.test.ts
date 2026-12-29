@@ -59,6 +59,17 @@ test("the admin host serves the desk and sends other pages back to the forum", a
   assert.match(html, /<meta name="site-origin" content="https:\/\/wempos-forum\.com">/);
 });
 
+test("a forum opened on this machine never redirects to the live admin host", async () => {
+  for (const local of ["http://localhost:8787", "http://127.0.0.1:8787", "http://forum.localhost:8787"]) {
+    const desk = await fetchAt(env(), local + "/admin", { headers: { Accept: "text/html" } });
+    assert.equal(desk.status, 200, local);
+    assert.equal(desk.headers.get("Location"), null);
+    assert.doesNotMatch(await desk.text(), /name="admin-origin"/, "the client's links stay local too");
+  }
+  const localAdmin = makeEnv({ SITE_ORIGIN: "http://forum.localhost:8787", ADMIN_ORIGIN: "http://admin.forum.localhost:8787" });
+  assert.equal((await fetchAt(localAdmin, "http://forum.localhost:8787/admin")).headers.get("Location"), "http://admin.forum.localhost:8787/admin");
+});
+
 test("without ADMIN_ORIGIN the desk stays at /admin and no handoff exists", async () => {
   const e = makeEnv({ SITE_ORIGIN: FORUM });
   const desk = await fetchAt(e, FORUM + "/admin", { headers: { Accept: "text/html" } });
@@ -94,6 +105,22 @@ test("an admin goes through the handoff and gets an admin-host session", async (
   const me = await (await fetchAt(e, ADMIN + "/api/session", { headers: { Cookie: sessionCookie } })).json<{ user: { username: string; role: string } }>();
   assert.equal(me.user.username, "Deskmoderator");
   assert.equal(me.user.role, "admin");
+});
+
+test("a sign-in-required forum still shows the admin host's door, and nothing else", async () => {
+  const e = env();
+  const owner = forgeSession(e.__sqlite, await seedUser(e.__sqlite, { username: "Doorowner", role: "admin" }));
+  const saved = await fetchAt(e, ADMIN + "/api/admin/settings", {
+    method: "PUT", body: JSON.stringify({ key: "login_required", value: true }),
+    headers: { Cookie: owner.cookie, "X-CSRF-Token": owner.csrf, "Content-Type": "application/json", Origin: ADMIN },
+  });
+  assert.equal(saved.status, 200);
+  const html = { headers: { Accept: "text/html" } };
+  const door = await fetchAt(e, ADMIN + "/admin", html);
+  assert.equal(door.status, 200, "an owner whose admin session ran out can start the sign-in trip");
+  assert.match(await door.text(), /login_required/);
+  assert.equal((await fetchAt(e, ADMIN + "/api/admin/settings")).status, 403);
+  assert.equal((await fetchAt(e, FORUM + "/leaderboard", html)).headers.get("Location"), "/signin");
 });
 
 test("members, guests and cross-site trips never get a ticket", async () => {
@@ -173,6 +200,7 @@ test("the sign-in handoff link is a real page load, not a router navigation", ()
   // it from the admin host to the forum host, where it was a 404.
   assert.equal(isServerOnlyPath(new URL(handoffStartHref({ pathname: "/admin/branding" }), "https://x").pathname), true);
   assert.equal(isServerOnlyPath("/admin-handoff/redeem"), true);
+  assert.equal(isServerOnlyPath("/site-lock"), true);
   assert.equal(isServerOnlyPath("/admin"), false);
   assert.equal(isServerOnlyPath("/admin-handoffs"), false);
   const app = readFileSync(new URL("../src/client/app.ts", import.meta.url), "utf8");

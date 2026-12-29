@@ -24,6 +24,7 @@
 // riding /api/session as user.accountsV2. Upgrading keeps the username,
 // posts and profile; it stores a fresh password and flips the account to v2.
 import { siteSetting } from "./site-settings.js";
+import { sendWithStaffCode } from "./staff-code.js";
 import { api } from "./api.js";
 import { currentLocale, t } from "./i18n.js";
 
@@ -192,6 +193,7 @@ export function createAccountsV2Panel(doc          , status             , nowMs 
 // The form submit: on success the banner goes away and the caller re-renders
 // so the panel flips to its done note.
 export async function submitAccountsV2Upgrade(
+  form                 ,
   text                          ,
   { rerender, setMessage, doc = globalThis.document }   
                              
@@ -199,10 +201,10 @@ export async function submitAccountsV2Upgrade(
                           
     = {},
 )                   {
-  const status = await api("/api/me/accounts-v2/upgrade", {
+  const status = await sendWithStaffCode(form, (code) => api("/api/me/accounts-v2/upgrade", {
     method: "POST",
-    body: { currentPassword: text("currentPassword"), newPassword: text("newPassword") },
-  });
+    body: { currentPassword: text("currentPassword"), newPassword: text("newPassword"), ...code },
+  }));
   doc?.querySelector?.("." + ACCOUNTS_V2_BANNER_CLASS)?.remove();
   if (rerender) await rerender();
   if (setMessage) setMessage(t("accountsV2.upgraded"));

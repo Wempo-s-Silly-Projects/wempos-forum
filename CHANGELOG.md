@@ -10,6 +10,53 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ## [Unreleased]
 
+### Added
+
+- Beta can be locked behind one shared code now. Nobody sees a page, a post, a
+  picture or a feed there until they type it, and changing the code locks
+  everybody out again. The owner sets it at `/site-lock`
+  ([docs/site-lock.md](docs/site-lock.md)). The live site can't be locked.
+- Releases go through a release train now. A new version gets tested before
+  anybody sees it, and the old one comes back by itself if the site breaks.
+  `GET /api/version/schema` says which migrations the database has. How it
+  works is in `docs/release-train.md`.
+
+### Fixed
+
+- With "sign in required" on, an owner whose admin panel session had ended
+  couldn't get back in to turn it off. The panel shows its sign-in button
+  again. The forum's sign-in page also stopped asking for things a visitor
+  can't have.
+- `/users`, `/top`, `/filter` and `/pub/...` say "page not found" while their
+  feature is off, not "something went wrong".
+- The "remove banner" button on the site banner's own post no longer says
+  "make banner" when the post loads faster than the banner does.
+- Going invisible takes you off the who's online list at once again. With the
+  live connection on, it could take a minute or more.
+- Deleting an account works again for members who edited someone else's wiki
+  post. The post keeps its edit history.
+- The composer hides the poll button while polls are switched off, and a
+  refused invite code says why.
+- Making or deleting a bookmark folder and saving the rules show their message
+  again. It used to vanish right away.
+- The leaderboard has its heading again.
+- Lifting a block tells you it worked. The message used to vanish at once.
+- The ban screen counts down again when a ban has an end.
+- Anything marked hidden really is hidden now, on every page. Some boxes with
+  their own layout used to stay on screen.
+- Approving a ban appeal that was already denied doesn't lift the ban anymore.
+  It used to say "already decided" and unban them anyway.
+- Deleting your account deletes your ban appeals too.
+- If you're banned and sign in with your password, you get the ban screen with
+  the reason and the appeal form again, not just a one-line error.
+- The admin desk stays on the page you're on after you handle a report, a ban
+  or a picture. It used to jump back to the overview.
+- Admins don't see the "block their networks" box on a ban anymore. Only the
+  owner can use it, so for admins it always failed.
+- One bad moment at 03:17 UTC counted twice towards the automatic maintenance
+  page, because the minute job and the daily job both check the site then. It
+  counts once now.
+
 ## [5.1XTENDED] - 2026-12-20
 
 what's new in 5.1XTENDED! :3

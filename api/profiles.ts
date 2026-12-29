@@ -24,8 +24,8 @@
 // reports.mjs in Task 4. Everything else — profile read/update, password,
 // account deletion — stays here this plan.
 import { forumDb, type ForumDb } from "./core/forum-db.ts";
-import { PROFILE_HEADER_STYLES } from "../constants.ts";
-import { archivePostRowsStatement } from "./core/archive.ts";
+import { NEW_MEMBER_WINDOW_SECONDS, PROFILE_HEADER_STYLES } from "../constants.ts";
+import { deletedPostMarkerStatement } from "./core/archive.ts";
 import { blockPairExists } from "./core/blocks.ts";
 import { isAgeHeld } from "./core/member-facts.ts";
 import { assertCanPublish, assertNoUnackedWarning, assertNotBanned, readSession, requireStaff, requireUser } from "./core/auth.ts";
@@ -33,7 +33,8 @@ import { assertNotKidAccount } from "./core/kid-limits.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, json, parseJsonSafely, rateLimit, readJson, readLimitedBody, requestContentType, requireMutationApplied } from "./core/http.ts";
 import { normalizeBodyText } from "./core/text.ts";
-import { hashPassword, isValidPassword, verifyPassword } from "./core/passwords.ts";
+import { isValidPassword, verifyPassword } from "./core/passwords.ts";
+import { setPassword } from "./core/set-password.ts";
 import { assertPasswordPolicy } from "./core/password-policy.ts";
 import { isAdminOrOwner, publicRole } from "./core/roles.ts";
 import { publicChainSql } from "./core/visibility.ts";
@@ -146,6 +147,7 @@ async function handleUserProfileRoute(request: Request, env: Env, url: URL, path
       postsCount: Number(counts && counts.posts_count || 0),
       repliesCount: Number(counts && counts.replies_count || 0),
       earlyV2: Number(counts && counts.early_v2) === 1,
+      isNew: Number(counts?.joined_at ?? 0) > nowSeconds() - NEW_MEMBER_WINDOW_SECONDS,
       joinedAt: counts && counts.joined_at ? new Date(Number(counts.joined_at) * 1000).toISOString() : null,
       // Profile themes (v2.5): the whitelisted accent KEY for the client's
       // per-key CSS class ("" normalizes rows missing the projection).
@@ -532,7 +534,6 @@ async function handleCssAdminRoutes(request: Request, env: Env, url: URL, path: 
 }
 
 async function handlePasswordChangeRoute(request: Request, env: Env, url: URL, path: string, method: string) {
-  const db = forumDb(env);
   if (path === "/api/me/password" && method === "PATCH") {
     const session = await requireUser(request, env);
     await assertNotBanned(env, session.user.id);
@@ -547,24 +548,17 @@ async function handlePasswordChangeRoute(request: Request, env: Env, url: URL, p
     if (!row || !(await verifyPassword(body.currentPassword, row.password_salt, row.password_hash, env.PASSWORD_PEPPER, row.password_version))) {
       throw new HttpError(401, "your current password isn't right.");
     }
-    const password = await hashPassword(body.newPassword, env.PASSWORD_PEPPER);
-    const results = await db.batch([
-      db.prepare(
-        "UPDATE users SET password_salt = ?, password_hash = ?, password_version = ? WHERE id = ? AND NOT EXISTS (" +
-          "SELECT 1 FROM bans WHERE user_id = ? AND revoked_at IS NULL " +
-          "AND (expires_at IS NULL OR expires_at > ?))",
-      ).bind(password.salt, password.hash, password.version, session.user.id, session.user.id, nowSeconds()),
-      db.prepare(
-        "DELETE FROM sessions WHERE user_id = ? AND token_hash != ? AND EXISTS (" +
-          "SELECT 1 FROM users WHERE id = ? AND password_salt = ? AND password_hash = ?)",
-      ).bind(session.user.id, session.tokenHash, session.user.id, password.salt, password.hash),
-      // Passkeys sign in on their own, so one an intruder added must not
-      // outlive the new password either (security audit 2026-12-17).
-      db.prepare(
-        "DELETE FROM passkeys WHERE user_id = ? AND EXISTS (" +
-          "SELECT 1 FROM users WHERE id = ? AND password_salt = ? AND password_hash = ?)",
-      ).bind(session.user.id, session.user.id, password.salt, password.hash),
-    ]);
+    // The one writer (api/core/set-password.ts): this session stays, every
+    // other one ends, and passkeys go too: one an intruder added must not
+    // outlive the new password (security audit 2026-12-17).
+    const { results } = await setPassword(env, {
+      userId: session.user.id,
+      password: body.newPassword,
+      keepSessionHash: session.tokenHash,
+      dropPasskeys: true,
+      requireNotBanned: true,
+      secondProof: body.totpCode,
+    });
     requireMutationApplied(results[0]);
     return json({ ok: true });
   }
@@ -614,28 +608,24 @@ type AccountDeletionOptions = {
   readonly archiveReason?: string;
   readonly deletedAt?: number;
   readonly deletedByUserId?: number | null;
-  readonly deletedByName?: string | null;
 };
 
-export function accountDeletionStatements(db: ForumDb, userId: number, { archiveReason, deletedAt, deletedByUserId = userId, deletedByName = null }: AccountDeletionOptions = {}) {
-  // Accountability archive (v2.4.1): everything that will vanish goes to
-  // post_archive FIRST, in the same atomic batch — the account's own posts
-  // plus every child and grandchild row (other members' replies inside the
-  // account's threads and sub-replies off the account's replies) that the
-  // CASCADE will take with it.
-  // The archive rows need their deletion time; both callers always pass it.
+export function accountDeletionStatements(db: ForumDb, userId: number, { archiveReason, deletedAt, deletedByUserId = userId }: AccountDeletionOptions = {}) {
+  // Other members' replies that the CASCADE will take with this account get an
+  // empty marker in post_archive FIRST, in the same atomic batch, so their
+  // retries are still answered "deleted since". The account's own posts leave
+  // nothing: nobody is left to retry them.
+  // The markers need their deletion time; every caller passes it.
   if (archiveReason && deletedAt === undefined) throw new TypeError("accountDeletionStatements: deletedAt is required with archiveReason");
   const archiveStatements = archiveReason
-    ? [archivePostRowsStatement(
+    ? [deletedPostMarkerStatement(
         db,
-        "p.author_id = ? " +
-        "OR p.parent_id IN (SELECT id FROM posts WHERE author_id = ?) " +
-        "OR p.parent_id IN (SELECT id FROM posts WHERE parent_id IN (SELECT id FROM posts WHERE author_id = ?))",
+        "p.author_id != ? AND (p.parent_id IN (SELECT id FROM posts WHERE author_id = ?) " +
+        "OR p.parent_id IN (SELECT id FROM posts WHERE parent_id IN (SELECT id FROM posts WHERE author_id = ?)))",
         [userId, userId, userId],
         archiveReason,
         Number(deletedAt),
         deletedByUserId,
-        deletedByName,
       )]
     : [];
   return [
@@ -653,6 +643,8 @@ export function accountDeletionStatements(db: ForumDb, userId: number, { archive
     ).bind(userId),
     db.prepare("DELETE FROM known_ips WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM bans WHERE user_id = ?").bind(userId),
+    // Appeals name the member without a foreign key, so nothing cascades them.
+    db.prepare("DELETE FROM appeals WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId),
     // Recovery email (0128): the address, any open links and the send count.
     // They cascade off the user row too; deleted explicitly so the erase
@@ -677,6 +669,14 @@ export function accountDeletionStatements(db: ForumDb, userId: number, { archive
       "UPDATE forum_tags SET created_by = (" + TAG_HEIR_SQL + ") " +
       "WHERE created_by = ? AND EXISTS (" + TAG_HEIR_SQL + ")",
     ).bind(userId, userId, userId),
+    // Wiki edits: post_edits.editor_id has no ON DELETE action, so one edit to
+    // someone else's post would refuse the user DELETE. That history belongs
+    // to the post's author, so it moves to them; edits on the member's own
+    // posts cascade with the posts.
+    db.prepare(
+      "UPDATE post_edits SET editor_id = (SELECT p.author_id FROM posts p WHERE p.id = post_edits.post_id) " +
+      "WHERE editor_id = ? AND post_id NOT IN (SELECT id FROM posts WHERE author_id = ?)",
+    ).bind(userId, userId),
     db.prepare("DELETE FROM users WHERE id = ?").bind(userId),
   ];
 }
@@ -692,7 +692,7 @@ async function handleAccountDeleteRoute(request: Request, env: Env, url: URL, pa
     // final user DELETE must change exactly one row — 0 means the account
     // vanished between the session read and the write.
     const results = await db.batch(accountDeletionStatements(
-      db, userId, { archiveReason: "account-delete", deletedAt: nowSeconds(), deletedByUserId: userId, deletedByName: session.user.username },
+      db, userId, { archiveReason: "account-delete", deletedAt: nowSeconds(), deletedByUserId: userId },
     ));
     if (!wroteRow(results[results.length - 1])) {
       throw new HttpError(404, "couldn't find that account.");

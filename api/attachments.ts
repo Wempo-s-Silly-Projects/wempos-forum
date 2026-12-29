@@ -24,18 +24,34 @@
 // stored CHUNKED in attachment_chunks (see migrations/0004_attachment_chunks.sql
 // and migrations/0003_attachments.sql for the pre-chunk history) — D1 caps a
 // single BLOB/row at 2,000,000 bytes, so any attachment above that size is
-// split across rows. R2 is not enabled on this account.
-import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
+// split across rows. Moving the bytes to R2 follows MEDIA_STEP
+// (api/core/media-store.ts, api/attachment-media.ts, migration 0142): from
+// step 2 new uploads are also written to R2, from step 3 rows with a ledger
+// row read from R2 first, and at step 4 new uploads keep only a zero-length
+// marker chunk here.
+import { forumDb, intList, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
 import { assertNotBanned, readSession, requireStaff } from "./core/auth.ts";
 import { canViewPost, publicChainSql } from "./core/visibility.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { HttpError, isMultipartRequest, json, readLimitedBody, readJson } from "./core/http.ts";
 import {
-  blobToUint8Array, cachedImageResponse, createAvatarVersion, imageDimensionsStatement, imageResponse, inspectImageUpload,
+  cachedImageResponse, createAvatarVersion, imageDimensionsStatement, imageResponse, inspectImageUpload,
   sniffImageMime,
 } from "./core/images.ts";
-import { assembledGifBytes, GIF_FIELD } from "./gifs.ts";
+import { GIF_FIELD } from "./gifs.ts";
+import { gifBytes } from "./gif-media.ts";
+import { isNciiBlockedHash, isRemovedUpload, REMOVED_IMAGE_MESSAGE } from "./core/removed-images.ts";
+import { assertUploadScanned } from "./core/image-scan.ts";
+import {
+  isPolyWorldName, MAX_POLY_WORLD_BYTES, POLY_WORLD_MIME, polyWorldResponse, sniffPolyWorld,
+} from "./core/poly-world.ts";
 import { wroteRow } from "./core/write-result.ts";
+import { isNciiBlockedHash } from "./core/blocked-pictures.ts";
+export { isNciiBlockedHash };
+import {
+  ledgerSize, ledgerUpsert, readAttachmentFromR2, storeUploadInR2,
+} from "./attachment-media.ts";
+import { joinedHexRows, mediaBucket, noteR2, r2Only, readsFromR2 } from "./core/media-store.ts";
 
 export const MAX_ATTACHMENT_FILES = 3;
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
@@ -72,7 +88,7 @@ export type ComposedFile = {
 };
 // One approved library GIF, attached by reference.
 export type GifEntry = { readonly id: unknown; readonly hash: unknown; readonly mime: unknown; readonly file: false };
-type ComposeOptions = { readonly replayPostId?: unknown; readonly autoApprove?: boolean; readonly jsonBytes?: number | undefined };
+type ComposeOptions = { readonly replayPostId?: unknown; readonly autoApprove?: boolean; readonly uploaderId?: number; readonly jsonBytes?: number | undefined };
 type Row = Readonly<Record<string, unknown>>;
 
 function assertAttachmentRoom(alreadyTaken: number): void {
@@ -139,6 +155,12 @@ export async function readComposedBody(request: Request, env: Env, options: Comp
       if (value.size > MAX_ATTACHMENT_BYTES) {
         throw new HttpError(413, "each image has to be 10 MiB or smaller.");
       }
+      // `.poly` worlds (2 MB cap) ride the same field and the same review
+      // queue; the name picks the path, the bytes still have to agree.
+      if (isPolyWorldName(value.name)) {
+        files.push(await readPolyWorld(env, value, options));
+        continue;
+      }
       const bytes = new Uint8Array(await value.arrayBuffer());
       const mime = sniffImageMime(bytes);
       if (!mime) {
@@ -161,7 +183,8 @@ export async function readComposedBody(request: Request, env: Env, options: Comp
       const hash = await sha256Hex(clean);
       // TAKE IT DOWN (migration 0129): bytes removed under a request can't
       // be posted again, by anyone.
-      if (await isNciiBlockedHash(forumDb(env), hash)) throw new HttpError(400, "this image can't be posted here.");
+      if (await isRemovedUpload(forumDb(env), inspected)) throw new HttpError(400, REMOVED_IMAGE_MESSAGE);
+      await assertUploadScanned(env, inspected, { source: "attachment", uploaderId: options.uploaderId ?? null });
       const canonical = await lookupCanonicalByHash(forumDb(env), hash);
       // options.autoApprove: the author is an admin or the owner, so the
       // upload skips the review queue (insertAttachments still refuses
@@ -189,6 +212,31 @@ export async function readComposedBody(request: Request, env: Env, options: Comp
   return { fields, files, gifIds, gifEntries };
 }
 
+// One `.poly` world part, checked (size, opening bytes, TAKE IT DOWN list)
+// and hashed like an image; it has no dimensions and no metadata to strip.
+async function readPolyWorld(env: Env, value: File, options: ComposeOptions): Promise<ComposedFile> {
+  if (value.size > MAX_POLY_WORLD_BYTES) {
+    throw new HttpError(413, "each world file has to be 2 MB or smaller.");
+  }
+  const bytes = new Uint8Array(await value.arrayBuffer());
+  if (!sniffPolyWorld(bytes)) {
+    throw new HttpError(400, "that .poly file doesn't look like a world.");
+  }
+  const hash = await sha256Hex(bytes);
+  if (await isNciiBlockedHash(forumDb(env), hash)) throw new HttpError(400, "this file can't be posted here.");
+  const canonical = await lookupCanonicalByHash(forumDb(env), hash);
+  return {
+    mime: POLY_WORLD_MIME, bytes, hash,
+    preApproved: Boolean(canonical) || options.autoApprove === true,
+    width: null, height: null,
+  };
+}
+
+// Egress for any stored attachment: worlds by their own rules, images by theirs.
+function storedAttachmentResponse(bytes: Uint8Array, mime: unknown, cacheControl: string): Response | null {
+  return mime === POLY_WORLD_MIME ? polyWorldResponse(bytes, cacheControl) : imageResponse(bytes, mime, cacheControl);
+}
+
 // Resolves library-gif ids to their approved rows ({ id, hash, mime } each):
 // duplicates collapse, unknown/not-approved ids 400, and the count cap lives
 // with the files' cap in readComposedBody.
@@ -203,7 +251,8 @@ async function gifReferenceEntries(db: ForumDb, gifIds: readonly string[], repla
     const gif = await db.prepare(
       "SELECT id, hash, mime FROM gifs WHERE id = ? AND status = 'approved' " +
       "AND EXISTS (SELECT 1 FROM gif_chunks c WHERE c.gif_id = gifs.id) " +
-      "AND NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = gifs.hash) LIMIT 1",
+      "AND NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = gifs.hash) " +
+      "AND NOT EXISTS (SELECT 1 FROM ncii_hashes n WHERE n.hash = gifs.hash) LIMIT 1",
     ).bind(id).first();
     if (!gif) {
       // Exact retries are identified before this parser runs. If the library
@@ -239,12 +288,6 @@ export async function sha256Hex(bytes: BufferSource): Promise<string> {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-// Hashes removed under a TAKE IT DOWN request (api/take-it-down.ts).
-export async function isNciiBlockedHash(db: ForumDb, hash: unknown): Promise<boolean> {
-  if (typeof hash !== "string" || !hash) return false;
-  return Boolean(await db.prepare("SELECT 1 FROM ncii_hashes WHERE hash = ? LIMIT 1").bind(hash).first());
-}
-
 // Content-addressed lookup (v2.5): finds existing approved content by hash.
 // Direct file uploads now store their own chunks; the serving fallback remains
 // for library-GIF reference rows and legacy duplicates created before migration
@@ -268,7 +311,15 @@ export async function lookupCanonicalByHash(db: ForumDb, hash: unknown) {
   return null;
 }
 
-export async function insertAttachments(db: ForumDb, postId: unknown, createdBy: unknown, files: readonly ComposedFile[], gifEntries: readonly GifEntry[] = []) {
+// `env` decides where the bytes go (MEDIA_STEP, api/core/media-store.ts):
+// below step 2 (or with no env) D1 chunks only; at step 2-3 D1 chunks AND a
+// verified R2 copy with its r2_attachment_objects row; at step 4 R2 only,
+// with a zero-length marker chunk plus the ledger row in D1. A refused,
+// failed or unverified R2 upload means D1 chunks and no ledger row.
+export async function insertAttachments(
+  db: ForumDb, postId: unknown, createdBy: unknown, files: readonly ComposedFile[], gifEntries: readonly GifEntry[] = [],
+  env: Env | null = null,
+) {
   if (files.length === 0 && gifEntries.length === 0) return [];
   const ids: string[] = [];
   const useStats: unknown[] = [];
@@ -292,6 +343,18 @@ export async function insertAttachments(db: ForumDb, postId: unknown, createdBy:
     );
     const dimensions = imageDimensionsStatement(db, file.hash, file);
     if (dimensions) statements.push(dimensions);
+    const inR2 = env !== null && await storeUploadInR2(env, id, file.bytes, file.hash);
+    if (inR2) statements.push(ledgerUpsert(db, id, file.bytes.length, file.hash));
+    if (inR2 && env !== null && r2Only(env)) {
+      statements.push(
+        db.prepare(
+          "INSERT INTO attachment_chunks (attachment_id, kind, seq, data) " +
+          "SELECT ?, CASE WHEN EXISTS (SELECT 1 FROM attachments WHERE id = ? AND status = 'approved') " +
+          "THEN 'approved' ELSE 'pending' END, 0, X''",
+        ).bind(id, id),
+      );
+      continue;
+    }
     // Keep an independent byte set for every attachment, even when identical
     // bytes were approved before. The hash grants approval, not shared storage
     // lifetime: the original post or GIF may later be removed.
@@ -357,23 +420,48 @@ export async function insertAttachments(db: ForumDb, postId: unknown, createdBy:
   return ids;
 }
 
-// Concatenates an attachment's chunk set in seq order, or returns null when the
-// set is empty ( callers turn that into the shared 404 — a status whose bytes
-// are missing must never serve, fail-safe either way).
-async function assembledChunkBytes(db: ForumDb, attachmentId: unknown, kind: string): Promise<Uint8Array | null> {
-  const result = await db.prepare(
-    "SELECT data FROM attachment_chunks WHERE attachment_id = ? AND kind = ? ORDER BY seq",
-  ).bind(attachmentId, kind).all();
-  const chunks = (result.results || []).map((row: Row) => blobToUint8Array(row.data));
-  if (chunks.length === 0) return null;
-  const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.length;
+// THE one place an attachment's bytes are fetched. At step 3+ a row with a
+// ledger row reads R2 first; `r2Size` is the ledger size when the caller's
+// row query already joined it (null: no ledger row), undefined to look it up
+// here. Everything else, and any R2 refusal or miss, reads the D1 chunk set
+// of `kind` (a D1 read for a row with a ledger row counts as a fallback).
+// Below step 3, a set that holds only the marker is read from R2, so stepping
+// back from 4 keeps serving while the restore job runs.
+export async function attachmentBytes(env: Env, attachmentId: unknown, kind: string, r2Size?: unknown): Promise<Uint8Array | null> {
+  const db = forumDb(env);
+  if (readsFromR2(env)) {
+    const size = r2Size === undefined ? await ledgerSize(db, attachmentId) : r2Size == null ? null : Number(r2Size);
+    if (size !== null) {
+      const fromR2 = await readAttachmentFromR2(env, attachmentId, size);
+      if (fromR2) return fromR2;
+      await noteR2(env, "fallback");
+    }
   }
-  return bytes;
+  const fromD1 = await assembledChunkBytes(db, attachmentId, kind);
+  if (fromD1 || readsFromR2(env) || !mediaBucket(env)) return fromD1;
+  const marker = await db.prepare(
+    "SELECT o.size FROM r2_attachment_objects o JOIN attachment_chunks c ON c.attachment_id = o.attachment_id " +
+    "WHERE o.attachment_id = ? AND c.kind = ? LIMIT 1",
+  ).bind(attachmentId, kind).first();
+  return marker ? readAttachmentFromR2(env, attachmentId, Number(marker.size)) : null;
+}
+
+// Concatenates an attachment's chunk set in seq order (read as hex, the cheap
+// way), or returns null when the set is empty or holds only the zero-length
+// R2 marker (callers turn that into the shared 404 — a status whose bytes are
+// missing must never serve, fail-safe either way).
+async function assembledChunkBytes(db: ForumDb, attachmentId: unknown, kind: string): Promise<Uint8Array | null> {
+  return joinedHexRows(
+    db, "SELECT hex(data) AS h FROM attachment_chunks WHERE attachment_id = ? AND kind = ? ORDER BY seq", [attachmentId, kind],
+  );
+}
+
+// At step 3+ the serving row query also carries the ledger size (one
+// primary-key subquery), so attachmentBytes needs no second lookup.
+function ledgerColumn(env: Env): string {
+  return readsFromR2(env)
+    ? ", (SELECT o.size FROM r2_attachment_objects o WHERE o.attachment_id = attachments.id) AS r2_size"
+    : ", NULL AS r2_size";
 }
 
 // Serving — GET /api/attachments/:id?v=. An attachment is part of its post,
@@ -404,11 +492,12 @@ async function handleAttachmentServingRoute(request: Request, env: Env, path: st
   if (method !== "GET") throw new HttpError(405, "that method isn't supported.");
 
   const row = await forumDb(env).prepare(
-    "SELECT a.id, a.status, a.created_by, a.mime, a.hash, p.id AS post_id, p.author_id AS post_author_id, " +
+    "SELECT a.id, a.status, a.created_by, a.mime, a.hash, a.r2_size, p.id AS post_id, p.author_id AS post_author_id, " +
     "p.visibility AS post_visibility, p.parent_id AS post_parent_id, " +
     "CASE WHEN p.id IS NOT NULL AND " + publicChainSql("p") + " THEN 1 ELSE 0 END AS guest_visible " +
     "FROM attachments a LEFT JOIN posts p ON p.id = a.post_id WHERE a.id = ? " +
-    "AND (a.status <> 'approved' OR NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = a.hash)) LIMIT 1",
+    "AND (a.status <> 'approved' OR NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = a.hash)) " +
+    "AND NOT EXISTS (SELECT 1 FROM ncii_hashes n WHERE n.hash = a.hash) LIMIT 1",
   ).bind(attachmentMatch[1]).first();
   const approved = row && row.status === "approved" && row.mime ? row : null;
   // Only the bytes come from the edge cache; the row check above (approval,
@@ -442,9 +531,9 @@ async function handleAttachmentServingRoute(request: Request, env: Env, path: st
   if (row && row.status === "pending") {
     const isStaff = viewer && (viewer.role === "owner" || viewer.role === "admin");
     if (viewer && (viewer.id === Number(row.created_by) || isStaff)) {
-      const bytes = await assembledChunkBytes(forumDb(env), row.id, "pending");
+      const bytes = await attachmentBytes(env, row.id, "pending", row.r2_size);
       if (bytes) {
-        const response = imageResponse(bytes, row.mime, "private, max-age=300");
+        const response = storedAttachmentResponse(bytes, row.mime, "private, max-age=300");
         if (response) return response;
       }
     }
@@ -455,7 +544,7 @@ async function handleAttachmentServingRoute(request: Request, env: Env, path: st
 // An approved attachment's bytes as a public, immutable image Response, or
 // null (the caller's shared 404).
 async function approvedAttachmentResponse(env: Env, row: Row) {
-  let bytes = await assembledChunkBytes(forumDb(env), row.id, "approved");
+  let bytes = await attachmentBytes(env, row.id, "approved", row.r2_size);
   let mime = row.mime;
   if (!bytes) {
     // Content-addressed dedup (v2.5): a deduplicated approved row stores no
@@ -467,8 +556,8 @@ async function approvedAttachmentResponse(env: Env, row: Row) {
       : null;
     if (canonical) {
       bytes = canonical.table === "gifs"
-        ? await assembledGifBytes(forumDb(env), canonical.id)
-        : await assembledChunkBytes(forumDb(env), canonical.id, "approved");
+        ? await gifBytes(env, canonical.id)
+        : await attachmentBytes(env, canonical.id, "approved");
       mime = canonical.mime;
     }
   }
@@ -477,7 +566,7 @@ async function approvedAttachmentResponse(env: Env, row: Row) {
   // claimed MIME, and the response carries the defensive header set (sniffed
   // Content-Type, nosniff, Content-Disposition). Mismatch is fail-safe — the
   // shared 404, never a best-guess serve.
-  return imageResponse(bytes, mime, "public, max-age=31536000, immutable");
+  return storedAttachmentResponse(bytes, mime, "public, max-age=31536000, immutable");
 }
 
 // mod desk for pending attachments: the oldest-first queue, then the
@@ -494,13 +583,25 @@ async function approvedAttachmentResponse(env: Env, row: Row) {
 const ATTACHMENT_MODERATION_ROUTE =
   /^\/api\/admin\/attachments\/([0-9a-f-]{36})\/(approve|reject)$/;
 
+// The desk's size_bytes/chunk_count. R2-held bytes (0142) leave one
+// zero-length marker chunk; then (at any step) the size and chunk count come
+// from the ledger's stored size, as D1 would have chunked it. Without MEDIA
+// the ledger table may not exist yet, so it isn't named.
+function deskSizeColumns(env: Env): string {
+  if (!mediaBucket(env)) return "SUM(length(c.data)) AS size_bytes, COUNT(c.seq) AS chunk_count ";
+  const stored = "COALESCE((SELECT o.size FROM r2_attachment_objects o WHERE o.attachment_id = a.id), 0)";
+  return "CASE WHEN SUM(length(c.data)) > 0 THEN SUM(length(c.data)) ELSE " + stored + " END AS size_bytes, " +
+    "CASE WHEN SUM(length(c.data)) > 0 THEN COUNT(c.seq) ELSE (" + stored + " + " + (MAX_ATTACHMENT_CHUNK_BYTES - 1) +
+    ") / " + MAX_ATTACHMENT_CHUNK_BYTES + " END AS chunk_count ";
+}
+
 async function handleAttachmentAdminRoutes(request: Request, env: Env, path: string, method: string) {
   const db = forumDb(env);
   if (path === "/api/admin/attachments" && method === "GET") {
     await requireStaff(request, env, false);
     const result = await db.prepare(
       "SELECT a.id, a.post_id, a.mime, a.created_at, u.username AS uploader, " +
-        "SUM(length(c.data)) AS size_bytes, COUNT(c.seq) AS chunk_count " +
+        deskSizeColumns(env) +
         "FROM attachments a JOIN users u ON u.id = a.created_by " +
         "LEFT JOIN attachment_chunks c ON c.attachment_id = a.id AND c.kind = 'pending' " +
         // Legacy debris: a metadata row committed before the intake was made
@@ -541,7 +642,7 @@ async function handleAttachmentAdminRoutes(request: Request, env: Env, path: str
     if (!pending) throw new HttpError(404, "couldn't find that attachment.");
     // Approving would lift the hash's revocation; removed-under-TAKE-IT-DOWN
     // bytes must stay down, so reject is the only way out for these.
-    if (await isNciiBlockedHash(db, pending.hash)) throw new HttpError(409, "this image can't be posted here.");
+    if (await isNciiBlockedHash(db, pending.hash)) throw new HttpError(409, REMOVED_IMAGE_MESSAGE);
     const results = await db.batch([
       db.prepare(
         "UPDATE attachments SET status = 'approved', version = ? WHERE id = ? AND status = 'pending'",
@@ -619,14 +720,15 @@ export async function attachmentRowsForView(
   const byPost = new Map();
   if (!Array.isArray(postIds) || postIds.length === 0) return byPost;
   const ids = [...new Set(postIds.map(Number))];
-  const placeholders = ids.map(() => "?").join(", ");
+  // Not bound: a full reply page plus its parent is 101 ids, and D1 takes at
+  // most 100 bound parameters per query.
   const result = await db.prepare(
     "SELECT id, post_id, status, created_by, version, mime, " +
       // Migration 0080: header width/height by content hash (null when the
       // intake predates it or the header carried none).
       "(SELECT d.width FROM image_dimensions d WHERE d.hash = attachments.hash) AS width, " +
       "(SELECT d.height FROM image_dimensions d WHERE d.hash = attachments.hash) AS height " +
-      "FROM attachments WHERE post_id IN (" + placeholders + ") " +
+      "FROM attachments WHERE post_id IN (" + intList(ids) + ") " +
       "AND (status <> 'approved' OR NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = attachments.hash)) " +
       // Byte-existence filter (2026-11-19 full-DB read found legacy debris: a
       // metadata row committed before intake was fully batched can carry zero
@@ -649,7 +751,7 @@ export async function attachmentRowsForView(
       // UUID breaks ties — stable even as row ordering never matters to
       // correctness but must not shuffle between reads).
       "ORDER BY created_at ASC, id ASC",
-  ).bind(...ids).all();
+  ).all();
   const isStaff = Boolean(viewer &&
     (viewer.role === "owner" || viewer.role === "admin"));
   const viewerId = viewer ? Number(viewer.id) : NaN;

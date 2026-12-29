@@ -41,7 +41,7 @@ import { boardField, isStaffOnlyBoard } from "./boards.ts";
 import { mentionFanOutStatements } from "./mentions.ts";
 import { followerFanOutStatements } from "./follows.ts";
 import { BOARD_WATCH_MODULE, boardWatchNewPostStatements } from "./board-watch.ts";
-import { archivePostRowsStatement } from "./core/archive.ts";
+import { deletedPostMarkerStatement } from "./core/archive.ts";
 import { assertCanPublish, assertNotBanned, readSession, requireUser } from "./core/auth.ts";
 import { assertKidText, assertNotKidAccount } from "./core/kid-limits.ts";
 import { bodyCapFor, isAdminOrOwner, jsonBytesFor } from "./core/roles.ts";
@@ -57,9 +57,11 @@ import { assertEditWindow, tryQuietEdit } from "./core/edit-rules.ts";
 import { canEditWiki, WIKI_EDIT_GUARD_SQL } from "./wiki-posts.ts";
 import { canViewPost } from "./core/visibility.ts";
 import { syncSearchPosts } from "./search-index.ts";
+import { schedulePostPush } from "./push.ts";
 import { scheduleWemposClaude } from "./wemposclaude.ts";
 import { scheduleAutoModReviewAfterEdit, scheduleWemposClaudeAutoModReview } from "./automod.ts";
 import { scheduleClefSort } from "./ai/clef-sorter.ts";
+import { queueLookoutRead } from "./lookout/lookout.ts";
 import { scheduleScreenPost } from "./screened-urls.ts";
 import { assertNewUserLimits } from "./newuser-limits.ts";
 import { scheduleAutoNotice } from "./post-notices.ts";
@@ -91,7 +93,6 @@ export interface PostDeletionOptions {
   archiveReason?: string;
   deletedAt?: number;
   deletedByUserId?: number | string | null;
-  deletedByName?: string | null;
 }
 
 export async function existingIdempotentPost(db: ForumDb, authorId: unknown, key: unknown): Promise<IdempotentPost | null> {
@@ -237,14 +238,14 @@ export async function bumpThreadForReply(db: ForumDb, now: number, bumpTargetId:
 // dependent rows; the client receives an error without a live duplicate on retry.
 export async function persistStagedPostAttachments(
   db: ForumDb, postId: unknown, authorId: unknown, files: readonly ComposedFile[], gifEntries: readonly GifEntry[],
-  options: { bumpTargetId?: unknown } = {},
+  options: { bumpTargetId?: unknown; env?: Env | null } = {},
 ) {
-  const { bumpTargetId = null } = options;
+  const { bumpTargetId = null, env = null } = options;
   try {
     // The inserted attachment ids ride back out for the Vision first-pass
     // — but ONLY after the publish below
     // runs: an early return here would strand every staged post hidden.
-    const attachmentIds = await insertAttachments(db, postId, authorId, files, gifEntries);
+    const attachmentIds = await insertAttachments(db, postId, authorId, files, gifEntries, env);
     const publish = db.prepare(
       // Post approval (F1): a post with a pending approval row stays hidden.
       "UPDATE posts SET visibility = " + PUBLISH_VISIBILITY_SQL + ", staged_at = NULL WHERE id = ? AND author_id = ? AND visibility = 'hidden' " +
@@ -321,6 +322,7 @@ export async function handlePostCreateRoute(request: Request, env: Env, url: URL
     const { fields, files, gifIds, gifEntries } = await readComposedBody(request, env, {
       replayPostId: priorIdempotent ? Number(priorIdempotent.id) : null,
       autoApprove: isAdminOrOwner(session.user.role),
+      uploaderId: Number(session.user.id),
       jsonBytes: jsonBytesFor(session.user.role),
     });
     if (files.length + gifIds.length > MAX_ATTACHMENT_FILES) {
@@ -396,7 +398,7 @@ export async function handlePostCreateRoute(request: Request, env: Env, url: URL
     }
     const postId = Number(result?.meta.last_row_id);
     if (hasAttachments) {
-      await persistStagedPostAttachments(db, postId, session.user.id, files, gifEntries);
+      await persistStagedPostAttachments(db, postId, session.user.id, files, gifEntries, { env });
     } else {
       await insertAttachments(db, postId, session.user.id, files, gifEntries);
     }
@@ -435,6 +437,8 @@ export async function handlePostCreateRoute(request: Request, env: Env, url: URL
     } catch {
       // Ignore: a follow ping is a convenience, not a post precondition.
     }
+    // Phone notifications for the mentions above: detached, visibility re-checked.
+    void schedulePostPush(env, request, { postId, actorId: Number(session.user.id), actorUsername: session.user.username });
     // Search module: detached, best-effort; never fails the post.
     void syncSearchPosts(env, request, [postId]);
     // wemposclaude module: a tag answers detached, after the write.
@@ -501,6 +505,7 @@ export async function handlePostEditRoute(request: Request, env: Env, url: URL, 
       void syncSearchPosts(env, request, [postId]);
       void scheduleScreenPost(env, request, { postId, body: message });
       void scheduleAutoModReviewAfterEdit(env, request, postId, session.user.id);
+      void queueLookoutRead(env, request, postId);
       return json({ id: postId, editedAt: post.edited_at ? new Date(Number(post.edited_at) * 1000).toISOString() : null });
     }
     const editedAt = nowSeconds();
@@ -532,6 +537,7 @@ export async function handlePostEditRoute(request: Request, env: Env, url: URL, 
     void syncSearchPosts(env, request, [postId]);
     void scheduleScreenPost(env, request, { postId, body: message });
     void scheduleAutoModReviewAfterEdit(env, request, postId, session.user.id);
+    void queueLookoutRead(env, request, postId);
     return json({ id: postId, editedAt: new Date(editedAt * 1000).toISOString() });
   }
   return null;
@@ -598,19 +604,19 @@ export const REPLY_REPARENT_SQL = "UPDATE posts SET parent_id = ? WHERE parent_i
 // is a thread root.
 export function postDeletionStatements(
   db: ForumDb, authorId: number, postId: number, parentId: number | null | undefined,
-  { archiveReason, deletedAt, deletedByUserId = authorId, deletedByName = null }: PostDeletionOptions = {},
+  { archiveReason, deletedAt, deletedByUserId = authorId }: PostDeletionOptions = {},
 ): ForumStatement[] {
-  // Accountability archive (v2.4.1): the doomed rows are copied into
-  // post_archive FIRST, in the same atomic batch. A root delete archives the
-  // whole thread — including other members' replies, which cascade away with
-  // it. A reply delete archives just that row (its sub-replies are reparented,
-  // so their content stays live). Omit {archiveReason, deletedAt} to delete
-  // without archiving (legacy callers / tests).
+  // An empty marker per doomed row goes into post_archive FIRST, in the same
+  // atomic batch (no text, no names: see api/core/archive.ts). A root delete
+  // marks the whole thread, including other members' replies, which cascade
+  // away with it. A reply delete marks just that row (its sub-replies are
+  // reparented, so their content stays live). Omit {archiveReason, deletedAt}
+  // to delete without a marker (legacy callers / tests).
   const archiveStatements: ForumStatement[] = [];
   if (archiveReason) {
     if (deletedAt === undefined) throw new TypeError("postDeletionStatements: archiveReason needs deletedAt");
     const isRoot = parentId === null || parentId === undefined;
-    archiveStatements.push(archivePostRowsStatement(
+    archiveStatements.push(deletedPostMarkerStatement(
       db,
       isRoot
         ? "p.id = ? OR p.parent_id = ? OR p.parent_id IN (SELECT id FROM posts WHERE parent_id = ?)"
@@ -619,7 +625,6 @@ export function postDeletionStatements(
       archiveReason,
       deletedAt,
       deletedByUserId,
-      deletedByName,
     ));
   }
   const deletePost = db.prepare(POST_DELETE_SQL).bind(postId, authorId);
@@ -665,7 +670,7 @@ export async function deleteAuthoredPost(env: Env, user: { readonly id: number; 
     : Number(post.parent_id);
   const results = await db.batch(postDeletionStatements(
     db, user.id, postId, parentId,
-    { archiveReason: "post-delete", deletedAt: nowSeconds(), deletedByUserId: user.id, deletedByName: typeof user.username === "string" ? user.username : null },
+    { archiveReason: "post-delete", deletedAt: nowSeconds(), deletedByUserId: user.id },
   ));
   // The author-guarded DELETE must be the statement that changed exactly one
   // row; a 0-change delete means the post vanished between the read and the

@@ -10,7 +10,7 @@ maintainers will find the translation platform setup at the end.
 volunteers translate through GitHub pull requests only; the forum has no
 translation page of its own. edit the file for your language in
 `public/locales/` (for example `public/locales/de.json`) and open a pull
-request against `main`. read [CONTRIBUTING.md](../CONTRIBUTING.md) first.
+request against `development`. read [CONTRIBUTING.md](../CONTRIBUTING.md) first.
 
 instances that prefer Weblate can use it; the maintainer settings at the end
 of this guide describe a Weblate component for these files, and Weblate also
@@ -24,35 +24,34 @@ works by opening pull requests.
   `"twofa.secret"`, and the values are the text people see. the dots are
   part of the key name. they do not mean nesting.
 - **every key in `en.json` must exist in every locale, and no locale may
-  have extra keys.** each value must be a non-empty string.
+  have extra keys** (except the extra plural forms described below). each
+  value must be a non-empty string.
 - **`{placeholders}` must match exactly.** if English says
   `"{author} — hidden post (until {when})"`, your text must contain
   `{author}` and `{when}`, spelled the same. move them wherever your grammar
   needs them, but never rename, translate or drop them.
-- **values must really be translated.** the test suite rejects a locale
-  where more than 8% of the values are identical to English (the
-  `MAX_ENGLISH_SHARE` check in `tests/i18n.test.ts`). some identical values
+- **values must really be translated.** `pnpm i18n:check` counts the
+  values that are identical to English in each locale. some identical values
   are fine, such as brand names or "GIF". a copied English file is not.
 - **plurals.** countable text has a `.one` key and an `.other` key, for
-  example `counts.threads.one` and `counts.threads.other`. `tn()` in
-  `public/js/i18n.js` picks the form for the count with the browser's
-  `Intl.PluralRules`. `tn()` can also read `.few` and `.many` forms for
-  languages that have them (slavic counts, for example). the key-set check
-  above still requires exactly the keys in `en.json`, so do not add a `.few`
-  or `.many` key on your own. until a maintainer adds those keys, make the
-  `.other` text work for every count above one. croatian, serbian and slovak
-  do this with a label form such as `"Tema: {count}"`.
+  example `counts.threads.one` and `counts.threads.other`. `tn()` picks the
+  form for the count with the browser's `Intl.PluralRules`. if your
+  language has more forms, add them: `.zero`, `.two`, `.few` and `.many`
+  are read too, but only the categories your language really has (check
+  with `new Intl.PluralRules("<code>").resolvedOptions().pluralCategories`);
+  the tests reject any other extra key. if your language also uses the
+  "one" form for numbers other than 1 (french uses it for 0, russian for 21,
+  31...), the `.one` text must contain `{count}`, even when the English
+  `.one` doesn't.
 - **serbian has two files.** `sr.json` is cyrillic and is the one to edit.
   `sr-Latn.json` is the latin form, generated from `sr.json` by
-  transliteration (`tests/helpers/serbian-script.ts`). never edit
-  `sr-Latn.json` by hand. `tests/serbian-scripts.test.ts` fails if it
-  drifts from `sr.json`.
+  transliteration. never edit `sr-Latn.json` by hand.
 
-run the tests before you open a pull request:
+run the checker before you open a pull request:
 
 ```sh
 pnpm install
-pnpm test
+pnpm i18n:check
 ```
 
 ## style
@@ -61,7 +60,7 @@ pnpm test
   talk on a small community forum in your language, not a legal document.
   keep one form of address (for example informal *ti* or formal *vi*)
   across the whole file. the review found pages that switch mid-screen.
-- **don't translate brand names.** "Wempo's Forum", "Wempo Accounts",
+- **don't translate brand names.** "Wempo's Forum", "Wempo's Blog",
   "WemposClaude", "GIF", "YouTube" and file format names stay as they are.
 - **don't change `{placeholder}` names.** see above.
 - **security wording must be precise.** these are different things, and
@@ -79,52 +78,52 @@ pnpm test
 - **translate what the English says now.** if the English string changed,
   re-translate it. don't keep an older meaning.
 
-## where help is needed most
+## the checker and the stale gate
 
-a back-translation review of the rarer locales (forum v5.81.0, 2026-11-22)
-found these problems. some may be fixed by the time you read this, so check
-the current file first.
+`pnpm i18n:check` checks every string of every locale against `en.json`
+and prints a table (errors, warnings, stale, same-as-English per locale).
+`pnpm i18n:check --locale de` lists every issue for one language.
+any error has to be fixed before the change is merged.
 
-**top 9 fixes** (security wording first):
+what it proves (errors): the key set, `{placeholders}`, HTML tags, broken
+braces, plural forms (see above), letters from the wrong script, bidi
+override controls, and **stale** strings. what it points at (warnings):
+odd length, a brand name that went missing, a glossary word to avoid,
+`.other` identical to `.one`, and a low translate-back score.
 
-1. `security.captchaFailed` is stale in all 35 reviewed locales, and in
-   es, fr and de. the English now says the CAPTCHA **check
-   failed**. the translations still say the widget **did not load**.
-   Re-translate it from the current English.
-2. **fil** `twofa.introOn` drops "only" ("lang"), so the warning reads as
-   permission.
-3. **fa** renders the TOTP secret as `رمز`, which Persian readers take as
-   "password". suggested: `کلید مخفی` (twofa.secret, currentPasswordHelp,
-   introOff, introOn, setupNote).
-4. **ny** `twofa.introOn` drops "only", and the words for password and
-   secret are nearly the same.
-5. **ak** uses the same word for the password and the TOTP secret
-   (introOn, currentPasswordHelp).
-6. **ce** `twofa.generateWarn` may invert the meaning. a native check is
-   needed.
-7. **sr** mixed cyrillic and latin within one page. serbian is now split
-   into `sr` (cyrillic) and the generated `sr-Latn`. check that `sr.json` is
-   fully cyrillic.
-8. **my** `safety.linkWarningContinue` drops "anyway", so the escape button
-   on the link warning reads as the normal path. bi and ab have similar
-   problems.
-9. **be** (and **bs** `counts.threads.other`): the `.other` plural is wrong
-    for 2 to 4. use the label form described under plurals.
+**stale strings.** `i18n/sources/<code>.json` records, for every key, a
+short hash of the English text the translation was made from. when someone
+changes the English, the hash stops matching and every translation of that
+key is stale, so CI fails. then either:
 
-also worth a native check: **cv** renders "two-factor" as words that read as
-"two hundred".
+- re-translate it, and record that: `pnpm i18n:check --accept <code> <key>...`
+  (one locale) — or
+- reset it to the new English in every locale:
+  `pnpm i18n:check --reset <key>...`. members then see the current English
+  instead of an outdated meaning, which is the honest choice until someone
+  translates it.
 
-**Low-confidence locales.** in these, the reviewer read the language poorly.
-flags there are pointers, and "no flag" does not mean the text is right. a
-native speaker's full pass is the most valuable help:
+`pnpm i18n:add` and `pnpm i18n:remove` keep the ledger in step on their own;
+after adding keys some other way, run `pnpm i18n:check --sync-new`.
+`sr-Latn` shares `sr`'s ledger.
 
-`aa` (afar), `ab` (abkhaz), `ak` (akan), `av` (avaric), `ay` (aymara),
-`bi` (bislama), `bm` (bambara), `ce` (chechen), `ch` (chamorro, which also
-has 5 untranslated English keys), `cv` (chuvash), `ny` (chichewa).
+**glossaries.** `i18n/glossary/<code>.json` holds the form of address, how
+the forum's casual, warm voice is kept in that language, the writer's
+honest confidence, and the words to use and avoid for the terms that must
+not be mixed up (password, passphrase, secret, passkey, recovery code,
+post, reply, board, ban, report...). read yours before you translate.
 
-the review only read the security, safety, two-factor, fun and count
-strings by hand. profiles, the composer and the rest of the site are not
-reviewed in any locale.
+**translate-back scores (optional).** with `WEMPO_I18N_BT_DIR` set to a
+folder of `<code>.tsv` files (`key`, `chrf`, `labse`, `engine`, `bt`), the
+checker also warns about strings whose machine back-translation is far from
+the English on both scores. these come from free models run locally
+(Helsinki-NLP OPUS-MT, LaBSE); they are pointers, not proof.
+
+**languages nobody here can verify.** `i18n/confidence.json` says, per
+locale, how far the text could be verified (machine-checked, partly, or
+can't verify) and why. a clean checker result in a "can't verify" language
+only means nothing provable is wrong. a native speaker's read is the most
+valuable help there is.
 
 ## maintainers: setting up a Weblate component (optional)
 
@@ -136,8 +135,8 @@ Weblate:
 | setting | value |
 |---|---|
 | plan | libre (free, for free software projects) |
-| source code repository | this GitHub repository, branch `main` |
-| version control system | GitHub pull request (Weblate pushes to its own branch and opens a PR against `main`; it never pushes to `main` directly) |
+| source code repository | this GitHub repository, branch `development` |
+| version control system | GitHub pull request (Weblate pushes to its own branch and opens a PR against `development`; it never pushes to `development` directly) |
 | file format | **JSON file** (Weblate id `json`, flat key/value). Not "JSON nested structure file": the keys are flat dotted strings, and a nested format would split them at the dots. |
 | file mask | `public/locales/*.json` |
 | monolingual base language file | `public/locales/en.json` |
@@ -149,9 +148,7 @@ Weblate:
 - **`sr-Latn` stays out of Weblate.** it is generated from `sr.json` by
   transliteration, so translators edit only `sr`. a maintainer regenerates
   `sr-Latn.json` when `sr.json` changes.
-- **Weblate's pull requests go through the same CI as any other.** the full
-  `pnpm test` suite must pass, including the key-set, placeholder
-  and `MAX_ENGLISH_SHARE` checks in `tests/i18n.test.ts` and the serbian
-  script check. merge only green pull requests.
+- **Weblate's pull requests go through the same CI as any other.** the tests
+  and `pnpm i18n:check` must pass. merge only green pull requests.
 - turn off any Weblate add-on that removes or reorders keys. the key set is
   owned by `en.json` in this repository.

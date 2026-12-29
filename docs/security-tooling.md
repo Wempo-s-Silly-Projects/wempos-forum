@@ -8,7 +8,7 @@ its own workflow file and is described in `CONTRIBUTING.md`.
 
 - **Checks:** code-quality and correctness rules over all JavaScript
   (`eslint.config.js`).
-- **Runs:** on every push to `main` and every pull request (`test.yml`).
+- **Runs:** on every push to `development` and every pull request (`test.yml`).
 - **Locally:** `pnpm lint`
 
 ## CodeQL (static, JavaScript and Actions)
@@ -24,7 +24,7 @@ its own workflow file and is described in `CONTRIBUTING.md`.
 
 - **Checks:** quoting, word-splitting and portability bugs in every tracked
   `*.sh` file and every tracked executable with a shell shebang.
-- **Runs:** on every push to `main` and every pull request (`shellcheck.yml`).
+- **Runs:** on every push to `development` and every pull request (`shellcheck.yml`).
 - **Locally:** use the same tracked-file selection as CI:
   \`\`\`bash
   mapfile -t scripts < <(
@@ -46,7 +46,7 @@ its own workflow file and is described in `CONTRIBUTING.md`.
 
 - **Checks:** API keys, tokens and passwords in every commit ever made, not
   just the current tree.
-- **Runs:** on every push to `main` and every pull request (`gitleaks.yml`),
+- **Runs:** on every push to `development` and every pull request (`gitleaks.yml`),
   using a pinned, checksum-verified release binary.
 - **Locally:** `gitleaks git --redact --config .gitleaks.toml .`
 - `.gitleaks.toml` allowlists only exact fake test-fixture values. If it flags
@@ -56,7 +56,7 @@ its own workflow file and is described in `CONTRIBUTING.md`.
 ## pnpm audit (dependencies)
 
 - **Checks:** known advisories against the locked dependency tree.
-- **Runs:** on every push to `main`, every pull request and weekly
+- **Runs:** on every push to `development`, every pull request and weekly
   (`audit.yml`). Production dependencies block at moderate or higher; dev
   tooling (ESLint, Wrangler) is reported at high or higher without failing.
 - **Locally:** `pnpm audit --prod --audit-level=moderate` and
@@ -91,19 +91,3 @@ its own workflow file and is described in `CONTRIBUTING.md`.
   `pnpm exec wrangler dev --local --port 8787`, then
   `docker run --rm -t --network=host ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://localhost:8787`
   (point it only at a site you run).
-
-## Fuzz tests (property-based)
-
-- **Checks:** random and malformed input against the pure validators
-  (username shape, the client router `routeForPath`, `normalizeTotpAlgorithm`,
-  `verifyTotpCode`, `httpsUrlOrEmpty`/`sourceUrl`, `safeSourceUrl`,
-  `maskedExcerpt`), the JSON body reader (`readJson`), and real handlers
-  driven through the test harness (sign-in, sign-up, search, new post).
-  Properties: no unhandled error, never a 500, bad input answers its
-  documented 4xx, and the URL helpers only ever return an `https://` URL or
-  their fallback.
-- **Runs:** with every `pnpm test` (`tests/fuzz-*.test.ts`), using
-  [fast-check](https://fast-check.dev/) (MIT, development-only) with a fixed
-  seed and a bounded number of runs, so a failure reproduces exactly and the
-  suite stays fast.
-- **Locally:** `node --test tests/fuzz-validators.test.ts tests/fuzz-handlers.test.ts`

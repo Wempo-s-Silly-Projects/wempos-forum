@@ -96,7 +96,9 @@ test("migrations 0079-0087: CREATE-only (no DROP, DELETE, UPDATE, ALTER or INSER
 test("service worker: never answers /api/ or navigations from cache; refuses HTML and no-store", () => {
   const sw = read("public/sw.js");
   assert.match(sw, /url\.pathname\.startsWith\("\/api\/"\)\) return;/);
-  assert.match(sw, /request\.mode === "navigate"\) \{\s*event\.respondWith\(networkOrOffline\(request\)\)/);
+  // Navigations: the network first; only with no signal the offline shell (perf wave 2026-12).
+  assert.match(sw, /request\.mode === "navigate"\) \{\s*event\.respondWith\(navigate\(event\)\)/);
+  assert.match(sw, /const response = await fetch\(request\);[\s\S]*?catch \(error\) \{\s*const found = await anyCompleteShell\(\);/);
   assert.match(sw, /no-store\|private/);
   assert.match(sw, /includes\("text\/html"\)/);
 });
@@ -105,7 +107,10 @@ test("service worker: never answers /api/ or navigations from cache; refuses HTM
 // reads one client header, CF-Connecting-IP, to tell Anubis the address, and
 // drops a visitor's own forwarding headers before it sets them.
 test("Anubis seam: no client header bypasses it; the address comes only from CF-Connecting-IP", () => {
-  const src = read("api/core/anubis.ts");
+  // The other two reads are of Anubis's own answer: where it redirects to, and
+  // whether it is packed.
+  const src = read("api/core/anubis.ts").replace('answer.headers.get("Location")', "")
+    .replace('const packed = headers.get("Content-Encoding")', "");
   const headerReads = new Set([...src.matchAll(/headers\.get\("([^"]+)"\)/g)].map(([, name]) => name));
   assert.deepEqual([...headerReads], ["CF-Connecting-IP"], "the address Anubis gets is CF-Connecting-IP and nothing a visitor can set");
   assert.match(src, /for \(const name of FORWARDED_HEADERS\) headers\.delete\(name\);/);
@@ -120,12 +125,12 @@ test("CAPTCHA: production runs stock anubis in its Durable Object, never off or 
   assert.equal(captchaMode({ CAPTCHA: "altcha" }), "anubis", "the retired altcha value means anubis");
 });
 
-test("relay: an unauthenticated call is 403", async () => {
+test("relay: the public path is not there at all (404)", async () => {
   const env = makeEnv();
   const res = await worker.fetch(new Request("https://wempos-forum.com/api/relay/password-verify", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: "a", password: "b" }),
   }), env, CTX);
-  assert.equal(res.status, 403);
+  assert.equal(res.status, 404);
 });
 
 test("vitals: a cross-origin beacon answers 204 and writes nothing", async () => {

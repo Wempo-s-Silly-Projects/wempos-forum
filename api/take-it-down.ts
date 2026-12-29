@@ -29,36 +29,37 @@
 // they act for, the good-faith statement (+ optional details), a typed
 // signature and a way to reach them. Never an age, never the image itself.
 //
-// Owner only (requireAdmin): the queue with each request's 48-hour deadline,
-// "remove" (hides the named posts, deletes every upload with the same bytes
-// across the forum, blocks those bytes from coming back) and "decline". The
-// owner reaches the person at the contact they gave; signature and contact are
-// cleared a year after the decision (clearOldTakeItDownContacts, daily cron).
+// What happens next lives in api/removal-clock.ts (alerts, the 24-hour safety
+// hide), api/removal-desk.ts (the queue, removing, declining) and
+// api/removal-people.ts (who may do that). Signature and contact are cleared a
+// year after the decision (clearOldTakeItDownContacts, daily cron).
 //
 // Legal holds (migration 0129): owner-only flag on a post or an account that
 // must be kept (NCMEC report, preservation request). Database triggers refuse
 // every delete of held content; see docs/ncmec-procedure.md.
 import { forumDb, type ForumDb, type ForumStatement } from "./core/forum-db.ts";
+import { removeCopiesStatements } from "./core/removed-images.ts";
 import { HttpError, json, rateLimit, readJson } from "./core/http.ts";
 import { requireAdmin, requireCsrf } from "./core/auth.ts";
 import { nowSeconds } from "./core/crypto.ts";
 import { ERROR_CODES } from "./core/error-codes.ts";
-import { syncSearchPosts } from "./search-index.ts";
-import { notifyStatement } from "./notifications.ts";
-import { ROLE_OWNER_DB } from "./core/roles.ts";
 import { wroteRow } from "./core/write-result.ts";
 import { takeItDownHolderId } from "./publish-gate.ts";
 import { recomputeRootActivity } from "./core/thread-activity.ts";
+import { fileRemovalRequest } from "./removal-clock.ts";
+import { handleRemovalDeskRoutes } from "./removal-desk.ts";
+import { handleRemovalPeopleRoutes } from "./removal-people.ts";
+import { handleRemovalDrillRoutes } from "./removal-drill.ts";
+import { handleRemovalPacketRoute } from "./removal-packet.ts";
 
-export const TAKE_IT_DOWN_DEADLINE_SECONDS = 48 * 60 * 60;
+export { TAKE_IT_DOWN_DEADLINE_SECONDS } from "./removal-clock.ts";
+export { readPostIds } from "./removal-desk.ts";
+
 export const CONTACT_RETENTION_SECONDS = 365 * 24 * 60 * 60;
 export const MAX_LOCATIONS = 2000;
 export const MAX_DETAILS = 2000;
 export const MAX_SIGNATURE = 200;
 export const MAX_CONTACT = 320;
-export const MAX_REMOVE_POSTS = 20;
-// Label-only notification for the owner; the client says it in their language.
-export const OWNER_NOTICE_LABEL = "takeitdown:new";
 const ACTING_FOR = Object.freeze(["self", "behalf"]);
 type Row = Readonly<Record<string, unknown>>;
 
@@ -157,11 +158,6 @@ export function readPostIds(raw: unknown): number[] {
 }
 
 const marks = (count: number): string => Array.from({ length: count }, () => "?").join(", ");
-// Rows on held posts or by held accounts are never deleted (the triggers
-// would refuse the whole batch); revocation already stops them being served.
-const NOT_HELD_SQL =
-  "NOT EXISTS (SELECT 1 FROM legal_holds h WHERE (h.target_kind = 'post' AND h.target_id = attachments.post_id) " +
-  "OR (h.target_kind = 'user' AND h.target_id = attachments.created_by))";
 
 // The statements that take the named posts' images off the forum: hide the
 // posts (with a Take It Down mod hold that only this flow writes and nothing
@@ -181,24 +177,7 @@ export function removalStatements(db: ForumDb, postIds: readonly number[], hashe
       recomputeRootActivity(db, postIds),
     );
   }
-  for (const hash of hashes) {
-    statements.push(
-      db.prepare(
-        "INSERT INTO revoked_attachment_hashes (hash, revoked_at, revoked_by) VALUES (?, ?, ?) " +
-          "ON CONFLICT(hash) DO UPDATE SET revoked_at = excluded.revoked_at, revoked_by = excluded.revoked_by",
-      ).bind(hash, now, ownerId),
-      db.prepare("INSERT OR IGNORE INTO ncii_hashes (hash, request_id, created_at) VALUES (?, ?, ?)").bind(hash, requestId, now),
-    );
-  }
-  if (hashes.length) {
-    const list = marks(hashes.length);
-    statements.push(
-      db.prepare(`DELETE FROM attachments WHERE hash IN (${list}) AND ${NOT_HELD_SQL}`).bind(...hashes),
-      db.prepare(`DELETE FROM gifs WHERE hash IN (${list})`).bind(...hashes),
-      db.prepare(`DELETE FROM community_emoji WHERE hash IN (${list})`).bind(...hashes),
-    );
-  }
-  return statements;
+  return [...statements, ...removeCopiesStatements(db, hashes, ownerId, requestId, now)];
 }
 
 async function removeForRequest(request: Request, env: Env, requestId: number): Promise<Response> {
@@ -223,8 +202,8 @@ async function removeForRequest(request: Request, env: Env, requestId: number): 
     : [];
   const copies = hashes.length && postIds.length
     ? Number((await db.prepare(
-      `SELECT COUNT(DISTINCT post_id) AS n FROM attachments WHERE hash IN (${marks(hashes.length)}) AND post_id NOT IN (${marks(postIds.length)})`,
-    ).bind(...hashes, ...postIds).first<Row>())?.n) || 0
+      `SELECT COUNT(DISTINCT post_id) AS n FROM attachments WHERE hash IN (SELECT value FROM json_each(?)) AND post_id NOT IN (SELECT value FROM json_each(?))`,
+    ).bind(JSON.stringify(hashes), JSON.stringify(postIds)).first<Row>())?.n) || 0
     : 0;
   const now = nowSeconds();
   const ownerId = Number(session.user.id);
@@ -317,7 +296,6 @@ async function releaseHold(request: Request, env: Env, holdId: number): Promise<
   return json({ released: true });
 }
 
-const REQUEST_ACTION = /^\/api\/admin\/take-it-down\/([0-9]+)\/(remove|decline)$/;
 const HOLD_ROUTE = /^\/api\/admin\/legal-holds\/([0-9]+)$/;
 
 export async function handleTakeItDownRoutes(
@@ -327,15 +305,9 @@ export async function handleTakeItDownRoutes(
     if (method !== "POST") throw new HttpError(405, ERROR_CODES.method_not_supported);
     return submitRequest(request, env);
   }
-  if (path === "/api/admin/take-it-down") {
-    if (method !== "GET") throw new HttpError(405, ERROR_CODES.method_not_supported);
-    return listRequests(request, env);
-  }
-  const action = path.match(REQUEST_ACTION);
-  if (action) {
-    if (method !== "POST") throw new HttpError(405, ERROR_CODES.method_not_supported);
-    const id = Number(action[1]);
-    return action[2] === "remove" ? removeForRequest(request, env, id) : declineRequest(request, env, id);
+  for (const handle of [handleRemovalDeskRoutes, handleRemovalPacketRoute, handleRemovalPeopleRoutes, handleRemovalDrillRoutes]) {
+    const answer = await handle(request, env, path, method);
+    if (answer) return answer;
   }
   if (path === "/api/admin/legal-holds") {
     if (method === "GET") return listHolds(request, env);

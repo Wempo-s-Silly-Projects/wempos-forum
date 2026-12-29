@@ -469,8 +469,10 @@ test("embeds source: no innerHTML, no HTML strings, no eval, no direct third-par
 const htmlCsp = () => secureResponse(new Response("x")).headers.get("Content-Security-Policy") ?? "";
 const directive = (csp: string, name: string) => (csp.match(new RegExp(`(?:^|; )${name} ([^;]+)`)) ?? [])[1]?.split(/\s+/) ?? null;
 
-test("CSP: frame-src adds youtube-nocookie.com and nothing else", () => {
-  assert.deepEqual(directive(htmlCsp(), "frame-src"), ["https://www.youtube-nocookie.com"]);
+// 'self' is for the Polytoria preview's sealed page (tests/polytoria-preview.test.ts):
+// every other same-origin document refuses to be framed.
+test("CSP: frame-src adds youtube-nocookie.com and the preview's same-origin page, nothing else", () => {
+  assert.deepEqual(directive(htmlCsp(), "frame-src"), ["'self'", "https://www.youtube-nocookie.com"]);
 });
 
 test("CSP: img-src gains no YouTube thumbnail host; blob: only for locally decoded model textures", () => {

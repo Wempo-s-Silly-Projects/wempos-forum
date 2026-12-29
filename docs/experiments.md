@@ -1,8 +1,8 @@
 # A/B experiments
 
 Try a change on part of the forum before everyone gets it. Code:
-`api/core/experiments.ts` (rules), `api/core/experiment-results.ts`
-(results), `api/experiments.ts` (routes), `public/js/desk/experiments.js`
+`api/core/experiments.js` (rules), `api/core/experiment-results.js`
+(results), `api/experiments.js` (routes), `public/js/desk/experiments.js`
 (Desk > Experiments, owner only).
 
 There are no experiments right now: the registry is empty. Flatmoji v2 was
@@ -10,9 +10,9 @@ the first candidate and got scrapped on 2026-12-16 (Twemoji stays).
 
 ## Where they run
 
-Only on release (production). `EXPERIMENTS=on|off` forces it either way; left
+Only on production. `EXPERIMENTS=on|off` forces it either way; left
 unset, experiments run only when `SITE_ORIGIN` is `https://wempos-forum.com`.
-`main`'s `wrangler.toml` is the beta config, so on beta every member gets the
+`wrangler.toml`'s `[env.beta]` sets the beta address, so on beta every member gets the
 normal forum and the desk says so.
 
 ## How members are split

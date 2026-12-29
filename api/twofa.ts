@@ -89,6 +89,23 @@ export async function verifyCodeAnswer(
   return false;
 }
 
+// One member's 2FA check, shared by the Wempo Accounts relay and the staff
+// password gate (api/core/set-password.ts): null when 2FA is off (or the
+// row has no seed), otherwise whether the code is right. totpOnly refuses
+// backup codes, for the gates that want a fresh code from the app.
+export async function checkMemberCode(
+  env: Env, userId: number, code: string, { totpOnly = false }: { readonly totpOnly?: boolean } = {},
+): Promise<boolean | null> {
+  const row = await forumDb(env).prepare(
+    "SELECT u.totp_secret, a.algorithm FROM users u LEFT JOIN totp_algorithms a ON a.user_id = u.id " +
+      "WHERE u.id = ? AND u.totp_enabled = 1 AND u.totp_secret IS NOT NULL LIMIT 1",
+  ).bind(userId).first<{ totp_secret: string; algorithm: string | null }>();
+  if (!row) return null;
+  if (totpOnly && !isSixDigitCode(code)) return false;
+  const { secret } = await revealTotpSecret(env, userId, "totp_secret", row.totp_secret);
+  return verifyCodeAnswer(forumDb(env), userId, secret, code, row.algorithm);
+}
+
 // Batch F replay refusal: a TOTP step is spendable once per member. ONE
 // conditional upsert claims it — the row moves only to a STRICTLY newer step,
 // so a replayed code (same step) or an older in-window code matches zero rows.

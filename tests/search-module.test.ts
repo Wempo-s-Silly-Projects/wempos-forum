@@ -38,6 +38,7 @@ import {
   SEARCH_FTS_QUERY_MAX_CHARS,
 } from "../constants.ts";
 import { moduleForPath } from "../api/core/modules.ts";
+import { forgetConfigCache } from "../api/core/config-cache.ts";
 import { assemblePage, matchExpression, searchExcerpt, searchTerms } from "../api/full-search.ts";
 import { syncSearchPosts } from "../api/search-index.ts";
 import { ROUTE_MODULE_LOADERS, ROUTE_OWNERS } from "#client/route-modules.js";
@@ -74,9 +75,13 @@ function makeSearchDb() {
 }
 
 type SearchEnv = TestEnv & { __search: DatabaseSync };
-const storeModule = (env: TestEnv, on: boolean) => env.__sqlite
-  .prepare("INSERT OR REPLACE INTO instance_modules (id, enabled, updated_at, updated_by) VALUES ('search', ?, 1, NULL)")
-  .run(on ? 1 : 0);
+// A direct row write stands in for the owner's desk write, which also drops
+// the isolate's copy of the switchboard (api/core/config-cache.ts).
+const storeModule = (env: TestEnv, on: boolean) => {
+  env.__sqlite.prepare("INSERT OR REPLACE INTO instance_modules (id, enabled, updated_at, updated_by) VALUES ('search', ?, 1, NULL)")
+    .run(on ? 1 : 0);
+  forgetConfigCache();
+};
 
 function onEnv(overrides: Record<string, unknown> = {}): SearchEnv {
   const search = makeSearchDb();
@@ -188,7 +193,8 @@ test("browser: /search routes to the lazy full-search page; off, app.js paints n
   assert.equal(ROUTE_OWNERS["full-search"], "full-search");
   assert.equal(typeof ROUTE_MODULE_LOADERS["full-search"], "function");
   assert.doesNotMatch(read("public/js/app.js"), /routes\/full-search\.js/);
-  assert.match(read("public/js/app.js"), /if \(pageModule && !siteModuleOn\(pageModule\)\) return renderRoute\(\{ name: "not-found" \}\)/);
+  assert.match(read("public/js/app.js"), /if \(pageModule && !pageModuleOn\(pageModule\)\) return renderRoute\(\{ name: "not-found" \}\)/);
+  assert.match(read("public/js/app.js"), /const pageModuleOn = .*OPT_IN_PAGE_MODULES\.includes\(id\) \? siteModuleOptedIn\(id\) : siteModuleOn\(id\)/);
   assert.match(read("public/js/routes/pages.js"),
     /siteModuleOn\("search"\) \? fullSearchPagePath\(query\) : searchPagePath\(query\)/);
   assert.equal(fullSearchPagePath("a b"), "/search?q=a+b");

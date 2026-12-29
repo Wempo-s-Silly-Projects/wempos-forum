@@ -18,146 +18,50 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Fun extras (Batch M): one settings panel of playful effects. Every toggle
-// defaults ON until the member turns it off, lives only in this browser
-// (localStorage, with a page-local fallback when storage is blocked) and
-// leaves with the member on sign-out (clearAllFunExtras). Nothing here
-// touches the network; each effect lazy-loads its vendored library only once
-// its own toggle is on (loader.js).
-import { t } from "../i18n.js";
-import { prefersReducedMotion } from "../focus-utils.js";
-import {
-  FUN_DEFAULTS, FUN_FALLBACK_STATE, FUN_KEYS, fallbackFor, isStorageObject, rememberFallback,
-} from "../fun-state.js";
-                                                   
+// What the fun area puts on the settings page: the switches, and the
+// getting-started list with five things to try.
+import { api } from "../core/api.js";
+import { el, heading, panel, reducedMotion } from "../core/dom.js";
+import { t } from "../core/i18n.js";
+import { readSwitches, SWITCHES, flip } from "./switches.js";
 
-export { FUN_DEFAULTS, FUN_KEYS, prefersReducedMotion };
+export function switchPanel() {
+  const now = readSwitches();
+  return el("section", { class: "panel fun-extras-panel" }, heading(t("fun.title"), 2),
+    SWITCHES.map((key) => el("label", { class: "fun-extras-toggle" }, el("input", {
+      type: "checkbox", class: "fun-extras-switch", data: { funKey: key }, checked: now[key], on: { change: ({ target }) => flip(key, target.checked) },
+    }), ` ${t(`fun.${key}`)}`)),
+    reducedMotion() && el("p", { class: "muted fun-extras-reduced", text: t("fun.reducedMotion") }));
+}
 
-export const FUN_STORAGE_KEY = "forum-fun-extras";
-// The last milestone badge a member was seen holding on this device, so the
-// confetti burst plays once per unlock (confetti.js). One key per member id.
-export const FUN_BADGE_SEEN_PREFIX = "forum-fun-badge-seen:";
-// Panel order; each key is one checkbox labelled by its "fun.<key>" string.
-const FUN_LABEL_PREFIX = "fun.";
+// A step this version has no words for is left out.
+const STEPS = Object.freeze({
+  bio: "tutorial.step.bio",
+  avatar: "tutorial.step.avatar",
+  post: "tutorial.step.post",
+  reply: "tutorial.step.reply",
+  bookmark: "tutorial.step.bookmark",
+});
 
-/**
- * Where the switches live. getItem is called bare (a broken store throws
- * into the catch below); the writers check for setItem first.
- */
-                             
-                                      
-                                             
- 
+export function tutorialList(answer) {
+  const steps = answer.steps.filter(({ id }) => Object.hasOwn(STEPS, id));
+  const count = steps.filter(({ done }) => done).length;
+  return el("div", { class: "tutorial" },
+    el("p", { class: "muted", text: t("tutorial.progress", { count, total: steps.length }) }),
+    el("ul", { class: "tutorial-steps" }, steps.map(({ id, done }) => el("li", { class: done ? "tutorial-step done" : "tutorial-step", text: `${done ? "✓" : "○"} ${t(STEPS[id])}` }))),
+    steps.length > 0 && count === steps.length && el("p", { text: t("tutorial.allDone") }));
+}
 
-const browserStorage = ()                 => {
+/** Shows once its list is there; goes away again when that can't be had. */
+export async function addTutorial(box) {
+  const section = panel(t("tutorial.title"), t("tutorial.intro"));
+  section.classList.add("tutorial-panel");
+  section.hidden = true;
+  box.append(section);
   try {
-    return globalThis.localStorage ?? null;
+    section.append(tutorialList(await api("/api/me/tutorial")));
+    section.hidden = false;
   } catch {
-    return null;
+    section.remove();
   }
-};
-
-const normalise = (value                                                      )              =>
-  Object.freeze(Object.fromEntries(FUN_KEYS.map((key) => [key, value?.[key] === true])));
-
-export function readFunSettings(storage                                = browserStorage())              {
-  if (!isStorageObject(storage)) return normalise(FUN_FALLBACK_STATE.settings);
-  if (FUN_FALLBACK_STATE.blocked.has(storage)) return normalise(fallbackFor(storage));
-  try {
-    const raw = storage.getItem(FUN_STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : null;
-    const result = parsed && typeof parsed === "object" && !Array.isArray(parsed)
-      ? normalise(parsed)
-      : FUN_DEFAULTS;
-    rememberFallback(storage, result);
-    return result;
-  } catch {
-    FUN_FALLBACK_STATE.blocked.add(storage);
-    return normalise(fallbackFor(storage));
-  }
-}
-
-// Returns a new settings object with one key changed and stores it; the
-// previous object is never mutated. Blocked storage keeps it page-local.
-export function writeFunSetting(storage                               , key        , enabled         )              {
-  const next = normalise({ ...readFunSettings(storage), [key]: enabled === true });
-  rememberFallback(storage, next);
-  try {
-    if (!isStorageObject(storage) || typeof storage.setItem !== "function") {
-      if (isStorageObject(storage)) FUN_FALLBACK_STATE.blocked.add(storage);
-      return next;
-    }
-    storage.setItem(FUN_STORAGE_KEY, JSON.stringify(next));
-  } catch {
-    if (isStorageObject(storage)) FUN_FALLBACK_STATE.blocked.add(storage);
-  }
-  return next;
-}
-
-export function isFunOn(key        , storage                                = browserStorage())          {
-  return readFunSettings(storage)[key] === true;
-}
-
-// Remembers the badge a member holds now; returns the one remembered before
-// (null on a first sighting). Blocked storage reads as "same as now".
-export function rememberBadge(storage                                                         , userId                 , badgeKey        )                {
-  const name = FUN_BADGE_SEEN_PREFIX + userId;
-  try {
-    const previous = storage?.getItem(name) ?? null;
-    storage?.setItem(name, badgeKey);
-    return previous;
-  } catch {
-    return badgeKey;
-  }
-}
-
-// Sign-out wipe: every member's badge-seen marker (account data). The
-// switches themselves are device preferences, like DM effects, and stay.
-export function clearAllFunExtras(storage                                                        = browserStorage())       {
-  try {
-    if (!storage) return;
-    const names                    = [];
-    for (let index = 0; index < (storage.length ?? 0); index += 1) names.push(storage.key(index));
-    for (const name of names) if (name?.startsWith(FUN_BADGE_SEEN_PREFIX)) storage.removeItem(name);
-  } catch {
-    // Blocked storage: nothing was stored to wipe.
-  }
-}
-
-function createSwitch(doc          , storage                               , key        , checked                     , onChange                                 )                   {
-  const label = doc.createElement("label");
-  label.className = "fun-extras-toggle";
-  const box = doc.createElement("input");
-  box.type = "checkbox";
-  box.className = "fun-extras-switch";
-  box.dataset.funKey = key;
-  box.checked = checked === true;
-  box.addEventListener("change", () => onChange(writeFunSetting(storage, key, box.checked)));
-  label.append(box, doc.createTextNode(" " + t(FUN_LABEL_PREFIX + key)));
-  return label;
-}
-
-// The settings panel: heading, one switch per extra and, when the device
-// asks for reduced motion, a note that moving effects stay still.
-// Rendering stores nothing; each change saves and calls onChange(settings).
-                                  
-                                   
-                                                      
- 
-
-export function createFunExtrasPanel(doc          , storage                               , { win = globalThis, onChange = () => {} }                  = {})              {
-  const panel = doc.createElement("section");
-  panel.className = "panel fun-extras-panel";
-  const heading = doc.createElement("h2");
-  heading.textContent = t("fun.title");
-  panel.append(heading);
-  const current = readFunSettings(storage);
-  for (const key of FUN_KEYS) panel.append(createSwitch(doc, storage, key, current[key], onChange));
-  if (prefersReducedMotion(win)) {
-    const note = doc.createElement("p");
-    note.className = "muted fun-extras-reduced";
-    note.textContent = t("fun.reducedMotion");
-    panel.append(note);
-  }
-  return panel;
 }

@@ -1,0 +1,132 @@
+name: Browser check
+
+# Actions people take on the forum (tests/e2e/*.e2e.js), clicked through
+# in Chromium against a throwaway local copy of the forum on the real local
+# D1 engine (`pnpm e2e`, scripts/e2e.js). Never touches beta or the live site.
+on:
+  pull_request:
+  push:
+    branches:
+      - development
+      - production
+      # Release commits are pushed here first, so they are checked before
+      # production moves to them.
+      - "release/**"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # The specs shared out over seven machines, each with a forum of its own
+  # (tests/e2e/parts.ts), so the whole check fits in ten minutes.
+  parts:
+    name: Browser part ${{ matrix.part }}
+    strategy:
+      # One red part shouldn't hide what the others find.
+      fail-fast: false
+      matrix:
+        part: ["1/7", "2/7", "3/7", "4/7", "5/7", "6/7", "7/7"]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Chromium only: a free-software browser (AGENTS.md "Browsers").
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm e2e --part "$PART"
+        env:
+          PART: ${{ matrix.part }}
+      # What this part touched, for the count in the last job.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-coverage-${{ strategy.job-index }}
+          path: .e2e-out/coverage.json
+          include-hidden-files: true
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-check-failures-${{ strategy.job-index }}
+          path: .e2e-out/
+          # The folder's name starts with a dot, which upload-artifact skips.
+          include-hidden-files: true
+          retention-days: 7
+<<<<<<< HEAD
+
+  # The release train reads this check run by name on the commit it ships.
+  # Keep the name, and add no path filter. `if: always()` has to stay: without
+  # it a red part would skip this job, and GitHub counts a skipped job as passed.
+  browser-check:
+    name: Browser check
+    needs: parts
+    if: always()
+    permissions:
+      contents: read
+      actions: read # to download the parts' lists
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part passed
+        env:
+          RESULT: ${{ needs.parts.result }}
+        run: test "$RESULT" = success
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Every action was tried, or not-covered.json says why
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'browser-coverage-*' --dir covered
+          node scripts/e2e-coverage.ts covered 7
+
+  # The slow-phone gate (tests/e2e/phone-speed.phone.ts): every main page on a
+  # 150 ms / 1.6 Mbps line, first and return visit, plus pretend deploys. The
+  # numbers land in the run's summary.
+  phone-speed:
+    name: Phone speed (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The forum's people sign in with Chromium first, whatever is measured.
+      - run: pnpm exec playwright install --with-deps chromium firefox
+      - run: pnpm e2e:phone
+        env:
+          E2E_BROWSERS: ${{ matrix.browser }}
+=======
+>>>>>>> origin/claude/project-thread-d14gsv

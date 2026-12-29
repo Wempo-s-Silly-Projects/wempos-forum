@@ -27,12 +27,18 @@ import { forumDb, type ForumDb } from "./core/forum-db.ts";
 import { assertCanPublish, assertNotBanned, readSession, requireStaff, requireUser } from "./core/auth.ts";
 import { assertNotKidAccount } from "./core/kid-limits.ts";
 import { isAdminOrOwner } from "./core/roles.ts";
-import { nowSeconds } from "./core/crypto.ts";
+import { nowSeconds, sha256Hex, hex } from "./core/crypto.ts";
 import { HttpError, isMultipartRequest, json, rateLimit, readJson, readLimitedBody, requireMutationApplied } from "./core/http.ts";
+import { isNciiBlockedHash } from "./core/blocked-pictures.ts";
+import { isRemovedUpload, REMOVED_IMAGE_MESSAGE } from "./core/removed-images.ts";
+import { assertUploadScanned } from "./core/image-scan.ts";
 import { wroteRow } from "./core/write-result.ts";
 import {
-  blobToUint8Array, cachedImageResponse, createAvatarVersion, imageResponse, inspectImageUpload, sniffImageMime,
+  cachedImageResponse, createAvatarVersion, imageResponse, inspectImageUpload, sniffImageMime,
 } from "./core/images.ts";
+import {
+  avatarLedgerStatement, fetchAvatarBytes, placeAvatarUpload,
+} from "./avatar-media.ts";
 
 export const MAX_AVATAR_BYTES = 1024 * 1024;
 export const MAX_AVATAR_REQUEST_BYTES = MAX_AVATAR_BYTES + 64 * 1024;
@@ -56,7 +62,8 @@ async function handleAvatarReadRoute(request: Request, env: Env, url: URL, path:
     // numbers, which is CPU-heavy to build, so bytes are read only when they
     // are about to be served (and approved ones come from the edge cache).
     const row = await db.prepare(
-      "SELECT avatar_mime, avatar_version, avatar_data IS NOT NULL AS has_avatar, " +
+      "SELECT avatar_mime, avatar_version, avatar_data IS NOT NULL AND NOT EXISTS (" +
+      "SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = 'avatar:' || users.id || ':' || users.avatar_version) AS has_avatar, " +
       "pending_avatar_mime, pending_avatar_data IS NOT NULL AS has_pending FROM users WHERE id = ? LIMIT 1",
     ).bind(userId).first();
     if (!row) throw new HttpError(404, "couldn't find that picture.");
@@ -66,10 +73,9 @@ async function handleAvatarReadRoute(request: Request, env: Env, url: URL, path:
       const viewer = session && session.user;
       const isStaff = viewer && (viewer.role === "owner" || viewer.role === "admin");
       if (viewer && (viewer.id === userId || isStaff)) {
-        const pending = await db.prepare("SELECT pending_avatar_data FROM users WHERE id = ? LIMIT 1").bind(userId).first();
-        const response = pending && pending.pending_avatar_data
-          ? imageResponse(blobToUint8Array(pending.pending_avatar_data), row.pending_avatar_mime, "no-store")
-          : null;
+        // Bytes come from fetchAvatarBytes only (D1 or R2, per MEDIA_STEP).
+        const pending = await fetchAvatarBytes(env, userId, "pending", row.pending_avatar_version);
+        const response = pending ? imageResponse(pending, row.pending_avatar_mime, "no-store") : null;
         if (response) return response;
       }
     }
@@ -78,10 +84,8 @@ async function handleAvatarReadRoute(request: Request, env: Env, url: URL, path:
       const response = await cachedImageResponse(
         request, `/__edge-cache/avatars/${userId}/${encodeURIComponent(String(row.avatar_version || "none"))}/${encodeURIComponent(String(row.avatar_mime))}`,
         async () => {
-          const approved = await db.prepare("SELECT avatar_data FROM users WHERE id = ? LIMIT 1").bind(userId).first();
-          return approved && approved.avatar_data
-            ? imageResponse(blobToUint8Array(approved.avatar_data), row.avatar_mime, "public, max-age=3600")
-            : null;
+          const approved = await fetchAvatarBytes(env, userId, "approved", row.avatar_version);
+          return approved ? imageResponse(approved, row.avatar_mime, "public, max-age=3600") : null;
         },
       );
       if (response) {
@@ -136,7 +140,10 @@ async function handleAvatarUploadRoute(request: Request, env: Env, url: URL, pat
     if (!inspected) {
       throw new HttpError(400, "couldn't read that image. try saving it again and re-uploading?");
     }
+    if (await isRemovedUpload(db, inspected)) throw new HttpError(400, REMOVED_IMAGE_MESSAGE);
+    await assertUploadScanned(env, inspected, { source: "avatar", uploaderId: Number(session.user.id) });
     const clean = inspected.bytes;
+    if (await isNciiBlockedHash(db, hex(new Uint8Array(await crypto.subtle.digest("SHA-256", clean))))) throw new HttpError(400, "this image can't be posted here.");
     const updatedAt = nowSeconds();
     const avatarVersion = createAvatarVersion();
     // Uploads land in the pending mirror set: any previously approved
@@ -151,15 +158,27 @@ async function handleAvatarUploadRoute(request: Request, env: Env, url: URL, pat
     const banGuard = "WHERE id = ? AND NOT EXISTS (" +
       "SELECT 1 FROM bans WHERE user_id = ? AND revoked_at IS NULL " +
       "AND (expires_at IS NULL OR expires_at > ?))";
-    const result = await db.prepare(autoApprove
-      ? "UPDATE users SET avatar_mime = ?, avatar_data = ?, " +
+    // R2 (MEDIA_STEP 2+, api/avatar-media.ts): the object is put and verified
+    // first; at step 4 D1 keeps only the zero-length marker X''. The ledger
+    // row rides the same batch, after the UPDATE, and lands only if the row
+    // now names this version. The users trigger from 0145 drops ledger rows
+    // of versions this UPDATE replaced.
+    const userId = Number(session.user.id);
+    const plan = await placeAvatarUpload(env, userId, avatarVersion, clean);
+    const dataSql = plan.d1Bytes ? "?" : "X''";
+    const dataBinds = plan.d1Bytes ? [plan.d1Bytes] : [];
+    const update = db.prepare(autoApprove
+      ? "UPDATE users SET avatar_mime = ?, avatar_data = " + dataSql + ", " +
         "avatar_updated_at = ?, avatar_version = ?, " +
         "pending_avatar_mime = NULL, pending_avatar_data = NULL, " +
         "pending_avatar_updated_at = NULL, pending_avatar_version = NULL, " +
         "avatar_status = 'approved' " + banGuard
-      : "UPDATE users SET pending_avatar_mime = ?, pending_avatar_data = ?, " +
+      : "UPDATE users SET pending_avatar_mime = ?, pending_avatar_data = " + dataSql + ", " +
         "pending_avatar_updated_at = ?, pending_avatar_version = ?, avatar_status = 'pending' " + banGuard,
-    ).bind(mime, clean, updatedAt, avatarVersion, session.user.id, session.user.id, nowSeconds()).run();
+    ).bind(mime, ...dataBinds, updatedAt, avatarVersion, userId, userId, nowSeconds());
+    const [result] = await db.batch(plan.ledger
+      ? [update, avatarLedgerStatement(db, userId, avatarVersion, plan.ledger)]
+      : [update]);
     requireMutationApplied(result);
     return json({
       avatarUrl: "/api/avatars/" + session.user.id + "?v=" + avatarVersion,
@@ -198,9 +217,21 @@ async function handleAvatarQueueRoute(request: Request, env: Env, url: URL, path
 const AVATAR_CHANGED = "That avatar changed since it was reviewed — reload the desk and review the current upload.";
 
 export async function resolveAvatarPending(
-  db: ForumDb, userId: unknown, approve: boolean, pendingVersion: string | null = null,
+  env: Env, db: ForumDb, userId: number, approve: boolean, pendingVersion: string | null = null,
 ): Promise<void> {
   if (approve) {
+    // Users rows hold no image hash, so the waiting bytes are only read and
+    // hashed when there is a take-it-down list to compare them with.
+    const waiting = await db.prepare(
+      "SELECT pending_avatar_version AS version FROM users WHERE id = ? AND avatar_status = 'pending' " +
+        "AND EXISTS (SELECT 1 FROM ncii_hashes)",
+    ).bind(userId).first();
+    if (waiting) {
+      // Bytes that can't be read can't be compared, so nothing is approved.
+      const bytes = await fetchAvatarBytes(env, userId, "pending", waiting.version);
+      if (!bytes) throw new HttpError(503, "couldn't load that picture just now, so it's still waiting. try again in a minute.");
+      if (await isNciiBlockedHash(db, await sha256Hex(bytes))) throw new HttpError(409, REMOVED_IMAGE_MESSAGE);
+    }
     // Copy the pending set into the approved set and clear pending in one
     // statement — SQLite evaluates every RHS against the pre-update row, so
     // the mirror-set CHECKs hold. The avatar_status guard makes the update
@@ -272,7 +303,13 @@ async function handleAvatarModerationRoute(request: Request, env: Env, url: URL,
   if (match[2] === "approve" && typeof body.pendingVersion === "string" && body.pendingVersion) {
     pendingVersion = body.pendingVersion;
   }
-  await resolveAvatarPending(db, userId, match[2] === "approve", pendingVersion);
+  if (match[2] === "approve") {
+    // The picture may have been removed on request while this waited.
+    const waiting = await db.prepare("SELECT pending_avatar_data AS bytes FROM users WHERE id = ? LIMIT 1").bind(userId).first();
+    const digest = waiting?.bytes ? await crypto.subtle.digest("SHA-256", blobToUint8Array(waiting.bytes)) : null;
+    if (digest && await isNciiBlockedHash(db, hex(new Uint8Array(digest)))) throw new HttpError(409, "this image was removed on request, so it can't be approved. reject it instead.");
+  }
+  await resolveAvatarPending(env, db, userId, match[2] === "approve", pendingVersion);
   return json({ ok: true });
 }
 

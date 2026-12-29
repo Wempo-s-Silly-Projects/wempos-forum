@@ -11,7 +11,7 @@
 /pnpm-workspace.yaml            @ItsWempo
 /.pnpmfile.cjs                  @ItsWempo
 
-# Cloudflare Worker config (beta on main, production on release)
+# Cloudflare Worker config (beta on development, live on production)
 /wrangler.toml                  @ItsWempo
 /wrangler.example.toml          @ItsWempo
 
@@ -20,8 +20,31 @@
 /migrations-search/             @ItsWempo
 
 # Deploy and release scripts (`pnpm run deploy` builds Anubis first)
-/scripts/build-anubis.ts       @ItsWempo
-/scripts/migrate-local.ts      @ItsWempo
-/scripts/release-notes.ts      @ItsWempo
-/scripts/vendor-fetch.ts       @ItsWempo
-/scripts/vendor-importmap.ts   @ItsWempo
+/scripts/build-anubis.js       @ItsWempo
+/scripts/migrate-local.js      @ItsWempo
+/scripts/release-notes.js      @ItsWempo
+/scripts/release/              @ItsWempo
+/scripts/vendor-fetch.js       @ItsWempo
+/scripts/vendor-importmap.js   @ItsWempo
+
+# What decides if a change passes, and what steers the agents
+/scripts/check.sh              @ItsWempo
+/.claude/                      @ItsWempo
+/CLAUDE.md                     @ItsWempo
+/AGENTS.md                     @ItsWempo
+/REVIEW.md                     @ItsWempo
+/lefthook.yml                  @ItsWempo
+/eslint.config.js              @ItsWempo
+/tests/*security-pins*         @ItsWempo
+/tests/*visibility*            @ItsWempo
+
+# Who can see what, and who is who
+/worker.js                     @ItsWempo
+/api/core/                     @ItsWempo
+/api/account-security.js       @ItsWempo
+/api/accounts.js               @ItsWempo
+/api/accounts-v2.js            @ItsWempo
+/api/kids/                     @ItsWempo
+/api/ownership.js              @ItsWempo
+/api/passkeys.js               @ItsWempo
+/api/relay.js                  @ItsWempo

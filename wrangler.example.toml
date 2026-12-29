@@ -8,7 +8,7 @@
 # your worker's name. Wempo Account's FORUM_WORKER service binding must name
 # this same worker.
 name = "wempos-forum"  # CHANGE ME if you like
-main = "worker.ts"
+main = "worker.js"
 upload_source_maps = true
 compatibility_date = "2026-12-08"
 # teh forum answers on <name>.<your-subdomain>.workers.dev. to use your own
@@ -28,16 +28,10 @@ workers_dev = true
 # it. leave it empty to serve everything on whatever address teh request used
 # (no redirect).
 SITE_ORIGIN = ""
-# your Wempo Accounts origin, e.g. "https://accounts.example.org". every sign
-# in / sign out link targets it; sign-in does not work until it is set.
-ACCOUNTS_ORIGIN = ""
 # the CAPTCHA is stock Anubis (https://anubis.techaro.lol): upstream's own Go
 # program, compiled to WebAssembly and run inside this worker (the ANUBIS
 # blocks at the bottom of this file). CAPTCHA = "off" turns it off. see
 # docs/self-hosting.md.
-# teh slug this forum sends to Wempo Accounts when it redeems a sign-in ticket.
-# must match teh site name your accounts copy expects for this forum.
-RELAY_WORKER_NAME = "wempos-forum"
 # The share-preview image (og:image / twitter:image) link previews show for
 # every page. Leave it empty to use the forum's own /og-image.png card (edit
 # public/og-image.svg and re-export the PNG to rebrand it), or set a full
@@ -86,9 +80,7 @@ not_found_handling = "single-page-application"
 run_worker_first = true
 
 # Create it first:  pnpm exec wrangler d1 create <database-name>
-# then paste teh printed database_id here. Wempo Accounts must be configured
-# to use this same D1 database. both workers must have access to teh database
-# and use compatible migrations.
+# then paste teh printed database_id here.
 [[d1_databases]]
 binding = "FORUM_DB"
 database_name = "wempo-forum-data"  # CHANGE ME (then run migrations with D1_DATABASE=<name>)
@@ -209,6 +201,7 @@ namespace_id = "614202610141013"
 limit = 10
 period = 60
 
+<<<<<<< HEAD
 # Wempo Accounts sign-in handshake: POST /api/auth/sso/redeem trades teh
 # accounts one-time ?wt= code for a forum session over this service binding.
 # deploy Wempo Accounts first in teh same Cloudflare account, configure both
@@ -216,9 +209,13 @@ period = 60
 # deployed Accounts Worker name.
 [[services]]
 binding = "ACCOUNTS_WORKER"
-service = "accounts"  # CHANGE ME to your Wempo Accounts worker name
+service = "accounts"  # CHANGE ME to your Wempo Accounts worker name, or delete this [[services]] block if you don't run it
+entrypoint = "TicketRedeem"
+props = { caller = "forum" }
 
 
+=======
+>>>>>>> origin/claude/project-thread-d14gsv
 # OPTIONAL: automatic maintenance mode. its state is stored in teh forum's
 # D1 database by migration 0077; no additional storage binding is required.
 # uncomment to check application readiness once per minute.
@@ -229,7 +226,7 @@ service = "accounts"  # CHANGE ME to your Wempo Accounts worker name
 # twh maintenance page. unset it or set it to "off" to return to auto mode.
 
 # --- Anubis (the CAPTCHA) ---------------------------------------------------
-# stock Anubis, compiled to WebAssembly by scripts/build-anubis.ts (it runs
+# stock Anubis, compiled to WebAssembly by scripts/build-anubis.js (it runs
 # before every deploy and needs Go installed), running in a Durable Object.
 # works on the free plan. delete these three blocks to run with no CAPTCHA.
 [[durable_objects.bindings]]
@@ -239,6 +236,19 @@ class_name = "AnubisRuntime"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["AnubisRuntime"]
+
+# --- live updates -----------------------------------------------------------
+# one Durable Object holds every open tab's connection, so new replies and
+# the notification bell show up right away and tabs don't have to poll. works
+# on the free plan (docs/request-budget.md). delete these two blocks and tabs
+# go back to polling. nothing else changes.
+[[durable_objects.bindings]]
+name = "LIVE_HUB"
+class_name = "LiveHub"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["LiveHub"]
 
 [[rules]]
 type = "Text"

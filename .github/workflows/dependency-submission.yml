@@ -10,7 +10,8 @@ name: Dependency submission
 on:
   push:
     branches:
-      - main
+      - development
+      - production
   workflow_dispatch:
 
 concurrency:
@@ -43,7 +44,7 @@ jobs:
       - name: Convert to a dependency snapshot
         env:
           MIN_PACKAGES: 200
-        run: node scripts/pnpm-dependency-snapshot.ts sbom.json > snapshot.json
+        run: node scripts/pnpm-dependency-snapshot.js sbom.json > snapshot.json
 
       - name: Submit the snapshot
         env:

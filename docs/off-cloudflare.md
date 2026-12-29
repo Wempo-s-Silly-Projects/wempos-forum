@@ -14,15 +14,11 @@ anything that costs money (a server, a managed host) needs Wempo's OK first.
 - the database is Cloudflare D1 and we **stay on it for now**. no migration
   until the port below is done and tested.
 - **step 1 is done:** all api and worker code reaches the database through
-  `forumDb(env)` in `api/core/forum-db.ts` (the `ForumDb`, `ForumStatement`
-  and `ForumResult` types). D1 is the default driver and satisfies the
-  interface as-is, so nothing changed at runtime. `tests/forum-db-port.test.ts`
-  fails if anyone goes back to the raw `env.FORUM_DB` binding or names the D1
-  types in `api/`.
-- the whole test suite runs on a local `node:sqlite` fake of D1
-  (`tests/helpers/d1.ts`). it never talks to a remote database, and the
-  same guard test fails if a test file mentions `--remote` or the Cloudflare
-  API.
+  `db(env)` in `api/core/db.js`. D1 is the default driver and fits as-is, so
+  nothing changed at runtime.
+- the whole test suite runs on a local `node:sqlite` stand-in for D1
+  (`tests/helpers/d1.js`), and again on the self-host driver
+  (`pnpm test:server`). it never talks to a remote database.
 
 ## dependency register
 
@@ -30,29 +26,27 @@ every external service the forum leans on today, and what replaces it.
 
 | today | what it does | FLOSS replacement | phase |
 |---|---|---|---|
-| Workers runtime (`worker.ts`) | runs the api and serves pages | the same code on Node (or workerd, which is open source) behind Caddy | migration period |
-| D1 `FORUM_DB` | the main database, shared with Wempo Accounts | PostgreSQL | adapter done, moves in the migration period |
+| Workers runtime (`worker.js`) | runs the api and serves pages | the same code on Node (or workerd, which is open source) behind Caddy | migration period |
+| D1 `FORUM_DB` | the main database | PostgreSQL | adapter done, moves in the migration period |
 | D1 `SEARCH_DB` (optional) | full-text search index | PostgreSQL `tsvector`/GIN in the same database | with the DB move |
 | Workers Assets `ASSETS` | the static files in `public/` | Caddy `file_server` | migration period |
 | Durable Object `AnubisRuntime` | Anubis captcha (compiled to WebAssembly) | stock Anubis as a normal service, or the same WASM in-process | migration period |
+| Durable Object `LiveHub` (optional) | live updates: holds every open tab's WebSocket and says when something changed (`api/live/`) | nothing at first (without the binding tabs poll), later the same class on workerd or a small WebSocket service | migration period |
 | `[[ratelimits]]` bindings (12) | per-route rate limits | an in-process or Postgres-backed limiter behind a small `RateLimiter` port | migration period |
 | Cron trigger (daily 03:17, optional every minute) | maintenance, digests, cleanup | systemd timers calling the same scheduled handler | migration period |
 | Workers AI + AI Gateway | auto-translate, WempoGPT, WemposClaude, Clef sorter | a replaceable backend behind the AI engine: a local open-weights model (m2m100 and friends) via an OpenAI-compatible server such as vLLM or llama.cpp. AI stays report-only | migration period |
 | `caches.default` (edge cache) | 5 min cache for guest pages | Caddy cache module or an in-memory cache | migration period |
-| service binding `ACCOUNTS_WORKER` | sign-in handoff to Wempo Accounts | plain HTTPS call with the same one-time code | migration period (Accounts moves too) |
-| Wempo Accounts worker + the shared D1 | identity and sign-in | same move: Postgres, same service | migration period |
 | R2 (images, not wired up yet) | uploads | S3-compatible object storage: Garage or MinIO | when images land |
 | Workers Builds, Workers Logs, Access | build and release, logs, the old anubis-origin tunnel | CI that builds a container image, journald or Loki for logs | migration period |
 | Cloudflare DNS and proxy | wempos-forum.com DNS, TLS, DDoS | any DNS host (a FLOSS-friendly registrar), Caddy for TLS | at cutover (6.x) |
-| jsDelivr | pinned, SRI-checked browser libraries | already swappable: `public/js/vendor-cdn.js`; can be vendored back onto our own origin | any time |
-| Tenor (GIF search, `TENOR_API_KEY`) | GIF picker | this is Google's service, so a proprietary tie. swap for a self-hosted or FLOSS GIF source, or drop it | before 2028 |
-| email (Resend, `RESEND_API_KEY`) | optional recovery email: confirm links, password reset links, security notices | one small adapter, `api/core/mailer.ts`, plain text over one HTTPS call; swap for SMTP (self-hosted or any provider) | before 2028 |
+| jsDelivr | pinned, SRI-checked browser libraries | already swappable: the import map in `public/index.html`; can be vendored back onto our own origin | any time |
+| email (Resend, `RESEND_API_KEY`) | optional recovery email: confirm links, password reset links, security notices | one small adapter, `api/core/mailer.js`, plain text over one HTTPS call; swap for SMTP (self-hosted or any provider) | before 2028 |
 | GitHub (source, CI) | hosting this repo | already AGPL and mirrored by `git clone`. a Forgejo mirror is a nice-to-have | optional |
 
 nothing in the app code may call a Cloudflare API directly from business
-logic. runtime bits go through a small port like `forumDb`.
+logic. runtime bits go through a small port like `db(env)`.
 
-**keep the ports small.** `ForumDb` is three methods (`prepare`, `batch`,
+**keep the ports small.** the database port is three methods (`prepare`, `batch`,
 `exec`) plus `bind/first/all/run` on a statement, and that's it. no query
 builder, no ORM, no generic "database framework". a new port only appears
 when a second implementation is really needed.
@@ -85,8 +79,7 @@ adoption, nothing here is an audit):
 
 - a Linux server (Debian or Fedora Server), updated by unattended upgrades
 - **Caddy** for HTTPS and the reverse proxy (automatic Let's Encrypt)
-- the forum and Wempo Accounts as containers (Docker or Podman, Compose files in
-  `deploy/`)
+- the forum as a container (Docker or Podman, Compose files in `deploy/`)
 - **PostgreSQL** with pgBackRest or `pg_dump` plus WAL archiving
 - **Garage or MinIO** for uploads
 - **systemd timers** for scheduled jobs
@@ -153,8 +146,6 @@ ordinary words, so treat it as an upper bound.)
    DNS, watch. the old Worker stays one DNS flip away until we trust the
    new one. session tokens are stored as one-way hashes, so existing logins
    either carry over or members sign in again (decided then).
-8. **Wempo Accounts** moves in the same window, since the two share the
-   database.
 
 ## exit tests
 
@@ -200,9 +191,9 @@ the table below is checked against H1 to H3.
 - **the 5.x → 6.x migration period (started 2026-12-17, Wempo's call):** one
   move only, **D1 → Turso** (hosted libSQL, so the same SQLite SQL). the
   forum keeps running as a Cloudflare Worker and reaches Turso through the
-  `ForumDb` port. it ends when wempos-forum.com runs 6.x reading Turso.
+  database port. it ends when wempos-forum.com runs 6.x reading Turso.
 - **2027:** everything else in the register (runtime, assets, rate limits,
-  cron, AI, Accounts) moves on the original track: a container image,
+  cron, AI) moves on the original track: a container image,
   Compose + Caddy + backup config in `deploy/`, a staging copy with no
   Cloudflare account. Postgres stays the long-term database; the Postgres
   driver and translator already on main carry on from here.
@@ -240,8 +231,7 @@ the table below is checked against H1 to H3.
 - **decided 2026-12-18 (Wempo): the forum stays on D1.** no Turso, no
   self-hosted sqld move. the libSQL driver, `turso:*`/`libsql:*` scripts,
   the usage guard and the guide stay on main, switched off (nothing uses
-  them unless `TURSO_DATABASE_URL` is set). Accounts PR #18 stays an
-  unmerged draft. everything below is kept as notes, not a plan.
+  them unless `TURSO_DATABASE_URL` is set). everything below is kept as notes, not a plan.
 - **self-hosting instead (Wempo, 23:45 UTC: "what if i just host the
   turso")**: run our own `sqld` on his Mac or a VPS, same driver, no Turso
   account. how-to, keys/tokens and `pnpm turso:push` for the import:
@@ -257,20 +247,15 @@ the table below is checked against H1 to H3.
   | [Hyperdrive](https://developers.cloudflare.com/workers/platform/pricing/) | n/a | 100k queries a day account-wide on free; prod plus beta peak near that |
 
 - the catches, handled in code (all on main 2026-12-17):
-  - **driver:** `api/core/forum-db-libsql.ts`. `forumDb(env)` uses Turso
+  - **driver:** `api/core/db-libsql.js`. `db(env)` uses Turso
     when `TURSO_DATABASE_URL` is set and D1 when it's empty, so the switch is
-    one variable each way. the whole suite runs on both
-    (`FORUM_TEST_DRIVER=libsql node --test`). Wempo Accounts shares the
-    database, so it gets the same switch
-    ([Accounts PR #18](https://github.com/Wempo-s-Silly-Projects/wempo-accounts/pull/18),
-    draft: Accounts main auto-deploys, so it merges on cutover night only).
+    one variable each way. the whole suite runs on the
+    libSQL driver too (`pnpm test:server`).
   - **subrequests:** on the free Workers plan one request can make 50
     outbound fetches, and every Turso call over HTTP is one. each request
     gets its own view of the client that counts calls and remembers config
-    reads; search checks visibility in one batch. in libsql test mode
-    `call()` fails any request over 40 calls (worst route today: 28,
-    `/api/me/export`).
-  - **monthly cap:** `api/core/turso-usage.ts` reads the org's usage from
+    reads; search checks visibility in one batch.
+  - **monthly cap:** `api/core/turso-usage.js` reads the org's usage from
     the Turso Platform API every 15 minutes (no database reads), warns from
     80%, and at 95% turns on the quota hold (migration 0124), which shows
     the maintenance page (upkeep scene) instead of letting Turso block the
@@ -278,8 +263,7 @@ the table below is checked against H1 to H3.
   - **migrations:** `wrangler d1 migrations` doesn't reach Turso, so
     `pnpm turso:migrate` applies `migrations/*.sql` by name into the same
     `d1_migrations` table, one transaction per file, and checks the name is
-    there afterwards (NAME-PRESENCE). `--dir ../wempo-accounts/migrations`
-    does Accounts.
+    there afterwards (NAME-PRESENCE).
   - **backups:** `turso db export wempo-forum --output-file <dated>.db`
     nightly on Wempo's Mac (launchd), kept 14 days, so Turso is never the
     only copy. Turso's own point-in-time restore on free is 1 day.
@@ -295,13 +279,11 @@ existing table kept its row count.
 2. **rehearse on beta first**: same steps with the beta export and a
    `wempo-forum-beta` database, secrets on the beta environment only.
 3. **freeze**: set `MAINTENANCE_MODE=moving` on the forum Worker (Blaxel
-   carries the boxes; writes stop). Accounts goes read-only behind it.
+   carries the boxes; writes stop).
 4. **export**: `pnpm exec wrangler d1 export wempo-forum-data --remote
    --output wempo-forum.sql` (a fresh one, taken after the freeze).
 5. **build + check locally**: `pnpm turso:load wempo-forum.sql
-   wempo-forum.db`, then `pnpm turso:migrate --url file:wempo-forum.db`,
-   `pnpm turso:migrate --url file:wempo-forum.db --dir
-   ../wempo-accounts/migrations`, then `pnpm turso:check
+   wempo-forum.db`, then `pnpm turso:migrate --url file:wempo-forum.db`, then `pnpm turso:check
    file:wempo-forum.db`.
 6. **import**: `turso db import wempo-forum.db` (the database is named
    after the file). then `pnpm turso:check <libsql url>
@@ -312,12 +294,12 @@ existing table kept its row count.
    - `turso auth api-tokens mint usage-guard` → `TURSO_PLATFORM_TOKEN`
    - your Turso org slug → `TURSO_ORG`
    - forum: `pnpm exec wrangler secret put <NAME>` for each (stdin
-     prompt). Accounts needs only the first two.
+     prompt).
 8. **ship**: the forum release with the driver (Wempo's OK, the normal
-   release gate) and Accounts PR #18 merged.
+   release gate).
 9. **unfreeze**: unset `MAINTENANCE_MODE`, click through sign-in, a post, a
-   reply, an image, a DM.
-- **rollback**: delete `TURSO_DATABASE_URL` from both Workers. they go
+   reply, an image.
+- **rollback**: delete `TURSO_DATABASE_URL` from the Worker. it goes
   straight back to D1, which still holds everything up to the freeze.
   writes made on Turso after the unfreeze would need copying back (`turso
   db export` + `pnpm turso:check` to see the diff), so roll back early or
@@ -385,7 +367,7 @@ call that independence.
 `deploy/` (a skeleton lands with this plan, not runnable yet, because the
 forum still runs only as a Worker):
 
-- `compose.yaml`: forum, accounts, Caddy, Postgres, Garage
+- `compose.yaml`: forum, Caddy, Postgres, Garage
 - `Caddyfile`: HTTPS and routing
 - `backup.sh` and a systemd timer: nightly dump, upload to object storage,
   and a documented restore
@@ -410,7 +392,7 @@ backup and ships an update, **without**:
 - any undocumented manual step (if somebody had to remember it, it fails),
 - access to the original hosting provider.
 
-pass means all of it: the site is up, sign-in works through Wempo Accounts,
+pass means all of it: the site is up, sign-in works,
 a restore from backup works, an update (new image, migrations, restart)
 works.
 
@@ -433,9 +415,10 @@ rules for every run of this test:
   errors proves nothing. the tester checks the forum actually works: pages
   load, sign-in works, a post can be made, search answers, a backup
   restores and an update applies.
-- **later, run it in CI.** once the images and the Postgres driver exist,
-  the clean-machine build, restore and smoke checks become a scheduled CI
-  job, so reproducibility is checked every time, not just by hand.
+- **CI runs it too.** `deploy/acceptance/run.sh` does the clean-machine
+  install, restore, update and smoke checks for the
+  [self-hosted forum](self-hosting.md) on SQLite, every Monday and whenever a
+  change touches it (`.github/workflows/self-host-acceptance.yml`).
 
 ### restore is its own test
 
@@ -445,10 +428,14 @@ forum, a different job takes a backup of a seeded forum, wipes a second
 machine, restores onto it, and then checks the data. a deployment test that
 passes while the restore test fails is still a failing milestone.
 
-### what the CI job checks (later)
+### what the CI job checks
 
-once the images and the Postgres driver exist, a scheduled CI workflow
-proves each of these on a clean runner:
+`deploy/acceptance/run.sh` proves each of these in a clean Debian container.
+Cloudflare's names and addresses are blocked for the running forum, and any
+try counts as a failure. the installer is the one exception: it downloads
+Node, the forum's packages, Caddy and Go from their own sites, and some of
+those (the package registry, for one) sit behind Cloudflare's network. it
+needs no Cloudflare account for that.
 
 - sign-in works and the session survives a restart
 - creating a post, then reading it back
@@ -472,10 +459,10 @@ ChatGPT's acceptance list, tightened (the independence test above is the
 last item):
 
 - wempos-forum.com serves the self-hosted instance
-- accounts and sessions are handled safely, and Wempo Accounts works with no Cloudflare
+- accounts and sessions are handled safely
 - every table migrated and verified (counts and checksums)
 - uploads live on storage we control
-- email and notifications work with no proprietary service (recovery email goes through the swappable `api/core/mailer.ts`)
+- email and notifications work with no proprietary service (recovery email goes through the swappable `api/core/mailer.js`)
 - AI features run against a replaceable backend and stay report-only
 - backups and restores work with no Cloudflare, and have been rehearsed
 - a fresh install from this repo's instructions works on a clean machine

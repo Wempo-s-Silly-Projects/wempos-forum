@@ -9,7 +9,8 @@ on:
   pull_request:
   push:
     branches:
-      - main
+      - development
+      - production
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
