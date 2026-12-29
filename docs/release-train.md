@@ -18,12 +18,16 @@ sure that what he approved arrives whole, or not at all.
    there on the new one, by name. Values are never printed.
 4. **Test at 0%.** The train visits the new version with a header that only
    picks a version: build stamp, maintenance mode, migrations, pages, a thread,
-   the scripts, the sign-in link to Accounts. While beta is behind its
-   [site code](site-lock.md) the train sees only the lock page there: it checks
-   that page's build stamp, that everything is locked, and the scripts.
+   the scripts. While beta is behind its [site code](site-lock.md) the train
+   sees only the lock page there: it checks that page's build stamp, that
+   everything is locked, and the scripts.
 5. **Steps** (off for now, see below).
 6. **100%, then watch.** The same test again on the real address, and again for
    three minutes. If it fails, the old version goes back by itself.
+
+The full test runs several times, because a fault that hits one visitor in ten
+passes a single test easily. One failed look is forgiven only when the next nine
+are all fine.
 
 The train doesn't start step 6 without time left to finish it, and puts the old
 version back when time runs out anyway. Don't count on that when you cancel a
@@ -129,7 +133,7 @@ itself after a direct release.
   same build once more to test it behind the maintenance page.
   The free plan has room for 100 classes in the whole account. The train counts
   them first and stops when the new one doesn't fit. Branch previews go up
-  without Durable Objects (`scripts/preview-beta.ts`), so they don't take any.
+  without Durable Objects (`scripts/preview-beta.js`), so they don't take any.
 - **The live connection is on for beta only.** The live site has no `LIVE_HUB`
   binding and stays at `v1`, so its releases can be tested first, and its tabs
   poll. To switch it on there, copy the binding and the `v2` block from
@@ -149,12 +153,12 @@ itself after a direct release.
   believed when there is no owner or the sitemap has no threads either. The
   live site always refuses an empty forum.
 - **Wempo Accounts** rides the same train. `release.mjs` in its repository
-  fetches one pinned commit of this one and runs `deploy.ts --app accounts
-  --root <its folder>` when its `main` moves. A change to the train reaches
+  fetches one pinned commit of this one and runs the train on its own
+  folder with `--app accounts` when its `main` moves. A change to the train reaches
   Accounts when `FORUM_COMMIT` there moves. Roll back by hand with
   `pnpm run release:rollback --app accounts`.
 - **Practise a release** on your own computer, with nothing real touched:
-  `node tests/release/rehearse.ts --old <checkout> --new <checkout>`. Add
+  `node tests/release/rehearse.js --old <checkout> --new <checkout>`. Add
   `--checks --watch 180` to also run the checks GitHub requires and to watch as
   long as a real release does.
 - **By hand.** Outside Workers Builds the train wants `--by-hand`, so nobody

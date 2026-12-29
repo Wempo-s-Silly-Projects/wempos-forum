@@ -18,75 +18,96 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Fun extras entry point (Batch M). app.js calls three hooks: enhanceFunView
-// after every route render, noteUnreadCount whenever the unread count is
-// refreshed, startFunExtras once at boot. With every switch off (the
-// default) each hook only reads one localStorage key and returns: no
-// library loads, nothing is stored, nothing reaches the network.
-import { state } from "../state.js";
-import { celebrateMilestone } from "./confetti.js";
-import { decorateBadges } from "./badge-art.js";
-import { typeHeroHeadline } from "./hero.js";
-import { chimeForUnread } from "./sounds.js";
-import { installEasterEggs } from "./eggs.js";
-import { ensureFunStyles, importVendorModule, loadVendor } from "./loader.js";
-import { FUN_KEYS, readFunSettings } from "./settings.js";
-                                                 
-                                                  
-                                         
-                                            
+// The fun extras. Nothing here is needed for reading or writing, so each part
+// is only fetched when the page has something for it to do.
+import { on } from "../core/bus.js";
+import { isTyping } from "../core/dom.js";
+import { moduleOn, moduleOptedIn } from "../core/site.js";
+import { device } from "../core/storage.js";
+import { BADGE_SEEN, isOn, mayMove } from "./switches.js";
 
-                                                                    
-                                                                                        
-const userIdOf = (id         )                         => (typeof id === "string" || typeof id === "number" ? id : null);
+const CHIME = Object.freeze([0.4, 0, 880, 0.01, 0.05, 0.2, 0, 1.5, 0, 0, 220, 0.06]);
+const CHIME_GAP_MS = 4000;
+const SECRET = Object.freeze(["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"]);
+const MOVING = ".profile-next-badge, .personal-intro h1";
+const SATURDAY = 6;
 
-export { createFunExtrasPanel, clearAllFunExtras } from "./settings.js";
-export { createSketchButton } from "./sketch.js";
+// Extras: when one doesn't load, the page is fine without it.
+const quietly = (work) => work.catch(() => null);
 
-const browserStorage = () => {
-  try {
-    return globalThis.localStorage ?? null;
-  } catch {
-    return null;
-  }
-};
-
-export const defaultFunEnv = ()         => ({
-  doc: globalThis.document,
-  win: globalThis,
-  storage: browserStorage(),
-  load: loadVendor,
-  importModule: importVendorModule,
-  userId: userIdOf(state.currentUser?.id),
-});
-
-// Every view effect, each isolated: one failing never blocks the others.
-export async function enhanceFunView(root                               , env         = defaultFunEnv())                {
-  const settings = readFunSettings(env.storage);
-  if (!FUN_KEYS.some((key) => settings[key])) return;
-  ensureFunStyles(env.doc);
-  const effects                       = [celebrateMilestone, decorateBadges, typeHeroHeadline];
-  await Promise.all(effects.map((effect) => Promise.resolve().then(()                   => effect(root, env)).catch(() => null)));
-}
-
-// Feeds unread counts one at a time; the first only seeds (a page load is
-// not a new notification), later rises go to chime(previous, next).
-export function createUnreadWatcher(chime                                                                         )                           {
-  let previous                = null;
-  return (count) => {
-    const next = Number(count) || 0;
-    const before = previous;
-    previous = next;
-    if (before !== null && next > before) chime(before, next)?.catch?.(() => null);
+/** Takes each key; true when the last ones were the secret. */
+export function secretReader() {
+  let typed = [];
+  return (key) => {
+    typed = [...typed, key.length === 1 ? key.toLowerCase() : key].slice(-SECRET.length);
+    const right = SECRET.every((wanted, index) => typed[index] === wanted);
+    if (right) typed = [];
+    return right;
   };
 }
 
-const watchUnread = createUnreadWatcher((previous, next) => chimeForUnread(previous, next, defaultFunEnv()));
-export const noteUnreadCount = (count         )       => watchUnread(count);
-
-let eggsInstalled = false;
-export function startFunExtras(env         = defaultFunEnv())       {
-  if (eggsInstalled || !env.doc) return;
-  eggsInstalled = true;
-  installEasterEggs(env);
+/** Answers true for a count that went up. The first one is what was there already. */
+export function riseWatcher() {
+  let before = null;
+  return (count) => {
+    const rose = before !== null && count > before;
+    before = count;
+    return rose;
+  };
 }
+
+function watchUnread() {
+  const rose = riseWatcher();
+  let last = -Infinity;
+  on("unread", (source, count) => {
+    if (source !== "notifications" || !rose(count) || !isOn("sounds") || Date.now() - last < CHIME_GAP_MS) return;
+    last = Date.now();
+    quietly(import("/js/vendor/zzfx.js").then(({ zzfx }) => zzfx(...CHIME)));
+  });
+}
+
+function watchKeys() {
+  const isSecret = secretReader();
+  let opening = false;
+  document.addEventListener("keydown", async ({ key, target }) => {
+    if (typeof key !== "string" || isTyping(target) || !isSecret(key)) return;
+    if (opening || !mayMove("easterEggs") || document.querySelector(".fun-toy")) return;
+    opening = true;
+    await quietly(import("./toy.js").then(({ openToy }) => openToy()));
+    opening = false;
+  });
+}
+
+let fools = null;
+// Loaded on a Saturday; from then on it also ends what it started.
+async function checkSaturday() {
+  const due = document.querySelector('meta[name="saturday-fools"]')?.content === "on" && moduleOn("fun");
+  if (!due || (!fools && new Date().getDay() !== SATURDAY)) return;
+  fools ??= await quietly(import("./fools.js"));
+  fools?.checkFools();
+}
+
+const PLACES = Object.freeze({
+  "fun-switches": async (box) => moduleOn("fun") && box.append((await import("./settings.js")).switchPanel()),
+  tutorial: async (box) => moduleOptedIn("discourse-narrative-bot") && (await import("./settings.js")).addTutorial(box),
+  "tour-button": async (box) => box.append((await import("./tour.js")).tourButton()),
+  "sketch-button": async (box, takeFile) => isOn("sketch") && box.append((await import("./sketch.js")).sketchButton(takeFile)),
+});
+
+export default {
+  modules: [],
+  onStart() {
+    on("place", (name, box, extra) => { if (Object.hasOwn(PLACES, name)) quietly(PLACES[name](box, extra)); });
+    watchUnread();
+    watchKeys();
+    checkSaturday();
+    document.addEventListener("visibilitychange", checkSaturday);
+    addEventListener("focus", checkSaturday);
+  },
+  onSignOut: () => device.removeAll(BADGE_SEEN),
+  afterPage(page) {
+    fools?.afterPage(page);
+    const wanted = page.querySelector(MOVING) && (isOn("confetti") || isOn("motion") || mayMove("heroType"));
+    if (wanted) quietly(import("./effects.js").then(({ runEffects }) => runEffects(page)));
+  },
+};

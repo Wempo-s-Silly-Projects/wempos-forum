@@ -51,12 +51,6 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm lint:js
 
-      # tsc 7 (strict, no emit) plus a check that worker-configuration.d.ts
-      # still matches wrangler.toml. Plan: docs/typescript.md
-      - name: TypeScript
-        if: ${{ !cancelled() }}
-        run: pnpm typecheck
-
       # Report-only until styles.css's existing cascade-order findings are
       # settled; drop continue-on-error with that cleanup.
       - name: Stylelint
@@ -66,6 +60,6 @@ jobs:
 
       - name: English locale and translation keys
         if: ${{ !cancelled() }}
-        # The test imports browser modules that load libraries from the
-        # git-ignored public/js/vendor cache, so fill it first (as `pnpm test` does).
-        run: pnpm vendor:fetch && node --test tests/i18n.test.ts
+        # The plain-JS rebuild brings tests/i18n.test.js with its i18n phase;
+        # until then there is nothing to run.
+        run: if [ -f tests/i18n.test.js ]; then node --test tests/i18n.test.js; fi

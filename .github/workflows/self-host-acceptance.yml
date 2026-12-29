@@ -31,22 +31,22 @@ on:
     branches: [development]
     paths:
       - "deploy/**"
-      - "worker.ts"
+      - "worker.js"
       - "api/**"
       - "migrations/**"
       - "migrations-search/**"
-      - "scripts/build-anubis.ts"
+      - "scripts/build-anubis.js"
       - "pnpm-lock.yaml"
       - ".github/workflows/self-host-acceptance.yml"
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "deploy/**"
-      - "worker.ts"
+      - "worker.js"
       - "api/**"
       - "migrations/**"
       - "migrations-search/**"
-      - "scripts/build-anubis.ts"
+      - "scripts/build-anubis.js"
       - "pnpm-lock.yaml"
       - ".github/workflows/self-host-acceptance.yml"
   workflow_dispatch:

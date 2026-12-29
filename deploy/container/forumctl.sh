@@ -21,7 +21,7 @@
 # SPDX-FileCopyrightText: 2026 ItsWempo
 #
 # forumctl inside the container image: the entrypoint (`serve`) and the owner
-# commands. The real work is in deploy/host/ctl.ts, the same code the
+# commands. The real work is in deploy/host/ctl.js, the same code the
 # installer's forumctl runs. From the deploy/ folder on the host:
 #   docker compose exec forum forumctl help
 set -Eeuo pipefail
@@ -35,7 +35,7 @@ FORUM_PEERS="${FORUM_PEERS:-127.0.0.1 forum}"
 
 say() { printf '==> %s\n' "$*" >&2; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
-ctl() { node --no-warnings "$APP/deploy/host/ctl.ts" "$@"; }
+ctl() { node --no-warnings "$APP/deploy/host/ctl.js" "$@"; }
 
 newest_first() {
   find "$1" -mindepth 1 -maxdepth 1 -name "$2" -printf '%T@ %p\n' 2>/dev/null | sort -rn | cut -d' ' -f2-
@@ -150,7 +150,7 @@ wait_healthy() {
 case "${1:-serve}" in
   serve)
     first_start
-    exec node --no-warnings "$APP/deploy/host/start.ts"
+    exec node --no-warnings "$APP/deploy/host/start.js"
     ;;
   health) answers 127.0.0.1 ;;
   wait-healthy) wait_healthy "${2:-}" ;;

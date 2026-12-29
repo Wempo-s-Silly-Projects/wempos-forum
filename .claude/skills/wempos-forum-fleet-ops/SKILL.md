@@ -14,13 +14,13 @@ Reflex card (AGENTS.md is the source of law):
 - **Board first**: every task = a row in `.team/taskboard.json` (gitignored). Claim before dispatch; update on completion. Log hand-offs to `.team/interactions.log` as `<UTC ISO> <seat> → lead: …`.
 - **Briefs**: Section Q echoed verbatim + the 5-line report contract (STATUS/EVIDENCE/BLOCKERS/NEXT_ACTIONS/OWNER_GATED). `.claude/agents/` is empty — seats are generic agents with the charter in the brief.
 - **Deploys**: `pnpm run deploy` ONLY; it is the release train (docs/release-train.md), and Workers Builds runs it when `production` or `development` moves. A bare `wrangler deploy` skips the train and leaves `commit:""` on `/api/version`. The ship chain is in AGENTS.md (branch model).
-- **Cache model**: HTML is stamped `VERSION@COMMIT_SHA` and served `Cache-Control: no-store` (worker.ts `stampedAssetResponse`); there is no `?v=` bundle cache-buster.
+- **Cache model**: HTML is stamped `VERSION@COMMIT_SHA` and served `Cache-Control: no-store` (`stampPage` in `api/core/page-shell.js`); there is no `?v=` bundle cache-buster. An open tab from an older build offers a reload (`public/js/core/build.js`).
 - **Verify green at the pushed SHA**: `git worktree add --detach <scratch>/verify <sha>`, `pnpm test` there, then push. Never `| grep` a git chain.
-- **D1**: one shared DB (`wempo-forum-data`, binding `FORUM_DB`) for forum + Accounts (`wa_` tables). Seats never write prod D1; the lead applies remote migrations only under wempos-forum-ritual.
+- **D1**: one shared DB (`wempo-forum-data`, binding `FORUM_DB`); it also still holds Wempo Accounts' own `wa_` tables. Seats never write prod D1; the lead applies remote migrations only under wempos-forum-ritual.
 - **Secrets**: owner-held (TENOR_API_KEY, PASSWORD_PEPPER, `.dev.vars`, `.env*`) — never printed, never committed, stdin only.
 - **Browser lanes**: free-software browsers only: Firefox preferred, Playwright with Chromium or open-source WebKit allowed; Chrome and every proprietary browser banned (AGENTS.md).
 - **Package manager**: pnpm/pnpx only, never npm/npx.
-- **Repo is PUBLIC**: AGPLv3 everywhere, 17-line headers (.js `//`, .css `/* */`, pinned by `tests/license-headers.test.ts`); `public/js/vendor/**` keeps its VERBATIM banner. (Kitskey byte-parity is dead.)
+- **Repo is PUBLIC**: AGPLv3 everywhere, 19-line notice (.js `//`, .css `/* */`, pinned by `tests/license-headers.test.js`); `public/js/vendor/**` keeps its VERBATIM banner. (Kitskey byte-parity is dead.)
 - **Briefing**: `/fleet-sync` (`.claude/commands/fleet-sync.md`).
 - **Churn signature**: `/api/version` `commit` ≠ pushed short SHA (or empty) → read the Workers Builds log first: the train may have stopped or rolled back on purpose.
 - **Load**: no idle bulk spawns; max 2 heavy agents and one test suite at a time on this Mac.

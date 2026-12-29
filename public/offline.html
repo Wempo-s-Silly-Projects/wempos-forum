@@ -9,6 +9,7 @@
     <meta name="robots" content="noindex">
     <title>Offline · Wempo's Forum</title>
     <link rel="stylesheet" href="/styles.css">
+<<<<<<< HEAD
     <link rel="stylesheet" href="/responsive.css">
     <!-- The same import map as index.html (scripts/vendor-importmap.ts writes
          both, so the one CSP hash admits both). -->
@@ -241,10 +242,13 @@
     }
     </script>
     <script type="module" src="/js/offline-reader.js"></script>
+=======
+    <script type="module" src="/js/offline/reader.js"></script>
+>>>>>>> origin/claude/project-thread-d14gsv
   </head>
-  <!-- Batch K: the service worker's offline page, cached once per deploy.
-       The HTML itself never holds anything personal; offline-reader.js
-       fills it from this device's own saved threads (perf wave 2026-12). -->
+  <!-- The service worker's offline page, kept once per build. It never holds
+       anything personal itself: js/offline/reader.js fills it with the posts
+       this browser saved. Without that script the text below stays. -->
   <body>
     <main id="main" class="panel offline-page">
       <h1>You're offline</h1>

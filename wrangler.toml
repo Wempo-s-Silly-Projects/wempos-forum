@@ -1,5 +1,5 @@
 name = "wempos-forum"
-main = "worker.ts"
+main = "worker.js"
 upload_source_maps = true
 minify = true
 compatibility_date = "2026-12-08"
@@ -10,13 +10,13 @@ workers_dev = true
 # --env goes to production, so only the production build may run one.
 routes = [
   { pattern = "wempos-forum.com", custom_domain = true },
-  # The admin panel's own host (owner, 2026-12-17); see api/admin-host.ts.
+  # The admin panel's own host (owner, 2026-12-17); see api/admin-host.js.
   { pattern = "admin.wempos-forum.com", custom_domain = true },
 ]
-# The app archives a first visit starts from (scripts/app-pack.ts): made fresh
-# for every deploy, preview and local run, on beta too.
+# The archives the service worker runs a build from (scripts/app-pack.js): made
+# fresh for every deploy, preview and local start, on beta too.
 [build]
-command = "node scripts/app-pack.ts"
+command = "node scripts/app-pack.js"
 
 # Workers Logs (free plan, 500 MB/day shared per account; ChatGPT + owner-delegated
 # pick 2026-12-17). Logs must stay structured and never carry secrets, PII or
@@ -47,7 +47,7 @@ mode = "smart"
 
 [vars]
 SITE_ORIGIN = "https://wempos-forum.com"
-# The admin panel lives here (api/admin-host.ts); the forum links to it.
+# The admin panel lives here (api/admin-host.js); the forum links to it.
 ADMIN_ORIGIN = "https://admin.wempos-forum.com"
 
 CAPTCHA = "anubis"
@@ -55,6 +55,7 @@ CAPTCHA = "anubis"
 # Colour emoji font: twemoji (default) or system (the reader's own emoji).
 EMOJI_SET = "twemoji"
 
+<<<<<<< HEAD
 ACCOUNTS_ORIGIN = "https://accounts.wempos-forum.com"
 RELAY_WORKER_NAME = "wempos-forum"
 
@@ -62,6 +63,8 @@ RELAY_WORKER_NAME = "wempos-forum"
 # browser is sent back to. Needs the CHAT_LINK_KEYS_CHAT secret too.
 CHAT_ORIGIN = "https://chat.wempos-forum.com"
 
+=======
+>>>>>>> origin/claude/project-thread-d14gsv
 ANALYTICS_ENABLED = "true"
 
 AUTOMOD_ENABLED = "true"
@@ -86,7 +89,7 @@ not_found_handling = "single-page-application"
 run_worker_first = ["/*", "!/js/*", "!/polytoria/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fun.css", "!/img/*", "!/fonts/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
 
 # Stock Anubis (the CAPTCHA): upstream's Go program, compiled to WebAssembly
-# by scripts/build-anubis.ts, runs in this Durable Object (api/core/anubis.ts).
+# by scripts/build-anubis.js, runs in this Durable Object (api/core/anubis.js).
 # Works on the free plan.
 [[durable_objects.bindings]]
 name = "ANUBIS"
@@ -222,7 +225,7 @@ namespace_id = "614202610141012"
 limit = 5
 period = 60
 
-# Crawler budget (api/core/crawler-budget.ts): requests the budget puts in
+# Crawler budget (api/core/crawler-budget.js): requests the budget puts in
 # the bot class, per client IP. Per colo and approximate, like every
 # [[ratelimits]] binding; the daily share is the real cap.
 [[ratelimits]]
@@ -232,6 +235,7 @@ namespace_id = "614202610141014"
 limit = 60
 period = 60
 
+<<<<<<< HEAD
 # Service bindings go to NAMED entrypoints, which are never reachable from
 # the internet; props.caller tells the other Worker who is calling.
 # Secrets each Worker needs (names only; Wempo sets the values, stdin only):
@@ -261,6 +265,8 @@ service = "wempo-chat"
 entrypoint = "ForumMod"
 props = { caller = "forum" }
 
+=======
+>>>>>>> origin/claude/project-thread-d14gsv
 # ---------------------------------------------------------------------------
 # BETA (beta.wempos-forum.com, built from development by Workers Builds with
 # `pnpm run deploy --env beta`). Bindings, vars and routes are not
@@ -288,12 +294,15 @@ CAPTCHA = "anubis"
 # Colour emoji font: twemoji (default) or system (the reader's own emoji).
 EMOJI_SET = "twemoji"
 
+<<<<<<< HEAD
 RELAY_WORKER_NAME = "wempos-forum-beta"
 
 # Wempo Chat account linking (api/chat-link.ts): the one origin a member's
 # browser is sent back to. Needs the CHAT_LINK_KEYS_CHAT secret too.
 CHAT_ORIGIN = "https://chat.wempos-forum.com"
 
+=======
+>>>>>>> origin/claude/project-thread-d14gsv
 ANALYTICS_ENABLED = "true"
 
 AUTOMOD_ENABLED = "true"
@@ -317,6 +326,7 @@ not_found_handling = "single-page-application"
 # https://developers.cloudflare.com/workers/static-assets/binding/#run_worker_first
 run_worker_first = ["/*", "!/js/*", "!/polytoria/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fun.css", "!/img/*", "!/fonts/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
 
+<<<<<<< HEAD
 # No ACCOUNTS_WORKER on beta: see "No Wempo Accounts on beta" below.
 # Wempo Chat for admin-panel moderation (same live chat as production, with
 # beta's own CHAT_MOD_KEY, so beta admins can moderate it too).
@@ -326,11 +336,13 @@ service = "wempo-chat"
 entrypoint = "ForumMod"
 props = { caller = "forum-beta" }
 
+=======
+>>>>>>> origin/claude/project-thread-d14gsv
 [[env.beta.durable_objects.bindings]]
 name = "ANUBIS"
 class_name = "AnubisRuntime"
 
-# The live connection's hub (api/live/hub.ts): holds every open tab's
+# The live connection's hub (api/live/hub.js): holds every open tab's
 # WebSocket, so tabs don't have to poll. Works on the free plan
 # (docs/request-budget.md). Without it, tabs poll.
 # To switch it off, remove only this binding. Keep both migrations below and the
@@ -465,7 +477,7 @@ namespace_id = "614202610143012"
 limit = 5
 period = 60
 
-# Crawler budget (api/core/crawler-budget.ts): requests the budget puts in
+# Crawler budget (api/core/crawler-budget.js): requests the budget puts in
 # the bot class, per client IP. Per colo and approximate, like every
 # [[ratelimits]] binding; the daily share is the real cap.
 [[env.beta.ratelimits]]
@@ -474,13 +486,6 @@ namespace_id = "614202610143014"
 [env.beta.ratelimits.simple]
 limit = 60
 period = 60
-
-# No Wempo Accounts on beta (security audit 2026-12-17, owner-approved):
-# Accounts signs in against PRODUCTION's users table, but beta has its own
-# D1, so a redeemed prod user id could open a different beta account, and
-# Accounts' "sign out everywhere" never reaches beta's sessions. Everyone,
-# staff too, signs in on beta with the forum's own /signin. So beta has no
-# ACCOUNTS_WORKER binding and no ACCOUNTS_ORIGIN.
 
 # ---------------------------------------------------------------------------
 # WORKER PREVIEWS (trial, 2026-12-17). Each git branch gets its own Preview
@@ -502,8 +507,6 @@ period = 60
 [env.beta.previews.vars]
 CAPTCHA = "off"
 EMOJI_SET = "twemoji"
-RELAY_WORKER_NAME = "wempos-forum-beta"
-CHAT_ORIGIN = "https://chat.wempos-forum.com"
 # Off in Previews: they'd spend the shared free D1 writes / Workers AI quota.
 ANALYTICS_ENABLED = "false"
 AUTOMOD_ENABLED = "false"
@@ -621,7 +624,7 @@ namespace_id = "614202610144012"
 limit = 5
 period = 60
 
-# Crawler budget (api/core/crawler-budget.ts): requests the budget puts in
+# Crawler budget (api/core/crawler-budget.js): requests the budget puts in
 # the bot class, per client IP. Per colo and approximate, like every
 # [[ratelimits]] binding; the daily share is the real cap.
 [[env.beta.previews.ratelimits]]
@@ -744,7 +747,7 @@ namespace_id = "614202610142012"
 limit = 5
 period = 60
 
-# Crawler budget (api/core/crawler-budget.ts): requests the budget puts in
+# Crawler budget (api/core/crawler-budget.js): requests the budget puts in
 # the bot class, per client IP. Per colo and approximate, like every
 # [[ratelimits]] binding; the daily share is the real cap.
 [[env.preview.ratelimits]]

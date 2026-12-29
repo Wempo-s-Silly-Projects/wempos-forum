@@ -6,7 +6,7 @@ one shared code in front of all of beta (`beta.wempos-forum.com` and its admin
 host). it isn't an invite code and has nothing to do with accounts: until a
 visitor types it, there is nothing to see. the code is in
 [`api/site-lock.js`](../api/site-lock.js), the tests are in
-`tests/site-lock.test.ts`.
+`tests/site-lock.test.js`.
 
 ## using it
 

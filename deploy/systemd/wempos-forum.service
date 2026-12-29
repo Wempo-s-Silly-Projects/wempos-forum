@@ -15,7 +15,7 @@ Environment=FORUM_APP=/opt/wempos-forum/current
 Environment=FORUM_DATA=/var/lib/wempos-forum
 Environment=NODE_ENV=production
 UMask=0027
-ExecStart=/opt/wempos-forum/runtime/node/bin/node --no-warnings /opt/wempos-forum/current/deploy/host/start.ts
+ExecStart=/opt/wempos-forum/runtime/node/bin/node --no-warnings /opt/wempos-forum/current/deploy/host/start.js
 Restart=on-failure
 RestartSec=3
 TimeoutStopSec=20

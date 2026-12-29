@@ -1,6 +1,6 @@
 {
   "scripts": {
-    "deploy": "node scripts/community-deploy.ts"
+    "deploy": "node scripts/community-deploy.js"
   },
   "cloudflare": {
     "bindings": {

@@ -38,16 +38,16 @@
 // The code is stored like a password (salt, pepper, PBKDF2) in one
 // site_settings row. The cookie is signed over that row, so a new code, even
 // the same one again, ends every cookie given out before.
-import { isLocalHost } from "./admin-host.ts";
-import { assertSameOrigin, readSession, requestIpHash } from "./core/auth.ts";
-import { cookieValue } from "./core/cookies.ts";
-import { equalConstantTime, hex, nowSeconds, randomToken } from "./core/crypto.ts";
-import { forumDb } from "./core/forum-db.ts";
-import { HttpError, json, rateLimit, readLimitedBody, requireMutationApplied, securityHeaders } from "./core/http.ts";
-import { hashPassword, isValidPasswordPepper, verifyPassword } from "./core/passwords.ts";
-import { ROLE_OWNER_DB } from "./core/roles.ts";
-import { configuredOrigin } from "./core/site.ts";
-import { ACTIVE_BAN_SQL } from "./core/visibility.ts";
+import { isLocalHost } from "./admin-host.js";
+import { assertSameOrigin, readSession, requestIpHash } from "./core/auth.js";
+import { cookieValue } from "./core/cookies.js";
+import { equalConstantTime, hex, randomToken } from "./core/crypto.js";
+import { db, nowSeconds } from "./core/db.js";
+import { HttpError, json, rateLimit, readLimitedBody, requireRowChanged, securityHeaders } from "./core/http.js";
+import { hashPassword, isValidPasswordPepper, verifyPassword } from "./core/passwords.js";
+import { ROLE_OWNER_DB } from "./core/roles.js";
+import { configuredOrigin } from "./core/site.js";
+import { ACTIVE_BAN_SQL } from "./core/visibility.js";
 
 export const SITE_LOCK_PATH = "/site-lock";
 export const SITE_LOCK_SETTING = "site_lock";
@@ -69,15 +69,11 @@ const WRONG_CODE = "that's not the code. check it and try again!";
 const TOO_MANY = "whoa, slow down a little! wait a minute and try again.";
 const encoder = new TextEncoder();
 
-/** @typedef {{ salt: string, hash: string, version: number }} Lock */
-
-/** @param {Env} env */
 export const siteCanLock = (env) => configuredOrigin(env.SITE_ORIGIN) === LOCKABLE_ORIGIN;
 
 // Where the owner changes the code, for the admin settings; nothing on a site
 // that can't lock. A local copy runs with beta's config, and its link has to
 // stay on this machine instead of opening the real beta.
-/** @param {Env} env @param {URL} url @returns {{ siteLockUrl?: string }} */
 export function siteLockUrl(env, url) {
   if (!siteCanLock(env)) return {};
   return { siteLockUrl: (isLocalHost(url.hostname) ? url.origin : LOCKABLE_ORIGIN) + SITE_LOCK_PATH };
@@ -85,22 +81,19 @@ export function siteLockUrl(env, url) {
 
 // --- the stored code --------------------------------------------------------
 
-/** @type {WeakMap<object, { at: number, lock: Lock | null }>} */
 const cache = new WeakMap();
 
-/** @param {Env} env @param {Lock | null} lock */
 function remember(env, lock) {
-  cache.set(forumDb(env), { at: Date.now(), lock });
+  cache.set(db(env), { at: Date.now(), lock });
   return lock;
 }
 
 // The lock, or null when no code is set. A row that can't be read throws:
 // "is it locked?" must never quietly turn into "no".
-/** @param {Env} env @returns {Promise<Lock | null>} */
 async function readLock(env) {
-  const known = cache.get(forumDb(env));
+  const known = cache.get(db(env));
   if (known && Date.now() - known.at < CACHE_MS) return known.lock;
-  const row = await forumDb(env).prepare("SELECT value FROM site_settings WHERE key = ? LIMIT 1").bind(SITE_LOCK_SETTING).first();
+  const row = await db(env).prepare("SELECT value FROM site_settings WHERE key = ? LIMIT 1").bind(SITE_LOCK_SETTING).first();
   if (!row) return remember(env, null);
   const { salt, hash, version } = JSON.parse(String(row.value));
   if (typeof salt !== "string" || typeof hash !== "string" || !Number.isInteger(version)) throw new Error("the stored site lock is damaged");
@@ -109,10 +102,9 @@ async function readLock(env) {
 
 const OWNER_SQL = "u.id = ? AND u.role = '" + ROLE_OWNER_DB + "' AND NOT " + ACTIVE_BAN_SQL("u.id");
 
-/** @param {Env} env @param {number} userId @param {string} code */
 async function saveLock(env, userId, code) {
   const lock = await hashPassword(code, env.PASSWORD_PEPPER);
-  requireMutationApplied(await forumDb(env).prepare(
+  requireRowChanged(await db(env).prepare(
     "INSERT INTO site_settings (key, value, updated_at) SELECT ?, ?, ? FROM users u WHERE " + OWNER_SQL + " " +
     "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
   ).bind(SITE_LOCK_SETTING, JSON.stringify(lock), nowSeconds(), userId).run());
@@ -120,22 +112,19 @@ async function saveLock(env, userId, code) {
   return lock;
 }
 
-/** @param {Env} env @param {number} userId */
 async function removeLock(env, userId) {
-  await forumDb(env).prepare(
+  await db(env).prepare(
     "DELETE FROM site_settings WHERE key = ? AND EXISTS (SELECT 1 FROM users u WHERE " + OWNER_SQL + ")",
   ).bind(SITE_LOCK_SETTING, userId).run();
-  cache.delete(forumDb(env));
+  cache.delete(db(env));
   // Never "it's off" while it's on: the owner may have been demoted just now.
   if (await readLock(env)) throw new HttpError(409, "that didn't work, so the lock is still on. reload the page and try again.");
 }
 
 // How many characters don't just follow the one before: "1234567890",
 // "aaaa" and "qwerty" are one step each, however long they are.
-/** @param {string} code */
 function surprises(code) {
   const text = code.toLowerCase();
-  /** @param {string} line @param {number} i */
   const next = (line, i) => {
     const [before, now] = [line.indexOf(text.charAt(i - 1)), line.indexOf(text.charAt(i))];
     return before >= 0 && now >= 0 && Math.abs(now - before) <= 1;
@@ -143,7 +132,6 @@ function surprises(code) {
   return [...Array(text.length).keys()].filter((i) => i === 0 || !(text[i] === text[i - 1] || EASY_LINES.some((line) => next(line, i)))).length;
 }
 
-/** @param {string} code */
 function codeProblem(code) {
   if (code.length < MIN_CODE_LENGTH) return `make it at least ${MIN_CODE_LENGTH} characters, so nobody can guess it.`;
   if (code.length > MAX_CODE_LENGTH) return `keep it to ${MAX_CODE_LENGTH} characters or fewer.`;
@@ -154,7 +142,6 @@ function codeProblem(code) {
 
 // --- the cookie -------------------------------------------------------------
 
-/** @param {Env} env @param {Lock} lock @param {string} expires */
 async function sign(env, lock, expires) {
   if (!isValidPasswordPepper(env.PASSWORD_PEPPER)) throw new Error("PASSWORD_PEPPER is not configured");
   const material = await crypto.subtle.importKey("raw", encoder.encode(env.PASSWORD_PEPPER), "HKDF", false, ["deriveKey"]);
@@ -166,14 +153,12 @@ async function sign(env, lock, expires) {
   return hex(new Uint8Array(signed));
 }
 
-/** @param {Request} request @param {Env} env @param {Lock} lock */
 async function hasPass(request, env, lock) {
   const [, expires, signature] = COOKIE_SHAPE.exec(cookieValue(request, COOKIE) ?? "") ?? [];
   if (!expires || !signature || Number(expires) <= nowSeconds()) return false;
   return equalConstantTime(signature, await sign(env, lock, expires));
 }
 
-/** @param {Env} env @param {Lock} lock @param {URL} url */
 async function passCookie(env, lock, url) {
   const expires = String(nowSeconds() + COOKIE_TTL_SECONDS);
   const { hostname } = new URL(LOCKABLE_ORIGIN);
@@ -184,7 +169,6 @@ async function passCookie(env, lock, url) {
 
 // --- the pages --------------------------------------------------------------
 
-/** @param {unknown} value */
 const escaped = (value) => String(value)
   .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
@@ -216,10 +200,6 @@ footer{width:min(100% - 2rem,34rem);margin:3rem auto 0;padding:1.2rem 0 2rem;bor
 :focus-visible{outline:3px solid var(--focus);outline-offset:3px}
 `;
 
-/**
- * @param {Env} env @param {Request} request @param {string} title @param {string} body
- * @param {number} status @param {Record<string, string>} [extra]
- */
 function pageResponse(env, request, title, body, status, extra = {}) {
   const nonce = randomToken(18);
   const build = env.VERSION ? [env.VERSION, env.COMMIT_SHA].filter(Boolean).join("@") : "";
@@ -242,17 +222,12 @@ ${body}
   return new Response(request.method === "HEAD" ? null : html, { status, headers });
 }
 
-/** @param {string} type @param {string} label @param {string} error @param {string} complete */
 function codeField(type, label, error, complete) {
   return `<label for="code">${escaped(label)}</label>
 <input id="code" name="code" type="${type}" maxlength="${MAX_CODE_LENGTH}" autocomplete="${complete}" autocapitalize="none" spellcheck="false" required autofocus${error ? ' aria-invalid="true" aria-describedby="error"' : ""}>
 ${error ? `<p class="error" id="error" role="alert">${escaped(error)}</p>` : ""}`;
 }
 
-/**
- * @param {Env} env @param {Request} request @param {string} next
- * @param {{ error?: string, status?: number, headers?: Record<string, string> }} [options]
- */
 function lockPage(env, request, next, { error = "", status = 403, headers } = {}) {
   return pageResponse(env, request, "enter the site code", `<p>this is Wempo's test site, so it's friends only for now. got the code? pop it in!</p>
 <form method="post" action="${SITE_LOCK_PATH}"><input type="hidden" name="next" value="${escaped(next)}">
@@ -260,10 +235,6 @@ ${codeField("password", "site code", error, "current-password")}
 <button>let me in</button></form>`, status, headers);
 }
 
-/**
- * @param {Env} env @param {Request} request @param {string} csrf
- * @param {{ locked: boolean, error?: string, note?: string, status?: number, headers?: Record<string, string> }} state
- */
 function ownerPage(env, request, csrf, { locked, error = "", note = "", status = 200, headers }) {
   const token = `<input type="hidden" name="csrf" value="${escaped(csrf)}">`;
   const now = locked
@@ -282,7 +253,6 @@ ${locked ? `<form method="post" action="${SITE_LOCK_PATH}">${token}<input type="
 
 // Where to go after the code: a page of this site, never the lock itself.
 // Always a whole address, because a path like "//evil.test" is another site.
-/** @param {string} next @param {URL} url */
 function landing(next, url) {
   const home = url.origin + "/";
   if (!next.startsWith("/") || !URL.canParse(next, url)) return home;
@@ -290,26 +260,21 @@ function landing(next, url) {
   return target.origin === url.origin && target.pathname !== SITE_LOCK_PATH ? target.href : home;
 }
 
-/** @param {string} location @param {string} [cookie] */
 const goTo = (location, cookie) => new Response(null, {
   status: 303, headers: { Location: location, "Cache-Control": "no-store", ...(cookie ? { "Set-Cookie": cookie } : {}) },
 });
 
-/** @param {Request} request */
 async function readForm(request) {
   return new URLSearchParams(new TextDecoder().decode(await readLimitedBody(request, MAX_FORM_BYTES)));
 }
 
-/** @param {URLSearchParams} fields */
 const typedCode = (fields) => (fields.get("code") ?? "").normalize("NFC").trim();
 
 // Five tries a minute for one network (a whole IPv6 /64 counts as one).
-/** @param {Request} request @param {Env} env */
 async function limitTries(request, env) {
   await rateLimit(request, env, "setup", "site-lock:" + await requestIpHash(request, env));
 }
 
-/** @param {Request} request @param {Env} env @param {URL} url @param {Lock} lock */
 async function unlock(request, env, url, lock) {
   const fields = await readForm(request);
   const next = fields.get("next") ?? "";
@@ -326,7 +291,6 @@ async function unlock(request, env, url, lock) {
   return goTo(landing(next, url), await passCookie(env, lock, url));
 }
 
-/** @param {Request} request @param {Env} env @param {URL} url @param {Lock} lock */
 async function lockedAnswer(request, env, url, lock) {
   if (url.pathname === SITE_LOCK_PATH && request.method === "POST") return unlock(request, env, url, lock);
   if (url.pathname.startsWith("/api/") || url.pathname === "/mcp" || url.pathname === "/a2a") {
@@ -338,7 +302,6 @@ async function lockedAnswer(request, env, url, lock) {
 }
 
 // /site-lock on an open site (or for someone who is in): the owner's form.
-/** @param {Request} request @param {Env} env @param {URL} url @param {Lock | null} lock */
 async function manage(request, env, url, lock) {
   const session = await readSession(request, env);
   if (session?.user?.role !== "owner") return goTo(url.origin + "/");
@@ -370,8 +333,7 @@ async function manage(request, env, url, lock) {
 }
 
 // siteLock(request, env, url) -> the lock's answer, or null to carry on.
-// worker.ts asks before it does anything else with a request.
-/** @param {Request} request @param {Env} env @param {URL} url @returns {Promise<Response | null>} */
+// worker.js asks before it does anything else with a request.
 export async function siteLock(request, env, url) {
   if (!siteCanLock(env)) return null;
   try {

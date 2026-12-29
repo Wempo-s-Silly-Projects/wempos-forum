@@ -25,14 +25,10 @@
 // (beta) gets here; on the live site a lock is a failure like any other.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { ASSET_CHECKS, pageAssets } from "./checks-assets.ts";
-import { VERSION_CHECK } from "./checks-deployment.ts";
-import { describe, errorCode, NotChecked, SmokeFailure } from "./http.ts";
-import { expectBuild } from "./judge.ts";
-
-/** @typedef {import("./context.ts").Check} Check */
-/** @typedef {import("./context.ts").Context} Context */
-/** @typedef {import("./http.ts").Reply} Reply */
+import { ASSET_CHECKS, pageAssets } from "./checks-assets.js";
+import { VERSION_CHECK } from "./checks-deployment.js";
+import { describe, errorCode, NotChecked, SmokeFailure } from "./http.js";
+import { expectBuild } from "./judge.js";
 
 const PUBLIC = fileURLToPath(new URL("../../../public", import.meta.url));
 const WRITTEN_BY_WORKER = new Set(["/emoji.css"]);
@@ -43,13 +39,10 @@ const HTML = { Accept: "text/html" };
 const PAGES = ["/signin", "/setup", "/feed.xml", "/sitemap.xml", "/robots.txt", "/llms.txt"];
 const APIS = ["/api/session", "/api/setup/status", "/api/version/schema", "/api/search?q=a", "/mcp"];
 
-/** @param {Reply} reply */
 export const isLockedApi = (reply) => reply.status === 403 && errorCode(reply) === LOCKED;
 
-/** @param {Reply} reply */
 const isLockPage = (reply) => reply.status === 403 && reply.type === "text/html" && LOCK_PAGE.test(reply.text);
 
-/** @param {Context} context @returns {Promise<string>} */
 async function version({ client, target }) {
   const reply = await client.ask("/", { headers: HTML });
   if (!isLockPage(reply)) throw new SmokeFailure(`${describe(reply)} (wanted the lock page)`);
@@ -58,7 +51,6 @@ async function version({ client, target }) {
 }
 
 // All or nothing: one address that answers for real is a hole in the lock.
-/** @param {Context} context @returns {Promise<string>} */
 async function siteLock({ client, target, salt }) {
   const full = target.depth === "full";
   const pages = ["/", ...(full ? PAGES : [])];
@@ -80,10 +72,8 @@ async function siteLock({ client, target, salt }) {
 // The home page names the files to load, and nobody sees it here. This build's
 // own copy names the same ones. The few the Worker writes are behind the lock;
 // everything else is asked for, also when this checkout has no such file.
-/** @param {string} [html] @returns {string} */
 export function edgeFilesPage(html = readFileSync(PUBLIC + "/index.html", "utf8")) {
   const { styles, scripts, modules } = pageAssets(html);
-  /** @param {string} path */
   const atEdge = (path) => !WRITTEN_BY_WORKER.has(new URL(path, "https://forum.example").pathname);
   return [
     ...styles.filter(atEdge).map((path) => `<link rel="stylesheet" href="${path}">`),
@@ -92,19 +82,16 @@ export function edgeFilesPage(html = readFileSync(PUBLIC + "/index.html", "utf8"
   ].join("\n");
 }
 
-/** @param {Context} context @returns {Promise<string>} */
 async function maintenance({ client }) {
   const seen = client.maintenance();
   if (seen.length) throw new SmokeFailure(`maintenance is on: ${[...new Set(seen)].slice(0, 3).join(", ")}`);
   return "no maintenance page or answer in this run";
 }
 
-/** @param {string} name @returns {Check} */
 const behindTheLock = (name) => ({ name, light: true, run: async () => { throw new NotChecked("not checked: the site is locked"); } });
 
 // The usual checks, in the usual order, as far as a locked site lets anyone
 // look. The names stay the same, so a report still lists every one of them.
-/** @param {readonly Check[]} checks @param {Context} context @returns {readonly Check[]} */
 export function lockedChecks(checks, context) {
   context.homeHtml = edgeFilesPage();
   return [

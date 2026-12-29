@@ -18,6 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
+<<<<<<< HEAD
 import { loadCommunityEmoji, onCommunityEmojiChange, upgradeCommunityShortcodes } from "./community-emoji.js";
 import { isServerOnlyPath, otherHostUrl } from "./admin-host.js";
 import { api, fieldOf, setCsrfToken } from "./api.js";
@@ -677,226 +678,87 @@ document.addEventListener("submit", async (event) => {
   } finally {
     form.dataset.submitting = "false";
   }
+=======
+// Where the forum starts in the browser.
+import { keepBuild, watchBuild } from "./core/build.js";
+import { on } from "./core/bus.js";
+import { ACTIONS as questionActions } from "./core/dialogs.js";
+import { forgetCustomEmoji, loadCustomEmoji, onCustomEmoji, upgradeEmoji } from "./core/emoji.js";
+import { i18nReady } from "./core/i18n.js";
+import { forgetInvite } from "./core/invite.js";
+import { startKeys } from "./core/keys.js";
+import { onLive, startLive } from "./core/live.js";
+import { setUnread, signOut, startNav } from "./core/nav.js";
+import { createRegistry } from "./core/pages.js";
+import { startHidingHeader } from "./core/polish.js";
+import { forgetPolls } from "./core/poll.js";
+import { navigate, showStartFailure, startHandlers, startPages } from "./core/router.js";
+import { loadBanner, paintBetaStrip, paintLegalLinks, paintNotice, paintSourceLink, startSkipLink } from "./core/shell.js";
+import { state } from "./core/state.js";
+import { startIconBadge, startTabSync } from "./core/tabs.js";
+import { reportError, startVitals, watchErrors } from "./core/telemetry.js";
+import { startTheme } from "./core/theme.js";
+import { startTooltips } from "./core/tooltips.js";
+import desk from "./desk/index.js";
+import fun from "./fun/index.js";
+import members from "./members/index.js";
+import offline from "./offline/index.js";
+import online from "./online/index.js";
+import read from "./read/index.js";
+import text from "./text/index.js";
+import write from "./write/index.js";
+
+const areas = createRegistry([read, write, members, desk, online, fun, text, offline], {
+  onHookError(hook, error) {
+    console.error(`${hook}:`, error);
+    reportError("unhandled-rejection", error);
+  },
+>>>>>>> origin/claude/project-thread-d14gsv
 });
 
-// Moderation v4 notices load lazily: most visits never need them.
-function showModNotices() {
-  import("./mod-notices.js")
-    .then((module) => module.showModerationNotices(document))
-    .catch((error) => reportClientError("unhandled-rejection", error));
+// Drafts, read marks, picks: they leave with the member. How the device looks stays.
+async function forgetMember() {
+  for (const forget of [forgetPolls, forgetCustomEmoji, forgetInvite]) forget();
+  await areas.tell("onSignOut");
 }
 
-// A banned redeem answers on the forum itself (spec §13): the boot stops
-// into the ban screen — reason, expiry countdown, and the appeal form
-// (whose credentials stay blank; the member fills them in) — instead of
-// bouncing to Accounts, where a banned member would only ping-pong for
-// fresh tickets.
-function showBootBanScreen(error         ) {
-  const main = mainContent();
-  main.replaceChildren();
-  renderBannedScreen(main, { reason: fieldOf(error, "reason"), expiresAt: fieldOf(error, "expiresAt"), caseId: fieldOf(error, "caseId") });
-  setMessage();
+// Nice to have: the forum works without them.
+const quietly = (work) => work.catch((error) => console.warn("Skipped:", error));
+
+function followUnread() {
+  const show = (count) => { if (state.user && count !== state.unread) setUnread(count); };
+  on("remote-unread", (source, count) => { if (source === "notifications") show(count); });
+  onLive("unread", ({ count }) => show(count));
+  // Signed out in another tab: this one has nothing left to show.
+  on("remote-signout", () => location.reload());
 }
 
-// Every other refused redeem (the audit's fix: no catch-all redirect) stops
-// the boot into the static can't-sign-in card. The Accounts link on it is
-// MANUAL — a burned ticket, or a a timed-out redeem can all
-// land here, and an automatic bounce would loop members cross-origin until a
-// rate limiter parks them; a person clicking the link chooses the retry.
-function showBootSignInCard() {
-  const main = mainContent();
-  main.replaceChildren();
-  const panel = createPanel(
-    t("app.signInFailedTitle"),
-    t("app.signInFailedBody"),
-  );
-  const again = element("a", "button button-secondary sso-entry-button", t("app.signInFailedRetry"));
-  again.href = wempoAccountsSignInUrl(location.origin);
-  again.addEventListener("click", () => markSsoStarted(window));
-  panel.append(again);
-  main.append(panel);
-}
-
-// Theme storage may be unavailable in private/restricted contexts. That should
-// never prevent the application state.router from running or leave the HTML shell
-// stuck at its initial placeholder.
-// Batch K: sign-out, theme and unread counts follow across this browser's
-// tabs. Another tab signing out reloads this one into the signed-out view;
-// another tab reading notifications repaints this tab's bell.
-// The live connection says it too, when a notification comes in.
-function startTabSync() {
-  const showUnread = (count        ) => {
-    if (!state.currentUser) return;
-    state.unreadNotifications = count;
-    updateBell(count);
-  };
-  createTabSync({ bus });
-  bus.on(EVENTS.remoteSignout, () => window.location.reload());
-  bus.on(EVENTS.remoteUnread, (source, count) => { if (source === "notifications") showUnread(count); });
-  onLive("unread", ({ count }) => showUnread(count));
-}
-
-async function boot() {
-  // AGPL-3.0 §13 footer link: synchronous, needs no translation or network.
-  paintSourceLink(document);
-  paintGlobalNotice(document);
+async function start() {
+  paintSourceLink();
+  paintNotice();
+  startSkipLink();
   await i18nReady();
-  // Beta builds wear the red striped warning strip (hostname check, beta only).
-  paintBetaBanner(document);
-  // Legal links (G16): the footer's terms / privacy / faq, when set.
-  paintLegalLinks(document, (key) => t(key));
-  // Banner (opt-in module): one GET once translations are ready.
-  loadBanner({ doc: document }).catch(() => {});
-  try {
-    let storage                                      ;
-    try { storage = window.localStorage; }
-    catch { storage = { getItem: () => null, setItem: () => {} }; }
-    initTheme(document, storage);
-    applyCornerPreference(document, storage);
-    fillVersionTag().catch(() => {});
-    // Batch K: static-asset cache + offline page, versioned by the build stamp.
-    registerServiceWorker().catch(() => {});
-    // Saved threads re-check + waiting replies go out whenever we're online.
-    startOfflineSync();
-    startTabSync();
-    // The §4b door-swap: the forum has no
-    // password sign-in UI anymore, so a signed-out open carrying
-    // ?wt=<ticket> redeems the one-time ticket RIGHT HERE, before the
-    // router mounts (the redeem must run on the forum's origin, where the
-    // shared session cookie lives — including the guest session + CSRF the
-    // redeem requires, which the boot probes first). A banned redeem stops
-    // the boot into the ban screen; every other refusal stops it into the
-    // static can't-sign-in card. redeemReturnTicket returning true means the
-    // boot stops — the browser is NOT heading for the router.
-    if (await redeemReturnTicket(window, api, {
-      onBanned: showBootBanScreen,
-      onRefused: showBootSignInCard,
-      setCsrfToken,
-    })) return;
-    // Community emoji: paint from this browser's copy, refresh in the
-    // background, and upgrade already-painted posts when the set changes.
-    onCommunityEmojiChange(() => { upgradeCommunityShortcodes(document); });
-    void loadCommunityEmoji();
-    let pageStart = true;
-    state.router = startRouter((route) => {
-      // Batch J: the progress bar runs for the whole route (fetch + paint);
-      // a newer route's start simply carries the same bar on. Not for the page
-      // start: the browser shows its own progress there, and the bar's library
-      // would only share the line with the content.
-      const bar = pageStart ? null : routeProgress;
-      pageStart = false;
-      void bar?.start();
-      renderRoute(route).finally(() => bar?.done()).catch(async (error) => {
-        // No signal: a saved thread (or the saved list) instead of an error.
-        if (await renderOfflineFallback(route, error).catch(() => false)) return;
-        // A deploy landed under this tab and sw.js refused the new build's
-        // module: start over on the new build. Asked fresh, not from the probe.
-        if (await reloadIfStaleBuild({ api, servedBuild: servedBuild(), reload: () => location.reload() })) return;
-        reportClientError("route-render", error, route.name);
-        setMessage(error.message, true);
-        const main = mainContent();
-        main.replaceChildren();
-        addHeading(main, t("app.errorHeading"), 1);
-        addText(document, main, "p", error.message, "error-copy");
-      });
-    });
-    // Anonymous Core Web Vitals for the desk's Site health page: skipped
-    // under GPC / DNT, loaded only once the page is idle (public/js/vitals.js).
-    startVitals();
-    // Wave 5.36: recent-search chips under the header search box (local only).
-    const searchInput = document.querySelector                  ("#search-query");
-    if (searchInput) {
-      attachRecentSearches(document, searchInput, {
-        getAccountId: () => state.currentUser?.id ?? null,
-        navigate: (path        ) => state.router?.navigate(path),
-      });
-    }
-    void initGlobalKeys(document, { navigate: (path        ) => state.router?.navigate(path) });
-    void initHeaderHeadroom(document);
-    initTooltips(document);
-  } catch (error) {
-    reportClientError("route-render", error                 );
-    console.error("Forum startup failed:", error);
-    const main = mainContent();
-    main.replaceChildren();
-    addHeading(main, t("app.startupHeading"), 1);
-    addText(document, main, "p",
-      t("app.startupBody"),
-      "error-copy");
-  }
+  paintBetaStrip();
+  paintLegalLinks();
+  startHandlers(areas, { ...questionActions, logout: () => signOut(forgetMember) });
+  startTheme();
+  startIconBadge();
+  startTabSync();
+  startLive();
+  startNav();
+  followUnread();
+  quietly(loadBanner());
+  quietly(watchBuild());
+  quietly(keepBuild());
+  areas.tell("onStart");
+  onCustomEmoji(() => upgradeEmoji(document));
+  loadCustomEmoji();
+  startPages();
+  quietly(startVitals());
+  startKeys({ navigate });
+  startHidingHeader();
+  startTooltips();
 }
 
-// Install before asynchronous startup so early boot failures are observable.
-installClientErrorReporting();
-void boot();
-startFunExtras();
-
-const STALE_BUILD_POLL_MS = 5 * 60_000;
-
-// The version tag + stale-build banner ride their own async task so a slow
-// /api/version never delays the router mount.
-async function fillVersionTag() {
-  const info = await versionProbe();
-  const version = typeof info?.version === "string" ? info.version.split(".") : [];
-  const shortVersion = version.length > 1 ? `v${version[0]}.${version[1]}` : "";
-  const commit = typeof info?.commit === "string" ? info.commit : "";
-  need(document.querySelector("#version-tag"), "#version-tag").textContent =
-    [shortVersion, commit].filter(Boolean).join(" · ");
-  // Stale-build notice (v4.3.1): the worker stamped the HTML with the build
-  // this page was SERVED with; when the live one differs, this tab's JS is
-  // an SPA-era relic and actions can misrender against the newer backend —
-  // offer the reload rather than let the tab silently misbehave. No stamp
-  // (older HTML, or the worker not yet deployed) never triggers the banner.
-  const served = document.querySelector                 ('meta[name="app-build"]')?.content || "";
-  const live = [typeof info?.version === "string" ? info.version : "", commit].filter(Boolean).join("@");
-  if (served && live && served !== live) showStaleBuildBanner();
-  // A live connection names the build itself, so those tabs don't ask.
-  onLive("build", ({ build }) => { if (served && build !== served) showStaleBuildBanner(); });
-  if (!live || staleBuildBannerShown) return;
-  // The stamp only drifts AFTER the tab has been open across a deploy — a
-  // boot-time check alone would always match. Re-check on a slow timer that
-  // sleeps in background tabs and stops once the banner is up: each check is
-  // a Worker request against the free plan's daily cap, so every open tab of
-  // this browser shares one (shared-poll.ts, docs/request-budget.md).
-  // The boot answer above was already checked (with its "no stamp" guard);
-  // only later answers run the drift check, as the old timer's did.
-  let bootAnswer = true;
-  let poll                          = null;
-  poll = startSharedPoll({
-    key: "version",
-    intervalMs: STALE_BUILD_POLL_MS,
-    load: versionProbe,
-    primed: { value: info },
-    paused: () => staleBuildBannerShown || liveConnected(),
-    apply: (result) => {
-      if (bootAnswer) { bootAnswer = false; return; }
-      if (staleBuildBannerShown) { poll?.stop(); return; }
-      if (!result.ok) return;
-      const latest = result.value;
-      const now = [typeof latest?.version === "string" ? latest.version : "",
-        typeof latest?.commit === "string" ? latest.commit : ""].filter(Boolean).join("@");
-      if (now && now !== served) showStaleBuildBanner();
-    },
-  });
-}
-
-// The banner shows once per page load; the reload button is a plain
-// location.reload() and the copy rides textContent — the CSP stays pure.
-let staleBuildBannerShown = false;
-// The service worker's words are handed over once per page load.
-let pushFreshFor          = null;
-function showStaleBuildBanner() {
-  if (staleBuildBannerShown || document.querySelector(".stale-build-banner")) return;
-  staleBuildBannerShown = true;
-  const bar = document.createElement("div");
-  bar.className = "stale-build-banner";
-  const note = document.createElement("span");
-  note.textContent = t("app.staleBanner");
-  const reload = document.createElement("button");
-  reload.type = "button";
-  reload.className = "button button-secondary";
-  reload.textContent = t("app.reload");
-  reload.addEventListener("click", () => location.reload());
-  bar.append(note, reload);
-  document.body.prepend(bar);
-}
+watchErrors();
+start().catch(showStartFailure);

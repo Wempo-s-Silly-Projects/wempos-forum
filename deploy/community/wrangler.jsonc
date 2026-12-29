@@ -8,10 +8,14 @@
   // The name of your forum's Worker. It becomes part of your web address:
   // <name>.<your-account>.workers.dev
   "name": "my-forum",
-  "main": "worker.ts",
+  "main": "worker.js",
   "compatibility_date": "2026-12-08",
   "workers_dev": true,
   "upload_source_maps": true,
+
+  // Packs the scripts into two downloads before every deploy, so phones start
+  // the forum faster.
+  "build": { "command": "node scripts/app-pack.js" },
 
   // Keeps error logs you can read in the Cloudflare dashboard.
   "observability": { "enabled": true },
@@ -20,8 +24,6 @@
     // Your own web address, if you add one later. Empty means "use whatever
     // address the visitor came to".
     "SITE_ORIGIN": "",
-    // Empty means people sign up and sign in on your forum itself.
-    "ACCOUNTS_ORIGIN": "",
     // The picture shown in link previews. Empty uses the built-in one.
     "OG_IMAGE_URL": "",
     // Where the "source code" link at the bottom of each page goes.

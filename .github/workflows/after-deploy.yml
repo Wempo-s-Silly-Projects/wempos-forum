@@ -2,7 +2,7 @@ name: After deploy
 
 # Looks at the live site once `production` has moved: is this commit what
 # visitors get, and is it healthy? Read-only and without secrets. The release
-# train (scripts/release/deploy.ts, run by Workers Builds) does the releasing
+# train (scripts/release/deploy.js, run by Workers Builds) does the releasing
 # and the rolling back; this is the second pair of eyes.
 on:
   push:
@@ -31,4 +31,4 @@ jobs:
         with:
           node-version: 26
       # No install: this script only uses Node itself.
-      - run: node scripts/release/after-deploy.ts "$GITHUB_SHA"
+      - run: node scripts/release/after-deploy.js "$GITHUB_SHA"

@@ -12,17 +12,21 @@ with an admin or owner account. members never see these tools.
 the desk is split into sections:
 
 - **overview**: the desk's front page.
-- **post reports** and **profile reports**: what members have flagged.
+- **reports**: what members have flagged, posts and profiles.
+- **appeals**: answer ban appeals.
+- **media**: images, avatars and GIFs that wait for approval.
+- **profile CSS**: profile styling that waits for approval.
 - **hidden posts**: hidden posts and everything by actively banned members.
-- **bans & members** and **appeals**: ban a member, and answer ban appeals.
+- **bans & members**: ban a member, or lift a ban.
 - **word filter** and **rules**: the filter list and the house rules.
-- **images**, **avatars**, **profile CSS** and **GIF library**: uploads and
-  profile styling that wait for approval.
-- **Chat log** and **DM log**.
+
+the rest is in the [admin guide](admin-guide.md). some sections only show when
+their module is on, and a few are for the owner.
 
 ## working a report
 
-**post reports** lists open reports, newest first. each one shows the post and
+**reports** lists the open post reports, the ones about illegal content first,
+then oldest first. each one shows the post and
 who reported it, and you can dismiss it, hide the post, or ban the
 member.
 
