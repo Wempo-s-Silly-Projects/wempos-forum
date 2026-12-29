@@ -119,14 +119,6 @@ export function forumDocumentSecurityHeaders(headers: HeadersInit = new Headers(
   return result;
 }
 
-// The Polytoria script preview's sealed page (public/polytoria-sandbox.html,
-// served at POLYTORIA_SANDBOX_PATH). Its own policy, never the forum's:
-// the one inline script by its exact hash, blob: workers (the script engine
-// runs in one) and 'wasm-unsafe-eval' (the engine is WebAssembly). Nothing
-// else loads and nothing connects anywhere (connect-src 'none'). sandbox
-// keeps it an opaque origin even when opened directly, and only a forum page
-// may frame it (frame-ancestors 'self'). This is the only response anywhere
-// that admits 'wasm-unsafe-eval' or blob: scripts.
 export const POLYTORIA_SANDBOX_CSP =
   "default-src 'none'; script-src '" + POLYTORIA_SANDBOX_SCRIPT_HASH + "' blob: 'wasm-unsafe-eval'; " +
   "worker-src blob:; connect-src 'none'; img-src 'none'; style-src 'none'; font-src 'none'; " +
@@ -140,6 +132,24 @@ export function polytoriaSandboxHeaders(headers: HeadersInit = new Headers()): H
   result.set("Referrer-Policy", "no-referrer");
   result.set("X-Robots-Tag", "noindex, nofollow");
   result.set("Cache-Control", "no-cache");
+  return result;
+}
+
+// On-device translation (translation_on_device, off by default): the reader's
+// browser compiles Firefox's translation engine, which is WebAssembly, and
+// CSP blocks that without 'wasm-unsafe-eval'. Only while the setting is on,
+// and only on the page shell and the translation worker's own script, does
+// script-src gain that one token (it allows compiling WebAssembly, not
+// eval). The models come from this origin, so connect-src stays as it is.
+// Off, the policy is byte for byte the document policy above.
+export const ON_DEVICE_WORKER_PATH = "/js/on-device-translate-worker.js";
+const WASM_SCRIPT_SRC = "script-src 'self' ";
+
+export function withWasmCompile(headers: Headers): Headers {
+  const csp = headers.get("Content-Security-Policy") ?? "";
+  if (!csp.includes(WASM_SCRIPT_SRC) || csp.includes("'wasm-unsafe-eval'")) return headers;
+  const result = new Headers(headers);
+  result.set("Content-Security-Policy", csp.replace(WASM_SCRIPT_SRC, WASM_SCRIPT_SRC + "'wasm-unsafe-eval' "));
   return result;
 }
 

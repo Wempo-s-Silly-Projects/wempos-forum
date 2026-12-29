@@ -31,6 +31,7 @@ import tseslint from 'typescript-eslint';
 export default defineConfig([
   globalIgnores([
     'public/js/vendor/**',
+    'public/translate/**', // Firefox's Bergamot glue, verbatim (MPL-2.0, REUSE.toml)
     '.tsbuild/**', // generated declarations from tsc -b (git-ignored)
     '.remember/**', // local session notes (git-ignored)
     'anubis/build/**',

@@ -84,6 +84,7 @@ export const VENDOR_PINS = Object.freeze(([
   ["franc-min/data.js", "franc-min@6.2.0/data.js", "sha384-Q2vnUqQT2HtHGwtQezlyQx068ox+kgtQQOFHY7Ab7rZrxYJIEQCf9yoAqvEX/3yu", "MIT"],
   ["franc-min/expressions.js", "franc-min@6.2.0/expressions.js", "sha384-nbg2luLJBzBbFfgtNiAlP7kOqzDv3x8olTy8aSScwyGqvZbqg2UX7swjnk85hvMz", "MIT"],
   ["fuzzysort.min.js", "fuzzysort@4.0.2/fuzzysort.min.js", "sha384-n1hy/lLjSF/qXTpy24Av02QUNkFiKJpOgmt1ldmhYnctDlNPS9xZ/hY9nd9o4vZC", "MIT"],
+  ["fzstd.mjs", "fzstd@0.1.1/esm/index.mjs", "sha384-/9U+PI4QddC9gB4/70Oc1Jky1kqgNYz0C+Bne06NjReFT5QhWw5R7nz2a+sIGmQ9", "MIT"],
   ["headroom.js", "headroom.js@0.12.0/dist/headroom.js", "sha384-CfdwAX1FglbMjCO9wZ43yKmy0nL9+GXJeoPHCdqDHpbFVAUDmTSGN1Sx4fUWIqx0", "MIT"],
   ["hls.light.min.mjs", "hls.js@1.7.5/dist/hls.light.min.mjs", "sha384-1j7D8H940A5QvXlQ9d3kofzhRXWig2cXw6Ki6MIXrhnizrgRT6MkjBENLAcx/drz", "Apache-2.0"],
   ["idb-keyval.js", "idb-keyval@6.3.0/dist/index.js", "sha384-6MX9HxdUFDE8aDbEiWuYu16jm4jmhhQJFItTZky0FKFaPevnCGHxI5UlG+Mc2Qd3", "Apache-2.0"],

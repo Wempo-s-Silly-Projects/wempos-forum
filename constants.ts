@@ -216,7 +216,7 @@ export const WAVESURFER_STYLE_HASH = "sha256-x/KmdM/SGREoWmRNaCGscEMcg0v66RABBc4
 // its /npm/ path, and the hash of the inline import map in public/index.html
 // (rewritten by scripts/vendor-importmap.ts, pinned by tests/vendor-cdn.test.ts).
 export const VENDOR_CDN_SOURCE = "https://cdn.jsdelivr.net/npm/";
-export const VENDOR_IMPORT_MAP_HASH = "sha256-e7i/bVDi1nOH2UFfve145GY/MyP7ZW3PnEHXl71BFmM=";
+export const VENDOR_IMPORT_MAP_HASH = "sha256-EJlcYplrQKoSHepaM4lpdN6/haKus040QNATwE4e/uk=";
 
 // The Polytoria script preview's sealed page (public/polytoria-sandbox.html)
 // and the sha256 of its one inline script, the only script its policy admits
