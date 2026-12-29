@@ -112,3 +112,8 @@ yarn-error.log
 
 # Rust client workspace build output
 clients/target/
+
+# Local awesome list mirror (cloned third-party repos)
+/awesome/repos/
+/awesome/logs/
+
