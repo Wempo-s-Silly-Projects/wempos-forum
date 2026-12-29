@@ -136,6 +136,7 @@ test("the sealed page has no origin, no network and no way to other scripts", as
       const work = "fetch('" + document.baseURI + "').then(() => postMessage('got it'), () => postMessage('refused'))";
       const worker = new Worker(URL.createObjectURL(new Blob([work], { type: "text/javascript" })));
       worker.onmessage = ({ data }) => done(data);
+      worker.onerror = () => done("no worker");
     });
     return {
       origin: window.origin, fromWorker,

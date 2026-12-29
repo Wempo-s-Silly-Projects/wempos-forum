@@ -62,4 +62,8 @@ async function runJob(event) {
 }
 
 // A broken engine throws in here, where the page's worker.onerror can't hear it.
-self.onmessage = (event) => runJob(event).catch(() => postMessage({ type: "done", exitReason: "crash" }));
+self.onmessage = (event) => {
+  // Only the page that made this worker can write to it, and what it sends has no origin.
+  if (event.origin !== "") return;
+  runJob(event).catch(() => postMessage({ type: "done", exitReason: "crash" }));
+};
