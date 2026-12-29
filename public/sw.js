@@ -306,12 +306,15 @@ async function library(request) {
 }
 
 // Asked after a file came in, so a deploy in between shows. Files that come in
-// together share one question.
+// together share one question, and so do those that come while one is under way.
 let question = null;
+let underway = Promise.resolve();
 async function isStillLive(build) {
-  question ??= new Promise((wake) => { setTimeout(wake, TOGETHER_MS); }).then(() => {
+  question ??= Promise.all([underway, new Promise((wake) => { setTimeout(wake, TOGETHER_MS); })]).then(() => {
     question = null;
-    return liveBuild();
+    const asked = liveBuild();
+    underway = asked.catch(() => {});
+    return asked;
   });
   const live = await question.catch(() => "");
   return !live || live === build;

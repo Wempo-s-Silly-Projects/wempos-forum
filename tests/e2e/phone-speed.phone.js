@@ -36,7 +36,7 @@ import { after, before, test } from "node:test";
 import { gunzipSync, gzipSync } from "node:zlib";
 import * as playwright from "playwright";
 import { startForum, ROOT } from "./server.js";
-import { fromCdn, openSlowLine, openTunnel } from "./slow-line.js";
+import { openSlowLine, openTunnel } from "./slow-line.js";
 import { BROWSER, closeBrowser, openBrowser, ownerIsSetUp, signUp, visitor } from "./visitor.js";
 
 const FIRST_MS = 2000;
@@ -182,7 +182,8 @@ async function visit(page, path, quietMs = 1000) {
   await page.waitForTimeout(quietMs);
   const ms = await page.evaluate(() => Math.max(globalThis.contentAt, performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? 0));
   // Speed notes are sent while a page is being left: that one is the page before.
-  const seen = line.log.slice(from).filter((entry) => entry.path !== "/api/vitals");
+  // The tab's icon is the browser's own business: headless Chromium never asks, Firefox asks for two.
+  const seen = line.log.slice(from).filter(({ path }) => path !== "/api/vitals" && !path.startsWith("/icons/icon"));
   const bytes = seen.filter(({ at }) => at <= start + ms).reduce((sum, entry) => sum + entry.bytes, 0);
   return { ms: Math.round(ms), kb: Math.round(bytes / 1024), seen };
 }
@@ -232,19 +233,20 @@ test("coming back while the offline copy still downloads is fast too", async () 
 });
 
 test("with jsDelivr blocked the forum still starts", async () => {
-  // The Worker's own copies come from the real jsDelivr (tests/cdn-copy.test.js); here from the files next to it.
-  line.rewrite = (path, answer) => (path.startsWith("/cdn-copy/") ? fromCdn(path.slice("/cdn-copy".length)) : answer);
   const { page, errors, close } = await phone(await launch({ hasCdn: false }), POST);
   const from = line.log.length;
   try {
     await page.goto(line.baseUrl + "/", { waitUntil: "commit" });
     await appIsUp(page);
+    // The app doesn't wait for its libraries, so the first copy can come after it.
+    const deadline = performance.now() + WAIT_MS;
+    const asked = () => line.log.slice(from).map(({ path }) => path);
+    while (!asked().some((path) => path.startsWith("/cdn-copy/")) && performance.now() < deadline) await page.waitForTimeout(100);
+    const paths = asked();
     assert.deepEqual(errors, []);
-    const paths = line.log.slice(from).map(({ path }) => path);
     assert.ok(paths.some((path) => path.startsWith("/cdn-copy/")), "a library came from the forum's own copies");
     assert.deepEqual(paths.filter((path) => path.startsWith("/npm/")), [], "jsDelivr is out of reach");
   } finally {
-    line.rewrite = null;
     await close();
   }
 });
