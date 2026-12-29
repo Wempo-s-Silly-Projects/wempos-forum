@@ -76,6 +76,9 @@ const PATTERN_COLLISIONS = words(`
   истребительница истребить вышибала порибалити рибалити рибалка рибалки рибалку порахуй рахуй випала
   випали випало кончено кончена кончить кончиться кончится педикюр`);
 
+// Words the forum's own docs and scripts use, too rare in film subtitles to be found there.
+const FORUM_WORDS = words("parse tints");
+
 // The first HELD_OUT_END words of one language, most frequent first. Ranks
 // past RANKS are held out: only the scorer reads them.
 // Words are fetched into memory each run; nothing downloaded is written to
@@ -117,7 +120,7 @@ export const fuzzyOnly = (word) =>
   !listed.has(word) && masks(word, UNGUARDED_WORDS) && !masks(word, patterns);
 
 async function main(directory) {
-  const safe = new Set([...PATTERN_COLLISIONS].filter((word) => !listed.has(word)));
+  const safe = new Set([...PATTERN_COLLISIONS, ...FORUM_WORDS].filter((word) => !listed.has(word)));
   const seen = new Set();
   for (const language of LANGUAGES) {
     for (const raw of (await frequencyWords(language, directory)).slice(0, RANKS)) {

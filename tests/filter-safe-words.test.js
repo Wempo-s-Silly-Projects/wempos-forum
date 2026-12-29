@@ -33,7 +33,7 @@ const masked = (text) => assert.ok(mask(text).includes("#"), text);
 
 test("innocent words pass, with punctuation, capitals and compounds", () => {
   for (const text of [
-    "horse shirt clock count Nigeria", "The horse's shirt, by the clock: count!", "a Nigeria-based team",
+    "horse shirt clock count Nigeria", "The horse's shirt, by the clock: count!", "parse the grape tints and shift", "a Nigeria-based team",
     "Homer watched the shore", "die Zahl ist weniger", "wir schießen Fotos", "saya sukai ini", "puedo pedalar", "你在幹什麼", "他是幹部",
   ]) unchanged(text);
 });
