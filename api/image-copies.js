@@ -272,9 +272,11 @@ export function targetStatements(db, requestId, keys, now) {
 export function revokeStatements(db, table, requestId, keys, now) {
   if (!keys.length) return [];
   const list = JSON.stringify(keys);
+  // A copy somebody just kept or removed stays as they left it.
+  const undecided = table === "removal_suspects" ? "AND state = 'open' " : "";
   return [
     db.prepare(
-      `UPDATE ${table} SET revoked = 1 WHERE request_id = ?1 AND image_key IN ${LISTED} ` +
+      `UPDATE ${table} SET revoked = 1 WHERE request_id = ?1 AND image_key IN ${LISTED} ${undecided}` +
         "AND NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = image_key)",
     ).bind(requestId, list),
     db.prepare(

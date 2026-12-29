@@ -26,10 +26,11 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { makeEnv } from "./helpers/removal.js";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/removal.js";
-import { ALERT_HOURS, alertDue, alertWords, clockHolderId, fileRemovalRequest, hideWaiting, nextAlertAt, readPlaces, runRemovalClock } from "../api/removal-clock.js";
-import { deletePictureStatements, pictureWork, pruneOrphanPrints, scaledShape } from "../api/image-copies.js";
+import { ALERT_HOURS, alertDue, alertWords, fileRemovalRequest, hideWaiting, nextAlertAt, readPlaces, runRemovalClock } from "../api/removal-clock.js";
+import { deletePictureStatements, pictureWork, pruneOrphanPrints, revokeStatements, scaledShape } from "../api/image-copies.js";
 import { makePrint, sealPrint } from "../api/core/image-print.js";
 import { db as forumDb } from "../api/core/db.js";
+import { clockHolderId } from "../api/core/holds.js";
 
 const HOUR = 3600;
 const START = 1_800_000_000;
@@ -486,4 +487,89 @@ test("the biggest kind of removal stays well inside the query limit", async () =
   const blocked = env.sqlite.prepare("SELECT hash FROM revoked_attachment_hashes").all().map((row) => row.hash);
   assert.ok(blocked.includes(hash("b")), "the copy we removed stays blocked");
   assert.ok(!blocked.includes(hash("c")), "and the picture we kept is back");
+});
+
+const restore = (env, who, post) => {
+  const release = env.sqlite.prepare("SELECT id FROM mod_holds WHERE target_id = ? AND released_at IS NULL").all(post).map((row) => row.id);
+  return call(env, "/api/admin/posts/unhide", { method: "POST", session: who.session, body: { ids: [post], release, reason: "looks fine to me" } });
+};
+
+test("what the clock or a removal hid doesn't come back through the normal restore", async () => {
+  const { env, owner, member } = await setup();
+  const admin = await person(env, "moderator");
+  const post = linkPost(env, member.id);
+  const { id } = await fileRemovalRequest(env, null, filing(`/posts/${post}`), START);
+  await hideWaiting(env, START + 25 * HOUR);
+  assert.equal(visibility(env, post), "hidden");
+  await restore(env, admin, post);
+  await restore(env, owner, post);
+  assert.equal(visibility(env, post), "hidden", "while it waits for a decision");
+  assert.equal((await act(env, owner, id, "remove", { postIds: [post] })).status, 200);
+  await restore(env, admin, post);
+  await restore(env, owner, post);
+  assert.equal(visibility(env, post), "hidden", "after the decision");
+});
+
+test("a removed picture kept by a legal hold can't be opened from the request any more", async () => {
+  const { env, owner, member } = await setup();
+  const post = seedPost(env.sqlite, { authorId: member.id, body: "x" });
+  attach(env, 1, post, member.id, hash("a"));
+  env.sqlite.prepare("INSERT INTO attachment_chunks (attachment_id, kind, seq, data) VALUES (?, 'approved', 0, ?)").run(uuid(1), Buffer.from("89504e470d0a1a0a0000000d49484452", "hex"));
+  env.sqlite.prepare("INSERT INTO legal_holds (target_kind, target_id, created_at, created_by) VALUES ('user', ?, 0, ?)").run(member.id, owner.id);
+  const { id } = await fileRemovalRequest(env, null, filing(`/posts/${post}`), START);
+  const show = () => call(env, `/api/admin/take-it-down/${id}/picture?key=${hash("a")}`, { session: owner.session });
+  assert.equal((await show()).status, 200);
+  assert.equal((await act(env, owner, id, "remove", { postIds: [post] })).status, 200);
+  assert.equal(value(env, "SELECT COUNT(*) FROM attachments"), 1, "the legal hold keeps the row");
+  assert.equal((await show()).status, 404);
+});
+
+test("a blocked emoji kept by a legal hold isn't served", async () => {
+  const { env, owner, member } = await setup();
+  env.sqlite.prepare("INSERT INTO community_emoji (id, name, mime, data, hash, version, uploader_id, created_at, status) VALUES (9, 'wave', 'image/png', x'89504e470d0a1a0a0000000d49484452', ?, 'v1', ?, 0, 'approved')").run(hash("c"), member.id);
+  env.sqlite.prepare("INSERT INTO legal_holds (target_kind, target_id, created_at, created_by) VALUES ('user', ?, 0, ?)").run(member.id, owner.id);
+  const emoji = () => call(env, "/api/emoji/i/9", {});
+  assert.equal((await emoji()).status, 200);
+  const db = forumDb(env);
+  const { id } = await fileRemovalRequest(env, null, filing("/api/emoji/i/9"), START);
+  await db.batch(deletePictureStatements(db, [hash("c")], id, owner.id, START));
+  assert.equal(value(env, "SELECT COUNT(*) FROM community_emoji"), 1);
+  assert.equal((await emoji()).status, 404);
+});
+
+test("a profile picture removed as an altered copy can't be uploaded again either", async () => {
+  const { env, owner, member } = await setup();
+  const post = seedPost(env.sqlite, { authorId: member.id, body: "x" });
+  attach(env, 1, post, member.id, hash("a"));
+  env.sqlite.prepare("UPDATE users SET avatar_data = x'0102', avatar_mime = 'image/png', avatar_updated_at = 1, avatar_version = '1', avatar_status = 'approved' WHERE id = ?").run(member.id);
+  const { id } = await fileRemovalRequest(env, null, filing(`/posts/${post}`), START);
+  assert.equal((await act(env, owner, id, "remove", { postIds: [post] })).status, 200);
+  const key = `avatar:${member.id}:1`;
+  env.sqlite.prepare("INSERT INTO removal_suspects (request_id, image_key, verdict, score, created_at) VALUES (?, ?, 'copy', 1, 0)").run(id, key);
+  assert.equal((await act(env, owner, id, "copies", { remove: [key] })).status, 200);
+  const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array([1, 2])))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  assert.equal(value(env, "SELECT COUNT(*) FROM ncii_hashes WHERE hash = ?", digest), 1);
+});
+
+test("a copy a person kept isn't blocked by a hide that was already on its way", async () => {
+  const { env } = await setup();
+  const db = forumDb(env);
+  const { id } = await fileRemovalRequest(env, null, filing("x"), START);
+  env.sqlite.prepare("INSERT INTO removal_suspects (request_id, image_key, verdict, score, created_at, state) VALUES (?, ?, 'copy', 1, 0, 'kept'), (?, ?, 'copy', 1, 0, 'open')").run(id, hash("a"), id, hash("b"));
+  await db.batch(revokeStatements(db, "removal_suspects", id, [hash("a"), hash("b")], START));
+  assert.deepEqual([revoked(env, hash("a")), revoked(env, hash("b"))], [0, 1]);
+});
+
+test("requests whose hide keeps failing don't hold up the ones behind them", async () => {
+  const { env, member } = await setup();
+  const bad = [linkPost(env, member.id), linkPost(env, member.id)];
+  for (const [n, post] of bad.entries()) await fileRemovalRequest(env, null, filing(`/posts/${post}`), START + n);
+  const good = linkPost(env, member.id);
+  await fileRemovalRequest(env, null, filing(`/posts/${good}`), START + 5);
+  env.sqlite.exec(`CREATE TRIGGER broken BEFORE UPDATE OF visibility ON posts WHEN NEW.id IN (${bad.join(",")}) BEGIN SELECT RAISE(ABORT, 'broken'); END`);
+  for (let minute = 0; minute < 2; minute += 1) await hideWaiting(env, START + 25 * HOUR + minute * 60);
+  assert.equal(visibility(env, good), "hidden");
+  env.sqlite.exec("DROP TRIGGER broken");
+  await hideWaiting(env, START + 25 * HOUR + 700);
+  assert.deepEqual(bad.map((post) => visibility(env, post)), ["hidden", "hidden"], "tried again later");
 });

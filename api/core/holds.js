@@ -27,6 +27,7 @@
 // Who may let go of which hold:
 //   a case's                        nobody here; overturning the case does it
 //   a removal request's             nobody (an admin hold with a negative id)
+//   the 48-hour removal clock's     nobody; deciding the request does it
 //   one the owner placed            the owner
 //   any other                       any admin (a reason, unless it's their own)
 import { isoTime, rows } from "./db.js";
@@ -35,6 +36,12 @@ import { ACTIVE_BAN_SQL } from "./visibility.js";
 
 /** AutoMod's hold for "enough members reported this". */
 export const REPORTED_HOLD_ID = -1;
+
+// The removal clock's holds are AutoMod's too, with an id per request below this.
+const CLOCK_HOLDS_BELOW = -1000;
+export const clockHolderId = (requestId) => CLOCK_HOLDS_BELOW - requestId;
+/** The admin hold a decided removal request leaves on what it took down. */
+export const removalHolderId = (requestId) => -requestId;
 
 /** "Nobody holds this row of posts". */
 export const NO_HOLDS_SQL = "NOT EXISTS (SELECT 1 FROM mod_holds h WHERE h.target_kind IN ('post', 'reply') AND h.target_id = posts.id AND h.released_at IS NULL)";
@@ -138,5 +145,6 @@ export async function liveHolds(database, posts) {
 export function mayRelease({ hold, byOwner }, staff) {
   if (hold.holderKind === "case") return false;
   if (hold.holderKind === "staff" && hold.holderId < 0) return false;
+  if (hold.holderKind === "automod" && hold.holderId < CLOCK_HOLDS_BELOW) return false;
   return !byOwner || staff.role === "owner";
 }

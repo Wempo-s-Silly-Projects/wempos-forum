@@ -79,7 +79,12 @@ async function picture(env, row, cacheControl) {
 }
 
 async function serve(request, env, ctx, id) {
-  const row = await db(env).prepare("SELECT id, status, uploader_id, mime, version FROM community_emoji WHERE id = ?").bind(Number(id)).first();
+  const row = await db(env).prepare(
+    "SELECT id, status, uploader_id, mime, version FROM community_emoji WHERE id = ? " +
+      // A legal hold keeps the row of a removed picture, but nobody gets to see it.
+      "AND NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = community_emoji.hash) " +
+      "AND NOT EXISTS (SELECT 1 FROM ncii_hashes n WHERE n.hash = community_emoji.hash)",
+  ).bind(Number(id)).first();
   let answer = null;
   // The row is checked on every request; only the bytes come from the cache.
   if (row?.status === "approved") {

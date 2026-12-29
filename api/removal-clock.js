@@ -35,6 +35,7 @@
 // The minute cron drives it. Alerts come first and the picture work last, so
 // a tick that runs out of CPU can't lose an alert.
 import { db as forumDb, nowSeconds } from "./core/db.js";
+import { clockHolderId } from "./core/holds.js";
 import { configuredOrigin } from "./core/site.js";
 import { notifyStatement } from "./notifications.js";
 import { updateSearchIndex } from "./search-index.js";
@@ -274,15 +275,16 @@ export async function alertDue(env, now = nowSeconds()) {
 
 // ---- the 24-hour safety hide -----------------------------------------------
 
-// The clock's own mod hold: 'automod' with a holder id per request, so it
-// never mixes with another hold and exactly this one can be lifted again.
-export const clockHolderId = (requestId) => -(1000 + requestId);
+// The clock's own mod hold is 'automod' with a holder id per request
+// (clockHolderId), so it never mixes with another hold and exactly this one
+// can be lifted again.
 // Posts and pictures the clock may take down in a day without a person.
 // Requests about a few things have their own share, so a handful of huge ones
 // can't use up the room of somebody asking about one picture.
 export const MAX_HIDES_PER_DAY = 60;
 const SMALL_REQUEST = 3;
 const HIDE_RETRY = HOUR;
+const FAILED_HIDE_RETRY = 10 * MINUTE;
 const HIDES_PER_TICK = 2;
 const WIDELY_USED = 5;
 // How long one decision (a person's or the clock's) keeps others out.
@@ -371,12 +373,13 @@ const hideLater = (db, requestId, at) =>
 async function hideOne(env, row, now) {
   const db = forumDb(env);
   const requestId = Number(row.id);
+  if (!await claimRequest(db, requestId, now)) return false;
+  // Read after the claim, so a decision that just landed counts.
   const [{ postIds }, { targets, copies }] = await Promise.all([namedPictures(db, placesOf(env, row.locations)), foundKeys(db, requestId)]);
   const shared = await sharedKeys(db, [...targets, ...copies]);
   const mine = targets.filter((key) => !shared.has(key));
   const theirs = copies.filter((key) => !shared.has(key));
   const count = postIds.length + mine.length + theirs.length;
-  if (!await claimRequest(db, requestId, now)) return false;
   // Nothing on this forum to hide: a person has to read it. Alerts go on.
   if (!count) {
     await hideLater(db, requestId, null);
@@ -407,7 +410,13 @@ export async function hideWaiting(env, now = nowSeconds()) {
   ).bind(now).all();
   const hidden = [];
   for (const row of results) {
-    if (await hideOne(env, row, now)) hidden.push(Number(row.id));
+    try {
+      if (await hideOne(env, row, now)) hidden.push(Number(row.id));
+    } catch (error) {
+      // To the back of the line, so it can't hold up the others. Its claim runs out by itself.
+      console.error("removal clock: hiding failed, trying again soon", Number(row.id), error instanceof Error ? error.message : "unknown");
+      await db.prepare("UPDATE ncii_requests SET hide_after = ? WHERE id = ? AND hide_after IS NOT NULL AND status = 'open'").bind(now + FAILED_HIDE_RETRY, row.id).run();
+    }
   }
   return hidden;
 }

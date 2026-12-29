@@ -30,6 +30,7 @@
 // POST /api/admin/take-it-down/:id/decline  undo what the clock did
 import { sha256Hex } from "./core/crypto.js";
 import { db as forumDb, isoTime, nowSeconds, wroteRow } from "./core/db.js";
+import { removalHolderId } from "./core/holds.js";
 import { HttpError, json, readJson } from "./core/http.js";
 import { imageResponse, sniffImageMime } from "./core/images.js";
 import { routesFrom } from "./core/routes.js";
@@ -214,15 +215,15 @@ async function fingerprintFirst(env, keys) {
   }
 }
 
-function hidePostStatements(db, postIds, actorId, now) {
+function hidePostStatements(db, postIds, requestId, now) {
   if (!postIds.length) return [];
   return [
     db.prepare("UPDATE posts SET visibility = 'hidden' WHERE id IN (SELECT value FROM json_each(?))").bind(list(postIds)),
-    // A staff hold, so nothing shows them again by itself.
+    // The request's own hold: nobody can let go of it.
     db.prepare(
       "INSERT OR IGNORE INTO mod_holds (target_kind, target_id, target_field, holder_kind, holder_id, created_at) " +
         "SELECT CASE WHEN p.parent_id IS NULL THEN 'post' ELSE 'reply' END, p.id, NULL, 'staff', ?, ? FROM posts p WHERE p.id IN (SELECT value FROM json_each(?))",
-    ).bind(actorId, now, list(postIds)),
+    ).bind(removalHolderId(requestId), now, list(postIds)),
   ];
 }
 
@@ -243,7 +244,7 @@ function watchStatements(db, requestId, keys, now) {
 }
 
 const markKeptStatements = (db, requestId, keys) => (keys.length ? [
-  db.prepare("UPDATE removal_suspects SET state = 'kept' WHERE request_id = ?1 AND image_key IN (SELECT value FROM json_each(?2))").bind(requestId, list(keys)),
+  db.prepare("UPDATE removal_suspects SET state = 'kept' WHERE request_id = ?1 AND state = 'open' AND image_key IN (SELECT value FROM json_each(?2))").bind(requestId, list(keys)),
 ] : []);
 
 // Still-undecided copies keep their people awake; otherwise the clock stops.
@@ -303,7 +304,7 @@ async function removeForRequest(request, env, ctx, idText) {
   const undo = held ? await undoClockStatements(db, requestId, { postIds, keys: [...keys, ...undecided] }, actorId, now) : [];
   const results = await db.batch([
     ...undo,
-    ...hidePostStatements(db, postIds, actorId, now),
+    ...hidePostStatements(db, postIds, requestId, now),
     ...deletePictureStatements(db, [...keys, ...sameBytes], requestId, actorId, now),
     ...watchStatements(db, requestId, keys, now),
     // Undoing the clock's work above already put these back.
@@ -335,9 +336,10 @@ async function decideCopies(request, env, ctx, idText) {
   const decided = await db.prepare("SELECT 1 FROM ncii_requests WHERE id = ? AND status = 'removed' LIMIT 1").bind(requestId).first();
   if (!decided && remove.length) throw new HttpError(409, "decide the request itself first.");
   await fingerprintFirst(env, remove);
+  const sameBytes = await avatarHashes(env, remove);
   const now = nowSeconds();
   await db.batch([
-    ...deletePictureStatements(db, remove, requestId, Number(session.user.id), now),
+    ...deletePictureStatements(db, [...remove, ...sameBytes], requestId, Number(session.user.id), now),
     ...watchStatements(db, requestId, remove, now),
     ...unrevokeStatements(db, "removal_suspects", requestId, keep),
     ...markKeptStatements(db, requestId, keep),
@@ -389,7 +391,9 @@ async function showPicture(request, env, ctx, idText) {
   const db = forumDb(env);
   const key = new URL(request.url).searchParams.get("key") ?? "";
   const known = await knownPictures(db, requestId);
-  if (!known.targets.has(key) && !known.suspects.has(key)) throw new HttpError(404, "couldn't find that picture.");
+  const undecided = known.suspects.has(key) || (known.targets.has(key) &&
+    await db.prepare("SELECT 1 FROM ncii_requests WHERE id = ? AND status = 'open' LIMIT 1").bind(requestId).first());
+  if (!undecided) throw new HttpError(404, "couldn't find that picture.");
   if (!(await placesOfPictures(db, [key])).some((place) => place.kind !== "message")) {
     throw new HttpError(403, "this one is in a private message, so it can't be shown here.");
   }

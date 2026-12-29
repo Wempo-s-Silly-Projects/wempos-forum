@@ -40,7 +40,10 @@ import { fileRemovalRequest, isClockReady, readPlaces } from "./removal-clock.js
 import { MAX_LENGTH } from "./take-it-down.js";
 
 export const MAX_RAW_BYTES = 128 * 1024;
+// Mails that miss something and complete ones are counted apart, so a pile of
+// junk can't use up the room of a real request.
 export const MAX_EMAILS_PER_DAY = 40;
+export const MAX_COMPLETE_EMAILS_PER_DAY = 200;
 export const MAX_EMAILS_PER_SENDER = 5;
 export const NO_LINK_TEXT = "(no link given, read the message below)";
 const MAX_DEPTH = 3;
@@ -362,11 +365,13 @@ async function filingOf(mail, sender, origin) {
 
 // known = this mail was filed before; full = too many emailed requests today.
 async function intake(env, filing, now) {
+  const complete = !filing.missing.length;
   const row = await forumDb(env).prepare(
-    "SELECT COUNT(*) AS total, COALESCE(SUM(lower(contact) = lower(?1)), 0) AS mine, EXISTS (SELECT 1 FROM ncii_requests WHERE mail_key = ?2) AS known " +
-      "FROM (SELECT contact FROM ncii_requests WHERE source = 'email' AND created_at > ?3 LIMIT 1000)",
-  ).bind(filing.contact, filing.mailKey, now - 24 * 60 * 60).first();
-  return { known: Number(row?.known) === 1, full: Number(row?.total) >= MAX_EMAILS_PER_DAY || Number(row?.mine) >= MAX_EMAILS_PER_SENDER };
+    "SELECT COALESCE(SUM((missing = '') = ?4), 0) AS total, COALESCE(SUM(lower(contact) = lower(?1)), 0) AS mine, EXISTS (SELECT 1 FROM ncii_requests WHERE mail_key = ?2) AS known " +
+      "FROM (SELECT contact, missing FROM ncii_requests WHERE source = 'email' AND created_at > ?3 LIMIT 1000)",
+  ).bind(filing.contact, filing.mailKey, now - 24 * 60 * 60, complete ? 1 : 0).first();
+  const room = complete ? MAX_COMPLETE_EMAILS_PER_DAY : MAX_EMAILS_PER_DAY;
+  return { known: Number(row?.known) === 1, full: Number(row?.total) >= room || Number(row?.mine) >= MAX_EMAILS_PER_SENDER };
 }
 
 const addressIn = (value) => (typeof value === "string" ? readFrom(value).address.toLowerCase() : "");

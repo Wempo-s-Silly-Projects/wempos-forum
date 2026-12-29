@@ -26,7 +26,7 @@ import assert from "node:assert/strict";
 import { makeEnv } from "./helpers/removal.js";
 import { ORIGIN, seedUser } from "./helpers/removal.js";
 import {
-  findLocations, handleRemovalEmail, htmlToText, parseRemovalEmail, MAX_EMAILS_PER_DAY, MAX_EMAILS_PER_SENDER, MAX_RAW_BYTES, NO_LINK_TEXT,
+  findLocations, handleRemovalEmail, htmlToText, parseRemovalEmail, MAX_COMPLETE_EMAILS_PER_DAY, MAX_EMAILS_PER_DAY, MAX_EMAILS_PER_SENDER, MAX_RAW_BYTES, NO_LINK_TEXT,
 } from "../api/removal-email.js";
 
 const PICTURE = "/api/attachments/00000000-0000-4000-8000-000000000001";
@@ -213,11 +213,20 @@ test("too many mails are turned away with the form link, per sender and in total
   assert.equal(over.sent.length, 0);
   assert.match(over.rejected[0] ?? "", /was not filed.*https:\/\/wempos-forum\.com\/take-it-down$/);
   assert.deepEqual(await send(env, { raw: first }), { rejected: [], sent: [] }, "a re-delivery isn't told it wasn't filed");
-  for (let n = MAX_EMAILS_PER_SENDER; n < MAX_EMAILS_PER_DAY; n += 1) await send(env, { from: `person${n}@example.com` });
-  assert.equal(filed(env).length, MAX_EMAILS_PER_DAY);
+  for (let n = MAX_EMAILS_PER_SENDER; n < MAX_COMPLETE_EMAILS_PER_DAY; n += 1) await send(env, { from: `person${n}@example.com` });
+  assert.equal(filed(env).length, MAX_COMPLETE_EMAILS_PER_DAY);
   assert.equal((await send(env, { from: "late@example.com" })).rejected.length, 1);
   env.sqlite.prepare("UPDATE ncii_requests SET created_at = created_at - 86401").run();
   assert.equal((await send(env, { from: "late@example.com" })).rejected.length, 0, "a day later there is room again");
+});
+
+test("a pile of mails with nothing in them leaves room for a complete one", async () => {
+  const env = await setup();
+  for (let n = 0; n < MAX_EMAILS_PER_DAY; n += 1) await send(env, { from: `junk${n}@example.com`, body: "hello" });
+  assert.equal(filed(env).length, MAX_EMAILS_PER_DAY);
+  assert.equal((await send(env, { from: "more@example.com", body: "hello" })).rejected.length, 1);
+  assert.equal((await send(env, { from: "real@example.com" })).rejected.length, 0);
+  assert.equal(filed(env).length, MAX_EMAILS_PER_DAY + 1);
 });
 
 test("robots, bounces, lists and our own address are dropped silently", async () => {
