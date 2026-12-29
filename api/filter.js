@@ -43,10 +43,15 @@
 //      some token to the end. Longer tokens never stitch, so "is land"
 //      can't become "island".
 //
+// These passes also hit real words by accident ("shirt", "count", "horse"),
+// so the built-in list yields to FILTER_SAFE_WORDS. The owner's own entries
+// never do: what the owner lists gets masked.
+//
 // Case folding goes one UTF-16 unit at a time, because folding can lengthen
 // text ("İ" becomes "i" + U+0307); every folded and skeleton position maps
 // back to the original characters it came from.
 import { REGEX_HINT, asciiPattern, compileGlobEntry, compilePatternRegex, compileRegexEntry, lazyPattern, patternsFor } from "./core/filter-patterns.js";
+import { FILTER_SAFE_WORDS } from "./filter-safe-words.js";
 import { hasStretchedWord, isStretchedWord, stretchedWords } from "./core/stretched-words.js";
 
 export { isPatternTooSlow } from "./core/filter-patterns.js";
@@ -130,7 +135,9 @@ function compileFilter(wordsRaw) {
 
 const wordSkeletons = (words) => new Set(words.map(entrySkeleton).filter((skeleton) => skeleton.length >= 2));
 
-let builtin = { raw: "", words: [], patterns: [] };
+const NOTHING = Object.freeze({ words: [], entries: stretchedWords(new Set()), patterns: [] });
+
+let builtin = { raw: "", compiled: NOTHING };
 
 /**
  * Tells the filter about the list that ends every raw list. Its "/pattern/u"
@@ -141,28 +148,43 @@ export function useBuiltinEntries(raw) {
   for (const entry of cleanEntries(raw)) (entry.startsWith("/") ? patterns : words).push(entry);
   builtin = {
     raw,
-    words: words.map((word) => word.toLowerCase()),
-    patterns: patterns.map((entry) => lazyPattern(
-      entry.slice(1, entry.lastIndexOf("/")), () => compileRegexEntry(entry), () => compileRegexEntry(asciiPattern(entry)),
-    )),
+    compiled: {
+      words: words.map((word) => word.toLowerCase()),
+      entries: stretchedWords(wordSkeletons(words)),
+      patterns: patterns.map((entry) => lazyPattern(
+        entry.slice(1, entry.lastIndexOf("/")), () => compileRegexEntry(entry), () => compileRegexEntry(asciiPattern(entry)),
+      )),
+    },
   };
-}
-
-function compileWithBuiltin(wordsRaw) {
-  if (!builtin.raw || !(wordsRaw === builtin.raw || wordsRaw.endsWith("\n" + builtin.raw))) return compileFilter(wordsRaw);
-  const own = compileFilter(wordsRaw.slice(0, -builtin.raw.length));
-  const words = [...own.words, ...builtin.words];
-  return { words, entries: stretchedWords(wordSkeletons(words)), patterns: [...own.patterns, ...builtin.patterns] };
 }
 
 function compiledFilter(wordsRaw) {
   const cached = compileCache.get(wordsRaw);
   if (cached) return cached;
-  const compiled = compileWithBuiltin(wordsRaw);
+  const compiled = compileFilter(wordsRaw);
   if (compileCache.size >= COMPILE_CACHE_LIMIT) compileCache.clear();
   compileCache.set(wordsRaw, compiled);
   return compiled;
 }
+
+// A raw list as its two halves: the owner's own entries and the built-in ones.
+function splitBuiltin(wordsRaw) {
+  if (!builtin.raw || !(wordsRaw === builtin.raw || wordsRaw.endsWith("\n" + builtin.raw))) {
+    return { own: compiledFilter(wordsRaw), shared: NOTHING };
+  }
+  return { own: compiledFilter(wordsRaw.slice(0, -builtin.raw.length)), shared: builtin.compiled };
+}
+
+/**
+ * The form a word is looked up in FILTER_SAFE_WORDS: lowercase, without edge
+ * punctuation or a possessive "'s". Nothing else is folded, so a disguised
+ * spelling (leet, separators, lookalikes) never counts as safe.
+ */
+export const safeWordKey = (word) => word.toLowerCase()
+  .replace(/^[^\p{L}\p{M}\p{N}@$]+|[^\p{L}\p{M}\p{N}@$]+$/gu, "")
+  .replace(/['\u2019]s$/u, "");
+
+const isSafeWord = (word) => FILTER_SAFE_WORDS.has(safeWordKey(word));
 
 const isWordUnit = (unit) => /^[A-Za-z0-9]$/.test(unit);
 
@@ -308,18 +330,42 @@ function maskPatternsOnText(masked, folded, origin, patterns) {
   }
 }
 
+const isEmpty = ({ words, patterns }) => words.length === 0 && patterns.length === 0;
+
+function maskList(text, list) {
+  if (isEmpty(list)) return text;
+  const { folded, origin } = foldWithMap(text);
+  const masked = text.split("");
+  maskExactWords(masked, text, folded, origin, list.words);
+  maskPatternsOnText(masked, folded, origin, list.patterns);
+  applySkeletonPasses(masked, text, list.entries, list.patterns);
+  return masked.join("");
+}
+
+// Puts back every safe word. In a compound that holds one ("Nigeria-based")
+// the other parts are judged on their own, because the joined form is what
+// got masked.
+function restoreSafeWords(masked, original, list) {
+  if (masked === original) return masked;
+  return original.replace(/\S+/g, (token, at) => {
+    const kept = masked.slice(at, at + token.length);
+    if (kept === token) return kept;
+    const parts = token.split(/([-\u2013\u2014/])/);
+    if (!parts.some(isSafeWord)) return kept;
+    return parts.map((part) => (isSafeWord(part) ? part : maskList(part, list))).join("");
+  });
+}
+
 /** The text with every filtered word masked by "#". Non-strings pass through. */
 export function applyWordFilter(input, wordsRaw) {
   if (typeof input !== "string") return input;
   const text = maskBannedEmoji(input);
   if (typeof wordsRaw !== "string") return text;
-  const { words, entries, patterns } = compiledFilter(wordsRaw);
-  if (words.length === 0 && patterns.length === 0) return text;
-  const { folded, origin } = foldWithMap(text);
-  const masked = text.split("");
-  maskExactWords(masked, text, folded, origin, words);
-  maskPatternsOnText(masked, folded, origin, patterns);
-  applySkeletonPasses(masked, text, entries, patterns);
+  const { own, shared } = splitBuiltin(wordsRaw);
+  const ownMasked = maskList(text, own);
+  if (isEmpty(shared)) return ownMasked;
+  const masked = restoreSafeWords(maskList(text, shared), text, shared).split("");
+  for (let i = 0; i < masked.length; i++) if (ownMasked[i] === "#") masked[i] = "#";
   return masked.join("");
 }
 
@@ -330,14 +376,18 @@ export function normalizeUsernameForFilter(value) {
   return out;
 }
 
-/** Loose substring check (usernames, titles): any word, skeleton or pattern anywhere. */
-export function containsFilteredWord(text, wordsRaw) {
-  if (typeof wordsRaw !== "string" || !wordsRaw.trim()) return false;
-  const lowered = String(text ?? "").toLowerCase();
-  const { words, entries, patterns } = compiledFilter(wordsRaw);
+function listContains(lowered, { words, entries, patterns }) {
   if (words.some((piece) => lowered.includes(piece)) || hasStretchedWord(lowered, entries)) return true;
   return patternsFor(lowered, patterns).some((pattern) => {
     pattern.lastIndex = 0;
     return pattern.test(lowered);
   });
+}
+
+/** Loose substring check (usernames, titles): any word, skeleton or pattern anywhere. */
+export function containsFilteredWord(text, wordsRaw) {
+  if (typeof wordsRaw !== "string" || !wordsRaw.trim()) return false;
+  const lowered = String(text ?? "").toLowerCase();
+  const { own, shared } = splitBuiltin(wordsRaw);
+  return listContains(lowered, own) || (!isSafeWord(lowered) && listContains(lowered, shared));
 }
