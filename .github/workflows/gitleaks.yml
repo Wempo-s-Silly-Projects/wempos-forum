@@ -40,4 +40,13 @@ jobs:
           tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP/gitleaks" gitleaks
           echo "$RUNNER_TEMP/gitleaks" >> "$GITHUB_PATH"
       - name: Scan full git history
-        run: gitleaks git --redact --no-banner --config .gitleaks.toml --exit-code 1 .
+        shell: bash
+        run: |
+          set -uo pipefail
+          report="$RUNNER_TEMP/gitleaks-report.json"
+          gitleaks git --redact --no-banner --report-format json --report-path "$report" --config .gitleaks.toml --exit-code 1 .
+          scan_status=$?
+          if [[ -s "$report" ]]; then
+            jq -r '.[] | [.RuleID, .File, (.StartLine|tostring), .Commit, .Fingerprint] | @tsv' "$report"
+          fi
+          exit "$scan_status"
