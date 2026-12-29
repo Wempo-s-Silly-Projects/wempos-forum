@@ -23,7 +23,7 @@
 import assert from "node:assert/strict";
 import { after, before } from "node:test";
 import { BASE_URL, closeBrowser, Person } from "./browser.js";
-import { card, freshMember, postAs, replyAs, unique } from "./kit.js";
+import { card, freshForVisitors, freshMember, postAs, replyAs, unique } from "./kit.js";
 import { callAs } from "./people.js";
 import { visiting } from "./visitor-kit.js";
 
@@ -39,7 +39,6 @@ before(async () => {
   const made = await callAs(owner, "POST", "/api/admin/tags", tag);
   assert.equal(made.status, 201, `setup tag: ${JSON.stringify(made)}`);
   const tagId = made.data.tag.id;
-  await owner.close();
   const { person, username } = await freshMember("vis");
   author = username;
   // One more than a page, so the oldest is only behind "load older posts".
@@ -54,6 +53,8 @@ before(async () => {
   await replyAs(person, threadId, `${word} second answer`);
   await replyAs(person, threadId, "something else entirely");
   await person.close();
+  await freshForVisitors(owner);
+  await owner.close();
 });
 after(closeBrowser);
 

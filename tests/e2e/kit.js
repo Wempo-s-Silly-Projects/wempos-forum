@@ -59,6 +59,15 @@ export async function replyAs(person, targetId, body) {
   return Number(made.data.id);
 }
 
+// A visitor's lists may be up to a minute old (api/core/edge-cache.js), so one
+// that another spec's visitor just read can miss what this spec made. A
+// deleted post makes the forum drop those copies at once.
+export async function freshForVisitors(person) {
+  const id = await postAs(person, "gone in a second");
+  const gone = await callAs(person, "DELETE", `/api/posts/${id}`);
+  assert.equal(gone.status, 200, `setup delete: ${JSON.stringify(gone)}`);
+}
+
 export function card(person, postId) {
   return person.page.locator(`article.post-card[data-post-id="${postId}"]`).first();
 }

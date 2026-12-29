@@ -24,7 +24,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { closeBrowser, Person } from "./browser.js";
-import { card, freshMember, postAs, replyAs, unique } from "./kit.js";
+import { card, freshForVisitors, freshMember, postAs, replyAs, unique } from "./kit.js";
 import { callAs } from "./people.js";
 import { exactly, onForumDatabase, visiting } from "./visitor-kit.js";
 
@@ -44,6 +44,7 @@ before(async () => {
   const fan = await Person.open("visitor-fan", "member_b");
   const liked = await callAs(fan, "PUT", `/api/posts/${threadId}/reaction`, { value: "like" });
   assert.equal(liked.status, 200, `setup like: ${JSON.stringify(liked)}`);
+  await freshForVisitors(fan);
   await fan.close();
 });
 after(closeBrowser);

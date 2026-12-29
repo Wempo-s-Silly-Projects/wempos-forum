@@ -126,27 +126,28 @@ test("a long thread loads older replies", async () => {
   const { person: me } = await freshMember("lr");
   await me.run("member-posts-long-thread", async () => {
     const page = me.page;
-    const replyIds = [];
+    const replies = [];
     const total = REPLIES_PAGE + 1;
-    // Setup in small parallel batches, oldest first.
+    // Setup, ten at a time: which of the ten is saved first is up to the server.
     for (let start = 0; start < total; start += 10) {
       const batch = Array.from({ length: Math.min(10, total - start) }, (_, offset) => start + offset);
       const made = await Promise.all(batch.map((index) =>
         callAs(me, "POST", `/api/posts/${threadId}/replies`, { body: `long reply number ${String(index).padStart(3, "0")}` })));
       for (const [offset, answer] of made.entries()) {
         assert.equal(answer.status, 201, `setup reply ${start + offset}: ${JSON.stringify(answer)}`);
-        replyIds.push(Number(answer.data.id));
+        replies.push({ id: Number(answer.data.id), body: `long reply number ${String(start + offset).padStart(3, "0")}` });
       }
     }
+    const oldest = replies.reduce((first, reply) => (reply.id < first.id ? reply : first));
     await me.goto(`/posts/${threadId}`);
     const list = page.locator(`.replies-list[data-replies-for="${threadId}"] > article.post-card`);
     await list.nth(REPLIES_PAGE - 1).waitFor();
     assert.equal(await list.count(), REPLIES_PAGE, "first page of replies");
-    assert.equal(await card(me, replyIds[0]).count(), 0, "the oldest reply waits for load older");
+    assert.equal(await card(me, oldest.id).count(), 0, "the oldest reply waits for load older");
     const older = page.locator('[data-action="load-older-replies"]');
     const loaded = await me.write("GET", new RegExp(`^/api/posts/${threadId}/replies$`), () => older.click());
     assert.equal(loaded.status, 200, `load older replies: ${loaded.text}`);
-    await card(me, replyIds[0]).getByText("long reply number 000").waitFor();
+    await card(me, oldest.id).getByText(oldest.body).waitFor();
     assert.equal(await list.count(), total, "every reply after load older");
     await older.waitFor({ state: "detached" });
     await me.expectClean("loading older replies");
