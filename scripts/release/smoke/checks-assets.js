@@ -24,8 +24,8 @@
 // as much as the status. Scripts also have to parse: one syntax error in the
 // app's modules is a blank page for everyone.
 import { spawn } from "node:child_process";
-import { SmokeFailure } from "./http.js";
-import { expectJson, expectText, fail } from "./judge.js";
+import { OtherBuild, SmokeFailure } from "./http.js";
+import { expectFile, expectJson, fail } from "./judge.js";
 
 const JS_TYPES = ["text/javascript", "application/javascript"];
 const MODULE_SAMPLE = 4;
@@ -79,22 +79,22 @@ export function parses(code, module) {
 
 async function loadScript(client, { path, module }) {
   const reply = await client.ask(path);
-  if (!await parses(expectText(reply, JS_TYPES), module)) fail(reply, "a syntax error");
+  if (!await parses(expectFile(reply, JS_TYPES), module)) fail(reply, "a syntax error");
 }
 
 async function loadStyle(client, path) {
   const reply = await client.ask(path);
-  if (expectText(reply, ["text/css"]).trimStart().startsWith("<")) fail(reply, "a web page, not a stylesheet");
+  if (expectFile(reply, ["text/css"]).trimStart().startsWith("<")) fail(reply, "a web page, not a stylesheet");
 }
 
 // Every failure, not only the first: "all of them" and "one of them" are
-// different problems.
+// different problems. Only when every one of them is another build answering is
+// there something to wait for.
 async function all(jobs) {
-  const reasons = (await Promise.allSettled(jobs)).flatMap((result) => {
-    if (result.status === "fulfilled") return [];
-    return [result.reason instanceof SmokeFailure ? result.reason.message : "could not be checked"];
-  });
-  if (reasons.length) throw new SmokeFailure(reasons.join("; "));
+  const errors = (await Promise.allSettled(jobs)).flatMap((result) => (result.status === "rejected" ? [result.reason] : []));
+  if (!errors.length) return;
+  const reasons = errors.map((error) => (error instanceof SmokeFailure ? error.message : "could not be checked")).join("; ");
+  throw errors.every((error) => error instanceof OtherBuild) ? new OtherBuild(reasons) : new SmokeFailure(reasons);
 }
 
 function homeAssets(context) {
