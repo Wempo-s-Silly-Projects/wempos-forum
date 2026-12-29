@@ -109,3 +109,6 @@ yarn-error.log
 /mobile/ios/App/App/public/
 /mobile/ios/DerivedData/
 /mobile/ios/App/App/Config/Env.swift
+
+# Rust client workspace build output
+clients/target/

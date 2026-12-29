@@ -1,0 +1,43 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+//! Shared Rust core for Wempo's Forum native clients.
+//!
+//! The core owns everything that talks to the forum: the API session
+//! (reqwest + cookie jar), the Altcha proof-of-work solver, the serde models,
+//! and the `/api/live` websocket. UIs (GPUI desktop, SwiftUI/Kotlin mobile
+//! later) are thin consumers of this crate and never do networking of
+//! their own.
+//!
+//! Server rules are owned by the server: visibility, bans, rate limits and
+//! the removal clock are all decided there. This crate renders state, it
+//! never decides who may see what.
+
+pub mod altcha;
+pub mod error;
+pub mod live;
+pub mod models;
+pub mod session;
+
+pub use error::ForumError;
+
+/// The version the client reports in its `X-Wempo-Client` header. Desktop
+/// self-declaration, never trusted for anything but challenge-format choice.
+pub const CLIENT_HEADER: &str = "desktop-rust";

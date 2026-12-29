@@ -276,7 +276,7 @@ importers:
         specifier: ^19.1.0
         version: 19.1.0(stylelint@18.2.0)
       wrangler:
-        specifier: ^4.176.1
+        specifier: ^4.176.0
         version: 4.176.1(@types/node@26.6.12)
 
 packages:
@@ -2146,16 +2146,9 @@ packages:
     resolution: {integrity: sha512-gcANaAnd2QDZFmHFEOF4k7uc1J/6a6z3DJMd/QwEyxLoKGiptJRwid582r7QIsFlFMIZ3SnxfS52S4hm2DHkuQ==}
     engines: {node: ^14.17.0 || ^16.13.0 || >=18.0.0}
 
-<<<<<<< HEAD
   trigram-utils@2.0.1:
     resolution: {integrity: sha512-nfWIXHEaB+HdyslAfMxSqWKDdmqY9I32jS7GnqpdWQnLH89r6A5sdk3fDVYqGAZ0CrT8ovAFSAo6HRiWcWNIGQ==}
 
-  ts-api-utils@2.5.0:
-    resolution: {integrity: sha512-OJ/ibxhPlqrMM0UiNHJ/0CKQkoKF243/AEmplt3qpRgkW8VG7IfOS41h7V8TjITqdByHzrjcS/2si+y4lIh8NA==}
-    engines: {node: '>=18.12'}
-
-=======
->>>>>>> origin/claude/project-thread-d14gsv
   tslib@1.14.1:
     resolution: {integrity: sha512-Xni35NKzjgMrwevysHTCArtLDpPvye8zV/0E4EyYn43P7/7qvQwPh9BGkHewbMulVntbigmcT7rdX3BNo9wRJg==}
 
@@ -4186,18 +4179,11 @@ snapshots:
 
   treeverse@3.0.0: {}
 
-<<<<<<< HEAD
   trigram-utils@2.0.1:
     dependencies:
       collapse-white-space: 2.1.0
       n-gram: 2.0.2
 
-  ts-api-utils@2.5.0:
-    dependencies:
-      typescript: '@typescript/typescript6@6.0.2'
-
-=======
->>>>>>> origin/claude/project-thread-d14gsv
   tslib@1.14.1: {}
 
   tslib@2.9.1: {}
