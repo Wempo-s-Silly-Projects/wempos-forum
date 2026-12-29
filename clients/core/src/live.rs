@@ -91,8 +91,6 @@ pub async fn next_event(socket: &mut LiveSocket) -> Result<Option<serde_json::Va
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     #[test]
     fn flips_the_scheme_to_a_websocket_url() {
         let https: reqwest::Url = "https://wempos-forum.com".parse().expect("parses");
