@@ -4,7 +4,7 @@
 # Later runs: git pull --ff-only + submodule update on each (auto-pull).
 # Idempotent; safe to rerun any time.
 set -u
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit
 LIST="repo-list.txt"
 REPOS="repos"
 LOGS="logs"
