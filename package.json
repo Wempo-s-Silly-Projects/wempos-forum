@@ -50,7 +50,10 @@
     "forumfont:build": "node scripts/forum-font/build.js",
     "emoji:data": "node scripts/emoji-data.js",
     "filter:safe-words": "node scripts/build-filter-safe-words.ts",
-    "preview:beta": "node scripts/preview-beta.js"
+    "preview:beta": "node scripts/preview-beta.js",
+    "test": "node --test",
+    "test:server": "FORUM_TEST_RUNTIME=server node --test",
+    "e2e": "node scripts/e2e.js"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
