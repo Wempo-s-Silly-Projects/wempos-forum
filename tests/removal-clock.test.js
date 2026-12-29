@@ -18,8 +18,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// The 48-hour removal clock (api/removal-clock.ts, removal-desk.ts,
-// removal-people.ts, image-copies.ts): alerts, second responders, the
+// The 48-hour removal clock (api/removal-clock.js, removal-desk.js,
+// removal-people.js, image-copies.js): alerts, second responders, the
 // 24-hour safety hide, altered copies, and undoing all of it.
 import { test } from "node:test";
 import assert from "node:assert/strict";

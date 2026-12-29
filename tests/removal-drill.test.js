@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Unannounced removal drills (api/removal-drill.ts): beta only, planned at a
+// Unannounced removal drills (api/removal-drill.js): beta only, planned at a
 // moment nobody can guess, never recognisable while open, and cleaned up
 // without touching anybody else's things.
 import { test } from "node:test";

@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Image prints (api/core/image-print.ts): altered copies of one picture match,
+// Image prints (api/core/image-print.js): altered copies of one picture match,
 // other pictures don't. Every picture here is drawn by code, so no image files.
 import { test } from "node:test";
 import assert from "node:assert/strict";

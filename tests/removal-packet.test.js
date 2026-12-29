@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// The prepared CyberTipline report (api/removal-packet.ts, 18 USC 2258A):
+// The prepared CyberTipline report (api/removal-packet.js, 18 USC 2258A):
 // owner only, reads only, no pictures, loud when nothing is on hold yet.
 import { test } from "node:test";
 import assert from "node:assert/strict";

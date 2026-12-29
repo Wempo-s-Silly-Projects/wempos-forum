@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Emailed removal requests (api/removal-email.ts): what is read from a mail,
+// Emailed removal requests (api/removal-email.js): what is read from a mail,
 // what gets filed, who gets an answer, and that broken or hostile mail can
 // neither crash it nor keep it busy.
 import { test } from "node:test";
