@@ -73,7 +73,7 @@ export const ERROR_MESSAGES = Object.freeze({
   image_unreadable: "couldn't read that image. try saving it again and re-uploading?",
   image_too_large: "each image has to be 10 MiB or smaller.",
   images_too_large: "images have to be 10 MiB or smaller.",
-  // `.poly` world attachments (api/core/poly-world.ts).
+  // `.poly` world attachments (api/core/poly-world.js).
   poly_world_too_large: "each world file has to be 2 MB or smaller.",
   poly_world_invalid: "that .poly file doesn't look like a world.",
   avatar_too_large: "profile pictures have to be 1 MiB or smaller.",
@@ -122,7 +122,6 @@ export const ERROR_MESSAGES = Object.freeze({
   username_taken: "that username's already taken. try another one!",
   username_not_allowed: "that username isn't allowed.",
   replies_one_level: "replies only go one level deep.",
-  replies_closed_banned: "replies are closed while this post's author is banned.",
   slow_mode: "slow mode is on for this post. wait a little before replying again.",
   thread_locked: "this post is locked. only admins can reply.",
   poll_closed: "this poll is closed.",

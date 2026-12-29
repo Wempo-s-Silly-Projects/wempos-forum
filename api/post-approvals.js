@@ -28,7 +28,7 @@
 //   POST /api/admin/post-approvals/:id/reject     stays hidden, nothing is deleted
 import { assertNotBanned, requireStaff } from "./core/auth.js";
 import { db, nowSeconds, rows, scalar, wroteRow } from "./core/db.js";
-import { NO_HOLDS_SQL } from "./core/holds.js";
+import { NO_HOLDS_SQL, STILL_HELD, liveHolds, thesePosts } from "./core/holds.js";
 import { fail, json, rateLimit } from "./core/http.js";
 import { isModuleOn } from "./core/modules.js";
 import { isAdminOrOwner } from "./core/roles.js";
@@ -98,25 +98,29 @@ const tellAuthor = (database, postId, now) => database.prepare(
 ).bind(now, APPROVED_LABEL, postId, APPROVED_LABEL);
 
 const DECISIONS = Object.freeze({
-  approve: { status: "approved", from: "status IN ('pending', 'rejected')" },
-  reject: { status: "rejected", from: "status = 'pending'" },
+  approve: { status: "approved", from: "status IN ('pending', 'rejected')", onlyIf: ` AND ${NO_HOLDS_SQL}` },
+  reject: { status: "rejected", from: "status = 'pending'", onlyIf: "" },
 });
 
-async function decide(request, env, ctx, postId, { status, from }) {
+async function decide(request, env, ctx, postId, { status, from, onlyIf }) {
   const { user } = await requireStaff(request, env);
   await assertNotBanned(env, user.id);
   await rateLimit(request, env, "write", `post-approvals:${user.id}`);
   const database = db(env);
   const now = nowSeconds();
+  if (status === "approved") {
+    // A case or another admin wants it hidden too, so they go first.
+    const held = await liveHolds(database, thesePosts([postId]));
+    if (held.length) return json({ error: STILL_HELD, stillHeld: [{ postId, holds: held.map(({ hold }) => hold) }] }, 409);
+  }
   const statements = [database.prepare(
     `UPDATE post_approvals SET status = ?, decided_by = ?, decided_at = ? WHERE post_id = ? AND ${from} ` +
-      "AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_approvals.post_id AND p.visibility = 'hidden')",
+      `AND EXISTS (SELECT 1 FROM posts WHERE posts.id = post_approvals.post_id AND posts.visibility = 'hidden'${onlyIf})`,
   ).bind(status, user.id, now, postId)];
   if (status === "approved") {
     statements.push(
       // Only the approval from the line above counts, or a post hidden later
-      // for another reason could come back. One that a case or an admin holds
-      // comes back when they let go.
+      // for another reason could come back.
       database.prepare(
         `UPDATE posts SET visibility = 'public' WHERE id = ? AND visibility = 'hidden' AND staged_at IS NULL AND ${NO_HOLDS_SQL} ` +
           "AND EXISTS (SELECT 1 FROM post_approvals WHERE post_id = ? AND status = 'approved' AND decided_at = ?)",

@@ -243,8 +243,6 @@ routes = [
 
 [env.beta.vars]
 SITE_ORIGIN = "https://beta.wempos-forum.com"
-# Unannounced removal drills (api/removal-drill.ts). Beta only, never production.
-REMOVAL_DRILLS = "on"
 ADMIN_ORIGIN = "https://admin.beta.wempos-forum.com"
 
 CAPTCHA = "anubis"
@@ -311,13 +309,6 @@ migrations_dir = "migrations-search"
 
 [env.beta.ai]
 binding = "AI"
-
-# Scales a stored picture down for its fingerprint (api/image-copies.ts), once
-# per picture. Free plan: 5,000 different transformations a month, then an
-# error, never a bill: https://developers.cloudflare.com/images/pricing/
-# Beta first; production gets the same block once this one is proven.
-[env.beta.images]
-binding = "IMAGES"
 
 [[env.beta.r2_buckets]]
 binding = "MEDIA"
@@ -427,14 +418,14 @@ period = 60
 # ---------------------------------------------------------------------------
 # WORKER PREVIEWS (trial, 2026-12-17). Each git branch gets its own Preview
 # URL under the BETA Worker: `pnpm run preview:beta` runs
-# `wrangler preview --env beta` (scripts/preview-beta.ts). Docs:
+# `wrangler preview --env beta` (scripts/preview-beta.js). Docs:
 # https://developers.cloudflare.com/workers/previews/compare-workflows/#wrangler-environments
 # URL: <branch-slug>-wempos-forum-beta.<subdomain>.workers.dev (noindex).
 # Previews share beta's D1 and R2 (same rows as beta.wempos-forum.com). They get
 # no Durable Objects: Cloudflare would give each Preview its own namespaces, and
 # the free plan stops at 100 for the whole account (hit on 2026-12-26). So no
 # Anubis (Cloudflare Access guards them) and no live connection (pages poll).
-# Rules (tests/worker-previews.test.ts):
+# Rules (tests/worker-previews.test.js):
 # - prod's top level never gets a `previews` block, so a run without
 #   `--env beta` fails in CI instead of uploading under wempos-forum;
 # - only beta resources here, never prod's; no service bindings;
