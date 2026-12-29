@@ -22,6 +22,8 @@ blockExoticSubdeps: true
 # Each entry needs a reason; tests/pnpm-policy.test.ts fails without one.
 allowBuilds:
   esbuild: true # downloads its platform binary; wrangler bundles the Worker with it
+  electron: true # downloads its Chromium binary; the desktop/ app runs on it
+  dmg-license: true # macOS-only installer helper electron-builder's dmg target invokes
   fsevents: true # macOS-only native file watcher used by dev tooling
   lefthook: true # installs the git hooks in lefthook.yml
   workerd: true # downloads the workerd runtime that wrangler dev and tests run on

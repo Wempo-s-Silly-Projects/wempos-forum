@@ -33,11 +33,17 @@ path = [
   "wrangler.example.toml",
   "tests/route-budgets.json",
   "tests/e2e/files/**",
-<<<<<<< HEAD
   "tests/e2e/not-covered.json",
   "worker-configuration.d.ts",
-=======
->>>>>>> origin/claude/project-thread-d14gsv
+  "desktop/package.json",
+  "desktop/build/icon.svg",
+  "desktop/build/tray.svg",
+  "desktop/pnpm-workspace.yaml",
+  "mobile/package.json",
+  "mobile/capacitor.config.ts",
+  "mobile/pnpm-workspace.yaml",
+  "mobile/www/index.html",
+  "mobile/assets/**",
   ".dev.vars.example",
   ".gitignore",
   ".worktreeinclude",
