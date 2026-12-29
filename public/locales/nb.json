@@ -649,6 +649,7 @@
   "errors.verificationExpired": "denne bekreftelsen er utløpt. logg inn igjen.",
   "errors.wallBlocked": "vegginnlegg er ikke tilgjengelig mellom dere to.",
   "errors.wallUnavailable": "den veggen er ikke tilgjengelig.",
+  "errors.writeSomething": "Skriv noe først.",
   "feed.appearanceNote": "Lagres bare i denne nettleseren.",
   "feed.appearanceTitle": "Utseende",
   "feed.bookmarkRemoved": "Fjernet fra de lagrede innleggene dine.",

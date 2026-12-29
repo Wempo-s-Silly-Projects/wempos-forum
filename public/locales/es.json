@@ -649,6 +649,7 @@
   "errors.verificationExpired": "esta verificación caducó. vuelve a iniciar sesión.",
   "errors.wallBlocked": "las publicaciones en el muro no están disponibles entre ustedes dos.",
   "errors.wallUnavailable": "ese muro no está disponible.",
+  "errors.writeSomething": "Escribe algo primero.",
   "feed.appearanceNote": "Se guarda solo en este navegador.",
   "feed.appearanceTitle": "Apariencia",
   "feed.bookmarkRemoved": "Se quitó de tus publicaciones guardadas.",

@@ -649,6 +649,7 @@
   "errors.verificationExpired": "see kinnitus aegus. logi uuesti sisse.",
   "errors.wallBlocked": "seinapostitused pole teie kahe vahel saadaval.",
   "errors.wallUnavailable": "see sein pole saadaval.",
+  "errors.writeSomething": "Kirjuta esmalt midagi.",
   "feed.appearanceNote": "Salvestatakse ainult selles brauseris.",
   "feed.appearanceTitle": "Välimus",
   "feed.bookmarkRemoved": "Eemaldatud salvestatud postitustest.",

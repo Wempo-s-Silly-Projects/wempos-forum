@@ -649,6 +649,7 @@
   "errors.verificationExpired": "bu doğrulamanın süresi doldu. tekrar giriş yap.",
   "errors.wallBlocked": "ikiniz arasında duvar yazıları kullanılamıyor.",
   "errors.wallUnavailable": "o duvar kullanılamıyor.",
+  "errors.writeSomething": "Önce bir şeyler yaz.",
   "feed.appearanceNote": "Yalnızca bu tarayıcıda saklanır.",
   "feed.appearanceTitle": "Görünüm",
   "feed.bookmarkRemoved": "Kaydedilen gönderilerinden kaldırıldı.",

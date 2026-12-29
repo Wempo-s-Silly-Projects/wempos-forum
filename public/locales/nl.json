@@ -649,6 +649,7 @@
   "errors.verificationExpired": "deze verificatie is verlopen. log opnieuw in.",
   "errors.wallBlocked": "prikbordberichten zijn tussen jullie twee niet mogelijk.",
   "errors.wallUnavailable": "dat prikbord is niet beschikbaar.",
+  "errors.writeSomething": "Schrijf eerst iets.",
   "feed.appearanceNote": "Alleen in deze browser opgeslagen.",
   "feed.appearanceTitle": "Weergave",
   "feed.bookmarkRemoved": "Verwijderd uit je opgeslagen berichten.",

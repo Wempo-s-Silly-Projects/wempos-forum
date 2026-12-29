@@ -649,6 +649,7 @@
   "errors.verificationExpired": "ky verifikim skadoi. hyr sërish.",
   "errors.wallBlocked": "postimet në mur nuk janë të disponueshme mes jush të dyve.",
   "errors.wallUnavailable": "ai mur nuk është i disponueshëm.",
+  "errors.writeSomething": "Shkruaj fillimisht diçka.",
   "feed.appearanceNote": "Ruhet vetëm në këtë shfletues.",
   "feed.appearanceTitle": "Pamja",
   "feed.bookmarkRemoved": "U hoq nga postimet e ruajtura.",

@@ -649,6 +649,7 @@
   "errors.verificationExpired": "இந்தச் சரிபார்ப்பு காலாவதியாகிவிட்டது. மீண்டும் உள்நுழையுங்கள்.",
   "errors.wallBlocked": "உங்கள் இருவருக்கும் இடையே சுவர் இடுகைகள் கிடைக்காது.",
   "errors.wallUnavailable": "அந்தச் சுவர் கிடைக்கவில்லை.",
+  "errors.writeSomething": "முதலில் ஏதாவது எழுதுங்கள்.",
   "feed.appearanceNote": "இந்த உலாவியில் மட்டும் சேமிக்கப்படும்.",
   "feed.appearanceTitle": "தோற்றம்",
   "feed.bookmarkRemoved": "உங்கள் சேமித்த இடுகைகளிலிருந்து அகற்றப்பட்டது.",

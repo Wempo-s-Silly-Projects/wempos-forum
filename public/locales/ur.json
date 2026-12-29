@@ -649,6 +649,7 @@
   "errors.verificationExpired": "اس تصدیق کا وقت ختم ہو گیا۔ دوبارہ سائن اِن کریں۔",
   "errors.wallBlocked": "آپ دونوں کے درمیان دیوار پر پوسٹ کرنا ممکن نہیں۔",
   "errors.wallUnavailable": "وہ دیوار دستیاب نہیں۔",
+  "errors.writeSomething": "پہلے کچھ لکھیں۔",
   "feed.appearanceNote": "صرف اسی براؤزر میں محفوظ ہوتا ہے۔",
   "feed.appearanceTitle": "ظاہری شکل",
   "feed.bookmarkRemoved": "آپ کی محفوظ پوسٹس سے ہٹا دیا گیا۔",

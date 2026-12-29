@@ -649,6 +649,7 @@
   "errors.verificationExpired": "this verification ran out. sign in again.",
   "errors.wallBlocked": "wall posts aren't available between you two.",
   "errors.wallUnavailable": "that wall isn't available.",
+  "errors.writeSomething": "write something first!",
   "feed.appearanceNote": "Gwithys y'n peurell ma yn unnik.",
   "feed.appearanceTitle": "Semlans",
   "feed.bookmarkRemoved": "Removys a'th messajys gwithys.",

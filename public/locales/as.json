@@ -649,6 +649,7 @@
   "errors.verificationExpired": "এই প্ৰমাণীকৰণৰ ম্যাদ শেষ হ'ল। পুনৰ চাইন ইন কৰক।",
   "errors.wallBlocked": "আপোনালোক দুজনৰ মাজত ৱাল পোষ্ট উপলব্ধ নহয়।",
   "errors.wallUnavailable": "সেই ৱালখন উপলব্ধ নহয়।",
+  "errors.writeSomething": "প্ৰথমে কিবা এটা লিখক।",
   "feed.appearanceNote": "কেৱল এই ব্ৰাউজাৰত সংৰক্ষিত।",
   "feed.appearanceTitle": "ৰূপ",
   "feed.bookmarkRemoved": "আপোনাৰ সংৰক্ষিত পোষ্টৰ পৰা আঁতৰোৱা হ'ল।",

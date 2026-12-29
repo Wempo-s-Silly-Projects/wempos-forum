@@ -663,6 +663,7 @@
   "errors.verificationExpired": "verificarea aceasta a expirat. conectează-te din nou.",
   "errors.wallBlocked": "postările pe perete nu sunt disponibile între voi doi.",
   "errors.wallUnavailable": "peretele acela nu e disponibil.",
+  "errors.writeSomething": "Scrie mai întâi ceva.",
   "feed.appearanceNote": "Salvat doar în acest browser.",
   "feed.appearanceTitle": "Aspect",
   "feed.bookmarkRemoved": "Eliminat din postările tale salvate.",

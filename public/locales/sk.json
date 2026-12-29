@@ -663,6 +663,7 @@
   "errors.verificationExpired": "toto overenie vypršalo. prihlás sa znova.",
   "errors.wallBlocked": "príspevky na stenu medzi vami dvoma nie sú dostupné.",
   "errors.wallUnavailable": "táto stena nie je dostupná.",
+  "errors.writeSomething": "Najprv niečo napíš.",
   "feed.appearanceNote": "Uložené len v tomto prehliadači.",
   "feed.appearanceTitle": "Vzhľad",
   "feed.bookmarkRemoved": "Odstránené z uložených príspevkov.",

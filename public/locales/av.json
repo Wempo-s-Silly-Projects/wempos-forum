@@ -649,6 +649,7 @@
   "errors.verificationExpired": "this verification ran out. sign in again.",
   "errors.wallBlocked": "wall posts aren't available between you two.",
   "errors.wallUnavailable": "that wall isn't available.",
+  "errors.writeSomething": "write something first!",
   "feed.appearanceNote": "Гьаб браузералда гурони цӏунуларо.",
   "feed.appearanceTitle": "Сипат",
   "feed.bookmarkRemoved": "Дур цӏунарал постаздаса бахъана.",

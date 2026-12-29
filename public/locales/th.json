@@ -649,6 +649,7 @@
   "errors.verificationExpired": "การยืนยันตัวตนนี้หมดอายุแล้ว ลงชื่อเข้าใช้อีกครั้งนะ",
   "errors.wallBlocked": "คุณสองคนเขียนบนวอลล์ของกันและกันไม่ได้",
   "errors.wallUnavailable": "เปิดวอลล์นั้นไม่ได้",
+  "errors.writeSomething": "เขียนอะไรสักหน่อยก่อนนะ",
   "feed.appearanceNote": "บันทึกไว้ในเบราว์เซอร์นี้เท่านั้น",
   "feed.appearanceTitle": "รูปลักษณ์",
   "feed.bookmarkRemoved": "นำออกจากโพสต์ที่บันทึกไว้แล้ว",

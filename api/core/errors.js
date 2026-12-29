@@ -148,6 +148,7 @@ export const ERROR_MESSAGES = Object.freeze({
   staff_2fa_required: "turn on two-factor sign-in in settings first. admins and the owner need it to use admin tools.",
   watched_word_blocked: "that has a word this forum doesn't allow. take it out and try again.",
   watched_word_too_long: "that's a bit too long once the forum's word swaps go in. trim it a little?",
+  write_something: "write something first!",
 });
 
 const CODE_BY_MESSAGE = new Map(Object.entries(ERROR_MESSAGES).map(([code, text]) => [text, code]));

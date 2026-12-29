@@ -649,6 +649,7 @@
   "errors.verificationExpired": "diese Bestätigung ist abgelaufen. melde dich nochmal an.",
   "errors.wallBlocked": "Pinnwand-Beiträge sind zwischen euch beiden nicht möglich.",
   "errors.wallUnavailable": "diese Pinnwand ist nicht verfügbar.",
+  "errors.writeSomething": "Schreib erst etwas.",
   "feed.appearanceNote": "Wird nur in diesem Browser gespeichert.",
   "feed.appearanceTitle": "Darstellung",
   "feed.bookmarkRemoved": "Aus deinen gespeicherten Beiträgen entfernt.",
