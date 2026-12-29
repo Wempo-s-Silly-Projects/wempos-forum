@@ -203,6 +203,20 @@ test("while it's off an edit queues nothing", async () => {
   assert.equal(queueLength(), 0);
 });
 
+test("without its two tables, a forum with Lookout off never notices", async (t) => {
+  f.run("DELETE FROM instance_modules WHERE id = 'lookout'");
+  f.run("DROP TABLE lookout_queue");
+  f.run("DROP TABLE lookout_verdicts");
+  const complaints = [];
+  t.mock.method(console, "error", (...words) => complaints.push(words.join(" ")));
+  const id = write("nice clip, well played");
+  assert.equal((await f.ann(`posts/${id}`, "PATCH", { body: SCAM })).status, 200);
+  await runScheduledJobs("* * * * *", f.env, async () => Response.json({}));
+  await runScheduledJobs("17 3 * * *", f.env, async () => Response.json({}));
+  assert.deepEqual(complaints.filter((line) => /lookout/i.test(line)), []);
+  assert.equal(calls.length, 0);
+});
+
 test("a new post edited before its first read is read once", async () => {
   await lookAgain(f.env, null, write("nice clip, well played"), NOW - 1);
   assert.equal((await runLookoutTick(f.env)).read, 1);

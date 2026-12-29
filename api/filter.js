@@ -349,26 +349,40 @@ const LETTER_RUNS = /([^\p{L}\p{M}'\u2019]+)/u;
 // Safe words inside a longer token ("Nigeria-based", "count+=2") show, and
 // what stands between them is judged on its own, because the joined form is
 // what got masked. A token that spells a listed word stays masked.
-function restoreInside(token, kept, list) {
+function restoreInside(token, kept, list, judge) {
   const parts = token.split(LETTER_RUNS);
   if (!parts.some(isSafeWord) || isStretchedWord(buildSkeleton(token).skeleton, list.entries)) return kept;
   let [out, between] = ["", ""];
   for (const part of parts) {
     if (isSafeWord(part)) {
-      out += maskList(between, list) + part;
+      out += judge(between) + part;
       between = "";
     } else between += part;
   }
-  return out + maskList(between, list);
+  return out + judge(between);
 }
+
+// Gives back the answer it already has: code repeats itself a lot, and one
+// look through the whole list costs too much to do again for every "=2".
+function remembered(work) {
+  const answers = new Map();
+  return (text) => {
+    if (!answers.has(text)) answers.set(text, work(text));
+    return answers.get(text);
+  };
+}
+
+// No listed word is one character long.
+const SHORTEST_LISTED = 2;
 
 // Puts back every safe word the list masked by accident.
 function restoreSafeWords(masked, original, list) {
   if (masked === original) return masked;
+  const judge = remembered((text) => (text.length < SHORTEST_LISTED ? text : maskList(text, list)));
   return original.replace(/\S+/g, (token, at) => {
     const kept = masked.slice(at, at + token.length);
     if (kept === token || isSafeWord(token)) return token;
-    return restoreInside(token, kept, list);
+    return restoreInside(token, kept, list, judge);
   });
 }
 
