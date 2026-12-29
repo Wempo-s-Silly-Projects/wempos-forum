@@ -2284,7 +2284,7 @@
   "siteSettings.desc.sendWelcomeMessage": "nowi członkowie zaraz po dołączeniu dostają jedną notatkę powitalną w powiadomieniach.",
   "siteSettings.desc.welcomeMessageText": "jedna linijka zwykłego tekstu na notatkę powitalną. zostaw puste, żeby użyć wbudowanej.",
   "siteSettings.desc.translationUseGemma": "Automatycznie tłumacz posty przez Gemma 4 zamiast m2m100.",
-  "siteSettings.desc.translationOnDevice": "Posty są tłumaczone w przeglądarce każdego czytelnika darmowymi otwartymi modelami. Bez dziennego limitu, a tekst nigdy nie opuszcza jego urządzenia.",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "ładna interpunkcja",
   "siteSettings.label.loginRequired": "wymagane logowanie",
   "siteSettings.label.inviteOnly": "tylko z zaproszeniem",

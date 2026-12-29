@@ -2284,7 +2284,7 @@
   "siteSettings.desc.sendWelcomeMessage": "новыя ўдзельнікі адразу пасля далучэння атрымліваюць адну нататку вітання ў апавяшчэннях.",
   "siteSettings.desc.welcomeMessageText": "адзін радок простага тэксту для нататкі вітання. пакінь пустым для ўбудаванай.",
   "siteSettings.desc.translationUseGemma": "Аўтаматычна перакладаць допісы праз Gemma 4 замест m2m100.",
-  "siteSettings.desc.translationOnDevice": "Допісы перакладаюцца ў браўзеры кожнага чытача бясплатнымі адкрытымі мадэлямі. Без дзённага ліміту, і тэкст ніколі не пакідае яго прыладу.",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "прыгожая пунктуацыя",
   "siteSettings.label.loginRequired": "патрэбны ўваход",
   "siteSettings.label.inviteOnly": "толькі па запрашэннях",

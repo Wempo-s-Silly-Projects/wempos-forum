@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "חברים חדשים מקבלים הודעת ברוכים הבאים אחת בהתראות מיד אחרי ההצטרפות.",
   "siteSettings.desc.welcomeMessageText": "שורה אחת של טקסט פשוט להודעת ברוכים הבאים. השאירו ריק כדי להשתמש בהודעה המובנית.",
   "siteSettings.desc.translationUseGemma": "תרגום אוטומטי של פוסטים עם Gemma 4 במקום m2m100.",
-  "siteSettings.desc.translationOnDevice": "הפוסטים מתורגמים בדפדפן של כל קורא עם מודלים פתוחים וחינמיים. בלי מגבלה יומית, והטקסט אף פעם לא יוצא מהמכשיר שלו.",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "פיסוק יפה",
   "siteSettings.label.loginRequired": "נדרשת התחברות",
   "siteSettings.label.inviteOnly": "בהזמנה בלבד",

@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "an izili nevez a resev un notenn degemer en o c'hemennoù kerkent ha ma vezont deuet e-barzh.",
   "siteSettings.desc.welcomeMessageText": "ul linenn destenn eeun evit an notenn degemer. lezit anezhi goullo evit implijout an hini diazez.",
   "siteSettings.desc.translationUseGemma": "Treiñ ar c'hemennadennoù ent emgefre gant Gemma 4 e-lec'h m2m100.",
-  "siteSettings.desc.translationOnDevice": "Troet e vez ar c'hemennadennoù e merdeer pep lenner gant patromoù digor ha digoust. Bevenn pemdeziek ebet, ha morse ne guita an destenn o zrevnad.",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "poentaouiñ brav",
   "siteSettings.label.loginRequired": "ret eo kevreañ",
   "siteSettings.label.inviteOnly": "gant pedadenn hepken",
