@@ -228,3 +228,35 @@ test("outside new threads wait for review; approving shows them", async () => {
   board = await (await call(l.env, "/api/fediverse/boards/general")).json<typeof board>();
   assert.equal(board.items.length, 1);
 });
+
+// Remote servers send an activity again after a 500; the retry must count.
+test("an activity that failed halfway is handled when it is sent again", async (t) => {
+  const l = await lab();
+  await turnOn(l);
+  t.mock.method(console, "error", () => {});
+  const follow = { id: REMOTE + "/a/retry", type: "Follow", actor: ACTOR, object: ORIGIN + "/ap/c/general" };
+  const followers = () => Number(l.env.__sqlite.prepare("SELECT COUNT(*) AS n FROM fedi_followers").get()?.n);
+  l.env.__sqlite.exec("CREATE TRIGGER broken BEFORE INSERT ON fedi_followers BEGIN SELECT RAISE(ABORT, 'database hiccup'); END");
+  assert.equal((await inbox(l, "/ap/inbox", follow)).status, 500);
+  assert.equal(followers(), 0);
+  l.env.__sqlite.exec("DROP TRIGGER broken");
+  assert.equal((await inbox(l, "/ap/inbox", follow)).status, 202);
+  assert.equal(followers(), 1);
+  // Handled now: one more copy changes nothing.
+  l.env.__sqlite.exec("DELETE FROM fedi_followers");
+  assert.equal((await inbox(l, "/ap/inbox", follow)).status, 202);
+  assert.equal(followers(), 0);
+});
+
+test("a copy that arrives while the first is still being handled is told to come back", async () => {
+  const l = await lab();
+  await turnOn(l);
+  const follow = { id: REMOTE + "/a/busy", type: "Follow", actor: ACTOR, object: ORIGIN + "/ap/c/general" };
+  const claim = l.env.__sqlite.prepare("INSERT OR REPLACE INTO fedi_seen (ap_id, seen_at) VALUES (?, ?)");
+  claim.run(follow.id, -now());
+  assert.equal((await inbox(l, "/ap/inbox", follow)).status, 503);
+  // The Worker that claimed it died: after a minute the claim is free again.
+  claim.run(follow.id, -(now() - 120));
+  assert.equal((await inbox(l, "/ap/inbox", follow)).status, 202);
+  assert.equal(Number(l.env.__sqlite.prepare("SELECT COUNT(*) AS n FROM fedi_followers").get()?.n), 1);
+});
