@@ -31,7 +31,7 @@ export function polytoriaPanel(source) {
   let running = null; // AbortController of the run you're watching
   const status = el("span", { class: "polytoria-status", role: "status" });
   const output = el("pre", { class: "polytoria-output", role: "log", "aria-label": t("polytoria.outputLabel"), hidden: true });
-  const run = el("button", { type: "button", class: "button polytoria-run", on: { click: start } }, t("polytoria.run"));
+  const run = el("button", { type: "button", class: "button button-secondary polytoria-run", on: { click: start } }, t("polytoria.run"));
   const stop = el("button", { type: "button", class: "button button-quiet polytoria-stop", hidden: true, on: { click: () => running?.abort() } }, t("polytoria.stop"));
   const panel = el("div", { class: "polytoria-preview" },
     el("div", { class: "polytoria-preview-bar" }, run, stop, status),

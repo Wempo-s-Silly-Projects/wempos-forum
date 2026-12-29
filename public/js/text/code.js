@@ -114,7 +114,7 @@ export function codeBlock({ info, text: lines }, later) {
   const text = lines.join("\n");
   const kind = drawing(info, text);
   const session = kind ? null : terminalSession(info, text);
-  const language = session ? "bash" : languageOf(kind === "ansi" ? "" : info);
+  const language = session ? "bash" : isPolytoria(info) ? "lua" : languageOf(kind === "ansi" ? "" : info);
   const coloured = session !== null || (language !== "none" && text.length <= MAX_COLOURED);
   // Prism may not touch the spaces: what you copy is what was written.
   const code = el("code", { class: `language-${language} no-whitespace-normalization${coloured && !session ? " match-braces" : ""}` }, session?.code ?? text);
