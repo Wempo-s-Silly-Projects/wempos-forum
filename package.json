@@ -53,7 +53,11 @@
     "preview:beta": "node scripts/preview-beta.js",
     "test": "node --test",
     "test:server": "FORUM_TEST_RUNTIME=server node --test",
-    "e2e": "node scripts/e2e.js"
+    "e2e": "node scripts/e2e.js",
+    "db:migrate:remote": "wrangler d1 migrations apply ${D1_DATABASE:-wempo-forum-data} --remote",
+    "libsql:token": "node scripts/libsql-token.js token",
+    "vapid:keys": "node scripts/vapid-keys.js",
+    "test:watch": "node --test --watch"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
