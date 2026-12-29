@@ -94,6 +94,19 @@ print("many", select("#", pcall(same, table.unpack(many))), select("#", coroutin
   await panel.locator(".polytoria-status", { hasText: "done" }).waitFor();
 });
 
+test("a long line of code scrolls in its own box and doesn't stretch the list", async () => {
+  const { page } = author;
+  const { id } = await openScript(`print("${"long ".repeat(60)}")`);
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(BASE_URL);
+    const card = page.locator(`#main-content article[data-post-id="${id}"]`);
+    await card.locator(".polytoria-preview").waitFor();
+    const sticksOut = await card.evaluate((node) => node.getBoundingClientRect().width - node.parentElement.clientWidth);
+    assert.ok(sticksOut <= 1, `${width}: the card is ${sticksOut} px wider than its list`);
+  }
+});
+
 test("an engine that breaks says so right away, and the button works again", async () => {
   const { page } = author;
   const broken = (route) => route.fulfill({ contentType: "text/javascript", body: "const createPolyRunner = async () => { throw new Error('broken'); };" });
