@@ -25,20 +25,29 @@
 // fails too.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bootRequestsFor, FREE_PLAN_QUERIES, gapLines, overBudget, readBudgets, runBudget, withMargin } from "../scripts/cost/route-budget.js";
+import { bootRequestsFor, findGaps, FREE_PLAN_QUERIES, gapLines, overBudget, readBudgets, runBudget, withMargin } from "../scripts/cost/route-budget.js";
 import { samplePath } from "../scripts/cost/routes.js";
 
 const HINT = "\nMade a route cheaper, or dearer on purpose? node scripts/cost/route-budget.js --scale ci --write";
 
+// Making up a forum takes a while, so the first two tests ask the same one.
+const data = readBudgets();
+let gapsWithoutBudgets;
+const measuring = runBudget({
+  scale: "ci", routes: data.routes,
+  also: async (forum, values) => { gapsWithoutBudgets = await findGaps(forum, {}, values); },
+});
+measuring.catch(() => { /* the tests below wait for it and say why */ });
+
 test("every GET route stays within its budget, and every one has a budget", async () => {
-  const data = readBudgets();
-  const run = await runBudget({ scale: "ci", routes: data.routes });
+  const run = await measuring;
   assert.deepEqual(overBudget(data, run, "ci"), [], "over budget" + HINT);
   assert.deepEqual(gapLines(run.gaps), [], "add these to tests/route-budgets.json: node scripts/cost/route-budget.js --discover, then --write");
 });
 
 test("a forum with no budgets at all is told about every route, page and document", async () => {
-  const { gaps } = await runBudget({ scale: "ci", routes: {} });
+  await measuring;
+  const gaps = gapsWithoutBudgets;
   assert.ok(gaps.api.some(({ sample }) => sample === "/api/version"), "a route from a table or a path check");
   assert.ok(gaps.api.some(({ sample }) => /^\/api\/posts\/\d+$/.test(sample ?? "")), "a route with an id in it");
   assert.ok(gaps.pages.length > 0 && gaps.documents.length > 0);

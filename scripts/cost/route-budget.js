@@ -152,8 +152,8 @@ export async function findGaps(forum, routes, values) {
   return { api, pages: pageNames().filter((name) => !pages.has(name)), documents: documentPaths().filter((path) => !paths.has(path)) };
 }
 
-/** Makes up a forum of this size and measures every route: { costs, gaps, ms }. */
-export async function runBudget({ scale, routes }) {
+/** Makes up a forum of this size and measures every route: { costs, gaps, ms }. `also(forum, values)` gets the forum after that. */
+export async function runBudget({ scale, routes, also }) {
   if (!Object.hasOwn(SCALES, scale)) throw new Error("--scale must be one of: " + Object.keys(SCALES).join(", "));
   const started = performance.now();
   const dir = mkdtempSync(join(tmpdir(), "route-budget-"));
@@ -165,7 +165,9 @@ export async function runBudget({ scale, routes }) {
       try {
         const values = placeholders(forum.meta);
         const costs = await measureRoutes(forum, routes, values);
-        return { costs, gaps: await findGaps(forum, routes, values), ms: Math.round(performance.now() - started) };
+        const gaps = await findGaps(forum, routes, values);
+        await also?.(forum, values);
+        return { costs, gaps, ms: Math.round(performance.now() - started) };
       } finally {
         await forum.dispose();
       }

@@ -20,6 +20,9 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   anybody sees it, and the old one comes back by itself if the site breaks.
   `GET /api/version/schema` says which migrations the database has. How it
   works is in `docs/release-train.md`.
+- `node scripts/check.js` checks a change by running only the tests it can
+  break. It remembers what every test read when it last passed, and runs
+  everything it isn't sure about.
 
 ### Changed
 
