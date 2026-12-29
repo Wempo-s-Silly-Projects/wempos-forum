@@ -29,7 +29,11 @@ export const PASSWORD = "correct horse battery staple 42";
 export const BROWSER = process.env.E2E_BROWSER || "chromium";
 // Walks go through pages faster than a person. Firefox then waits up to a
 // minute before it opens the next live connection.
-const OPTIONS = BROWSER === "firefox" ? { firefoxUserPrefs: { "network.websocket.delay-failed-reconnects": false } } : {};
+const OPTIONS = {
+  ...(BROWSER === "firefox" ? { firefoxUserPrefs: { "network.websocket.delay-failed-reconnects": false } } : {}),
+  // Where Playwright's own download isn't there: a Chromium, Firefox or WebKit that is.
+  ...(process.env.E2E_EXECUTABLE ? { executablePath: process.env.E2E_EXECUTABLE } : {}),
+};
 let browser;
 
 /** forum: one the spec started itself, instead of the one all specs share. */

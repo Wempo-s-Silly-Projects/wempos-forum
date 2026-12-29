@@ -22,7 +22,7 @@
 // only their own code knows, so a backup alone can't say what was public. An
 // add-on that isn't on the list below stops the import before anything is
 // sent, and the owner is asked if it hid things. Only the ones they say hid
-// nothing go through (upload-run.ts).
+// nothing go through (upload-run.js).
 
 /** Stands for "this backup can't say which add-ons there were". */
 export const UNLISTED_ADDONS = "*";

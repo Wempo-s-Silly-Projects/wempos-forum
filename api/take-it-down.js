@@ -33,6 +33,7 @@
 // contact and the details are cleared.
 import { requireAdmin, requireCsrf } from "./core/auth.js";
 import { db, isoTime, nowSeconds, rows, scalar, wroteRow } from "./core/db.js";
+import { holdPosts, settleActivity, thesePosts } from "./core/holds.js";
 import { HttpError, fail, json, rateLimit, readJson } from "./core/http.js";
 import { removeCopiesStatements } from "./core/removed-pictures.js";
 import { ROLE_OWNER_DB } from "./core/roles.js";
@@ -138,14 +139,15 @@ async function assertPostsExist(database, ids) {
   if (missing.length) throw new HttpError(404, `couldn't find post ${missing.join(", ")}.`);
 }
 
-// Hides the posts, with a hold so nothing brings them back by itself; shuts
-// their files out for good; and deletes every copy of those files.
-function removalStatements(database, { posts, hashes, ownerId, requestId, now }) {
-  const run = (sql, ...binds) => database.prepare(sql).bind(...binds);
+// Hides the posts, with a hold that nobody can let go of (it names the request,
+// as a negative number); shuts their files out for good; and deletes every copy
+// of those files.
+function removalStatements(database, { ids, hashes, ownerId, requestId, now }) {
+  const removed = thesePosts(ids);
   return [
-    run(`UPDATE posts SET visibility = 'hidden' WHERE id ${IN_LIST}`, posts),
-    run("INSERT OR IGNORE INTO mod_holds (target_kind, target_id, holder_kind, holder_id, created_at) " +
-      `SELECT CASE WHEN parent_id IS NULL THEN 'post' ELSE 'reply' END, id, 'staff', ?, ? FROM posts WHERE id ${IN_LIST}`, ownerId, now, posts),
+    database.prepare(`UPDATE posts SET visibility = 'hidden' WHERE id ${IN_LIST}`).bind(JSON.stringify(ids)),
+    holdPosts(database, removed, { kind: "staff", id: -requestId }, now),
+    settleActivity(database, removed),
     ...removeCopiesStatements(database, hashes, { ownerId, requestId, now }),
   ];
 }
@@ -168,7 +170,7 @@ async function remove(request, env, ctx, idText) {
   ).bind(files, posts)));
   const [ownerId, now] = [Number(user.id), nowSeconds()];
   const results = await database.batch([
-    ...removalStatements(database, { posts, hashes, ownerId, requestId, now }),
+    ...removalStatements(database, { ids, hashes, ownerId, requestId, now }),
     database.prepare("UPDATE ncii_requests SET status = 'removed', decided_at = ?, decided_by = ?, removed_posts = ?, removed_copies = ? WHERE id = ? AND status = 'open'")
       .bind(now, ownerId, ids.length, copies, requestId),
   ]);

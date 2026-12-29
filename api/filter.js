@@ -342,17 +342,33 @@ function maskList(text, list) {
   return masked.join("");
 }
 
-// Puts back every safe word. In a compound that holds one ("Nigeria-based")
-// the other parts are judged on their own, because the joined form is what
-// got masked.
+// A token's runs of letters, with everything between them: "count+=2" is
+// "count" and "+=2".
+const LETTER_RUNS = /([^\p{L}\p{M}'\u2019]+)/u;
+
+// Safe words inside a longer token ("Nigeria-based", "count+=2") show, and
+// what stands between them is judged on its own, because the joined form is
+// what got masked. A token that spells a listed word stays masked.
+function restoreInside(token, kept, list) {
+  const parts = token.split(LETTER_RUNS);
+  if (!parts.some(isSafeWord) || isStretchedWord(buildSkeleton(token).skeleton, list.entries)) return kept;
+  let [out, between] = ["", ""];
+  for (const part of parts) {
+    if (isSafeWord(part)) {
+      out += maskList(between, list) + part;
+      between = "";
+    } else between += part;
+  }
+  return out + maskList(between, list);
+}
+
+// Puts back every safe word the list masked by accident.
 function restoreSafeWords(masked, original, list) {
   if (masked === original) return masked;
   return original.replace(/\S+/g, (token, at) => {
     const kept = masked.slice(at, at + token.length);
-    if (kept === token) return kept;
-    const parts = token.split(/([-\u2013\u2014/])/);
-    if (!parts.some(isSafeWord)) return kept;
-    return parts.map((part) => (isSafeWord(part) ? part : maskList(part, list))).join("");
+    if (kept === token || isSafeWord(token)) return token;
+    return restoreInside(token, kept, list);
   });
 }
 

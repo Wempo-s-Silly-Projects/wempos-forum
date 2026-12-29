@@ -24,7 +24,7 @@
 // 2. Errors planted in a throwaway copy of the files are all caught.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -42,6 +42,20 @@ test("every locale passes the checker: no stale strings, no broken placeholders,
     + "If you changed English text in en.json, every translation of it is now stale. Either re-translate it and run\n"
     + "`pnpm i18n:check --accept <locale> <key>`, or reset it to the new English everywhere with `pnpm i18n:check --reset <key>`.\n"
     + "New keys need `pnpm i18n:check --sync-new`. See docs/translating.md.");
+});
+
+// Quoted anywhere, so also a key that's picked by a condition or handed on.
+test("every text the pages name is in en.json", () => {
+  const english = Object.keys(read(join(REAL.localesDir, "en.json")));
+  const sections = new Set(english.map((key) => key.split(".")[0]));
+  const known = (name) => english.some((key) => key === name || key.startsWith(name + "_") || key.startsWith(name + "."));
+  const scripts = join(ROOT, "public", "js");
+  const files = readdirSync(scripts, { recursive: true }).filter((file) => file.endsWith(".js") && !file.startsWith("vendor"));
+  const missing = files.flatMap((file) => [...readFileSync(join(scripts, file), "utf8").matchAll(/(["'`])([a-z][\w-]*(?:\.[\w-]+)+)\1/gi)]
+    .map(([, , name]) => name)
+    .filter((name) => sections.has(name.split(".")[0]) && !known(name))
+    .map((name) => `${file}: ${name}`));
+  assert.deepEqual(missing, []);
 });
 
 // A deterministic generator, so a failure names the same planted key every run.

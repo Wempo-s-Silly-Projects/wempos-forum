@@ -103,6 +103,26 @@ test("while the forum is members only, a guest is sent to sign in and nothing is
   assert.equal((await openPage(env, "/nope")).status, 404);
 });
 
+test("on a members-only forum the sign-in page isn't told about what a guest can't have", async () => {
+  const { env, setting, switchOn } = await pages({ LIVE_HUB: {} });
+  for (const id of ["banner", "site-texts", "top-lists"]) switchOn(id);
+  setting("setting.login_required", "true");
+  forgetOwnerConfig();
+  const door = await openPage(env, "/signin");
+  assert.equal(door.meta("live-connection"), undefined);
+  assert.equal(door.meta("site-modules-on"), "top-lists");
+});
+
+test("on a members-only forum the admin panel's own host still shows its door", async () => {
+  const { env, setting } = await pages({ SITE_ORIGIN: "https://forum.test", ADMIN_ORIGIN: "https://admin.forum.test" });
+  setting("setting.login_required", "true");
+  forgetOwnerConfig();
+  const at = (address) => worker.fetch(new Request(address), env, { waitUntil() {} });
+  assert.equal((await at("https://admin.forum.test/admin")).status, 200);
+  assert.equal((await at("https://forum.test/signin")).status, 200);
+  assert.equal((await at("https://forum.test/posts/1")).status, 302);
+});
+
 test("feedback counts go; activity, switches, polls and the original stay", () => {
   const answer = {
     posts: [{ id: 1, likeCount: 3, dislikeCount: 1, viewCount: 40, replyCount: 2, viewerReaction: "like" }],

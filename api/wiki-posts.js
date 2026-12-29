@@ -100,7 +100,7 @@ async function setWiki(request, env, url, wiki) {
   await assertNotBanned(env, user.id);
   await rateLimit(request, env, "write", `wiki:${user.id}`);
   const post = await db(env).prepare("SELECT id, author_id, parent_id, visibility, created_at FROM posts WHERE id = ?").bind(id).first();
-  if (post?.visibility !== "public" || !(await canViewPost(env, post, user))) fail(404, "thread_not_found");
+  if (!(await canViewPost(env, post, user)) || post.visibility !== "public") fail(404, "thread_not_found");
   const allowed = isStaffViewer(user) || (Number(post.author_id) === user.id && await mayToggleOwn(env, request, user, post));
   if (!allowed) throw new HttpError(403, "you can't change whether this post is a wiki.");
   if (Number(post.author_id) !== user.id) actAsStaff(request, user);

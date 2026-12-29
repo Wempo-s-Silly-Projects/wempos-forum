@@ -20,10 +20,6 @@
 
 // The forum's Worker. Every request comes through here: /api routes, the
 // agent surfaces and the static files (the app shell and its assets).
-//
-// The rebuild adds each piece back as its phase lands (see
-// /mnt/project-files/multiverse-ledger.md); beta's worker.ts is the
-// behaviour reference.
 
 import { anubisCheck, anubisProxy } from "./api/core/anubis.js";
 import { HttpError, dispatch, errorReply, json, negotiateApiError, secureResponse, unconditional } from "./api/core/http.js";

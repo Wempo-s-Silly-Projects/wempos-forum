@@ -57,6 +57,23 @@ test("disguised swears still mask", () => {
   ]) masked(text);
 });
 
+test("scripts and code blocks keep their safe words, tight code too", () => {
+  for (const text of [
+    [
+      "```lua", "local count,shift = 0,6", "local start = os.clock()", "for i=1,#shirts do count+=2 end",
+      "while count<26 do", "  count=count+t; shift[count]=shirt.Color", "  if count%2==0 then grape.Size=Vector3.new(2,count,2) end",
+      "end", "print(count,os.clock()-start)", "```",
+    ].join("\n"),
+    "use `count+=2` or `shift(2)`, never `count_2`", "${count}px $count {count:2} [count=2]", "horse=2;parse(6);hover:26",
+  ]) unchanged(text);
+});
+
+test("a swear next to a safe word still masks, in code too", () => {
+  for (const text of ["count+=shit", "shit=count", "horse.f.u.c.k", "```\nlocal fuck=count+2\n```", "Nigeria-fuuuck"]) masked(text);
+  assert.equal(mask("count+=shit"), "count+=####");
+  assert.equal(mask("count+=2", "count"), "#####+=2");
+});
+
 test("listed swears still mask in every language of the built-in list", () => {
   for (const text of [
     "shit", "mierda", "salope", "scheiße", "kurwa", "пиздец", "pizdec", "піздець", "傻瓜",

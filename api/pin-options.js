@@ -78,7 +78,7 @@ async function unpinForMe(request, env, postId) {
   const { user } = await requireUser(request, env);
   await rateLimit(request, env, "write", `pin-clear:${user.id}`);
   const post = await postById(env, postId, user.id);
-  if (!post || !(await canViewPost(env, post, user))) fail(404, "thread_not_found");
+  if (!(await canViewPost(env, post, user))) fail(404, "thread_not_found");
   if (isReply(post) || !isPinned(post)) throw new HttpError(409, "this post isn't pinned.");
   await putPinAway(env, postId, user.id, post.pinned_at, nowSeconds());
   return json({ ok: true, postId, pinned: false });
