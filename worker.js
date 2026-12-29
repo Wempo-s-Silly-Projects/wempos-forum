@@ -148,6 +148,7 @@ import { handleLeaderboardRoutes } from "./api/leaderboard.js";
 import { handleClaimRoutes } from "./api/import/claim.js";
 import { handleImportRoutes } from "./api/import/routes.js";
 import { handleImportUploadRoutes } from "./api/import/uploads.js";
+import { polytoriaSandbox } from "./api/polytoria-sandbox.js";
 import { handlePresenceRoutes } from "./api/presence.js";
 import { handlePushRoutes } from "./api/push.js";
 import { handleRelayRoutes } from "./api/relay.js";
@@ -282,7 +283,7 @@ async function answerRequest(request, env, ctx) {
   if (anubisPage) return withChallengeLinks(anubisPage, url.pathname);
   const gated = await anubisCheck(request, env);
   if (gated) return gated;
-  return (await adminHandoff(request, env, url)) ?? serveStatic(request, env, ctx);
+  return (await adminHandoff(request, env, url)) ?? (await polytoriaSandbox(request, env, url)) ?? serveStatic(request, env, ctx);
 }
 
 export default {

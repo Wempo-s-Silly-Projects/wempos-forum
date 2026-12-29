@@ -20,7 +20,7 @@
 
 // Appended after polyrunner.classic.js inside the sandbox's blob worker.
 // Runs one script and streams its output lines back as plain text.
-self.onmessage = async (event) => {
+async function runJob(event) {
   const { prelude, source, path, maxSeconds, timeoutSec, maxLines } = event.data || {};
   if (typeof prelude !== "string" || typeof source !== "string") return;
   let count = 0;
@@ -59,4 +59,7 @@ self.onmessage = async (event) => {
     await new Promise((r) => setTimeout(r, 0));
   }
   postMessage({ type: "done", exitReason: pending ? "still running when the preview stopped" : "done", clock: mod._pt_clock() });
-};
+}
+
+// A broken engine throws in here, where the page's worker.onerror can't hear it.
+self.onmessage = (event) => runJob(event).catch(() => postMessage({ type: "done", exitReason: "crash" }));
