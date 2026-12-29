@@ -227,3 +227,22 @@ test("kid pages stay closed while kid accounts are off", async () => {
   }
   await finish(guest);
 });
+
+test("a kid isn't offered a recovery email, and can still take one away", async () => {
+  const member = await someone("mem_kidmail");
+  const panel = member.page.locator(".recovery-email-panel");
+  // The server says who can't add one; tests/kids.test.js has it say so for a real kid account.
+  const answer = { available: true, canAdd: true, twoFactor: false, email: null, verifiedAt: null, consentVersion: null, pending: null };
+  const show = async (more, ready) => {
+    await member.page.unroute("**/api/me/email");
+    await member.page.route("**/api/me/email", (route) => route.fulfill({ json: { ...answer, ...more } }));
+    await Promise.all([member.page.waitForResponse("**/api/me/email"), open(member, "/?settings=security", "#new-password")]);
+    await panel.locator(ready).waitFor({ state: ready === "h2" ? "detached" : "visible" });
+  };
+  await show({}, "#recovery-email-address");
+  await show({ canAdd: false }, "h2");
+  assert.equal(await panel.count(), 0);
+  await show({ canAdd: false, email: "kiddo@example.test" }, "#recovery-email-remove-password");
+  assert.equal(await panel.locator("#recovery-email-address").count(), 0);
+  await finish(member);
+});

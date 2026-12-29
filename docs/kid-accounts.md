@@ -63,7 +63,10 @@ Enforced on the server (`api/core/kid-limits.js`):
   reports and human review.
 - **Nobody else writes on a kid's wall.**
 - **Hidden** from member search and the member directory.
-- **Paused** accounts can read but not post (the publishing gate).
+- **No recovery email of their own.** The only address we hold for a kid
+  account is the parent's.
+- **Paused** accounts can't post, reply or write on a wall (the publishing
+  gate). They can still read, react, vote, follow and change their colours.
 
 ## Parent dashboard
 

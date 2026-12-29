@@ -185,6 +185,22 @@ test("the setup link makes a kid account with its limits, once", async () => {
   assert.equal((await kid("me", "PATCH", { bio: "hi" })).body.error, "kid accounts can't change that.");
 });
 
+test("a kid can't add their own recovery email, until they're 13", async () => {
+  const f = await kidForum();
+  const { id, kid } = await f.join();
+  const letters = f.mails.length;
+  // The password isn't theirs, so a 401 means the limit is gone and only the password stands in the way.
+  const add = () => kid("me/email", "POST", { email: "kiddo@example.test", consent: true, currentPassword: madeUpPassword() });
+  const refused = await add();
+  assert.deepEqual([refused.status, refused.body.error], [403, "kid accounts can't change that."]);
+  assert.equal(f.mails.length, letters);
+  assert.equal(f.one("SELECT COUNT(*) AS n FROM email_tokens WHERE user_id = ?", id).n, 0);
+  assert.equal((await kid("me/email")).body.canAdd, false);
+  await f.change("turned_13", { confirm: true });
+  assert.equal((await kid("me/email")).body.canAdd, true);
+  assert.equal((await add()).status, 401);
+});
+
 test("a taken name or a weak password doesn't use the setup link up", async () => {
   const f = await kidForum();
   const { setup } = await f.approved();

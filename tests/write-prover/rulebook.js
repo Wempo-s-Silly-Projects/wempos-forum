@@ -95,7 +95,7 @@ export const RULES = Object.freeze({
   "POST /api/admin/kid-requests/:id/refuse": can(OWNER, UNLIMITED),
 
   // My account.
-  "PATCH /api/me": can(PUBLISHERS, "write"),
+  "PATCH /api/me": can(but(MEMBERS, "silenced", "warned"), "write"), // colours, so a paused kid may
   "PATCH /api/me | a bio": can(ADULT_PUBLISHERS, "write"),
   "POST /api/me/avatar": can(ADULT_PUBLISHERS, "avatar-upload"),
   // Someone banned sees their case, not a password form; staff turn 2FA on first.
@@ -426,7 +426,7 @@ export const RULES = Object.freeze({
   "PATCH /api/me/password | a wrong password": guess(but(SIGNED_IN, "banned", "admin-no-2fa"), "password-change"),
   "POST /api/me/delete | on legal hold": nobody,
   "POST /api/me/accounts-v2/upgrade | a wrong password": guess(but(SIGNED_IN, "banned", "admin-no-2fa"), "password-change"),
-  "POST /api/me/email | a wrong password": guess(SIGNED_IN, "password-change"),
+  "POST /api/me/email | a wrong password": guess(but(SIGNED_IN, "kid", "paused-kid"), "password-change"),
   "POST /api/me/totp/setup | a wrong password": guess(SIGNED_IN, "totp"),
   "POST /api/me/totp/disable | a wrong code": guess(SIGNED_IN, "totp"),
   "POST /api/me/totp/backups/generate | a wrong code": guess(SIGNED_IN, "totp"),
@@ -662,10 +662,8 @@ export const RULES = Object.freeze({
 
 /** Not judged: the forum's rules don't say yet, or the feature is on its way out. An answer moves the line into RULES. */
 export const UNSETTLED = Object.freeze({
-  "PATCH /api/me": ["paused-kid"],
   "PUT /api/me/user-fields": ["kid", "paused-kid"],
   "PUT /api/me/user-fields | emptied": ["kid", "paused-kid"],
-  "POST /api/me/email": ["kid", "paused-kid"],
 });
 
 /** These answer without changing anything, so a yes is judged by the answer alone. */
