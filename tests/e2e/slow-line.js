@@ -23,10 +23,12 @@
 // trip and every byte goes through one shared, slow pipe. A browser's own
 // throttle skips the service worker's downloads; nothing gets past this one.
 //
-// It also plays jsDelivr, out of public/js/vendor/, so nothing leaves the machine.
+// It also plays jsDelivr: the forum's libraries are fetched before the first
+// visit (or come from public/js/vendor/, for who has them there), so how fast
+// the real one is doesn't count.
 import { spawnSync } from "node:child_process";
 import { X509Certificate, createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import http from "node:http";
 import http2 from "node:http2";
 import { connect } from "node:net";
@@ -53,19 +55,30 @@ const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 const listen = (server) => new Promise((done) => { server.listen(0, HOST, () => done(server.address().port)); });
 const without = (headers, isUnwanted) => Object.fromEntries(Object.entries(headers).filter(([name]) => !isUnwanted(name)));
 
-const libraries = new Map([...vendorPins(readFileSync(join(ROOT, "public", "index.html"), "utf8"))]
-  .map(([path, { url }]) => [new URL(url).pathname, path]));
+async function libraryBytes(path, { url, integrity }) {
+  const kept = join(ROOT, "public", path);
+  const isPinned = (body) => `sha384-${createHash("sha384").update(body).digest("base64")}` === integrity;
+  if (existsSync(kept) && isPinned(readFileSync(kept))) return readFileSync(kept);
+  const reply = await fetch(url);
+  const body = Buffer.from(await reply.arrayBuffer());
+  if (!reply.ok || !isPinned(body)) throw new Error(`${url} answered ${reply.status}, and not with the pinned file`);
+  return body;
+}
 
-/** What jsDelivr answers for one of the forum's pinned libraries. */
-function fromCdn(path) {
-  const file = libraries.get(path);
-  if (!file) return { status: 404, headers: {}, body: Buffer.from("not one of ours") };
-  return {
-    status: 200, body: readFileSync(join(ROOT, "public", file)),
-    headers: {
-      "content-type": path.endsWith(".css") ? "text/css" : "text/javascript", "access-control-allow-origin": "*",
-      "cache-control": "public, max-age=31536000, immutable",
-    },
+/** jsDelivr with only the forum's pinned libraries: path => answer. */
+async function playCdn() {
+  const pins = [...vendorPins(readFileSync(join(ROOT, "public", "index.html"), "utf8"))];
+  const libraries = new Map(await Promise.all(pins.map(async ([path, pin]) => [new URL(pin.url).pathname, await libraryBytes(path, pin)])));
+  return (path) => {
+    const body = libraries.get(path);
+    if (!body) return { status: 404, headers: {}, body: Buffer.from("not one of ours") };
+    return {
+      status: 200, body,
+      headers: {
+        "content-type": path.endsWith(".css") ? "text/css" : "text/javascript", "access-control-allow-origin": "*",
+        "cache-control": "public, max-age=31536000, immutable",
+      },
+    };
   };
 }
 
@@ -86,6 +99,7 @@ function makeCertificate() {
 
 /** The line; leadTo(forum's address) before the first visit. */
 export async function openSlowLine() {
+  const fromCdn = await playCdn();
   const log = [];
   const ends = new Set();
   let target = null;
