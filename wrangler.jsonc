@@ -27,7 +27,7 @@
     // The picture shown in link previews. Empty uses the built-in one.
     "OG_IMAGE_URL": "",
     // Where the "source code" link at the bottom of each page goes.
-    "SOURCE_URL": "https://github.com/Wempo-s-Silly-Projects/wempos-forum/tree/cb88afe5b045a8f0eb57fcebe3d52521d85a80d3",
+    "SOURCE_URL": "https://github.com/Wempo-s-Silly-Projects/wempos-forum/tree/2e389159cbe23c3d6b955bee7f62e27ad15772bd",
     // Private page-view counting. "true" turns it on.
     "ANALYTICS_ENABLED": "false",
     // The forum release you're running.

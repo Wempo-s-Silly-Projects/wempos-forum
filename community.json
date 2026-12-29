@@ -1,6 +1,6 @@
 {
  "branch": "community",
- "commit": "cb88afe5b045a8f0eb57fcebe3d52521d85a80d3",
+ "commit": "2e389159cbe23c3d6b955bee7f62e27ad15772bd",
  "version": "6.0.0-alpha.3",
  "files": [
   ".dev.vars.example 68ac95007a0e2e4558a53c7d69e85ca1c023c8ac5ccc86d8aa3752c1bdd15e72",
@@ -42,12 +42,12 @@
   "LICENSES/OFL-1.1.txt 8eea8287e5876b539670cadb82e99f9a7afddec6f6730811be1daf25d2e9bcfd",
   "LICENSES/Unicode-3.0.txt f7db81051789b729fea528a63ec4c938fdcb93d9d61d97dc8cc2e9df6d47f2a1",
   "README.md f98905dd8ef46e17813c213d2d748ab031cd5a3581134df6da2f1d3747f11ab1",
-  "REUSE.toml b4e8e531bbe0c60a41566ce008623291192185563a940d8e3067f614eea9954f",
+  "REUSE.toml 168e268a890c97b0729246566d67c24ef679637379960bffde6f583b31c16e89",
   "REVIEW.md 6f691d10da268845a12e4cd5b243fd04628b34c9842c6e23ecde8bec0895ffd4",
   "SECURITY.md 1f77dc3fd416a0d80f13cff59c206f1015761da957098cc67f477f4c81e513f0",
   "anubis/botPolicies.yaml 2e7bc6bc4b04216342f47985bbb57217ce5dee6ac40ebaaffac67f98c63a9bc5",
   "anubis/prebuilt/NOTICES.txt 7d427ead5bd36940de96d772fa75bfaa32fffb5607e584c7e925e9fc03167a30",
-  "anubis/prebuilt/anubis.wasm.gz 674ed03c3a9241597bfa099873386ccb4f9a31ee647eebfef69de73a8aff5c51",
+  "anubis/prebuilt/anubis.wasm.gz 5118500c893eda5d344402cd0b562cb02687f2a2dd502cc5130fd889acbbac39",
   "anubis/prebuilt/stamp d1dee97dcc52ed27dc3c91e5facc54a74c4d449b3900bc0b07115461d43097f0",
   "anubis/prebuilt/wasm_exec.js 0c949f4996f9a89698e4b5c586de32249c3b69b7baadb64d220073cc04acba14",
   "anubis/shim/bridge_js.go 7dd5ec56f431da9d5293d9dbaeca1ae38ea9e86efe3d70de84bfdcd63fda1021",
@@ -2144,7 +2144,7 @@
    "vars": {
     "SITE_ORIGIN": "",
     "OG_IMAGE_URL": "",
-    "SOURCE_URL": "https://github.com/Wempo-s-Silly-Projects/wempos-forum/tree/cb88afe5b045a8f0eb57fcebe3d52521d85a80d3",
+    "SOURCE_URL": "https://github.com/Wempo-s-Silly-Projects/wempos-forum/tree/2e389159cbe23c3d6b955bee7f62e27ad15772bd",
     "ANALYTICS_ENABLED": "false",
     "VERSION": "6.0.0-alpha.3"
    },
@@ -2400,7 +2400,7 @@
     "playwright": "1.66.1",
     "stylelint": "^18.2.0",
     "stylelint-config-recommended": "^19.1.0",
-    "wrangler": "^4.176.0"
+    "wrangler": "^4.176.1"
    },
    "dependencies": {
     "@libsql/client": "^0.18.0",
