@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "po presim prindin",
   "kids.statusTicked": "prindi tha po, po presim formularin e nënshkruar",
   "kids.statusApproved": "miratuar",
-<<<<<<< HEAD
   "polytoria.run": "nis parapamjen",
   "polytoria.stop": "ndalo",
   "polytoria.note": "vetëm parapamje: tregon çfarë shkruan ky skript, nuk është lojë që luhet",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "zgjati shumë, ndaj parapamja e ndaloi",
   "polytoria.crashed": "parapamja u rrëzua :(",
   "polytoria.loadFailed": "parapamja nuk u ngarkua :( provojmë sërish?",
-  "import.intro": "kjo kopjon historikun publik të serverit tënd në forumin tënd. bëje vetëm me lejen e pronarit të serverit dhe njoftoji anëtarët më parë.",
-=======
   "import.untried": "no real community has used this yet. when it's done, check the list of what's missing before you open your copy to anyone.",
   "import.intro": "kjo kopjon historikun publik të serverit tënd ose të forumit tënd të vjetër në forumin tënd. bëje vetëm me lejen e pronarit dhe njoftoji anëtarët më parë.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. ku është komuniteti yt tani?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. krijo botin tënd",

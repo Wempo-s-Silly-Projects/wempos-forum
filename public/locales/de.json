@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "wartet auf das Elternteil",
   "kids.statusTicked": "Elternteil hat Ja gesagt, wartet auf das unterschriebene Formular",
   "kids.statusApproved": "genehmigt",
-<<<<<<< HEAD
   "polytoria.run": "Vorschau starten",
   "polytoria.stop": "Stopp",
   "polytoria.note": "nur eine Vorschau: zeigt, was dieses Skript ausgibt, kein spielbares Spiel",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "hat zu lange gedauert, also hat die Vorschau es gestoppt",
   "polytoria.crashed": "die Vorschau ist abgestürzt:(",
   "polytoria.loadFailed": "die Vorschau konnte nicht laden:( nochmal versuchen?",
-  "import.intro": "das hier kopiert den öffentlichen Verlauf deines Servers in dein Forum. mach das nur, wenn die Person, der der Server gehört, einverstanden ist, und sag vorher deinen Mitgliedern Bescheid.",
-=======
   "import.untried": "noch keine echte Community hat das benutzt. schau dir am Ende die Liste an, was fehlt, bevor du deine Kopie für irgendwen öffnest.",
   "import.intro": "das hier kopiert den öffentlichen Verlauf deines Servers oder alten Forums in dein Forum. mach das nur, wenn die Person, der das alles gehört, einverstanden ist, und sag vorher deinen Mitgliedern Bescheid.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. wo ist deine Community jetzt?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. mach deinen eigenen Bot",

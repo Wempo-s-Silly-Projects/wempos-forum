@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "o c'hortoz respont ar gerent",
   "kids.statusTicked": "lavaret o deus ar gerent ya, o c'hortoz ar furmskrid sinet",
   "kids.statusApproved": "asantet",
-<<<<<<< HEAD
   "polytoria.run": "lañsañ ar rakwel",
   "polytoria.stop": "paouez",
   "polytoria.note": "ur rakwel hepken: diskouez a ra petra a voulc’h ar skript-mañ, n’eo ket ur c’hoari c’hoariadus",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "re hir e oa, neuze en deus ar rakwel e baouezet",
   "polytoria.crashed": "sac’het eo ar rakwel :(",
   "polytoria.loadFailed": "n’eus ket bet gallet kargañ ar rakwel :( klask en-dro?",
-  "import.intro": "eilañ a ra an dra-mañ istor foran ho servijer war ho forom. grit se gant asant perc'henn ar servijer hepken, ha kelaouit hoc'h izili da gentañ.",
-=======
   "import.untried": "no real community has used this yet. when it's done, check the list of what's missing before you open your copy to anyone.",
   "import.intro": "eilañ a ra an dra-mañ istor foran ho servijer pe ho forom kozh war ho forom. grit se gant asant ar perc'henn hepken, ha kelaouit hoc'h izili da gentañ.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. pelec'h emañ ho kumuniezh bremañ?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. krouit ur bot deoc'h-c'hwi",

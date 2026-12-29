@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "a szülőre várunk",
   "kids.statusTicked": "a szülő igent mondott, az aláírt űrlapra várunk",
   "kids.statusApproved": "jóváhagyva",
-<<<<<<< HEAD
   "polytoria.run": "előnézet indítása",
   "polytoria.stop": "leállítás",
   "polytoria.note": "csak előnézet: megmutatja, mit ír ki ez a szkript, nem játszható játék",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "túl sokáig tartott, ezért az előnézet leállította",
   "polytoria.crashed": "az előnézet összeomlott :(",
   "polytoria.loadFailed": "az előnézet nem töltődött be :( újra?",
-  "import.intro": "ez átmásolja a szervered nyilvános előzményeit a fórumodra. csak a szerver tulajdonosának engedélyével csináld, és előbb szólj a tagoknak.",
-=======
   "import.untried": "még egyetlen igazi közösség sem használta ezt. ha kész, nézd át a hiányzó dolgok listáját, mielőtt bárkinek megnyitod a másolatodat.",
   "import.intro": "ez átmásolja a szervered vagy a régi fórumod nyilvános előzményeit a fórumodra. csak a tulajdonos engedélyével csináld, és előbb szólj a tagoknak.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. hol van most a közösséged?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. készíts saját botot",

@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "menunggu orang tua",
   "kids.statusTicked": "orang tua sudah bilang ya, menunggu formulir bertanda tangan",
   "kids.statusApproved": "disetujui",
-<<<<<<< HEAD
   "polytoria.run": "jalankan pratinjau",
   "polytoria.stop": "berhenti",
   "polytoria.note": "hanya pratinjau: menunjukkan apa yang dicetak skrip ini, bukan game yang bisa dimainkan",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "kelamaan, jadi pratinjau menghentikannya",
   "polytoria.crashed": "pratinjau crash :(",
   "polytoria.loadFailed": "pratinjau gagal dimuat :( coba lagi?",
-  "import.intro": "ini menyalin riwayat publik servermu ke forummu. lakukan hanya kalau pemilik server setuju, dan kasih tahu para anggota dulu.",
-=======
   "import.untried": "belum ada komunitas sungguhan yang memakai ini. kalau sudah selesai, periksa daftar yang hilang sebelum membuka salinanmu untuk siapa pun.",
   "import.intro": "ini menyalin riwayat publik server atau forum lamamu ke forummu. lakukan hanya kalau pemiliknya setuju, dan kasih tahu para anggota dulu.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. komunitasmu sekarang ada di mana?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. buat bot-mu sendiri",

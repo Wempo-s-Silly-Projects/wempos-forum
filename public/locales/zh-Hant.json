@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "等待家長回應",
   "kids.statusTicked": "家長已同意，等待簽名表格",
   "kids.statusApproved": "已核准",
-<<<<<<< HEAD
   "polytoria.run": "執行預覽",
   "polytoria.stop": "停止",
   "polytoria.note": "僅為預覽：顯示這個腳本會輸出什麼，不是可玩的遊戲",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "花太久了，預覽已將其停止",
   "polytoria.crashed": "預覽當掉了 :(",
   "polytoria.loadFailed": "預覽載入失敗 :( 要再試一次嗎？",
-  "import.intro": "這會把你伺服器的公開歷史紀錄複製到你的論壇。一定要先取得伺服器擁有者的同意，也要先告訴成員們。",
-=======
   "import.untried": "還沒有真正的社群用過這個。完成後，先看看缺少內容的清單，再向任何人開放你的副本。",
   "import.intro": "這會把你伺服器或舊論壇的公開歷史紀錄複製到你的論壇。一定要先取得擁有者的同意，也要先告訴成員們。",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. 你的社群現在在哪裡？",
   "import.source.discord": "Discord",
   "import.bot.title": "2. 建立你自己的機器人",

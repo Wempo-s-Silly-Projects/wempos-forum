@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "valideyn gözlənilir",
   "kids.statusTicked": "valideyn razı oldu, imzalı forma gözlənilir",
   "kids.statusApproved": "təsdiqlənib",
-<<<<<<< HEAD
   "polytoria.run": "önbaxışı işə sal",
   "polytoria.stop": "dayandır",
   "polytoria.note": "yalnız önbaxış: bu skriptin nə çap etdiyini göstərir, oynanıla bilən oyun deyil",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "çox uzun çəkdi, ona görə önbaxış onu dayandırdı",
   "polytoria.crashed": "önbaxış çökdü :(",
   "polytoria.loadFailed": "önbaxış yüklənmədi :( yenə cəhd edək?",
-  "import.intro": "bu, serverinin hamıya açıq tarixçəsini forumuna kopyalayır. bunu yalnız server sahibinin razılığı ilə et və əvvəlcə üzvlərinə xəbər ver.",
-=======
   "import.untried": "no real community has used this yet. when it's done, check the list of what's missing before you open your copy to anyone.",
   "import.intro": "bu, serverinin və ya köhnə forumunun hamıya açıq tarixçəsini forumuna kopyalayır. bunu yalnız sahibinin razılığı ilə et və əvvəlcə üzvlərinə xəbər ver.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. icman indi haradadır?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. öz botunu yarat",

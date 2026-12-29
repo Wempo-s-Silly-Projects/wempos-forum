@@ -92,42 +92,17 @@ const LITERALS = new Map([["siteSettings.desc.topMenu", ["latest", "new", "bookm
 // Scripts are told apart by Unicode property; the dominant one per locale is
 // measured from the file itself, so no table has to be kept in step.
 const SCRIPTS = ["Latin", "Cyrillic", "Arabic", "Hebrew", "Thaana", "Devanagari", "Bengali", "Tamil", "Tibetan",
-<<<<<<< HEAD:scripts/i18n-check.ts
-  "Thai", "Myanmar", "Ethiopic", "Canadian_Aboriginal", "Han", "Hiragana", "Katakana", "Hangul", "Armenian", "Greek", "Georgian"] as const;
-const SCRIPT_RES = SCRIPTS.map((name) => [name, new RegExp(`\\p{Script=${name}}`, "u")] as const);
-=======
   "Thai", "Myanmar", "Ethiopic", "Canadian_Aboriginal", "Han", "Hiragana", "Katakana", "Hangul", "Armenian", "Greek", "Georgian"];
 const SCRIPT_RES = SCRIPTS.map((name) => [name, new RegExp(`\\p{Script=${name}}`, "gu")]);
->>>>>>> origin/claude/project-thread-d14gsv:scripts/i18n-check.js
 // Japanese mixes Han and kana; Korean may carry Han; Chinese uses only Han.
 const SCRIPT_FAMILY = { Hiragana: "Japanese", Katakana: "Japanese" };
 
-<<<<<<< HEAD:scripts/i18n-check.ts
-// A character has one script, so each one is looked up once.
-const scriptOf = new Map<string, string>();
-function scriptOfCharacter(character: string): string {
-  let name = scriptOf.get(character);
-  if (name === undefined) scriptOf.set(character, name = SCRIPT_RES.find(([, re]) => re.test(character))?.[0] ?? "");
-  return name;
-}
-
-function scriptCounts(text: string): Map<string, number> {
-  const found = new Map<string, number>();
-  for (const character of text) {
-    const name = scriptOfCharacter(character);
-    found.set(name, (found.get(name) ?? 0) + 1);
-  }
-  const counts = new Map<string, number>();
-  for (const name of SCRIPTS) {
-    const letters = found.get(name) ?? 0;
-=======
 function scriptCounts(text) {
   const counts = new Map();
   for (const [name, re] of SCRIPT_RES) {
     const found = text.match(re)?.length ?? 0;
->>>>>>> origin/claude/project-thread-d14gsv:scripts/i18n-check.js
     const family = SCRIPT_FAMILY[name] ?? name;
-    if (letters) counts.set(family, (counts.get(family) ?? 0) + letters);
+    if (found) counts.set(family, (counts.get(family) ?? 0) + found);
   }
   return counts;
 }
@@ -241,24 +216,12 @@ function checkShape({ en, add }, key, value, english) {
   }
 }
 
-<<<<<<< HEAD:scripts/i18n-check.ts
-// The same few hundred terms are looked for in every string.
-const termPatterns = new Map<string, RegExp>();
-function termPattern(term: string): RegExp {
-  let pattern = termPatterns.get(term);
-  if (pattern === undefined) termPatterns.set(term, pattern = new RegExp(`\\b${escapeRe(term)}`, "i"));
-  return pattern;
-}
-
-function checkGlossary({ code, add }: Ctx, glossary: Glossary | null, key: string, value: string, english: string): void {
-=======
 function checkGlossary({ code, add }, glossary, key, value, english) {
->>>>>>> origin/claude/project-thread-d14gsv:scripts/i18n-check.js
   if (!glossary?.terms) return;
   // Setting names like PASSWORD_PEPPER aren't words of either language.
   const lower = value.replace(/\b[A-Z]+(?:_[A-Z]+)+\b/g, "").toLocaleLowerCase(code);
   for (const [term, rule] of Object.entries(glossary.terms)) {
-    if (!termPattern(term).test(english)) continue;
+    if (!new RegExp(`\\b${escapeRe(term)}`, "i").test(english)) continue;
     const bad = rule.avoid?.find((word) => lower.includes(word.toLocaleLowerCase(code)));
     if (bad) add(key, "glossary", tierOf(key) === 1 ? "error" : "warn", `"${term}" written as "${bad}"; glossary says ${rule.use?.join(" / ") ?? "something else"}`);
   }

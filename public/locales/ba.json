@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "Ата-әсәнең яуабын көтәбеҙ",
   "kids.statusTicked": "Ата-әсә риза, ҡул ҡуйылған форманы көтәбеҙ",
   "kids.statusApproved": "Хупланған",
-<<<<<<< HEAD
   "polytoria.run": "алдан ҡарауҙы башлау",
   "polytoria.stop": "туҡтатыу",
   "polytoria.note": "алдан ҡарау ғына: был скрипт нимә баҫтырғанын күрһәтә, уйнала торған уйын түгел",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "бик оҙаҡ булды, шуға алдан ҡарау уны туҡтатты",
   "polytoria.crashed": "алдан ҡарау ватылды :(",
   "polytoria.loadFailed": "алдан ҡарау тейәлмәне :( яңынан тырышабыҙмы?",
-  "import.intro": "Был серверығыҙҙың асыҡ тарихын форумығыҙға күсерә. Быны сервер хужаһы риза булғанда ғына эшләгеҙ һәм алдан ағзаларға әйтегеҙ.",
-=======
   "import.untried": "no real community has used this yet. when it's done, check the list of what's missing before you open your copy to anyone.",
   "import.intro": "Был серверығыҙҙың йәки иҫке форумығыҙҙың асыҡ тарихын форумығыҙға күсерә. Быны хужаһы риза булғанда ғына эшләгеҙ һәм алдан ағзаларға әйтегеҙ.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. Берләшмәгеҙ хәҙер ҡайҙа?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. Үҙегеҙҙең ботты булдырығыҙ",

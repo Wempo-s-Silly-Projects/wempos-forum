@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "venter på forælderen",
   "kids.statusTicked": "forælder sagde ja, venter på den underskrevne formular",
   "kids.statusApproved": "godkendt",
-<<<<<<< HEAD
   "polytoria.run": "kør forhåndsvisning",
   "polytoria.stop": "stop",
   "polytoria.note": "kun en forhåndsvisning: viser, hvad scriptet udskriver, ikke et spilbart spil",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "tog for lang tid, så forhåndsvisningen stoppede det",
   "polytoria.crashed": "forhåndsvisningen crashede :(",
   "polytoria.loadFailed": "forhåndsvisningen kunne ikke indlæses :( prøv igen?",
-  "import.intro": "det her kopierer den offentlige historik fra din server til dit forum. gør det kun, hvis serverens ejer har sagt ok, og fortæl det til medlemmerne først.",
-=======
   "import.untried": "intet rigtigt fællesskab har brugt det her endnu. når det er færdigt, så tjek listen over det, der mangler, før du åbner din kopi for nogen.",
   "import.intro": "det her kopierer den offentlige historik fra din server eller dit gamle forum til dit forum. gør det kun, hvis ejeren har sagt ok, og fortæl det til medlemmerne først.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. hvor er dit community nu?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. lav din egen bot",

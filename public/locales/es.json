@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "esperando al padre o madre",
   "kids.statusTicked": "el padre o madre dijo que sí, esperando el formulario firmado",
   "kids.statusApproved": "aprobada",
-<<<<<<< HEAD
   "polytoria.run": "ejecutar vista previa",
   "polytoria.stop": "detener",
   "polytoria.note": "solo una vista previa: muestra lo que imprime este script, no es un juego jugable",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "tardó demasiado, así que la vista previa lo detuvo",
   "polytoria.crashed": "la vista previa falló :(",
   "polytoria.loadFailed": "la vista previa no pudo cargar :( ¿probamos otra vez?",
-  "import.intro": "esto copia el historial público de tu servidor a tu foro. hazlo solo con el visto bueno del dueño del servidor, y avisa antes a tus miembros.",
-=======
   "import.untried": "ninguna comunidad real ha usado esto todavía. cuando termine, revisa la lista de lo que falta antes de abrir tu copia a nadie.",
   "import.intro": "esto copia el historial público de tu servidor o de tu foro antiguo a tu foro. hazlo solo con el visto bueno del dueño, y avisa antes a tus miembros.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. ¿dónde está tu comunidad ahora?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. crea tu propio bot",

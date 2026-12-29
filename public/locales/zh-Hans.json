@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "等待家长回应",
   "kids.statusTicked": "家长已同意，等待签名表格",
   "kids.statusApproved": "已批准",
-<<<<<<< HEAD
   "polytoria.run": "运行预览",
   "polytoria.stop": "停止",
   "polytoria.note": "仅为预览：显示这个脚本会输出什么，不是可玩的游戏",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "耗时太久，预览已将其停止",
   "polytoria.crashed": "预览崩溃了 :(",
   "polytoria.loadFailed": "预览加载失败 :( 要再试一次吗？",
-  "import.intro": "这会把你服务器的公开历史记录复制到你的论坛。一定要先得到服务器所有者的同意，也要先告诉成员们。",
-=======
   "import.untried": "还没有真正的社区用过这个。完成后，先看看缺少内容的清单，再向任何人开放你的副本。",
   "import.intro": "这会把你服务器或旧论坛的公开历史记录复制到你的论坛。一定要先得到所有者的同意，也要先告诉成员们。",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. 你的社区现在在哪儿？",
   "import.source.discord": "Discord",
   "import.bot.title": "2. 创建你自己的机器人",

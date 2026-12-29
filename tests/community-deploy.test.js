@@ -20,16 +20,9 @@
 
 // Runs the real deploy script of a community copy against a stand-in for
 // wrangler, to pin the order of its steps and every case where it must stop
-// before touching a running forum. Nothing here reaches Cloudflare. How a copy
-// updates itself is in community-deploy-update.test.ts.
+// before touching a running forum. Nothing here reaches Cloudflare.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-<<<<<<< HEAD:tests/community-deploy.test.ts
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { deployCopy, REAL_ID, windows } from "./helpers/community-copy.ts";
-import type { Cloud } from "./helpers/community-copy.ts";
-=======
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -116,7 +109,6 @@ function deployCopy(
   }
 }
 const windows = process.platform === "win32" && "the stand-in is a shell script";
->>>>>>> origin/claude/project-thread-d14gsv:tests/community-deploy.test.js
 
 test("an empty account: makes the database, migrates, then deploys with a new pepper and a build stamp", { skip: windows }, () => {
   const { status, output, calls, did, config } = deployCopy({});
@@ -156,8 +148,6 @@ for (const [name, cloud, words] of [
   });
 }
 
-<<<<<<< HEAD:tests/community-deploy.test.ts
-=======
 test("a pepper made by another build in the meantime is kept", { skip: windows }, () => {
   const { status, output, calls } = deployCopy({ meanwhile: { secrets: ["PASSWORD_PEPPER"], members: 1 } }, REAL_ID);
   assert.equal(status, 0, output);
@@ -236,7 +226,6 @@ test("the update script imports only what every older copy already has installed
   }
 });
 
->>>>>>> origin/claude/project-thread-d14gsv:tests/community-deploy.test.js
 test("an owner's own edit changes the version stamp, so browsers fetch it", { skip: windows }, () => {
   const stamp = (text) => deployCopy({}, REAL_ID, (_base, copy) => {
     writeFileSync(join(copy, "migrations/0001_first.sql"), text);

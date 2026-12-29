@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "wacht op de ouder",
   "kids.statusTicked": "ouder zei ja, wacht op het ondertekende formulier",
   "kids.statusApproved": "goedgekeurd",
-<<<<<<< HEAD
   "polytoria.run": "voorbeeld starten",
   "polytoria.stop": "stop",
   "polytoria.note": "alleen een voorbeeld: laat zien wat dit script print, geen speelbaar spel",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "duurde te lang, dus het voorbeeld heeft het gestopt",
   "polytoria.crashed": "het voorbeeld is gecrasht :(",
   "polytoria.loadFailed": "het voorbeeld kon niet laden :( nog eens proberen?",
-  "import.intro": "dit kopieert de openbare geschiedenis van je server naar je forum. doe het alleen als de eigenaar van de server het goed vindt, en vertel het eerst aan je leden.",
-=======
   "import.untried": "nog geen echte community heeft dit gebruikt. bekijk als het klaar is de lijst met wat ontbreekt voordat je je kopie voor iemand openzet.",
   "import.intro": "dit kopieert de openbare geschiedenis van je server of oude forum naar je forum. doe het alleen als de eigenaar het goed vindt, en vertel het eerst aan je leden.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. waar zit je community nu?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. maak je eigen bot",

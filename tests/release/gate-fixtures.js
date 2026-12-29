@@ -20,7 +20,7 @@
 
 // A throwaway git repository shaped like the forum's, and a pretend GitHub.
 import { execFileSync } from "node:child_process";
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -60,14 +60,9 @@ export function makeRepo(t) {
   const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" };
   const git = (...args) => execFileSync("git", args, { cwd: root, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
   git("init", "--quiet", "--initial-branch=development");
-<<<<<<< HEAD:tests/release/gate-fixtures.ts
-  appendFileSync(join(root, ".git/config"), "[user]\n\tname = Test\n\temail = test@example.invalid\n");
-  const commit = (files: Readonly<Record<string, string | null>>, message = "change"): string => {
-=======
   git("config", "user.name", "Test");
   git("config", "user.email", "test@example.invalid");
   const commit = (files, message = "change") => {
->>>>>>> origin/claude/project-thread-d14gsv:tests/release/gate-fixtures.js
     for (const [path, text] of Object.entries(files)) {
       const file = join(root, path);
       mkdirSync(dirname(file), { recursive: true });

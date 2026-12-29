@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "սպասում ենք ծնողին",
   "kids.statusTicked": "ծնողը «այո» ասաց, սպասում ենք ստորագրված ձևին",
   "kids.statusApproved": "հաստատված",
-<<<<<<< HEAD
   "polytoria.run": "գործարկել նախադիտումը",
   "polytoria.stop": "կանգնեցնել",
   "polytoria.note": "միայն նախադիտում․ ցույց է տալիս, թե ինչ է տպում այս սկրիպտը, խաղալու խաղ չէ",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "շատ երկար տևեց, ուստի նախադիտումը կանգնեցրեց այն",
   "polytoria.crashed": "նախադիտումը խափանվեց :(",
   "polytoria.loadFailed": "նախադիտումը չբեռնվեց :( նորի՞ց փորձենք",
-  "import.intro": "սա պատճենում է սերվերիդ հրապարակային պատմությունը քո ֆորում։ արա դա միայն սերվերի սեփականատիրոջ համաձայնությամբ և նախ ասա անդամներին։",
-=======
   "import.untried": "no real community has used this yet. when it's done, check the list of what's missing before you open your copy to anyone.",
   "import.intro": "սա պատճենում է սերվերիդ կամ հին ֆորումիդ հրապարակային պատմությունը քո ֆորում։ արա դա միայն սեփականատիրոջ համաձայնությամբ և նախ ասա անդամներին։",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. որտե՞ղ է հիմա համայնքդ",
   "import.source.discord": "Discord",
   "import.bot.title": "2. ստեղծիր քո բոտը",

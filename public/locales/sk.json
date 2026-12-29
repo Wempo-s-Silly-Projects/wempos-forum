@@ -2480,7 +2480,6 @@
   "kids.statusWaiting": "čakáme na rodiča",
   "kids.statusTicked": "rodič súhlasil, čakáme na podpísaný formulár",
   "kids.statusApproved": "schválené",
-<<<<<<< HEAD
   "polytoria.run": "spustiť náhľad",
   "polytoria.stop": "zastaviť",
   "polytoria.note": "len náhľad: ukazuje, čo tento skript vypisuje, nie je to hrateľná hra",
@@ -2493,11 +2492,8 @@
   "polytoria.timedOut": "trvalo to pridlho, tak to náhľad zastavil",
   "polytoria.crashed": "náhľad spadol :(",
   "polytoria.loadFailed": "náhľad sa nenačítal :( skúsiť znova?",
-  "import.intro": "toto skopíruje verejnú históriu tvojho servera na tvoje fórum. rob to len so súhlasom vlastníka servera a najprv o tom povedz členom.",
-=======
   "import.untried": "žiadna skutočná komunita to zatiaľ nepoužila. keď to skončí, pozri si zoznam toho, čo chýba, skôr než svoju kópiu komukoľvek otvoríš.",
   "import.intro": "toto skopíruje verejnú históriu tvojho servera alebo starého fóra na tvoje fórum. rob to len so súhlasom vlastníka a najprv o tom povedz členom.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. kde je tvoja komunita teraz?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. vytvor si vlastného bota",

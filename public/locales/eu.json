@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "gurasoaren zain",
   "kids.statusTicked": "gurasoak baietz esan du, sinatutako inprimakiaren zain",
   "kids.statusApproved": "onartuta",
-<<<<<<< HEAD
   "polytoria.run": "exekutatu aurrebista",
   "polytoria.stop": "gelditu",
   "polytoria.note": "aurrebista bakarrik: script honek zer inprimatzen duen erakusten du, ez da joko jolasgarria",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "gehiegi luzatu da, eta aurrebistak gelditu egin du",
   "polytoria.crashed": "aurrebista hondatu da :(",
   "polytoria.loadFailed": "aurrebista ezin izan da kargatu :( berriro saiatu?",
-  "import.intro": "honek zure zerbitzariaren historia publikoa zure forora kopiatzen du. egin zerbitzariaren jabearen baimenarekin bakarrik, eta esan kideei lehenago.",
-=======
   "import.untried": "no real community has used this yet. when it's done, check the list of what's missing before you open your copy to anyone.",
   "import.intro": "honek zure zerbitzariaren edo foro zaharraren historia publikoa zure forora kopiatzen du. egin jabearen baimenarekin bakarrik, eta esan kideei lehenago.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. non dago orain zure komunitatea?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. egin zure bota",

@@ -37,6 +37,7 @@ export default defineConfig([
 >>>>>>> origin/claude/project-thread-d14gsv
     '.remember/**', // local session notes (git-ignored)
     'anubis/build/**',
+    'awesome/repos/**', // third-party awesome-list mirror (git-ignored, read-only)
     'node_modules/**',
     '.wrangler/**',
     'docs/**',

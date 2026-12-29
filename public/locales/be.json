@@ -2508,7 +2508,6 @@
   "kids.statusWaiting": "чакаем адказу бацькоў",
   "kids.statusTicked": "бацькі сказалі «так», чакаем падпісаную форму",
   "kids.statusApproved": "ухвалены",
-<<<<<<< HEAD
   "polytoria.run": "запусціць прагляд",
   "polytoria.stop": "стоп",
   "polytoria.note": "толькі прагляд: паказвае, што выводзіць гэты скрыпт, гэта не гульня",
@@ -2521,11 +2520,8 @@
   "polytoria.timedOut": "занадта доўга, таму прагляд яго спыніў",
   "polytoria.crashed": "прагляд зваліўся :(",
   "polytoria.loadFailed": "прагляд не загрузіўся :( паспрабаваць яшчэ?",
-  "import.intro": "публічная гісторыя твайго сервера скапіруецца на твой форум. рабі гэта толькі са згоды ўладальніка сервера і спачатку папярэдзь удзельнікаў.",
-=======
   "import.untried": "no real community has used this yet. when it's done, check the list of what's missing before you open your copy to anyone.",
   "import.intro": "публічная гісторыя твайго сервера або старога форуму скапіруецца на твой форум. рабі гэта толькі са згоды ўладальніка і спачатку папярэдзь удзельнікаў.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. дзе зараз твая супольнасць?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. зрабі ўласнага бота",

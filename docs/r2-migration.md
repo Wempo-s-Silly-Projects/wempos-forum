@@ -133,27 +133,15 @@ has 100,000 a day). The year-long `immutable` cache is what keeps that down.
 
 | Content | Where | Size cap |
 |---|---|---|
-<<<<<<< HEAD
-| Community emoji | `community_emoji.data` (`api/community-emoji.ts`) | 128 KiB, 1,000 max |
-| DM group images | `dm_image_chunks` (migration 0044) | chunked |
-=======
 | Post and reply attachments | chunked across `attachment_chunks` (`api/attachments.js`) | 10 MiB each, up to 3 per post |
 | GIF gallery | chunked across `gif_chunks` (`api/gifs.js`) | 10 MiB |
 | Avatars | `users.avatar_data` and `users.pending_avatar_data` (`api/avatars.js`) | 1 MiB |
->>>>>>> origin/claude/project-thread-d14gsv
 
 Both were empty on beta on 2026-12-26. `gc_attachment_chunks` is left over
 from the old group chat; nothing in this repo reads it.
 
 ## Production, when it's time
 
-<<<<<<< HEAD
-1. Settle the bucket name. An unused `wempo-forum-media` already exists with
-   152 objects of unknown origin: don't touch it.
-2. Wempo's OK, in his own words, for switching R2 on.
-3. Apply 0142 to 0145, bind the bucket as `MEDIA`, ship at step 0, then go up
-   the steps as on beta.
-=======
 Attachments are content-addressed: each one is looked up by its SHA-256 (`approvedCopyOf` in `api/attachments.js`), and a missing file is a normal 404, never a crash. So R2 can become the place the bytes come from while D1 keeps all the metadata (status, hashes, moderation state). Only the byte source changes.
 
 ## Step 0: turn it on
@@ -193,4 +181,3 @@ Once nothing has needed the D1 fallback for a good while, stop writing chunks, a
 ## Rolling back
 
 D1 keeps the metadata the whole time, so every step can be undone: comment the binding back out and the D1 path serves again. Don't run step 4 until R2 has been running without problems for a while.
->>>>>>> origin/claude/project-thread-d14gsv

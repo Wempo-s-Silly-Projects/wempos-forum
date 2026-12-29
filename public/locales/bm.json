@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "an bɛ bangebaga makɔnɔ",
   "kids.statusTicked": "bangebaga sɔnna, an bɛ papiye bolonɔbilalen makɔnɔ",
   "kids.statusApproved": "sɔnna",
-<<<<<<< HEAD
   "polytoria.run": "ɲɛfɛlɛli daminɛ",
   "polytoria.stop": "jɔ",
   "polytoria.note": "ɲɛfɛlɛli dɔrɔn: a b'a jira script in bɛ min sɛbɛn, tulon ye tulon tɛ",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "a mɛɛna kosɛbɛ, o de kosɔn ɲɛfɛlɛli y'a jɔ",
   "polytoria.crashed": "ɲɛfɛlɛli tiɲɛna :(",
   "polytoria.loadFailed": "ɲɛfɛlɛli ma se ka doni :( an ka segin a kan wa?",
-  "import.intro": "this copies the public history of your server into your forum. only do it with the server owner's ok, and tell your members first.",
-=======
   "import.untried": "no real community has used this yet. when it's done, check the list of what's missing before you open your copy to anyone.",
   "import.intro": "this copies the public history of your server or old forum into your forum. only do it with its owner's ok, and tell your members first.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. where's your community now?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. make your own bot",

@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "8d103b5977",
   "kids.statusTicked": "bd882c0a80",
   "kids.statusApproved": "2687f86ed6",
-<<<<<<< HEAD
   "polytoria.run": "702e92ef9c",
   "polytoria.stop": "6c45cb72a3",
   "polytoria.note": "404800d78f",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "29ac2df5b7",
   "polytoria.crashed": "363343aa4a",
   "polytoria.loadFailed": "bfc703fa04",
-  "import.intro": "c603f0b7ba",
-=======
   "import.untried": "525878945c",
   "import.intro": "9d86c020d8",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1c10c9ef9c",
   "import.source.discord": "053bc65874",
   "import.bot.title": "255cf984e6",

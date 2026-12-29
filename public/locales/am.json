@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "የወላጅ ምላሽ እየተጠበቀ ነው",
   "kids.statusTicked": "ወላጅ እሺ ብለዋል፣ የተፈረመው ቅጽ እየተጠበቀ ነው",
   "kids.statusApproved": "ጸድቋል",
-<<<<<<< HEAD
   "polytoria.run": "ቅድመ ዕይታውን አስኪድ",
   "polytoria.stop": "አቁም",
   "polytoria.note": "ቅድመ ዕይታ ብቻ፦ ይህ ስክሪፕት ምን እንደሚያትም ያሳያል፣ የሚጫወቱት ጨዋታ አይደለም",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "በጣም ረዘመ፣ ስለዚህ ቅድመ ዕይታው አቆመው",
   "polytoria.crashed": "ቅድመ ዕይታው ተበላሸ :(",
   "polytoria.loadFailed": "ቅድመ ዕይታው መጫን አልቻለም :( እንደገና እንሞክር?",
-  "import.intro": "ይህ የአገልጋይዎን ይፋዊ ታሪክ ወደ መድረክዎ ይቀዳል። የአገልጋዩ ባለቤት ከፈቀዱ ብቻ ያድርጉት፣ መጀመሪያም ለአባላትዎ ይንገሩ።",
-=======
   "import.untried": "no real community has used this yet. when it's done, check the list of what's missing before you open your copy to anyone.",
   "import.intro": "ይህ የአገልጋይዎን ወይም የድሮ መድረክዎን ይፋዊ ታሪክ ወደ መድረክዎ ይቀዳል። ባለቤቱ ከፈቀዱ ብቻ ያድርጉት፣ መጀመሪያም ለአባላትዎ ይንገሩ።",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. ማህበረሰብዎ አሁን የት ነው ያለው?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. የራስዎን ቦት ይፍጠሩ",

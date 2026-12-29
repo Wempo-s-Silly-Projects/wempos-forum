@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "väntar på föräldern",
   "kids.statusTicked": "föräldern sa ja, väntar på den underskrivna blanketten",
   "kids.statusApproved": "godkänd",
-<<<<<<< HEAD
   "polytoria.run": "kör förhandsvisning",
   "polytoria.stop": "stoppa",
   "polytoria.note": "bara en förhandsvisning: visar vad skriptet skriver ut, inget spelbart spel",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "tog för lång tid, så förhandsvisningen stoppade det",
   "polytoria.crashed": "förhandsvisningen kraschade :(",
   "polytoria.loadFailed": "förhandsvisningen kunde inte laddas :( försöka igen?",
-  "import.intro": "det här kopierar serverns offentliga historik till ditt forum. gör det bara om serverns ägare har sagt okej, och berätta för medlemmarna först.",
-=======
   "import.untried": "ingen riktig gemenskap har använt det här än. när det är klart, kolla listan över det som saknas innan du öppnar din kopia för någon.",
   "import.intro": "det här kopierar den offentliga historiken från din server eller ditt gamla forum till ditt forum. gör det bara om ägaren har sagt okej, och berätta för medlemmarna först.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. var finns din community nu?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. gör din egen bot",

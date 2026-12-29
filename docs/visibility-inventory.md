@@ -179,10 +179,6 @@ staff-only sweep, which also checks staff do read the store.
 | Appeals `/api/admin/appeals` | api/appeals.ts:92 |
 | AutoMod log `/api/admin/automod`, queue `/api/automod/queue` | api/automod.ts:333, :337 |
 | Analytics `/api/admin/analytics` | api/analytics.ts:193 |
-<<<<<<< HEAD
-| Mod logs `/api/admin/chat`, `/api/admin/dms` (DM log: reported conversations only — no unreported DM content, admins and owner alike) | api/modlogs.ts:114, :148 |
-=======
->>>>>>> origin/claude/project-thread-d14gsv
 | Bans `/api/admin/bans` | api/bans.ts:37 |
 | Member search `/api/admin/users/search` | api/members-admin.ts:85 |
 | Recent-posts peek `/api/admin/users/:id/recent-posts` | api/mod-tools.ts:73 |

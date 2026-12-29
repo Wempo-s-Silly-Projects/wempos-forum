@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "보호자 기다리는 중",
   "kids.statusTicked": "보호자 허락함, 서명된 양식 기다리는 중",
   "kids.statusApproved": "승인됨",
-<<<<<<< HEAD
   "polytoria.run": "미리보기 실행",
   "polytoria.stop": "중지",
   "polytoria.note": "미리보기 전용: 이 스크립트가 출력하는 내용을 보여 줘요. 플레이할 수 있는 게임은 아니에요",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "너무 오래 걸려서 미리보기가 중지했어요",
   "polytoria.crashed": "미리보기가 멈췄어요 :(",
   "polytoria.loadFailed": "미리보기를 불러오지 못했어요 :( 다시 해 볼까요?",
-  "import.intro": "서버의 공개 기록을 내 포럼으로 복사해요. 꼭 서버 소유자의 허락을 받고 하고, 멤버들에게 먼저 알려 주세요.",
-=======
   "import.untried": "아직 실제 커뮤니티가 써 본 적은 없어요. 다 끝나면 누구에게든 열기 전에 빠진 것 목록을 확인해 주세요.",
   "import.intro": "서버나 예전 포럼의 공개 기록을 내 포럼으로 복사해요. 꼭 소유자의 허락을 받고 하고, 멤버들에게 먼저 알려 주세요.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. 커뮤니티가 지금 어디에 있나요?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. 내 봇 만들기",

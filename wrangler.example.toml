@@ -201,21 +201,6 @@ namespace_id = "614202610141013"
 limit = 10
 period = 60
 
-<<<<<<< HEAD
-# Wempo Accounts sign-in handshake: POST /api/auth/sso/redeem trades teh
-# accounts one-time ?wt= code for a forum session over this service binding.
-# deploy Wempo Accounts first in teh same Cloudflare account, configure both
-# workers to use teh same D1 database, then set `service` to teh exact
-# deployed Accounts Worker name.
-[[services]]
-binding = "ACCOUNTS_WORKER"
-service = "accounts"  # CHANGE ME to your Wempo Accounts worker name, or delete this [[services]] block if you don't run it
-entrypoint = "TicketRedeem"
-props = { caller = "forum" }
-
-
-=======
->>>>>>> origin/claude/project-thread-d14gsv
 # OPTIONAL: automatic maintenance mode. its state is stored in teh forum's
 # D1 database by migration 0077; no additional storage binding is required.
 # uncomment to check application readiness once per minute.

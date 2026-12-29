@@ -11,29 +11,10 @@ PASSWORD_PEPPER=
 # 32+ characters.
 SETUP_SECRET=
 
-<<<<<<< HEAD
-# Wempo Accounts sign-in (service bindings, api/internal-entrypoints.ts).
-# Each key is 32+ characters. RELAY_KEYS_ACCOUNTS lists the keys this forum
-# accepts from Accounts (space-separated, so a key can rotate); Accounts
-# holds one of them as RELAY_KEY. REDEEM_KEY is this forum's own key for
-# Accounts' ticket redeem (Accounts lists it in REDEEM_KEYS_FORUM).
-RELAY_KEYS_ACCOUNTS=
-REDEEM_KEY=
-
-# Optional: Wempo Chat. CHAT_LINK_KEYS_CHAT lists the keys this forum accepts
-# from the chat for account linking (the chat holds one as CHAT_LINK_KEY), and
-# CHAT_ORIGIN (wrangler.toml [vars]) must be the chat's origin. CHAT_MOD_KEY
-# is this forum's key for moderating the chat from the admin panel (the chat
-# lists it in CHAT_MOD_KEYS_FORUM). Leave empty for no chat.
-CHAT_LINK_KEYS_CHAT=
-CHAT_MOD_KEY=
-
-=======
 # Optional: lets another of your own workers check forum passwords (api/relay.js).
 # The SAME value must be set there. Leave empty and the relay stays off.
 RELAY_TOKEN=
 
->>>>>>> origin/claude/project-thread-d14gsv
 # Optional: which CAPTCHA mode runs. Not a secret (it can also go in
 # wrangler.toml [vars]). One of:
 #   anubis  (default when unset) stock Anubis, compiled to WebAssembly and

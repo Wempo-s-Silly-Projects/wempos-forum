@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "tikudikira kholo",
   "kids.statusTicked": "kholo lavomera, tikudikira fomu yosainidwa",
   "kids.statusApproved": "lavomerezedwa",
-<<<<<<< HEAD
   "polytoria.run": "yambitsa chiwonetsero",
   "polytoria.stop": "imitsa",
   "polytoria.note": "chiwonetsero chokha: chikuwonetsa zomwe script iyi imasindikiza, si masewera oseweredwa",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "chatenga nthawi yaitali kwambiri, choncho chiwonetsero chachiimitsa",
   "polytoria.crashed": "chiwonetsero chawonongeka :(",
   "polytoria.loadFailed": "chiwonetsero sichinatsitsidwe :( tiyesenso?",
-  "import.intro": "izi zimakopera zokambirana zakale za poyera za seva yanu kupita ku bwalo lanu. chitani izi pokhapokha mwini seva atavomera, ndipo uzani mamembala anu kaye.",
-=======
   "import.untried": "no real community has used this yet. when it's done, check the list of what's missing before you open your copy to anyone.",
   "import.intro": "izi zimakopera zokambirana zakale za poyera za seva yanu kapena bwalo lanu lakale kupita ku bwalo lanu. chitani izi pokhapokha mwiniwake atavomera, ndipo uzani mamembala anu kaye.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. gulu lanu lili kuti pakali pano?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. pangani bot yanuyanu",

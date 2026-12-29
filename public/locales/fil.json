@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "hinihintay ang magulang",
   "kids.statusTicked": "pumayag na ang magulang, hinihintay ang pinirmahang form",
   "kids.statusApproved": "naaprubahan",
-<<<<<<< HEAD
   "polytoria.run": "patakbuhin ang preview",
   "polytoria.stop": "ihinto",
   "polytoria.note": "preview lang: ipinapakita kung ano ang pini-print ng script na ito, hindi larong nalalaro",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "masyadong natagalan kaya itinigil ng preview",
   "polytoria.crashed": "nag-crash ang preview :(",
   "polytoria.loadFailed": "hindi ma-load ang preview :( subukan ulit?",
-  "import.intro": "kinokopya nito ang pampublikong history ng server mo papunta sa forum mo. gawin lang ito kung ok sa may-ari ng server, at sabihan muna ang mga miyembro mo.",
-=======
   "import.untried": "wala pang totoong komunidad ang gumamit nito. pag tapos na, tingnan ang listahan ng mga kulang bago mo buksan ang kopya mo kahit kanino.",
   "import.intro": "kinokopya nito ang pampublikong history ng server o lumang forum mo papunta sa forum mo. gawin lang ito kung ok sa may-ari, at sabihan muna ang mga miyembro mo.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. nasaan ngayon ang komunidad mo?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. gumawa ng sarili mong bot",

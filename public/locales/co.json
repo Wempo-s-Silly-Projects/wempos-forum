@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "aspittemu u babbu o a mamma",
   "kids.statusTicked": "u babbu o a mamma hà dettu iè, aspittemu u furmulariu firmatu",
   "kids.statusApproved": "appruvata",
-<<<<<<< HEAD
   "polytoria.run": "lancià l’anteprima",
   "polytoria.stop": "piantà",
   "polytoria.note": "solu un’anteprima: mostra ciò chì stampa stu script, ùn hè micca un ghjocu ghjucabile",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "ci hà messu troppu, allora l’anteprima l’hà piantatu",
   "polytoria.crashed": "l’anteprima s’hè bluccata :(",
   "polytoria.loadFailed": "l’anteprima ùn s’hè micca caricata :( si torna à pruvà?",
-  "import.intro": "quessa copia a storia publica di u vostru servitore in u vostru forum. fatela solu cù l'accordu di u pruprietariu di u servitore, è avvertite prima i vostri membri.",
-=======
   "import.untried": "no real community has used this yet. when it's done, check the list of what's missing before you open your copy to anyone.",
   "import.intro": "quessa copia a storia publica di u vostru servitore o vechju foru in u vostru forum. fatela solu cù l'accordu di u pruprietariu, è avvertite prima i vostri membri.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. induve hè avà a vostra cumunità?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. create u vostru bot",

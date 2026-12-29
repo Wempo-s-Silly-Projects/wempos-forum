@@ -437,16 +437,6 @@ pnpm exec wrangler secret put SETUP_SECRET
   in any more.
 - `SETUP_SECRET`: a long random value (32 or more characters). you type it
   once on the `/setup` page to create the owner account.
-<<<<<<< HEAD
-- `RELAY_KEYS_ACCOUNTS` and `REDEEM_KEY`: only if you add Wempo Accounts
-  (step 8). two different long random values (32 or more characters each), set
-  the same way.
-
-optional, only if you also run Wempo Chat and want members to link their
-accounts: `pnpm exec wrangler secret put CHAT_LINK_KEYS_CHAT` (a long random
-value; the chat holds the same one as `CHAT_LINK_KEY`) and set `CHAT_ORIGIN` in `wrangler.toml`
-`[vars]` to the chat's origin. without both, linking is simply off.
-=======
 - `OWNER_RECOVERY_KEY`: leave it out until you need it. if the owner account is
   ever lost or stolen, set this to a new long random value (32 or more
   characters) and send `{ "key", "username", "password" }` to
@@ -454,7 +444,6 @@ value; the chat holds the same one as `CHAT_LINK_KEY`) and set `CHAT_ORIGIN` in 
   only owner with the new password, and its old sessions, passkeys, API keys,
   2FA and recovery email are gone. each key works once. take it off the server
   again afterwards.
->>>>>>> origin/claude/project-thread-d14gsv
 
 `.dev.vars.example` lists every name with a short note, for local testing
 with `pnpm run dev` (copy it to `.dev.vars`, which is never committed).
@@ -499,27 +488,7 @@ pnpm run deploy
 always deploy with `pnpm run deploy`: it stamps the build with the current
 commit so open browser tabs know when to load fresh code.
 
-<<<<<<< HEAD
-### 8. deploy Wempo Accounts alongside (optional)
-
-skip this unless you want one sign-in shared by several sites. to add it, clone
-[wempo-accounts](https://github.com/Wempo-s-Silly-Projects/wempo-accounts)
-and follow its README, with these settings so the two workers find each other:
-
-- the **same D1 database** as the forum (step 2),
-- the forum's `RELAY_KEYS_ACCOUNTS` value (step 5) as Accounts' `RELAY_KEY`
-  secret, and the forum's `REDEEM_KEY` value as its `REDEEM_KEYS_FORUM` secret,
-- its forum service binding pointing at your forum worker's `name`, with
-  `entrypoint = "SignInRelay"` and `props = { caller = "accounts" }`,
-- your forum's address on its list of sites allowed to sign in.
-
-then put the Accounts worker's name in the forum's `[[services]] service`
-line and its address in `ACCOUNTS_ORIGIN`, and run `pnpm run deploy` again.
-
-### 9. create the owner account
-=======
 ### 8. create the owner account
->>>>>>> origin/claude/project-thread-d14gsv
 
 visit `https://<your forum>/setup` and enter your `SETUP_SECRET` to create
 the owner account. the setup page only works while the forum has no owner.

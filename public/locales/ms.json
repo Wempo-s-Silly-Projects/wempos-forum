@@ -2452,7 +2452,6 @@
   "kids.statusWaiting": "menunggu ibu bapa",
   "kids.statusTicked": "ibu bapa sudah bersetuju, menunggu borang yang ditandatangani",
   "kids.statusApproved": "diluluskan",
-<<<<<<< HEAD
   "polytoria.run": "jalankan pratonton",
   "polytoria.stop": "henti",
   "polytoria.note": "pratonton sahaja: menunjukkan apa yang dicetak skrip ini, bukan permainan yang boleh dimain",
@@ -2465,11 +2464,8 @@
   "polytoria.timedOut": "terlalu lama, jadi pratonton menghentikannya",
   "polytoria.crashed": "pratonton ranap :(",
   "polytoria.loadFailed": "pratonton gagal dimuatkan :( cuba lagi?",
-  "import.intro": "ini menyalin sejarah awam pelayan anda ke forum anda. buat hanya kalau pemilik pelayan setuju, dan beritahu ahli-ahli anda dulu.",
-=======
   "import.untried": "belum ada komuniti sebenar yang menggunakan ini. bila siap, semak senarai yang tiada sebelum membuka salinan kamu kepada sesiapa.",
   "import.intro": "ini menyalin sejarah awam pelayan atau forum lama anda ke forum anda. buat hanya kalau pemiliknya setuju, dan beritahu ahli-ahli anda dulu.",
->>>>>>> origin/claude/project-thread-d14gsv
   "import.source.title": "1. komuniti anda di mana sekarang?",
   "import.source.discord": "Discord",
   "import.bot.title": "2. buat bot anda sendiri",
