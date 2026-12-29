@@ -124,7 +124,16 @@ itself after a direct release.
   (`Cloudflare-Workers-Version-Key`). Once it exists, set `RELEASE_STEPS=10,50`
   in the build's variables.
 - **Removing a setting on purpose.** Name it in the build variable
-  `RELEASE_ALLOW_REMOVED`, or the compare step stops the release.
+  `RELEASE_ALLOW_REMOVED`, kind first, as the stopped release printed it
+  (`service:CHAT`), or the compare step stops the release. Take the variable
+  away again after the release.
+- **Some places still answer with the old version.** That lasts a few seconds
+  after each step. The train looks again for up to a minute and a half, also
+  when a new file comes back as the forum's home page.
+- **Everything fails, the live version too, with 403 and 302.** Look at the
+  zone's firewall events before the code. Build machines are all over the world,
+  and one in a country the zone blocks can't reach the site. Nothing is broken:
+  run the build again.
 - **Durable Object classes.** Cloudflare won't upload a version that adds or
   removes one without releasing it to everybody. Put `Release-Direct: <why>`
   in the last paragraph of the release commit. The gate still has to be green
