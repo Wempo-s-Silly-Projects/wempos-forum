@@ -161,7 +161,7 @@ test("copies only get a version whose tests passed", () => {
   const workflow = real(".github/workflows/community-template.yml");
   const awaited = workflow.match(/^ {2}workflow_run:\n {4}workflows: \[(.+)\]$/m)?.[1];
   assert.ok(awaited);
-  assert.match(real(".github/workflows/test.yml"), new RegExp(`^name: ${awaited}$`, "m"));
+  assert.ok(real(".github/workflows/test.yml").split("\n").includes(`name: ${awaited}`));
   assert.match(workflow, /workflow_run\.conclusion == 'success'/);
   assert.doesNotMatch(workflow, /^ {2}push:/m);
 });
