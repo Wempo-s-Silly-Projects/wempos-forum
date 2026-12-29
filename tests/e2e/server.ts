@@ -54,7 +54,18 @@ export interface Forum {
 
 // The live connection is on for beta only (wrangler.toml, env.beta), and this
 // forum runs the top level. live.e2e.ts needs it, so it is switched on here.
-const LIVE_HUB_CONFIG = `
+// wrangler.toml with every [ratelimits.simple] limit raised and the live
+// connection on; same file otherwise, written next to it so relative paths
+// (main, assets) still work.
+export function e2eConfigText(toml: string): string {
+  const raised = toml.replace(/^(\s*limit\s*=\s*)\d+/gm, `$1${E2E_RATE_LIMIT}`);
+  // Browser tests exercise beta's live connection. Add its binding only to
+  // this throwaway local config; production and beta config stay untouched.
+  const beta = "\n# ---------------------------------------------------------------------------\n# BETA";
+  const at = raised.indexOf(beta);
+  if (at < 0) throw new Error("wrangler.toml: cannot find the beta config boundary");
+  return `${raised.slice(0, at)}
+# E2E-only: beta's live connection on the isolated local workerd instance.
 [[durable_objects.bindings]]
 name = "LIVE_HUB"
 class_name = "LiveHub"
@@ -62,15 +73,7 @@ class_name = "LiveHub"
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["LiveHub"]
-`;
-const HAS_TOP_LEVEL_LIVE_HUB = /^\[\[durable_objects\.bindings\]\]\s*name\s*=\s*"LIVE_HUB"/m;
-
-// wrangler.toml with every [ratelimits.simple] limit raised and the live
-// connection on; same file otherwise, written next to it so relative paths
-// (main, assets) still work.
-export function e2eConfigText(toml: string): string {
-  const raised = toml.replace(/^(\s*limit\s*=\s*)\d+/gm, `$1${E2E_RATE_LIMIT}`);
-  return HAS_TOP_LEVEL_LIVE_HUB.test(raised) ? raised : `${raised}\n${LIVE_HUB_CONFIG}`;
+${raised.slice(at)}`;
 }
 
 async function freePort(): Promise<number> {

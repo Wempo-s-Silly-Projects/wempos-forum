@@ -159,6 +159,11 @@ const SEEDS: Record<string, Seed | null> = {
   // TAKE IT DOWN (0129): alice decided a request and placed a hold (decider/placer go NULL, the records stay).
   // The hold names a post nobody deletes here, so its trigger never blocks this sweep.
   ncii_requests: ({ a, t }) => [`INSERT INTO ncii_requests (status, locations, acting_for, good_faith, created_at, due_at, decided_at, decided_by) VALUES ('declined', '/posts/1', 'self', 1, ?, ?, ?, ?)`, [t, t, t, a]],
+  // Fediverse (0240): alice opted out (goes with her account), blocked a server and
+  // approved an outside post (blocker/decider go NULL, the records stay).
+  fedi_member_prefs: ({ a, t }) => [`INSERT INTO fedi_member_prefs (user_id, opt_out, updated_at) VALUES (?, 1, ?)`, [a, t]],
+  fedi_blocks: ({ a, t }) => [`INSERT INTO fedi_blocks (kind, value, created_by, created_at) VALUES ('domain', 'spam.example', ?, ?)`, [a, t]],
+  fedi_remote_posts: ({ a, t }) => [`INSERT INTO fedi_remote_posts (ap_id, actor_id, domain, board, text, status, created_at, decided_by) VALUES ('https://remote.example/p/1', 'https://remote.example/u/x', 'remote.example', 'general', 'hi', 'visible', ?, ?)`, [t, a]],
   legal_holds: ({ a, t }) => [`INSERT INTO legal_holds (target_kind, target_id, created_by, created_at) VALUES ('post', 999999, ?, ?)`, [a, t]],
 };
 

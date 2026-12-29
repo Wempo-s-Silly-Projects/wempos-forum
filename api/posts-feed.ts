@@ -661,6 +661,7 @@ interface DetailTail {
   viewerMuted?: unknown;
   poll?: unknown;
   notice?: unknown;
+  fediverseLikes?: number;
 }
 
 async function detailTail(
@@ -673,9 +674,11 @@ async function detailTail(
   const isRoot = !row.parent_id;
   const canManagePoll = Boolean(viewer && (viewer.id === Number(row.author_id) ||
     viewer.role === "owner" || viewer.role === "admin"));
-  const [replyPage, poll] = await Promise.all([
+  const [replyPage, poll, fediLikes] = await Promise.all([
     detailReplies(env, row, viewer, showAll, detailDepth),
     isRoot && Number(row.has_poll) === 1 ? detailPoll(env, Number(row.id), viewerId, canManagePoll) : null,
+    // Likes from the fediverse (api/fediverse): one indexed count.
+    forumDb(env).prepare("SELECT COUNT(*) AS n FROM fedi_likes WHERE post_id = ?").bind(Number(row.id)).first<{ n: number }>().catch(() => null),
   ]);
   const flags = detailFlags(row, viewer);
   // Post notices (A9): the post and its replies, one bounded read. A copy of
@@ -691,6 +694,7 @@ async function detailTail(
     ...(flags.viewerMuted !== undefined ? { viewerMuted: flags.viewerMuted } : {}),
     ...(poll ? { poll } : {}),
     ...(postCopy.notice ? { notice: postCopy.notice } : {}),
+    ...(Number(fediLikes?.n) > 0 ? { fediverseLikes: Number(fediLikes?.n) } : {}),
   };
 }
 
@@ -736,6 +740,7 @@ export async function handlePostDetailRoute(request: Request, env: Env, url: URL
     if (tail.viewerMuted !== undefined) post.viewerMuted = tail.viewerMuted;
     if (tail.poll) post.poll = tail.poll;
     if (tail.notice) post.notice = tail.notice;
+    if (tail.fediverseLikes) post.fediverseLikes = tail.fediverseLikes;
     return json(post);
   }
   return null;
