@@ -26,7 +26,7 @@ import { api } from "../core/api.js";
 import { t } from "../core/i18n.js";
 import { copyText } from "../desk/parts.js";
 import { FOCUS_KEY, actionButton, errorText, fieldOf, node, paintClock } from "./removal-desk-parts.js";
-import { drillTable, readDrills } from "./removal-desk-drills.js";
+import { drillTable } from "./removal-desk-drills.js";
 import { requestItem } from "./removal-desk-request.js";
 import { alertsBox, holdForm, holdItem, unreachableWarning } from "./removal-desk-owner.js";
 
@@ -73,6 +73,7 @@ async function readDesk(tools, pages, first) {
     requests: requests.filter((one, at) => requests.findIndex((other) => other.id === one.id) === at),
     search: (fieldOf(reply, "search") ?? null),
     alerts: (fieldOf(reply, "alerts") ?? null),
+    drills: fieldOf(reply, "drills") === true,
   };
 }
 
@@ -161,11 +162,10 @@ function paintDesk(desk, parts, reply, showMore) {
 
 // The owner's extras come after the requests: if one can't load, the
 // requests are still there to answer.
-async function paintOwnerExtras(desk, parts) {
+async function paintOwnerExtras(desk, parts, drills) {
   const holds = listOf(fieldOf(await desk.tools.send("/api/admin/legal-holds"), "holds"));
   keepPlace(parts.holdBox, desk.doc, () => paintHolds(desk, parts, holds));
-  const report = await readDrills(desk.tools);
-  parts.drills.replaceChildren(...(report ? drillTable(desk.doc, report) : []));
+  parts.drills.replaceChildren(...(drills ? drillTable(desk.doc, await desk.tools.send("/api/admin/removal-drills")) : []));
 }
 
 // One timer for every countdown; it ends itself once the desk left the page.
@@ -203,7 +203,7 @@ export function createRemovalDesk(doc, { signal, first, ...overrides } = {}) {
       const desk = { doc, tools, owner: reply.owner, say, reload };
       keepPlace(panel, doc, () => paintDesk(desk, parts, reply, showMore));
       if (!reply.owner) return;
-      await paintOwnerExtras(desk, parts);
+      await paintOwnerExtras(desk, parts, reply.drills);
     } catch (error) {
       if (!signal?.aborted) say(errorText(error));
     }

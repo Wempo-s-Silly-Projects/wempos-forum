@@ -101,6 +101,8 @@ const route = async (env, session, method = "GET") => {
   assert.ok(answer);
   return answer;
 };
+const deskAnswer = async (env, { session }) => (await call(env, "/api/admin/take-it-down", { session })).json();
+const deskOffersDrills = async (env, owner) => (await deskAnswer(env, owner)).drills;
 const status = (code) => (error) => (error).status === code;
 const decide = (env, session, id, what, body = {}) =>
   call(env, `/api/admin/take-it-down/${id}/${what}`, { method: "POST", session, body });
@@ -124,9 +126,11 @@ test("anything but on means no drills: nothing is written and the route is a 404
     assert.equal(await fireDrill(env, START), 0);
     assert.equal((await drillReport(env)).summary.count, 0);
     for (const method of ["GET", "POST"]) await assert.rejects(route(env, owner.session, method), status(404));
+    assert.equal(await deskOffersDrills(env, owner), false);
     assert.equal(value(env, "SELECT (SELECT COUNT(*) FROM removal_drills) + (SELECT COUNT(*) FROM posts) + (SELECT COUNT(*) FROM ncii_requests)"), 0);
   }
-  const { env } = await setup();
+  const { env, owner } = await setup();
+  assert.equal(await deskOffersDrills(env, owner), true);
   assert.equal(await drillRoutes(makeRequest("/api/other"), env, null, "/api/other", "GET"), null);
 });
 
@@ -203,6 +207,7 @@ test("while it's open nothing says it's a drill, and only the owner reaches the 
     await assert.rejects(route(env, null, method), status(method === "GET" ? 401 : 403));
     for (const who of [member, admin]) await assert.rejects(route(env, who.session, method), status(403));
   }
+  assert.equal(await deskOffersDrills(env, owner), true);
   const fired = await route(env, owner.session, "POST");
   assert.equal(fired.status, 201);
   assert.deepEqual(await fired.json(), { fired: true });
@@ -210,7 +215,10 @@ test("while it's open nothing says it's a drill, and only the owner reaches the 
   assert.deepEqual(await (await route(env, owner.session)).json(), {
     drills: [], summary: { count: 0, inTime: 0, copiesDown: 0, alert: { median: null, worst: null, never: 0 }, removal: { median: null, worst: null, never: 0 } },
   });
-  assert.doesNotMatch(await (await call(env, "/api/admin/take-it-down", { session: owner.session })).text(), /drill/i);
+  // "drills" says this forum has them, and was already true before this one was fired.
+  const { drills, ...rest } = await deskAnswer(env, owner);
+  assert.equal(drills, true);
+  assert.doesNotMatch(JSON.stringify(rest), /drill/i);
   await assert.rejects(route(env, owner.session, "DELETE"), status(405));
 });
 

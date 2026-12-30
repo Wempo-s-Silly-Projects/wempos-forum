@@ -53,7 +53,7 @@ export const DRILL_RETRY_SECONDS = HOUR;
 export const DRILL_CLEAN_AFTER_SECONDS = DAY;
 const SETUP_SECONDS = MINUTE;
 
-const drillsOn = (env) => env.REMOVAL_DRILLS === "on";
+export const drillsOn = (env) => env.REMOVAL_DRILLS === "on";
 // 52 random bits become the fraction of a number from 1 up to 2, so every value
 // is equally likely and nothing is divided or rounded.
 export const secureRandom = () => {

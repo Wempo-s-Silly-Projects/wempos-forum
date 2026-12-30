@@ -60,12 +60,11 @@ const SEARCH = { working: false, waiting: 0, failed: 0 };
 
 const refusal = (status, message) => Object.assign(new Error(message), { status });
 
-async function desk({ requests = [REQUEST], owner = true, alerts = ALERTS, search = SEARCH, replies = {} } = {}) {
+async function desk({ requests = [REQUEST], owner = true, alerts = ALERTS, search = SEARCH, drills = false, replies = {} } = {}) {
   const sent = [];
   const state = { now: NOW, tick: () => {}, stopped: false, revoked: [], copied: "" };
   const all = {
-    "/api/admin/take-it-down": { owner, requests, search, alerts }, "/api/admin/legal-holds": { holds: [] },
-    "/api/admin/removal-drills": refusal(404, "not found"), ...replies,
+    "/api/admin/take-it-down": { owner, requests, search, alerts, drills }, "/api/admin/legal-holds": { holds: [] }, ...replies,
   };
   const doc = makeFakeDocument({ body: new FakeNode("body"), activeElement: null });
   const made = createRemovalDesk(toDom(doc), {
@@ -272,8 +271,10 @@ test("the report packet is loaded on request, read-only, and says nothing was se
 });
 
 test("drills are a table where they're on, and nothing where they aren't", async () => {
-  assert.equal((await desk()).panel.querySelector("table"), null);
+  const off = await desk();
+  assert.equal(off.panel.querySelector("table"), null);
+  assert.ok(!off.sent.some(({ path }) => path === "/api/admin/removal-drills"), "a forum without drills isn't asked about them");
   const drill = { requestId: 8, alertMinutes: 0.4, decisionMinutes: 125, inTime: true, copyDown: false, outcome: "removed" };
-  const { panel } = await desk({ replies: { "/api/admin/removal-drills": { drills: [drill], summary: { count: 1, inTime: 1 } } } });
+  const { panel } = await desk({ drills: true, replies: { "/api/admin/removal-drills": { drills: [drill], summary: { count: 1, inTime: 1 } } } });
   assert.deepEqual([...panel.querySelectorAll("td")].map((cell) => cell.textContent), ["0 h 0 min", "2 h 5 min", "yes", "no"]);
 });

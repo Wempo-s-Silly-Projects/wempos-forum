@@ -21,20 +21,7 @@
 // How the practice requests went (beta only, owner only; api/removal-drill.js).
 // The server lists decided ones only, so nothing here gives an open one away.
 import { t } from "../core/i18n.js";
-import { fieldOf, node } from "./removal-desk-parts.js";
-
-const NOT_FOUND = 404;
-
-// Null where drills are off (the live site answers 404).
-export async function readDrills(tools) {
-  try {
-    const reply = await tools.send("/api/admin/removal-drills");
-    return Array.isArray(fieldOf(reply, "drills")) ? reply : null;
-  } catch (error) {
-    if (fieldOf(error, "status") === NOT_FOUND) return null;
-    throw error;
-  }
-}
+import { node } from "./removal-desk-parts.js";
 
 const yesNo = (value) => (value ? t("common.yes") : t("common.no"));
 const lasted = (minutes) => (minutes === null

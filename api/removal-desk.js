@@ -38,7 +38,7 @@ import {
   avatarHash, canFingerprint, deletePictureStatements, fingerprint, isHashKey, readPicture, unrevokeStatements,
 } from "./image-copies.js";
 import { MAX_REMOVE_POSTS, claimRequest, isClockReady, nextAlertAt, placesOf, undoClockStatements } from "./removal-clock.js";
-import { REMOVAL_DRILL_ROUTES } from "./removal-drill.js";
+import { REMOVAL_DRILL_ROUTES, drillsOn } from "./removal-drill.js";
 import { REMOVAL_PACKET_ROUTES } from "./removal-packet.js";
 import { REMOVAL_PEOPLE_ROUTES, peopleReport, requireResponder } from "./removal-people.js";
 import { readPostIds } from "./take-it-down.js";
@@ -170,6 +170,8 @@ async function listRequests(request, env) {
     }),
     search: { working: search.working, waiting: search.waiting, failed: search.failed },
     alerts: people,
+    // Whether there is a drill report to ask for, and that is only the owner's.
+    drills: session.user.role === "owner" && drillsOn(env),
   });
 }
 

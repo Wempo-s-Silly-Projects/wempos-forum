@@ -71,7 +71,7 @@ test("a take-it-down request reaches the owner, who removes the post", async () 
     await item.waitFor();
     assert.match(await item.innerText(), new RegExp(`#${id} · open`));
     assert.match(await item.innerText(), /Someone Real.*someone@example\.test/s);
-    await item.locator("input").fill(String(postId));
+    assert.equal(await item.locator(".removal-post", { hasText: `post #${postId}` }).getByRole("checkbox").isChecked(), true, "the named post is ticked");
     const remove = item.getByRole("button", { name: "remove", exact: true });
     await remove.click();
     const done = await owner.write("POST", new RegExp(`^/api/admin/take-it-down/${id}/remove$`), () =>
@@ -113,7 +113,7 @@ test("the owner turns a take-it-down request down", async () => {
     await item.getByText(`#${id} · declined`).waitFor();
     await owner.page.reload();
     await item.getByText(`#${id} · declined`).waitFor();
-    assert.equal(await item.getByRole("button").count(), 0, "a decided request has no more buttons");
+    for (const name of ["remove", "decline"]) assert.equal(await item.getByRole("button", { name, exact: true }).count(), 0, `a decided request has no ${name} button`);
     await owner.expectClean("declining a request");
   });
 });
