@@ -70,7 +70,8 @@ export function convertPost(post, { baseUrl, unit, place, title, topicStart }) {
     post: {
       sourceId, placeId: unit.placeId, authorId: member.sourceId, createdAt, editedAt: editedAt > createdAt ? editedAt : undefined,
       body: isStart ? withTitle(body, title) : body, topicId: topicStart, images, replyToId: repliesTo(post),
-      pinned: isStart && unit.pinned ? true : undefined, sourceTopicId: isStart ? String(unit.tid) : undefined,
+      pinned: isStart && unit.pinned ? true : undefined, locked: isStart && unit.locked ? true : undefined,
+      sourceTopicId: isStart ? String(unit.tid) : undefined,
       reactions: likes ? [{ emoji: "\u{1F44D}", count: likes }] : undefined,
     },
   };

@@ -44,11 +44,14 @@ test("pages of a feed: many posts of one second each show once, yours are only y
   await me.run("deep-read-feed", async () => {
     const page = me.page;
     try {
-      const posts = await putPosts(Array.from({ length: 45 }, (_, index) => ({ by: mine, body: `${unique("same")} ${index}`, age: OLD, board: "showcase" })));
-      const [foreign, answered, onlyHidden] = await putPosts([
+      // In one go: a second call can land a second later, and then they aren't all of one second.
+      const ids = await putPosts([
+        ...Array.from({ length: 45 }, (_, index) => ({ by: mine, body: `${unique("same")} ${index}`, age: OLD, board: "showcase" })),
         { by: theirs, body: `${unique("theirs")}`, age: OLD, board: "showcase" },
         { by: mine, body: "answered", age: OLD + 5, board: "showcase" }, { by: mine, body: "a hidden answer", age: OLD + 6, board: "showcase" },
       ]);
+      const posts = ids.slice(0, 45);
+      const [foreign, answered, onlyHidden] = ids.slice(45);
       put.push(...posts, foreign, answered, onlyHidden);
       await putPosts([{ by: theirs, under: answered, body: "yes" }, { by: theirs, under: onlyHidden, body: "no", hidden: true }]);
       const [{ rows: [{ at }] }] = await changeRows(["SELECT created_at AS at FROM posts WHERE id = ?", posts[0]]);

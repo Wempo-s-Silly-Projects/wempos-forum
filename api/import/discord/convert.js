@@ -116,7 +116,7 @@ const byAge = (one, other) => (BigInt(one.id) < BigInt(other.id) ? -1 : 1);
  * A channel gets a new one after `gapHours` of silence. `open`, the topic still
  * going on, is { topicId, lastAt } and goes along to the next page.
  */
-export function convertPage(messages, context, { open, isThread, gapHours }) {
+export function convertPage(messages, context, { open, isThread, isLocked, gapHours }) {
   const batch = { places: [], posts: [], members: [], missing: [] };
   const members = new Map();
   let topic = open;
@@ -127,7 +127,7 @@ export function convertPage(messages, context, { open, isThread, gapHours }) {
     members.set(member.sourceId, member);
     const lastAt = sentAt(message.id);
     const isNew = !topic || (!isThread && lastAt - topic.lastAt >= gapHours * MS_PER_HOUR);
-    batch.posts.push(isNew ? post : { ...post, topicId: topic.topicId });
+    batch.posts.push(isNew ? { ...post, ...(isLocked ? { locked: true } : {}) } : { ...post, topicId: topic.topicId });
     topic = { topicId: isNew ? post.sourceId : topic.topicId, lastAt };
   }
   return { batch: { ...batch, members: [...members.values()] }, open: topic };

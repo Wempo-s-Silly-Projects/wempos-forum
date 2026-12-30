@@ -109,6 +109,7 @@ test("the scan finds public places and threads, and never reads a private one", 
   assert.ok(units.includes("401"));
   for (const id of ["402", "403", "304"]) assert.ok(!units.includes(id), id);
   assert.equal(plan.units.filter(({ placeId }) => placeId === "304").length, 4, "one open and three archived threads, over two pages");
+  assert.deepEqual(plan.units.filter(({ isLocked }) => isLocked).map(({ name }) => name), ["old post a"], "archived alone isn't locked");
   assert.equal(fake.calls.filter((path) => path.startsWith("/channels/304/threads/archived/")).length, 2);
   assert.ok(!fake.calls.some((path) => /\/channels\/(302|402|403)\//.test(path)));
 });
