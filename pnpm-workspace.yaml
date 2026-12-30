@@ -65,14 +65,16 @@ packages:
   - "themes/*"
 
 # Security overrides for licensee's npm internals (@npmcli/arborist, pacote,
-# cacache): Dependabot flags tar < 8.0.2, glob <= 14.0.5 and minimatch
-# 7-11.0.7. licensee only reads node_modules (Arborist.loadActual), so these
+# cacache): old tar, glob and minimatch versions have known holes (`pnpm
+# audit`). licensee only reads node_modules (Arborist.loadActual), so these
 # majors are safe; `pnpm lint:licenses` and tests/run-licensee.test.js
-# exercise it. Drop them once arborist depends on patched versions itself.
+# exercise it. miniflare, wrangler's local server, pins ws 8.23.1. Drop each
+# one once its package asks for a patched version itself.
 overrides:
-  'tar@<8.0.2': 8.1.5
-  'glob@>=13.0.5 <14.0.6': 14.0.9
-  'minimatch@>=7.0.0 <11.0.8': 11.0.10
+  'tar@<8.2.2': 8.1.12 # go to 8.2.2 once it's 7 days old, on 2027-01-03; 8.2.0 and 8.2.1 have a hole of their own
+  'glob@>=13.0.5 <15.0.5': 15.0.10
+  'minimatch@>=7.0.0 <11.0.25': 11.0.22 # go to 11.0.25 once it's 7 days old, on 2027-01-01
+  'ws@>=8.0.0 <8.23.2': 8.23.2
 
 allowedDeprecatedVersions:
   # via licensee (npm's own libraries)
