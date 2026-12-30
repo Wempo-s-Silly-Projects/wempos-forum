@@ -26,7 +26,8 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Decrypter, generateIdentity, identityToRecipient } from "age-encryption";
-import { PEPPER_COPY_KEYS, pepperCopyRoutes, sealPepper } from "../api/pepper-copy.js";
+import { PEPPER_COPY_KEYS, SEAL_PATH, pepperCopyRoutes, sealInObject, sealPepper } from "../api/pepper-copy.js";
+import { AnubisRuntime, anubisProxy } from "../api/core/anubis.js";
 import { createSession } from "../api/core/auth.js";
 import { recordStaffAction } from "../api/core/staff-log.js";
 import { parseEnvelope } from "../handover/bin/envelope.js";
@@ -99,6 +100,33 @@ test("without a key in the code the address doesn't exist, for the owner too", a
 test("a site without a pepper says so instead of sealing nothing", async () => {
   const { ask } = await setup([key], "");
   await assert.rejects(ask(OWNER), { status: 503 });
+});
+
+test("on Cloudflare the sealing runs in the forum's Durable Object, in an object of its own", async () => {
+  const { ask, env } = await setup();
+  const names = [];
+  env.ANUBIS = { getByName: (name) => (names.push(name), { fetch: (request) => sealInObject(request, env, [key]) }) };
+  const envelope = await open(new Uint8Array(await (await ask(OWNER)).arrayBuffer()));
+  assert.equal(envelope.secrets.PASSWORD_PEPPER, PEPPER);
+  assert.match(envelope.notes, /forum\.test/);
+  assert.deepEqual(names, ["pepper-copy"]);
+
+  env.ANUBIS = { getByName: () => ({ fetch: async () => new Response(null, { status: 500 }) }) };
+  await assert.rejects(ask(OWNER), { status: 503 });
+});
+
+test("the object seals for the keys in the code only, and visitors can't reach that path", { skip: PEPPER_COPY_KEYS.length === 0 && "no key in the code" }, async () => {
+  const runtime = new AnubisRuntime({}, { PASSWORD_PEPPER: PEPPER });
+  const reply = await runtime.fetch(new Request(`http://forum.test${SEAL_PATH}`));
+  assert.equal(reply.status, 200);
+  await assert.rejects(open(new Uint8Array(await reply.arrayBuffer())), "a key that isn't in the code can't open it");
+
+  const asked = [];
+  const env = { CAPTCHA: "anubis", ANUBIS: { getByName: () => ({ fetch: async (request) => (asked.push(new URL(request.url).pathname), new Response("")) }) } };
+  for (const path of [SEAL_PATH, `/.within.website/..${SEAL_PATH}`, `/.within.website/%2e%2e${SEAL_PATH}`, `/.within.website/..%2f${SEAL_PATH}`, `/.within.website//..//${SEAL_PATH}`]) {
+    await anubisProxy(new Request(`https://forum.test${path}`), env);
+  }
+  assert.ok(!asked.includes(SEAL_PATH), String(asked));
 });
 
 test("every key in the code is a public one", () => {

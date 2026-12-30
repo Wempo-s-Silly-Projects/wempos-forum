@@ -31,6 +31,10 @@
 // who gets into the owner's account can download the file and still can't read
 // it. With no key in the list the address doesn't exist. Once the owner has
 // opened a copy and it works, empty the list again.
+//
+// Sealing for a long key takes around 100 ms of CPU and a free Worker gets 10,
+// so it runs in the Durable Object class the forum already has (30 s, see
+// api/core/anubis.js), in an object of its own.
 import { requireAdmin } from "./core/auth.js";
 import { HttpError, rateLimit } from "./core/http.js";
 import { isValidPasswordPepper } from "./core/passwords.js";
@@ -59,6 +63,24 @@ export async function sealPepper(pepper, keys, site, now = new Date()) {
   }));
 }
 
+/** The path only our own Worker can ask the object for: visitors' requests always reach it under /.within.website/. */
+export const SEAL_PATH = "/internal/pepper-copy";
+const SEALER_NAME = "pepper-copy";
+
+/** Runs inside the object: its own pepper, sealed for the keys in the code. Nothing in the request changes who can open it. */
+export async function sealInObject(request, env, keys = PEPPER_COPY_KEYS) {
+  if (keys.length === 0 || !isValidPasswordPepper(env.PASSWORD_PEPPER)) return new Response(null, { status: 404 });
+  return new Response(await sealPepper(env.PASSWORD_PEPPER, keys, new URL(request.url).hostname));
+}
+
+// A copy of the forum without the object (a preview) seals right here.
+async function sealedCopy(env, keys, site) {
+  const request = new Request(`http://${site}${SEAL_PATH}`);
+  const reply = env.ANUBIS ? await env.ANUBIS.getByName(SEALER_NAME).fetch(request) : await sealInObject(request, env, keys);
+  if (!reply.ok) throw new HttpError(503, "the copy couldn't be made just now. nothing changed, so try again in a minute.");
+  return reply.arrayBuffer();
+}
+
 export const pepperCopyRoutes = (keys) => routesFrom([{
   path: /^\/api\/owner\/pepper-copy$/,
   async GET(request, env) {
@@ -66,14 +88,13 @@ export const pepperCopyRoutes = (keys) => routesFrom([{
     const { user } = await requireAdmin(request, env, false);
     await rateLimit(request, env, "password-change", String(user.id));
     if (!isValidPasswordPepper(env.PASSWORD_PEPPER)) throw new HttpError(503, "this site has no password pepper set, so there's nothing to save.");
-    const now = new Date();
     const site = new URL(request.url).hostname;
-    const sealed = await sealPepper(env.PASSWORD_PEPPER, keys, site, now);
+    const sealed = await sealedCopy(env, keys, site);
     noteStaffAction(request, user.id);
     return new Response(sealed, {
       headers: {
         "Content-Type": "application/octet-stream",
-        "Content-Disposition": `attachment; filename="pepper-${site}-${now.toISOString().slice(0, 10)}.age"`,
+        "Content-Disposition": `attachment; filename="pepper-${site}-${new Date().toISOString().slice(0, 10)}.age"`,
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
       },

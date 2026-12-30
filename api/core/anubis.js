@@ -241,7 +241,9 @@ let running;
 // The Durable Object that runs the one Anubis for the whole forum, so its
 // in-memory challenge store is shared by every visitor, as on one server. A
 // Durable Object gets 30 s of CPU per request on the free plan; a plain free
-// Worker gets 10 ms, not enough to start a Go program.
+// Worker gets 10 ms, not enough to start a Go program. That's also why the
+// owner's sealed pepper copy is made here, in an object of its own
+// (api/pepper-copy.js): a second class would make a release hard to undo.
 export class AnubisRuntime {
   constructor(_ctx, env) {
     this.env = env;
@@ -258,6 +260,10 @@ export class AnubisRuntime {
   }
 
   async fetch(request) {
+    if (new URL(request.url).pathname === "/internal/pepper-copy") {
+      const { sealInObject } = await import("../pepper-copy.js");
+      return sealInObject(request, this.env);
+    }
     running ??= this.boot().catch((error) => {
       running = undefined;
       throw error;
