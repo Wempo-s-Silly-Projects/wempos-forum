@@ -99,7 +99,17 @@ const SCRIPT_FAMILY = { Hiragana: "Japanese", Katakana: "Japanese" };
 
 const NOT_LATIN = /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u;
 
-function scriptCounts(text) {
+// Every locale is held against the same English, and many texts come by more
+// than once, so what only depends on a text is worked out once.
+function once(work) {
+  const known = new Map();
+  return (text) => {
+    if (!known.has(text)) known.set(text, work(text));
+    return known.get(text);
+  };
+}
+
+const scriptCounts = once((text) => {
   // Most text is Latin letters only, and then there's just one to count.
   if (!NOT_LATIN.test(text)) {
     const letters = text.match(SCRIPT_RES[0][1])?.length ?? 0;
@@ -112,7 +122,7 @@ function scriptCounts(text) {
     if (found) counts.set(family, (counts.get(family) ?? 0) + found);
   }
   return counts;
-}
+});
 
 function dominantScripts(table) {
   const total = scriptCounts(Object.values(table).join(" "));
@@ -127,15 +137,6 @@ function dominantScripts(table) {
   return keep;
 }
 
-// Every locale is held against the same English, so what is known about an
-// English string is worked out once.
-function once(work) {
-  const known = new Map();
-  return (text) => {
-    if (!known.has(text)) known.set(text, work(text));
-    return known.get(text);
-  };
-}
 const wordsIn = once((english) => english.match(/[\p{L}\p{N}][\p{L}\p{N}'.-]*/gu) ?? []);
 
 // Letters outside the locale's scripts, after removing what was copied from
