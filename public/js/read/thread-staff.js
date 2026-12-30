@@ -101,17 +101,16 @@ function timerPanel(postId) {
   const none = () => list.replaceChildren(el("li", { class: "muted", text: t("postTimers.none") }));
 
   /** One change, what to say about it, and the list again. */
-  async function change(button, kindNow, options, done) {
+  async function change(button, kindNow, options, done, saved) {
     button.disabled = true;
     said.textContent = "";
     try {
       await api(timerPath("admin/post-timers", postId, kindNow), options);
+      saved?.();
       said.textContent = t(done);
       await load();
-      return true;
     } catch (error) {
       said.textContent = error.message;
-      return false;
     } finally {
       button.disabled = false;
     }
@@ -123,10 +122,15 @@ function timerPanel(postId) {
       el("button", { type: "button", class: "button-link", text: t("postTimers.cancel"), on: { click: ({ currentTarget }) => change(currentTarget, timer.kind, { method: "DELETE" }, "postTimers.cancelled") } }))));
   }
   async function save({ currentTarget }) {
-    if (!when.value) {
+    const picked = when.value;
+    if (!picked) {
       said.textContent = t("postTimers.pickTime");
       when.focus();
-    } else if (await change(currentTarget, kind.value, { method: "PUT", body: { at: new Date(when.value).toISOString() } }, "postTimers.saved")) when.value = "";
+      return;
+    }
+    // Emptied before the list loads again, or it takes the next time you pick.
+    await change(currentTarget, kind.value, { method: "PUT", body: { at: new Date(picked).toISOString() } }, "postTimers.saved",
+      () => { if (when.value === picked) when.value = ""; });
   }
   load().catch(none);
   return el("details", { class: "post-timers" }, el("summary", { text: t("modules.label.postTimers") }), list,

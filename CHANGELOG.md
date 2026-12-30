@@ -49,6 +49,8 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   was always somebody else's call, so the form could only fail.
 - `/users`, `/top`, `/filter` and `/pub/...` say "page not found" while their
   feature is off, not "something went wrong".
+- Setting a second timer on a post right after the first one works. The time
+  you picked got wiped if the list of timers was still loading.
 - The "remove banner" button on the site banner's own post no longer says
   "make banner" when the post loads faster than the banner does.
 - Going invisible takes you off the who's online list at once again. With the
