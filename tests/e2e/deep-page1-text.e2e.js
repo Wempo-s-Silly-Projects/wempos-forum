@@ -185,7 +185,7 @@ test("a long text folds from fifteen lines on, and going into it with the keyboa
 
 test("a player starts where its link says, waits for you when things may not move, and names the original", async () => {
   await onAPage("page1-players", async (page, guest) => {
-    await guest.context.route(/youtube-nocookie\.com/, (route) => route.fulfill({ contentType: "text/html", body: "<p>video</p>" }));
+    await guest.context.route((url) => url.hostname === "www.youtube-nocookie.com", (route) => route.fulfill({ contentType: "text/html", body: "<p>video</p>" }));
     const card = page.locator("#card");
     await showText(page, "[ My film ](https://youtu.be/dQw4w9WgXcQ?t=1h2m3s)");
     await card.locator(".embed-youtube-title", { hasText: "My film" }).waitFor();
