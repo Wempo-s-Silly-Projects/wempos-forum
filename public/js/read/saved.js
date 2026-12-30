@@ -23,27 +23,18 @@ import { api } from "../core/api.js";
 import { el, heading, setMessage } from "../core/dom.js";
 import { t } from "../core/i18n.js";
 import { navigate, rerender } from "../core/router.js";
+import { FOLDERS, folderAddress, folderRow, savedPath } from "./feed-top.js";
 import { PAGE_SIZE, addOlder, olderButton, postList, signInPrompt } from "./post-list.js";
 
-const FOLDERS = "/api/me/bookmark-folders";
 const NAME_CHARS = 40;
 const folderPath = (id, rest = "") => `${FOLDERS}/${Number(id)}${rest}`;
 const older = (path, before) => (before ? `${path}?before=${encodeURIComponent(before)}` : path);
-const folderAddress = (id) => (id ? `/bookmarks?folder=${Number(id)}` : "/bookmarks");
 
 // The last list we got, for the pickers on cards that come later.
 let folders = [];
 
-const folderChip = (label, id, active) =>
-  el("a", { class: "feed-view", href: folderAddress(id), "aria-current": active ? "page" : null, text: label });
 const folderButton = (name, label, data) =>
   el("button", { type: "button", class: `button button-quiet ${name}`, data, text: label });
-
-const folderRow = (active) => el("div", { class: "saved-filters" },
-  el("nav", { class: "feed-views saved-folders", "aria-label": t("folders.filterLabel") },
-    folderChip(t("folders.allSaved"), null, !active),
-    folders.map(({ id, name }) => folderChip(name, id, Number(id) === active)),
-    folderButton("folder-create", t("folders.new"), { action: "folder-create" })));
 
 const folderTools = ({ id, name }) => el("div", { class: "form-actions folder-manage" }, ["rename", "delete"].map((what) =>
   folderButton(`folder-${what}`, t(`folders.${what}`), { action: `folder-${what}`, folderId: id, folderName: name })));
@@ -101,7 +92,7 @@ function savedSearch(root) {
 const olderSaved = (before, folder) => olderButton(t("feed.loadOlderSaved"), { before, folder }, "load-more-bookmarks");
 
 async function savedPage({ folder = null, before = null, signal }) {
-  const answer = await api(older(folder ? folderPath(folder, "/items") : "/api/me/bookmarks", before), { signal });
+  const answer = await api(older(savedPath(folder), before), { signal });
   const posts = folder ? answer.posts : answer.bookmarks;
   return { posts, folder: answer.folder, next: folder || posts.length === PAGE_SIZE ? answer.nextBefore : null };
 }
@@ -119,7 +110,7 @@ async function bookmarks({ main, route, user, signal }) {
   ]);
   signal.throwIfAborted();
   folders = list?.folders ?? [];
-  main.append(heading(folder ? saved.folder.name : t("feed.savedTitle"), 2), el("p", { class: "muted", text: t("feed.savedPrivate") }), folderRow(folder));
+  main.append(heading(folder ? saved.folder.name : t("feed.savedTitle"), 2), el("p", { class: "muted", text: t("feed.savedPrivate") }), folderRow(folders, folder));
   if (folder) main.append(folderTools(saved.folder));
   else if (saved.posts.length) main.append(savedSearch(main));
   main.append(postList(saved.posts, t(folder ? "folders.empty" : "feed.bookmarksEmpty")));
