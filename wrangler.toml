@@ -258,6 +258,10 @@ SATURDAY_FOOLS = "on"
 
 VERSION = "6.0 Alpha 3"
 
+# Moving pictures from D1 to R2, beta only so far (docs/r2-migration.md). 1 =
+# copy the old ones to R2 and check them; D1 keeps everything. Way back: "0".
+MEDIA_STEP = "1"
+
 [env.beta.triggers]
 crons = ["* * * * *", "17 3 * * *"]
 
