@@ -46,9 +46,10 @@ export const closeBrowser = () => browser?.close();
 
 // A member in their own browser context, so cookies never mix. Only our own
 // throwaway forum is reachable: /admin, for one, sends you to the real site.
+// A blob: never leaves the browser, but WebKit asks about those too.
 export async function visitor(options) {
   const context = await browser.newContext({ ignoreHTTPSErrors: BASE_URL.startsWith("https:"), ...options });
-  await context.route((url) => url.origin !== BASE_URL, (route) => route.abort());
+  await context.route((url) => url.origin !== BASE_URL && url.protocol !== "blob:", (route) => route.abort());
   const page = await context.newPage();
   await page.goto(BASE_URL + "/api/version");
   const send = async (method, path, body, upload) => page.evaluate(async (call) => {

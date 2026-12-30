@@ -64,7 +64,8 @@ async function textsFor(env, locale) {
 async function publicTexts(request, env, url) {
   await rateLimit(request, env, "read");
   const locale = matching(LOCALE, url.searchParams.get("locale")) ?? FALLBACK_LOCALE;
-  const [texts, fallback] = await Promise.all([locale, FALLBACK_LOCALE].map((one) => textsFor(env, one)));
+  const reading = textsFor(env, locale);
+  const [texts, fallback] = await Promise.all([reading, locale === FALLBACK_LOCALE ? reading : textsFor(env, FALLBACK_LOCALE)]);
   return json({ locale, texts, fallback }, 200, PUBLIC_CACHE);
 }
 
