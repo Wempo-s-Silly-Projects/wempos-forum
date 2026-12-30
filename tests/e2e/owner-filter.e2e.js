@@ -22,15 +22,14 @@
 // prove a member's post is masked for everyone; taking the word out again
 // lets it through. Only made-up words, so no other spec's posts change.
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
 import { after, test } from "node:test";
 import { closeBrowser, Person } from "./browser.js";
-import { card, freshMember } from "./kit.js";
+import { card, freshMember, unique } from "./kit.js";
 import { deskPage, ownerAtDesk, seeStatus } from "./owner-kit.js";
 
 after(closeBrowser);
 
-const nonsense = () => `zq${randomBytes(4).toString("hex")}`;
+const nonsense = () => unique("zq").replace("_", "");
 
 // Posts from the home page's own box; returns the new post's number.
 async function postFromHome(person, body) {

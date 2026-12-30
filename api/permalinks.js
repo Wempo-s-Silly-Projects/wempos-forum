@@ -84,7 +84,7 @@ const TARGETS = Object.freeze({
       const path = cleanPath(raw);
       return path?.startsWith("/api/") ? null : path;
     },
-    refusal: "send a path on this forum, like /boards/general.",
+    refusal: "send a path on this forum, like /c/general.",
   },
   url: { kind: "url", clean: cleanLink, refusal: "links have to start with https:// (no username or password in them)." },
 });

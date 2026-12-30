@@ -68,6 +68,14 @@ function addFolderControls(root, active) {
   }
 }
 
+/** What a card says, also with a space between its pieces: "mia" next to "giraffe" isn't "miagiraffe". */
+function wordsOf(card) {
+  const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
+  const pieces = [];
+  while (walker.nextNode()) pieces.push(walker.currentNode.data);
+  return `${pieces.join(" ")} ${card.textContent}`;
+}
+
 /** Finds saved posts that are already on the page, small typos included. */
 function savedSearch(root) {
   const input = el("input", { id: "saved-search-input", type: "search", class: "saved-search-input", autocomplete: "off" });
@@ -80,7 +88,7 @@ function savedSearch(root) {
     if (!module || input.value !== typed) return;
     const cards = [...root.querySelectorAll(".post-list > .post-card")];
     const index = new module.default({ fields: ["text"], searchOptions: { prefix: true, fuzzy: 0.2, combineWith: "AND" } });
-    index.addAll(cards.map((card, id) => ({ id, text: card.textContent })));
+    index.addAll(cards.map((card, id) => ({ id, text: wordsOf(card) })));
     const found = typed.trim() ? new Set(index.search(typed.trim()).map(({ id }) => id)) : null;
     cards.forEach((card, id) => { card.hidden = found !== null && !found.has(id); });
     none.hidden = found?.size !== 0;
