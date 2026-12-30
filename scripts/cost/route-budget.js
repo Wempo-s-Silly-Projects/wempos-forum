@@ -126,14 +126,31 @@ async function measureRoutes(forum, routes, values) {
 // state for a few) run on it too. A clock that stands still on one day gives
 // every run the same numbers.
 const BUDGET_DAY = Date.UTC(2026, 11, 26, 12);
+// Longer than any of those caches keeps anything.
+const COLD_AFTER_MS = 10 * 60_000;
 async function onBudgetDay(work) {
   const realNow = Date.now;
-  Date.now = () => BUDGET_DAY;
+  let now = BUDGET_DAY;
+  Date.now = () => now;
   try {
-    return await work();
+    return await work(() => { now += COLD_AFTER_MS; });
   } finally {
     Date.now = realNow;
   }
+}
+
+// The queries a page view takes when every cache has run out, as on a fresh
+// copy of the Worker: { page: { viewer: queries } }.
+async function measureColdPages(forum, routes, values, forgetCaches) {
+  const cold = {};
+  for (const [name, entry] of Object.entries(routes).filter(([, one]) => isPage(one))) {
+    for (const viewer of VIEWERS) {
+      forgetCaches();
+      const { cost } = await forum.ask(fillPath(entry.path, values), { viewer, headers: entry.headers });
+      cold[name] = { ...cold[name], [viewer]: cost.queries };
+    }
+  }
+  return cold;
 }
 
 /** What has no budget yet: { api: [{ source, sample }], pages, documents }. */
@@ -152,20 +169,22 @@ export async function findGaps(forum, routes, values) {
   return { api, pages: pageNames().filter((name) => !pages.has(name)), documents: documentPaths().filter((path) => !paths.has(path)) };
 }
 
-/** Makes up a forum of this size and measures every route: { costs, gaps, ms }. */
+/** Makes up a forum of this size and measures every route: { costs, cold, gaps, ms }. */
 export async function runBudget({ scale, routes }) {
   if (!Object.hasOwn(SCALES, scale)) throw new Error("--scale must be one of: " + Object.keys(SCALES).join(", "));
   const started = performance.now();
   const dir = mkdtempSync(join(tmpdir(), "route-budget-"));
   try {
     const file = join(dir, "forum.sqlite");
-    return await onBudgetDay(async () => {
+    return await onBudgetDay(async (forgetCaches) => {
       await seedForum(file, SCALES[scale], await moduleIds());
       const forum = await startCostForum(REPO_ROOT, file, join(dir, "work"));
       try {
         const values = placeholders(forum.meta);
         const costs = await measureRoutes(forum, routes, values);
-        return { costs, gaps: await findGaps(forum, routes, values), ms: Math.round(performance.now() - started) };
+        const gaps = await findGaps(forum, routes, values);
+        const cold = await measureColdPages(forum, routes, values, forgetCaches);
+        return { costs, cold, gaps, ms: Math.round(performance.now() - started) };
       } finally {
         await forum.dispose();
       }
