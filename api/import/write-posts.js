@@ -36,13 +36,14 @@
 // topic from an earlier call is bumped, once per batch.
 //
 // A post: { sourceId, placeId, authorId, createdAt, editedAt, body, topicId,
-// replyToId, pinned, reactions: [{ emoji, count }], images: [{ sourceId, url,
+// replyToId, pinned, locked, reactions: [{ emoji, count }], images: [{ sourceId, url,
 // filename, size, contentType }], sourceTopicId, sourceTopicAliases }.
 import { isTakenDownHash } from "../attachments.js";
 import { sha256Hex } from "../core/crypto.js";
 import { rows } from "../core/db.js";
 import { scanUpload } from "../core/image-scan.js";
 import { createAvatarVersion, imageChunks, imageDimensionsStatement, inspectImageUpload, sniffImageMime } from "../core/images.js";
+import { ROLE_OWNER_DB } from "../core/roles.js";
 import { maskSpoilers } from "../core/spoilers.js";
 import { indexInserts } from "../search-index.js";
 import { ROWS, Run, databaseBytes, lookup, rowsWritten, searchIndexOn, writeAll } from "./budget.js";
@@ -53,6 +54,8 @@ const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
 const QUOTE_CHARS = 120;
 /** Posts whose authors and answers are looked up in one go. */
 const WINDOW = 200;
+/** Only staff see it, next to who locked a topic. */
+const LOCK_REASON = "closed on the old forum";
 
 // ---- text ----
 
@@ -234,7 +237,7 @@ function mapPost(run, { userId, key, sourceId, root }) {
   ).bind(run.jobId, sourceId, ...top.binds, userId, key);
 }
 
-/** Its tag, and the names old links had for it (redirects.js). */
+/** Its tag, its lock, and the names old links had for it (old-links.js). */
 function topicUnits(run, post, tagId) {
   const { jobId } = run;
   const sourceId = String(post.sourceId);
@@ -244,8 +247,16 @@ function topicUnits(run, post, tagId) {
     ).bind(tagId, jobId, sourceId)],
     estimate: ROWS.threadTag,
   }] : [];
+  // In the owner's name: the owner tier is 'admin' in the database.
+  const lock = post.locked ? [{
+    statements: [run.db.prepare(
+      "INSERT OR IGNORE INTO thread_locks (post_id, locked_by, reason, locked_at) SELECT ip.post_id, u.id, ?, ? FROM import_posts ip " +
+        "JOIN users u ON u.id = (SELECT id FROM users WHERE role = ? ORDER BY id LIMIT 1) WHERE ip.job_id = ? AND ip.source_id = ?",
+    ).bind(LOCK_REASON, run.now, ROLE_OWNER_DB, jobId, sourceId)],
+    estimate: ROWS.lock,
+  }] : [];
   const names = [post.sourceTopicId, ...(post.sourceTopicAliases ?? [])].map((name) => String(name ?? "")).filter(Boolean);
-  return [...tag, ...[...new Set(names)].map((name) => ({
+  return [...tag, ...lock, ...[...new Set(names)].map((name) => ({
     statements: [run.db.prepare(
       "INSERT OR IGNORE INTO import_topics (job_id, source_topic_id, root_post_id) SELECT ?, ?, post_id FROM import_posts WHERE job_id = ? AND source_id = ?",
     ).bind(jobId, name, jobId, sourceId)],

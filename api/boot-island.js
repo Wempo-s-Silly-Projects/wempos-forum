@@ -73,10 +73,11 @@ function laterPaths(session, post) {
  * the data of the ones that went well (null when the page gets none).
  * `answer(request)` asks this Worker. `readsOf(user)` lists what this page asks
  * for besides what every page does; it's asked once without a member and, when
- * there is one, once with.
+ * there is one, once with. `warmUp()` runs first, for what every answer needs.
  */
-export async function withBootAnswers(html, request, page, answer, readsOf = () => []) {
+export async function withBootAnswers(html, request, page, answer, readsOf = () => [], warmUp = async () => {}) {
   if (!wantsAnswers(request, html)) return { html, cookies: [], answers: null };
+  await warmUp();
   const entries = {};
   const answers = {};
   const cookies = [];

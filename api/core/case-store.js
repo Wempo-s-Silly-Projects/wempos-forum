@@ -127,7 +127,7 @@ const caseShape = (row, { infractions, effects, events }, staff) => ({
   effects: effects.map(effectShape),
   appeal: row.appeal_status ? { status: row.appeal_status, createdAt: isoTime(row.appeal_created_at), decidedAt: isoTime(row.appeal_decided_at) } : null,
   ...(staff
-    ? { staffNote: row.staff_note, suggestedHours: numberOrNull(row.suggested_hours), overturnReason: row.overturn_reason, events: events.map(eventShape) }
+    ? { staffNote: row.staff_note, createdBy: numberOrNull(row.created_by), suggestedHours: numberOrNull(row.suggested_hours), overturnReason: row.overturn_reason, events: events.map(eventShape) }
     : { noticeSeen: row.notice_seen_at !== null }),
 });
 

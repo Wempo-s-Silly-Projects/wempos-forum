@@ -72,7 +72,7 @@ async function decorate(line) {
   try {
     const lottie = await vendorScript("lottie", "lottie_light.min.js");
     const animation = lottie.loadAnimation({ container: star, renderer: "svg", loop: false, autoplay: !still, animationData: structuredClone(STAR) });
-    if (still) animation.goToAndStop(0, true);
+    if (still) animation.goToAndStop(STAR.op - 1, true); // on its first frame the star has no size yet
     else if (matchMedia("(pointer: fine)").matches) (await vendorScript("VanillaTilt", "vanilla-tilt.min.js")).init(line, TILT);
   } catch (error) {
     star.remove();

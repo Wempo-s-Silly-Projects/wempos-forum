@@ -91,6 +91,9 @@ version, **Rollback**.
   the gate refuses a commit without it. Revert the code around it.
 - **Only the code goes back.** Crons, routes and log settings stay as the last
   finished release left them.
+- **Maintenance goes back too.** It's a setting of each version, so an older
+  version can open a site that is in maintenance, or close one that is open.
+  The command warns about both.
 - **Builds wait in line.** The account runs one at a time, so cancel a build
   that is still going before you count on a new one.
 - **A new Durable Object class is a wall.** Cloudflare can't roll back past it.
@@ -130,10 +133,11 @@ itself after a direct release.
 - **Some places still answer with the old version.** That lasts a few seconds
   after each step. The train looks again for up to a minute and a half, also
   when a new file comes back as the forum's home page.
-- **Everything fails, the live version too, with 403 and 302.** Look at the
-  zone's firewall events before the code. Build machines are all over the world,
-  and one in a country the zone blocks can't reach the site. Nothing is broken:
-  run the build again.
+- **"Cloudflare's firewall turned this build machine away".** Build machines are
+  all over the world, and one in a country the zone blocks can't reach the site.
+  The train asks before it uploads anything, and names the country. Nothing is
+  broken: run the build again, it usually gets another machine. The build can't
+  do that by itself, a second try from the same machine is blocked too.
 - **Durable Object classes.** Cloudflare won't upload a version that adds or
   removes one without releasing it to everybody. Put `Release-Direct: <why>`
   in the last paragraph of the release commit. The gate still has to be green

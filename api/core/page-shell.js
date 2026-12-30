@@ -24,13 +24,15 @@
 import { adminOrigin, isAdminHost } from "../admin-host.js";
 import { withBootAnswers } from "../boot-island.js";
 import { readStoredBranding } from "../branding.js";
-import { firstRead, readerLanguage, siteTextsRead, withFirstScreen } from "../first-screen.js";
+import { ensureFilterWords } from "../filterstore.js";
+import { firstReads, readerLanguage, siteTextsRead, withFirstScreen } from "../first-screen.js";
 import { hasSaturdayFools } from "../saturday-fools.js";
 import { MCP_SETUP_PATH, pageAt, pageModule } from "../../public/js/shared/routes.js";
 import { withPageHead } from "../seo.js";
 import { emojiStylesheet } from "./emoji-set.js";
 import { escapeAttribute } from "./escape.js";
 import { featuresForGuest, GUEST_ROUTES, loginGate, settingsForVisitor } from "./login-required.js";
+import { maintenanceEnabled } from "./maintenance-state.js";
 import { offClientModuleIds, optInClientModuleIds } from "./modules.js";
 import { publicSettings } from "./settings.js";
 import { configuredOrigin, sourceUrl } from "./site.js";
@@ -83,6 +85,10 @@ function pageMetas(env, { branding, off, on, settings, fools, guest }) {
   return Object.fromEntries(Object.entries(metas).filter(([, content]) => content));
 }
 
+// Each start-up answer needs these two. They start together, so with empty
+// caches every one of them would ask the database for itself.
+const warmUpAnswers = (env) => Promise.all([maintenanceEnabled(env), ensureFilterWords(env)]);
+
 const metaTags = (metas) => Object.entries(metas).map(([name, content]) => `<meta name="${name}" content="${escapeAttribute(content)}">`).join("");
 
 function fillPage(html, env, metas, settings) {
@@ -98,9 +104,9 @@ function fillPage(html, env, metas, settings) {
 /** The page with its start-up answers and its first screen, and the cookies they came with. */
 async function withContent(html, { env, request, page, metas, answer }) {
   const language = readerLanguage(request, metas);
-  const readsOf = (user) => [firstRead(page, metas, user), siteTextsRead(language, metas)].filter(Boolean);
-  const ready = await withBootAnswers(html, request, page, answer, readsOf);
-  return ready.answers ? { ...ready, html: await withFirstScreen(ready.html, page, { env, metas, answers: ready.answers, language }) } : ready;
+  const readsOf = (user) => [...firstReads(page, metas, user), siteTextsRead(language, metas)].filter(Boolean);
+  const ready = await withBootAnswers(html, request, page, answer, readsOf, () => warmUpAnswers(env));
+  return ready.answers ? { ...ready, html: await withFirstScreen(ready.html, page, { env, metas, answers: ready.answers, language, timeZone: request.cf?.timezone, url: new URL(request.url) }) } : ready;
 }
 
 /**

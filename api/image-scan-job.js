@@ -25,41 +25,51 @@
 // On the first of the month it starts over, for pictures without a clear answer
 // and for clear ones last checked about three months ago: the provider's list
 // keeps growing.
-import { joinedChunks } from "./attachments.js";
+import { attachmentBytes } from "./attachment-media.js";
+import { fetchAvatarBytes } from "./avatar-media.js";
 import { sha256Hex } from "./core/crypto.js";
 import { db, rows } from "./core/db.js";
 import { askProvider, logNotReady, matchStatements, scannerOn, scannerReady, sendAlerts, verdictStatement } from "./core/image-scan.js";
+import { hexPieces, joinedHexRows } from "./core/media-store.js";
+import { gifBytes } from "./gif-media.js";
 
 // Without the index hint SQLite would walk every member.
 const profilePictures = (source) => ({
   source,
-  next: `SELECT id AS row_no, id AS ref, NULL AS hash, ${source}_mime AS mime, id AS uploader_id, NULL AS post_id FROM users ` +
+  next: `SELECT id AS row_no, id AS ref, NULL AS hash, ${source}_mime AS mime, id AS uploader_id, NULL AS post_id, ${source}_version AS version FROM users ` +
     `INDEXED BY idx_users_scan_${source} WHERE id > ? AND ${source}_mime IS NOT NULL ORDER BY id LIMIT 1`,
-  bytes: `SELECT ${source}_data AS data FROM users WHERE id = ? AND ${source}_data IS NOT NULL`,
+  read: (env, row) => fetchAvatarBytes(env, Number(row.ref), source === "avatar" ? "approved" : "pending", row.version),
+  kept: `SELECT 1 FROM users WHERE id = ? AND ${source}_data IS NOT NULL`,
 });
 
-// Where pictures are kept: `next` finds the first row after a row number.
+const readD1 = (stored) => (env, { ref }) => joinedHexRows(db(env), hexPieces(stored), [ref]);
+
+// Where pictures are kept: `next` finds the first row after a row number and
+// `read` gets its bytes. `kept` says whether a picture without bytes should
+// have some: then they are in R2 (docs/r2-migration.md), which can be away.
 const PLACES = Object.freeze([
   {
     source: "attachment",
     next: "SELECT rowid AS row_no, id AS ref, hash, mime, created_by AS uploader_id, post_id FROM attachments WHERE rowid > ? ORDER BY rowid LIMIT 1",
-    bytes: "SELECT data FROM attachment_chunks WHERE attachment_id = ? ORDER BY kind, seq",
+    read: async (env, { ref }) => await attachmentBytes(env, ref, "approved") ?? attachmentBytes(env, ref, "pending"),
+    kept: "SELECT 1 FROM attachment_chunks WHERE attachment_id = ? LIMIT 1",
   },
   {
     source: "gif",
     next: "SELECT rowid AS row_no, id AS ref, hash, mime, uploader_id, NULL AS post_id FROM gifs WHERE rowid > ? ORDER BY rowid LIMIT 1",
-    bytes: "SELECT data FROM gif_chunks WHERE gif_id = ? ORDER BY seq",
+    read: (env, { ref }) => gifBytes(env, ref),
+    kept: "SELECT 1 FROM gif_chunks WHERE gif_id = ? LIMIT 1",
   },
   {
     source: "emoji",
     next: "SELECT id AS row_no, id AS ref, hash, mime, uploader_id, NULL AS post_id FROM community_emoji WHERE id > ? ORDER BY id LIMIT 1",
-    bytes: "SELECT data FROM community_emoji WHERE id = ?",
+    read: readD1("SELECT 0 AS seq, data FROM community_emoji WHERE id = ?"),
   },
   // Private messages are gone from the forum, but their pictures are still stored.
   {
     source: "dm",
     next: "SELECT rowid AS row_no, id AS ref, hash, mime, uploader_id, NULL AS post_id FROM dm_images WHERE rowid > ? ORDER BY rowid LIMIT 1",
-    bytes: "SELECT data FROM dm_image_chunks WHERE image_id = ? ORDER BY seq",
+    read: readD1("SELECT seq, data FROM dm_image_chunks WHERE image_id = ?"),
   },
   // Waiting ones first: an approved one moves to "avatar", which comes later.
   profilePictures("pending_avatar"),
@@ -97,7 +107,7 @@ const isChecked = async (database, hash) => Boolean(hash) &&
   Boolean(await database.prepare("SELECT 1 FROM image_scans WHERE hash = ? AND verdict IN ('clear', 'unsure')").bind(hash).first());
 
 /** Checks one stored picture: "skipped" (nothing to ask), "checked", or "wait" (no answer now, same picture next time). */
-async function checkPicture(env, { source, bytes: bytesSql }, row, progress, now) {
+async function checkPicture(env, { source, read, kept }, row, progress, now) {
   const database = db(env);
   const done = saveProgress(database, source, { ...AT_THE_START, lastRow: Number(row.row_no) });
   const skip = async () => {
@@ -112,23 +122,24 @@ async function checkPicture(env, { source, bytes: bytesSql }, row, progress, now
   }
   // Counted before the work, so a picture that kills the run is noticed.
   await saveProgress(database, source, { ...progress, tries: progress.tries + 1 }).run();
-  const bytes = await joinedChunks(database.prepare(bytesSql).bind(row.ref));
-  if (!bytes) return skip();
+  const waitForNextTime = async () => {
+    await saveProgress(database, source, { ...progress, tries: 0, noAnswers: progress.noAnswers + 1 }).run();
+    return "wait";
+  };
+  const bytes = await read(env, row);
+  if (!bytes) return kept && await database.prepare(kept).bind(row.ref).first() ? waitForNextTime() : skip();
   const hash = await sha256Hex(bytes);
   if (hash !== row.hash && await isChecked(database, hash)) return skip();
 
   const picture = { bytes, mime: row.mime };
   const answer = await askProvider(env, picture, hash);
-  if (answer.verdict === "down") {
-    await saveProgress(database, source, { ...progress, tries: 0, noAnswers: progress.noAnswers + 1 }).run();
-    return "wait";
-  }
+  if (answer.verdict === "down") return waitForNextTime();
   if (answer.verdict !== "match") {
     await database.batch([verdictStatement(database, hash, answer.verdict, now), done]);
     return "checked";
   }
   const origin = { source, ref: String(row.ref), uploaderId: row.uploader_id, postId: row.post_id };
-  await database.batch([...matchStatements(database, picture, hash, origin, answer, now), done]);
+  await database.batch([...matchStatements(env, picture, hash, origin, answer, now), done]);
   await sendAlerts(env);
   return "checked";
 }

@@ -164,6 +164,38 @@ test("it comes in, an old member gets back in, and an old link finds its topic",
   assert.match(page.url(), /\/posts\/\d+/);
 });
 
+test("what came in: the right writers, dates and answers; what was hidden, deleted or waiting stayed behind", async () => {
+  const { posts } = await owner.expectStatus(200, "GET", "/api/posts");
+  const said = ({ body, author, createdAt }) => [body, author.username, Date.parse(createdAt) / 1000];
+  assert.deepEqual(posts.map((post) => [...said(post), post.board, post.replyCount]), [
+    ["**Hello world**\n\n**Welcome** to [the site](https://example.org)\n\n- one\n- two", "Admin", 1700000000, "general", 2],
+    ["**Waiting room**\n\nreply survives", "Admin", 1700002100, "general", 0],
+    ["**Big news**\n\nBig day centred\n\n```\nx < y\n```", "Banned_Bert", 1700001000, "updates", 0],
+  ]);
+  const [topic] = posts;
+  assert.equal(Date.parse(topic.pinnedAt) / 1000, 1700000000, "it was pinned there too");
+  const { replies } = await owner.expectStatus(200, "GET", `/api/posts/${topic.id}/replies`);
+  assert.deepEqual(replies.map(said), [["> **Admin** wrote:\n> Welcome\n\nthanks *a lot* https://img.example.org/x.png", "Bob", 1700000100]]);
+  // The guest answered Bob, not the topic, and keeps the name they wrote under.
+  const { replies: under } = await owner.expectStatus(200, "GET", `/api/posts/${replies[0].id}/replies`);
+  assert.deepEqual(under.map((reply) => [reply.author.username, Date.parse(reply.createdAt) / 1000, reply.parent.id]), [["Drive_by", 1700000200, replies[0].id]]);
+  assert.match(under[0].body, /~~me~~ too/);
+  const bob = await owner.expectStatus(200, "GET", "/api/users/Bob");
+  assert.deepEqual([bob.role, bob.repliesCount, bob.postsCount, Date.parse(bob.joinedAt) / 1000], ["member", 1, 0, 1600000100]);
+
+  for (const [words, count] of [["reply survives", 1], ["nobody sees this", 0], ["deleted words", 0], ["needs approval", 0], ["thread row gone", 0]]) {
+    const found = await owner.expectStatus(200, "GET", `/api/search?q=${encodeURIComponent(words)}`);
+    assert.equal(found.posts.length, count, words);
+  }
+  // An old address of something that stayed behind leads nowhere.
+  for (const old of ["showthread.php?tid=3", "showthread.php?pid=7", "showthread.php?tid=99"]) {
+    await owner.page.goto(`${BASE_URL}/${old}`);
+    assert.doesNotMatch(owner.page.url(), /\/posts\//, old);
+  }
+  await owner.page.goto(`${BASE_URL}/showthread.php?pid=2`);
+  assert.ok(owner.page.url().endsWith(`/posts/${topic.id}#reply-${replies[0].id}`), owner.page.url());
+});
+
 test("one command with the page's one-time key does the same", async () => {
   await openImportPage();
   await press("bring in another one");

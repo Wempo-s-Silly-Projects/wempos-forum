@@ -81,6 +81,7 @@ pnpm test                                    # node --test, on Node's own SQLite
 pnpm test:server                             # the same tests on the self-host database driver
 pnpm lint                                    # ESLint + package licences
 pnpm e2e                                     # walks the pages in a real browser
+pnpm e2e:phone                               # the main pages on a slow phone, with time limits
 pnpm test:watch                              # re-run tests on save
 node --test tests/presence.test.js           # one file
 ```

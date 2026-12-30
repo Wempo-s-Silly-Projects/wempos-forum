@@ -255,7 +255,7 @@ export async function inspectImageUpload(bytes) {
 }
 
 // A D1 row holds 2,000,000 bytes at most.
-const CHUNK_BYTES = 1_900_000;
+export const CHUNK_BYTES = 1_900_000;
 
 /** The bytes cut into pieces that each fit in one row. */
 export const imageChunks = (bytes) => Array.from({ length: Math.ceil(bytes.length / CHUNK_BYTES) },
