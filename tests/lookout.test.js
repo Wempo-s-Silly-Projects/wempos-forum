@@ -28,6 +28,7 @@ import { CATCH_UP_MAX_POSTS, FAILED_RETRY_SECONDS, TICK_MAX_POSTS, lookAgain, ru
 import { PENDING_SQL, QUEUED_SQL, RETRY_SQL } from "../api/lookout/store.js";
 import { runScheduledJobs } from "../api/scheduled.js";
 import { ADMIN, ANN, BANNED, NOW, forum } from "./helpers/forum.js";
+import { hubRuntime, liveBinding } from "./helpers/live.js";
 
 const FINE = { ok: 0.95, spam: 0.01, abuse: 0.02, threat: 0.01, personal_info: 0.01 };
 const SCAM = "free robux scam click here for your prize";
@@ -85,6 +86,108 @@ test("the minute job runs it, the daily one doesn't", async () => {
   assert.equal(verdict(id), undefined);
   await runScheduledJobs("* * * * *", f.env, api);
   assert.equal(reports(id).length, 1);
+});
+
+const minute = () => runScheduledJobs("* * * * *", f.env, async () => Response.json({}));
+
+/** Gives the forum a live hub; `calls` lists what the hub was asked. */
+function withHub() {
+  const runtime = hubRuntime(f.env);
+  const { seen, LIVE_HUB } = liveBinding(runtime);
+  const names = [];
+  f.env.LIVE_HUB = { getByName: (name) => { names.push(name); return LIVE_HUB.getByName(name); } };
+  return { seen, names, runtime };
+}
+
+test("with a live hub, Lookout reads in an object of its own, not in the minute's run", async () => {
+  const { seen, names } = withHub();
+  const id = write(SCAM);
+  await minute();
+  assert.deepEqual([names, seen.calls], [["lookout"], ["/lookout"]]);
+  assert.equal(reports(id).length, 1);
+});
+
+test("while it's off the hub isn't asked at all", async () => {
+  f.run("DELETE FROM instance_modules");
+  const { names } = withHub();
+  write(SCAM);
+  await minute();
+  assert.deepEqual(names, []);
+});
+
+test("a hub that can't answer costs that minute, and the next one reads the post", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const { seen } = withHub();
+  const id = write(SCAM);
+  seen.broken = true;
+  await minute();
+  assert.equal(verdict(id), undefined);
+  seen.broken = false;
+  await minute();
+  assert.equal(reports(id).length, 1);
+});
+
+test("a read that is still going isn't started twice", async () => {
+  const { runtime } = withHub();
+  write(SCAM);
+  const ask = () => runtime.hub.fetch(new Request("https://live.internal/lookout", { method: "POST" }));
+  const answers = await Promise.all([ask(), ask()]);
+  assert.deepEqual(answers.map(({ status }) => status), [204, 204]);
+  assert.deepEqual(calls.map(({ model }) => model), [SCREEN_MODEL, JUDGE_MODEL]);
+  write(RUDE);
+  await ask();
+  assert.equal(calls.length, 4, "the next minute reads again");
+});
+
+test("a read that breaks says so, and the next one still runs", async (t) => {
+  const complaints = [];
+  t.mock.method(console, "error", (...words) => complaints.push(words.join(" ")));
+  const { runtime } = withHub();
+  const id = write(SCAM);
+  const ask = () => runtime.hub.fetch(new Request("https://live.internal/lookout", { method: "POST" }));
+  f.run("ALTER TABLE lookout_queue RENAME TO away");
+  assert.equal((await ask()).status, 500);
+  assert.match(complaints.join("\n"), /lookout/);
+  f.run("ALTER TABLE away RENAME TO lookout_queue");
+  assert.equal((await ask()).status, 204);
+  assert.equal(reports(id).length, 1);
+});
+
+/** Counts the database calls from here on. A batch counts as one, like on D1. */
+function countDatabaseCalls() {
+  const real = f.env.FORUM_DB;
+  const counted = { calls: 0 };
+  const inner = new WeakMap();
+  const wrap = (statement) => {
+    const call = (how) => (...values) => { counted.calls += 1; return statement[how](...values); };
+    const wrapped = { sql: statement.sql, bind: (...values) => wrap(statement.bind(...values)), first: call("first"), all: call("all"), run: call("run") };
+    inner.set(wrapped, statement);
+    return wrapped;
+  };
+  f.env.FORUM_DB = {
+    prepare: (sql) => wrap(real.prepare(sql)),
+    batch: (statements) => { counted.calls += 1; return real.batch(statements.map((statement) => inner.get(statement))); },
+  };
+  return counted;
+}
+
+test("the busiest minute stays under the free plan's 50 database calls", async () => {
+  for (let index = 0; index < TICK_MAX_POSTS; index += 1) write(`${SCAM} number ${index}`);
+  for (let index = 0; index < 10; index += 1) f.run("INSERT INTO lookout_queue (post_id, queued_at) VALUES (?, ?)", nextId - index, NOW - 5);
+  const busy = countDatabaseCalls();
+  assert.equal((await runLookoutTick(f.env)).reported, TICK_MAX_POSTS);
+  assert.ok(busy.calls <= 45, `${busy.calls} calls for a full minute`);
+});
+
+test("a minute that catches up stays under 50 database calls too", async () => {
+  f.env.LOOKOUT_DAILY_NEURONS = "0";
+  for (let index = 0; index < CATCH_UP_MAX_POSTS; index += 1) write(`${SCAM} number ${index}`);
+  await runLookoutTick(f.env);
+  delete f.env.LOOKOUT_DAILY_NEURONS;
+  for (let index = 0; index < TICK_MAX_POSTS / 2 - 1; index += 1) write(`${RUDE} number ${index}`);
+  const catching = countDatabaseCalls();
+  assert.equal((await runLookoutTick(f.env)).read, CATCH_UP_MAX_POSTS + TICK_MAX_POSTS / 2 - 1);
+  assert.ok(catching.calls <= 45, `${catching.calls} calls for a minute that catches up`);
 });
 
 test("reads every new public post once and reports only what the judge is sure of", async () => {

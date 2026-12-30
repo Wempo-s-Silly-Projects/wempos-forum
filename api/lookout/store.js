@@ -117,16 +117,27 @@ const judgeJson = (judge) => judge && JSON.stringify({
   top: judge.top, p: Object.fromEntries(Object.entries(judge.probabilities).map(([kind, value]) => [kind, rounded(value, 3)])),
 });
 
-/** Files the report when there is a decision, and keeps the verdict. True when it made a new report. */
-export async function settle(database, verdict, decision, at) {
-  const filed = Boolean(decision) && wroteRow(await database.prepare(REPORT_SQL)
-    .bind(verdict.postId, verdict.authorId, reportReason(verdict, decision, at), at, verdict.postId, decision.kind).run());
-  await database.prepare(VERDICT_SQL).bind(
-    verdict.postId, verdict.authorId, verdict.lang, verdict.hash, rulesJson(verdict.rules), verdict.screen, judgeJson(verdict.judge),
-    verdict.aiStatus, decision?.kind ?? null, decision ? Math.min(1, Math.max(0, decision.score)) : null, decision ? 1 : 0,
-    verdict.raid ? 1 : 0, VERSION, verdict.postedAt, at, decision ? at : null,
-  ).run();
-  return filed;
+const reportStatement = (database, { verdict, decision }, at) => database.prepare(REPORT_SQL)
+  .bind(verdict.postId, verdict.authorId, reportReason(verdict, decision, at), at, verdict.postId, decision.kind);
+
+const verdictStatement = (database, { verdict, decision }, at) => database.prepare(VERDICT_SQL).bind(
+  verdict.postId, verdict.authorId, verdict.lang, verdict.hash, rulesJson(verdict.rules), verdict.screen, judgeJson(verdict.judge),
+  verdict.aiStatus, decision?.kind ?? null, decision ? Math.min(1, Math.max(0, decision.score)) : null, decision ? 1 : 0,
+  verdict.raid ? 1 : 0, VERSION, verdict.postedAt, at, decision ? at : null,
+);
+
+/**
+ * Files a report for each { verdict, decision } that has a decision, and keeps
+ * every verdict. Answers how many reports are new. One batch, because the free
+ * plan gives a run 50 database calls and a batch counts as one. A post's
+ * report goes before its verdict: it looks at what was flagged last time.
+ */
+export async function settle(database, items, at) {
+  if (!items.length) return 0;
+  const filed = items.filter(({ decision }) => decision).map((item) => reportStatement(database, item, at));
+  const kept = items.map((item) => verdictStatement(database, item, at));
+  const results = await database.batch([...filed, ...kept]);
+  return results.slice(0, filed.length).filter(wroteRow).length;
 }
 
 /** Tells staff about something bigger than one post. On nobody's record. */
