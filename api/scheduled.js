@@ -118,7 +118,7 @@ const WAITING_SQL = "SELECT " + Object.entries(WAITING).map(([name, sql]) => `EX
 async function idleJobs(env) {
   try {
     const waiting = await db(env).prepare(WAITING_SQL).bind(nowSeconds()).first();
-    return new Set(Object.keys(WAITING).filter((name) => Number(waiting[name]) === 0));
+    return new Set(Object.entries(waiting).filter(([, hasWork]) => Number(hasWork) === 0).map(([name]) => name));
   } catch (error) {
     console.error("couldn't ask which jobs have work:", error instanceof Error ? error.name + ": " + error.message : "unknown");
     return new Set();
