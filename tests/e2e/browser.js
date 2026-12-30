@@ -52,11 +52,17 @@ const LATE_MS = Number(process.env.E2E_LATE_MS ?? 0);
 
 async function makeLate(context, page) {
   await (await context.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: 3 });
-  // The answers a spec plays itself come late as well, and so does its note of what was asked.
+  // What a spec plays itself comes late as well: first its note of what was asked, then the answer.
+  const late = () => delay(Math.random() * LATE_MS);
   const route = page.route.bind(page);
-  page.route = (url, handler, options) => route(url, async (...asked) => {
-    await delay(Math.random() * LATE_MS);
-    return handler(...asked);
+  page.route = (url, handler, options) => route(url, async (asked, request) => {
+    const fulfill = asked.fulfill.bind(asked);
+    asked.fulfill = async (answer) => {
+      await late();
+      return fulfill(answer);
+    };
+    await late();
+    return handler(asked, request);
   }, options);
 }
 
