@@ -24,6 +24,7 @@
 // write. Every part checks its own switches; without Workers AI none run.
 import { inBackground } from "../core/background.js";
 import { HttpError } from "../core/errors.js";
+import { lookAgain } from "../lookout/lookout.js";
 import { answerUnderPost } from "../wemposclaude.js";
 import { WEMPOSCLAUDE, isTagged } from "./bots.js";
 import { sortNew } from "./clef-sorter.js";
@@ -47,5 +48,7 @@ export function aiAfterWrite(env, request, ctx, { id, body }) {
 
 /** For a post whose text changed: { id, editorId }. */
 export function aiAfterEdit(env, request, ctx, post) {
+  // Works without Workers AI too: its rule checks are free.
+  run(ctx, "queueing an edit for Lookout", () => lookAgain(env, request, post.id));
   if (hasAi(env)) run(ctx, "an AI review of an edit", () => reviewEdited(env, request, post));
 }
