@@ -128,12 +128,19 @@ function describeSplit(past) {
   }).join(", ");
 }
 
+function opensTheSite(past, details) {
+  if (maintenanceIsOn(details.info.vars)) return false;
+  const live = new Set(past.live.map(({ versionId }) => versionId));
+  return past.versions.some((version) => live.has(version.versionId) && maintenanceIsOn(version.details?.info.vars ?? {}));
+}
+
 function printWarnings({ site }, past, { version, details }, print) {
   print("");
   print("Database migrations are NOT undone: the older code runs on today's database. If the newer release");
   print("  removed or renamed something in it, the older code can break.");
   print("Secrets and vars go back too, to the values that version had.");
   if (maintenanceIsOn(details.info.vars)) print("WARNING: that version has MAINTENANCE MODE ON; visitors will see the maintenance page.");
+  if (opensTheSite(past, details)) print("WARNING: THIS OPENS THE SITE. It's in maintenance now, and that version has maintenance off.");
   const live = past.versions.find(({ versionId }) => versionId === liveNow(past));
   const build = buildOf(version);
   if (!live || build === "unknown" || buildOf(live) !== build) return;
