@@ -39,6 +39,9 @@ minimumReleaseAgeIgnoreMissingTime: false
 minimumReleaseAgeExclude:
   - eslint@10.17.0
   - eslint-scope@9.1.3 # comes with eslint 10.17.0
+  - tar@8.2.2
+  - minimatch@11.0.25
+  - "@isaacs/nonrecursive-glob-match@1.1.13"
 # Drop exclusions above once the lockfile no longer uses that version.
 minimumReleaseAgeExcludePrune: true
 # Fail an install if a package's publish trust drops (say it was published
@@ -72,6 +75,11 @@ overrides:
   'tar@<8.0.2': 8.1.5
   'glob@>=13.0.5 <14.0.6': 14.0.9
   'minimatch@>=7.0.0 <11.0.8': 11.0.10
+  glob@>=10.4.0 <=15.0.4: ^15.0.5
+  minimatch@>=11.0.0 <11.0.25: ^11.0.25
+  tar@<=8.2.0: ^8.2.1
+  tar@>=8.2.0 <=8.2.1: ^8.2.2
+  ws@>=8.0.0 <8.23.2: ^8.23.2
 
 allowedDeprecatedVersions:
   # via licensee (npm's own libraries)
