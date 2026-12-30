@@ -24,11 +24,10 @@ import { t } from "../core/i18n.js";
 import { moduleOn, moduleOptedIn } from "../core/site.js";
 import { capsNote } from "./caps.js";
 import { keepDraft } from "./drafts.js";
-import { growWithText } from "./field.js";
+import { attachRichPaste, growWithText } from "./field.js";
 import { longestText } from "./limits.js";
 import { attachMentions } from "./mentions.js";
 import { catchPictures, pictureParts } from "./pictures.js";
-import { attachRichPaste } from "./rich-paste.js";
 import { toolbar } from "./toolbar.js";
 
 const FOR_POSTS = ["post-create", "reply"];

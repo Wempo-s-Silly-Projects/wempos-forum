@@ -68,6 +68,12 @@ test(`the first download stays under ${START_BUDGET_KB} KB`, () => {
   assert.ok(kb < START_BUDGET_KB, `${Math.round(kb)} KB: something heavy joined what every page starts with`);
 });
 
+test("what only staff, a sign-up or a formatted paste needs waits until then", () => {
+  for (const path of ["/js/read/thread-staff.js", "/js/members/about-you.js", "/js/write/canned-replies.js", "/js/write/rich-paste.js"]) {
+    assert.ok(rest.files[path] && !start.files[path], path);
+  }
+});
+
 test("every deploy and local start makes them, and git leaves them out", () => {
   assert.match(read("wrangler.toml"), /^\[build\]\ncommand = "node scripts\/app-pack\.js"$/m);
   assert.match(read("deploy/community/wrangler.jsonc"), /"build": \{ "command": "node scripts\/app-pack\.js" \}/);
