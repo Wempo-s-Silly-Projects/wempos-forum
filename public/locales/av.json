@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "цӀиял гӀадамазе жубаялдасан хадуб гьанжелъагоян цо салам хабар щвезе буго.",
   "siteSettings.desc.welcomeMessageText": "one line of plain text for the welcome note. leave it empty to use the built-in one.",
   "siteSettings.desc.translationUseGemma": "auto-translate posts with Gemma 4 instead of m2m100.",
-  "siteSettings.desc.translationOnDevice": "Постал ццидасел рагьарал моделаздалъун щибаб цӀалдохъабазул браузералда буссинабула. Къоялъул чӀезаби гьечӀо, текст гьесул устройствоялдаса къватӀибе бахъунаро.",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "берцинал тамгаби",
   "siteSettings.label.loginRequired": "жаниб лъугьин тӀалаб буго",
   "siteSettings.label.inviteOnly": "invite only",

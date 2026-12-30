@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "新しいメンバーには、参加した直後にウェルカムのメモが通知に 1 件届きます。",
   "siteSettings.desc.welcomeMessageText": "ウェルカムのメモに出す 1 行のテキストです。空のままにすると、組み込みのものを使います。",
   "siteSettings.desc.translationUseGemma": "投稿の自動翻訳に、m2m100 ではなく Gemma 4 を使います。",
-  "siteSettings.desc.translationOnDevice": "投稿は読む人それぞれのブラウザで、無料のオープンなモデルを使って翻訳されます。1日の上限はなく、文章が端末の外に出ることもありません。",
+  "siteSettings.desc.translationOnDevice": "投稿は読む人それぞれのブラウザで、無料のオープンなモデルを使って翻訳されます。1日の上限はありません。モデルがない言語は、これまでどおりフォーラムのAIが翻訳します。",
   "siteSettings.label.typographer": "きれいな句読点",
   "siteSettings.label.loginRequired": "ログイン必須",
   "siteSettings.label.inviteOnly": "招待制",

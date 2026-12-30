@@ -1,0 +1,349 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// Lookout (api/lookout/): the minute-by-minute, report-only reader. Made-up
+// posts only; a pretend Workers AI answers like Clef-flash and Clef.
+import assert from "node:assert/strict";
+import { beforeEach, test } from "node:test";
+import { JUDGE_MODEL, SCREEN_MODEL, clipForAi } from "../api/lookout/ai.js";
+import { LINES, decide, needsJudge } from "../api/lookout/decide.js";
+import { CATCH_UP_MAX_POSTS, FAILED_RETRY_SECONDS, TICK_MAX_POSTS, lookAgain, runLookoutTick } from "../api/lookout/lookout.js";
+import { PENDING_SQL, QUEUED_SQL, RETRY_SQL } from "../api/lookout/store.js";
+import { runScheduledJobs } from "../api/scheduled.js";
+import { ADMIN, ANN, BANNED, NOW, forum } from "./helpers/forum.js";
+
+const FINE = { ok: 0.95, spam: 0.01, abuse: 0.02, threat: 0.01, personal_info: 0.01 };
+const SCAM = "free robux scam click here for your prize";
+const RUDE = "you are such an idiot, nobody likes you";
+const screenOf = (text) => (/scam|idiot/.test(text) ? 0.9 : 0.05);
+const judgeOf = (text) => {
+  if (/scam/.test(text)) return { ...FINE, ok: 0.05, spam: 0.92 };
+  return /idiot/.test(text) ? { ...FINE, ok: 0.2, abuse: 0.75 } : FINE;
+};
+
+let f;
+let calls;
+let nextId;
+
+async function pretendAi(model, input) {
+  const { posts } = input.state;
+  calls.push({ model, posts: posts.length, texts: posts.map(({ text }) => text) });
+  const answers = Object.fromEntries(posts.map(({ id, text }) => [id, model === SCREEN_MODEL
+    ? { type: "noul", noul: screenOf(text) }
+    : { type: "choice", probabilities: judgeOf(text) }]));
+  return { answers, usage: { input_tokens: 100 * posts.length } };
+}
+
+const write = (body, { by = ANN, ...rest } = {}) => {
+  nextId += 1;
+  f.post(nextId, by, { body, at: NOW - 100, ...rest });
+  return nextId;
+};
+const reports = (id) => f.run("SELECT reason, target_user_id FROM automod_actions WHERE target_type = 'post' AND target_id = ?", id);
+const verdict = (id) => f.run("SELECT * FROM lookout_verdicts WHERE post_id = ?", id)[0];
+const queueLength = () => f.run("SELECT COUNT(*) AS n FROM lookout_queue")[0].n;
+const changeBody = (id, body, at = null) => f.run("UPDATE posts SET body = ?, edited_at = ? WHERE id = ?", body, at, id);
+const headsUps = () => f.run("SELECT * FROM automod_actions WHERE reason LIKE 'Lookout: raid?%'").length;
+
+beforeEach(async () => {
+  f = await forum();
+  calls = [];
+  nextId = 100;
+  f.env.AI = { run: pretendAi };
+  f.switchOn("lookout");
+});
+
+test("off by default: reads one row, nothing else", async () => {
+  f.run("DELETE FROM instance_modules");
+  write(SCAM);
+  assert.equal(await runLookoutTick(f.env), null);
+  assert.equal(calls.length, 0);
+  assert.equal(f.run("SELECT * FROM lookout_verdicts").length, 0);
+});
+
+test("the minute job runs it, the daily one doesn't", async () => {
+  const id = write(SCAM);
+  const api = async () => Response.json({});
+  await runScheduledJobs("17 3 * * *", f.env, api);
+  assert.equal(verdict(id), undefined);
+  await runScheduledJobs("* * * * *", f.env, api);
+  assert.equal(reports(id).length, 1);
+});
+
+test("reads every new public post once and reports only what the judge is sure of", async () => {
+  const [fine, spam, rude] = [write("anyone up for a match tonight? new map looks great"), write(SCAM), write(RUDE)];
+  const { read, reported } = await runLookoutTick(f.env);
+  assert.deepEqual({ read, reported }, { read: 3, reported: 2 });
+  assert.deepEqual(calls.map(({ model, posts }) => [model, posts]), [[SCREEN_MODEL, 3], [JUDGE_MODEL, 2]]);
+  assert.equal(reports(fine).length, 0);
+  assert.match(reports(spam)[0].reason, /^Lookout: spam 92% via AI judge/);
+  assert.match(reports(rude)[0].reason, /abuse 75%.*report only, an admin decides/);
+  assert.equal(reports(rude)[0].target_user_id, ANN);
+  assert.equal(verdict(spam).flagged_kind, "spam");
+  assert.deepEqual([verdict(fine).ai_status, verdict(spam).ai_status], ["done", "judged"]);
+  assert.equal((await runLookoutTick(f.env)).read, 0);
+  assert.equal(calls.length, 2, "nothing is read twice");
+});
+
+test("it changes nothing but its own notes and the report", async () => {
+  const id = write(SCAM);
+  const before = f.run("SELECT * FROM posts WHERE id = ?", id);
+  const bans = f.run("SELECT * FROM bans").length;
+  await runLookoutTick(f.env);
+  assert.deepEqual(f.run("SELECT * FROM posts WHERE id = ?", id), before);
+  assert.equal(f.run("SELECT * FROM bans").length, bans);
+  assert.equal(f.run("SELECT * FROM notifications WHERE user_id = ?", ANN).length, 0);
+});
+
+test("never reads staff, banned members, hidden posts or replies under them", async () => {
+  write("staff note: scam warning for everyone", { by: ADMIN });
+  write(SCAM, { by: BANNED });
+  const hidden = write("hidden scam post", { visibility: "hidden" });
+  write("reply scam under hidden", { parent: hidden });
+  assert.equal((await runLookoutTick(f.env)).read, 0);
+  assert.equal(calls.length, 0);
+});
+
+test("spoilers are masked before a post goes to the AI", async () => {
+  write("the ending is ||everyone moves to the moon|| and it was so good");
+  await runLookoutTick(f.env);
+  assert.doesNotMatch(calls[0].texts[0], /moon/);
+});
+
+test("a valid card number is reported with no AI at all", async () => {
+  delete f.env.AI;
+  const card = write("lol his card is 4111 1111 1111 1111 exp 09/29 go wild");
+  const plain = write("this patch broke my favourite build, so sad");
+  assert.equal((await runLookoutTick(f.env)).read, 2);
+  assert.match(reports(card)[0].reason, /personal info .*rule payment-card/);
+  assert.doesNotMatch(reports(card)[0].reason, /4111/);
+  assert.equal(reports(plain).length, 0);
+  assert.equal(verdict(plain).ai_status, "pending");
+});
+
+test("out of its daily neurons: the rules still read, the AI part catches up later", async () => {
+  f.env.LOOKOUT_DAILY_NEURONS = "0";
+  const id = write(SCAM);
+  await runLookoutTick(f.env);
+  assert.equal(calls.length, 0);
+  assert.equal(verdict(id).ai_status, "pending");
+  f.env.LOOKOUT_DAILY_NEURONS = "3000";
+  await runLookoutTick(f.env);
+  assert.equal(verdict(id).ai_status, "judged");
+  assert.equal(reports(id).length, 1);
+});
+
+test("what it spends counts for its own cap and the whole forum's", async () => {
+  for (let index = 0; index < 20; index += 1) write(`${SCAM} number ${index}`);
+  const { neurons } = await runLookoutTick(f.env);
+  const spent = (key) => Number(f.run("SELECT value FROM site_settings WHERE key LIKE ?", key + "%")[0].value);
+  // 2,000 tokens at 3,455 and 2 x 1,000 at 21,818 neurons a million, each call rounded up.
+  assert.equal(neurons, 7 + 22 + 22);
+  assert.equal(spent("lookout.neurons_day."), neurons);
+  assert.equal(spent("ai.neurons_day."), neurons);
+});
+
+test("a pasted copy of a judged text reuses the answer for free", async () => {
+  const first = write(SCAM);
+  await runLookoutTick(f.env);
+  calls = [];
+  const copy = write("FREE ROBUX scam   click here for your prize");
+  await runLookoutTick(f.env);
+  assert.equal(calls.length, 0);
+  assert.deepEqual([reports(first).length, reports(copy).length], [1, 1]);
+});
+
+test("a raid gets shorter AI input and one heads-up an hour", async () => {
+  write("4111 1111 1111 1111 is my card number, use it");
+  for (let index = 0; index < 130; index += 1) write(`join my server ${index} pls pls`);
+  const { raid, read } = await runLookoutTick(f.env);
+  assert.deepEqual({ raid, read }, { raid: true, read: TICK_MAX_POSTS });
+  assert.equal(headsUps(), 1);
+  await runLookoutTick(f.env);
+  assert.equal(headsUps(), 1);
+});
+
+test("staff posts never count towards a raid", async () => {
+  for (let index = 0; index < 130; index += 1) write(`announcement number ${index}`, { by: ADMIN });
+  assert.equal((await runLookoutTick(f.env)).raid, false);
+});
+
+test("an edit over HTTP is read again", async () => {
+  const id = write("nice clip, well played");
+  await runLookoutTick(f.env, NOW - 30);
+  assert.equal(reports(id).length, 0);
+  assert.equal((await f.ann(`posts/${id}`, "PATCH", { body: SCAM })).status, 200);
+  assert.equal(queueLength(), 1);
+  await runLookoutTick(f.env, NOW + 60);
+  assert.equal(reports(id).length, 1);
+  assert.equal(queueLength(), 0);
+});
+
+test("while it's off an edit queues nothing", async () => {
+  f.run("DELETE FROM instance_modules");
+  f.setting("x", 1);
+  await lookAgain(f.env, null, write("nice clip, well played"));
+  assert.equal(queueLength(), 0);
+});
+
+test("without its two tables, a forum with Lookout off never notices", async (t) => {
+  f.run("DELETE FROM instance_modules WHERE id = 'lookout'");
+  f.run("DROP TABLE lookout_queue");
+  f.run("DROP TABLE lookout_verdicts");
+  const complaints = [];
+  t.mock.method(console, "error", (...words) => complaints.push(words.join(" ")));
+  const id = write("nice clip, well played");
+  assert.equal((await f.ann(`posts/${id}`, "PATCH", { body: SCAM })).status, 200);
+  await runScheduledJobs("* * * * *", f.env, async () => Response.json({}));
+  await runScheduledJobs("17 3 * * *", f.env, async () => Response.json({}));
+  assert.deepEqual(complaints.filter((line) => /lookout/i.test(line)), []);
+  assert.equal(calls.length, 0);
+});
+
+test("a new post edited before its first read is read once", async () => {
+  await lookAgain(f.env, null, write("nice clip, well played"), NOW - 1);
+  assert.equal((await runLookoutTick(f.env)).read, 1);
+  assert.deepEqual(calls.map(({ posts }) => posts), [1]);
+});
+
+test("an edit made while the AI reads the old text is read next time", async () => {
+  const id = write("nice clip, well played");
+  await runLookoutTick(f.env, NOW - 60);
+  await lookAgain(f.env, null, id, NOW - 50);
+  changeBody(id, "nice clip, really well played");
+  f.env.AI = { run: async (model, input) => {
+    changeBody(id, SCAM);
+    await lookAgain(f.env, null, id, NOW - 20);
+    return pretendAi(model, input);
+  } };
+  await runLookoutTick(f.env, NOW - 30);
+  assert.equal(reports(id).length, 0);
+  f.env.AI = { run: pretendAi };
+  await runLookoutTick(f.env, NOW);
+  assert.equal(reports(id).length, 1);
+});
+
+test("an edit with a different kind of problem is reported again, the same kind isn't", async () => {
+  const id = write(SCAM);
+  await runLookoutTick(f.env, NOW - 60);
+  const edit = async (body, at) => {
+    changeBody(id, body, at);
+    await lookAgain(f.env, null, id, at);
+    await runLookoutTick(f.env, at + 5);
+  };
+  await edit(`${SCAM} now`, NOW - 50);
+  assert.equal(reports(id).length, 1);
+  await edit(RUDE, NOW - 30);
+  assert.equal(reports(id).length, 2);
+});
+
+test("a post still uploading its picture is read once it's public", async () => {
+  const id = write(SCAM, { visibility: "hidden" });
+  f.run("UPDATE posts SET staged_at = ? WHERE id = ?", NOW, id);
+  await runLookoutTick(f.env, NOW - 60);
+  await runLookoutTick(f.env, NOW - 30);
+  assert.equal(verdict(id), undefined);
+  f.run("UPDATE posts SET visibility = 'public', staged_at = NULL WHERE id = ?", id);
+  await runLookoutTick(f.env);
+  assert.equal(reports(id).length, 1);
+  assert.equal(queueLength(), 0);
+});
+
+test("waiting posts that got hidden never block the catch-up", async () => {
+  f.env.LOOKOUT_DAILY_NEURONS = "0";
+  const hidden = Array.from({ length: CATCH_UP_MAX_POSTS }, (_, index) => write(`waiting post number ${index}`));
+  const id = write(SCAM);
+  await runLookoutTick(f.env);
+  for (const post of hidden) f.run("UPDATE posts SET visibility = 'hidden' WHERE id = ?", post);
+  f.env.LOOKOUT_DAILY_NEURONS = "3000";
+  await runLookoutTick(f.env);
+  assert.equal(verdict(id).ai_status, "judged");
+});
+
+test("a failed AI read is tried again for a few minutes, then left as failed", async () => {
+  f.env.AI = { run: async () => { throw new Error("upstream broke"); } };
+  const [id, old] = [write(SCAM), write("another scam, totally different words")];
+  await runLookoutTick(f.env);
+  assert.equal(verdict(id).ai_status, "failed");
+  f.run("UPDATE lookout_verdicts SET read_at = read_at - ? WHERE post_id = ?", FAILED_RETRY_SECONDS + 1, old);
+  f.env.AI = { run: pretendAi };
+  await runLookoutTick(f.env);
+  assert.deepEqual([verdict(id).ai_status, verdict(old).ai_status], ["judged", "failed"]);
+  assert.equal(reports(id).length, 1);
+});
+
+test("risky with no judge answer is never done, and the saved screen score is reused", async () => {
+  f.env.AI = { run: async (model, input) => {
+    if (model === JUDGE_MODEL) throw new Error("judge broke");
+    return pretendAi(model, input);
+  } };
+  const id = write(SCAM);
+  await runLookoutTick(f.env);
+  assert.equal(verdict(id).ai_status, "failed");
+  f.env.AI = { run: pretendAi };
+  calls = [];
+  await runLookoutTick(f.env);
+  assert.equal(verdict(id).ai_status, "judged");
+  assert.deepEqual(calls.map(({ model }) => model), [JUDGE_MODEL]);
+});
+
+test("a broken answer means not checked, never fine", async () => {
+  f.env.AI = { run: async () => ({ answers: {} }) };
+  const id = write(SCAM);
+  await runLookoutTick(f.env);
+  assert.equal(verdict(id).ai_status, "failed");
+  assert.equal(reports(id).length, 0);
+});
+
+test("a run that died is tried with half the posts, and one bad post can't stop it", async () => {
+  const start = write("hello there") - 1;
+  for (let index = 1; index < 30; index += 1) write(`hello there number ${index}`);
+  f.setting("lookout.cursor", start);
+  f.setting("lookout.attempt", `${start}:${TICK_MAX_POSTS}`);
+  assert.equal((await runLookoutTick(f.env)).read, TICK_MAX_POSTS / 2);
+  assert.equal((await runLookoutTick(f.env)).read, 30 - TICK_MAX_POSTS / 2);
+  f.setting("lookout.cursor", start);
+  f.setting("lookout.attempt", `${start}:1`);
+  assert.equal((await runLookoutTick(f.env)).read, 29);
+});
+
+test("the every-minute queries never read the whole posts table", () => {
+  for (const [sql, binds] of [[QUEUED_SQL, [10]], [PENDING_SQL, [10]], [RETRY_SQL, [0, 10]]]) {
+    const plan = f.run("EXPLAIN QUERY PLAN " + sql, ...binds).map(({ detail }) => detail);
+    assert.ok(!plan.some((step) => /^SCAN (p|u|v)\b(?!.*USING)/.test(step)), plan.join("\n"));
+  }
+});
+
+test("the judge can overrule a rule, except on hard numbers", () => {
+  const judge = { top: "ok", probabilities: { ok: 0.9, spam: 0, abuse: 0.05, threat: 0.05, personal_info: 0 } };
+  const threat = { kind: "threat", rule: "violence-threat", score: 0.86, evidence: "i will" };
+  const card = { kind: "personal_info", rule: "payment-card", score: 0.95, evidence: "****1111" };
+  assert.equal(decide({ rules: [threat], judge }), null);
+  assert.equal(decide({ rules: [threat], judge: null }).kind, "threat");
+  assert.equal(decide({ rules: [card], judge }).kind, "personal_info");
+  assert.equal(needsJudge({ rules: [], screen: LINES.screenEscalate }), true);
+  assert.equal(needsJudge({ rules: [], screen: LINES.screenEscalate - 0.01 }), false);
+});
+
+test("a long post keeps its head and tail, and no emoji is split", () => {
+  const clipped = clipForAi("😀".repeat(1000), 100);
+  assert.ok(clipped.includes(" [...] "));
+  assert.ok([...clipped.replace(" [...] ", "")].every((char) => char === "😀"));
+});

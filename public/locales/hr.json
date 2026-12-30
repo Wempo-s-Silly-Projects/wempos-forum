@@ -2256,7 +2256,7 @@
   "siteSettings.desc.sendWelcomeMessage": "novi članovi odmah nakon pridruživanja dobiju jednu bilješku dobrodošlice u obavijestima.",
   "siteSettings.desc.welcomeMessageText": "jedan redak običnog teksta za bilješku dobrodošlice. ostavi prazno za ugrađenu.",
   "siteSettings.desc.translationUseGemma": "Automatski prevodi objave uz Gemma 4 umjesto m2m100.",
-  "siteSettings.desc.translationOnDevice": "Objave se prevode u pregledniku svakog čitatelja besplatnim otvorenim modelima. Nema dnevnog ograničenja, a tekst nikad ne napušta njegov uređaj.",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "lijepa interpunkcija",
   "siteSettings.label.loginRequired": "prijava je obavezna",
   "siteSettings.label.inviteOnly": "samo uz pozivnicu",

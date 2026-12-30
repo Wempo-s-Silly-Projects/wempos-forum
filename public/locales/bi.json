@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "ol niu memba oli kasem wan welkam not long ol notis blong olgeta stret afta we oli joen.",
   "siteSettings.desc.welcomeMessageText": "wan laen tekis nomo blong welkam not. livim i emti blong yusum hemia we i stap finis.",
   "siteSettings.desc.translationUseGemma": "Tanislatem ol pos otomatik wetem Gemma 4, i no m2m100.",
-  "siteSettings.desc.translationOnDevice": "Ol post oli tanislet insaed long brausa blong evri rida wetem ol fri open model. I no gat limit long wan dei, mo toktok i no save lego masin blong olgeta.",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "naes saen blong raet",
   "siteSettings.label.loginRequired": "yu mas saen in",
   "siteSettings.label.inviteOnly": "invitesen nomo",

@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "नए सदस्यों को जुड़ते ही उनके नोटिफ़िकेशन में एक स्वागत नोट मिलता है।",
   "siteSettings.desc.welcomeMessageText": "स्वागत नोट के लिए एक लाइन का सादा टेक्स्ट। बिल्ट-इन वाले के लिए खाली छोड़ दें।",
   "siteSettings.desc.translationUseGemma": "m2m100 की जगह Gemma 4 से पोस्ट अपने-आप अनुवाद करें।",
-  "siteSettings.desc.translationOnDevice": "हर पढ़ने वाले के अपने ब्राउज़र में मुफ़्त ओपन मॉडल से पोस्ट का अनुवाद होता है। कोई रोज़ की सीमा नहीं, और टेक्स्ट कभी उनके डिवाइस से बाहर नहीं जाता।",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "सुंदर विराम चिह्न",
   "siteSettings.label.loginRequired": "साइन इन ज़रूरी",
   "siteSettings.label.inviteOnly": "सिर्फ़ न्योते से",

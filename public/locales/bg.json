@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "новите членове получават една бележка за добре дошли в известията си веднага след като се присъединят.",
   "siteSettings.desc.welcomeMessageText": "един ред обикновен текст за бележката. остави празно за вградената.",
   "siteSettings.desc.translationUseGemma": "Автоматичен превод на публикациите с Gemma 4 вместо m2m100.",
-  "siteSettings.desc.translationOnDevice": "Публикациите се превеждат в браузъра на всеки читател с безплатни отворени модели. Без дневен лимит, а текстът никога не напуска устройството му.",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "хубава пунктуация",
   "siteSettings.label.loginRequired": "нужен е вход",
   "siteSettings.label.inviteOnly": "само с покана",

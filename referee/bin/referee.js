@@ -22,6 +22,7 @@
 // The referee's command line. `node referee/bin/referee.js help` lists it.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { plainWords } from "../lib/args.js";
 import { buildCatalogue } from "../lib/cases.js";
 import { WORK, REFEREE_DIR, materialize, record, templatesFor } from "../lib/record.js";
 import { buildTemplates } from "../lib/world.js";
@@ -83,7 +84,7 @@ async function main() {
     const result = await recordBuild(prepared, arg("build", "development"), name, { reverse: flag("reverse") });
     console.log(`${result.stats.total} recordings in ${result.stats.seconds}s -> ${result.outDir}`);
   } else if (command === "compare") {
-    const [a, b] = rest.filter((x) => !x.startsWith("--"));
+    const [a, b] = plainWords(rest);
     const report = compareRuns(join(WORK, "runs", a), join(WORK, "runs", b));
     const out = writeReport(report, join(WORK, "reports", `${a}--${b}`));
     console.log(report.text + `\nfull report: ${out}`);
@@ -103,7 +104,7 @@ async function main() {
     process.exitCode = report.totals.open + report.totals.notBuilt > 0 ? 1 : 0;
   } else if (command === "spec") {
     const prepared = await prepare(arg("base", "development"), flag("quick"));
-    const name = rest.find((x) => !x.startsWith("--")) ?? `baseline-${prepared.dir.split("/").pop()}`;
+    const name = plainWords(rest)[0] ?? `baseline-${prepared.dir.split("/").pop()}`;
     const runDir = join(WORK, "runs", name);
     if (!existsSync(join(runDir, "recordings.jsonl"))) await recordBuild(prepared, arg("base", "development"), name);
     console.log(writeSpec(prepared.dir, runDir, arg("out", join(WORK, "spec"))));

@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "thành viên mới nhận một ghi chú chào mừng trong thông báo ngay sau khi tham gia.",
   "siteSettings.desc.welcomeMessageText": "một dòng văn bản thuần cho ghi chú chào mừng. để trống để dùng nội dung có sẵn.",
   "siteSettings.desc.translationUseGemma": "Tự động dịch bài viết bằng Gemma 4 thay vì m2m100.",
-  "siteSettings.desc.translationOnDevice": "Bài viết được dịch ngay trong trình duyệt của từng người đọc bằng các mô hình mở miễn phí. Không giới hạn mỗi ngày, và nội dung không bao giờ rời khỏi thiết bị của họ.",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "dấu câu đẹp",
   "siteSettings.label.loginRequired": "bắt buộc đăng nhập",
   "siteSettings.label.inviteOnly": "chỉ theo lời mời",

@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "yeni üyeler katılır katılmaz bildirimlerinde bir karşılama notu alır.",
   "siteSettings.desc.welcomeMessageText": "karşılama notu için tek satır düz metin. yerleşik olanı kullanmak için boş bırak.",
   "siteSettings.desc.translationUseGemma": "Gönderileri m2m100 yerine Gemma 4 ile otomatik çevir.",
-  "siteSettings.desc.translationOnDevice": "Gönderiler her okuyucunun kendi tarayıcısında ücretsiz açık modellerle çevrilir. Günlük sınır yok ve metin asla cihazından çıkmaz.",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "şık noktalama",
   "siteSettings.label.loginRequired": "giriş zorunlu",
   "siteSettings.label.inviteOnly": "yalnızca davetle",
