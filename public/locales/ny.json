@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "mamembala atsopano amalandira uthenga umodzi wolandira m'zidziwitso zawo atangolowa.",
   "siteSettings.desc.welcomeMessageText": "mzere umodzi wa mawu wamba wa uthenga wolandira. siyani opanda kanthu kuti mugwiritse ntchito omwe alipo kale.",
   "siteSettings.desc.translationUseGemma": "masulirani mapositi zokha ndi Gemma 4 m'malo mwa m2m100.",
-  "siteSettings.desc.translationOnDevice": "Zolemba zimamasuliridwa mu browser ya wowerenga aliyense ndi ma model aulere otseguka. Palibe malire a tsiku, ndipo mawu satuluka pa chipangizo chawo.",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "zizindikiro zokongola",
   "siteSettings.label.loginRequired": "muyenera kulowa",
   "siteSettings.label.inviteOnly": "oitanidwa okha",

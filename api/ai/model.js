@@ -29,6 +29,7 @@ import { withinQuota } from "./quota.js";
 const GATEWAY = "default";
 
 export const CLEF = "@cf/cloudflare/clef-flash";
+export const CLEF_JUDGE = "@cf/cloudflare/clef";
 export const M2M100 = "@cf/meta/m2m100-1.2b";
 export const GEMMA = "@cf/google/gemma-4-26b-a4b-it";
 const GRANITE = "@cf/ibm-granite/granite-4.0-h-micro";
@@ -41,6 +42,7 @@ const PRICES = Object.freeze({
   [M2M100]: [31050, 31050],
   [GEMMA]: [9091, 27273],
   [CLEF]: [3455, 0],
+  [CLEF_JUDGE]: [21818, 0],
 });
 const UNKNOWN_PRICE = Object.freeze([31818, 68182]);
 const CHARS_PER_TOKEN = 4;

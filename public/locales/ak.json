@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "nnipa foforo nya akwaaba nkra baako wɔ wɔn nkaebɔ mu ntɛm ara a wɔbɛka ho.",
   "siteSettings.desc.welcomeMessageText": "nsɛm nkyerɛwee baako ma akwaaba nkra no. gyaw no hɔ kwa na fa nea ɛwɔ hɔ dedaw di dwuma.",
   "siteSettings.desc.translationUseGemma": "Fa Gemma 4 kyerɛ nkyerɛwee ase a ɛyɛ ne ho, ɛnyɛ m2m100.",
-  "siteSettings.desc.translationOnDevice": "Wɔde AI nhwɛsoɔ a ɛyɛ kwa kyerɛ nkrataa ase wɔ ɔkenkanfoɔ biara browser mu. Da biara anohyeto biara nni hɔ, na nkyerɛwee no mfi ne mfiri so da.",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "nsɛnkyerɛnne fɛfɛ",
   "siteSettings.label.loginRequired": "ɛsɛ sɛ wohyɛn mu",
   "siteSettings.label.inviteOnly": "wɔn a wɔato nsa afrɛ wɔn nkutoo",

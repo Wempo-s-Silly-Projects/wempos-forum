@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "uudet jäsenet saavat heti liittymisen jälkeen yhden tervetuliaisviestin ilmoituksiinsa.",
   "siteSettings.desc.welcomeMessageText": "yksi rivi pelkkää tekstiä tervetuliaisviestiin. jätä tyhjäksi, niin käytetään valmista.",
   "siteSettings.desc.translationUseGemma": "Käännä viestit automaattisesti Gemma 4:llä m2m100:n sijaan.",
-  "siteSettings.desc.translationOnDevice": "Viestit käännetään jokaisen lukijan omassa selaimessa ilmaisilla avoimilla malleilla. Ei päivärajaa, eikä teksti koskaan lähde hänen laitteeltaan.",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "hieno välimerkitys",
   "siteSettings.label.loginRequired": "kirjautuminen vaaditaan",
   "siteSettings.label.inviteOnly": "vain kutsulla",

@@ -60,6 +60,16 @@ function expectAnswer(reply, status, types) {
   if (!reply.text.trim()) fail(reply, "an empty body");
 }
 
+// A file only the new build has comes back as the forum's home page wherever the
+// old one still answers. A file nobody has looks the same, so the train waits
+// for this one, but not forever.
+export function expectFile(reply, types) {
+  if (reply.status === 200 && reply.type === "text/html" && APP_ROOT.test(reply.text) && !isMaintenance(reply)) {
+    throw new OtherBuild(`${reply.label}: the forum's page came back, so the file isn't there (yet)`);
+  }
+  return expectText(reply, types);
+}
+
 export function expectText(reply, types) {
   expectAnswer(reply, 200, types);
   return reply.text;
