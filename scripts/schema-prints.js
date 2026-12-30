@@ -79,6 +79,23 @@ export function readSchema(folder) {
   }
 }
 
+// What SQLite says when it can't even prepare a change to a table. A change
+// takes along every trigger and every child table it could reach, empty ones
+// too, so a mistake several tables away can stop it: one that points at a table
+// that's gone, or at a column that isn't unique.
+function refusals(db, name) {
+  const columns = db.prepare(`PRAGMA table_info(${quoted(name)})`).all().map((column) => quoted(String(column.name)));
+  const table = quoted(name);
+  return [`DELETE FROM ${table}`, `INSERT INTO ${table} DEFAULT VALUES`, `UPDATE ${table} SET ${columns.map((column) => `${column} = ${column}`).join(", ")}`].map((sql) => {
+    try {
+      db.prepare(sql);
+      return "";
+    } catch (error) {
+      return error.message;
+    }
+  });
+}
+
 function takeApart(db, from, to) {
   const objects = db.prepare("SELECT type, name, tbl_name AS owner, sql FROM sqlite_master").all()
     .map(({ type, name, owner, sql }) => ({ type: String(type), name: String(name), owner: String(owner).toLowerCase(), sql: tidy(String(sql ?? "")) }));
@@ -102,14 +119,15 @@ function takeApart(db, from, to) {
       const children = parents.filter(({ parent }) => parent === own);
       const mentioned = parts.flatMap(({ sql: text }) => wordsOf(text)).flatMap((word) => (word === EVERYTHING ? Object.values(names) : names[word] ?? []));
       // Deleting a parent row reaches into its child tables. An empty child has
-      // nothing to reach, and a test that fills it names it. A virtual table
+      // no rows to reach (refusals() has the rest), and a test that fills it
+      // names it. A virtual table
       // keeps its data in tables named after it.
       const filled = children.filter(({ child }) => (rows.get(child)?.length ?? 0) > 0).map(({ child }) => child);
       const kept = parts.some(({ sql: text }) => /^CREATE VIRTUAL/i.test(text)) ? tables.map((table) => table.name.toLowerCase()).filter((other) => other.startsWith(`${own}_`)) : [];
       return [own, {
         // Which of its columns others point at matters even while they're
         // empty: SQLite refuses to change a parent whose key isn't unique.
-        print: sha(JSON.stringify([sql, rows.get(own), [...new Set(children.map(({ column }) => column))].sort()])),
+        print: sha(JSON.stringify([sql, rows.get(own), [...new Set(children.map(({ column }) => column))].sort(), refusals(db, name)])),
         leadsTo: [...new Set([...mentioned, ...filled, ...kept])].filter((other) => other !== own).sort(),
       }];
     })),

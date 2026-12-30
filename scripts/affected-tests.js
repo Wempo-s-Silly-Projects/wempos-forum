@@ -70,6 +70,7 @@ const RECORD_VERSION = 7;
 const CUTTER = createHash("sha256").update(readFileSync(join(HERE, "function-prints.js"))).digest("hex").slice(0, 12);
 const MODULES = `modules-${CUTTER}`;
 const MARKED = `marked-${CUTTER}`;
+const SCHEMA_READER = createHash("sha256").update(readFileSync(join(HERE, "schema-prints.js"))).digest("hex").slice(0, 12);
 const MODULE = /\.m?js$/;
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 // Node's own patterns for `node --test` (nodejs.org/api/test.html), so this
@@ -284,7 +285,7 @@ export class Hasher {
     const full = join(this.root, folder);
     if (!look(full)?.isDirectory()) return null;
     const names = this.#entries(full);
-    const file = join(this.#kept, `schema-${sha(names.map((name) => `${name} ${this.hash("c", join(folder, name))}`).join("\n"))}.json`);
+    const file = join(this.#kept, `schema-${SCHEMA_READER}-${sha(names.map((name) => `${name} ${this.hash("c", join(folder, name))}`).join("\n"))}.json`);
     try {
       return JSON.parse(readFileSync(file, "utf8"));
     } catch { /* not built yet */ }
