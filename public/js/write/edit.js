@@ -32,6 +32,7 @@ import { selectedIn } from "./quotes.js";
 // The parts of a card that its text turns into; the editor stands in for them.
 const TEXTS = [
   "post-body", "post-quote", "post-heading", "md-list", "post-body-fold", "post-mermaid", "post-translation-note", "post-codeblock", "code-toolbar",
+  "polytoria-preview",
 ].map((name) => `:scope > .${name}`).join(", ");
 
 const hiddenFor = new WeakMap();
