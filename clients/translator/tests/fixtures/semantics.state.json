@@ -1,0 +1,15 @@
+{
+  "quiet": true,
+  "missing": {},
+  "when": { "id": 77 },
+  "values": [0, 1, -1, 2.5, -2.5, 0.1, 0.2, 1e21, 123456789012, 0.0000001, 0.000001, 1.5e-9, -7, "", " ", "0", "5", " 12.50 ", "abc", "ABC", "Z", "é", "nan", "Infinity", "1e3", "1f", true, false, null, [], [5], [1, null, "x"], {}],
+  "words": ["hello", "Hello there you", " spaced out ", "", "émile", "a e i", "eee", "🙂 smile e"],
+  "items": [1, 2, 3, 4],
+  "people": [
+    { "name": { "first": "Ann", "last": "Lee" } },
+    { "type": "ghost" },
+    { "type": "cat", "name": null },
+    {},
+    { "name": { "first": "solo" } }
+  ]
+}

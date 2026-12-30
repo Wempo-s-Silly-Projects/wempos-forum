@@ -428,7 +428,14 @@ SPDX-License-Identifier = "AGPL-3.0-or-later AND CC-BY-4.0"
 # The clients' Rust workspace files, and our list of awesome lists with the
 # script that copies them (only names and addresses, nobody's text).
 [[annotations]]
-path = ["clients/**/Cargo.toml", "clients/Cargo.toml", "clients/Cargo.lock", "awesome/awesome-index.md", "awesome/pull-all.sh", "awesome/repo-list.txt"]
+path = ["clients/**/Cargo.toml", "clients/Cargo.toml", "clients/Cargo.lock", "clients/**/*.json", "clients/**/*.kts", "clients/**/gradle.properties", "clients/translator/pnpm-lock.yaml", "clients/translator/README.md", "awesome/awesome-index.md", "awesome/pull-all.sh", "awesome/repo-list.txt"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 ItsWempo"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# The website's text fonts as .ttf for the native apps (clients/fonts/build.py).
+[[annotations]]
+path = "clients/fonts/text/*.ttf"
+precedence = "override"
+SPDX-FileCopyrightText = ["2014 The Comic Neue Project Authors", "2013 The Comic Relief Project Authors"]
+SPDX-License-Identifier = "OFL-1.1"

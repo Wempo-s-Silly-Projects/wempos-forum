@@ -29,6 +29,7 @@ use reqwest::{Client, StatusCode, Url};
 use serde_json::{json, Value};
 
 use crate::error::ForumError;
+use crate::feed::{FeedPage, FeedRequest};
 use crate::models::{Notification, Session};
 use crate::CLIENT_HEADER;
 
@@ -79,9 +80,22 @@ impl ForumClient {
         body: Option<Value>,
         altcha: Option<&str>,
     ) -> Result<(StatusCode, Value), ForumError> {
+        self.send_to(method, self.url(path)?, csrf, body, altcha)
+            .await
+    }
+
+    async fn send_to(
+        &self,
+        method: reqwest::Method,
+        url: Url,
+        csrf: Option<&str>,
+        body: Option<Value>,
+        altcha: Option<&str>,
+    ) -> Result<(StatusCode, Value), ForumError> {
+        let path = url.path().to_owned();
         let mut request = self
             .http
-            .request(method, self.url(path)?)
+            .request(method, url)
             .header(ACCEPT, "application/json")
             .header("X-Wempo-Client", CLIENT_HEADER)
             .timeout(std::time::Duration::from_secs(15));
@@ -158,6 +172,23 @@ impl ForumClient {
                 current.csrf(),
                 Some(body),
                 altcha,
+            )
+            .await?;
+        if !status.is_success() {
+            return Err(ForumError::Http(status.as_u16(), session_message(&body)));
+        }
+        serde_json::from_value(body).map_err(|error| ForumError::Json(error.to_string()))
+    }
+
+    /// `GET /api/posts`: one page of the post list.
+    pub async fn feed(&self, request: &FeedRequest) -> Result<FeedPage, ForumError> {
+        let (status, body) = self
+            .send_to(
+                reqwest::Method::GET,
+                request.url(&self.origin)?,
+                None,
+                None,
+                None,
             )
             .await?;
         if !status.is_success() {

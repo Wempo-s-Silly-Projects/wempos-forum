@@ -1,0 +1,73 @@
+/*
+ * Copyright 2026 ItsWempo
+ *
+ * This file is part of Wempo's Forum.
+ *
+ * Wempo's Forum is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the
+ * GNU Affero General Public License along with this program.  If not,
+ * see <https://www.gnu.org/licenses/>.
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ * SPDX-FileCopyrightText: 2026 ItsWempo
+ */
+
+:root {
+  --desk: #f7efdc;
+  --paper: #fffaf0;
+  --ink: #24364a;
+  --muted: #52606f;
+  --line: #cbbd9f;
+  --green: #397357;
+  --on-green: #ffffff;
+  --yellow: #f3cf67;
+  --on-yellow: #24364a;
+  --link: #245f49;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --desk: #131b27;
+    --paper: #1d2836;
+    --ink: #e8e4d8;
+    --muted: #a4aeba;
+    --line: #3d4d61;
+    --green: #378255;
+    --link: #7fd0a2;
+  }
+}
+
+.screen { display: flex; flex-direction: column; flex-grow: 1; background: var(--desk); color: var(--ink); font-size: 1rem; }
+.top { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; background: var(--paper); border: 1px solid var(--line); }
+.title { font-size: 1.5rem; font-weight: 700; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { padding: 5px 12px; background: var(--desk); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; font-size: 0.875rem; }
+.chip-picked { background: var(--green); color: var(--on-green); border: 1px solid var(--green); }
+
+.page { display: flex; flex-direction: column; flex-grow: 1; overflow-y: auto; padding: 16px; }
+.column { display: flex; flex-direction: column; gap: 12px; max-width: 720px; margin: 0 auto; }
+.note { display: flex; flex-direction: column; gap: 12px; align-items: center; padding: 48px 16px; text-align: center; }
+
+.card { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; }
+.byline { display: flex; align-items: center; gap: 10px; }
+.avatar { display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; background: var(--green); border-radius: 19px; }
+.avatar-letter { color: var(--on-green); font-weight: 700; }
+.who { display: flex; flex-direction: column; flex-grow: 1; }
+.name { font-weight: 700; }
+.quiet { color: var(--muted); }
+.small { font-size: 0.8125rem; }
+.folded { line-clamp: 4; }
+
+.facts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.tag { padding: 2px 9px; background: var(--desk); color: var(--muted); border-radius: 9px; font-size: 0.8125rem; }
+.pinned { background: var(--yellow); color: var(--on-yellow); }
+.link { padding: 2px 0; color: var(--link); font-size: 0.875rem; font-weight: 700; }
+.button { padding: 9px 16px; background: var(--green); color: var(--on-green); border-radius: 10px; font-weight: 700; text-align: center; }

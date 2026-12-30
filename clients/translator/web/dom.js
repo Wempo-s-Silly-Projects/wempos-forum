@@ -1,0 +1,38 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// Runs a screen in a browser as it is, to try it without building an app.
+// `act` sends what was clicked to whoever listens with onAct().
+const { document, Node } = globalThis;
+
+let listener = () => {};
+export const onAct = (next) => { listener = next; };
+export const act = new Proxy({}, { get: (_, name) => (...given) => listener({ do: name, with: given }) });
+
+const skipped = (value) => value === null || value === undefined || value === false;
+
+export function el(tag, { on, text, class: classes, ...options } = {}, ...children) {
+  const node = document.createElement(tag);
+  if (!skipped(classes)) node.className = classes;
+  for (const [name, value] of Object.entries(options)) if (!skipped(value)) node.setAttribute(name, value === true ? "" : value);
+  for (const [event, handler] of Object.entries(on ?? {})) node.addEventListener(event, handler);
+  node.append(...[text, ...children].flat(Infinity).filter((child) => !skipped(child)).map((child) => (child instanceof Node ? child : String(child))));
+  return node;
+}

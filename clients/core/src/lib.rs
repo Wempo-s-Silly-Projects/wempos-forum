@@ -32,11 +32,13 @@
 
 pub mod altcha;
 pub mod error;
+pub mod feed;
 pub mod live;
 pub mod models;
 pub mod session;
 
 pub use error::ForumError;
+pub use feed::{Feed, FeedPage, FeedRequest};
 
 /// The version the client reports in its `X-Wempo-Client` header. Desktop
 /// self-declaration, never trusted for anything but challenge-format choice.

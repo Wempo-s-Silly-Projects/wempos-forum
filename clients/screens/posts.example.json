@@ -1,0 +1,87 @@
+{
+  "status": "ready",
+  "message": null,
+  "board": null,
+  "openPost": null,
+  "hasMore": true,
+  "loadingMore": false,
+  "posts": [
+    {
+      "id": 1,
+      "body": "welcome! this is a demo forum :3\n\nhi! this whole place is a demo, so you can see what the forum looks like with some life in it.\n\nthe people here are made up. every member, post, reply, like and vote was written for the demo, and nobody is behind those accounts.\n\nyou can look around as much as you want: open posts, poke at the boards, peek at profiles. you can't join though. sign-ups are closed here, so there's no posting or replying either.\n\nwant a real one of your own? the code is free and open source: https://github.com/Wempo-s-Silly-Projects/wempos-forum\n\nhave fun looking around!",
+      "board": "updates",
+      "createdAt": "2026-11-30T23:25:01.000Z",
+      "editedAt": null,
+      "author": {
+        "username": "Wempo",
+        "flair": null
+      },
+      "likeCount": 0,
+      "locked": false,
+      "pinnedAt": "2026-12-30T23:25:01.000Z",
+      "replyCount": 0,
+      "minutesAgo": 43204
+    },
+    {
+      "id": 104,
+      "body": "devlog 3: weather, and a big snail problem\n\nit rains now, and letters get soggy faster unless you hop under the big leaves. also the snail learned to follow you home. i didn't code that on purpose and i'm not fixing it\n\nthe ending is ||a duck||, sorry",
+      "board": "game-dev",
+      "createdAt": "2026-12-30T06:37:01.000Z",
+      "editedAt": "2026-12-30T06:37:01.000Z",
+      "author": {
+        "username": "mossgoblin42",
+        "flair": "certified swamp dweller"
+      },
+      "likeCount": 2,
+      "locked": false,
+      "pinnedAt": null,
+      "replyCount": 3,
+      "minutesAgo": 1012
+    },
+    {
+      "id": 99,
+      "body": "rainy weekend, what's everyone up to?\n\ni've got soup on, a blanket, and a list of games i'll ignore so i can play the same one again",
+      "board": "general",
+      "createdAt": "2026-12-29T04:13:01.000Z",
+      "editedAt": null,
+      "author": {
+        "username": "snaccoon",
+        "flair": "trash connoisseur"
+      },
+      "likeCount": 3,
+      "locked": true,
+      "pinnedAt": null,
+      "replyCount": 4,
+      "minutesAgo": 2596
+    },
+    {
+      "id": 96,
+      "body": "a pinned list of games made by people here?\n\nwe've got a stairs game, a spreadsheet farm and a frog on the way. would be nice to find them all in one spot",
+      "board": "suggestions",
+      "createdAt": "2026-12-27T01:49:01.000Z",
+      "editedAt": null,
+      "author": null,
+      "likeCount": 1,
+      "locked": false,
+      "pinnedAt": null,
+      "replyCount": 2,
+      "minutesAgo": 5620
+    },
+    {
+      "id": 91,
+      "body": "my first finished game!! it's about stairs\n\nyou climb them. there are signs. there is fishing on floor 6. it takes about ten minutes and it has an ending and everything. i can't believe it's done",
+      "board": "showcase",
+      "createdAt": "2026-12-25T18:37:01.000Z",
+      "editedAt": null,
+      "author": {
+        "username": "pixelpickle",
+        "flair": null
+      },
+      "likeCount": 5,
+      "locked": false,
+      "pinnedAt": null,
+      "replyCount": 4,
+      "minutesAgo": 7492
+    }
+  ]
+}
