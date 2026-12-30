@@ -64,11 +64,13 @@ export const showPictures = (page, attachments) => page.evaluate(async (pictures
   emit("place", "attachments", box, { attachments: pictures });
 }, attachments);
 
-/** Whether a finger on the middle of it would really reach it. */
+/** Whether a finger on the middle of it would really reach it; of every line, when it's a link that wraps. */
 export const canBeReached = (locator) => locator.evaluate((node) => {
-  const { left, top, width, height } = node.getBoundingClientRect();
-  const hit = document.elementFromPoint(left + width / 2, top + height / 2);
-  return width > 0 && height > 0 && (hit === node || node.contains(hit));
+  const lines = [...node.getClientRects()].filter(({ width, height }) => width > 0 && height > 0);
+  return lines.length > 0 && lines.every(({ left, top, width, height }) => {
+    const hit = document.elementFromPoint(left + width / 2, top + height / 2);
+    return hit === node || node.contains(hit);
+  });
 });
 
 /** One computed style. */

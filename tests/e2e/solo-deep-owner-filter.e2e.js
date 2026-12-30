@@ -37,7 +37,7 @@ const hashes = (count) => "#".repeat(count);
 // Ordinary words that the built-in list would hit by accident, one of them stretched.
 const ORDINARY = "a shirt, the annals and some rapping";
 // What somebody writes -> what everybody reads, with the list below.
-const LIST = ["zorvex", "plimar", "grumb*", "zub\\,tal", "shirt"].join("\n");
+const LIST = ["zorvex", "plimar", "grumb*", "zub\\,tal", "shirt", "\\b(qy+)+z"].join("\n");
 const SAMPLES = [
   ["zorvex ZorVex", `${hashes(6)} ${hashes(6)}`],
   ["my_zorvex_thing", `my_${hashes(6)}_thing`],
@@ -55,6 +55,8 @@ const SAMPLES = [
   ["zub,tal but not tal", `${hashes(7)} but not tal`],
   ["a horse in a shirt", `a horse in a ${hashes(5)}`],
   ["look \u{1F595}\u{1F3FD} up", "look # up"],
+  // The last entry could take ages on a long text, so it's never used.
+  ["qyqyz", "qyqyz"],
 ];
 
 test("the filter sees through disguises, leaves ordinary words alone, and reaches polls, names and branding", async () => {
@@ -74,6 +76,7 @@ test("the filter sees through disguises, leaves ordinary words alone, and reache
       await asks(me.person, "POST", `/api/posts/${id}/poll`, { question: "zorvex or not?", options: ["zorvex", "tea"] }, 201);
       const { poll } = await asks(reader.person, "GET", `/api/posts/${id}`);
       assert.deepEqual([poll.question, poll.options.map(({ label }) => label)], [`${hashes(6)} or not?`, [hashes(6), "tea"]]);
+      await isTold(me.person, 400, "can't be used here", "PUT", "/api/me/pronouns", { pronouns: "prezorvexing" });
       // A name can't be masked, so it's refused, also in the middle of a word.
       const tag = (slug, label) => isTold(owner, 400, "that tag is not allowed.", "POST", "/api/admin/tags", { slug, label });
       await tag("prezorvexing", "fine");

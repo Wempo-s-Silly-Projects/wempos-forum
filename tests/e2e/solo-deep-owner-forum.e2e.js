@@ -296,6 +296,7 @@ test("a forum that needs signing in tells a guest nothing it wrote, not even its
       await guest.goto("/about");
       await set(owner, "global_notice", notice);
       await set(owner, "min_username_length", 4);
+      await set(owner, "privacy_policy_url", "https://example.org/privacy");
       await set(owner, "login_required", true);
       const settings = async (person) => (await callAs(person, "GET", "/api/site")).data;
       assert.equal((await settings(me.person)).settings.global_notice, notice);
@@ -312,6 +313,7 @@ test("a forum that needs signing in tells a guest nothing it wrote, not even its
       // The page itself carries the settings a guest needs to sign up, and no more.
       const shell = (await textOf(guest, "/signin")).text;
       assert.ok(shell.includes("login_required") && shell.includes("min_username_length"), "what the sign-up form needs");
+      assert.ok(shell.includes("https://example.org/privacy"), "what somebody agrees to when they join");
       assert.equal(shell.includes(notice), false, "the notice is in the page a guest gets");
       // What may be kept for everybody on an open forum is only this member's now.
       const kept = await me.person.page.evaluate(async (id) => {
@@ -324,7 +326,7 @@ test("a forum that needs signing in tells a guest nothing it wrote, not even its
     });
   } finally {
     await guest.close();
-    await putBack("global_notice", "min_username_length", "login_required");
+    await putBack("global_notice", "min_username_length", "login_required", "privacy_policy_url");
   }
 });
 

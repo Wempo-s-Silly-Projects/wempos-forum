@@ -204,6 +204,7 @@ test("a player starts where its link says, waits for you when things may not mov
       assert.equal(await kindOf(address), kind, address);
     }
     await showText(page, "[ a model ](/files/robot.glb)");
+    await card.locator(".embed-model-name").waitFor();
     assert.deepEqual(await texts(card.locator(".embed-model-name, .embed-original")), ["a model", "a model"]);
 
     await page.evaluate(() => {

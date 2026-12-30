@@ -27,6 +27,8 @@
 // Writing a check? Keep one forum running and re-run a spec in seconds:
 //   pnpm e2e --serve me      starts a forum and leaves it up (Ctrl+C stops it)
 //   pnpm e2e --use me posts  runs specs against it
+// Then run it a few times with E2E_LATE_MS=400: every answer comes up to that
+// much late and the pages are slower, so a check that looks too early fails here and not on GitHub.
 //
 // There are two kinds of spec. Most try every action as a visitor, member,
 // admin or owner, on one forum whose people are made first (tests/e2e/people.js).

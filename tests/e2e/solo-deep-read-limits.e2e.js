@@ -92,7 +92,7 @@ test("settings for writers: members pick saved replies but don't manage them, a 
       );
       const bioOf = async (person) => (await asks(person, "GET", `/api/search?q=${shyName}`)).users.find(({ username }) => username === shyName)?.bio;
       assert.equal(await bioOf(me), secret, "shown while nobody may hide");
-      await withSettings({ canned_replies_groups: "members", allow_users_to_hide_profile: true, editing_grace_period: 300, editing_grace_period_max_diff: 100 }, async () => {
+      await withSettings({ canned_replies_groups: "members", allow_users_to_hide_profile: true, editing_grace_period: 300, editing_grace_period_max_diff: 100, post_edit_time_limit: 60 }, async () => {
         const { canManage } = await asks(me, "GET", "/api/canned-replies");
         assert.equal(canManage, false, "a member may pick, not manage");
         await asks(me, "GET", "/api/admin/canned-replies", {}, 403);
@@ -106,6 +106,12 @@ test("settings for writers: members pick saved replies but don't manage them, a 
         const [mine] = await putPosts([{ by: myId, body: "good mornin" }]);
         await asks(me, "PATCH", `/api/posts/${mine}`, { body: "good morning" });
         assert.deepEqual(await edits(mine), [], "your own small fix right away isn't");
+        const [liked, half, old] = await putPosts([{ by: myId, body: "good evenin" }, { by: myId, body: "half an hour ago", age: 1800 }, { by: myId, body: "too long ago", age: 3700 }]);
+        await changeRows(["INSERT INTO reactions (post_id, user_id, value, created_at) VALUES (?, ?, 'like', ?)", liked, shyId, now()]);
+        await asks(me, "PATCH", `/api/posts/${liked}`, { body: "good evening" });
+        assert.deepEqual(await edits(liked), ["good evenin"], "somebody liked it as it was");
+        await asks(me, "PATCH", `/api/posts/${half}`, { body: "half an hour ago, edited" });
+        await saysNo(me, "PATCH", `/api/posts/${old}`, { body: "too late" }, 403, /too old to edit/);
       });
     });
   } finally {

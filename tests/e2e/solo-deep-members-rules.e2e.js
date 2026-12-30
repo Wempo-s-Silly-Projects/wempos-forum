@@ -34,10 +34,17 @@ test("a password needs enough different characters, and a hidden profile is in n
   const { person, username } = await freshMember("hider");
   await person.run("forum-rules", async () => {
     const id = await userId(person, username);
-    await withSettings({ password_unique_characters: 6, allow_users_to_hide_profile: true }, async () => {
+    const hide = "/api/me/hide-profile";
+    await turnedDown(person, "hiding where nobody may", "PUT", hide, { hidden: true }, 403, "isn't turned on here");
+    await does(person, "PUT", hide, { hidden: false });
+    const reserved = unique("chief");
+    await withSettings({ password_unique_characters: 6, allow_users_to_hide_profile: true, reserved_usernames: `${reserved}*` }, async () => {
       const visitor = await Person.open("visitor-same-letters");
       await visitor.run("same-letters", async () => {
         await visitor.goto("/signin");
+        const join = (name) => ({ username: name, password: PASSWORD, region: "", age: { birthYear: 1990, birthMonth: 5 }, consent: { country: "CA", agree: true } });
+        // The * stands for nothing, too.
+        for (const name of [reserved, `${reserved}_2`]) await turnedDown(visitor, name, "POST", "/api/auth/register", join(name), 400, "isn't allowed");
         await fillSignUp(visitor, { username: unique("same"), password: "abcdeabcdeabcde" });
         visitor.allow({ method: "POST", path: /^\/api\/auth\/register$/, status: 400 });
         await expectRefusal(visitor, await submitSignUp(visitor), 400, /^your password needs at least 6 different characters here\.$/, "five different letters");
@@ -50,6 +57,8 @@ test("a password needs enough different characters, and a hidden profile is in n
       await does(person, "PUT", "/api/me/hide-profile", { hidden: true });
       const listed = async (who, more = "") => (await reads(who, `/api/user-directory?name=${username}${more}`)).members.length;
       assert.equal(await listed(person), 1, "the member can't find themselves");
+      const own = await reads(person, `/api/users/${username}`);
+      assert.deepEqual([own.hidden, own.username], [undefined, username], "their own profile is hidden from them");
       for (const who of ["member_a", null]) {
         await seenBy(who, "hidden-in-lists", async (other) => {
           await other.goto("/about");
