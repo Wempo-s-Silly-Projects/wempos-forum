@@ -78,6 +78,52 @@ test("a board, your own posts, and a post with its replies", async () => {
   assert.match(opened, /role-badge-you/);
 });
 
+test("saved posts, for the member they belong to", async () => {
+  const { open, post, run } = await pages();
+  post(1, BOB, { body: "worth keeping" });
+  assert.match(await open("/bookmarks", ANN), /class="empty-state"/);
+  run("INSERT INTO bookmarks (user_id, post_id, created_at) VALUES (?, 1, ?)", ANN, NOW);
+  const saved = await open("/bookmarks", ANN);
+  assert.match(saved, /<h2>[^<]+<\/h2><p class="muted">[^<]+<\/p><div class="post-list"><article/);
+  assert.match(saved, /worth keeping/);
+  assert.doesNotMatch(await open("/bookmarks", BLOCKED), /worth keeping/);
+  assert.match(await open("/bookmarks"), /class="button button-secondary" href="\/signin"/);
+  assert.equal(await open("/bookmarks?folder=1", ANN), "", "a folder is the app's");
+  run("UPDATE posts SET visibility = 'hidden' WHERE id = 1");
+  assert.doesNotMatch(await open("/bookmarks", ANN), /worth keeping/);
+});
+
+test("the leaderboard, with points when the forum has them", async () => {
+  const { open, post, switchOn } = await pages();
+  assert.match(await open("/leaderboard"), /class="empty-state"/);
+  post(1, ANN);
+  const plain = await open("/leaderboard");
+  assert.match(plain, /<table class="leaderboard-table" aria-label="[^"]+">/);
+  assert.match(plain, /<td class="leaderboard-rank">#1<\/td><td><a class="leaderboard-name" href="\/users\/Ann">Ann<\/a><\/td>/);
+  assert.doesNotMatch(plain, /leaderboard-points/);
+  switchOn("discourse-gamification");
+  assert.match(await open("/leaderboard", BOB), /leaderboard-points.*leaderboard-score/s);
+});
+
+test("a profile: the name, the picture's place and the bio", async () => {
+  const { open, post, run } = await pages();
+  post(1, ANN);
+  run("UPDATE users SET bio = ? WHERE id = ?", "i <3 </main> ducks", ANN);
+  const profile = await open("/users/Ann");
+  assert.match(profile, /<h1 class="page-heading profile-name">Ann<\/h1>/);
+  assert.match(profile, /<p class="profile-bio">i &lt;3 &lt;\/main&gt; ducks<\/p>/);
+  assert.equal(await open("/users/Nobody_here"), "");
+  assert.doesNotMatch(await open("/users/Ann", BLOCKED), /ducks/, "Ann and Blo blocked each other");
+  run("INSERT INTO bans (user_id, reason, created_at) VALUES (?, 'x', ?)", ANN, NOW);
+  assert.equal(await open("/users/Ann"), "", "the ban's countdown is the app's");
+});
+
+test("an invite: a guest gets the way in, a member goes home", async () => {
+  const { open } = await pages();
+  assert.match(await open("/join?ref=Ann"), /^<div class="first-screen"[^>]*><section class="panel join-panel"><h1>[^<]+<\/h1><p>[^<]+<\/p><a class="button" href="\/signin">/);
+  assert.equal(await open("/join?ref=Ann", BOB), "");
+});
+
 test("only what this visitor may read", async () => {
   const { open, post } = await pages();
   post(1, ANN, { body: "ann wrote this" });
@@ -161,7 +207,7 @@ test("a page with everything in it stays within the database's limit", async () 
     queries += 1;
     return batch(statements);
   };
-  for (const path of ["/", "/c/help", "/mine", "/posts/1", "/signin"]) {
+  for (const path of ["/", "/c/help", "/mine", "/bookmarks", "/leaderboard", "/users/Ann", "/join", "/posts/1", "/signin"]) {
     for (const userId of [null, ANN, ADMIN]) {
       queries = 0;
       await open(path, userId);

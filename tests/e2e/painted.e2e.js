@@ -107,6 +107,32 @@ test("the app takes over in one step: never empty, never double, nothing asked t
   }
 });
 
+test("saved posts, a profile, the leaderboard and an invite: painted once, then the app's own", async () => {
+  await author.expectStatus(200, "PUT", `/api/posts/${post.id}/bookmark`);
+  const signedIn = await author.page.context().cookies();
+  const pages = [
+    ["/bookmarks", signedIn, ".post-card", /painted before scripts/, "/api/me/bookmarks"],
+    ["/users/e2epaint", [], ".profile-name", /e2epaint/, "/api/users/e2epaint"],
+    ["/leaderboard", [], ".leaderboard-table", /e2epaint/, "/api/leaderboard"],
+    ["/join?ref=e2epaint", [], ".join-panel", /\S/, null],
+  ];
+  for (const [path, cookies, part, words, read] of pages) {
+    const painted = await paintedPage(path, cookies);
+    assert.match(await painted.page.locator(`#main-content .first-screen ${part}`).first().innerText(), words, path);
+    await painted.close();
+    const { page, close } = await visitor(PHONE);
+    await page.context().addCookies(cookies);
+    const asked = [];
+    page.on("request", (request) => asked.push(new URL(request.url()).pathname));
+    await page.goto(BASE_URL + path);
+    await page.locator(".first-screen").waitFor({ state: "detached" });
+    await page.locator(`#main-content ${part}`).first().waitFor();
+    assert.equal(await page.locator(`#main-content ${part}`).count(), 1, path);
+    assert.ok(!asked.includes(read), `${path} asked for ${read} again`);
+    await close();
+  }
+});
+
 test("a name typed before the app was ready is still there after", async () => {
   const { page, close } = await visitor(PHONE);
   let letGo;
