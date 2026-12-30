@@ -136,6 +136,21 @@ function prepare(root, state) {
   state.lock = lock;
 }
 
+// What a commit's own "test" command does before the tests, such as "node
+// scripts/vendor-fetch.mjs && node --test". Without it those tests fail on both
+// sides, and a comparison of two broken tests proves nothing.
+export function stepsBeforeTests(packageJson) {
+  const steps = String(JSON.parse(packageJson).scripts?.test ?? "").split(" && ");
+  const tests = steps.findIndex((step) => /\bnode\b.* --test\b/.test(step));
+  return steps.slice(0, Math.max(tests, 0));
+}
+
+function getReady(root) {
+  for (const step of stepsBeforeTests(readFileSync(join(root, "package.json"), "utf8"))) {
+    execFileSync("sh", ["-c", step], { cwd: root, stdio: "pipe" });
+  }
+}
+
 // The Worker was worker.mjs once, then TypeScript for a while, and is worker.js now.
 function isPlainJavaScript(root, commit) {
   const files = git(root, "ls-tree", "--name-only", commit).split("\n");
@@ -160,6 +175,7 @@ async function replay(options, shard, report) {
     git(root, "checkout", "--force", "--detach", commit);
     git(root, "clean", "-fd");
     prepare(root, state);
+    getReady(root);
   };
   let at = "";
   for (const commit of shard) {

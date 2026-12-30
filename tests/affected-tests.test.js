@@ -27,6 +27,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { choose, findTests, Hasher, plan, runJobs, runsOf, runTests } from "../scripts/affected-tests.js";
+import { stepsBeforeTests } from "../scripts/check-proof.js";
 import { canFollow } from "../scripts/program-trace.js";
 import { wordsOf } from "../scripts/sql-words.js";
 
@@ -632,4 +633,12 @@ test("only SQL that names its tables is tied to them", () => {
   for (const sql of ["PRAGMA table_list", "PRAGMA foreign_key_check", "PRAGMA main.user_version", "SELECT * FROM pragma_table_list", "VACUUM", "select * from SQLITE_SCHEMA", "ATTACH 'x' AS y"]) {
     assert.deepEqual(wordsOf(sql), ["*"], sql);
   }
+});
+
+test("the proof first does what an old commit's own test command did", () => {
+  const steps = (command) => stepsBeforeTests(JSON.stringify({ scripts: { test: command } }));
+  assert.deepEqual(steps("node scripts/vendor-fetch.mjs && node --test"), ["node scripts/vendor-fetch.mjs"]);
+  assert.deepEqual(steps("node --test"), []);
+  assert.deepEqual(steps("node --no-warnings --test tests/"), []);
+  assert.deepEqual(stepsBeforeTests("{}"), []);
 });
