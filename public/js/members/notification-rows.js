@@ -125,10 +125,10 @@ function drawRow(row) {
 }
 
 /** [{ title, rows }]: a new part whenever the day changes; rows without a date stay where they are. */
-function days(rows) {
+function days(rows, hasDays) {
   const parts = [];
   for (const row of rows) {
-    const day = dayOf(row.createdAt);
+    const day = hasDays ? dayOf(row.createdAt) : null;
     if (!parts.length || (day && day !== parts.at(-1).day)) {
       parts.push({ day, title: day && el("h2", { class: "notification-day", data: { day }, text: t(DAYS[day]) }), rows: [] });
     }
@@ -155,8 +155,9 @@ function unreadSwitch(parts) {
   return el("div", { class: "notifications-filter" }, el("label", { class: "notifications-unread-only" }, box, el("span", { text: t("bell.unreadOnly") })), status);
 }
 
-export function notificationsPanel({ notifications }) {
-  const parts = days(groupReplies(notifications ?? []));
+/** The server draws the first `most` rows, without days: it doesn't know the reader's midnight. */
+export function notificationsPanel({ notifications }, { most, hasDays = true } = {}) {
+  const parts = days(groupReplies(notifications ?? []).slice(0, most), hasDays);
   return el("section", { class: "panel notifications-panel" }, heading(t("bell.label")), parts.length
     ? [unreadSwitch(parts), parts.map(({ title, rows }) => [title, rows.map(({ node }) => node)]), actionButton("mark-notifications-read", t("bell.markAllRead"), "button button-secondary")]
     : el("p", { class: "empty-state", text: t("bell.empty") }));

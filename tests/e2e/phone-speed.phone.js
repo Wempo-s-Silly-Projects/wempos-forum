@@ -107,9 +107,12 @@ before(async () => {
   line.leadTo(forum.baseUrl);
   line.isSlow = false;
   await openBrowser({ ...forum, baseUrl: line.baseUrl });
-  await ownerIsSetUp();
-  await seed();
-  await closeBrowser();
+  try {
+    await ownerIsSetUp();
+    await seed();
+  } finally {
+    await closeBrowser();
+  }
   line.isSlow = true;
 });
 after(async () => {
@@ -218,11 +221,14 @@ test("every page is fast on a slow phone", async (t) => {
 
 test("coming back while the offline copy still downloads is fast too", async () => {
   const { page, errors, close } = await phone(await launch(), POST);
+  const from = line.log.length;
   try {
     await page.goto(line.baseUrl + "/", { waitUntil: "commit" });
     const deadline = performance.now() + WAIT_MS;
     // The line notes a file when it starts to send it.
-    while (!line.log.at(-1)?.path.startsWith(REST_PACK) && performance.now() < deadline) await page.waitForTimeout(20);
+    const download = () => line.log.slice(from).find(({ path }) => path.startsWith(REST_PACK));
+    while (!download() && performance.now() < deadline) await page.waitForTimeout(20);
+    assert.equal(download()?.isDone, false, "the offline copy is on its way");
     const back = await visit(page, `/posts/${newest}`);
     report(`\n${BROWSER}, back during the offline download: ${back.ms} ms`);
     assert.deepEqual(errors, []);

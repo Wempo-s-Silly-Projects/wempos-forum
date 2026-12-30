@@ -72,7 +72,7 @@ function usersTable(asked, members) {
 
 const usersSearch = ({ order, period, name }) => el("form", { class: "user-directory-search", role: "search", data: { form: "user-directory-search" } },
   el("input", { type: "hidden", name: "order", value: order }), el("input", { type: "hidden", name: "period", value: period }),
-  el("input", { type: "search", name: "name", maxlength: 32, "aria-label": t("userDirectory.searchLabel"), placeholder: t("userDirectory.searchLabel"), value: name }),
+  el("input", { id: "user-directory-name", type: "search", name: "name", maxlength: 32, "aria-label": t("userDirectory.searchLabel"), placeholder: t("userDirectory.searchLabel"), value: name }),
   el("button", { type: "submit", text: t("userDirectory.searchButton") }));
 
 export const usersPath = ({ order, period, page, query: name }) => address("/api/user-directory", usersQuery({ order, period, page, name }));
@@ -103,7 +103,7 @@ const nextPage = (href) => el("a", { class: "user-directory-next", href, text: t
 
 const FILTER_WORDS = "board:<slug> by:<name> solved:yes|no replies:none|some after:yyyy-mm-dd before:yyyy-mm-dd order:new|active";
 const filterForm = (query) => el("form", { class: "user-directory-search", role: "search", data: { form: "list-filter" } },
-  el("input", { type: "search", name: "q", maxlength: FILTER_CHARS, "aria-label": t("filter.inputLabel"), value: query }),
+  el("input", { id: "list-filter-words", type: "search", name: "q", maxlength: FILTER_CHARS, "aria-label": t("filter.inputLabel"), value: query }),
   el("button", { type: "submit", class: "button", text: t("common.search") }));
 
 export const filterPath = ({ query: q, page }) => address("/api/list-filter", { q, page });

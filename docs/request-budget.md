@@ -93,7 +93,7 @@ A first visit used to ask for every script on its own. Now `js/boot-loader.js` f
 
 - One build never mixes with another: a tab keeps the build that served it, and an old tab that needs a script nobody has any more loads the page again.
 - Without a service worker, or without the archives, the same files load one by one.
-- A script the app loads on nearly every visit, but only on demand, belongs in `EARLY` in `scripts/app-pack.js`. `tests/e2e/start-up.e2e.js` fails when a home page fetches one on its own. `pnpm e2e:phone` holds every main page to a time, a size and a number of requests on a slow phone.
+- A script the app loads on nearly every visit, but only on demand, belongs in `EARLY` in `scripts/app-pack.js`. `tests/e2e/start-up.e2e.js` fails when a home page fetches one on its own. `pnpm e2e:phone` opens the pages listed in `tests/e2e/phone-speed.phone.js` on a slow phone: a first visit has a most for its time, size and number of requests, a return visit for its time.
 
 ## Database writes: reading is free
 

@@ -82,7 +82,7 @@ export const PAGE_SCREENS = Object.freeze({
   "full-search": (route, found) => [fullSearchTop(route), fullSearchChoices(route), route.query && fullSearchList(first(found, "posts", MOST.results))],
   profile: (_, member, user) => profile(member, user),
   settings: (_, __, user, { url }) => settings(user, url),
-  notifications: (_, answer, user) => (user ? [notificationsPanel(first(answer, "notifications"))]
+  notifications: (_, answer, user) => (user ? [notificationsPanel(answer, { most: MOST.rows, hasDays: false })]
     : signInPrompt(heading(t("notificationsPage.title")), t("notificationsPage.signInPrompt"))),
   bookmarks: ({ folder = null }, answer, user, { extra }) => (user ? saved(folder, answer, user, extra)
     : signInPrompt(heading(t("feed.savedTitle"), 2), t("feed.signInSaved"))),

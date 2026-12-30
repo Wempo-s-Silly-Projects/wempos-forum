@@ -49,6 +49,7 @@ const LIBRARY_COPIES = "/cdn-copy"; // api/cdn-copy.js
 const LIBRARY_WAIT_MS = 5000;
 const TOGETHER_MS = 50;
 const LONGEST_TOGETHER_MS = 200;
+const LONGEST_TURN_MS = 1000;
 const HEAD_CHARS = 256 * 1024;
 const SHORTEST_COMMIT = 7;
 const TYPES = { js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8", json: "application/json", svg: "image/svg+xml" };
@@ -307,7 +308,8 @@ async function library(request) {
 }
 
 // Asked after a file came in, so a deploy in between shows. Files that come in
-// together share one question, and so do those that come while one is under way.
+// together share one question, and so do those that come while one is under way,
+// unless that one takes too long.
 let question = null;
 let underway = Promise.resolve();
 let coming = 0;
@@ -320,8 +322,10 @@ async function allTogether() {
   }
 }
 
+const itsTurn = () => Promise.race([underway, new Promise((wake) => { setTimeout(wake, LONGEST_TURN_MS); })]);
+
 async function isStillLive(build) {
-  question ??= Promise.all([underway, allTogether()]).then(() => {
+  question ??= Promise.all([itsTurn(), allTogether()]).then(() => {
     question = null;
     const asked = liveBuild();
     underway = asked.catch(() => {});

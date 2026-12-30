@@ -172,9 +172,9 @@ test("every other page people land on shows what it's about", async () => {
     ["/notifications", null, [/href="\/signin"/]],
     ["/bookmarks", BOB, [/saved-folders/, /a cat &lt;b&gt;/]],
     ["/bookmarks", null, [/href="\/signin"/]],
-    ["/users", null, [/user-directory-table/, /href="\/users\/Bob"/]],
+    ["/users", null, [/<input id="user-directory-name"/, /user-directory-table/, /href="\/users\/Bob"/]],
     ["/leaderboard", null, [/leaderboard-table/, />Ann</]],
-    ["/filter?q=board:help", null, [/list-filter-syntax/, /href="\/posts\/1"/]],
+    ["/filter?q=board:help", null, [/<input id="list-filter-words"/, /list-filter-syntax/, /href="\/posts\/1"/]],
     ["/top", null, [/top-lists/, /href="\/posts\/1"/]],
     ["/tags", null, [/tag-index/]],
     ["/rules", null, [/<h2>/]],
@@ -192,6 +192,21 @@ test("every other page people land on shows what it's about", async () => {
     assert.doesNotMatch(screen, /the butler|did it|<b>story|<i>cats/, path);
     assert.doesNotMatch(screen, /<button(?![^>]* disabled)/, `${path}: nothing can be pressed yet`);
   }
+});
+
+test("the notifications page counts replies before it's cut short, and leaves the days to the app", async () => {
+  const { open, post, run } = await pages();
+  const tell = (postId, minutesAgo, readAt = NOW) => run("INSERT INTO notifications (user_id, target_post_id, created_at, read_at) VALUES (?, ?, ?, ?)",
+    ANN, postId, NOW - minutesAgo * 60, readAt);
+  for (let id = 1; id <= 22; id += 1) post(id, ANN);
+  tell(1, 1);
+  for (let id = 2; id <= 22; id += 1) tell(id, id);
+  tell(1, 30, null);
+  const screen = await open("/notifications", ANN);
+  const rows = screen.match(/<button[^>]*notification-item[^>]*>/g);
+  assert.equal(rows.length, 20);
+  assert.match(rows[0], /notification-group notification-unread/);
+  assert.doesNotMatch(screen, /notification-day/);
 });
 
 test("a small page shows a reader only what the API would", async () => {

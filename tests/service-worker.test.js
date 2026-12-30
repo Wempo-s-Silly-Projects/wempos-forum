@@ -193,7 +193,7 @@ test("a deploy in the middle: the rest is dropped, and an open tab never gets th
 
 test("files that trickle in share questions about the live build: one at a time, each asked after its file", async () => {
   const server = fakeServer(OLD);
-  const worker = startWorker(server, fakeCaches(), OLD);
+  const worker = startWorker(server, fakeCaches(), OLD, [], 1000);
   await worker.install();
   await textOf(worker.page("a"));
   let open = 0;
@@ -221,6 +221,28 @@ test("files that trickle in share questions about the live build: one at a time,
   isAnswerSlow = false;
   server.build = NEW;
   assert.equal((await worker.file("a", "/js/five.js")).type, "error", "a deploy after the last question still shows");
+});
+
+test("a question that gets no answer doesn't hold up the files after it", async () => {
+  const server = fakeServer(OLD);
+  const worker = startWorker(server, fakeCaches(), OLD);
+  await worker.install();
+  await textOf(worker.page("a"));
+  let answer = () => {};
+  let isFirst = true;
+  server.files = async (path) => {
+    if (path !== "/api/version" || !isFirst) return null;
+    isFirst = false;
+    await new Promise((done) => { answer = done; });
+    return null;
+  };
+  const from = server.asked.length;
+  const stuck = textOf(worker.file("a", "/js/one.js"));
+  while (!server.asked.slice(from).includes("/api/version")) await pause(10);
+  const later = await Promise.race([textOf(worker.file("a", "/js/two.js")), pause(3000)]);
+  answer();
+  assert.equal(later, `/js/two.js of ${OLD}`);
+  assert.equal(await stuck, `/js/one.js of ${OLD}`);
 });
 
 test("files asked for together are checked together, also when one takes longer", async () => {
