@@ -89,7 +89,7 @@ test("a draft follows a member to another device, can be thrown away there, and 
     assert.equal(await box(tablet).inputValue(), "", "thrown away everywhere");
     const final = `${unique("whole")} thought`;
     await saves(tablet, "keeping a second draft", "PUT", route, () => box(tablet).fill(final));
-    await replyInThread(tablet, threadId, final);
+    await saves(tablet, "sending it, which throws the draft away", "DELETE", route, () => replyInThread(tablet, threadId, final));
     await tablet.expectClean("sending a kept draft");
     await tablet.close();
     const after = await opens("desktop");
