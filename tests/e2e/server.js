@@ -24,8 +24,8 @@
 // are random per run, the CAPTCHA is off, and rate limits are raised so one
 // machine can play several members.
 import { spawn, spawnSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { generateKeyPairSync, randomBytes } from "node:crypto";
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -90,16 +90,36 @@ async function untilUp(baseUrl, child, log, isHttps) {
   throw new Error("the forum didn't start:\n" + log());
 }
 
+// Phone notifications are on with keys made for this run only. Nothing is ever
+// sent: no check leaves a device on the list when it presses the test button.
+function pushVars() {
+  const { privateKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  const { x, y, d } = privateKey.export({ format: "jwk" });
+  const point = Buffer.concat([Buffer.of(4), Buffer.from(x, "base64url"), Buffer.from(y, "base64url")]);
+  return { VAPID_PUBLIC_KEY: point.toString("base64url"), VAPID_PRIVATE_KEY: d, VAPID_SUBJECT: "https://forum.localhost" };
+}
+
+// Two hosts of one site, like wempos-forum.com and admin.wempos-forum.com: the
+// admin sign-in handoff refuses a trip between unrelated sites. Chromium sends
+// every *.localhost name to this machine by itself.
+function adminHostVars(port) {
+  return { SITE_ORIGIN: `http://forum.localhost:${port}`, ADMIN_ORIGIN: `http://admin.forum.localhost:${port}`, ...pushVars() };
+}
+
 /**
- * Starts the forum; answers { baseUrl, setupSecret, stop }. extraVars: settings
- * this forum has and the usual one doesn't. fill(persistDir) may put rows in
- * the migrated databases before the forum opens (scripts/live-soak.js).
+ * Starts the forum; answers { baseUrl, setupSecret, persistDir, stop }.
+ * extraVars: settings this forum has and the usual one doesn't. fill(persistDir)
+ * may put rows in the migrated databases before the forum opens
+ * (scripts/live-soak.js). adminHost: the admin panel gets its own host, as on
+ * the live site; its address comes back as adminUrl.
  */
-export async function startForum(extraVars = {}, fill = null) {
+export async function startForum(extraVars = {}, fill = null, { adminHost = false } = {}) {
   const persistDir = mkdtempSync(join(tmpdir(), "wempos-e2e-"));
   // Next to wrangler.toml, so its relative paths still work.
   const configPath = join(ROOT, `.wrangler-e2e-${process.pid}.toml`);
-  const toml = readFileSync(join(ROOT, "wrangler.toml"), "utf8").replace(/^(\s*limit\s*=\s*)\d+/gm, `$1${RAISED_LIMIT}`) + LIVE_HUB;
+  const toml = readFileSync(join(ROOT, "wrangler.toml"), "utf8")
+    .replace(/^(\s*limit\s*=\s*)\d+/gm, `$1${RAISED_LIMIT}`)
+    .replace(/^main = "worker\.js"$/m, 'main = "tests/e2e/worker-with-door.js"') + LIVE_HUB;
   let child = null;
   const stop = async () => {
     if (child?.pid && child.exitCode === null) {
@@ -124,7 +144,7 @@ export async function startForum(extraVars = {}, fill = null) {
     const certificate = process.env.E2E_CERTIFICATE;
     const protocol = certificate ? "https" : "http";
     const baseUrl = `${protocol}://127.0.0.1:${port}`;
-    const vars = { PASSWORD_PEPPER: secret(), SETUP_SECRET: setupSecret, CAPTCHA: "off", SITE_ORIGIN: baseUrl, ...extraVars };
+    const vars = { PASSWORD_PEPPER: secret(), SETUP_SECRET: setupSecret, CAPTCHA: "off", SITE_ORIGIN: baseUrl, ...(adminHost ? adminHostVars(port) : {}), ...extraVars };
     let output = "";
     child = spawn(process.execPath, [
       WRANGLER, "dev", "--local", "--config", configPath, "--persist-to", persistDir, "--port", String(port),
@@ -132,11 +152,19 @@ export async function startForum(extraVars = {}, fill = null) {
       "--show-interactive-dev-session=false", ...Object.entries(vars).flatMap(([key, value]) => ["--var", `${key}:${value}`]),
       ...(certificate ? ["--https-key-path", join(certificate, "key.pem"), "--https-cert-path", join(certificate, "cert.pem")] : []),
     ], { cwd: ROOT, env: CHILD_ENV, stdio: ["ignore", "pipe", "pipe"], detached: true });
-    const keep = (chunk) => { output = (output + chunk).slice(-LOG_CHARS); };
+    // The whole log stays next to the screenshots: only there does the forum say why it answered 500.
+    const logFile = join(ROOT, ".e2e-out", `forum-${port}.log`);
+    mkdirSync(join(ROOT, ".e2e-out"), { recursive: true });
+    const keep = (chunk) => {
+      output = (output + chunk).slice(-LOG_CHARS);
+      appendFileSync(logFile, chunk);
+    };
     child.stdout.on("data", keep);
     child.stderr.on("data", keep);
     await untilUp(baseUrl, child, () => output, Boolean(certificate));
-    return { baseUrl, setupSecret, stop };
+    return adminHost
+      ? { baseUrl: vars.SITE_ORIGIN, adminUrl: vars.ADMIN_ORIGIN, setupSecret, persistDir, stop }
+      : { baseUrl, setupSecret, persistDir, stop };
   } catch (error) {
     await stop();
     throw error;
