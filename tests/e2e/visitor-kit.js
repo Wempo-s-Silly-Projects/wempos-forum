@@ -94,6 +94,8 @@ export async function signOut(person) {
   const answer = await person.write("POST", /^\/api\/auth\/logout$/, () =>
     person.page.locator('#account-actions .nav-account [data-action="logout"]').click());
   assert.equal(answer.status, 204, "signing out");
+  // Then the forum opens its front page by itself: going elsewhere before that would be cut off.
+  await expectSignedOut(person);
 }
 
 export async function userId(person, username) {
