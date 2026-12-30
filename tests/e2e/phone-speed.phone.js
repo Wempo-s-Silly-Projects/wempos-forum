@@ -126,7 +126,7 @@ after(async () => {
 const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/proxy/i.test(name)));
 
 async function launch({ hasCdn = true } = {}) {
-  const options = { env };
+  const options = { env, executablePath: process.env.E2E_EXECUTABLE || undefined };
   if (IS_CHROMIUM) {
     options.args = [
       `--ignore-certificate-errors-spki-list=${line.certificateKey}`, "--no-proxy-server",

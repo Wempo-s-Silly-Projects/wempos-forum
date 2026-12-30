@@ -141,7 +141,8 @@ export async function openSlowLine() {
     // The forum's own copies would come from the real jsDelivr (tests/cdn-copy.test.js).
     const isCopy = request.url.startsWith(COPIES);
     const rewrite = isCdn || isCopy ? null : line.rewrite;
-    const [plain] = await Promise.all([isCdn || isCopy ? fromCdn(request.url.replace(COPIES, "/")) : fromForum(request, Boolean(rewrite)), line.isSlow && wait(DELAY_MS)]);
+    const plain = await (isCdn || isCopy ? fromCdn(request.url.replace(COPIES, "/")) : fromForum(request, Boolean(rewrite)));
+    if (line.isSlow) await wait(DELAY_MS);
     const { status, headers, body } = rewrite?.(request.url, plain) ?? plain;
     const isZipped = body.length > SMALLEST_ZIP && COMPRESSIBLE.test(headers["content-type"] ?? "");
     const sent = isZipped ? gzipSync(body, { level: 6 }) : body;
