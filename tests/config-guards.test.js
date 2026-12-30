@@ -50,6 +50,11 @@ test("every install checks the lockfile, and only our own pnpmfile is loaded", (
   assert.deepEqual(block("pnpmfile"), ["- .pnpmfile.cjs"]);
 });
 
+test("npm is turned away before it installs anything, and both pnpm pins agree", () => {
+  const { devEngines, packageManager } = JSON.parse(read("package.json"));
+  assert.deepEqual(devEngines?.packageManager, { name: "pnpm", version: packageManager.replace(/^pnpm@/, ""), onFail: "download" });
+});
+
 test("exceptions to the wait are few and name one exact version", () => {
   const entries = block("minimumReleaseAgeExclude").map((line) => line.replace(/^-\s*/, "").replace(/\s*#.*$/, "").replaceAll("'", ""));
   assert.ok(entries.length <= 10, `${entries.length} exceptions: prune some`);
