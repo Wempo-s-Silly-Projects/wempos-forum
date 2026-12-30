@@ -34,6 +34,7 @@ import { db, nowSeconds, rows } from "./db.js";
 import { fail } from "./http.js";
 import { imageChunks } from "./images.js";
 import { mailConfigured, sendMail } from "./mailer.js";
+import { mediaBucket } from "./media-store.js";
 import { removeCopiesStatements } from "./removed-pictures.js";
 
 const PROVIDER = "https://shield.projectarachnid.com/v1/media";
@@ -122,19 +123,26 @@ const FOUND_ROW = {
 };
 
 // Profile pictures sit on the member's row without a hash, so they are found by
-// their bytes. An old approved one shows again when only the waiting one matched.
-function clearAvatarStatements(database, { bytes }, { source, ref }) {
+// their bytes, or by R2's list of hashes when only an empty marker is on the
+// row (that table only has to exist where R2 is bound). An old approved one shows again when only the waiting one matched.
+function clearAvatarStatements(env, { bytes }, hash, { source, ref }) {
   if (bytes.length > MAX_COMPARED_BYTES) return [];
+  const database = db(env);
+  const inR2 = mediaBucket(env) !== null;
+  const orInR2 = (version) => (inR2 ? ` OR (id, ${version}) IN (SELECT user_id, version FROM r2_avatar_objects WHERE sha256 = ?)` : "");
+  const hashes = inR2 ? [hash] : [];
   const memberFor = (wanted) => (source === wanted && ref ? Number(ref) : null);
   return [
     database.prepare(
       "UPDATE users SET avatar_mime = NULL, avatar_data = NULL, avatar_updated_at = NULL, avatar_version = NULL, " +
-        "avatar_status = CASE WHEN pending_avatar_mime IS NOT NULL THEN 'pending' ELSE NULL END WHERE avatar_data = ? OR id = ?",
-    ).bind(bytes, memberFor("avatar")),
+        "avatar_status = CASE WHEN pending_avatar_mime IS NOT NULL THEN 'pending' ELSE NULL END WHERE avatar_data = ? OR id = ?" +
+        orInR2("avatar_version"),
+    ).bind(bytes, memberFor("avatar"), ...hashes),
     database.prepare(
       "UPDATE users SET pending_avatar_mime = NULL, pending_avatar_data = NULL, pending_avatar_updated_at = NULL, pending_avatar_version = NULL, " +
-        "avatar_status = CASE WHEN avatar_mime IS NOT NULL THEN 'approved' ELSE NULL END WHERE pending_avatar_data = ? OR id = ?",
-    ).bind(bytes, memberFor("pending_avatar")),
+        "avatar_status = CASE WHEN avatar_mime IS NOT NULL THEN 'approved' ELSE NULL END WHERE pending_avatar_data = ? OR id = ?" +
+        orInR2("pending_avatar_version"),
+    ).bind(bytes, memberFor("pending_avatar"), ...hashes),
   ];
 }
 
@@ -143,7 +151,8 @@ function clearAvatarStatements(database, { bytes }, { source, ref }) {
  * verdict, the block at every upload, and the end of every copy already here.
  * `origin` is { source, uploaderId, ref?, postId? }.
  */
-export function matchStatements(database, picture, hash, origin, { classification, matchType }, now) {
+export function matchStatements(env, picture, hash, origin, { classification, matchType }, now) {
+  const database = db(env);
   const { source, uploaderId = null, ref = null, postId = null } = origin;
   return [
     database.prepare(
@@ -156,7 +165,7 @@ export function matchStatements(database, picture, hash, origin, { classificatio
     verdictStatement(database, hash, "match", now),
     ...(ref && FOUND_ROW[source] ? [FOUND_ROW[source](database, hash, ref)] : []),
     ...removeCopiesStatements(database, [hash], { now }),
-    ...clearAvatarStatements(database, picture, origin),
+    ...clearAvatarStatements(env, picture, hash, origin),
   ];
 }
 
@@ -193,7 +202,7 @@ export async function scanUpload(env, picture, hash, origin) {
   try {
     const answer = await askProvider(env, picture, hash);
     if (answer.verdict === "match") {
-      await db(env).batch(matchStatements(db(env), picture, hash, origin, answer, nowSeconds()));
+      await db(env).batch(matchStatements(env, picture, hash, origin, answer, nowSeconds()));
       await sendAlerts(env);
     } else if (answer.verdict === "clear") {
       await verdictStatement(db(env), hash, "clear", nowSeconds()).run();
