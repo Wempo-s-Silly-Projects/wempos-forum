@@ -24,6 +24,7 @@ import { api } from "../core/api.js";
 import { el } from "../core/dom.js";
 import { checkboxField, form, inputField, selectField, textareaField } from "../core/forms.js";
 import { t } from "../core/i18n.js";
+import { state } from "../core/state.js";
 import { button, caseStatusLabel, dateTime, empty, errorText, list, muted, outcomeLabel, reasonLabel, statusLine, uniqueId, whileBusy } from "./parts.js";
 
 const OUTCOMES = ["removal", "warning", "ban", "permanent_ban"];
@@ -43,6 +44,9 @@ const noteFields = ({ moderatorNote = "", staffNote = "" } = {}) => [
   field(textareaField, "moderatorNote", "moderatorNote", { maxlength: NOTE_LENGTH, rows: 2, value: moderatorNote ?? "" }),
   field(textareaField, "staffNote", "staffNote", { maxlength: NOTE_LENGTH, rows: 2, value: staffNote ?? "" }),
 ];
+
+// An admin doesn't undo a case they made, or one about themselves; the server says so too.
+const mayOverturn = ({ createdBy, user }) => state.user?.role === "owner" || ![createdBy, user.id].includes(state.user?.id);
 
 /** A form that sends itself: run(text) with text("name"); what it gives back is shown. */
 function ownForm(name, fields, label, status, run) {
@@ -146,7 +150,7 @@ export function caseCard(item) {
     item.status !== "overturned" && [
       ownForm("case-amend", [outcomeField(item.outcome), hoursField(), whyField()], "desk.cases.amendButton", status,
         change("amend", (text) => ({ outcome: text("outcome"), reason: text("reason"), ...hours(text) }))),
-      overturn(),
+      mayOverturn(item) && overturn(),
     ],
     ownForm("case-notes", noteFields(item), "desk.cases.notesButton", status,
       change("notes", (text) => ({ moderatorNote: text("moderatorNote"), staffNote: text("staffNote") }), "PATCH")),
@@ -225,15 +229,18 @@ export const cases = {
 
 /**
  * Something else still keeps this post hidden. Tick what to let go of and say
- * why; a case's own hold only goes away with the case.
+ * why; a case's own hold only goes away with the case, and the owner's only
+ * with the owner. Null when there's nothing here this person can do.
  */
 export function releaseHolds(stillHeld, release) {
   const status = statusLine("desk-cases-status");
   const holds = stillHeld.flatMap((entry) => entry.holds);
-  const loose = holds.filter(({ holderKind }) => holderKind !== "case");
+  const loose = holds.filter(({ mayRelease }) => mayRelease);
+  const fromCases = holds.filter(({ holderKind }) => holderKind === "case").map(({ id }) => muted(t("desk.holds.caseHold", { id })));
+  if (!loose.length) return fromCases.length ? el("div", { class: "release-holds" }, fromCases) : null;
   const made = ownForm("release-holds", [
-    ...holds.map(({ id, holderKind }) => (holderKind === "case" ? muted(t("desk.holds.caseHold", { id }))
-      : checkboxField({ id: uniqueId("hold"), name: `hold-${id}`, label: t("desk.holds.hold", { kind: holderKind, id }) }))),
+    ...fromCases,
+    ...loose.map(({ id, holderKind }) => checkboxField({ id: uniqueId("hold"), name: `hold-${id}`, label: t("desk.holds.hold", { kind: holderKind, id }) })),
     inputField({ id: uniqueId("hold-reason"), name: "reason", label: t("desk.holds.reason"), required: true, maxlength: REASON_LENGTH }),
   ], "desk.holds.release", status, async (text) => {
     await release({ release: loose.filter(({ id }) => text(`hold-${id}`) === "on").map(({ id }) => id), reason: text("reason") });

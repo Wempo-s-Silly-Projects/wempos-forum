@@ -40,6 +40,10 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   couldn't get back in to turn it off. The panel shows its sign-in button
   again. The forum's sign-in page also stopped asking for things a visitor
   can't have.
+- Admins aren't offered a "put it back" for a post the owner hid anymore. Only
+  the owner can bring that one back, and the page says so instead of failing.
+- An admin doesn't get the overturn form on a case they made themselves. That
+  was always somebody else's call, so the form could only fail.
 - `/users`, `/top`, `/filter` and `/pub/...` say "page not found" while their
   feature is off, not "something went wrong".
 - The "remove banner" button on the site banner's own post no longer says
