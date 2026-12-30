@@ -27,20 +27,22 @@
 //   POST /api/admin/gifs/:id/approve | reject
 //
 // The same picture is kept once: adding one the library already has answers
-// with that one. Staff uploads skip the queue. The bytes sit in gif_chunks,
-// cut up because a D1 row holds 2 MB at most.
-import { gifBytes, isTakenDownHash } from "./attachments.js";
+// with that one. Staff uploads skip the queue. Where the bytes sit (D1 or R2)
+// is up to gif-media.js.
+import { isTakenDownHash } from "./attachments.js";
 import { assertCanPublish, assertNotBanned, readSession, requireStaff, requireUser } from "./core/auth.js";
 import { sha256Hex } from "./core/crypto.js";
 import { db, isoTime, nowSeconds, rows, wroteRow } from "./core/db.js";
 import { HttpError, fail, isMultipartRequest, json, rateLimit, readLimitedBody, readUploadForm } from "./core/http.js";
 import { assertPictureAllowed } from "./core/image-scan.js";
 import {
-  PRIVATE_PICTURE, cachedImageResponse, createAvatarVersion, imageChunks, imageDimensionsStatement, imageResponse, inspectImageUpload, sniffImageMime,
+  PRIVATE_PICTURE, cachedImageResponse, createAvatarVersion, imageDimensionsStatement, imageResponse, inspectImageUpload, sniffImageMime,
 } from "./core/images.js";
 import { assertNotKidAccount } from "./core/kid-limits.js";
+import { mediaBucket } from "./core/media-store.js";
 import { isAdminOrOwner, isStaffViewer } from "./core/roles.js";
 import { routesFrom } from "./core/routes.js";
+import { gifBytes, gifStoreStatements } from "./gif-media.js";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_REQUEST_BYTES = MAX_BYTES + 512 * 1024;
@@ -102,21 +104,24 @@ async function readPicture(request) {
   return (await inspectImageUpload(raw)) ?? fail(400, "image_unreadable");
 }
 
-const chunkStatements = (env, id, bytes) => imageChunks(bytes).map((chunk, seq) =>
-  // Nothing to add to when the picture itself wasn't stored.
-  db(env).prepare("INSERT INTO gif_chunks (gif_id, seq, data) SELECT id, ?, ? FROM gifs WHERE id = ?").bind(seq, chunk, id));
+// Bytes that live in R2 leave an empty chunk here. Without MEDIA the R2 table
+// may not exist yet, so it isn't named.
+const SIZE_IN_D1 = "(SELECT SUM(length(c.data)) FROM gif_chunks c WHERE c.gif_id = g.id)";
+const storedSize = (env) => (mediaBucket(env)
+  ? `CASE ${SIZE_IN_D1} WHEN 0 THEN (SELECT o.size FROM r2_gif_objects o WHERE o.gif_id = g.id) ELSE ${SIZE_IN_D1} END`
+  : SIZE_IN_D1);
 
 /** The library's copy of these exact bytes, or null. Old ones can miss their bytes: this upload brings them back. */
 async function reuse(env, hash, bytes) {
   const known = await db(env).prepare(
-    "SELECT g.id, (SELECT SUM(length(c.data)) FROM gif_chunks c WHERE c.gif_id = g.id) AS size FROM gifs g " +
+    `SELECT g.id, ${storedSize(env)} AS size FROM gifs g ` +
       `WHERE g.hash = ? AND g.status = 'approved' AND ${NOT_REVOKED} LIMIT 1`,
   ).bind(hash).first();
   if (!known) return null;
   if (Number(known.size) === bytes.length) return json({ id: known.id, reuse: true });
   await db(env).batch([
     db(env).prepare("DELETE FROM gif_chunks WHERE gif_id = ?").bind(known.id),
-    ...chunkStatements(env, known.id, bytes),
+    ...await gifStoreStatements(env, known.id, bytes, hash, true),
   ]);
   return json({ id: known.id, reuse: true, restored: true });
 }
@@ -142,7 +147,7 @@ async function add(request, env) {
         "CASE WHEN ?5 = 1 AND NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes WHERE hash = ?2) THEN 'approved' ELSE 'pending' END, ?6, ?7 " +
         "WHERE NOT EXISTS (SELECT 1 FROM gifs WHERE hash = ?2 AND status = 'approved')",
     ).bind(id, hash, user.id, image.mime, isAdminOrOwner(user.role) ? 1 : 0, createAvatarVersion(), nowSeconds()),
-    ...chunkStatements(env, id, image.bytes),
+    ...await gifStoreStatements(env, id, image.bytes, hash),
     imageDimensionsStatement(db(env), hash, image),
   ].filter(Boolean));
   const kept = await db(env).prepare("SELECT id, status FROM gifs WHERE id = ?1 OR (hash = ?2 AND status = 'approved') ORDER BY id = ?1 DESC LIMIT 1")
