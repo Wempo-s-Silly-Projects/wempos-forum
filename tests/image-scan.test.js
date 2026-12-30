@@ -26,9 +26,11 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { scanUpload } from "../api/core/image-scan.js";
 import { writePosts } from "../api/import/write-posts.js";
+import { resetR2UsageForTests } from "../api/core/media-store.js";
 import { createImportJob, writeMembers } from "../api/import/writer.js";
 import worker from "../worker.js";
 import { ANN, BOB, OWNER, forum } from "./helpers/forum.js";
+import { fakeBucket } from "./helpers/media.js";
 import { png } from "./helpers/png.js";
 
 const ON = Object.freeze({
@@ -217,8 +219,8 @@ test("an import hears whether asking again can help", async () => {
 // ---- pictures that were already here ---------------------------------------------------
 
 /** One picture in every place, stored while the scanner was off: the owner's are all the same dot. */
-async function withStoredPictures() {
-  const here = await setup({});
+async function withStoredPictures(extra = {}) {
+  const here = await setup(extra);
   const { env, run, owner, ann } = here;
   assert.deepEqual(statuses(await everyDoor(owner, () => dot(1))), new Set([2]));
   assert.equal((await DOORS.avatar(ann, dot(2))).status, 200);
@@ -337,4 +339,57 @@ test("an imported picture only comes along when the scanner says it's clear", as
     await writePosts(env, jobId, [post], async () => dot(3));
     assert.deepEqual([count("attachments"), count("import_missing"), count("import_posts")], wanted, String(answer));
   }
+});
+
+// ---- pictures that live only in R2 (docs/r2-migration.md, step 4) ------------------
+
+async function withPicturesInR2() {
+  resetR2UsageForTests();
+  const trouble = { down: false };
+  const bucket = fakeBucket(trouble);
+  const here = await withStoredPictures({ MEDIA: bucket, MEDIA_STEP: "4" });
+  assert.equal(bucket.objects.size, 4, "attachment, gif and two profile pictures");
+  assert.equal(here.run("SELECT SUM(length(data)) AS n FROM attachment_chunks")[0].n, 0);
+  return { ...here, trouble };
+}
+const hasAvatar = (run, id) => run("SELECT COALESCE(avatar_mime, pending_avatar_mime) AS mime FROM users WHERE id = ?", id)[0].mime !== null;
+
+test("in R2 they are checked with their real bytes", async () => {
+  const here = await withPicturesInR2();
+  await ticks(here, 1, 15);
+  assert.equal(here.provider.asked.length, 2);
+  assert.ok(here.provider.asked.every(({ bytes }) => bytes.length > 0));
+  assert.equal(stored(here), 5, "clear pictures stay");
+});
+
+test("a match in R2 is locked with its real bytes and gone everywhere", async () => {
+  const here = await withPicturesInR2();
+  const { run, count, provider } = here;
+  provider.answer = "csam";
+  await ticks(here, 1, 12);
+  assert.equal(stored(here), 0);
+  assert.ok(run("SELECT MIN(length(data)) AS n FROM image_scan_hold_chunks")[0].n > 0);
+  assert.equal(count("r2_attachment_objects") + count("r2_gif_objects") + count("r2_avatar_objects"), 0);
+});
+
+test("a match also clears other members' profile pictures in R2, and nobody else's", async () => {
+  const { env, run, ann, bob, provider } = await withPicturesInR2();
+  env.IMAGE_SCAN = "off";
+  await DOORS.avatar(ann, dot(7));
+  await DOORS.avatar(bob, dot(8));
+  env.IMAGE_SCAN = "on";
+  provider.answer = "csam";
+  assert.equal((await DOORS.gif(bob, dot(7))).status, 400);
+  assert.deepEqual([ANN, BOB].map((id) => hasAvatar(run, id)), [false, true]);
+});
+
+test("a picture R2 can't hand over right now is waited for, not skipped", async () => {
+  const { run, provider, trouble, tick } = await withPicturesInR2();
+  trouble.down = true;
+  await tick(minute(1));
+  assert.deepEqual({ ...run("SELECT last_row, no_answers FROM image_scan_progress WHERE source = 'attachment'")[0] }, { last_row: 0, no_answers: 1 });
+  assert.equal(provider.asked.length, 0);
+  trouble.down = false;
+  await tick(minute(2));
+  assert.equal(provider.asked.length, 1);
 });
