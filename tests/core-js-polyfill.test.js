@@ -27,8 +27,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import vm from "node:vm";
+import compat from "core-js-compat";
 import { documentSecurityHeaders, secureResponse } from "../api/core/http.js";
 import { VENDOR_CDN_SOURCE, VENDOR_IMPORT_MAP_HASH } from "../api/core/config.js";
 import { BROWSER_FLOOR, CORE_JS_MODULES, CORE_JS_VERSION } from "../scripts/build-core-js.js";
@@ -64,7 +64,6 @@ const bundleModules = () => {
 };
 
 const neededModules = (inventory) => {
-  const compat = createRequire(import.meta.url)("core-js-compat");
   return compat({ targets: { ...BROWSER_FLOOR }, modules: [...inventory], version: CORE_JS_VERSION }).list;
 };
 

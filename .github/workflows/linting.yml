@@ -40,7 +40,7 @@ jobs:
 
       - name: pnpm matches package.json packageManager
         run: |
-          want=$(node -p "require('./package.json').packageManager.replace(/^pnpm@/, '')")
+          want=$(jq -r '.packageManager | ltrimstr("pnpm@")' package.json)
           have=$(pnpm --version)
           echo "packageManager pnpm@$want, running pnpm@$have"
           test "$want" = "$have"

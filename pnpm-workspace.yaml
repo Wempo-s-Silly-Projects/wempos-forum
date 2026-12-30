@@ -6,10 +6,10 @@
 
 # Refuse npm and yarn, and pnpm versions outside package.json "engines".
 engineStrict: true
-# Load only this file. Without it pnpm also picks up a stray .pnpmfile.mjs,
-# which can change any setting here.
+# Load only this file, so nothing else can hook into an install and change
+# the settings here.
 pnpmfile:
-  - .pnpmfile.cjs
+  - .pnpmfile.mjs
 autoInstallPeers: false
 ignoreWorkspaceCycles: true
 updateNotifier: false
