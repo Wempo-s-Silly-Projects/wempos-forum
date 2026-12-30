@@ -21,6 +21,7 @@
 // The owner's switches that change the forum for everybody, closely: the
 // banner, the welcome, who waits for a yes, invite codes, maintenance, and a
 // forum that needs signing in. Each test puts its switches back.
+/* global DOMParser */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { after, test } from "node:test";
@@ -312,8 +313,10 @@ test("a forum that needs signing in tells a guest nothing it wrote, not even its
       assert.equal(JSON.stringify(forGuest).includes(notice), false);
       // The page itself carries the settings a guest needs to sign up, and no more.
       const shell = (await textOf(guest, "/signin")).text;
-      assert.ok(shell.includes("login_required") && shell.includes("min_username_length"), "what the sign-up form needs");
-      assert.ok(shell.includes("https://example.org/privacy"), "what somebody agrees to when they join");
+      const carried = await guest.page.evaluate((html) =>
+        JSON.parse(new DOMParser().parseFromString(html, "text/html").querySelector('meta[name="site-settings"]').content), shell);
+      assert.ok("login_required" in carried && "min_username_length" in carried, "what the sign-up form needs");
+      assert.equal(carried.privacy_policy_url, "https://example.org/privacy", "what somebody agrees to when they join");
       assert.equal(shell.includes(notice), false, "the notice is in the page a guest gets");
       // What may be kept for everybody on an open forum is only this member's now.
       const kept = await me.person.page.evaluate(async (id) => {

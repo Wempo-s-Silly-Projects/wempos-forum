@@ -23,7 +23,7 @@
 // Any failed action fails the run. Never points at beta or the live site.
 //   pnpm e2e                 every spec
 //   pnpm e2e posts           only specs whose file name contains "posts"
-//   pnpm e2e --part 2/8      the second of eight shares (GitHub runs them all at once)
+//   pnpm e2e --part 2/10     the second of ten shares (GitHub runs them all at once)
 // Writing a check? Keep one forum running and re-run a spec in seconds:
 //   pnpm e2e --serve me      starts a forum and leaves it up (Ctrl+C stops it)
 //   pnpm e2e --use me posts  runs specs against it
