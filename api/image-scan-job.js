@@ -50,7 +50,7 @@ const readD1 = (stored) => (env, { ref }) => joinedHexRows(db(env), hexPieces(st
 const PLACES = Object.freeze([
   {
     source: "attachment",
-    next: "SELECT rowid AS row_no, id AS ref, hash, mime, created_by AS uploader_id, post_id FROM attachments WHERE rowid > ? ORDER BY rowid LIMIT 1",
+    next: "SELECT rowid AS row_no, id AS ref, hash, mime, created_by AS uploader_id, post_id FROM attachments WHERE rowid > ? AND world = 0 ORDER BY rowid LIMIT 1",
     read: async (env, { ref }) => await attachmentBytes(env, ref, "approved") ?? attachmentBytes(env, ref, "pending"),
     kept: "SELECT 1 FROM attachment_chunks WHERE attachment_id = ? LIMIT 1",
   },

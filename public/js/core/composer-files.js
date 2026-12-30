@@ -20,17 +20,22 @@
 
 // The pictures somebody adds to what they write: which ones are fine, and how
 // they travel with the text. The server checks everything again; this only
-// saves a wasted upload. (upload-prep.js makes them smaller, on sending.)
+// saves a wasted upload. (upload-prep.js makes them smaller, on sending.) A
+// Polytoria world (a .poly file) counts as one of them.
 import { t, tn } from "./i18n.js";
-import { IMAGE_TYPES } from "./upload-prep.js";
+import { IMAGE_TYPES, isPolyWorld } from "./upload-prep.js";
 
 export const MAX_PICTURES = 3;
 export const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
 const MAX_PICTURE_SIZE = "10 MiB";
+const MAX_WORLD_BYTES = 2 * 1024 * 1024;
+const MAX_WORLD_SIZE = "2 MB";
 
 function refusal({ type, size, name }, count) {
-  if (!IMAGE_TYPES.includes(String(type).toLowerCase())) return t("attachments.wrongType", { name });
-  if (size > MAX_PICTURE_BYTES) return t("attachments.tooLarge", { name, limit: MAX_PICTURE_SIZE });
+  if (isPolyWorld(name)) {
+    if (size > MAX_WORLD_BYTES) return t("attachments.worldTooLarge", { name, limit: MAX_WORLD_SIZE });
+  } else if (!IMAGE_TYPES.includes(String(type).toLowerCase())) return t("attachments.wrongType", { name });
+  else if (size > MAX_PICTURE_BYTES) return t("attachments.tooLarge", { name, limit: MAX_PICTURE_SIZE });
   return count >= MAX_PICTURES ? tn("attachments.tooMany", MAX_PICTURES, { name }) : null;
 }
 
