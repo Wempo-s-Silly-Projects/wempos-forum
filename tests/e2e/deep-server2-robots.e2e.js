@@ -34,17 +34,31 @@ after(closeBrowser);
 
 const send = (path, body) => ask(path, { method: "POST", headers: { "Content-Type": "application/json" }, body });
 
+// Every way to ask for one version of a document. Another spec may post in
+// between, and then the feed really is another one: start over with that.
+async function askedEveryWay(path, triesLeft = 8) {
+  const first = await ask(path);
+  const etag = first.header("ETag");
+  const answers = {
+    first, etag,
+    again: await ask(path, { headers: { "If-None-Match": etag } }),
+    reloaded: await ask(path, { headers: { "If-None-Match": etag, "Cache-Control": "no-cache" } }),
+    other: await ask(path, { headers: { "If-None-Match": 'W/"something-else"' } }),
+    head: await ask(path, { method: "HEAD" }),
+  };
+  if ((await ask(path)).header("ETag") === etag) return answers;
+  assert.ok(triesLeft > 1, `${path} is never the same twice`);
+  return askedEveryWay(path, triesLeft - 1);
+}
+
 test("documents may be read from anywhere and cost nothing twice; a reload always gets the whole thing", async () => {
   for (const path of ["/feed.xml", "/llms.txt", "/openapi.json"]) {
-    const first = await ask(path);
-    const etag = first.header("ETag");
+    const { first, etag, again, reloaded, other, head } = await askedEveryWay(path);
     assert.deepEqual([first.status, first.header("Access-Control-Allow-Origin")], [200, "*"], path);
     assert.match(etag, /^W\/"[0-9a-f]{32}"$/, path);
-    const again = await ask(path, { headers: { "If-None-Match": etag } });
     assert.deepEqual([again.status, again.text, again.header("ETag")], [304, "", etag], `${path}, the same as before`);
-    assert.equal((await ask(path, { headers: { "If-None-Match": etag, "Cache-Control": "no-cache" } })).status, 200, `${path}, reloaded`);
-    assert.equal((await ask(path, { headers: { "If-None-Match": 'W/"something-else"' } })).status, 200, `${path}, another version`);
-    const head = await ask(path, { method: "HEAD" });
+    assert.equal(reloaded.status, 200, `${path}, reloaded`);
+    assert.equal(other.status, 200, `${path}, another version`);
     assert.deepEqual([head.status, head.text, head.header("ETag")], [200, "", etag], `${path}, only the head`);
   }
   assert.match(JSON.parse((await ask("/openapi.json")).text).info.title, /^\S.* public read API$/, "whose API it is");

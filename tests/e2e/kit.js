@@ -140,6 +140,10 @@ export async function eventually(what, check) {
   }
 }
 
+/** Waits until the keyboard is on this. A closing window hands it back a moment after it's gone. */
+export const waitForFocus = (locator, what = `the keyboard isn't on ${locator}`) =>
+  eventually(what, () => locator.evaluate((node) => node === node.ownerDocument.activeElement));
+
 // What's in every box a locator finds.
 export async function valuesOf(boxes) {
   return await boxes.evaluateAll((found) => found.map((box) => box.value));

@@ -25,7 +25,7 @@ import { after, test } from "node:test";
 import { say, seenBy, userId } from "./account-kit.js";
 import { closeBrowser } from "./browser.js";
 import { allFine, DAY, does, nowSeconds, reads, turnedDown } from "./deep-members-kit.js";
-import { card, freshMember, postAs, replyAs, unique } from "./kit.js";
+import { card, freshMember, postAs, replyAs, unique, waitForFocus } from "./kit.js";
 import { changeRows } from "./rows.js";
 
 after(closeBrowser);
@@ -60,7 +60,7 @@ test("a user card counts only what others can read, shows a bio of 200 whole, an
       assert.equal(await shown.getAttribute("aria-label"), say("userCard.label", { name: username }));
       await page.keyboard.press("Escape");
       await shown.waitFor({ state: "detached" });
-      assert.ok(await name.evaluate((link) => link === link.ownerDocument.activeElement), "Escape loses the place on the page");
+      await waitForFocus(name, "Escape loses the place on the page");
       await name.click();
       await shown.waitFor();
       await shown.locator(".user-card-close").click();

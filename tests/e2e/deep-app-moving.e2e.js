@@ -27,7 +27,7 @@ import { say } from "./account-kit.js";
 import { BASE_URL, closeBrowser } from "./browser.js";
 import { guest } from "./deep-app-kit.js";
 import { asks, newMember, putPosts } from "./deep-read-kit.js";
-import { card, cardControl, eventually, expectStatus, unique } from "./kit.js";
+import { card, cardControl, eventually, expectStatus, unique, waitForFocus } from "./kit.js";
 
 after(closeBrowser);
 
@@ -61,7 +61,7 @@ test("menus say where you are, and close when you press elsewhere, tab on or pre
     await panel.locator('a[href="/rules"]').focus();
     await page.keyboard.press("Escape");
     assert.equal(await isOpen(browse), false, "Escape closes it");
-    assert.equal(await browse.evaluate((button) => button === document.activeElement), true, "and the button has the keyboard again");
+    await waitForFocus(browse, "and the button has the keyboard again");
     await browse.click();
     await page.locator("#main-content").evaluate((main) => main.click());
     assert.equal(await isOpen(browse), false, "a press elsewhere closes it");
