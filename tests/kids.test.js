@@ -203,6 +203,31 @@ test("a kid can't add their own recovery email, until they're 13", async () => {
   assert.equal((await add()).status, 401);
 });
 
+test("a kid's forgotten password goes to the parent, and the answer never says so", async () => {
+  const f = await kidForum();
+  const { id, kid } = await f.join();
+  const forgot = (identity) => f.guest("auth/password/forgot", "POST", { identity });
+  assert.deepEqual((await forgot("Kiddo")).body, (await forgot("nobody-here")).body);
+  const letter = f.mails.at(-1);
+  assert.deepEqual([letter.to, letter.text.includes("Kiddo"), letter.subject.includes("http")], [[PARENT], true, false]);
+  const token = /#reset=(\S+)/.exec(letter.text)[1];
+  const letters = f.mails.length;
+  for (const path of ["session", "me/email", "me/export"]) {
+    const { status, body } = await kid(path);
+    assert.deepEqual([status, JSON.stringify(body).includes(PARENT)], [200, false], path);
+  }
+  // The parent's address is sealed, so nothing can look it up, and one the kid saved before doesn't get links anymore.
+  f.run("INSERT INTO account_emails (user_id, email, consent_version, verified_at, created_at) VALUES (?, 'kiddo@example.test', 'v', 1, 1)", id);
+  await forgot(PARENT);
+  await forgot("kiddo@example.test");
+  assert.equal(f.mails.length, letters);
+  assert.equal((await f.guest("auth/password/reset", "POST", { token, password: madeUpPassword() })).status, 200);
+  assert.deepEqual([f.mails.at(-1).to, f.mails.at(-1).text.includes("just reset")], [[PARENT], true]);
+  assert.equal((await kid("session")).body.user, null);
+  assert.equal((await f.guest("auth/password/reset", "POST", { token, password: madeUpPassword() })).status, 400);
+  assert.equal(f.one("SELECT COUNT(*) AS n FROM email_sends WHERE user_id = ?", id).n, 2);
+});
+
 test("a taken name or a weak password doesn't use the setup link up", async () => {
   const f = await kidForum();
   const { setup } = await f.approved();
@@ -235,7 +260,7 @@ test("the parent's link comes by email and never says whose account it is", asyn
   assert.equal(f.one("SELECT COUNT(*) AS n FROM kid_tokens WHERE user_id = ?", id).n, 5, "five live links at most");
 });
 
-test("asking for a parent link costs the same work for a kid, a non-kid and a stranger", async () => {
+test("asking for a parent link or a reset link costs the same work for a kid, a non-kid and a stranger", async () => {
   // If a real kid's username made the reply do more database work than an
   // ordinary member's or a made-up name's, a timer could tell apart which
   // accounts belong to children. So the foreground must cost the same for all.
@@ -252,13 +277,13 @@ test("asking for a parent link costs the same work for a kid, a non-kid and a st
   // Count only the foreground: the queries that run before the reply resolves.
   // The deferred task (ctx.waitUntil) is collected, not run while counting, so
   // a real kid's token+mail work is left out, exactly as a timer can't see it.
-  const foregroundCost = async (username) => {
+  const foregroundCost = async (path, body) => {
     const background = [];
     let n = 0;
     database.prepare = (sql) => (n += 1, realPrepare(sql));
     try {
       const reply = await worker.fetch(
-        new Request(`${ORIGIN}/api/kids/parent/link`, { method: "POST", headers, body: JSON.stringify({ username }) }),
+        new Request(`${ORIGIN}/api/${path}`, { method: "POST", headers, body: JSON.stringify(body) }),
         f.env, { waitUntil: (task) => background.push(task) });
       assert.deepEqual(await reply.json(), { ok: true });
     } finally {
@@ -267,12 +292,14 @@ test("asking for a parent link costs the same work for a kid, a non-kid and a st
     await Promise.all(background);
     return n;
   };
-  await foregroundCost("warmup"); // settle the rate-limit bucket before measuring
   // "Ann" is an ordinary member; "nobody" is no account at all.
-  const kid = await foregroundCost("Kiddo");
-  for (const other of ["Ann", "nobody"]) {
-    assert.equal(await foregroundCost(other), kid,
-      `a parent-link request for "${other}" must do the same foreground database work as one for a kid account`);
+  for (const [path, field] of [["kids/parent/link", "username"], ["auth/password/forgot", "identity"]]) {
+    await foregroundCost(path, { [field]: "warmup" }); // settle the rate-limit bucket before measuring
+    const kid = await foregroundCost(path, { [field]: "Kiddo" });
+    for (const other of ["Ann", "nobody"]) {
+      assert.equal(await foregroundCost(path, { [field]: other }), kid,
+        `${path} for "${other}" must do the same foreground database work as for a kid account`);
+    }
   }
 });
 
