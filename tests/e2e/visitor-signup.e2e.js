@@ -122,7 +122,7 @@ test("somebody too young is told no, and stays told after a reload", async () =>
     assert.equal(await page.locator("#signup-username").count(), 0, "no second go with another birthday");
     await expectSignedOut(person);
     await person.expectClean("the sign-up page while on hold");
-    person.allow({ method: "GET", path: /^\/api\/users\//, status: 404 });
+    person.allow({ method: "GET", path: /^\/api\/users\//, status: 404, maybe: true });
     await person.goto(`/users/${username}`);
     await page.getByText("couldn't find that member.").first().waitFor();
   });

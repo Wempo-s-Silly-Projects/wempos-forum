@@ -64,7 +64,8 @@ test("a member deletes their account and nothing of it is left", async () => {
     for (const browser of [person, phone]) assert.equal(await whoAmI(browser), null, "a deleted account is still signed in");
 
     await seenBy("member_a", "account-delete-after", async (other) => {
-      other.allow({ method: "GET", path: new RegExp(`^/api/users/${username}$`), status: 404 });
+      // The page brings this answer along (api/first-screen.js), so it may not be asked for.
+      other.allow({ method: "GET", path: new RegExp(`^/api/users/${username}$`), status: 404, maybe: true });
       await other.goto(`/users/${username}`);
       await other.page.locator("#error-message", { hasText: say("errors.memberNotFound") }).waitFor();
       assert.equal(await other.page.locator("[data-action='report-profile']").count(), 0, "the deleted profile still opens");
