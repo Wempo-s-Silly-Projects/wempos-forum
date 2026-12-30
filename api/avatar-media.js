@@ -35,7 +35,7 @@
 import { sha256Hex } from "./core/crypto.js";
 import { db, nowSeconds, wroteRow } from "./core/db.js";
 import {
-  copiesOldImages, drainDeletions, guardedGet, guardedHeadMatches, guardedPutVerified, joinedHexRows, mediaBucket,
+  copiesOldImages, drainDeletions, guardedGet, guardedHeadMatches, guardedPutVerified, hexPieces, joinedHexRows, mediaBucket,
   r2Allows, r2Only, recordDone, recordPlan, restoreRequested, resumePass, storedBytes, writesToR2,
 } from "./core/media-store.js";
 
@@ -71,7 +71,7 @@ function readD1Avatar(database, userId, set, version) {
   const { data, version: versionColumn } = COLUMNS[set];
   return joinedHexRows(
     database,
-    `SELECT hex(${data}) AS h FROM (SELECT ${data} FROM users WHERE id = ? AND ${versionColumn} = ? LIMIT 1)`,
+    hexPieces(`SELECT 0 AS seq, ${data} AS data FROM users WHERE id = ? AND ${versionColumn} = ? LIMIT 1`),
     [userId, version],
   );
 }
