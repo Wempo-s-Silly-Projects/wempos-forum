@@ -1368,9 +1368,14 @@ dialog h2 {
   font-size: 0.9rem;
 }
 /* Wave 5.14 F3: "Actual size" — the image drops its viewport cap and the
-   dialog scrolls instead; the toggle sits beside the close button. */
+   dialog scrolls instead; the toggle sits beside the close button. The
+   buttons hold on to the window then: a tiny picture would cut them off and
+   a huge one would scroll them away. */
 .attachment-lightbox[data-size="actual"] {
   overflow: auto;
+}
+.attachment-lightbox[data-size="actual"] > :is(.lightbox-close, .lightbox-step, .lightbox-size, .lightbox-fullscreen, .lightbox-counter) {
+  position: fixed;
 }
 .attachment-lightbox[data-size="actual"] img,
 .attachment-lightbox[data-size="actual"] canvas {
