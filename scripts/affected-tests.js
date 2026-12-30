@@ -86,7 +86,9 @@ const ALWAYS_ENV = ["CI", "TZ", "LANG", "LC_ALL", "NODE_OPTIONS"];
 const SESSION_ENV = /^(?:_|PWD|OLDPWD|SHLVL|(?:CLAUDE|ANTHROPIC)\w*)$/;
 const ALL_ENV = "*";
 const RUNTIME = "FORUM_TEST_RUNTIME";
-const FOLLOW_LIMIT_MS = 5 * 60 * 1000;
+// No test here takes a minute. One that's still going after this never ends.
+const LIMIT_MS = 5 * 60 * 1000;
+const LEFT_BEHIND_MS = 1000;
 // Below this, waiting isn't worth a lane of its own.
 const WAITS_MS = 1000;
 const SHELL_ENV_USE = /\$\{?([A-Za-z_]\w*)/g;
@@ -738,24 +740,43 @@ export function testProcess(options, file, preload, tracePath, packages = null) 
   };
 }
 
-function runOne(options, file, { preload, packages }, tracePath, follow) {
-  return new Promise((done) => {
-    const started = performance.now();
-    const { args, env } = testProcess(options, file, preload, tracePath, packages);
-    const [program, all] = follow ? ["strace", [...STRACE, "-o", `${tracePath}.programs`, process.execPath, ...args]] : [process.execPath, args];
-    const child = spawn(program, all, { cwd: options.root, stdio: ["ignore", "pipe", "pipe"], env });
-    // strace also waits for a program the test left behind; the test itself doesn't.
-    const limit = follow ? setTimeout(() => child.kill(), FOLLOW_LIMIT_MS) : undefined;
+/**
+ * Stops a test's program when it never ends, such as after a change that made
+ * a loop endless. Resolves with { output, passed }.
+ */
+export function finished(child, limitMs = LIMIT_MS) {
+  return new Promise((done, fail) => {
     const chunks = [];
+    let late = false;
+    const limit = setTimeout(() => {
+      late = true;
+      child.kill("SIGTERM"); // strace takes the test along
+      // A program the test left behind would keep the output open.
+      setTimeout(() => {
+        child.kill("SIGKILL");
+        child.stdout.destroy();
+        child.stderr.destroy();
+      }, LEFT_BEHIND_MS).unref();
+    }, limitMs);
     child.stdout.on("data", (chunk) => chunks.push(chunk));
     child.stderr.on("data", (chunk) => chunks.push(chunk));
-    const finish = (passed, extra = "") => {
+    child.on("error", (error) => { clearTimeout(limit); fail(error); });
+    child.on("close", (code, signal) => {
       clearTimeout(limit);
-      done({ file, passed, ms: Math.round(performance.now() - started), output: Buffer.concat(chunks).toString("utf8") + extra });
-    };
-    child.on("error", (error) => finish(false, `\n${error.message}`));
-    child.on("close", (code, signal) => finish(code === 0, signal ? `\nstopped by ${signal}` : ""));
+      const note = late ? `\nstopped: it was still going after ${limitMs / 1000} seconds` : signal ? `\nstopped by ${signal}` : "";
+      done({ output: Buffer.concat(chunks).toString("utf8") + note, passed: code === 0 && !late });
+    });
   });
+}
+
+function runOne(options, file, { preload, packages }, tracePath, follow) {
+  const started = performance.now();
+  const { args, env } = testProcess(options, file, preload, tracePath, packages);
+  const [program, all] = follow ? ["strace", [...STRACE, "-o", `${tracePath}.programs`, process.execPath, ...args]] : [process.execPath, args];
+  const result = (passed, output) => ({ file, passed, ms: Math.round(performance.now() - started), output });
+  // strace also waits for a program the test left behind; the test itself doesn't.
+  return finished(spawn(program, all, { cwd: options.root, stdio: ["ignore", "pipe", "pipe"], env }), options.limitMs)
+    .then(({ output, passed }) => result(passed, output), (error) => result(false, `\n${error.message}`));
 }
 
 // Runs one test file and keeps what it learned. Following programs makes them

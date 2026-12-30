@@ -39,7 +39,7 @@ import { appendFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync 
 import { availableParallelism } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { findTests, plan, runJobs, runsOf } from "./affected-tests.js";
+import { findTests, finished, plan, runJobs, runsOf } from "./affected-tests.js";
 
 const TOOL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const FAILED_TEST = /^\s*✖ (.+?) \([\d.]+ms\)/gm;
@@ -52,13 +52,7 @@ const SERVER = " (server)"; // how affected-tests.js marks a test's self-hosted 
 function runPlain(root, label) {
   const file = label.replace(SERVER, "");
   const env = label === file ? process.env : { ...process.env, FORUM_TEST_RUNTIME: "server" };
-  return new Promise((done) => {
-    const child = spawn(process.execPath, ["--no-warnings", "--test-reporter=spec", file], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
-    let output = "";
-    child.stdout.on("data", (chunk) => { output += chunk.toString("utf8"); });
-    child.stderr.on("data", (chunk) => { output += chunk.toString("utf8"); });
-    child.on("close", (code) => done({ passed: code === 0, output }));
-  });
+  return finished(spawn(process.execPath, ["--no-warnings", "--test-reporter=spec", file], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] }));
 }
 
 // Both give: what failed ("tests/a.test.js" or "tests/a.test.js (server)") -> names of its failing tests.

@@ -635,6 +635,23 @@ test("only SQL that names its tables is tied to them", () => {
   }
 });
 
+test("a test that never ends is stopped and fails", async (t) => {
+  const { root, options } = makeRepo(t, {
+    "tests/loop.test.js": "for (;;);",
+    // The program it leaves behind keeps the output open, also when it's gone.
+    "tests/left-behind.test.js": 'import { spawn } from "node:child_process"; spawn("sleep", ["30"], { stdio: "inherit" }); for (;;);',
+  });
+  const started = performance.now();
+  const limited = { ...options, limitMs: 1000 };
+  const outcomes = await runTests(limited, findTests(root), new Hasher(limited));
+  assert.ok(performance.now() - started < 25_000);
+  assert.equal(outcomes.length, 2);
+  for (const { file, passed, output } of outcomes) {
+    assert.equal(passed, false, file);
+    assert.match(output, /stopped: it was still going after 1 seconds/, file);
+  }
+});
+
 test("the proof first does what an old commit's own test command did", () => {
   const steps = (command) => stepsBeforeTests(JSON.stringify({ scripts: { test: command } }));
   assert.deepEqual(steps("node scripts/vendor-fetch.mjs && node --test"), ["node scripts/vendor-fetch.mjs"]);
