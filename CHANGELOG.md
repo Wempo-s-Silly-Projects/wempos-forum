@@ -20,6 +20,9 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   anybody sees it, and the old one comes back by itself if the site breaks.
   `GET /api/version/schema` says which migrations the database has. How it
   works is in `docs/release-train.md`.
+- The owner can save a locked copy of the site's password pepper, which
+  Cloudflare never shows again. It's off until the owner's own key is in the
+  code ([handover/SECRETS.md](handover/SECRETS.md)).
 
 ### Changed
 

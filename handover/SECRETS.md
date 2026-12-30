@@ -78,8 +78,36 @@ again after it's set, so each value has to come from wherever Wempo saved it
 when he made it (password manager, notes). If one is lost for good, see
 "If it's lost" above. For the pepper that's a big deal: the live site still
 has it, so **don't overwrite or delete it there**, and see WHAT-BREAKS-IF.md,
-"Every password is suddenly wrong". Getting it out of the live Worker safely
-needs a small code change that isn't built yet.
+"Every password is suddenly wrong". To save it, see the next part.
+
+### Nobody saved the pepper?
+
+The live site can hand Wempo a sealed copy of its own pepper. It's locked with
+Wempo's public key before it leaves the site, so nobody else can read it, not
+even someone who gets into Wempo's account.
+
+It's **off** until a key is in the code. **LIVE**: turning it on is a normal
+release to the live site and needs Wempo's OK.
+
+1. Wempo makes a key on his own computer, the same way as in Step 1, but calls
+   the file `wempo.key`. The secret key stays there and gets printed.
+2. His **public** key (`age1...`) goes into `PEPPER_COPY_KEYS` in
+   `api/pepper-copy.js`. Check it letter by letter against his screen: whoever
+   owns that key can read the pepper.
+3. Once that's live, Wempo signs in as the owner (with 2FA on) and opens
+   `https://wempos-forum.com/api/owner/pepper-copy`. A file called
+   `pepper-wempos-forum.com-....age` downloads.
+4. He tests it in his own Terminal, against a local copy with real data
+   (RUNBOOK steps 4 to 6). If his forum password works there, the copy is good:
+
+   ```bash
+   pnpm handover:unseal ~/Downloads/pepper-wempos-forum.com-....age --identity ~/.wempos-forum/wempo.key --dev-vars
+   ```
+
+5. He keeps that file in two places, and the printed key somewhere else.
+6. The key comes out of `PEPPER_COPY_KEYS` again, which turns the download off.
+
+Beta has its own pepper, so a copy from beta doesn't work for the live site.
 
 ## Step 3: put the envelope in two places
 

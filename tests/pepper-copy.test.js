@@ -1,0 +1,118 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// The sealed copy of the password pepper. Every pepper and key here is made up.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Decrypter, generateIdentity, identityToRecipient } from "age-encryption";
+import { PEPPER_COPY_KEYS, pepperCopyRoutes, sealPepper } from "../api/pepper-copy.js";
+import { createSession } from "../api/core/auth.js";
+import { recordStaffAction } from "../api/core/staff-log.js";
+import { parseEnvelope } from "../handover/bin/envelope.js";
+import { readRecipients } from "../handover/bin/backup.js";
+import { ADMIN, ANN, OWNER, forum } from "./helpers/forum.js";
+
+const PEPPER = "made-up-pepper-".repeat(4);
+const ADDRESS = "https://forum.test/api/owner/pepper-copy";
+const identity = await generateIdentity();
+const key = await identityToRecipient(identity);
+const open = async (sealed, secretKey = identity) => {
+  const opener = new Decrypter();
+  opener.addIdentity(secretKey);
+  return parseEnvelope(await opener.decrypt(sealed, "text"));
+};
+
+async function setup(keys = [key], pepper = PEPPER) {
+  const f = await forum();
+  f.env.PASSWORD_PEPPER = pepper;
+  const routes = pepperCopyRoutes(keys);
+  const ask = async (userId, method = "GET", address = ADDRESS) => {
+    const { setCookie } = await createSession(new Request(address), f.env, userId);
+    const request = new Request(address, { method, headers: { Cookie: setCookie.split(";")[0] } });
+    const url = new URL(address);
+    const reply = await routes(request, f.env, url, url.pathname, method, {});
+    await recordStaffAction(request, f.env, reply);
+    return reply;
+  };
+  return { ...f, ask };
+}
+
+test("the owner gets a file only the listed key opens, and it holds the exact pepper", async () => {
+  const { ask, run } = await setup();
+  const reply = await ask(OWNER);
+  const sealed = new Uint8Array(await reply.arrayBuffer());
+  assert.equal(reply.status, 200);
+  assert.match(reply.headers.get("Content-Disposition"), /^attachment; filename="pepper-forum\.test-\d{4}-\d\d-\d\d\.age"$/);
+  assert.match(reply.headers.get("Cache-Control"), /no-store/);
+  assert.ok(!Buffer.from(sealed).includes("made-up-pepper"), "the pepper isn't readable in the file");
+
+  const envelope = await open(sealed);
+  assert.deepEqual(envelope.secrets, { PASSWORD_PEPPER: PEPPER });
+  assert.match(envelope.notes, /forum\.test/);
+  await assert.rejects(open(sealed, await generateIdentity()), "another key can't open it");
+  assert.deepEqual(run("SELECT actor_id, path FROM staff_actions").map((row) => ({ ...row })), [{ actor_id: OWNER, path: "/api/owner/pepper-copy" }]);
+});
+
+test("nobody but the owner gets one, and an owner without 2FA doesn't either", async () => {
+  const { ask, run } = await setup();
+  for (const id of [ADMIN, ANN]) await assert.rejects(ask(id), { status: 403 });
+  await assert.rejects(ask(null), { status: 401 });
+  run("UPDATE users SET totp_enabled = 0 WHERE id = ?", OWNER);
+  await assert.rejects(ask(OWNER), { status: 403 });
+  assert.equal(run("SELECT COUNT(*) AS n FROM staff_actions")[0].n, 0);
+});
+
+test("the request can't choose who opens the file", async () => {
+  const { ask } = await setup();
+  const thief = await generateIdentity();
+  const reply = await ask(OWNER, "GET", `${ADDRESS}?key=${await identityToRecipient(thief)}`);
+  await assert.rejects(open(new Uint8Array(await reply.arrayBuffer()), thief));
+});
+
+test("without a key in the code the address doesn't exist, for the owner too", async () => {
+  const { ask, owner } = await setup([]);
+  assert.equal(await ask(OWNER), null);
+  if (PEPPER_COPY_KEYS.length === 0) assert.equal((await owner("owner/pepper-copy")).status, 404);
+});
+
+test("a site without a pepper says so instead of sealing nothing", async () => {
+  const { ask } = await setup([key], "");
+  await assert.rejects(ask(OWNER), { status: 503 });
+});
+
+test("every key in the code is a public one", () => {
+  const file = join(mkdtempSync(join(tmpdir(), "wf-pepper-")), "keys.txt");
+  writeFileSync(file, PEPPER_COPY_KEYS.join("\n"));
+  assert.deepEqual(readRecipients(file), [...PEPPER_COPY_KEYS]);
+});
+
+const hasAge = spawnSync("age", ["--version"]).status === 0;
+test("the age program the kit uses opens it too", { skip: !hasAge && "age isn't installed" }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "wf-pepper-"));
+  writeFileSync(join(dir, "key.txt"), identity + "\n", { mode: 0o600 });
+  writeFileSync(join(dir, "copy.age"), await sealPepper(PEPPER, [key], "forum.test"));
+  const opened = spawnSync("age", ["--decrypt", "--identity", join(dir, "key.txt"), join(dir, "copy.age")], { encoding: "utf8" });
+  assert.equal(opened.status, 0, opened.stderr);
+  assert.equal(parseEnvelope(opened.stdout).secrets.PASSWORD_PEPPER, PEPPER);
+});

@@ -123,6 +123,7 @@ import { handleStaffPostRoutes } from "./api/staff-posts.js";
 import { handleMemberAdminRoutes } from "./api/members-admin.js";
 import { handleMemberFactsRoutes } from "./api/member-facts.js";
 import { handleOwnershipRoutes } from "./api/ownership.js";
+import { handlePepperCopyRoutes } from "./api/pepper-copy.js";
 import { handleSilenceRoutes } from "./api/silence.js";
 import { handleBlockRoutes } from "./api/blocks.js";
 import { handleKidRoutes } from "./api/kids/index.js";
@@ -182,7 +183,7 @@ const API_HANDLERS = [
   handlePublishedPageRoutes, handlePermalinkRoutes, handleBookmarkFolderRoutes, handleBookmarkReminderRoutes,
   handlePresenceRoutes,
   handleReportRoutes, handleDsaReportRoutes, handleCaseRoutes, handleAppealRoutes, handleBanRoutes, handleAutoModRoutes, handlePostTranslationRoutes, handleTranslateModelRoutes,
-  handleStaffPostRoutes, handleMemberAdminRoutes, handleMemberFactsRoutes, handleOwnershipRoutes, handleSilenceRoutes, handleBlockRoutes,
+  handleStaffPostRoutes, handleMemberAdminRoutes, handleMemberFactsRoutes, handleOwnershipRoutes, handlePepperCopyRoutes, handleSilenceRoutes, handleBlockRoutes,
   handleLeaderboardRoutes, handleTraditionRoutes, handleTutorialRoutes, handleRewindRoutes, handleSidebarLinkRoutes, handleExperimentRoutes,
   handleAnalyticsRoutes, handleClientErrorRoutes, handleVitalsRoutes, handleSaturdayFoolsRoutes,
   handleRelayRoutes,
