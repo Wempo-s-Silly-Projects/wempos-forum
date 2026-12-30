@@ -22,22 +22,24 @@
 // daily run at 03:17 UTC. Each job fails on its own, so one broken job never
 // stops the rest. Jobs come back here as their features land.
 import { reviewMissed } from "./ai/post-review.js";
-import { sendDueReminders } from "./bookmark-reminders.js";
+import { DUE_REMINDERS_SQL, sendDueReminders } from "./bookmark-reminders.js";
 import { healthCheckedLately, recordMaintenanceHealth } from "./core/auto-maintenance.js";
 import { pruneDailyCounts } from "./core/daily-counts.js";
-import { db } from "./core/db.js";
+import { db, nowSeconds } from "./core/db.js";
 import { pruneStaffActions } from "./core/staff-log.js";
 import { sealLegacyTotpSecrets } from "./core/totp-secret-box.js";
 import { runTursoUsageGuard } from "./core/turso-usage.js";
 import { flushCounts } from "./core/write-behind.js";
 import { scanStoredPictures } from "./image-scan-job.js";
+import { RUNNABLE_JOBS_SQL } from "./import/jobs.js";
 import { runImportTick } from "./import/tick.js";
 import { pruneKidRequests } from "./kids/index.js";
 import { runLookoutTick } from "./lookout/lookout.js";
 import { runMediaTick } from "./media-tick.js";
-import { runDueTimers } from "./post-timers.js";
+import { DUE_TIMERS_SQL, runDueTimers } from "./post-timers.js";
 import { pruneEmailTokens } from "./recovery-email.js";
 import { clearOldTakeItDownContacts } from "./take-it-down.js";
+import { LOOKOUT_ON_SQL } from "./lookout/lookout.js";
 
 const EVERY_MINUTE = "* * * * *";
 const DAILY = "17 3 * * *";
@@ -102,9 +104,31 @@ const JOBS = Object.freeze([
   { name: "automod catch-up", when: nightly, run: (env) => reviewMissed(env) },
 ]);
 
+// Most minutes these four have nothing to do. One question finds that out for
+// all of them: a free Worker gets 10 ms of CPU a run, and each question costs some.
+const WAITING = Object.freeze({
+  "post timers": DUE_TIMERS_SQL,
+  "bookmark reminders": DUE_REMINDERS_SQL,
+  lookout: LOOKOUT_ON_SQL,
+  "community import": RUNNABLE_JOBS_SQL,
+});
+const WAITING_SQL = "SELECT " + Object.entries(WAITING).map(([name, sql]) => `EXISTS (SELECT 1 ${sql}) AS "${name}"`).join(", ");
+
+/** The names of the jobs with nothing to do. None when the question breaks: then each job looks for itself. */
+async function idleJobs(env) {
+  try {
+    const waiting = await db(env).prepare(WAITING_SQL).bind(nowSeconds()).first();
+    return new Set(Object.keys(WAITING).filter((name) => Number(waiting[name]) === 0));
+  } catch (error) {
+    console.error("couldn't ask which jobs have work:", error instanceof Error ? error.name + ": " + error.message : "unknown");
+    return new Set();
+  }
+}
+
 /** Runs what's due. `answerApi(request, env)` is the Worker's own API router. */
 export async function runScheduledJobs(cron, env, answerApi, now = new Date()) {
-  for (const job of JOBS.filter(({ when }) => when({ cron, now }))) {
+  const idle = cron === DAILY ? new Set() : await idleJobs(env);
+  for (const job of JOBS.filter(({ name, when }) => when({ cron, now }) && !idle.has(name))) {
     try {
       await job.run(env, answerApi, cron, now);
     } catch (error) {

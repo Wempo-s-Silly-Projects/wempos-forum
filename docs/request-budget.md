@@ -101,7 +101,7 @@ The free plan allows 100,000 rows written a day, so a guest who only reads write
 
 - **Guest sessions aren't stored.** With `PASSWORD_PEPPER` set, a guest cookie carries its own issue time, and its CSRF token is an HMAC of the cookie (`api/core/auth.js`). Signing in stores a used-up marker, so a guest cookie can start one member session only. Without the pepper, guests get a stored session as before.
 - **Counts go out in batches.** Views, page views, referrers and web vitals are held in memory and written about once a minute (`api/core/write-behind.js`). A view count can be up to a minute behind on other servers, and counts still in memory are lost when Cloudflare shuts that copy of the Worker down.
-- **The minute cron writes only when something changed.** A healthy check on a calm forum only updates its time, every five minutes, and due timers and reminders are found through an index.
+- **The minute cron writes only when something changed.** A healthy check on a calm forum only updates its time, every five minutes, and due timers and reminders are found through an index. One question asks for all of them at once whether post timers, reminders, Lookout or an import have work (`WAITING` in `api/scheduled.js`), so a quiet minute runs none of the four.
 
 ## What each route may cost
 

@@ -41,6 +41,8 @@ import { detectLanguage } from "./lang.js";
 import * as store from "./store.js";
 
 const MODULE = "lookout";
+/** Is there a row that says Lookout is on? It starts off, so no row means off. */
+export const LOOKOUT_ON_SQL = `FROM instance_modules WHERE id = '${MODULE}' AND enabled = 1`;
 const DAY = 86400;
 export const TICK_MAX_POSTS = 40;
 const QUEUE_MAX_POSTS = 10;

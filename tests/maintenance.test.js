@@ -139,6 +139,72 @@ test("a broken job doesn't stop the ones after it", async () => {
   assert.ok(env.FORUM_DB.prepare("SELECT last_checked_at FROM automatic_maintenance_state").runSync().results[0].last_checked_at);
 });
 
+const MINUTE_JOBS = {
+  "post timers": {
+    asks: "SELECT key, value FROM site_settings WHERE key >= 'topic_timer.'",
+    waiting: [`INSERT INTO site_settings (key, value, updated_at) VALUES ('topic_timer.1.close', '{"at":${NOW - 60},"setBy":1,"setAt":1}', 1)`],
+    notYet: [`INSERT INTO site_settings (key, value, updated_at) VALUES ('topic_timer.1.close', '{"at":${NOW + 900},"setBy":1,"setAt":1}', 1)`],
+  },
+  "bookmark reminders": {
+    asks: "SELECT user_id, post_id, remind_at FROM bookmark_reminders",
+    waiting: [`INSERT INTO bookmark_reminders (user_id, post_id, remind_at, set_at) VALUES (${MEMBER}, 1, ${NOW - 60}, 1)`],
+    notYet: [`INSERT INTO bookmark_reminders (user_id, post_id, remind_at, set_at) VALUES (${MEMBER}, 1, ${NOW + 900}, 1)`],
+  },
+  lookout: {
+    asks: "SELECT enabled FROM instance_modules WHERE id = ?",
+    waiting: ["INSERT INTO instance_modules (id, enabled, updated_at) VALUES ('lookout', 1, 1) ON CONFLICT (id) DO UPDATE SET enabled = 1"],
+    notYet: ["INSERT INTO instance_modules (id, enabled, updated_at) VALUES ('lookout', 0, 1) ON CONFLICT (id) DO UPDATE SET enabled = 0"],
+  },
+  "community import": {
+    asks: "FROM import_jobs WHERE status IN ('scanning', 'importing')",
+    waiting: ["INSERT INTO import_jobs (source, status, created_at, updated_at) VALUES ('discord', 'scanning', 1, 1)"],
+    // An upload that's still coming in isn't work for the timer.
+    notYet: ["INSERT INTO import_jobs (source, status, created_at, updated_at) VALUES ('phpbb', 'scanning', 1, 1)"],
+  },
+};
+
+/** One minute tick: which of the four asked for their work, and how often all of them were asked at once. */
+async function minuteTick({ env }) {
+  const asked = [];
+  const database = env.FORUM_DB;
+  const { prepare } = database;
+  database.prepare = (sql) => {
+    asked.push(sql);
+    return prepare.call(database, sql);
+  };
+  await runScheduledJobs("* * * * *", env, async () => new Response("{}"));
+  database.prepare = prepare;
+  const together = asked.filter((sql) => sql.includes("bookmark_reminders") && sql.includes("import_jobs"));
+  const alone = asked.filter((sql) => !together.includes(sql));
+  return { together: together.length, ran: Object.keys(MINUTE_JOBS).filter((name) => alone.some((sql) => sql.includes(MINUTE_JOBS[name].asks))) };
+}
+
+async function minuteForum(statements) {
+  const site = await forum();
+  site.run("INSERT INTO posts (id, author_id, parent_id, body, created_at) VALUES (1, ?, NULL, 'hello', 1)", MEMBER);
+  for (const sql of statements) site.run(sql);
+  return site;
+}
+
+test("a quiet minute asks once for timers, reminders, Lookout and the import together", async () => {
+  const site = await minuteForum(Object.values(MINUTE_JOBS).flatMap(({ notYet }) => notYet));
+  assert.deepEqual(await minuteTick(site), { together: 1, ran: [] });
+});
+
+for (const [name, { waiting }] of Object.entries(MINUTE_JOBS)) {
+  test(`${name}: work that's waiting gets done, and only that job runs`, async () => {
+    assert.deepEqual(await minuteTick(await minuteForum(waiting)), { together: 1, ran: [name] });
+  });
+}
+
+test("when that one question breaks, every job looks for itself", async () => {
+  const site = await minuteForum(MINUTE_JOBS["post timers"].waiting);
+  site.run("INSERT INTO instance_modules (id, enabled, updated_at) VALUES ('topic-timers', 1, 1) ON CONFLICT (id) DO UPDATE SET enabled = 1");
+  site.run("DROP TABLE import_jobs");
+  assert.deepEqual((await minuteTick(site)).ran, Object.keys(MINUTE_JOBS));
+  assert.equal(site.env.FORUM_DB.prepare("SELECT COUNT(*) AS n FROM site_settings WHERE key LIKE 'topic_timer.%'").runSync().results[0].n, 0, "the due timer was still handled");
+});
+
 test("requests to Turso share one maintenance read", async () => {
   const { env: onD1 } = await forum();
   const { sql } = onD1.FORUM_DB.prepare("SELECT sql FROM sqlite_master WHERE name = 'automatic_maintenance_state'").runSync().results[0];
