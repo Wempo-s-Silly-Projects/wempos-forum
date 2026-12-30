@@ -52,7 +52,7 @@ test("a script runs and what it prints is only text", async () => {
   const asked = [];
   page.on("pageerror", keep);
   page.on("request", (request) => asked.push(new URL(request.url()).pathname));
-  const { panel } = await openScript('print("hello from the box", 1 + 2)\nprint("<b>bold</b>")');
+  const { panel } = await openScript('local count = 1\ncount += 2\nprint("hello from the box", count)\nprint("<b>bold</b>")');
   assert.ok(!asked.some((path) => path.startsWith("/polytoria")), "nothing loads before the press");
   await panel.locator(".polytoria-run").click();
   await panel.locator(".polytoria-line-print", { hasText: /hello from the box\s+3/ }).waitFor();
