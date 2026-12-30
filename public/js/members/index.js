@@ -106,7 +106,8 @@ async function onSession(user) {
   greeted = true;
   await Promise.all([
     showNotices(),
-    user.accountsV2 && import("./account.js").then(({ showUpgradeBanner }) => showUpgradeBanner(user.accountsV2)),
+    // Only an account still on the old system has anything to see there.
+    user.accountsV2?.version === 1 && import("./account.js").then(({ showUpgradeBanner }) => showUpgradeBanner(user.accountsV2)),
     user.facts && import("./about-you.js").then(({ showFactsBar }) => showFactsBar(user.facts)),
   ]);
 }
