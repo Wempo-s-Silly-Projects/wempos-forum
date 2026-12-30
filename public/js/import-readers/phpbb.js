@@ -33,6 +33,7 @@
 //   category's name goes in `category`. Link forums (type 2) are skipped.
 //   Global announcements (forum_id 0) -> a "Global announcements" place.
 //   topic_type 1-3 (sticky, announce, global) -> pinned topic start.
+//   topic_status 1, or its forum's forum_status 1 (locked) -> closed topic.
 //   post_username on an ANONYMOUS (user_id 1) post -> a guest member.
 //   Unapproved / soft-deleted posts and topics -> missing, "hidden on old forum".
 //   Attachments -> images fetched from <oldSiteUrl>/download/file.php?id=N.
@@ -51,6 +52,7 @@ const ANONYMOUS = "1";
 const USER_IGNORE = 2;
 const FORUM_POSTS = 1;
 const VISIBLE = 1;
+const LOCKED = 1;
 const GLOBAL_PLACE = "0";
 const PASS1 = [...PHPBB_PERMISSION_TABLES, "groups", "attachments", "privmsgs", "bbcode_permissions", "bbcodes", "ext", "forums", "topics", "users"];
 const CORE = ["posts", "topics", "users"];
@@ -83,13 +85,13 @@ function collect(c, suffix, row, base) {
   } else if (suffix === "forums") {
     c.forums.set(str(row.forum_id), {
       id: str(row.forum_id), name: decodeEntities(str(row.forum_name)), parentId: str(row.parent_id), type: num(row.forum_type),
-      password: str(row.forum_password) !== "",
+      password: str(row.forum_password) !== "", locked: num(row.forum_status) === LOCKED,
     });
   } else if (suffix === "topics") {
     const type = num(row.topic_type);
     c.topics.set(str(row.topic_id), {
       id: str(row.topic_id), forumId: str(row.forum_id), title: decodeEntities(str(row.topic_title)),
-      firstPostId: str(row.topic_first_post_id), pinned: type >= 1 && type <= 3, hidden: hidden(row, "topic") || saysHidden(row, OWN_COLUMNS),
+      firstPostId: str(row.topic_first_post_id), pinned: type >= 1 && type <= 3, locked: num(row.topic_status) === LOCKED, hidden: hidden(row, "topic") || saysHidden(row, OWN_COLUMNS),
     });
   } else if (suffix === "attachments") {
     if (num(row.is_orphan) === 1 || num(row.in_message) === 1) return;
@@ -192,9 +194,10 @@ class Places {
   }
 }
 
-function topicStartExtras(t) {
+function topicStartExtras(t, forums) {
   return {
     ...(t.pinned ? { pinned: true } : {}),
+    ...(t.locked || forums.get(t.forumId)?.locked ? { locked: true } : {}),
     oldPaths: [`/viewtopic.php?t=${t.id}`, `/viewtopic.php?f=${t.forumId}&t=${t.id}`],
   };
 }
@@ -230,7 +233,7 @@ export async function* readPhpbb(reopen, options = {}) {
   }
   emit(orderer.finish((topicId) => {
     const t = data.topics.get(topicId);
-    return { title: t?.title ?? "", extras: t ? topicStartExtras(t) : {} };
+    return { title: t?.title ?? "", extras: t ? topicStartExtras(t, data.forums) : {} };
   }));
   const last = out.take(true);
   if (last) yield last;
@@ -252,7 +255,7 @@ function convertPost(row, topic, ctx) {
     return [];
   }
   const place = ctx.places.use(placeId, ctx.out);
-  const extras = topicStartExtras(topic);
+  const extras = topicStartExtras(topic, ctx.data.forums);
   if (topic.hidden || hidden(row, "post") || ctx.data.markedPosts.has(id) || saysHidden(row, OWN_COLUMNS)) {
     ctx.out.missing({ kind: "post", reason: "unsupported", sourceId: id, place: place.name, detail: topic.hidden ? TOPIC_HIDDEN_DETAIL : HIDDEN_DETAIL });
     return isFirst ? ctx.orderer.firstGone(topic.id, topic.title, extras) : [];

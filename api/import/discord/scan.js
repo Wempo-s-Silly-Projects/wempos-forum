@@ -94,14 +94,14 @@ function addChannels(scan, channels) {
 function addThreads(scan, threads) {
   const { plan } = scan;
   const known = new Set(plan.units.map((unit) => unit.id));
-  for (const { id, type, parent_id: parent, name = id } of threads) {
+  for (const { id, type, parent_id: parent, name = id, thread_metadata: state } of threads) {
     if (known.has(id)) continue;
     known.add(id);
     plan.channelNames[id] = name;
     if (!plan.places.some((place) => place.sourceId === parent)) continue;
     // Its name could say too much, so only its channel is named.
     if (type === PRIVATE_THREAD) listMissing(scan, { kind: "place", reason: "private_place", sourceId: id, place: plan.channelNames[parent] });
-    if (THREADS.includes(type)) plan.units.push({ id, placeId: parent, name, isThread: true });
+    if (THREADS.includes(type)) plan.units.push({ id, placeId: parent, name, isThread: true, isLocked: state?.locked === true });
   }
 }
 

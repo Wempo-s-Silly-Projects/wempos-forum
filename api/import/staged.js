@@ -78,6 +78,7 @@ function postFrom(raw) {
     images: objects(raw.images, MAX_IMAGES).map(imageFrom).filter((image) => image.url),
     replyToId: typeof raw.replyToId === "string" && raw.replyToId ? text(raw.replyToId) : undefined,
     pinned: raw.pinned === true,
+    locked: topicId === null && raw.locked === true ? true : undefined,
     reactions: reactions.length ? reactions : undefined,
     sourceTopicId: topicId === null ? text(raw.sourceTopicId) || undefined : undefined,
     sourceTopicAliases: topicId === null && Array.isArray(raw.sourceTopicAliases) ? texts(raw.sourceTopicAliases, MAX_TOPIC_ALIASES, 200) : undefined,

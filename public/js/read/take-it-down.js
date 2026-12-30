@@ -159,6 +159,8 @@ function ownerPanel(signal) {
     heading(t("takeItDown.holdsTitle"), 3), muted(t("takeItDown.holdsNote")), holds, holdForm());
 }
 
+const showNotice = legalText("take-it-down");
+
 const REQUESTS = "/api/admin/take-it-down";
 const FORBIDDEN = 403;
 
@@ -180,7 +182,7 @@ async function showRequests({ user, main, signal }) {
 }
 
 async function takeItDown(page) {
-  await legalText(page, "take-it-down", "takeItDown.title");
+  await showNotice(page);
   page.main.append(requestForm());
   showRequests(page);
 }

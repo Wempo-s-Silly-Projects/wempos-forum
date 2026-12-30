@@ -165,6 +165,21 @@ test("a version with maintenance on comes with a warning", async () => {
   assert.match((await new Cloud(on, [1, 2]).run()).text, /MAINTENANCE MODE ON/);
 });
 
+test("going back to an open version while the site is in maintenance says it opens the site", async () => {
+  const shut = { build: "bbbbbb2", vars: { MAINTENANCE_MODE: "on" } };
+  const opens = /WARNING: THIS OPENS THE SITE/;
+  const off = { build: "aaaaaa1", vars: { MAINTENANCE_MODE: "off" } };
+  assert.match((await new Cloud({ 1: off, 2: shut }, [1, 2]).run()).text, opens);
+  // A version without the setting is open too, and --yes doesn't hide it.
+  assert.match((await new Cloud({ 1: { build: "aaaaaa1" }, 2: shut }, [1, 2]).run("--yes")).text, opens);
+  // Halfway through a release, the version it started from still counts.
+  const three = { 1: off, 2: shut, 3: { build: "cccccc3", vars: { MAINTENANCE_MODE: "on" } } };
+  assert.match((await new Cloud(three, [1, 2, [[2, 90], [3, 10]]]).run("--to", id(1))).text, opens);
+  // Nothing opens when the site was open already, or stays in maintenance.
+  assert.doesNotMatch((await new Cloud({ 1: off, 2: { build: "bbbbbb2" } }, [1, 2]).run()).text, opens);
+  assert.doesNotMatch((await new Cloud(three, [2, 3]).run()).text, opens);
+});
+
 test("a Durable Object migration in between makes it impossible, --yes or not", async () => {
   for (const tag of [null, "v0"]) {
     const cloud = new Cloud({ 1: { build: "aaaaaa1", tag }, 2: { build: "bbbbbb2" } }, [1, 2]);

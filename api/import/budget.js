@@ -41,7 +41,7 @@ const IDS_PER_LOOKUP = 400;
 // Rows each thing costs, its indexes included. replyTally is what the
 // thread_reply_tally triggers (0151) add for a reply.
 export const ROWS = Object.freeze({
-  post: 11, replyTally: 4, map: 1, threadTag: 2, missing: 2, attachment: 6, chunk: 2, dimensions: 1,
+  post: 11, replyTally: 4, map: 1, threadTag: 2, lock: 2, missing: 2, attachment: 6, chunk: 2, dimensions: 1,
   rootBump: 4, searchPerPost: 12, user: 3, member: 1, tag: 3, place: 1, jobUpdate: 1,
 });
 

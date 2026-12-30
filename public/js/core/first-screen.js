@@ -28,7 +28,8 @@ let looked = false;
 function carryTyping(old, root) {
   for (const { field, isActive, start, end } of old) {
     const fresh = root.querySelector(`#${CSS.escape(field.id)}`);
-    if (!fresh || fresh.value) continue;
+    // The app's own field may start with other words than the painted one.
+    if (!fresh || fresh.value !== field.defaultValue) continue;
     fresh.value = field.value;
     if (!isActive) continue;
     fresh.focus();

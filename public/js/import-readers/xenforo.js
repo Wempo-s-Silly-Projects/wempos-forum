@@ -26,7 +26,7 @@
 //
 //   node_type_id 'Forum' -> ImportPlace (parent 'Category' name as category);
 //   'Page' nodes -> missing place (their text isn't a post); links skipped.
-//   sticky -> pinned topic start; redirect threads have no posts.
+//   sticky -> pinned topic start; discussion_open 0 -> closed; redirect threads have no posts.
 //   discussion_state / message_state other than 'visible' -> missing,
 //   "hidden on old forum".
 //   user_id 0 (guest or deleted member) -> a guest member by post username.
@@ -87,7 +87,7 @@ function collect(c, suffix, row) {
     if (str(row.discussion_type) === "redirect") return;
     c.threads.set(str(row.thread_id), {
       id: str(row.thread_id), nodeId: str(row.node_id), title: str(row.title), firstPostId: str(row.first_post_id),
-      pinned: num(row.sticky) === 1, hidden: str(row.discussion_state || VISIBLE) !== VISIBLE || saysHidden(row, OWN_COLUMNS),
+      pinned: num(row.sticky) === 1, locked: str(row.discussion_open) === "0", hidden: str(row.discussion_state || VISIBLE) !== VISIBLE || saysHidden(row, OWN_COLUMNS),
     });
   } else if (suffix === "attachment") {
     if (str(row.content_type) !== "post" || num(row.unassociated) === 1) return;
@@ -165,6 +165,7 @@ function threadStartExtras(t, stubs) {
   return {
     ...(aliases ? { sourceTopicAliases: aliases } : {}),
     ...(t.pinned ? { pinned: true } : {}),
+    ...(t.locked ? { locked: true } : {}),
     oldPaths: [...(slug === "" ? [] : [`/threads/${slug}.${t.id}/`]), `/threads/${t.id}/`],
   };
 }

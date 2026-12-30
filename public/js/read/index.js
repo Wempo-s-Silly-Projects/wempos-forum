@@ -78,7 +78,8 @@ export default {
       actions: ["reaction", "toggle-bookmark", "toggle-subscribe", "toggle-thread-mute", "pin-clear", "featured-link-edit", "suggestion-status", "delete-post", "edit-history"],
     }],
     [() => import("./saved.js"), { pages: ["bookmarks"], actions: ["load-more-bookmarks", "folder-create", "folder-rename", "folder-delete", "folder-remove-item"] }],
-    [() => import("./search.js"), { pages: ["search", "full-search"], forms: ["site-search"] }],
+    // Side by side: one after the other costs a slow phone a whole trip more.
+    [() => Promise.all([import("./search.js"), import("./search-views.js")]).then(([page]) => page), { pages: ["search", "full-search"], forms: ["site-search"] }],
     [() => import("./lists.js"), {
       pages: ["users", "filter", "top", "leaderboard", "tags", "tag"], actions: ["load-more-tag"], forms: ["user-directory-search", "list-filter"],
     }],

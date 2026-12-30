@@ -46,7 +46,7 @@ export const removalHolderId = (requestId) => -requestId;
 /** AutoMod's hold on a reply that hung under a hidden one which was deleted. */
 const INHERITED_HOLD_ID = -2;
 
-export const STILL_HELD = "Someone else still holds that content. Tick their holds and give a reason to release them.";
+const STILL_HELD = "Someone else still holds that content. Tick their holds and give a reason to release them.";
 
 const noHoldsSql = (id) =>
   `NOT EXISTS (SELECT 1 FROM mod_holds h WHERE h.target_kind IN ('post', 'reply') AND h.target_id = ${id} AND h.released_at IS NULL)`;
@@ -177,3 +177,11 @@ export function mayRelease({ hold, byOwner }, staff) {
   if (hold.holderKind === "automod" && hold.holderId < CLOCK_HOLDS_BELOW) return false;
   return !byOwner || staff.role === "owner";
 }
+
+const OWNERS_HOLD = "the owner hid that, so only the owner can bring it back.";
+
+/** The no the desk gets when something else keeps a post hidden: whose holds, and which this person may let go of. */
+export const stillHeldAnswer = (stillHeld, staff) => ({
+  error: staff.role !== "owner" && stillHeld.some(({ holds }) => holds.some(({ byOwner }) => byOwner)) ? OWNERS_HOLD : STILL_HELD,
+  stillHeld: stillHeld.map(({ postId, holds }) => ({ postId, holds: holds.map((held) => ({ ...held.hold, mayRelease: mayRelease(held, staff) })) })),
+});

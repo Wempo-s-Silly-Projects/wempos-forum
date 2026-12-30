@@ -36,7 +36,9 @@ const GERMAN = { locale: "de-DE", reducedMotion: "reduce" };
 function keyPair() {
   const pair = createECDH("prime256v1");
   pair.generateKeys();
-  return { publicKey: pair.getPublicKey("base64url"), privateKey: pair.getPrivateKey().toString("base64url") };
+  // Node leaves out leading zeros (one key in 256), and the forum only takes all 32 bytes.
+  const privateKey = Buffer.from(pair.getPrivateKey("hex").padStart(64, "0"), "hex").toString("base64url");
+  return { publicKey: pair.getPublicKey("base64url"), privateKey };
 }
 
 /** Asks the page until it has an answer. (waitForFunction doesn't wait for a promise's answer.) */

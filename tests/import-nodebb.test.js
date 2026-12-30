@@ -132,6 +132,7 @@ test("the scan: boards a visitor may read are places, the rest is listed", async
   assert.deepEqual(plan.units.map(({ tid }) => tid).toSorted(), [10, 11, 13, 20, 30], "each topic once");
   const pinned = plan.units.find(({ tid }) => tid === 10);
   assert.deepEqual([pinned.pinned, pinned.slug], [true, "10/welcome-thread"]);
+  assert.deepEqual(plan.units.filter(({ locked }) => locked).map(({ tid }) => tid), [10]);
   assert.deepEqual([summary.source, summary.posts, summary.missing.private_place, summary.missing.unsupported], ["nodebb", 14, 2, 1]);
   assert.ok(!fake.calls.some((path) => /^\/api\/(category\/4|topic\/)/.test(path)), "no link board, and no posts yet");
   assert.deepEqual(fake.calls.filter((path) => path.startsWith("/api/category/2/")), [1, 2].map((page) => `/api/category/2/general?page=${page}&sort=recently_created`));

@@ -48,7 +48,8 @@ const BASE_CSP = [
 ];
 
 // The app page needs a little more: the CDN libraries, the import map, blob:
-// media (hls.js, model textures), KaTeX fonts and the YouTube embed frame.
+// media (hls.js, model textures), KaTeX fonts, the YouTube embed frame and
+// our own sealed page for script previews (api/polytoria-sandbox.js).
 const DOCUMENT_CSP = [
   "default-src 'self'",
   `script-src 'self' '${VENDOR_IMPORT_MAP_HASH}' ${VENDOR_CDN_SOURCE}`,
@@ -57,7 +58,7 @@ const DOCUMENT_CSP = [
   "media-src 'self' blob:",
   `font-src 'self' ${VENDOR_CDN_SOURCE}`,
   `connect-src 'self' blob: ${VENDOR_CDN_SOURCE}`,
-  `frame-src ${YOUTUBE_EMBED_ORIGIN}`,
+  `frame-src 'self' ${YOUTUBE_EMBED_ORIGIN}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

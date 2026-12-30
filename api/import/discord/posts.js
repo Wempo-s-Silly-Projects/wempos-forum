@@ -69,7 +69,7 @@ export const readDiscordTick = (tick, client) => writeTick(tick, async (state) =
     }
     const messages = listOf(answer);
     noteOptedOut(messages, settings.optOutNames, optedOut);
-    const { batch, open } = convertPage(messages, contextOf(tick, plan, unit, optedOut), { open: before.open, isThread: unit.isThread, gapHours: settings.gapHours });
+    const { batch, open } = convertPage(messages, contextOf(tick, plan, unit, optedOut), { open: before.open, isThread: unit.isThread, isLocked: unit.isLocked, gapHours: settings.gapHours });
     const linked = await rewriteKnownLinks(tick.db, tick.job.id, batch.posts);
     counts.linksRewritten += linked.rewritten;
     await hand.over({ ...batch, posts: linked.posts });

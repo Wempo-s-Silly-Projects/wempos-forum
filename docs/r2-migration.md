@@ -1,9 +1,8 @@
 # Moving image storage from D1 to R2
 
-**Status (2026-12-26): the code is written and tested against fakes, and does
-nothing until `MEDIA_STEP` is set.** Production has no `MEDIA` binding, so
-every image there stays in D1. Beta binds `MEDIA` to the bucket
-`wempos-forum-r2`.
+**Status (2026-12-30): beta is at step 3, live is at step 0.** Beta keeps its
+pictures in D1 and in the bucket `wempos-forum-r2`, and reads the bucket first. Production
+has no `MEDIA` binding, so every image there stays in D1.
 
 Why: the D1 database is capped at 5 GB on the free plan. It was about 165 MB
 on 2026-12-26, and about 160 MB of that was image bytes. R2 has its own free

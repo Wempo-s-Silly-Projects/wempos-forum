@@ -28,7 +28,7 @@
 //   POST /api/admin/post-approvals/:id/reject     stays hidden, nothing is deleted
 import { assertNotBanned, requireStaff } from "./core/auth.js";
 import { db, nowSeconds, rows, scalar, wroteRow } from "./core/db.js";
-import { NO_HOLDS_SQL, STILL_HELD, liveHolds, thesePosts } from "./core/holds.js";
+import { NO_HOLDS_SQL, liveHolds, stillHeldAnswer, thesePosts } from "./core/holds.js";
 import { fail, json, rateLimit } from "./core/http.js";
 import { isModuleOn } from "./core/modules.js";
 import { isAdminOrOwner } from "./core/roles.js";
@@ -111,7 +111,7 @@ async function decide(request, env, ctx, postId, { status, from, onlyIf }) {
   if (status === "approved") {
     // A case or another admin wants it hidden too, so they go first.
     const held = await liveHolds(database, thesePosts([postId]));
-    if (held.length) return json({ error: STILL_HELD, stillHeld: [{ postId, holds: held.map(({ hold }) => hold) }] }, 409);
+    if (held.length) return json(stillHeldAnswer([{ postId, holds: held }], user), 409);
   }
   const statements = [database.prepare(
     `UPDATE post_approvals SET status = ?, decided_by = ?, decided_at = ? WHERE post_id = ? AND ${from} ` +

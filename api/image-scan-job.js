@@ -30,7 +30,7 @@ import { fetchAvatarBytes } from "./avatar-media.js";
 import { sha256Hex } from "./core/crypto.js";
 import { db, rows } from "./core/db.js";
 import { askProvider, logNotReady, matchStatements, scannerOn, scannerReady, sendAlerts, verdictStatement } from "./core/image-scan.js";
-import { joinedHexRows } from "./core/media-store.js";
+import { hexPieces, joinedHexRows } from "./core/media-store.js";
 import { gifBytes } from "./gif-media.js";
 
 // Without the index hint SQLite would walk every member.
@@ -42,7 +42,7 @@ const profilePictures = (source) => ({
   kept: `SELECT 1 FROM users WHERE id = ? AND ${source}_data IS NOT NULL`,
 });
 
-const readD1 = (sql) => (env, { ref }) => joinedHexRows(db(env), sql, [ref]);
+const readD1 = (stored) => (env, { ref }) => joinedHexRows(db(env), hexPieces(stored), [ref]);
 
 // Where pictures are kept: `next` finds the first row after a row number and
 // `read` gets its bytes. `kept` says whether a picture without bytes should
@@ -63,13 +63,13 @@ const PLACES = Object.freeze([
   {
     source: "emoji",
     next: "SELECT id AS row_no, id AS ref, hash, mime, uploader_id, NULL AS post_id FROM community_emoji WHERE id > ? ORDER BY id LIMIT 1",
-    read: readD1("SELECT hex(data) AS h FROM community_emoji WHERE id = ?"),
+    read: readD1("SELECT 0 AS seq, data FROM community_emoji WHERE id = ?"),
   },
   // Private messages are gone from the forum, but their pictures are still stored.
   {
     source: "dm",
     next: "SELECT rowid AS row_no, id AS ref, hash, mime, uploader_id, NULL AS post_id FROM dm_images WHERE rowid > ? ORDER BY rowid LIMIT 1",
-    read: readD1("SELECT hex(data) AS h FROM dm_image_chunks WHERE image_id = ? ORDER BY seq"),
+    read: readD1("SELECT seq, data FROM dm_image_chunks WHERE image_id = ?"),
   },
   // Waiting ones first: an approved one moves to "avatar", which comes later.
   profilePictures("pending_avatar"),

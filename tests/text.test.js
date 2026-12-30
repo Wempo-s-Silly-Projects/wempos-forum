@@ -45,6 +45,9 @@ test("math is between dollar signs, prices aren't", () => {
   assert.deepEqual(kinds("$$a+b$$"), [["a+b", true]]);
   assert.deepEqual(kinds("$5 and $6"), ["$5 and $6"]);
   assert.deepEqual(kinds("`$x$`"), ["`$x$`"]);
+  assert.deepEqual(kinds("but $5 or $10 and `$a$`"), ["but $5 or $10 and `$a$`"], "a $ inside code doesn't close anything");
+  assert.deepEqual(kinds("`$a$` then $b$"), ["`$a$` then ", ["b", false]]);
+  assert.deepEqual(kinds("$x `y$` z$"), [["x `y$` z", false]]);
   assert.equal(kinds(`$${"x".repeat(MAX_MATH + 1)}$`).length, 1);
 });
 
