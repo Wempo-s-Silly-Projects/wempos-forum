@@ -37,7 +37,7 @@ import { HttpError, fail, json, rateLimit, readJson } from "./core/http.js";
 import { isReply, sentPostId, viewablePost } from "./core/post-access.js";
 import { isStaffViewer } from "./core/roles.js";
 import { getSetting } from "./core/settings.js";
-import { publicChainSql } from "./core/visibility.js";
+import { publicChainSql, viewableBySql } from "./core/visibility.js";
 import { startMemberWrite } from "./core/writers.js";
 import { fanOutStatements } from "./notifications.js";
 
@@ -83,19 +83,21 @@ async function readOne(request, env, url) {
   return json({ eligible: true, canMark: mayMark(post, viewer), solved: answerId !== null, answerId: shown ? answerId : null });
 }
 
-async function readMany(env, list) {
+async function readMany(request, env, list) {
   const ids = [...new Set(list.split(",").map((part) => sentPostId(part.trim(), "send post ids, separated by commas.")))];
   if (ids.length > MAX_POSTS) throw new HttpError(400, "that's too many posts at once.");
+  const viewer = (await readSession(request, env))?.user;
+  const viewable = viewer ? viewableBySql("p", viewer) : { sql: "1", binds: [] };
   const solved = await rows(db(env).prepare(
-    `SELECT p.id FROM json_each(?) j JOIN posts p ON p.id = j.value WHERE ${solvedSql("p")} AND ${publicChainSql("p")} ORDER BY p.id`,
-  ).bind(JSON.stringify(ids)));
+    `SELECT p.id FROM json_each(?) j JOIN posts p ON p.id = j.value WHERE ${solvedSql("p")} AND ${publicChainSql("p")} AND ${viewable.sql} ORDER BY p.id`,
+  ).bind(JSON.stringify(ids), ...viewable.binds));
   return json({ solved: solved.map(({ id }) => Number(id)) });
 }
 
 async function read(request, env, url) {
   await rateLimit(request, env, "read");
   const list = url.searchParams.get("posts");
-  return list === null ? readOne(request, env, url) : readMany(env, list);
+  return list === null ? readOne(request, env, url) : readMany(request, env, list);
 }
 
 async function startMarking(request, env, url) {

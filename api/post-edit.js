@@ -30,15 +30,17 @@
 import { aiAfterEdit } from "./ai/after-write.js";
 import { markDeletedPostsStatement } from "./core/archive.js";
 import { assertCanPublish, assertNotBanned, readSession, requireStaff, requireUser } from "./core/auth.js";
+import { viewerBlockFilterSql } from "./core/blocks.js";
 import { GENERAL_BOARD, SUGGESTIONS_BOARD } from "./core/boards.js";
 import { db, nowSeconds, rows, wroteRow } from "./core/db.js";
 import { isEditWindowOpen, tooOldToEdit, tryQuietEdit } from "./core/edit-rules.js";
 import { hideRepliesUnderUnreadable } from "./core/holds.js";
 import { HttpError, fail, json, rateLimit, readJson, requireRowChanged } from "./core/http.js";
+import { blockBinds } from "./core/post-cards.js";
 import { isReply, postIdFrom, requireViewablePost } from "./core/post-access.js";
-import { jsonBytesFor } from "./core/roles.js";
-import { postById } from "./core/shapers.js";
-import { ACTIVE_BAN_SQL, canViewPost } from "./core/visibility.js";
+import { isStaffViewer, jsonBytesFor } from "./core/roles.js";
+import { POST_SELECT } from "./core/shapers.js";
+import { ACTIVE_BAN_SQL, viewableBySql } from "./core/visibility.js";
 import { assertNewUserLimits } from "./newuser-limits.js";
 import { afterTextStored, readPostText, reportWatchedWords } from "./post-text.js";
 import { updateSearchIndex } from "./search-index.js";
@@ -46,12 +48,14 @@ import { canEditAsWiki, openWikiSql } from "./wiki-posts.js";
 
 const toIso = (seconds) => (seconds === null ? null : new Date(Number(seconds) * 1000).toISOString());
 
-// Authors reach their own post even while it's hidden, so this doesn't ask
-// whether they can view it.
-const findPost = async (env, user, idText) => (await postById(env, postIdFrom(idText), user.id)) ?? fail(404, "post_not_found");
-
-/** Not theirs to change. One they can't read answers like one that isn't there. */
-const refuseStranger = async (env, user, post, why) => (await canViewPost(env, post, user) ? fail(403, why) : fail(404, "post_not_found"));
+// Authors reach their own post even while it's hidden. Anybody else's has to be
+// one they can read: asked in the same query, so a post they can't read takes
+// no longer to refuse than one that isn't there.
+async function findPost(env, user, idText) {
+  const viewable = viewableBySql("p", user);
+  return await db(env).prepare(`${POST_SELECT}WHERE p.id = ? AND (p.author_id = ? OR ${viewable.sql}) LIMIT 1`)
+    .bind(user.id, postIdFrom(idText), user.id, ...viewable.binds).first() ?? fail(404, "post_not_found");
+}
 
 async function countWrite(request, env, user) {
   await rateLimit(request, env, "write");
@@ -85,7 +89,7 @@ async function edit(request, env, ctx, idText) {
   const postId = Number(post.id);
   const isAuthor = Number(post.author_id) === user.id;
   const asWiki = await canEditAsWiki(env, request, post, user);
-  if (!isAuthor && !asWiki) await refuseStranger(env, user, post, "only_author_edit");
+  if (!isAuthor && !asWiki) fail(403, "only_author_edit");
   if (!asWiki && !(await isEditWindowOpen(env, request, post.created_at))) throw tooOldToEdit();
   const { body, flagged } = await readPostText(env, request, user, await readJson(request, jsonBytesFor(user.role)));
   await assertNewUserLimits(env, request, user, { body });
@@ -99,10 +103,29 @@ async function edit(request, env, ctx, idText) {
   return json({ id: postId, editedAt: toIso(quiet ? post.edited_at : now) });
 }
 
+// A wiki has versions by several members, so each one is also hidden with its
+// own writer (an active ban, or a block with the reader; staff see all). A
+// row's editor_id is whoever REPLACED that text, so the writer is the editor
+// on the row before it, and the post's author for the first version.
+// Binds: the author, when the text there is now was written, the post.
+const VERSIONS_SQL =
+  "SELECT v.body, v.edited_at FROM (SELECT id, post_id, body, edited_at, COALESCE(LAG(editor_id) OVER (ORDER BY id), ?) AS writer_id, " +
+  "COALESCE(LEAD(edited_at) OVER (ORDER BY id), ?) AS replaced_at FROM post_edits WHERE post_id = ?) v WHERE 1 = 1";
+// Only words that were public at some point: not a version replaced before the
+// post was approved, nor one that came and went while it was hidden. Times are
+// whole seconds; a tie stays out.
+const ONCE_PUBLIC_SQL =
+  " AND NOT EXISTS (SELECT 1 FROM post_approvals pa WHERE pa.post_id = v.post_id AND pa.decided_at >= v.replaced_at)" +
+  " AND NOT EXISTS (SELECT 1 FROM mod_holds h WHERE h.target_kind IN ('post', 'reply') AND h.target_id = v.post_id " +
+  "AND h.created_at <= v.edited_at AND h.released_at >= v.replaced_at)";
+
 async function history(request, env, ctx, idText) {
-  const post = await requireViewablePost(env, idText, (await readSession(request, env))?.user ?? null);
+  const viewer = (await readSession(request, env))?.user ?? null;
+  const post = await requireViewablePost(env, idText, viewer);
+  const filter = isStaffViewer(viewer) ? "" : `${ONCE_PUBLIC_SQL} AND NOT ${ACTIVE_BAN_SQL("v.writer_id")}${viewerBlockFilterSql(viewer, "v.writer_id")}`;
   // All of them: a limit would let somebody push the original out of sight.
-  const edits = await rows(db(env).prepare("SELECT body, edited_at FROM post_edits WHERE post_id = ? ORDER BY edited_at DESC, id DESC").bind(post.id));
+  const edits = await rows(db(env).prepare(`${VERSIONS_SQL}${filter} ORDER BY v.edited_at DESC, v.id DESC`)
+    .bind(Number(post.author_id), Number(post.edited_at || post.created_at), post.id, ...blockBinds(viewer)));
   return json({ edits: edits.map((version) => ({ body: version.body, editedAt: toIso(version.edited_at) })) });
 }
 
@@ -111,15 +134,20 @@ async function history(request, env, ctx, idText) {
 /**
  * Deletes a member's own post or reply. A post takes all its replies with it.
  * A reply doesn't: the ones under it move up to the post, so nobody else's
- * words are lost.
+ * words are lost. Returns every id that went, its own first.
  */
 export async function deleteOwnPost(env, user, idText) {
   const post = await findPost(env, user, idText);
-  if (Number(post.author_id) !== user.id) await refuseStranger(env, user, post, "only_author_delete");
+  if (Number(post.author_id) !== user.id) fail(403, "only_author_delete");
   const postId = Number(post.id);
   const reply = isReply(post);
   const database = db(env);
   const now = nowSeconds();
+  // A post takes its replies with it, and the search index is a database of
+  // its own, so it has to be told about each of them.
+  const replies = reply || !env.SEARCH_DB ? [] : await rows(database.prepare(
+    "SELECT id FROM posts WHERE parent_id = ?1 OR parent_id IN (SELECT id FROM posts WHERE parent_id = ?1)",
+  ).bind(postId));
   const results = await database.batch([
     markDeletedPostsStatement(database, {
       where: reply ? "p.id = ?" : "p.id = ? OR p.parent_id = ? OR p.parent_id IN (SELECT id FROM posts WHERE parent_id = ?)",
@@ -134,14 +162,14 @@ export async function deleteOwnPost(env, user, idText) {
     database.prepare("DELETE FROM posts WHERE id = ? AND author_id = ?").bind(postId, user.id),
   ]);
   if (!wroteRow(results.at(-1))) fail(404, "post_not_found");
-  return postId;
+  return [postId, ...replies.map(({ id }) => Number(id))];
 }
 
 async function remove(request, env, ctx, idText) {
   const { user } = await requireUser(request, env);
   await assertNotBanned(env, user.id);
   await countWrite(request, env, user);
-  updateSearchIndex(env, request, ctx, [await deleteOwnPost(env, user, idText)]);
+  updateSearchIndex(env, request, ctx, await deleteOwnPost(env, user, idText));
   return json({ deleted: true });
 }
 
