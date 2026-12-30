@@ -86,7 +86,7 @@ test("Flarum: a discussion the Lock extension locked is closed", async () => {
 
 test("NodeBB: a locked topic is closed, its replies aren't marked", () => {
   const convert = (locked, topicStart) => convertPost(
-    { pid: 7, tid: 1, uid: 0, content: "<p>hi</p>", timestamp: 1700000000000 },
+    { pid: 7, tid: 1, uid: 0, content: "<p>hi</p>", timestamp: Date.UTC(2026, 0, 1) },
     { baseUrl: "https://nbb.example.invalid", unit: { tid: 1, placeId: "2", locked }, place: "General", title: "Hi", topicStart },
   ).post.locked;
   assert.deepEqual([convert(true, null), convert(true, "6"), convert(false, null)], [true, undefined, undefined]);
