@@ -103,7 +103,7 @@ async function accept(request, env) {
     db(env).prepare("INSERT INTO notifications (user_id, created_at, label) SELECT ?, ?, ? WHERE changes() > 0")
       .bind(Number(offer.from_id), nowSeconds(), `${user.username} is the forum's owner now. you're an admin.`),
   ]);
-  // The offer itself went with the change of roles (migration 0260).
+  // The offer itself went with the change of roles (migration 0261).
   if (!wroteRow(moved)) throw new HttpError(409, "that offer isn't open any more. ask the owner for a new one.");
   return json({ role: "owner" }, 200, NO_STORE);
 }

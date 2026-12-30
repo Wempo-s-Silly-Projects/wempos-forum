@@ -34,6 +34,11 @@ const REPLIES_TAKEN_ALONG = "p.author_id != ? AND (p.parent_id IN (SELECT id FRO
 // Tags belong to the forum: they move to the owner, or else another admin.
 const TAG_HEIR = "SELECT id FROM users WHERE id != ? AND role IN ('admin', 'moderator') ORDER BY (role = 'admin') DESC, id LIMIT 1";
 
+// The forum always has an owner. For the owner's id this path isn't valid JSON
+// path syntax, so the statement fails with that text in its error and the whole
+// batch is undone. errors.js turns it into a 409. For anyone else it reads nothing.
+const OWNER_STAYS = "SELECT json_extract('{}', 'owner_must_stay') FROM users WHERE id = ? AND role = 'admin'";
+
 // One bind each: the member's id. banned_ips goes before the bans it points at.
 const ERASE_SQL = Object.freeze([
   "DELETE FROM attachments WHERE created_by = ?",
@@ -64,6 +69,7 @@ const ERASE_SQL = Object.freeze([
 export function accountDeletionStatements(database, userId, { at, mark = null }) {
   const run = (sql, ...binds) => database.prepare(sql).bind(...binds);
   return [
+    run(OWNER_STAYS, userId),
     ...(mark ? [markDeletedPostsStatement(database, { where: REPLIES_TAKEN_ALONG, binds: [userId, userId, userId], at, ...mark })] : []),
     ...ERASE_SQL.map((sql) => run(sql, userId)),
     // The consent record stays (it holds nothing about the child but the id);
