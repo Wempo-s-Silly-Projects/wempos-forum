@@ -100,7 +100,7 @@ test("the download: drafts with their words, hidden or not, uploads without gall
     assert.equal(data.uploads.length, 1, "a picture from the gallery isn't their upload");
     assert.deepEqual(Object.values(data.truncated).filter(Boolean), []);
     await changeRows(["INSERT INTO posts (author_id, body, visibility, created_at, last_activity_at, board) " +
-      "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000) SELECT ?, 'one of many', 'hidden', ?, ?, 'general' FROM n", id, now() - DAY, now() - DAY]);
+      "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000) SELECT ?, 'one of many', 'hidden', ?, ?, 'general' FROM n", id, now() - 300 * DAY, now() - 300 * DAY]);
     const { posts, truncated } = await asks(me, "GET", "/api/me/export");
     assert.deepEqual([posts.length, truncated.posts, truncated.drafts], [2000, true, false], "a cut list says so");
     await changeRows(["DELETE FROM posts WHERE author_id = ? AND body = 'one of many'", id]);

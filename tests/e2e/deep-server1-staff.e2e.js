@@ -106,7 +106,8 @@ test("moving a post: never to the staff's own board, and the numbers per board a
     await putPosts(Array.from({ length: 200 }, () => ({ by: member.id, body: "one of many", under: target, board: "help" })));
     const { newPosts, replies } = await counted();
     assert.ok(replies >= 200 && newPosts > 0 && replies !== newPosts, `${newPosts} posts, ${replies} replies`);
-    await changeRows(["UPDATE posts SET visibility = 'hidden' WHERE author_id = ?", member.id]);
+    // Gone, not hidden: the desk lists the newest 100 hidden posts, and the ones other tests look for would fall off.
+    await changeRows(["DELETE FROM posts WHERE author_id = ? AND parent_id IS NOT NULL", member.id], ["DELETE FROM posts WHERE author_id = ?", member.id]);
   });
 });
 
