@@ -136,6 +136,7 @@ export async function openSlowLine() {
   });
 
   async function answer(request, response) {
+    const asked = performance.now();
     const isCdn = (request.headers[":authority"] ?? request.headers.host) === CDN;
     // The forum's own copies would come from the real jsDelivr (tests/cdn-copy.test.js).
     const isCopy = request.url.startsWith(COPIES);
@@ -144,7 +145,7 @@ export async function openSlowLine() {
     const { status, headers, body } = rewrite?.(request.url, plain) ?? plain;
     const isZipped = body.length > SMALLEST_ZIP && COMPRESSIBLE.test(headers["content-type"] ?? "");
     const sent = isZipped ? gzipSync(body, { level: 6 }) : body;
-    const entry = { at: performance.now(), path: request.url, bytes: sent.length, status, isDone: false };
+    const entry = { asked, at: performance.now(), path: request.url, bytes: sent.length, status, isDone: false };
     log.push(entry);
     response.writeHead(status, { ...headers, ...(isZipped && { "content-encoding": "gzip" }), "content-length": sent.length });
     for (let start = 0; start < sent.length && !response.destroyed; start += CHUNK_BYTES) {
@@ -170,9 +171,10 @@ export async function openSlowLine() {
   server.on("connection", keepTrack);
   // The live connection. If it couldn't open, the page would keep trying and every try would count.
   server.on("upgrade", async (request, socket) => {
+    const asked = performance.now();
     socket.on("error", () => socket.destroy());
     if (line.isSlow) await wait(DELAY_MS);
-    const note = (status) => log.push({ at: performance.now(), path: request.url, bytes: 0, status });
+    const note = (status) => log.push({ asked, at: performance.now(), path: request.url, bytes: 0, status });
     const refuse = (status) => {
       note(status);
       socket.end(`HTTP/1.1 ${status} Refused\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);

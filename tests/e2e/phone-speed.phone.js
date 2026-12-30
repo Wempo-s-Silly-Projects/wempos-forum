@@ -184,9 +184,10 @@ async function visit(page, path, quietMs = 1000) {
   await appIsUp(page);
   await page.waitForTimeout(quietMs);
   const ms = await page.evaluate(() => Math.max(globalThis.contentAt, performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? 0));
+  // The line notes a file when it answers: what was asked before belongs to the visit before.
   // Speed notes are sent while a page is being left: that one is the page before.
   // The tab's icon is the browser's own business: headless Chromium never asks, Firefox asks for two.
-  const seen = line.log.slice(from).filter(({ path }) => path !== "/api/vitals" && !path.startsWith("/icons/icon"));
+  const seen = line.log.slice(from).filter(({ asked, path }) => asked >= start && path !== "/api/vitals" && !path.startsWith("/icons/icon"));
   const bytes = seen.filter(({ at }) => at <= start + ms).reduce((sum, entry) => sum + entry.bytes, 0);
   return { ms: Math.round(ms), kb: Math.round(bytes / 1024), seen };
 }
