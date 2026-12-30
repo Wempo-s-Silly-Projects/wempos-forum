@@ -58,8 +58,10 @@ skills:
   dirs: []
 
 # Discourse-style modules for developers migrating from Discourse. Neither
-# folder exists yet; pnpm skips globs that match nothing.
+# folder exists yet; pnpm skips globs that match nothing. pnpm always counts the
+# root as a project, but Cloudflare's cf only does when "." is listed.
 packages:
+  - "."
   - "plugins/*"
   - "themes/*"
 
