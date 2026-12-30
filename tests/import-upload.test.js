@@ -105,6 +105,8 @@ const BACKUPS = [
   ["discourse", "Discourse", discourseBackup],
 ];
 
+const CLOSED_TOPICS = { "MyBB 1.8": 1, "Flarum 1": 1 };
+
 for (const [source, label, bytes] of BACKUPS) {
   test(label + " backup: uploaded, imported, nothing lost, staging emptied", async () => {
     const { env, io } = await world();
@@ -119,6 +121,7 @@ for (const [source, label, bytes] of BACKUPS) {
     assert.equal(imported, last.posts, "every post the browser counted is in");
     assert.ok(count(env, "SELECT COUNT(*) AS n FROM import_missing WHERE job_id = ?", out.jobId) >= last.missing, "everything the reader listed is listed");
     assert.ok(count(env, "SELECT COUNT(*) AS n FROM import_topics WHERE job_id = ?", out.jobId) > 0, "old topic ids are kept for redirects");
+    assert.equal(count(env, "SELECT COUNT(*) AS n FROM thread_locks"), CLOSED_TOPICS[label] ?? 0, "closed topics are closed here too");
     assert.equal(count(env, "SELECT COUNT(*) AS n FROM import_stage"), 0, "staged pieces are gone");
   });
 }
