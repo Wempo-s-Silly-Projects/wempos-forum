@@ -45,10 +45,14 @@ Terminal:
 ```bash
 brew install age                     # Fedora: sudo dnf install age
 mkdir -p ~/.wempos-forum && chmod 700 ~/.wempos-forum
-age-keygen -o ~/.wempos-forum/trustee.key
+age-keygen -pq -o ~/.wempos-forum/trustee.key
 ```
 
-That prints a **public key** starting `age1...`. The public key isn't secret:
+`-pq` makes the long, post-quantum kind of key, the same kind as Wempo's. It
+needs age 1.3 or newer (`age --version`). `age` refuses to seal one file for a
+long key and a short one together, so everybody uses the long kind.
+
+That prints a **public key** starting `age1pq1...`. The public key isn't secret:
 add it as a line to `handover/envelope-recipients.txt` and
 `handover/recipients.txt` (a normal PR is fine). Wempo adds his own public key
 too, so he can open his own envelope and backups.
@@ -86,8 +90,9 @@ The live site can hand Wempo a sealed copy of its own pepper. It's locked with
 Wempo's public key before it leaves the site, so nobody else can read it, not
 even someone who gets into Wempo's account.
 
-It's **off** until a key is in the code. **LIVE**: turning it on is a normal
-release to the live site and needs Wempo's OK.
+Wempo's key is in the code since December 30, 2026. It works on the live site
+once a release carries it there. **LIVE**: that's a normal release and needs
+Wempo's OK. Without a key in the code it's off.
 
 1. Wempo makes a key on his own computer, the same way as in Step 1, but calls
    the file `wempo.key`. The secret key stays there and gets printed.
