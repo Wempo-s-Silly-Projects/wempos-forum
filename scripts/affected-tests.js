@@ -794,24 +794,28 @@ export function runsOf(options) {
   return [options, ...hosted].map((own) => ({ options: own, hasher: new Hasher(own) }));
 }
 
-// Whether the self-hosted run of a test would be its normal run once more.
+// Whether the self-hosted run of a test would be its normal run once more,
+// going by the last time that one passed; null when there is no telling.
 function isTheSameThere(options, file) {
   const record = readRecord(options, file);
-  return record !== null && !record.inputs.some((line) => line.startsWith(`v\t${RUNTIME}\t`));
+  return record === null ? null : !record.inputs.some((line) => line.startsWith(`v\t${RUNTIME}\t`));
 }
 
 const labelOf = ({ options, file }) => (options.runtime === undefined ? file : `${file} (${options.runtime})`);
 
 // What to run, as jobs ({ options, hasher, file, why }). A test's other run
-// waits for its normal one, which may show that there is no need.
+// waits for its normal one, which may show that there is no need. One that was
+// needed last time doesn't wait: two long runs in a row would hold everyone up.
 export function plan(runs, files, all = false) {
   const chosen = runs.map(({ options, hasher }) =>
     (all ? files.map((file) => ({ file, run: true, why: "--all" })) : choose(options, files, hasher)).map((choice) => ({ ...choice, options, hasher })));
   const [normal = [], ...others] = chosen;
   const isDone = new Set(normal.filter(({ run }) => !run).map(({ file }) => file));
-  const later = others.flat().filter(({ run }) => run);
+  const wanted = others.flat().filter(({ run }) => run);
+  const differed = wanted.filter(({ file }) => isTheSameThere(runs[0].options, file) === false);
+  const later = wanted.filter((job) => !isDone.has(job.file) && !differed.includes(job));
   return {
-    now: [...normal.filter(({ run }) => run), ...later.filter(({ file }) => isDone.has(file) && !isTheSameThere(runs[0].options, file))],
+    now: [...normal.filter(({ run }) => run), ...differed],
     after: ({ options, file }) => (options === runs[0].options ? later.filter((job) => job.file === file && !isTheSameThere(options, file)) : []),
   };
 }

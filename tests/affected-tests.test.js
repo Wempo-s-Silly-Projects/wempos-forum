@@ -26,7 +26,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
-import { choose, findTests, Hasher, runTests } from "../scripts/affected-tests.js";
+import { choose, findTests, Hasher, plan, runJobs, runsOf, runTests } from "../scripts/affected-tests.js";
 import { canFollow } from "../scripts/program-trace.js";
 import { wordsOf } from "../scripts/sql-words.js";
 
@@ -242,6 +242,30 @@ test("a test that only looks like it starts programs is followed once, and one t
   assert.deepEqual(repo.selected(), canFollow() ? [] : ["tests/hides.test.js"]);
   repo.write("data.txt", "2");
   assert.deepEqual(repo.selected(), ["tests/hides.test.js"]);
+});
+
+test("the self-hosted run waits for the normal one until it's known to differ, and is left out where it doesn't", async (t) => {
+  const repo = makeRepo(t, {
+    "package.json": '{"type":"module","scripts":{"test:server":"FORUM_TEST_RUNTIME=server node --test"}}',
+    "data.txt": "1",
+    "tests/both.test.js": `${HEAD} import { readFileSync } from "node:fs"; test("b", () => { assert.ok(readFileSync("data.txt", "utf8") !== "bad" || process.env.FORUM_TEST_RUNTIME !== "server"); assert.notEqual(process.env.FORUM_TEST_RUNTIME, "x"); });`,
+    "tests/same.test.js": `${HEAD} import { readFileSync } from "node:fs"; test("s", () => { assert.ok(readFileSync("data.txt", "utf8")); });`,
+  });
+  const round = async () => {
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+    const runs = runsOf(repo.options);
+    const planned = plan(runs, findTests(repo.root));
+    const outcomes = await runJobs(runs, planned);
+    const labels = (list) => list.map(({ file, label = file }) => label.replace(/^tests\/|\.test\.js/g, "")).sort();
+    return { atOnce: labels(planned.now), ran: labels(outcomes), failed: labels(outcomes.filter(({ passed }) => !passed)) };
+  };
+  assert.deepEqual(await round(), { atOnce: ["both", "same"], ran: ["both", "both (server)", "same"], failed: [] });
+  assert.deepEqual(await round(), { atOnce: [], ran: [], failed: [] });
+  repo.write("data.txt", "2");
+  assert.deepEqual(await round(), { atOnce: ["both", "both", "same"], ran: ["both", "both (server)", "same"], failed: [] });
+  repo.write("data.txt", "bad");
+  assert.deepEqual((await round()).failed, ["both (server)"]);
+  assert.deepEqual(await round(), { atOnce: ["both"], ran: ["both (server)"], failed: ["both (server)"] });
 });
 
 test("a changed environment variable the code asks for, and a day going by, bring a test back", async (t) => {
