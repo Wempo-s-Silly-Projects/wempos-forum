@@ -27,6 +27,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { bootRequestsFor, findGaps, FREE_PLAN_QUERIES, gapLines, overBudget, readBudgets, runBudget, withMargin } from "../scripts/cost/route-budget.js";
 import { samplePath } from "../scripts/cost/routes.js";
+import { rememberReads } from "../scripts/cost/workerd-d1.js";
 
 const MOST_COLD_QUERIES = FREE_PLAN_QUERIES - 10;
 const HINT = "\nMade a route cheaper, or dearer on purpose? node scripts/cost/route-budget.js --scale ci --write";
@@ -86,4 +87,47 @@ test("a page view counts the page plus the start-up reads it didn't bring the an
   assert.ok(alone > 1, "a bare page still has to ask");
   assert.equal(bootRequestsFor("/posts/5", page(["/api/session"])), alone - 1);
   assert.equal(bootRequestsFor("/", ""), alone + 1, "the home page also asks for its feed");
+});
+
+test("the meter reuses a reply only while asking again would give the same one", async () => {
+  const sent = [];
+  const waiting = [];
+  let hold = false;
+  const send = rememberReads(async (body) => {
+    sent.push(body);
+    if (hold) await new Promise((go) => { waiting.push(go); });
+    return JSON.stringify({ ok: sent.length });
+  });
+  const all = (sql, ...params) => ({ op: "all", sql, params });
+  const asks = async (...bodies) => {
+    const before = sent.length;
+    for (const body of bodies) await send(body);
+    return sent.length - before;
+  };
+  const posts = all("SELECT id FROM posts WHERE board = ?", "general");
+  assert.equal(await asks(posts, posts, all(posts.sql, "general")), 1, "the same question");
+  assert.equal(await asks(all(posts.sql, "other")), 1, "another value");
+  assert.equal(await asks({ op: "batch", statements: [posts, posts] }, { op: "batch", statements: [posts, posts] }), 1, "a batch that only reads");
+  for (const change of [
+    { op: "run", sql: "UPDATE posts SET hidden = 1", params: [] },
+    all("INSERT INTO posts (id) VALUES (1) RETURNING id"),
+    all("WITH old AS (SELECT 1) DELETE FROM posts RETURNING id"),
+    { op: "batch", statements: [posts, { sql: "DELETE FROM posts", params: [] }] },
+    { op: "exec", sql: "DROP TABLE posts" },
+  ]) {
+    await send(posts);
+    assert.equal(await asks(posts, change, posts, posts), 2, `asks again after ${JSON.stringify(change)}`);
+  }
+  for (const sql of ["SELECT random()", "SELECT hex(randomblob(4))", "SELECT changes()", "SELECT last_insert_rowid()"]) {
+    assert.equal(await asks(all(sql), all(sql)), 2, sql);
+  }
+  // A read that was still on its way when a write started may be too old.
+  hold = true;
+  const late = send(all("SELECT 2"));
+  const write = send({ op: "run", sql: "UPDATE posts SET hidden = 0", params: [] });
+  const during = send(all("SELECT 2"));
+  hold = false;
+  while (waiting.length > 0) waiting.pop()();
+  await Promise.all([late, write, during]);
+  assert.equal(await asks(all("SELECT 2")), 1);
 });

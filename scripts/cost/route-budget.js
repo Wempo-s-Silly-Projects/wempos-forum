@@ -178,7 +178,7 @@ export async function runBudget({ scale, routes, also }) {
     const file = join(dir, "forum.sqlite");
     return await onBudgetDay(async (forgetCaches) => {
       await seedForum(file, SCALES[scale], await moduleIds());
-      const forum = await startCostForum(REPO_ROOT, file, join(dir, "work"));
+      const forum = await startCostForum(REPO_ROOT, file, join(dir, "work"), { reuseReplies: true });
       try {
         const values = placeholders(forum.meta);
         const costs = await measureRoutes(forum, routes, values);
