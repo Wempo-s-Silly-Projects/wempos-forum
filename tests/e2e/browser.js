@@ -50,6 +50,16 @@ export const STEP_MS = 10_000;
 // slower (scripts/e2e.js): finds checks that look before the page is done.
 const LATE_MS = Number(process.env.E2E_LATE_MS ?? 0);
 
+async function makeLate(context, page) {
+  await (await context.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: 3 });
+  // The answers a spec plays itself come late as well, and so does its note of what was asked.
+  const route = page.route.bind(page);
+  page.route = (url, handler, options) => route(url, async (...asked) => {
+    await delay(Math.random() * LATE_MS);
+    return handler(...asked);
+  }, options);
+}
+
 const TYPES = {
   js: "text/javascript", mjs: "text/javascript", css: "text/css", json: "application/json", wasm: "application/wasm",
 };
@@ -162,7 +172,7 @@ export class Person {
     const context = await launched.newContext({ userAgent, locale: "en-US", timezoneId: "UTC", reducedMotion: "reduce", ...(storageState ? { storageState } : {}) });
     context.setDefaultTimeout(STEP_MS);
     const page = await context.newPage();
-    if (LATE_MS > 0) await (await context.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: 3 });
+    if (LATE_MS > 0) await makeLate(context, page);
     const person = new Person(name, context, page);
     unsaved.add(person.save);
     await watchTouches(context, page, (key) => { person.touched.push(key); });
