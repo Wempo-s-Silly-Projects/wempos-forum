@@ -264,12 +264,19 @@ test("nobody restores a post removed under a removal request, the owner included
 test("the owner's hold is the owner's to let go; another admin's needs a reason", async () => {
   const { admin, owner, run, hold, unhide, one } = await world();
   const ownerHold = hold(20, "staff", OWNER);
-  assert.equal((await unhide(admin, { ids: [20], release: [ownerHold], reason: "x" })).status, 409);
+  const refused = await unhide(admin, { ids: [20], release: [ownerHold], reason: "x" });
+  assert.equal(refused.status, 409);
+  // The desk offers no form for it, and says who can.
+  assert.match(refused.body.error, /only the owner can/);
+  assert.deepEqual(refused.body.stillHeld[0].holds.map(({ id, mayRelease }) => [id, mayRelease]), [[ownerHold, false]]);
   assert.equal((await unhide(owner, { ids: [20] })).status, 200);
   assert.equal(one("visibility", 20), "public");
   run("UPDATE posts SET visibility = 'hidden' WHERE id = 20");
   const adminHold = hold(20, "staff", ADMIN);
-  assert.equal((await unhide(owner, { ids: [20] })).status, 409);
+  const asked = await unhide(owner, { ids: [20] });
+  assert.equal(asked.status, 409);
+  assert.match(asked.body.error, /give a reason/);
+  assert.deepEqual(asked.body.stillHeld[0].holds.map(({ id, mayRelease }) => [id, mayRelease]), [[adminHold, true]]);
   assert.equal((await unhide(owner, { ids: [20], release: [adminHold], reason: "agreed" })).status, 200);
 });
 

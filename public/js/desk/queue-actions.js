@@ -76,7 +76,8 @@ async function restorePost(button) {
     // Somebody else's hold keeps it hidden: show whose, to let go of them.
     if (!Array.isArray(error.stillHeld) || button.parentNode?.querySelector(".release-holds")) throw error;
     const { releaseHolds } = await import("./cases.js");
-    button.after(releaseHolds(error.stillHeld, restore));
+    const letGo = releaseHolds(error.stillHeld, restore);
+    if (letGo) button.after(letGo);
     setMessage(error.message, true);
   }
 }
