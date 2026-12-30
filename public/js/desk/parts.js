@@ -123,20 +123,26 @@ export function listEditor({ asForm = false, listFirst = false, name, intro = []
   const attempt = (control, run) => whileBusy(control, run).catch((error) => {
     status.textContent = errorText(error, failed);
   });
+  // A button that can't be pressed while it works loses the keyboard at once.
+  let wasInside = false;
   const paint = (answer) => {
     const made = rows(answer, { change });
-    // The pressed button is about to go: keep the keyboard in the list.
-    const inside = items.contains(document.activeElement);
+    // The pressed button is about to go: keep the keyboard in the list, unless it went on to somewhere else.
+    const at = document.activeElement;
+    const inside = items.contains(at) || (wasInside && at === document.body);
     items.replaceChildren(...(made.length || !none ? made : [el(name.listTag ? "p" : "li", { class: "muted", text: none })]));
     if (inside) items.focus({ preventScroll: true });
     if (adder) adder.disabled = !canAdd();
   };
   const reload = async () => paint(await load());
   /** For a row's own button: do it, then show the list again. */
-  const change = (run) => ({ currentTarget }) => attempt(currentTarget, async () => {
-    await run(currentTarget);
-    await reload();
-  });
+  const change = (run) => ({ currentTarget }) => {
+    wasInside = items.contains(document.activeElement);
+    return attempt(currentTarget, async () => {
+      await run(currentTarget);
+      await reload();
+    }).finally(() => { wasInside = false; });
+  };
 
   const top = el(asForm ? "form" : "div", { class: name.form }, fields, adder);
   if (asForm) onSubmit(top, send);

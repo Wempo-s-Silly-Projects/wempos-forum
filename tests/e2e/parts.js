@@ -96,6 +96,16 @@ const SECONDS = {
   "deep-server1-staff.e2e.js": 25,
   "extras-deep-server1-modules.e2e.js": 25,
   "solo-deep-server1-import.e2e.js": 6,
+  "deep-page2-members-people.e2e.js": 29,
+  "deep-page2-desk-cases.e2e.js": 21,
+  "deep-page2-desk-lists.e2e.js": 20,
+  "deep-page2-fun-offline.e2e.js": 19,
+  "deep-page2-members-door.e2e.js": 18,
+  "deep-page2-members-self.e2e.js": 25,
+  "deep-page2-members-safety.e2e.js": 16,
+  "deep-page2-desk-import.e2e.js": 13,
+  "deep-page2-desk-look.e2e.js": 11,
+  "deep-page2-keys-and-phones.e2e.js": 6,
   "solo-deep-mixed-rules.e2e.js": 31,
   "solo-visitor-gates.e2e.js": 31,
   "deep-mixed-browser.e2e.js": 28,
@@ -120,7 +130,7 @@ const SECONDS = {
   "posts.e2e.js": 7,
   "extras-smoke.e2e.js": 5,
   "signup-state.e2e.js": 3,
-  "local-only.e2e.js": 1,
+  "local-only.e2e.js": 8,
 };
 const WALK_SECONDS = 16;
 // The walks need a second forum; starting it takes this long.

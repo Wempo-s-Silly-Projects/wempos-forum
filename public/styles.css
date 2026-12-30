@@ -2534,7 +2534,8 @@ mark.search-hit {
   padding: 0.75rem;
   margin-bottom: 0.75rem;
 }
-.appeal-body { white-space: pre-wrap; font-style: italic; }
+.appeal-body { white-space: pre-wrap; font-style: italic; overflow-wrap: anywhere; }
+.desk-cases-events li { overflow-wrap: anywhere; }
 
 /* IP bans + member search (v3.1): the checkbox row and the desk's find-a-
    member section. The ban info reads red so an active ban is unmissable. */
@@ -3670,6 +3671,8 @@ mark.search-hit {
 /* The desk's Site health section (anonymous Core Web Vitals). The band is
    always written out, so colour is never the only signal. */
 .health-table { max-width: 52rem; }
+/* Wider than a phone: the table scrolls, not the page. */
+.health-panel { overflow-x: auto; }
 /* Page names and metrics are short words: wrap between words only, never
    mid-word ("ho/me"), which overflow-wrap: anywhere above allowed. */
 .health-table th, .health-table td { overflow-wrap: normal; }
