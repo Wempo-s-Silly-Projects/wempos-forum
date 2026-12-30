@@ -91,6 +91,9 @@ version, **Rollback**.
   the gate refuses a commit without it. Revert the code around it.
 - **Only the code goes back.** Crons, routes and log settings stay as the last
   finished release left them.
+- **Maintenance goes back too.** It's a setting of each version, so an older
+  version can open a site that is in maintenance, or close one that is open.
+  The command warns about both.
 - **Builds wait in line.** The account runs one at a time, so cancel a build
   that is still going before you count on a new one.
 - **A new Durable Object class is a wall.** Cloudflare can't roll back past it.
