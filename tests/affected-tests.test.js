@@ -245,10 +245,15 @@ test("a test that only looks like it starts programs is followed once, and one t
 });
 
 test("the self-hosted run waits for the normal one until it's known to differ, and is left out where it doesn't", async (t) => {
+  // Put together, or the picker takes this very file for one that differs there.
+  const setting = ["FORUM_TEST", "RUNTIME"].join("_");
+  const outer = process.env[setting];
+  Reflect.deleteProperty(process.env, setting);
+  t.after(() => { if (outer !== undefined) process.env[setting] = outer; });
   const repo = makeRepo(t, {
-    "package.json": '{"type":"module","scripts":{"test:server":"FORUM_TEST_RUNTIME=server node --test"}}',
+    "package.json": '{"type":"module","scripts":{"test:server":"node --test"}}',
     "data.txt": "1",
-    "tests/both.test.js": `${HEAD} import { readFileSync } from "node:fs"; test("b", () => { assert.ok(readFileSync("data.txt", "utf8") !== "bad" || process.env.FORUM_TEST_RUNTIME !== "server"); assert.notEqual(process.env.FORUM_TEST_RUNTIME, "x"); });`,
+    "tests/both.test.js": `${HEAD} import { readFileSync } from "node:fs"; test("b", () => { assert.ok(readFileSync("data.txt", "utf8") !== "bad" || process.env.${setting} !== "server"); });`,
     "tests/same.test.js": `${HEAD} import { readFileSync } from "node:fs"; test("s", () => { assert.ok(readFileSync("data.txt", "utf8")); });`,
   });
   const round = async () => {
