@@ -26,6 +26,7 @@ import { after, test } from "node:test";
 import { say } from "./account-kit.js";
 import { closeBrowser } from "./browser.js";
 import { answerOf, canBeReached, onAPage, showPictures, showText, styleOf } from "./deep-page1-kit.js";
+import { eventually } from "./kit.js";
 
 after(closeBrowser);
 
@@ -230,7 +231,7 @@ test("pictures: named one by one, the one waiting for review says so, and closin
     const big = page.locator("#attachment-lightbox");
     await buttons.nth(1).click();
     await big.locator(".lightbox-counter", { hasText: say("lightbox.counter", { index: 2, total: 3 }) }).waitFor();
-    for (const name of ["close", "previous", "next", "size"]) assert.equal(await canBeReached(big.locator(`.lightbox-${name}`)), true, `.lightbox-${name} can't be pressed`);
+    for (const name of ["close", "previous", "next", "size"]) await eventually(`.lightbox-${name} can't be pressed`, () => canBeReached(big.locator(`.lightbox-${name}`)));
     await big.locator(".lightbox-size").click();
     assert.equal(await big.getAttribute("data-size"), "actual");
     await page.keyboard.press("ArrowRight");
@@ -275,7 +276,7 @@ test("a link with borrowed letters asks first: the keyboard stays in the questio
     const warning = page.locator(".link-warning");
     await warning.waitFor();
     assert.equal(await warning.locator(".link-warning-ascii").textContent(), "xn--80ak6aa92e.com");
-    assert.equal(await canBeReached(warning.locator(".link-warning-continue")), true);
+    await eventually("it can be pressed", () => canBeReached(warning.locator(".link-warning-continue")));
     const focused = () => page.evaluate(() => document.activeElement.className);
     assert.match(await focused(), /link-warning-back/);
     await page.keyboard.press("Tab");

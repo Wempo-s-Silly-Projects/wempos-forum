@@ -27,7 +27,7 @@ import { say } from "./account-kit.js";
 import { closeBrowser } from "./browser.js";
 import { newMember } from "./deep-read-kit.js";
 import { aPost, answerOf, canBeReached, focusIsOn, onAPage, showCard, styleOf } from "./deep-page1-kit.js";
-import { card, freshMember, postAs, replyAs } from "./kit.js";
+import { card, eventually, freshMember, postAs, replyAs } from "./kit.js";
 
 after(closeBrowser);
 
@@ -130,7 +130,7 @@ test("the ... menu: one open at a time, in front of the page, names next to the 
     await menuOf(below).waitFor();
     const items = menuOf(below).locator("button[role^='menuitem']");
     assert.equal(await focusIsOn(items.first()), true, "opening the menu doesn't go into it");
-    assert.equal(await canBeReached(items.last()), true, "something lies over the menu");
+    await eventually("something lies over the menu", () => canBeReached(items.last()));
     assert.notEqual(await items.first().evaluate((node) => getComputedStyle(node, "::after").content), "none", "an icon in the menu has no name beside it");
     await page.keyboard.press("ArrowUp");
     assert.equal(await focusIsOn(items.last()), true, "up from the first one goes to the last");

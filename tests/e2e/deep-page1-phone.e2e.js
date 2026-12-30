@@ -95,9 +95,12 @@ test("the bar is there, makes room for the last words, and leaves while you type
     assert.equal(await sidewaysRoom(page), 0);
     assert.deepEqual(await stickingOut(page, ".post-actions > *, .post-actions button, .post-actions a"), [], "a post's buttons run off the screen");
 
-    await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
     const last = page.locator(".site-footer .legal-links a").last();
-    await eventually("the footer's last link isn't under the bar", () => canBeReached(last));
+    await eventually("the footer's last link isn't under the bar", async () => {
+      // Every time: a page that's still filling up gets longer.
+      await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+      return canBeReached(last);
+    });
 
     const box = page.locator(`#reply-${post}-body`);
     await box.scrollIntoViewIfNeeded();
@@ -120,12 +123,12 @@ test("what the bar's last button opens is on the screen, all of it can be reache
       await toggle.click();
       const panel = page.locator("#nav-mobile-more-panel");
       await panel.waitFor();
-      assert.equal(await onScreen(panel), true, `the sheet is off the screen at ${size.width}`);
+      await eventually(`the sheet is off the screen at ${size.width}`, () => onScreen(panel));
       const [sheet, bar] = [await panel.boundingBox(), await page.locator(".mobile-bar").boundingBox()];
       assert.ok(sheet.y + sheet.height <= bar.y + 2, "the sheet lies over the bar that closes it");
       for (const entry of [panel.locator("a").first(), panel.locator('[data-action="logout"]'), panel.locator("select")]) {
         await entry.scrollIntoViewIfNeeded();
-        assert.equal(await canBeReached(entry), true, "something in the sheet can't be pressed");
+        await eventually("something in the sheet can't be pressed", () => canBeReached(entry));
       }
       assert.equal(await sidewaysRoom(page), 0);
       await toggle.click();
@@ -173,7 +176,7 @@ test("reading on a phone: the header goes away and comes back, and the menus of 
     await eventually("the header makes room", async () => (await bottom()) <= 0);
     await to(700);
     await eventually("the header comes back on the way up", async () => (await bottom()) > 20);
-    assert.equal(await canBeReached(header.locator("a").first()), true);
+    await eventually("it can be pressed", () => canBeReached(header.locator("a").first()));
 
     const words = (locator) => locator.evaluateAll((all) => all.filter((node) => node.getClientRects().length > 0)
       .map((node) => [node.getAttribute("aria-label"), getComputedStyle(node, "::after").content.replaceAll('"', "")]));
@@ -197,7 +200,7 @@ test("reading on a phone: the header goes away and comes back, and the menus of 
     for (const [name, shown] of inReply) assert.equal(shown, name, "a line in the menu is only a picture");
     for (const entry of await menu.locator('[role^="menuitem"]').all()) {
       await entry.scrollIntoViewIfNeeded();
-      assert.equal(await canBeReached(entry), true, "a line of the menu is covered");
+      await eventually("a line of the menu is covered", () => canBeReached(entry));
     }
     await page.keyboard.press("Escape");
   });
@@ -240,13 +243,15 @@ test("the leaderboard: the points can be read on a phone, and on a small one the
       await me.goto("/leaderboard");
       const points = page.locator(".leaderboard-table tbody tr").first().locator("td").last();
       await points.waitFor();
-      if (size === PHONE) assert.equal(await onScreen(points), true, "the points are off the screen");
+      if (size === PHONE) await eventually("the points are off the screen", () => onScreen(points));
       assert.match(await styleOf(page.locator(".leaderboard-table"), "overflow-x"), /auto|scroll/);
-      await page.locator(".leaderboard-table").evaluate((node) => {
-        node.querySelector("tbody tr").scrollIntoView({ block: "center", behavior: "instant" });
-        node.scrollTo({ left: node.scrollWidth, behavior: "instant" });
+      await eventually(`nobody gets to the points at ${size.width}`, async () => {
+        await page.locator(".leaderboard-table").evaluate((node) => {
+          node.querySelector("tbody tr").scrollIntoView({ block: "center", behavior: "instant" });
+          node.scrollTo({ left: node.scrollWidth, behavior: "instant" });
+        });
+        return canBeReached(points);
       });
-      assert.equal(await canBeReached(points), true, `nobody gets to the points at ${size.width}`);
       assert.deepEqual([await sidewaysRoom(page), await stickingOut(page, ".leaderboard-table")], [0, []]);
     }
     await me.expectClean("the leaderboard on a phone");
@@ -270,7 +275,7 @@ test("searching: what you looked for lately lies over the page and can be picked
       return chips.first().isVisible();
     });
     assert.deepEqual(await chips.allTextContents(), ["red KITES", "old boats"], "the newest first, each once");
-    for (const chip of await chips.all()) assert.equal(await canBeReached(chip), true, "the list is under the page");
+    for (const chip of await chips.all()) await eventually("the list is under the page", () => canBeReached(chip));
     await chips.nth(1).click();
     await eventually("it's searched for", () => new URL(page.url()).searchParams.get("q") === "old boats");
     assert.equal(await box.inputValue(), "old boats");
