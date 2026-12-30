@@ -105,6 +105,7 @@ const SECONDS = {
   "member-account-phone.e2e.js": 16,
   "member-posts-offline.e2e.js": 16,
   "solo-account-hide.e2e.js": 15,
+  "solo-signup-cap.e2e.js": 15,
   "visitor-missing.e2e.js": 14,
   "posts.e2e.js": 7,
   "extras-smoke.e2e.js": 5,
