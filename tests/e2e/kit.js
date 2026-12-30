@@ -77,6 +77,17 @@ export async function freshForVisitors(person) {
   assert.equal(gone.status, 200, `setup delete: ${JSON.stringify(gone)}`);
 }
 
+/**
+ * Runs in the page: the status an address answers with. Always read the whole
+ * answer, too: to the browser one nobody read is still on its way, and then
+ * settle() waits for it until time is up.
+ */
+export async function statusAt(address) {
+  const answer = await fetch(address, { cache: "no-store" });
+  await answer.arrayBuffer();
+  return answer.status;
+}
+
 export function card(person, postId) {
   return person.page.locator(`article.post-card[data-post-id="${postId}"]`).first();
 }

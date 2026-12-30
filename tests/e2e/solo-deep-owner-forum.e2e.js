@@ -320,7 +320,9 @@ test("a forum that needs signing in tells a guest nothing it wrote, not even its
       assert.equal(shell.includes(notice), false, "the notice is in the page a guest gets");
       // What may be kept for everybody on an open forum is only this member's now.
       const kept = await me.person.page.evaluate(async (id) => {
-        const { status, headers } = await fetch(`/api/users/${id}/profile.css`, { cache: "no-store" });
+        const answer = await fetch(`/api/users/${id}/profile.css`, { cache: "no-store" });
+        await answer.arrayBuffer(); // see statusAt in kit.js
+        const { status, headers } = answer;
         return [status, headers.get("cache-control"), /cookie/i.test(headers.get("vary") ?? "")];
       }, me.id);
       assert.deepEqual(kept, [200, "private, max-age=60", true]);

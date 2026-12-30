@@ -30,8 +30,11 @@ import { freshMember, saves } from "./kit.js";
 after(closeBrowser);
 
 // The way a script calls: no cookies, only the key.
-const withKey = (person, path, token) => person.page.evaluate(async ({ path, token }) =>
-  (await fetch(path, { credentials: "omit", headers: { authorization: `Bearer ${token}` } })).status, { path, token });
+const withKey = (person, path, token) => person.page.evaluate(async ({ path, token }) => {
+  const answer = await fetch(path, { credentials: "omit", headers: { authorization: `Bearer ${token}` } });
+  await answer.arrayBuffer(); // see statusAt in kit.js
+  return answer.status;
+}, { path, token });
 
 test("five keys fit, each does only what it may, says when it was used, and is only its owner's to delete", async () => {
   const { person } = await freshMember("fivekeys");

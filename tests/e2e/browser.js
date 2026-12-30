@@ -122,6 +122,8 @@ export class Person {
   touched = [];
   closed = false;
   allowed = [];
+  // What the page has asked for and not got yet.
+  open = new Set();
 
   constructor(name, context, page) {
     this.name = name;
@@ -164,7 +166,10 @@ export class Person {
       person.problems.push(`outside request refused: ${url}`);
       return route.abort("blockedbyclient");
     });
+    page.on("requestfinished", (request) => person.open.delete(request));
+    page.on("requestfailed", (request) => person.open.delete(request));
     page.on("request", (request) => {
+      person.open.add(request);
       if (request.redirectedFrom() && !isLocal(request.url())) person.problems.push(`redirected outside: ${request.url()}`);
     });
     page.on("dialog", (dialog) => { void dialog.accept(); });
@@ -208,7 +213,8 @@ export class Person {
   // Waits for the network to go quiet (bounded) so judged answers are in.
   async settle() {
     await this.page.waitForLoadState("networkidle", { timeout: STEP_MS }).catch(() => {
-      this.problems.push(`page still busy after ${STEP_MS} ms at ${this.page.url()}`);
+      const waiting = [...this.open].map((request) => `${request.method()} ${request.url().slice(0, 200)}`);
+      this.problems.push(`page still busy after ${STEP_MS} ms at ${this.page.url()}, waiting for: ${waiting.join(", ") || "nothing"}`);
     });
     await this.checkHidden();
   }
