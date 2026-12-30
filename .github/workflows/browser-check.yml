@@ -47,9 +47,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Chromium only: a free-software browser (AGENTS.md "Browsers").
       # Without --with-deps: the machine has what a browser needs, and the extra
-      # fonts that brings along took up to six minutes to download. The shell is all
-      # of Chromium a check without a window uses.
-      - run: pnpm exec playwright install --only-shell chromium
+      # fonts that brings along took up to six minutes to download.
+      - run: pnpm exec playwright install chromium
       - run: pnpm e2e --part "$PART"
         env:
           PART: ${{ matrix.part }}
