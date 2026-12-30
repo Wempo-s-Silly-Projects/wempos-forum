@@ -55,6 +55,33 @@ const TYPES = {
 const LOCAL_ONLY = { server: "http://127.0.0.1:9", bypass: "localhost,*.localhost,127.0.0.1" };
 const isLocal = (url) => /^(localhost|127\.0\.0\.1|.+\.localhost)$/.test(new URL(url).hostname);
 
+// Playwright turns the browser's own cache off once requests are routed, and
+// then every page asks for every script again: four in five requests, and the
+// forum busy with nothing else. So these are fetched once per test file and
+// remembered, like a browser would. Same list as run_worker_first in
+// wrangler.toml: plain files, the same for everybody. Only good answers are kept.
+const PLAIN_FILE = /^\/(?:(?:js|icons|fonts|img|locales)\/|(?:styles|responsive|fun)\.css$)/;
+const plainFiles = new Map();
+async function getPlainFile(url) {
+  // 127.0.0.1, because Node can't look up forum.localhost everywhere.
+  const response = await fetch(`http://127.0.0.1:${url.port}${url.pathname}${url.search}`);
+  const headers = Object.fromEntries(response.headers);
+  // fetch() already unpacked the body.
+  delete headers["content-encoding"];
+  delete headers["content-length"];
+  return { status: response.status, headers, body: Buffer.from(await response.arrayBuffer()) };
+}
+async function plainFile(request) {
+  const url = new URL(request.url());
+  if (request.method() !== "GET" || request.headers().range || !PLAIN_FILE.test(url.pathname)) return null;
+  const kept = plainFiles.get(url.href) ?? getPlainFile(url);
+  plainFiles.set(url.href, kept);
+  const file = await kept.catch(() => null);
+  if (file?.status === 200) return file;
+  plainFiles.delete(url.href);
+  return null;
+}
+
 let browser = null;
 const unsaved = new Set();
 export async function getBrowser() {
@@ -117,7 +144,8 @@ export class Person {
     await context.route(() => true, async (route) => {
       const url = route.request().url();
       if (url.startsWith(BASE_URL) || (ADMIN_URL && url.startsWith(ADMIN_URL)) || url.startsWith("data:") || url.startsWith("blob:")) {
-        return route.fallback();
+        const file = await plainFile(route.request());
+        return file ? route.fulfill(file) : route.fallback();
       }
       const file = libraryFile(url);
       if (file && existsSync(file)) {
