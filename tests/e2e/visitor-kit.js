@@ -21,14 +21,12 @@
 // Shared steps for the visitor specs (not a spec itself: no .e2e.js).
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
-import { readdirSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { totpAt } from "../../api/core/totp.js";
 import { PASSWORD, Person, STEP_MS } from "./browser.js";
 import { freshMember, unique } from "./kit.js";
 import { callAs } from "./people.js";
+import { changeRows } from "./rows.js";
 
 export const SIGN_UP_FORM = 'form[data-form="signup"]';
 export const SIGN_IN_FORM = 'form[data-form="signin"]';
@@ -115,21 +113,6 @@ export function totpCode(secret, offsetSteps = 0) {
 // knows in the check's own throwaway database. Setup only; opening the link
 // and everything after it goes through the browser.
 
-export function onForumDatabase(use) {
-  const stateDir = process.env.E2E_STATE_DIR ?? "";
-  assert.ok(stateDir, "E2E_STATE_DIR is not set: run the check with `pnpm e2e`");
-  const dir = join(dirname(stateDir), "v3", "d1", "miniflare-D1DatabaseObject");
-  for (const name of readdirSync(dir).filter((file) => file.endsWith(".sqlite") && file !== "metadata.sqlite")) {
-    const db = new DatabaseSync(join(dir, name), { timeout: 5000 });
-    try {
-      if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'email_tokens'").get()) return use(db);
-    } finally {
-      db.close();
-    }
-  }
-  throw new Error(`no forum database in ${dir}`);
-}
-
 export const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 export function newToken() {
@@ -137,11 +120,12 @@ export function newToken() {
   return { token, hash: createHash("sha256").update(token).digest("hex") };
 }
 
-export function mailLink(user, purpose, email, ttl = 1800) {
+export async function mailLink(user, purpose, email, ttl = 1800) {
   const { token, hash } = newToken();
-  onForumDatabase((db) => db.prepare(
+  await changeRows([
     "INSERT INTO email_tokens (token_hash, user_id, purpose, email, consent_version, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-  ).run(hash, user, purpose, email, purpose === "verify" ? "2026-12-20" : null, nowSeconds(), nowSeconds() + ttl));
+    hash, user, purpose, email, purpose === "verify" ? "2026-12-20" : null, nowSeconds(), nowSeconds() + ttl,
+  ]);
   return `/signin#${purpose}=${token}`;
 }
 
@@ -175,29 +159,32 @@ export async function kidAccount(prefix) {
   const { person, username } = await freshMember(prefix);
   const id = await userId(person, username);
   await person.close();
-  onForumDatabase((db) => {
-    const now = nowSeconds();
-    db.prepare("UPDATE member_facts SET country = 'US', region = 'VT', age_bracket = '9-12' WHERE user_id = ?").run(id);
-    db.prepare("INSERT INTO kid_accounts (user_id, parent_email, created_at, updated_at) VALUES (?, 'sealed', ?, ?)").run(id, now, now);
-    db.prepare("INSERT INTO parental_consents (request_code, user_id, method, public_posts_ok, dms_ok, reviewer_id, consented_at) VALUES (?, ?, 'signed_form', 1, 0, 1, ?)")
-      .run(unique("C").slice(0, 10).toUpperCase(), id, now);
-  });
+  const now = nowSeconds();
+  await changeRows(
+    ["UPDATE member_facts SET country = 'US', region = 'VT', age_bracket = '9-12' WHERE user_id = ?", id],
+    ["INSERT INTO kid_accounts (user_id, parent_email, created_at, updated_at) VALUES (?, 'sealed', ?, ?)", id, now, now],
+    ["INSERT INTO parental_consents (request_code, user_id, method, public_posts_ok, dms_ok, reviewer_id, consented_at) VALUES (?, ?, 'signed_form', 1, 0, 1, ?)",
+      unique("C").slice(0, 10).toUpperCase(), id, now],
+  );
   return { id, username };
 }
 
-export function parentLink(kid) {
+export async function parentLink(kid) {
   const { token, hash } = newToken();
-  onForumDatabase((db) => db.prepare("INSERT INTO kid_tokens (token_hash, purpose, user_id, created_at, expires_at) VALUES (?, 'parent', ?, ?, ?)")
-    .run(hash, kid.id, nowSeconds(), nowSeconds() + 1800));
+  await changeRows(["INSERT INTO kid_tokens (token_hash, purpose, user_id, created_at, expires_at) VALUES (?, 'parent', ?, ?, ?)",
+    hash, kid.id, nowSeconds(), nowSeconds() + 1800]);
   return `/kids/parent#token=${token}`;
 }
 
-export const kidRow = (kid) => onForumDatabase((db) => db.prepare("SELECT status, dms_allowed FROM kid_accounts WHERE user_id = ?").get(kid.id))
+export async function kidRow(kid) {
+  const [{ rows }] = await changeRows(["SELECT status, dms_allowed FROM kid_accounts WHERE user_id = ?", kid.id]);
+  return rows[0];
+}
 
 // The page reads its link on load only, and a new hash alone loads nothing.
 export async function openParentPage(person, kid) {
   await person.goto("/tags");
-  await person.goto(parentLink(kid));
+  await person.goto(await parentLink(kid));
   await person.page.locator(".kid-parent h2", { hasText: kid.username }).waitFor();
 }
 

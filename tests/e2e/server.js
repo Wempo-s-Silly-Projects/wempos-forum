@@ -25,7 +25,7 @@
 // machine can play several members.
 import { spawn, spawnSync } from "node:child_process";
 import { generateKeyPairSync, randomBytes } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -117,7 +117,9 @@ export async function startForum(extraVars = {}, fill = null, { adminHost = fals
   const persistDir = mkdtempSync(join(tmpdir(), "wempos-e2e-"));
   // Next to wrangler.toml, so its relative paths still work.
   const configPath = join(ROOT, `.wrangler-e2e-${process.pid}.toml`);
-  const toml = readFileSync(join(ROOT, "wrangler.toml"), "utf8").replace(/^(\s*limit\s*=\s*)\d+/gm, `$1${RAISED_LIMIT}`) + LIVE_HUB;
+  const toml = readFileSync(join(ROOT, "wrangler.toml"), "utf8")
+    .replace(/^(\s*limit\s*=\s*)\d+/gm, `$1${RAISED_LIMIT}`)
+    .replace(/^main = "worker\.js"$/m, 'main = "tests/e2e/worker-with-door.js"') + LIVE_HUB;
   let child = null;
   const stop = async () => {
     if (child?.pid && child.exitCode === null) {
@@ -137,7 +139,7 @@ export async function startForum(extraVars = {}, fill = null, { adminHost = fals
     // The top level's two databases come first; the other environments follow.
     const databases = [...new Set([...toml.matchAll(/^\s*database_name\s*=\s*"([^"]+)"/gm)].map((match) => match[1]))].slice(0, 2);
     for (const database of databases) migrate(configPath, persistDir, database);
-    await fill?.persistDir;
+    await fill?.(persistDir);
     const [port, inspector, setupSecret] = [await freePort(), await freePort(), secret()];
     const certificate = process.env.E2E_CERTIFICATE;
     const protocol = certificate ? "https" : "http";
@@ -150,7 +152,13 @@ export async function startForum(extraVars = {}, fill = null, { adminHost = fals
       "--show-interactive-dev-session=false", ...Object.entries(vars).flatMap(([key, value]) => ["--var", `${key}:${value}`]),
       ...(certificate ? ["--https-key-path", join(certificate, "key.pem"), "--https-cert-path", join(certificate, "cert.pem")] : []),
     ], { cwd: ROOT, env: CHILD_ENV, stdio: ["ignore", "pipe", "pipe"], detached: true });
-    const keep = (chunk) => { output = (output + chunk).slice(-LOG_CHARS); };
+    // The whole log stays next to the screenshots: only there does the forum say why it answered 500.
+    const logFile = join(ROOT, ".e2e-out", `forum-${port}.log`);
+    mkdirSync(join(ROOT, ".e2e-out"), { recursive: true });
+    const keep = (chunk) => {
+      output = (output + chunk).slice(-LOG_CHARS);
+      appendFileSync(logFile, chunk);
+    };
     child.stdout.on("data", keep);
     child.stderr.on("data", keep);
     await untilUp(baseUrl, child, () => output, Boolean(certificate));

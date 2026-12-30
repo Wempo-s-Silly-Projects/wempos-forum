@@ -21,34 +21,21 @@
 // Things only accounts older than this year still meet: the upgrade to
 // Accounts v2, the question for facts sign-up now asks, and the age check
 // that follows when somebody answers they're too young. Nobody can make
-// such an account any more, so the check ages a fresh one in the throwaway
-// forum's own database file. It runs alone, so nothing else is writing there.
+// such an account any more, so the check ages a fresh one (rows.js).
 import assert from "node:assert/strict";
-import { globSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
 import { openSettings, say, trySignIn, whoAmI } from "./account-kit.js";
 import { closeBrowser, PASSWORD, Person } from "./browser.js";
 import { expectStatus, freshMember, postAs, refused, saves } from "./kit.js";
+import { changeRows } from "./rows.js";
 
 after(closeBrowser);
 
 const NEW_PASSWORD = "eleven polite geese at noon";
 
-function ageAccount(username, ...statements) {
-  const forumDir = dirname(process.env.E2E_STATE_DIR ?? "");
-  assert.match(forumDir, /wempos-e2e-/, "only a throwaway forum may be changed by hand");
-  let changed = 0;
-  for (const file of globSync(join(forumDir, "v3", "d1", "**", "*.sqlite"))) {
-    const db = new DatabaseSync(file, { timeout: 5000 });
-    try {
-      if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'member_facts'").get()) continue;
-      for (const sql of statements) changed += Number(db.prepare(sql).run(username).changes);
-    } finally {
-      db.close();
-    }
-  }
+async function ageAccount(username, ...statements) {
+  const done = await changeRows(...statements.map((sql) => [sql, username]));
+  const changed = done.reduce((sum, { changes }) => sum + changes, 0);
   assert.ok(changed >= statements.length, `ageing ${username} changed ${changed} rows`);
 }
 
@@ -58,7 +45,7 @@ test("a member with an old account upgrades it and gets a fresh password", async
   await person.run("accounts-v2", async () => {
     const page = person.page;
     assert.equal((await trySignIn(phone, username, PASSWORD)).status, 200);
-    ageAccount(username, "UPDATE users SET account_version = 1, accounts_v2_at = NULL WHERE username = ?");
+    await ageAccount(username, "UPDATE users SET account_version = 1, accounts_v2_at = NULL WHERE username = ?");
     const form = page.locator('form[data-form="accounts-v2-upgrade"]');
     await person.goto("/");
     await page.locator(".accounts-v2-banner").waitFor();
@@ -89,7 +76,7 @@ test("a member whose facts are missing is asked once, and can post after answeri
   const { person, username } = await freshMember("facts");
   await person.run("member-facts", async () => {
     const page = person.page;
-    ageAccount(username,
+    await ageAccount(username,
       "DELETE FROM member_facts WHERE user_id = (SELECT id FROM users WHERE username = ?)",
       "DELETE FROM signup_consents WHERE user_id = (SELECT id FROM users WHERE username = ?)");
     await person.goto("/");
@@ -115,7 +102,7 @@ test("somebody who answers that they're too young can't post until the owner has
   const owner = await Person.open("owner-age-check", "owner");
   await person.run("age-hold", async () => {
     const page = person.page;
-    ageAccount(username,
+    await ageAccount(username,
       "DELETE FROM member_facts WHERE user_id = (SELECT id FROM users WHERE username = ?)",
       "DELETE FROM signup_consents WHERE user_id = (SELECT id FROM users WHERE username = ?)");
     await person.goto("/");

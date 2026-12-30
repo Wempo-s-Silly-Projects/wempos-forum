@@ -24,8 +24,9 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { closeBrowser, PASSWORD, Person } from "./browser.js";
 import { alertRow, expectStatus, freshMember, refused, unique } from "./kit.js";
+import { changeRows } from "./rows.js";
 import {
-  expectRefusal, expectSignedInAs, expectSignedOut, fillSignUp, mailLink, onForumDatabase, submitSignIn, submitSignUp, userId, visiting,
+  expectRefusal, expectSignedInAs, expectSignedOut, fillSignUp, mailLink, submitSignIn, submitSignUp, userId, visiting,
 } from "./visitor-kit.js";
 
 after(closeBrowser);
@@ -60,7 +61,7 @@ test("an invite link credits the member who sent it", async () => {
 test("a password-reset link works once and signs every device out", async () => {
   const { person: member, username } = await freshMember("reset");
   await member.run("reset-member", async () => {
-    const link = mailLink(await userId(member, username), "reset", null);
+    const link = await mailLink(await userId(member, username), "reset", null);
     const fresh = "a brand new password 77";
     const visitor = await Person.open("visitor-reset");
     await visitor.run("reset-visitor", async () => {
@@ -95,14 +96,14 @@ test("an email-confirmation link saves the recovery email, once", async () => {
   await person.run("verify-email", async () => {
     const id = await userId(person, username);
     const email = `${username}@example.test`;
-    const link = mailLink(id, "verify", email);
+    const link = await mailLink(id, "verify", email);
     const VERIFY = /^\/api\/auth\/email\/verify$/;
     const opened = await person.write("POST", VERIFY, () => person.goto(link));
     assert.equal(opened.status, 200, opened.text);
     await expectStatus(person, "your recovery email is confirmed! :3");
     await person.expectClean("confirming an email");
-    const stored = onForumDatabase((db) => db.prepare("SELECT email FROM account_emails WHERE user_id = ?").get(id));
-    assert.equal(stored?.email, email, "the address is saved");
+    const [{ rows: stored }] = await changeRows(["SELECT email FROM account_emails WHERE user_id = ?", id]);
+    assert.equal(stored[0]?.email, email, "the address is saved");
     await person.goto("/tags");
     person.allow({ method: "POST", path: VERIFY, status: 400 });
     const again = await person.write("POST", VERIFY, () => person.goto(link));

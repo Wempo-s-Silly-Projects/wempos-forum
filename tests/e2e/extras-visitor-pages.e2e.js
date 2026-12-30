@@ -26,7 +26,8 @@ import { after, before, test } from "node:test";
 import { closeBrowser, Person } from "./browser.js";
 import { card, freshForVisitors, freshMember, postAs, replyAs, unique } from "./kit.js";
 import { callAs } from "./people.js";
-import { exactly, onForumDatabase, visiting } from "./visitor-kit.js";
+import { changeRows } from "./rows.js";
+import { exactly, visiting } from "./visitor-kit.js";
 
 const word = unique("lantern").replace("_", "");
 const FULL_PAGE = 21;
@@ -83,10 +84,10 @@ visiting("the member list: search, sort and time range", async (person) => {
 visiting("the member list goes on to a next page and back", async (person) => {
   const crowd = unique("cr").slice(0, 12);
   // Setup: more members than one page holds, copied from the author's row.
-  onForumDatabase((db) => {
-    const add = db.prepare("INSERT INTO users (username, username_key, password_salt, password_hash, created_at) SELECT ?, ?, password_salt, password_hash, created_at FROM users WHERE username = ?");
-    for (let n = 10; n < 10 + DIRECTORY_PAGE + 1; n += 1) add.run(`${crowd}${n}`, `${crowd}${n}`.toLowerCase(), author);
-  });
+  await changeRows(...Array.from({ length: DIRECTORY_PAGE + 1 }, (_, n) => `${crowd}${n + 10}`).map((name) => [
+    "INSERT INTO users (username, username_key, password_salt, password_hash, created_at) SELECT ?, ?, password_salt, password_hash, created_at FROM users WHERE username = ?",
+    name, name.toLowerCase(), author,
+  ]));
   const { page } = person;
   await person.goto(`/users?name=${crowd}`);
   const names = page.locator(".user-directory-name");

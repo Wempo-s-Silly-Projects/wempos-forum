@@ -39,6 +39,12 @@ test("a part that doesn't exist is refused, so nothing is skipped quietly", () =
   assert.throws(() => partOf(specs.slice(0, 1), "2/2"), /has no specs/);
 });
 
+test("no spec opens the forum's database file: that locks it and the forum answers 500 (rows.js is the way in)", () => {
+  const folder = new URL("./e2e/", import.meta.url);
+  const openers = readdirSync(folder).filter((name) => name.endsWith(".js") && readFileSync(new URL(name, folder), "utf8").includes("node:sqlite"));
+  assert.deepEqual(openers, []);
+});
+
 test("the job the release train reads always runs and fails unless every part passed", () => {
   const job = workflow.slice(workflow.indexOf("\n  browser-check:"));
   assert.match(job, /\n {4}name: Browser check\n/);
