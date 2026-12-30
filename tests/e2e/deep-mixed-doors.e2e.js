@@ -26,7 +26,7 @@ import { after, test } from "node:test";
 import { say, seenBy } from "./account-kit.js";
 import { BASE_URL, PASSWORD, Person, closeBrowser } from "./browser.js";
 import { asks, isTold, newMember, openAdmin, unique, withPeople } from "./deep-staff-kit.js";
-import { card, postAs, saves, uniquePicture } from "./kit.js";
+import { card, postAs, saves, statusAt, uniquePicture } from "./kit.js";
 import { turnOnTwoSteps } from "./people.js";
 import { changeRows } from "./rows.js";
 
@@ -121,7 +121,7 @@ test("a picture that waits for a look shows to its writer and to staff, and to n
     const seenAs = async (person) => {
       if (person.page.url() === "about:blank") await person.goto("/about");
       person.allow({ method: "GET", path: new RegExp(`^${path}$`), status: 404, maybe: true });
-      return person.page.evaluate(async (address) => (await fetch(address)).status, path);
+      return person.page.evaluate(statusAt, path);
     };
     assert.equal(await seenAs(writer.person), 200);
     assert.equal(await seenAs(admin), 200);

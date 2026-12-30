@@ -24,6 +24,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { totpAt } from "../../api/core/totp.js";
+import { waitForFocus } from "./kit.js";
 import { BROWSER, BASE_URL, PASSWORD, closeBrowser, openBrowser, ownerIsSetUp, signUp, visitor } from "./visitor.js";
 
 const PHONE = { viewport: { width: 390, height: 844 }, reducedMotion: "reduce" };
@@ -113,7 +114,7 @@ test("the ... menu: arrows move, Escape gives the keyboard back, and saving land
   assert.equal(await page.evaluate(() => document.activeElement.getAttribute("role")?.startsWith("menuitem")), true);
   await page.keyboard.press("End");
   await page.keyboard.press("Escape");
-  assert.equal(await toggle.evaluate((node) => node === document.activeElement), true);
+  await waitForFocus(toggle);
   await toggle.click();
   await card(page, post.id).locator(".bookmark-toggle").click();
   await card(page, post.id).locator(".bookmark-toggle[aria-checked='true']").waitFor({ state: "attached" });
@@ -135,11 +136,11 @@ test("a post: the filter, the list of replies, and a linked reply", async () => 
   assert.equal(await page.locator(".replies-list > article:visible").count(), 9);
   await page.locator(".thread-outline-toggle").click();
   await page.locator(".thread-outline-entry").nth(1).click();
-  assert.equal(await page.evaluate(() => document.activeElement.dataset.postId), String(replies[1].id));
+  await waitForFocus(card(page, replies[1].id));
   await page.keyboard.press("j");
-  assert.equal(await page.evaluate(() => document.activeElement.dataset.postId), String(replies[2].id));
+  await waitForFocus(card(page, replies[2].id));
   await page.keyboard.press("k");
-  assert.equal(await page.evaluate(() => document.activeElement.dataset.postId), String(replies[1].id));
+  await waitForFocus(card(page, replies[1].id));
 });
 
 test("a new reply shows up by itself, and what you're writing stays", async () => {
@@ -150,7 +151,7 @@ test("a new reply shows up by itself, and what you're writing stays", async () =
   const fresh = await reply(friend, post.id, "Reply 10, hot off the press");
   await page.locator(`#reply-${fresh.id}`).waitFor();
   assert.equal(await box.inputValue(), "still thinking");
-  assert.equal(await box.evaluate((node) => node === document.activeElement), true);
+  await waitForFocus(box);
   // Replies to it open under it.
   await reply(author, fresh.id, "an answer to that");
   const open10 = page.locator(`#reply-${fresh.id} [data-action='expand-sub-replies']`);

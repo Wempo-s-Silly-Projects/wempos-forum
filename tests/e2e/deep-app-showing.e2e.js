@@ -26,7 +26,7 @@ import { after, test } from "node:test";
 import { say } from "./account-kit.js";
 import { BASE_URL, Person, closeBrowser } from "./browser.js";
 import { DAY, newMember, now, putPosts } from "./deep-read-kit.js";
-import { card, cardControl, eventually, unique, uniquePicture } from "./kit.js";
+import { card, cardControl, eventually, unique, uniquePicture, waitForFocus } from "./kit.js";
 import { changeRows } from "./rows.js";
 
 after(closeBrowser);
@@ -109,7 +109,7 @@ test("a link with look-alike letters asks first for every way to open it, and an
         await warning.waitFor();
         await warning.locator(".link-warning-back").click();
         assert.equal(await warning.count(), 0);
-        assert.equal(await link(name).evaluate((node) => node === document.activeElement), true, "back on the link");
+        await waitForFocus(link(name), "back on the link");
         assert.deepEqual(await opened(), []);
       }
       assert.equal(await press(name, "auxclick", 2), false, "the browser's own menu is fine");

@@ -163,7 +163,11 @@ test("the documents for programs name the reading tools, public posts and no doo
     assert.ok(skill.digest.endsWith(hash), "the digest belongs to the text");
 
     // The sealed page a code block runs in: no network at all.
-    const policy = await me.page.evaluate(async () => (await fetch("/polytoria-sandbox")).headers.get("content-security-policy"));
+    const policy = await me.page.evaluate(async () => {
+      const answer = await fetch("/polytoria-sandbox");
+      await answer.arrayBuffer(); // see statusAt in kit.js
+      return answer.headers.get("content-security-policy");
+    });
     for (const rule of ["default-src 'none'", "connect-src 'none'", "form-action 'none'", "sandbox allow-scripts"]) assert.ok(policy.split("; ").includes(rule), `${rule} in ${policy}`);
     await me.expectClean("the documents");
   });

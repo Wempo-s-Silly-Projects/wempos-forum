@@ -25,7 +25,7 @@ import { after, test } from "node:test";
 import { seenBy, userId } from "./account-kit.js";
 import { closeBrowser } from "./browser.js";
 import { allFine, does, nowSeconds, reads, turnedDown } from "./deep-members-kit.js";
-import { freshMember, postAs, replyAs, uniquePicture } from "./kit.js";
+import { freshMember, postAs, replyAs, statusAt, uniquePicture } from "./kit.js";
 import { changeRows } from "./rows.js";
 
 after(closeBrowser);
@@ -40,7 +40,7 @@ const sends = (person, path, field, fields = {}) => person.page.evaluate(async (
   return { status: answer.status, data: await answer.json() };
 }, { path, field, fields, bytes: uniquePicture().buffer.toString("base64") });
 
-const statusOf = (person, path) => person.page.evaluate(async (url) => (await fetch(url, { cache: "no-store" })).status, path);
+const statusOf = (person, path) => person.page.evaluate(statusAt, path);
 
 test("a picture waiting for review is only for its member and staff, and five emoji may wait at once", async () => {
   const { person, username } = await freshMember("waits");

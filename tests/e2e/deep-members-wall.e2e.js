@@ -25,7 +25,7 @@ import { after, test } from "node:test";
 import { say, userId } from "./account-kit.js";
 import { closeBrowser } from "./browser.js";
 import { allFine, does, nowSeconds, reads, turnedDown } from "./deep-members-kit.js";
-import { eventually, freshMember, saves } from "./kit.js";
+import { eventually, freshMember, saves, waitForFocus } from "./kit.js";
 import { changeRows } from "./rows.js";
 
 after(closeBrowser);
@@ -56,7 +56,7 @@ test("the reply button keeps what was typed, notes stop at 280 characters, and p
     await box.fill("thanks a lot");
     await note("note one").locator(".wall-reply").click();
     assert.equal(await box.inputValue(), `@${friend.username} thanks a lot`, "the reply button ate the draft");
-    assert.ok(await box.evaluate((field) => field === field.ownerDocument.activeElement), "the box isn't ready to type in");
+    await waitForFocus(box, "the box isn't ready to type in");
     await note("note two").locator(".wall-reply").click();
     assert.equal(await box.inputValue(), `@${friend.username} thanks a lot`, "the same name twice");
 

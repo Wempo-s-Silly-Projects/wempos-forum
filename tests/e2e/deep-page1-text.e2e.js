@@ -26,7 +26,7 @@ import { after, test } from "node:test";
 import { say } from "./account-kit.js";
 import { closeBrowser } from "./browser.js";
 import { answerOf, canBeReached, onAPage, showPictures, showText, styleOf } from "./deep-page1-kit.js";
-import { eventually } from "./kit.js";
+import { eventually, waitForFocus } from "./kit.js";
 
 after(closeBrowser);
 
@@ -241,7 +241,7 @@ test("pictures: named one by one, the one waiting for review says so, and closin
     assert.ok(close.y >= whole.y && close.x + close.width <= whole.x + whole.width + 1, "the button that closes it floats away from the picture");
     await big.locator(".lightbox-close").click();
     await big.waitFor({ state: "hidden" });
-    assert.equal(await buttons.nth(2).evaluate((node) => node === document.activeElement), true, "the keyboard isn't back on the last picture you saw");
+    await waitForFocus(buttons.nth(2), "the keyboard isn't back on the last picture you saw");
 
     await showPictures(page, [picture("d")]);
     assert.equal(await buttons.first().getAttribute("aria-label"), say("render.viewFullImage"));
@@ -278,15 +278,14 @@ test("a link with borrowed letters asks first: the keyboard stays in the questio
     await warning.waitFor();
     assert.equal(await warning.locator(".link-warning-ascii").textContent(), "xn--80ak6aa92e.com");
     await eventually("it can be pressed", () => canBeReached(warning.locator(".link-warning-continue")));
-    const focused = () => page.evaluate(() => document.activeElement.className);
-    assert.match(await focused(), /link-warning-back/);
+    await waitForFocus(warning.locator(".link-warning-back"));
     await page.keyboard.press("Tab");
-    assert.match(await focused(), /link-warning-continue/);
+    await waitForFocus(warning.locator(".link-warning-continue"));
     await page.keyboard.press("Tab");
-    assert.match(await focused(), /link-warning-back/);
+    await waitForFocus(warning.locator(".link-warning-back"));
     await page.keyboard.press("Escape");
     await warning.waitFor({ state: "detached" });
-    assert.equal(await link.evaluate((node) => node === document.activeElement), true);
+    await waitForFocus(link);
     await link.click({ button: "right" });
     await page.keyboard.press("Escape");
     assert.equal(await warning.count(), 0, "the menu of a link asks as if you'd opened it");

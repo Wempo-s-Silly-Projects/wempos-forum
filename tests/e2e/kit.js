@@ -77,6 +77,17 @@ export async function freshForVisitors(person) {
   assert.equal(gone.status, 200, `setup delete: ${JSON.stringify(gone)}`);
 }
 
+/**
+ * Runs in the page: the status an address answers with. Always read the whole
+ * answer, too: to the browser one nobody read is still on its way, and then
+ * settle() waits for it until time is up.
+ */
+export async function statusAt(address) {
+  const answer = await fetch(address, { cache: "no-store" });
+  await answer.arrayBuffer();
+  return answer.status;
+}
+
 export function card(person, postId) {
   return person.page.locator(`article.post-card[data-post-id="${postId}"]`).first();
 }
@@ -128,6 +139,10 @@ export async function eventually(what, check) {
     await delay(50);
   }
 }
+
+/** Waits until the keyboard is on this. A closing window hands it back a moment after it's gone. */
+export const waitForFocus = (locator, what = `the keyboard isn't on ${locator}`) =>
+  eventually(what, () => locator.evaluate((node) => node === node.ownerDocument.activeElement));
 
 // What's in every box a locator finds.
 export async function valuesOf(boxes) {

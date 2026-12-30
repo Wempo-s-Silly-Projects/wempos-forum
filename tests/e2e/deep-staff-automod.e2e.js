@@ -139,6 +139,8 @@ test("AutoMod warns once until it's read, hides, and bans for a day at most, nev
   assert.ok((await acts(200, "hide", "post", bad)).caseId);
   await other(404, "GET", `/api/posts/${bad}`);
   assert.equal((await acts(200, "hide", "post", bad)).already, true);
+  const found = (await program(200, "GET", `queue?after=p${bad - 1}.w0.u0`)).items.find(({ type, id }) => type === "post" && id === bad);
+  assert.deepEqual([found?.hidden, found?.body], [true, "hide me"], "what is hidden already says so");
 
   await acts(400, "ban", "profile", memberId, { ban_hours: 0 });
   const { banHours, suggestedHours, pendingReview } = await acts(200, "ban", "profile", memberId, { ban_hours: 240 });

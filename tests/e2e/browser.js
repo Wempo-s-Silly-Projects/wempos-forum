@@ -37,6 +37,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright";
 import { saveTouched, watchTouches } from "./coverage.js";
 import { libraryFile } from "./libraries.js";
+import { changeRows } from "./rows.js";
 import { ROOT } from "./server.js";
 
 export const BASE_URL = process.env.E2E_BASE_URL ?? "";
@@ -114,6 +115,22 @@ export function stateFile(who) {
 
 // maybe: may come any number of times, or never.
 
+// Another spec may delete a post or turn a picture down while this page is
+// still fetching it. Then a 404 is right. It's a fault only when the forum's
+// own records say the picture is up: approved, on a post anybody may read.
+const PICTURES = [
+  [/^\/api\/attachments\/([^/]+)$/, `WITH RECURSIVE above(id, parent_id, visibility) AS (
+      SELECT p.id, p.parent_id, p.visibility FROM attachments a JOIN posts p ON p.id = a.post_id WHERE a.id = ? AND a.status = 'approved'
+      UNION ALL SELECT p.id, p.parent_id, p.visibility FROM posts p JOIN above ON p.id = above.parent_id)
+    SELECT 1 WHERE EXISTS (SELECT 1 FROM above) AND NOT EXISTS (SELECT 1 FROM above WHERE visibility <> 'public')`],
+  [/^\/api\/avatars\/(\d+)$/, "SELECT 1 FROM users WHERE id = ? AND avatar_mime IS NOT NULL"],
+];
+async function shouldBeUp(path) {
+  const [pattern, sql] = PICTURES.find(([wanted]) => wanted.test(path));
+  const [{ rows }] = await changeRows([sql, pattern.exec(path)[1]]);
+  return rows.length > 0;
+}
+
 export class Person {
   name;
   context;
@@ -122,6 +139,9 @@ export class Person {
   touched = [];
   closed = false;
   allowed = [];
+  lostPictures = [];
+  // What the page has asked for and not got yet.
+  open = new Set();
 
   constructor(name, context, page) {
     this.name = name;
@@ -164,7 +184,10 @@ export class Person {
       person.problems.push(`outside request refused: ${url}`);
       return route.abort("blockedbyclient");
     });
+    page.on("requestfinished", (request) => person.open.delete(request));
+    page.on("requestfailed", (request) => person.open.delete(request));
     page.on("request", (request) => {
+      person.open.add(request);
       if (request.redirectedFrom() && !isLocal(request.url())) person.problems.push(`redirected outside: ${request.url()}`);
     });
     page.on("dialog", (dialog) => { void dialog.accept(); });
@@ -192,6 +215,10 @@ export class Person {
       if (!this.allowed[index]?.maybe) this.allowed.splice(index, 1);
       return;
     }
+    if (status === 404 && response.request().resourceType() === "image" && PICTURES.some(([wanted]) => wanted.test(url.pathname))) {
+      this.lostPictures.push(url.pathname);
+      return;
+    }
     this.problems.push(`${method} ${url.pathname} answered ${status}`);
   }
 
@@ -208,7 +235,8 @@ export class Person {
   // Waits for the network to go quiet (bounded) so judged answers are in.
   async settle() {
     await this.page.waitForLoadState("networkidle", { timeout: STEP_MS }).catch(() => {
-      this.problems.push(`page still busy after ${STEP_MS} ms at ${this.page.url()}`);
+      const waiting = [...this.open].map((request) => `${request.method()} ${request.url().slice(0, 200)}`);
+      this.problems.push(`page still busy after ${STEP_MS} ms at ${this.page.url()}, waiting for: ${waiting.join(", ") || "nothing"}`);
     });
     await this.checkHidden();
   }
@@ -258,6 +286,7 @@ export class Person {
   async expectClean(step) {
     await this.checkHidden();
     const line = await this.errorLine();
+    for (const path of new Set(this.lostPictures.splice(0))) if (await shouldBeUp(path)) this.problems.push(`GET ${path} answered 404, and the picture is up`);
     const problems = [...this.problems, ...(line ? [`error shown to ${this.name}: "${line}"`] : [])];
     this.problems.length = 0;
     const leftover = this.allowed.filter((rule) => !rule.maybe).map((rule) => `expected ${rule.method ?? ""} ${rule.path} ${rule.status} never came`);

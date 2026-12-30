@@ -19,14 +19,13 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // The fun extras: their switches, the toy, the sketch pad, and confetti.
-/* global document */
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { openSettings, say } from "./account-kit.js";
 import { closeBrowser } from "./browser.js";
 import { guest } from "./deep-app-kit.js";
 import { newMember, putPosts } from "./deep-read-kit.js";
-import { unique } from "./kit.js";
+import { unique, waitForFocus } from "./kit.js";
 
 after(closeBrowser);
 
@@ -55,7 +54,7 @@ test("the fun switches are remembered, and the secret keys open one toy that Esc
     assert.equal(await toy.count(), 0, "not while typing");
     await typeOnPage();
     await toy.waitFor();
-    assert.equal(await toy.locator(".fun-toy-close").evaluate((node) => node === document.activeElement), true);
+    await waitForFocus(toy.locator(".fun-toy-close"));
     await typeOnPage();
     assert.equal(await toy.count(), 1, "one is enough");
     await page.keyboard.press("Escape");
