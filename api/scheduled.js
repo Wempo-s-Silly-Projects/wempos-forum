@@ -34,6 +34,8 @@ import { pruneOrphanPrints } from "./image-copies.js";
 import { scanStoredPictures } from "./image-scan-job.js";
 import { runImportTick } from "./import/tick.js";
 import { pruneKidRequests } from "./kids/index.js";
+import { runLookoutTick } from "./lookout/lookout.js";
+import { runMediaTick } from "./media-tick.js";
 import { runDueTimers } from "./post-timers.js";
 import { pruneEmailTokens } from "./recovery-email.js";
 import { isClockReady, runPictureSearch, runRemovalClock } from "./removal-clock.js";
@@ -107,6 +109,8 @@ const JOBS = Object.freeze([
   { name: "post timers", when: everyMinute, run: (env) => runDueTimers(env) },
   { name: "bookmark reminders", when: everyMinute, run: (env) => sendDueReminders(env) },
   { name: "picture scanner", when: everyMinute, run: (env, answerApi, cron, now) => scanStoredPictures(env, now) },
+  { name: "lookout", when: everyMinute, run: (env) => runLookoutTick(env) },
+  { name: "pictures in R2", when: everyMinute, run: (env, answerApi, cron, now) => runMediaTick(env, now) },
   { name: "community import", when: everyMinute, run: (env) => runImportTick(env) },
   { name: "turso usage guard", when: everyQuarterHour, run: (env) => runTursoUsageGuard(env) },
   { name: "automod catch-up", when: nightly, run: (env) => reviewMissed(env) },

@@ -380,6 +380,26 @@ test("answers that look right but aren't", async () => {
   for (const [overrides, check] of cases) assert.deepEqual(await failures(overrides), [check], check);
 });
 
+// Beta, 2026-12-29 22:36: two files new in this build came back as the forum's
+// home page from a location that still had the old version, and the release was
+// stopped for "the wrong content type".
+test("a new file answered with the forum's own page is another build answering, a broken one isn't", async () => {
+  const broken = { type: "text/javascript", body: "import {" };
+  const cases = [
+    ["scripts", { "/js/app.js": page("/js/app.js") }, true],
+    ["scripts", { "/js/app.js": { type: "text/html", body: SHELL } }, true],
+    ["stylesheets", { "/styles.css": { type: "text/html", body: SHELL } }, true],
+    ["scripts", { "/js/app.js": { type: "text/html", body: "<!doctype html><title>hi</title>" } }, undefined],
+    ["scripts", { "/js/app.js": boom }, undefined],
+    ["scripts", { "/js/app.js": page("/js/app.js"), "/js/theme-preload.js": broken }, undefined],
+  ];
+  for (const [name, overrides, otherBuild] of cases) {
+    const results = await smoke(target((await forum(overrides)).origin));
+    const result = results.find((one) => one.name === name);
+    assert.deepEqual([result?.ok, result?.otherBuild], [false, otherBuild], JSON.stringify(Object.keys(overrides)));
+  }
+});
+
 test("an app without a smoke test, and a site that isn't there, both fail", async () => {
   const accounts = await smoke(target("http://127.0.0.1:9", { app: "accounts", depth: "light" }));
   assert.deepEqual(failed(accounts), ["version", "sign-in page", "session lookup"]);

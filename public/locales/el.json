@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "τα νέα μέλη παίρνουν μία σημείωση καλωσορίσματος στις ειδοποιήσεις τους αμέσως μόλις γραφτούν.",
   "siteSettings.desc.welcomeMessageText": "μία γραμμή απλού κειμένου για τη σημείωση καλωσορίσματος. άφησέ το κενό για την ενσωματωμένη.",
   "siteSettings.desc.translationUseGemma": "Αυτόματη μετάφραση αναρτήσεων με Gemma 4 αντί για m2m100.",
-  "siteSettings.desc.translationOnDevice": "Οι αναρτήσεις μεταφράζονται στον browser κάθε αναγνώστη με δωρεάν ανοιχτά μοντέλα. Χωρίς ημερήσιο όριο, και το κείμενο δεν φεύγει ποτέ από τη συσκευή του.",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "όμορφη στίξη",
   "siteSettings.label.loginRequired": "απαιτείται σύνδεση",
   "siteSettings.label.inviteOnly": "μόνο με πρόσκληση",

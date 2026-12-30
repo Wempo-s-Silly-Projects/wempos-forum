@@ -33,10 +33,15 @@
 // https://developers.cloudflare.com/images/pricing/, read 2026-12-26). Each
 // picture is done once, one per minute tick, after everything urgent.
 // Without the binding, pictures stay queued and the panel says so.
+import { attachmentBytes } from "./attachment-media.js";
+import { fetchAvatarBytes } from "./avatar-media.js";
 import { db as forumDb, nowSeconds } from "./core/db.js";
-import { fromHex } from "./core/crypto.js";
+import { fromHex, sha256Hex } from "./core/crypto.js";
+import { HttpError } from "./core/errors.js";
 import { imageDimensions } from "./core/images.js";
 import { makePrint, printMatcher, PRINT_SIZE, sealPrint } from "./core/image-print.js";
+import { mediaBucket } from "./core/media-store.js";
+import { gifBytes } from "./gif-media.js";
 
 // A key is a SHA-256 hex, or avatar:<user id>:<avatar version>.
 const AVATAR_KEY = /^avatar:([0-9]{1,15}):(.+)$/;
@@ -60,9 +65,11 @@ function decodeHex(hex) {
 
 // ---- reading a stored picture ----------------------------------------------
 
+// Where a picture is in D1. `moved` reads it from R2 when D1 only has the
+// empty marker left (docs/r2-migration.md); emoji and message pictures never move.
 async function findSource(db, key) {
   const avatar = AVATAR_KEY.exec(key);
-  if (avatar) return { table: "users", where: "id = ? AND avatar_version = ? AND avatar_data IS NOT NULL", binds: [Number(avatar[1]), avatar[2]], column: "avatar_data" };
+  if (avatar) return { table: "users", where: "id = ? AND avatar_version = ? AND avatar_data IS NOT NULL", binds: [Number(avatar[1]), avatar[2]], column: "avatar_data", moved: (env) => fetchAvatarBytes(env, Number(avatar[1]), "approved", avatar[2]) };
   const found = await db.prepare(
     "SELECT * FROM (SELECT 'attachment' AS kind, a.id AS id, (SELECT kind FROM attachment_chunks c WHERE c.attachment_id = a.id LIMIT 1) AS set_name " +
       "FROM attachments a WHERE a.hash = ?1 AND EXISTS (SELECT 1 FROM attachment_chunks c WHERE c.attachment_id = a.id) LIMIT 1) " +
@@ -71,10 +78,19 @@ async function findSource(db, key) {
       "UNION ALL SELECT * FROM (SELECT 'dm', i.id, NULL FROM dm_images i WHERE i.hash = ?1 LIMIT 1) LIMIT 1",
   ).bind(key).first();
   if (!found) return null;
-  if (found.kind === "attachment") return { table: "attachment_chunks", where: "attachment_id = ? AND kind = ?", binds: [found.id, found.set_name], column: "data" };
-  if (found.kind === "gif") return { table: "gif_chunks", where: "gif_id = ?", binds: [found.id], column: "data" };
+  if (found.kind === "attachment") return { table: "attachment_chunks", where: "attachment_id = ? AND kind = ?", binds: [found.id, found.set_name], column: "data", moved: (env) => attachmentBytes(env, found.id, found.set_name) };
+  if (found.kind === "gif") return { table: "gif_chunks", where: "gif_id = ?", binds: [found.id], column: "data", moved: (env) => gifBytes(env, found.id) };
   if (found.kind === "emoji") return { table: "community_emoji", where: "id = ?", binds: [found.id], column: "data" };
   return { table: "dm_image_chunks", where: "image_id = ?", binds: [found.id], column: "data" };
+}
+
+// The picture is stored, but its bytes couldn't be read this time.
+class UnreadablePicture extends HttpError {}
+
+async function movedPicture(env, source) {
+  const bytes = source.moved ? await source.moved(env) : null;
+  if (!bytes) throw new UnreadablePicture(503, "couldn't load that picture just now. try again in a minute.");
+  return bytes.length > MAX_PICTURE_BYTES ? null : bytes;
 }
 
 // The stored bytes, or null when the picture is gone or too big. Read as hex:
@@ -88,7 +104,8 @@ export async function readPicture(env, key) {
     `SELECT ${chunked ? "seq" : "0 AS seq"}, length(${source.column}) AS size FROM ${source.table} WHERE ${source.where} ORDER BY seq LIMIT 12`,
   ).bind(...source.binds).all()).results ?? []).map((row) => ({ seq: Number(row.seq), size: Number(row.size) }));
   const total = sizes.reduce((sum, chunk) => sum + chunk.size, 0);
-  if (!total || total > MAX_PICTURE_BYTES) return null;
+  if (!sizes.length || total > MAX_PICTURE_BYTES) return null;
+  if (!total) return movedPicture(env, source);
   const bytes = new Uint8Array(total);
   let at = 0;
   for (const { seq, size } of sizes) {
@@ -103,6 +120,20 @@ export async function readPicture(env, key) {
     }
   }
   return at === total ? bytes : null;
+}
+
+// A profile picture's SHA-256, or null. When R2 is away, the one written down
+// at the move is as good: a removal mustn't wait for storage.
+export async function avatarHash(env, key) {
+  try {
+    const bytes = await readPicture(env, key);
+    return bytes && await sha256Hex(bytes);
+  } catch (error) {
+    if (!(error instanceof UnreadablePicture) || !mediaBucket(env)) throw error;
+    const [, userId, version] = AVATAR_KEY.exec(key);
+    const kept = await forumDb(env).prepare("SELECT sha256 FROM r2_avatar_objects WHERE user_id = ? AND version = ?").bind(Number(userId), version).first();
+    return kept?.sha256 ?? null;
+  }
 }
 
 // ---- fingerprints ----------------------------------------------------------

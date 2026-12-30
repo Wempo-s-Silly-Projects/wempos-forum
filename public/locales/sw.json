@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "wanachama wapya hupata dokezo moja la karibu kwenye arifa zao mara tu baada ya kujiunga.",
   "siteSettings.desc.welcomeMessageText": "mstari mmoja wa maandishi ya kawaida kwa dokezo la karibu. liache tupu ili kutumia lililopo.",
   "siteSettings.desc.translationUseGemma": "Tafsiri machapisho kiotomatiki kwa Gemma 4 badala ya m2m100.",
-  "siteSettings.desc.translationOnDevice": "Machapisho hutafsiriwa ndani ya kivinjari cha kila msomaji kwa modeli huria za bure. Hakuna kikomo cha kila siku, na maandishi hayatoki kamwe kwenye kifaa chao.",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "alama nzuri za uakifishaji",
   "siteSettings.label.loginRequired": "lazima uingie",
   "siteSettings.label.inviteOnly": "kwa mwaliko tu",

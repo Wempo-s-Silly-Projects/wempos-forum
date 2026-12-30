@@ -28,7 +28,6 @@
 // POST /api/admin/take-it-down/:id/remove   hide posts, delete every copy
 // POST /api/admin/take-it-down/:id/copies   decide altered copies found later
 // POST /api/admin/take-it-down/:id/decline  undo what the clock did
-import { sha256Hex } from "./core/crypto.js";
 import { db as forumDb, isoTime, nowSeconds, wroteRow } from "./core/db.js";
 import { holdPosts, removalHolderId, settleActivity, thesePosts } from "./core/holds.js";
 import { HttpError, json, readJson } from "./core/http.js";
@@ -36,7 +35,7 @@ import { imageResponse, sniffImageMime } from "./core/images.js";
 import { routesFrom } from "./core/routes.js";
 import { updateSearchIndex } from "./search-index.js";
 import {
-  canFingerprint, deletePictureStatements, fingerprint, isHashKey, readPicture, unrevokeStatements,
+  avatarHash, canFingerprint, deletePictureStatements, fingerprint, isHashKey, readPicture, unrevokeStatements,
 } from "./image-copies.js";
 import { MAX_REMOVE_POSTS, claimRequest, isClockReady, nextAlertAt, placesOf, undoClockStatements } from "./removal-clock.js";
 import { REMOVAL_DRILL_ROUTES } from "./removal-drill.js";
@@ -256,8 +255,8 @@ const stopClockStatement = (db, requestId, now) => db.prepare(
 async function avatarHashes(env, keys) {
   const hashes = [];
   for (const key of keys.filter((one) => !isHashKey(one)).slice(0, MAX_AVATARS_HASHED)) {
-    const bytes = await readPicture(env, key);
-    if (bytes) hashes.push(await sha256Hex(bytes));
+    const hash = await avatarHash(env, key);
+    if (hash) hashes.push(hash);
   }
   return hashes;
 }

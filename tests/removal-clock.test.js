@@ -26,11 +26,13 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { makeEnv } from "./helpers/removal.js";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/removal.js";
+import { fakeBucket, png as smallPng, sha } from "./helpers/media.js";
 import { ALERT_HOURS, alertDue, alertWords, fileRemovalRequest, hideWaiting, nextAlertAt, readPlaces, runRemovalClock } from "../api/removal-clock.js";
-import { deletePictureStatements, pictureWork, pruneOrphanPrints, revokeStatements, scaledShape } from "../api/image-copies.js";
+import { deletePictureStatements, pictureWork, pruneOrphanPrints, readPicture, revokeStatements, scaledShape } from "../api/image-copies.js";
 import { makePrint, sealPrint } from "../api/core/image-print.js";
 import { db as forumDb } from "../api/core/db.js";
 import { clockHolderId } from "../api/core/holds.js";
+import { resetR2UsageForTests } from "../api/core/media-store.js";
 
 const HOUR = 3600;
 const START = 1_800_000_000;
@@ -315,6 +317,57 @@ test("a queued picture is fingerprinted through the Images binding, and a spent 
   assert.equal(scaledShape(12345, 4000, 3000), null);
 });
 
+// A picture whose bytes are only in R2: D1 keeps an empty marker (docs/r2-migration.md).
+async function movedPictures() {
+  resetR2UsageForTests();
+  const world = await setup();
+  const { env, member } = world;
+  const bucketState = { down: false };
+  const bucket = fakeBucket(bucketState);
+  Object.assign(env, { MEDIA: bucket, MEDIA_STEP: "4" });
+  const post = seedPost(env.sqlite, { authorId: member.id, body: "x" });
+  const [photo, gif, face] = [smallPng(1), smallPng(2), smallPng(3)];
+  env.sqlite.prepare("INSERT INTO gifs (id, uploader_id, mime, hash, created_at, status, version) VALUES (?, ?, 'image/png', ?, 1, 'approved', '1')").run(uuid(2), member.id, sha(gif));
+  env.sqlite.prepare("INSERT INTO gif_chunks (gif_id, seq, data) VALUES (?, 0, x'')").run(uuid(2));
+  env.sqlite.prepare("INSERT INTO r2_gif_objects (gif_id, size, sha256, stored_at) VALUES (?, ?, ?, 1)").run(uuid(2), gif.length, sha(gif));
+  bucket.objects.set(`gifs/${uuid(2)}`, gif);
+  attach(env, 1, post, member.id, sha(photo));
+  env.sqlite.prepare("INSERT INTO attachment_chunks (attachment_id, kind, seq, data) VALUES (?, 'approved', 0, x'')").run(uuid(1));
+  env.sqlite.prepare("INSERT INTO r2_attachment_objects (attachment_id, size, sha256, stored_at) VALUES (?, ?, ?, 1)").run(uuid(1), photo.length, sha(photo));
+  bucket.objects.set(`attachments/${uuid(1)}`, photo);
+  env.sqlite.prepare("UPDATE users SET avatar_data = x'', avatar_mime = 'image/png', avatar_updated_at = 1, avatar_version = '1', avatar_status = 'approved' WHERE id = ?").run(member.id);
+  env.sqlite.prepare("INSERT INTO r2_avatar_objects (user_id, version, size, sha256, stored_at) VALUES (?, '1', ?, ?, 1)").run(member.id, face.length, sha(face));
+  bucket.objects.set(`avatars/${member.id}/v/1`, face);
+  return { ...world, bucket, bucketState, post, photo, gif, face, avatar: `avatar:${member.id}:1` };
+}
+
+test("pictures that live only in R2 are read from there", async () => {
+  const { env, photo, gif, face, avatar } = await movedPictures();
+  assert.deepEqual(await readPicture(env, sha(photo)), photo);
+  assert.deepEqual(await readPicture(env, sha(gif)), gif);
+  assert.deepEqual(await readPicture(env, avatar), face);
+  assert.equal(await readPicture(env, hash("9")), null);
+});
+
+test("a picture R2 can't hand over right now stays in the search", async () => {
+  const { env, bucketState, photo } = await movedPictures();
+  const chain = { transform: () => chain, output: async () => { throw new Error("not reached"); } };
+  Object.assign(env, { IMAGES: { input: () => chain } });
+  env.sqlite.prepare("DELETE FROM print_queue WHERE image_key <> ?").run(sha(photo));
+  bucketState.down = true;
+  assert.equal(await pictureWork(env, START), "retry");
+  assert.equal(value(env, "SELECT tries FROM print_queue WHERE image_key = ?", sha(photo)), 1);
+});
+
+test("a removed profile picture can't come back, even when R2 is away", async () => {
+  const { env, owner, member, bucketState, face, avatar } = await movedPictures();
+  const { id } = await fileRemovalRequest(env, null, filing(`/users/${member.username} /api/avatars/${member.id}`), START);
+  bucketState.down = true;
+  assert.equal((await act(env, owner, id, "remove", { pictures: [avatar] })).status, 200);
+  assert.equal(value(env, "SELECT COUNT(*) FROM ncii_hashes WHERE hash = ?", sha(face)), 1);
+  assert.equal(value(env, "SELECT COUNT(*) FROM r2_deletions WHERE key = ?", `avatars/${member.id}/v/1`), 1, "its copy in R2 is queued for deletion");
+});
+
 test("a legal hold keeps the row, but the picture is never served again", async () => {
   const { env, owner, member } = await setup();
   const post = seedPost(env.sqlite, { authorId: member.id, body: "x" });
@@ -329,7 +382,7 @@ test("a legal hold keeps the row, but the picture is never served again", async 
 
 test("no query joins more than five parts with UNION (D1 refuses six; the test database doesn't)", () => {
   const dir = new URL("../api/", import.meta.url);
-  for (const name of readdirSync(dir).filter((file) => file.endsWith(".ts"))) {
+  for (const name of readdirSync(dir).filter((file) => file.endsWith(".js"))) {
     for (const [, sql = ""] of readFileSync(new URL(name, dir), "utf8").matchAll(/prepare\(([\s\S]*?)\)\s*\.?(?:bind|all|first|run|,)/g)) {
       assert.ok((sql.match(/\bUNION\b/g) ?? []).length < 5, `${name}: ${sql.slice(0, 120)}`);
     }

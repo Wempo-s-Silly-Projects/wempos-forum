@@ -212,6 +212,70 @@
    "path": "^body\\.chatMessages$",
    "kind": "field added",
    "reason": "the export gains old chat messages"
+  },
+  {
+   "case": "\\|[^|]*\\|[A-Z]+ /api/(me/push|admin/push-stats)",
+   "path": "",
+   "code": "api_not_found",
+   "reason": "phone notifications come later (Wempo, 2026-12-27)"
+  },
+  {
+   "case": "\\|[^|]*\\|GET /api/me/export",
+   "path": "^body\\.(pushDevices|(caps|truncated)\\.pushDevices|settings\\.pushPrefs)$",
+   "kind": "field removed",
+   "reason": "phone notifications come later (Wempo, 2026-12-27)"
+  },
+  {
+   "case": "\\|[^|]*\\|GET /api/me/export",
+   "path": "^body\\.(caps|truncated)\\.chatMessages$",
+   "kind": "field added",
+   "reason": "the export gains old chat messages"
+  },
+  {
+   "case": "\\|[^|]*\\|POST /api/(auth/(register|passkey|kid-setup)|setup)",
+   "path": "",
+   "after": "sign-in finished in another tab|^409$|no change|^\\[\\]$|^undefined$|^$",
+   "reason": "somebody already signed in finishes nothing twice"
+  },
+  {
+   "case": "\\|[^|]*\\|POST /api/me/delete",
+   "path": "^(status|header vary|header retry-after|rate limits|body\\.(error|code|deleted)|db .*)$",
+   "after": "^(400|415|429|\"accept\"|\"no change\"|\"enter your current password.*|\"[^\"]*_LIMITER.*|\\[.*)$|^$",
+   "reason": "deleting an account needs your password"
+  },
+  {
+   "case": "\\|[^|]*\\|(GET|PUT) /api/me/notification-prefs",
+   "path": "^(status|header vary|body\\.(kinds.*|error|muted))$",
+   "reason": "no chat, so no chat mentions to mute"
+  },
+  {
+   "case": "\\|[^|]*\\|(GET|PUT) /api/admin/(settings|modules)",
+   "path": "^(body\\.(categories|settings|modules).*|status|header vary|body\\.(error|saved))$",
+   "after": "^(?!500$).*$|^$",
+   "reason": "chat's settings and modules are gone"
+  },
+  {
+   "case": "\\|[^|]*\\|GET /api/site(\\?|\\|)",
+   "path": "^body\\.modules",
+   "reason": "chat's modules are gone"
+  },
+  {
+   "case": "\\|[^|]*\\|POST /mcp",
+   "path": "^body\\.(error|result)",
+   "after": "Unknown tool: lobby_|^4$|^-32602$|^$",
+   "reason": "the tools lobby_read and lobby_post are gone"
+  },
+  {
+   "case": "\\|[^|]*\\|(GET|POST) /api/automod/(queue|action)",
+   "path": "^(status|header vary|body\\..*|db .*)$",
+   "after": "choose a valid target type|^400$|\"accept\"|p\\d+\\.w\\d+\\.u\\d+|no change|^$|^32$",
+   "reason": "chat and private messages are out of the AutoMod queue"
+  },
+  {
+   "case": "\\|[^|]*\\|[A-Z]+ /api/admin/import/",
+   "path": "^(status|header vary|body\\.(error|code|job)|rate limits)$",
+   "code": "not_found",
+   "reason": "the import has its own switch, off until the owner turns it on"
   }
  ]
 }

@@ -2228,7 +2228,7 @@
   "siteSettings.desc.sendWelcomeMessage": "ҫӗнӗ членсем хутшӑнсанах хӑйсен пӗлтерӗвӗсенче пӗр саламлав ҫырӑвӗ илеҫҫӗ.",
   "siteSettings.desc.welcomeMessageText": "саламлав ҫырӑвӗ валли пӗр йӗрке ахаль текст. хатӗррине усӑ курма пушӑ хӑвар.",
   "siteSettings.desc.translationUseGemma": "Постсене m2m100 вырӑнне Gemma 4 урлӑ хӑйсем тӗллӗн куҫарасси.",
-  "siteSettings.desc.translationOnDevice": "Ҫырусене кашни вулаканӑн хӑйӗн браузерӗнче тӳлевсӗр уҫӑ моделсемпе куҫараҫҫӗ. Кунлӑх чикӗ ҫук, текст унӑн хатӗрӗнчен нихҫан та тухмасть.",
+  "siteSettings.desc.translationOnDevice": "posts get translated in each reader's own browser with free open models, no daily cap. a language without a model still goes to the forum's AI.",
   "siteSettings.label.typographer": "илемлӗ палӑрту паллисем",
   "siteSettings.label.loginRequired": "кӗмелле",
   "siteSettings.label.inviteOnly": "чӗнӳпе ҫеҫ",

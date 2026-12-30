@@ -115,6 +115,7 @@ import { handleReportRoutes } from "./api/reports.js";
 import { handleDsaReportRoutes } from "./api/dsa-reports.js";
 import { handleAutoModRoutes } from "./api/automod.js";
 import { handlePostTranslationRoutes } from "./api/post-translations.js";
+import { handleTranslateModelRoutes } from "./api/translate-models.js";
 import { handleCaseRoutes } from "./api/cases.js";
 import { handleAppealRoutes } from "./api/appeals.js";
 import { handleBanRoutes } from "./api/bans.js";
@@ -181,7 +182,7 @@ const API_HANDLERS = [
   handleMoveBoardRoutes, handleMoveReplyRoutes, handleTagRoutes, handleSuggestedPostRoutes, handlePostListRoutes,
   handlePublishedPageRoutes, handlePermalinkRoutes, handleBookmarkFolderRoutes, handleBookmarkReminderRoutes,
   handlePresenceRoutes,
-  handleReportRoutes, handleDsaReportRoutes, handleCaseRoutes, handleAppealRoutes, handleBanRoutes, handleAutoModRoutes, handlePostTranslationRoutes,
+  handleReportRoutes, handleDsaReportRoutes, handleCaseRoutes, handleAppealRoutes, handleBanRoutes, handleAutoModRoutes, handlePostTranslationRoutes, handleTranslateModelRoutes,
   handleStaffPostRoutes, handleMemberAdminRoutes, handleMemberFactsRoutes, handleOwnershipRoutes, handleSilenceRoutes, handleBlockRoutes,
   handleLeaderboardRoutes, handleTraditionRoutes, handleTutorialRoutes, handleRewindRoutes, handleSidebarLinkRoutes, handleExperimentRoutes,
   handleAnalyticsRoutes, handleClientErrorRoutes, handleVitalsRoutes, handleSaturdayFoolsRoutes,
