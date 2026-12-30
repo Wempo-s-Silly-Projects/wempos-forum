@@ -24,6 +24,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { isDeepStrictEqual } from "node:util";
+import { waitForFocus } from "./kit.js";
 import { BASE_URL, PASSWORD, closeBrowser, openBrowser, ownerIsSetUp, signUp, visitor } from "./visitor.js";
 
 // Playwright's own name, HeadlessChrome, counts as a robot here, and robots get a bare page.
@@ -183,7 +184,7 @@ test("a name typed before the app was ready is still there after", async () => {
   await page.locator(".first-screen").waitFor({ state: "detached" });
   const own = page.locator("#main-content input[autocomplete*=username]").first();
   assert.equal(await own.inputValue(), "e2epaint");
-  assert.ok(await own.evaluate((node) => node === document.activeElement));
+  await waitForFocus(own);
   await page.locator("#main-content input[type=password]").first().fill(PASSWORD);
   await page.locator("#main-content button[type=submit]").first().click();
   await page.waitForURL((url) => url.pathname !== "/signin");

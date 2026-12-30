@@ -34,7 +34,7 @@ import { sha256Hex } from "./core/crypto.js";
 import { db, nowSeconds, wroteRow } from "./core/db.js";
 import { imageChunks } from "./core/images.js";
 import {
-  copiesOldImages, drainDeletions, guardedGet, guardedHeadMatches, guardedPutVerified, joinedHexRows, mediaBucket,
+  copiesOldImages, drainDeletions, guardedGet, guardedHeadMatches, guardedPutVerified, hexPieces, joinedHexRows, mediaBucket,
   r2Allows, r2Only, recordDone, recordPlan, restoreRequested, resumePass, storedBytes, writesToR2,
 } from "./core/media-store.js";
 
@@ -54,7 +54,7 @@ const JOB_MAX_ATTACHMENTS = 2;
 // Chunk rows scanned per tick (an attachment has at most 6 chunks).
 const COPY_SCAN_ROWS = 24;
 const SHA256_HEX = /^[0-9a-f]{64}$/;
-const CHUNK_HEX_SQL = "SELECT hex(data) AS h FROM attachment_chunks WHERE attachment_id = ? AND kind = ? ORDER BY seq";
+const CHUNK_HEX_SQL = hexPieces("SELECT seq, data FROM attachment_chunks WHERE attachment_id = ? AND kind = ?");
 
 export function attachmentKey(attachmentId) {
   return KEY_PREFIX + String(attachmentId);

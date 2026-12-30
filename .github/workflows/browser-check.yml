@@ -22,7 +22,7 @@ permissions:
   contents: read
 
 jobs:
-  # The specs shared out over seven machines, each with a forum of its own
+  # The specs shared out over ten machines, each with a forum of its own
   # (tests/e2e/parts.js), so the whole check fits in ten minutes.
   parts:
     name: Browser part ${{ matrix.part }}
@@ -30,9 +30,11 @@ jobs:
       # One red part shouldn't hide what the others find.
       fail-fast: false
       matrix:
-        part: ["1/7", "2/7", "3/7", "4/7", "5/7", "6/7", "7/7"]
+        part: ["1/10", "2/10", "3/10", "4/10", "5/10", "6/10", "7/10", "8/10", "9/10", "10/10"]
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      crawling: ${{ steps.specs.outputs.crawling }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
@@ -46,12 +48,25 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # Chromium only: a free-software browser (AGENTS.md "Browsers").
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm e2e --part "$PART"
+      # Without --with-deps: the machine has what a browser needs, and the extra
+      # fonts that brings along took up to six minutes to download.
+      - run: pnpm exec playwright install chromium
+      - id: specs
+        run: |
+          code=0
+          pnpm e2e --part "$PART" || code=$?
+          if [ "$code" = 75 ]; then
+            echo "crawling=$PART" >> "$GITHUB_OUTPUT"
+            echo "::warning::part $PART moves to another machine, this one crawls"
+            exit 0
+          fi
+          exit "$code"
         env:
           PART: ${{ matrix.part }}
+          E2E_HAND_OVER_AFTER_S: "120"
       # What this part touched, for the count in the last job.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - if: steps.specs.outputs.crawling == ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: browser-coverage-${{ strategy.job-index }}
           path: .e2e-out/coverage.json
@@ -68,12 +83,54 @@ jobs:
           include-hidden-files: true
           retention-days: 7
 
+  # GitHub now and then hands out a machine that is ten times slower than the
+  # rest. A part that notices before its first spec (code 75, scripts/e2e.js)
+  # runs here instead, whole and once. If two notice, only one gets here and the
+  # last job misses a list, so the check is red and never quietly skips a part.
+  again:
+    name: Browser part again
+    needs: parts
+    if: needs.parts.outputs.crawling != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install chromium
+      - run: pnpm e2e --part "$PART"
+        env:
+          PART: ${{ needs.parts.outputs.crawling }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-coverage-again
+          path: .e2e-out/coverage.json
+          include-hidden-files: true
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-check-failures-again
+          path: .e2e-out/
+          include-hidden-files: true
+          retention-days: 7
+
   # The release train reads this check run by name on the commit it ships.
   # Keep the name, and add no path filter. `if: always()` has to stay: without
   # it a red part would skip this job, and GitHub counts a skipped job as passed.
   browser-check:
     name: Browser check
-    needs: parts
+    needs: [parts, again]
     if: always()
     permissions:
       contents: read
@@ -84,7 +141,11 @@ jobs:
       - name: Every part passed
         env:
           RESULT: ${{ needs.parts.result }}
-        run: test "$RESULT" = success
+          CRAWLING: ${{ needs.parts.outputs.crawling }}
+          AGAIN: ${{ needs.again.result }}
+        run: |
+          test "$RESULT" = success
+          test -z "$CRAWLING" || test "$AGAIN" = success
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -97,4 +158,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'browser-coverage-*' --dir covered
-          node scripts/e2e-coverage.js covered 7
+          node scripts/e2e-coverage.js covered 10

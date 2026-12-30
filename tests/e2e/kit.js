@@ -22,19 +22,28 @@
 // Setup helpers call the API straight from a person's page and are only for
 // preconditions; every action a spec checks goes through the real buttons.
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { crc32, deflateSync } from "node:zlib";
+import { applyWordFilter } from "../../api/filter.js";
+import { BUILTIN_FILTER_WORDS } from "../../api/filterstore.js";
 import { ADMIN_URL, Person, STEP_MS } from "./browser.js";
 import { callAs, signUp } from "./people.js";
 import { ROOT } from "./server.js";
 
 export const PICTURE = join(ROOT, "tests", "e2e", "files", "pic.png");
 
-// A username or body tag that no other spec (or rerun) will pick.
+// No digits: seven in a row look like a phone number, which a post may not have.
+const TAG_LETTERS = "bcdfghjklmnpqrvwxz";
+const TAG_LENGTH = 10;
+
+// A username or body tag that no other spec (or rerun) will pick. Random letters
+// are a swear to the word filter now and then, and then sign-up says no: draw again.
 export function unique(prefix) {
-  return `${prefix}_${randomBytes(5).toString("hex")}`;
+  const tag = Array.from({ length: TAG_LENGTH }, () => TAG_LETTERS[randomInt(TAG_LETTERS.length)]).join("");
+  const name = `${prefix}_${tag}`;
+  return applyWordFilter(name, BUILTIN_FILTER_WORDS) === name ? name : unique(prefix);
 }
 
 // A brand-new member, signed up through the real form, for anything whose
@@ -66,6 +75,17 @@ export async function freshForVisitors(person) {
   const id = await postAs(person, "gone in a second");
   const gone = await callAs(person, "DELETE", `/api/posts/${id}`);
   assert.equal(gone.status, 200, `setup delete: ${JSON.stringify(gone)}`);
+}
+
+/**
+ * Runs in the page: the status an address answers with. Always read the whole
+ * answer, too: to the browser one nobody read is still on its way, and then
+ * settle() waits for it until time is up.
+ */
+export async function statusAt(address) {
+  const answer = await fetch(address, { cache: "no-store" });
+  await answer.arrayBuffer();
+  return answer.status;
 }
 
 export function card(person, postId) {
@@ -119,6 +139,10 @@ export async function eventually(what, check) {
     await delay(50);
   }
 }
+
+/** Waits until the keyboard is on this. A closing window hands it back a moment after it's gone. */
+export const waitForFocus = (locator, what = `the keyboard isn't on ${locator}`) =>
+  eventually(what, () => locator.evaluate((node) => node === node.ownerDocument.activeElement));
 
 // What's in every box a locator finds.
 export async function valuesOf(boxes) {

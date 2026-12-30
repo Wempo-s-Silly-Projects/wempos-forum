@@ -23,15 +23,20 @@
 // Any failed action fails the run. Never points at beta or the live site.
 //   pnpm e2e                 every spec
 //   pnpm e2e posts           only specs whose file name contains "posts"
-//   pnpm e2e --part 2/7      the second of seven shares (GitHub runs them all at once)
+//   pnpm e2e --part 2/10     the second of ten shares (GitHub runs them all at once)
 // Writing a check? Keep one forum running and re-run a spec in seconds:
 //   pnpm e2e --serve me      starts a forum and leaves it up (Ctrl+C stops it)
 //   pnpm e2e --use me posts  runs specs against it
+// Then run it a few times with E2E_LATE_MS=400: every answer comes up to that
+// much late and the pages are slower, so a check that looks too early fails here and not on GitHub.
 //
 // There are two kinds of spec. Most try every action as a visitor, member,
 // admin or owner, on one forum whose people are made first (tests/e2e/people.js).
 // The walks (the ones that import tests/e2e/visitor.js) look closely at one
 // part of the site, one after the other on a second, empty forum.
+// E2E_HAND_OVER_AFTER_S=120 (GitHub sets it) stops with code 75 when the forum
+// wasn't ready by then: that machine crawls, and another one takes the whole part.
+// It is decided before the first spec, so a failed spec never gets a second try.
 // E2E_BROWSER=firefox or webkit runs only the walks, in that browser; WebKit
 // gets https, and E2E_HTTPS=1 does that for the others too.
 import { spawnSync, spawn } from "node:child_process";
@@ -47,6 +52,10 @@ import { madeUpCertificate, ROOT, startForum } from "../tests/e2e/server.js";
 const TIME_LIMIT_MS = 9 * 60_000;
 const CONCURRENCY = Math.max(1, Number(process.env.E2E_CONCURRENCY ?? 4));
 const OUT_DIR = join(ROOT, ".e2e-out");
+const HAND_OVER_AFTER_S = Number(process.env.E2E_HAND_OVER_AFTER_S || Infinity);
+const HAND_OVER_CODE = 75;
+
+class CrawlingMachine extends Error {}
 
 function step(label, command, args) {
   const result = spawnSync(command, args, { cwd: ROOT, stdio: "inherit" });
@@ -173,8 +182,13 @@ async function runWalks(specs, touchedDir, deadline) {
 }
 
 async function runWithPeople(specs, touchedDir, deadline) {
-  const { forum, env } = await openForum(touchedDir);
+  const started = Date.now();
+  const seconds = () => Math.round((Date.now() - started) / 1000);
+  const crawling = () => new CrawlingMachine(`this machine crawls (${seconds()} s to get a forum ready), another one has to take this part`);
+  const { forum, env } = await openForum(touchedDir).catch((error) => { throw seconds() > HAND_OVER_AFTER_S ? crawling() : error; });
   try {
+    process.stdout.write(`the forum and its people were ready in ${seconds()} s\n`);
+    if (seconds() > HAND_OVER_AFTER_S) throw crawling();
     return await runSpecs(specs, { ...env, E2E_COVERAGE_DIR: touchedDir }, deadline);
   } finally {
     await forum.stop();
@@ -225,5 +239,5 @@ async function main() {
 
 main().then((code) => { process.exitCode = code; }, (error) => {
   process.stderr.write(`browser check: ${error instanceof Error ? error.message : String(error)}\n`);
-  process.exitCode = 1;
+  process.exitCode = error instanceof CrawlingMachine ? HAND_OVER_CODE : 1;
 });

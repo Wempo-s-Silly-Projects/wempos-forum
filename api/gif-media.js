@@ -32,7 +32,7 @@ import { sha256Hex } from "./core/crypto.js";
 import { db, nowSeconds, wroteRow } from "./core/db.js";
 import { imageChunks } from "./core/images.js";
 import {
-  drainDeletions, guardedGet, guardedHeadMatches, guardedPutVerified, joinedHexRows, mediaBucket, mediaStep, r2Allows,
+  drainDeletions, guardedGet, guardedHeadMatches, guardedPutVerified, hexPieces, joinedHexRows, mediaBucket, mediaStep, r2Allows,
   r2Only, recordDone, recordPlan, restoreRequested, resumePass, storedBytes, writesToR2,
 } from "./core/media-store.js";
 
@@ -47,7 +47,7 @@ const DRAIN = {
   imageExists: "EXISTS (SELECT 1 FROM gifs g WHERE g.id = substr(q.key, 6))",
   ledgerExists: "EXISTS (SELECT 1 FROM r2_gif_objects o WHERE o.gif_id = substr(q.key, 6))",
 };
-const D1_BYTES_SQL = "SELECT hex(data) AS h FROM gif_chunks WHERE gif_id = ? ORDER BY seq";
+const D1_BYTES_SQL = hexPieces("SELECT seq, data FROM gif_chunks WHERE gif_id = ?");
 
 export function gifKey(gifId) {
   return KEY_PREFIX + String(gifId);

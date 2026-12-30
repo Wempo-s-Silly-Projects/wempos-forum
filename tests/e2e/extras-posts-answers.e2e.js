@@ -53,6 +53,7 @@ test("a member reacts, swaps it for another emoji, the writer sees that one, and
       await author.expectClean("reading the reactions");
       await me.goto(`/posts/${postId}`);
       await saves(me, "taking the reaction back", "DELETE", route, () => face(me, "🎊", 1, true).click());
+      await face(me, "🎊", 0, false).waitFor();
       await me.goto(`/posts/${postId}`);
       await face(me, "🎊", 0, false).waitFor();
       await me.expectClean("after taking the reaction back");

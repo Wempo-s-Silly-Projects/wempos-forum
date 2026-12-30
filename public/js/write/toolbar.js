@@ -20,14 +20,16 @@
 
 // The row of buttons above the box you write in. One stop for Tab; the arrow
 // keys, Home and End go from button to button.
+import { api } from "../core/api.js";
 import { el, isPickingWord } from "../core/dom.js";
 import { t } from "../core/i18n.js";
 import { menuIcon } from "../core/icons.js";
 import { moduleOn, moduleOptedIn, setting } from "../core/site.js";
 import { isStaff, state } from "../core/state.js";
-import { cannedButton } from "./canned-replies.js";
 import { emojiButton } from "./emoji-picker.js";
+import { replaceRange } from "./field.js";
 import { FORMATS, format } from "./format.js";
+import { popupButton } from "./popup.js";
 
 /** The format this key press asks for, if any. */
 export function formatForKey(event) {
@@ -47,6 +49,27 @@ const formatButton = (field, entry) => el("button", {
 
 // The server checks again.
 const mayUseCanned = () => state.user && moduleOptedIn("discourse-templates") && (isStaff() || setting("canned_replies_groups") === "members");
+
+const cannedPanel = () => import("./canned-replies.js").catch(() => { throw new Error(t("cannedReplies.loadFailed")); });
+
+const cannedButton = (field) => popupButton({
+  name: "canned-replies",
+  buttonClass: "composer-tool-canned",
+  sign: "📋",
+  label: t("modules.label.cannedReplies"),
+  tooltip: t("cannedReplies.tooltip"),
+  title: t("modules.label.cannedReplies"),
+  // Fresh every time: staff may have just added one.
+  load: () => Promise.all([api("/api/canned-replies"), cannedPanel()]),
+  failed: (error) => error.message || t("cannedReplies.loadFailed"),
+  draw: ([answer, { drawReplies }], close) => drawReplies(answer, (reply) => {
+    close();
+    // Behind your own words, never over them.
+    replaceRange(field, field.selectionEnd, field.selectionEnd, reply.body);
+    // Only a counter for the staff.
+    api(`/api/canned-replies/${reply.id}/use`, { method: "POST" }).catch(() => {});
+  }),
+});
 
 const STEPS = { ArrowRight: 1, ArrowLeft: -1 };
 function moveAlong(event) {

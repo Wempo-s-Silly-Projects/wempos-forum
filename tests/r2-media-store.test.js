@@ -24,11 +24,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import {
-  flushR2Usage, guardedGet, guardedPutVerified, hexToBytes, joinedHexRows, mediaStep, noteR2, r2Allows,
+  flushR2Usage, guardedGet, guardedPutVerified, hexPieces, hexToBytes, joinedHexRows, mediaStep, noteR2, r2Allows,
   readsFromR2, resetR2UsageForTests, restoreRequested, usageMonth, writesToR2,
 } from "../api/core/media-store.js";
 import { db } from "../api/core/db.js";
-import { makeEnv } from "./helpers/media.js";
+import { concat, makeEnv } from "./helpers/media.js";
 
 const bucket = () => {
   const objects = new Map();
@@ -75,6 +75,23 @@ test("hexToBytes round-trips SQLite hex() output and rejects junk", () => {
   assert.deepEqual(hexToBytes(""), new Uint8Array(0));
   assert.throws(() => hexToBytes("abc"));
   assert.throws(() => hexToBytes("zz"));
+});
+
+test("a stored picture never comes back in a row over D1's 2 MB string limit", async () => {
+  const env = makeEnv();
+  env.__sqlite.exec("CREATE TABLE t (k INTEGER, seq INTEGER, data BLOB)");
+  const chunks = [2_000_000, 1_900_000, 750_000, 1].map((size, seq) => Uint8Array.from({ length: size }, (_, i) => (i * 7 + (i >> 8) + seq) & 255));
+  const insert = env.__sqlite.prepare("INSERT INTO t VALUES (1, ?, ?)");
+  for (const seq of [2, 0, 3, 1]) insert.run(seq, chunks[seq]);
+  env.__sqlite.prepare("INSERT INTO t VALUES (2, 0, X'')").run();
+  const sql = hexPieces("SELECT seq, data FROM t WHERE k = ?");
+
+  const rows = env.__sqlite.prepare(sql).all(1);
+  const joined = await joinedHexRows(db(env), sql, [1]);
+
+  assert.ok(rows.every((row) => row.h.length <= 2_000_000), "row sizes " + rows.map((row) => row.h.length));
+  assert.equal(sha(joined), sha(concat(...chunks)));
+  assert.equal(await joinedHexRows(db(env), sql, [2]), null, "a marker is still a missing picture");
 });
 
 test("joinedHexRows joins chunks in order and treats a lone marker as missing", async () => {

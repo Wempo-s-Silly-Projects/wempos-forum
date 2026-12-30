@@ -34,16 +34,18 @@ function display(text, start) {
 }
 
 // "$5 and $10" is money: there's a space before the second $, or a number after it.
-// The closing $ is remembered, so a text full of lone $ isn't searched again for each one.
+// The closing $ is remembered, so a text full of lone $ isn't searched again for
+// each one. One inside `code` closes nothing.
 function inLineFinder(text) {
-  const closers = /[^\s\\]\$(?!\d)/g;
+  const closers = /`[^`]+`|(?<=[^\s\\])\$(?!\d)/g;
   let close = 0;
   return (_, start) => {
     if (isSpace(text[start + 1]) || text[start + 1] === "$") return null;
     if (close <= start) {
       closers.lastIndex = start + 1;
-      const found = closers.exec(text);
-      close = found ? found.index + 1 : Infinity;
+      let found = closers.exec(text);
+      while (found && found[0] !== "$") found = closers.exec(text);
+      close = found?.index ?? Infinity;
     }
     if (close - start - 1 > MAX_MATH) return null;
     const tex = text.slice(start + 1, close);

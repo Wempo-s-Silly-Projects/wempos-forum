@@ -29,8 +29,8 @@
 //   caps (80% of the free allowance by default) R2 calls are skipped: uploads
 //   stay in D1, reads fall back to D1, the copy job waits for next month.
 // - cheap D1 byte reads: D1 hands a BLOB back as an array of numbers (one
-//   10 MB image cost 224 ms of CPU in prod), so byte reads select hex(data)
-//   and decode the string instead.
+//   10 MB image cost 224 ms of CPU in prod), so byte reads ask for hex
+//   (hexPieces) and decode the string instead.
 import { hex } from "./crypto.js";
 import { db, nowSeconds, rows } from "./db.js";
 
@@ -304,6 +304,19 @@ export function hexToBytes(hex) {
   }
   return out;
 }
+
+// Hex doubles a blob and D1's documented limit is 2 MB for any string, so a
+// stored chunk (2,000,000 bytes at most) comes back in up to three rows.
+const PIECE_BYTES = 750_000;
+const PIECE_STARTS = `(SELECT 0 AS at UNION ALL SELECT ${PIECE_BYTES} UNION ALL SELECT ${2 * PIECE_BYTES})`;
+
+/**
+ * The one way to read stored picture bytes: SQL for joinedHexRows. `stored` is
+ * a SELECT that names its blob `data` and its place in line `seq`.
+ */
+export const hexPieces = (stored) =>
+  `SELECT hex(substr(b.data, p.at + 1, ${PIECE_BYTES})) AS h FROM (${stored}) b CROSS JOIN ${PIECE_STARTS} p ` +
+  "WHERE p.at < length(b.data) ORDER BY b.seq, p.at";
 
 // Runs `sql`, which must select one column named h holding hex(<blob>), and
 // joins the rows in order. Null when there are no rows or only empty ones

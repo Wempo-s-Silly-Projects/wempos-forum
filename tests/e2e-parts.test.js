@@ -48,10 +48,20 @@ test("no spec opens the forum's database file: that locks it and the forum answe
 test("the job the release train reads always runs and fails unless every part passed", () => {
   const job = workflow.slice(workflow.indexOf("\n  browser-check:"));
   assert.match(job, /\n {4}name: Browser check\n/);
-  assert.match(job, /\n {4}needs: parts\n/);
+  assert.match(job, /\n {4}needs: \[parts, again\]\n/);
   assert.match(job, /\n {4}if: always\(\)\n/);
   assert.match(job, /RESULT: \$\{\{ needs\.parts\.result \}\}/);
-  assert.match(job, /test "\$RESULT" = success/);
+  assert.match(job, /\n {10}test "\$RESULT" = success\n/);
+  assert.match(job, /CRAWLING: \$\{\{ needs\.parts\.outputs\.crawling \}\}\n +AGAIN: \$\{\{ needs\.again\.result \}\}/);
+  assert.match(job, /\n {10}test -z "\$CRAWLING" \|\| test "\$AGAIN" = success\n/);
+});
+
+test("only a machine that crawls before the first spec hands its part over, and only once", () => {
+  const [parts, again] = [workflow.slice(workflow.indexOf("\n  parts:"), workflow.indexOf("\n  again:")), workflow.slice(workflow.indexOf("\n  again:"), workflow.indexOf("\n  browser-check:"))];
+  assert.match(parts, /if \[ "\$code" = 75 \]; then/);
+  assert.match(parts, /\n {10}exit "\$code"\n/, "any other failure stays a failure");
+  assert.match(parts, /E2E_HAND_OVER_AFTER_S: "120"/);
+  assert.doesNotMatch(again, /HAND_OVER|\|\|/, "the second machine's word is final");
 });
 
 test("the last job counts as many lists as there are parts", () => {

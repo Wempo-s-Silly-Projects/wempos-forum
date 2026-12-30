@@ -33,9 +33,11 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright";
 import { saveTouched, watchTouches } from "./coverage.js";
 import { libraryFile } from "./libraries.js";
+import { changeRows } from "./rows.js";
 import { ROOT } from "./server.js";
 
 export const BASE_URL = process.env.E2E_BASE_URL ?? "";
@@ -44,6 +46,9 @@ export const SETUP_SECRET = process.env.E2E_SETUP_SECRET ?? "";
 export const PASSWORD = "correct horse battery staple 42";
 // Each wait is bounded; a step that needs longer is a fault, not a flake.
 export const STEP_MS = 10_000;
+// Every request answered up to this much late, at random, on pages three times
+// slower (scripts/e2e.js): finds checks that look before the page is done.
+const LATE_MS = Number(process.env.E2E_LATE_MS ?? 0);
 
 const TYPES = {
   js: "text/javascript", mjs: "text/javascript", css: "text/css", json: "application/json", wasm: "application/wasm",
@@ -110,6 +115,22 @@ export function stateFile(who) {
 
 // maybe: may come any number of times, or never.
 
+// Another spec may delete a post or turn a picture down while this page is
+// still fetching it. Then a 404 is right. It's a fault only when the forum's
+// own records say the picture is up: approved, on a post anybody may read.
+const PICTURES = [
+  [/^\/api\/attachments\/([^/]+)$/, `WITH RECURSIVE above(id, parent_id, visibility) AS (
+      SELECT p.id, p.parent_id, p.visibility FROM attachments a JOIN posts p ON p.id = a.post_id WHERE a.id = ? AND a.status = 'approved'
+      UNION ALL SELECT p.id, p.parent_id, p.visibility FROM posts p JOIN above ON p.id = above.parent_id)
+    SELECT 1 WHERE EXISTS (SELECT 1 FROM above) AND NOT EXISTS (SELECT 1 FROM above WHERE visibility <> 'public')`],
+  [/^\/api\/avatars\/(\d+)$/, "SELECT 1 FROM users WHERE id = ? AND avatar_mime IS NOT NULL"],
+];
+async function shouldBeUp(path) {
+  const [pattern, sql] = PICTURES.find(([wanted]) => wanted.test(path));
+  const [{ rows }] = await changeRows([sql, pattern.exec(path)[1]]);
+  return rows.length > 0;
+}
+
 export class Person {
   name;
   context;
@@ -118,6 +139,9 @@ export class Person {
   touched = [];
   closed = false;
   allowed = [];
+  lostPictures = [];
+  // What the page has asked for and not got yet.
+  open = new Set();
 
   constructor(name, context, page) {
     this.name = name;
@@ -138,11 +162,13 @@ export class Person {
     const context = await launched.newContext({ userAgent, locale: "en-US", timezoneId: "UTC", reducedMotion: "reduce", ...(storageState ? { storageState } : {}) });
     context.setDefaultTimeout(STEP_MS);
     const page = await context.newPage();
+    if (LATE_MS > 0) await (await context.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: 3 });
     const person = new Person(name, context, page);
     unsaved.add(person.save);
     await watchTouches(context, page, (key) => { person.touched.push(key); });
     await context.route(() => true, async (route) => {
       const url = route.request().url();
+      if (LATE_MS > 0) await delay(Math.random() * LATE_MS);
       if (url.startsWith(BASE_URL) || (ADMIN_URL && url.startsWith(ADMIN_URL)) || url.startsWith("data:") || url.startsWith("blob:")) {
         const file = await plainFile(route.request());
         return file ? route.fulfill(file) : route.fallback();
@@ -158,7 +184,10 @@ export class Person {
       person.problems.push(`outside request refused: ${url}`);
       return route.abort("blockedbyclient");
     });
+    page.on("requestfinished", (request) => person.open.delete(request));
+    page.on("requestfailed", (request) => person.open.delete(request));
     page.on("request", (request) => {
+      person.open.add(request);
       if (request.redirectedFrom() && !isLocal(request.url())) person.problems.push(`redirected outside: ${request.url()}`);
     });
     page.on("dialog", (dialog) => { void dialog.accept(); });
@@ -186,6 +215,10 @@ export class Person {
       if (!this.allowed[index]?.maybe) this.allowed.splice(index, 1);
       return;
     }
+    if (status === 404 && response.request().resourceType() === "image" && PICTURES.some(([wanted]) => wanted.test(url.pathname))) {
+      this.lostPictures.push(url.pathname);
+      return;
+    }
     this.problems.push(`${method} ${url.pathname} answered ${status}`);
   }
 
@@ -202,7 +235,8 @@ export class Person {
   // Waits for the network to go quiet (bounded) so judged answers are in.
   async settle() {
     await this.page.waitForLoadState("networkidle", { timeout: STEP_MS }).catch(() => {
-      this.problems.push(`page still busy after ${STEP_MS} ms at ${this.page.url()}`);
+      const waiting = [...this.open].map((request) => `${request.method()} ${request.url().slice(0, 200)}`);
+      this.problems.push(`page still busy after ${STEP_MS} ms at ${this.page.url()}, waiting for: ${waiting.join(", ") || "nothing"}`);
     });
     await this.checkHidden();
   }
@@ -211,10 +245,11 @@ export class Person {
   // beats the browser's own [hidden] rule, and then it quietly stays there.
   // The emoji credit shows on purpose (public/fonts/twemoji/twemoji.css).
   // A page that moves on while it is being read gets read again once it's there.
+  // A menu that opens between being found and being measured isn't hidden any more.
   async checkHidden(looksLeft = 3) {
     if (this.page.isClosed()) return;
     const shown = await this.page.locator('[hidden]:not([hidden="until-found"], [data-emoji-credit])').evaluateAll((elements) =>
-      elements.filter((element) => element.getClientRects().length > 0)
+      elements.filter((element) => element.hasAttribute("hidden") && element.getClientRects().length > 0)
         .map((element) => element.cloneNode(false).outerHTML.slice(0, 160)))
       .catch((error) => {
         if (looksLeft > 1 && String(error).includes("Execution context was destroyed")) return null;
@@ -251,6 +286,7 @@ export class Person {
   async expectClean(step) {
     await this.checkHidden();
     const line = await this.errorLine();
+    for (const path of new Set(this.lostPictures.splice(0))) if (await shouldBeUp(path)) this.problems.push(`GET ${path} answered 404, and the picture is up`);
     const problems = [...this.problems, ...(line ? [`error shown to ${this.name}: "${line}"`] : [])];
     this.problems.length = 0;
     const leftover = this.allowed.filter((rule) => !rule.maybe).map((rule) => `expected ${rule.method ?? ""} ${rule.path} ${rule.status} never came`);

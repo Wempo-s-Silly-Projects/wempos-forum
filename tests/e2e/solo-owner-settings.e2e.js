@@ -207,7 +207,9 @@ test("invite-only: no code no entry, a code works as often as it says, and a rev
       await panel.getByText("no live invite codes.").waitFor();
       await uses.fill("1");
       await days.fill("7");
-      await pressAndSee(owner, "POST", PATH, make, { status: 201, note: panel.locator(".invite-codes-fresh"), text: "here's the code" });
+      const fresh = await pressAndSee(owner, "POST", PATH, make, { status: 201, note: panel.locator(".invite-codes-fresh"), text: "here's the code" });
+      const daysLeft = (Date.parse(fresh.json().expiresAt) - Date.now()) / 86_400_000;
+      assert.ok(daysLeft > 6.9 && daysLeft < 7.1, `a code for 7 days stops after ${daysLeft}`);
       const shown = await panel.locator(".invite-codes-fresh").innerText();
       const link = /link: (\S+)/.exec(shown)?.[1] ?? "";
       await panel.getByText(/^1 uses left/).waitFor();

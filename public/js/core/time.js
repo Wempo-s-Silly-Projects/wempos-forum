@@ -48,6 +48,12 @@ export function durationText(milliseconds, locale = currentLocale()) {
   return new Intl.ListFormat(locale, { type: "unit", style: "narrow" }).format(pieces);
 }
 
+/** "5 minutes" or "90 seconds": the wait between two replies in slow mode. */
+export function slowTime(seconds, locale = currentLocale()) {
+  const inMinutes = seconds >= 60 && seconds % 60 === 0;
+  return new Intl.NumberFormat(locale, { style: "unit", unit: inMinutes ? "minute" : "second", unitDisplay: "long" }).format(inMinutes ? seconds / 60 : seconds);
+}
+
 /** "2 hours ago" for a week, then the date. */
 export function timeAgo(when, { now = Date.now(), locale = currentLocale() } = {}) {
   const then = valueOf(when);

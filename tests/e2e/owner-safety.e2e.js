@@ -25,8 +25,10 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { closeBrowser, Person } from "./browser.js";
+import { addGif } from "./deep-read-kit.js";
 import { card, cardControl, expectGone, freshMember, postAs, unique } from "./kit.js";
 import { expectRefused, freshPicture, userId } from "./owner-kit.js";
+import { changeRows } from "./rows.js";
 
 after(closeBrowser);
 
@@ -83,6 +85,7 @@ test("a visitor asks for a removal; the owner is told, removes the post and its 
     const postId = await postPicture(poster, text, picture);
     const copyText = unique("the same picture again");
     const copyId = await postPicture(copier, copyText, picture);
+    const gifId = await addGif(copier, picture);
     const keptId = await postAs(poster, unique("another post that stays"));
 
     await owner.run("take-it-down-remove", async () => {
@@ -134,6 +137,9 @@ test("a visitor asks for a removal; the owner is told, removes the post and its 
     await reader.goto(`/posts/${keptId}`);
     await card(reader, keptId).waitFor();
     await reader.expectClean("reading after the removal");
+
+    const [{ rows: gifs }] = await changeRows(["SELECT status FROM gifs WHERE id = ?", gifId]);
+    assert.deepEqual(gifs, [], "the same file is gone from the GIFs too");
 
     // The same file can't come back.
     await copier.goto("/");
