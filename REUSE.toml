@@ -33,6 +33,7 @@ path = [
   "wrangler.example.toml",
   "tests/route-budgets.json",
   "tests/e2e/files/**",
+  "tests/e2e/not-covered.json",
   ".dev.vars.example",
   ".gitignore",
   ".worktreeinclude",
@@ -367,6 +368,17 @@ path = "scripts/forum-font/unicode-coverage.json"
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Unicode, Inc."
 SPDX-License-Identifier = "Unicode-3.0"
+
+# Word filter safe-word list: generated code (AGPL) around a selection of
+# words from hermitdave/FrequencyWords, whose word lists are CC-BY-SA-4.0
+# (code MIT). CC-BY-SA-4.0 is one-way compatible with GPLv3, and AGPLv3
+# section 13 permits combining with GPLv3 works. Regenerate with
+# `pnpm filter:safe-words`; the full lists are never committed.
+[[annotations]]
+path = "api/filter-safe-words.js"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2016-2018 Hermit Dave and FrequencyWords contributors"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
 
 # The Polytoria script preview's engine, committed as built output.
 # runner.js is one emscripten file (WebAssembly inlined) compiled from

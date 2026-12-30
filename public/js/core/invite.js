@@ -22,9 +22,7 @@
 // you sign up, and tells the forum once when you're signed in. The server
 // decides if it counts.
 import { api } from "./api.js";
-import { el } from "./dom.js";
-import { t } from "./i18n.js";
-import { SIGN_IN_PATH } from "./nav.js";
+import { joinPanel } from "./join-panel.js";
 import { tab } from "./storage.js";
 
 const KEY = "forum-invite-ref";
@@ -50,7 +48,5 @@ export async function renderJoinPage({ main, route, user, navigate }) {
     navigate("/", { replace: true });
     return;
   }
-  main.append(el("section", { class: "panel join-panel" },
-    el("h1", { text: t("join.title") }), el("p", { text: t("join.body") }),
-    el("a", { class: "button", href: SIGN_IN_PATH, text: t("join.signUp") })));
+  main.append(joinPanel());
 }

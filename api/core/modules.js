@@ -105,6 +105,9 @@ export const MODULES = Object.freeze([
   module("wemposclaude", "ai", "modules.label.wemposclaude", "modules.desc.wemposclaude", MODULE_OFF, { setupDone: hasAi }),
   // WempoGPT's first-pass sorter: only ever files AutoMod reports.
   module("clef-sorter", "ai", "modules.label.clefSorter", "modules.desc.clefSorter", MODULE_OFF, { setupDone: hasAi }),
+  // Lookout reads every new public post within minutes and only ever files
+  // AutoMod reports. Its free rule checks work without Workers AI too.
+  module("lookout", "ai", "modules.label.lookout", "modules.desc.lookout", MODULE_OFF),
   // Posts in another language show in the reader's, with "show original".
   module("translate", "localization", "modules.label.translate", "modules.desc.translate", MODULE_ON, {
     client: true, setupDone: hasAi, paths: paths(/^\/api\/posts\/[0-9]+\/translation$/),

@@ -343,7 +343,40 @@ rt.YIELD = host.yieldtoken()
 
 local UNSUPPORTED = "not supported in the forum preview yet: "
 
+-- An engine (C#) error that nothing catches is logged with a "[C] function"
+-- stack line whose name is unreadable memory, different every run, so such an
+-- error can only be marked. Caught: a pcall/xpcall frame on this thread, or a
+-- thread that is not one the host logs (pcall's thread, a coroutine).
+-- Logged threads: the script's main chunk, prelude-run work (timers, events)
+-- and functions handed to spawn or connected to an event (rt.loggedFns).
+local dinfo, basePcall, baseXpcall = debug.info, pcall, xpcall
+rt.loggedFns = setmetatable({}, { __mode = "k" })
+local function uncaught()
+	local lvl, bottom = 2, nil
+	while true do
+		local f = dinfo(lvl, "f")
+		if f == nil then
+			break
+		end
+		if f == basePcall or f == baseXpcall then
+			return false
+		end
+		bottom = lvl
+		lvl += 1
+	end
+	if not bottom then
+		return false
+	end
+	local f = dinfo(bottom, "f")
+	local src = dinfo(bottom, "s")
+	local np, va = dinfo(bottom, "a")
+	return src == "prelude" or rt.loggedFns[f] == true or (np == 0 and va == true and src ~= "[C]")
+end
 function rt.err(msg)
+	if uncaught() then
+		-- keep the engine's message (it is what a helper needs) and mark the line we can't copy
+		host.raise(msg .. "\n(" .. UNSUPPORTED .. "the real engine also logs an unreadable stack line here)")
+	end
 	host.raise(msg)
 end
 
@@ -3084,6 +3117,23 @@ local variant = V.newClass("Variant", "PTVariant")
 variant.methods.New = function()
 	rt.unsupported("Variant.New()")
 end
+-- an empty Variant (VariantValue's default): PTVariant.ToString gives "<Variant:>"
+variant.mt.__tostring = function(u)
+	local d = V.store[u]
+	if d and d.empty then
+		return "<Variant:>"
+	end
+	rt.unsupported("tostring(Variant)")
+end
+variant.get.Value = function(d)
+	if d and d.empty then
+		return nil
+	end
+	rt.unsupported("Variant.Value")
+end
+function rt.emptyVariant()
+	return V.wrap(variant, { empty = true })
+end
 V.global(variant)
 end
 do -- 20-signals.luau
@@ -3095,13 +3145,15 @@ do -- 20-signals.luau
 
 local signalData = setmetatable({}, { __mode = "k" })
 local connData = setmetatable({}, { __mode = "k" })
+local Signal = {}
+Signal.__index = Signal
 
 local function sigDispatch(key, self, ...)
 	local s = signalData[self]
 	if not s then
 		local c = connData[self]
 		if c and key == "Disconnect" then
-			c.signal:disconnectEntry(c.entry)
+			Signal.methods.Disconnect(c.signal, c.fn)
 			return
 		end
 		rt.err("target method doesn't exist (" .. tostring(key) .. ")")
@@ -3115,7 +3167,7 @@ end
 
 local sigNamecall = host.makenamecall(sigDispatch)
 
-local function newConnection(sig, entry)
+local function newConnection(sig, fn)
 	local mt = {}
 	local p = host.newud(mt)
 	mt.__type = "PTSignalConnection"
@@ -3123,21 +3175,18 @@ local function newConnection(sig, entry)
 	mt.__index = function(_, k)
 		if k == "Disconnect" then
 			return function()
-				sig:disconnectEntry(entry)
+				Signal.methods.Disconnect(sig, fn)
 			end
 		end
 		return nil
 	end
 	mt.__tostring = function()
-		return "PTSignalConnection"
+		return "<PTSignalConnection>"
 	end
 	mt.__metatable = "The metatable is locked"
-	connData[p] = { signal = sig, entry = entry }
+	connData[p] = { signal = sig, fn = fn }
 	return p
 end
-
-local Signal = {}
-Signal.__index = Signal
 
 function Signal:disconnectEntry(entry)
 	for i = #self.list, 1, -1 do
@@ -3162,28 +3211,48 @@ function Signal:fire(...)
 end
 
 Signal.methods = {}
+-- one PTCallback per Lua function: connecting the same function again adds
+-- nothing, and its connection disconnects that one entry (PTSignal.Connect)
+local function entryFor(s, fn)
+	for i = #s.list, 1, -1 do
+		local e = s.list[i]
+		if e.fn == fn and not e.once then
+			return e
+		end
+	end
+	return nil
+end
 function Signal.methods.Connect(s, fn)
+	if fn == nil then
+		rt.err("Object reference not set to an instance of an object.")
+	end
 	if type(fn) ~= "function" then
 		rt.err("couldn't find method with matching overload (Connect)")
 	end
-	local entry = { fn = fn }
-	table.insert(s.list, entry)
-	return newConnection(s, entry)
+	rt.loggedFns[fn] = true
+	local entry = entryFor(s, fn)
+	if not entry then
+		entry = { fn = fn }
+		table.insert(s.list, entry)
+	end
+	return newConnection(s, fn)
 end
 function Signal.methods.Once(s, fn)
+	if fn == nil then
+		rt.err("Object reference not set to an instance of an object.")
+	end
 	if type(fn) ~= "function" then
 		rt.err("couldn't find method with matching overload (Once)")
 	end
-	local entry = { fn = fn, once = true }
-	table.insert(s.list, entry)
-	return newConnection(s, entry)
+	-- a fresh wrapper callback each time, and Once returns nothing
+	rt.loggedFns[fn] = true
+	table.insert(s.list, { fn = fn, once = true })
+	return nil
 end
 function Signal.methods.Disconnect(s, fn)
-	for i = #s.list, 1, -1 do
-		if s.list[i].fn == fn then
-			table.remove(s.list, i)
-			return
-		end
+	local e = entryFor(s, fn)
+	if e then
+		s:disconnectEntry(e)
 	end
 end
 function Signal.methods.Wait(s)
@@ -3199,11 +3268,46 @@ function Signal.methods.Wait(s)
 	end)
 end
 
-function rt.newSignal(name)
+-- events whose PTSignal is generic (PTSignal<T1, ...>): typeof gives PTSignal`N
+local ARITY = {
+	NetworkedObject = { PropertyChanged = 1 },
+	Instance = { ChildAdded = 1, ChildRemoved = 1, ChildDeleting = 1, ChildDeleted = 1, TagAdded = 1, TagRemoved = 1 },
+	Explosion = { Touched = 1 },
+	InteractionPrompt = { Interacted = 1, TriggerEnded = 1, HoldBegan = 1, HoldEnded = 1 },
+	Physical = { Touched = 1, TouchEnded = 1, Clicked = 1 },
+	NPC = { HealthChanged = 2, Seated = 1, Unseated = 1 },
+	Player = { Chatted = 1, StatChanged = 2, TeamChanged = 1, Grabbed = 1, Ungrabbed = 1 },
+	Seat = { Sat = 1, Vacated = 1 },
+	Grabbable = { Grabbed = 1, Released = 1 },
+	NetworkEvent = { InvokedServer = 2, InvokedClient = 1, Invoked = 2 },
+	Players = { PlayerAdded = 1, PlayerRemoved = 1 },
+	UITextInput = { Submitted = 1, Changed = 1 },
+	World = { Rendered = 1 },
+	AchievementsService = { GotAchievement = 1 },
+	ChatService = { NewChatMessage = 2, MessageReceived = 1 },
+	HookService = { Updated = 1, PreRendered = 1, PostRendered = 1, PhysicsUpdated = 1 },
+	InputService = { MouseMoved = 1, KeyDown = 2, KeyUp = 2, AxisValueChanged = 2 },
+	PreferencesService = { SettingChanged = 2 },
+	CreatorSelections = { Selected = 1, Deselected = 1 },
+}
+function rt.signalTypeName(className, name)
+	local c = className
+	while c do
+		local t = ARITY[c]
+		if t and t[name] then
+			return "PTSignal`" .. t[name]
+		end
+		local def = API.classes[c]
+		c = def and def.base
+	end
+	return "PTSignal"
+end
+
+function rt.newSignal(name, typeName)
 	local s = setmetatable({ list = {}, name = name }, Signal)
 	local mt = {}
 	local p = host.newud(mt)
-	mt.__type = "PTSignal"
+	mt.__type = typeName or "PTSignal"
 	mt.__namecall = sigNamecall
 	mt.__index = function(_, k)
 		local m = Signal.methods[k]
@@ -3215,7 +3319,7 @@ function rt.newSignal(name)
 		return nil
 	end
 	mt.__tostring = function()
-		return "PTSignal"
+		return "<PTSignal>"
 	end
 	mt.__metatable = "The metatable is locked"
 	signalData[p] = s
@@ -3310,17 +3414,94 @@ function rt.signalOf(obj, name)
 	obj.signals = obj.signals or {}
 	local s = obj.signals[name]
 	if not s then
-		s = rt.newSignal(name)
+		s = rt.newSignal(name, rt.signalTypeName(obj.class, name))
 		obj.signals[name] = s
 	end
 	return s
 end
 
 -- method dispatch -----------------------------------------------------------
+-- LuaMetatable.ResolveOverloadUncached for the methods listed in rt.methodSigs:
+-- too many arguments, a missing or nil value-type argument, or an argument that
+-- ScriptService.IsObjectConvertible rejects finds no overload.
+local function sigFor(className, key)
+	local c = className
+	while c do
+		local t = rt.methodSigs and rt.methodSigs[c]
+		if t and t[key] then
+			return t[key]
+		end
+		local def = API.classes[c]
+		c = def and def.base
+	end
+	return nil
+end
+local function checkArg(t, a)
+	local k = type(a)
+	if t == "s" then
+		if k == "number" then
+			return true, rt.V.fmt(a, false)
+		elseif k == "boolean" then
+			return true, if a then "True" else "False"
+		end
+		return k == "string" or k == "nil", a
+	elseif t == "d" or t == "i" then
+		if k == "boolean" then
+			a = if a then 1 else 0
+		elseif k == "string" then
+			if tonumber(a) == nil then
+				return false
+			elseif not string.match(a, rt.V.NUMBER_TEXT) then
+				rt.unsupported("string to number argument")
+			end
+			a = tonumber(a)
+		elseif k ~= "number" then
+			return false
+		end
+		return true, if t == "i" then rt.V.trunc(a) else a
+	end
+	-- an Instance-typed parameter
+	if a == nil then
+		return true, nil
+	end
+	local o = data[a]
+	return o ~= nil and rt.isA(o.class, t), a
+end
+local function checkedArgs(obj, key, ...)
+	local sig = sigFor(obj.class, key)
+	if not sig then
+		return table.pack(...)
+	end
+	local n = select("#", ...)
+	local args = table.pack(...)
+	local fail = n > #sig
+	for i = 1, #sig do
+		if fail then
+			break
+		end
+		local t, opt = string.match(sig[i], "^(%a+)(%??)$")
+		if i > n then
+			-- a missing argument: fine when optional or a reference type
+			fail = opt == "" and (t == "d" or t == "i")
+		elseif args[i] == nil and opt == "" and (t == "d" or t == "i") then
+			fail = true
+		else
+			local ok, v = checkArg(t, args[i])
+			fail = not ok
+			args[i] = v
+		end
+	end
+	if fail then
+		rt.err("couldn't find method with matching overload (" .. key .. ")")
+	end
+	return args
+end
+
 local function callMethod(obj, key, ...)
 	local fn = rt.findImpl(obj.class, "methods", key)
 	if fn then
-		return fn(obj, ...)
+		local args = checkedArgs(obj, key, ...)
+		return fn(obj, table.unpack(args, 1, args.n))
 	end
 	rt.unsupported(obj.class .. ":" .. key .. "()")
 end
@@ -3384,7 +3565,8 @@ local function instIndex(p, k)
 			if not fn then
 				rt.unsupported(obj.class .. ":" .. k .. "()")
 			end
-			return rt.callMaybeYield(fn, obj, table.unpack(args, start, args.n))
+			local checked = checkedArgs(obj, k, table.unpack(args, start, args.n))
+			return rt.callMaybeYield(fn, obj, table.unpack(checked, 1, checked.n))
 		end
 	end
 	return nil
@@ -3440,11 +3622,26 @@ local function rebuildNameIndex(parent)
 end
 rt.rebuildNameIndex = rebuildNameIndex
 
+-- NetworkedObject.UnregisterName: freeing "Base<n>" lowers the parent's counter
+local function unregisterName(obj)
+	local parent, name = obj.parent, obj.props.Name
+	local counters = parent and parent.nameCounters
+	if not counters or type(name) ~= "string" or parent.nameToChild[name] ~= obj then
+		return
+	end
+	local base, digits = string.match(name, "^(.-)(%d*)$")
+	local n = tonumber(digits) or 0
+	if n >= 2 and n < 2147483647 and (counters[base] or 0) > n then
+		counters[base] = n
+	end
+end
+
 local function detach(obj)
 	local parent = obj.parent
 	if not parent then
 		return
 	end
+	unregisterName(obj)
 	for i, c in ipairs(parent.children) do
 		if c == obj then
 			table.remove(parent.children, i)
@@ -3545,6 +3742,7 @@ function rt.setParent(obj, parent, silent)
 end
 
 function rt.rename(obj, newName)
+	unregisterName(obj)
 	if obj.parent then
 		newName = uniqueName(obj, obj.parent, newName)
 	else
@@ -3654,6 +3852,39 @@ local function proxies(list)
 	return out
 end
 
+-- parameter lists from apiref.json, checked before the call like the engine's
+-- overload resolution: s = string, d = number, i = int, else a class name;
+-- a trailing "?" marks an optional parameter
+rt.methodSigs = {
+	NetworkedObject = { IsA = { "s" }, Clone = { "NetworkedObject?" }, Destroy = { "d?" }, Delete = { "d?" } },
+	Instance = {
+		GetDescendants = {},
+		GetChildren = {},
+		GetParent = {},
+		FindChild = { "s" },
+		WaitChild = { "s", "d?" },
+		FindChildByClass = { "s" },
+		FindChildWithTag = { "s" },
+		FindDescendant = { "s" },
+		GetChildrenWithTag = { "s" },
+		GetDescendantsWithTag = { "s" },
+		FindAncestorByClass = { "s" },
+		FindChildByIndex = { "i" },
+		MoveChild = { "Instance", "i" },
+		GetChildrenOfClass = { "s" },
+		IsAncestorOf = { "Instance" },
+		IsDescendantOf = { "Instance" },
+		IsDescendantOfClass = { "s" },
+		AddTag = { "s" },
+		RemoveTag = { "s" },
+		HasTag = { "s" },
+		Reparent = { "Instance" },
+		SetParent = { "Instance" },
+	},
+	Players = { GetPlayers = {}, GetPlayer = { "s" }, GetPlayerByID = { "d" } },
+	TweenService = { NewTween = {} },
+}
+
 local function argInstance(v)
 	local o = data[v]
 	if o then
@@ -3720,14 +3951,18 @@ local function cloneTree(obj)
 end
 rt.cloneTree = cloneTree
 
-function Net.methods.Clone(obj)
+function Net.methods.Clone(obj, parent)
 	local def = API.classes[obj.class]
 	if not def.inst then
 		rt.err(obj.class .. " is not Instantiable")
 	end
 	local c = cloneTree(obj)
 	c.cloned = true
-	if rt.temporary then
+	local p = parent and data[parent]
+	if p then
+		-- CloneInternal: SetNetworkParent(parent), so ChildAdded fires there
+		rt.setParent(c, p)
+	elseif rt.temporary then
 		rt.setParent(c, rt.temporary)
 	end
 	return c.proxy
@@ -4226,6 +4461,10 @@ function rt.buildWorld()
 	end
 	build(DEFAULTS["$tree"], nil)
 	rt.temporary = rt.world.nameToChild.Temporary
+	local sun = rt.world.nameToChild.Lighting and rt.world.nameToChild.Lighting.nameToChild.SunLight
+	if sun then
+		sun.defaultSun = true -- its transform comes from SunLight.InitOverrides (56-dynamic)
+	end
 
 	-- The script being run: a ServerScript named "Script" in ScriptService.
 	-- Made now because globals are frozen once the prelude has finished.
@@ -4272,6 +4511,7 @@ function rt.loadWorld(list)
 		end
 		claimed[obj] = true
 		obj.loaded = true
+		obj.defaultSun = nil -- the file's transform wins over SunLight.InitOverrides
 		adopt(obj, e.properties)
 		-- script text is a stored property, so require() reads it like any other
 		if type(e.properties.Source) == "string" then
@@ -4402,18 +4642,7 @@ do -- 50-events.luau
 -- Ported from Polytoria (https://github.com/Polytoria/polytoria-game, MPL-2.0).
 
 local Signal = getmetatable(rt.newSignal("probe"))
-local connect = Signal.methods.Connect
--- connecting the same function twice keeps one callback, in its first place
-function Signal.methods.Connect(s, fn)
-	for i, e in ipairs(s.list) do
-		if e.fn == fn and not e.once then
-			local c = connect(s, fn)
-			s.list[i] = table.remove(s.list)
-			return c
-		end
-	end
-	return connect(s, fn)
-end
+-- (connecting the same function twice keeps one callback: 20-signals.luau)
 
 -- setters that return early in the engine raise no PropertyChanged
 local changed = rt.changed
@@ -4490,7 +4719,11 @@ end
 -- Renamed carries no argument
 rt.define("NetworkedObject").props.Name.set = function(obj, v)
 	if v == nil then
-		return -- engine: Name = nil is accepted and changes nothing
+		-- engine: a null name falls back to the class name (IsNullOrWhiteSpace)
+		if obj.props.Name == obj.class and not obj.isStatic then
+			return
+		end
+		v = ""
 	end
 	if obj.isStatic then
 		rt.err("Cannot set Name on static type '" .. obj.class .. "'.")
@@ -4612,7 +4845,11 @@ for _, c in ipairs({ "VariantValue", "RangeValue" }) do
 			if obj.propsSet.Value then
 				rt.unsupported(c .. ".Value after assignment")
 			end
-			return current(obj, "Value")
+			local v = current(obj, "Value")
+			if v == nil and c == "VariantValue" and not (obj.raw and obj.raw.Value ~= nil) and rt.emptyVariant then
+				return rt.emptyVariant()
+			end
+			return v
 		end,
 		set = function()
 			rt.unsupported(c .. ".Value assignment")
@@ -4631,6 +4868,18 @@ local function marshal(v, depth)
 			out[k] = marshal(x, depth + 1)
 		end
 		return out
+	end
+	if type(v) == "function" then
+		-- a function crosses as a PTCallback object, printed "<PTCallback>"
+		local mt = { __type = "PTCallback", __metatable = "The metatable is locked" }
+		mt.__tostring = function()
+			return "<PTCallback>"
+		end
+		mt.__index = function()
+			rt.unsupported("using a PTCallback passed through an event")
+		end
+		mt.__call = mt.__index
+		return host.newud(mt)
 	end
 	return rt.copyValue(v)
 end
@@ -5220,7 +5469,14 @@ local function node(obj)
 	}
 	n.owner = obj
 	obj.node = n
-	obj.size = mulv(fromRaw(obj, "LocalSize", 1), ps)
+	obj.size = mulv(fromRaw(obj, "LocalSize", obj.class == "Mesh" and 0.5 or 1), ps) -- Mesh.InitOverrides: Size = 0.5
+	local r = obj.raw and obj.raw.LocalRotation
+	if obj.class == "SunLight" and obj.defaultSun and type(r) == "table" then
+		-- SunLight.InitOverrides: Rotation = (50, -330, 0) through the Rotation setter
+		n.b = X.fromEuler(scalev({ 50, -330, 0 }, X.D2R))
+		n.basisDirty = false
+		n.eulerDirty = true
+	end
 	return n
 end
 
@@ -5384,11 +5640,35 @@ local function flush()
 		end
 	end
 end
+local firstFrame = false
+local function listened(list)
+	for _, o in ipairs(list) do
+		if o.signals and o.signals.PropertyChanged and #o.signals.PropertyChanged.list > 0 then
+			return true
+		end
+	end
+	return false
+end
 local function queue(obj)
+	if firstFrame and host.clock() > 0 and listened({ obj }) or (firstFrame and host.clock() > 0 and listened(pending)) then
+		-- the engine's clock jumps to 0.5 s in its first frame; a change made by a
+		-- thread resumed inside it is announced on a schedule this can't follow
+		rt.unsupported("changing a transform inside the engine's first frame while PropertyChanged is connected")
+	end
 	if not obj.queued then
 		obj.queued = true
 		if #pending == 0 then
-			rt.after(0, flush)
+			if host.clock() == 0 then
+				-- the engine's first frame runs 0.5 s: threads waiting up to that long
+				-- resume before the transforms changed at startup are announced
+				firstFrame = true
+				rt.after(0.5 + 1e-6, function()
+					firstFrame = false
+					flush()
+				end)
+			else
+				rt.after(0, flush)
+			end
 		end
 		table.insert(pending, obj)
 	end
@@ -5615,6 +5895,12 @@ for name, i in pairs({ Right = 1, Up = 2, Forward = 3 }) do
 		return out(X.normalized(X.col(b, i)))
 	end)
 end
+-- Camera.cs: Forward => -Basis.Z.Normalized()
+rt.define("Camera").props.Forward = {
+	get = function(obj)
+		return -Dyn.props.Forward.get(obj)
+	end,
+}
 
 -- methods ---------------------------------------------------------------------
 local function vectorArg(v, method)
@@ -5841,13 +6127,39 @@ local function copyState(from, to)
 		copyState(c, to.children[i])
 	end
 end
-function Net.methods.Clone(obj)
-	local p = clone(obj)
+function Net.methods.Clone(obj, ...)
+	local p = clone(obj, ...)
 	copyState(obj, rt.unwrap(p))
 	return p
 end
 
 -- collisions are not simulated: connecting is allowed, the events never fire
+
+-- objects read from a world file had their transforms set while loading: each
+-- top-level Dynamic announces all of its transform properties in the first frame
+local loadWorld = rt.loadWorld
+function rt.loadWorld(...)
+	loadWorld(...)
+	local scripts = false
+	local function walk(obj)
+		for _, c in ipairs(obj.children) do
+			if c.loaded and isDyn(c) and not isDyn(obj) and c.cur == nil then
+				queue(c)
+			end
+			if c.loaded and c.class == "ServerScript" and rt.current(c, "Enabled") ~= false then
+				scripts = true
+			end
+			walk(c)
+		end
+	end
+	walk(rt.world)
+	if scripts then
+		-- the world's own server scripts start once this one first yields
+		rt.after(0, function()
+			rt.unsupported("running the world's own scripts")
+		end)
+	end
+end
 end
 do -- 60-tween.luau
 -- SPDX-License-Identifier: AGPL-3.0-or-later AND MPL-2.0
@@ -5872,9 +6184,9 @@ for _, name in ipairs({ "print", "warn" }) do
 	end
 end
 
-local function number(v)
+local function number(v, method)
 	if type(v) ~= "number" then
-		rt.err("couldn't find method with matching overload (Tween)")
+		rt.err("couldn't find method with matching overload (" .. (method or "Tween") .. ")")
 	end
 	return v
 end
@@ -5893,9 +6205,11 @@ local function fireSignal(t, name)
 end
 
 local function release(t)
-	for _, step in ipairs(t.steps) do
+	for i, step in ipairs(t.steps) do
 		for _, tw in ipairs(step) do
-			if tw.held then
+			-- a target left part way (the running step after a frame) keeps its
+			-- hold: what it reads now depends on frame timing
+			if tw.held and not (i == t.index and t.elapsed > 0 and not tw.done) then
 				tw.held.tweening -= 1
 				tw.held = nil
 			end
@@ -5966,7 +6280,7 @@ local function start(t)
 	end
 end
 
-local function append(t, duration, from, to, fn, held)
+local function append(t, duration, from, to, fn, held, method)
 	if t.dead or t.finished then
 		rt.unsupported("adding to a finished tween")
 	end
@@ -5976,16 +6290,20 @@ local function append(t, duration, from, to, fn, held)
 		table.insert(t.steps, step)
 	end
 	t.chain = false
-	table.insert(step, { duration = math.max(number(duration), 0), from = from, to = to, fn = fn, held = held })
+	table.insert(step, { duration = math.max(number(duration, method), 0), from = from, to = to, fn = fn, held = held })
 	if #t.steps == 1 and #step == 1 then
 		start(t)
 	end
 end
 
 -- a script callback; a mid-tween call may not print
-local function callback(fn)
+local function callback(fn, method)
+	if fn == nil then
+		-- a null PTCallback is accepted; invoking it only fails inside Godot
+		return function() end
+	end
 	if type(fn) ~= "function" then
-		rt.err("couldn't find method with matching overload (Tween)")
+		rt.err("couldn't find method with matching overload (" .. method .. ")")
 	end
 	return function(value, last)
 		if last then
@@ -5998,10 +6316,16 @@ local function callback(fn)
 	end
 end
 
-local function tweenProp(t, target, prop, destination, duration, convert)
+local function tweenProp(t, target, prop, destination, duration, convert, method)
+	method = method or ("Tween" .. prop)
 	local obj = rt.unwrap(target)
-	if not obj or not rt.isA(obj.class, "Dynamic") then
-		rt.err("couldn't find method with matching overload (Tween" .. prop .. ")")
+	if (target ~= nil and not (obj and rt.isA(obj.class, "Dynamic"))) or (prop ~= "Quaternion" and type(destination) ~= "vector")
+		or (type(duration) ~= "number") then
+		rt.err("couldn't find method with matching overload (" .. method .. ")")
+	end
+	if target == nil then
+		-- a null Dynamic passes overload resolution, then target.Position throws
+		rt.err("Object reference not set to an instance of an object.")
 	end
 	local held = obj.tweening or 0
 	obj.tweening = 0
@@ -6011,18 +6335,18 @@ local function tweenProp(t, target, prop, destination, duration, convert)
 		if last then
 			target[prop] = if convert then convert() else value
 		end
-	end, obj)
+	end, obj, method)
 end
 
 local methods = {}
 local function typed(name, coerce)
 	methods[name] = function(t, from, to, duration, fn)
-		append(t, duration, coerce(from), coerce(to), callback(fn))
+		append(t, duration, coerce(from, name), coerce(to, name), callback(fn, name), nil, name)
 		return t.proxy
 	end
 end
-typed("TweenNumber", function(v)
-	return f(number(v))
+typed("TweenNumber", function(v, name)
+	return f(number(v, name))
 end)
 for _, name in ipairs({ "TweenColor", "TweenVector2", "TweenVector3", "TweenQuaternion" }) do
 	typed(name, function(v)
@@ -6044,7 +6368,7 @@ function methods.TweenRotation(t, target, destination, duration)
 	end
 	local e = X.scalev({ destination.x, destination.y, destination.z }, X.D2R)
 	local q = X.quatFromEuler(e)
-	tweenProp(t, target, "Quaternion", rt.quaternion(q[1], q[2], q[3], q[4]), duration)
+	tweenProp(t, target, "Quaternion", rt.quaternion(q[1], q[2], q[3], q[4]), duration, nil, "TweenRotation")
 	return t.proxy
 end
 function methods.Interval(t, seconds)
@@ -6071,13 +6395,13 @@ end
 function methods.Stop(t)
 	t.running = false
 	t.generation += 1
+	release(t)
 	t.index, t.time, t.elapsed = 1, 0, 0
 	for _, step in ipairs(t.steps) do
 		for _, tw in ipairs(step) do
 			tw.done = false
 		end
 	end
-	release(t)
 end
 function methods.Cancel(t, callFinished)
 	t.running = false
@@ -6201,13 +6525,80 @@ do -- 90-globals.luau
 print = host.print
 warn = host.warn
 wait = host.wait
-spawn = host.spawn
+local spawnPcall = pcall -- the plain one: 90-globals swaps the global below
+spawn = function(fn, ...)
+	if type(fn) ~= "function" then
+		local _, e = spawnPcall(host.spawn, fn, ...)
+		error((string.gsub(tostring(e), "^prelude:%d+: ", "")), 2)
+	end
+	rt.loggedFns[fn] = true -- its errors are logged (rt.err)
+	return host.spawn(fn, ...)
+end
 tick = host.tick
 time = host.time
 pcall = host.pcall
 _POLY_VERSION = API.version
 _POLY_2 = true
 _LOCALTEST = true
+
+-- coroutines: the host's resume/wrap turn a non-string error into a message,
+-- and its wrap adds no caller location (luaL_where) and names its frame "wrap"
+local NONSTRING = "Exception of type 'System.Exception' was thrown."
+local coResume, coWrap, dinfo, corePcall = coroutine.resume, coroutine.wrap, debug.info, spawnPcall
+coroutine.resume = function(...)
+	if type((...)) ~= "thread" then
+		local _, e = corePcall(coResume, ...)
+		error((string.gsub(tostring(e), "^prelude:%d+: ", "")), 2)
+	end
+	local r = table.pack(coResume(...))
+	if r[1] == false and r[2] == NONSTRING then
+		rt.unsupported("coroutine.resume of a coroutine that errors with a non-string value")
+	end
+	return table.unpack(r, 1, r.n)
+end
+coroutine.wrap = function(fn)
+	if type(fn) ~= "function" then
+		local _, e = corePcall(coWrap, fn)
+		error((string.gsub(tostring(e), "^prelude:%d+: ", "")), 2)
+	end
+	local w = coWrap(fn)
+	local wrapper
+	wrapper = function(...)
+		local r = table.pack(corePcall(w, ...))
+		if r[1] then
+			return table.unpack(r, 2, r.n)
+		end
+		local e = r[2]
+		if e == NONSTRING then
+			rt.unsupported("coroutine.wrap of a function that errors with a non-string value")
+		elseif e == "cannot resume dead coroutine" or e == "cannot resume non-suspended coroutine" then
+			rt.unsupported("calling a coroutine.wrap function after it finished") -- the engine crashes
+		end
+		local src, line = dinfo(2, "sl")
+		if src == "prelude" then
+			-- an event callback: logged with a "[C]" trace line this can't reproduce
+			rt.unsupported("an error raised through coroutine.wrap in an event callback")
+		elseif rt.loggedFns[wrapper] then
+			-- handed to spawn: logged with a "[C]" trace line, as above
+			rt.unsupported("an error raised through coroutine.wrap in a spawned function")
+		elseif src == nil or line == nil or line < 0 then
+			-- called from the engine side (pcall): the message is unchanged
+			error(e, 0)
+		end
+		-- the main chunk at the bottom of this thread: nothing catches it, and the
+		-- logged trace ("[C]" for the wrap frame) can't be reproduced here
+		local lvl = 2
+		while dinfo(lvl + 1, "f") do
+			lvl += 1
+		end
+		local np, va = dinfo(lvl, "a")
+		if np == 0 and va then
+			rt.unsupported("an uncaught error raised through coroutine.wrap")
+		end
+		error(src .. ":" .. line .. ": " .. e, 0)
+	end
+	return wrapper
+end
 
 -- class tables: ClassName.New(parent) for every instantiable class
 local function classTable(className)
@@ -6222,6 +6613,12 @@ local function classTable(className)
 		if k == "New" then
 			if className == "Instance" then
 				return function(cls, parent)
+					-- ConvertToPropertyType: a number or boolean class name becomes its text
+					if type(cls) == "number" then
+						cls = rt.V.fmt(cls, false)
+					elseif type(cls) == "boolean" then
+						cls = if cls then "True" else "False"
+					end
 					if cls ~= nil and type(cls) ~= "string" then
 						rt.err("couldn't find method with matching overload (New)")
 					end
@@ -6268,6 +6665,40 @@ Enums = enumsRoot
 -- the world: built from engine facts when available
 if rt.buildWorld then
 	rt.buildWorld()
+end
+
+-- the engine's script globals are plain entries: `Environment = nil` really
+-- clears it. The host's sandbox env falls back to the shared globals for a
+-- missing key, so keep assignments to shared names in a shadow table.
+local getfenv = getfenv -- captured before the host removes it
+local NIL = {}
+function rt.scriptEnv()
+	local env = getfenv(0)
+	local meta = getmetatable(env)
+	local base = type(meta) == "table" and meta.__index
+	if type(base) ~= "table" then
+		return
+	end
+	local shadow = {}
+	setmetatable(env, {
+		__index = function(_, k)
+			local v = shadow[k]
+			if v ~= nil then
+				if v == NIL then
+					return nil
+				end
+				return v
+			end
+			return base[k]
+		end,
+		__newindex = function(t, k, v)
+			if shadow[k] ~= nil or base[k] ~= nil then
+				shadow[k] = if v == nil then NIL else v
+			else
+				rawset(t, k, v)
+			end
+		end,
+	})
 end
 
 -- per-script setup and world loading, called by the host (not reachable

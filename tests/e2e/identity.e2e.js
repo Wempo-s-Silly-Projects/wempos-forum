@@ -45,6 +45,10 @@ test("first-time setup makes one owner, and only with the right key", async () =
   await owner.expectStatus(201, "POST", "/api/setup", { ...setup, setupKey: process.env.E2E_SETUP_SECRET });
   assert.equal((await owner.get("/api/session")).user.username, "e2eowner");
   await owner.expectStatus(409, "POST", "/api/setup", { ...setup, setupKey: process.env.E2E_SETUP_SECRET });
+  // Staff tools need two-factor sign-in, so the desk leads a new owner there.
+  await owner.page.goto(`${BASE_URL}/admin`);
+  await owner.page.locator("a.desk-two-step").click();
+  await owner.page.locator('form[data-form="totp-setup"]').waitFor();
   await owner.close();
 });
 

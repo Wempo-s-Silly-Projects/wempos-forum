@@ -28,6 +28,7 @@ import assert from "node:assert/strict";
 import { bootRequestsFor, findGaps, FREE_PLAN_QUERIES, gapLines, overBudget, readBudgets, runBudget, withMargin } from "../scripts/cost/route-budget.js";
 import { samplePath } from "../scripts/cost/routes.js";
 
+const MOST_COLD_QUERIES = FREE_PLAN_QUERIES - 10;
 const HINT = "\nMade a route cheaper, or dearer on purpose? node scripts/cost/route-budget.js --scale ci --write";
 
 // Making up a forum takes a while, so the first two tests ask the same one.
@@ -43,6 +44,10 @@ test("every GET route stays within its budget, and every one has a budget", asyn
   const run = await measuring;
   assert.deepEqual(overBudget(data, run, "ci"), [], "over budget" + HINT);
   assert.deepEqual(gapLines(run.gaps), [], "add these to tests/route-budgets.json: node scripts/cost/route-budget.js --discover, then --write");
+  // The free plan's limit with room to spare, also when no cache has anything yet.
+  const cold = Object.entries(run.cold).flatMap(([name, byViewer]) => Object.entries(byViewer).map(([viewer, queries]) => ({ name, viewer, queries })));
+  assert.ok(cold.length > 0);
+  assert.deepEqual(cold.filter(({ queries }) => queries > MOST_COLD_QUERIES), [], "a page asks the database too often on a fresh copy of the Worker");
 });
 
 test("a forum with no budgets at all is told about every route, page and document", async () => {
