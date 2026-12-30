@@ -27,7 +27,8 @@
 // What maps where:
 //   forums type 'f' -> ImportPlace, parent 'c' category name as `category`;
 //   forums with a `linkto` address are links, skipped.
-//   threads sticky -> pinned topic start; "moved|N" redirect threads have no
+//   threads sticky -> pinned topic start; closed "1", or a forum with open 0 ->
+//   closed topic; "moved|N" redirect threads have no
 //   posts and are skipped. visible 0 (unapproved) / -1 (soft deleted) on a
 //   thread or post -> missing, "hidden on old forum".
 //   uid 0 (guest or deleted member) -> a guest member by post username.
@@ -186,12 +187,13 @@ function collect(c, suffix, row, base) {
       id: str(row.fid), name: str(row.name), parentId: str(row.pid), type: str(row.type), isLink: str(row.linkto).trim() !== "",
       // Behind a password, or switched off for everyone.
       shut: str(row.password) !== "" || str(row.active) === "0", html: num(row.allowhtml) === 1,
+      takesNoPosts: str(row.open) === "0",
     });
   } else if (suffix === "threads") {
     if (str(row.closed).startsWith("moved|")) return;
     c.threads.set(str(row.tid), {
       id: str(row.tid), forumId: str(row.fid), title: str(row.subject), firstPostId: str(row.firstpost),
-      pinned: num(row.sticky) === 1, hidden: (row.visible !== undefined && row.visible !== null && num(row.visible) !== VISIBLE) || saysHidden(row, OWN_COLUMNS),
+      pinned: num(row.sticky) === 1, locked: str(row.closed) === "1", hidden: (row.visible !== undefined && row.visible !== null && num(row.visible) !== VISIBLE) || saysHidden(row, OWN_COLUMNS),
       byGuest: str(row.uid) === "0",
     });
   } else if (suffix === "attachments") {
@@ -312,6 +314,7 @@ function threadStartExtras(t, data) {
   return {
     ...(seoPaths.length > 0 ? { sourceTopicAliases: seoPaths.map((path) => `path:${path}`) } : {}),
     ...(t.pinned ? { pinned: true } : {}),
+    ...(t.locked || data.forums.get(t.forumId)?.takesNoPosts ? { locked: true } : {}),
     oldPaths: [`/showthread.php?tid=${t.id}`, `/thread-${t.id}.html`],
   };
 }

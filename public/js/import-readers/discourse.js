@@ -40,7 +40,8 @@
 //     this") -> system_message; type 2 is a written post in staff colours. The "system" user's own posts (the "About" topic
 //     of a category) are posts like any other.
 //   deleted or hidden topics and posts -> unsupported, "hidden on old forum".
-//   pinned_at -> pinned topic start. reply_to_post_number -> replyToId.
+//   pinned_at -> pinned topic start. closed or archived -> closed topic.
+//   reply_to_post_number -> replyToId.
 //   upload://<base62> images -> ImportImage with url `backup-file:<path in
 //     the tar>`; the browser importer reads those bytes from the same file
 //     on a later pass. Images that aren't in the tar -> image_fetch_failed.
@@ -78,7 +79,7 @@ const WAITING_DETAIL = "waiting for approval on old forum";
 const PASS1 = new Map([
   ["users", new Set(["id", "username", "name", "created_at"])],
   ["categories", new Set(["id", "name", "parent_category_id", "read_restricted"])],
-  ["topics", new Set(["id", "title", "slug", "category_id", "archetype", "visible", "deleted_at", "pinned_at", "external_id"])],
+  ["topics", new Set(["id", "title", "slug", "category_id", "archetype", "visible", "deleted_at", "pinned_at", "closed", "archived", "external_id"])],
   ["uploads", new Set(["id", "url", "original_filename", "filesize", "extension", "sha1"])],
   ["posts", new Set(["id", "topic_id", "post_number"])],
   ["permalinks", new Set(["url", "topic_id", "post_id"])],
@@ -190,7 +191,7 @@ function collect(c, table, row) {
     c.topics.set(s(row.id), {
       id: s(row.id), title: s(row.title), slug: s(row.slug), categoryId: s(row.category_id),
       pm: row.archetype === "private_message", hidden: row.deleted_at !== null || row.visible === "f",
-      pinned: s(row.pinned_at) !== "", externalId: s(row.external_id),
+      pinned: s(row.pinned_at) !== "", locked: bool(row.closed) || bool(row.archived), externalId: s(row.external_id),
     });
   } else if (table === "uploads") {
     const url = s(row.url);
@@ -332,6 +333,7 @@ function topicStartExtras(t, aliases) {
   return {
     ...(names ? { sourceTopicAliases: names } : {}),
     ...(t.pinned ? { pinned: true } : {}),
+    ...(t.locked ? { locked: true } : {}),
     oldPaths: [`/t/${slugOf(t)}/${t.id}`, `/t/${t.id}`],
   };
 }
