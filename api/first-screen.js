@@ -127,8 +127,8 @@ const MAIN = /(<main id="main-content" class="main-content)("[^>]*>)[\s\S]*?(<\/
 // The API leaves hidden posts out for members. Staff can get them, and a copy in the page is one too many.
 const holdsHidden = (value) => Boolean(value) && typeof value === "object" && (value.visibility === "hidden" || Object.values(value).some(holdsHidden));
 
-/** `html` with the first screen in it, or as it was when there's nothing to paint. answers: the data of the reads that went well, by address. */
-export async function withFirstScreen(html, page, { env, metas, answers, language, url }) {
+/** `html` with the first screen in it, or as it was when there's nothing to paint. answers: the data of the reads that went well, by address. timeZone: the reader's, when we know it. */
+export async function withFirstScreen(html, page, { env, metas, answers, language, timeZone, url }) {
   const { user = null } = answers["/api/session"] ?? {};
   const reads = firstReads(page, metas, user).map((path) => answers[path]);
   const isReady = Object.hasOwn(SCREENS, page.name) && answers["/api/session"] && !answers["/api/setup/status"]?.required && reads.every(Boolean);
@@ -136,7 +136,7 @@ export async function withFirstScreen(html, page, { env, metas, answers, languag
   const [data = {}, extra] = reads;
   try {
     const translator = await translatorFor(language, env, metas, answers[siteTextsRead(language, metas)]);
-    const screen = onPaper({ metas, translator }, () => {
+    const screen = onPaper({ metas, translator: { ...translator, timeZone } }, () => {
       const parts = SCREENS[page.name](page, data, user, { url, extra });
       return parts && String(el("div", { class: "first-screen", lang: language, dir: directionOf(language) }, parts));
     });

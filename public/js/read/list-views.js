@@ -24,7 +24,7 @@
 // nothing here may ask for something or wait.
 import { boardLabel } from "../core/boards.js";
 import { el, heading } from "../core/dom.js";
-import { currentLocale, t, tn } from "../core/i18n.js";
+import { currentLocale, currentZone, t, tn } from "../core/i18n.js";
 import { profileHref } from "../core/people.js";
 import { moduleOptedIn } from "../core/site.js";
 import { maskedExcerpt } from "../shared/markdown-core.js";
@@ -42,7 +42,7 @@ export function address(path, values) {
   return query ? `${path}?${query}` : path;
 }
 const isDate = (when) => !Number.isNaN(new Date(when ?? NaN).getTime());
-const date = (when, options) => (isDate(when) ? new Date(when).toLocaleDateString(currentLocale(), options) : "");
+const date = (when, options) => (isDate(when) ? new Date(when).toLocaleDateString(currentLocale(), { ...options, timeZone: currentZone() }) : "");
 const number = (value) => (Number(value) || 0).toLocaleString(currentLocale());
 const memberLink = (username, name) => el("a", { class: name, href: profileHref(username), text: username });
 const header = (label, options = {}, ...children) => el("th", { scope: "col", ...options, text: children.length ? undefined : label }, ...children);

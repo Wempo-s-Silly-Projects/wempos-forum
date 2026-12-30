@@ -23,7 +23,7 @@
 // here may ask for something or wait.
 import { el, heading, panel } from "../core/dom.js";
 import { inputField } from "../core/forms.js";
-import { currentLocale, t } from "../core/i18n.js";
+import { currentLocale, currentZone, t } from "../core/i18n.js";
 import { profileHref } from "../core/people.js";
 import { maskSpoilers } from "../shared/markdown-core.js";
 import { SEARCH_SINCE, SEARCH_SORTS } from "../shared/routes.js";
@@ -70,7 +70,7 @@ export const fullSearchPath = ({ query, sort }, cursor = null) => `/api/search/f
 
 export const foundPost = ({ threadId, excerpt, author, createdAt }, terms) => el("li", { class: "full-search-result" },
   el("a", { class: "full-search-excerpt", href: `/posts/${threadId}` }, marked(highlightTerms(excerpt, terms))),
-  el("p", { class: "muted", text: `${author} \u00b7 ${new Date(createdAt).toLocaleString(currentLocale())}` }));
+  el("p", { class: "muted", text: `${author} \u00b7 ${new Date(createdAt).toLocaleString(currentLocale(), { timeZone: currentZone() })}` }));
 
 /** onSearch gets the typed words. */
 function fullSearchForm({ query }, onSearch) {

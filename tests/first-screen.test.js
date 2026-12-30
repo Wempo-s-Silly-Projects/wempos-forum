@@ -44,9 +44,10 @@ async function pages() {
   const searchDb = new TestD1();
   await searchDb.exec(readFileSync(new URL("../migrations-search/0001_search_index.sql", import.meta.url), "utf8"));
   Object.assign(site.env, { ASSETS: assets, CAPTCHA: "off", SEARCH_DB: searchDb });
-  const open = async (path, userId = null, headers = {}) => {
+  const open = async (path, userId = null, headers = {}, cf = undefined) => {
     const cookie = userId ? (await createSession(new Request("https://forum.test"), site.env, userId)).setCookie.split(";")[0] : "";
-    const reply = await worker.fetch(new Request("https://forum.test" + path, { headers: { "User-Agent": BROWSER, ...(cookie && { Cookie: cookie }), ...headers } }), site.env, { waitUntil() {} });
+    const request = new Request("https://forum.test" + path, { headers: { "User-Agent": BROWSER, ...(cookie && { Cookie: cookie }), ...headers } });
+    const reply = await worker.fetch(Object.assign(request, { cf }), site.env, { waitUntil() {} });
     const html = await reply.text();
     return /<div class="first-screen".*(?=<\/main>)/s.exec(html)?.[0] ?? "";
   };
@@ -80,6 +81,52 @@ test("a board, your own posts, and a post with its replies", async () => {
   const opened = await open("/posts/1", BOB);
   assert.ok(opened.indexOf("please help") < opened.indexOf("replies-list") && opened.indexOf("replies-list") < opened.indexOf("like this"));
   assert.match(opened, /role-badge-you/);
+});
+
+test("saved posts, for the member they belong to", async () => {
+  const { open, post, run } = await pages();
+  post(1, BOB, { body: "worth keeping" });
+  assert.match(await open("/bookmarks", ANN), /class="empty-state"/);
+  run("INSERT INTO bookmarks (user_id, post_id, created_at) VALUES (?, 1, ?)", ANN, NOW);
+  const saved = await open("/bookmarks", ANN);
+  assert.match(saved, /<h2>[^<]+<\/h2><p class="muted">[^<]+<\/p><div class="saved-filters">.*<div class="post-list"><article/);
+  assert.match(saved, /worth keeping/);
+  assert.doesNotMatch(await open("/bookmarks", BLOCKED), /worth keeping/);
+  assert.match(await open("/bookmarks"), /class="button button-secondary" href="\/signin"/);
+  assert.equal(await open("/bookmarks?folder=1", ANN), "", "a folder that isn't there");
+  run("UPDATE posts SET visibility = 'hidden' WHERE id = 1");
+  assert.doesNotMatch(await open("/bookmarks", ANN), /worth keeping/);
+});
+
+test("the leaderboard, with points when the forum has them", async () => {
+  const { open, post, switchOn } = await pages();
+  assert.match(await open("/leaderboard"), /class="empty-state"/);
+  post(1, ANN);
+  const plain = await open("/leaderboard");
+  assert.match(plain, /<table class="leaderboard-table" aria-label="[^"]+">/);
+  assert.match(plain, /<td class="leaderboard-rank">#1<\/td><td><a class="leaderboard-name" href="\/users\/Ann">Ann<\/a><\/td>/);
+  assert.doesNotMatch(plain, /leaderboard-points/);
+  switchOn("discourse-gamification");
+  assert.match(await open("/leaderboard", BOB), /leaderboard-points.*leaderboard-score/s);
+});
+
+test("a profile: the name, the picture's place and the bio", async () => {
+  const { open, post, run } = await pages();
+  post(1, ANN);
+  run("UPDATE users SET bio = ? WHERE id = ?", "i <3 </main> ducks", ANN);
+  const profile = await open("/users/Ann");
+  assert.match(profile, /<h1 class="page-heading profile-name">Ann<\/h1>/);
+  assert.match(profile, /<p class="profile-bio">i &lt;3 &lt;\/main&gt; ducks<\/p>/);
+  assert.equal(await open("/users/Nobody_here"), "");
+  assert.doesNotMatch(await open("/users/Ann", BLOCKED), /ducks/, "Ann and Blo blocked each other");
+  run("INSERT INTO bans (user_id, reason, created_at) VALUES (?, 'x', ?)", ANN, NOW);
+  assert.equal(await open("/users/Ann"), "", "the ban's countdown is the app's");
+});
+
+test("an invite: a guest gets the way in, a member goes home", async () => {
+  const { open } = await pages();
+  assert.match(await open("/join?ref=Ann"), /^<div class="first-screen"[^>]*><section class="panel join-panel"><h1>[^<]+<\/h1><p>[^<]+<\/p><a class="button" href="\/signin">/);
+  assert.equal(await open("/join?ref=Ann", BOB), "");
 });
 
 test("only what this visitor may read", async () => {
@@ -130,6 +177,23 @@ test("the reader's language, or the owner's", async () => {
   assert.ok(owners.includes(arabic["feed.recentActivity"]));
   assert.deepEqual(acceptedLanguages("fr;q=0.4, *, sv;q=0, nl"), ["nl", "fr"]);
   assert.deepEqual(acceptedLanguages(null), []);
+});
+
+test("days and times are the ones where the reader lives", async () => {
+  const site = await lived();
+  // Still the 28th in Los Angeles, already the 29th in Tokyo.
+  const then = Date.UTC(2025, 11, 29, 2) / 1000;
+  site.run("UPDATE posts SET created_at = ? WHERE id = 1", then);
+  site.run("UPDATE users SET created_at = ? WHERE id = ?", then, ANN);
+  await site.index();
+  const words = { "/": /Dec (\d+), 2025/, "/users": /12\/(\d+)\/2025/, "/users/Ann": /December (\d+), 2025/, "/filter": /December (\d+), 2025/, "/search?q=cat": /12\/(\d+)\/2025, \d+:/ };
+  for (const [path, day] of Object.entries(words)) {
+    const [west, east, unknown] = await Promise.all(["America/Los_Angeles", "Asia/Tokyo", undefined].map((timezone) => site.open(path, null, {}, { timezone })));
+    assert.equal(day.exec(west)?.[1], "28", path);
+    assert.equal(day.exec(east)?.[1], "29", path);
+    assert.ok(day.test(unknown), path);
+  }
+  assert.match(await site.open("/search?q=cat", null, {}, { timezone: "Asia/Tokyo" }), /12\/29\/2025, 11:00:00/);
 });
 
 test("two readers at once don't get each other's page", async () => {

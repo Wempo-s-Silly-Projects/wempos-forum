@@ -25,7 +25,7 @@
 // elements of a written text; the app's way can do more than the server's.
 import { copyButton } from "../core/copy-button.js";
 import { el, heading } from "../core/dom.js";
-import { currentLocale, t } from "../core/i18n.js";
+import { currentLocale, currentZone, t } from "../core/i18n.js";
 import { profileHref } from "../core/people.js";
 
 const note = (text) => el("p", { class: "muted", text });
@@ -33,7 +33,7 @@ const note = (text) => el("p", { class: "muted", text });
 export const RULES_PATH = "/api/rules";
 export const rulesPage = ({ rules, updatedAt }, draw) => [heading(t("pages.rulesTitle"), 2),
   ...(rules ? draw(rules) : [el("p", { class: "empty-state", text: t("pages.rulesEmpty") })]),
-  ...(rules && updatedAt ? [note(t("pages.rulesUpdated", { date: new Date(updatedAt).toLocaleString(currentLocale()) }))] : [])];
+  ...(rules && updatedAt ? [note(t("pages.rulesUpdated", { date: new Date(updatedAt).toLocaleString(currentLocale(), { timeZone: currentZone() }) }))] : [])];
 
 /** The legal pages and their titles. */
 export const LEGAL_PAGES = Object.freeze({
