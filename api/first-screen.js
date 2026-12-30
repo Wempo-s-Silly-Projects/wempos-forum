@@ -28,12 +28,13 @@
 import { boardBlurb, boardLabel } from "../public/js/core/boards.js";
 import { el, heading, panel } from "../public/js/core/dom.js";
 import { form, inputField } from "../public/js/core/forms.js";
-import { createTranslator, directionOf, matchLocale, pickLocale, t } from "../public/js/core/i18n.js";
+import { createTranslator, directionOf, matchLocale, pickLocale, t, tn } from "../public/js/core/i18n.js";
 import { chips, profileHref } from "../public/js/core/people.js";
 import { brand, moduleOptedIn, setting } from "../public/js/core/site.js";
 import { isStaff } from "../public/js/core/state.js";
 import { timeTag } from "../public/js/core/time.js";
 import { boardTabs, feedPath, introduction, ownMenu, viewChips, viewOf } from "../public/js/read/feed-top.js";
+import { leaderboardAddress, leaderboardParts } from "../public/js/read/leaderboard.js";
 import { maskSpoilers } from "../public/js/shared/markdown-core.js";
 import { drawText } from "../public/js/text/draw.js";
 import { hasPlainLinks } from "../public/js/text/plain-links.js";
@@ -68,8 +69,24 @@ function card(post, viewer, { characters, blocks }) {
 const postList = ({ posts }, viewer, empty = t("render.noPosts")) => (posts.length
   ? el("div", { class: "post-list" }, posts.slice(0, MOST_CARDS).map((post) => card(post, viewer, CARD))) : el("p", { class: "empty-state", text: empty }));
 
+/** What a guest sees where a member's own posts are. */
+const signInFirst = (title, text) => [heading(title, 2), el("p", { class: "muted", text }), signInLink("secondary")];
 const signInLink = (kind) => el("a", { class: `button button-${kind}`, href: SIGN_IN, text: t("common.signIn") });
 const passkeyButton = () => el("button", { type: "button", class: "button button-quiet passkey-sign-in", text: t("security.passkeySignIn") });
+
+function profileScreen({ unavailable, hidden, banned, username, avatarUrl, bio, postsCount, repliesCount }) {
+  const nothing = (title, text) => [heading(title), el("p", { class: "empty-state", text })];
+  if (unavailable) return nothing(t("profile.unavailableTitle"), t("profile.unavailableBody"));
+  if (hidden) return nothing(username, t("profile.hiddenBody"));
+  // The time a ban has left keeps running, so that's for the app.
+  if (banned) return null;
+  const counts = [tn("counts.posts", Number(postsCount) || 0), tn("counts.replies", Number(repliesCount) || 0)].join(t("counts.separator"));
+  const name = "avatar profile-avatar";
+  return [el("section", { class: "profile-heading" },
+    avatarUrl ? el("img", { class: name, src: avatarUrl, alt: t("profile.avatarOf", { name: username }) }) : el("span", { class: name, "aria-hidden": "true" }),
+    el("h1", { class: "page-heading profile-name", text: username }), el("p", { class: "profile-post-counts", text: counts })),
+  el("p", { class: "profile-bio", text: bio || t("profile.noBio") })];
+}
 
 // ---- The pages: what's on them first, in the order the app has it
 
@@ -87,7 +104,16 @@ const SCREENS = Object.freeze({
       postList(feed, user, isIdeas ? t("feed.suggestionsEmpty") : t("feed.categoryEmpty", { board: boardLabel(board) }))];
   },
   mine: (_, feed, user) => (user ? [boardTabs("mine"), heading(t("feed.myPosts"), 2), postList(feed, user)]
-    : [heading(t("feed.myPosts"), 2), el("p", { class: "muted", text: t("feed.signInMine") }), signInLink("secondary")]),
+    : signInFirst(t("feed.myPosts"), t("feed.signInMine"))),
+  // A folder has a name of its own, and its own read: that's for the app.
+  bookmarks: ({ folder }, saved, user) => !folder && (user
+    ? [heading(t("feed.savedTitle"), 2), el("p", { class: "muted", text: t("feed.savedPrivate") }), postList({ posts: saved.bookmarks }, user, t("feed.bookmarksEmpty"))]
+    : signInFirst(t("feed.savedTitle"), t("feed.signInSaved"))),
+  leaderboard: (_, reply) => [heading(t("pages.leaderboardTitle"), 2), leaderboardParts(reply)],
+  profile: (_, member) => profileScreen(member),
+  // A member goes home from here.
+  join: (_, __, user) => !user && [el("section", { class: "panel join-panel" }, el("h1", { text: t("join.title") }), el("p", { text: t("join.body") }),
+    el("a", { class: "button", href: SIGN_IN, text: t("join.signUp") }))],
   post: (_, post, user) => [heading(t("post.conversationTitle")), card(post, user, OPENING), heading(t("post.repliesTitle"), 2),
     post.replies?.length ? el("div", { class: "post-list replies-list" }, post.replies.slice(0, MOST_REPLIES).map((reply) => card(reply, user, CARD)))
       : el("p", { class: "empty-state", text: t("post.noReplies") })],
@@ -102,6 +128,9 @@ const FIRST_READS = Object.freeze({
   home: (route) => feedPath({ view: viewOf(route, ownMenu(null, true)) }),
   category: ({ board, view }) => feedPath({ board, view }),
   mine: (_, user) => user && feedPath({ mine: 1 }),
+  bookmarks: ({ folder }, user) => user && !folder && "/api/me/bookmarks",
+  leaderboard: leaderboardAddress,
+  profile: ({ username }) => `/api/users/${encodeURIComponent(username)}`,
   post: ({ id }) => Number.isSafeInteger(id) && `/api/posts/${id}`,
 });
 

@@ -44,6 +44,7 @@ import { createGate, identityList, isGreen } from "./gate.js";
 import { createGit, resolveCommit } from "./gate/git.js";
 import { NO_FREE_SLOT, UNKNOWN_MIGRATION } from "./cloudflare/config.js";
 import { cloudflarePlatform, doctor } from "./platform-cf.js";
+import { requireWayIn } from "./reach.js";
 import { acknowledged, directReason, isOurs, plainDeploy, readIdentity, SITES } from "./route.js";
 import { smoke } from "./smoke.js";
 import { VERSION_CHECK } from "./smoke/checks-deployment.js";
@@ -307,6 +308,7 @@ async function main(args) {
   const site = SITES[accounts ? "accounts" : env === "beta" ? "beta" : "production"];
   if (examine) return printChecks(await doctor(cloudflareOptions(site, root))) ? 0 : 1;
   requireIntent(process.env, site.beta, byHand, site.branch);
+  await requireWayIn(site.origin);
   if (!accounts) buildAnubis(root);
   const why = directReason(git(root, "log", "-1", "--format=%B"));
   if (why) return await releaseDirect(site, root, cloudflareOptions(site, root), why);
