@@ -161,7 +161,7 @@ test("a profile: badges, status, pins, the ban line, links and what a guest, a m
     await says(top.locator(".profile-next-badge span"), say("profile.nextBadge", { badge: say("profile.badgeStandard"), done: 19, goal: 20 }));
     await says(top.locator(".avatar-pending-badge"), say("profile.avatarAwaitingReview"));
     await says(main(page).locator(".profile-wall .empty-state"), say("wall.emptyViewer"));
-    assert.equal(await recent.locator("[data-action=profile-pin]").count(), 2, "the pinned one can't be pinned twice");
+    await eventually("the pinned one can't be pinned twice", async () => await recent.count() === 3 && await recent.locator("[data-action=profile-pin]").count() === 2);
     await recent.nth(1).locator("[data-action=profile-pin]").click();
     await eventually("pinned", () => lastSent(asked)?.[0] === "PUT /api/me/profile-pin");
     assert.deepEqual(lastSent(asked)[1], { postId: 32 });
@@ -174,8 +174,8 @@ test("a profile: badges, status, pins, the ban line, links and what a guest, a m
     hasSummary = false;
     await show({ postsCount: 10_000 }, own);
     await says(main(page).locator(".recent-threads .empty-state"), say("profile.threadsEmpty"));
-    await eventually("no numbers to show", async () => await main(page).locator(".user-summary, .user-summary-slot:not(:empty)").count() === 0);
-    assert.equal(await main(page).locator(".user-summary-slot").count(), 1, "only the place for the year's look back is left");
+    await eventually("no numbers to show, only the place for the year's look back", async () =>
+      await main(page).locator(".user-summary, .user-summary-slot:not(:empty)").count() === 0 && await main(page).locator(".user-summary-slot").count() === 1);
     await says(top.locator(".profile-next-badge"), say("profile.topBadge"));
 
     await show({}, ME);
