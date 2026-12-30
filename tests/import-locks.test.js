@@ -51,7 +51,8 @@ async function closedTopics(reader, text) {
 
 /** The dump with one more column, one value for each row of that INSERT. */
 function withColumn(dump, table, column, values) {
-  const insert = new RegExp(`INSERT INTO \`?${table}\`? \\([^]*?\\);`).exec(dump)[0];
+  const start = [`INSERT INTO ${table} (`, `INSERT INTO \`${table}\` (`].map((text) => dump.indexOf(text)).find((at) => at >= 0);
+  const insert = dump.slice(start, dump.indexOf(");", start) + 2);
   const [head, body] = insert.split(/ VALUES\s*/);
   const rows = body.slice(0, -1).split(/\),\s*(?=\()/).map((row) => row.replace(/\)$/, ""));
   assert.equal(rows.length, values.length, `${table} has ${rows.length} rows`);
@@ -85,7 +86,7 @@ test("Flarum: a discussion the Lock extension locked is closed", async () => {
 
 test("NodeBB: a locked topic is closed, its replies aren't marked", () => {
   const convert = (locked, topicStart) => convertPost(
-    { pid: 7, tid: 1, uid: 0, content: "<p>hi</p>", timestamp: 1_700_000_000_000 },
+    { pid: 7, tid: 1, uid: 0, content: "<p>hi</p>", timestamp: 1700000000000 },
     { baseUrl: "https://nbb.example.invalid", unit: { tid: 1, placeId: "2", locked }, place: "General", title: "Hi", topicStart },
   ).post.locked;
   assert.deepEqual([convert(true, null), convert(true, "6"), convert(false, null)], [true, undefined, undefined]);
