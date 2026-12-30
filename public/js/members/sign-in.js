@@ -258,6 +258,9 @@ function signUpPanel(questions) {
   ], t("join.signUp"))), "#signup-password");
 }
 
+const signUpFailed = () => panel(t("auth.signUpTitle"), t("common.unknownError"),
+  el("button", { type: "button", class: "button button-secondary", text: t("app.reload"), on: { click: () => location.reload() } }));
+
 async function signUp(sent, text, values) {
   const { holdSignUp, readBirth } = await aboutYou();
   const age = readBirth(text);
@@ -314,8 +317,10 @@ async function signInPage({ main: root, user, signal }) {
     root.append(resetPanel());
     return;
   }
-  const questions = await aboutYou();
-  if (!signal.aborted) root.append(signInPanel(), signUpPanel(questions));
+  root.append(signInPanel());
+  // Signing in has to work without the sign-up form.
+  const signUpPart = await aboutYou().then(signUpPanel, signUpFailed);
+  if (!signal.aborted) root.append(signUpPart);
 }
 
 // ---- the first owner --------------------------------------------------------------------------

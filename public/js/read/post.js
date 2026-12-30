@@ -109,6 +109,8 @@ async function suggested(postId, signal) {
 
 async function post({ main, route, user, signal }) {
   const [opened, tools] = await Promise.all([api(`/api/posts/${route.id}`, { signal }), isStaff(user) ? staffTools() : null]);
+  // Left before the staff tools were here: the page belongs to something else now.
+  if (signal.aborted) return;
   const { id, parent } = opened;
   const locked = opened.locked === true && !isStaff(user);
   const starterId = opened.author?.id ?? null;
