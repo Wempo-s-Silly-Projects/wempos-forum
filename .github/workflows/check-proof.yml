@@ -39,10 +39,11 @@ jobs:
       fail-fast: false
       max-parallel: 4 # the whole account shares 20, and other checks wait in line
       matrix:
-        # Only two rounds of bugs for now: they replace two that got stuck.
-        include:
-          - { kind: seed, shard: 1, shards: 6 }
-          - { kind: seed, shard: 4, shards: 6 }
+        # Only the bugs for now: the 500 commits passed, and what changed since
+        # can only make the quick check pick more tests.
+        kind: [seed]
+        shard: [1, 2, 3, 4, 5, 6]
+        shards: [6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
