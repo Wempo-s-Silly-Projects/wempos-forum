@@ -297,6 +297,29 @@ test("with every extra switched on: the pages, reactions, the answer and staff's
   await open(owner, await published.getAttribute("href"));
   assert.match(await page.locator("#main-content").textContent(), /tomorrow/);
 
+  // Left while the staff tools still load: that post must not land on the next page.
+  const quick = await visitor({ storageState: await page.context().storageState(), serviceWorkers: "block" });
+  follow(quick.page);
+  let letGo;
+  const held = new Promise((resolve) => { letGo = resolve; });
+  await quick.page.route("**/js/read/thread-staff.js*", async (route) => { await held; await route.continue(); });
+  await open(quick, "/rules");
+  const answered = quick.page.waitForResponse((response) => new URL(response.url()).pathname === `/api/posts/${post.id}`);
+  const asked = quick.page.waitForRequest("**/js/read/thread-staff.js*");
+  await quick.page.evaluate((path) => {
+    document.querySelector("#main-content").append(Object.assign(document.createElement("a"), { href: path, id: "to-post", textContent: "post" }));
+    document.querySelector("#to-post").click();
+  }, `/posts/${post.id}`);
+  await Promise.all([answered, asked]);
+  await quick.page.goBack();
+  await quick.page.locator("#main-content > :is(h1, h2, section, nav, article)").first().waitFor();
+  const arrived = quick.page.waitForResponse("**/js/read/thread-staff.js*");
+  letGo();
+  await arrived;
+  await quick.page.waitForTimeout(300);
+  assert.equal(await quick.page.locator(`article[data-post-id="${post.id}"], form[data-form=reply]`).count(), 0);
+  await quick.close();
+
   for (const id of EXTRAS) await owner.expectStatus(200, "PUT", "/api/admin/modules", { id, enabled: false });
   // The other specs sign in as the owner too, without a second step.
   await owner.expectStatus(200, "POST", "/api/me/totp/disable", { code: await totpAt(secret, Math.floor(Date.now() / 1000)) });

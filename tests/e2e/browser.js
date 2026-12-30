@@ -211,10 +211,11 @@ export class Person {
   // beats the browser's own [hidden] rule, and then it quietly stays there.
   // The emoji credit shows on purpose (public/fonts/twemoji/twemoji.css).
   // A page that moves on while it is being read gets read again once it's there.
+  // A menu that opens between being found and being measured isn't hidden any more.
   async checkHidden(looksLeft = 3) {
     if (this.page.isClosed()) return;
     const shown = await this.page.locator('[hidden]:not([hidden="until-found"], [data-emoji-credit])').evaluateAll((elements) =>
-      elements.filter((element) => element.getClientRects().length > 0)
+      elements.filter((element) => element.hasAttribute("hidden") && element.getClientRects().length > 0)
         .map((element) => element.cloneNode(false).outerHTML.slice(0, 160)))
       .catch((error) => {
         if (looksLeft > 1 && String(error).includes("Execution context was destroyed")) return null;
