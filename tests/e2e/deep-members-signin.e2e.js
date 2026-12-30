@@ -109,7 +109,9 @@ test("a new password or signing out elsewhere ends other sessions and passkeys, 
       assert.equal((await security(person)).otherSessions, 1, "a session that ran out still counts");
 
       await addPasskey(id);
-      assert.equal((await does(person, "POST", "/api/me/sessions/sign-out-others")).signedOut, 2);
+      // Any sign-in on the forum sweeps run-out sessions away, so do it here: then there's one left to count.
+      await changeRows(["DELETE FROM sessions WHERE user_id = ? AND expires_at <= ?", id, nowSeconds()]);
+      assert.equal((await does(person, "POST", "/api/me/sessions/sign-out-others")).signedOut, 1);
       assert.equal(await whoAmI(other), null, "the other browser is still signed in");
       assert.equal(await whoAmI(person), username);
       assert.equal(await passkeysOf(id), 0, "a passkey still opens the account");

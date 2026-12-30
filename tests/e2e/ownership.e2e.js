@@ -118,6 +118,9 @@ test("the forum changes hands only when both say yes, and the key brings the old
   };
 
   await offer();
+  const { offer: { expiresAt } } = await owner.expectStatus(200, "GET", "/api/ownership");
+  const hoursLeft = (Date.parse(expiresAt) - Date.now()) / 3_600_000;
+  assert.ok(hoursLeft > 167 && hoursLeft < 169, `an offer is open for a week, not ${hoursLeft} hours`);
   await owner.page.locator('[data-action="ownership-cancel"]').click();
   await say(owner, "the offer is gone");
   assert.equal(await (await security(heir)).count(), 0, "an offer that was taken back is gone for the admin");

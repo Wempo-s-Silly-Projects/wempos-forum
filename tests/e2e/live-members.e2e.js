@@ -82,6 +82,7 @@ test("a reply typed in one browser shows up in the others within a second, no re
   for (const person of [reader, guest]) {
     assert.equal(await person.page.evaluate(() => globalThis.stillHere), true, "no reload");
     assert.equal(await person.page.locator(".replies-list > article.post-card").count(), 2, "each reply once");
+    assert.equal(await person.page.locator("main .empty-state").count(), 0, "the first reply takes the place of 'no replies yet'");
     await person.expectClean("live replies");
   }
   assert.equal(await reader.page.inputValue(`#reply-${root}-body`), "a draft i am still writing");

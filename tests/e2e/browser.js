@@ -33,6 +33,7 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright";
 import { saveTouched, watchTouches } from "./coverage.js";
 import { libraryFile } from "./libraries.js";
@@ -44,6 +45,9 @@ export const SETUP_SECRET = process.env.E2E_SETUP_SECRET ?? "";
 export const PASSWORD = "correct horse battery staple 42";
 // Each wait is bounded; a step that needs longer is a fault, not a flake.
 export const STEP_MS = 10_000;
+// Every request answered up to this much late, at random, on pages three times
+// slower (scripts/e2e.js): finds checks that look before the page is done.
+const LATE_MS = Number(process.env.E2E_LATE_MS ?? 0);
 
 const TYPES = {
   js: "text/javascript", mjs: "text/javascript", css: "text/css", json: "application/json", wasm: "application/wasm",
@@ -138,11 +142,13 @@ export class Person {
     const context = await launched.newContext({ userAgent, locale: "en-US", timezoneId: "UTC", reducedMotion: "reduce", ...(storageState ? { storageState } : {}) });
     context.setDefaultTimeout(STEP_MS);
     const page = await context.newPage();
+    if (LATE_MS > 0) await (await context.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: 3 });
     const person = new Person(name, context, page);
     unsaved.add(person.save);
     await watchTouches(context, page, (key) => { person.touched.push(key); });
     await context.route(() => true, async (route) => {
       const url = route.request().url();
+      if (LATE_MS > 0) await delay(Math.random() * LATE_MS);
       if (url.startsWith(BASE_URL) || (ADMIN_URL && url.startsWith(ADMIN_URL)) || url.startsWith("data:") || url.startsWith("blob:")) {
         const file = await plainFile(route.request());
         return file ? route.fulfill(file) : route.fallback();

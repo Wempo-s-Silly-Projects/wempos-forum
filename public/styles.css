@@ -1368,9 +1368,14 @@ dialog h2 {
   font-size: 0.9rem;
 }
 /* Wave 5.14 F3: "Actual size" — the image drops its viewport cap and the
-   dialog scrolls instead; the toggle sits beside the close button. */
+   dialog scrolls instead; the toggle sits beside the close button. The
+   buttons hold on to the window then: a tiny picture would cut them off and
+   a huge one would scroll them away. */
 .attachment-lightbox[data-size="actual"] {
   overflow: auto;
+}
+.attachment-lightbox[data-size="actual"] > :is(.lightbox-close, .lightbox-step, .lightbox-size, .lightbox-fullscreen, .lightbox-counter) {
+  position: fixed;
 }
 .attachment-lightbox[data-size="actual"] img,
 .attachment-lightbox[data-size="actual"] canvas {
@@ -2439,6 +2444,10 @@ mark.search-hit {
 .leaderboard-table th:nth-child(2),
 .leaderboard-table td:nth-child(2) { text-align: start; overflow-wrap: anywhere; }
 .leaderboard-table tbody tr:last-child td { border-bottom: 0; }
+@media (max-width: 40rem) {
+  .leaderboard-table { display: block; overflow-x: auto; }
+  .leaderboard-table th, .leaderboard-table td { padding-inline: 0.4rem; }
+}
 .leaderboard-rank {
   font-weight: 800;
   color: var(--muted);
@@ -3437,7 +3446,7 @@ mark.search-hit {
   align-items: start;
   margin-block: 1rem 0.5rem;
 }
-.settings-panes { display: grid; gap: 1.5rem; min-width: 0; }
+.settings-panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; min-width: 0; }
 .settings-tabs {
   position: sticky;
   top: 1rem;
@@ -3776,6 +3785,7 @@ mark.search-hit {
   border-radius: 0.6rem;
   background: var(--paper);
   box-shadow: 3px 4px 0 var(--paper-shadow);
+  min-width: 0;
   max-width: 34rem;
 }
 .thread-more-panel[hidden],

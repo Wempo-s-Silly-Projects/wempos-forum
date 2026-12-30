@@ -22,7 +22,7 @@ permissions:
   contents: read
 
 jobs:
-  # The specs shared out over seven machines, each with a forum of its own
+  # The specs shared out over eight machines, each with a forum of its own
   # (tests/e2e/parts.js), so the whole check fits in ten minutes.
   parts:
     name: Browser part ${{ matrix.part }}
@@ -30,7 +30,7 @@ jobs:
       # One red part shouldn't hide what the others find.
       fail-fast: false
       matrix:
-        part: ["1/7", "2/7", "3/7", "4/7", "5/7", "6/7", "7/7"]
+        part: ["1/8", "2/8", "3/8", "4/8", "5/8", "6/8", "7/8", "8/8"]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -97,4 +97,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'browser-coverage-*' --dir covered
-          node scripts/e2e-coverage.js covered 7
+          node scripts/e2e-coverage.js covered 8

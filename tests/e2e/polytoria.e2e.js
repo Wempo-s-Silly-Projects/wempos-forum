@@ -78,6 +78,7 @@ test("an endless script ends by itself, and Stop ends it sooner", async () => {
   await panel.locator(".polytoria-status", { hasText: "running" }).waitFor();
   await panel.locator(".polytoria-stop").click();
   await panel.locator(".polytoria-status", { hasText: "stopped" }).waitFor();
+  assert.equal(await panel.locator(".polytoria-run").evaluate((node) => node === node.ownerDocument.activeElement), true, "the keyboard is lost when Stop goes away");
   assert.equal(await page.locator(FRAME).count(), 0);
 });
 
