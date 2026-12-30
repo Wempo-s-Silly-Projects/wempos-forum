@@ -27,8 +27,9 @@ the `MEDIA` binding, it is 0.
 **Leaving step 4:** go to step 3 (2 and 1 also work) with
 `MEDIA_RESTORE = "yes"`. Images that only live in R2 keep being served from R2
 while the cron writes them back into D1. Don't go to step 0, and don't remove
-the `MEDIA` binding, until the restore is done: at 0 an image that has only
-its marker left is a 404. It is done when all three of these are 0:
+the `MEDIA` binding, until the restore is done: at 0 the restore job doesn't
+run, and without the binding an image that has only its marker left is a 404.
+It is done when all three of these are 0:
 
 ```sql
 SELECT COUNT(*) FROM r2_attachment_objects o WHERE NOT EXISTS
@@ -38,8 +39,8 @@ SELECT COUNT(*) FROM r2_gif_objects o WHERE NOT EXISTS
 SELECT COUNT(*) FROM users WHERE length(avatar_data) = 0 OR length(pending_avatar_data) = 0;
 ```
 
-**Previews** share beta's database and bucket but run at step 0. Once beta is
-at step 4, images that only live in R2 are 404s in a Preview. Nothing is lost.
+**Previews** share beta's database and bucket but run at step 0. Images that
+only live in R2 are still read from there.
 
 ## Before each step
 
@@ -58,9 +59,9 @@ at step 4, images that only live in R2 are 404s in a Preview. Nothing is lost.
 
 | Kind | Code | R2 key | Ledger table |
 |---|---|---|---|
-| Attachments | `api/attachment-media.ts` | `attachments/<id>` | `r2_attachment_objects` (0142) |
-| GIFs | `api/gif-media.ts` | `gifs/<id>` | `r2_gif_objects` (0144) |
-| Avatars | `api/avatar-media.ts` | `avatars/<user id>/v/<version>` | `r2_avatar_objects` (0145) |
+| Attachments | `api/attachment-media.js` | `attachments/<id>` | `r2_attachment_objects` (0142) |
+| GIFs | `api/gif-media.js` | `gifs/<id>` | `r2_gif_objects` (0144) |
+| Avatars | `api/avatar-media.js` | `avatars/<user id>/v/<version>` | `r2_avatar_objects` (0145) |
 
 - **Ledger:** a row means R2 holds this image, with the size and SHA-256 that
   R2 itself confirmed after the upload. Nothing is ever read from R2 without
@@ -75,7 +76,17 @@ at step 4, images that only live in R2 are 404s in a Preview. Nothing is lost.
   these are called, from D1 rows.
   The picture scanner looks in D1 first and calls these when it finds only a
   marker; if R2 can't answer, it waits and asks again the next minute.
-- **Deleting:** `drainDeletions` in `api/core/media-store.ts` is the only code
+- **Rebuilding a table:** the ledgers have no foreign key, so a migration that
+  makes `attachments` or `gifs` again (new table, copy, `DROP`, rename) leaves
+  their ledgers alone. It does drop the table's triggers and, through the
+  foreign keys the chunk tables do have, every chunk: copy the chunks out and
+  back in the same migration, and make the triggers again. A test in
+  `tests/r2-attachments.test.js` fails when one is missing. Rebuilding a table
+  above them (`posts` or `users`) is different: that cascade does run the
+  triggers, so it empties the ledgers and queues every object for deletion.
+  Such a migration must also copy the three `r2_*_objects` tables out and back
+  and empty `r2_deletions` of the keys it added.
+- **Deleting:** `drainDeletions` in `api/core/media-store.js` is the only code
   that deletes from R2. Removing the D1 row in any way removes the ledger row,
   and a trigger queues the object in `r2_deletions`. The cron deletes it
   within a minute or so, and only if nothing in D1 names it any more.
@@ -84,7 +95,7 @@ at step 4, images that only live in R2 are 404s in a Preview. Nothing is lost.
   D1, the object is deleted. Otherwise the entry waits. Never delete an object
   straight after a failed write: D1 can report an error for a write that went
   through, and from step 4 the object may be the only copy.
-- **The cron job** (`api/media-tick.ts`) handles a few images of one kind a
+- **The cron job** (`api/media-tick.js`) handles a few images of one kind a
   minute, and the kind that goes first takes turns. It writes its place to the
   `r2_*copy_state` tables before it starts, so a tick that dies can't repeat
   the same image forever. After a full pass it rests a day, or ten minutes if
@@ -133,51 +144,16 @@ has 100,000 a day). The year-long `immutable` cache is what keeps that down.
 
 | Content | Where | Size cap |
 |---|---|---|
-| Post and reply attachments | chunked across `attachment_chunks` (`api/attachments.js`) | 10 MiB each, up to 3 per post |
-| GIF gallery | chunked across `gif_chunks` (`api/gifs.js`) | 10 MiB |
-| Avatars | `users.avatar_data` and `users.pending_avatar_data` (`api/avatars.js`) | 1 MiB |
+| Community emoji | `community_emoji.data` (`api/community-emoji.js`) | 128 KiB, 1,000 max |
+| DM group images | `dm_image_chunks` (migration 0044) | chunked |
 
 Both were empty on beta on 2026-12-26. `gc_attachment_chunks` is left over
 from the old group chat; nothing in this repo reads it.
 
 ## Production, when it's time
 
-Attachments are content-addressed: each one is looked up by its SHA-256 (`approvedCopyOf` in `api/attachments.js`), and a missing file is a normal 404, never a crash. So R2 can become the place the bytes come from while D1 keeps all the metadata (status, hashes, moderation state). Only the byte source changes.
-
-## Step 0: turn it on
-
-1. Create the bucket: `pnpm exec wrangler r2 bucket create wempo-forum-media`
-2. Uncomment the `[[r2_buckets]]` block in `wrangler.toml` (binding `MEDIA`).
-3. Deploy with `pnpm run deploy`. The binding exists, but nothing uses it yet.
-
-## Step 1: copy existing bytes into R2
-
-| Content | R2 key | Source |
-|---|---|---|
-| Attachment | `attachments/<attachment-id>` | `attachment_chunks`, in `seq` order |
-| GIF | `gifs/<gif-id>` | `gif_chunks`, in `seq` order |
-| Approved avatar | `avatars/<user-id>/<avatar-version>` | `users.avatar_data` |
-| Pending avatar | `avatars/<user-id>/pending-<version>` | `users.pending_avatar_data` |
-
-Write a backfill script in `scripts/` that pages through each source and `put`s the bytes. It should be safe to re-run (a repeat `put` just overwrites) and able to resume where it stopped. Spot-check a few objects with `pnpm exec wrangler r2 object get` afterwards.
-
-## Step 2: new uploads go to R2
-
-- Attachments (`storePictures` in `api/attachment-intake.js`): after the image is sanitized, `put` it to R2 instead of inserting chunks. Keep the `attachments` metadata row exactly as it is, so moderation doesn't change.
-- GIF uploads (`api/gifs.js`) and avatar uploads (`api/avatars.js`): same idea, with metadata staying in D1.
-- Everywhere bytes get deleted (post deletion, rejected attachments or avatars, account deletion), also delete the R2 object. A missed delete just leaves an orphaned object, not visible content.
-- Keep the current size caps for this step so it's a storage-only change.
-
-## Step 3: serve from R2, with D1 as a fallback
-
-- `attachmentBytes` and `gifBytes` (`api/attachments.js`): try R2 first, fall back to the D1 chunks, then 404.
-- the avatar reads (`api/avatars.js`): try R2, then the D1 columns.
-- Leave `imageResponse` (`api/core/images.js`) alone so the response headers stay the same.
-
-## Step 4: clean up
-
-Once nothing has needed the D1 fallback for a good while, stop writing chunks, add a migration that drops the chunk tables and avatar blob columns, and sweep orphaned R2 objects. Only delete D1 bytes at this point.
-
-## Rolling back
-
-D1 keeps the metadata the whole time, so every step can be undone: comment the binding back out and the D1 path serves again. Don't run step 4 until R2 has been running without problems for a while.
+1. Settle the bucket name. An unused `wempo-forum-media` already exists with
+   152 objects of unknown origin: don't touch it.
+2. Wempo's OK, in his own words, for switching R2 on.
+3. Apply 0142 to 0145, bind the bucket as `MEDIA`, ship at step 0, then go up
+   the steps as on beta.

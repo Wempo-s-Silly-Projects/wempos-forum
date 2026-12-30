@@ -24,12 +24,14 @@
 // A post is sent as JSON, or as a form when it has files. An upload is
 // stripped of its metadata and waits for staff, unless staff wrote the post or
 // those exact bytes were approved before. GIFs are stored as a reference.
+import { ledgerUpsert, storeUploadInR2 } from "./attachment-media.js";
 import { approvedCopyOf } from "./attachments.js";
 import { sha256Hex } from "./core/crypto.js";
 import { db, nowSeconds, rows } from "./core/db.js";
 import { HttpError, fail, isMultipartRequest, readJson, readLimitedBody, withoutZerosFirst } from "./core/http.js";
 import { assertPictureAllowed } from "./core/image-scan.js";
 import { createAvatarVersion, imageChunks, imageDimensionsStatement, inspectImageUpload, sniffImageMime } from "./core/images.js";
+import { r2Only } from "./core/media-store.js";
 import { isAdminOrOwner, jsonBytesFor } from "./core/roles.js";
 
 const MAX_PICTURES = 3;
@@ -117,8 +119,11 @@ export async function readComposed(request, env, user, earlierPostId = null) {
   return { fields, files, gifs: await pickedGifs(env, gifIds, earlierPostId), pictures: files.length + gifIds.length, hasUpload: true };
 }
 
-function fileStatements(database, { postId, authorId, now }, file) {
+async function fileStatements(env, { postId, authorId, now }, file) {
+  const database = db(env);
   const id = crypto.randomUUID();
+  // Into R2 before the row exists, or not at all (docs/r2-migration.md).
+  const inR2 = await storeUploadInR2(env, id, file.bytes, file.hash);
   return [
     // Staff may have taken the picture down since it was looked up.
     database.prepare(
@@ -128,9 +133,13 @@ function fileStatements(database, { postId, authorId, now }, file) {
     ).bind(id, postId, authorId, now, file.approved ? 1 : 0, file.hash, createAvatarVersion(), file.mime, file.hash),
     imageDimensionsStatement(database, file.hash, file),
     // Its own bytes, even when they were approved before: the other copy can go.
-    ...imageChunks(file.bytes).map((bytes, seq) => database.prepare(
-      "INSERT INTO attachment_chunks (attachment_id, kind, seq, data) SELECT id, status, ?, ? FROM attachments WHERE id = ?",
-    ).bind(seq, bytes, id)),
+    // When R2 is the only home, an empty chunk still marks the row as having a picture.
+    ...(inR2 && r2Only(env)
+      ? [database.prepare("INSERT INTO attachment_chunks (attachment_id, kind, seq, data) SELECT id, status, 0, X'' FROM attachments WHERE id = ?").bind(id)]
+      : imageChunks(file.bytes).map((bytes, seq) => database.prepare(
+        "INSERT INTO attachment_chunks (attachment_id, kind, seq, data) SELECT id, status, ?, ? FROM attachments WHERE id = ?",
+      ).bind(seq, bytes, id))),
+    inR2 && ledgerUpsert(database, id, file.bytes.length, file.hash),
   ].filter(Boolean);
 }
 
@@ -146,9 +155,12 @@ const gifStatement = (database, { postId, authorId, now }, gif) => database.prep
 export async function storePictures(env, postId, authorId, { files, gifs }) {
   const database = db(env);
   const owner = { postId, authorId, now: nowSeconds() };
+  const uploads = [];
+  // One at a time: three big pictures at once are a lot of memory.
+  for (const file of files) uploads.push(...await fileStatements(env, owner, file));
   try {
     await database.batch([
-      ...files.flatMap((file) => fileStatements(database, owner, file)),
+      ...uploads,
       ...gifs.map((gif) => gifStatement(database, owner, gif)),
     ]);
   } catch (error) {

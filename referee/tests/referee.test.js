@@ -23,6 +23,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { plainWords } from "../lib/args.js";
 import { applyTriage, diffRecordings } from "../lib/compare.js";
 import { openDatabase } from "../lib/d1.js";
 import { EPOCH_MS, setClock } from "../lib/determinism.js";
@@ -204,4 +205,9 @@ test("spaces go around every text in a body, or nowhere", () => {
   assert.equal(withSpaces('{"a":"x","b":["y",1]}'), '{"a":"  x ","b":["  y ",1]}');
   assert.equal(withSpaces('{"a":1}'), null);
   assert.equal(withSpaces("not json"), null);
+});
+
+test("an option's value is never taken for the name of a run", () => {
+  assert.deepEqual(plainWords(["--base", "abc123", "my-run", "--quick"]), ["my-run"]);
+  assert.deepEqual(plainWords(["one", "two", "--quick"]), ["one", "two"]);
 });
