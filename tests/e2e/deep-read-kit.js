@@ -30,7 +30,7 @@ export const now = () => Math.floor(Date.now() / 1000);
 
 /** The forum's own answer to a person's request; anything but `status` is wrong. Answers its data. */
 export async function asks(person, method, path, body = {}, status = 200) {
-  if (status >= 400) person.allow({ method, path: new RegExp(`^${path.split("?")[0].replace(/[.]/g, "\\.")}$`), status });
+  if (status >= 400) person.allow({ method, path: new RegExp(`^${path.split("?")[0].replace(/[\\^$.*+?()[\]{}|]/g, String.raw`\$&`)}$`), status });
   const answer = await callAs(person, method, path, body);
   assert.equal(answer.status, status, `${method} ${path} ${JSON.stringify(body).slice(0, 200)}: ${JSON.stringify(answer.data)?.slice(0, 300)}`);
   return answer.data;
@@ -66,7 +66,7 @@ export async function putPosts(posts) {
 
 /** A page as text, the way a feed reader or a robot asks for it. `at` is where it ended up. */
 export async function textOf(person, path, headers = {}) {
-  person.allow({ path: new RegExp(`^${path.split("?")[0].replace(/[.]/g, "\\.")}$`), status: 404, maybe: true });
+  person.allow({ path: new RegExp(`^${path.split("?")[0].replace(/[\\^$.*+?()[\]{}|]/g, String.raw`\$&`)}$`), status: 404, maybe: true });
   return person.page.evaluate(async ([address, wanted]) => {
     const answer = await fetch(address, { headers: wanted, cache: "no-store" });
     return { status: answer.status, text: await answer.text(), at: new URL(answer.url).pathname + new URL(answer.url).search };
