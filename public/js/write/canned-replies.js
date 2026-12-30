@@ -19,13 +19,10 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Canned replies: saved answers that staff keep (module discourse-templates).
-// The one you pick goes in behind your own words, never over them.
-import { api } from "../core/api.js";
+// This is the panel behind their button (toolbar.js), fetched when it opens.
 import { el } from "../core/dom.js";
 import { t } from "../core/i18n.js";
 import { maskSpoilers } from "../shared/markdown-core.js";
-import { replaceRange } from "./field.js";
-import { popupButton } from "./popup.js";
 import { oneLine } from "./snippet.js";
 
 const PREVIEW_CHARS = 140;
@@ -45,7 +42,8 @@ export function previewOf(body) {
   return line.length > PREVIEW_CHARS ? `${line.slice(0, PREVIEW_CHARS - 1)}…` : line;
 }
 
-function draw({ replies, canManage }, pick) {
+/** What's in the panel. pick: gets the reply somebody chose. */
+export function drawReplies({ replies, canManage }, pick) {
   const search = el("input", { type: "search", class: "canned-replies-search", "aria-label": t("cannedReplies.search"), placeholder: t("cannedReplies.search") });
   const status = el("p", { class: "canned-replies-empty muted", role: "status" });
   const list = el("ul", { class: "canned-replies-list" });
@@ -72,21 +70,3 @@ function draw({ replies, canManage }, pick) {
   paint();
   return [search, status, list];
 }
-
-export const cannedButton = (field) => popupButton({
-  name: "canned-replies",
-  buttonClass: "composer-tool-canned",
-  sign: "📋",
-  label: t("modules.label.cannedReplies"),
-  tooltip: t("cannedReplies.tooltip"),
-  title: t("modules.label.cannedReplies"),
-  // Fresh every time: staff may have just added one.
-  load: () => api("/api/canned-replies"),
-  failed: (error) => error.message || t("cannedReplies.loadFailed"),
-  draw: (answer, close) => draw(answer, (reply) => {
-    close();
-    replaceRange(field, field.selectionEnd, field.selectionEnd, reply.body);
-    // Only a counter for the staff.
-    api(`/api/canned-replies/${reply.id}/use`, { method: "POST" }).catch(() => {});
-  }),
-});
