@@ -58,14 +58,14 @@ Fedora: `sudo dnf install git age curl libatomic`.
 Then, on all of them, pnpm (never npm or npx):
 
 ```bash
-curl -fsSL https://get.pnpm.io/install.sh | env PNPM_VERSION=12.29.0 sh -
+curl -fsSL https://get.pnpm.io/install.sh | env PNPM_VERSION=12.30.1 sh -
 ```
 
 **Close the Terminal and open a new one**, so it finds pnpm. Then:
 
 ```bash
 pnpm runtime set node 24 -g
-pnpm --version        # 12.29.0
+pnpm --version        # 12.30.1
 node --version        # v24-something
 ```
 
