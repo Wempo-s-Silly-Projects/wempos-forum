@@ -89,9 +89,16 @@ export function isChallenge(reply) {
   return reply.status === 401 && record(jsonValue(reply.text))?.error === CHALLENGE_ERROR;
 }
 
+// Cloudflare's own page for a visitor the zone's firewall blocks. The site never
+// saw the request.
+export function isFirewall(reply) {
+  return reply.status === 403 && reply.type === "text/html" && /<title>[^<]*\| Cloudflare<\/title>/i.test(reply.text);
+}
+
 // "GET /api/posts: 503 maintenance_mode"
 export function describe(reply) {
-  const reason = isMaintenance(reply) ? "maintenance" : isChallenge(reply) ? "Anubis challenge" : errorCode(reply);
+  const reason = isMaintenance(reply) ? "maintenance" : isChallenge(reply) ? "Anubis challenge"
+    : isFirewall(reply) ? "Cloudflare's firewall" : errorCode(reply);
   return `${reply.label}: ${reply.status}${reason ? " " + reason : ""}`;
 }
 
