@@ -29,7 +29,7 @@ import { TERMS } from "./legal/terms.js";
 
 const PREFIX = "/api/legal/";
 /** The date on the pages. Change it with any of the texts. */
-export const LEGAL_UPDATED = "2026-12-21";
+export const LEGAL_UPDATED = "2026-12-30";
 export const LEGAL_PAGES = Object.freeze({ terms: TERMS, privacy: PRIVACY, copyright: COPYRIGHT, "take-it-down": TAKE_IT_DOWN });
 
 export function handleLegalRoutes(request, env, url, path, method) {
