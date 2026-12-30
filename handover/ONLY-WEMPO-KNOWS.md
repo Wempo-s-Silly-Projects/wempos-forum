@@ -1,11 +1,12 @@
-# What only Wempo knows (as of 2026-12-26)
+# What only Wempo knows (as of 2026-12-30)
 
 Everything here lives in one head today. Each line says where it should end
 up. Ticked lines are done.
 
 ## Secrets (go in the sealed envelope, SECRETS.md)
 - [ ] The values of the 11 Worker secrets on the live forum, above all
-      `PASSWORD_PEPPER`.
+      `PASSWORD_PEPPER`. That one isn't saved anywhere outside the live site
+      (Wempo, 2026-12-30), so never overwrite or delete it there.
 - [ ] The same for Wempo Accounts, the blog and Wempo Chat, which have their
       own Workers and secrets (and share `RELAY_TOKEN`/`CHAT_LINK_TOKEN`
       with the forum).
@@ -17,16 +18,20 @@ up. Ticked lines are done.
       (an org member already exists besides ItsWempo).
 - [x] Which registrar holds `wempos-forum.com` and when it renews: Cloudflare,
       November 21, 2028 (public records, checked 2026-12-26).
-- [ ] Whether the domain's auto-renew is on.
+- [x] Whether the domain's auto-renew is on: yes (Wempo, 2026-12-30).
 - [ ] Where the newest backup is, for someone who can't use Wempo's Mac.
 - [ ] The email account all of the above resets through.
 - [ ] Resend, Turso and Google Cloud (Tenor) dashboards, if they still matter.
 
 ## Decisions (go in GOVERNANCE.md, or the label on the envelope)
-- [ ] Who the trustee is.
-- [ ] After how many days without word the trustee may open the envelope.
+- [x] Who the trustee is: picked (Wempo, 2026-12-30). The name goes on the
+      envelope's label and to the admins, not in this public file, so nobody
+      can pretend to be them.
+- [x] After how many days without word the trustee may open the envelope: 8
+      (Wempo, 2026-12-30).
 - [ ] What the trustee may do with it: only keep the lights on (restore,
-      rollback, renew), or also ship fixes.
+      rollback, renew), or also ship fixes. Until Wempo says more: only keep
+      the lights on.
 - [ ] Who decides after a month without word.
 - [ ] A code word, so the trustee can tell a real message from a scam. Say it in
       person, don't write it here.
