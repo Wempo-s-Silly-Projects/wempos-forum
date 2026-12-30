@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Small things more than one of the member pages needs.
-import { t, currentLocale } from "../core/i18n.js";
+import { t, currentLocale, currentZone } from "../core/i18n.js";
 import { el } from "../core/dom.js";
 import { maskSpoilers } from "../shared/markdown-core.js";
 
@@ -28,7 +28,7 @@ const EXCERPT_CHARS = 120;
 /** "December 26, 2026", or "" for a date that isn't one. */
 export function longDate(when) {
   const time = when ? new Date(when).getTime() : NaN;
-  return Number.isNaN(time) ? "" : new Intl.DateTimeFormat(currentLocale(), { year: "numeric", month: "long", day: "numeric" }).format(time);
+  return Number.isNaN(time) ? "" : new Intl.DateTimeFormat(currentLocale(), { year: "numeric", month: "long", day: "numeric", timeZone: currentZone() }).format(time);
 }
 
 /** The start of a post on one line, spoilers covered. */

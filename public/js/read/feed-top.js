@@ -68,3 +68,17 @@ export function feedPath({ board, mine, view, before }) {
   const asked = new URLSearchParams(Object.entries({ board, mine, sort: view === "new" ? "new" : null, before }).filter(([, value]) => value)).toString();
   return asked ? `/api/posts?${asked}` : "/api/posts";
 }
+
+// ---- Saved posts
+
+export const FOLDERS = "/api/me/bookmark-folders";
+export const savedPath = (folder) => (folder ? `${FOLDERS}/${Number(folder)}/items` : "/api/me/bookmarks");
+export const folderAddress = (id) => (id ? `/bookmarks?folder=${Number(id)}` : "/bookmarks");
+const folderChip = (label, id, active) => el("a", { class: "feed-view", href: folderAddress(id), "aria-current": active ? "page" : null, text: label });
+
+/** The folders to pick from, and the button for a new one. active: the open folder's id, or null. */
+export const folderRow = (folders, active) => el("div", { class: "saved-filters" },
+  el("nav", { class: "feed-views saved-folders", "aria-label": t("folders.filterLabel") },
+    folderChip(t("folders.allSaved"), null, !active),
+    folders.map(({ id, name }) => folderChip(name, id, Number(id) === active)),
+    el("button", { type: "button", class: "button button-quiet folder-create", data: { action: "folder-create" }, text: t("folders.new") })));
