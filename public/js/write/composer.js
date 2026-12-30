@@ -21,14 +21,13 @@
 // The box you write in: for a post, a reply or a message.
 import { form, textareaField } from "../core/forms.js";
 import { t } from "../core/i18n.js";
-import { moduleOptedIn } from "../core/site.js";
+import { moduleOn, moduleOptedIn } from "../core/site.js";
 import { capsNote } from "./caps.js";
 import { keepDraft } from "./drafts.js";
-import { growWithText } from "./field.js";
+import { attachRichPaste, growWithText } from "./field.js";
 import { longestText } from "./limits.js";
 import { attachMentions } from "./mentions.js";
 import { catchPictures, pictureParts } from "./pictures.js";
-import { attachRichPaste } from "./rich-paste.js";
 import { toolbar } from "./toolbar.js";
 
 const FOR_POSTS = ["post-create", "reply"];
@@ -44,7 +43,7 @@ export function composer({ name, id, label, value = "", maxlength, submitLabel =
     id, name: "body", label, value, rows: 4, maxlength: maxlength ?? longestText(), required: true, counter: true, shortcut: true, help: true,
   });
   const field = box.querySelector("textarea");
-  const whole = form(name, [...fields, box, capsNote(field), ...pictureParts({ withPoll: name === "post-create" })], submitLabel);
+  const whole = form(name, [...fields, box, capsNote(field), ...pictureParts({ withPoll: name === "post-create" && moduleOn("polls") })], submitLabel);
   field.before(toolbar(field));
   attachMentions(field);
   attachRichPaste(field);

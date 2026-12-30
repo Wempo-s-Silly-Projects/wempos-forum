@@ -29,51 +29,23 @@ import { boardBlurb, boardLabel } from "../public/js/core/boards.js";
 import { el, heading, panel } from "../public/js/core/dom.js";
 import { form, inputField } from "../public/js/core/forms.js";
 import { createTranslator, directionOf, matchLocale, pickLocale, t } from "../public/js/core/i18n.js";
-import { chips, profileHref } from "../public/js/core/people.js";
 import { brand, moduleOptedIn, setting } from "../public/js/core/site.js";
 import { isStaff } from "../public/js/core/state.js";
-import { timeTag } from "../public/js/core/time.js";
 import { boardTabs, feedPath, introduction, ownMenu, viewChips, viewOf } from "../public/js/read/feed-top.js";
-import { maskSpoilers } from "../public/js/shared/markdown-core.js";
-import { drawText } from "../public/js/text/draw.js";
-import { hasPlainLinks } from "../public/js/text/plain-links.js";
 import { onPaper } from "./core/paper.js";
+import { PAGE_READS, PAGE_SCREENS } from "./first-screen-pages.js";
+import { CARD, OPENING, card, postList, signInLink, signInPrompt } from "./first-screen-posts.js";
 
-// Enough to fill a phone's screen twice.
-const MOST_CARDS = 10;
 const MOST_REPLIES = 5;
-const CARD = Object.freeze({ characters: 600, blocks: 4 });
-const OPENING = Object.freeze({ characters: 2400, blocks: 16 });
 const MOST_LANGUAGES = 8;
 const SITE_TEXTS = "site-texts";
-const SIGN_IN = "/signin";
-
-// ---- The posts
-
-function byline(author, viewer) {
-  if (!author) return el("div", { class: "post-author" }, el("span", { class: "author-name", text: t("render.removedAccount") }));
-  // The drawing for a member without a picture needs a library.
-  const picture = author.avatarUrl ? el("img", { class: "avatar", src: author.avatarUrl, alt: "" }) : el("span", { class: "avatar", "aria-hidden": "true" });
-  return el("div", { class: "post-author" }, author.role === "owner" ? el("span", { class: "avatar-crowned" }, picture) : picture,
-    el("a", { class: "author-name", href: profileHref(author.username), text: author.username }), chips(author, viewer));
-}
-
-function card(post, viewer, { characters, blocks }) {
-  // Covered first, so a cut can't open a spoiler.
-  const text = maskSpoilers(String(post.body ?? "")).slice(0, characters);
-  return el("article", { class: "post-card" }, el("header", { class: "post-header" }, byline(post.author, viewer), timeTag(post.createdAt, { class: "post-time" })),
-    drawText(text, { plainLinks: hasPlainLinks(post.author) }).elements.slice(0, blocks));
-}
-
-const postList = ({ posts }, viewer, empty = t("render.noPosts")) => (posts.length
-  ? el("div", { class: "post-list" }, posts.slice(0, MOST_CARDS).map((post) => card(post, viewer, CARD))) : el("p", { class: "empty-state", text: empty }));
-
-const signInLink = (kind) => el("a", { class: `button button-${kind}`, href: SIGN_IN, text: t("common.signIn") });
-const passkeyButton = () => el("button", { type: "button", class: "button button-quiet passkey-sign-in", text: t("security.passkeySignIn") });
 
 // ---- The pages: what's on them first, in the order the app has it
 
+const passkeyButton = () => el("button", { type: "button", class: "button button-quiet passkey-sign-in", text: t("security.passkeySignIn") });
+
 const SCREENS = Object.freeze({
+  ...PAGE_SCREENS,
   home(route, feed, user) {
     const menu = ownMenu(user, true);
     return [introduction(), user ? boardTabs("all") : panel(t("auth.doorTitle"), t("auth.signInBody"), signInLink("primary"), passkeyButton()),
@@ -87,7 +59,7 @@ const SCREENS = Object.freeze({
       postList(feed, user, isIdeas ? t("feed.suggestionsEmpty") : t("feed.categoryEmpty", { board: boardLabel(board) }))];
   },
   mine: (_, feed, user) => (user ? [boardTabs("mine"), heading(t("feed.myPosts"), 2), postList(feed, user)]
-    : [heading(t("feed.myPosts"), 2), el("p", { class: "muted", text: t("feed.signInMine") }), signInLink("secondary")]),
+    : signInPrompt(heading(t("feed.myPosts"), 2), t("feed.signInMine"))),
   post: (_, post, user) => [heading(t("post.conversationTitle")), card(post, user, OPENING), heading(t("post.repliesTitle"), 2),
     post.replies?.length ? el("div", { class: "post-list replies-list" }, post.replies.slice(0, MOST_REPLIES).map((reply) => card(reply, user, CARD)))
       : el("p", { class: "empty-state", text: t("post.noReplies") })],
@@ -99,15 +71,18 @@ const SCREENS = Object.freeze({
 });
 
 const FIRST_READS = Object.freeze({
+  ...PAGE_READS,
   home: (route) => feedPath({ view: viewOf(route, ownMenu(null, true)) }),
   category: ({ board, view }) => feedPath({ board, view }),
   mine: (_, user) => user && feedPath({ mine: 1 }),
   post: ({ id }) => Number.isSafeInteger(id) && `/api/posts/${id}`,
 });
 
-/** What the app asks the API for first on this page, or null. metas: what the page's head says about the forum. */
-export const firstRead = (page, metas, user) =>
-  (Object.hasOwn(FIRST_READS, page.name) && onPaper({ metas }, () => FIRST_READS[page.name](page, user))) || null;
+/** What the app asks the API for first on this page. metas: what the page's head says about the forum. */
+export function firstReads(page, metas, user) {
+  const reads = Object.hasOwn(FIRST_READS, page.name) && onPaper({ metas }, () => FIRST_READS[page.name](page, user));
+  return reads ? [reads].flat() : [];
+}
 
 // ---- The reader's language
 
@@ -152,17 +127,17 @@ const MAIN = /(<main id="main-content" class="main-content)("[^>]*>)[\s\S]*?(<\/
 // The API leaves hidden posts out for members. Staff can get them, and a copy in the page is one too many.
 const holdsHidden = (value) => Boolean(value) && typeof value === "object" && (value.visibility === "hidden" || Object.values(value).some(holdsHidden));
 
-/** `html` with the first screen in it, or as it was when there's nothing to paint. answers: the data of the reads that went well, by address. */
-export async function withFirstScreen(html, page, { env, metas, answers, language }) {
+/** `html` with the first screen in it, or as it was when there's nothing to paint. answers: the data of the reads that went well, by address. timeZone: the reader's, when we know it. */
+export async function withFirstScreen(html, page, { env, metas, answers, language, timeZone, url }) {
   const { user = null } = answers["/api/session"] ?? {};
-  const path = firstRead(page, metas, user);
-  const data = path ? answers[path] : {};
-  const isReady = Object.hasOwn(SCREENS, page.name) && answers["/api/session"] && !answers["/api/setup/status"]?.required && data;
-  if (!isReady || isStaff(user) || holdsHidden(data)) return html;
+  const reads = firstReads(page, metas, user).map((path) => answers[path]);
+  const isReady = Object.hasOwn(SCREENS, page.name) && answers["/api/session"] && !answers["/api/setup/status"]?.required && reads.every(Boolean);
+  if (!isReady || isStaff(user) || reads.some(holdsHidden)) return html;
+  const [data = {}, extra] = reads;
   try {
     const translator = await translatorFor(language, env, metas, answers[siteTextsRead(language, metas)]);
-    const screen = onPaper({ metas, translator }, () => {
-      const parts = SCREENS[page.name](page, data, user);
+    const screen = onPaper({ metas, translator: { ...translator, timeZone } }, () => {
+      const parts = SCREENS[page.name](page, data, user, { url, extra });
       return parts && String(el("div", { class: "first-screen", lang: language, dir: directionOf(language) }, parts));
     });
     return screen ? html.replace(MAIN, (_, start, end, close) => `${start}${page.name === "home" ? " home-page" : ""}${end}${screen}${close}`) : html;

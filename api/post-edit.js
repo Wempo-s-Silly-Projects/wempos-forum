@@ -33,11 +33,12 @@ import { assertCanPublish, assertNotBanned, readSession, requireStaff, requireUs
 import { GENERAL_BOARD, SUGGESTIONS_BOARD } from "./core/boards.js";
 import { db, nowSeconds, rows, wroteRow } from "./core/db.js";
 import { isEditWindowOpen, tooOldToEdit, tryQuietEdit } from "./core/edit-rules.js";
+import { hideRepliesUnderUnreadable } from "./core/holds.js";
 import { HttpError, fail, json, rateLimit, readJson, requireRowChanged } from "./core/http.js";
 import { isReply, postIdFrom, requireViewablePost } from "./core/post-access.js";
 import { jsonBytesFor } from "./core/roles.js";
 import { postById } from "./core/shapers.js";
-import { ACTIVE_BAN_SQL } from "./core/visibility.js";
+import { ACTIVE_BAN_SQL, canViewPost } from "./core/visibility.js";
 import { assertNewUserLimits } from "./newuser-limits.js";
 import { afterTextStored, readPostText, reportWatchedWords } from "./post-text.js";
 import { updateSearchIndex } from "./search-index.js";
@@ -48,6 +49,9 @@ const toIso = (seconds) => (seconds === null ? null : new Date(Number(seconds) *
 // Authors reach their own post even while it's hidden, so this doesn't ask
 // whether they can view it.
 const findPost = async (env, user, idText) => (await postById(env, postIdFrom(idText), user.id)) ?? fail(404, "post_not_found");
+
+/** Not theirs to change. One they can't read answers like one that isn't there. */
+const refuseStranger = async (env, user, post, why) => (await canViewPost(env, post, user) ? fail(403, why) : fail(404, "post_not_found"));
 
 async function countWrite(request, env, user) {
   await rateLimit(request, env, "write");
@@ -81,7 +85,7 @@ async function edit(request, env, ctx, idText) {
   const postId = Number(post.id);
   const isAuthor = Number(post.author_id) === user.id;
   const asWiki = await canEditAsWiki(env, request, post, user);
-  if (!isAuthor && !asWiki) fail(403, "only_author_edit");
+  if (!isAuthor && !asWiki) await refuseStranger(env, user, post, "only_author_edit");
   if (!asWiki && !(await isEditWindowOpen(env, request, post.created_at))) throw tooOldToEdit();
   const { body, flagged } = await readPostText(env, request, user, await readJson(request, jsonBytesFor(user.role)));
   await assertNewUserLimits(env, request, user, { body });
@@ -111,18 +115,22 @@ async function history(request, env, ctx, idText) {
  */
 export async function deleteOwnPost(env, user, idText) {
   const post = await findPost(env, user, idText);
-  if (Number(post.author_id) !== user.id) fail(403, "only_author_delete");
+  if (Number(post.author_id) !== user.id) await refuseStranger(env, user, post, "only_author_delete");
   const postId = Number(post.id);
   const reply = isReply(post);
   const database = db(env);
+  const now = nowSeconds();
   const results = await database.batch([
     markDeletedPostsStatement(database, {
       where: reply ? "p.id = ?" : "p.id = ? OR p.parent_id = ? OR p.parent_id IN (SELECT id FROM posts WHERE parent_id = ?)",
       binds: reply ? [postId] : [postId, postId, postId],
-      reason: "post-delete", at: nowSeconds(), byId: user.id,
+      reason: "post-delete", at: now, byId: user.id,
     }),
     // Before the delete, or the database would remove them along with it.
-    ...(reply ? [database.prepare("UPDATE posts SET parent_id = ? WHERE parent_id = ?").bind(post.parent_id, postId)] : []),
+    ...(reply ? [
+      ...hideRepliesUnderUnreadable(database, postId, now),
+      database.prepare("UPDATE posts SET parent_id = ? WHERE parent_id = ?").bind(post.parent_id, postId),
+    ] : []),
     database.prepare("DELETE FROM posts WHERE id = ? AND author_id = ?").bind(postId, user.id),
   ]);
   if (!wroteRow(results.at(-1))) fail(404, "post_not_found");

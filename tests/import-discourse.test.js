@@ -77,14 +77,14 @@ function dumpSql(loginRequired = false) {
       [14, "Help", "help", 10, false],
       [15, "Deep notes", "deep-notes", 13, false],
     ]),
-    copyBlock("topics", ["id", "title", "slug", "category_id", "archetype", "visible", "deleted_at", "pinned_at"], [
-      [100, "Hello world", "hello-world", 10, "regular", true, null, T("1 00:00:00")],
-      [101, "Secret chat", "secret-chat", null, "private_message", true, null, null],
-      [102, "Staff stuff", "staff-stuff", 12, "regular", true, null, null],
-      [103, "Gone topic", "gone-topic", 10, "regular", true, T("3 00:00:00"), null],
-      [104, "Big news", "big-news", 11, "regular", true, null, null],
-      [105, "Notes", "notes", 13, "regular", true, null, null],
-      [106, "Loose topic", "", null, "regular", true, null, null],
+    copyBlock("topics", ["id", "title", "slug", "category_id", "archetype", "visible", "deleted_at", "pinned_at", "closed", "archived"], [
+      [100, "Hello world", "hello-world", 10, "regular", true, null, T("1 00:00:00"), true, false],
+      [101, "Secret chat", "secret-chat", null, "private_message", true, null, null, false, false],
+      [102, "Staff stuff", "staff-stuff", 12, "regular", true, null, null, false, false],
+      [103, "Gone topic", "gone-topic", 10, "regular", true, T("3 00:00:00"), null, false, false],
+      [104, "Big news", "big-news", 11, "regular", true, null, null, false, true],
+      [105, "Notes", "notes", 13, "regular", true, null, null, false, false],
+      [106, "Loose topic", "", null, "regular", true, null, null, false, false],
     ]),
     copyBlock("uploads", ["id", "user_id", "original_filename", "filesize", "url", "sha1", "extension"], [
       [1, 2, "cat.png", 1234, `/${PATH_A}`, SHA_A, "png"],
@@ -160,6 +160,7 @@ test("topic starts come before their replies, with title, pin and old paths", as
   assert.ok(start);
   assert.equal(start.topicId, null);
   assert.equal(start.pinned, true);
+  assert.deepEqual(posts.filter((p) => "locked" in p).map((p) => [p.sourceId, p.locked]), [["1000", true], ["1040", true]], "a closed topic and an archived one");
   assert.equal(start.placeId, "10");
   assert.match(start.body, /^\*\*Hello world\*\*\n\nfirst \*\*post\*\*/);
   assert.deepEqual(start.oldPaths, ["/t/hello-world/100", "/t/100", "/t/hello-world/100/1"]);

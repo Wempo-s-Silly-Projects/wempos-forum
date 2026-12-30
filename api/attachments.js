@@ -19,47 +19,33 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Pictures on posts: showing them, and the staff queue for new ones.
-//   GET  /api/attachments/:id?v=               the picture itself
+//   GET  /api/attachments/:id?v=               the picture itself, for whoever can read its post
 //   GET  /api/admin/attachments                waiting pictures, oldest first
 //   POST /api/admin/attachments/:id/approve
 //   POST /api/admin/attachments/:id/reject     also takes an approved one down
 //
 // The bytes sit in attachment_chunks, cut up because a D1 row holds 2 MB at
-// most. A row without bytes of its own (a GIF from the library, or an old
+// most, or in R2 with an empty chunk here (docs/r2-migration.md): only
+// attachmentBytes() reads them. A row without bytes of its own (a GIF from the library, or an old
 // copy) shows the bytes of any approved picture with the same hash.
 //
 // A hash can be shut out in two ways: revoked_attachment_hashes (staff took
 // it down; approving it again lifts that) and ncii_hashes (a TAKE IT DOWN
 // request; nothing lifts that).
+import { attachmentBytes } from "./attachment-media.js";
 import { assertNotBanned, readSession, requireStaff } from "./core/auth.js";
 import { db, nowSeconds, rows, wroteRow } from "./core/db.js";
 import { HttpError, fail, json } from "./core/http.js";
-import { PRIVATE_PICTURE, blobToUint8Array, cachedImageResponse, createAvatarVersion, imageResponse } from "./core/images.js";
+import { CHUNK_BYTES, PRIVATE_PICTURE, cachedImageResponse, createAvatarVersion, imageResponse } from "./core/images.js";
+import { mediaBucket } from "./core/media-store.js";
 import { isStaffViewer } from "./core/roles.js";
+import { canViewPost, publicChainSql } from "./core/visibility.js";
+import { gifBytes } from "./gif-media.js";
 
 const QUEUE_LIMIT = 100;
 const FOREVER = "public, max-age=31536000, immutable";
 
-// ---- the bytes ------------------------------------------------------------------
-
-export async function joinedChunks(statement) {
-  const chunks = (await rows(statement)).map(({ data }) => blobToUint8Array(data));
-  if (!chunks.length) return null;
-  const bytes = new Uint8Array(chunks.reduce((sum, { length }) => sum + length, 0));
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.length;
-  }
-  return bytes;
-}
-
-const attachmentBytes = (env, id, kind) => joinedChunks(
-  db(env).prepare("SELECT data FROM attachment_chunks WHERE attachment_id = ? AND kind = ? ORDER BY seq").bind(id, kind),
-);
-
-export const gifBytes = (env, id) =>
-  joinedChunks(db(env).prepare("SELECT data FROM gif_chunks WHERE gif_id = ? ORDER BY seq").bind(id));
+// ---- which picture ----------------------------------------------------------------
 
 /** Was this picture removed under a TAKE IT DOWN request? */
 export async function isTakenDownHash(env, hash) {
@@ -92,8 +78,8 @@ async function approvedPicture(env, row) {
 // A waiting picture shows only to whoever uploaded it, and to staff.
 const seesPending = (viewer, row) => Boolean(viewer) && (viewer.id === Number(row.created_by) || isStaffViewer(viewer));
 
-async function pendingPicture(request, env, row) {
-  if (!seesPending((await readSession(request, env))?.user, row)) return null;
+async function pendingPicture(env, row, viewer) {
+  if (!seesPending(viewer, row)) return null;
   const bytes = await attachmentBytes(env, row.id, "pending");
   return bytes && imageResponse(bytes, row.mime, PRIVATE_PICTURE);
 }
@@ -101,17 +87,37 @@ async function pendingPicture(request, env, row) {
 const NOT_TAKEN_DOWN_SQL = "NOT EXISTS (SELECT 1 FROM ncii_hashes n WHERE n.hash = attachments.hash)";
 const NOT_REVOKED_SQL = "NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = attachments.hash)";
 
+// The edge cache keeps every picture as a public one. This one isn't.
+function keptByNobody(picture) {
+  const answer = new Response(picture.body, picture);
+  answer.headers.set("Cache-Control", PRIVATE_PICTURE);
+  return answer;
+}
+
+// For everybody who isn't simply reading an open post. A missing picture and
+// one they may not see take the same steps and get the same answer.
+async function guardedPicture(request, env, row, approved) {
+  const viewer = (await readSession(request, env))?.user ?? null;
+  const post = row && row.author_id !== null ? row : null;
+  const mayRead = await canViewPost(env, post, viewer);
+  if (row?.status === "pending") return pendingPicture(env, row, viewer);
+  const picture = mayRead ? await approved() : null;
+  return picture && keptByNobody(picture);
+}
+
 async function servePicture(request, env, id) {
+  // Asked on every request, so a picture goes when its post does; only the
+  // bytes come from the cache.
   const row = await db(env).prepare(
-    `SELECT id, status, created_by, mime, hash FROM attachments WHERE id = ? AND (status <> 'approved' OR ${NOT_REVOKED_SQL}) AND ${NOT_TAKEN_DOWN_SQL}`,
+    "SELECT attachments.id, attachments.status, attachments.created_by, attachments.mime, attachments.hash, p.author_id, p.visibility, p.parent_id, " +
+      `${publicChainSql("p")} AS is_open FROM attachments LEFT JOIN posts p ON p.id = attachments.post_id ` +
+      `WHERE attachments.id = ? AND (attachments.status <> 'approved' OR ${NOT_REVOKED_SQL}) AND ${NOT_TAKEN_DOWN_SQL}`,
   ).bind(id).first();
-  let picture = null;
-  // The row is checked on every request; only the bytes come from the cache.
-  if (row?.status === "approved" && row.mime) {
-    picture = await cachedImageResponse(request, `/__edge-cache/attachments/${row.id}/${row.hash || "none"}`, () => approvedPicture(env, row));
-  } else if (row?.status === "pending") {
-    picture = await pendingPicture(request, env, row);
-  }
+  const isApproved = row?.status === "approved" && Boolean(row.mime);
+  const approved = async () => (isApproved
+    ? cachedImageResponse(request, `/__edge-cache/attachments/${row.id}/${row.hash || "none"}`, () => approvedPicture(env, row))
+    : null);
+  const picture = isApproved && row.is_open ? await approved() : await guardedPicture(request, env, row, approved);
   return picture ?? fail(404, "attachment_not_found");
 }
 
@@ -167,11 +173,14 @@ export async function withAttachments(env, viewer, posts) {
 
 // ---- the staff queue -----------------------------------------------------------------
 
+// Without MEDIA the table may not exist yet, so it isn't named.
+const sizeInR2 = (env) => (mediaBucket(env) ? ", (SELECT o.size FROM r2_attachment_objects o WHERE o.attachment_id = a.id) AS r2_size" : "");
+
 async function queue(request, env) {
   await requireStaff(request, env, false);
   // An inner join on the chunks: a row that lost its bytes can't be judged.
   const waiting = await rows(db(env).prepare(
-    "SELECT a.id, a.post_id, a.mime, a.created_at, u.username, SUM(length(c.data)) AS size_bytes, COUNT(c.seq) AS chunk_count " +
+    `SELECT a.id, a.post_id, a.mime, a.created_at, u.username, SUM(length(c.data)) AS size_bytes, COUNT(c.seq) AS chunk_count${sizeInR2(env)} ` +
       "FROM attachments a JOIN users u ON u.id = a.created_by JOIN attachment_chunks c ON c.attachment_id = a.id AND c.kind = 'pending' " +
       `WHERE a.status = 'pending' GROUP BY a.id ORDER BY a.created_at ASC LIMIT ${QUEUE_LIMIT}`,
   ));
@@ -181,8 +190,9 @@ async function queue(request, env) {
       postId: Number(row.post_id),
       uploader: row.username,
       mime: row.mime,
-      sizeBytes: Number(row.size_bytes),
-      chunkCount: Number(row.chunk_count),
+      sizeBytes: Number(row.size_bytes) || Number(row.r2_size ?? 0),
+      // As many as D1 would have needed, also when the bytes are in R2.
+      chunkCount: Number(row.size_bytes) ? Number(row.chunk_count) : Math.ceil(Number(row.r2_size ?? 0) / CHUNK_BYTES),
       createdAt: new Date(Number(row.created_at) * 1000).toISOString(),
     })),
   });

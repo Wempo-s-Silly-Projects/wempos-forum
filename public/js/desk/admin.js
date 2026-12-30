@@ -43,6 +43,10 @@ function guestDoor(main) {
   if (onAdminHost()) main.append(el("a", { class: "button", href: handoffHref(), text: t("common.signIn") }));
 }
 
+// The server keeps staff tools shut until then, for a brand-new owner too.
+const twoStepDoor = (main) => main.append(heading(t("admin.staffOnlyTitle")),
+  el("a", { class: "button desk-two-step", href: "/?settings=twofactor", text: t("ownership.setUpTwoStep") }));
+
 const deskMenu = (user, open, pages) => el("nav", { class: "desk-nav", "aria-label": t("admin.navLabel") },
   el("p", { class: "desk-signin", text: t("admin.signedInAs", { username: user.username }) }),
   el("ul", { class: "desk-nav-list" }, pages.map((page) => el("li", {}, el("a", {
@@ -78,6 +82,7 @@ export const PAGES = {
   admin: async ({ main, route, user, signal, navigate }) => {
     if (Object.hasOwn(MOVED, route.section)) return navigate(MOVED[route.section], { replace: true });
     if (!isStaff(user)) return guestDoor(main);
+    if (!user.totpEnabled) return twoStepDoor(main);
     const pages = sectionsFor(user);
     // One that isn't there, or isn't for them, opens the overview.
     const open = pages.find(({ slug }) => slug === route.section) ?? DASHBOARD;

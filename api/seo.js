@@ -73,9 +73,7 @@ async function plainViewer(request, env) {
 async function readPost(request, env, id) {
   if (!Number.isSafeInteger(id) || id < 1) return null;
   const [viewer, row] = await Promise.all([plainViewer(request, env), postRow(env, id)]);
-  if (!row) return null;
-  const [visible, replies] = await Promise.all([canViewPost(env, row, viewer), replyCountOf(env, viewer, row)]);
-  return visible ? { row, replies } : null;
+  return await canViewPost(env, row, viewer) ? { row, replies: await replyCountOf(env, viewer, row) } : null;
 }
 
 function describePost(row, title, site) {

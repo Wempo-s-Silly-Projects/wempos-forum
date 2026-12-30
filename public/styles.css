@@ -83,7 +83,7 @@
      warm dark tone because quiet's text is light sage there. */
   --quiet-hover: #e9d9a7;
   /* Code highlighting tokens (v5.74, Prism): each at least 4.5:1 on --field
-     (the code block background), pinned by tests/wave574-prism.test.ts. */
+     (the code block background). */
   --code-comment: #5c6670;
   --code-punctuation: #4a5560;
   --code-keyword: #86378b;
@@ -510,6 +510,7 @@ a:hover {
 .report-list,
 .ban-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
 
@@ -649,7 +650,7 @@ img {
   line-height: 1.75;
 }
 /* Member-written text takes its direction from its own first strong letter
-   (right-to-left pages, src/client/i18n.ts): an English post reads
+   (right-to-left pages, public/js/core/i18n.js): an English post reads
    left-to-right on an Arabic page and the other way round. The same goes
    for what someone is typing in a text box. */
 textarea,
@@ -1367,9 +1368,14 @@ dialog h2 {
   font-size: 0.9rem;
 }
 /* Wave 5.14 F3: "Actual size" — the image drops its viewport cap and the
-   dialog scrolls instead; the toggle sits beside the close button. */
+   dialog scrolls instead; the toggle sits beside the close button. The
+   buttons hold on to the window then: a tiny picture would cut them off and
+   a huge one would scroll them away. */
 .attachment-lightbox[data-size="actual"] {
   overflow: auto;
+}
+.attachment-lightbox[data-size="actual"] > :is(.lightbox-close, .lightbox-step, .lightbox-size, .lightbox-fullscreen, .lightbox-counter) {
+  position: fixed;
 }
 .attachment-lightbox[data-size="actual"] img,
 .attachment-lightbox[data-size="actual"] canvas {
@@ -2438,6 +2444,10 @@ mark.search-hit {
 .leaderboard-table th:nth-child(2),
 .leaderboard-table td:nth-child(2) { text-align: start; overflow-wrap: anywhere; }
 .leaderboard-table tbody tr:last-child td { border-bottom: 0; }
+@media (max-width: 40rem) {
+  .leaderboard-table { display: block; overflow-x: auto; }
+  .leaderboard-table th, .leaderboard-table td { padding-inline: 0.4rem; }
+}
 .leaderboard-rank {
   font-weight: 800;
   color: var(--muted);
@@ -2524,7 +2534,8 @@ mark.search-hit {
   padding: 0.75rem;
   margin-bottom: 0.75rem;
 }
-.appeal-body { white-space: pre-wrap; font-style: italic; }
+.appeal-body { white-space: pre-wrap; font-style: italic; overflow-wrap: anywhere; }
+.desk-cases-events li { overflow-wrap: anywhere; }
 
 /* IP bans + member search (v3.1): the checkbox row and the desk's find-a-
    member section. The ban info reads red so an active ban is unmissable. */
@@ -3436,7 +3447,7 @@ mark.search-hit {
   align-items: start;
   margin-block: 1rem 0.5rem;
 }
-.settings-panes { display: grid; gap: 1.5rem; min-width: 0; }
+.settings-panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; min-width: 0; }
 .settings-tabs {
   position: sticky;
   top: 1rem;
@@ -3660,6 +3671,8 @@ mark.search-hit {
 /* The desk's Site health section (anonymous Core Web Vitals). The band is
    always written out, so colour is never the only signal. */
 .health-table { max-width: 52rem; }
+/* Wider than a phone: the table scrolls, not the page. */
+.health-panel { overflow-x: auto; }
 /* Page names and metrics are short words: wrap between words only, never
    mid-word ("ho/me"), which overflow-wrap: anywhere above allowed. */
 .health-table th, .health-table td { overflow-wrap: normal; }
@@ -3775,6 +3788,7 @@ mark.search-hit {
   border-radius: 0.6rem;
   background: var(--paper);
   box-shadow: 3px 4px 0 var(--paper-shadow);
+  min-width: 0;
   max-width: 34rem;
 }
 .thread-more-panel[hidden],
@@ -4822,7 +4836,7 @@ form[data-form] .form-field textarea[name="body"] {
 .solved-button { margin-inline-start: 0.4rem; }
 .solved-status { margin-block: 0.3rem 0; font-size: 0.9em; }
 .solved-status:empty { display: none; }
-/* Policy posts (C7, module discourse-policy; src/client/policy.ts). */
+/* Policy posts (C7, module discourse-policy). */
 .policy-box { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-block-start: 0.75rem; padding: 0.6rem 0.75rem; border: 2px dashed var(--green-ink); border-radius: 0.6rem; }
 .policy-title { flex-basis: 100%; margin: 0; font-size: 1em; }
 .policy-meta, .policy-accepted, .policy-sign-in { margin: 0; flex-basis: 100%; }
@@ -4831,7 +4845,7 @@ form[data-form] .form-field textarea[name="body"] {
 .policy-members ul { margin-block: 0.3rem 0; padding-inline-start: 1.2rem; }
 .policy-status { flex-basis: 100%; margin: 0; font-size: 0.9em; }
 .policy-status:empty { display: none; }
-/* Watch or mute boards (A18, module category-notification-levels; src/client/board-watch.ts). */
+/* Watch or mute boards (A18, module category-notification-levels). */
 .board-watch { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-block: 0.25rem 0.75rem; }
 .board-watch-select { margin-inline-start: 0.25rem; }
 .board-watch-status { font-size: 0.9em; }
@@ -4993,7 +5007,7 @@ form[data-form] .form-field textarea[name="body"] {
 .signup-consent .consent-row label { display: inline-flex; align-items: flex-start; gap: 0.4rem; cursor: pointer; }
 .signup-consent .consent-row input[type="checkbox"] { width: 1.1rem; height: 1.1rem; margin-top: 0.15rem; flex: none; }
 .signup-consent .consent-all { font-weight: 700; border-bottom: 1px solid var(--line); padding-bottom: 0.35rem; }
-/* Picture removal desk on /take-it-down (removal-desk*.ts): the owner and
+/* Picture removal desk on /take-it-down: the owner and
    second responders. Every state is said in words and has its own icon and
    border, so nothing here rests on colour alone. */
 .take-it-down-owner { margin-top: 2rem; min-width: 0; overflow-wrap: anywhere; }

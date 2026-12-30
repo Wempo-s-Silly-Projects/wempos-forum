@@ -21,12 +21,29 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   `GET /api/version/schema` says which migrations the database has. How it
   works is in `docs/release-train.md`.
 
+### Changed
+
+- The whole forum got rebuilt in plain JavaScript. There's no TypeScript and no
+  build step for our own code anymore: what's in the repo is what runs. It
+  should look and act the same, so if something doesn't, tell me.
+
+### Removed
+
+- The chat room, private messages and Wempo Chat's links are gone. Messages
+  people already sent are kept, just not shown.
+- Signing in with a Wempo Account is gone. Your forum name and password are all
+  you need.
+
 ### Fixed
 
 - With "sign in required" on, an owner whose admin panel session had ended
   couldn't get back in to turn it off. The panel shows its sign-in button
   again. The forum's sign-in page also stopped asking for things a visitor
   can't have.
+- Admins aren't offered a "put it back" for a post the owner hid anymore. Only
+  the owner can bring that one back, and the page says so instead of failing.
+- An admin doesn't get the overturn form on a case they made themselves. That
+  was always somebody else's call, so the form could only fail.
 - `/users`, `/top`, `/filter` and `/pub/...` say "page not found" while their
   feature is off, not "something went wrong".
 - The "remove banner" button on the site banner's own post no longer says

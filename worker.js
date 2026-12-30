@@ -20,10 +20,6 @@
 
 // The forum's Worker. Every request comes through here: /api routes, the
 // agent surfaces and the static files (the app shell and its assets).
-//
-// The rebuild adds each piece back as its phase lands (see
-// /mnt/project-files/multiverse-ledger.md); beta's worker.ts is the
-// behaviour reference.
 
 import { anubisCheck, anubisProxy } from "./api/core/anubis.js";
 import { HttpError, dispatch, errorReply, json, negotiateApiError, secureResponse, unconditional } from "./api/core/http.js";
@@ -119,6 +115,7 @@ import { handleReportRoutes } from "./api/reports.js";
 import { handleDsaReportRoutes } from "./api/dsa-reports.js";
 import { handleAutoModRoutes } from "./api/automod.js";
 import { handlePostTranslationRoutes } from "./api/post-translations.js";
+import { handleTranslateModelRoutes } from "./api/translate-models.js";
 import { handleCaseRoutes } from "./api/cases.js";
 import { handleAppealRoutes } from "./api/appeals.js";
 import { handleBanRoutes } from "./api/bans.js";
@@ -152,6 +149,7 @@ import { handleLeaderboardRoutes } from "./api/leaderboard.js";
 import { handleClaimRoutes } from "./api/import/claim.js";
 import { handleImportRoutes } from "./api/import/routes.js";
 import { handleImportUploadRoutes } from "./api/import/uploads.js";
+import { polytoriaSandbox } from "./api/polytoria-sandbox.js";
 import { handlePresenceRoutes } from "./api/presence.js";
 import { handlePushRoutes } from "./api/push.js";
 import { handleRelayRoutes } from "./api/relay.js";
@@ -183,7 +181,7 @@ const API_HANDLERS = [
   handleMoveBoardRoutes, handleMoveReplyRoutes, handleTagRoutes, handleSuggestedPostRoutes, handlePostListRoutes,
   handlePublishedPageRoutes, handlePermalinkRoutes, handleBookmarkFolderRoutes, handleBookmarkReminderRoutes,
   handlePresenceRoutes,
-  handleReportRoutes, handleDsaReportRoutes, handleCaseRoutes, handleAppealRoutes, handleBanRoutes, handleAutoModRoutes, handlePostTranslationRoutes,
+  handleReportRoutes, handleDsaReportRoutes, handleCaseRoutes, handleAppealRoutes, handleBanRoutes, handleAutoModRoutes, handlePostTranslationRoutes, handleTranslateModelRoutes,
   handleStaffPostRoutes, handleMemberAdminRoutes, handleMemberFactsRoutes, handleOwnershipRoutes, handleSilenceRoutes, handleBlockRoutes,
   handleLeaderboardRoutes, handleTraditionRoutes, handleTutorialRoutes, handleRewindRoutes, handleSidebarLinkRoutes, handleExperimentRoutes,
   handleAnalyticsRoutes, handleClientErrorRoutes, handleVitalsRoutes, handleSaturdayFoolsRoutes,
@@ -286,7 +284,7 @@ async function answerRequest(request, env, ctx) {
   if (anubisPage) return withChallengeLinks(anubisPage, url.pathname);
   const gated = await anubisCheck(request, env);
   if (gated) return gated;
-  return (await adminHandoff(request, env, url)) ?? serveStatic(request, env, ctx);
+  return (await adminHandoff(request, env, url)) ?? (await polytoriaSandbox(request, env, url)) ?? serveStatic(request, env, ctx);
 }
 
 export default {

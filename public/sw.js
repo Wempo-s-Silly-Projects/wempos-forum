@@ -48,6 +48,8 @@ const LIBRARY_ORIGIN = "https://cdn.jsdelivr.net";
 const LIBRARY_COPIES = "/cdn-copy"; // api/cdn-copy.js
 const LIBRARY_WAIT_MS = 5000;
 const TOGETHER_MS = 50;
+const LONGEST_TOGETHER_MS = 200;
+const LONGEST_TURN_MS = 1000;
 const HEAD_CHARS = 256 * 1024;
 const SHORTEST_COMMIT = 7;
 const TYPES = { js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8", json: "application/json", svg: "image/svg+xml" };
@@ -306,12 +308,28 @@ async function library(request) {
 }
 
 // Asked after a file came in, so a deploy in between shows. Files that come in
-// together share one question.
+// together share one question, and so do those that come while one is under way,
+// unless that one takes too long.
 let question = null;
+let underway = Promise.resolve();
+let coming = 0;
+
+/** Until the files that are on their way are in, but never long. */
+async function allTogether() {
+  for (let waited = 0; waited < LONGEST_TOGETHER_MS; waited += TOGETHER_MS) {
+    await new Promise((wake) => { setTimeout(wake, TOGETHER_MS); });
+    if (!coming) return;
+  }
+}
+
+const itsTurn = () => Promise.race([underway, new Promise((wake) => { setTimeout(wake, LONGEST_TURN_MS); })]);
+
 async function isStillLive(build) {
-  question ??= new Promise((wake) => { setTimeout(wake, TOGETHER_MS); }).then(() => {
+  question ??= Promise.all([itsTurn(), allTogether()]).then(() => {
     question = null;
-    return liveBuild();
+    const asked = liveBuild();
+    underway = asked.catch(() => {});
+    return asked;
   });
   const live = await question.catch(() => "");
   return !live || live === build;
@@ -321,9 +339,10 @@ async function buildFile({ request, clientId, resultingClientId }) {
   const build = await buildOfTab(clientId || resultingClientId);
   const own = build && await fileOf(build, request.url).catch(() => null);
   if (own) return own;
-  const reply = await fetch(new Request(request, { cache: "no-cache" }));
   // Only modules ("cors"): js/boot-loader.js is a plain script and does the reloading.
   const isModule = request.mode === "cors" && request.url.endsWith(".js");
+  coming += Number(isModule);
+  const reply = await fetch(new Request(request, { cache: "no-cache" })).finally(() => { coming -= Number(isModule); });
   return build && reply.ok && isModule && !await isStillLive(build) ? Response.error() : reply;
 }
 

@@ -19,13 +19,15 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // What staff sets on a whole post: slow mode, its board, a timer that closes
-// or opens it, and who's taking care of it.
+// or opens it, and who's taking care of it. Fetched for staff, and for
+// everybody only where timers are on.
 import { api } from "../core/api.js";
 import { boardLabel, boardChoices } from "../core/boards.js";
 import { el } from "../core/dom.js";
 import { currentLocale, t } from "../core/i18n.js";
 import { moduleOptedIn } from "../core/site.js";
 import { isStaff } from "../core/state.js";
+import { slowTime } from "../core/time.js";
 
 const status = (name) => el("p", { class: name, role: "status" });
 const choice = (value, text) => el("option", { value, text });
@@ -33,13 +35,6 @@ const choice = (value, text) => el("option", { value, text });
 // ---- Slow mode
 
 const SLOW_CHOICES = [30, 60, 300, 900];
-
-export function slowTime(seconds, locale = currentLocale()) {
-  const inMinutes = seconds >= 60 && seconds % 60 === 0;
-  return new Intl.NumberFormat(locale, { style: "unit", unit: inMinutes ? "minute" : "second", unitDisplay: "long" }).format(inMinutes ? seconds / 60 : seconds);
-}
-
-export const slowNote = (seconds) => Number(seconds) > 0 && el("p", { class: "slow-mode-note", text: t("slowMode.note", { duration: slowTime(seconds) }) });
 
 const slowForm = (postId, seconds) => el("form", { class: "slow-mode-form", data: { form: "thread-slowmode", postId } },
   el("label", { for: `slow-mode-${postId}`, text: t("slowMode.label") }),
@@ -138,7 +133,6 @@ function timerPanel(postId) {
 
 /** When it closes or opens by itself, and for staff the panel to set that. */
 export async function timerParts({ id }, user, signal) {
-  if (!moduleOptedIn("topic-timers")) return [];
   const { timers } = await api(timerPath("post-timers", id), { signal }).catch(() => ({ timers: [] }));
   return [...timers.map((timer) => el("p", { class: "post-timer-note", role: "status", text: timerText(timer) })), ...(isStaff(user) ? [timerPanel(id)] : [])];
 }
@@ -147,7 +141,7 @@ export async function timerParts({ id }, user, signal) {
 
 /** A box under the post's buttons that says who's on it, with the picker to change that. */
 export async function showAssigned(card, signal) {
-  if (!moduleOptedIn("discourse-assign") || !isStaff()) return;
+  if (!moduleOptedIn("discourse-assign")) return;
   const path = `/api/admin/assignments/post/${card.dataset.postId}`;
   const { assignee: now, admins } = await api(path, { signal });
   const box = el("div", { class: "post-assign" });

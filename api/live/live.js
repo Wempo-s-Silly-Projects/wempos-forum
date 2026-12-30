@@ -122,9 +122,10 @@ export function pokeAfterWrite(request, response, env, ctx) {
 }
 
 // A promise that never rejects, or null when there's no hub to tell.
-export function pokeLiveHub(env, roster = false) {
+// member: the id of somebody who just chose to be seen online or not.
+export function pokeLiveHub(env, roster = false, member = 0) {
   if (!env.LIVE_HUB || isResting(env)) return null;
-  return askHub(env, roster ? "/poke?roster=1" : "/poke", { method: "POST" })
+  return askHub(env, "/poke" + (roster ? "?roster=1" : "") + (roster && member ? `&member=${member}` : ""), { method: "POST" })
     .then((answer) => answer.body?.cancel())
     .catch((error) => rest(env, "poke", error));
 }

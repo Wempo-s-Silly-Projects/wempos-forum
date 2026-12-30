@@ -33,6 +33,7 @@ import { actAsStaff, assertCanPublish, requireUser } from "./core/auth.js";
 import { inBackground } from "./core/background.js";
 import { GENERAL_BOARD, boardField, isStaffOnlyBoard } from "./core/boards.js";
 import { db, nowSeconds, wroteRow } from "./core/db.js";
+import { NO_HOLDS_SQL } from "./core/holds.js";
 import { HttpError, fail, json, rateLimit } from "./core/http.js";
 import { assertNotKidAccount } from "./core/kid-limits.js";
 import { isReply, postIdFrom } from "./core/post-access.js";
@@ -119,7 +120,7 @@ const PARENTS_PUBLIC_SQL = "(parent_id IS NULL OR EXISTS (SELECT 1 FROM posts ta
 async function publish(env, postId) {
   return wroteRow(await db(env).prepare(
     `UPDATE posts SET visibility = CASE WHEN ${HELD_BACK_SQL} THEN 'hidden' ELSE 'public' END, staged_at = NULL ` +
-      `WHERE id = ? AND visibility = 'hidden' AND staged_at IS NOT NULL AND ${PARENTS_PUBLIC_SQL} ` +
+      `WHERE id = ? AND visibility = 'hidden' AND staged_at IS NOT NULL AND ${NO_HOLDS_SQL} AND ${PARENTS_PUBLIC_SQL} ` +
       "AND NOT EXISTS (SELECT 1 FROM attachments a JOIN revoked_attachment_hashes r ON r.hash = a.hash WHERE a.post_id = posts.id AND a.status = 'approved')",
   ).bind(postId).run());
 }
@@ -180,27 +181,19 @@ async function createPost(request, env, ctx) {
 
 // ---- a new reply ------------------------------------------------------------------
 
-// Only a real ban is called one. Anything else, a block say, reads like a post
-// that isn't there, as on the post's own page.
-async function refuseReply(env, targetId) {
-  const banned = await db(env).prepare(
-    `SELECT 1 FROM posts t LEFT JOIN posts p ON p.id = t.parent_id WHERE t.id = ? AND (${ACTIVE_BAN_SQL("t.author_id")} OR ${ACTIVE_BAN_SQL("p.author_id")})`,
-  ).bind(targetId).first();
-  return banned ? fail(400, "replies_closed_banned") : fail(404, "post_not_found");
-}
-
 /** { target, rootId, board }: what is being answered, and the post it all hangs under. */
 export async function findTarget(env, user, targetId) {
   const target = await db(env).prepare(
     "SELECT t.id, t.author_id, t.parent_id, t.visibility, t.board, p.visibility AS parent_visibility, p.parent_id AS grandparent_id, " +
       "p.board AS parent_board FROM posts t LEFT JOIN posts p ON p.id = t.parent_id WHERE t.id = ?",
   ).bind(targetId).first();
-  const nested = target && isReply(target);
-  if (target?.visibility !== "public" || (nested && target.parent_visibility !== "public")) {
+  // Before anything that would tell a hidden post from a missing one.
+  if (!(await canViewPost(env, target, user))) fail(404, "post_not_found");
+  const nested = isReply(target);
+  if (target.visibility !== "public" || (nested && target.parent_visibility !== "public")) {
     throw new HttpError(400, "replies go on a public post, not on another reply.");
   }
   if (nested && target.grandparent_id !== null) fail(400, "replies_one_level");
-  if (!(await canViewPost(env, target, user))) await refuseReply(env, targetId);
   return nested
     ? { target, rootId: Number(target.parent_id), board: target.parent_board || GENERAL_BOARD }
     : { target, rootId: targetId, board: target.board || GENERAL_BOARD };

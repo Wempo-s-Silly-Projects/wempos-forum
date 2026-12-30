@@ -97,6 +97,8 @@ export const tn = (key, count, vars) => active.tn(key, count, vars);
 export const tPlain = (key, vars) => active.tPlain(key, vars);
 export const tnPlain = (key, count, vars) => active.tnPlain(key, count, vars);
 export const currentLocale = () => active.code;
+/** The reader's time zone where the server paints. Undefined in a browser, whose own zone is the right one. */
+export const currentZone = () => active.timeZone;
 
 /** Runs `work` with these texts instead. For the server, which paints for many readers: work may not wait for anything. */
 export function withTranslator(translator, work) {

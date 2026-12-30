@@ -22,15 +22,14 @@
 // upload waits in the pending_* columns until an admin approves it; only the
 // uploader and admins see a pending picture. Admins and the owner skip review.
 import { isTakenDownHash } from "./attachments.js";
+import { avatarLedgerStatement, fetchAvatarBytes, placeAvatarUpload } from "./avatar-media.js";
 import { assertCanPublish, assertNotBanned, readSession, requireStaff, requireUser } from "./core/auth.js";
 import { sha256Hex } from "./core/crypto.js";
 import { db, nowSeconds, wroteRow } from "./core/db.js";
 import { HttpError } from "./core/errors.js";
 import { fail, isMultipartRequest, json, rateLimit, readJson, readLimitedBody, requireRowChanged } from "./core/http.js";
 import { assertPictureAllowed } from "./core/image-scan.js";
-import {
-  blobToUint8Array, cachedImageResponse, createAvatarVersion, imageResponse, inspectImageUpload, sniffImageMime,
-} from "./core/images.js";
+import { cachedImageResponse, createAvatarVersion, imageResponse, inspectImageUpload, sniffImageMime } from "./core/images.js";
 import { assertNotKidAccount } from "./core/kid-limits.js";
 import { isAdminOrOwner } from "./core/roles.js";
 
@@ -46,10 +45,8 @@ async function pendingAvatar(request, env, userId, row) {
   const viewer = (await readSession(request, env))?.user;
   const isStaff = viewer && (viewer.role === "owner" || viewer.role === "admin");
   if (!viewer || (viewer.id !== userId && !isStaff)) return null;
-  const pending = await db(env).prepare("SELECT pending_avatar_data FROM users WHERE id = ? LIMIT 1").bind(userId).first();
-  return pending?.pending_avatar_data
-    ? imageResponse(blobToUint8Array(pending.pending_avatar_data), row.pending_avatar_mime, "no-store")
-    : null;
+  const pending = await fetchAvatarBytes(env, userId, "pending", row.pending_avatar_version);
+  return pending && imageResponse(pending, row.pending_avatar_mime, "no-store");
 }
 
 async function approvedAvatar(request, env, url, userId, row) {
@@ -57,10 +54,8 @@ async function approvedAvatar(request, env, url, userId, row) {
   const version = String(row.avatar_version || "none");
   const key = `/__edge-cache/avatars/${userId}/${encodeURIComponent(version)}/${encodeURIComponent(String(row.avatar_mime))}`;
   const response = await cachedImageResponse(request, key, async () => {
-    const approved = await db(env).prepare("SELECT avatar_data FROM users WHERE id = ? LIMIT 1").bind(userId).first();
-    return approved?.avatar_data
-      ? imageResponse(blobToUint8Array(approved.avatar_data), row.avatar_mime, "public, max-age=3600")
-      : null;
+    const approved = await fetchAvatarBytes(env, userId, "approved", row.avatar_version);
+    return approved && imageResponse(approved, row.avatar_mime, "public, max-age=3600");
   });
   if (!response) return null;
   // A URL that names the current version never changes, so it can live forever.
@@ -76,7 +71,7 @@ async function readAvatar(request, env, url, userId) {
   if (!Number.isSafeInteger(userId) || userId < 1) throw new HttpError(404, NOT_FOUND);
   const row = await db(env).prepare(
     "SELECT avatar_mime, avatar_version, avatar_data IS NOT NULL AS has_avatar, " +
-    "pending_avatar_mime, pending_avatar_data IS NOT NULL AS has_pending FROM users WHERE id = ? LIMIT 1",
+    "pending_avatar_mime, pending_avatar_version, pending_avatar_data IS NOT NULL AS has_pending FROM users WHERE id = ? LIMIT 1",
   ).bind(userId).first();
   if (!row) throw new HttpError(404, NOT_FOUND);
   const response = await pendingAvatar(request, env, userId, row) ?? await approvedAvatar(request, env, url, userId, row);
@@ -104,13 +99,13 @@ const BAN_GUARD = "WHERE id = ? AND NOT EXISTS (" +
   "SELECT 1 FROM bans WHERE user_id = ? AND revoked_at IS NULL " +
   "AND (expires_at IS NULL OR expires_at > ?))";
 
-const APPROVED_UPLOAD_SQL = "UPDATE users SET avatar_mime = ?, avatar_data = ?, " +
+const approvedUploadSql = (data) => `UPDATE users SET avatar_mime = ?, avatar_data = ${data}, ` +
   "avatar_updated_at = ?, avatar_version = ?, " +
   "pending_avatar_mime = NULL, pending_avatar_data = NULL, " +
   "pending_avatar_updated_at = NULL, pending_avatar_version = NULL, " +
   "avatar_status = 'approved' " + BAN_GUARD;
 
-const PENDING_UPLOAD_SQL = "UPDATE users SET pending_avatar_mime = ?, pending_avatar_data = ?, " +
+const pendingUploadSql = (data) => `UPDATE users SET pending_avatar_mime = ?, pending_avatar_data = ${data}, ` +
   "pending_avatar_updated_at = ?, pending_avatar_version = ?, avatar_status = 'pending' " + BAN_GUARD;
 
 async function uploadAvatar(request, env) {
@@ -127,9 +122,14 @@ async function uploadAvatar(request, env) {
   await assertPictureAllowed(env, inspected, await sha256Hex(inspected.bytes), { source: "avatar", uploaderId: userId });
   const version = createAvatarVersion();
   const autoApprove = isAdminOrOwner(session.user.role);
+  const { d1Bytes, ledger } = await placeAvatarUpload(env, userId, version, inspected.bytes);
+  const [stored] = await db(env).batch([
+    db(env).prepare((autoApprove ? approvedUploadSql : pendingUploadSql)(d1Bytes ? "?" : "X''"))
+      .bind(mime, ...(d1Bytes ? [d1Bytes] : []), nowSeconds(), version, userId, userId, nowSeconds()),
+    ...(ledger ? [avatarLedgerStatement(db(env), userId, version, ledger)] : []),
+  ]);
   // Every allowed upload writes a new version, so no change here means banned.
-  requireRowChanged(await db(env).prepare(autoApprove ? APPROVED_UPLOAD_SQL : PENDING_UPLOAD_SQL)
-    .bind(mime, inspected.bytes, nowSeconds(), version, userId, userId, nowSeconds()).run());
+  requireRowChanged(stored);
   return json({ avatarUrl: avatarUrl(userId, version), avatarStatus: autoApprove ? "approved" : "pending" });
 }
 
@@ -157,7 +157,7 @@ const APPROVE_SQL = "UPDATE users SET " +
   "pending_avatar_mime = NULL, pending_avatar_data = NULL, " +
   "pending_avatar_updated_at = NULL, pending_avatar_version = NULL, " +
   "avatar_status = 'approved' " +
-  "WHERE id = ? AND avatar_status = 'pending'";
+  "WHERE id = ? AND avatar_status = 'pending' AND pending_avatar_version = ?";
 
 const REJECT_SQL = "UPDATE users SET " +
   "pending_avatar_mime = NULL, pending_avatar_data = NULL, " +
@@ -166,20 +166,16 @@ const REJECT_SQL = "UPDATE users SET " +
   "WHERE id = ? AND avatar_status = 'pending'";
 
 /**
- * Approves or rejects a pending picture. With a pendingVersion, approval only
- * lands if that exact upload is still the pending one, so an admin never
- * approves a picture they didn't see. Also used by the moderation desk.
+ * Approves or rejects a pending picture. Approving takes the version that was
+ * looked at and only lands while that upload is still the pending one, so an
+ * admin never approves a picture they didn't see.
  */
-export async function resolveAvatarPending(database, userId, approve, pendingVersion = null) {
-  const requiresVersion = approve && pendingVersion !== null && pendingVersion !== undefined;
-  const statement = !approve
-    ? database.prepare(REJECT_SQL).bind(userId)
-    : requiresVersion
-      ? database.prepare(APPROVE_SQL + " AND pending_avatar_version = ?").bind(userId, pendingVersion)
-      : database.prepare(APPROVE_SQL).bind(userId);
-  const result = await statement.run();
-  if (wroteRow(result)) return;
-  throw new HttpError(409, requiresVersion
+async function resolveAvatarPending(database, userId, approve, pendingVersion) {
+  const statement = approve
+    ? database.prepare(APPROVE_SQL).bind(userId, pendingVersion)
+    : database.prepare(REJECT_SQL).bind(userId);
+  if (wroteRow(await statement.run())) return;
+  throw new HttpError(409, approve
     ? "That avatar changed since it was reviewed — reload the desk and review the current upload."
     : "that avatar isn't waiting for review.");
 }
@@ -188,9 +184,13 @@ export async function resolveAvatarPending(database, userId, approve, pendingVer
 // when there is a take-down list to compare it with.
 async function assertNotTakenDown(env, userId) {
   const waiting = await db(env).prepare(
-    "SELECT pending_avatar_data AS data FROM users WHERE id = ? AND avatar_status = 'pending' AND EXISTS (SELECT 1 FROM ncii_hashes)",
+    "SELECT pending_avatar_version AS version FROM users WHERE id = ? AND avatar_status = 'pending' AND EXISTS (SELECT 1 FROM ncii_hashes)",
   ).bind(userId).first();
-  if (waiting?.data && await isTakenDownHash(env, await sha256Hex(blobToUint8Array(waiting.data)))) fail(409, "image_blocked");
+  if (!waiting) return;
+  const bytes = await fetchAvatarBytes(env, userId, "pending", waiting.version);
+  // A picture that can't be compared isn't approved either.
+  if (!bytes) throw new HttpError(503, "couldn't load that picture just now, so it's still waiting. try again in a minute.");
+  if (await isTakenDownHash(env, await sha256Hex(bytes))) fail(409, "image_blocked");
 }
 
 async function moderateAvatar(request, env, userId, action) {
@@ -203,10 +203,10 @@ async function moderateAvatar(request, env, userId, action) {
   try {
     body = await readJson(request);
   } catch {
-    body = {}; // an empty body is fine: approve whatever is pending
+    body = {}; // an empty body is fine for a rejection
   }
   const approve = action === "approve";
-  const pendingVersion = approve && typeof body?.pendingVersion === "string" && body.pendingVersion ? body.pendingVersion : null;
+  const pendingVersion = typeof body?.pendingVersion === "string" ? body.pendingVersion : "";
   if (approve) await assertNotTakenDown(env, userId);
   await resolveAvatarPending(db(env), userId, approve, pendingVersion);
   return json({ ok: true });

@@ -74,7 +74,7 @@ export function loadFixture() {
           post(100, 10, SYRUP, 10, '<p>Say hi <img src="/community/assets/plugins/nodebb-plugin-emoji/emoji/android/1f44b.png?v=1" class="not-responsive emoji" alt="\u{1F44B}"></p>'),
           post(101, 10, BUTTER, 11, "<p>hi!</p>"),
           post(102, 10, JAM, 12, "<ul><li>hello</li><li>there</li></ul>", { toPid: 101 }),
-        ], { pinned: 1 }),
+        ], { pinned: 1, locked: 1 }),
       ],
       5: [topic(30, 5, "Pancake era", "pancake-era", [
         post(300, 30, SYRUP, 2, '<pre><code class="language-js">let x = 1 &lt; 2;</code></pre>'),

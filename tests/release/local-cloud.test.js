@@ -126,7 +126,7 @@ test("splits by percentage, and a version key sticks", async (t) => {
 test("vars and secrets are inherited from the newest upload, not from the live version", async (t) => {
   const cloud = await cheap(t, { secrets: { CHAT_LINK_TOKEN: "x" }, commit: "old1234" });
   cloud.setSource(says("new", { vars: { VERSION: "2" } }));
-  await cloud.changeSettings({ vars: { MAINTENANCE_MODE: "on" }, secrets: { RELAY_KEYS_ACCOUNTS: null } });
+  await cloud.changeSettings({ vars: { MAINTENANCE_MODE: "on" }, secrets: { RELAY_TOKEN: null } });
   const unstamped = await cloud.version(await cloud.upload({ commit: "new1234", message: "m", vars: {} }));
   assert.deepEqual(unstamped.vars, { COMMIT_SHA: "old1234", MAINTENANCE_MODE: "on", VERSION: "2" });
   assert.deepEqual(unstamped.secretNames, ["CHAT_LINK_TOKEN", "PASSWORD_PEPPER", "SETUP_SECRET"]);
@@ -135,7 +135,7 @@ test("vars and secrets are inherited from the newest upload, not from the live v
   assert.equal(said.vars.MAINTENANCE_MODE, "off");
   const live = await cloud.version((await cloud.live())[0]?.versionId ?? "");
   assert.equal(live.vars.MAINTENANCE_MODE, undefined);
-  assert.ok(live.secretNames.includes("RELAY_KEYS_ACCOUNTS"));
+  assert.ok(live.secretNames.includes("RELAY_TOKEN"));
   await assert.rejects(cloud.changeSettings({ vars: { A: "1" } }, { deploy: true }), /isn't the live one/);
 });
 
@@ -360,8 +360,8 @@ test("with the CAPTCHA on, a visitor meets Anubis and seeding still works", { sk
 
 // Stands in for Accounts: asks the forum over its binding, reads its own table.
 const RELAY_USER = `export default { async fetch(request, env) {
-  const answer = await env.FORUM_WORKER.fetch("https://relay.internal/password-verify", {
-    method: "POST", headers: { "Content-Type": "application/json", "X-Relay-Key": env.RELAY_KEY }, body: "{}",
+  const answer = await env.FORUM_WORKER.fetch("https://relay.internal/api/relay/password-verify", {
+    method: "POST", headers: { "Content-Type": "application/json", "X-Relay-Token": env.RELAY_TOKEN }, body: "{}",
   });
   const { rows } = await env.FORUM_DB.prepare("SELECT count(*) AS rows FROM wa_little").first();
   return Response.json({ relay: answer.status, rows });
@@ -383,8 +383,6 @@ database_id = "${databaseId}"
 [[services]]
 binding = "FORUM_WORKER"
 service = "wempos-forum"
-entrypoint = "SignInRelay"
-props = { caller = "accounts" }
 `);
   return dir;
 }
@@ -394,14 +392,14 @@ test("an app with the forum beside it reaches the forum over its binding, on one
   t.after(() => cloud.stop());
   const [live] = await cloud.live();
   const stable = live?.versionId ?? "";
-  // 400: the forum took the key and refused the empty body.
+  // 400: the forum took the token and refused the empty body.
   assert.equal((await cloud.visitor(["/"])).sightings[0]?.excerpt, '{"relay":400,"rows":0}');
-  assert.deepEqual((await cloud.version(stable)).secretNames, ["RELAY_KEY"]);
+  assert.deepEqual((await cloud.version(stable)).secretNames, ["RELAY_TOKEN"]);
   const migrations = await cloud.appliedMigrations();
   assert.equal(migrations.at(-1), "0001_wa_little.sql");
   assert.ok(migrations.length > 1, "the forum's are there too");
 
-  await cloud.changeSettings({ secrets: { RELAY_KEY: "wrong" } });
+  await cloud.changeSettings({ secrets: { RELAY_TOKEN: "wrong" } });
   const candidate = await cloud.upload(release("new1234"));
   await cloud.deploy(split(stable, candidate, 0), "0%");
   assert.equal((await overrideSees(cloud, candidate, "/")).excerpt, '{"relay":403,"rows":0}');

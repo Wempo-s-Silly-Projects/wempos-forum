@@ -29,13 +29,15 @@ import { navigate } from "../core/router.js";
 import { setting } from "../core/site.js";
 import { safeLegalUrl } from "../shared/legal-url.js";
 import { LOCALES } from "../shared/locales.js";
-import { askBirth, askWhere, COUNTRY_CODES, holdSignUp, readBirth, signUpHeld } from "./about-you.js";
 import { showBanned } from "./banned.js";
 import { passkeySignIn } from "./passkeys.js";
 import { addStrengthMeter } from "./strength.js";
 
 const MAX_PASSWORD = 128;
 const PARENTAL_CONTROLS_URL = "https://consumer.ftc.gov/articles/how-use-parental-controls-keep-your-kid-safer-online";
+
+// The questions about you are only for signing up, so they're not in the first download.
+const aboutYou = () => import("./about-you.js");
 
 const newPassword = (id, label, minlength) => inputField({
   id, name: "password", label, type: "password", autocomplete: "new-password", required: true, minlength, maxlength: MAX_PASSWORD,
@@ -88,7 +90,8 @@ async function signIn(sent, text) {
   try {
     answer = await api("/api/auth/login", { method: "POST", body: { username, password } });
   } catch (error) {
-    if (error.banned !== true) throw error;
+    // Someone who went to another page meanwhile keeps that page.
+    if (error.banned !== true || !sent.isConnected) throw error;
     const { reason, expiresAt, caseId } = error;
     setMessage();
     showBanned({ reason, expiresAt, caseId, username, password });
@@ -196,7 +199,7 @@ function boxesFor(mode) {
 
 export const consentMode = (country, list = itemized) => (list.includes(country) ? "itemized" : "combined");
 
-function consentFields() {
+function consentFields({ askWhere, COUNTRY_CODES }) {
   const group = el("fieldset", { class: "signup-consent" }, el("legend", { text: t("consent.title") }));
   const country = askWhere(group, { id: "signup-consent-country", name: "consentCountry", regionId: "signup-region", help: t("consent.countryHelp") });
   const boxes = el("div", { class: "consent-boxes" });
@@ -238,8 +241,8 @@ const parentalControls = () => el("p", { class: "muted parental-controls" }, `${
 
 const heldNotice = () => el("p", { class: "empty-state signup-held", text: t("errors.ageBlocked") });
 
-function signUpPanel() {
-  if (signUpHeld()) return panel(t("auth.signUpTitle"), "", heldNotice());
+function signUpPanel(questions) {
+  if (questions.signUpHeld()) return panel(t("auth.signUpTitle"), "", heldNotice());
   const shortest = setting("min_username_length");
   return addStrengthMeter(panel(t("auth.signUpTitle"), "", form("signup", [
     setting("invite_only") && inputField({
@@ -251,11 +254,15 @@ function signUpPanel() {
       minlength: shortest, maxlength: Math.max(shortest, setting("max_username_length")),
     }),
     newPassword("signup-password", t("auth.password"), setting("min_password_length")),
-    askBirth(), consentFields(), parentalControls(),
+    questions.askBirth(), consentFields(questions), parentalControls(),
   ], t("join.signUp"))), "#signup-password");
 }
 
+const signUpFailed = () => panel(t("auth.signUpTitle"), t("common.unknownError"),
+  el("button", { type: "button", class: "button button-secondary", text: t("app.reload"), on: { click: () => location.reload() } }));
+
 async function signUp(sent, text, values) {
+  const { holdSignUp, readBirth } = await aboutYou();
   const age = readBirth(text);
   const consent = readConsent(text, (name) => values.has(name));
   const region = text("region");
@@ -294,7 +301,7 @@ async function signUp(sent, text, values) {
 
 // ---- the page ------------------------------------------------------------------------------
 
-function signInPage({ main: root, user }) {
+async function signInPage({ main: root, user, signal }) {
   const mail = mailLink();
   if (mail?.kind === "verify") {
     // The key alone proves whose mailbox it is, signed in or not.
@@ -310,7 +317,10 @@ function signInPage({ main: root, user }) {
     root.append(resetPanel());
     return;
   }
-  root.append(signInPanel(), signUpPanel());
+  root.append(signInPanel());
+  // Signing in has to work without the sign-up form.
+  const signUpPart = await aboutYou().then(signUpPanel, signUpFailed);
+  if (!signal.aborted) root.append(signUpPart);
 }
 
 // ---- the first owner --------------------------------------------------------------------------

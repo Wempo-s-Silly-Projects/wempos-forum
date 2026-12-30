@@ -42,6 +42,7 @@
         "/js/vendor/franc-min/data.js": "https://cdn.jsdelivr.net/npm/franc-min@6.2.0/data.js",
         "/js/vendor/franc-min/expressions.js": "https://cdn.jsdelivr.net/npm/franc-min@6.2.0/expressions.js",
         "/js/vendor/fuzzysort.min.js": "https://cdn.jsdelivr.net/npm/fuzzysort@4.0.2/fuzzysort.min.js",
+        "/js/vendor/fzstd.mjs": "https://cdn.jsdelivr.net/npm/fzstd@0.1.1/esm/index.mjs",
         "/js/vendor/hls.light.min.mjs": "https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.light.min.mjs",
         "/js/vendor/is-animated/index.mjs": "https://cdn.jsdelivr.net/npm/is-animated@3.0.22/src/index.mjs",
         "/js/vendor/is-animated/utils/avif.mjs": "https://cdn.jsdelivr.net/npm/is-animated@3.0.22/src/utils/avif.mjs",
@@ -145,6 +146,7 @@
         "https://cdn.jsdelivr.net/npm/franc-min@6.2.0/data.js": "sha384-Q2vnUqQT2HtHGwtQezlyQx068ox+kgtQQOFHY7Ab7rZrxYJIEQCf9yoAqvEX/3yu",
         "https://cdn.jsdelivr.net/npm/franc-min@6.2.0/expressions.js": "sha384-nbg2luLJBzBbFfgtNiAlP7kOqzDv3x8olTy8aSScwyGqvZbqg2UX7swjnk85hvMz",
         "https://cdn.jsdelivr.net/npm/fuzzysort@4.0.2/fuzzysort.min.js": "sha384-n1hy/lLjSF/qXTpy24Av02QUNkFiKJpOgmt1ldmhYnctDlNPS9xZ/hY9nd9o4vZC",
+        "https://cdn.jsdelivr.net/npm/fzstd@0.1.1/esm/index.mjs": "sha384-/9U+PI4QddC9gB4/70Oc1Jky1kqgNYz0C+Bne06NjReFT5QhWw5R7nz2a+sIGmQ9",
         "https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.light.min.mjs": "sha384-1j7D8H940A5QvXlQ9d3kofzhRXWig2cXw6Ki6MIXrhnizrgRT6MkjBENLAcx/drz",
         "https://cdn.jsdelivr.net/npm/is-animated@3.0.22/src/index.mjs": "sha384-RL/KcarQdwr8op4D8eCbuefp2eHhed0mItGBQ/DQBOwJ2rcHlVJ2QboaHK8yue+N",
         "https://cdn.jsdelivr.net/npm/is-animated@3.0.22/src/utils/avif.mjs": "sha384-OyLL9K76a0RIf9BmHX3JErYjIyODXy7mZk5ZQMSXsVpBxU4H66xRaFtMHijo0c49",
@@ -283,6 +285,7 @@
     <link rel="modulepreload" href="/js/read/board-hint.js">
     <link rel="modulepreload" href="/js/read/feed-top.js">
     <link rel="modulepreload" href="/js/read/post-list.js">
+    <link rel="modulepreload" href="/js/core/time.js">
     <link rel="modulepreload" href="/js/read/card-extras.js">
     <link rel="modulepreload" href="/js/read/live-replies.js">
     <link rel="modulepreload" href="/js/read/post-card.js">
@@ -291,9 +294,9 @@
     <link rel="modulepreload" href="/js/read/share.js">
     <link rel="modulepreload" href="/js/read/tags.js">
     <link rel="modulepreload" href="/js/read/thread-extras.js">
-    <link rel="modulepreload" href="/js/read/thread-staff.js">
     <link rel="modulepreload" href="/js/read/thread-tools.js">
     <link rel="modulepreload" href="/js/shared/locales.js">
+    <link rel="modulepreload" href="/js/core/join-panel.js">
     <link rel="modulepreload" href="/js/core/icons.js">
     <link rel="modulepreload" href="/js/core/menu-links.js">
     <link rel="modulepreload" href="/js/shared/routes.js">
@@ -316,12 +319,10 @@
     <link rel="modulepreload" href="/js/write/limits.js">
     <link rel="modulepreload" href="/js/write/mentions.js">
     <link rel="modulepreload" href="/js/write/pictures.js">
-    <link rel="modulepreload" href="/js/write/rich-paste.js">
     <link rel="modulepreload" href="/js/write/toolbar.js">
     <link rel="modulepreload" href="/js/shared/top-menu.js">
     <link rel="modulepreload" href="/js/shared/reaction-set.js">
     <link rel="modulepreload" href="/js/core/people.js">
-    <link rel="modulepreload" href="/js/core/time.js">
     <link rel="modulepreload" href="/js/shared/featured-link.js">
     <link rel="modulepreload" href="/js/shared/markdown-core.js">
     <link rel="modulepreload" href="/js/read/card-menu.js">
@@ -331,19 +332,19 @@
     <link rel="modulepreload" href="/js/read/translate.js">
     <link rel="modulepreload" href="/js/core/copy-button.js">
     <link rel="modulepreload" href="/js/text/markup.js">
+    <link rel="modulepreload" href="/js/text/polytoria.js">
     <link rel="modulepreload" href="/js/text/inline.js">
     <link rel="modulepreload" href="/js/core/still-gif.js">
     <link rel="modulepreload" href="/js/write/draft-store.js">
     <link rel="modulepreload" href="/js/core/composer-files.js">
     <link rel="modulepreload" href="/js/core/upload-prep.js">
-    <link rel="modulepreload" href="/js/write/canned-replies.js">
     <link rel="modulepreload" href="/js/write/emoji-picker.js">
     <link rel="modulepreload" href="/js/write/format.js">
+    <link rel="modulepreload" href="/js/write/popup.js">
+    <link rel="modulepreload" href="/js/shared/translate-languages.js">
     <link rel="modulepreload" href="/js/shared/shortcodes.js">
     <link rel="modulepreload" href="/js/text/math.js">
     <link rel="modulepreload" href="/js/core/database.js">
-    <link rel="modulepreload" href="/js/write/popup.js">
-    <link rel="modulepreload" href="/js/write/snippet.js">
     <!-- modulepreload:end -->
     </template>
   </head>
@@ -381,6 +382,9 @@
     </div>
     <div id="legacy-notice" class="legacy-notice" hidden>
       <p>Your browser is too old to run Wempo's Forum. Please update it or switch to a current browser, then reload this page. <a href="https://www.mozilla.org/firefox/new/">Get an up-to-date browser</a></p>
+    </div>
+    <div id="boot-notice" class="legacy-notice" role="alert" hidden>
+      <p>The forum can't finish loading. Some of it comes from <strong>cdn.jsdelivr.net</strong>, and an ad blocker or your network might be blocking that. Allow it (or try another network), then reload this page.</p>
     </div>
     <main id="main-content" class="main-content" tabindex="-1">
       <h1 class="visually-hidden" data-i18n="shell.tagline">Wempo's Forum: have fun and meet new people!</h1>

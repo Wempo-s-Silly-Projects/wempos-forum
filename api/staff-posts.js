@@ -33,7 +33,7 @@
 // logged. The post shows again once nobody holds it (core/holds.js).
 import { assertNotBanned, requireStaff } from "./core/auth.js";
 import { db, isoTime, nowSeconds, rows, wroteRow } from "./core/db.js";
-import { hidePublicPosts, liveHolds, mayRelease, releaseHold, settleActivity, showUnheldPosts, thesePosts } from "./core/holds.js";
+import { hidePublicPosts, liveHolds, mayRelease, releaseHold, settleActivity, showUnheldPosts, stillHeldAnswer, thesePosts } from "./core/holds.js";
 import { HttpError, fail, json, rateLimit, readJson } from "./core/http.js";
 import { forgetPinStatements } from "./core/pins.js";
 import { isPostId, isReply, postIdFrom } from "./core/post-access.js";
@@ -193,7 +193,7 @@ async function unhide(request, env, ctx) {
     return { ...held, ticked, letGo: (own || ticked) && mayRelease(held, staff) };
   });
   const stillHeld = ids
-    .map((postId) => ({ postId, holds: holds.filter((held) => held.postId === postId && !held.letGo).map(({ hold }) => hold) }))
+    .map((postId) => ({ postId, holds: holds.filter((held) => held.postId === postId && !held.letGo) }))
     .filter((post) => post.holds.length);
   const results = await database.batch([
     ...holds.filter(({ letGo }) => letGo).flatMap((held) => releaseStatements(database, held, { staffId: staff.id, reason, ticked: held.ticked }, now)),
@@ -201,12 +201,11 @@ async function unhide(request, env, ctx) {
     showUnheldPosts(database, thesePosts(ids)),
   ]);
   const restored = results.at(-1).results?.length ?? 0;
-  if (!restored && stillHeld.length) {
-    return json({ error: "Someone else still holds that content. Tick their holds and give a reason to release them.", stillHeld }, 409);
-  }
+  const answer = stillHeldAnswer(stillHeld, staff);
+  if (!restored && stillHeld.length) return json(answer, 409);
   if (!restored) throw new HttpError(409, "nothing there is waiting to be restored.");
   updateSearchIndex(env, request, ctx, ids);
-  return json({ ok: true, restored, stillHeld });
+  return json({ ok: true, restored, stillHeld: answer.stillHeld });
 }
 
 // ---- pinning ------------------------------------------------------------------------

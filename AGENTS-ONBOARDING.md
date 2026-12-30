@@ -81,6 +81,7 @@ pnpm test                                    # node --test, on Node's own SQLite
 pnpm test:server                             # the same tests on the self-host database driver
 pnpm lint                                    # ESLint + package licences
 pnpm e2e                                     # walks the pages in a real browser
+pnpm e2e:phone                               # the main pages on a slow phone, with time limits
 pnpm test:watch                              # re-run tests on save
 node --test tests/presence.test.js           # one file
 ```
@@ -109,7 +110,7 @@ pnpm dev           # http://localhost:8787, fully local, no Cloudflare login
 ```
 
 - `pnpm setup:local` writes `.dev.vars` with random `PASSWORD_PEPPER`,
-  `SETUP_SECRET` and `RELAY_KEYS_ACCOUNTS` plus `CAPTCHA=off`, only when the file
+  `SETUP_SECRET` and `RELAY_TOKEN` plus `CAPTCHA=off`, only when the file
   is missing (it never overwrites and never prints a value), then runs
   `pnpm run db:migrate:local`. Don't call it `pnpm setup`: that is a built-in
   pnpm command.

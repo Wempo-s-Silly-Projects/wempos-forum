@@ -110,6 +110,8 @@ test("Previews go up without Durable Objects, and beta keeps its own", () => {
 });
 
 test("the preview script always targets beta and stamps the commit", () => {
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  assert.equal(pkg.scripts["preview:beta"], "node scripts/preview-beta.js");
   const script = readFileSync(new URL("../scripts/preview-beta.js", import.meta.url), "utf8");
   assert.match(script, /"wrangler", "preview", "--env", "beta"/);
   assert.match(script, /COMMIT_SHA:\$\{commit\}/);

@@ -30,15 +30,13 @@ import globals from 'globals';
 export default defineConfig([
   globalIgnores([
     'public/js/vendor/**',
-    'public/translate/**', // Firefox's Bergamot glue, verbatim (MPL-2.0, REUSE.toml)
-    '.tsbuild/**', // generated declarations from tsc -b (git-ignored)
+    'public/translate/bergamot-translator.js', // Firefox's, kept as it is
     '.remember/**', // local session notes (git-ignored)
     'anubis/build/**',
     'awesome/repos/**', // third-party awesome-list mirror (git-ignored, read-only)
     'node_modules/**',
     '.wrangler/**',
     'docs/**',
-    'worker-configuration.d.ts',
     'public/polytoria/runner.js', // emscripten build output (REUSE.toml)
   ]),
   js.configs.recommended,
@@ -62,6 +60,10 @@ export default defineConfig([
     languageOptions: { sourceType: 'script', globals: { ...globals.serviceworker } },
   },
   {
+    files: ['public/translate/worker.js'],
+    languageOptions: { sourceType: 'script', globals: { ...globals.worker } },
+  },
+  {
     files: ['public/maintenance.js'],
     languageOptions: { globals: { ...globals.browser } },
   },
@@ -70,7 +72,7 @@ export default defineConfig([
     languageOptions: { globals: { ...globals.serviceworker } },
   },
   {
-    files: ['tests/**/*.{js,mjs}', 'scripts/**/*.{js,mjs}', 'deploy/**/*.{js,mjs}', '*.config.{js,mjs}'],
+    files: ['tests/**/*.{js,mjs}', 'handover/**/*.js', 'scripts/**/*.{js,mjs}', 'deploy/**/*.{js,mjs}', '*.config.{js,mjs}'],
     languageOptions: { globals: { ...globals.node } },
   },
 ]);
