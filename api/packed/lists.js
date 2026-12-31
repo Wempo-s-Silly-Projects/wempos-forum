@@ -57,12 +57,29 @@ async function* entriesAfter(env, scope, after) {
   }
 }
 
+const MOST_OPEN = 64;
+const opened = new Map(); // row -> its open pack, the one used last at the end
+
+/**
+ * Opens a row of cards. The front page needs twenty or more of them, and that
+ * was most of its work, so the last ones stay open. They go by all of their
+ * text, so a row that was written again is a new one. Who may see a card isn't
+ * in there: that is asked every time.
+ */
+async function openCards(hex) {
+  const pack = opened.get(hex) ?? await openLines(bytesFromHex(hex));
+  opened.delete(hex);
+  opened.set(hex, pack);
+  if (opened.size > MOST_OPEN) opened.delete(opened.keys().next().value);
+  return pack;
+}
+
 /** The cards of these threads that are still packed: Map of id to card. */
 export async function packedCardsOf(env, ids) {
   if (!ids.length) return new Map();
   const asked = JSON.stringify(ids);
   const [packs, [awake, gone]] = await Promise.all([
-    rowsWith(env, "packed_cards", ids).then((found) => Promise.all(found.map(openLines))),
+    rowsWith(env, "packed_cards", ids, openCards).then((found) => Promise.all(found)),
     db(env).batch([
       db(env).prepare("SELECT root_id AS id FROM packed_awake WHERE root_id IN (SELECT value FROM json_each(?))").bind(asked),
       db(env).prepare("SELECT post_id AS id FROM packed_gone WHERE post_id IN (SELECT value FROM json_each(?))").bind(asked),

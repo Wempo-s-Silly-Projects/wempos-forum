@@ -103,7 +103,7 @@ const memberName = (n) => `${SYLLABLES.latin[n % 24]}${SYLLABLES.latin[Math.floo
 const membersFor = (posts) => Math.max(12, Math.round(posts / 40));
 
 /** A phpBB 3.3 backup, a piece at a time: tables by name, and posts in the order they were written, so topics are mixed. */
-function* madeUpBackup(posts, seed) {
+export function* madeUpBackup(posts, seed) {
   const roll = dice(seed);
   const { share, below } = roll;
   const members = membersFor(posts);
