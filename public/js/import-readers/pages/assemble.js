@@ -291,6 +291,8 @@ function settle(all, { leaveOut = {}, keepTakenDown = false }) {
   const asked = new Set((leaveOut.posts ?? []).map(String));
   const idOf = new Map(); // a name that only one member id ever had
   for (const [id, { name }] of all.names) idOf.set(name, idOf.has(name) ? null : id);
+  for (const id of people) if (all.names.has(id)) names.add(all.names.get(id).name.trim().toLowerCase());
+  all.askedNames = names;
   for (const post of all.posts.values()) {
     const read = all.dates.read(post.rawAt, post.pageAt, post.zone);
     Object.assign(post, { at: read?.at ?? null, unit: read?.unit, zoneSure: read?.exact === true && isSureZone(post.zone, read.at, post.pageAt), dateUnsure: read?.unsure === true });
@@ -402,6 +404,12 @@ class Second {
     const { text: left, count } = scrubPost(text);
     this.emails += count;
     return left;
+  }
+
+  /** Is this a quote of somebody who asked to be left out? */
+  isAsked({ author, postId }) {
+    const { posts, askedNames } = this.all;
+    return askedNames.has((author ?? "").trim().toLowerCase()) || posts.get(String(postId))?.why === "asked";
   }
 
   /** A post's text, from the page picked in the first round. */

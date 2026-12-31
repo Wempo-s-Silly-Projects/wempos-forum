@@ -289,6 +289,13 @@ test("plain: the words alone, quotes left out", () => {
   assert.equal(read('<blockquote>no</blockquote><b>wo</b>rd <a href="http://a.example/">link</a><ul><li>one</li><li>two</li></ul><pre>x = 1</pre>').plain, "word link one two x = 1");
 });
 
+test("a quote of somebody who asked to be left out goes, name and words", () => {
+  const page = parseHtml(`<div>before<blockquote><cite>Mira wrote:</cite>my old words<blockquote><cite>Jun wrote:</cite>inner</blockquote></blockquote><blockquote><cite>Jun wrote:</cite>stays</blockquote>after</div>`);
+  const { text: made } = bodyToMarkup(page, { isLeftOut: ({ author }) => author === "Mira" });
+  assert.doesNotMatch(made, /Mira|my old words|inner/);
+  assert.match(made, /before[^]*\[quote removed\][^]*stays[^]*after/);
+});
+
 test("hostile pages take time in step with their size", () => {
   const start = process.cpuUsage(); // its own work: a busy machine changes the clock, not this
   const deep = parseHtml(`<div>${"<blockquote>".repeat(100000)}x`);

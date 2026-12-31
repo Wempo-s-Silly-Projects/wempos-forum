@@ -279,6 +279,7 @@ function readBoxAttributes(el) {
 
 // ---- which box is what ----
 
+const QUOTE_GONE = "[quote removed]";
 const QUOTE_HEAD = /quote[-_]?(?:head|top|title|author|name|info|meta|caption)|^(?:topslice_quote|citation|attribution|bbcode_postedby|bbCodeBlock-title|ipsQuote_citation|quote_?by)$/i;
 const NO_QUOTE_BOX = /head|top|title|foot|bottom|expand|link|jump|button|btn|icon|img|image|author|name|info|meta|symbol|cit|reply|multi|quick|toggle|select/i;
 const BOX_TAGS = words("div aside td section fieldset article");
@@ -716,7 +717,8 @@ function labelLine(el, ctx) {
 }
 
 class Reader {
-  constructor({ drop = [], memberOnly = [], engine = "", pageUrl = "" }) {
+  constructor({ drop = [], memberOnly = [], engine = "", pageUrl = "", isLeftOut = () => false }) {
+    this.isLeftOut = isLeftOut;
     this.drop = new Set(drop);
     this.memberOnly = new Set(memberOnly);
     this.engine = engine;
@@ -888,6 +890,12 @@ class Reader {
     const read = readLabel(label, true);
     const author = said.author || (read.author.length <= 80 ? read.author : "");
     const postId = said.postId ?? read.postId;
+    if (this.isLeftOut({ author, postId })) {
+      page.apart(2);
+      page.text(QUOTE_GONE, marks);
+      page.apart(2);
+      return;
+    }
     this.quotes.push({ ...(author === "" ? {} : { author }), ...(postId === undefined ? {} : { postId }) });
     const added = this.deeper(() => {
       const nodes = this.inside(el, marks, from);
@@ -1088,7 +1096,8 @@ function plainOf(nodes) {
  * The element whose kids are the message -> { text, plain, quotes,
  * remoteImages, embeds, hiddenParts }. `drop` and `memberOnly` are elements
  * inside it: the first were never part of the message, the second only some
- * members could read; those are cut and counted in hiddenParts.
+ * members could read; those are cut and counted in hiddenParts. Quotes that
+ * `isLeftOut({ author, postId })` says yes to go: their author asked.
  */
 export function bodyToMarkup(body, options = {}) {
   const reader = new Reader(options);
