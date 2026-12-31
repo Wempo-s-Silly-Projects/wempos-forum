@@ -253,7 +253,7 @@ function takePage(all, read, page, save) {
   const facts = { ...read, board: boardWithId(read.board), parents: read.parents?.map(boardWithId), boards: read.boards?.map(boardWithId) };
   const { counts } = all;
   if (facts.clock) all.dates.noteClock(facts.clock, page.at);
-  const member = facts.signedIn === true || facts.signedInUnsure === true;
+  const member = facts.signedIn !== false || facts.signedInUnsure === true; // no sign either way counts as signed in
   counts.pages += 1;
   if (facts.broken) counts.broken += 1;
   if (member) counts.signedIn += 1;
@@ -266,7 +266,7 @@ function takePage(all, read, page, save) {
   (facts.parents ?? []).forEach((parent, i, row) => all.board({ ...parent, ...(i > 0 ? { parentId: row[i - 1].id } : {}) }, page.at));
   for (const board of facts.boards ?? []) if (!board.link) all.board(board, page.at);
   // A moderator's page shows deleted topics and ones that wait for approval.
-  for (const one of [facts.topic, ...(facts.topics ?? [])]) if (one?.deleted || one?.memberOnly) all.view.refused("topic", one.id, page.at);
+  for (const one of [facts.topic, ...(facts.topics ?? [])]) if (one?.deleted || one?.memberOnly || one?.hidden) all.view.refused("topic", one.id, page.at);
   for (const listed of facts.topics ?? []) all.aboutTopic({ ...listed, boardId: listed.boardId ?? facts.board?.id }, page.at);
   if (facts.kind === "board") counts.boardPages += 1;
   if (facts.kind === "topic" && facts.topic?.id) {

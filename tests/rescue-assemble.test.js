@@ -57,6 +57,14 @@ test("with only a member's pages nothing is taken for public: the owner is asked
   assert.deepEqual((await rescue({ openBoards: ["3"] }, onlyMember)).ids, ["301", "302"]);
 });
 
+test("a page that doesn't show who saved it is no proof that visitors could read it", async () => {
+  const page = await demoFiles()[3].text();
+  const bare = new File([page.replace(/<ul class="linklist rightside">[^]*?<\/ul>/, "")], "bare.html");
+  const { ids, sum } = await rescue({}, [bare]);
+  assert.deepEqual(ids, []);
+  assert.equal(sum.waiting, 4);
+});
+
 test("a topic nobody saved is listed, not forgotten", async () => {
   const { missing } = await rescue();
   assert.ok(missing.some(({ reason, sourceId }) => reason === "never_saved" && sourceId === "23"));
