@@ -40,7 +40,7 @@
 //   POSTMENTION in the same discussion -> replyToId (flarum-markup.js).
 //   fof/upload files -> images by their stored url; other inline pictures
 //   stay a link and are listed. fof/polls -> one MissingItem 'poll' each.
-//   users.password (bcrypt) -> passwordHash 'flarum-bcrypt'; nickname
+//   users.password (bcrypt) -> passwordHash 'bcrypt'; nickname
 //   (flarum/nicknames) wins over username as the display name.
 //
 // 1.x vs 2.x: the tables this reader uses kept their columns. Checked
@@ -58,6 +58,7 @@
 import { AddonMarks, hideMarked, saysHidden } from "./addon-marks.js";
 import { attachmentParts, Batcher, DEFAULT_BATCH_SIZE, HIDDEN_DETAIL, markupMissing, MemberBook, num, pickPrefix, siteBase, splitTable, str, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
 import { convertFlarumText, enabledExtensions, flarumHiding, flarumTime } from "./flarum-markup.js";
+import { withPasswordHash } from "./password-schemes.js";
 import { ClosedBoards, FLARUM_PERMISSION_TABLES, FlarumGuest, listPrivateMessages, needPermissionTables } from "./privacy.js";
 import { rows } from "./sql-dump.js";
 
@@ -250,7 +251,7 @@ function addMembers(data, members) {
     members.add({
       sourceId: id, displayName: u.name, sourceUsername: u.username,
       ...(u.joinedAt ? { joinedAt: u.joinedAt } : {}),
-      ...(u.password !== "" ? { passwordHash: { scheme: "flarum-bcrypt", hash: u.password } } : {}),
+      ...withPasswordHash(u.password, "flarum"),
     });
   }
 }

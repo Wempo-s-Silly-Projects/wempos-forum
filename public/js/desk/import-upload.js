@@ -24,7 +24,6 @@
 import { api } from "../core/api.js";
 import { el } from "../core/dom.js";
 import { t, tn } from "../core/i18n.js";
-import { BACKUPS } from "../import-readers/sources.js";
 import { packedReport } from "./import-packed.js";
 import { button, copyText, count, labelled, muted, statusLine, tick, whileBusy } from "./parts.js";
 
@@ -33,9 +32,6 @@ const ERROR = "import.error.generic";
 /** What to type: the same in every language. */
 const COMMAND = "pnpm import:run backup.sql";
 const NEW_TAB = Object.freeze({ target: "_blank", rel: "noopener noreferrer" });
-
-/** Brand names, by the source they stand for. */
-export const FORUMS = Object.freeze({ ...BACKUPS, nodebb: "NodeBB" });
 
 /** Only the forum's own answers are fit to read; the rest is technical. */
 const serverSaid = (error) => (Number(error?.status) > 0 && error.message) || t(ERROR);
@@ -237,7 +233,7 @@ export function uploadSetup(source, finished, begun) {
     !begun && commandBox(details, () => { start.disabled = true; }));
 }
 
-/** NodeBB needs no backup: the forum reads what a visitor sees at that address. */
+/** NodeBB without a backup: the forum reads what a visitor sees at that address. */
 export function nodebbSetup(started) {
   const address = addressField();
   const consent = agreements();

@@ -30,19 +30,23 @@
 //   discussion_state / message_state other than 'visible' -> missing,
 //   "hidden on old forum".
 //   user_id 0 (guest or deleted member) -> a guest member by post username.
+//   xf_user_authenticate -> passwordHash, as MyBB's merge system reads it
+//   (boards/xenforo2/users.php and loginconvert.php, read 2026-12-31:
+//   https://github.com/mybb/merge-system/tree/feature).
 //   Attachments -> images from <oldSiteUrl>/attachments/<attachment_id>/.
 import { AddonMarks, hideMarked, saysHidden } from "./addon-marks.js";
 import { parseBbcode } from "./bbcode.js";
 import { attachmentParts, Batcher, DEFAULT_BATCH_SIZE, guestId, HIDDEN_DETAIL, markupMissing, MemberBook, num, pickPrefix, siteBase, splitTable, str, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
 import { CustomCodes, withoutHidden } from "./hidden-text.js";
 import { renderTree } from "./markup.js";
+import { withPasswordHash } from "./password-schemes.js";
 import {
   ClosedBoards, closedBoardItem, closedPostItem, listPrivateMessages, needPermissionTables, XENFORO_PERMISSION_TABLES, XenforoGuest,
 } from "./privacy.js";
 import { rows } from "./sql-dump.js";
 
 export const XENFORO_DEFAULT_PREFIX = "xf_";
-const PASS1 = [...XENFORO_PERMISSION_TABLES, "conversation_message", "bb_code", "thread_redirect", "attachment_data", "attachment", "addon", "thread", "node", "user"];
+const PASS1 = [...XENFORO_PERMISSION_TABLES, "conversation_message", "bb_code", "thread_redirect", "attachment_data", "attachment", "addon", "thread", "node", "user_authenticate", "user"];
 const CORE = ["post", "thread", "user"];
 const ADDONS = { topic: ["thread_id"], post: ["post_id"], known: new Set([...PASS1, ...CORE]), types: { topic: "thread", post: "post" } };
 /** Columns of the forum's own that the reader judges itself. */
@@ -50,10 +54,43 @@ const OWN_COLUMNS = new Set([]);
 const VISIBLE = "visible";
 const NEWS_NAME = /announce|news|updates/i;
 const SLUG_MAX = 80;
+/** XenForo's own hashes. A member brought in from another forum has that
+ *  forum's class here, whose layout is not public. */
+const OWN_LOGIN = new Set(["XF:Core12", "XenForo_Authentication_Core12", "XF:Core", "XenForo_Authentication_Core"]);
 
 export function convertXenforoText(text, codes = new CustomCodes()) {
   const { tree, count, files } = withoutHidden(parseBbcode(text, { codes, openHides: true }), codes);
   return { ...renderTree(tree), hiddenParts: count, hiddenFiles: files };
+}
+
+/** The text fields of PHP's serialize() of a flat array: a:1:{s:4:"hash";s:2:"ab";}
+ *  Its lengths count bytes, which are characters in a hash or a salt. */
+function serializedText(text) {
+  const out = new Map();
+  let at = text.indexOf("{") + 1;
+  let key;
+  while (at > 0 && at < text.length && text[at] !== "}") {
+    const colon = text.indexOf(":", at + 2);
+    const size = text.startsWith("s:", at) && colon !== -1 ? Number(text.slice(at + 2, colon)) : -1;
+    const end = size >= 0 ? colon + 2 + size : text.indexOf(";", at);
+    if (!Number.isInteger(end) || end === -1 || (size >= 0 && !text.startsWith('";', end))) return new Map();
+    const value = size >= 0 ? text.slice(colon + 2, end) : null;
+    if (key === undefined) key = value ?? "";
+    else {
+      if (value !== null) out.set(key, value);
+      key = undefined;
+    }
+    at = end + (size >= 0 ? 2 : 1);
+  }
+  return out;
+}
+
+/** xf_user_authenticate: { hash } since 1.2 (bcrypt), { hash, salt } before. */
+function xenforoPassword(row) {
+  if (!OWN_LOGIN.has(str(row.scheme_class))) return {};
+  const fields = serializedText(str(row.data));
+  const hash = fields.get("hash") ?? "";
+  return withPasswordHash(hash, "xenforo", hash.startsWith("$2") ? {} : { salt: fields.get("salt") ?? "" });
 }
 
 /** XenForo-style URL slug: "My First Thread!" -> "my-first-thread". */
@@ -71,7 +108,7 @@ export function xfSlug(title) {
 function emptyCollected() {
   const nodes = new Map();
   return {
-    users: new Map(), nodes, threads: new Map(), attachments: [], data: new Map(), stubs: new Map(), codes: new CustomCodes(),
+    users: new Map(), logins: new Map(), nodes, threads: new Map(), attachments: [], data: new Map(), stubs: new Map(), codes: new CustomCodes(),
     guest: new XenforoGuest((id) => nodes.get(id)?.parentId), addons: [], privateMessages: 0, markedPosts: new Set(),
   };
 }
@@ -79,6 +116,8 @@ function emptyCollected() {
 function collect(c, suffix, row) {
   if (suffix === "user") {
     c.users.set(str(row.user_id), { name: str(row.username), joinedAt: num(row.register_date) });
+  } else if (suffix === "user_authenticate") {
+    c.logins.set(str(row.user_id), xenforoPassword(row));
   } else if (suffix === "node") {
     c.nodes.set(str(row.node_id), {
       id: str(row.node_id), title: str(row.title), parentId: str(row.parent_node_id), type: str(row.node_type_id),
@@ -176,7 +215,7 @@ export async function* readXenforo(reopen, options = {}) {
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
   const members = new MemberBook();
   for (const [id, u] of data.users) {
-    members.add({ sourceId: id, displayName: u.name, sourceUsername: u.name, ...(u.joinedAt > 0 ? { joinedAt: u.joinedAt } : {}) });
+    members.add({ sourceId: id, displayName: u.name, sourceUsername: u.name, ...(u.joinedAt > 0 ? { joinedAt: u.joinedAt } : {}), ...data.logins.get(id) });
   }
   const sentPlaces = new Map();
   const usePlace = (id) => {

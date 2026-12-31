@@ -28,6 +28,7 @@ import { readFileSync } from "node:fs";
 import { parseBbcode } from "../public/js/import-readers/bbcode.js";
 import { convertDiscourseRaw } from "../public/js/import-readers/discourse-markup.js";
 import { renderTree } from "../public/js/import-readers/markup.js";
+import { bcrypt, hex, phpass, signsIn } from "./helpers/old-hashes.js";
 import { convertPhpbbText, readPhpbb } from "../public/js/import-readers/phpbb.js";
 import { rows } from "../public/js/import-readers/sql-dump.js";
 import { convertXenforoText, readXenforo, xfSlug } from "../public/js/import-readers/xenforo.js";
@@ -173,6 +174,22 @@ test("phpBB: small batches still keep every invariant", async () => {
   assertOrdered(r);
 });
 
+test("phpBB: members sign in with their old password", async () => {
+  const add = (id, name, hash, convert) => `INSERT INTO phpbb_users (user_id, user_type, username, user_password, user_pass_convert) VALUES (${id}, 0, '${name}', '${hash}', ${convert});\n`;
+  const member = async (name, hash, convert = 0) =>
+    (await run(readPhpbb, fixture("phpbb33-backup.sql") + add(2, name, hash, convert))).members.find((m) => m.sourceId === "2");
+  for (const hash of [bcrypt("pony &amp; co"), phpass("pony &amp; co"), hex("md5", "pony &amp; co")]) {
+    const found = await member("Admin &amp; Co", hash);
+    assert.equal(found.sourceUsername, "Admin & Co", "the name as it is typed");
+    assert.equal(await signsIn(found, "pony & co"), true, found.passwordHash?.scheme);
+    assert.equal(await signsIn(found, "pony"), false);
+  }
+  const old = await member("Admin", phpass(hex("md5", "pony")), 1);
+  assert.equal(old.passwordHash.scheme, "phpbb2-phpass");
+  assert.equal(await signsIn(old, "pony"), true);
+  for (const hash of ["", "*", "$2"]) assert.equal((await member("Admin", hash)).passwordHash, undefined);
+});
+
 // ------------------------------------------------------------------ phpBB 3.0
 
 test("phpBB 3.0 mysqldump: prefix found, column-less inserts, every post accounted for", async () => {
@@ -219,6 +236,30 @@ test("XenForo 2 phpMyAdmin export: every post accounted for, in order", async ()
   assert.deepEqual(r.missing.filter((m) => m.kind === "post").map((m) => [m.sourceId, m.detail]), [
     ["5", "hidden on old forum"], ["6", "topic hidden on old forum"],
   ]);
+});
+
+test("XenForo: members sign in with their old password", async () => {
+  const php = (fields) => `a:${Object.keys(fields).length}:{${Object.entries(fields).map(([k, v]) => `s:${k.length}:"${k}";s:${v.length}:"${v}";`).join("")}}`;
+  const member = async (scheme, data) => (await run(readXenforo, `${fixture("xenforo2-phpmyadmin.sql")}
+INSERT INTO \`xf_user_authenticate\` (\`user_id\`, \`scheme_class\`, \`data\`) VALUES (1, '${scheme.replaceAll("\\", "\\\\")}', 0x${Buffer.from(data).toString("hex")});`)).members.find((m) => m.sourceId === "1");
+  const salted = (name) => hex(name, hex(name, "pony") + "salt");
+  for (const [scheme, fields, known] of [
+    ["XF:Core12", { hash: bcrypt("pony") }, "bcrypt"],
+    ["XenForo_Authentication_Core12", { hash: bcrypt("pony", "2a") }, "bcrypt"],
+    ["XenForo_Authentication_Core", { hash: salted("sha256"), salt: "salt", hashFunc: "sha256" }, "xenforo-sha256"],
+    ["XF:Core", { hash: salted("sha1"), salt: "salt", hashFunc: "sha1" }, "xenforo-sha1"],
+  ]) {
+    const found = await member(scheme, php(fields));
+    assert.equal(found.sourceUsername, "Ada");
+    assert.equal(found.passwordHash?.scheme, known);
+    assert.equal(await signsIn(found, "pony"), true, known);
+    assert.equal(await signsIn(found, "Pony"), false);
+  }
+  const hash = bcrypt("pony");
+  for (const [scheme, data] of [
+    ["XF:NoPassword", "a:0:{}"], ["XF:vBulletin", php({ hash: hex("md5", "x"), salt: "abc" })], ["XF:Core12", ""], ["XF:Core12", "a:1:{"],
+    ["XF:Core12", `a:1:{s:4:"hash";s:999:"${hash}";}`], ["XF:Core12", `a:1:{s:-9:"hash";s:60:"${hash}";}`], ["XF:Core12", `a:1:{i:0;s:60:"${hash}";}`],
+  ]) assert.equal((await member(scheme, data)).passwordHash, undefined, data);
 });
 
 test("XenForo 2: BBCode, attachments, embeds, places, old paths", async () => {

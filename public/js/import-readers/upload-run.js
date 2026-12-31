@@ -38,6 +38,7 @@ import { BACKUP_FILE_PREFIX, readDiscourse } from "./discourse.js";
 import { readFlarum } from "./flarum.js";
 import { readInvision } from "./invision.js";
 import { readMybb } from "./mybb.js";
+import { readNodebb } from "./nodebb.js";
 import { packForum, readForum } from "./pack-forum.js";
 import { sendPictureFiles } from "./pack-pictures.js";
 import { readPhpbb } from "./phpbb.js";
@@ -97,6 +98,7 @@ function readerFor({ source, oldSiteUrl, harmlessAddons }, reopen) {
   const onAddons = (on) => needKnownAddons(source, on, harmlessAddons);
   if (source === "discourse") return readDiscourse(reopen, { onAddons });
   const options = { onAddons, ...(oldSiteUrl ? { oldSiteUrl } : {}) };
+  if (source === "nodebb") return readNodebb(reopen, options);
   return SQL_READERS[source](sqlTextOpener(reopen), options);
 }
 

@@ -37,7 +37,7 @@
 //   attachments -> images from <oldSiteUrl>/attachment.php?aid=N.
 //   polls -> one MissingItem 'poll' per poll.
 //   password + salt -> passwordHash 'mybb-md5' (md5(md5(salt) . md5(pw)));
-//   a "$2y$" hash (newer installs / password_algorithm) -> 'bcrypt'.
+//   a "$2y$" hash (newer installs) -> 'bcrypt'.
 import { mybbPlugins } from "./addons.js";
 import { AddonMarks, hideMarked, saysHidden } from "./addon-marks.js";
 import { parseBbcode } from "./bbcode.js";
@@ -45,6 +45,7 @@ import { attachmentParts, Batcher, DEFAULT_BATCH_SIZE, guestId, HIDDEN_DETAIL, m
 import { CustomCodes, withoutHidden } from "./hidden-text.js";
 import { htmlToMarkup, visibleHtml } from "./html-text.js";
 import { renderTree } from "./markup.js";
+import { withPasswordHash } from "./password-schemes.js";
 import {
   ClosedBoards, closedBoardItem, closedPostItem, listPrivateMessages, MYBB_PERMISSION_TABLES, MybbGuest, needPermissionTables,
 } from "./privacy.js";
@@ -61,17 +62,12 @@ const VISIBLE = 1;
 const SEO_THREAD = 4;
 const SEO_SCHEME = "Thread-{url}";
 const NEWS_NAME = /announce|news|updates/i;
-const BCRYPT = /^\$2[abxy]\$/;
 const VIDEO = /\[video=([a-z0-9_]+)\]((?:(?!\[video=)[\s\S])*?)\[\/video\]/gi;
 
 /** MyBB's stored password, for sign-in with the old password later. */
 export function mybbPasswordHash(row) {
   const hash = str(row.password);
-  if (hash === "") return undefined;
-  const algo = str(row.password_algorithm).toLowerCase();
-  if (BCRYPT.test(hash) || algo.includes("bcrypt")) return { scheme: "bcrypt", hash };
-  const salt = str(row.salt);
-  return { scheme: "mybb-md5", hash, ...(salt !== "" ? { salt } : {}) };
+  return withPasswordHash(hash, "mybb", hash.startsWith("$2") ? {} : { salt: str(row.salt) }).passwordHash;
 }
 
 /** First [quote pid=N] in the post: the post it answers. */
