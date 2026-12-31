@@ -35,6 +35,8 @@ const HIDING_NAME = /^(?:hide|hidden|showto|login|loggedin|membersonly|registere
 /** The names add-ons use; [oldhide] only sounds like one. */
 const ADDON_NAME = /^(?:hide|hidden|showto|login|loggedin|membersonly|registeredonly)|2see$/;
 const HIDING = new Set(["REPLY", "REPLYTHANKS", "LIKE", "LIKES", "THANKS", "POSTS", "DAYS", "CLUB", "USERS", "USERIDS", "USERGROUP", "USERGROUPS", "GUEST", "GUESTS", "REG", "REGISTERED", "MEMBER", "MEMBERS"]);
+/** Who may read it, in the languages most old forums spoke. */
+const FOR_SOME = /\b(?:members?|registered|guests?|users only|log(?:ged)?[ -]?in|sign(?:ed)?[ -]?in)\b|mitglied|registrier|angemeldet|eingeloggt|\bg[aä]st|membres|connect[ée]s?\b|enregistr|invit[ée]s|miembros|registrad|conectad|utenti|registrat|\bleden\b|ingelogd|зарегистр|участник|гост/iu;
 const TOKEN = "\u0002";
 
 /** Upper-case names are how the parsers store tags. */
@@ -125,7 +127,9 @@ export class CustomCodes {
     const inside = match.slice(match.indexOf("]") + 1).match(/\{[A-Z_]+\d*\}/g) ?? [];
     // A question we can't answer may show a visitor less.
     const asks = /<xsl:(?:if|when)\b[^<>]*\$|<!--\s*(?:ELSE)?IF\b/i.test(html);
-    this.set(str(row.bbcode_tag), asks ? "nothing" : worst(inside.map((token) => howShown(html, token))));
+    // An add-on hides in PHP, where a backup can't show it. The words for the posting page may say so.
+    const tells = FOR_SOME.test(`${str(row.bbcode_tag)} ${str(row.bbcode_helpline)}`);
+    this.set(str(row.bbcode_tag), asks || tells ? "nothing" : worst(inside.map((token) => howShown(html, token))));
   }
 
   addXenforo(row) {

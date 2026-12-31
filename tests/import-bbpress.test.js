@@ -99,7 +99,7 @@ test("bbPress: starts, slugs, pins, threads, guests, members", async () => {
   const r = await read(forum());
   const start = post(r, "20");
   assert.deepEqual([start.body, start.pinned, start.locked, start.sourceTopicId], ["**Tea?**\n\ntext 20", true, true, "20"]);
-  assert.deepEqual(start.sourceTopicAliases, ["path:forums/topic/tea-café"]);
+  assert.deepEqual(start.sourceTopicAliases, ["path:forums/topic/tea-café", "path:?topic=tea-café"]);
   assert.equal(start.editedAt, undefined, "closing a topic is no edit");
   assert.equal(post(r, "28").editedAt - post(r, "28").createdAt, 62);
   assert.deepEqual([post(r, "28").replyToId, post(r, "22").replyToId], ["21", undefined]);
@@ -114,12 +114,12 @@ test("bbPress: starts, slugs, pins, threads, guests, members", async () => {
 test("bbPress: other bases, no pretty addresses, super stickies, a closed forum", async () => {
   const more = [option("_bbp_root_slug", "community"), option("_bbp_topic_slug", "thread"), option("_bbp_super_sticky_topics", php([46]))];
   const r = await read(forum({ wp_options: [...OPTIONS, ...more], wp_postmeta: [meta(10, "_bbp_status", "closed")] }));
-  assert.deepEqual(post(r, "46").sourceTopicAliases, ["path:community/thread/2026"]);
+  assert.deepEqual(post(r, "46").sourceTopicAliases, ["path:community/thread/2026", "path:?topic=2026"]);
   assert.deepEqual([post(r, "46").pinned, post(r, "46").locked], [true, true], "closed by the forum above it");
   const bare = await read(forum({ wp_options: [...OPTIONS, option("_bbp_include_root", "0")] }));
-  assert.deepEqual(post(bare, "46").sourceTopicAliases, ["path:topic/2026"]);
+  assert.deepEqual(post(bare, "46").sourceTopicAliases, ["path:topic/2026", "path:?topic=2026"]);
   const plain = await read(forum({ wp_options: OPTIONS.map((o) => (o.option_name === "permalink_structure" ? option(o.option_name, "") : o)) }));
-  assert.equal(post(plain, "46").sourceTopicAliases, undefined);
+  assert.deepEqual(post(plain, "46").sourceTopicAliases, ["path:?topic=2026"]);
 });
 
 test("bbPress: files only when the old forum showed them to visitors", async () => {
@@ -324,7 +324,7 @@ test("bbPress: a 50 MB backup streams", { timeout: 120_000 }, async () => {
 
 test("bbPress: what old addresses need: board paths, member addresses, page length, the empty reply's place", async () => {
   const r = await read(forum({ wp_options: [...OPTIONS, option("_bbp_replies_per_page", "7")] }));
-  assert.deepEqual(r.places.map((p) => p.slugs), [["forums/forum/name-10/name-11"], undefined]);
+  assert.deepEqual(r.places.map((p) => p.slugs), [["forums/forum/name-10/name-11", "?forum=name-11"], undefined]);
   assert.equal(r.members.find((m) => m.sourceId === "2").handle, "ada");
   assert.deepEqual(r.batches.flatMap((b) => b.holes ?? []), [{ topic: "20", sourceId: "27", createdAt: Date.parse(`${when(27).replace(" ", "T")}Z`) / 1000 }]);
   assert.equal(r.batches.find((b) => b.perPage)?.perPage, 7);

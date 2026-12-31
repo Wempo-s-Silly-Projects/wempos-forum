@@ -206,6 +206,12 @@ const IPS4 = {
   core_plugins: [{ plugin_id: 1, plugin_name: "Off", plugin_enabled: 0 }],
 };
 
+test("Invision Community 4: a merged topic's number leads to the one it went into", async () => {
+  const gone = { redirect_id: 1, redirect_class: "IPS\\forums\\Topic", redirect_item_id: 88, redirect_new_item_id: 1 };
+  const r = await read({ ...IPS4, core_item_redirect: [gone, { ...gone, redirect_class: "IPS\\blog\\Entry", redirect_item_id: 89 }] });
+  assert.deepEqual(r.post("1").sourceTopicAliases, ["2", "88"]);
+});
+
 test("Invision Community 4: groups without g_other_topics, only the forum says who sees others' topics", async () => {
   const more = { core_groups: IPS4.core_groups.map(({ g_id, g_view_board }) => ({ g_id, g_view_board })) };
   assert.deepEqual((await read({ ...IPS4, ...more })).posts.map((p) => p.sourceId), ["1", "2", "3"]);

@@ -60,7 +60,7 @@ function forum(more = {}) {
       { CategoryID: 7, ParentCategoryID: 1, Name: "Nobody set this", PermissionCategoryID: 7 },
     ],
     GDN_Discussion: [
-      discussion(12, 2, { Announce: 2, Closed: 1, DateUpdated: when(50) }), discussion(20, 3), discussion(21, 5), discussion(22, 4), discussion(23, 6), discussion(24, 2, { Type: "redirect" }),
+      discussion(12, 2, { Announce: 2, Closed: 1, DateUpdated: when(50) }), discussion(20, 3), discussion(21, 5), discussion(22, 4), discussion(23, 6), discussion(24, 2, { Type: "redirect", Body: 'This discussion has been <a href="https://old.example.com/discussion/12/topic-12">moved</a>.' }),
       discussion(25, 2, { GroupID: 9 }), discussion(26, 7), discussion(27, 404),
     ],
     GDN_Permission: [
@@ -107,6 +107,12 @@ test("Vanilla: ids, order, pins, edits, members", async () => {
   assert.deepEqual(r.members.find((m) => m.sourceId === "2").passwordHash, { scheme: "md5", hash: MD5 });
   assert.equal(r.members.find((m) => m.sourceId === "3").passwordHash.scheme, "phpass");
   assert.equal(r.members.find((m) => m.sourceId === "4").passwordHash, undefined);
+});
+
+test("Vanilla: a moved discussion's old number leads on, and an imported plain md5 password is known", async () => {
+  const r = await read(forum());
+  assert.deepEqual(r.posts.find((p) => p.sourceId === "d-12").sourceTopicAliases, ["24"]);
+  assert.deepEqual(vanillaPasswordHash({ Password: MD5, HashMethod: "md5" }), { scheme: "md5", hash: MD5 });
 });
 
 test("Vanilla: without rights there is no import, and unknown roles open nothing", async () => {

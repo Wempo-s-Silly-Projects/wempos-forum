@@ -121,7 +121,8 @@ async function score(folder, keyFile) {
     for (const word of new Set(row.body.match(/mk[a-z0-9]+/g) ?? [])) byMarker.set(word, [...(byMarker.get(word) ?? []), row]);
   }
   const missingRows = await missingOf(env);
-  const listedIds = new Set(missingRows.map(({ sourceId }) => sourceId));
+  // A discussion's own text has no number among Vanilla's comments: "d-12" here, "discussion:12" in the key.
+  const listedIds = new Set(missingRows.map(({ sourceId }) => sourceId.replace(/^d-/, "discussion:")));
   // Private messages are one line with their number, not a line each. The old
   // program sends some itself (Discourse's welcome), which no key knows.
   const messages = key.posts.filter((post) => post.id.startsWith("pm:"));

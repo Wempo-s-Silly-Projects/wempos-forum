@@ -150,7 +150,7 @@ test("every post row comes out exactly once, as a post or a missing post", async
   for (const batchSize of [1, 2, 500]) {
     const { posts, missing } = flat(await readAll(backupTarGz(), batchSize));
     const seen = [...posts.map((p) => p.sourceId), ...missing.filter((m) => m.kind === "post").map((m) => m.sourceId)];
-    assert.deepEqual([...seen].sort(), POSTS.map((p) => String(p[0])).sort(), `batch ${batchSize}`);
+    assert.deepEqual([...seen].sort(), POSTS.map((p) => String(p[0])).filter((id) => id !== "1010").sort(), `batch ${batchSize}`);
   }
 });
 
@@ -219,7 +219,8 @@ test("replies, bodies, members and a topic started by the system user", async ()
 test("private, PM, whisper, deleted, hidden, waiting and empty posts are listed with the right reason", async () => {
   const { missing } = flat(await readAll(backupTarGz()));
   const post = (id) => missingFor(missing, id).filter((x) => x.kind === "post").map((x) => [x.reason, x.place, x.detail]);
-  assert.deepEqual(post("1010"), [["private_place", "private messages", undefined]]);
+  assert.deepEqual(post("1010"), []);
+  assert.equal(missing.find((x) => x.sourceId === "pm:*")?.detail, "private messages: 1");
   assert.deepEqual(post("1020"), [["private_place", "Staff", undefined]]);
   assert.deepEqual(post("1050"), [["private_place", "Staff notes", undefined]], "a sub-category of a closed one is closed");
   assert.deepEqual(post("1002"), [["private_place", "General", undefined]]);
@@ -244,7 +245,7 @@ test("a flagged post stays behind even when the site showed those to every membe
 test("a site for members only has nothing public, and a dump that does not say is refused", async () => {
   const { posts, places, missing } = flat(await readAll(Buffer.from(dumpSql(true))));
   assert.deepEqual([posts, places], [[], []]);
-  assert.equal(missing.filter((x) => x.kind === "post").length, POSTS.length);
+  assert.equal(missing.filter((x) => x.kind === "post").length, POSTS.length - 1, "all but the private message, which is only counted");
   await assert.rejects(readAll(Buffer.from(dumpSql().replace("COPY public.site_settings", "COPY public.other_settings"))), /Discourse permission tables \(site_settings\)/);
 });
 

@@ -137,7 +137,7 @@ function readDiscordStart({ token, guildId, gapHours, optOut, optOutPolicy = "an
   const { ids, names } = parseOptOut(optOut);
   if (!["skip", "anonymise"].includes(optOutPolicy)) refuse(400, "import_opt_out_policy", "pick what happens to people who opted out.");
   if (consent?.ownerOfServer !== true || consent.membersTold !== true || consent.noPrivate !== true) {
-    refuse(400, "consent_required", "tick all three boxes first. they're what makes this ok to do.");
+    refuse(400, "import_consent_required", "tick all three boxes first. they're what makes this ok to do.");
   }
   return { ...start, settings: { guildId, gapHours: gap, optOutIds: ids, optOutNames: names, optOutPolicy } };
 }

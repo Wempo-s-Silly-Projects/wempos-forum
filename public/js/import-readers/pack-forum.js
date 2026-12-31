@@ -295,10 +295,11 @@ export async function packForum(forum, server, { onProgress = () => {}, now = Ma
       members.list[index].posts += 1;
       names[authorId] = members.list[index].name;
       const createdAt = seconds(post.createdAt) ?? now;
-      return { key, parentKey, body, authorId, createdAt, editedAt: post.editedAt ? seconds(post.editedAt) : null, images: post.images };
+      return { key, parentKey, body, authorId, createdAt, editedAt: post.editedAt ? seconds(post.editedAt) : null, images: post.images, oldNames: post.sourceAliases ?? [] };
     }), nextId);
     const posts = [];
-    for (const { images, ...post } of numbered) {
+    for (const { images, oldNames, ...post } of numbered) {
+      for (const name of oldNames) links.post.add(name, post.id);
       for (const [index, image] of (images ?? []).slice(0, MAX_PICTURES_PER_POST).entries()) {
         const name = pictureName(image);
         if (name) links.file.add(name, pictureValue(post.id, index));

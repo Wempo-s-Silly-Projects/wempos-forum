@@ -68,8 +68,8 @@ const POSITIONS = {
   nodebb: ({ path, query }) => (query.has("page") ? page(numberIn(query.get("page"))) : { number: found(/\/topic\/\d+\/[^/]+\/(\d+)\/?$/, path) }),
   discourse: ({ path, query }) => numbered(found(/\/(?:[tn]\/(?!0\/\d+$)(?:(?:0|[^/]*[^/\d][^/]*)\/)?|raw\/)\d+\/(\d+)(?:\.\w+)?\/?$/, path), query),
   flarum: ({ path, query }) => numbered(found(/\/(?:d|blog)\/\d+(?:-[^/]*)?\/(\d+)\/?$/, path) || numberIn(query.get("near")), query),
-  invision({ path, query }) {
-    const start = numberIn(query.get("st")) || found(/\/page__(?:[^/]*__)?st__(\d+)/, path) || found(/\/t\d+-(\d+)\.html$/, path);
+  invision({ path, rest, query }) {
+    const start = numberIn(query.get("st")) || found(/\/page__(?:[^/]*__)?st__(\d+)/, path) || found(/\/t\d+-(\d+)\.html$/, path) || found(/^\?t\d+-(\d+)\.html/, rest);
     return start ? { start } : page(numberIn(query.get("page")), found(/\/page[/-](\d+)\/?$/, path));
   },
   vbulletin({ path, query }) {
@@ -217,6 +217,8 @@ const RULES = {
     board(at(`${WBB}/[Bb]oard/${N}(?:-[^/]*)?`)), board(at(`/board${N}-[^/]*?(?:\\.html|/(?:index\\d+\\.html)?)?`, "$")), board(INDEX, inQuery("boardID")),
     member(at(`${WBB}/[Uu]ser/${N}(?:-[^/]*)?`)), member(INDEX, inQuery("userID")),
     file(at(`${WBB}/[Aa]ttachment/${N}(?:-[^/]*)?`)), file(INDEX, inQuery("attachmentID")),
+    // Version 2
+    board(at("/board\\.php", "$"), inQuery("boardid")), member(at("/profile\\.php", "$"), inQuery("userid")),
     front(INDEX), front(INDEX, ({ rest }) => /^\?page=Index$/i.test(rest)), front(at(`${WBB}/[Bb]oard-?[Ll]ist`)), search(at(`${WBB}/[Ss]earch(?:-[Rr]esult)?`), "q"),
   ],
   smf: [
@@ -226,19 +228,21 @@ const RULES = {
     { kind: "search", path: INDEX, id: (_, address) => (/^search2?$/i.test(semicolons(address).get("action") ?? "") ? semicolons(address).get("search")?.trim().slice(0, MAX_WORDS) ?? "" : null) },
   ],
   invision: [
-    board(ROOT, inQuery("showforum")), board(ROOT, asks("act", "sf", ["f"])), board(at(`${WBB}/forum/${N}(?:-[^/]*)?(?:/[^]*)?`, "$")), board(at(`/lofiversion/index\\.php/f${N}(?:-\\d+)?\\.html`, "$")),
-    member(ROOT, inQuery("showuser")), member(ROOT, asks("act", "profile", ["MID", "mid"])), member(at(`${WBB}/(?:user|profile)/${N}(?:-[^/]*)?(?:/[^]*)?`, "$")),
+    board(ROOT, inQuery("showforum")), board(ROOT, asks("act", "sf", ["f"])), board(ROOT, asks("controller", "forums", ["id"])), board(at(`${WBB}/forum/${N}(?:-[^/]*)?(?:/[^]*)?`, "$")), board(at(`/lofiversion/index\\.php/f${N}(?:-\\d+)?\\.html`, "$")),
+    board(at("/lofiversion/index\\.php", "$"), (_, { rest }) => /^\?f(\d{1,15})(?:-\d+)?\.html/.exec(rest)?.[1]),
+    member(ROOT, inQuery("showuser")), member(ROOT, asks("act", "profile", ["MID", "mid"])), member(ROOT, asks("controller", "profile", ["id"])), member(at(`${WBB}/(?:user|profile)/${N}(?:-[^/]*)?(?:/[^]*)?`, "$")),
     file(ROOT, inQuery("attach_id")), file(ROOT, asks("act", "attach", ["id"])), file(/\/attachment\.php$/, inQuery("id")),
     front(INDEX), front(at("/(?:forums|discover(?:/[^]*)?)")), search(at("/search"), "q", "search_term"),
   ],
   vanilla: [
-    board(at("/categor(?:y|ies)/([^/]+)(?:/p\\d+)?"), slugOrNumber),
+    board(at("/categor(?:y|ies)/([^/]+)(?:/p\\d+)?"), slugOrNumber), board(at("/(?:forumdisplay|viewforum)\\.php", "$"), inQuery("f")),
     member(at(`/profile/(?:[a-z]+/)?${N}(?:/[^]*)?`, "$")), handle(at("/profile/([^/]+)"), "name"), picture,
     front(at("/(?:discussions(?:/p\\d+)?|categories|activity)")), search(at("/search"), "Search"),
   ],
   bbpress: [
     // Boards go by their whole path here, /forums/forum/parent/child, like topics do.
     { kind: "place", path: /^\/(.+?)(?:\/page\/\d+)?\/?$/, id: ([, path]) => slug(path) },
+    { kind: "place", path: ROOT, id: (_, { query }) => (query.get("forum") ? slug(`?forum=${query.get("forum")}`) : null) },
     handle(at("/users/([^/]+)(?:/[^]*)?", "$")), picture,
     // bbPress 1.x
     board(at("/forum\\.php", "$"), inQuery("id")), board(at(`/forum/${N}(?:/page/\\d+)?`)), member(at("/profile\\.php", "$"), inQuery("id")), member(at(`/profile/${N}(?:/[^]*)?`, "$")),

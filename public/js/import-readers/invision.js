@@ -81,7 +81,7 @@ const ARCHIVE = "forums_archive_posts";
 const PASS1 = [
   "core_sys_conf_settings", "core_permission_index", "core_attachments_map", "core_sys_lang_words", "core_message_topics", "core_message_posts", "core_applications",
   "core_validating", "members_converge", "permission_index", "core_attachments", "message_topics", "message_posts", "core_sys_lang", "conf_settings", "custom_bbcode", "forums_forums",
-  "forums_topics", "message_text", "core_modules", "core_plugins", "core_members", "core_groups", "attachments", "core_hooks", "core_polls", "members", "groups",
+  "forums_topics", "message_text", "core_modules", "core_plugins", "core_members", "core_groups", "attachments", "core_hooks", "core_item_redirect", "core_polls", "members", "groups",
   "forums", "topics", "polls", "validating",
 ];
 const OLD_CORE = [OLD.posts, OLD.topics, OLD.forums, OLD.members];
@@ -199,6 +199,10 @@ const COLLECT = {
   core_applications: (c, row) => { if (num(row.app_enabled) !== 0) c.apps.push({ id: str(row.app_directory), name: str(row.app_title) || str(row.app_directory) }); },
   core_plugins: (c, row) => { if (num(row.plugin_enabled) !== 0) c.plugins.push({ id: `plugin:${str(row.plugin_name)}`, name: str(row.plugin_name) }); },
   core_hooks: (c, row) => { if (num(row.hook_enabled) !== 0) c.hooks.push({ id: `hook:${str(row.hook_key) || str(row.hook_name)}`, name: str(row.hook_name) || str(row.hook_key) }); },
+  // 4.x: merged topics (no public source for this table was found; a backup without it loses nothing).
+  core_item_redirect(c, row) {
+    if (/^\\?IPS\\forums\\Topic$/.test(str(row.redirect_class))) push(c.aliases, str(row.redirect_new_item_id), str(row.redirect_item_id));
+  },
   message_posts: (c) => { c.privateMessages += 1; },
 };
 const SAME = {

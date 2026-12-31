@@ -117,6 +117,11 @@ function byteForms(text) {
   return [utf8, inCharset(text, "windows-1252"), inCharset(text, "windows-1251")];
 }
 
+/** vBulletin's sign-in page sent what its Latin letters hadn't as &#8364; */
+function entityForms(text) {
+  return [Buffer.from(text.replace(/[^\0-\xff]/gu, (letter) => `&#${letter.codePointAt(0)};`), "latin1")];
+}
+
 const replaceAll = (text, pairs) => pairs.reduce((done, [from, to]) => done.replaceAll(from, to), text);
 const HTML = [["&", "&amp;"], ['"', "&quot;"], ["<", "&lt;"], [">", "&gt;"]];
 const INVISION = [...HTML, ["\\", "&#092;"], ["!", "&#33;"], ["$", "&#036;"], ["'", "&#39;"]];
@@ -166,7 +171,7 @@ const QUICK = {
   md5: [32, ({ password }) => byteForms(password).map(md5)],
   "phpbb-md5": [32, ({ password }) => [...byteForms(password), ...byteForms(phpbbText(password)), ...phpbb2Forms(password)].map(md5)],
   "mybb-md5": [32, ({ password, salt }) => saltedTwice(byteForms(password), salt)],
-  vbulletin: [32, ({ password, salt }) => byteForms(password).map((form) => md5(md5(form) + salt))],
+  vbulletin: [32, ({ password, salt }) => [...byteForms(password), ...entityForms(password)].map((form) => md5(md5(form) + salt))],
   invision: [32, ({ password, salt }) =>
     saltedTwice([...byteForms(password), ...byteForms(replaceAll(password, INVISION))], salt)],
   "smf-sha1": [40, ({ password, name }) => nameAndPassword(name, password, (user, pass) => sha1(join(user, pass)))],

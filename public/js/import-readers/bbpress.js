@@ -294,7 +294,7 @@ class Places {
     const place = {
       sourceId: id, name, kind: NEWS_NAME.test(name) ? "announcements" : "forum",
       ...(this.site.forums.has(parentId) && !this.isClosed(parentId) ? { category: this.name(parentId) } : {}),
-      ...(path ? { slugs: [path] } : {}),
+      ...(path ? { slugs: [path, `?forum=${decodedSlug(this.site.forums.get(id).slug)}`] } : {}),
     };
     this.sent.set(id, place);
     out.place(place);
@@ -407,8 +407,10 @@ const titleOf = (topic, { site }) => htmlText(site.encoding.mend(topic.title));
 
 function startExtras(topic, ctx) {
   const path = ctx.folder !== null && topic.slug !== "" ? `path:${ctx.folder}/${decodedSlug(topic.slug)}` : "";
+  // WordPress answers the bare name too, /?topic=<slug>.
+  const names = topic.slug !== "" ? [path, `path:?topic=${decodedSlug(topic.slug)}`].filter(Boolean) : [];
   return {
-    ...(path !== "" ? { sourceTopicAliases: [path] } : {}),
+    ...(names.length > 0 ? { sourceTopicAliases: names } : {}),
     ...(ctx.pinned.has(topic.id) ? { pinned: true } : {}),
     ...(topic.locked || ctx.places.isLocked(forumOf(topic, ctx)) ? { locked: true } : {}),
   };

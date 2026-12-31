@@ -113,6 +113,7 @@ export function vanillaPasswordHash(row) {
     case "vbulletin5": return { scheme: "vbulletin5-crypt", hash: value };
     case "xenforo": return xenforo(value);
     case "django": return django(value);
+    case "md5": return MD5.test(value) ? { scheme: "md5", hash: value } : undefined; // FuseTalk's, from the Porter
     default: return { scheme: `vanilla-${method}`, hash: value };
   }
 }

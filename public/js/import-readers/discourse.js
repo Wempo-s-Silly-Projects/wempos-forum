@@ -61,7 +61,7 @@ import { AddonMarks, hideMarked } from "./addon-marks.js";
 import { asPageShowed, convertDiscourseRaw } from "./discourse-markup.js";
 import { withPasswordHash } from "./password-schemes.js";
 import { copyRows } from "./pg-copy.js";
-import { ClosedBoards, needColumns, needPermissionTables, SeenColumns } from "./privacy.js";
+import { ClosedBoards, listPrivateMessages, needColumns, needPermissionTables, SeenColumns } from "./privacy.js";
 import { bytesToText } from "./sql-dump.js";
 import { gunzipIfNeeded, looksLikeTar, peek, prepend, readTar } from "./tar.js";
 
@@ -69,7 +69,6 @@ import { gunzipIfNeeded, looksLikeTar, peek, prepend, readTar } from "./tar.js";
 export const BACKUP_FILE_PREFIX = "backup-file:";
 export const NO_UPLOADS_DETAIL = "uploads not in backup";
 export const FILE_GONE_DETAIL = "file missing from backup";
-export const PRIVATE_MESSAGES = "private messages";
 
 const TAR_HEADER = 512;
 const DUMP_NAME = /(^|\/)dump\.sql(\.gz)?$/i;
@@ -393,6 +392,13 @@ function topicStartExtras(t, aliases) {
   };
 }
 
+/** Permalinks by post, where one names a post. */
+function postAliases(data) {
+  const out = new Map();
+  for (const { url, topicId, postId } of data.permalinks) if (!topicId && postId) out.set(postId, [...(out.get(postId) ?? []), `path:${url}`]);
+  return out;
+}
+
 /** Permalinks by topic; one that names a post opens the post's topic. Also
  *  the address made from another system's id (/t/external_id/x). */
 function topicAliases(data) {
@@ -477,7 +483,6 @@ function authorOf(row, ctx) {
 
 /** Why a post row can't come, or null when it can. */
 function skipReason(row, topic, ctx) {
-  if (topic.pm) return { reason: "private_place", place: PRIVATE_MESSAGES };
   const place = ctx.places.name(topic.categoryId);
   if (ctx.places.restricted(topic.categoryId)) return { reason: "private_place", place };
   if (topic.hidden) return { reason: "unsupported", place, detail: TOPIC_HIDDEN_DETAIL };
@@ -490,6 +495,10 @@ function skipReason(row, topic, ctx) {
 }
 
 function convertPost(row, topic, ctx) {
+  if (topic.pm) {
+    ctx.privateMessages += 1;
+    return [];
+  }
   const id = s(row.id);
   const firstId = firstPostOf(ctx.data, topic.id);
   const isFirst = id === firstId;
@@ -527,6 +536,7 @@ function convertPost(row, topic, ctx) {
     topicId: null,
     images,
     position: postNumber,
+    ...(ctx.postAliases.has(id) ? { sourceAliases: ctx.postAliases.get(id) } : {}),
     oldPaths: [`/t/${slugOf(topic)}/${topic.id}/${postNumber}`],
     ...(updatedAt > createdAt ? { editedAt: updatedAt } : {}),
     ...(replyTo !== undefined && String(replyTo) !== id ? { replyToId: String(replyTo) } : {}),
@@ -552,7 +562,7 @@ export async function* readDiscourse(reopen, options = {}) {
   places.all(out);
   for (const id of data.waiting) out.missing({ kind: "other", reason: "unsupported", sourceId: id, detail: WAITING_DETAIL });
   const orderer = new TopicOrderer();
-  const ctx = { data, members, places, orderer, out, aliases: topicAliases(data) };
+  const ctx = { data, members, places, orderer, out, aliases: topicAliases(data), postAliases: postAliases(data), privateMessages: 0 };
   const emit = (posts) => posts.forEach((p) => out.post(p));
 
   for await (const { row } of copyRows(dumpText(reopen(), null, () => undefined), PASS2)) {
@@ -569,6 +579,7 @@ export async function* readDiscourse(reopen, options = {}) {
     const t = data.topics.get(topicId);
     return { title: t?.title ?? "", extras: t ? topicStartExtras(t, ctx.aliases) : {} };
   }));
+  listPrivateMessages(ctx.privateMessages, out);
   members.rest(out, options);
   const last = out.take(true);
   if (last) yield last;

@@ -87,7 +87,7 @@ const RULES = {
     { path: at(`/(?:showthread|showpost|printthread)\\.php/?(?:${ID}(?:-[^/]*)?(?:/page\\d+)?)?`), topic: [1, "t", "threadid"], post: ["p", "postid"], old: true },
     { path: at(`/threads/${ID}(?:-[^/]*)?(?:/page\\d+)?`), topic: 1, post: "p", old: true },
     { path: at(`/t-${ID}(?:-p-\\d+)?\\.html`, "$"), topic: 1, old: true }, // the archive
-    { path: at(`/node/${ID}`), post: 1 },
+    { path: at(`/node/${ID}`), post: 1, also: "topic" }, // a moved topic keeps a number of its own
     // vBSEO, the add-on most big ones had; its patterns that name no id can't be read.
     { path: at(`/(?:[^/]*-)?post${ID}(?:-\\d+)?\\.html`, "$"), post: 1 },
     { path: at(`/${ID}-[^/]*\\.html`, "$"), topic: 1, old: true },
@@ -101,6 +101,8 @@ const RULES = {
     { path: at(`/discussion/comment/${ID}`, "(?:/|$)"), post: 1 },
     { path: at(`/discussion/${ID}`, "(?:/|$)"), topic: 1 }, // a title and /p3 may follow
     { path: at("/comments\\.php", "$"), topic: "DiscussionID" }, // Vanilla 1
+    // It answers for vBulletin and phpBB forums that moved to it, by the same numbers.
+    { path: at("/(?:showthread|showpost|viewtopic)\\.php", "$"), topic: "t", post: "p" },
   ],
   // Topics go by their title here, those addresses are kept whole (wholePaths).
   bbpress: [
@@ -113,6 +115,8 @@ const RULES = {
   ],
   burningboard: [
     { path: at("/index\\.php", "$"), topic: "threadID", post: "postID" },
+    // Version 2, whose numbers stayed: https://manual.woltlab.com/en/migration-url-rewrites/
+    { path: at("/thread\\.php", "$"), topic: "threadid", post: "postid" },
     { path: at(`/(?:index\\.php/)?[Tt]hread/(?:${ID}(?:-[^/]*)?)?`), topic: 1, post: "postID" },
     // Version 3's "SEO" add-on: /board3-news/12-title/, /p99-title/ and .html ones.
     { path: at(`/(?:${WBB_FOLDER})*p${ID}-[^/]*?(?:\\.html)?`), post: 1 },
@@ -120,9 +124,9 @@ const RULES = {
     { path: at(`/(?:${WBB_FOLDER})+${ID}-[^/]*?(?:\\.html|/(?:(?:index|thread)\\d+|last-post|first-new-post)\\.html)?`), topic: 1 },
   ],
   // SMF puts ";" between the parts, and a reply in the topic's own number:
-  // ?topic=12.0, ?topic=12.msg34#msg34, ?action=printpage;topic=12.0, ?msg=34
+  // ?threadid=12 (YaBB SE, before it), ?topic=12.0, ?topic=12.msg34#msg34, ?action=printpage;topic=12.0, ?msg=34
   smf: [
-    { path: FRONT, search: new RegExp(`[?;&]topic=${ID}(?:(?:\\.|%2e)(?:msg${ID}|\\w*))?(?=[;&]|$)`, "i"), topic: 1, post: 2 },
+    { path: FRONT, search: new RegExp(`[?;&](?:topic|threadid)=${ID}(?:(?:\\.|%2e)(?:msg${ID}|\\w*))?(?=[;&]|$)`, "i"), topic: 1, post: 2 },
     { path: FRONT, search: new RegExp(`[?;&]msg=${ID}(?=[;&]|$)`, "i"), post: 1 },
     // Its "search engine friendly URLs", and the "Pretty URLs" add-on's replies.
     { path: at(`(?:/index\\.php)?/topic,${ID}(?:\\.(?:msg${ID}|\\w+))?(?:\\.html)?`), topic: 1, post: 2 },
@@ -133,10 +137,13 @@ const RULES = {
   invision: [
     { path: FRONT, search: new RegExp(`[?&]showtopic=${ID}(?=&|$)`), topic: 1, post: "p" },
     { path: FRONT, search: /[?&]act=ST(?=&|$)/i, topic: "t", post: "p" },
+    // 4 and up, without any rewriting.
+    { path: FRONT, search: /[?&]controller=topic(?=&|$)/i, topic: "id", post: ["comment", "pid"] },
     { path: FRONT, search: /[?&](?:act=(?:findpost|print)|app=forums)(?=&|$)/i, topic: "t", post: "pid" },
     { path: INVISION_TOPIC, search: new RegExp(`[?&](?:comment|p|pid)=${ID}(?=&|$)`), post: 1 },
     { path: new RegExp(`^(?:/index\\.php)?/topic/\\d{1,15}(?:-[^/]*)?/page__(?:[^/]*__)?p(?:id)?__${ID}(?:__[^/]*)?/?$`), post: 1 },
     { path: INVISION_TOPIC, topic: 1 },
+    { path: at("/lofiversion/index\\.php", "$"), search: new RegExp(`^\\?t${ID}(?:-\\d+)?\\.html`), topic: 1 },
     { path: at(`/lofiversion/index\\.php/t${ID}(?:-\\d+)?\\.html`, "$"), topic: 1 },
   ],
 };
@@ -153,7 +160,7 @@ function applyRules(rules, path, query, search) {
     for (const kind of ["post", "topic"]) {
       for (const from of [rule[kind]].flat()) {
         const id = typeof from === "function" ? from(match) : typeof from === "string" ? query.get(from) : match[from];
-        if (/^\d{1,15}$/.test(id ?? "")) return { kind, id: String(Number(id)), ...(rule.old && kind === "topic" ? { old: true } : {}) };
+        if (/^\d{1,15}$/.test(id ?? "")) return { kind, id: String(Number(id)), ...(rule.old ? { old: true } : {}), ...(rule.also ? { also: rule.also } : {}) };
       }
     }
     return null;
@@ -199,8 +206,8 @@ export function parseOldPath(pathname, search) {
   const { path: short, rest, query } = address;
   const hits = [RULES, RENAMED].flatMap((sources) => withoutFolders(short).flatMap((shorter) =>
     Object.entries(sources).map(([source, rules]) => ({ source, ...applyRules(rules, shorter, query, rest) })))).filter((hit) => hit.id)
-    // A topic that vBulletin 5 took over from 4 is known by its old number first.
-    .flatMap(({ old, ...hit }) => (old ? [{ ...hit, id: `old:${hit.id}` }, hit] : [hit]));
+    // What vBulletin 5 took over from 4 is known by its old number first.
+    .flatMap(({ old, also, ...hit }) => [...(old ? [{ ...hit, id: `old:${hit.id}` }] : []), hit, ...(also ? [{ ...hit, kind: also }] : [])]);
   return [...new Map(hits.map((hit) => [`${hit.source}:${hit.kind}:${hit.id}`, hit])).values()];
 }
 
@@ -214,10 +221,11 @@ function wholePaths(pathname, search) {
   const path = decoded(pathname);
   if (path === null) return [];
   return withoutFolders(path).map((shorter) => shorter.slice(1).replace(/\/$/, ""))
-    .flatMap((shorter) => (search ? [shorter + search, shorter] : [shorter]))
-    .flatMap((shorter) => [...new Set([shorter, shorter.toLowerCase()])])
+    .flatMap((shorter) => (search ? [shorter + search, shorter + (decoded(search) ?? ""), shorter] : [shorter]))
+    .flatMap((shorter) => [shorter, shorter.toLowerCase()])
+    .filter((shorter, at, all) => all.indexOf(shorter) === at)
     .filter((shorter) => shorter && shorter.length <= MAX_ALIAS)
-    .flatMap((shorter) => ["discourse", "mybb", "smf", "bbpress"].map((source) => ({ source, kind: "topic", id: `path:${source === "bbpress" ? shorter.replace(LATER_PAGE, "") : shorter}` })));
+    .flatMap((shorter) => [["discourse", "post"], ["discourse"], ["mybb"], ["smf"], ["bbpress"]].map(([source, kind = "topic"]) => ({ source, kind, id: `path:${source === "bbpress" ? shorter.replace(LATER_PAGE, "") : shorter}` })));
 }
 
 /** Our own posts never have a slash at the end, XenForo's always do: /posts/99/ may be an old one. */

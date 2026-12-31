@@ -327,7 +327,7 @@ test("vBulletin: text in the forum's own character set comes out right, however 
 
 // ------------------------------------------------------------ versions 5 and 6
 
-const TYPES = { Channel: 1, Text: 2, Poll: 3, Attach: 4, PrivateMessage: 5, Thread: 6, Photo: 7, Link: 8, Redirect: 9 };
+const TYPES = { Channel: 1, Text: 2, Poll: 3, Attach: 4, PrivateMessage: 5, Thread: 6, Photo: 7, Link: 8, Redirect: 9, Post: 10 };
 const NODE = "nodeid contenttypeid publishdate unpublishdate userid authorname title parentid starter created open showopen sticky approved showapproved showpublished deleteuserid viewperms protected oldid oldcontenttypeid";
 
 function vb5({ prefix = "", nodes = [], change = {} } = {}) {
@@ -340,7 +340,7 @@ function vb5({ prefix = "", nodes = [], change = {} } = {}) {
     node(1, "Channel", 0, { title: "Root" }), node(2, "Channel", 1, { title: "Forum" }), node(3, "Channel", 1, { title: "Private Messages", protected: 1 }), node(4, "Channel", 1, { title: "Blogs" }),
     node(10, "Channel", 2, { title: "Main" }), node(11, "Channel", 10, { title: "General &amp; co" }), node(12, "Channel", 10, { title: "Staff" }), node(13, "Channel", 12, { title: "Deeper" }),
     node(14, "Channel", 13, { title: "Open under staff" }),
-    topic(20, 11, { sticky: 1, oldid: 5, oldcontenttypeid: TYPES.Thread }), node(21, "Text", 20, { starter: 20, userid: 2, authorname: "Bo" }), node(22, "Text", 21, { starter: 20, userid: 0, authorname: "Guest G" }),
+    topic(20, 11, { sticky: 1, oldid: 5, oldcontenttypeid: TYPES.Thread }), node(21, "Text", 20, { starter: 20, userid: 2, authorname: "Bo", oldid: 77, oldcontenttypeid: TYPES.Post }), node(22, "Text", 21, { starter: 20, userid: 0, authorname: "Guest G" }),
     node(23, "Text", 20, { starter: 20, approved: 0 }), node(24, "Text", 20, { starter: 20, showpublished: 0, deleteuserid: 1 }), node(25, "Text", 24, { starter: 20 }),
     topic(30, 11, { showapproved: 0 }), node(31, "Text", 30, { starter: 30 }), topic(32, 12), topic(33, 13), topic(34, 14), topic(35, 4), topic(36, 3, { contenttypeid: TYPES.PrivateMessage }),
     topic(37, 11, { contenttypeid: TYPES.Poll, title: "Best &amp; worst?", open: 0 }), topic(38, 11, { contenttypeid: TYPES.Link }), topic(39, 11, { viewperms: 1 }), topic(40, 11, { unpublishdate: 1500000100 }),
@@ -501,6 +501,11 @@ const hits = (path) => {
   return parseOldPath(url.pathname, url.search).filter((h) => h.source === "vbulletin").map((h) => `${h.kind}:${h.id}`);
 };
 
+test("vBulletin 5: a reply from before the upgrade keeps its old number", async () => {
+  const r = await collect(readVbulletin, vb5(), SITE);
+  assert.deepEqual([byId(r, "21").sourceAliases, byId(r, "22").sourceAliases], [["old:77"], undefined]);
+});
+
 test("vBulletin: old addresses of every version lead to the topic or the post", () => {
   const topics = [
     "/showthread.php?t=12", "/forum/showthread.php?t=12&page=3", "/showthread.php?threadid=12", "/printthread.php?t=12&pp=40", "/showthread.php?s=abc&amp;t=12",
@@ -516,7 +521,7 @@ test("vBulletin: old addresses of every version lead to the topic or the post", 
     "/showthread.php?12-some-title/page2&p=99", "/threads/12-some-title?p=99", "/threads/12-some-title/page2?p=99", "/showthread.php/12-some-title?p=99", "/forum/general/12-some-title/page2?p=99", "/node/99",
     "/general/12-some-title-post99.html", "/post99.html",
   ];
-  for (const path of posts) assert.deepEqual(hits(path), ["post:99"], path);
+  for (const path of posts) assert.deepEqual(hits(path), /-post99|\/post99|\/node|general\/12-some-title\/page2/.test(path) ? ["post:99", ...(path === "/node/99" ? ["topic:99"] : [])] : ["post:old:99", "post:99"], path);
   for (const path of ["/members/12-ann", "/members/12-ann/", "/forums/12-general", "/blogs/12-ann", "/showthread.php", "/forumdisplay.php?f=12", "/about", "/member.php?u=12", "/forum/members/12-ann", "/calendar/12-party"]) assert.deepEqual(hits(path), [], path);
 });
 

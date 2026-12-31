@@ -117,8 +117,9 @@ const NOT_FORUM = "blog, group, article or profile message, not a forum topic";
 const FOR_EVERYONE = 2;
 /** channel, topic, reply, comment: nothing real is deeper. */
 const MAX_LEVELS = 10;
-/** contenttype "Thread" of version 4, when the table doesn't name it. */
+/** contenttypes "Thread" and "Post" of version 4, when the table doesn't name them. */
 const OLD_THREAD_TYPE = 2;
+const OLD_POST_TYPE = 1;
 
 /**
  * vBulletin's stored password, for sign-in with the old password later.
@@ -292,14 +293,14 @@ const HIDDEN = 1;
 const CLOSED = 2;
 const STICKY = 4;
 
-/** Every node of a version 5 or 6 forum in 21 bytes, looked up by its number. */
+/** Every node of a version 5 or 6 forum in 29 bytes, looked up by its number. */
 export class NodeTable {
   length = 0;
   sorted = true;
   size = FIRST_SIZE;
   cols = {
     id: new Uint32Array(FIRST_SIZE), parent: new Uint32Array(FIRST_SIZE), user: new Uint32Array(FIRST_SIZE), time: new Uint32Array(FIRST_SIZE),
-    type: new Uint32Array(FIRST_SIZE), flags: new Uint8Array(FIRST_SIZE),
+    type: new Uint32Array(FIRST_SIZE), old: new Uint32Array(FIRST_SIZE), oldType: new Uint32Array(FIRST_SIZE), flags: new Uint8Array(FIRST_SIZE),
   };
 
   add(node) {
@@ -364,7 +365,7 @@ function emptyCollected() {
     // 3 and 4
     forums: new Map(), threads: new Map(), deleted: { thread: new Set(), post: new Set() }, privateMessages: 0,
     // 5 and 6, by node number
-    nodes: new NodeTable(), channels: new Map(), titles: new Map(), names: new Map(), guestNames: new Map(), oldThreads: new Map(), addresses: new Map(), photos: new Set(),
+    nodes: new NodeTable(), channels: new Map(), titles: new Map(), names: new Map(), guestNames: new Map(), addresses: new Map(), photos: new Set(),
   };
 }
 
@@ -398,13 +399,12 @@ function collectNode(c, row) {
   const id = num(row.nodeid);
   const user = num(row.userid);
   const name = str(row.authorname);
-  c.nodes.add({ id, parent: num(row.parentid), user, time: num(row.publishdate) || num(row.created), type: num(row.contenttypeid), flags: nodeFlags(row) });
+  c.nodes.add({ id, parent: num(row.parentid), user, time: num(row.publishdate) || num(row.created), type: num(row.contenttypeid), old: num(row.oldid), oldType: num(row.oldcontenttypeid), flags: nodeFlags(row) });
   // A topic starts itself and a board has no starter. Replies' titles aren't used.
   if (row.starter === undefined || num(row.starter) === id || num(row.starter) === 0) {
     const title = str(row.title);
     c.charset.hear(title);
     c.titles.set(id, title);
-    if (num(row.oldid) > 0) c.oldThreads.set(id, [num(row.oldcontenttypeid), str(row.oldid)]);
   }
   if (name === "") return;
   if (user === 0) c.guestNames.set(id, name);
@@ -688,6 +688,13 @@ function channelBoards(data) {
   return { boards, isInForum };
 }
 
+const oldTypes = (data, name, usual) => {
+  const named = typesNamed(data, name);
+  return named.size > 0 ? named : new Set([usual]);
+};
+/** Did version 4 know this node as one of these? */
+const isFrom = (types, { old, oldType }, at) => old[at] > 0 && types.has(oldType[at]);
+
 /** Post nodes -> the topic they sit in. Comments hang under a reply. */
 class Topics {
   made = new Map();
@@ -697,8 +704,7 @@ class Topics {
   constructor(data, boards) {
     this.data = data;
     this.boards = boards;
-    const named = typesNamed(data, "Thread");
-    this.threadTypes = named.size > 0 ? named : new Set([OLD_THREAD_TYPE]);
+    this.threadTypes = oldTypes(data, "Thread", OLD_THREAD_TYPE);
   }
 
   /** The way up to the board, the node itself first; null if it breaks off. */
@@ -719,12 +725,11 @@ class Topics {
     const known = made.get(id);
     if (known) return known;
     const flags = cols.flags[row];
-    const [oldType, oldId] = data.oldThreads.get(cols.id[row]) ?? [];
     const topic = {
       id, boardId: String(cols.parent[row]), title: nameOf(data, data.titles.get(cols.id[row]) ?? ""), firstPostId: id,
       pinned: (flags & STICKY) !== 0, locked: (flags & CLOSED) !== 0, hidden: (flags & HIDDEN) !== 0,
       // Before the upgrade to 5 the topic had another number, and links to it.
-      aliases: this.threadTypes.has(oldType) ? [`old:${oldId}`] : [], oldPaths: [`/node/${id}`],
+      aliases: isFrom(this.threadTypes, cols, row) ? [`old:${cols.old[row]}`] : [], oldPaths: [`/node/${id}`],
     };
     made.set(id, topic);
     return topic;
@@ -772,6 +777,7 @@ async function* readNodes(reopen, options, { prefix, data, marked }) {
   const { members, out } = ctx;
   addStubs(data, (id) => topics.of(num(id)));
   const files = sortNodes(ctx, data, topics);
+  const postTypes = oldTypes(data, "Post", OLD_POST_TYPE);
   const notPosts = typesNamed(data, "PrivateMessage", "Channel", "Attach", "Photo", "Redirect");
 
   for await (const { row } of rows(reopen(), new Set([`${prefix}text`]))) {
@@ -799,6 +805,8 @@ async function* readNodes(reopen, options, { prefix, data, marked }) {
       ...filesOf(files.get(n) ?? [], (file) => (base === undefined ? undefined : `${base}/filedata/fetch?id=${file}`)),
       noFiles: topic !== undefined && !guest.canGetFiles(topic.boardId),
       oldPaths: [`/node/${id}`],
+      // As with topics, a reply had another number before the upgrade.
+      aliases: at >= 0 && isFrom(postTypes, cols, at) ? [`old:${cols.old[at]}`] : [],
     });
     const full = out.take();
     if (full) yield full;

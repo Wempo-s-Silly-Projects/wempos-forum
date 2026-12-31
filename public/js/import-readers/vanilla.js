@@ -179,7 +179,7 @@ export class VanillaGuest {
 
 function emptyCollected() {
   return {
-    users: new Map(), banned: new Set(), rolesOf: new Map(), signInRoles: new Set(), categories: new Map(), discussions: new Map(), files: new Map(), polls: [], guest: new VanillaGuest(), codes: new CustomCodes(),
+    users: new Map(), banned: new Set(), rolesOf: new Map(), signInRoles: new Set(), categories: new Map(), discussions: new Map(), aliases: new Map(), files: new Map(), polls: [], guest: new VanillaGuest(), codes: new CustomCodes(),
     encoding: new Encoding(), privateMessages: 0, logged: 0, markedPosts: new Set(),
   };
 }
@@ -216,11 +216,15 @@ function collect(c, suffix, row) {
     });
   } else if (suffix === "discussion") {
     const title = str(row.Name);
+    const isMoved = str(row.Type).toLowerCase() === "redirect";
     c.encoding.see(title);
     c.discussions.set(str(row.DiscussionID), {
       id: str(row.DiscussionID), categoryId: str(row.CategoryID), title, pinned: num(row.Announce) > 0, locked: num(row.Closed) === 1,
-      hidden: keptBack(row), inGroup: isSet(row.GroupID), moved: str(row.Type).toLowerCase() === "redirect",
+      hidden: keptBack(row), inGroup: isSet(row.GroupID), moved: isMoved,
     });
+    // What a move leaves behind is a link to the real one (class.moderationcontroller.php).
+    const target = isMoved ? /href=["'][^"']*\/discussion\/(\d+)/i.exec(str(row.Body))?.[1] : undefined;
+    if (target) c.aliases.set(target, [...(c.aliases.get(target) ?? []), str(row.DiscussionID)]);
   } else if (suffix === "media") collectFile(c, row);
   else if (suffix === "poll" || suffix === "discussionpolls") c.polls.push({ id: str(row.PollID), discussionId: str(row.DiscussionID), question: str(row.Name ?? row.Text) });
   else if (suffix === "conversationmessage") c.privateMessages += 1;
@@ -326,7 +330,7 @@ class Places {
   }
 }
 
-const startExtras = (d) => ({ ...(d.pinned ? { pinned: true } : {}), ...(d.locked ? { locked: true } : {}) });
+const startExtras = (d, { data }) => ({ ...(data.aliases.has(d.id) ? { sourceTopicAliases: data.aliases.get(d.id) } : {}), ...(d.pinned ? { pinned: true } : {}), ...(d.locked ? { locked: true } : {}) });
 
 function emitPolls(ctx) {
   for (const poll of ctx.data.polls) {
@@ -365,7 +369,7 @@ export async function* readVanilla(reopen, options = {}) {
   }
   ctx.orderer.finish((id) => {
     const d = data.discussions.get(id);
-    return { title: titleOf(d, ctx), extras: startExtras(d) };
+    return { title: titleOf(d, ctx), extras: startExtras(d, ctx) };
   }).forEach((post) => out.post(post));
   members.rest(out, options);
   const last = out.take(true);
@@ -391,7 +395,7 @@ function convertStart(row, ctx) {
     return [];
   }
   const { post } = convertBody(row, id, d, ctx);
-  return ctx.orderer.add(d.id, id, post, titleOf(d, ctx), startExtras(d));
+  return ctx.orderer.add(d.id, id, post, titleOf(d, ctx), startExtras(d, ctx));
 }
 
 function convertComment(row, ctx) {
@@ -419,7 +423,7 @@ function convertComment(row, ctx) {
     return [];
   }
   const parent = isSet(row.parentCommentID) ? str(row.parentCommentID) : replyTo;
-  return ctx.orderer.add(d.id, startId(d.id), { ...post, ...(parent !== undefined && parent !== id ? { replyToId: parent } : {}) }, titleOf(d, ctx), startExtras(d));
+  return ctx.orderer.add(d.id, startId(d.id), { ...post, ...(parent !== undefined && parent !== id ? { replyToId: parent } : {}) }, titleOf(d, ctx), startExtras(d, ctx));
 }
 
 function authorOf(row, ctx) {

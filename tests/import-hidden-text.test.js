@@ -43,6 +43,16 @@ function mycodes(...rows) {
   return codes;
 }
 
+test("a phpBB code whose own words say it's for members keeps its text back", () => {
+  const code = (bbcode_tag, bbcode_helpline) => {
+    const codes = new CustomCodes();
+    codes.addPhpbb({ bbcode_tag, bbcode_match: `[${bbcode_tag}]{TEXT}[/${bbcode_tag}]`, bbcode_tpl: "<div>{TEXT}</div>", bbcode_helpline });
+    return codes.hides(bbcode_tag.toUpperCase());
+  };
+  for (const words of ["Only members can read this", "Visible to registered users", "Not for guests", "log in to see it", "Nur für Mitglieder", "Только для участников"]) assert.equal(code("box", words), true, words);
+  for (const words of ["Moderator note", "Strike the text through", "remember this", "", undefined]) assert.equal(code("box", words), false, words);
+});
+
 test("what a browser shows of a piece of HTML", () => {
   const cases = [
     ["a<input list=x><datalist id=x><option>s</datalist>b", "a<input list=x>b"], ["a<ruby>b<rp>s</rp></ruby>", "a<ruby>b</ruby>"], ["a<div popover>s</div>b", "ab"],

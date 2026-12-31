@@ -103,7 +103,7 @@ const fileItem = (id, place, detail) => ({ kind: "file", reason: "unsupported", 
 /**
  * One row of the old post table -> one post, or one line in the report.
  * post: { id, hidden, author(), createdAt, editedAt, render(), replyTo(rendered),
- *         files, hiddenFiles, noFiles, oldPaths }
+ *         files, hiddenFiles, noFiles, oldPaths, aliases }
  */
 export function sendPost(ctx, topic, post) {
   const { out, places, orderer } = ctx;
@@ -149,6 +149,7 @@ export function sendPost(ctx, topic, post) {
     topicId: null,
     images: parts.images,
     oldPaths: post.oldPaths,
+    ...(post.aliases?.length > 0 ? { sourceAliases: post.aliases } : {}),
     ...(post.editedAt > 0 ? { editedAt: post.editedAt } : {}),
     ...(replyToId !== undefined && replyToId !== id && replyToId !== topic.firstPostId ? { replyToId } : {}),
   }, topic.title, extras));
