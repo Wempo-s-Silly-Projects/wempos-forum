@@ -27,6 +27,8 @@
 // - Links work once and only their SHA-256 is stored. A reset signs the
 //   account out everywhere but keeps passkeys, 2FA and backup codes: a stolen
 //   inbox must not strip the stronger factors.
+// - A kid account can't add one: the only address it has is the parent's
+//   (docs/kid-accounts.md). One that's already there can still be removed.
 // - A new password, however it's set, clears every link still waiting.
 // - A capped send answers exactly like a real one. Nobody else, staff
 //   included, ever sees the address.
@@ -34,6 +36,7 @@ import { assertStaffTwoFactor, requireCsrf, requireSignedInRead, requireUser } f
 import { randomToken, sha256Hex } from "./core/crypto.js";
 import { db, nowSeconds, rows, scalar, wroteRow } from "./core/db.js";
 import { HttpError, json, rateLimit, readJson } from "./core/http.js";
+import { assertNotKidAccount, isKidAccount } from "./core/kid-limits.js";
 import { mailConfigured, sendMail } from "./core/mailer.js";
 import { assertPasswordPolicy } from "./core/password-policy.js";
 import { hashPassword, isValidPassword, verifyPassword } from "./core/passwords.js";
@@ -183,12 +186,15 @@ export async function assertPasswordAndCode(env, userId, { currentPassword, code
 async function readCard(request, env) {
   const { user } = await requireSignedInRead(request, env);
   await rateLimit(request, env, "read", String(user.id));
-  return privateJson({ available: mailConfigured(env), twoFactor: Boolean(user.totpEnabled), ...(await readRecoveryEmail(env, Number(user.id))) });
+  const userId = Number(user.id);
+  const [saved, kid] = await Promise.all([readRecoveryEmail(env, userId), isKidAccount(db(env), userId)]);
+  return privateJson({ available: mailConfigured(env), canAdd: !kid, twoFactor: Boolean(user.totpEnabled), ...saved });
 }
 
 async function addEmail(request, env, url) {
   const { user, tokenHash } = await requireUser(request, env);
   const userId = Number(user.id);
+  await assertNotKidAccount(env, userId);
   const body = await readJson(request);
   requireMail(env);
   const email = normalizeEmail(body.email);
