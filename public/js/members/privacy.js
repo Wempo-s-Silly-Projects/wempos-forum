@@ -102,15 +102,13 @@ export async function fediversePanel() {
   return node;
 }
 
-/** Once, on top of the page: yes is already ticked, but nothing goes out before they answer. */
+/** On top of the page until they tap one of two equal buttons. Nothing is picked for them, and no answer is a no. */
 export function showFediverseAsk() {
   if (document.querySelector(".fediverse-ask")) return;
   const title = heading({ icon: "globe", text: t("outside.ask.title") }, 2);
   title.id = "fediverse-ask-title";
-  const box = el("input", { type: "checkbox", checked: true });
   const said = el("p", { role: "status" });
-  const answer = (choose) => async () => {
-    const yes = choose();
+  const answer = (yes) => async () => {
     for (const button of buttons) button.disabled = true;
     said.textContent = "";
     try {
@@ -122,9 +120,9 @@ export function showFediverseAsk() {
       for (const button of buttons) button.disabled = false;
     }
   };
-  const choice = (key, icon, choose) => el("button", { type: "button", class: "button button-secondary", icon, text: t(key), on: { click: answer(choose) } });
-  const buttons = [choice("outside.ask.ok", "check", () => box.checked), choice("outside.ask.no", "x", () => false)];
-  const form = el("div", {}, el("p", { text: t("outside.ask.note") }), el("label", {}, box, " ", el("span", { text: t("outside.ask.yes") })), el("div", { class: "form-actions" }, buttons));
+  const choice = (key, icon, yes) => el("button", { type: "button", class: "button button-secondary", icon, text: t(key), on: { click: answer(yes) } });
+  const buttons = [choice("outside.ask.yes", "check", true), choice("outside.ask.no", "x", false)];
+  const form = el("div", {}, el("p", { text: t("outside.ask.note") }), el("div", { class: "form-actions" }, buttons));
   document.body.prepend(el("section", { class: "fediverse-ask", "aria-labelledby": title.id }, title, form, said));
 }
 

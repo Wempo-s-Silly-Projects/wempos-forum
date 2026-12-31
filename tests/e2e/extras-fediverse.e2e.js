@@ -153,17 +153,17 @@ test("a member's posts stay here until they say yes in the settings", async () =
   }
 });
 
-test("a member is asked once on top of the page, with yes already ticked", async () => {
-  for (const [name, press, answer, text] of [["fediask", "outside.ask.ok", false, "outside.me.in"], ["fedikeep", "outside.ask.no", true, "outside.ask.out"]]) {
+test("a member is asked with two equal buttons, and nothing is picked for them", async () => {
+  for (const [name, press, answer, text] of [["fediask", "outside.ask.yes", false, "outside.me.in"], ["fedikeep", "outside.ask.no", true, "outside.ask.out"]]) {
     const { person: member } = await freshMember(name);
     try {
       await member.run("extras-fediverse-ask", async () => {
         await member.goto("/");
         const ask = member.page.locator(".fediverse-ask");
         await ask.waitFor();
-        assert.equal(await ask.getByRole("checkbox").isChecked(), true);
-        const [ok, no] = await Promise.all(["outside.ask.ok", "outside.ask.no"].map((key) => ask.getByRole("button", { name: say(key), exact: true }).boundingBox()));
-        assert.equal(ok.height, no.height, "no is as easy to press as OK");
+        assert.equal(await ask.locator("input").count(), 0, "nothing is ticked already");
+        const [yes, no] = await Promise.all(["outside.ask.yes", "outside.ask.no"].map((key) => ask.getByRole("button", { name: say(key), exact: true }).boundingBox()));
+        assert.deepEqual([yes.height, yes.y], [no.height, no.y], "no is as easy to press as yes");
         await member.expectClean("being asked about the fediverse");
         const sent = member.page.waitForRequest((request) => request.method() === "PUT" && request.url().endsWith("/api/me/fediverse"));
         await saves(member, "answering", "PUT", /^\/api\/me\/fediverse$/, () => ask.getByRole("button", { name: say(press), exact: true }).click());

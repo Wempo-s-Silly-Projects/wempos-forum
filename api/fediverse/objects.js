@@ -41,7 +41,7 @@ import { AP_CONTEXT, FEDIVERSE_MODULE, PUBLIC_AUDIENCE, RECALLING_SQL, SECURITY_
 export const isFederatedBoard = (board) => boardNamed(board) !== null;
 
 // Everybody starts as out and has to say yes (fedi_member_prefs.opt_out = 0).
-// They're asked once, with yes already ticked. Don't make anybody start as in:
+// They're asked, with nothing picked for them. Don't make anybody start as in:
 // whose posts are missing out there would then tell who is under age, and age
 // groups are never shown (member-facts.js).
 const saidYesSql = (col, before = "") =>
