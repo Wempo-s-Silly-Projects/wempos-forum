@@ -264,6 +264,10 @@ export class AnubisRuntime {
       const { sealInObject } = await import("../pepper-copy.js");
       return sealInObject(request, this.env);
     }
+    if (new URL(request.url).pathname === "/internal/picture-check") {
+      const { checkInObject } = await import("../picture-check.js");
+      return checkInObject(request, this.env);
+    }
     running ??= this.boot().catch((error) => {
       running = undefined;
       throw error;

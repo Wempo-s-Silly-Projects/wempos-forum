@@ -28,6 +28,7 @@ import { flushR2Usage, mediaBucket, mediaStep } from "./core/media-store.js";
 import { runAttachmentMediaTick } from "./attachment-media.js";
 import { runGifMediaTick } from "./gif-media.js";
 import { runAvatarMediaTick } from "./avatar-media.js";
+import { copiesBytes, runPictureSizesTick } from "./picture-sizes.js";
 
 const LEDGERS = ["r2_attachment_objects", "r2_gif_objects", "r2_avatar_objects"];
 
@@ -46,6 +47,7 @@ export async function runMediaTick(env, now = new Date()) {
     ["attachments", runAttachmentMediaTick],
     ["gifs", runGifMediaTick],
     ["avatars", runAvatarMediaTick],
+    ["smaller copies", runPictureSizesTick],
   ];
   // Every kind deletes what's queued, but only one per tick moves images: free
   // Workers get 10 ms of CPU. The kind that goes first changes every minute.
@@ -69,7 +71,7 @@ export async function runMediaTick(env, now = new Date()) {
       const row = await db(env).prepare(
         "SELECT " + LEDGERS.map((table) => "(SELECT COALESCE(SUM(size), 0) FROM " + table + ")").join(" + ") + " AS total",
       ).bind().first();
-      stored = Number(row?.total ?? 0);
+      stored = Number(row?.total ?? 0) + await copiesBytes(env);
     } catch (error) {
       console.error("r2 stored-bytes total failed:", error instanceof Error ? error.message : "unknown");
     }

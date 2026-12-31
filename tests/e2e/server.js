@@ -39,6 +39,8 @@ const STOP_TIMEOUT_MS = 5_000;
 const LOG_CHARS = 20_000;
 // The live connection, which wrangler.toml has under env.beta only.
 const LIVE_HUB = '\n[[durable_objects.bindings]]\nname = "LIVE_HUB"\nclass_name = "LiveHub"\n\n[[migrations]]\ntag = "v2"\nnew_sqlite_classes = ["LiveHub"]\n';
+// Somewhere for pictures, which only the beta has so far. Nothing uses it until a check sets MEDIA_STEP.
+const MEDIA = '\n[[r2_buckets]]\nbinding = "MEDIA"\nbucket_name = "e2e-pictures"\n';
 const CHILD_ENV = { ...process.env, CI: "1", WRANGLER_HIDE_BANNER: "true", WRANGLER_SEND_METRICS: "false" };
 
 const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
@@ -131,7 +133,7 @@ export async function startForum(extraVars = {}, fill = null, { adminHost = fals
   const configPath = join(ROOT, `.wrangler-e2e-${process.pid}.toml`);
   const toml = readFileSync(join(ROOT, "wrangler.toml"), "utf8")
     .replace(/^(\s*limit\s*=\s*)\d+/gm, `$1${RAISED_LIMIT}`)
-    .replace(/^main = "worker\.js"$/m, 'main = "tests/e2e/worker-with-door.js"') + LIVE_HUB;
+    .replace(/^main = "worker\.js"$/m, 'main = "tests/e2e/worker-with-door.js"') + LIVE_HUB + MEDIA;
   let child = null;
   const stop = async () => {
     if (child?.pid && child.exitCode === null) {

@@ -130,6 +130,8 @@ export const SCHEMAS = Object.freeze({
   Attachment: note("A picture. Its address is /api/attachments/{id}?v={version}", shape({
     id: text, status: words("approved", "pending"), mime: text, version: text, awaiting: note("still waiting for a moderator; only its uploader sees it", yesNo),
     width: maybe(whole), height: maybe(whole),
+    "sizes?": note("smaller copies of an approved picture: add &w={width} to its address", list(shape({ width: whole, height: whole }))),
+    "blur?": note("a few colours to show until it's there, base64: width, height, then red, green, blue for each", text),
   })),
   LatestReply: shape({ id: whole, authorUsername: text, avatarUrl, snippet: text, createdAt: date, subReplyCount: whole }),
   PostNotice: shape({ type: words("custom", "new_user", "returning_user"), "text?": text, "lastPostedAt?": maybe(date) }),

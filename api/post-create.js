@@ -40,6 +40,7 @@ import { isReply, postIdFrom } from "./core/post-access.js";
 import { isAdminOrOwner } from "./core/roles.js";
 import { ACTIVE_BAN_SQL, canViewPost } from "./core/visibility.js";
 import { assertNewUserLimits } from "./newuser-limits.js";
+import { keepCopies } from "./picture-sizes.js";
 import { HELD_BACK_SQL, mustWaitForStaff, queueForStaff, waitingReply } from "./post-approvals.js";
 import { noteNewOrReturning } from "./post-notices.js";
 import { pingAboutPost, pingAboutReply } from "./post-pings.js";
@@ -126,11 +127,12 @@ async function publish(env, postId) {
   ).bind(postId).run());
 }
 
-async function addPictures(env, user, postId, draft, failure) {
+async function addPictures(env, ctx, user, postId, draft, failure) {
   if (!draft.pictures) return;
   try {
-    await storePictures(env, postId, user.id, draft);
+    const stored = await storePictures(env, postId, user.id, draft);
     if (!(await publish(env, postId))) fail(409, failure);
+    inBackground(ctx, "checking smaller pictures", async () => { for (const picture of stored) await keepCopies(env, picture); });
   } catch (error) {
     // Take the hidden half of a post away, so trying again doesn't make two.
     await db(env).prepare("DELETE FROM posts WHERE id = ? AND visibility = 'hidden' AND staged_at IS NOT NULL").bind(postId).run()
@@ -176,7 +178,7 @@ async function createPost(request, env, ctx) {
   const waits = draft.hold || await mustWaitForStaff(env, request, user);
   const { postId, answer } = await insertOnce(env, user, draft, { board, fingerprint, now, waits });
   if (!postId) return answer ?? fail(403, "account_banned");
-  await addPictures(env, user, postId, draft, "post_publish_failed");
+  await addPictures(env, ctx, user, postId, draft, "post_publish_failed");
   const ping = () => pingAboutPost(env, request, { postId, author: user, board, body: draft.body, now });
   return finish(request, env, ctx, { postId, user, draft, waits, ping });
 }
@@ -247,7 +249,7 @@ async function createReply(request, env, ctx, idText) {
     await assertNotTooSoon(env, user, rootId);
     throw new HttpError(409, "this post isn't public anymore, or your account can't post right now.");
   }
-  await addPictures(env, user, postId, draft, "reply_conversation_changed");
+  await addPictures(env, ctx, user, postId, draft, "reply_conversation_changed");
   if (!waits) await bump(env, rootId, postId, now);
   const ping = () => pingAboutReply(env, request, { replyId: postId, author: user, target, rootId, body: draft.body, now });
   return finish(request, env, ctx, { postId, user, draft, waits, ping });

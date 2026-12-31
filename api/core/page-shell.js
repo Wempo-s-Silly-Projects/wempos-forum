@@ -28,6 +28,7 @@ import { ensureFilterWords } from "../filterstore.js";
 import { firstReads, readerLanguage, siteTextsRead, withFirstScreen } from "../first-screen.js";
 import { hasSaturdayFools } from "../saturday-fools.js";
 import { MCP_SETUP_PATH, pageAt, pageModule } from "../../public/js/shared/routes.js";
+import { wantsCopies } from "../picture-sizes.js";
 import { withPageHead } from "../seo.js";
 import { emojiStylesheet } from "./emoji-set.js";
 import { escapeAttribute } from "./escape.js";
@@ -80,6 +81,8 @@ function pageMetas(env, { branding, off, on, settings, fools, guest }) {
     // Tabs open a live connection only where the hub exists; else they poll.
     // A guest at a closed forum would only be turned away.
     "live-connection": env.LIVE_HUB && !guest ? "1" : "",
+    // The writer's browser only makes smaller pictures where the forum keeps them.
+    "picture-sizes": wantsCopies(env) ? "1" : "",
     "site-settings": Object.keys(settings).length ? JSON.stringify(settings) : "",
   };
   return Object.fromEntries(Object.entries(metas).filter(([, content]) => content));

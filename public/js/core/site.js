@@ -31,6 +31,8 @@ const ids = (name) => meta(name).split(",").map((id) => id.trim());
 export const servedBuild = () => meta("app-build");
 export const sourceUrl = () => meta("source-url");
 export const liveConnectionOn = () => meta("live-connection") === "1";
+/** Does the forum keep smaller copies of new pictures? */
+export const keepsPictureSizes = () => meta("picture-sizes") === "1";
 export const brand = () => ({ siteName: meta("site-name") || DEFAULT_SITE_NAME, tagline: meta("site-tagline"), footer: meta("site-footer") });
 
 /** Features that are on until the owner switches them off. */

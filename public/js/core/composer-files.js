@@ -58,13 +58,17 @@ export function addPictures(current, picked, taken = 0) {
   return { files, notices };
 }
 
-/** What api() sends for a post or reply: plain JSON, or a form as soon as there's a picture or a library GIF. */
-export function uploadBody({ body, board, files = [], gifs = [] }) {
+/**
+ * What api() sends for a post or reply: plain JSON, or a form as soon as there's a picture or a library GIF.
+ * sizes: the smaller copies of each file (picture-sizes.js), named after its place in the line.
+ */
+export function uploadBody({ body, board, files = [], gifs = [], sizes = [] }) {
   if (!files.length && !gifs.length) return board ? { body, board } : { body };
   const form = new FormData();
   form.append("body", body);
   if (board) form.append("board", board);
   for (const file of files) form.append("images", file, file.name);
   for (const id of gifs) form.append("gifIds", id);
+  for (const [index, copies] of sizes.entries()) for (const { blob } of copies) form.append("sizes", blob, String(index));
   return form;
 }

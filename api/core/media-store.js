@@ -173,10 +173,10 @@ export function resetR2UsageForTests() {
 // Each returns null/false when the guard says no or R2 fails, so callers fall
 // back to D1. None of them throws.
 
-export async function guardedGet(env, bucket, key) {
+export async function guardedGet(env, bucket, key, options) {
   if (!(await r2Allows(env, "B"))) return null;
   try {
-    const object = await bucket.get(key);
+    const object = await bucket.get(key, options);
     await noteR2(env, "B");
     return object ? new Uint8Array(await object.arrayBuffer()) : null;
   } catch (error) {

@@ -26,6 +26,7 @@ import { setMessage } from "../core/dom.js";
 import { t } from "../core/i18n.js";
 import { isNetworkFailure, queueReply } from "../core/outbox.js";
 import { navigate, rerender } from "../core/router.js";
+import { keepsPictureSizes } from "../core/site.js";
 import { prepareImageUploads } from "../core/upload-prep.js";
 import { emptyDraft, finishDraft } from "./drafts.js";
 import { attachedTo } from "./pictures.js";
@@ -48,9 +49,19 @@ function keyFor(form, draft) {
   return tries.get(form).key;
 }
 
+// One picture after the other: a phone hasn't got room for three big ones at once.
+async function smallerOnes(files) {
+  if (!files.length || !keepsPictureSizes()) return [];
+  const { smallerCopies } = await import("../core/picture-sizes.js");
+  const sizes = [];
+  for (const file of files) sizes.push(await smallerCopies(file));
+  return sizes;
+}
+
 async function send(form, path, draft) {
   const idempotencyKey = keyFor(form, draft);
-  const body = uploadBody({ ...draft, files: await prepareImageUploads(draft.files) });
+  const files = await prepareImageUploads(draft.files);
+  const body = uploadBody({ ...draft, files, sizes: await smallerOnes(files) });
   try {
     const made = await api(path, { method: "POST", body, idempotencyKey });
     tries.delete(form);

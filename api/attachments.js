@@ -45,6 +45,7 @@ import { POLY_WORLD_MIME, mimeSql, polyWorldResponse } from "./core/poly-world.j
 import { isStaffViewer } from "./core/roles.js";
 import { canViewPost, publicChainSql } from "./core/visibility.js";
 import { gifBytes } from "./gif-media.js";
+import { copiesOf, copiesSql, copyResponse, hasSizeTables } from "./picture-sizes.js";
 import { hasClockTables } from "./removal-clock.js";
 
 const QUEUE_LIMIT = 100;
@@ -52,13 +53,17 @@ const FOREVER = "public, max-age=31536000, immutable";
 
 // ---- which picture ----------------------------------------------------------------
 
-/** Was this picture removed under a TAKE IT DOWN request, or hidden by one that waits for a decision? */
+/** Was this picture, or the one it's a smaller copy of, removed under a TAKE IT DOWN request, or hidden by one that waits for a decision? */
 export async function isTakenDownHash(env, hash) {
   if (typeof hash !== "string" || !hash) return false;
+  const bigger = await hasSizeTables(env) ? " UNION SELECT s.original_hash FROM picture_size_hashes s JOIN same ON s.hash = same.hash" : "";
+  const isSame = "IN (SELECT hash FROM same)";
   const hidden = await hasClockTables(env)
-    ? "UNION ALL SELECT 1 FROM removal_targets WHERE image_key = ?1 AND revoked = 1 UNION ALL SELECT 1 FROM removal_suspects WHERE image_key = ?1 AND revoked = 1 "
+    ? `UNION ALL SELECT 1 FROM removal_targets WHERE image_key ${isSame} AND revoked = 1 UNION ALL SELECT 1 FROM removal_suspects WHERE image_key ${isSame} AND revoked = 1 `
     : "";
-  return Boolean(await db(env).prepare(`SELECT 1 FROM ncii_hashes WHERE hash = ?1 ${hidden}LIMIT 1`).bind(hash).first());
+  return Boolean(await db(env).prepare(
+    `WITH RECURSIVE same(hash) AS (SELECT ?1${bigger}) SELECT 1 FROM ncii_hashes WHERE hash ${isSame} ${hidden}LIMIT 1`,
+  ).bind(hash).first());
 }
 
 /** An approved picture with these exact bytes: { from: "attachments" | "gifs", id, mime }, or null. */
@@ -116,6 +121,14 @@ async function guardedPicture(request, env, row, approved) {
   return picture && keptByNobody(picture);
 }
 
+// The size the reader's browser asked for with ?w=, or else the picture itself.
+async function approvedInSize(request, env, row) {
+  const wanted = Number(new URL(request.url).searchParams.get("w"));
+  const smaller = Number.isSafeInteger(wanted) && wanted > 0
+    && await cachedImageResponse(request, `/__edge-cache/picture-sizes/${row.id}/${row.hash || "none"}/${wanted}`, () => copyResponse(env, row.id, wanted, FOREVER));
+  return smaller || cachedImageResponse(request, `/__edge-cache/attachments/${row.id}/${row.hash || "none"}`, () => approvedPicture(env, row));
+}
+
 async function servePicture(request, env, id) {
   // Asked on every request, so a picture goes when its post does; only the
   // bytes come from the cache.
@@ -125,9 +138,7 @@ async function servePicture(request, env, id) {
       `WHERE attachments.id = ? AND (attachments.status <> 'approved' OR ${NOT_REVOKED_SQL}) AND ${NOT_TAKEN_DOWN_SQL}`,
   ).bind(id).first();
   const isApproved = row?.status === "approved" && Boolean(row.mime);
-  const approved = async () => (isApproved
-    ? cachedImageResponse(request, `/__edge-cache/attachments/${row.id}/${row.hash || "none"}`, () => approvedPicture(env, row))
-    : null);
+  const approved = async () => (isApproved ? approvedInSize(request, env, row) : null);
   const picture = isApproved && row.is_open ? await approved() : await guardedPicture(request, env, row, approved);
   return picture ?? fail(404, "attachment_not_found");
 }
@@ -152,6 +163,7 @@ const publicPicture = (row) => ({
   awaiting: row.status === "pending",
   width: row.width ?? null,
   height: row.height ?? null,
+  ...copiesOf(row),
 });
 
 /**
@@ -162,7 +174,7 @@ const publicPicture = (row) => ({
 export async function visibleAttachments(env, viewer, postIds) {
   if (!postIds.length) return new Map();
   const found = await rows(db(env).prepare(
-    `SELECT id, post_id, status, created_by, version, ${mimeSql("attachments")} AS mime, ${sizeSql("width")}, ${sizeSql("height")} FROM attachments ` +
+    `SELECT id, post_id, status, created_by, version, ${mimeSql("attachments")} AS mime, ${sizeSql("width")}, ${sizeSql("height")}${await copiesSql(env)} FROM attachments ` +
       `WHERE post_id IN (SELECT value FROM json_each(?)) AND (status <> 'approved' OR ${NOT_REVOKED_SQL}) AND ${HAS_BYTES_SQL} ` +
       // Pictures of one post share a second, so the id keeps their order still.
       "ORDER BY created_at ASC, id ASC",

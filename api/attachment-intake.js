@@ -36,6 +36,7 @@ import { r2Only } from "./core/media-store.js";
 import { isModuleOn } from "./core/modules.js";
 import { MAX_POLY_WORLD_BYTES, POLY_WORLD_MIME, isPolyWorldName, sniffPolyWorld } from "./core/poly-world.js";
 import { isAdminOrOwner, jsonBytesFor } from "./core/roles.js";
+import { MAX_COPIES, MAX_COPIES_BYTES, wantsCopies } from "./picture-sizes.js";
 
 const MAX_PICTURES = 3;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -46,12 +47,13 @@ function assertRoomFor(count) {
   if (count > MAX_PICTURES) throw new HttpError(400, `attach up to ${MAX_PICTURES} images and GIFs.`);
 }
 
-async function readForm(request) {
+async function readForm(request, env) {
   const declared = Number(request.headers.get("Content-Length") || 0);
-  if (declared > MAX_FORM_BYTES) fail(413, "upload_too_large");
+  const most = MAX_FORM_BYTES + (wantsCopies(env) ? MAX_PICTURES * MAX_COPIES_BYTES : 0);
+  if (declared > most) fail(413, "upload_too_large");
   // With no length given, only counting the bytes keeps an endless body out of memory.
   const source = declared > 0 ? request
-    : new Request(request.url, { method: "POST", headers: request.headers, body: await readLimitedBody(request, MAX_FORM_BYTES) });
+    : new Request(request.url, { method: "POST", headers: request.headers, body: await readLimitedBody(request, most) });
   return source.formData().catch(() => fail(400, "upload_unreadable"));
 }
 
@@ -102,6 +104,20 @@ async function pickedGifs(env, ids, earlierPostId) {
   return wanted.map((id) => byId.get(id) ?? fail(400, "gif_unavailable"));
 }
 
+// The smaller copies of each picture (api/picture-sizes.js): files called
+// "sizes", each named after its picture's place in "images". They're extra: too
+// many or too big, and they're left out without a word.
+async function withCopies(files, sent) {
+  const list = [];
+  for (const [index, file] of files.entries()) {
+    const mine = sent.filter(({ name }) => name === String(index));
+    const fits = mine.length <= MAX_COPIES && mine.reduce((sum, { size }) => sum + size, 0) <= MAX_COPIES_BYTES;
+    const copies = fits ? await Promise.all(mine.map(async (copy) => new Uint8Array(await copy.arrayBuffer()))) : [];
+    list.push(copies.length ? { ...file, copies } : file);
+  }
+  return list;
+}
+
 /**
  * What was sent: { fields, files, gifs, pictures, hasUpload }. `pictures` is
  * how many were attached; `earlierPostId` is the post an earlier try made.
@@ -118,7 +134,8 @@ export async function readComposed(request, env, user, earlierPostId = null) {
   const takesWorlds = await isModuleOn(env, "poly-worlds", request);
   const files = [];
   const gifIds = [];
-  for (const [name, value] of (await readForm(request)).entries()) {
+  const copies = [];
+  for (const [name, value] of (await readForm(request, env)).entries()) {
     const isText = typeof value === "string";
     if (name === "images" && !isText) {
       // Counted before reading it, so a pile of tiny pictures costs nothing.
@@ -127,16 +144,18 @@ export async function readComposed(request, env, user, earlierPostId = null) {
     } else if (name === "gifIds") {
       assertRoomFor(files.length + gifIds.length + 1);
       gifIds.push(String(value));
+    } else if (name === "sizes" && !isText) {
+      copies.push(value);
     } else if (name !== "images" && isText) {
       fields[name] = withoutZerosFirst(value);
     }
   }
-  return { fields, files, gifs: await pickedGifs(env, gifIds, earlierPostId), pictures: files.length + gifIds.length, hasUpload: true };
+  const pictures = wantsCopies(env) ? await withCopies(files, copies) : files;
+  return { fields, files: pictures, gifs: await pickedGifs(env, gifIds, earlierPostId), pictures: files.length + gifIds.length, hasUpload: true };
 }
 
-async function fileStatements(env, { postId, authorId, now }, file) {
+async function fileStatements(env, { postId, authorId, now }, id, file) {
   const database = db(env);
-  const id = crypto.randomUUID();
   const isWorld = file.mime === POLY_WORLD_MIME;
   // Into R2 before the row exists, or not at all (docs/r2-migration.md).
   const inR2 = await storeUploadInR2(env, id, file.bytes, file.hash);
@@ -169,13 +188,14 @@ const gifStatement = (database, { postId, authorId, now }, gif) => database.prep
     "AND NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = g.hash)) THEN 'approved' ELSE 'gone' END, ?, ?, ?, 'gif', ?",
 ).bind(crypto.randomUUID(), postId, authorId, now, gif.id, gif.hash, gif.mime, createAvatarVersion(), gif.mime, gif.hash, gif.id);
 
-/** Stores all of a post's pictures, or none of them. */
+/** Stores all of a post's pictures, or none of them. Gives back the files, each with the id it got. */
 export async function storePictures(env, postId, authorId, { files, gifs }) {
   const database = db(env);
   const owner = { postId, authorId, now: nowSeconds() };
   const uploads = [];
   // One at a time: three big pictures at once are a lot of memory.
-  for (const file of files) uploads.push(...await fileStatements(env, owner, file));
+  const stored = files.map((file) => ({ ...file, id: crypto.randomUUID() }));
+  for (const { id, ...file } of stored) uploads.push(...await fileStatements(env, owner, id, file));
   try {
     await database.batch([
       ...uploads,
@@ -185,9 +205,10 @@ export async function storePictures(env, postId, authorId, { files, gifs }) {
     if (/CHECK constraint failed: status IN/i.test(String(error?.message))) fail(409, "gif_no_longer_available");
     throw error;
   }
-  if (!gifs.length) return;
+  if (!gifs.length) return stored;
   // The library sorts by this. Missing one is no reason to refuse the post.
   await database.prepare("UPDATE gifs SET use_count = use_count + 1 WHERE id IN (SELECT value FROM json_each(?))")
     .bind(JSON.stringify(gifs.map(({ id }) => id))).run()
     .catch((error) => console.error("counting a GIF's use failed:", error?.message ?? error));
+  return stored;
 }
