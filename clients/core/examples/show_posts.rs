@@ -1,0 +1,181 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+//! The post list in every state the tests and the pictures need, made out of
+//! clients/screens/posts.made-up.json by the same code the apps run:
+//!
+//!   cargo run -p wempos-forum-core --example show_posts < screens/posts.made-up.json > screens/posts.example.json
+
+use std::error::Error;
+use std::io::{read_to_string, stdin};
+
+use serde_json::{json, Map, Value};
+use wempos_forum_core::feed::FeedPage;
+use wempos_forum_core::site::Site;
+use wempos_forum_core::{Answer, App, Ask, ForumError, Kept, Step, Window};
+
+type Outcome<T> = Result<T, Box<dyn Error>>;
+
+struct Forum {
+    made_up: Value,
+    page: String,
+    window: Window,
+}
+
+impl Forum {
+    fn posts(&self, more: bool) -> Answer {
+        Answer::Posts(FeedPage {
+            posts: self.made_up["posts"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default(),
+            next_before: more.then(|| "2026-12-20T10:00:00.000Z".to_owned()),
+        })
+    }
+
+    fn answer(&self, app: &mut App, steps: Vec<Step>) {
+        for step in steps {
+            let Step::Ask(ask) = step else { continue };
+            let list = |name: &str| self.made_up[name].as_array().cloned().unwrap_or_default();
+            let answer = match &ask {
+                Ask::Site => Answer::Site(Site::read(&self.page)),
+                Ask::Posts(_) => self.posts(true),
+                Ask::Online => Answer::Online(list("online")),
+                Ask::Edits(_) => Answer::Edits(list("edits").into()),
+            };
+            app.receive(&ask, Ok(answer));
+        }
+    }
+
+    fn app(&self, language: &str) -> Outcome<App> {
+        let kept = Kept {
+            language: Some(language.to_owned()),
+            theme: None,
+        };
+        Ok(App::new("https://forum.example".parse()?, kept, Vec::new()))
+    }
+
+    /// A forum that answered, after the reader did these things.
+    fn after(&self, language: &str, acts: &[(&str, Value)], window: &Window) -> Outcome<Value> {
+        let mut app = self.app(language)?;
+        let first = app.start();
+        self.answer(&mut app, first);
+        for (name, with) in acts {
+            let with = with.as_array().cloned().unwrap_or_default();
+            let steps = app.act(name, &with, window);
+            self.answer(&mut app, steps);
+        }
+        Ok(app.view(window))
+    }
+}
+
+fn main() -> Outcome<()> {
+    let made_up: Value = serde_json::from_str(&read_to_string(stdin())?)?;
+    let facts = made_up["facts"].as_object().cloned().unwrap_or_default();
+    let page = facts
+        .iter()
+        .map(|(name, fact)| {
+            let fact = fact
+                .as_str()
+                .unwrap_or_default()
+                .replace('&', "&amp;")
+                .replace('"', "&quot;");
+            format!("<meta name=\"{name}\" content=\"{fact}\">")
+        })
+        .collect();
+    let window = Window {
+        now: made_up["now"].as_str().unwrap_or_default().parse()?,
+        dark: false,
+        wide: false,
+    };
+    let forum = Forum {
+        made_up,
+        page,
+        window,
+    };
+    let phone = &forum.window;
+    let desk = &Window {
+        wide: true,
+        ..*phone
+    };
+
+    let mut waiting = forum.app("en")?;
+    let asked = waiting.start();
+    let loading = waiting.view(phone);
+    for step in &asked {
+        if let Step::Ask(ask @ Ask::Posts(_)) = step {
+            waiting.receive(ask, Err(ForumError::Network("no internet".into())));
+        }
+    }
+    let mut states = Map::new();
+    states.insert("phone".into(), forum.after("en", &[], phone)?);
+    states.insert(
+        "desk".into(),
+        forum.after("en", &[("toggleMenu", json!(["browse"]))], desk)?,
+    );
+    states.insert("loading".into(), loading);
+    states.insert("failed".into(), waiting.view(phone));
+    states.insert(
+        "opened".into(),
+        forum.after(
+            "en",
+            &[
+                ("openBoard", json!(["suggestions"])),
+                ("toggleFold", json!([4])),
+                ("showSpoiler", json!([2, 0])),
+                ("toggleHistory", json!([2])),
+                ("copyLink", json!([3])),
+                ("toggleMenu", json!(["post-1"])),
+            ],
+            desk,
+        )?,
+    );
+    states.insert(
+        "picture".into(),
+        forum.after(
+            "en",
+            &[("openPicture", json!(["/api/attachments/stairs?v=1"]))],
+            phone,
+        )?,
+    );
+    states.insert(
+        "leaving".into(),
+        forum.after(
+            "en",
+            &[("openLink", json!(["https://xn--stirs-9ta.example/play"]))],
+            phone,
+        )?,
+    );
+    states.insert(
+        "arabic".into(),
+        forum.after("ar", &[("toggleMenu", json!(["more"]))], phone)?,
+    );
+
+    // Every state repeats the texts, so they're kept once for each language.
+    let mut words = Map::new();
+    for state in states.values_mut() {
+        let language = state["language"].as_str().unwrap_or_default().to_owned();
+        words.insert(language, state["words"].take());
+    }
+    println!(
+        "{}",
+        serde_json::to_string(&json!({ "words": words, "states": states }))?
+    );
+    Ok(())
+}

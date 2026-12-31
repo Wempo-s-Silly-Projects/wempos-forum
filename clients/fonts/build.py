@@ -20,7 +20,8 @@
 
 # python3 build.py: the website's two text fonts as .ttf, because native apps
 # can't read .woff2. Both go under one family name, so "bold" finds the bold
-# one, the same pair public/fonts/forum/forum-font.css uses. Needs
+# one, the same pair public/fonts/forum/forum-font.css uses. A browser leans
+# them over for *slanted* text by itself; an app needs those two as well. Needs
 # fonttools[woff].
 from pathlib import Path
 
@@ -30,16 +31,40 @@ HERE = Path(__file__).resolve().parent
 WEBSITE = HERE.parent.parent / "public" / "fonts" / "forum"
 FAMILY = "Wempos Forum Text"
 
-for source, style, weight in (("comic-neue-bold", "Regular", 400), ("comic-relief-bold-latin", "Bold", 700)):
+# How far a browser leans a letter: 14 degrees.
+LEAN = 0.25
+
+
+def lean(font):
+    for name in font.getGlyphOrder():
+        glyph = font["glyf"][name]
+        if glyph.isComposite():
+            for part in glyph.components:
+                part.x += round(LEAN * part.y)
+        elif glyph.numberOfContours:
+            glyph.coordinates.transform(((1, 0), (LEAN, 1)))
+            glyph.coordinates.toInt()
+    for name in font.getGlyphOrder():
+        font["glyf"][name].recalcBounds(font["glyf"])
+        width, _ = font["hmtx"][name]
+        font["hmtx"][name] = (width, getattr(font["glyf"][name], "xMin", 0))
+    font["post"].italicAngle = -14
+
+
+for source, weight, leans in (("comic-neue-bold", 400, False), ("comic-neue-bold", 400, True), ("comic-relief-bold-latin", 700, False), ("comic-relief-bold-latin", 700, True)):
     font = TTFont(WEBSITE / f"{source}.woff2", recalcTimestamp=False)
     font.flavor = None
-    for number, text in ((1, FAMILY), (2, style), (3, f"{FAMILY} {style}"), (4, f"{FAMILY} {style}"), (6, f"WemposForumText-{style}")):
+    bold = weight == 700
+    style = " ".join([*(["Bold"] if bold else []), *(["Italic"] if leans else [])]) or "Regular"
+    file = style.replace(" ", "-")
+    if leans:
+        lean(font)
+    for number, text in ((1, FAMILY), (2, style), (3, f"{FAMILY} {style}"), (4, f"{FAMILY} {style}"), (6, f"WemposForumText-{file}")):
         font["name"].setName(text, number, 3, 1, 0x409)
     for number in (16, 17):
         font["name"].removeNames(nameID=number)
     font["name"].names = [name for name in font["name"].names if name.platformID == 3]
     font["OS/2"].usWeightClass = weight
-    bold = weight == 700
-    font["OS/2"].fsSelection = font["OS/2"].fsSelection & ~0x61 | (0x20 if bold else 0x40)
-    font["head"].macStyle = 1 if bold else 0
-    font.save(HERE / "text" / f"wempos-forum-text-{style.lower()}.ttf")
+    font["OS/2"].fsSelection = font["OS/2"].fsSelection & ~0x61 | (0x20 if bold else 0 if leans else 0x40) | (0x01 if leans else 0)
+    font["head"].macStyle = (1 if bold else 0) | (2 if leans else 0)
+    font.save(HERE / "text" / f"wempos-forum-text-{file.lower()}.ttf")

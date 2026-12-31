@@ -25,20 +25,26 @@ class Rule(val name: String, val style: Style)
 
 data class Style(
   val row: Boolean? = null, val wrap: Boolean? = null, val scroll: Boolean? = null, val centered: Boolean? = null, val italic: Boolean? = null,
-  val gap: Float? = null, val paddingTop: Float? = null, val paddingRight: Float? = null, val paddingBottom: Float? = null, val paddingLeft: Float? = null,
-  val width: Float? = null, val height: Float? = null, val maxWidth: Float? = null, val minHeight: Float? = null,
-  val grow: Float? = null, val align: String? = null, val justify: String? = null,
-  val background: Pair<Long, Long>? = null, val color: Pair<Long, Long>? = null, val borderColor: Pair<Long, Long>? = null, val borderWidth: Float? = null, val radius: Float? = null,
-  val fontSize: Float? = null, val weight: Float? = null, val clamp: Float? = null, val textAlign: String? = null,
+  val flow: Boolean? = null, val clip: Boolean? = null, val gap: Float? = null, val paddingTop: Float? = null, val paddingRight: Float? = null,
+  val paddingBottom: Float? = null, val paddingLeft: Float? = null, val width: Float? = null, val height: Float? = null, val maxWidth: Float? = null,
+  val minHeight: Float? = null, val maxHeight: Float? = null, val grow: Float? = null, val align: String? = null, val justify: String? = null,
+  val background: Pair<Long, Long>? = null, val color: Pair<Long, Long>? = null, val borderColor: Pair<Long, Long>? = null, val borderWidth: Float? = null, val radiusTopLeft: Float? = null,
+  val radiusTopRight: Float? = null, val radiusBottomRight: Float? = null, val radiusBottomLeft: Float? = null, val shadowX: Float? = null, val shadowY: Float? = null,
+  val shadowColor: Pair<Long, Long>? = null, val opacity: Float? = null, val fontSize: Float? = null, val lineHeight: Float? = null, val weight: Float? = null,
+  val clamp: Float? = null, val textAlign: String? = null, val font: String? = null, val decoration: String? = null, val floats: Boolean? = null,
+  val top: Float? = null, val right: Float? = null, val bottom: Float? = null, val left: Float? = null,
 ) {
   /** This style with a later one on top, like two rules in one CSS file. */
   fun with(later: Style) = Style(
     later.row ?: row, later.wrap ?: wrap, later.scroll ?: scroll, later.centered ?: centered, later.italic ?: italic,
-    later.gap ?: gap, later.paddingTop ?: paddingTop, later.paddingRight ?: paddingRight, later.paddingBottom ?: paddingBottom, later.paddingLeft ?: paddingLeft,
-    later.width ?: width, later.height ?: height, later.maxWidth ?: maxWidth, later.minHeight ?: minHeight,
-    later.grow ?: grow, later.align ?: align, later.justify ?: justify,
-    later.background ?: background, later.color ?: color, later.borderColor ?: borderColor, later.borderWidth ?: borderWidth, later.radius ?: radius,
-    later.fontSize ?: fontSize, later.weight ?: weight, later.clamp ?: clamp, later.textAlign ?: textAlign,
+    later.flow ?: flow, later.clip ?: clip, later.gap ?: gap, later.paddingTop ?: paddingTop, later.paddingRight ?: paddingRight,
+    later.paddingBottom ?: paddingBottom, later.paddingLeft ?: paddingLeft, later.width ?: width, later.height ?: height, later.maxWidth ?: maxWidth,
+    later.minHeight ?: minHeight, later.maxHeight ?: maxHeight, later.grow ?: grow, later.align ?: align, later.justify ?: justify,
+    later.background ?: background, later.color ?: color, later.borderColor ?: borderColor, later.borderWidth ?: borderWidth, later.radiusTopLeft ?: radiusTopLeft,
+    later.radiusTopRight ?: radiusTopRight, later.radiusBottomRight ?: radiusBottomRight, later.radiusBottomLeft ?: radiusBottomLeft, later.shadowX ?: shadowX, later.shadowY ?: shadowY,
+    later.shadowColor ?: shadowColor, later.opacity ?: opacity, later.fontSize ?: fontSize, later.lineHeight ?: lineHeight, later.weight ?: weight,
+    later.clamp ?: clamp, later.textAlign ?: textAlign, later.font ?: font, later.decoration ?: decoration, later.floats ?: floats,
+    later.top ?: top, later.right ?: right, later.bottom ?: bottom, later.left ?: left,
   )
 }
 

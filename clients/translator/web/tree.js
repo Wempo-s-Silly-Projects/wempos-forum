@@ -47,6 +47,6 @@ export function el(tag, { on, text, ...options } = {}, ...children) {
     tag,
     props: Object.fromEntries(Object.entries(options).filter(([, value]) => !skipped(value))),
     on: Object.fromEntries(Object.entries(on ?? {}).map(([event, handler]) => [event, whatItDoes(handler)])),
-    children: [text, ...children].flat(Infinity).filter((child) => !skipped(child)).map((child) => (typeof child === "object" ? child : String(child))),
+    children: [text, ...children].flat(Infinity).filter((child) => !skipped(child) && child !== "").map((child) => (typeof child === "object" ? child : String(child))),
   };
 }

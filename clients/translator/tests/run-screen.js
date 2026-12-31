@@ -53,7 +53,7 @@ const BUILDERS = {
     writeFileSync(join(folder, "Cargo.toml"), `[package]\nname = "screen"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\nweb-to-native = { path = ${JSON.stringify(join(ROOT, "runtime/rust"))} }\nserde_json = "1"\n[workspace]\n`);
     copyFileSync(join(folder, `${name}.rs`), join(folder, "src/screen.rs"));
     writeFileSync(join(folder, "src/main.rs"), `mod screen;\nfn main() {\n  let given = std::fs::read_to_string(std::env::args().nth(1).unwrap()).unwrap();\n  let state = web_to_native::Value::from_json(&serde_json::from_str(&given).unwrap());\n  println!("{}", screen::${fn}(state).to_json());\n}\n`);
-    await run("cargo", ["build", "--quiet"], { cwd: folder, ...BIG });
+    await run("cargo", ["build", "--quiet", "--target-dir", join(folder, "target")], { cwd: folder, ...BIG });
     return [join(folder, "target/debug/screen")];
   },
   async kotlin(folder, name, fn) {

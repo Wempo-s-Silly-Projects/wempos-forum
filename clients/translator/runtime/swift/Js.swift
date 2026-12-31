@@ -332,7 +332,10 @@ public enum Js {
     switch child {
     case .list(let box): return box.items.flatMap(settled)
     case .object: return [child]
-    default: return skipped(child) ? [] : [.text(string(child))]
+    default:
+      // An empty text is nothing on a web page, but a whole empty line in an app.
+      let words = skipped(child) ? "" : string(child)
+      return words.isEmpty ? [] : [.text(words)]
     }
   }
 }

@@ -24,18 +24,22 @@
 import { Untranslatable } from "./fault.js";
 
 const REM = 16;
-const SIDES = ["Top", "Right", "Bottom", "Left"];
+const SIDES = ["Top", "Right", "Bottom", "Left"].map((side) => `padding${side}`);
+const CORNERS = ["TopLeft", "TopRight", "BottomRight", "BottomLeft"].map((corner) => `radius${corner}`);
 const ALIGN = { "flex-start": "start", start: "start", center: "center", "flex-end": "end", end: "end", stretch: "stretch" };
 const JUSTIFY = { "flex-start": "start", start: "start", center: "center", "flex-end": "end", end: "end", "space-between": "between" };
 
 /** Every field a style can have, in the order the native Style types list them. */
 export const FIELDS = Object.freeze({
-  row: "bool", wrap: "bool", scroll: "bool", centered: "bool", italic: "bool",
+  row: "bool", wrap: "bool", scroll: "bool", centered: "bool", italic: "bool", flow: "bool", clip: "bool",
   gap: "size", paddingTop: "size", paddingRight: "size", paddingBottom: "size", paddingLeft: "size",
-  width: "size", height: "size", maxWidth: "size", minHeight: "size",
+  width: "size", height: "size", maxWidth: "size", minHeight: "size", maxHeight: "size",
   grow: "size", align: "word", justify: "word",
-  background: "color", color: "color", borderColor: "color", borderWidth: "size", radius: "size",
-  fontSize: "size", weight: "size", clamp: "size", textAlign: "word",
+  background: "color", color: "color", borderColor: "color", borderWidth: "size",
+  radiusTopLeft: "size", radiusTopRight: "size", radiusBottomRight: "size", radiusBottomLeft: "size",
+  shadowX: "size", shadowY: "size", shadowColor: "color", opacity: "size",
+  fontSize: "size", lineHeight: "size", weight: "size", clamp: "size", textAlign: "word", font: "word", decoration: "word",
+  floats: "bool", top: "size", right: "size", bottom: "size", left: "size",
 });
 
 function blocks(text, file) {
@@ -99,28 +103,37 @@ function word(value, allowed, fail) {
   return Object.hasOwn(allowed, value) ? allowed[value] : fail(`"${value}" isn't one of ${Object.keys(allowed).join(", ")}`);
 }
 
-/** Four sides out of "1", "1 2", "1 2 3" or "1 2 3 4" values. */
-function sides(value, fail) {
-  const [top, right = top, bottom = top, left = right, ...more] = value.split(/\s+/).map((part) => size(part, fail));
-  if (more.length) fail("padding takes at most four sizes");
-  return Object.fromEntries([top, right, bottom, left].map((amount, index) => [`padding${SIDES[index]}`, amount]));
+/** Four fields out of "1", "1 2", "1 2 3" or "1 2 3 4": sides clockwise from the top, corners from the top left. */
+function four(names, value, fail) {
+  const [first, second = first, third = first, fourth = second, ...more] = value.split(/\s+/).map((part) => size(part, fail));
+  if (more.length) fail("this takes at most four sizes");
+  return Object.fromEntries([first, second, third, fourth].map((amount, index) => [names[index], amount]));
 }
 
 function readProperty(name, value, color, fail) {
   const whole = (text) => (/^\d+$/.test(text) ? Number(text) : fail(`"${text}" isn't a whole number`));
+  const share = (text) => (/^\d*\.?\d+$/.test(text) ? Number(text) : fail(`"${text}" isn't a plain number`));
   const readers = {
     display: () => word(value, { flex: { row: true }, block: { row: false } }, fail),
     "flex-direction": () => ({ row: word(value, { row: "yes", column: "no" }, fail) === "yes" }),
     "flex-wrap": () => ({ wrap: word(value, { wrap: "yes", nowrap: "no" }, fail) === "yes" }),
     "flex-grow": () => ({ grow: whole(value) }),
-    "overflow-y": () => word(value, { auto: { scroll: true }, scroll: { scroll: true } }, fail),
+    "overflow-y": () => word(value, { auto: { scroll: true }, scroll: { scroll: true }, hidden: { clip: true } }, fail),
+    // Text and spans inside run on as one text that keeps its line breaks.
+    "white-space": () => word(value, { "pre-wrap": { flow: true } }, fail),
+    // Lies on top of the piece it's in, at the sides that are set, and takes no room there.
+    position: () => word(value, { absolute: { floats: true } }, fail),
+    ...Object.fromEntries(["top", "right", "bottom", "left"].map((side) => [side, () => ({ [side]: value.startsWith("-") ? -size(value.slice(1), fail) : size(value, fail) })])),
     margin: () => word(value, { 0: {}, "0 auto": { centered: true } }, fail),
     gap: () => ({ gap: size(value, fail) }),
-    padding: () => sides(value, fail),
+    padding: () => four(SIDES, value, fail),
     width: () => ({ width: size(value, fail) }),
     height: () => ({ height: size(value, fail) }),
     "max-width": () => ({ maxWidth: size(value, fail) }),
     "min-height": () => ({ minHeight: size(value, fail) }),
+    "max-height": () => ({ maxHeight: size(value, fail) }),
+    opacity: () => ({ opacity: share(value) }),
+    "line-height": () => ({ lineHeight: share(value) }),
     "align-items": () => ({ align: word(value, ALIGN, fail) }),
     "justify-content": () => ({ justify: word(value, JUSTIFY, fail) }),
     background: () => ({ background: color(value, fail) }),
@@ -131,7 +144,16 @@ function readProperty(name, value, color, fail) {
       const match = /^(\S+) solid (\S+)$/.exec(value);
       return match ? { borderWidth: size(match[1], fail), borderColor: color(match[2], fail) } : fail("write a border as: 1px solid #1d2836");
     },
-    "border-radius": () => ({ radius: size(value, fail) }),
+    "border-radius": () => four(CORNERS, value, fail),
+    "box-shadow": () => {
+      const match = /^(\S+) (\S+) 0 (\S+)$/.exec(value);
+      return match ? { shadowX: size(match[1], fail), shadowY: size(match[2], fail), shadowColor: color(match[3], fail) } : fail("write a shadow as: 3px 4px 0 #1d2836");
+    },
+    "font-family": () => {
+      const name = value === "monospace" ? value : /^"([\w ]+)"$/.exec(value)?.[1];
+      return name ? { font: name } : fail(`write a font as monospace or "One Name"`);
+    },
+    "text-decoration": () => ({ decoration: word(value, { underline: "underline", "line-through": "through", none: "none" }, fail) }),
     "font-size": () => ({ fontSize: size(value, fail) }),
     "font-weight": () => ({ weight: value === "bold" ? 700 : value === "normal" ? 400 : whole(value) }),
     "font-style": () => ({ italic: word(value, { italic: "yes", normal: "no" }, fail) === "yes" }),

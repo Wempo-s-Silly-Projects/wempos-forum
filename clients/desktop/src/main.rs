@@ -19,142 +19,295 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 //! Wempo's Forum for the desktop. This file is only the window: the screens
-//! are written in clients/screens, and everything that talks to the forum is
-//! in clients/core.
+//! are written in clients/screens, and what the app knows and does is in
+//! clients/core.
 //!
 //! WEMPO_FORUM=http://localhost:8787 opens another forum, and
 //! WEMPO_THEME=dark or light doesn't ask the computer which one it uses.
 
 mod screens;
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{
-    div, prelude::*, px, size, App, Bounds, Context, FontWeight, Window, WindowAppearance,
-    WindowBounds, WindowOptions,
+    div, prelude::*, px, size, App, Bounds, ClipboardItem, Context, FontWeight, Image, ImageFormat,
+    ImageSource, ScrollHandle, Window, WindowAppearance, WindowBounds, WindowOptions,
 };
-use time::OffsetDateTime;
 use tokio::runtime::Runtime;
 use web_to_native::Value;
 use web_to_native_gpui::Screen;
 use wempos_forum_core::session::ForumClient;
-use wempos_forum_core::{Feed, FeedRequest, ForumError};
+use wempos_forum_core::{Ask, ForumError, Kept, Step, Timestamp};
 
 const FORUM: &str = "https://wempos-forum.com";
+const APP_ID: &str = "com.wempos-forum.desktop";
 const FONT: &str = "Wempos Forum Text";
-const FONTS: [&[u8]; 2] = [
+const FONTS: [&[u8]; 5] = [
     include_bytes!("../../fonts/text/wempos-forum-text-regular.ttf"),
     include_bytes!("../../fonts/text/wempos-forum-text-bold.ttf"),
+    include_bytes!("../../fonts/text/wempos-forum-text-italic.ttf"),
+    include_bytes!("../../fonts/text/wempos-forum-text-bold-italic.ttf"),
+    include_bytes!("../../fonts/text/wempos-forum-icons.ttf"),
 ];
+const MONO: &str = if cfg!(target_os = "macos") {
+    "Menlo"
+} else if cfg!(target_os = "windows") {
+    "Consolas"
+} else {
+    "DejaVu Sans Mono"
+};
+/// The website switches to its phone layout below this width too.
+const WIDE: f32 = 760.;
+const MINUTE: Duration = Duration::from_secs(60);
 
-struct Posts {
-    feed: Feed,
+/// A picture that is here, or None while it's on its way or isn't there.
+type Gallery = Rc<RefCell<HashMap<String, Option<Arc<Image>>>>>;
+
+/// What the screen was drawn from last. Scrolling draws a window again and
+/// again, and none of that changes the post list.
+struct Drawn {
+    dark: bool,
+    wide: bool,
+    tree: Value,
+}
+
+struct Forum {
+    app: wempos_forum_core::App,
     client: Arc<ForumClient>,
     /// The core talks to the forum on tokio; GPUI only draws.
     network: Arc<Runtime>,
     theme: Option<String>,
+    drawn: Option<Drawn>,
+    pictures: Gallery,
+    /// Pictures the screen wanted and nobody asked for yet.
+    wanted: Rc<RefCell<Vec<String>>>,
+    scroll: Rc<RefCell<HashMap<String, ScrollHandle>>>,
 }
 
-impl Posts {
+/// Where the reader's language and theme are kept.
+fn kept_file() -> Option<PathBuf> {
+    Some(dirs::config_dir()?.join(APP_ID).join("settings.json"))
+}
+
+fn read_kept() -> Kept {
+    let text = kept_file().and_then(|file| std::fs::read_to_string(file).ok());
+    text.and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+fn write_kept(kept: &Kept) -> std::io::Result<()> {
+    let Some(file) = kept_file() else {
+        return Ok(());
+    };
+    if let Some(folder) = file.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    std::fs::write(file, serde_json::to_vec_pretty(kept)?)
+}
+
+/// What kind of picture this is, by its first bytes.
+fn picture_kind(bytes: &[u8]) -> Option<ImageFormat> {
+    match bytes {
+        [0x89, b'P', b'N', b'G', ..] => Some(ImageFormat::Png),
+        [0xff, 0xd8, 0xff, ..] => Some(ImageFormat::Jpeg),
+        [b'G', b'I', b'F', b'8', ..] => Some(ImageFormat::Gif),
+        [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] => Some(ImageFormat::Webp),
+        _ => None,
+    }
+}
+
+impl Forum {
     fn new(
         client: ForumClient,
         network: Runtime,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let mut posts = Self {
-            feed: Feed::default(),
+        let languages = sys_locale::get_locales().collect();
+        let app = wempos_forum_core::App::new(client.origin().clone(), read_kept(), languages);
+        let mut forum = Self {
+            app,
             client: Arc::new(client),
             network: Arc::new(network),
             theme: std::env::var("WEMPO_THEME").ok(),
+            drawn: None,
+            pictures: Gallery::default(),
+            wanted: Rc::default(),
+            scroll: Rc::default(),
         };
         cx.observe_window_appearance(window, |_, _, cx| cx.notify())
             .detach();
-        let first = posts.feed.reload();
-        posts.ask(first, cx);
-        // "5m ago" has to move on by itself.
-        cx.spawn(async move |this, cx| loop {
-            cx.background_executor()
-                .timer(Duration::from_secs(60))
-                .await;
-            if this.update(cx, |_, cx| cx.notify()).is_err() {
+        let first = forum.app.start();
+        forum.run(first, cx);
+        // "5 minutes ago" has to move on by itself.
+        cx.spawn_in(window, async move |this, cx| loop {
+            cx.background_executor().timer(MINUTE).await;
+            let gone = this.update_in(cx, |this, window, cx| {
+                if window.is_window_active() {
+                    let steps = this.app.minute();
+                    this.run(steps, cx);
+                }
+                this.changed(cx);
+            });
+            if gone.is_err() {
                 break;
             }
         })
         .detach();
-        posts
+        forum
     }
 
-    fn ask(&self, request: FeedRequest, cx: &mut Context<Self>) {
+    fn changed(&mut self, cx: &mut Context<Self>) {
+        self.drawn = None;
+        cx.notify();
+    }
+
+    fn run(&mut self, steps: Vec<Step>, cx: &mut Context<Self>) {
+        for step in steps {
+            match step {
+                Step::Ask(ask) => self.ask(ask, cx),
+                Step::Browse(url) => cx.open_url(url.as_str()),
+                Step::Copy(text) => cx.write_to_clipboard(ClipboardItem::new_string(text)),
+                Step::Top => self.scroll.borrow_mut().clear(),
+                Step::Keep => {
+                    if let Err(error) = write_kept(self.app.kept()) {
+                        eprintln!("couldn't remember your language and theme: {error}");
+                    }
+                }
+            }
+        }
+    }
+
+    fn ask(&self, ask: Ask, cx: &mut Context<Self>) {
         let client = self.client.clone();
-        let asked = request.clone();
-        let answer = self.network.spawn(async move { client.feed(&asked).await });
+        let asked = ask.clone();
+        let answer = self.network.spawn(async move { client.ask(&asked).await });
         cx.spawn(async move |this, cx| {
             let answer = answer
                 .await
                 .unwrap_or_else(|error| Err(ForumError::Network(error.to_string())));
             // An error here only means the window is gone.
             let _ = this.update(cx, |this, cx| {
-                this.feed.receive(&request, answer);
-                cx.notify();
+                this.app.receive(&ask, answer);
+                this.changed(cx);
             });
         })
         .detach();
     }
 
-    /// What the screen's `act.something(...)` calls do.
-    fn act(&mut self, name: &str, with: &[Value], cx: &mut Context<Self>) {
-        let first = with.first().unwrap_or(&Value::Missing);
-        let request = match name {
-            "openBoard" => Some(self.feed.open_board(first.as_text().map(str::to_owned))),
-            "loadMore" => self.feed.load_more(),
-            "reload" => Some(self.feed.reload()),
-            "togglePost" => {
-                if let Value::Number(id) = first {
-                    self.feed.toggle_post(*id as i64);
-                }
-                None
-            }
-            _ => {
-                eprintln!("the screen asked for \"{name}\", which this app doesn't know yet");
-                None
-            }
-        };
-        if let Some(request) = request {
-            self.ask(request, cx);
+    fn fetch_pictures(&mut self, cx: &mut Context<Self>) {
+        for address in self.wanted.take() {
+            let client = self.client.clone();
+            let asked = address.clone();
+            let answer = self
+                .network
+                .spawn(async move { client.picture(&asked).await });
+            cx.spawn(async move |this, cx| {
+                let Ok(Ok(bytes)) = answer.await else {
+                    return;
+                };
+                let Some(kind) = picture_kind(&bytes) else {
+                    return;
+                };
+                // An error here only means the window is gone.
+                let _ = this.update(cx, |this, cx| {
+                    let picture = Arc::new(Image::from_bytes(kind, bytes));
+                    this.pictures.borrow_mut().insert(address, Some(picture));
+                    cx.notify();
+                });
+            })
+            .detach();
         }
-        cx.notify();
     }
-}
 
-impl Render for Posts {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let dark = match self.theme.as_deref() {
+    fn dark(&self, window: &Window) -> bool {
+        match self.theme.as_deref() {
             Some(theme) => theme == "dark",
             None => matches!(
                 window.appearance(),
                 WindowAppearance::Dark | WindowAppearance::VibrantDark
             ),
-        };
+        }
+    }
+
+    /// What the core wants to know about this window.
+    fn look(&self, window: &Window) -> wempos_forum_core::Window {
+        wempos_forum_core::Window {
+            now: Timestamp::now(),
+            dark: self.dark(window),
+            wide: window.viewport_size().width >= px(WIDE),
+        }
+    }
+
+    /// What the screen's `act.something(...)` calls do.
+    fn act(&mut self, name: &str, with: &[Value], window: &mut Window, cx: &mut Context<Self>) {
+        let with: Vec<serde_json::Value> = with.iter().map(Value::to_json).collect();
+        let look = self.look(window);
+        let steps = self.app.act(name, &with, &look);
+        self.run(steps, cx);
+        self.changed(cx);
+    }
+}
+
+impl Render for Forum {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let look = self.look(window);
+        let dark = self.app.dark(look.dark);
+        let fresh = self
+            .drawn
+            .as_ref()
+            .is_some_and(|drawn| drawn.dark == dark && drawn.wide == look.wide);
+        if !fresh {
+            window.set_window_title(&self.app.title());
+            self.drawn = Some(Drawn {
+                dark,
+                wide: look.wide,
+                tree: screens::posts::posts(Value::from_json(&self.app.view(&look))),
+            });
+        }
+        let right_to_left = self
+            .drawn
+            .as_ref()
+            .is_some_and(|drawn| drawn.tree.field("props").field("dir").as_text() == Some("rtl"));
         let this = cx.weak_entity();
+        let (pictures, wanted) = (self.pictures.clone(), self.wanted.clone());
         let screen = Screen {
             styles: screens::posts::STYLES,
             dark,
-            on_act: Rc::new(move |name, with, _, cx| {
+            right_to_left,
+            mono: MONO.into(),
+            pictures: Rc::new(move |address| {
+                let known = pictures.borrow().get(address).cloned();
+                if known.is_none() {
+                    pictures.borrow_mut().insert(address.to_owned(), None);
+                    wanted.borrow_mut().push(address.to_owned());
+                }
+                known.flatten().map(ImageSource::Image)
+            }),
+            scroll: self.scroll.clone(),
+            on_act: Rc::new(move |name, with, window, cx| {
                 // An error here only means the window is gone.
-                let _ = this.update(cx, |this, cx| this.act(name, with, cx));
+                let _ = this.update(cx, |this, cx| this.act(name, with, window, cx));
             }),
         };
-        let state = Value::from_json(&self.feed.view(OffsetDateTime::now_utc()));
+        let made = self
+            .drawn
+            .as_ref()
+            .map(|drawn| screen.draw(&drawn.tree, "posts"));
+        self.fetch_pictures(cx);
         div()
             .size_full()
             .flex()
             .flex_col()
             .font_family(FONT)
             .font_weight(FontWeight::NORMAL)
-            .child(screen.draw(&screens::posts::posts(state), "posts"))
+            .when(right_to_left, |look| look.text_right())
+            .children(made)
     }
 }
 
@@ -174,11 +327,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 title: Some("Wempo's Forum".into()),
                 ..Default::default()
             }),
-            app_id: Some("com.wempos-forum.desktop".to_owned()),
+            app_id: Some(APP_ID.to_owned()),
             ..Default::default()
         };
         let opened = cx.open_window(options, |window, cx| {
-            cx.new(|cx| Posts::new(client, network, window, cx))
+            cx.new(|cx| Forum::new(client, network, window, cx))
         });
         cx.spawn(async move |cx| {
             if let Err(error) = opened.await {

@@ -22,18 +22,27 @@
 // Not part of `pnpm test`, because it compiles a program in each language:
 //   node --test clients/screens/*.native.js clients/translator/tests/*.native.js
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { COMPILERS, inJavaScript, inLanguage, isHere } from "../translator/tests/run-screen.js";
 import { STATES } from "./posts.states.js";
 
-const SCREEN = join(import.meta.dirname, "posts.js");
+const HERE = import.meta.dirname;
+
+const SCREEN = join(HERE, "posts.js");
 
 describe("the same post list in every language", { concurrency: true }, () => {
   for (const [language, compiler] of Object.entries(COMPILERS)) {
     it(language, { skip: !isHere(compiler) && `${compiler} isn't installed` }, async () => {
-      const made = await inLanguage(language, SCREEN, "posts", STATES);
-      for (const [index, state] of STATES.entries()) assert.deepEqual(made[index], await inJavaScript(SCREEN, "posts", state));
+      const made = await inLanguage(language, SCREEN, "posts", Object.values(STATES));
+      for (const [index, [name, state]] of Object.entries(STATES).entries()) assert.deepEqual(made[index], await inJavaScript(SCREEN, "posts", state), name);
     });
   }
+});
+
+it("posts.example.json is what the app makes of posts.made-up.json", { skip: !isHere("cargo") && "cargo isn't installed" }, () => {
+  const made = execFileSync("cargo", ["run", "-q", "-p", "wempos-forum-core", "--example", "show_posts"], { cwd: join(HERE, ".."), input: readFileSync(join(HERE, "posts.made-up.json")) });
+  assert.equal(readFileSync(join(HERE, "posts.example.json"), "utf8"), made.toString());
 });

@@ -67,15 +67,24 @@ clients/screens/posts.js + posts.css
    └─▶ mobile/ios/Screens/Posts.swift        drawn by translator/runtime/swiftui
 ```
 
-- State comes from the core (`Feed::view` for the post list). A click is only
-  a name and some values, like `openBoard "help"`; the app decides what it does.
+- `core/src/app.rs` is the whole app without a window: it keeps what was opened,
+  answers `view()` with the state a screen draws, and takes a click as a name
+  and some values, like `openBoard "help"`. It answers with steps only a window
+  can do (ask the forum, open a browser, copy, scroll up, save the settings).
+- Every text comes from the website's own languages: `node clients/core/words.js`
+  writes the ones the app uses to `core/src/words.json`. Run it after a screen or
+  the core uses a new one. Post text goes through `core/src/text.rs`, a port of
+  `public/js/shared/markdown-core.js`; a test compares the two on 4,000 texts.
+- `screens/posts.example.json` is what the core makes of `posts.made-up.json`
+  (the command is at the top of `core/examples/show_posts.rs`). The tests and
+  the Android pictures use it.
 - The made files are committed, so building an app needs no Node. A test fails
   when they are older than the screen.
-- `node --test clients/screens/*.native.js clients/translator/tests/*.native.js`
+- `node --test clients/core/*.native.js clients/screens/*.native.js clients/translator/tests/*.native.js`
   (not part of `pnpm test`) builds real Rust, Kotlin and Swift programs and compares their answers with
   JavaScript's. A language whose compiler isn't installed is skipped.
-- The post list is a trial: it reads and nothing else, posts are plain text
-  (no markdown, pictures or avatars yet), and nobody is signed in.
+- So far there's one screen, the post list, and it only reads: nobody is signed
+  in, and a post, a profile or the search opens in the browser.
 - iOS: the translated Swift is compiled and tested on Linux, but SwiftUI needs
   a Mac, so `runtime/swiftui` has never been built or seen on a screen.
 

@@ -32,43 +32,53 @@ public struct Rule: Sendable {
 public struct Style: Sendable {
   public typealias Shades = (light: UInt32, dark: UInt32)
 
-  public var row, wrap, scroll, centered, italic: Bool?
-  public var gap, paddingTop, paddingRight, paddingBottom, paddingLeft: Double?
-  public var width, height, maxWidth, minHeight: Double?
-  public var grow: Double?
-  public var align, justify: String?
-  public var background, color, borderColor: Shades?
-  public var borderWidth, radius: Double?
-  public var fontSize, weight, clamp: Double?
-  public var textAlign: String?
+  public var row, wrap, scroll, centered, italic, flow, clip, floats: Bool?
+  public var gap, paddingTop, paddingRight, paddingBottom, paddingLeft, width, height, maxWidth, minHeight, maxHeight, grow, borderWidth, radiusTopLeft, radiusTopRight, radiusBottomRight, radiusBottomLeft, shadowX, shadowY, opacity, fontSize, lineHeight, weight, clamp, top, right, bottom, left: Double?
+  public var align, justify, textAlign, font, decoration: String?
+  public var background, color, borderColor, shadowColor: Shades?
 
   public init(
     row: Bool? = nil, wrap: Bool? = nil, scroll: Bool? = nil, centered: Bool? = nil, italic: Bool? = nil,
-    gap: Double? = nil, paddingTop: Double? = nil, paddingRight: Double? = nil, paddingBottom: Double? = nil, paddingLeft: Double? = nil,
-    width: Double? = nil, height: Double? = nil, maxWidth: Double? = nil, minHeight: Double? = nil,
-    grow: Double? = nil, align: String? = nil, justify: String? = nil,
-    background: Shades? = nil, color: Shades? = nil, borderColor: Shades? = nil, borderWidth: Double? = nil, radius: Double? = nil,
-    fontSize: Double? = nil, weight: Double? = nil, clamp: Double? = nil, textAlign: String? = nil
+    flow: Bool? = nil, clip: Bool? = nil, gap: Double? = nil, paddingTop: Double? = nil, paddingRight: Double? = nil,
+    paddingBottom: Double? = nil, paddingLeft: Double? = nil, width: Double? = nil, height: Double? = nil, maxWidth: Double? = nil,
+    minHeight: Double? = nil, maxHeight: Double? = nil, grow: Double? = nil, align: String? = nil, justify: String? = nil,
+    background: Shades? = nil, color: Shades? = nil, borderColor: Shades? = nil, borderWidth: Double? = nil, radiusTopLeft: Double? = nil,
+    radiusTopRight: Double? = nil, radiusBottomRight: Double? = nil, radiusBottomLeft: Double? = nil, shadowX: Double? = nil, shadowY: Double? = nil,
+    shadowColor: Shades? = nil, opacity: Double? = nil, fontSize: Double? = nil, lineHeight: Double? = nil, weight: Double? = nil,
+    clamp: Double? = nil, textAlign: String? = nil, font: String? = nil, decoration: String? = nil, floats: Bool? = nil,
+    top: Double? = nil, right: Double? = nil, bottom: Double? = nil, left: Double? = nil
   ) {
-    (self.row, self.wrap, self.scroll, self.centered, self.italic) = (row, wrap, scroll, centered, italic)
-    (self.gap, self.paddingTop, self.paddingRight, self.paddingBottom, self.paddingLeft) = (gap, paddingTop, paddingRight, paddingBottom, paddingLeft)
-    (self.width, self.height, self.maxWidth, self.minHeight) = (width, height, maxWidth, minHeight)
-    (self.grow, self.align, self.justify) = (grow, align, justify)
-    (self.background, self.color, self.borderColor, self.borderWidth, self.radius) = (background, color, borderColor, borderWidth, radius)
-    (self.fontSize, self.weight, self.clamp, self.textAlign) = (fontSize, weight, clamp, textAlign)
+    self.row = row; self.wrap = wrap; self.scroll = scroll; self.centered = centered
+    self.italic = italic; self.flow = flow; self.clip = clip; self.gap = gap
+    self.paddingTop = paddingTop; self.paddingRight = paddingRight; self.paddingBottom = paddingBottom; self.paddingLeft = paddingLeft
+    self.width = width; self.height = height; self.maxWidth = maxWidth; self.minHeight = minHeight
+    self.maxHeight = maxHeight; self.grow = grow; self.align = align; self.justify = justify
+    self.background = background; self.color = color; self.borderColor = borderColor; self.borderWidth = borderWidth
+    self.radiusTopLeft = radiusTopLeft; self.radiusTopRight = radiusTopRight; self.radiusBottomRight = radiusBottomRight; self.radiusBottomLeft = radiusBottomLeft
+    self.shadowX = shadowX; self.shadowY = shadowY; self.shadowColor = shadowColor; self.opacity = opacity
+    self.fontSize = fontSize; self.lineHeight = lineHeight; self.weight = weight; self.clamp = clamp
+    self.textAlign = textAlign; self.font = font; self.decoration = decoration; self.floats = floats
+    self.top = top; self.right = right; self.bottom = bottom; self.left = left
   }
 
   /// This style with a later one on top, like two rules in one CSS file.
   func with(_ later: Style) -> Style {
     Style(
-      row: later.row ?? row, wrap: later.wrap ?? wrap, scroll: later.scroll ?? scroll, centered: later.centered ?? centered, italic: later.italic ?? italic,
-      gap: later.gap ?? gap, paddingTop: later.paddingTop ?? paddingTop, paddingRight: later.paddingRight ?? paddingRight,
-      paddingBottom: later.paddingBottom ?? paddingBottom, paddingLeft: later.paddingLeft ?? paddingLeft,
-      width: later.width ?? width, height: later.height ?? height, maxWidth: later.maxWidth ?? maxWidth, minHeight: later.minHeight ?? minHeight,
-      grow: later.grow ?? grow, align: later.align ?? align, justify: later.justify ?? justify,
-      background: later.background ?? background, color: later.color ?? color, borderColor: later.borderColor ?? borderColor,
-      borderWidth: later.borderWidth ?? borderWidth, radius: later.radius ?? radius,
-      fontSize: later.fontSize ?? fontSize, weight: later.weight ?? weight, clamp: later.clamp ?? clamp, textAlign: later.textAlign ?? textAlign
+      row: later.row ?? row, wrap: later.wrap ?? wrap, scroll: later.scroll ?? scroll,
+      centered: later.centered ?? centered, italic: later.italic ?? italic, flow: later.flow ?? flow,
+      clip: later.clip ?? clip, gap: later.gap ?? gap, paddingTop: later.paddingTop ?? paddingTop,
+      paddingRight: later.paddingRight ?? paddingRight, paddingBottom: later.paddingBottom ?? paddingBottom, paddingLeft: later.paddingLeft ?? paddingLeft,
+      width: later.width ?? width, height: later.height ?? height, maxWidth: later.maxWidth ?? maxWidth,
+      minHeight: later.minHeight ?? minHeight, maxHeight: later.maxHeight ?? maxHeight, grow: later.grow ?? grow,
+      align: later.align ?? align, justify: later.justify ?? justify, background: later.background ?? background,
+      color: later.color ?? color, borderColor: later.borderColor ?? borderColor, borderWidth: later.borderWidth ?? borderWidth,
+      radiusTopLeft: later.radiusTopLeft ?? radiusTopLeft, radiusTopRight: later.radiusTopRight ?? radiusTopRight, radiusBottomRight: later.radiusBottomRight ?? radiusBottomRight,
+      radiusBottomLeft: later.radiusBottomLeft ?? radiusBottomLeft, shadowX: later.shadowX ?? shadowX, shadowY: later.shadowY ?? shadowY,
+      shadowColor: later.shadowColor ?? shadowColor, opacity: later.opacity ?? opacity, fontSize: later.fontSize ?? fontSize,
+      lineHeight: later.lineHeight ?? lineHeight, weight: later.weight ?? weight, clamp: later.clamp ?? clamp,
+      textAlign: later.textAlign ?? textAlign, font: later.font ?? font, decoration: later.decoration ?? decoration,
+      floats: later.floats ?? floats, top: later.top ?? top, right: later.right ?? right,
+      bottom: later.bottom ?? bottom, left: later.left ?? left
     )
   }
 }

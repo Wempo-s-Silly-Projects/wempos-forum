@@ -20,120 +20,552 @@
 
 // Made from clients/screens/posts.js by build.js there. Change that file, not this one.
 public enum PostsScreen {
-  private static func BOARDS() -> Value {
-    return Js.list([Js.object([("id", Js.nothing()), ("label", Js.text("everything"))]), Js.object([("id", Js.text("general")), ("label", Js.text("general chatter"))]), Js.object([("id", Js.text("game-dev")), ("label", Js.text("game dev stuff"))]), Js.object([("id", Js.text("showcase")), ("label", Js.text("show & tell"))]), Js.object([("id", Js.text("help")), ("label", Js.text("help & bugs"))]), Js.object([("id", Js.text("suggestions")), ("label", Js.text("ideas & suggestions"))]), Js.object([("id", Js.text("updates")), ("label", Js.text("forum news"))]), Js.object([("id", Js.text("polls")), ("label", Js.text("polls"))])])
+  private static func ICONS() -> Value {
+    return Js.object([("home", Js.text("")), ("list", Js.text("")), ("bell", Js.text("")), ("logout", Js.text("")), ("dots", Js.text("")), ("sun", Js.text("")), ("moon", Js.text("")), ("lightbulb", Js.text("")), ("trophy", Js.text("")), ("scroll", Js.text("")), ("tag", Js.text("")), ("thumbUp", Js.text("")), ("thumbDown", Js.text("")), ("eye", Js.text("")), ("chat", Js.text("")), ("open", Js.text("")), ("link", Js.text("")), ("pin", Js.text("")), ("image", Js.text("")), ("lock", Js.text("")), ("languages", Js.text("")), ("crown", Js.text(""))])
   }
 
-  private static func LONG_POST() -> Value {
-    return Js.number(220.0)
+  private static func TAG_LOOKS() -> Value {
+    return Js.list([Js.text(""), Js.text("tag-red"), Js.text("tag-yellow")])
   }
 
-  private static func HOUR() -> Value {
-    return Js.number(60.0)
+  private static func STRIPS() -> Value {
+    return Js.list([Js.text("strip-green"), Js.text("strip-orange"), Js.text("strip-blue")])
   }
 
-  private static func DAY() -> Value {
-    return Js.multiply(Js.number(24.0), HOUR())
+  private static func HOME() -> Value {
+    return Js.text("/")
   }
 
-  private static func WEEK() -> Value {
-    return Js.multiply(Js.number(7.0), DAY())
+  private static func SIGN_IN() -> Value {
+    return Js.text("/signin")
   }
 
-  private static func shortAge(_ minutes: Value) -> Value {
-    if Js.less(minutes, Js.number(1.0)).truthy {
-      return Js.text("now")
+  private static func PLACES() -> Value {
+    return Js.list([Js.object([("icon", Js.get(ICONS(), Js.text("lightbulb"))), ("word", Js.text("nav.suggestions")), ("href", Js.text("/suggestions"))]), Js.object([("icon", Js.get(ICONS(), Js.text("trophy"))), ("word", Js.text("nav.leaderboard")), ("href", Js.text("/leaderboard"))]), Js.object([("icon", Js.get(ICONS(), Js.text("scroll"))), ("word", Js.text("nav.rules")), ("href", Js.text("/rules"))]), Js.object([("icon", Js.get(ICONS(), Js.text("tag"))), ("word", Js.text("nav.tags")), ("href", Js.text("/tags"))])])
+  }
+
+  private static func FOOTER() -> Value {
+    return Js.list([Js.object([("word", Js.text("shell.sourceCode")), ("href", Js.text("https://github.com/Wempo-s-Silly-Projects/wempos-forum"))]), Js.object([("word", Js.text("shell.terms")), ("href", Js.text("/terms"))]), Js.object([("word", Js.text("shell.privacy")), ("href", Js.text("/privacy"))]), Js.object([("word", Js.text("shell.copyright")), ("href", Js.text("/copyright"))]), Js.object([("word", Js.text("shell.takeItDown")), ("href", Js.text("/take-it-down"))])])
+  }
+
+  private static func icon(_ letter: Value) -> Value {
+    return Js.el(Js.text("span"), Js.object([("class", Js.text("icon")), ("text", letter)]), Js.list([]))
+  }
+
+  private static func piece(_ post: Value, _ part: Value) -> Value {
+    if Js.get(part, Js.text("href")).truthy {
+      return Js.el(Js.text("span"), Js.object([("class", (Js.same(Js.get(part, Js.text("type")), Js.text("link")).truthy ? Js.text("text-link") : Js.text("text-mention"))), ("text", Js.get(part, Js.text("text"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([Js.get(part, Js.text("href"))]))])]))]))]), Js.list([]))
     }
-    if Js.less(minutes, HOUR()).truthy {
-      return Js.glue(Js.list([Js.round(minutes), Js.text("m ago")]))
+    if Js.both(Js.same(Js.get(part, Js.text("type")), Js.text("spoiler")), { Js.not(Js.get(part, Js.text("open"))) }).truthy {
+      return Js.el(Js.text("span"), Js.object([("class", Js.text("spoiler")), ("text", Js.get(part, Js.text("text"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("showSpoiler")), ("with", Js.list([Js.get(post, Js.text("id")), Js.get(part, Js.text("spoiler"))]))])]))]))]), Js.list([]))
     }
-    if Js.less(minutes, DAY()).truthy {
-      return Js.glue(Js.list([Js.round(Js.divide(minutes, HOUR())), Js.text("h ago")]))
+    return Js.el(Js.text("span"), Js.object([("class", Js.glue(Js.list([Js.text("text-"), Js.get(part, Js.text("type"))]))), ("text", Js.get(part, Js.text("text")))]), Js.list([]))
+  }
+
+  private static func line(_ post: Value, _ parts: Value, _ look: Value) -> Value {
+    return Js.el(Js.text("p"), Js.object([("class", Js.glue(Js.list([Js.text("words "), look])))]), Js.list([Js.map(parts, { (part: Value, unused1_: Value) -> Value in
+      return piece(post, part)
+    })]))
+  }
+
+  private static func block(_ post: Value, _ given1_: Value) -> Value {
+    let from2_ = given1_
+    let kind = Js.get(from2_, Js.text("kind"))
+    let level = Js.get(from2_, Js.text("level"))
+    let text = Js.get(from2_, Js.text("text"))
+    let lines = Js.get(from2_, Js.text("lines"))
+    if Js.same(kind, Js.text("code")).truthy {
+      return Js.el(Js.text("div"), Js.object([("class", Js.text("code-block"))]), Js.list([Js.el(Js.text("p"), Js.object([("class", Js.text("words code"))]), Js.list([text]))]))
     }
-    if Js.less(minutes, WEEK()).truthy {
-      return Js.glue(Js.list([Js.round(Js.divide(minutes, DAY())), Js.text("d ago")]))
+    if Js.same(kind, Js.text("heading")).truthy {
+      return Js.el(Js.text("h3"), Js.object([("class", Js.glue(Js.list([Js.text("words heading-"), (Js.more(level, Js.number(2.0)).truthy ? Js.number(3.0) : level)])))]), Js.list([Js.map(Js.get(lines, Js.number(0.0)), { (part: Value, unused1_: Value) -> Value in
+        return piece(post, part)
+      })]))
     }
-    return Js.glue(Js.list([Js.round(Js.divide(minutes, WEEK())), Js.text("w ago")]))
-  }
-
-  private static func count(_ number: Value, _ one: Value, _ many: Value) -> Value {
-    return Js.glue(Js.list([number, Js.text(" "), (Js.same(number, Js.number(1.0)).truthy ? one : many)]))
-  }
-
-  private static func boardLabel(_ id: Value) -> Value {
-    return Js.fallback(Js.get(Js.find(BOARDS(), { (board: Value, unused1_: Value) -> Value in
-      return Js.same(Js.get(board, Js.text("id")), id)
-    }), Js.text("label")), { id })
-  }
-
-  private static func readable(_ body: Value) -> Value {
-    let parts = Js.split(body, Js.text("||"))
-    return Js.trim(Js.join(Js.map(parts, { (part: Value, index: Value) -> Value in
-      return (Js.both(Js.same(Js.remainder(index, Js.number(2.0)), Js.number(1.0)), { Js.less(index, Js.subtract(Js.get(parts, Js.text("length")), Js.number(1.0))) }).truthy ? Js.text("[spoiler]") : part)
-    }), Js.text("")))
-  }
-
-  private static func boardChip(_ board: Value, _ current: Value) -> Value {
-    let picked = Js.same(Js.get(board, Js.text("id")), current)
-    return Js.el(Js.text("button"), Js.object([("class", Js.glue(Js.list([Js.text("chip "), (picked.truthy ? Js.text("chip-picked") : Js.text(""))]))), ("text", Js.get(board, Js.text("label"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openBoard")), ("with", Js.list([Js.get(board, Js.text("id"))]))])]))]))]), Js.list([]))
-  }
-
-  private static func byline(_ post: Value) -> Value {
-    let name = Js.fallback(Js.get(Js.get(post, Js.text("author")), Js.text("username")), { Js.text("someone who left") })
-    return Js.el(Js.text("div"), Js.object([("class", Js.text("byline"))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("avatar"))]), Js.list([Js.el(Js.text("span"), Js.object([("class", Js.text("avatar-letter")), ("text", Js.upper(Js.slice(name, Js.number(0.0), Js.number(1.0))))]), Js.list([]))])), Js.el(Js.text("div"), Js.object([("class", Js.text("who"))]), Js.list([Js.el(Js.text("span"), Js.object([("class", Js.text("name")), ("text", name)]), Js.list([])), Js.both(Js.get(Js.get(post, Js.text("author")), Js.text("flair")), { Js.el(Js.text("span"), Js.object([("class", Js.text("quiet small")), ("text", Js.get(Js.get(post, Js.text("author")), Js.text("flair")))]), Js.list([])) })])), Js.el(Js.text("span"), Js.object([("class", Js.text("quiet small")), ("text", Js.glue(Js.list([shortAge(Js.get(post, Js.text("minutesAgo"))), (Js.get(post, Js.text("editedAt")).truthy ? Js.text(", edited") : Js.text(""))])))]), Js.list([]))]))
-  }
-
-  private static func postCard(_ post: Value, _ openPost: Value) -> Value {
-    let open_ = Js.same(Js.get(post, Js.text("id")), openPost)
-    let text = readable(Js.get(post, Js.text("body")))
-    let long = Js.either(Js.more(Js.get(text, Js.text("length")), LONG_POST()), { Js.more(Js.get(Js.split(text, Js.text("\u{a}")), Js.text("length")), Js.number(4.0)) })
-    return Js.el(Js.text("article"), Js.object([("class", Js.text("card"))]), Js.list([byline(post), Js.el(Js.text("p"), Js.object([("class", (Js.either(open_, { Js.not(long) }).truthy ? Js.text("body") : Js.text("body folded"))), ("text", text)]), Js.list([])), Js.el(Js.text("div"), Js.object([("class", Js.text("facts"))]), Js.list([Js.el(Js.text("span"), Js.object([("class", Js.text("tag")), ("text", boardLabel(Js.get(post, Js.text("board"))))]), Js.list([])), Js.both(Js.get(post, Js.text("pinnedAt")), { Js.el(Js.text("span"), Js.object([("class", Js.text("tag pinned")), ("text", Js.text("pinned"))]), Js.list([])) }), Js.both(Js.get(post, Js.text("locked")), { Js.el(Js.text("span"), Js.object([("class", Js.text("tag")), ("text", Js.text("locked"))]), Js.list([])) }), Js.el(Js.text("span"), Js.object([("class", Js.text("quiet small")), ("text", count(Js.fallback(Js.get(post, Js.text("replyCount")), { Js.number(0.0) }), Js.text("reply"), Js.text("replies")))]), Js.list([])), Js.both(Js.more(Js.get(post, Js.text("likeCount")), Js.number(0.0)), { Js.el(Js.text("span"), Js.object([("class", Js.text("quiet small")), ("text", count(Js.get(post, Js.text("likeCount")), Js.text("like"), Js.text("likes")))]), Js.list([])) }), Js.both(long, { Js.el(Js.text("button"), Js.object([("class", Js.text("link")), ("text", (open_.truthy ? Js.text("show less") : Js.text("read it all"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("togglePost")), ("with", Js.list([Js.get(post, Js.text("id"))]))])]))]))]), Js.list([])) })]))]))
-  }
-
-  private static func list(_ state: Value) -> Value {
-    if Js.same(Js.get(state, Js.text("status")), Js.text("loading")).truthy {
-      return Js.el(Js.text("p"), Js.object([("class", Js.text("note quiet")), ("text", Js.text("getting the posts..."))]), Js.list([]))
+    if Js.same(kind, Js.text("list")).truthy {
+      return Js.el(Js.text("div"), Js.object([("class", Js.text("list"))]), Js.list([Js.map(lines, { (parts: Value, unused1_: Value) -> Value in
+        return Js.el(Js.text("div"), Js.object([("class", Js.text("list-item"))]), Js.list([Js.el(Js.text("span"), Js.object([("text", Js.text("•"))]), Js.list([])), line(post, parts, Js.text("grow"))]))
+      })]))
     }
-    if Js.same(Js.get(state, Js.text("status")), Js.text("failed")).truthy {
-      return Js.el(Js.text("div"), Js.object([("class", Js.text("note"))]), Js.list([Js.el(Js.text("p"), Js.object([("text", Js.glue(Js.list([Js.text("couldn't get the posts: "), Js.get(state, Js.text("message"))])))]), Js.list([])), Js.el(Js.text("button"), Js.object([("class", Js.text("button")), ("text", Js.text("try again")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("reload")), ("with", Js.list([]))])]))]))]), Js.list([]))]))
+    if Js.same(kind, Js.text("quote")).truthy {
+      return Js.el(Js.text("div"), Js.object([("class", Js.text("quote"))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("quote-strip"))]), Js.list([])), Js.el(Js.text("div"), Js.object([("class", Js.text("quote-text"))]), Js.list([Js.map(lines, { (parts: Value, unused1_: Value) -> Value in
+        return line(post, parts, Js.text(""))
+      })]))]))
     }
-    if Js.not(Js.get(Js.get(state, Js.text("posts")), Js.text("length"))).truthy {
-      return Js.el(Js.text("p"), Js.object([("class", Js.text("note quiet")), ("text", Js.text("no posts here yet. start the conversation!"))]), Js.list([]))
+    return line(post, Js.get(lines, Js.number(0.0)), Js.text("body"))
+  }
+
+  private static func written(_ post: Value, _ words: Value) -> Value {
+    let blocks = Js.map(Js.get(post, Js.text("blocks")), { (one: Value, unused1_: Value) -> Value in
+      return block(post, one)
+    })
+    if Js.not(Js.get(post, Js.text("long"))).truthy {
+      return Js.el(Js.text("div"), Js.object([("class", Js.text("written"))]), Js.list([blocks]))
     }
-    return Js.list([Js.map(Js.get(state, Js.text("posts")), { (post: Value, unused1_: Value) -> Value in
-      return postCard(post, Js.get(state, Js.text("openPost")))
-    }), Js.both(Js.get(state, Js.text("hasMore")), { Js.el(Js.text("button"), Js.object([("class", Js.text("button")), ("text", (Js.get(state, Js.text("loadingMore")).truthy ? Js.text("getting more...") : Js.text("show more posts"))), ("disabled", Js.get(state, Js.text("loadingMore"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("loadMore")), ("with", Js.list([]))])]))]))]), Js.list([])) })])
+    return Js.el(Js.text("div"), Js.object([("class", Js.text("written"))]), Js.list([Js.el(Js.text("div"), Js.object([("class", (Js.get(post, Js.text("unfolded")).truthy ? Js.text("written") : Js.text("written folded")))]), Js.list([blocks])), Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet small-button")), ("text", Js.get(words, (Js.get(post, Js.text("unfolded")).truthy ? Js.text("longPost.showLess") : Js.text("longPost.showMore")))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("toggleFold")), ("with", Js.list([Js.get(post, Js.text("id"))]))])]))]))]), Js.list([]))]))
+  }
+
+  private static func avatar(_ given3_: Value, _ look: Value) -> Value {
+    let from4_ = given3_
+    let picture = Js.get(from4_, Js.text("picture"))
+    let drawing = Js.get(from4_, Js.text("drawing"))
+    let about = Js.get(from4_, Js.text("about"))
+    if picture.truthy {
+      return Js.el(Js.text("img"), Js.object([("class", Js.glue(Js.list([Js.text("avatar "), look]))), ("src", picture), ("alt", about)]), Js.list([]))
+    }
+    return Js.el(Js.text("div"), Js.object([("class", Js.glue(Js.list([Js.text("avatar avatar-drawn "), look]))), ("aria-label", about)]), Js.list([Js.map(Js.get(drawing, Js.text("rows")), { (row: Value, unused1_: Value) -> Value in
+      return Js.el(Js.text("div"), Js.object([("class", Js.text("avatar-row"))]), Js.list([Js.map(row, { (filled: Value, unused1_: Value) -> Value in
+        return Js.el(Js.text("div"), Js.object([("class", Js.text("avatar-square")), ("style", (filled.truthy ? Js.object([("background", Js.get(drawing, Js.text("color")))]) : Js.nothing()))]), Js.list([]))
+      })]))
+    })]))
+  }
+
+  private static func byline(_ post: Value, _ words: Value) -> Value {
+    let from5_ = post
+    let author = Js.get(from5_, Js.text("author"))
+    let rank = Js.get(from5_, Js.text("rank"))
+    let place = Js.both(rank, { Js.el(Js.text("span"), Js.object([("class", Js.text("rank")), ("text", Js.glue(Js.list([Js.text("#"), rank])))]), Js.list([])) })
+    if Js.not(author).truthy {
+      return Js.el(Js.text("div"), Js.object([("class", Js.text("author"))]), Js.list([place, Js.el(Js.text("span"), Js.object([("class", Js.text("name")), ("text", Js.get(words, Js.text("render.removedAccount")))]), Js.list([]))]))
+    }
+    return Js.el(Js.text("div"), Js.object([("class", Js.text("author"))]), Js.list([place, Js.el(Js.text("div"), Js.object([]), Js.list([avatar(author, Js.text("")), Js.both(Js.get(author, Js.text("crowned")), { Js.el(Js.text("span"), Js.object([("class", Js.text("icon crown")), ("text", Js.get(ICONS(), Js.text("crown")))]), Js.list([])) })])), Js.el(Js.text("button"), Js.object([("class", Js.text("name name-link")), ("text", Js.get(author, Js.text("name"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([Js.get(author, Js.text("href"))]))])]))]))]), Js.list([])), Js.map(Js.get(author, Js.text("chips")), { (given6_: Value, unused1_: Value) -> Value in
+      let from7_ = given6_
+      let kind = Js.get(from7_, Js.text("kind"))
+      let text = Js.get(from7_, Js.text("text"))
+      let title = Js.get(from7_, Js.text("title"))
+      return Js.el(Js.text("span"), Js.object([("class", Js.glue(Js.list([Js.text("chip chip-"), kind]))), ("title", title), ("text", (Js.same(kind, Js.text("flair")).truthy ? text : Js.upper(text)))]), Js.list([]))
+    })]))
+  }
+
+  private static func marks(_ post: Value, _ words: Value) -> Value {
+    return Js.el(Js.text("div"), Js.object([("class", Js.text("marks"))]), Js.list([Js.el(Js.text("span"), Js.object([("class", Js.text("time")), ("title", Js.get(post, Js.text("full"))), ("text", Js.get(post, Js.text("ago")))]), Js.list([])), Js.both(Js.get(post, Js.text("edited")), { Js.el(Js.text("button"), Js.object([("class", Js.text("time time-link")), ("text", Js.glue(Js.list([Js.get(words, Js.text("render.edited")), Js.text(" "), Js.get(words, Js.text("render.history"))]))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("toggleHistory")), ("with", Js.list([Js.get(post, Js.text("id"))]))])]))]))]), Js.list([])) }), Js.both(Js.get(post, Js.text("pinned")), { Js.el(Js.text("span"), Js.object([("class", Js.text("icon pinned")), ("text", Js.get(ICONS(), Js.text("pin"))), ("aria-label", Js.get(words, Js.text("render.pinned"))), ("title", Js.get(words, Js.text("render.pinned")))]), Js.list([])) }), Js.both(Js.get(post, Js.text("featured")), { (Js.get(Js.get(post, Js.text("featured")), Js.text("href")).truthy ? Js.el(Js.text("button"), Js.object([("class", Js.text("chip featured")), ("text", Js.get(Js.get(post, Js.text("featured")), Js.text("host"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([Js.get(Js.get(post, Js.text("featured")), Js.text("href"))]))])]))]))]), Js.list([])) : Js.el(Js.text("span"), Js.object([("class", Js.text("chip featured")), ("title", Js.get(words, Js.text("render.newMemberTitle"))), ("text", Js.get(Js.get(post, Js.text("featured")), Js.text("host")))]), Js.list([]))) }), Js.both(Js.get(post, Js.text("locked")), { Js.el(Js.text("span"), Js.object([("class", Js.text("icon muted")), ("text", Js.get(ICONS(), Js.text("lock"))), ("aria-label", Js.get(words, Js.text("threadLock.note"))), ("title", Js.get(words, Js.text("threadLock.note")))]), Js.list([])) }), Js.both(Js.get(post, Js.text("decided")), { Js.el(Js.text("span"), Js.object([("class", Js.glue(Js.list([Js.text("chip decided-"), Js.get(post, Js.text("decided"))]))), ("text", Js.get(words, (Js.same(Js.get(post, Js.text("decided")), Js.text("resolved")).truthy ? Js.text("render.resolved") : Js.text("render.declined"))))]), Js.list([])) })]))
+  }
+
+  private static func pictures(_ post: Value, _ words: Value) -> Value {
+    let all = Js.get(post, Js.text("pictures"))
+    return Js.el(Js.text("div"), Js.object([("class", Js.text("pictures"))]), Js.list([Js.map(all, { (given8_: Value, index: Value) -> Value in
+      let from9_ = given8_
+      let src = Js.get(from9_, Js.text("src"))
+      let awaiting = Js.get(from9_, Js.text("awaiting"))
+      return Js.list([Js.el(Js.text("button"), Js.object([("class", Js.text("picture-button")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openPicture")), ("with", Js.list([src]))])]))])), ("aria-label", (Js.more(Js.get(all, Js.text("length")), Js.number(1.0)).truthy ? Js.join(Js.split(Js.join(Js.split(Js.get(words, Js.text("render.viewFullImageOf")), Js.text("{index}")), Js.add(index, Js.number(1.0))), Js.text("{total}")), Js.get(all, Js.text("length"))) : Js.get(words, Js.text("render.viewFullImage"))))]), Js.list([Js.el(Js.text("img"), Js.object([("class", Js.text("picture")), ("src", src), ("alt", Js.text(""))]), Js.list([]))])), Js.both(awaiting, { Js.el(Js.text("p"), Js.object([("class", Js.text("waiting"))]), Js.list([icon(Js.get(ICONS(), Js.text("image"))), Js.get(words, Js.text("render.imageAwaitingReview"))])) })])
+    })]))
+  }
+
+  private static func reply(_ post: Value, _ given10_: Value) -> Value {
+    let from11_ = given10_
+    let name = Js.get(from11_, Js.text("name"))
+    let picture = Js.get(from11_, Js.text("picture"))
+    let text = Js.get(from11_, Js.text("text"))
+    let ago = Js.get(from11_, Js.text("ago"))
+    let full = Js.get(from11_, Js.text("full"))
+    return Js.el(Js.text("button"), Js.object([("class", Js.text("reply")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([Js.get(post, Js.text("href"))]))])]))]))]), Js.list([Js.both(picture, { Js.el(Js.text("img"), Js.object([("class", Js.text("avatar avatar-small")), ("src", picture), ("alt", Js.text(""))]), Js.list([])) }), Js.el(Js.text("span"), Js.object([("class", Js.text("reply-name")), ("text", name)]), Js.list([])), Js.el(Js.text("span"), Js.object([("class", Js.text("reply-text")), ("text", text)]), Js.list([])), Js.el(Js.text("span"), Js.object([("class", Js.text("reply-time")), ("title", full), ("text", ago)]), Js.list([]))]))
+  }
+
+  private static func replies(_ post: Value, _ words: Value) -> Value {
+    return Js.el(Js.text("div"), Js.object([("class", Js.text("replies"))]), Js.list([Js.el(Js.text("span"), Js.object([("class", Js.text("replies-title")), ("text", Js.upper(Js.get(words, Js.text("render.repliesCaption"))))]), Js.list([])), Js.map(Js.get(post, Js.text("latestReplies")), { (one: Value, unused1_: Value) -> Value in
+      return reply(post, one)
+    })]))
+  }
+
+  private static func poll(_ given12_: Value) -> Value {
+    let from13_ = given12_
+    let question = Js.get(from13_, Js.text("question"))
+    let options = Js.get(from13_, Js.text("options"))
+    let total = Js.get(from13_, Js.text("total"))
+    let note = Js.get(from13_, Js.text("note"))
+    return Js.el(Js.text("div"), Js.object([("class", Js.text("poll"))]), Js.list([Js.el(Js.text("p"), Js.object([("class", Js.text("poll-question")), ("text", question)]), Js.list([])), Js.map(options, { (given14_: Value, unused1_: Value) -> Value in
+      let from15_ = given14_
+      let label = Js.get(from15_, Js.text("label"))
+      let count = Js.get(from15_, Js.text("count"))
+      let share = Js.get(from15_, Js.text("share"))
+      return Js.el(Js.text("div"), Js.object([("class", Js.text("poll-row"))]), Js.list([Js.el(Js.text("span"), Js.object([("class", Js.text("poll-label")), ("text", label)]), Js.list([])), Js.el(Js.text("div"), Js.object([("class", Js.text("poll-bar"))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("poll-fill")), ("style", Js.object([("width", share)]))]), Js.list([]))])), Js.el(Js.text("span"), Js.object([("class", Js.text("muted")), ("text", count)]), Js.list([])), Js.el(Js.text("span"), Js.object([("class", Js.text("poll-share")), ("text", share)]), Js.list([]))]))
+    }), Js.el(Js.text("p"), Js.object([("class", Js.text("muted small")), ("text", total)]), Js.list([])), Js.both(note, { Js.el(Js.text("p"), Js.object([("class", Js.text("muted small")), ("text", note)]), Js.list([])) })]))
+  }
+
+  private static func history(_ post: Value, _ words: Value) -> Value {
+    return Js.el(Js.text("div"), Js.object([("class", Js.text("history"))]), Js.list([Js.el(Js.text("p"), Js.object([("class", Js.text("bold")), ("text", Js.get(words, Js.text("render.earlierVersions")))]), Js.list([])), Js.both(Js.same(Js.get(Js.get(post, Js.text("history")), Js.text("length")), Js.number(0.0)), { Js.el(Js.text("p"), Js.object([("class", Js.text("muted")), ("text", Js.get(words, Js.text("render.noEarlierVersions")))]), Js.list([])) }), Js.map(Js.get(post, Js.text("history")), { (given16_: Value, unused1_: Value) -> Value in
+      let from17_ = given16_
+      let ago = Js.get(from17_, Js.text("ago"))
+      let full = Js.get(from17_, Js.text("full"))
+      let text = Js.get(from17_, Js.text("text"))
+      return Js.el(Js.text("div"), Js.object([("class", Js.text("history-version"))]), Js.list([Js.el(Js.text("span"), Js.object([("class", Js.text("time")), ("title", full), ("text", ago)]), Js.list([])), Js.el(Js.text("p"), Js.object([("class", Js.text("words"))]), Js.list([text]))]))
+    })]))
+  }
+
+  private static func reaction(_ letter: Value, _ label: Value, _ count: Value, _ heat: Value) -> Value {
+    let name = (Js.same(count, Js.nothing()).truthy ? label : Js.glue(Js.list([label, Js.text(" ("), count, Js.text(")")])))
+    return Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet")), ("disabled", Js.yes()), ("aria-label", name), ("title", name)]), Js.list([icon(letter), Js.both(Js.different(count, Js.nothing()), { Js.el(Js.text("span"), Js.object([("class", (heat.truthy ? Js.glue(Js.list([Js.text("heat-"), heat])) : Js.text(""))), ("text", count)]), Js.list([])) })]))
+  }
+
+  private static func buttons(_ post: Value, _ given18_: Value) -> Value {
+    let from19_ = given18_
+    let words = Js.get(from19_, Js.text("words"))
+    let menu = Js.get(from19_, Js.text("menu"))
+    let copied = Js.get(from19_, Js.text("copied"))
+    let more = Js.glue(Js.list([Js.text("post-"), Js.get(post, Js.text("id"))]))
+    let open_ = Js.same(menu, more)
+    return Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("buttons"))]), Js.list([reaction(Js.get(ICONS(), Js.text("thumbUp")), Js.get(words, Js.text("render.like")), Js.get(post, Js.text("likes")), Js.get(post, Js.text("likeHeat"))), reaction(Js.get(ICONS(), Js.text("thumbDown")), Js.get(words, Js.text("render.dislike")), Js.get(post, Js.text("dislikes")), Js.nothing()), Js.both(Js.different(Js.get(post, Js.text("views")), Js.nothing()), { Js.el(Js.text("div"), Js.object([("class", Js.text("button quiet")), ("aria-label", Js.glue(Js.list([Js.get(words, Js.text("render.views")), Js.text(" ("), Js.get(post, Js.text("views")), Js.text(")")]))), ("title", Js.get(words, Js.text("render.views")))]), Js.list([icon(Js.get(ICONS(), Js.text("eye"))), Js.el(Js.text("span"), Js.object([("class", (Js.get(post, Js.text("viewHeat")).truthy ? Js.glue(Js.list([Js.text("heat-"), Js.get(post, Js.text("viewHeat"))])) : Js.text(""))), ("text", Js.get(post, Js.text("views")))]), Js.list([]))])) }), Js.both(Js.more(Js.get(post, Js.text("replies")), Js.number(0.0)), { Js.el(Js.text("div"), Js.object([("class", Js.text("reply-count")), ("aria-label", Js.glue(Js.list([Js.get(words, Js.text("render.replies")), Js.text(" ("), Js.get(post, Js.text("replies")), Js.text(")")]))), ("title", Js.get(words, Js.text("render.replies")))]), Js.list([icon(Js.get(ICONS(), Js.text("chat"))), Js.get(post, Js.text("replies"))])) }), Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet")), ("aria-label", Js.get(words, Js.text("render.openPost"))), ("title", Js.get(words, Js.text("render.openPost"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([Js.get(post, Js.text("href"))]))])]))]))]), Js.list([icon(Js.get(ICONS(), Js.text("open")))])), Js.el(Js.text("button"), Js.object([("class", (open_.truthy ? Js.text("button quiet button-open") : Js.text("button quiet"))), ("aria-label", Js.get(words, Js.text("threadActions.more"))), ("title", Js.get(words, Js.text("threadActions.more"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("toggleMenu")), ("with", Js.list([more]))])]))]))]), Js.list([icon(Js.get(ICONS(), Js.text("dots")))])), Js.both(Js.same(copied, Js.get(post, Js.text("id"))), { Js.el(Js.text("span"), Js.object([("class", Js.text("muted small")), ("text", Js.get(words, Js.text("render.linkCopied")))]), Js.list([])) })])), Js.both(open_, { Js.el(Js.text("div"), Js.object([("class", Js.text("menu"))]), Js.list([Js.el(Js.text("button"), Js.object([("class", Js.text("menu-item")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("copyLink")), ("with", Js.list([Js.get(post, Js.text("id"))]))])]))]))]), Js.list([icon(Js.get(ICONS(), Js.text("link"))), Js.get(words, Js.text("render.copyLink"))]))])) })])
+  }
+
+  private static func card(_ post: Value, _ index: Value, _ state: Value) -> Value {
+    let from20_ = state
+    let words = Js.get(from20_, Js.text("words"))
+    let wide = Js.get(from20_, Js.text("wide"))
+    return Js.el(Js.text("article"), Js.object([("class", (Js.get(post, Js.text("hidden")).truthy ? Js.text("card card-hidden") : Js.text("card")))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.glue(Js.list([Js.text("strip "), Js.get(STRIPS(), Js.remainder(index, Js.number(3.0)))])))]), Js.list([])), Js.el(Js.text("div"), Js.object([("class", (wide.truthy ? Js.text("card-inside") : Js.text("card-inside card-narrow")))]), Js.list([Js.el(Js.text("div"), Js.object([("class", (wide.truthy ? Js.text("top-line") : Js.text("top-line top-line-narrow")))]), Js.list([byline(post, words), marks(post, words)])), Js.both(Js.get(post, Js.text("notice")), { Js.el(Js.text("p"), Js.object([("class", Js.text("notice")), ("text", Js.get(post, Js.text("notice")))]), Js.list([])) }), written(post, words), Js.both(Js.more(Js.get(Js.get(post, Js.text("pictures")), Js.text("length")), Js.number(0.0)), { pictures(post, words) }), Js.both(Js.more(Js.get(Js.get(post, Js.text("latestReplies")), Js.text("length")), Js.number(0.0)), { replies(post, words) }), Js.both(Js.get(post, Js.text("poll")), { poll(Js.get(post, Js.text("poll"))) }), buttons(post, state), Js.both(Js.get(post, Js.text("history")), { history(post, words) })]))]))
+  }
+
+  private static func introduction(_ given21_: Value) -> Value {
+    let from22_ = given21_
+    let words = Js.get(from22_, Js.text("words"))
+    let wide = Js.get(from22_, Js.text("wide"))
+    return Js.el(Js.text("section"), Js.object([("class", (wide.truthy ? Js.text("intro") : Js.text("intro intro-narrow")))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("tape"))]), Js.list([])), Js.el(Js.text("h1"), Js.object([("class", (wide.truthy ? Js.text("intro-title") : Js.text("intro-title intro-title-narrow"))), ("text", Js.get(words, Js.text("feed.introTitle")))]), Js.list([])), Js.el(Js.text("p"), Js.object([("class", Js.text("intro-text")), ("text", Js.get(words, Js.text("intro.welcome")))]), Js.list([])), Js.el(Js.text("div"), Js.object([("class", Js.text("tags"))]), Js.list([Js.map(Js.list([Js.text("intro.interestOnline"), Js.text("intro.interestThemes"), Js.text("intro.interestFlairs"), Js.text("intro.interestBanners"), Js.text("intro.interestMore")]), { (word: Value, index: Value) -> Value in
+      return Js.el(Js.text("span"), Js.object([("class", Js.glue(Js.list([Js.text("tag "), Js.fallback(Js.get(TAG_LOOKS(), index), { Js.text("") })]))), ("text", Js.get(words, word))]), Js.list([]))
+    })])), Js.el(Js.text("span"), Js.object([("class", Js.text("doodle")), ("text", Js.text(":3"))]), Js.list([]))]))
+  }
+
+  private static func door(_ given23_: Value) -> Value {
+    let from24_ = given23_
+    let words = Js.get(from24_, Js.text("words"))
+    return Js.el(Js.text("section"), Js.object([("class", Js.text("panel"))]), Js.list([Js.el(Js.text("h2"), Js.object([("class", Js.text("panel-title")), ("text", Js.get(words, Js.text("auth.doorTitle")))]), Js.list([])), Js.el(Js.text("p"), Js.object([("class", Js.text("muted")), ("text", Js.get(words, Js.text("auth.signInBody")))]), Js.list([])), Js.el(Js.text("button"), Js.object([("class", Js.text("button primary panel-button")), ("text", Js.get(words, Js.text("common.signIn"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([SIGN_IN()]))])]))]))]), Js.list([]))]))
+  }
+
+  private static func tab(_ label: Value, _ title: Value, _ picked: Value, _ id: Value) -> Value {
+    return Js.el(Js.text("button"), Js.object([("class", (picked.truthy ? Js.text("tab picked") : Js.text("tab"))), ("title", title), ("text", label), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openBoard")), ("with", Js.list([id]))])]))]))]), Js.list([]))
+  }
+
+  private static func tabs(_ given25_: Value) -> Value {
+    let from26_ = given25_
+    let words = Js.get(from26_, Js.text("words"))
+    let boards = Js.get(from26_, Js.text("boards"))
+    let board = Js.get(from26_, Js.text("board"))
+    return Js.el(Js.text("nav"), Js.object([("class", Js.text("tabs"))]), Js.list([tab(Js.get(words, Js.text("feed.recentActivity")), Js.nothing(), Js.no(), Js.nothing()), Js.map(boards, { (given27_: Value, unused1_: Value) -> Value in
+      let from28_ = given27_
+      let id = Js.get(from28_, Js.text("id"))
+      let label = Js.get(from28_, Js.text("label"))
+      let blurb = Js.get(from28_, Js.text("blurb"))
+      return tab(label, blurb, Js.same(id, board), id)
+    })]))
+  }
+
+  private static func view(_ label: Value, _ picked: Value, _ id: Value) -> Value {
+    return Js.el(Js.text("button"), Js.object([("class", (picked.truthy ? Js.text("view picked") : Js.text("view"))), ("text", label), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openView")), ("with", Js.list([id]))])]))]))]), Js.list([]))
+  }
+
+  private static func views(_ given29_: Value) -> Value {
+    let from30_ = given29_
+    let words = Js.get(from30_, Js.text("words"))
+    let newest = Js.get(from30_, Js.text("newest"))
+    return Js.el(Js.text("nav"), Js.object([("class", Js.text("views")), ("aria-label", Js.get(words, Js.text("feed.viewLabel")))]), Js.list([view(Js.get(words, Js.text("feed.viewActive")), Js.not(newest), Js.text("latest")), view(Js.get(words, Js.text("feed.viewNewest")), newest, Js.text("new"))]))
+  }
+
+  private static func posts_(_ state: Value) -> Value {
+    let from31_ = state
+    let words = Js.get(from31_, Js.text("words"))
+    let status = Js.get(from31_, Js.text("status"))
+    let message = Js.get(from31_, Js.text("message"))
+    let posts = Js.get(from31_, Js.text("posts"))
+    let board = Js.get(from31_, Js.text("board"))
+    let hasMore = Js.get(from31_, Js.text("hasMore"))
+    let loadingMore = Js.get(from31_, Js.text("loadingMore"))
+    let ended = Js.get(from31_, Js.text("ended"))
+    if Js.same(status, Js.text("loading")).truthy {
+      return Js.el(Js.text("p"), Js.object([("class", Js.text("empty")), ("text", Js.get(words, Js.text("common.loading")))]), Js.list([]))
+    }
+    if Js.same(status, Js.text("failed")).truthy {
+      return Js.el(Js.text("div"), Js.object([("class", Js.text("empty"))]), Js.list([Js.el(Js.text("p"), Js.object([("class", Js.text("center")), ("text", message)]), Js.list([])), Js.el(Js.text("button"), Js.object([("class", Js.text("button secondary")), ("text", Js.get(words, Js.text("common.retry"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("reload")), ("with", Js.list([]))])]))]))]), Js.list([]))]))
+    }
+    if Js.not(Js.get(posts, Js.text("length"))).truthy {
+      return Js.el(Js.text("p"), Js.object([("class", Js.text("empty")), ("text", Js.get(state, Js.text("empty")))]), Js.list([]))
+    }
+    let older = Js.get(words, (Js.same(board, Js.text("suggestions")).truthy ? Js.text("feed.loadOlderSuggestions") : Js.text("feed.loadOlderPosts")))
+    return Js.list([Js.map(posts, { (post: Value, index: Value) -> Value in
+      return card(post, index, state)
+    }), Js.both(hasMore, { Js.el(Js.text("button"), Js.object([("class", Js.text("button secondary older")), ("text", (loadingMore.truthy ? Js.get(words, Js.text("common.loading")) : older)), ("disabled", loadingMore), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("loadMore")), ("with", Js.list([]))])]))]))]), Js.list([])) }), Js.both(ended, { Js.el(Js.text("div"), Js.object([("class", Js.text("end"))]), Js.list([Js.el(Js.text("p"), Js.object([("text", Js.get(words, Js.text("feed.endOfFeed")))]), Js.list([])), Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet")), ("text", Js.get(words, Js.text("feed.backToTop"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("toTop")), ("with", Js.list([]))])]))]))]), Js.list([]))])) })])
+  }
+
+  private static func online(_ given32_: Value) -> Value {
+    let from33_ = given32_
+    let words = Js.get(from33_, Js.text("words"))
+    let here = Js.get(from33_, Js.text("online"))
+    let wide = Js.get(from33_, Js.text("wide"))
+    return Js.el(Js.text("section"), Js.object([("class", (wide.truthy ? Js.text("online online-corner") : Js.text("online")))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("online-title"))]), Js.list([Js.el(Js.text("h2"), Js.object([("class", Js.text("bold")), ("text", Js.get(words, Js.text("online.heading")))]), Js.list([])), Js.el(Js.text("span"), Js.object([("class", Js.text("online-count")), ("text", Js.get(here, Js.text("count")))]), Js.list([]))])), Js.el(Js.text("p"), Js.object([("class", Js.text("muted small")), ("text", Js.get(words, Js.text("online.note")))]), Js.list([])), Js.map(Js.get(here, Js.text("groups")), { (given34_: Value, unused1_: Value) -> Value in
+      let from35_ = given34_
+      let heading = Js.get(from35_, Js.text("heading"))
+      let names = Js.get(from35_, Js.text("names"))
+      return Js.el(Js.text("div"), Js.object([("class", Js.text("online-group"))]), Js.list([Js.el(Js.text("p"), Js.object([("class", Js.text("muted small")), ("text", heading)]), Js.list([])), Js.el(Js.text("div"), Js.object([("class", Js.text("online-names"))]), Js.list([Js.map(names, { (name: Value, unused1_: Value) -> Value in
+        return Js.el(Js.text("button"), Js.object([("class", Js.text("online-name")), ("text", name), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([Js.glue(Js.list([Js.text("/users/"), name]))]))])]))]))]), Js.list([]))
+      })]))]))
+    }), Js.both(Js.get(here, Js.text("more")), { Js.el(Js.text("p"), Js.object([("class", Js.text("muted small")), ("text", Js.get(here, Js.text("more")))]), Js.list([])) })]))
+  }
+
+  private static func footer(_ given36_: Value) -> Value {
+    let from37_ = given36_
+    let words = Js.get(from37_, Js.text("words"))
+    return Js.el(Js.text("div"), Js.object([("class", Js.text("footer"))]), Js.list([Js.el(Js.text("p"), Js.object([("class", Js.text("center")), ("text", Js.get(words, Js.text("shell.footer")))]), Js.list([])), Js.el(Js.text("div"), Js.object([("class", Js.text("footer-links"))]), Js.list([Js.map(FOOTER(), { (given38_: Value, unused1_: Value) -> Value in
+      let from39_ = given38_
+      let word = Js.get(from39_, Js.text("word"))
+      let href = Js.get(from39_, Js.text("href"))
+      return Js.el(Js.text("button"), Js.object([("class", Js.text("footer-link")), ("text", Js.get(words, word)), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([href]))])]))]))]), Js.list([]))
+    })]))]))
+  }
+
+  private static func content(_ state: Value) -> Value {
+    let from40_ = state
+    let words = Js.get(from40_, Js.text("words"))
+    let board = Js.get(from40_, Js.text("board"))
+    let here = Js.find(Js.get(state, Js.text("boards")), { (given41_: Value, unused1_: Value) -> Value in
+      let from42_ = given41_
+      let id = Js.get(from42_, Js.text("id"))
+      return Js.same(id, board)
+    })
+    return Js.el(Js.text("div"), Js.object([("class", Js.text("column"))]), Js.list([Js.both(Js.get(state, Js.text("trouble")), { Js.el(Js.text("p"), Js.object([("class", Js.text("trouble")), ("text", Js.get(state, Js.text("trouble")))]), Js.list([])) }), (here.truthy ? Js.list([tabs(state), Js.el(Js.text("h2"), Js.object([("class", Js.text("heading")), ("text", Js.get(here, Js.text("label")))]), Js.list([])), Js.el(Js.text("p"), Js.object([("class", Js.text("muted")), ("text", Js.get(here, Js.text("blurb")))]), Js.list([])), Js.both(Js.different(board, Js.text("suggestions")), { views(state) })]) : Js.list([introduction(state), door(state), Js.el(Js.text("h2"), Js.object([("class", Js.text("heading")), ("text", Js.get(words, Js.text("feed.recentActivity")))]), Js.list([])), views(state)])), posts_(state), Js.both(Js.both(Js.not(Js.get(state, Js.text("wide"))), { Js.get(state, Js.text("online")) }), { online(state) }), footer(state)]))
+  }
+
+  private static func entry(_ letter: Value, _ label: Value, _ href: Value) -> Value {
+    return Js.el(Js.text("button"), Js.object([("class", Js.text("menu-item")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([href]))])]))]))]), Js.list([Js.both(letter, { icon(letter) }), label]))
+  }
+
+  private static func places(_ given43_: Value) -> Value {
+    let from44_ = given43_
+    let words = Js.get(from44_, Js.text("words"))
+    let boards = Js.get(from44_, Js.text("boards"))
+    return Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("menu-row"))]), Js.list([Js.map(PLACES(), { (given45_: Value, unused1_: Value) -> Value in
+      let from46_ = given45_
+      let letter = Js.get(from46_, Js.text("icon"))
+      let word = Js.get(from46_, Js.text("word"))
+      let href = Js.get(from46_, Js.text("href"))
+      return entry(letter, Js.get(words, word), href)
+    })])), Js.el(Js.text("p"), Js.object([("class", Js.text("menu-title")), ("text", Js.get(words, Js.text("nav.boards")))]), Js.list([])), Js.el(Js.text("div"), Js.object([("class", Js.text("menu-row"))]), Js.list([Js.map(boards, { (given47_: Value, unused1_: Value) -> Value in
+      let from48_ = given47_
+      let id = Js.get(from48_, Js.text("id"))
+      let label = Js.get(from48_, Js.text("label"))
+      return entry(Js.nothing(), label, Js.glue(Js.list([Js.text("/c/"), id])))
+    })]))])
+  }
+
+  private static func languages(_ given49_: Value) -> Value {
+    let from50_ = given49_
+    let words = Js.get(from50_, Js.text("words"))
+    let all = Js.get(from50_, Js.text("languages"))
+    let language = Js.get(from50_, Js.text("language"))
+    return Js.list([Js.el(Js.text("p"), Js.object([("class", Js.text("menu-title")), ("text", Js.get(words, Js.text("language.label")))]), Js.list([])), Js.el(Js.text("div"), Js.object([("class", Js.text("menu-row"))]), Js.list([Js.map(all, { (given51_: Value, unused1_: Value) -> Value in
+      let from52_ = given51_
+      let code = Js.get(from52_, Js.text("code"))
+      let name = Js.get(from52_, Js.text("name"))
+      return Js.el(Js.text("button"), Js.object([("class", (Js.same(code, language).truthy ? Js.text("menu-item picked") : Js.text("menu-item"))), ("text", name), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("setLanguage")), ("with", Js.list([code]))])]))]))]), Js.list([]))
+    })]))])
+  }
+
+  private static func panel(_ state: Value) -> Value {
+    let from53_ = state
+    let menu = Js.get(from53_, Js.text("menu"))
+    if Js.both(Js.both(Js.different(menu, Js.text("browse")), { Js.different(menu, Js.text("language")) }), { Js.different(menu, Js.text("more")) }).truthy {
+      return Js.nothing()
+    }
+    return Js.el(Js.text("div"), Js.object([("class", Js.text("menu-panel"))]), Js.list([Js.both(Js.different(menu, Js.text("language")), { places(state) }), Js.both(Js.different(menu, Js.text("browse")), { languages(state) })]))
+  }
+
+  private static func brand(_ given54_: Value) -> Value {
+    let from55_ = given54_
+    let words = Js.get(from55_, Js.text("words"))
+    return Js.el(Js.text("button"), Js.object([("class", Js.text("brand")), ("aria-label", Js.get(words, Js.text("shell.brandHome"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([HOME()]))])]))]))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("brand-mark"))]), Js.list([Js.el(Js.text("span"), Js.object([("text", Js.text("W"))]), Js.list([]))])), Js.el(Js.text("span"), Js.object([("text", Js.get(words, Js.text("shell.brand")))]), Js.list([]))]))
+  }
+
+  private static func theme(_ given56_: Value) -> Value {
+    let from57_ = given56_
+    let words = Js.get(from57_, Js.text("words"))
+    let dark = Js.get(from57_, Js.text("dark"))
+    let name = Js.get(words, (dark.truthy ? Js.text("theme.switchToLight") : Js.text("theme.switchToDark")))
+    return Js.el(Js.text("button"), Js.object([("class", Js.text("button secondary")), ("aria-label", name), ("title", name), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("switchTheme")), ("with", Js.list([]))])]))]))]), Js.list([icon((dark.truthy ? Js.get(ICONS(), Js.text("moon")) : Js.get(ICONS(), Js.text("sun"))))]))
+  }
+
+  private static func header(_ state: Value) -> Value {
+    let from58_ = state
+    let words = Js.get(from58_, Js.text("words"))
+    let wide = Js.get(from58_, Js.text("wide"))
+    return Js.el(Js.text("header"), Js.object([("class", Js.text("header"))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("header-row"))]), Js.list([brand(state), Js.el(Js.text("div"), Js.object([("class", Js.text("grow"))]), Js.list([])), theme(state), Js.both(wide, { Js.list([Js.el(Js.text("button"), Js.object([("class", Js.text("button secondary")), ("text", Js.get(words, Js.text("nav.browse"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("toggleMenu")), ("with", Js.list([Js.text("browse")]))])]))]))]), Js.list([])), Js.el(Js.text("button"), Js.object([("class", Js.text("button secondary")), ("text", Js.get(words, Js.text("common.signIn"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([SIGN_IN()]))])]))]))]), Js.list([])), Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet")), ("title", Js.get(words, Js.text("language.label"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("toggleMenu")), ("with", Js.list([Js.text("language")]))])]))]))]), Js.list([icon(Js.get(ICONS(), Js.text("languages"))), Js.get(Js.find(Js.get(state, Js.text("languages")), { (given59_: Value, unused1_: Value) -> Value in
+      let from60_ = given59_
+      let code = Js.get(from60_, Js.text("code"))
+      return Js.same(code, Js.get(state, Js.text("language")))
+    }), Js.text("name"))]))]) })])), Js.el(Js.text("div"), Js.object([("class", Js.text("header-line"))]), Js.list([]))]))
+  }
+
+  private static func barItem(_ letter: Value, _ label: Value, _ picked: Value, _ href: Value) -> Value {
+    return Js.el(Js.text("button"), Js.object([("class", (picked.truthy ? Js.text("bar-item bar-picked") : Js.text("bar-item"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([href]))])]))]))]), Js.list([Js.el(Js.text("span"), Js.object([("class", Js.text("icon bar-icon")), ("text", letter)]), Js.list([])), label]))
+  }
+
+  private static func bar(_ given61_: Value) -> Value {
+    let from62_ = given61_
+    let words = Js.get(from62_, Js.text("words"))
+    let board = Js.get(from62_, Js.text("board"))
+    return Js.el(Js.text("nav"), Js.object([("class", Js.text("bar")), ("aria-label", Js.get(words, Js.text("shell.mobileNav")))]), Js.list([barItem(Js.get(ICONS(), Js.text("home")), Js.get(words, Js.text("shell.home")), Js.same(board, Js.nothing()), HOME()), barItem(Js.get(ICONS(), Js.text("list")), Js.get(words, Js.text("shell.myPosts")), Js.no(), Js.text("/mine")), barItem(Js.get(ICONS(), Js.text("bell")), Js.get(words, Js.text("shell.alertsShort")), Js.no(), Js.text("/notifications")), barItem(Js.get(ICONS(), Js.text("logout")), Js.get(words, Js.text("shell.signIn")), Js.no(), SIGN_IN()), Js.el(Js.text("button"), Js.object([("class", Js.text("bar-item")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("toggleMenu")), ("with", Js.list([Js.text("more")]))])]))]))]), Js.list([Js.el(Js.text("span"), Js.object([("class", Js.text("icon bar-icon")), ("text", Js.get(ICONS(), Js.text("dots")))]), Js.list([])), Js.get(words, Js.text("nav.more"))]))]))
+  }
+
+  private static func warning(_ given63_: Value) -> Value {
+    let from64_ = given63_
+    let words = Js.get(from64_, Js.text("words"))
+    let leaving = Js.get(from64_, Js.text("leaving"))
+    return Js.el(Js.text("div"), Js.object([("class", Js.text("cover"))]), Js.list([Js.el(Js.text("section"), Js.object([("class", Js.text("panel warning")), ("aria-label", Js.get(words, Js.text("safety.linkWarningTitle")))]), Js.list([Js.el(Js.text("h2"), Js.object([("class", Js.text("panel-title")), ("text", Js.get(words, Js.text("safety.linkWarningTitle")))]), Js.list([])), Js.el(Js.text("p"), Js.object([("text", Js.get(words, Js.text("safety.linkWarningBody")))]), Js.list([])), Js.el(Js.text("p"), Js.object([("class", Js.text("code bold")), ("text", leaving)]), Js.list([])), Js.el(Js.text("div"), Js.object([("class", Js.text("buttons"))]), Js.list([Js.el(Js.text("button"), Js.object([("class", Js.text("button primary")), ("text", Js.get(words, Js.text("safety.linkWarningBack"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("goBack")), ("with", Js.list([]))])]))]))]), Js.list([])), Js.el(Js.text("button"), Js.object([("class", Js.text("button danger")), ("text", Js.get(words, Js.text("safety.linkWarningContinue"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("goOn")), ("with", Js.list([]))])]))]))]), Js.list([]))]))]))]))
+  }
+
+  private static func lightbox(_ given65_: Value) -> Value {
+    let from66_ = given65_
+    let words = Js.get(from66_, Js.text("words"))
+    let picture = Js.get(from66_, Js.text("picture"))
+    return Js.el(Js.text("div"), Js.object([("class", Js.text("cover"))]), Js.list([Js.el(Js.text("img"), Js.object([("class", Js.text("cover-picture")), ("src", picture), ("alt", Js.get(words, Js.text("shell.lightbox"))), ("data-fit", Js.text("whole"))]), Js.list([])), Js.el(Js.text("button"), Js.object([("class", Js.text("button secondary")), ("text", Js.get(words, Js.text("common.close"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("goBack")), ("with", Js.list([]))])]))]))]), Js.list([]))]))
   }
 
   public static func posts(_ state: Value) -> Value {
-    return Js.el(Js.text("div"), Js.object([("class", Js.text("screen"))]), Js.list([Js.el(Js.text("header"), Js.object([("class", Js.text("top"))]), Js.list([Js.el(Js.text("h1"), Js.object([("class", Js.text("title")), ("text", Js.text("Wempo's Forum"))]), Js.list([])), Js.el(Js.text("nav"), Js.object([("class", Js.text("chips"))]), Js.list([Js.map(BOARDS(), { (board: Value, unused1_: Value) -> Value in
-      return boardChip(board, Js.fallback(Js.get(state, Js.text("board")), { Js.nothing() }))
-    })]))])), Js.el(Js.text("main"), Js.object([("class", Js.text("page"))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("column"))]), Js.list([list(state)]))]))]))
+    return Js.el(Js.text("div"), Js.object([("class", Js.text("screen")), ("dir", (Js.get(state, Js.text("rightToLeft")).truthy ? Js.text("rtl") : Js.text("ltr")))]), Js.list([header(state), Js.both(Js.get(state, Js.text("announcement")), { Js.el(Js.text("p"), Js.object([("class", Js.text("announcement")), ("text", Js.get(state, Js.text("announcement")))]), Js.list([])) }), Js.both(Js.get(state, Js.text("wide")), { panel(state) }), Js.el(Js.text("main"), Js.object([("class", (Js.get(state, Js.text("wide")).truthy ? Js.text("page") : Js.text("page page-narrow")))]), Js.list([content(state)])), Js.both(Js.both(Js.get(state, Js.text("wide")), { Js.get(state, Js.text("online")) }), { online(state) }), Js.both(Js.not(Js.get(state, Js.text("wide"))), { panel(state) }), Js.both(Js.not(Js.get(state, Js.text("wide"))), { bar(state) }), Js.both(Js.get(state, Js.text("leaving")), { warning(state) }), Js.both(Js.get(state, Js.text("picture")), { lightbox(state) })]))
   }
 
   public static let styles: [Rule] = [
-    Rule("screen", Style(row: false, grow: 1, background: (0xf7efdcff, 0x131b27ff), color: (0x24364aff, 0xe8e4d8ff), fontSize: 16)),
-    Rule("top", Style(row: false, gap: 10, paddingTop: 14, paddingRight: 16, paddingBottom: 14, paddingLeft: 16, background: (0xfffaf0ff, 0x1d2836ff), borderColor: (0xcbbd9fff, 0x3d4d61ff), borderWidth: 1)),
-    Rule("title", Style(fontSize: 24, weight: 700)),
-    Rule("chips", Style(row: true, wrap: true, gap: 8)),
-    Rule("chip", Style(paddingTop: 5, paddingRight: 12, paddingBottom: 5, paddingLeft: 12, background: (0xf7efdcff, 0x131b27ff), color: (0x24364aff, 0xe8e4d8ff), borderColor: (0xcbbd9fff, 0x3d4d61ff), borderWidth: 1, radius: 16, fontSize: 14)),
-    Rule("chip-picked", Style(background: (0x397357ff, 0x378255ff), color: (0xffffffff, 0xffffffff), borderColor: (0x397357ff, 0x378255ff), borderWidth: 1)),
-    Rule("page", Style(row: false, scroll: true, paddingTop: 16, paddingRight: 16, paddingBottom: 16, paddingLeft: 16, grow: 1)),
-    Rule("column", Style(row: false, centered: true, gap: 12, maxWidth: 720)),
-    Rule("note", Style(row: false, gap: 12, paddingTop: 48, paddingRight: 16, paddingBottom: 48, paddingLeft: 16, align: "center", textAlign: "center")),
-    Rule("card", Style(row: false, gap: 10, paddingTop: 14, paddingRight: 16, paddingBottom: 14, paddingLeft: 16, background: (0xfffaf0ff, 0x1d2836ff), borderColor: (0xcbbd9fff, 0x3d4d61ff), borderWidth: 1, radius: 12)),
-    Rule("byline", Style(row: true, gap: 10, align: "center")),
-    Rule("avatar", Style(row: true, width: 38, height: 38, align: "center", justify: "center", background: (0x397357ff, 0x378255ff), radius: 19)),
-    Rule("avatar-letter", Style(color: (0xffffffff, 0xffffffff), weight: 700)),
-    Rule("who", Style(row: false, grow: 1)),
+    Rule("screen", Style(row: false, grow: 1, background: (0xf7efdcff, 0x131b27ff), color: (0x24364aff, 0xe8e4d8ff), fontSize: 16, lineHeight: 1.5)),
+    Rule("page", Style(row: false, scroll: true, paddingTop: 32, paddingRight: 16, paddingBottom: 32, paddingLeft: 16, grow: 1)),
+    Rule("page-narrow", Style(paddingTop: 24, paddingRight: 10.4, paddingBottom: 24, paddingLeft: 10.4)),
+    Rule("column", Style(row: false, centered: true, gap: 16, maxWidth: 780)),
+    Rule("grow", Style(grow: 1)),
+    Rule("icon", Style(fontSize: 18, lineHeight: 1.1, weight: 400, font: "Wempos Forum Icons")),
+    Rule("muted", Style(color: (0x52606fff, 0xa4aebaff))),
+    Rule("small", Style(fontSize: 13.6)),
+    Rule("bold", Style(weight: 700)),
+    Rule("center", Style(textAlign: "center")),
+    Rule("heading", Style(paddingTop: 9.6, paddingRight: 0, paddingBottom: 0, paddingLeft: 0, fontSize: 25.6, weight: 700)),
+    Rule("button", Style(row: true, gap: 5.6, paddingTop: 6.4, paddingRight: 14.4, paddingBottom: 6.4, paddingLeft: 14.4, minHeight: 44, align: "center", justify: "center", borderColor: (0x24364aff, 0xe8e4d8ff), borderWidth: 2, radiusTopLeft: 7.2, radiusTopRight: 10.4, radiusBottomRight: 6.4, radiusBottomLeft: 8.8, shadowX: 3, shadowY: 4, shadowColor: (0xe5d7bcff, 0x0c1219ff), lineHeight: 1.2, weight: 700)),
+    Rule("primary", Style(background: (0x397357ff, 0x378255ff), color: (0xffffffff, 0xffffffff))),
+    Rule("secondary", Style(background: (0xf3cf67ff, 0xf3cf67ff), color: (0x24364aff, 0x24364aff))),
+    Rule("danger", Style(background: (0xb84f42ff, 0xb84f42ff), color: (0xffffffff, 0xffffffff))),
+    Rule("quiet", Style(minHeight: 38.4, background: (0xfffdf8ff, 0x232f40ff), color: (0x334a3aff, 0xc9e4cdff), borderColor: (0x87917eff, 0x87917eff), borderWidth: 2)),
+    Rule("button-open", Style(borderColor: (0x24364aff, 0xe8e4d8ff), borderWidth: 2)),
+    Rule("small-button", Style(fontSize: 14.4)),
+    Rule("header", Style(row: false, background: (0xfffaf0ff, 0x1d2836ff))),
+    Rule("header-row", Style(row: true, gap: 12.8, paddingTop: 14.4, paddingRight: 20, paddingBottom: 14.4, paddingLeft: 20, align: "center")),
+    Rule("header-line", Style(height: 3, background: (0xa79a7aff, 0xa79a7aff))),
+    Rule("brand", Style(row: true, gap: 9.6, align: "center", fontSize: 17.92, weight: 700)),
+    Rule("brand-mark", Style(row: true, width: 34.4, height: 34.4, align: "center", justify: "center", background: (0xf3cf67ff, 0xf3cf67ff), color: (0x24364aff, 0x24364aff), borderColor: (0x24364aff, 0x24364aff), borderWidth: 2, radiusTopLeft: 16, radiusTopRight: 19.2, radiusBottomRight: 17.6, radiusBottomLeft: 16.8, fontSize: 20, lineHeight: 1)),
+    Rule("announcement", Style(paddingTop: 8, paddingRight: 20, paddingBottom: 8, paddingLeft: 20, background: (0xf3cf67ff, 0xf3cf67ff), color: (0x24364aff, 0x24364aff), weight: 700, textAlign: "center")),
+    Rule("menu-panel", Style(row: false, scroll: true, gap: 6.4, paddingTop: 12, paddingRight: 16, paddingBottom: 12, paddingLeft: 16, maxHeight: 384, background: (0xfffaf0ff, 0x1d2836ff), borderColor: (0xcbbd9fff, 0x3d4d61ff), borderWidth: 2)),
+    Rule("menu-row", Style(row: true, wrap: true, gap: 4.8)),
+    Rule("menu-title", Style(paddingTop: 4.8, paddingRight: 12, paddingBottom: 0, paddingLeft: 12, color: (0x52606fff, 0xa4aebaff), fontSize: 13.6, weight: 700)),
+    Rule("menu", Style(row: false, paddingTop: 4.8, paddingRight: 4.8, paddingBottom: 4.8, paddingLeft: 4.8, background: (0xfffaf0ff, 0x1d2836ff), borderColor: (0xcbbd9fff, 0x3d4d61ff), borderWidth: 2, radiusTopLeft: 9.6, radiusTopRight: 9.6, radiusBottomRight: 9.6, radiusBottomLeft: 9.6, shadowX: 3, shadowY: 4, shadowColor: (0xe5d7bcff, 0x0c1219ff))),
+    Rule("menu-item", Style(row: true, gap: 8.8, paddingTop: 0, paddingRight: 12, paddingBottom: 0, paddingLeft: 12, minHeight: 40, align: "center", color: (0x334a3aff, 0xc9e4cdff), radiusTopLeft: 8, radiusTopRight: 8, radiusBottomRight: 8, radiusBottomLeft: 8, weight: 700)),
+    Rule("bar", Style(row: true, background: (0xfffaf0ff, 0x1d2836ff), borderColor: (0x24364aff, 0xe8e4d8ff), borderWidth: 2)),
+    Rule("bar-item", Style(row: false, paddingTop: 4.8, paddingRight: 0, paddingBottom: 4.8, paddingLeft: 0, minHeight: 54.4, grow: 1, align: "center", justify: "center", color: (0x52606fff, 0xa4aebaff), fontSize: 11.52, lineHeight: 1.3, weight: 700)),
+    Rule("bar-picked", Style(color: (0x2d573fff, 0xd7ecd9ff))),
+    Rule("bar-icon", Style(fontSize: 24)),
+    Rule("intro", Style(row: false, gap: 14.4, paddingTop: 27.2, paddingRight: 27.2, paddingBottom: 27.2, paddingLeft: 27.2, background: (0xfffaf0ff, 0x1d2836ff), borderColor: (0x687f5fff, 0x687f5fff), borderWidth: 2, radiusTopLeft: 18.4, radiusTopRight: 12, radiusBottomRight: 16, radiusBottomLeft: 9.6, shadowX: 5, shadowY: 6, shadowColor: (0xe5d7bcff, 0x0c1219ff))),
+    Rule("intro-narrow", Style(paddingTop: 20.8, paddingRight: 18.4, paddingBottom: 20.8, paddingLeft: 18.4)),
+    Rule("tape", Style(width: 88, height: 21.6, background: (0xf3cf67b8, 0xf3cf67b8), floats: true, top: -12.8, left: 22.4)),
+    Rule("intro-title", Style(color: (0x2d573fff, 0xd7ecd9ff), fontSize: 44, lineHeight: 1.15, weight: 700)),
+    Rule("intro-title-narrow", Style(fontSize: 32)),
+    Rule("intro-text", Style(color: (0x334a3aff, 0xc9e4cdff), fontSize: 17.28, lineHeight: 1.85)),
+    Rule("tags", Style(row: true, wrap: true, gap: 8.8, paddingTop: 0, paddingRight: 56, paddingBottom: 0, paddingLeft: 0)),
+    Rule("tag", Style(paddingTop: 4, paddingRight: 11.2, paddingBottom: 4, paddingLeft: 11.2, background: (0xe7efd9ff, 0x253c30ff), color: (0x2d573fff, 0xd7ecd9ff), borderColor: (0x667c61ff, 0x667c61ff), borderWidth: 1.5, radiusTopLeft: 7.2, radiusTopRight: 12, radiusBottomRight: 6.4, radiusBottomLeft: 11.2, fontSize: 14.4, weight: 700)),
+    Rule("tag-red", Style(background: (0xf5d5c5ff, 0xf5d5c5ff), color: (0x842f27ff, 0x842f27ff), borderColor: (0x9d5749ff, 0x9d5749ff), borderWidth: 1.5)),
+    Rule("tag-yellow", Style(background: (0xf3cf67ff, 0xf3cf67ff), color: (0x24364aff, 0x24364aff))),
+    Rule("doodle", Style(color: (0xb84f42ff, 0xb84f42ff), fontSize: 23.2, weight: 700, floats: true, right: 19.2, bottom: 16)),
+    Rule("panel", Style(row: false, gap: 14.4, paddingTop: 23.2, paddingRight: 23.2, paddingBottom: 23.2, paddingLeft: 23.2, align: "start", background: (0xfffaf0ff, 0x1d2836ff), borderColor: (0xcbbd9fff, 0x3d4d61ff), borderWidth: 2, radiusTopLeft: 10.4, radiusTopRight: 16, radiusBottomRight: 9.6, radiusBottomLeft: 14.4, shadowX: 3, shadowY: 4, shadowColor: (0xe5d7bcff, 0x0c1219ff))),
+    Rule("panel-title", Style(fontSize: 24, weight: 700)),
+    Rule("panel-button", Style(minHeight: 44)),
+    Rule("tabs", Style(row: true, wrap: true, gap: 6.4)),
+    Rule("tab", Style(paddingTop: 7.2, paddingRight: 16, paddingBottom: 7.2, paddingLeft: 16, color: (0x52606fff, 0xa4aebaff), borderColor: (0xcbbd9fff, 0x3d4d61ff), borderWidth: 2, radiusTopLeft: 7.2, radiusTopRight: 10.4, radiusBottomRight: 6.4, radiusBottomLeft: 8.8, weight: 700)),
+    Rule("views", Style(row: true, wrap: true, gap: 5.6)),
+    Rule("view", Style(paddingTop: 4, paddingRight: 12.8, paddingBottom: 4, paddingLeft: 12.8, color: (0x52606fff, 0xa4aebaff), borderColor: (0xcbbd9fff, 0x3d4d61ff), borderWidth: 2, radiusTopLeft: 19.2, radiusTopRight: 19.2, radiusBottomRight: 19.2, radiusBottomLeft: 19.2, fontSize: 14.4, weight: 700)),
+    Rule("picked", Style(background: (0xf3cf67ff, 0xf3cf67ff), color: (0x24364aff, 0x24364aff), borderColor: (0x24364aff, 0xe8e4d8ff), borderWidth: 2)),
+    Rule("empty", Style(row: false, gap: 16, paddingTop: 48, paddingRight: 16, paddingBottom: 48, paddingLeft: 16, align: "center", color: (0x52606fff, 0xa4aebaff), textAlign: "center")),
+    Rule("trouble", Style(paddingTop: 9.6, paddingRight: 14.4, paddingBottom: 9.6, paddingLeft: 14.4, background: (0xf5d5c5ff, 0xf5d5c5ff), color: (0x842f27ff, 0x842f27ff), radiusTopLeft: 8.8, radiusTopRight: 8.8, radiusBottomRight: 8.8, radiusBottomLeft: 8.8)),
+    Rule("older", Style(centered: true, maxWidth: 320)),
+    Rule("end", Style(row: true, wrap: true, gap: 16, paddingTop: 8, paddingRight: 0, paddingBottom: 8, paddingLeft: 0, align: "center", justify: "center", color: (0x52606fff, 0xa4aebaff))),
+    Rule("card", Style(row: true, background: (0xfffaf0ff, 0x1d2836ff), borderColor: (0xcbbd9fff, 0x3d4d61ff), borderWidth: 2, radiusTopLeft: 10.4, radiusTopRight: 16, radiusBottomRight: 9.6, radiusBottomLeft: 14.4, shadowX: 3, shadowY: 4, shadowColor: (0xe5d7bcff, 0x0c1219ff))),
+    Rule("card-hidden", Style(background: (0xe5d7bcff, 0x0c1219ff))),
+    Rule("strip", Style(width: 5, radiusTopLeft: 8, radiusTopRight: 0, radiusBottomRight: 0, radiusBottomLeft: 12)),
+    Rule("strip-green", Style(background: (0x7d9b66ff, 0x7d9b66ff))),
+    Rule("strip-orange", Style(background: (0xd48764ff, 0xd48764ff))),
+    Rule("strip-blue", Style(background: (0x6d9ba4ff, 0x6d9ba4ff))),
+    Rule("card-inside", Style(row: false, gap: 11.2, paddingTop: 20, paddingRight: 21.6, paddingBottom: 20, paddingLeft: 21.6, grow: 1)),
+    Rule("card-narrow", Style(paddingTop: 14.4, paddingRight: 16, paddingBottom: 14.4, paddingLeft: 16)),
+    Rule("top-line", Style(row: true, gap: 16, align: "center")),
+    Rule("top-line-narrow", Style(row: false, gap: 3.2, align: "stretch")),
+    Rule("author", Style(row: true, wrap: true, gap: 9.6, grow: 1, align: "center")),
+    Rule("marks", Style(row: true, wrap: true, gap: 9.6, align: "center")),
+    Rule("rank", Style(color: (0x52606fff, 0xa4aebaff), fontSize: 13.6, weight: 800)),
+    Rule("avatar", Style(clip: true, width: 40, height: 40, background: (0xfffdf8ff, 0x232f40ff), borderColor: (0x738467ff, 0x738467ff), borderWidth: 2, radiusTopLeft: 20, radiusTopRight: 20, radiusBottomRight: 20, radiusBottomLeft: 20)),
+    Rule("avatar-drawn", Style(row: false, paddingTop: 6.75, paddingRight: 6.75, paddingBottom: 6.75, paddingLeft: 6.75)),
+    Rule("avatar-row", Style(row: true)),
+    Rule("avatar-square", Style(width: 4.5, height: 4.5)),
+    Rule("avatar-small", Style(width: 24, height: 24, borderColor: (0xcbbd9fff, 0x3d4d61ff), borderWidth: 1.5, radiusTopLeft: 12, radiusTopRight: 12, radiusBottomRight: 12, radiusBottomLeft: 12)),
+    Rule("crown", Style(color: (0xe0a526ff, 0xe0a526ff), fontSize: 20, floats: true, top: -13.6, left: 9.6)),
     Rule("name", Style(weight: 700)),
-    Rule("quiet", Style(color: (0x52606fff, 0xa4aebaff))),
-    Rule("small", Style(fontSize: 13)),
-    Rule("folded", Style(clamp: 4)),
-    Rule("facts", Style(row: true, wrap: true, gap: 10, align: "center")),
-    Rule("tag", Style(paddingTop: 2, paddingRight: 9, paddingBottom: 2, paddingLeft: 9, background: (0xf7efdcff, 0x131b27ff), color: (0x52606fff, 0xa4aebaff), radius: 9, fontSize: 13)),
-    Rule("pinned", Style(background: (0xf3cf67ff, 0xf3cf67ff), color: (0x24364aff, 0x24364aff))),
-    Rule("link", Style(paddingTop: 2, paddingRight: 0, paddingBottom: 2, paddingLeft: 0, color: (0x245f49ff, 0x7fd0a2ff), fontSize: 14, weight: 700)),
-    Rule("button", Style(paddingTop: 9, paddingRight: 16, paddingBottom: 9, paddingLeft: 16, background: (0x397357ff, 0x378255ff), color: (0xffffffff, 0xffffffff), radius: 10, weight: 700, textAlign: "center")),
+    Rule("name-link", Style(decoration: "underline")),
+    Rule("chip", Style(paddingTop: 0.8, paddingRight: 7.2, paddingBottom: 0.8, paddingLeft: 7.2, borderColor: (0xcbbd9fff, 0x3d4d61ff), borderWidth: 1, radiusTopLeft: 12.8, radiusTopRight: 12.8, radiusBottomRight: 12.8, radiusBottomLeft: 12.8, fontSize: 11.52, weight: 700)),
+    Rule("chip-owner", Style(color: (0x8d690fff, 0x8d690fff), borderColor: (0x8d690fff, 0x8d690fff), borderWidth: 1)),
+    Rule("chip-admin", Style(color: (0x334a3aff, 0xc9e4cdff))),
+    Rule("chip-flair", Style(borderColor: (0x397357ff, 0x378255ff), borderWidth: 1)),
+    Rule("featured", Style(maxWidth: 256, color: (0x52606fff, 0xa4aebaff), weight: 400, clamp: 1)),
+    Rule("decided-resolved", Style(color: (0x334a3aff, 0xc9e4cdff), borderColor: (0x334a3aff, 0xc9e4cdff), borderWidth: 1)),
+    Rule("decided-declined", Style(color: (0xb3261eff, 0xb3261eff), borderColor: (0xb3261eff, 0xb3261eff), borderWidth: 1)),
+    Rule("time", Style(color: (0x52606fff, 0xa4aebaff), fontSize: 13.12)),
+    Rule("time-link", Style(decoration: "underline")),
+    Rule("pinned", Style(color: (0xe9d9a7ff, 0xe9d9a7ff))),
+    Rule("notice", Style(paddingTop: 5.6, paddingRight: 9.6, paddingBottom: 5.6, paddingLeft: 9.6, background: (0xf5d5c5ff, 0xf5d5c5ff), color: (0x842f27ff, 0x842f27ff), radiusTopLeft: 4.8, radiusTopRight: 4.8, radiusBottomRight: 4.8, radiusBottomLeft: 4.8, fontSize: 14.72)),
+    Rule("written", Style(row: false, gap: 11.2)),
+    Rule("folded", Style(clip: true, maxHeight: 288)),
+    Rule("words", Style(flow: true)),
+    Rule("body", Style(lineHeight: 1.75)),
+    Rule("heading-1", Style(fontSize: 21.6, weight: 700)),
+    Rule("heading-2", Style(fontSize: 18.4, weight: 700)),
+    Rule("heading-3", Style(weight: 700)),
+    Rule("text-strong", Style(weight: 700)),
+    Rule("text-em", Style(italic: true)),
+    Rule("text-del", Style(decoration: "through")),
+    Rule("text-code", Style(background: (0xe7efd9ff, 0x253c30ff), font: "monospace")),
+    Rule("text-link", Style(color: (0x245f49ff, 0x7fd0a2ff), decoration: "underline")),
+    Rule("text-mention", Style(color: (0x245f49ff, 0x7fd0a2ff), weight: 700)),
+    Rule("spoiler", Style(background: (0x24364aff, 0xe8e4d8ff), color: (0x24364aff, 0xe8e4d8ff))),
+    Rule("text-spoiler", Style(background: (0xe7efd9ff, 0x253c30ff))),
+    Rule("code-block", Style(paddingTop: 9.6, paddingRight: 12, paddingBottom: 9.6, paddingLeft: 12, background: (0xfffdf8ff, 0x232f40ff), borderColor: (0xcbbd9fff, 0x3d4d61ff), borderWidth: 1.5, radiusTopLeft: 6.4, radiusTopRight: 6.4, radiusBottomRight: 6.4, radiusBottomLeft: 6.4)),
+    Rule("code", Style(fontSize: 14.4, font: "monospace")),
+    Rule("list", Style(row: false, gap: 3.2, paddingTop: 0, paddingRight: 0, paddingBottom: 0, paddingLeft: 12.8)),
+    Rule("list-item", Style(row: true, gap: 9.6)),
+    Rule("quote", Style(row: true, background: (0xe7efd9ff, 0x253c30ff), radiusTopLeft: 0, radiusTopRight: 8.8, radiusBottomRight: 8.8, radiusBottomLeft: 0)),
+    Rule("quote-strip", Style(width: 4, background: (0xcbbd9fff, 0x3d4d61ff))),
+    Rule("quote-text", Style(row: false, paddingTop: 5.6, paddingRight: 14.4, paddingBottom: 5.6, paddingLeft: 14.4, grow: 1)),
+    Rule("pictures", Style(row: true, wrap: true, gap: 8, align: "start")),
+    Rule("picture-button", Style(minHeight: 48, maxHeight: 352)),
+    Rule("picture", Style(maxHeight: 352, background: (0xfffaf0ff, 0x1d2836ff), borderColor: (0xcbbd9fff, 0x3d4d61ff), borderWidth: 2, radiusTopLeft: 8, radiusTopRight: 8, radiusBottomRight: 8, radiusBottomLeft: 8)),
+    Rule("waiting", Style(row: true, gap: 6.4, paddingTop: 5.6, paddingRight: 11.2, paddingBottom: 5.6, paddingLeft: 11.2, align: "center", borderColor: (0xcbbd9fff, 0x3d4d61ff), borderWidth: 1.5, radiusTopLeft: 8, radiusTopRight: 8, radiusBottomRight: 8, radiusBottomLeft: 8, fontSize: 13.6)),
+    Rule("replies", Style(row: false, gap: 4.8, paddingTop: 8.8, paddingRight: 12, paddingBottom: 8.8, paddingLeft: 12, borderColor: (0xcbbd9fff, 0x3d4d61ff), borderWidth: 1.5, radiusTopLeft: 8.8, radiusTopRight: 8.8, radiusBottomRight: 8.8, radiusBottomLeft: 8.8)),
+    Rule("replies-title", Style(color: (0x52606fff, 0xa4aebaff), fontSize: 12.48)),
+    Rule("reply", Style(row: true, gap: 8, align: "center", fontSize: 14.4)),
+    Rule("reply-name", Style(color: (0x2d573fff, 0xd7ecd9ff), weight: 700)),
+    Rule("reply-text", Style(grow: 1, clamp: 1)),
+    Rule("reply-time", Style(color: (0x52606fff, 0xa4aebaff), fontSize: 12.48)),
+    Rule("poll", Style(row: false, gap: 4.8, paddingTop: 10.4, paddingRight: 13.6, paddingBottom: 10.4, paddingLeft: 13.6, borderColor: (0xcbbd9fff, 0x3d4d61ff), borderWidth: 1, radiusTopLeft: 7.2, radiusTopRight: 10.4, radiusBottomRight: 6.4, radiusBottomLeft: 8.8)),
+    Rule("poll-question", Style(color: (0x2d573fff, 0xd7ecd9ff), weight: 700)),
+    Rule("poll-row", Style(row: true, gap: 8, align: "center")),
+    Rule("poll-label", Style(maxWidth: 224)),
+    Rule("poll-bar", Style(clip: true, height: 10.4, grow: 1, background: (0xc8e2e9ff, 0x2a3d52ff), radiusTopLeft: 6.4, radiusTopRight: 6.4, radiusBottomRight: 6.4, radiusBottomLeft: 6.4)),
+    Rule("poll-fill", Style(height: 10.4, background: (0x397357ff, 0x378255ff), radiusTopLeft: 6.4, radiusTopRight: 6.4, radiusBottomRight: 6.4, radiusBottomLeft: 6.4)),
+    Rule("poll-share", Style(width: 51.2, color: (0x52606fff, 0xa4aebaff), textAlign: "end")),
+    Rule("history", Style(row: false, gap: 8, paddingTop: 12, paddingRight: 12, paddingBottom: 12, paddingLeft: 12, borderColor: (0xcbbd9fff, 0x3d4d61ff), borderWidth: 1.5, radiusTopLeft: 8.8, radiusTopRight: 8.8, radiusBottomRight: 8.8, radiusBottomLeft: 8.8)),
+    Rule("history-version", Style(row: false)),
+    Rule("buttons", Style(row: true, wrap: true, gap: 8.8, align: "center")),
+    Rule("reply-count", Style(row: true, gap: 5.6, paddingTop: 0, paddingRight: 6.4, paddingBottom: 0, paddingLeft: 6.4, align: "center", color: (0x52606fff, 0xa4aebaff), weight: 700)),
+    Rule("heat-low", Style(color: (0x7a5200ff, 0xf0c674ff))),
+    Rule("heat-medium", Style(color: (0x9a4313ff, 0xf6a26bff), weight: 700)),
+    Rule("heat-high", Style(color: (0xa11d1dff, 0xff8f86ff), weight: 800)),
+    Rule("online", Style(row: false, gap: 3.2, paddingTop: 9.6, paddingRight: 12, paddingBottom: 9.6, paddingLeft: 12, background: (0xfffaf0ff, 0x1d2836ff), borderColor: (0xcbbd9fff, 0x3d4d61ff), borderWidth: 1, radiusTopLeft: 7.2, radiusTopRight: 10.4, radiusBottomRight: 6.4, radiusBottomLeft: 8.8, shadowX: 3, shadowY: 4, shadowColor: (0xe5d7bcff, 0x0c1219ff), fontSize: 13.6)),
+    Rule("online-corner", Style(width: 220, floats: true, bottom: 16, left: 16)),
+    Rule("online-title", Style(row: true, gap: 6.4, align: "center", fontSize: 14.4)),
+    Rule("online-count", Style(color: (0x397357ff, 0x378255ff), weight: 800)),
+    Rule("online-group", Style(row: false)),
+    Rule("online-names", Style(row: true, wrap: true, gap: 6.4)),
+    Rule("online-name", Style(color: (0x245f49ff, 0x7fd0a2ff), weight: 700)),
+    Rule("footer", Style(row: false, gap: 6.4, paddingTop: 24, paddingRight: 0, paddingBottom: 24, paddingLeft: 0, align: "center", color: (0x52606fff, 0xa4aebaff), fontSize: 13.6)),
+    Rule("footer-links", Style(row: true, wrap: true, gap: 14.4, justify: "center")),
+    Rule("footer-link", Style(color: (0x245f49ff, 0x7fd0a2ff), decoration: "underline")),
+    Rule("cover", Style(row: false, gap: 16, paddingTop: 24, paddingRight: 24, paddingBottom: 24, paddingLeft: 24, align: "center", justify: "center", background: (0x0c1219e6, 0x0c1219e6), floats: true, top: 0, right: 0, bottom: 0, left: 0)),
+    Rule("warning", Style(maxWidth: 544)),
+    Rule("cover-picture", Style(grow: 1)),
   ]
 }

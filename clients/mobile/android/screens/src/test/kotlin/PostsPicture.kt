@@ -19,6 +19,10 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -38,18 +42,39 @@ import webtonative.screens.posts.posts
 class PostsPicture {
   @get:Rule val phone = Paparazzi(deviceConfig = DeviceConfig.PIXEL_6, useDeviceResolution = true)
 
-  private val state = Value.fromJson(File(System.getProperty("clients"), "screens/posts.example.json").readText())
+  private val example = Value.fromJson(File(System.getProperty("clients"), "screens/posts.example.json").readText())
+
+  /** Something to look at where the forum's own pictures would be. */
+  private val picture by lazy { ImageBitmap(640, 360).also { made ->
+    Canvas(made).apply {
+      drawRect(0f, 0f, 640f, 360f, Paint().apply { color = Color(0xff8fb3c9) })
+      for (step in 0..5) drawRect(80f * step, 300f - 45f * step, 640f, 360f, Paint().apply { color = Color(0xff3d7359).copy(alpha = 0.35f + 0.1f * step) })
+    }
+  } }
 
   @Composable
-  private fun Posts(dark: Boolean) {
+  private fun Posts(name: String, dark: Boolean) {
     val assets = LocalContext.current.assets
-    val font = FontFamily(
+    val text = FontFamily(
       Font("wempos-forum-text-regular.ttf", assets, FontWeight.Normal),
       Font("wempos-forum-text-bold.ttf", assets, FontWeight.Bold),
     )
-    Screen(STYLES, dark) { _, _ -> }.Draw(posts(state), TextStyle(fontFamily = font))
+    val icons = FontFamily(Font("wempos-forum-icons.ttf", assets))
+    val state = (example.field("states").field(name) as Value.Object).fields
+    val words = example.field("words").field(state.getValue("language").asText().orEmpty())
+    val screen = posts(Value.Object(state + ("words" to words) + ("dark" to Value.Bool(dark))))
+    Screen(STYLES, dark, mapOf("Wempos Forum Icons" to icons), { picture }, { _, _ -> }).Draw(screen, TextStyle(fontFamily = text))
   }
 
-  @Test fun light() = phone.snapshot { Posts(dark = false) }
-  @Test fun dark() = phone.snapshot { Posts(dark = true) }
+  @Test fun light() = phone.snapshot { Posts("phone", dark = false) }
+  @Test fun dark() = phone.snapshot { Posts("phone", dark = true) }
+  @Test fun arabic() = phone.snapshot { Posts("arabic", dark = false) }
+  @Test fun leaving() = phone.snapshot { Posts("leaving", dark = true) }
+  @Test fun picture() = phone.snapshot { Posts("picture", dark = false) }
+
+  /** The whole list on one very long phone. */
+  @Test fun everything() {
+    phone.unsafeUpdateConfig(DeviceConfig.PIXEL_6.copy(screenHeight = 11000, softButtons = false))
+    phone.snapshot { Posts("phone", dark = false) }
+  }
 }

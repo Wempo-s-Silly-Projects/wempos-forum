@@ -237,7 +237,8 @@ object Js {
     when {
       child is Value.List -> child.list.forEach { settle(it, into) }
       child is Value.Object -> into.add(child)
-      !skipped(child) -> into.add(text(string(child)))
+      // An empty text is nothing on a web page, but a whole empty line in an app.
+      !skipped(child) -> string(child).let { if (it.isNotEmpty()) into.add(text(it)) }
     }
   }
 }

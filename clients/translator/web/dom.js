@@ -28,9 +28,10 @@ export const act = new Proxy({}, { get: (_, name) => (...given) => listener({ do
 
 const skipped = (value) => value === null || value === undefined || value === false;
 
-export function el(tag, { on, text, class: classes, ...options } = {}, ...children) {
+export function el(tag, { on, text, class: classes, style, ...options } = {}, ...children) {
   const node = document.createElement(tag);
   if (!skipped(classes)) node.className = classes;
+  Object.assign(node.style, style);
   for (const [name, value] of Object.entries(options)) if (!skipped(value)) node.setAttribute(name, value === true ? "" : value);
   for (const [event, handler] of Object.entries(on ?? {})) node.addEventListener(event, handler);
   node.append(...[text, ...children].flat(Infinity).filter((child) => !skipped(child)).map((child) => (child instanceof Node ? child : String(child))));

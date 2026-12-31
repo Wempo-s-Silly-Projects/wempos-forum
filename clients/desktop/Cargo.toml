@@ -6,10 +6,11 @@ version = "0.1.0"
 edition.workspace = true
 
 [dependencies]
+dirs = "6"
 gpui = "0.3.0"
 gpui_platform = "0.3.0"
 serde_json = { workspace = true }
-time = "0.3"
+sys-locale = "0.3"
 tokio = { version = "1", features = ["rt-multi-thread"] }
 web-to-native = { path = "../translator/runtime/rust" }
 web-to-native-gpui = { path = "../translator/runtime/gpui" }

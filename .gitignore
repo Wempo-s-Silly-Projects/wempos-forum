@@ -115,6 +115,7 @@ clients/target/
 clients/translator/runtime/**/target/
 clients/translator/runtime/**/Cargo.lock
 clients/mobile/android/.gradle/
+clients/mobile/android/build/
 clients/mobile/android/.kotlin/
 clients/mobile/android/screens/src/test/snapshots/
 

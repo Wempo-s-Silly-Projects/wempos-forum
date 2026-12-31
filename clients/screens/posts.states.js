@@ -18,15 +18,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// The states the post list is tested in. The posts are made up.
+// The states the post list is tested and drawn in, by name. The posts are made
+// up (posts.made-up.json); the app's own code turned them into this. After a
+// change in clients/core: see the top of core/examples/show_posts.rs.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const READY = JSON.parse(readFileSync(join(import.meta.dirname, "posts.example.json"), "utf8"));
-export const STATES = [
-  READY,
-  { ...READY, openPost: READY.posts[0].id, board: "help", loadingMore: true },
-  { ...READY, posts: [], hasMore: false },
-  { status: "loading", posts: [] },
-  { status: "failed", message: "503: back in a bit", posts: [] },
-];
+const { words, states } = JSON.parse(readFileSync(join(import.meta.dirname, "posts.example.json"), "utf8"));
+export const STATES = Object.fromEntries(Object.entries(states).map(([name, state]) => [name, { ...state, words: words[state.language] }]));

@@ -525,6 +525,10 @@ fn settle(child: &Value, into: &mut Vec<Value>) {
         Value::List(items) => items.iter().for_each(|item| settle(item, into)),
         Value::Object(_) => into.push(child.clone()),
         other if skipped(other) => {}
-        other => into.push(text(string(other))),
+        // An empty text is nothing on a web page, but a whole empty line in an app.
+        other => match string(other) {
+            words if words.is_empty() => {}
+            words => into.push(text(words)),
+        },
     }
 }

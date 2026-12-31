@@ -49,8 +49,19 @@ it("CSS it can't translate stops with the line", () => {
   const cases = [
     [".a { color: red; }", /isn't a color/], [".a {\n  float: left; }", /^screen\.css:2:.*"float"/], [".a .b { gap: 1px; }", /one class/],
     [".a { gap: 2em; }", /isn't a size/], [".a { color: var(--nope); }", /--nope isn't set/], [".a { gap: 1px;", /never closed/],
+    [".a { position: fixed; }", /"fixed" isn't one of absolute/], [".a { box-shadow: 1px 2px 9px #000; }", /write a shadow as/], [".a { padding: 1px 2px 3px 4px 5px; }", /at most four/],
+    [".a { font-family: Comic Neue, serif; }", /write a font as/], [".a { line-height: 20px; }", /isn't a plain number/],
   ];
   for (const [css, message] of cases) refuse({ css }, message);
+});
+
+it("CSS it knows becomes these fields", () => {
+  const { code } = translate({ name: "screen", language: "kotlin", js: "", css: `
+    :root { --ink: #112233; }
+    .a { position: absolute; top: -0.5rem; left: 0; border-radius: 1px 2px 3px 4px; box-shadow: 3px 4px 0 var(--ink); line-height: 1.5; opacity: 0.5; }
+    .b { white-space: pre-wrap; overflow-y: hidden; max-height: 2rem; font-family: "My Font"; text-decoration: line-through; }` });
+  for (const field of ["floats = true", "top = -8f", "left = 0f", "radiusTopLeft = 1f", "radiusBottomLeft = 4f", "shadowX = 3f", "shadowColor = 0x112233ffL to 0x112233ffL", "lineHeight = 1.5f",
+    "opacity = 0.5f", "flow = true", "clip = true", "maxHeight = 32f", "font = \"My Font\"", "decoration = \"through\""]) assert.ok(code.includes(field), `${field}\n${code}`);
 });
 
 it("text can't break out of the code it becomes", () => {

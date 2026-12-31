@@ -5,7 +5,7 @@ Rust ([GPUI](https://gpui.rs)), Kotlin (Jetpack Compose) or Swift (SwiftUI).
 There is no web page and no JavaScript engine in the result, only code you can
 read, compile and step through.
 
-It's a trial. One real screen went through it so far.
+It's young. One real screen went through it so far, with everything on it.
 
 ```js
 // hello.js, with hello.css next to it
@@ -47,7 +47,12 @@ the pieces and does what `act.wave(...)` asks for.
   `Number`, `Boolean` and `Math.floor ceil round abs min max`.
 - **CSS:** one class per rule, `:root` variables with a dark version, and the
   properties in `src/css.js` (flex rows and columns, sizes in px or rem,
-  colors, borders, text).
+  colors, borders, corners, hard shadows, text, `position: absolute`).
+
+- **Pieces:** `el("img", { src })` asks the app for the picture, `white-space:
+  pre-wrap` makes the spans inside one running text with clicks in it,
+  `style: { color, background, borderColor, width: "40%" }` is for what only the
+  data knows, and `dir: "rtl"` on the outermost piece turns the screen around.
 
 Everything else is an error with the file and line. It never guesses and never
 skips something quietly. There are no loops, classes, `async`, dates, timers

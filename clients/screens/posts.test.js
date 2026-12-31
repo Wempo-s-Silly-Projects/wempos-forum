@@ -34,15 +34,35 @@ it("the committed screens are up to date (node clients/screens/build.js)", () =>
   for (const { path, code } of madeScreens()) assert.ok(existsSync(path) && readFileSync(path, "utf8") === code, path);
 });
 
-it("the post list says what it should", async () => {
-  const [ready, open, empty, loading, failed] = (await Promise.all(STATES.map((state) => inJavaScript(SCREEN, "posts", state)))).map(words);
-  assert.match(ready, /Wempo's Forum/);
-  assert.match(ready, /someone who left/);
-  assert.match(ready, /\[spoiler\], sorry/);
-  assert.doesNotMatch(ready, /a duck/);
-  assert.match(ready, /read it all/);
-  assert.match(open, /show less.*getting more/s);
-  assert.match(empty, /no posts here yet/);
-  assert.match(loading, /getting the posts/);
-  assert.match(failed, /503: back in a bit try again/);
+const drawn = Object.fromEntries(await Promise.all(Object.entries(STATES).map(async ([name, state]) => [name, await inJavaScript(SCREEN, "posts", state)])));
+const said = Object.fromEntries(Object.entries(drawn).map(([name, tree]) => [name, words(tree)]));
+const find = (piece, fits) => (typeof piece === "string" ? [] : [...(fits(piece) ? [piece] : []), ...piece.children.flatMap((child) => find(child, fits))]);
+
+it("a card has what the website's card has", () => {
+  for (const text of ["Demo forum", "snack night is on friday", "mossgoblin42", "certified swamp dweller", "OWNER", "3 hours ago", "soup or sandwich?", "67%", "3 votes", "closes in 3 hours",
+    "that's a snail", "stairs.example", "pixelpickle", "who's online", "recent activity", "newest"]) assert.ok(said.phone.toLowerCase().includes(text.toLowerCase()), text);
+  assert.deepEqual(find(drawn.phone, ({ tag }) => tag === "img").map(({ props }) => props.src), ["/api/attachments/stairs?v=1", "/api/attachments/fish?v=1"]);
+  assert.match(said.phone, /review/, "one still waits for a check, and says so");
+});
+
+it("a closed spoiler doesn't say what's in it", () => {
+  assert.doesNotMatch(JSON.stringify(drawn.phone), /duck shaped|soup all along/);
+  assert.match(said.opened, /a duck shaped sandwich/);
+});
+
+it("the menus, the other states and the things on top", () => {
+  assert.match(said.desk, /leaderboard.*rules.*general chatter/s);
+  assert.match(said.arabic, /العربية/);
+  assert.equal(drawn.arabic.props.dir, "rtl");
+  assert.match(said.failed, /no internet.*try again/s);
+  assert.doesNotMatch(said.loading, /try again/);
+  assert.match(said.leaving, /xn--stirs-9ta\.example/);
+  assert.equal(find(drawn.picture, ({ props }) => props.class === "cover-picture").length, 1);
+});
+
+it("every icon is in the icon font", () => {
+  const letters = new Set(Object.values(JSON.parse(readFileSync(join(import.meta.dirname, "../fonts/icons.json"), "utf8"))).map((code) => String.fromCodePoint(Number.parseInt(code, 16))));
+  const used = [...readFileSync(SCREEN, "utf8").matchAll(/\\u(e[0-9a-f]{3})/g)].map(([, code]) => String.fromCodePoint(Number.parseInt(code, 16)));
+  assert.ok(used.length > 20);
+  assert.deepEqual(used.filter((letter) => !letters.has(letter)), []);
 });

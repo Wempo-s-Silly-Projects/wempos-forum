@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // Copyright 2026 ItsWempo
 //
 // This file is part of Wempo's Forum.

@@ -435,7 +435,14 @@ SPDX-License-Identifier = "AGPL-3.0-or-later"
 
 # The website's text fonts as .ttf for the native apps (clients/fonts/build.py).
 [[annotations]]
-path = "clients/fonts/text/*.ttf"
+path = "clients/fonts/text/wempos-forum-text-*.ttf"
 precedence = "override"
 SPDX-FileCopyrightText = ["2014 The Comic Neue Project Authors", "2013 The Comic Relief Project Authors"]
 SPDX-License-Identifier = "OFL-1.1"
+
+# The website's icons as a font for the native apps (clients/fonts/icons.py): our own and Lucide's.
+[[annotations]]
+path = "clients/fonts/text/wempos-forum-icons.ttf"
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 ItsWempo", "2026 Lucide Icons and Contributors", "2013-present Cole Bemis"]
+SPDX-License-Identifier = "AGPL-3.0-or-later AND ISC AND MIT"
