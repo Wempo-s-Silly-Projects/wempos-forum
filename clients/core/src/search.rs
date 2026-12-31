@@ -282,6 +282,11 @@ impl Search {
         let posts = self.found["posts"].as_array().filter(|_| !self.full);
         posts.into_iter().flatten()
     }
+
+    pub fn posts_mut(&mut self) -> impl Iterator<Item = &mut Value> {
+        let posts = self.found.get_mut("posts").filter(|_| !self.full);
+        posts.and_then(Value::as_array_mut).into_iter().flatten()
+    }
 }
 
 /// Small letters, as long as each letter stays one letter: then the places in

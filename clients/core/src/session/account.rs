@@ -28,6 +28,7 @@ use serde_json::{json, Value};
 
 use super::{session_message, ForumClient};
 use crate::error::ForumError;
+use crate::member::Change;
 use crate::server::{is_stale, wants_human};
 
 /// How far a sign-in got.
@@ -48,20 +49,33 @@ impl ForumClient {
         path: &str,
         body: Option<&Value>,
     ) -> Result<(u16, Value), ForumError> {
+        self.call_once(method, path, body, None).await
+    }
+
+    /// `call`, with a key that makes the forum count the same thing sent twice once.
+    async fn call_once(
+        &self,
+        method: &Method,
+        path: &str,
+        body: Option<&Value>,
+        key: Option<&str>,
+    ) -> Result<(u16, Value), ForumError> {
         let url = self.url(path)?;
         if url.origin() != self.origin.origin() {
             return Err(ForumError::Network(format!("{url} isn't on the forum")));
         }
         if method == Method::GET {
-            let (status, answer) = self.send_to(Method::GET, url, None, None, None).await?;
+            let (status, answer) = self
+                .send_to(Method::GET, url, None, None, None, None)
+                .await?;
             return Ok((status.as_u16(), answer));
         }
-        let (status, answer) = self.write(method, &url, body).await?;
+        let (status, answer) = self.write(method, &url, body, key).await?;
         if !is_stale(status, &answer) {
             return Ok((status, answer));
         }
         self.forget_token();
-        self.write(method, &url, body).await
+        self.write(method, &url, body, key).await
     }
 
     async fn write(
@@ -69,6 +83,7 @@ impl ForumClient {
         method: &Method,
         url: &Url,
         body: Option<&Value>,
+        key: Option<&str>,
     ) -> Result<(u16, Value), ForumError> {
         let token = self.token().await?;
         let (status, answer) = self
@@ -78,9 +93,22 @@ impl ForumClient {
                 Some(&token),
                 body.cloned(),
                 None,
+                key,
             )
             .await?;
         Ok((status.as_u16(), answer))
+    }
+
+    /// A like, a vote, a post or a reply. The forum's answer, or its words for why not.
+    pub async fn change(&self, change: &Change) -> Result<Value, ForumError> {
+        let (method, path, mut body) = change.request();
+        let key = change.key();
+        let (mut status, mut answer) = self.call_once(&method, &path, body.as_ref(), key).await?;
+        if let (true, Some(body)) = (wants_human(status, &answer), body.as_mut()) {
+            body["altcha"] = self.human_answer().await?.into();
+            (status, answer) = self.call_once(&method, &path, Some(body), key).await?;
+        }
+        good(status, answer)
     }
 
     /// Who is signed in, or null.

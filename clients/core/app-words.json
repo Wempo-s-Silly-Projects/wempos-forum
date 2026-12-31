@@ -4,49 +4,63 @@
     "forums.add": "add a forum",
     "forums.address": "its address, like wempos-forum.com",
     "forums.about": "works with every Wempo's Forum since 1.0, and with Forum Classic.",
-    "forums.remove": "remove"
+    "account.notKept": "this device couldn't keep your sign-in, so you'll have to sign in again next time.",
+    "forums.remove": "remove",
+    "account.answerThere": "answer it in your browser"
   },
   "es": {
     "forums.title": "foros",
     "forums.add": "añadir un foro",
     "forums.address": "su dirección, como wempos-forum.com",
     "forums.about": "funciona con todos los Wempo's Forum desde la 1.0, y con Forum Classic.",
-    "forums.remove": "quitar"
+    "forums.remove": "quitar",
+    "account.notKept": "este dispositivo no pudo guardar tu sesión, así que tendrás que iniciarla de nuevo la próxima vez.",
+    "account.answerThere": "respóndelo en tu navegador"
   },
   "pt": {
     "forums.title": "fóruns",
     "forums.add": "adicionar um fórum",
     "forums.address": "o endereço, como wempos-forum.com",
     "forums.about": "funciona com todos os Wempo's Forum desde a 1.0, e com o Forum Classic.",
-    "forums.remove": "remover"
+    "forums.remove": "remover",
+    "account.notKept": "este dispositivo não conseguiu guardar a sua sessão, por isso terá de entrar de novo da próxima vez.",
+    "account.answerThere": "responder no navegador"
   },
   "fr": {
     "forums.title": "forums",
     "forums.add": "ajouter un forum",
     "forums.address": "son adresse, comme wempos-forum.com",
     "forums.about": "marche avec tous les Wempo's Forum depuis la 1.0, et avec Forum Classic.",
-    "forums.remove": "retirer"
+    "forums.remove": "retirer",
+    "account.notKept": "cet appareil n'a pas pu garder ta connexion, il faudra te reconnecter la prochaine fois.",
+    "account.answerThere": "y répondre dans ton navigateur"
   },
   "de": {
     "forums.title": "Foren",
     "forums.add": "Forum hinzufügen",
     "forums.address": "die Adresse, zum Beispiel wempos-forum.com",
     "forums.about": "Geht mit jedem Wempo's Forum ab 1.0 und mit Forum Classic.",
-    "forums.remove": "entfernen"
+    "forums.remove": "entfernen",
+    "account.notKept": "dieses Gerät konnte deine Anmeldung nicht speichern, beim nächsten Mal musst du dich neu anmelden.",
+    "account.answerThere": "im Browser beantworten"
   },
   "it": {
     "forums.title": "forum",
     "forums.add": "aggiungi un forum",
     "forums.address": "il suo indirizzo, come wempos-forum.com",
     "forums.about": "funziona con ogni Wempo's Forum dalla 1.0 in poi, e con Forum Classic.",
-    "forums.remove": "togli"
+    "forums.remove": "togli",
+    "account.notKept": "questo dispositivo non è riuscito a salvare l'accesso, la prossima volta dovrai accedere di nuovo.",
+    "account.answerThere": "rispondi nel browser"
   },
   "ca": {
     "forums.title": "fòrums",
     "forums.add": "afegeix un fòrum",
     "forums.address": "la seva adreça, com wempos-forum.com",
     "forums.about": "funciona amb tots els Wempo's Forum des de la 1.0, i amb Forum Classic.",
-    "forums.remove": "treu"
+    "forums.remove": "treu",
+    "account.notKept": "aquest dispositiu no ha pogut desar la teva sessió, així que l'hauràs d'iniciar de nou la propera vegada.",
+    "account.answerThere": "respon-ho al navegador"
   },
   "eu": {
     "forums.title": "foroak",
@@ -65,14 +79,18 @@
     "forums.add": "adaugă un forum",
     "forums.address": "adresa lui, de exemplu wempos-forum.com",
     "forums.about": "merge cu orice Wempo's Forum de la 1.0 încoace și cu Forum Classic.",
-    "forums.remove": "elimină"
+    "forums.remove": "elimină",
+    "account.notKept": "acest dispozitiv nu a putut păstra autentificarea, așa că data viitoare va trebui să te autentifici din nou.",
+    "account.answerThere": "răspunde în browser"
   },
   "nl": {
     "forums.title": "forums",
     "forums.add": "forum toevoegen",
     "forums.address": "het adres, zoals wempos-forum.com",
     "forums.about": "werkt met elk Wempo's Forum vanaf 1.0, en met Forum Classic.",
-    "forums.remove": "weghalen"
+    "forums.remove": "weghalen",
+    "account.notKept": "dit apparaat kon je aanmelding niet bewaren, dus de volgende keer moet je opnieuw inloggen.",
+    "account.answerThere": "beantwoord het in je browser"
   },
   "af": {
     "forums.title": "forums",
@@ -85,27 +103,35 @@
     "forums.add": "tilføj et forum",
     "forums.address": "adressen, for eksempel wempos-forum.com",
     "forums.about": "virker med alle Wempo's Forum fra 1.0, og med Forum Classic.",
-    "forums.remove": "fjern"
+    "forums.remove": "fjern",
+    "account.notKept": "enheden kunne ikke gemme dit login, så du skal logge ind igen næste gang.",
+    "account.answerThere": "svar i din browser"
   },
   "nb": {
     "forums.title": "forumer",
     "forums.add": "legg til et forum",
     "forums.address": "adressen, for eksempel wempos-forum.com",
     "forums.about": "virker med alle Wempo's Forum fra 1.0, og med Forum Classic.",
-    "forums.remove": "fjern"
+    "forums.remove": "fjern",
+    "account.notKept": "enheten kunne ikke lagre innloggingen, så du må logge inn igjen neste gang.",
+    "account.answerThere": "svar i nettleseren"
   },
   "sv": {
     "forums.title": "forum",
     "forums.add": "lägg till ett forum",
     "forums.address": "adressen, till exempel wempos-forum.com",
     "forums.about": "fungerar med alla Wempo's Forum från 1.0, och med Forum Classic.",
-    "forums.remove": "ta bort"
+    "forums.remove": "ta bort",
+    "account.notKept": "enheten kunde inte spara din inloggning, så du får logga in igen nästa gång.",
+    "account.answerThere": "svara i webbläsaren"
   },
   "fi": {
     "forums.title": "foorumit",
     "forums.add": "lisää foorumi",
     "forums.address": "osoite, esimerkiksi wempos-forum.com",
-    "forums.remove": "poista"
+    "forums.remove": "poista",
+    "account.notKept": "tämä laite ei voinut tallentaa kirjautumistasi, joten sinun täytyy kirjautua uudelleen ensi kerralla.",
+    "account.answerThere": "vastaa selaimessa"
   },
   "et": {
     "forums.title": "foorumid",
@@ -118,27 +144,35 @@
     "forums.add": "dodaj forum",
     "forums.address": "adres, na przykład wempos-forum.com",
     "forums.about": "działa z każdym Wempo's Forum od wersji 1.0 i z Forum Classic.",
-    "forums.remove": "usuń"
+    "forums.remove": "usuń",
+    "account.notKept": "to urządzenie nie mogło zapisać logowania, więc następnym razem trzeba będzie zalogować się ponownie.",
+    "account.answerThere": "odpowiedz w przeglądarce"
   },
   "cs": {
     "forums.title": "fóra",
     "forums.add": "přidat fórum",
     "forums.address": "adresa, například wempos-forum.com",
     "forums.about": "funguje s každým Wempo's Forum od verze 1.0 a s Forum Classic.",
-    "forums.remove": "odebrat"
+    "forums.remove": "odebrat",
+    "account.notKept": "toto zařízení nemohlo uložit přihlášení, příště se budeš muset přihlásit znovu.",
+    "account.answerThere": "odpovědět v prohlížeči"
   },
   "sk": {
     "forums.title": "fóra",
     "forums.add": "pridať fórum",
     "forums.address": "adresa, napríklad wempos-forum.com",
     "forums.about": "funguje s každým Wempo's Forum od verzie 1.0 a s Forum Classic.",
-    "forums.remove": "odobrať"
+    "forums.remove": "odobrať",
+    "account.notKept": "toto zariadenie nemohlo uložiť prihlásenie, nabudúce sa budeš musieť prihlásiť znova.",
+    "account.answerThere": "odpovedať v prehliadači"
   },
   "hu": {
     "forums.title": "fórumok",
     "forums.add": "fórum hozzáadása",
     "forums.address": "a címe, például wempos-forum.com",
-    "forums.remove": "eltávolítás"
+    "forums.remove": "eltávolítás",
+    "account.notKept": "ez az eszköz nem tudta megőrizni a bejelentkezésedet, így legközelebb újra be kell jelentkezned.",
+    "account.answerThere": "válaszolj a böngészőben"
   },
   "hr": {
     "forums.title": "forumi",
@@ -174,21 +208,27 @@
     "forums.title": "φόρουμ",
     "forums.add": "προσθήκη φόρουμ",
     "forums.address": "η διεύθυνση, π.χ. wempos-forum.com",
-    "forums.remove": "αφαίρεση"
+    "forums.remove": "αφαίρεση",
+    "account.notKept": "αυτή η συσκευή δεν μπόρεσε να κρατήσει τη σύνδεσή σου, οπότε θα χρειαστεί να συνδεθείς ξανά την επόμενη φορά.",
+    "account.answerThere": "απάντησε στον περιηγητή σου"
   },
   "ru": {
     "forums.title": "форумы",
     "forums.add": "добавить форум",
     "forums.address": "адрес, например wempos-forum.com",
     "forums.about": "работает с любым Wempo's Forum начиная с 1.0 и с Forum Classic.",
-    "forums.remove": "убрать"
+    "forums.remove": "убрать",
+    "account.notKept": "это устройство не смогло сохранить вход, поэтому в следующий раз нужно будет войти снова.",
+    "account.answerThere": "ответить в браузере"
   },
   "uk": {
     "forums.title": "форуми",
     "forums.add": "додати форум",
     "forums.address": "адреса, наприклад wempos-forum.com",
     "forums.about": "працює з будь-яким Wempo's Forum від 1.0 і з Forum Classic.",
-    "forums.remove": "прибрати"
+    "forums.remove": "прибрати",
+    "account.notKept": "цей пристрій не зміг зберегти вхід, тому наступного разу потрібно буде увійти знову.",
+    "account.answerThere": "відповісти в браузері"
   },
   "be": {
     "forums.title": "форумы",
@@ -201,7 +241,9 @@
     "forums.add": "forum ekle",
     "forums.address": "adresi, örneğin wempos-forum.com",
     "forums.about": "1.0'dan beri her Wempo's Forum ile ve Forum Classic ile çalışır.",
-    "forums.remove": "kaldır"
+    "forums.remove": "kaldır",
+    "account.notKept": "bu cihaz oturumunu saklayamadı, bu yüzden bir dahaki sefere yeniden giriş yapman gerekecek.",
+    "account.answerThere": "tarayıcında yanıtla"
   },
   "az": {
     "forums.title": "forumlar",
@@ -214,19 +256,25 @@
     "forums.add": "إضافة منتدى",
     "forums.address": "عنوانه، مثل wempos-forum.com",
     "forums.about": "يعمل مع كل Wempo's Forum منذ الإصدار 1.0، ومع Forum Classic.",
-    "forums.remove": "إزالة"
+    "forums.remove": "إزالة",
+    "account.notKept": "لم يتمكن هذا الجهاز من حفظ تسجيل دخولك، لذا عليك تسجيل الدخول مرة أخرى في المرة القادمة.",
+    "account.answerThere": "أجب في المتصفح"
   },
   "he": {
     "forums.title": "פורומים",
     "forums.add": "הוספת פורום",
     "forums.address": "הכתובת, למשל wempos-forum.com",
-    "forums.remove": "הסרה"
+    "forums.remove": "הסרה",
+    "account.notKept": "המכשיר לא הצליח לשמור את ההתחברות, ולכן בפעם הבאה צריך יהיה להתחבר שוב.",
+    "account.answerThere": "לענות בדפדפן"
   },
   "fa": {
     "forums.title": "انجمن‌ها",
     "forums.add": "افزودن انجمن",
     "forums.address": "نشانی، مثلاً wempos-forum.com",
-    "forums.remove": "حذف"
+    "forums.remove": "حذف",
+    "account.notKept": "این دستگاه نتوانست ورود شما را نگه دارد، پس دفعهٔ بعد باید دوباره وارد شوید.",
+    "account.answerThere": "در مرورگر پاسخ بده"
   },
   "hi": {
     "forums.title": "फ़ोरम",
@@ -239,13 +287,17 @@
     "forums.add": "tambah forum",
     "forums.address": "alamatnya, misalnya wempos-forum.com",
     "forums.about": "bisa dipakai dengan semua Wempo's Forum sejak 1.0, dan dengan Forum Classic.",
-    "forums.remove": "hapus"
+    "forums.remove": "hapus",
+    "account.notKept": "perangkat ini tidak bisa menyimpan sesi masukmu, jadi lain kali kamu harus masuk lagi.",
+    "account.answerThere": "jawab di browser"
   },
   "ms": {
     "forums.title": "forum",
     "forums.add": "tambah forum",
     "forums.address": "alamatnya, contohnya wempos-forum.com",
-    "forums.remove": "buang"
+    "forums.remove": "buang",
+    "account.notKept": "peranti ini tidak dapat menyimpan log masuk anda, jadi anda perlu log masuk semula lain kali.",
+    "account.answerThere": "jawab dalam pelayar"
   },
   "fil": {
     "forums.title": "mga forum",
@@ -258,7 +310,9 @@
     "forums.add": "thêm diễn đàn",
     "forums.address": "địa chỉ, ví dụ wempos-forum.com",
     "forums.about": "dùng được với mọi Wempo's Forum từ bản 1.0, và với Forum Classic.",
-    "forums.remove": "gỡ bỏ"
+    "forums.remove": "gỡ bỏ",
+    "account.notKept": "thiết bị này không lưu được đăng nhập của bạn, nên lần sau bạn sẽ phải đăng nhập lại.",
+    "account.answerThere": "trả lời trong trình duyệt"
   },
   "th": {
     "forums.title": "ฟอรัม",
@@ -277,28 +331,36 @@
     "forums.add": "フォーラムを追加",
     "forums.address": "アドレス（例: wempos-forum.com）",
     "forums.about": "1.0以降のすべてのWempo's ForumとForum Classicで使えます。",
-    "forums.remove": "削除"
+    "forums.remove": "削除",
+    "account.notKept": "この端末にログイン情報を保存できなかったので、次回はもう一度ログインが必要です。",
+    "account.answerThere": "ブラウザで答える"
   },
   "ko": {
     "forums.title": "포럼",
     "forums.add": "포럼 추가",
     "forums.address": "주소 (예: wempos-forum.com)",
     "forums.about": "1.0 이후의 모든 Wempo's Forum과 Forum Classic에서 쓸 수 있어요.",
-    "forums.remove": "삭제"
+    "forums.remove": "삭제",
+    "account.notKept": "이 기기에 로그인 정보를 저장하지 못해서 다음에는 다시 로그인해야 해요.",
+    "account.answerThere": "브라우저에서 답하기"
   },
   "zh-Hans": {
     "forums.title": "论坛",
     "forums.add": "添加论坛",
     "forums.address": "论坛地址，例如 wempos-forum.com",
     "forums.about": "支持 1.0 以来的所有 Wempo's Forum 以及 Forum Classic。",
-    "forums.remove": "移除"
+    "forums.remove": "移除",
+    "account.notKept": "这台设备没能保存你的登录状态，下次需要重新登录。",
+    "account.answerThere": "在浏览器中回答"
   },
   "zh-Hant": {
     "forums.title": "論壇",
     "forums.add": "新增論壇",
     "forums.address": "論壇網址，例如 wempos-forum.com",
     "forums.about": "支援 1.0 以來的所有 Wempo's Forum 以及 Forum Classic。",
-    "forums.remove": "移除"
+    "forums.remove": "移除",
+    "account.notKept": "這部裝置無法保存你的登入狀態，下次需要重新登入。",
+    "account.answerThere": "在瀏覽器中回答"
   },
   "sr-Latn": {
     "forums.title": "forumi",

@@ -51,6 +51,7 @@ fn cursor<'de, D: Deserializer<'de>>(from: D) -> Result<Option<String>, D::Error
 pub struct FeedRequest {
     board: Option<String>,
     newest: bool,
+    mine: bool,
     before: Option<String>,
     turn: u64,
 }
@@ -63,6 +64,7 @@ impl FeedRequest {
             .map_err(|error| ForumError::Network(error.to_string()))?;
         let asked = [
             ("board", self.board.as_deref()),
+            ("mine", self.mine.then_some("1")),
             ("sort", self.newest.then_some("new")),
             ("before", self.before.as_deref()),
         ];
@@ -99,6 +101,8 @@ pub struct Feed {
     pub board: Option<String>,
     /// The newest first, instead of where something last happened.
     pub newest: bool,
+    /// Only the member's own posts.
+    pub mine: bool,
     pub posts: Vec<Value>,
     next: Option<String>,
     pub status: Status,
@@ -122,7 +126,17 @@ impl Feed {
     }
 
     pub fn reload(&mut self) -> FeedRequest {
-        self.open(self.board.clone(), self.newest)
+        let mine = self.mine;
+        self.open(self.board.clone(), self.newest);
+        self.mine = mine;
+        self.request(None)
+    }
+
+    /// The member's own posts.
+    pub fn open_mine(&mut self) -> FeedRequest {
+        self.open(None, false);
+        self.mine = true;
+        self.request(None)
     }
 
     /// Nothing to ask when everything is here or already on its way.
@@ -177,6 +191,7 @@ impl Feed {
         FeedRequest {
             board: self.board.clone(),
             newest: self.newest,
+            mine: self.mine,
             before,
             turn: self.turn,
         }
@@ -242,15 +257,12 @@ mod tests {
         let mut feed = Feed::default();
         let request = feed.reload();
         feed.receive(&request, down());
-        assert_eq!(feed.status, Status::Failed("503: back in a bit".into()));
+        assert_eq!(feed.status, Status::Failed("back in a bit".into()));
         let again = feed.reload();
         feed.receive(&again, page(&[1], Some("x")));
         assert_eq!(feed.status, Status::Ready);
         let more = feed.load_more().expect("there is more");
-        assert_eq!(
-            feed.receive(&more, down()),
-            Some("503: back in a bit".into())
-        );
+        assert_eq!(feed.receive(&more, down()), Some("back in a bit".into()));
         assert_eq!(ids(&feed), [1], "the posts that are here stay");
         assert!(feed.load_more().is_some(), "and the next try can work");
     }

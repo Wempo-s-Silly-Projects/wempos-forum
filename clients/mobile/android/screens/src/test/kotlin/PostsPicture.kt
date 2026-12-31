@@ -84,6 +84,10 @@ class PostsPicture {
   @Test fun forums() = phone.snapshot { Posts("forums", dark = false) }
   @Test fun older() = phone.snapshot { Posts("oldPhone", dark = true) }
 
+  @Test fun door() = phone.snapshot { Posts("door", dark = false) }
+  @Test fun member() = phone.snapshot { Posts("member", dark = false) }
+  @Test fun answering() = phone.snapshot { Posts("answering", dark = true) }
+
   @Test fun gone() = phone.snapshot { Posts("gone", dark = false) }
   @Test fun failed() = phone.snapshot { Posts("failed", dark = false) }
 

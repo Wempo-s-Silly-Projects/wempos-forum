@@ -1,0 +1,219 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+//! What a member does: signing in, liking, voting and writing. The forum
+//! decides about all of it; this only knows how to ask, and what a post looks
+//! like while the answer is on its way.
+
+use std::fmt;
+
+use reqwest::Method;
+use serde_json::{json, Value};
+
+/// The longest a post or reply may be, as in `public/js/write/limits.js`.
+const MOST: usize = 4750;
+const MOST_FOR_STAFF: usize = 50_000;
+
+/// A password, a code or a session: it never ends up in a log by accident.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct Secret(pub String);
+
+impl fmt::Debug for Secret {
+    fn fmt(&self, out: &mut fmt::Formatter) -> fmt::Result {
+        out.write_str("Secret")
+    }
+}
+
+/// Where a text goes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum To {
+    /// A new post. Forums before 2.4.1 have no boards.
+    Board(Option<String>),
+    /// A reply to a post or to another reply, written on the page of `page`.
+    Reply { to: i64, page: i64 },
+}
+
+/// Something a member changes on the forum.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Change {
+    /// "like", "dislike", or None to take it back.
+    React {
+        post: i64,
+        value: Option<&'static str>,
+    },
+    Vote {
+        post: i64,
+        option: Option<i64>,
+    },
+    Write {
+        to: To,
+        body: String,
+        /// The same for every try, so a shaky connection can't post it twice.
+        key: String,
+    },
+}
+
+impl Change {
+    /// What to send: how, where and what.
+    pub fn request(&self) -> (Method, String, Option<Value>) {
+        match self {
+            Self::React { post, value } => {
+                let path = format!("/api/posts/{post}/reaction");
+                match value {
+                    Some(value) => (Method::PUT, path, Some(json!({ "value": value }))),
+                    None => (Method::DELETE, path, None),
+                }
+            }
+            Self::Vote { post, option } => {
+                let path = format!("/api/posts/{post}/poll");
+                match option {
+                    Some(option) => (Method::PUT, path, Some(json!({ "optionId": option }))),
+                    None => (Method::DELETE, path, None),
+                }
+            }
+            Self::Write { to, body, .. } => match to {
+                To::Board(board) => {
+                    let mut post = json!({ "body": body });
+                    if let Some(board) = board {
+                        post["board"] = json!(board);
+                    }
+                    (Method::POST, "/api/posts".into(), Some(post))
+                }
+                To::Reply { to, .. } => (
+                    Method::POST,
+                    format!("/api/posts/{to}/replies"),
+                    Some(json!({ "body": body })),
+                ),
+            },
+        }
+    }
+
+    pub fn key(&self) -> Option<&str> {
+        match self {
+            Self::Write { key, .. } => Some(key),
+            _ => None,
+        }
+    }
+}
+
+pub fn is_staff(member: &Value) -> bool {
+    matches!(member["role"].as_str(), Some("owner" | "admin"))
+}
+
+/// How long a member's text may be, and how long this one is. An emoji counts
+/// as two, the way the forum counts.
+pub fn length(text: &str, member: &Value) -> (usize, usize) {
+    let most = if is_staff(member) {
+        MOST_FOR_STAFF
+    } else {
+        MOST
+    };
+    (text.encode_utf16().count(), most)
+}
+
+/// A count the forum leaves out stays out.
+fn add(count: &mut Value, by: i64) {
+    if let Some(now) = count.as_i64() {
+        *count = json!((now + by).max(0));
+    }
+}
+
+/// The post as it is once the forum heard about this like. Answers what the
+/// member thought of it before.
+pub fn react(post: &mut Value, value: Option<&str>) -> Option<&'static str> {
+    let before = ["like", "dislike"]
+        .into_iter()
+        .find(|name| post["viewerReaction"] == *name);
+    for (name, count) in [("like", "likeCount"), ("dislike", "dislikeCount")] {
+        let is = i64::from(value == Some(name));
+        add(&mut post[count], is - i64::from(before == Some(name)));
+    }
+    post["viewerReaction"] = json!(value);
+    before
+}
+
+/// The same for a vote. Answers the choice from before.
+pub fn vote(post: &mut Value, option: Option<i64>) -> Option<i64> {
+    let poll = &mut post["poll"];
+    let before = poll["viewerOption"].as_i64();
+    if !poll.is_object() || before == option {
+        return before;
+    }
+    for choice in poll["options"].as_array_mut().into_iter().flatten() {
+        let id = choice["id"].as_i64();
+        let by = i64::from(id == option) - i64::from(id == before);
+        add(&mut choice["count"], by);
+    }
+    let by = i64::from(option.is_some()) - i64::from(before.is_some());
+    add(&mut poll["totalVotes"], by);
+    poll["viewerOption"] = json!(option);
+    before
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_secret_is_not_in_what_gets_printed() {
+        assert_eq!(format!("{:?}", Secret("hunter2".into())), "Secret");
+    }
+
+    #[test]
+    fn liking_disliking_and_taking_it_back() {
+        let mut post = json!({ "likeCount": 2, "dislikeCount": 1, "viewerReaction": null });
+        assert_eq!(react(&mut post, Some("like")), None);
+        assert_eq!(react(&mut post, Some("dislike")), Some("like"));
+        assert_eq!(
+            post,
+            json!({ "likeCount": 2, "dislikeCount": 2, "viewerReaction": "dislike" })
+        );
+        react(&mut post, None);
+        assert_eq!(post["dislikeCount"], 1);
+        let mut quiet = json!({ "viewerReaction": null });
+        react(&mut quiet, Some("like"));
+        assert!(quiet["likeCount"].is_null(), "no count, no made-up one");
+    }
+
+    #[test]
+    fn moving_a_vote_counts_it_once() {
+        let mut post = json!({ "poll": { "totalVotes": 3, "viewerOption": null,
+            "options": [{ "id": 1, "count": 2 }, { "id": 2, "count": 1 }] } });
+        assert_eq!(vote(&mut post, Some(1)), None);
+        assert_eq!(vote(&mut post, Some(2)), Some(1));
+        let poll = &post["poll"];
+        assert_eq!(
+            (&poll["totalVotes"], &poll["options"][1]["count"]),
+            (&json!(4), &json!(2))
+        );
+        assert_eq!(vote(&mut post, None), Some(2));
+        assert_eq!(post["poll"]["totalVotes"], 3);
+        assert_eq!(vote(&mut json!({ "id": 1 }), Some(2)), None, "no poll");
+    }
+
+    #[test]
+    fn a_text_is_counted_like_the_forum_does() {
+        assert_eq!(
+            length("hi \u{1f438}", &json!({ "role": "member" })),
+            (5, MOST)
+        );
+        assert_eq!(length("", &json!({ "role": "owner" })).1, MOST_FOR_STAFF);
+    }
+}

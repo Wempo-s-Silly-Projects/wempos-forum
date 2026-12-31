@@ -83,8 +83,17 @@ clients/screens/posts.js + posts.css
 - `node --test clients/core/*.native.js clients/screens/*.native.js clients/wempiler/tests/*.native.js`
   (not part of `pnpm test`) builds real Rust, Kotlin and Swift programs and compares their answers with
   JavaScript's. A language whose compiler isn't installed is skipped.
-- So far there's one screen, the post list, and it only reads: nobody is signed
-  in, and a post, a profile or the search opens in the browser.
+- What works in the desktop app: reading, searching, signing in with the second
+  step, liking, voting, and writing posts and replies. A profile, the alerts, the
+  settings and making an account open in the browser.
+- Who's signed in: `src/session/account.rs` has the requests, `src/member.rs` what
+  a member can change. The session goes where the computer keeps passwords (the
+  macOS keychain, Windows Credential Manager, or the Secret Service on Linux) and
+  never in a file; without one of those you sign in again each time, and the app
+  says so. Texts you didn't send yet are in `settings.json` until you send them or
+  sign out.
+- The questions about age and country before a first post are only asked on the
+  website. The app sends people there.
 - iOS: the translated Swift is compiled and tested on Linux, but SwiftUI needs
   a Mac, so `runtime/swiftui` has never been built or seen on a screen.
 

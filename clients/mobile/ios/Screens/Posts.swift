@@ -21,7 +21,7 @@
 // Made from clients/screens/posts.js by clients/screens/build.js. Change that file, not this one.
 public enum PostsScreen {
   private static func ICONS() -> Value {
-    return Js.object([("home", Js.text("")), ("list", Js.text("")), ("bell", Js.text("")), ("logout", Js.text("")), ("dots", Js.text("")), ("sun", Js.text("")), ("moon", Js.text("")), ("magnifier", Js.text("")), ("mark", Js.text("")), ("lightbulb", Js.text("")), ("trophy", Js.text("")), ("scroll", Js.text("")), ("tag", Js.text("")), ("thumbUp", Js.text("")), ("thumbDown", Js.text("")), ("eye", Js.text("")), ("chat", Js.text("")), ("open", Js.text("")), ("link", Js.text("")), ("pin", Js.text("")), ("image", Js.text("")), ("lock", Js.text("")), ("languages", Js.text("")), ("poll", Js.text("")), ("person", Js.text("")), ("back", Js.text("")), ("forward", Js.text("")), ("cross", Js.text("")), ("flag", Js.text("")), ("reply", Js.text("")), ("quote", Js.text("")), ("shield", Js.text("")), ("share", Js.text("")), ("signIn", Js.text("")), ("refresh", Js.text("")), ("up", Js.text("")), ("down", Js.text("")), ("history", Js.text("")), ("arrowUp", Js.text("")), ("arrowDown", Js.text("")), ("compass", Js.text("")), ("personRound", Js.text("")), ("award", Js.text("")), ("check", Js.text("")), ("activity", Js.text("")), ("clock", Js.text("")), ("calendar", Js.text("")), ("sort", Js.text("")), ("chats", Js.text("")), ("people", Js.text("")), ("newspaper", Js.text("")), ("hourglass", Js.text("")), ("warning", Js.text("")), ("inbox", Js.text("")), ("loader", Js.text("")), ("puzzle", Js.text("")), ("palette", Js.text("")), ("question", Js.text("")), ("megaphone", Js.text("")), ("hash", Js.text("")), ("code", Js.text("")), ("page", Js.text("")), ("scale", Js.text("")), ("globe", Js.text("")), ("sparkles", Js.text("")), ("keyboard", Js.text("")), ("funnel", Js.text(""))])
+    return Js.object([("home", Js.text("")), ("list", Js.text("")), ("bell", Js.text("")), ("logout", Js.text("")), ("dots", Js.text("")), ("sun", Js.text("")), ("moon", Js.text("")), ("magnifier", Js.text("")), ("mark", Js.text("")), ("lightbulb", Js.text("")), ("trophy", Js.text("")), ("scroll", Js.text("")), ("tag", Js.text("")), ("thumbUp", Js.text("")), ("thumbDown", Js.text("")), ("eye", Js.text("")), ("chat", Js.text("")), ("open", Js.text("")), ("link", Js.text("")), ("pin", Js.text("")), ("image", Js.text("")), ("lock", Js.text("")), ("languages", Js.text("")), ("poll", Js.text("")), ("person", Js.text("")), ("back", Js.text("")), ("forward", Js.text("")), ("cross", Js.text("")), ("flag", Js.text("")), ("reply", Js.text("")), ("quote", Js.text("")), ("shield", Js.text("")), ("share", Js.text("")), ("signIn", Js.text("")), ("refresh", Js.text("")), ("up", Js.text("")), ("down", Js.text("")), ("history", Js.text("")), ("arrowUp", Js.text("")), ("arrowDown", Js.text("")), ("compass", Js.text("")), ("personRound", Js.text("")), ("award", Js.text("")), ("check", Js.text("")), ("activity", Js.text("")), ("clock", Js.text("")), ("calendar", Js.text("")), ("sort", Js.text("")), ("chats", Js.text("")), ("people", Js.text("")), ("newspaper", Js.text("")), ("hourglass", Js.text("")), ("warning", Js.text("")), ("inbox", Js.text("")), ("loader", Js.text("")), ("puzzle", Js.text("")), ("palette", Js.text("")), ("question", Js.text("")), ("megaphone", Js.text("")), ("hash", Js.text("")), ("code", Js.text("")), ("page", Js.text("")), ("scale", Js.text("")), ("globe", Js.text("")), ("sparkles", Js.text("")), ("keyboard", Js.text("")), ("funnel", Js.text("")), ("pen", Js.text("")), ("key", Js.text("")), ("newPerson", Js.text("")), ("undo", Js.text(""))])
   }
 
   private static func TAG_ICONS() -> Value {
@@ -217,27 +217,45 @@ public enum PostsScreen {
     })]))
   }
 
-  private static func poll(_ given16_: Value) -> Value {
+  private static func pollRow(_ post: Value, _ given16_: Value, _ given18_: Value) -> Value {
     let from17_ = given16_
-    let question = Js.get(from17_, Js.text("question"))
-    let options = Js.get(from17_, Js.text("options"))
-    let total = Js.get(from17_, Js.text("total"))
-    let when = Js.get(from17_, Js.text("note"))
-    return Js.el(Js.text("div"), Js.object([("class", Js.text("poll"))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("poll-question"))]), Js.list([icon(Js.get(ICONS(), Js.text("poll"))), Js.el(Js.text("p"), Js.object([("class", Js.text("grow")), ("text", question)]), Js.list([]))])), Js.map(options, { (given18_: Value, unused1_: Value) -> Value in
-      let from19_ = given18_
-      let label = Js.get(from19_, Js.text("label"))
-      let count = Js.get(from19_, Js.text("count"))
-      let share = Js.get(from19_, Js.text("share"))
-      return Js.el(Js.text("div"), Js.object([("class", Js.text("poll-row"))]), Js.list([Js.el(Js.text("span"), Js.object([("class", Js.text("poll-label")), ("text", label)]), Js.list([])), Js.el(Js.text("div"), Js.object([("class", Js.text("poll-bar"))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("poll-fill")), ("style", Js.object([("width", share)]))]), Js.list([]))])), Js.el(Js.text("span"), Js.object([("class", Js.text("muted")), ("text", count)]), Js.list([])), Js.el(Js.text("span"), Js.object([("class", Js.text("poll-share")), ("text", share)]), Js.list([]))]))
-    }), Js.el(Js.text("div"), Js.object([("class", Js.text("poll-foot"))]), Js.list([Js.el(Js.text("span"), Js.object([("class", Js.text("said"))]), Js.list([countIcon(Js.get(ICONS(), Js.text("people"))), total])), Js.both(when, { Js.el(Js.text("span"), Js.object([("class", Js.text("said"))]), Js.list([countIcon(Js.get(ICONS(), Js.text("clock"))), when])) })]))]))
+    let id = Js.get(from17_, Js.text("id"))
+    let label = Js.get(from17_, Js.text("label"))
+    let count = Js.get(from17_, Js.text("count"))
+    let share = Js.get(from17_, Js.text("share"))
+    let mine = Js.get(from17_, Js.text("mine"))
+    let vote = Js.get(from17_, Js.text("vote"))
+    let from19_ = given18_
+    let words = Js.get(from19_, Js.text("words"))
+    let me = Js.get(from19_, Js.text("me"))
+    let inside = Js.list([Js.both(me, { Js.el(Js.text("div"), Js.object([("class", (mine.truthy ? Js.text("poll-mark poll-mine") : Js.text("poll-mark")))]), Js.list([Js.both(mine, { Js.el(Js.text("span"), Js.object([("class", Js.text("icon slip-icon")), ("text", Js.get(ICONS(), Js.text("check")))]), Js.list([])) })])) }), Js.el(Js.text("span"), Js.object([("class", Js.text("poll-label")), ("text", label)]), Js.list([])), Js.el(Js.text("div"), Js.object([("class", Js.text("poll-bar"))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("poll-fill")), ("style", Js.object([("width", share)]))]), Js.list([]))])), Js.both(mine, { Js.el(Js.text("span"), Js.object([("class", Js.text("chip")), ("text", Js.get(words, Js.text("polls.yourVote")))]), Js.list([])) }), Js.el(Js.text("span"), Js.object([("class", Js.text("muted")), ("text", count)]), Js.list([])), Js.el(Js.text("span"), Js.object([("class", Js.text("poll-share")), ("text", share)]), Js.list([]))])
+    if Js.either(Js.not(me), { Js.not(Js.get(Js.get(post, Js.text("poll")), Js.text("open"))) }).truthy {
+      return Js.el(Js.text("div"), Js.object([("class", Js.text("poll-row"))]), Js.list([inside]))
+    }
+    return Js.el(Js.text("button"), Js.object([("class", Js.text("poll-row poll-choice")), ("aria-label", vote), ("aria-pressed", mine), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("vote")), ("with", Js.list([Js.get(post, Js.text("id")), id]))])]))]))]), Js.list([inside]))
+  }
+
+  private static func poll(_ post: Value, _ state: Value) -> Value {
+    let from20_ = state
+    let words = Js.get(from20_, Js.text("words"))
+    let can = Js.get(from20_, Js.text("can"))
+    let from21_ = Js.get(post, Js.text("poll"))
+    let question = Js.get(from21_, Js.text("question"))
+    let options = Js.get(from21_, Js.text("options"))
+    let total = Js.get(from21_, Js.text("total"))
+    let when = Js.get(from21_, Js.text("note"))
+    let voted = Js.get(from21_, Js.text("voted"))
+    return Js.el(Js.text("div"), Js.object([("class", Js.text("poll"))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("poll-question"))]), Js.list([icon(Js.get(ICONS(), Js.text("poll"))), Js.el(Js.text("p"), Js.object([("class", Js.text("grow")), ("text", question)]), Js.list([]))])), Js.map(options, { (option: Value, unused1_: Value) -> Value in
+      return pollRow(post, option, state)
+    }), Js.el(Js.text("div"), Js.object([("class", Js.text("poll-foot"))]), Js.list([Js.el(Js.text("span"), Js.object([("class", Js.text("said"))]), Js.list([countIcon(Js.get(ICONS(), Js.text("people"))), total])), Js.both(when, { Js.el(Js.text("span"), Js.object([("class", Js.text("said"))]), Js.list([countIcon(Js.get(ICONS(), Js.text("clock"))), when])) })])), Js.both(voted, { Js.el(Js.text("p"), Js.object([("class", Js.text("muted small")), ("text", Js.get(words, Js.text("polls.changeHint")))]), Js.list([])) }), Js.both(Js.both(voted, { Js.get(can, Js.text("unvote")) }), { Js.el(Js.text("div"), Js.object([("class", Js.text("buttons"))]), Js.list([Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet small-button")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("vote")), ("with", Js.list([Js.get(post, Js.text("id")), Js.nothing()]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("undo"))), Js.get(words, Js.text("polls.unvote"))]))])) })]))
   }
 
   private static func history(_ post: Value, _ words: Value) -> Value {
-    return Js.el(Js.text("div"), Js.object([("class", Js.text("history"))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("box-title"))]), Js.list([countIcon(Js.get(ICONS(), Js.text("history"))), Js.get(words, Js.text("render.earlierVersions"))])), Js.both(Js.same(Js.get(Js.get(post, Js.text("history")), Js.text("length")), Js.number(0.0)), { Js.el(Js.text("p"), Js.object([("class", Js.text("muted")), ("text", Js.get(words, Js.text("render.noEarlierVersions")))]), Js.list([])) }), Js.map(Js.get(post, Js.text("history")), { (given20_: Value, unused1_: Value) -> Value in
-      let from21_ = given20_
-      let ago = Js.get(from21_, Js.text("ago"))
-      let full = Js.get(from21_, Js.text("full"))
-      let text = Js.get(from21_, Js.text("text"))
+    return Js.el(Js.text("div"), Js.object([("class", Js.text("history"))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("box-title"))]), Js.list([countIcon(Js.get(ICONS(), Js.text("history"))), Js.get(words, Js.text("render.earlierVersions"))])), Js.both(Js.same(Js.get(Js.get(post, Js.text("history")), Js.text("length")), Js.number(0.0)), { Js.el(Js.text("p"), Js.object([("class", Js.text("muted")), ("text", Js.get(words, Js.text("render.noEarlierVersions")))]), Js.list([])) }), Js.map(Js.get(post, Js.text("history")), { (given22_: Value, unused1_: Value) -> Value in
+      let from23_ = given22_
+      let ago = Js.get(from23_, Js.text("ago"))
+      let full = Js.get(from23_, Js.text("full"))
+      let text = Js.get(from23_, Js.text("text"))
       return Js.el(Js.text("div"), Js.object([("class", Js.text("history-version"))]), Js.list([Js.el(Js.text("span"), Js.object([("class", Js.text("time")), ("title", full), ("text", ago)]), Js.list([])), Js.el(Js.text("p"), Js.object([("class", Js.text("words"))]), Js.list([text]))]))
     })]))
   }
@@ -246,36 +264,38 @@ public enum PostsScreen {
     return Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet")), ("title", Js.get(words, Js.text("render.openPost"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([Js.get(post, Js.text("href"))]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("open"))), Js.get(words, Js.text("feed.openThread"))]))
   }
 
-  private static func reaction(_ letter: Value, _ label: Value, _ count: Value, _ heat: Value) -> Value {
+  private static func reaction(_ post: Value, _ value: Value, _ label: Value, _ count: Value, _ heat: Value) -> Value {
     let name = (Js.same(count, Js.nothing()).truthy ? label : Js.glue(Js.list([label, Js.text(" ("), count, Js.text(")")])))
-    return Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet")), ("disabled", Js.yes()), ("aria-label", name), ("title", name)]), Js.list([countIcon(letter), Js.both(Js.different(count, Js.nothing()), { Js.el(Js.text("span"), Js.object([("class", (heat.truthy ? Js.glue(Js.list([Js.text("heat-"), heat])) : Js.text(""))), ("text", count)]), Js.list([])) })]))
+    let chosen = Js.same(Js.get(post, Js.text("opinion")), value)
+    return Js.el(Js.text("button"), Js.object([("class", (chosen.truthy ? Js.text("button quiet chosen") : Js.text("button quiet"))), ("aria-pressed", chosen), ("aria-label", name), ("title", name), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("react")), ("with", Js.list([Js.get(post, Js.text("id")), value]))])]))]))]), Js.list([countIcon((Js.same(value, Js.text("like")).truthy ? Js.get(ICONS(), Js.text("thumbUp")) : Js.get(ICONS(), Js.text("thumbDown")))), Js.both(Js.different(count, Js.nothing()), { Js.el(Js.text("span"), Js.object([("class", (heat.truthy ? Js.glue(Js.list([Js.text("heat-"), heat])) : Js.text(""))), ("text", count)]), Js.list([])) })]))
   }
 
-  private static func buttons(_ post: Value, _ given22_: Value, _ given24_: Value) -> Value {
-    let from23_ = given22_
-    let toggle = Js.get(from23_, Js.text("toggle"))
-    let opened = Js.get(from23_, Js.text("opened"))
+  private static func buttons(_ post: Value, _ given24_: Value, _ given26_: Value) -> Value {
     let from25_ = given24_
-    let words = Js.get(from25_, Js.text("words"))
-    let room = Js.get(from25_, Js.text("room"))
-    let copied = Js.get(from25_, Js.text("copied"))
-    let thread = Js.get(from25_, Js.text("thread"))
+    let toggle = Js.get(from25_, Js.text("toggle"))
+    let opened = Js.get(from25_, Js.text("opened"))
+    let answers = Js.get(from25_, Js.text("answers"))
+    let from27_ = given26_
+    let words = Js.get(from27_, Js.text("words"))
+    let room = Js.get(from27_, Js.text("room"))
+    let copied = Js.get(from27_, Js.text("copied"))
+    let thread = Js.get(from27_, Js.text("thread"))
     let starts = Js.both(Js.both(thread, { Js.get(thread, Js.text("post")) }), { Js.same(Js.get(Js.get(thread, Js.text("post")), Js.text("id")), Js.get(post, Js.text("id"))) })
     let opens = Js.both(Js.not(starts), { Js.either(Js.different(room, Js.text("phone")), { thread }) })
-    return Js.el(Js.text("div"), Js.object([("class", Js.text("buttons"))]), Js.list([reaction(Js.get(ICONS(), Js.text("thumbUp")), Js.get(words, Js.text("render.like")), Js.get(post, Js.text("likes")), Js.get(post, Js.text("likeHeat"))), reaction(Js.get(ICONS(), Js.text("thumbDown")), Js.get(words, Js.text("render.dislike")), Js.get(post, Js.text("dislikes")), Js.nothing()), Js.both(Js.different(Js.get(post, Js.text("views")), Js.nothing()), { Js.el(Js.text("div"), Js.object([("class", Js.text("button quiet")), ("aria-label", Js.glue(Js.list([Js.get(words, Js.text("render.views")), Js.text(" ("), Js.get(post, Js.text("views")), Js.text(")")]))), ("title", Js.get(words, Js.text("render.views")))]), Js.list([countIcon(Js.get(ICONS(), Js.text("eye"))), Js.el(Js.text("span"), Js.object([("class", (Js.get(post, Js.text("viewHeat")).truthy ? Js.glue(Js.list([Js.text("heat-"), Js.get(post, Js.text("viewHeat"))])) : Js.text(""))), ("text", Js.get(post, Js.text("views")))]), Js.list([]))])) }), Js.both(Js.more(Js.get(post, Js.text("replies")), Js.number(0.0)), { Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet")), ("aria-label", Js.glue(Js.list([Js.get(words, Js.text("render.replies")), Js.text(" ("), Js.get(post, Js.text("replies")), Js.text(")")]))), ("title", Js.get(words, Js.text("render.replies"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([Js.get(post, Js.text("href"))]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("chat"))), Js.get(post, Js.text("replies"))])) }), Js.both(starts, { Js.el(Js.text("button"), Js.object([("class", Js.text("button secondary")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("copyLink")), ("with", Js.list([Js.get(post, Js.text("id"))]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("share"))), Js.get(words, Js.text("share.button"))])) }), Js.both(opens, { openButton(post, words) }), Js.both(toggle, { Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("toggleReplies")), ("with", Js.list([Js.get(post, Js.text("id"))]))])]))]))]), Js.list([countIcon((opened.truthy ? Js.get(ICONS(), Js.text("up")) : Js.get(ICONS(), Js.text("down")))), toggle])) }), Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet icon-button")), ("aria-label", Js.get(words, Js.text("threadActions.more"))), ("title", Js.get(words, Js.text("threadActions.more"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openMenu")), ("with", Js.list([Js.get(post, Js.text("id"))]))])]))]))]), Js.list([icon(Js.get(ICONS(), Js.text("dots")))])), Js.both(Js.same(copied, Js.get(post, Js.text("id"))), { Js.el(Js.text("span"), Js.object([("class", Js.text("said"))]), Js.list([countIcon(Js.get(ICONS(), Js.text("check"))), Js.get(words, Js.text("render.linkCopied"))])) })]))
+    return Js.el(Js.text("div"), Js.object([("class", Js.text("buttons"))]), Js.list([reaction(post, Js.text("like"), Js.get(words, Js.text("render.like")), Js.get(post, Js.text("likes")), Js.get(post, Js.text("likeHeat"))), reaction(post, Js.text("dislike"), Js.get(words, Js.text("render.dislike")), Js.get(post, Js.text("dislikes")), Js.nothing()), Js.both(Js.different(Js.get(post, Js.text("views")), Js.nothing()), { Js.el(Js.text("div"), Js.object([("class", Js.text("button quiet")), ("aria-label", Js.glue(Js.list([Js.get(words, Js.text("render.views")), Js.text(" ("), Js.get(post, Js.text("views")), Js.text(")")]))), ("title", Js.get(words, Js.text("render.views")))]), Js.list([countIcon(Js.get(ICONS(), Js.text("eye"))), Js.el(Js.text("span"), Js.object([("class", (Js.get(post, Js.text("viewHeat")).truthy ? Js.glue(Js.list([Js.text("heat-"), Js.get(post, Js.text("viewHeat"))])) : Js.text(""))), ("text", Js.get(post, Js.text("views")))]), Js.list([]))])) }), Js.both(Js.more(Js.get(post, Js.text("replies")), Js.number(0.0)), { Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet")), ("aria-label", Js.glue(Js.list([Js.get(words, Js.text("render.replies")), Js.text(" ("), Js.get(post, Js.text("replies")), Js.text(")")]))), ("title", Js.get(words, Js.text("render.replies"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([Js.get(post, Js.text("href"))]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("chat"))), Js.get(post, Js.text("replies"))])) }), Js.both(starts, { Js.el(Js.text("button"), Js.object([("class", Js.text("button secondary")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("copyLink")), ("with", Js.list([Js.get(post, Js.text("id"))]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("share"))), Js.get(words, Js.text("share.button"))])) }), Js.both(opens, { openButton(post, words) }), Js.both(answers, { Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("answer")), ("with", Js.list([Js.get(post, Js.text("id"))]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("reply"))), Js.get(words, Js.text("common.reply"))])) }), Js.both(toggle, { Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("toggleReplies")), ("with", Js.list([Js.get(post, Js.text("id"))]))])]))]))]), Js.list([countIcon((opened.truthy ? Js.get(ICONS(), Js.text("up")) : Js.get(ICONS(), Js.text("down")))), toggle])) }), Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet icon-button")), ("aria-label", Js.get(words, Js.text("threadActions.more"))), ("title", Js.get(words, Js.text("threadActions.more"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openMenu")), ("with", Js.list([Js.get(post, Js.text("id"))]))])]))]))]), Js.list([icon(Js.get(ICONS(), Js.text("dots")))])), Js.both(Js.same(copied, Js.get(post, Js.text("id"))), { Js.el(Js.text("span"), Js.object([("class", Js.text("said"))]), Js.list([countIcon(Js.get(ICONS(), Js.text("check"))), Js.get(words, Js.text("render.linkCopied"))])) })]))
   }
 
   private static func card(_ post: Value, _ about: Value, _ state: Value) -> Value {
-    let from26_ = about
-    let index = Js.get(from26_, Js.text("index"))
-    let fresh = Js.get(from26_, Js.text("fresh"))
-    let from27_ = state
-    let words = Js.get(from27_, Js.text("words"))
-    let wide = Js.get(from27_, Js.text("wide"))
-    let thread = Js.get(from27_, Js.text("thread"))
+    let from28_ = about
+    let index = Js.get(from28_, Js.text("index"))
+    let fresh = Js.get(from28_, Js.text("fresh"))
+    let from29_ = state
+    let words = Js.get(from29_, Js.text("words"))
+    let wide = Js.get(from29_, Js.text("wide"))
+    let thread = Js.get(from29_, Js.text("thread"))
     let here = Js.both(thread, { Js.same(Js.get(thread, Js.text("at")), Js.get(post, Js.text("id"))) })
     let look = Js.glue(Js.list([Js.text("card "), (wide.truthy ? Js.text("") : Js.text("card-narrow")), Js.text(" "), (Js.get(post, Js.text("hidden")).truthy ? Js.text("card-hidden") : Js.text("")), Js.text(" "), (fresh.truthy ? Js.text("strip-new") : Js.get(STRIPS(), Js.remainder(index, Js.number(3.0)))), Js.text(" "), (here.truthy ? Js.text("card-here") : Js.text(""))]))
-    let inside = Js.list([Js.el(Js.text("div"), Js.object([("class", (wide.truthy ? Js.text("top-line") : Js.text("top-line top-line-narrow")))]), Js.list([byline(post, words), marks(post, words), Js.both(fresh, { Js.el(Js.text("span"), Js.object([("class", Js.text("new-chip")), ("text", Js.get(words, Js.text("catchUp.newChip")))]), Js.list([])) })])), Js.both(Js.get(post, Js.text("notice")), { note(Js.get(ICONS(), Js.text("hourglass")), Js.get(post, Js.text("notice")), Js.text("note-red")) }), written(post, words), Js.both(Js.get(post, Js.text("inReplyTo")), { Js.el(Js.text("button"), Js.object([("class", Js.text("in-reply-to")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([Js.get(Js.get(post, Js.text("inReplyTo")), Js.text("href"))]))])]))]))]), Js.list([icon(Js.get(ICONS(), Js.text("reply"))), Js.el(Js.text("span"), Js.object([("class", Js.text("two-lines grow")), ("text", Js.get(Js.get(post, Js.text("inReplyTo")), Js.text("text")))]), Js.list([]))])) }), Js.both(Js.more(Js.get(Js.get(post, Js.text("pictures")), Js.text("length")), Js.number(0.0)), { pictures(post, words) }), Js.both(Js.more(Js.get(Js.get(post, Js.text("latestReplies")), Js.text("length")), Js.number(0.0)), { replies(post, words) }), Js.both(Js.get(post, Js.text("poll")), { poll(Js.get(post, Js.text("poll"))) }), buttons(post, about, state), Js.both(Js.get(post, Js.text("history")), { history(post, words) })])
+    let inside = Js.list([Js.el(Js.text("div"), Js.object([("class", (wide.truthy ? Js.text("top-line") : Js.text("top-line top-line-narrow")))]), Js.list([byline(post, words), marks(post, words), Js.both(fresh, { Js.el(Js.text("span"), Js.object([("class", Js.text("new-chip")), ("text", Js.get(words, Js.text("catchUp.newChip")))]), Js.list([])) })])), Js.both(Js.get(post, Js.text("notice")), { note(Js.get(ICONS(), Js.text("hourglass")), Js.get(post, Js.text("notice")), Js.text("note-red")) }), written(post, words), Js.both(Js.get(post, Js.text("inReplyTo")), { Js.el(Js.text("button"), Js.object([("class", Js.text("in-reply-to")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([Js.get(Js.get(post, Js.text("inReplyTo")), Js.text("href"))]))])]))]))]), Js.list([icon(Js.get(ICONS(), Js.text("reply"))), Js.el(Js.text("span"), Js.object([("class", Js.text("two-lines grow")), ("text", Js.get(Js.get(post, Js.text("inReplyTo")), Js.text("text")))]), Js.list([]))])) }), Js.both(Js.more(Js.get(Js.get(post, Js.text("pictures")), Js.text("length")), Js.number(0.0)), { pictures(post, words) }), Js.both(Js.more(Js.get(Js.get(post, Js.text("latestReplies")), Js.text("length")), Js.number(0.0)), { replies(post, words) }), Js.both(Js.get(post, Js.text("poll")), { poll(post, state) }), buttons(post, about, state), Js.both(Js.get(post, Js.text("history")), { history(post, words) })])
     if Js.either(wide, { thread }).truthy {
       return Js.el(Js.text("article"), Js.object([("id", Js.glue(Js.list([Js.text("post-"), Js.get(post, Js.text("id"))]))), ("class", look), ("on", Js.object([("contextmenu", Js.list([Js.object([("do", Js.text("openMenu")), ("with", Js.list([Js.get(post, Js.text("id"))]))])]))]))]), Js.list([inside]))
     }
@@ -286,64 +306,66 @@ public enum PostsScreen {
     return Js.el(Js.text("span"), Js.object([("class", Js.text("slip-count")), ("aria-label", Js.glue(Js.list([label, Js.text(" ("), count, Js.text(")")])))]), Js.list([Js.el(Js.text("span"), Js.object([("class", Js.text("icon slip-icon")), ("text", letter)]), Js.list([])), Js.el(Js.text("span"), Js.object([("text", count)]), Js.list([]))]))
   }
 
-  private static func slip(_ post: Value, _ index: Value, _ given28_: Value) -> Value {
-    let from29_ = given28_
-    let words = Js.get(from29_, Js.text("words"))
-    let thread = Js.get(from29_, Js.text("thread"))
-    let copied = Js.get(from29_, Js.text("copied"))
-    let from30_ = post
-    let author = Js.get(from30_, Js.text("author"))
+  private static func slip(_ post: Value, _ index: Value, _ given30_: Value) -> Value {
+    let from31_ = given30_
+    let words = Js.get(from31_, Js.text("words"))
+    let thread = Js.get(from31_, Js.text("thread"))
+    let copied = Js.get(from31_, Js.text("copied"))
+    let from32_ = post
+    let author = Js.get(from32_, Js.text("author"))
     let open_ = Js.both(thread, { Js.same(Js.get(thread, Js.text("id")), Js.get(post, Js.text("id"))) })
     return Js.el(Js.text("article"), Js.object([("id", Js.glue(Js.list([Js.text("slip-"), Js.get(post, Js.text("id"))]))), ("class", Js.glue(Js.list([Js.text("slip "), (Js.get(post, Js.text("hidden")).truthy ? Js.text("card-hidden") : Js.text("")), Js.text(" "), (open_.truthy ? Js.text("slip-open") : Js.get(STRIPS(), Js.remainder(index, Js.number(3.0))))]))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("pick")), ("with", Js.list([Js.get(post, Js.text("id"))]))])])), ("contextmenu", Js.list([Js.object([("do", Js.text("openMenu")), ("with", Js.list([Js.get(post, Js.text("id"))]))])]))]))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("slip-top"))]), Js.list([Js.both(author, { Js.el(Js.text("div"), Js.object([]), Js.list([avatar(author, Js.text("avatar-slip")), Js.both(Js.get(author, Js.text("crowned")), { Js.el(Js.text("img"), Js.object([("class", Js.text("crown crown-slip")), ("src", CROWN()), ("alt", Js.text(""))]), Js.list([])) })])) }), Js.el(Js.text("span"), Js.object([("class", Js.text("slip-name")), ("text", (author.truthy ? Js.get(author, Js.text("name")) : Js.get(words, Js.text("render.removedAccount"))))]), Js.list([])), Js.el(Js.text("span"), Js.object([("class", Js.text("slip-time")), ("title", Js.get(post, Js.text("full"))), ("text", Js.get(post, Js.text("ago")))]), Js.list([]))])), Js.el(Js.text("p"), Js.object([("class", Js.text("slip-text")), ("text", Js.get(post, Js.text("gist")))]), Js.list([])), Js.el(Js.text("div"), Js.object([("class", Js.text("slip-marks"))]), Js.list([Js.both(Js.get(post, Js.text("rank")), { Js.el(Js.text("span"), Js.object([("class", Js.text("rank")), ("text", Js.glue(Js.list([Js.text("#"), Js.get(post, Js.text("rank"))])))]), Js.list([])) }), Js.both(Js.get(post, Js.text("pinned")), { Js.el(Js.text("span"), Js.object([("class", Js.text("icon slip-icon pinned")), ("text", Js.get(ICONS(), Js.text("pin"))), ("aria-label", Js.get(words, Js.text("render.pinned")))]), Js.list([])) }), Js.both(Js.get(post, Js.text("locked")), { Js.el(Js.text("span"), Js.object([("class", Js.text("icon slip-icon")), ("text", Js.get(ICONS(), Js.text("lock"))), ("aria-label", Js.get(words, Js.text("threadLock.note")))]), Js.list([])) }), Js.both(Js.more(Js.get(Js.get(post, Js.text("pictures")), Js.text("length")), Js.number(0.0)), { Js.el(Js.text("span"), Js.object([("class", Js.text("icon slip-icon")), ("text", Js.get(ICONS(), Js.text("image")))]), Js.list([])) }), Js.both(Js.get(post, Js.text("poll")), { Js.el(Js.text("span"), Js.object([("class", Js.text("icon slip-icon")), ("text", Js.get(ICONS(), Js.text("poll")))]), Js.list([])) }), Js.both(Js.get(post, Js.text("decided")), { Js.el(Js.text("span"), Js.object([("class", Js.glue(Js.list([Js.text("chip decided-"), Js.get(post, Js.text("decided"))]))), ("text", Js.get(words, (Js.same(Js.get(post, Js.text("decided")), Js.text("resolved")).truthy ? Js.text("render.resolved") : Js.text("render.declined"))))]), Js.list([])) }), Js.both(Js.different(Js.get(post, Js.text("likes")), Js.nothing()), { slipCount(Js.get(ICONS(), Js.text("thumbUp")), Js.get(words, Js.text("render.like")), Js.get(post, Js.text("likes"))) }), slipCount(Js.get(ICONS(), Js.text("chat")), Js.get(words, Js.text("render.replies")), Js.get(post, Js.text("replies"))), Js.both(Js.same(copied, Js.get(post, Js.text("id"))), { Js.el(Js.text("span"), Js.object([("class", Js.text("said"))]), Js.list([countIcon(Js.get(ICONS(), Js.text("check"))), Js.get(words, Js.text("render.linkCopied"))])) })]))]))
   }
 
   private static func inList(_ post: Value, _ index: Value, _ state: Value) -> Value {
-    return (Js.same(Js.get(state, Js.text("room")), Js.text("three")).truthy ? slip(post, index, state) : card(post, Js.object([("index", index), ("toggle", Js.nothing()), ("fresh", Js.no())]), state))
+    return (Js.same(Js.get(state, Js.text("room")), Js.text("three")).truthy ? slip(post, index, state) : card(post, Js.object([("index", index), ("toggle", Js.nothing()), ("opened", Js.no()), ("answers", Js.no()), ("fresh", Js.no())]), state))
   }
 
   private static func tape() -> Value {
     return Js.el(Js.text("div"), Js.object([("class", Js.text("tape"))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("tape-end"))]), Js.list([])), Js.el(Js.text("div"), Js.object([("class", Js.text("tape-end"))]), Js.list([]))]))
   }
 
-  private static func introduction(_ given31_: Value) -> Value {
-    let from32_ = given31_
-    let words = Js.get(from32_, Js.text("words"))
-    let wide = Js.get(from32_, Js.text("wide"))
-    let lively = Js.get(from32_, Js.text("lively"))
-    return Js.el(Js.text("section"), Js.object([("class", (wide.truthy ? Js.text("intro") : Js.text("intro intro-narrow")))]), Js.list([tape(), Js.el(Js.text("h1"), Js.object([("class", (wide.truthy ? Js.text("intro-title") : Js.text("intro-title intro-title-narrow"))), ("data-enter", Js.both(lively, { Js.text("type") })), ("text", Js.get(words, Js.text("feed.introTitle")))]), Js.list([])), Js.el(Js.text("p"), Js.object([("class", Js.text("intro-text")), ("text", Js.get(words, Js.text("intro.welcome")))]), Js.list([])), Js.both(wide, { Js.el(Js.text("div"), Js.object([("class", Js.text("tags"))]), Js.list([Js.map(Js.list([Js.text("intro.interestOnline"), Js.text("intro.interestThemes"), Js.text("intro.interestFlairs"), Js.text("intro.interestBanners"), Js.text("intro.interestMore")]), { (word: Value, index: Value) -> Value in
-      return Js.el(Js.text("span"), Js.object([("class", Js.glue(Js.list([Js.text("tag "), Js.fallback(Js.get(TAG_LOOKS(), index), { Js.text("") })])))]), Js.list([countIcon(Js.get(TAG_ICONS(), index)), Js.get(words, word)]))
-    })])) }), Js.both(Js.not(wide), { Js.el(Js.text("button"), Js.object([("class", Js.text("button primary panel-button")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([SIGN_IN()]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("signIn"))), Js.get(words, Js.text("common.signIn"))])) }), Js.el(Js.text("span"), Js.object([("class", (wide.truthy ? Js.text("doodle doodle-wide") : Js.text("doodle doodle-narrow"))), ("text", Js.text(":3"))]), Js.list([]))]))
-  }
-
-  private static func door(_ given33_: Value) -> Value {
+  private static func introduction(_ given33_: Value) -> Value {
     let from34_ = given33_
     let words = Js.get(from34_, Js.text("words"))
-    return Js.el(Js.text("section"), Js.object([("class", Js.text("panel"))]), Js.list([heading(Js.get(ICONS(), Js.text("chat")), Js.get(words, Js.text("auth.doorTitle")), Js.text("panel-title")), Js.el(Js.text("p"), Js.object([("class", Js.text("muted")), ("text", Js.get(words, Js.text("auth.signInBody")))]), Js.list([])), Js.el(Js.text("button"), Js.object([("class", Js.text("button primary panel-button")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([SIGN_IN()]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("signIn"))), Js.get(words, Js.text("common.signIn"))]))]))
+    let wide = Js.get(from34_, Js.text("wide"))
+    let lively = Js.get(from34_, Js.text("lively"))
+    let me = Js.get(from34_, Js.text("me"))
+    return Js.el(Js.text("section"), Js.object([("class", (wide.truthy ? Js.text("intro") : Js.text("intro intro-narrow")))]), Js.list([tape(), Js.el(Js.text("h1"), Js.object([("class", (wide.truthy ? Js.text("intro-title") : Js.text("intro-title intro-title-narrow"))), ("data-enter", Js.both(lively, { Js.text("type") })), ("text", Js.get(words, Js.text("feed.introTitle")))]), Js.list([])), Js.el(Js.text("p"), Js.object([("class", Js.text("intro-text")), ("text", Js.get(words, Js.text("intro.welcome")))]), Js.list([])), Js.both(wide, { Js.el(Js.text("div"), Js.object([("class", Js.text("tags"))]), Js.list([Js.map(Js.list([Js.text("intro.interestOnline"), Js.text("intro.interestThemes"), Js.text("intro.interestFlairs"), Js.text("intro.interestBanners"), Js.text("intro.interestMore")]), { (word: Value, index: Value) -> Value in
+      return Js.el(Js.text("span"), Js.object([("class", Js.glue(Js.list([Js.text("tag "), Js.fallback(Js.get(TAG_LOOKS(), index), { Js.text("") })])))]), Js.list([countIcon(Js.get(TAG_ICONS(), index)), Js.get(words, word)]))
+    })])) }), Js.both(Js.both(Js.not(wide), { Js.not(me) }), { Js.el(Js.text("button"), Js.object([("class", Js.text("button primary panel-button")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([SIGN_IN()]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("signIn"))), Js.get(words, Js.text("common.signIn"))])) }), Js.el(Js.text("span"), Js.object([("class", (wide.truthy ? Js.text("doodle doodle-wide") : Js.text("doodle doodle-narrow"))), ("text", Js.text(":3"))]), Js.list([]))]))
+  }
+
+  private static func door(_ given35_: Value) -> Value {
+    let from36_ = given35_
+    let words = Js.get(from36_, Js.text("words"))
+    let me = Js.get(from36_, Js.text("me"))
+    return Js.both(Js.not(me), { Js.el(Js.text("section"), Js.object([("class", Js.text("panel"))]), Js.list([heading(Js.get(ICONS(), Js.text("chat")), Js.get(words, Js.text("auth.doorTitle")), Js.text("panel-title")), Js.el(Js.text("p"), Js.object([("class", Js.text("muted")), ("text", Js.get(words, Js.text("auth.signInBody")))]), Js.list([])), Js.el(Js.text("button"), Js.object([("class", Js.text("button primary panel-button")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([SIGN_IN()]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("signIn"))), Js.get(words, Js.text("common.signIn"))]))])) })
   }
 
   private static func view(_ letter: Value, _ label: Value, _ picked: Value, _ id: Value, _ wide: Value) -> Value {
     return Js.el(Js.text("button"), Js.object([("class", Js.glue(Js.list([Js.text("view "), (picked.truthy ? Js.text("picked") : Js.text("")), Js.text(" "), (wide.truthy ? Js.text("") : Js.text("view-narrow"))]))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openView")), ("with", Js.list([id]))])]))]))]), Js.list([countIcon(letter), label]))
   }
 
-  private static func views(_ given35_: Value) -> Value {
-    let from36_ = given35_
-    let words = Js.get(from36_, Js.text("words"))
-    let newest = Js.get(from36_, Js.text("newest"))
-    let wide = Js.get(from36_, Js.text("wide"))
-    let can = Js.get(from36_, Js.text("can"))
+  private static func views(_ given37_: Value) -> Value {
+    let from38_ = given37_
+    let words = Js.get(from38_, Js.text("words"))
+    let newest = Js.get(from38_, Js.text("newest"))
+    let wide = Js.get(from38_, Js.text("wide"))
+    let can = Js.get(from38_, Js.text("can"))
     return Js.both(Js.get(can, Js.text("sort")), { Js.el(Js.text("nav"), Js.object([("class", Js.text("views")), ("aria-label", Js.get(words, Js.text("feed.viewLabel")))]), Js.list([view(Js.get(ICONS(), Js.text("activity")), Js.get(words, Js.text("feed.viewActive")), Js.not(newest), Js.text("latest"), wide), view(Js.get(ICONS(), Js.text("clock")), Js.get(words, Js.text("feed.viewNewest")), newest, Js.text("new"), wide)])) })
   }
 
   private static func posts_(_ state: Value) -> Value {
-    let from37_ = state
-    let words = Js.get(from37_, Js.text("words"))
-    let status = Js.get(from37_, Js.text("status"))
-    let message = Js.get(from37_, Js.text("message"))
-    let posts = Js.get(from37_, Js.text("posts"))
-    let board = Js.get(from37_, Js.text("board"))
-    let hasMore = Js.get(from37_, Js.text("hasMore"))
-    let loadingMore = Js.get(from37_, Js.text("loadingMore"))
-    let ended = Js.get(from37_, Js.text("ended"))
+    let from39_ = state
+    let words = Js.get(from39_, Js.text("words"))
+    let status = Js.get(from39_, Js.text("status"))
+    let message = Js.get(from39_, Js.text("message"))
+    let posts = Js.get(from39_, Js.text("posts"))
+    let board = Js.get(from39_, Js.text("board"))
+    let hasMore = Js.get(from39_, Js.text("hasMore"))
+    let loadingMore = Js.get(from39_, Js.text("loadingMore"))
+    let ended = Js.get(from39_, Js.text("ended"))
     if Js.same(status, Js.text("loading")).truthy {
       return nothing(Js.get(ICONS(), Js.text("loader")), Js.get(words, Js.text("common.loading")))
     }
@@ -359,59 +381,59 @@ public enum PostsScreen {
     }), Js.both(hasMore, { Js.el(Js.text("button"), Js.object([("class", Js.text("button secondary older")), ("disabled", loadingMore), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("loadMore")), ("with", Js.list([]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("history"))), (loadingMore.truthy ? Js.get(words, Js.text("common.loading")) : older)])) }), Js.both(ended, { Js.el(Js.text("div"), Js.object([("class", Js.text("end"))]), Js.list([Js.el(Js.text("p"), Js.object([("text", Js.get(words, Js.text("feed.endOfFeed")))]), Js.list([])), Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("toTop")), ("with", Js.list([]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("arrowUp"))), Js.get(words, Js.text("feed.backToTop"))]))])) })])
   }
 
-  private static func glance(_ given38_: Value) -> Value {
-    let from39_ = given38_
-    let words = Js.get(from39_, Js.text("words"))
-    let thread = Js.get(from39_, Js.text("thread"))
-    return Js.el(Js.text("div"), Js.object([("class", Js.text("glance")), ("aria-label", Js.get(words, Js.text("glance.label")))]), Js.list([Js.el(Js.text("span"), Js.object([("class", Js.text("said"))]), Js.list([countIcon(Js.get(ICONS(), Js.text("people"))), Js.get(thread, Js.text("people"))])), Js.both(Js.get(thread, Js.text("top")), { Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet small-button")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("jumpTo")), ("with", Js.list([Js.get(Js.get(thread, Js.text("top")), Js.text("id"))]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("award"))), Js.get(Js.get(thread, Js.text("top")), Js.text("label"))])) })]))
-  }
-
-  private static func ways(_ given40_: Value) -> Value {
+  private static func glance(_ given40_: Value) -> Value {
     let from41_ = given40_
     let words = Js.get(from41_, Js.text("words"))
     let thread = Js.get(from41_, Js.text("thread"))
-    let from42_ = thread
-    let enough = Js.get(from42_, Js.text("enough"))
-    let byAuthor = Js.get(from42_, Js.text("byAuthor"))
-    let listed = Js.get(from42_, Js.text("listed"))
-    let jumping = Js.get(from42_, Js.text("jumping"))
-    let entries = Js.get(from42_, Js.text("entries"))
-    return Js.list([Js.both(Js.either(Js.either(enough, { byAuthor }), { listed }), { Js.el(Js.text("nav"), Js.object([("class", Js.text("jumps")), ("aria-label", Js.get(words, Js.text("outline.label")))]), Js.list([Js.el(Js.text("button"), Js.object([("class", (jumping.truthy ? Js.text("button quiet small-button button-open") : Js.text("button quiet small-button"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("toggleJumps")), ("with", Js.list([]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("compass"))), Js.get(words, Js.text("outline.toggle"))])), Js.both(jumping, { Js.el(Js.text("div"), Js.object([("class", Js.text("views"))]), Js.list([Js.both(enough, { Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet small-button")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("jumpToLatest")), ("with", Js.list([]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("arrowDown"))), Js.get(words, Js.text("post.latestReply"))])) }), Js.both(byAuthor, { Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet small-button")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("jumpToAuthor")), ("with", Js.list([]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("personRound"))), Js.get(words, Js.text("post.nextAuthorReply"))])) }), Js.both(enough, { Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet small-button")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("jumpTo")), ("with", Js.list([Js.get(Js.get(thread, Js.text("post")), Js.text("id"))]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("arrowUp"))), Js.get(words, Js.text("post.firstPost"))])) })])) }), Js.both(Js.more(Js.get(entries, Js.text("length")), Js.number(0.0)), { Js.el(Js.text("div"), Js.object([("class", Js.text("entries"))]), Js.list([Js.map(entries, { (given43_: Value, unused1_: Value) -> Value in
-      let from44_ = given43_
-      let id = Js.get(from44_, Js.text("id"))
-      let name = Js.get(from44_, Js.text("name"))
-      let ago = Js.get(from44_, Js.text("ago"))
+    return Js.el(Js.text("div"), Js.object([("class", Js.text("glance")), ("aria-label", Js.get(words, Js.text("glance.label")))]), Js.list([Js.el(Js.text("span"), Js.object([("class", Js.text("said"))]), Js.list([countIcon(Js.get(ICONS(), Js.text("people"))), Js.get(thread, Js.text("people"))])), Js.both(Js.get(thread, Js.text("top")), { Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet small-button")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("jumpTo")), ("with", Js.list([Js.get(Js.get(thread, Js.text("top")), Js.text("id"))]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("award"))), Js.get(Js.get(thread, Js.text("top")), Js.text("label"))])) })]))
+  }
+
+  private static func ways(_ given42_: Value) -> Value {
+    let from43_ = given42_
+    let words = Js.get(from43_, Js.text("words"))
+    let thread = Js.get(from43_, Js.text("thread"))
+    let from44_ = thread
+    let enough = Js.get(from44_, Js.text("enough"))
+    let byAuthor = Js.get(from44_, Js.text("byAuthor"))
+    let listed = Js.get(from44_, Js.text("listed"))
+    let jumping = Js.get(from44_, Js.text("jumping"))
+    let entries = Js.get(from44_, Js.text("entries"))
+    return Js.list([Js.both(Js.either(Js.either(enough, { byAuthor }), { listed }), { Js.el(Js.text("nav"), Js.object([("class", Js.text("jumps")), ("aria-label", Js.get(words, Js.text("outline.label")))]), Js.list([Js.el(Js.text("button"), Js.object([("class", (jumping.truthy ? Js.text("button quiet small-button button-open") : Js.text("button quiet small-button"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("toggleJumps")), ("with", Js.list([]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("compass"))), Js.get(words, Js.text("outline.toggle"))])), Js.both(jumping, { Js.el(Js.text("div"), Js.object([("class", Js.text("views"))]), Js.list([Js.both(enough, { Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet small-button")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("jumpToLatest")), ("with", Js.list([]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("arrowDown"))), Js.get(words, Js.text("post.latestReply"))])) }), Js.both(byAuthor, { Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet small-button")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("jumpToAuthor")), ("with", Js.list([]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("personRound"))), Js.get(words, Js.text("post.nextAuthorReply"))])) }), Js.both(enough, { Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet small-button")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("jumpTo")), ("with", Js.list([Js.get(Js.get(thread, Js.text("post")), Js.text("id"))]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("arrowUp"))), Js.get(words, Js.text("post.firstPost"))])) })])) }), Js.both(Js.more(Js.get(entries, Js.text("length")), Js.number(0.0)), { Js.el(Js.text("div"), Js.object([("class", Js.text("entries"))]), Js.list([Js.map(entries, { (given45_: Value, unused1_: Value) -> Value in
+      let from46_ = given45_
+      let id = Js.get(from46_, Js.text("id"))
+      let name = Js.get(from46_, Js.text("name"))
+      let ago = Js.get(from46_, Js.text("ago"))
       return Js.el(Js.text("button"), Js.object([("class", (Js.same(Js.get(thread, Js.text("at")), id).truthy ? Js.text("entry entry-here") : Js.text("entry"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("jumpTo")), ("with", Js.list([id]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("chat"))), Js.el(Js.text("span"), Js.object([("class", Js.text("reply-name")), ("text", name)]), Js.list([])), Js.el(Js.text("span"), Js.object([("class", Js.text("time")), ("text", ago)]), Js.list([]))]))
     })])) })])) })])
   }
 
-  private static func filterBox(_ given45_: Value) -> Value {
-    let from46_ = given45_
-    let words = Js.get(from46_, Js.text("words"))
-    let thread = Js.get(from46_, Js.text("thread"))
+  private static func filterBox(_ given47_: Value) -> Value {
+    let from48_ = given47_
+    let words = Js.get(from48_, Js.text("words"))
+    let thread = Js.get(from48_, Js.text("thread"))
     return Js.el(Js.text("div"), Js.object([("class", Js.text("filter")), ("aria-label", Js.get(words, Js.text("replyFilter.label")))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("search"))]), Js.list([Js.el(Js.text("input"), Js.object([("class", Js.text("box grow")), ("name", Js.text("filter")), ("type", Js.text("search")), ("aria-label", Js.get(words, Js.text("replyFilter.label"))), ("placeholder", Js.get(words, Js.text("replyFilter.placeholder"))), ("value", Js.get(Js.get(thread, Js.text("filter")), Js.text("text"))), ("on", Js.object([("input", Js.list([Js.object([("do", Js.text("typed")), ("with", Js.list([Js.text("filter")]))])]))]))]), Js.list([])), Js.both(Js.get(Js.get(thread, Js.text("filter")), Js.text("matches")), { Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("clearFilter")), ("with", Js.list([]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("cross"))), Js.get(words, Js.text("replyFilter.clear"))])) })])), Js.both(Js.get(Js.get(thread, Js.text("filter")), Js.text("matches")), { Js.el(Js.text("p"), Js.object([("class", Js.text("muted small")), ("text", Js.get(Js.get(thread, Js.text("filter")), Js.text("matches")))]), Js.list([])) })]))
   }
 
   private static func answer(_ one: Value, _ index: Value, _ state: Value) -> Value {
-    return Js.list([Js.both(Js.get(one, Js.text("firstNew")), { Js.el(Js.text("div"), Js.object([("id", Js.text("new")), ("class", Js.text("news"))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("news-line"))]), Js.list([])), Js.el(Js.text("span"), Js.object([("text", Js.get(Js.get(state, Js.text("words")), Js.text("catchUp.divider")))]), Js.list([])), Js.el(Js.text("div"), Js.object([("class", Js.text("news-line"))]), Js.list([]))])) }), card(Js.get(one, Js.text("card")), Js.object([("index", index), ("toggle", Js.get(one, Js.text("toggle"))), ("opened", Js.different(Js.get(one, Js.text("under")), Js.nothing())), ("fresh", Js.get(one, Js.text("new")))]), state), Js.both(Js.get(one, Js.text("under")), { Js.el(Js.text("div"), Js.object([("class", Js.text("under"))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("under-line"))]), Js.list([])), Js.el(Js.text("div"), Js.object([("class", Js.text("under-replies"))]), Js.list([Js.both(Js.get(one, Js.text("waiting")), { Js.el(Js.text("p"), Js.object([("class", Js.text("muted")), ("text", Js.get(Js.get(state, Js.text("words")), Js.text("common.loading")))]), Js.list([])) }), Js.both(Js.both(Js.not(Js.get(one, Js.text("waiting"))), { Js.same(Js.get(Js.get(one, Js.text("under")), Js.text("length")), Js.number(0.0)) }), { Js.el(Js.text("p"), Js.object([("class", Js.text("muted")), ("text", Js.get(Js.get(state, Js.text("words")), Js.text("render.noReplies")))]), Js.list([])) }), Js.map(Js.get(one, Js.text("under")), { (reply: Value, place: Value) -> Value in
-      return card(reply, Js.object([("index", place), ("toggle", Js.nothing()), ("fresh", Js.no())]), state)
+    return Js.list([Js.both(Js.get(one, Js.text("firstNew")), { Js.el(Js.text("div"), Js.object([("id", Js.text("new")), ("class", Js.text("news"))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("news-line"))]), Js.list([])), Js.el(Js.text("span"), Js.object([("text", Js.get(Js.get(state, Js.text("words")), Js.text("catchUp.divider")))]), Js.list([])), Js.el(Js.text("div"), Js.object([("class", Js.text("news-line"))]), Js.list([]))])) }), card(Js.get(one, Js.text("card")), Js.object([("index", index), ("toggle", Js.get(one, Js.text("toggle"))), ("opened", Js.different(Js.get(one, Js.text("under")), Js.nothing())), ("answers", Js.get(one, Js.text("answers"))), ("fresh", Js.get(one, Js.text("new")))]), state), Js.both(Js.get(one, Js.text("under")), { Js.el(Js.text("div"), Js.object([("class", Js.text("under"))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("under-line"))]), Js.list([])), Js.el(Js.text("div"), Js.object([("class", Js.text("under-replies"))]), Js.list([Js.both(Js.get(one, Js.text("waiting")), { Js.el(Js.text("p"), Js.object([("class", Js.text("muted")), ("text", Js.get(Js.get(state, Js.text("words")), Js.text("common.loading")))]), Js.list([])) }), Js.both(Js.both(Js.not(Js.get(one, Js.text("waiting"))), { Js.same(Js.get(Js.get(one, Js.text("under")), Js.text("length")), Js.number(0.0)) }), { Js.el(Js.text("p"), Js.object([("class", Js.text("muted")), ("text", Js.get(Js.get(state, Js.text("words")), Js.text("render.noReplies")))]), Js.list([])) }), Js.map(Js.get(one, Js.text("under")), { (reply: Value, place: Value) -> Value in
+      return card(reply, Js.object([("index", place), ("toggle", Js.nothing()), ("opened", Js.no()), ("answers", Js.no()), ("fresh", Js.no())]), state)
     })]))])) })])
   }
 
   private static func conversation(_ state: Value) -> Value {
-    let from47_ = state
-    let words = Js.get(from47_, Js.text("words"))
-    let thread = Js.get(from47_, Js.text("thread"))
-    let wide = Js.get(from47_, Js.text("wide"))
-    let from48_ = thread
-    let slow = Js.get(from48_, Js.text("slow"))
-    let locked = Js.get(from48_, Js.text("locked"))
-    let any = Js.get(from48_, Js.text("any"))
-    let filter = Js.get(from48_, Js.text("filter"))
-    let all = Js.get(from48_, Js.text("replies"))
-    let news = Js.get(from48_, Js.text("news"))
-    let hasOlder = Js.get(from48_, Js.text("hasOlder"))
-    let loadingOlder = Js.get(from48_, Js.text("loadingOlder"))
+    let from49_ = state
+    let words = Js.get(from49_, Js.text("words"))
+    let thread = Js.get(from49_, Js.text("thread"))
+    let wide = Js.get(from49_, Js.text("wide"))
+    let from50_ = thread
+    let slow = Js.get(from50_, Js.text("slow"))
+    let locked = Js.get(from50_, Js.text("locked"))
+    let any = Js.get(from50_, Js.text("any"))
+    let filter = Js.get(from50_, Js.text("filter"))
+    let all = Js.get(from50_, Js.text("replies"))
+    let news = Js.get(from50_, Js.text("news"))
+    let hasOlder = Js.get(from50_, Js.text("hasOlder"))
+    let loadingOlder = Js.get(from50_, Js.text("loadingOlder"))
     if Js.not(any).truthy {
       return Js.list([Js.both(locked, { note(Js.get(ICONS(), Js.text("lock")), Js.get(words, Js.text("threadLock.note")), Js.text("")) }), heading(Js.get(ICONS(), Js.text("chats")), Js.get(words, Js.text("post.repliesTitle")), Js.text("heading")), nothing(Js.get(ICONS(), Js.text("chats")), Js.get(words, Js.text("post.noReplies")))])
     }
@@ -420,25 +442,63 @@ public enum PostsScreen {
     }), Js.both(hasOlder, { Js.el(Js.text("button"), Js.object([("class", Js.text("button secondary older")), ("disabled", loadingOlder), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("loadOlder")), ("with", Js.list([]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("history"))), Js.get(words, (loadingOlder.truthy ? Js.text("common.loading") : Js.text("post.loadOlderReplies")))])) })])
   }
 
-  private static func suggested(_ given49_: Value) -> Value {
-    let from50_ = given49_
-    let words = Js.get(from50_, Js.text("words"))
-    let thread = Js.get(from50_, Js.text("thread"))
-    return Js.el(Js.text("section"), Js.object([("class", Js.text("panel"))]), Js.list([heading(Js.get(ICONS(), Js.text("newspaper")), Js.get(words, Js.text("suggestedTopics.title")), Js.text("panel-title")), Js.map(Js.get(thread, Js.text("suggested")), { (given51_: Value, unused1_: Value) -> Value in
-      let from52_ = given51_
-      let href = Js.get(from52_, Js.text("href"))
-      let text = Js.get(from52_, Js.text("text"))
-      let by = Js.get(from52_, Js.text("by"))
+  private static func writeBox(_ given51_: Value, _ label: Value, _ given53_: Value) -> Value {
+    let from52_ = given51_
+    let name = Js.get(from52_, Js.text("name"))
+    let text = Js.get(from52_, Js.text("text"))
+    let count = Js.get(from52_, Js.text("count"))
+    let full = Js.get(from52_, Js.text("full"))
+    let why = Js.get(from52_, Js.text("trouble"))
+    let from54_ = given53_
+    let words = Js.get(from54_, Js.text("words"))
+    let wide = Js.get(from54_, Js.text("wide"))
+    return Js.list([Js.el(Js.text("textarea"), Js.object([("class", Js.text("box write-box")), ("name", name), ("aria-label", label), ("placeholder", label), ("value", text), ("on", Js.object([("input", Js.list([Js.object([("do", Js.text("typed")), ("with", Js.list([name]))])])), ("enter", Js.list([Js.object([("do", Js.text("send")), ("with", Js.list([name]))])]))]))]), Js.list([])), Js.el(Js.text("p"), Js.object([("class", (full.truthy ? Js.text("small too-long") : Js.text("muted small"))), ("text", count)]), Js.list([])), Js.both(wide, { Js.el(Js.text("p"), Js.object([("class", Js.text("muted small")), ("text", Js.get(words, Js.text("composer.sendShortcut")))]), Js.list([])) }), Js.both(why, { note(Js.get(ICONS(), Js.text("warning")), why, Js.text("note-red")) })])
+  }
+
+  private static func sendButton(_ given55_: Value, _ letter: Value, _ label: Value, _ words: Value) -> Value {
+    let from56_ = given55_
+    let name = Js.get(from56_, Js.text("name"))
+    let empty = Js.get(from56_, Js.text("empty"))
+    let full = Js.get(from56_, Js.text("full"))
+    let busy = Js.get(from56_, Js.text("busy"))
+    return Js.el(Js.text("button"), Js.object([("class", Js.text("button primary")), ("disabled", Js.either(Js.either(empty, { full }), { busy })), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("send")), ("with", Js.list([name]))])]))]))]), Js.list([countIcon((busy.truthy ? Js.get(ICONS(), Js.text("loader")) : letter)), (busy.truthy ? Js.get(words, Js.text("common.loading")) : label)]))
+  }
+
+  private static func questions(_ given57_: Value) -> Value {
+    let from58_ = given57_
+    let words = Js.get(from58_, Js.text("words"))
+    return Js.el(Js.text("div"), Js.object([("class", Js.text("forums"))]), Js.list([Js.el(Js.text("p"), Js.object([("class", Js.text("bold")), ("text", Js.get(words, Js.text("facts.title")))]), Js.list([])), Js.el(Js.text("p"), Js.object([("class", Js.text("muted")), ("text", Js.get(words, Js.text("facts.lede")))]), Js.list([])), Js.el(Js.text("div"), Js.object([("class", Js.text("buttons"))]), Js.list([Js.el(Js.text("button"), Js.object([("class", Js.text("button primary")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openOutside")), ("with", Js.list([HOME()]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("open"))), Js.get(words, Js.text("account.answerThere"))]))]))]))
+  }
+
+  private static func replyBox(_ state: Value) -> Value {
+    let from59_ = state
+    let words = Js.get(from59_, Js.text("words"))
+    let thread = Js.get(from59_, Js.text("thread"))
+    let asked = Js.get(from59_, Js.text("asked"))
+    let from60_ = thread
+    let write = Js.get(from60_, Js.text("write"))
+    return Js.el(Js.text("section"), Js.object([("id", Js.text("write")), ("class", Js.text("panel panel-wide"))]), Js.list([heading(Js.get(ICONS(), Js.text("reply")), Js.get(words, Js.text("common.reply")), Js.text("panel-title")), Js.both(asked, { questions(state) }), Js.both(Js.both(Js.not(asked), { Js.get(write, Js.text("to")) }), { Js.el(Js.text("div"), Js.object([("class", Js.text("answering"))]), Js.list([countIcon(Js.get(ICONS(), Js.text("reply"))), Js.el(Js.text("span"), Js.object([("class", Js.text("reply-name grow")), ("text", Js.get(write, Js.text("to")))]), Js.list([])), Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet small-button")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("answer")), ("with", Js.list([Js.get(thread, Js.text("id"))]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("cross"))), Js.get(words, Js.text("common.cancel"))]))])) }), Js.both(Js.not(asked), { writeBox(write, Js.get(words, (Js.get(write, Js.text("to")).truthy ? Js.text("post.miniReplyPlaceholder") : Js.text("post.replyPlaceholder"))), state) }), Js.both(Js.get(write, Js.text("said")), { note(Js.get(ICONS(), Js.text("hourglass")), Js.get(write, Js.text("said")), Js.text("")) }), Js.both(Js.not(asked), { Js.el(Js.text("div"), Js.object([("class", Js.text("buttons"))]), Js.list([sendButton(write, Js.get(ICONS(), Js.text("reply")), Js.get(words, Js.text("common.reply")), words)])) })]))
+  }
+
+  private static func suggested(_ given61_: Value) -> Value {
+    let from62_ = given61_
+    let words = Js.get(from62_, Js.text("words"))
+    let thread = Js.get(from62_, Js.text("thread"))
+    return Js.el(Js.text("section"), Js.object([("class", Js.text("panel"))]), Js.list([heading(Js.get(ICONS(), Js.text("newspaper")), Js.get(words, Js.text("suggestedTopics.title")), Js.text("panel-title")), Js.map(Js.get(thread, Js.text("suggested")), { (given63_: Value, unused1_: Value) -> Value in
+      let from64_ = given63_
+      let href = Js.get(from64_, Js.text("href"))
+      let text = Js.get(from64_, Js.text("text"))
+      let by = Js.get(from64_, Js.text("by"))
       return Js.el(Js.text("button"), Js.object([("class", Js.text("found")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([href]))])]))]))]), Js.list([icon(Js.get(ICONS(), Js.text("chat"))), Js.el(Js.text("div"), Js.object([("class", Js.text("found-text grow"))]), Js.list([Js.el(Js.text("span"), Js.object([("class", Js.text("found-title")), ("text", text)]), Js.list([])), Js.both(by, { Js.el(Js.text("span"), Js.object([("class", Js.text("muted small")), ("text", by)]), Js.list([])) })]))]))
     })]))
   }
 
-  private static func pageTop(_ given53_: Value) -> Value {
-    let from54_ = given53_
-    let words = Js.get(from54_, Js.text("words"))
-    let room = Js.get(from54_, Js.text("room"))
-    let deep = Js.get(from54_, Js.text("deep"))
-    let rightToLeft = Js.get(from54_, Js.text("rightToLeft"))
+  private static func pageTop(_ given65_: Value) -> Value {
+    let from66_ = given65_
+    let words = Js.get(from66_, Js.text("words"))
+    let room = Js.get(from66_, Js.text("room"))
+    let deep = Js.get(from66_, Js.text("deep"))
+    let rightToLeft = Js.get(from66_, Js.text("rightToLeft"))
     if Js.same(room, Js.text("phone")).truthy {
       return Js.nothing()
     }
@@ -446,9 +506,9 @@ public enum PostsScreen {
   }
 
   private static func page(_ state: Value) -> Value {
-    let from55_ = state
-    let words = Js.get(from55_, Js.text("words"))
-    let thread = Js.get(from55_, Js.text("thread"))
+    let from67_ = state
+    let words = Js.get(from67_, Js.text("words"))
+    let thread = Js.get(from67_, Js.text("thread"))
     if Js.same(Js.get(thread, Js.text("status")), Js.text("loading")).truthy {
       return nothing(Js.get(ICONS(), Js.text("loader")), Js.get(words, Js.text("common.loading")))
     }
@@ -458,37 +518,37 @@ public enum PostsScreen {
     if Js.same(Js.get(thread, Js.text("status")), Js.text("failed")).truthy {
       return Js.el(Js.text("div"), Js.object([("class", Js.text("empty"))]), Js.list([Js.el(Js.text("span"), Js.object([("class", Js.text("icon empty-icon")), ("text", Js.get(ICONS(), Js.text("warning")))]), Js.list([])), Js.el(Js.text("p"), Js.object([("class", Js.text("center")), ("text", Js.get(thread, Js.text("message")))]), Js.list([])), Js.el(Js.text("button"), Js.object([("class", Js.text("button secondary")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("reload")), ("with", Js.list([Js.text("post")]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("refresh"))), Js.get(words, Js.text("common.retry"))]))]))
     }
-    return Js.list([pageTop(state), card(Js.get(thread, Js.text("post")), Js.object([("index", Js.number(0.0)), ("toggle", Js.nothing()), ("fresh", Js.no())]), state), Js.both(Js.more(Js.get(Js.get(thread, Js.text("tags")), Js.text("length")), Js.number(0.0)), { Js.el(Js.text("div"), Js.object([("class", Js.text("views")), ("aria-label", Js.get(words, Js.text("tags.chipsLabel")))]), Js.list([Js.map(Js.get(thread, Js.text("tags")), { (given56_: Value, unused1_: Value) -> Value in
-      let from57_ = given56_
-      let label = Js.get(from57_, Js.text("label"))
-      let href = Js.get(from57_, Js.text("href"))
+    return Js.list([pageTop(state), card(Js.get(thread, Js.text("post")), Js.object([("index", Js.number(0.0)), ("toggle", Js.nothing()), ("opened", Js.no()), ("answers", Js.no()), ("fresh", Js.no())]), state), Js.both(Js.more(Js.get(Js.get(thread, Js.text("tags")), Js.text("length")), Js.number(0.0)), { Js.el(Js.text("div"), Js.object([("class", Js.text("views")), ("aria-label", Js.get(words, Js.text("tags.chipsLabel")))]), Js.list([Js.map(Js.get(thread, Js.text("tags")), { (given68_: Value, unused1_: Value) -> Value in
+      let from69_ = given68_
+      let label = Js.get(from69_, Js.text("label"))
+      let href = Js.get(from69_, Js.text("href"))
       return Js.el(Js.text("button"), Js.object([("class", Js.text("post-tag")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([href]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("tag"))), label]))
-    })])) }), conversation(state), Js.both(Js.more(Js.get(Js.get(thread, Js.text("suggested")), Js.text("length")), Js.number(0.0)), { suggested(state) })])
+    })])) }), conversation(state), Js.both(Js.get(thread, Js.text("write")), { replyBox(state) }), Js.both(Js.more(Js.get(Js.get(thread, Js.text("suggested")), Js.text("length")), Js.number(0.0)), { suggested(state) })])
   }
 
   private static func marked(_ part: Value) -> Value {
     return Js.el(Js.text("span"), Js.object([("class", (Js.get(part, Js.text("hit")).truthy ? Js.text("hit") : Js.text(""))), ("text", Js.get(part, Js.text("text")))]), Js.list([]))
   }
 
-  private static func choices(_ given58_: Value) -> Value {
-    let from59_ = given58_
-    let kind = Js.get(from59_, Js.text("kind"))
-    let label = Js.get(from59_, Js.text("label"))
-    let all = Js.get(from59_, Js.text("all"))
-    return Js.el(Js.text("nav"), Js.object([("class", Js.text("views")), ("aria-label", label)]), Js.list([icon((Js.same(kind, Js.text("since")).truthy ? Js.get(ICONS(), Js.text("calendar")) : Js.get(ICONS(), Js.text("sort")))), Js.map(all, { (given60_: Value, unused1_: Value) -> Value in
-      let from61_ = given60_
-      let text = Js.get(from61_, Js.text("text"))
-      let href = Js.get(from61_, Js.text("href"))
-      let picked = Js.get(from61_, Js.text("picked"))
+  private static func choices(_ given70_: Value) -> Value {
+    let from71_ = given70_
+    let kind = Js.get(from71_, Js.text("kind"))
+    let label = Js.get(from71_, Js.text("label"))
+    let all = Js.get(from71_, Js.text("all"))
+    return Js.el(Js.text("nav"), Js.object([("class", Js.text("views")), ("aria-label", label)]), Js.list([icon((Js.same(kind, Js.text("since")).truthy ? Js.get(ICONS(), Js.text("calendar")) : Js.get(ICONS(), Js.text("sort")))), Js.map(all, { (given72_: Value, unused1_: Value) -> Value in
+      let from73_ = given72_
+      let text = Js.get(from73_, Js.text("text"))
+      let href = Js.get(from73_, Js.text("href"))
+      let picked = Js.get(from73_, Js.text("picked"))
       return Js.el(Js.text("button"), Js.object([("class", (picked.truthy ? Js.text("view picked") : Js.text("view"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([href]))])]))]))]), Js.list([Js.both(picked, { countIcon(Js.get(ICONS(), Js.text("check"))) }), text]))
     })]))
   }
 
-  private static func findBox(_ given62_: Value) -> Value {
-    let from63_ = given62_
-    let words = Js.get(from63_, Js.text("words"))
-    let wanted = Js.get(from63_, Js.text("wanted"))
-    let wide = Js.get(from63_, Js.text("wide"))
+  private static func findBox(_ given74_: Value) -> Value {
+    let from75_ = given74_
+    let words = Js.get(from75_, Js.text("words"))
+    let wanted = Js.get(from75_, Js.text("wanted"))
+    let wide = Js.get(from75_, Js.text("wide"))
     return Js.el(Js.text("div"), Js.object([("class", Js.text("search"))]), Js.list([Js.el(Js.text("input"), Js.object([("class", Js.text("box grow")), ("name", Js.text("search")), ("type", Js.text("search")), ("aria-label", Js.get(words, Js.text("shell.searchLabel"))), ("placeholder", Js.get(words, Js.text("shell.searchPlaceholder"))), ("maxlength", Js.number(100.0)), ("value", wanted), ("on", Js.object([("input", Js.list([Js.object([("do", Js.text("typed")), ("with", Js.list([Js.text("search")]))])])), ("enter", Js.list([Js.object([("do", Js.text("search")), ("with", Js.list([]))])]))]))]), Js.list([])), Js.both(Js.not(wide), { Js.el(Js.text("button"), Js.object([("class", Js.text("button secondary icon-button box-button")), ("aria-label", Js.get(words, Js.text("shell.search"))), ("title", Js.get(words, Js.text("shell.search"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("search")), ("with", Js.list([]))])]))]))]), Js.list([icon(Js.get(ICONS(), Js.text("magnifier")))])) })]))
   }
 
@@ -496,50 +556,50 @@ public enum PostsScreen {
     return Js.el(Js.text("div"), Js.object([("class", Js.text("found"))]), Js.list([icon(letter), Js.el(Js.text("div"), Js.object([("class", Js.text("found-text grow"))]), Js.list([title, about]))]))
   }
 
-  private static func foundReply(_ given64_: Value, _ words: Value) -> Value {
-    let from65_ = given64_
-    let where_ = Js.get(from65_, Js.text("where"))
-    let parts = Js.get(from65_, Js.text("parts"))
-    let href = Js.get(from65_, Js.text("href"))
+  private static func foundReply(_ given76_: Value, _ words: Value) -> Value {
+    let from77_ = given76_
+    let where_ = Js.get(from77_, Js.text("where"))
+    let parts = Js.get(from77_, Js.text("parts"))
+    let href = Js.get(from77_, Js.text("href"))
     return Js.el(Js.text("article"), Js.object([("class", Js.text("panel"))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("box-title"))]), Js.list([countIcon(Js.get(ICONS(), Js.text("reply"))), where_])), Js.el(Js.text("p"), Js.object([("class", Js.text("words"))]), Js.list([Js.map(parts, { (item0_: Value, item1_: Value) -> Value in
       return marked(item0_)
     })])), Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([href]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("open"))), Js.get(words, Js.text("feed.openThread"))]))]))
   }
 
-  private static func foundPerson(_ given66_: Value) -> Value {
-    let from67_ = given66_
-    let parts = Js.get(from67_, Js.text("parts"))
-    let href = Js.get(from67_, Js.text("href"))
-    let bio = Js.get(from67_, Js.text("bio"))
+  private static func foundPerson(_ given78_: Value) -> Value {
+    let from79_ = given78_
+    let parts = Js.get(from79_, Js.text("parts"))
+    let href = Js.get(from79_, Js.text("href"))
+    let bio = Js.get(from79_, Js.text("bio"))
     return found(Js.get(ICONS(), Js.text("person")), Js.el(Js.text("button"), Js.object([("class", Js.text("found-title")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([href]))])]))]))]), Js.list([Js.el(Js.text("p"), Js.object([("class", Js.text("words"))]), Js.list([Js.map(parts, { (item0_: Value, item1_: Value) -> Value in
       return marked(item0_)
     })]))])), Js.both(bio, { Js.el(Js.text("p"), Js.object([("class", Js.text("muted")), ("text", bio)]), Js.list([])) }))
   }
 
-  private static func foundPost(_ given68_: Value) -> Value {
-    let from69_ = given68_
-    let parts = Js.get(from69_, Js.text("parts"))
-    let href = Js.get(from69_, Js.text("href"))
-    let about = Js.get(from69_, Js.text("line"))
+  private static func foundPost(_ given80_: Value) -> Value {
+    let from81_ = given80_
+    let parts = Js.get(from81_, Js.text("parts"))
+    let href = Js.get(from81_, Js.text("href"))
+    let about = Js.get(from81_, Js.text("line"))
     return found(Js.get(ICONS(), Js.text("newspaper")), Js.el(Js.text("button"), Js.object([("class", Js.text("found-title")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([href]))])]))]))]), Js.list([Js.el(Js.text("p"), Js.object([("class", Js.text("words"))]), Js.list([Js.map(parts, { (item0_: Value, item1_: Value) -> Value in
       return marked(item0_)
     })]))])), Js.el(Js.text("p"), Js.object([("class", Js.text("muted small")), ("text", about)]), Js.list([])))
   }
 
-  private static func everyWord(_ given70_: Value) -> Value {
-    let from71_ = given70_
-    let words = Js.get(from71_, Js.text("words"))
-    let search = Js.get(from71_, Js.text("search"))
+  private static func everyWord(_ given82_: Value) -> Value {
+    let from83_ = given82_
+    let words = Js.get(from83_, Js.text("words"))
+    let search = Js.get(from83_, Js.text("search"))
     return Js.list([Js.both(Js.not(Js.get(search, Js.text("asked"))), { note(Js.get(ICONS(), Js.text("lightbulb")), Js.get(words, Js.text("search.fullHint")), Js.text("")) }), Js.both(Js.both(Js.get(search, Js.text("asked")), { Js.same(Js.get(Js.get(search, Js.text("found")), Js.text("length")), Js.number(0.0)) }), { nothing(Js.get(ICONS(), Js.text("magnifier")), Js.get(words, Js.text("search.fullEmpty"))) }), Js.both(Js.more(Js.get(Js.get(search, Js.text("found")), Js.text("length")), Js.number(0.0)), { Js.el(Js.text("section"), Js.object([("class", Js.text("panel"))]), Js.list([Js.map(Js.get(search, Js.text("found")), { (item0_: Value, item1_: Value) -> Value in
       return foundPost(item0_)
     })])) }), Js.both(Js.get(search, Js.text("hasMore")), { Js.el(Js.text("button"), Js.object([("class", Js.text("button secondary older")), ("disabled", Js.get(search, Js.text("loadingMore"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("loadMore")), ("with", Js.list([]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("down"))), Js.get(words, (Js.get(search, Js.text("loadingMore")).truthy ? Js.text("common.loading") : Js.text("longPost.showMore")))])) })])
   }
 
   private static func quickly(_ state: Value) -> Value {
-    let from72_ = state
-    let words = Js.get(from72_, Js.text("words"))
-    let search = Js.get(from72_, Js.text("search"))
-    let foundPosts = Js.get(from72_, Js.text("foundPosts"))
+    let from84_ = state
+    let words = Js.get(from84_, Js.text("words"))
+    let search = Js.get(from84_, Js.text("search"))
+    let foundPosts = Js.get(from84_, Js.text("foundPosts"))
     return Js.list([Js.both(Js.get(search, Js.text("replies")), { heading(Js.get(ICONS(), Js.text("chats")), Js.get(words, Js.text("feed.repliesTitle")), Js.text("heading")) }), Js.both(Js.get(search, Js.text("replies")), { (Js.get(Js.get(search, Js.text("replies")), Js.text("length")).truthy ? Js.map(Js.get(search, Js.text("replies")), { (one: Value, unused1_: Value) -> Value in
       return foundReply(one, words)
     }) : nothing(Js.get(ICONS(), Js.text("chats")), Js.get(words, Js.text("feed.noReplyMatches")))) }), Js.el(Js.text("section"), Js.object([("class", Js.text("panel"))]), Js.list([heading(Js.get(ICONS(), Js.text("people")), Js.get(words, Js.text("feed.peopleTitle")), Js.text("panel-title")), (Js.get(Js.get(search, Js.text("people")), Js.text("length")).truthy ? Js.map(Js.get(search, Js.text("people")), { (item0_: Value, item1_: Value) -> Value in
@@ -550,68 +610,89 @@ public enum PostsScreen {
   }
 
   private static func results(_ state: Value) -> Value {
-    let from73_ = state
-    let words = Js.get(from73_, Js.text("words"))
-    let search = Js.get(from73_, Js.text("search"))
+    let from85_ = state
+    let words = Js.get(from85_, Js.text("words"))
+    let search = Js.get(from85_, Js.text("search"))
     return Js.list([Js.both(Js.get(state, Js.text("wide")), { Js.el(Js.text("div"), Js.object([("class", Js.text("page-top"))]), Js.list([inRow(heading(Js.get(ICONS(), Js.text("magnifier")), Js.get(words, (Js.get(search, Js.text("full")).truthy ? Js.text("modules.label.search") : Js.text("feed.searchResults"))), Js.text("heading"))), Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet icon-button")), ("aria-label", Js.get(words, Js.text("common.close"))), ("title", Js.get(words, Js.text("common.close"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("closeSearch")), ("with", Js.list([]))])]))]))]), Js.list([icon(Js.get(ICONS(), Js.text("cross")))]))])) }), Js.both(Js.get(search, Js.text("asked")), { Js.el(Js.text("p"), Js.object([("class", Js.text("muted")), ("text", Js.get(search, Js.text("title")))]), Js.list([])) }), Js.both(Js.get(search, Js.text("asked")), { Js.map(Js.get(search, Js.text("choices")), { (item0_: Value, item1_: Value) -> Value in
       return choices(item0_)
     }) }), Js.both(Js.both(Js.get(search, Js.text("asked")), { Js.get(search, Js.text("full")) }), { Js.el(Js.text("div"), Js.object([("class", Js.text("buttons"))]), Js.list([Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet small-button")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([Js.get(search, Js.text("classic"))]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("magnifier"))), Js.get(words, Js.text("search.fullClassic"))]))])) }), Js.both(Js.same(Js.get(search, Js.text("status")), Js.text("loading")), { nothing(Js.get(ICONS(), Js.text("loader")), Js.get(words, Js.text("common.loading"))) }), Js.both(Js.same(Js.get(search, Js.text("status")), Js.text("failed")), { Js.el(Js.text("div"), Js.object([("class", Js.text("empty"))]), Js.list([Js.el(Js.text("span"), Js.object([("class", Js.text("icon empty-icon")), ("text", Js.get(ICONS(), Js.text("warning")))]), Js.list([])), Js.el(Js.text("p"), Js.object([("class", Js.text("center")), ("text", Js.get(search, Js.text("message")))]), Js.list([])), Js.el(Js.text("button"), Js.object([("class", Js.text("button secondary")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("reload")), ("with", Js.list([Js.text("list")]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("refresh"))), Js.get(words, Js.text("common.retry"))]))])) }), Js.both(Js.same(Js.get(search, Js.text("status")), Js.text("ready")), { (Js.get(search, Js.text("full")).truthy ? everyWord(state) : Js.both(Js.get(search, Js.text("asked")), { quickly(state) })) })])
   }
 
-  private static func online(_ given74_: Value) -> Value {
-    let from75_ = given74_
-    let words = Js.get(from75_, Js.text("words"))
-    let here = Js.get(from75_, Js.text("online"))
-    return Js.el(Js.text("section"), Js.object([("class", Js.text("online"))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("online-title"))]), Js.list([icon(Js.get(ICONS(), Js.text("people"))), Js.el(Js.text("h2"), Js.object([("class", Js.text("bold grow")), ("text", Js.get(words, Js.text("online.heading")))]), Js.list([])), Js.el(Js.text("span"), Js.object([("class", Js.text("online-count")), ("text", Js.get(here, Js.text("count")))]), Js.list([]))])), Js.el(Js.text("p"), Js.object([("class", Js.text("online-note")), ("text", Js.get(words, Js.text("online.note")))]), Js.list([])), Js.map(Js.get(here, Js.text("groups")), { (given76_: Value, unused1_: Value) -> Value in
-      let from77_ = given76_
-      let heading = Js.get(from77_, Js.text("heading"))
-      let names = Js.get(from77_, Js.text("names"))
+  private static func online(_ given86_: Value) -> Value {
+    let from87_ = given86_
+    let words = Js.get(from87_, Js.text("words"))
+    let here = Js.get(from87_, Js.text("online"))
+    return Js.el(Js.text("section"), Js.object([("class", Js.text("online"))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("online-title"))]), Js.list([icon(Js.get(ICONS(), Js.text("people"))), Js.el(Js.text("h2"), Js.object([("class", Js.text("bold grow")), ("text", Js.get(words, Js.text("online.heading")))]), Js.list([])), Js.el(Js.text("span"), Js.object([("class", Js.text("online-count")), ("text", Js.get(here, Js.text("count")))]), Js.list([]))])), Js.el(Js.text("p"), Js.object([("class", Js.text("online-note")), ("text", Js.get(words, Js.text("online.note")))]), Js.list([])), Js.map(Js.get(here, Js.text("groups")), { (given88_: Value, unused1_: Value) -> Value in
+      let from89_ = given88_
+      let heading = Js.get(from89_, Js.text("heading"))
+      let names = Js.get(from89_, Js.text("names"))
       return Js.el(Js.text("div"), Js.object([("class", Js.text("online-group"))]), Js.list([Js.el(Js.text("p"), Js.object([("class", Js.text("muted small")), ("text", heading)]), Js.list([])), Js.el(Js.text("div"), Js.object([("class", Js.text("online-names"))]), Js.list([Js.map(names, { (name: Value, unused1_: Value) -> Value in
         return Js.el(Js.text("button"), Js.object([("class", Js.text("online-name")), ("text", name), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([Js.glue(Js.list([Js.text("/users/"), name]))]))])]))]))]), Js.list([]))
       })]))]))
     }), Js.both(Js.get(here, Js.text("more")), { Js.el(Js.text("p"), Js.object([("class", Js.text("muted small")), ("text", Js.get(here, Js.text("more")))]), Js.list([])) })]))
   }
 
-  private static func footer(_ given78_: Value) -> Value {
-    let from79_ = given78_
-    let words = Js.get(from79_, Js.text("words"))
-    return Js.el(Js.text("div"), Js.object([("class", Js.text("footer"))]), Js.list([Js.el(Js.text("p"), Js.object([("class", Js.text("center")), ("text", Js.get(words, Js.text("shell.footer")))]), Js.list([])), Js.el(Js.text("div"), Js.object([("class", Js.text("footer-links"))]), Js.list([Js.map(FOOTER(), { (given80_: Value, unused1_: Value) -> Value in
-      let from81_ = given80_
-      let letter = Js.get(from81_, Js.text("icon"))
-      let word = Js.get(from81_, Js.text("word"))
-      let href = Js.get(from81_, Js.text("href"))
+  private static func footer(_ given90_: Value) -> Value {
+    let from91_ = given90_
+    let words = Js.get(from91_, Js.text("words"))
+    return Js.el(Js.text("div"), Js.object([("class", Js.text("footer"))]), Js.list([Js.el(Js.text("p"), Js.object([("class", Js.text("center")), ("text", Js.get(words, Js.text("shell.footer")))]), Js.list([])), Js.el(Js.text("div"), Js.object([("class", Js.text("footer-links"))]), Js.list([Js.map(FOOTER(), { (given92_: Value, unused1_: Value) -> Value in
+      let from93_ = given92_
+      let letter = Js.get(from93_, Js.text("icon"))
+      let word = Js.get(from93_, Js.text("word"))
+      let href = Js.get(from93_, Js.text("href"))
       return Js.el(Js.text("button"), Js.object([("class", Js.text("footer-link")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([href]))])]))]))]), Js.list([countIcon(letter), Js.el(Js.text("span"), Js.object([("class", Js.text("footer-word")), ("text", Js.get(words, word))]), Js.list([]))]))
     })]))]))
   }
 
-  private static func boardOf(_ given82_: Value) -> Value {
-    let from83_ = given82_
-    let boards = Js.get(from83_, Js.text("boards"))
-    let board = Js.get(from83_, Js.text("board"))
-    return Js.find(boards, { (given84_: Value, unused1_: Value) -> Value in
-      let from85_ = given84_
-      let id = Js.get(from85_, Js.text("id"))
+  private static func boardOf(_ given94_: Value) -> Value {
+    let from95_ = given94_
+    let boards = Js.get(from95_, Js.text("boards"))
+    let board = Js.get(from95_, Js.text("board"))
+    return Js.find(boards, { (given96_: Value, unused1_: Value) -> Value in
+      let from97_ = given96_
+      let id = Js.get(from97_, Js.text("id"))
       return Js.same(id, board)
     })
   }
 
-  private static func trouble(_ state: Value) -> Value {
-    return Js.both(Js.get(state, Js.text("trouble")), { note(Js.get(ICONS(), Js.text("warning")), Js.get(state, Js.text("trouble")), Js.text("note-red")) })
+  private static func newPost(_ given98_: Value, _ look: Value) -> Value {
+    let from99_ = given98_
+    let words = Js.get(from99_, Js.text("words"))
+    let me = Js.get(from99_, Js.text("me"))
+    let board = Js.get(from99_, Js.text("board"))
+    return Js.both(me, { Js.el(Js.text("button"), Js.object([("class", Js.glue(Js.list([Js.text("button primary "), look]))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("startPost")), ("with", Js.list([]))])]))]))]), Js.list([countIcon((Js.same(board, Js.text("suggestions")).truthy ? Js.get(ICONS(), Js.text("lightbulb")) : Js.get(ICONS(), Js.text("pen")))), Js.get(words, (Js.same(board, Js.text("suggestions")).truthy ? Js.text("composer.shareSuggestion") : Js.text("composer.startConversation")))])) })
+  }
+
+  private static func happened(_ given100_: Value) -> Value {
+    let from101_ = given100_
+    let said = Js.get(from101_, Js.text("said"))
+    let trouble = Js.get(from101_, Js.text("trouble"))
+    return Js.list([Js.both(said, { note(Js.get(ICONS(), Js.text("check")), said, Js.text("")) }), Js.both(trouble, { note(Js.get(ICONS(), Js.text("warning")), trouble, Js.text("note-red")) })])
+  }
+
+  private static func listName(_ state: Value) -> Value {
+    let here = boardOf(state)
+    if here.truthy {
+      return Js.object([("letter", boardIcon(Js.get(here, Js.text("id")))), ("label", Js.get(here, Js.text("label")))])
+    }
+    return (Js.get(state, Js.text("mine")).truthy ? Js.object([("letter", Js.get(ICONS(), Js.text("list"))), ("label", Js.get(Js.get(state, Js.text("words")), Js.text("feed.myPosts")))]) : Js.object([("letter", Js.get(ICONS(), Js.text("activity"))), ("label", Js.get(Js.get(state, Js.text("words")), Js.text("feed.recentActivity")))]))
   }
 
   private static func content(_ state: Value) -> Value {
-    let from86_ = state
-    let words = Js.get(from86_, Js.text("words"))
-    let board = Js.get(from86_, Js.text("board"))
-    let wide = Js.get(from86_, Js.text("wide"))
+    let from102_ = state
+    let board = Js.get(from102_, Js.text("board"))
+    let wide = Js.get(from102_, Js.text("wide"))
     if Js.get(state, Js.text("thread")).truthy {
-      return Js.el(Js.text("div"), Js.object([("class", Js.text("column"))]), Js.list([trouble(state), page(state), footer(state)]))
+      return Js.el(Js.text("div"), Js.object([("class", Js.text("column"))]), Js.list([happened(state), page(state), footer(state)]))
     }
     if Js.get(state, Js.text("search")).truthy {
-      return Js.el(Js.text("div"), Js.object([("class", Js.text("column"))]), Js.list([trouble(state), Js.both(Js.not(wide), { findBox(state) }), results(state), footer(state)]))
+      return Js.el(Js.text("div"), Js.object([("class", Js.text("column"))]), Js.list([happened(state), Js.both(Js.not(wide), { findBox(state) }), results(state), footer(state)]))
     }
     let here = boardOf(state)
-    return Js.el(Js.text("div"), Js.object([("class", Js.text("column"))]), Js.list([trouble(state), (here.truthy ? note(boardIcon(Js.get(here, Js.text("id"))), Js.get(here, Js.text("blurb")), Js.text("")) : Js.el(Js.text("div"), Js.object([("class", Js.text("opening"))]), Js.list([introduction(state), Js.both(wide, { door(state) })]))), Js.el(Js.text("div"), Js.object([("class", Js.text("list-top"))]), Js.list([inRow(heading((here.truthy ? boardIcon(Js.get(here, Js.text("id"))) : Js.get(ICONS(), Js.text("activity"))), (here.truthy ? Js.get(here, Js.text("label")) : Js.get(words, Js.text("feed.recentActivity"))), (wide.truthy ? Js.text("heading") : Js.text("pile-title")))), Js.both(Js.different(board, Js.text("suggestions")), { views(state) })])), posts_(state), footer(state)]))
+    let from103_ = listName(state)
+    let letter = Js.get(from103_, Js.text("letter"))
+    let label = Js.get(from103_, Js.text("label"))
+    return Js.el(Js.text("div"), Js.object([("class", Js.text("column"))]), Js.list([happened(state), Js.both(here, { note(boardIcon(Js.get(here, Js.text("id"))), Js.get(here, Js.text("blurb")), Js.text("")) }), Js.both(Js.both(Js.not(here), { Js.not(Js.get(state, Js.text("mine"))) }), { Js.el(Js.text("div"), Js.object([("class", Js.text("opening"))]), Js.list([introduction(state), Js.both(wide, { door(state) })])) }), Js.both(Js.not(wide), { newPost(state, Js.text("")) }), Js.el(Js.text("div"), Js.object([("class", Js.text("list-top"))]), Js.list([inRow(heading(letter, label, (wide.truthy ? Js.text("heading") : Js.text("pile-title")))), Js.both(Js.both(Js.not(Js.get(state, Js.text("mine"))), { Js.different(board, Js.text("suggestions")) }), { views(state) })])), posts_(state), footer(state)]))
   }
 
   private static func sideItem(_ letter: Value, _ label: Value, _ picked: Value, _ href: Value) -> Value {
@@ -622,77 +703,82 @@ public enum PostsScreen {
     return Js.el(Js.text("div"), Js.object([("class", Js.glue(Js.list([Js.text("scrap "), Js.get(SCRAPS(), Js.remainder(index, Js.get(SCRAPS(), Js.text("length"))))])))]), Js.list([Js.el(Js.text("span"), Js.object([("class", Js.text("icon scrap-icon")), ("text", boardIcon(id))]), Js.list([]))]))
   }
 
-  private static func sideBoard(_ given87_: Value, _ index: Value, _ picked: Value) -> Value {
-    let from88_ = given87_
-    let id = Js.get(from88_, Js.text("id"))
-    let label = Js.get(from88_, Js.text("label"))
-    let blurb = Js.get(from88_, Js.text("blurb"))
+  private static func sideBoard(_ given104_: Value, _ index: Value, _ picked: Value) -> Value {
+    let from105_ = given104_
+    let id = Js.get(from105_, Js.text("id"))
+    let label = Js.get(from105_, Js.text("label"))
+    let blurb = Js.get(from105_, Js.text("blurb"))
     return Js.el(Js.text("button"), Js.object([("class", (picked.truthy ? Js.text("side-item side-picked") : Js.text("side-item"))), ("title", blurb), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openBoard")), ("with", Js.list([id]))])]))]))]), Js.list([scrap(id, index), Js.el(Js.text("span"), Js.object([("class", Js.text("grow")), ("text", label)]), Js.list([]))]))
   }
 
-  private static func brand(_ given89_: Value) -> Value {
-    let from90_ = given89_
-    let words = Js.get(from90_, Js.text("words"))
+  private static func brand(_ given106_: Value) -> Value {
+    let from107_ = given106_
+    let words = Js.get(from107_, Js.text("words"))
     return Js.el(Js.text("button"), Js.object([("class", Js.text("brand")), ("aria-label", Js.glue(Js.list([Js.get(words, Js.text("shell.brand")), Js.text(", "), Js.get(words, Js.text("forums.title"))]))), ("title", Js.get(words, Js.text("forums.title"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("showForums")), ("with", Js.list([]))])]))]))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("brand-mark"))]), Js.list([Js.el(Js.text("span"), Js.object([("class", Js.text("brand-letter")), ("text", Js.get(ICONS(), Js.text("mark")))]), Js.list([]))])), Js.el(Js.text("span"), Js.object([("class", Js.text("grow")), ("text", Js.get(words, Js.text("shell.brand")))]), Js.list([])), Js.el(Js.text("span"), Js.object([("class", Js.text("icon muted")), ("text", Js.get(ICONS(), Js.text("down")))]), Js.list([]))]))
   }
 
-  private static func theme(_ given91_: Value) -> Value {
-    let from92_ = given91_
-    let words = Js.get(from92_, Js.text("words"))
-    let dark = Js.get(from92_, Js.text("dark"))
+  private static func theme(_ given108_: Value) -> Value {
+    let from109_ = given108_
+    let words = Js.get(from109_, Js.text("words"))
+    let dark = Js.get(from109_, Js.text("dark"))
     let name = Js.get(words, (dark.truthy ? Js.text("theme.switchToLight") : Js.text("theme.switchToDark")))
     return Js.el(Js.text("button"), Js.object([("class", Js.text("button secondary icon-button")), ("aria-label", name), ("title", name), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("switchTheme")), ("with", Js.list([]))])]))]))]), Js.list([icon((dark.truthy ? Js.get(ICONS(), Js.text("moon")) : Js.get(ICONS(), Js.text("sun"))))]))
   }
 
   private static func sidebar(_ state: Value) -> Value {
-    let from93_ = state
-    let words = Js.get(from93_, Js.text("words"))
-    let boards = Js.get(from93_, Js.text("boards"))
-    let board = Js.get(from93_, Js.text("board"))
-    let search = Js.get(from93_, Js.text("search"))
-    let thread = Js.get(from93_, Js.text("thread"))
-    let room = Js.get(from93_, Js.text("room"))
-    let can = Js.get(from93_, Js.text("can"))
+    let from110_ = state
+    let words = Js.get(from110_, Js.text("words"))
+    let boards = Js.get(from110_, Js.text("boards"))
+    let board = Js.get(from110_, Js.text("board"))
+    let search = Js.get(from110_, Js.text("search"))
+    let thread = Js.get(from110_, Js.text("thread"))
+    let room = Js.get(from110_, Js.text("room"))
+    let can = Js.get(from110_, Js.text("can"))
+    let mine = Js.get(from110_, Js.text("mine"))
+    let me = Js.get(from110_, Js.text("me"))
+    let menu = Js.get(from110_, Js.text("menu"))
     let inFront = Js.both(Js.not(search), { Js.either(Js.same(room, Js.text("three")), { Js.not(thread) }) })
-    return Js.el(Js.text("div"), Js.object([("class", Js.text("side"))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("side-top"))]), Js.list([brand(state), findBox(state)])), Js.el(Js.text("nav"), Js.object([("class", Js.text("side-list")), ("aria-label", Js.get(words, Js.text("nav.browse")))]), Js.list([sideItem(Js.get(ICONS(), Js.text("home")), Js.get(words, Js.text("feed.recentActivity")), Js.both(inFront, { Js.same(board, Js.nothing()) }), HOME()), Js.both(Js.get(can, Js.text("mine")), { sideItem(Js.get(ICONS(), Js.text("list")), Js.get(words, Js.text("shell.myPosts")), Js.no(), Js.text("/mine")) }), Js.both(Js.get(can, Js.text("alerts")), { sideItem(Js.get(ICONS(), Js.text("bell")), Js.get(words, Js.text("shell.alertsShort")), Js.no(), Js.text("/notifications")) }), Js.both(Js.more(Js.get(boards, Js.text("length")), Js.number(0.0)), { Js.el(Js.text("p"), Js.object([("class", Js.text("side-title")), ("text", Js.get(words, Js.text("nav.boards")))]), Js.list([])) }), Js.map(boards, { (one: Value, index: Value) -> Value in
+    return Js.el(Js.text("div"), Js.object([("class", Js.text("side"))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("side-top"))]), Js.list([brand(state), findBox(state), newPost(state, Js.text(""))])), Js.el(Js.text("nav"), Js.object([("class", Js.text("side-list")), ("aria-label", Js.get(words, Js.text("nav.browse")))]), Js.list([sideItem(Js.get(ICONS(), Js.text("home")), Js.get(words, Js.text("feed.recentActivity")), Js.both(Js.both(inFront, { Js.same(board, Js.nothing()) }), { Js.not(mine) }), HOME()), Js.both(Js.get(can, Js.text("mine")), { sideItem(Js.get(ICONS(), Js.text("list")), Js.get(words, Js.text("shell.myPosts")), Js.both(inFront, { mine }), Js.text("/mine")) }), Js.both(Js.get(can, Js.text("alerts")), { sideItem(Js.get(ICONS(), Js.text("bell")), Js.get(words, Js.text("shell.alertsShort")), Js.no(), Js.text("/notifications")) }), Js.both(Js.more(Js.get(boards, Js.text("length")), Js.number(0.0)), { Js.el(Js.text("p"), Js.object([("class", Js.text("side-title")), ("text", Js.get(words, Js.text("nav.boards")))]), Js.list([])) }), Js.map(boards, { (one: Value, index: Value) -> Value in
       return sideBoard(one, index, Js.both(inFront, { Js.same(board, Js.get(one, Js.text("id"))) }))
-    }), Js.both(Js.more(Js.get(places(state), Js.text("length")), Js.number(0.0)), { Js.el(Js.text("p"), Js.object([("class", Js.text("side-title")), ("text", Js.get(words, Js.text("nav.browse")))]), Js.list([])) }), Js.map(places(state), { (given94_: Value, unused1_: Value) -> Value in
-      let from95_ = given94_
-      let letter = Js.get(from95_, Js.text("icon"))
-      let word = Js.get(from95_, Js.text("word"))
-      let href = Js.get(from95_, Js.text("href"))
+    }), Js.both(Js.more(Js.get(places(state), Js.text("length")), Js.number(0.0)), { Js.el(Js.text("p"), Js.object([("class", Js.text("side-title")), ("text", Js.get(words, Js.text("nav.browse")))]), Js.list([])) }), Js.map(places(state), { (given111_: Value, unused1_: Value) -> Value in
+      let from112_ = given111_
+      let letter = Js.get(from112_, Js.text("icon"))
+      let word = Js.get(from112_, Js.text("word"))
+      let href = Js.get(from112_, Js.text("href"))
       return sideItem(letter, Js.get(words, word), Js.no(), href)
-    }), Js.both(Js.get(state, Js.text("online")), { Js.el(Js.text("div"), Js.object([("class", Js.text("side-online"))]), Js.list([online(state)])) })])), Js.el(Js.text("div"), Js.object([("class", Js.text("side-foot"))]), Js.list([Js.el(Js.text("button"), Js.object([("class", Js.text("button primary grow")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([SIGN_IN()]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("signIn"))), Js.get(words, Js.text("common.signIn"))])), theme(state), Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet icon-button")), ("aria-label", Js.get(words, Js.text("language.label"))), ("title", Js.get(words, Js.text("language.label"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("toggleMenu")), ("with", Js.list([Js.text("language")]))])]))]))]), Js.list([icon(Js.get(ICONS(), Js.text("languages")))]))]))]))
+    }), Js.both(Js.get(state, Js.text("online")), { Js.el(Js.text("div"), Js.object([("class", Js.text("side-online"))]), Js.list([online(state)])) })])), Js.el(Js.text("div"), Js.object([("class", Js.text("side-foot"))]), Js.list([(me.truthy ? Js.el(Js.text("button"), Js.object([("class", (Js.same(menu, Js.text("me")).truthy ? Js.text("side-item side-picked grow") : Js.text("side-item grow"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("toggleMenu")), ("with", Js.list([Js.text("me")]))])]))]))]), Js.list([avatar(me, Js.text("avatar-slip")), Js.el(Js.text("span"), Js.object([("class", Js.text("slip-name")), ("text", Js.get(me, Js.text("name")))]), Js.list([])), icon(Js.get(ICONS(), Js.text("up")))])) : Js.el(Js.text("button"), Js.object([("class", Js.text("button primary grow")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([SIGN_IN()]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("signIn"))), Js.get(words, Js.text("common.signIn"))]))), Js.both(Js.not(me), { theme(state) }), Js.both(Js.not(me), { Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet icon-button")), ("aria-label", Js.get(words, Js.text("language.label"))), ("title", Js.get(words, Js.text("language.label"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("toggleMenu")), ("with", Js.list([Js.text("language")]))])]))]))]), Js.list([icon(Js.get(ICONS(), Js.text("languages")))])) })]))]))
   }
 
   private static func pile(_ state: Value) -> Value {
-    let from96_ = state
-    let words = Js.get(from96_, Js.text("words"))
-    let board = Js.get(from96_, Js.text("board"))
-    let search = Js.get(from96_, Js.text("search"))
+    let from113_ = state
+    let board = Js.get(from113_, Js.text("board"))
+    let search = Js.get(from113_, Js.text("search"))
     let here = boardOf(state)
+    let from114_ = listName(state)
+    let letter = Js.get(from114_, Js.text("letter"))
+    let label = Js.get(from114_, Js.text("label"))
     if search.truthy {
       return Js.el(Js.text("div"), Js.object([("class", Js.text("pile"))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("pile-list")), ("data-place", Js.get(state, Js.text("listPlace")))]), Js.list([results(state)]))]))
     }
-    return Js.el(Js.text("div"), Js.object([("class", Js.text("pile"))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("pile-top"))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("list-top"))]), Js.list([inRow(heading((here.truthy ? boardIcon(Js.get(here, Js.text("id"))) : Js.get(ICONS(), Js.text("activity"))), (here.truthy ? Js.get(here, Js.text("label")) : Js.get(words, Js.text("feed.recentActivity"))), Js.text("pile-title"))), Js.both(Js.different(board, Js.text("suggestions")), { views(state) })])), Js.both(here, { Js.el(Js.text("p"), Js.object([("class", Js.text("muted small")), ("text", Js.get(here, Js.text("blurb")))]), Js.list([])) })])), Js.el(Js.text("div"), Js.object([("class", Js.text("pile-list")), ("data-place", Js.get(state, Js.text("listPlace")))]), Js.list([posts_(state)]))]))
+    return Js.el(Js.text("div"), Js.object([("class", Js.text("pile"))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("pile-top"))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("list-top"))]), Js.list([inRow(heading(letter, label, Js.text("pile-title"))), Js.both(Js.both(Js.not(Js.get(state, Js.text("mine"))), { Js.different(board, Js.text("suggestions")) }), { views(state) })])), Js.both(here, { Js.el(Js.text("p"), Js.object([("class", Js.text("muted small")), ("text", Js.get(here, Js.text("blurb")))]), Js.list([])) })])), Js.el(Js.text("div"), Js.object([("class", Js.text("pile-list")), ("data-place", Js.get(state, Js.text("listPlace")))]), Js.list([posts_(state)]))]))
   }
 
   private static func desk(_ state: Value) -> Value {
-    let from97_ = state
-    let thread = Js.get(from97_, Js.text("thread"))
-    let room = Js.get(from97_, Js.text("room"))
+    let from115_ = state
+    let thread = Js.get(from115_, Js.text("thread"))
+    let room = Js.get(from115_, Js.text("room"))
     if Js.same(room, Js.text("two")).truthy {
       return Js.el(Js.text("div"), Js.object([("class", Js.text("desk"))]), Js.list([sidebar(state), Js.el(Js.text("main"), Js.object([("class", Js.text("page")), ("data-place", (thread.truthy ? Js.get(state, Js.text("pagePlace")) : Js.get(state, Js.text("listPlace"))))]), Js.list([content(state)]))]))
     }
-    return Js.el(Js.text("div"), Js.object([("class", Js.text("desk"))]), Js.list([sidebar(state), pile(state), Js.el(Js.text("main"), Js.object([("class", Js.text("page")), ("data-place", (thread.truthy ? Js.get(state, Js.text("pagePlace")) : Js.text("welcome")))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("column"))]), Js.list([trouble(state), (thread.truthy ? page(state) : Js.el(Js.text("div"), Js.object([("class", Js.text("opening"))]), Js.list([introduction(state), door(state)]))), footer(state)]))]))]))
+    return Js.el(Js.text("div"), Js.object([("class", Js.text("desk"))]), Js.list([sidebar(state), pile(state), Js.el(Js.text("main"), Js.object([("class", Js.text("page")), ("data-place", (thread.truthy ? Js.get(state, Js.text("pagePlace")) : Js.text("welcome")))]), Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("column"))]), Js.list([happened(state), (thread.truthy ? page(state) : Js.el(Js.text("div"), Js.object([("class", Js.text("opening"))]), Js.list([introduction(state), door(state)]))), footer(state)]))]))]))
   }
 
   private static func phoneTop(_ state: Value) -> Value {
-    let from98_ = state
-    let words = Js.get(from98_, Js.text("words"))
-    let thread = Js.get(from98_, Js.text("thread"))
-    let search = Js.get(from98_, Js.text("search"))
-    let rightToLeft = Js.get(from98_, Js.text("rightToLeft"))
+    let from116_ = state
+    let words = Js.get(from116_, Js.text("words"))
+    let thread = Js.get(from116_, Js.text("thread"))
+    let search = Js.get(from116_, Js.text("search"))
+    let rightToLeft = Js.get(from116_, Js.text("rightToLeft"))
     if Js.both(Js.not(thread), { Js.not(search) }).truthy {
       return Js.el(Js.text("header"), Js.object([("class", Js.text("phone-top"))]), Js.list([brand(state), Js.el(Js.text("div"), Js.object([("class", Js.text("grow"))]), Js.list([])), Js.el(Js.text("button"), Js.object([("class", Js.text("top-button")), ("aria-label", Js.get(words, Js.text("shell.search"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("startSearch")), ("with", Js.list([]))])]))]))]), Js.list([Js.el(Js.text("span"), Js.object([("class", Js.text("icon top-icon")), ("text", Js.get(ICONS(), Js.text("magnifier")))]), Js.list([]))]))]))
     }
@@ -703,15 +789,16 @@ public enum PostsScreen {
     return Js.el(Js.text("button"), Js.object([("class", (picked.truthy ? Js.text("tab picked") : Js.text("tab"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openBoard")), ("with", Js.list([id]))])]))]))]), Js.list([countIcon(letter), label]))
   }
 
-  private static func strip(_ given99_: Value) -> Value {
-    let from100_ = given99_
-    let words = Js.get(from100_, Js.text("words"))
-    let boards = Js.get(from100_, Js.text("boards"))
-    let board = Js.get(from100_, Js.text("board"))
-    return Js.el(Js.text("nav"), Js.object([("class", Js.text("strip")), ("data-place", Js.text("boards")), ("aria-label", Js.get(words, Js.text("nav.boards")))]), Js.list([chip(Js.get(ICONS(), Js.text("activity")), Js.get(words, Js.text("feed.recentActivity")), Js.same(board, Js.nothing()), Js.nothing()), Js.map(boards, { (given101_: Value, unused1_: Value) -> Value in
-      let from102_ = given101_
-      let id = Js.get(from102_, Js.text("id"))
-      let label = Js.get(from102_, Js.text("label"))
+  private static func strip(_ given117_: Value) -> Value {
+    let from118_ = given117_
+    let words = Js.get(from118_, Js.text("words"))
+    let boards = Js.get(from118_, Js.text("boards"))
+    let board = Js.get(from118_, Js.text("board"))
+    let mine = Js.get(from118_, Js.text("mine"))
+    return Js.el(Js.text("nav"), Js.object([("class", Js.text("strip")), ("data-place", Js.text("boards")), ("aria-label", Js.get(words, Js.text("nav.boards")))]), Js.list([chip(Js.get(ICONS(), Js.text("activity")), Js.get(words, Js.text("feed.recentActivity")), Js.both(Js.same(board, Js.nothing()), { Js.not(mine) }), Js.nothing()), Js.map(boards, { (given119_: Value, unused1_: Value) -> Value in
+      let from120_ = given119_
+      let id = Js.get(from120_, Js.text("id"))
+      let label = Js.get(from120_, Js.text("label"))
       return chip(boardIcon(id), label, Js.same(id, board), id)
     })]))
   }
@@ -720,15 +807,21 @@ public enum PostsScreen {
     return Js.el(Js.text("button"), Js.object([("class", (picked.truthy ? Js.text("bar-item bar-picked") : Js.text("bar-item"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([href]))])]))]))]), Js.list([Js.el(Js.text("div"), Js.object([("class", (picked.truthy ? Js.text("bar-mark bar-mark-picked") : Js.text("bar-mark")))]), Js.list([])), Js.el(Js.text("span"), Js.object([("class", Js.text("icon bar-icon")), ("text", letter)]), Js.list([])), label]))
   }
 
-  private static func bar(_ given103_: Value) -> Value {
-    let from104_ = given103_
-    let words = Js.get(from104_, Js.text("words"))
-    let board = Js.get(from104_, Js.text("board"))
-    let thread = Js.get(from104_, Js.text("thread"))
-    let search = Js.get(from104_, Js.text("search"))
-    let menu = Js.get(from104_, Js.text("menu"))
-    let can = Js.get(from104_, Js.text("can"))
-    return Js.el(Js.text("nav"), Js.object([("class", Js.text("bar")), ("aria-label", Js.get(words, Js.text("shell.mobileNav")))]), Js.list([barItem(Js.get(ICONS(), Js.text("home")), Js.get(words, Js.text("shell.home")), Js.both(Js.both(Js.same(board, Js.nothing()), { Js.not(thread) }), { Js.not(search) }), HOME()), Js.el(Js.text("button"), Js.object([("class", (search.truthy ? Js.text("bar-item bar-picked") : Js.text("bar-item"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("startSearch")), ("with", Js.list([]))])]))]))]), Js.list([Js.el(Js.text("div"), Js.object([("class", (search.truthy ? Js.text("bar-mark bar-mark-picked") : Js.text("bar-mark")))]), Js.list([])), Js.el(Js.text("span"), Js.object([("class", Js.text("icon bar-icon")), ("text", Js.get(ICONS(), Js.text("magnifier")))]), Js.list([])), Js.get(words, Js.text("shell.search"))])), Js.both(Js.get(can, Js.text("alerts")), { barItem(Js.get(ICONS(), Js.text("bell")), Js.get(words, Js.text("shell.alertsShort")), Js.no(), Js.text("/notifications")) }), barItem(Js.get(ICONS(), Js.text("person")), Js.get(words, Js.text("shell.signIn")), Js.no(), SIGN_IN()), Js.el(Js.text("button"), Js.object([("class", Js.text("bar-item")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("toggleMenu")), ("with", Js.list([Js.text("more")]))])]))]))]), Js.list([Js.el(Js.text("div"), Js.object([("class", (Js.same(menu, Js.text("more")).truthy ? Js.text("bar-mark bar-mark-picked") : Js.text("bar-mark")))]), Js.list([])), Js.el(Js.text("span"), Js.object([("class", Js.text("icon bar-icon")), ("text", Js.get(ICONS(), Js.text("dots")))]), Js.list([])), Js.get(words, Js.text("nav.more"))]))]))
+  private static func barMenu(_ letter: Value, _ label: Value, _ open_: Value, _ name: Value) -> Value {
+    return Js.el(Js.text("button"), Js.object([("class", Js.text("bar-item")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("toggleMenu")), ("with", Js.list([name]))])]))]))]), Js.list([Js.el(Js.text("div"), Js.object([("class", (open_.truthy ? Js.text("bar-mark bar-mark-picked") : Js.text("bar-mark")))]), Js.list([])), Js.el(Js.text("span"), Js.object([("class", Js.text("icon bar-icon")), ("text", letter)]), Js.list([])), label]))
+  }
+
+  private static func bar(_ given121_: Value) -> Value {
+    let from122_ = given121_
+    let words = Js.get(from122_, Js.text("words"))
+    let board = Js.get(from122_, Js.text("board"))
+    let thread = Js.get(from122_, Js.text("thread"))
+    let search = Js.get(from122_, Js.text("search"))
+    let menu = Js.get(from122_, Js.text("menu"))
+    let can = Js.get(from122_, Js.text("can"))
+    let me = Js.get(from122_, Js.text("me"))
+    let mine = Js.get(from122_, Js.text("mine"))
+    return Js.el(Js.text("nav"), Js.object([("class", Js.text("bar")), ("aria-label", Js.get(words, Js.text("shell.mobileNav")))]), Js.list([barItem(Js.get(ICONS(), Js.text("home")), Js.get(words, Js.text("shell.home")), Js.both(Js.both(Js.both(Js.same(board, Js.nothing()), { Js.not(mine) }), { Js.not(thread) }), { Js.not(search) }), HOME()), Js.el(Js.text("button"), Js.object([("class", (search.truthy ? Js.text("bar-item bar-picked") : Js.text("bar-item"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("startSearch")), ("with", Js.list([]))])]))]))]), Js.list([Js.el(Js.text("div"), Js.object([("class", (search.truthy ? Js.text("bar-mark bar-mark-picked") : Js.text("bar-mark")))]), Js.list([])), Js.el(Js.text("span"), Js.object([("class", Js.text("icon bar-icon")), ("text", Js.get(ICONS(), Js.text("magnifier")))]), Js.list([])), Js.get(words, Js.text("shell.search"))])), Js.both(Js.get(can, Js.text("alerts")), { barItem(Js.get(ICONS(), Js.text("bell")), Js.get(words, Js.text("shell.alertsShort")), Js.no(), Js.text("/notifications")) }), (me.truthy ? barMenu(Js.get(ICONS(), Js.text("person")), Js.el(Js.text("span"), Js.object([("class", Js.text("bar-name")), ("text", Js.get(me, Js.text("name")))]), Js.list([])), Js.same(menu, Js.text("me")), Js.text("me")) : barItem(Js.get(ICONS(), Js.text("person")), Js.get(words, Js.text("shell.signIn")), Js.no(), SIGN_IN())), barMenu(Js.get(ICONS(), Js.text("dots")), Js.get(words, Js.text("nav.more")), Js.same(menu, Js.text("more")), Js.text("more"))]))
   }
 
   private static func phone(_ state: Value) -> Value {
@@ -739,53 +832,77 @@ public enum PostsScreen {
     return Js.el(Js.text("button"), Js.object([("class", Js.text("menu-item")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openLink")), ("with", Js.list([href]))])]))]))]), Js.list([icon(letter), label]))
   }
 
-  private static func heldItems(_ given105_: Value) -> Value {
-    let from106_ = given105_
-    let words = Js.get(from106_, Js.text("words"))
-    let held = Js.get(from106_, Js.text("held"))
-    let room = Js.get(from106_, Js.text("room"))
+  private static func heldItems(_ given123_: Value) -> Value {
+    let from124_ = given123_
+    let words = Js.get(from124_, Js.text("words"))
+    let held = Js.get(from124_, Js.text("held"))
+    let room = Js.get(from124_, Js.text("room"))
     return Js.list([Js.both(Js.not(Js.get(held, Js.text("open"))), { (Js.both(Js.same(room, Js.text("three")), { Js.not(Js.get(held, Js.text("reply"))) }).truthy ? Js.el(Js.text("button"), Js.object([("class", Js.text("menu-item")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("pick")), ("with", Js.list([Js.get(held, Js.text("id"))]))])]))]))]), Js.list([icon(Js.get(ICONS(), Js.text("open"))), Js.get(words, Js.text("render.openPost"))])) : menuLink(Js.get(ICONS(), Js.text("open")), Js.get(words, Js.text("render.openPost")), Js.get(held, Js.text("href")))) }), Js.el(Js.text("button"), Js.object([("class", Js.text("menu-item")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("copyLink")), ("with", Js.list([Js.get(held, Js.text("id"))]))])]))]))]), Js.list([icon(Js.get(ICONS(), Js.text("link"))), Js.get(words, (Js.get(held, Js.text("reply")).truthy ? Js.text("render.copyReplyLink") : Js.text("render.copyLink")))])), Js.both(Js.get(held, Js.text("profile")), { menuLink(Js.get(ICONS(), Js.text("person")), Js.glue(Js.list([Js.get(words, Js.text("userCard.viewProfile")), Js.text(" ("), Js.get(held, Js.text("name")), Js.text(")")])), Js.get(held, Js.text("profile"))) })])
   }
 
-  private static func languages(_ given107_: Value) -> Value {
-    let from108_ = given107_
-    let all = Js.get(from108_, Js.text("languages"))
-    let language = Js.get(from108_, Js.text("language"))
-    return Js.map(all, { (given109_: Value, unused1_: Value) -> Value in
-      let from110_ = given109_
-      let code = Js.get(from110_, Js.text("code"))
-      let name = Js.get(from110_, Js.text("name"))
+  private static func languages(_ given125_: Value) -> Value {
+    let from126_ = given125_
+    let all = Js.get(from126_, Js.text("languages"))
+    let language = Js.get(from126_, Js.text("language"))
+    return Js.map(all, { (given127_: Value, unused1_: Value) -> Value in
+      let from128_ = given127_
+      let code = Js.get(from128_, Js.text("code"))
+      let name = Js.get(from128_, Js.text("name"))
       return Js.el(Js.text("button"), Js.object([("class", (Js.same(code, language).truthy ? Js.text("menu-item picked") : Js.text("menu-item"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("setLanguage")), ("with", Js.list([code]))])]))]))]), Js.list([Js.el(Js.text("span"), Js.object([("class", Js.text("icon side-icon")), ("text", (Js.same(code, language).truthy ? Js.get(ICONS(), Js.text("check")) : Js.text("")))]), Js.list([])), name]))
     })
   }
 
+  private static func settings(_ given129_: Value) -> Value {
+    let from130_ = given129_
+    let words = Js.get(from130_, Js.text("words"))
+    let dark = Js.get(from130_, Js.text("dark"))
+    return Js.list([Js.el(Js.text("button"), Js.object([("class", Js.text("menu-item")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("switchTheme")), ("with", Js.list([]))])]))]))]), Js.list([icon((dark.truthy ? Js.get(ICONS(), Js.text("moon")) : Js.get(ICONS(), Js.text("sun")))), Js.get(words, (dark.truthy ? Js.text("theme.switchToLight") : Js.text("theme.switchToDark")))])), Js.el(Js.text("button"), Js.object([("class", Js.text("menu-item")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("toggleMenu")), ("with", Js.list([Js.text("language")]))])]))]))]), Js.list([icon(Js.get(ICONS(), Js.text("languages"))), Js.get(words, Js.text("language.label"))]))])
+  }
+
   private static func more(_ state: Value) -> Value {
-    let from111_ = state
-    let words = Js.get(from111_, Js.text("words"))
-    let dark = Js.get(from111_, Js.text("dark"))
-    let can = Js.get(from111_, Js.text("can"))
-    return Js.list([Js.el(Js.text("button"), Js.object([("class", Js.text("menu-item")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("showForums")), ("with", Js.list([]))])]))]))]), Js.list([icon(Js.get(ICONS(), Js.text("globe"))), Js.get(words, Js.text("forums.title"))])), Js.both(Js.get(can, Js.text("mine")), { menuLink(Js.get(ICONS(), Js.text("list")), Js.get(words, Js.text("shell.myPosts")), Js.text("/mine")) }), Js.map(places(state), { (given112_: Value, unused1_: Value) -> Value in
-      let from113_ = given112_
-      let letter = Js.get(from113_, Js.text("icon"))
-      let word = Js.get(from113_, Js.text("word"))
-      let href = Js.get(from113_, Js.text("href"))
+    let from131_ = state
+    let words = Js.get(from131_, Js.text("words"))
+    let can = Js.get(from131_, Js.text("can"))
+    return Js.list([Js.el(Js.text("button"), Js.object([("class", Js.text("menu-item")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("showForums")), ("with", Js.list([]))])]))]))]), Js.list([icon(Js.get(ICONS(), Js.text("globe"))), Js.get(words, Js.text("forums.title"))])), Js.both(Js.get(can, Js.text("mine")), { menuLink(Js.get(ICONS(), Js.text("list")), Js.get(words, Js.text("shell.myPosts")), Js.text("/mine")) }), Js.map(places(state), { (given132_: Value, unused1_: Value) -> Value in
+      let from133_ = given132_
+      let letter = Js.get(from133_, Js.text("icon"))
+      let word = Js.get(from133_, Js.text("word"))
+      let href = Js.get(from133_, Js.text("href"))
       return menuLink(letter, Js.get(words, word), href)
-    }), Js.el(Js.text("button"), Js.object([("class", Js.text("menu-item")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("switchTheme")), ("with", Js.list([]))])]))]))]), Js.list([icon((dark.truthy ? Js.get(ICONS(), Js.text("moon")) : Js.get(ICONS(), Js.text("sun")))), Js.get(words, (dark.truthy ? Js.text("theme.switchToLight") : Js.text("theme.switchToDark")))])), Js.el(Js.text("button"), Js.object([("class", Js.text("menu-item")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("toggleMenu")), ("with", Js.list([Js.text("language")]))])]))]))]), Js.list([icon(Js.get(ICONS(), Js.text("languages"))), Js.get(words, Js.text("language.label"))])), Js.both(Js.get(state, Js.text("online")), { online(state) })])
+    }), settings(state), Js.both(Js.get(state, Js.text("online")), { online(state) })])
+  }
+
+  private static func own(_ given134_: Value) -> Value {
+    let from135_ = given134_
+    let words = Js.get(from135_, Js.text("words"))
+    let me = Js.get(from135_, Js.text("me"))
+    let can = Js.get(from135_, Js.text("can"))
+    let wide = Js.get(from135_, Js.text("wide"))
+    let dark = Js.get(from135_, Js.text("dark"))
+    return Js.list([menuLink(Js.get(ICONS(), Js.text("person")), Js.get(words, Js.text("userCard.viewProfile")), Js.get(me, Js.text("href"))), Js.both(Js.get(can, Js.text("mine")), { menuLink(Js.get(ICONS(), Js.text("list")), Js.get(words, Js.text("shell.myPosts")), Js.text("/mine")) }), Js.both(wide, { settings(Js.object([("words", words), ("dark", dark)])) }), Js.el(Js.text("button"), Js.object([("class", Js.text("menu-item")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("signOut")), ("with", Js.list([]))])]))]))]), Js.list([icon(Js.get(ICONS(), Js.text("logout"))), Js.get(words, Js.text("common.signOut"))]))])
   }
 
   private static func sheet(_ title: Value, _ items: Value) -> Value {
     return Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("dim")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("close")), ("with", Js.list([]))])]))]))]), Js.list([])), Js.el(Js.text("section"), Js.object([("class", Js.text("sheet")), ("aria-label", title), ("data-enter", Js.text("rise"))]), Js.list([tape(), Js.el(Js.text("p"), Js.object([("class", Js.text("sheet-title")), ("text", title)]), Js.list([])), Js.el(Js.text("div"), Js.object([("class", Js.text("sheet-list"))]), Js.list([items]))]))])
   }
 
+  private static func sideMenu(_ title: Value, _ items: Value) -> Value {
+    return Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("veil")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("close")), ("with", Js.list([]))])])), ("contextmenu", Js.list([Js.object([("do", Js.text("close")), ("with", Js.list([]))])]))]))]), Js.list([])), Js.el(Js.text("div"), Js.object([("class", Js.text("menu menu-side")), ("aria-label", title)]), Js.list([items]))])
+  }
+
   private static func menus(_ state: Value) -> Value {
-    let from114_ = state
-    let words = Js.get(from114_, Js.text("words"))
-    let menu = Js.get(from114_, Js.text("menu"))
-    let held = Js.get(from114_, Js.text("held"))
-    let wide = Js.get(from114_, Js.text("wide"))
+    let from136_ = state
+    let words = Js.get(from136_, Js.text("words"))
+    let menu = Js.get(from136_, Js.text("menu"))
+    let held = Js.get(from136_, Js.text("held"))
+    let wide = Js.get(from136_, Js.text("wide"))
+    let me = Js.get(from136_, Js.text("me"))
     if Js.not(wide).truthy {
       if held.truthy {
         return sheet(Js.fallback(Js.get(held, Js.text("name")), { Js.get(words, Js.text("threadActions.more")) }), heldItems(state))
+      }
+      if Js.both(Js.same(menu, Js.text("me")), { me }).truthy {
+        return sheet(Js.get(me, Js.text("name")), own(state))
       }
       if Js.same(menu, Js.text("more")).truthy {
         return sheet(Js.get(words, Js.text("nav.more")), more(state))
@@ -795,77 +912,116 @@ public enum PostsScreen {
     if held.truthy {
       return Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("veil")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("close")), ("with", Js.list([]))])])), ("contextmenu", Js.list([Js.object([("do", Js.text("close")), ("with", Js.list([]))])]))]))]), Js.list([])), Js.el(Js.text("div"), Js.object([("class", Js.text("menu")), ("data-at", Js.text("mouse"))]), Js.list([heldItems(state)]))])
     }
-    return Js.both(Js.same(menu, Js.text("language")), { Js.list([Js.el(Js.text("div"), Js.object([("class", Js.text("veil")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("close")), ("with", Js.list([]))])])), ("contextmenu", Js.list([Js.object([("do", Js.text("close")), ("with", Js.list([]))])]))]))]), Js.list([])), Js.el(Js.text("div"), Js.object([("class", Js.text("menu menu-side")), ("aria-label", Js.get(words, Js.text("language.label")))]), Js.list([languages(state)]))]) })
+    if Js.both(Js.same(menu, Js.text("me")), { me }).truthy {
+      return sideMenu(Js.get(me, Js.text("name")), own(state))
+    }
+    return Js.both(Js.same(menu, Js.text("language")), { sideMenu(Js.get(words, Js.text("language.label")), languages(state)) })
   }
 
-  private static func warning(_ given115_: Value) -> Value {
-    let from116_ = given115_
-    let words = Js.get(from116_, Js.text("words"))
-    let leaving = Js.get(from116_, Js.text("leaving"))
+  private static func warning(_ given137_: Value) -> Value {
+    let from138_ = given137_
+    let words = Js.get(from138_, Js.text("words"))
+    let leaving = Js.get(from138_, Js.text("leaving"))
     return Js.el(Js.text("div"), Js.object([("class", Js.text("cover"))]), Js.list([Js.el(Js.text("section"), Js.object([("class", Js.text("panel warning")), ("aria-label", Js.get(words, Js.text("safety.linkWarningTitle")))]), Js.list([heading(Js.get(ICONS(), Js.text("warning")), Js.get(words, Js.text("safety.linkWarningTitle")), Js.text("panel-title")), Js.el(Js.text("p"), Js.object([("text", Js.get(words, Js.text("safety.linkWarningBody")))]), Js.list([])), Js.el(Js.text("div"), Js.object([("class", Js.text("code-block"))]), Js.list([Js.el(Js.text("p"), Js.object([("class", Js.text("code bold")), ("text", leaving)]), Js.list([]))])), Js.el(Js.text("div"), Js.object([("class", Js.text("buttons"))]), Js.list([Js.el(Js.text("button"), Js.object([("class", Js.text("button primary")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("goBack")), ("with", Js.list([]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("back"))), Js.get(words, Js.text("safety.linkWarningBack"))])), Js.el(Js.text("button"), Js.object([("class", Js.text("button danger")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("goOn")), ("with", Js.list([]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("warning"))), Js.get(words, Js.text("safety.linkWarningContinue"))]))]))]))]))
   }
 
-  private static func lightbox(_ given117_: Value) -> Value {
-    let from118_ = given117_
-    let words = Js.get(from118_, Js.text("words"))
-    let picture = Js.get(from118_, Js.text("picture"))
+  private static func lightbox(_ given139_: Value) -> Value {
+    let from140_ = given139_
+    let words = Js.get(from140_, Js.text("words"))
+    let picture = Js.get(from140_, Js.text("picture"))
     return Js.el(Js.text("div"), Js.object([("class", Js.text("cover"))]), Js.list([Js.el(Js.text("img"), Js.object([("class", Js.text("cover-picture")), ("src", picture), ("alt", Js.get(words, Js.text("shell.lightbox"))), ("data-fit", Js.text("whole"))]), Js.list([])), Js.el(Js.text("button"), Js.object([("class", Js.text("button secondary")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("goBack")), ("with", Js.list([]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("cross"))), Js.get(words, Js.text("common.close"))]))]))
   }
 
   private static func MORE_KEYS() -> Value {
-    return Js.list([Js.object([("keys", Js.list([Js.text("Ctrl / ⌘"), Js.text("1 – 8")])), ("word", Js.text("nav.boards"))]), Js.object([("keys", Js.list([Js.text("↑"), Js.text("↓")])), ("word", Js.text("feed.postsTitle"))]), Js.object([("keys", Js.list([Js.text("Ctrl / ⌘"), Js.text("F")])), ("word", Js.text("shell.search"))]), Js.object([("keys", Js.list([Js.text("F5")])), ("word", Js.text("app.reload"))]), Js.object([("keys", Js.list([Js.text("Alt"), Js.text("←")])), ("word", Js.text("common.back"))]), Js.object([("keys", Js.list([Js.text("Ctrl / ⌘"), Js.text("W")])), ("word", Js.text("common.close"))])])
+    return Js.list([Js.object([("keys", Js.list([Js.text("Ctrl / ⌘"), Js.text("1 – 8")])), ("word", Js.text("nav.boards"))]), Js.object([("keys", Js.list([Js.text("↑"), Js.text("↓")])), ("word", Js.text("feed.postsTitle"))]), Js.object([("keys", Js.list([Js.text("Ctrl / ⌘"), Js.text("N")])), ("word", Js.text("composer.startConversation"))]), Js.object([("keys", Js.list([Js.text("Ctrl / ⌘"), Js.text("F")])), ("word", Js.text("shell.search"))]), Js.object([("keys", Js.list([Js.text("F5")])), ("word", Js.text("app.reload"))]), Js.object([("keys", Js.list([Js.text("Alt"), Js.text("←")])), ("word", Js.text("common.back"))]), Js.object([("keys", Js.list([Js.text("Ctrl / ⌘"), Js.text("W")])), ("word", Js.text("common.close"))])])
   }
 
-  private static func shortcuts(_ given119_: Value) -> Value {
-    let from120_ = given119_
-    let words = Js.get(from120_, Js.text("words"))
-    let help = Js.get(from120_, Js.text("help"))
-    let keysOn = Js.get(from120_, Js.text("keysOn"))
-    return Js.el(Js.text("div"), Js.object([("class", Js.text("cover"))]), Js.list([Js.el(Js.text("section"), Js.object([("class", Js.text("panel warning")), ("aria-label", Js.get(words, Js.text("shortcuts.title")))]), Js.list([heading(Js.get(ICONS(), Js.text("keyboard")), Js.get(words, Js.text("shortcuts.title")), Js.text("panel-title")), Js.map(help, { (given121_: Value, unused1_: Value) -> Value in
-      let from122_ = given121_
-      let key = Js.get(from122_, Js.text("key"))
-      let text = Js.get(from122_, Js.text("text"))
+  private static func shortcuts(_ given141_: Value) -> Value {
+    let from142_ = given141_
+    let words = Js.get(from142_, Js.text("words"))
+    let help = Js.get(from142_, Js.text("help"))
+    let keysOn = Js.get(from142_, Js.text("keysOn"))
+    return Js.el(Js.text("div"), Js.object([("class", Js.text("cover"))]), Js.list([Js.el(Js.text("section"), Js.object([("class", Js.text("panel warning")), ("aria-label", Js.get(words, Js.text("shortcuts.title")))]), Js.list([heading(Js.get(ICONS(), Js.text("keyboard")), Js.get(words, Js.text("shortcuts.title")), Js.text("panel-title")), Js.map(help, { (given143_: Value, unused1_: Value) -> Value in
+      let from144_ = given143_
+      let key = Js.get(from144_, Js.text("key"))
+      let text = Js.get(from144_, Js.text("text"))
       return Js.el(Js.text("div"), Js.object([("class", Js.text("views"))]), Js.list([Js.both(key, { Js.el(Js.text("span"), Js.object([("class", Js.text("key")), ("text", key)]), Js.list([])) }), Js.el(Js.text("span"), Js.object([("text", text)]), Js.list([]))]))
-    }), Js.map(MORE_KEYS(), { (given123_: Value, unused1_: Value) -> Value in
-      let from124_ = given123_
-      let keys = Js.get(from124_, Js.text("keys"))
-      let word = Js.get(from124_, Js.text("word"))
+    }), Js.map(MORE_KEYS(), { (given145_: Value, unused1_: Value) -> Value in
+      let from146_ = given145_
+      let keys = Js.get(from146_, Js.text("keys"))
+      let word = Js.get(from146_, Js.text("word"))
       return Js.el(Js.text("div"), Js.object([("class", Js.text("views"))]), Js.list([Js.map(keys, { (key: Value, unused1_: Value) -> Value in
         return Js.el(Js.text("span"), Js.object([("class", Js.text("key")), ("text", key)]), Js.list([]))
       }), Js.el(Js.text("span"), Js.object([("text", Js.get(words, word))]), Js.list([]))]))
     }), Js.el(Js.text("button"), Js.object([("class", Js.text("check")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("switchKeys")), ("with", Js.list([]))])]))]))]), Js.list([Js.el(Js.text("div"), Js.object([("class", (keysOn.truthy ? Js.text("check-box check-on") : Js.text("check-box")))]), Js.list([Js.both(keysOn, { icon(Js.get(ICONS(), Js.text("check"))) })])), Js.get(words, Js.text("ux.keysToggle"))])), Js.el(Js.text("button"), Js.object([("class", Js.text("button secondary")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("goBack")), ("with", Js.list([]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("cross"))), Js.get(words, Js.text("common.close"))]))]))]))
   }
 
-  private static func forum(_ given125_: Value, _ words: Value) -> Value {
-    let from126_ = given125_
-    let origin = Js.get(from126_, Js.text("origin"))
-    let name = Js.get(from126_, Js.text("name"))
-    let about = Js.get(from126_, Js.text("about"))
-    let open_ = Js.get(from126_, Js.text("open"))
-    let removable = Js.get(from126_, Js.text("removable"))
+  private static func forum(_ given147_: Value, _ words: Value) -> Value {
+    let from148_ = given147_
+    let origin = Js.get(from148_, Js.text("origin"))
+    let name = Js.get(from148_, Js.text("name"))
+    let about = Js.get(from148_, Js.text("about"))
+    let open_ = Js.get(from148_, Js.text("open"))
+    let removable = Js.get(from148_, Js.text("removable"))
     return Js.el(Js.text("div"), Js.object([("class", Js.text("forum-row"))]), Js.list([Js.el(Js.text("button"), Js.object([("class", (open_.truthy ? Js.text("menu-item picked grow") : Js.text("menu-item grow"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openForum")), ("with", Js.list([origin]))])]))]))]), Js.list([icon((open_.truthy ? Js.get(ICONS(), Js.text("check")) : Js.get(ICONS(), Js.text("globe")))), Js.el(Js.text("div"), Js.object([("class", Js.text("found-text"))]), Js.list([Js.el(Js.text("span"), Js.object([("class", Js.text("bold")), ("text", name)]), Js.list([])), Js.both(about, { Js.el(Js.text("span"), Js.object([("class", Js.text("forum-about")), ("text", about)]), Js.list([])) })]))])), Js.both(removable, { Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet small-button")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("removeForum")), ("with", Js.list([origin]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("cross"))), Js.get(words, Js.text("forums.remove"))])) })]))
   }
 
-  private static func forumList(_ given127_: Value) -> Value {
-    let from128_ = given127_
-    let words = Js.get(from128_, Js.text("words"))
-    let forums = Js.get(from128_, Js.text("forums"))
-    let wide = Js.get(from128_, Js.text("wide"))
+  private static func forumList(_ given149_: Value) -> Value {
+    let from150_ = given149_
+    let words = Js.get(from150_, Js.text("words"))
+    let forums = Js.get(from150_, Js.text("forums"))
+    let wide = Js.get(from150_, Js.text("wide"))
     return Js.el(Js.text("div"), Js.object([("class", (wide.truthy ? Js.text("forums forums-wide") : Js.text("forums")))]), Js.list([Js.map(Js.get(forums, Js.text("all")), { (one: Value, unused1_: Value) -> Value in
       return forum(one, words)
     }), Js.el(Js.text("p"), Js.object([("class", Js.text("muted small")), ("text", Js.get(words, Js.text("forums.about")))]), Js.list([])), Js.el(Js.text("div"), Js.object([("class", Js.text("search"))]), Js.list([Js.el(Js.text("input"), Js.object([("class", Js.text("box grow")), ("name", Js.text("address")), ("type", Js.text("text")), ("aria-label", Js.get(words, Js.text("forums.address"))), ("placeholder", Js.get(words, Js.text("forums.address"))), ("maxlength", Js.number(200.0)), ("value", Js.get(forums, Js.text("address"))), ("on", Js.object([("input", Js.list([Js.object([("do", Js.text("typed")), ("with", Js.list([Js.text("address")]))])])), ("enter", Js.list([Js.object([("do", Js.text("addForum")), ("with", Js.list([]))])]))]))]), Js.list([]))])), Js.both(Js.get(forums, Js.text("trouble")), { note(Js.get(ICONS(), Js.text("warning")), Js.get(forums, Js.text("trouble")), Js.text("note-red")) }), Js.el(Js.text("div"), Js.object([("class", Js.text("buttons"))]), Js.list([Js.el(Js.text("button"), Js.object([("class", Js.text("button primary")), ("disabled", Js.get(forums, Js.text("checking"))), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("addForum")), ("with", Js.list([]))])]))]))]), Js.list([countIcon((Js.get(forums, Js.text("checking")).truthy ? Js.get(ICONS(), Js.text("loader")) : Js.get(ICONS(), Js.text("globe")))), Js.get(words, (Js.get(forums, Js.text("checking")).truthy ? Js.text("common.loading") : Js.text("forums.add")))])), Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("goBack")), ("with", Js.list([]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("cross"))), Js.get(words, Js.text("common.close"))]))]))]))
   }
 
-  private static func forumsOnTop(_ state: Value) -> Value {
-    let title = Js.get(Js.get(state, Js.text("words")), Js.text("forums.title"))
-    if Js.not(Js.get(state, Js.text("wide"))).truthy {
-      return sheet(title, forumList(state))
+  private static func onTop(_ letter: Value, _ title: Value, _ inside: Value, _ given151_: Value) -> Value {
+    let from152_ = given151_
+    let wide = Js.get(from152_, Js.text("wide"))
+    return (wide.truthy ? Js.el(Js.text("div"), Js.object([("class", Js.text("cover"))]), Js.list([Js.el(Js.text("section"), Js.object([("class", Js.text("panel warning")), ("aria-label", title)]), Js.list([heading(letter, title, Js.text("panel-title")), inside]))])) : sheet(title, inside))
+  }
+
+  private static func closeButton(_ label: Value) -> Value {
+    return Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("goBack")), ("with", Js.list([]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("cross"))), label]))
+  }
+
+  private static func field(_ name: Value, _ label: Value, _ type: Value, _ value: Value) -> Value {
+    return Js.el(Js.text("div"), Js.object([("class", Js.text("filter"))]), Js.list([Js.el(Js.text("span"), Js.object([("class", Js.text("bold")), ("text", label)]), Js.list([])), Js.el(Js.text("input"), Js.object([("class", Js.text("box")), ("name", name), ("type", type), ("aria-label", label), ("maxlength", Js.number(200.0)), ("value", value), ("on", Js.object([("input", Js.list([Js.object([("do", Js.text("typed")), ("with", Js.list([name]))])])), ("enter", Js.list([Js.object([("do", Js.text("signIn")), ("with", Js.list([]))])]))]))]), Js.list([]))]))
+  }
+
+  private static func signingIn(_ given153_: Value) -> Value {
+    let from154_ = given153_
+    let words = Js.get(from154_, Js.text("words"))
+    let from155_ = Js.get(from154_, Js.text("door"))
+    let code = Js.get(from155_, Js.text("code"))
+    let typed = Js.get(from155_, Js.text("typed"))
+    let busy = Js.get(from155_, Js.text("busy"))
+    let trouble = Js.get(from155_, Js.text("trouble"))
+    let wide = Js.get(from154_, Js.text("wide"))
+    return Js.el(Js.text("div"), Js.object([("class", (wide.truthy ? Js.text("forums forums-wide") : Js.text("forums")))]), Js.list([Js.el(Js.text("p"), Js.object([("class", Js.text("muted")), ("text", Js.get(words, (code.truthy ? Js.text("errors.codeRequired") : Js.text("auth.signInBody"))))]), Js.list([])), Js.both(Js.not(code), { field(Js.text("username"), Js.get(words, Js.text("auth.username")), Js.text("text"), Js.get(typed, Js.text("username"))) }), Js.both(Js.not(code), { field(Js.text("password"), Js.get(words, Js.text("auth.password")), Js.text("password"), Js.get(typed, Js.text("password"))) }), Js.both(code, { field(Js.text("code"), Js.get(words, Js.text("twofa.codeOrBackup")), Js.text("text"), Js.get(typed, Js.text("code"))) }), Js.both(trouble, { note(Js.get(ICONS(), Js.text("warning")), trouble, Js.text("note-red")) }), Js.el(Js.text("div"), Js.object([("class", Js.text("buttons"))]), Js.list([Js.el(Js.text("button"), Js.object([("class", Js.text("button primary")), ("disabled", busy), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("signIn")), ("with", Js.list([]))])]))]))]), Js.list([countIcon((busy.truthy ? Js.get(ICONS(), Js.text("loader")) : Js.get(ICONS(), Js.text("signIn")))), Js.get(words, (busy.truthy ? Js.text("common.loading") : Js.text("common.signIn")))])), closeButton(Js.get(words, Js.text("common.close")))])), Js.both(Js.not(code), { Js.el(Js.text("div"), Js.object([("class", Js.text("buttons"))]), Js.list([Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet small-button")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openOutside")), ("with", Js.list([SIGN_IN()]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("newPerson"))), Js.get(words, Js.text("auth.signUpTitle"))])), Js.el(Js.text("button"), Js.object([("class", Js.text("button quiet small-button")), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("openOutside")), ("with", Js.list([SIGN_IN()]))])]))]))]), Js.list([countIcon(Js.get(ICONS(), Js.text("key"))), Js.get(words, Js.text("auth.forgotLink"))]))])) })]))
+  }
+
+  private static func writingPost(_ state: Value) -> Value {
+    let from156_ = state
+    let words = Js.get(from156_, Js.text("words"))
+    let writing = Js.get(from156_, Js.text("writing"))
+    let wide = Js.get(from156_, Js.text("wide"))
+    let asked = Js.get(from156_, Js.text("asked"))
+    if asked.truthy {
+      return Js.el(Js.text("div"), Js.object([("class", (wide.truthy ? Js.text("forums forums-wide") : Js.text("forums")))]), Js.list([questions(state), Js.el(Js.text("div"), Js.object([("class", Js.text("buttons"))]), Js.list([closeButton(Js.get(words, Js.text("common.close")))]))]))
     }
-    return Js.el(Js.text("div"), Js.object([("class", Js.text("cover"))]), Js.list([Js.el(Js.text("section"), Js.object([("class", Js.text("panel warning")), ("aria-label", title)]), Js.list([heading(Js.get(ICONS(), Js.text("globe")), title, Js.text("panel-title")), forumList(state)]))]))
+    return Js.el(Js.text("div"), Js.object([("class", (wide.truthy ? Js.text("forums forums-wide") : Js.text("forums")))]), Js.list([Js.both(Js.more(Js.get(Js.get(writing, Js.text("boards")), Js.text("length")), Js.number(0.0)), { Js.el(Js.text("div"), Js.object([("class", Js.text("filter"))]), Js.list([Js.el(Js.text("span"), Js.object([("class", Js.text("bold")), ("text", Js.get(words, Js.text("composer.category")))]), Js.list([])), Js.el(Js.text("nav"), Js.object([("class", Js.text("views")), ("aria-label", Js.get(words, Js.text("composer.category")))]), Js.list([Js.map(Js.get(writing, Js.text("boards")), { (given157_: Value, unused1_: Value) -> Value in
+      let from158_ = given157_
+      let id = Js.get(from158_, Js.text("id"))
+      let label = Js.get(from158_, Js.text("label"))
+      let picked = Js.get(from158_, Js.text("picked"))
+      return Js.el(Js.text("button"), Js.object([("class", (picked.truthy ? Js.text("view picked") : Js.text("view"))), ("aria-pressed", picked), ("on", Js.object([("click", Js.list([Js.object([("do", Js.text("pickBoard")), ("with", Js.list([id]))])]))]))]), Js.list([countIcon(boardIcon(id)), label]))
+    })]))])) }), writeBox(writing, Js.get(words, Js.text("feed.composerLabel")), state), Js.el(Js.text("div"), Js.object([("class", Js.text("buttons"))]), Js.list([sendButton(writing, Js.get(ICONS(), Js.text("pen")), Js.get(words, Js.text("feed.postMessage")), words), closeButton(Js.get(words, Js.text("common.close")))]))]))
   }
 
   public static func posts(_ state: Value) -> Value {
-    return Js.el(Js.text("div"), Js.object([("class", Js.text("screen")), ("dir", (Js.get(state, Js.text("rightToLeft")).truthy ? Js.text("rtl") : Js.text("ltr")))]), Js.list([Js.both(Js.get(state, Js.text("announcement")), { Js.el(Js.text("p"), Js.object([("class", Js.text("announcement")), ("text", Js.get(state, Js.text("announcement")))]), Js.list([])) }), (Js.get(state, Js.text("wide")).truthy ? desk(state) : phone(state)), menus(state), Js.both(Js.get(state, Js.text("leaving")), { warning(state) }), Js.both(Js.get(state, Js.text("forums")), { forumsOnTop(state) }), Js.both(Js.get(state, Js.text("help")), { shortcuts(state) }), Js.both(Js.get(state, Js.text("picture")), { lightbox(state) })]))
+    return Js.el(Js.text("div"), Js.object([("class", Js.text("screen")), ("dir", (Js.get(state, Js.text("rightToLeft")).truthy ? Js.text("rtl") : Js.text("ltr")))]), Js.list([Js.both(Js.get(state, Js.text("announcement")), { Js.el(Js.text("p"), Js.object([("class", Js.text("announcement")), ("text", Js.get(state, Js.text("announcement")))]), Js.list([])) }), (Js.get(state, Js.text("wide")).truthy ? desk(state) : phone(state)), menus(state), Js.both(Js.get(state, Js.text("leaving")), { warning(state) }), Js.both(Js.get(state, Js.text("forums")), { onTop(Js.get(ICONS(), Js.text("globe")), Js.get(Js.get(state, Js.text("words")), Js.text("forums.title")), forumList(state), state) }), Js.both(Js.get(state, Js.text("writing")), { onTop((Js.get(Js.get(state, Js.text("writing")), Js.text("idea")).truthy ? Js.get(ICONS(), Js.text("lightbulb")) : Js.get(ICONS(), Js.text("pen"))), Js.get(Js.get(state, Js.text("words")), (Js.get(Js.get(state, Js.text("writing")), Js.text("idea")).truthy ? Js.text("composer.shareSuggestion") : Js.text("composer.startConversation"))), writingPost(state), state) }), Js.both(Js.get(state, Js.text("door")), { onTop(Js.get(ICONS(), Js.text("signIn")), Js.get(Js.get(state, Js.text("words")), (Js.get(Js.get(state, Js.text("door")), Js.text("code")).truthy ? Js.text("auth.totpTitle") : Js.text("common.signIn"))), signingIn(state), state) }), Js.both(Js.get(state, Js.text("help")), { shortcuts(state) }), Js.both(Js.get(state, Js.text("picture")), { lightbox(state) })]))
   }
 
   public static let styles: [Rule] = [
@@ -897,6 +1053,7 @@ public enum PostsScreen {
     Rule("quiet", "", Style(minHeight: 38.4, background: (0xfffdf8ff, 0x232f40ff), color: (0x334a3aff, 0xc9e4cdff), borderColor: (0x87917eff, 0x87917eff), borderWidth: 2, dashed: false)),
     Rule("danger", "hover", Style(background: (0x9c4035ff, 0xa03d2cff))),
     Rule("quiet", "hover", Style(background: (0xe9d9a7ff, 0x31404fff))),
+    Rule("chosen", "", Style(background: (0xe7efd9ff, 0x253c30ff), color: (0x2d573fff, 0xd7ecd9ff), borderColor: (0x397357ff, 0x378255ff), borderWidth: 2, dashed: false)),
     Rule("icon-button", "", Style(paddingTop: 0, paddingRight: 0, paddingBottom: 0, paddingLeft: 0, width: 40, minHeight: 40)),
     Rule("button-open", "", Style(borderColor: (0x24364aff, 0xe8e4d8ff), borderWidth: 2, dashed: false)),
     Rule("small-button", "", Style(fontSize: 14.4)),
@@ -918,6 +1075,7 @@ public enum PostsScreen {
     Rule("bar-picked", "", Style(color: (0x2d573fff, 0xd7ecd9ff))),
     Rule("bar-mark", "", Style(width: 30.4, height: 3.2)),
     Rule("bar-mark-picked", "", Style(background: (0x397357ff, 0x378255ff))),
+    Rule("bar-name", "", Style(maxWidth: 72, clamp: 1)),
     Rule("bar-icon", "", Style(fontSize: 24)),
     Rule("opening", "", Style(row: false, gap: 25.6)),
     Rule("list-top", "", Style(row: true, wrap: true, gap: 9.6, align: "center")),
@@ -926,7 +1084,7 @@ public enum PostsScreen {
     Rule("tape", "", Style(row: true, width: 88, height: 21.6, justify: "between", background: (0xf3cf67b8, 0xf3cf67b8), floats: true, top: -12.8, left: 22.4, tilt: -3)),
     Rule("tape-end", "", Style(width: 1, background: (0xd3a954ff, 0xd3a954ff))),
     Rule("intro-title", "", Style(color: (0x2d573fff, 0xd7ecd9ff), fontSize: 44, lineHeight: 1.15, weight: 700, letterSpacing: -0.045)),
-    Rule("intro-title-narrow", "", Style(fontSize: 32)),
+    Rule("intro-title-narrow", "", Style(paddingTop: 0, paddingRight: 28.8, paddingBottom: 0, paddingLeft: 0, fontSize: 32)),
     Rule("intro-text", "", Style(color: (0x334a3aff, 0xc9e4cdff), fontSize: 17.28, lineHeight: 1.85)),
     Rule("tags", "", Style(row: true, wrap: true, gap: 8.8, paddingTop: 0, paddingRight: 48, paddingBottom: 0, paddingLeft: 0)),
     Rule("tag", "", Style(row: true, gap: 6.4, paddingTop: 4, paddingRight: 11.2, paddingBottom: 4, paddingLeft: 11.2, align: "center", background: (0xe7efd9ff, 0x253c30ff), color: (0x2d573fff, 0xd7ecd9ff), borderColor: (0x667c61ff, 0x667c61ff), borderWidth: 1, radiusTopLeft: 7.2, radiusTopRight: 12, radiusBottomRight: 6.4, radiusBottomLeft: 11.2, fontSize: 14.4, weight: 700, dashed: false)),
@@ -937,6 +1095,10 @@ public enum PostsScreen {
     Rule("doodle-narrow", "", Style(top: 11.2, right: 16)),
     Rule("panel", "", Style(row: false, gap: 18.4, paddingTop: 23.2, paddingRight: 23.2, paddingBottom: 23.2, paddingLeft: 23.2, align: "start", background: (0xfffaf0ff, 0x1d2836ff), borderColor: (0xcbbd9fff, 0x3d4d61ff), borderWidth: 2, radiusTopLeft: 10.4, radiusTopRight: 16, radiusBottomRight: 9.6, radiusBottomLeft: 14.4, shadowX: 3, shadowY: 4, shadowColor: (0xe5d7bcff, 0x0c1219ff), shadowBlur: 0, dashed: false)),
     Rule("panel-narrow", "", Style(gap: 16, paddingTop: 16.8, paddingRight: 16.8, paddingBottom: 16.8, paddingLeft: 16.8)),
+    Rule("panel-wide", "", Style(gap: 12.8, align: "stretch")),
+    Rule("write-box", "", Style(minHeight: 112, justify: "start")),
+    Rule("too-long", "", Style(color: (0x842f27ff, 0xf4b0a4ff), weight: 700)),
+    Rule("answering", "", Style(row: true, gap: 8, align: "center")),
     Rule("panel-title", "", Style(fontSize: 24, weight: 700, letterSpacing: -0.025)),
     Rule("panel-button", "", Style(minHeight: 44)),
     Rule("tab", "", Style(row: true, gap: 6.4, paddingTop: 7.2, paddingRight: 14.4, paddingBottom: 7.2, paddingLeft: 14.4, align: "center", color: (0x52606fff, 0xa4aebaff), borderColor: (0xcbbd9fff, 0x3d4d61ff), borderWidth: 2, radiusTopLeft: 7.2, radiusTopRight: 10.4, radiusBottomRight: 6.4, radiusBottomLeft: 8.8, weight: 700, dashed: false)),
@@ -1031,6 +1193,11 @@ public enum PostsScreen {
     Rule("poll-question", "", Style(row: true, gap: 8, align: "center", color: (0x2d573fff, 0xd7ecd9ff), weight: 700)),
     Rule("poll-foot", "", Style(row: true, wrap: true, gap: 14.4)),
     Rule("poll-row", "", Style(row: true, gap: 8, align: "center")),
+    Rule("poll-choice", "", Style(paddingTop: 0, paddingRight: 6.4, paddingBottom: 0, paddingLeft: 6.4, minHeight: 38.4, radiusTopLeft: 7.2, radiusTopRight: 7.2, radiusBottomRight: 7.2, radiusBottomLeft: 7.2)),
+    Rule("poll-choice", "hover", Style(background: (0xe9d9a7ff, 0x31404fff))),
+    Rule("poll-choice", "focus", Style(outlineWidth: 3, outlineColor: (0x0758c9ff, 0x8ab6ffff))),
+    Rule("poll-mark", "", Style(row: true, width: 21.6, height: 21.6, align: "center", justify: "center", background: (0xfffdf8ff, 0x232f40ff), borderColor: (0x9a9d82ff, 0x4e5e74ff), borderWidth: 2, radiusTopLeft: 11.2, radiusTopRight: 11.2, radiusBottomRight: 11.2, radiusBottomLeft: 11.2, dashed: false)),
+    Rule("poll-mine", "", Style(background: (0x397357ff, 0x378255ff), color: (0xffffffff, 0xffffffff), borderColor: (0x397357ff, 0x378255ff), borderWidth: 2, dashed: false)),
     Rule("poll-label", "", Style(maxWidth: 224)),
     Rule("poll-bar", "", Style(clip: true, height: 10.4, grow: 1, background: (0xc8e2e9ff, 0x2a3d52ff), radiusTopLeft: 6.4, radiusTopRight: 6.4, radiusBottomRight: 6.4, radiusBottomLeft: 6.4)),
     Rule("poll-fill", "", Style(height: 10.4, background: (0x397357ff, 0x378255ff), radiusTopLeft: 6.4, radiusTopRight: 6.4, radiusBottomRight: 6.4, radiusBottomLeft: 6.4)),

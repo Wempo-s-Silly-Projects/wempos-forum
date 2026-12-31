@@ -38,6 +38,7 @@ pub mod error;
 pub mod feed;
 pub mod keys;
 pub mod live;
+pub mod member;
 pub mod models;
 pub mod search;
 pub mod server;

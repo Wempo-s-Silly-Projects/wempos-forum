@@ -36,6 +36,7 @@ use crate::altcha::Challenge;
 use crate::app::{Answer, Ask};
 use crate::error::ForumError;
 use crate::feed::{FeedPage, FeedRequest};
+use crate::member::Secret;
 use crate::models::{Notification, Session};
 use crate::server::{wants_human, Server};
 use crate::site::Site;
@@ -109,7 +110,7 @@ impl ForumClient {
         body: Option<Value>,
         altcha: Option<&str>,
     ) -> Result<(StatusCode, Value), ForumError> {
-        self.send_to(method, self.url(path)?, csrf, body, altcha)
+        self.send_to(method, self.url(path)?, csrf, body, altcha, None)
             .await
     }
 
@@ -120,6 +121,7 @@ impl ForumClient {
         csrf: Option<&str>,
         body: Option<Value>,
         altcha: Option<&str>,
+        key: Option<&str>,
     ) -> Result<(StatusCode, Value), ForumError> {
         let path = url.path().to_owned();
         let mut request = self
@@ -147,6 +149,9 @@ impl ForumClient {
                     ForumError::Network(format!("altcha payload isn't header-safe: {error}"))
                 })?,
             );
+        }
+        if let Some(key) = key {
+            request = request.header("Idempotency-Key", key);
         }
         if let Some(payload) = body {
             request = request.json(&payload);
@@ -271,6 +276,24 @@ impl ForumClient {
             }
             Ask::Search(asked) => Answer::Search(self.get(self.url(asked.address())?).await?),
             Ask::Check(address) => Answer::Server(Server::check(address).await?),
+            Ask::Who => {
+                let user = self.who().await?;
+                Answer::Member(user.is_object().then_some(user))
+            }
+            Ask::SignIn { username, password } => {
+                match self.sign_in_as(username, &password.0).await? {
+                    SignIn::Done(user) => Answer::Member(Some(user)),
+                    SignIn::Code(challenge) => Answer::Code(Secret(challenge)),
+                }
+            }
+            Ask::Code { challenge, code } => {
+                Answer::Member(Some(self.send_code(&challenge.0, &code.0).await?))
+            }
+            Ask::SignOut => {
+                self.sign_out().await?;
+                Answer::Member(None)
+            }
+            Ask::Change(change) => Answer::Changed(self.change(change).await?),
             Ask::Suggested(id) => {
                 let mut body = self
                     .get(self.url(&format!("/api/posts/{id}/suggested"))?)
@@ -298,7 +321,7 @@ impl ForumClient {
 
     async fn get(&self, url: Url) -> Result<Value, ForumError> {
         let (status, body) = self
-            .send_to(reqwest::Method::GET, url, None, None, None)
+            .send_to(reqwest::Method::GET, url, None, None, None, None)
             .await?;
         if !status.is_success() {
             return Err(ForumError::Http(status.as_u16(), session_message(&body)));

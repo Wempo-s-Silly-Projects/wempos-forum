@@ -121,6 +121,7 @@
 .quiet { min-height: 2.4rem; background: var(--field); color: var(--green-ink); border: 2px solid var(--quiet-line); }
 .danger:hover:not(:disabled) { background: var(--coral-dark); }
 .quiet:hover:not(:disabled) { background: var(--quiet-hover); }
+.chosen { background: var(--soft-green); color: var(--green-title); border: 2px solid var(--green); }
 .icon-button { width: 2.5rem; min-height: 2.5rem; padding: 0; }
 .button-open { border: 2px solid var(--ink); }
 .small-button { font-size: 0.9rem; }
@@ -145,6 +146,7 @@
 .bar-picked { color: var(--green-title); }
 .bar-mark { width: 1.9rem; height: 0.2rem; }
 .bar-mark-picked { background: var(--green); }
+.bar-name { max-width: 4.5rem; line-clamp: 1; }
 .bar-icon { font-size: 1.5rem; }
 
 .opening { display: flex; flex-direction: column; gap: 1.6rem; }
@@ -154,7 +156,7 @@
 .tape { position: absolute; top: -0.8rem; left: 1.4rem; display: flex; justify-content: space-between; width: 5.5rem; height: 1.35rem; background: #f3cf67b8; transform: rotate(-3deg); }
 .tape-end { width: 1px; background: #d3a954; }
 .intro-title { color: var(--green-title); font-size: 2.75rem; font-weight: 700; letter-spacing: -0.045em; line-height: 1.15; }
-.intro-title-narrow { font-size: 2rem; }
+.intro-title-narrow { padding: 0 1.8rem 0 0; font-size: 2rem; }
 .intro-text { color: var(--green-ink); font-size: 1.08rem; line-height: 1.85; }
 .tags { display: flex; flex-wrap: wrap; gap: 0.55rem; padding: 0 3rem 0 0; }
 .tag { display: flex; align-items: center; gap: 0.4rem; padding: 0.25rem 0.7rem; background: var(--soft-green); color: var(--green-title); border: 1px solid #667c61; border-radius: 0.45rem 0.75rem 0.4rem 0.7rem; font-size: 0.9rem; font-weight: 700; }
@@ -165,6 +167,10 @@
 .doodle-narrow { top: 0.7rem; right: 1rem; }
 .panel { display: flex; flex-direction: column; align-items: flex-start; gap: 1.15rem; padding: 1.45rem; background: var(--paper); border: 2px solid var(--line); border-radius: 0.65rem 1rem 0.6rem 0.9rem; box-shadow: 3px 4px 0 var(--shadow); }
 .panel-narrow { gap: 1rem; padding: 1.05rem; }
+.panel-wide { align-items: stretch; gap: 0.8rem; }
+.write-box { justify-content: flex-start; min-height: 7rem; }
+.too-long { color: var(--error-ink); font-weight: 700; }
+.answering { display: flex; align-items: center; gap: 0.5rem; }
 .panel-title { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.025em; }
 .panel-button { min-height: 2.75rem; }
 
@@ -263,6 +269,11 @@
 .poll-question { display: flex; align-items: center; gap: 0.5rem; color: var(--green-title); font-weight: 700; }
 .poll-foot { display: flex; flex-wrap: wrap; gap: 0.9rem; }
 .poll-row { display: flex; align-items: center; gap: 0.5rem; }
+.poll-choice { min-height: 2.4rem; padding: 0 0.4rem; border-radius: 0.45rem; }
+.poll-choice:hover { background: var(--quiet-hover); }
+.poll-choice:focus-visible { outline: 3px solid var(--focus); }
+.poll-mark { display: flex; align-items: center; justify-content: center; width: 1.35rem; height: 1.35rem; border: 2px solid var(--field-line); border-radius: 0.7rem; background: var(--field); }
+.poll-mine { background: var(--green); color: var(--white); border: 2px solid var(--green); }
 .poll-label { max-width: 14rem; }
 .poll-bar { flex-grow: 1; height: 0.65rem; background: var(--blue); border-radius: 0.4rem; overflow-y: hidden; }
 .poll-fill { height: 0.65rem; background: var(--green); border-radius: 0.4rem; }

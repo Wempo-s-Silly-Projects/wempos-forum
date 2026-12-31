@@ -28,6 +28,7 @@ use std::io::{read_to_string, stdin};
 use serde_json::{json, Map, Value};
 use wempos_forum_core::app::Place;
 use wempos_forum_core::feed::FeedPage;
+use wempos_forum_core::member::{Change, Secret};
 use wempos_forum_core::server::Server;
 use wempos_forum_core::site::Site;
 use wempos_forum_core::{Answer, App, Ask, ForumError, Kept, Room, Step, Window};
@@ -38,6 +39,8 @@ struct Forum {
     made_up: Value,
     page: String,
     window: Window,
+    /// Whoever is signed in.
+    me: Option<Value>,
 }
 
 impl Forum {
@@ -82,6 +85,13 @@ impl Forum {
                 }
                 Ask::Check(address) => Answer::Server(server(address, "Moss Forum", "1.0.0")),
                 Ask::Suggested(_) => Answer::Suggested(list("suggested").into()),
+                Ask::Who => Answer::Member(self.me.clone()),
+                Ask::SignIn { .. } => Answer::Code(Secret("made up".into())),
+                Ask::Code { .. } | Ask::SignOut => continue,
+                Ask::Change(change) => Answer::Changed(match change {
+                    Change::Write { .. } => json!({ "id": 18 }),
+                    _ => json!({ "ok": true }),
+                }),
             };
             let steps = app.receive(&ask, Ok(answer));
             self.answer(app, steps);
@@ -95,6 +105,7 @@ impl Forum {
             places: vec![Place {
                 server: server("https://forum.example", "Demo forum", "5.3XTENDED"),
                 seen: vec![(2, 16)],
+                ..Place::default()
             }],
             ..Kept::default()
         };
@@ -147,6 +158,7 @@ fn main() -> Outcome<()> {
         made_up,
         page,
         window,
+        me: None,
     };
     let phone = &forum.window;
     let desk = &Window {
@@ -296,6 +308,7 @@ fn main() -> Outcome<()> {
         page: String::new(),
         made_up: forum.made_up.clone(),
         window: forum.window,
+        me: None,
     };
     let other = |window| {
         first.after(
@@ -310,6 +323,79 @@ fn main() -> Outcome<()> {
     };
     states.insert("oldForum".into(), other(big)?);
     states.insert("oldPhone".into(), other(phone)?);
+
+    let typed = |name: &str, text: &str| ("typed", json!([name, text]));
+    let name = typed("username", "sleepy_cactus");
+    states.insert(
+        "door".into(),
+        forum.after(
+            "en",
+            &[("openLink", json!(["/signin"])), name.clone()],
+            phone,
+        )?,
+    );
+    states.insert(
+        "code".into(),
+        forum.after(
+            "en",
+            &[
+                ("react", json!([2, "like"])),
+                name,
+                typed("password", "made up"),
+                ("signIn", json!([])),
+            ],
+            desk,
+        )?,
+    );
+    let member = Forum {
+        page: forum.page.clone(),
+        made_up: forum.made_up.clone(),
+        window: forum.window,
+        me: Some(forum.made_up["me"].clone()),
+    };
+    let likes = ("react", json!([3, "like"]));
+    states.insert(
+        "member".into(),
+        member.after(
+            "en",
+            &[
+                likes.clone(),
+                ("vote", json!([2, 1])),
+                ("toggleMenu", json!(["me"])),
+            ],
+            phone,
+        )?,
+    );
+    states.insert(
+        "writing".into(),
+        member.after(
+            "en",
+            &[
+                likes,
+                ("startPost", json!([])),
+                typed("new", "does anyone else name their houseplants? \u{1f331}"),
+            ],
+            big,
+        )?,
+    );
+    let answers = [
+        ("openLink", json!(["/posts/2"])),
+        ("answer", json!([12])),
+        typed("reply-12", "it had lettuce, so yes"),
+    ];
+    states.insert("answering".into(), member.after("en", &answers, phone)?);
+    states.insert(
+        "answered".into(),
+        member.after(
+            "en",
+            &[
+                ("pick", json!([2])),
+                typed("reply-2", "team soup"),
+                ("send", json!(["reply-2"])),
+            ],
+            big,
+        )?,
+    );
 
     let mut gone = first.app("en")?;
     gone.act("openLink", &[json!("/posts/9")], phone);

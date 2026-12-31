@@ -1,5 +1,6 @@
 {
   "about": "Made-up posts that use everything a card can show. clients/core/examples/show_posts.rs turns them into posts.example.json.",
+  "me": { "id": 9, "username": "pixelpickle", "role": "admin", "avatarUrl": null },
   "now": "2026-12-30T23:30:00Z",
   "facts": {
     "app-build": "5.3XTENDED@1a2b3c4",

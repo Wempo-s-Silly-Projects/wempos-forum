@@ -67,6 +67,10 @@ pub struct Thread {
     pub filter: String,
     /// The reply a link was about, until it's here.
     linked: Option<i64>,
+    /// The reply that is being answered, instead of the post itself.
+    pub answering: Option<i64>,
+    /// Whoever is signed in: their own replies are nothing new to them.
+    pub me: Option<i64>,
 }
 
 pub fn id_of(post: &Value) -> i64 {
@@ -126,7 +130,8 @@ impl Thread {
     }
 
     pub fn is_new(&self, reply: &Value) -> bool {
-        self.seen.is_some_and(|seen| id_of(reply) > seen)
+        let own = self.me.is_some() && author_of(reply) == self.me;
+        !own && self.seen.is_some_and(|seen| id_of(reply) > seen)
     }
 
     /// Answers the card to show, for a link to one reply.
@@ -150,6 +155,25 @@ impl Thread {
                 None
             }
         }
+    }
+
+    /// The next answer brings this reply: go there.
+    pub fn link(&mut self, reply: Option<i64>) {
+        self.linked = reply;
+    }
+
+    /// Opens the replies to a reply, to be asked again.
+    pub fn show_under(&mut self, id: i64) {
+        self.under.entry(id).or_default().open = true;
+    }
+
+    /// The post, its replies and theirs.
+    pub fn cards_mut(&mut self) -> impl Iterator<Item = &mut Value> {
+        let under = self.under.values_mut();
+        let under = under.flat_map(|under| under.replies.iter_mut().flatten());
+        std::iter::once(&mut self.post)
+            .chain(&mut self.replies)
+            .chain(under)
     }
 
     pub fn load_older(&mut self) -> Option<Ask> {

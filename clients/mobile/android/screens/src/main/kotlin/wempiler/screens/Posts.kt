@@ -29,7 +29,7 @@ import wempiler.Style
 import wempiler.Value
 
 private fun ICONS(): Value {
-  return Js.obj("home" to Js.text(""), "list" to Js.text(""), "bell" to Js.text(""), "logout" to Js.text(""), "dots" to Js.text(""), "sun" to Js.text(""), "moon" to Js.text(""), "magnifier" to Js.text(""), "mark" to Js.text(""), "lightbulb" to Js.text(""), "trophy" to Js.text(""), "scroll" to Js.text(""), "tag" to Js.text(""), "thumbUp" to Js.text(""), "thumbDown" to Js.text(""), "eye" to Js.text(""), "chat" to Js.text(""), "open" to Js.text(""), "link" to Js.text(""), "pin" to Js.text(""), "image" to Js.text(""), "lock" to Js.text(""), "languages" to Js.text(""), "poll" to Js.text(""), "person" to Js.text(""), "back" to Js.text(""), "forward" to Js.text(""), "cross" to Js.text(""), "flag" to Js.text(""), "reply" to Js.text(""), "quote" to Js.text(""), "shield" to Js.text(""), "share" to Js.text(""), "signIn" to Js.text(""), "refresh" to Js.text(""), "up" to Js.text(""), "down" to Js.text(""), "history" to Js.text(""), "arrowUp" to Js.text(""), "arrowDown" to Js.text(""), "compass" to Js.text(""), "personRound" to Js.text(""), "award" to Js.text(""), "check" to Js.text(""), "activity" to Js.text(""), "clock" to Js.text(""), "calendar" to Js.text(""), "sort" to Js.text(""), "chats" to Js.text(""), "people" to Js.text(""), "newspaper" to Js.text(""), "hourglass" to Js.text(""), "warning" to Js.text(""), "inbox" to Js.text(""), "loader" to Js.text(""), "puzzle" to Js.text(""), "palette" to Js.text(""), "question" to Js.text(""), "megaphone" to Js.text(""), "hash" to Js.text(""), "code" to Js.text(""), "page" to Js.text(""), "scale" to Js.text(""), "globe" to Js.text(""), "sparkles" to Js.text(""), "keyboard" to Js.text(""), "funnel" to Js.text(""))
+  return Js.obj("home" to Js.text(""), "list" to Js.text(""), "bell" to Js.text(""), "logout" to Js.text(""), "dots" to Js.text(""), "sun" to Js.text(""), "moon" to Js.text(""), "magnifier" to Js.text(""), "mark" to Js.text(""), "lightbulb" to Js.text(""), "trophy" to Js.text(""), "scroll" to Js.text(""), "tag" to Js.text(""), "thumbUp" to Js.text(""), "thumbDown" to Js.text(""), "eye" to Js.text(""), "chat" to Js.text(""), "open" to Js.text(""), "link" to Js.text(""), "pin" to Js.text(""), "image" to Js.text(""), "lock" to Js.text(""), "languages" to Js.text(""), "poll" to Js.text(""), "person" to Js.text(""), "back" to Js.text(""), "forward" to Js.text(""), "cross" to Js.text(""), "flag" to Js.text(""), "reply" to Js.text(""), "quote" to Js.text(""), "shield" to Js.text(""), "share" to Js.text(""), "signIn" to Js.text(""), "refresh" to Js.text(""), "up" to Js.text(""), "down" to Js.text(""), "history" to Js.text(""), "arrowUp" to Js.text(""), "arrowDown" to Js.text(""), "compass" to Js.text(""), "personRound" to Js.text(""), "award" to Js.text(""), "check" to Js.text(""), "activity" to Js.text(""), "clock" to Js.text(""), "calendar" to Js.text(""), "sort" to Js.text(""), "chats" to Js.text(""), "people" to Js.text(""), "newspaper" to Js.text(""), "hourglass" to Js.text(""), "warning" to Js.text(""), "inbox" to Js.text(""), "loader" to Js.text(""), "puzzle" to Js.text(""), "palette" to Js.text(""), "question" to Js.text(""), "megaphone" to Js.text(""), "hash" to Js.text(""), "code" to Js.text(""), "page" to Js.text(""), "scale" to Js.text(""), "globe" to Js.text(""), "sparkles" to Js.text(""), "keyboard" to Js.text(""), "funnel" to Js.text(""), "pen" to Js.text(""), "key" to Js.text(""), "newPerson" to Js.text(""), "undo" to Js.text(""))
 }
 
 private fun TAG_ICONS(): Value {
@@ -225,27 +225,45 @@ private fun replies(post: Value, words: Value): Value {
   })))
 }
 
-private fun poll(given16_: Value): Value {
+private fun pollRow(post: Value, given16_: Value, given18_: Value): Value {
   val from17_ = given16_
-  val question = Js.get(from17_, Js.text("question"))
-  val options = Js.get(from17_, Js.text("options"))
-  val total = Js.get(from17_, Js.text("total"))
-  val when_ = Js.get(from17_, Js.text("note"))
-  return Js.el(Js.text("div"), Js.obj("class" to Js.text("poll")), Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("poll-question")), Js.list(icon(Js.get(ICONS(), Js.text("poll"))), Js.el(Js.text("p"), Js.obj("class" to Js.text("grow"), "text" to question), Js.list()))), Js.map(options, fun(given18_: Value, unused1_: Value): Value {
-    val from19_ = given18_
-    val label = Js.get(from19_, Js.text("label"))
-    val count = Js.get(from19_, Js.text("count"))
-    val share = Js.get(from19_, Js.text("share"))
-    return Js.el(Js.text("div"), Js.obj("class" to Js.text("poll-row")), Js.list(Js.el(Js.text("span"), Js.obj("class" to Js.text("poll-label"), "text" to label), Js.list()), Js.el(Js.text("div"), Js.obj("class" to Js.text("poll-bar")), Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("poll-fill"), "style" to Js.obj("width" to share)), Js.list()))), Js.el(Js.text("span"), Js.obj("class" to Js.text("muted"), "text" to count), Js.list()), Js.el(Js.text("span"), Js.obj("class" to Js.text("poll-share"), "text" to share), Js.list())))
-  }), Js.el(Js.text("div"), Js.obj("class" to Js.text("poll-foot")), Js.list(Js.el(Js.text("span"), Js.obj("class" to Js.text("said")), Js.list(countIcon(Js.get(ICONS(), Js.text("people"))), total)), Js.both(when_, { Js.el(Js.text("span"), Js.obj("class" to Js.text("said")), Js.list(countIcon(Js.get(ICONS(), Js.text("clock"))), when_)) })))))
+  val id = Js.get(from17_, Js.text("id"))
+  val label = Js.get(from17_, Js.text("label"))
+  val count = Js.get(from17_, Js.text("count"))
+  val share = Js.get(from17_, Js.text("share"))
+  val mine = Js.get(from17_, Js.text("mine"))
+  val vote = Js.get(from17_, Js.text("vote"))
+  val from19_ = given18_
+  val words = Js.get(from19_, Js.text("words"))
+  val me = Js.get(from19_, Js.text("me"))
+  val inside = Js.list(Js.both(me, { Js.el(Js.text("div"), Js.obj("class" to (if (mine.truthy()) Js.text("poll-mark poll-mine") else Js.text("poll-mark"))), Js.list(Js.both(mine, { Js.el(Js.text("span"), Js.obj("class" to Js.text("icon slip-icon"), "text" to Js.get(ICONS(), Js.text("check"))), Js.list()) }))) }), Js.el(Js.text("span"), Js.obj("class" to Js.text("poll-label"), "text" to label), Js.list()), Js.el(Js.text("div"), Js.obj("class" to Js.text("poll-bar")), Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("poll-fill"), "style" to Js.obj("width" to share)), Js.list()))), Js.both(mine, { Js.el(Js.text("span"), Js.obj("class" to Js.text("chip"), "text" to Js.get(words, Js.text("polls.yourVote"))), Js.list()) }), Js.el(Js.text("span"), Js.obj("class" to Js.text("muted"), "text" to count), Js.list()), Js.el(Js.text("span"), Js.obj("class" to Js.text("poll-share"), "text" to share), Js.list()))
+  if (Js.either(Js.not(me), { Js.not(Js.get(Js.get(post, Js.text("poll")), Js.text("open"))) }).truthy()) {
+    return Js.el(Js.text("div"), Js.obj("class" to Js.text("poll-row")), Js.list(inside))
+  }
+  return Js.el(Js.text("button"), Js.obj("class" to Js.text("poll-row poll-choice"), "aria-label" to vote, "aria-pressed" to mine, "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("vote"), "with" to Js.list(Js.get(post, Js.text("id")), id))))), Js.list(inside))
+}
+
+private fun poll(post: Value, state: Value): Value {
+  val from20_ = state
+  val words = Js.get(from20_, Js.text("words"))
+  val can = Js.get(from20_, Js.text("can"))
+  val from21_ = Js.get(post, Js.text("poll"))
+  val question = Js.get(from21_, Js.text("question"))
+  val options = Js.get(from21_, Js.text("options"))
+  val total = Js.get(from21_, Js.text("total"))
+  val when_ = Js.get(from21_, Js.text("note"))
+  val voted = Js.get(from21_, Js.text("voted"))
+  return Js.el(Js.text("div"), Js.obj("class" to Js.text("poll")), Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("poll-question")), Js.list(icon(Js.get(ICONS(), Js.text("poll"))), Js.el(Js.text("p"), Js.obj("class" to Js.text("grow"), "text" to question), Js.list()))), Js.map(options, fun(option: Value, unused1_: Value): Value {
+    return pollRow(post, option, state)
+  }), Js.el(Js.text("div"), Js.obj("class" to Js.text("poll-foot")), Js.list(Js.el(Js.text("span"), Js.obj("class" to Js.text("said")), Js.list(countIcon(Js.get(ICONS(), Js.text("people"))), total)), Js.both(when_, { Js.el(Js.text("span"), Js.obj("class" to Js.text("said")), Js.list(countIcon(Js.get(ICONS(), Js.text("clock"))), when_)) }))), Js.both(voted, { Js.el(Js.text("p"), Js.obj("class" to Js.text("muted small"), "text" to Js.get(words, Js.text("polls.changeHint"))), Js.list()) }), Js.both(Js.both(voted, { Js.get(can, Js.text("unvote")) }), { Js.el(Js.text("div"), Js.obj("class" to Js.text("buttons")), Js.list(Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet small-button"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("vote"), "with" to Js.list(Js.get(post, Js.text("id")), Js.nothing()))))), Js.list(countIcon(Js.get(ICONS(), Js.text("undo"))), Js.get(words, Js.text("polls.unvote")))))) })))
 }
 
 private fun history(post: Value, words: Value): Value {
-  return Js.el(Js.text("div"), Js.obj("class" to Js.text("history")), Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("box-title")), Js.list(countIcon(Js.get(ICONS(), Js.text("history"))), Js.get(words, Js.text("render.earlierVersions")))), Js.both(Js.same(Js.get(Js.get(post, Js.text("history")), Js.text("length")), Js.number(0.0)), { Js.el(Js.text("p"), Js.obj("class" to Js.text("muted"), "text" to Js.get(words, Js.text("render.noEarlierVersions"))), Js.list()) }), Js.map(Js.get(post, Js.text("history")), fun(given20_: Value, unused1_: Value): Value {
-    val from21_ = given20_
-    val ago = Js.get(from21_, Js.text("ago"))
-    val full = Js.get(from21_, Js.text("full"))
-    val text = Js.get(from21_, Js.text("text"))
+  return Js.el(Js.text("div"), Js.obj("class" to Js.text("history")), Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("box-title")), Js.list(countIcon(Js.get(ICONS(), Js.text("history"))), Js.get(words, Js.text("render.earlierVersions")))), Js.both(Js.same(Js.get(Js.get(post, Js.text("history")), Js.text("length")), Js.number(0.0)), { Js.el(Js.text("p"), Js.obj("class" to Js.text("muted"), "text" to Js.get(words, Js.text("render.noEarlierVersions"))), Js.list()) }), Js.map(Js.get(post, Js.text("history")), fun(given22_: Value, unused1_: Value): Value {
+    val from23_ = given22_
+    val ago = Js.get(from23_, Js.text("ago"))
+    val full = Js.get(from23_, Js.text("full"))
+    val text = Js.get(from23_, Js.text("text"))
     return Js.el(Js.text("div"), Js.obj("class" to Js.text("history-version")), Js.list(Js.el(Js.text("span"), Js.obj("class" to Js.text("time"), "title" to full, "text" to ago), Js.list()), Js.el(Js.text("p"), Js.obj("class" to Js.text("words")), Js.list(text))))
   })))
 }
@@ -254,36 +272,38 @@ private fun openButton(post: Value, words: Value): Value {
   return Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet"), "title" to Js.get(words, Js.text("render.openPost")), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openLink"), "with" to Js.list(Js.get(post, Js.text("href"))))))), Js.list(countIcon(Js.get(ICONS(), Js.text("open"))), Js.get(words, Js.text("feed.openThread"))))
 }
 
-private fun reaction(letter: Value, label: Value, count: Value, heat: Value): Value {
+private fun reaction(post: Value, value: Value, label: Value, count: Value, heat: Value): Value {
   val name = (if (Js.same(count, Js.nothing()).truthy()) label else Js.glue(Js.list(label, Js.text(" ("), count, Js.text(")"))))
-  return Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet"), "disabled" to Js.yes(), "aria-label" to name, "title" to name), Js.list(countIcon(letter), Js.both(Js.different(count, Js.nothing()), { Js.el(Js.text("span"), Js.obj("class" to (if (heat.truthy()) Js.glue(Js.list(Js.text("heat-"), heat)) else Js.text("")), "text" to count), Js.list()) })))
+  val chosen = Js.same(Js.get(post, Js.text("opinion")), value)
+  return Js.el(Js.text("button"), Js.obj("class" to (if (chosen.truthy()) Js.text("button quiet chosen") else Js.text("button quiet")), "aria-pressed" to chosen, "aria-label" to name, "title" to name, "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("react"), "with" to Js.list(Js.get(post, Js.text("id")), value))))), Js.list(countIcon((if (Js.same(value, Js.text("like")).truthy()) Js.get(ICONS(), Js.text("thumbUp")) else Js.get(ICONS(), Js.text("thumbDown")))), Js.both(Js.different(count, Js.nothing()), { Js.el(Js.text("span"), Js.obj("class" to (if (heat.truthy()) Js.glue(Js.list(Js.text("heat-"), heat)) else Js.text("")), "text" to count), Js.list()) })))
 }
 
-private fun buttons(post: Value, given22_: Value, given24_: Value): Value {
-  val from23_ = given22_
-  val toggle = Js.get(from23_, Js.text("toggle"))
-  val opened = Js.get(from23_, Js.text("opened"))
+private fun buttons(post: Value, given24_: Value, given26_: Value): Value {
   val from25_ = given24_
-  val words = Js.get(from25_, Js.text("words"))
-  val room = Js.get(from25_, Js.text("room"))
-  val copied = Js.get(from25_, Js.text("copied"))
-  val thread = Js.get(from25_, Js.text("thread"))
+  val toggle = Js.get(from25_, Js.text("toggle"))
+  val opened = Js.get(from25_, Js.text("opened"))
+  val answers = Js.get(from25_, Js.text("answers"))
+  val from27_ = given26_
+  val words = Js.get(from27_, Js.text("words"))
+  val room = Js.get(from27_, Js.text("room"))
+  val copied = Js.get(from27_, Js.text("copied"))
+  val thread = Js.get(from27_, Js.text("thread"))
   val starts = Js.both(Js.both(thread, { Js.get(thread, Js.text("post")) }), { Js.same(Js.get(Js.get(thread, Js.text("post")), Js.text("id")), Js.get(post, Js.text("id"))) })
   val opens = Js.both(Js.not(starts), { Js.either(Js.different(room, Js.text("phone")), { thread }) })
-  return Js.el(Js.text("div"), Js.obj("class" to Js.text("buttons")), Js.list(reaction(Js.get(ICONS(), Js.text("thumbUp")), Js.get(words, Js.text("render.like")), Js.get(post, Js.text("likes")), Js.get(post, Js.text("likeHeat"))), reaction(Js.get(ICONS(), Js.text("thumbDown")), Js.get(words, Js.text("render.dislike")), Js.get(post, Js.text("dislikes")), Js.nothing()), Js.both(Js.different(Js.get(post, Js.text("views")), Js.nothing()), { Js.el(Js.text("div"), Js.obj("class" to Js.text("button quiet"), "aria-label" to Js.glue(Js.list(Js.get(words, Js.text("render.views")), Js.text(" ("), Js.get(post, Js.text("views")), Js.text(")"))), "title" to Js.get(words, Js.text("render.views"))), Js.list(countIcon(Js.get(ICONS(), Js.text("eye"))), Js.el(Js.text("span"), Js.obj("class" to (if (Js.get(post, Js.text("viewHeat")).truthy()) Js.glue(Js.list(Js.text("heat-"), Js.get(post, Js.text("viewHeat")))) else Js.text("")), "text" to Js.get(post, Js.text("views"))), Js.list()))) }), Js.both(Js.more(Js.get(post, Js.text("replies")), Js.number(0.0)), { Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet"), "aria-label" to Js.glue(Js.list(Js.get(words, Js.text("render.replies")), Js.text(" ("), Js.get(post, Js.text("replies")), Js.text(")"))), "title" to Js.get(words, Js.text("render.replies")), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openLink"), "with" to Js.list(Js.get(post, Js.text("href"))))))), Js.list(countIcon(Js.get(ICONS(), Js.text("chat"))), Js.get(post, Js.text("replies")))) }), Js.both(starts, { Js.el(Js.text("button"), Js.obj("class" to Js.text("button secondary"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("copyLink"), "with" to Js.list(Js.get(post, Js.text("id"))))))), Js.list(countIcon(Js.get(ICONS(), Js.text("share"))), Js.get(words, Js.text("share.button")))) }), Js.both(opens, { openButton(post, words) }), Js.both(toggle, { Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("toggleReplies"), "with" to Js.list(Js.get(post, Js.text("id"))))))), Js.list(countIcon((if (opened.truthy()) Js.get(ICONS(), Js.text("up")) else Js.get(ICONS(), Js.text("down")))), toggle)) }), Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet icon-button"), "aria-label" to Js.get(words, Js.text("threadActions.more")), "title" to Js.get(words, Js.text("threadActions.more")), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openMenu"), "with" to Js.list(Js.get(post, Js.text("id"))))))), Js.list(icon(Js.get(ICONS(), Js.text("dots"))))), Js.both(Js.same(copied, Js.get(post, Js.text("id"))), { Js.el(Js.text("span"), Js.obj("class" to Js.text("said")), Js.list(countIcon(Js.get(ICONS(), Js.text("check"))), Js.get(words, Js.text("render.linkCopied")))) })))
+  return Js.el(Js.text("div"), Js.obj("class" to Js.text("buttons")), Js.list(reaction(post, Js.text("like"), Js.get(words, Js.text("render.like")), Js.get(post, Js.text("likes")), Js.get(post, Js.text("likeHeat"))), reaction(post, Js.text("dislike"), Js.get(words, Js.text("render.dislike")), Js.get(post, Js.text("dislikes")), Js.nothing()), Js.both(Js.different(Js.get(post, Js.text("views")), Js.nothing()), { Js.el(Js.text("div"), Js.obj("class" to Js.text("button quiet"), "aria-label" to Js.glue(Js.list(Js.get(words, Js.text("render.views")), Js.text(" ("), Js.get(post, Js.text("views")), Js.text(")"))), "title" to Js.get(words, Js.text("render.views"))), Js.list(countIcon(Js.get(ICONS(), Js.text("eye"))), Js.el(Js.text("span"), Js.obj("class" to (if (Js.get(post, Js.text("viewHeat")).truthy()) Js.glue(Js.list(Js.text("heat-"), Js.get(post, Js.text("viewHeat")))) else Js.text("")), "text" to Js.get(post, Js.text("views"))), Js.list()))) }), Js.both(Js.more(Js.get(post, Js.text("replies")), Js.number(0.0)), { Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet"), "aria-label" to Js.glue(Js.list(Js.get(words, Js.text("render.replies")), Js.text(" ("), Js.get(post, Js.text("replies")), Js.text(")"))), "title" to Js.get(words, Js.text("render.replies")), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openLink"), "with" to Js.list(Js.get(post, Js.text("href"))))))), Js.list(countIcon(Js.get(ICONS(), Js.text("chat"))), Js.get(post, Js.text("replies")))) }), Js.both(starts, { Js.el(Js.text("button"), Js.obj("class" to Js.text("button secondary"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("copyLink"), "with" to Js.list(Js.get(post, Js.text("id"))))))), Js.list(countIcon(Js.get(ICONS(), Js.text("share"))), Js.get(words, Js.text("share.button")))) }), Js.both(opens, { openButton(post, words) }), Js.both(answers, { Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("answer"), "with" to Js.list(Js.get(post, Js.text("id"))))))), Js.list(countIcon(Js.get(ICONS(), Js.text("reply"))), Js.get(words, Js.text("common.reply")))) }), Js.both(toggle, { Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("toggleReplies"), "with" to Js.list(Js.get(post, Js.text("id"))))))), Js.list(countIcon((if (opened.truthy()) Js.get(ICONS(), Js.text("up")) else Js.get(ICONS(), Js.text("down")))), toggle)) }), Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet icon-button"), "aria-label" to Js.get(words, Js.text("threadActions.more")), "title" to Js.get(words, Js.text("threadActions.more")), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openMenu"), "with" to Js.list(Js.get(post, Js.text("id"))))))), Js.list(icon(Js.get(ICONS(), Js.text("dots"))))), Js.both(Js.same(copied, Js.get(post, Js.text("id"))), { Js.el(Js.text("span"), Js.obj("class" to Js.text("said")), Js.list(countIcon(Js.get(ICONS(), Js.text("check"))), Js.get(words, Js.text("render.linkCopied")))) })))
 }
 
 private fun card(post: Value, about: Value, state: Value): Value {
-  val from26_ = about
-  val index = Js.get(from26_, Js.text("index"))
-  val fresh = Js.get(from26_, Js.text("fresh"))
-  val from27_ = state
-  val words = Js.get(from27_, Js.text("words"))
-  val wide = Js.get(from27_, Js.text("wide"))
-  val thread = Js.get(from27_, Js.text("thread"))
+  val from28_ = about
+  val index = Js.get(from28_, Js.text("index"))
+  val fresh = Js.get(from28_, Js.text("fresh"))
+  val from29_ = state
+  val words = Js.get(from29_, Js.text("words"))
+  val wide = Js.get(from29_, Js.text("wide"))
+  val thread = Js.get(from29_, Js.text("thread"))
   val here = Js.both(thread, { Js.same(Js.get(thread, Js.text("at")), Js.get(post, Js.text("id"))) })
   val look = Js.glue(Js.list(Js.text("card "), (if (wide.truthy()) Js.text("") else Js.text("card-narrow")), Js.text(" "), (if (Js.get(post, Js.text("hidden")).truthy()) Js.text("card-hidden") else Js.text("")), Js.text(" "), (if (fresh.truthy()) Js.text("strip-new") else Js.get(STRIPS(), Js.remainder(index, Js.number(3.0)))), Js.text(" "), (if (here.truthy()) Js.text("card-here") else Js.text(""))))
-  val inside = Js.list(Js.el(Js.text("div"), Js.obj("class" to (if (wide.truthy()) Js.text("top-line") else Js.text("top-line top-line-narrow"))), Js.list(byline(post, words), marks(post, words), Js.both(fresh, { Js.el(Js.text("span"), Js.obj("class" to Js.text("new-chip"), "text" to Js.get(words, Js.text("catchUp.newChip"))), Js.list()) }))), Js.both(Js.get(post, Js.text("notice")), { note(Js.get(ICONS(), Js.text("hourglass")), Js.get(post, Js.text("notice")), Js.text("note-red")) }), written(post, words), Js.both(Js.get(post, Js.text("inReplyTo")), { Js.el(Js.text("button"), Js.obj("class" to Js.text("in-reply-to"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openLink"), "with" to Js.list(Js.get(Js.get(post, Js.text("inReplyTo")), Js.text("href"))))))), Js.list(icon(Js.get(ICONS(), Js.text("reply"))), Js.el(Js.text("span"), Js.obj("class" to Js.text("two-lines grow"), "text" to Js.get(Js.get(post, Js.text("inReplyTo")), Js.text("text"))), Js.list()))) }), Js.both(Js.more(Js.get(Js.get(post, Js.text("pictures")), Js.text("length")), Js.number(0.0)), { pictures(post, words) }), Js.both(Js.more(Js.get(Js.get(post, Js.text("latestReplies")), Js.text("length")), Js.number(0.0)), { replies(post, words) }), Js.both(Js.get(post, Js.text("poll")), { poll(Js.get(post, Js.text("poll"))) }), buttons(post, about, state), Js.both(Js.get(post, Js.text("history")), { history(post, words) }))
+  val inside = Js.list(Js.el(Js.text("div"), Js.obj("class" to (if (wide.truthy()) Js.text("top-line") else Js.text("top-line top-line-narrow"))), Js.list(byline(post, words), marks(post, words), Js.both(fresh, { Js.el(Js.text("span"), Js.obj("class" to Js.text("new-chip"), "text" to Js.get(words, Js.text("catchUp.newChip"))), Js.list()) }))), Js.both(Js.get(post, Js.text("notice")), { note(Js.get(ICONS(), Js.text("hourglass")), Js.get(post, Js.text("notice")), Js.text("note-red")) }), written(post, words), Js.both(Js.get(post, Js.text("inReplyTo")), { Js.el(Js.text("button"), Js.obj("class" to Js.text("in-reply-to"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openLink"), "with" to Js.list(Js.get(Js.get(post, Js.text("inReplyTo")), Js.text("href"))))))), Js.list(icon(Js.get(ICONS(), Js.text("reply"))), Js.el(Js.text("span"), Js.obj("class" to Js.text("two-lines grow"), "text" to Js.get(Js.get(post, Js.text("inReplyTo")), Js.text("text"))), Js.list()))) }), Js.both(Js.more(Js.get(Js.get(post, Js.text("pictures")), Js.text("length")), Js.number(0.0)), { pictures(post, words) }), Js.both(Js.more(Js.get(Js.get(post, Js.text("latestReplies")), Js.text("length")), Js.number(0.0)), { replies(post, words) }), Js.both(Js.get(post, Js.text("poll")), { poll(post, state) }), buttons(post, about, state), Js.both(Js.get(post, Js.text("history")), { history(post, words) }))
   if (Js.either(wide, { thread }).truthy()) {
     return Js.el(Js.text("article"), Js.obj("id" to Js.glue(Js.list(Js.text("post-"), Js.get(post, Js.text("id")))), "class" to look, "on" to Js.obj("contextmenu" to Js.list(Js.obj("do" to Js.text("openMenu"), "with" to Js.list(Js.get(post, Js.text("id"))))))), Js.list(inside))
   }
@@ -294,64 +314,66 @@ private fun slipCount(letter: Value, label: Value, count: Value): Value {
   return Js.el(Js.text("span"), Js.obj("class" to Js.text("slip-count"), "aria-label" to Js.glue(Js.list(label, Js.text(" ("), count, Js.text(")")))), Js.list(Js.el(Js.text("span"), Js.obj("class" to Js.text("icon slip-icon"), "text" to letter), Js.list()), Js.el(Js.text("span"), Js.obj("text" to count), Js.list())))
 }
 
-private fun slip(post: Value, index: Value, given28_: Value): Value {
-  val from29_ = given28_
-  val words = Js.get(from29_, Js.text("words"))
-  val thread = Js.get(from29_, Js.text("thread"))
-  val copied = Js.get(from29_, Js.text("copied"))
-  val from30_ = post
-  val author = Js.get(from30_, Js.text("author"))
+private fun slip(post: Value, index: Value, given30_: Value): Value {
+  val from31_ = given30_
+  val words = Js.get(from31_, Js.text("words"))
+  val thread = Js.get(from31_, Js.text("thread"))
+  val copied = Js.get(from31_, Js.text("copied"))
+  val from32_ = post
+  val author = Js.get(from32_, Js.text("author"))
   val open = Js.both(thread, { Js.same(Js.get(thread, Js.text("id")), Js.get(post, Js.text("id"))) })
   return Js.el(Js.text("article"), Js.obj("id" to Js.glue(Js.list(Js.text("slip-"), Js.get(post, Js.text("id")))), "class" to Js.glue(Js.list(Js.text("slip "), (if (Js.get(post, Js.text("hidden")).truthy()) Js.text("card-hidden") else Js.text("")), Js.text(" "), (if (open.truthy()) Js.text("slip-open") else Js.get(STRIPS(), Js.remainder(index, Js.number(3.0)))))), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("pick"), "with" to Js.list(Js.get(post, Js.text("id"))))), "contextmenu" to Js.list(Js.obj("do" to Js.text("openMenu"), "with" to Js.list(Js.get(post, Js.text("id"))))))), Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("slip-top")), Js.list(Js.both(author, { Js.el(Js.text("div"), Js.obj(), Js.list(avatar(author, Js.text("avatar-slip")), Js.both(Js.get(author, Js.text("crowned")), { Js.el(Js.text("img"), Js.obj("class" to Js.text("crown crown-slip"), "src" to CROWN(), "alt" to Js.text("")), Js.list()) }))) }), Js.el(Js.text("span"), Js.obj("class" to Js.text("slip-name"), "text" to (if (author.truthy()) Js.get(author, Js.text("name")) else Js.get(words, Js.text("render.removedAccount")))), Js.list()), Js.el(Js.text("span"), Js.obj("class" to Js.text("slip-time"), "title" to Js.get(post, Js.text("full")), "text" to Js.get(post, Js.text("ago"))), Js.list()))), Js.el(Js.text("p"), Js.obj("class" to Js.text("slip-text"), "text" to Js.get(post, Js.text("gist"))), Js.list()), Js.el(Js.text("div"), Js.obj("class" to Js.text("slip-marks")), Js.list(Js.both(Js.get(post, Js.text("rank")), { Js.el(Js.text("span"), Js.obj("class" to Js.text("rank"), "text" to Js.glue(Js.list(Js.text("#"), Js.get(post, Js.text("rank"))))), Js.list()) }), Js.both(Js.get(post, Js.text("pinned")), { Js.el(Js.text("span"), Js.obj("class" to Js.text("icon slip-icon pinned"), "text" to Js.get(ICONS(), Js.text("pin")), "aria-label" to Js.get(words, Js.text("render.pinned"))), Js.list()) }), Js.both(Js.get(post, Js.text("locked")), { Js.el(Js.text("span"), Js.obj("class" to Js.text("icon slip-icon"), "text" to Js.get(ICONS(), Js.text("lock")), "aria-label" to Js.get(words, Js.text("threadLock.note"))), Js.list()) }), Js.both(Js.more(Js.get(Js.get(post, Js.text("pictures")), Js.text("length")), Js.number(0.0)), { Js.el(Js.text("span"), Js.obj("class" to Js.text("icon slip-icon"), "text" to Js.get(ICONS(), Js.text("image"))), Js.list()) }), Js.both(Js.get(post, Js.text("poll")), { Js.el(Js.text("span"), Js.obj("class" to Js.text("icon slip-icon"), "text" to Js.get(ICONS(), Js.text("poll"))), Js.list()) }), Js.both(Js.get(post, Js.text("decided")), { Js.el(Js.text("span"), Js.obj("class" to Js.glue(Js.list(Js.text("chip decided-"), Js.get(post, Js.text("decided")))), "text" to Js.get(words, (if (Js.same(Js.get(post, Js.text("decided")), Js.text("resolved")).truthy()) Js.text("render.resolved") else Js.text("render.declined")))), Js.list()) }), Js.both(Js.different(Js.get(post, Js.text("likes")), Js.nothing()), { slipCount(Js.get(ICONS(), Js.text("thumbUp")), Js.get(words, Js.text("render.like")), Js.get(post, Js.text("likes"))) }), slipCount(Js.get(ICONS(), Js.text("chat")), Js.get(words, Js.text("render.replies")), Js.get(post, Js.text("replies"))), Js.both(Js.same(copied, Js.get(post, Js.text("id"))), { Js.el(Js.text("span"), Js.obj("class" to Js.text("said")), Js.list(countIcon(Js.get(ICONS(), Js.text("check"))), Js.get(words, Js.text("render.linkCopied")))) })))))
 }
 
 private fun inList(post: Value, index: Value, state: Value): Value {
-  return (if (Js.same(Js.get(state, Js.text("room")), Js.text("three")).truthy()) slip(post, index, state) else card(post, Js.obj("index" to index, "toggle" to Js.nothing(), "fresh" to Js.no()), state))
+  return (if (Js.same(Js.get(state, Js.text("room")), Js.text("three")).truthy()) slip(post, index, state) else card(post, Js.obj("index" to index, "toggle" to Js.nothing(), "opened" to Js.no(), "answers" to Js.no(), "fresh" to Js.no()), state))
 }
 
 private fun tape(): Value {
   return Js.el(Js.text("div"), Js.obj("class" to Js.text("tape")), Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("tape-end")), Js.list()), Js.el(Js.text("div"), Js.obj("class" to Js.text("tape-end")), Js.list())))
 }
 
-private fun introduction(given31_: Value): Value {
-  val from32_ = given31_
-  val words = Js.get(from32_, Js.text("words"))
-  val wide = Js.get(from32_, Js.text("wide"))
-  val lively = Js.get(from32_, Js.text("lively"))
-  return Js.el(Js.text("section"), Js.obj("class" to (if (wide.truthy()) Js.text("intro") else Js.text("intro intro-narrow"))), Js.list(tape(), Js.el(Js.text("h1"), Js.obj("class" to (if (wide.truthy()) Js.text("intro-title") else Js.text("intro-title intro-title-narrow")), "data-enter" to Js.both(lively, { Js.text("type") }), "text" to Js.get(words, Js.text("feed.introTitle"))), Js.list()), Js.el(Js.text("p"), Js.obj("class" to Js.text("intro-text"), "text" to Js.get(words, Js.text("intro.welcome"))), Js.list()), Js.both(wide, { Js.el(Js.text("div"), Js.obj("class" to Js.text("tags")), Js.list(Js.map(Js.list(Js.text("intro.interestOnline"), Js.text("intro.interestThemes"), Js.text("intro.interestFlairs"), Js.text("intro.interestBanners"), Js.text("intro.interestMore")), fun(word: Value, index: Value): Value {
-    return Js.el(Js.text("span"), Js.obj("class" to Js.glue(Js.list(Js.text("tag "), Js.fallback(Js.get(TAG_LOOKS(), index), { Js.text("") })))), Js.list(countIcon(Js.get(TAG_ICONS(), index)), Js.get(words, word)))
-  }))) }), Js.both(Js.not(wide), { Js.el(Js.text("button"), Js.obj("class" to Js.text("button primary panel-button"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openLink"), "with" to Js.list(SIGN_IN()))))), Js.list(countIcon(Js.get(ICONS(), Js.text("signIn"))), Js.get(words, Js.text("common.signIn")))) }), Js.el(Js.text("span"), Js.obj("class" to (if (wide.truthy()) Js.text("doodle doodle-wide") else Js.text("doodle doodle-narrow")), "text" to Js.text(":3")), Js.list())))
-}
-
-private fun door(given33_: Value): Value {
+private fun introduction(given33_: Value): Value {
   val from34_ = given33_
   val words = Js.get(from34_, Js.text("words"))
-  return Js.el(Js.text("section"), Js.obj("class" to Js.text("panel")), Js.list(heading(Js.get(ICONS(), Js.text("chat")), Js.get(words, Js.text("auth.doorTitle")), Js.text("panel-title")), Js.el(Js.text("p"), Js.obj("class" to Js.text("muted"), "text" to Js.get(words, Js.text("auth.signInBody"))), Js.list()), Js.el(Js.text("button"), Js.obj("class" to Js.text("button primary panel-button"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openLink"), "with" to Js.list(SIGN_IN()))))), Js.list(countIcon(Js.get(ICONS(), Js.text("signIn"))), Js.get(words, Js.text("common.signIn"))))))
+  val wide = Js.get(from34_, Js.text("wide"))
+  val lively = Js.get(from34_, Js.text("lively"))
+  val me = Js.get(from34_, Js.text("me"))
+  return Js.el(Js.text("section"), Js.obj("class" to (if (wide.truthy()) Js.text("intro") else Js.text("intro intro-narrow"))), Js.list(tape(), Js.el(Js.text("h1"), Js.obj("class" to (if (wide.truthy()) Js.text("intro-title") else Js.text("intro-title intro-title-narrow")), "data-enter" to Js.both(lively, { Js.text("type") }), "text" to Js.get(words, Js.text("feed.introTitle"))), Js.list()), Js.el(Js.text("p"), Js.obj("class" to Js.text("intro-text"), "text" to Js.get(words, Js.text("intro.welcome"))), Js.list()), Js.both(wide, { Js.el(Js.text("div"), Js.obj("class" to Js.text("tags")), Js.list(Js.map(Js.list(Js.text("intro.interestOnline"), Js.text("intro.interestThemes"), Js.text("intro.interestFlairs"), Js.text("intro.interestBanners"), Js.text("intro.interestMore")), fun(word: Value, index: Value): Value {
+    return Js.el(Js.text("span"), Js.obj("class" to Js.glue(Js.list(Js.text("tag "), Js.fallback(Js.get(TAG_LOOKS(), index), { Js.text("") })))), Js.list(countIcon(Js.get(TAG_ICONS(), index)), Js.get(words, word)))
+  }))) }), Js.both(Js.both(Js.not(wide), { Js.not(me) }), { Js.el(Js.text("button"), Js.obj("class" to Js.text("button primary panel-button"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openLink"), "with" to Js.list(SIGN_IN()))))), Js.list(countIcon(Js.get(ICONS(), Js.text("signIn"))), Js.get(words, Js.text("common.signIn")))) }), Js.el(Js.text("span"), Js.obj("class" to (if (wide.truthy()) Js.text("doodle doodle-wide") else Js.text("doodle doodle-narrow")), "text" to Js.text(":3")), Js.list())))
+}
+
+private fun door(given35_: Value): Value {
+  val from36_ = given35_
+  val words = Js.get(from36_, Js.text("words"))
+  val me = Js.get(from36_, Js.text("me"))
+  return Js.both(Js.not(me), { Js.el(Js.text("section"), Js.obj("class" to Js.text("panel")), Js.list(heading(Js.get(ICONS(), Js.text("chat")), Js.get(words, Js.text("auth.doorTitle")), Js.text("panel-title")), Js.el(Js.text("p"), Js.obj("class" to Js.text("muted"), "text" to Js.get(words, Js.text("auth.signInBody"))), Js.list()), Js.el(Js.text("button"), Js.obj("class" to Js.text("button primary panel-button"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openLink"), "with" to Js.list(SIGN_IN()))))), Js.list(countIcon(Js.get(ICONS(), Js.text("signIn"))), Js.get(words, Js.text("common.signIn")))))) })
 }
 
 private fun view(letter: Value, label: Value, picked: Value, id: Value, wide: Value): Value {
   return Js.el(Js.text("button"), Js.obj("class" to Js.glue(Js.list(Js.text("view "), (if (picked.truthy()) Js.text("picked") else Js.text("")), Js.text(" "), (if (wide.truthy()) Js.text("") else Js.text("view-narrow")))), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openView"), "with" to Js.list(id))))), Js.list(countIcon(letter), label))
 }
 
-private fun views(given35_: Value): Value {
-  val from36_ = given35_
-  val words = Js.get(from36_, Js.text("words"))
-  val newest = Js.get(from36_, Js.text("newest"))
-  val wide = Js.get(from36_, Js.text("wide"))
-  val can = Js.get(from36_, Js.text("can"))
+private fun views(given37_: Value): Value {
+  val from38_ = given37_
+  val words = Js.get(from38_, Js.text("words"))
+  val newest = Js.get(from38_, Js.text("newest"))
+  val wide = Js.get(from38_, Js.text("wide"))
+  val can = Js.get(from38_, Js.text("can"))
   return Js.both(Js.get(can, Js.text("sort")), { Js.el(Js.text("nav"), Js.obj("class" to Js.text("views"), "aria-label" to Js.get(words, Js.text("feed.viewLabel"))), Js.list(view(Js.get(ICONS(), Js.text("activity")), Js.get(words, Js.text("feed.viewActive")), Js.not(newest), Js.text("latest"), wide), view(Js.get(ICONS(), Js.text("clock")), Js.get(words, Js.text("feed.viewNewest")), newest, Js.text("new"), wide))) })
 }
 
 private fun posts_(state: Value): Value {
-  val from37_ = state
-  val words = Js.get(from37_, Js.text("words"))
-  val status = Js.get(from37_, Js.text("status"))
-  val message = Js.get(from37_, Js.text("message"))
-  val posts = Js.get(from37_, Js.text("posts"))
-  val board = Js.get(from37_, Js.text("board"))
-  val hasMore = Js.get(from37_, Js.text("hasMore"))
-  val loadingMore = Js.get(from37_, Js.text("loadingMore"))
-  val ended = Js.get(from37_, Js.text("ended"))
+  val from39_ = state
+  val words = Js.get(from39_, Js.text("words"))
+  val status = Js.get(from39_, Js.text("status"))
+  val message = Js.get(from39_, Js.text("message"))
+  val posts = Js.get(from39_, Js.text("posts"))
+  val board = Js.get(from39_, Js.text("board"))
+  val hasMore = Js.get(from39_, Js.text("hasMore"))
+  val loadingMore = Js.get(from39_, Js.text("loadingMore"))
+  val ended = Js.get(from39_, Js.text("ended"))
   if (Js.same(status, Js.text("loading")).truthy()) {
     return nothing(Js.get(ICONS(), Js.text("loader")), Js.get(words, Js.text("common.loading")))
   }
@@ -367,59 +389,59 @@ private fun posts_(state: Value): Value {
   }), Js.both(hasMore, { Js.el(Js.text("button"), Js.obj("class" to Js.text("button secondary older"), "disabled" to loadingMore, "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("loadMore"), "with" to Js.list())))), Js.list(countIcon(Js.get(ICONS(), Js.text("history"))), (if (loadingMore.truthy()) Js.get(words, Js.text("common.loading")) else older))) }), Js.both(ended, { Js.el(Js.text("div"), Js.obj("class" to Js.text("end")), Js.list(Js.el(Js.text("p"), Js.obj("text" to Js.get(words, Js.text("feed.endOfFeed"))), Js.list()), Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("toTop"), "with" to Js.list())))), Js.list(countIcon(Js.get(ICONS(), Js.text("arrowUp"))), Js.get(words, Js.text("feed.backToTop")))))) }))
 }
 
-private fun glance(given38_: Value): Value {
-  val from39_ = given38_
-  val words = Js.get(from39_, Js.text("words"))
-  val thread = Js.get(from39_, Js.text("thread"))
-  return Js.el(Js.text("div"), Js.obj("class" to Js.text("glance"), "aria-label" to Js.get(words, Js.text("glance.label"))), Js.list(Js.el(Js.text("span"), Js.obj("class" to Js.text("said")), Js.list(countIcon(Js.get(ICONS(), Js.text("people"))), Js.get(thread, Js.text("people")))), Js.both(Js.get(thread, Js.text("top")), { Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet small-button"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("jumpTo"), "with" to Js.list(Js.get(Js.get(thread, Js.text("top")), Js.text("id"))))))), Js.list(countIcon(Js.get(ICONS(), Js.text("award"))), Js.get(Js.get(thread, Js.text("top")), Js.text("label")))) })))
-}
-
-private fun ways(given40_: Value): Value {
+private fun glance(given40_: Value): Value {
   val from41_ = given40_
   val words = Js.get(from41_, Js.text("words"))
   val thread = Js.get(from41_, Js.text("thread"))
-  val from42_ = thread
-  val enough = Js.get(from42_, Js.text("enough"))
-  val byAuthor = Js.get(from42_, Js.text("byAuthor"))
-  val listed = Js.get(from42_, Js.text("listed"))
-  val jumping = Js.get(from42_, Js.text("jumping"))
-  val entries = Js.get(from42_, Js.text("entries"))
-  return Js.list(Js.both(Js.either(Js.either(enough, { byAuthor }), { listed }), { Js.el(Js.text("nav"), Js.obj("class" to Js.text("jumps"), "aria-label" to Js.get(words, Js.text("outline.label"))), Js.list(Js.el(Js.text("button"), Js.obj("class" to (if (jumping.truthy()) Js.text("button quiet small-button button-open") else Js.text("button quiet small-button")), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("toggleJumps"), "with" to Js.list())))), Js.list(countIcon(Js.get(ICONS(), Js.text("compass"))), Js.get(words, Js.text("outline.toggle")))), Js.both(jumping, { Js.el(Js.text("div"), Js.obj("class" to Js.text("views")), Js.list(Js.both(enough, { Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet small-button"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("jumpToLatest"), "with" to Js.list())))), Js.list(countIcon(Js.get(ICONS(), Js.text("arrowDown"))), Js.get(words, Js.text("post.latestReply")))) }), Js.both(byAuthor, { Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet small-button"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("jumpToAuthor"), "with" to Js.list())))), Js.list(countIcon(Js.get(ICONS(), Js.text("personRound"))), Js.get(words, Js.text("post.nextAuthorReply")))) }), Js.both(enough, { Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet small-button"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("jumpTo"), "with" to Js.list(Js.get(Js.get(thread, Js.text("post")), Js.text("id"))))))), Js.list(countIcon(Js.get(ICONS(), Js.text("arrowUp"))), Js.get(words, Js.text("post.firstPost")))) }))) }), Js.both(Js.more(Js.get(entries, Js.text("length")), Js.number(0.0)), { Js.el(Js.text("div"), Js.obj("class" to Js.text("entries")), Js.list(Js.map(entries, fun(given43_: Value, unused1_: Value): Value {
-    val from44_ = given43_
-    val id = Js.get(from44_, Js.text("id"))
-    val name = Js.get(from44_, Js.text("name"))
-    val ago = Js.get(from44_, Js.text("ago"))
+  return Js.el(Js.text("div"), Js.obj("class" to Js.text("glance"), "aria-label" to Js.get(words, Js.text("glance.label"))), Js.list(Js.el(Js.text("span"), Js.obj("class" to Js.text("said")), Js.list(countIcon(Js.get(ICONS(), Js.text("people"))), Js.get(thread, Js.text("people")))), Js.both(Js.get(thread, Js.text("top")), { Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet small-button"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("jumpTo"), "with" to Js.list(Js.get(Js.get(thread, Js.text("top")), Js.text("id"))))))), Js.list(countIcon(Js.get(ICONS(), Js.text("award"))), Js.get(Js.get(thread, Js.text("top")), Js.text("label")))) })))
+}
+
+private fun ways(given42_: Value): Value {
+  val from43_ = given42_
+  val words = Js.get(from43_, Js.text("words"))
+  val thread = Js.get(from43_, Js.text("thread"))
+  val from44_ = thread
+  val enough = Js.get(from44_, Js.text("enough"))
+  val byAuthor = Js.get(from44_, Js.text("byAuthor"))
+  val listed = Js.get(from44_, Js.text("listed"))
+  val jumping = Js.get(from44_, Js.text("jumping"))
+  val entries = Js.get(from44_, Js.text("entries"))
+  return Js.list(Js.both(Js.either(Js.either(enough, { byAuthor }), { listed }), { Js.el(Js.text("nav"), Js.obj("class" to Js.text("jumps"), "aria-label" to Js.get(words, Js.text("outline.label"))), Js.list(Js.el(Js.text("button"), Js.obj("class" to (if (jumping.truthy()) Js.text("button quiet small-button button-open") else Js.text("button quiet small-button")), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("toggleJumps"), "with" to Js.list())))), Js.list(countIcon(Js.get(ICONS(), Js.text("compass"))), Js.get(words, Js.text("outline.toggle")))), Js.both(jumping, { Js.el(Js.text("div"), Js.obj("class" to Js.text("views")), Js.list(Js.both(enough, { Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet small-button"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("jumpToLatest"), "with" to Js.list())))), Js.list(countIcon(Js.get(ICONS(), Js.text("arrowDown"))), Js.get(words, Js.text("post.latestReply")))) }), Js.both(byAuthor, { Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet small-button"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("jumpToAuthor"), "with" to Js.list())))), Js.list(countIcon(Js.get(ICONS(), Js.text("personRound"))), Js.get(words, Js.text("post.nextAuthorReply")))) }), Js.both(enough, { Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet small-button"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("jumpTo"), "with" to Js.list(Js.get(Js.get(thread, Js.text("post")), Js.text("id"))))))), Js.list(countIcon(Js.get(ICONS(), Js.text("arrowUp"))), Js.get(words, Js.text("post.firstPost")))) }))) }), Js.both(Js.more(Js.get(entries, Js.text("length")), Js.number(0.0)), { Js.el(Js.text("div"), Js.obj("class" to Js.text("entries")), Js.list(Js.map(entries, fun(given45_: Value, unused1_: Value): Value {
+    val from46_ = given45_
+    val id = Js.get(from46_, Js.text("id"))
+    val name = Js.get(from46_, Js.text("name"))
+    val ago = Js.get(from46_, Js.text("ago"))
     return Js.el(Js.text("button"), Js.obj("class" to (if (Js.same(Js.get(thread, Js.text("at")), id).truthy()) Js.text("entry entry-here") else Js.text("entry")), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("jumpTo"), "with" to Js.list(id))))), Js.list(countIcon(Js.get(ICONS(), Js.text("chat"))), Js.el(Js.text("span"), Js.obj("class" to Js.text("reply-name"), "text" to name), Js.list()), Js.el(Js.text("span"), Js.obj("class" to Js.text("time"), "text" to ago), Js.list())))
   }))) }))) }))
 }
 
-private fun filterBox(given45_: Value): Value {
-  val from46_ = given45_
-  val words = Js.get(from46_, Js.text("words"))
-  val thread = Js.get(from46_, Js.text("thread"))
+private fun filterBox(given47_: Value): Value {
+  val from48_ = given47_
+  val words = Js.get(from48_, Js.text("words"))
+  val thread = Js.get(from48_, Js.text("thread"))
   return Js.el(Js.text("div"), Js.obj("class" to Js.text("filter"), "aria-label" to Js.get(words, Js.text("replyFilter.label"))), Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("search")), Js.list(Js.el(Js.text("input"), Js.obj("class" to Js.text("box grow"), "name" to Js.text("filter"), "type" to Js.text("search"), "aria-label" to Js.get(words, Js.text("replyFilter.label")), "placeholder" to Js.get(words, Js.text("replyFilter.placeholder")), "value" to Js.get(Js.get(thread, Js.text("filter")), Js.text("text")), "on" to Js.obj("input" to Js.list(Js.obj("do" to Js.text("typed"), "with" to Js.list(Js.text("filter")))))), Js.list()), Js.both(Js.get(Js.get(thread, Js.text("filter")), Js.text("matches")), { Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("clearFilter"), "with" to Js.list())))), Js.list(countIcon(Js.get(ICONS(), Js.text("cross"))), Js.get(words, Js.text("replyFilter.clear")))) }))), Js.both(Js.get(Js.get(thread, Js.text("filter")), Js.text("matches")), { Js.el(Js.text("p"), Js.obj("class" to Js.text("muted small"), "text" to Js.get(Js.get(thread, Js.text("filter")), Js.text("matches"))), Js.list()) })))
 }
 
 private fun answer(one: Value, index: Value, state: Value): Value {
-  return Js.list(Js.both(Js.get(one, Js.text("firstNew")), { Js.el(Js.text("div"), Js.obj("id" to Js.text("new"), "class" to Js.text("news")), Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("news-line")), Js.list()), Js.el(Js.text("span"), Js.obj("text" to Js.get(Js.get(state, Js.text("words")), Js.text("catchUp.divider"))), Js.list()), Js.el(Js.text("div"), Js.obj("class" to Js.text("news-line")), Js.list()))) }), card(Js.get(one, Js.text("card")), Js.obj("index" to index, "toggle" to Js.get(one, Js.text("toggle")), "opened" to Js.different(Js.get(one, Js.text("under")), Js.nothing()), "fresh" to Js.get(one, Js.text("new"))), state), Js.both(Js.get(one, Js.text("under")), { Js.el(Js.text("div"), Js.obj("class" to Js.text("under")), Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("under-line")), Js.list()), Js.el(Js.text("div"), Js.obj("class" to Js.text("under-replies")), Js.list(Js.both(Js.get(one, Js.text("waiting")), { Js.el(Js.text("p"), Js.obj("class" to Js.text("muted"), "text" to Js.get(Js.get(state, Js.text("words")), Js.text("common.loading"))), Js.list()) }), Js.both(Js.both(Js.not(Js.get(one, Js.text("waiting"))), { Js.same(Js.get(Js.get(one, Js.text("under")), Js.text("length")), Js.number(0.0)) }), { Js.el(Js.text("p"), Js.obj("class" to Js.text("muted"), "text" to Js.get(Js.get(state, Js.text("words")), Js.text("render.noReplies"))), Js.list()) }), Js.map(Js.get(one, Js.text("under")), fun(reply: Value, place: Value): Value {
-    return card(reply, Js.obj("index" to place, "toggle" to Js.nothing(), "fresh" to Js.no()), state)
+  return Js.list(Js.both(Js.get(one, Js.text("firstNew")), { Js.el(Js.text("div"), Js.obj("id" to Js.text("new"), "class" to Js.text("news")), Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("news-line")), Js.list()), Js.el(Js.text("span"), Js.obj("text" to Js.get(Js.get(state, Js.text("words")), Js.text("catchUp.divider"))), Js.list()), Js.el(Js.text("div"), Js.obj("class" to Js.text("news-line")), Js.list()))) }), card(Js.get(one, Js.text("card")), Js.obj("index" to index, "toggle" to Js.get(one, Js.text("toggle")), "opened" to Js.different(Js.get(one, Js.text("under")), Js.nothing()), "answers" to Js.get(one, Js.text("answers")), "fresh" to Js.get(one, Js.text("new"))), state), Js.both(Js.get(one, Js.text("under")), { Js.el(Js.text("div"), Js.obj("class" to Js.text("under")), Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("under-line")), Js.list()), Js.el(Js.text("div"), Js.obj("class" to Js.text("under-replies")), Js.list(Js.both(Js.get(one, Js.text("waiting")), { Js.el(Js.text("p"), Js.obj("class" to Js.text("muted"), "text" to Js.get(Js.get(state, Js.text("words")), Js.text("common.loading"))), Js.list()) }), Js.both(Js.both(Js.not(Js.get(one, Js.text("waiting"))), { Js.same(Js.get(Js.get(one, Js.text("under")), Js.text("length")), Js.number(0.0)) }), { Js.el(Js.text("p"), Js.obj("class" to Js.text("muted"), "text" to Js.get(Js.get(state, Js.text("words")), Js.text("render.noReplies"))), Js.list()) }), Js.map(Js.get(one, Js.text("under")), fun(reply: Value, place: Value): Value {
+    return card(reply, Js.obj("index" to place, "toggle" to Js.nothing(), "opened" to Js.no(), "answers" to Js.no(), "fresh" to Js.no()), state)
   }))))) }))
 }
 
 private fun conversation(state: Value): Value {
-  val from47_ = state
-  val words = Js.get(from47_, Js.text("words"))
-  val thread = Js.get(from47_, Js.text("thread"))
-  val wide = Js.get(from47_, Js.text("wide"))
-  val from48_ = thread
-  val slow = Js.get(from48_, Js.text("slow"))
-  val locked = Js.get(from48_, Js.text("locked"))
-  val any = Js.get(from48_, Js.text("any"))
-  val filter = Js.get(from48_, Js.text("filter"))
-  val all = Js.get(from48_, Js.text("replies"))
-  val news = Js.get(from48_, Js.text("news"))
-  val hasOlder = Js.get(from48_, Js.text("hasOlder"))
-  val loadingOlder = Js.get(from48_, Js.text("loadingOlder"))
+  val from49_ = state
+  val words = Js.get(from49_, Js.text("words"))
+  val thread = Js.get(from49_, Js.text("thread"))
+  val wide = Js.get(from49_, Js.text("wide"))
+  val from50_ = thread
+  val slow = Js.get(from50_, Js.text("slow"))
+  val locked = Js.get(from50_, Js.text("locked"))
+  val any = Js.get(from50_, Js.text("any"))
+  val filter = Js.get(from50_, Js.text("filter"))
+  val all = Js.get(from50_, Js.text("replies"))
+  val news = Js.get(from50_, Js.text("news"))
+  val hasOlder = Js.get(from50_, Js.text("hasOlder"))
+  val loadingOlder = Js.get(from50_, Js.text("loadingOlder"))
   if (Js.not(any).truthy()) {
     return Js.list(Js.both(locked, { note(Js.get(ICONS(), Js.text("lock")), Js.get(words, Js.text("threadLock.note")), Js.text("")) }), heading(Js.get(ICONS(), Js.text("chats")), Js.get(words, Js.text("post.repliesTitle")), Js.text("heading")), nothing(Js.get(ICONS(), Js.text("chats")), Js.get(words, Js.text("post.noReplies"))))
   }
@@ -428,25 +450,63 @@ private fun conversation(state: Value): Value {
   }), Js.both(hasOlder, { Js.el(Js.text("button"), Js.obj("class" to Js.text("button secondary older"), "disabled" to loadingOlder, "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("loadOlder"), "with" to Js.list())))), Js.list(countIcon(Js.get(ICONS(), Js.text("history"))), Js.get(words, (if (loadingOlder.truthy()) Js.text("common.loading") else Js.text("post.loadOlderReplies"))))) }))
 }
 
-private fun suggested(given49_: Value): Value {
-  val from50_ = given49_
-  val words = Js.get(from50_, Js.text("words"))
-  val thread = Js.get(from50_, Js.text("thread"))
-  return Js.el(Js.text("section"), Js.obj("class" to Js.text("panel")), Js.list(heading(Js.get(ICONS(), Js.text("newspaper")), Js.get(words, Js.text("suggestedTopics.title")), Js.text("panel-title")), Js.map(Js.get(thread, Js.text("suggested")), fun(given51_: Value, unused1_: Value): Value {
-    val from52_ = given51_
-    val href = Js.get(from52_, Js.text("href"))
-    val text = Js.get(from52_, Js.text("text"))
-    val by = Js.get(from52_, Js.text("by"))
+private fun writeBox(given51_: Value, label: Value, given53_: Value): Value {
+  val from52_ = given51_
+  val name = Js.get(from52_, Js.text("name"))
+  val text = Js.get(from52_, Js.text("text"))
+  val count = Js.get(from52_, Js.text("count"))
+  val full = Js.get(from52_, Js.text("full"))
+  val why = Js.get(from52_, Js.text("trouble"))
+  val from54_ = given53_
+  val words = Js.get(from54_, Js.text("words"))
+  val wide = Js.get(from54_, Js.text("wide"))
+  return Js.list(Js.el(Js.text("textarea"), Js.obj("class" to Js.text("box write-box"), "name" to name, "aria-label" to label, "placeholder" to label, "value" to text, "on" to Js.obj("input" to Js.list(Js.obj("do" to Js.text("typed"), "with" to Js.list(name))), "enter" to Js.list(Js.obj("do" to Js.text("send"), "with" to Js.list(name))))), Js.list()), Js.el(Js.text("p"), Js.obj("class" to (if (full.truthy()) Js.text("small too-long") else Js.text("muted small")), "text" to count), Js.list()), Js.both(wide, { Js.el(Js.text("p"), Js.obj("class" to Js.text("muted small"), "text" to Js.get(words, Js.text("composer.sendShortcut"))), Js.list()) }), Js.both(why, { note(Js.get(ICONS(), Js.text("warning")), why, Js.text("note-red")) }))
+}
+
+private fun sendButton(given55_: Value, letter: Value, label: Value, words: Value): Value {
+  val from56_ = given55_
+  val name = Js.get(from56_, Js.text("name"))
+  val empty = Js.get(from56_, Js.text("empty"))
+  val full = Js.get(from56_, Js.text("full"))
+  val busy = Js.get(from56_, Js.text("busy"))
+  return Js.el(Js.text("button"), Js.obj("class" to Js.text("button primary"), "disabled" to Js.either(Js.either(empty, { full }), { busy }), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("send"), "with" to Js.list(name))))), Js.list(countIcon((if (busy.truthy()) Js.get(ICONS(), Js.text("loader")) else letter)), (if (busy.truthy()) Js.get(words, Js.text("common.loading")) else label)))
+}
+
+private fun questions(given57_: Value): Value {
+  val from58_ = given57_
+  val words = Js.get(from58_, Js.text("words"))
+  return Js.el(Js.text("div"), Js.obj("class" to Js.text("forums")), Js.list(Js.el(Js.text("p"), Js.obj("class" to Js.text("bold"), "text" to Js.get(words, Js.text("facts.title"))), Js.list()), Js.el(Js.text("p"), Js.obj("class" to Js.text("muted"), "text" to Js.get(words, Js.text("facts.lede"))), Js.list()), Js.el(Js.text("div"), Js.obj("class" to Js.text("buttons")), Js.list(Js.el(Js.text("button"), Js.obj("class" to Js.text("button primary"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openOutside"), "with" to Js.list(HOME()))))), Js.list(countIcon(Js.get(ICONS(), Js.text("open"))), Js.get(words, Js.text("account.answerThere"))))))))
+}
+
+private fun replyBox(state: Value): Value {
+  val from59_ = state
+  val words = Js.get(from59_, Js.text("words"))
+  val thread = Js.get(from59_, Js.text("thread"))
+  val asked = Js.get(from59_, Js.text("asked"))
+  val from60_ = thread
+  val write = Js.get(from60_, Js.text("write"))
+  return Js.el(Js.text("section"), Js.obj("id" to Js.text("write"), "class" to Js.text("panel panel-wide")), Js.list(heading(Js.get(ICONS(), Js.text("reply")), Js.get(words, Js.text("common.reply")), Js.text("panel-title")), Js.both(asked, { questions(state) }), Js.both(Js.both(Js.not(asked), { Js.get(write, Js.text("to")) }), { Js.el(Js.text("div"), Js.obj("class" to Js.text("answering")), Js.list(countIcon(Js.get(ICONS(), Js.text("reply"))), Js.el(Js.text("span"), Js.obj("class" to Js.text("reply-name grow"), "text" to Js.get(write, Js.text("to"))), Js.list()), Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet small-button"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("answer"), "with" to Js.list(Js.get(thread, Js.text("id"))))))), Js.list(countIcon(Js.get(ICONS(), Js.text("cross"))), Js.get(words, Js.text("common.cancel")))))) }), Js.both(Js.not(asked), { writeBox(write, Js.get(words, (if (Js.get(write, Js.text("to")).truthy()) Js.text("post.miniReplyPlaceholder") else Js.text("post.replyPlaceholder"))), state) }), Js.both(Js.get(write, Js.text("said")), { note(Js.get(ICONS(), Js.text("hourglass")), Js.get(write, Js.text("said")), Js.text("")) }), Js.both(Js.not(asked), { Js.el(Js.text("div"), Js.obj("class" to Js.text("buttons")), Js.list(sendButton(write, Js.get(ICONS(), Js.text("reply")), Js.get(words, Js.text("common.reply")), words))) })))
+}
+
+private fun suggested(given61_: Value): Value {
+  val from62_ = given61_
+  val words = Js.get(from62_, Js.text("words"))
+  val thread = Js.get(from62_, Js.text("thread"))
+  return Js.el(Js.text("section"), Js.obj("class" to Js.text("panel")), Js.list(heading(Js.get(ICONS(), Js.text("newspaper")), Js.get(words, Js.text("suggestedTopics.title")), Js.text("panel-title")), Js.map(Js.get(thread, Js.text("suggested")), fun(given63_: Value, unused1_: Value): Value {
+    val from64_ = given63_
+    val href = Js.get(from64_, Js.text("href"))
+    val text = Js.get(from64_, Js.text("text"))
+    val by = Js.get(from64_, Js.text("by"))
     return Js.el(Js.text("button"), Js.obj("class" to Js.text("found"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openLink"), "with" to Js.list(href))))), Js.list(icon(Js.get(ICONS(), Js.text("chat"))), Js.el(Js.text("div"), Js.obj("class" to Js.text("found-text grow")), Js.list(Js.el(Js.text("span"), Js.obj("class" to Js.text("found-title"), "text" to text), Js.list()), Js.both(by, { Js.el(Js.text("span"), Js.obj("class" to Js.text("muted small"), "text" to by), Js.list()) })))))
   })))
 }
 
-private fun pageTop(given53_: Value): Value {
-  val from54_ = given53_
-  val words = Js.get(from54_, Js.text("words"))
-  val room = Js.get(from54_, Js.text("room"))
-  val deep = Js.get(from54_, Js.text("deep"))
-  val rightToLeft = Js.get(from54_, Js.text("rightToLeft"))
+private fun pageTop(given65_: Value): Value {
+  val from66_ = given65_
+  val words = Js.get(from66_, Js.text("words"))
+  val room = Js.get(from66_, Js.text("room"))
+  val deep = Js.get(from66_, Js.text("deep"))
+  val rightToLeft = Js.get(from66_, Js.text("rightToLeft"))
   if (Js.same(room, Js.text("phone")).truthy()) {
     return Js.nothing()
   }
@@ -454,9 +514,9 @@ private fun pageTop(given53_: Value): Value {
 }
 
 private fun page(state: Value): Value {
-  val from55_ = state
-  val words = Js.get(from55_, Js.text("words"))
-  val thread = Js.get(from55_, Js.text("thread"))
+  val from67_ = state
+  val words = Js.get(from67_, Js.text("words"))
+  val thread = Js.get(from67_, Js.text("thread"))
   if (Js.same(Js.get(thread, Js.text("status")), Js.text("loading")).truthy()) {
     return nothing(Js.get(ICONS(), Js.text("loader")), Js.get(words, Js.text("common.loading")))
   }
@@ -466,37 +526,37 @@ private fun page(state: Value): Value {
   if (Js.same(Js.get(thread, Js.text("status")), Js.text("failed")).truthy()) {
     return Js.el(Js.text("div"), Js.obj("class" to Js.text("empty")), Js.list(Js.el(Js.text("span"), Js.obj("class" to Js.text("icon empty-icon"), "text" to Js.get(ICONS(), Js.text("warning"))), Js.list()), Js.el(Js.text("p"), Js.obj("class" to Js.text("center"), "text" to Js.get(thread, Js.text("message"))), Js.list()), Js.el(Js.text("button"), Js.obj("class" to Js.text("button secondary"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("reload"), "with" to Js.list(Js.text("post")))))), Js.list(countIcon(Js.get(ICONS(), Js.text("refresh"))), Js.get(words, Js.text("common.retry"))))))
   }
-  return Js.list(pageTop(state), card(Js.get(thread, Js.text("post")), Js.obj("index" to Js.number(0.0), "toggle" to Js.nothing(), "fresh" to Js.no()), state), Js.both(Js.more(Js.get(Js.get(thread, Js.text("tags")), Js.text("length")), Js.number(0.0)), { Js.el(Js.text("div"), Js.obj("class" to Js.text("views"), "aria-label" to Js.get(words, Js.text("tags.chipsLabel"))), Js.list(Js.map(Js.get(thread, Js.text("tags")), fun(given56_: Value, unused1_: Value): Value {
-    val from57_ = given56_
-    val label = Js.get(from57_, Js.text("label"))
-    val href = Js.get(from57_, Js.text("href"))
+  return Js.list(pageTop(state), card(Js.get(thread, Js.text("post")), Js.obj("index" to Js.number(0.0), "toggle" to Js.nothing(), "opened" to Js.no(), "answers" to Js.no(), "fresh" to Js.no()), state), Js.both(Js.more(Js.get(Js.get(thread, Js.text("tags")), Js.text("length")), Js.number(0.0)), { Js.el(Js.text("div"), Js.obj("class" to Js.text("views"), "aria-label" to Js.get(words, Js.text("tags.chipsLabel"))), Js.list(Js.map(Js.get(thread, Js.text("tags")), fun(given68_: Value, unused1_: Value): Value {
+    val from69_ = given68_
+    val label = Js.get(from69_, Js.text("label"))
+    val href = Js.get(from69_, Js.text("href"))
     return Js.el(Js.text("button"), Js.obj("class" to Js.text("post-tag"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openLink"), "with" to Js.list(href))))), Js.list(countIcon(Js.get(ICONS(), Js.text("tag"))), label))
-  }))) }), conversation(state), Js.both(Js.more(Js.get(Js.get(thread, Js.text("suggested")), Js.text("length")), Js.number(0.0)), { suggested(state) }))
+  }))) }), conversation(state), Js.both(Js.get(thread, Js.text("write")), { replyBox(state) }), Js.both(Js.more(Js.get(Js.get(thread, Js.text("suggested")), Js.text("length")), Js.number(0.0)), { suggested(state) }))
 }
 
 private fun marked(part: Value): Value {
   return Js.el(Js.text("span"), Js.obj("class" to (if (Js.get(part, Js.text("hit")).truthy()) Js.text("hit") else Js.text("")), "text" to Js.get(part, Js.text("text"))), Js.list())
 }
 
-private fun choices(given58_: Value): Value {
-  val from59_ = given58_
-  val kind = Js.get(from59_, Js.text("kind"))
-  val label = Js.get(from59_, Js.text("label"))
-  val all = Js.get(from59_, Js.text("all"))
-  return Js.el(Js.text("nav"), Js.obj("class" to Js.text("views"), "aria-label" to label), Js.list(icon((if (Js.same(kind, Js.text("since")).truthy()) Js.get(ICONS(), Js.text("calendar")) else Js.get(ICONS(), Js.text("sort")))), Js.map(all, fun(given60_: Value, unused1_: Value): Value {
-    val from61_ = given60_
-    val text = Js.get(from61_, Js.text("text"))
-    val href = Js.get(from61_, Js.text("href"))
-    val picked = Js.get(from61_, Js.text("picked"))
+private fun choices(given70_: Value): Value {
+  val from71_ = given70_
+  val kind = Js.get(from71_, Js.text("kind"))
+  val label = Js.get(from71_, Js.text("label"))
+  val all = Js.get(from71_, Js.text("all"))
+  return Js.el(Js.text("nav"), Js.obj("class" to Js.text("views"), "aria-label" to label), Js.list(icon((if (Js.same(kind, Js.text("since")).truthy()) Js.get(ICONS(), Js.text("calendar")) else Js.get(ICONS(), Js.text("sort")))), Js.map(all, fun(given72_: Value, unused1_: Value): Value {
+    val from73_ = given72_
+    val text = Js.get(from73_, Js.text("text"))
+    val href = Js.get(from73_, Js.text("href"))
+    val picked = Js.get(from73_, Js.text("picked"))
     return Js.el(Js.text("button"), Js.obj("class" to (if (picked.truthy()) Js.text("view picked") else Js.text("view")), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openLink"), "with" to Js.list(href))))), Js.list(Js.both(picked, { countIcon(Js.get(ICONS(), Js.text("check"))) }), text))
   })))
 }
 
-private fun findBox(given62_: Value): Value {
-  val from63_ = given62_
-  val words = Js.get(from63_, Js.text("words"))
-  val wanted = Js.get(from63_, Js.text("wanted"))
-  val wide = Js.get(from63_, Js.text("wide"))
+private fun findBox(given74_: Value): Value {
+  val from75_ = given74_
+  val words = Js.get(from75_, Js.text("words"))
+  val wanted = Js.get(from75_, Js.text("wanted"))
+  val wide = Js.get(from75_, Js.text("wide"))
   return Js.el(Js.text("div"), Js.obj("class" to Js.text("search")), Js.list(Js.el(Js.text("input"), Js.obj("class" to Js.text("box grow"), "name" to Js.text("search"), "type" to Js.text("search"), "aria-label" to Js.get(words, Js.text("shell.searchLabel")), "placeholder" to Js.get(words, Js.text("shell.searchPlaceholder")), "maxlength" to Js.number(100.0), "value" to wanted, "on" to Js.obj("input" to Js.list(Js.obj("do" to Js.text("typed"), "with" to Js.list(Js.text("search")))), "enter" to Js.list(Js.obj("do" to Js.text("search"), "with" to Js.list())))), Js.list()), Js.both(Js.not(wide), { Js.el(Js.text("button"), Js.obj("class" to Js.text("button secondary icon-button box-button"), "aria-label" to Js.get(words, Js.text("shell.search")), "title" to Js.get(words, Js.text("shell.search")), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("search"), "with" to Js.list())))), Js.list(icon(Js.get(ICONS(), Js.text("magnifier"))))) })))
 }
 
@@ -504,50 +564,50 @@ private fun found(letter: Value, title: Value, about: Value): Value {
   return Js.el(Js.text("div"), Js.obj("class" to Js.text("found")), Js.list(icon(letter), Js.el(Js.text("div"), Js.obj("class" to Js.text("found-text grow")), Js.list(title, about))))
 }
 
-private fun foundReply(given64_: Value, words: Value): Value {
-  val from65_ = given64_
-  val where = Js.get(from65_, Js.text("where"))
-  val parts = Js.get(from65_, Js.text("parts"))
-  val href = Js.get(from65_, Js.text("href"))
+private fun foundReply(given76_: Value, words: Value): Value {
+  val from77_ = given76_
+  val where = Js.get(from77_, Js.text("where"))
+  val parts = Js.get(from77_, Js.text("parts"))
+  val href = Js.get(from77_, Js.text("href"))
   return Js.el(Js.text("article"), Js.obj("class" to Js.text("panel")), Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("box-title")), Js.list(countIcon(Js.get(ICONS(), Js.text("reply"))), where)), Js.el(Js.text("p"), Js.obj("class" to Js.text("words")), Js.list(Js.map(parts, fun(item0_: Value, item1_: Value): Value {
     return marked(item0_)
   }))), Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openLink"), "with" to Js.list(href))))), Js.list(countIcon(Js.get(ICONS(), Js.text("open"))), Js.get(words, Js.text("feed.openThread"))))))
 }
 
-private fun foundPerson(given66_: Value): Value {
-  val from67_ = given66_
-  val parts = Js.get(from67_, Js.text("parts"))
-  val href = Js.get(from67_, Js.text("href"))
-  val bio = Js.get(from67_, Js.text("bio"))
+private fun foundPerson(given78_: Value): Value {
+  val from79_ = given78_
+  val parts = Js.get(from79_, Js.text("parts"))
+  val href = Js.get(from79_, Js.text("href"))
+  val bio = Js.get(from79_, Js.text("bio"))
   return found(Js.get(ICONS(), Js.text("person")), Js.el(Js.text("button"), Js.obj("class" to Js.text("found-title"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openLink"), "with" to Js.list(href))))), Js.list(Js.el(Js.text("p"), Js.obj("class" to Js.text("words")), Js.list(Js.map(parts, fun(item0_: Value, item1_: Value): Value {
     return marked(item0_)
   }))))), Js.both(bio, { Js.el(Js.text("p"), Js.obj("class" to Js.text("muted"), "text" to bio), Js.list()) }))
 }
 
-private fun foundPost(given68_: Value): Value {
-  val from69_ = given68_
-  val parts = Js.get(from69_, Js.text("parts"))
-  val href = Js.get(from69_, Js.text("href"))
-  val about = Js.get(from69_, Js.text("line"))
+private fun foundPost(given80_: Value): Value {
+  val from81_ = given80_
+  val parts = Js.get(from81_, Js.text("parts"))
+  val href = Js.get(from81_, Js.text("href"))
+  val about = Js.get(from81_, Js.text("line"))
   return found(Js.get(ICONS(), Js.text("newspaper")), Js.el(Js.text("button"), Js.obj("class" to Js.text("found-title"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openLink"), "with" to Js.list(href))))), Js.list(Js.el(Js.text("p"), Js.obj("class" to Js.text("words")), Js.list(Js.map(parts, fun(item0_: Value, item1_: Value): Value {
     return marked(item0_)
   }))))), Js.el(Js.text("p"), Js.obj("class" to Js.text("muted small"), "text" to about), Js.list()))
 }
 
-private fun everyWord(given70_: Value): Value {
-  val from71_ = given70_
-  val words = Js.get(from71_, Js.text("words"))
-  val search = Js.get(from71_, Js.text("search"))
+private fun everyWord(given82_: Value): Value {
+  val from83_ = given82_
+  val words = Js.get(from83_, Js.text("words"))
+  val search = Js.get(from83_, Js.text("search"))
   return Js.list(Js.both(Js.not(Js.get(search, Js.text("asked"))), { note(Js.get(ICONS(), Js.text("lightbulb")), Js.get(words, Js.text("search.fullHint")), Js.text("")) }), Js.both(Js.both(Js.get(search, Js.text("asked")), { Js.same(Js.get(Js.get(search, Js.text("found")), Js.text("length")), Js.number(0.0)) }), { nothing(Js.get(ICONS(), Js.text("magnifier")), Js.get(words, Js.text("search.fullEmpty"))) }), Js.both(Js.more(Js.get(Js.get(search, Js.text("found")), Js.text("length")), Js.number(0.0)), { Js.el(Js.text("section"), Js.obj("class" to Js.text("panel")), Js.list(Js.map(Js.get(search, Js.text("found")), fun(item0_: Value, item1_: Value): Value {
     return foundPost(item0_)
   }))) }), Js.both(Js.get(search, Js.text("hasMore")), { Js.el(Js.text("button"), Js.obj("class" to Js.text("button secondary older"), "disabled" to Js.get(search, Js.text("loadingMore")), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("loadMore"), "with" to Js.list())))), Js.list(countIcon(Js.get(ICONS(), Js.text("down"))), Js.get(words, (if (Js.get(search, Js.text("loadingMore")).truthy()) Js.text("common.loading") else Js.text("longPost.showMore"))))) }))
 }
 
 private fun quickly(state: Value): Value {
-  val from72_ = state
-  val words = Js.get(from72_, Js.text("words"))
-  val search = Js.get(from72_, Js.text("search"))
-  val foundPosts = Js.get(from72_, Js.text("foundPosts"))
+  val from84_ = state
+  val words = Js.get(from84_, Js.text("words"))
+  val search = Js.get(from84_, Js.text("search"))
+  val foundPosts = Js.get(from84_, Js.text("foundPosts"))
   return Js.list(Js.both(Js.get(search, Js.text("replies")), { heading(Js.get(ICONS(), Js.text("chats")), Js.get(words, Js.text("feed.repliesTitle")), Js.text("heading")) }), Js.both(Js.get(search, Js.text("replies")), { (if (Js.get(Js.get(search, Js.text("replies")), Js.text("length")).truthy()) Js.map(Js.get(search, Js.text("replies")), fun(one: Value, unused1_: Value): Value {
     return foundReply(one, words)
   }) else nothing(Js.get(ICONS(), Js.text("chats")), Js.get(words, Js.text("feed.noReplyMatches")))) }), Js.el(Js.text("section"), Js.obj("class" to Js.text("panel")), Js.list(heading(Js.get(ICONS(), Js.text("people")), Js.get(words, Js.text("feed.peopleTitle")), Js.text("panel-title")), (if (Js.get(Js.get(search, Js.text("people")), Js.text("length")).truthy()) Js.map(Js.get(search, Js.text("people")), fun(item0_: Value, item1_: Value): Value {
@@ -558,68 +618,89 @@ private fun quickly(state: Value): Value {
 }
 
 private fun results(state: Value): Value {
-  val from73_ = state
-  val words = Js.get(from73_, Js.text("words"))
-  val search = Js.get(from73_, Js.text("search"))
+  val from85_ = state
+  val words = Js.get(from85_, Js.text("words"))
+  val search = Js.get(from85_, Js.text("search"))
   return Js.list(Js.both(Js.get(state, Js.text("wide")), { Js.el(Js.text("div"), Js.obj("class" to Js.text("page-top")), Js.list(inRow(heading(Js.get(ICONS(), Js.text("magnifier")), Js.get(words, (if (Js.get(search, Js.text("full")).truthy()) Js.text("modules.label.search") else Js.text("feed.searchResults"))), Js.text("heading"))), Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet icon-button"), "aria-label" to Js.get(words, Js.text("common.close")), "title" to Js.get(words, Js.text("common.close")), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("closeSearch"), "with" to Js.list())))), Js.list(icon(Js.get(ICONS(), Js.text("cross"))))))) }), Js.both(Js.get(search, Js.text("asked")), { Js.el(Js.text("p"), Js.obj("class" to Js.text("muted"), "text" to Js.get(search, Js.text("title"))), Js.list()) }), Js.both(Js.get(search, Js.text("asked")), { Js.map(Js.get(search, Js.text("choices")), fun(item0_: Value, item1_: Value): Value {
     return choices(item0_)
   }) }), Js.both(Js.both(Js.get(search, Js.text("asked")), { Js.get(search, Js.text("full")) }), { Js.el(Js.text("div"), Js.obj("class" to Js.text("buttons")), Js.list(Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet small-button"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openLink"), "with" to Js.list(Js.get(search, Js.text("classic"))))))), Js.list(countIcon(Js.get(ICONS(), Js.text("magnifier"))), Js.get(words, Js.text("search.fullClassic")))))) }), Js.both(Js.same(Js.get(search, Js.text("status")), Js.text("loading")), { nothing(Js.get(ICONS(), Js.text("loader")), Js.get(words, Js.text("common.loading"))) }), Js.both(Js.same(Js.get(search, Js.text("status")), Js.text("failed")), { Js.el(Js.text("div"), Js.obj("class" to Js.text("empty")), Js.list(Js.el(Js.text("span"), Js.obj("class" to Js.text("icon empty-icon"), "text" to Js.get(ICONS(), Js.text("warning"))), Js.list()), Js.el(Js.text("p"), Js.obj("class" to Js.text("center"), "text" to Js.get(search, Js.text("message"))), Js.list()), Js.el(Js.text("button"), Js.obj("class" to Js.text("button secondary"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("reload"), "with" to Js.list(Js.text("list")))))), Js.list(countIcon(Js.get(ICONS(), Js.text("refresh"))), Js.get(words, Js.text("common.retry")))))) }), Js.both(Js.same(Js.get(search, Js.text("status")), Js.text("ready")), { (if (Js.get(search, Js.text("full")).truthy()) everyWord(state) else Js.both(Js.get(search, Js.text("asked")), { quickly(state) })) }))
 }
 
-private fun online(given74_: Value): Value {
-  val from75_ = given74_
-  val words = Js.get(from75_, Js.text("words"))
-  val here = Js.get(from75_, Js.text("online"))
-  return Js.el(Js.text("section"), Js.obj("class" to Js.text("online")), Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("online-title")), Js.list(icon(Js.get(ICONS(), Js.text("people"))), Js.el(Js.text("h2"), Js.obj("class" to Js.text("bold grow"), "text" to Js.get(words, Js.text("online.heading"))), Js.list()), Js.el(Js.text("span"), Js.obj("class" to Js.text("online-count"), "text" to Js.get(here, Js.text("count"))), Js.list()))), Js.el(Js.text("p"), Js.obj("class" to Js.text("online-note"), "text" to Js.get(words, Js.text("online.note"))), Js.list()), Js.map(Js.get(here, Js.text("groups")), fun(given76_: Value, unused1_: Value): Value {
-    val from77_ = given76_
-    val heading = Js.get(from77_, Js.text("heading"))
-    val names = Js.get(from77_, Js.text("names"))
+private fun online(given86_: Value): Value {
+  val from87_ = given86_
+  val words = Js.get(from87_, Js.text("words"))
+  val here = Js.get(from87_, Js.text("online"))
+  return Js.el(Js.text("section"), Js.obj("class" to Js.text("online")), Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("online-title")), Js.list(icon(Js.get(ICONS(), Js.text("people"))), Js.el(Js.text("h2"), Js.obj("class" to Js.text("bold grow"), "text" to Js.get(words, Js.text("online.heading"))), Js.list()), Js.el(Js.text("span"), Js.obj("class" to Js.text("online-count"), "text" to Js.get(here, Js.text("count"))), Js.list()))), Js.el(Js.text("p"), Js.obj("class" to Js.text("online-note"), "text" to Js.get(words, Js.text("online.note"))), Js.list()), Js.map(Js.get(here, Js.text("groups")), fun(given88_: Value, unused1_: Value): Value {
+    val from89_ = given88_
+    val heading = Js.get(from89_, Js.text("heading"))
+    val names = Js.get(from89_, Js.text("names"))
     return Js.el(Js.text("div"), Js.obj("class" to Js.text("online-group")), Js.list(Js.el(Js.text("p"), Js.obj("class" to Js.text("muted small"), "text" to heading), Js.list()), Js.el(Js.text("div"), Js.obj("class" to Js.text("online-names")), Js.list(Js.map(names, fun(name: Value, unused1_: Value): Value {
       return Js.el(Js.text("button"), Js.obj("class" to Js.text("online-name"), "text" to name, "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openLink"), "with" to Js.list(Js.glue(Js.list(Js.text("/users/"), name))))))), Js.list())
     })))))
   }), Js.both(Js.get(here, Js.text("more")), { Js.el(Js.text("p"), Js.obj("class" to Js.text("muted small"), "text" to Js.get(here, Js.text("more"))), Js.list()) })))
 }
 
-private fun footer(given78_: Value): Value {
-  val from79_ = given78_
-  val words = Js.get(from79_, Js.text("words"))
-  return Js.el(Js.text("div"), Js.obj("class" to Js.text("footer")), Js.list(Js.el(Js.text("p"), Js.obj("class" to Js.text("center"), "text" to Js.get(words, Js.text("shell.footer"))), Js.list()), Js.el(Js.text("div"), Js.obj("class" to Js.text("footer-links")), Js.list(Js.map(FOOTER(), fun(given80_: Value, unused1_: Value): Value {
-    val from81_ = given80_
-    val letter = Js.get(from81_, Js.text("icon"))
-    val word = Js.get(from81_, Js.text("word"))
-    val href = Js.get(from81_, Js.text("href"))
+private fun footer(given90_: Value): Value {
+  val from91_ = given90_
+  val words = Js.get(from91_, Js.text("words"))
+  return Js.el(Js.text("div"), Js.obj("class" to Js.text("footer")), Js.list(Js.el(Js.text("p"), Js.obj("class" to Js.text("center"), "text" to Js.get(words, Js.text("shell.footer"))), Js.list()), Js.el(Js.text("div"), Js.obj("class" to Js.text("footer-links")), Js.list(Js.map(FOOTER(), fun(given92_: Value, unused1_: Value): Value {
+    val from93_ = given92_
+    val letter = Js.get(from93_, Js.text("icon"))
+    val word = Js.get(from93_, Js.text("word"))
+    val href = Js.get(from93_, Js.text("href"))
     return Js.el(Js.text("button"), Js.obj("class" to Js.text("footer-link"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openLink"), "with" to Js.list(href))))), Js.list(countIcon(letter), Js.el(Js.text("span"), Js.obj("class" to Js.text("footer-word"), "text" to Js.get(words, word)), Js.list())))
   })))))
 }
 
-private fun boardOf(given82_: Value): Value {
-  val from83_ = given82_
-  val boards = Js.get(from83_, Js.text("boards"))
-  val board = Js.get(from83_, Js.text("board"))
-  return Js.find(boards, fun(given84_: Value, unused1_: Value): Value {
-    val from85_ = given84_
-    val id = Js.get(from85_, Js.text("id"))
+private fun boardOf(given94_: Value): Value {
+  val from95_ = given94_
+  val boards = Js.get(from95_, Js.text("boards"))
+  val board = Js.get(from95_, Js.text("board"))
+  return Js.find(boards, fun(given96_: Value, unused1_: Value): Value {
+    val from97_ = given96_
+    val id = Js.get(from97_, Js.text("id"))
     return Js.same(id, board)
   })
 }
 
-private fun trouble(state: Value): Value {
-  return Js.both(Js.get(state, Js.text("trouble")), { note(Js.get(ICONS(), Js.text("warning")), Js.get(state, Js.text("trouble")), Js.text("note-red")) })
+private fun newPost(given98_: Value, look: Value): Value {
+  val from99_ = given98_
+  val words = Js.get(from99_, Js.text("words"))
+  val me = Js.get(from99_, Js.text("me"))
+  val board = Js.get(from99_, Js.text("board"))
+  return Js.both(me, { Js.el(Js.text("button"), Js.obj("class" to Js.glue(Js.list(Js.text("button primary "), look)), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("startPost"), "with" to Js.list())))), Js.list(countIcon((if (Js.same(board, Js.text("suggestions")).truthy()) Js.get(ICONS(), Js.text("lightbulb")) else Js.get(ICONS(), Js.text("pen")))), Js.get(words, (if (Js.same(board, Js.text("suggestions")).truthy()) Js.text("composer.shareSuggestion") else Js.text("composer.startConversation"))))) })
+}
+
+private fun happened(given100_: Value): Value {
+  val from101_ = given100_
+  val said = Js.get(from101_, Js.text("said"))
+  val trouble = Js.get(from101_, Js.text("trouble"))
+  return Js.list(Js.both(said, { note(Js.get(ICONS(), Js.text("check")), said, Js.text("")) }), Js.both(trouble, { note(Js.get(ICONS(), Js.text("warning")), trouble, Js.text("note-red")) }))
+}
+
+private fun listName(state: Value): Value {
+  val here = boardOf(state)
+  if (here.truthy()) {
+    return Js.obj("letter" to boardIcon(Js.get(here, Js.text("id"))), "label" to Js.get(here, Js.text("label")))
+  }
+  return (if (Js.get(state, Js.text("mine")).truthy()) Js.obj("letter" to Js.get(ICONS(), Js.text("list")), "label" to Js.get(Js.get(state, Js.text("words")), Js.text("feed.myPosts"))) else Js.obj("letter" to Js.get(ICONS(), Js.text("activity")), "label" to Js.get(Js.get(state, Js.text("words")), Js.text("feed.recentActivity"))))
 }
 
 private fun content(state: Value): Value {
-  val from86_ = state
-  val words = Js.get(from86_, Js.text("words"))
-  val board = Js.get(from86_, Js.text("board"))
-  val wide = Js.get(from86_, Js.text("wide"))
+  val from102_ = state
+  val board = Js.get(from102_, Js.text("board"))
+  val wide = Js.get(from102_, Js.text("wide"))
   if (Js.get(state, Js.text("thread")).truthy()) {
-    return Js.el(Js.text("div"), Js.obj("class" to Js.text("column")), Js.list(trouble(state), page(state), footer(state)))
+    return Js.el(Js.text("div"), Js.obj("class" to Js.text("column")), Js.list(happened(state), page(state), footer(state)))
   }
   if (Js.get(state, Js.text("search")).truthy()) {
-    return Js.el(Js.text("div"), Js.obj("class" to Js.text("column")), Js.list(trouble(state), Js.both(Js.not(wide), { findBox(state) }), results(state), footer(state)))
+    return Js.el(Js.text("div"), Js.obj("class" to Js.text("column")), Js.list(happened(state), Js.both(Js.not(wide), { findBox(state) }), results(state), footer(state)))
   }
   val here = boardOf(state)
-  return Js.el(Js.text("div"), Js.obj("class" to Js.text("column")), Js.list(trouble(state), (if (here.truthy()) note(boardIcon(Js.get(here, Js.text("id"))), Js.get(here, Js.text("blurb")), Js.text("")) else Js.el(Js.text("div"), Js.obj("class" to Js.text("opening")), Js.list(introduction(state), Js.both(wide, { door(state) })))), Js.el(Js.text("div"), Js.obj("class" to Js.text("list-top")), Js.list(inRow(heading((if (here.truthy()) boardIcon(Js.get(here, Js.text("id"))) else Js.get(ICONS(), Js.text("activity"))), (if (here.truthy()) Js.get(here, Js.text("label")) else Js.get(words, Js.text("feed.recentActivity"))), (if (wide.truthy()) Js.text("heading") else Js.text("pile-title")))), Js.both(Js.different(board, Js.text("suggestions")), { views(state) }))), posts_(state), footer(state)))
+  val from103_ = listName(state)
+  val letter = Js.get(from103_, Js.text("letter"))
+  val label = Js.get(from103_, Js.text("label"))
+  return Js.el(Js.text("div"), Js.obj("class" to Js.text("column")), Js.list(happened(state), Js.both(here, { note(boardIcon(Js.get(here, Js.text("id"))), Js.get(here, Js.text("blurb")), Js.text("")) }), Js.both(Js.both(Js.not(here), { Js.not(Js.get(state, Js.text("mine"))) }), { Js.el(Js.text("div"), Js.obj("class" to Js.text("opening")), Js.list(introduction(state), Js.both(wide, { door(state) }))) }), Js.both(Js.not(wide), { newPost(state, Js.text("")) }), Js.el(Js.text("div"), Js.obj("class" to Js.text("list-top")), Js.list(inRow(heading(letter, label, (if (wide.truthy()) Js.text("heading") else Js.text("pile-title")))), Js.both(Js.both(Js.not(Js.get(state, Js.text("mine"))), { Js.different(board, Js.text("suggestions")) }), { views(state) }))), posts_(state), footer(state)))
 }
 
 private fun sideItem(letter: Value, label: Value, picked: Value, href: Value): Value {
@@ -630,77 +711,82 @@ private fun scrap(id: Value, index: Value): Value {
   return Js.el(Js.text("div"), Js.obj("class" to Js.glue(Js.list(Js.text("scrap "), Js.get(SCRAPS(), Js.remainder(index, Js.get(SCRAPS(), Js.text("length"))))))), Js.list(Js.el(Js.text("span"), Js.obj("class" to Js.text("icon scrap-icon"), "text" to boardIcon(id)), Js.list())))
 }
 
-private fun sideBoard(given87_: Value, index: Value, picked: Value): Value {
-  val from88_ = given87_
-  val id = Js.get(from88_, Js.text("id"))
-  val label = Js.get(from88_, Js.text("label"))
-  val blurb = Js.get(from88_, Js.text("blurb"))
+private fun sideBoard(given104_: Value, index: Value, picked: Value): Value {
+  val from105_ = given104_
+  val id = Js.get(from105_, Js.text("id"))
+  val label = Js.get(from105_, Js.text("label"))
+  val blurb = Js.get(from105_, Js.text("blurb"))
   return Js.el(Js.text("button"), Js.obj("class" to (if (picked.truthy()) Js.text("side-item side-picked") else Js.text("side-item")), "title" to blurb, "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openBoard"), "with" to Js.list(id))))), Js.list(scrap(id, index), Js.el(Js.text("span"), Js.obj("class" to Js.text("grow"), "text" to label), Js.list())))
 }
 
-private fun brand(given89_: Value): Value {
-  val from90_ = given89_
-  val words = Js.get(from90_, Js.text("words"))
+private fun brand(given106_: Value): Value {
+  val from107_ = given106_
+  val words = Js.get(from107_, Js.text("words"))
   return Js.el(Js.text("button"), Js.obj("class" to Js.text("brand"), "aria-label" to Js.glue(Js.list(Js.get(words, Js.text("shell.brand")), Js.text(", "), Js.get(words, Js.text("forums.title")))), "title" to Js.get(words, Js.text("forums.title")), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("showForums"), "with" to Js.list())))), Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("brand-mark")), Js.list(Js.el(Js.text("span"), Js.obj("class" to Js.text("brand-letter"), "text" to Js.get(ICONS(), Js.text("mark"))), Js.list()))), Js.el(Js.text("span"), Js.obj("class" to Js.text("grow"), "text" to Js.get(words, Js.text("shell.brand"))), Js.list()), Js.el(Js.text("span"), Js.obj("class" to Js.text("icon muted"), "text" to Js.get(ICONS(), Js.text("down"))), Js.list())))
 }
 
-private fun theme(given91_: Value): Value {
-  val from92_ = given91_
-  val words = Js.get(from92_, Js.text("words"))
-  val dark = Js.get(from92_, Js.text("dark"))
+private fun theme(given108_: Value): Value {
+  val from109_ = given108_
+  val words = Js.get(from109_, Js.text("words"))
+  val dark = Js.get(from109_, Js.text("dark"))
   val name = Js.get(words, (if (dark.truthy()) Js.text("theme.switchToLight") else Js.text("theme.switchToDark")))
   return Js.el(Js.text("button"), Js.obj("class" to Js.text("button secondary icon-button"), "aria-label" to name, "title" to name, "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("switchTheme"), "with" to Js.list())))), Js.list(icon((if (dark.truthy()) Js.get(ICONS(), Js.text("moon")) else Js.get(ICONS(), Js.text("sun"))))))
 }
 
 private fun sidebar(state: Value): Value {
-  val from93_ = state
-  val words = Js.get(from93_, Js.text("words"))
-  val boards = Js.get(from93_, Js.text("boards"))
-  val board = Js.get(from93_, Js.text("board"))
-  val search = Js.get(from93_, Js.text("search"))
-  val thread = Js.get(from93_, Js.text("thread"))
-  val room = Js.get(from93_, Js.text("room"))
-  val can = Js.get(from93_, Js.text("can"))
+  val from110_ = state
+  val words = Js.get(from110_, Js.text("words"))
+  val boards = Js.get(from110_, Js.text("boards"))
+  val board = Js.get(from110_, Js.text("board"))
+  val search = Js.get(from110_, Js.text("search"))
+  val thread = Js.get(from110_, Js.text("thread"))
+  val room = Js.get(from110_, Js.text("room"))
+  val can = Js.get(from110_, Js.text("can"))
+  val mine = Js.get(from110_, Js.text("mine"))
+  val me = Js.get(from110_, Js.text("me"))
+  val menu = Js.get(from110_, Js.text("menu"))
   val inFront = Js.both(Js.not(search), { Js.either(Js.same(room, Js.text("three")), { Js.not(thread) }) })
-  return Js.el(Js.text("div"), Js.obj("class" to Js.text("side")), Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("side-top")), Js.list(brand(state), findBox(state))), Js.el(Js.text("nav"), Js.obj("class" to Js.text("side-list"), "aria-label" to Js.get(words, Js.text("nav.browse"))), Js.list(sideItem(Js.get(ICONS(), Js.text("home")), Js.get(words, Js.text("feed.recentActivity")), Js.both(inFront, { Js.same(board, Js.nothing()) }), HOME()), Js.both(Js.get(can, Js.text("mine")), { sideItem(Js.get(ICONS(), Js.text("list")), Js.get(words, Js.text("shell.myPosts")), Js.no(), Js.text("/mine")) }), Js.both(Js.get(can, Js.text("alerts")), { sideItem(Js.get(ICONS(), Js.text("bell")), Js.get(words, Js.text("shell.alertsShort")), Js.no(), Js.text("/notifications")) }), Js.both(Js.more(Js.get(boards, Js.text("length")), Js.number(0.0)), { Js.el(Js.text("p"), Js.obj("class" to Js.text("side-title"), "text" to Js.get(words, Js.text("nav.boards"))), Js.list()) }), Js.map(boards, fun(one: Value, index: Value): Value {
+  return Js.el(Js.text("div"), Js.obj("class" to Js.text("side")), Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("side-top")), Js.list(brand(state), findBox(state), newPost(state, Js.text("")))), Js.el(Js.text("nav"), Js.obj("class" to Js.text("side-list"), "aria-label" to Js.get(words, Js.text("nav.browse"))), Js.list(sideItem(Js.get(ICONS(), Js.text("home")), Js.get(words, Js.text("feed.recentActivity")), Js.both(Js.both(inFront, { Js.same(board, Js.nothing()) }), { Js.not(mine) }), HOME()), Js.both(Js.get(can, Js.text("mine")), { sideItem(Js.get(ICONS(), Js.text("list")), Js.get(words, Js.text("shell.myPosts")), Js.both(inFront, { mine }), Js.text("/mine")) }), Js.both(Js.get(can, Js.text("alerts")), { sideItem(Js.get(ICONS(), Js.text("bell")), Js.get(words, Js.text("shell.alertsShort")), Js.no(), Js.text("/notifications")) }), Js.both(Js.more(Js.get(boards, Js.text("length")), Js.number(0.0)), { Js.el(Js.text("p"), Js.obj("class" to Js.text("side-title"), "text" to Js.get(words, Js.text("nav.boards"))), Js.list()) }), Js.map(boards, fun(one: Value, index: Value): Value {
     return sideBoard(one, index, Js.both(inFront, { Js.same(board, Js.get(one, Js.text("id"))) }))
-  }), Js.both(Js.more(Js.get(places(state), Js.text("length")), Js.number(0.0)), { Js.el(Js.text("p"), Js.obj("class" to Js.text("side-title"), "text" to Js.get(words, Js.text("nav.browse"))), Js.list()) }), Js.map(places(state), fun(given94_: Value, unused1_: Value): Value {
-    val from95_ = given94_
-    val letter = Js.get(from95_, Js.text("icon"))
-    val word = Js.get(from95_, Js.text("word"))
-    val href = Js.get(from95_, Js.text("href"))
+  }), Js.both(Js.more(Js.get(places(state), Js.text("length")), Js.number(0.0)), { Js.el(Js.text("p"), Js.obj("class" to Js.text("side-title"), "text" to Js.get(words, Js.text("nav.browse"))), Js.list()) }), Js.map(places(state), fun(given111_: Value, unused1_: Value): Value {
+    val from112_ = given111_
+    val letter = Js.get(from112_, Js.text("icon"))
+    val word = Js.get(from112_, Js.text("word"))
+    val href = Js.get(from112_, Js.text("href"))
     return sideItem(letter, Js.get(words, word), Js.no(), href)
-  }), Js.both(Js.get(state, Js.text("online")), { Js.el(Js.text("div"), Js.obj("class" to Js.text("side-online")), Js.list(online(state))) }))), Js.el(Js.text("div"), Js.obj("class" to Js.text("side-foot")), Js.list(Js.el(Js.text("button"), Js.obj("class" to Js.text("button primary grow"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openLink"), "with" to Js.list(SIGN_IN()))))), Js.list(countIcon(Js.get(ICONS(), Js.text("signIn"))), Js.get(words, Js.text("common.signIn")))), theme(state), Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet icon-button"), "aria-label" to Js.get(words, Js.text("language.label")), "title" to Js.get(words, Js.text("language.label")), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("toggleMenu"), "with" to Js.list(Js.text("language")))))), Js.list(icon(Js.get(ICONS(), Js.text("languages")))))))))
+  }), Js.both(Js.get(state, Js.text("online")), { Js.el(Js.text("div"), Js.obj("class" to Js.text("side-online")), Js.list(online(state))) }))), Js.el(Js.text("div"), Js.obj("class" to Js.text("side-foot")), Js.list((if (me.truthy()) Js.el(Js.text("button"), Js.obj("class" to (if (Js.same(menu, Js.text("me")).truthy()) Js.text("side-item side-picked grow") else Js.text("side-item grow")), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("toggleMenu"), "with" to Js.list(Js.text("me")))))), Js.list(avatar(me, Js.text("avatar-slip")), Js.el(Js.text("span"), Js.obj("class" to Js.text("slip-name"), "text" to Js.get(me, Js.text("name"))), Js.list()), icon(Js.get(ICONS(), Js.text("up"))))) else Js.el(Js.text("button"), Js.obj("class" to Js.text("button primary grow"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openLink"), "with" to Js.list(SIGN_IN()))))), Js.list(countIcon(Js.get(ICONS(), Js.text("signIn"))), Js.get(words, Js.text("common.signIn"))))), Js.both(Js.not(me), { theme(state) }), Js.both(Js.not(me), { Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet icon-button"), "aria-label" to Js.get(words, Js.text("language.label")), "title" to Js.get(words, Js.text("language.label")), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("toggleMenu"), "with" to Js.list(Js.text("language")))))), Js.list(icon(Js.get(ICONS(), Js.text("languages"))))) })))))
 }
 
 private fun pile(state: Value): Value {
-  val from96_ = state
-  val words = Js.get(from96_, Js.text("words"))
-  val board = Js.get(from96_, Js.text("board"))
-  val search = Js.get(from96_, Js.text("search"))
+  val from113_ = state
+  val board = Js.get(from113_, Js.text("board"))
+  val search = Js.get(from113_, Js.text("search"))
   val here = boardOf(state)
+  val from114_ = listName(state)
+  val letter = Js.get(from114_, Js.text("letter"))
+  val label = Js.get(from114_, Js.text("label"))
   if (search.truthy()) {
     return Js.el(Js.text("div"), Js.obj("class" to Js.text("pile")), Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("pile-list"), "data-place" to Js.get(state, Js.text("listPlace"))), Js.list(results(state)))))
   }
-  return Js.el(Js.text("div"), Js.obj("class" to Js.text("pile")), Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("pile-top")), Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("list-top")), Js.list(inRow(heading((if (here.truthy()) boardIcon(Js.get(here, Js.text("id"))) else Js.get(ICONS(), Js.text("activity"))), (if (here.truthy()) Js.get(here, Js.text("label")) else Js.get(words, Js.text("feed.recentActivity"))), Js.text("pile-title"))), Js.both(Js.different(board, Js.text("suggestions")), { views(state) }))), Js.both(here, { Js.el(Js.text("p"), Js.obj("class" to Js.text("muted small"), "text" to Js.get(here, Js.text("blurb"))), Js.list()) }))), Js.el(Js.text("div"), Js.obj("class" to Js.text("pile-list"), "data-place" to Js.get(state, Js.text("listPlace"))), Js.list(posts_(state)))))
+  return Js.el(Js.text("div"), Js.obj("class" to Js.text("pile")), Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("pile-top")), Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("list-top")), Js.list(inRow(heading(letter, label, Js.text("pile-title"))), Js.both(Js.both(Js.not(Js.get(state, Js.text("mine"))), { Js.different(board, Js.text("suggestions")) }), { views(state) }))), Js.both(here, { Js.el(Js.text("p"), Js.obj("class" to Js.text("muted small"), "text" to Js.get(here, Js.text("blurb"))), Js.list()) }))), Js.el(Js.text("div"), Js.obj("class" to Js.text("pile-list"), "data-place" to Js.get(state, Js.text("listPlace"))), Js.list(posts_(state)))))
 }
 
 private fun desk(state: Value): Value {
-  val from97_ = state
-  val thread = Js.get(from97_, Js.text("thread"))
-  val room = Js.get(from97_, Js.text("room"))
+  val from115_ = state
+  val thread = Js.get(from115_, Js.text("thread"))
+  val room = Js.get(from115_, Js.text("room"))
   if (Js.same(room, Js.text("two")).truthy()) {
     return Js.el(Js.text("div"), Js.obj("class" to Js.text("desk")), Js.list(sidebar(state), Js.el(Js.text("main"), Js.obj("class" to Js.text("page"), "data-place" to (if (thread.truthy()) Js.get(state, Js.text("pagePlace")) else Js.get(state, Js.text("listPlace")))), Js.list(content(state)))))
   }
-  return Js.el(Js.text("div"), Js.obj("class" to Js.text("desk")), Js.list(sidebar(state), pile(state), Js.el(Js.text("main"), Js.obj("class" to Js.text("page"), "data-place" to (if (thread.truthy()) Js.get(state, Js.text("pagePlace")) else Js.text("welcome"))), Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("column")), Js.list(trouble(state), (if (thread.truthy()) page(state) else Js.el(Js.text("div"), Js.obj("class" to Js.text("opening")), Js.list(introduction(state), door(state)))), footer(state)))))))
+  return Js.el(Js.text("div"), Js.obj("class" to Js.text("desk")), Js.list(sidebar(state), pile(state), Js.el(Js.text("main"), Js.obj("class" to Js.text("page"), "data-place" to (if (thread.truthy()) Js.get(state, Js.text("pagePlace")) else Js.text("welcome"))), Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("column")), Js.list(happened(state), (if (thread.truthy()) page(state) else Js.el(Js.text("div"), Js.obj("class" to Js.text("opening")), Js.list(introduction(state), door(state)))), footer(state)))))))
 }
 
 private fun phoneTop(state: Value): Value {
-  val from98_ = state
-  val words = Js.get(from98_, Js.text("words"))
-  val thread = Js.get(from98_, Js.text("thread"))
-  val search = Js.get(from98_, Js.text("search"))
-  val rightToLeft = Js.get(from98_, Js.text("rightToLeft"))
+  val from116_ = state
+  val words = Js.get(from116_, Js.text("words"))
+  val thread = Js.get(from116_, Js.text("thread"))
+  val search = Js.get(from116_, Js.text("search"))
+  val rightToLeft = Js.get(from116_, Js.text("rightToLeft"))
   if (Js.both(Js.not(thread), { Js.not(search) }).truthy()) {
     return Js.el(Js.text("header"), Js.obj("class" to Js.text("phone-top")), Js.list(brand(state), Js.el(Js.text("div"), Js.obj("class" to Js.text("grow")), Js.list()), Js.el(Js.text("button"), Js.obj("class" to Js.text("top-button"), "aria-label" to Js.get(words, Js.text("shell.search")), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("startSearch"), "with" to Js.list())))), Js.list(Js.el(Js.text("span"), Js.obj("class" to Js.text("icon top-icon"), "text" to Js.get(ICONS(), Js.text("magnifier"))), Js.list())))))
   }
@@ -711,15 +797,16 @@ private fun chip(letter: Value, label: Value, picked: Value, id: Value): Value {
   return Js.el(Js.text("button"), Js.obj("class" to (if (picked.truthy()) Js.text("tab picked") else Js.text("tab")), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openBoard"), "with" to Js.list(id))))), Js.list(countIcon(letter), label))
 }
 
-private fun strip(given99_: Value): Value {
-  val from100_ = given99_
-  val words = Js.get(from100_, Js.text("words"))
-  val boards = Js.get(from100_, Js.text("boards"))
-  val board = Js.get(from100_, Js.text("board"))
-  return Js.el(Js.text("nav"), Js.obj("class" to Js.text("strip"), "data-place" to Js.text("boards"), "aria-label" to Js.get(words, Js.text("nav.boards"))), Js.list(chip(Js.get(ICONS(), Js.text("activity")), Js.get(words, Js.text("feed.recentActivity")), Js.same(board, Js.nothing()), Js.nothing()), Js.map(boards, fun(given101_: Value, unused1_: Value): Value {
-    val from102_ = given101_
-    val id = Js.get(from102_, Js.text("id"))
-    val label = Js.get(from102_, Js.text("label"))
+private fun strip(given117_: Value): Value {
+  val from118_ = given117_
+  val words = Js.get(from118_, Js.text("words"))
+  val boards = Js.get(from118_, Js.text("boards"))
+  val board = Js.get(from118_, Js.text("board"))
+  val mine = Js.get(from118_, Js.text("mine"))
+  return Js.el(Js.text("nav"), Js.obj("class" to Js.text("strip"), "data-place" to Js.text("boards"), "aria-label" to Js.get(words, Js.text("nav.boards"))), Js.list(chip(Js.get(ICONS(), Js.text("activity")), Js.get(words, Js.text("feed.recentActivity")), Js.both(Js.same(board, Js.nothing()), { Js.not(mine) }), Js.nothing()), Js.map(boards, fun(given119_: Value, unused1_: Value): Value {
+    val from120_ = given119_
+    val id = Js.get(from120_, Js.text("id"))
+    val label = Js.get(from120_, Js.text("label"))
     return chip(boardIcon(id), label, Js.same(id, board), id)
   })))
 }
@@ -728,15 +815,21 @@ private fun barItem(letter: Value, label: Value, picked: Value, href: Value): Va
   return Js.el(Js.text("button"), Js.obj("class" to (if (picked.truthy()) Js.text("bar-item bar-picked") else Js.text("bar-item")), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openLink"), "with" to Js.list(href))))), Js.list(Js.el(Js.text("div"), Js.obj("class" to (if (picked.truthy()) Js.text("bar-mark bar-mark-picked") else Js.text("bar-mark"))), Js.list()), Js.el(Js.text("span"), Js.obj("class" to Js.text("icon bar-icon"), "text" to letter), Js.list()), label))
 }
 
-private fun bar(given103_: Value): Value {
-  val from104_ = given103_
-  val words = Js.get(from104_, Js.text("words"))
-  val board = Js.get(from104_, Js.text("board"))
-  val thread = Js.get(from104_, Js.text("thread"))
-  val search = Js.get(from104_, Js.text("search"))
-  val menu = Js.get(from104_, Js.text("menu"))
-  val can = Js.get(from104_, Js.text("can"))
-  return Js.el(Js.text("nav"), Js.obj("class" to Js.text("bar"), "aria-label" to Js.get(words, Js.text("shell.mobileNav"))), Js.list(barItem(Js.get(ICONS(), Js.text("home")), Js.get(words, Js.text("shell.home")), Js.both(Js.both(Js.same(board, Js.nothing()), { Js.not(thread) }), { Js.not(search) }), HOME()), Js.el(Js.text("button"), Js.obj("class" to (if (search.truthy()) Js.text("bar-item bar-picked") else Js.text("bar-item")), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("startSearch"), "with" to Js.list())))), Js.list(Js.el(Js.text("div"), Js.obj("class" to (if (search.truthy()) Js.text("bar-mark bar-mark-picked") else Js.text("bar-mark"))), Js.list()), Js.el(Js.text("span"), Js.obj("class" to Js.text("icon bar-icon"), "text" to Js.get(ICONS(), Js.text("magnifier"))), Js.list()), Js.get(words, Js.text("shell.search")))), Js.both(Js.get(can, Js.text("alerts")), { barItem(Js.get(ICONS(), Js.text("bell")), Js.get(words, Js.text("shell.alertsShort")), Js.no(), Js.text("/notifications")) }), barItem(Js.get(ICONS(), Js.text("person")), Js.get(words, Js.text("shell.signIn")), Js.no(), SIGN_IN()), Js.el(Js.text("button"), Js.obj("class" to Js.text("bar-item"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("toggleMenu"), "with" to Js.list(Js.text("more")))))), Js.list(Js.el(Js.text("div"), Js.obj("class" to (if (Js.same(menu, Js.text("more")).truthy()) Js.text("bar-mark bar-mark-picked") else Js.text("bar-mark"))), Js.list()), Js.el(Js.text("span"), Js.obj("class" to Js.text("icon bar-icon"), "text" to Js.get(ICONS(), Js.text("dots"))), Js.list()), Js.get(words, Js.text("nav.more"))))))
+private fun barMenu(letter: Value, label: Value, open: Value, name: Value): Value {
+  return Js.el(Js.text("button"), Js.obj("class" to Js.text("bar-item"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("toggleMenu"), "with" to Js.list(name))))), Js.list(Js.el(Js.text("div"), Js.obj("class" to (if (open.truthy()) Js.text("bar-mark bar-mark-picked") else Js.text("bar-mark"))), Js.list()), Js.el(Js.text("span"), Js.obj("class" to Js.text("icon bar-icon"), "text" to letter), Js.list()), label))
+}
+
+private fun bar(given121_: Value): Value {
+  val from122_ = given121_
+  val words = Js.get(from122_, Js.text("words"))
+  val board = Js.get(from122_, Js.text("board"))
+  val thread = Js.get(from122_, Js.text("thread"))
+  val search = Js.get(from122_, Js.text("search"))
+  val menu = Js.get(from122_, Js.text("menu"))
+  val can = Js.get(from122_, Js.text("can"))
+  val me = Js.get(from122_, Js.text("me"))
+  val mine = Js.get(from122_, Js.text("mine"))
+  return Js.el(Js.text("nav"), Js.obj("class" to Js.text("bar"), "aria-label" to Js.get(words, Js.text("shell.mobileNav"))), Js.list(barItem(Js.get(ICONS(), Js.text("home")), Js.get(words, Js.text("shell.home")), Js.both(Js.both(Js.both(Js.same(board, Js.nothing()), { Js.not(mine) }), { Js.not(thread) }), { Js.not(search) }), HOME()), Js.el(Js.text("button"), Js.obj("class" to (if (search.truthy()) Js.text("bar-item bar-picked") else Js.text("bar-item")), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("startSearch"), "with" to Js.list())))), Js.list(Js.el(Js.text("div"), Js.obj("class" to (if (search.truthy()) Js.text("bar-mark bar-mark-picked") else Js.text("bar-mark"))), Js.list()), Js.el(Js.text("span"), Js.obj("class" to Js.text("icon bar-icon"), "text" to Js.get(ICONS(), Js.text("magnifier"))), Js.list()), Js.get(words, Js.text("shell.search")))), Js.both(Js.get(can, Js.text("alerts")), { barItem(Js.get(ICONS(), Js.text("bell")), Js.get(words, Js.text("shell.alertsShort")), Js.no(), Js.text("/notifications")) }), (if (me.truthy()) barMenu(Js.get(ICONS(), Js.text("person")), Js.el(Js.text("span"), Js.obj("class" to Js.text("bar-name"), "text" to Js.get(me, Js.text("name"))), Js.list()), Js.same(menu, Js.text("me")), Js.text("me")) else barItem(Js.get(ICONS(), Js.text("person")), Js.get(words, Js.text("shell.signIn")), Js.no(), SIGN_IN())), barMenu(Js.get(ICONS(), Js.text("dots")), Js.get(words, Js.text("nav.more")), Js.same(menu, Js.text("more")), Js.text("more"))))
 }
 
 private fun phone(state: Value): Value {
@@ -747,53 +840,77 @@ private fun menuLink(letter: Value, label: Value, href: Value): Value {
   return Js.el(Js.text("button"), Js.obj("class" to Js.text("menu-item"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openLink"), "with" to Js.list(href))))), Js.list(icon(letter), label))
 }
 
-private fun heldItems(given105_: Value): Value {
-  val from106_ = given105_
-  val words = Js.get(from106_, Js.text("words"))
-  val held = Js.get(from106_, Js.text("held"))
-  val room = Js.get(from106_, Js.text("room"))
+private fun heldItems(given123_: Value): Value {
+  val from124_ = given123_
+  val words = Js.get(from124_, Js.text("words"))
+  val held = Js.get(from124_, Js.text("held"))
+  val room = Js.get(from124_, Js.text("room"))
   return Js.list(Js.both(Js.not(Js.get(held, Js.text("open"))), { (if (Js.both(Js.same(room, Js.text("three")), { Js.not(Js.get(held, Js.text("reply"))) }).truthy()) Js.el(Js.text("button"), Js.obj("class" to Js.text("menu-item"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("pick"), "with" to Js.list(Js.get(held, Js.text("id"))))))), Js.list(icon(Js.get(ICONS(), Js.text("open"))), Js.get(words, Js.text("render.openPost")))) else menuLink(Js.get(ICONS(), Js.text("open")), Js.get(words, Js.text("render.openPost")), Js.get(held, Js.text("href")))) }), Js.el(Js.text("button"), Js.obj("class" to Js.text("menu-item"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("copyLink"), "with" to Js.list(Js.get(held, Js.text("id"))))))), Js.list(icon(Js.get(ICONS(), Js.text("link"))), Js.get(words, (if (Js.get(held, Js.text("reply")).truthy()) Js.text("render.copyReplyLink") else Js.text("render.copyLink"))))), Js.both(Js.get(held, Js.text("profile")), { menuLink(Js.get(ICONS(), Js.text("person")), Js.glue(Js.list(Js.get(words, Js.text("userCard.viewProfile")), Js.text(" ("), Js.get(held, Js.text("name")), Js.text(")"))), Js.get(held, Js.text("profile"))) }))
 }
 
-private fun languages(given107_: Value): Value {
-  val from108_ = given107_
-  val all = Js.get(from108_, Js.text("languages"))
-  val language = Js.get(from108_, Js.text("language"))
-  return Js.map(all, fun(given109_: Value, unused1_: Value): Value {
-    val from110_ = given109_
-    val code = Js.get(from110_, Js.text("code"))
-    val name = Js.get(from110_, Js.text("name"))
+private fun languages(given125_: Value): Value {
+  val from126_ = given125_
+  val all = Js.get(from126_, Js.text("languages"))
+  val language = Js.get(from126_, Js.text("language"))
+  return Js.map(all, fun(given127_: Value, unused1_: Value): Value {
+    val from128_ = given127_
+    val code = Js.get(from128_, Js.text("code"))
+    val name = Js.get(from128_, Js.text("name"))
     return Js.el(Js.text("button"), Js.obj("class" to (if (Js.same(code, language).truthy()) Js.text("menu-item picked") else Js.text("menu-item")), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("setLanguage"), "with" to Js.list(code))))), Js.list(Js.el(Js.text("span"), Js.obj("class" to Js.text("icon side-icon"), "text" to (if (Js.same(code, language).truthy()) Js.get(ICONS(), Js.text("check")) else Js.text(""))), Js.list()), name))
   })
 }
 
+private fun settings(given129_: Value): Value {
+  val from130_ = given129_
+  val words = Js.get(from130_, Js.text("words"))
+  val dark = Js.get(from130_, Js.text("dark"))
+  return Js.list(Js.el(Js.text("button"), Js.obj("class" to Js.text("menu-item"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("switchTheme"), "with" to Js.list())))), Js.list(icon((if (dark.truthy()) Js.get(ICONS(), Js.text("moon")) else Js.get(ICONS(), Js.text("sun")))), Js.get(words, (if (dark.truthy()) Js.text("theme.switchToLight") else Js.text("theme.switchToDark"))))), Js.el(Js.text("button"), Js.obj("class" to Js.text("menu-item"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("toggleMenu"), "with" to Js.list(Js.text("language")))))), Js.list(icon(Js.get(ICONS(), Js.text("languages"))), Js.get(words, Js.text("language.label")))))
+}
+
 private fun more(state: Value): Value {
-  val from111_ = state
-  val words = Js.get(from111_, Js.text("words"))
-  val dark = Js.get(from111_, Js.text("dark"))
-  val can = Js.get(from111_, Js.text("can"))
-  return Js.list(Js.el(Js.text("button"), Js.obj("class" to Js.text("menu-item"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("showForums"), "with" to Js.list())))), Js.list(icon(Js.get(ICONS(), Js.text("globe"))), Js.get(words, Js.text("forums.title")))), Js.both(Js.get(can, Js.text("mine")), { menuLink(Js.get(ICONS(), Js.text("list")), Js.get(words, Js.text("shell.myPosts")), Js.text("/mine")) }), Js.map(places(state), fun(given112_: Value, unused1_: Value): Value {
-    val from113_ = given112_
-    val letter = Js.get(from113_, Js.text("icon"))
-    val word = Js.get(from113_, Js.text("word"))
-    val href = Js.get(from113_, Js.text("href"))
+  val from131_ = state
+  val words = Js.get(from131_, Js.text("words"))
+  val can = Js.get(from131_, Js.text("can"))
+  return Js.list(Js.el(Js.text("button"), Js.obj("class" to Js.text("menu-item"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("showForums"), "with" to Js.list())))), Js.list(icon(Js.get(ICONS(), Js.text("globe"))), Js.get(words, Js.text("forums.title")))), Js.both(Js.get(can, Js.text("mine")), { menuLink(Js.get(ICONS(), Js.text("list")), Js.get(words, Js.text("shell.myPosts")), Js.text("/mine")) }), Js.map(places(state), fun(given132_: Value, unused1_: Value): Value {
+    val from133_ = given132_
+    val letter = Js.get(from133_, Js.text("icon"))
+    val word = Js.get(from133_, Js.text("word"))
+    val href = Js.get(from133_, Js.text("href"))
     return menuLink(letter, Js.get(words, word), href)
-  }), Js.el(Js.text("button"), Js.obj("class" to Js.text("menu-item"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("switchTheme"), "with" to Js.list())))), Js.list(icon((if (dark.truthy()) Js.get(ICONS(), Js.text("moon")) else Js.get(ICONS(), Js.text("sun")))), Js.get(words, (if (dark.truthy()) Js.text("theme.switchToLight") else Js.text("theme.switchToDark"))))), Js.el(Js.text("button"), Js.obj("class" to Js.text("menu-item"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("toggleMenu"), "with" to Js.list(Js.text("language")))))), Js.list(icon(Js.get(ICONS(), Js.text("languages"))), Js.get(words, Js.text("language.label")))), Js.both(Js.get(state, Js.text("online")), { online(state) }))
+  }), settings(state), Js.both(Js.get(state, Js.text("online")), { online(state) }))
+}
+
+private fun own(given134_: Value): Value {
+  val from135_ = given134_
+  val words = Js.get(from135_, Js.text("words"))
+  val me = Js.get(from135_, Js.text("me"))
+  val can = Js.get(from135_, Js.text("can"))
+  val wide = Js.get(from135_, Js.text("wide"))
+  val dark = Js.get(from135_, Js.text("dark"))
+  return Js.list(menuLink(Js.get(ICONS(), Js.text("person")), Js.get(words, Js.text("userCard.viewProfile")), Js.get(me, Js.text("href"))), Js.both(Js.get(can, Js.text("mine")), { menuLink(Js.get(ICONS(), Js.text("list")), Js.get(words, Js.text("shell.myPosts")), Js.text("/mine")) }), Js.both(wide, { settings(Js.obj("words" to words, "dark" to dark)) }), Js.el(Js.text("button"), Js.obj("class" to Js.text("menu-item"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("signOut"), "with" to Js.list())))), Js.list(icon(Js.get(ICONS(), Js.text("logout"))), Js.get(words, Js.text("common.signOut")))))
 }
 
 private fun sheet(title: Value, items: Value): Value {
   return Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("dim"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("close"), "with" to Js.list())))), Js.list()), Js.el(Js.text("section"), Js.obj("class" to Js.text("sheet"), "aria-label" to title, "data-enter" to Js.text("rise")), Js.list(tape(), Js.el(Js.text("p"), Js.obj("class" to Js.text("sheet-title"), "text" to title), Js.list()), Js.el(Js.text("div"), Js.obj("class" to Js.text("sheet-list")), Js.list(items)))))
 }
 
+private fun sideMenu(title: Value, items: Value): Value {
+  return Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("veil"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("close"), "with" to Js.list())), "contextmenu" to Js.list(Js.obj("do" to Js.text("close"), "with" to Js.list())))), Js.list()), Js.el(Js.text("div"), Js.obj("class" to Js.text("menu menu-side"), "aria-label" to title), Js.list(items)))
+}
+
 private fun menus(state: Value): Value {
-  val from114_ = state
-  val words = Js.get(from114_, Js.text("words"))
-  val menu = Js.get(from114_, Js.text("menu"))
-  val held = Js.get(from114_, Js.text("held"))
-  val wide = Js.get(from114_, Js.text("wide"))
+  val from136_ = state
+  val words = Js.get(from136_, Js.text("words"))
+  val menu = Js.get(from136_, Js.text("menu"))
+  val held = Js.get(from136_, Js.text("held"))
+  val wide = Js.get(from136_, Js.text("wide"))
+  val me = Js.get(from136_, Js.text("me"))
   if (Js.not(wide).truthy()) {
     if (held.truthy()) {
       return sheet(Js.fallback(Js.get(held, Js.text("name")), { Js.get(words, Js.text("threadActions.more")) }), heldItems(state))
+    }
+    if (Js.both(Js.same(menu, Js.text("me")), { me }).truthy()) {
+      return sheet(Js.get(me, Js.text("name")), own(state))
     }
     if (Js.same(menu, Js.text("more")).truthy()) {
       return sheet(Js.get(words, Js.text("nav.more")), more(state))
@@ -803,77 +920,116 @@ private fun menus(state: Value): Value {
   if (held.truthy()) {
     return Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("veil"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("close"), "with" to Js.list())), "contextmenu" to Js.list(Js.obj("do" to Js.text("close"), "with" to Js.list())))), Js.list()), Js.el(Js.text("div"), Js.obj("class" to Js.text("menu"), "data-at" to Js.text("mouse")), Js.list(heldItems(state))))
   }
-  return Js.both(Js.same(menu, Js.text("language")), { Js.list(Js.el(Js.text("div"), Js.obj("class" to Js.text("veil"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("close"), "with" to Js.list())), "contextmenu" to Js.list(Js.obj("do" to Js.text("close"), "with" to Js.list())))), Js.list()), Js.el(Js.text("div"), Js.obj("class" to Js.text("menu menu-side"), "aria-label" to Js.get(words, Js.text("language.label"))), Js.list(languages(state)))) })
+  if (Js.both(Js.same(menu, Js.text("me")), { me }).truthy()) {
+    return sideMenu(Js.get(me, Js.text("name")), own(state))
+  }
+  return Js.both(Js.same(menu, Js.text("language")), { sideMenu(Js.get(words, Js.text("language.label")), languages(state)) })
 }
 
-private fun warning(given115_: Value): Value {
-  val from116_ = given115_
-  val words = Js.get(from116_, Js.text("words"))
-  val leaving = Js.get(from116_, Js.text("leaving"))
+private fun warning(given137_: Value): Value {
+  val from138_ = given137_
+  val words = Js.get(from138_, Js.text("words"))
+  val leaving = Js.get(from138_, Js.text("leaving"))
   return Js.el(Js.text("div"), Js.obj("class" to Js.text("cover")), Js.list(Js.el(Js.text("section"), Js.obj("class" to Js.text("panel warning"), "aria-label" to Js.get(words, Js.text("safety.linkWarningTitle"))), Js.list(heading(Js.get(ICONS(), Js.text("warning")), Js.get(words, Js.text("safety.linkWarningTitle")), Js.text("panel-title")), Js.el(Js.text("p"), Js.obj("text" to Js.get(words, Js.text("safety.linkWarningBody"))), Js.list()), Js.el(Js.text("div"), Js.obj("class" to Js.text("code-block")), Js.list(Js.el(Js.text("p"), Js.obj("class" to Js.text("code bold"), "text" to leaving), Js.list()))), Js.el(Js.text("div"), Js.obj("class" to Js.text("buttons")), Js.list(Js.el(Js.text("button"), Js.obj("class" to Js.text("button primary"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("goBack"), "with" to Js.list())))), Js.list(countIcon(Js.get(ICONS(), Js.text("back"))), Js.get(words, Js.text("safety.linkWarningBack")))), Js.el(Js.text("button"), Js.obj("class" to Js.text("button danger"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("goOn"), "with" to Js.list())))), Js.list(countIcon(Js.get(ICONS(), Js.text("warning"))), Js.get(words, Js.text("safety.linkWarningContinue"))))))))))
 }
 
-private fun lightbox(given117_: Value): Value {
-  val from118_ = given117_
-  val words = Js.get(from118_, Js.text("words"))
-  val picture = Js.get(from118_, Js.text("picture"))
+private fun lightbox(given139_: Value): Value {
+  val from140_ = given139_
+  val words = Js.get(from140_, Js.text("words"))
+  val picture = Js.get(from140_, Js.text("picture"))
   return Js.el(Js.text("div"), Js.obj("class" to Js.text("cover")), Js.list(Js.el(Js.text("img"), Js.obj("class" to Js.text("cover-picture"), "src" to picture, "alt" to Js.get(words, Js.text("shell.lightbox")), "data-fit" to Js.text("whole")), Js.list()), Js.el(Js.text("button"), Js.obj("class" to Js.text("button secondary"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("goBack"), "with" to Js.list())))), Js.list(countIcon(Js.get(ICONS(), Js.text("cross"))), Js.get(words, Js.text("common.close"))))))
 }
 
 private fun MORE_KEYS(): Value {
-  return Js.list(Js.obj("keys" to Js.list(Js.text("Ctrl / ⌘"), Js.text("1 – 8")), "word" to Js.text("nav.boards")), Js.obj("keys" to Js.list(Js.text("↑"), Js.text("↓")), "word" to Js.text("feed.postsTitle")), Js.obj("keys" to Js.list(Js.text("Ctrl / ⌘"), Js.text("F")), "word" to Js.text("shell.search")), Js.obj("keys" to Js.list(Js.text("F5")), "word" to Js.text("app.reload")), Js.obj("keys" to Js.list(Js.text("Alt"), Js.text("←")), "word" to Js.text("common.back")), Js.obj("keys" to Js.list(Js.text("Ctrl / ⌘"), Js.text("W")), "word" to Js.text("common.close")))
+  return Js.list(Js.obj("keys" to Js.list(Js.text("Ctrl / ⌘"), Js.text("1 – 8")), "word" to Js.text("nav.boards")), Js.obj("keys" to Js.list(Js.text("↑"), Js.text("↓")), "word" to Js.text("feed.postsTitle")), Js.obj("keys" to Js.list(Js.text("Ctrl / ⌘"), Js.text("N")), "word" to Js.text("composer.startConversation")), Js.obj("keys" to Js.list(Js.text("Ctrl / ⌘"), Js.text("F")), "word" to Js.text("shell.search")), Js.obj("keys" to Js.list(Js.text("F5")), "word" to Js.text("app.reload")), Js.obj("keys" to Js.list(Js.text("Alt"), Js.text("←")), "word" to Js.text("common.back")), Js.obj("keys" to Js.list(Js.text("Ctrl / ⌘"), Js.text("W")), "word" to Js.text("common.close")))
 }
 
-private fun shortcuts(given119_: Value): Value {
-  val from120_ = given119_
-  val words = Js.get(from120_, Js.text("words"))
-  val help = Js.get(from120_, Js.text("help"))
-  val keysOn = Js.get(from120_, Js.text("keysOn"))
-  return Js.el(Js.text("div"), Js.obj("class" to Js.text("cover")), Js.list(Js.el(Js.text("section"), Js.obj("class" to Js.text("panel warning"), "aria-label" to Js.get(words, Js.text("shortcuts.title"))), Js.list(heading(Js.get(ICONS(), Js.text("keyboard")), Js.get(words, Js.text("shortcuts.title")), Js.text("panel-title")), Js.map(help, fun(given121_: Value, unused1_: Value): Value {
-    val from122_ = given121_
-    val key = Js.get(from122_, Js.text("key"))
-    val text = Js.get(from122_, Js.text("text"))
+private fun shortcuts(given141_: Value): Value {
+  val from142_ = given141_
+  val words = Js.get(from142_, Js.text("words"))
+  val help = Js.get(from142_, Js.text("help"))
+  val keysOn = Js.get(from142_, Js.text("keysOn"))
+  return Js.el(Js.text("div"), Js.obj("class" to Js.text("cover")), Js.list(Js.el(Js.text("section"), Js.obj("class" to Js.text("panel warning"), "aria-label" to Js.get(words, Js.text("shortcuts.title"))), Js.list(heading(Js.get(ICONS(), Js.text("keyboard")), Js.get(words, Js.text("shortcuts.title")), Js.text("panel-title")), Js.map(help, fun(given143_: Value, unused1_: Value): Value {
+    val from144_ = given143_
+    val key = Js.get(from144_, Js.text("key"))
+    val text = Js.get(from144_, Js.text("text"))
     return Js.el(Js.text("div"), Js.obj("class" to Js.text("views")), Js.list(Js.both(key, { Js.el(Js.text("span"), Js.obj("class" to Js.text("key"), "text" to key), Js.list()) }), Js.el(Js.text("span"), Js.obj("text" to text), Js.list())))
-  }), Js.map(MORE_KEYS(), fun(given123_: Value, unused1_: Value): Value {
-    val from124_ = given123_
-    val keys = Js.get(from124_, Js.text("keys"))
-    val word = Js.get(from124_, Js.text("word"))
+  }), Js.map(MORE_KEYS(), fun(given145_: Value, unused1_: Value): Value {
+    val from146_ = given145_
+    val keys = Js.get(from146_, Js.text("keys"))
+    val word = Js.get(from146_, Js.text("word"))
     return Js.el(Js.text("div"), Js.obj("class" to Js.text("views")), Js.list(Js.map(keys, fun(key: Value, unused1_: Value): Value {
       return Js.el(Js.text("span"), Js.obj("class" to Js.text("key"), "text" to key), Js.list())
     }), Js.el(Js.text("span"), Js.obj("text" to Js.get(words, word)), Js.list())))
   }), Js.el(Js.text("button"), Js.obj("class" to Js.text("check"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("switchKeys"), "with" to Js.list())))), Js.list(Js.el(Js.text("div"), Js.obj("class" to (if (keysOn.truthy()) Js.text("check-box check-on") else Js.text("check-box"))), Js.list(Js.both(keysOn, { icon(Js.get(ICONS(), Js.text("check"))) }))), Js.get(words, Js.text("ux.keysToggle")))), Js.el(Js.text("button"), Js.obj("class" to Js.text("button secondary"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("goBack"), "with" to Js.list())))), Js.list(countIcon(Js.get(ICONS(), Js.text("cross"))), Js.get(words, Js.text("common.close"))))))))
 }
 
-private fun forum(given125_: Value, words: Value): Value {
-  val from126_ = given125_
-  val origin = Js.get(from126_, Js.text("origin"))
-  val name = Js.get(from126_, Js.text("name"))
-  val about = Js.get(from126_, Js.text("about"))
-  val open = Js.get(from126_, Js.text("open"))
-  val removable = Js.get(from126_, Js.text("removable"))
+private fun forum(given147_: Value, words: Value): Value {
+  val from148_ = given147_
+  val origin = Js.get(from148_, Js.text("origin"))
+  val name = Js.get(from148_, Js.text("name"))
+  val about = Js.get(from148_, Js.text("about"))
+  val open = Js.get(from148_, Js.text("open"))
+  val removable = Js.get(from148_, Js.text("removable"))
   return Js.el(Js.text("div"), Js.obj("class" to Js.text("forum-row")), Js.list(Js.el(Js.text("button"), Js.obj("class" to (if (open.truthy()) Js.text("menu-item picked grow") else Js.text("menu-item grow")), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openForum"), "with" to Js.list(origin))))), Js.list(icon((if (open.truthy()) Js.get(ICONS(), Js.text("check")) else Js.get(ICONS(), Js.text("globe")))), Js.el(Js.text("div"), Js.obj("class" to Js.text("found-text")), Js.list(Js.el(Js.text("span"), Js.obj("class" to Js.text("bold"), "text" to name), Js.list()), Js.both(about, { Js.el(Js.text("span"), Js.obj("class" to Js.text("forum-about"), "text" to about), Js.list()) }))))), Js.both(removable, { Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet small-button"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("removeForum"), "with" to Js.list(origin))))), Js.list(countIcon(Js.get(ICONS(), Js.text("cross"))), Js.get(words, Js.text("forums.remove")))) })))
 }
 
-private fun forumList(given127_: Value): Value {
-  val from128_ = given127_
-  val words = Js.get(from128_, Js.text("words"))
-  val forums = Js.get(from128_, Js.text("forums"))
-  val wide = Js.get(from128_, Js.text("wide"))
+private fun forumList(given149_: Value): Value {
+  val from150_ = given149_
+  val words = Js.get(from150_, Js.text("words"))
+  val forums = Js.get(from150_, Js.text("forums"))
+  val wide = Js.get(from150_, Js.text("wide"))
   return Js.el(Js.text("div"), Js.obj("class" to (if (wide.truthy()) Js.text("forums forums-wide") else Js.text("forums"))), Js.list(Js.map(Js.get(forums, Js.text("all")), fun(one: Value, unused1_: Value): Value {
     return forum(one, words)
   }), Js.el(Js.text("p"), Js.obj("class" to Js.text("muted small"), "text" to Js.get(words, Js.text("forums.about"))), Js.list()), Js.el(Js.text("div"), Js.obj("class" to Js.text("search")), Js.list(Js.el(Js.text("input"), Js.obj("class" to Js.text("box grow"), "name" to Js.text("address"), "type" to Js.text("text"), "aria-label" to Js.get(words, Js.text("forums.address")), "placeholder" to Js.get(words, Js.text("forums.address")), "maxlength" to Js.number(200.0), "value" to Js.get(forums, Js.text("address")), "on" to Js.obj("input" to Js.list(Js.obj("do" to Js.text("typed"), "with" to Js.list(Js.text("address")))), "enter" to Js.list(Js.obj("do" to Js.text("addForum"), "with" to Js.list())))), Js.list()))), Js.both(Js.get(forums, Js.text("trouble")), { note(Js.get(ICONS(), Js.text("warning")), Js.get(forums, Js.text("trouble")), Js.text("note-red")) }), Js.el(Js.text("div"), Js.obj("class" to Js.text("buttons")), Js.list(Js.el(Js.text("button"), Js.obj("class" to Js.text("button primary"), "disabled" to Js.get(forums, Js.text("checking")), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("addForum"), "with" to Js.list())))), Js.list(countIcon((if (Js.get(forums, Js.text("checking")).truthy()) Js.get(ICONS(), Js.text("loader")) else Js.get(ICONS(), Js.text("globe")))), Js.get(words, (if (Js.get(forums, Js.text("checking")).truthy()) Js.text("common.loading") else Js.text("forums.add"))))), Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("goBack"), "with" to Js.list())))), Js.list(countIcon(Js.get(ICONS(), Js.text("cross"))), Js.get(words, Js.text("common.close"))))))))
 }
 
-private fun forumsOnTop(state: Value): Value {
-  val title = Js.get(Js.get(state, Js.text("words")), Js.text("forums.title"))
-  if (Js.not(Js.get(state, Js.text("wide"))).truthy()) {
-    return sheet(title, forumList(state))
+private fun onTop(letter: Value, title: Value, inside: Value, given151_: Value): Value {
+  val from152_ = given151_
+  val wide = Js.get(from152_, Js.text("wide"))
+  return (if (wide.truthy()) Js.el(Js.text("div"), Js.obj("class" to Js.text("cover")), Js.list(Js.el(Js.text("section"), Js.obj("class" to Js.text("panel warning"), "aria-label" to title), Js.list(heading(letter, title, Js.text("panel-title")), inside)))) else sheet(title, inside))
+}
+
+private fun closeButton(label: Value): Value {
+  return Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("goBack"), "with" to Js.list())))), Js.list(countIcon(Js.get(ICONS(), Js.text("cross"))), label))
+}
+
+private fun field(name: Value, label: Value, type: Value, value: Value): Value {
+  return Js.el(Js.text("div"), Js.obj("class" to Js.text("filter")), Js.list(Js.el(Js.text("span"), Js.obj("class" to Js.text("bold"), "text" to label), Js.list()), Js.el(Js.text("input"), Js.obj("class" to Js.text("box"), "name" to name, "type" to type, "aria-label" to label, "maxlength" to Js.number(200.0), "value" to value, "on" to Js.obj("input" to Js.list(Js.obj("do" to Js.text("typed"), "with" to Js.list(name))), "enter" to Js.list(Js.obj("do" to Js.text("signIn"), "with" to Js.list())))), Js.list())))
+}
+
+private fun signingIn(given153_: Value): Value {
+  val from154_ = given153_
+  val words = Js.get(from154_, Js.text("words"))
+  val from155_ = Js.get(from154_, Js.text("door"))
+  val code = Js.get(from155_, Js.text("code"))
+  val typed = Js.get(from155_, Js.text("typed"))
+  val busy = Js.get(from155_, Js.text("busy"))
+  val trouble = Js.get(from155_, Js.text("trouble"))
+  val wide = Js.get(from154_, Js.text("wide"))
+  return Js.el(Js.text("div"), Js.obj("class" to (if (wide.truthy()) Js.text("forums forums-wide") else Js.text("forums"))), Js.list(Js.el(Js.text("p"), Js.obj("class" to Js.text("muted"), "text" to Js.get(words, (if (code.truthy()) Js.text("errors.codeRequired") else Js.text("auth.signInBody")))), Js.list()), Js.both(Js.not(code), { field(Js.text("username"), Js.get(words, Js.text("auth.username")), Js.text("text"), Js.get(typed, Js.text("username"))) }), Js.both(Js.not(code), { field(Js.text("password"), Js.get(words, Js.text("auth.password")), Js.text("password"), Js.get(typed, Js.text("password"))) }), Js.both(code, { field(Js.text("code"), Js.get(words, Js.text("twofa.codeOrBackup")), Js.text("text"), Js.get(typed, Js.text("code"))) }), Js.both(trouble, { note(Js.get(ICONS(), Js.text("warning")), trouble, Js.text("note-red")) }), Js.el(Js.text("div"), Js.obj("class" to Js.text("buttons")), Js.list(Js.el(Js.text("button"), Js.obj("class" to Js.text("button primary"), "disabled" to busy, "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("signIn"), "with" to Js.list())))), Js.list(countIcon((if (busy.truthy()) Js.get(ICONS(), Js.text("loader")) else Js.get(ICONS(), Js.text("signIn")))), Js.get(words, (if (busy.truthy()) Js.text("common.loading") else Js.text("common.signIn"))))), closeButton(Js.get(words, Js.text("common.close"))))), Js.both(Js.not(code), { Js.el(Js.text("div"), Js.obj("class" to Js.text("buttons")), Js.list(Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet small-button"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openOutside"), "with" to Js.list(SIGN_IN()))))), Js.list(countIcon(Js.get(ICONS(), Js.text("newPerson"))), Js.get(words, Js.text("auth.signUpTitle")))), Js.el(Js.text("button"), Js.obj("class" to Js.text("button quiet small-button"), "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("openOutside"), "with" to Js.list(SIGN_IN()))))), Js.list(countIcon(Js.get(ICONS(), Js.text("key"))), Js.get(words, Js.text("auth.forgotLink")))))) })))
+}
+
+private fun writingPost(state: Value): Value {
+  val from156_ = state
+  val words = Js.get(from156_, Js.text("words"))
+  val writing = Js.get(from156_, Js.text("writing"))
+  val wide = Js.get(from156_, Js.text("wide"))
+  val asked = Js.get(from156_, Js.text("asked"))
+  if (asked.truthy()) {
+    return Js.el(Js.text("div"), Js.obj("class" to (if (wide.truthy()) Js.text("forums forums-wide") else Js.text("forums"))), Js.list(questions(state), Js.el(Js.text("div"), Js.obj("class" to Js.text("buttons")), Js.list(closeButton(Js.get(words, Js.text("common.close")))))))
   }
-  return Js.el(Js.text("div"), Js.obj("class" to Js.text("cover")), Js.list(Js.el(Js.text("section"), Js.obj("class" to Js.text("panel warning"), "aria-label" to title), Js.list(heading(Js.get(ICONS(), Js.text("globe")), title, Js.text("panel-title")), forumList(state)))))
+  return Js.el(Js.text("div"), Js.obj("class" to (if (wide.truthy()) Js.text("forums forums-wide") else Js.text("forums"))), Js.list(Js.both(Js.more(Js.get(Js.get(writing, Js.text("boards")), Js.text("length")), Js.number(0.0)), { Js.el(Js.text("div"), Js.obj("class" to Js.text("filter")), Js.list(Js.el(Js.text("span"), Js.obj("class" to Js.text("bold"), "text" to Js.get(words, Js.text("composer.category"))), Js.list()), Js.el(Js.text("nav"), Js.obj("class" to Js.text("views"), "aria-label" to Js.get(words, Js.text("composer.category"))), Js.list(Js.map(Js.get(writing, Js.text("boards")), fun(given157_: Value, unused1_: Value): Value {
+    val from158_ = given157_
+    val id = Js.get(from158_, Js.text("id"))
+    val label = Js.get(from158_, Js.text("label"))
+    val picked = Js.get(from158_, Js.text("picked"))
+    return Js.el(Js.text("button"), Js.obj("class" to (if (picked.truthy()) Js.text("view picked") else Js.text("view")), "aria-pressed" to picked, "on" to Js.obj("click" to Js.list(Js.obj("do" to Js.text("pickBoard"), "with" to Js.list(id))))), Js.list(countIcon(boardIcon(id)), label))
+  }))))) }), writeBox(writing, Js.get(words, Js.text("feed.composerLabel")), state), Js.el(Js.text("div"), Js.obj("class" to Js.text("buttons")), Js.list(sendButton(writing, Js.get(ICONS(), Js.text("pen")), Js.get(words, Js.text("feed.postMessage")), words), closeButton(Js.get(words, Js.text("common.close")))))))
 }
 
 fun posts(state: Value): Value {
-  return Js.el(Js.text("div"), Js.obj("class" to Js.text("screen"), "dir" to (if (Js.get(state, Js.text("rightToLeft")).truthy()) Js.text("rtl") else Js.text("ltr"))), Js.list(Js.both(Js.get(state, Js.text("announcement")), { Js.el(Js.text("p"), Js.obj("class" to Js.text("announcement"), "text" to Js.get(state, Js.text("announcement"))), Js.list()) }), (if (Js.get(state, Js.text("wide")).truthy()) desk(state) else phone(state)), menus(state), Js.both(Js.get(state, Js.text("leaving")), { warning(state) }), Js.both(Js.get(state, Js.text("forums")), { forumsOnTop(state) }), Js.both(Js.get(state, Js.text("help")), { shortcuts(state) }), Js.both(Js.get(state, Js.text("picture")), { lightbox(state) })))
+  return Js.el(Js.text("div"), Js.obj("class" to Js.text("screen"), "dir" to (if (Js.get(state, Js.text("rightToLeft")).truthy()) Js.text("rtl") else Js.text("ltr"))), Js.list(Js.both(Js.get(state, Js.text("announcement")), { Js.el(Js.text("p"), Js.obj("class" to Js.text("announcement"), "text" to Js.get(state, Js.text("announcement"))), Js.list()) }), (if (Js.get(state, Js.text("wide")).truthy()) desk(state) else phone(state)), menus(state), Js.both(Js.get(state, Js.text("leaving")), { warning(state) }), Js.both(Js.get(state, Js.text("forums")), { onTop(Js.get(ICONS(), Js.text("globe")), Js.get(Js.get(state, Js.text("words")), Js.text("forums.title")), forumList(state), state) }), Js.both(Js.get(state, Js.text("writing")), { onTop((if (Js.get(Js.get(state, Js.text("writing")), Js.text("idea")).truthy()) Js.get(ICONS(), Js.text("lightbulb")) else Js.get(ICONS(), Js.text("pen"))), Js.get(Js.get(state, Js.text("words")), (if (Js.get(Js.get(state, Js.text("writing")), Js.text("idea")).truthy()) Js.text("composer.shareSuggestion") else Js.text("composer.startConversation"))), writingPost(state), state) }), Js.both(Js.get(state, Js.text("door")), { onTop(Js.get(ICONS(), Js.text("signIn")), Js.get(Js.get(state, Js.text("words")), (if (Js.get(Js.get(state, Js.text("door")), Js.text("code")).truthy()) Js.text("auth.totpTitle") else Js.text("common.signIn"))), signingIn(state), state) }), Js.both(Js.get(state, Js.text("help")), { shortcuts(state) }), Js.both(Js.get(state, Js.text("picture")), { lightbox(state) })))
 }
 
 val STYLES = listOf<Rule>(
@@ -905,6 +1061,7 @@ val STYLES = listOf<Rule>(
   Rule("quiet", "", Style(minHeight = 38.4f, background = 0xfffdf8ffL to 0x232f40ffL, color = 0x334a3affL to 0xc9e4cdffL, borderColor = 0x87917effL to 0x87917effL, borderWidth = 2f, dashed = false)),
   Rule("danger", "hover", Style(background = 0x9c4035ffL to 0xa03d2cffL)),
   Rule("quiet", "hover", Style(background = 0xe9d9a7ffL to 0x31404fffL)),
+  Rule("chosen", "", Style(background = 0xe7efd9ffL to 0x253c30ffL, color = 0x2d573fffL to 0xd7ecd9ffL, borderColor = 0x397357ffL to 0x378255ffL, borderWidth = 2f, dashed = false)),
   Rule("icon-button", "", Style(paddingTop = 0f, paddingRight = 0f, paddingBottom = 0f, paddingLeft = 0f, width = 40f, minHeight = 40f)),
   Rule("button-open", "", Style(borderColor = 0x24364affL to 0xe8e4d8ffL, borderWidth = 2f, dashed = false)),
   Rule("small-button", "", Style(fontSize = 14.4f)),
@@ -926,6 +1083,7 @@ val STYLES = listOf<Rule>(
   Rule("bar-picked", "", Style(color = 0x2d573fffL to 0xd7ecd9ffL)),
   Rule("bar-mark", "", Style(width = 30.4f, height = 3.2f)),
   Rule("bar-mark-picked", "", Style(background = 0x397357ffL to 0x378255ffL)),
+  Rule("bar-name", "", Style(maxWidth = 72f, clamp = 1f)),
   Rule("bar-icon", "", Style(fontSize = 24f)),
   Rule("opening", "", Style(row = false, gap = 25.6f)),
   Rule("list-top", "", Style(row = true, wrap = true, gap = 9.6f, align = "center")),
@@ -934,7 +1092,7 @@ val STYLES = listOf<Rule>(
   Rule("tape", "", Style(row = true, width = 88f, height = 21.6f, justify = "between", background = 0xf3cf67b8L to 0xf3cf67b8L, floats = true, top = -12.8f, left = 22.4f, tilt = -3f)),
   Rule("tape-end", "", Style(width = 1f, background = 0xd3a954ffL to 0xd3a954ffL)),
   Rule("intro-title", "", Style(color = 0x2d573fffL to 0xd7ecd9ffL, fontSize = 44f, lineHeight = 1.15f, weight = 700f, letterSpacing = -0.045f)),
-  Rule("intro-title-narrow", "", Style(fontSize = 32f)),
+  Rule("intro-title-narrow", "", Style(paddingTop = 0f, paddingRight = 28.8f, paddingBottom = 0f, paddingLeft = 0f, fontSize = 32f)),
   Rule("intro-text", "", Style(color = 0x334a3affL to 0xc9e4cdffL, fontSize = 17.28f, lineHeight = 1.85f)),
   Rule("tags", "", Style(row = true, wrap = true, gap = 8.8f, paddingTop = 0f, paddingRight = 48f, paddingBottom = 0f, paddingLeft = 0f)),
   Rule("tag", "", Style(row = true, gap = 6.4f, paddingTop = 4f, paddingRight = 11.2f, paddingBottom = 4f, paddingLeft = 11.2f, align = "center", background = 0xe7efd9ffL to 0x253c30ffL, color = 0x2d573fffL to 0xd7ecd9ffL, borderColor = 0x667c61ffL to 0x667c61ffL, borderWidth = 1f, radiusTopLeft = 7.2f, radiusTopRight = 12f, radiusBottomRight = 6.4f, radiusBottomLeft = 11.2f, fontSize = 14.4f, weight = 700f, dashed = false)),
@@ -945,6 +1103,10 @@ val STYLES = listOf<Rule>(
   Rule("doodle-narrow", "", Style(top = 11.2f, right = 16f)),
   Rule("panel", "", Style(row = false, gap = 18.4f, paddingTop = 23.2f, paddingRight = 23.2f, paddingBottom = 23.2f, paddingLeft = 23.2f, align = "start", background = 0xfffaf0ffL to 0x1d2836ffL, borderColor = 0xcbbd9fffL to 0x3d4d61ffL, borderWidth = 2f, radiusTopLeft = 10.4f, radiusTopRight = 16f, radiusBottomRight = 9.6f, radiusBottomLeft = 14.4f, shadowX = 3f, shadowY = 4f, shadowColor = 0xe5d7bcffL to 0x0c1219ffL, shadowBlur = 0f, dashed = false)),
   Rule("panel-narrow", "", Style(gap = 16f, paddingTop = 16.8f, paddingRight = 16.8f, paddingBottom = 16.8f, paddingLeft = 16.8f)),
+  Rule("panel-wide", "", Style(gap = 12.8f, align = "stretch")),
+  Rule("write-box", "", Style(minHeight = 112f, justify = "start")),
+  Rule("too-long", "", Style(color = 0x842f27ffL to 0xf4b0a4ffL, weight = 700f)),
+  Rule("answering", "", Style(row = true, gap = 8f, align = "center")),
   Rule("panel-title", "", Style(fontSize = 24f, weight = 700f, letterSpacing = -0.025f)),
   Rule("panel-button", "", Style(minHeight = 44f)),
   Rule("tab", "", Style(row = true, gap = 6.4f, paddingTop = 7.2f, paddingRight = 14.4f, paddingBottom = 7.2f, paddingLeft = 14.4f, align = "center", color = 0x52606fffL to 0xa4aebaffL, borderColor = 0xcbbd9fffL to 0x3d4d61ffL, borderWidth = 2f, radiusTopLeft = 7.2f, radiusTopRight = 10.4f, radiusBottomRight = 6.4f, radiusBottomLeft = 8.8f, weight = 700f, dashed = false)),
@@ -1039,6 +1201,11 @@ val STYLES = listOf<Rule>(
   Rule("poll-question", "", Style(row = true, gap = 8f, align = "center", color = 0x2d573fffL to 0xd7ecd9ffL, weight = 700f)),
   Rule("poll-foot", "", Style(row = true, wrap = true, gap = 14.4f)),
   Rule("poll-row", "", Style(row = true, gap = 8f, align = "center")),
+  Rule("poll-choice", "", Style(paddingTop = 0f, paddingRight = 6.4f, paddingBottom = 0f, paddingLeft = 6.4f, minHeight = 38.4f, radiusTopLeft = 7.2f, radiusTopRight = 7.2f, radiusBottomRight = 7.2f, radiusBottomLeft = 7.2f)),
+  Rule("poll-choice", "hover", Style(background = 0xe9d9a7ffL to 0x31404fffL)),
+  Rule("poll-choice", "focus", Style(outlineWidth = 3f, outlineColor = 0x0758c9ffL to 0x8ab6ffffL)),
+  Rule("poll-mark", "", Style(row = true, width = 21.6f, height = 21.6f, align = "center", justify = "center", background = 0xfffdf8ffL to 0x232f40ffL, borderColor = 0x9a9d82ffL to 0x4e5e74ffL, borderWidth = 2f, radiusTopLeft = 11.2f, radiusTopRight = 11.2f, radiusBottomRight = 11.2f, radiusBottomLeft = 11.2f, dashed = false)),
+  Rule("poll-mine", "", Style(background = 0x397357ffL to 0x378255ffL, color = 0xffffffffL to 0xffffffffL, borderColor = 0x397357ffL to 0x378255ffL, borderWidth = 2f, dashed = false)),
   Rule("poll-label", "", Style(maxWidth = 224f)),
   Rule("poll-bar", "", Style(clip = true, height = 10.4f, grow = 1f, background = 0xc8e2e9ffL to 0x2a3d52ffL, radiusTopLeft = 6.4f, radiusTopRight = 6.4f, radiusBottomRight = 6.4f, radiusBottomLeft = 6.4f)),
   Rule("poll-fill", "", Style(height = 10.4f, background = 0x397357ffL to 0x378255ffL, radiusTopLeft = 6.4f, radiusTopRight = 6.4f, radiusBottomRight = 6.4f, radiusBottomLeft = 6.4f)),

@@ -24,17 +24,19 @@
 //! `clients/screens`. Desktop and phones share all of it, so a feature that is
 //! in here is in every one of them.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::hash::{BuildHasher, RandomState};
 
 use jiff::Timestamp;
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::card::{board_label, card, Look, BOARDS};
+use crate::card::{board_label, card, member, Look, BOARDS};
 use crate::error::ForumError;
 use crate::feed::{Feed, FeedPage, FeedRequest, Status};
 use crate::keys::Keys;
+use crate::member::{is_staff, length, react, vote, Change, Secret, To};
 use crate::search::{Search, SearchRequest};
 use crate::server::{clean_origin, one_line, version_in_page, Server, HOME};
 use crate::site::Site;
@@ -54,6 +56,12 @@ const IDEAS: &str = "suggestions";
 const ONLINE_NAMES: usize = 12;
 const MOST_SEEN: usize = 300;
 const FEED: &str = "feed";
+/// The text box for a new post. The one for a reply is "reply-" and the number
+/// of what it answers.
+const NEW: &str = "new";
+const REPLY: &str = "reply-";
+/// Boards only the forum's team starts posts on.
+const TEAM_BOARDS: [&str; 2] = ["updates", "polls"];
 /// How far a key scrolls, in heights of what's scrolled.
 const LINE: f32 = 0.12;
 const PAGE: f32 = 0.9;
@@ -77,6 +85,19 @@ pub enum Ask {
     /// Is there a forum at this address, and which version? Any forum's
     /// client can ask this.
     Check(String),
+    /// Who is signed in?
+    Who,
+    SignIn {
+        username: String,
+        password: Secret,
+    },
+    /// The second step of signing in.
+    Code {
+        challenge: Secret,
+        code: Secret,
+    },
+    SignOut,
+    Change(Change),
 }
 
 pub enum Answer {
@@ -90,6 +111,11 @@ pub enum Answer {
     Suggested(Value),
     Search(Value),
     Server(Server),
+    /// The member who is signed in.
+    Member(Option<Value>),
+    /// The password was right; what to send the code with.
+    Code(Secret),
+    Changed(Value),
 }
 
 /// Something only the window can do.
@@ -116,7 +142,10 @@ pub enum Step {
         by: f32,
     },
     /// Put the cursor in the text box with this name.
-    Focus(&'static str),
+    Focus(String),
+    /// Put the session away where the computer or phone keeps passwords, under
+    /// this forum's address and this member's name; None: forget it.
+    Session(Option<String>),
     /// `kept()` changed: write it down for the next start.
     Keep,
 }
@@ -178,6 +207,9 @@ pub struct Place {
     pub server: Server,
     /// Posts you opened and the newest reply there was, the last one opened last.
     pub seen: Vec<(i64, i64)>,
+    /// What you wrote and didn't send yet, by the name of its text box.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub drafts: BTreeMap<String, String>,
 }
 
 /// What the app remembers between two starts.
@@ -218,7 +250,7 @@ impl Kept {
             Some(place) => place.server = server,
             None => self.places.push(Place {
                 server,
-                seen: vec![],
+                ..Place::default()
             }),
         }
     }
@@ -247,6 +279,36 @@ struct Forums {
     /// The address that is being looked at.
     checking: Option<String>,
     trouble: Option<String>,
+}
+
+/// The sign-in while it's open.
+#[derive(Default)]
+struct Door {
+    username: String,
+    password: String,
+    code: String,
+    /// The password was right, and this goes along with the code.
+    challenge: Option<Secret>,
+    busy: bool,
+    trouble: Option<String>,
+}
+
+/// A text on its way to the forum.
+#[derive(Default)]
+struct Sending {
+    /// The last try. The same text again is the same post.
+    last: Option<Change>,
+    busy: bool,
+    trouble: Option<String>,
+    /// It's there and waits for somebody to look at it.
+    said: Option<String>,
+}
+
+/// What was there before a like or a vote the forum didn't answer yet.
+#[derive(Clone, Copy)]
+enum Before {
+    Reaction(Option<&'static str>),
+    Vote(Option<i64>),
 }
 
 pub struct App {
@@ -282,6 +344,16 @@ pub struct App {
     /// The post whose link was just copied.
     copied: Option<i64>,
     trouble: Option<String>,
+    /// Something went well.
+    said: Option<String>,
+    me: Option<Value>,
+    /// The forum didn't say yet who is signed in.
+    unsure: bool,
+    door: Option<Door>,
+    /// A new post is being written, for this board.
+    writing: Option<String>,
+    sending: HashMap<String, Sending>,
+    changing: HashMap<i64, Before>,
 }
 
 impl App {
@@ -320,6 +392,13 @@ impl App {
             leaving: None,
             copied: None,
             trouble: None,
+            said: None,
+            me: None,
+            unsure: true,
+            door: None,
+            writing: None,
+            sending: HashMap::new(),
+            changing: HashMap::new(),
         }
     }
 
@@ -443,7 +522,19 @@ impl App {
     /// Once a minute while the window is in use: who's online now?
     pub fn minute(&self) -> Vec<Step> {
         let has = self.server().has("GET /api/presence");
-        has.then_some(Step::Ask(Ask::Online)).into_iter().collect()
+        // The answers to its questions are given on the website.
+        let who = self.unsure || self.owes_answers();
+        let asks = [who.then_some(Ask::Who), has.then_some(Ask::Online)];
+        asks.into_iter().flatten().map(Step::Ask).collect()
+    }
+
+    /// The forum has a few questions before this member can post. The website
+    /// asks them: what they say is a matter for the law, not for an app.
+    fn owes_answers(&self) -> bool {
+        let missing = self.me.as_ref().map(|me| &me["facts"]["missing"]);
+        missing
+            .and_then(Value::as_array)
+            .is_some_and(|missing| !missing.is_empty())
     }
 
     pub fn kept(&self) -> &Kept {
@@ -486,6 +577,7 @@ impl App {
         }
         self.copied = None;
         self.trouble = None;
+        self.said = None;
         let menu = self.menu.take();
         match (name, text, id) {
             // Where the keyboard opens a menu there is no mouse to close it with.
@@ -500,6 +592,12 @@ impl App {
             ("openBoard", board, _) => self.open(board.map(str::to_owned), false),
             ("openView", Some(view), _) => self.open(self.feed.board.clone(), view == "new"),
             ("openLink", Some(href), _) => self.follow(href),
+            // A page of this forum the app has no screen for.
+            ("openOutside", Some(path), _) => {
+                let page = self.origin.join(path).ok();
+                let page = page.filter(|page| page.origin() == self.origin.origin());
+                page.into_iter().map(Step::Browse).collect()
+            }
             ("pick", _, Some(id)) => self.pick(id),
             ("nextPost" | "postBefore", ..) if window.room == Room::Three => {
                 self.step(name == "postBefore")
@@ -514,7 +612,8 @@ impl App {
             ("held", Some(key), _) => {
                 self.menu = menu;
                 match key {
-                    "f" | "k" => vec![Step::Focus("search")],
+                    "f" | "k" => vec![Step::Focus("search".into())],
+                    "n" => self.start_post(),
                     "r" => self.refresh(window.room),
                     "w" => {
                         self.pages.pop();
@@ -531,6 +630,19 @@ impl App {
             ("openForum", Some(origin), _) => self.switch(origin),
             ("addForum", ..) => self.add_forum(),
             ("removeForum", Some(origin), _) => self.remove_forum(origin),
+            ("signIn", ..) => self.sign_in(),
+            ("signOut", ..) => vec![Step::Ask(Ask::SignOut)],
+            ("react", _, Some(id)) => self.react(id, with.get(1).and_then(Value::as_str)),
+            ("vote", _, Some(id)) => {
+                let option = with.get(1).and_then(Value::as_f64);
+                self.vote(id, option.map(|option| option as i64))
+            }
+            ("startPost", ..) => self.start_post(),
+            ("pickBoard", Some(board), _) => {
+                self.writing = Some(board.to_owned());
+                vec![Step::Focus(NEW.into())]
+            }
+            ("send", Some(draft), _) => self.send(draft),
             ("goOn", ..) => self.leaving.take().into_iter().map(Step::Browse).collect(),
             ("back", ..) => {
                 self.pages.pop();
@@ -549,12 +661,14 @@ impl App {
             }
             ("startSearch", ..) => {
                 let mut steps = self.look_for("", self.site.is_on("search"), "", "");
-                steps.push(Step::Focus("search"));
+                steps.push(Step::Focus("search".into()));
                 steps
             }
             // The Escape key closes what's in front, one thing at a time.
             ("close", ..) => {
                 let open = self.leaving.take().is_some()
+                    || self.door.take().is_some()
+                    || self.writing.take().is_some()
                     || self.forums.take().is_some()
                     || self.picture.take().is_some()
                     || std::mem::take(&mut self.help)
@@ -569,6 +683,8 @@ impl App {
                 self.picture = None;
                 self.help = false;
                 self.forums = None;
+                self.door = None;
+                self.writing = None;
                 vec![]
             }
             ("openPicture", Some(address), _) => {
@@ -618,7 +734,7 @@ impl App {
             ("search", ..) => self.follow(&self.search_address()),
             ("key", Some(key), _) => match self.keys.read(key, window.now, !self.kept.no_keys) {
                 Some("home") => self.follow("/"),
-                Some("search") => vec![Step::Focus("search")],
+                Some("search") => vec![Step::Focus("search".into())],
                 Some("help") => {
                     self.help = true;
                     vec![]
@@ -796,6 +912,25 @@ impl App {
         let text = text.unwrap_or_default().to_owned();
         match (name, self.pages.last_mut()) {
             (Some("search"), _) => self.wanted = text,
+            (Some("username" | "password" | "code"), _) => {
+                if let Some(door) = &mut self.door {
+                    match name {
+                        Some("username") => door.username = text,
+                        Some("password") => door.password = text,
+                        _ => door.code = text,
+                    }
+                }
+            }
+            (Some(draft), _) if draft == NEW || draft.starts_with(REPLY) => {
+                let draft = draft.to_owned();
+                if let Some(drafts) = self.drafts() {
+                    if text.is_empty() {
+                        drafts.remove(&draft);
+                    } else {
+                        drafts.insert(draft, text);
+                    }
+                }
+            }
             (Some("address"), _) => {
                 if let Some(forums) = &mut self.forums {
                     forums.address = text;
@@ -833,13 +968,23 @@ impl App {
             ("toggleReplies", Some(id)) => return ask(page.toggle_under(id)),
             ("clearFilter", _) => {
                 page.filter.clear();
-                return vec![Step::Focus("filter")];
+                return vec![Step::Focus("filter".into())];
             }
             ("jumpToNew", _) => {
                 return vec![Step::Show {
                     id: "new".into(),
                     spot: Spot::Top,
                 }]
+            }
+            ("answer", Some(id)) => {
+                page.answering = Some(id).filter(|id| *id != page.id);
+                return vec![
+                    Step::Show {
+                        id: "write".into(),
+                        spot: Spot::Near,
+                    },
+                    Step::Focus(format!("{REPLY}{id}")),
+                ];
             }
             ("jumpTo", id) => id,
             ("jumpToLatest", _) => page.replies.last().map(id_of),
@@ -896,16 +1041,24 @@ impl App {
     }
 
     fn receive_thread(&mut self, id: i64, answer: Result<Value, ForumError>) -> Vec<Step> {
+        let me = self.me.as_ref().map(id_of);
         let Some(page) = self.page(id) else {
             return vec![];
         };
+        let again = page.status == Status::Ready;
+        if let (true, Err(error)) = (again, &answer) {
+            // What's here is better than nothing.
+            self.trouble = Some(error.message());
+            return vec![];
+        }
         let shown = page.receive(answer);
         if page.status != Status::Ready {
             return vec![];
         }
+        page.me = me;
         let (newest, is_reply) = (page.newest(), page.is_reply());
         let seen = self.remember(id, newest);
-        if let Some(page) = self.page(id) {
+        if let Some(page) = self.page(id).filter(|_| !again) {
             page.seen = seen;
         }
         let mut steps = vec![Step::Keep];
@@ -1004,6 +1157,18 @@ impl App {
                 });
                 return self.receive_check(origin, server);
             }
+            (Ask::SignIn { .. } | Ask::Code { .. }, answer) => return self.receive_door(answer),
+            // Asked before somebody signed in, and answered after.
+            (Ask::Who, Ok(Answer::Member(None))) if self.me.is_some() => {}
+            (Ask::Who, Ok(Answer::Member(member))) => {
+                self.unsure = false;
+                let name = member.as_ref().and_then(name_of);
+                self.me = member;
+                return vec![Step::Session(name)];
+            }
+            (Ask::SignOut, Ok(_)) => return self.leave(None),
+            (Ask::SignOut, Err(error)) => self.trouble = Some(error.message()),
+            (Ask::Change(change), answer) => return self.receive_change(change, answer),
             (_, Ok(Answer::Online(online))) => self.online = Some(online),
             (Ask::Edits(id), Ok(Answer::Edits(edits))) => {
                 self.edits.insert(*id, edits);
@@ -1019,14 +1184,341 @@ impl App {
     }
 
     fn open(&mut self, board: Option<String>, newest: bool) -> Vec<Step> {
-        self.pages.clear();
-        self.edits.clear();
-        self.unfolded.clear();
-        self.spoilers.clear();
+        self.close_all();
         vec![
             Step::Top(FEED.into()),
             Step::Ask(Ask::Posts(self.feed.open(board, newest))),
         ]
+    }
+
+    fn close_all(&mut self) {
+        self.pages.clear();
+        self.edits.clear();
+        self.unfolded.clear();
+        self.spoilers.clear();
+    }
+
+    /// Opens the sign-in.
+    fn knock(&mut self) -> Vec<Step> {
+        self.door = Some(Door::default());
+        vec![Step::Focus("username".into())]
+    }
+
+    /// Sends the password, or the code of the second step.
+    fn sign_in(&mut self) -> Vec<Step> {
+        let Some(door) = self.door.as_mut().filter(|door| !door.busy) else {
+            return vec![];
+        };
+        let username = door.username.trim().to_owned();
+        let code = door.code.trim().to_owned();
+        let ask = match &door.challenge {
+            None if username.is_empty() || door.password.is_empty() => return vec![],
+            Some(_) if code.is_empty() => return vec![],
+            None => Ask::SignIn {
+                username,
+                password: Secret(door.password.clone()),
+            },
+            Some(challenge) => Ask::Code {
+                challenge: challenge.clone(),
+                code: Secret(code),
+            },
+        };
+        door.busy = true;
+        door.trouble = None;
+        vec![Step::Ask(ask)]
+    }
+
+    fn receive_door(&mut self, answer: Result<Answer, ForumError>) -> Vec<Step> {
+        match (answer, &mut self.door) {
+            (Ok(Answer::Member(Some(member))), _) => {
+                self.door = None;
+                self.unsure = false;
+                let mut steps = vec![Step::Session(name_of(&member))];
+                self.me = Some(member);
+                steps.extend(self.everything());
+                steps
+            }
+            (Ok(Answer::Code(challenge)), Some(door)) => {
+                *door = Door {
+                    challenge: Some(challenge),
+                    ..Door::default()
+                };
+                vec![Step::Focus("code".into())]
+            }
+            (Err(error), Some(door)) => {
+                door.busy = false;
+                door.trouble = Some(error.message());
+                vec![]
+            }
+            // Closed in between.
+            _ => vec![],
+        }
+    }
+
+    /// Not signed in any more, because the member said so or the forum did.
+    fn leave(&mut self, why: Option<String>) -> Vec<Step> {
+        self.me = None;
+        self.writing = None;
+        self.sending.clear();
+        self.changing.clear();
+        self.close_all();
+        self.door = why.map(|why| Door {
+            trouble: Some(why),
+            ..Door::default()
+        });
+        if self.door.is_none() {
+            // Whoever comes next must not find them.
+            if let Some(drafts) = self.drafts() {
+                drafts.clear();
+            }
+        }
+        let list = if self.feed.mine {
+            self.feed.open(None, false)
+        } else {
+            self.feed.reload()
+        };
+        vec![Step::Session(None), Step::Keep, Step::Ask(Ask::Posts(list))]
+    }
+
+    /// The window couldn't put the session away: this is the last time it's here.
+    pub fn not_kept(&mut self) {
+        self.trouble = Some(self.words.fill("account.notKept", &[]));
+    }
+
+    /// Everything that's open again, for somebody else's eyes. It stays on the
+    /// screen until the new one is here.
+    fn everything(&mut self) -> Vec<Step> {
+        let mut steps = vec![Step::Ask(Ask::Posts(self.feed.reload()))];
+        steps.extend(self.pages.iter_mut().filter_map(|page| {
+            let ask = match page {
+                Page::Post(page) => Some(Ask::Thread(page.id)),
+                Page::Search(page) => page.start().map(Ask::Search),
+            };
+            ask.map(Step::Ask)
+        }));
+        steps
+    }
+
+    /// Unsent texts for this forum.
+    fn drafts(&mut self) -> Option<&mut BTreeMap<String, String>> {
+        let origin = self.origin.origin().ascii_serialization();
+        let mut places = self.kept.places.iter_mut();
+        let place = places.find(|place| place.server.origin == origin)?;
+        Some(&mut place.drafts)
+    }
+
+    fn draft(&self, name: &str) -> &str {
+        let place = self.kept.place(&self.origin.origin().ascii_serialization());
+        let draft = place.and_then(|place| place.drafts.get(name));
+        draft.map_or("", String::as_str)
+    }
+
+    /// Every copy of this post that's here: in the list, in a search, on a page.
+    fn copies(&mut self, id: i64) -> impl Iterator<Item = &mut Value> {
+        let open = self.pages.iter_mut().flat_map(|page| match page {
+            Page::Post(page) => page.cards_mut().collect::<Vec<_>>(),
+            Page::Search(page) => page.posts_mut().collect(),
+        });
+        let all = self.feed.posts.iter_mut().chain(open);
+        all.filter(move |post| id_of(post) == id)
+    }
+
+    /// What the member thinks of a post. The same button again takes it back.
+    fn react(&mut self, id: i64, value: Option<&str>) -> Vec<Step> {
+        if self.me.is_none() {
+            return self.knock();
+        }
+        let value = ["like", "dislike"]
+            .into_iter()
+            .find(|name| value == Some(name));
+        let is_on = self
+            .copies(id)
+            .any(|post| post["viewerReaction"].as_str() == value);
+        let wanted = value.filter(|_| !is_on);
+        if wanted.is_none() && !self.server().has("DELETE /api/posts/{post}/reaction") {
+            return vec![];
+        }
+        self.change(id, Before::Reaction(wanted))
+    }
+
+    fn vote(&mut self, id: i64, option: Option<i64>) -> Vec<Step> {
+        if self.me.is_none() {
+            return self.knock();
+        }
+        self.change(id, Before::Vote(option))
+    }
+
+    /// Shows it right away and tells the forum. One at a time for each post.
+    fn change(&mut self, id: i64, wanted: Before) -> Vec<Step> {
+        if self.changing.contains_key(&id) {
+            return vec![];
+        }
+        let Some(before) = self.put(id, wanted) else {
+            return vec![];
+        };
+        self.changing.insert(id, before);
+        let change = match wanted {
+            Before::Reaction(value) => Change::React { post: id, value },
+            Before::Vote(option) => Change::Vote { post: id, option },
+        };
+        vec![Step::Ask(Ask::Change(change))]
+    }
+
+    /// Answers what was there before.
+    fn put(&mut self, id: i64, wanted: Before) -> Option<Before> {
+        let copies = self.copies(id).map(|post| match wanted {
+            Before::Reaction(value) => Before::Reaction(react(post, value)),
+            Before::Vote(option) => Before::Vote(vote(post, option)),
+        });
+        copies.last()
+    }
+
+    /// The boards this member may start a post on.
+    fn own_boards(&self) -> Vec<(&'static str, &'static str)> {
+        let staff = self.me.as_ref().is_some_and(is_staff);
+        let all = self
+            .boards()
+            .filter(|(id, ..)| staff || !TEAM_BOARDS.contains(id));
+        all.map(|(id, label, _)| (*id, *label)).collect()
+    }
+
+    fn start_post(&mut self) -> Vec<Step> {
+        if self.me.is_none() {
+            return self.knock();
+        }
+        let boards = self.own_boards();
+        let here = self.feed.board.as_deref();
+        let here = boards.iter().find(|(id, _)| Some(*id) == here);
+        let board = here.or(boards.first()).map_or("", |(id, _)| id);
+        self.writing = Some(board.to_owned());
+        vec![Step::Focus(NEW.into())]
+    }
+
+    /// Sends what's in a text box.
+    fn send(&mut self, name: &str) -> Vec<Step> {
+        let body = self.draft(name).trim().to_owned();
+        if body.is_empty() || self.me.is_none() {
+            return vec![];
+        }
+        let to = match name.strip_prefix(REPLY).map(str::parse) {
+            Some(Ok(to)) => {
+                let Some(page) = self.posts().next().map(|page| page.id) else {
+                    return vec![];
+                };
+                To::Reply { to, page }
+            }
+            _ => {
+                let Some(board) = self.writing.clone() else {
+                    return vec![];
+                };
+                To::Board(Some(board).filter(|board| !board.is_empty()))
+            }
+        };
+        let sending = self.sending.entry(name.to_owned()).or_default();
+        if sending.busy {
+            return vec![];
+        }
+        let again = sending.last.take().filter(|last| {
+            matches!(last, Change::Write { to: before, body: text, .. } if *before == to && *text == body)
+        });
+        let change = again.unwrap_or_else(|| Change::Write {
+            to,
+            body,
+            key: once(),
+        });
+        *sending = Sending {
+            last: Some(change.clone()),
+            busy: true,
+            ..Sending::default()
+        };
+        vec![Step::Ask(Ask::Change(change))]
+    }
+
+    fn receive_change(&mut self, change: &Change, answer: Result<Answer, ForumError>) -> Vec<Step> {
+        let answer = answer.and_then(|answer| match answer {
+            Answer::Changed(answer) => Ok(answer),
+            _ => Err(ForumError::Json("not what it did".into())),
+        });
+        if let Err(ForumError::Http(401, why)) = &answer {
+            return self.leave(Some(why.clone()));
+        }
+        match change {
+            Change::React { post, .. } | Change::Vote { post, .. } => {
+                let before = self.changing.remove(post);
+                if let (Err(error), Some(before)) = (answer, before) {
+                    self.put(*post, before);
+                    self.trouble = Some(error.message());
+                }
+                vec![]
+            }
+            Change::Write { to, .. } => {
+                let name = match to {
+                    To::Board(_) => NEW.to_owned(),
+                    To::Reply { to, .. } => format!("{REPLY}{to}"),
+                };
+                match answer {
+                    Ok(answer) => self.sent(to, &name, &answer),
+                    Err(error) => {
+                        let sending = self.sending.entry(name).or_default();
+                        sending.busy = false;
+                        // It went through before and is gone by now, or the forum
+                        // knows the key from something else: the next try is a new one.
+                        if matches!(error, ForumError::Http(409 | 410, _)) {
+                            sending.last = None;
+                        }
+                        sending.trouble = Some(error.message());
+                        vec![]
+                    }
+                }
+            }
+        }
+    }
+
+    /// The forum has the text now.
+    fn sent(&mut self, to: &To, name: &str, answer: &Value) -> Vec<Step> {
+        self.sending.remove(name);
+        if let Some(drafts) = self.drafts() {
+            drafts.remove(name);
+        }
+        let held = answer["held"] == true;
+        let id = answer["id"].as_i64().filter(|_| !held);
+        let key = match (to, held) {
+            (To::Board(_), false) => "composer.postLive",
+            (To::Board(_), true) => "composer.postHeld",
+            (To::Reply { .. }, false) => "composer.replyAdded",
+            (To::Reply { .. }, true) => "composer.replyHeld",
+        };
+        let said = self.words.fill(key, &[]);
+        let mut steps = vec![Step::Keep];
+        match *to {
+            To::Board(_) => {
+                self.said = Some(said);
+                self.writing = None;
+                steps.push(Step::Ask(Ask::Posts(self.feed.reload())));
+                steps.extend(id.into_iter().flat_map(|id| self.pick(id)));
+            }
+            To::Reply { to, page } => {
+                let Some(open) = self.page(page) else {
+                    return steps;
+                };
+                open.answering = None;
+                if held {
+                    // Next to the box, where the eyes are.
+                    let sending = self.sending.entry(format!("{REPLY}{page}"));
+                    sending.or_default().said = Some(said);
+                    return steps;
+                }
+                if to == page {
+                    open.link(id);
+                } else {
+                    open.show_under(to);
+                    steps.push(Step::Ask(Ask::Replies { to, before: None }));
+                }
+                steps.push(Step::Ask(Ask::Thread(page)));
+                self.said = Some(said);
+            }
+        }
+        steps
     }
 
     /// Pages the app has open here, the others in the browser: no dead ends.
@@ -1067,6 +1559,14 @@ impl App {
         let newest = asked("view") == "new";
         let words = asked("q");
         match url.path() {
+            "/signin" if self.me.is_none() => self.knock(),
+            "/posts/new" => self.start_post(),
+            "/mine" if self.me.is_none() => self.knock(),
+            "/mine" => {
+                self.close_all();
+                let mine = self.feed.open_mine();
+                vec![Step::Top(FEED.into()), Step::Ask(Ask::Posts(mine))]
+            }
             "/" if !words.is_empty() => {
                 self.look_for(&words, false, &asked("since"), &asked("sort"))
             }
@@ -1122,6 +1622,7 @@ impl App {
             rank,
             history: self.edits.get(&id),
             starter,
+            member: self.me.is_some(),
         };
         card(post, &look)
     }
@@ -1130,6 +1631,7 @@ impl App {
     fn thread(&self, page: &Thread, window: &Window) -> Value {
         let (words, starter) = (&self.words, page.starter());
         let (status, message) = page.status.said();
+        let writes = self.may_answer(page);
         let first_new = page.replies.iter().find(|reply| page.is_new(reply));
         let replies: Vec<Value> = page
             .shown()
@@ -1151,6 +1653,7 @@ impl App {
                         .collect::<Vec<_>>()
                 });
                 json!({
+                    "answers": writes,
                     "card": self.draw(reply, window, None, starter),
                     "new": page.is_new(reply),
                     "firstNew": first_new.is_some_and(|first| first["id"] == reply["id"]),
@@ -1235,7 +1738,54 @@ impl App {
             "hasOlder": page.has_older(),
             "loadingOlder": page.loading_older,
             "suggested": suggested,
+            "write": writes.then(|| {
+                let answering = page.answering;
+                let to = answering.and_then(|id| page.replies.iter().find(|reply| id_of(reply) == id));
+                let mut write = self.text_box(&format!("{REPLY}{}", answering.unwrap_or(page.id)));
+                write["to"] = json!(to.map(name));
+                write
+            }),
         })
+    }
+
+    /// The same rule as the website: not to a reply on a page of its own, and
+    /// a locked post is only open for the team.
+    fn may_answer(&self, page: &Thread) -> bool {
+        let locked = page.post["locked"] == true;
+        let open = |me: &Value| !locked || is_staff(me);
+        page.status == Status::Ready
+            && !page.is_reply()
+            && page.post["visibility"] != "hidden"
+            && self.me.as_ref().is_some_and(open)
+    }
+
+    /// A box to write in: what's in it, how long that is, and how sending it goes.
+    fn text_box(&self, name: &str) -> Value {
+        let text = self.draft(name);
+        let sending = self.sending.get(name);
+        let (long, most) = length(text, self.me.as_ref().unwrap_or(&Value::Null));
+        json!({
+            "name": name,
+            "text": text,
+            "count": format!("{long} / {most}"),
+            "full": long > most,
+            "most": most,
+            "empty": text.trim().is_empty(),
+            "busy": sending.is_some_and(|sending| sending.busy),
+            "trouble": sending.and_then(|sending| sending.trouble.as_deref()),
+            "said": sending.and_then(|sending| sending.said.as_deref()),
+        })
+    }
+
+    fn new_post(&self, picked: &str) -> Value {
+        let mut write = self.text_box(NEW);
+        let boards = self.own_boards();
+        write["boards"] = boards
+            .iter()
+            .map(|(id, label)| json!({ "id": id, "label": self.words.fill(label, &[]), "picked": *id == picked }))
+            .collect();
+        write["idea"] = json!(picked == IDEAS);
+        write
     }
 
     pub fn view(&self, window: &Window) -> Value {
@@ -1272,7 +1822,7 @@ impl App {
                 json!({ "id": id, "label": self.words.fill(label, &[]), "blurb": self.words.fill(blurb, &[]) })
             })
             .collect();
-        json!({
+        let mut view = json!({
             "words": self.words.table(),
             "language": self.words.code(),
             "languages": Words::languages(),
@@ -1292,6 +1842,7 @@ impl App {
             "status": status,
             "message": message,
             "trouble": self.trouble,
+            "said": self.said,
             "menu": self.menu,
             "picture": self.picture,
             "leaving": self.leaving.as_ref().and_then(Url::host_str),
@@ -1311,7 +1862,34 @@ impl App {
             "keysOn": !self.kept.no_keys,
             "can": self.can(),
             "forums": self.forums.as_ref().map(|forums| self.list_forums(forums)),
-        })
+        });
+        for (name, part) in self.membership() {
+            view[name] = part;
+        }
+        view
+    }
+
+    /// Who's signed in, and what only they can do.
+    fn membership(&self) -> [(&'static str, Value); 5] {
+        let door = self.door.as_ref().map(|door| {
+            json!({
+                "code": door.challenge.is_some(),
+                "typed": { "username": door.username, "password": door.password, "code": door.code },
+                "busy": door.busy,
+                "trouble": door.trouble,
+            })
+        });
+        let writing = self.writing.as_deref().map(|board| self.new_post(board));
+        [
+            (
+                "me",
+                self.me.as_ref().map(|me| member(me, &self.words)).into(),
+            ),
+            ("mine", self.feed.mine.into()),
+            ("asked", self.owes_answers().into()),
+            ("door", door.into()),
+            ("writing", writing.into()),
+        ]
     }
 
     /// What an older forum may not have.
@@ -1324,6 +1902,7 @@ impl App {
             "leaderboard": server.has("GET /api/leaderboard"),
             "rules": server.has("GET /api/rules"),
             "tags": server.has("GET /api/tags"),
+            "unvote": server.has("DELETE /api/posts/{post}/poll"),
         })
     }
 
@@ -1420,6 +1999,16 @@ impl App {
         });
         json!({ "count": people.len(), "groups": groups, "more": more })
     }
+}
+
+fn name_of(member: &Value) -> Option<String> {
+    member["username"].as_str().map(str::to_owned)
+}
+
+/// A key nobody used before, for one post or reply.
+fn once() -> String {
+    let part = || RandomState::new().hash_one(Timestamp::now().as_nanosecond());
+    format!("{:016x}{:016x}", part(), part())
 }
 
 /// A shortcut with its keys apart. Every script has its own colon.
@@ -1519,8 +2108,8 @@ mod tests {
             [Step::Top("post-5-0".into()), Step::Ask(Ask::Thread(5))]
         );
         assert_eq!(
-            browsed(&follow("/posts/new")),
-            Some("https://forum.example/posts/new")
+            browsed(&follow("/leaderboard")),
+            Some("https://forum.example/leaderboard")
         );
         assert_eq!(
             browsed(&follow("/c/nope")),
@@ -1963,5 +2552,279 @@ mod tests {
             [Step::Keep]
         );
         assert_eq!(app.view(&WINDOW)["can"]["sort"], true, "it got newer");
+    }
+
+    fn act(app: &mut App, name: &str, with: Value) -> Vec<Step> {
+        app.act(name, with.as_array().expect("a list"), &WINDOW)
+    }
+
+    fn member(app: &mut App) -> Vec<Step> {
+        let moss = json!({ "id": 7, "username": "Moss", "role": "member" });
+        app.receive(&Ask::Who, Ok(Answer::Member(Some(moss))))
+    }
+
+    #[test]
+    fn signing_in_takes_a_password_and_then_a_code() {
+        let mut app = app();
+        assert!(app.minute().contains(&Step::Ask(Ask::Who)));
+        open(&mut app, "/posts/5", post(5, &[]));
+        assert_eq!(
+            act(&mut app, "openLink", json!(["/signin"])),
+            [Step::Focus("username".into())]
+        );
+        assert_eq!(act(&mut app, "signIn", json!([])), [], "nothing typed yet");
+        act(&mut app, "typed", json!(["username", " Moss "]));
+        act(&mut app, "typed", json!(["password", " swamp "]));
+        let steps = act(&mut app, "signIn", json!([]));
+        let [Step::Ask(ask)] = &steps[..] else {
+            panic!("{steps:?}");
+        };
+        let password = Secret(" swamp ".into());
+        let username = "Moss".to_owned();
+        assert_eq!(*ask, Ask::SignIn { username, password });
+        assert_eq!(act(&mut app, "signIn", json!([])), [], "not twice");
+        app.receive(ask, Err(ForumError::Http(401, "nope".into())));
+        let door = app.view(&WINDOW)["door"].clone();
+        assert_eq!(
+            (&door["trouble"], &door["busy"]),
+            (&json!("nope"), &json!(false))
+        );
+
+        act(&mut app, "signIn", json!([]));
+        app.receive(ask, Ok(Answer::Code(Secret("c1".into()))));
+        let door = app.view(&WINDOW)["door"].clone();
+        assert_eq!(
+            (&door["code"], &door["typed"]["password"]),
+            (&json!(true), &json!(""))
+        );
+        act(&mut app, "typed", json!(["code", "123456"]));
+        let steps = act(&mut app, "signIn", json!([]));
+        let [Step::Ask(ask @ Ask::Code { .. })] = &steps[..] else {
+            panic!("{steps:?}");
+        };
+        let moss = json!({ "id": 7, "username": "Moss" });
+        let steps = app.receive(ask, Ok(Answer::Member(Some(moss))));
+        assert_eq!(steps[0], Step::Session(Some("Moss".into())));
+        assert!(steps.contains(&Step::Ask(Ask::Thread(5))), "as Moss now");
+        let view = app.view(&WINDOW);
+        assert!(view["door"].is_null());
+        assert_eq!(view["me"]["name"], "Moss");
+        assert_eq!(view["thread"]["status"], "ready", "it stays on the screen");
+        assert!(!app.minute().contains(&Step::Ask(Ask::Who)));
+    }
+
+    #[test]
+    fn a_like_shows_right_away_and_goes_back_when_it_did_not_work() {
+        let mut app = with_posts(&[5]);
+        assert_eq!(
+            act(&mut app, "react", json!([5, "like"])),
+            [Step::Focus("username".into())],
+            "a guest signs in first"
+        );
+        act(&mut app, "goBack", json!([]));
+        member(&mut app);
+        let liked = |app: &App| app.view(&WINDOW)["posts"][0]["opinion"].clone();
+        let steps = act(&mut app, "react", json!([5, "like"]));
+        let [Step::Ask(ask)] = &steps[..] else {
+            panic!("{steps:?}");
+        };
+        assert_eq!(liked(&app), "like");
+        assert_eq!(
+            act(&mut app, "react", json!([5, "like"])),
+            [],
+            "one at a time"
+        );
+        app.receive(ask, Err(ForumError::Http(429, "slow down".into())));
+        assert_eq!(liked(&app), Value::Null);
+        assert_eq!(app.view(&WINDOW)["trouble"], "slow down");
+
+        act(&mut app, "react", json!([5, "like"]));
+        app.receive(ask, Ok(Answer::Changed(json!({ "ok": true }))));
+        let post = 5;
+        let back = Change::React { post, value: None };
+        assert_eq!(
+            act(&mut app, "react", json!([5, "like"])),
+            [Step::Ask(Ask::Change(back))],
+            "again takes it back"
+        );
+    }
+
+    #[test]
+    fn a_reply_is_tried_again_as_the_same_one_and_then_shown() {
+        let mut app = app();
+        open(&mut app, "/posts/5", post(5, &[8]));
+        assert!(
+            app.view(&WINDOW)["thread"]["write"].is_null(),
+            "guests read"
+        );
+        member(&mut app);
+        assert_eq!(
+            act(&mut app, "send", json!(["reply-5"])),
+            [],
+            "nothing in it"
+        );
+        act(&mut app, "typed", json!(["reply-5", "soup "]));
+        let steps = act(&mut app, "send", json!(["reply-5"]));
+        let [Step::Ask(ask @ Ask::Change(Change::Write { body, .. }))] = &steps[..] else {
+            panic!("{steps:?}");
+        };
+        assert_eq!(body, "soup");
+        app.receive(ask, Err(ForumError::Network("gone".into())));
+        let write = app.view(&WINDOW)["thread"]["write"].clone();
+        assert!(write["trouble"].is_string() && write["text"] == "soup ");
+        assert_eq!(
+            act(&mut app, "send", json!(["reply-5"])),
+            steps,
+            "the same key"
+        );
+        let steps = app.receive(ask, Ok(Answer::Changed(json!({ "id": 9 }))));
+        assert_eq!(steps, [Step::Keep, Step::Ask(Ask::Thread(5))]);
+        assert_eq!(app.view(&WINDOW)["thread"]["write"]["text"], "");
+        let steps = app.receive(&Ask::Thread(5), Ok(Answer::Thread(post(5, &[8, 9]))));
+        assert!(steps.contains(&show(9, 5)));
+
+        act(&mut app, "typed", json!(["reply-5", "soup"]));
+        let steps = act(&mut app, "send", json!(["reply-5"]));
+        assert_ne!(steps, [Step::Ask(ask.clone())], "a new one");
+        let held = json!({ "id": 10, "held": true });
+        assert_eq!(
+            app.receive(ask, Ok(Answer::Changed(held))),
+            [Step::Keep],
+            "it isn't there yet"
+        );
+        let said = app.view(&WINDOW)["thread"]["write"]["said"].clone();
+        assert!(said.as_str().is_some_and(|said| said.contains("admin")));
+    }
+
+    #[test]
+    fn answering_a_reply_opens_what_is_under_it() {
+        let mut app = app();
+        open(&mut app, "/posts/5", post(5, &[8]));
+        member(&mut app);
+        act(&mut app, "answer", json!([8]));
+        assert_eq!(app.view(&WINDOW)["thread"]["write"]["name"], "reply-8");
+        act(&mut app, "typed", json!(["reply-8", "yes"]));
+        let steps = act(&mut app, "send", json!(["reply-8"]));
+        let [Step::Ask(ask)] = &steps[..] else {
+            panic!("{steps:?}");
+        };
+        let steps = app.receive(ask, Ok(Answer::Changed(json!({ "id": 9 }))));
+        let under = Ask::Replies {
+            to: 8,
+            before: None,
+        };
+        assert_eq!(steps[1..], [Step::Ask(under), Step::Ask(Ask::Thread(5))]);
+        assert_eq!(app.view(&WINDOW)["thread"]["write"]["name"], "reply-5");
+    }
+
+    #[test]
+    fn the_forums_questions_come_before_the_first_post() {
+        let mut app = app();
+        let facts = json!({ "missing": ["age"], "held": false });
+        let new = json!({ "id": 7, "username": "Moss", "facts": facts });
+        app.receive(&Ask::Who, Ok(Answer::Member(Some(new))));
+        assert_eq!(app.view(&WINDOW)["asked"], true);
+        assert!(
+            app.minute().contains(&Step::Ask(Ask::Who)),
+            "until they're answered"
+        );
+        assert!(
+            matches!(&act(&mut app, "openOutside", json!(["/"]))[..], [Step::Browse(page)] if page.path() == "/")
+        );
+        assert_eq!(
+            act(&mut app, "openOutside", json!(["https://moss.example"])),
+            []
+        );
+        member(&mut app);
+        assert_eq!(app.view(&WINDOW)["asked"], false);
+        assert!(!app.minute().contains(&Step::Ask(Ask::Who)));
+    }
+
+    #[test]
+    fn nobody_answers_a_locked_post_but_the_team() {
+        let mut app = app();
+        let locked = json!({ "id": 5, "parent": null, "locked": true, "replies": [] });
+        open(&mut app, "/posts/5", locked);
+        member(&mut app);
+        assert!(app.view(&WINDOW)["thread"]["write"].is_null());
+        let admin = json!({ "id": 1, "username": "Wempo", "role": "owner" });
+        app.receive(&Ask::Who, Ok(Answer::Member(Some(admin))));
+        assert!(app.view(&WINDOW)["thread"]["write"].is_object());
+    }
+
+    #[test]
+    fn a_new_post_opens_and_one_that_waits_says_so() {
+        let mut app = with_posts(&[5]);
+        member(&mut app);
+        act(&mut app, "openBoard", json!(["updates"]));
+        act(&mut app, "startPost", json!([]));
+        let writing = app.view(&WINDOW)["writing"].clone();
+        assert_eq!(writing["boards"].as_array().map(Vec::len), Some(5));
+        assert_eq!(
+            writing["boards"][0]["picked"], true,
+            "the news is the team's"
+        );
+        act(&mut app, "pickBoard", json!(["help"]));
+        act(&mut app, "typed", json!(["new", "soup?"]));
+        let steps = act(&mut app, "send", json!(["new"]));
+        let [Step::Ask(ask @ Ask::Change(Change::Write { to, .. }))] = &steps[..] else {
+            panic!("{steps:?}");
+        };
+        assert_eq!(*to, To::Board(Some("help".into())));
+        let steps = app.receive(ask, Ok(Answer::Changed(json!({ "id": 9 }))));
+        assert!(steps.contains(&Step::Ask(Ask::Thread(9))));
+        assert!(app.view(&WINDOW)["writing"].is_null());
+
+        act(&mut app, "startPost", json!([]));
+        act(&mut app, "typed", json!(["new", "soup!"]));
+        let steps = act(&mut app, "send", json!(["new"]));
+        let [Step::Ask(ask)] = &steps[..] else {
+            panic!("{steps:?}");
+        };
+        let held = json!({ "id": 10, "held": true });
+        let steps = app.receive(ask, Ok(Answer::Changed(held)));
+        assert!(
+            !steps.contains(&Step::Ask(Ask::Thread(10))),
+            "nobody can open it yet"
+        );
+        let said = app.view(&WINDOW)["said"].clone();
+        assert!(said.as_str().is_some_and(|said| said.contains("admin")));
+    }
+
+    #[test]
+    fn a_session_that_ended_keeps_what_you_wrote() {
+        let mut app = app();
+        open(&mut app, "/posts/5", post(5, &[]));
+        member(&mut app);
+        act(&mut app, "typed", json!(["reply-5", "soup"]));
+        let steps = act(&mut app, "send", json!(["reply-5"]));
+        let [Step::Ask(ask)] = &steps[..] else {
+            panic!("{steps:?}");
+        };
+        let steps = app.receive(ask, Err(ForumError::Http(401, "sign in first".into())));
+        assert_eq!(steps[0], Step::Session(None));
+        assert_eq!(app.view(&WINDOW)["door"]["trouble"], "sign in first");
+        assert_eq!(app.draft("reply-5"), "soup");
+
+        member(&mut app);
+        assert_eq!(app.receive(&Ask::Who, Ok(Answer::Member(None))), []);
+        assert!(app.view(&WINDOW)["me"].is_object(), "a late answer");
+        app.receive(&Ask::SignOut, Ok(Answer::Member(None)));
+        assert_eq!(app.draft("reply-5"), "", "signing out takes it along");
+        assert!(app.view(&WINDOW)["me"].is_null());
+    }
+
+    #[test]
+    fn your_own_posts_open_here() {
+        let mut app = app();
+        act(&mut app, "openLink", json!(["/mine"]));
+        assert!(app.view(&WINDOW)["door"].is_object());
+        member(&mut app);
+        act(&mut app, "goBack", json!([]));
+        act(&mut app, "openLink", json!(["/mine"]));
+        act(&mut app, "refresh", json!([]));
+        assert_eq!(app.view(&WINDOW)["mine"], true);
+        act(&mut app, "openBoard", json!(["help"]));
+        assert_eq!(app.view(&WINDOW)["mine"], false);
     }
 }

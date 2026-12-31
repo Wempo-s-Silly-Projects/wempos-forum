@@ -94,6 +94,23 @@ it("the list of forums, and one that is older", () => {
   assert.doesNotMatch(said.oldForum, /who's online/);
 });
 
+it("signing in, and what a member gets", () => {
+  const boxes = (tree) => find(tree, ({ tag }) => tag === "input" || tag === "textarea").map(({ props }) => [props.name, props.type]);
+  const looks = (tree, name) => find(tree, ({ props }) => props.class?.split(" ").includes(name));
+  assert.deepEqual(boxes(drawn.door), [["username", "text"], ["password", "password"]]);
+  assert.ok(boxes(drawn.code).some(([name]) => name === "code") && !boxes(drawn.code).some(([name]) => name === "password"), "one step at a time");
+  assert.match(said.member, /my posts.*sign out/s);
+  assert.doesNotMatch(said.member, /come join the conversation/);
+  assert.equal(looks(drawn.member, "chosen").length, 1, "your like looks different");
+  assert.match(said.member, /your vote.*take back my vote/s);
+  assert.equal(looks(drawn.phone, "poll-choice").length, 0, "a guest only sees how it's going");
+  assert.match(said.writing, /start a conversation.*category.*\/ 50000/s);
+  assert.deepEqual(boxes(drawn.answering).at(-1)[0], "reply-12");
+  assert.match(said.answering, /cancel/);
+  assert.match(said.answered, /reply posted/);
+  assert.equal(looks(drawn.thread, "write-box").length, 0, "guests can't answer");
+});
+
 it("every button has an icon", () => {
   const styled = ["button", "view", "tab", "menu-item", "side-item", "bar-item", "post-tag", "footer-link"];
   for (const [name, tree] of Object.entries(drawn)) {

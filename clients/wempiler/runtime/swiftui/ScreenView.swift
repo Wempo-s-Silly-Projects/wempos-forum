@@ -481,6 +481,9 @@ private struct TextBox: View {
   let font: Font
   let color: Color?
   @State private var typed = ""
+  /// What was typed and hasn't come back yet. Someone who types on is ahead of the screen, and its late answers
+  /// to the letters before must not take the newer ones away.
+  @State private var underway: [String] = []
 
   private var props: Value { piece.field("props") }
   private var given: String { props.field("value").asText ?? "" }
@@ -502,8 +505,16 @@ private struct TextBox: View {
     .disabled(props.field("disabled").truthy)
     .onAppear { typed = given }
     // The screen only changes what's typed by giving another value.
-    .onChange(of: given) { typed = given }
-    .onChange(of: typed) { if typed != given { say("input") } }
+    .onChange(of: given) {
+      if let answer = underway.firstIndex(of: given) { underway.removeFirst(answer + 1) } else { typed = given }
+    }
+    .onChange(of: typed) {
+      // Also when it's back at what the screen still has: newer letters may be on their way there.
+      if typed != given || !underway.isEmpty {
+        underway.append(typed)
+        say("input")
+      }
+    }
     .onSubmit { say("enter") }
   }
 

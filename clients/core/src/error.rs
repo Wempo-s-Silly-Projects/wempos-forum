@@ -50,7 +50,10 @@ impl ForumError {
     /// The message a UI shows. For `Http` this is the forum's own copy; for
     /// anything else it's this crate's honest description of the failure.
     pub fn message(&self) -> String {
-        self.to_string()
+        match self {
+            Self::Http(_, text) => text.clone(),
+            other => other.to_string(),
+        }
     }
 }
 

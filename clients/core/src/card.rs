@@ -64,6 +64,8 @@ pub struct Look<'a> {
     pub history: Option<&'a Value>,
     /// Whoever wrote the post this one is a reply to.
     pub starter: Option<i64>,
+    /// Somebody is signed in.
+    pub member: bool,
 }
 
 fn time(value: &Value) -> Option<Timestamp> {
@@ -130,6 +132,15 @@ fn chips(author: &Value, look: &Look) -> Vec<Value> {
 }
 
 fn byline(author: &Value, look: &Look) -> Value {
+    let mut member = member(author, look.words);
+    if member.is_object() {
+        member["chips"] = chips(author, look).into();
+    }
+    member
+}
+
+/// A member's name, picture and page.
+pub fn member(author: &Value, words: &Words) -> Value {
     let Some(name) = author["username"].as_str() else {
         return Value::Null;
     };
@@ -138,9 +149,8 @@ fn byline(author: &Value, look: &Look) -> Value {
         "href": format!("/users/{name}"),
         "picture": filled(&author["avatarUrl"]),
         "drawing": drawing(name),
-        "about": look.words.fill("render.avatarOf", &[("name", name)]),
+        "about": words.fill("render.avatarOf", &[("name", name)]),
         "crowned": author["role"] == "owner",
-        "chips": chips(author, look),
     })
 }
 
@@ -233,6 +243,7 @@ fn poll(poll: &Value, look: &Look) -> Value {
         return Value::Null;
     };
     let total = whole(&poll["totalVotes"]);
+    let chosen = &poll["viewerOption"];
     let rows: Vec<Value> = options
         .iter()
         .map(|option| {
@@ -242,7 +253,15 @@ fn poll(poll: &Value, look: &Look) -> Value {
             } else {
                 0.
             };
-            json!({ "label": option["label"], "count": count, "share": format!("{share}%") })
+            let mine = look.member && !chosen.is_null() && option["id"] == *chosen;
+            json!({
+                "id": option["id"],
+                "label": option["label"],
+                "count": count,
+                "share": format!("{share}%"),
+                "mine": mine,
+                "vote": look.words.fill("polls.voteFor", &[("label", option["label"].as_str().unwrap_or_default())]),
+            })
         })
         .collect();
     let closed = poll["closed"] == true;
@@ -257,6 +276,8 @@ fn poll(poll: &Value, look: &Look) -> Value {
         "options": rows,
         "total": look.words.count("polls.total", total),
         "note": note,
+        "open": !closed,
+        "voted": look.member && !closed && !chosen.is_null(),
     })
 }
 
@@ -317,6 +338,7 @@ pub fn card(post: &Value, look: &Look) -> Value {
         "locked": post["locked"] == true,
         "hidden": post["visibility"] == "hidden",
         "decided": decided,
+        "opinion": post["viewerReaction"].as_str().filter(|_| look.member),
         "featured": featured(post, look.site),
         "notice": notice(post, look.words),
         "blocks": blocks,
@@ -376,6 +398,7 @@ mod tests {
             rank: None,
             history: None,
             starter: Some(3),
+            member: false,
         };
         card(&post, &look)
     }

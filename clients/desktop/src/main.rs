@@ -88,6 +88,9 @@ struct Drawn {
 struct Forum {
     app: wempos_forum_core::App,
     client: Arc<ForumClient>,
+    /// The session of this forum that's in the computer's own password store,
+    /// and whose it is.
+    put_away: Option<(String, String)>,
     /// The core talks to the forum on tokio; GPUI only draws.
     network: Arc<Runtime>,
     theme: Option<String>,
@@ -175,6 +178,7 @@ impl Forum {
         let mut forum = Self {
             app,
             client: Arc::new(client),
+            put_away: None,
             network: Arc::new(network),
             theme: std::env::var("WEMPO_THEME").ok(),
             drawn: None,
@@ -221,7 +225,7 @@ impl Forum {
         cx.observe_window_appearance(window, |_, _, cx| cx.notify())
             .detach();
         let first = forum.app.start();
-        forum.run(first, window, cx);
+        forum.sign_in_again(first, window, cx);
         // "5 minutes ago" has to move on by itself.
         cx.spawn_in(window, async move |this, cx| loop {
             cx.background_executor().timer(MINUTE).await;
@@ -246,7 +250,8 @@ impl Forum {
     }
 
     fn run(&mut self, steps: Vec<Step>, window: &mut Window, cx: &mut Context<Self>) {
-        for step in steps {
+        let mut steps = steps.into_iter();
+        while let Some(step) = steps.next() {
             match step {
                 Step::Ask(ask) => self.ask(ask, window, cx),
                 Step::Connect(origin) => match ForumClient::new(origin.as_str()) {
@@ -255,6 +260,8 @@ impl Forum {
                         // Two forums can have a picture with the same address.
                         self.pictures = gallery();
                         self.scroll.borrow_mut().clear();
+                        self.put_away = None;
+                        return self.sign_in_again(steps.collect(), window, cx);
                     }
                     Err(error) => eprintln!("couldn't open {origin}: {error}"),
                 },
@@ -282,8 +289,75 @@ impl Forum {
                     focus_box(self.boxes.clone(), name, FRAMES, window, cx);
                 }
                 Step::Keep => self.write_down(),
+                Step::Session(member) => self.keep_session(member, cx),
             }
         }
+    }
+
+    /// Gets this forum's session back out of the computer's password store, and
+    /// goes on with `steps` then: they're for whoever was signed in.
+    fn sign_in_again(&self, steps: Vec<Step>, window: &Window, cx: &mut Context<Self>) {
+        let client = self.client.clone();
+        let stored = cx.read_credentials(client.origin().as_str());
+        cx.spawn_in(window, async move |this, cx| {
+            let stored = stored.await;
+            // An error here only means the window is gone.
+            let _ = this.update_in(cx, |this, window, cx| {
+                // Another forum was opened in between.
+                if !Arc::ptr_eq(&client, &this.client) {
+                    return;
+                }
+                match stored {
+                    Ok(Some((member, session))) => {
+                        if let Ok(session) = String::from_utf8(session) {
+                            client.keep_session(&session);
+                            this.put_away = Some((member, session));
+                        }
+                    }
+                    Ok(None) => {}
+                    Err(error) => eprintln!("couldn't look for your sign-in: {error}"),
+                }
+                this.run(steps, window, cx);
+                this.changed(cx);
+            });
+        })
+        .detach();
+    }
+
+    /// Puts the session where this computer keeps passwords, or takes it out.
+    /// It never goes in a file: whoever has it is signed in.
+    fn keep_session(&mut self, member: Option<String>, cx: &mut Context<Self>) {
+        let now = member.and_then(|member| Some((member, self.client.kept_session()?)));
+        if now == self.put_away {
+            return;
+        }
+        let client = self.client.clone();
+        let old = self.put_away.is_some();
+        self.put_away.clone_from(&now);
+        cx.spawn(async move |this, cx| {
+            let origin = client.origin().as_str();
+            let mut done = Ok(());
+            if old {
+                // Linux keeps one for every name.
+                done = cx.update(|cx| cx.delete_credentials(origin)).await;
+            }
+            if let Some((member, session)) = now {
+                let write =
+                    cx.update(|cx| cx.write_credentials(origin, &member, session.as_bytes()));
+                done = write.await;
+            }
+            if let Err(error) = done {
+                eprintln!("couldn't keep your sign-in: {error}");
+                // An error here only means the window is gone.
+                let _ = this.update(cx, |this, cx| {
+                    if Arc::ptr_eq(&client, &this.client) {
+                        this.app.not_kept();
+                        this.changed(cx);
+                    }
+                });
+            }
+        })
+        .detach();
     }
 
     fn write_down(&self) {
@@ -430,6 +504,13 @@ impl Render for Forum {
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 let key = &event.keystroke;
                 let held = key.modifiers;
+                if key.key == "tab" && !held.alt && !held.secondary(cx) {
+                    return if held.shift {
+                        window.focus_prev(cx);
+                    } else {
+                        window.focus_next(cx);
+                    };
+                }
                 let typing = this
                     .boxes
                     .borrow()
@@ -492,8 +573,8 @@ impl Render for Forum {
 
 /// Puts the cursor in a text box. One that only comes with the next drawing
 /// isn't there yet, so this waits for it a few frames.
-fn focus_box(boxes: TextBoxes, name: &'static str, frames: u8, window: &mut Window, cx: &mut App) {
-    if let Some(text_box) = boxes.borrow().get(name) {
+fn focus_box(boxes: TextBoxes, name: String, frames: u8, window: &mut Window, cx: &mut App) {
+    if let Some(text_box) = boxes.borrow().get(&name) {
         return text_box.focus(window, cx);
     }
     if frames > 0 {
