@@ -341,7 +341,8 @@ test("a ban's own page: until when, ticking on, the case, and an appeal that ask
     await show({ reason: "x" });
     await fills(main(page), { "#ban-appeal-username": "loud_one", "#ban-appeal-password": PASSWORD, "#ban-appeal-body": "sorry" });
     await press(main(page), say("banned.appealButton"));
-    await eventually("refused", () => sentOf(asked).length === 3);
+    await isRefused(page, say("api.requestFailed", { status: 500 }));
+    assert.equal(sentOf(asked).length, 3);
     assert.equal(await code.count(), 0, "no code unless it's asked for");
   });
 });
