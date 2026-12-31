@@ -79,15 +79,15 @@ export async function runModel(env, model, input, { guess = null, keepFor = 0, k
 
 // Who is asked what is fixed here; nothing a member writes picks a model or its limits.
 const CHATS = Object.freeze({
-  wemposclaude: { model: GRANITE, maxTokens: 200, temperature: 0.4 },
+  wemposclaude: { model: GEMMA, maxTokens: 350, temperature: 0.4, more: { chat_template_kwargs: { enable_thinking: false } } },
   review: { model: GRANITE, maxTokens: 180, temperature: 0.1 },
 });
 
 /** Asks one of the CHATS and returns its text, "" when there is none. */
 export async function askChat(env, name, system, question) {
-  const { model, maxTokens, temperature } = CHATS[name];
+  const { model, maxTokens, temperature, more } = CHATS[name];
   const messages = [{ role: "system", content: system }, { role: "user", content: question }];
-  const result = await runModel(env, model, { messages, max_tokens: maxTokens, temperature },
+  const result = await runModel(env, model, { messages, max_tokens: maxTokens, temperature, ...more },
     { guess: { input: tokensIn(system.length + question.length), output: maxTokens } });
   const text = typeof result === "string" ? result : result?.response ?? result?.choices?.[0]?.message?.content;
   return typeof text === "string" ? text.trim() : "";

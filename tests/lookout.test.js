@@ -22,6 +22,7 @@
 // posts only; a pretend Workers AI answers like Clef-flash and Clef.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
+import { reviewNew } from "../api/ai/post-review.js";
 import { JUDGE_MODEL, SCREEN_MODEL, clipForAi } from "../api/lookout/ai.js";
 import { LINES, decide, needsJudge } from "../api/lookout/decide.js";
 import { CATCH_UP_MAX_POSTS, FAILED_RETRY_SECONDS, TICK_MAX_POSTS, lookAgain, runLookoutTick } from "../api/lookout/lookout.js";
@@ -553,4 +554,115 @@ test("a long post keeps its head and tail, and no emoji is split", () => {
   const clipped = clipForAi("😀".repeat(1000), 100);
   assert.ok(clipped.includes(" [...] "));
   assert.ok([...clipped.replace(" [...] ", "")].every((char) => char === "😀"));
+});
+
+// ---- WemposClaude as the automod: hiding what it's very sure about ------------------------
+
+const post = (id) => f.run("SELECT visibility FROM posts WHERE id = ?", id)[0].visibility;
+const holds = (id) => f.run("SELECT * FROM mod_holds WHERE target_id = ? AND released_at IS NULL", id);
+const actions = (id) => f.run("SELECT action FROM automod_actions WHERE target_type = 'post' AND target_id = ? ORDER BY id", id).map(({ action }) => action);
+const bells = (label) => f.run("SELECT user_id, target_post_id FROM notifications WHERE label = ?", label).map((row) => ({ ...row }));
+const asAutomod = () => f.switchOn("wemposclaude-automod");
+
+test("hiding is off by default: Lookout alone only reports", async () => {
+  const id = write(SCAM);
+  await runLookoutTick(f.env);
+  assert.deepEqual([post(id), actions(id), holds(id).length], ["public", ["report"], 0]);
+});
+
+test("it needs Lookout: without it nothing is read or hidden", async () => {
+  asAutomod();
+  f.run("UPDATE instance_modules SET enabled = 0 WHERE id = 'lookout'");
+  const id = write(SCAM);
+  assert.equal(await runLookoutTick(f.env), null);
+  assert.equal(post(id), "public");
+});
+
+test("a post it's very sure about is hidden, held, logged, and its author told", async () => {
+  asAutomod();
+  const id = write(SCAM);
+  const result = await runLookoutTick(f.env);
+  assert.deepEqual([result.hidden, result.reported], [1, 0]);
+  assert.deepEqual([post(id), actions(id)], ["hidden", ["hide"]]);
+  assert.deepEqual(holds(id).map(({ holder_kind: kind }) => kind), ["wemposclaude"]);
+  assert.match(reports(id)[0].reason, /^WemposClaude: spam 92%/);
+  assert.deepEqual(bells("wemposclaude:hidden"), [{ user_id: ANN, target_post_id: null }]);
+  assert.deepEqual([verdict(id).ai_status, verdict(id).reported], ["judged", 1]);
+  assert.equal(f.run("SELECT * FROM bans WHERE user_id = ?", ANN).length, 0);
+});
+
+test("a post it's only fairly sure about stays up and is reported", async () => {
+  asAutomod();
+  const id = write(RUDE);
+  const { hidden, reported } = await runLookoutTick(f.env);
+  assert.deepEqual([hidden, reported], [0, 1]);
+  assert.deepEqual([post(id), actions(id)], ["public", ["report"]]);
+  assert.match(reports(id)[0].reason, /^WemposClaude: abuse 75%/);
+});
+
+test("fine posts and staff posts stay up", async () => {
+  asAutomod();
+  const ids = [write("nice clip, well played"), write(SCAM, { by: ADMIN })];
+  await runLookoutTick(f.env);
+  assert.deepEqual(ids.map(post), ["public", "public"]);
+});
+
+test("a card number is hidden even when the AI is out of money", async () => {
+  asAutomod();
+  f.env.LOOKOUT_DAILY_NEURONS = "0";
+  const id = write("4111 1111 1111 1111 is my card number, use it");
+  await runLookoutTick(f.env);
+  assert.equal(post(id), "hidden");
+});
+
+test("an admin can bring it back, and then it stays back until the words change", async () => {
+  asAutomod();
+  const id = write(SCAM);
+  await runLookoutTick(f.env, NOW - 60);
+  const [{ id: hold }] = holds(id);
+  const answer = await f.admin("admin/posts/unhide", "POST", { ids: [id], release: [hold], reason: "it's a joke about scams" });
+  assert.deepEqual([answer.status, post(id)], [200, "public"]);
+  await lookAgain(f.env, null, id, NOW + 1);
+  await runLookoutTick(f.env, NOW + 60);
+  assert.deepEqual([post(id), actions(id)], ["public", ["hide", "report"]]);
+  changeBody(id, SCAM + " now", NOW + 90);
+  await lookAgain(f.env, null, id, NOW + 90);
+  await runLookoutTick(f.env, NOW + 120);
+  assert.equal(post(id), "hidden");
+});
+
+test("words an admin approved aren't hidden again, only reported", async () => {
+  asAutomod();
+  const id = write(SCAM);
+  f.run("INSERT INTO post_approvals (post_id, status, created_at, decided_by, decided_at) VALUES (?, 'approved', ?, ?, ?)", id, NOW - 90, ADMIN, NOW - 80);
+  await runLookoutTick(f.env);
+  assert.deepEqual([post(id), actions(id)], ["public", ["report"]]);
+});
+
+test("words changed while the AI was reading aren't hidden for the old ones", async () => {
+  asAutomod();
+  const id = write(SCAM);
+  f.env.AI = { run: async (model, input) => {
+    changeBody(id, "nice clip, well played");
+    return pretendAi(model, input);
+  } };
+  await runLookoutTick(f.env);
+  assert.equal(post(id), "public");
+});
+
+test("a hidden reply no longer keeps its thread at the top", async () => {
+  asAutomod();
+  const root = write("what is everyone playing", { at: NOW - 500 });
+  write(SCAM, { parent: root, at: NOW - 50 });
+  f.run("UPDATE posts SET last_activity_at = ? WHERE id = ?", NOW - 50, root);
+  await runLookoutTick(f.env);
+  assert.equal(f.run("SELECT last_activity_at AS at FROM posts WHERE id = ?", root)[0].at, NOW - 500);
+});
+
+test("WemposClaude's older, weaker check rests while it's the automod", async () => {
+  asAutomod();
+  f.switchOn("wemposclaude");
+  f.env.AUTOMOD_ENABLED = "true";
+  await reviewNew(f.env, null, write(SCAM));
+  assert.equal(calls.length, 0);
 });

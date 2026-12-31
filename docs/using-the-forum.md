@@ -355,9 +355,15 @@ if the forum runs the **WemposClaude** helper bot (an optional module that
 is off unless the owner turns it on), tagging `@WemposClaude` in a post or
 a reply sends that text (with spoilers hidden, cut to 1,500
 characters) and your username to Cloudflare Workers AI, the same provider
-that already hosts the forum, so the bot can answer. nothing is sent when you
-don't tag it. the forum only notes which post was answered, who asked and the
-day, so it can cap how many answers it gives.
+that already hosts the forum, so the bot can answer. if it
+already answered you there, its last answer goes along. for answering, nothing
+is sent when you don't tag it. the forum only notes which post was answered, who
+asked and the day, so it can cap how many answers it gives.
+
+if the owner also turns on the automod (**Lookout**, or **WemposClaude as the
+automod**), every public post and reply is read there too, to look for spam,
+abuse, threats and leaked personal details. WemposClaude can hide a post it's
+very sure about until an admin takes a look. you get told, and it can be wrong.
 
 ## need help?
 

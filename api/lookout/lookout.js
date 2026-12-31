@@ -24,8 +24,9 @@
 //   1. free rule checks (detectors.js): personal details, spam, threats;
 //   2. the Clef-flash screen, a batch at a time (ai.js);
 //   3. the Clef judge, for the risky ones only;
-// and files ONE AutoMod report when it's sure enough. It never hides, bans,
-// warns or messages anyone: admins decide every time.
+// and files ONE AutoMod report when it's sure enough. With the module
+// wemposclaude-automod on it works as WemposClaude: what it's very sure about
+// is hidden until an admin decides. It never bans, warns or deletes.
 //
 // Off unless the owner switches the module on. When the AI's money for the day
 // is gone the rules still read everything and the AI part catches up later. A
@@ -34,6 +35,7 @@ import { hasAi } from "../ai/model.js";
 import { db, nowSeconds, saveSettingRow, scalar } from "../core/db.js";
 import { hex } from "../core/crypto.js";
 import { isModuleOn } from "../core/modules.js";
+import { updateSearchIndex } from "../search-index.js";
 import { askAi, loadBudget } from "./ask.js";
 import { decide } from "./decide.js";
 import { detect } from "./detectors.js";
@@ -41,6 +43,7 @@ import { detectLanguage } from "./lang.js";
 import * as store from "./store.js";
 
 const MODULE = "lookout";
+export const AUTOMOD_MODULE = "wemposclaude-automod";
 /** Is there a row that says Lookout is on? It starts off, so no row means off. */
 export const LOOKOUT_ON_SQL = `FROM instance_modules WHERE id = '${MODULE}' AND enabled = 1`;
 const DAY = 86400;
@@ -189,11 +192,12 @@ async function readPosts(env, at) {
     ? await catchUp(env, budget, new Set(read.map(({ postId }) => postId)), at) : [];
 
   const verdicts = [...read, ...caughtUp];
-  const reported = await store.settle(database, verdicts.map((verdict) => ({ verdict, decision: decide(verdict) })), at);
+  const { reported, hidden } = await store.settle(database, verdicts.map((verdict) => ({ verdict, decision: decide(verdict) })), at, await isModuleOn(env, AUTOMOD_MODULE));
+  if (hidden.length) await updateSearchIndex(env, null, null, hidden);
   await store.unqueue(database, queued.map(({ id }) => Number(id)), at);
   await writeSetting(database, CURSOR_KEY, Math.max(cursor, ...fresh.map(({ id }) => Number(id))), at);
   if (raid) await raidHeadsUp(database, fresh.find((row) => row.readable), waiting, at);
-  return { read: verdicts.length, reported, pending: verdicts.filter(({ aiStatus }) => aiStatus === "pending").length, raid, neurons: budget.spent() - before };
+  return { read: verdicts.length, reported, hidden: hidden.length, pending: verdicts.filter(({ aiStatus }) => aiStatus === "pending").length, raid, neurons: budget.spent() - before };
 }
 
 /**
@@ -205,7 +209,7 @@ export async function isLookoutOn(env) {
   return Number(enabled) === 1 && isModuleOn(env, MODULE);
 }
 
-/** One minute's reading: { read, reported, pending, raid, neurons }, or null while it's off. */
+/** One minute's reading: { read, reported, hidden, pending, raid, neurons }, or null while it's off. */
 export async function runLookoutTick(env, at = nowSeconds()) {
   if (!(await isLookoutOn(env))) return null;
   const result = await readPosts(env, at);

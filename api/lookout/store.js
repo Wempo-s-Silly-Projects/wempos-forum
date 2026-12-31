@@ -22,10 +22,12 @@
 import { BOT_NAMES_SQL } from "../ai/bots.js";
 import { rows, wroteRow } from "../core/db.js";
 import { ROLE_MEMBER_DB } from "../core/roles.js";
+import { settleActivity, thesePosts } from "../core/holds.js";
 import { publicChainSql } from "../core/visibility.js";
-import { reportReason } from "./decide.js";
+import { isSureEnoughToHide, reportReason } from "./decide.js";
 
 const VERSION = "lookout/v1";
+const HIDDEN_LABEL = "wemposclaude:hidden";
 const RULES_KEPT = 8;
 const EVIDENCE_KEPT = 60;
 const MAX_RULES_CHARS = 2000;
@@ -89,7 +91,18 @@ export async function unqueue(database, ids, at) {
 
 // The AI takes seconds, and a post can be hidden or deleted in that time.
 // Whoever did that has dealt with it: no report and no note comes after.
-const STILL_READABLE_SQL = `EXISTS (SELECT 1 FROM posts p JOIN users u ON u.id = p.author_id WHERE p.id = ? AND ${READABLE_SQL})`;
+const stillReadableSql = (id) => `EXISTS (SELECT 1 FROM posts p JOIN users u ON u.id = p.author_id WHERE p.id = ${id} AND ${READABLE_SQL})`;
+const STILL_READABLE_SQL = stillReadableSql("?");
+// Only the words the AI read, and not when an admin let those same words
+// stand: by letting go of this hold before, or by approving the post.
+const HIDE_SQL = `UPDATE posts SET visibility = 'hidden' WHERE id = ? AND body = ? AND staged_at IS NULL AND ${stillReadableSql("posts.id")} ` +
+  "AND NOT EXISTS (SELECT 1 FROM mod_holds h WHERE h.target_kind IN ('post', 'reply') AND h.target_id = posts.id AND h.holder_kind = 'wemposclaude' " +
+  "AND h.released_at >= COALESCE(posts.edited_at, 0)) " +
+  "AND NOT EXISTS (SELECT 1 FROM post_approvals pa WHERE pa.post_id = posts.id AND pa.status = 'approved' AND pa.decided_at >= COALESCE(posts.edited_at, 0))";
+const HOLD_SQL = "INSERT OR IGNORE INTO mod_holds (target_kind, target_id, holder_kind, created_at) " +
+  "SELECT CASE WHEN parent_id IS NULL THEN 'post' ELSE 'reply' END, id, 'wemposclaude', ? FROM posts WHERE id = ? AND changes() = 1";
+const JUST_HIDDEN_SQL = "EXISTS (SELECT 1 FROM mod_holds WHERE target_kind IN ('post', 'reply') AND target_id = ? AND holder_kind = 'wemposclaude' " +
+  "AND created_at = ? AND released_at IS NULL)";
 const REPORT_COLUMNS = "INSERT INTO automod_actions (actor, action, target_type, target_id, target_user_id, reason, created_at) ";
 // One report per post, except when an edit made since then brings a different
 // kind of problem than Lookout already flagged.
@@ -101,7 +114,7 @@ const REPORT_SQL = REPORT_COLUMNS +
 const VERDICT_SQL =
   "INSERT INTO lookout_verdicts (post_id, author_id, lang, text_hash, rules, screen, judge, ai_status, flagged_kind, " +
   "flag_score, reported, raid, version, posted_at, read_at, flagged_at) " +
-  `SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${STILL_READABLE_SQL} ` +
+  `SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE (${STILL_READABLE_SQL} OR ${JUST_HIDDEN_SQL}) ` +
   "ON CONFLICT(post_id) DO UPDATE SET " +
   "lang = CASE WHEN excluded.lang = 'und' THEN lookout_verdicts.lang ELSE excluded.lang END, text_hash = excluded.text_hash, rules = excluded.rules, " +
   "screen = excluded.screen, judge = excluded.judge, ai_status = excluded.ai_status, " +
@@ -124,21 +137,42 @@ const judgeJson = (judge) => judge && JSON.stringify({
   top: judge.top, p: Object.fromEntries(Object.entries(judge.probabilities).map(([kind, value]) => [kind, rounded(value, 3)])),
 });
 
-const reportStatement = (database, { verdict, decision }, at) => database.prepare(REPORT_SQL)
-  .bind(verdict.postId, verdict.authorId, reportReason(verdict, decision, at), at, verdict.postId, verdict.postId, decision.kind);
+/** Hides one post for WemposClaude. Each statement after the first only if the one before it did something. */
+const hideStatements = (database, { verdict, decision }, at) => [
+  database.prepare(HIDE_SQL).bind(verdict.postId, verdict.text),
+  database.prepare(HOLD_SQL).bind(at, verdict.postId),
+  database.prepare(REPORT_COLUMNS + "SELECT 'AutoMod', 'hide', 'post', ?, ?, ?, ? WHERE changes() = 1")
+    .bind(verdict.postId, verdict.authorId, reportReason(verdict, decision, at, { asWemposClaude: true, hides: true }), at),
+  database.prepare("INSERT INTO notifications (user_id, created_at, label) SELECT ?, ?, ? WHERE changes() = 1").bind(verdict.authorId, at, HIDDEN_LABEL),
+  settleActivity(database, thesePosts([verdict.postId])),
+];
+
+const reportStatement = (database, { verdict, decision }, at, asWemposClaude) => database.prepare(REPORT_SQL)
+  .bind(verdict.postId, verdict.authorId, reportReason(verdict, decision, at, { asWemposClaude }), at, verdict.postId, verdict.postId, decision.kind);
 
 const verdictStatement = (database, { verdict, decision }, at) => database.prepare(VERDICT_SQL).bind(
   verdict.postId, verdict.authorId, verdict.lang, verdict.hash, rulesJson(verdict.rules), verdict.screen, judgeJson(verdict.judge),
   verdict.aiStatus, decision?.kind ?? null, decision ? Math.min(1, Math.max(0, decision.score)) : null, decision ? 1 : 0,
-  verdict.raid ? 1 : 0, VERSION, verdict.postedAt, at, decision ? at : null, verdict.postId,
+  verdict.raid ? 1 : 0, VERSION, verdict.postedAt, at, decision ? at : null, verdict.postId, verdict.postId, at,
 );
 
-/** One batch, so all of it or nothing. A post's report goes before its verdict: it looks at what was flagged last time. */
-async function saveTogether(database, items, at) {
-  const filed = items.filter(({ decision }) => decision).map((item) => reportStatement(database, item, at));
+/**
+ * One batch, so all of it or nothing. Hiding goes first: a post that got hidden
+ * can't be read any more, so it gets no report on top. A post's report goes
+ * before its verdict: it looks at what was flagged last time.
+ */
+async function saveTogether(database, items, at, mayHide) {
+  const flagged = items.filter(({ decision }) => decision);
+  const sure = mayHide ? flagged.filter(({ verdict }) => isSureEnoughToHide(verdict)) : [];
+  const hides = sure.map((item) => hideStatements(database, item, at));
+  const filed = flagged.map((item) => reportStatement(database, item, at, mayHide));
   const kept = items.map((item) => verdictStatement(database, item, at));
-  const results = await database.batch([...filed, ...kept]);
-  return results.slice(0, filed.length).filter(wroteRow).length;
+  const results = await database.batch([...hides.flat(), ...filed, ...kept]);
+  const filedFrom = hides.flat().length;
+  return {
+    hidden: sure.filter((item, index) => wroteRow(results[index * (filedFrom / hides.length)])).map(({ verdict }) => verdict.postId),
+    reported: results.slice(filedFrom, filedFrom + filed.length).filter(wroteRow).length,
+  };
 }
 
 /**
@@ -153,14 +187,16 @@ async function letGo(database, ids, error) {
 
 /**
  * Files a report for each { verdict, decision } that has a decision, and keeps
- * every verdict. Answers how many reports are new. All in one batch, because
+ * every verdict. With `mayHide` it hides the very sure ones instead. Answers
+ * { reported, hidden }: how many reports are new, and the ids it hid. All in one batch, because
  * the free plan gives a run 50 database calls and a batch counts as one. When
  * that breaks it halves the batch until the post it breaks on is alone, tries
  * that one twice, and saves the rest.
  */
-export async function settle(database, items, at) {
+export async function settle(database, items, at, mayHide = false) {
   let groups = items.length ? [items] : [];
   let reported = 0;
+  const hidden = [];
   let triedAlone = null;
   let problem = null;
   const stuck = [];
@@ -168,7 +204,9 @@ export async function settle(database, items, at) {
     if (tries === MAX_SAVE_TRIES) throw problem;
     const [group, ...rest] = groups;
     try {
-      reported += await saveTogether(database, group, at);
+      const saved = await saveTogether(database, group, at, mayHide);
+      reported += saved.reported;
+      hidden.push(...saved.hidden);
       groups = rest;
     } catch (error) {
       problem = error;
@@ -184,7 +222,7 @@ export async function settle(database, items, at) {
     }
   }
   if (stuck.length) await letGo(database, stuck, problem);
-  return reported;
+  return { reported, hidden };
 }
 
 /** Tells staff about something bigger than one post. On nobody's record. */

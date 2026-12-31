@@ -24,7 +24,8 @@
 // stored). A rule alone reports only when it's near-certain (a valid card
 // number, an explicit threat); weaker hits only send the post to the judge.
 // The screen only decides who gets judged.
-export const LINES = Object.freeze({ ruleReport: 0.85, ruleEscalate: 0.5, screenEscalate: 0.3, judgeReport: 0.6 });
+// Hiding (as WemposClaude, the automod) takes a much surer judge than reporting.
+export const LINES = Object.freeze({ ruleReport: 0.85, ruleEscalate: 0.5, screenEscalate: 0.3, judgeReport: 0.6, judgeHide: 0.9 });
 
 // Personal info by their numbers alone, whatever the judge thinks.
 const HARD_NUMBERS = Object.freeze(["payment-card", "iban", "us-ssn"]);
@@ -47,23 +48,28 @@ export function decide({ judge, rules }) {
   return [...byJudge, ...byRule].reduce((best, next) => (best && best.score >= next.score ? best : next), null);
 }
 
+/** Sure enough to hide the post until an admin looks? Of the rules only the hard numbers may, because the others can't tell a joke. */
+export const isSureEnoughToHide = ({ judge, rules }) =>
+  Boolean(judge) && judge.top !== "ok" && judge.probabilities[judge.top] >= LINES.judgeHide ||
+  rules.some(({ rule, score }) => HARD_NUMBERS.includes(rule) && score >= LINES.ruleReport);
+
 /** Worth the dearer model: the screen or a rule finds it risky. */
 export const needsJudge = ({ rules, screen }) =>
   (screen !== null && screen >= LINES.screenEscalate) || rules.some(({ score }) => score >= LINES.ruleEscalate);
 
 /** What staff read in the queue. The evidence in it is already masked. */
-export function reportReason(verdict, decision, at) {
+export function reportReason(verdict, decision, at, { asWemposClaude = false, hides = false } = {}) {
   const minutes = Math.max(0, Math.round((at - verdict.postedAt) / 60));
   const rules = verdict.rules.filter(({ score }) => score >= LINES.ruleEscalate).slice(0, RULES_SHOWN)
     .map(({ rule, evidence }) => `${rule} (${evidence})`).join("; ");
   const reason = [
-    `Lookout: ${KIND_WORDS[decision.kind]} ${percent(decision.score)} via ${decision.why}`,
+    `${asWemposClaude ? "WemposClaude" : "Lookout"}: ${KIND_WORDS[decision.kind]} ${percent(decision.score)} via ${decision.why}`,
     rules && "rules: " + rules,
     verdict.screen !== null && "screen " + percent(verdict.screen),
     "language " + verdict.lang,
     `read ${minutes} min after posting`,
     verdict.raid && "raid mode (shortened AI input)",
-    "report only, an admin decides",
+    hides ? "hidden until an admin decides" : "report only, an admin decides",
   ].filter(Boolean).join(" · ");
   return reason.length > MAX_REASON ? reason.slice(0, MAX_REASON - 3) + "..." : reason;
 }
