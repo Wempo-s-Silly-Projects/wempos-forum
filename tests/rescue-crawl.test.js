@@ -312,7 +312,7 @@ test("the code on the front page, in a file or in a meta tag opens the crawl; no
 test("start wants a yes and a real address; verify says what is wrong with the forum", async (t) => {
   const w = await world(t);
   assert.equal(await w.code(await w.ask("verify")), "import_crawl_none");
-  assert.equal(await w.code(await w.ask("start", { address: BASE })), "consent_required");
+  assert.equal(await w.code(await w.ask("start", { address: BASE })), "import_consent_required");
   assert.equal(await w.code(await w.ask("start", { address: "https://169.254.169.254/", consent: CONSENT })), "import_crawl_address");
   const { code } = await w.start();
   w.forum.sign = SIGN(code);
