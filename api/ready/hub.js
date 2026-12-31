@@ -26,7 +26,7 @@
 // Looks run in alarms: there is never more than one alarm running, and one set
 // while it runs starts right after it.
 import { withRequestDb } from "../core/db.js";
-import { buildPicture, buildReady } from "./build.js";
+import { buildFurther, buildPicture, buildReady, buildWhole } from "./build.js";
 import { wordMention } from "./mentions.js";
 import { Publisher } from "./publisher.js";
 import { forumSource } from "./source.js";
@@ -104,6 +104,8 @@ export function readyPublisher(answerRequest, targetOf) {
       return reply;
     }
 
+    #askJson = async (kind, body) => (await this.#ask(kind, body))?.json() ?? null;
+
     #open() {
       this.#publisher ??= new Publisher({
         store: objectStore(this.ctx.storage),
@@ -113,7 +115,10 @@ export function readyPublisher(answerRequest, targetOf) {
         atOnce: MAKERS,
         report: say,
         build: {
-          page: async (address) => (await this.#ask("page", address))?.json() ?? null,
+          page: (address) => buildWhole(address, {
+            page: (one) => this.#askJson("page", one),
+            further: (addresses) => this.#askJson("further", addresses.join("\n")),
+          }),
           picture: async (address) => {
             const reply = await this.#ask("picture", address);
             return reply && { path: address.split("?")[0], type: reply.headers.get("Content-Type"), body: new Uint8Array(await reply.arrayBuffer()) };
@@ -124,8 +129,8 @@ export function readyPublisher(answerRequest, targetOf) {
     }
 
     async #make(kind, address) {
-      if (kind === "page") {
-        const made = await buildReady(address, this.env, this.#answer);
+      if (kind !== "picture") {
+        const made = kind === "page" ? await buildReady(address, this.env, this.#answer) : await buildFurther(address.split("\n"), this.env, this.#answer);
         return made ? Response.json(made) : new Response(null, { status: NOTHING });
       }
       const made = await buildPicture(address, this.env, this.#answer);
@@ -140,7 +145,7 @@ export function readyPublisher(answerRequest, targetOf) {
     /** Only this Worker's own code can call these; no address on the web leads here. */
     async fetch(request) {
       const { pathname } = new URL(request.url);
-      if (pathname === "/page" || pathname === "/picture") {
+      if (["/page", "/further", "/picture"].includes(pathname)) {
         try {
           return await this.#make(pathname.slice(1), await request.text());
         } catch (error) {

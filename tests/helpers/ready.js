@@ -21,7 +21,7 @@
 // made-up place takes them.
 import { readFileSync } from "node:fs";
 import worker from "../../worker.js";
-import { buildPicture, buildReady } from "../../api/ready/build.js";
+import { buildFurther, buildPicture, buildReady, buildWhole } from "../../api/ready/build.js";
 import { Publisher } from "../../api/ready/publisher.js";
 import { forumSource } from "../../api/ready/source.js";
 import { forum } from "./forum.js";
@@ -79,7 +79,10 @@ export async function readyForum({ pagesPerLook = 500 } = {}) {
   const store = memoryStore();
   const stamp = { value: "1" };
   const make = {
-    page: (address) => buildReady(address, f.env, answer, Math.floor(clock.now / 1000)),
+    page: (address) => buildWhole(address, {
+      page: (one) => buildReady(one, f.env, answer, Math.floor(clock.now / 1000)),
+      further: (addresses) => buildFurther(addresses, f.env, answer),
+    }),
     picture: (address) => buildPicture(address, f.env, answer),
   };
   const open = () => new Publisher({

@@ -44,7 +44,7 @@ async function smallForum(options) {
 test("every public page gets a file, and a new post shows up", async () => {
   const f = await smallForum();
   assert.deepEqual(f.problems, []);
-  for (const path of ["/index.html", "/posts/10.html", "/ready/more/10.json", "/posts/20.html", "/c/help.html", "/users/Ann.html", "/feed.xml", "/sitemap.xml", "/rules.html"]) assert.ok(f.place.up.has(path), path);
+  for (const path of ["/index.html", "/posts/10.html", "/ready/more/10.json", "/posts/20.html", "/c/help.html", "/users/Ann.html", "/feed.xml", "/sitemap.xml", "/robots.txt", "/llms.txt", "/rules.html"]) assert.ok(f.place.up.has(path), path);
   for (const id of [10, 11, 12, 20, 30]) assert.ok(isUp(f, id), String(id));
   write(f, 40, BOB, { board: "help" });
   await f.settle();
@@ -129,6 +129,23 @@ test("a place that's down, a crash, and a lost file never leave something up", a
   write(f, 70, BOB);
   await f.settle();
   for (const id of [10, 20, 70]) assert.ok(isUp(f, id), String(id));
+});
+
+test("a page that couldn't be made is tried again later", async () => {
+  const f = await smallForum();
+  const { page } = f.make;
+  f.make.page = (address) => (address === "/posts/40" ? Promise.reject(new Error("D1 is down")) : page(address));
+  write(f, 40, ANN);
+  let { again } = await f.look();
+  while (again !== null && again < 100_000) {
+    f.clock.now += again;
+    ({ again } = await f.look());
+  }
+  assert.ok(!f.place.up.has("/posts/40.html") && again > 0);
+  f.make.page = page;
+  f.clock.now += again;
+  await f.settle();
+  assert.ok(f.place.up.has("/posts/40.html"));
 });
 
 test("a change the log doesn't explain takes everything away", async () => {

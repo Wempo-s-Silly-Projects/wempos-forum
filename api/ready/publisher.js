@@ -45,12 +45,13 @@ const FRESH_WAIT_MS = 30_000; // new posts are published together
 // owner-config.js). A page made sooner could be made by the old ones, and
 // nothing would ever take it away.
 const SETTLE_MS = 35_000;
+const RETRY_PAGE_MS = 10 * 60_000;
 const HASH_CHARS = 32;
 const PICTURE = "picture";
 
 const encoder = new TextEncoder();
 const bytesOf = (body) => (typeof body === "string" ? encoder.encode(body) : body);
-const newState = () => ({ seen: null, gen: null, stamp: "", wanted: [], isUp: true, upAt: 0, filledAt: 0, restUntil: 0 });
+const newState = () => ({ seen: null, gen: null, stamp: "", wanted: [], isUp: true, upAt: 0, filledAt: 0, restUntil: 0, failed: [], retryAt: 0 });
 
 function has(sorted, wanted) {
   let [low, high] = [0, sorted.length - 1];
@@ -143,7 +144,7 @@ export class Publisher {
     const again = new Set([...gone].map((path) => this.#files.get(path).page).filter((page) => page !== PICTURE));
     for (const path of gone) this.#files.delete(path);
     Object.assign(state, { seen: head?.id ?? null, gen: head?.gen ?? null, stamp });
-    if (all) Object.assign(state, { wanted: [], filledAt: 0, restUntil: isFirst ? 0 : this.now() + SETTLE_MS });
+    if (all) Object.assign(state, { wanted: [], failed: [], filledAt: 0, restUntil: isFirst ? 0 : this.now() + SETTLE_MS });
     else {
       const behind = rows.flatMap(pagesOf);
       if (gone.size || behind.length) this.#want([...new Set([...behind, ...again])], true);
@@ -250,6 +251,15 @@ export class Publisher {
   async look() {
     await this.#load();
     const state = this.#state;
+    if (state.failed.length && state.retryAt <= this.now()) {
+      this.#want(state.failed);
+      state.failed = [];
+    }
+    const result = await this.#look(state);
+    return result.again === null && state.failed.length ? { ...result, again: Math.max(0, state.retryAt - this.now()) } : result;
+  }
+
+  async #look(state) {
     const first = await this.#catchUp();
     if (first.gone.size || !state.isUp) await this.#publish(first.gone);
     else await this.store.save(state, this.#files, new Set());
@@ -276,6 +286,8 @@ export class Publisher {
           await this.#make(address, made[index].value, changed);
         } catch (error) {
           this.report(`making ${address} failed`, error);
+          state.failed.push(address);
+          state.retryAt = this.now() + RETRY_PAGE_MS;
         }
       }
     }

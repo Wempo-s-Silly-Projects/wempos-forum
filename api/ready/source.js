@@ -30,7 +30,7 @@ import { SITE_LOCK_SETTING, siteCanLock } from "../site-lock.js";
 const MOST_CHANGES = 2_000;
 const KEEP_CHANGES_SECONDS = 86_400;
 const MOST_PROFILES = 2_000;
-const PLAIN = Object.freeze(["/", "/feed.xml", "/sitemap.xml", "/tags", "/rules", "/about", "/terms", "/privacy", "/copyright"]);
+const PLAIN = Object.freeze(["/", "/feed.xml", "/sitemap.xml", "/robots.txt", "/llms.txt", "/tags", "/rules", "/about", "/terms", "/privacy", "/copyright"]);
 
 /** Whether guests may read at all right now. Read fresh; unsure means no. */
 async function isOpenForGuests(env) {

@@ -22,7 +22,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import worker from "../worker.js";
-import { buildReady } from "../api/ready/build.js";
+import { buildFurther, buildReady, buildWhole } from "../api/ready/build.js";
 import { wordMention } from "../api/ready/mentions.js";
 import { ANN, BLOCKED, BOB, forum } from "./helpers/forum.js";
 
@@ -36,7 +36,15 @@ async function readyForum() {
     : new Response(INDEX, { headers: { "Content-Type": "text/html; charset=utf-8" } })) };
   const later = [];
   const answer = (request) => worker.fetch(request, f.env, { waitUntil: (task) => later.push(task) });
-  return { ...f, build: (address) => buildReady(address, f.env, answer, 1000), settle: () => Promise.all(later) };
+  // How many questions each run asked the database.
+  const asked = [];
+  const { prepare } = f.env.FORUM_DB;
+  f.env.FORUM_DB.prepare = function counted(...args) {
+    asked[asked.length - 1] += 1;
+    return prepare.apply(this, args);
+  };
+  const run = (make) => (what) => { asked.push(0); return make(what, f.env, answer, 1000); };
+  return { ...f, asked, build: (address) => buildWhole(address, { page: run(buildReady), further: run(buildFurther) }), settle: () => Promise.all(later) };
 }
 const bootOf = (body) => JSON.parse(/id="boot-data">([\s\S]*?)<\/script>/.exec(body)[1]);
 
@@ -73,6 +81,26 @@ test("older replies and replies to replies come along in one more file", async (
   const ids = [...Object.values(bootOf(files[0].body)), ...Object.values(more)].flatMap(({ b }) => (JSON.parse(b).replies ?? []).map(({ id }) => id));
   assert.equal(new Set(ids).size, 80);
   assert.ok(more["/api/posts/12/replies"] && mentions.includes(100));
+});
+
+test("a very long thread is made in several runs, none with more questions than a free Worker may ask", async () => {
+  const f = await readyForum();
+  f.post(10, ANN);
+  for (let id = 11; id <= 410; id += 1) f.post(id, BOB, { parent: 10 });
+  for (let id = 11; id <= 410; id += 10) f.post(id + 1000, ANN, { parent: id });
+  const { files, mentions } = await f.build("/posts/10");
+  const ids = [bootOf(files[0].body), JSON.parse(files[1].body)].flatMap((answers) => Object.values(answers)).flatMap(({ b }) => (JSON.parse(b).replies ?? []).map(({ id }) => id));
+  assert.equal(new Set(ids).size, 440);
+  assert.ok(mentions.includes(11) && mentions.includes(1401));
+  assert.ok(f.asked.length > 3);
+  assert.ok(Math.max(...f.asked) <= 45, f.asked.join());
+});
+
+test("an answer that failed isn't taken for a page that doesn't exist", async () => {
+  const f = await readyForum();
+  f.post(10, ANN);
+  f.env.FORUM_DB.prepare = () => { throw new Error("D1 is down"); };
+  await assert.rejects(f.build("/posts/10"));
 });
 
 test("nothing is made for what a guest can't open", async () => {

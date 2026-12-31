@@ -43,6 +43,8 @@ const PICTURE_TYPE = /^image\/(?:png|jpeg|webp|gif)$/;
 const FEED = /\.(?:xml|txt)$/;
 const SHORTCODE = /:([a-z0-9_]{2,32}):/g;
 const MOST_FURTHER_PAGES = 200;
+const FURTHER_PER_RUN = 10; // about 3 questions each
+const moreAddress = (id) => `/ready/more/${id}.json`;
 const escapeIsland = (json) => json.replace(/[<>&\u2028\u2029]/g, (character) => "\\u" + character.charCodeAt(0).toString(16).padStart(4, "0"));
 
 /** The file an address is served from. Cloudflare serves /posts/1 from posts/1.html. */
@@ -56,6 +58,8 @@ function ask(address, env, answer, headers = HEADERS) {
 
 async function askJson(address, env, answer) {
   const reply = await ask(address, env, answer, { ...HEADERS, Accept: "application/json", "Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "cors", "Sec-Fetch-Dest": "empty" });
+  // Our own fault, not a "no": that shouldn't look like a page without a file.
+  if (reply.status >= 500) throw new Error(`${address} answered ${reply.status}`);
   if (reply.status !== 200 || !(reply.headers.get("Content-Type") ?? "").includes("json")) {
     await reply.body?.cancel();
     return null;
@@ -63,23 +67,10 @@ async function askJson(address, env, answer) {
   return { s: 200, t: reply.headers.get("Content-Type"), b: await reply.text() };
 }
 
-/** Every further page of a thread: older replies, and the replies to its replies. */
-async function furtherReplies(id, first, env, answer) {
-  const found = {};
-  const waiting = first.repliesNextBefore ? [`/api/posts/${id}/replies?before=${first.repliesNextBefore}`] : [];
-  const under = (replies) => (replies ?? []).filter(({ subReplyCount }) => subReplyCount > 0).map((reply) => `/api/posts/${reply.id}/replies`);
-  waiting.push(...under(first.replies));
-  while (waiting.length && Object.keys(found).length < MOST_FURTHER_PAGES) {
-    const address = waiting.shift();
-    const entry = await askJson(address, env, answer);
-    if (!entry) return null;
-    found[address] = entry;
-    const page = JSON.parse(entry.b);
-    if (page.nextBefore) waiting.push(`${address.split("?")[0]}?before=${page.nextBefore}`);
-    waiting.push(...under(page.replies));
-  }
-  return found;
-}
+const under = (replies) => (replies ?? []).filter(({ subReplyCount }) => subReplyCount > 0).map((reply) => `/api/posts/${reply.id}/replies`);
+
+/** The further pages of a thread: older replies, and the replies to its replies. */
+const furtherOf = (id, first) => [...(first.repliesNextBefore ? [`/api/posts/${id}/replies?before=${first.repliesNextBefore}`] : []), ...under(first.replies)];
 
 const isHidden = (value) => Boolean(value) && typeof value === "object" && (value.visibility === "hidden" || Object.values(value).some(isHidden));
 
@@ -113,6 +104,7 @@ async function fediverseLink(address, env, entries) {
 
 async function page(address, env, answer, now) {
   const reply = await ask(address, env, answer);
+  if (reply.status >= 500) throw new Error(`${address} answered ${reply.status}`);
   if (reply.status !== 200 || !(reply.headers.get("Content-Type") ?? "").startsWith("text/html")) {
     await reply.body?.cancel();
     return null;
@@ -122,32 +114,48 @@ async function page(address, env, answer, now) {
   if (!island) return null;
   const all = JSON.parse(island[1]);
   const entries = Object.fromEntries(Object.entries(all).filter(([path]) => !NOT_SHARED.some((shape) => shape.test(path))));
+  const [, id] = /^\/posts\/(\d+)$/.exec(address) ?? [];
+  // boot-island.js leaves out an answer that failed.
+  const failed = ["/api/session", ...(id ? [`/api/posts/${id}`] : [])].find((path) => !entries[path]);
+  if (failed) throw new Error(`${address} came without ${failed}`);
   // One of its answers is a "not found" or a "no": then that's what this address is.
-  if (!entries["/api/session"] || Object.values(entries).some(({ s }) => s !== 200)) return null;
+  if (Object.values(entries).some(({ s }) => s !== 200)) return null;
   entries["/api/session"] = { ...entries["/api/session"], b: JSON.stringify({ ...JSON.parse(entries["/api/session"].b), user: null, csrfToken: null }) };
   // A banned member's page only says so. The Worker keeps answering that one.
   if (address.startsWith("/users/") && Object.values(entries).some(({ b }) => JSON.parse(b)?.banned)) return null;
-  const [, id] = /^\/posts\/(\d+)$/.exec(address) ?? [];
-  const first = id && JSON.parse(entries[`/api/posts/${id}`]?.b ?? "null");
+  const first = id && JSON.parse(entries[`/api/posts/${id}`].b);
   if (id && (!first || first.parent)) return null;
-  const more = first ? await furtherReplies(id, first, env, answer) : {};
-  if (!more) return null;
-  const texts = [...Object.entries(entries).filter(([path]) => path !== "/api/emoji").map(([, { b }]) => b), ...Object.values(more).map(({ b }) => b)];
-  if (entries["/api/emoji"]) entries["/api/emoji"] = emojiFor(entries["/api/emoji"], texts.join("\n"));
-  const data = [...Object.values(entries), ...Object.values(more)].map(({ b }) => JSON.parse(b));
+  const further = first ? furtherOf(id, first) : [];
+  const texts = Object.entries(entries).filter(([path]) => path !== "/api/emoji").map(([, { b }]) => b);
+  // The rest of a thread isn't read yet, so then every emoji comes along.
+  if (entries["/api/emoji"] && !further.length) entries["/api/emoji"] = emojiFor(entries["/api/emoji"], texts.join("\n"));
+  const data = Object.values(entries).map(({ b }) => JSON.parse(b));
   if (data.some(isHidden)) throw new Error(`${address}: a hidden post in a guest's page`);
-  const hasMore = Object.keys(more).length > 0;
-  const moreAddress = `/ready/more/${id}.json`;
-  const metas = [["ready", String(now)], ["ready-path", address], ...(hasMore ? [["ready-more", moreAddress]] : [])]
+  const metas = [["ready", String(now)], ["ready-path", address], ...(further.length ? [["ready-more", moreAddress(id)]] : [])]
     .map(([name, content]) => `<meta name="${name}" content="${escapeAttribute(content)}">`).join("") + await fediverseLink(address, env, entries);
   const body = html
     .replace(ISLAND, () => `<script type="application/json" id="boot-data">${escapeIsland(JSON.stringify(entries))}</script>`)
     .replace("</head>", () => metas + "</head>");
   if (!body.includes(metas) || !body.includes(ANCHOR)) return null;
   const mentions = mentionsOf(data, body.replace(ISLAND, ""));
-  const files = [{ path: filePath(address), type: HTML, body }];
-  if (hasMore) files.push({ path: moreAddress, type: JSON_FILE, body: JSON.stringify(more) });
-  return { files, mentions, pictures: picturesIn(data) };
+  return { files: [{ path: filePath(address), type: HTML, body }], mentions, pictures: picturesIn(data), further };
+}
+
+/** Some of a thread's further pages: { found: { address: answer }, further: the ones these lead to, mentions, pictures }. */
+export async function buildFurther(addresses, env, answer) {
+  const found = {};
+  const further = [];
+  for (const address of addresses) {
+    const entry = await askJson(address, env, answer);
+    if (!entry) return null;
+    found[address] = entry;
+    const { nextBefore, replies } = JSON.parse(entry.b);
+    if (nextBefore) further.push(`${address.split("?")[0]}?before=${nextBefore}`);
+    further.push(...under(replies));
+  }
+  const data = Object.values(found).map(({ b }) => JSON.parse(b));
+  if (data.some(isHidden)) throw new Error(`${addresses[0]}: a hidden post in a guest's page`);
+  return { found, further, mentions: mentionsOf(data, ""), pictures: picturesIn(data) };
 }
 
 async function feed(address, env, answer) {
@@ -160,7 +168,32 @@ async function feed(address, env, answer) {
   return { files: [{ path: address, type: reply.headers.get("Content-Type"), body }], mentions: mentionsOf(null, body), pictures: [] };
 }
 
-/** { files: [{ path, type, body }], mentions, pictures: [address with ?v=] } or null. */
+/**
+ * A page with everything that belongs to it, put together from several runs of
+ * the Worker, because one run may only ask the database 50 things. `run.page`
+ * is buildReady and `run.further` buildFurther, each in a run of its own.
+ * Answers { files: [{ path, type, body }], mentions, pictures: [address with ?v=] } or null.
+ */
+export async function buildWhole(address, run) {
+  const first = await run.page(address);
+  if (!first?.further?.length) return first;
+  const found = {};
+  const mentions = new Set(first.mentions);
+  const pictures = new Set(first.pictures);
+  let waiting = first.further;
+  while (waiting.length && Object.keys(found).length < MOST_FURTHER_PAGES) {
+    const made = await run.further(waiting.slice(0, FURTHER_PER_RUN));
+    if (!made) return null;
+    Object.assign(found, made.found);
+    for (const mention of made.mentions) mentions.add(mention);
+    for (const picture of made.pictures) pictures.add(picture);
+    waiting = [...waiting.slice(FURTHER_PER_RUN), ...made.further];
+  }
+  const id = address.split("/").at(-1);
+  return { files: [...first.files, { path: moreAddress(id), type: JSON_FILE, body: JSON.stringify(found) }], mentions: [...mentions], pictures: [...pictures] };
+}
+
+/** The page itself; `further` are the addresses its thread still needs (buildWhole). */
 export async function buildReady(address, env, answer, now = Math.floor(Date.now() / 1000)) {
   return FEED.test(address) ? feed(address, env, answer) : page(address, env, answer, now);
 }
