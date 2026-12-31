@@ -27,7 +27,8 @@ import { fixLinksPage, replaceTokens, rewriteKnownLinks } from "../api/import/li
 import { baseUsername, tagLabel, tagSlug, usernameCandidate } from "../api/import/names.js";
 import { csvCell, importReport, missingCsv } from "../api/import/report.js";
 import { createImportJob, recordMissing, writeMembers, writePlaces } from "../api/import/writer.js";
-import { reactionsLine, writePosts } from "../api/import/write-posts.js";
+import { writePosts } from "../api/import/write-posts.js";
+import { reactionsLine } from "../public/js/import-readers/compose.js";
 import { verifyPassword } from "../api/core/passwords.js";
 import { OWNER, forum } from "./helpers/forum.js";
 import { png } from "./helpers/png.js";

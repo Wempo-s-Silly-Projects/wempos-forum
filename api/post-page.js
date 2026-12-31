@@ -33,6 +33,7 @@ import { HttpError, json } from "./core/http.js";
 import { isReply, requireViewablePost } from "./core/post-access.js";
 import { blockBinds, openReplySql } from "./core/post-cards.js";
 import { POST_SELECT, countPostView, publicPost } from "./core/shapers.js";
+import { packedReplies } from "./packed/read.js";
 import { unpinAfterReading } from "./pin-options.js";
 import { pollFor } from "./polls.js";
 import { viewerMarksOn } from "./post-marks.js";
@@ -50,25 +51,32 @@ const readable = (alias, viewer, seeAll) => (seeAll
 
 async function replyPage(env, viewer, parent, { before = null, seeAll = false } = {}) {
   const filter = readable("p", viewer, seeAll);
-  const found = await rows(db(env).prepare(
-    `${POST_SELECT}WHERE p.parent_id = ?${before === null ? "" : " AND p.id < ?"}${filter.sql} ORDER BY p.id DESC LIMIT ${REPLIES_PAGE_SIZE + 1}`,
-  ).bind(viewer?.id ?? -1, Number(parent.id), ...(before === null ? [] : [before]), ...filter.binds));
+  const limit = REPLIES_PAGE_SIZE + 1;
+  const [live, packed] = await Promise.all([
+    rows(db(env).prepare(
+      `${POST_SELECT}WHERE p.parent_id = ?${before === null ? "" : " AND p.id < ?"}${filter.sql} ORDER BY p.id DESC LIMIT ${limit}`,
+    ).bind(viewer?.id ?? -1, Number(parent.id), ...(before === null ? [] : [before]), ...filter.binds)),
+    packedReplies(env, viewer, Number(parent.id), { before, limit, seeAll }),
+  ]);
+  const found = [...live, ...packed.rows].filter(({ id }) => packed.next === null || Number(id) >= packed.next)
+    .sort((a, b) => Number(b.id) - Number(a.id));
   const shown = found.slice(0, REPLIES_PAGE_SIZE);
   return {
     replies: shown.map((row) => publicPost(row, levelOf(parent) + 1)).reverse(),
-    nextBefore: found.length > REPLIES_PAGE_SIZE ? Number(shown.at(-1).id) : null,
+    packedCounts: packed.counts,
+    nextBefore: found.length > REPLIES_PAGE_SIZE ? Number(shown.at(-1).id) : packed.next,
   };
 }
 
 /** Adds how many replies each reply has. */
-async function withReplyCounts(env, viewer, replies, seeAll = false) {
+async function withReplyCounts(env, viewer, { replies, packedCounts }, seeAll = false) {
   if (!replies.length) return replies;
   const filter = readable("c", viewer, seeAll);
   const counted = await rows(db(env).prepare(
     `SELECT c.parent_id, COUNT(*) AS replies FROM posts c WHERE c.parent_id IN (SELECT value FROM json_each(?))${filter.sql} GROUP BY c.parent_id`,
   ).bind(JSON.stringify(replies.map(({ id }) => id)), ...filter.binds));
   const counts = new Map(counted.map((row) => [Number(row.parent_id), Number(row.replies)]));
-  return replies.map((reply) => ({ ...reply, subReplyCount: counts.get(reply.id) ?? 0 }));
+  return replies.map((reply) => ({ ...reply, subReplyCount: (counts.get(reply.id) ?? 0) + (packedCounts.get(reply.id) ?? 0) }));
 }
 
 const viewerOf = async (request, env) => (await readSession(request, env))?.user ?? null;
@@ -82,7 +90,7 @@ async function moreReplies(request, env, url, idText) {
   const [pictures, counted] = await Promise.all([
     visibleAttachments(env, viewer, page.replies.map(({ id }) => id)),
     // Nobody can reply to a reply's reply, so those have no count.
-    isReply(parent) ? page.replies : withReplyCounts(env, viewer, page.replies),
+    isReply(parent) ? page.replies : withReplyCounts(env, viewer, page),
   ]);
   const replies = counted.map((reply) => ({ ...reply, attachments: pictures.get(reply.id) ?? [] }));
   return json({ replies: await withPostNotices(env, viewer, replies), nextBefore: page.nextBefore });
@@ -98,7 +106,7 @@ async function pageAround(env, viewer, row, post) {
   ]);
   const [pictures, counted] = await Promise.all([
     visibleAttachments(env, viewer, [post.id, ...page.replies.map(({ id }) => id)]),
-    withReplyCounts(env, viewer, page.replies, seeAll),
+    withReplyCounts(env, viewer, page, seeAll),
   ]);
   const [{ notice }, ...replies] = await withPostNotices(env, viewer, [post, ...counted]);
   return {

@@ -27,7 +27,7 @@
 // A pack is gzip over lines of UTF-8 JSON:
 //   line 1   {"v":1,"parts":[[firstId, lastId, byteLength], ...]}
 //   line 2+  one thread, or one part of a long one, in the same order:
-//            {"root":10,"last":14,"count":4,"board":"general","tags":[2],
+//            {"root":10,"last":14,"count":4,"active":1100000000,"board":"general","tags":[2],
 //             "locked":1,"names":{"7":"mossy"},
 //             "posts":[[id, parentId, authorId, createdAt, editedAt, body, pictures?], ...]}
 //
@@ -37,7 +37,8 @@
 // - a reply's own replies come right after it (the order numberThread gives),
 //   so a page of replies is always together. Replies to the same post are in
 //   the order they were written.
-// "last" and "count" are about the whole thread, "posts" about this part.
+// "last", "count" and "active" (when it was last written to) are about the
+// whole thread, "posts" about this part.
 // Bodies are the text as the forum stores it, never HTML. Every post has its
 // author's id, so a ban, a block or an erased member can be checked on
 // reading. "pictures" is a list of picture ids, left out when there are none.
@@ -83,27 +84,31 @@ export function numberThread(posts, firstId) {
 const postRow = ({ id, parentId, authorId, createdAt, editedAt, body, pictures }) =>
   [id, parentId ?? 0, authorId, createdAt, editedAt ?? 0, body, ...(pictures?.length ? [pictures] : [])];
 
+/** One line of a pack: any object, and the ids it is about. */
+export const lineOf = (first, last, value) => ({ first, last, bytes: encoder.encode(JSON.stringify(value) + "\n") });
+
 function partLine(thread, posts) {
   const authors = [...new Set(posts.map(({ authorId }) => authorId))];
-  return encoder.encode(JSON.stringify({
+  return lineOf(posts[0].id, posts.at(-1).id, {
     root: thread.posts[0].id,
     last: thread.posts.at(-1).id,
     count: thread.posts.length,
+    active: thread.active,
     board: thread.board,
     ...(thread.tags?.length ? { tags: thread.tags } : {}),
     ...(thread.locked ? { locked: 1 } : {}),
     names: Object.fromEntries(authors.map((id) => [id, thread.names[id]])),
     posts: posts.map(postRow),
-  }) + "\n");
+  });
 }
 
-/** { board, tags, locked, names: { id: name }, posts } (numbered) as lines ready for a pack. */
+/** { board, tags, locked, active, names: { id: name }, posts } (numbered) as lines ready for a pack. */
 export function threadLines(thread) {
   const lines = [];
   let posts = [];
   let size = 0;
   const close = () => {
-    if (posts.length) lines.push({ first: posts[0].id, last: posts.at(-1).id, bytes: partLine(thread, posts) });
+    if (posts.length) lines.push(partLine(thread, posts));
     posts = [];
     size = 0;
   };
@@ -130,14 +135,18 @@ export async function packLines(lines) {
   return { first: lines[0].first, last: lines.at(-1).last, bytes: await gzipBytes(text) };
 }
 
-/** Packs threads as they come, in id order. add() and finish() answer the packs that are full. */
+/** Packs threads as they come, in id order. add(), addLines() and finish() answer the packs that are full. */
 export class PackWriter {
   #lines = [];
   #size = 0;
 
-  async add(thread) {
+  add(thread) {
+    return this.addLines(threadLines(thread));
+  }
+
+  async addLines(lines) {
     const packs = [];
-    for (const line of threadLines(thread)) {
+    for (const line of lines) {
       if (this.#lines.length && this.#size + line.bytes.length > PACK_TEXT_BYTES) packs.push(...await this.finish());
       this.#lines.push(line);
       this.#size += line.bytes.length;
@@ -156,8 +165,7 @@ export class PackWriter {
 
 const parseJson = (bytes) => JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes));
 
-function readPart(bytes, first, last) {
-  const part = parseJson(bytes);
+function readPart({ first, last, value: part }) {
   const posts = part.posts.map(([id, parentId, authorId, createdAt, editedAt, body, pictures = []]) => ({
     id, parentId: parentId || null, authorId, createdAt, editedAt: editedAt || null, body, pictures,
   }));
@@ -166,11 +174,14 @@ function readPart(bytes, first, last) {
     posts.every((post, index) => post.id === first + index && typeof post.body === "string" && isId(post.authorId) && post.pictures.every(isId) &&
       (post.id === part.root ? post.parentId === null : post.parentId >= part.root && post.parentId < post.id));
   if (!isSound) throw new Error("this pack is damaged.");
-  return { root: part.root, last: part.last, count: part.count, board: part.board, tags: part.tags ?? [], locked: part.locked === 1, names: part.names, posts };
+  return { root: part.root, last: part.last, count: part.count, active: part.active, board: part.board, tags: part.tags ?? [], locked: part.locked === 1, names: part.names, posts };
 }
 
-/** An opened pack: parts lists its [first, last] ids, part(id) reads the one with that post (null without). */
-export async function openPack(bytes) {
+/**
+ * An opened pack, whatever its lines hold: parts lists their [first, last] ids,
+ * and line(id) answers { first, last, value } of the one with that id, or null.
+ */
+export async function openLines(bytes) {
   const text = await gunzipCapped(bytes, MAX_PACK_TEXT_BYTES);
   if (!text) throw new Error("this pack is damaged.");
   const headerEnd = text.indexOf(NEWLINE);
@@ -185,9 +196,21 @@ export async function openPack(bytes) {
   if (start !== text.length) throw new Error("this pack is damaged.");
   return {
     parts: parts.map(({ first, last }) => [first, last]),
-    part(id) {
+    line(id) {
       const found = parts.find(({ first, last }) => first <= id && id <= last);
-      return found ? readPart(text.subarray(found.start, found.end), found.first, found.last) : null;
+      return found ? { first: found.first, last: found.last, value: parseJson(text.subarray(found.start, found.end)) } : null;
+    },
+  };
+}
+
+/** An opened pack of threads: part(id) reads the part with that post, null without. */
+export async function openPack(bytes) {
+  const pack = await openLines(bytes);
+  return {
+    parts: pack.parts,
+    part(id) {
+      const line = pack.line(id);
+      return line && readPart(line);
     },
   };
 }

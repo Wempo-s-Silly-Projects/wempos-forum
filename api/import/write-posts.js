@@ -38,54 +38,23 @@
 // A post: { sourceId, placeId, authorId, createdAt, editedAt, body, topicId,
 // replyToId, pinned, locked, reactions: [{ emoji, count }], images: [{ sourceId, url,
 // filename, size, contentType }], sourceTopicId, sourceTopicAliases }.
+import { composeBody, quoteLine } from "../../public/js/import-readers/compose.js";
 import { isTakenDownHash } from "../attachments.js";
 import { sha256Hex } from "../core/crypto.js";
 import { rows } from "../core/db.js";
 import { scanUpload } from "../core/image-scan.js";
 import { createAvatarVersion, imageChunks, imageDimensionsStatement, inspectImageUpload, sniffImageMime } from "../core/images.js";
 import { ROLE_OWNER_DB } from "../core/roles.js";
-import { maskSpoilers } from "../core/spoilers.js";
 import { indexInserts } from "../search-index.js";
 import { ROWS, Run, databaseBytes, lookup, rowsWritten, searchIndexOn, writeAll } from "./budget.js";
 import { DETAIL_MAX, missingStatement } from "./writer.js";
 
 const MAX_PICTURES = 3;
 const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
-const QUOTE_CHARS = 120;
 /** Posts whose authors and answers are looked up in one go. */
 const WINDOW = 200;
 /** Only staff see it, next to who locked a topic. */
 const LOCK_REASON = "closed on the old forum";
-
-// ---- text ----
-
-const oneLine = (text) => text.replace(/\s+/g, " ").trim();
-
-/** "> @name: the start of it". Spoilers are masked before the cut, so a quote never shows one. */
-function quoteLine({ author, body }) {
-  const text = oneLine(maskSpoilers(body));
-  return `> @${oneLine(author)}: ${text.length > QUOTE_CHARS ? text.slice(0, QUOTE_CHARS) + "…" : text}\n`;
-}
-
-/** "*reactions: 👍 12 · 🎉 3*", or "" without any. */
-export function reactionsLine(reactions) {
-  const parts = (reactions ?? [])
-    .filter((reaction) => typeof reaction?.emoji === "string" && reaction.emoji.trim() && reaction.count > 0)
-    .map(({ emoji, count }) => `${emoji.trim().replace(/\*/g, "")} ${Math.floor(count)}`);
-  return parts.length ? `*reactions: ${parts.join(" · ")}*` : "";
-}
-
-/**
- * The finished text, or null when there is nothing to show. A zero character
- * shows nothing, and SQLite takes a text that starts with one for empty.
- */
-function composeBody(post, quote, hasPictures) {
-  const reactions = reactionsLine(post.reactions);
-  const written = String(post.body ?? "").replaceAll("\0", "");
-  const main = written.trim() ? written : hasPictures ? "*(picture)*" : "";
-  const text = quote + main + (reactions ? "\n\n" + reactions : "");
-  return text.trim() ? text : null;
-}
 
 // ---- where things are ----
 

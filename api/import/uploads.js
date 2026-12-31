@@ -66,7 +66,7 @@ export function requireForumConsent(consent) {
   }
 }
 
-function readStart(body) {
+export function readStart(body) {
   const { source, oldSiteUrl } = body;
   if (!isUploaded(source)) refuse(400, "import_source", "pick where your community is now: phpBB, XenForo, Discourse, MyBB or Flarum.");
   const communityName = trimmed(body.communityName);
