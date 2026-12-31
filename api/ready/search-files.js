@@ -34,27 +34,28 @@
 // Every part has a number. Files under ready/search/ (names made from the
 // content, except the first two):
 //   index.json     which files make up the search now. Ask for it anew each time.
-//   t/<n>.json     what 16 parts say: { part: { i: thread, t: title, b: board, g: tags, p: [[post, author, at, text]] } }
-//   <hash>.bin     words -> parts with a weight. A word's file is picked by its first three letters.
-//                  Three tiers, as in a log-structured database: 0 is one file for the newest
-//                  48 parts, 1 is 64 files for the next 512, 2 is up to 1024 files for the rest.
-//                  A full tier is poured into the next one.
+//   t/<n>.json     what 8 parts say: { part: { i: thread, t: title, b: board, g: tags, p: [[post, author, at, text]] } }
+//   <hash>.bin     words -> parts, with a weight and whether the word is in the title. A word's
+//                  file is picked by its first three or four letters. Three tiers, as in a
+//                  log-structured database: 0 is one file for the newest 48 parts, 1 is 64 files
+//                  for the next 512, 2 is up to 1024 files for the rest. A full tier is poured
+//                  into the next one. Very common words in tier 2 have files of their own.
 //   <hash>.bin     also: the words by length (to find typos), which parts belong to an earlier
-//                  part's thread, and the dates of 1024 parts.
+//                  part's thread, the dates of 1024 parts, the size of 4096 parts.
 //
-// What a change touches: a new thread or reply rewrites index.json, one t/ file, one file of
-// dates and tier 0. A thread that is edited or removed is also cut out of each file of its tier
-// that holds one of its words. The search-state/ keys say which those are, so no other thread's
-// text is needed. Nothing of a removed post stays: its words, parts and dates are taken out,
-// and a word that only it had goes from the word lists too.
-// Measured (public files written, KB in all) with 1,000 and 14,900 real threads:
-//   new thread               4 files,   55 KB |   4 files,   34 KB (one in 48 pours tier 0: about 80 files, 60-115 KB)
-//   reply to an old thread   5 files,   16 KB |   5 files,   20 KB
-//   old thread removed      65 files,  494 KB | 112 files, 1,900 KB (most seen: 242 files, 3,300 KB)
+// What a change touches: a new thread or reply rewrites index.json, one t/ file, one file each
+// of dates and sizes, and tier 0. A thread that is edited or removed is also cut out of each file
+// of its tier that holds one of its words. The search-state/ keys say which those are, so no other
+// thread's text is needed. Nothing of a removed post stays: its words, parts, dates and sizes are
+// taken out, and a word that only it had goes from the word lists too.
+// Measured (public files written, KB in all) with 14,900 real threads, 2,683 files, 28 MB:
+//   new thread or reply      5 files,    33 KB (one in 48 pours tier 0: about 83 files, 60 KB)
+//   new thread removed       5 files,    48 KB
+//   old thread removed     136 files, 1,260 KB (most seen: 326 files, 2,850 KB)
 //
-// What a reader downloads for a first search (14,900 threads, compressed as Cloudflare does):
-// 160-220 KB for two or three words, 320-390 KB for a whole question as typed in a title, in
-// 15 to 30 requests. A later search only gets the files of words it has not seen.
+// What a reader downloads for a first search there (compressed as Cloudflare does): about 110-135 KB
+// for two or three words, 190-230 KB for a whole question, 190-240 KB when a word is misspelled,
+// in 20 to 32 requests. A later search only gets the files of words it has not seen.
 //
 // Fresh files: a <hash>.bin never changes, so it may be cached for ever. index.json and t/ are
 // fetched with cache "no-cache" (the server answers 304 when they are the same). The browser
