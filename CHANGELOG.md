@@ -12,6 +12,11 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Added
 
+- You can sign in to the forum's apps through the browser now. The app opens
+  the forum, you say yes there, and the app never sees your password. Settings
+  (security) lists the apps you signed in to, and you can sign each one out.
+  It's a module (`app-sign-in`), off until the owner switches it on, and needs
+  migration 0300 ([docs/native-clients.md](docs/native-clients.md#auth)).
 - People on a phone get a banner with a button to the forum's app, once there's
   an app to get. The owner puts the link in Site settings, one for Android and
   one for iPhone, and nobody sees the banner until then.

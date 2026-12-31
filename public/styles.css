@@ -2766,6 +2766,9 @@ mark.search-hit {
 .api-keys-name { flex: 1 1 100%; }
 .api-keys-scope { display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; }
 .api-keys-scope input { width: 1.1rem; height: 1.1rem; }
+.app-signin-panel { overflow-wrap: anywhere; }
+.app-signin-panel form { margin-bottom: 0.75rem; }
+.app-signin-code { font: 700 clamp(1.6rem, 8vw, 2.4rem) / 1.4 ui-monospace, monospace; letter-spacing: 0.08em; user-select: all; }
 .api-keys-list { display: grid; gap: 0.75rem; padding: 0; list-style: none; overflow-wrap: anywhere; }
 .member-search-row {
   padding: 0.6rem 0.75rem;

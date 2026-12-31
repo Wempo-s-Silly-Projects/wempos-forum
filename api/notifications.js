@@ -120,10 +120,11 @@ const labelActorHiddenSql = (prefix, suffix) =>
 
 // Members see a post-targeted row only while they could view the post
 // itself (the reply, its parent and root public, author unbanned, no block
-// pair). Its label and the unread badge go with it.
+// pair). Its label and the unread badge go with it. Removal requests
+// (takeitdown:) are the desk's, also in an app without the admin tools.
 const MEMBER_ROW_FILTER =
   "((n.reply_id IS NULL AND NOT " + labelActorHiddenSql(CHAT_MENTION_PREFIX, CHAT_MENTION_SUFFIX) +
-  " AND NOT " + labelActorHiddenSql(INVITE_JOIN_PREFIX, INVITE_JOIN_SUFFIX) + ") OR " + viewablePostSql("n.reply_id") + ")";
+  " AND NOT " + labelActorHiddenSql(INVITE_JOIN_PREFIX, INVITE_JOIN_SUFFIX) + " AND COALESCE(n.label, '') NOT LIKE 'takeitdown:%') OR " + viewablePostSql("n.reply_id") + ")";
 const NOTIFICATION_SELECT_FILTERED =
   NOTIFICATION_COLUMNS + " AND " + MEMBER_ROW_FILTER + " ORDER BY n.id DESC LIMIT " + NOTIFICATIONS_PER_USER;
 const memberBinds = (userId) => [userId, ...Array(VIEWABLE_POST_BINDS).fill(userId)];
