@@ -20,6 +20,7 @@
 
 // scripts/lock-prints.js decides which package updates a test may sit out.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { installed, readLock } from "../scripts/lock-prints.js";
 import { packageAt } from "../scripts/package-paths.js";
@@ -125,6 +126,8 @@ test("a lockfile that can't be read this way gives no answer, and a gap in it co
   assert.equal(readLock(LOCK.replace("'9.0'", "'10.0'")), null);
   assert.equal(readLock(LOCK.replace("  .:\n", "  other:\n    {}\n\n  .:\n")), null);
   assert.equal(readLock("not a lockfile"), null);
+  assert.equal(readLock(readFileSync(new URL("../pnpm-lock.yaml", import.meta.url), "utf8")), null, "the repo's own file is JSON since pnpm 13");
+  assert.deepEqual(lockOf(LOCK.replace("'9.0'", "'13.0'")).names, NAMES, "pnpm 13's copy in node_modules");
   const gap = LOCK.replace("  deep@1.0.0: {}\n\n", "");
   assert.notEqual(lockOf(gap).print("@s/one"), lockOf(gap.replace("sha512-f", "sha512-x")).print("@s/one"));
 });

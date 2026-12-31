@@ -22,9 +22,11 @@
 // counts for what uses it. A package stands for itself and everything it
 // brings along: the hash changes when any of those does.
 //
-// Reads the layout of lockfile version 9 and nothing else. With any other, or
-// when something in it doesn't add up, there is no answer, and the caller goes
-// by the whole file.
+// Reads the layout of lockfile version 9 and nothing else. pnpm 13 still writes
+// its own copy in node_modules that way and only calls it 13.0 (13.0.0-alpha.1,
+// 12-31); the pnpm-lock.yaml in the repo is JSON there. With any other layout,
+// or when something in it doesn't add up, there is no answer, and the caller
+// goes by the whole file.
 
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -61,7 +63,7 @@ function brings(entry) {
 
 export function readLock(text) {
   const parts = blocks(text, 0);
-  if (parts?.get("lockfileVersion") !== "'9.0'") return null;
+  if (!["'9.0'", "'13.0'"].includes(parts?.get("lockfileVersion"))) return null;
   const section = (name, depth) => blocks((parts.get(name) ?? "").replace(/^\n/, ""), depth);
   const [importers, packages, snapshots] = [section("importers", 2), section("packages", 2), section("snapshots", 2)];
   if (!importers || !packages || !snapshots || importers.size !== 1) return null;
