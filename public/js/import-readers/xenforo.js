@@ -118,7 +118,10 @@ function xenforoPassword(row) {
   if (!engine) return {};
   const fields = serializedText(str(row.data));
   const hash = fields.get("hash") ?? fields.get("token") ?? "";
-  return withPasswordHash(hash, engine, hash.startsWith("$2") ? {} : { salt: fields.get("salt") ?? "" });
+  const { passwordHash } = withPasswordHash(hash, engine, hash.startsWith("$2") ? {} : { salt: fields.get("salt") ?? "" });
+  // SMF's hash has the name in it, as it was there.
+  const name = engine === "smf" ? fields.get("username") : undefined;
+  return passwordHash ? { passwordHash: { ...passwordHash, ...(name ? { name } : {}) } } : {};
 }
 
 /** XenForo-style URL slug: "My First Thread!" -> "my-first-thread". */
