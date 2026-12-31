@@ -73,11 +73,11 @@ export async function sealInObject(request, env, keys = PEPPER_COPY_KEYS) {
   return new Response(await sealPepper(env.PASSWORD_PEPPER, keys, new URL(request.url).hostname));
 }
 
-// A copy of the forum without the object (a preview) seals right here.
-async function sealedCopy(env, keys, site) {
-  const request = new Request(`http://${site}${SEAL_PATH}`);
+// A forum without the object (a preview) makes no copy: sealing here could be
+// cut off halfway with a page that says nothing useful.
+async function sealedCopy(env, site) {
   try {
-    const reply = env.ANUBIS ? await env.ANUBIS.getByName(SEALER_NAME).fetch(request) : await sealInObject(request, env, keys);
+    const reply = await env.ANUBIS.getByName(SEALER_NAME).fetch(new Request(`http://${site}${SEAL_PATH}`));
     if (reply.ok) return await reply.arrayBuffer();
   } catch (error) {
     // Only the kind of error: nothing that was being sealed may reach a log.
@@ -94,7 +94,7 @@ export const pepperCopyRoutes = (keys) => routesFrom([{
     await rateLimit(request, env, "password-change", String(user.id));
     if (!isValidPasswordPepper(env.PASSWORD_PEPPER)) throw new HttpError(503, "this site has no password pepper set, so there's nothing to save.");
     const site = new URL(request.url).hostname;
-    const sealed = await sealedCopy(env, keys, site);
+    const sealed = await sealedCopy(env, site);
     noteStaffAction(request, user.id);
     return new Response(sealed, {
       headers: {

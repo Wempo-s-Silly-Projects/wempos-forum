@@ -22,7 +22,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Decrypter, generateIdentity, identityToRecipient } from "age-encryption";
@@ -47,6 +48,7 @@ const open = async (sealed, secretKey = identity) => {
 async function setup(keys = [key], pepper = PEPPER) {
   const f = await forum();
   f.env.PASSWORD_PEPPER = pepper;
+  f.env.ANUBIS = { getByName: () => ({ fetch: (request) => sealInObject(request, f.env, keys) }) };
   const routes = pepperCopyRoutes(keys);
   const ask = async (userId, method = "GET", address = ADDRESS) => {
     const { setCookie } = await createSession(new Request(address), f.env, userId);
@@ -121,8 +123,8 @@ test("a stop halfway says there's no copy, and the pepper is in no log, error or
     async () => { throw new Error(`Durable Object exceeded its CPU time limit ${PEPPER}`); },
     async () => new Response(new ReadableStream({ start: (stream) => stream.error(new Error(PEPPER)) })),
   ];
-  for (const fetch of broken) {
-    env.ANUBIS = { getByName: () => ({ fetch }) };
+  for (const binding of [undefined, ...broken.map((fetch) => ({ getByName: () => ({ fetch }) }))]) {
+    env.ANUBIS = binding;
     await assert.rejects(ask(OWNER), (error) => {
       assert.equal(error.status, 503);
       assert.match(error.message, /there's no copy/);
@@ -176,6 +178,11 @@ test("the object seals for the keys in the code only, and visitors can't reach t
     await anubisProxy(new Request(`https://forum.test${path}`), env);
   }
   assert.ok(!asked.includes(SEAL_PATH), String(asked));
+});
+
+test("the fingerprint Wempo compares belongs to the key in the code", { skip: PEPPER_COPY_KEYS.length === 0 && "no key in the code" }, () => {
+  const fingerprint = createHash("sha256").update(`${PEPPER_COPY_KEYS.join("\n")}\n`).digest("hex");
+  assert.ok(readFileSync(new URL("../handover/SECRETS.md", import.meta.url), "utf8").includes(fingerprint));
 });
 
 test("every key in the code is a public one", () => {

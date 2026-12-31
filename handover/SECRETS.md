@@ -94,14 +94,23 @@ Wempo's key is in the code since December 30, 2026. It works on the live site
 once a release carries it there. **LIVE**: that's a normal release and needs
 Wempo's OK. Without a key in the code it's off.
 
-1. Wempo makes a key on his own computer, the same way as in Step 1, but calls
-   the file `wempo.key`. The secret key stays there and gets printed.
-2. His **public** key (`age1...`) goes into `PEPPER_COPY_KEYS` in
-   `api/pepper-copy.js`. Check it letter by letter against his screen: whoever
-   owns that key can read the pepper.
+1. Wempo's key is `wempo.key` on his own computer. The secret key stays there
+   and gets printed. (Lost it? Make a new one as in Step 1, and put its public
+   key in `PEPPER_COPY_KEYS` in `api/pepper-copy.js` instead of the old one.)
+2. Before the release, he checks that the key in the code is really his: whoever
+   owns that key can read the pepper. In his own Terminal:
+
+   ```bash
+   age-keygen -y ~/.wempos-forum/wempo.key | shasum -a 256
+   ```
+
+   It must print exactly this:
+   `5819c5bcea53fdbf674e4188d126017dc4c6603d29eb41d503d2faa70902eb10`.
+   Anything else: stop, and take the key out of the code.
 3. Once that's live, Wempo signs in as the owner (with 2FA on) and opens
    `https://wempos-forum.com/api/owner/pepper-copy`. A file called
-   `pepper-wempos-forum.com-....age` downloads.
+   `pepper-wempos-forum.com-....age` downloads. It doesn't work while the
+   maintenance page is up.
 4. He tests it in his own Terminal, against a local copy with real data
    (RUNBOOK steps 4 to 6). If his forum password works there, the copy is good:
 
@@ -109,8 +118,15 @@ Wempo's OK. Without a key in the code it's off.
    pnpm handover:unseal ~/Downloads/pepper-wempos-forum.com-....age --identity ~/.wempos-forum/wempo.key --dev-vars
    ```
 
-5. He keeps that file in two places, and the printed key somewhere else.
-6. The key comes out of `PEPPER_COPY_KEYS` again, which turns the download off.
+5. **Right after the test**, he stops the local forum (Ctrl+C) and deletes the
+   readable pepper and the members' data from that folder:
+
+   ```bash
+   rm -r .wrangler/state .dev.vars
+   ```
+
+6. He keeps the `.age` file in two places, and the printed key somewhere else.
+7. The key comes out of `PEPPER_COPY_KEYS` again, which turns the download off.
 
 Beta has its own pepper, so a copy from beta doesn't work for the live site.
 
