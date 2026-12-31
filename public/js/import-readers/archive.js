@@ -44,11 +44,13 @@ const ZIP_FILE_BYTES = 30;
 const ZIP64_END_BYTES = 56;
 const ZIP64_LOCATOR_BYTES = 20;
 const ZIP64_EXTRA = 1;
+const UNIX_TIME_EXTRA = 0x5455;
 const IN_ZIP64 = 0xffffffff;
 const STORED = 0;
 const DEFLATED = 8;
 /** The end that is kept: room for a list of tens of thousands of files. */
 const ZIP_TAIL_BYTES = 8 * 1024 * 1024;
+const ZIP_LIST_MAX_BYTES = 256 * 1024 * 1024;
 
 const ZIP_BROKEN = "This .zip file looks damaged or cut short. Unzip it on your computer and pick the .sql file inside.";
 const ZIP_LOCKED = "This .zip file has a password. Unzip it on your computer and pick the .sql file inside.";
@@ -118,10 +120,39 @@ function wideSizes(v, at, end, sizes) {
   return sizes;
 }
 
-async function zipFiles(src) {
-  const { tail, length } = await readTail(src);
-  const v = view(tail);
+const DAY_MS = 86_400_000;
+
+/** When a file was last changed, in unix seconds. The plain field has no time
+ *  zone, so it is read as UTC; the extra one is exact. */
+function changedAt(v, at, extra, extraEnd) {
+  for (let i = extra; i + 9 <= extraEnd; i += 4 + v.getUint16(i + 2, true)) {
+    if (v.getUint16(i, true) === UNIX_TIME_EXTRA && (v.getUint8(i + 4) & 1) === 1) return v.getUint32(i + 5, true);
+  }
+  const time = v.getUint16(at + 12, true);
+  const day = v.getUint16(at + 14, true);
+  if (day === 0) return null;
+  const ms = Date.UTC(1980 + (day >> 9), ((day >> 5) & 15) - 1, day & 31, time >> 11, (time >> 5) & 63, (time & 31) * 2);
+  return ms > Date.now() + DAY_MS ? null : ms / 1000;
+}
+
+/** Every file in a .zip, from the list at its end. A list too long for the
+ *  tail is read again from the start when `reopen` is given. */
+export async function zipList(src, reopen) {
+  let { tail, length } = await readTail(src);
   const list = findList(tail, length);
+  if (list.at < 0 && reopen) {
+    const listStart = length - tail.length + list.at;
+    if (listStart < 0 || length - listStart > ZIP_LIST_MAX_BYTES) throw new Error(ZIP_BROKEN);
+    const again = new ByteReader(reopen());
+    try {
+      await again.skip(listStart);
+      tail = await again.exact(length - listStart);
+    } finally {
+      await again.close();
+    }
+    list.at = 0;
+  }
+  const v = view(tail);
   const files = [];
   let at = list.at;
   for (let i = 0; i < list.count; i += 1) {
@@ -131,45 +162,61 @@ async function zipFiles(src) {
     if (extraEnd > tail.length) throw new Error(ZIP_BROKEN);
     files.push({
       name: new TextDecoder("utf-8").decode(tail.subarray(at + ZIP_LIST_ENTRY_BYTES, extra)),
+      time: changedAt(v, at, extra, extraEnd),
       method: v.getUint16(at + 10, true), locked: (v.getUint16(at + 8, true) & 1) === 1,
       ...wideSizes(v, extra, extraEnd, { full: v.getUint32(at + 24, true), size: v.getUint32(at + 20, true), offset: v.getUint32(at + 42, true) }),
     });
     at = extraEnd + v.getUint16(at + 32, true);
   }
-  const wanted = files.filter((f) => isSql(f.name)).sort((a, b) => a.offset - b.offset);
+  return files.sort((a, b) => a.offset - b.offset);
+}
+
+async function zipFiles(src) {
+  const wanted = (await zipList(src)).filter((f) => isSql(f.name));
   if (wanted.length === 0) throw new Error(NO_SQL);
   if (wanted.some((f) => f.locked)) throw new Error(ZIP_LOCKED);
   if (wanted.some((f) => f.method !== STORED && f.method !== DEFLATED)) throw new Error(ZIP_METHOD);
   return wanted;
 }
 
-async function* zipText(src, files) {
+/** The still packed bytes of each of `files` (from zipList), in their order.
+ *  A body only has to be read as far as it is wanted. */
+export async function* zipBodies(src, files) {
   const reader = new ByteReader(src);
   let pos = 0;
+  const body = async function* (file) {
+    if (file.offset !== pos) throw new Error(ZIP_BROKEN);
+    const head = await reader.exact(ZIP_FILE_BYTES);
+    pos += head.length;
+    if (head.length < ZIP_FILE_BYTES || view(head).getUint32(0, true) !== ZIP_FILE) throw new Error(ZIP_BROKEN);
+    const names = view(head).getUint16(26, true) + view(head).getUint16(28, true);
+    await reader.skip(names);
+    pos += names;
+    let left = file.size;
+    while (left > 0) {
+      const part = await reader.some(left);
+      if (!part) throw new Error(ZIP_BROKEN);
+      left -= part.length;
+      pos += part.length;
+      yield part;
+    }
+  };
   try {
     for (const file of files) {
-      if (file.offset < pos) throw new Error(ZIP_BROKEN);
-      await reader.skip(file.offset - pos);
-      const head = await reader.exact(ZIP_FILE_BYTES);
-      if (head.length < ZIP_FILE_BYTES || view(head).getUint32(0, true) !== ZIP_FILE) throw new Error(ZIP_BROKEN);
-      const names = view(head).getUint16(26, true) + view(head).getUint16(28, true);
-      await reader.skip(names);
-      let left = file.size;
-      const packed = async function* () {
-        while (left > 0) {
-          const part = await reader.some(left);
-          if (!part) throw new Error(ZIP_BROKEN);
-          left -= part.length;
-          yield part;
-        }
-      };
-      yield* bytesToText(file.method === DEFLATED ? unpack(packed(), "deflate-raw") : packed());
-      yield ENDS_STATEMENT;
-      await reader.skip(left);
-      pos = file.offset + ZIP_FILE_BYTES + names + file.size;
+      const gap = Math.max(0, file.offset - pos);
+      await reader.skip(gap);
+      pos += gap;
+      yield { file, body: body(file) };
     }
   } finally {
     await reader.close();
+  }
+}
+
+async function* zipText(src, files) {
+  for await (const { file, body } of zipBodies(src, files)) {
+    yield* bytesToText(file.method === DEFLATED ? unpack(body, "deflate-raw") : body);
+    yield ENDS_STATEMENT;
   }
 }
 
