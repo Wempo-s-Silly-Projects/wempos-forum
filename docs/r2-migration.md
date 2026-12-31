@@ -1,9 +1,10 @@
 # Moving image storage from D1 to R2
 
-**Status (2026-12-31): beta is at step 4, live goes to step 1.** Beta's pictures
+**Status (2026-12-31): beta is at step 4, live goes to step 2.** Beta's pictures
 live in the bucket `wempos-forum-r2` only; D1 keeps a zero-length marker for each.
-Live gets its own bucket, `wempos-forum-media`. At step 1 its pictures are copied
-there and checked, and D1 keeps every one of them.
+Live gets its own bucket, `wempos-forum-media`. All 153 of its pictures
+were copied there and checked on 2026-12-31. At step 2 new pictures are saved in
+both places, and D1 keeps every one of them.
 
 Why: the D1 database is capped at 5 GB on the free plan. It was about 165 MB
 on 2026-12-26, and about 160 MB of that was image bytes. R2 has its own free
@@ -154,8 +155,8 @@ from the old group chat; nothing in this repo reads it.
 
 - **Bucket:** `wempos-forum-media`, not public. `wempo-forum-media` (without the
   s) is a different, unused bucket: don't touch it.
-- **Step 1** (copy, nothing deleted) is what Wempo said yes to on 2026-12-31.
-  Every later step needs a yes of its own.
+- **Steps 1, 2 and 3** (copy, save in both, read from R2; nothing deleted) are
+  what Wempo said yes to on 2026-12-31. Step 4 needs a yes of its own.
 - **Records without bytes are normal:** a GIF picked from the gallery is an
   attachment row that points at the gallery, so there are fewer files to copy
   than attachment rows.

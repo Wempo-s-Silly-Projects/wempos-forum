@@ -63,9 +63,9 @@ SATURDAY_FOOLS = "on"
 
 VERSION = "5.3XTENDED"
 
-# Copies the live site's pictures to R2 and checks each one. D1 keeps every
-# picture and stays the only place they are read from. Way back: "0".
-MEDIA_STEP = "1"
+# New pictures are saved in both D1 and R2. D1 keeps every picture and stays
+# the only place they are read from. Way back: "1".
+MEDIA_STEP = "2"
 
 [triggers]
 crons = ["* * * * *", "17 3 * * *"]
