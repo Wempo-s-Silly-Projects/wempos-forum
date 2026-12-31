@@ -5,5 +5,13 @@
   "poll": "e117", "bookmark": "e118", "bookmarks": "e119", "flag": "e11a", "pen": "e11b", "trash": "e11c", "image": "e11d", "copy": "e11e", "sliders": "e11f", "shield": "e120",
   "lucide/lock": "e130", "lucide/lock-open": "e131", "lucide/quote": "e132", "lucide/reply": "e133", "lucide/bell-off": "e134", "lucide/message-square-quote": "e135", "lucide/pin-off": "e136", "lucide/ellipsis": "e137", "lucide/pin": "e138",
   "svgkit/languages": "e140", "svgkit/crown": "e141",
-  "mark": "e150", "back": "e151", "forward": "e152", "cross": "e153"
+  "mark": "e150", "back": "e151", "forward": "e152", "cross": "e153",
+  "lucide/eye-off": "e180", "svgkit/activity": "e181", "svgkit/archive": "e182", "svgkit/archive-restore": "e183", "svgkit/arrow-right": "e184",
+  "svgkit/arrow-up-down": "e185", "svgkit/ban": "e186", "svgkit/chart-line": "e187", "svgkit/check": "e188", "svgkit/circle-check": "e189",
+  "svgkit/clipboard": "e18a", "svgkit/download": "e18b", "svgkit/flask-conical": "e18c", "svgkit/folder-open": "e18d", "svgkit/funnel": "e18e",
+  "svgkit/gauge": "e18f", "svgkit/gavel": "e190", "svgkit/globe": "e191", "svgkit/history": "e192", "svgkit/hourglass": "e193",
+  "svgkit/key-round": "e194", "svgkit/layout-grid": "e195", "svgkit/list-checks": "e196", "svgkit/log-in": "e197", "svgkit/palette": "e198",
+  "svgkit/party-popper": "e199", "svgkit/plus": "e19a", "svgkit/refresh-cw": "e19b", "svgkit/scale": "e19c", "svgkit/shield-user": "e19d",
+  "svgkit/sparkles": "e19e", "svgkit/toggle-left": "e19f", "svgkit/triangle-alert": "e1a0", "svgkit/type": "e1a1", "svgkit/undo-2": "e1a2",
+  "svgkit/user-check": "e1a3", "svgkit/user-cog": "e1a4", "svgkit/user-minus": "e1a5", "svgkit/user-plus": "e1a6", "svgkit/volume-x": "e1a7"
 }

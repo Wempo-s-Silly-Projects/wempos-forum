@@ -44,9 +44,9 @@ const readTexts = (code) => JSON.parse(readFileSync(join(LOCALE_FILES, `${code}.
 
 /** Every text the screens and the core name, found as "group.name" in their code. */
 function usedKeys(english) {
-  const files = [[join(HERE, "../screens"), /^[a-z]+\.js$/], [join(HERE, "src"), /\.rs$/]]
+  const files = [[join(HERE, "../screens"), /^[a-z]+\.js$/], [join(HERE, "src"), /\.rs$/], [join(HERE, "../admin/src"), /\.rs$/]]
     .flatMap(([folder, kind]) => readdirSync(folder).filter((name) => kind.test(name)).map((name) => join(folder, name)));
-  const named = files.flatMap((file) => [...readFileSync(file, "utf8").matchAll(/"([a-z]\w*\.\w+)"/gi)].map(([, key]) => key));
+  const named = files.flatMap((file) => [...readFileSync(file, "utf8").matchAll(/"([a-z]\w*(?:\.\w+)+)"/gi)].map(([, key]) => key));
   return [...new Set(named)].sort().flatMap((key) => [key, ...FORMS.map((form) => `${key}.${form}`)])
     .filter((key) => key in english || FORMS.some((form) => key.endsWith(`.${form}`) && key.replace(/\w+$/, "other") in english));
 }

@@ -383,6 +383,8 @@ class Screen(
           val grows = own.grow != null && room.tall && style.scroll != true
           var place: Modifier = Modifier
           if (grows) place = place.weight(own.grow ?: 1f)
+          // What scrolls makes room for what stands under it, like in CSS.
+          else if (own.scroll == true && style.scroll != true) place = place.weight(1f, fill = false)
           if (own.centered == true) place = place.align(Alignment.CenterHorizontally)
           own.maxWidth?.let { place = place.widthIn(max = it.dp) }
           if (stretch && !sized) place = place.fillMaxWidth()
