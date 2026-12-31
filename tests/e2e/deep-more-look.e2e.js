@@ -83,6 +83,10 @@ test("no button is the browser's own grey one, and rows of choices start at the 
     assert.deepEqual(grey, [], theme);
   }
   for (const [name, left, right] of await roomIn(page, ["desk-settings-cat", "canned-replies-item", "notification-item"])) assert.ok(left < 20 && right > 100, `${name} doesn't start at the side: ${left}, ${right}`);
+  for (const name of ["canned-replies-item", "notification-item"]) {
+    const [{ height }] = await boxes(page.locator(`main .${name}`));
+    assert.ok(height >= 32, `${name} is only ${height} high`);
+  }
   assert.match(await styleOf(page.locator("main .post-edited-history"), "text-decoration-line"), /underline/, "nobody sees that 'edited' can be pressed");
 }));
 
@@ -92,24 +96,28 @@ test("lists and rows: the menu goes down, pictures and their close button share 
     ["div.emoji-review-previews", {}, ["span.one", {}, "big"], ["span.two", {}, "small"]], ["div.gif-picker-head", {}, ["h3", {}, "gifs"], ["button.button", {}, "close"]],
     ["div", { style: "display: flex; width: 90px" }, ["span", { style: "flex: 0 0 80px" }, "wide"], ["button.icon-button", { "aria-label": "x" }]],
     ["blockquote.post-quote", {}, "said"], ["div", {}, ["div.form-field.a", {}, ["label", {}, "name"]], ["div.form-field.b", {}, ["label", {}, "words"]]],
-    ["div", {}, ["p.post-notice.a", {}, "locked"], ["p.post-notice.b", {}, "slow"]]);
+    ["div", {}, ["div.post-notice.a", {}, "locked"], ["div.post-notice.b", {}, "slow"]]);
+  // Every one of them is said, not only the first.
+  const wrong = [];
+  const want = (is, what) => { if (!is) wrong.push(what); };
   const [first, second, third] = await boxes(page.locator(".desk-nav-list > li"));
-  assert.ok(second.y >= first.bottom && third.y >= second.bottom && first.x === third.x, "the menu's lines aren't below each other");
+  want(second.y >= first.bottom && third.y >= second.bottom && first.x === third.x, "the menu's lines aren't below each other");
   const [[list], tags] = [await boxes(page.locator(".personal-tags")), await boxes(page.locator(".personal-tags > li"))];
-  assert.ok(tags[0].x - list.x < 2, "the tags lean to the right");
-  assert.ok(tags[1].x > tags[0].right, "tags side by side");
+  want(tags[0].x - list.x < 2, "the tags lean to the right");
+  want(tags[1].x > tags[0].right, "tags side by side");
   const looks = await boxes(page.locator(".emoji-review-previews > span"));
-  assert.ok(looks[1].x > looks[0].right + 4, "both sizes side by side, a bit apart");
+  want(looks[1].x > looks[0].right + 4, "both sizes side by side, a bit apart");
   const [[head], [close]] = [await boxes(page.locator(".gif-picker-head")), await boxes(page.locator(".gif-picker-head button"))];
-  assert.ok(Math.abs(head.right - close.right) < 2, "close is at the end of its line");
+  want(Math.abs(head.right - close.right) < 2, "close is at the end of its line");
   const [icon] = await boxes(page.locator("main .icon-button"));
-  assert.ok(icon.width >= 36 && icon.height >= 36, `a finger can't hit ${icon.width} x ${icon.height}`);
+  want(icon.width >= 36 && icon.height >= 36, `a finger can't hit ${icon.width} x ${icon.height}`);
   const quote = page.locator(".post-quote");
-  assert.ok(Number.parseFloat(await styleOf(quote, "border-inline-start-width")) >= 2 && await styleOf(quote, "border-inline-start-style") === "solid", "a quote has its line");
+  want(Number.parseFloat(await styleOf(quote, "border-inline-start-width")) >= 2 && await styleOf(quote, "border-inline-start-style") === "solid", "a quote has its line");
   for (const name of ["form-field", "post-notice"]) {
     const [above, below] = await boxes(page.locator(`main .${name}`));
-    assert.ok(below.y - above.bottom >= 6, `two of ${name} stick together`);
+    want(below.y - above.bottom >= 6, `two of ${name} stick together`);
   }
+  assert.deepEqual(wrong, []);
 }));
 
 test("the header: everything on one height, with room between, and the bar on top can be seen", () => onAPage("more-header", async (page) => {
