@@ -65,7 +65,7 @@ from the kit alone and marked against a separate key:
 
 So it covers what we thought of, and only part of a real surprise. The gaps from
 round 3 are filled too, but not tested again. A large part of what's missing is
-in ONLY-WEMPO-KNOWS.md: who the trustee is, and what they may do.
+in ONLY-WEMPO-KNOWS.md, such as who decides after a month without word.
 
 **Never rehearsed:** steps 8 to 10 (anything on the live site), the pause and
 undelete commands, a real envelope, the weekly job on Wempo's Mac, and macOS,

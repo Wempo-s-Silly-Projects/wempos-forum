@@ -273,9 +273,22 @@ test("'used up' pauses all AI; then one caller at a time tries again", async () 
   assert.equal(await aiRestsUntil(f.env, until + 2), 0);
 });
 
+test("a gateway that wants credits rests all AI too, and it's asked once, not every minute", async (t) => {
+  const warnings = [];
+  t.mock.method(console, "warn", (...words) => warnings.push(words.join(" ")));
+  const now = TODAY * 86400 + 1000;
+  let asked = 0;
+  const wantsCredits = () => { asked += 1; return Promise.reject(new Error("2021: Insufficient unified billing credits. Please add additional credits")); };
+  for (let minute = 0; minute < 30; minute += 1) await assert.rejects(withinQuota(f.env, wantsCredits, () => 0, now + minute * 60), AiRestingError);
+  assert.equal(asked, 1);
+  assert.match(warnings.join("\n"), /AI Gateway.*Standard billing/);
+});
+
 test("only 'used up' errors pause it", () => {
-  for (const error of [new Error("4006: x"), Object.assign(new Error("x"), { code: 3036 }), new Error("Daily free allocation")]) assert.equal(isQuotaError(error), true);
-  for (const error of [new Error("3040: out of capacity"), new Error("130361"), null, new AiRestingError(1)]) assert.equal(isQuotaError(error), false);
+  for (const error of [new Error("4006: x"), Object.assign(new Error("x"), { code: 3036 }), new Error("Daily free allocation"),
+    new Error("2021: Insufficient unified billing credits."), new Error("AiGatewayError: 2052: Insufficient unified billing balance for this request."),
+    Object.assign(new Error("x"), { code: 2021 }), new Error("Insufficient AI Gateway credits")]) assert.equal(isQuotaError(error), true, error.message);
+  for (const error of [new Error("3040: out of capacity"), new Error("130361"), new Error("model from 2021: bad input"), null, new AiRestingError(1)]) assert.equal(isQuotaError(error), false);
 });
 
 test("a resting AI uses up nobody's turns, and never gets in the way of a post", async () => {

@@ -43,7 +43,7 @@ export const MANIFEST_VERSION = 1;
 export function readRecipients(path) {
   if (!existsSync(path)) return [];
   return readFileSync(path, "utf8").split("\n").map((line) => line.trim())
-    .filter((line) => /^age1[0-9a-z]{58}$/.test(line) || /^ssh-(ed25519|rsa) /.test(line));
+    .filter((line) => /^age1(?:[0-9a-z]{58}|pq1[0-9a-z]{1952})$/.test(line) || /^ssh-(ed25519|rsa) /.test(line));
 }
 
 function gitCommit() {

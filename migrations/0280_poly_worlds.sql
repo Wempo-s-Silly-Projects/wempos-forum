@@ -1,0 +1,11 @@
+-- 0280: Polytoria worlds (.poly files) as attachments.
+--
+-- attachments.mime only takes four picture types, and changing that CHECK
+-- means taking a column away or rebuilding the table. So a world gets a flag
+-- of its own, which only adds something: no row is rewritten.
+--
+-- A world's own mime column says image/png because it has to say something.
+-- Ask for the type through mimeSql() in api/core/poly-world.js, never from the
+-- column alone. Code from before this migration looks at the bytes, sees they
+-- aren't a PNG, and answers "not found".
+ALTER TABLE attachments ADD COLUMN world INTEGER NOT NULL DEFAULT 0 CHECK (world IN (0, 1));

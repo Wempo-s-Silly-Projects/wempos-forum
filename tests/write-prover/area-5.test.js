@@ -18,13 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Adapted from Discourse's stylelint config
-// (https://github.com/discourse/discourse, GPL-2.0-or-later). Discourse's own
-// plugins police its SCSS colour variables and design tokens, which the
-// forum's plain CSS doesn't have, so only its shared rules carry over.
-export default {
-  extends: ["stylelint-config-recommended"],
-  rules: {
-    "media-feature-range-notation": "context",
-  },
-};
+import { proveArea } from "./areas.js";
+
+await proveArea(5);

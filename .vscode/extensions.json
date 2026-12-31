@@ -4,7 +4,7 @@
   // GPL-2.0-or-later); the forum has no Ruby, Ember or TypeScript.
   "recommendations": [
     "dbaeumer.vscode-eslint",
-    "stylelint.vscode-stylelint",
+    "biomejs.biome",
     "EditorConfig.EditorConfig"
   ]
 }

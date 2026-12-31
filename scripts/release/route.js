@@ -59,14 +59,14 @@ export function isOurs({ name, origin, databases }) {
 
 // "immediate" as in cloudflare/deploy.js: Wrangler's own default leaves a busy
 // Anubis on its old code for up to 5 minutes, and nobody can reach it then.
-export function plainArguments(stamp, env, vars = {}) {
-  return ["deploy", "--keep-vars", "--durable-objects-code-update-mode", "immediate", ...Object.entries({ COMMIT_SHA: stamp, ...vars }).flatMap(([name, value]) => ["--var", `${name}:${value}`]), ...(env ? ["--env", env] : [])];
+export function plainArguments(stamp, env, vars = {}, dryRun = false) {
+  return ["deploy", ...(dryRun ? ["--dry-run"] : []), "--keep-vars", "--durable-objects-code-update-mode", "immediate", ...Object.entries({ COMMIT_SHA: stamp, ...vars }).flatMap(([name, value]) => ["--var", `${name}:${value}`]), ...(env ? ["--env", env] : [])];
 }
 
 // Everything to 100% at once, with Wrangler talking to the person directly.
-export function plainDeploy(root, stamp, env, vars) {
+export function plainDeploy(root, stamp, env, vars, dryRun = false) {
   const wrangler = join(root, "node_modules", "wrangler", "bin", "wrangler.js");
-  return spawnSync(process.execPath, [wrangler, ...plainArguments(stamp, env, vars)], { cwd: root, stdio: "inherit" }).status === 0;
+  return spawnSync(process.execPath, [wrangler, ...plainArguments(stamp, env, vars, dryRun)], { cwd: root, stdio: "inherit" }).status === 0;
 }
 
 function trailer(message, key) {

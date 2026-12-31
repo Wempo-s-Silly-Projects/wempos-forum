@@ -66,9 +66,42 @@ async function loadMiniflare(root) {
   return await import(pathToFileURL(path).href);
 }
 
+const ONLY_READS = /^\s*(SELECT|WITH)\b/i;
+const CHANGES_DATA = /\b(INSERT|UPDATE|DELETE|REPLACE\s+INTO)\b/i;
+const NEVER_THE_SAME = /\b(random|randomblob|changes|total_changes|last_insert_rowid)\s*\(/i;
+
+/**
+ * Answers a question it was asked before from memory: the same SQL with the
+ * same values gives the same rows and the same rows_read until something is
+ * written. Most of what the budget test asks is such a repeat. SQL's own
+ * "now" counts as one moment, so only use this for a run of a few seconds.
+ * `sendText` takes a body and promises the reply's text.
+ */
+export function rememberReads(sendText) {
+  let replies = new Map(); // a write starts a new one, so a late reply lands in the old
+  let writes = 0;
+  return async (body) => {
+    const statements = body.statements ?? [body];
+    const sql = statements.map((statement) => statement.sql);
+    if (body.op === "run" || body.op === "exec" || !sql.every((text) => ONLY_READS.test(text) && !CHANGES_DATA.test(text))) {
+      writes += 1;
+      try {
+        return await sendText(body);
+      } finally {
+        writes -= 1;
+        replies = new Map();
+      }
+    }
+    if (writes > 0 || sql.some((text) => NEVER_THE_SAME.test(text))) return sendText(body);
+    const key = JSON.stringify(body);
+    if (!replies.has(key)) replies.set(key, sendText(body));
+    return replies.get(key);
+  };
+}
+
 // Starts workerd with a D1 holding a copy of `sqliteFile` (the file itself is
 // not changed). `root` is the checkout whose node_modules has wrangler.
-export async function startLocalD1(root, sqliteFile, workDir) {
+export async function startLocalD1(root, sqliteFile, workDir, { reuseReplies = false } = {}) {
   const { Miniflare, convertV4MiniflareOptions } = await loadMiniflare(root);
   rmSync(workDir, { recursive: true, force: true });
   mkdirSync(workDir, { recursive: true });
@@ -89,24 +122,25 @@ export async function startLocalD1(root, sqliteFile, workDir) {
   const mf = new Miniflare(options());
   const url = await mf.ready;
   const agent = new Agent({ keepAlive: true, maxSockets: 16 });
-  const send = (body) => new Promise((done, fail) => {
+  const sendText = (body) => new Promise((done, fail) => {
     const text = JSON.stringify(body);
     const req = httpRequest(url.href, {
       method: "POST", agent, headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(text) },
     }, (res) => {
       const chunks = [];
       res.on("data", (chunk) => chunks.push(chunk));
-      res.on("end", () => {
-        try {
-          const reply = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-          if (reply.error !== undefined) fail(new Error(reply.error));
-          else done(reply.ok);
-        } catch (error) { fail(error); }
-      });
+      res.on("end", () => done(Buffer.concat(chunks).toString("utf8")));
+      res.on("error", fail);
     });
     req.on("error", fail);
     req.end(text);
   });
+  const ask = reuseReplies ? rememberReads(sendText) : sendText;
+  const send = async (body) => {
+    const reply = JSON.parse(await ask(body)); // read anew each time, so nobody shares rows
+    if (reply.error !== undefined) throw new Error(reply.error);
+    return reply.ok;
+  };
   const statement = (wire) => {
     const self = {
       __wire: wire,

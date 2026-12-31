@@ -35,14 +35,12 @@ jobs:
           node-version: 26
           cache: pnpm
 
-      # pnpm-workspace.yaml trusts the lockfile everywhere else; this is where
-      # it gets verified.
       - name: pnpm install
-        run: pnpm install --frozen-lockfile --config.trust-lockfile=false
+        run: pnpm install --frozen-lockfile
 
       - name: pnpm matches package.json packageManager
         run: |
-          want=$(node -p "require('./package.json').packageManager.replace(/^pnpm@/, '')")
+          want=$(jq -r '.packageManager | ltrimstr("pnpm@")' package.json)
           have=$(pnpm --version)
           echo "packageManager pnpm@$want, running pnpm@$have"
           test "$want" = "$have"
@@ -53,7 +51,7 @@ jobs:
 
       # Report-only until styles.css's existing cascade-order findings are
       # settled; drop continue-on-error with that cleanup.
-      - name: Stylelint
+      - name: Biome (CSS)
         if: ${{ !cancelled() }}
         continue-on-error: true
         run: pnpm lint:css

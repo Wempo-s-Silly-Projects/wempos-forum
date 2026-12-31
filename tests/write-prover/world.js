@@ -25,6 +25,7 @@ import { pathToFileURL } from "node:url";
 import { createECDH, createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { contractProblems } from "../helpers/contract.js";
 import { TestD1, testEnv } from "../helpers/d1.js";
 import { readChanges } from "./changes.js";
 
@@ -41,6 +42,7 @@ const load = async (stem) => {
 const [{ default: worker }, { hashPassword }, { sha256Hex }, { MODULES }, { requestIpHash }] = await Promise.all(
   ["worker", "api/core/passwords", "api/core/crypto", "api/core/modules", "api/core/auth"].map(load));
 // Beta seals a parent's address in another file, under another name.
+const { forgetOwnerConfig } = await load("api/core/owner-config");
 const sealEmail = await load("api/kids/sealed-email").then((module) => module.sealEmail, () => load("api/core/parent-email-box").then((module) => module.sealParentEmail));
 
 export const DAY = 86400;
@@ -101,12 +103,32 @@ const STEP_MS = 30_000;
 export const now = () => Math.floor(clock / 1000);
 
 export function inserter(database) {
+  // Replacing a member means knowing every table that hangs on one, and SQLite
+  // works that out while it reads the statement. Once per statement is enough.
+  const statements = new Map();
+  const statementFor = (sql) => {
+    if (!statements.has(sql)) statements.set(sql, database.prepare(sql));
+    return statements.get(sql);
+  };
   return (table, row) => {
     const names = Object.keys(row);
-    const info = database.prepare(`INSERT OR REPLACE INTO ${table} (${names.join(", ")}) VALUES (${names.map(() => "?").join(", ")})`).run(...Object.values(row));
+    const info = statementFor(`INSERT OR REPLACE INTO ${table} (${names.join(", ")}) VALUES (${names.map(() => "?").join(", ")})`).run(...Object.values(row));
     return Number(info.lastInsertRowid);
   };
 }
+
+// Password hashing is slow on purpose, which proves nothing here: one round
+// instead of 100,000 still takes the right password, salt and settings. The real
+// rounds are held in tests/account-security.test.js.
+function hashInOneRound(subtle) {
+  const { deriveBits } = subtle;
+  subtle.deriveBits = (algorithm, key, length) => {
+    if (algorithm.name !== "PBKDF2") return deriveBits.call(subtle, algorithm, key, length);
+    const salt = Buffer.concat([Buffer.from(algorithm.salt), Buffer.from(` ${algorithm.iterations}`)]);
+    return deriveBits.call(subtle, { ...algorithm, salt, iterations: 1 }, key, length);
+  };
+}
+hashInOneRound(crypto.subtle);
 
 const forumDb = new NestedD1();
 forumDb.migrate();
@@ -179,7 +201,7 @@ pushKeys.setPrivateKey(createHash("sha256").update("push").digest());
 function envFor(heard, limitersRefuse) {
   const limiter = (name) => ({ limit: async () => { heard.limits.push(name.replace("_RATE_LIMITER", "").toLowerCase().replaceAll("_", "-")); return { success: !limitersRefuse }; } });
   const env = testEnv({
-    FORUM_DB: forumDb, SEARCH_DB: searchDb, PASSWORD_PEPPER: PEPPER, RELAY_TOKEN: SECRETS.relay, AUTOMOD_ENABLED: "true", AUTOMOD_KEY: SECRETS.automod,
+    FORUM_DB: forumDb, SEARCH_DB: searchDb, REMOVAL_CLOCK: "on", PASSWORD_PEPPER: PEPPER, RELAY_TOKEN: SECRETS.relay, AUTOMOD_ENABLED: "true", AUTOMOD_KEY: SECRETS.automod,
     ACCOUNTS_ORIGIN: "https://accounts.example.test", RESEND_API_KEY: "made up", MAIL_FROM: "forum@example.test",
     SETUP_SECRET: SECRETS.setup, OWNER_RECOVERY_KEY: SECRETS.recovery, AGENT_TOKENS: JSON.stringify(agentTokens), EXPERIMENTS: "on", __experimentRegistry: EXPERIMENTS,
     VAPID_PUBLIC_KEY: pushKeys.getPublicKey("base64url"), VAPID_PRIVATE_KEY: pushKeys.getPrivateKey("base64url"), VAPID_SUBJECT: "mailto:forum@example.test",
@@ -196,7 +218,7 @@ export function browserHeaders(who, { withCsrf = true } = {}) {
   };
 }
 
-async function send({ method, path, body, headers }, env) {
+async function send({ method, path, body, headers, isGuest }, env) {
   const isRaw = body instanceof FormData || ArrayBuffer.isView(body);
   const background = [];
   const reply = await worker.fetch(new Request(ORIGIN + path, {
@@ -206,7 +228,9 @@ async function send({ method, path, body, headers }, env) {
   }), env, { waitUntil: (task) => background.push(task) });
   const text = await reply.text();
   await Promise.allSettled(background);
-  return { status: reply.status, text: text.slice(0, 300) };
+  const type = reply.headers.get("Content-Type") ?? "";
+  const unwritten = contractProblems({ method, path, status: reply.status, type, body: type.includes("json") ? JSON.parse(text) : text, isGuest, headers: reply.headers });
+  return { status: reply.status, text: text.slice(0, 300), unwritten };
 }
 
 const NAMES_SOMEBODY = /(?:^|_)(?:user|member|author|creator|reporter|blocker|blocked|follower|followed|owner|from|to|actor|by)(?:_id)?$|^user_[ab]$|^created_by$/;
@@ -338,10 +362,14 @@ export async function rowsOf(work, taken = []) {
 /**
  * One try. `prepare(ask)` writes what the request needs, or asks for it with
  * `ask(request)`, and returns the request ({ method, path, body, headers }). `web(url)` is what other
- * websites answer, and `after()` is asked about the forum when it said yes. Gives { status, text, changes, limits, sent, leftOver }.
+ * websites answer, and `after()` is asked about the forum when it said yes. Gives { status, text, unwritten (what the API's
+ * document doesn't say, see helpers/contract.js), changes, limits, sent, leftOver }.
  */
 export async function trying(prepare, { limitersRefuse = false, web = () => ({ id: "1" }), after } = {}) {
   clock += STEP_MS;
+  // Undoing a try also turns back the counter that says whether the settings
+  // changed, which no real database does.
+  forgetOwnerConfig();
   const heard = { limits: [], sent: [] };
   const webFetch = globalThis.fetch;
   globalThis.fetch = async (input) => { const url = String(input?.url ?? input); heard.sent.push(url); return Response.json(web(url)); };

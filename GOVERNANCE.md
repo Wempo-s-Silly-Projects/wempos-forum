@@ -82,7 +82,7 @@ What is missing rn:
 Fixing this means adding a second trusted maintainer with organization owner
 rights, plus a sealed, documented hand-over of the hosting credentials. The
 routine for sealing them is written ([handover/SECRETS.md](handover/SECRETS.md)),
-but nobody has been picked to hold the envelope and nothing real is sealed
+and I've picked who holds the envelope, but nothing real is sealed
 yet. Until then, the project does **not** meet the "continue within a week"
 bar for access continuity.
 

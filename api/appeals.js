@@ -115,8 +115,9 @@ async function send(request, env) {
   const text = appealText(env, body.body);
   const user = await userByUsernameKey(env, username);
   const matches = await passwordMatches(env, user, password);
-  const ban = matches ? await activeBan(db(env), user.id) : null;
-  if (!ban) throw new HttpError(401, "that username or password isn't right.");
+  // Always asked, so how long this takes doesn't say whether the password was right.
+  const ban = await activeBan(db(env), Number(user?.id ?? 0));
+  if (!matches || !ban) throw new HttpError(401, "that username or password isn't right.");
   await requireSecondFactor(env, Number(user.id), body.code);
   const id = await saveAppeal(env, {
     userId: Number(user.id), banId: ban.id, caseId: ban.case_id === null ? null : Number(ban.case_id), about: "ban", text,

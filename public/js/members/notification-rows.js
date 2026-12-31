@@ -45,6 +45,7 @@ const CODES = Object.freeze({
   "dsa:actioned": "dsaReports.actioned",
   "dsa:dismissed": "dsaReports.dismissed",
   "takeitdown:new": "takeItDown.ownerNotification",
+  "takeitdown:waiting": "takeItDown.waitingNotification",
   "solved:answer": "solved.notification",
   "bookmark:reminder": "bookmarkReminder.notification",
   "approval:post": "postApprovals.notification",

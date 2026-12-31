@@ -29,6 +29,7 @@ import { hashPassword, isValidPassword, verifyPassword } from "./core/passwords.
 import { assertPasswordPolicy } from "./core/password-policy.js";
 import { userByUsernameKey } from "./core/shapers.js";
 import { ACCOUNT_VERSION_V2, accountsV2Status, readAccountVersion } from "./core/accounts-v2.js";
+import { removeWebhooksOf } from "./webhook-calls.js";
 
 const UPGRADE_FIELDS_MESSAGE = "enter your current password and a new password of 12–128 characters.";
 export const ACCOUNTS_V2_SAME_PASSWORD_MESSAGE = "pick a new password that's different from your current one.";
@@ -47,6 +48,7 @@ function upgradeStatements(env, session, password, now) {
     db(env).prepare(`DELETE FROM sessions WHERE user_id = ? AND token_hash != ? AND ${newHashStored}`)
       .bind(userId, session.tokenHash, userId, password.salt, password.hash),
     db(env).prepare(`DELETE FROM passkeys WHERE user_id = ? AND ${newHashStored}`).bind(userId, userId, password.salt, password.hash),
+    db(env).prepare(`DELETE FROM api_keys WHERE user_id = ? AND ${newHashStored}`).bind(userId, userId, password.salt, password.hash),
     db(env).prepare(`DELETE FROM email_tokens WHERE user_id = ? AND ${newHashStored}`).bind(userId, userId, password.salt, password.hash),
     db(env).prepare(`DELETE FROM totp_challenges WHERE user_id = ? AND ${newHashStored}`).bind(userId, userId, password.salt, password.hash),
     db(env).prepare(`DELETE FROM ownership_offers WHERE from_id = ? AND ${newHashStored}`).bind(userId, userId, password.salt, password.hash),
@@ -76,6 +78,7 @@ async function upgrade(request, env) {
   const [swap] = await db(env).batch(upgradeStatements(env, session, password, now));
   // Another tab finishing first is a success; anything else that changed no row is a ban.
   if (!wroteRow(swap) && (await readAccountVersion(env, session.user.id)) !== ACCOUNT_VERSION_V2) requireRowChanged(swap);
+  if (wroteRow(swap)) await removeWebhooksOf(env, session.user.id);
   return json(accountsV2Status(ACCOUNT_VERSION_V2, now));
 }
 

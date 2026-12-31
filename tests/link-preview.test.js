@@ -68,6 +68,15 @@ test("a page's details come back, after its redirects", async () => {
   assert.equal(asked.length, 3);
 });
 
+test("a Worker's own fetch is called on its own, or it refuses", async () => {
+  const { fetcher } = internet({ hosts: { "a.test": [PUBLIC] }, pages: { "https://a.test/": page("<title>hello</title>") } });
+  const strict = function strict(...sent) {
+    if (this !== undefined) throw new TypeError("Illegal invocation");
+    return fetcher(...sent);
+  };
+  assert.ok(await fetchPreview(previewAddress("https://a.test/"), strict));
+});
+
 test("nothing private is ever asked, not even after a redirect", async () => {
   const hosts = { "a.test": [PUBLIC], "in.test": ["10.0.0.1"], "both.test": [PUBLIC, "::1"], "none.test": [] };
   const refused = async (address, pages = {}) => {

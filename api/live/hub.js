@@ -33,6 +33,8 @@
 
 /* global WebSocketPair */
 import { db } from "../core/db.js";
+import { runLookoutTick } from "../lookout/lookout.js";
+import { LOOKOUT_PATH } from "../lookout/own-run.js";
 import { unreadCount } from "../notifications.js";
 import { blocksAround, readNews, readOnline, readOnlineMember, startingPoint } from "./news.js";
 
@@ -98,6 +100,8 @@ export class LiveHub {
   // The look that's running, and whether someone asked for one more after it.
   #looking = null;
   #lookAgain = false;
+  // Lookout's object only: a read is going on.
+  #reading = false;
 
   constructor(ctx, env) {
     this.ctx = ctx;
@@ -109,6 +113,7 @@ export class LiveHub {
     const { pathname, searchParams } = new URL(request.url);
     if (pathname === "/connect") return this.#connect(request);
     if (pathname === "/members") return Response.json({ ids: this.#memberIds() });
+    if (pathname === LOOKOUT_PATH) return this.#read();
     if (pathname !== "/poke") return new Response(null, { status: 404 });
     if (this.ctx.getWebSockets().length > 0) {
       if (searchParams.has("roster")) await this.#change({ rosterDirty: true });
@@ -117,6 +122,22 @@ export class LiveHub {
       await this.#look();
     }
     return new Response(null, { status: 204 });
+  }
+
+  // The minute's reading for Lookout (api/lookout/own-run.js), in an object of
+  // its own. A slow one can still be going when the next minute asks.
+  async #read() {
+    if (this.#reading) return new Response(null, { status: 204 });
+    this.#reading = true;
+    try {
+      await runLookoutTick(this.env);
+      return new Response(null, { status: 204 });
+    } catch (error) {
+      report("lookout", error);
+      return new Response(null, { status: 500 });
+    } finally {
+      this.#reading = false;
+    }
   }
 
   async #connect(request) {
@@ -339,8 +360,9 @@ export class LiveHub {
     if (known.online.some(({ id }) => id === userId) === Boolean(member)) return;
     const others = known.online.filter(({ id }) => id !== userId);
     const online = [...others, ...(member ? [member] : [])].toSorted((a, b) => a.id - b.id);
-    // Whoever comes back brings their blocks, so nobody they blocked sees them.
-    const pairs = member ? [...known.pairs, ...pairList(await blocksAround(db(this.env), [userId]))] : known.pairs;
+    // Every tab is about to hear the whole list, so who mustn't see whom has to
+    // be from now too: somebody may have blocked somebody since it was made.
+    const pairs = pairList(online.length > 0 ? await blocksAround(db(this.env), online.map(({ id }) => id)) : new Map());
     await this.ctx.storage.put("roster", { ...known, online, pairs });
     this.#tellRoster(online, fromPairs(pairs));
   }

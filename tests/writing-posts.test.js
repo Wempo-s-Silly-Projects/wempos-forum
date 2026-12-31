@@ -128,7 +128,14 @@ test("a first post waits for staff, and only they can let it out", async () => {
   assert.deepEqual((await admin("admin/post-approvals")).body.pending.map((entry) => entry.id), [id]);
   assert.equal((await admin(`admin/post-approvals/${id}/reject`, "POST")).status, 200);
   assert.equal((await guest(`posts/${id}`)).status, 404);
-  assert.equal((await admin(`admin/post-approvals/${id}/approve`, "POST")).status, 200);
+  const { version } = (await admin("admin/post-approvals")).body.rejected[0];
+  run("UPDATE posts SET body = 'something else' WHERE id = ?", id);
+  for (const sent of [undefined, {}, { version }]) {
+    assert.equal((await admin(`admin/post-approvals/${id}/approve`, "POST", sent)).status, 409, "only the words that were read go out");
+  }
+  assert.equal((await guest(`posts/${id}`)).status, 404);
+  const readAgain = (await admin("admin/post-approvals")).body.rejected[0];
+  assert.equal((await admin(`admin/post-approvals/${id}/approve`, "POST", { version: readAgain.version })).status, 200);
   assert.equal((await guest(`posts/${id}`)).status, 200);
   assert.deepEqual(labels(run, ANN), ["approval:post"]);
   run("UPDATE posts SET visibility = 'hidden' WHERE id = ?", id);

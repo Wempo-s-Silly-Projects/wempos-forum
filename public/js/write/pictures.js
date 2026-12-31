@@ -22,12 +22,12 @@
 // and the ones from the gallery. A pasted picture waits until you say
 // "attach", and nothing leaves the browser before you post.
 import { emit } from "../core/bus.js";
-import { MAX_PICTURES, addPictures } from "../core/composer-files.js";
+import { MAX_PICTURES, addPictures, takesWorlds } from "../core/composer-files.js";
 import { el, reducedMotion, setMessage } from "../core/dom.js";
 import { t, tn } from "../core/i18n.js";
 import { menuIcon } from "../core/icons.js";
 import { freeze } from "../core/still-gif.js";
-import { IMAGE_TYPES } from "../core/upload-prep.js";
+import { IMAGE_TYPES, WORLD_ENDING } from "../core/upload-prep.js";
 
 const DROP_CLASS = "composer-drop-target";
 
@@ -94,7 +94,7 @@ const iconButton = (action, icon, label) => el("button", {
 /** The strip for pasted pictures and the row under the box. withPoll: only a new post can have one. */
 export function pictureParts({ withPoll }) {
   const input = el("input", {
-    type: "file", accept: IMAGE_TYPES.join(","), multiple: true, hidden: true, tabindex: "-1", "aria-hidden": "true", data: { composerInput: "images" },
+    type: "file", accept: [...IMAGE_TYPES, ...(takesWorlds() ? [WORLD_ENDING] : [])].join(","), multiple: true, hidden: true, tabindex: "-1", "aria-hidden": "true", data: { composerInput: "images" },
     on: {
       change() {
         const { form } = input;

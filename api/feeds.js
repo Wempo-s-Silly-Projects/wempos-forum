@@ -152,7 +152,7 @@ ${boards}
 
 - Home: ${origin}/
 ${agentSearchOn(env) ? search : ""}- Markdown rendering: send \`Accept: text/markdown\` to ${origin}/, /c/<board> or /posts/<id>
-- OpenAPI description of the public read API: ${origin}/openapi.json
+- OpenAPI description of the public API: ${origin}/openapi.json
 - MCP endpoint (public read tools): ${origin}/mcp
 - A2A agent (read-only, JSON-RPC): ${origin}/a2a (card: ${origin}/.well-known/agent-card.json)
 - How auth works: ${origin}/auth.md

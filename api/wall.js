@@ -39,6 +39,17 @@ export const WALL_PAGE_LIMIT = 50;
 
 const unavailable = () => new HttpError(403, "that wall isn't available.");
 
+/** The notes this viewer may see, over wall_posts w. Reading and pinning both go by it. */
+function readableNotes(viewer) {
+  const visible = ` AND ${banFilterSql("w")}`;
+  if (!viewer || isStaffViewer(viewer)) return { sql: visible, binds: [] };
+  return {
+    sql: `${visible} AND NOT EXISTS (SELECT 1 FROM blocks bk WHERE (bk.blocker_id = ? AND bk.blocked_id = w.author_id) ` +
+      "OR (bk.blocked_id = ? AND bk.blocker_id = w.author_id))",
+    binds: [viewer.id, viewer.id],
+  };
+}
+
 const WALL_SELECT =
   "SELECT w.id, w.body, w.pinned_at, w.created_at, w.author_id, u.username AS author_username, u.role AS author_role, " +
     `${AUTHOR_IS_NEW_SQL} ` +
@@ -61,14 +72,11 @@ async function readWall(request, env, ownerId) {
   if (filtered && Number(viewer.id) !== ownerId && (await blockPairExists(env, viewer.id, ownerId))) throw unavailable();
   if (await profileHiddenFrom(env, viewer, ownerId)) throw unavailable();
   // An open wall can still hold notes by someone in a block pair with the viewer.
-  const blocks = filtered
-    ? " AND NOT EXISTS (SELECT 1 FROM blocks bk WHERE (bk.blocker_id = ? AND bk.blocked_id = w.author_id) " +
-      "OR (bk.blocked_id = ? AND bk.blocker_id = w.author_id))"
-    : "";
+  const readable = readableNotes(viewer);
   const notes = await rows(db(env).prepare(
-    `${WALL_SELECT}WHERE w.owner_id = ? AND ${banFilterSql("w")}${blocks} ` +
+    `${WALL_SELECT}WHERE w.owner_id = ?${readable.sql} ` +
       `ORDER BY (w.pinned_at IS NOT NULL) DESC, w.pinned_at DESC, w.id DESC LIMIT ${WALL_PAGE_LIMIT}`,
-  ).bind(ownerId, ...(filtered ? [viewer.id, viewer.id] : [])));
+  ).bind(ownerId, ...readable.binds));
   return json({ wall: notes.map(publicNote) });
 }
 
@@ -104,7 +112,8 @@ async function setPin(request, env, noteId, pinned) {
   const { user } = await requireUser(request, env);
   await assertCanPublish(env, user.id);
   await rateLimit(request, env, "write");
-  const note = await db(env).prepare("SELECT owner_id FROM wall_posts WHERE id = ? LIMIT 1").bind(noteId).first();
+  const readable = readableNotes(user);
+  const note = await db(env).prepare(`SELECT w.owner_id FROM wall_posts w WHERE w.id = ?${readable.sql} LIMIT 1`).bind(noteId, ...readable.binds).first();
   if (!note) throw new HttpError(404, "that wall post doesn't exist.");
   if (Number(note.owner_id) !== Number(user.id)) throw new HttpError(403, "only the profile owner can pin wall posts.");
   await db(env).prepare("UPDATE wall_posts SET pinned_at = ? WHERE id = ?").bind(pinned ? nowSeconds() : null, noteId).run();

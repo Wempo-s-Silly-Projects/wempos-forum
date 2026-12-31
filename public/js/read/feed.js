@@ -22,7 +22,7 @@
 import { api } from "../core/api.js";
 import { boardBlurb, boardChoices, boardLabel } from "../core/boards.js";
 import { emit } from "../core/bus.js";
-import { el, heading, panel } from "../core/dom.js";
+import { el, heading, later, panel } from "../core/dom.js";
 import { selectField } from "../core/forms.js";
 import { t } from "../core/i18n.js";
 import { moduleOptedIn } from "../core/site.js";
@@ -180,6 +180,7 @@ async function category({ main, route, user, signal }) {
   if (suggestions) main.append(suggestions);
   if (isIdeas) numberIdeas(main);
   if (feed.nextBefore) main.append(olderPosts("feed.loadOlderPosts", feed, { board: slug, view: route.view }));
+  if (moduleOptedIn("fediverse")) main.append(later(import("./outside.js").then(({ outsideThreads }) => outsideThreads(slug, user, signal))));
 }
 
 // ---- Your own posts

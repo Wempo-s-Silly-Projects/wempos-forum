@@ -90,3 +90,25 @@ test("the list that comes with a heartbeat is the one a plain read gives", async
   assert.deepEqual(names((await ann("presence", "POST", { roster: true })).body.online), ["Bob"], "a banned member may still look");
   assert.equal(run("SELECT COUNT(*) AS n FROM presence WHERE user_id = ?", ANN)[0].n, 0);
 });
+
+test("visitors share one list for a while, and going invisible or a ban ends it early", async (t) => {
+  const copies = new Map();
+  globalThis.caches = {
+    default: {
+      match: async ({ url }) => (copies.has(url) ? new Response(copies.get(url)) : undefined),
+      put: async ({ url }, response) => void copies.set(url, await response.text()),
+    },
+  };
+  t.after(() => { delete globalThis.caches; });
+  const { ann, bob, guest, blocked, run } = await room();
+  const online = async (asker) => names((await asker("presence", "POST", { roster: true })).body.online ?? (await asker("presence")).body.online);
+  for (const asker of [ann, bob, blocked]) await asker("presence", "POST", {});
+  assert.deepEqual(await online(bob), ["Ann", "Bob", "Blo"]);
+  run("DELETE FROM presence WHERE user_id = ?", BLOCKED);
+  assert.deepEqual(await online(bob), ["Ann", "Bob", "Blo"], "the shared copy");
+  assert.deepEqual(await online(ann), ["Ann", "Bob"], "without the one Ann has a block with");
+  await bob("presence", "POST", { invisible: true });
+  assert.deepEqual(names((await guest("presence")).body.online), ["Ann"]);
+  run("INSERT INTO bans (user_id, reason, created_by, created_at) VALUES (?, 'x', ?, 1)", ANN, OWNER);
+  assert.deepEqual(names((await guest("presence")).body.online), []);
+});

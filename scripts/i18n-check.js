@@ -97,7 +97,24 @@ const SCRIPT_RES = SCRIPTS.map((name) => [name, new RegExp(`\\p{Script=${name}}`
 // Japanese mixes Han and kana; Korean may carry Han; Chinese uses only Han.
 const SCRIPT_FAMILY = { Hiragana: "Japanese", Katakana: "Japanese" };
 
-function scriptCounts(text) {
+const NOT_LATIN = /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u;
+
+// Every locale is held against the same English, and many texts come by more
+// than once, so what only depends on a text is worked out once.
+function once(work) {
+  const known = new Map();
+  return (text) => {
+    if (!known.has(text)) known.set(text, work(text));
+    return known.get(text);
+  };
+}
+
+const scriptCounts = once((text) => {
+  // Most text is Latin letters only, and then there's just one to count.
+  if (!NOT_LATIN.test(text)) {
+    const letters = text.match(SCRIPT_RES[0][1])?.length ?? 0;
+    return new Map(letters ? [["Latin", letters]] : []);
+  }
   const counts = new Map();
   for (const [name, re] of SCRIPT_RES) {
     const found = text.match(re)?.length ?? 0;
@@ -105,7 +122,7 @@ function scriptCounts(text) {
     if (found) counts.set(family, (counts.get(family) ?? 0) + found);
   }
   return counts;
-}
+});
 
 function dominantScripts(table) {
   const total = scriptCounts(Object.values(table).join(" "));
@@ -120,11 +137,13 @@ function dominantScripts(table) {
   return keep;
 }
 
+const wordsIn = once((english) => english.match(/[\p{L}\p{N}][\p{L}\p{N}'.-]*/gu) ?? []);
+
 // Letters outside the locale's scripts, after removing what was copied from
 // the English (brand names, code, {placeholders}), are a wrong-script flag.
 function foreignScript(value, english, scripts) {
   let rest = value.replace(/\{[^{}]*\}/g, " ").replace(/<[^>]+>/g, " ").replace(/https?:\/\/\S+/g, " ");
-  for (const word of english.match(/[\p{L}\p{N}][\p{L}\p{N}'.-]*/gu) ?? []) rest = rest.split(word).join(" ");
+  for (const word of wordsIn(english)) rest = rest.split(word).join(" ");
   for (const brand of BRANDS) rest = rest.split(brand).join(" ");
   const counts = scriptCounts(rest);
   const letters = [...counts.values()].reduce((sum, count) => sum + count, 0);
@@ -216,12 +235,16 @@ function checkShape({ en, add }, key, value, english) {
   }
 }
 
+const startOf = once((term) => new RegExp(`\\b${escapeRe(term)}`, "i"));
+const says = once((english) => once((term) => startOf(term).test(english)));
+
 function checkGlossary({ code, add }, glossary, key, value, english) {
   if (!glossary?.terms) return;
   // Setting names like PASSWORD_PEPPER aren't words of either language.
   const lower = value.replace(/\b[A-Z]+(?:_[A-Z]+)+\b/g, "").toLocaleLowerCase(code);
+  const isSaid = says(english);
   for (const [term, rule] of Object.entries(glossary.terms)) {
-    if (!new RegExp(`\\b${escapeRe(term)}`, "i").test(english)) continue;
+    if (!isSaid(term)) continue;
     const bad = rule.avoid?.find((word) => lower.includes(word.toLocaleLowerCase(code)));
     if (bad) add(key, "glossary", tierOf(key) === 1 ? "error" : "warn", `"${term}" written as "${bad}"; glossary says ${rule.use?.join(" / ") ?? "something else"}`);
   }
