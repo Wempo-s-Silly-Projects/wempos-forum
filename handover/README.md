@@ -54,6 +54,14 @@ fake envelope and a key.
 
 All 183 tables matched both times. A person will be slower: plan an hour.
 
+**Again on December 31, 2026, on the plain JavaScript version** that is live now
+(commit 86507969): steps 2 to 7 on a new copy of the code, with the same sealed
+data and fake envelope. All 183 tables matched, the newer migrations went in by
+themselves, a sign-in with the envelope's pepper worked (a wrong password was
+refused), and the drill passed in 74 seconds. This computer already had the
+tools, so step 1 wasn't tried again, and it was the agent that wrote the kit, not a
+fresh one.
+
 **The emergency guide** was tested with questions it had never seen, answered
 from the kit alone and marked against a separate key:
 

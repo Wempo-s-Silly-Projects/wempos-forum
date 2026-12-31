@@ -7,9 +7,9 @@ up. Ticked lines are done.
 - [ ] The values of the 11 Worker secrets on the live forum, above all
       `PASSWORD_PEPPER`. That one isn't saved anywhere outside the live site
       (Wempo, 2026-12-30), so never overwrite or delete it there.
-- [ ] The same for Wempo Accounts, the blog and Wempo Chat, which have their
-      own Workers and secrets (and share `RELAY_TOKEN`/`CHAT_LINK_TOKEN`
-      with the forum).
+- [ ] The same for the blog, which has its own Worker and secrets. (Wempo
+      Accounts and Wempo Chat have some too, but both are offline since
+      December 2026, so nothing depends on them.)
 
 ## Logins (shared access, SECRETS.md step 4, or envelope notes)
 - [ ] Cloudflare account login and 2FA recovery codes. Better: add the
@@ -29,9 +29,11 @@ up. Ticked lines are done.
       can pretend to be them.
 - [x] After how many days without word the trustee may open the envelope: 8
       (Wempo, 2026-12-30).
-- [ ] What the trustee may do with it: only keep the lights on (restore,
-      rollback, renew), or also ship fixes. Until Wempo says more: only keep
-      the lights on.
+- [x] What the trustee may do with it: everything Wempo can do (Wempo,
+      2026-12-31). So the trustee has to be an adult, because that includes
+      reports and waiting pictures (SECRETS.md, step 1).
+- [ ] Someone checked that the trustee is an adult, before they get a key, the
+      envelope or a login.
 - [ ] Who decides after a month without word.
 - [ ] A code word, so the trustee can tell a real message from a scam. Say it in
       person, don't write it here.

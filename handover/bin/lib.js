@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Shared helpers for the hand-over kit (handover/bin/*.ts). Plain Node 22+,
+// Shared helpers for the hand-over kit (handover/bin/*.js). Plain Node 22+,
 // no dependencies beyond the repo's own wrangler. Nothing here prints a
 // secret: values only ever move between files, pipes and child processes.
 import { createHash } from "node:crypto";

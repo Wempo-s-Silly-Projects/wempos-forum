@@ -38,7 +38,10 @@ one exception is stopping a break-in: do that right away and tell him after.
 - The front page shows posts from today.
 - You can sign in with your own account, post a reply, and find an older post
   in search.
-- `accounts.`, `chat.` and `blog.wempos-forum.com` open.
+- `blog.wempos-forum.com` opens.
+- `accounts.wempos-forum.com` sends you to the forum's sign-in page, and
+  `chat.wempos-forum.com` doesn't open at all. Both were taken offline on purpose
+  in December 2026, so don't repair them.
 
 **Everything is down, and the Cloudflare dashboard and other websites too?**
 Then it's Cloudflare, not you. Check <https://www.cloudflarestatus.com>, change
@@ -69,8 +72,8 @@ You will meet things nobody thought of. This order is safe for all of them:
 |---|---|---|---|
 | wempos-forum.com | `wempos-forum` | `wempo-forum-data` | **yes** |
 | forum search | `wempos-forum` | `wempo-forum-search` | no, it can be rebuilt |
-| accounts | `accounts` | `wempo-forum-data`, the **same one** | yes, it's the forum's |
-| chat | `wempo-chat` | `wempo-chat-data` | **no** |
+| accounts (offline, only redirects) | `accounts` | `wempo-forum-data`, the **same one** | yes, it's the forum's |
+| chat (offline) | `wempo-chat` | `wempo-chat-data`, the old messages | **no** |
 | blog | `wempos-blog` | `wempo-blog-data` | **no** |
 | beta.wempos-forum.com | `wempos-forum-beta` | `wempo-forum-data-beta` | no |
 
@@ -96,7 +99,7 @@ Secrets**, `MAINTENANCE_MODE`, `on` or `off`. (These two commands haven't been
 rehearsed on the live site yet.)
 
 There's no button for this in the admin panel, and it covers the forum only:
-the accounts site keeps running. If the live code itself was tampered with,
+the blog keeps running. If the live code itself was tampered with,
 don't trust the pause. Roll back first.
 
 ---
@@ -110,7 +113,7 @@ Do this now. You don't need Wempo's OK, and you don't have to be sure.
    says where: 911 in the US and Canada, 999 in the UK, 112 in the EU. If you
    don't know where they are, call your own and say so. Tell them what was
    posted, when, and the username.
-2. **Write to the person,** kindly and plainly, in the thread or a DM: "I read
+2. **Write to the person,** kindly and plainly, in a reply to their post: "I read
    your post and I'm worried about you. Are you safe right now? You can talk to
    someone for free, any time." In the US and Canada they can call or text
    **988**. Anywhere else, <https://findahelpline.com> lists lines by country.
@@ -160,7 +163,7 @@ straight away.
 1. **A threat with a place or a time, or a child:** call the police where the
    member is, now.
 2. Take **one** private screenshot with the link, the username and the time,
-   then **hide** the post. Look for copies in other threads, chat and search,
+   then **hide** the post. Look for copies in other threads and in search,
    and hide those too. Don't repeat the details anywhere.
 3. **Ban the account that posted it,** and leave its posts and messages in place
    for the police.
@@ -368,7 +371,7 @@ days, **to the minute**, so if the damage is almost a week old, do this today.
 This puts the **whole** database back to one moment in the last 7 days.
 **Everything written after that moment goes away for everyone**: posts, DMs,
 sign-ups, bans. If only a few things are missing, fixing them by hand is
-kinder. The accounts site shares this database, so it rewinds too. **LIVE**:
+kinder. **LIVE**:
 
 1. [Pause the site](#pause-the-site), so nobody posts while you rewind.
 2. `pnpm handover:backup`. It's also your copy of the newer posts.
@@ -479,8 +482,8 @@ search database itself is gone, undelete it as above. Locally,
 
 ### "Error 1027", or pages load but nobody can post
 
-A free daily allowance is used up. The forum, accounts, chat, blog and beta
-all share it:
+A free daily allowance is used up. The forum, the blog and beta all share
+it:
 
 - **Error 1027 on every page:** 100,000 requests.
 - **Pages fail or show database errors:** 5 million rows **read**.
@@ -617,8 +620,7 @@ again at <https://lookup.icann.org>.
   | Address | Worker |
   |---|---|
   | `wempos-forum.com`, `admin.wempos-forum.com` | `wempos-forum` |
-  | `accounts.wempos-forum.com` | `accounts` |
-  | `chat.wempos-forum.com` | `wempo-chat` |
+  | `accounts.wempos-forum.com` (only redirects to the forum) | `accounts` |
   | `blog.wempos-forum.com` | `wempos-blog` |
 
   Leave the mail records (MX and TXT) alone. If those were deleted too, copy
@@ -702,10 +704,8 @@ hurry or a friend who vouches isn't proof.
 
 ### "Sign in with accounts" or chat stopped after a secret changed
 
-Two Workers share the secret, and both need the **same** value: `RELAY_TOKEN`
-is on the forum and `accounts`, `CHAT_LINK_TOKEN` on the forum and
-`wempo-chat`. [Replace it](#replacing-a-secret) on both, then sign in through
-<https://accounts.wempos-forum.com> to check.
+Nothing is broken: both were taken offline on purpose in December 2026. Members
+sign in on the forum itself, at <https://wempos-forum.com/signin>.
 
 ### Replacing a secret
 
@@ -713,8 +713,8 @@ Not for the pepper. A new value works right away, without a deploy. **LIVE**:
 
 ```bash
 openssl rand -hex 32 > ~/new-secret && chmod 600 ~/new-secret
-pnpm exec wrangler secret put NAME < ~/new-secret                    # the forum
-pnpm exec wrangler secret put NAME --name accounts < ~/new-secret    # only if it's shared (or --name wempo-chat)
+pnpm exec wrangler secret put NAME < ~/new-secret                      # the forum
+pnpm exec wrangler secret put NAME --name wempos-blog < ~/new-secret   # only if it was the blog's
 rm ~/new-secret
 ```
 
@@ -804,7 +804,8 @@ so check who's asking.
 3. **No consent record?** Have an admin ban the account for now, which is safe
    whoever is asking, and let Wempo's parent or guardian check the request. The
    owner can delete the account after that.
-4. Do it within days. Look for the child's messages in chat too, and write down
+4. Do it within days. Old messages from Wempo Chat are still stored in
+   `wempo-chat-data`, so have Wempo or a developer check there too. Write down
    the username and date: if anyone ever restores an older backup, the account
    has to be deleted **again**.
 5. If someone may be hurting the child, delete nothing and go to
