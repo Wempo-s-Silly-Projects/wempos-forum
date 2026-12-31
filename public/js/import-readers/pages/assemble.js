@@ -143,6 +143,12 @@ function noteZone(facts, page) {
   return zone ?? (facts.clock ? zoneFromClock(facts.clock, page.at) : null);
 }
 
+/** A bare "UTC+1" is the offset on the day of the save, so dates half a year
+ *  off from it can be an hour out (summer time). */
+function isSureZone(zone, at, pageAt) {
+  return !zone || zone.name !== undefined || Math.abs((pageAt ?? 0) - at) < 28 * 86_400;
+}
+
 /** One topic page of the first round. */
 function takeTopicPage(all, facts, page, save, member) {
   const topic = all.aboutTopic({ ...facts.topic, boardId: facts.board?.id }, page.at);
@@ -158,7 +164,7 @@ function takeTopicPage(all, facts, page, save, member) {
     };
     const known = all.posts.get(post.id);
     if (!known || isBetter(found, known)) all.posts.set(post.id, found);
-    all.dates.note(post.at, page.at, topic.id, ids.length);
+    all.dates.note(post.at, page.at, topic.id, post.number ?? (facts.topic.page ?? 1) * 10_000 + index);
     const { id, name } = post.author ?? {};
     if (id && name && (all.names.get(id)?.at ?? -1) <= (page.at ?? 0)) all.names.set(id, { name, at: page.at ?? 0, joined: post.author.joined, zone, pageAt: page.at });
   }
@@ -236,6 +242,7 @@ export async function surveyPages(open, options = {}) {
 
 function takePage(all, facts, page, save) {
   const { counts } = all;
+  if (facts.clock) all.dates.noteClock(facts.clock, page.at);
   const member = facts.signedIn === true || facts.signedInUnsure === true;
   counts.pages += 1;
   if (facts.broken) counts.broken += 1;
@@ -266,7 +273,7 @@ function settle(all, { leaveOut = {}, keepTakenDown = false }) {
   for (const [id, { name }] of all.names) idOf.set(name, idOf.has(name) ? null : id);
   for (const post of all.posts.values()) {
     const read = all.dates.read(post.rawAt, post.pageAt, post.zone);
-    Object.assign(post, { at: read?.at ?? null, unit: read?.unit, zoneSure: read?.exact === true, dateUnsure: read?.unsure === true });
+    Object.assign(post, { at: read?.at ?? null, unit: read?.unit, zoneSure: read?.exact === true && isSureZone(post.zone, read.at, post.pageAt), dateUnsure: read?.unsure === true });
     all.topics.get(post.topicId)?.posts.set(post.id, post);
     const { id, name = "", guest } = post.author ?? {};
     post.authorId = id || (!guest && idOf.get(name)) || guestId(clean(name));
