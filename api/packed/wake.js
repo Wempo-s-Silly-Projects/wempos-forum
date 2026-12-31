@@ -74,6 +74,13 @@ export async function packedMemberIds(env, login) {
   return found;
 }
 
+/** The ids of old members who go by exactly this name here. */
+async function packedIdsNamed(env, name) {
+  const members = await packedMembers(env, await packedMemberIds(env, name));
+  return [...members].filter(([, member]) => member.name.toLowerCase() === name.toLowerCase()).map(([id]) => id);
+}
+export const isPackedMemberName = async (env, name) => (await packedIdsNamed(env, name)).length > 0;
+
 /** The statement that gives these old members an ordinary account nobody can sign in to yet. */
 async function memberStatement(env, ids) {
   const wanted = [...await packedMembers(env, ids)].map(([id, { name, joined }]) => [id, name, joined]);
@@ -245,10 +252,7 @@ export async function wakeForWrite(request, env, url) {
   const session = await requireUser(request, env).catch((error) => { if (error instanceof HttpError) return null; throw error; });
   if (!session) return;
   for (const id of posts) await wakePost(env, id, session.user);
-  for (const name of names.slice(0, MOST_IDS)) {
-    const ids = await packedMemberIds(env, name);
-    for (const [id, member] of await packedMembers(env, ids)) if (member.name.toLowerCase() === name.toLowerCase()) members.push(id);
-  }
+  for (const name of names.slice(0, MOST_IDS)) members.push(...await packedIdsNamed(env, name));
   await wakeMembers(env, [...new Set(members)]);
 }
 

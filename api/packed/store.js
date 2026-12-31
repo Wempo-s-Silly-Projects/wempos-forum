@@ -60,14 +60,17 @@ export function bytesFromHex(hex) {
 
 const RANGE_TABLES = new Set(["packed_threads", "packed_cards", "packed_members", "packed_secrets"]);
 
-/** The bytes of the row of `table` that holds this id, or null. */
-export async function rowWith(env, table, id) {
+/** The row of `table` that holds this id: { first, last, bytes }, or null. */
+export async function rangeWith(env, table, id) {
   if (!RANGE_TABLES.has(table)) throw new Error("no such packed table");
   const row = await db(env).prepare(
-    `SELECT last_id, hex(data) AS data FROM ${table} WHERE first_id <= ? ORDER BY first_id DESC LIMIT 1`,
+    `SELECT first_id, last_id, hex(data) AS data FROM ${table} WHERE first_id <= ? ORDER BY first_id DESC LIMIT 1`,
   ).bind(id).first();
-  return row && Number(row.last_id) >= id ? bytesFromHex(row.data) : null;
+  return row && Number(row.last_id) >= id ? { first: Number(row.first_id), last: Number(row.last_id), bytes: bytesFromHex(row.data) } : null;
 }
+
+/** Just its bytes. */
+export const rowWith = async (env, table, id) => (await rangeWith(env, table, id))?.bytes ?? null;
 
 /** The same for many ids: every row that holds one of them. */
 export async function rowsWith(env, table, ids) {

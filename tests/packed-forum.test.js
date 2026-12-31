@@ -21,9 +21,11 @@
 // An old forum kept in packs, end to end: it goes in the way the import page
 // sends it, and then people read it, write to it and moderate it.
 import assert from "node:assert/strict";
+import { createHash, pbkdf2Sync } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { forgetOwnerConfig } from "../api/core/owner-config.js";
+import { assertNewUsernameAllowed } from "../api/session.js";
 import { UNLISTED_ADDONS } from "../public/js/import-readers/addons.js";
 import { readForum } from "../public/js/import-readers/pack-forum.js";
 import { runPackedUpload, sendForum } from "../public/js/import-readers/upload-run.js";
@@ -58,10 +60,10 @@ async function* batchesOf(topics) {
     members: people.map((name, index) => ({ sourceId: String(index), displayName: name, sourceUsername: name, joinedAt: START, isBot: false, anonymise: false })),
   };
   for (const [number, { by = "ann", replies = [], ...topic }] of topics.entries()) {
-    const id = (n) => `${number}.${n}`;
+    const id = (n) => String((number + 1) * 1000 + n);
     const post = (n, author, more) => ({
       sourceId: id(n), placeId: "1", authorId: String(people.indexOf(author)), createdAt: START + number * 1000 + n, editedAt: null, images: [], reactions: [],
-      topicId: id(0), replyToId: null, sourceTopicId: `t${number}`, sourceTopicAliases: [], ...more,
+      topicId: id(0), replyToId: null, sourceTopicId: String(number + 1), sourceTopicAliases: [], ...more,
     });
     yield {
       places: [], members: [], missing: [],
@@ -225,4 +227,56 @@ test("a report on an old post reaches staff", async () => {
   const sent = await send(`/api/posts/${first + 2}/reports`, { reason: "spam", details: "still spam" });
   assert.ok(sent.ok, await sent.clone().text());
   assert.equal(count(env, "SELECT COUNT(*) AS n FROM reports"), 1);
+});
+
+test("old links lead to the packed post, before and after it wakes", async () => {
+  const { env, send, first } = await topicWorld(FAMILY);
+  const old = async (path) => (await call(env, path, { headers: { Accept: "text/html", "Sec-Fetch-Dest": "document" } })).headers.get("Location");
+  const wanted = [["/showthread.php?tid=1", `/posts/${first}`], ["/forum/showthread.php?tid=1&pid=1002", `/posts/${first}#reply-${first + 2}`], ["/showthread.php?tid=99", null]];
+  for (const [path, place] of wanted) assert.equal(await old(path), place, path);
+  await save(send, first + 1);
+  for (const [path, place] of wanted) assert.equal(await old(path), place, path);
+});
+
+const signIn = async (env, username, password) => {
+  const as = await session(env);
+  let answered = await call(env, "/api/auth/login", { method: "POST", as, body: { username, password } });
+  let steps = 1;
+  for (let sent = await answered.clone().json(); sent.keepGoing; sent = await answered.clone().json()) {
+    answered = await call(env, "/api/auth/login", { method: "POST", as, body: { username, password, keepGoing: sent.keepGoing } });
+    steps += 1;
+  }
+  return { status: answered.status, steps, body: await answered.json() };
+};
+const passwordWorld = (hash) => world(async ({ io }) => sendForum(await readForum((async function* () {
+  for await (const batch of batchesOf([{}])) yield { ...batch, members: batch.members.map((member) => ({ ...member, sourceUsername: `${member.displayName} the Great`, passwordHash: hash })) };
+})()), { ...REQUEST, fileBytes: 1 }, io));
+const md5 = (text) => createHash("md5").update(text).digest("hex");
+
+test("an old member signs in with the old password, by either name, and keeps their posts", async () => {
+  const { env, get, first } = await passwordWorld({ scheme: "mybb-md5", hash: md5(md5("salty") + md5("hunter2")), salt: "salty" });
+  assert.equal((await signIn(env, "ann", "hunter3")).status, 401);
+  assert.equal(count(env, "SELECT COUNT(*) AS n FROM users WHERE username = 'ann'"), 0);
+  const { status, body } = await signIn(env, "Ann the Great", "hunter2");
+  assert.equal(status, 200, JSON.stringify(body));
+  assert.equal(body.user.username, "ann");
+  assert.equal((await get(`/api/posts/${first}`)).author.id, body.user.id);
+  // From now on it's an ordinary account with our own kind of hash.
+  assert.equal((await signIn(env, "ann", "hunter2")).status, 200);
+  assert.notEqual(row(env, "SELECT password_hash FROM users WHERE username = 'ann'").password_hash, "!");
+});
+
+test("a slow old password takes more requests, and a wrong one still fails", async () => {
+  const rounds = 64_000;
+  const hash = pbkdf2Sync("correct horse", "salty", rounds, 32, "sha256").toString("hex");
+  const { env } = await passwordWorld({ scheme: "pbkdf2", hash, salt: "salty" });
+  const right = await signIn(env, "ben", "correct horse");
+  assert.deepEqual([right.status, right.body.user?.username, right.steps > 5], [200, "ben", true]);
+  assert.equal((await signIn(env, "cat", "wrong horse")).status, 401);
+});
+
+test("nobody new gets the name of an old member", async () => {
+  const { env } = await topicWorld([{}]);
+  await assert.rejects(assertNewUsernameAllowed(env, new Request("https://wempos-forum.com/"), "Ann"), { status: 409 });
+  await assertNewUsernameAllowed(env, new Request("https://wempos-forum.com/"), "somebody_new");
 });

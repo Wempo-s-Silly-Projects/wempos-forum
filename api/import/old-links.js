@@ -32,6 +32,7 @@
 // Somebody who can't see the post gets the plain 404.
 import { db } from "../core/db.js";
 import { viewableBySql } from "../core/visibility.js";
+import { packedLinkTarget } from "../packed/links.js";
 
 const MAX_FOLDERS = 3;
 const MAX_ALIAS = 190;
@@ -158,13 +159,15 @@ const LOOKUP = `WITH guess AS (
     CROSS JOIN import_topics it ON it.job_id = j.id AND it.source_topic_id = g.id WHERE g.kind = 'topic'
 ) SELECT p.id, hit.root_post_id FROM hit CROSS JOIN posts p ON p.id = hit.post_id WHERE`;
 
+const whereIs = (rootId, id) => (rootId === id ? `/posts/${rootId}` : `/posts/${rootId}#reply-${id}`);
+
 /** Where an old address leads this viewer now: "/posts/<topic>", with "#reply-<id>" for a reply. Or null. */
 export async function oldLinkLocation(env, url, viewer) {
   const guesses = [...parseOldPath(url.pathname, url.search), ...(isXenforoPostPath(url.pathname) ? [] : wholePaths(url.pathname, url.search))];
   if (!guesses.length) return null;
   const viewable = viewableBySql("p", viewer);
   const post = await db(env).prepare(`${LOOKUP} ${viewable.sql} ORDER BY hit.n, hit.job DESC LIMIT 1`).bind(JSON.stringify(guesses), ...viewable.binds).first();
-  if (!post) return null;
-  const topic = `/posts/${Number(post.root_post_id)}`;
-  return Number(post.id) === Number(post.root_post_id) ? topic : `${topic}#reply-${Number(post.id)}`;
+  if (post) return whereIs(Number(post.root_post_id), Number(post.id));
+  const packed = await packedLinkTarget(env, guesses, viewer);
+  return packed && whereIs(packed.root, packed.id);
 }

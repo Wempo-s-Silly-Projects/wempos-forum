@@ -54,6 +54,9 @@ import { sendWelcomeMessage } from "./welcome.js";
 import { consentRegionReply, readSignupConsent, storeSignupConsent } from "./core/signup-consent.js";
 import { assertOldEnough, KID_CONSENT_MESSAGE, kidConsentEligible } from "./core/age-check.js";
 import { kidAccountsActive } from "./core/kid-switch.js";
+import { hasPackedForums } from "./packed/store.js";
+import { FIRST_OLD_STEP, hasSealedWork, MAX_OLD_LOGIN, oldMemberSignIn } from "./packed/sign-in.js";
+import { isPackedMemberName } from "./packed/wake.js";
 import { readFactsStatus, readSignupFacts, storeMemberFacts } from "./core/member-facts.js";
 
 const SETUP_DONE = "First-time setup has already been completed.";
@@ -154,6 +157,9 @@ const usernameFiltered = (env, username) =>
 export async function assertNewUsernameAllowed(env, request, username) {
   if (usernameFiltered(env, username)) throw new HttpError(400, NAME_NOT_ALLOWED);
   await assertUsernameRules(env, request, username);
+  if (await isPackedMemberName(env, username)) {
+    throw new HttpError(409, "that name belongs to somebody from the old forum. if that's you, sign in with your old password! otherwise pick another one.");
+  }
 }
 
 /** The username/password shape every new account needs. */
@@ -317,17 +323,35 @@ export async function assertNoActiveBan(env, userId) {
 async function login(request, env) {
   await assertNetworkNotBanned(request, env);
   const guest = await requireCsrf(request, env);
-  await rateLimit(request, env, "login");
   const body = await readJson(request);
+  const isOldLogin = await hasPackedForums(env);
+  const isOldStep = isOldLogin && typeof body.keepGoing === "string";
+  // A step that brings sealed work isn't a new try: the seal opens for that
+  // same name and password and nothing else.
+  const isNextStep = isOldStep && hasSealedWork(body.keepGoing);
+  await rateLimit(request, env, isNextStep ? "login-step" : "login");
   // Declared native clients prove their proof-of-work here, before any
   // username oracle can run (api/core/altcha.js); browsers send no field.
-  await assertAltchaSolution(request, env, body);
+  if (!isOldStep) await assertAltchaSolution(request, env, body);
   const username = typeof body.username === "string" ? body.username.trim() : "";
   const password = typeof body.password === "string" ? body.password : "";
-  if (!isValidUsername(username) || password.length < 1 || password.length > 128) throw new HttpError(400, "enter your username and password.");
-  await rateLimit(request, env, "login", "account:" + username.toLowerCase());
-  const user = await userByUsernameKey(env, username.toLowerCase());
-  if (!(await passwordMatches(env, user, password))) throw new HttpError(401, "that username or password isn't right.");
+  // Old forums allowed names ours doesn't, with spaces and accents.
+  const isName = isOldLogin ? username.length > 0 && username.length <= MAX_OLD_LOGIN : isValidUsername(username);
+  if (!isName || password.length < 1 || password.length > 128) throw new HttpError(400, "enter your username and password.");
+  if (!isNextStep) await rateLimit(request, env, "login", "account:" + username.toLowerCase());
+  let user;
+  if (isOldStep) {
+    const old = await oldMemberSignIn(env, { login: username, password, keepGoing: body.keepGoing });
+    if (old?.keepGoing) return json({ keepGoing: old.keepGoing });
+    user = old?.user;
+  } else {
+    const found = await userByUsernameKey(env, username.toLowerCase());
+    if (await passwordMatches(env, found, password)) user = found;
+    // The old forum's turn, in a request of its own: one password check is all
+    // a request has time for.
+    else if (isOldLogin) return json({ keepGoing: FIRST_OLD_STEP });
+  }
+  if (!user) throw new HttpError(401, "that username or password isn't right.");
   const userId = Number(user.id);
   const passwordHash = await upgradeStalePasswordHash(db(env), user, password, env.PASSWORD_PEPPER);
   await assertNoActiveBan(env, userId);

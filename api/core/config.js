@@ -28,6 +28,8 @@ export const RATE_LIMIT_BINDINGS = Object.freeze({
   "guest-session": "GUEST_SESSION_RATE_LIMITER",
   register: "REGISTER_RATE_LIMITER",
   login: "LOGIN_RATE_LIMITER",
+  // The steps after the first of one sign-in with an old forum's password.
+  "login-step": "READ_RATE_LIMITER",
   appeal: "LOGIN_RATE_LIMITER",
   totp: "TOTP_RATE_LIMITER",
   setup: "SETUP_RATE_LIMITER",
