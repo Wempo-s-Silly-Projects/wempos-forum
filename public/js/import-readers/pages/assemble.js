@@ -282,12 +282,17 @@ function takePage(all, read, page, save) {
   } else if (facts.kind === "other") counts.unread += 1;
 }
 
-/** A post known by its number alone goes when the topic's own page has it too. */
-function dropDoubles(topic) {
+/** A post known by its number alone goes when the topic's own page has it too.
+ *  Numbers can shift (posts waiting for approval), so who and when count as well. */
+export function dropDoubles(topic) {
+  const whoWhen = ({ author, at }) => `${Math.floor(at / 60)} ${clean(author?.name ?? "").trim().toLowerCase()}`;
   const real = [...topic.posts.values()].filter(({ isNumberOnly }) => !isNumberOnly);
   if (real.length === 0) return;
   const numbers = new Set(real.map(({ number }) => number));
-  for (const [id, post] of topic.posts) if (post.isNumberOnly && (numbers.has(undefined) || numbers.has(post.number))) topic.posts.delete(id);
+  const moments = new Set(real.filter(({ at }) => at !== null).map(whoWhen));
+  for (const [id, post] of topic.posts) {
+    if (post.isNumberOnly && (numbers.has(undefined) || numbers.has(post.number) || moments.has(whoWhen(post)))) topic.posts.delete(id);
+  }
 }
 
 function mostCommon(zones) {
@@ -362,7 +367,7 @@ const oldPath = (engine, kind, id) => {
 };
 
 const WHY = {
-  "taken-down": { reason: "unsupported", detail: TAKEN_DOWN_DETAIL },
+  "taken-down": { reason: "taken_down", detail: TAKEN_DOWN_DETAIL },
   asked: { reason: "opted_out", detail: ASKED_DETAIL },
 };
 

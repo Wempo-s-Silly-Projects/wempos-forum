@@ -20,7 +20,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { coverage, rescuedBatches, surveyPages } from "../public/js/import-readers/pages/assemble.js";
+import { coverage, dropDoubles, rescuedBatches, surveyPages } from "../public/js/import-readers/pages/assemble.js";
 import { openSaved } from "../public/js/import-readers/pages/sources.js";
 import { demoFiles } from "./helpers/teapot-talk.js";
 
@@ -85,4 +85,12 @@ test("a post a later save no longer has stays out, unless the owner wants it", a
   const late = saved(page.replace(/<div id="p102"[^]*?<\/dl><\/div>/, ""), "Thu, 31 Dec 2009 10:00:00 GMT");
   assert.deepEqual((await rescue({}, [early, late])).ids, ["101", "103", "104"]);
   assert.deepEqual((await rescue({ keepTakenDown: true }, [early, late])).ids, ["101", "102", "103", "104"]);
+});
+
+test("a print page's posts, which have no ids and may be numbered otherwise, don't come twice", () => {
+  const post = (id, number, minute, more) => [id, { id, number, at: 1_262_426_400 + minute * 60, author: { name: "Ann" }, ...more }];
+  const byNumber = { isNumberOnly: true };
+  const topic = { posts: new Map([post("70", 1, 10), post("72", 3, 30), post("7n1", 1, 10, byNumber), post("7n2", 2, 30, byNumber), post("7n4", 4, 45, byNumber)]) };
+  dropDoubles(topic);
+  assert.deepEqual([...topic.posts.keys()], ["70", "72", "7n4"]);
 });
