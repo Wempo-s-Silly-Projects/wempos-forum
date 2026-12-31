@@ -361,10 +361,6 @@ if a forum outgrows one machine, Postgres is still the documented path: see
 
 your own copy of Wempo's Forum on your own Cloudflare account :3
 
-**want the easy way?** [the deploy button](../deploy/community/README.md) does
-all of this for you, with no terminal. this page is the by-hand way, for when
-you want to control every step.
-
 members sign in on the forum itself, so one worker and one D1 database is all
 you need.
 

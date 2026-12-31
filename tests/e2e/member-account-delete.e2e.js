@@ -24,7 +24,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { openSettings, say, seenBy, trySignIn, whoAmI } from "./account-kit.js";
 import { closeBrowser, PASSWORD, Person } from "./browser.js";
-import { expectStatus, freshMember, postAs, replyAs, saves } from "./kit.js";
+import { expectStatus, freshMember, isListed, postAs, replyAs, saves } from "./kit.js";
 
 after(closeBrowser);
 
@@ -72,9 +72,7 @@ test("a member deletes their account and nothing of it is left", async () => {
       await other.goto(`/posts/${theirThread}`);
       await other.page.getByText(`a thread that stays ${username}`).first().waitFor();
       assert.equal(await other.page.getByText(reply).count(), 0, "a deleted member's answer is still there");
-      await other.goto("/");
-      await other.page.locator("article.post-card").first().waitFor();
-      assert.equal(await other.page.locator(`article.post-card[data-post-id="${threadId}"]`).count(), 0, "a deleted member's thread is still there");
+      assert.equal(await isListed(other, threadId), false, "a deleted member's thread is still there");
       await other.expectClean("the forum without the deleted member");
     });
     phone.allow({ method: "POST", path: /^\/api\/auth\/login$/, status: 401 });

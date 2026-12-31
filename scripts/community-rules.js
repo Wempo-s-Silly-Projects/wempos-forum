@@ -112,10 +112,15 @@ export function planUpdate(current, base, next) {
   return plan;
 }
 
+// Handed out to copies for an hour and a half on 2026-12-29, then dropped. A
+// newer version runs fine on a database that has them: 0133 adds a column
+// nothing reads, and 0261 is written to come after 0260.
+const DROPPED_MIGRATIONS = ["0133_auth_epoch.sql", "0260_owner_tools.sql"];
+
 // Migrations the database already has that this code doesn't know. Any entry
 // means older code is about to run on a newer database.
 export function unknownMigrations(applied, shipped) {
-  const known = new Set(shipped);
+  const known = new Set([...shipped, ...DROPPED_MIGRATIONS]);
   return applied.filter((name) => !known.has(name));
 }
 

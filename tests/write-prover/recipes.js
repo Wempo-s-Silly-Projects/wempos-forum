@@ -87,6 +87,12 @@ const phone = (user) => add("push_subscriptions", {
 
 /** What a name server says about any name: a public address. */
 const publicName = () => ({ Status: 0, Answer: [{ type: 1, data: "93.184.215.14" }] });
+const STRANGER = "https://rude.example/users/stranger";
+const outsidePost = (status) => {
+  add("fedi_actors", { id: STRANGER, domain: "rude.example", handle: "stranger@rude.example", inbox: `${STRANGER}/inbox`, fetched_at: now() });
+  return add("fedi_remote_posts", { ap_id: `${STRANGER}/1`, actor_id: STRANGER, domain: "rude.example", board: "general", title: "snacks", text: "a post from outside", status, created_at: now() });
+};
+const outsideFollower = () => add("fedi_followers", { board: "general", actor_id: STRANGER, inbox: `${STRANGER}/inbox`, created_at: now() });
 const aWebhook = ({ whose }) => ({ id: add("webhooks", { user_id: whose, url: "https://bot.example/hook", events: "post.created", salt: "salty", created_at: now() }) });
 
 /** The six digits an authenticator app shows right now. */
@@ -235,6 +241,7 @@ export const RECIPES = {
   "POST /api/webhooks": { ...plain({ url: "https://bot.example/hook", events: ["post.created"] }), web: publicName },
   "DELETE /api/webhooks/:id": plain(undefined, aWebhook),
   "POST /api/webhooks/:id/test": { ...plain(undefined, aWebhook), web: publicName },
+  "PUT /api/me/fediverse": plain({ optOut: false }),
   "PUT /api/me/auto-translate": plain({ on: false }),
   "PUT /api/me/hide-profile": plain({ hidden: true }),
   "PUT /api/me/notification-prefs": plain({ muted: ["mention"] }),
@@ -442,6 +449,16 @@ export const RECIPES = {
   "DELETE /api/admin/removal-responders/:userId": plain(undefined, () => { responders(); return { userId: ADMIN }; }),
   "POST /api/admin/removal-responders/test": plain(),
   "POST /api/admin/removal-drills": plain(),
+  // The first one makes the forum's key, and keeps it.
+  "POST /api/admin/fediverse/sweep": { ...plain(), before: { method: "POST", path: "/api/admin/fediverse/sweep" } },
+  "POST /api/admin/fediverse/recall": plain(),
+  "POST /api/admin/fediverse/remote-posts/:id/approve": plain(undefined, () => ({ id: outsidePost("pending") })),
+  "POST /api/admin/fediverse/remote-posts/:id/hide": plain(undefined, () => ({ id: outsidePost("visible") })),
+  "POST /api/admin/fediverse/remote-posts/:id/restore": plain(undefined, () => ({ id: outsidePost("hidden") })),
+  "POST /api/admin/fediverse/blocks": plain({ kind: "domain", value: "rude.example" }, () => { outsidePost("visible"); outsideFollower(); }),
+  "DELETE /api/admin/fediverse/blocks/:id": plain(undefined, () => ({ id: add("fedi_blocks", { kind: "domain", value: "rude.example", created_by: OWNER, created_at: now() }) })),
+  "DELETE /api/admin/fediverse/followers/:id": plain(undefined, () => ({ id: outsideFollower() })),
+  "POST /ap/:anything": plain({ id: `${STRANGER}#like`, type: "Like", actor: STRANGER, object: `${ORIGIN}/ap/p/1` }, () => ({ anything: "inbox" })),
   "POST /api/admin/legal-holds": plain(({ id }) => ({ kind: "post", target: id }), () => ({ id: post(OTHER) })),
   "DELETE /api/admin/legal-holds/:id": plain(undefined, () => ({ id: add("legal_holds", { target_kind: "post", target_id: post(OTHER), created_by: OWNER, created_at: now() }) })),
 
