@@ -83,6 +83,15 @@ export const FEDIVERSE_DETAIL = "written on another server (fediverse)";
 export const MEMBERS_FILE_DETAIL = "only members could open uploads";
 const TITLE_CHARS = 200;
 
+/** A new topic or post has no "deleted" at all, and one that is or was in the
+ *  bin has 0 or 1 there, with "deleterUid" while it's in (src/topics/delete.js,
+ *  src/posts/delete.js). A new category always gets "disabled"
+ *  and "parentCid", a new topic its "timestamp" (src/categories/create.js,
+ *  src/topics/create.js; all https://github.com/NodeBB/NodeBB, read
+ *  2026-12-31). Anything else is a hole in the backup: not for visitors. */
+const isBinned = (fields) => isOn(fields.deleted) || fields.deleted === null || (fields.deleted === undefined && num(fields.deleterUid) > 0);
+const isGone = (value) => value === undefined || value === null;
+const isShut = ({ disabled, parentCid }) => isGone(disabled) || isGone(parentCid) || isOn(disabled);
 const isOn = (value) => value === true || num(value) === 1;
 const seconds = (ms) => Math.max(0, Math.floor(num(ms) / 1000));
 
@@ -118,14 +127,14 @@ function collectObject(c, kind, id, fields) {
     });
   } else if (kind === "category") {
     c.categories.set(id, {
-      id, name: str(fields.name), parentId: str(fields.parentCid), shut: isOn(fields.disabled) || saysHidden(fields, OWN_FIELDS), isLink: str(fields.link).trim() !== "",
+      id, name: str(fields.name), parentId: str(fields.parentCid), shut: isShut(fields) || saysHidden(fields, OWN_FIELDS), isLink: str(fields.link).trim() !== "",
     });
   } else if (kind === "topic") {
     const pinEnds = num(fields.pinExpiry);
     c.topics.set(id, {
       id, cid: str(fields.cid), title: str(fields.title), slug: str(fields.slug), mainPid: str(fields.mainPid), startsAt: num(fields.timestamp),
       pinned: isOn(fields.pinned) && (pinEnds <= 0 || pinEnds > Date.now()), locked: isOn(fields.locked),
-      hidden: isOn(fields.deleted) || isOn(fields.scheduled) || saysHidden(fields, OWN_FIELDS),
+      hidden: isBinned(fields) || isOn(fields.scheduled) || fields.scheduled === null || isGone(fields.timestamp) || saysHidden(fields, OWN_FIELDS),
     });
     for (const path of topicThumbs(fields.thumbs)) addThumb(c, id, path);
   } else c.privateMessages += 1;
@@ -252,7 +261,7 @@ function convertPost(id, fields, ctx) {
   }
   const place = places.use(topic.cid, out);
   if (topic.hidden || data.scheduled.has(topic.id) || topic.startsAt > Date.now()) return lost("unsupported", TOPIC_HIDDEN_DETAIL, place.name);
-  if (isOn(fields.deleted) || saysHidden(fields, OWN_FIELDS)) return lost("unsupported", HIDDEN_DETAIL, place.name);
+  if (isBinned(fields) || saysHidden(fields, OWN_FIELDS)) return lost("unsupported", HIDDEN_DETAIL, place.name);
   if (!/^\d+$/.test(id)) return lost("unsupported", FEDIVERSE_DETAIL, place.name);
   const isMain = id === topic.mainPid;
   const rendered = convertNodebbText(str(fields.sourceContent) || str(fields.content), base);

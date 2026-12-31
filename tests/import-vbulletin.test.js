@@ -42,7 +42,7 @@ const SITE = { oldSiteUrl: "https://old.example/forum/" };
 function vb3({ prefix = "vb_", change = {} } = {}) {
   const T = {
     language: ["languageid title charset", [{ languageid: 1, title: "English", charset: "ISO-8859-1" }]],
-    setting: ["varname value", [{ varname: "languageid", value: "1" }]],
+    setting: ["varname value", [{ varname: "languageid", value: "1" }, { varname: "globalignore", value: "" }]],
     usergroup: ["usergroupid title forumpermissions", [{ usergroupid: 1, title: "Guests", forumpermissions: READ }, { usergroupid: 2, title: "Members", forumpermissions: READ }]],
     forum: ["forumid title parentid options password link displayorder", [
       { forumid: 1, title: "Main &amp; more", parentid: -1, options: 1 },
@@ -215,6 +215,43 @@ test("vBulletin: products and hand-typed plugins stop the import until the owner
   await assert.rejects(read3({ change: { product: null } }, { onAddons: (on) => needKnownAddons("vbulletin", on, []) }), (error) => error.addons[0].id === "*");
 });
 
+/** The ids a reader's list of add-ons would have the owner asked about. */
+const asked = async (text, harmless = []) => {
+  let ids = [];
+  const r = await collect(readVbulletin, text, { ...SITE, onAddons: (on) => { try { needKnownAddons("vbulletin", on, harmless); } catch (error) { ids = error.addons.map((a) => a.id); } } });
+  return { ids, r };
+};
+const settings = (value) => (cols) => [cols, [{ varname: "globalignore", value }]];
+
+test("vBulletin: what members on the forum-wide ignore list wrote stays behind", async () => {
+  const change = {
+    setting: settings("44 2  68"), thread: (cols, list) => [cols, list.map((t) => ({ ...t, postuserid: t.threadid === 11 ? 2 : 1 }))],
+    post: (cols, list) => [cols, [...list, { postid: 111, threadid: 11, username: "Ann", userid: 1, dateline: 1100000011, pagetext: "under an ignored start", visible: 1 }, { postid: 112, threadid: 10, username: "Nobody", userid: null, dateline: 1100000012, pagetext: "by whom?", visible: 1 }]],
+  };
+  const three = await read3({ change });
+  assert.deepEqual(three.posts.map((p) => p.sourceId).sort(), ["100", "102", "103", "151"]);
+  assert.deepEqual([101, 110, 111, 112].map((id) => leftOut(three)[id]), ["hidden on old forum", "topic hidden on old forum", "topic hidden on old forum", "hidden on old forum"]);
+  await assertWhole(three, vb3({ change }), "vb_post");
+  const everyone = { change: { setting: settings("") } };
+  assert.ok(byId(await collect(readVbulletin, vb5(everyone), SITE), "21"));
+  const five = await collect(readVbulletin, vb5({ change: { setting: settings("2") } }), SITE);
+  assert.equal(leftOut(five)[21], "hidden on old forum");
+  assert.ok(byId(five, "20"));
+  await assert.rejects(read3({ change: { setting: settings(null) } }), /setting\.value/);
+});
+
+test("vBulletin: no ignore list or no board with rights of its own: the owner looks first", async () => {
+  assert.deepEqual((await asked(vb3())).ids, []);
+  assert.deepEqual((await asked(vb5())).ids, []);
+  const empty = (cols) => [cols, []];
+  for (const text of [
+    vb3({ change: { forumpermission: empty } }), vb3({ change: { setting: null } }), vb3({ change: { setting: (cols) => [cols, [{ varname: "languageid", value: "1" }]] } }), vb5({ change: { permission: empty } }), vb5({ change: { setting: empty } }),
+  ]) {
+    assert.deepEqual((await asked(text)).ids, ["*"]);
+    assert.deepEqual((await asked(text, ["*"])).ids, []);
+  }
+});
+
 test("vBulletin: custom codes that hide text, and an add-on's table that marks posts", async () => {
   const change = {
     bbcode: (cols) => [cols, [
@@ -266,7 +303,7 @@ const asLatin1 = (bytes) => new TextDecoder("windows-1252").decode(bytes);
 const russian = (title) => vb3({
   change: {
     language: (cols) => [cols, [{ languageid: 1, charset: "ISO-8859-1" }, { languageid: 2, charset: "windows-1251" }]],
-    setting: (cols) => [cols, [{ varname: "languageid", value: "2" }]],
+    setting: (cols) => [cols, [{ varname: "languageid", value: "2" }, { varname: "globalignore", value: "" }]],
     thread: (cols, list) => [cols, list.map((t) => (t.threadid === 10 ? { ...t, title } : t))],
     post: (cols, list) => [cols, list.map((p) => (p.postid === 100 ? { ...p, pagetext: title } : p))],
   },
@@ -335,6 +372,7 @@ function vb5({ prefix = "", nodes = [], change = {} } = {}) {
     post: ["postid threadid pagetext", []],
     product: ["productid title active", []],
     redirect: ["nodeid tonodeid", [{ nodeid: 41, tonodeid: 20 }]],
+    setting: ["varname value", [{ varname: "globalignore", value: "" }]],
     sentto: ["nodeid userid deleted", [{ nodeid: 21, userid: 1, deleted: 1 }]],
     text: ["nodeid rawtext htmlstate", texts],
     user: ["userid username joindate token scheme", [{ userid: 1, username: "Ann", joindate: 1400000000, token: "$argon2id$fake", scheme: "argon2id" }, { userid: 2, username: "Bo", token: `${HASH} salt`, scheme: "legacy" }]],
@@ -415,8 +453,8 @@ function bigDump(version5) {
     if (version5) {
       yield vb5({ change: { node: (cols) => [cols, vb5Nodes()], text: (cols) => [cols, []] } });
       for (let at = 0; at < BIG_POSTS; at += 100) {
-        yield `INSERT INTO \`node\` (nodeid,contenttypeid,parentid,starter,userid,authorname,title,publishdate,approved,showapproved,showpublished,viewperms) VALUES ${
-          Array.from({ length: 100 }, (_, i) => { const id = 100 + at + i; const first = 100 + at; return `(${id},2,${i === 0 ? 11 : first},${first},1,'Ann','${i === 0 ? "t" : ""}',1500000000,1,1,1,2)`; }).join(",")};\n`;
+        yield `INSERT INTO \`node\` (nodeid,contenttypeid,parentid,starter,userid,authorname,title,publishdate,approved,showapproved,showpublished,viewperms,protected,unpublishdate,deleteuserid) VALUES ${
+          Array.from({ length: 100 }, (_, i) => { const id = 100 + at + i; const first = 100 + at; return `(${id},2,${i === 0 ? 11 : first},${first},1,'Ann','${i === 0 ? "t" : ""}',1500000000,1,1,1,2,0,0,NULL)`; }).join(",")};\n`;
       }
     } else yield vb3({ prefix: "", change: { post: (cols) => [cols, []] } });
     for (let at = 0; at < BIG_POSTS; at += 100) {

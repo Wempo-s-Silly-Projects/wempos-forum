@@ -54,7 +54,7 @@ import { AddonMarks, hideMarked } from "./addon-marks.js";
 import { asPageShowed, convertDiscourseRaw } from "./discourse-markup.js";
 import { withPasswordHash } from "./password-schemes.js";
 import { copyRows } from "./pg-copy.js";
-import { ClosedBoards, needPermissionTables } from "./privacy.js";
+import { ClosedBoards, needColumns, needPermissionTables, SeenColumns } from "./privacy.js";
 import { bytesToText } from "./sql-dump.js";
 import { gunzipIfNeeded, looksLikeTar, peek, prepend, readTar } from "./tar.js";
 
@@ -66,9 +66,9 @@ export const PRIVATE_MESSAGES = "private messages";
 
 const TAR_HEADER = 512;
 const DUMP_NAME = /(^|\/)dump\.sql(\.gz)?$/i;
-const POST_REGULAR = 1;
+/** Post.types: regular and moderator_action. */
+const PUBLIC_POSTS = new Set([1, 2]);
 const POST_SMALL_ACTION = 3;
-const POST_WHISPER = 4;
 const UNCATEGORIZED = "uncategorized";
 const NEWS_NAME = /announce|news|updates/i;
 const SHA_FILE = /([0-9a-f]{40})\.[A-Za-z0-9]+$/i;
@@ -102,6 +102,15 @@ const ADDONS = {
   topic: ["topic_id"], post: ["post_id"],
   known: new Set([...PASS1.keys()].filter((t) => t !== "post_custom_fields").concat("post_revisions", "post_actions", "topic_users", "topic_links", "user_histories", "drafts")),
 };
+/** Who may read what stands in these (app/models/category.rb, topic.rb, post.rb,
+ *  https://github.com/discourse/discourse, read 2026-12-31). */
+const COLUMNS = {
+  have: { categories: ["parent_category_id"], topics: ["category_id", "deleted_at"], posts: ["deleted_at", "hidden", "post_type"] },
+  filled: { categories: ["id", "read_restricted"], topics: ["id", "archetype", "visible"], site_settings: ["name"] },
+};
+const NULLS_MATTER = { ...COLUMNS.filled, topics: [...COLUMNS.filled.topics, "category_id"] };
+/** Topics everyone can find; the third kind is "private_message". */
+const PUBLIC_TOPICS = new Set(["regular", "banner"]);
 const PASS2 = new Map([
   ["posts", new Set([
     "id", "user_id", "topic_id", "post_number", "raw", "cooked", "created_at", "updated_at", "deleted_at", "hidden",
@@ -128,6 +137,8 @@ function n(v) {
 function bool(v) {
   return v === "t" || v === "true";
 }
+
+const isFalse = (v) => v === "f" || v === "false";
 
 /** The settings of newer hashes stand beside them, "$pbkdf2-sha256$i=600000,l=32$";
  *  the oldest rows have none. */
@@ -201,12 +212,12 @@ function collect(c, table, row) {
     if (s(row.password_expired_at) === "") c.passwords.set(s(row.user_id), discoursePassword(row, row.password_salt));
   } else if (table === "categories") {
     c.categories.set(s(row.id), {
-      id: s(row.id), name: s(row.name), slug: s(row.slug).trim(), parentId: s(row.parent_category_id), restricted: bool(row.read_restricted),
+      id: s(row.id), name: s(row.name), slug: s(row.slug).trim(), parentId: s(row.parent_category_id), restricted: !isFalse(row.read_restricted),
     });
   } else if (table === "topics") {
     c.topics.set(s(row.id), {
       id: s(row.id), title: s(row.title), slug: s(row.slug), categoryId: s(row.category_id),
-      pm: row.archetype === "private_message", hidden: row.deleted_at !== null || row.visible === "f",
+      pm: !PUBLIC_TOPICS.has(row.archetype), hidden: row.deleted_at !== null || !bool(row.visible),
       pinned: s(row.pinned_at) !== "", locked: bool(row.closed) || bool(row.archived), externalId: s(row.external_id),
     });
   } else if (table === "uploads") {
@@ -235,7 +246,7 @@ function collect(c, table, row) {
   } else if (table === "queued_posts") {
     if (s(row.state) === QUEUE_NEW) c.waiting.push(`queued:${s(row.id)}`);
   } else if (table === "site_settings") {
-    if (row.name === "login_required") c.loginRequired = bool(row.value);
+    if (row.name === "login_required") c.loginRequired = !isFalse(row.value);
     if (row.name === "discourse_hide_enabled") c.hidesBoxes = bool(row.value) || c.hidesBoxes;
     if (row.name === "enable_markdown_footnotes") c.footnotes = bool(row.value);
   } else if (table === "post_custom_fields") {
@@ -264,25 +275,33 @@ function addFile(c, name) {
 
 async function firstPass(reopen) {
   const c = emptyCollected();
-  const seen = new Set();
+  const tables = new Set();
+  const seen = new SeenColumns();
   const marks = new AddonMarks(ADDONS);
   const text = dumpText(reopen(), (name) => addFile(c, name), () => { c.files ??= new Set(); });
   for await (const { table, row } of copyRows(text, PASS1, (t, columns) => {
-    seen.add(t);
+    tables.add(t);
+    seen.hear(t, columns);
     marks.create(t, columns);
     return marks.wants(t);
   })) {
     marks.add(table, row);
+    for (const name of NULLS_MATTER[table] ?? []) if (row[name] === null) seen.tables.get(table).nulls.add(name);
     collect(c, table, row);
   }
   hideMarked(c.topics, marks.marked("topic", ""));
   c.markedPosts = marks.marked("post", "");
-  const lost = CORE.filter((t) => !seen.has(t));
+  const lost = CORE.filter((t) => !tables.has(t));
   if (lost.length > 0) {
     throw new Error(`This backup doesn't have the Discourse tables (${lost.join(", ")}). Is it the right file?`);
   }
   // Nothing else says which categories, or the whole site, were closed.
-  needPermissionTables(seen, "", ["categories", "site_settings"], "Discourse");
+  needPermissionTables(tables, "", ["categories", "site_settings"], "Discourse");
+  needColumns(seen, "", COLUMNS, "Discourse");
+  // Every written topic has had a category since 2013 (has_category_id in db/
+  // migrate/20131022045114_add_uncategorized_category.rb, read 2026-12-31).
+  const written = [...c.topics.values()].filter((topic) => !topic.pm);
+  if (written.length > 0 && written.every((topic) => topic.categoryId === "")) needColumns(seen, "", { filled: { topics: ["category_id"] } }, "Discourse");
   return c;
 }
 
@@ -450,10 +469,11 @@ function skipReason(row, topic, ctx) {
   const place = ctx.places.name(topic.categoryId);
   if (ctx.places.restricted(topic.categoryId)) return { reason: "private_place", place };
   if (topic.hidden) return { reason: "unsupported", place, detail: TOPIC_HIDDEN_DETAIL };
-  if (row.deleted_at !== null || bool(row.hidden) || ctx.data.markedPosts.has(s(row.id))) return { reason: "unsupported", place, detail: HIDDEN_DETAIL };
-  const type = n(row.post_type) || POST_REGULAR;
-  if (type === POST_WHISPER) return { reason: "private_place", place };
+  if (row.deleted_at !== null || !isFalse(row.hidden) || ctx.data.markedPosts.has(s(row.id))) return { reason: "unsupported", place, detail: HIDDEN_DETAIL };
+  const type = n(row.post_type);
   if (type === POST_SMALL_ACTION) return { reason: "system_message", place };
+  // Whispers (4), and whatever a newer Discourse adds.
+  if (!PUBLIC_POSTS.has(type)) return { reason: "private_place", place };
   return null;
 }
 

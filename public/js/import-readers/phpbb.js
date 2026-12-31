@@ -45,7 +45,7 @@ import { CustomCodes, withoutHidden } from "./hidden-text.js";
 import { decodeEntities, renderTree } from "./markup.js";
 import { withPasswordHash } from "./password-schemes.js";
 import {
-  ClosedBoards, closedBoardItem, closedPostItem, listPrivateMessages, needPermissionTables, PHPBB_PERMISSION_TABLES, PhpbbGuest,
+  closedBoardItem, ClosedBoards, closedPostItem, columnsNeeded, isShown, listPrivateMessages, needColumns, needPermissionTables, PHPBB_PERMISSION_TABLES, PhpbbGuest, SeenColumns,
 } from "./privacy.js";
 import { rows } from "./sql-dump.js";
 
@@ -53,7 +53,6 @@ export const PHPBB_DEFAULT_PREFIX = "phpbb_";
 const ANONYMOUS = "1";
 const USER_IGNORE = 2;
 const FORUM_POSTS = 1;
-const VISIBLE = 1;
 const LOCKED = 1;
 const GLOBAL_PLACE = "0";
 const PASS1 = [...PHPBB_PERMISSION_TABLES, "groups", "attachments", "privmsgs", "bbcode_permissions", "bbcodes", "ext", "forums", "topics", "users"];
@@ -61,6 +60,18 @@ const CORE = ["posts", "topics", "users"];
 const ADDONS = { topic: ["topic_id"], post: ["post_id"], known: new Set([...PASS1, ...CORE]) };
 /** Columns of the forum's own that the reader judges itself. */
 const OWN_COLUMNS = new Set(["topic_approved", "topic_posts_approved", "topic_posts_unapproved", "topic_posts_softdeleted", "post_approved"]);
+/** Who may read what stands in these (phpBB 3.0 and 3.3 install schema,
+ *  https://github.com/phpbb/phpbb, read 2026-12-31: all of them NOT NULL). */
+const COLUMNS = {
+  have: { topics: [["topic_visibility", "topic_approved"]], forums: ["forum_password"] },
+  filled: {
+    acl_groups: ["group_id", "forum_id", "auth_option_id", "auth_role_id", "auth_setting"], acl_users: ["user_id", "forum_id", "auth_option_id", "auth_role_id", "auth_setting"],
+    acl_options: ["auth_option_id", "auth_option"], acl_roles_data: ["role_id", "auth_option_id", "auth_setting"], user_group: ["group_id", "user_id", "user_pending", "group_leader"],
+    forums: ["forum_id"], topics: ["forum_id"], ext: ["ext_name", "ext_active"], bbcode_permissions: ["permission_id", "bbcode_tag", "permission_mode"],
+  },
+};
+/** Without the uid no code in a 3.0 post is known as one, [hide] neither. */
+const POST_COLUMNS = { have: { posts: [["post_visibility", "post_approved"]] }, filled: { posts: ["bbcode_uid"] } };
 const NEWS_NAME = /announce|news|updates/i;
 
 /** Converts one phpBB post_text (3.0 [b:uid] or 3.1+ s9e XML). */
@@ -81,9 +92,7 @@ function phpbbPassword(row) {
 /** 3.1+ has *_visibility, 3.0 has *_approved. */
 function hidden(row, kind) {
   const vis = row[`${kind}_visibility`];
-  if (vis !== undefined && vis !== null) return num(vis) !== VISIBLE;
-  const approved = row[`${kind}_approved`];
-  return approved !== undefined && approved !== null && num(approved) === 0;
+  return !isShown(vis !== undefined ? vis : row[`${kind}_approved`]);
 }
 
 function emptyCollected() {
@@ -96,7 +105,7 @@ function collect(c, suffix, row, base) {
   } else if (suffix === "forums") {
     c.forums.set(str(row.forum_id), {
       id: str(row.forum_id), name: decodeEntities(str(row.forum_name)), parentId: str(row.parent_id), type: num(row.forum_type),
-      password: str(row.forum_password) !== "", locked: num(row.forum_status) === LOCKED,
+      password: row.forum_password === null || str(row.forum_password) !== "", locked: num(row.forum_status) === LOCKED,
     });
   } else if (suffix === "topics") {
     const type = num(row.topic_type);
@@ -127,6 +136,7 @@ function collect(c, suffix, row, base) {
 async function firstPass(reopen, options) {
   const tables = new Set();
   const buckets = new Map();
+  const seen = new SeenColumns();
   const base = siteBase(options.oldSiteUrl);
   const marks = new AddonMarks(ADDONS);
   const want = (t) => splitTable(t, PASS1, options.prefix) !== null || marks.wants(t);
@@ -134,7 +144,7 @@ async function firstPass(reopen, options) {
     tables.add(t);
     marks.create(t, columns);
   };
-  for await (const { table, row } of rows(reopen(), want, { onCreateTable })) {
+  for await (const { table, row } of rows(reopen(), want, { onCreateTable, onColumns: seen.hear })) {
     tables.add(table);
     marks.add(table, row);
     const where = splitTable(table, PASS1, options.prefix);
@@ -149,6 +159,10 @@ async function firstPass(reopen, options) {
   const prefix = pickPrefix(tables, CORE, PHPBB_DEFAULT_PREFIX, "phpBB", options.prefix);
   const data = buckets.get(prefix) ?? emptyCollected();
   needPermissionTables(tables, prefix, [...PHPBB_PERMISSION_TABLES, ...(data.guest.leads.size > 0 ? ["groups"] : [])], "phpBB");
+  needColumns(seen, prefix, COLUMNS, "phpBB");
+  // Came with 3.0.6, as did users.user_new (its install/database_update.php,
+  // https://github.com/phpbb/phpbb/tree/3.0.x, read 2026-12-31).
+  if (data.guest.leads.size > 0) needColumns(seen, prefix, { filled: { groups: ["group_id", ...(seen.has(`${prefix}users`, "user_new") || seen.has(`${prefix}groups`, "group_skip_auth") ? ["group_skip_auth"] : [])] } }, "phpBB");
   options.onAddons?.(tables.has(`${prefix}ext`) ? data.addons : null);
   hideMarked(data.topics, marks.marked("topic", prefix));
   data.markedPosts = marks.marked("post", prefix);
@@ -232,7 +246,7 @@ export async function* readPhpbb(reopen, options = {}) {
   const orderer = new TopicOrderer();
   const emit = (posts) => posts.forEach((p) => out.post(p));
 
-  for await (const { row } of rows(reopen(), new Set([`${prefix}posts`]))) {
+  for await (const { row } of rows(reopen(), new Set([`${prefix}posts`]), { onColumns: columnsNeeded(prefix, POST_COLUMNS, "phpBB") })) {
     const id = str(row.post_id);
     const topic = data.topics.get(str(row.topic_id));
     if (!topic) {
