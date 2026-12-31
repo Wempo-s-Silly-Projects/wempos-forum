@@ -36,6 +36,7 @@ import { HttpError, json, rateLimit, readJson } from "../core/http.js";
 import { kidAccountsActive, kidConsentInbox } from "../core/kid-switch.js";
 import { sendMail } from "../core/mailer.js";
 import { normalizeRegion, STATE_REQUIRED_MESSAGE } from "../core/member-facts.js";
+import { assertOpenToNewMembers } from "../core/owner-details.js";
 import { assertPasswordPolicy } from "../core/password-policy.js";
 import { publicUser } from "../core/shapers.js";
 import { normalizeCountry, visitorCountry } from "../core/signup-consent.js";
@@ -76,6 +77,7 @@ export async function askForAccount(request, env) {
   await rateLimit(request, env, "register");
   await assertNetworkNotBanned(request, env);
   await requireKidAccountsOn(request, env);
+  await assertOpenToNewMembers(env, request);
   const { region, email } = cleanRequest(await readJson(request), request);
   const now = nowSeconds();
   const today = await scalar(db(env).prepare("SELECT COUNT(*) FROM kid_requests WHERE created_at > ?").bind(now - DAY));
@@ -163,6 +165,7 @@ export async function setUpAccount(request, env) {
   await rateLimit(request, env, "register");
   await assertNetworkNotBanned(request, env);
   await requireKidAccountsOn(request, env);
+  await assertOpenToNewMembers(env, request);
   const body = await readJson(request);
   const { requestId } = await readToken(env, "setup", body.token);
   const asked = await db(env).prepare("SELECT id, code, parent_email, region, dms_ok FROM kid_requests WHERE id = ? AND status = 'approved'")

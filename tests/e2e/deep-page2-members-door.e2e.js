@@ -197,20 +197,23 @@ test("the first owner: what's still in the way, and the form with the forum's na
       assert.ok((await main(page).locator("form").textContent()).includes(say(words)));
     }
     const key = "k".repeat(32);
-    await fills(main(page), { "#setup-site-name": "fish club", "#setup-username": "first_one", "#setup-password": PASSWORD, "#setup-key": key });
+    await fills(main(page), { "#setup-site-name": "fish club", "#setup-owner-name": "Kermit", "#setup-owner-contact": "hello@frog-pond.example", "#setup-username": "first_one", "#setup-password": PASSWORD, "#setup-key": key });
     await main(page).locator("#setup-locale").selectOption("nl");
     await press(main(page), say("auth.createOwner"));
     await isRefused(page, "wrong key");
-    assert.deepEqual(lastSent(asked), ["POST /api/setup", { username: "first_one", password: PASSWORD, setupKey: key, siteName: "fish club", locale: "nl" }]);
+    assert.deepEqual(lastSent(asked), ["POST /api/setup", { username: "first_one", password: PASSWORD, setupKey: key, siteName: "fish club", locale: "nl", ownerName: "Kermit", ownerContact: "hello@frog-pond.example" }]);
     done = {};
     await show(ready);
-    await fills(main(page), { "#setup-username": "first_one", "#setup-password": PASSWORD, "#setup-key": key });
+    await fills(main(page), { "#setup-owner-name": "Kermit", "#setup-owner-contact": "hello@frog-pond.example", "#setup-username": "first_one", "#setup-password": PASSWORD, "#setup-key": key });
     await main(page).locator("#setup-locale").selectOption("nl");
     await page.evaluate(() => { globalThis.sameLoad = true; });
     await press(main(page), say("auth.createOwner"));
     await page.waitForURL("**/");
     await eventually("a language needs a fresh page", () => page.evaluate(() => !globalThis.sameLoad).catch(() => false));
     await main(page).locator("*").first().waitFor({ state: "attached" });
+    await show({ required: false, needsOwnerDetails: true }, { id: 1, username: "first_one", role: "owner" });
+    await says(main(page).locator("h2 + p"), say("auth.detailsNeeded"));
+    assert.match(await main(page).getByRole("link").getAttribute("href"), /\/admin\/settings$/);
     await show({ required: false });
     assert.equal(await main(page).getByRole("link", { name: say("common.signIn") }).getAttribute("href"), "/signin");
     await show({ required: false }, { id: 9 });

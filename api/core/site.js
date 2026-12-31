@@ -38,6 +38,14 @@ export function configuredOrigin(value) {
   }
 }
 
+const OUR_HOST = "wempos-forum.com";
+
+/** Is this wempos-forum.com, its beta or its admin host, and not somebody's own copy? */
+export function isOurSite(env) {
+  const host = URL.parse(configuredOrigin(env?.SITE_ORIGIN))?.hostname ?? "";
+  return host === OUR_HOST || host.endsWith("." + OUR_HOST);
+}
+
 /** SITE_ORIGIN, else the request's own origin. */
 export function siteOrigin(env, request) {
   return configuredOrigin(env?.SITE_ORIGIN) || new URL(request.url).origin;

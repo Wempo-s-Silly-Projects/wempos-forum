@@ -88,6 +88,8 @@ test("the first-setup page makes the owner, and is no use after that", async () 
   const setup = page.locator('form[data-form="setup"]');
   await setup.waitFor({ timeout: 15_000 });
   await page.fill("#setup-site-name", "a forum of its own");
+  await page.fill("#setup-owner-name", "Kermit");
+  await page.fill("#setup-owner-contact", "hello@frog-pond.example");
   await page.fill("#setup-username", OWNER);
   await page.fill("#setup-password", PASSWORD);
   await page.fill("#setup-key", forum.setupSecret);

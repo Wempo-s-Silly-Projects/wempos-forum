@@ -36,6 +36,8 @@ async function fillFacts(person, prefix) {
 export async function setupOwner(person) {
   await person.goto("/setup");
   const page = person.page;
+  await page.fill("#setup-owner-name", "Kermit");
+  await page.fill("#setup-owner-contact", "hello@frog-pond.example");
   await page.fill("#setup-username", OWNER);
   await page.fill("#setup-password", PASSWORD);
   await page.fill("#setup-key", SETUP_SECRET);

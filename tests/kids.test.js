@@ -94,6 +94,17 @@ test("while kid accounts are off, every step is the plain age refusal and keeps 
   assert.equal((await f.guest("auth/kid-request", "POST", asking())).status, 403);
 });
 
+test("a new copy that doesn't say who runs it takes no kid accounts either", async () => {
+  const f = await kidForum();
+  const { setup } = await f.approved();
+  f.setting("setting.owner_details_asked", "1");
+  for (const [path, body] of [["auth/kid-request", asking()], ["auth/kid-setup", { token: setup, username: "Kiddo", password: madeUpPassword() }]]) {
+    const reply = await f.guest(path, "POST", body);
+    assert.equal(reply.status, 403, path);
+    assert.match(reply.body.error, /can't join yet/);
+  }
+});
+
 test("a request keeps a sealed address and a state, and mails the notice", async () => {
   const f = await kidForum();
   const { code, token } = await f.ask();

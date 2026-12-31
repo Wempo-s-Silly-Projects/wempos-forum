@@ -95,11 +95,14 @@ export async function signUp(member, username) {
   assert.equal(made.user.username, username);
 }
 
+// A new copy lets nobody join before its owner filled these in.
+export const OWNER_DETAILS = Object.freeze({ ownerName: "Kermit", ownerContact: "hello@frog-pond.example" });
+
 // Nobody can sign up before there's an owner. For specs that run on their own.
 export async function ownerIsSetUp() {
   const owner = await visitor();
   if ((await owner.get("/api/setup/status")).required) {
-    await owner.expectStatus(201, "POST", "/api/setup", { username: "e2eowner", password: PASSWORD, setupKey: setupSecret });
+    await owner.expectStatus(201, "POST", "/api/setup", { username: "e2eowner", password: PASSWORD, ...OWNER_DETAILS, setupKey: setupSecret });
   }
   await owner.close();
 }

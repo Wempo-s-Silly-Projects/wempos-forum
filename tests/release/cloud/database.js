@@ -154,7 +154,7 @@ export async function seedForum(backend, input) {
   const owner = "wempo_owner";
   const member = new Member(backend, input.versionId, input.host);
   await member.ask("GET", "/api/session");
-  await member.ask("POST", "/api/setup", { username: owner, password: input.password, setupKey: input.setupSecret });
+  await member.ask("POST", "/api/setup", { username: owner, password: input.password, setupKey: input.setupSecret, ownerName: "Kermit", ownerContact: "hello@frog-pond.example" });
   await member.ask("POST", "/api/me/facts", { country: "CA", age: { birthYear: 1990, birthMonth: 1 } });
   const threads = [];
   const replies = [];

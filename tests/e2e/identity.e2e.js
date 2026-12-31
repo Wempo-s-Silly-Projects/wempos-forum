@@ -30,7 +30,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { totpAt } from "../../api/core/totp.js";
 import { ROOT } from "./server.js";
-import { BASE_URL, PASSWORD, closeBrowser, openBrowser, signUp, visitor } from "./visitor.js";
+import { BASE_URL, OWNER_DETAILS, PASSWORD, closeBrowser, openBrowser, signUp, visitor } from "./visitor.js";
 
 before(() => openBrowser());
 after(closeBrowser);
@@ -40,7 +40,7 @@ const codeFor = (secret) => totpAt(secret, Math.floor(Date.now() / 1000));
 test("first-time setup makes one owner, and only with the right key", async () => {
   const owner = await visitor();
   assert.equal((await owner.get("/api/setup/status")).required, true);
-  const setup = { username: "e2eowner", password: PASSWORD };
+  const setup = { username: "e2eowner", password: PASSWORD, ...OWNER_DETAILS };
   await owner.expectStatus(403, "POST", "/api/setup", { ...setup, setupKey: "wrong" });
   await owner.expectStatus(201, "POST", "/api/setup", { ...setup, setupKey: process.env.E2E_SETUP_SECRET });
   assert.equal((await owner.get("/api/session")).user.username, "e2eowner");

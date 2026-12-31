@@ -117,10 +117,56 @@ test("the first-run form can name the forum and pick its language", async () => 
   const setup = (extra) => call(env, null, "POST", "/api/setup", { username: "wempo", password: PASSWORD, setupKey: SETUP_SECRET, ...extra });
   await rejects(setup({ siteName: "x".repeat(61) }), 400);
   await rejects(setup({ locale: "klingon" }), 400);
+  await rejects(setup({ ownerContact: "not an address" }), 400);
   assert.equal(await one("SELECT 1 FROM users"), null, "a refused form makes no owner");
-  assert.equal((await setup({ siteName: " Frog Pond ", locale: "ar" })).status, 201);
+  assert.equal((await setup({ siteName: " Frog Pond ", locale: "ar", ownerName: "Kermit", ownerContact: "hello@frog-pond.example" })).status, 201);
   assert.equal((await one("SELECT value FROM site_settings WHERE key = 'site_name'")).value, "Frog Pond");
   assert.equal((await one("SELECT value FROM site_settings WHERE key = 'setting.default_locale'")).value, "ar");
+  assert.equal((await one("SELECT value FROM site_settings WHERE key = 'setting.forum_operator'")).value, "Kermit");
+  assert.equal((await one("SELECT value FROM site_settings WHERE key = 'setting.forum_contact'")).value, "hello@frog-pond.example");
+});
+
+const OWNER_FORM = Object.freeze({ username: "wempo", password: PASSWORD, setupKey: SETUP_SECRET });
+const newcomer = (username) => ({ username, password: PASSWORD, age: { birthYear: 1990, birthMonth: 5 }, consent: { country: "CA", agree: true } });
+const joins = (env, username) => call(env, null, "POST", "/api/auth/register", newcomer(username));
+const missing = async (env) => (await call(env, undefined, "GET", "/api/setup/status")).body.needsOwnerDetails;
+
+test("a new copy lets nobody join until its owner said who runs it and how to reach them", async () => {
+  const { env, run } = forum({ SETUP_SECRET });
+  const save = (key, value) => {
+    run("INSERT OR REPLACE INTO site_settings (key, value, updated_at) VALUES (?, ?, 1)", `setting.${key}`, value);
+    forgetOwnerConfig();
+  };
+  assert.equal(await missing(env), false, "there's no owner to ask yet");
+  assert.equal((await call(env, null, "POST", "/api/setup", OWNER_FORM)).status, 201);
+  for (const [name, contact] of [["", ""], ["Kermit", ""], ["", "hello@frog-pond.example"], ["  ", "hello@frog-pond.example"]]) {
+    save("forum_operator", name);
+    save("forum_contact", contact);
+    assert.equal(await missing(env), true);
+    await rejects(joins(env, "tooearly"), 403, (e) => /can't join yet/.test(e.message));
+  }
+  save("forum_operator", "Kermit");
+  assert.equal(await missing(env), false);
+  assert.equal((await joins(env, "newbie")).status, 201);
+  save("forum_contact", "");
+  await rejects(joins(env, "second"), 403, (e) => /can't join yet/.test(e.message));
+});
+
+test("a copy set up with both filled in is open from the start", async () => {
+  const { env } = forum({ SETUP_SECRET });
+  await call(env, null, "POST", "/api/setup", { ...OWNER_FORM, ownerName: "Kermit", ownerContact: "hello@frog-pond.example" });
+  assert.equal(await missing(env), false);
+  assert.equal((await joins(env, "newbie")).status, 201);
+});
+
+test("copies from before the question, and wempos-forum.com, stay open", async () => {
+  const old = forum();
+  await addMember(old.env, old.run, 1, "Wempo", "admin");
+  assert.equal(await missing(old.env), false);
+  assert.equal((await joins(old.env, "newbie")).status, 201);
+  const ours = forum({ SETUP_SECRET, SITE_ORIGIN: "https://beta.wempos-forum.com" });
+  await call(ours.env, null, "POST", "/api/setup", OWNER_FORM);
+  assert.equal(await missing(ours.env), false);
 });
 
 test("a setup secret anybody would try isn't one", () => {
