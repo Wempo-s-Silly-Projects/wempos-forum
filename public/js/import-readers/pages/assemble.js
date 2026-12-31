@@ -175,13 +175,13 @@ function takeTopicPage(all, facts, page, save, member) {
     ids.push(post.id);
     const found = {
       id: post.id, topicId: topic.id, number: post.number, index, page: facts.topic.page ?? 1, author: post.author, rawAt: post.at, rawEdited: post.edited,
-      pageAt: page.at, zone, save, member, gone: post.deleted === true, hidden: isHidden(post), isNumberOnly: post.isNumberOnly === true,
+      pageAt: page.at, ownZone: zone, save, member, gone: post.deleted === true, hidden: isHidden(post), isNumberOnly: post.isNumberOnly === true,
     };
     const known = all.posts.get(post.id);
     if (!known || isBetter(found, known)) all.posts.set(post.id, found);
     all.dates.note(post.at, page.at, topic.id, post.number ?? (facts.topic.page ?? 1) * 10_000 + index);
     const { id, name } = post.author ?? {};
-    if (id && name && (all.names.get(id)?.at ?? -1) <= (page.at ?? 0)) all.names.set(id, { name, at: page.at ?? 0, joined: post.author.joined, zone, member, pageAt: page.at });
+    if (id && name && (all.names.get(id)?.at ?? -1) <= (page.at ?? 0)) all.names.set(id, { name, at: page.at ?? 0, joined: post.author.joined, ownZone: zone, member, pageAt: page.at });
   }
   topic.views ??= [];
   topic.views.push({ at: page.at ?? 0, page: facts.topic.page ?? 1, ids });
@@ -255,6 +255,14 @@ export async function surveyPages(open, options = {}) {
   return all;
 }
 
+/** The owner's answers after a first look: which boards visitors could read,
+ *  who asked to be left out, the time zone. Nothing is read again. */
+export function decide(all, answers) {
+  all.view.decide(answers);
+  settle(all, answers);
+  return coverage(all);
+}
+
 function takePage(all, read, page, save) {
   const facts = { ...read, board: boardWithId(read.board), parents: read.parents?.map(boardWithId), boards: read.boards?.map(boardWithId) };
   const { counts } = all;
@@ -312,10 +320,10 @@ function settle(all, { leaveOut = {}, keepTakenDown = false, zone = null }) {
   all.askedNames = names;
   // A page that names no zone gets the one the others have, or the owner's word.
   const usual = { true: zone ?? mostCommon(all.memberZones), false: zone ?? mostCommon(all.zones) };
-  for (const one of [...all.posts.values(), ...all.names.values()]) one.zone ??= usual[one.member === true];
+  for (const one of [...all.posts.values(), ...all.names.values()]) one.zone = one.ownZone ?? usual[one.member === true];
   for (const post of all.posts.values()) {
     const read = all.dates.read(post.rawAt, post.pageAt, post.zone);
-    Object.assign(post, { at: read?.at ?? null, unit: read?.unit, zoneSure: read?.exact === true && isSureZone(post.zone, read.at, post.pageAt), dateUnsure: read?.unsure === true });
+    Object.assign(post, { at: read?.at ?? null, unit: read?.unit, zoneSure: read?.exact === true && isSureZone(post.zone, read.at, post.pageAt), dateUnsure: read?.unsure === true, noZone: read?.exact === false });
     all.topics.get(post.topicId)?.posts.set(post.id, post);
     const { id, name = "", guest } = post.author ?? {};
     post.authorId = id || (!guest && idOf.get(name)) || guestId(clean(name));
@@ -506,20 +514,21 @@ export async function* rescuedBatches(open, all, options = {}) {
 
 /** Counts for the owner's page. */
 export function coverage(all) {
-  const sum = { topics: 0, topicsListed: all.topics.size, posts: 0, promised: 0, closed: 0, waiting: 0, takenDown: 0, asked: 0, fromMemberPages: 0, topicsNeverSaved: 0, datesUnsure: 0 };
+  const sum = { topics: 0, topicsListed: all.topics.size, posts: 0, promised: 0, closed: 0, waiting: 0, takenDown: 0, asked: 0, fromMemberPages: 0, topicsNeverSaved: 0, datesUnsure: 0, datesNoZone: 0 };
   for (const topic of all.topics.values()) {
     const coming = topic.order.filter(({ why }) => why === null);
     sum.posts += coming.length;
     if (coming.length > 0) sum.topics += 1;
     if (topic.order.length === 0) sum.topicsNeverSaved += 1;
     sum.promised += Math.max(topic.postCount, topic.order.length);
-    for (const { why, dateUnsure, member } of topic.order) {
+    for (const { why, dateUnsure, noZone, member } of topic.order) {
       if (why === null && member) sum.fromMemberPages += 1;
       if (why === "closed") sum.closed += 1;
       if (why === "not-shown") sum.waiting += 1;
       if (why === "taken-down") sum.takenDown += 1;
       if (why === "asked") sum.asked += 1;
       if (why === null && dateUnsure) sum.datesUnsure += 1;
+      if (why === null && noZone) sum.datesNoZone += 1;
     }
   }
   return { ...sum, engine: all.engine, siteName: clean(all.siteName), ask: boardsToAsk(all), ...all.counts };

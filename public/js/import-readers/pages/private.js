@@ -112,7 +112,11 @@ export class VisitorView {
   #owner;
 
   /** `openBoards` and `closedBoards`: ids the owner ticked. */
-  constructor({ openBoards = [], closedBoards = [] } = {}) {
+  constructor(ticked) {
+    this.decide(ticked);
+  }
+
+  decide({ openBoards = [], closedBoards = [] } = {}) {
     this.#owner = new Map([...[...openBoards].map((id) => [id, true]), ...[...closedBoards].map((id) => [id, false])]);
   }
 
