@@ -23,7 +23,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { execFile } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -322,7 +322,12 @@ test("a crash report says nothing about you", () => {
     build: "cli-node/1", kind: "window-error", route: "home", message: "SyntaxError",
     stack: "at readPost (values.js:12:3)\nat Cli.run (cli.js:5:6)\nat ? (show.js:1:2)",
   });
-  assert.equal(crashReport(new TypeError("x is not a function"), "b").message, "TypeError: x is not a function");
+  // Node's own words for a mistake repeat what it was given.
+  const typed = "my password";
+  const breaks = [() => spawnSync("none", [`${typed}\0`]), () => new Headers({ a: `${typed}\nx` })];
+  for (const work of breaks) {
+    assert.throws(work, (broke) => broke.message.includes(typed) && !JSON.stringify(crashReport(broke, "b")).includes(typed));
+  }
 });
 
 test("the balls fall and stay in the box", () => {
