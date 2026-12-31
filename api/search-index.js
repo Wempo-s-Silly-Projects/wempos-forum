@@ -48,8 +48,7 @@ export function indexInserts(searchDb, posts) {
   ).bind(JSON.stringify(chunk.map((post) => [Number(post.id), indexedText(post)]))));
 }
 
-async function reindex(env, request, ids) {
-  if (!(await isModuleOn(env, "search", request))) return;
+async function reindex(env, ids) {
   const open = await withWords((there) => rows(db(env).prepare(
     `SELECT p.id, p.body, ${openWordsSql("p", there)} AS picture_words FROM json_each(?) j JOIN posts p ON p.id = j.value WHERE ${publicChainSql("p")}`,
   ).bind(JSON.stringify(ids))));
@@ -66,11 +65,16 @@ async function reindex(env, request, ids) {
  * after the reply and never fails the write.
  */
 export function updateSearchIndex(env, request, ctx, postIds) {
+  if (!env.SEARCH_DB || !postIds.length) return Promise.resolve(null);
+  return inBackground(ctx, "updating the search index", () => indexNow(env, request, postIds));
+}
+
+/** The same right away, and it throws when it didn't work. False while search is switched off. */
+export async function indexNow(env, request, postIds) {
+  if (!env.SEARCH_DB || !(await isModuleOn(env, "search", request))) return false;
   const ids = [...new Set(postIds.map(Number))].filter((id) => Number.isSafeInteger(id) && id > 0);
-  if (!env.SEARCH_DB || !ids.length) return Promise.resolve(null);
-  return inBackground(ctx, "updating the search index", async () => {
-    for (let at = 0; at < ids.length; at += MAX_IDS) await reindex(env, request, ids.slice(at, at + MAX_IDS));
-  });
+  for (let at = 0; at < ids.length; at += MAX_IDS) await reindex(env, ids.slice(at, at + MAX_IDS));
+  return true;
 }
 
 /**

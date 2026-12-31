@@ -43,7 +43,8 @@ import { hideIfOftenReported, letReportedPostGo } from "./flag-auto-hide.js";
 import {
   ILLEGAL_DETAILS_JOIN, illegalDetails, illegalDetailsIn, saveIllegalDetails, tellAboutDecision,
 } from "./dsa-reports.js";
-import { descriptionsIn, descriptionsSql } from "./core/described.js";
+import { descriptionsIn, descriptionsSql, pictureWordsSql } from "./core/described.js";
+import { withWords } from "./picture-words.js";
 import { updateSearchIndex } from "./search-index.js";
 import { callAboutReport } from "./webhook-calls.js";
 
@@ -88,13 +89,13 @@ const claimOf = (row) => (row.claim_staff_id === null ? null : {
 async function queue(request, env) {
   await requireStaff(request, env, false);
   const claiming = await getSetting(env, CLAIMING, request);
-  const open = await rows(db(env).prepare(
-    `SELECT r.id, r.reason, r.created_at, reporter.username AS reporter, p.id AS post_id, p.body, ${descriptionsSql("p.id")} AS pictures, p.visibility, p.author_id, author.username AS author, ` +
+  const open = await withWords((there) => rows(db(env).prepare(
+    `SELECT r.id, r.reason, r.created_at, reporter.username AS reporter, p.id AS post_id, p.body, ${descriptionsSql("p.id")} AS pictures, ${pictureWordsSql("p.id", there)} AS picture_words, p.visibility, p.author_id, author.username AS author, ` +
       "c.staff_id AS claim_staff_id, c.claimed_at, claimer.username AS claim_username, d.value AS illegal " +
       "FROM reports r JOIN users reporter ON reporter.id = r.reporter_id JOIN posts p ON p.id = r.post_id JOIN users author ON author.id = p.author_id " +
       `LEFT JOIN report_claims c ON c.report_id = r.id LEFT JOIN users claimer ON claimer.id = c.staff_id ${ILLEGAL_DETAILS_JOIN} ` +
       `WHERE r.status = 'open' ORDER BY d.value IS NULL, r.created_at LIMIT ${QUEUE_LIMIT}`,
-  ));
+  )));
   return json({
     reports: open.map((row) => ({
       id: Number(row.id),
@@ -102,7 +103,7 @@ async function queue(request, env) {
       createdAt: isoTime(row.created_at),
       reporter: { username: row.reporter },
       post: {
-        id: Number(row.post_id), body: row.body, pictureDescriptions: descriptionsIn(row.pictures), hidden: row.visibility !== "public",
+        id: Number(row.post_id), body: row.body, pictureDescriptions: descriptionsIn(row.pictures), pictureWords: descriptionsIn(row.picture_words), hidden: row.visibility !== "public",
         author: { id: Number(row.author_id), username: row.author },
       },
       illegal: illegalDetailsIn(row.illegal),

@@ -28,13 +28,13 @@
 // without migration 0430 too, as if no picture had words.
 import { aiAfterEdit } from "./ai/after-write.js";
 import { actAsStaff, assertCanPublish, assertNotBanned, requireStaff, requireUser } from "./core/auth.js";
-import { db, nowSeconds, rows } from "./core/db.js";
+import { db, nowSeconds, rows, wroteRow } from "./core/db.js";
 import { isEditWindowOpen, tooOldToEdit } from "./core/edit-rules.js";
 import { HttpError, fail, json, rateLimit, readJson } from "./core/http.js";
 import { isStaffViewer, jsonBytesFor } from "./core/roles.js";
-import { publicChainSql } from "./core/visibility.js";
+import { ACTIVE_BAN_SQL, publicChainSql } from "./core/visibility.js";
 import { readPostText, reportWatchedWords } from "./post-text.js";
-import { updateSearchIndex } from "./search-index.js";
+import { indexNow } from "./search-index.js";
 
 export const MAX_WORDS_CHARS = 4000;
 const STALE_AT_ONCE = 100;
@@ -69,8 +69,9 @@ export const openWordsSql = (post, there) => (there
 
 /** For plain search: is the text in the post, or in a picture on it? The bind is ?, twice. */
 export const saysSql = (post, there) => (there
-  // Looked up once for the whole search, not for every post.
-  ? `(instr(lower(${post}.body), ?) > 0 OR ${post}.id IN (SELECT a.post_id FROM attachment_words w JOIN attachments a ON a.id = w.attachment_id ` +
+  // Looked up once for the whole search, not for every post. CROSS JOIN pins
+  // the order: SQLite would walk through every picture there is.
+  ? `(instr(lower(${post}.body), ?) > 0 OR ${post}.id IN (SELECT a.post_id FROM attachment_words w CROSS JOIN attachments a ON a.id = w.attachment_id ` +
     `WHERE instr(lower(w.words), ?) > 0 AND a.status = 'approved' AND ${notShutOut("a")}))`
   : `instr(lower(${post}.body), ?) > 0`);
 export const saysBinds = (term, there) => (there ? [term, term] : [term]);
@@ -122,10 +123,16 @@ export async function withPictureWords(env, request, user, { fields, files }) {
   };
 }
 
-export const storeWords = (database, attachmentId, words, now) => database.prepare(
-  "INSERT INTO attachment_words (attachment_id, post_id, hash, words, updated_at) SELECT id, post_id, hash, ?, ? FROM attachments WHERE id = ? " +
+/** onlyIf: { sql, binds } that the picture's row has to fit as well. */
+export const storeWords = (database, attachmentId, words, now, { sql, binds } = { sql: "1", binds: [] }) => database.prepare(
+  `INSERT INTO attachment_words (attachment_id, post_id, hash, words, updated_at) SELECT id, post_id, hash, ?, ? FROM attachments WHERE id = ? AND ${sql} ` +
     "ON CONFLICT(attachment_id) DO UPDATE SET words = excluded.words, updated_at = excluded.updated_at",
-).bind(words, now, attachmentId);
+).bind(words, now, attachmentId, ...binds);
+
+// Checked by the write itself, so a post that was hidden a moment ago can't get new words nobody read.
+const stillOpenFor = (userId) => ({
+  sql: `NOT ${ACTIVE_BAN_SQL("?")} AND EXISTS (SELECT 1 FROM posts p WHERE p.id = attachments.post_id AND ${publicChainSql("p")})`, binds: [userId],
+});
 
 // ---- changing them later ----------------------------------------------------------
 
@@ -138,6 +145,8 @@ async function findPicture(env, id, user) {
   if (!picture || Number(picture.world) === 1 || (!isMine && !isStaffViewer(user))) fail(404, "attachment_not_found");
   return { id: picture.id, postId: Number(picture.post_id), postedAt: picture.posted_at, isOpen: Boolean(picture.is_open), isMine };
 }
+
+const notOpen = () => new HttpError(409, "this post isn't public right now, so you can only remove these words.");
 
 /** What will be stored, once this member may do that. */
 async function wordsFrom(request, env, user, picture) {
@@ -155,7 +164,7 @@ async function wordsFrom(request, env, user, picture) {
   if (!picture.isMine) throw new HttpError(403, "only whoever posted a picture can change its words. you can remove them.");
   await assertCanPublish(env, user.id);
   // Staff read a waiting post once; its words can't change behind their back.
-  if (!picture.isOpen) throw new HttpError(409, "this post isn't public right now, so you can only remove these words.");
+  if (!picture.isOpen) throw notOpen();
   if (!(await isEditWindowOpen(env, request, picture.postedAt))) throw tooOldToEdit();
   return { body, flagged };
 }
@@ -166,12 +175,13 @@ async function changeWords(request, env, ctx, id) {
   await rateLimit(request, env, "post-write", String(user.id));
   const picture = await findPicture(env, id, user);
   const { body, flagged } = await wordsFrom(request, env, user, picture);
-  await withWords((there) => {
+  const written = await withWords((there) => {
     if (!there) throw new HttpError(503, "words in pictures aren't switched on here yet. try again later!");
-    const change = body ? storeWords(db(env), picture.id, body, nowSeconds())
+    const change = body ? storeWords(db(env), picture.id, body, nowSeconds(), stillOpenFor(user.id))
       : db(env).prepare("DELETE FROM attachment_words WHERE attachment_id = ?").bind(picture.id);
     return change.run();
   });
+  if (body && !wroteRow(written)) throw notOpen();
   await reportWatchedWords(env, { postId: picture.postId, authorId: user.id, words: flagged });
   aiAfterEdit(env, request, ctx, { id: picture.postId, editorId: user.id });
   return json({ words: body });
@@ -191,6 +201,8 @@ export async function indexChangedWords(env) {
   const changed = await withWords((there) => (there
     ? rows(db(env).prepare(`SELECT id, post_id FROM picture_words_stale ORDER BY id LIMIT ${STALE_AT_ONCE}`)) : []));
   if (!changed.length) return;
-  await updateSearchIndex(env, null, null, changed.map((row) => row.post_id));
+  // They stay on the list, and out of the word search, until the index really
+  // forgot the old words: also while search is off or its database is away.
+  if (!(await indexNow(env, null, changed.map((row) => row.post_id)))) return;
   await db(env).prepare("DELETE FROM picture_words_stale WHERE id <= ?").bind(changed.at(-1).id).run();
 }

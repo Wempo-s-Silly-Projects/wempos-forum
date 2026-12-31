@@ -35,6 +35,7 @@ import { isModuleOn } from "../core/modules.js";
 import { ROLE_MEMBER_DB } from "../core/roles.js";
 import { publicChainSql } from "../core/visibility.js";
 import { wordsSql } from "../core/described.js";
+import { withWords } from "../picture-words.js";
 import { BOT_NAMES_SQL, MAX_EXCERPT_CHARS, today } from "./bots.js";
 import { askChat, hasAi, quoted, safeName } from "./model.js";
 import { aiRestsUntil, isAiResting } from "./quota.js";
@@ -66,7 +67,8 @@ const PUBLIC_SQL = `FROM posts m JOIN users u ON u.id = m.author_id WHERE ${publ
 
 /** { body, authorId, username } of a post that may be looked at, else null. */
 export async function publicText(env, id) {
-  const row = await db(env).prepare(`SELECT ${wordsSql("m")} AS body, u.id AS author_id, u.username ${PUBLIC_SQL} AND m.id = ?`).bind(id).first();
+  const row = await withWords((there) =>
+    db(env).prepare(`SELECT ${wordsSql("m", there)} AS body, u.id AS author_id, u.username ${PUBLIC_SQL} AND m.id = ?`).bind(id).first());
   return row && { body: String(row.body ?? ""), authorId: Number(row.author_id), username: row.username };
 }
 

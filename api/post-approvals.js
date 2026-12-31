@@ -35,7 +35,8 @@ import { isModuleOn } from "./core/modules.js";
 import { isAdminOrOwner } from "./core/roles.js";
 import { getNumberSetting } from "./core/settings.js";
 import { maskSpoilers } from "./core/spoilers.js";
-import { descriptionsIn, descriptionsSql } from "./core/described.js";
+import { descriptionsIn, descriptionsSql, pictureWordsSql } from "./core/described.js";
+import { withWords } from "./picture-words.js";
 import { afterTextStored } from "./post-text.js";
 import { callAboutPost } from "./webhook-calls.js";
 
@@ -92,16 +93,17 @@ const toIso = (seconds) => (seconds === null ? null : new Date(Number(seconds) *
 
 async function list(request, env) {
   await requireStaff(request, env, false);
-  const withStatus = async (status) => Promise.all((await rows(db(env).prepare(
-    `SELECT a.post_id, p.parent_id, p.body, ${descriptionsSql("p.id")} AS pictures, u.username, a.created_at, a.decided_at FROM post_approvals a ` +
+  const withStatus = async (status) => Promise.all((await withWords((there) => rows(db(env).prepare(
+    `SELECT a.post_id, p.parent_id, p.body, ${descriptionsSql("p.id")} AS pictures, ${pictureWordsSql("p.id", there)} AS picture_words, u.username, a.created_at, a.decided_at FROM post_approvals a ` +
       `JOIN posts p ON p.id = a.post_id JOIN users u ON u.id = p.author_id WHERE a.status = ? ORDER BY a.created_at, a.post_id LIMIT ${LIST_LIMIT}`,
-  ).bind(status))).map(async (row) => ({
+  ).bind(status)))).map(async (row) => ({
     id: Number(row.post_id),
     version: await versionOf(row.body),
     isReply: row.parent_id !== null,
     username: row.username,
     preview: maskSpoilers(String(row.body ?? "")).slice(0, PREVIEW_CHARS),
     pictureDescriptions: descriptionsIn(row.pictures),
+    pictureWords: descriptionsIn(row.picture_words),
     createdAt: toIso(row.created_at),
     decidedAt: toIso(row.decided_at),
   })));

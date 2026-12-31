@@ -60,8 +60,8 @@ export async function earlierTry(env, authorId, key) {
  * post or reply that was answered; `pictures` need a hash and a mime.
  */
 export function fingerprintOf({ targetId = null, body, board, pictures }) {
-  // A description only counts where there is one: older posts had none to count.
-  const attachments = pictures.map(({ hash, mime, description }) => ({ hash: String(hash || ""), mime: String(mime || ""), ...(description && { description: description.text }) }))
+  // A description and the words in a picture only count where there are any: older posts had none to count.
+  const attachments = pictures.map(({ hash, mime, description, words }) => ({ hash: String(hash || ""), mime: String(mime || ""), ...(description && { description: description.text }), ...(words && { words }) }))
     .sort((a, b) => `${a.hash}:${a.mime}`.localeCompare(`${b.hash}:${b.mime}`));
   return sha256Hex(JSON.stringify({
     kind: targetId === null ? "post" : "reply", targetId, message: body, board: targetId === null ? board : null, attachments,

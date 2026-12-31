@@ -55,6 +55,14 @@ BEGIN
   INSERT INTO picture_words_stale (post_id) SELECT post_id FROM attachment_words WHERE attachment_id = NEW.id;
 END;
 
+-- The picture scanner can put another hash on a picture; the copy follows.
+CREATE TRIGGER IF NOT EXISTS picture_words_attachment_hash
+AFTER UPDATE OF hash ON attachments
+WHEN OLD.hash IS NOT NEW.hash
+BEGIN
+  UPDATE attachment_words SET hash = NEW.hash WHERE attachment_id = NEW.id;
+END;
+
 CREATE TRIGGER IF NOT EXISTS picture_words_revoke_insert
 AFTER INSERT ON revoked_attachment_hashes
 BEGIN

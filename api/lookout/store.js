@@ -24,6 +24,7 @@ import { rows, wroteRow } from "../core/db.js";
 import { ROLE_MEMBER_DB } from "../core/roles.js";
 import { publicChainSql } from "../core/visibility.js";
 import { wordsSql } from "../core/described.js";
+import { withWords } from "../picture-words.js";
 import { reportReason } from "./decide.js";
 
 const VERSION = "lookout/v1";
@@ -38,25 +39,26 @@ const MAX_SAVE_TRIES = 16;
 
 /** By a member (not staff, not an AI helper), and something a guest can read right now. */
 const READABLE_SQL = `u.role = '${ROLE_MEMBER_DB}' AND u.username_key NOT IN (${BOT_NAMES_SQL}) AND ${publicChainSql("p")}`;
-const COLUMNS = `SELECT p.id, ${wordsSql("p")} AS body, p.author_id, p.created_at, p.staged_at, u.created_at AS user_created, ` +
+// These take what withWords (api/picture-words.js) hands out.
+const columns = (there) => `SELECT p.id, ${wordsSql("p", there)} AS body, p.author_id, p.created_at, p.staged_at, u.created_at AS user_created, ` +
   `CASE WHEN ${READABLE_SQL} THEN 1 ELSE 0 END AS readable `;
-const FRESH_SQL = COLUMNS + "FROM posts p JOIN users u ON u.id = p.author_id WHERE p.id > ? ORDER BY p.id LIMIT ?";
+const freshSql = (there) => columns(there) + "FROM posts p JOIN users u ON u.id = p.author_id WHERE p.id > ? ORDER BY p.id LIMIT ?";
 // CROSS JOIN pins the join order: start from the small table and look each
 // post up by id. SQLite otherwise reads every post, every minute.
-export const QUEUED_SQL = COLUMNS + "FROM lookout_queue q CROSS JOIN posts p ON p.id = q.post_id " +
+export const queuedSql = (there) => columns(there) + "FROM lookout_queue q CROSS JOIN posts p ON p.id = q.post_id " +
   "JOIN users u ON u.id = p.author_id WHERE p.staged_at IS NULL ORDER BY q.queued_at LIMIT ?";
-const FROM_VERDICTS = COLUMNS + ", v.screen AS saved_screen, v.text_hash AS saved_hash FROM lookout_verdicts v CROSS JOIN posts p ON p.id = v.post_id " +
+const fromVerdicts = (there) => columns(there) + ", v.screen AS saved_screen, v.text_hash AS saved_hash FROM lookout_verdicts v CROSS JOIN posts p ON p.id = v.post_id " +
   `JOIN users u ON u.id = p.author_id WHERE ${READABLE_SQL} AND `;
-export const PENDING_SQL = FROM_VERDICTS + "v.ai_status = 'pending' ORDER BY v.post_id LIMIT ?";
-export const RETRY_SQL = FROM_VERDICTS + "v.read_at >= ? AND +v.ai_status = 'failed' ORDER BY v.read_at LIMIT ?";
+export const pendingSql = (there) => fromVerdicts(there) + "v.ai_status = 'pending' ORDER BY v.post_id LIMIT ?";
+export const retrySql = (there) => fromVerdicts(there) + "v.read_at >= ? AND +v.ai_status = 'failed' ORDER BY v.read_at LIMIT ?";
 const BACKLOG_SQL = `SELECT COUNT(*) AS n FROM (SELECT p.id FROM posts p JOIN users u ON u.id = p.author_id WHERE p.id > ? AND ${READABLE_SQL} LIMIT ?)`;
 
 const marks = (list) => list.map(() => "?").join(", ");
 
-export const freshPosts = (database, cursor, limit) => rows(database.prepare(FRESH_SQL).bind(cursor, limit));
-export const queuedPosts = (database, limit) => rows(database.prepare(QUEUED_SQL).bind(limit));
-export const pendingPosts = (database, limit) => rows(database.prepare(PENDING_SQL).bind(limit));
-export const failedPosts = (database, since, limit) => rows(database.prepare(RETRY_SQL).bind(since, limit));
+export const freshPosts = (database, cursor, limit) => withWords((there) => rows(database.prepare(freshSql(there)).bind(cursor, limit)));
+export const queuedPosts = (database, limit) => withWords((there) => rows(database.prepare(queuedSql(there)).bind(limit)));
+export const pendingPosts = (database, limit) => withWords((there) => rows(database.prepare(pendingSql(there)).bind(limit)));
+export const failedPosts = (database, since, limit) => withWords((there) => rows(database.prepare(retrySql(there)).bind(since, limit)));
 export const countWaiting = async (database, cursor, limit) => Number((await database.prepare(BACKLOG_SQL).bind(cursor, limit).first())?.n) || 0;
 
 /** Rows with an AI answer for any of these text hashes. */

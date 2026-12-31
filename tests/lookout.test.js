@@ -26,7 +26,7 @@ import { JUDGE_MODEL, SCREEN_MODEL, clipForAi } from "../api/lookout/ai.js";
 import { LINES, decide, needsJudge } from "../api/lookout/decide.js";
 import { CATCH_UP_MAX_POSTS, FAILED_RETRY_SECONDS, TICK_MAX_POSTS, lookAgain, runLookoutTick } from "../api/lookout/lookout.js";
 import { runLookoutJob } from "../api/lookout/own-run.js";
-import { PENDING_SQL, QUEUED_SQL, RETRY_SQL } from "../api/lookout/store.js";
+import { pendingSql, queuedSql, retrySql } from "../api/lookout/store.js";
 import { runScheduledJobs } from "../api/scheduled.js";
 import { ADMIN, ANN, BANNED, NOW, forum } from "./helpers/forum.js";
 import { hubRuntime, liveBinding } from "./helpers/live.js";
@@ -532,7 +532,7 @@ test("a run that died is tried with half the posts, and one bad post can't stop 
 });
 
 test("the every-minute queries never read the whole posts table", () => {
-  for (const [sql, binds] of [[QUEUED_SQL, [10]], [PENDING_SQL, [10]], [RETRY_SQL, [0, 10]]]) {
+  for (const [sql, binds] of [[queuedSql(true), [10]], [pendingSql(true), [10]], [retrySql(true), [0, 10]]]) {
     const plan = f.run("EXPLAIN QUERY PLAN " + sql, ...binds).map(({ detail }) => detail);
     assert.ok(!plan.some((step) => /^SCAN (p|u|v)\b(?!.*USING)/.test(step)), plan.join("\n"));
   }
