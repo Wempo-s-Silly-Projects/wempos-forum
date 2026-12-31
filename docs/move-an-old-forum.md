@@ -109,9 +109,14 @@ pictures are in, because they come from the old address.
 Members sign in with their old name and their old password. The first time can
 take a moment longer.
 
-It doesn't work for everyone. Some old forums stored passwords in a way that
-can't be checked here (argon2, which newer phpBB can use, is one). Then the sign-in page
-tells them to ask you. On the import page you can look up their name and make a
+That goes for members who never posted anything too, if the backup has a
+password for them.
+
+Somebody the old forum had banned, or never let in, can't sign in with their old
+password here either. Their posts still come along.
+
+For a few others it doesn't work: some old forums stored passwords in a way that
+can't be checked here. Then the sign-in page tells them to ask you. On the import page you can look up their name and make a
 link. Send it privately, to that person only: whoever has the link gets the
 account. It works once, for 14 days.
 

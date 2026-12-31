@@ -35,9 +35,17 @@
 // Posts are BBCode up to version 4. From WoltLab Suite 3 (Burning Board 5) on
 // they are HTML with a few tags of its own: <woltlab-quote>, <woltlab-spoiler>
 // and <woltlab-metacode data-name="...">, a BBCode in a coat.
+//
+// No password comes for a member the forum kept out: banned 1 (until banExpires,
+// which came with version 4; empty is for good), and an activationCode other than
+// 0, which gave them no group but the visitors'. Read 2026-12-31:
+//   https://github.com/WoltLab/WCF/blob/5.5.0/wcfsetup/install/files/lib/system/WCF.class.php
+//   https://github.com/WoltLab/WCF/blob/5.5.0/wcfsetup/install/files/lib/system/cronjob/UserBanCronjob.class.php
+//   https://github.com/WoltLab/WCF/blob/5.5.0/wcfsetup/install/files/lib/data/user/User.class.php
+//   https://github.com/WoltLab/com.woltlab.wcf.exporter WBB3xExporter (version 3)
 import { AddonMarks, hideMarked, saysHidden } from "./addon-marks.js";
 import { parseBbcode } from "./bbcode.js";
-import { Batcher, DEFAULT_BATCH_SIZE, guestId, MemberBook, num, siteBase, str, TopicOrderer } from "./common.js";
+import { Batcher, clockOf, DEFAULT_BATCH_SIZE, guestId, isStillOn, MemberBook, num, siteBase, str, TopicOrderer } from "./common.js";
 import { CustomCodes, withoutHidden } from "./hidden-text.js";
 import { htmlToMarkup, readTag, visibleHtml } from "./html-text.js";
 import { decodeEntities, renderTree, textOf } from "./markup.js";
@@ -425,7 +433,10 @@ const POSTS_PER_PAGE = /^(?:wbb_)?thread_posts_per_page$/i;
 const WCF_COLLECT = {
   user(c, row) {
     c.charset.hear(str(row.username));
-    c.users.push({ id: str(row.userID), name: str(row.username), joined: num(row.registrationDate), password: str(row.password), salt: str(row.salt) });
+    c.users.push({
+      id: str(row.userID), name: str(row.username), joined: num(row.registrationDate), password: str(row.password), salt: str(row.salt),
+      isBanned: isOn(row.banned), banEnds: num(row.banExpires), waits: num(row.activationCode) !== 0,
+    });
   },
   group_option: (c, row) => c.optionNames.set(str(row.optionID), str(row.optionName)),
   user_group_option: (c, row) => c.optionNames.set(str(row.optionID), str(row.optionName)),
@@ -609,11 +620,12 @@ function guestOf({ forum, base, isV3 }, boards) {
   return guest;
 }
 
-function membersOf(base) {
+function membersOf(base, now) {
   const members = new MemberBook();
   for (const u of base.users) {
     const name = base.charset.fix(u.name);
-    const passwordHash = woltlabPasswordHash(u, base.options);
+    const isOut = u.waits || (u.isBanned && isStillOn(u.banEnds, now));
+    const passwordHash = isOut ? undefined : woltlabPasswordHash(u, base.options);
     members.add({ sourceId: u.id, displayName: name, sourceUsername: name, ...(u.joined > 0 ? { joinedAt: u.joined } : {}), ...(passwordHash ? { passwordHash } : {}) });
   }
   base.users = [];
@@ -654,7 +666,7 @@ export async function* readBurningboard(reopen, options = {}) {
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
   out.perPage(base.perPage);
   const places = new BoardPlaces(boards, closed);
-  const members = membersOf(base);
+  const members = membersOf(base, clockOf(options));
   const orderer = new TopicOrderer();
   const ctx = { out, places, orderer, members };
   places.all(out);
@@ -697,6 +709,7 @@ export async function* readBurningboard(reopen, options = {}) {
     return { title: topic?.title ?? "", extras: topic ? topicExtras(topic, boards) : {} };
   });
   late.forEach((p) => out.post(p));
+  members.rest(out, options);
   const last = out.take(true);
   if (last) yield last;
 }

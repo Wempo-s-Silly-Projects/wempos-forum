@@ -27,6 +27,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { pbkdf2Sync } from "node:crypto";
 import { gzipSync } from "node:zlib";
+import { canSignIn, EARLIER, LATER, NOW } from "./helpers/old-forum.js";
 import { signsIn } from "./helpers/old-hashes.js";
 import { BACKUP_FILE_PREFIX, NO_UPLOADS_DETAIL, pgTime, readDiscourse } from "../public/js/import-readers/discourse.js";
 import { base62FromSha1 } from "../public/js/import-readers/discourse-markup.js";
@@ -149,7 +150,7 @@ test("every post row comes out exactly once, as a post or a missing post", async
   for (const batchSize of [1, 2, 500]) {
     const { posts, missing } = flat(await readAll(backupTarGz(), batchSize));
     const seen = [...posts.map((p) => p.sourceId), ...missing.filter((m) => m.kind === "post").map((m) => m.sourceId)];
-    assert.deepEqual([...seen].sort(), POSTS.map((p) => String(p[0])).sort(), `batch ${batchSize}`);
+    assert.deepEqual([...seen].sort(), POSTS.map((p) => String(p[0])).filter((id) => id !== "1010").sort(), `batch ${batchSize}`);
   }
 });
 
@@ -218,7 +219,8 @@ test("replies, bodies, members and a topic started by the system user", async ()
 test("private, PM, whisper, deleted, hidden, waiting and empty posts are listed with the right reason", async () => {
   const { missing } = flat(await readAll(backupTarGz()));
   const post = (id) => missingFor(missing, id).filter((x) => x.kind === "post").map((x) => [x.reason, x.place, x.detail]);
-  assert.deepEqual(post("1010"), [["private_place", "private messages", undefined]]);
+  assert.deepEqual(post("1010"), []);
+  assert.equal(missing.find((x) => x.sourceId === "pm:*")?.detail, "private messages: 1");
   assert.deepEqual(post("1020"), [["private_place", "Staff", undefined]]);
   assert.deepEqual(post("1050"), [["private_place", "Staff notes", undefined]], "a sub-category of a closed one is closed");
   assert.deepEqual(post("1002"), [["private_place", "General", undefined]]);
@@ -243,7 +245,7 @@ test("a flagged post stays behind even when the site showed those to every membe
 test("a site for members only has nothing public, and a dump that does not say is refused", async () => {
   const { posts, places, missing } = flat(await readAll(Buffer.from(dumpSql(true))));
   assert.deepEqual([posts, places], [[], []]);
-  assert.equal(missing.filter((x) => x.kind === "post").length, POSTS.length);
+  assert.equal(missing.filter((x) => x.kind === "post").length, POSTS.length - 1, "all but the private message, which is only counted");
   await assert.rejects(readAll(Buffer.from(dumpSql().replace("COPY public.site_settings", "COPY public.other_settings"))), /Discourse permission tables \(site_settings\)/);
 });
 
@@ -336,4 +338,26 @@ test("Discourse: posts keep their number, members their address, categories thei
   assert.equal(members.find((m) => m.sourceId === "1").handle, "alice");
   assert.deepEqual(places.find((p) => p.sourceId === "14").slugs, ["general/help", "help"]);
   assert.deepEqual(places.find((p) => p.sourceId === "10").slugs, ["general"]);
+});
+
+test("Discourse: suspended members and those never let in don't sign in with their old password", async () => {
+  const time = (seconds) => new Date(seconds * 1000).toISOString().slice(0, 19).replace("T", " ");
+  // name, suspended_till, active, approved, admin, silenced_till
+  const people = [
+    ["ann", null, true, true], ["suspended", LATER, true, true], ["suspension-ran-out", EARLIER, true, true], ["not-active", null, false, true], ["not-approved", null, true, false],
+    ["admin", null, true, false, true], ["silenced", null, true, true, false, LATER],
+  ];
+  const columns = ["id", "username", "created_at", "suspended_till", "active", "approved", "admin", "silenced_till"];
+  const users = copyBlock("users", columns, people.map(([name, until, active, approved, admin = false, silenced = null], i) => [50 + i, name, T("1 00:00:00"), until && time(until), active, approved, admin, silenced && time(silenced)]));
+  const posts = copyBlock("posts", POST_COLS, people.map((_, i) => [2000 + i, 50 + i, 100, 20 + i, "hi", "<p>hi</p>", T("2 15:00:00"), T("2 15:00:00"), null, null, false, 1]));
+  const passwords = copyBlock("user_passwords", ["id", "user_id", "password_algorithm", "password_expired_at", "password_hash", "password_salt"], people.map((_, i) => [i, 50 + i, "$pbkdf2-sha256$i=9000,l=32$", null, "ab".repeat(32), "00ff".repeat(8)]));
+  const read = async (settings) => {
+    const batches = [];
+    for await (const b of readDiscourse(() => chunked(new TextEncoder().encode(dumpSql() + posts + users + passwords + copyBlock("site_settings", ["id", "name", "data_type", "value"], settings)), 500), { now: NOW * 1000 })) batches.push(b);
+    return flat(batches);
+  };
+  const r = await read([[9, "must_approve_users", 5, "t"]]);
+  assert.deepEqual(canSignIn(r), ["admin", "ann", "silenced", "suspension-ran-out"]);
+  assert.ok(people.every(([name], i) => byId(r.posts, String(2000 + i)) && r.members.some((m) => m.displayName === name)));
+  assert.deepEqual(canSignIn(await read([])), ["admin", "ann", "not-approved", "silenced", "suspension-ran-out"], "approval counts only where the forum asked for it");
 });

@@ -33,6 +33,7 @@ import { wordpressPasswordHash } from "../public/js/import-readers/old-passwords
 import { convertVanillaText } from "../public/js/import-readers/vanilla-markup.js";
 import { assertSound, collect, dump, missingPosts, post, streamed, without } from "./helpers/import-dumps.js";
 import { call, makeEnv, seedPost, seedUser } from "./helpers/import.js";
+import { canSignIn } from "./helpers/old-forum.js";
 
 const BASE = "https://old.example";
 const read = (tables, options = {}) => collect(readBbpress, dump(tables), options);
@@ -98,7 +99,7 @@ test("bbPress: starts, slugs, pins, threads, guests, members", async () => {
   const r = await read(forum());
   const start = post(r, "20");
   assert.deepEqual([start.body, start.pinned, start.locked, start.sourceTopicId], ["**Tea?**\n\ntext 20", true, true, "20"]);
-  assert.deepEqual(start.sourceTopicAliases, ["path:forums/topic/tea-café"]);
+  assert.deepEqual(start.sourceTopicAliases, ["path:forums/topic/tea-café", "path:?topic=tea-café"]);
   assert.equal(start.editedAt, undefined, "closing a topic is no edit");
   assert.equal(post(r, "28").editedAt - post(r, "28").createdAt, 62);
   assert.deepEqual([post(r, "28").replyToId, post(r, "22").replyToId], ["21", undefined]);
@@ -113,12 +114,12 @@ test("bbPress: starts, slugs, pins, threads, guests, members", async () => {
 test("bbPress: other bases, no pretty addresses, super stickies, a closed forum", async () => {
   const more = [option("_bbp_root_slug", "community"), option("_bbp_topic_slug", "thread"), option("_bbp_super_sticky_topics", php([46]))];
   const r = await read(forum({ wp_options: [...OPTIONS, ...more], wp_postmeta: [meta(10, "_bbp_status", "closed")] }));
-  assert.deepEqual(post(r, "46").sourceTopicAliases, ["path:community/thread/2026"]);
+  assert.deepEqual(post(r, "46").sourceTopicAliases, ["path:community/thread/2026", "path:?topic=2026"]);
   assert.deepEqual([post(r, "46").pinned, post(r, "46").locked], [true, true], "closed by the forum above it");
   const bare = await read(forum({ wp_options: [...OPTIONS, option("_bbp_include_root", "0")] }));
-  assert.deepEqual(post(bare, "46").sourceTopicAliases, ["path:topic/2026"]);
+  assert.deepEqual(post(bare, "46").sourceTopicAliases, ["path:topic/2026", "path:?topic=2026"]);
   const plain = await read(forum({ wp_options: OPTIONS.map((o) => (o.option_name === "permalink_structure" ? option(o.option_name, "") : o)) }));
-  assert.equal(post(plain, "46").sourceTopicAliases, undefined);
+  assert.deepEqual(post(plain, "46").sourceTopicAliases, ["path:?topic=2026"]);
 });
 
 test("bbPress: files only when the old forum showed them to visitors", async () => {
@@ -323,12 +324,45 @@ test("bbPress: a 50 MB backup streams", { timeout: 120_000 }, async () => {
 
 test("bbPress: what old addresses need: board paths, member addresses, page length, the empty reply's place", async () => {
   const r = await read(forum({ wp_options: [...OPTIONS, option("_bbp_replies_per_page", "7")] }));
-  assert.deepEqual(r.places.map((p) => p.slugs), [["forums/forum/name-10/name-11"], undefined]);
+  assert.deepEqual(r.places.map((p) => p.slugs), [["forums/forum/name-10/name-11", "?forum=name-10/name-11", "?forum=name-11"], undefined]);
   assert.equal(r.members.find((m) => m.sourceId === "2").handle, "ada");
   assert.deepEqual(r.batches.flatMap((b) => b.holes ?? []), [{ topic: "20", sourceId: "27", createdAt: Date.parse(`${when(27).replace(" ", "T")}Z`) / 1000 }]);
   assert.equal(r.batches.find((b) => b.perPage)?.perPage, 7);
   const plain = await read(forum({ wp_options: OPTIONS.map((o) => (o.option_name === "permalink_structure" ? option(o.option_name, "") : o)) }));
-  assert.equal(plain.places[0].slugs, undefined);
+  assert.deepEqual(plain.places[0].slugs, ["?forum=name-10/name-11", "?forum=name-11"]);
   const old = await read({ ...V1, bb_meta: [...V1.bb_meta, { object_type: "bb_option", object_id: 0, meta_key: "page_topics", meta_value: "12" }] });
   assert.deepEqual([old.members.find((m) => m.sourceId === "1").handle, old.batches.find((b) => b.perPage)?.perPage, old.places[0].slugs], ["ada", 12, ["forum/kitchen"]]);
+});
+
+const HASH = "$P$Bfaketest.fake.test.fake.test.f";
+const roles = (user_id, key, ...names) => ({ user_id, meta_key: key, meta_value: `a:${names.length}:{${names.map((name) => `s:${name.length}:"${name}";b:1;`).join("")}}` });
+
+test("bbPress: blocked members and spammers don't sign in with their old password", async () => {
+  const people = [["ann"], ["blocked"], ["blocked elsewhere"], ["spammer", { spam: 1 }], ["deleted", { deleted: 1 }], ["status spam", { user_status: 1 }], ["waiting", { user_status: 2 }]]
+    .map(([name, more], i) => user(50 + i, name, { user_pass: HASH, user_status: 0, spam: 0, deleted: 0, ...more }));
+  const usermeta = [roles(50, "wp_capabilities", "subscriber", "bbp_participant"), roles(51, "wp_capabilities", "subscriber", "bbp_blocked"), roles(52, "wp_2_capabilities", "bbp_blocked")];
+  const tables = (plugins, more = {}) => forum({
+    wp_options: OPTIONS.map((o) => (o.option_name === "active_plugins" ? option("active_plugins", php(plugins)) : o)),
+    wp_posts: [...POSTS, ...people.map((p) => wp(p.ID + 100, "reply", 20, { post_author: p.ID }))], wp_users: people, wp_usermeta: usermeta, ...more,
+  });
+  const r = await read(tables(PLUGINS));
+  assert.deepEqual(canSignIn(r), ["ann", "blocked elsewhere", "status spam", "waiting"], "WordPress alone never looks at user_status");
+  assert.ok(people.every((p) => post(r, String(p.ID + 100)) && r.members.some((m) => m.displayName === p.display_name)));
+  for (const plugin of ["buddypress/bp-loader.php", "buddyboss-platform/bp-loader.php"]) assert.deepEqual(canSignIn(await read(tables([...PLUGINS, plugin]))), ["ann", "blocked elsewhere"]);
+  const bare = await read(tables(PLUGINS, { wp_usermeta: [], wp_users: people.map(({ ID, user_login, user_pass, user_nicename, display_name }) => ({ ID, user_login, user_pass, user_nicename, display_name })) }));
+  assert.equal(canSignIn(bare).length, people.length, "nothing about bans, nobody banned");
+});
+
+test("bbPress 1.x: blocked members don't sign in with their old password", async () => {
+  const people = ["ann", "blocked", "inactive", "broken password"].map((name, i) => user(50 + i, name, { user_pass: i === 3 ? `${HASH}---` : HASH, user_status: 1 }));
+  const [reply] = V1.bb_posts.filter((p) => p.post_position !== 1);
+  const tables = {
+    ...V1, bb_posts: [...V1.bb_posts, ...people.map((p) => ({ ...reply, post_id: 500 + p.ID, poster_id: p.ID, post_status: 0, post_text: "hi", topic_id: 7 }))], bb_users: people,
+    bb_usermeta: [roles(50, "bb_capabilities", "member"), roles(51, "bb_capabilities", "blocked"), roles(52, "bb_capabilities", "inactive")],
+  };
+  const r = await read(tables);
+  assert.deepEqual(canSignIn(r), ["ann", "inactive"]);
+  assert.ok(people.every((p) => post(r, String(500 + p.ID)) && r.members.some((m) => m.displayName === p.display_name)));
+  const { bb_usermeta, ...rest } = tables;
+  assert.deepEqual([canSignIn(await read(rest)), bb_usermeta.length], [["ann", "blocked", "inactive"], 3], "no such table, nobody blocked");
 });

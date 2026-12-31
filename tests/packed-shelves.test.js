@@ -387,7 +387,8 @@ test("a shelf without its tables is said so, in words", async () => {
   assert.equal((await answer(await made.post("packed/remove", { id: 1 }))).left, false);
 });
 
-test("a forum without shelves asks no more questions than before there were any", async () => {
+test("a forum without shelves asks no more questions than before there were any", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() }); // a slow run would ask again for what it remembers for 3 seconds
   await openWorld({}, SHORT); // what a Worker remembers from its first forum
   const made = await shelvedWorld({});
   const { env } = made;

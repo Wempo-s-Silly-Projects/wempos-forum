@@ -36,6 +36,8 @@ export const ARGON2_NAME = "old-passwords";
 const MAX_KIB = 65_536;
 const MAX_WORK = MAX_KIB * 8;
 const MAX_LANES = 8;
+// One takes under a second, but they stand in one line.
+const WAIT_MS = 10_000;
 const ROW = /^\$(argon2id|argon2i)\$v=19\$m=(\d{1,7}),t=(\d{1,3}),p=(\d{1,2})\$([A-Za-z0-9+/]{11,86})\$([A-Za-z0-9+/]{16,86})$/;
 
 function readRow(hash) {
@@ -66,7 +68,7 @@ export async function checkArgon2(env, hash, inputs) {
   if (!object) return null;
   try {
     const reply = await object.fetch(new Request(`http://forum${ARGON2_PATH}`, {
-      method: "POST", body: JSON.stringify({ hash, inputs: inputs.map((input) => Buffer.from(input).toString("base64")) }),
+      method: "POST", signal: AbortSignal.timeout(WAIT_MS), body: JSON.stringify({ hash, inputs: inputs.map((input) => Buffer.from(input).toString("base64")) }),
     }));
     if (reply.ok) return (await reply.json()).ok === true;
   } catch (error) {

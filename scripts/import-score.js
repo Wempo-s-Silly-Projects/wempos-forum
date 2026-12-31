@@ -121,7 +121,8 @@ async function score(folder, keyFile) {
     for (const word of new Set(row.body.match(/mk[a-z0-9]+/g) ?? [])) byMarker.set(word, [...(byMarker.get(word) ?? []), row]);
   }
   const missingRows = await missingOf(env);
-  const listedIds = new Set(missingRows.map(({ sourceId }) => sourceId));
+  // A discussion's own text has no number among Vanilla's comments: "d-12" here, "discussion:12" in the key.
+  const listedIds = new Set(missingRows.map(({ sourceId }) => sourceId.replace(/^d-/, "discussion:")));
   // Private messages are one line with their number, not a line each. The old
   // program sends some itself (Discourse's welcome), which no key knows.
   const messages = key.posts.filter((post) => post.id.startsWith("pm:"));
@@ -172,7 +173,7 @@ async function score(folder, keyFile) {
     // What's after # stays in the browser, so then the topic is as near as
     // anyone can get, unless the address names the post before it too.
     const [sent = "", fragment] = link.path.split("#");
-    const named = link.postId !== undefined && (fragment === undefined || new RegExp("(^|\\D)" + link.postId + "(\\D|$)").test(sent.replaceAll(/\.\d+|%[0-9a-f]{2}/gi, "")));
+    const named = link.postId !== undefined && (fragment === undefined || new RegExp("(^|\\D)" + link.postId + "(\\D|$)").test(sent.replace(/\/topic\/\d+/, "").replaceAll(/\.\d+|%[0-9a-f]{2}/gi, "")));
     const reply = named && link.postId ? known.get(link.postId)?.id : undefined;
     // An address the old forum kept in its own list only names the topic here.
     if (Number(to?.[1]) === root && !to?.[2] && reply !== undefined && reply !== root && /permalinks table/.test(link.note ?? "")) topicOnly.push(link.path);

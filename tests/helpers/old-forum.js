@@ -27,9 +27,20 @@ const value = (v) => (v === null ? "NULL" : typeof v === "number" ? String(v) : 
 /** CREATE TABLE and INSERT for rows that all have the same columns. */
 export function dumpTable(name, rows, columns = Object.keys(rows[0] ?? { id: 0 })) {
   const create = `CREATE TABLE \`${name}\` (\n${columns.map((c) => `  \`${c}\` text`).join(",\n")}\n) ENGINE=MyISAM;\n`;
-  if (rows.length === 0) return create;
-  return `${create}INSERT INTO \`${name}\`\n\t(${columns.map((c) => `\`${c}\``).join(", ")})\nVALUES ${rows.map((r) => `(${columns.map((c) => value(r[c])).join(", ")})`).join(",\n\t")};\n`;
+  return rows.length === 0 ? create : create + insertRows(name, rows, columns);
 }
+
+/** Only the INSERT, for a table the dump has already. */
+export function insertRows(name, rows, columns = Object.keys(rows[0])) {
+  return `INSERT INTO \`${name}\`\n\t(${columns.map((c) => `\`${c}\``).join(", ")})\nVALUES ${rows.map((r) => `(${columns.map((c) => value(r[c])).join(", ")})`).join(",\n\t")};\n`;
+}
+
+/** When the made-up backups were read, in unix seconds. */
+export const NOW = 1_800_000_000;
+export const EARLIER = NOW - 60;
+export const LATER = NOW + 60;
+/** The names of the members who can still use their old password. */
+export const canSignIn = ({ members }) => members.filter((m) => m.passwordHash).map((m) => m.displayName).sort();
 
 export const source = (text, size = 97) => async function* () {
   for (let i = 0; i < text.length; i += size) yield text.slice(i, i + size);

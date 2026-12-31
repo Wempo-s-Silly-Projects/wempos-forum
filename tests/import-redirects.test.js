@@ -251,6 +251,13 @@ test("a renamed XenForo route without a slash or in the query, and Discourse's p
   assert.equal(ids("/raw/31378")[0], "discourse:topic:31378");
 });
 
+test("an address longer than any old forum wrote isn't read", () => {
+  for (const [path, search] of [["/t/1", ""], ["/", "?t/1"]]) {
+    assert.equal(parseOldPath(path, search)[0]?.id, "1", path + search);
+    assert.deepEqual(parseOldPath(path + (search ? "" : "-".repeat(15_000)), search && search + "-".repeat(15_000)), [], path + search);
+  }
+});
+
 test("an old link to a post nobody may see takes no more work than one that leads nowhere", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   const { env, topic } = await seed("discourse");

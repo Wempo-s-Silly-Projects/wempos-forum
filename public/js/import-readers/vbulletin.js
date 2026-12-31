@@ -44,11 +44,23 @@
 //   them. Only staff saw what those wrote, so it stays behind. (Name:
 //   https://vb5support.com/administration/AdminCP/settings/Options/user-banning-options,
 //   form: https://www.vbulletin.com/docs/html/main/vboptions_group_banning)
+// Passwords of members the old forum kept out stay behind: a row in userban
+//   (liftdate 0 or still to come), a usergroup that is marked as banned, and
+//   groups 3 and 4 (e-mail not confirmed; waiting for a moderator or a parent).
+//   A ban that ran out puts them back in userban.usergroupid, so that one
+//   counts. "Is not banned" is bit 32 of usergroup.genericoptions; up to 3.5 the
+//   bit said the opposite, so a group is compared with group 2, the ordinary
+//   members. What groups 3 and 4 could still do after signing in isn't written
+//   down anywhere public, so they count as kept out. Read 2026-12-31:
+//   https://gist.github.com/iovino/6299293 (is_banned_group)
+//   https://github.com/WoltLab/com.woltlab.wcf.exporter VB3or4xExporter, VB5xExporter (userban.liftdate)
+//   https://github.com/mybb/merge-system boards/vbulletin3 (which group is which)
+//   https://www.vbulletin.com/docs/html/main/usergroup_management
 import { ClosedBoards, columnsNeeded, isKept, isShown, listPrivateMessages, needColumns, needPermissionTables, SeenColumns } from "./privacy.js";
 import { AddonMarks, hideMarked, saysHidden } from "./addon-marks.js";
 import { UNLISTED_ADDONS } from "./addons.js";
 import { parseBbcode } from "./bbcode.js";
-import { Batcher, DEFAULT_BATCH_SIZE, guestId, MemberBook, num, pickPrefix, siteBase, splitTable, str, TopicOrderer } from "./common.js";
+import { Batcher, clockOf, DEFAULT_BATCH_SIZE, guestId, isStillOn, MemberBook, num, pickPrefix, shutOut, siteBase, splitTable, str, TopicOrderer } from "./common.js";
 import { CustomCodes, withoutHidden } from "./hidden-text.js";
 import { htmlToMarkup, visibleHtml } from "./html-text.js";
 import { decodeEntities, renderTree, textOf } from "./markup.js";
@@ -58,7 +70,7 @@ import { rows } from "./sql-dump.js";
 export const VBULLETIN_DEFAULT_PREFIX = "";
 /** Longest first where one name ends in another. */
 const PASS1 = ["forumpermission", "postedithistory", "deletionlog", "contenttype", "attachment", "usergroup", "language", "redirect", "videoitem", "permission",
-  "channel", "product", "setting", "editlog", "bbcode", "plugin", "pmtext", "thread", "attach", "forum", "photo", "poll", "hook", "link", "node", "user"];
+  "channel", "product", "setting", "editlog", "userban", "bbcode", "plugin", "pmtext", "thread", "attach", "forum", "photo", "poll", "hook", "link", "node", "user"];
 const CORE = ["post", "thread", "user", "forum"];
 const CORE5 = ["channel", "node", "text", "user"];
 const OWN_TABLES = new Set([...PASS1, ...CORE, ...CORE5, "moderation", "threadread", "threadrate", "subscribethread", "subscribediscussion", "sentto", "privatemessage", "report",
@@ -93,6 +105,10 @@ const BOARD_TAKES_POSTS = 2;
 const BOARD_HOLDS_TOPICS = 4;
 const BOARD_ALLOWS_HTML = 256;
 const GUESTS = "1";
+const MEMBERS = "2";
+/** "Users Awaiting Email Confirmation" and "(COPPA) Users Awaiting Moderation". */
+const WAITING_GROUPS = ["3", "4"];
+const NOT_BANNED_GROUP = 32;
 
 /** The guid all forums hang under (WoltLab's VB5xExporter goes by it too). */
 const FORUM_ROOT = "vbulletin-4ecbdf567f2c35.70389590";
@@ -101,8 +117,9 @@ const NOT_FORUM = "blog, group, article or profile message, not a forum topic";
 const FOR_EVERYONE = 2;
 /** channel, topic, reply, comment: nothing real is deeper. */
 const MAX_LEVELS = 10;
-/** contenttype "Thread" of version 4, when the table doesn't name it. */
+/** contenttypes "Thread" and "Post" of version 4, when the table doesn't name them. */
 const OLD_THREAD_TYPE = 2;
+const OLD_POST_TYPE = 1;
 
 /**
  * vBulletin's stored password, for sign-in with the old password later.
@@ -276,14 +293,14 @@ const HIDDEN = 1;
 const CLOSED = 2;
 const STICKY = 4;
 
-/** Every node of a version 5 or 6 forum in 21 bytes, looked up by its number. */
+/** Every node of a version 5 or 6 forum in 29 bytes, looked up by its number. */
 export class NodeTable {
   length = 0;
   sorted = true;
   size = FIRST_SIZE;
   cols = {
     id: new Uint32Array(FIRST_SIZE), parent: new Uint32Array(FIRST_SIZE), user: new Uint32Array(FIRST_SIZE), time: new Uint32Array(FIRST_SIZE),
-    type: new Uint32Array(FIRST_SIZE), flags: new Uint8Array(FIRST_SIZE),
+    type: new Uint32Array(FIRST_SIZE), old: new Uint32Array(FIRST_SIZE), oldType: new Uint32Array(FIRST_SIZE), flags: new Uint8Array(FIRST_SIZE),
   };
 
   add(node) {
@@ -343,12 +360,12 @@ function nodeFlags(row) {
 
 function emptyCollected() {
   return {
-    users: new Map(), polls: new Map(), codes: newCodes(), charset: new OldCharset(), languages: new Map(), defaultLanguage: "",
+    users: new Map(), groupOf: new Map(), bans: new Map(), polls: new Map(), codes: newCodes(), charset: new OldCharset(), languages: new Map(), defaultLanguage: "",
     groups: [], boardRights: [], ignored: undefined, attachments: [], types: new Map(), edits: new Map(), products: [], plugins: [], stubs: [],
     // 3 and 4
     forums: new Map(), threads: new Map(), deleted: { thread: new Set(), post: new Set() }, privateMessages: 0,
     // 5 and 6, by node number
-    nodes: new NodeTable(), channels: new Map(), titles: new Map(), names: new Map(), guestNames: new Map(), oldThreads: new Map(), addresses: new Map(), photos: new Set(),
+    nodes: new NodeTable(), channels: new Map(), titles: new Map(), names: new Map(), guestNames: new Map(), addresses: new Map(), photos: new Set(),
   };
 }
 
@@ -382,13 +399,12 @@ function collectNode(c, row) {
   const id = num(row.nodeid);
   const user = num(row.userid);
   const name = str(row.authorname);
-  c.nodes.add({ id, parent: num(row.parentid), user, time: num(row.publishdate) || num(row.created), type: num(row.contenttypeid), flags: nodeFlags(row) });
+  c.nodes.add({ id, parent: num(row.parentid), user, time: num(row.publishdate) || num(row.created), type: num(row.contenttypeid), old: num(row.oldid), oldType: num(row.oldcontenttypeid), flags: nodeFlags(row) });
   // A topic starts itself and a board has no starter. Replies' titles aren't used.
   if (row.starter === undefined || num(row.starter) === id || num(row.starter) === 0) {
     const title = str(row.title);
     c.charset.hear(title);
     c.titles.set(id, title);
-    if (num(row.oldid) > 0) c.oldThreads.set(id, [num(row.oldcontenttypeid), str(row.oldid)]);
   }
   if (name === "") return;
   if (user === 0) c.guestNames.set(id, name);
@@ -414,7 +430,9 @@ const COLLECT = {
     const passwordHash = vbulletinPasswordHash(row);
     c.charset.hear(str(row.username));
     c.users.set(id, { sourceId: id, name: str(row.username), ...(joinedAt > 0 ? { joinedAt } : {}), ...(passwordHash ? { passwordHash } : {}) });
+    c.groupOf.set(id, str(row.usergroupid));
   },
+  userban: (c, row) => c.bans.set(str(row.userid), { until: num(row.liftdate), group: str(row.usergroupid) }),
   forum(c, row) {
     const id = str(row.forumid);
     c.charset.hear(str(row.title));
@@ -516,11 +534,23 @@ const isIgnored = ({ ignored }, author) => ignored.size > 0 && (author === null 
 /** Names and titles are kept ready for a page: &amp; and all. */
 const nameOf = (data, s) => decodeEntities(data.charset.fix(s));
 
-function membersOf(data) {
+/** Whom vBulletin kept out. */
+function keptOut({ groups, groupOf, bans }, now) {
+  const options = new Map(groups.filter((row) => row.genericoptions !== undefined).map((row) => [str(row.usergroupid), num(row.genericoptions) & NOT_BANNED_GROUP]));
+  const usual = options.get(MEMBERS);
+  const shut = new Set([...WAITING_GROUPS, ...(usual === undefined ? [] : [...options].filter(([, bit]) => bit !== usual).map(([group]) => group))]);
+  return (id) => {
+    const ban = bans.get(id);
+    return ban !== undefined && isStillOn(ban.until, now) ? true : shut.has(ban?.group ?? groupOf.get(id));
+  };
+}
+
+function membersOf(data, now) {
   const members = new MemberBook();
+  const isOut = keptOut(data, now);
   for (const { name, sourceId, ...rest } of data.users.values()) {
     const displayName = nameOf(data, name);
-    members.add({ sourceId, displayName, sourceUsername: displayName, ...rest });
+    members.add({ sourceId, displayName, sourceUsername: displayName, ...(isOut(sourceId) ? shutOut(rest) : rest) });
   }
   data.users.clear();
   return members;
@@ -545,7 +575,7 @@ function newContext(options, data, places) {
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
   out.perPage(data.perPage);
   places.all(out);
-  return { out, places, members: membersOf(data), orderer: new TopicOrderer() };
+  return { out, places, members: membersOf(data, clockOf(options)), orderer: new TopicOrderer() };
 }
 
 const filesOf = (list, urlOf) => ({
@@ -553,12 +583,13 @@ const filesOf = (list, urlOf) => ({
   hiddenFiles: list.filter((a) => !a.shown).map((a) => a.filename),
 });
 
-function* lastBatch({ orderer, out, places }, topicOf) {
+function* lastBatch({ orderer, out, places, members }, options, topicOf) {
   const late = orderer.finish((id) => {
     const topic = topicOf(id);
     return { title: topic?.title ?? "", extras: topic ? topicExtras(topic, places.boards) : {} };
   });
   late.forEach((p) => out.post(p));
+  members.rest(out, options);
   const last = out.take(true);
   if (last) yield last;
 }
@@ -624,7 +655,7 @@ async function* readThreads(reopen, options, { prefix, data, marked }) {
     const full = out.take();
     if (full) yield full;
   }
-  yield* lastBatch(ctx, (id) => data.threads.get(id));
+  yield* lastBatch(ctx, options, (id) => data.threads.get(id));
 }
 
 // ---------------------------------------------------------- versions 5 and 6
@@ -657,6 +688,13 @@ function channelBoards(data) {
   return { boards, isInForum };
 }
 
+const oldTypes = (data, name, usual) => {
+  const named = typesNamed(data, name);
+  return named.size > 0 ? named : new Set([usual]);
+};
+/** Did version 4 know this node as one of these? */
+const isFrom = (types, { old, oldType }, at) => old[at] > 0 && types.has(oldType[at]);
+
 /** Post nodes -> the topic they sit in. Comments hang under a reply. */
 class Topics {
   made = new Map();
@@ -666,8 +704,7 @@ class Topics {
   constructor(data, boards) {
     this.data = data;
     this.boards = boards;
-    const named = typesNamed(data, "Thread");
-    this.threadTypes = named.size > 0 ? named : new Set([OLD_THREAD_TYPE]);
+    this.threadTypes = oldTypes(data, "Thread", OLD_THREAD_TYPE);
   }
 
   /** The way up to the board, the node itself first; null if it breaks off. */
@@ -688,12 +725,11 @@ class Topics {
     const known = made.get(id);
     if (known) return known;
     const flags = cols.flags[row];
-    const [oldType, oldId] = data.oldThreads.get(cols.id[row]) ?? [];
     const topic = {
       id, boardId: String(cols.parent[row]), title: nameOf(data, data.titles.get(cols.id[row]) ?? ""), firstPostId: id,
       pinned: (flags & STICKY) !== 0, locked: (flags & CLOSED) !== 0, hidden: (flags & HIDDEN) !== 0,
       // Before the upgrade to 5 the topic had another number, and links to it.
-      aliases: this.threadTypes.has(oldType) ? [`old:${oldId}`] : [], oldPaths: [`/node/${id}`],
+      aliases: isFrom(this.threadTypes, cols, row) ? [`old:${cols.old[row]}`] : [], oldPaths: [`/node/${id}`],
     };
     made.set(id, topic);
     return topic;
@@ -741,6 +777,7 @@ async function* readNodes(reopen, options, { prefix, data, marked }) {
   const { members, out } = ctx;
   addStubs(data, (id) => topics.of(num(id)));
   const files = sortNodes(ctx, data, topics);
+  const postTypes = oldTypes(data, "Post", OLD_POST_TYPE);
   const notPosts = typesNamed(data, "PrivateMessage", "Channel", "Attach", "Photo", "Redirect");
 
   for await (const { row } of rows(reopen(), new Set([`${prefix}text`]))) {
@@ -768,11 +805,13 @@ async function* readNodes(reopen, options, { prefix, data, marked }) {
       ...filesOf(files.get(n) ?? [], (file) => (base === undefined ? undefined : `${base}/filedata/fetch?id=${file}`)),
       noFiles: topic !== undefined && !guest.canGetFiles(topic.boardId),
       oldPaths: [`/node/${id}`],
+      // As with topics, a reply had another number before the upgrade.
+      aliases: at >= 0 && isFrom(postTypes, cols, at) ? [`old:${cols.old[at]}`] : [],
     });
     const full = out.take();
     if (full) yield full;
   }
-  yield* lastBatch(ctx, (id) => topics.of(num(id)));
+  yield* lastBatch(ctx, options, (id) => topics.of(num(id)));
 }
 
 /** Link and video posts keep their address in a table of its own. */

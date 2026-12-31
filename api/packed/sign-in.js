@@ -91,6 +91,9 @@ export async function oldMemberSignIn(env, { login, password, keepGoing }) {
     if (answer.ok) return { user: await takeOver(env, ids[turn], password) };
     if (answer.expired) tooLate();
     needsLink ||= answer.needsLink === true;
+    // The last step can be sent again and isn't counted as a try, so it may not
+    // start on another account's hash. The next request does, and is counted.
+    if (work !== undefined && turn + 1 < ids.length) return { keepGoing: `${turn + 1}.` };
   }
   if (needsLink) {
     throw new HttpError(409, "we found your old account, but its password is stored in a way we can't check. ask the owner for a link to pick a new one.", { code: "old_password_needs_link" });

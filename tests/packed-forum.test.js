@@ -82,7 +82,7 @@ const bodies = (posts) => posts.map(({ body }) => body);
 test("a backup becomes packs, and no post costs a row", async () => {
   const { env, result } = await mybbWorld();
   assert.equal(row(env, "SELECT status FROM packed_forums").status, "open");
-  assert.deepEqual([result.summary.posts, result.summary.topics, result.summary.members], [5, 3, 4]);
+  assert.deepEqual([result.summary.posts, result.summary.topics, result.summary.members], [5, 3, 5], "and the member who never posted");
   assert.equal(count(env, "SELECT COUNT(*) AS n FROM packed_threads"), 1);
   // Only the thread that was pinned over there is awake.
   assert.equal(count(env, "SELECT COUNT(*) AS n FROM posts"), 3);
@@ -267,6 +267,27 @@ test("an old member signs in with the old password, by either name, and keeps th
   assert.notEqual(row(env, "SELECT password_hash FROM users WHERE username = 'ann'").password_hash, "!");
 });
 
+test("a member who never posted signs in with the old password too", async () => {
+  const backup = String(MYBB).replace(`'${"a".repeat(32)}', 'qqqq1111'`, `'${md5(md5("salty") + md5("hunter2"))}', 'salty'`);
+  const { env } = await world(({ io }) => runPackedUpload(fileOf(Buffer.from(backup)), REQUEST, io));
+  assert.equal((await signIn(env, "Lurker", "hunter3")).status, 401);
+  const { status, body } = await signIn(env, "Lurker", "hunter2");
+  assert.equal(status, 200, JSON.stringify(body));
+  assert.equal(body.user.username, "Lurker");
+});
+
+test("a forum with a piece the server turned down never opens", async () => {
+  for (const table of ["threads", "cards", "lists", "links", "members", "names", "missing"]) {
+    const { env, io } = await importWorld();
+    const put = async (path, body) => {
+      if (path.includes(`table=${table}`)) throw Object.assign(new Error("turned down"), { status: 400 });
+      return io.put(path, body);
+    };
+    await assert.rejects(runPackedUpload(fileOf(MYBB), REQUEST, { ...io, put }), /turned down/, table);
+    assert.equal(row(env, "SELECT status FROM packed_forums").status, "filling", table);
+  }
+});
+
 test("a slow old password takes more requests, and a wrong one still fails", async () => {
   const rounds = 64_000;
   const hash = pbkdf2Sync("correct horse", "salty", rounds, 32, "sha256").toString("hex");
@@ -274,6 +295,30 @@ test("a slow old password takes more requests, and a wrong one still fails", asy
   const right = await signIn(env, "ben", "correct horse");
   assert.deepEqual([right.status, right.body.user?.username, right.steps > 5], [200, "ben", true]);
   assert.equal((await signIn(env, "cat", "wrong horse")).status, 401);
+});
+
+test("a step sent again and again doesn't start on the next account of that name", async () => {
+  const slow = { scheme: "pbkdf2", hash: pbkdf2Sync("correct horse", "salty", 64_000, 32, "sha256").toString("hex"), salt: "salty" };
+  const argon2 = { scheme: "argon2", hash: "$argon2id$v=19$m=1024,t=2,p=1$b2ZKQWhHbHFFOVBiZ2tSZw$TXinD6w3AcVcgu0Zpnq99o25W3VAZ/xpz4SgZmXlOO4" };
+  const { env } = await world(async ({ io }) => sendForum(await readForum((async function* () {
+    for await (const batch of batchesOf([{}])) yield { ...batch, members: batch.members.slice(0, 2).map((member, index) => ({ ...member, sourceUsername: "sam", passwordHash: [slow, argon2][index] })) };
+  })()), { ...REQUEST, fileBytes: 1 }, io));
+  let runs = 0;
+  let tries = 0;
+  env.ANUBIS = { getByName: () => ({ fetch: async ({ url }) => {
+    if (new URL(url).pathname === "/internal/argon2") runs += 1;
+    return Response.json({ ok: false });
+  } }) };
+  env.LOGIN_RATE_LIMITER = { limit: async () => { tries += 1; return { success: true }; } };
+  const as = await session(env);
+  const send = async (keepGoing) => (await call(env, "/api/auth/login", { method: "POST", as, body: { username: "sam", password: "wrong horse", ...(keepGoing ? { keepGoing } : {}) } })).json();
+  const steps = [];
+  for (let sent = await send(); sent.keepGoing; sent = await send(sent.keepGoing)) steps.push(sent.keepGoing);
+  assert.equal(runs, 1, "the second account still gets its turn");
+  const last = steps.findLast((step) => step.length > 10);
+  tries = 0;
+  for (let n = 0; n < 5; n += 1) await send(last);
+  assert.deepEqual([runs, tries], [1, 0]);
 });
 
 const post = (env, as, body) => call(env, "/api/auth/login", { method: "POST", as, body });

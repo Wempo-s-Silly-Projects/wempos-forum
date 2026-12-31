@@ -62,7 +62,7 @@ const objectOf = (value) => (value && typeof value === "object" ? value : {});
 
 export function requireForumConsent(consent) {
   if (consent?.ownerOfForum !== true || consent.membersTold !== true) {
-    refuse(400, "consent_required", "tick both boxes first. they're what makes this ok to do.");
+    refuse(400, "import_consent_required", "tick both boxes first. they're what makes this ok to do.");
   }
 }
 

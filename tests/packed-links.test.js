@@ -101,7 +101,7 @@ const FORMS = {
   ],
   discourse: [
     ["/t/a-title/12/3", 3], ["/t/12/3", 3], ["/t/a-title/12?page=2", 21], ["/n/a-title/12/3", 3], ["/raw/12/4", 4], ["/t/a-title/12/3.json", 3], ["/t/a-title/12/1", 1], ["/t/a-title/12/900", 60],
-    ["/c/small-talk/3", "/tag/chatter"], ["/c/parent/small-talk/3", "/tag/chatter"], ["/c/small-talk", "/tag/chatter"], ["/c/small-talk/3/l/latest", "/tag/chatter"], ["/c/small-talk/3/none", "/tag/chatter"],
+    ["/c/small-talk/3", "/tag/chatter"], ["/c/parent/small-talk/3", "/tag/chatter"], ["/c/small-talk", "/tag/chatter"], ["/c/parent/small-talk/3?page=2&utm_source=Forum%20News", "/tag/chatter"], ["/c/small-talk/3/l/latest", "/tag/chatter"], ["/c/small-talk/3/none", "/tag/chatter"],
     ["/u/ann", "/users/ann"], ["/u/ann/summary", "/users/ann"], ["/users/ann/activity", "/users/ann"],
     ["/latest", "/"], ["/categories", "/"], ["/new", "/"], ["/c/nope/99", 404], ["/u/nope", 404],
   ],
@@ -123,35 +123,38 @@ const FORMS = {
     ["/board3-chatter/12-a-title/index2.html", 21],
     ["/board/3-chatter/", "/tag/chatter"], ["/index.php/Board/3-Chatter/", "/tag/chatter"], ["/index.php?board/3-chatter/", "/tag/chatter"], ["/index.php?page=Board&boardID=3", "/tag/chatter"], ["/board3-chatter/", "/tag/chatter"],
     ["/user/2-ann/", "/users/ann"], ["/index.php/User/2-Ann/", "/users/ann"], ["/index.php?user/2-ann/", "/users/ann"], ["/index.php?page=User&userID=2", "/users/ann"],
+    ["/wbb/thread.php?threadid=12", 1], ["/thread.php?postid=1205#post1205", 6], ["/wbb/board.php?boardid=3", "/tag/chatter"], ["/profile.php?userid=2", "/users/ann"],
     ["/index.php", "/"], ["/index.php?page=Index", "/"], ["/board-list/", "/"], ["/board/99-nope/", 404],
   ],
   smf: [
-    ["/index.php?topic=12.50", 51], ["/index.php?topic=12.0", 1], ["/index.php/topic,12.15.html", 16], ["/index.php?topic=12.msg1205#msg1205", 6],
+    ["/index.php?topic=12.50", 51], ["/index.php?topic=12.0", 1], ["/index.php/topic,12.15.html", 16], ["/index.php?topic=12.msg1205#msg1205", 6], ["/index.php?threadid=12", 1], ["/index.php?board=3;action=display;threadid=12", 1],
     ["/index.php?board=3.0", "/tag/chatter"], ["/index.php?board=3.20", "/tag/chatter"], ["/index.php?board=3", "/tag/chatter"], ["/index.php/board,3.0.html", "/tag/chatter"],
     ["/index.php?action=profile;u=2", "/users/ann"], ["/index.php?action=profile;area=summary;u=2", "/users/ann"], ["/index.php?action=profile&u=2", "/users/ann"],
     ["/index.php", "/"], ["/index.php?action=forum", "/"], ["/index.php?action=recent", "/"], ["/index.php?board=99.0", 404], ["/index.php?action=profile;u=99", 404],
   ],
   invision: [
     ["/index.php?showtopic=12&st=20", 21], ["/index.php?/topic/12-a-title/&page=2", 21], ["/topic/12-a-title/page/2/", 21], ["/topic/12-a-title/?page=3", 41], ["/topic/12-a-title/page__st__40", 41],
-    ["/topic/12-a-title/page-2", 21], ["/lofiversion/index.php/t12-50.html", 51],
+    ["/topic/12-a-title/page-2", 21], ["/lofiversion/index.php/t12-50.html", 51], ["/ipb/lofiversion/index.php?t12-0.html", 1], ["/lofiversion/index.php?t12-50.html", 51], ["/lofiversion/index.php?f3.html", "/tag/chatter"],
+    ["/index.php?app=forums&module=forums&controller=topic&id=12", 1], ["/index.php?app=forums&module=forums&controller=topic&id=12&do=findComment&comment=1205", 6],
+    ["/index.php?app=forums&module=forums&controller=forums&id=3", "/tag/chatter"], ["/index.php?app=core&module=members&controller=profile&id=2", "/users/ann"],
     ["/index.php?showforum=3", "/tag/chatter"], ["/forum/3-chatter/", "/tag/chatter"], ["/index.php?/forum/3-chatter/", "/tag/chatter"], ["/lofiversion/index.php/f3.html", "/tag/chatter"], ["/index.php?act=SF&f=3", "/tag/chatter"],
     ["/index.php?showuser=2", "/users/ann"], ["/user/2-ann/", "/users/ann"], ["/profile/2-ann/", "/users/ann"], ["/index.php?/profile/2-ann/", "/users/ann"],
     ["/index.php", "/"], ["/forums/", "/"], ["/discover/", "/"], ["/forum/99-nope/", 404], ["/profile/99-nope/", 404],
   ],
   vanilla: [
-    ["/discussion/12/a-title/p2", 32], ["/discussion/12/a-title/p1", 1], ["/index.php?p=/discussion/12/a-title/p2", 32],
+    ["/discussion/12/a-title/p2", 32], ["/discussion/12/a-title/p1", 1], ["/index.php?p=/discussion/12/a-title/p2", 32], ["/showthread.php?t=12", 1], ["/showpost.php?p=1205", 6], ["/viewtopic.php?t=12", 1], ["/forumdisplay.php?f=3", "/tag/chatter"],
     ["/categories/small-talk", "/tag/chatter"], ["/categories/small-talk/p2", "/tag/chatter"], ["/index.php?p=/categories/small-talk", "/tag/chatter"],
     ["/profile/2/ann", "/users/ann"], ["/profile/discussions/2/ann", "/users/ann"], ["/profile/ann", "/users/ann"],
     ["/discussions", "/"], ["/discussions/p2", "/"], ["/categories", "/"], ["/categories/nope", 404], ["/profile/99/nope", 404],
   ],
   bbpress: [
     ["/topic.php?id=12&page=2", 16], ["/topic/12/page/3", 31],
-    ["/forums/forum/small-talk/", "/tag/chatter"], ["/forums/forum/small-talk/page/2/", "/tag/chatter"], ["/forum.php?id=3", "/tag/chatter"], ["/forum/3", "/tag/chatter"],
+    ["/forums/forum/small-talk/", "/tag/chatter"], ["/forums/forum/small-talk/page/2/", "/tag/chatter"], ["/?forum=small-talk", "/tag/chatter"], ["/?forum=parent/small-talk", "/tag/chatter"], ["/?forum=parent%2Fsmall-talk", "/tag/chatter"], ["/forum.php?id=3", "/tag/chatter"], ["/forum/3", "/tag/chatter"],
     ["/forums/users/ann-the-1st/", "/users/ann"], ["/forums/users/ann-the-1st/replies/", "/users/ann"], ["/profile.php?id=2", "/users/ann"], ["/profile/2", "/users/ann"],
     ["/forums/", "/"], ["/forums/forum/nope/", 404], ["/forums/users/nope/", 404],
   ],
 };
-const SLUGS = { bbpress: ["forums/forum/small-talk"], discourse: ["parent/small-talk", "small-talk"] };
+const SLUGS = { bbpress: ["forums/forum/small-talk", "?forum=parent/small-talk", "?forum=small-talk"], discourse: ["parent/small-talk", "small-talk"] };
 
 for (const [source, forms] of Object.entries(FORMS)) {
   test(`${source}: old addresses lead where they used to`, async () => {
@@ -304,7 +307,8 @@ test("old addresses that sat on the front page still work, and ours stays ours",
   assert.deepEqual([await visit("/?p=700"), await visit("/?post_type=reply&p=701"), await visit("/?p=9999")], [`/posts/${first}`, `/posts/${first}#reply-${first + 1}`, 200]);
   assert.equal(await smf.visit("/?topic=7.msg701"), `/posts/${smf.first}#reply-${smf.first + 1}`);
   assert.equal(await invision.visit("/?showtopic=7"), `/posts/${invision.first}`);
-  for (const path of ["/", "/?q=p&p=700", "/?settings=security&p=700", "/?view=new&p=700", "/?utm_source=x"]) assert.equal(await visit(path), 200, path);
+  assert.equal(await invision.visit("/?showtopic=7&view=findpost&p=701"), `/posts/${invision.first}#reply-${invision.first + 1}`);
+  for (const path of ["/", "/?q=p&p=700", "/?settings=security&p=700", "/?view=new", "/?utm_source=x"]) assert.equal(await visit(path), 200, path);
 });
 
 test("vBulletin's archive without slashes, and a Discourse topic whose title is 0", async () => {
@@ -313,6 +317,25 @@ test("vBulletin's archive without slashes, and a Discourse topic whose title is 
   assert.equal(await old.visit("/forums/archive/index.php?f-3.html"), "/tag/chatter");
   const discourse = await world("discourse", { 7: [{}, {}] });
   assert.equal(await discourse.visit("/t/0/7?page=1"), `/posts/${discourse.first}`);
+});
+
+test("a post and a topic with other names answer to those too", async () => {
+  const more = async (source, name, path) => {
+    const made = await importWorld();
+    const batches = async function* () {
+      for await (const batch of batchesOf({ 7: [{}, {}, {}] })) yield { ...batch, posts: batch.posts.map((post, n) => ({ ...post, ...(n === 1 ? { sourceAliases: [name] } : {}), ...(n === 0 ? { sourceTopicAliases: ["path:?topic=tea-café"] } : {}) })) };
+    };
+    await sendForum(await readForum(batches()), { ...REQUEST, source }, made.io);
+    const first = Number(row(made.env, "SELECT first_post FROM packed_forums").first_post);
+    const answered = await call(made.env, path, { headers: { Accept: "text/html", "Sec-Fetch-Dest": "document" } });
+    return [answered.headers.get("Location"), first];
+  };
+  for (const [source, name, path] of [["vbulletin", "old:55", "/showthread.php?p=55#post55"], ["discourse", "path:board/viewtopic.php?p=8800", "/board/viewtopic.php?p=8800"]]) {
+    const [to, first] = await more(source, name, path);
+    assert.equal(to, `/posts/${first}#reply-${first + 1}`, path);
+  }
+  const [to, first] = await more("bbpress", "x", "/?topic=tea-caf%C3%A9");
+  assert.equal(to, `/posts/${first}`);
 });
 
 test("an old address never takes a page of ours", async () => {

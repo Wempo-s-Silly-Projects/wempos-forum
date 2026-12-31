@@ -46,15 +46,22 @@
 //     one that has expired opened nothing there either, so it stays behind.
 //     https://github.com/discourse/discourse/blob/main/app/models/user_password.rb
 //     (read 2026-12-31)
+//     Nor does one come for a member Discourse didn't sign in: suspended_till
+//     still to come, active false (address never confirmed), or approved false
+//     while must_approve_users was on (admins need no approval). A silenced
+//     member could sign in, only not post, and keeps it.
+//     https://github.com/discourse/discourse/blob/main/app/controllers/session_controller.rb
+//     https://github.com/discourse/discourse/blob/main/app/models/user.rb
+//     (read 2026-12-31)
 //   upload://<base62> images -> ImportImage with url `backup-file:<path in
 //     the tar>`; the browser importer reads those bytes from the same file
 //     on a later pass. Images that aren't in the tar -> image_fetch_failed.
-import { Batcher, DEFAULT_BATCH_SIZE, HIDDEN_DETAIL, hiddenPartItems, imageType, MemberBook, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
+import { Batcher, clockOf, DEFAULT_BATCH_SIZE, HIDDEN_DETAIL, hiddenPartItems, imageType, isStillOn, MemberBook, shutOut, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
 import { AddonMarks, hideMarked } from "./addon-marks.js";
 import { asPageShowed, convertDiscourseRaw } from "./discourse-markup.js";
 import { withPasswordHash } from "./password-schemes.js";
 import { copyRows } from "./pg-copy.js";
-import { ClosedBoards, needColumns, needPermissionTables, SeenColumns } from "./privacy.js";
+import { ClosedBoards, listPrivateMessages, needColumns, needPermissionTables, SeenColumns } from "./privacy.js";
 import { bytesToText } from "./sql-dump.js";
 import { gunzipIfNeeded, looksLikeTar, peek, prepend, readTar } from "./tar.js";
 
@@ -62,7 +69,6 @@ import { gunzipIfNeeded, looksLikeTar, peek, prepend, readTar } from "./tar.js";
 export const BACKUP_FILE_PREFIX = "backup-file:";
 export const NO_UPLOADS_DETAIL = "uploads not in backup";
 export const FILE_GONE_DETAIL = "file missing from backup";
-export const PRIVATE_MESSAGES = "private messages";
 
 const TAR_HEADER = 512;
 const DUMP_NAME = /(^|\/)dump\.sql(\.gz)?$/i;
@@ -85,7 +91,7 @@ const WAITING_DETAIL = "waiting for approval on old forum";
 const MAX_CATEGORY_DEPTH = 5;
 
 const PASS1 = new Map([
-  ["users", new Set(["id", "username", "name", "created_at", "password_hash", "salt", "password_algorithm"])],
+  ["users", new Set(["id", "username", "name", "created_at", "password_hash", "salt", "password_algorithm", "suspended_till", "active", "approved", "admin"])],
   ["user_passwords", new Set(["user_id", "password_hash", "password_salt", "password_algorithm", "password_expired_at"])],
   ["categories", new Set(["id", "name", "slug", "parent_category_id", "read_restricted"])],
   ["topics", new Set(["id", "title", "slug", "category_id", "archetype", "visible", "deleted_at", "pinned_at", "closed", "archived", "external_id"])],
@@ -120,7 +126,7 @@ const PASS2 = new Map([
 
 function emptyCollected() {
   return {
-    users: new Map(), passwords: new Map(), categories: new Map(), topics: new Map(), uploadsBySha1: new Map(), uploadsByPath: new Map(),
+    users: new Map(), passwords: new Map(), suspended: new Map(), inactive: new Set(), unapproved: new Set(), mustApprove: false, categories: new Map(), topics: new Map(), uploadsBySha1: new Map(), uploadsByPath: new Map(),
     postIds: new Map(), files: null, filesBySha1: new Map(), permalinks: [], waiting: [], loginRequired: false, hideBoxes: new Map(), hidesBoxes: false, footnotes: true, markedPosts: new Set(),
   };
 }
@@ -208,6 +214,10 @@ function collect(c, table, row) {
       ...(joinedAt > 0 ? { joinedAt } : {}), ...(n(id) <= 0 ? { isBot: true } : {}),
       ...discoursePassword(row, row.salt),
     });
+    const suspended = pgTime(row.suspended_till);
+    if (suspended > 0) c.suspended.set(id, suspended);
+    if (isFalse(row.active)) c.inactive.add(id);
+    if (isFalse(row.approved) && !bool(row.admin)) c.unapproved.add(id);
   } else if (table === "user_passwords") {
     if (s(row.password_expired_at) === "") c.passwords.set(s(row.user_id), discoursePassword(row, row.password_salt));
   } else if (table === "categories") {
@@ -247,6 +257,7 @@ function collect(c, table, row) {
     if (s(row.state) === QUEUE_NEW) c.waiting.push(`queued:${s(row.id)}`);
   } else if (table === "site_settings") {
     if (row.name === "login_required") c.loginRequired = !isFalse(row.value);
+    if (row.name === "must_approve_users") c.mustApprove = bool(row.value);
     if (row.name === "discourse_hide_enabled") c.hidesBoxes = bool(row.value) || c.hidesBoxes;
     if (row.name === "enable_markdown_footnotes") c.footnotes = bool(row.value);
   } else if (table === "post_custom_fields") {
@@ -381,6 +392,13 @@ function topicStartExtras(t, aliases) {
   };
 }
 
+/** Permalinks by post, where one names a post. */
+function postAliases(data) {
+  const out = new Map();
+  for (const { url, topicId, postId } of data.permalinks) if (!topicId && postId) out.set(postId, [...(out.get(postId) ?? []), `path:${url}`]);
+  return out;
+}
+
 /** Permalinks by topic; one that names a post opens the post's topic. Also
  *  the address made from another system's id (/t/external_id/x). */
 function topicAliases(data) {
@@ -465,7 +483,6 @@ function authorOf(row, ctx) {
 
 /** Why a post row can't come, or null when it can. */
 function skipReason(row, topic, ctx) {
-  if (topic.pm) return { reason: "private_place", place: PRIVATE_MESSAGES };
   const place = ctx.places.name(topic.categoryId);
   if (ctx.places.restricted(topic.categoryId)) return { reason: "private_place", place };
   if (topic.hidden) return { reason: "unsupported", place, detail: TOPIC_HIDDEN_DETAIL };
@@ -478,6 +495,10 @@ function skipReason(row, topic, ctx) {
 }
 
 function convertPost(row, topic, ctx) {
+  if (topic.pm) {
+    ctx.privateMessages += 1;
+    return [];
+  }
   const id = s(row.id);
   const firstId = firstPostOf(ctx.data, topic.id);
   const isFirst = id === firstId;
@@ -515,6 +536,7 @@ function convertPost(row, topic, ctx) {
     topicId: null,
     images,
     position: postNumber,
+    ...(ctx.postAliases.has(id) ? { sourceAliases: ctx.postAliases.get(id) } : {}),
     oldPaths: [`/t/${slugOf(topic)}/${topic.id}/${postNumber}`],
     ...(updatedAt > createdAt ? { editedAt: updatedAt } : {}),
     ...(replyTo !== undefined && String(replyTo) !== id ? { replyToId: String(replyTo) } : {}),
@@ -522,18 +544,25 @@ function convertPost(row, topic, ctx) {
   return ctx.orderer.add(topic.id, firstId, post, topic.title, extras);
 }
 
+/** Whom Discourse wouldn't sign in. */
+const isKeptOut = (data, id, now) => data.inactive.has(id) || (data.mustApprove && data.unapproved.has(id)) || (data.suspended.has(id) && isStillOn(data.suspended.get(id), now));
+
 /** Stream a Discourse backup as bundle batches. */
 export async function* readDiscourse(reopen, options = {}) {
   const data = await firstPass(reopen);
   options.onAddons?.(null);
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
   const members = new MemberBook();
-  for (const m of data.users.values()) members.add({ ...m, ...data.passwords.get(m.sourceId) });
+  const now = clockOf(options);
+  for (const [id, m] of data.users) {
+    const member = { ...m, ...data.passwords.get(id) };
+    members.add(isKeptOut(data, id, now) ? shutOut(member) : member);
+  }
   const places = new Places(data.categories, data.loginRequired);
   places.all(out);
   for (const id of data.waiting) out.missing({ kind: "other", reason: "unsupported", sourceId: id, detail: WAITING_DETAIL });
   const orderer = new TopicOrderer();
-  const ctx = { data, members, places, orderer, out, aliases: topicAliases(data) };
+  const ctx = { data, members, places, orderer, out, aliases: topicAliases(data), postAliases: postAliases(data), privateMessages: 0 };
   const emit = (posts) => posts.forEach((p) => out.post(p));
 
   for await (const { row } of copyRows(dumpText(reopen(), null, () => undefined), PASS2)) {
@@ -550,6 +579,8 @@ export async function* readDiscourse(reopen, options = {}) {
     const t = data.topics.get(topicId);
     return { title: t?.title ?? "", extras: t ? topicStartExtras(t, ctx.aliases) : {} };
   }));
+  listPrivateMessages(ctx.privateMessages, out);
+  members.rest(out, options);
   const last = out.take(true);
   if (last) yield last;
 }

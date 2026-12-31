@@ -38,7 +38,11 @@
 //   how many.
 //   User 0 -> a guest; Deleted=1 -> a former member, without a name.
 //   Media + pictures inside the text -> images from <oldSiteUrl>/uploads/.
-//   Password + HashMethod -> passwordHash (old-passwords.js).
+//   Password + HashMethod -> passwordHash (old-passwords.js), but not for a
+//   member who is Banned (anything but 0) or whose roles all lack the right
+//   Garden.SignIn.Allow, as banned members' and applicants' did in 2.0 (admins
+//   need none). Since 2.1 applicants, and people who never confirmed their
+//   address, could sign in, only not post: they keep it.
 //
 // Which plugins ran, and if the whole forum was private, stood in
 // conf/config.php. A database never says, so the owner is always asked.
@@ -47,9 +51,11 @@
 // class.discussionmodel.php, class.commentmodel.php), applications/dashboard/
 // models (class.permissionmodel.php, class.rolemodel.php) and settings/
 // structure.php, https://github.com/prosembler/vanilla (a copy; the maker's own
-// repository is closed now) and Vanilla 2.0 and 2.1, read 2026-12-31.
+// repository is closed now) and Vanilla 2.0 and 2.1, read 2026-12-31. Signing in:
+// https://github.com/prosembler/vanilla/blob/master/applications/dashboard/controllers/class.entrycontroller.php
+// and models/class.usermodel.php (getSession) beside it, same day.
 import { AddonMarks, hideMarked, saysHidden } from "./addon-marks.js";
-import { attachmentParts, Batcher, DEFAULT_BATCH_SIZE, guestId, HIDDEN_DETAIL, markupMissing, MemberBook, num, pickPrefix, siteBase, splitTable, str, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
+import { attachmentParts, Batcher, DEFAULT_BATCH_SIZE, guestId, HIDDEN_DETAIL, markupMissing, MemberBook, num, pickPrefix, shutOut, siteBase, splitTable, str, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
 import { Encoding } from "./double-encoding.js";
 import { flarumTime as utcTime } from "./flarum-markup.js";
 import { CustomCodes } from "./hidden-text.js";
@@ -77,9 +83,10 @@ const COLUMNS = {
 /** Before that (tag Vanilla_2.0.13) a category had only rights of its own: that same file turns
  *  the "CategoryID" its rows went by into "PermissionCategoryID". */
 const SHARED_RIGHTS = { filled: { category: ["PermissionCategoryID"] } };
-/** Tags Vanilla_2.3 to 2024.021 have both of a role's (applications/dashboard/
- *  settings/structure.php), Vanilla_2.2.3.4 and older neither. */
-const ROLE_TYPES = { have: { role: ["Type"] } };
+/** Without a type, a role that may sign in isn't the visitors' one. Tags Vanilla_2.3
+ *  to 2024.021 have a Type (applications/dashboard/settings/structure.php), 2.2
+ *  has PersonalInfo without one. */
+const OLD_ROLES = { filled: { role: ["CanSession"] } };
 /** Private groups were an add-on with a table of its own; no tag up to
  *  2022.001-oss gives a discussion a GroupID without it. */
 const GROUPS = { have: { discussion: ["GroupID"] } };
@@ -119,6 +126,8 @@ function keptBack(row) {
 }
 
 const VIEW = "Vanilla.Discussions.View";
+/** 2.1 spells it both ways in its own setup. */
+const mayEnter = (row) => num(row["Garden.SignIn.Allow"] ?? row["Garden.Signin.Allow"]) === 1;
 const isSet = (value) => value !== null && value !== undefined && str(value) !== "" && str(value) !== "0";
 
 /** What a signed-out visitor may read. Each category names the category whose
@@ -126,8 +135,10 @@ const isSet = (value) => value !== null && value !== undefined && str(value) !==
  *  one is asked, never the ones above it (CategoryModel, DiscussionModel). */
 export class VanillaGuest {
   roles = new Set();
-  /** From before roles had a type (2.1): role 2, and what user 0 was given. */
-  oldRoles = new Set(["2"]);
+  /** From before roles had a type (2.2): what user 0 was given, else role 2. */
+  oldRoles = new Set();
+  /** Roles for people with an account. */
+  signIn = new Set();
   typed = false;
   /** The column of Category that its rows go by. */
   goesBy = new Set();
@@ -138,6 +149,7 @@ export class VanillaGuest {
     if (suffix === "role") {
       if (row.Type !== undefined) this.typed = true;
       if (str(row.Type).toLowerCase() === "guest") this.roles.add(str(row.RoleID));
+      if (num(row.CanSession) !== 0) this.signIn.add(str(row.RoleID));
     } else if (suffix === "userrole") {
       if (str(row.UserID) === "0" && isSet(row.RoleID)) this.oldRoles.add(str(row.RoleID));
     } else if (suffix === "permission") {
@@ -152,7 +164,9 @@ export class VanillaGuest {
 
   opens(id) {
     const readers = this.readers.get(id);
-    return readers !== undefined && [...(this.typed ? this.roles : this.oldRoles)].some((role) => readers.has(role));
+    if (readers === undefined) return false;
+    if (this.typed) return [...this.roles].some((role) => readers.has(role));
+    return (this.oldRoles.size > 0 ? [...this.oldRoles] : ["2"]).some((role) => readers.has(role) && !this.signIn.has(role));
   }
 
   canRead(category) {
@@ -165,7 +179,7 @@ export class VanillaGuest {
 
 function emptyCollected() {
   return {
-    users: new Map(), categories: new Map(), discussions: new Map(), files: new Map(), polls: [], guest: new VanillaGuest(), codes: new CustomCodes(),
+    users: new Map(), banned: new Set(), rolesOf: new Map(), signInRoles: new Set(), categories: new Map(), discussions: new Map(), aliases: new Map(), files: new Map(), polls: [], guest: new VanillaGuest(), codes: new CustomCodes(),
     encoding: new Encoding(), privateMessages: 0, logged: 0, markedPosts: new Set(),
   };
 }
@@ -175,9 +189,10 @@ function collectUser(c, row) {
   const name = str(row.Name);
   c.encoding.see(name);
   if (num(row.Deleted) === 1) return;
+  if (isSet(row.Banned)) c.banned.add(id);
   const joinedAt = utcTime(str(row.DateFirstVisit)) ?? utcTime(str(row.DateInserted));
   const passwordHash = vanillaPasswordHash(row);
-  c.users.set(id, { id, name, isBot: num(row.Admin) === 2, ...(joinedAt > 0 ? { joinedAt } : {}), ...(passwordHash ? { passwordHash } : {}) });
+  c.users.set(id, { id, name, isAdmin: num(row.Admin) > 0, isBot: num(row.Admin) === 2, ...(joinedAt > 0 ? { joinedAt } : {}), ...(passwordHash ? { passwordHash } : {}) });
 }
 
 function collectFile(c, row) {
@@ -201,17 +216,31 @@ function collect(c, suffix, row) {
     });
   } else if (suffix === "discussion") {
     const title = str(row.Name);
+    const isMoved = str(row.Type).toLowerCase() === "redirect";
     c.encoding.see(title);
     c.discussions.set(str(row.DiscussionID), {
       id: str(row.DiscussionID), categoryId: str(row.CategoryID), title, pinned: num(row.Announce) > 0, locked: num(row.Closed) === 1,
-      hidden: keptBack(row), inGroup: isSet(row.GroupID), moved: str(row.Type).toLowerCase() === "redirect",
+      hidden: keptBack(row), inGroup: isSet(row.GroupID), moved: isMoved,
     });
+    // What a move leaves behind is a link to the real one (class.moderationcontroller.php).
+    const target = isMoved ? /href=["'][^"']*\/discussion\/(\d+)/i.exec(str(row.Body))?.[1] : undefined;
+    if (target) c.aliases.set(target, [...(c.aliases.get(target) ?? []), str(row.DiscussionID)]);
   } else if (suffix === "media") collectFile(c, row);
   else if (suffix === "poll" || suffix === "discussionpolls") c.polls.push({ id: str(row.PollID), discussionId: str(row.DiscussionID), question: str(row.Name ?? row.Text) });
   else if (suffix === "conversationmessage") c.privateMessages += 1;
   else if (suffix === "log") {
     if (LOGGED.has(str(row.Operation).toLowerCase()) && /^(?:discussion|comment)$/i.test(str(row.RecordType))) c.logged += 1;
-  } else c.guest.add(suffix, row);
+  } else {
+    if (suffix === "userrole") c.rolesOf.set(str(row.UserID), [...(c.rolesOf.get(str(row.UserID)) ?? []), str(row.RoleID)]);
+    if (suffix === "permission" && mayEnter(row)) c.signInRoles.add(str(row.RoleID));
+    c.guest.add(suffix, row);
+  }
+}
+
+/** Whom Vanilla wouldn't sign in. A right that nobody has says nothing. */
+function isKeptOut({ banned, rolesOf, signInRoles }, id, isAdmin) {
+  if (banned.has(id)) return true;
+  return !isAdmin && signInRoles.size > 0 && rolesOf.has(id) && !rolesOf.get(id).some((role) => signInRoles.has(role));
 }
 
 async function firstPass(reopen, options) {
@@ -251,7 +280,7 @@ async function firstPass(reopen, options) {
   const data = buckets.get(prefix) ?? emptyCollected();
   needColumns(seen, prefix, COLUMNS, "Vanilla");
   if (![...data.guest.goesBy].every((name) => name === "CategoryID")) needColumns(seen, prefix, SHARED_RIGHTS, "Vanilla");
-  if (seen.has(`${prefix}role`, "PersonalInfo")) needColumns(seen, prefix, ROLE_TYPES, "Vanilla");
+  if (!data.guest.typed && seen.has(`${prefix}role`, "PersonalInfo")) needColumns(seen, prefix, OLD_ROLES, "Vanilla");
   if (tables.has(`${prefix}group`)) needColumns(seen, prefix, GROUPS, "Vanilla");
   hideMarked(data.discussions, marks.marked("topic", prefix));
   data.markedPosts = marks.marked("post", prefix);
@@ -301,7 +330,7 @@ class Places {
   }
 }
 
-const startExtras = (d) => ({ ...(d.pinned ? { pinned: true } : {}), ...(d.locked ? { locked: true } : {}) });
+const startExtras = (d, { data }) => ({ ...(data.aliases.has(d.id) ? { sourceTopicAliases: data.aliases.get(d.id) } : {}), ...(d.pinned ? { pinned: true } : {}), ...(d.locked ? { locked: true } : {}) });
 
 function emitPolls(ctx) {
   for (const poll of ctx.data.polls) {
@@ -319,7 +348,8 @@ export async function* readVanilla(reopen, options = {}) {
   const onColumns = (t, columns, nulls) => needed(t.toLowerCase(), columns, nulls);
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
   const members = new MemberBook();
-  for (const { id, name, ...more } of data.users.values()) {
+  for (const { id, name, isAdmin, ...known } of data.users.values()) {
+    const more = isKeptOut(data, id, isAdmin) ? shutOut(known) : known;
     const displayName = data.encoding.mend(name);
     members.add({ sourceId: id, displayName, sourceUsername: displayName, ...more, isBot: more.isBot || undefined });
   }
@@ -339,8 +369,9 @@ export async function* readVanilla(reopen, options = {}) {
   }
   ctx.orderer.finish((id) => {
     const d = data.discussions.get(id);
-    return { title: titleOf(d, ctx), extras: startExtras(d) };
+    return { title: titleOf(d, ctx), extras: startExtras(d, ctx) };
   }).forEach((post) => out.post(post));
+  members.rest(out, options);
   const last = out.take(true);
   if (last) yield last;
 }
@@ -364,7 +395,7 @@ function convertStart(row, ctx) {
     return [];
   }
   const { post } = convertBody(row, id, d, ctx);
-  return ctx.orderer.add(d.id, id, post, titleOf(d, ctx), startExtras(d));
+  return ctx.orderer.add(d.id, id, post, titleOf(d, ctx), startExtras(d, ctx));
 }
 
 function convertComment(row, ctx) {
@@ -392,7 +423,7 @@ function convertComment(row, ctx) {
     return [];
   }
   const parent = isSet(row.parentCommentID) ? str(row.parentCommentID) : replyTo;
-  return ctx.orderer.add(d.id, startId(d.id), { ...post, ...(parent !== undefined && parent !== id ? { replyToId: parent } : {}) }, titleOf(d, ctx), startExtras(d));
+  return ctx.orderer.add(d.id, startId(d.id), { ...post, ...(parent !== undefined && parent !== id ? { replyToId: parent } : {}) }, titleOf(d, ctx), startExtras(d, ctx));
 }
 
 function authorOf(row, ctx) {

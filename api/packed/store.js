@@ -120,8 +120,8 @@ export async function rangeWith(env, table, id) {
 /** Just its bytes. */
 export const rowWith = async (env, table, id) => (await rangeWith(env, table, id))?.bytes ?? null;
 
-/** The same for many ids: every row that holds one of them. */
-export async function rowsWith(env, table, ids) {
+/** The same for many ids: every row that holds one of them, opened by `open`. */
+export async function rowsWith(env, table, ids, open = bytesFromHex) {
   if (!RANGE_TABLES.has(table)) throw new Error("no such packed table");
   const read = async (database, wanted) => (await rows(database.prepare(
     `SELECT first_id, hex(data) AS data FROM ${table} WHERE first_id IN (SELECT (SELECT MAX(first_id) FROM ${table} WHERE first_id <= value) FROM json_each(?))`,
@@ -138,5 +138,5 @@ export async function rowsWith(env, table, ids) {
       found.push(...(shelf === null ? [row] : await read(shelfDb(env, shelf), [row.first_id])));
     }
   }
-  return found.map(({ data }) => bytesFromHex(data));
+  return found.map(({ data }) => open(data));
 }

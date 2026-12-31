@@ -27,7 +27,7 @@ import { parseOldPath } from "../public/js/shared/old-paths.js";
 import { needKnownAddons, UnknownAddonsError } from "../public/js/import-readers/addons.js";
 import { readInvision } from "../public/js/import-readers/invision.js";
 import { convertInvisionText } from "../public/js/import-readers/invision-markup.js";
-import { dumpTable, readAll, source } from "./helpers/old-forum.js";
+import { canSignIn, dumpTable, EARLIER, LATER, NOW, readAll, source } from "./helpers/old-forum.js";
 
 const md5 = (s) => createHash("md5").update(s).digest("hex");
 const FAKE_BCRYPT = "$2y$10$fake-test-hash-invision";
@@ -206,6 +206,19 @@ const IPS4 = {
   core_plugins: [{ plugin_id: 1, plugin_name: "Off", plugin_enabled: 0 }],
 };
 
+test("Invision Community 4: a merged topic's number leads to the one it went into", async () => {
+  const gone = { redirect_id: 1, redirect_class: "IPS\\forums\\Topic", redirect_item_id: 88, redirect_new_item_id: 1 };
+  const r = await read({ ...IPS4, core_item_redirect: [gone, { ...gone, redirect_class: "IPS\\blog\\Entry", redirect_item_id: 89 }] });
+  assert.deepEqual(r.post("1").sourceTopicAliases, ["2", "88"]);
+});
+
+test("Invision Community 4: groups without g_other_topics, only the forum says who sees others' topics", async () => {
+  const more = { core_groups: IPS4.core_groups.map(({ g_id, g_view_board }) => ({ g_id, g_view_board })) };
+  assert.deepEqual((await read({ ...IPS4, ...more })).posts.map((p) => p.sourceId), ["1", "2", "3"]);
+  const shut = IPS4.forums_forums.map((row) => ({ ...row, can_view_others: 0 }));
+  assert.equal((await read({ ...IPS4, ...more, forums_forums: shut })).posts.length, 0);
+});
+
 test("Invision Community 4: posts, names, files, quotes", async () => {
   const r = await read(IPS4);
   assert.deepEqual(r.ids, ["1", "2", "3", "4", "5", "6", "7"]);
@@ -327,4 +340,27 @@ test("Invision: the empty post keeps its place, and pages their length", async (
   const r = await read({ ...IPB3, ibf_core_sys_conf_settings: [...IPB3.ibf_core_sys_conf_settings, setting("display_max_posts", "", "25")] });
   assert.deepEqual(r.holes, [{ topic: "1", sourceId: "7", createdAt: 1200000007 }]);
   assert.equal(r.perPage, 25);
+});
+
+test("Invision: banned and waiting members don't sign in with their old password", async () => {
+  const cast = (people) => people.map(([name, more = {}], i) => ({ member_id: 50 + i, name, members_display_name: name, joined: 1, members_pass_hash: FAKE_BCRYPT, members_pass_salt: "", member_banned: 0, temp_ban: "0", member_group_id: 3, mgroup_others: "", ...more }));
+  const start = (members) => [oldPost(1, 1, { new_topic: 1 }), ...members.map((m) => oldPost(m.member_id, 1, { author_id: m.member_id }))];
+  const old = cast([
+    ["ann"], ["banned", { member_banned: 1 }], ["suspended", { temp_ban: `${EARLIER - 99}:${LATER}:1:d` }], ["suspension ran out", { temp_ban: `1:${EARLIER}:1:d` }], ["waiting"], ["lost the password"],
+    ["group that sees nothing", { member_group_id: 5 }], ["second group sees", { member_group_id: 5, mgroup_others: ",3," }],
+  ]);
+  const id = (members, name) => members.find((m) => m.name === name).member_id;
+  const three = { ...IPB3, ibf_groups: [...IPB3.ibf_groups, { g_id: 5, g_view_board: 0, g_perm_id: "3", g_other_topics: 1 }], ibf_members: old, ibf_posts: start(old) };
+  const validating = [{ vid: "a", member_id: id(old, "waiting"), new_reg: 1, lost_pass: 0 }, { vid: "b", member_id: id(old, "lost the password"), new_reg: 0, lost_pass: 1 }];
+  const r = await read({ ...three, ibf_validating: validating }, { now: NOW * 1000 });
+  assert.deepEqual(canSignIn(r), ["ann", "lost the password", "second group sees", "suspension ran out"]);
+  assert.ok(old.every((m) => r.post(String(m.member_id)) && r.members.some((known) => known.displayName === m.name)));
+  assert.ok(canSignIn(await read(three, { now: NOW * 1000 })).includes("waiting"), "no such table, nobody waiting");
+
+  const now = cast([["ann"], ["for good", { temp_ban: -1 }], ["for now", { temp_ban: LATER }], ["ran out", { temp_ban: EARLIER }], ["waiting"], ["new address"]]);
+  const four = await read({
+    ...IPS4, core_members: now, forums_posts: start(now),
+    core_validating: [{ vid: "a", member_id: id(now, "waiting"), new_reg: 1 }, { vid: "b", member_id: id(now, "new address"), new_reg: 0 }],
+  }, { now: NOW * 1000 });
+  assert.deepEqual(canSignIn(four), ["ann", "new address", "ran out"]);
 });

@@ -78,10 +78,10 @@ const SQL_READERS = {
   smf: readSmf, invision: readInvision, vanilla: readVanilla, bbpress: readBbpress,
 };
 
-function readerFor({ source, oldSiteUrl, harmlessAddons }, reopen) {
+function readerFor({ source, oldSiteUrl, harmlessAddons, everyMember }, reopen) {
   const onAddons = (on) => needKnownAddons(source, on, harmlessAddons);
-  if (source === "discourse") return readDiscourse(reopen, { onAddons });
-  const options = { onAddons, ...(oldSiteUrl ? { oldSiteUrl } : {}) };
+  if (source === "discourse") return readDiscourse(reopen, { onAddons, everyMember });
+  const options = { onAddons, everyMember, ...(oldSiteUrl ? { oldSiteUrl } : {}) };
   if (source === "nodebb") return readNodebb(reopen, options);
   return SQL_READERS[source](sqlTextOpener(reopen), options);
 }
@@ -277,7 +277,7 @@ export async function runPackedUpload(file, request, io, onProgress = () => {}) 
     return fileBytes(file, (n) => { bytesRead += n; });
   };
   await needSample(request, reopen, () => report({ step: "sample" }));
-  const forum = await readForum(guarded(readerFor(request, reopen)), report);
+  const forum = await readForum(guarded(readerFor({ ...request, everyMember: true }, reopen)), report);
   return sendForum(forum, { ...request, fileBytes: file.size }, io, report, () => guarded(readTar(gunzipIfNeeded(reopen()))));
 }
 

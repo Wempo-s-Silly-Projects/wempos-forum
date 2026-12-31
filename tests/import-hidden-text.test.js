@@ -43,6 +43,26 @@ function mycodes(...rows) {
   return codes;
 }
 
+test("a phpBB code whose own words say it's for members keeps its text back", () => {
+  const code = (bbcode_tag, bbcode_helpline) => {
+    const codes = new CustomCodes();
+    codes.addPhpbb({ bbcode_tag, bbcode_match: `[${bbcode_tag}]{TEXT}[/${bbcode_tag}]`, bbcode_tpl: "<div>{TEXT}</div>", bbcode_helpline });
+    return codes.hides(bbcode_tag.toUpperCase());
+  };
+  for (const words of ["Only members can read this", "Visible to registered users", "Not for guests", "log in to see it", "Nur für Mitglieder", "Только для участников",
+    "Vous devez être connecté pour voir ce texte", "Only staff can read this", "Moderators only", "VIPs only", "Only shown after you reply", "Only logged on users see this", "Not visible to visitors", "Private text", "Nur für Benutzer sichtbar", "Solo usuarios identificados", "Somente para usuários logados", "Tylko dla zalogowanych"]) assert.equal(code("box", words), true, words);
+  for (const words of ["Moderator note", "Strike the text through", "remember this", "Mention a member: [user]Ann[/user]", "Registered trademark sign", "ГОСТ number", "Quote text in your reply", "", undefined]) assert.equal(code("box", words), false, words);
+});
+
+test("a MyBB code whose own words say it's for members keeps its text back", () => {
+  const code = (title, description) => {
+    const codes = new CustomCodes();
+    codes.addMybb({ regex: "\\[box\\](.*?)\\[/box\\]", replacement: "<div>$1</div>", active: 1, title, description });
+    return codes.hides("BOX");
+  };
+  assert.deepEqual([code("Box", "Only for registered members"), code("Members only", undefined), code("Box", "Puts text in a box")], [true, true, false]);
+});
+
 test("what a browser shows of a piece of HTML", () => {
   const cases = [
     ["a<input list=x><datalist id=x><option>s</datalist>b", "a<input list=x>b"], ["a<ruby>b<rp>s</rp></ruby>", "a<ruby>b</ruby>"], ["a<div popover>s</div>b", "ab"],

@@ -45,6 +45,19 @@ export function num(v) {
   return Number.isFinite(n) ? n : 0;
 }
 
+/** The time a reader goes by when it asks if a ban still holds, in milliseconds. */
+export const clockOf = (options) => options.now ?? Date.now();
+
+/** Does a ban still hold? `until` in unix seconds; 0 or nothing is for good. */
+export const isStillOn = (until, now) => num(until) <= 0 || num(until) * 1000 > now;
+
+/** A member the old forum didn't let in any more: all but the password. */
+export function shutOut(member) {
+  const kept = { ...member };
+  delete kept.passwordHash;
+  return kept;
+}
+
 /** image/jpeg etc. for a copyable picture, else null. */
 export function imageType(mime, filename) {
   const m = mime.split(";")[0]?.trim().toLowerCase() ?? "";
@@ -141,6 +154,12 @@ export class MemberBook {
       out.member(m);
     }
     return id;
+  }
+  /** At the end: who never posted, but can sign in with an old password. Only
+   *  a packed forum has room for them, a row each would take days. */
+  rest(out, { everyMember = false }) {
+    if (!everyMember) return;
+    for (const [id, m] of this.known) if (m.passwordHash && !m.isBot && !this.sent.has(id)) this.use(id, "", out);
   }
 }
 

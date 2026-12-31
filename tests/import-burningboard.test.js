@@ -29,6 +29,7 @@ import { parseOldPath } from "../public/js/shared/old-paths.js";
 import { needKnownAddons } from "../public/js/import-readers/addons.js";
 import { convertWoltlabText, readBurningboard, wcf1Scheme, woltlabPasswordHash } from "../public/js/import-readers/burningboard.js";
 import { assertWhole, byId, collect, growthOf, leftOut, table } from "./helpers/old-dump.js";
+import { canSignIn, EARLIER, LATER, NOW } from "./helpers/old-forum.js";
 
 setFlagsFromString("--expose-gc");
 globalThis.gc = runInNewContext("gc");
@@ -369,4 +370,20 @@ test("Burning Board: the empty post keeps its place, and pages their length", as
   const r = await collect(readBurningboard, wbb3({ change: { wcf1_option: option } }));
   assert.deepEqual(r.batches.flatMap((b) => b.holes ?? []), [{ topic: "10", sourceId: "106", createdAt: 1300000106 }]);
   assert.equal(r.batches.find((b) => b.perPage)?.perPage, 30);
+});
+
+test("Burning Board: banned and waiting members don't sign in with their old password", async () => {
+  const people = [["ann"], ["banned", 1, null], ["banned for now", 1, LATER], ["ban ran out", 1, EARLIER], ["waiting", 0, null, 12345]]
+    .map(([username, banned = 0, banExpires = null, activationCode = 0], i) => ({ userID: 50 + i, username, password: "$2a$08$fake-test-hash-one", registrationDate: 1, banned, banExpires, activationCode }));
+  const posts = [...POSTS, ...people.map(({ userID, username }) => post(userID, 10, "hi", { userID, username, time: 1300000200 }))];
+  const user = () => ["userID username password registrationDate banned banExpires activationCode", people];
+  const r = await collect(readBurningboard, wbb4({ posts, change: { wcf1_user: user } }), { ...SITE, now: NOW * 1000 });
+  assert.deepEqual(canSignIn(r), ["ann", "ban ran out"]);
+  assert.ok(people.every(({ userID, username }) => byId(r, String(userID)) && r.members.some((m) => m.displayName === username)));
+  // Version 3 knew no end to a ban.
+  const old = () => ["userID username password salt registrationDate banned activationCode", people.map(({ userID, username, banned, activationCode }) => ({ userID, username, password: SHA, salt: SALT, banned, activationCode }))];
+  const v3 = await collect(readBurningboard, wbb3({ change: { wcf1_user: old, wbb1_1_post: (cols) => [cols, posts] } }), { ...SITE, now: NOW * 1000 });
+  assert.deepEqual(canSignIn(v3), ["ann"]);
+  const bare = () => ["userID username password registrationDate", people.map(({ userID, username, password }) => ({ userID, username, password }))];
+  assert.equal(canSignIn(await collect(readBurningboard, wbb4({ posts, change: { wcf1_user: bare } }), SITE)).length, people.length, "no such columns, nobody shut out");
 });

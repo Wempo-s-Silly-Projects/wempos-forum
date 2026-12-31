@@ -30,7 +30,7 @@ import { LegacyText, utf8OrLegacy } from "../public/js/import-readers/legacy-tex
 import { convertSmfText } from "../public/js/import-readers/smf-markup.js";
 import { bytesToText } from "../public/js/import-readers/sql-dump.js";
 import { runUpload } from "../public/js/import-readers/upload-run.js";
-import { dumpTable, readAll, source } from "./helpers/old-forum.js";
+import { canSignIn, dumpTable, EARLIER, LATER, NOW, readAll, source } from "./helpers/old-forum.js";
 
 const sha1 = (s) => createHash("sha1").update(s).digest("hex");
 const FAKE_BCRYPT = "$2y$10$fake-test-hash-smf";
@@ -325,4 +325,34 @@ test("SMF: posts keep the order of their ids, as the old forum showed them", asy
   const r = await read();
   assert.deepEqual(["1", "2", "14"].map((id) => r.post(id).order), [1, 2, 14]);
   assert.deepEqual(r.holes, [{ topic: "1", sourceId: "5", createdAt: 5 }]);
+});
+
+test("SMF: banned and waiting members don't sign in with their old password", async () => {
+  const people = [
+    ["ann", 1], ["waiting", 0], ["asked to go", 4], ["banned", 11], ["ban ran out", 11], ["may not post", 11], ["may not log in", 11], ["by address", 1], ["by host", 1], ["admin", 1, 1], ["both", 13],
+  ].map(([member_name, is_activated, id_group = 0], i) => ({
+    id_member: 50 + i, member_name, real_name: member_name, date_registered: 1, passwd: FAKE_BCRYPT, password_salt: "x", is_activated, id_group, additional_groups: "", email_address: `p${i}@${member_name.replace(/ /g, "")}.example`,
+  }));
+  const messages = [message(1, 1), ...people.map((p) => message(p.id_member, 1, { id_member: p.id_member }))];
+  const groups = [[1, null, 1, 0, 0], [2, EARLIER, 1, 0, 0], [3, null, 0, 1, 0], [4, LATER, 0, 0, 1]]
+    .map(([id_ban_group, expire_time, cannot_access, cannot_post, cannot_login]) => ({ id_ban_group, expire_time, cannot_access, cannot_post, cannot_login }));
+  const items = [["banned", 1], ["ban ran out", 2], ["may not post", 3], ["may not log in", 4], ["admin", 1]].map(([name, id_ban_group]) => ({
+    id_ban_group, id_member: people.find((p) => p.member_name === name).id_member, email_address: "",
+  }));
+  items.push({ id_ban_group: 1, id_member: 0, email_address: "P7@byaddress.example" }, { id_ban_group: 1, id_member: 0, email_address: "%@byh%.example" }, { id_ban_group: 1, id_member: 0, email_address: "" });
+  const r = await read({ messages, members: people, ban_groups: groups, ban_items: items }, { now: NOW * 1000 });
+  assert.deepEqual(canSignIn(r), ["admin", "ann", "ban ran out", "may not post"]);
+  assert.ok(people.every((p) => r.post(String(p.id_member)) && r.members.some((m) => m.displayName === p.member_name)));
+  assert.deepEqual(canSignIn(await read({ messages, members: people })), ["admin", "ann", "by address", "by host"], "without the ban tables the mark on the member counts");
+  const bare = people.map((p) => Object.fromEntries(Object.entries(p).filter(([column]) => column !== "is_activated")));
+  assert.equal(canSignIn(await read({ messages, members: bare })).length, people.length, "no such column, nobody shut out");
+  // 1.1 writes ID_MEMBER, but keeps the ban groups' other names small.
+  const old = people.map(({ id_member, is_activated, id_group, additional_groups, email_address, ...p }) => ({
+    ...p, ID_MEMBER: id_member, memberName: p.member_name, realName: p.member_name, is_activated, ID_GROUP: id_group, additionalGroups: additional_groups, emailAddress: email_address,
+  }));
+  const before = await read({
+    messages, members: old, ban_groups: groups.map(({ id_ban_group, ...g }) => ({ ID_BAN_GROUP: id_ban_group, ...g })),
+    ban_items: items.map((b) => ({ ID_BAN_GROUP: b.id_ban_group, ID_MEMBER: b.id_member, email_address: b.email_address })),
+  }, { now: NOW * 1000 });
+  assert.deepEqual(canSignIn(before), ["admin", "ann", "ban ran out", "may not post"]);
 });
