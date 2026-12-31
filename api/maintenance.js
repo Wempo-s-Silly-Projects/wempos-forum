@@ -66,6 +66,10 @@ export async function handleMaintenanceRoutes(request, env, url, path, method) {
 const ALWAYS_OPEN = new Set([
   "/api/admin/maintenance", "/api/admin/client-errors", "/api/client-errors", "/api/vitals", "/api/version",
   "/api/version/schema",
+  // Without these two no page draws at all, the owner's sign-in included. The
+  // rest is what the legal pages and the takedown form ask for.
+  "/api/session", "/api/setup/status",
+  "/api/legal/terms", "/api/legal/privacy", "/api/legal/copyright", "/api/legal/take-it-down", "/api/take-it-down",
   // Wempo Accounts' "sign out everywhere" and password reset end sessions and
   // never start one.
   "/api/relay/session-revoke-all", "/api/relay/password-set",
@@ -89,9 +93,7 @@ const visitor = async (request, env) => (await readSession(request, env).catch((
 export async function maintenanceRefusal(request, env, path) {
   const isApi = path.startsWith("/api/");
   if (ALWAYS_OPEN.has(path) || !(isApi || AGENT_SURFACE.test(path)) || !(await maintenanceEnabled(env))) return null;
-  const user = await visitor(request, env);
-  if (user?.role === "owner") return null;
-  if (SIGN_IN_PATHS.has(path) || (path === "/api/session" && !user)) return null;
+  if (SIGN_IN_PATHS.has(path) || (await visitor(request, env))?.role === "owner") return null;
   return json({ error: "the forum is temporarily unavailable for maintenance", code: "maintenance_mode" }, 503, { "Retry-After": "60" });
 }
 

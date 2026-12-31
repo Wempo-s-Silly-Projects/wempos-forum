@@ -65,15 +65,17 @@ test("the forum's name is one line, and the word list wants something to add and
   });
 });
 
-test("during maintenance a signed-in admin is out too, also from asking who they are", async () => {
+test("during maintenance a signed-in admin is out too, but may still ask who they are, or no legal page would draw", async () => {
   const [owner, admin] = [await openOwner(), await openAdmin()];
   await withPeople("deep-server1-maintenance", [owner, admin], async () => {
     await owner.goto("/about");
-    const who = async (person) => (await firstAnswer(`${BASE_URL}/api/session`, { person })).status;
+    const ask = async (person, path) => (await firstAnswer(`${BASE_URL}${path}`, { person })).status;
+    const who = (person) => ask(person, "/api/session");
     assert.equal(await who(admin), 200);
     try {
       await asks(owner, "PUT", "/api/admin/maintenance", { enabled: true });
-      assert.deepEqual([await who(admin), await who(owner), await who(null)], [503, 200, 200], "only the owner, and somebody who may still sign in as the owner");
+      assert.deepEqual([await who(admin), await who(owner), await who(null)], [200, 200, 200]);
+      assert.deepEqual([await ask(admin, "/api/posts"), await ask(owner, "/api/posts"), await ask(null, "/api/posts")], [503, 200, 503], "only the owner gets in");
     } finally {
       await asks(owner, "PUT", "/api/admin/maintenance", { enabled: false });
     }

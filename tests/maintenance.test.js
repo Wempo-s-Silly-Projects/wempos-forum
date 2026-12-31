@@ -74,17 +74,23 @@ test("only the owner flips the switch, and then only the owner gets in", async (
   assert.deepEqual(await (await owner(path, "PUT", { enabled: true })).json(), { saved: true, enabled: true });
   assert.deepEqual(await (await owner(path)).json(), { enabled: true });
   for (const who of [admin, member]) {
-    const refused = await who("/api/session");
+    const refused = await who("/api/users/ann");
     assert.deepEqual([refused.status, refused.headers.get("Retry-After"), (await refused.json()).code], [503, "60", "maintenance_mode"]);
   }
-  assert.equal((await owner("/api/session")).status, 200);
-  assert.equal((await guest("/api/session")).status, 200);
+  assert.equal((await owner("/api/users/ann")).status, 200);
+  // The sign-in form and the legal pages can't draw without these.
+  for (const who of [member, guest]) {
+    for (const read of ["/api/session", "/api/setup/status", "/api/legal/terms", "/api/legal/privacy", "/api/legal/copyright", "/api/legal/take-it-down"]) {
+      assert.equal((await who(read)).status, 200, read);
+    }
+  }
+  assert.equal((await member("/api/take-it-down", "POST", {})).status, 400, "the takedown form is read, not turned away");
   assert.equal((await guest("/api/users/ann")).status, 503);
   assert.equal((await guest("/mcp")).status, 503);
   assert.equal((await guest("/c/general/feed.xml")).status, 503);
   assert.equal((await guest("/api/version")).status, 200);
   await owner(path, "PUT", { enabled: false });
-  assert.equal((await member("/api/session")).status, 200);
+  assert.equal((await member("/api/users/ann")).status, 200);
 });
 
 test("with the switch on, visitors get the maintenance page and the owner's way in stays open", async () => {
