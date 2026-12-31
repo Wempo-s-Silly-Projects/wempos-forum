@@ -23,6 +23,7 @@
 
 use serde_json::{Map, Value};
 
+use crate::markdown::mask_spoilers;
 use crate::values::seconds_of;
 
 const HIDDEN_KEYS: [&str; 10] = [
@@ -74,22 +75,6 @@ pub fn safe_json(value: &Value) -> String {
         }
         safe
     })
-}
-
-/// Hides ||spoilers||. The website's own rules leave them alone inside code;
-/// this one hides those too, until the shared core has the website's rules.
-pub fn mask_spoilers(text: &str) -> String {
-    let mut shown = String::new();
-    let mut rest = text;
-    while let Some((before, after)) = rest.split_once("||") {
-        let Some((_, next)) = after.split_once("||") else {
-            break;
-        };
-        shown.push_str(before);
-        shown.push_str("▒▒▒");
-        rest = next;
-    }
-    shown + rest
 }
 
 pub fn relative_time(value: &Value, now: i64) -> String {
@@ -351,6 +336,9 @@ impl Show {
                     "  > {}: {}",
                     self.text(&reply["authorUsername"]),
                     self.text(&reply["snippet"])
+                        .split_whitespace()
+                        .collect::<Vec<_>>()
+                        .join(" ")
                 ),
             ));
         }

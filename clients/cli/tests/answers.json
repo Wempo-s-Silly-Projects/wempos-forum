@@ -16,6 +16,8 @@
   { "name": "who began it, and you", "me": 4, "answer": { "id": 1, "body": "a", "author": { "id": 3, "username": "Ann" }, "replies": [{ "id": 2, "body": "b", "author": { "id": 3, "username": "Ann" }, "subReplyCount": 1 }, { "id": 3, "body": "c", "author": { "id": 4, "username": "Bob" }, "subReplyCount": 0 }] },
     "lines": ["#1 Ann", "  a", "", "#2 Ann · author · 1 reply", "  b", "", "#3 Bob · you", "  c"] },
   { "name": "a hidden spoiler", "answer": { "id": 1, "body": "he ||dies|| at the end" }, "lines": ["#1", "  he ▒▒▒ at the end"] },
+  { "name": "only what the website covers", "answer": { "id": 1, "body": "use `a || b` then ||c||\n- a || b\n- ||c||\n> **||a||** ||b\nc||\n```\n||a||\n```\n[||a](/x) ||||a||", "latestReplies": [{ "id": 2, "authorUsername": "Bob", "snippet": "one\n\ntwo" }] },
+    "lines": ["#1", "  use `a || b` then ▒▒▒", "  - a || b", "  - ▒▒▒", "  > **||a||** ||b", "  c||", "  ```", "  ||a||", "  ```", "  [||a](/x) ||▒▒▒", "  > Bob: one two"] },
   { "name": "a spoiler when asked to", "spoilers": true, "answer": { "id": 1, "body": "he ||dies|| at the end" }, "lines": ["#1", "  he ||dies|| at the end"] },
   { "name": "orders for a terminal as plain text", "answer": { "id": 1, "body": "a\u001b[2Jb\u0007c\u202ed\r" }, "lines": ["#1", "  a[2Jbcd"] },
   { "name": "facts", "answer": { "id": 3, "username": "Ann", "postsCount": 2, "banned": false, "joinedAt": 1799913600, "avatarUrl": "/x", "status": null, "bio": "one\ntwo", "socials": {}, "links": [], "levels": { "help": "mute" }, "kinds": ["reply", "mention"], "csrfToken": "secret" },

@@ -1,3 +1,4 @@
+// Copyright 2026 ItsWempo
 //
 // This file is part of Wempo's Forum.
 //
@@ -17,10 +18,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-
 // What somebody wrote, as lines for a terminal. The website's own rules read
 // it (markdown-core.js, markup.js); here it gets colours instead of elements.
-import { maskSpoilers, parseBlocks, tokenizeInline } from "./markdown-core.js";
+import { SPOILER_MASK, maskSpoilers, parseBlocks, tokenizeInline } from "./markdown-core.js";
 import { readDate, splitDetails, takeFootnotes, tokenPattern } from "./markup.js";
 
 /** What a terminal could take as an order, and marks that turn text around. */
@@ -102,7 +102,7 @@ const PATTERN = tokenPattern({ footnotes: true, dates: true, checklist: true });
 function words(text, notes) {
   let shown = "";
   let from = 0;
-  for (const match of notes ? text.matchAll(PATTERN) : []) {
+  for (const match of text.matchAll(PATTERN)) {
     const better = extra(match.groups, notes);
     if (!better) continue;
     shown += cleanText(text.slice(from, match.index)) + better;
@@ -117,7 +117,7 @@ const LOOKS = {
   strong: ({ text }, notes) => bold(words(text, notes)),
   em: ({ text }, notes) => italic(words(text, notes)),
   del: ({ text }, notes) => struck(words(text, notes)),
-  spoiler: ({ text }) => swapped(cleanText(text)),
+  spoiler: ({ text }, { spoilers }) => (spoilers ? swapped(cleanText(text)) : SPOILER_MASK),
   mention: ({ text }) => cyan(text),
   hashtag: ({ text }) => cyan(text),
   link,
@@ -138,12 +138,12 @@ const drawParts = (parts, notes) => parts.flatMap((part) => (typeof part === "st
   ? parseBlocks(part).flatMap((block) => BLOCKS[block.kind](block, notes))
   : [bold(`▾ ${cleanText(part.summary) || "details"}`), ...drawParts(part.parts, notes).map((line) => `  ${line}`)]));
 
-/** The lines of a text. Spoilers are covered first, so nothing after it can let one out. */
+/** The lines of a text. Spoilers are covered first, and again when taking a footnote or a [details] out makes one. */
 export function drawText(text, { spoilers = false } = {}) {
   const { body, footnotes } = takeFootnotes(spoilers ? String(text) : maskSpoilers(text));
-  const notes = { known: footnotes, shown: [] };
+  const notes = { known: footnotes, shown: [], spoilers };
   const lines = drawParts(splitDetails(body), notes);
-  return [...lines, ...notes.shown.map((note, index) => dim(`[${index + 1}] `) + inline(note, null))];
+  return [...lines, ...notes.shown.map((note, index) => dim(`[${index + 1}] `) + inline(note, { known: new Map(), shown: [], spoilers }))];
 }
 
 // --- fitting it on the screen
@@ -163,7 +163,7 @@ export function wrap(line, width) {
     used = 0;
   };
   // eslint-disable-next-line no-control-regex
-  line.split(/(\u001b\[[\d;]*m)/).forEach((part, index) => {
+  line.replaceAll("\t", "  ").split(/(\u001b\[[\d;]*m)/).forEach((part, index) => {
     if (index % 2) {
       looks = part === "\u001b[0m" ? "" : looks + part;
       pieces[pieces.length - 1] += part;

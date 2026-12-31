@@ -93,7 +93,7 @@ export function makeShow({ now, spoilers = false, looks = false, me }) {
       ...(value.featuredLink ? [`  link: ${text(value.featuredLink)}`] : []),
       ...indented((value.attachments ?? []).map((one) => `[picture ${text(one.id ?? one.url ?? "")}]`)),
       ...(isObject(value.poll) ? indented(poll(value.poll)) : []),
-      ...(value.latestReplies ?? []).slice(0, 3).map((reply) => dim(`  > ${text(reply.authorUsername)}: ${text(reply.snippet)}`)),
+      ...(value.latestReplies ?? []).slice(0, 3).map((reply) => dim(`  > ${text(reply.authorUsername)}: ${text(reply.snippet).replace(/\s+/g, " ")}`)),
       ...(Array.isArray(value.replies) && value.replies.length ? ["", ...list(value.replies, deep + 1, by.id)] : []),
       ...(isEmpty(value.repliesNextBefore) ? [] : ["", dim(`there are older replies: replies ${text(value.id)} --before ${text(value.repliesNextBefore)}`)]),
     ];

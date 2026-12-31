@@ -1,3 +1,4 @@
+// Copyright 2026 ItsWempo
 //
 // This file is part of Wempo's Forum.
 //
@@ -16,7 +17,6 @@
 // see <https://www.gnu.org/licenses/>.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
-
 
 // Formatted text, quotes, links to share, and the live connection.
 import test from "node:test";
@@ -50,6 +50,11 @@ test("spoilers stay covered until you ask", () => {
     assert.ok(!plain(text).join("").includes("dog"), text);
     assert.ok(plain(text, { spoilers: true }).join("").includes("the dog lives"), text);
   }
+});
+
+test("a spoiler that taking out a footnote or a box uncovers stays covered", () => {
+  const sneaky = ["**so ^[||SECRET||] yes**", "the `thing\n[details=ending]\n||SECRET||\n[/details]\nand `that", "`a [^1]\n[^1]: ||SECRET||\nb` [^1]"];
+  for (const text of sneaky) assert.ok(!plain(text).join("").includes("SECRET"), text);
 });
 
 test("only an ansi block brings colours along, and nothing brings orders", () => {
@@ -92,31 +97,47 @@ test("a post says who's talking", () => {
   assert.equal(glance({ ...by(1), replies: [by(2, 1), by(3, 4)] }), "3 people talking · top reply by m3, 4 likes");
 });
 
-test("the live connection says who's asking and hears what's new", async (t) => {
+/** A live connection that greets, and never says or answers anything else. */
+async function startHub(t) {
   const sockets = [];
-  let asked;
-  let sent;
-  const said = new Promise((resolve) => { sent = resolve; });
+  const hub = { asked: [] };
+  hub.said = new Promise((resolve) => { hub.hear = resolve; });
   const server = createServer().on("upgrade", (request, socket) => {
-    asked = request;
+    hub.asked.push(request);
     sockets.push(socket);
     const key = createHash("sha1").update(`${request.headers["sec-websocket-key"]}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest("base64");
     socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${key}\r\n\r\n`);
     const text = Buffer.from('{"t":"hello","unread":2}');
     socket.write(Buffer.concat([Buffer.from([0x81, text.length]), text]));
-    socket.on("error", () => {}).once("data", (data) => sent(Buffer.from(data.subarray(6)).map((byte, index) => byte ^ data[2 + (index % 4)]).toString()));
+    socket.on("error", () => {}).once("data", (data) => hub.hear(Buffer.from(data.subarray(6)).map((byte, index) => byte ^ data[2 + (index % 4)]).toString()));
   });
   await new Promise((resolve) => { server.listen(0, "127.0.0.1", resolve); });
   t.after(() => { for (const socket of sockets) socket.destroy(); server.close(); });
-  const site = `http://127.0.0.1:${server.address().port}`;
-  const forum = new Forum(site, { kept: { cookie: "abc" }, keep: () => {}, version: "1" });
+  return Object.assign(hub, { site: `http://127.0.0.1:${server.address().port}` });
+}
+
+test("the live connection says who's asking and hears what's new", async (t) => {
+  const hub = await startHub(t);
+  const forum = new Forum(hub.site, { kept: { cookie: "abc" } });
   let live;
   const hello = await new Promise((resolve) => { live = forum.listen(resolve); live.watch(7); });
   assert.equal(hello.unread, 2);
   assert.ok(live.isOn());
-  assert.equal(await said, '{"watch":7}');
-  assert.equal(asked.url, "/api/live");
-  assert.equal(asked.headers.origin, site);
-  assert.match(asked.headers.cookie, /=abc$/);
+  assert.equal(await hub.said, '{"watch":7}');
+  const [{ url, headers }] = hub.asked;
+  assert.equal(url, "/api/live");
+  assert.equal(headers.origin, hub.site);
+  assert.match(headers.cookie, /=abc$/);
+  live.stop();
+});
+
+test("a live connection that went silent is off, so the slow looks take over", async (t) => {
+  const hub = await startHub(t);
+  const forum = new Forum(hub.site, { silenceMs: 100 });
+  let live;
+  await new Promise((resolve) => { live = forum.listen(resolve); });
+  assert.ok(live.isOn());
+  await new Promise((resolve) => { setTimeout(resolve, 300); });
+  assert.ok(!live.isOn());
   live.stop();
 });

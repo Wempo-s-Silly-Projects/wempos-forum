@@ -1,3 +1,4 @@
+// Copyright 2026 ItsWempo
 //
 // This file is part of Wempo's Forum.
 //
@@ -17,7 +18,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-
 // Passing a post on: quoting it in a reply, and links for other sites. The
 // same as the website's (public/js/write/quotes.js and public/js/read/share.js).
 import { maskSpoilers, maskedExcerpt } from "./markdown-core.js";
@@ -33,7 +33,7 @@ export function quoteLine(post, part) {
   const said = oneLine(maskSpoilers(post.body));
   const wanted = part === undefined ? said : oneLine(part);
   if (!wanted || !said.includes(wanted)) throw new Oops("that part isn't in the post. type it just like it's there.");
-  return `> @${post.author?.username ?? "somebody"}: ${wanted.length > LONGEST ? `${wanted.slice(0, LONGEST)}…` : wanted}\n`;
+  return `> @${post.author?.username ?? "somebody"}: ${maskedExcerpt(wanted, LONGEST)}\n`;
 }
 
 /** The page of `site` to share a post on. `host` is somebody's Mastodon server. */

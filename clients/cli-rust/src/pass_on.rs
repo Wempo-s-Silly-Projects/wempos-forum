@@ -25,7 +25,7 @@ use reqwest::Url;
 use serde_json::Value;
 
 use crate::commands::{oops, Fine};
-use crate::show::mask_spoilers;
+use crate::markdown::mask_spoilers;
 
 const LONGEST: usize = 120;
 const TITLE_CHARS: usize = 100;

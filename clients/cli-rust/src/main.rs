@@ -23,6 +23,7 @@
 
 mod commands;
 mod forum;
+mod markdown;
 mod pass_on;
 mod show;
 mod values;

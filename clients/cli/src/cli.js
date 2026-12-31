@@ -337,7 +337,11 @@ export class Cli {
     if (post) live.watch(post);
     try {
       for (;;) {
-        if (!isDue) await new Promise((resolve) => { wake = resolve; setTimeout(resolve, WATCH_MS); });
+        if (!isDue) {
+          let timer;
+          await new Promise((resolve) => { wake = resolve; timer = setTimeout(resolve, WATCH_MS); });
+          clearTimeout(timer);
+        }
         // With the live connection the forum says when, so there's no need to ask.
         if (!isDue && live.isOn()) continue;
         isDue = false;
@@ -351,6 +355,7 @@ export class Cli {
 
 export async function main(argv) {
   // A reader that left early, like `head`, is fine.
+  let cli;
   process.stdout.on("error", (error) => { if (error.code === "EPIPE") process.exit(0); throw error; });
   try {
     const { rest, site, help, version: isVersion, ...options } = globalOptions(argv);
@@ -358,7 +363,7 @@ export async function main(argv) {
       say(version);
       return 0;
     }
-    const cli = new Cli({ site: siteOrigin(site ?? process.env.WEMPOS_FORUM_SITE ?? HOME), ...options });
+    cli = new Cli({ site: siteOrigin(site ?? process.env.WEMPOS_FORUM_SITE ?? HOME), ...options });
     if (help) await cli.run(["help", ...rest]);
     else await cli.run(rest.length ? rest : [isAtKeyboard() && process.stdout.isTTY ? "browse" : "help"]);
     return 0;
@@ -366,5 +371,8 @@ export async function main(argv) {
     if (!(error instanceof Oops)) throw error;
     whisper(stripVTControlCharacters(cleanText(error.message)));
     return 1;
+  } finally {
+    // A live connection that died can keep the program open while it waits for a goodbye.
+    if (cli?.forum.hasListened) setTimeout(() => process.exit(), 500).unref();
   }
 }

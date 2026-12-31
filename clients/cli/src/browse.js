@@ -76,18 +76,25 @@ const topReply = (replies) => replies.filter(({ likeCount }) => likeCount >= LIK
 
 export async function browse(cli) {
   if (!stdin.isTTY || !stdout.isTTY) throw new Oops("browse needs a real terminal. try: feed");
-  const get = async (path) => (await cli.forum.ask({ method: "GET", path })).body;
+  const get = async (path) => {
+    const { body } = await cli.forum.ask({ method: "GET", path });
+    if (!body || typeof body !== "object") throw new Oops("the forum gave an answer i can't read. try again in a bit.");
+    return body;
+  };
   // `at` is the marked post. In an open one 0 is the post itself, and its replies come after.
   let view = { title: "", posts: [], at: 0, top: 0, open: null };
   let before = [];
   let message = "";
   let isBusy = false;
   let isOutside = false;
+  let isLooking = false;
+  let isDue = false;
+  let isOver = false;
   let touchedAt = Date.now();
 
   const size = () => ({ width: Math.max(20, stdout.columns ?? 80), height: Math.max(6, stdout.rows ?? 24) });
   const roomFor = () => size().height - 3;
-  const fit = (lines) => lines.flatMap((line) => wrap(line, size().width));
+  const fit = (lines) => lines.flatMap((line) => line.split("\n")).flatMap((line) => wrap(line, size().width));
   const shownReplies = ({ open, word }) => (word ? open.replies.filter(({ body, author }) => `${author?.username} ${body}`.toLowerCase().includes(word)) : open.replies);
   const items = () => (view.open ? [view.open, ...shownReplies(view)] : view.posts);
 
@@ -97,7 +104,7 @@ export async function browse(cli) {
     const { replies, repliesNextBefore, ...post } = view.open;
     const shown = shownReplies(view);
     const about = [replies.length ? glance(view.open) : "", view.word ? `only replies with "${cleanText(view.word)}": ${shown.length} (f for all)` : "",
-      repliesNextBefore ? `there are older replies. see them with : replies ${post.id} --before ${cleanText(repliesNextBefore)}` : ""].filter(Boolean);
+      repliesNextBefore ? `there are older replies. see them with : replies ${cleanText(post.id)} --before ${cleanText(repliesNextBefore)}` : ""].filter(Boolean);
     return [
       fit([...cli.lines(post, post.author?.id), ...(about.length ? ["", ...about.map(dim)] : [])]),
       ...shown.map((reply) => fit([...(reply.id > view.seen && reply.author?.id !== cli.forum.me ? ["new:"] : []), ...cli.lines(reply, post.author?.id)])),
@@ -111,7 +118,7 @@ export async function browse(cli) {
   }
 
   function draw() {
-    if (isOutside) return;
+    if (isOutside || isOver) return;
     const { width } = size();
     const room = roomFor();
     const all = blocks();
@@ -139,14 +146,14 @@ export async function browse(cli) {
   async function loadMore() {
     if (!view.next) return;
     const body = await get(`${view.path}${view.path.includes("?") ? "&" : "?"}before=${encodeURIComponent(view.next)}`);
-    view = { ...view, posts: [...view.posts, ...body.posts], next: body.nextBefore };
+    view = { ...view, posts: [...view.posts, ...(body.posts ?? [])], next: body.nextBefore };
   }
   const newest = (replies) => Math.max(0, ...replies.map(({ id }) => id));
   async function openPost(id) {
     const open = await get(`/api/posts/${id}`);
     const from = view;
     before = [...before, from];
-    view = { title: `#${open.id}${open.board ? ` in ${cleanText(open.board)}` : ""}`, open: { ...open, replies: open.replies ?? [] }, at: 0, top: 0, seen: newest(open.replies ?? []) };
+    view = { title: `#${cleanText(open.id)}${open.board ? ` in ${cleanText(open.board)}` : ""}`, open: { ...open, replies: open.replies ?? [] }, at: 0, top: 0, seen: newest(open.replies ?? []) };
     live.watch(open.id);
   }
   /** The open post again. What's marked stays marked. */
@@ -285,25 +292,32 @@ export async function browse(cli) {
       isBusy = false;
     }
     draw();
+    if (isDue) look();
   }
 
   async function onKey(text, key = {}) {
     touchedAt = Date.now();
     if (key.ctrl && key.name === "c") { finish.resolve(); return; }
     const act = Object.hasOwn(does, text ?? "") ? does[text] : Object.hasOwn(does, key.name ?? "") ? does[key.name] : null;
-    if (!act || isBusy) return;
+    if (!act || isBusy) {
+      if (isDue) look();
+      return;
+    }
     message = "";
     await busy(act);
   }
 
   /** What's new, without anybody asking. A list only says so: it never moves while you read. */
   async function look() {
-    if (isBusy || isOutside) return;
+    isDue = true;
+    if (isBusy || isOutside || isLooking || isOver || Date.now() - touchedAt > AWAY_MS) return;
+    isDue = false;
+    isLooking = true;
     try {
       if (view.open) await refresh();
       else if (view.path?.startsWith("/api/posts")) {
         const { path } = view;
-        const { posts } = await get(path);
+        const { posts = [] } = await get(path);
         if (view.path !== path) return;
         const known = new Set(view.posts.map(({ id }) => id));
         const oldest = Math.min(...view.posts.map(({ id }) => id));
@@ -313,19 +327,33 @@ export async function browse(cli) {
     } catch (error) {
       // Nobody asked for this, so the next look is soon enough.
       if (!(error instanceof Oops)) { finish.reject(error); return; }
+    } finally {
+      isLooking = false;
     }
     if (!isBusy) draw();
+    if (isDue) look();
   }
   // Only replies come over the live connection; new posts are looked for.
-  const live = cli.forum.listen(({ t, root, parent }) => { if (t === "reply" && view.open && [root, parent].includes(view.open.id)) look(); });
-  const timer = setInterval(() => { if (Date.now() - touchedAt < AWAY_MS && !(view.open && live.isOn())) look(); }, LOOK_MS);
+  let isGreeted = false;
+  const live = cli.forum.listen(({ t, root, parent }) => {
+    // After a break something may have been missed.
+    const isBack = t === "hello" && isGreeted;
+    if (t === "hello") isGreeted = true;
+    if (view.open && (isBack || (t === "reply" && [root, parent].includes(view.open.id)))) look();
+  });
+  const timer = setInterval(() => { if (!(view.open && live.isOn())) look(); }, LOOK_MS);
 
   enter();
   stdout.on("resize", draw);
   try {
-    await busy(() => loadBoard(""));
+    await busy(async () => {
+      // Also says who's looking, for "you".
+      await cli.forum.session().catch((error) => { if (!(error instanceof Oops)) throw error; });
+      await loadBoard("");
+    });
     await done;
   } finally {
+    isOver = true;
     clearInterval(timer);
     live.stop();
     stdout.removeListener("resize", draw);

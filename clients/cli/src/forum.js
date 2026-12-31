@@ -30,6 +30,9 @@ const TIMEOUT_MS = 30_000;
 const SILENCE_MS = 130_000;
 const FIRST_RETRY_MS = 5_000;
 const MOST_FAILURES = 5;
+const STEADY_MS = 60_000;
+const SPREAD_PER_READER_MS = 20;
+const SPREAD_MOST_MS = 5_000;
 const LOCAL = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const NEEDS_BROWSER = "the forum has its browser captcha on, and this app can't do that one. "
   + "until the forum lets apps in, you can read without signing in: feed, board and post work.";
@@ -59,8 +62,9 @@ export class Forum {
   #keep;
 
   /** `kept` is { cookie, csrf, altcha } from last time; `keep({ cookie, changes })` saves it. */
-  constructor(site, { kept = {}, keep = () => {}, version = "0" } = {}) {
+  constructor(site, { kept = {}, keep = () => {}, version = "0", silenceMs = SILENCE_MS } = {}) {
     this.site = site;
+    this.silenceMs = silenceMs;
     this.#kept = { ...kept };
     this.#keep = keep;
     this.client = `cli-node/${version}`;
@@ -101,38 +105,52 @@ export class Forum {
    * isOn() is false. watch(id) asks for a post's replies.
    */
   listen(hear) {
-    let socket;
+    let socket = null;
     let timer;
+    let greetedAt = 0;
     let watched = 0;
     let failures = 0;
-    let isOn = false;
-    let isOver = false;
-    const say = () => { if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ watch: watched })); };
-    const quiet = () => { clearTimeout(timer); timer = setTimeout(() => socket.close(), SILENCE_MS); };
+    this.hasListened = true;
+    const say = () => { if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ watch: watched })); };
+    // Lets go right away: a connection that died never says goodbye.
+    const drop = () => {
+      const old = socket;
+      socket = null;
+      clearTimeout(timer);
+      old?.close();
+    };
+    const lost = () => {
+      if (greetedAt && Date.now() - greetedAt >= STEADY_MS) failures = 0;
+      drop();
+      greetedAt = 0;
+      failures += 1;
+      // Spread out, so a release doesn't bring everybody back in one second.
+      if (failures < MOST_FAILURES) timer = setTimeout(connect, FIRST_RETRY_MS * 4 ** failures * (0.5 + Math.random() / 2));
+    };
+    const quiet = () => { clearTimeout(timer); timer = setTimeout(lost, this.silenceMs); };
     const connect = () => {
-      socket = new WebSocket(`${this.site.replace(/^http/, "ws")}/api/live`, { headers: { ...this.#who(), Origin: this.site } });
+      const mine = new WebSocket(`${this.site.replace(/^http/, "ws")}/api/live`, { headers: { ...this.#who(), Origin: this.site } });
+      const isMine = (work) => (event) => { if (socket === mine) work(event); };
+      socket = mine;
       quiet();
-      socket.onopen = say;
-      socket.onmessage = ({ data }) => {
+      mine.onopen = isMine(say);
+      mine.onerror = () => {};
+      mine.onclose = isMine(lost);
+      mine.onmessage = isMine(({ data }) => {
         quiet();
         let message;
         try { message = JSON.parse(data); } catch { return; }
-        if (message?.t === "hello") { isOn = true; failures = 0; }
-        if (message?.t) hear(message);
-      };
-      socket.onerror = () => {};
-      socket.onclose = () => {
-        clearTimeout(timer);
-        isOn = false;
-        failures += 1;
-        if (!isOver && failures < MOST_FAILURES) timer = setTimeout(connect, FIRST_RETRY_MS * 4 ** failures);
-      };
+        if (message?.t === "hello") greetedAt = Date.now();
+        if (message?.t !== "reply") { if (message?.t) hear(message); return; }
+        // With many readers they don't all ask in the same moment.
+        setTimeout(isMine(() => hear(message)), Math.random() * Math.min(SPREAD_MOST_MS, (Number(message.n) || 1) * SPREAD_PER_READER_MS));
+      });
     };
     connect();
     return {
-      isOn: () => isOn,
+      isOn: () => greetedAt > 0,
       watch: (id) => { watched = id; say(); },
-      stop: () => { isOver = true; clearTimeout(timer); socket.close(); },
+      stop: drop,
     };
   }
 
