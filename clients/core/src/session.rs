@@ -50,8 +50,10 @@ use crate::site::Site;
 use crate::CLIENT_HEADER;
 
 mod account;
+mod browser;
 
 pub use account::SignIn;
+pub use browser::{Asker, BrowserTry, Returned};
 
 const TIMEOUT: Duration = Duration::from_secs(15);
 const PAGE_MAX: usize = 4 << 20;
