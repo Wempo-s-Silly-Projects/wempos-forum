@@ -111,6 +111,7 @@ test("a guest without an account makes one, and the app's question is still ther
   const app = await waitingApp(person);
   await person.run("app-new-member", async () => {
     const { page } = person;
+    await person.settle(); // nothing may still be asking when the sign-in goes
     await person.context.clearCookies();
     const { path, state } = newTry({ app: "cli", port: app.port, device: "José's büro ❤️" });
     const name = `appnew_${randomBytes(4).toString("hex")}`;
