@@ -25,6 +25,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { bcrypt, hex, signsIn } from "./helpers/old-hashes.js";
 import { convertMybbText, mybbPasswordHash, readMybb } from "../public/js/import-readers/mybb.js";
 import { rows } from "../public/js/import-readers/sql-dump.js";
 
@@ -192,5 +193,17 @@ test("MyBB text and hash units", () => {
   assert.equal(convertMybbText("[quote='Ann' pid='12' dateline='1']hi[/quote] yo").quotedPid, "12");
   assert.equal(convertMybbText("[spoiler]boo[/spoiler]").text, "||boo||");
   assert.equal(mybbPasswordHash({ password: "" }), undefined);
-  assert.deepEqual(mybbPasswordHash({ password: "abc", salt: "s", password_algorithm: "bcrypt" }), { scheme: "bcrypt", hash: "abc" });
+  assert.equal(mybbPasswordHash({ password: "abc", salt: "s", password_algorithm: "bcrypt" }), undefined, "no hash anybody can check");
+});
+
+test("MyBB: members sign in with their old password", async () => {
+  const text = FIXTURE.replace("0123456789abcdef0123456789abcdef", hex("md5", hex("md5", "Ab3dEf7h") + hex("md5", "pony")))
+    .replace("$2y$10$fake-test-hash-abcdef", () => bcrypt("pony"));
+  const { members } = await run(text);
+  for (const [id, name] of [["1", "Admin"], ["2", "Bob"]]) {
+    const member = members.find((m) => m.sourceId === id);
+    assert.equal(member.sourceUsername, name);
+    assert.equal(await signsIn(member, "pony"), true);
+    assert.equal(await signsIn(member, "Pony"), false);
+  }
 });

@@ -23,7 +23,8 @@
 import { api } from "../core/api.js";
 import { el } from "../core/dom.js";
 import { t } from "../core/i18n.js";
-import { BACKUPS, FORUMS, nodebbSetup, uploadSetup } from "./import-upload.js";
+import { BACKUPS } from "../import-readers/sources.js";
+import { nodebbSetup, uploadSetup } from "./import-upload.js";
 import { button, copyText, errorText, labelled, muted, picker, statusLine, tick, whileBusy } from "./parts.js";
 
 const PORTAL = "https://discord.com/developers/applications";
@@ -48,7 +49,7 @@ export const tokenField = () => el("input", { type: "password", autocomplete: "o
 const step = (title, ...body) => el("section", { class: "import-step" }, el("h3", { text: t(title) }), ...body);
 
 function sourceStep(choose) {
-  const buttons = Object.entries({ discord: t("import.source.discord"), ...FORUMS }).map(([source, name]) => {
+  const buttons = Object.entries({ discord: t("import.source.discord"), ...BACKUPS }).map(([source, name]) => {
     const one = button(name, "database", () => {
       for (const other of buttons) other.setAttribute("aria-pressed", String(other === one));
       choose(source);
@@ -129,8 +130,8 @@ function connectStep(started) {
 }
 
 function stepsFor(source, started) {
-  if (source === "nodebb") return [nodebbSetup(started)];
-  return source in BACKUPS ? [uploadSetup(source, started)] : [botStep(), connectStep(started)];
+  if (!(source in BACKUPS)) return [botStep(), connectStep(started)];
+  return [uploadSetup(source, started), ...(source === "nodebb" ? [nodebbSetup(started)] : [])];
 }
 
 export function importSetup(started) {

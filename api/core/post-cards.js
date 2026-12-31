@@ -25,6 +25,7 @@
 // banned, no block between them and the viewer), staff included: hidden posts
 // are looked at in the admin panel, never in a list.
 import { withAttachments } from "../attachments.js";
+import { packedReplyCounts } from "../packed/lists.js";
 import { withViewerMarks } from "../post-marks.js";
 import { viewerBlockFilterSql } from "./blocks.js";
 import { db, rows } from "./db.js";
@@ -62,7 +63,8 @@ export async function loadPosts(env, viewer, ids, select = POST_SELECT) {
 // total per post. A card's count is the total minus the rows with an author
 // the viewer shouldn't see replies from, so a busy post costs a read or two.
 
-async function hiddenAuthors(env, viewer) {
+/** { blockedIds: Set, all: [ids] }: whose replies this viewer never sees in a list or under a post. */
+export async function hiddenAuthors(env, viewer) {
   const blocks = blockBinds(viewer);
   const [banned, blocked] = await Promise.all([
     rows(db(env).prepare(`SELECT DISTINCT o.user_id AS id FROM bans o WHERE ${ACTIVE_BAN_SQL("o.user_id")}`)),
@@ -106,10 +108,11 @@ export async function replyCounts(env, viewer, posts) {
   const levelSum = (list, id, level) => list.reduce(
     (sum, row) => (Number(row.root_id) === id && Number(row.lvl) === level ? sum + Number(row.n) : sum), 0,
   );
+  const packed = await packedReplyCounts(env, ids, hidden.all);
   return new Map(posts.map(({ id, author }) => {
     const level = (which) => levelSum(totals, id, which) - levelSum(minus, id, which);
     // The author has a block with the viewer: only the second level counts.
-    return [id, (hidden.blockedIds.has(author.id) ? 0 : level(1)) + level(2)];
+    return [id, (hidden.blockedIds.has(author.id) ? 0 : level(1)) + level(2) + (packed.get(id) ?? 0)];
   }));
 }
 

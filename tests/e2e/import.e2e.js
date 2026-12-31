@@ -32,7 +32,6 @@ import { ROOT } from "./server.js";
 import { BASE_URL, closeBrowser, openBrowser, ownerIsSetUp, PASSWORD, visitor } from "./visitor.js";
 
 const BACKUP = join(ROOT, "tests", "fixtures", "import-mybb", "mybb18-phpmyadmin.sql");
-const MAX_TICKS = 20;
 const START = "start reading the backup";
 let owner;
 let secret;
@@ -72,7 +71,7 @@ async function openImportPage() {
 
 const chunksSent = () => {
   const sent = [];
-  owner.page.on("request", (request) => { if (request.url().includes("/upload/chunk")) sent.push(request.url()); });
+  owner.page.on("request", (request) => { if (request.url().includes("/packed/rows")) sent.push(request.url()); });
   return sent;
 };
 const shot = async (name) => {
@@ -87,7 +86,7 @@ test("NodeBB asks for an address, and says what's wrong with one", async () => {
   await openImportPage();
   await shot("discord");
   await press("NodeBB");
-  await panel().getByLabel("your old forum's address").fill("http://old.example.com");
+  await panel().getByLabel("your old forum's address", { exact: true }).fill("http://old.example.com");
   await tickAgreements();
   await press("start reading the forum");
   await panel().getByText("real web address, starting with https://").waitFor();
@@ -134,26 +133,22 @@ test("a backup without a list of add-ons: two questions, and only a clear yes go
   assert.deepEqual(sent, [], "nothing was sent");
   await sample.getByLabel("yes. signed out").check();
   await press(START);
-  await panel().locator("h3", { hasText: "Old Place" }).waitFor();
-  await panel().getByRole("button", { name: "bring it in" }).waitFor();
+  await panel().getByText("nobody can see it yet").waitFor();
   assert.ok(sent.length > 0);
-  await shot("scanned");
+  const { posts } = await owner.expectStatus(200, "GET", "/api/posts");
+  assert.deepEqual(posts, []);
+  await shot("ready");
 });
 
 test("it comes in, an old member gets back in, and an old link finds its topic", async () => {
   const { page } = owner;
   await press("bring it in");
-  await panel().getByText("copying…").waitFor();
-  const forum = panel().locator("a[href='/']");
-  for (let tick = 0; tick < MAX_TICKS && await forum.count() === 0; tick += 1) {
-    const answer = await fetch(`${BASE_URL}/cdn-cgi/handler/scheduled?cron=*+*+*+*+*`);
-    assert.equal(answer.status, 200, await answer.text());
-    await openImportPage();
-  }
-  assert.equal(await forum.count(), 1, `not done: ${await panel().innerText()}`);
+  await panel().locator("h3", { hasText: "Old Place" }).waitFor();
+  await panel().getByRole("button", { name: "take this old forum out again" }).waitFor();
 
-  await panel().getByLabel("username").fill("bob");
-  await panel().getByLabel("username").press("Enter");
+  const username = panel().getByRole("searchbox", { name: "username" });
+  await username.fill("bob");
+  await username.press("Enter");
   const row = panel().locator(".import-claim li", { hasText: "Bob" });
   await row.getByRole("button", { name: "copy link" }).click();
   await row.locator("input:visible").waitFor();
@@ -183,9 +178,9 @@ test("what came in: the right writers, dates and answers; what was hidden, delet
   const bob = await owner.expectStatus(200, "GET", "/api/users/Bob");
   assert.deepEqual([bob.role, bob.repliesCount, bob.postsCount, Date.parse(bob.joinedAt) / 1000], ["member", 1, 0, 1600000100]);
 
-  for (const [words, count] of [["reply survives", 1], ["nobody sees this", 0], ["deleted words", 0], ["needs approval", 0], ["thread row gone", 0]]) {
+  for (const words of ["nobody sees this", "deleted words", "needs approval", "thread row gone"]) {
     const found = await owner.expectStatus(200, "GET", `/api/search?q=${encodeURIComponent(words)}`);
-    assert.equal(found.posts.length, count, words);
+    assert.equal(found.posts.length, 0, words);
   }
   // An old address of something that stayed behind leads nowhere.
   for (const old of ["showthread.php?tid=3", "showthread.php?pid=7", "showthread.php?tid=99"]) {
@@ -198,7 +193,6 @@ test("what came in: the right writers, dates and answers; what was hidden, delet
 
 test("one command with the page's one-time key does the same", async () => {
   await openImportPage();
-  await press("bring in another one");
   await press("MyBB");
   await panel().getByLabel("your community's name").fill("Command Place");
   await tickAgreements();
@@ -209,10 +203,10 @@ test("one command with the page's one-time key does the same", async () => {
   await shot("command");
 
   const child = spawn(process.execPath, [join(ROOT, "scripts", "import-run.js"), BACKUP, BASE_URL]);
-  // The key, no add-on hid things, the sample looks the same, start.
+  // The key, no add-on hid things, the sample looks the same, open it.
   child.stdin.end(`${key}\ny\ny\ny\n`);
   const [out, err, code] = await Promise.all([text(child.stdout), text(child.stderr), new Promise((done) => { child.on("close", done); })]);
   assert.equal(code, 0, out + err);
-  assert.match(out, /started!/);
+  assert.match(out, /it's open!/);
   assert.ok(!(out + err).includes(key), "the key is never printed");
 });

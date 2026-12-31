@@ -20,6 +20,7 @@
 
 // Finding the post a request is about. A post the viewer can't see answers
 // exactly like one that doesn't exist.
+import { packedPost } from "../packed/read.js";
 import { db } from "./db.js";
 import { HttpError, fail } from "./errors.js";
 import { POST_SELECT } from "./shapers.js";
@@ -45,10 +46,10 @@ export function sentPostId(value, message = "send the post's id.", status = 400)
 export const isReply = (post) => post.parent_id !== null && post.parent_id !== undefined;
 
 /** The post's row, or null when it's missing or hidden from this viewer (null: a guest). */
-export function viewablePost(env, postId, user) {
+export async function viewablePost(env, postId, user) {
   const viewable = viewableBySql("p", user);
-  return db(env).prepare(`${POST_SELECT}WHERE p.id = ? AND ${viewable.sql} LIMIT 1`)
-    .bind(user?.id ?? -1, postId, ...viewable.binds).first();
+  return await db(env).prepare(`${POST_SELECT}WHERE p.id = ? AND ${viewable.sql} LIMIT 1`)
+    .bind(user?.id ?? -1, postId, ...viewable.binds).first() ?? packedPost(env, Number(postId), user);
 }
 
 /** The same, but a 404 instead of null. */

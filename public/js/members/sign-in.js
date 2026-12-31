@@ -60,7 +60,7 @@ function swap(from, to) {
 function signInPanel() {
   return panel({ icon: "log-in", text: t("common.signIn") }, t("auth.signInBody"),
     form("signin", [
-      inputField({ id: "signin-username", name: "username", label: t("auth.username"), autocomplete: "username", required: true, minlength: 3, maxlength: 24 }),
+      inputField({ id: "signin-username", name: "username", label: t("auth.username"), autocomplete: "username", required: true, maxlength: 200 }),
       inputField({
         id: "signin-password", name: "password", label: t("auth.password"), type: "password",
         autocomplete: "current-password", required: true, maxlength: MAX_PASSWORD,
@@ -84,11 +84,21 @@ function codePanel() {
   return box;
 }
 
+// Somebody from an old forum may have a password that takes the server many
+// small steps to check. Each answer says how to go on.
+async function signInSteps(body) {
+  let answer = await api("/api/auth/login", { method: "POST", body });
+  while (typeof answer?.keepGoing === "string") {
+    answer = await api("/api/auth/login", { method: "POST", body: { ...body, keepGoing: answer.keepGoing } });
+  }
+  return answer;
+}
+
 async function signIn(sent, text) {
   const [username, password] = [text("username"), text("password")];
   let answer;
   try {
-    answer = await api("/api/auth/login", { method: "POST", body: { username, password } });
+    answer = await signInSteps({ username, password });
   } catch (error) {
     // Someone who went to another page meanwhile keeps that page.
     if (error.banned !== true || !sent.isConnected) throw error;

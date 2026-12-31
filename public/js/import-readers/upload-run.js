@@ -32,38 +32,31 @@
 // reload) never doubles anything.
 import { needKnownAddons, UNLISTED_ADDONS, UnknownAddonsError } from "./addons.js";
 import { sqlTextOpener } from "./archive.js";
+import { readBbpress } from "./bbpress.js";
+import { readBurningboard } from "./burningboard.js";
 import { BACKUP_FILE_PREFIX, readDiscourse } from "./discourse.js";
 import { readFlarum } from "./flarum.js";
+import { readInvision } from "./invision.js";
 import { readMybb } from "./mybb.js";
+import { readNodebb } from "./nodebb.js";
+import { packForum, readForum } from "./pack-forum.js";
+import { sendPictureFiles } from "./pack-pictures.js";
 import { readPhpbb } from "./phpbb.js";
+import { withRetry } from "./retry.js";
+import { readSmf } from "./smf.js";
 import { SampleNeededError, SamplePicker } from "./sample.js";
 import { gunzipIfNeeded, readTar } from "./tar.js";
 import {
   encodeImageFrame, gzipBytes, imageSeq, MAX_UPLOAD_PIECE_BYTES, RECORDS_PIECE_TEXT_BYTES, recordLines, STAGE_IMAGE_PREFIX,
 } from "./upload-format.js";
+import { readVanilla } from "./vanilla.js";
+import { readVbulletin } from "./vbulletin.js";
 import { readXenforo } from "./xenforo.js";
 
-const RETRIES = 6;
-const RETRY_BASE_MS = 1000;
 /** Room left in a piece for the picture's header and gzip's own bytes. */
 const IMAGE_PIECE_SLACK = 4096;
-const FATAL = new Set([400, 401, 403, 404, 409, 413]);
 const TOO_BIG_DETAIL = "post too big to upload";
 const MIME = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp" };
-
-const statusOf = (error) => Number(error?.status) || 0;
-
-async function withRetry(io, send) {
-  const sleep = io.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      return await send();
-    } catch (error) {
-      if (FATAL.has(statusOf(error)) || attempt >= RETRIES) throw error;
-      await sleep(RETRY_BASE_MS * 2 ** attempt);
-    }
-  }
-}
 
 /** The file's bytes, slice by slice, counting what's been read. */
 async function* fileBytes(file, onBytes) {
@@ -80,12 +73,16 @@ async function* fileBytes(file, onBytes) {
   }
 }
 
-const SQL_READERS = { phpbb: readPhpbb, xenforo: readXenforo, mybb: readMybb, flarum: readFlarum };
+const SQL_READERS = {
+  phpbb: readPhpbb, xenforo: readXenforo, mybb: readMybb, flarum: readFlarum, vbulletin: readVbulletin, burningboard: readBurningboard,
+  smf: readSmf, invision: readInvision, vanilla: readVanilla, bbpress: readBbpress,
+};
 
 function readerFor({ source, oldSiteUrl, harmlessAddons }, reopen) {
   const onAddons = (on) => needKnownAddons(source, on, harmlessAddons);
   if (source === "discourse") return readDiscourse(reopen, { onAddons });
   const options = { onAddons, ...(oldSiteUrl ? { oldSiteUrl } : {}) };
+  if (source === "nodebb") return readNodebb(reopen, options);
   return SQL_READERS[source](sqlTextOpener(reopen), options);
 }
 
@@ -216,6 +213,74 @@ async function readImage(body, size) {
 
 const mimeOf = (name) => MIME[(name.split(".").pop() ?? "").toLowerCase()] ?? "application/octet-stream";
 
+/** No list of add-ons: the owner compares a sample before anything is sent. */
+async function needSample(request, reopen, onBatch) {
+  if (!request.harmlessAddons?.includes(UNLISTED_ADDONS) || request.sampleMatches) return;
+  const picker = new SamplePicker(request.oldSiteUrl);
+  for await (const batch of guarded(readerFor(request, reopen))) {
+    picker.add(batch);
+    onBatch(batch);
+  }
+  throw new SampleNeededError(picker.sample());
+}
+
+const PACKED = "/api/admin/import/packed";
+
+/** Names already in use there. The server looks at a part and says which to ask again. */
+async function refusedNames(names, ask) {
+  const refused = [];
+  for (let left = names; left.length;) {
+    const answer = await ask("names", { names: left });
+    refused.push(...answer.refused);
+    const { unchecked = [] } = answer;
+    if (unchecked.length >= left.length) throw new Error("the server checked no names");
+    left = unchecked;
+  }
+  return refused;
+}
+
+/**
+ * Packs a forum that was read (pack-forum.js), sends it and opens it. `request`
+ * is { source, communityName, oldSiteUrl, consent, fileBytes, packedId?,
+ * approve?(summary) }: `approve` is asked right before it opens, and a no
+ * leaves everything there, closed. Answers { id, summary, isOpen }.
+ * `entries()` reads the files in a backup that carries its pictures.
+ */
+export async function sendForum(forum, request, io, onProgress = () => {}, entries = null) {
+  const ask = (path, body) => withRetry(io, () => io.json(`${PACKED}/${path}`, body));
+  const id = request.packedId ?? (await io.json(`${PACKED}/start`, {
+    source: request.source, communityName: request.communityName, oldSiteUrl: request.oldSiteUrl ?? "", fileBytes: request.fileBytes, consent: request.consent,
+  })).id;
+  const { summary, pinned, pictures } = await packForum(forum, {
+    names: (names) => refusedNames(names, ask),
+    reserve: (counts) => ask("reserve", { id, ...counts }),
+    rows: (table, text) => withRetry(io, () => io.put(`${PACKED}/rows?id=${id}&table=${table}`, new TextEncoder().encode(text))),
+    files: entries && ((paths) => sendPictureFiles(paths, entries(),
+      async (seq, bytes) => (await withRetry(io, () => io.put(`${PACKED}/files?id=${id}&seq=${seq}`, bytes))).full !== true)),
+  }, { onProgress });
+  if (request.approve && !(await request.approve(summary))) return { id, summary, isOpen: false };
+  onProgress({ step: "open" });
+  await ask("open", { id, summary, pinned, pictures });
+  return { id, summary, isOpen: true };
+}
+
+/**
+ * The whole way for an old forum's backup: read it, pack it, send it, open it.
+ * Picking the same file again after a break carries on. Throws what runUpload
+ * throws, and before anything is sent.
+ */
+export async function runPackedUpload(file, request, io, onProgress = () => {}) {
+  let bytesRead = 0;
+  const report = (step) => onProgress({ ...step, bytesRead, totalBytes: file.size });
+  const reopen = () => {
+    bytesRead = 0;
+    return fileBytes(file, (n) => { bytesRead += n; });
+  };
+  await needSample(request, reopen, () => report({ step: "sample" }));
+  const forum = await readForum(guarded(readerFor(request, reopen)), report);
+  return sendForum(forum, { ...request, fileBytes: file.size }, io, report, () => guarded(readTar(gunzipIfNeeded(reopen()))));
+}
+
 /** Start (or carry on) an upload, send everything, and say it's done.
  *  The server then shows the estimate and waits for the owner's go. Stops
  *  before anything is sent with UnknownAddonsError or SampleNeededError; the
@@ -226,7 +291,7 @@ export async function runUpload(file, request, io, onProgress = () => {}) {
   }))?.jobId);
   if (!Number.isSafeInteger(jobId) || jobId <= 0) throw new Error("no job");
   const tally = { posts: 0, members: 0, images: 0, imageBytes: 0, missing: {}, missingTotal: 0, places: new Map() };
-  const passes = request.source === "discourse" ? 3 : 2;
+  const passes = ["discourse", "vanilla"].includes(request.source) ? 3 : 2;
   let pass = 0;
   let bytesRead = 0;
   let imagesSent = 0;
@@ -240,16 +305,10 @@ export async function runUpload(file, request, io, onProgress = () => {}) {
     bytesRead = 0;
     return fileBytes(file, (n) => { bytesRead += n; });
   };
-  // No list of add-ons: the owner compares a sample before anything is sent.
-  if (request.harmlessAddons?.includes(UNLISTED_ADDONS) && !request.sampleMatches) {
-    const picker = new SamplePicker(request.oldSiteUrl);
-    for await (const batch of guarded(readerFor(request, reopen))) {
-      picker.add(batch);
-      tallyBatch(tally, batch);
-      report();
-    }
-    throw new SampleNeededError(picker.sample());
-  }
+  await needSample(request, reopen, (batch) => {
+    tallyBatch(tally, batch);
+    report();
+  });
   const book = new PictureBook();
   for await (const raw of guarded(readerFor(request, reopen))) {
     const members = raw.members.map(withoutPassword);

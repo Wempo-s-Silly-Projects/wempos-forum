@@ -36,6 +36,7 @@ import { pruneOrphanPrints } from "./image-copies.js";
 import { scanStoredPictures } from "./image-scan-job.js";
 import { RUNNABLE_JOBS_SQL } from "./import/jobs.js";
 import { runImportTick } from "./import/tick.js";
+import { PACKED_PICTURES_SQL, runPackedPictureTick } from "./packed/picture-job.js";
 import { pruneKidRequests } from "./kids/index.js";
 import { runLookoutJob } from "./lookout/own-run.js";
 import { runMediaTick } from "./media-tick.js";
@@ -44,6 +45,7 @@ import { DUE_TIMERS_SQL, runDueTimers } from "./post-timers.js";
 import { pruneEmailTokens } from "./recovery-email.js";
 import { isClockReady, runPictureSearch, runRemovalClock } from "./removal-clock.js";
 import { runRemovalDrills } from "./removal-drill.js";
+import { PACKS_TO_CLEAN_SQL, cleanPacks } from "./packed/clean.js";
 import { clearOldTakeItDownContacts } from "./take-it-down.js";
 import { LOOKOUT_ON_SQL } from "./lookout/lookout.js";
 import { WEBHOOKS_ON_SQL, retryWebhooks } from "./webhook-calls.js";
@@ -122,11 +124,13 @@ const JOBS = Object.freeze([
   { name: "lookout", when: everyMinute, run: (env) => runLookoutJob(env) },
   { name: "pictures in R2", when: everyMinute, run: (env, answerApi, cron, now) => runMediaTick(env, now) },
   { name: "community import", when: everyMinute, run: (env) => runImportTick(env) },
+  { name: "old forum pictures", when: everyMinute, run: (env) => runPackedPictureTick(env) },
   { name: "fediverse", when: everyMinute, run: (env) => sweepFediverse(env) },
   { name: "turso usage guard", when: every(USAGE_GUARD_MINUTES), run: (env) => runTursoUsageGuard(env) },
   // A minute later than the round ones, which have enough to do.
   { name: "member counts", when: every(MEMBER_COUNTS_MINUTES, 1), run: (env) => refreshMemberCounts(env) },
   { name: "automod catch-up", when: nightly, run: (env) => reviewMissed(env) },
+  { name: "packed forum clean-up", when: everyMinute, run: cleanPacks },
   // Last: the heaviest work, and it can always wait a minute.
   { name: "removal picture search", when: minuteOnly, run: drillOrPictureSearch },
 ]);
@@ -138,8 +142,10 @@ const WAITING = Object.freeze({
   "bookmark reminders": DUE_REMINDERS_SQL,
   lookout: LOOKOUT_ON_SQL,
   "community import": RUNNABLE_JOBS_SQL,
+  "old forum pictures": PACKED_PICTURES_SQL,
   fediverse: FEDIVERSE_ON_SQL,
   webhooks: WEBHOOKS_ON_SQL,
+  "packed forum clean-up": PACKS_TO_CLEAN_SQL,
 });
 const WAITING_SQL = "SELECT " + Object.entries(WAITING).map(([name, sql]) => `EXISTS (SELECT 1 ${sql}) AS "${name}"`).join(", ");
 

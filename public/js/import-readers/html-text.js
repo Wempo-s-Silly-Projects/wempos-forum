@@ -62,7 +62,7 @@ function at(re, s, index) {
 /** The tag that starts at `index`. 'text': no tag, just a "<". 'open': a tag
  *  that never ends; a browser shows nothing from there on, so callers must
  *  stop (reading on would also take forever on "<a <a <a"). */
-function readTag(s, index) {
+export function readTag(s, index) {
   const open = at(TAG_NAME, s, index);
   if (!open) return "text";
   const attrs = new Map();

@@ -34,9 +34,10 @@ import { parseArgs } from "node:util";
 import { gunzipSync } from "node:zlib";
 import { estimateImport } from "../api/import/estimate.js";
 import { UnknownAddonsError } from "../public/js/import-readers/addons.js";
+import { BACKUPS } from "../public/js/import-readers/sources.js";
 import { BackupUnreadableError, runUpload } from "../public/js/import-readers/upload-run.js";
 
-const SOURCES = ["phpbb", "xenforo", "discourse", "mybb", "flarum"];
+const SOURCES = Object.keys(BACKUPS);
 const USAGE = `usage: pnpm import:check <${SOURCES.join("|")}> <backup file> [--old-site https://...] [--list missing.tsv]`;
 
 function missingIn(piece) {

@@ -26,6 +26,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { bcrypt, signsIn } from "./helpers/old-hashes.js";
 import { readFlarum } from "../public/js/import-readers/flarum.js";
 import { convertFlarumText, flarumTime } from "../public/js/import-readers/flarum-markup.js";
 import { rows } from "../public/js/import-readers/sql-dump.js";
@@ -164,12 +165,20 @@ test("Flarum 1.x: members, nicknames, deleted users, password hashes", async () 
   assert.equal(m["1"]?.displayName, "The Admin");
   assert.equal(m["1"]?.sourceUsername, "admin");
   assert.equal(m["1"]?.joinedAt, Date.UTC(2023, 0, 1) / 1000);
-  assert.deepEqual(m["1"]?.passwordHash, { scheme: "flarum-bcrypt", hash: "$2y$10$fake-test-hash-admina" });
+  assert.deepEqual(m["1"]?.passwordHash, { scheme: "bcrypt", hash: "$2y$10$fake-test-hash-admina" });
   assert.equal(m["3"]?.displayName, "carol", "empty nickname falls back to username");
   assert.equal(m["3"]?.passwordHash, undefined);
   assert.equal(byId(r, "9").authorId, "deleted");
   assert.equal(m.deleted?.displayName, "former member");
   assert.equal(new Set(r.members.map((x) => x.sourceId)).size, r.members.length);
+});
+
+test("Flarum: members sign in with their old password", async () => {
+  const r = await run(V1.replace("$2y$10$fake-test-hash-admina", () => bcrypt("pöny")));
+  const admin = r.members.find((m) => m.sourceId === "1");
+  assert.equal(admin.sourceUsername, "admin", "the name they signed in with, not the nickname");
+  assert.equal(await signsIn(admin, "pöny"), true);
+  assert.equal(await signsIn(admin, "pony"), false);
 });
 
 test("Flarum 1.x: fof/upload files and fof/polls", async () => {
@@ -204,7 +213,7 @@ test("Flarum 2: prefix found, every post accounted for, reply listed first waits
   assert.deepEqual(byId(r, "1").oldPaths, ["/d/1-two-point-oh", "/d/1", "/d/1/1"]);
   assert.deepEqual(r.places, [{ sourceId: "tag:1", name: "Lounge", kind: "forum" }]);
   assert.equal(r.members.find((x) => x.sourceId === "1")?.displayName, "ann", "no nicknames column");
-  assert.equal(r.members.find((x) => x.sourceId === "2")?.passwordHash?.scheme, "flarum-bcrypt");
+  assert.equal(r.members.find((x) => x.sourceId === "2")?.passwordHash?.scheme, "bcrypt");
 });
 
 test("Flarum 2: link-table uploads with relative urls, polls by post id", async () => {

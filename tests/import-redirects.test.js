@@ -24,7 +24,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { parseOldPath } from "../api/import/old-links.js";
+import { parseOldPath } from "../public/js/shared/old-paths.js";
 import { call, makeEnv, seedPost, seedUser, session } from "./helpers/import.js";
 
 const SHELL = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");

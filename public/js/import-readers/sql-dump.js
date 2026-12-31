@@ -39,6 +39,8 @@
 //   dumps only put SET and ALTER statements in those)
 // Statements may be cut anywhere by the chunking.
 
+import { utf8OrLegacy } from "./legacy-text.js";
+
 const MODE_NORMAL = 0;
 const MODE_SQUOTE = 1;
 const MODE_DQUOTE = 2;
@@ -527,7 +529,49 @@ async function* gunzip(first, rest) {
   }
 }
 
-/** File bytes (plain or .gz, sniffed) -> UTF-8 text chunks. */
+/** MySQL's names for character sets whose bytes a browser can read. */
+const DUMP_CHARSETS = {
+  latin2: "iso-8859-2", latin5: "windows-1254", latin7: "iso-8859-13", greek: "iso-8859-7", hebrew: "iso-8859-8",
+  cp1250: "windows-1250", cp1251: "windows-1251", cp1256: "windows-1256", cp1257: "windows-1257", koi8r: "koi8-r", koi8u: "koi8-u",
+  tis620: "windows-874", gb2312: "gbk", gbk: "gbk", gb18030: "gb18030", big5: "big5", sjis: "shift_jis", cp932: "shift_jis", ujis: "euc-jp", euckr: "euc-kr",
+};
+const SNIFF_BYTES = 8192;
+
+/** UTF-8, where a byte that isn't comes out as its windows-1252 letter
+ *  (legacy-text.js). Unless the dump says "SET NAMES cp1251" near its top and
+ *  its first special letters are really no UTF-8. */
+class DumpDecoder {
+  decoder = utf8OrLegacy();
+  strict = new TextDecoder("utf-8", { fatal: true });
+  head = "";
+  read = 0;
+
+  decode(part) {
+    if (this.strict && this.read < SNIFF_BYTES) this.head += new TextDecoder("latin1").decode(part.subarray(0, SNIFF_BYTES - this.read));
+    this.read += part.length;
+    if (this.strict && part.some((b) => b > 0x7f)) this.choose(part);
+    return this.decoder.push(part);
+  }
+
+  choose(part) {
+    const { strict } = this;
+    this.strict = null;
+    const said = /SET NAMES\s+'?(\w+)/i.exec(this.head)?.[1]?.toLowerCase() ?? "";
+    try {
+      strict.decode(part, { stream: true });
+    } catch {
+      if (!Object.hasOwn(DUMP_CHARSETS, said)) return;
+      const decoder = new TextDecoder(DUMP_CHARSETS[said]);
+      this.decoder = { push: (bytes) => decoder.decode(bytes, { stream: true }), end: () => decoder.decode() };
+    }
+  }
+
+  end() {
+    return this.decoder.end();
+  }
+}
+
+/** File bytes (plain or .gz, sniffed) -> text chunks. */
 export async function* bytesToText(bytes) {
   const it = bytes[Symbol.asyncIterator]();
   const head = await it.next();
@@ -539,11 +583,11 @@ export async function* bytesToText(bytes) {
     yield first;
     yield* restIterable;
   }
-  const decoder = new TextDecoder("utf-8");
+  const decoder = new DumpDecoder();
   for await (const part of gz ? gunzip(first, it) : plain()) {
-    const text = decoder.decode(part, { stream: true });
+    const text = decoder.decode(part);
     if (text !== "") yield text;
   }
-  const tail = decoder.decode();
+  const tail = decoder.end();
   if (tail !== "") yield tail;
 }

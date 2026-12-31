@@ -156,6 +156,8 @@ import { handleClaimRoutes } from "./api/import/claim.js";
 import { handleImportCrawlRoutes } from "./api/import/crawl.js";
 import { handleImportRoutes } from "./api/import/routes.js";
 import { handleImportUploadRoutes } from "./api/import/uploads.js";
+import { handlePackedUploadRoutes } from "./api/packed/upload.js";
+import { wakeForWrite } from "./api/packed/wake.js";
 import { polytoriaSandbox } from "./api/polytoria-sandbox.js";
 import { handlePresenceRoutes } from "./api/presence.js";
 import { handlePushRoutes } from "./api/push.js";
@@ -193,7 +195,7 @@ const API_HANDLERS = [
   handleLeaderboardRoutes, handleTraditionRoutes, handleTutorialRoutes, handleRewindRoutes, handleSidebarLinkRoutes, handleExperimentRoutes,
   handleAnalyticsRoutes, handleClientErrorRoutes, handleVitalsRoutes, handleSaturdayFoolsRoutes,
   handleRelayRoutes, handleFediverseApiRoutes,
-  handleImportRoutes, handleImportUploadRoutes, handleImportCrawlRoutes, handleClaimRoutes,
+  handleImportRoutes, handleImportUploadRoutes, handleImportCrawlRoutes, handlePackedUploadRoutes, handleClaimRoutes,
   handleKidRoutes, handleRemovalDeskRoutes, handleTakeItDownRoutes, handleLegalHoldRoutes, handleMemberApprovalRoutes, handleRulesRoutes, handleAboutRoutes, handleLegalRoutes,
 ];
 
@@ -207,6 +209,7 @@ async function routeApi(request, env, ctx) {
   await ensureFilterWords(env);
   // A route of a switched-off module is a 404 before any handler runs.
   await gateModulePath(request, env, url.pathname);
+  await wakeForWrite(request, env, url);
   const answer = await answerApi(request, env, url, url.pathname, request.method.toUpperCase(), ctx);
   await recordStaffAction(request, env, answer);
   return answer;
