@@ -54,7 +54,7 @@ function spelled(text) {
     .map((path) => path.replace(/^(?:POST|PUT|PATCH|DELETE) /, "").replace(/^\^/, "").replaceAll("\\/", "/").replace(/\$$/, ""))
     .filter((path) => /^\/?(?!\/)[^\s<>=;&#]+$/.test(path));
   // A module often cuts its own start off an address and looks at the rest, so every start is tried with every rest.
-  const isWhole = (path) => /^\/(?:api\/|mcp$|a2a$)/.test(path);
+  const isWhole = (path) => /^\/(?:api\/|ap\/|mcp$|a2a$)/.test(path);
   const whole = paths.filter(isWhole);
   const rests = paths.filter((path) => /^\/[^/]/.test(path) && !isWhole(path));
   const slots = whole.filter((path) => path.endsWith("/([^/]+)") || path.endsWith("/(([^/]+))"));
