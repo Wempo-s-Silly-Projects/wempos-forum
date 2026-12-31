@@ -21,6 +21,10 @@
 // Where packed old forums are (migration 0162): which ids belong to one, and
 // getting a row out. Most forums have none, so that is remembered for a minute
 // and costs them nothing.
+//
+// The packs of a very big one are in extra databases, "shelves" (migration 0166).
+// Which ids are where is remembered with the rest, so a thread is one question
+// either way.
 import { db, rows, unlessTableMissing } from "../core/db.js";
 
 const REMEMBER_MS = 60_000;
@@ -29,17 +33,18 @@ const known = new WeakMap(); // database -> { until, forums }
 /** After an import opens or goes. Other copies of the Worker notice within a minute. */
 export const forgetPackedForums = (env) => known.delete(db(env));
 
-/** The open ones, newest first: [{ id, source, engine, firstPost, lastPost, firstMember, lastMember }]. */
+/** The open ones, newest first: [{ id, source, engine, firstPost, lastPost, firstMember, lastMember, shelves: [[first, last, shelf], ...] }]. */
 export async function packedForums(env) {
   const database = db(env);
   const cached = known.get(database);
   if (cached && cached.until > Date.now()) return cached.forums;
   const found = await unlessTableMissing("packed_forums", rows(database.prepare(
-    "SELECT id, source, engine, first_post, last_post, first_member, last_member FROM packed_forums WHERE status = 'open' ORDER BY id DESC LIMIT 100",
+    "SELECT id, source, engine, first_post, last_post, first_member, last_member, shelves_json FROM packed_forums WHERE status = 'open' ORDER BY id DESC LIMIT 100",
   ))) ?? [];
   const forums = found.map((row) => ({
     id: Number(row.id), source: row.source, engine: row.engine, firstPost: Number(row.first_post), lastPost: Number(row.last_post),
     firstMember: Number(row.first_member), lastMember: Number(row.last_member),
+    shelves: JSON.parse(row.shelves_json),
   }));
   known.set(database, { until: Date.now() + REMEMBER_MS, forums });
   return forums;
@@ -48,6 +53,33 @@ export async function packedForums(env) {
 export const hasPackedForums = async (env) => (await packedForums(env)).length > 0;
 export const isPackedPostId = async (env, id) => (await packedForums(env)).some(({ firstPost, lastPost }) => firstPost <= id && id <= lastPost);
 export const isPackedMemberId = async (env, id) => (await packedForums(env)).some(({ firstMember, lastMember }) => firstMember <= id && id <= lastMember);
+
+const MOST_SHELVES = 9;
+
+/** The shelves this forum has: [[number, database], ...]. */
+export const shelvesIn = (env) => Array.from({ length: MOST_SHELVES }, (_, index) => index + 1).flatMap((shelf) => (env[`PACKS_${shelf}`] ? [[shelf, env[`PACKS_${shelf}`]]] : []));
+
+export function shelfDb(env, shelf) {
+  const database = env[`PACKS_${shelf}`];
+  if (!database) throw new Error(`old posts are in the database PACKS_${shelf}, and it isn't bound any more. put it back in the Wrangler config`);
+  return database;
+}
+
+/** The shelf's number in packed_threads of the main database, or null when the pack itself is there. */
+export const shelfFrom = (hex) => (hex?.length === 2 ? Number.parseInt(hex, 16) : null);
+
+async function shelfOf(env, id) {
+  for (const { firstPost, lastPost, shelves } of await packedForums(env)) {
+    if (firstPost <= id && id <= lastPost) return shelves.find(([first, last]) => first <= id && id <= last)?.[2] ?? null;
+  }
+  return null;
+}
+
+/** The database that has this id's row of `table`. Only threads are ever on a shelf. */
+async function databaseOf(env, table, id) {
+  const shelf = table === "packed_threads" ? await shelfOf(env, id) : null;
+  return shelf === null ? db(env) : shelfDb(env, shelf);
+}
 
 /** What packed_clean_work (migration 0164) calls the tables. The triggers there use the same numbers. */
 export const CLEAN = Object.freeze({ members: 1, secrets: 2, names: 3, threads: 4, cards: 5, lists: 6 });
@@ -75,9 +107,13 @@ const RANGE_TABLES = new Set(["packed_threads", "packed_cards", "packed_members"
 /** The row of `table` that holds this id: { first, last, bytes }, or null. */
 export async function rangeWith(env, table, id) {
   if (!RANGE_TABLES.has(table)) throw new Error("no such packed table");
-  const row = await db(env).prepare(
+  const read = (database) => database.prepare(
     `SELECT first_id, last_id, hex(data) AS data FROM ${table} WHERE first_id <= ? ORDER BY first_id DESC LIMIT 1`,
   ).bind(id).first();
+  const found = await read(await databaseOf(env, table, id));
+  // An import that opened less than a minute ago may not be in the map yet.
+  const shelf = shelfFrom(found?.data);
+  const row = shelf === null ? found : await read(shelfDb(env, shelf));
   return row && Number(row.last_id) >= id ? { first: Number(row.first_id), last: Number(row.last_id), bytes: bytesFromHex(row.data) } : null;
 }
 
@@ -87,9 +123,20 @@ export const rowWith = async (env, table, id) => (await rangeWith(env, table, id
 /** The same for many ids: every row that holds one of them. */
 export async function rowsWith(env, table, ids) {
   if (!RANGE_TABLES.has(table)) throw new Error("no such packed table");
-  if (!ids.length) return [];
-  const found = await rows(db(env).prepare(
-    `SELECT hex(data) AS data FROM ${table} WHERE first_id IN (SELECT (SELECT MAX(first_id) FROM ${table} WHERE first_id <= value) FROM json_each(?))`,
-  ).bind(JSON.stringify(ids)));
+  const read = async (database, wanted) => (await rows(database.prepare(
+    `SELECT first_id, hex(data) AS data FROM ${table} WHERE first_id IN (SELECT (SELECT MAX(first_id) FROM ${table} WHERE first_id <= value) FROM json_each(?))`,
+  ).bind(JSON.stringify(wanted))));
+  const byDatabase = new Map();
+  for (const id of ids) {
+    const database = await databaseOf(env, table, id);
+    byDatabase.set(database, [...(byDatabase.get(database) ?? []), id]);
+  }
+  const found = [];
+  for (const [database, wanted] of byDatabase) {
+    for (const row of await read(database, wanted)) {
+      const shelf = shelfFrom(row.data);
+      found.push(...(shelf === null ? [row] : await read(shelfDb(env, shelf), [row.first_id])));
+    }
+  }
   return found.map(({ data }) => bytesFromHex(data));
 }

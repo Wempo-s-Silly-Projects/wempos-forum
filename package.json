@@ -28,6 +28,7 @@
     "e2e": "node scripts/e2e.js",
     "e2e:phone": "node scripts/build-anubis.js --optional && node --test tests/e2e/phone-speed.phone.js",
     "import:run": "node scripts/import-run.js",
+    "import:shelves": "node scripts/import-shelves.js",
     "import:check": "node scripts/import-check.js",
     "preloads": "node scripts/preloads.js",
     "emoji:data": "node scripts/emoji-data.js",
