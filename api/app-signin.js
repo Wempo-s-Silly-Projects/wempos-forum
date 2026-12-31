@@ -63,7 +63,7 @@ const wrong = () => new HttpError(400, "that code isn't right. check it and try 
 const gone = () => new HttpError(400, "that sign-in ran out or was already used. start again in the app.", { code: "app_code_gone" });
 
 function typedCode() {
-  const letters = [...crypto.getRandomValues(new Uint8Array(TYPED_CHARS))].map((byte) => TYPED_LETTERS[byte % TYPED_LETTERS.length]).join("");
+  const letters = [...crypto.getRandomValues(new Uint8Array(TYPED_CHARS))].map((byte) => TYPED_LETTERS[byte & 31]).join("");
   return `${letters.slice(0, 5)}-${letters.slice(5)}`;
 }
 
