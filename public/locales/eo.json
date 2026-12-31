@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "legante la mondon…",
   "embed.worldFailed": "ne eblis malfermi ĉi tiun mondon :(",
   "embed.worldTooSlow": "legi ĉi tiun mondon daŭris tro longe :(",
+  "embed.worldTooBig": "ĉi tiu mondo estas tro granda por malfermi ĝin ĉi tie :(",
   "embed.worldTree": "objektoj en ĉi tiu mondo",
   "embed.worldStandIn": "montrita kiel griza anstataŭaĵo: ĝia maŝo, bildo aŭ teksto ne ŝargiĝas",
   "embed.worldSummary": "{objects} objektoj, {drawn} desegnitaj",

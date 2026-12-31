@@ -1985,6 +1985,7 @@
   "embed.worldLoading": "جارٍ قراءة العالم…",
   "embed.worldFailed": "تعذّر فتح هذا العالم :(",
   "embed.worldTooSlow": "استغرقت قراءة هذا العالم وقتًا طويلًا :(",
+  "embed.worldTooBig": "هذا العالم أكبر من أن يُفتح هنا :(",
   "embed.worldTree": "الكائنات في هذا العالم",
   "embed.worldStandIn": "يظهر كشكل رمادي بديل: لا تُحمَّل شبكته أو صورته أو نصه",
   "embed.worldSummary": "{objects} كائن، رُسم {drawn}",

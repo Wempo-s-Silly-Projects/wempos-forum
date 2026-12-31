@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "kuwerenga dziko…",
   "embed.worldFailed": "sitinathe kutsegula dziko ili :(",
   "embed.worldTooSlow": "kuwerenga dziko ili kwatenga nthawi yaitali kwambiri :(",
+  "embed.worldTooBig": "dziko ili ndi lalikulu kwambiri kuti litsegulidwe pano :(",
   "embed.worldTree": "zinthu za m'dziko ili",
   "embed.worldStandIn": "chikuwonetsedwa ngati choyimira cha imvi: mesh, chithunzi kapena mawu ake sizitsitsidwa",
   "embed.worldSummary": "zinthu {objects}, {drawn} zajambulidwa",

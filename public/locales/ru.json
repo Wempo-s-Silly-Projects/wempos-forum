@@ -1929,6 +1929,7 @@
   "embed.worldLoading": "читаем мир…",
   "embed.worldFailed": "не удалось открыть этот мир :(",
   "embed.worldTooSlow": "этот мир читался слишком долго :(",
+  "embed.worldTooBig": "этот мир слишком большой, чтобы открыть его здесь :(",
   "embed.worldTree": "объекты в этом мире",
   "embed.worldStandIn": "показано серой заглушкой: сетка, картинка или текст не загружаются",
   "embed.worldSummary": "объектов: {objects}, нарисовано: {drawn}",

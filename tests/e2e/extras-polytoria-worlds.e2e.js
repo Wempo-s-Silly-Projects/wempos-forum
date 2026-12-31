@@ -33,11 +33,13 @@ after(closeBrowser);
 const COMPOSER = "form:has(#post-create-new-body)";
 const part = (Name, Position, Color) => ({ ClassName: "Part", Name, Properties: { Size: [4, 4, 4], Position, Color }, Children: [] });
 // The bytes differ every time: the forum remembers approved ones.
+const ELSEWHERE = "https://elsewhere.example/tracker.png";
+const picture = { ClassName: "Decal", Name: "sign", LinkedModel: ELSEWHERE, Properties: { Image: ELSEWHERE, ImageID: ELSEWHERE, Texture: ELSEWHERE }, Children: [] };
 const castle = () => JSON.stringify({
   Version: "2.0.29", FileType: 0, NonInstanceObjects: [], Objects: [{
     ClassName: "World", Name: "World", ID: randomUUID(), Properties: {}, Children: [{
       ClassName: "Environment", Name: "Environment", Properties: {},
-      Children: [part("Tower", [0, 2, 0], "ff0000ff"), part("<b>Gate</b>", [8, 2, 0], "00ff00ff")],
+      Children: [part("Tower", [0, 2, 0], "ff0000ff"), part("<b>Gate</b>", [8, 2, 0], "00ff00ff"), picture],
     }],
   }],
 });
@@ -55,7 +57,7 @@ async function send(member, body, file) {
 async function openIn3D(world) {
   await world.locator(".embed-world-load").click();
   await world.locator(".embed-world-view canvas").waitFor();
-  await world.locator(".embed-world-status", { hasText: "4 objects, 2 drawn" }).waitFor();
+  await world.locator(".embed-world-status", { hasText: "5 objects, 3 drawn" }).waitFor();
 }
 
 // Drawn means more than one colour on the canvas.
@@ -100,10 +102,10 @@ test("a world waits for staff, and then everybody can open it in 3D", async () =
       await seeStatus(admin, "admin.msg.imageApproved");
 
       const asked = [];
-      reader.page.on("request", (request) => asked.push(new URL(request.url()).pathname));
+      reader.page.on("request", (request) => asked.push(request.url()));
       const open = await worldFor(reader);
       await open.waitFor();
-      assert.ok(!asked.some((path) => /^\/polytoria|^\/api\/attachments|three/.test(path)), "nothing loads before the press");
+      assert.ok(!asked.some((path) => /\/polytoria\/|\/api\/attachments|\/three/.test(path)), "nothing loads before the press");
       await openIn3D(open);
       assert.ok(await colours(reader, open.locator("canvas")) > 3, "something is drawn");
 
@@ -114,6 +116,8 @@ test("a world waits for staff, and then everybody can open it in 3D", async () =
       await gate.click();
       await open.locator(".embed-world-props h3", { hasText: "<b>Gate</b> (Part)" }).waitFor();
       assert.equal(await open.locator(".embed-world b").count(), 0);
+
+      assert.deepEqual(asked.filter((url) => url.includes("elsewhere")), [], "an address in a world is never asked");
 
       const [download] = await Promise.all([reader.page.waitForEvent("download"), open.locator(".embed-original").click()]);
       assert.equal(download.suggestedFilename(), "world.poly");
@@ -154,6 +158,13 @@ test("a broken world says so, and one that's too big never leaves the browser", 
     const world = card(member, id).locator(".embed-world");
     await world.locator(".embed-world-load").click();
     await world.locator(".embed-error", { hasText: "couldn't open this world" }).waitFor();
+
+    const deep = Array.from({ length: 200 }).reduce((inside, _, n) => ({ ClassName: "Folder", Name: `f${n}`, Children: [inside] }), {});
+    const second = await send(member, unique("deep castle"), poly(JSON.stringify({ Objects: [{ ...deep, ID: randomUUID() }] })));
+    await member.goto(`/posts/${second}`);
+    const tooDeep = card(member, second).locator(".embed-world");
+    await tooDeep.locator(".embed-world-load").click();
+    await tooDeep.locator(".embed-error", { hasText: "this world is too big to open here" }).waitFor();
 
     await member.goto("/");
     await member.page.locator(`${COMPOSER} input[data-composer-input]`).setInputFiles(poly("{".repeat(2 * 1024 * 1024 + 1), "huge.poly"));

@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "در حال خواندن جهان…",
   "embed.worldFailed": "این جهان باز نشد :(",
   "embed.worldTooSlow": "خواندن این جهان خیلی طول کشید :(",
+  "embed.worldTooBig": "این جهان برای باز شدن در اینجا زیادی بزرگ است :(",
   "embed.worldTree": "اشیای این جهان",
   "embed.worldStandIn": "به‌صورت جایگزین خاکستری نشان داده می‌شود: مش، تصویر یا متن آن بار نمی‌شود",
   "embed.worldSummary": "{objects} شیء، {drawn} رسم شده",

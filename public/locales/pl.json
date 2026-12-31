@@ -1929,6 +1929,7 @@
   "embed.worldLoading": "wczytywanie świata…",
   "embed.worldFailed": "nie udało się otworzyć tego świata :(",
   "embed.worldTooSlow": "wczytywanie tego świata trwało za długo :(",
+  "embed.worldTooBig": "ten świat jest za duży, żeby go tu otworzyć :(",
   "embed.worldTree": "obiekty w tym świecie",
   "embed.worldStandIn": "pokazany jako szary zastępnik: jego siatka, obraz ani tekst nie są wczytywane",
   "embed.worldSummary": "obiekty: {objects}, narysowane: {drawn}",

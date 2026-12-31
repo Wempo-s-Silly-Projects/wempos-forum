@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "тӗнчене вулать…",
   "embed.worldFailed": "ку тӗнчене уҫма май килмерӗ :(",
   "embed.worldTooSlow": "ку тӗнчене вулани ытла вӑрӑм пулчӗ :(",
+  "embed.worldTooBig": "ку тӗнче кунта уҫма ытла пысӑк :(",
   "embed.worldTree": "ку тӗнчери объектсем",
   "embed.worldStandIn": "кӑвак улӑштаракан пек кӑтартнӑ: унӑн сеткине, ӳкерчӗкне е текстне тиемеҫҫӗ",
   "embed.worldSummary": "{objects} объект, {drawn} ӳкернӗ",

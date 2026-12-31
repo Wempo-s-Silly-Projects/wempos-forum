@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "ওয়ার্ল্ড পড়া হচ্ছে…",
   "embed.worldFailed": "এই ওয়ার্ল্ড খোলা গেল না :(",
   "embed.worldTooSlow": "এই ওয়ার্ল্ড পড়তে খুব বেশি সময় লেগেছে :(",
+  "embed.worldTooBig": "এই ওয়ার্ল্ড এখানে খোলার জন্য খুব বড় :(",
   "embed.worldTree": "এই ওয়ার্ল্ডের বস্তু",
   "embed.worldStandIn": "ধূসর বিকল্প হিসেবে দেখানো হয়েছে: এর মেশ, ছবি বা লেখা লোড হয় না",
   "embed.worldSummary": "{objects}টি বস্তু, {drawn}টি আঁকা",

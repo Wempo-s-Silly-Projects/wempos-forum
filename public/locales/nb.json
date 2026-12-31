@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "leser verdenen…",
   "embed.worldFailed": "kunne ikke åpne denne verdenen :(",
   "embed.worldTooSlow": "det tok for lang tid å lese verdenen :(",
+  "embed.worldTooBig": "denne verdenen er for stor til å åpnes her :(",
   "embed.worldTree": "objekter i denne verdenen",
   "embed.worldStandIn": "vises som grå plassholder: mesh, bilde eller tekst lastes ikke",
   "embed.worldSummary": "{objects} objekter, {drawn} tegnet",

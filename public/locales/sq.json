@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "po lexohet bota…",
   "embed.worldFailed": "kjo botë nuk u hap :(",
   "embed.worldTooSlow": "leximi i kësaj bote zgjati shumë :(",
+  "embed.worldTooBig": "kjo botë është shumë e madhe për t'u hapur këtu :(",
   "embed.worldTree": "objektet në këtë botë",
   "embed.worldStandIn": "shfaqet si zëvendësues gri: rrjeta, imazhi ose teksti nuk ngarkohen",
   "embed.worldSummary": "{objects} objekte, {drawn} të vizatuara",

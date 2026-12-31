@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "llegint el món…",
   "embed.worldFailed": "no s’ha pogut obrir aquest món :(",
   "embed.worldTooSlow": "aquest món ha trigat massa a llegir-se :(",
+  "embed.worldTooBig": "aquest món és massa gran per obrir-lo aquí :(",
   "embed.worldTree": "objectes d’aquest món",
   "embed.worldStandIn": "es mostra com a forma grisa provisional: la malla, imatge o text no es carrega",
   "embed.worldSummary": "{objects} objectes, {drawn} dibuixats",

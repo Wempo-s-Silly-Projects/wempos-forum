@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "luetaan maailmaa…",
   "embed.worldFailed": "tätä maailmaa ei voitu avata :(",
   "embed.worldTooSlow": "maailman lukeminen kesti liian kauan :(",
+  "embed.worldTooBig": "tämä maailma on liian suuri avattavaksi täällä :(",
   "embed.worldTree": "tämän maailman objektit",
   "embed.worldStandIn": "näytetään harmaana sijaismuotona: verkkoa, kuvaa tai tekstiä ei ladata",
   "embed.worldSummary": "{objects} objektia, {drawn} piirretty",

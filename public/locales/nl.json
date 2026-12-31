@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "wereld lezen…",
   "embed.worldFailed": "deze wereld kon niet geopend worden :(",
   "embed.worldTooSlow": "het lezen van deze wereld duurde te lang :(",
+  "embed.worldTooBig": "deze wereld is te groot om hier te openen :(",
   "embed.worldTree": "objecten in deze wereld",
   "embed.worldStandIn": "getoond als grijze plaatsvervanger: mesh, afbeelding of tekst wordt niet geladen",
   "embed.worldSummary": "{objects} objecten, {drawn} getekend",

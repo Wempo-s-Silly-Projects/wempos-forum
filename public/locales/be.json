@@ -1929,6 +1929,7 @@
   "embed.worldLoading": "чытаем свет…",
   "embed.worldFailed": "не ўдалося адкрыць гэты свет :(",
   "embed.worldTooSlow": "гэты свет чытаўся занадта доўга :(",
+  "embed.worldTooBig": "гэты свет занадта вялікі, каб адкрыць яго тут :(",
   "embed.worldTree": "аб’екты ў гэтым свеце",
   "embed.worldStandIn": "паказана шэрай замінай: сетка, выява ці тэкст не загружаюцца",
   "embed.worldSummary": "аб’ектаў: {objects}, намалявана: {drawn}",

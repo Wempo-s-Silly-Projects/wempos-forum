@@ -34,7 +34,8 @@ export function worldCard({ url, awaiting = false }, viewer = () => import("./po
       await (await viewer()).openWorld(stage, url);
     } catch (error) {
       console.warn("Couldn't open the world:", error);
-      const text = error?.name === "TimeoutError" ? t("embed.worldTooSlow") : t("embed.worldFailed");
+      const reasons = { TimeoutError: t("embed.worldTooSlow"), TooBigError: t("embed.worldTooBig") };
+      const text = reasons[error?.name] ?? t("embed.worldFailed");
       stage.replaceChildren(el("p", { class: "embed-error", role: "status", text }));
     }
   };

@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "ᐊᐢᑭᕀ ᐊᔭᒥᐦᒋᑲᑌᐤ…",
   "embed.worldFailed": "ᓇᒨᔭ ᑭᑯᐦᑕᐣ ᐊᐢᑭᕀ ᑭᐦᐋᐦᐱᒋᐦᑕᒥᐣ :(",
   "embed.worldTooSlow": "ᐱᐢᑲᐢᐟ ᑭᓄᐩ ᐁᐊᔭᒥᐦᒋᑲᑌᐠ ᐊᐢᑭᕀ :(",
+  "embed.worldTooBig": "ᐅᓵᒼ ᒥᓵᐤ ᐆᒪ ᐊᐢᑭᕀ ᐅᑕ ᑭᒋ ᐹᐢᑭᓇᒥᐣ :(",
   "embed.worldTree": "ᑳᐧᐃᔭᑫᐤ ᐅᐦᐁ ᐊᐢᑭᕀ",
   "embed.worldStandIn": "ᐁᐧᐱᐢᑳᐧᐱᑕᐟ ᒪᑯ ᐁᐧᐃᓴᐦᐃᑲᑌᐠ: ᐅᐦᐃᐟ ᐊᔕᐱᐩ, ᒪᓯᓇᐦᐃᑲᐣ ᐊᐢᑕ ᐊᔭᒥᐦᒋᑲᐣ ᓇᒨᔭ ᐯᑖᑲᐣ",
   "embed.worldSummary": "{objects} ᑳᐧᐃᔭᑫᐤ, {drawn} ᒪᓯᓇᐦᐃᑲᑌᐤ",

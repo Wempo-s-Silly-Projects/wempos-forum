@@ -30,6 +30,7 @@ import { prepareImageUploads } from "../public/js/core/upload-prep.js";
 import { exportPictures } from "../public/js/members/account.js";
 import { readWorld } from "../public/js/text/poly-world.js";
 import { layout } from "../public/polytoria/world/layout.js";
+import { LIMITS, parseWorld } from "../public/polytoria/world/poly-format.js";
 import { shapeName } from "../public/polytoria/world/viewer.js";
 import { resolveModules } from "../api/core/modules.js";
 import { scanStoredPictures } from "../api/image-scan-job.js";
@@ -276,9 +277,29 @@ test("reading a world always ends, and always stops its worker", async () => {
   assert.deepEqual(await good.answer, { root });
   const broken = read({ ok: false, error: "broken zip archive" });
   await assert.rejects(broken.answer, /broken zip archive/);
+  const huge = read({ ok: false, tooBig: true, error: "too many" });
+  await assert.rejects(huge.answer, { name: "TooBigError" });
   const endless = read(null);
   await assert.rejects(endless.answer, { name: "TimeoutError" });
-  assert.deepEqual([good, broken, endless].map(({ worker }) => worker.stopped), [1, 1, 1]);
+  assert.deepEqual([good, broken, huge, endless].map(({ worker }) => worker.stopped), [1, 1, 1, 1]);
+});
+
+test("too many objects, too deep or too much to unpack says so, and a broken file doesn't", () => {
+  const part = (extra) => ({ ClassName: "Part", Name: "p", Properties: {}, ...extra });
+  const json = (root) => new TextEncoder().encode(JSON.stringify({ Objects: [root] }));
+  const nested = (depth) => Array.from({ length: depth }).reduce((inside) => part({ Children: [inside] }), part());
+  const xml = (inner) => new TextEncoder().encode(`<game>${inner}</game>`);
+  // One zstd frame of 128 KB repeats of a single letter, which unpacks past the limit.
+  const block = [0x02, 0x00, 0x10, 0x41];
+  const count = Math.ceil(LIMITS.expanded / (1 << 17)) + 1;
+  const bomb = new Uint8Array([0x28, 0xb5, 0x2f, 0xfd, 0x00, 0x58, ...Array.from({ length: count }).flatMap(() => block), 0x03, 0x00, 0x10, 0x41]);
+  const many = Array.from({ length: LIMITS.nodes + 1 }, () => part());
+  for (const [name, bytes] of Object.entries({
+    objects: json(part({ Children: many })), deep: json(nested(LIMITS.depth + 1)),
+    properties: json({ Children: [part({ Properties: Object.fromEntries(Array.from({ length: LIMITS.props + 1 }, (_, n) => [`p${n}`, 1])) })] }),
+    bomb, xmlDeep: xml("<a>".repeat(LIMITS.depth + 20)),
+  })) assert.throws(() => parseWorld(bytes), { name: "TooBigError" }, name);
+  for (const bytes of [new TextEncoder().encode("{}"), new Uint8Array(), xml("<a"), new Uint8Array([0x28, 0xb5, 0x2f, 0xfd, 0xff])]) assert.throws(() => parseWorld(bytes), { name: "Error" });
 });
 
 test("made-up shapes and numbers from a file stay small and harmless", () => {

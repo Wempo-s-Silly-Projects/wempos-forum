@@ -1900,6 +1900,7 @@
   "embed.worldLoading": "se citește lumea…",
   "embed.worldFailed": "lumea asta nu s-a putut deschide :(",
   "embed.worldTooSlow": "citirea acestei lumi a durat prea mult :(",
+  "embed.worldTooBig": "lumea asta e prea mare ca să se deschidă aici :(",
   "embed.worldTree": "obiecte din această lume",
   "embed.worldStandIn": "afișat ca înlocuitor gri: rețeaua, imaginea sau textul nu se încarcă",
   "embed.worldSummary": "{objects} obiecte, {drawn} desenate",

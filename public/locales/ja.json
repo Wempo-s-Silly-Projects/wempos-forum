@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "ワールドを読み込み中…",
   "embed.worldFailed": "このワールドを開けませんでした :(",
   "embed.worldTooSlow": "このワールドの読み込みに時間がかかりすぎました :(",
+  "embed.worldTooBig": "このワールドは大きすぎてここでは開けません :(",
   "embed.worldTree": "このワールドのオブジェクト",
   "embed.worldStandIn": "灰色の代替表示です：メッシュ・画像・テキストは読み込まれません",
   "embed.worldSummary": "オブジェクト {objects} 個、描画 {drawn} 個",

@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "leyendo o mundo…",
   "embed.worldFailed": "no s’ha puesto ubrir iste mundo :(",
   "embed.worldTooSlow": "iste mundo ha tardau masiau en leyer-se :(",
+  "embed.worldTooBig": "iste mundo ye masiau gran ta ubrir-lo aquí :(",
   "embed.worldTree": "obchectos d’iste mundo",
   "embed.worldStandIn": "s’amuestra como forma grisa provisional: a suya malla, imachen u texto no se carga",
   "embed.worldSummary": "{objects} obchectos, {drawn} dibuixaus",

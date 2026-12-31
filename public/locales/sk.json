@@ -1901,6 +1901,7 @@
   "embed.worldLoading": "čítam svet…",
   "embed.worldFailed": "tento svet sa nepodarilo otvoriť :(",
   "embed.worldTooSlow": "čítanie tohto sveta trvalo pridlho :(",
+  "embed.worldTooBig": "tento svet je príliš veľký na to, aby sa tu otvoril :(",
   "embed.worldTree": "objekty v tomto svete",
   "embed.worldStandIn": "zobrazené ako sivá náhrada: sieť, obrázok ani text sa nenačítavajú",
   "embed.worldSummary": "objekty: {objects}, vykreslené: {drawn}",

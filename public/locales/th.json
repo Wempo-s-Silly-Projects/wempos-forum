@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "กำลังอ่านโลก…",
   "embed.worldFailed": "เปิดโลกนี้ไม่ได้ :(",
   "embed.worldTooSlow": "อ่านโลกนี้นานเกินไป :(",
+  "embed.worldTooBig": "โลกนี้ใหญ่เกินกว่าจะเปิดที่นี่ได้ :(",
   "embed.worldTree": "วัตถุในโลกนี้",
   "embed.worldStandIn": "แสดงเป็นรูปทรงสีเทาแทน: ไม่ได้โหลดเมช รูปภาพ หรือข้อความ",
   "embed.worldSummary": "วัตถุ {objects} ชิ้น วาดแล้ว {drawn}",

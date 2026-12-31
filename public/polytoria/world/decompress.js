@@ -21,6 +21,9 @@
 // Plain-TS Zstandard (RFC 8878) and raw DEFLATE decoders with a hard output cap.
 // PolyFormat.cs stores "compressed" .poly as zstd; PackedFormat.cs is a zip archive.
 
+/** For a file that may be fine but is more than a page should take on: the card says so (poly-world-card.js). */
+export const tooBig = (message) => Object.assign(new Error(message), { name: 'TooBigError' });
+
 class Out {
 	buf = new Uint8Array(65536);
 	len = 0;
@@ -28,7 +31,7 @@ class Out {
 	constructor(max        ) { this.max = max; }
 	reserve(n        )       {
 		const need = this.len + n;
-		if (need > this.max) throw new Error('decompressed data is over the size limit');
+		if (need > this.max) throw tooBig('decompressed data is over the size limit');
 		if (need <= this.buf.length) return;
 		let size = this.buf.length;
 		while (size < need) size *= 2;

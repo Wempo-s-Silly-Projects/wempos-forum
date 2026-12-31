@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "reading the world…",
   "embed.worldFailed": "couldn't open this world:(",
   "embed.worldTooSlow": "this world took too long to read:(",
+  "embed.worldTooBig": "this world is too big to open here:(",
   "embed.worldTree": "objects in this world",
   "embed.worldStandIn": "shown as a grey stand-in: its mesh, image or text isn't loaded",
   "embed.worldSummary": "{objects} objects, {drawn} drawn",

@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "läser världen…",
   "embed.worldFailed": "kunde inte öppna den här världen :(",
   "embed.worldTooSlow": "det tog för lång tid att läsa världen :(",
+  "embed.worldTooBig": "den här världen är för stor för att öppnas här :(",
   "embed.worldTree": "objekt i den här världen",
   "embed.worldStandIn": "visas som grå platshållare: dess mesh, bild eller text laddas inte",
   "embed.worldSummary": "{objects} objekt, {drawn} ritade",

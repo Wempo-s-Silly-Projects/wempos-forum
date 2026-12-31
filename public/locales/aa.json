@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "addunya akriyaa…",
   "embed.worldFailed": "ta addunya fakkam ma dudduuwinna :(",
   "embed.worldTooSlow": "ta addunya akriyam kaxxa waqdi beetek :(",
+  "embed.worldTooBig": "ta addunya fakkaanam kaxxa nabah :(",
   "embed.worldTree": "ta addunyal tanim",
   "embed.worldStandIn": "gisgisu sorkoh yaybulle: kay mesh, suurat hinnay qangara mafuyiswa",
   "embed.worldSummary": "{objects} tanim, {drawn} xalimtem",

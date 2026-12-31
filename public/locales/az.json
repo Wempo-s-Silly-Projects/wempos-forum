@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "dünya oxunur…",
   "embed.worldFailed": "bu dünyanı açmaq olmadı :(",
   "embed.worldTooSlow": "bu dünyanı oxumaq çox uzun çəkdi :(",
+  "embed.worldTooBig": "bu dünya burada açmaq üçün çox böyükdür :(",
   "embed.worldTree": "bu dünyadakı obyektlər",
   "embed.worldStandIn": "boz əvəzedici kimi göstərilir: şəbəkəsi, şəkli və ya mətni yüklənmir",
   "embed.worldSummary": "{objects} obyekt, {drawn} çəkilib",

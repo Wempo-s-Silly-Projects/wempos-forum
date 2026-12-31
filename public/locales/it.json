@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "lettura del mondo…",
   "embed.worldFailed": "impossibile aprire questo mondo :(",
   "embed.worldTooSlow": "questo mondo ci ha messo troppo a essere letto :(",
+  "embed.worldTooBig": "questo mondo è troppo grande per aprirlo qui :(",
   "embed.worldTree": "oggetti in questo mondo",
   "embed.worldStandIn": "mostrato come segnaposto grigio: mesh, immagine o testo non vengono caricati",
   "embed.worldSummary": "{objects} oggetti, {drawn} disegnati",

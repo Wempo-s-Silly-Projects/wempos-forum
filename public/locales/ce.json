@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "дуьне доьшуш ду…",
   "embed.worldFailed": "и дуьне схьаделла ца делла :(",
   "embed.worldTooSlow": "и дуьне дешарна дукха хан яьлла :(",
+  "embed.worldTooBig": "и дуьне кхузахь схьаделла чӀогӀа доккха ду :(",
   "embed.worldTree": "и дуьненахь долу хӀуманаш",
   "embed.worldStandIn": "сира хийцамаш санна гойту: цуьнан сетка, сурт я текст чу ца йолу",
   "embed.worldSummary": "{objects} хӀума, {drawn} дехкина",

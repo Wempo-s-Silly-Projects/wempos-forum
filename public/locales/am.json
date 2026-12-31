@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "ዓለሙን እያነበበ ነው…",
   "embed.worldFailed": "ይህን ዓለም መክፈት አልተቻለም :(",
   "embed.worldTooSlow": "ይህን ዓለም ማንበብ በጣም ረዘመ :(",
+  "embed.worldTooBig": "ይህ ዓለም እዚህ ለመክፈት በጣም ትልቅ ነው :(",
   "embed.worldTree": "በዚህ ዓለም ያሉ ነገሮች",
   "embed.worldStandIn": "እንደ ግራጫ ምትክ ይታያል፦ ሜሹ፣ ምስሉ ወይም ጽሑፉ አይጫንም",
   "embed.worldSummary": "{objects} ነገሮች፣ {drawn} ተሳሉ",

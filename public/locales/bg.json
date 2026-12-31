@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "четене на света…",
   "embed.worldFailed": "този свят не можа да се отвори :(",
   "embed.worldTooSlow": "четенето на този свят отне твърде дълго :(",
+  "embed.worldTooBig": "този свят е твърде голям, за да се отвори тук :(",
   "embed.worldTree": "обекти в този свят",
   "embed.worldStandIn": "показано като сив заместител: мрежата, картината или текстът не се зареждат",
   "embed.worldSummary": "обекти: {objects}, нарисувани: {drawn}",

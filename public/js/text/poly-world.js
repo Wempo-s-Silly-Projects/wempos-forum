@@ -29,6 +29,9 @@ import { t } from "../core/i18n.js";
 const READ_MS = 10_000;
 const newWorker = () => new Worker("/polytoria/world/parse-worker.js", { type: "module" });
 
+/** What went wrong in the reader. A TooBigError when the file is past one of its limits. */
+const problem = (data) => Object.assign(new Error(data?.error || "unreadable"), data?.tooBig && { name: "TooBigError" });
+
 /** The world in these bytes. A TimeoutError when reading takes too long; the worker is gone either way. */
 export function readWorld(bytes, { makeWorker = newWorker, limit = READ_MS } = {}) {
   return new Promise((resolve, reject) => {
@@ -39,7 +42,7 @@ export function readWorld(bytes, { makeWorker = newWorker, limit = READ_MS } = {
       settle(answer);
     };
     const timer = setTimeout(() => end(reject, new DOMException("took too long to read", "TimeoutError")), limit);
-    worker.onmessage = ({ data }) => (data?.ok && data.world?.root ? end(resolve, data.world) : end(reject, new Error(data?.error || "unreadable")));
+    worker.onmessage = ({ data }) => (data?.ok && data.world?.root ? end(resolve, data.world) : end(reject, problem(data)));
     worker.onerror = () => end(reject, new Error("the reader crashed"));
     worker.postMessage(bytes, [bytes]);
   });
@@ -59,7 +62,7 @@ function closeWhenGone(view, viewer) {
 
 export async function openWorld(stage, url) {
   const [file, three, { createViewer }, { createExplorer }] = await Promise.all([
-    api(url, { as: "blob" }), import("/js/vendor/three.module.js"), import("/polytoria/world/viewer.js"), import("/polytoria/world/explorer.js"),
+    api(url, { as: "blob" }), import("/js/vendor/three/three.module.js"), import("/polytoria/world/viewer.js"), import("/polytoria/world/explorer.js"),
   ]);
   const world = await readWorld(await file.arrayBuffer());
   if (!stage.isConnected) return;

@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "mundua irakurtzen…",
   "embed.worldFailed": "ezin izan da mundu hau ireki :(",
   "embed.worldTooSlow": "mundu hau irakurtzeak gehiegi iraun du :(",
+  "embed.worldTooBig": "mundu hau handiegia da hemen irekitzeko :(",
   "embed.worldTree": "mundu honetako objektuak",
   "embed.worldStandIn": "ordezko forma gris gisa erakutsia: haren sarea, irudia edo testua ez da kargatzen",
   "embed.worldSummary": "{objects} objektu, {drawn} marraztuta",

@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "ကမ္ဘာကို ဖတ်နေသည်…",
   "embed.worldFailed": "ဤကမ္ဘာကို ဖွင့်မရပါ :(",
   "embed.worldTooSlow": "ဤကမ္ဘာကို ဖတ်ရာတွင် ကြာလွန်းသည် :(",
+  "embed.worldTooBig": "ဤကမ္ဘာသည် ဤနေရာတွင် ဖွင့်ရန် ကြီးလွန်းသည် :(",
   "embed.worldTree": "ဤကမ္ဘာရှိ အရာဝတ္ထုများ",
   "embed.worldStandIn": "မီးခိုးရောင် အစားထိုးပုံအဖြစ် ပြသည် - ၎င်း၏ mesh၊ ပုံ သို့မဟုတ် စာသားကို မဖွင့်ပါ",
   "embed.worldSummary": "အရာဝတ္ထု {objects} ခု၊ {drawn} ခု ဆွဲပြီး",

@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "loen maailma…",
   "embed.worldFailed": "seda maailma ei saanud avada :(",
   "embed.worldTooSlow": "selle maailma lugemine võttis liiga kaua :(",
+  "embed.worldTooBig": "see maailm on siin avamiseks liiga suur :(",
   "embed.worldTree": "objektid selles maailmas",
   "embed.worldStandIn": "näidatud halli asendajana: selle võrku, pilti ega teksti ei laadita",
   "embed.worldSummary": "{objects} objekti, {drawn} joonistatud",

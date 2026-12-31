@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "월드 읽는 중…",
   "embed.worldFailed": "이 월드를 열 수 없어요 :(",
   "embed.worldTooSlow": "이 월드를 읽는 데 너무 오래 걸렸어요 :(",
+  "embed.worldTooBig": "이 월드는 너무 커서 여기서 열 수 없어요 :(",
   "embed.worldTree": "이 월드의 오브젝트",
   "embed.worldStandIn": "회색 대체 모양으로 표시돼요: 메시, 이미지, 텍스트는 불러오지 않아요",
   "embed.worldSummary": "오브젝트 {objects}개, {drawn}개 그림",

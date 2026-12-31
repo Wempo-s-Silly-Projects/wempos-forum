@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "i stap ridim wol…",
   "embed.worldFailed": "i no save openem wol ia :(",
   "embed.worldTooSlow": "i tekem tumas taem blong ridim wol ia :(",
+  "embed.worldTooBig": "wol ia i bigwan tumas blong openem long ples ia :(",
   "embed.worldTree": "ol samting long wol ia",
   "embed.worldStandIn": "i soemaot olsem wan gre samting blong ples: mesh, pija o raeting blong hem i no lod",
   "embed.worldSummary": "{objects} samting, {drawn} oli droem",

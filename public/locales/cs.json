@@ -1929,6 +1929,7 @@
   "embed.worldLoading": "čtu svět…",
   "embed.worldFailed": "tento svět se nepodařilo otevřít :(",
   "embed.worldTooSlow": "čtení tohoto světa trvalo moc dlouho :(",
+  "embed.worldTooBig": "tenhle svět je moc velký na to, aby se tu otevřel :(",
   "embed.worldTree": "objekty v tomto světě",
   "embed.worldStandIn": "zobrazeno jako šedá náhrada: síť, obrázek ani text se nenačítají",
   "embed.worldSummary": "objekty: {objects}, vykresleno: {drawn}",

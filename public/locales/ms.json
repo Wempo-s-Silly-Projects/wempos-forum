@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "membaca dunia…",
   "embed.worldFailed": "dunia ini tidak dapat dibuka :(",
   "embed.worldTooSlow": "dunia ini terlalu lama dibaca :(",
+  "embed.worldTooBig": "dunia ini terlalu besar untuk dibuka di sini :(",
   "embed.worldTree": "objek dalam dunia ini",
   "embed.worldStandIn": "ditunjukkan sebagai pengganti kelabu: jejaring, imej atau teksnya tidak dimuatkan",
   "embed.worldSummary": "{objects} objek, {drawn} dilukis",

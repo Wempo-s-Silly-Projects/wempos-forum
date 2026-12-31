@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // This file contains logic derived from Polytoria (https://github.com/Polytoria/polytoria-game), MPL-2.0
-// Draws a parsed world with three.js r128 (pass the THREE global in). Builds no HTML from file data.
+// Draws a parsed world with three.js (pass the module in). Builds no HTML from file data.
 import { layout, parseColor, drawKind } from './layout.js';
 import { SHAPE_MESHES } from './shapes.js';
 
@@ -93,8 +93,8 @@ export function createViewer(THREE, container, world, { onSelect } = {}) {
 
 	const scene = new THREE.Scene();
 	scene.background = new THREE.Color(0x9ec7e8);
-	scene.add(new THREE.HemisphereLight(0xffffff, 0x555560, 0.75));
-	const sun = new THREE.DirectionalLight(0xffffff, 0.45);
+	scene.add(new THREE.HemisphereLight(0xffffff, 0x555560, 0.75 * Math.PI));
+	const sun = new THREE.DirectionalLight(0xffffff, 0.45 * Math.PI);
 	sun.position.set(0.5, 1, 0.3);
 	scene.add(sun);
 	const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 10000);

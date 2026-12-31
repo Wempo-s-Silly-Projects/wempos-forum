@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "дунял цӀалулеб буго…",
   "embed.worldFailed": "гьаб дунял рагьизе кӀвечӀо :(",
   "embed.worldTooSlow": "гьаб дунял цӀализе цӀакъ халатаб букӀана :(",
+  "embed.worldTooBig": "гьаб дунял гьаниб рагьизе цӀакъ кӀудияб буго :(",
   "embed.worldTree": "гьаб дунялалда жал",
   "embed.worldStandIn": "чӀегӀераб хисиялъ бихьизабулеб: гьелъул сетка, сурат яги текст рачӀунаро",
   "embed.worldSummary": "{objects} жо, {drawn} хъвана",

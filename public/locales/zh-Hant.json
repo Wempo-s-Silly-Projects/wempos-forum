@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "正在讀取世界…",
   "embed.worldFailed": "無法開啟這個世界 :(",
   "embed.worldTooSlow": "讀取這個世界花太久了 :(",
+  "embed.worldTooBig": "這個世界太大了，沒辦法在這裡開啟 :(",
   "embed.worldTree": "這個世界中的物件",
   "embed.worldStandIn": "顯示為灰色替代形狀：不會載入其網格、圖片或文字",
   "embed.worldSummary": "{objects} 個物件，已繪製 {drawn} 個",

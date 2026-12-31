@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "đang đọc thế giới…",
   "embed.worldFailed": "không mở được thế giới này :(",
   "embed.worldTooSlow": "đọc thế giới này lâu quá :(",
+  "embed.worldTooBig": "thế giới này quá lớn để mở ở đây :(",
   "embed.worldTree": "các vật thể trong thế giới này",
   "embed.worldStandIn": "hiển thị bằng khối xám thay thế: lưới, hình ảnh hoặc chữ của nó không được tải",
   "embed.worldSummary": "{objects} vật thể, đã vẽ {drawn}",

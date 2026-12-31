@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "lettura di u mondu…",
   "embed.worldFailed": "impussibule d’apre stu mondu :(",
   "embed.worldTooSlow": "stu mondu ci hà messu troppu à esse lettu :(",
+  "embed.worldTooBig": "stu mondu hè troppu grande per aprelu quì :(",
   "embed.worldTree": "oggetti in stu mondu",
   "embed.worldStandIn": "mustratu cum’è forma grisgia pruvisoria: a so maglia, imagine o testu ùn hè micca caricatu",
   "embed.worldSummary": "{objects} oggetti, {drawn} disegnati",

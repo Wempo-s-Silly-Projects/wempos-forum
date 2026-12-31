@@ -1929,6 +1929,7 @@
   "embed.worldLoading": "читаємо світ…",
   "embed.worldFailed": "не вдалося відкрити цей світ :(",
   "embed.worldTooSlow": "цей світ читався надто довго :(",
+  "embed.worldTooBig": "цей світ завеликий, щоб відкрити його тут :(",
   "embed.worldTree": "об’єкти в цьому світі",
   "embed.worldStandIn": "показано сірою заглушкою: сітка, зображення чи текст не завантажуються",
   "embed.worldSummary": "об’єктів: {objects}, намальовано: {drawn}",

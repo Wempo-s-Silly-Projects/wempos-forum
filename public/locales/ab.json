@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "адунеи аԥхьоит…",
   "embed.worldFailed": "ари адунеи аартра ауамызт :(",
   "embed.worldTooSlow": "ари адунеи аԥхьара иаахәыдызт :(",
+  "embed.worldTooBig": "ари адунеи аартразы идуцәоуп :(",
   "embed.worldTree": "ари адунеи иалоу аобиектқәа",
   "embed.worldStandIn": "иаарпшуп аҵәҩа ԥсахыга еиԥш: иԥшыхәа, асахьа, атекст ҭагалом",
   "embed.worldSummary": "{objects} обиект, {drawn} ҭыхуп",

@@ -1901,6 +1901,7 @@
   "embed.worldLoading": "čitam svijet…",
   "embed.worldFailed": "ne mogu otvoriti ovaj svijet :(",
   "embed.worldTooSlow": "čitanje ovog svijeta trajalo je predugo :(",
+  "embed.worldTooBig": "ovaj svijet je prevelik da bi se ovdje otvorio :(",
   "embed.worldTree": "objekti u ovom svijetu",
   "embed.worldStandIn": "prikazano kao siva zamjena: mreža, slika ili tekst se ne učitavaju",
   "embed.worldSummary": "objekata: {objects}, nacrtano: {drawn}",

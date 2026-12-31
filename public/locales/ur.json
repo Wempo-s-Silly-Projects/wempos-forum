@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "دنیا پڑھی جا رہی ہے…",
   "embed.worldFailed": "یہ دنیا نہیں کھل سکی :(",
   "embed.worldTooSlow": "اس دنیا کو پڑھنے میں بہت دیر لگی :(",
+  "embed.worldTooBig": "یہ دنیا یہاں کھولنے کے لیے بہت بڑی ہے :(",
   "embed.worldTree": "اس دنیا کی اشیاء",
   "embed.worldStandIn": "سرمئی متبادل کے طور پر دکھایا گیا: اس کا میش، تصویر یا متن لوڈ نہیں ہوتا",
   "embed.worldSummary": "{objects} اشیاء، {drawn} بنائی گئیں",

@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "ৱৰ্ল্ড পঢ়ি আছে…",
   "embed.worldFailed": "এই ৱৰ্ল্ড খুলিব পৰা নগ'ল :(",
   "embed.worldTooSlow": "এই ৱৰ্ল্ড পঢ়োঁতে বহুত সময় লাগিল :(",
+  "embed.worldTooBig": "এই ৱৰ্ল্ড ইয়াত খুলিবলৈ বহুত ডাঙৰ :(",
   "embed.worldTree": "এই ৱৰ্ল্ডৰ বস্তুবোৰ",
   "embed.worldStandIn": "ধূসৰ বিকল্প হিচাপে দেখুওৱা হৈছে: ইয়াৰ মেশ্ব, ছবি বা লেখা লোড নহয়",
   "embed.worldSummary": "{objects}টা বস্তু, {drawn}টা অঁকা",

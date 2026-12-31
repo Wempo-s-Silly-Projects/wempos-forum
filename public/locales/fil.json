@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "binabasa ang mundo…",
   "embed.worldFailed": "hindi mabuksan ang mundong ito :(",
   "embed.worldTooSlow": "masyadong natagalan ang pagbasa sa mundong ito :(",
+  "embed.worldTooBig": "masyadong malaki ang mundong ito para buksan dito :(",
   "embed.worldTree": "mga bagay sa mundong ito",
   "embed.worldStandIn": "ipinapakita bilang kulay-abong pamalit: hindi nilo-load ang mesh, larawan o text nito",
   "embed.worldSummary": "{objects} bagay, {drawn} ang naiguhit",

@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "dünya okunuyor…",
   "embed.worldFailed": "bu dünya açılamadı :(",
   "embed.worldTooSlow": "bu dünyayı okumak çok uzun sürdü :(",
+  "embed.worldTooBig": "bu dünya burada açılamayacak kadar büyük :(",
   "embed.worldTree": "bu dünyadaki nesneler",
   "embed.worldStandIn": "gri bir yer tutucu olarak gösteriliyor: ağı, görseli veya metni yüklenmiyor",
   "embed.worldSummary": "{objects} nesne, {drawn} çizildi",

@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "Welt wird gelesen…",
   "embed.worldFailed": "diese Welt ließ sich nicht öffnen:(",
   "embed.worldTooSlow": "diese Welt zu lesen hat zu lange gedauert:(",
+  "embed.worldTooBig": "diese Welt ist zu groß, um sie hier zu öffnen:(",
   "embed.worldTree": "Objekte in dieser Welt",
   "embed.worldStandIn": "als graue Platzhalterform gezeigt: Mesh, Bild oder Text werden nicht geladen",
   "embed.worldSummary": "{objects} Objekte, {drawn} gezeichnet",

@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "lecture du monde…",
   "embed.worldFailed": "impossible d’ouvrir ce monde :(",
   "embed.worldTooSlow": "ce monde a mis trop de temps à se lire :(",
+  "embed.worldTooBig": "ce monde est trop gros pour s’ouvrir ici :(",
   "embed.worldTree": "objets de ce monde",
   "embed.worldStandIn": "affiché comme forme grise de remplacement : son maillage, image ou texte n’est pas chargé",
   "embed.worldSummary": "{objects} objets, {drawn} dessinés",

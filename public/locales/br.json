@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "o lenn ar bed…",
   "embed.worldFailed": "n’eus ket bet gallet digeriñ ar bed-mañ :(",
   "embed.worldTooSlow": "re hir eo bet lenn ar bed-mañ :(",
+  "embed.worldTooBig": "re vras eo ar bed-mañ evit bezañ digoret amañ :(",
   "embed.worldTree": "traezoù er bed-mañ",
   "embed.worldStandIn": "diskouezet evel ur stumm gris e plas: e rouedad, skeudenn pe destenn n’int ket karget",
   "embed.worldSummary": "{objects} traezenn, {drawn} tresset",

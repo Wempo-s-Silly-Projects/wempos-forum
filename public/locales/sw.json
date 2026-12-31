@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "inasoma ulimwengu…",
   "embed.worldFailed": "imeshindwa kufungua ulimwengu huu :(",
   "embed.worldTooSlow": "kusoma ulimwengu huu kulichukua muda mrefu mno :(",
+  "embed.worldTooBig": "ulimwengu huu ni mkubwa mno kufunguliwa hapa :(",
   "embed.worldTree": "vitu katika ulimwengu huu",
   "embed.worldStandIn": "inaonyeshwa kama kishika-nafasi cha kijivu: matundu, picha au maandishi yake hayapakiwi",
   "embed.worldSummary": "vitu {objects}, {drawn} vimechorwa",

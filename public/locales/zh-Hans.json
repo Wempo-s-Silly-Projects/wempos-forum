@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "正在读取世界…",
   "embed.worldFailed": "无法打开这个世界 :(",
   "embed.worldTooSlow": "读取这个世界耗时太久 :(",
+  "embed.worldTooBig": "这个世界太大了，没法在这里打开 :(",
   "embed.worldTree": "这个世界中的对象",
   "embed.worldStandIn": "显示为灰色替代形状：不会加载其网格、图片或文字",
   "embed.worldSummary": "{objects} 个对象，已绘制 {drawn} 个",

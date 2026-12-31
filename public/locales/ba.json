@@ -1873,6 +1873,7 @@
   "embed.worldLoading": "донъя уҡыла…",
   "embed.worldFailed": "был донъяны асып булманы :(",
   "embed.worldTooSlow": "был донъяны уҡыу бик оҙаҡ булды :(",
+  "embed.worldTooBig": "был донъя бында асыу өсөн бигерәк ҙур :(",
   "embed.worldTree": "был донъялағы объекттар",
   "embed.worldStandIn": "һоро алмаштырыусы булып күрһәтелә: уның селтәре, һүрәте йәки тексы тейәлмәй",
   "embed.worldSummary": "{objects} объект, {drawn} һыҙылған",
