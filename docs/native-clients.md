@@ -328,6 +328,20 @@ In order of build:
 | Windows | .exe (NSIS) |
 | Linux | .AppImage + .deb + .rpm |
 
+**Trying the phone and the tablet on a Mac.** `clients/desktop/mac-app.sh`
+builds "Phone and Tablet Test.app". It's for testing only and doesn't replace the
+desktop app: the same code with the cargo feature `phone-test`, in the sizes of a
+phone and a tablet, upright and sideways (the Size menu, or Command 1 to 4). It
+has its own id (`com.wempos-forum.phone-test`), settings and sign-in. What needs
+a real phone isn't in it: the keyboard, sharing, the camera, swiping with a
+finger. It needs a Mac; the "Mac app" workflow does it on GitHub's and keeps the
+zip with the run. The app has no Apple certificate. A Mac that downloads it says
+it couldn't check it for malware, with only "Done" and "Move to Trash". To open
+it anyway: press Done, go to System Settings > Privacy & Security, scroll down
+to Security, press "Open Anyway" and type the Mac's password. That's once per
+download ([Apple's page](https://support.apple.com/en-us/102445), read
+2026-12-31). A build made on the same Mac opens right away.
+
 Icons derive from the forum's own bubble glyph; the tray template is the
 black-on-transparent variant. Release builds pin the API surface they were
 tested against and show the site's stale-build warning if versions drift.

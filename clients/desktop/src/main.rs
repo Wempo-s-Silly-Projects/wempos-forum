@@ -29,6 +29,8 @@
 mod emoji;
 mod motion;
 mod screens;
+#[cfg(feature = "phone-test")]
+mod sizes;
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -64,7 +66,19 @@ use wempos_forum_core::picture::{self, MOST_BYTES};
 use wempos_forum_core::session::{BrowserTry, ForumClient};
 use wempos_forum_core::{Ask, ForumError, Frame, Kept, Room, Step, Timestamp};
 
-const APP_ID: &str = "com.wempos-forum.desktop";
+/// An app of its own to try the phone's and the tablet's screens on a computer
+/// (`--features phone-test`), with its own settings and its own sign-in.
+const PHONE_TEST: bool = cfg!(feature = "phone-test");
+const APP_ID: &str = if PHONE_TEST {
+    "com.wempos-forum.phone-test"
+} else {
+    "com.wempos-forum.desktop"
+};
+const NAME: &str = if PHONE_TEST {
+    "Phone and Tablet Test"
+} else {
+    "Wempo's Forum"
+};
 /// For the member's list of signed-in apps. Not the computer's own name: people
 /// put their real one in there.
 const COMPUTER: &str = if cfg!(target_os = "macos") {
@@ -97,8 +111,16 @@ const MONO: &str = if cfg!(target_os = "macos") {
     "DejaVu Sans Mono"
 };
 /// As far as the edge a window opens and stops, at least.
-const SMALLEST: (f32, f32) = (360., 480.);
-const USUAL: (f32, f32) = (1320., 840.);
+const SMALLEST: (f32, f32) = if PHONE_TEST {
+    (320., 320.)
+} else {
+    (360., 480.)
+};
+const USUAL: (f32, f32) = if PHONE_TEST {
+    (412., 892.)
+} else {
+    (1320., 840.)
+};
 const FRAMES: u8 = 4;
 /// More than fit in a post, so the app can say which ones it left out.
 const MOST_FILES: usize = 10;
@@ -165,6 +187,17 @@ fn faces() -> Vec<Face> {
         bytes,
     })
     .collect()
+}
+
+/// The name a forum's session has in the computer's password store. The test
+/// app has its own: signing out of one app would leave the other with a dead one.
+fn key_name(client: &ForumClient) -> String {
+    let origin = client.origin().as_str();
+    if PHONE_TEST {
+        format!("{origin}#phone-test")
+    } else {
+        origin.to_owned()
+    }
 }
 
 /// Where the reader's language and theme are kept.
@@ -655,8 +688,8 @@ impl Forum {
         let earlier = std::mem::replace(&mut self.keyring, Task::ready(()));
         self.keyring = cx.spawn_in(window, async move |this, cx| {
             earlier.await;
-            let origin = client.origin().as_str();
-            let stored = match cx.update(|_, cx| cx.read_credentials(origin)) {
+            let key = key_name(&client);
+            let stored = match cx.update(|_, cx| cx.read_credentials(&key)) {
                 Ok(stored) => stored.await,
                 // The window is gone.
                 Err(_) => return,
@@ -701,12 +734,11 @@ impl Forum {
         let earlier = std::mem::replace(&mut self.keyring, Task::ready(()));
         self.keyring = cx.spawn(async move |this, cx| {
             earlier.await;
-            let origin = client.origin().as_str();
+            let key = key_name(&client);
             // Linux keeps one for every name, so the old one always goes first.
-            let mut done = cx.update(|cx| cx.delete_credentials(origin)).await;
+            let mut done = cx.update(|cx| cx.delete_credentials(&key)).await;
             if let Some((member, session)) = now {
-                let write =
-                    cx.update(|cx| cx.write_credentials(origin, &member, session.as_bytes()));
+                let write = cx.update(|cx| cx.write_credentials(&key, &member, session.as_bytes()));
                 done = write.await;
             }
             if let Err(error) = done {
@@ -863,8 +895,16 @@ impl Render for Forum {
             .as_ref()
             .is_some_and(|drawn| drawn.dark == dark && drawn.room == look.room);
         if !fresh {
-            window.set_window_title(&self.app.title());
-            let view = self.app.view(&look);
+            if PHONE_TEST {
+                window.set_window_title(&format!("{} (phone and tablet test)", self.app.title()));
+            } else {
+                window.set_window_title(&self.app.title());
+            }
+            let mut view = self.app.view(&look);
+            if PHONE_TEST {
+                // What the phone's own app says too: fingers, not keys.
+                view["touch"] = true.into();
+            }
             if self.looks.0 != view["look"] {
                 let wanted = view["look"].clone();
                 // The desktops have no one way to say that somebody needs more contrast.
@@ -942,6 +982,8 @@ impl Render for Forum {
                 if held.secondary(cx) {
                     match key.key.as_str() {
                         "q" => cx.quit(),
+                        #[cfg(feature = "phone-test")]
+                        size if sizes::pick(size, window, cx) => {}
                         "w" if !this.app.is_reading() => window.remove_window(),
                         name => {
                             let with = [Some(name.into()), typing].into_iter().flatten();
@@ -1073,6 +1115,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let network = Runtime::new()?;
     gpui_platform::application().run(move |cx: &mut App| {
         wempiler_gpui::init(cx);
+        #[cfg(feature = "phone-test")]
+        sizes::menu(cx);
         cx.set_reduce_motion(motion::less());
         let mut fonts = FONTS.map(Into::into).to_vec();
         #[cfg(target_os = "linux")]
@@ -1084,7 +1128,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             window_bounds: Some(first_place(read_kept().frame, cx)),
             window_min_size: Some(size(px(SMALLEST.0), px(SMALLEST.1))),
             titlebar: Some(gpui::TitlebarOptions {
-                title: Some("Wempo's Forum".into()),
+                title: Some(NAME.into()),
                 ..Default::default()
             }),
             app_id: Some(APP_ID.to_owned()),

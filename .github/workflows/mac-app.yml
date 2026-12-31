@@ -1,0 +1,51 @@
+name: Mac app
+
+# Builds the Mac app for trying the phone's and the tablet's screens
+# (clients/desktop/mac-app.sh), opens it once
+# and keeps the zip with the run. Nothing is published. By hand, and on a pull
+# request that changes how it's put together.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/mac-app.yml
+      - clients/desktop/mac-app.sh
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  mac-app:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Build the app
+        run: bash clients/desktop/mac-app.sh "$RUNNER_TEMP/mac"
+      # Port 9 answers nobody: the check never talks to a real forum.
+      - name: Open it once
+        env:
+          WEMPO_FORUM: http://127.0.0.1:9
+        run: |
+          "$RUNNER_TEMP/mac/Phone and Tablet Test.app/Contents/MacOS/phone-and-tablet-test" > "$RUNNER_TEMP/mac/app.log" 2>&1 &
+          app=$!
+          sleep 20
+          screencapture -x "$RUNNER_TEMP/mac/screen.png" || echo "no picture of the screen here"
+          kill -0 "$app" || { cat "$RUNNER_TEMP/mac/app.log"; exit 1; }
+          kill "$app"
+          cat "$RUNNER_TEMP/mac/app.log"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-app
+          path: |
+            ${{ runner.temp }}/mac/*.zip
+            ${{ runner.temp }}/mac/screen.png
+            ${{ runner.temp }}/mac/app.log
+          retention-days: 7
