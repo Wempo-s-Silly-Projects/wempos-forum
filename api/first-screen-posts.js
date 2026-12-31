@@ -22,6 +22,7 @@
 // of a post before the app is up, without the buttons.
 import { el } from "../public/js/core/dom.js";
 import { t } from "../public/js/core/i18n.js";
+import { joinLinks } from "../public/js/core/join-panel.js";
 import { chips, profileHref } from "../public/js/core/people.js";
 import { timeTag } from "../public/js/core/time.js";
 import { maskSpoilers } from "../public/js/shared/markdown-core.js";
@@ -32,7 +33,6 @@ import { hasPlainLinks } from "../public/js/text/plain-links.js";
 const MOST_CARDS = 10;
 export const CARD = Object.freeze({ characters: 600, blocks: 4 });
 export const OPENING = Object.freeze({ characters: 2400, blocks: 16 });
-const SIGN_IN = "/signin";
 
 /** A member's picture. The drawing for somebody without one needs a library, so that place stays empty. */
 export function picture({ avatarUrl, role }, name = "avatar", alt = "") {
@@ -54,6 +54,5 @@ export function card(post, viewer, { characters, blocks }) {
 export const postList = ({ posts }, viewer, empty = t("render.noPosts")) => (posts.length
   ? el("div", { class: "post-list" }, posts.slice(0, MOST_CARDS).map((post) => card(post, viewer, CARD))) : el("p", { class: "empty-state", text: empty }));
 
-export const signInLink = (kind) => el("a", { class: `button button-${kind}`, href: SIGN_IN, text: t("common.signIn") });
 /** For a guest on a page that's about them: the title, why, and the way in. */
-export const signInPrompt = (title, text) => [title, el("p", { class: "muted", text }), signInLink("secondary")];
+export const signInPrompt = (title, text) => [title, el("p", { class: "muted", text }), joinLinks()];

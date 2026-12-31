@@ -49,7 +49,7 @@ function inviteCodes() {
     // The code is shown this once: the server keeps only its hash.
     add: async () => {
       const { code } = await api(path, { method: "POST", body: { uses: Number(uses.value), days: Number(days.value) } });
-      return code && t("inviteCodes.created", { code, link: `${location.origin}/signin?invite=${code}` });
+      return code && t("inviteCodes.created", { code, link: `${location.origin}/register?invite=${code}` });
     },
     load: () => api(path),
     // A code stops when the admin who made it stops being one, so say whose it is.

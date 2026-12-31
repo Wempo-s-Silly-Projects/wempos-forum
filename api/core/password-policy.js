@@ -32,8 +32,8 @@ export async function assertPasswordPolicy(env, request, password) {
   ]);
   // Characters, not UTF-16 units: an emoji counts once.
   const chars = [...String(password ?? "")];
-  if (chars.length < minimum) throw new HttpError(400, `your password needs at least ${minimum} characters here.`);
+  if (chars.length < minimum) throw new HttpError(400, `your password needs at least ${minimum} characters here.`, { code: "password_short" });
   if (unique > 0 && new Set(chars).size < unique) {
-    throw new HttpError(400, `your password needs at least ${unique} different characters here.`);
+    throw new HttpError(400, `your password needs at least ${unique} different characters here.`, { code: "password_variety" });
   }
 }

@@ -997,6 +997,18 @@
         }
       }
     },
+    "/api/admin/newcomers": {
+      "path": "/api/admin/newcomers",
+      "budget": {
+        "ci": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":467},
+          "owner": {"statements":4,"rowsRead":467}
+        }
+      }
+    },
     "/api/admin/permalinks": {
       "path": "/api/admin/permalinks",
       "budget": {
@@ -4339,6 +4351,27 @@
     },
     "page /recover-owner": {
       "path": "/recover-owner",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":7,"rowsRead":104},
+          "member": {"statements":15,"rowsRead":306},
+          "blocker": {"statements":15,"rowsRead":309},
+          "admin": {"statements":15,"rowsRead":209},
+          "owner": {"statements":15,"rowsRead":209}
+        },
+        "prod": {
+          "guest": {"statements":7,"rowsRead":106},
+          "member": {"statements":15,"rowsRead":336},
+          "blocker": {"statements":15,"rowsRead":317},
+          "admin": {"statements":15,"rowsRead":209},
+          "owner": {"statements":15,"rowsRead":209}
+        }
+      }
+    },
+    "page /register": {
+      "path": "/register",
       "headers": {"Accept":"text/html"},
       "bootRequests": 1,
       "budget": {

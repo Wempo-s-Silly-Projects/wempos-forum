@@ -36,7 +36,7 @@
 import { assertStaffTwoFactor, requireCsrf, requireSignedInRead, requireUser } from "./core/auth.js";
 import { randomToken, sha256Hex } from "./core/crypto.js";
 import { db, nowSeconds, rows, scalar, wroteRow } from "./core/db.js";
-import { HttpError, json, rateLimit, readJson } from "./core/http.js";
+import { fail, HttpError, json, rateLimit, readJson } from "./core/http.js";
 import { assertNotKidAccount, isKidAccount, NOT_KID_SQL } from "./core/kid-limits.js";
 import { mailConfigured, sendMail } from "./core/mailer.js";
 import { assertPasswordPolicy } from "./core/password-policy.js";
@@ -341,7 +341,7 @@ async function resetPassword(request, env, ctx) {
   await requireGuestPost(request, env);
   const body = await readJson(request);
   const tokenHash = await tokenHashFrom(body);
-  if (!isValidPassword(body.password)) throw new HttpError(400, "password must be 12–128 characters long.");
+  if (!isValidPassword(body.password)) fail(400, "password_length");
   await assertPasswordPolicy(env, request, body.password);
   const live = "FROM email_tokens WHERE token_hash = ? AND purpose = 'reset' AND expires_at > ?";
   const member = await db(env).prepare(

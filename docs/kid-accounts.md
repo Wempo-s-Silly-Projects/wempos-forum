@@ -163,5 +163,5 @@ guardian's verified consent" after "at least 13 years old".
   parent address)
 - `api/core/kid-limits.js`, `api/core/kid-switch.js`
 - `api/core/age-check.js` (`kidConsentEligible`), `api/session.js` (the sign-up branch)
-- `public/js/members/kids.js` (pages), `public/js/members/sign-in.js` (the sign-up step)
+- `public/js/members/kids.js` (pages), `public/js/members/sign-up.js` (the sign-up step)
 - `tests/kids.test.js`

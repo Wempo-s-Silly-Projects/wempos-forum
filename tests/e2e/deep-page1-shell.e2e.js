@@ -441,7 +441,7 @@ test("coming in: an invitation counts once, a warning you must read first is sho
   await onAPage("page1-invited", async (page) => {
     const door = page.locator(".join-panel a.button");
     await door.waitFor();
-    assert.deepEqual([await door.getAttribute("href"), await door.textContent()], ["/signin", say("join.signUp")]);
+    assert.deepEqual([await door.getAttribute("href"), await door.textContent()], ["/register", say("join.signUp")]);
     assert.equal(await page.evaluate(() => sessionStorage.getItem("forum-invite-ref")), OWNER, "remembered until you're in");
   }, { path: `/join?ref=${OWNER}` });
   const { person: me } = await newMember("invited");

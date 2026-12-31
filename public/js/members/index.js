@@ -20,6 +20,7 @@
 
 // Members: signing in, profiles, settings, notifications and kid accounts.
 import { api } from "../core/api.js";
+import { rememberPlace } from "../core/arrive.js";
 import { on } from "../core/bus.js";
 import { el } from "../core/dom.js";
 import { t } from "../core/i18n.js";
@@ -28,8 +29,9 @@ import { state } from "../core/state.js";
 
 const modules = [
   [() => import("./sign-in.js"), {
-    pages: ["signin", "setup"], forms: ["signin", "signin-totp", "signup", "password-forgot", "password-reset", "setup"],
+    pages: ["signin", "setup"], forms: ["signin", "signin-totp", "password-forgot", "password-reset", "setup"],
   }],
+  [() => import("./sign-up.js"), { pages: ["register"], forms: ["signup"] }],
   [() => import("./app-signin.js"), { pages: ["app-signin"], actions: ["app-signin-yes", "app-signin-no"], forms: ["app-signin-desk"] }],
   [() => import("./kids.js"), { pages: ["kids-consent", "kids-setup", "kids-parent", "kids-review"] }],
   [() => import("./banned.js"), { pages: ["banned"], forms: ["ban-appeal"] }],
@@ -86,6 +88,7 @@ function onStart() {
   on("place", (name, box) => {
     if (Object.hasOwn(PLACES, name)) Promise.resolve(PLACES[name](box)).catch((error) => console.error("Members:", error));
   });
+  on("post-opened", () => { if (!state.user) rememberPlace(location.pathname); });
   // The server won't take posts until the warning is read.
   on("warning", showNotices);
   document.addEventListener("keydown", (event) => {
@@ -142,4 +145,9 @@ function onClick(event) {
   return true;
 }
 
-export default { modules, onStart, onSession, onSignOut, onClick };
+/** Signing in or up brings a guest back here. A post has to be there first (post-opened), and so does a board. */
+function afterPage() {
+  if (!state.user && !["post", "not-found"].includes(state.page?.name)) rememberPlace(location.pathname);
+}
+
+export default { modules, onStart, onSession, onSignOut, onClick, afterPage };

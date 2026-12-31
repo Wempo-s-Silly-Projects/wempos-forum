@@ -12,6 +12,14 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Added
 
+- Signing up has its own page now, at `/register`, with a green button that
+  takes you there. The rules are under the boxes, "José Peña" turns into a
+  name that fits while you type, and when something's wrong it says so in your
+  own language, right where you're looking.
+- New here? After joining you land on a hello and a box to say hi, or back at
+  the post you were reading.
+- Staff see how newcomers are doing: how many join, post and come back per
+  week, and why sign-ups get refused. Only totals, and small numbers stay hidden.
 - The maintenance page plays some calm music while you wait. Where the browser
   blocks that, it starts at your first tap or key. There's a mute button, and it
   remembers what you picked.
@@ -25,12 +33,16 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Changed
 
+- A brand-new forum starts without profile walls and the fun extras. The owner
+  switches them on whenever they like. Forums that exist keep what they have.
 - When the owner closes the forum from the admin panel, visitors get the
   maintenance page now, music included, instead of a forum where nothing loads.
   Signing in as the owner and the legal pages still work.
 
 ### Fixed
 
+- The box for a new password says how long it has to be on this forum, on every
+  page that has one.
 - With the forum closed from the admin panel, a signed-out owner couldn't get to
   the sign-in form, and the legal pages and the takedown form didn't load. They
   do now.

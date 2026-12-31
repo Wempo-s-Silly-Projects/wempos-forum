@@ -22,6 +22,7 @@
 // opens to ask "is this you?", and the list of signed-in apps in settings
 // (module app-sign-in). What an app may ask for is in shared/app-signin.js.
 import { api } from "../core/api.js";
+import { rememberPlace } from "../core/arrive.js";
 import { el, heading, panel, setMessage } from "../core/dom.js";
 import { form, inputField } from "../core/forms.js";
 import { t } from "../core/i18n.js";
@@ -105,7 +106,7 @@ function question(user) {
   return box;
 }
 
-async function page({ main, user, signal }) {
+function page({ main, user }) {
   const params = new URLSearchParams(location.search);
   ask = readAppRequest((name) => params.get(name));
   main.append(heading({ icon: "log-in", text: t("appSignIn.title") }));
@@ -113,7 +114,9 @@ async function page({ main, user, signal }) {
   else if (user) main.append(question(user));
   else {
     main.append(el("p", { text: t("appSignIn.guest", { app: APP_NAMES[ask.app] }) }));
-    await signInDoor(main, signal);
+    // Signed in or signed up, they come back here to answer.
+    rememberPlace(location.pathname + location.search);
+    signInDoor(main);
   }
 }
 

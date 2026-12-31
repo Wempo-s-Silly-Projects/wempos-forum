@@ -53,7 +53,7 @@ test("a notice for everybody, a bigger default text size and a longer shortest n
       await visitor.goto("/rules");
       await visitor.page.locator(".global-notice", { hasText: notice }).waitFor();
       assert.equal(await html.getAttribute("data-text-size"), "large");
-      await visitor.goto("/signin");
+      await visitor.goto("/register");
       assert.equal(await visitor.page.getAttribute("#signup-username", "minlength"), "10");
       visitor.allow({ method: "POST", path: REGISTER, status: 400 });
       const short = await callAs(visitor, "POST", "/api/auth/register", { username: unique("a").slice(0, 8), password: "long-enough-password-1" });
@@ -120,7 +120,7 @@ test("members-only: a visitor only gets the sign-in page and members read on", a
       try {
         await guest.page.goto(`${BASE_URL}/posts/${postId}`, { waitUntil: "domcontentloaded" });
         await guest.page.waitForURL((url) => url.pathname === "/signin");
-        await guest.page.locator("#signup-username").waitFor();
+        await guest.page.locator("#signin-username").waitFor();
         assert.equal(await guest.page.locator("#error-message").innerText(), "", "no error on the sign-in page");
         const refused = await callAs(guest, "GET", `/api/posts/${postId}`);
         assert.equal(refused.status, 403, `a visitor reading a post: ${JSON.stringify(refused)}`);
@@ -254,7 +254,7 @@ test("invite-only: no code no entry, a code works as often as it says, and a rev
       // Without a code, or with a wrong one: refused, and told why.
       const stranger = await guest();
       stranger.allow({ method: "POST", path: REGISTER, status: 403 });
-      const wrong = await trySignUp(stranger, unique("nope"), `/signin?invite=${"x".repeat(24)}`);
+      const wrong = await trySignUp(stranger, unique("nope"), `/register?invite=${"x".repeat(24)}`);
       assert.equal(wrong.status, 403, `a made-up code: ${wrong.text}`);
       assert.ok((await stranger.errorLine()).length > 0, "the page says why");
 
@@ -265,12 +265,12 @@ test("invite-only: no code no entry, a code works as often as it says, and a rev
       assert.equal(new URL(invited.page.url()).origin, BASE_URL, `the link lands on the forum: ${link}`);
       const code = new URL(link).searchParams.get("invite") ?? "";
       assert.equal(await invited.page.inputValue("#signup-invite"), code, "the link fills in the code");
-      const joined = await trySignUp(invited, unique("invited"), `/signin?invite=${code}`);
+      const joined = await trySignUp(invited, unique("invited"), `/register?invite=${code}`);
       assert.equal(joined.status, 201, `signing up with the code: ${joined.text}`);
       await invited.expectClean("signing up with an invite");
       const second = await guest();
       second.allow({ method: "POST", path: REGISTER, status: 403 });
-      assert.equal((await trySignUp(second, unique("second"), `/signin?invite=${code}`)).status, 403, "a one-use code is used up");
+      assert.equal((await trySignUp(second, unique("second"), `/register?invite=${code}`)).status, 403, "a one-use code is used up");
 
       await switchPanel(owner, "invite_only", ".invite-codes");
       await panel.getByText("no live invite codes.").waitFor();
@@ -282,7 +282,7 @@ test("invite-only: no code no entry, a code works as often as it says, and a rev
       await owner.expectClean("revoking an invite code");
       const third = await guest();
       third.allow({ method: "POST", path: REGISTER, status: 403 });
-      assert.equal((await trySignUp(third, unique("third"), `/signin?invite=${later}`)).status, 403, "a revoked code is refused");
+      assert.equal((await trySignUp(third, unique("third"), `/register?invite=${later}`)).status, 403, "a revoked code is refused");
 
       await saveSetting(owner, "invite_only", false);
       const free = await guest();

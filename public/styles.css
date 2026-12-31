@@ -1007,8 +1007,24 @@ dialog textarea {
   font-size: 1rem;
 }
 
-.form-field :is(input, textarea, select):user-invalid {
+.form-field :is(input, textarea, select):is(:user-invalid, [aria-invalid="true"]) {
   border-color: var(--coral-dark);
+}
+
+.password-show {
+  justify-self: start;
+}
+
+/* Both ways in, side by side. */
+.join-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.other-door {
+  margin-block: 1rem;
 }
 
 textarea {
@@ -1166,6 +1182,13 @@ textarea {
 .status-bar {
   width: min(100% - 2rem, 780px);
   margin: 0.5rem auto 0;
+}
+
+/* What went wrong stays in sight, also on a long form. */
+.status-bar:has(#error-message:not(:empty)) {
+  position: sticky;
+  top: 0.5rem;
+  z-index: 950;
 }
 
 .status-bar p {

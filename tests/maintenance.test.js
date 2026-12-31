@@ -86,6 +86,7 @@ test("only the owner flips the switch, and then only the owner gets in", async (
   }
   assert.equal((await member("/api/take-it-down", "POST", {})).status, 400, "the takedown form is read, not turned away");
   assert.equal((await guest("/api/users/ann")).status, 503);
+  assert.equal((await guest("/api/auth/register", "POST", { username: "newbie" })).status, 503, "nobody signs up meanwhile");
   assert.equal((await guest("/mcp")).status, 503);
   assert.equal((await guest("/c/general/feed.xml")).status, 503);
   assert.equal((await guest("/api/version")).status, 200);
