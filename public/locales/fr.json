@@ -2027,7 +2027,7 @@
   "modules.label.emojiPicker": "sélecteur d'émojis",
   "modules.label.fediverse": "Fédivers",
   "modules.desc.emojiPicker": "un bouton 🙂 dans l'éditeur pour choisir émojis, teintes de peau et drapeaux des fiertés.",
-  "modules.desc.fediverse": "Les gens sur Lemmy, Mastodon et d'autres serveurs du fédivers peuvent suivre les forums et répondre aux messages. L'activer envoie les messages publics des membres à ces serveurs. Quand un message est supprimé ici, on leur demande de le supprimer aussi, mais ils n'y sont pas obligés.",
+  "modules.desc.fediverse": "Les gens sur Lemmy, Mastodon et d'autres serveurs du fédivers peuvent suivre les forums et répondre aux messages. L'activer envoie les messages publics des membres à ces serveurs. Quand un message est supprimé ici, on leur demande de le supprimer aussi, mais ils n'y sont pas obligés. Le désactiver ne retire pas ce qui est déjà parti.",
   "modules.label.pinOptions": "options d'épinglage",
   "modules.desc.pinOptions": "épingle un post jusqu'à une date ou seulement dans sa section, et laisse les gens désépingler les posts qu'ils ont lus.",
   "modules.label.featuredLink": "posts avec lien",

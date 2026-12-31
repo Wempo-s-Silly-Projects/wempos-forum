@@ -33,7 +33,7 @@ import { db } from "../core/db.js";
 import { hiddenProfileSql } from "../core/post-flags.js";
 import { maskSpoilers } from "../core/spoilers.js";
 import { ACTIVE_BAN_SQL } from "../core/visibility.js";
-import { AP_CONTEXT, PUBLIC_AUDIENCE, SECURITY_CONTEXT, sha256Base64, siteKey } from "./core.js";
+import { AP_CONTEXT, PUBLIC_AUDIENCE, RECALLING_SQL, SECURITY_CONTEXT, sha256Base64, siteKey } from "./core.js";
 
 export const isFederatedBoard = (board) => boardNamed(board) !== null;
 
@@ -62,8 +62,9 @@ const levelSql = (alias) =>
   " AND " + memberFederatesSql(alias + ".author_id") + ")";
 
 // Bind-free predicate on a posts alias: the post and its whole chain federate.
+// None do while the owner takes them all back.
 export function federatableSql(alias) {
-  return "(" + levelSql(alias) + " AND (" + alias + ".parent_id IS NULL OR EXISTS (SELECT 1 FROM posts fc1 " +
+  return "(NOT " + RECALLING_SQL + " AND " + levelSql(alias) + " AND (" + alias + ".parent_id IS NULL OR EXISTS (SELECT 1 FROM posts fc1 " +
     "WHERE fc1.id = " + alias + ".parent_id AND " + levelSql("fc1") +
     " AND (fc1.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts fc2 WHERE fc2.id = fc1.parent_id AND " +
     levelSql("fc2") + ")))))";

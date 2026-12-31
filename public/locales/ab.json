@@ -2027,7 +2027,7 @@
   "modules.label.emojiPicker": "аэмодзи алхра",
   "modules.label.fediverse": "fediverse",
   "modules.desc.emojiPicker": "акомпозитор аҟны 🙂 акнопка емоџи, ацәа аҧштәы, аҧштәы абираҟқәа алхразы.",
-  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to.",
+  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to. turning it off doesn't take back what's already out there.",
   "modules.label.pinOptions": "pin options",
   "modules.desc.pinOptions": "pin a post until a date or just in its board, and let people unpin posts they've read.",
   "modules.label.featuredLink": "азхьарҧш змоу апостқәа",

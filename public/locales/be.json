@@ -2083,7 +2083,7 @@
   "modules.label.emojiPicker": "выбар эмодзі",
   "modules.label.fediverse": "fediverse",
   "modules.desc.emojiPicker": "кнопка 🙂 у рэдактары, каб выбіраць эмодзі, колер скуры і сцягі прайду.",
-  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to.",
+  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to. turning it off doesn't take back what's already out there.",
   "modules.label.pinOptions": "налады замацавання",
   "modules.desc.pinOptions": "замацуй допіс да пэўнай даты ці толькі ў яго раздзеле, а людзі хай адмацоўваюць прачытанае.",
   "modules.label.featuredLink": "допісы са спасылкай",

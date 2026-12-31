@@ -2027,7 +2027,7 @@
   "modules.label.emojiPicker": "表情選擇器",
   "modules.label.fediverse": "聯邦宇宙",
   "modules.desc.emojiPicker": "編輯框裡的 🙂 按鈕，可以選表情、膚色和驕傲旗。",
-  "modules.desc.fediverse": "Lemmy、Mastodon 等聯邦宇宙伺服器上的人可以追蹤看板並回覆貼文。開啟後，成員的公開貼文會傳送到這些伺服器。在這裡刪除貼文時，會請它們也一併刪除，但它們不一定照做。",
+  "modules.desc.fediverse": "Lemmy、Mastodon 等聯邦宇宙伺服器上的人可以追蹤看板並回覆貼文。開啟後，成員的公開貼文會傳送到這些伺服器。在這裡刪除貼文時，會請它們也一併刪除，但它們不一定照做。關閉後，已經傳出去的貼文不會收回。",
   "modules.label.pinOptions": "置頂選項",
   "modules.desc.pinOptions": "把貼文置頂到某個日期，或只在它的看板裡置頂，看過的人可以自己取消置頂。",
   "modules.label.featuredLink": "連結貼文",

@@ -2027,7 +2027,7 @@
   "modules.label.emojiPicker": "އިމޯޖީ ޚިޔާރުކުރާ",
   "modules.label.fediverse": "fediverse",
   "modules.desc.emojiPicker": "ކޮމްޕޯޒަރުގައި އިމޯޖީ، ހަމުގެ ކުލަ އަދި ޕްރައިޑް ދިދަ ޚިޔާރުކުރާ 🙂 ބަޓަން.",
-  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to.",
+  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to. turning it off doesn't take back what's already out there.",
   "modules.label.pinOptions": "ޕިން އިޚްތިޔާރުތައް",
   "modules.desc.pinOptions": "ޕޯސްޓެއް ތާރީޚަކާ ހަމައަށް ނުވަތަ އޭގެ ބޯޑުގައި އެކަނި ޕިން ކުރޭ، ކިޔާފައިވާ ޕޯސްޓުތައް މީހުންނަށް އަންޕިން ކުރެވޭނެ.",
   "modules.label.featuredLink": "ލިންކް ޕޯސްޓު",

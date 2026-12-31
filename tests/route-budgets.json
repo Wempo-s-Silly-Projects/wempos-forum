@@ -624,15 +624,15 @@
           "guest": {"statements":1,"rowsRead":20},
           "member": {"statements":2,"rowsRead":23},
           "blocker": {"statements":2,"rowsRead":23},
-          "admin": {"statements":4,"rowsRead":104},
-          "owner": {"statements":4,"rowsRead":104}
+          "admin": {"statements":5,"rowsRead":105},
+          "owner": {"statements":5,"rowsRead":105}
         },
         "prod": {
           "guest": {"statements":1,"rowsRead":20},
           "member": {"statements":2,"rowsRead":23},
           "blocker": {"statements":2,"rowsRead":23},
-          "admin": {"statements":4,"rowsRead":104},
-          "owner": {"statements":4,"rowsRead":104}
+          "admin": {"statements":5,"rowsRead":105},
+          "owner": {"statements":5,"rowsRead":105}
         }
       }
     },

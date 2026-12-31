@@ -2027,7 +2027,7 @@
   "modules.label.emojiPicker": "эмодзи һайлағыс",
   "modules.label.fediverse": "fediverse",
   "modules.desc.emojiPicker": "яҙыу урынында эмодзи, тән төҫө һәм ғорурлыҡ флагтарын һайлау өсөн 🙂 төймәһе.",
-  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to.",
+  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to. turning it off doesn't take back what's already out there.",
   "modules.label.pinOptions": "беркетеү көйләүҙәре",
   "modules.desc.pinOptions": "Яҙманы билдәле көнгә тиклем йәки үҙ бүлегендә генә беркетергә була, ә уҡыған кешеләр уны үҙҙәре өсөн сисә ала.",
   "modules.label.featuredLink": "һылтанмалы яҙмалар",

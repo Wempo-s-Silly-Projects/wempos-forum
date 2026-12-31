@@ -2027,7 +2027,7 @@
   "modules.label.emojiPicker": "ইমোজি বাছাই",
   "modules.label.fediverse": "fediverse",
   "modules.desc.emojiPicker": "কম্পোজারে ইমোজি, ত্বকের রং আর প্রাইড পতাকা বাছতে একটা 🙂 বোতাম।",
-  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to.",
+  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to. turning it off doesn't take back what's already out there.",
   "modules.label.pinOptions": "পিন অপশন",
   "modules.desc.pinOptions": "একটা পোস্ট একটা তারিখ পর্যন্ত বা শুধু তার বোর্ডে পিন করুন, আর পড়া হয়ে গেলে লোকজনকে আনপিন করতে দিন।",
   "modules.label.featuredLink": "লিংক পোস্ট",

@@ -2027,7 +2027,7 @@
   "modules.label.emojiPicker": "zgjedhës emoji",
   "modules.label.fediverse": "fediverse",
   "modules.desc.emojiPicker": "një buton 🙂 te redaktori për emoji, ngjyra lëkure dhe flamuj krenarie.",
-  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to.",
+  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to. turning it off doesn't take back what's already out there.",
   "modules.label.pinOptions": "opsionet e fiksimit",
   "modules.desc.pinOptions": "fikso një postim deri në një datë ose vetëm në seksionin e tij, dhe lëri njerëzit t'i çfiksojnë postimet që i kanë lexuar.",
   "modules.label.featuredLink": "postime me lidhje",

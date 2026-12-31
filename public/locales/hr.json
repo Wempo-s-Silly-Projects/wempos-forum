@@ -2055,7 +2055,7 @@
   "modules.label.emojiPicker": "birač emojija",
   "modules.label.fediverse": "fediverse",
   "modules.desc.emojiPicker": "gumb 🙂 u uređivaču za emojije, boje kože i zastave ponosa.",
-  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to.",
+  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to. turning it off doesn't take back what's already out there.",
   "modules.label.pinOptions": "opcije prikvačivanja",
   "modules.desc.pinOptions": "prikvači objavu do datuma ili samo na njezinoj ploči, i pusti ljude da otkvače pročitane objave.",
   "modules.label.featuredLink": "objave s poveznicom",

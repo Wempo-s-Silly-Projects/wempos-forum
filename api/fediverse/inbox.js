@@ -41,7 +41,7 @@ import { ensureFilterWords, filterWords } from "../filterstore.js";
 import {
   ACTOR_CACHE_SECONDS, ACTOR_REFRESH_SECONDS, MAX_ACTIVITIES_DAY, MAX_ACTIVITIES_SITE_DAY, MAX_FOLLOWERS, MAX_INBOUND_BYTES, MAX_INBOXES_PER_SITE,
   MAX_REMOTE_ACTORS, MAX_REMOTE_POSTS_PER_DOMAIN_DAY, MAX_REMOTE_POSTS_TOTAL, MAX_REMOTE_TEXT, MAX_REMOTE_TITLE,
-  dateFresh, domainOf, federationLive, fetchJson, idOf, idsOf, isPublicObject, originOf, parseSignatureHeader, readCapped,
+  dateFresh, domainOf, federationLive, fetchJson, idOf, idsOf, isPublicObject, isRecalling, originOf, parseSignatureHeader, readCapped,
   safeRemoteUrl, sha256Base64, siteOf, verifySignature,
 } from "./core.js";
 import { blockedDomains, boardAnnounce, boardFollowerInboxes, domainBlocked, enqueueDelivery, postSigned, retryable } from "./outbox.js";
@@ -242,6 +242,8 @@ export async function handleInbox(request, env) {
   const { actor, refusal } = await signerOf(request, env, parsed, actorId, activity);
   if (refusal) return refusal;
   if (await accountBlocked(env, actor.id)) return accepted();
+  // Nothing new starts while the owner takes every post back.
+  if ((type === "Follow" || type === "Create") && await isRecalling(env)) return accepted();
   if (!(await withinBudget(env, actor.domain, type))) return refuse(503, "too much is coming in, try again later");
   const claim = await claimActivity(env, actor.id, activityId);
   if (claim === "handled") return accepted();
@@ -261,13 +263,13 @@ const HANDLERS = Object.freeze({
   Follow: onFollow, Undo: onUndo, Create: onCreate, Update: onUpdate, Delete: onDelete, Like: onLike, Block: onBlock, Announce: onAnnounce,
 });
 
-// The inboxes posts go to, read at most once in ten minutes per copy of the
+// The inboxes posts go to or went to, read at most once in ten minutes per copy of the
 // Worker: a stranger can ask to follow a lot faster than that.
 const inboxLists = new WeakMap();
-async function followerInboxes(env) {
+async function knownInboxes(env) {
   const kept = inboxLists.get(boundDb(env));
   if (kept && kept.until > nowSeconds()) return kept.inboxes;
-  const found = await rows(db(env).prepare("SELECT DISTINCT inbox FROM fedi_followers LIMIT ?").bind(MAX_FOLLOWERS));
+  const found = await rows(db(env).prepare("SELECT inbox FROM fedi_followers UNION SELECT inbox FROM fedi_reached LIMIT ?").bind(MAX_FOLLOWERS));
   const inboxes = new Set(found.map((row) => row.inbox));
   inboxLists.set(boundDb(env), { until: nowSeconds() + COUNT_SECONDS, inboxes });
   return inboxes;
@@ -276,8 +278,9 @@ async function followerInboxes(env) {
 // Is there room for one more follower with this inbox?
 async function hasRoomFor(env, inbox) {
   if (await isFull(env, "fedi_followers", MAX_FOLLOWERS)) return false;
-  const inboxes = await followerInboxes(env);
+  const inboxes = await knownInboxes(env);
   if (inboxes.has(inbox)) return true;
+  if (inboxes.size >= MAX_FOLLOWERS) return false;
   const site = siteOf(domainOf(inbox));
   if ([...inboxes].filter((known) => siteOf(domainOf(known)) === site).length >= MAX_INBOXES_PER_SITE) return false;
   inboxes.add(inbox);

@@ -2027,7 +2027,7 @@
   "modules.label.emojiPicker": "emoji tiala",
   "modules.label.fediverse": "fediverse",
   "modules.desc.emojiPicker": "🙂 bɔtɔ̃ le nuŋlɔƒe be nàtia emoji, ŋutigbalẽ ƒe amadede kple pride aflagawo.",
-  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to.",
+  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to. turning it off doesn't take back what's already out there.",
   "modules.label.pinOptions": "pin tiatiawo",
   "modules.desc.pinOptions": "pin post aɖe va se ɖe ŋkeke aɖe dzi alo le eƒe board me ko, eye na amewo naɖe pin ɖa le post siwo woxlẽ la ŋu.",
   "modules.label.featuredLink": "link postwo",

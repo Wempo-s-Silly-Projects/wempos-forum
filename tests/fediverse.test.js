@@ -119,7 +119,7 @@ test("while the module is off nothing answers, nothing goes out and the forum's 
 test("while it's off its addresses answer exactly like ones that don't exist, also without its tables", async (t) => {
   const l = await lab(t, { on: false });
   for (const { name } of l.run("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'fedi_%'")) l.run(`DROP TRIGGER ${name}`);
-  for (const name of ["likes", "remote_posts", "followers", "blocks", "actors", "member_prefs", "keys", "sent", "deliveries", "seen"]) l.run(`DROP TABLE fedi_${name}`);
+  for (const name of ["likes", "remote_posts", "followers", "blocks", "actors", "member_prefs", "keys", "sent", "deliveries", "seen", "ledger", "budget", "reached"]) l.run(`DROP TABLE fedi_${name}`);
   const look = async (path, method) => {
     const answer = await worker.fetch(new Request(ORIGIN + path, { method }), l.env, ctx);
     return [answer.status, answer.headers.get("Content-Type"), answer.headers.get("Cache-Control"), await answer.text()];
@@ -443,7 +443,7 @@ test("staff see followers and blocks, and can remove them", async (t) => {
   await inbox(l, follow);
   const [follower] = (await l.admin("admin/fediverse/followers?board=general")).body.items;
   assert.equal(follower.actor, ACTOR);
-  assert.deepEqual((await l.admin("admin/fediverse/status")).body, { live: true, followers: 1, pending: 0, queued: 0 });
+  assert.deepEqual((await l.admin("admin/fediverse/status")).body, { live: true, recalling: false, out: 0, followers: 1, pending: 0, queued: 0 });
   assert.equal((await l.admin(`admin/fediverse/followers/${follower.id}`, "DELETE")).status, 200);
   assert.equal((await l.admin("admin/fediverse/blocks", "POST", { kind: "actor", value: "@alice@lemmy.example" })).status, 201);
   for (const value of ["", "lemmy", "a b@c.d", "x@y@z.example", "http://lemmy.example/u/a"]) {
@@ -750,4 +750,97 @@ test("a kid account can't join in and doesn't see outside posts", async (t) => {
   assert.deepEqual((await l.bob("fediverse/boards/general")).body, { items: [] });
   assert.equal((await l.bob("fediverse/remote-posts/" + thread.id)).status, 404);
   assert.equal((await l.bob("me/fediverse", "PUT", { optOut: true })).status, 403);
+});
+
+const unfollow = (l) => inbox(l, { type: "Undo", object: { id: REMOTE + "/f/1", type: "Follow", actor: ACTOR, object: BOARD } });
+
+test("a Delete reaches a server that stopped following, and one that got blocked", async (t) => {
+  for (const leave of [unfollow, (l) => l.admin("admin/fediverse/blocks", "POST", { kind: "domain", value: "lemmy.example" })]) {
+    const l = await waitingPost(t);
+    l.answer = 202;
+    await sweepFediverse(l.env);
+    assert.equal(announced(l, "Create").length, 1);
+    await leave(l);
+    assert.equal(l.row("SELECT COUNT(*) AS n FROM fedi_followers").n, 0);
+    l.post(101, ANN, { at: NOW - 60 });
+    l.run("DELETE FROM posts WHERE id = 100");
+    l.sent.length = 0;
+    await sweepFediverse(l.env);
+    assert.deepEqual(l.sent.map(({ url, body }) => [url, body.type]), [[INBOX, "Delete"]], "and nothing new goes there");
+    t.mock.restoreAll();
+  }
+});
+
+test("a server that never got a post isn't told about it", async (t) => {
+  const l = await lab(t);
+  await sweepFediverse(l.env);
+  l.post(100, ANN, { at: NOW - 60 });
+  await sweepFediverse(l.env);
+  await inbox(l, follow);
+  l.sent.length = 0;
+  l.run("DELETE FROM posts WHERE id = 100");
+  await sweepFediverse(l.env);
+  assert.deepEqual(l.sent, []);
+});
+
+test("one site can't get posts at more inboxes by coming and going", async (t) => {
+  const l = await waitingPost(t);
+  for (let i = 0; i < 20; i += 1) l.run("INSERT INTO fedi_reached (inbox, since) VALUES (?, 1)", `${REMOTE}/old/${i}`);
+  l.run("UPDATE fedi_deliveries SET status = 'done'");
+  l.run("DELETE FROM fedi_reached WHERE inbox = ?", INBOX);
+  l.post(101, ANN, { at: NOW - 60 });
+  l.sent.length = 0;
+  await sweepFediverse(l.env);
+  assert.deepEqual(l.sent, []);
+  assert.equal(l.row("SELECT COUNT(*) AS n FROM fedi_reached").n, 20);
+});
+
+test("a Delete keeps trying long after a post would have given up", async (t) => {
+  const l = await waitingPost(t);
+  l.answer = 202;
+  await sweepFediverse(l.env);
+  l.answer = 500;
+  l.run("DELETE FROM posts WHERE id = 100");
+  await sweepFediverse(l.env);
+  for (const [attempts, status] of [[20, "queued"], [33, "dead"]]) {
+    l.run("UPDATE fedi_deliveries SET attempts = ?, next_at = 0 WHERE status = 'queued'", attempts);
+    await sweepFediverse(l.env);
+    assert.equal(l.row("SELECT status FROM fedi_deliveries ORDER BY id DESC LIMIT 1").status, status);
+  }
+});
+
+test("the owner can stop for good: everything out there gets a Delete, then it's off", async (t) => {
+  const l = await waitingPost(t);
+  l.answer = 202;
+  await sweepFediverse(l.env);
+  l.post(101, ANN, { at: NOW - 60 });
+  assert.equal((await l.admin("admin/fediverse/recall", "POST")).status, 403);
+  assert.equal((await l.owner("admin/fediverse/recall", "POST")).status, 202);
+  assert.deepEqual([(await ap(l, "/ap/p/100")).status, (await l.owner("admin/fediverse/status")).body.recalling], [404, true]);
+  l.run("DELETE FROM fedi_followers");
+  l.sent.length = 0;
+  await inbox(l, follow);
+  l.answer = 500;
+  await sweepFediverse(l.env);
+  assert.equal(l.row("SELECT enabled FROM instance_modules WHERE id = 'fediverse'").enabled, 1, "not off while a Delete still waits");
+  l.answer = 202;
+  l.sent.length = 0;
+  l.run("UPDATE fedi_deliveries SET next_at = 0");
+  await sweepFediverse(l.env);
+  assert.deepEqual(l.sent.map(({ url, body }) => [url, body.type, body.object.id ?? body.object]), [[INBOX, "Delete", ORIGIN + "/ap/p/100"]]);
+  assert.equal(l.row("SELECT enabled FROM instance_modules WHERE id = 'fediverse'").enabled, 0);
+  assert.equal(l.row("SELECT COUNT(*) AS n FROM fedi_followers").n, 0, "nobody new can follow meanwhile");
+  assert.equal(l.row("SELECT state FROM fedi_ledger WHERE post_id = 101"), undefined);
+});
+
+test("a post that was just going out when the owner stopped for good is taken back too", async (t) => {
+  const l = await waitingPost(t);
+  l.answer = 202;
+  await sweepFediverse(l.env);
+  assert.equal((await l.owner("admin/fediverse/recall", "POST")).status, 202);
+  l.run("UPDATE fedi_ledger SET checked_at = ?", NOW);
+  l.sent.length = 0;
+  for (let i = 0; i < 3; i += 1) await sweepFediverse(l.env);
+  assert.equal(announced(l, "Delete").length, 1);
+  assert.equal(l.row("SELECT enabled FROM instance_modules WHERE id = 'fediverse'").enabled, 0);
 });

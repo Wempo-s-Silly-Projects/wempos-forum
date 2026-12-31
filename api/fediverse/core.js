@@ -52,7 +52,8 @@ export const MAX_REMOTE_ACTORS = 10000;
 // whole forum. Taking something back may go on to twice that.
 export const MAX_ACTIVITIES_SITE_DAY = 500;
 export const MAX_ACTIVITIES_DAY = 2500;
-// Each inbox costs a signed call per post, so the number has an end too.
+// Each inbox costs a signed call per post, so the number has an end too. It
+// counts the ones that stopped following as well: they still get our Deletes.
 export const MAX_FOLLOWERS = 5000;
 export const MAX_INBOXES_PER_SITE = 20;
 export const MAX_INBOUND_BYTES = 256 * 1024;
@@ -80,6 +81,13 @@ export async function federationLive(env) {
     return false;
   }
 }
+
+// Is the owner taking every post back? True from POST /api/admin/fediverse/recall
+// until the module is switched on again after it. Bind-free.
+export const RECALL_KEY = "fediverse.recall";
+export const RECALLING_SQL = `EXISTS (SELECT 1 FROM site_settings frs LEFT JOIN instance_modules frm ON frm.id = '${FEDIVERSE_MODULE}' ` +
+  `WHERE frs.key = '${RECALL_KEY}' AND CAST(frs.value AS INTEGER) >= COALESCE(frm.updated_at, 0))`;
+export const isRecalling = async (env) => Boolean((await db(env).prepare(`SELECT ${RECALLING_SQL} AS yes`).first()).yes);
 
 export const originOf = (env) => configuredOrigin(env?.SITE_ORIGIN);
 

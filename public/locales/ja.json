@@ -2027,7 +2027,7 @@
   "modules.label.emojiPicker": "絵文字ピッカー",
   "modules.label.fediverse": "フェディバース",
   "modules.desc.emojiPicker": "入力欄の 🙂 ボタンで、絵文字・肌の色・プライドフラッグを選べます。",
-  "modules.desc.fediverse": "LemmyやMastodonなど、フェディバースのサーバーにいる人が掲示板をフォローしたり、投稿に返信したりできます。オンにすると、メンバーの公開投稿がそれらのサーバーに送られます。ここで投稿を削除すると相手にも削除をお願いしますが、必ず消えるとは限りません。",
+  "modules.desc.fediverse": "LemmyやMastodonなど、フェディバースのサーバーにいる人が掲示板をフォローしたり、投稿に返信したりできます。オンにすると、メンバーの公開投稿がそれらのサーバーに送られます。ここで投稿を削除すると相手にも削除をお願いしますが、必ず消えるとは限りません。オフにしても、すでに送られた投稿は取り消されません。",
   "modules.label.pinOptions": "ピン留めオプション",
   "modules.desc.pinOptions": "投稿を日付までピン留めしたり、ボード内だけにピン留めしたりできて、読んだ人は自分用に外せます。",
   "modules.label.featuredLink": "リンク投稿",

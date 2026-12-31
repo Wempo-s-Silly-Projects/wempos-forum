@@ -2027,7 +2027,7 @@
   "modules.label.emojiPicker": "pikim emoji",
   "modules.label.fediverse": "fediverse",
   "modules.desc.emojiPicker": "wan 🙂 baton long ples blong raet blong pikim emoji, kala blong skin mo ol flag blong praed.",
-  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to.",
+  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to. turning it off doesn't take back what's already out there.",
   "modules.label.pinOptions": "ol jois blong pin",
   "modules.desc.pinOptions": "pinim wan pos kasem wan dei o long bod blong hem nomo, mo letem ol man oli tekemaot pin long ol pos we oli ridim finis.",
   "modules.label.featuredLink": "ol pos wetem link",

@@ -35,11 +35,13 @@
 // row, so a sweep signs a handful of requests and stays within the free
 // plan's CPU and 50-call limits. Followers on the same
 // server share one inbox (sharedInbox), so the cost is per server, not per
-// follower. Failed inboxes retry with backoff for about a day, then drop.
+// follower. Failed inboxes retry with backoff for about a day, then drop; a
+// Delete keeps trying for about a week.
 import { db, nowSeconds, rows, saveSettingRow } from "../core/db.js";
 import { isModuleOn } from "../core/modules.js";
 import {
-  ACTOR_CACHE_SECONDS, FEDIVERSE_MODULE, INBOXES_PER_CHUNK, domainOf, federationLive, idOf, originOf, outsideFetch, safeRemoteUrl, signedHeaders, siteKey,
+  ACTOR_CACHE_SECONDS, FEDIVERSE_MODULE, INBOXES_PER_CHUNK, MAX_FOLLOWERS, MAX_INBOXES_PER_SITE, RECALL_KEY, domainOf, federationLive, idOf, isRecalling,
+  originOf, outsideFetch, safeRemoteUrl, signedHeaders, siteKey, siteOf,
 } from "./core.js";
 import {
   boardActorId, contentHash, createActivity, deleteActivity, keyIdFor, loadFederatable, postObject, postObjectId, withContext, wrapForGroup,
@@ -52,6 +54,11 @@ const RECHECK_EVERY = 7 * 86400;
 const RECHECK_BATCH = 15;
 const NEW_POST_BATCH = 500;
 const MAX_ATTEMPTS = 8;
+// A Delete keeps trying for about a week: a server that was down for a day
+// would keep the post for good.
+const MAX_DELETE_ATTEMPTS = 34;
+// While every post is taken back, the next ones wait until the queue is short.
+const RECALL_QUEUE = 60;
 const STUCK_SENDING = 600;
 // What a fedi_deliveries row holds at most (migration 0240).
 const MAX_ACTIVITY_CHARS = 60_000;
@@ -75,6 +82,8 @@ export function domainBlocked(blocked, domain) {
 }
 
 // One statement whatever the number of inboxes, or null when nobody is left.
+const NOBODY = new Set();
+
 function deliveryStatement(env, blocked, activity, signer, inboxes, dueAt = nowSeconds()) {
   const unique = [...new Set(inboxes.filter((inbox) => safeRemoteUrl(inbox) && !domainBlocked(blocked, domainOf(inbox))))];
   if (unique.length === 0) return null;
@@ -103,35 +112,34 @@ export async function postSigned(env, signer, inbox, body) {
 
 export const retryable = (status) => status === 0 || status === 408 || status === 429 || status >= 500;
 
-// Things may have changed since a chunk was queued, and a server that was down
-// gets it hours later. One of our posts goes out as it is now or not at all, and
-// a Delete is dropped once the post is back. Returns the body to send, or null.
-function bodyNow(origin, chunk, live) {
+// What a chunk is about: its activity, the part inside an Announce, and the id
+// when that's one of our own posts.
+function readChunk(origin, chunk) {
   const activity = JSON.parse(chunk.activity);
   const inner = activity.type === "Announce" ? activity.object : activity;
-  const id = ourPostId(origin, inner);
-  if (id === null) return chunk.activity;
-  const post = live.get(id);
-  if (inner.type === "Delete") return post ? null : chunk.activity;
-  if (!post) return null;
-  if (typeof inner === "string") return chunk.activity;
-  inner.object = postObject(origin, post);
-  return JSON.stringify(activity);
+  const postId = ourPostId(origin, inner);
+  return { activity, inner, postId, takesBack: postId !== null && inner.type === "Delete" };
 }
 
-// The post of ours an activity (or a bare address) is about, or null.
 function ourPostId(origin, about) {
   const address = idOf(about?.object) ?? idOf(about);
   const start = postObjectId(origin, "");
   return address?.startsWith(start) ? Number(address.slice(start.length)) : null;
 }
 
-const announcedPost = (origin, chunk) => {
-  const activity = JSON.parse(chunk.activity);
-  return ourPostId(origin, activity.type === "Announce" ? activity.object : activity);
-};
+// Things may have changed since a chunk was queued, and a server that was down
+// gets it hours later. One of our posts goes out as it is now or not at all, and
+// a Delete is dropped once the post is back. Returns the body to send, or null.
+function bodyNow(origin, chunk, { activity, inner, postId, takesBack }, live) {
+  if (postId === null) return chunk.activity;
+  const post = live.get(postId);
+  if (takesBack) return post ? null : chunk.activity;
+  if (!post) return null;
+  if (typeof inner === "string") return chunk.activity;
+  inner.object = postObject(origin, post);
+  return JSON.stringify(activity);
+}
 
-// Claims and sends the `max` chunks that have waited longest.
 async function deliverChunks(env, blocked, max) {
   const database = db(env);
   const now = nowSeconds();
@@ -142,18 +150,21 @@ async function deliverChunks(env, blocked, max) {
   ).bind(now, max));
   const total = { sent: 0, failed: 0 };
   const origin = originOf(env);
-  const live = await loadFederatable(env, claimed.map((chunk) => announcedPost(origin, chunk)).filter((id) => id !== null));
-  for (const chunk of claimed) {
-    const body = bodyNow(origin, chunk, live);
-    // Someone may have been blocked since this was queued.
-    const inboxes = body === null ? [] : JSON.parse(chunk.inboxes).filter((inbox) => !domainBlocked(blocked, domainOf(inbox)));
+  const about = claimed.map((chunk) => readChunk(origin, chunk));
+  const live = await loadFederatable(env, about.map(({ postId }) => postId).filter((id) => id !== null));
+  for (const [index, chunk] of claimed.entries()) {
+    const { takesBack } = about[index];
+    const body = bodyNow(origin, chunk, about[index], live);
+    // Someone may have been blocked since this was queued. They still hear that
+    // a post they have is gone.
+    const inboxes = body === null ? [] : JSON.parse(chunk.inboxes).filter((inbox) => takesBack || !domainBlocked(blocked, domainOf(inbox)));
     const statuses = await Promise.all(inboxes.map((inbox) => postSigned(env, chunk.signer, inbox, body)));
     const sent = statuses.filter((status) => status >= 200 && status < 300).length;
     total.sent += sent;
     total.failed += statuses.length - sent;
-    const again = inboxes.filter((inbox, index) => retryable(statuses[index]));
+    const again = inboxes.filter((inbox, at) => retryable(statuses[at]));
     const attempts = Number(chunk.attempts);
-    if (again.length && attempts < MAX_ATTEMPTS) {
+    if (again.length && attempts < (takesBack ? MAX_DELETE_ATTEMPTS : MAX_ATTEMPTS)) {
       const nextAt = now + Math.min(6 * 3600, 60 * 2 ** attempts);
       await database.prepare("UPDATE fedi_deliveries SET status = 'queued', inboxes = ?, next_at = ? WHERE id = ?").bind(JSON.stringify(again), nextAt, chunk.id).run();
     } else {
@@ -175,23 +186,49 @@ export async function boardFollowerInboxes(env, board) {
 const grouped = (list, key) => list.reduce((map, row) => map.set(row[key], [...(map.get(row[key]) ?? []), row.inbox]), new Map());
 
 // Who hears about these ledger rows: the followers of the board, and directly
-// the outside people who wrote in the thread, shown here or not, and whoever may
-// have it from before: the old board's followers, and for a Delete everybody's.
-async function audiences(env, sending) {
+// the outside people who wrote in the thread, shown here or not, and a moved
+// post's old board. A Delete goes to every inbox any post was ever sent to, also
+// one that stopped following or got blocked. So a post only goes to an inbox that
+// fits on that list (fedi_reached); `added` is who is new on it.
+async function audiences(env, sending, blocked) {
   const database = db(env);
-  const [followers, writers] = await database.batch([
+  const [followers, writers, known] = await database.batch([
     database.prepare("SELECT DISTINCT board, inbox FROM fedi_followers LIMIT 5000"),
     database.prepare(
       "SELECT DISTINCT r.root_post_id AS root, COALESCE(a.shared_inbox, a.inbox) AS inbox FROM fedi_remote_posts r JOIN fedi_actors a ON a.id = r.actor_id " +
       "WHERE r.root_post_id IN (SELECT value FROM json_each(?)) LIMIT 1000",
     ).bind(JSON.stringify([...new Set(sending.map(({ rootId }) => rootId))])),
+    database.prepare("SELECT inbox FROM fedi_reached"),
   ]);
   const [byBoard, byRoot] = [grouped(followers.results ?? [], "board"), grouped(writers.results ?? [], "root")];
-  return ({ did, board, from, rootId }) => {
-    const following = byBoard.get(board) ?? [];
-    const before = did === "deleted" ? [...byBoard.values()].flat() : from === board ? [] : byBoard.get(from) ?? [];
-    return { following, others: [...before, ...(byRoot.get(rootId) ?? [])].filter((inbox) => !following.includes(inbox)) };
+  const reached = new Set((known.results ?? []).map((row) => row.inbox));
+  const before = [...reached];
+  const perSite = new Map();
+  const count = (inbox) => {
+    const site = siteOf(domainOf(inbox));
+    perSite.set(site, (perSite.get(site) ?? 0) + 1);
   };
+  before.forEach(count);
+  const added = [];
+  const mayGet = (inbox) => {
+    if (reached.has(inbox)) return true;
+    if (reached.size >= MAX_FOLLOWERS || (perSite.get(siteOf(domainOf(inbox))) ?? 0) >= MAX_INBOXES_PER_SITE) return false;
+    if (!safeRemoteUrl(inbox) || domainBlocked(blocked, domainOf(inbox))) return false;
+    reached.add(inbox);
+    count(inbox);
+    added.push(inbox);
+    return true;
+  };
+  const audienceOf = ({ did, board, from, rootId }) => {
+    const following = byBoard.get(board) ?? [];
+    if (did === "deleted") {
+      const group = following.filter((inbox) => reached.has(inbox));
+      return { following: group, others: before.filter((inbox) => !group.includes(inbox)) };
+    }
+    const more = [...(from === board ? [] : byBoard.get(from) ?? []), ...(byRoot.get(rootId) ?? [])];
+    return { following: following.filter(mayGet), others: more.filter((inbox) => !following.includes(inbox)).filter(mayGet) };
+  };
+  return { audiences: sending.map(audienceOf), added };
 }
 
 const fits = (activity) => JSON.stringify(activity).length <= MAX_ACTIVITY_CHARS;
@@ -204,12 +241,13 @@ export function boardAnnounce(origin, board, inner, key) {
 }
 
 function sendStatements(env, origin, blocked, { did, inner, board, key }, { following, others }) {
-  // Taking something back goes ahead of everything that waits.
-  const dueAt = did === "deleted" ? 0 : nowSeconds();
+  // Taking something back goes ahead of everything that waits, and to blocked
+  // servers too.
+  const [dueAt, skip] = did === "deleted" ? [0, NOBODY] : [nowSeconds(), blocked];
   const [group, announce, direct] = [boardActorId(origin, board), boardAnnounce(origin, board, inner, key), withContext(inner)];
   return [
-    deliveryStatement(env, blocked, announce, group, following, dueAt),
-    fits(direct) ? deliveryStatement(env, blocked, direct, String(inner.actor), others, dueAt) : deliveryStatement(env, blocked, announce, group, others, dueAt),
+    deliveryStatement(env, skip, announce, group, following, dueAt),
+    fits(direct) ? deliveryStatement(env, skip, direct, String(inner.actor), others, dueAt) : deliveryStatement(env, skip, announce, group, others, dueAt),
   ].filter(Boolean);
 }
 
@@ -279,14 +317,17 @@ async function reconcile(env, origin, blocked) {
     return { row, post, ...await decide(origin, row, post) };
   }));
   const sending = decided.flatMap(({ send }) => send ?? []);
-  const audienceOf = sending.length ? await audiences(env, sending) : null;
+  const to = sending.length ? await audiences(env, sending, blocked) : { audiences: [], added: [] };
   for (const { did } of sending) stats[did] += 1;
-  await database.batch(decided.flatMap(({ row, post, state, version, hash, send }) => {
+  const reached = to.added.length === 0 ? [] : [database.prepare(
+    "INSERT OR IGNORE INTO fedi_reached (inbox, since) SELECT value, ?1 FROM json_each(?2)",
+  ).bind(now, JSON.stringify(to.added))];
+  await database.batch(reached.concat(decided.flatMap(({ row, post, state, version, hash, send }) => {
     // Only what's out there gets a routine look; the rest waits for a trigger.
     const next = state === "live" ? now : null;
     if (!send) return database.prepare("UPDATE fedi_ledger SET checked_at = ?1 WHERE post_id = ?2 AND checked_at = ?3").bind(next, row.post_id, taken);
     return [
-      ...sendStatements(env, origin, blocked, send, audienceOf(send)),
+      ...sendStatements(env, origin, blocked, send, to.audiences[sending.indexOf(send)]),
       // Once a post is gone for good, so is the number of who wrote it.
       database.prepare(
         "UPDATE fedi_ledger SET state = ?1, content_hash = ?2, version = ?3, board = ?4, root_id = ?5, " +
@@ -294,8 +335,40 @@ async function reconcile(env, origin, blocked) {
         "author_id = (SELECT author_id FROM posts WHERE id = ?7) WHERE post_id = ?7",
       ).bind(state, hash, version, post?.board ?? row.board, post?.root_id ?? row.root_id, next, row.post_id, taken),
     ];
-  }));
+  })));
   return stats;
+}
+
+// --- taking everything back ----------------------------------------------------------
+
+/** The owner stops for good: every post that is out gets a Delete, then the module goes off. */
+export async function recallEverything(env) {
+  const database = db(env);
+  await database.batch([
+    saveSettingRow(database, RECALL_KEY, String(nowSeconds())),
+    database.prepare("UPDATE fedi_ledger SET checked_at = 0 WHERE state = 'live'"),
+  ]);
+}
+
+const recallLeft = (env) => db(env).prepare(
+  "SELECT (SELECT COUNT(*) FROM fedi_ledger WHERE checked_at IS NOT NULL) AS posts, " +
+  "(SELECT COUNT(*) FROM fedi_deliveries WHERE status IN ('queued', 'sending')) AS queued",
+).first();
+
+// The recall stays in force (its time moves along) until somebody switches the
+// module on again, so nothing goes out where the server's own variable keeps it on.
+async function finishRecall(env) {
+  const [{ posts, queued }, database, now] = [await recallLeft(env), db(env), nowSeconds()];
+  if (Number(queued)) return;
+  if (Number(posts)) {
+    // One that was just being sent when the recall started isn't due for a week.
+    await database.prepare("UPDATE fedi_ledger SET checked_at = 0 WHERE checked_at > 0").run();
+    return;
+  }
+  await database.batch([
+    database.prepare("UPDATE instance_modules SET enabled = 0, updated_at = ? WHERE id = ?").bind(now, FEDIVERSE_MODULE),
+    saveSettingRow(database, RECALL_KEY, String(now)),
+  ]);
 }
 
 export async function pruneFediverse(env) {
@@ -321,8 +394,12 @@ export async function sweepFediverse(env, chunks = 2) {
   await siteKey(env);
   // A chunk left "sending" by a Worker that died mid-send goes back in line.
   await db(env).prepare("UPDATE fedi_deliveries SET status = 'queued' WHERE status = 'sending' AND next_at < ?").bind(nowSeconds() - STUCK_SENDING).run();
-  await noteNewPosts(env);
+  const recalling = await isRecalling(env);
+  if (!recalling) await noteNewPosts(env);
   const blocked = await blockedDomains(env);
-  const changes = await reconcile(env, originOf(env), blocked);
-  return { live: true, ...changes, ...await deliverChunks(env, blocked, chunks) };
+  const wait = recalling && Number((await recallLeft(env)).queued) >= RECALL_QUEUE;
+  const changes = wait ? { created: 0, updated: 0, deleted: 0 } : await reconcile(env, originOf(env), blocked);
+  const sent = await deliverChunks(env, blocked, chunks);
+  if (recalling) await finishRecall(env);
+  return { live: true, ...changes, ...sent };
 }

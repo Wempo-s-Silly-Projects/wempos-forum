@@ -2027,7 +2027,7 @@
   "modules.label.emojiPicker": "எமோஜி தேர்வி",
   "modules.label.fediverse": "fediverse",
   "modules.desc.emojiPicker": "எழுதும் இடத்தில் எமோஜி, தோல் நிறம், பெருமிதக் கொடிகளைத் தேர்ந்தெடுக்க ஒரு 🙂 பொத்தான்.",
-  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to.",
+  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to. turning it off doesn't take back what's already out there.",
   "modules.label.pinOptions": "பின் விருப்பங்கள்",
   "modules.desc.pinOptions": "ஓர் இடுகையை ஒரு தேதி வரை அல்லது அதன் பலகையில் மட்டும் பின் செய்யுங்கள்; படித்து முடித்த இடுகைகளின் பின்னை மக்கள் தங்களுக்கு நீக்கிக்கொள்ளலாம்.",
   "modules.label.featuredLink": "இணைப்பு இடுகைகள்",
