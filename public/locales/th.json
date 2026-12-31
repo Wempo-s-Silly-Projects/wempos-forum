@@ -216,7 +216,6 @@
   "auth.lockedBodyServer": "คนที่ดูแลเซิร์ฟเวอร์ต้องตั้งค่า SETUP_SECRET และ PASSWORD_PEPPER ที่ถูกต้องในการตั้งค่าของเซิร์ฟเวอร์ก่อน จึงจะสร้างบัญชีเจ้าของคนแรกได้",
   "auth.lockedCode": "ฟอรัมนี้ต้องมี SETUP_SECRET ที่ยาวอย่างน้อย 32 ตัวอักษรและเดายาก เช่น ตัวอักษรและตัวเลขแบบสุ่ม เพิ่มได้ใน Cloudflare ที่การตั้งค่า Worker ของคุณ ใต้ \"Variables and Secrets\" แล้วโหลดหน้านี้ใหม่",
   "auth.lockedTitle": "การตั้งค่าครั้งแรกถูกล็อก",
-  "auth.ownerCreated": "สร้าง Wempo Account เจ้าของแล้ว!",
   "auth.ownerUsername": "ชื่อผู้ใช้ของเจ้าของ",
   "auth.password": "รหัสผ่าน",
   "auth.inviteCode": "โค้ดเชิญ",

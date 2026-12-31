@@ -216,7 +216,6 @@
   "auth.lockedBodyServer": "Wie ook al die bediener bestuur, moet geldige SETUP_SECRET- en PASSWORD_PEPPER-waardes in die bediener se instellings stel voordat die eerste eienaarsrekening geskep kan word.",
   "auth.lockedCode": "Hierdie forum het 'n SETUP_SECRET nodig wat minstens 32 karakters lank is en moeilijk is om te raai, soos lukrake letters en syfers. Voeg dit by in Cloudflare, in jou Worker se instellings onder \"Variables and Secrets\", en herlaai dan hierdie bladsy.",
   "auth.lockedTitle": "Eerste opstelling is gesluit",
-  "auth.ownerCreated": "Eienaar se Wempo-rekening geskep!",
   "auth.ownerUsername": "Eienaar se gebruikersnaam",
   "auth.password": "Wagwoord",
   "auth.inviteCode": "uitnodigingskode",

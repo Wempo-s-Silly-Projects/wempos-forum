@@ -60,7 +60,9 @@ export const countingRefusals = (signUp) => async (...given) => {
     return await signUp(...given);
   } catch (error) {
     const [day, reason] = [utcDay(), refusalReason(error)];
-    addCount(`signup:${day} ${reason}`, (database, times) => database.prepare(
+    // The page asks for a new session and tries again by itself, and only that second try says anything.
+    const isFirstTry = !new URL(given[0].url).searchParams.has("again");
+    if (reason !== "stale_page" || !isFirstTry) addCount(`signup:${day} ${reason}`, (database, times) => database.prepare(
       "INSERT INTO signup_refusals (day, reason, times) VALUES (?, ?, ?) ON CONFLICT(day, reason) DO UPDATE SET times = times + excluded.times",
     ).bind(day, reason, times));
     throw error;

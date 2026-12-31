@@ -20,7 +20,7 @@
 
 // The way in: signing in, a forgotten password, the code of two-step sign-in,
 // and the very first owner. Making an account is sign-up.js.
-import { api, setCsrfToken } from "../core/api.js";
+import { api } from "../core/api.js";
 import { arrive } from "../core/arrive.js";
 import { el, panel, setMessage } from "../core/dom.js";
 import { form, inputField, selectField } from "../core/forms.js";
@@ -128,7 +128,7 @@ const forgotPanel = () => panel({ icon: "key-round", text: t("auth.forgotTitle")
 ], t("auth.forgotSend")));
 
 const resetPanel = () => addStrengthMeter(panel({ icon: "key-round", text: t("auth.resetTitle") }, t("auth.resetBody"), form("password-reset", [
-  newPassword("reset-password", t("feed.newPassword"), setting("min_password_length")),
+  newPassword("reset-password", t("feed.newPassword")),
 ], t("auth.resetSave"))), "#reset-password");
 
 async function askForReset(_sent, text) {
@@ -190,7 +190,7 @@ function setupPanel(selfHosted) {
       options: [{ value: "", label: t("auth.forumLanguageAuto") }, ...LOCALES.map(({ code, name }) => ({ value: code, label: name }))],
     }),
     inputField({ id: "setup-username", name: "username", label: t("auth.ownerUsername"), autocomplete: "username", required: true, minlength: 3, maxlength: 24 }),
-    newPassword("setup-password", t("auth.password"), 12),
+    newPassword("setup-password", t("auth.password")),
     inputField({
       id: "setup-key", name: "setupKey", label: t("auth.setupSecret"), type: "password", autocomplete: "off", required: true, minlength: 32, maxlength: 4096,
       // A copy on its own server gets this from forumctl, not from Cloudflare.
@@ -214,14 +214,8 @@ function firstRun(setup) {
 async function setUp(_sent, text) {
   const fields = ["username", "password", "setupKey", "siteName", "locale"];
   const answer = await api("/api/setup", { method: "POST", body: Object.fromEntries(fields.map((name) => [name, text(name)])) });
-  // The forum's name and language come with the page, so those need a full load.
-  if (text("siteName").trim() || text("locale")) {
-    arrive(answer);
-    return;
-  }
-  setCsrfToken(answer?.csrfToken);
-  await navigate("/");
-  setMessage(t("auth.ownerCreated"));
+  // The forum's name, its language and what's switched on come with the page, so it's loaded again.
+  arrive(answer);
 }
 
 /** On home: how a guest comes in, or the first-run form when there's no owner yet. */

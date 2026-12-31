@@ -216,7 +216,6 @@
   "auth.lockedBodyServer": "Wie de server beheert, moet geldige waarden voor SETUP_SECRET en PASSWORD_PEPPER instellen in de serverinstellingen voordat het eerste eigenaarsaccount kan worden aangemaakt.",
   "auth.lockedCode": "Dit forum heeft een SETUP_SECRET nodig van minstens 32 tekens die moeilijk te raden is, zoals willekeurige letters en cijfers. Voeg hem toe in Cloudflare, in de instellingen van je Worker onder \"Variables and Secrets\", en laad deze pagina daarna opnieuw.",
   "auth.lockedTitle": "De eerste installatie is vergrendeld",
-  "auth.ownerCreated": "Wempo Account van de eigenaar aangemaakt!",
   "auth.ownerUsername": "Gebruikersnaam van de eigenaar",
   "auth.password": "Wachtwoord",
   "auth.inviteCode": "uitnodigingscode",

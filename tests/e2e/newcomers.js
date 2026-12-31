@@ -516,7 +516,11 @@ async function connect(person, who) {
   await person.context.route(/\/api\/auth\/(?:consent|register)$/, async (route) => {
     if (isClosed) return route.fulfill({ status: 403, contentType: "text/html", body: BLOCK_PAGE });
     if (!route.request().url().endsWith("consent")) return route.fallback();
-    const answer = await route.fetch();
+    // Browsers know every *.localhost, the computer's own name lookup doesn't always.
+    const url = new URL(route.request().url());
+    const { host } = url;
+    url.hostname = "127.0.0.1";
+    const answer = await route.fetch({ url: url.href, headers: { ...await route.request().allHeaders(), host } });
     return route.fulfill({ response: answer, json: { ...await answer.json(), country: who.country } });
   });
 }

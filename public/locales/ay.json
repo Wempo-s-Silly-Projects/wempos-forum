@@ -216,7 +216,6 @@
   "auth.lockedBodyServer": "Nayrïr uywir cuenta lurañkamax, servidor apnaqirix servidor wakicht'awinakan SETUP_SECRET ukat PASSWORD_PEPPER chiqa chimpunak wakicht'añapawa.",
   "auth.lockedCode": "this forum needs a SETUP_SECRET that's at least 32 characters long and hard to guess, like random letters and numbers. add it in Cloudflare, in your Worker's settings under Variables and Secrets, then reload this page.",
   "auth.lockedTitle": "Nayrïr wakicht'awix jist'antatawa",
-  "auth.ownerCreated": "Uywir Wempo Account luratawa!",
   "auth.ownerUsername": "Uywirin sutipa",
   "auth.password": "Imantat aru",
   "auth.inviteCode": "jawsawi codigo",

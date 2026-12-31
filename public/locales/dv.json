@@ -216,7 +216,6 @@
   "auth.lockedBodyServer": "ފުރަތަމަ އޯނަރު އެކައުންޓް އުފެއްދުމުގެ ކުރިން، ސާވަރު ހިންގާ މީހާ ސާވަރުގެ ސެޓިންގްސްގައި ސައްހަ SETUP_SECRET އާއި PASSWORD_PEPPER ވެލިއުތައް ސެޓްކުރަން ޖެހޭ.",
   "auth.lockedCode": "this forum needs a SETUP_SECRET that's at least 32 characters long and hard to guess, like random letters and numbers. add it in Cloudflare, in your Worker's settings under Variables and Secrets, then reload this page.",
   "auth.lockedTitle": "ފުރަތަމަ ފަހަރުގެ ސެޓަޕް ތަޅުލާފައި",
-  "auth.ownerCreated": "އޯނަރު Wempo Account އުފެއްދިއްޖެ!",
   "auth.ownerUsername": "އޯނަރުގެ ޔޫޒަރނޭމް",
   "auth.password": "ޕާސްވޯޑް",
   "auth.inviteCode": "ދަޢުވަތު ކޯޑު",

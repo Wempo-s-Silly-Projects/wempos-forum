@@ -216,7 +216,6 @@
   "auth.lockedBodyServer": "Pengelola server harus mengatur nilai SETUP_SECRET dan PASSWORD_PEPPER yang valid di pengaturan server sebelum akun pemilik pertama bisa dibuat.",
   "auth.lockedCode": "Forum ini butuh SETUP_SECRET yang minimal 32 karakter dan susah ditebak, misalnya huruf dan angka acak. Tambahkan di Cloudflare, di pengaturan Worker kamu di bagian \"Variables and Secrets\", lalu muat ulang halaman ini.",
   "auth.lockedTitle": "Penyiapan awal terkunci",
-  "auth.ownerCreated": "Wempo Account pemilik berhasil dibuat!",
   "auth.ownerUsername": "Nama pengguna pemilik",
   "auth.password": "Kata sandi",
   "auth.inviteCode": "kode undangan",

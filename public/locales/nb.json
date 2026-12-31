@@ -216,7 +216,6 @@
   "auth.lockedBodyServer": "Den som drifter serveren, må sette gyldige verdier for SETUP_SECRET og PASSWORD_PEPPER i serverinnstillingene før den første eierkontoen kan opprettes.",
   "auth.lockedCode": "Dette forumet trenger en SETUP_SECRET på minst 32 tegn som er vanskelig å gjette, for eksempel tilfeldige bokstaver og tall. Legg den til i Cloudflare, i innstillingene for Workeren din under «Variables and Secrets», og last så inn denne siden på nytt.",
   "auth.lockedTitle": "Førstegangsoppsettet er låst",
-  "auth.ownerCreated": "Eierkonto for Wempo opprettet!",
   "auth.ownerUsername": "Eierens brukernavn",
   "auth.password": "Passord",
   "auth.inviteCode": "invitasjonskode",

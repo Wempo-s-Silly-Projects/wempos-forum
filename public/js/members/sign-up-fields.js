@@ -26,20 +26,23 @@ import { setting } from "../core/site.js";
 
 export const MAX_PASSWORD = 128;
 
-export const newPassword = (id, label, minlength, name = "password") => inputField({
-  id, name, label, type: "password", autocomplete: "new-password", required: true, minlength, maxlength: MAX_PASSWORD,
-  description: t("auth.passwordRule", { min: minlength }),
-});
+/** A box for a new password, with this forum's own shortest length said under it. */
+export function newPassword(id, label, name = "password") {
+  const minlength = setting("min_password_length");
+  return inputField({
+    id, name, label, type: "password", autocomplete: "new-password", required: true, minlength, maxlength: MAX_PASSWORD,
+    description: t("auth.passwordRule", { min: minlength }),
+  });
+}
 
-export function signUpFields() {
+/** A box for a new member's name, with this forum's own rule under it. */
+export function newUsername(id) {
   const least = setting("min_username_length");
   const most = Math.max(least, setting("max_username_length"));
-  const shortest = setting("min_password_length");
-  return [
-    inputField({
-      id: "signup-username", name: "username", label: t("auth.username"), autocomplete: "username", required: true, minlength: least, maxlength: most,
-      pattern: "[A-Za-z0-9_]+", autocapitalize: "none", spellcheck: "false", description: t("auth.usernameRule", { min: least, max: most }),
-    }),
-    newPassword("signup-password", t("auth.password"), shortest),
-  ];
+  return inputField({
+    id, name: "username", label: t("auth.username"), autocomplete: "username", required: true, minlength: least, maxlength: most,
+    pattern: "[A-Za-z0-9_]+", autocapitalize: "none", spellcheck: "false", description: t("auth.usernameRule", { min: least, max: most }),
+  });
 }
+
+export const signUpFields = () => [newUsername("signup-username"), newPassword("signup-password", t("auth.password"))];

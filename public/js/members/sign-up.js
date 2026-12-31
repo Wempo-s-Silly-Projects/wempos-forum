@@ -71,18 +71,17 @@ function explain(field) {
     const { tooShort, tooLong, patternMismatch } = input.validity;
     if (tooShort || tooLong || patternMismatch) input.setCustomValidity(rule);
   };
-  input.addEventListener("input", (event) => {
-    if (input.name === "username" && !event.isComposing) {
-      const [tidy, at] = [tidyName(input.value), input.selectionStart];
-      if (tidy !== input.value) {
-        input.value = tidy;
-        input.setSelectionRange(at, at);
-      }
+  const read = () => {
+    const [tidy, at] = [input.name === "username" ? tidyName(input.value) : input.value, input.selectionStart];
+    if (tidy !== input.value) {
+      input.value = tidy;
+      input.setSelectionRange(at, at);
     }
     check();
-  });
-  // Letters picked from a list (Japanese, Chinese) are only there now.
-  input.addEventListener("compositionend", check);
+  };
+  input.addEventListener("input", (event) => (event.isComposing ? check() : read()));
+  // An accent typed with two keys, or letters picked from a list (Japanese, Chinese), are only there now.
+  input.addEventListener("compositionend", read);
   if (input.type === "password") input.after(showButton(input));
   return field;
 }
@@ -212,13 +211,13 @@ const STALE = ["session_expired", "csrf_stale"];
 
 /** Sends it. Somebody who took their time gets a new session and never notices. */
 async function register(body) {
-  const send = () => api("/api/auth/register", { method: "POST", body });
+  const send = (path) => api(path, { method: "POST", body });
   try {
-    return await send();
+    return await send("/api/auth/register");
   } catch (error) {
     if (!STALE.includes(error.code)) throw error;
     setCsrfToken((await api("/api/session"))?.csrfToken);
-    return send();
+    return send("/api/auth/register?again=1");
   }
 }
 

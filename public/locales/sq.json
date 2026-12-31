@@ -216,7 +216,6 @@
   "auth.lockedBodyServer": "Ai që drejton serverin duhet të konfigurojë vlera të vlefshme SETUP_SECRET dhe PASSWORD_PEPPER në cilësimet e serverit përpara se të krijohet llogaria e parë e pronarit.",
   "auth.lockedCode": "Këtij forumi i duhet një SETUP_SECRET me të paktën 32 shenja dhe i vështirë për t'u gjetur, për shembull shkronja dhe numra të rastësishëm. Shtoje në Cloudflare, te cilësimet e Worker-it tënd nën \"Variables and Secrets\", pastaj ringarko këtë faqe.",
   "auth.lockedTitle": "Konfigurimi i parë është i kyçur",
-  "auth.ownerCreated": "Wempo Account-i i pronarit u krijua!",
   "auth.ownerUsername": "Emri i përdoruesit të pronarit",
   "auth.password": "Fjalëkalimi",
   "auth.inviteCode": "kod ftese",

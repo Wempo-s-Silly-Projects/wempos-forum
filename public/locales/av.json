@@ -216,7 +216,6 @@
   "auth.lockedBodyServer": "Тӏоцебесеб бетӏерасул аккаунт гьабизе цебе, сервералъул бетӏерасе сервералъул низамалда бищунго тӏубараб SETUP_SECRET ва PASSWORD_PEPPER рекъезаризе ккола.",
   "auth.lockedCode": "this forum needs a SETUP_SECRET that's at least 32 characters long and hard to guess, like random letters and numbers. add it in Cloudflare, in your Worker's settings under Variables and Secrets, then reload this page.",
   "auth.lockedTitle": "first-time setup is locked",
-  "auth.ownerCreated": "owner Wempo Account created!",
   "auth.ownerUsername": "owner username",
   "auth.password": "password",
   "auth.inviteCode": "invite code",

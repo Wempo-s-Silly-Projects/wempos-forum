@@ -219,7 +219,6 @@
   "auth.lockedBodyServer": "Cel care administrează serverul trebuie să configureze în setările serverului valori valide pentru SETUP_SECRET și PASSWORD_PEPPER înainte de a se putea crea primul cont de proprietar.",
   "auth.lockedCode": "Forumul ăsta are nevoie de un SETUP_SECRET de cel puțin 32 de caractere și greu de ghicit, de exemplu litere și cifre la întâmplare. Adaugă-l în Cloudflare, în setările Worker-ului tău, la „Variables and Secrets”, apoi reîncarcă pagina.",
   "auth.lockedTitle": "Configurarea inițială este blocată",
-  "auth.ownerCreated": "Contul Wempo Account de proprietar a fost creat!",
   "auth.ownerUsername": "Numele de utilizator al proprietarului",
   "auth.password": "Parolă",
   "auth.inviteCode": "cod de invitație",

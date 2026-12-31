@@ -25,7 +25,7 @@ import { el, panel, setMessage } from "../core/dom.js";
 import { checkboxField, form, inputField, submitButton } from "../core/forms.js";
 import { t } from "../core/i18n.js";
 import { navigate } from "../core/router.js";
-import { moduleOptedIn, setting } from "../core/site.js";
+import { moduleOptedIn } from "../core/site.js";
 import { MAX_PASSWORD, newPassword } from "./sign-up-fields.js";
 
 
@@ -37,7 +37,7 @@ const currentPassword = (id, more = {}) => inputField({
 
 export const passwordPanel = () => panel({ icon: "key-round", text: t("feed.changePasswordTitle") }, t("feed.changePasswordNote"), form("password", [
   currentPassword("current-password", { minlength: 12 }),
-  newPassword("new-password", t("feed.newPassword"), setting("min_password_length"), "newPassword"),
+  newPassword("new-password", t("feed.newPassword"), "newPassword"),
 ], t("feed.updatePassword")));
 
 async function changePassword(_sent, text) {

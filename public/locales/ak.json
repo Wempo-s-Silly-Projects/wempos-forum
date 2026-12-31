@@ -216,7 +216,6 @@
   "auth.lockedBodyServer": "Ɛsɛ sɛ obi a ɔhwɛ server no so hyehyɛ SETUP_SECRET ne PASSWORD_PEPPER a ɛteɛ wɔ server no settings mu ansa na wɔayɛ wura account a edi kan no.",
   "auth.lockedCode": "this forum needs a SETUP_SECRET that's at least 32 characters long and hard to guess, like random letters and numbers. add it in Cloudflare, in your Worker's settings under Variables and Secrets, then reload this page.",
   "auth.lockedTitle": "Wɔato nhyehyɛe a edi kan no mu",
-  "auth.ownerCreated": "Wɔayɛ wura Wempo Account no!",
   "auth.ownerUsername": "Wura din",
   "auth.password": "Ahintasɛm",
   "auth.inviteCode": "nsato kood",

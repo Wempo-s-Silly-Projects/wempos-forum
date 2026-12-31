@@ -110,7 +110,7 @@ function recoverPage({ main }) {
     form("owner-recovery", [
       inputField({ id: "recovery-key", name: "key", label: t("ownership.recoveryKey"), type: "password", autocomplete: "off", required: true, maxlength: 512 }),
       inputField({ id: "recovery-username", name: "username", label: t("ownership.recoverUsername"), autocomplete: "username", required: true, maxlength: 24 }),
-      newPassword("recovery-password", t("feed.newPassword"), 12),
+      newPassword("recovery-password", t("feed.newPassword")),
     ], t("ownership.recover"))));
 }
 

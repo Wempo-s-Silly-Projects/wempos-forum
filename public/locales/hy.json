@@ -216,7 +216,6 @@
   "auth.lockedBodyServer": "Սերվերը վարողը պետք է սերվերի կարգավորումներում սահմանի վավեր SETUP_SECRET և PASSWORD_PEPPER արժեքներ, նախքան սեփականատիրոջ առաջին հաշվի ստեղծումը։",
   "auth.lockedCode": "Այս ֆորումին պետք է առնվազն 32 նիշանոց և դժվար գուշակելի SETUP_SECRET, օրինակ՝ պատահական տառեր և թվեր։ Ավելացրեք այն Cloudflare-ում՝ ձեր Worker-ի կարգավորումներում, «Variables and Secrets» բաժնում, ապա վերաբեռնեք այս էջը։",
   "auth.lockedTitle": "Առաջնային կարգավորումը կողպված է",
-  "auth.ownerCreated": "Սեփականատիրոջ Wempo Account-ը ստեղծված է։",
   "auth.ownerUsername": "Սեփականատիրոջ օգտանունը",
   "auth.password": "Գաղտնաբառ",
   "auth.inviteCode": "հրավերի կոդ",

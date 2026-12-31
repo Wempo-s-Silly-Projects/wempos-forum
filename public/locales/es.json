@@ -216,7 +216,6 @@
   "auth.lockedBodyServer": "Quien administre el servidor debe configurar valores válidos de SETUP_SECRET y PASSWORD_PEPPER en los ajustes del servidor antes de poder crear la primera cuenta de propietario.",
   "auth.lockedCode": "A este foro le falta un SETUP_SECRET de al menos 32 caracteres y difícil de adivinar, como letras y números al azar. Agrégalo en Cloudflare, en la configuración de tu Worker, en \"Variables and Secrets\", y luego recarga esta página.",
   "auth.lockedTitle": "La configuración inicial está bloqueada",
-  "auth.ownerCreated": "¡Cuenta Wempo de propietario creada!",
   "auth.ownerUsername": "Nombre de usuario del propietario",
   "auth.password": "Contraseña",
   "auth.inviteCode": "código de invitación",

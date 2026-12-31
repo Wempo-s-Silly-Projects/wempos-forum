@@ -29,6 +29,7 @@ import { refusalReason } from "../api/newcomers.js";
 import { tidyName } from "../public/js/members/sign-up.js";
 import { DEVICES, LANGUAGES, crowd, firstSet } from "./e2e/newcomers-people.js";
 import { NOW, forum } from "./helpers/forum.js";
+import worker from "../worker.js";
 import { LOCALES } from "../public/js/shared/locales.js";
 
 const DAY = 86_400;
@@ -87,6 +88,19 @@ test("refusals are counted as totals per day, with no trace of who it was", asyn
   assert.deepEqual(Object.keys(kept[0]).sort(), ["day", "reason", "times"]);
   const { refusals } = (await admin("admin/newcomers")).body;
   assert.deepEqual(refusals, [{ reason: "password", times: 6 }, { reason: "not_allowed", times: null }], "one refused person stays hidden");
+});
+
+test("a page that was open too long only counts when the second try fails too", async () => {
+  const { env, run } = await door();
+  const late = (path) => worker.fetch(new Request(`https://forum.test${path}`, {
+    method: "POST", headers: { origin: "https://forum.test", "content-type": "application/json" }, body: JSON.stringify(joining()),
+  }), env, { waitUntil() {} });
+  assert.ok((await late("/api/auth/register")).status >= 400);
+  await flushCounts(env);
+  assert.deepEqual(run("SELECT * FROM signup_refusals"), []);
+  assert.ok((await late("/api/auth/register?again=1")).status >= 400);
+  await flushCounts(env);
+  assert.deepEqual(run("SELECT reason, times FROM signup_refusals").map(({ reason, times }) => [reason, times]), [["stale_page", 1]]);
 });
 
 test("too young, a banned network and a banned account are one pile", () => {

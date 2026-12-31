@@ -216,7 +216,6 @@
   "auth.lockedBodyServer": "Sɛriwɛri tigi ka kan ka SETUP_SECRET ani PASSWORD_PEPPER ɲumanw labɛn sɛriwɛri ka labɛnniw kɔnɔ sani tigi ka konti fɔlɔ ka dilan.",
   "auth.lockedCode": "this forum needs a SETUP_SECRET that's at least 32 characters long and hard to guess, like random letters and numbers. add it in Cloudflare, in your Worker's settings under Variables and Secrets, then reload this page.",
   "auth.lockedTitle": "Labɛnni fɔlɔ sɔgɔlen don",
-  "auth.ownerCreated": "Tigi ka Wempo Account dilanna!",
   "auth.ownerUsername": "Tigi tɔgɔ",
   "auth.password": "Gundo daɲɛ",
   "auth.inviteCode": "weleli kodi",

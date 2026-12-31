@@ -26,7 +26,7 @@ import { api, setCsrfToken } from "../core/api.js";
 import { el, heading, panel, setMessage } from "../core/dom.js";
 import { inputField, submitButton } from "../core/forms.js";
 import { t, tPlain } from "../core/i18n.js";
-import { newPassword } from "./sign-up-fields.js";
+import { newPassword, newUsername } from "./sign-up-fields.js";
 
 const KEY = /^[A-Za-z0-9_-]{20,200}$/;
 
@@ -118,8 +118,8 @@ function setupPage({ main }) {
     return;
   }
   main.append(panel({ icon: "users", text: t("kids.setupTitle") }, t("kids.setupIntro"), ownForm([
-    inputField({ id: "kid-username", name: "username", label: t("auth.username"), autocomplete: "username", required: true, minlength: 3, maxlength: 24 }),
-    newPassword("kid-password", t("auth.password"), 12),
+    newUsername("kid-username"),
+    newPassword("kid-password", t("auth.password")),
   ], t("kids.setupSubmit"), async (text) => {
     const answer = await api("/api/auth/kid-setup", { method: "POST", body: { token, username: text("username"), password: text("password") } });
     setCsrfToken(answer?.csrfToken);

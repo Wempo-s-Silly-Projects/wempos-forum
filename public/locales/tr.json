@@ -216,7 +216,6 @@
   "auth.lockedBodyServer": "İlk sahip hesabı oluşturulmadan önce sunucuyu yöneten kişinin sunucu ayarlarında geçerli SETUP_SECRET ve PASSWORD_PEPPER değerlerini ayarlaması gerekir.",
   "auth.lockedCode": "Bu forumun en az 32 karakterlik ve tahmin edilmesi zor bir SETUP_SECRET değerine ihtiyacı var, mesela rastgele harfler ve rakamlar. Bunu Cloudflare'de, Worker'ının ayarlarında \"Variables and Secrets\" altına ekle, sonra bu sayfayı yenile.",
   "auth.lockedTitle": "İlk kurulum kilitli",
-  "auth.ownerCreated": "Sahip Wempo Account'u oluşturuldu!",
   "auth.ownerUsername": "Sahip kullanıcı adı",
   "auth.password": "Şifre",
   "auth.inviteCode": "davet kodu",
