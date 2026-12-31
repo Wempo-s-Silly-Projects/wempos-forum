@@ -1,0 +1,462 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// Saved pages of a dead forum -> the same batches as mybb.js and phpbb.js.
+//
+// Two rounds over the files. The first keeps facts only: who, when, where,
+// which save of a post is the one to use, and what a visitor could read. The
+// second reads the texts of the posts that may come, and nothing else. Emails
+// are thrown out here, before anything is handed on.
+import { attachmentParts, Batcher, DEFAULT_BATCH_SIZE, guestId, markupMissing, MemberBook, TopicOrderer } from "../common.js";
+import { closedBoardItem, closedPostItem } from "../privacy.js";
+import { bodyToMarkup } from "./body.js";
+import { DateBook, readZone, zoneFromClock } from "./dates.js";
+import { GenericReader } from "./engines/generic.js";
+import { ENGINES } from "./engines/index.js";
+import { parseHtml } from "./html-tree.js";
+import { CLOSED_DETAIL, NOT_SHOWN_DETAIL, scrubEmails, scrubPost, VisitorView } from "./private.js";
+
+export const NEVER_SAVED_DETAIL = "topic was never saved";
+export const PAGES_NEVER_SAVED_DETAIL = "pages of this topic were never saved";
+export const TAKEN_DOWN_DETAIL = "taken down on the old forum before the last save";
+export const ASKED_DETAIL = "left out because the person asked";
+export const NO_DATE_DETAIL = "the page doesn't say when";
+const UNSORTED = "unsorted";
+const SURE = 0.5;
+const NEWS_NAME = /announce|news|updates/i;
+
+const hostOf = (url) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+};
+const clean = (text) => scrubEmails(text ?? "").text.replace(/\s+/g, " ").trim();
+const byNumber = (a, b) => (/^\d+$/.test(a) && /^\d+$/.test(b) ? Number(a) - Number(b) : 0);
+
+/** Picks the reader for every page of the set: the one that is surest most often. */
+class Readers {
+  #votes = new Map();
+  #generic = new GenericReader();
+  #engine = null;
+
+  vote(page) {
+    for (const engine of ENGINES) {
+      const sure = engine.detect(page);
+      if (sure >= SURE) this.#votes.set(engine, (this.#votes.get(engine) ?? 0) + sure);
+    }
+    this.#generic.learn(page);
+  }
+
+  settle() {
+    this.#engine = [...this.#votes].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  }
+
+  get name() { return this.#engine?.id ?? "generic"; }
+
+  read(page) {
+    try {
+      return (this.#engine ?? this.#generic).read(page);
+    } catch {
+      return { kind: "other", broken: true }; // one odd page never stops the rest
+    }
+  }
+}
+
+/** Everything the first round learns. */
+class Facts {
+  boards = new Map(); // id -> { id, name, parentId, topicCount, postCount }
+  topics = new Map(); // id -> { id, title, boardId, pages, seen, postCount, pinned, locked, poll, posts, listed }
+  posts = new Map(); // id -> { id, topicId, number, author, rawAt, rawEdited, pageAt, zone, save, member, size, ... }
+  names = new Map(); // author id -> { name, at }
+  siteName = "";
+  counts = { pages: 0, topicPages: 0, boardPages: 0, signedIn: 0, broken: 0, otherSite: 0, unread: 0 };
+
+  board({ id, name, parentId, topicCount, postCount }, at) {
+    if (!id) return;
+    const known = this.boards.get(id) ?? { id, name: "", at: -1 };
+    const newer = (at ?? 0) >= known.at;
+    this.boards.set(id, {
+      ...known, name: (newer && name) || known.name || name || "", at: Math.max(known.at, at ?? 0),
+      parentId: parentId ?? known.parentId, topicCount: Math.max(topicCount ?? 0, known.topicCount ?? 0), postCount: Math.max(postCount ?? 0, known.postCount ?? 0),
+    });
+  }
+
+  topic(id) {
+    let topic = this.topics.get(id);
+    if (!topic) {
+      topic = { id, title: "", boardId: undefined, pages: 0, seen: new Set(), postCount: 0, at: -1, posts: new Map() };
+      this.topics.set(id, topic);
+    }
+    return topic;
+  }
+
+  /** What a page says about a topic. The newest page wins on title, board and state. */
+  aboutTopic({ id, title, boardId, page, pages, postCount, pinned, locked, poll, movedTo }, at) {
+    if (!id || (movedTo && movedTo !== id)) return null;
+    const topic = this.topic(id);
+    const when = at ?? 0;
+    if (when >= topic.at) {
+      if (title) topic.title = title;
+      if (boardId) topic.boardId = boardId;
+      if (pinned !== undefined) topic.pinned = pinned;
+      if (locked !== undefined) topic.locked = locked;
+      topic.at = when;
+    }
+    topic.title ||= title ?? "";
+    topic.boardId ??= boardId;
+    topic.poll ??= poll;
+    topic.pages = Math.max(topic.pages, pages ?? 0);
+    topic.postCount = Math.max(topic.postCount, postCount ?? 0);
+    if (page) topic.seen.add(page);
+    return topic;
+  }
+}
+
+/** Is save `a` the better one of a post? A visitor's always beats a member's:
+ *  it shows only what visitors saw. Then the newest, the author's last word. */
+function isBetter(a, b) {
+  if (a.member !== b.member) return !a.member;
+  return (a.pageAt ?? 0) > (b.pageAt ?? 0);
+}
+
+function noteZone(facts, page) {
+  const zone = facts.zone ? readZone(facts.zone) : null;
+  return zone ?? (facts.clock ? zoneFromClock(facts.clock, page.at) : null);
+}
+
+/** One topic page of the first round. */
+function takeTopicPage(all, facts, page, save, member) {
+  const topic = all.aboutTopic({ ...facts.topic, boardId: facts.board?.id }, page.at);
+  if (!topic) return;
+  const ids = [];
+  const zone = noteZone(facts, page);
+  for (const [index, post] of (facts.posts ?? []).entries()) {
+    if (!post.id || post.ignored) continue;
+    ids.push(post.id);
+    const found = {
+      id: post.id, topicId: topic.id, number: post.number, index, page: facts.topic.page ?? 1, author: post.author, rawAt: post.at, rawEdited: post.edited,
+      pageAt: page.at, zone, save, member, gone: post.deleted === true,
+    };
+    const known = all.posts.get(post.id);
+    if (!known || isBetter(found, known)) all.posts.set(post.id, found);
+    all.dates.note(post.at, page.at, topic.id, ids.length);
+    const { id, name } = post.author ?? {};
+    if (id && name && (all.names.get(id)?.at ?? -1) <= (page.at ?? 0)) all.names.set(id, { name, at: page.at ?? 0, joined: post.author.joined, zone, pageAt: page.at });
+  }
+  topic.views ??= [];
+  topic.views.push({ at: page.at ?? 0, page: facts.topic.page ?? 1, ids });
+}
+
+/** Posts an earlier save had and a later one of the same stretch doesn't: taken down. */
+function takenDown(topic, posts) {
+  const gone = new Set();
+  const views = (topic.views ?? []).filter(({ at, ids }) => at > 0 && ids.length > 1);
+  for (const late of views) {
+    const numbers = late.ids.map(Number);
+    const [low, high] = [Math.min(...numbers), Math.max(...numbers)];
+    const there = new Set(late.ids);
+    for (const early of views) {
+      if (early.at >= late.at) continue;
+      for (const id of early.ids) if (Number(id) > low && Number(id) < high && !there.has(id) && (posts.get(id)?.pageAt ?? 0) < late.at) gone.add(id);
+    }
+  }
+  return gone;
+}
+
+/** The posts of a topic in the forum's own order. */
+function inOrder(posts) {
+  const numbers = new Set(posts.map(({ number }) => number));
+  if (!numbers.has(undefined) && numbers.size === posts.length) return posts.toSorted((a, b) => a.number - b.number);
+  const dated = posts.every(({ at }) => at !== null);
+  return posts.toSorted((a, b) => (dated ? a.at - b.at : 0) || byNumber(a.id, b.id) || a.page - b.page || a.index - b.index);
+}
+
+/** Posts that share a minute get a second each, so their order stays. */
+function spread(posts) {
+  let last = null;
+  for (const post of posts) {
+    if (post.at !== null && last !== null && post.at <= last.at && post.at >= last.at - (last.at % 60) && post.unit !== "second") {
+      post.at = Math.min(last.at + 1, post.at - (post.at % 60) + 59);
+    }
+    if (post.at !== null) last = post;
+  }
+}
+
+/** Reads a set of saved pages. `open()` starts over from the first file each time. */
+export async function surveyPages(open, options = {}) {
+  const all = new Facts();
+  all.dates = new DateBook();
+  all.view = new VisitorView(options);
+  all.readers = new Readers();
+  const hosts = new Map();
+  let pages = 0;
+  for await (const page of open()) {
+    page.tree = parseHtml(page.html);
+    all.readers.vote(page);
+    const host = hostOf(page.url);
+    hosts.set(host, (hosts.get(host) ?? 0) + 1);
+    pages += 1;
+    options.onProgress?.({ step: "look", pages });
+  }
+  all.readers.settle();
+  all.engine = all.readers.name;
+  all.host = [...hosts].filter(([host]) => host !== "").sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
+  let save = -1;
+  for await (const page of open()) {
+    save += 1;
+    const host = hostOf(page.url);
+    if (host !== "" && host !== all.host) { all.counts.otherSite += 1; continue; }
+    page.tree = parseHtml(page.html);
+    const facts = all.readers.read(page) ?? { kind: "other" };
+    takePage(all, facts, page, save);
+    options.onProgress?.({ step: "read", pages: save + 1, total: pages, posts: all.posts.size });
+  }
+  settle(all, options);
+  return all;
+}
+
+function takePage(all, facts, page, save) {
+  const { counts } = all;
+  const member = facts.signedIn === true || facts.signedInUnsure === true;
+  counts.pages += 1;
+  if (facts.broken) counts.broken += 1;
+  if (member) counts.signedIn += 1;
+  all.siteName ||= facts.siteName ?? "";
+  if (facts.closed && !member) all.view.refused(facts.closed.what, facts.closed.id, page.at);
+  if (facts.board) {
+    const above = facts.parents?.at(-1);
+    all.board({ ...facts.board, ...(above ? { parentId: above.id } : {}) }, page.at);
+  }
+  (facts.parents ?? []).forEach((parent, i, row) => all.board({ ...parent, ...(i > 0 ? { parentId: row[i - 1].id } : {}) }, page.at));
+  for (const board of facts.boards ?? []) if (!board.link) all.board(board, page.at);
+  for (const listed of facts.topics ?? []) all.aboutTopic({ ...listed, boardId: listed.boardId ?? facts.board?.id }, page.at);
+  if (facts.kind === "board") counts.boardPages += 1;
+  if (facts.kind === "topic" && facts.topic?.id) {
+    counts.topicPages += 1;
+    if (!member && (facts.posts?.length ?? 0) > 0) all.view.read(facts.board?.id, facts.topic.id, page.at);
+    takeTopicPage(all, facts, page, save, member);
+  } else if (facts.kind === "other") counts.unread += 1;
+}
+
+/** After the first round: dates, order, and what may come. */
+function settle(all, { leaveOut = {}, keepTakenDown = false }) {
+  const people = new Set((leaveOut.members ?? []).map(String));
+  const names = new Set((leaveOut.names ?? []).map((name) => name.trim().toLowerCase()));
+  const asked = new Set((leaveOut.posts ?? []).map(String));
+  const idOf = new Map(); // a name that only one member id ever had
+  for (const [id, { name }] of all.names) idOf.set(name, idOf.has(name) ? null : id);
+  for (const post of all.posts.values()) {
+    const read = all.dates.read(post.rawAt, post.pageAt, post.zone);
+    Object.assign(post, { at: read?.at ?? null, unit: read?.unit, zoneSure: read?.exact === true, dateUnsure: read?.unsure === true });
+    all.topics.get(post.topicId)?.posts.set(post.id, post);
+    const { id, name = "", guest } = post.author ?? {};
+    post.authorId = id || (!guest && idOf.get(name)) || guestId(clean(name));
+  }
+  for (const topic of all.topics.values()) {
+    const gone = keepTakenDown ? new Set() : takenDown(topic, all.posts);
+    const boardId = topic.boardId ?? UNSORTED;
+    const open = all.view.topic(topic.id, topic.boardId);
+    topic.order = inOrder([...topic.posts.values()]);
+    spread(topic.order);
+    for (const post of topic.order) {
+      if (post.gone || gone.has(post.id)) post.why = "taken-down";
+      else if (asked.has(post.id) || people.has(post.authorId) || names.has((post.author?.name ?? "").trim().toLowerCase())) post.why = "asked";
+      else if (open === false) post.why = "closed";
+      else if (open === null) post.why = "not-shown";
+      else post.why = null;
+    }
+    topic.placeId = boardId;
+    // The first post that may come starts the topic.
+    topic.start = topic.order.find(({ why }) => why === null)?.id ?? null;
+    if (!topic.boardId && topic.order.length > 0) all.board({ id: UNSORTED, name: "unsorted" }, 0);
+  }
+}
+
+/** Boards whose posts wait for the owner's word: nothing shows a visitor could read them. */
+export function boardsToAsk(all) {
+  const ask = new Map();
+  for (const topic of all.topics.values()) {
+    const waiting = topic.order.filter(({ why }) => why === "not-shown").length;
+    if (waiting === 0) continue;
+    const known = ask.get(topic.placeId) ?? { id: topic.placeId, name: clean(all.boards.get(topic.placeId)?.name) || `Forum ${topic.placeId}`, topics: 0, posts: 0 };
+    ask.set(topic.placeId, { ...known, topics: known.topics + 1, posts: known.posts + waiting });
+  }
+  return [...ask.values()];
+}
+
+const OLD_PATHS = {
+  phpbb: [(t) => `/viewtopic.php?t=${t}`, (p) => `/viewtopic.php?p=${p}`],
+  mybb: [(t) => `/showthread.php?tid=${t}`, (p) => `/showthread.php?pid=${p}`],
+  vbulletin: [(t) => `/showthread.php?t=${t}`, (p) => `/showthread.php?p=${p}`],
+  smf: [(t) => `/index.php?topic=${t}.0`, (p) => `/index.php?msg=${p}`],
+  invision: [(t) => `/index.php?showtopic=${t}`, (p) => `/index.php?act=findpost&pid=${p}`],
+  xenforo: [(t) => `/threads/${t}/`, (p) => `/posts/${p}/`],
+};
+const oldPath = (engine, kind, id) => {
+  const make = OLD_PATHS[engine]?.[kind];
+  return make ? { oldPaths: [make(id)] } : {};
+};
+
+const WHY = {
+  "taken-down": { reason: "unsupported", detail: TAKEN_DOWN_DETAIL },
+  asked: { reason: "opted_out", detail: ASKED_DETAIL },
+};
+
+class Second {
+  constructor(all, options) {
+    this.all = all;
+    this.out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
+    this.members = new MemberBook();
+    this.orderer = new TopicOrderer();
+    this.places = new Set();
+    this.emails = 0;
+    for (const [id, known] of all.names) {
+      const name = clean(known.name) || `member ${id}`;
+      const joined = known.joined ? all.dates.read(known.joined, known.pageAt, known.zone)?.at : undefined;
+      this.members.add({ sourceId: id, displayName: name, sourceUsername: name, ...(joined ? { joinedAt: joined } : {}) });
+    }
+  }
+
+  placeName(id) { return clean(this.all.boards.get(id)?.name) || `Forum ${id}`; }
+
+  place(id) {
+    if (this.places.has(id)) return;
+    this.places.add(id);
+    const name = this.placeName(id);
+    const parentId = this.all.boards.get(id)?.parentId;
+    const isShown = parentId && this.all.view.board(parentId) !== false && this.all.boards.get(parentId)?.name;
+    this.out.place({ sourceId: id, name, kind: NEWS_NAME.test(name) ? "announcements" : "forum", ...(isShown ? { category: this.placeName(parentId) } : {}) });
+  }
+
+  /** The report's part that needs no texts. A closed board's topic titles stay out of it. */
+  listMissing() {
+    const { all, out } = this;
+    for (const [id, board] of all.boards) if (all.view.board(id) === false) out.missing(closedBoardItem(id, clean(board.name), CLOSED_DETAIL));
+    for (const topic of all.topics.values()) {
+      const place = this.placeName(topic.placeId);
+      for (const post of topic.order) {
+        if (post.why === "closed") out.missing(closedPostItem(post.id, place, CLOSED_DETAIL));
+        else if (post.why === "not-shown") out.missing(closedPostItem(post.id, place, NOT_SHOWN_DETAIL));
+        else if (post.why) out.missing({ kind: "post", ...WHY[post.why], sourceId: post.id, place });
+      }
+      const saved = topic.order.length;
+      const lost = Math.max(0, topic.postCount - saved);
+      if (saved === 0) out.missing({ kind: "topic", reason: "never_saved", sourceId: topic.id, place, detail: `${NEVER_SAVED_DETAIL}${lost ? ` (${lost} posts)` : ""}` });
+      else if (topic.pages > topic.seen.size) out.missing({ kind: "topic", reason: "never_saved", sourceId: topic.id, place, detail: `${PAGES_NEVER_SAVED_DETAIL}: ${topic.pages - topic.seen.size}${lost ? ` (${lost} posts)` : ""}` });
+      if (topic.poll && topic.start) out.missing({ kind: "other", reason: "poll", sourceId: topic.start, place, detail: clean(topic.poll).slice(0, 200) });
+    }
+  }
+
+  extras(topic) {
+    return { ...(topic.pinned ? { pinned: true } : {}), ...(topic.locked ? { locked: true } : {}), ...oldPath(this.all.engine, 0, topic.id) };
+  }
+
+  scrub(text) {
+    const { text: left, count } = scrubPost(text);
+    this.emails += count;
+    return left;
+  }
+
+  /** A post's text, from the page picked in the first round. */
+  post(known, post, topic, page) {
+    const { all, out } = this;
+    const id = known.id;
+    const place = this.placeName(topic.placeId);
+    this.place(topic.placeId);
+    const made = bodyToMarkup(post.body, { drop: post.drop, memberOnly: post.memberOnly, engine: all.engine, pageUrl: page.url });
+    const files = (post.attachments ?? []).map((file) => ({
+      id: String(file.id ?? file.url), filename: clean(file.name) || "file", size: 0, mime: file.image ? "image/jpeg" : "", url: file.url,
+    }));
+    const { images, missing } = attachmentParts(files, id, place);
+    const shown = { ...made, remoteImages: made.remoteImages.map((url) => clean(url)), embeds: made.embeds.map((url) => clean(url)) };
+    [...missing, ...markupMissing(shown, id, place)].forEach((item) => out.missing(item));
+    const isFirst = topic.start === id;
+    const body = this.scrub(made.text);
+    if (body === "" && images.length === 0 && !isFirst) {
+      out.missing({ kind: "post", reason: "empty_message", sourceId: id, place });
+      return;
+    }
+    if (known.at === null) out.missing({ kind: "other", reason: "unsupported", sourceId: id, place, detail: NO_DATE_DETAIL });
+    const edited = known.rawEdited ? all.dates.read(known.rawEdited, known.pageAt, known.zone)?.at : undefined;
+    const target = isFirst ? undefined : [...(post.quotes ?? []), ...(made.quotes ?? []).map(({ postId }) => postId)].find((to) => to && to !== id && to !== topic.start && topic.posts.get(to)?.why === null);
+    const authorId = this.members.use(known.authorId, clean(known.author?.name) || "Guest", out);
+    const createdAt = known.at ?? this.nearDate(topic, id);
+    const ready = {
+      sourceId: id, placeId: topic.placeId, authorId, createdAt, body, topicId: null, images, ...oldPath(all.engine, 1, id),
+      ...(edited && edited > createdAt ? { editedAt: edited } : {}), ...(target ? { replyToId: target } : {}),
+    };
+    this.orderer.add(topic.id, topic.start, ready, this.scrub(topic.title), this.extras(topic)).forEach((one) => out.post(one));
+  }
+
+  /** No date on the page: the post before it, else the one after. */
+  nearDate(topic, id) {
+    const at = topic.order.findIndex((post) => post.id === id);
+    const before = topic.order.slice(0, at).findLast((post) => post.at !== null);
+    return before?.at ?? topic.order.slice(at).find((post) => post.at !== null)?.at ?? 0;
+  }
+}
+
+/** The second round: batches for readForum(). */
+export async function* rescuedBatches(open, all, options = {}) {
+  const second = new Second(all, options);
+  second.listMissing();
+  let save = -1;
+  const done = new Set();
+  const wanted = new Set([...all.posts.values()].filter(({ why }) => why === null).map((post) => post.save));
+  for await (const page of open()) {
+    save += 1;
+    if (!wanted.has(save)) continue;
+    page.tree = parseHtml(page.html);
+    for (const post of all.readers.read(page)?.posts ?? []) {
+      const known = all.posts.get(post.id);
+      if (known?.save !== save || known.why !== null || done.has(post.id)) continue;
+      done.add(post.id);
+      second.post(known, post, all.topics.get(known.topicId), page);
+    }
+    options.onProgress?.({ step: "write", pages: save + 1, total: all.counts.pages, posts: done.size });
+    const full = second.out.take();
+    if (full) yield full;
+  }
+  all.emailsRemoved = second.emails;
+  const last = second.out.take(true);
+  if (last) yield last;
+}
+
+/** Counts for the owner's page. */
+export function coverage(all) {
+  const sum = { topics: 0, topicsListed: all.topics.size, posts: 0, promised: 0, closed: 0, waiting: 0, takenDown: 0, asked: 0, topicsNeverSaved: 0, datesUnsure: 0 };
+  for (const topic of all.topics.values()) {
+    const coming = topic.order.filter(({ why }) => why === null);
+    sum.posts += coming.length;
+    if (coming.length > 0) sum.topics += 1;
+    if (topic.order.length === 0) sum.topicsNeverSaved += 1;
+    sum.promised += Math.max(topic.postCount, topic.order.length);
+    for (const { why, dateUnsure } of topic.order) {
+      if (why === "closed") sum.closed += 1;
+      if (why === "not-shown") sum.waiting += 1;
+      if (why === "taken-down") sum.takenDown += 1;
+      if (why === "asked") sum.asked += 1;
+      if (why === null && dateUnsure) sum.datesUnsure += 1;
+    }
+  }
+  return { ...sum, engine: all.engine, siteName: clean(all.siteName), ask: boardsToAsk(all), ...all.counts };
+}
