@@ -36,15 +36,15 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{
-    div, prelude::*, px, size, App, Bounds, ClipboardItem, Context, FocusHandle, FontWeight, Image,
-    ImageFormat, ImageSource, KeyDownEvent, MouseButton, NavigationDirection, ScrollHandle, Window,
-    WindowAppearance, WindowBounds, WindowOptions,
+    div, point, prelude::*, px, size, App, Bounds, ClipboardItem, Context, FocusHandle, FontWeight,
+    Image, ImageFormat, ImageSource, KeyDownEvent, MouseButton, NavigationDirection, ScrollHandle,
+    Window, WindowAppearance, WindowBounds, WindowOptions,
 };
 use tokio::runtime::Runtime;
 use web_to_native::Value;
-use web_to_native_gpui::{Entered, Face, Screen, Show, TextBoxes, Touched};
+use web_to_native_gpui::{Entered, Face, Screen, Show, Spot, TextBoxes, Touched};
 use wempos_forum_core::session::ForumClient;
-use wempos_forum_core::{Ask, ForumError, Kept, Step, Timestamp};
+use wempos_forum_core::{Ask, ForumError, Frame, Kept, Room, Step, Timestamp};
 
 const FORUM: &str = "https://wempos-forum.com";
 const APP_ID: &str = "com.wempos-forum.desktop";
@@ -69,8 +69,10 @@ const MONO: &str = if cfg!(target_os = "macos") {
 } else {
     "DejaVu Sans Mono"
 };
-/// The website switches to its phone layout below this width too.
-const WIDE: f32 = 760.;
+/// As far as the edge a window opens and stops, at least.
+const SMALLEST: (f32, f32) = (360., 480.);
+const USUAL: (f32, f32) = (1320., 840.);
+const FRAMES: u8 = 4;
 const MINUTE: Duration = Duration::from_secs(60);
 
 /// A picture that is here, or None while it's on its way or isn't there.
@@ -80,7 +82,7 @@ type Gallery = Rc<RefCell<HashMap<String, Option<Arc<Image>>>>>;
 /// again, and none of that changes the post list.
 struct Drawn {
     dark: bool,
-    wide: bool,
+    room: Room,
     tree: Value,
 }
 
@@ -106,9 +108,21 @@ struct Forum {
 
 /// The app's own fonts by name, in the order of `FONTS`.
 fn faces() -> Vec<Face> {
-    let looks = [(FONT, false, false), (FONT, true, false), (FONT, false, true), (FONT, true, true), (ICON_FONT, false, false)];
+    let looks = [
+        (FONT, false, false),
+        (FONT, true, false),
+        (FONT, false, true),
+        (FONT, true, true),
+        (ICON_FONT, false, false),
+    ];
     let made = looks.into_iter().zip(FONTS);
-    made.map(|((family, bold, italic), bytes)| Face { family: family.into(), bold, italic, bytes }).collect()
+    made.map(|((family, bold, italic), bytes)| Face {
+        family: family.into(),
+        bold,
+        italic,
+        bytes,
+    })
+    .collect()
 }
 
 /// Where the reader's language and theme are kept.
@@ -160,7 +174,10 @@ impl Forum {
             drawn: None,
             pictures: Rc::new(RefCell::new(HashMap::from([(
                 CROWN.to_owned(),
-                Some(Arc::new(Image::from_bytes(ImageFormat::Svg, CROWN_ART.to_vec()))),
+                Some(Arc::new(Image::from_bytes(
+                    ImageFormat::Svg,
+                    CROWN_ART.to_vec(),
+                ))),
             )]))),
             wanted: Rc::default(),
             scroll: Rc::default(),
@@ -169,13 +186,38 @@ impl Forum {
             touched: Rc::default(),
             entered: Rc::default(),
             faces: Rc::new(faces()),
-            font: if cx.text_system().all_font_names().iter().any(|name| name == OWN_FONT) { OWN_FONT } else { FONT },
+            font: if cx
+                .text_system()
+                .all_font_names()
+                .iter()
+                .any(|name| name == OWN_FONT)
+            {
+                OWN_FONT
+            } else {
+                FONT
+            },
             focus: cx.focus_handle(),
         };
         window.focus(&forum.focus, cx);
         // A button that goes away after its click would take the keyboard along.
         cx.on_focus_lost(window, |this, window, cx| window.focus(&this.focus, cx))
             .detach();
+        cx.observe_window_bounds(window, |this, window, _| {
+            let (at, whole) = match window.window_bounds() {
+                WindowBounds::Windowed(at) => (at, false),
+                WindowBounds::Maximized(at) | WindowBounds::Fullscreen(at) => (at, true),
+            };
+            let at = [at.origin.x, at.origin.y, at.size.width, at.size.height];
+            let at = at.map(|side| f32::from(side).round() as i32);
+            this.app.keep_frame(Frame { at, whole });
+        })
+        .detach();
+        cx.on_release(|this, _| this.write_down()).detach();
+        cx.on_app_quit(|this, _| {
+            this.write_down();
+            async {}
+        })
+        .detach();
         cx.observe_window_appearance(window, |_, _, cx| cx.notify())
             .detach();
         let first = forum.app.start();
@@ -209,26 +251,35 @@ impl Forum {
                 Step::Ask(ask) => self.ask(ask, window, cx),
                 Step::Browse(url) => cx.open_url(url.as_str()),
                 Step::Copy(text) => cx.write_to_clipboard(ClipboardItem::new_string(text)),
-                Step::Top => {
-                    let page = format!("{}.", self.app.place());
-                    self.scroll
-                        .borrow_mut()
-                        .retain(|place, _| !place.starts_with(&page));
+                Step::Top(place) => {
+                    self.scroll.borrow_mut().remove(&place);
                 }
-                Step::Show { id, middle } => {
-                    self.show.replace(Some(Show { id, middle }));
+                Step::Show { id, spot } => {
+                    let spot = match spot {
+                        wempos_forum_core::Spot::Top => Spot::Top,
+                        wempos_forum_core::Spot::Middle => Spot::Middle,
+                        wempos_forum_core::Spot::Near => Spot::Near,
+                    };
+                    self.show.replace(Some(Show { id, spot }));
+                }
+                Step::Scroll { place, by } => {
+                    if let Some(part) = self.scroll.borrow().get(&place) {
+                        let (now, lowest) = (part.offset(), -part.max_offset().y);
+                        let y = now.y - part.bounds().size.height * by.clamp(-1e4, 1e4);
+                        part.set_offset(point(now.x, y.clamp(lowest.min(px(0.)), px(0.))));
+                    }
                 }
                 Step::Focus(name) => {
-                    if let Some(text_box) = self.boxes.borrow().get(name) {
-                        text_box.focus(window, cx);
-                    }
+                    focus_box(self.boxes.clone(), name, FRAMES, window, cx);
                 }
-                Step::Keep => {
-                    if let Err(error) = write_kept(self.app.kept()) {
-                        eprintln!("couldn't remember your language and theme: {error}");
-                    }
-                }
+                Step::Keep => self.write_down(),
             }
+        }
+    }
+
+    fn write_down(&self) {
+        if let Err(error) = write_kept(self.app.kept()) {
+            eprintln!("couldn't remember your settings: {error}");
         }
     }
 
@@ -290,7 +341,7 @@ impl Forum {
         wempos_forum_core::Window {
             now: Timestamp::now(),
             dark: self.dark(window),
-            wide: window.viewport_size().width >= px(WIDE),
+            room: Room::of(window.viewport_size().width.into()),
         }
     }
 
@@ -311,12 +362,12 @@ impl Render for Forum {
         let fresh = self
             .drawn
             .as_ref()
-            .is_some_and(|drawn| drawn.dark == dark && drawn.wide == look.wide);
+            .is_some_and(|drawn| drawn.dark == dark && drawn.room == look.room);
         if !fresh {
             window.set_window_title(&self.app.title());
             self.drawn = Some(Drawn {
                 dark,
-                wide: look.wide,
+                room: look.room,
                 tree: screens::posts::posts(Value::from_json(&self.app.view(&look))),
             });
         }
@@ -353,7 +404,7 @@ impl Render for Forum {
         let made = self
             .drawn
             .as_ref()
-            .map(|drawn| screen.draw(&drawn.tree, &self.app.place()));
+            .map(|drawn| screen.draw(&drawn.tree, "app"));
         self.fetch_pictures(cx);
         div()
             .size_full()
@@ -361,15 +412,39 @@ impl Render for Forum {
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 let key = &event.keystroke;
                 let held = key.modifiers;
-                if held.control || held.alt || held.platform || event.is_held {
-                    return;
-                }
-                let boxes = this.boxes.clone();
-                if boxes
+                let typing = this
+                    .boxes
                     .borrow()
                     .values()
-                    .any(|text_box| text_box.is_focused(window, cx))
-                {
+                    .any(|text_box| text_box.is_focused(window, cx));
+                if held.alt {
+                    let back = if this.app.right_to_left() {
+                        "right"
+                    } else {
+                        "left"
+                    };
+                    if key.key == back && !typing {
+                        this.act("back", &[], window, cx);
+                    }
+                    return;
+                }
+                // Ctrl, or Command on a Mac.
+                if held.secondary(cx) {
+                    match key.key.as_str() {
+                        "q" => cx.quit(),
+                        "w" if !this.app.is_reading() => window.remove_window(),
+                        name => this.act("held", &[Value::Text(name.into())], window, cx),
+                    }
+                    return;
+                }
+                let steady = matches!(
+                    key.key.as_str(),
+                    "up" | "down" | "pageup" | "pagedown" | "space"
+                );
+                if held.control || held.platform || (event.is_held && !steady) {
+                    return;
+                }
+                if typing {
                     if key.key == "escape" {
                         window.focus(&this.focus, cx);
                     }
@@ -397,6 +472,40 @@ impl Render for Forum {
     }
 }
 
+/// Puts the cursor in a text box. One that only comes with the next drawing
+/// isn't there yet, so this waits for it a few frames.
+fn focus_box(boxes: TextBoxes, name: &'static str, frames: u8, window: &mut Window, cx: &mut App) {
+    if let Some(text_box) = boxes.borrow().get(name) {
+        return text_box.focus(window, cx);
+    }
+    if frames > 0 {
+        window.on_next_frame(move |window, cx| focus_box(boxes, name, frames - 1, window, cx));
+    }
+}
+
+/// Where the window was the last time, if that is still on a screen.
+fn first_place(frame: Option<Frame>, cx: &App) -> WindowBounds {
+    let usual = Bounds::centered(None, size(px(USUAL.0), px(USUAL.1)), cx);
+    let Some(Frame { at, whole }) = frame else {
+        return WindowBounds::Windowed(usual);
+    };
+    let [left, top, width, height] = at.map(|side| px(side as f32));
+    let last = Bounds::new(
+        point(left, top),
+        size(width.max(px(SMALLEST.0)), height.max(px(SMALLEST.1))),
+    );
+    let seen = cx
+        .displays()
+        .iter()
+        .any(|screen| screen.bounds().contains(&last.center()));
+    let place = if seen { last } else { usual };
+    if whole {
+        WindowBounds::Maximized(place)
+    } else {
+        WindowBounds::Windowed(place)
+    }
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let forum = std::env::var("WEMPO_FORUM").unwrap_or_else(|_| FORUM.to_owned());
     let client = ForumClient::new(&forum)?;
@@ -407,10 +516,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if let Err(error) = cx.text_system().add_fonts(FONTS.map(Into::into).to_vec()) {
             eprintln!("the forum's own font didn't load, using another one: {error}");
         }
-        let bounds = Bounds::centered(None, size(px(1000.), px(760.)), cx);
         let options = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
-            window_min_size: Some(size(px(360.), px(480.))),
+            window_bounds: Some(first_place(read_kept().frame, cx)),
+            window_min_size: Some(size(px(SMALLEST.0), px(SMALLEST.1))),
             titlebar: Some(gpui::TitlebarOptions {
                 title: Some("Wempo's Forum".into()),
                 ..Default::default()

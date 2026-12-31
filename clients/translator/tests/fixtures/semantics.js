@@ -77,6 +77,6 @@ export function semantics(state) {
     el("p", { text: "hello" }), null, false, undefined, 0, "", [["nested", [el("b", {}, 5)]]],
     people.map(label).map((name) => el("i", {}, name ?? "nobody")),
     state.missing?.deeper?.still ?? "fine", state.missing.length,
-    el("button", { on: { click: () => act.go(when.id, LIMIT, { items }), press: () => { act.one(); act.two(when["id"]); } } }, "go"),
+    el("button", { on: { click: () => act.go(when.id, LIMIT, { items }), contextmenu: () => { act.one(); act.two(when["id"]); } } }, "go"),
     el("pre", { data: { pairs: values.map((left) => values.map((right) => pairs(left, right))), alone: values.map(alone), words: words.map((word) => texts(word)), lists: lists(items) } }));
 }

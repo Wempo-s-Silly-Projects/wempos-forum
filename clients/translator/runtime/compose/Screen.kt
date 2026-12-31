@@ -20,11 +20,15 @@
 
 package webtonative
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -55,6 +59,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -136,6 +141,7 @@ class Screen(
     const val LETTER_MS = 45L
     const val WAVE_LETTER_MS = 30L
     const val WAVE_MS = 600L
+    const val RISE_MS = 280
   }
 
   /** What text takes over from the pieces around it. */
@@ -397,9 +403,9 @@ class Screen(
         for (child in children) {
           val own = styleOf(child)
           var place = Modifier.align(middle)
-          own.grow?.let { place = place.weight(it) }
+          own.grow?.let { place = place.weight(it, fill = room.wide) }
           own.maxWidth?.let { place = place.widthIn(max = it.dp) }
-          Piece(child, place, words, Room(wide = own.grow != null || own.width != null, tall = own.height != null))
+          Piece(child, place, words, Room(wide = (own.grow != null && room.wide) || own.width != null, tall = own.height != null))
         }
       }
       return
@@ -415,9 +421,9 @@ class Screen(
             Spacer(Modifier.width((own.width ?: 0f).dp))
             continue
           }
-          var place: Modifier = own.grow?.let { Modifier.weight(it) } ?: Modifier
+          var place: Modifier = own.grow?.let { Modifier.weight(it, fill = room.wide) } ?: Modifier
           own.maxWidth?.let { place = place.widthIn(max = it.dp) }
-          Piece(child, place, words, Room(wide = own.grow != null || own.width != null, tall = own.height != null))
+          Piece(child, place, words, Room(wide = (own.grow != null && room.wide) || own.width != null, tall = own.height != null))
         }
       }
       if (strip != null) Box(Modifier.matchParentSize()) { Piece(strip, Modifier.fillMaxHeight(), words, Room(wide = true, tall = true)) }
@@ -435,6 +441,12 @@ class Screen(
     share(piece)?.let { look = look.fillMaxWidth(it) }
     if (style.minHeight != null || style.maxHeight != null) look = look.heightIn((style.minHeight ?: 0f).dp, style.maxHeight?.dp ?: Dp.Unspecified)
     val (tilt, lift) = (style.tilt ?: 0f) to (style.lift ?: 0f)
+    if (props.field("data-enter").asText() == "rise") {
+      // From below the screen up to where it belongs.
+      val below = remember { Animatable(if (still) 0f else 1f) }
+      LaunchedEffect(Unit) { below.animateTo(0f, tween(RISE_MS, easing = EaseOut)) }
+      look = look.graphicsLayer { translationY = below.value * size.height }
+    }
     if (tilt != 0f || lift != 0f) look = look.graphicsLayer { rotationZ = tilt; translationY = lift.dp.toPx() }
     val tag = piece.field("tag").asText()
     if (tag == "h1" || tag == "h2" || tag == "h3") look = look.semantics { heading() }
@@ -449,8 +461,11 @@ class Screen(
       look = if (blur > 0f) look.dropShadow(shape, Shadow(radius = blur.dp, color = shadow, offset = DpOffset((style.shadowX ?: 0f).dp, (style.shadowY ?: 0f).dp)))
       else look.drawBehind { translate((style.shadowX ?: 0f).dp.toPx(), (style.shadowY ?: 0f).dp.toPx()) { drawOutline(shape.createOutline(size, layoutDirection, this), shadow) } }
     }
+    val held = piece.field("on").field("contextmenu").items()
     if (style.clip == true || calls.isNotEmpty() || tag == "img") look = look.clip(shape)
-    if (calls.isNotEmpty()) look = look.clickable(touch, indication = null, enabled = !disabled, role = Role.Button) { run(calls) }
+    // A long press is what the right mouse button is on a computer.
+    val hold = if (held.isEmpty()) null else ({ run(held) })
+    if (calls.isNotEmpty() || hold != null) look = look.combinedClickable(touch, indication = null, enabled = !disabled, role = if (tag == "button") Role.Button else null, onLongClick = hold) { run(calls) }
     style.background?.let { look = look.background(color(it), shape) }
     look = look.then(paper(style))
     val line = style.borderWidth ?: 0f
@@ -463,10 +478,14 @@ class Screen(
       val edge = (style.edgeWidth ?: 0f).dp
       look = look.drawBehind { edge(style, shape) }.padding(
         start = if (style.edge == "left") edge else line.dp, top = if (style.edge == "top") edge else line.dp,
-        end = line.dp, bottom = if (style.edge == "bottom") edge else line.dp,
+        end = if (style.edge == "right") edge else line.dp, bottom = if (style.edge == "bottom") edge else line.dp,
       )
     }
-    if (style.scroll == true) look = look.verticalScroll(rememberScrollState())
+    if (style.scroll == true || style.swipe == true) {
+      // A part that scrolls can say what's in it. Something else in it starts at the top.
+      val state = key(props.field("data-place").asText()) { rememberScrollState() }
+      look = if (style.swipe == true) look.horizontalScroll(state) else look.verticalScroll(state)
+    }
     return look
   }
 
@@ -509,6 +528,11 @@ class Screen(
     style.borderColor?.takeIf { line > 0f }?.let { shades ->
       if (style.dashed == true) dashed(shape, line, color(shades))
       else translate(line / 2, line / 2) { drawOutline(shape.createOutline(Size(size.width - line, size.height - line), layoutDirection, this), color(shades), style = Stroke(line)) }
+    }
+    if (style.edge == "right") {
+      val x = if (layoutDirection == LayoutDirection.Rtl) wide / 2 else size.width - wide / 2
+      drawLine(color, Offset(x, 0f), Offset(x, size.height), wide, pathEffect = if (style.edgeDashed == true) PathEffect.dashPathEffect(floatArrayOf(wide * 2, wide)) else null)
+      return
     }
     if (style.edge != "left") {
       val y = if (style.edge == "top") wide / 2 else size.height - wide / 2

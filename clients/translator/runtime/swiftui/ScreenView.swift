@@ -111,8 +111,16 @@ private struct PieceView: View {
     } else if style.flow == true {
       dressed(AnyView(written(flowing(piece, words.with(style, kit.fonts)), words.with(style, kit.fonts))))
     } else {
-      pressable(dressed(style.scroll == true ? AnyView(ScrollView { layout }) : AnyView(layout)))
+      pressable(dressed(scrolling))
     }
+  }
+
+  /// A part that scrolls can say what's in it. Something else in it starts at the top.
+  private var scrolling: AnyView {
+    let place = props.field("data-place").asText ?? ""
+    if style.scroll == true { return AnyView(ScrollView { layout }.id(place)) }
+    if style.swipe == true { return AnyView(ScrollView(.horizontal, showsIndicators: false) { layout }.id(place)) }
+    return AnyView(layout)
   }
 
   // MARK: Looks
@@ -263,8 +271,9 @@ private struct PieceView: View {
       HStack(alignment: style.align == "center" ? .center : style.align == "end" ? .bottom : .top, spacing: gap) {
         ForEach(children, id: \.offset) { at, one in
           let own = look(of: one)
-          child(one, wide: own.grow != nil, tall: style.align == nil && own.width != nil)
-            .frame(maxWidth: own.grow != nil ? .infinity : own.maxWidth.map { CGFloat($0) }, alignment: .leading)
+          let grows = own.grow != nil && wide
+          child(one, wide: grows, tall: style.align == nil && own.width != nil)
+            .frame(maxWidth: grows ? .infinity : own.maxWidth.map { CGFloat($0) }, alignment: .leading)
           if style.justify == "between" && at < children.count - 1 { Spacer(minLength: gap) }
         }
       }
@@ -301,7 +310,7 @@ private struct PieceView: View {
     let middle = style.justify == "center" && style.row == true ? HorizontalAlignment.center : .leading
     var made = AnyView(inside
       .padding(EdgeInsets(top: style.paddingTop ?? 0, leading: style.paddingLeft ?? 0, bottom: style.paddingBottom ?? 0, trailing: style.paddingRight ?? 0))
-      .padding(EdgeInsets(top: room("top", line), leading: room("left", line), bottom: room("bottom", line), trailing: line))
+      .padding(EdgeInsets(top: room("top", line), leading: room("left", line), bottom: room("bottom", line), trailing: room("right", line)))
       .frame(width: style.width.map { CGFloat($0) }, height: style.height.map { CGFloat($0) })
       .frame(maxWidth: wide && share(piece) == nil ? .infinity : nil, minHeight: style.minHeight.map { CGFloat($0) }, maxHeight: tall ? .infinity : style.maxHeight.map { CGFloat($0) },
              alignment: Alignment(horizontal: middle, vertical: style.minHeight == nil ? .top : .center)))
@@ -327,6 +336,7 @@ private struct PieceView: View {
     if let lift = style.lift { made = AnyView(made.offset(y: lift)) }
     if let share = style.opacity { made = AnyView(made.opacity(share)) }
     if let name = props.field("aria-label").asText { made = AnyView(made.accessibilityLabel(Text(verbatim: name))) }
+    if props.field("data-enter").asText == "rise" { made = AnyView(made.modifier(Rise())) }
     return ["h1", "h2", "h3"].contains(piece.field("tag").asText ?? "") ? AnyView(made.accessibilityAddTraits(.isHeader)) : made
   }
 
@@ -366,8 +376,13 @@ private struct PieceView: View {
 
   @ViewBuilder private func pressable(_ view: AnyView) -> some View {
     let calls = piece.field("on").field("click")
+    let held = piece.field("on").field("contextmenu")
     let disabled = props.field("disabled").truthy
-    if calls.items.isEmpty {
+    if !held.items.isEmpty {
+      // A long press is what the right mouse button is on a computer.
+      view.contentShape(Rectangle()).onTapGesture { run(calls) }.onLongPressGesture { run(held) }
+        .accessibilityAction { run(calls) }
+    } else if calls.items.isEmpty {
       view.opacity(disabled ? 0.6 : 1)
     } else {
       Button { run(calls) } label: { view }
@@ -376,6 +391,18 @@ private struct PieceView: View {
         .disabled(disabled)
         .opacity(disabled ? 0.6 : 1)
     }
+  }
+}
+
+/// `data-enter="rise"`: comes up from below the screen to where it belongs.
+private struct Rise: ViewModifier {
+  @Environment(\.accessibilityReduceMotion) private var still
+  @State private var here = false
+
+  func body(content: Content) -> some View {
+    content
+      .offset(y: here || still ? 0 : 700)
+      .onAppear { withAnimation(.easeOut(duration: 0.28)) { here = true } }
   }
 }
 
@@ -500,6 +527,12 @@ private struct SideEdge: View {
 
   var body: some View {
     Canvas { canvas, size in
+      if side == "right" {
+        let x = mirrored ? width / 2 : size.width - width / 2
+        let line = Path { $0.move(to: CGPoint(x: x, y: 0)); $0.addLine(to: CGPoint(x: x, y: size.height)) }
+        canvas.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: width, dash: dashed ? [width * 2, width] : []))
+        return
+      }
       if side != "left" {
         let y = side == "top" ? width / 2 : size.height - width / 2
         let line = Path { $0.move(to: CGPoint(x: 0, y: y)); $0.addLine(to: CGPoint(x: size.width, y: y)) }

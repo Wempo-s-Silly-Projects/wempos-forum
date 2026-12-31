@@ -46,7 +46,7 @@ pub mod text;
 pub mod thread;
 pub mod words;
 
-pub use app::{Answer, App, Ask, Kept, Step, Window};
+pub use app::{Answer, App, Ask, Frame, Kept, Room, Spot, Step, Window};
 pub use error::ForumError;
 pub use jiff::Timestamp;
 

@@ -47,6 +47,8 @@ pub const BOARDS: [(&str, &str, &str); 7] = [
 ];
 const BOTS: [&str; 2] = ["WemposClaude", "WempoGPT"];
 const PREVIEW_REPLIES: usize = 3;
+/// More than two lines of the list ever show.
+const GIST: usize = 240;
 const LINK_MAX: usize = 500;
 
 /// Everything around a post that decides how it looks.
@@ -299,8 +301,12 @@ pub fn card(post: &Value, look: &Look) -> Value {
     let decided = post["suggestionStatus"]
         .as_str()
         .filter(|_| post["board"] == "suggestions");
+    let blocks = read(body, reading);
+    let said = gist(&blocks);
+    let question = post["poll"]["question"].as_str().unwrap_or_default();
     json!({
         "id": post["id"],
+        "gist": if said.is_empty() { one_line(question) } else { said },
         "href": format!("/posts/{}", post["id"]),
         "author": byline(&post["author"], look),
         "ago": ago,
@@ -313,7 +319,7 @@ pub fn card(post: &Value, look: &Look) -> Value {
         "decided": decided,
         "featured": featured(post, look.site),
         "notice": notice(post, look.words),
-        "blocks": read(body, reading),
+        "blocks": blocks,
         // Only a list folds a long post, and only a list brings the newest replies.
         "long": post["latestReplies"].is_array() && is_long(body),
         "inReplyTo": in_reply_to(post, look.words),
@@ -329,6 +335,26 @@ pub fn card(post: &Value, look: &Look) -> Value {
         "viewHeat": heat(views.unwrap_or_default() as f64, "topic_views", look.site),
         "replies": whole(&post["replyCount"]),
     })
+}
+
+/// What a post says, in one plain line for a list.
+fn gist(blocks: &Value) -> String {
+    let texts = blocks.as_array().into_iter().flatten().flat_map(|block| {
+        let lines = block["lines"].as_array().into_iter().flatten();
+        let parts = lines.flat_map(|parts| {
+            parts
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|part| &part["text"])
+                .chain([&Value::Null])
+        });
+        std::iter::once(&block["text"]).chain(parts)
+    });
+    // An empty text stands between two lines.
+    let whole: String = texts.map(|text| text.as_str().unwrap_or(" ")).collect();
+    let words: Vec<&str> = whole.split_whitespace().collect();
+    words.join(" ").chars().take(GIST).collect()
 }
 
 pub fn board_label(slug: &str, words: &Words) -> Option<String> {
@@ -398,6 +424,18 @@ mod tests {
             (&json!("3 votes"), &json!("closes in 3 hours"))
         );
         assert!(!made.to_string().contains("duck"));
+        let said = |body: &str| {
+            draw(
+                json!({ "id": 7, "body": body, "poll": { "question": "soup?" } }),
+                "",
+            )["gist"]
+                .clone()
+        };
+        assert_eq!(
+            said("# hi\n**all** of [you](https://a.example)\n- one\n- two"),
+            "hi all of you one two"
+        );
+        assert_eq!(said(""), "soup?", "a poll without words says its question");
     }
 
     #[test]

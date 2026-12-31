@@ -50,6 +50,13 @@ impl Keys {
             "j" => Some("nextCard"),
             "k" => Some("cardBefore"),
             "escape" => Some("close"),
+            "down" => Some("nextPost"),
+            "up" => Some("postBefore"),
+            "pagedown" | "space" => Some("pageDown"),
+            "pageup" => Some("pageUp"),
+            "home" => Some("toStart"),
+            "end" => Some("toEnd"),
+            "f5" => Some("refresh"),
             _ => None,
         }
     }

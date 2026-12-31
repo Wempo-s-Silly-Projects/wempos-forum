@@ -435,7 +435,7 @@ SPDX-License-Identifier = "AGPL-3.0-or-later"
 
 # Our own drawings for the native apps: the crown and the W on the badge.
 [[annotations]]
-path = ["clients/screens/art/*", "clients/fonts/mark.svg"]
+path = ["clients/screens/art/*", "clients/fonts/*.svg"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 ItsWempo"
 SPDX-License-Identifier = "AGPL-3.0-or-later"

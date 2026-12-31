@@ -43,6 +43,10 @@ use crate::words::Words;
 const IDEAS: &str = "suggestions";
 const ONLINE_NAMES: usize = 12;
 const MOST_SEEN: usize = 300;
+const FEED: &str = "feed";
+/// How far a key scrolls, in heights of what's scrolled.
+const LINE: f32 = 0.12;
+const PAGE: f32 = 0.9;
 
 /// Something to ask the forum.
 #[derive(Debug, Clone, PartialEq)]
@@ -81,18 +85,72 @@ pub enum Step {
     /// In the reader's own browser.
     Browse(Url),
     Copy(String),
-    /// Show the start of the page that is open now.
-    Top,
-    /// Bring the piece with this `id` into the window, at its top or in the
-    /// middle.
+    /// Show the start of the part that scrolls with this name.
+    Top(String),
+    /// Bring the piece with this `id` into the window.
     Show {
         id: String,
-        middle: bool,
+        spot: Spot,
+    },
+    /// Move the part that scrolls with this name by so many of its own
+    /// heights; an endless number goes to its start or its end.
+    Scroll {
+        place: String,
+        by: f32,
     },
     /// Put the cursor in the text box with this name.
     Focus(&'static str),
     /// `kept()` changed: write it down for the next start.
     Keep,
+}
+
+/// Where a piece goes that comes into the window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Spot {
+    Top,
+    Middle,
+    /// It only moves as far as it takes to see all of it.
+    Near,
+}
+
+/// What fits next to each other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Room {
+    /// One thing at a time, with a bar at the bottom.
+    Phone,
+    /// The boards and one thing beside them.
+    Two,
+    /// The boards, the list and the open post.
+    Three,
+}
+
+impl Room {
+    /// The website switches to its phone layout below 760 too.
+    const TWO: f32 = 760.;
+    const THREE: f32 = 1120.;
+
+    pub fn of(width: f32) -> Self {
+        match width {
+            width if width >= Self::THREE => Self::Three,
+            width if width >= Self::TWO => Self::Two,
+            _ => Self::Phone,
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Phone => "phone",
+            Self::Two => "two",
+            Self::Three => "three",
+        }
+    }
+}
+
+/// Where a window was: left, top, width and height, and whether it was as big as the screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Frame {
+    pub at: [i32; 4],
+    pub whole: bool,
 }
 
 /// What the app remembers between two starts.
@@ -106,6 +164,7 @@ pub struct Kept {
     pub seen: Vec<(i64, i64)>,
     /// The shortcuts of one key are switched off.
     pub no_keys: bool,
+    pub frame: Option<Frame>,
 }
 
 /// What only the window knows.
@@ -114,7 +173,7 @@ pub struct Window {
     pub now: Timestamp,
     /// The computer's own look.
     pub dark: bool,
-    pub wide: bool,
+    pub room: Room,
 }
 
 /// What's open on top of the list.
@@ -202,6 +261,20 @@ impl App {
         &self.kept
     }
 
+    /// Where the window is now; it opens there the next time.
+    pub fn keep_frame(&mut self, frame: Frame) {
+        self.kept.frame = Some(frame);
+    }
+
+    /// A post or a search is open.
+    pub fn is_reading(&self) -> bool {
+        !self.pages.is_empty()
+    }
+
+    pub fn right_to_left(&self) -> bool {
+        self.words.right_to_left()
+    }
+
     pub fn title(&self) -> String {
         self.words.fill("shell.brand", &[])
     }
@@ -226,6 +299,11 @@ impl App {
         self.trouble = None;
         let menu = self.menu.take();
         match (name, text, id) {
+            // Where the keyboard opens a menu there is no mouse to close it with.
+            ("openMenu", _, Some(id)) => {
+                self.menu = Some(format!("held-{id}"));
+                vec![]
+            }
             ("toggleMenu", Some(wanted), _) => {
                 self.menu = (menu.as_deref() != Some(wanted)).then(|| wanted.to_owned());
                 vec![]
@@ -233,10 +311,50 @@ impl App {
             ("openBoard", board, _) => self.open(board.map(str::to_owned), false),
             ("openView", Some(view), _) => self.open(self.feed.board.clone(), view == "new"),
             ("openLink", Some(href), _) => self.follow(href),
+            ("pick", _, Some(id)) => self.pick(id),
+            ("nextPost" | "postBefore", ..) if window.room == Room::Three => {
+                self.step(name == "postBefore")
+            }
+            ("nextPost", ..) => self.scroll(window.room, LINE),
+            ("postBefore", ..) => self.scroll(window.room, -LINE),
+            ("pageDown", ..) => self.scroll(window.room, PAGE),
+            ("pageUp", ..) => self.scroll(window.room, -PAGE),
+            ("toEnd", ..) => self.scroll(window.room, f32::INFINITY),
+            ("toStart", ..) => self.scroll(window.room, f32::NEG_INFINITY),
+            // A key together with Ctrl or Command.
+            ("held", Some(key), _) => {
+                self.menu = menu;
+                match key {
+                    "f" | "k" => vec![Step::Focus("search")],
+                    "r" => self.refresh(window.room),
+                    "w" => {
+                        self.pages.pop();
+                        vec![]
+                    }
+                    number => self.numbered(number),
+                }
+            }
+            ("refresh", ..) => self.refresh(window.room),
             ("goOn", ..) => self.leaving.take().into_iter().map(Step::Browse).collect(),
             ("back", ..) => {
                 self.pages.pop();
                 vec![]
+            }
+            ("closePosts", ..) => {
+                while matches!(self.pages.last(), Some(Page::Post(_))) {
+                    self.pages.pop();
+                }
+                vec![]
+            }
+            ("closeSearch", ..) => {
+                self.pages.retain(|page| matches!(page, Page::Post(_)));
+                self.wanted.clear();
+                vec![]
+            }
+            ("startSearch", ..) => {
+                let mut steps = self.look_for("", self.site.is_on("search"), "", "");
+                steps.push(Step::Focus("search"));
+                steps
             }
             // The Escape key closes what's in front, one thing at a time.
             ("close", ..) => {
@@ -322,7 +440,11 @@ impl App {
                 vec![Step::Keep]
             }
             ("loadMore", ..) => {
-                if let Some(Page::Search(page)) = self.pages.last_mut() {
+                let search = self.pages.iter_mut().rev().find_map(|page| match page {
+                    Page::Search(page) => Some(page),
+                    Page::Post(_) => None,
+                });
+                if let Some(page) = search {
                     let more = page.load_more().map(Ask::Search);
                     return more.into_iter().map(Step::Ask).collect();
                 }
@@ -331,35 +453,135 @@ impl App {
                     .map(|more| Step::Ask(Ask::Posts(more)))
                     .collect()
             }
-            ("toTop", ..) => vec![Step::Top],
-            ("reload", ..) => match self.pages.last_mut() {
-                Some(Page::Post(page)) => {
-                    **page = Thread::new(page.id, None);
-                    vec![Step::Ask(Ask::Thread(page.id))]
-                }
-                Some(Page::Search(page)) => {
-                    let asked = page.start().map(Ask::Search);
-                    asked.into_iter().map(Step::Ask).collect()
-                }
-                None => vec![Step::Ask(Ask::Posts(self.feed.reload()))],
-            },
+            ("toTop", ..) => vec![Step::Top(FEED.into())],
+            ("reload", Some("post"), _) => self.reload_post(),
+            ("reload", ..) => self.reload_list(),
             ("toggleJumps", ..) => {
                 self.jumping = !self.jumping;
                 vec![]
             }
             // Keys that only mean something on the page of a post.
-            ("nextCard" | "cardBefore", ..) if self.post().is_none() => vec![],
-            _ if self.post().is_some() => self.act_on_page(name, id),
+            ("nextCard" | "cardBefore", ..) if self.post(window.room).is_none() => vec![],
+            _ if self.post(window.room).is_some() => self.act_on_page(name, id),
             _ => self.unknown(name),
         }
     }
 
-    /// The post whose page is in front.
-    fn post(&self) -> Option<&Thread> {
-        match self.pages.last()? {
-            Page::Post(page) => Some(page),
+    /// The posts and searches the reader sees, the one in front first. Only
+    /// where three fit is a search beside a post and not under it.
+    fn seen(&self, room: Room) -> impl Iterator<Item = &Page> {
+        let count = if room == Room::Three {
+            self.pages.len()
+        } else {
+            1
+        };
+        self.pages.iter().rev().take(count)
+    }
+
+    /// The post that is open.
+    fn post(&self, room: Room) -> Option<&Thread> {
+        self.seen(room).find_map(|page| match page {
+            Page::Post(page) => Some(&**page),
             Page::Search(_) => None,
+        })
+    }
+
+    /// The search that is open.
+    fn search(&self, room: Room) -> Option<&Search> {
+        self.seen(room).find_map(|page| match page {
+            Page::Search(page) => Some(page),
+            Page::Post(_) => None,
+        })
+    }
+
+    /// What the list of posts is, if the reader sees it: nothing covers it.
+    fn list(&self, room: Room) -> Option<Vec<&Value>> {
+        if let Some(search) = self.search(room) {
+            return Some(search.posts().collect());
         }
+        (room == Room::Three || self.pages.is_empty()).then(|| self.feed.posts.iter().collect())
+    }
+
+    /// Opens a post of the list beside it, instead of the one that was open.
+    fn pick(&mut self, id: i64) -> Vec<Step> {
+        while matches!(self.pages.last(), Some(Page::Post(_))) {
+            self.pages.pop();
+        }
+        self.open_post(id, None)
+    }
+
+    /// The post above or below the open one.
+    fn step(&mut self, back: bool) -> Vec<Step> {
+        let ids: Vec<i64> = self
+            .list(Room::Three)
+            .into_iter()
+            .flatten()
+            .map(id_of)
+            .collect();
+        let open = self.post(Room::Three).map(|page| page.id);
+        let at = ids.iter().position(|id| Some(*id) == open);
+        let next = match at {
+            None => ids.first(),
+            Some(at) if back => at.checked_sub(1).and_then(|at| ids.get(at)),
+            Some(at) => ids.get(at + 1),
+        };
+        let Some(&id) = next else { return vec![] };
+        let mut steps = self.pick(id);
+        steps.push(Step::Show {
+            id: format!("slip-{id}"),
+            spot: Spot::Near,
+        });
+        steps
+    }
+
+    /// Scrolls what the reader is reading: the open post, else the list.
+    fn scroll(&self, room: Room, by: f32) -> Vec<Step> {
+        let post = self.post(room).map(|page| self.post_place(page));
+        let place = post.unwrap_or_else(|| self.list_place(room));
+        vec![Step::Scroll { place, by }]
+    }
+
+    /// Ctrl+1 is everything, Ctrl+2 to Ctrl+8 are the boards.
+    fn numbered(&mut self, number: &str) -> Vec<Step> {
+        match number.parse::<usize>() {
+            Ok(1) => self.open(None, false),
+            Ok(number) => {
+                let board = number.checked_sub(2).and_then(|at| BOARDS.get(at));
+                board.map_or_else(Vec::new, |(id, ..)| {
+                    self.open(Some((*id).to_owned()), false)
+                })
+            }
+            Err(_) => vec![],
+        }
+    }
+
+    fn reload_post(&mut self) -> Vec<Step> {
+        let Some(page) = self.posts().next() else {
+            return vec![];
+        };
+        *page = Thread::new(page.id, None);
+        vec![Step::Ask(Ask::Thread(page.id))]
+    }
+
+    fn reload_list(&mut self) -> Vec<Step> {
+        for page in self.pages.iter_mut().rev() {
+            if let Page::Search(page) = page {
+                let asked = page.start().map(Ask::Search);
+                return asked.into_iter().map(Step::Ask).collect();
+            }
+        }
+        vec![Step::Ask(Ask::Posts(self.feed.reload()))]
+    }
+
+    /// Everything on the screen again.
+    fn refresh(&mut self, room: Room) -> Vec<Step> {
+        let list = self.list(room).is_some();
+        let post = self.post(room).is_some();
+        let mut steps = if list { self.reload_list() } else { vec![] };
+        if post {
+            steps.extend(self.reload_post());
+        }
+        steps
     }
 
     /// Somebody typed in a text box: which one, and what's in it now.
@@ -390,7 +612,7 @@ impl App {
 
     /// What only the page of one post can do.
     fn act_on_page(&mut self, name: &str, id: Option<i64>) -> Vec<Step> {
-        let Some(Page::Post(page)) = self.pages.last_mut() else {
+        let Some(page) = self.posts().next() else {
             return vec![];
         };
         let ask = |ask: Option<Ask>| ask.into_iter().map(Step::Ask).collect();
@@ -404,7 +626,7 @@ impl App {
             ("jumpToNew", _) => {
                 return vec![Step::Show {
                     id: "new".into(),
-                    middle: false,
+                    spot: Spot::Top,
                 }]
             }
             ("jumpTo", id) => id,
@@ -421,7 +643,7 @@ impl App {
     /// Where a post is on the website. On a post's page its replies have an
     /// address of their own.
     fn address(&self, id: i64) -> String {
-        let page = self.post().filter(|page| page.id != id);
+        let page = self.post(Room::Three).filter(|page| page.id != id);
         let on_page = page.filter(|page| page.replies.iter().any(|reply| id_of(reply) == id));
         on_page.map_or_else(
             || format!("/posts/{id}"),
@@ -429,14 +651,22 @@ impl App {
         )
     }
 
-    /// Which page is open. The window keeps each one scrolled where it was.
-    pub fn place(&self) -> String {
-        let depth = self.pages.len();
-        match self.pages.last() {
-            None => "feed".to_owned(),
-            Some(Page::Post(page)) => format!("post-{}-{depth}", page.id),
-            Some(Page::Search(page)) => format!("search-{}-{depth}", page.turn),
-        }
+    /// The name of the list for the window, which keeps each part of the
+    /// screen scrolled where it was.
+    fn list_place(&self, room: Room) -> String {
+        let search = self.search(room);
+        search.map_or_else(
+            || FEED.to_owned(),
+            |search| format!("search-{}", search.turn),
+        )
+    }
+
+    /// The name of an open post. The same one can be open twice, one under the
+    /// other.
+    fn post_place(&self, post: &Thread) -> String {
+        let is_it = |page: &Page| matches!(page, Page::Post(page) if std::ptr::eq(&**page, post));
+        let depth = self.pages.iter().position(is_it).unwrap_or_default();
+        format!("post-{}-{depth}", post.id)
     }
 
     fn remember(&mut self, post: i64, newest: i64) -> Option<i64> {
@@ -570,7 +800,7 @@ impl App {
         self.unfolded.clear();
         self.spoilers.clear();
         vec![
-            Step::Top,
+            Step::Top(FEED.into()),
             Step::Ask(Ask::Posts(self.feed.open(board, newest))),
         ]
     }
@@ -631,9 +861,11 @@ impl App {
     }
 
     fn open_post(&mut self, id: i64, reply: Option<i64>) -> Vec<Step> {
-        self.pages
-            .push(Page::Post(Box::new(Thread::new(id, reply))));
-        vec![Step::Top, Step::Ask(Ask::Thread(id))]
+        let page = Page::Post(Box::new(Thread::new(id, reply)));
+        self.pages.push(page);
+        let place = self.post(Room::Phone).map(|page| self.post_place(page));
+        let top = place.into_iter().map(Step::Top);
+        top.chain([Step::Ask(Ask::Thread(id))]).collect()
     }
 
     fn look_for(&mut self, words: &str, full: bool, since: &str, sort: &str) -> Vec<Step> {
@@ -642,7 +874,7 @@ impl App {
         self.wanted.clone_from(&page.query);
         let asked = page.start().map(Ask::Search);
         self.pages.push(Page::Search(page));
-        std::iter::once(Step::Top)
+        std::iter::once(Step::Top(self.list_place(Room::Phone)))
             .chain(asked.map(Step::Ask))
             .collect()
     }
@@ -753,6 +985,7 @@ impl App {
             text.replace("{total}", &page.replies.len().to_string())
         });
         json!({
+            "id": page.id,
             "status": if page.gone { "gone" } else { status },
             "message": message,
             "post": ready.then(|| self.draw(&page.post, window, None, None)),
@@ -781,11 +1014,8 @@ impl App {
 
     pub fn view(&self, window: &Window) -> Value {
         let (status, message) = self.feed.status.said();
-        let page = self.post();
-        let search = self.pages.last().and_then(|page| match page {
-            Page::Search(search) => Some(search),
-            Page::Post(_) => None,
-        });
+        let page = self.post(window.room);
+        let search = self.search(window.room);
         let found: Vec<Value> = search
             .iter()
             .flat_map(|search| search.posts())
@@ -797,7 +1027,7 @@ impl App {
             .feed
             .posts
             .iter()
-            .filter(|_| self.pages.is_empty())
+            .filter(|_| search.is_none() && (page.is_none() || window.room == Room::Three))
             .enumerate()
             .map(|(index, post)| self.draw(post, window, ideas.then_some(index + 1), None))
             .collect();
@@ -821,7 +1051,12 @@ impl App {
             "languages": Words::languages(),
             "rightToLeft": self.words.right_to_left(),
             "dark": self.dark(window.dark),
-            "wide": window.wide,
+            "wide": window.room != Room::Phone,
+            "room": window.room.name(),
+            "listPlace": self.list_place(window.room),
+            "pagePlace": page.map(|page| self.post_place(page)),
+            "deep": self.pages.iter().filter(|page| matches!(page, Page::Post(_))).count() > 1,
+            "held": self.held(window.room),
             "lively": self.site.is_on("fun"),
             "announcement": self.site.text("global_notice").trim(),
             "boards": boards,
@@ -846,6 +1081,38 @@ impl App {
             "foundPosts": found,
             "help": self.help,
             "keysOn": !self.kept.no_keys,
+        })
+    }
+
+    /// The post whose menu is open, for the right mouse button or a long press.
+    fn held(&self, room: Room) -> Value {
+        let Some(id) = self
+            .menu
+            .as_deref()
+            .and_then(|menu| menu.strip_prefix("held-")?.parse::<i64>().ok())
+        else {
+            return Value::Null;
+        };
+        let open = self.post(room);
+        let under = open.into_iter().flat_map(|page| page.under.values());
+        let on_page = open
+            .into_iter()
+            .flat_map(|page| std::iter::once(&page.post).chain(&page.replies));
+        let listed = self.list(room).into_iter().flatten();
+        let mut all = listed
+            .chain(on_page)
+            .chain(under.flat_map(|under| under.replies.iter().flatten()));
+        let Some(post) = all.find(|post| id_of(post) == id) else {
+            return Value::Null;
+        };
+        let name = post["author"]["username"].as_str();
+        json!({
+            "id": id,
+            "href": format!("/posts/{id}"),
+            "reply": !post["parent"].is_null(),
+            "open": open.is_some_and(|page| page.id == id),
+            "name": name,
+            "profile": name.map(|name| format!("/users/{name}")),
         })
     }
 
@@ -893,7 +1160,7 @@ impl App {
 fn show(id: i64, page: i64) -> Step {
     Step::Show {
         id: format!("post-{id}"),
-        middle: id != page,
+        spot: if id == page { Spot::Top } else { Spot::Middle },
     }
 }
 
@@ -934,12 +1201,19 @@ mod tests {
     const WINDOW: Window = Window {
         now: Timestamp::UNIX_EPOCH,
         dark: false,
-        wide: true,
+        room: Room::Two,
     };
 
     fn app() -> App {
         let origin = "https://forum.example".parse().expect("a url");
         App::new(origin, Kept::default(), vec!["en-US".into()])
+    }
+
+    /// What's in front in a window with room for one thing.
+    fn place(app: &App) -> String {
+        let view = app.view(&WINDOW);
+        let place = view["pagePlace"].as_str().or(view["listPlace"].as_str());
+        place.unwrap_or_default().to_owned()
     }
 
     fn browsed(steps: &[Step]) -> Option<&str> {
@@ -960,13 +1234,13 @@ mod tests {
             "/suggestions",
         ] {
             assert!(
-                matches!(follow(here)[..], [Step::Top, Step::Ask(Ask::Posts(_))]),
+                matches!(follow(here)[..], [Step::Top(_), Step::Ask(Ask::Posts(_))]),
                 "{here}"
             );
         }
         assert_eq!(
             follow("/posts/5#reply-9"),
-            [Step::Top, Step::Ask(Ask::Thread(5))]
+            [Step::Top("post-5-0".into()), Step::Ask(Ask::Thread(5))]
         );
         assert_eq!(
             browsed(&follow("/posts/new")),
@@ -1081,15 +1355,15 @@ mod tests {
             [Step::Keep, Step::Ask(Ask::Tags(5)), show(9, 5)],
             "it asks for the tags and shows the reply the link is about"
         );
-        assert_eq!(app.place(), "post-5-1");
+        assert_eq!(place(&app), "post-5-0");
         app.act("copyLink", &[json!(9)], &WINDOW);
         assert_eq!(app.address(9), "/posts/5#reply-9");
         open(&mut app, "/posts/9", post(9, &[]));
-        assert_eq!(app.place(), "post-9-2");
+        assert_eq!(place(&app), "post-9-1");
         app.act("close", &[], &WINDOW);
-        assert_eq!(app.place(), "post-5-1");
+        assert_eq!(place(&app), "post-5-0");
         app.act("back", &[], &WINDOW);
-        assert_eq!(app.place(), "feed");
+        assert_eq!(place(&app), "feed");
         assert!(app.view(&WINDOW)["thread"].is_null());
         assert_eq!(app.act("nextCard", &[], &WINDOW), []);
         assert!(app.view(&WINDOW)["trouble"].is_null());
@@ -1106,10 +1380,10 @@ mod tests {
         app.act("typed", &["search".into(), " soup ".into()], &WINDOW);
         assert_eq!(app.view(&WINDOW)["wanted"], " soup ", "it stays as typed");
         let steps = app.act("search", &[], &WINDOW);
-        let [Step::Top, Step::Ask(ask @ Ask::Search(_))] = &steps[..] else {
+        let [Step::Top(_), Step::Ask(ask @ Ask::Search(_))] = &steps[..] else {
             panic!("{steps:?}");
         };
-        assert_eq!(app.place(), "search-1-1");
+        assert_eq!(place(&app), "search-1");
         assert_eq!(app.view(&WINDOW)["search"]["status"], "loading");
         let found = json!({ "users": [], "replies": [], "posts": [{ "id": 7, "body": "soup" }] });
         app.receive(ask, Ok(Answer::Search(found)));
@@ -1183,10 +1457,113 @@ mod tests {
         app.act("key", &["x".into()], &WINDOW);
         assert_eq!(app.view(&WINDOW)["menu"], "browse", "x does nothing");
         app.act("key", &["escape".into()], &WINDOW);
-        assert_eq!(app.place(), "post-5-1");
+        assert_eq!(place(&app), "post-5-0");
         app.act("key", &["escape".into()], &WINDOW);
-        assert_eq!(app.place(), "feed");
+        assert_eq!(place(&app), "feed");
         assert_eq!(app.act("key", &["/".into()], &WINDOW), [], "switched off");
+    }
+
+    const BIG: Window = Window {
+        room: Room::Three,
+        ..WINDOW
+    };
+
+    fn with_posts(ids: &[i64]) -> App {
+        let mut app = app();
+        let posts = ids
+            .iter()
+            .map(|id| json!({ "id": id, "author": { "username": "Moss" } }));
+        let page = FeedPage {
+            posts: posts.collect(),
+            next_before: None,
+        };
+        let Some(Step::Ask(ask)) = app.act("openView", &["latest".into()], &BIG).pop() else {
+            panic!("nothing asked");
+        };
+        app.receive(&ask, Ok(Answer::Posts(page)));
+        app
+    }
+
+    #[test]
+    fn a_big_window_shows_the_list_beside_the_open_post() {
+        let mut app = with_posts(&[5, 6, 7]);
+        app.act("pick", &[json!(5)], &BIG);
+        app.act("pick", &[json!(6)], &BIG);
+        let view = app.view(&BIG);
+        assert_eq!(view["posts"].as_array().map(Vec::len), Some(3));
+        assert_eq!(
+            (&view["listPlace"], &view["pagePlace"]),
+            (&json!("feed"), &json!("post-6-0")),
+            "the next pick takes the place of the last"
+        );
+        assert_eq!(
+            app.view(&WINDOW)["posts"],
+            json!([]),
+            "in a smaller one it's covered"
+        );
+
+        let steps = app.act("key", &["down".into()], &BIG);
+        assert_eq!(
+            steps.last(),
+            Some(&Step::Show {
+                id: "slip-7".into(),
+                spot: Spot::Near
+            })
+        );
+        assert_eq!(
+            app.act("key", &["down".into()], &BIG),
+            [],
+            "that was the last one"
+        );
+        app.act("key", &["up".into()], &BIG);
+        assert_eq!(app.view(&BIG)["pagePlace"], "post-6-0");
+        assert_eq!(
+            app.act("key", &["end".into()], &BIG),
+            [Step::Scroll {
+                place: "post-6-0".into(),
+                by: f32::INFINITY
+            }]
+        );
+        assert_eq!(app.act("held", &["r".into()], &BIG).len(), 2, "both again");
+        app.act("held", &["w".into()], &BIG);
+        assert!(app.view(&BIG)["thread"].is_null());
+        assert_eq!(app.act("held", &["9".into()], &BIG), []);
+        app.act("held", &["3".into()], &BIG);
+        assert_eq!(app.view(&BIG)["board"], "game-dev");
+    }
+
+    #[test]
+    fn a_search_stays_in_the_list_while_you_read_what_it_found() {
+        let mut app = with_posts(&[5]);
+        let steps = app.act("openLink", &["/?q=soup".into()], &BIG);
+        let Some(Step::Ask(ask)) = steps.last() else {
+            panic!("{steps:?}")
+        };
+        let found = json!({ "users": [], "replies": [], "posts": [{ "id": 8 }, { "id": 9 }] });
+        app.receive(ask, Ok(Answer::Search(found)));
+        app.act("pick", &[json!(9)], &BIG);
+        let view = app.view(&BIG);
+        assert_eq!(
+            (&view["listPlace"], &view["pagePlace"]),
+            (&json!("search-1"), &json!("post-9-1"))
+        );
+        app.act("key", &["up".into()], &BIG);
+        assert_eq!(app.view(&BIG)["pagePlace"], "post-8-1");
+    }
+
+    #[test]
+    fn the_menu_of_a_post_knows_which_post() {
+        let mut app = with_posts(&[5, 6]);
+        app.act("openMenu", &[json!(6)], &BIG);
+        let held = app.view(&BIG)["held"].clone();
+        assert_eq!(
+            (&held["href"], &held["profile"]),
+            (&json!("/posts/6"), &json!("/users/Moss"))
+        );
+        app.act("close", &[], &BIG);
+        assert!(app.view(&BIG)["held"].is_null());
+        app.act("openMenu", &[json!(99)], &BIG);
+        assert!(app.view(&BIG)["held"].is_null(), "that one isn't here");
     }
 
     #[test]

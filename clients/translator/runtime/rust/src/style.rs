@@ -56,7 +56,7 @@ style! {
     floats: bool, top: f32, right: f32, bottom: f32, left: f32,
     tilt: f32, lift: f32, letter_spacing: f32, shadow_blur: f32, dashed: bool, edge: &'static str,
     edge_width: f32, edge_color: (u32, u32), edge_dashed: bool, rule_gap: f32, rule_width: f32, rule_color: (u32, u32),
-    dot_gap: f32, dot_size: f32, dot_color: (u32, u32), outline_width: f32, outline_color: (u32, u32),
+    dot_gap: f32, dot_size: f32, dot_color: (u32, u32), outline_width: f32, outline_color: (u32, u32), swipe: bool,
 }
 
 /// The look of `class="card quiet"`. As in CSS, the order of the rules counts,
@@ -72,7 +72,9 @@ pub fn style_while(classes: &str, rules: &[Rule], now: &[&str]) -> Style {
     let counts = |rule: &&Rule| names.contains(&rule.class);
     let first = rules.iter().filter(always);
     // `.button:hover` wins from `.quiet`, wherever they stand, as in CSS.
-    let then = rules.iter().filter(|rule| !always(rule) && now.contains(&rule.when));
+    let then = rules
+        .iter()
+        .filter(|rule| !always(rule) && now.contains(&rule.when));
     first
         .chain(then)
         .filter(counts)

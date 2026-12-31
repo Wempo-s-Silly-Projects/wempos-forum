@@ -36,7 +36,7 @@ data class Style(
   val lift: Float? = null, val letterSpacing: Float? = null, val shadowBlur: Float? = null, val dashed: Boolean? = null, val edge: String? = null,
   val edgeWidth: Float? = null, val edgeColor: Pair<Long, Long>? = null, val edgeDashed: Boolean? = null, val ruleGap: Float? = null, val ruleWidth: Float? = null,
   val ruleColor: Pair<Long, Long>? = null, val dotGap: Float? = null, val dotSize: Float? = null, val dotColor: Pair<Long, Long>? = null, val outlineWidth: Float? = null,
-  val outlineColor: Pair<Long, Long>? = null,
+  val outlineColor: Pair<Long, Long>? = null, val swipe: Boolean? = null,
 ) {
   /** This style with a later one on top, like two rules in one CSS file. */
   fun with(later: Style) = Style(
@@ -52,7 +52,7 @@ data class Style(
     later.lift ?: lift, later.letterSpacing ?: letterSpacing, later.shadowBlur ?: shadowBlur, later.dashed ?: dashed, later.edge ?: edge,
     later.edgeWidth ?: edgeWidth, later.edgeColor ?: edgeColor, later.edgeDashed ?: edgeDashed, later.ruleGap ?: ruleGap, later.ruleWidth ?: ruleWidth,
     later.ruleColor ?: ruleColor, later.dotGap ?: dotGap, later.dotSize ?: dotSize, later.dotColor ?: dotColor, later.outlineWidth ?: outlineWidth,
-    later.outlineColor ?: outlineColor,
+    later.outlineColor ?: outlineColor, later.swipe ?: swipe,
   )
 }
 

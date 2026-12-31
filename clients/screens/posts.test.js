@@ -40,7 +40,7 @@ const find = (piece, fits) => (typeof piece === "string" ? [] : [...(fits(piece)
 
 it("a card has what the website's card has", () => {
   for (const text of ["Demo forum", "snack night is on friday", "mossgoblin42", "certified swamp dweller", "OWNER", "3 hours ago", "soup or sandwich?", "67%", "3 votes", "closes in 3 hours",
-    "that's a snail", "stairs.example", "pixelpickle", "who's online", "recent activity", "newest"]) assert.ok(said.phone.toLowerCase().includes(text.toLowerCase()), text);
+    "that's a snail", "stairs.example", "pixelpickle", "recent activity", "newest"]) assert.ok(said.phone.toLowerCase().includes(text.toLowerCase()), text);
   assert.deepEqual(find(drawn.phone, ({ tag }) => tag === "img").map(({ props }) => props.src), ["art:crown", "/api/attachments/stairs?v=1", "/api/attachments/fish?v=1"]);
   assert.match(said.phone, /review/, "one still waits for a check, and says so");
 });
@@ -51,8 +51,8 @@ it("a closed spoiler doesn't say what's in it", () => {
 });
 
 it("the menus, the other states and the things on top", () => {
-  assert.match(said.desk, /leaderboard.*rules.*general chatter/s);
-  assert.match(said.arabic, /العربية/);
+  assert.match(said.desk, /general chatter.*leaderboard.*rules.*who's online.*Español/s);
+  assert.match(said.arabic, /المتصلون الآن/, "a phone has who's online in its menu");
   assert.equal(drawn.arabic.props.dir, "rtl");
   assert.match(said.failed, /no internet.*try again/s);
   assert.doesNotMatch(said.loading, /try again/);
@@ -72,6 +72,17 @@ it("a post on its own page has everything around it", () => {
   assert.equal(find(drawn.thread, ({ props }) => props.class?.includes("card-here")).length, 1);
   assert.match(said.lonely, /no replies yet/);
   assert.match(said.gone, /page not found/);
+});
+
+it("every device gets its own layout", () => {
+  const has = (tree, name) => find(tree, ({ props }) => props.class?.split(" ").includes(name)).length > 0;
+  for (const [name, layout] of Object.entries({ phone: ["bar"], thread: ["bar"], desk: ["side"], older: ["side"], big: ["side", "pile"], bigPost: ["side", "pile"], bigSearch: ["side", "pile"] })) {
+    assert.deepEqual(["bar", "side", "pile"].filter((part) => has(drawn[name], part)), layout, name);
+  }
+  assert.match(said.bigPost, /recent activity.*conversation.*2 hours ago/s, "the list stays beside the post");
+  assert.ok(has(drawn.hold, "sheet"), "holding a post on a phone opens a sheet");
+  assert.equal(find(drawn.bigPost, ({ props }) => props["data-at"] === "mouse").length, 1, "a right-click opens a menu at the mouse");
+  assert.equal(has(drawn.bigPost, "sheet"), false);
 });
 
 it("every icon is in the icon font", () => {

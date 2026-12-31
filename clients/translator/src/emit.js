@@ -37,7 +37,7 @@ const LOOPS = Object.freeze({ map: "map", filter: "filter", find: "find", some: 
 const MATH = Object.freeze({ floor: 1, ceil: 1, round: 1, abs: 1, min: 2, max: 2 });
 const TURN_INTO = Object.freeze({ String: "toText", Number: "toNumber", Boolean: "isTruthy" });
 /** What a piece can hear in an app. */
-const EVENTS = Object.freeze(["click", "input", "enter"]);
+const EVENTS = Object.freeze(["click", "contextmenu", "input", "enter"]);
 const TOOLS = new Set(["el", "act"]);
 
 export function emitModule(source, file, lang) {
@@ -214,7 +214,7 @@ export function emitModule(source, file, lang) {
       if (key !== "on") return value(part, own);
       if (part.type !== "ObjectExpression") stop("write on as { click: () => act.something(...) }", part);
       const strange = part.properties.find((event) => event.type !== "Property" || !EVENTS.includes(keyOf(event)));
-      if (strange) stop(`an app doesn't know "${strange.key?.name ?? strange.key?.value ?? "..."}": use click, input or enter`, strange);
+      if (strange) stop(`an app doesn't know "${strange.key?.name ?? strange.key?.value ?? "..."}": use click, contextmenu, input or enter`, strange);
       return object(part, own, handler);
     }) : lang.object([]);
     return lang.helper("el", [lang.text(tag.value), made, items(children, scope)]);

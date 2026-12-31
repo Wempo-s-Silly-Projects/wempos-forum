@@ -27,24 +27,32 @@ mod turned;
 mod typing;
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::rc::Rc;
+use std::time::Duration;
 
 use gpui::{
-    accesskit::Role, canvas, div, img, point, prelude::*, px, relative, rgba, AnyElement, App,
-    BoxShadow, Context, Div, FontStyle, FontWeight, HighlightStyle, Hsla, ImageSource,
-    InteractiveElement, InteractiveText, MouseButton, ObjectFit, ScrollHandle, SharedString, Stateful,
+    accesskit::Role, anchored, canvas, deferred, div, ease_out_quint, img, point, prelude::*, px,
+    relative, rgba, Animation, AnimationExt, AnyElement, App, BoxShadow, Context, Div, FontStyle,
+    FontWeight, HighlightStyle, Hsla, ImageSource, InteractiveElement, InteractiveText,
+    MouseButton, ObjectFit, Pixels, Point, ScrollHandle, SharedString, Stateful,
     StrikethroughStyle, StyleRefinement, StyledText, TextAlign, UnderlineStyle, Window,
 };
 use web_to_native::{style_while, Rule, Style, Value};
 
+use text_box::TextBoxPiece;
 pub use text_box::{TextBox, TextBoxes};
 pub use turned::Face;
-use text_box::TextBoxPiece;
-pub use typing::Entered;
 use turned::{Letters, Sheet, Turn};
+pub use typing::Entered;
 use typing::Typing;
+
+/// A piece of text with fewer letters mostly fits on a line of its own.
+const MAY_BREAK: usize = 40;
+
+/// How long a sheet takes to come up.
+const RISE: Duration = Duration::from_millis(280);
 
 /// Once when the app starts: the keys that work in a text box.
 pub fn init(cx: &mut App) {
@@ -81,18 +89,30 @@ pub struct Screen {
     pub on_act: OnAct,
 }
 
-/// The places of the button under the mouse and of the one being pressed.
+/// The places of the buttons under the mouse and of the one being pressed.
 #[derive(Default)]
 pub struct Touched {
-    over: Option<String>,
+    /// A button and the card it's on can both have the mouse on them.
+    over: HashSet<String>,
     down: Option<String>,
+    /// Where the last click was.
+    at: Point<Pixels>,
 }
 
-/// A piece by its `id`, at the top of the part that scrolls or in its middle.
+/// A piece by its `id`.
 #[derive(Clone)]
 pub struct Show {
     pub id: String,
-    pub middle: bool,
+    pub spot: Spot,
+}
+
+/// Where a piece goes that comes into the window.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Spot {
+    Top,
+    Middle,
+    /// It only moves as far as it takes to see all of it.
+    Near,
 }
 
 /// What a piece takes over from the ones around it.
@@ -106,6 +126,8 @@ struct Around {
     /// How the crooked piece around it lies.
     turn: Option<Turn>,
     typing: Option<Typing>,
+    /// It's in a row that is pushed along, so it keeps its size.
+    swiped: bool,
 }
 
 /// A text that is being put together out of a piece's words and spans.
@@ -146,16 +168,16 @@ impl Words {
 }
 
 /// `typed` is what's in a text box; it goes along as the last value.
-fn run(
-    calls: &Value,
-    typed: Option<Value>,
-    on_act: &OnAct,
-    window: &mut Window,
-    cx: &mut App,
-) {
+fn run(calls: &Value, typed: Option<Value>, on_act: &OnAct, window: &mut Window, cx: &mut App) {
     for call in calls.items() {
         if let Some(name) = call.field("do").as_text() {
-            let with: Vec<Value> = call.field("with").items().iter().cloned().chain(typed.clone()).collect();
+            let with: Vec<Value> = call
+                .field("with")
+                .items()
+                .iter()
+                .cloned()
+                .chain(typed.clone())
+                .collect();
             on_act(name, &with, window, cx);
         }
     }
@@ -185,9 +207,9 @@ impl Screen {
     fn style(&self, piece: &Value, place: &str) -> Style {
         let props = piece.field("props");
         let classes = props.field("class");
-        let mut style = classes
-            .as_text()
-            .map_or(Style::NONE, |classes| style_while(classes, self.styles, &self.now(place)));
+        let mut style = classes.as_text().map_or(Style::NONE, |classes| {
+            style_while(classes, self.styles, &self.now(place))
+        });
         // `style: { ... }` is for what only the data knows: one color of its own.
         let own = props.field("style");
         let color = |name: &str| own.field(name).as_text().and_then(hex);
@@ -204,7 +226,7 @@ impl Screen {
     /// What the mouse is doing with the piece at this place.
     fn now(&self, place: &str) -> Vec<&'static str> {
         let touched = self.touched.borrow();
-        let over = touched.over.as_deref() == Some(place);
+        let over = touched.over.contains(place);
         let down = touched.down.as_deref() == Some(place);
         let now = [over.then_some("hover"), (over && down).then_some("active")];
         now.into_iter().flatten().collect()
@@ -226,8 +248,12 @@ impl Screen {
             return self.text(words, place, around);
         }
         let props = piece.field("props");
+        // A part that scrolls can say what's in it. Something else in it starts at the top.
+        let named = props.field("data-place");
+        let place = named.as_text().unwrap_or(place);
         let style = self.style(piece, place);
         let tag = piece.field("tag");
+        let swiped = around.swiped;
         let around = Around {
             text_align: style.text_align.or(around.text_align),
             clamp: style.clamp.or(around.clamp),
@@ -235,11 +261,15 @@ impl Screen {
             scroll: around.scroll,
             turn: around.turn,
             typing: around.typing,
+            swiped: false,
         };
         let (tilt, lift) = (style.tilt.unwrap_or(0.), style.lift.unwrap_or(0.));
         let outer = around.turn.clone();
         let around = if tilt != 0. || lift != 0. {
-            Around { turn: Some(Turn::default()), ..around }
+            Around {
+                turn: Some(Turn::default()),
+                ..around
+            }
         } else {
             around
         };
@@ -268,12 +298,17 @@ impl Screen {
                 .into_any_element();
         }
         let marker = self.marker(&props, &around);
-        let handle = (style.scroll == Some(true)).then(|| {
+        let handle = (style.scroll == Some(true) || style.swipe == Some(true)).then(|| {
             let mut places = self.scroll.borrow_mut();
             places.entry(place.to_owned()).or_default().clone()
         });
         let around = Around {
-            scroll: handle.clone().or(around.scroll),
+            // What `show` looks for is further down or up, never beside.
+            scroll: handle
+                .clone()
+                .filter(|_| style.scroll == Some(true))
+                .or(around.scroll),
+            swiped: style.swipe == Some(true),
             ..around
         };
         let types = props.field("data-enter").as_text() == Some("type");
@@ -283,8 +318,18 @@ impl Screen {
             .iter()
             .enumerate()
             .map(|(index, child)| {
-                let typing = child.as_text().filter(|_| types).map(|text| self.entered.borrow_mut().typing(place, text));
-                self.piece(child, &format!("{place}.{index}"), Around { typing, ..around.clone() })
+                let typing = child
+                    .as_text()
+                    .filter(|_| types)
+                    .map(|text| self.entered.borrow_mut().typing(place, text));
+                self.piece(
+                    child,
+                    &format!("{place}.{index}"),
+                    Around {
+                        typing,
+                        ..around.clone()
+                    },
+                )
             })
             .collect();
 
@@ -296,7 +341,15 @@ impl Screen {
             made = made.occlude();
         }
         if let Some(handle) = &handle {
-            made = made.overflow_y_scroll().track_scroll(handle);
+            made = if style.swipe == Some(true) {
+                made.overflow_x_scroll()
+            } else {
+                made.overflow_y_scroll()
+            }
+            .track_scroll(handle);
+        }
+        if swiped {
+            made = made.flex_none().whitespace_nowrap();
         }
         if let Some(share) = props
             .field("style")
@@ -317,7 +370,27 @@ impl Screen {
         };
         let calls = piece.field("on").field("click");
         if tag.as_text() == Some("button") || !calls.items().is_empty() {
-            made = self.pressable(made, calls, props.field("disabled").truthy(), place, &style, &props);
+            // A card you can click is still a card for someone who can't see it.
+            if tag.as_text() != Some("article") {
+                made = made.role(Role::Button);
+            }
+            made = self.pressable(
+                made,
+                calls,
+                props.field("disabled").truthy(),
+                place,
+                &style,
+                &props,
+            );
+        }
+        let menu = piece.field("on").field("contextmenu");
+        if !menu.items().is_empty() {
+            let (on_act, touched) = (self.on_act.clone(), self.touched.clone());
+            made = made.on_mouse_down(MouseButton::Right, move |event, window, cx| {
+                touched.borrow_mut().at = event.position;
+                cx.stop_propagation();
+                run(&menu, None, &on_act, window, cx);
+            });
         }
         if let Some(name) = props.field("aria-label").as_text() {
             made = made.aria_label(name.to_owned());
@@ -338,7 +411,25 @@ impl Screen {
                 .into()
             });
         }
-        made.children(sheet).children(marker).children(children).into_any_element()
+        let made = made.children(sheet).children(marker).children(children);
+        if props.field("data-enter").as_text() == Some("rise") {
+            // From below the window up to where it belongs.
+            let rise = Animation::new(RISE).with_easing(ease_out_quint());
+            let name = SharedString::from(format!("{place}.rise"));
+            return made
+                .with_animation(name, rise, |made, share| made.bottom(relative(share - 1.)))
+                .into_any_element();
+        }
+        if props.field("data-at").as_text() == Some("mouse") {
+            // Beside the mouse, but never outside the window, and on top of everything.
+            let at = self.touched.borrow().at;
+            let beside = anchored()
+                .position(at)
+                .snap_to_window_with_margin(px(8.))
+                .child(made);
+            return deferred(beside).with_priority(1).into_any_element();
+        }
+        made.into_any_element()
     }
 
     /// Lies under the piece that `show` wants, to find out where it is.
@@ -355,7 +446,11 @@ impl Screen {
                 window.on_next_frame(move |window, _| {
                     let around = handle.bounds();
                     let room = (around.size.height - piece.size.height).max(px(0.));
-                    let space = if show.middle { room / 2. } else { px(0.) };
+                    let space = match show.spot {
+                        Spot::Top => px(0.),
+                        Spot::Middle => room / 2.,
+                        Spot::Near => (piece.top() - around.top()).clamp(px(0.), room),
+                    };
                     let offset = handle.offset();
                     let lowest = -handle.max_offset().y;
                     let y = offset.y + around.top() + space - piece.top();
@@ -379,22 +474,44 @@ impl Screen {
         let size = |size: Option<f32>| size.unwrap_or(0.);
         let shadow = color(style.shadow_color);
         let sheet = Sheet {
-            corners: [style.radius_top_left, style.radius_top_right, style.radius_bottom_right, style.radius_bottom_left].map(size),
+            corners: [
+                style.radius_top_left,
+                style.radius_top_right,
+                style.radius_bottom_right,
+                style.radius_bottom_left,
+            ]
+            .map(size),
             background: color(style.background),
             border: color(style.border_color)
                 .map(|color| (size(style.border_width), color, style.dashed == Some(true))),
             shadow: shadow.map(|color| (size(style.shadow_x), size(style.shadow_y), color)),
-            edge: style.edge.zip(color(style.edge_color)).map(|(side, color)| {
-                (side, (size(style.edge_width), color, style.edge_dashed == Some(true)))
-            }),
-            rules: color(style.rule_color).map(|color| (size(style.rule_gap), size(style.rule_width), color)),
-            dots: color(style.dot_color).map(|color| (size(style.dot_gap), size(style.dot_size), color)),
+            edge: style
+                .edge
+                .zip(color(style.edge_color))
+                .map(|(side, color)| {
+                    (
+                        side,
+                        (
+                            size(style.edge_width),
+                            color,
+                            style.edge_dashed == Some(true),
+                        ),
+                    )
+                }),
+            rules: color(style.rule_color)
+                .map(|color| (size(style.rule_gap), size(style.rule_width), color)),
+            dots: color(style.dot_color)
+                .map(|color| (size(style.dot_gap), size(style.dot_size), color)),
         };
         let (tilt, lift) = (size(style.tilt), size(style.lift));
         let turns = tilt != 0. || lift != 0.;
         let line = size(style.border_width);
         let side = |name: &str| {
-            if style.edge == Some(name) { size(style.edge_width) } else { line }
+            if style.edge == Some(name) {
+                size(style.edge_width)
+            } else {
+                line
+            }
         };
         let (top, right, bottom, left) = (side("top"), side("right"), side("bottom"), side("left"));
         let made = canvas(
@@ -402,7 +519,10 @@ impl Screen {
             move |inside, (), window, cx| {
                 // GPUI gives the room inside the border.
                 let from = inside.origin - point(px(left), px(top));
-                let whole = gpui::size(inside.size.width + px(left + right), inside.size.height + px(top + bottom));
+                let whole = gpui::size(
+                    inside.size.width + px(left + right),
+                    inside.size.height + px(top + bottom),
+                );
                 let bounds = gpui::Bounds::new(from, whole);
                 let Some(turn) = &turn else {
                     return sheet.paint_over(bounds, window, cx);
@@ -413,11 +533,24 @@ impl Screen {
                 sheet.paint(bounds, turn.get(), window, cx);
             },
         );
-        Some(made.absolute().top_0().left_0().size_full().into_any_element())
+        Some(
+            made.absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .into_any_element(),
+        )
     }
 
-    fn pressable(&self, piece: Stateful<Div>, calls: Value, disabled: bool, place: &str, style: &Style, props: &Value) -> Stateful<Div> {
-        let piece = piece.role(Role::Button);
+    fn pressable(
+        &self,
+        piece: Stateful<Div>,
+        calls: Value,
+        disabled: bool,
+        place: &str,
+        style: &Style,
+        props: &Value,
+    ) -> Stateful<Div> {
         if disabled {
             return piece.opacity(0.6);
         }
@@ -425,29 +558,61 @@ impl Screen {
         let classes = props.field("class");
         let reacts = |when: &str| {
             let names = classes.as_text().unwrap_or_default();
-            self.styles.iter().any(|rule| rule.when == when && names.split_whitespace().any(|name| name == rule.class))
+            self.styles.iter().any(|rule| {
+                rule.when == when && names.split_whitespace().any(|name| name == rule.class)
+            })
         };
-        let piece = if reacts("hover") || reacts("active") { self.touchable(piece, place) } else { piece };
-        let focused = style_while(classes.as_text().unwrap_or_default(), self.styles, &["focus"]);
-        let ring = focused.outline_color.map(|color| self.color(color)).zip(focused.outline_width);
+        let piece = if reacts("hover") || reacts("active") {
+            self.touchable(piece, place)
+        } else {
+            piece
+        };
+        let focused = style_while(
+            classes.as_text().unwrap_or_default(),
+            self.styles,
+            &["focus"],
+        );
+        let ring = focused
+            .outline_color
+            .map(|color| self.color(color))
+            .zip(focused.outline_width);
         let shadow = self.shadow(style);
+        let touched = self.touched.clone();
         piece
             .cursor_pointer()
             .tab_index(0)
             .focus_visible(move |look| match ring {
                 Some((color, width)) => {
-                    let ring = BoxShadow { color, offset: point(px(0.), px(0.)), blur_radius: px(0.), spread_radius: px(width), inset: false };
+                    let ring = BoxShadow {
+                        color,
+                        offset: point(px(0.), px(0.)),
+                        blur_radius: px(0.),
+                        spread_radius: px(width),
+                        inset: false,
+                    };
                     look.shadow(shadow.into_iter().chain([ring]).collect())
                 }
                 None => look.opacity(0.7),
             })
-            .on_click(move |_, window, cx| run(&calls, None, &on_act, window, cx))
+            .on_click(move |event, window, cx| {
+                // A button on a card that is a button itself only does its own thing.
+                cx.stop_propagation();
+                let mut now = touched.borrow_mut();
+                (now.down, now.at) = (None, event.position());
+                drop(now);
+                run(&calls, None, &on_act, window, cx);
+            })
     }
 
     /// Remembers that the mouse is on this piece or presses it, and draws it again.
     fn touchable(&self, piece: Stateful<Div>, place: &str) -> Stateful<Div> {
         let place = place.to_owned();
-        let (touched, down, up, out) = (self.touched.clone(), self.touched.clone(), self.touched.clone(), self.touched.clone());
+        let (touched, down, up, out) = (
+            self.touched.clone(),
+            self.touched.clone(),
+            self.touched.clone(),
+            self.touched.clone(),
+        );
         let pressed = place.clone();
         let release = |touched: &RefCell<Touched>, window: &mut Window| {
             if touched.borrow_mut().down.take().is_some() {
@@ -458,14 +623,17 @@ impl Screen {
             .on_hover(move |over, window, _| {
                 let mut touched = touched.borrow_mut();
                 if *over {
-                    touched.over = Some(place.clone());
-                } else if touched.over.as_deref() == Some(&place) {
-                    touched.over = None;
+                    touched.over.insert(place.clone());
+                } else {
+                    touched.over.remove(&place);
                 }
                 window.refresh();
             })
             .on_mouse_down(MouseButton::Left, move |_, window, _| {
-                down.borrow_mut().down = Some(pressed.clone());
+                // The button under the mouse hears it before the card around it.
+                down.borrow_mut()
+                    .down
+                    .get_or_insert_with(|| pressed.clone());
                 window.refresh();
             })
             .on_mouse_up(MouseButton::Left, move |_, window, _| release(&up, window))
@@ -516,20 +684,34 @@ impl Screen {
                 ""
             };
             let pieces = line.pieces.iter().enumerate().map(|(index, piece)| {
-                let word = !words.text[piece.clone()].trim_end().contains(' ');
+                let said = &words.text[piece.clone()];
+                let word = !said.trim_end().contains(' ');
+                // GPUI breaks a line of English wrong when it stands behind the mark. Without it only a
+                // bracket at the end of one is on the wrong side.
+                let mark = if said.len() < MAY_BREAK || sides::has_right(said) {
+                    mark
+                } else {
+                    ""
+                };
                 div()
                     .max_w_full()
                     .when(word, |piece| piece.whitespace_nowrap())
-                    .child(self.line(
-                        words.part(piece, mark),
-                        &format!("{place}.{row}.{index}"),
-                        // Letters that hang together can't be moved apart.
-                        &Around {
-                            letter_spacing: None,
-                            typing: around.typing.map(|typing| typing.part(&words.text, piece.start, mark)),
-                            ..around.clone()
-                        },
-                    ))
+                    // GPUI would count the lines of each piece on its own, and cut the wrong end off.
+                    .when(!one, |piece| piece.line_clamp(usize::MAX))
+                    .child(
+                        self.line(
+                            words.part(piece, mark),
+                            &format!("{place}.{row}.{index}"),
+                            // Letters that hang together can't be moved apart.
+                            &Around {
+                                letter_spacing: None,
+                                typing: around
+                                    .typing
+                                    .map(|typing| typing.part(&words.text, piece.start, mark)),
+                                ..around.clone()
+                            },
+                        ),
+                    )
             });
             let mut made = div().flex().min_h(relative(0.));
             made = if one {
@@ -561,16 +743,28 @@ impl Screen {
         let text = StyledText::new(words.text)
             .with_highlights(words.looks)
             .with_font_family_overrides(words.fonts);
-        if words.clicks.is_empty() && (around.turn.is_some() || spacing != 0. || around.typing.is_some()) {
+        if words.clicks.is_empty()
+            && (around.turn.is_some() || spacing != 0. || around.typing.is_some())
+        {
             let turn = around.turn.clone();
-            let letters = Letters { text, looks, turn, spacing, typing: around.typing, faces: self.faces.clone() };
+            let letters = Letters {
+                text,
+                looks,
+                turn,
+                spacing,
+                typing: around.typing,
+                faces: self.faces.clone(),
+            };
             if spacing >= 0. {
                 return letters.into_any_element();
             }
             // GPUI breaks lines as if the letters stood where they always do, so closer letters get a wider
             // box to break in. An average letter is a bit more than half as wide as the text size.
             const LETTER: f32 = 0.55;
-            return div().mr(relative(1. - 1. / (1. + spacing / LETTER))).child(letters).into_any_element();
+            return div()
+                .mr(relative(1. - 1. / (1. + spacing / LETTER)))
+                .child(letters)
+                .into_any_element();
         }
         if words.clicks.is_empty() {
             return text.into_any_element();
@@ -591,6 +785,7 @@ impl Screen {
                     return;
                 };
                 if let Some((_, calls)) = clicks.iter().find(|(range, _)| range.contains(&at)) {
+                    cx.stop_propagation();
                     run(calls, None, &on_act, window, cx);
                 }
             })
@@ -687,7 +882,10 @@ impl Screen {
     fn shadow(&self, style: &Style) -> Option<BoxShadow> {
         Some(BoxShadow {
             color: self.color(style.shadow_color?),
-            offset: point(px(style.shadow_x.unwrap_or(0.)), px(style.shadow_y.unwrap_or(0.))),
+            offset: point(
+                px(style.shadow_x.unwrap_or(0.)),
+                px(style.shadow_y.unwrap_or(0.)),
+            ),
             blur_radius: px(style.shadow_blur.unwrap_or(0.)),
             spread_radius: px(0.),
             inset: false,
@@ -731,6 +929,7 @@ impl Screen {
             max_width => |look: Look, size| look.max_w(px(size)),
             min_height => |look: Look, size| look.min_h(px(size)),
             max_height => |look: Look, size| look.max_h(px(size)),
+            swipe => |look: Look, yes| if yes { look.min_w(px(0.)) } else { look },
             clip => |look: Look, yes| if yes { look.overflow_hidden() } else { look },
             floats => |look: Look, yes| if yes { look.absolute() } else { look },
             top => |look: Look, size| look.top(px(size)),
@@ -803,7 +1002,11 @@ fn mirrored(style: Style) -> Style {
         padding_right: style.padding_left,
         left: style.right,
         right: style.left,
-        edge: style.edge.map(|side| if side == "left" { "right" } else { side }),
+        edge: style.edge.map(|side| match side {
+            "left" => "right",
+            "right" => "left",
+            side => side,
+        }),
         radius_top_left: style.radius_top_right,
         radius_top_right: style.radius_top_left,
         radius_bottom_left: style.radius_bottom_right,

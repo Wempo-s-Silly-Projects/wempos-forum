@@ -61,6 +61,14 @@ the pieces and does what `act.wave(...)` asks for.
   Escape, and `placeholder` and `maxlength` work like on a page. The `name` is
   how the app finds a box again, so it's the only one with that name.
 
+- **Moving around:** `overflow-y: auto` scrolls and `overflow-x: auto` is a row
+  you push along. Give either a `"data-place": "post-12"`, and each place stays
+  where the reader left it. `contextmenu` in `on` is the right mouse button, or
+  a long press on a phone, and a piece with `"data-at": "mouse"` opens beside
+  the mouse then. `"data-enter": "type"` types a text letter by letter and
+  `"rise"` brings a sheet up from below; without movement on a device set to
+  that.
+
 Everything else is an error with the file and line. It never guesses and never
 skips something quietly. There are no loops, classes, `async`, dates, timers
 or network calls in a screen: those belong to the app.

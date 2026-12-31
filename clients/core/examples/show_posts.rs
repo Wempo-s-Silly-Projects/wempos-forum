@@ -28,7 +28,7 @@ use std::io::{read_to_string, stdin};
 use serde_json::{json, Map, Value};
 use wempos_forum_core::feed::FeedPage;
 use wempos_forum_core::site::Site;
-use wempos_forum_core::{Answer, App, Ask, ForumError, Kept, Step, Window};
+use wempos_forum_core::{Answer, App, Ask, ForumError, Kept, Room, Step, Window};
 
 type Outcome<T> = Result<T, Box<dyn Error>>;
 
@@ -126,7 +126,7 @@ fn main() -> Outcome<()> {
     let window = Window {
         now: made_up["now"].as_str().unwrap_or_default().parse()?,
         dark: false,
-        wide: false,
+        room: Room::Phone,
     };
     let forum = Forum {
         made_up,
@@ -135,7 +135,12 @@ fn main() -> Outcome<()> {
     };
     let phone = &forum.window;
     let desk = &Window {
-        wide: true,
+        room: Room::Two,
+        ..*phone
+    };
+
+    let big = &Window {
+        room: Room::Three,
         ..*phone
     };
 
@@ -151,7 +156,7 @@ fn main() -> Outcome<()> {
     states.insert("phone".into(), forum.after("en", &[], phone)?);
     states.insert(
         "desk".into(),
-        forum.after("en", &[("toggleMenu", json!(["browse"]))], desk)?,
+        forum.after("en", &[("toggleMenu", json!(["language"]))], desk)?,
     );
     states.insert("loading".into(), loading);
     states.insert("failed".into(), waiting.view(phone));
@@ -165,7 +170,7 @@ fn main() -> Outcome<()> {
                 ("showSpoiler", json!([2, 0])),
                 ("toggleHistory", json!([2])),
                 ("copyLink", json!([3])),
-                ("toggleMenu", json!(["post-1"])),
+                ("openMenu", json!([1])),
             ],
             desk,
         )?,
@@ -217,6 +222,19 @@ fn main() -> Outcome<()> {
         "arabicThread".into(),
         forum.after("ar", std::slice::from_ref(&open), desk)?,
     );
+    states.insert("big".into(), forum.after("en", &[], big)?);
+    states.insert(
+        "bigPost".into(),
+        forum.after("en", &[("pick", json!([2])), ("openMenu", json!([3]))], big)?,
+    );
+    states.insert(
+        "bigArabic".into(),
+        forum.after("ar", &[("pick", json!([2]))], big)?,
+    );
+    states.insert(
+        "hold".into(),
+        forum.after("en", &[("openMenu", json!([3]))], phone)?,
+    );
     let search = ("openLink", json!(["/?q=soup&since=week"]));
     states.insert(
         "search".into(),
@@ -225,6 +243,10 @@ fn main() -> Outcome<()> {
     states.insert(
         "fullSearch".into(),
         forum.after("en", &[("openLink", json!(["/search?q=soup"]))], desk)?,
+    );
+    states.insert(
+        "bigSearch".into(),
+        forum.after("en", std::slice::from_ref(&search), big)?,
     );
     states.insert(
         "nothingAsked".into(),

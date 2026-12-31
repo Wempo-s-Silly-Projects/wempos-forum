@@ -50,7 +50,12 @@ impl Entered {
         let key = (place.to_owned(), text.to_owned());
         let since = self.before.get(&key).copied().unwrap_or_else(Instant::now);
         self.now.insert(key, since);
-        Typing { since, first: 0, all: text.chars().count(), waves: !sides::has_right(text) }
+        Typing {
+            since,
+            first: 0,
+            all: text.chars().count(),
+            waves: !sides::has_right(text),
+        }
     }
 }
 
@@ -74,12 +79,20 @@ impl Typing {
     /// The part of `text` that starts at `start`, with `mark` in front of it.
     pub fn part(self, text: &str, start: usize, mark: &str) -> Self {
         let before = text[..start].chars().count();
-        Typing { first: (self.first + before).saturating_sub(mark.chars().count()), ..self }
+        Typing {
+            first: (self.first + before).saturating_sub(mark.chars().count()),
+            ..self
+        }
     }
 
     pub fn done(&self, text: &str) -> bool {
         let last = self.first + text.chars().count();
-        let end = LETTER * self.all as u32 + if self.waves { WAVE_LETTER * last as u32 + WAVE } else { Duration::ZERO };
+        let end = LETTER * self.all as u32
+            + if self.waves {
+                WAVE_LETTER * last as u32 + WAVE
+            } else {
+                Duration::ZERO
+            };
         self.since.elapsed() >= end
     }
 
@@ -93,7 +106,10 @@ impl Typing {
         if passed < LETTER * (letter + 1) {
             return None;
         }
-        let Some(wave) = passed.checked_sub(LETTER * self.all as u32 + WAVE_LETTER * letter).filter(|_| self.waves) else {
+        let Some(wave) = passed
+            .checked_sub(LETTER * self.all as u32 + WAVE_LETTER * letter)
+            .filter(|_| self.waves)
+        else {
             return Some(0.);
         };
         let share = wave.as_secs_f32() / WAVE.as_secs_f32();
@@ -139,7 +155,15 @@ mod tests {
     fn arabic_types_but_stays_down() {
         let text = "\u{0645}\u{0631}\u{062d}\u{0628}\u{0627}";
         let typing = Entered::default().typing("0", text);
-        assert_eq!(typing.letter_after(Duration::from_millis(225 + 240), text, 0), Some(0.));
-        assert_eq!(typing.part(text, 4, "").letter_after(Duration::from_millis(100), &text[4..], 0), None);
+        assert_eq!(
+            typing.letter_after(Duration::from_millis(225 + 240), text, 0),
+            Some(0.)
+        );
+        assert_eq!(
+            typing
+                .part(text, 4, "")
+                .letter_after(Duration::from_millis(100), &text[4..], 0),
+            None
+        );
     }
 }

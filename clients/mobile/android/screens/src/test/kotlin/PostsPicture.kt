@@ -76,6 +76,10 @@ class PostsPicture {
   @Test fun leaving() = phone.snapshot { Posts("leaving", dark = true) }
   @Test fun picture() = phone.snapshot { Posts("picture", dark = false) }
 
+  @Test fun hold() = phone.snapshot { Posts("hold", dark = false) }
+  @Test fun reading() = phone.snapshot { Posts("thread", dark = true) }
+  @Test fun search() = phone.snapshot { Posts("search", dark = false) }
+
   /** The whole list on one very long phone. */
   @Test fun everything() {
     phone.unsafeUpdateConfig(DeviceConfig.PIXEL_6.copy(screenHeight = 11000, softButtons = false))

@@ -35,7 +35,7 @@ public struct Rule: Sendable {
 public struct Style: Sendable {
   public typealias Shades = (light: UInt32, dark: UInt32)
 
-  public var row, wrap, scroll, centered, italic, flow, clip, floats, dashed, edgeDashed: Bool?
+  public var row, wrap, scroll, centered, italic, flow, clip, floats, dashed, edgeDashed, swipe: Bool?
   public var gap, paddingTop, paddingRight, paddingBottom, paddingLeft, width, height, maxWidth, minHeight, maxHeight, grow, borderWidth, radiusTopLeft, radiusTopRight, radiusBottomRight, radiusBottomLeft, shadowX, shadowY, opacity, fontSize, lineHeight, weight, clamp, top, right, bottom, left, tilt, lift, letterSpacing, shadowBlur, edgeWidth, ruleGap, ruleWidth, dotGap, dotSize, outlineWidth: Double?
   public var align, justify, textAlign, font, decoration, edge: String?
   public var background, color, borderColor, shadowColor, edgeColor, ruleColor, dotColor, outlineColor: Shades?
@@ -53,7 +53,7 @@ public struct Style: Sendable {
     lift: Double? = nil, letterSpacing: Double? = nil, shadowBlur: Double? = nil, dashed: Bool? = nil, edge: String? = nil,
     edgeWidth: Double? = nil, edgeColor: Shades? = nil, edgeDashed: Bool? = nil, ruleGap: Double? = nil, ruleWidth: Double? = nil,
     ruleColor: Shades? = nil, dotGap: Double? = nil, dotSize: Double? = nil, dotColor: Shades? = nil, outlineWidth: Double? = nil,
-    outlineColor: Shades? = nil
+    outlineColor: Shades? = nil, swipe: Bool? = nil
   ) {
     self.row = row; self.wrap = wrap; self.scroll = scroll; self.centered = centered
     self.italic = italic; self.flow = flow; self.clip = clip; self.gap = gap
@@ -70,7 +70,7 @@ public struct Style: Sendable {
     self.dashed = dashed; self.edge = edge; self.edgeWidth = edgeWidth; self.edgeColor = edgeColor
     self.edgeDashed = edgeDashed; self.ruleGap = ruleGap; self.ruleWidth = ruleWidth; self.ruleColor = ruleColor
     self.dotGap = dotGap; self.dotSize = dotSize; self.dotColor = dotColor; self.outlineWidth = outlineWidth
-    self.outlineColor = outlineColor
+    self.outlineColor = outlineColor; self.swipe = swipe
   }
 
   /// This style with a later one on top, like two rules in one CSS file.
@@ -96,7 +96,7 @@ public struct Style: Sendable {
       edgeColor: later.edgeColor ?? edgeColor, edgeDashed: later.edgeDashed ?? edgeDashed, ruleGap: later.ruleGap ?? ruleGap,
       ruleWidth: later.ruleWidth ?? ruleWidth, ruleColor: later.ruleColor ?? ruleColor, dotGap: later.dotGap ?? dotGap,
       dotSize: later.dotSize ?? dotSize, dotColor: later.dotColor ?? dotColor, outlineWidth: later.outlineWidth ?? outlineWidth,
-      outlineColor: later.outlineColor ?? outlineColor
+      outlineColor: later.outlineColor ?? outlineColor, swipe: later.swipe ?? swipe
     )
   }
 }

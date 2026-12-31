@@ -22,10 +22,13 @@
 
 #[cfg(windows)]
 pub fn less() -> bool {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{SystemParametersInfoW, SPI_GETCLIENTAREAANIMATION};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        SystemParametersInfoW, SPI_GETCLIENTAREAANIMATION,
+    };
     let mut moves = 1i32;
     // SAFETY: this action writes one BOOL, which `moves` has the size of.
-    let known = unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&raw mut moves).cast(), 0) };
+    let known =
+        unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&raw mut moves).cast(), 0) };
     known != 0 && moves == 0
 }
 
@@ -33,9 +36,17 @@ pub fn less() -> bool {
 #[cfg(not(windows))]
 pub fn less() -> bool {
     let (program, asked, yes) = if cfg!(target_os = "macos") {
-        ("defaults", ["read", "com.apple.universalaccess", "reduceMotion"], "1")
+        (
+            "defaults",
+            ["read", "com.apple.universalaccess", "reduceMotion"],
+            "1",
+        )
     } else {
-        ("gsettings", ["get", "org.gnome.desktop.interface", "enable-animations"], "false")
+        (
+            "gsettings",
+            ["get", "org.gnome.desktop.interface", "enable-animations"],
+            "false",
+        )
     };
     let answer = std::process::Command::new(program).args(asked).output();
     answer.is_ok_and(|answer| String::from_utf8_lossy(&answer.stdout).trim() == yes)

@@ -26,8 +26,8 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use gpui::{
-    accesskit::Role, prelude::*, AnyElement, App, Div, Entity, FocusHandle, Focusable, Hsla, MouseButton,
-    SharedString, Subscription, TextAlign, Window,
+    accesskit::Role, prelude::*, AnyElement, App, Div, Entity, FocusHandle, Focusable, Hsla,
+    MouseButton, SharedString, Subscription, TextAlign, Window,
 };
 use gpui_base::input::{
     Input, InputAccessibility, InputBaseState, InputEditorStyle, InputEvent, InputModeKind,
@@ -105,7 +105,8 @@ impl TextBox {
                 _ => None,
             };
             let state = cx.new(|cx| {
-                let mut state = InputState::new(window, cx).masked(kind.as_text() == Some("password"));
+                let mut state =
+                    InputState::new(window, cx).masked(kind.as_text() == Some("password"));
                 state.set_clean_on_escape(kind.as_text() == Some("search"));
                 state.validate(move |text, _| {
                     most.is_none_or(|most| text.encode_utf16().count() as f64 <= most)
@@ -226,7 +227,9 @@ impl RenderOnce for TextBoxPiece {
             }
         };
         let told = props.field("value");
-        let told = told.as_text().filter(|text| **text != **text_box.agreed.borrow());
+        let told = told
+            .as_text()
+            .filter(|text| **text != **text_box.agreed.borrow());
         let told = told.map(str::to_owned);
         if let Some(text) = &told {
             text_box.agreed.replace(text.clone());
@@ -253,7 +256,15 @@ impl RenderOnce for TextBoxPiece {
                     if let Some(text) = told {
                         state.set_value(text, window, cx);
                     }
-                    look(state, &props, Role::MultilineTextInput, ink, right, window, cx);
+                    look(
+                        state,
+                        &props,
+                        Role::MultilineTextInput,
+                        ink,
+                        right,
+                        window,
+                        cx,
+                    );
                 });
                 Textarea::new(state).into_any_element()
             }

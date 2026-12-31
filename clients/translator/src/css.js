@@ -48,6 +48,8 @@ export const FIELDS = Object.freeze({
   // Ruled paper: a line of `ruleWidth` under every `ruleGap`. Dotted paper: a dot in the middle of every square.
   ruleGap: "size", ruleWidth: "size", ruleColor: "color", dotGap: "size", dotSize: "size", dotColor: "color",
   outlineWidth: "size", outlineColor: "color",
+  // A row that goes on past its side and is pushed along.
+  swipe: "bool",
 });
 
 /** What has to be going on for a rule to count, by how CSS writes it. A disabled button never counts. */
@@ -162,6 +164,7 @@ function readProperty(name, value, color, fail) {
     "flex-wrap": () => ({ wrap: word(value, { wrap: "yes", nowrap: "no" }, fail) === "yes" }),
     "flex-grow": () => ({ grow: whole(value) }),
     "overflow-y": () => word(value, { auto: { scroll: true }, scroll: { scroll: true }, hidden: { clip: true } }, fail),
+    "overflow-x": () => word(value, { auto: { swipe: true }, scroll: { swipe: true } }, fail),
     // Text and spans inside run on as one text that keeps its line breaks.
     "white-space": () => word(value, { "pre-wrap": { flow: true } }, fail),
     // Lies on top of the piece it's in, at the sides that are set, and takes no room there.
@@ -188,7 +191,7 @@ function readProperty(name, value, color, fail) {
       return match ? { borderWidth: size(match[1], fail), borderColor: color(match[3], fail), dashed: match[2] === "dashed" } : fail("write a border as: 1px solid #1d2836");
     },
     "border-style": () => ({ dashed: word(value, { dashed: "yes", solid: "no" }, fail) === "yes" }),
-    ...Object.fromEntries(["top", "bottom", "left"].map((side) => [`border-${side}`, () => {
+    ...Object.fromEntries(["top", "right", "bottom", "left"].map((side) => [`border-${side}`, () => {
       const match = /^(\S+) (solid|dashed) (\S+)$/.exec(value);
       return match ? { edge: side, edgeWidth: size(match[1], fail), edgeColor: color(match[3], fail), edgeDashed: match[2] === "dashed" } : fail("write a border as: 1px solid #1d2836");
     }])),
