@@ -76,9 +76,14 @@ export async function sealInObject(request, env, keys = PEPPER_COPY_KEYS) {
 // A copy of the forum without the object (a preview) seals right here.
 async function sealedCopy(env, keys, site) {
   const request = new Request(`http://${site}${SEAL_PATH}`);
-  const reply = env.ANUBIS ? await env.ANUBIS.getByName(SEALER_NAME).fetch(request) : await sealInObject(request, env, keys);
-  if (!reply.ok) throw new HttpError(503, "the copy couldn't be made just now. nothing changed, so try again in a minute.");
-  return reply.arrayBuffer();
+  try {
+    const reply = env.ANUBIS ? await env.ANUBIS.getByName(SEALER_NAME).fetch(request) : await sealInObject(request, env, keys);
+    if (reply.ok) return await reply.arrayBuffer();
+  } catch (error) {
+    // Only the kind of error: nothing that was being sealed may reach a log.
+    console.warn("The pepper copy could not be made:", error instanceof Error ? error.name : "error");
+  }
+  throw new HttpError(503, "there's no copy: making it didn't work. nothing on the site changed, so try again in a minute.");
 }
 
 export const pepperCopyRoutes = (keys) => routesFrom([{

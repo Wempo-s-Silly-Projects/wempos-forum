@@ -110,9 +110,58 @@ test("on Cloudflare the sealing runs in the forum's Durable Object, in an object
   assert.equal(envelope.secrets.PASSWORD_PEPPER, PEPPER);
   assert.match(envelope.notes, /forum\.test/);
   assert.deepEqual(names, ["pepper-copy"]);
+});
 
-  env.ANUBIS = { getByName: () => ({ fetch: async () => new Response(null, { status: 500 }) }) };
-  await assert.rejects(ask(OWNER), { status: 503 });
+test("a stop halfway says there's no copy, and the pepper is in no log, error or store", async (t) => {
+  const { ask, env, run, ann } = await setup();
+  const logged = [];
+  for (const level of ["log", "info", "warn", "error", "debug"]) t.mock.method(console, level, (...parts) => logged.push(parts.map(String).join(" ")));
+  const broken = [
+    async () => new Response(null, { status: 500 }),
+    async () => { throw new Error(`Durable Object exceeded its CPU time limit ${PEPPER}`); },
+    async () => new Response(new ReadableStream({ start: (stream) => stream.error(new Error(PEPPER)) })),
+  ];
+  for (const fetch of broken) {
+    env.ANUBIS = { getByName: () => ({ fetch }) };
+    await assert.rejects(ask(OWNER), (error) => {
+      assert.equal(error.status, 503);
+      assert.match(error.message, /there's no copy/);
+      assert.ok(!`${error.message}${error.stack}${error.cause}`.includes(PEPPER));
+      return true;
+    });
+  }
+  assert.equal(run("SELECT COUNT(*) AS n FROM staff_actions")[0].n, 0, "a copy that wasn't made isn't logged as one");
+  assert.equal((await ann("session")).status, 200, "the forum and its sessions carry on");
+
+  // The object is given a store that refuses everything, and a good copy leaves nothing behind either.
+  const noStore = new Proxy({}, { get(_target, name) { throw new Error(`the object touched its state: ${String(name)}`); } });
+  if (PEPPER_COPY_KEYS.length > 0) {
+    const runtime = new AnubisRuntime(noStore, { PASSWORD_PEPPER: PEPPER });
+    const sealed = Buffer.from(await (await runtime.fetch(new Request(`http://forum.test${SEAL_PATH}`))).arrayBuffer());
+    assert.ok(!sealed.includes(PEPPER));
+  }
+  assert.ok(!logged.join("\n").includes(PEPPER), "no log line holds the pepper");
+});
+
+test("only the owner's ask starts the sealing: anybody else is refused before the object hears of it", async () => {
+  const { ask, env, run } = await setup();
+  let started = 0;
+  env.ANUBIS = { getByName: () => ({ fetch: (request) => (started += 1, sealInObject(request, env, [key])) }) };
+  await assert.rejects(ask(null), { status: 401 });
+  for (const id of [ADMIN, ANN]) await assert.rejects(ask(id), { status: 403 });
+  run("UPDATE users SET totp_enabled = 0 WHERE id = ?", OWNER);
+  await assert.rejects(ask(OWNER), { status: 403 });
+  assert.equal(started, 0);
+  run("UPDATE users SET totp_enabled = 1 WHERE id = ?", OWNER);
+  await ask(OWNER);
+  assert.equal(started, 1);
+});
+
+test("switched off, neither the address nor the object makes a copy", async () => {
+  const { ask, env } = await setup([]);
+  env.ANUBIS = { getByName: () => assert.fail("the object was asked") };
+  assert.equal(await ask(OWNER), null);
+  assert.equal((await sealInObject(new Request(`http://forum.test${SEAL_PATH}`), { PASSWORD_PEPPER: PEPPER }, [])).status, 404);
 });
 
 test("the object seals for the keys in the code only, and visitors can't reach that path", { skip: PEPPER_COPY_KEYS.length === 0 && "no key in the code" }, async () => {
