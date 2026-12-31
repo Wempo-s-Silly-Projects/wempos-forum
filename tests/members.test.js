@@ -131,7 +131,7 @@ test("wall: filtered notes, owner-only pins, and blocks stop writes both ways", 
   const { as, block, ban } = await forum();
   const [ann, ben, cat, mia, guest] = await Promise.all([ANN, BEN, CAT, MIA, null].map(as));
   await rejects(guest("POST", "/api/users/1/wall", { body: "hi" }), 401);
-  await rejects(ben("POST", "/api/users/1/wall", { body: "  " }), 400);
+  await assert.rejects(ben("POST", "/api/users/1/wall", { body: "  " }), { status: 400, code: "write_something" });
   const { wallPost } = await ben("POST", "/api/users/1/wall", { body: " zorble hi " });
   assert.equal(wallPost.body, "###### hi");
   await cat("POST", "/api/users/1/wall", { body: "second" });

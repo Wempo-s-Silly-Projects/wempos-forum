@@ -23,13 +23,18 @@
 //
 // A post is sent as JSON, or as a form when it has files. An upload is
 // stripped of its metadata and waits for staff, unless staff wrote the post or
-// those exact bytes were approved before. GIFs are stored as a reference.
-import { approvedCopyOf } from "./attachments.js";
+// those exact bytes were approved before. A Polytoria world (a .poly file) is
+// one of the three and follows the same rules. GIFs are stored as a reference.
+import { ledgerUpsert, storeUploadInR2 } from "./attachment-media.js";
+import { approvedCopyOf, isTakenDownHash } from "./attachments.js";
 import { sha256Hex } from "./core/crypto.js";
 import { db, nowSeconds, rows } from "./core/db.js";
 import { HttpError, fail, isMultipartRequest, readJson, readLimitedBody, withoutZerosFirst } from "./core/http.js";
 import { assertPictureAllowed } from "./core/image-scan.js";
 import { createAvatarVersion, imageChunks, imageDimensionsStatement, inspectImageUpload, sniffImageMime } from "./core/images.js";
+import { r2Only } from "./core/media-store.js";
+import { isModuleOn } from "./core/modules.js";
+import { MAX_POLY_WORLD_BYTES, POLY_WORLD_MIME, isPolyWorldName, sniffPolyWorld } from "./core/poly-world.js";
 import { isAdminOrOwner, jsonBytesFor } from "./core/roles.js";
 
 const MAX_PICTURES = 3;
@@ -50,6 +55,18 @@ async function readForm(request) {
   return source.formData().catch(() => fail(400, "upload_unreadable"));
 }
 
+const goesUpAtOnce = async (env, user, hash) => isAdminOrOwner(user.role) || Boolean(await approvedCopyOf(env, hash));
+
+// The picture scanner only knows pictures, so staff are the only check here.
+async function readWorld(env, file, user) {
+  if (file.size > MAX_POLY_WORLD_BYTES) fail(413, "poly_world_too_large");
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (!sniffPolyWorld(bytes)) fail(400, "poly_world_invalid");
+  const hash = await sha256Hex(bytes);
+  if (await isTakenDownHash(env, hash)) fail(400, "image_blocked");
+  return { mime: POLY_WORLD_MIME, hash, approved: await goesUpAtOnce(env, user, hash), bytes };
+}
+
 async function readPicture(env, file, user) {
   if (file.size > MAX_FILE_BYTES) fail(413, "image_too_large");
   const raw = new Uint8Array(await file.arrayBuffer());
@@ -58,8 +75,7 @@ async function readPicture(env, file, user) {
   const picture = (await inspectImageUpload(raw)) ?? fail(400, "image_unreadable");
   const hash = await sha256Hex(picture.bytes);
   await assertPictureAllowed(env, picture, hash, { source: "attachment", uploaderId: user.id });
-  const approved = isAdminOrOwner(user.role) || Boolean(await approvedCopyOf(env, hash));
-  return { mime, hash, approved, bytes: picture.bytes, width: picture.width, height: picture.height };
+  return { mime, hash, approved: await goesUpAtOnce(env, user, hash), bytes: picture.bytes, width: picture.width, height: picture.height };
 }
 
 /**
@@ -99,6 +115,7 @@ export async function readComposed(request, env, user, earlierPostId = null) {
   }
   // No prototype: a form may name a field "__proto__".
   const fields = Object.create(null);
+  const takesWorlds = await isModuleOn(env, "poly-worlds", request);
   const files = [];
   const gifIds = [];
   for (const [name, value] of (await readForm(request)).entries()) {
@@ -106,7 +123,7 @@ export async function readComposed(request, env, user, earlierPostId = null) {
     if (name === "images" && !isText) {
       // Counted before reading it, so a pile of tiny pictures costs nothing.
       assertRoomFor(files.length + gifIds.length + 1);
-      files.push(await readPicture(env, value, user));
+      files.push(await (takesWorlds && isPolyWorldName(value.name) ? readWorld : readPicture)(env, value, user));
     } else if (name === "gifIds") {
       assertRoomFor(files.length + gifIds.length + 1);
       gifIds.push(String(value));
@@ -117,20 +134,30 @@ export async function readComposed(request, env, user, earlierPostId = null) {
   return { fields, files, gifs: await pickedGifs(env, gifIds, earlierPostId), pictures: files.length + gifIds.length, hasUpload: true };
 }
 
-function fileStatements(database, { postId, authorId, now }, file) {
+async function fileStatements(env, { postId, authorId, now }, file) {
+  const database = db(env);
   const id = crypto.randomUUID();
+  const isWorld = file.mime === POLY_WORLD_MIME;
+  // Into R2 before the row exists, or not at all (docs/r2-migration.md).
+  const inR2 = await storeUploadInR2(env, id, file.bytes, file.hash);
   return [
     // Staff may have taken the picture down since it was looked up.
     database.prepare(
       "INSERT INTO attachments (id, post_id, created_by, created_at, status, version, mime, hash, source_kind) " +
         "SELECT ?, ?, ?, ?, CASE WHEN ? = 1 AND NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes WHERE hash = ?) " +
         "THEN 'approved' ELSE 'pending' END, ?, ?, ?, 'upload'",
-    ).bind(id, postId, authorId, now, file.approved ? 1 : 0, file.hash, createAvatarVersion(), file.mime, file.hash),
+    ).bind(id, postId, authorId, now, file.approved ? 1 : 0, file.hash, createAvatarVersion(),
+      isWorld ? "image/png" : file.mime, file.hash),
+    isWorld && database.prepare("UPDATE attachments SET world = 1 WHERE id = ?").bind(id),
     imageDimensionsStatement(database, file.hash, file),
     // Its own bytes, even when they were approved before: the other copy can go.
-    ...imageChunks(file.bytes).map((bytes, seq) => database.prepare(
-      "INSERT INTO attachment_chunks (attachment_id, kind, seq, data) SELECT id, status, ?, ? FROM attachments WHERE id = ?",
-    ).bind(seq, bytes, id)),
+    // When R2 is the only home, an empty chunk still marks the row as having a picture.
+    ...(inR2 && r2Only(env)
+      ? [database.prepare("INSERT INTO attachment_chunks (attachment_id, kind, seq, data) SELECT id, status, 0, X'' FROM attachments WHERE id = ?").bind(id)]
+      : imageChunks(file.bytes).map((bytes, seq) => database.prepare(
+        "INSERT INTO attachment_chunks (attachment_id, kind, seq, data) SELECT id, status, ?, ? FROM attachments WHERE id = ?",
+      ).bind(seq, bytes, id))),
+    inR2 && ledgerUpsert(database, id, file.bytes.length, file.hash),
   ].filter(Boolean);
 }
 
@@ -146,9 +173,12 @@ const gifStatement = (database, { postId, authorId, now }, gif) => database.prep
 export async function storePictures(env, postId, authorId, { files, gifs }) {
   const database = db(env);
   const owner = { postId, authorId, now: nowSeconds() };
+  const uploads = [];
+  // One at a time: three big pictures at once are a lot of memory.
+  for (const file of files) uploads.push(...await fileStatements(env, owner, file));
   try {
     await database.batch([
-      ...files.flatMap((file) => fileStatements(database, owner, file)),
+      ...uploads,
       ...gifs.map((gif) => gifStatement(database, owner, gif)),
     ]);
   } catch (error) {

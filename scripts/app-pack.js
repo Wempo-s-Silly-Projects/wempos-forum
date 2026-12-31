@@ -48,10 +48,9 @@ const PUBLIC = join(ROOT, "public");
 export const START_PACK = "/js/app-pack-start.bin";
 export const REST_PACK = "/js/app-pack-rest.bin";
 // Fetched on demand by the app, but on nearly every visit.
-const EARLY = ["/js/members/sign-in.js", "/js/read/recent-searches.js", "/js/online/who-online.js", "/js/offline/sync.js", "/js/write/send.js", "/js/fun/effects.js"];
+const EARLY = ["/js/members/sign-in.js", "/js/read/recent-searches.js", "/js/online/who-online.js", "/js/offline/sync.js", "/js/write/send.js", "/js/fun/effects.js",
+  "/js/members/mod-notices.js"];
 const ENGLISH = "/locales/en.json";
-// The post menu and the composer draw a dozen of these, ~300 bytes each.
-const ICONS = "/icons/lucide/";
 const LIBRARIES = "/js/vendor/";
 const STYLES = /^\/[\w-]+\.css$/;
 const NOTICE = "Wempo's Forum, Copyright 2026 ItsWempo, AGPL-3.0-or-later. Each file with its full notice and comments is served at its own address on this site.";
@@ -95,7 +94,7 @@ export function buildPacks(commit) {
     files: Object.fromEntries(paths.map((path) => [path, path.endsWith(".js") ? blankComments(read(path)) : read(path)])),
   });
   return {
-    start: pack([...startScripts, ENGLISH, ...filesIn(ICONS).filter((path) => path.endsWith(".svg"))]),
+    start: pack([...startScripts, ENGLISH]),
     rest: pack([...scripts.filter((path) => !startScripts.has(path)), ...styles], {
       locales, libraries: preloads.map((path) => pins.get(path)).filter(Boolean),
     }),

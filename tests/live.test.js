@@ -190,6 +190,39 @@ test("who's online: connected members are on it, invisible and banned ones aren'
   assert.equal(guest.of("roster").length, before, "nothing changed, so it isn't sent again");
 });
 
+test("going invisible, and coming back, shows at once while the rest of the roster rests", async () => {
+  const { run, runtime } = await live();
+  const guest = await runtime.join();
+  await runtime.member(ANN, { blocked: [BLOCKED] });
+  const bob = await runtime.member(BOB);
+  const blo = await runtime.member(BLOCKED, { blocked: [ANN] });
+  runtime.store.delete("roster");
+  await runtime.hub.alarm();
+  const latest = () => [guest, bob, blo].map((ws) => names(ws.of("roster").at(-1)));
+  assert.deepEqual(latest(), [["Ann", "Bob", "Blo"], ["Ann", "Bob", "Blo"], ["Bob", "Blo"]]);
+  run("INSERT INTO presence (user_id, last_seen, invisible) VALUES (?, 0, 1)", ANN);
+  await runtime.poke(`?roster=1&member=${ANN}`);
+  assert.deepEqual(latest(), [["Bob", "Blo"], ["Bob", "Blo"], ["Bob", "Blo"]]);
+  assert.deepEqual(names((await runtime.join()).of("hello")[0]), ["Bob", "Blo"], "a new visitor doesn't get the old list");
+  run("UPDATE presence SET invisible = 0 WHERE user_id = ?", ANN);
+  await runtime.poke(`?roster=1&member=${ANN}`);
+  assert.deepEqual(latest(), [["Ann", "Bob", "Blo"], ["Ann", "Bob", "Blo"], ["Bob", "Blo"]], "and whoever they blocked still doesn't see them");
+});
+
+test("a block made since the list was read counts when it's told again", async () => {
+  const { run, runtime } = await live();
+  await runtime.member(ANN);
+  await runtime.member(BOB);
+  runtime.store.delete("roster");
+  await runtime.hub.alarm();
+  run("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, 1)", ADMIN, ANN);
+  const mia = await runtime.member(ADMIN, { staff: false, blocked: [ANN] });
+  assert.ok(!names(mia.of("hello")[0]).includes("Ann"));
+  run("INSERT INTO presence (user_id, last_seen, invisible) VALUES (?, 0, 1)", BOB);
+  await runtime.poke(`?roster=1&member=${BOB}`);
+  assert.ok(!names(mia.of("roster").at(-1)).includes("Ann"));
+});
+
 test("a roster that couldn't be read is tried again at the next heartbeat", async () => {
   const { env, runtime } = await live();
   const guest = await runtime.join();

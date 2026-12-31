@@ -21,6 +21,7 @@
 // A member in a real browser page, for the browser checks.
 import assert from "node:assert/strict";
 import * as playwright from "playwright";
+import { saveTouched, watchTouches } from "./coverage.js";
 
 export let BASE_URL = process.env.E2E_BASE_URL;
 let setupSecret = process.env.E2E_SETUP_SECRET;
@@ -29,8 +30,15 @@ export const PASSWORD = "correct horse battery staple 42";
 export const BROWSER = process.env.E2E_BROWSER || "chromium";
 // Walks go through pages faster than a person. Firefox then waits up to a
 // minute before it opens the next live connection.
-const OPTIONS = BROWSER === "firefox" ? { firefoxUserPrefs: { "network.websocket.delay-failed-reconnects": false } } : {};
+const OPTIONS = {
+  ...(BROWSER === "firefox" ? { firefoxUserPrefs: { "network.websocket.delay-failed-reconnects": false } } : {}),
+  // Where Playwright's own download isn't there: a Chromium, Firefox or WebKit that is.
+  ...(process.env.E2E_EXECUTABLE ? { executablePath: process.env.E2E_EXECUTABLE } : {}),
+};
 let browser;
+// What the walks click, submit and send (tests/e2e/coverage.js).
+const touched = [];
+process.once("exit", () => { saveTouched(touched); });
 
 /** forum: one the spec started itself, instead of the one all specs share. */
 export async function openBrowser(forum) {
@@ -42,10 +50,12 @@ export const closeBrowser = () => browser?.close();
 
 // A member in their own browser context, so cookies never mix. Only our own
 // throwaway forum is reachable: /admin, for one, sends you to the real site.
+// A blob: never leaves the browser, but WebKit asks about those too.
 export async function visitor(options) {
   const context = await browser.newContext({ ignoreHTTPSErrors: BASE_URL.startsWith("https:"), ...options });
-  await context.route((url) => url.origin !== BASE_URL, (route) => route.abort());
+  await context.route((url) => url.origin !== BASE_URL && url.protocol !== "blob:", (route) => route.abort());
   const page = await context.newPage();
+  if (BROWSER === "chromium" && process.env.E2E_COVERAGE_DIR) await watchTouches(context, page, (key) => { touched.push(key); });
   await page.goto(BASE_URL + "/api/version");
   const send = async (method, path, body, upload) => page.evaluate(async (call) => {
     const session = await (await fetch("/api/session")).json();

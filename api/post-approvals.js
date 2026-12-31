@@ -27,14 +27,16 @@
 //   POST /api/admin/post-approvals/:id/approve    also undoes a rejection
 //   POST /api/admin/post-approvals/:id/reject     stays hidden, nothing is deleted
 import { assertNotBanned, requireStaff } from "./core/auth.js";
+import { sha256Hex } from "./core/crypto.js";
 import { db, nowSeconds, rows, scalar, wroteRow } from "./core/db.js";
-import { NO_HOLDS_SQL } from "./core/holds.js";
-import { fail, json, rateLimit } from "./core/http.js";
+import { NO_HOLDS_SQL, liveHolds, stillHeldAnswer, thesePosts } from "./core/holds.js";
+import { HttpError, fail, json, rateLimit, readJson } from "./core/http.js";
 import { isModuleOn } from "./core/modules.js";
 import { isAdminOrOwner } from "./core/roles.js";
 import { getNumberSetting } from "./core/settings.js";
 import { maskSpoilers } from "./core/spoilers.js";
 import { afterTextStored } from "./post-text.js";
+import { callAboutPost } from "./webhook-calls.js";
 
 const POST_APPROVAL_MODULE = "approve-post-count";
 const APPROVED_LABEL = "approval:post";
@@ -70,21 +72,37 @@ export const WAITING_SQL = "EXISTS (SELECT 1 FROM post_approvals pa WHERE pa.pos
 
 export const waitingReply = (id) => json({ id, held: true }, 202);
 
+// Names the exact text the desk was shown. Approving sends it back, so words
+// that were changed after the admin read them never go out.
+const VERSION_CHARS = 32;
+const versionOf = async (body) => (await sha256Hex(String(body ?? ""))).slice(0, VERSION_CHARS);
+
+/** The text to approve, or a 409 when it isn't the one that was read. */
+async function textToApprove(request, env, postId) {
+  const { version } = (await readJson(request).catch(() => null)) ?? {};
+  const post = await db(env).prepare(
+    "SELECT p.body FROM posts p JOIN post_approvals a ON a.post_id = p.id WHERE p.id = ? AND p.visibility = 'hidden' AND a.status IN ('pending', 'rejected')",
+  ).bind(postId).first() ?? fail(404, "not_found");
+  if (version !== await versionOf(post.body)) throw new HttpError(409, "this post was edited after you opened the list. read it again, then approve it.");
+  return post.body;
+}
+
 const toIso = (seconds) => (seconds === null ? null : new Date(Number(seconds) * 1000).toISOString());
 
 async function list(request, env) {
   await requireStaff(request, env, false);
-  const withStatus = async (status) => (await rows(db(env).prepare(
+  const withStatus = async (status) => Promise.all((await rows(db(env).prepare(
     "SELECT a.post_id, p.parent_id, p.body, u.username, a.created_at, a.decided_at FROM post_approvals a " +
       `JOIN posts p ON p.id = a.post_id JOIN users u ON u.id = p.author_id WHERE a.status = ? ORDER BY a.created_at, a.post_id LIMIT ${LIST_LIMIT}`,
-  ).bind(status))).map((row) => ({
+  ).bind(status))).map(async (row) => ({
     id: Number(row.post_id),
+    version: await versionOf(row.body),
     isReply: row.parent_id !== null,
     username: row.username,
     preview: maskSpoilers(String(row.body ?? "")).slice(0, PREVIEW_CHARS),
     createdAt: toIso(row.created_at),
     decidedAt: toIso(row.decided_at),
-  }));
+  })));
   const [pending, rejected] = await Promise.all(["pending", "rejected"].map(withStatus));
   return json({ pending, rejected });
 }
@@ -98,37 +116,53 @@ const tellAuthor = (database, postId, now) => database.prepare(
 ).bind(now, APPROVED_LABEL, postId, APPROVED_LABEL);
 
 const DECISIONS = Object.freeze({
-  approve: { status: "approved", from: "status IN ('pending', 'rejected')" },
-  reject: { status: "rejected", from: "status = 'pending'" },
+  approve: { status: "approved", from: "status IN ('pending', 'rejected')", onlyIf: ` AND ${NO_HOLDS_SQL}` },
+  reject: { status: "rejected", from: "status = 'pending'", onlyIf: "" },
 });
 
-async function decide(request, env, ctx, postId, { status, from }) {
+async function decide(request, env, ctx, postId, { status, from, onlyIf }) {
   const { user } = await requireStaff(request, env);
   await assertNotBanned(env, user.id);
   await rateLimit(request, env, "write", `post-approvals:${user.id}`);
   const database = db(env);
   const now = nowSeconds();
+  if (status === "approved") {
+    // A case or another admin wants it hidden too, so they go first.
+    const held = await liveHolds(database, thesePosts([postId]));
+    if (held.length) return json(stillHeldAnswer([{ postId, holds: held }], user), 409);
+  }
+  const text = status === "approved" ? await textToApprove(request, env, postId) : null;
   const statements = [database.prepare(
-    `UPDATE post_approvals SET status = ?, decided_by = ?, decided_at = ? WHERE post_id = ? AND ${from} ` +
-      "AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_approvals.post_id AND p.visibility = 'hidden')",
-  ).bind(status, user.id, now, postId)];
+    `UPDATE post_approvals SET status = ?1, decided_by = ?2, decided_at = ?3 WHERE post_id = ?4 AND ${from} ` +
+      `AND EXISTS (SELECT 1 FROM posts WHERE posts.id = post_approvals.post_id AND posts.visibility = 'hidden' AND (?5 IS NULL OR posts.body = ?5)${onlyIf})`,
+  ).bind(status, user.id, now, postId, text)];
   if (status === "approved") {
     statements.push(
       // Only the approval from the line above counts, or a post hidden later
-      // for another reason could come back. One that a case or an admin holds
-      // comes back when they let go.
+      // for another reason could come back.
       database.prepare(
         `UPDATE posts SET visibility = 'public' WHERE id = ? AND visibility = 'hidden' AND staged_at IS NULL AND ${NO_HOLDS_SQL} ` +
-          "AND EXISTS (SELECT 1 FROM post_approvals WHERE post_id = ? AND status = 'approved' AND decided_at = ?)",
-      ).bind(postId, postId, now),
+          "AND EXISTS (SELECT 1 FROM post_approvals WHERE post_id = ? AND status = 'approved' AND decided_at = ?) AND body = ?",
+      ).bind(postId, postId, now, text),
       tellAuthor(database, postId, now),
     );
   }
   const [decided, shown] = await database.batch(statements);
-  if (!wroteRow(decided)) fail(404, "not_found");
+  if (!wroteRow(decided)) {
+    // The body may have changed between textToApprove reading it and this
+    // write; if the post is still hidden, tell the desk to refresh (409) so it
+    // re-reads, rather than 404, which leaves it showing a stale preview.
+    if (text !== null && await database.prepare(
+      "SELECT 1 FROM posts WHERE id = ? AND visibility = 'hidden' AND body != ?",
+    ).bind(postId, text).first()) {
+      throw new HttpError(409, "this post was edited after you opened the list. read it again, then approve it.");
+    }
+    fail(404, "not_found");
+  }
   if (shown && wroteRow(shown)) {
     const { body } = await database.prepare("SELECT body FROM posts WHERE id = ?").bind(postId).first() ?? {};
     if (body !== undefined) afterTextStored(env, request, ctx, { postId, body });
+    callAboutPost(env, request, ctx, postId);
   }
   return json({ ok: true, id: postId, status });
 }

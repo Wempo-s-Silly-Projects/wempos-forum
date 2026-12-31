@@ -33,6 +33,7 @@
 //   open -> its posts are 'private_place'; with no tags -> "General".
 //   discussions is_private (byobu) -> 'private_place'; hidden_at set or
 //   is_approved 0 -> "topic hidden on old forum". is_sticky -> pinned.
+//   is_locked (the Lock extension) -> closed.
 //   posts type 'comment' only; discussionRenamed, discussionStickied... ->
 //   'system_message'. hidden_at / is_approved 0 -> "hidden on old forum";
 //   is_private -> 'private_place'.
@@ -96,7 +97,7 @@ function collect(c, suffix, row) {
   } else if (suffix === "discussions") {
     c.discussions.set(str(row.id), {
       id: str(row.id), title: str(row.title), slug: str(row.slug), firstPostId: str(row.first_post_id),
-      pinned: flagOn(row.is_sticky), hidden: isSet(row.hidden_at) || flagOff(row.is_approved) || saysHidden(row, OWN_COLUMNS), isPrivate: flagOn(row.is_private),
+      pinned: flagOn(row.is_sticky), locked: flagOn(row.is_locked), hidden: isSet(row.hidden_at) || flagOff(row.is_approved) || saysHidden(row, OWN_COLUMNS), isPrivate: flagOn(row.is_private),
     });
   } else if (suffix === "fof_upload_files") {
     c.files.set(str(row.id), {
@@ -231,6 +232,7 @@ class Places {
 function startExtras(d) {
   return {
     ...(d.pinned ? { pinned: true } : {}),
+    ...(d.locked ? { locked: true } : {}),
     oldPaths: [...(d.slug !== "" ? [`/d/${d.id}-${d.slug}`] : []), `/d/${d.id}`],
   };
 }

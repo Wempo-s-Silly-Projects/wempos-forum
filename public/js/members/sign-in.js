@@ -29,13 +29,15 @@ import { navigate } from "../core/router.js";
 import { setting } from "../core/site.js";
 import { safeLegalUrl } from "../shared/legal-url.js";
 import { LOCALES } from "../shared/locales.js";
-import { askBirth, askWhere, COUNTRY_CODES, holdSignUp, readBirth, signUpHeld } from "./about-you.js";
 import { showBanned } from "./banned.js";
 import { passkeySignIn } from "./passkeys.js";
 import { addStrengthMeter } from "./strength.js";
 
 const MAX_PASSWORD = 128;
 const PARENTAL_CONTROLS_URL = "https://consumer.ftc.gov/articles/how-use-parental-controls-keep-your-kid-safer-online";
+
+// The questions about you are only for signing up, so they're not in the first download.
+const aboutYou = () => import("./about-you.js");
 
 const newPassword = (id, label, minlength) => inputField({
   id, name: "password", label, type: "password", autocomplete: "new-password", required: true, minlength, maxlength: MAX_PASSWORD,
@@ -56,7 +58,7 @@ function swap(from, to) {
 // ---- signing in --------------------------------------------------------------------
 
 function signInPanel() {
-  return panel(t("common.signIn"), t("auth.signInBody"),
+  return panel({ icon: "log-in", text: t("common.signIn") }, t("auth.signInBody"),
     form("signin", [
       inputField({ id: "signin-username", name: "username", label: t("auth.username"), autocomplete: "username", required: true, minlength: 3, maxlength: 24 }),
       inputField({
@@ -73,7 +75,7 @@ function signInPanel() {
 let challenge = "";
 
 function codePanel() {
-  const box = panel(t("auth.totpTitle"), t("errors.codeRequired"), form("signin-totp", [
+  const box = panel({ icon: "shield-check", text: t("auth.totpTitle") }, t("errors.codeRequired"), form("signin-totp", [
     inputField({
       id: "signin-totp-code", name: "code", label: t("twofa.codeOrBackup"), autocomplete: "one-time-code", required: true, minlength: 6, maxlength: 16,
     }),
@@ -88,7 +90,8 @@ async function signIn(sent, text) {
   try {
     answer = await api("/api/auth/login", { method: "POST", body: { username, password } });
   } catch (error) {
-    if (error.banned !== true) throw error;
+    // Someone who went to another page meanwhile keeps that page.
+    if (error.banned !== true || !sent.isConnected) throw error;
     const { reason, expiresAt, caseId } = error;
     setMessage();
     showBanned({ reason, expiresAt, caseId, username, password });
@@ -129,17 +132,17 @@ function forgotLine() {
   const line = el("p", { class: "forgot-password", hidden: true });
   api("/api/auth/recovery").then((answer) => {
     if (answer?.available !== true) return;
-    line.append(el("button", { type: "button", class: "button button-quiet", text: t("auth.forgotLink"), on: { click: () => swap(line, forgotPanel()) } }));
+    line.append(el("button", { type: "button", class: "button button-quiet", icon: "key-round", text: t("auth.forgotLink"), on: { click: () => swap(line, forgotPanel()) } }));
     line.hidden = false;
   }, () => {});
   return line;
 }
 
-const forgotPanel = () => panel(t("auth.forgotTitle"), t("auth.forgotBody"), form("password-forgot", [
+const forgotPanel = () => panel({ icon: "key-round", text: t("auth.forgotTitle") }, t("auth.forgotBody"), form("password-forgot", [
   inputField({ id: "forgot-identity", name: "identity", label: t("auth.forgotIdentity"), autocomplete: "username", required: true, maxlength: 254 }),
 ], t("auth.forgotSend")));
 
-const resetPanel = () => addStrengthMeter(panel(t("auth.resetTitle"), t("auth.resetBody"), form("password-reset", [
+const resetPanel = () => addStrengthMeter(panel({ icon: "key-round", text: t("auth.resetTitle") }, t("auth.resetBody"), form("password-reset", [
   newPassword("reset-password", t("feed.newPassword"), setting("min_password_length")),
 ], t("auth.resetSave"))), "#reset-password");
 
@@ -196,7 +199,7 @@ function boxesFor(mode) {
 
 export const consentMode = (country, list = itemized) => (list.includes(country) ? "itemized" : "combined");
 
-function consentFields() {
+function consentFields({ askWhere, COUNTRY_CODES }) {
   const group = el("fieldset", { class: "signup-consent" }, el("legend", { text: t("consent.title") }));
   const country = askWhere(group, { id: "signup-consent-country", name: "consentCountry", regionId: "signup-region", help: t("consent.countryHelp") });
   const boxes = el("div", { class: "consent-boxes" });
@@ -238,10 +241,10 @@ const parentalControls = () => el("p", { class: "muted parental-controls" }, `${
 
 const heldNotice = () => el("p", { class: "empty-state signup-held", text: t("errors.ageBlocked") });
 
-function signUpPanel() {
-  if (signUpHeld()) return panel(t("auth.signUpTitle"), "", heldNotice());
+function signUpPanel(questions) {
+  if (questions.signUpHeld()) return panel({ icon: "user-plus", text: t("auth.signUpTitle") }, "", heldNotice());
   const shortest = setting("min_username_length");
-  return addStrengthMeter(panel(t("auth.signUpTitle"), "", form("signup", [
+  return addStrengthMeter(panel({ icon: "user-plus", text: t("auth.signUpTitle") }, "", form("signup", [
     setting("invite_only") && inputField({
       id: "signup-invite", name: "inviteCode", label: t("auth.inviteCode"), autocomplete: "off", required: true,
       minlength: 16, maxlength: 64, value: invitedWith(), description: t("auth.inviteCodeHelp"),
@@ -251,11 +254,15 @@ function signUpPanel() {
       minlength: shortest, maxlength: Math.max(shortest, setting("max_username_length")),
     }),
     newPassword("signup-password", t("auth.password"), setting("min_password_length")),
-    askBirth(), consentFields(), parentalControls(),
+    questions.askBirth(), consentFields(questions), parentalControls(),
   ], t("join.signUp"))), "#signup-password");
 }
 
+const signUpFailed = () => panel({ icon: "user-plus", text: t("auth.signUpTitle") }, t("common.unknownError"),
+  el("button", { type: "button", class: "button button-secondary", icon: "refresh-cw", text: t("app.reload"), on: { click: () => location.reload() } }));
+
 async function signUp(sent, text, values) {
+  const { holdSignUp, readBirth } = await aboutYou();
   const age = readBirth(text);
   const consent = readConsent(text, (name) => values.has(name));
   const region = text("region");
@@ -294,7 +301,7 @@ async function signUp(sent, text, values) {
 
 // ---- the page ------------------------------------------------------------------------------
 
-function signInPage({ main: root, user }) {
+async function signInPage({ main: root, user, signal }) {
   const mail = mailLink();
   if (mail?.kind === "verify") {
     // The key alone proves whose mailbox it is, signed in or not.
@@ -310,13 +317,16 @@ function signInPage({ main: root, user }) {
     root.append(resetPanel());
     return;
   }
-  root.append(signInPanel(), signUpPanel());
+  root.append(signInPanel());
+  // Signing in has to work without the sign-up form.
+  const signUpPart = await aboutYou().then(signUpPanel, signUpFailed);
+  if (!signal.aborted) root.append(signUpPart);
 }
 
 // ---- the first owner --------------------------------------------------------------------------
 
 function setupPanel(selfHosted) {
-  return addStrengthMeter(panel(t("auth.setupTitle"), t("auth.setupIntro"), form("setup", [
+  return addStrengthMeter(panel({ icon: "settings", text: t("auth.setupTitle") }, t("auth.setupIntro"), form("setup", [
     inputField({ id: "setup-site-name", name: "siteName", label: t("desk.branding.nameLabel"), autocomplete: "off", maxlength: 60 }),
     selectField({
       id: "setup-locale", name: "locale", label: t("auth.forumLanguage"), description: t("auth.forumLanguageHelp"),
@@ -341,7 +351,7 @@ export function setupLock({ passwordSecurityConfigured, secretConfigured, selfHo
 
 function firstRun(setup) {
   const locked = setupLock(setup);
-  return locked ? panel(t("auth.lockedTitle"), t(locked)) : setupPanel(setup.selfHosted === true);
+  return locked ? panel({ icon: "lock", text: t("auth.lockedTitle") }, t(locked)) : setupPanel(setup.selfHosted === true);
 }
 
 async function setUp(_sent, text) {
@@ -360,8 +370,8 @@ async function setUp(_sent, text) {
 /** On home: how a guest comes in, or the first-run form when there's no owner yet. */
 export function homeAccess(setup, user) {
   if (setup?.required) return firstRun(setup);
-  return user ? null : panel(t("auth.doorTitle"), t("auth.signInBody"),
-    el("a", { class: "button button-primary", href: SIGN_IN_PATH, text: t("common.signIn") }), passkeySignIn());
+  return user ? null : panel({ icon: "log-in", text: t("auth.doorTitle") }, t("auth.signInBody"),
+    el("a", { class: "button button-primary", icon: "log-in", href: SIGN_IN_PATH, text: t("common.signIn") }), passkeySignIn());
 }
 
 export const PAGES = {

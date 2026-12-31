@@ -21,7 +21,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { crc32, deflateSync } from "node:zlib";
-import { handleAvatarRoutes, MAX_AVATAR_BYTES, resolveAvatarPending } from "../api/avatars.js";
+import { handleAvatarRoutes, MAX_AVATAR_BYTES } from "../api/avatars.js";
 import { createSession } from "../api/core/auth.js";
 import { HttpError } from "../api/core/errors.js";
 import { imageResponse, inspectImageUpload, sanitizeImage, sniffImageMime } from "../api/core/images.js";
@@ -169,7 +169,7 @@ test("avatars: member upload waits for review; only they and admins see it", asy
   assert.match(saved.avatarUrl, /^\/api\/avatars\/1\?v=/);
 
   const own = await member("GET", "/api/avatars/1");
-  assert.equal(own.headers.get("Cache-Control"), "no-store");
+  assert.equal(own.headers.get("Cache-Control"), "private, no-store");
   assert.ok(!hasText(new Uint8Array(await own.arrayBuffer()), "secret place"), "stored bytes are stripped");
   assert.equal((await admin("GET", "/api/avatars/1")).status, 200);
   await rejects(other("GET", "/api/avatars/1"), 404);
@@ -194,7 +194,8 @@ test("avatars: reject keeps the old picture; admins skip review", async () => {
   const member = await caller(env, 1);
   const admin = await caller(env, 3);
   await member("POST", "/api/me/avatar", upload(png()));
-  await resolveAvatarPending(env.FORUM_DB, 1, true);
+  const { avatars: [{ pendingVersion }] } = await (await admin("GET", "/api/admin/avatars")).json();
+  await admin("POST", "/api/admin/avatars/1/approve", JSON.stringify({ pendingVersion }));
   await member("POST", "/api/me/avatar", upload(jpeg()));
   await admin("POST", "/api/admin/avatars/1/reject");
   const row = await env.FORUM_DB.prepare("SELECT avatar_status, avatar_mime, pending_avatar_mime FROM users WHERE id = 1").first();

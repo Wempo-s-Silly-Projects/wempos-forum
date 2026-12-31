@@ -19,32 +19,19 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Posts in another language show up in the reader's, translated by the
-// forum's AI, with a line under them to see the original or switch it off.
+// forum's AI or by this browser, with a line under them to see the original or switch it off.
 import { api } from "../core/api.js";
 import { emit, on } from "../core/bus.js";
 import { el, panel } from "../core/dom.js";
 import { currentLocale, t } from "../core/i18n.js";
-import { moduleOn } from "../core/site.js";
+import { moduleOn, setting } from "../core/site.js";
 import { state } from "../core/state.js";
 import { device } from "../core/storage.js";
+import { modelLanguage } from "../shared/translate-languages.js";
 
 const KEY = "wempo-auto-translate";
 const AT_ONCE = 2;
 const NEAR_SCREEN = "400px";
-
-// What the translation model speaks, and other codes for the same languages.
-const MODEL_LANGUAGES = new Set((
-  "af am ar ast az ba be bg bn br bs ca ceb cs cy da de el en es et fa ff fi fr fy ga gd gl gu ha he hi hr ht hu hy id ig ilo is it ja jv ka kk km kn ko " +
-  "lb lg ln lo lt lv mg mk ml mn mr ms my ne nl no ns oc or pa pl ps pt ro ru sd si sk sl so sq sr ss su sv sw ta th tl tn tr uk ur uz vi wo xh yi yo zh zu"
-).split(" "));
-const OTHER_CODES = new Map([["nb", "no"], ["nn", "no"], ["iw", "he"], ["fil", "tl"], ["in", "id"], ["ji", "yi"]]);
-
-/** The model's code for a language, or null when it doesn't speak it. */
-export function modelLanguage(tag) {
-  const base = String(tag ?? "").trim().toLowerCase().split(/[-_]/)[0];
-  const code = OTHER_CODES.get(base) ?? base;
-  return MODEL_LANGUAGES.has(code) ? code : null;
-}
 
 // ---- On or off. A guest's choice stays in this browser; a member's is on their account too.
 
@@ -78,7 +65,7 @@ export function translateSetting() {
     status.textContent = "";
     if (!await setTranslation(box.checked)) status.textContent = t("autoTranslate.saveError");
   });
-  const section = panel(t("autoTranslate.title"), t("autoTranslate.note"), el("label", {}, box, el("span", { text: t("autoTranslate.toggle") })), status);
+  const section = panel({ icon: "languages", text: t("autoTranslate.title") }, t("autoTranslate.note"), el("label", {}, box, el("span", { text: t("autoTranslate.toggle") })), status);
   section.classList.add("auto-translate-panel");
   return section;
 }
@@ -100,15 +87,26 @@ const inLine = (ask) => new Promise((done) => {
   next();
 });
 
+async function byTheForum(postId, from, to) {
+  const { translation } = await api(`/api/posts/${Number(postId)}/translation?${new URLSearchParams({ from, to })}`) ?? {};
+  return typeof translation?.body === "string" && translation.body ? translation : null;
+}
+
+/** This browser does it when there's a model for it. If that fails the post stays as it is: it isn't sent off after all. */
+async function translate(postId, body, from, to) {
+  if (!setting("translation_on_device")) return byTheForum(postId, from, to);
+  const { deviceModels, translateHere } = await import("./on-device.js");
+  const needs = await deviceModels(from, currentLocale());
+  if (!needs) return byTheForum(postId, from, to);
+  const translated = await translateHere(body, needs);
+  return translated && { body: translated, from, to, onDevice: true };
+}
+
 const answers = new Map();
 function translationOf(postId, body, from, to) {
-  const key = JSON.stringify([postId, from, to, body]);
+  const key = JSON.stringify([postId, from, currentLocale(), body]);
   if (!answers.has(key)) {
-    const query = new URLSearchParams({ from, to });
-    const answer = inLine(() => api(`/api/posts/${Number(postId)}/translation?${query}`)).then((reply) => {
-      const { translation } = reply ?? {};
-      return typeof translation?.body === "string" && translation.body ? translation : null;
-    });
+    const answer = inLine(() => translate(postId, body, from, to));
     answers.set(key, answer);
     // One that failed may be asked again.
     answer.then((translation) => { if (!translation) answers.delete(key); });
@@ -126,25 +124,25 @@ function languageName(code) {
   }
 }
 
-const noteButton = (name, text, click) =>
-  el("button", { type: "button", class: `button button-quiet post-translation-${name}`, on: { click }, text });
+const noteButton = (name, picture, text, click) =>
+  el("button", { type: "button", class: `button button-quiet post-translation-${name}`, icon: picture, on: { click }, text });
 const note = (text, data, ...buttons) => el("p", { class: "post-translation-note", data },
   el("span", { class: "post-translation-label", text }), buttons.map((button) => [" \u00b7 ", button]));
 
 const offNote = (from) => note(t("autoTranslate.offNote", { language: languageName(from) }), { autoTranslate: "off" },
-  noteButton("on", t("autoTranslate.turnOn"), () => setTranslation(true)));
+  noteButton("on", "languages", t("autoTranslate.turnOn"), () => setTranslation(true)));
 
-function translatedNote(from, originals, translated) {
+function translatedNote({ from, onDevice }, originals, translated) {
   const show = (original) => {
     for (const node of originals) node.hidden = !original;
     for (const node of translated) node.hidden = original;
     toggle.setAttribute("aria-pressed", String(original));
     toggle.textContent = t(original ? "render.showTranslation" : "render.showOriginal");
   };
-  const toggle = noteButton("toggle", "", () => show(toggle.getAttribute("aria-pressed") !== "true"));
+  const toggle = noteButton("toggle", "eye", "", () => show(toggle.getAttribute("aria-pressed") !== "true"));
   show(false);
-  return note(t("autoTranslate.translatedByAi", { language: languageName(from) }), {}, toggle,
-    noteButton("off", t("autoTranslate.turnOff"), () => setTranslation(false)));
+  return note(t(onDevice ? "autoTranslate.translatedOnDevice" : "autoTranslate.translatedByAi", { language: languageName(from) }), {}, toggle,
+    noteButton("off", "x", t("autoTranslate.turnOff"), () => setTranslation(false)));
 }
 
 const cards = new Set();
@@ -179,7 +177,7 @@ export function translatable({ post, blocks, from, to, render }) {
     for (const node of translated) node.setAttribute("lang", translation.to);
     put(translated);
     // Only now: putting something in shows the original again.
-    const line = translatedNote(translation.from, originals, translated);
+    const line = translatedNote(translation, originals, translated);
     translated.at(-1).after(line);
     added = [...translated, line];
   };

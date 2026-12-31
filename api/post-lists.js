@@ -34,7 +34,9 @@ import { EDGE_TEXT_TTL_SECONDS, edgeCachedJson } from "./core/edge-cache.js";
 import { HttpError, json, rateLimit } from "./core/http.js";
 import { isModuleOn } from "./core/modules.js";
 import { blockBinds, openReplySql, replyCounts } from "./core/post-cards.js";
+import { hiddenProfileSql } from "./core/post-flags.js";
 import { viewerOrGuest } from "./core/profile-gate.js";
+import { isStaffViewer } from "./core/roles.js";
 import { maskedExcerpt } from "./core/spoilers.js";
 import { solvedSql } from "./solved.js";
 import { likesOfSql, publicFaceSql } from "./user-summary.js";
@@ -142,7 +144,11 @@ async function conditions(env, request, viewer, filter) {
   const hasReplies = `EXISTS (SELECT 1 FROM posts r WHERE r.parent_id = p.id AND ${openReplySql("r", viewer)})`;
   const all = {
     board: { sql: "COALESCE(p.board, 'general') = ?", binds: [filter.board] },
-    by: { sql: "u.username_key = ?", binds: [filter.by] },
+    // A hidden profile is like a name nobody has, as in search.
+    by: {
+      sql: `u.username_key = ?${isStaffViewer(viewer) ? "" : ` AND (u.id = ? OR NOT ${hiddenProfileSql("u.id")})`}`,
+      binds: [filter.by, ...(isStaffViewer(viewer) ? [] : [viewer?.id ?? -1])],
+    },
     after: { sql: "p.created_at >= ?", binds: [filter.after] },
     before: { sql: "p.created_at < ?", binds: [filter.before] },
     replies: { sql: `${filter.replies === "none" ? "NOT " : ""}${hasReplies}`, binds: blockBinds(viewer) },

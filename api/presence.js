@@ -24,6 +24,7 @@
 import { readSession, requireUser } from "./core/auth.js";
 import { blockedIdList } from "./core/blocks.js";
 import { db, nowSeconds } from "./core/db.js";
+import { dropGuestCopies, edgeCachedJson } from "./core/edge-cache.js";
 import { HttpError, json, rateLimit, readJson } from "./core/http.js";
 import { isStaffViewer } from "./core/roles.js";
 import { routesFrom } from "./core/routes.js";
@@ -32,20 +33,26 @@ import { readOnline } from "./live/news.js";
 
 // A tab says it's still there once a minute.
 const ONLINE_SECONDS = 300;
+const SHARED_LIST_SECONDS = 120;
 
-/** Who was here lately. Somebody in a block with the viewer isn't named. */
-async function whoIsOnline(env, viewer) {
-  const online = await readOnline(db(env), await liveMemberIds(env), nowSeconds() - ONLINE_SECONDS);
+/**
+ * Who was here lately. Every tab asks once a minute, so visitors share one list
+ * for two minutes; a ban or somebody going invisible ends it early. Somebody in a
+ * block with the viewer isn't named.
+ */
+async function whoIsOnline(request, env, viewer) {
+  const online = await edgeCachedJson(request, env, "/online", async () =>
+    readOnline(db(env), await liveMemberIds(env), nowSeconds() - ONLINE_SECONDS), SHARED_LIST_SECONDS);
   const apart = new Set(viewer && !isStaffViewer(viewer) ? await blockedIdList(env, viewer.id) : []);
   return online.filter((member) => !apart.has(member.id));
 }
 
-async function roster(env, viewer) {
+async function roster(request, env, viewer) {
   const now = nowSeconds();
-  return { now, online: await whoIsOnline(env, viewer) };
+  return { now, online: await whoIsOnline(request, env, viewer) };
 }
 
-const readRoster = async (request, env) => json(await roster(env, (await readSession(request, env))?.user));
+const readRoster = async (request, env) => json(await roster(request, env, (await readSession(request, env))?.user));
 
 function readInvisible({ invisible }) {
   if (invisible === undefined) return null;
@@ -60,11 +67,12 @@ async function stillHere(request, env, ctx) {
   const body = await readJson(request);
   const invisible = readInvisible(body);
   // One request a minute instead of two: the list comes along when asked for.
-  const more = body.roster === true ? await roster(env, user) : {};
+  const more = body.roster === true ? await roster(request, env, user) : {};
   const stored = await markPresent(env, user.id, invisible);
   if (stored && invisible !== null) {
-    // Other tabs hear of the change soon, not at the next one.
-    const poke = pokeLiveHub(env, true);
+    await dropGuestCopies(db(env));
+    // Other tabs and new visitors see the choice at once.
+    const poke = pokeLiveHub(env, true, user.id);
     if (poke) ctx?.waitUntil?.(poke);
   }
   return json({ ok: true, invisible: Number(stored?.invisible ?? invisible ?? 0), ...more });

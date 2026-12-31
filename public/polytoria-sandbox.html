@@ -3,10 +3,10 @@
 <!-- SPDX-FileCopyrightText: 2026 ItsWempo -->
 <!-- The sealed box a posted script preview runs in. The forum loads it in an
      iframe with sandbox="allow-scripts" (no same-origin: no cookies, no
-     storage, no access to the page). Its own policy (POLYTORIA_SANDBOX_CSP in
-     api/core/http.ts) also sandboxes it, blocks every network request and
-     admits only the script below (by its hash), blob: workers and WebAssembly.
-     The script's sha256 is POLYTORIA_SANDBOX_SCRIPT_HASH in constants.ts:
+     storage, no access to the page). Its own policy (SANDBOX_CSP in
+     api/polytoria-sandbox.js) also sandboxes it, blocks every network request
+     and admits only the script below (by its hash), blob: workers and
+     WebAssembly. The script's sha256 is SANDBOX_SCRIPT_HASH in the same file:
      change one byte between the script tags and the test asks for the new hash. -->
 <html lang="en">
 <meta charset="utf-8">

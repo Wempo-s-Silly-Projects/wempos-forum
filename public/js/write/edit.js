@@ -32,6 +32,7 @@ import { selectedIn } from "./quotes.js";
 // The parts of a card that its text turns into; the editor stands in for them.
 const TEXTS = [
   "post-body", "post-quote", "post-heading", "md-list", "post-body-fold", "post-mermaid", "post-translation-note", "post-codeblock", "code-toolbar",
+  "polytoria-preview",
 ].map((name) => `:scope > .${name}`).join(", ");
 
 const hiddenFor = new WeakMap();
@@ -55,7 +56,7 @@ function openEditor(card) {
       counter: true, shortcut: true, help: true,
     }),
     el("div", { class: "post-actions form-actions" }, submitButton(t("common.save")),
-      el("button", { type: "button", class: "button button-quiet", data: { action: "cancel-edit", postId }, text: t("common.cancel") })),
+      el("button", { type: "button", class: "button button-quiet", icon: "x", data: { action: "cancel-edit", postId }, text: t("common.cancel") })),
   ]);
   editor.className = "edit-composer";
   editor.dataset.postId = postId;

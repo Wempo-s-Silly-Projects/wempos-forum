@@ -20,9 +20,9 @@
 
 // The feeds: home, a board and your own posts.
 import { api } from "../core/api.js";
-import { boardBlurb, boardChoices, boardLabel } from "../core/boards.js";
+import { boardBlurb, boardChoices, boardIcon, boardLabel } from "../core/boards.js";
 import { emit } from "../core/bus.js";
-import { el, heading, panel } from "../core/dom.js";
+import { el, heading, later, panel } from "../core/dom.js";
 import { selectField } from "../core/forms.js";
 import { t } from "../core/i18n.js";
 import { moduleOptedIn } from "../core/site.js";
@@ -59,7 +59,7 @@ async function welcome(box, signal) {
   };
   box.append(el("aside", { class: "welcome-banner", "aria-label": t("welcome.label") },
     el("p", { class: "welcome-banner-text", text }),
-    el("button", { type: "button", class: "button button-quiet welcome-banner-dismiss", on: { click: close }, text: t("banner.dismiss") })));
+    el("button", { type: "button", class: "button button-quiet welcome-banner-dismiss", icon: "x", on: { click: close }, text: t("banner.dismiss") })));
 }
 
 /** Home's top. The search results have it too, without the welcome. */
@@ -78,7 +78,7 @@ function newPost({ label = t("feed.composerLabel"), submitLabel = t("feed.postMe
   const form = composer({ name: "post-create", id: "post-create-new-body", label, submitLabel, fields });
   if (board) form.dataset.board = board;
   if (choices) boardHint(form.querySelector("[name='board']"), form.querySelector("[name='body']"));
-  return panel(t(board === SUGGESTIONS ? "composer.shareSuggestion" : "composer.startConversation"), "", form);
+  return panel({ icon: board === SUGGESTIONS ? "lightbulb" : "pen", text: t(board === SUGGESTIONS ? "composer.shareSuggestion" : "composer.startConversation") }, "", form);
 }
 
 // ---- The posts
@@ -104,7 +104,7 @@ async function home(page) {
   const feed = await api(feedPath({ view }), { signal });
   main.append(...homeTop(page).filter(Boolean));
   if (user) main.append(spot("newcomer", "newcomer-slot"), boardTabs("all"), newPost({ choices: boardChoices(user) }));
-  main.append(heading(t("feed.recentActivity"), 2), viewChips("/", view, menu), postList(feed.posts));
+  main.append(heading({ icon: "activity", text: t("feed.recentActivity") }, 2), viewChips("/", view, menu), postList(feed.posts));
   if (feed.nextBefore) main.append(olderPosts("feed.loadOlderPosts", feed, { view: view === "new" ? view : null }));
   if (user) main.append(homeEnd(user));
 }
@@ -170,7 +170,7 @@ async function category({ main, route, user, signal }) {
   const { staffOnly } = BOARDS[slug];
   main.append(boardTabs(slug));
   if (user && (!staffOnly || isStaff(user))) main.append(boardComposer(slug));
-  main.append(heading(boardLabel(slug), 2), el("p", { class: "muted", text: boardBlurb(slug) }));
+  main.append(heading({ icon: boardIcon(slug), text: boardLabel(slug) }, 2), el("p", { class: "muted", text: boardBlurb(slug) }));
   if (user && moduleOptedIn("category-notification-levels")) main.append(watchPicker(slug, signal));
   if (slug === "showcase") main.append(spot("showcase-gallery"));
   const menu = ownMenu(user, false);
@@ -180,6 +180,7 @@ async function category({ main, route, user, signal }) {
   if (suggestions) main.append(suggestions);
   if (isIdeas) numberIdeas(main);
   if (feed.nextBefore) main.append(olderPosts("feed.loadOlderPosts", feed, { board: slug, view: route.view }));
+  if (moduleOptedIn("fediverse")) main.append(later(import("./outside.js").then(({ outsideThreads }) => outsideThreads(slug, user, signal))));
 }
 
 // ---- Your own posts
@@ -190,7 +191,7 @@ async function mine({ main, user, signal }) {
     return;
   }
   const feed = await api(feedPath({ mine: 1 }), { signal });
-  main.append(boardTabs("mine"), newPost(), heading(t("feed.myPosts"), 2), postList(feed.posts));
+  main.append(boardTabs("mine"), newPost(), heading({ icon: "list", text: t("feed.myPosts") }, 2), postList(feed.posts));
   if (feed.nextBefore && feed.posts.length === PAGE_SIZE) main.append(olderPosts("feed.loadOlderPosts", feed, { mine: 1 }));
 }
 

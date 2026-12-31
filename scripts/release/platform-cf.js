@@ -38,7 +38,7 @@ import { readHistory } from "./cloudflare/history.js";
 import { runChild } from "./cloudflare/run.js";
 import { createScrubber } from "./cloudflare/scrub.js";
 import { appliedMigrationTag, requireVersionId, requireWorkerName, versionInfo } from "./cloudflare/shapes.js";
-import { deployTriggers, uploadVersion } from "./cloudflare/wrangler.js";
+import { buildOnly, deployTriggers, uploadVersion } from "./cloudflare/wrangler.js";
 
 const STAMP_VAR = "COMMIT_SHA";
 const COMMIT = /^[0-9a-f]{7,40}$/;
@@ -148,6 +148,12 @@ export function cloudflarePlatform(options) {
     }),
     errorRate: (versionId, since) => errorRate(ctx, versionId, since),
   };
+}
+
+// For a dry run: the bundle upload() would send, sent nowhere.
+export async function practiseUpload(options, request) {
+  await readWorkerConfig(options.root, options.worker, options.env);
+  return await buildOnly(wranglerContext({ options, scrubber: createScrubber(options.processEnv ?? process.env) }), request);
 }
 
 // Read-only checks of what this token can do. A missing permission is a

@@ -54,7 +54,7 @@ export function emojiPanel() {
     }
   }
   function row({ id, name, url, status: state }) {
-    const take = state === "pending" && el("button", { type: "button", class: "button button-quiet", text: t("communityEmoji.withdraw") });
+    const take = state === "pending" && el("button", { type: "button", class: "button button-quiet", icon: "x", text: t("communityEmoji.withdraw") });
     if (take) take.addEventListener("click", () => withdraw(take, id));
     return el("li", { class: "community-emoji-item" },
       el("img", { class: "community-emoji-preview", src: url, alt: `:${name}:`, width: SIZE, height: SIZE }), " ",
@@ -63,7 +63,7 @@ export function emojiPanel() {
 
   const name = el("input", { type: "text", class: "community-emoji-name", name: "name", required: true, maxlength: 32, pattern: "[a-z0-9_]{2,32}", autocomplete: "off", spellcheck: "false" });
   const picture = el("input", { type: "file", class: "community-emoji-file", name: "image", required: true, accept: "image/png,image/webp,image/gif" });
-  const send = el("button", { type: "submit", class: "button button-primary", text: t("communityEmoji.upload") });
+  const send = el("button", { type: "submit", class: "button button-primary", icon: "cloud-upload", text: t("communityEmoji.upload") });
   const form = el("form", { class: "community-emoji-form" },
     el("label", { class: "form-field" }, `${t("communityEmoji.name")} `, name), el("p", { class: "muted", text: t("communityEmoji.rules") }),
     el("label", { class: "form-field" }, `${t("communityEmoji.picture")} `, picture), send);
@@ -86,7 +86,7 @@ export function emojiPanel() {
   });
 
   refresh();
-  const node = panel(t("communityEmoji.title"), t("communityEmoji.intro"), form, status, el("h3", { text: t("communityEmoji.mine") }), list);
+  const node = panel({ icon: "smile", text: t("communityEmoji.title") }, t("communityEmoji.intro"), form, status, el("h3", { icon: "smile", text: t("communityEmoji.mine") }), list);
   node.classList.add("community-emoji-panel");
   return node;
 }

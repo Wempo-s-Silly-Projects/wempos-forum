@@ -10,8 +10,30 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ## [Unreleased]
 
+## [5.3XTENDED] - 2026-12-31
+
 ### Added
 
+- Signed in? The posts you've opened stay readable without a connection now,
+  and a reply you write offline waits and goes out once you're back.
+- You can put the forum on your home screen like an app.
+- The forum's look got tidied up: one set of icons and buttons everywhere,
+  instead of a different style on every page.
+- Polytoria worlds can go in a post and open right there in 3D. Off until the
+  owner turns it on.
+- An API people can build on, with keys and webhooks. Members make their own,
+  once the owner turns it on.
+- People on Mastodon, Lemmy and other fediverse servers can follow the boards
+  and answer. Off, and nothing leaves the forum until the owner turns it on.
+- People on a phone get a banner with a button to the forum's app, once there's
+  an app to get. The owner puts the link in Site settings, one for Android and
+  one for iPhone, and nobody sees the banner until then.
+- The owner can save a locked copy of the site's password pepper, which
+  Cloudflare never shows again. Only the owner's own key opens it
+  ([handover/SECRETS.md](handover/SECRETS.md)).
+- `node scripts/check.js` checks a change by running only the tests it can
+  break. It remembers what every test read when it last passed, and runs
+  everything it isn't sure about.
 - Beta can be locked behind one shared code now. Nobody sees a page, a post, a
   picture or a feed there until they type it, and changing the code locks
   everybody out again. The owner sets it at `/site-lock`
@@ -21,8 +43,39 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   `GET /api/version/schema` says which migrations the database has. How it
   works is in `docs/release-train.md`.
 
+### Changed
+
+- Links in posts from brand new accounts are plain text for the first 7 days.
+  After that they start working by themselves.
+- The whole forum got rebuilt in plain JavaScript. There's no TypeScript and no
+  build step for our own code anymore: what's in the repo is what runs. It
+  should look and act the same, so if something doesn't, tell me.
+- [GOVERNANCE.md](GOVERNANCE.md) says I've picked who holds the sealed envelope,
+  and the hand-over kit says when it may be opened: after 8 days without word.
+- On a big forum the numbers on the leaderboard, the member list and the about
+  page get counted once in a while instead of every time. They can be up to a
+  day old there. A small forum still sees them within five minutes, and a ban
+  or a hidden profile shows at once everywhere. Posts in an unlisted thread
+  don't count anymore.
+- Who's online can be up to two minutes old.
+- Kid accounts and members who hide their profile aren't on the leaderboard
+  anymore, same as on the member list.
+
+### Removed
+
+- The chat room, private messages and Wempo Chat's links are gone. Messages
+  people already sent are kept, just not shown.
+- Signing in with a Wempo Account is gone. Your forum name and password are all
+  you need.
+
 ### Fixed
 
+- Admins aren't offered a "put it back" for a post the owner hid anymore. Only
+  the owner can bring that one back, and the page says so instead of failing.
+- An admin doesn't get the overturn form on a case they made themselves. That
+  was always somebody else's call, so the form could only fail.
+- Setting a second timer on a post right after the first one works. The time
+  you picked got wiped if the list of timers was still loading.
 - With "sign in required" on, an owner whose admin panel session had ended
   couldn't get back in to turn it off. The panel shows its sign-in button
   again. The forum's sign-in page also stopped asking for things a visitor

@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 ItsWempo
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# Proves that the quick check (scripts/affected-tests.ts, scripts/lint-changed.ts)
-# finds every failure the full one finds: a replay of past commits and a round
+# Proves that the quick check (scripts/affected-tests.js) finds
+# every failure the full one finds: a replay of past commits and a round
 # of randomly planted bugs, spread over several runners. Run it by hand after
 # changing how tests are selected. The seed is the run's own id, so nobody
 # knows where the bugs are before it starts.
@@ -17,11 +17,6 @@ on:
       bugs:
         description: Bugs to plant
         default: "300"
-  push:
-    branches:
-      - claude/project-thread-ifcpz8
-    paths:
-      - .github/check-proof-start # only when asked to: it takes hours
 
 concurrency:
   group: ${{ github.workflow }}
@@ -74,7 +69,7 @@ jobs:
           TIP: ${{ github.sha }}
           SEED: ${{ github.run_id }}
         run: >-
-          node --no-warnings scripts/check-proof.ts "$KIND" --root "$RUNNER_TEMP/scratch"
+          node --no-warnings scripts/check-proof.js "$KIND" --root "$RUNNER_TEMP/scratch"
           --count "$COUNT" --shard "$SHARD/$SHARDS" --tip "$TIP" --seed "$SEED"
           --out "$RUNNER_TEMP/proof/$KIND-$SHARD.jsonl"
       - if: always()

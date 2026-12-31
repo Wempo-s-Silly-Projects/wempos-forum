@@ -70,6 +70,19 @@ async function fillSignIn(person, username, password = PASSWORD) {
   await send(person, "signin");
 }
 
+test("signing in works when the sign-up questions can't load", async () => {
+  const guest = await someone(null, { serviceWorkers: "block" });
+  const { page } = guest;
+  await page.route("**/js/members/about-you.js*", (route) => route.abort());
+  await open(guest, "/signin", ".panel button:not([type=submit]).button-secondary");
+  assert.equal(await page.locator(inForm("signup", "")).count(), 0);
+  assert.ok(await page.locator(inForm("signin", "[name=username]")).isVisible());
+  await page.unroute("**/js/members/about-you.js*");
+  await page.locator(".panel button:not([type=submit]).button-secondary").click();
+  await page.locator(inForm("signup", "[name=birthYear]")).waitFor();
+  await finish(guest);
+});
+
 test("somebody signs up by hand, and only people in the U.S. see the state box", async () => {
   const guest = await someone();
   const { page } = guest;
@@ -226,4 +239,23 @@ test("kid pages stay closed while kid accounts are off", async () => {
     assert.equal(await guest.page.locator("#main-content form").count(), 0, path);
   }
   await finish(guest);
+});
+
+test("a kid isn't offered a recovery email, and can still take one away", async () => {
+  const member = await someone("mem_kidmail");
+  const panel = member.page.locator(".recovery-email-panel");
+  // The server says who can't add one; tests/kids.test.js has it say so for a real kid account.
+  const answer = { available: true, canAdd: true, twoFactor: false, email: null, verifiedAt: null, consentVersion: null, pending: null };
+  const show = async (more, ready) => {
+    await member.page.unroute("**/api/me/email");
+    await member.page.route("**/api/me/email", (route) => route.fulfill({ json: { ...answer, ...more } }));
+    await Promise.all([member.page.waitForResponse("**/api/me/email"), open(member, "/?settings=security", "#new-password")]);
+    await panel.locator(ready).waitFor({ state: ready === "h2" ? "detached" : "visible" });
+  };
+  await show({}, "#recovery-email-address");
+  await show({ canAdd: false }, "h2");
+  assert.equal(await panel.count(), 0);
+  await show({ canAdd: false, email: "kiddo@example.test" }, "#recovery-email-remove-password");
+  assert.equal(await panel.locator("#recovery-email-address").count(), 0);
+  await finish(member);
 });

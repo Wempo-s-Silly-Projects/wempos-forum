@@ -79,7 +79,7 @@ function addTopics(scan, authors, board, topics) {
     }
     const posts = Math.max(0, Number(topic.postcount) || 0);
     scan.plan.units.push({
-      tid: topic.tid, slug: slugOf(topic.slug), placeId, title: String(topic.title ?? "").slice(0, MAX_NAME * 2), pinned: isOn(topic.pinned), posts,
+      tid: topic.tid, slug: slugOf(topic.slug), placeId, title: String(topic.title ?? "").slice(0, MAX_NAME * 2), pinned: isOn(topic.pinned), locked: isOn(topic.locked), posts,
     });
     scan.stats[placeId].posts += posts;
     if (typeof topic.uid === "number" && topic.uid > 0) authors.add(topic.uid);

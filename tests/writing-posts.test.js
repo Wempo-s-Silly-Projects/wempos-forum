@@ -93,10 +93,10 @@ test("replies go two deep, bump the post and tell its author", async () => {
   };
   assert.deepEqual(await refused(blocked), [404, "post_not_found"], "a block isn't called a ban");
   run("INSERT INTO bans (id, user_id, reason, created_by, created_at) VALUES (77, ?, 'x', 1, ?)", ANN, NOW);
-  assert.deepEqual(await refused(bob), [400, "replies_closed_banned"]);
+  assert.deepEqual(await refused(bob), [404, "post_not_found"], "and neither is a ban");
   run("UPDATE bans SET revoked_at = 1 WHERE id = 77");
   post(50, ANN, { visibility: "hidden" });
-  assert.equal((await bob("posts/50/replies", "POST", { body: "hi" })).status, 400);
+  assert.equal((await bob("posts/50/replies", "POST", { body: "hi" })).status, 404);
 });
 
 test("a new picture waits for staff, and an unreadable one leaves nothing behind", async () => {
@@ -128,7 +128,14 @@ test("a first post waits for staff, and only they can let it out", async () => {
   assert.deepEqual((await admin("admin/post-approvals")).body.pending.map((entry) => entry.id), [id]);
   assert.equal((await admin(`admin/post-approvals/${id}/reject`, "POST")).status, 200);
   assert.equal((await guest(`posts/${id}`)).status, 404);
-  assert.equal((await admin(`admin/post-approvals/${id}/approve`, "POST")).status, 200);
+  const { version } = (await admin("admin/post-approvals")).body.rejected[0];
+  run("UPDATE posts SET body = 'something else' WHERE id = ?", id);
+  for (const sent of [undefined, {}, { version }]) {
+    assert.equal((await admin(`admin/post-approvals/${id}/approve`, "POST", sent)).status, 409, "only the words that were read go out");
+  }
+  assert.equal((await guest(`posts/${id}`)).status, 404);
+  const readAgain = (await admin("admin/post-approvals")).body.rejected[0];
+  assert.equal((await admin(`admin/post-approvals/${id}/approve`, "POST", { version: readAgain.version })).status, 200);
   assert.equal((await guest(`posts/${id}`)).status, 200);
   assert.deepEqual(labels(run, ANN), ["approval:post"]);
   run("UPDATE posts SET visibility = 'hidden' WHERE id = ?", id);

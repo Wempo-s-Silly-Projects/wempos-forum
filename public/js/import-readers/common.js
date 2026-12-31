@@ -151,7 +151,7 @@ export function withTitle(body, title) {
 
 /** Topic starts before replies. Posts come in with topicId null; out they
  *  go with topicId set. The start gets the bold title and `extras`
- *  (pinned; extras.oldPaths go in front of the post's own), and keeps the
+ *  (pinned, locked; extras.oldPaths go in front of the post's own), and keeps the
  *  old topic id so old topic links can redirect. */
 export class TopicOrderer {
   topics = new Map();

@@ -21,12 +21,13 @@
 // A post on its own page: the post, its replies, and the box to answer in.
 import { api } from "../core/api.js";
 import { emit } from "../core/bus.js";
-import { el, heading, panel, setMessage } from "../core/dom.js";
+import { el, heading, later, panel, setMessage } from "../core/dom.js";
 import { t } from "../core/i18n.js";
 import { shortcutSheet } from "../core/keys.js";
 import { rerender } from "../core/router.js";
 import { moduleOptedIn } from "../core/site.js";
 import { isStaff, state } from "../core/state.js";
+import { slowTime } from "../core/time.js";
 import { composer } from "../write/composer.js";
 import { attachToCards } from "./card-extras.js";
 import { followReplies } from "./live-replies.js";
@@ -36,21 +37,17 @@ import { aboveButtons, addTagEditor, sortRootCard } from "./root-card.js";
 import { shareButton, shareCopiesLink } from "./share.js";
 import { tagChips, tagEditor } from "./tags.js";
 import { attachToThread } from "./thread-extras.js";
-import { lockReason, showAssigned, slowNote, staffForms, timerParts } from "./thread-staff.js";
 import { glance, markNew, readingLine, stepKeys, suggestions, threadTools } from "./thread-tools.js";
 
-/** Holds a place on the page for something that comes later; nothing comes when it fails. */
-function later(parts) {
-  const spot = el("div", { hidden: true });
-  parts.then((nodes) => spot.replaceWith(...nodes), () => spot.remove());
-  return spot;
-}
+// Most people never need these, so they're not in the first download.
+const staffTools = () => import("./thread-staff.js");
+const outside = () => import("./outside.js");
 
-function rootCard(post, user) {
+function rootCard(post, user, tools) {
   if (post.parent) return postCard(post, { viewer: user });
   const card = postCard(post, { viewer: user, menu: false });
   const share = shareButton(post, user);
-  sortRootCard(card, { share, shareCopiesLink: Boolean(share) && shareCopiesLink(), staffForms: isStaff(user) ? staffForms(post) : [] });
+  sortRootCard(card, { share, shareCopiesLink: Boolean(share) && shareCopiesLink(), staffForms: tools?.staffForms(post) ?? [] });
   return card;
 }
 
@@ -65,8 +62,10 @@ async function addTags(card, post, user, signal) {
   if (editor) addTagEditor(card, editor);
 }
 
-const lockNotes = (post, user) => post.locked === true && [
-  el("p", { class: "thread-lock-note", role: "status", text: t("threadLock.note") }), isStaff(user) && later(lockReason(post.id)),
+const slowNote = (seconds) => Number(seconds) > 0 && el("p", { class: "slow-mode-note", text: t("slowMode.note", { duration: slowTime(seconds) }) });
+
+const lockNotes = (post, tools) => post.locked === true && [
+  el("p", { class: "thread-lock-note", role: "status", text: t("threadLock.note") }), tools && later(tools.lockReason(post.id)),
 ];
 
 /** The replies with everything around them. Answers what goes on the page, and the list on its own. */
@@ -74,27 +73,27 @@ function repliesPart(post, card, { user, signal, main, locked, starterId }) {
   const { replies } = post;
   if (!replies.length) {
     const emptyNote = el("p", { class: "empty-state", text: t("post.noReplies") });
-    return { parts: [heading(t("post.repliesTitle"), 2), emptyNote], list: null, emptyNote };
+    return { parts: [heading({ icon: "messages-square", text: t("post.repliesTitle") }, 2), emptyNote], list: null, emptyNote };
   }
   const list = replyList({ postId: post.id, locked, starterId });
   list.append(...replyCards(replies, post.id));
   if (locked) dropReplyButtons(list);
   markStarter(list, replies, starterId);
   return { list, emptyNote: null, parts: [
-    glance(post, replies, main), heading(t("post.repliesTitle"), 2), el("p", { class: "post-keys-hint", text: t("post.keysHint") }), shortcutSheet(),
+    glance(post, replies, main), heading({ icon: "messages-square", text: t("post.repliesTitle") }, 2), el("p", { class: "post-keys-hint", text: t("post.keysHint") }), shortcutSheet(),
     threadTools(list, replies, card, { userId: user?.id, starterId, signal, hasOlder: Boolean(post.repliesNextBefore) }), list,
   ] };
 }
 
 const olderReplies = (postId, before) => el("button", {
-  type: "button", class: "button button-secondary", data: { action: "load-older-replies", postId, before }, text: t("post.loadOlderReplies"),
+  type: "button", class: "button button-secondary", icon: "history", data: { action: "load-older-replies", postId, before }, text: t("post.loadOlderReplies"),
 });
 
 /** The box for an answer to postId, on the page of threadId. */
 function replyBox(postId, threadId, label) {
   const form = composer({ name: "reply", id: `reply-${postId}-body`, label, submitLabel: t("common.reply") });
   Object.assign(form.dataset, { postId, threadId });
-  return panel(t("common.reply"), "", form);
+  return panel({ icon: "reply", text: t("common.reply") }, "", form);
 }
 
 async function suggested(postId, signal) {
@@ -103,11 +102,13 @@ async function suggested(postId, signal) {
 }
 
 async function post({ main, route, user, signal }) {
-  const opened = await api(`/api/posts/${route.id}`, { signal });
+  const [opened, tools] = await Promise.all([api(`/api/posts/${route.id}`, { signal }), isStaff(user) ? staffTools() : null]);
+  // Left before the staff tools were here: the page belongs to something else now.
+  if (signal.aborted) return;
   const { id, parent } = opened;
   const locked = opened.locked === true && !isStaff(user);
   const starterId = opened.author?.id ?? null;
-  const card = rootCard(opened, user);
+  const card = rootCard(opened, user, tools);
   const { parts, list, emptyNote } = repliesPart(opened, card, { user, signal, main, locked, starterId });
   // Notes between staff (the desk fills it).
   const whispers = isStaff(user) && el("div", { class: "whispers-slot" });
@@ -115,9 +116,10 @@ async function post({ main, route, user, signal }) {
   const waiting = user && el("div", { class: "waiting-replies" });
   const canReply = user && opened.visibility !== "hidden" && !parent && !locked;
   main.append(...[
-    heading(t("post.conversationTitle")), card, whispers, slowNote(opened.slowModeSeconds), lockNotes(opened, user),
-    !parent && later(timerParts(opened, user, signal)), parts,
+    heading({ icon: "messages-square", text: t("post.conversationTitle") }), card, whispers, slowNote(opened.slowModeSeconds), lockNotes(opened, tools),
+    !parent && moduleOptedIn("topic-timers") && later(staffTools().then(({ timerParts }) => timerParts(opened, user, signal))), parts,
     opened.repliesNextBefore && olderReplies(id, opened.repliesNextBefore),
+    moduleOptedIn("fediverse") && later(outside().then(({ outsideReplies }) => outsideReplies(id, user, signal))),
     waiting, canReply && replyBox(id, id, t("post.replyPlaceholder")),
     !parent && moduleOptedIn("suggested-topics") && later(suggested(id, signal)),
   ].flat().filter(Boolean));
@@ -129,7 +131,7 @@ async function post({ main, route, user, signal }) {
   stepKeys(main, [card, list]);
   attachToCards([card, ...list?.querySelectorAll(":scope > article") ?? []]);
   attachToThread(card, list);
-  showAssigned(card, signal).catch(() => {});
+  tools?.showAssigned(card, signal).catch(() => {});
   if (!parent) addTags(card, opened, user, signal).catch(() => {});
   followReplies({ main, postId: id, starterId, locked, emptyNote, signal });
   readingLine(main, signal);

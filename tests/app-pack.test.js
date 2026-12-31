@@ -22,7 +22,7 @@
 // the same code, with what a page starts with in the small one.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -42,7 +42,7 @@ test("together they hold every script and style of ours once", () => {
   const packed = [...Object.keys(start.files), ...Object.keys(rest.files)];
   assert.equal(new Set(packed).size, packed.length);
   const ours = tracked("public").map((path) => path.slice("public".length))
-    .filter((path) => /^\/(?:js\/(?!vendor\/).+\.js|[\w-]+\.css|locales\/en\.json|icons\/lucide\/.+\.svg)$/.test(path));
+    .filter((path) => /^\/(?:js\/(?!vendor\/).+\.js|[\w-]+\.css|locales\/en\.json)$/.test(path));
   assert.deepEqual(packed.toSorted(), ours.toSorted());
   for (const path of ["/js/app.js", "/js/early-fetch.js", "/js/read/feed.js", "/js/read/post.js", "/js/members/sign-in.js", "/locales/en.json"]) assert.ok(start.files[path], path);
 });
@@ -68,6 +68,12 @@ test(`the first download stays under ${START_BUDGET_KB} KB`, () => {
   assert.ok(kb < START_BUDGET_KB, `${Math.round(kb)} KB: something heavy joined what every page starts with`);
 });
 
+test("what only staff, a sign-up or a formatted paste needs waits until then", () => {
+  for (const path of ["/js/read/thread-staff.js", "/js/members/about-you.js", "/js/write/canned-replies.js", "/js/write/rich-paste.js"]) {
+    assert.ok(rest.files[path] && !start.files[path], path);
+  }
+});
+
 test("every deploy and local start makes them, and git leaves them out", () => {
   assert.match(read("wrangler.toml"), /^\[build\]\ncommand = "node scripts\/app-pack\.js"$/m);
   assert.match(read("deploy/community/wrangler.jsonc"), /"build": \{ "command": "node scripts\/app-pack\.js" \}/);
@@ -82,7 +88,7 @@ test("a fresh checkout makes the same ones, named after its commit", () => {
     for (const path of tracked("public", "scripts/app-pack.js", "scripts/preloads.js", "package.json")) cpSync(join(ROOT, path), join(copy, path));
     symlinkSync(join(ROOT, "node_modules"), join(copy, "node_modules"));
     cpSync(join(ROOT, "package.json"), join(copy, "package.json"));
-    execFileSync(process.execPath, ["-e", "require('fs').writeFileSync('COMMIT', 'fedcba9\\n')"], { cwd: copy });
+    writeFileSync(join(copy, "COMMIT"), "fedcba9\n");
     execFileSync(process.execPath, ["scripts/app-pack.js"], { cwd: copy, stdio: "pipe" });
     const made = JSON.parse(gunzipSync(readFileSync(join(copy, "public", START_PACK))));
     assert.equal(made.commit, "fedcba9");

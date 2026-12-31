@@ -20,7 +20,7 @@
 
 // What stands above the posts of a feed, and where its posts come from. Shared
 // with the server, which paints it before the app is up (api/first-screen.js).
-import { BOARD_SLUGS, boardBlurb, boardLabel } from "../core/boards.js";
+import { BOARD_SLUGS, boardBlurb, boardIcon, boardLabel } from "../core/boards.js";
 import { el, heading } from "../core/dom.js";
 import { t } from "../core/i18n.js";
 import { moduleOptedIn, setting } from "../core/site.js";
@@ -33,10 +33,10 @@ export const introduction = () => el("section", { class: "personal-intro" },
   el("ul", { class: "personal-tags" }, INTERESTS.map((name) => el("li", { text: t(`intro.interest${name}`) }))),
   el("span", { class: "intro-doodle", "aria-hidden": "true", text: ":3" }));
 
-const tab = (href, label, active, title) => el("a", { class: "feed-tab", href, title, "aria-selected": String(active), text: label });
+const tab = (href, picture, label, active, title) => el("a", { class: "feed-tab", icon: picture, href, title, "aria-selected": String(active), text: label });
 export const boardTabs = (active) => el("div", { class: "feed-tabs" },
-  tab("/", t("feed.recentActivity"), active === "all"),
-  BOARD_SLUGS.map((slug) => tab(`/c/${slug}`, boardLabel(slug), active === slug, boardBlurb(slug))));
+  tab("/", "activity", t("feed.recentActivity"), active === "all"),
+  BOARD_SLUGS.map((slug) => tab(`/c/${slug}`, boardIcon(slug), boardLabel(slug), active === slug, boardBlurb(slug))));
 
 // ---- Active or newest
 
@@ -52,15 +52,15 @@ export function ownMenu(user, isHome) {
 export const viewOf = (route, menu) => route.view ?? menu?.home ?? "latest";
 
 const CHIPS = {
-  latest: ["feed.viewActive", (base, home) => (home === "new" ? `${base}?view=latest` : base)],
-  new: ["feed.viewNewest", (base) => `${base}?view=new`],
-  bookmarks: ["nav.savedPosts", () => "/bookmarks"],
-  posted: ["feed.myPosts", () => "/mine"],
+  latest: ["activity", "feed.viewActive", (base, home) => (home === "new" ? `${base}?view=latest` : base)],
+  new: ["clock", "feed.viewNewest", (base) => `${base}?view=new`],
+  bookmarks: ["bookmarks", "nav.savedPosts", () => "/bookmarks"],
+  posted: ["list", "feed.myPosts", () => "/mine"],
 };
 export const viewChips = (base, view, menu) => el("nav", { class: "feed-views", "aria-label": t("feed.viewLabel") },
   (menu?.items ?? HOMEPAGE_VIEWS).map((item) => {
-    const [label, address] = CHIPS[item];
-    return el("a", { class: "feed-view", href: address(base, menu?.home), "aria-current": item === view ? "page" : null, text: t(label) });
+    const [picture, label, address] = CHIPS[item];
+    return el("a", { class: "feed-view", icon: picture, href: address(base, menu?.home), "aria-current": item === view ? "page" : null, text: t(label) });
   }));
 
 /** Where the first posts come from. */
@@ -68,3 +68,17 @@ export function feedPath({ board, mine, view, before }) {
   const asked = new URLSearchParams(Object.entries({ board, mine, sort: view === "new" ? "new" : null, before }).filter(([, value]) => value)).toString();
   return asked ? `/api/posts?${asked}` : "/api/posts";
 }
+
+// ---- Saved posts
+
+export const FOLDERS = "/api/me/bookmark-folders";
+export const savedPath = (folder) => (folder ? `${FOLDERS}/${Number(folder)}/items` : "/api/me/bookmarks");
+export const folderAddress = (id) => (id ? `/bookmarks?folder=${Number(id)}` : "/bookmarks");
+const folderChip = (label, id, active) => el("a", { class: "feed-view", icon: id ? "folder" : "bookmarks", href: folderAddress(id), "aria-current": active ? "page" : null, text: label });
+
+/** The folders to pick from, and the button for a new one. active: the open folder's id, or null. */
+export const folderRow = (folders, active) => el("div", { class: "saved-filters" },
+  el("nav", { class: "feed-views saved-folders", "aria-label": t("folders.filterLabel") },
+    folderChip(t("folders.allSaved"), null, !active),
+    folders.map(({ id, name }) => folderChip(name, id, Number(id) === active)),
+    el("button", { type: "button", class: "button button-quiet folder-create", icon: "plus", data: { action: "folder-create" }, text: t("folders.new") })));

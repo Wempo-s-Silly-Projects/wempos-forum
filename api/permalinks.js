@@ -34,8 +34,9 @@ import { db, nowSeconds, parsedRow, rows, wroteRow } from "./core/db.js";
 import { HttpError, fail, json, readJson } from "./core/http.js";
 import { loginGate } from "./core/login-required.js";
 import { isModuleOn } from "./core/modules.js";
-import { isPostId, isReply, viewablePost } from "./core/post-access.js";
+import { isPostId, isReply } from "./core/post-access.js";
 import { viewerOrGuest } from "./core/profile-gate.js";
+import { viewableBySql } from "./core/visibility.js";
 import { startStaffWrite } from "./core/writers.js";
 import { isXenforoPostPath, oldLinkLocation } from "./import/old-links.js";
 import { pageAt } from "../public/js/shared/routes.js";
@@ -84,7 +85,7 @@ const TARGETS = Object.freeze({
       const path = cleanPath(raw);
       return path?.startsWith("/api/") ? null : path;
     },
-    refusal: "send a path on this forum, like /boards/general.",
+    refusal: "send a path on this forum, like /c/general.",
   },
   url: { kind: "url", clean: cleanLink, refusal: "links have to start with https:// (no username or password in them)." },
 });
@@ -176,18 +177,20 @@ function withQuery(target, { search, origin }) {
   return there.origin === origin ? there.pathname + there.search + there.hash : there.href;
 }
 
-async function locationOf(request, env, { kind, value }) {
-  if (kind !== "post") return value;
-  const post = await viewablePost(env, value, await viewerOrGuest(request, env));
-  return post && !isReply(post) ? `/posts/${post.id}` : null;
-}
+const POST_IT_LEADS_TO_SQL = "CASE WHEN json_valid(s.value) AND json_extract(s.value, '$.kind') = 'post' THEN json_extract(s.value, '$.value') END";
 
-async function permalinkLocation(request, env, from, url) {
+async function permalinkLocation(request, env, from, url, viewer) {
   if (!(await isModuleOn(env, "permalinks", request))) return null;
-  const saved = await db(env).prepare("SELECT value FROM site_settings WHERE key = ?").bind(PREFIX + from).first();
+  // The post is asked for in the same go, so one they can't see takes no more
+  // work than an address that has no permalink.
+  const viewable = viewableBySql("p", viewer);
+  const saved = await db(env).prepare(
+    `SELECT s.value, (SELECT p.id FROM posts p WHERE p.id = ${POST_IT_LEADS_TO_SQL} AND p.parent_id IS NULL AND ${viewable.sql}) AS post_id FROM site_settings s WHERE s.key = ?`,
+  ).bind(...viewable.binds, PREFIX + from).first();
   const target = saved && readStored(saved.value);
-  const location = target && await locationOf(request, env, target);
-  return location ? withQuery(location, url) : null;
+  if (!target) return null;
+  if (target.kind !== "post") return withQuery(target.value, url);
+  return saved.post_id === null ? null : withQuery(`/posts/${saved.post_id}`, url);
 }
 
 /**
@@ -202,7 +205,8 @@ export async function permalinkRedirect(request, env, url) {
   if (!from || (isTaken(from) && !isOldPost)) return null;
   try {
     if (await loginGate(request, env)) return null;
-    const location = (isOldPost ? null : await permalinkLocation(request, env, from, url)) ?? await oldLinkLocation(request, env, url);
+    const viewer = await viewerOrGuest(request, env);
+    const location = (isOldPost ? null : await permalinkLocation(request, env, from, url, viewer)) ?? await oldLinkLocation(env, url, viewer);
     return location ? new Response(null, { status: 301, headers: { Location: location, "Cache-Control": "no-store" } }) : null;
   } catch (error) {
     console.error("permalink lookup failed:", error instanceof Error ? error.name : "unknown");

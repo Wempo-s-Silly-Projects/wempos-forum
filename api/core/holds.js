@@ -27,18 +27,38 @@
 // Who may let go of which hold:
 //   a case's                        nobody here; overturning the case does it
 //   a removal request's             nobody (an admin hold with a negative id)
+//   the 48-hour removal clock's     nobody; deciding the request does it
 //   one the owner placed            the owner
 //   any other                       any admin (a reason, unless it's their own)
 import { isoTime, rows } from "./db.js";
 import { ROLE_OWNER_DB } from "./roles.js";
-import { ACTIVE_BAN_SQL } from "./visibility.js";
+import { ACTIVE_BAN_SQL, publicChainSql } from "./visibility.js";
 
 /** AutoMod's hold for "enough members reported this". */
 export const REPORTED_HOLD_ID = -1;
 
+// The removal clock's holds are AutoMod's too, with an id per request below this.
+const CLOCK_HOLDS_BELOW = -1000;
+export const clockHolderId = (requestId) => CLOCK_HOLDS_BELOW - requestId;
+/** The admin hold a decided removal request leaves on what it took down. */
+export const removalHolderId = (requestId) => -requestId;
+
+/** AutoMod's hold on a reply that hung under a hidden one which was deleted. */
+const INHERITED_HOLD_ID = -2;
+
+const STILL_HELD = "Someone else still holds that content. Tick their holds and give a reason to release them.";
+
+const noHoldsSql = (id) =>
+  `NOT EXISTS (SELECT 1 FROM mod_holds h WHERE h.target_kind IN ('post', 'reply') AND h.target_id = ${id} AND h.released_at IS NULL)`;
+
 /** "Nobody holds this row of posts". */
-export const NO_HOLDS_SQL = "NOT EXISTS (SELECT 1 FROM mod_holds h WHERE h.target_kind IN ('post', 'reply') AND h.target_id = posts.id AND h.released_at IS NULL)";
+export const NO_HOLDS_SQL = noHoldsSql("posts.id");
 const NOT_AWAITING_STAFF = "NOT EXISTS (SELECT 1 FROM post_approvals pa WHERE pa.post_id = posts.id AND pa.status <> 'approved')";
+
+/** "A guest can read this post, and nobody holds it or what it hangs under". Takes a posts alias. */
+export const openAndUnheldSql = (alias) =>
+  `${publicChainSql(alias)} AND ${noHoldsSql(`${alias}.id`)} AND (${alias}.parent_id IS NULL OR (${noHoldsSql(`${alias}.parent_id`)} ` +
+  `AND NOT EXISTS (SELECT 1 FROM posts above WHERE above.id = ${alias}.parent_id AND above.parent_id IS NOT NULL AND NOT ${noHoldsSql("above.parent_id")})))`;
 
 /** The posts a statement is about: { sql, binds } that lists their ids. */
 export const thesePosts = (ids) => ({ sql: "SELECT value FROM json_each(?)", binds: [JSON.stringify(ids)] });
@@ -81,6 +101,22 @@ export const hidePosts = (database, posts, holder, now) => [
   holdPosts(database, posts, holder, now),
   settleActivity(database, posts),
 ];
+
+/**
+ * For right before a reply is deleted and the ones under it move up. If people
+ * couldn't read it, they couldn't read those either: they stay hidden, each
+ * with a hold any admin can let go of.
+ */
+export function hideRepliesUnderUnreadable(database, replyId, now) {
+  const unreadable = `EXISTS (SELECT 1 FROM posts gone WHERE gone.id = ? AND (gone.visibility <> 'public' OR ${ACTIVE_BAN_SQL("gone.author_id")} OR NOT ${noHoldsSql("gone.id")}))`;
+  return [
+    database.prepare(
+      "INSERT OR IGNORE INTO mod_holds (target_kind, target_id, holder_kind, holder_id, created_at) " +
+        `SELECT 'reply', id, 'automod', ?, ? FROM posts WHERE parent_id = ? AND ${unreadable}`,
+    ).bind(INHERITED_HOLD_ID, now, replyId, replyId),
+    database.prepare(`UPDATE posts SET visibility = 'hidden' WHERE parent_id = ? AND ${unreadable}`).bind(replyId, replyId),
+  ];
+}
 
 /** Every open report on these posts is dealt with, so nobody has to work on it any more. */
 export const closeReports = (database, posts, staffId, now) => [
@@ -138,5 +174,14 @@ export async function liveHolds(database, posts) {
 export function mayRelease({ hold, byOwner }, staff) {
   if (hold.holderKind === "case") return false;
   if (hold.holderKind === "staff" && hold.holderId < 0) return false;
+  if (hold.holderKind === "automod" && hold.holderId < CLOCK_HOLDS_BELOW) return false;
   return !byOwner || staff.role === "owner";
 }
+
+const OWNERS_HOLD = "the owner hid that, so only the owner can bring it back.";
+
+/** The no the desk gets when something else keeps a post hidden: whose holds, and which this person may let go of. */
+export const stillHeldAnswer = (stillHeld, staff) => ({
+  error: staff.role !== "owner" && stillHeld.some(({ holds }) => holds.some(({ byOwner }) => byOwner)) ? OWNERS_HOLD : STILL_HELD,
+  stillHeld: stillHeld.map(({ postId, holds }) => ({ postId, holds: holds.map((held) => ({ ...held.hold, mayRelease: mayRelease(held, staff) })) })),
+});

@@ -21,16 +21,18 @@
 // The app's page on its way out: honest 404s, the sign-in wall, and what the
 // browser needs before its first request, written into the head as metas (the
 // build, the forum's name, switched-off features, changed settings).
-import { adminOrigin } from "../admin-host.js";
+import { adminOrigin, isAdminHost } from "../admin-host.js";
 import { withBootAnswers } from "../boot-island.js";
 import { readStoredBranding } from "../branding.js";
-import { firstRead, readerLanguage, siteTextsRead, withFirstScreen } from "../first-screen.js";
+import { ensureFilterWords } from "../filterstore.js";
+import { firstReads, readerLanguage, siteTextsRead, withFirstScreen } from "../first-screen.js";
 import { hasSaturdayFools } from "../saturday-fools.js";
 import { MCP_SETUP_PATH, pageAt, pageModule } from "../../public/js/shared/routes.js";
 import { withPageHead } from "../seo.js";
 import { emojiStylesheet } from "./emoji-set.js";
 import { escapeAttribute } from "./escape.js";
-import { GUEST_ROUTES, loginGate, settingsForVisitor } from "./login-required.js";
+import { featuresForGuest, GUEST_ROUTES, loginGate, settingsForVisitor } from "./login-required.js";
+import { maintenanceEnabled } from "./maintenance-state.js";
 import { offClientModuleIds, optInClientModuleIds } from "./modules.js";
 import { publicSettings } from "./settings.js";
 import { configuredOrigin, sourceUrl } from "./site.js";
@@ -61,7 +63,7 @@ export function honestStatus(file, url) {
   return new Response(file.body, { status: 404, statusText: "not found", headers: file.headers });
 }
 
-function pageMetas(env, { branding, off, on, settings, fools }) {
+function pageMetas(env, { branding, off, on, settings, fools, guest }) {
   const admin = adminOrigin(env);
   const metas = {
     "app-build": env.VERSION ? [env.VERSION, env.COMMIT_SHA].filter(Boolean).join("@") : "",
@@ -76,11 +78,16 @@ function pageMetas(env, { branding, off, on, settings, fools }) {
     "site-modules-off": off.join(","),
     "site-modules-on": on.join(","),
     // Tabs open a live connection only where the hub exists; else they poll.
-    "live-connection": env.LIVE_HUB ? "1" : "",
+    // A guest at a closed forum would only be turned away.
+    "live-connection": env.LIVE_HUB && !guest ? "1" : "",
     "site-settings": Object.keys(settings).length ? JSON.stringify(settings) : "",
   };
   return Object.fromEntries(Object.entries(metas).filter(([, content]) => content));
 }
+
+// Each start-up answer needs these two. They start together, so with empty
+// caches every one of them would ask the database for itself.
+const warmUpAnswers = (env) => Promise.all([maintenanceEnabled(env), ensureFilterWords(env)]);
 
 const metaTags = (metas) => Object.entries(metas).map(([name, content]) => `<meta name="${name}" content="${escapeAttribute(content)}">`).join("");
 
@@ -97,9 +104,9 @@ function fillPage(html, env, metas, settings) {
 /** The page with its start-up answers and its first screen, and the cookies they came with. */
 async function withContent(html, { env, request, page, metas, answer }) {
   const language = readerLanguage(request, metas);
-  const readsOf = (user) => [firstRead(page, metas, user), siteTextsRead(language, metas)].filter(Boolean);
-  const ready = await withBootAnswers(html, request, page, answer, readsOf);
-  return ready.answers ? { ...ready, html: await withFirstScreen(ready.html, page, { env, metas, answers: ready.answers, language }) } : ready;
+  const readsOf = (user) => [...firstReads(page, metas, user), siteTextsRead(language, metas)].filter(Boolean);
+  const ready = await withBootAnswers(html, request, page, answer, readsOf, () => warmUpAnswers(env));
+  return ready.answers ? { ...ready, html: await withFirstScreen(ready.html, page, { env, metas, answers: ready.answers, language, timeZone: request.cf?.timezone, url: new URL(request.url) }) } : ready;
 }
 
 /**
@@ -111,7 +118,10 @@ export async function stampPage(file, env, request, url, answer) {
   const page = pageAt(url.pathname, url.search);
   const { name } = page;
   const guest = await loginGate(request, env);
-  if (guest && file.status === 200 && name !== "not-found" && !GUEST_ROUTES.includes(name)) {
+  // The admin panel's own host shows a guest its sign-in button and nothing
+  // else. Without it, an owner whose admin session ran out couldn't get back in.
+  const isAdminDoor = name === "admin" && isAdminHost(env, url);
+  if (guest && file.status === 200 && !isAdminDoor && name !== "not-found" && !GUEST_ROUTES.includes(name)) {
     await file.body?.cancel();
     return new Response(null, { status: 302, headers: { Location: "/signin", "Cache-Control": "no-store", "X-Robots-Tag": NOINDEX } });
   }
@@ -129,7 +139,7 @@ export async function stampPage(file, env, request, url, answer) {
   if (guest) headers.set("X-Robots-Tag", NOINDEX);
   // A switched-off feature's page is a 404 that still opens the app.
   const switchedOff = file.status === 200 && off.includes(pageModule(name));
-  const metas = pageMetas(env, { branding, off, on, settings, fools });
+  const metas = pageMetas(env, { branding, off, on: guest ? featuresForGuest(on) : on, settings, fools, guest });
   const filled = fillPage(html, env, metas, settings);
   const ready = file.status === 200 && !switchedOff ? await withContent(filled, { env, request, page, metas, answer }) : { html: filled, cookies: [] };
   for (const cookie of ready.cookies) headers.append("Set-Cookie", cookie);

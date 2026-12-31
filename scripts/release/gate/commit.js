@@ -50,7 +50,7 @@ export function listSome(items, shown = SHOWN_PATHS) {
 // says how to install, which is over by now, so nothing in it can ship.
 const PNPM_REWRITE = " M pnpm-workspace.yaml";
 
-export async function checkTree(git, commit, unshippedAssets) {
+export async function checkTree(git, commit, { unshippedAssets, rebuiltAssets }) {
   const head = (await mustGit(git, ["rev-parse", "HEAD"])).trim();
   if (head !== commit) throw new Error(`the checkout is at ${head.slice(0, 8)}, not ${commit.slice(0, 8)}`);
   const status = await mustGit(git, ["status", "--porcelain", "-z", "--untracked-files=all", "--ignore-submodules=none"]);
@@ -62,7 +62,7 @@ export async function checkTree(git, commit, unshippedAssets) {
   if (muted.length) throw new Error(`git is told to ignore changes in: ${listSome(muted)}`);
   // The whole assets folder is uploaded, git-ignored files included.
   const ignored = await mustGit(git, ["ls-files", "--others", "--ignored", "--exclude-standard", "-z", "--", "public"]);
-  const strays = ignored.split("\0").filter((path) => path && !unshippedAssets.some((prefix) => path.startsWith(prefix)));
+  const strays = ignored.split("\0").filter((path) => path && !rebuiltAssets.includes(path) && !unshippedAssets.some((prefix) => path.startsWith(prefix)));
   if (strays.length) throw new Error(`git-ignored files would ship with the assets: ${listSome(strays)}`);
   return `clean at ${commit.slice(0, 8)}`;
 }

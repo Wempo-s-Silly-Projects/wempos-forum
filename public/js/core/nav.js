@@ -21,7 +21,7 @@
 // The menus: the header on a wide screen, the bar at the bottom of a phone.
 // Both are drawn from this one list, so they can't drift apart.
 import { api, setCsrfToken } from "./api.js";
-import { BOARD_SLUGS, boardBlurb, boardLabel } from "./boards.js";
+import { BOARD_SLUGS, boardBlurb, boardIcon, boardLabel } from "./boards.js";
 import { emit } from "./bus.js";
 import { disclosure, el } from "./dom.js";
 import { LOCALES } from "../shared/locales.js";
@@ -50,7 +50,7 @@ export const NAV_ITEMS = Object.freeze([
   { id: "mine", href: "/mine", icon: "list", who: "member", onPhones: true, header: "direct", phone: "bar", label: "feed.myPosts", phoneLabel: "shell.myPosts", short: "shell.myPosts" },
   { id: "settings", href: "/?settings", icon: "sliders", who: "member", header: "direct", phone: "more", label: "settings.title" },
   { id: "notifications", href: "/notifications", icon: "bell", who: "member", onPhones: true, header: "direct", phone: "bar", label: "bell.label", phoneLabel: "shell.notifications", short: "shell.alertsShort" },
-  { id: "signin", href: SIGN_IN_PATH, icon: "logout", who: "guest", header: "direct", phone: "bar", label: "common.signIn", phoneLabel: "shell.signIn", short: "shell.signIn" },
+  { id: "signin", href: SIGN_IN_PATH, icon: "log-in", who: "guest", header: "direct", phone: "bar", label: "common.signIn", phoneLabel: "shell.signIn", short: "shell.signIn" },
   { id: "profile", icon: "person", who: "member", header: "account", phone: "bar", label: "nav.profileOf", phoneLabel: "common.profile", short: "common.profile" },
   { id: "desk", href: "/admin", icon: "shield", who: "staff", header: "account", phone: "more", label: "nav.moderationDesk" },
   { id: "shortcuts", who: "member", header: "account", phone: "more", label: "shortcuts.title" },
@@ -110,7 +110,7 @@ const groupIn = (scope) => (name, heading, entries, extraClass = "") => {
 };
 
 const boardLinks = () => BOARD_SLUGS.map((slug) => el("a", { class: "button button-quiet nav-menu-item", href: `/c/${slug}`, title: boardBlurb(slug), "data-app-link": true },
-  el("span", { text: boardLabel(slug) })));
+  icon(boardIcon(slug)), el("span", { text: boardLabel(slug) })));
 
 function languagePicker() {
   const select = el("select", { name: "language", title: t("language.label"), on: { change: () => setLocale(select.value) } },
@@ -126,7 +126,7 @@ const bell = () => el("a", { id: "notification-bell", class: "button button-seco
 
 function headerItem(item) {
   if (item.id === "notifications") return bell();
-  if (item.id === "signin") return el("a", { class: "button button-secondary", href: SIGN_IN_PATH, text: t(item.label) });
+  if (item.id === "signin") return el("a", { class: "button button-secondary", icon: "log-in", href: SIGN_IN_PATH, text: t(item.label) });
   return iconButton(item.icon, { class: "button button-secondary icon-button", href: hrefOf(item), label: t(item.label), "data-app-link": true });
 }
 
@@ -134,7 +134,7 @@ function drawHeader() {
   const items = itemsFor(state.user, "header");
   const inPlace = (place) => items.filter(({ header }) => header === place);
   const group = groupIn("header");
-  const menus = [menu("browse", t("nav.browse"), "button button-secondary", null,
+  const menus = [menu("browse", [icon("compass"), t("nav.browse")], "button button-secondary", null,
     inPlace("browse").map(menuEntry), group("boards", t("nav.boards"), boardLinks()), menuLinkGroups(group))];
   const account = inPlace("account").map(menuEntry);
   if (account.length) menus.push(menu("account", icon("person"), "button button-secondary icon-button", t("nav.account"), account));

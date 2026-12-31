@@ -37,7 +37,7 @@ export const staffLog = {
     const rows = el("ul", { class: "desk-cases-events" }, actions.map(row));
     const status = statusLine("muted");
     let before = nextBefore;
-    const older = button(t("chat.loadOlder"), () => whileBusy(older, async () => {
+    const older = button(t("chat.loadOlder"), "history", () => whileBusy(older, async () => {
       try {
         const next = await api(`${PATH}?before=${before}`);
         rows.append(...next.actions.map(row));

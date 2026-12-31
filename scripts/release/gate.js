@@ -119,7 +119,7 @@ export function createGate(options = {}, overrides = {}) {
     if (!known.ok) return [known];
     const forward = await run("fast-forward", () => checkFastForward(git, commit, input.liveCommit));
     const live = forward.detail;
-    const tree = await run("checkout", () => checkTree(git, commit, APPS[app].unshippedAssets));
+    const tree = await run("checkout", () => checkTree(git, commit, APPS[app]));
     const settings = await run("release settings", () => checkSettings(deps, git, input));
     const results = [known, forward.ok ? { ...forward, detail: `contains live ${live.slice(0, 8)}` } : forward, tree, settings];
     // These compare with the live commit, so they need to know it.
@@ -144,9 +144,8 @@ export function formatGate(results) {
 }
 
 // What /api/version says production runs, as a full SHA.
-export async function askLiveCommit(app, git, fetcher = fetch) {
-  const hint = "pass --live <sha of the commit production runs>";
-  const response = await fetcher(`${APPS[app].origin}/api/version`, { signal: AbortSignal.timeout(VERSION_TIMEOUT_MS) })
+export async function askLiveCommit(app, git, fetcher = fetch, { origin = APPS[app].origin, hint = "pass --live <sha of the commit production runs>" } = {}) {
+  const response = await fetcher(`${origin}/api/version`, { signal: AbortSignal.timeout(VERSION_TIMEOUT_MS) })
     .catch((error) => { throw new Error(`/api/version didn't answer (${reason(error)}); ${hint}`); });
   if (response.status !== 200) throw new Error(`/api/version answered ${response.status}; ${hint}`);
   const body = await response.json().catch(() => null);

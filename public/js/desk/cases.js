@@ -24,6 +24,7 @@ import { api } from "../core/api.js";
 import { el } from "../core/dom.js";
 import { checkboxField, form, inputField, selectField, textareaField } from "../core/forms.js";
 import { t } from "../core/i18n.js";
+import { state } from "../core/state.js";
 import { button, caseStatusLabel, dateTime, empty, errorText, list, muted, outcomeLabel, reasonLabel, statusLine, uniqueId, whileBusy } from "./parts.js";
 
 const OUTCOMES = ["removal", "warning", "ban", "permanent_ban"];
@@ -43,6 +44,9 @@ const noteFields = ({ moderatorNote = "", staffNote = "" } = {}) => [
   field(textareaField, "moderatorNote", "moderatorNote", { maxlength: NOTE_LENGTH, rows: 2, value: moderatorNote ?? "" }),
   field(textareaField, "staffNote", "staffNote", { maxlength: NOTE_LENGTH, rows: 2, value: staffNote ?? "" }),
 ];
+
+// An admin doesn't undo a case they made, or one about themselves; the server says so too.
+const mayOverturn = ({ createdBy, user }) => state.user?.role === "owner" || ![createdBy, user.id].includes(state.user?.id);
 
 /** A form that sends itself: run(text) with text("name"); what it gives back is shown. */
 function ownForm(name, fields, label, status, run) {
@@ -81,7 +85,7 @@ function readReason(box) {
 
 function openCase(viewer, show) {
   const status = statusLine("desk-cases-status");
-  const more = button(t("desk.cases.addReason"), () => {
+  const more = button(t("desk.cases.addReason"), "plus", () => {
     if (made.querySelectorAll(".case-infraction").length < MOST_REASONS) more.before(reasonFields());
   });
   const made = ownForm("case-open", [
@@ -99,7 +103,7 @@ function openCase(viewer, show) {
     show(opened);
     return t("desk.cases.opened", { id: opened.id });
   });
-  return el("section", { class: "desk-cases-open" }, el("h2", { text: t("desk.cases.openTitle") }), made, status);
+  return el("section", { class: "desk-cases-open" }, el("h2", { icon: "plus", text: t("desk.cases.openTitle") }), made, status);
 }
 
 const caseHead = (item) => t("desk.cases.caseHead", {
@@ -124,15 +128,34 @@ function caseFacts(item) {
   ];
 }
 
+const boxesOf = (card) => new Map([...card.querySelectorAll("form [name]")].map((box) => [`${box.form.dataset.form} ${box.name}`, box]));
+
+/**
+ * What somebody typed in the other forms of a card comes along to the one that
+ * takes its place. Answers the box they're still typing in, if there is one.
+ */
+function carryOver(card, next, untouched, sentForm) {
+  const boxes = boxesOf(next);
+  let typingIn = null;
+  for (const [key, box] of boxesOf(card)) {
+    const twin = box.form.dataset.form !== sentForm && boxes.get(key);
+    if (!twin) continue;
+    if (box.value !== untouched.get(key)) twin.value = box.value;
+    if (box === document.activeElement) typingIn = twin;
+  }
+  return typingIn;
+}
+
 /** Everything about one case, and the forms that change it. */
 export function caseCard(item) {
   const status = statusLine("desk-cases-status");
   const change = (action, body, method = "POST") => async (text) => {
     const { case: now } = await api(`/api/admin/cases/${item.id}/${action}`, { method, body: body(text) });
     const next = caseCard(now);
+    const typingIn = carryOver(card, next, untouched, `case-${action}`);
     card.replaceWith(next);
     next.querySelector(".desk-cases-status").textContent = t("desk.cases.saved");
-    next.focus({ preventScroll: true });
+    (typingIn ?? next).focus({ preventScroll: true });
   };
   const hours = (text) => (text("hours") ? { hours: Number(text("hours")) } : {});
   const overturn = () => {
@@ -146,11 +169,12 @@ export function caseCard(item) {
     item.status !== "overturned" && [
       ownForm("case-amend", [outcomeField(item.outcome), hoursField(), whyField()], "desk.cases.amendButton", status,
         change("amend", (text) => ({ outcome: text("outcome"), reason: text("reason"), ...hours(text) }))),
-      overturn(),
+      mayOverturn(item) && overturn(),
     ],
     ownForm("case-notes", noteFields(item), "desk.cases.notesButton", status,
       change("notes", (text) => ({ moderatorNote: text("moderatorNote"), staffNote: text("staffNote") }), "PATCH")),
     status);
+  const untouched = new Map([...boxesOf(card)].map(([key, box]) => [key, box.value]));
   return card;
 }
 
@@ -189,7 +213,7 @@ function findMember() {
 
 function waitingCase(item) {
   const row = el("div", { class: "case-row" }, line(caseHead(item)), suggested(item),
-    button(t("desk.cases.findButton"), async ({ currentTarget }) => {
+    button(t("desk.cases.findButton"), "magnifier", async ({ currentTarget }) => {
       try {
         const { case: found } = await whileBusy(currentTarget, () => api(`/api/admin/cases/${item.id}`));
         row.replaceChildren(caseCard(found));
@@ -203,10 +227,10 @@ function waitingCase(item) {
   return row;
 }
 
-const waitingCases = (pending) => el("section", { class: "desk-cases-pending" }, el("h2", { text: t("desk.cases.pendingTitle") }),
+const waitingCases = (pending) => el("section", { class: "desk-cases-pending" }, el("h2", { icon: "hourglass", text: t("desk.cases.pendingTitle") }),
   pending.length ? el("div", {}, pending.map(waitingCase)) : empty("desk.cases.pendingEmpty"));
 
-const caseLog = (events) => el("section", { class: "desk-cases-log" }, el("h2", { text: t("desk.cases.logTitle") }),
+const caseLog = (events) => el("section", { class: "desk-cases-log" }, el("h2", { icon: "history", text: t("desk.cases.logTitle") }),
   events.length ? el("ol", {}, events.map((event) => el("li", { text: t("desk.cases.logLine", {
     when: dateTime(event.createdAt), actor: event.actor || "?", action: event.action, id: event.caseId || "-", target: event.target || "-", reason: event.reason || "",
   }) }))) : empty("desk.cases.logEmpty"));
@@ -225,15 +249,18 @@ export const cases = {
 
 /**
  * Something else still keeps this post hidden. Tick what to let go of and say
- * why; a case's own hold only goes away with the case.
+ * why; a case's own hold only goes away with the case, and the owner's only
+ * with the owner. Null when there's nothing here this person can do.
  */
 export function releaseHolds(stillHeld, release) {
   const status = statusLine("desk-cases-status");
   const holds = stillHeld.flatMap((entry) => entry.holds);
-  const loose = holds.filter(({ holderKind }) => holderKind !== "case");
+  const loose = holds.filter(({ mayRelease }) => mayRelease);
+  const fromCases = holds.filter(({ holderKind }) => holderKind === "case").map(({ id }) => muted(t("desk.holds.caseHold", { id })));
+  if (!loose.length) return fromCases.length ? el("div", { class: "release-holds" }, fromCases) : null;
   const made = ownForm("release-holds", [
-    ...holds.map(({ id, holderKind }) => (holderKind === "case" ? muted(t("desk.holds.caseHold", { id }))
-      : checkboxField({ id: uniqueId("hold"), name: `hold-${id}`, label: t("desk.holds.hold", { kind: holderKind, id }) }))),
+    ...fromCases,
+    ...loose.map(({ id, holderKind }) => checkboxField({ id: uniqueId("hold"), name: `hold-${id}`, label: t("desk.holds.hold", { kind: holderKind, id }) })),
     inputField({ id: uniqueId("hold-reason"), name: "reason", label: t("desk.holds.reason"), required: true, maxlength: REASON_LENGTH }),
   ], "desk.holds.release", status, async (text) => {
     await release({ release: loose.filter(({ id }) => text(`hold-${id}`) === "on").map(({ id }) => id), reason: text("reason") });

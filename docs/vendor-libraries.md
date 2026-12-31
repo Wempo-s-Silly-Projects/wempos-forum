@@ -118,7 +118,7 @@ another origin, so they stay in the repo and ship with the forum:
 
 SVGKit's icons don't load from jsDelivr or the Iconify API. They were copied from
 the pinned `@iconify-json/lucide` dev dependency (Lucide, ISC) into
-`public/icons/svgkit/`, and are committed and served same-origin, so nothing
+`public/icons/svgkit/` and into `public/styles.css`, and are committed and served same-origin, so nothing
 about visitors reaches Iconify. The list and the licence manifest are in
 [svgkit-icons.md](svgkit-icons.md).
 
@@ -148,6 +148,7 @@ about visitors reaches Iconify. The list and the licence manifest are in
 | [exifr](https://www.jsdelivr.com/package/npm/exifr?version=7.1.3) | 7.1.3 | MIT | `exifr/lite.esm.mjs` |
 | [franc-min](https://www.jsdelivr.com/package/npm/franc-min?version=6.2.0) | 6.2.0 | MIT | `franc-min/data.js`, `franc-min/expressions.js` |
 | [fuzzysort](https://www.jsdelivr.com/package/npm/fuzzysort?version=4.0.2) | 4.0.2 | MIT | `fuzzysort.min.js` |
+| [fzstd](https://www.jsdelivr.com/package/npm/fzstd?version=0.1.1) | 0.1.1 | MIT | `fzstd.mjs` (on-device translation, through `/cdn-copy/`: unpacks the models in a browser without zstd) |
 | [hls.js](https://www.jsdelivr.com/package/npm/hls.js?version=1.7.5) | 1.7.5 | Apache-2.0 | `hls.light.min.mjs` |
 | [is-animated](https://www.jsdelivr.com/package/npm/is-animated?version=3.0.22) | 3.0.22 | MIT | `is-animated/` (5 files) |
 | [json-formatter-js](https://www.jsdelivr.com/package/npm/json-formatter-js?version=2.5.23) | 2.5.23 | MIT | `json-formatter.umd.js` |
@@ -167,6 +168,7 @@ about visitors reaches Iconify. The list and the licence manifest are in
 | [signature_pad](https://www.jsdelivr.com/package/npm/signature_pad?version=5.1.9) | 5.1.9 | MIT | `signature_pad.umd.min.js` |
 | [splitting](https://www.jsdelivr.com/package/npm/splitting?version=1.1.0) | 1.1.0 | MIT | `splitting.min.js` |
 | [svg-pan-zoom](https://www.jsdelivr.com/package/npm/svg-pan-zoom?version=3.6.2) | 3.6.2 | BSD-2-Clause | `svg-pan-zoom.min.js` |
+| [three](https://www.jsdelivr.com/package/npm/three?version=0.188.0) | 0.188.0 | MIT | `three/three.core.js`, `three/three.module.js` |
 | [tldts](https://www.jsdelivr.com/package/npm/tldts?version=7.6.9) | 7.6.9 | MIT | `tldts/index.esm.min.js` |
 | [turndown](https://www.jsdelivr.com/package/npm/turndown?version=7.2.5) | 7.2.5 | MIT | `turndown.js` |
 | [vanilla-tilt](https://www.jsdelivr.com/package/npm/vanilla-tilt?version=1.8.1) | 1.8.1 | MIT | `vanilla-tilt.min.js` |

@@ -30,6 +30,10 @@ const KEYS = Object.freeze({
 
 export const BOARD_SLUGS = Object.freeze(Object.keys(KEYS));
 export const boardLabel = (slug) => t(`boards.${Object.hasOwn(KEYS, slug) ? KEYS[slug] : "general"}Label`);
+const ICONS = Object.freeze({
+  general: "chat", "game-dev": "puzzle", showcase: "palette", help: "circle-help", suggestions: "lightbulb", updates: "megaphone", polls: "poll",
+});
+export const boardIcon = (slug) => ICONS[slug] ?? "hash";
 export const boardBlurb = (slug) => t(`boards.${KEYS[slug]}Blurb`);
 /** The boards this member may start a post in. */
 export const boardChoices = (user) => BOARD_SLUGS.filter((slug) => !BOARDS[slug].staffOnly || isStaff(user))

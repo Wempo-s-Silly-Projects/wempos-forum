@@ -27,7 +27,9 @@
 // 2. A pause. When a model says the allowance is used up (error 3036, or the
 //    undocumented 4006, which can last for hours after midnight), all AI rests
 //    until 00:10 UTC or three hours from now, whichever is first. Then one
-//    caller, and only one, tries again. A refused call costs nothing.
+//    caller, and only one, tries again. A refused call costs nothing. The same
+//    goes for an AI Gateway that wants prepaid credits (its Workers AI billing
+//    is on "Unified"): we have none and never buy any.
 //
 // Both live in site_settings, with a copy in memory for a minute. A database
 // that can't be read never stops the AI: the model says no by itself.
@@ -57,9 +59,17 @@ export const isAiResting = (error) => error instanceof AiRestingError;
 const USED_UP_CODES = Object.freeze(["3036", "4006"]);
 const USED_UP_TEXT = /(?:^|\D)(?:3036|4006)(?:\D|$)|daily free allocation/i;
 
-/** Says the free allowance is used up, however it's worded. 3040 ("out of capacity") is only a busy moment. */
+// developers.cloudflare.com/ai-gateway/reference/troubleshooting, 2026-12-31
+const CREDIT_CODES = Object.freeze(["2021", "2049", "2052"]);
+const CREDIT_TEXT = /unified billing|AI Gateway credits|wholesale credits/i;
+
+const says = (error, codes, text) => codes.includes(String(error?.code)) || text.test(String(error?.message ?? error));
+
+const wantsCredits = (error) => says(error, CREDIT_CODES, CREDIT_TEXT);
+
+/** Says there's no free AI to be had right now, however it's worded. 3040 ("out of capacity") is only a busy moment. */
 export const isQuotaError = (error) =>
-  Boolean(error) && !isAiResting(error) && (USED_UP_CODES.includes(String(error.code)) || USED_UP_TEXT.test(String(error.message ?? error)));
+  Boolean(error) && !isAiResting(error) && (says(error, USED_UP_CODES, USED_UP_TEXT) || wantsCredits(error));
 
 function budgetOf(env) {
   const wanted = Number(env.AI_DAILY_NEURON_BUDGET);
@@ -103,11 +113,14 @@ export async function aiRestsUntil(env, now = nowSeconds()) {
 
 // ---- pausing and trying again -------------------------------------------------------
 
-async function pause(env, now) {
+async function pause(env, now, error) {
   const until = nextTry(now);
   remember(env, { pausedUntil: until });
   await saveSettingRow(db(env), PAUSE_KEY, String(until), now).run();
-  console.warn("ai quota: the free allowance is used up; the forum's AI rests until", new Date(until * 1000).toISOString());
+  const why = wantsCredits(error)
+    ? "AI Gateway wants paid credits; set its Workers AI billing to Standard billing"
+    : "the free allowance is used up";
+  console.warn(`ai quota: ${why}; the forum's AI rests until`, new Date(until * 1000).toISOString());
   return until;
 }
 
@@ -157,7 +170,7 @@ export async function countNeurons(env, neurons, now = nowSeconds()) {
 
 /**
  * Runs one model call, `call`, unless the AI rests (AiRestingError). An answer
- * is counted at `neurons(result)`; "used up" pauses all AI.
+ * is counted at `neurons(result)`; "used up" and "pay with credits" pause all AI.
  */
 export async function withinQuota(env, call, neurons, now = nowSeconds()) {
   const until = await aiRestsUntil(env, now);
@@ -169,7 +182,7 @@ export async function withinQuota(env, call, neurons, now = nowSeconds()) {
     result = await call();
   } catch (error) {
     if (!isQuotaError(error)) throw error;
-    throw new AiRestingError(await pause(env, now).catch(() => nextTry(now)));
+    throw new AiRestingError(await pause(env, now, error).catch(() => nextTry(now)));
   }
   if (pausedUntil) await endPause(env);
   await countNeurons(env, neurons(result), now);

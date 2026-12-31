@@ -19,13 +19,15 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // What staff sets on a whole post: slow mode, its board, a timer that closes
-// or opens it, and who's taking care of it.
+// or opens it, and who's taking care of it. Fetched for staff, and for
+// everybody only where timers are on.
 import { api } from "../core/api.js";
 import { boardLabel, boardChoices } from "../core/boards.js";
 import { el } from "../core/dom.js";
 import { currentLocale, t } from "../core/i18n.js";
 import { moduleOptedIn } from "../core/site.js";
 import { isStaff } from "../core/state.js";
+import { slowTime } from "../core/time.js";
 
 const status = (name) => el("p", { class: name, role: "status" });
 const choice = (value, text) => el("option", { value, text });
@@ -34,18 +36,11 @@ const choice = (value, text) => el("option", { value, text });
 
 const SLOW_CHOICES = [30, 60, 300, 900];
 
-export function slowTime(seconds, locale = currentLocale()) {
-  const inMinutes = seconds >= 60 && seconds % 60 === 0;
-  return new Intl.NumberFormat(locale, { style: "unit", unit: inMinutes ? "minute" : "second", unitDisplay: "long" }).format(inMinutes ? seconds / 60 : seconds);
-}
-
-export const slowNote = (seconds) => Number(seconds) > 0 && el("p", { class: "slow-mode-note", text: t("slowMode.note", { duration: slowTime(seconds) }) });
-
 const slowForm = (postId, seconds) => el("form", { class: "slow-mode-form", data: { form: "thread-slowmode", postId } },
   el("label", { for: `slow-mode-${postId}`, text: t("slowMode.label") }),
   el("select", { id: `slow-mode-${postId}`, name: "seconds", value: SLOW_CHOICES.includes(seconds) ? seconds : 0 },
     choice(0, t("slowMode.off")), SLOW_CHOICES.map((value) => choice(value, slowTime(value)))),
-  el("button", { type: "submit", class: "button button-quiet", text: t("slowMode.save") }));
+  el("button", { type: "submit", class: "button button-quiet", icon: "save", text: t("slowMode.save") }));
 
 // ---- To another board
 
@@ -66,7 +61,7 @@ function moveForm(postId, current) {
   };
   return el("form", { class: "move-board-form", on: { submit: (event) => event.preventDefault() } },
     el("label", { for: select.id, text: t("moveBoard.summary") }), select,
-    el("button", { type: "button", class: "button button-quiet move-board-go", on: { click: move }, text: t("boardHint.move") }), said);
+    el("button", { type: "button", class: "button button-quiet move-board-go", icon: "arrow-right", on: { click: move }, text: t("boardHint.move") }), said);
 }
 
 /** What goes into "more", under the staff buttons. */
@@ -101,17 +96,16 @@ function timerPanel(postId) {
   const none = () => list.replaceChildren(el("li", { class: "muted", text: t("postTimers.none") }));
 
   /** One change, what to say about it, and the list again. */
-  async function change(button, kindNow, options, done) {
+  async function change(button, kindNow, options, done, saved) {
     button.disabled = true;
     said.textContent = "";
     try {
       await api(timerPath("admin/post-timers", postId, kindNow), options);
+      saved?.();
       said.textContent = t(done);
       await load();
-      return true;
     } catch (error) {
       said.textContent = error.message;
-      return false;
     } finally {
       button.disabled = false;
     }
@@ -120,25 +114,28 @@ function timerPanel(postId) {
     const { timers } = await api(timerPath("admin/post-timers", postId));
     if (!timers.length) none();
     else list.replaceChildren(...timers.map((timer) => el("li", {}, el("span", { text: timerText(timer) }),
-      el("button", { type: "button", class: "button-link", text: t("postTimers.cancel"), on: { click: ({ currentTarget }) => change(currentTarget, timer.kind, { method: "DELETE" }, "postTimers.cancelled") } }))));
+      el("button", { type: "button", class: "button-link", icon: "x", text: t("postTimers.cancel"), on: { click: ({ currentTarget }) => change(currentTarget, timer.kind, { method: "DELETE" }, "postTimers.cancelled") } }))));
   }
   async function save({ currentTarget }) {
     if (!when.value) {
       said.textContent = t("postTimers.pickTime");
       when.focus();
-    } else if (await change(currentTarget, kind.value, { method: "PUT", body: { at: new Date(when.value).toISOString() } }, "postTimers.saved")) when.value = "";
+      return;
+    }
+    // Empty before it says "saved": the next time may be picked while the list still loads.
+    const empty = () => { when.value = ""; };
+    await change(currentTarget, kind.value, { method: "PUT", body: { at: new Date(when.value).toISOString() } }, "postTimers.saved", empty);
   }
   load().catch(none);
   return el("details", { class: "post-timers" }, el("summary", { text: t("modules.label.postTimers") }), list,
     el("label", { for: kind.id, text: t("postTimers.kind") }), kind, el("label", { for: when.id, text: t("postTimers.when") }), when,
     el("div", { class: "post-timers-presets" }, PRESETS.map(([key, ms]) =>
-      el("button", { type: "button", class: "button-link", on: { click: () => { when.value = fieldTime(new Date(Date.now() + ms)); } }, text: t(key) }))),
-    el("button", { type: "button", class: "button", on: { click: save }, text: t("postTimers.save") }), said);
+      el("button", { type: "button", class: "button-link", icon: "clock", on: { click: () => { when.value = fieldTime(new Date(Date.now() + ms)); } }, text: t(key) }))),
+    el("button", { type: "button", class: "button button-primary", icon: "save", on: { click: save }, text: t("postTimers.save") }), said);
 }
 
 /** When it closes or opens by itself, and for staff the panel to set that. */
 export async function timerParts({ id }, user, signal) {
-  if (!moduleOptedIn("topic-timers")) return [];
   const { timers } = await api(timerPath("post-timers", id), { signal }).catch(() => ({ timers: [] }));
   return [...timers.map((timer) => el("p", { class: "post-timer-note", role: "status", text: timerText(timer) })), ...(isStaff(user) ? [timerPanel(id)] : [])];
 }
@@ -147,7 +144,7 @@ export async function timerParts({ id }, user, signal) {
 
 /** A box under the post's buttons that says who's on it, with the picker to change that. */
 export async function showAssigned(card, signal) {
-  if (!moduleOptedIn("discourse-assign") || !isStaff()) return;
+  if (!moduleOptedIn("discourse-assign")) return;
   const path = `/api/admin/assignments/post/${card.dataset.postId}`;
   const { assignee: now, admins } = await api(path, { signal });
   const box = el("div", { class: "post-assign" });
@@ -171,8 +168,8 @@ export async function showAssigned(card, signal) {
     };
     box.replaceChildren(...[
       el("p", { class: "post-assign-current", text: assignee ? t("assign.current", { name: assignee.username }) : t("assign.none") }), select,
-      el("button", { type: "button", class: "button post-assign-save", text: t("assign.assign"), on: { click: () => { if (select.value) change({ method: "PUT", body: { username: select.value } }); } } }),
-      assignee && el("button", { type: "button", class: "button button-quiet post-assign-remove", text: t("assign.unassign"), on: { click: () => change({ method: "DELETE" }) } }),
+      el("button", { type: "button", class: "button button-primary post-assign-save", icon: "user-check", text: t("assign.assign"), on: { click: () => { if (select.value) change({ method: "PUT", body: { username: select.value } }); } } }),
+      assignee && el("button", { type: "button", class: "button button-quiet post-assign-remove", icon: "x", text: t("assign.unassign"), on: { click: () => change({ method: "DELETE" }) } }),
       said,
     ].filter(Boolean));
   }

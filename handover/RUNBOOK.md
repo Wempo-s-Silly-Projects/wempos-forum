@@ -35,7 +35,7 @@ chmod 600 ~/.wempos-forum/trustee.key
 ```
 
 Only have it on paper? Make that file with a text editor and type in the line
-that starts with `AGE-SECRET-KEY-1`, exactly. Then `age-keygen -y
+that starts with `AGE-SECRET-KEY-`, exactly. Then `age-keygen -y
 ~/.wempos-forum/trustee.key` should print the `age1...` line from the paper
 (after step 1, which installs `age`).
 
@@ -58,14 +58,14 @@ Fedora: `sudo dnf install git age curl libatomic`.
 Then, on all of them, pnpm (never npm or npx):
 
 ```bash
-curl -fsSL https://get.pnpm.io/install.sh | env PNPM_VERSION=12.29.0 sh -
+curl -fsSL https://get.pnpm.io/install.sh | env PNPM_VERSION=12.30.1 sh -
 ```
 
 **Close the Terminal and open a new one**, so it finds pnpm. Then:
 
 ```bash
 pnpm runtime set node 24 -g
-pnpm --version        # 12.29.0
+pnpm --version        # 12.30.1
 node --version        # v24-something
 ```
 

@@ -39,6 +39,7 @@ import { pingAboutPost, pingAboutReply } from "../post-pings.js";
 import { pushAboutPost } from "../push.js";
 import { updateSearchIndex } from "../search-index.js";
 import { assertNotTooSoon, assertUnlocked } from "../thread-gates.js";
+import { callAboutPost } from "../webhook-calls.js";
 import { isoTime, readAfter, readLimit } from "./read-tools.js";
 import { BODY_CHARS, MENTION_LIMIT } from "./tools.js";
 
@@ -63,6 +64,7 @@ const draftOf = (body) => ({ body, key: null, pictures: 0 });
 async function announce(env, { viewer: author, request, ctx }, postId, ping) {
   await ping().catch((error) => console.error("mcp: telling members about a post failed:", postId, error?.message ?? error));
   inBackground(ctx, "sending phone notifications", () => pushAboutPost(env, { postId, author }));
+  callAboutPost(env, request, ctx, postId);
   updateSearchIndex(env, request, ctx, [postId]);
 }
 
@@ -109,11 +111,11 @@ async function deletePost(env, args, caller) {
   await assertNotBanned(env, author.id);
   await countWrite(env, caller);
   if (!Number.isSafeInteger(args.post_id) || args.post_id < 1) throw missing();
-  const postId = await deleteOwnPost(env, author, String(args.post_id)).catch((error) => {
+  const gone = await deleteOwnPost(env, author, String(args.post_id)).catch((error) => {
     throw error instanceof HttpError && [403, 404].includes(error.status) ? missing() : error;
   });
-  inBackground(ctx, "taking a deleted post out of the search", async () => updateSearchIndex(env, request, ctx, [postId]));
-  return { deleted: true, id: postId };
+  inBackground(ctx, "taking a deleted post out of the search", async () => updateSearchIndex(env, request, ctx, gone));
+  return { deleted: true, id: gone[0] };
 }
 
 // ---- the bot's bell --------------------------------------------------------------------

@@ -28,7 +28,7 @@
 // Member blocks hide post content between the two members in both
 // directions. Staff bypass that too, so desk review never breaks.
 import { db } from "./db.js";
-import { blockPairExists } from "./blocks.js";
+import { blockPairSql } from "./blocks.js";
 import { isStaffViewer } from "./roles.js";
 
 const NOW_SQL = "CAST(strftime('%s','now') AS INTEGER)";
@@ -38,39 +38,34 @@ export const ACTIVE_BAN_SQL = (column) =>
   `EXISTS (SELECT 1 FROM bans b WHERE b.user_id = ${column} AND b.revoked_at IS NULL ` +
   `AND (b.expires_at IS NULL OR b.expires_at > ${NOW_SQL}))`;
 
-async function authorBanned(env, authorId) {
-  const row = await db(env).prepare(
-    `SELECT 1 FROM bans b WHERE b.user_id = ? AND b.revoked_at IS NULL AND (b.expires_at IS NULL OR b.expires_at > ${NOW_SQL}) LIMIT 1`,
-  ).bind(Number(authorId)).first();
-  return Boolean(row);
-}
-
-// One level of the chain (the post or an ancestor) as this viewer sees it.
-async function levelVisible(env, row, viewer, staff) {
-  if (row.visibility !== "public" && !staff) return false;
-  if (staff) return true;
-  if (await authorBanned(env, row.author_id)) return false;
-  return !(viewer?.id && await blockPairExists(env, viewer.id, row.author_id));
-}
+// The post's own ban and block, its parent and its grandparent, in one row.
+// ?1 the author, ?2 the parent's id or null, ?3 the viewer's id, or null when
+// no block can count.
+const LEVELS_SQL = `SELECT ${ACTIVE_BAN_SQL("?1")} AS banned0, ${blockPairSql("?3", "?1")} AS blocked0, ` +
+  [1, 2].map((level) => `p${level}.id AS id${level}, p${level}.visibility AS visibility${level}, p${level}.parent_id AS parent${level}, ` +
+    `${ACTIVE_BAN_SQL(`p${level}.author_id`)} AS banned${level}, ${blockPairSql("?3", `p${level}.author_id`)} AS blocked${level}`).join(", ") +
+  " FROM (SELECT 1) LEFT JOIN posts p1 ON p1.id = ?2 LEFT JOIN posts p2 ON p2.id = p1.parent_id";
 
 /**
  * Can this viewer read this post? The post and every ancestor up to the root
  * (at most two) must each pass, so a hidden root never leaks through a
- * public reply.
+ * public reply. Anything nested deeper counts as not viewable.
+ *
+ * Always one query, whatever the answer and also when there is no row, so how
+ * long it takes doesn't tell a hidden post from a missing one. That works only
+ * if the caller asks before it looks whether the row is there.
  */
 export async function canViewPost(env, row, viewer) {
-  if (!row) return false;
   const staff = isStaffViewer(viewer);
-  if (!(await levelVisible(env, row, viewer, staff))) return false;
-  let ancestorId = row.parent_id;
-  for (let depth = 0; ancestorId !== null && ancestorId !== undefined && depth < 2; depth += 1) {
-    const ancestor = await db(env).prepare(
-      "SELECT id, author_id, visibility, parent_id FROM posts WHERE id = ? LIMIT 1",
-    ).bind(Number(ancestorId)).first();
-    if (!ancestor || !(await levelVisible(env, ancestor, viewer, staff))) return false;
-    ancestorId = ancestor.parent_id;
-  }
-  return true;
+  const found = await db(env).prepare(LEVELS_SQL)
+    .bind(row ? Number(row.author_id) : null, row?.parent_id ?? null, staff ? null : viewer?.id ?? null).first();
+  if (!row) return false;
+  const passes = (visibility, level) => staff || (visibility === "public" && !found[`banned${level}`] && !found[`blocked${level}`]);
+  if (!passes(row.visibility, 0)) return false;
+  if ((row.parent_id ?? null) === null) return true;
+  if (found.id1 === null || !passes(found.visibility1, 1)) return false;
+  if (found.parent1 === null) return true;
+  return found.id2 !== null && passes(found.visibility2, 2) && (staff || found.parent2 === null);
 }
 
 const idList = (values) => [...new Set([...values].filter((value) => value !== null && value !== undefined).map(Number))];
@@ -118,7 +113,7 @@ export async function canViewPosts(env, list, viewer) {
       if (!ancestor || (ancestor.visibility !== "public" && !staff) || !levelOk(ancestor)) return false;
       ancestorId = ancestor.parent_id;
     }
-    return true;
+    return staff || (ancestorId ?? null) === null;
   });
 }
 
@@ -127,13 +122,15 @@ const publicLevelSql = (alias) => `${alias}.visibility = 'public' AND NOT ${ACTI
 /**
  * canViewPost for a GUEST as one bind-free predicate on a posts alias: the
  * row, its parent and the root each public and by an author with no active
- * ban. Public numbers (leaderboards, profile counts) read through it.
+ * ban. Public numbers (leaderboards, profile counts) read through it. `also`
+ * adds a condition to each of those levels.
  */
-export function publicChainSql(alias) {
-  return `(${publicLevelSql(alias)} AND (${alias}.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts pc1 ` +
-    `WHERE pc1.id = ${alias}.parent_id AND ${publicLevelSql("pc1")} ` +
+export function publicChainSql(alias, also = () => "") {
+  const level = (at) => publicLevelSql(at) + also(at);
+  return `(${level(alias)} AND (${alias}.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts pc1 ` +
+    `WHERE pc1.id = ${alias}.parent_id AND ${level("pc1")} ` +
     "AND (pc1.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts pc2 WHERE pc2.id = pc1.parent_id AND " +
-    `${publicLevelSql("pc2")})))))`;
+    `${level("pc2")} AND pc2.parent_id IS NULL)))))`;
 }
 
 const viewableLevelSql = (alias, viewer) =>
@@ -148,7 +145,7 @@ export function viewablePostSql(idExpr, viewer = "?") {
   return `EXISTS (SELECT 1 FROM posts vp0 WHERE vp0.id = ${idExpr} AND ${viewableLevelSql("vp0", viewer)} ` +
     "AND (vp0.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts vp1 WHERE vp1.id = vp0.parent_id AND " +
     `${viewableLevelSql("vp1", viewer)} AND (vp1.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts vp2 WHERE vp2.id = vp1.parent_id AND ` +
-    `${viewableLevelSql("vp2", viewer)})))))`;
+    `${viewableLevelSql("vp2", viewer)} AND vp2.parent_id IS NULL)))))`;
 }
 
 /** canViewPost for any viewer (null: a guest) on a posts alias, as { sql, binds }. */

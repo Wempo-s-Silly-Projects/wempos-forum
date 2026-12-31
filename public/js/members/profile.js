@@ -22,58 +22,23 @@
 import { api } from "../core/api.js";
 import { boardLabel } from "../core/boards.js";
 import { emit } from "../core/bus.js";
-import { el, heading, panel } from "../core/dom.js";
+import { el, panel } from "../core/dom.js";
 import { inputField } from "../core/forms.js";
-import { t, tn } from "../core/i18n.js";
-import { avatar, botChip, cakeChip, chip, isBot } from "../core/people.js";
+import { t } from "../core/i18n.js";
+import { avatar } from "../core/people.js";
 import { rerender } from "../core/router.js";
 import { moduleOptedIn } from "../core/site.js";
 import { PROFILE_HEADER_STYLES } from "../shared/profile-header.js";
 import { banTimeLeft } from "./banned.js";
 import { actionButton, excerpt, longDate, postLink } from "./bits.js";
 import { followButton } from "./people.js";
+import { banner, bioLine, closedProfile, nameLines, profilePath } from "./profile-top.js";
 import { socialsBox } from "./socials.js";
 import { aboutMe } from "./user-fields.js";
 import { wallPanel } from "./wall.js";
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const empty = (text, tag = "p") => el(tag, { class: "empty-state", text });
-
-// ---- badges --------------------------------------------------------------------------------
-
-// Posts and replies together.
-const BADGES = Object.freeze([[0, "profile.badgeNew"], [20, "profile.badgeStandard"], [100, "profile.badgeBig"], [1000, "profile.badgeMega"], [10_000, "profile.badgeFamous"]]);
-
-export const badgeFor = (total) => BADGES.findLast(([from]) => total >= from)[1];
-
-function nextBadge(total) {
-  const next = BADGES.find(([from]) => from > total);
-  const data = { funBadge: badgeFor(total) };
-  if (!next) return el("p", { class: "profile-next-badge", data, text: t("profile.topBadge") });
-  const text = t("profile.nextBadge", { badge: t(next[1]), done: total, goal: next[0] });
-  return el("p", { class: "profile-next-badge", data }, el("span", { text }),
-    el("progress", { class: "profile-next-badge-bar", max: next[0], value: total, "aria-label": text }));
-}
-
-/** The day somebody joined, a year or more ago. Days are UTC; February 29 counts as March 1 in other years. */
-export function isCakeday(joinedAt, now = new Date()) {
-  const joined = new Date(joinedAt ?? NaN);
-  const year = now.getUTCFullYear();
-  if (Number.isNaN(joined.getTime()) || year <= joined.getUTCFullYear()) return false;
-  // Date.UTC turns a February 29 that doesn't exist into March 1.
-  const day = new Date(Date.UTC(year, joined.getUTCMonth(), joined.getUTCDate()));
-  return day.getUTCMonth() === now.getUTCMonth() && day.getUTCDate() === now.getUTCDate();
-}
-
-const ROLES = Object.freeze({ owner: "profile.roleOwner", admin: "profile.roleAdmin" });
-
-const badgeRow = ({ username, role, earlyV2, joinedAt, flair }, total) => el("p", { class: "profile-flair-row" },
-  Object.hasOwn(ROLES, role ?? "") && chip(role, t(ROLES[role])),
-  isBot(username) && botChip(),
-  earlyV2 === true && chip("v2", t("render.earlyV2"), t("render.earlyV2Title")),
-  moduleOptedIn("discourse-cakeday") && isCakeday(joinedAt) && cakeChip(),
-  flair && el("span", { class: "profile-flair", text: flair }),
-  el("span", { class: "profile-badge", text: t(badgeFor(total)) }));
 
 // ---- how it looks -----------------------------------------------------------------------------
 
@@ -107,53 +72,42 @@ async function decorate(box, { profileHeader: style, avatarUrl, bannerColor }) {
   box.style.setProperty("--profile-header-tint", tint);
 }
 
-const statusLine = ({ emoji, text }) => el("p", { class: "profile-status" },
-  emoji && el("span", { class: "profile-status-emoji", "aria-hidden": "true", text: emoji }),
-  text && el("span", { class: "profile-status-text", text }));
-
 // ---- what the owner of the forum can do here (the forms are the desk's) --------------------------
 
 const deskForm = (name, userId, ...content) => el("form", { data: { form: name, userId } }, ...content);
 
 const ageHold = (id) => el("section", { class: "profile-age-hold" },
-  el("h3", { text: t("profile.ageHoldTitle") }), el("p", { class: "muted form-help", text: t("profile.ageHoldHelp") }),
+  el("h3", { icon: "cake", text: t("profile.ageHoldTitle") }), el("p", { class: "muted form-help", text: t("profile.ageHoldHelp") }),
   deskForm("admin-age-hold", id,
     el("label", { for: "profile-age-hold-group", text: t("profile.ageHoldGroup") }),
     el("select", { id: "profile-age-hold-group", name: "ageGroup", required: true },
       el("option", { value: "", text: t("profile.ageHoldPick") }), ["13-15", "16-17", "18+"].map((group) => el("option", { value: group, text: group }))),
-    el("button", { type: "submit", class: "button button-secondary", text: t("profile.ageHoldClear") })));
+    el("button", { type: "submit", class: "button button-secondary", icon: "check", text: t("profile.ageHoldClear") })));
 
 const erase = (id) => el("details", { class: "profile-erase" }, el("summary", { text: t("profile.eraseAccount") }),
   deskForm("admin-erase", id,
     el("p", { class: "muted form-help", text: t("profile.eraseHelp") }),
     inputField({ id: "profile-erase-confirm", name: "confirm", label: t("profile.eraseConfirm"), autocomplete: "off", required: true, maxlength: 64 }),
-    el("button", { type: "submit", class: "button button-danger", text: t("profile.eraseAccount") })));
+    el("button", { type: "submit", class: "button button-danger", icon: "trash", text: t("profile.eraseAccount") })));
 
 function ownerTools({ id, role, ageHold: held }) {
   const [name, label] = role === "member" ? ["admin-promote", "profile.promote"] : ["admin-demote", "profile.demote"];
-  return [held && ageHold(id), deskForm(name, id, el("button", { type: "submit", class: "button button-secondary", text: t(label) })), erase(id)];
+  return [held && ageHold(id), deskForm(name, id, el("button", { type: "submit", class: "button button-secondary", icon: role === "member" ? "shield" : "user-minus", text: t(label) })), erase(id)];
 }
 
 // ---- the parts of the page ------------------------------------------------------------------------
 
 const memberButtons = ({ id, username }) => [
-  actionButton("block-user", t("common.block"), "button button-quiet", { profileId: id, username }),
+  actionButton("block-user", t("common.block"), "button button-quiet", { profileId: id, username, icon: "ban" }),
   followButton(username),
-  actionButton("report-profile", t("profile.reportProfile"), "button button-quiet", { profileId: id }),
+  actionButton("report-profile", t("profile.reportProfile"), "button button-quiet", { profileId: id, icon: "flag" }),
 ];
 
 function top(profile, user, own) {
-  const { username, role, avatarUrl, pronouns, status, postsCount, repliesCount, joinedAt } = profile;
-  const total = (Number(postsCount) || 0) + (Number(repliesCount) || 0);
-  const joined = longDate(joinedAt);
+  const { username, role, avatarUrl } = profile;
   const box = el("section", { class: "profile-heading" },
     avatar({ username, avatarUrl, role }, { class: "avatar profile-avatar", alt: t("profile.avatarOf", { name: username }) }),
-    el("h1", { class: "page-heading profile-name", text: username }, pronouns && el("span", { class: "profile-pronouns", text: pronouns })),
-    badgeRow(profile, total),
-    (status?.text || status?.emoji) && statusLine(status),
-    own && nextBadge(total),
-    el("p", { class: "profile-post-counts", text: [tn("counts.posts", Number(postsCount) || 0), tn("counts.replies", Number(repliesCount) || 0)].join(t("counts.separator")) }),
-    joined && el("p", { class: "profile-joined", text: t("profile.joined", { date: joined }) }),
+    nameLines(profile, own),
     own && user.avatarStatus === "pending" && el("span", { class: "avatar-pending-badge", text: t("profile.avatarAwaitingReview") }),
     user && !own && memberButtons(profile),
     user?.role === "owner" && !own && role !== "owner" && ownerTools(profile));
@@ -164,7 +118,7 @@ function top(profile, user, own) {
 
 const pinned = (post, own) => el("div", { class: "pinned-thread" },
   el("p", { class: "pinned-thread-label", text: t("profile.pinnedTitle") }), postLink(post, "pinned-thread-link"),
-  own && actionButton("profile-unpin", t("profile.unpinThread"), "button button-quiet pinned-thread-unpin"));
+  own && actionButton("profile-unpin", t("profile.unpinThread"), "button button-quiet pinned-thread-unpin", { icon: "pin-off" }));
 
 function banLine({ banExpiresAt, banReason }) {
   const text = banExpiresAt ? t("profile.bannedUntil", { time: banTimeLeft(banExpiresAt) ?? "" }) : t("profile.banned");
@@ -172,10 +126,10 @@ function banLine({ banExpiresAt, banReason }) {
 }
 
 function recentPosts({ id, pinnedThread }, own) {
-  const box = panel(t("profile.threadsTitle"));
+  const box = panel({ icon: "newspaper", text: t("profile.threadsTitle") });
   box.classList.add("profile-threads");
   const row = (post) => el("li", { class: "recent-thread" }, postLink(post, "recent-thread-link"),
-    own && Number(post.id) !== Number(pinnedThread?.id) && actionButton("profile-pin", t("profile.pinThread"), "button button-quiet recent-thread-pin", { postId: post.id }));
+    own && Number(post.id) !== Number(pinnedThread?.id) && actionButton("profile-pin", t("profile.pinThread"), "button button-quiet recent-thread-pin", { icon: "pin", postId: post.id }));
   const filled = api(`/api/users/${encodeURIComponent(id)}/threads`).then(({ threads = [] }) => {
     box.append(el("ul", { class: "recent-threads" }, threads.length ? threads.map(row) : empty(t("profile.threadsEmpty"), "li")));
   }).catch(() => box.append(empty(t("profile.threadsLoadFailed"))));
@@ -202,7 +156,7 @@ function summary(username) {
   const slot = el("div", { class: "user-summary-slot" });
   api(`/api/user-summary/${encodeURIComponent(username)}`).then(({ available, stats, topPosts = [], topReplies = [], topBoards = [] }) => {
     if (!available) return slot.remove();
-    return slot.replaceWith(el("section", { class: "user-summary" }, el("h2", { class: "user-summary-title", text: t("userSummary.title") }),
+    return slot.replaceWith(el("section", { class: "user-summary" }, el("h2", { class: "user-summary-title", icon: "chart-column", text: t("userSummary.title") }),
       // Like counts the server keeps to itself have no place here.
       el("dl", { class: "user-summary-stats" }, STATS.filter((name) => stats?.[name] !== undefined).map((name) => el("div", { class: "user-summary-stat" },
         el("dt", { class: "user-summary-stat-label", text: t(`userSummary.${name}`) }), el("dd", { class: "user-summary-stat-value", text: String(stats[name]) })))),
@@ -217,26 +171,23 @@ function summary(username) {
 // ---- the page ---------------------------------------------------------------------------------------
 
 async function profilePage({ main, route, user, signal }) {
-  const profile = await api(`/api/users/${encodeURIComponent(route.username)}`, { signal });
-  if (profile.unavailable) {
-    main.append(heading(t("profile.unavailableTitle")), empty(t("profile.unavailableBody")));
-    return;
-  }
-  if (profile.hidden) {
-    main.append(heading(profile.username), empty(t("profile.hiddenBody")));
+  const profile = await api(profilePath(route.username), { signal });
+  const closed = closedProfile(profile);
+  if (closed) {
+    main.append(...closed);
     return;
   }
   const own = Boolean(user) && Number(user.id) === Number(profile.id);
-  const { bannerColor, bannerText, pinnedThread } = profile;
+  const { pinnedThread } = profile;
   dress(main, profile, signal);
   const rewind = own && el("div", { class: "user-summary-slot" });
   const recent = recentPosts(profile, own);
   main.append(...[
-    el("div", { class: "profile-banner", hidden: !bannerColor && !bannerText }, bannerText && el("span", { class: "profile-banner-text", text: bannerText })),
+    banner(profile),
     top(profile, user, own),
     pinnedThread && pinned(pinnedThread, own),
     profile.banned && banLine(profile),
-    el("p", { class: "profile-bio", text: profile.bio || t("profile.noBio") }),
+    bioLine(profile),
     socialsBox(profile, own),
     own && el("p", { class: "settings-home-link profile-edit-link" }, el("a", { href: "/?settings", "data-app-link": "", text: t("profileEditor.title") })),
     summary(profile.username),

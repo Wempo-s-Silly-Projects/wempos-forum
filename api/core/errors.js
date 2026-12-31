@@ -73,7 +73,7 @@ export const ERROR_MESSAGES = Object.freeze({
   image_unreadable: "couldn't read that image. try saving it again and re-uploading?",
   image_too_large: "each image has to be 10 MiB or smaller.",
   images_too_large: "images have to be 10 MiB or smaller.",
-  // `.poly` world attachments (api/core/poly-world.ts).
+  // `.poly` world attachments (api/core/poly-world.js).
   poly_world_too_large: "each world file has to be 2 MB or smaller.",
   poly_world_invalid: "that .poly file doesn't look like a world.",
   avatar_too_large: "profile pictures have to be 1 MiB or smaller.",
@@ -108,13 +108,6 @@ export const ERROR_MESSAGES = Object.freeze({
   origin_unverified: "this request got blocked because we couldn't check where it came from. reload the page and try again.",
   bad_credentials: "that username or password isn't right.",
   password_incorrect: "your current password isn't right.",
-<<<<<<< HEAD:api/core/error-codes.ts
-  // Staff second proof for a new password (api/core/set-password.ts).
-  staff_password_two_factor: "staff accounts need 2FA on to change the password. turn on 2FA in settings first, then try again.",
-  staff_password_code: "staff accounts need a fresh 2FA code to change the password. type the code from your app and try again.",
-  // Recovery email (api/recovery-email.ts, 2026-12-20).
-=======
->>>>>>> origin/claude/project-thread-d14gsv:api/core/errors.js
   email_invalid: "that doesn't look like an email address.",
   email_consent_required: "tick the box to say we can use this address for resets and security notices.",
   email_link_invalid: "that link expired or was already used. ask for a new one.",
@@ -129,7 +122,6 @@ export const ERROR_MESSAGES = Object.freeze({
   username_taken: "that username's already taken. try another one!",
   username_not_allowed: "that username isn't allowed.",
   replies_one_level: "replies only go one level deep.",
-  replies_closed_banned: "replies are closed while this post's author is banned.",
   slow_mode: "slow mode is on for this post. wait a little before replying again.",
   thread_locked: "this post is locked. only admins can reply.",
   poll_closed: "this poll is closed.",
@@ -155,6 +147,7 @@ export const ERROR_MESSAGES = Object.freeze({
   staff_2fa_required: "turn on two-factor sign-in in settings first. admins and the owner need it to use admin tools.",
   watched_word_blocked: "that has a word this forum doesn't allow. take it out and try again.",
   watched_word_too_long: "that's a bit too long once the forum's word swaps go in. trim it a little?",
+  write_something: "write something first!",
 });
 
 const CODE_BY_MESSAGE = new Map(Object.entries(ERROR_MESSAGES).map(([code, text]) => [text, code]));
@@ -177,11 +170,12 @@ export function fail(status, code, options = {}) {
   throw new HttpError(status, message, { ...options, code });
 }
 
-// Deletes the database itself refuses: a trigger aborts them with this text.
+// Deletes the database itself refuses: a trigger, or a statement in the batch,
+// aborts them with this text.
 // It isn't the caller's fault, so the answer is a plain 409 with the code.
 const DATABASE_REFUSALS = Object.freeze({
   legal_hold_active: "legal_hold", // migration 0129
-  owner_must_stay: "owner_must_stay", // migration 0260
+  owner_must_stay: "owner_must_stay", // core/account-deletion.js
 });
 
 /** The error code for a delete the database refused, or null for any other error. */

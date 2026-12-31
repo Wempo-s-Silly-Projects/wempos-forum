@@ -19,11 +19,12 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // The pictures under a post. Each one is a button that opens it big
-// (lightbox.js).
+// (lightbox.js). A Polytoria world gets a card of its own (poly-world-card.js).
 import { el, reducedMotion } from "../core/dom.js";
 import { t } from "../core/i18n.js";
 import { icon } from "../core/icons.js";
 import { GIF, playButton } from "../core/still-gif.js";
+import { POLY_WORLD, worldCard } from "./poly-world-card.js";
 
 const pictureUrl = ({ id, version }) => `/api/attachments/${id}?v=${encodeURIComponent(version)}`;
 
@@ -50,5 +51,9 @@ function picture(attachment, index, total) {
 /** Fills the .post-attachments box of a post. */
 export function fillPictures(box, { attachments }) {
   if (!Array.isArray(attachments)) return;
-  box.append(...attachments.flatMap((attachment, index) => picture(attachment, index, attachments.length)).filter(Boolean));
+  const pictures = attachments.filter(({ mime }) => mime !== POLY_WORLD);
+  box.append(
+    ...pictures.flatMap((attachment, index) => picture(attachment, index, pictures.length)).filter(Boolean),
+    ...attachments.filter(({ mime }) => mime === POLY_WORLD).map((world) => worldCard({ url: pictureUrl(world), awaiting: world.awaiting })),
+  );
 }

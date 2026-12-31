@@ -1,4 +1,4 @@
--- 0145: avatar bytes in R2 (docs/r2-migration.md, api/avatar-media.ts), 2026-12-26.
+-- 0145: avatar bytes in R2 (docs/r2-migration.md, api/avatar-media.js), 2026-12-26.
 -- Nothing here moves a byte; the tables fill only once MEDIA_STEP is 1 or more.
 --
 -- r2_avatar_objects: one row per avatar version whose bytes are in R2 at key
@@ -11,8 +11,9 @@
 -- mirror-set CHECKs from 0002 keep holding.
 -- The old keys 'avatars/<user id>' (no '/v/') are never read, written or
 -- deleted by this design.
+-- No foreign key, for the reason in 0142: a rebuild of users mustn't empty it.
 CREATE TABLE IF NOT EXISTS r2_avatar_objects (
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL,
   version TEXT NOT NULL,
   size INTEGER NOT NULL,
   sha256 TEXT NOT NULL,
@@ -24,6 +25,12 @@ CREATE TABLE IF NOT EXISTS r2_avatar_objects (
 -- queues its object in r2_deletions (made by the attachment ledger's
 -- migration). The minute cron deletes it from R2, but only when no users row
 -- still names that version.
+CREATE TRIGGER IF NOT EXISTS users_drop_r2_avatars
+AFTER DELETE ON users
+BEGIN
+  DELETE FROM r2_avatar_objects WHERE user_id = OLD.id;
+END;
+
 CREATE TRIGGER IF NOT EXISTS r2_avatar_objects_queue_delete
 AFTER DELETE ON r2_avatar_objects
 BEGIN

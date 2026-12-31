@@ -49,6 +49,29 @@ export function replaceRange(field, start, end, text, select = [start + text.len
 /** At the caret, over whatever is selected. */
 export const insertText = (field, text) => replaceRange(field, field.selectionStart, field.selectionEnd, text);
 
+const LONGEST_HTML = 200_000;
+// Worth it only when something in there is formatted.
+const FORMATTED = /<(?:b|strong|i|em|u|s|del|strike|a|ul|ol|li|h[1-6]|pre|code|blockquote|p|div|br|table|tr)\b/i;
+
+/** The formatted side of a paste, or null when the browser should just paste. */
+export function formattedHtml(clipboard) {
+  if (!clipboard || clipboard.files.length || !clipboard.types.includes("text/html")) return null;
+  const html = clipboard.getData("text/html");
+  return html.length <= LONGEST_HTML && FORMATTED.test(html) ? html : null;
+}
+
+/** Pasting from a web page or a document keeps its bold, links and lists, as markdown. */
+export function attachRichPaste(field) {
+  field.addEventListener("paste", async (event) => {
+    const html = formattedHtml(event.clipboardData);
+    if (!html) return;
+    event.preventDefault();
+    const plain = event.clipboardData.getData("text/plain");
+    const markdown = await import("./rich-paste.js").then(({ toMarkdown }) => toMarkdown(html)).catch(() => "");
+    insertText(field, markdown || plain);
+  });
+}
+
 /** The CSS makes the box grow with its text; this is for browsers that can't yet. */
 export function growWithText(field) {
   if (CSS.supports("field-sizing", "content")) return;

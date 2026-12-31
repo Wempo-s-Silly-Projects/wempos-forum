@@ -27,7 +27,8 @@ import { db } from "./core/db.js";
 import { HttpError, json, rateLimit } from "./core/http.js";
 import { unlistedFilterSql } from "./core/post-flags.js";
 import { memberNameFrom, readGatedMember, viewerOrGuest } from "./core/profile-gate.js";
-import { ACTIVE_BAN_SQL, publicChainSql } from "./core/visibility.js";
+import { isStaffViewer } from "./core/roles.js";
+import { ACTIVE_BAN_SQL, VIEWABLE_POST_BINDS, publicChainSql, viewablePostSql } from "./core/visibility.js";
 
 const PREFIX = "/api/user-summary/";
 export const SUMMARY_TOP_LIMIT = 5;
@@ -36,8 +37,8 @@ export const SUMMARY_TOP_LIMIT = 5;
 export const rootIdSql = (alias) =>
   `COALESCE((SELECT pr.parent_id FROM posts pr WHERE pr.id = ${alias}.parent_id), ${alias}.parent_id, ${alias}.id)`;
 
-/** "Anyone could open this post and it isn't unlisted", over a posts alias. */
-export const publicFaceSql = (alias) => publicChainSql(alias) + unlistedFilterSql(rootIdSql(alias));
+/** "Anyone could open this post and it isn't unlisted", over a posts alias. Only a root can be unlisted, and the chain ends there. */
+export const publicFaceSql = (alias) => publicChainSql(alias, (level) => unlistedFilterSql(level + ".id"));
 
 /** How many other members liked a post, over a posts alias. Like every like count, without banned members' likes. */
 export const likesOfSql = (alias) =>
@@ -49,17 +50,30 @@ const FACE = publicFaceSql("p");
 const countPostsSql = (parent) =>
   `(SELECT COUNT(*) FROM posts p WHERE p.author_id = ?1 AND p.parent_id IS ${parent} AND ${FACE})`;
 
+/**
+ * Reactions r with their posts p, read from the member's side: what somebody
+ * got from their own posts, what they gave from their own reactions. Left to
+ * itself SQLite reads every post to find what one member gave.
+ */
+export const likesFrom = (whose) =>
+  (whose === "r.user_id" ? "reactions r CROSS JOIN posts p ON p.id = r.post_id" : "posts p CROSS JOIN reactions r ON r.post_id = p.id");
+
 const countLikesSql = (whose) =>
-  `(SELECT COUNT(*) FROM reactions r JOIN posts p ON p.id = r.post_id WHERE ${whose} = ?1 ` +
+  `(SELECT COUNT(*) FROM ${likesFrom(whose)} WHERE ${whose} = ?1 ` +
     `AND r.value = 'like' AND r.user_id <> p.author_id AND NOT ${ACTIVE_BAN_SQL("r.user_id")} AND ${FACE})`;
 
 const STATS_SQL =
   `SELECT ${countPostsSql("NULL")} AS posts, ${countPostsSql("NOT NULL")} AS replies, ` +
     `${countLikesSql("p.author_id")} AS likesReceived, ${countLikesSql("r.user_id")} AS likesGiven`;
 
-const topSql = (parent) =>
+// The listed posts also have to open for this reader: not one inside a thread
+// by someone they have a block with. The totals stay the same for everyone.
+const openToSql = (viewer) => (viewer?.id && !isStaffViewer(viewer) ? ` AND ${viewablePostSql("p.id")}` : "");
+const openToBinds = (viewer) => (openToSql(viewer) ? Array(VIEWABLE_POST_BINDS).fill(viewer.id) : []);
+
+const topSql = (parent, viewer) =>
   `SELECT * FROM (SELECT p.id, ${rootIdSql("p")} AS root_id, p.body, p.board, p.created_at, ${likesOfSql("p")} AS likes ` +
-    `FROM posts p WHERE p.author_id = ? AND p.parent_id IS ${parent} AND ${FACE}) ` +
+    `FROM posts p WHERE p.author_id = ? AND p.parent_id IS ${parent} AND ${FACE}${openToSql(viewer)}) ` +
     `WHERE likes > 0 ORDER BY likes DESC, id DESC LIMIT ${SUMMARY_TOP_LIMIT}`;
 
 const BOARDS_SQL =
@@ -76,7 +90,8 @@ async function readUserSummary(env, username, viewer) {
   const id = Number(member.id);
   if (closed) return { available: false, id, username: member.username };
   const [stats, posts, replies, boards] = (await db(env).batch(
-    [STATS_SQL, topSql("NULL"), topSql("NOT NULL"), BOARDS_SQL].map((sql) => db(env).prepare(sql).bind(id)),
+    [[STATS_SQL], [topSql("NULL", viewer), openToBinds(viewer)], [topSql("NOT NULL", viewer), openToBinds(viewer)], [BOARDS_SQL]]
+      .map(([sql, binds = []]) => db(env).prepare(sql).bind(id, ...binds)),
   )).map((result) => result.results ?? []);
   const count = (name) => Number(stats[0]?.[name] ?? 0);
   return {

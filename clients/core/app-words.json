@@ -1,0 +1,309 @@
+{
+  "en": {
+    "forums.title": "forums",
+    "forums.add": "add a forum",
+    "forums.address": "its address, like wempos-forum.com",
+    "forums.about": "works with every Wempo's Forum since 1.0, and with Forum Classic.",
+    "forums.remove": "remove"
+  },
+  "es": {
+    "forums.title": "foros",
+    "forums.add": "añadir un foro",
+    "forums.address": "su dirección, como wempos-forum.com",
+    "forums.about": "funciona con todos los Wempo's Forum desde la 1.0, y con Forum Classic.",
+    "forums.remove": "quitar"
+  },
+  "pt": {
+    "forums.title": "fóruns",
+    "forums.add": "adicionar um fórum",
+    "forums.address": "o endereço, como wempos-forum.com",
+    "forums.about": "funciona com todos os Wempo's Forum desde a 1.0, e com o Forum Classic.",
+    "forums.remove": "remover"
+  },
+  "fr": {
+    "forums.title": "forums",
+    "forums.add": "ajouter un forum",
+    "forums.address": "son adresse, comme wempos-forum.com",
+    "forums.about": "marche avec tous les Wempo's Forum depuis la 1.0, et avec Forum Classic.",
+    "forums.remove": "retirer"
+  },
+  "de": {
+    "forums.title": "Foren",
+    "forums.add": "Forum hinzufügen",
+    "forums.address": "die Adresse, zum Beispiel wempos-forum.com",
+    "forums.about": "Geht mit jedem Wempo's Forum ab 1.0 und mit Forum Classic.",
+    "forums.remove": "entfernen"
+  },
+  "it": {
+    "forums.title": "forum",
+    "forums.add": "aggiungi un forum",
+    "forums.address": "il suo indirizzo, come wempos-forum.com",
+    "forums.about": "funziona con ogni Wempo's Forum dalla 1.0 in poi, e con Forum Classic.",
+    "forums.remove": "togli"
+  },
+  "ca": {
+    "forums.title": "fòrums",
+    "forums.add": "afegeix un fòrum",
+    "forums.address": "la seva adreça, com wempos-forum.com",
+    "forums.about": "funciona amb tots els Wempo's Forum des de la 1.0, i amb Forum Classic.",
+    "forums.remove": "treu"
+  },
+  "eu": {
+    "forums.title": "foroak",
+    "forums.add": "gehitu foro bat",
+    "forums.address": "helbidea, adibidez wempos-forum.com",
+    "forums.remove": "kendu"
+  },
+  "eo": {
+    "forums.title": "forumoj",
+    "forums.add": "aldoni forumon",
+    "forums.address": "ĝia adreso, ekzemple wempos-forum.com",
+    "forums.remove": "forigi"
+  },
+  "ro": {
+    "forums.title": "forumuri",
+    "forums.add": "adaugă un forum",
+    "forums.address": "adresa lui, de exemplu wempos-forum.com",
+    "forums.about": "merge cu orice Wempo's Forum de la 1.0 încoace și cu Forum Classic.",
+    "forums.remove": "elimină"
+  },
+  "nl": {
+    "forums.title": "forums",
+    "forums.add": "forum toevoegen",
+    "forums.address": "het adres, zoals wempos-forum.com",
+    "forums.about": "werkt met elk Wempo's Forum vanaf 1.0, en met Forum Classic.",
+    "forums.remove": "weghalen"
+  },
+  "af": {
+    "forums.title": "forums",
+    "forums.add": "voeg 'n forum by",
+    "forums.address": "die adres, soos wempos-forum.com",
+    "forums.remove": "verwyder"
+  },
+  "da": {
+    "forums.title": "fora",
+    "forums.add": "tilføj et forum",
+    "forums.address": "adressen, for eksempel wempos-forum.com",
+    "forums.about": "virker med alle Wempo's Forum fra 1.0, og med Forum Classic.",
+    "forums.remove": "fjern"
+  },
+  "nb": {
+    "forums.title": "forumer",
+    "forums.add": "legg til et forum",
+    "forums.address": "adressen, for eksempel wempos-forum.com",
+    "forums.about": "virker med alle Wempo's Forum fra 1.0, og med Forum Classic.",
+    "forums.remove": "fjern"
+  },
+  "sv": {
+    "forums.title": "forum",
+    "forums.add": "lägg till ett forum",
+    "forums.address": "adressen, till exempel wempos-forum.com",
+    "forums.about": "fungerar med alla Wempo's Forum från 1.0, och med Forum Classic.",
+    "forums.remove": "ta bort"
+  },
+  "fi": {
+    "forums.title": "foorumit",
+    "forums.add": "lisää foorumi",
+    "forums.address": "osoite, esimerkiksi wempos-forum.com",
+    "forums.remove": "poista"
+  },
+  "et": {
+    "forums.title": "foorumid",
+    "forums.add": "lisa foorum",
+    "forums.address": "aadress, näiteks wempos-forum.com",
+    "forums.remove": "eemalda"
+  },
+  "pl": {
+    "forums.title": "fora",
+    "forums.add": "dodaj forum",
+    "forums.address": "adres, na przykład wempos-forum.com",
+    "forums.about": "działa z każdym Wempo's Forum od wersji 1.0 i z Forum Classic.",
+    "forums.remove": "usuń"
+  },
+  "cs": {
+    "forums.title": "fóra",
+    "forums.add": "přidat fórum",
+    "forums.address": "adresa, například wempos-forum.com",
+    "forums.about": "funguje s každým Wempo's Forum od verze 1.0 a s Forum Classic.",
+    "forums.remove": "odebrat"
+  },
+  "sk": {
+    "forums.title": "fóra",
+    "forums.add": "pridať fórum",
+    "forums.address": "adresa, napríklad wempos-forum.com",
+    "forums.about": "funguje s každým Wempo's Forum od verzie 1.0 a s Forum Classic.",
+    "forums.remove": "odobrať"
+  },
+  "hu": {
+    "forums.title": "fórumok",
+    "forums.add": "fórum hozzáadása",
+    "forums.address": "a címe, például wempos-forum.com",
+    "forums.remove": "eltávolítás"
+  },
+  "hr": {
+    "forums.title": "forumi",
+    "forums.add": "dodaj forum",
+    "forums.address": "adresa, na primjer wempos-forum.com",
+    "forums.remove": "ukloni"
+  },
+  "sr": {
+    "forums.title": "форуми",
+    "forums.add": "додај форум",
+    "forums.address": "адреса, на пример wempos-forum.com",
+    "forums.remove": "уклони"
+  },
+  "bs": {
+    "forums.title": "forumi",
+    "forums.add": "dodaj forum",
+    "forums.address": "adresa, na primjer wempos-forum.com",
+    "forums.remove": "ukloni"
+  },
+  "bg": {
+    "forums.title": "форуми",
+    "forums.add": "добави форум",
+    "forums.address": "адресът, например wempos-forum.com",
+    "forums.remove": "премахни"
+  },
+  "sq": {
+    "forums.title": "forumet",
+    "forums.add": "shto një forum",
+    "forums.address": "adresa, për shembull wempos-forum.com",
+    "forums.remove": "hiq"
+  },
+  "el": {
+    "forums.title": "φόρουμ",
+    "forums.add": "προσθήκη φόρουμ",
+    "forums.address": "η διεύθυνση, π.χ. wempos-forum.com",
+    "forums.remove": "αφαίρεση"
+  },
+  "ru": {
+    "forums.title": "форумы",
+    "forums.add": "добавить форум",
+    "forums.address": "адрес, например wempos-forum.com",
+    "forums.about": "работает с любым Wempo's Forum начиная с 1.0 и с Forum Classic.",
+    "forums.remove": "убрать"
+  },
+  "uk": {
+    "forums.title": "форуми",
+    "forums.add": "додати форум",
+    "forums.address": "адреса, наприклад wempos-forum.com",
+    "forums.about": "працює з будь-яким Wempo's Forum від 1.0 і з Forum Classic.",
+    "forums.remove": "прибрати"
+  },
+  "be": {
+    "forums.title": "форумы",
+    "forums.add": "дадаць форум",
+    "forums.address": "адрас, напрыклад wempos-forum.com",
+    "forums.remove": "прыбраць"
+  },
+  "tr": {
+    "forums.title": "forumlar",
+    "forums.add": "forum ekle",
+    "forums.address": "adresi, örneğin wempos-forum.com",
+    "forums.about": "1.0'dan beri her Wempo's Forum ile ve Forum Classic ile çalışır.",
+    "forums.remove": "kaldır"
+  },
+  "az": {
+    "forums.title": "forumlar",
+    "forums.add": "forum əlavə et",
+    "forums.address": "ünvanı, məsələn wempos-forum.com",
+    "forums.remove": "sil"
+  },
+  "ar": {
+    "forums.title": "المنتديات",
+    "forums.add": "إضافة منتدى",
+    "forums.address": "عنوانه، مثل wempos-forum.com",
+    "forums.about": "يعمل مع كل Wempo's Forum منذ الإصدار 1.0، ومع Forum Classic.",
+    "forums.remove": "إزالة"
+  },
+  "he": {
+    "forums.title": "פורומים",
+    "forums.add": "הוספת פורום",
+    "forums.address": "הכתובת, למשל wempos-forum.com",
+    "forums.remove": "הסרה"
+  },
+  "fa": {
+    "forums.title": "انجمن‌ها",
+    "forums.add": "افزودن انجمن",
+    "forums.address": "نشانی، مثلاً wempos-forum.com",
+    "forums.remove": "حذف"
+  },
+  "hi": {
+    "forums.title": "फ़ोरम",
+    "forums.add": "फ़ोरम जोड़ें",
+    "forums.address": "उसका पता, जैसे wempos-forum.com",
+    "forums.remove": "हटाएँ"
+  },
+  "id": {
+    "forums.title": "forum",
+    "forums.add": "tambah forum",
+    "forums.address": "alamatnya, misalnya wempos-forum.com",
+    "forums.about": "bisa dipakai dengan semua Wempo's Forum sejak 1.0, dan dengan Forum Classic.",
+    "forums.remove": "hapus"
+  },
+  "ms": {
+    "forums.title": "forum",
+    "forums.add": "tambah forum",
+    "forums.address": "alamatnya, contohnya wempos-forum.com",
+    "forums.remove": "buang"
+  },
+  "fil": {
+    "forums.title": "mga forum",
+    "forums.add": "magdagdag ng forum",
+    "forums.address": "ang address nito, gaya ng wempos-forum.com",
+    "forums.remove": "alisin"
+  },
+  "vi": {
+    "forums.title": "các diễn đàn",
+    "forums.add": "thêm diễn đàn",
+    "forums.address": "địa chỉ, ví dụ wempos-forum.com",
+    "forums.about": "dùng được với mọi Wempo's Forum từ bản 1.0, và với Forum Classic.",
+    "forums.remove": "gỡ bỏ"
+  },
+  "th": {
+    "forums.title": "ฟอรัม",
+    "forums.add": "เพิ่มฟอรัม",
+    "forums.address": "ที่อยู่ เช่น wempos-forum.com",
+    "forums.remove": "นำออก"
+  },
+  "sw": {
+    "forums.title": "majukwaa",
+    "forums.add": "ongeza jukwaa",
+    "forums.address": "anwani yake, kama wempos-forum.com",
+    "forums.remove": "ondoa"
+  },
+  "ja": {
+    "forums.title": "フォーラム",
+    "forums.add": "フォーラムを追加",
+    "forums.address": "アドレス（例: wempos-forum.com）",
+    "forums.about": "1.0以降のすべてのWempo's ForumとForum Classicで使えます。",
+    "forums.remove": "削除"
+  },
+  "ko": {
+    "forums.title": "포럼",
+    "forums.add": "포럼 추가",
+    "forums.address": "주소 (예: wempos-forum.com)",
+    "forums.about": "1.0 이후의 모든 Wempo's Forum과 Forum Classic에서 쓸 수 있어요.",
+    "forums.remove": "삭제"
+  },
+  "zh-Hans": {
+    "forums.title": "论坛",
+    "forums.add": "添加论坛",
+    "forums.address": "论坛地址，例如 wempos-forum.com",
+    "forums.about": "支持 1.0 以来的所有 Wempo's Forum 以及 Forum Classic。",
+    "forums.remove": "移除"
+  },
+  "zh-Hant": {
+    "forums.title": "論壇",
+    "forums.add": "新增論壇",
+    "forums.address": "論壇網址，例如 wempos-forum.com",
+    "forums.about": "支援 1.0 以來的所有 Wempo's Forum 以及 Forum Classic。",
+    "forums.remove": "移除"
+  },
+  "sr-Latn": {
+    "forums.title": "forumi",
+    "forums.add": "dodaj forum",
+    "forums.address": "adresa, na primer wempos-forum.com",
+    "forums.remove": "ukloni"
+  }
+}

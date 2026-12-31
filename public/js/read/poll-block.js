@@ -56,11 +56,11 @@ const button = (action, name, label, data) => el("button", { type: "button", cla
 const small = (name, text) => el("p", { class: `${name} muted`, text });
 
 const manage = (poll) => [
-  button("poll-close", "button-secondary poll-manage", t(poll.closed ? "polls.reopen" : "polls.close"), { closed: String(!poll.closed) }),
+  button("poll-close", "button-secondary poll-manage", t(poll.closed ? "polls.reopen" : "polls.close"), { closed: String(!poll.closed), icon: poll.closed ? "lock-open" : "lock" }),
   !poll.closed && el("div", { class: "poll-deadline" },
     el("select", { class: "poll-deadline-select", "aria-label": t("polls.deadlineLabel") },
       DEADLINES.map(([value, name]) => el("option", { value, text: t(`polls.deadline${name}`) }))),
-    button("poll-deadline", "button-quiet poll-deadline-save", t("polls.deadlineSave"))),
+    button("poll-deadline", "button-quiet poll-deadline-save", t("polls.deadlineSave"), { icon: "save" })),
 ];
 
 export function pollBlock(poll, viewer) {
@@ -74,7 +74,7 @@ export function pollBlock(poll, viewer) {
     poll.closed ? small("poll-closed", t("polls.closed")) : time && small("poll-closes", t("polls.closesIn", { time })),
     viewer && !poll.closed && (poll.viewerOption ?? null) !== null && [
       small("poll-hint", t("polls.changeHint")),
-      button("poll-unvote", "button-quiet poll-unvote", t("polls.unvote")),
+      button("poll-unvote", "button-quiet poll-unvote", t("polls.unvote"), { icon: "x" }),
     ],
     viewer && poll.canManage && manage(poll));
 }

@@ -23,7 +23,7 @@
 // owner's keys. The sending side is in tests/push.test.js.
 import assert from "node:assert/strict";
 import { createECDH } from "node:crypto";
-import { mkdtempSync, readFileSync, statSync } from "node:fs";
+import { closeSync, fstatSync, mkdtempSync, openSync, readFileSync, readSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -35,6 +35,9 @@ import { deviceName, forgetDevice, keepFresh, turnOff, turnOn } from "../public/
 import { instructions, makeVapidKeys } from "../scripts/vapid-keys.js";
 
 const SITE = "https://forum.test";
+// Slow browsers get 15 seconds here. Once the tests are done, nobody has to wait for that.
+const { setTimeout: startTimer } = globalThis;
+globalThis.setTimeout = (...args) => startTimer(...args).unref();
 const WORKER = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
 const seconds = () => Math.floor(Date.now() / 1000);
 
@@ -237,11 +240,13 @@ test("a device is named after its browser and system", () => {
 
 // ---- The owner's keys
 
-test("the key script makes a pair the forum takes, keeps the private one quiet, and never writes over it", () => {
+test("the key script makes a pair the forum takes, keeps the private one quiet, and never writes over it", (t) => {
   const folder = join(mkdtempSync(join(tmpdir(), "wempo-vapid-")), "keys");
   const files = makeVapidKeys(folder);
-  const secret = readFileSync(files.privatePath, "utf8");
-  assert.equal(statSync(files.privatePath).mode & 0o777, 0o600);
+  const key = openSync(files.privatePath);
+  t.after(() => closeSync(key));
+  const secret = readFileSync(key, "utf8");
+  assert.equal(fstatSync(key).mode & 0o777, 0o600);
   assert.equal(readFileSync(files.publicPath, "utf8"), files.publicKey);
   const pair = createECDH("prime256v1");
   pair.setPrivateKey(secret, "base64url");
@@ -251,5 +256,8 @@ test("the key script makes a pair the forum takes, keeps the private one quiet, 
   const said = instructions(files);
   assert.ok(said.includes(files.publicKey) && !said.includes(secret));
   assert.throws(() => makeVapidKeys(folder), /already exists/);
-  assert.equal(readFileSync(files.privatePath, "utf8"), secret);
+  // Read again through the open file, and the path still leads to that same file.
+  const after = Buffer.alloc(Buffer.byteLength(secret) + 1);
+  assert.equal(after.toString("utf8", 0, readSync(key, after, 0, after.length, 0)), secret);
+  assert.equal(statSync(files.privatePath).ino, fstatSync(key).ino);
 });

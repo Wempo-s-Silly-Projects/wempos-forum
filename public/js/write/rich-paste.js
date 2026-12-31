@@ -18,14 +18,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Pasting from a web page or a document keeps its bold, links and lists, as
-// markdown. The library that does it is fetched with the first such paste,
-// and reads the HTML without running or loading anything in it.
-import { insertText } from "./field.js";
+// Turns what was copied from a web page or a document into markdown. This and
+// the library that does it are fetched with the first such paste (field.js),
+// and read the HTML without running or loading anything in it.
 
-const LONGEST_HTML = 200_000;
-// Worth it only when something in there is formatted.
-const FORMATTED = /<(?:b|strong|i|em|u|s|del|strike|a|ul|ol|li|h[1-6]|pre|code|blockquote|p|div|br|table|tr)\b/i;
 const DROPPED = [
   "script", "style", "noscript", "template", "iframe", "frame", "frameset", "object", "embed", "img", "picture", "source", "svg", "math", "canvas",
   "video", "audio", "track", "map", "form", "input", "button", "select", "option", "textarea", "head", "title", "meta", "link",
@@ -46,7 +42,7 @@ function listItem(content, node) {
 }
 
 /** Turns HTML into markdown the way posts write it. */
-export function converter(Turndown) {
+function converter(Turndown) {
   const service = new Turndown({ headingStyle: "atx", codeBlockStyle: "fenced", bulletListMarker: "-", emDelimiter: "*", strongDelimiter: "**" });
   // Posts have no backslash escapes; they'd show.
   service.escape = (text) => text;
@@ -63,20 +59,7 @@ export function converter(Turndown) {
   return (html) => service.turndown(html).trim();
 }
 
-/** The formatted side of a paste, or null when the browser should just paste. */
-export function formattedHtml(clipboard) {
-  if (!clipboard || clipboard.files.length || !clipboard.types.includes("text/html")) return null;
-  const html = clipboard.getData("text/html");
-  return html.length <= LONGEST_HTML && FORMATTED.test(html) ? html : null;
-}
-
-export function attachRichPaste(field) {
-  field.addEventListener("paste", async (event) => {
-    const html = formattedHtml(event.clipboardData);
-    if (!html) return;
-    event.preventDefault();
-    const plain = event.clipboardData.getData("text/plain");
-    const markdown = await import("/js/vendor/turndown.js").then(({ default: Turndown }) => converter(Turndown)(html)).catch(() => "");
-    insertText(field, markdown || plain);
-  });
+export async function toMarkdown(html) {
+  const { default: Turndown } = await import("/js/vendor/turndown.js");
+  return converter(Turndown)(html);
 }

@@ -28,6 +28,7 @@
 import { assertNoUnackedWarning, assertNotBanned, assertNotSilenced, requireAdmin, requireSignedInRead, requireUser } from "./core/auth.js";
 import { db, nowSeconds, rows, wroteRow } from "./core/db.js";
 import { HttpError, json, rateLimit, readJson } from "./core/http.js";
+import { assertNotKidAccount } from "./core/kid-limits.js";
 import { memberNameFrom, readGatedMember, viewerOrGuest } from "./core/profile-gate.js";
 
 export const MAX_USER_FIELDS = 20;
@@ -131,6 +132,7 @@ function answerStatement(env, userId, field, value) {
 async function saveMine(request, env) {
   const userId = Number((await requireUser(request, env)).user.id);
   await assertNotBanned(env, userId);
+  await assertNotKidAccount(env, userId);
   await assertNoUnackedWarning(env, userId);
   await assertNotSilenced(env, userId);
   await rateLimit(request, env, "write", "user-fields:" + userId);

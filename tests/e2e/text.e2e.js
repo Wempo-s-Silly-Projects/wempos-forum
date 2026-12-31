@@ -25,6 +25,7 @@
 /* global document */
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { waitForFocus } from "./kit.js";
 import { BROWSER, BASE_URL, closeBrowser, openBrowser, ownerIsSetUp, signUp, visitor } from "./visitor.js";
 
 before(async () => {
@@ -70,8 +71,6 @@ const showPictures = (page, attachments) => page.evaluate(async (pictures) => {
   document.querySelector("main").replaceChildren(box);
   emit("place", "attachments", box, { attachments: pictures });
 }, attachments);
-
-const focused = (page) => page.evaluate(() => document.activeElement.className || document.activeElement.textContent);
 
 test("a text with everything in it shows without the libraries, and HTML stays text", async () => {
   const { page, troubles, close } = await open(await visitor());
@@ -194,7 +193,7 @@ test("pictures open big; keys walk through them and close gives the keyboard bac
   assert.equal(await dialog.getAttribute("data-size"), "actual");
   await page.keyboard.press("Escape");
   assert.equal(await dialog.evaluate((node) => node.open), false);
-  assert.equal(await buttons.nth(2).evaluate((node) => node === document.activeElement), true);
+  await waitForFocus(buttons.nth(2));
   assert.deepEqual(troubles, []);
   await close();
 });
@@ -219,12 +218,12 @@ test("a link that may be a fake asks first; an ordinary one doesn't", async () =
   const warning = page.locator(".link-warning");
   await page.locator("#card a").first().click();
   assert.equal(await warning.locator(".link-warning-ascii").textContent(), FAKE);
-  assert.equal(await focused(page), "link-warning-back");
+  await waitForFocus(warning.locator(".link-warning-back"));
   await page.keyboard.press("Tab");
-  assert.match(await focused(page), /link-warning-continue/);
+  await waitForFocus(warning.locator(".link-warning-continue"));
   await page.keyboard.press("Escape");
   assert.equal(await warning.count(), 0);
-  assert.equal(await focused(page), "apple");
+  await waitForFocus(page.locator("#card a").first());
   await page.locator("#card a").first().click({ button: "middle" });
   const [tab] = await Promise.all([page.waitForEvent("popup"), warning.locator(".link-warning-continue").click()]);
   await tab.close();

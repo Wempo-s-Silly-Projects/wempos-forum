@@ -23,7 +23,7 @@ import { api } from "../core/api.js";
 import { on } from "../core/bus.js";
 import { el } from "../core/dom.js";
 import { t } from "../core/i18n.js";
-import { moduleOptedIn } from "../core/site.js";
+import { moduleOptedIn, setting } from "../core/site.js";
 import { state } from "../core/state.js";
 
 const modules = [
@@ -90,6 +90,9 @@ function onStart() {
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") cards?.closeCard();
   });
+  if (setting("android_app_url") || setting("ios_app_url")) {
+    import("./app-banner.js").then(({ showAppBanner }) => showAppBanner()).catch((error) => console.warn("App banner:", error));
+  }
 }
 
 // Only a browser that once said yes can have notifications on.
@@ -106,7 +109,8 @@ async function onSession(user) {
   greeted = true;
   await Promise.all([
     showNotices(),
-    user.accountsV2 && import("./account.js").then(({ showUpgradeBanner }) => showUpgradeBanner(user.accountsV2)),
+    // Only an account still on the old system has anything to see there.
+    user.accountsV2?.version === 1 && import("./account.js").then(({ showUpgradeBanner }) => showUpgradeBanner(user.accountsV2)),
     user.facts && import("./about-you.js").then(({ showFactsBar }) => showFactsBar(user.facts)),
   ]);
 }

@@ -191,6 +191,71 @@ test("a deploy in the middle: the rest is dropped, and an open tab never gets th
   assert.equal(await caches.has(`forum-static-${OLD}`), false);
 });
 
+test("files that trickle in share questions about the live build: one at a time, each asked after its file", async () => {
+  const server = fakeServer(OLD);
+  const worker = startWorker(server, fakeCaches(), OLD, [], 1000);
+  await worker.install();
+  await textOf(worker.page("a"));
+  let open = 0;
+  let most = 0;
+  let isAnswerSlow = true;
+  server.files = async (path) => {
+    if (path !== "/api/version" || !isAnswerSlow) return null;
+    open += 1;
+    most = Math.max(most, open);
+    await pause(100);
+    open -= 1;
+    return null;
+  };
+  const from = server.asked.length;
+  const files = [];
+  for (const name of ["one", "two", "three", "four"]) {
+    files.push(textOf(worker.file("a", `/js/${name}.js`)));
+    await pause(25);
+  }
+  assert.deepEqual(await Promise.all(files), ["one", "two", "three", "four"].map((name) => `/js/${name}.js of ${OLD}`));
+  const questions = server.asked.slice(from).filter((path) => path === "/api/version").length;
+  assert.equal(most, 1);
+  assert.ok(questions <= 2, `${questions} questions`);
+
+  isAnswerSlow = false;
+  server.build = NEW;
+  assert.equal((await worker.file("a", "/js/five.js")).type, "error", "a deploy after the last question still shows");
+});
+
+test("a question that gets no answer doesn't hold up the files after it", async () => {
+  const server = fakeServer(OLD);
+  const worker = startWorker(server, fakeCaches(), OLD);
+  await worker.install();
+  await textOf(worker.page("a"));
+  let answer = () => {};
+  let isFirst = true;
+  server.files = async (path) => {
+    if (path !== "/api/version" || !isFirst) return null;
+    isFirst = false;
+    await new Promise((done) => { answer = done; });
+    return null;
+  };
+  const from = server.asked.length;
+  const stuck = textOf(worker.file("a", "/js/one.js"));
+  while (!server.asked.slice(from).includes("/api/version")) await pause(10);
+  const later = await Promise.race([textOf(worker.file("a", "/js/two.js")), pause(3000)]);
+  answer();
+  assert.equal(later, `/js/two.js of ${OLD}`);
+  assert.equal(await stuck, `/js/one.js of ${OLD}`);
+});
+
+test("files asked for together are checked together, also when one takes longer", async () => {
+  const server = fakeServer(OLD);
+  const worker = startWorker(server, fakeCaches(), OLD);
+  await worker.install();
+  await textOf(worker.page("a"));
+  server.files = async (path) => (path === "/js/slow.js" ? pause(45) : null);
+  const from = server.asked.length;
+  await Promise.all([worker.file("a", "/js/quick.js"), worker.file("a", "/js/slow.js")]);
+  assert.deepEqual(server.asked.slice(from), ["/js/quick.js", "/js/slow.js", "/api/version"]);
+});
+
 test("the API and other people's sites are left alone, and no page is kept", async () => {
   const server = fakeServer(OLD);
   const caches = fakeCaches();
@@ -273,6 +338,7 @@ function boot({ build = OLD, live = build, restarted = "", controller = null, re
     sessionStorage: { getItem: (key) => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) },
     location: { reload: () => { seen.reloads += 1; } },
     setTimeout: (work) => timers.push(work),
+    clearTimeout: (id) => { timers[id - 1] = () => {}; },
     addEventListener: (type, listener) => { heard[type] = listener; },
   };
   vm.runInNewContext(read("js/boot-loader.js"), page);

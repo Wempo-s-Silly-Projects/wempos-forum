@@ -23,9 +23,8 @@
 // by a function that answers one, nothing, or a promise of either.
 import { api } from "../core/api.js";
 import { emit } from "../core/bus.js";
-import { el, heading } from "../core/dom.js";
+import { el } from "../core/dom.js";
 import { t } from "../core/i18n.js";
-import { SIGN_IN_PATH } from "../core/nav.js";
 import { deletePanel, exportPanel, upgradePanel } from "./account.js";
 import { appearancePanel } from "./appearance.js";
 import { installPanel } from "./install.js";
@@ -36,10 +35,11 @@ import { newcomerCardsPanel, notificationPrefsPanel } from "./notify-settings.js
 import { ownershipPanel } from "./ownership.js";
 import { passkeyPanel } from "./passkeys.js";
 import { blocksPanel, followingPanel } from "./people.js";
-import { hideProfilePanel, invitePanel, presencePanel } from "./privacy.js";
+import { fediversePanel, hideProfilePanel, invitePanel, presencePanel } from "./privacy.js";
 import { editorPanel, picturePanel, statusPanel } from "./profile-editor.js";
 import { pushPanel } from "./push.js";
-import { apiKeysPanel, devicesPanel, passwordPanel, recoveryPanel, showDevices } from "./security.js";
+import { apiKeysPanel, devicesPanel, passwordPanel, recoveryPanel, showDevices, webhooksPanel } from "./security.js";
+import { GROUPS, filterBox, filterInput, groupTitle, hub, openGroup, signInFirst, tabButton, tabRow } from "./settings-frame.js";
 import { backupPanel, showCodesLeft, twoStepPanel } from "./two-step.js";
 import { aboutMePanel } from "./user-fields.js";
 
@@ -70,8 +70,8 @@ function groupsFor(user) {
   }).catch(() => {});
   return {
     profile: [...profilePanels(user), aboutMePanel, () => place("tutorial")],
-    account: [() => upgradePanel(user.accountsV2), hideProfilePanel, installPanel, pushPanel, exportPanel, deletePanel],
-    security: [passwordPanel, recoveryPanel, () => devices, apiKeysPanel, () => ownershipPanel(user)],
+    account: [() => upgradePanel(user.accountsV2), hideProfilePanel, fediversePanel, installPanel, pushPanel, exportPanel, deletePanel],
+    security: [passwordPanel, recoveryPanel, () => devices, apiKeysPanel, webhooksPanel, () => ownershipPanel(user)],
     twofactor: [() => twoStepPanel(user.totpEnabled), () => backups, passkeyPanel],
     appearance: [appearancePanel, () => place("auto-translate-setting"), linksPanel],
     fun: [() => place("fun-switches"), emojiPanel],
@@ -132,17 +132,14 @@ function reveal(list, tab) {
 }
 
 function makeTabs(groups, onSelect) {
-  const keys = Object.keys(groups);
+  const keys = GROUPS;
   const panes = keys.map((key) => el("section", {
     class: "settings-group", id: `settings-pane-${key}`, role: "tabpanel", "aria-labelledby": `settings-group-${key}`, data: { settingsGroup: key },
-  }, el("h2", { class: "settings-group-title", id: `settings-group-${key}`, text: t(`settingsGroups.${key}`) }), groups[key].map(slot)));
-  const tabs = keys.map((key) => el("button", {
-    type: "button", class: "settings-tab", id: `settings-tab-${key}`, role: "tab", "aria-controls": `settings-pane-${key}`, text: t(`settingsGroups.${key}`),
-  }));
-  const list = el("div", { class: "settings-tabs", role: "tablist", "aria-orientation": "vertical", "aria-label": t("settings.jumpLabel") }, tabs);
+  }, groupTitle(key), groups[key].map(slot)));
+  const tabs = keys.map(tabButton);
+  const list = tabRow(tabs);
 
-  const asked = new URLSearchParams(location.search).get("settings");
-  let open = Math.max(0, keys.indexOf(asked));
+  let open = openGroup(location.search);
   let searching = false;
   const paint = () => panes.forEach((pane, index) => {
     tabs[index].setAttribute("aria-selected", String(index === open));
@@ -179,13 +176,13 @@ function makeTabs(groups, onSelect) {
 }
 
 function finder() {
-  const input = el("input", { type: "search", id: "settings-filter-input", autocomplete: "off" });
+  const input = filterInput();
   const empty = el("p", { class: "muted settings-filter-empty", hidden: true, text: t("settings.filterEmpty") });
   // Something that stops being hidden isn't read out, so it's said here too.
   const status = el("p", { class: "visually-hidden settings-filter-status", role: "status" });
   return {
     input,
-    box: el("div", { class: "settings-filter" }, el("label", { for: input.id, text: t("settings.filterLabel") }), input, empty, status),
+    box: filterBox(input, empty, status),
     run(panels) {
       const words = input.value.trim().toLocaleLowerCase();
       for (const panel of panels) panel.hidden = words !== "" && !panel.textContent.toLocaleLowerCase().includes(words);
@@ -196,10 +193,6 @@ function finder() {
     },
   };
 }
-
-const signInFirst = () => el("div", { class: "settings-sign-in" },
-  el("h1", { text: t("settings.title") }), el("p", { class: "muted", text: t("settings.signIn") }),
-  el("a", { class: "button button-secondary", href: SIGN_IN_PATH, text: t("common.signIn") }));
 
 function settingsPage({ main, user, signal }) {
   if (!user) {
@@ -223,8 +216,7 @@ function settingsPage({ main, user, signal }) {
   watcher.observe(tabs.panes, { childList: true, subtree: true });
   signal.addEventListener("abort", () => watcher.disconnect());
   settle();
-  main.append(el("div", { class: "settings-hub" },
-    heading(t("settings.title")), find.box, el("div", { class: "settings-layout" }, tabs.list, tabs.panes)));
+  main.append(hub(find.box, tabs.list, tabs.panes));
   tabs.reveal();
 }
 

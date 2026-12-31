@@ -30,15 +30,13 @@
 // counts only while it names the post's real author. The edit itself goes
 // through PATCH /api/posts/:id.
 import { actAsStaff, assertNotBanned, readSession, requireUser } from "./core/auth.js";
-import { viewerBlockFilterSql } from "./core/blocks.js";
 import { db, nowSeconds, rows, saveSettingRow } from "./core/db.js";
 import { isEditWindowOpen } from "./core/edit-rules.js";
 import { HttpError, fail, json, rateLimit } from "./core/http.js";
 import { isModuleOn } from "./core/modules.js";
-import { blockBinds } from "./core/post-cards.js";
 import { isStaffViewer } from "./core/roles.js";
 import { getSetting } from "./core/settings.js";
-import { canViewPost, publicChainSql } from "./core/visibility.js";
+import { canViewPost, publicChainSql, viewableBySql } from "./core/visibility.js";
 
 const PREFIX = "wiki.";
 const MAX_IDS = 50;
@@ -77,10 +75,12 @@ async function readMarks(request, env, url) {
   const ids = new Set((url.searchParams.get("posts") ?? "").split(",").map((part) => postId(part, "send post ids, separated by commas.")));
   if (ids.size > MAX_IDS) throw new HttpError(400, "that's too many posts at once.");
   const viewer = (await readSession(request, env))?.user ?? null;
+  // Reading a mark is reading the post: the same rules, blocks further up included.
+  const viewable = viewer ? viewableBySql("p", viewer) : { sql: "1", binds: [] };
   const posts = await rows(db(env).prepare(
     `SELECT p.id, p.author_id, p.created_at, ${isWikiSql("p")} AS wiki FROM posts p WHERE p.id IN (SELECT value FROM json_each(?)) ` +
-      `AND ${publicChainSql("p")}${viewerBlockFilterSql(viewer, "p.author_id")} ORDER BY p.id`,
-  ).bind(JSON.stringify([...ids]), ...blockBinds(viewer)));
+      `AND ${publicChainSql("p")} AND ${viewable.sql} ORDER BY p.id`,
+  ).bind(JSON.stringify([...ids]), ...viewable.binds));
   const idsOf = (list) => list.map(({ id }) => Number(id));
   const wikis = posts.filter(({ wiki }) => Number(wiki) === 1);
   if (!viewer) return json({ wiki: idsOf(wikis), canEdit: [], canToggle: [] });
@@ -100,7 +100,7 @@ async function setWiki(request, env, url, wiki) {
   await assertNotBanned(env, user.id);
   await rateLimit(request, env, "write", `wiki:${user.id}`);
   const post = await db(env).prepare("SELECT id, author_id, parent_id, visibility, created_at FROM posts WHERE id = ?").bind(id).first();
-  if (post?.visibility !== "public" || !(await canViewPost(env, post, user))) fail(404, "thread_not_found");
+  if (!(await canViewPost(env, post, user)) || post.visibility !== "public") fail(404, "thread_not_found");
   const allowed = isStaffViewer(user) || (Number(post.author_id) === user.id && await mayToggleOwn(env, request, user, post));
   if (!allowed) throw new HttpError(403, "you can't change whether this post is a wiki.");
   if (Number(post.author_id) !== user.id) actAsStaff(request, user);

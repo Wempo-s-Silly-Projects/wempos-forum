@@ -30,9 +30,9 @@ import { isSafeLinkUrl } from "../../public/js/shared/markdown-core.js";
 import { escapeAttribute } from "./escape.js";
 
 const TAGS = new Set(["a", "article", "aside", "blockquote", "button", "code", "del", "details", "div", "em", "form", "h1", "h2", "h3", "h4", "h5", "header", "img",
-  "input", "label", "li", "mark", "nav", "ol", "p", "pre", "section", "small", "span", "strong", "summary", "sup", "table", "tbody", "td", "th", "thead", "time", "tr", "ul"]);
+  "input", "label", "li", "mark", "nav", "ol", "p", "pre", "progress", "section", "small", "span", "strong", "summary", "sup", "table", "tbody", "td", "th", "thead", "time", "tr", "ul"]);
 const EMPTY_TAGS = new Set(["img", "input"]);
-const ATTRIBUTES = new Set(["alt", "autocomplete", "class", "data-kind", "datetime", "dir", "for", "href", "id", "lang", "maxlength", "minlength", "name",
+const ATTRIBUTES = new Set(["alt", "autocomplete", "class", "data-kind", "data-icon", "datetime", "dir", "for", "href", "id", "lang", "max", "maxlength", "minlength", "name",
   "placeholder", "rel", "role", "scope", "src", "tabindex", "target", "type", "value"]);
 const isListed = (name) => ATTRIBUTES.has(name) || /^aria-[a-z]+$/.test(name);
 const ADDRESSES = new Set(["href", "src"]);
@@ -99,8 +99,8 @@ class PaperElement extends PaperNode {
   toString() {
     const inside = this.children.join("");
     if (!TAGS.has(this.tag)) return inside;
-    const { kind } = this.dataset;
-    const attributes = [...this.attributes, ...(kind ? [["data-kind", kind]] : [])]
+    const { kind, icon } = this.dataset;
+    const attributes = [...this.attributes, ...(kind ? [["data-kind", kind]] : []), ...(icon ? [["data-icon", icon]] : [])]
       .filter(([name, value]) => isListed(name) && (!ADDRESSES.has(name) || isSafeLinkUrl(value))).map(([name, value]) => ` ${name}="${escapeAttribute(value)}"`);
     const switches = SWITCHES.filter((name) => this[name] || (name === "disabled" && this.#isLocked())).map((name) => ` ${name}`);
     // Whatever happens, a password never ends up in an address.
@@ -112,6 +112,8 @@ class PaperElement extends PaperNode {
 
 const paperDocument = (metas) => ({
   createElement: (tag) => new PaperElement(tag),
+  // Drawings aren't in TAGS: the place stays, the lines come with the app.
+  createElementNS: (_, tag) => new PaperElement(tag),
   querySelector(selector) {
     const name = /^meta\[name="([a-z-]+)"\]$/.exec(selector)?.[1];
     return name && metas[name] ? { content: metas[name] } : null;

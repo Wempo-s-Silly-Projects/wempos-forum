@@ -323,6 +323,11 @@ export function maskSpoilers(text) {
   return out + value.slice(cursor);
 }
 
+/** A post's words on one line: spoilers covered, and no marks around bold words, links or code. */
+export const plainWords = (text) => parseBlocks(maskSpoilers(text)).flatMap((block) => block.text)
+  .map((line) => tokenizeInline(line).map((token) => (token.type === "spoiler" ? SPOILER_MASK : token.text)).join(""))
+  .join(" ").replace(/\s+/g, " ").trim();
+
 const ELLIPSIS = "\u2026";
 
 /** maskSpoilers, cut to `max` UTF-16 units with an ellipsis, never splitting a surrogate pair. */

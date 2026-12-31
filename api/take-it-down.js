@@ -33,16 +33,18 @@
 // contact and the details are cleared.
 import { requireAdmin, requireCsrf } from "./core/auth.js";
 import { db, isoTime, nowSeconds, rows, scalar, wroteRow } from "./core/db.js";
+import { holdPosts, settleActivity, thesePosts } from "./core/holds.js";
 import { HttpError, fail, json, rateLimit, readJson } from "./core/http.js";
 import { removeCopiesStatements } from "./core/removed-pictures.js";
 import { ROLE_OWNER_DB } from "./core/roles.js";
 import { routesFrom } from "./core/routes.js";
 import { notifyStatement } from "./notifications.js";
+import { fileRemovalRequest, isClockReady } from "./removal-clock.js";
 import { updateSearchIndex } from "./search-index.js";
 
 const DEADLINE_SECONDS = 48 * 60 * 60;
 const PERSONAL_KEPT_SECONDS = 365 * 24 * 60 * 60;
-const MAX_LENGTH = Object.freeze({ locations: 2000, details: 2000, signature: 200, contact: 320 });
+export const MAX_LENGTH = Object.freeze({ locations: 2000, details: 2000, signature: 200, contact: 320 });
 const MAX_POSTS = 20;
 const MAX_FILES = 100;
 const LIST_LIMIT = 100;
@@ -69,11 +71,15 @@ export function cleanRequest(body) {
   return clean;
 }
 
-async function ask(request, env) {
+async function ask(request, env, ctx) {
   // Guests have a session with a CSRF token too.
   await requireCsrf(request, env);
   await rateLimit(request, env, "report");
   const { locations, details, actingFor, signature, contact } = cleanRequest(await readJson(request));
+  if (await isClockReady(env)) {
+    const filed = await fileRemovalRequest(env, ctx, { locations, details, actingFor, signature, contact, source: "form", missing: [], mailKey: null, drill: false });
+    return json({ id: filed.id, dueAt: isoTime(filed.dueAt) }, 201);
+  }
   const database = db(env);
   const owners = await rows(database.prepare("SELECT id FROM users WHERE role = ? LIMIT 5").bind(ROLE_OWNER_DB));
   const now = nowSeconds();
@@ -88,6 +94,8 @@ async function ask(request, env) {
   return json({ id: Number(row.id), dueAt: isoTime(row.due_at) }, 201);
 }
 
+// While the removal clock runs, the list and the decisions below are
+// api/removal-desk.js's, which comes first. Without it, these do the job.
 // ---- the owner's list ------------------------------------------------------
 
 async function list(request, env) {
@@ -138,14 +146,15 @@ async function assertPostsExist(database, ids) {
   if (missing.length) throw new HttpError(404, `couldn't find post ${missing.join(", ")}.`);
 }
 
-// Hides the posts, with a hold so nothing brings them back by itself; shuts
-// their files out for good; and deletes every copy of those files.
-function removalStatements(database, { posts, hashes, ownerId, requestId, now }) {
-  const run = (sql, ...binds) => database.prepare(sql).bind(...binds);
+// Hides the posts, with a hold that nobody can let go of (it names the request,
+// as a negative number); shuts their files out for good; and deletes every copy
+// of those files.
+function removalStatements(database, { ids, hashes, ownerId, requestId, now }) {
+  const removed = thesePosts(ids);
   return [
-    run(`UPDATE posts SET visibility = 'hidden' WHERE id ${IN_LIST}`, posts),
-    run("INSERT OR IGNORE INTO mod_holds (target_kind, target_id, holder_kind, holder_id, created_at) " +
-      `SELECT CASE WHEN parent_id IS NULL THEN 'post' ELSE 'reply' END, id, 'staff', ?, ? FROM posts WHERE id ${IN_LIST}`, ownerId, now, posts),
+    database.prepare(`UPDATE posts SET visibility = 'hidden' WHERE id ${IN_LIST}`).bind(JSON.stringify(ids)),
+    holdPosts(database, removed, { kind: "staff", id: -requestId }, now),
+    settleActivity(database, removed),
     ...removeCopiesStatements(database, hashes, { ownerId, requestId, now }),
   ];
 }
@@ -168,7 +177,7 @@ async function remove(request, env, ctx, idText) {
   ).bind(files, posts)));
   const [ownerId, now] = [Number(user.id), nowSeconds()];
   const results = await database.batch([
-    ...removalStatements(database, { posts, hashes, ownerId, requestId, now }),
+    ...removalStatements(database, { ids, hashes, ownerId, requestId, now }),
     database.prepare("UPDATE ncii_requests SET status = 'removed', decided_at = ?, decided_by = ?, removed_posts = ?, removed_copies = ? WHERE id = ? AND status = 'open'")
       .bind(now, ownerId, ids.length, copies, requestId),
   ]);

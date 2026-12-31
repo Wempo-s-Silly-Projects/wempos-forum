@@ -82,7 +82,7 @@ export const MODULES = Object.freeze([
     envKill: "CAPTCHA", readOnly: true, envAllows: (env) => captchaMode(env) !== CAPTCHA_MODES.OFF,
   }),
   module("polls", "posting", "boards.pollsLabel", "modules.desc.polls", MODULE_ON, {
-    paths: paths(/^\/api\/posts\/[0-9]+\/poll$/),
+    client: true, paths: paths(/^\/api\/posts\/[0-9]+\/poll$/),
   }),
   module("wall", "users", "wall.title", "modules.desc.wall", MODULE_ON, {
     paths: paths(/^\/api\/users\/[0-9]+\/wall$/, "/api/wall/"),
@@ -96,6 +96,8 @@ export const MODULES = Object.freeze([
     client: true, paths: paths("/api/link-preview"),
   }),
   module("embeds", "onebox", "modules.label.embeds", "modules.desc.embeds", MODULE_ON, { client: true }),
+  // New .poly uploads only; worlds that are already on posts still open.
+  module("poly-worlds", "posting", "modules.label.polyWorlds", "embed.worldNote", MODULE_OFF, { client: true, optIn: true }),
   // Full-text search in its own SEARCH_DB database. The classic
   // GET /api/search (members + posts) isn't under the prefix and stays on.
   module("search", "search", "modules.label.search", "modules.desc.search", MODULE_OFF, {
@@ -105,6 +107,9 @@ export const MODULES = Object.freeze([
   module("wemposclaude", "ai", "modules.label.wemposclaude", "modules.desc.wemposclaude", MODULE_OFF, { setupDone: hasAi }),
   // WempoGPT's first-pass sorter: only ever files AutoMod reports.
   module("clef-sorter", "ai", "modules.label.clefSorter", "modules.desc.clefSorter", MODULE_OFF, { setupDone: hasAi }),
+  // Lookout reads every new public post within minutes and only ever files
+  // AutoMod reports. Its free rule checks work without Workers AI too.
+  module("lookout", "ai", "modules.label.lookout", "modules.desc.lookout", MODULE_OFF),
   // Posts in another language show in the reader's, with "show original".
   module("translate", "localization", "modules.label.translate", "modules.desc.translate", MODULE_ON, {
     client: true, setupDone: hasAi, paths: paths(/^\/api\/posts\/[0-9]+\/translation$/),
@@ -135,6 +140,9 @@ export const MODULES = Object.freeze([
   parity("top-lists", "posting", "topLists", { paths: paths("/api/top-lists") }),
   parity("shared-drafts", "posting", "sharedDrafts", { paths: paths("/api/shared-drafts") }),
   parity("user-api-keys", "users", "apiKeys", { paths: paths("/api/api-keys", "/api/api-keys/", "/api/key/") }),
+  // Keys that read, post, reply and react (api/core/key-access.js).
+  parity("member-api", "users", "memberApi", { deps: Object.freeze(["user-api-keys"]) }),
+  parity("webhooks", "users", "webhooks", { paths: paths("/api/webhooks", "/api/webhooks/") }),
   parity("user-silence", "spam", "silence", { paths: paths("/api/admin/silence", "/api/admin/silence/") }),
   parity("bulk-actions", "spam", "bulkActions", { paths: paths("/api/admin/bulk-hide") }),
   parity("move-posts", "posting", "movePosts", { paths: paths("/api/admin/move-reply") }),
@@ -180,6 +188,12 @@ export const MODULES = Object.freeze([
   // Old links and accounts of an import that already ran keep working.
   module("community-import", "basic", "admin.section.import", "admin.lede.import", MODULE_OFF, {
     client: true, optIn: true, paths: paths("/api/admin/import/"),
+  }),
+  // Boards and public posts as ActivityPub, so Lemmy, Mastodon and the like can
+  // follow them (api/fediverse/). On sends members' posts to other servers.
+  module("fediverse", "basic", "modules.label.fediverse", "modules.desc.fediverse", MODULE_OFF, {
+    client: true, optIn: true, setupDone: (env) => secretSet(env.SITE_ORIGIN),
+    paths: paths("/api/me/fediverse", "/api/fediverse/", "/api/admin/fediverse/", /^\/api\/posts\/[0-9]+\/fediverse-replies$/),
   }),
   module("emoji-picker", "posting", "modules.label.emojiPicker", "modules.desc.emojiPicker", MODULE_ON, { client: true }),
 ]);

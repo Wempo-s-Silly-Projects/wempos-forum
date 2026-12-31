@@ -22,6 +22,7 @@
 // checked in one: tests/e2e/read.e2e.js.
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
+import { slowTime } from "../public/js/core/time.js";
 import { afterPick, reactionRows, reminderTime } from "../public/js/read/card-extras.js";
 import { isLongEnough, languageFrom, proseOf } from "../public/js/read/lang-detect.js";
 import { missingReplies, soonest } from "../public/js/read/live-replies.js";
@@ -30,7 +31,7 @@ import { fullSearchAddress, highlightParts, highlightTerms, searchAddress } from
 import { mastodonHost, shareTargets, shareTitle } from "../public/js/read/share.js";
 import { askedPost, postNumbers, postsNamed } from "../public/js/read/take-it-down.js";
 import { byVotes, isSlug, slugFor } from "../public/js/read/thread-extras.js";
-import { fieldTime, slowTime } from "../public/js/read/thread-staff.js";
+import { fieldTime } from "../public/js/read/thread-staff.js";
 import { addSeen, matches, peopleIn, readSoFar, topReply } from "../public/js/read/thread-tools.js";
 
 test("search addresses keep the words and drop what's the usual", () => {
@@ -138,7 +139,7 @@ test("a published page's address", () => {
 });
 
 test("taking down: posts by address, by number, and from the link", () => {
-  assert.deepEqual(postsNamed("https://f.example/posts/12 and /posts/12#reply-3, /posts/9"), [12, 9]);
+  assert.deepEqual(postsNamed("https://f.example/posts/12 and /posts/12#reply-3, /posts/9"), [12, 3, 9]);
   assert.deepEqual(postNumbers("4, 4 x -1 0 1.5\n8"), [4, 8]);
   assert.equal(askedPost("?post=7", "https://f.example"), "https://f.example/posts/7");
   assert.equal(askedPost("?post=7%22x", "https://f.example"), "");

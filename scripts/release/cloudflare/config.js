@@ -46,6 +46,8 @@ export async function readWorkerConfig(root, worker, env) {
     hasDurableExports: isRecord(exported)
       && Object.values(exported).some((entry) => isRecord(entry) && entry.type === "durable-object"),
     databaseIds: config.d1_databases.map((database) => database.database_id).filter((id) => typeof id === "string"),
+    crons: config.triggers.crons ?? [],
+    routes: (config.routes ?? []).map((route) => (typeof route === "string" ? route : route.pattern)),
     settings: Object.fromEntries(UNVERSIONED
       .map((key) => [key, Reflect.get(config, key)])
       .filter(([, value]) => value !== undefined)),

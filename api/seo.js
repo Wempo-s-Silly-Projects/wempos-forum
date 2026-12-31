@@ -30,6 +30,7 @@ import { blockPairExists } from "./core/blocks.js";
 import { boardHead } from "./core/boards.js";
 import { boundDb, db } from "./core/db.js";
 import { escapeAttribute } from "./core/escape.js";
+import { hiddenProfileSql } from "./core/post-flags.js";
 import { siteOrigin } from "./core/site.js";
 import { maskSpoilers, maskedExcerpt, postTitle } from "./core/spoilers.js";
 import { ACTIVE_BAN_SQL, canViewPost } from "./core/visibility.js";
@@ -52,7 +53,10 @@ const PAGE_HEADING = /<h1 class="visually-hidden" data-i18n="shell\.tagline">[\s
 // Proves who owns wempos-forum.com, so no other copy of the forum sends it.
 const OWNER_TAG = /[ \t]*<meta name="ahrefs-site-verification" content="[^"]*">\n?/i;
 
-const MEMBER_SQL = `SELECT u.id, u.username FROM users u WHERE u.username_key = ? AND NOT ${ACTIVE_BAN_SQL("u.id")} LIMIT 1`;
+// A member who hid their profile reads like a name that doesn't exist here, the
+// same as a banned or a missing one: no head at all, so /users/<name> gives
+// nothing away. Banned and hidden both drop the row, so all three cost one query.
+const MEMBER_SQL = `SELECT u.id, u.username FROM users u WHERE u.username_key = ? AND NOT ${ACTIVE_BAN_SQL("u.id")} AND NOT ${hiddenProfileSql("u.id")} LIMIT 1`;
 
 const isoTime = (seconds) => new Date(Number(seconds) * 1000).toISOString();
 const oneLine = (body, most) => maskedExcerpt(maskSpoilers(String(body)).replace(/\s+/g, " ").trim(), most);
@@ -73,9 +77,7 @@ async function plainViewer(request, env) {
 async function readPost(request, env, id) {
   if (!Number.isSafeInteger(id) || id < 1) return null;
   const [viewer, row] = await Promise.all([plainViewer(request, env), postRow(env, id)]);
-  if (!row) return null;
-  const [visible, replies] = await Promise.all([canViewPost(env, row, viewer), replyCountOf(env, viewer, row)]);
-  return visible ? { row, replies } : null;
+  return await canViewPost(env, row, viewer) ? { row, replies: await replyCountOf(env, viewer, row) } : null;
 }
 
 function describePost(row, title, site) {

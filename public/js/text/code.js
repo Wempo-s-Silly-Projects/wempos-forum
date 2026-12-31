@@ -24,6 +24,7 @@ import { copyButton } from "../core/copy-button.js";
 import { el } from "../core/dom.js";
 import { t } from "../core/i18n.js";
 import { moduleOptedIn } from "../core/site.js";
+import { isPolytoria, polytoriaPanel } from "./polytoria.js";
 
 const MAX_COLOURED = 20_000;
 const NUMBERED_FROM = 5;
@@ -70,9 +71,9 @@ export function jsonForTree(info, text) {
 }
 
 /** A quiet button that stays pressed. onToggle may answer false: it didn't work. */
-export function toggleButton(className, label, onToggle) {
+export function toggleButton(className, picture, label, onToggle) {
   const button = el("button", {
-    type: "button", class: `button button-quiet ${className}`, "aria-pressed": "false",
+    type: "button", class: `button button-quiet ${className}`, icon: picture, "aria-pressed": "false",
     on: {
       async click() {
         const pressed = button.getAttribute("aria-pressed") !== "true";
@@ -85,7 +86,7 @@ export function toggleButton(className, label, onToggle) {
 
 function treeButton(pre, code, value) {
   let tree = null;
-  return toggleButton("json-tree-toggle", t("render.jsonTree"), async (wanted) => {
+  return toggleButton("json-tree-toggle", "list", t("render.jsonTree"), async (wanted) => {
     try {
       tree ??= await (await import("./rich.js")).jsonTree(value);
     } catch (error) {
@@ -107,12 +108,13 @@ function drawing(info, text) {
   return ["ansi", "console"].includes(info.toLowerCase()) && text.includes("\u001b") ? "ansi" : null;
 }
 
-/** later: lists for what comes after the page is there, { coloured: [code], drawn: [{ kind, pre, code, text }] }, and plainLinks. */
+/** The block, or for a Polytoria script [the block, its Run button].
+ *  later: lists for what comes after the page is there, { coloured: [code], drawn: [{ kind, pre, code, text }] }, and plainLinks. */
 export function codeBlock({ info, text: lines }, later) {
   const text = lines.join("\n");
   const kind = drawing(info, text);
   const session = kind ? null : terminalSession(info, text);
-  const language = session ? "bash" : languageOf(kind === "ansi" ? "" : info);
+  const language = session ? "bash" : isPolytoria(info) ? "lua" : languageOf(kind === "ansi" ? "" : info);
   const coloured = session !== null || (language !== "none" && text.length <= MAX_COLOURED);
   // Prism may not touch the spaces: what you copy is what was written.
   const code = el("code", { class: `language-${language} no-whitespace-normalization${coloured && !session ? " match-braces" : ""}` }, session?.code ?? text);
@@ -127,5 +129,5 @@ export function codeBlock({ info, text: lines }, later) {
   if (value && !later.plainLinks) tools.append(treeButton(pre, code, value));
   if (coloured) later.coloured.push(code);
   if (kind) later.drawn.push({ kind, pre, code, text });
-  return pre;
+  return isPolytoria(info) ? [pre, polytoriaPanel(text)] : pre;
 }

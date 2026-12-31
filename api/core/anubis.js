@@ -39,6 +39,7 @@
 // (fail open) and a warning is logged, so a broken build never takes the
 // forum down.
 import { captchaConfigured } from "./captcha.js";
+import { ALTCHA_PASS, altchaGate } from "./altcha.js";
 
 export const ANUBIS_RESERVED_PREFIX = "/.within.website/";
 export const ANUBIS_CHECK_PATH = "/.within.website/x/cmd/anubis/api/check";
@@ -240,7 +241,9 @@ let running;
 // The Durable Object that runs the one Anubis for the whole forum, so its
 // in-memory challenge store is shared by every visitor, as on one server. A
 // Durable Object gets 30 s of CPU per request on the free plan; a plain free
-// Worker gets 10 ms, not enough to start a Go program.
+// Worker gets 10 ms, not enough to start a Go program. That's also why the
+// owner's sealed pepper copy is made here, in an object of its own
+// (api/pepper-copy.js): a second class would make a release hard to undo.
 export class AnubisRuntime {
   constructor(_ctx, env) {
     this.env = env;
@@ -257,6 +260,10 @@ export class AnubisRuntime {
   }
 
   async fetch(request) {
+    if (new URL(request.url).pathname === "/internal/pepper-copy") {
+      const { sealInObject } = await import("../pepper-copy.js");
+      return sealInObject(request, this.env);
+    }
     running ??= this.boot().catch((error) => {
       running = undefined;
       throw error;
@@ -361,6 +368,12 @@ const nobodySignedIn = async () => false;
  * request is served (fail open).
  */
 export async function anubisCheck(request, env, signedIn = nobodySignedIn) {
+  // Declared native clients under the altcha mode are Altcha's business,
+  // not Anubis's (docs/native-clients.md). Before every early-out below, so
+  // a forum running altcha without an ANUBIS binding still gates them.
+  const altcha = await altchaGate(request, env, signedIn);
+  if (altcha === ALTCHA_PASS) return null;
+  if (altcha) return altcha;
   if (!captchaConfigured(env)) return null;
   const url = new URL(request.url);
   if (UNCHECKED_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) return null;

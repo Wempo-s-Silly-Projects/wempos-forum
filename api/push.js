@@ -48,8 +48,9 @@ import { isPushEndpoint, pushSender, vapidKeysFrom } from "./core/web-push.js";
 import { MENTIONED_BY } from "./post-pings.js";
 
 export const MOST_DEVICES = 10;
-// The free plan gives one request 50 of these, for everything it does.
-export const MOST_SENDS = 10;
+// Each one is encrypted and signed, and the free plan gives a request 10 ms
+// of CPU and 50 trips out for everything it does.
+export const MOST_SENDS = 5;
 const TAP_COUNTS_SECONDS = 3600;
 const MOST_LABEL_CHARS = 60;
 const MOST_ENDPOINT_CHARS = 1024;

@@ -74,14 +74,14 @@ function appealStanding({ status, createdAt, decidedAt }) {
 }
 
 const appealCard = (appeal) => el("article", { class: "appeal-card" },
-  el("h3", { text: t("desk.appeals.title", { id: appeal.id, username: appeal.username }) }),
+  el("h3", { icon: "scale", text: t("desk.appeals.title", { id: appeal.id, username: appeal.username }) }),
   muted(appealAbout(appeal)),
   el("p", { text: t("desk.appeals.banReason", { reason: appeal.banReason || t("desk.appeals.noReason") }) }),
   el("p", { class: "appeal-body", text: `"${appeal.body}"` }),
   muted(appealStanding(appeal)),
   appeal.status === "pending" && actions(
-    oneButtonForm("admin-appeal", t("desk.appeals.approveButton"), { appealId: appeal.id, decision: "approve" }, "button button-primary"),
-    oneButtonForm("admin-appeal", t("desk.appeals.denyButton"), { appealId: appeal.id, decision: "deny" }, "button button-danger")));
+    oneButtonForm("admin-appeal", t("desk.appeals.approveButton"), { appealId: appeal.id, decision: "approve" }, "button button-primary", "check"),
+    oneButtonForm("admin-appeal", t("desk.appeals.denyButton"), { appealId: appeal.id, decision: "deny" }, "button button-danger", "x")));
 
 export const appeals = {
   load: (ask) => ask("/api/admin/appeals"),
@@ -99,17 +99,20 @@ function waitingRoom({ path, name, words, about }) {
     const decide = (entry, decision) => async ({ currentTarget }) => {
       status.textContent = "";
       try {
-        await whileBusy(currentTarget, () => api(`${path}/${entry.id}/${decision}`, { method: "POST" }));
+        await whileBusy(currentTarget, () => api(`${path}/${entry.id}/${decision}`, {
+          method: "POST", ...(decision === "approve" && entry.version ? { body: { version: entry.version } } : {}) }));
         paint(await api(path));
         status.textContent = t(`${words}.${decision === "approve" ? "approved" : "rejected"}`, { username: entry.username });
         pending.focus({ preventScroll: true });
       } catch (error) {
         status.textContent = errorText(error, `${words}.failed`);
+        // The text changed after it was read: show what's there now.
+        if (error?.status === 409) await api(path).then(paint, () => undefined);
       }
     };
     const row = (entry, isRejected) => el("li", { class: `${name}-row` }, el("strong", { text: entry.username }), about(entry, isRejected),
-      button(t(`${words}.approve`), decide(entry, "approve")),
-      !isRejected && button(t(`${words}.reject`), decide(entry, "reject"), "button button-danger"));
+      button(t(`${words}.approve`), "check", decide(entry, "approve")),
+      !isRejected && button(t(`${words}.reject`), "x", decide(entry, "reject"), "button button-danger"));
     const fill = (into, entries, isRejected) => into.replaceChildren(...(list(entries).length ? entries.map((entry) => row(entry, isRejected))
       : [el("li", { class: "muted", text: t(`${words}.${isRejected ? "noneRejected" : "nonePending"}`) })]));
     const paint = (queue) => {
@@ -156,7 +159,7 @@ export const assigned = {
       el("a", { class: "assignment-link", href: `/posts/${rootId}`, text: t(isReply ? "assign.reply" : "assign.post", { author }) }),
       el("p", { class: "assignment-meta", text: `${t("assign.with", { assignee: assignee.username })} · ${dateOnly(assignedAt)}` }),
       el("p", { class: "assignment-preview", text: preview }),
-      button(t("assign.unassign"), letGo(id), "button button-quiet assignment-remove"));
+      button(t("assign.unassign"), "x", letGo(id), "button button-quiet assignment-remove"));
     const part = (title, entries) => el("section", { class: "assignment-list" }, el("h2", { text: t(title) }),
       list(entries).length ? el("ul", {}, entries.map(row)) : el("p", { class: "assignment-empty", text: t("assign.empty") }));
     const paint = ({ mine, all }) => box.replaceChildren(part("assign.mine", mine), part("assign.all", all));

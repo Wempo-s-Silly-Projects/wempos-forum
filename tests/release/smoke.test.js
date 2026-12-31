@@ -68,7 +68,7 @@ const healthy = {
   "/api/version": json({ version: "6.0", commit: "01234567" }),
   "/api/version/schema": json({ migrations: ["0000_older.sql", ...MIGRATIONS] }),
   "/api/setup/status": json({ required: false, secretConfigured: false, passwordSecurityConfigured: true }),
-  "/api/relay/password-verify": json({ error: "not found." }, 404),
+  "/api/relay/password-verify": json({ error: "relay refused." }, 403),
   "/api/posts": (_request, url) => (url.searchParams.get("board") === "suggestions" ? json({ posts: [], nextBefore: null }) : json(FEED)),
   "/api/posts/7": json({ ...post(7), replies: REPLIES }),
   "/api/posts/7/replies": json({ replies: REPLIES, nextBefore: null }),
@@ -219,11 +219,11 @@ test("maintenance left on, for the whole site, its API or its pages", async () =
   assert.ok((await failures(pageOnly, { depth: "light" })).includes("maintenance"), "even with a 200");
 });
 
-test("a relay the internet can reach, a missing password secret or owner", async () => {
-  const relay = { "/api/relay/password-verify": json({ error: "relay refused." }, 403) };
-  assert.deepEqual(await failures(relay), ["relay closed"]);
-  assert.deepEqual(await failures(relay, { depth: "light" }), ["relay closed"]);
-  assert.deepEqual(await failures({ "/api/relay/password-verify": json({ valid: false }) }), ["relay closed"], "an open relay");
+test("a missing relay secret, password secret or owner", async () => {
+  const relay = { "/api/relay/password-verify": json({ error: "relay is not configured." }, 503) };
+  assert.deepEqual(await failures(relay), ["relay secret"]);
+  assert.deepEqual(await failures(relay, { depth: "light" }), ["relay secret"]);
+  assert.deepEqual(await failures({ "/api/relay/password-verify": json({ valid: false }) }), ["relay secret"], "an open relay");
   assert.deepEqual(await failures({ "/api/setup/status": json({ required: false, passwordSecurityConfigured: false }) }), ["secrets"]);
   assert.deepEqual(await failures({ "/api/setup/status": json({ required: true, passwordSecurityConfigured: true }) }), ["secrets"]);
 });
@@ -378,6 +378,26 @@ test("answers that look right but aren't", async () => {
     [{ "/": { type: "text/html", body: page().body?.slice(0, -40) ?? "" } }, "home page"],
   ];
   for (const [overrides, check] of cases) assert.deepEqual(await failures(overrides), [check], check);
+});
+
+// Beta, 2026-12-29 22:36: two files new in this build came back as the forum's
+// home page from a location that still had the old version, and the release was
+// stopped for "the wrong content type".
+test("a new file answered with the forum's own page is another build answering, a broken one isn't", async () => {
+  const broken = { type: "text/javascript", body: "import {" };
+  const cases = [
+    ["scripts", { "/js/app.js": page("/js/app.js") }, true],
+    ["scripts", { "/js/app.js": { type: "text/html", body: SHELL } }, true],
+    ["stylesheets", { "/styles.css": { type: "text/html", body: SHELL } }, true],
+    ["scripts", { "/js/app.js": { type: "text/html", body: "<!doctype html><title>hi</title>" } }, undefined],
+    ["scripts", { "/js/app.js": boom }, undefined],
+    ["scripts", { "/js/app.js": page("/js/app.js"), "/js/theme-preload.js": broken }, undefined],
+  ];
+  for (const [name, overrides, otherBuild] of cases) {
+    const results = await smoke(target((await forum(overrides)).origin));
+    const result = results.find((one) => one.name === name);
+    assert.deepEqual([result?.ok, result?.otherBuild], [false, otherBuild], JSON.stringify(Object.keys(overrides)));
+  }
 });
 
 test("an app without a smoke test, and a site that isn't there, both fail", async () => {
