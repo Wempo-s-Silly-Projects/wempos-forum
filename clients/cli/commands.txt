@@ -23,7 +23,9 @@
 # "~ METHOD path | why" is an address that isn't a command, and why.
 
 ## The program
-signin [username] --key:yes | SELF GET /api/session POST /api/auth/login POST /api/auth/totp GET /api/key/whoami GET /api/key/unread | sign in (--key: with an API key you made on the website)
+signin [username] --key:yes --desk:yes | SELF GET /api/app-signin POST /api/app-signin/redeem GET /api/session POST /api/auth/login POST /api/auth/totp GET /api/key/whoami GET /api/key/unread | sign in through the website, or here with your name and password (--desk: the admin tools too, --key: with an API key you made on the website)
+apps | GET /api/me/apps | the apps signed in as you, this one too
+apps remove <app:int> | !DELETE /api/me/apps/{app} | sign one out
 signout | SELF POST /api/auth/logout | sign out on this computer
 forums | SELF GET /api/version GET /api/branding | the forums you know, and which one you're on
 forums add <address> | SELF | add another Wempo's Forum and go there
@@ -537,8 +539,4 @@ import claim <job:int=jobId> <member:=sourceId> | POST /api/admin/import/claim-l
 ~ POST /mcp | for AI apps
 ~ POST /ap/* | for other fediverse servers
 ~ POST /a2a | for AI apps
-~ GET /api/app-signin | the website's own page for saying yes to an app
 ~ POST /api/app-signin/approve | the website's own yes. an app can't say it
-~ POST /api/app-signin/redeem | signing in through the website
-~ GET /api/me/apps | signing in through the website
-~ DELETE /api/me/apps/{app} | signing in through the website

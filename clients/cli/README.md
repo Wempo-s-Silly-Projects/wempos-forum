@@ -99,11 +99,15 @@ What people post is never part of a command: these programs start without a shel
 wf signin
 ```
 
-**Right now this only works on forums that let apps in.** wempos-forum.com checks people with a captcha only a browser can do, so there you can read but not sign in yet. A forum that uses the ALTCHA captcha is fine: the app solves that one itself.
+That opens the forum in your browser. You sign in there like always, and the website hands the app a sign-in of its own. The app never sees your password. Over SSH, or on a computer without a screen, it shows you the address to open somewhere else, and you type the code the website gives you.
+
+If you're an admin or the owner, you're a plain member here unless you ask for more: `wf signin --desk`.
+
+The owner of a forum has to switch this on. Where it's off, or the forum is older, `wf signin` asks for your name and password here. That works when the forum has no captcha, or the ALTCHA one, which the app solves itself. A forum with a captcha only a browser can do still lets you read. To use your name and password anyway: `wf signin yourname`.
 
 If the forum has API keys switched on, you can make one on the website and use that: `wf signin --key`. It can do what you tick there, and nothing more: read, post, reply, react, notifications and saves.
 
-Your password is never saved. What's saved is the same session cookie a browser would keep, in `~/.config/wempos-forum/sessions.json`, and only you can read that file. `wf signout` ends it.
+A password is never saved. What's saved is the same session cookie a browser would keep, in `~/.config/wempos-forum/sessions.json`, and only you can read that file. `wf signout` ends it.
 
 ## Other forums
 
