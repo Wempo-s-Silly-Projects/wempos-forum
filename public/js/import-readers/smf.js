@@ -457,6 +457,7 @@ function convertPost(row, topic, ctx) {
   [...missing, ...markupMissing(rendered, postId, place.name)].forEach((m) => out.missing(m));
   if (rendered.text === "" && images.length === 0 && !isFirst) {
     out.missing({ kind: "post", reason: "empty_message", sourceId: postId, place: place.name });
+    out.hole(topic.id, postId, Number(postId));
     return [];
   }
   const member = id(row, "id_member", "ID_MEMBER");
@@ -472,6 +473,7 @@ function convertPost(row, topic, ctx) {
     body: rendered.text,
     topicId: null,
     images,
+    order: Number(postId),
     oldPaths: [`/index.php?topic=${topic.id}.msg${postId}`],
     ...(editedAt > 0 ? { editedAt } : {}),
     ...(replyToId !== undefined ? { replyToId } : {}),

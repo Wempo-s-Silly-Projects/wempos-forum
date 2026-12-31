@@ -30,9 +30,12 @@
 // The forum has three levels (topic, reply, reply to a reply), so an answer to
 // something deeper goes beside it with a line quoting it. The same rules as
 // api/import/write-posts.js, which writes ordinary posts.
-import { KeyMap, listRows } from "../shared/packed-rows.js";
+import { pictureKey, pictureValue, placeValue } from "../shared/old-pages.js";
+import { KeyMap, listRows, valueRows } from "../shared/packed-rows.js";
 import { lineOf, numberThread, PackWriter, tallyOf } from "../shared/thread-pack.js";
+import { runsOf } from "../shared/topic-order.js";
 import { composeBody, quoteLine } from "./compose.js";
+import { BACKUP_FILE_PREFIX } from "./discourse.js";
 import { MAX_PICTURES_PER_POST, PictureLines } from "./pack-pictures.js";
 import { plainUsername, usernameCandidate, withSuffix } from "./names.js";
 import { TopicPiles } from "./topic-piles.js";
@@ -68,7 +71,7 @@ class Members {
   byOldId = new Map(); // old id -> its place in `list`
   list = [];
 
-  add({ sourceId, displayName, sourceUsername, joinedAt, isBot, anonymise, passwordHash }) {
+  add({ sourceId, displayName, sourceUsername, handle, joinedAt, isBot, anonymise, passwordHash }) {
     const id = String(sourceId);
     if (this.byOldId.has(id)) return;
     if (anonymise) {
@@ -77,7 +80,7 @@ class Members {
     }
     this.byOldId.set(id, this.list.length);
     this.list.push({
-      oldId: id, base: plainUsername(displayName, sourceUsername), logins: [sourceUsername, displayName].filter(Boolean),
+      oldId: id, base: plainUsername(displayName, sourceUsername), logins: [sourceUsername, displayName].filter(Boolean), ...(handle ? { handle } : {}),
       joinedAt: seconds(joinedAt) || null, isBot: isBot === true, ...(passwordHash ? { passwordHash } : {}), posts: 0, topics: [],
     });
   }
@@ -146,9 +149,26 @@ export function composeThread(posts, { nameOf, placeName }) {
   return { posts: out, missing, away };
 }
 
+/** Where this topic's posts stood on the old forum (topic-order.js). Everyone saw the ones that stayed behind in here. */
+function oldOrder(read, posts, holes = []) {
+  const here = new Map(posts.map(({ key, id }) => [key, id - posts[0].id]));
+  const known = new Map(read.map(({ sourceId, createdAt, position, order }) => [String(sourceId), { key: String(sourceId), createdAt: seconds(createdAt) ?? 0, position, order }]));
+  const { key: first } = posts[0];
+  const all = [known.get(first), ...[...known.values()].filter(({ key }) => key !== first), ...holes.filter(({ key }) => !known.has(key))];
+  return runsOf(all, (key) => here.get(key));
+}
+
 const extraPictures = (images, place) => images.slice(MAX_PICTURES_PER_POST).map(({ sourceId }) => ({
   kind: "image", reason: "unsupported", sourceId: String(sourceId ?? ""), place, detail: `more than ${MAX_PICTURES_PER_POST} pictures in one post`,
 }));
+
+/** Where a picture stood on the old forum: its address, or its number. */
+function pictureName({ sourceId, url }) {
+  const path = url.startsWith(BACKUP_FILE_PREFIX) ? `/${url.slice(BACKUP_FILE_PREFIX.length)}` : URL.parse(url)?.pathname ?? "";
+  let plain = path;
+  try { plain = decodeURIComponent(path); } catch { /* a name with a bare % in it is what it is */ }
+  return pictureKey(plain) ?? (/^\d{1,15}$/.test(sourceId ?? "") ? String(sourceId) : null);
+}
 
 /** Collects rows for one table and sends them in requests of a good size. */
 class RowSender {
@@ -191,11 +211,16 @@ class RowSender {
 
 /** Reads a backup to its end. Answers what the second round needs. */
 export async function readForum(batches, onProgress = () => {}) {
-  const forum = { members: new Members(), places: new Map(), piles: new TopicPiles(), missing: [], images: 0 };
+  const forum = { members: new Members(), places: new Map(), piles: new TopicPiles(), missing: [], images: 0, holes: new Map(), perPage: null };
   for await (const batch of batches) {
     for (const place of batch.places) if (!forum.places.has(place.sourceId)) forum.places.set(place.sourceId, place);
     for (const member of batch.members) forum.members.add(member);
     forum.missing.push(...batch.missing);
+    for (const { topic, sourceId, createdAt } of batch.holes ?? []) {
+      if (!forum.holes.has(topic)) forum.holes.set(topic, []);
+      forum.holes.get(topic).push({ key: String(sourceId), createdAt });
+    }
+    forum.perPage ??= batch.perPage ?? null;
     for (const post of batch.posts) {
       forum.images += post.images?.length ?? 0;
       await forum.piles.add(post);
@@ -223,7 +248,8 @@ export async function packForum(forum, server, { onProgress = () => {}, now = Ma
     for await (const { first, last, bytes } of packs) await rows.add(table, [first, last, toHex(bytes)]);
   };
   const [threads, cards] = [new PackWriter(), new PackWriter()];
-  const links = { post: new KeyMap(), topic: new KeyMap(), member: new KeyMap() };
+  const links = { post: new KeyMap(), topic: new KeyMap(), member: new KeyMap(), place: new KeyMap(), file: new KeyMap() };
+  const orders = []; // [old topic, runs], of the topics that aren't in the old order here
   const lists = new Map();
   const put = (scope, entry) => {
     if (lists.has(scope)) lists.get(scope).push(entry);
@@ -262,6 +288,10 @@ export async function packForum(forum, server, { onProgress = () => {}, now = Ma
     }), nextId);
     const posts = [];
     for (const { images, ...post } of numbered) {
+      for (const [index, image] of (images ?? []).slice(0, MAX_PICTURES_PER_POST).entries()) {
+        const name = pictureName(image);
+        if (name) links.file.add(name, pictureValue(post.id, index));
+      }
       if (images?.length > MAX_PICTURES_PER_POST) missing.push(...extraPictures(images, placeName(source)));
       posts.push({ ...post, pictures: await pictures.add(post, nextId, images) });
     }
@@ -281,7 +311,12 @@ export async function packForum(forum, server, { onProgress = () => {}, now = Ma
       body: excerptOf(root.body), tally: tallyOf(posts.slice(1), root.id, (id) => authors.get(id)),
     })]));
     for (const { key, id } of posts) links.post.add(key, id);
-    for (const name of new Set([source.sourceTopicId, ...(source.sourceTopicAliases ?? [])].filter(Boolean))) links.topic.add(String(name), root.id);
+    const oldNames = [...new Set([source.sourceTopicId, ...(source.sourceTopicAliases ?? [])].filter(Boolean).map(String))];
+    const runs = oldNames.length ? oldOrder(read, posts, forum.holes.get(oldNames[0])) : null;
+    for (const name of oldNames) {
+      links.topic.add(name, root.id);
+      if (runs) orders.push([name, runs]);
+    }
     for (const scope of ["all", `board:${place.board}`, ...tags.map((tag) => `tag:${tag}`)]) listed(scope, root.id, active);
     if (source.pinned) pinned.push(root.id);
     onProgress({ step: "pack", posts: nextId - firstPost, total, members: members.list.length, missing: missing.length });
@@ -298,6 +333,7 @@ export async function packForum(forum, server, { onProgress = () => {}, now = Ma
   for (const [index, member] of members.list.entries()) {
     const id = firstMember + index;
     if (member.oldId !== FORMER_MEMBER) links.member.add(member.oldId, id);
+    if (member.handle) logins.add(`/${member.handle.normalize("NFC").trim().toLowerCase()}`, id);
     await sendPacks("members", await people.addLines([lineOf(id, id, {
       name: member.name, joined: member.joinedAt ?? now, posts: member.posts, ...(member.isBot ? { bot: 1 } : {}),
       ...(member.topics.length ? { topics: member.topics.toReversed() } : {}),
@@ -307,8 +343,15 @@ export async function packForum(forum, server, { onProgress = () => {}, now = Ma
   }
   await sendPacks("members", await people.finish());
   await sendPacks("secrets", await secrets.finish());
+  for (const [oldId, { slugs = [] }] of forum.places) {
+    if (!places[oldId]) continue;
+    for (const name of [oldId, ...slugs.map((slug) => `slug:${slug.toLowerCase()}`)]) links.place.add(name, placeValue(places[oldId]));
+  }
   for await (const { firstKey, bytes } of logins.rows()) await rows.add("names", [firstKey, toHex(bytes)]);
   for (const [kind, map] of Object.entries(links)) for await (const { firstKey, bytes } of map.rows()) await rows.add("links", [kind, firstKey, toHex(bytes)]);
+  for (const [kind, entries] of [["order", orders], ["about", forum.perPage ? [["perPage", forum.perPage]] : []]]) {
+    for await (const { firstKey, bytes } of valueRows(entries)) await rows.add("links", [kind, firstKey, toHex(bytes)]);
+  }
   for (const [scope, entries] of lists) for await (const { lowAt, lowId, bytes } of listRows(entries)) await rows.add("lists", [scope, lowAt, lowId, toHex(bytes)]);
   for (let at = 0; at < missing.length; at += MISSING_PER_ROW) {
     const lines = missing.slice(at, at + MISSING_PER_ROW).map((item) => JSON.stringify(item)).join("\n");

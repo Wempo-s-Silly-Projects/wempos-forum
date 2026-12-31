@@ -81,10 +81,13 @@ const QUEUE_NEW = "1";
 const COOK_RAW_HTML = 2;
 const WAITING_DETAIL = "waiting for approval on old forum";
 
+/** Discourse itself stops at three levels. */
+const MAX_CATEGORY_DEPTH = 5;
+
 const PASS1 = new Map([
   ["users", new Set(["id", "username", "name", "created_at", "password_hash", "salt", "password_algorithm"])],
   ["user_passwords", new Set(["user_id", "password_hash", "password_salt", "password_algorithm", "password_expired_at"])],
-  ["categories", new Set(["id", "name", "parent_category_id", "read_restricted"])],
+  ["categories", new Set(["id", "name", "slug", "parent_category_id", "read_restricted"])],
   ["topics", new Set(["id", "title", "slug", "category_id", "archetype", "visible", "deleted_at", "pinned_at", "closed", "archived", "external_id"])],
   ["uploads", new Set(["id", "url", "original_filename", "filesize", "extension", "sha1"])],
   ["posts", new Set(["id", "topic_id", "post_number"])],
@@ -190,7 +193,7 @@ function collect(c, table, row) {
     const username = s(row.username);
     const joinedAt = pgTime(row.created_at);
     c.users.set(id, {
-      sourceId: id, displayName: s(row.name).trim() || username, sourceUsername: username,
+      sourceId: id, displayName: s(row.name).trim() || username, sourceUsername: username, handle: username,
       ...(joinedAt > 0 ? { joinedAt } : {}), ...(n(id) <= 0 ? { isBot: true } : {}),
       ...discoursePassword(row, row.salt),
     });
@@ -198,7 +201,7 @@ function collect(c, table, row) {
     if (s(row.password_expired_at) === "") c.passwords.set(s(row.user_id), discoursePassword(row, row.password_salt));
   } else if (table === "categories") {
     c.categories.set(s(row.id), {
-      id: s(row.id), name: s(row.name), parentId: s(row.parent_category_id), restricted: bool(row.read_restricted),
+      id: s(row.id), name: s(row.name), slug: s(row.slug).trim(), parentId: s(row.parent_category_id), restricted: bool(row.read_restricted),
     });
   } else if (table === "topics") {
     c.topics.set(s(row.id), {
@@ -313,7 +316,15 @@ class Places {
     return {
       sourceId: key, name, kind: NEWS_NAME.test(name) ? "announcements" : "forum",
       ...(parent ? { category: parent.name } : {}),
+      ...(c?.slug ? { slugs: this.words(c) } : {}),
     };
+  }
+
+  /** How addresses name a category: /c/general/help, or /c/help for short. */
+  words({ slug, parentId }) {
+    const above = [];
+    for (let at = this.cats.get(parentId); at?.slug && above.length < MAX_CATEGORY_DEPTH; at = this.cats.get(at.parentId)) above.unshift(at.slug);
+    return above.length ? [[...above, slug].join("/"), slug] : [slug];
   }
 
   /** Every open category up front (so empty ones show in the report);
@@ -483,6 +494,7 @@ function convertPost(row, topic, ctx) {
     body: rendered.text,
     topicId: null,
     images,
+    position: postNumber,
     oldPaths: [`/t/${slugOf(topic)}/${topic.id}/${postNumber}`],
     ...(updatedAt > createdAt ? { editedAt: updatedAt } : {}),
     ...(replyTo !== undefined && String(replyTo) !== id ? { replyToId: String(replyTo) } : {}),

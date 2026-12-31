@@ -36,6 +36,8 @@ const LOST = Object.freeze({
   files: ["file_not_image"],
   extras: ["sticker", "custom_emoji_reaction", "embed", "poll"],
   system: ["system_message", "empty_message"],
+  neverSaved: ["never_saved"],
+  takenDown: ["taken_down"],
   optedOut: ["opted_out"],
   places: ["private_place", "voice_or_call"],
 });

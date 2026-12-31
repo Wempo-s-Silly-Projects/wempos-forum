@@ -23,7 +23,7 @@
 // rows, so a request here is one INSERT and a million posts are a few hundred
 // requests. Nobody sees anything until the owner's browser says it is complete.
 //
-//   POST /api/admin/import/packed/start    { source, communityName, oldSiteUrl?, fileBytes, consent, command? }
+//   POST /api/admin/import/packed/start    { source, engine? (for "pages"), communityName, oldSiteUrl?, fileBytes, consent, command? }
 //   POST /api/admin/import/packed/names    { names }          the ones that can't be had, and `unchecked` to ask again
 //   POST /api/admin/import/packed/reserve  { id, posts, members, places, bytes? }    bytes: about how much all packs are
 //   PUT  /api/admin/import/packed/rows?id=&table=              [[...], ...]
@@ -37,7 +37,7 @@
 // and open take that key instead of a sign-in, and this takes nothing else:
 //   POST /api/admin/import/packed/attach   { fileBytes }
 import { tagLabel, tagSlug } from "../../public/js/import-readers/names.js";
-import { BACKUPS } from "../../public/js/import-readers/sources.js";
+import { BACKUPS, PAGE_ENGINES, PAGES } from "../../public/js/import-readers/sources.js";
 import { MAX_UPLOAD_PIECE_BYTES } from "../../public/js/import-readers/upload-format.js";
 import { assertNotBanned, requireAdmin } from "../core/auth.js";
 import { db, nowSeconds, parsedRow, rows, wroteRow } from "../core/db.js";
@@ -107,14 +107,16 @@ async function fillingForum(env, id) {
 async function start(request, env) {
   const { user, tokenHash } = await startOwnerWrite(request, env);
   const body = await readJson(request);
-  const { source, communityName, oldSiteUrl } = readStart(body, Object.keys(BACKUPS));
+  const { source, communityName, oldSiteUrl } = readStart(body, [...Object.keys(BACKUPS), PAGES]);
+  const engine = source === PAGES ? body.engine : source;
+  if (source === PAGES && !PAGE_ENGINES.includes(engine)) refuse(400, "import_engine", "say which forum software those pages came from, or \"generic\".");
   const made = body.command === true ? await newImportKey(tokenHash) : null;
   const fileBytes = !made && isCount(body.fileBytes, Number.MAX_SAFE_INTEGER) ? body.fileBytes : 0;
   const started = await db(env).prepare(
     "INSERT INTO packed_forums (source, engine, name, old_site, created_by, created_at, file_bytes, key_json) SELECT ?, ?, ?, ?, ?, ?, ?, ? " +
       "WHERE NOT EXISTS (SELECT 1 FROM packed_forums WHERE status = 'filling') " +
       "AND NOT EXISTS (SELECT 1 FROM import_jobs WHERE status IN ('scanning', 'scanned', 'importing', 'paused')) RETURNING id",
-  ).bind(source, source, communityName, oldSiteUrl, Number(user.id), nowSeconds(), fileBytes, JSON.stringify(made?.settings ?? {})).first() ?? refuseActive();
+  ).bind(source, engine, communityName, oldSiteUrl, Number(user.id), nowSeconds(), fileBytes, JSON.stringify(made?.settings ?? {})).first() ?? refuseActive();
   return json({ ok: true, id: Number(started.id), ...(made ? { key: made.key } : {}) }, 201);
 }
 

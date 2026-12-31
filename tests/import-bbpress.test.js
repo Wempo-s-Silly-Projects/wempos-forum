@@ -320,3 +320,15 @@ test("bbPress: a 50 MB backup streams", { timeout: 120_000 }, async () => {
   assert.equal(posts, TOPICS + REPLIES);
   assert.ok(megabytes < 30, `${megabytes} MB`);
 });
+
+test("bbPress: what old addresses need: board paths, member addresses, page length, the empty reply's place", async () => {
+  const r = await read(forum({ wp_options: [...OPTIONS, option("_bbp_replies_per_page", "7")] }));
+  assert.deepEqual(r.places.map((p) => p.slugs), [["forums/forum/name-10/name-11"], undefined]);
+  assert.equal(r.members.find((m) => m.sourceId === "2").handle, "ada");
+  assert.deepEqual(r.batches.flatMap((b) => b.holes ?? []), [{ topic: "20", sourceId: "27", createdAt: Date.parse(`${when(27).replace(" ", "T")}Z`) / 1000 }]);
+  assert.equal(r.batches.find((b) => b.perPage)?.perPage, 7);
+  const plain = await read(forum({ wp_options: OPTIONS.map((o) => (o.option_name === "permalink_structure" ? option(o.option_name, "") : o)) }));
+  assert.equal(plain.places[0].slugs, undefined);
+  const old = await read({ ...V1, bb_meta: [...V1.bb_meta, { object_type: "bb_option", object_id: 0, meta_key: "page_topics", meta_value: "12" }] });
+  assert.deepEqual([old.members.find((m) => m.sourceId === "1").handle, old.batches.find((b) => b.perPage)?.perPage, old.places[0].slugs], ["ada", 12, ["forum/kitchen"]]);
+});

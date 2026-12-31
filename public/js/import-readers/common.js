@@ -24,6 +24,7 @@
 // though a dump lists posts in whatever order the table had.
 
 export const DEFAULT_BATCH_SIZE = 500;
+const MAX_POSTS_PER_PAGE = 1000;
 export const NO_SITE_ADDRESS = "old site address not given";
 export const HIDDEN_DETAIL = "hidden on old forum";
 export const HIDDEN_PART_DETAIL = "part of the post was hidden from visitors on old forum";
@@ -104,10 +105,17 @@ export class Batcher {
   place(p) { this.batch.places.push(p); }
   post(p) { this.batch.posts.push(p); }
   missing(m) { this.batch.missing.push(m); }
+  /** A post everybody saw over there that has nothing left to bring: it still counts on the old topic's pages. */
+  hole(topic, sourceId, createdAt) { (this.batch.holes ??= []).push({ topic, sourceId, createdAt }); }
+  /** How many posts the old forum put on a page, if its settings say. */
+  perPage(setting) {
+    const n = num(setting);
+    if (Number.isInteger(n) && n > 0 && n <= MAX_POSTS_PER_PAGE) this.batch.perPage = n;
+  }
   /** A batch if it's full (or `all` and not empty), else null. */
   take(all = false) {
     const b = this.batch;
-    const empty = b.members.length + b.places.length + b.posts.length + b.missing.length === 0;
+    const empty = b.members.length + b.places.length + b.posts.length + b.missing.length === 0 && !b.holes && !b.perPage;
     if (empty || (!all && b.posts.length < this.size)) return null;
     this.batch = { members: [], places: [], posts: [], missing: [] };
     return b;

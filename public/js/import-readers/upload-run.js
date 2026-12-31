@@ -241,7 +241,7 @@ async function refusedNames(names, ask) {
 
 /**
  * Packs a forum that was read (pack-forum.js), sends it and opens it. `request`
- * is { source, communityName, oldSiteUrl, consent, fileBytes, packedId?,
+ * is { source, engine? (for "pages"), communityName, oldSiteUrl, consent, fileBytes, packedId?,
  * approve?(summary) }: `approve` is asked right before it opens, and a no
  * leaves everything there, closed. Answers { id, summary, isOpen }.
  * `entries()` reads the files in a backup that carries its pictures.
@@ -249,7 +249,7 @@ async function refusedNames(names, ask) {
 export async function sendForum(forum, request, io, onProgress = () => {}, entries = null) {
   const ask = (path, body) => withRetry(io, () => io.json(`${PACKED}/${path}`, body));
   const id = request.packedId ?? (await io.json(`${PACKED}/start`, {
-    source: request.source, communityName: request.communityName, oldSiteUrl: request.oldSiteUrl ?? "", fileBytes: request.fileBytes, consent: request.consent,
+    source: request.source, engine: request.engine, communityName: request.communityName, oldSiteUrl: request.oldSiteUrl ?? "", fileBytes: request.fileBytes, consent: request.consent,
   })).id;
   const { summary, pinned, pictures } = await packForum(forum, {
     names: (names) => refusedNames(names, ask),

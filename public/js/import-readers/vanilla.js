@@ -176,7 +176,7 @@ function collect(c, suffix, row) {
     const name = str(row.Name);
     c.encoding.see(name);
     c.categories.set(id, {
-      id, name, parentId: str(row.ParentCategoryID), rightsOf: row.PermissionCategoryID === undefined ? id : str(row.PermissionCategoryID),
+      id, name, word: str(row.UrlCode), parentId: str(row.ParentCategoryID), rightsOf: row.PermissionCategoryID === undefined ? id : str(row.PermissionCategoryID),
       isHeading: str(row.DisplayAs).toLowerCase() === "heading", hidden: keptBack(row),
     });
   } else if (suffix === "discussion") {
@@ -263,9 +263,11 @@ class Places {
     if (known) return known;
     const parentId = this.data.categories.get(id)?.parentId ?? "";
     const name = this.name(id);
+    const word = this.data.categories.get(id)?.word;
     const place = {
       sourceId: id, name, kind: NEWS_NAME.test(name) ? "announcements" : "forum",
       ...(this.data.categories.has(parentId) && !this.isClosed(parentId) ? { category: this.name(parentId) } : {}),
+      ...(word ? { slugs: [word] } : {}),
     };
     this.sent.set(id, place);
     out.place(place);
@@ -358,6 +360,7 @@ function convertComment(row, ctx) {
   const { post, replyTo } = convertBody(row, id, d, ctx);
   if (post.body === "" && post.images.length === 0) {
     ctx.out.missing({ kind: "post", reason: "empty_message", sourceId: id, place: place.name });
+    ctx.out.hole(d.id, id, post.createdAt);
     return [];
   }
   const parent = isSet(row.parentCommentID) ? str(row.parentCommentID) : replyTo;

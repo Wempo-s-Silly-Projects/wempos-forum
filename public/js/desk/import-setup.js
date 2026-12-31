@@ -48,8 +48,15 @@ export const tokenField = () => el("input", { type: "password", autocomplete: "o
 
 const step = (title, ...body) => el("section", { class: "import-step" }, el("h3", { text: t(title) }), ...body);
 
+/** Ways in that aren't a backup file: { source: { name(), setup(finished, begun) } }, setup being like uploadSetup. */
+const OTHER_WAYS = Object.freeze({});
+
+/** The steps for one source. `begun` is an import that was cut off. */
+export const setupFor = (source, finished, begun) =>
+  (Object.hasOwn(OTHER_WAYS, source) ? OTHER_WAYS[source].setup(finished, begun) : uploadSetup(source, finished, begun));
+
 function sourceStep(choose) {
-  const buttons = Object.entries({ discord: t("import.source.discord"), ...BACKUPS }).map(([source, name]) => {
+  const buttons = Object.entries({ discord: t("import.source.discord"), ...BACKUPS, ...Object.fromEntries(Object.entries(OTHER_WAYS).map(([source, { name }]) => [source, name()])) }).map(([source, name]) => {
     const one = button(name, "database", () => {
       for (const other of buttons) other.setAttribute("aria-pressed", String(other === one));
       choose(source);
@@ -130,8 +137,8 @@ function connectStep(started) {
 }
 
 function stepsFor(source, started) {
-  if (!(source in BACKUPS)) return [botStep(), connectStep(started)];
-  return [uploadSetup(source, started), ...(source === "nodebb" ? [nodebbSetup(started)] : [])];
+  if (source === "discord") return [botStep(), connectStep(started)];
+  return [setupFor(source, started), ...(source === "nodebb" ? [nodebbSetup(started)] : [])];
 }
 
 export function importSetup(started) {

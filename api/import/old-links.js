@@ -33,7 +33,7 @@
 import { oldPathGuesses } from "../../public/js/shared/old-paths.js";
 import { db } from "../core/db.js";
 import { viewableBySql } from "../core/visibility.js";
-import { packedLinkTarget } from "../packed/links.js";
+import { packedLookup, whereIs } from "../packed/links.js";
 
 // Best guess first, newest import first. Every step goes by a primary key.
 // CROSS JOIN keeps SQLite in that order. Left alone it reads every post, for
@@ -49,15 +49,14 @@ const LOOKUP = `WITH guess AS (
     CROSS JOIN import_topics it ON it.job_id = j.id AND it.source_topic_id = g.id WHERE g.kind = 'topic'
 ) SELECT p.id, hit.root_post_id FROM hit CROSS JOIN posts p ON p.id = hit.post_id WHERE`;
 
-const whereIs = (rootId, id) => (rootId === id ? `/posts/${rootId}` : `/posts/${rootId}#reply-${id}`);
-
-/** Where an old address leads this viewer now: "/posts/<topic>", with "#reply-<id>" for a reply. Or null. */
+/** Where an old address leads this viewer now: "/posts/<topic>", with "#reply-<id>" for a reply, or another page of ours. Or null. */
 export async function oldLinkLocation(env, url, viewer) {
   const guesses = oldPathGuesses(url.pathname, url.search);
-  if (!guesses.length) return null;
+  const packed = await packedLookup(env, guesses, url);
+  if (!guesses.length && !packed) return null;
   const viewable = viewableBySql("p", viewer);
-  const post = await db(env).prepare(`${LOOKUP} ${viewable.sql} ORDER BY hit.n, hit.job DESC LIMIT 1`).bind(JSON.stringify(guesses), ...viewable.binds).first();
+  const lookup = db(env).prepare(`${LOOKUP} ${viewable.sql} ORDER BY hit.n, hit.job DESC LIMIT 1`).bind(JSON.stringify(guesses), ...viewable.binds);
+  const [[post], ...answers] = (await db(env).batch([lookup, ...(packed?.statements ?? [])])).map((result) => result.results ?? []);
   if (post) return whereIs(Number(post.root_post_id), Number(post.id));
-  const packed = await packedLinkTarget(env, guesses, viewer);
-  return packed && whereIs(packed.root, packed.id);
+  return packed && packed.read(answers, viewer);
 }

@@ -136,6 +136,7 @@ export function sendPost(ctx, topic, post) {
   [...parts.missing, ...hidden, ...markupMissing(rendered, id, place.name)].forEach((m) => out.missing(m));
   if (rendered.text === "" && parts.images.length === 0 && !isFirst) {
     out.missing({ kind: "post", reason: "empty_message", sourceId: id, place: place.name });
+    out.hole(topic.id, id, post.createdAt);
     return;
   }
   const replyToId = isFirst ? undefined : post.replyTo(rendered);

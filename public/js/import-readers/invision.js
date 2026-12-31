@@ -353,6 +353,7 @@ export async function* readInvision(reopen, options = {}) {
   const { prefix, isNew, data, postTables } = await firstPass(reopen, options);
   const text = textFixer(data, isNew);
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
+  out.perPage(data.settings.get("display_max_posts") ?? data.settings.get("forums_posts_per_page"));
   // Names were kept escaped until 4.0.
   const line = (s) => (isNew ? text.fix(s) : decodeEntities(text.fix(s))).replace(/\s+/g, " ").trim();
   const ctx = { data, text, out, line, isNew, orderer: new TopicOrderer(), base: siteBase(options.oldSiteUrl), archived: new Set() };
@@ -434,6 +435,7 @@ function convertPost(post, topic, ctx) {
   [...missing, ...markupMissing(rendered, post.id, place.name)].forEach((m) => out.missing(m));
   if (rendered.text === "" && images.length === 0 && !isFirst) {
     out.missing({ kind: "post", reason: "empty_message", sourceId: post.id, place: place.name });
+    out.hole(topic.id, post.id, post.createdAt);
     return [];
   }
   const name = ctx.line(post.author);

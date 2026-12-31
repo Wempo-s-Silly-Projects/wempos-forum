@@ -320,3 +320,9 @@ test("SMF: 50 MB goes through without piling up", async () => {
   assert.equal(posts, total);
   assert.ok(peak < 200_000_000, `heap grew by ${Math.round(peak / 1e6)} MB`);
 });
+
+test("SMF: posts keep the order of their ids, as the old forum showed them", async () => {
+  const r = await read();
+  assert.deepEqual(["1", "2", "14"].map((id) => r.post(id).order), [1, 2, 14]);
+  assert.deepEqual(r.holes, [{ topic: "1", sourceId: "5", createdAt: 5 }]);
+});

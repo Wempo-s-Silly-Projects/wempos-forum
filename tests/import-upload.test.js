@@ -415,3 +415,12 @@ test("the owner gets the list of what couldn't come", async () => {
   assert.equal(items.length, Object.values(summary.missing).reduce((sum, n) => sum + n, 0));
   assert.match(missingAsCsv([{ kind: "post", reason: "unsupported", sourceId: "=1", place: "a,b", detail: "" }]), /\npost,unsupported,'=1,"a,b",\n$/);
 });
+
+test("a forum rebuilt from saved pages says what it ran on, so its old addresses work", async () => {
+  const w = await world();
+  const start = (engine) => w.io.json("/api/admin/import/packed/start", { source: "pages", engine, communityName: "Saved Place", consent: CONSENT, fileBytes: 5 });
+  await assert.rejects(start("myspace"), (error) => /which forum software/.test(error.message));
+  await assert.rejects(start(undefined), (error) => /which forum software/.test(error.message));
+  await start("smf");
+  assert.deepEqual({ ...row(w.env, "SELECT source, engine FROM packed_forums") }, { source: "pages", engine: "smf" });
+});

@@ -143,10 +143,10 @@ test("Flarum 1.x: post mentions become replies, other discussions do not", async
 test("Flarum 1.x: tags to places, restricted tags and private discussions left out", async () => {
   const r = await run(V1);
   assert.deepEqual(r.places, [
-    { sourceId: "tag:1", name: "General", kind: "forum" },
-    { sourceId: "tag:2", name: "Help", kind: "forum", category: "General" },
-    { sourceId: "tag:4", name: "Announcements", kind: "announcements" },
-    { sourceId: "tag:5", name: "Misc", kind: "forum" },
+    { sourceId: "tag:1", name: "General", kind: "forum", slugs: ["general"] },
+    { sourceId: "tag:2", name: "Help", kind: "forum", category: "General", slugs: ["help"] },
+    { sourceId: "tag:4", name: "Announcements", kind: "announcements", slugs: ["announcements"] },
+    { sourceId: "tag:5", name: "Misc", kind: "forum", slugs: ["misc"] },
     { sourceId: "untagged", name: "General", kind: "forum" },
   ]);
   assert.equal(byId(r, "1").placeId, "tag:2", "the child tag wins");
@@ -211,7 +211,7 @@ test("Flarum 2: prefix found, every post accounted for, reply listed first waits
   assert.equal(byId(r, "2").body, "@ann nice ~~old~~ ||secret||");
   assert.equal(byId(r, "2").replyToId, "1");
   assert.deepEqual(byId(r, "1").oldPaths, ["/d/1-two-point-oh", "/d/1", "/d/1/1"]);
-  assert.deepEqual(r.places, [{ sourceId: "tag:1", name: "Lounge", kind: "forum" }]);
+  assert.deepEqual(r.places, [{ sourceId: "tag:1", name: "Lounge", kind: "forum", slugs: ["lounge"] }]);
   assert.equal(r.members.find((x) => x.sourceId === "1")?.displayName, "ann", "no nicknames column");
   assert.equal(r.members.find((x) => x.sourceId === "2")?.passwordHash?.scheme, "bcrypt");
 });
@@ -244,4 +244,10 @@ test("Flarum markup and time units", () => {
   assert.equal(flarumTime("2024-01-01 00:00:00"), Date.UTC(2024, 0, 1) / 1000);
   assert.equal(flarumTime(""), undefined);
   assert.equal(flarumTime("0000-00-00 00:00:00"), undefined);
+});
+
+test("Flarum: posts keep their number and members their address", async () => {
+  const r = await run(V1);
+  assert.deepEqual(["1", "2"].map((id) => byId(r, id).position), [1, 2]);
+  assert.equal(r.members.find((m) => m.sourceId === "1").handle, r.members.find((m) => m.sourceId === "1").sourceUsername);
 });
