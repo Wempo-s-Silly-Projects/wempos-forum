@@ -269,6 +269,45 @@ fn a_lost_session_leaves_nothing_of_the_desk() {
     assert_eq!(view["form"]["trouble"], "sign in again.");
 }
 
+fn session_over() -> Trouble {
+    Trouble {
+        status: 401,
+        text: "sign in again.".into(),
+        ..Trouble::default()
+    }
+}
+
+#[test]
+fn a_second_lost_answer_keeps_the_name_being_typed() {
+    let mut phone = Phone::signed_in("owner");
+    let old = phone.press(json!({ "do": "root", "slug": "cases" }));
+    let new = phone.press(json!({ "do": "root", "slug": "bans" }));
+    let now = phone.window.now;
+    phone
+        .app
+        .receive(&only(&new).clone(), Err(session_over()), now);
+    phone.typed("name", "wempo");
+    phone
+        .app
+        .receive(&only(&old).clone(), Err(session_over()), now);
+    assert_eq!(phone.view()["form"]["fields"][0]["value"], "wempo");
+}
+
+#[test]
+fn an_answer_from_the_last_session_does_not_end_the_new_one() {
+    let mut phone = Phone::signed_in("owner");
+    let old = phone.press(json!({ "do": "root", "slug": "cases" }));
+    let now = phone.window.now;
+    phone.app.receive(&Ask::SignOut, Ok(Answer::SignedOut), now);
+    phone
+        .app
+        .receive(&Ask::Who, Ok(Answer::Who(user("owner", true))), now);
+    phone
+        .app
+        .receive(&only(&old).clone(), Err(session_over()), now);
+    assert!(phone.view()["desk"].is_object());
+}
+
 #[test]
 fn a_late_answer_does_not_land_on_another_page() {
     let mut phone = Phone::signed_in("owner");
