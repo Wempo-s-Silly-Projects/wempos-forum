@@ -101,12 +101,32 @@ const STEP_MS = 30_000;
 export const now = () => Math.floor(clock / 1000);
 
 export function inserter(database) {
+  // Replacing a member means knowing every table that hangs on one, and SQLite
+  // works that out while it reads the statement. Once per statement is enough.
+  const statements = new Map();
+  const statementFor = (sql) => {
+    if (!statements.has(sql)) statements.set(sql, database.prepare(sql));
+    return statements.get(sql);
+  };
   return (table, row) => {
     const names = Object.keys(row);
-    const info = database.prepare(`INSERT OR REPLACE INTO ${table} (${names.join(", ")}) VALUES (${names.map(() => "?").join(", ")})`).run(...Object.values(row));
+    const info = statementFor(`INSERT OR REPLACE INTO ${table} (${names.join(", ")}) VALUES (${names.map(() => "?").join(", ")})`).run(...Object.values(row));
     return Number(info.lastInsertRowid);
   };
 }
+
+// Password hashing is slow on purpose, which proves nothing here: one round
+// instead of 100,000 still takes the right password, salt and settings. The real
+// rounds are held in tests/account-security.test.js.
+function hashInOneRound(subtle) {
+  const { deriveBits } = subtle;
+  subtle.deriveBits = (algorithm, key, length) => {
+    if (algorithm.name !== "PBKDF2") return deriveBits.call(subtle, algorithm, key, length);
+    const salt = Buffer.concat([Buffer.from(algorithm.salt), Buffer.from(` ${algorithm.iterations}`)]);
+    return deriveBits.call(subtle, { ...algorithm, salt, iterations: 1 }, key, length);
+  };
+}
+hashInOneRound(crypto.subtle);
 
 const forumDb = new NestedD1();
 forumDb.migrate();
