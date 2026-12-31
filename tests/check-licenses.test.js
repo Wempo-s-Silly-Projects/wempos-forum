@@ -32,6 +32,10 @@ test("Wempo's licence rule: OSI approved or on the FSF's free list, never reject
   }
 });
 
+test("a licence that can't be combined with our AGPLv3 is refused, however free it is", () => {
+  for (const bad of ["GPL-2.0-only", "LGPL-2.1-only", "CDDL-1.0", "EPL-2.0"]) assert.equal(isAllowed(bad), false, bad);
+});
+
 test("OR needs one allowed licence, AND needs all of them", () => {
   assert.equal(isAllowed("(MIT OR CC-BY-3.0)"), true);
   assert.equal(isAllowed("(MIT AND CC-BY-3.0)"), false);
@@ -51,6 +55,12 @@ test("findProblems names each package that breaks the rule", () => {
     "CC-BY-3.0": [{ name: "nope", versions: ["2.5.0", "2.6.0"], license: "CC-BY-3.0" }],
   };
   assert.deepEqual(findProblems(report), ["nope@2.5.0, 2.6.0: CC-BY-3.0"]);
+});
+
+test("a package with no licence at all is a problem", () => {
+  // pnpm files these under "Unknown".
+  const report = { Unknown: [{ name: "bare", versions: ["1.0.0"], license: "Unknown" }, { name: "barer", versions: ["2.0.0"] }] };
+  assert.deepEqual(findProblems(report), ["bare@1.0.0: Unknown", "barer@2.0.0: no licence"]);
 });
 
 test("an empty report is an error, not a pass", () => {

@@ -76,7 +76,7 @@ export function findProblems(report) {
   if (packages.length === 0) throw new Error("pnpm licenses found no packages. Run pnpm install first.");
   return packages
     .filter(({ license }) => !isAllowed(license))
-    .map(({ name, versions, license }) => `${name}@${versions.join(", ")}: ${license}`);
+    .map(({ name, versions, license }) => `${name}@${versions.join(", ")}: ${license ?? "no licence"}`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
