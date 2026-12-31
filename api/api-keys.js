@@ -128,7 +128,7 @@ async function answerKey(request, env, what, method) {
   if (!carriesKey(request)) throw new HttpError(401, BAD_KEY, { code: "bad_key" });
   await assertKeyLetIn(request, env);
   const { user, key } = await keySession(request, env);
-  if (what === "unread") return json({ unread: await unreadCount(env, user.id, user.role) }, 200, NO_STORE);
+  if (what === "unread") return json({ unread: await unreadCount(env, user.id, key.ownerRole) }, 200, NO_STORE);
   return json({ id: user.id, username: user.username, role: key.ownerRole, scopes: key.scopes }, 200, NO_STORE);
 }
 

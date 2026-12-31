@@ -96,6 +96,9 @@ test("three failed checks put the page up and three good ones take it down", asy
   const page = await guest("/p/1");
   assert.deepEqual([page.status, page.headers.get("Retry-After"), await page.text()], [503, "300", "file /maintenance.html"]);
   assert.deepEqual((await (await guest("/api/version")).json()).scene, "upkeep");
+  const asked = new Request(ORIGIN + "/api/version", { headers: { Accept: "application/problem+json" } });
+  const problem = await worker.fetch(asked, env, {});
+  assert.deepEqual([problem.headers.get("Content-Type").split(";")[0], problem.headers.get("Vary"), (await problem.json()).retry_after], ["application/problem+json", "Accept", 300]);
   assert.deepEqual([await check(true), await check(false), await check(true), await check(true)], [true, true, true, true]);
   assert.equal(await check(true), false);
   assert.equal(await isAutoMaintenanceActive(env), false);

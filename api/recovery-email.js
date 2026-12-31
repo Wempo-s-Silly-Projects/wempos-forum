@@ -191,7 +191,7 @@ async function addEmail(request, env, url) {
   await rateLimit(request, env, "password-change", String(userId));
   await assertPasswordAndCode(env, userId, body);
   const send = await reserveSend(env, userId, "verify");
-  if (!send) throw new HttpError(429, "that's a lot of emails for one day. try again tomorrow.");
+  if (!send) throw new HttpError(429, "that's a lot of emails for one day. try again tomorrow.", { headers: { "Retry-After": "86400" } });
   const token = await mintToken(env, userId, "verify", email);
   const mail = verifyMail(await siteName(env), user.username, `${url.origin}/signin#verify=${token}`);
   if (!(await sendReserved(env, [send], email, mail))) {

@@ -64,7 +64,7 @@ const responses = ({ answers, errors }) => ({
     .map((status) => [status, { $ref: `#/components/responses/Error${status}` }])),
 });
 
-const pathParts = (path) => [...path.matchAll(/\{([^}*]+)\*?\}/g)].map(([, name]) => ({
+const pathParts = (path) => [...path.matchAll(/\{([^}]+)\}/g)].map(([, name]) => ({
   name, in: "path", required: true, schema: name === "id" ? { type: "integer", minimum: 1 } : text,
 }));
 const queryParts = ({ query = {}, needs = [] }) => Object.entries(query).map(([name, { description, ...schema }]) => ({
@@ -72,12 +72,14 @@ const queryParts = ({ query = {}, needs = [] }) => Object.entries(query).map(([n
 }));
 const REPEAT_KEY = { name: "Idempotency-Key", in: "header", required: false, description: "Any text of 16 to 128 letters, digits, - or _. The same one never posts twice.", schema: text };
 
-function security({ key, csrf }) {
-  if (csrf) return [{ session: [], csrfToken: [] }];
+function security({ key, csrf, method, path }) {
+  const signedIn = method === "GET" ? { session: [] } : { session: [], csrfToken: [] };
+  if (csrf) return [signedIn];
   if (!key) return [];
   const scopes = key === OWN_TEXT ? ["post", "reply"] : [key];
   const withKey = scopes.map((scope) => ({ apiKey: [scope] }));
-  return key === "read" ? [{}, ...withKey] : withKey;
+  if (path.startsWith("/api/key/")) return withKey;
+  return key === "read" ? [{}, ...withKey] : [...withKey, signedIn];
 }
 
 function describe(operation) {
@@ -96,7 +98,7 @@ function describe(operation) {
 function paths() {
   const found = {};
   for (const operation of OPERATIONS) {
-    const path = operation.path.replace("*}", "}");
+    const { path } = operation;
     found[path] = { ...found[path], [operation.method.toLowerCase()]: describe(operation) };
   }
   return found;
@@ -112,7 +114,7 @@ const webhooks = () => Object.fromEntries(Object.entries(EVENTS).map(([type, { s
     requestBody: { required: true, content: { "application/json": { schema: shape({ type: always(type), timestamp: date, data }) } } },
     responses: {
       "2XX": { description: "Got it" }, 410: { description: "Stop calling; the webhook is switched off" },
-      default: { description: "Anything else, or no answer in 5 seconds: tried again after 1, 4, 16, 64 and 256 minutes" },
+      default: { description: "Anything else, or no answer in 5 seconds: tried again after 1, 4 and 16 minutes" },
     },
   },
 }]));

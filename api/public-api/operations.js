@@ -49,7 +49,7 @@ const tags = listOf("tags", Schema.Tag);
 const op = (method, path, name, summary, details) => Object.freeze({ method, path, name, summary, errors: [], ...details });
 const get = (path, name, summary, answer, details = {}) => op("GET", path, name, summary, { answers: { 200: answer }, ...details });
 const send = (method, path, name, summary, body, answers, details = {}) =>
-  op(method, path, name, summary, { body, answers, ...details, errors: [...new Set([...(body ? BODY_ERRORS : []), ...(details.errors ?? [])])] });
+  op(method, path, name, summary, { body, answers, ...details, errors: [...new Set([...(body ? BODY_ERRORS : details.key ? [415] : []), ...(details.errors ?? [])])] });
 
 const read = { key: "read" };
 const gone = { errors: [404] };
@@ -85,7 +85,7 @@ const READING = [
       terms: list(text),
       posts: list(shape({ id: whole, threadId: whole, parentId: maybe(whole), board: text, createdAt: date, author: text, excerpt: text })),
       nextCursor: maybe(text),
-    }), { ...read, query: { q: text, sort: text, cursor: text }, needs: ["q"], errors: [400, 404] }),
+    }), { ...read, query: { q: text, sort: text, cursor: text }, errors: [400, 404] }),
   get("/api/list-filter", "filterPosts", "Posts by a filter, like \"board:help solved:no after:2026-01-01\"",
     shape({ rows: list(Schema.PostRow), hasMore: yesNo, ignored: list(text), page: whole }), { ...read, query: { q: text, page: whole }, errors: [400, 404] }),
   get("/api/top-lists", "listTopPosts", "The most liked posts",
@@ -101,7 +101,7 @@ const READING = [
     shape({ reactions: map(list(shape({ emoji: text, "count?": whole, mine: yesNo }))) }), { ...read, query: { posts: ids }, needs: ["posts"], errors: [400, 404] }),
   get("/api/post-votes", "listVotes", "The votes on posts on the help board, and your own",
     shape({ "scores?": map(whole), mine: map(whole), votable: list(whole), own: list(whole), canVote: yesNo }), { ...read, query: { posts: ids }, errors: [400, 404] }),
-  get("/api/solved", "getSolved", "Which reply answered a post (`post`), or which of these posts are solved (`posts`)",
+  get("/api/solved", "getSolved", "Which reply answered a post (`post`), or which of these posts are solved (`posts`). Send one of the two.",
     { anyOf: [
       shape({ eligible: yesNo, canMark: yesNo, "solved?": yesNo, answerId: maybe(whole) }),
       shape({ solved: list(whole) }),
@@ -180,7 +180,8 @@ const FORUM = [
   get("/api/board-watch", "getWatchedBoards", "The boards you watch or mute; nothing for a guest", shape({ signedIn: yesNo, levels: map(text) }), gone),
   get("/api/experiments", "getExperiments", "Which side of each experiment you're on; nothing for a guest", shape({ arms: map(text) }), gone),
   get("/api/translate-models/index", "listTranslateModels", "The files a browser needs to translate posts by itself", map({}), { errors: [404, 502] }),
-  get("/api/translate-models/{file*}", "getTranslateModel", "One of those files", "*/*", { errors: [404, 502] }),
+  get("/api/translate-models/worker.js", "getTranslateWorker", "The script that runs them", "text/javascript", { errors: [404, 502] }),
+  get("/api/translate-models/{pair}/{hash}/{file}", "getTranslateModel", "One of those files", "*/*", { errors: [404, 502] }),
   ...["copyright", "privacy", "take-it-down", "terms"].map((page) =>
     get(`/api/legal/${page}`, `getLegal${page.split("-").map((word) => word[0].toUpperCase() + word.slice(1)).join("")}`, `The ${page.replaceAll("-", " ")} page`, Schema.LegalPage)),
 ];
@@ -188,6 +189,12 @@ const FORUM = [
 const password = { type: "string", minLength: 12, maxLength: 128 };
 const tokenBody = shape({ token: note("from the link in the email", text) });
 const age = note("the birth date the form asked for", { type: "object" });
+const consent = shape({
+  "country?": note("two letters. Needed when the server can't tell it from your connection", text),
+  "agree?": note("true, needed everywhere but in the countries GET /api/auth/consent lists", yesNo),
+  "terms?": note("in those countries: true for this one, privacy and overseas each", yesNo), "privacy?": yesNo, "overseas?": yesNo,
+});
+const region = note("the state, needed in the US", text);
 const signedIn = { 200: Schema.SignedIn };
 const csrf = { csrf: true };
 
@@ -215,7 +222,7 @@ const SIGNING_IN = [
     { 200: shape({ rpId: text, challenge: text, timeout: whole, userVerification: text, "allowCredentials?": list({ type: "object" }), "extensions?": { type: "object" } }) }, csrf),
   send("POST", "/api/auth/passkey", "signInWithPasskey", "Finish signing in with a passkey", shape({ response: { type: "object" } }), signedIn, { ...csrf, errors: [409] }),
   send("POST", "/api/auth/register", "signUp", "Make an account",
-    shape({ username: text, password, "country?": text, "region?": text, "age?": age, "consent?": { type: "object" }, "inviteCode?": text }),
+    shape({ username: text, password, age, consent, "region?": region, "inviteCode?": text }),
     { 201: Schema.SignedIn, 202: note("an admin looks at new accounts first", shape({ user: { type: "null" }, approval: words("pending"), message: text })) },
     { ...csrf, errors: [409] }),
   get("/api/auth/consent", "getSignupConsent", "Your country as the server sees it, and where sign-up asks one thing at a time",
@@ -234,7 +241,7 @@ const SIGNING_IN = [
   get("/api/setup/status", "getSetupStatus", "Whether this forum still needs an owner",
     shape({ required: yesNo, secretConfigured: yesNo, passwordSecurityConfigured: yesNo, selfHosted: yesNo })),
   send("POST", "/api/setup", "setUpForum", "Make the owner's account on a new forum",
-    shape({ setupKey: text, username: text, password, "siteName?": text, "locale?": text, "country?": text, "region?": text, "age?": age, "consent?": { type: "object" } }),
+    shape({ setupKey: text, username: text, password, "siteName?": text, "locale?": text, "region?": region, "age?": age, "consent?": consent }),
     { 201: Schema.SignedIn }, { ...csrf, errors: [409] }),
 ];
 
@@ -258,7 +265,7 @@ const KIDS = [
       data: note("the same file as \"download my data\"", map({})),
     }), { query: { token: text }, needs: ["token"], errors: [410] }),
   send("POST", "/api/kids/parent", "changeKidAccount", "Change the account from that page",
-    shape({ token: text, action: text, "confirm?": yesNo }), { 200: shape({ ok: always(true), done: text }) }, { ...csrf, errors: [409, 410] }),
+    shape({ token: text, action: words("suspend", "resume", "turned_13", "delete"), "confirm?": yesNo }), { 200: shape({ ok: always(true), done: text }) }, { ...csrf, errors: [409, 410] }),
 ];
 
 const HELP = [
@@ -269,7 +276,7 @@ const HELP = [
     shape({ locations: text, "details?": text, actingFor: text, goodFaith: always(true), signature: text, contact: text }),
     { 201: shape({ id: whole, dueAt: date }) }, csrf),
   send("POST", "/api/vitals", "sendPageSpeed", "How fast a page loaded, without anything about who loaded it",
-    shape({ route: text, metrics: map({ type: "number" }) }), { 204: null }),
+    shape({ route: text, metrics: map({ type: "number" }) }), { 204: null }, { errors: [404] }),
   send("POST", "/api/client-errors", "sendPageError", "An error a page ran into, without anything about who saw it",
     shape({ route: text, kind: text, message: text, stack: text, build: text }), { 204: null }),
 ];
@@ -290,7 +297,7 @@ const WRITING = [
   send("POST", "/api/posts/{id}/poll", "createPoll", "Put a poll on your own post",
     shape({ question: text, options: list(text), "closesIn?": note("seconds from now", maybe(whole)) }), { 201: ok }, { key: "post", errors: [404, 409] }),
   send("PATCH", "/api/posts/{id}/poll", "changePoll", "Close your own poll, or move its closing time",
-    shape({ "closed?": yesNo, "closesIn?": maybe(whole) }), { 200: shape({ ok: always(true), "closed?": yesNo, "closesAt?": maybe(date) }) }, { key: "post", errors: [404, 409] }),
+    { ...shape({ "closed?": yesNo, "closesIn?": maybe(whole) }), minProperties: 1 }, { 200: shape({ ok: always(true), "closed?": yesNo, "closesAt?": maybe(date) }) }, { key: "post", errors: [404, 409] }),
   send("POST", "/api/posts/{id}/replies", "createReply", "Reply to a post or a reply. Takes an Idempotency-Key too.",
     shape({ body: text }),
     {
@@ -323,16 +330,17 @@ const NOTICES = [
 ];
 
 const saves = { key: "saves", ...gone };
+const onlyPosts = { ...saves, errors: [400, 404] };
 const saved = (field) => ({ 200: shape({ ok: always(true), [field]: yesNo }) });
 const SAVING = [
   get("/api/me/bookmarks", "listBookmarks", "The posts you saved", shape({ bookmarks: list(Schema.SavedPost), nextBefore: maybe(text) }),
     { key: "saves", query: { before: text }, errors: [400] }),
   send("PUT", "/api/posts/{id}/bookmark", "savePost", "Save a post", null, saved("bookmarked"), saves),
   send("DELETE", "/api/posts/{id}/bookmark", "unsavePost", "Take it off your saved posts", null, saved("bookmarked"), saves),
-  send("POST", "/api/posts/{id}/subscribe", "followPost", "Hear about new replies on a post", null, saved("subscribed"), saves),
-  send("DELETE", "/api/posts/{id}/subscribe", "unfollowPost", "Stop hearing about them", null, saved("subscribed"), saves),
-  send("PUT", "/api/posts/{id}/mute", "mutePost", "No notifications about a post at all", null, saved("muted"), saves),
-  send("DELETE", "/api/posts/{id}/mute", "unmutePost", "Back to normal", null, saved("muted"), saves),
+  send("POST", "/api/posts/{id}/subscribe", "followPost", "Hear about new replies on a post", null, saved("subscribed"), onlyPosts),
+  send("DELETE", "/api/posts/{id}/subscribe", "unfollowPost", "Stop hearing about them", null, saved("subscribed"), onlyPosts),
+  send("PUT", "/api/posts/{id}/mute", "mutePost", "No notifications about a post at all", null, saved("muted"), onlyPosts),
+  send("DELETE", "/api/posts/{id}/mute", "unmutePost", "Back to normal", null, saved("muted"), onlyPosts),
 ];
 
 const KEY = [
@@ -372,7 +380,7 @@ export const EVENTS = Object.freeze({
   ping: { summary: "You pressed \"send a test\" in the settings", data: shape({}) },
 });
 
-const PARTS = Object.freeze({ id: "[0-9]+", "file*": ".+" });
+const PARTS = Object.freeze({ id: "[0-9]+" });
 const patternOf = (path) => new RegExp("^" + path.replaceAll(".", "\\.").replace(/\{([^}]+)\}/g, (_, name) => PARTS[name] ?? "[^/]+") + "$");
 const FINDERS = OPERATIONS.map((operation) => ({ operation, pattern: patternOf(operation.path) }));
 // An address without a {part} wins from one with.

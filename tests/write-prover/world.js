@@ -208,7 +208,7 @@ async function send({ method, path, body, headers, isGuest }, env) {
   const text = await reply.text();
   await Promise.allSettled(background);
   const type = reply.headers.get("Content-Type") ?? "";
-  const unwritten = contractProblems({ method, path, status: reply.status, type, body: type.includes("json") ? JSON.parse(text) : text, isGuest });
+  const unwritten = contractProblems({ method, path, status: reply.status, type, body: type.includes("json") ? JSON.parse(text) : text, isGuest, headers: reply.headers });
   return { status: reply.status, text: text.slice(0, 300), unwritten };
 }
 

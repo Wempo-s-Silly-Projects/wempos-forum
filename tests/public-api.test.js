@@ -125,18 +125,6 @@ test("the owner's key is a plain member's: no hidden posts, no desk", async () =
   assert.equal((await key("api-keys", "POST", { name: "more", scopes: ["post"] })).body.code, "key_not_allowed", "a key makes no keys");
 });
 
-test("a staff key counts only the news it can list", async () => {
-  const { keyFor, post, run, owner } = await keyForum();
-  post(1, OWNER);
-  post(2, ANN, { parent: 1 });
-  post(3, ANN, { parent: 1, visibility: "hidden" });
-  for (const id of [2, 3]) run("INSERT INTO notifications (user_id, target_post_id, reply_id, created_at) VALUES (?, 1, ?, ?)", OWNER, id, NOW);
-  const key = await keyFor(OWNER, "unread", "notifications");
-  assert.equal((await owner("me/notifications")).body.notifications.length, 2);
-  assert.equal((await key("me/notifications")).body.notifications.length, 1);
-  assert.deepEqual((await key("key/unread")).body, { unread: 1 });
-});
-
 test("a key doesn't edit somebody else's wiki, its member in the browser does", async () => {
   const { keyFor, post, admin, ann, switchOn, run } = await keyForum();
   switchOn("wiki-posts");
@@ -145,6 +133,34 @@ test("a key doesn't edit somebody else's wiki, its member in the browser does", 
   assert.equal((await (await keyFor(ANN, "post"))("posts/1", "PATCH", { body: "from a key" })).status, 403);
   assert.equal(run("SELECT body FROM posts WHERE id = 1")[0].body, "post 1");
   assert.equal((await ann("posts/1", "PATCH", { body: "by hand" })).status, 200);
+});
+
+test("refusals are in the document, also as problem details, and \"slow down\" says for how long", async () => {
+  const { keyFor, post, run, ann, switchOn } = await keyForum();
+  run("INSERT OR REPLACE INTO instance_modules (id, enabled, updated_at) VALUES ('web-vitals', 0, 1)");
+  switchOn("member-api");
+  post(1, BOB);
+  post(2, BOB, { parent: 1 });
+  const key = await keyFor(ANN, ...KEY_SCOPES);
+  // The helper holds each of these against the document.
+  assert.equal((await key("posts/1/bookmark", "DELETE", undefined, { "Content-Type": "multipart/form-data; boundary=x" })).status, 415);
+  for (const [method, mark] of [["PUT", "mute"], ["DELETE", "mute"], ["POST", "subscribe"], ["DELETE", "subscribe"]]) {
+    assert.equal((await key(`posts/2/${mark}`, method)).status, 400, mark);
+  }
+  assert.equal((await ann("vitals", "POST", { route: "x", metrics: {} })).status, 404);
+  const problem = await key("posts/99", "GET", undefined, { Accept: "application/problem+json" });
+  assert.deepEqual([problem.status, problem.body.status, problem.body.retryable], [404, 404, false]);
+  run("INSERT INTO thread_slowmode (post_id, seconds, set_by, set_at) VALUES (1, 300, ?, ?)", OWNER, NOW);
+  assert.equal((await key("posts/1/replies", "POST", { body: "one" })).status, 201);
+  const slow = await key("posts/1/replies", "POST", { body: "two" });
+  assert.deepEqual([slow.status, slow.body.code, slow.headers.get("Retry-After")], [429, "slow_mode", "300"]);
+});
+
+test("a key that's written wrong is a wrong key, not a guest", async () => {
+  const { ann } = await keyForum();
+  for (const wrong of ["Bearer\twk_abc", 'Bearer "wk_abc"', "Basic wk_abc", "wk_abc"]) {
+    assert.equal((await ann("posts", "GET", undefined, { Authorization: wrong })).body.code, "bad_key", wrong);
+  }
 });
 
 test("a key reads what its member reads, not what a guest or somebody else does", async () => {

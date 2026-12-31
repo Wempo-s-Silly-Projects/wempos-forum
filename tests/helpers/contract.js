@@ -69,24 +69,29 @@ const mediaFits = (promised, type) => promised === "*/*" || (promised.endsWith("
 function answerProblems(operation, status, type, body) {
   if (!(status in operation.answers)) {
     if (status < 300) return [`${status} isn't documented`];
-    if (status === 304 || COMMON_ERRORS.includes(status) || operation.errors.includes(status)) return status === 304 ? [] : problems(SCHEMAS.Error, body, "error");
+    if (status === 304 || COMMON_ERRORS.includes(status) || operation.errors.includes(status)) {
+      return status === 304 ? [] : problems(type.startsWith("application/problem+json") ? SCHEMAS.Problem : SCHEMAS.Error, body, "error");
+    }
     return [`${status} isn't documented (${JSON.stringify(body)})`];
   }
   const promised = operation.answers[status];
   if (promised === null) return type.includes("json") ? ["there's a body, and none is documented"] : [];
   if (typeof promised === "string") return mediaFits(promised, type) ? [] : [`it's ${type}, not ${promised}`];
-  return problems(promised, body);
+  return type.startsWith("application/json") ? problems(promised, body) : [`it's ${type}, not JSON`];
 }
 
 /**
- * @param {{ method: string, path: string, status: number, type: string, body: any, isGuest: boolean }} answer
+ * @param {{ method: string, path: string, status: number, type: string, body: any, isGuest: boolean, headers?: Headers }} answer
  * @returns {string[]} what doesn't fit the document
  */
-export function contractProblems({ method, path, status, type, body, isGuest }) {
+export function contractProblems({ method, path, status, type, body, isGuest, headers }) {
   const { pathname } = new URL(path, "https://forum.test");
   if (!pathname.startsWith("/api/")) return [];
   const operation = operationFor(method, pathname);
-  if (operation) return answerProblems(operation, status, type, body);
+  if (operation) {
+    const isSilent = status === 429 && headers && !/^\d+$/.test(headers.get("Retry-After") ?? "");
+    return [...(isSilent ? ["a 429 without Retry-After"] : []), ...answerProblems(operation, status, type, body)];
+  }
   const isOpen = isGuest && status < 300 && !NOT_PUBLIC.some((pattern) => pattern.test(pathname));
   return isOpen ? ["a guest can reach this, and it isn't in api/public-api/operations.js"] : [];
 }

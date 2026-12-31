@@ -99,32 +99,30 @@ const LEADERS = shape({
   leaderboard: list(shape({ userId: whole, username: text, threads: whole, replies: whole, "reactionsReceived?": whole, "score?": whole })),
 });
 
+/** What an error can bring along. */
+const ERROR_FIELDS = {
+  "code?": text,
+  "missing?": note("what the member still has to fill in", list(text)),
+  "fields?": note("the answers that didn't fit", list(text)),
+  "totpRequired?": note("a two-step code is needed", yesNo),
+  "approval?": words("pending", "rejected"),
+  "banned?": yesNo,
+  "reason?": maybe(text),
+  "caseId?": maybe(text),
+  "expiresAt?": note("when the ban ends, in seconds since 1970, or null for never", maybe(whole)),
+  "scene?": note("which maintenance picture the page shows", text),
+  "algorithm?": note("the bot check's puzzle, with challenge, maxnumber, salt and signature", text),
+  "challenge?": text,
+  "maxnumber?": whole,
+  "salt?": text,
+  "signature?": text,
+};
+
 export const SCHEMAS = Object.freeze({
-  Error: note("Every error. `error` is a sentence for people, `code` (when there is one) is for programs.", shape({
-    error: text,
-    "code?": text,
-    "missing?": note("what the member still has to fill in", list(text)),
-    "fields?": note("the answers that didn't fit", list(text)),
-    "totpRequired?": note("a two-step code is needed", yesNo),
-    "approval?": words("pending", "rejected"),
-    "banned?": yesNo,
-    "reason?": maybe(text),
-    "caseId?": maybe(text),
-    "expiresAt?": note("when the ban ends, in seconds since 1970, or null for never", maybe(whole)),
-    "scene?": note("which maintenance picture the page shows", text),
-    "algorithm?": note("the bot check's puzzle, with challenge, maxnumber, salt and signature", text),
-    "challenge?": text,
-    "maxnumber?": whole,
-    "salt?": text,
-    "signature?": text,
+  Error: note("Every error. `error` is a sentence for people, `code` (when there is one) is for programs.", shape({ error: text, ...ERROR_FIELDS })),
+  Problem: note("The same error as RFC 9457 problem details, for a caller that sends Accept: application/problem+json", shape({
+    type: text, title: text, status: whole, retryable: yesNo, "detail?": text, "error?": text, "retry_after?": whole, ...ERROR_FIELDS,
   })),
-  Problem: note("The same error as RFC 9457 problem details, for a caller that sends Accept: application/problem+json", {
-    type: "object",
-    required: ["type", "title", "status", "retryable"],
-    properties: {
-      type: text, title: text, status: whole, detail: text, error: text, code: text, retryable: yesNo, retry_after: whole,
-    },
-  }),
   Author: shape({
     id: whole, username: text, flair: maybe(text), profileAccent: maybe(text), role: staffRole,
     isNew: note("joined less than a week ago", yesNo), cakeday: note("joined on this day, a year or more ago", yesNo), earlyV2: yesNo, avatarUrl,

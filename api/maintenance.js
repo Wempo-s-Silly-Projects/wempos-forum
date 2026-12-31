@@ -29,7 +29,7 @@
 import { readSession, requireAdmin } from "./core/auth.js";
 import { isAutoMaintenanceActive } from "./core/auto-maintenance.js";
 import { db, nowSeconds, saveSettingRow } from "./core/db.js";
-import { HttpError, json, rateLimit, readJson, securityHeaders } from "./core/http.js";
+import { HttpError, json, negotiateApiError, rateLimit, readJson, securityHeaders } from "./core/http.js";
 import { MAINTENANCE_SETTING, maintenanceEnabled, setMaintenanceCache } from "./core/maintenance-state.js";
 
 // ---- the owner's switch -----------------------------------------------------
@@ -123,7 +123,7 @@ const withScene = (page, scene) => (typeof HTMLRewriter === "function"
 export async function maintenancePage(request, env, scene) {
   const url = new URL(request.url);
   const isFile = PAGE_FILES.has(url.pathname) || LOCALE_FILE.test(url.pathname);
-  if (url.pathname.startsWith("/api/")) return json({ error: DOWN_MESSAGE, code: "maintenance_mode", scene }, 503, RETRY_LATER);
+  if (url.pathname.startsWith("/api/")) return negotiateApiError(request, json({ error: DOWN_MESSAGE, code: "maintenance_mode", scene }, 503, RETRY_LATER));
   if (url.pathname === "/mcp" || url.pathname === "/a2a") {
     return json({ jsonrpc: "2.0", error: { code: -32000, message: DOWN_MESSAGE }, id: null }, 503, RETRY_LATER);
   }

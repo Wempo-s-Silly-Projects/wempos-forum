@@ -91,7 +91,7 @@ export async function forum() {
       const read = isJson ? await reply.json() : new Uint8Array(await reply.arrayBuffer());
       await Promise.all(background);
       const type = reply.headers.get("Content-Type") ?? "";
-      const wrong = isStaff ? [] : contractProblems({ method, path: "/api/" + path, status: reply.status, type, body: read, isGuest: isGuest && !extra.Cookie && !extra.Authorization });
+      const wrong = isStaff ? [] : contractProblems({ method, path: "/api/" + path, status: reply.status, type, body: read, headers: reply.headers, isGuest: isGuest && !extra.Cookie && !extra.Authorization });
       assert.deepEqual(wrong, [], `${method} /api/${path} answers something its document doesn't say`);
       return { status: reply.status, headers: reply.headers, body: read };
     };

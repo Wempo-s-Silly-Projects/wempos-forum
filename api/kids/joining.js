@@ -79,7 +79,7 @@ export async function askForAccount(request, env) {
   const { region, email } = cleanRequest(await readJson(request), request);
   const now = nowSeconds();
   const today = await scalar(db(env).prepare("SELECT COUNT(*) FROM kid_requests WHERE created_at > ?").bind(now - DAY));
-  if (Number(today) >= REQUESTS_A_DAY) throw new HttpError(429, "lots of kid account requests today. try again tomorrow.");
+  if (Number(today) >= REQUESTS_A_DAY) throw new HttpError(429, "lots of kid account requests today. try again tomorrow.", { headers: { "Retry-After": String(DAY) } });
   const code = makeCode();
   const saved = await db(env).prepare("INSERT INTO kid_requests (code, parent_email, region, created_at) VALUES (?, ?, ?, ?)")
     .bind(code, await sealEmail(env, requestRow(code), email), region, now).run();

@@ -45,7 +45,8 @@ export const MEMBER_API_MODULE = "member-api";
 export const KID_SCOPES = Object.freeze(["whoami", "unread"]);
 export const KEY_SCOPES = Object.freeze([...KID_SCOPES, "read", "post", "reply", "react", "notifications", "saves"]);
 
-const CARRIES_KEY = /^\s*Bearer +wk_/i;
+// Also one that is written wrong, so a typo says "bad_key" instead of making a guest of it.
+const CARRIES_KEY = /\bwk_/;
 const KEY_SHAPE = /^\s*Bearer +(wk_[A-Za-z0-9_-]{43})\s*$/i;
 const TOUCH_EVERY_SECONDS = 600;
 

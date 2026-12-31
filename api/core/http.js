@@ -120,7 +120,9 @@ export function errorReply(error, label = "forum request failed:") {
   if (refusal) return json({ error: ERROR_MESSAGES[refusal], code: refusal }, 409);
   if (error instanceof HttpError) {
     const body = error.payload ?? { error: error.message, ...(error.code ? { code: error.code } : {}) };
-    return json(body, error.status, error.headers);
+    // "Slow down" always says for how long.
+    const wait = error.status === 429 ? { "Retry-After": "60" } : {};
+    return json(body, error.status, { ...wait, ...error.headers });
   }
   console.error(label, error instanceof Error ? error.name + ": " + error.message : "unknown error");
   return json({ error: "Something went wrong. Please try again." }, 500);

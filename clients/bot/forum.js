@@ -132,10 +132,10 @@ export class Forum extends ForumCaller {
 
   /**
    * Search every word of every post. Scope: read.
-   * @param {{ q: string, sort?: string, cursor?: string }} query
+   * @param {{ q?: string, sort?: string, cursor?: string }} [query]
    * @returns {Promise<{ terms: Array<string>, posts: Array<{ id: number, threadId: number, parentId: number | null, board: string, createdAt: string, author: string, excerpt: string }>, nextCursor: string | null }>}
    */
-  searchWords(query) {
+  searchWords(query = {}) {
     return this.ask("GET", "/api/search/full", { query });
   }
 
@@ -194,7 +194,7 @@ export class Forum extends ForumCaller {
   }
 
   /**
-   * Which reply answered a post (`post`), or which of these posts are solved (`posts`). Scope: read.
+   * Which reply answered a post (`post`), or which of these posts are solved (`posts`). Send one of the two. Scope: read.
    * @param {{ post?: number, posts?: string }} [query]
    * @returns {Promise<{ eligible: boolean, canMark: boolean, solved?: boolean, answerId: number | null } | { solved: Array<number> }>}
    */

@@ -45,7 +45,7 @@ curl -s https://wempos-forum.com/api/posts/1/replies -H 'Authorization: Bearer w
 | Scope | What it opens |
 |---|---|
 | `whoami` | `GET /api/key/whoami`: whose key it is and what it may do |
-| `unread` | `GET /api/key/unread`: how many unread notifications |
+| `unread` | `GET /api/key/unread`: how many unread notifications, the same number as the bell on the website. For an admin that can be more than `notifications` lists |
 | `read` | Everything a member can read |
 | `post` | Make, change, tag and delete your own posts, and their polls |
 | `reply` | Reply, and change or delete your own replies |
@@ -76,8 +76,8 @@ means a second try never posts twice: it answers 200 with the first one's id.
 
 | Limit | How much |
 |---|---|
-| One key | 180 requests a minute |
-| Writing | 45 a minute for each kind of write, plus the forum's own limits for members |
+| One key | 180 requests a minute, and as many for all keys on one internet address |
+| Writing | 45 a minute for each kind of write, but 20 for posts and replies together and 30 for likes |
 | One member's keys together | 5,000 requests a day |
 | Everybody's keys together | 20,000 requests a day |
 
@@ -88,7 +88,7 @@ little loose: a few requests more can get through.
 
 | Code | Status | What it means |
 |---|---|---|
-| `bad_key` | 401 | Not a key, or it was deleted |
+| `bad_key` | 401 | It starts with `wk_`, but it's no key of this forum, or not anymore |
 | `key_scope_missing` | 403 | The key hasn't got the scope for this |
 | `key_not_allowed` | 403 | No key can do this here, or the owner has it switched off |
 | `key_json_only` | 415 | A key can't send files |
