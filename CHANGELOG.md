@@ -10,7 +10,26 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ## [Unreleased]
 
+### Added
+
+- Signing up has its own page now, at `/register`, with a green button that
+  takes you there. The rules are under the boxes, "José Peña" turns into a
+  name that fits while you type, and when something's wrong it says so in your
+  own language, right where you're looking.
+- New here? After joining you land on a hello and a box to say hi, or back at
+  the post you were reading.
+- Staff see how newcomers are doing: how many join, post and come back per
+  week, and why sign-ups get refused. Only totals, and small numbers stay hidden.
+
+### Changed
+
+- A brand-new forum starts without profile walls and the fun extras. The owner
+  switches them on whenever they like. Forums that exist keep what they have.
+
 ### Fixed
+
+- The box for a new password says how long it has to be on this forum, on every
+  page that has one.
 
 - With math switched on, a few odd spellings of a spoiler could show up without
   their cover. Now math never touches a spoiler.

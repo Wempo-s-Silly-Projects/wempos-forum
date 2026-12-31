@@ -517,6 +517,7 @@ import claim <job:int=jobId> <member:=sourceId> | POST /api/admin/import/claim-l
 ~ POST /api/kids/parent/link | kid accounts stay on the website
 ~ POST /api/take-it-down | the form stays on the website, with its legal text
 ~ GET /api/admin/take-it-down/{request}/picture | those pictures are only looked at on the website
+~ GET /api/admin/newcomers | how sign-ups go, only totals: staff read them with the site health on the website
 ~ POST /api/admin/take-it-down/{request}/copies | needs a look at the pictures, which stays on the website
 ~ GET /api/owner/pepper-copy | a sealed backup key, which has its own guide (docs)
 ~ POST /api/admin/import/upload/* | the browser reads the old forum's files
