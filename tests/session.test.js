@@ -23,8 +23,10 @@ import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { handleAuthRoutes } from "../api/session.js";
 import { handleTotpRoutes } from "../api/twofa.js";
-import { createSession } from "../api/core/auth.js";
+import { createSession, requestIpHash } from "../api/core/auth.js";
 import { HttpError } from "../api/core/errors.js";
+import { OPEN_SIGNUPS, bucketFor, writeState } from "../api/core/experiments.js";
+import { handleExperimentRoutes } from "../api/experiments.js";
 import { hashPassword, isValidSetupSecret } from "../api/core/passwords.js";
 import { OFF_AT_FIRST, isModuleOn } from "../api/core/modules.js";
 import { forgetOwnerConfig } from "../api/core/owner-config.js";
@@ -51,14 +53,15 @@ async function addMember(env, run, id, name, role = "member") {
 }
 
 // who: undefined = no cookie at all, null = a guest session, a number = that member.
-async function call(env, who, method, path, body) {
-  const headers = { ...BASE_HEADERS };
+async function call(env, who, method, path, body, more = {}) {
+  const headers = { ...BASE_HEADERS, ...more };
   if (who !== undefined) {
     const minted = await createSession(new Request(ORIGIN), env, who);
     Object.assign(headers, { Cookie: minted.setCookie.split(";")[0], "X-CSRF-Token": minted.csrfToken });
   }
   const request = new Request(ORIGIN + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-  const response = await handleAuthRoutes(request, env, new URL(request.url), path, method);
+  const handle = path === "/api/experiments" ? handleExperimentRoutes : handleAuthRoutes;
+  const response = await handle(request, env, new URL(request.url), path, method);
   const text = await response.text();
   return { status: response.status, body: text ? JSON.parse(text) : null, cookie: response.headers.get("Set-Cookie") };
 }
@@ -172,6 +175,55 @@ test("sign-up: consent, age, name rules, invite-only and approval holds", async 
   const held = await call(env, null, "POST", "/api/auth/register", adult({ username: "waiting" }));
   assert.deepEqual([held.status, held.body.approval, held.cookie], [202, "pending", null]);
   assert.equal((await one("SELECT status FROM user_approvals a JOIN users u ON u.id = a.user_id WHERE u.username_key = 'waiting'")).status, "pending");
+});
+
+// Two made-up connections in different groups while half the visitors get the open door.
+async function oneOfEach(env, started) {
+  const found = {};
+  for (let last = 1; !(found.a && found.b); last += 1) {
+    const ip = `203.0.113.${last}`;
+    const hash = await requestIpHash(new Request(ORIGIN, { headers: { "CF-Connecting-IP": ip } }), env);
+    found[(await bucketFor(OPEN_SIGNUPS, started, hash)) < 50 ? "b" : "a"] ??= ip;
+  }
+  return found;
+}
+
+test("sign-up while invite-only: the experiment lets one group in without a code, and nobody else", async () => {
+  const { env, run, one } = forum({ EXPERIMENTS: "on" });
+  await addMember(env, run, 1, "olu", "admin");
+  run("INSERT INTO site_settings (key, value, updated_at) VALUES ('setting.invite_only', 'true', ?)", NOW);
+  forgetOwnerConfig();
+  const ip = await oneOfEach(env, NOW);
+  const join = (username, from, more = {}) => call(env, null, "POST", "/api/auth/register", adult({ username, ...more }), { "CF-Connecting-IP": from });
+  const letter = async (from) => (await call(env, null, "GET", "/api/experiments", undefined, { "CF-Connecting-IP": from })).body.arms;
+  const saw = (id) => one("SELECT value FROM site_settings WHERE key LIKE 'experiment_seen.open-signups.%' LIMIT 1 OFFSET ?", id);
+
+  await rejects(join("early", ip.b), 403, (e) => /invite code/.test(e.message));
+  assert.deepEqual(await letter(ip.b), {}, "nothing while it's off");
+
+  await writeState(env, OPEN_SIGNUPS, { on: true, share: 50, started: NOW });
+  assert.deepEqual([await letter(ip.a), await letter(ip.b)], [{ [OPEN_SIGNUPS]: "a" }, { [OPEN_SIGNUPS]: "b" }]);
+  await rejects(join("closed", ip.a), 403, (e) => /invite code/.test(e.message));
+  assert.equal(await one("SELECT id FROM users WHERE username_key = 'closed'"), null);
+  assert.equal(await saw(0), null, "a refused visitor leaves nothing behind");
+  assert.equal((await join("opened", ip.b)).status, 201);
+  assert.equal(JSON.parse((await saw(0)).value).arm, "b");
+  run("INSERT INTO site_settings (key, value, updated_at) VALUES ('setting.max_new_accounts_per_registration_ip', '1', ?)", NOW);
+  forgetOwnerConfig();
+  await rejects(join("closed", ip.a), 403);
+  assert.equal(await one("SELECT key FROM site_settings WHERE key LIKE 'signup_ip.%'"), null, "nor its network");
+  run("DELETE FROM site_settings WHERE key = 'setting.max_new_accounts_per_registration_ip'");
+  forgetOwnerConfig();
+  run("CREATE TRIGGER no_counting BEFORE INSERT ON site_settings WHEN NEW.key LIKE 'experiment_seen.%' BEGIN SELECT RAISE(ABORT, 'no'); END");
+  assert.equal((await join("uncounted", ip.b)).status, 201, "a count that fails doesn't take the account down");
+  await rejects(join("tiny", ip.b, { age: { birthYear: new Date().getUTCFullYear() - 5, birthMonth: 1 } }), 403);
+
+  run("INSERT INTO bans (id, user_id, reason, created_at) VALUES (77, (SELECT id FROM users WHERE username_key = 'opened'), 'test', ?)", NOW);
+  run("INSERT INTO banned_ips (ban_id, ip_hash, created_at) VALUES (77, ?, ?)", await requestIpHash(new Request(ORIGIN, { headers: { "CF-Connecting-IP": ip.b } }), env), NOW);
+  await rejects(join("back_again", ip.b), 403, (e) => /network is banned/.test(e.message));
+
+  await writeState(env, OPEN_SIGNUPS, { on: false, share: 50, started: NOW });
+  await rejects(join("late", ip.a), 403, (e) => /invite code/.test(e.message));
 });
 
 test("sign-in: wrong or unknown is one answer, bans say why, 2FA gets a challenge, sign-out ends it", async () => {

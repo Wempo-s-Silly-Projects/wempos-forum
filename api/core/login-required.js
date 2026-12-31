@@ -37,11 +37,12 @@ export const LOGIN_REQUIRED_SETTING = "login_required";
 
 // What a guest still needs to sign in, sign up or set the forum up, plus the
 // calls that carry their own proof instead of a cookie (the Accounts relay,
-// AutoMod's key), the terms a new member agrees to, and
+// AutoMod's key), the terms a new member agrees to, whether they can join
+// without a code (api/core/experiments.js), and
 // TAKE IT DOWN requests, which the law says anyone can send.
 const GUEST_API_PATHS = new Set([
   "/api/session", "/api/setup", "/api/setup/status", "/api/version", "/api/version/schema", "/api/branding", "/api/vitals",
-  "/api/client-errors", "/api/take-it-down", "/api/app-signin", "/api/app-signin/redeem",
+  "/api/client-errors", "/api/take-it-down", "/api/app-signin", "/api/app-signin/redeem", "/api/experiments",
 ]);
 const GUEST_API_PREFIXES = ["/api/auth/", "/api/relay/", "/api/automod/", "/api/key/", "/api/legal/", "/api/admin/import/upload/"];
 

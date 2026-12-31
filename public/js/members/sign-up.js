@@ -173,13 +173,24 @@ const heldNotice = () => el("p", { class: "empty-state signup-held", text: t("er
 
 const box = (...parts) => panel({ icon: "user-plus", text: t("auth.signUpTitle") }, "", ...parts);
 
-function signUpPanel(questions) {
+/** Who needs a code to join. While an experiment runs, the forum lets some visitors in without one. */
+async function readDoor() {
+  if (!setting("invite_only")) return { needsCode: false };
+  // No answer is the closed door: the forum checks again when the form is sent.
+  const { arms } = await api("/api/experiments").catch(() => ({ arms: {} }));
+  const group = arms["open-signups"];
+  return { needsCode: group !== "b", isLimited: group === "a" };
+}
+
+const inviteField = () => inputField({
+  id: "signup-invite", name: "inviteCode", label: t("auth.inviteCode"), autocomplete: "off", required: true,
+  minlength: 16, maxlength: 64, value: invitedWith(), description: t("auth.inviteCodeHelp"),
+});
+
+function signUpPanel(questions, { needsCode, isLimited }) {
   if (questions.signUpHeld()) return box(heldNotice());
-  return addStrengthMeter(box(form("signup", [
-    setting("invite_only") && inputField({
-      id: "signup-invite", name: "inviteCode", label: t("auth.inviteCode"), autocomplete: "off", required: true,
-      minlength: 16, maxlength: 64, value: invitedWith(), description: t("auth.inviteCodeHelp"),
-    }),
+  return addStrengthMeter(box(isLimited && el("p", { class: "notice", text: t("auth.signupsLimited") }), form("signup", [
+    needsCode && inviteField(),
     ...signUpFields().map(explain), questions.askBirth(), consentFields(questions), parentalControls(),
   ], t("join.signUp"))), "#signup-password");
 }
@@ -230,7 +241,7 @@ async function signUp(sent, text, values) {
   try {
     answer = await register({
       username: text("username"), password: text("password"),
-      ...(setting("invite_only") ? { inviteCode: text("inviteCode") } : {}),
+      ...(sent.querySelector("#signup-invite") ? { inviteCode: text("inviteCode") } : {}),
       age, consent, region,
     });
   } catch (error) {
@@ -250,6 +261,8 @@ async function signUp(sent, text, values) {
       holdSignUp();
       sent.replaceWith(heldNotice());
     }
+    // The door closed while they were typing: now there's a box for a code.
+    if (error.code === "invite_needed" && !sent.querySelector("#signup-invite")) sent.prepend(inviteField());
     pointAt(error.code, sent);
     throw error;
   }
@@ -269,7 +282,7 @@ async function signUpPage({ main: root, user, signal }) {
     navigate("/", { replace: true });
     return;
   }
-  const signUpPart = await aboutYou().then(signUpPanel, signUpFailed);
+  const signUpPart = await Promise.all([aboutYou(), readDoor()]).then(([questions, door]) => signUpPanel(questions, door), signUpFailed);
   if (!signal.aborted) root.append(signUpPart, haveAccount());
 }
 

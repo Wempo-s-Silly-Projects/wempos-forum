@@ -1,6 +1,5 @@
 {
   "write core/telemetry.js POST fetch(path, { method: \"POST\", body, keepalive: true, credentials: \"omit\", headers: { \"Content-Type\": \"application/json\" } }).catch(() => {})": "sends page timings and page errors in the background; nobody presses anything, and a page error fails the check anyway",
-  "write desk/experiments.js PUT const { experiment: now } = await whileBusy(currentTarget, () => api(`${PATH}/${experiment.id}`, { method: \"PUT\", body: read() }));": "there is no experiment to switch right now, and they only run on the live site",
   "write desk/import-setup.js POST await api(\"/api/admin/import/discord/start\", { method: \"POST\", body: {": "needs a real Discord server and bot; the import has its own checks (pnpm import:check)",
   "write desk/import-setup.js POST const { bot, servers = [] } = await api(\"/api/admin/import/discord/check\", { method: \"POST\", body: { token: token.value } });": "needs a real Discord server and bot; the import has its own checks (pnpm import:check)",
   "write members/kids.js POST const { code = \"\", days = \"\" } = await api(\"/api/auth/kid-request\", { method: \"POST\", body: { ...facts, parentEmail: text(\"parentEmail\") } }": "kid accounts: the parent pages are waiting for a review by the family, their checks come with that change; tests/kids.test.js covers the server",

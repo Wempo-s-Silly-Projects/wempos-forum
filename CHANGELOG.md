@@ -18,6 +18,10 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   own language, right where you're looking.
 - New here? After joining you land on a hello and a box to say hi, or back at
   the post you were reading.
+- The first experiment, off until the owner starts it: while the forum is
+  invite-only, a share of visitors can sign up without a code, and everybody
+  else is told that sign-ups are limited right now. Nothing about visitors is
+  stored for it ([docs/experiments.md](docs/experiments.md#open-signups)).
 - Staff see how newcomers are doing: how many join, post and come back per
   week, and why sign-ups get refused. Only totals, and small numbers stay hidden.
 - The maintenance page plays some calm music while you wait. Where the browser

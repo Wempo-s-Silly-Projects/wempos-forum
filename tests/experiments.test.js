@@ -19,9 +19,10 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
-  ARM_A, ARM_B, EXPERIMENTS, EXPERIMENT_SEEN_PREFIX, EXPERIMENT_VOTED_PREFIX, armFor, armsForUser, bucketFor,
+  ARM_A, ARM_B, EXPERIMENTS, OPEN_SIGNUPS, EXPERIMENT_SEEN_PREFIX, EXPERIMENT_VOTED_PREFIX, armFor, armsForUser, armsForVisitor, bucketFor,
   clearRunMarkers, experimentEntry, experimentsLive, readState, readTally, recordExposure, recordVote, writeState,
 } from "../api/core/experiments.js";
 import { MIN_EXPOSED_PER_ARM, results, wilson } from "../api/core/experiment-results.js";
@@ -38,8 +39,22 @@ function liveEnv(registry = [experimentEntry({ id: "demo", ready: true })]) {
 const keysWith = (env, prefix) => env.FORUM_DB.prepare("SELECT key, value FROM site_settings WHERE key LIKE ?")
   .bind(prefix + "%").all().then(({ results: found }) => found);
 
-test("the real registry is empty for now", () => {
-  assert.deepEqual(EXPERIMENTS, []);
+test("every real experiment is off until the owner starts it, and has its words", async () => {
+  const words = JSON.parse(readFileSync(new URL("../public/locales/en.json", import.meta.url), "utf8"));
+  const env = liveEnv(null);
+  for (const { id, labelKey, descriptionKey } of EXPERIMENTS) {
+    assert.deepEqual([(await readState(env, id)).on, typeof words[labelKey], typeof words[descriptionKey]], [false, "string", "string"], id);
+  }
+  assert.deepEqual(await armsForVisitor(env, "some-network"), {});
+});
+
+test("an experiment on visitors never puts a member in a group, and runs only on release", async () => {
+  const env = liveEnv(null);
+  await writeState(env, OPEN_SIGNUPS, { on: true, share: 100, started: 1 });
+  assert.deepEqual(await armsForVisitor(env, "some-network"), { [OPEN_SIGNUPS]: ARM_B });
+  assert.deepEqual(await armsForUser(env, 3), {});
+  assert.deepEqual(await armsForVisitor({ ...env, EXPERIMENTS: "off" }, "some-network"), {});
+  assert.deepEqual(await armsForVisitor({ ...env, EXPERIMENTS: "", SITE_ORIGIN: "https://beta.wempos-forum.com" }, "some-network"), {});
 });
 
 test("experiments run only on release unless forced", () => {

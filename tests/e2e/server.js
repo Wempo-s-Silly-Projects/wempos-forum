@@ -156,7 +156,7 @@ export async function startForum(extraVars = {}, fill = null, { adminHost = fals
     const certificate = process.env.E2E_CERTIFICATE;
     const protocol = certificate ? "https" : "http";
     const baseUrl = `${protocol}://127.0.0.1:${port}`;
-    const vars = { PASSWORD_PEPPER: secret(), SETUP_SECRET: setupSecret, CAPTCHA: "off", REMOVAL_CLOCK: "on", SITE_ORIGIN: baseUrl, ...(adminHost ? adminHostVars(port) : {}), ...extraVars };
+    const vars = { PASSWORD_PEPPER: secret(), SETUP_SECRET: setupSecret, CAPTCHA: "off", REMOVAL_CLOCK: "on", EXPERIMENTS: "on", SITE_ORIGIN: baseUrl, ...(adminHost ? adminHostVars(port) : {}), ...extraVars };
     let output = "";
     child = spawn(process.execPath, [
       WRANGLER, "dev", "--local", "--config", configPath, "--persist-to", persistDir, "--port", String(port),

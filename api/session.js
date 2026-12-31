@@ -26,13 +26,14 @@ import { unreadCount } from "./notifications.js";
 import { applyWordFilter, containsFilteredWord, normalizeUsernameForFilter } from "./filter.js";
 import { deskFilterWords, filterWords } from "./filterstore.js";
 import {
-  assertNetworkNotBanned, createSession, isUsedGuest, MEMBER_APPROVAL_MODULE, PASSWORD_JUST_CHANGED, PENDING_APPROVAL_MESSAGE, readSession, requireCsrf, requireGuestCsrf, requireUser, SESSION_COOKIE,
+  assertNetworkNotBanned, createSession, isUsedGuest, MEMBER_APPROVAL_MODULE, PASSWORD_JUST_CHANGED, PENDING_APPROVAL_MESSAGE, readSession, requestIpHash, requireCsrf, requireGuestCsrf, requireUser, SESSION_COOKIE,
 } from "./core/auth.js";
 import { isModuleOn, OFF_AT_FIRST } from "./core/modules.js";
 import { assertMaintenanceLoginAllowed } from "./core/maintenance-state.js";
 import { sessionCookie } from "./core/cookies.js";
 import { equalConstantTime, sha256Hex } from "./core/crypto.js";
 import { HttpError } from "./core/errors.js";
+import { ARM_B, OPEN_SIGNUPS, recordExposure, visitorRun } from "./core/experiments.js";
 import { json, rateLimit, readJson, securityHeaders } from "./core/http.js";
 import { hashPassword, isValidPassword, isValidPasswordPepper, isValidSetupSecret, upgradeStalePasswordHash, verifyPassword } from "./core/passwords.js";
 import { assertPasswordPolicy } from "./core/password-policy.js";
@@ -256,6 +257,15 @@ async function assertSignupAge(env, request, body, consent) {
   }
 }
 
+// The account is made by now, so a count that fails mustn't take it down.
+async function countOpenDoor(env, { state, arm }, userId) {
+  try {
+    await recordExposure(env, OPEN_SIGNUPS, state, userId, arm);
+  } catch (error) {
+    console.error("couldn't count a sign-up for the open-signups experiment:", error?.name ?? "error");
+  }
+}
+
 // Every check runs before anything is stored. If storing fails part-way, the
 // invite use and the network's sign-up slot are handed back.
 async function register(request, env) {
@@ -277,11 +287,14 @@ async function register(request, env) {
   if (signupSlot === false) throw new HttpError(429, "too many new accounts from your network today. try again tomorrow.", { headers: { "Retry-After": "86400" } });
   const holdForApproval = await isModuleOn(env, MEMBER_APPROVAL_MODULE, request);
   let inviteKey = null;
+  let openDoor = null;
   let user;
   try {
     if (await getSetting(env, "invite_only", request)) {
-      inviteKey = await takeInviteUse(env, body.inviteCode);
-      if (!inviteKey) throw new HttpError(403, "you need a working invite code to join right now.");
+      // The open-signups experiment lets one group of visitors in without a code.
+      openDoor = await visitorRun(env, OPEN_SIGNUPS, await requestIpHash(request, env));
+      if (openDoor?.arm !== ARM_B) inviteKey = await takeInviteUse(env, body.inviteCode);
+      if (openDoor?.arm !== ARM_B && !inviteKey) throw new HttpError(403, "you need a working invite code to join right now.");
     }
     user = await storeUser(env, credentials, "member", holdForApproval);
     await storeSignupConsent(env, Number(user.id), consent);
@@ -291,6 +304,7 @@ async function register(request, env) {
     await giveSignupSlotBack(env, signupSlot);
     throw error;
   }
+  if (openDoor) await countOpenDoor(env, openDoor, Number(user.id));
   await sendWelcomeMessage(env, Number(user.id), request);
   await applyDefaultHideProfile(env, Number(user.id), request);
   if (holdForApproval) return json({ user: null, approval: "pending", message: PENDING_APPROVAL_MESSAGE }, 202);

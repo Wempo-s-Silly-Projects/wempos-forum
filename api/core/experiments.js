@@ -23,10 +23,11 @@
 //
 // Privacy: nothing is stored per member. A member's arm comes from a hash of
 // (experiment id, start time, user id) every time, so it stays put while the
-// experiment runs and reshuffles on a restart. A vote goes into a per-arm
-// count; the "already voted" marker is an HMAC of the user id under
-// PASSWORD_PEPPER and holds no vote. The "saw it" marker holds only the arm
-// and the first time. Guests always get arm "a".
+// experiment runs and reshuffles on a restart. An experiment that splits
+// visitors uses their hashed network instead, which isn't stored either. A vote
+// goes into a per-arm count; the "already voted" marker is an HMAC of the user
+// id under PASSWORD_PEPPER and holds no vote. The "saw it" marker holds only
+// the arm and the first time. In every other experiment guests get arm "a".
 //
 // The id is part of the hash, so overlapping experiments split members
 // independently of each other.
@@ -52,15 +53,23 @@ const encoder = new TextEncoder();
 
 /**
  * One registry entry. ready: the change exists and can be served; an entry
- * that isn't ready can't be switched on.
- * @param {{ id: string, ready?: boolean, [field: string]: unknown }} fields
+ * that isn't ready can't be switched on. splits: "visitors" for a change that
+ * is about people without an account; members are never in one of those.
+ * @param {{ id: string, ready?: boolean, splits?: "visitors", [field: string]: unknown }} fields
  */
 export const experimentEntry = (fields) => Object.freeze({ ready: false, ...fields });
 
-// Empty for now (Flatmoji v2 was scrapped 2026-12-16). Adding one:
-// experimentEntry({ id, labelKey, descriptionKey, ready: true }) plus the two
-// locale keys.
-export const EXPERIMENTS = Object.freeze([]);
+/** While the forum is invite-only, group B can sign up without a code (api/session.js). */
+export const OPEN_SIGNUPS = "open-signups";
+export const splitsVisitors = (experiment) => experiment.splits === "visitors";
+
+// Adding one: experimentEntry({ id, labelKey, descriptionKey, ready: true })
+// plus the two locale keys.
+export const EXPERIMENTS = Object.freeze([
+  experimentEntry({
+    id: OPEN_SIGNUPS, labelKey: "experiments.openSignups", descriptionKey: "experiments.openSignupsAbout", splits: "visitors", ready: true,
+  }),
+]);
 
 // Tests hand in their own registry through env.__experimentRegistry.
 export const experimentsFor = (env) =>
@@ -109,9 +118,9 @@ export async function writeState(env, id, state) {
   await saveSettingRow(db(env), EXPERIMENT_PREFIX + id, value, nowSeconds()).run();
 }
 
-/** bucketFor(id, started, userId) -> 0..99, the same every time. */
-export async function bucketFor(id, started, userId) {
-  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(`${id}:${started}:${userId}`));
+/** bucketFor(id, started, who) -> 0..99, the same every time. who: a user id, or a visitor's hashed network. */
+export async function bucketFor(id, started, who) {
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(`${id}:${started}:${who}`));
   return new DataView(digest).getUint32(0) % BUCKETS;
 }
 
@@ -122,11 +131,31 @@ export async function armFor(id, state, userId) {
   return (await bucketFor(id, state.started, Number(userId))) < state.share ? ARM_B : ARM_A;
 }
 
-/** { [id]: "a" | "b" } for every running, ready experiment; {} off release or for guests. */
+/** The run and a visitor's group in it, or null while it isn't running. */
+export async function visitorRun(env, id, networkHash) {
+  const experiment = experimentById(env, id);
+  if (!experimentsLive(env) || !experiment?.ready || !splitsVisitors(experiment)) return null;
+  const state = await readState(env, id);
+  if (!state.on || state.started === null) return null;
+  return { state, arm: (await bucketFor(id, state.started, networkHash)) < state.share ? ARM_B : ARM_A };
+}
+
+/** The same map as armsForUser, for somebody without an account. */
+export async function armsForVisitor(env, networkHash) {
+  const arms = {};
+  for (const { id } of experimentsFor(env).filter(splitsVisitors)) {
+    const run = await visitorRun(env, id, networkHash);
+    if (run) arms[id] = run.arm;
+  }
+  return arms;
+}
+
+/** { [id]: "a" | "b" } for every running, ready experiment on members; {} off release or for guests. */
 export async function armsForUser(env, userId) {
   if (!experimentsLive(env) || !userId) return {};
   const arms = {};
   for (const experiment of experimentsFor(env)) {
+    if (splitsVisitors(experiment)) continue;
     const state = await readState(env, experiment.id);
     if (state.on && experiment.ready) arms[experiment.id] = await armFor(experiment.id, state, userId);
   }

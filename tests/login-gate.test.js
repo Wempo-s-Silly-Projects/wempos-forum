@@ -51,6 +51,8 @@ test("guests get the coded 403 except on the sign-in calls; members pass", async
   await assert.rejects(requireLoginForApi(req(), env, "/api/posts"), (e) => e instanceof HttpError && e.status === 403);
   await requireLoginForApi(req(), env, "/api/auth/login");
   assert.equal(guestApiAllowed("/api/legal/terms"), true);
+  assert.equal(guestApiAllowed("/api/experiments"), true, "sign-up asks whether it needs a code");
+  assert.equal(guestApiAllowed("/api/experiments/open-signups/seen"), false);
   assert.equal(guestApiAllowed("/api/posts"), false);
   const minted = await createSession(req(), env, 1);
   await requireLoginForApi(req(minted.setCookie.split(";")[0]), env, "/api/posts");
