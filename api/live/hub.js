@@ -339,8 +339,9 @@ export class LiveHub {
     if (known.online.some(({ id }) => id === userId) === Boolean(member)) return;
     const others = known.online.filter(({ id }) => id !== userId);
     const online = [...others, ...(member ? [member] : [])].toSorted((a, b) => a.id - b.id);
-    // Whoever comes back brings their blocks, so nobody they blocked sees them.
-    const pairs = member ? [...known.pairs, ...pairList(await blocksAround(db(this.env), [userId]))] : known.pairs;
+    // Every tab is about to hear the whole list, so who mustn't see whom has to
+    // be from now too: somebody may have blocked somebody since it was made.
+    const pairs = pairList(online.length > 0 ? await blocksAround(db(this.env), online.map(({ id }) => id)) : new Map());
     await this.ctx.storage.put("roster", { ...known, online, pairs });
     this.#tellRoster(online, fromPairs(pairs));
   }

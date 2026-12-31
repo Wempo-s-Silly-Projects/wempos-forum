@@ -19,14 +19,13 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Following members. Follows are private: nobody else's follows, followers
-// or counts are ever served. Following a missing or banned member, or anyone
-// across a block, gives the same 404, so a refusal never says which it was.
+// or counts are ever served. A member you can't follow — missing, banned, or
+// across a block — gives the same 404.
 import { assertNotBanned, requireSignedInRead, requireUser } from "./core/auth.js";
-import { blockPairExists, blockPairSql } from "./core/blocks.js";
-import { db, nowSeconds, rows, scalar, wroteRow } from "./core/db.js";
+import { blockPairSql } from "./core/blocks.js";
+import { db, nowSeconds, rows, wroteRow } from "./core/db.js";
 import { HttpError, json, rateLimit } from "./core/http.js";
 import { isStaffViewer } from "./core/roles.js";
-import { userByUsernameKey } from "./core/shapers.js";
 import { ACTIVE_BAN_SQL } from "./core/visibility.js";
 import { mutedBoardSql, mutedKindSql } from "./notifications.js";
 
@@ -59,44 +58,48 @@ export const unfollowPairStatement = (database, a, b) => database.prepare(
 
 // ---- routes -----------------------------------------------------------------
 
-async function targetFrom(env, encodedName) {
+// Resolves the target and the viewer's relation to it in ONE query, so a name
+// that isn't a member and one the viewer can't follow (banned, or a block
+// between the two) do the same work and throw the same 404.
+async function resolveTarget(env, encodedName, viewerId) {
   let username;
   try {
     username = decodeURIComponent(encodedName);
   } catch {
     throw notFound();
   }
-  const user = await userByUsernameKey(env, username.toLowerCase());
-  if (!user) throw notFound();
-  return Number(user.id);
+  const row = await db(env).prepare(
+    `SELECT u.id, ${ACTIVE_BAN_SQL("u.id")} AS banned, ${blockPairSql("u.id", "?2")} AS blocked, ` +
+      "EXISTS (SELECT 1 FROM user_follows f WHERE f.follower_id = ?2 AND f.followee_id = u.id) AS following " +
+      "FROM users u WHERE u.username_key = ?1 LIMIT 1",
+  ).bind(username.toLowerCase(), viewerId).first();
+  if (!row) throw notFound();
+  return { id: Number(row.id), banned: Boolean(row.banned), blocked: Boolean(row.blocked), following: Boolean(row.following) };
 }
 
 const isFollowing = async (env, followerId, followeeId) => Boolean(await db(env).prepare(
   "SELECT 1 FROM user_follows WHERE follower_id = ? AND followee_id = ? LIMIT 1",
 ).bind(followerId, followeeId).first());
 
-const isBanned = async (env, userId) =>
-  Boolean(await scalar(db(env).prepare(`SELECT ${ACTIVE_BAN_SQL("?")} AS banned`).bind(userId)));
-
-async function follow(env, userId, targetId) {
-  if (targetId === userId) throw new HttpError(400, "you can't follow yourself, silly.");
-  if ((await isBanned(env, targetId)) || (await blockPairExists(env, userId, targetId))) throw notFound();
-  if (await isFollowing(env, userId, targetId)) return json({ following: true });
+async function follow(env, userId, target) {
+  if (target.id === userId) throw new HttpError(400, "you can't follow yourself, silly.");
+  if (target.banned || target.blocked) throw notFound();
+  if (target.following) return json({ following: true });
   // The cap is in the INSERT, so two requests at once can't slip past it.
   const saved = await db(env).prepare(
     "INSERT INTO user_follows (follower_id, followee_id, created_at) SELECT ?1, ?2, ?3 " +
       `WHERE (SELECT COUNT(*) FROM user_follows WHERE follower_id = ?1) < ${FOLLOWING_MAX} ON CONFLICT DO NOTHING`,
-  ).bind(userId, targetId, nowSeconds()).run();
-  if (!wroteRow(saved) && !(await isFollowing(env, userId, targetId))) throw tooMany();
+  ).bind(userId, target.id, nowSeconds()).run();
+  if (!wroteRow(saved) && !(await isFollowing(env, userId, target.id))) throw tooMany();
   return json({ following: true });
 }
 
 async function readFollow(request, env, name) {
   const { user } = await requireSignedInRead(request, env);
-  const targetId = await targetFrom(env, name);
-  const others = !isStaffViewer(user) && targetId !== Number(user.id);
-  if (others && (await blockPairExists(env, user.id, targetId))) throw notFound();
-  return json({ following: await isFollowing(env, user.id, targetId) });
+  const target = await resolveTarget(env, name, Number(user.id));
+  const others = !isStaffViewer(user) && target.id !== Number(user.id);
+  if (others && target.blocked) throw notFound();
+  return json({ following: target.following });
 }
 
 async function changeFollow(request, env, name, method) {
@@ -104,9 +107,9 @@ async function changeFollow(request, env, name, method) {
   const userId = Number(user.id);
   await assertNotBanned(env, userId);
   await rateLimit(request, env, "write", String(userId));
-  const targetId = await targetFrom(env, name);
-  if (method === "POST") return follow(env, userId, targetId);
-  await db(env).prepare("DELETE FROM user_follows WHERE follower_id = ? AND followee_id = ?").bind(userId, targetId).run();
+  const target = await resolveTarget(env, name, userId);
+  if (method === "POST") return follow(env, userId, target);
+  await db(env).prepare("DELETE FROM user_follows WHERE follower_id = ? AND followee_id = ?").bind(userId, target.id).run();
   return json({ following: false });
 }
 
