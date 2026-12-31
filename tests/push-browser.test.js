@@ -35,6 +35,9 @@ import { deviceName, forgetDevice, keepFresh, turnOff, turnOn } from "../public/
 import { instructions, makeVapidKeys } from "../scripts/vapid-keys.js";
 
 const SITE = "https://forum.test";
+// Slow browsers get 15 seconds here. Once the tests are done, nobody has to wait for that.
+const { setTimeout: startTimer } = globalThis;
+globalThis.setTimeout = (...args) => startTimer(...args).unref();
 const WORKER = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
 const seconds = () => Math.floor(Date.now() / 1000);
 

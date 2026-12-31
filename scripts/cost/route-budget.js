@@ -169,8 +169,8 @@ export async function findGaps(forum, routes, values) {
   return { api, pages: pageNames().filter((name) => !pages.has(name)), documents: documentPaths().filter((path) => !paths.has(path)) };
 }
 
-/** Makes up a forum of this size and measures every route: { costs, cold, gaps, ms }. */
-export async function runBudget({ scale, routes }) {
+/** Makes up a forum of this size and measures every route: { costs, cold, gaps, ms }. `also(forum, values)` gets the forum after that. */
+export async function runBudget({ scale, routes, also }) {
   if (!Object.hasOwn(SCALES, scale)) throw new Error("--scale must be one of: " + Object.keys(SCALES).join(", "));
   const started = performance.now();
   const dir = mkdtempSync(join(tmpdir(), "route-budget-"));
@@ -178,12 +178,13 @@ export async function runBudget({ scale, routes }) {
     const file = join(dir, "forum.sqlite");
     return await onBudgetDay(async (forgetCaches) => {
       await seedForum(file, SCALES[scale], await moduleIds());
-      const forum = await startCostForum(REPO_ROOT, file, join(dir, "work"));
+      const forum = await startCostForum(REPO_ROOT, file, join(dir, "work"), { reuseReplies: true });
       try {
         const values = placeholders(forum.meta);
         const costs = await measureRoutes(forum, routes, values);
         const gaps = await findGaps(forum, routes, values);
         const cold = await measureColdPages(forum, routes, values, forgetCaches);
+        await also?.(forum, values);
         return { costs, cold, gaps, ms: Math.round(performance.now() - started) };
       } finally {
         await forum.dispose();
