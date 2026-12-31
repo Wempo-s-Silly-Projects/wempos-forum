@@ -245,9 +245,12 @@ function sendStatements(env, origin, blocked, { did, inner, board, key }, { foll
   // servers too.
   const [dueAt, skip] = did === "deleted" ? [0, NOBODY] : [nowSeconds(), blocked];
   const [group, announce, direct] = [boardActorId(origin, board), boardAnnounce(origin, board, inner, key), withContext(inner)];
+  // Lemmy listens to the board's Announce of a change; Mastodon reads an Announce
+  // only as a share, and changes or deletes a post when its author says so.
+  const told = did === "created" ? others : [...new Set([...following, ...others])];
   return [
     deliveryStatement(env, skip, announce, group, following, dueAt),
-    fits(direct) ? deliveryStatement(env, skip, direct, String(inner.actor), others, dueAt) : deliveryStatement(env, skip, announce, group, others, dueAt),
+    fits(direct) ? deliveryStatement(env, skip, direct, String(inner.actor), told, dueAt) : deliveryStatement(env, skip, announce, group, others, dueAt),
   ].filter(Boolean);
 }
 

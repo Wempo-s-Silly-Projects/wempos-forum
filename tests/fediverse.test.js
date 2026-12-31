@@ -22,7 +22,7 @@
 // outside is one made-up server with a real key: `fetch` answers for it and
 // keeps every message the forum sends out.
 import assert from "node:assert/strict";
-import { createHash, createSign, generateKeyPairSync, randomBytes } from "node:crypto";
+import { createHash, createSign, createVerify, generateKeyPairSync, randomBytes } from "node:crypto";
 import { test } from "node:test";
 import worker from "../worker.js";
 import { runScheduledJobs } from "../api/scheduled.js";
@@ -209,6 +209,22 @@ test("a new post goes to followers, an edit follows, and hiding it sends a Delet
   await sweepFediverse(l.env);
   assert.equal(announced(l, "Delete").length, 1);
   assert.equal((await ap(l, "/ap/p/100")).status, 410);
+});
+
+// Mastodon takes an Announce for a share and nothing else.
+test("a change and a Delete also go out in the writer's own name, to whoever follows the board", async (t) => {
+  const l = await lab(t);
+  await inbox(l, follow);
+  await sweepFediverse(l.env);
+  l.post(100, ANN, { at: NOW - 60 });
+  await sweepFediverse(l.env);
+  assert.deepEqual(l.sent.filter(({ body }) => body.actor === `${ORIGIN}/ap/u/${ANN}`), [], "a new post is the board's to share");
+  for (const [type, sql] of [["Update", "UPDATE posts SET body = 'new words' WHERE id = 100"], ["Delete", "DELETE FROM posts WHERE id = 100"]]) {
+    l.run(sql);
+    l.sent.length = 0;
+    await sweepFediverse(l.env);
+    assert.deepEqual(l.sent.map(({ url, body }) => [url, body.type, body.actor]).sort(), [[INBOX, "Announce", BOARD], [INBOX, type, `${ORIGIN}/ap/u/${ANN}`]]);
+  }
 });
 
 test("a post hidden while a sweep is working on it is checked again at once", async (t) => {
@@ -844,6 +860,28 @@ test("a post that was just going out when the owner stopped for good is taken ba
   for (let i = 0; i < 3; i += 1) await sweepFediverse(l.env);
   assert.equal(announced(l, "Delete").length, 1);
   assert.equal(l.row("SELECT enabled FROM instance_modules WHERE id = 'fediverse'").enabled, 0);
+});
+
+// Written from the spec (draft-cavage-http-signatures), not with our own reader:
+// both of ours being wrong the same way would look fine here and nowhere else.
+test("other servers can check the signature on everything we send and fetch", async (t) => {
+  const l = await lab(t);
+  const calls = [];
+  const { fetch } = globalThis;
+  t.mock.method(globalThis, "fetch", (address, init = {}) => {
+    calls.push({ url: new URL(address), method: init.method ?? "GET", headers: new Headers(init.headers), body: init.body });
+    return fetch(address, init);
+  });
+  assert.equal((await inbox(l, follow)).status, 202);
+  const { publicKey } = await (await ap(l, "/ap/c/general")).json();
+  const signed = calls.filter(({ headers }) => headers.has("Signature"));
+  assert.deepEqual(signed.map(({ method }) => method).sort(), ["GET", "POST"]);
+  for (const { url, method, headers, body } of signed) {
+    const { headers: names, signature } = parseSignatureHeader(headers.get("Signature"));
+    const lines = names.map((name) => name + ": " + (name === "(request-target)" ? `${method.toLowerCase()} ${url.pathname}${url.search}` : headers.get(name)));
+    assert.ok(createVerify("RSA-SHA256").update(lines.join("\n")).verify(publicKey.publicKeyPem, signature, "base64"), method);
+    if (body) assert.equal(headers.get("Digest"), "SHA-256=" + createHash("sha256").update(body).digest("base64"));
+  }
 });
 
 test("sharing made-up addresses can't have us ask one server, or many, over and over", async (t) => {
