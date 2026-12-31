@@ -32,14 +32,18 @@ const DEV_LOG = "# Changelog\n\n## [Unreleased]\n\n### Added\n\n- old thing\n\n#
 const LIVE_LOG = "# Changelog\n\n## [Unreleased]\n\n## [5.1XTENDED] - 2026-12-20\n\nhi :3\n\n### Fixed\n\n- old fix\n\n## [5.0] - 2026-01-01\n\n- first\n";
 
 // production = development's first commit with the release files on top.
-function world(t) {
-  const origin = makeRepo(t);
+function withBothBranches(origin) {
   origin.commit({ "wrangler.toml": CONFIG, "CHANGELOG.md": DEV_LOG, "app.js": "1", "page.html": "a\n", "migrations/0001.sql": "CREATE TABLE a (id INTEGER);" });
   origin.git("checkout", "--quiet", "-b", "production");
   origin.commit({ "wrangler.toml": setTopLevelVersion(CONFIG, "5.1XTENDED"), "CHANGELOG.md": LIVE_LOG });
   origin.git("checkout", "--quiet", "development");
-  const clone = makeRepo(t);
-  clone.commit({ "mine.txt": "work in progress" });
+}
+
+const withMyFile = (clone) => clone.commit({ "mine.txt": "work in progress" });
+
+function world(t) {
+  const origin = makeRepo(t, withBothBranches);
+  const clone = makeRepo(t, withMyFile);
   clone.git("remote", "add", "origin", origin.root);
   return { origin, clone, root: clone.root };
 }

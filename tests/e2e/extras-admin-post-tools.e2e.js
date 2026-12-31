@@ -167,12 +167,19 @@ test("timers: closing and reopening are announced to everybody and can be cancel
     await open();
     await panel.getByRole("button", { name: say("postTimers.save") }).click();
     await status("postTimers.pickTime");
+    // A slow list mustn't take the next time you pick with it.
+    const slowList = async (route) => {
+      if (route.request().method() === "GET") await page.waitForTimeout(500);
+      await route.fallback();
+    };
+    await page.route(/\/api\/admin\/post-timers\?/, slowList);
     for (const [kind, preset] of [["close", "postTimers.inDay"], ["open", "postTimers.inWeek"]]) {
       await panel.locator(`#post-timer-kind-${id}`).selectOption(kind);
       await panel.getByRole("button", { name: say(preset) }).click();
       await saves(admin, `setting a ${kind} timer`, "PUT", path, () => panel.getByRole("button", { name: say("postTimers.save") }).click());
       await status("postTimers.saved");
     }
+    await page.unroute(/\/api\/admin\/post-timers\?/, slowList);
     const notes = author.page.locator(".post-timer-note");
     await author.goto(`/posts/${id}`);
     await notes.first().waitFor();

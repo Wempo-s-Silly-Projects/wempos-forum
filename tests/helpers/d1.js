@@ -26,9 +26,12 @@
 // parts a self-hosted forum is made of instead (deploy/host/): its database,
 // its migration runner and its rate limiters.
 
-import { readFileSync, readdirSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { RATE_LIMIT_BINDINGS } from "../../api/core/config.js";
 import { makeLimiter, readLimitRules } from "../../deploy/host/limiter.js";
 import { applyMigrations } from "../../deploy/host/migrate.js";
@@ -43,10 +46,108 @@ const MIGRATIONS = new URL("../../migrations/", import.meta.url);
 // Plain SQLite takes thousands, which would hide "too many SQL variables".
 const MAX_BOUND_PARAMETERS = 100;
 
+// Running every migration takes about 200 ms, and nearly every test wants its
+// own database. So it happens once, into a file that each test gets a copy of.
+// tests/d1-template.test.js holds a copy to a full run, table by table.
+const TEMPLATES = fileURLToPath(new URL("../../node_modules/.cache/forum-test-db/", import.meta.url));
+const COPIES = existsSync("/dev/shm") ? "/dev/shm" : tmpdir();
+// What decides how a database is made, besides the migrations.
+const MAKERS = ["./d1.js", "../../deploy/host/migrate.js", "../../deploy/host/sqlite-d1.js"].map((path) => new URL(path, import.meta.url));
+
+const migrationNames = () => readdirSync(MIGRATIONS).filter((name) => name.endsWith(".sql")).sort();
+
+function templateFile(kind, makers, build) {
+  const hash = createHash("sha256").update(process.versions.sqlite).update(kind);
+  for (const text of makers) hash.update("\0").update(text);
+  for (const name of migrationNames()) hash.update(`\0${name}\0`).update(readFileSync(new URL(name, MIGRATIONS)));
+  const path = join(TEMPLATES, `${hash.digest("hex").slice(0, 32)}.sqlite`);
+  if (existsSync(path)) return path;
+  // Test files run side by side: build under a private name, then rename.
+  mkdirSync(TEMPLATES, { recursive: true });
+  const draft = `${path}.${process.pid}`;
+  build(draft);
+  renameSync(draft, path);
+  return path;
+}
+
+// When scripts/trace-inputs.js is watching, a test is tied to the tables its
+// SQL can reach instead of to every migration, so a new table only brings back
+// the tests that use it. What `prepare` reads is the same for every test.
+function prepared(prepare) {
+  const { schema } = Reflect.get(process, Symbol.for("forum.trace-inputs")) ?? {};
+  return typeof schema === "function" ? schema(prepare) : prepare();
+}
+
+// The migrations write down when they ran. For a test that is now.
+const CLOCKS = {
+  fake: "UPDATE mod_v4_reset SET cutoff = CAST(strftime('%s', 'now') AS INTEGER), armed_at = CAST(strftime('%s', 'now') AS INTEGER) WHERE completed_at IS NULL",
+};
+CLOCKS.server = `${CLOCKS.fake}; UPDATE d1_migrations SET applied_at = CURRENT_TIMESTAMP`;
+
+const templates = new Map();
+let copies = 0;
+
+// A connection to a fresh copy. The file is unlinked as soon as it is open, so
+// it goes away with the connection, the way an in-memory database does.
+function openCopy(kind, build) {
+  // Read out here, where it counts as something the test depends on.
+  if (!templates.has(kind)) {
+    const makers = MAKERS.map((url) => readFileSync(url));
+    templates.set(kind, prepared(() => templateFile(kind, makers, build)));
+  }
+  return prepared(() => {
+    copies += 1;
+    const path = join(COPIES, `forum-test-${process.pid}-${copies}-${Math.random().toString(36).slice(2)}.sqlite`);
+    copyFileSync(templates.get(kind), path);
+    try {
+      const database = new DatabaseSync(path);
+      database.exec("PRAGMA journal_mode = MEMORY; PRAGMA synchronous = OFF; PRAGMA foreign_keys = ON");
+      database.exec(CLOCKS[kind]);
+      return database;
+    } finally {
+      rmSync(path, { force: true });
+    }
+  });
+}
+
+const isEmpty = (database) => prepared(() => database.prepare("SELECT count(*) AS n FROM sqlite_master").get().n === 0);
+
+function replay(database, through) {
+  for (const name of migrationNames().filter((file) => /^\d{4}_/.test(file))) {
+    if (Number(name.slice(0, 4)) > through) break;
+    database.exec(readFileSync(new URL(name, MIGRATIONS), "utf8"));
+  }
+}
+
+function buildFake(path) {
+  const database = new DatabaseSync(path);
+  database.exec("PRAGMA foreign_keys = ON");
+  replay(database, Infinity);
+  database.close();
+}
+
+function buildServer(path) {
+  const database = new SqliteD1(path);
+  applyMigrations(database, fileURLToPath(MIGRATIONS));
+  database.sqlite.exec("PRAGMA journal_mode = DELETE"); // one file, no log beside it
+  database.close();
+}
+
 function normalize(value) {
   if (typeof value === "boolean") return value ? 1 : 0;
   if (value === undefined) throw new TypeError("D1_TYPE_ERROR: Type 'undefined' not supported for value 'undefined'");
   return value;
+}
+
+// SQLite compiles a statement each time it's prepared, and the forum asks the
+// same few hundred over and over. So each database keeps the ones it knows.
+const statements = new WeakMap();
+
+function prepareOnce(database, sql) {
+  const known = statements.get(database) ?? new Map();
+  statements.set(database, known);
+  if (!known.has(sql)) known.set(sql, database.prepare(sql));
+  return known.get(sql);
 }
 
 class Statement {
@@ -64,7 +165,7 @@ class Statement {
     if (this.values.length > MAX_BOUND_PARAMETERS) {
       throw new Error("D1_ERROR: too many SQL variables at offset 0: SQLITE_ERROR");
     }
-    return this.database.prepare(this.sql);
+    return prepareOnce(this.database, this.sql);
   }
 
   async first(column) {
@@ -74,7 +175,7 @@ class Statement {
   }
 
   #totalChanges() {
-    return Number(this.database.prepare("SELECT total_changes() AS n").get().n);
+    return Number(prepareOnce(this.database, "SELECT total_changes() AS n").get().n);
   }
 
   // meta.changes counts like D1 does (hosted and local): the difference in
@@ -136,24 +237,36 @@ class FakeD1 {
 
   /** Applies every migration file in order (or up to `through`, inclusive). */
   migrate(through = Infinity) {
-    const files = readdirSync(MIGRATIONS).filter((name) => /^\d{4}_.*\.sql$/.test(name)).sort();
-    for (const name of files) {
-      if (Number(name.slice(0, 4)) > through) break;
-      this.database.exec(readFileSync(join(MIGRATIONS.pathname, name), "utf8"));
-    }
+    if (through === Infinity && isEmpty(this.database)) {
+      this.database.close();
+      this.database = openCopy("fake", buildFake);
+    } else replay(this.database, through);
     return this;
   }
 }
 
 class ServerD1 extends SqliteD1 {
+  #used = false;
+
   constructor() {
     super(":memory:");
-    this.database = this.sqlite;
+  }
+
+  get database() {
+    return this.sqlite;
+  }
+
+  statement(sql) {
+    this.#used = true;
+    return super.statement(sql);
   }
 
   migrate(through = Infinity) {
-    if (through !== Infinity) return FakeD1.prototype.migrate.call(this, through);
-    applyMigrations(this, MIGRATIONS.pathname);
+    if (through !== Infinity) replay(this.sqlite, through);
+    else if (!this.#used && isEmpty(this.sqlite)) {
+      this.sqlite.close();
+      this.sqlite = openCopy("server", buildServer);
+    } else applyMigrations(this, fileURLToPath(MIGRATIONS));
     return this;
   }
 }
@@ -167,8 +280,10 @@ export const openLimiter = Object.freeze({ limit: async () => ({ success: true }
 // visitor may. tests/selfhost-parts.test.js checks the exact numbers.
 const SERVER_ROOM = 1000;
 
+let rules;
+
 function serverLimiters() {
-  const rules = readLimitRules(readFileSync(new URL("../../wrangler.toml", import.meta.url), "utf8"));
+  rules ??= readLimitRules(readFileSync(new URL("../../wrangler.toml", import.meta.url), "utf8"));
   return Object.fromEntries([...rules].map(([name, { limit, period }]) => [name, makeLimiter({ limit: limit * SERVER_ROOM, period })]));
 }
 
@@ -181,5 +296,7 @@ export function testEnv(extra = {}) {
   // Test requests carry no user agent, which the crawler budget counts as a
   // robot, so it's off unless a test turns it on.
   const server = ON_SERVER ? { ...serverLimiters(), SELF_HOSTED: "true" } : {};
-  return { FORUM_DB: new TestD1(), CRAWLER_BUDGET: "off", ...limiters, ...server, ...extra };
+  // Opening a database for a test that brings its own would only take time.
+  const own = Object.hasOwn(extra, "FORUM_DB") ? {} : { FORUM_DB: new TestD1() };
+  return { ...own, CRAWLER_BUDGET: "off", ...limiters, ...server, ...extra };
 }
