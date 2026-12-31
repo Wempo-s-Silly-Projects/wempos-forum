@@ -146,6 +146,11 @@ pub enum Step {
     /// Put the session away where the computer or phone keeps passwords, under
     /// this forum's address and this member's name; None: forget it.
     Session(Option<String>),
+    /// Go on as a stranger: a new `ForumClient` for the same address, with
+    /// nobody signed in. Answers of the one before don't count any more.
+    Forget,
+    /// The forum at this address left the list: take its session out too.
+    Remove(Url),
     /// `kept()` changed: write it down for the next start.
     Keep,
 }
@@ -210,6 +215,13 @@ pub struct Place {
     /// What you wrote and didn't send yet, by the name of its text box.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub drafts: BTreeMap<String, String>,
+    /// The id of the member who wrote them. Nobody else gets to see them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub writer: Option<i64>,
+    /// The last try of what was sent and not answered: where to, the text and
+    /// its key. The same text again is the same post, even after a new start.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub tries: BTreeMap<String, (To, String, String)>,
 }
 
 /// What the app remembers between two starts.
@@ -296,8 +308,6 @@ struct Door {
 /// A text on its way to the forum.
 #[derive(Default)]
 struct Sending {
-    /// The last try. The same text again is the same post.
-    last: Option<Change>,
     busy: bool,
     trouble: Option<String>,
     /// It's there and waits for somebody to look at it.
@@ -470,10 +480,14 @@ impl App {
         self.kept
             .places
             .retain(|place| place.server.origin != origin);
+        let gone = origin.parse().map(Step::Remove);
+        let mut steps: Vec<Step> = gone.into_iter().collect();
         if open {
-            return self.switch(HOME);
+            steps.extend(self.switch(HOME));
+        } else {
+            steps.push(Step::Keep);
         }
-        vec![Step::Keep]
+        steps
     }
 
     fn receive_check(&mut self, origin: &str, answer: Result<Server, ForumError>) -> Vec<Step> {
@@ -549,6 +563,41 @@ impl App {
     /// A post or a search is open.
     pub fn is_reading(&self) -> bool {
         !self.pages.is_empty()
+    }
+
+    /// "close" has something to close. Without it, a phone's back button leaves the app.
+    pub fn can_go_back(&self) -> bool {
+        self.leaving.is_some()
+            || self.door.is_some()
+            || self.writing.is_some()
+            || self.forums.is_some()
+            || self.picture.is_some()
+            || self.help
+            || self.menu.is_some()
+            || self.is_reading()
+    }
+
+    /// Somebody is signed in, or on their way in.
+    pub fn is_taken(&self) -> bool {
+        self.me.is_some() || self.is_knocking()
+    }
+
+    /// The forum already knows something of the open sign-in.
+    fn is_knocking(&self) -> bool {
+        let door = self.door.as_ref();
+        door.is_some_and(|door| door.busy || door.challenge.is_some())
+    }
+
+    /// Closes the sign-in. One that's halfway must not finish behind your back.
+    fn shut(&mut self) -> Vec<Step> {
+        let halfway = self.is_knocking();
+        self.door = None;
+        if !halfway {
+            return vec![];
+        }
+        let mut steps = vec![Step::Forget];
+        steps.extend(self.everything());
+        steps
     }
 
     pub fn right_to_left(&self) -> bool {
@@ -665,9 +714,9 @@ impl App {
                 steps
             }
             // The Escape key closes what's in front, one thing at a time.
+            ("close", ..) if self.door.is_some() && self.leaving.is_none() => self.shut(),
             ("close", ..) => {
                 let open = self.leaving.take().is_some()
-                    || self.door.take().is_some()
                     || self.writing.take().is_some()
                     || self.forums.take().is_some()
                     || self.picture.take().is_some()
@@ -683,9 +732,8 @@ impl App {
                 self.picture = None;
                 self.help = false;
                 self.forums = None;
-                self.door = None;
                 self.writing = None;
-                vec![]
+                self.shut()
             }
             ("openPicture", Some(address), _) => {
                 self.picture = Some(address.to_owned());
@@ -923,11 +971,11 @@ impl App {
             }
             (Some(draft), _) if draft == NEW || draft.starts_with(REPLY) => {
                 let draft = draft.to_owned();
-                if let Some(drafts) = self.drafts() {
+                if let Some(place) = self.place_mut() {
                     if text.is_empty() {
-                        drafts.remove(&draft);
+                        place.drafts.remove(&draft);
                     } else {
-                        drafts.insert(draft, text);
+                        place.drafts.insert(draft, text);
                     }
                 }
             }
@@ -1162,9 +1210,10 @@ impl App {
             (Ask::Who, Ok(Answer::Member(None))) if self.me.is_some() => {}
             (Ask::Who, Ok(Answer::Member(member))) => {
                 self.unsure = false;
-                let name = member.as_ref().and_then(name_of);
-                self.me = member;
-                return vec![Step::Session(name)];
+                let Some(member) = member else {
+                    return vec![Step::Session(None)];
+                };
+                return self.welcome(member);
             }
             (Ask::SignOut, Ok(_)) => return self.leave(None),
             (Ask::SignOut, Err(error)) => self.trouble = Some(error.message()),
@@ -1228,13 +1277,27 @@ impl App {
         vec![Step::Ask(ask)]
     }
 
+    /// Somebody is signed in. What another member left unsent goes.
+    fn welcome(&mut self, member: Value) -> Vec<Step> {
+        let mut steps = vec![Step::Session(name_of(&member))];
+        let writer = member["id"].as_i64();
+        self.me = Some(member);
+        if let Some(place) = self.place_mut().filter(|place| place.writer != writer) {
+            place.drafts.clear();
+            place.tries.clear();
+            place.writer = writer;
+            self.sending.clear();
+            steps.push(Step::Keep);
+        }
+        steps
+    }
+
     fn receive_door(&mut self, answer: Result<Answer, ForumError>) -> Vec<Step> {
         match (answer, &mut self.door) {
             (Ok(Answer::Member(Some(member))), _) => {
                 self.door = None;
                 self.unsure = false;
-                let mut steps = vec![Step::Session(name_of(&member))];
-                self.me = Some(member);
+                let mut steps = self.welcome(member);
                 steps.extend(self.everything());
                 steps
             }
@@ -1268,8 +1331,9 @@ impl App {
         });
         if self.door.is_none() {
             // Whoever comes next must not find them.
-            if let Some(drafts) = self.drafts() {
-                drafts.clear();
+            if let Some(place) = self.place_mut() {
+                place.drafts.clear();
+                place.tries.clear();
             }
         }
         let list = if self.feed.mine {
@@ -1277,7 +1341,16 @@ impl App {
         } else {
             self.feed.reload()
         };
-        vec![Step::Session(None), Step::Keep, Step::Ask(Ask::Posts(list))]
+        let mut steps = vec![
+            Step::Session(None),
+            Step::Forget,
+            Step::Keep,
+            Step::Ask(Ask::Posts(list)),
+        ];
+        if self.door.is_some() {
+            steps.push(Step::Focus("username".into()));
+        }
+        steps
     }
 
     /// The window couldn't put the session away: this is the last time it's here.
@@ -1299,12 +1372,11 @@ impl App {
         steps
     }
 
-    /// Unsent texts for this forum.
-    fn drafts(&mut self) -> Option<&mut BTreeMap<String, String>> {
+    /// What the reader's list knows about this forum.
+    fn place_mut(&mut self) -> Option<&mut Place> {
         let origin = self.origin.origin().ascii_serialization();
         let mut places = self.kept.places.iter_mut();
-        let place = places.find(|place| place.server.origin == origin)?;
-        Some(&mut place.drafts)
+        places.find(|place| place.server.origin == origin)
     }
 
     fn draft(&self, name: &str) -> &str {
@@ -1418,20 +1490,22 @@ impl App {
         if sending.busy {
             return vec![];
         }
-        let again = sending.last.take().filter(|last| {
-            matches!(last, Change::Write { to: before, body: text, .. } if *before == to && *text == body)
-        });
-        let change = again.unwrap_or_else(|| Change::Write {
-            to,
-            body,
-            key: once(),
-        });
         *sending = Sending {
-            last: Some(change.clone()),
             busy: true,
             ..Sending::default()
         };
-        vec![Step::Ask(Ask::Change(change))]
+        let mut key = once();
+        if let Some(place) = self.place_mut() {
+            let last = place.tries.get(name);
+            if let Some((_, _, before)) = last.filter(|(at, text, _)| *at == to && *text == body) {
+                key.clone_from(before);
+            }
+            let this = (to.clone(), body.clone(), key.clone());
+            place.tries.insert(name.to_owned(), this);
+        }
+        // Written down first: whatever happens from here on, it's the same post.
+        let change = Change::Write { to, body, key };
+        vec![Step::Keep, Step::Ask(Ask::Change(change))]
     }
 
     fn receive_change(&mut self, change: &Change, answer: Result<Answer, ForumError>) -> Vec<Step> {
@@ -1451,34 +1525,39 @@ impl App {
                 }
                 vec![]
             }
-            Change::Write { to, .. } => {
+            Change::Write { to, body, .. } => {
                 let name = match to {
                     To::Board(_) => NEW.to_owned(),
                     To::Reply { to, .. } => format!("{REPLY}{to}"),
                 };
                 match answer {
-                    Ok(answer) => self.sent(to, &name, &answer),
+                    Ok(answer) => self.sent(to, body, &name, &answer),
                     Err(error) => {
-                        let sending = self.sending.entry(name).or_default();
-                        sending.busy = false;
                         // It went through before and is gone by now, or the forum
                         // knows the key from something else: the next try is a new one.
                         if matches!(error, ForumError::Http(409 | 410, _)) {
-                            sending.last = None;
+                            if let Some(place) = self.place_mut() {
+                                place.tries.remove(&name);
+                            }
                         }
+                        let sending = self.sending.entry(name).or_default();
+                        sending.busy = false;
                         sending.trouble = Some(error.message());
-                        vec![]
+                        vec![Step::Keep]
                     }
                 }
             }
         }
     }
 
-    /// The forum has the text now.
-    fn sent(&mut self, to: &To, name: &str, answer: &Value) -> Vec<Step> {
+    /// The forum has the text now. What was typed since then stays.
+    fn sent(&mut self, to: &To, body: &str, name: &str, answer: &Value) -> Vec<Step> {
         self.sending.remove(name);
-        if let Some(drafts) = self.drafts() {
-            drafts.remove(name);
+        if let Some(place) = self.place_mut() {
+            place.tries.remove(name);
+            if place.drafts.get(name).is_some_and(|now| now.trim() == body) {
+                place.drafts.remove(name);
+            }
         }
         let held = answer["held"] == true;
         let id = answer["id"].as_i64().filter(|_| !held);
@@ -2665,7 +2744,8 @@ mod tests {
         );
         act(&mut app, "typed", json!(["reply-5", "soup "]));
         let steps = act(&mut app, "send", json!(["reply-5"]));
-        let [Step::Ask(ask @ Ask::Change(Change::Write { body, .. }))] = &steps[..] else {
+        let [Step::Keep, Step::Ask(ask @ Ask::Change(Change::Write { body, .. }))] = &steps[..]
+        else {
             panic!("{steps:?}");
         };
         assert_eq!(body, "soup");
@@ -2685,7 +2765,7 @@ mod tests {
 
         act(&mut app, "typed", json!(["reply-5", "soup"]));
         let steps = act(&mut app, "send", json!(["reply-5"]));
-        assert_ne!(steps, [Step::Ask(ask.clone())], "a new one");
+        assert_ne!(steps[1], Step::Ask(ask.clone()), "a new one");
         let held = json!({ "id": 10, "held": true });
         assert_eq!(
             app.receive(ask, Ok(Answer::Changed(held))),
@@ -2705,7 +2785,7 @@ mod tests {
         assert_eq!(app.view(&WINDOW)["thread"]["write"]["name"], "reply-8");
         act(&mut app, "typed", json!(["reply-8", "yes"]));
         let steps = act(&mut app, "send", json!(["reply-8"]));
-        let [Step::Ask(ask)] = &steps[..] else {
+        let [Step::Keep, Step::Ask(ask)] = &steps[..] else {
             panic!("{steps:?}");
         };
         let steps = app.receive(ask, Ok(Answer::Changed(json!({ "id": 9 }))));
@@ -2767,7 +2847,8 @@ mod tests {
         act(&mut app, "pickBoard", json!(["help"]));
         act(&mut app, "typed", json!(["new", "soup?"]));
         let steps = act(&mut app, "send", json!(["new"]));
-        let [Step::Ask(ask @ Ask::Change(Change::Write { to, .. }))] = &steps[..] else {
+        let [Step::Keep, Step::Ask(ask @ Ask::Change(Change::Write { to, .. }))] = &steps[..]
+        else {
             panic!("{steps:?}");
         };
         assert_eq!(*to, To::Board(Some("help".into())));
@@ -2778,7 +2859,7 @@ mod tests {
         act(&mut app, "startPost", json!([]));
         act(&mut app, "typed", json!(["new", "soup!"]));
         let steps = act(&mut app, "send", json!(["new"]));
-        let [Step::Ask(ask)] = &steps[..] else {
+        let [Step::Keep, Step::Ask(ask)] = &steps[..] else {
             panic!("{steps:?}");
         };
         let held = json!({ "id": 10, "held": true });
@@ -2798,11 +2879,11 @@ mod tests {
         member(&mut app);
         act(&mut app, "typed", json!(["reply-5", "soup"]));
         let steps = act(&mut app, "send", json!(["reply-5"]));
-        let [Step::Ask(ask)] = &steps[..] else {
+        let [Step::Keep, Step::Ask(ask)] = &steps[..] else {
             panic!("{steps:?}");
         };
         let steps = app.receive(ask, Err(ForumError::Http(401, "sign in first".into())));
-        assert_eq!(steps[0], Step::Session(None));
+        assert_eq!(steps[..2], [Step::Session(None), Step::Forget]);
         assert_eq!(app.view(&WINDOW)["door"]["trouble"], "sign in first");
         assert_eq!(app.draft("reply-5"), "soup");
 
@@ -2812,6 +2893,72 @@ mod tests {
         app.receive(&Ask::SignOut, Ok(Answer::Member(None)));
         assert_eq!(app.draft("reply-5"), "", "signing out takes it along");
         assert!(app.view(&WINDOW)["me"].is_null());
+    }
+
+    #[test]
+    fn the_next_member_does_not_see_what_the_last_one_wrote() {
+        let mut app = app();
+        open(&mut app, "/posts/5", post(5, &[]));
+        member(&mut app);
+        act(&mut app, "typed", json!(["reply-5", "soup"]));
+        // The next start, and the session is gone.
+        let mut app = App::new(app.origin.clone(), app.kept.clone(), vec![]);
+        app.receive(&Ask::Who, Ok(Answer::Member(None)));
+        member(&mut app);
+        assert_eq!(app.draft("reply-5"), "soup", "still the same member");
+        app.receive(&Ask::Who, Ok(Answer::Member(None)));
+        let fern = json!({ "id": 8, "username": "Fern" });
+        let steps = app.receive(&Ask::Who, Ok(Answer::Member(Some(fern))));
+        assert!(steps.contains(&Step::Keep));
+        assert_eq!(app.draft("reply-5"), "");
+    }
+
+    #[test]
+    fn a_post_sent_before_the_app_closed_is_the_same_one_after() {
+        let mut app = with_posts(&[5]);
+        member(&mut app);
+        act(&mut app, "startPost", json!([]));
+        act(&mut app, "typed", json!(["new", "soup?"]));
+        let steps = act(&mut app, "send", json!(["new"]));
+        assert_eq!(steps[0], Step::Keep, "written down before it's sent");
+        let kept = serde_json::to_string(&app.kept).expect("plain texts");
+        let kept = serde_json::from_str(&kept).expect("the same");
+        let mut app = App::new(app.origin.clone(), kept, vec![]);
+        member(&mut app);
+        act(&mut app, "startPost", json!([]));
+        assert_eq!(act(&mut app, "send", json!(["new"])), steps);
+    }
+
+    #[test]
+    fn what_you_type_while_it_is_being_sent_stays() {
+        let mut app = app();
+        open(&mut app, "/posts/5", post(5, &[]));
+        member(&mut app);
+        act(&mut app, "typed", json!(["reply-5", "soup"]));
+        let steps = act(&mut app, "send", json!(["reply-5"]));
+        act(&mut app, "typed", json!(["reply-5", "soup and bread"]));
+        let [_, Step::Ask(ask)] = &steps[..] else {
+            panic!("{steps:?}");
+        };
+        app.receive(ask, Ok(Answer::Changed(json!({ "id": 9 }))));
+        assert_eq!(app.draft("reply-5"), "soup and bread");
+    }
+
+    #[test]
+    fn closing_a_sign_in_that_is_halfway_forgets_it() {
+        for close in ["close", "goBack"] {
+            let mut app = app();
+            act(&mut app, "openLink", json!(["/signin"]));
+            assert!(!act(&mut app, close, json!([])).contains(&Step::Forget));
+            act(&mut app, "openLink", json!(["/signin"]));
+            act(&mut app, "typed", json!(["username", "Moss"]));
+            act(&mut app, "typed", json!(["password", "swamp"]));
+            assert!(!app.is_taken());
+            act(&mut app, "signIn", json!([]));
+            assert!(app.is_taken());
+            assert_eq!(act(&mut app, close, json!([]))[0], Step::Forget);
+            assert!(app.view(&WINDOW)["door"].is_null());
+        }
     }
 
     #[test]

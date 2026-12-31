@@ -71,6 +71,10 @@ impl ForumClient {
             return Ok((status.as_u16(), answer));
         }
         let (status, answer) = self.write(method, &url, body, key).await?;
+        if status == 401 {
+            // The session ended, and its token with it.
+            self.forget_token();
+        }
         if !is_stale(status, &answer) {
             return Ok((status, answer));
         }
@@ -122,6 +126,11 @@ impl ForumClient {
     /// The password step.
     pub async fn sign_in_as(&self, username: &str, password: &str) -> Result<SignIn, ForumError> {
         const PATH: &str = "/api/auth/login";
+        // A session that ended needs a new one to sign in with. And the last try
+        // may have worked while its answer got lost: the forum wants that one out first.
+        if self.who().await?.is_object() {
+            self.sign_out().await?;
+        }
         let mut body = json!({ "username": username, "password": password });
         let (mut status, mut answer) = self.call(&Method::POST, PATH, Some(&body)).await?;
         if wants_human(status, &answer) {
@@ -177,11 +186,16 @@ impl ForumClient {
     /// step, so the session says who it is.
     async fn signed_in(&self, answer: &Value) -> Result<Value, ForumError> {
         self.remember_token(answer);
-        let user = self.who().await?;
-        if answer["user"].is_object() && user.is_object() {
-            return Ok(user);
+        if !answer["user"].is_object() {
+            return Err(ForumError::Json("a sign-in without a member".into()));
         }
-        Err(ForumError::Json("a sign-in without a member".into()))
+        // It worked, whatever happens to this question.
+        let user = self.who().await.unwrap_or_default();
+        Ok(if user.is_object() {
+            user
+        } else {
+            answer["user"].clone()
+        })
     }
 
     async fn token(&self) -> Result<String, ForumError> {
@@ -347,6 +361,40 @@ mod tests {
         ]);
         let error = client.sign_in_as("moss", "pw").await.err().expect("no");
         assert_eq!(error.to_string(), "401: nope");
+    }
+
+    #[tokio::test]
+    async fn signing_in_works_after_a_session_that_ended() {
+        let (client, asked) = forum(&[
+            (200, "", r#"{"user":{"id":1},"csrfToken":"old"}"#),
+            (401, "", r#"{"error":"ran out"}"#),
+            (200, "", r#"{"user":null,"csrfToken":"guest"}"#),
+            (200, "", r#"{"user":{"id":1},"csrfToken":"own"}"#),
+            (500, "", "{}"),
+        ]);
+        let (status, _) = client
+            .call(&Method::POST, "/api/x", None)
+            .await
+            .expect("answers");
+        assert_eq!(status, 401);
+        let step = client.sign_in_as("moss", "pw").await.expect("answers");
+        let known = step == SignIn::Done(json!({ "id": 1 }));
+        assert!(known, "the sign-in's own answer is enough");
+        assert!(asked.lock().expect("done")[3].contains("x-csrf-token: guest"));
+    }
+
+    #[tokio::test]
+    async fn a_sign_in_whose_answer_got_lost_is_ended_first() {
+        let (client, asked) = forum(&[
+            (200, "", r#"{"user":{"id":1},"csrfToken":"own"}"#),
+            (200, "", r#"{"ok":true}"#),
+            (200, "", r#"{"user":null,"csrfToken":"guest"}"#),
+            (401, "", r#"{"error":"nope"}"#),
+        ]);
+        assert!(client.sign_in_as("fern", "pw").await.is_err());
+        let asked = asked.lock().expect("done").clone();
+        assert!(asked[1].starts_with("POST /api/auth/logout"));
+        assert!(asked[3].contains("x-csrf-token: guest"));
     }
 
     #[tokio::test]

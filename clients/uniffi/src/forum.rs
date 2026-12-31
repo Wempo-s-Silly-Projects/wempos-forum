@@ -1,0 +1,421 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+//! The member app: one `Forum` that takes taps and hands back whole screens.
+
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use tokio::runtime::{Handle, Runtime};
+use wempos_forum_core::app::{self, App, Kept, Room, Step, Window};
+use wempos_forum_core::session::ForumClient;
+use wempos_forum_core::Timestamp;
+
+/// Where a piece goes that comes into the window.
+#[derive(uniffi::Enum)]
+pub enum Spot {
+    Top,
+    Middle,
+    /// It only moves as far as it takes to see all of it.
+    Near,
+}
+
+/// What only the phone can do. Any thread may call, so an app takes it to its own first.
+#[uniffi::export(with_foreign)]
+pub trait MemberPhone: Send + Sync {
+    /// A new screen, for clients/screens/posts.js.
+    fn draw(&self, screen: String);
+    /// An address for the browser.
+    fn browse(&self, address: String);
+    fn copy(&self, text: String);
+    /// Put this away encrypted: whoever has it is signed in.
+    fn keep(&self, kept: String);
+    /// What scrolls in this place starts at its top again.
+    fn top(&self, place: String);
+    /// Bring the piece with this id into the window.
+    fn show(&self, id: String, spot: Spot);
+    /// Put the cursor in the text box with this name.
+    fn focus(&self, name: String);
+    /// What's behind an address `Forum::picture` asked for.
+    fn picture(&self, address: String, picture: Vec<u8>);
+    /// Another forum is open. It can have other pictures at the same addresses.
+    fn moved(&self);
+}
+
+/// Everything that stays between two starts.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Saved {
+    app: Kept,
+    /// Who's signed in where, by the address of the forum. None ever goes to another one.
+    sessions: BTreeMap<String, String>,
+}
+
+/// The app and the forum it talks to; they change together.
+struct Inside {
+    app: App,
+    client: Arc<ForumClient>,
+    sessions: BTreeMap<String, String>,
+    dark: bool,
+    /// How wide the screen is.
+    width: f32,
+}
+
+#[derive(uniffi::Object)]
+pub struct Forum {
+    inside: Arc<Mutex<Inside>>,
+    phone: Arc<dyn MemberPhone>,
+    runtime: Runtime,
+}
+
+fn lock(inside: &Mutex<Inside>) -> MutexGuard<'_, Inside> {
+    inside.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+#[uniffi::export]
+impl Forum {
+    /// `kept` is what `MemberPhone::keep` got last, `languages` the phone's own, the favorite first.
+    #[uniffi::constructor]
+    pub fn new(
+        kept: Option<String>,
+        languages: Vec<String>,
+        dark: bool,
+        width: f32,
+        phone: Arc<dyn MemberPhone>,
+    ) -> Arc<Self> {
+        let Saved { app, sessions } = kept
+            .and_then(|kept| serde_json::from_str(&kept).ok())
+            .unwrap_or_default();
+        let origin = app.origin();
+        let client = ForumClient::new(origin.as_str()).expect("an address Kept checked");
+        if let Some(session) = sessions.get(origin.as_str()) {
+            client.keep_session(session);
+        }
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .enable_all()
+            .build();
+        Arc::new(Self {
+            inside: Arc::new(Mutex::new(Inside {
+                app: App::new(origin, app, languages),
+                client: Arc::new(client),
+                sessions,
+                dark,
+                width,
+            })),
+            phone,
+            runtime: runtime.expect("a phone can start two threads"),
+        })
+    }
+
+    /// Draws the first screen and asks the forum what's on it.
+    pub fn start(&self) {
+        self.change(|app, _| app.start());
+    }
+
+    /// Something was tapped or typed: `with` is a JSON list.
+    pub fn act(&self, name: String, with: String) {
+        let with: Vec<Value> = serde_json::from_str(&with).unwrap_or_default();
+        self.change(|app, window| app.act(&name, &with, window));
+    }
+
+    /// Call it once a minute while somebody looks at the app.
+    pub fn minute(&self) {
+        self.change(|app, _| app.minute());
+    }
+
+    /// The phone went dark or light, or was turned around.
+    pub fn look(&self, dark: bool, width: f32) {
+        let mut inside = lock(&self.inside);
+        (inside.dark, inside.width) = (dark, width);
+        self.phone.draw(inside.view());
+    }
+
+    /// The screen needs this picture. It comes to `MemberPhone::picture`, or never.
+    pub fn picture(&self, address: String) {
+        let client = lock(&self.inside).client.clone();
+        let (shared, phone) = (self.inside.clone(), self.phone.clone());
+        self.runtime.spawn(async move {
+            let Ok(picture) = client.picture(&address).await else {
+                return;
+            };
+            let inside = lock(&shared);
+            if Arc::ptr_eq(&client, &inside.client) {
+                phone.picture(address, picture);
+            }
+        });
+    }
+
+    /// The phone couldn't put away what `MemberPhone::keep` got.
+    pub fn not_kept(&self) {
+        self.change(|app, _| {
+            app.not_kept();
+            vec![]
+        });
+    }
+
+    /// Whether the screen is dark: the reader's own pick comes before the phone's.
+    pub fn is_dark(&self) -> bool {
+        let inside = lock(&self.inside);
+        inside.app.dark(inside.dark)
+    }
+
+    /// Whether the back button does something in here, or leaves the app.
+    pub fn can_go_back(&self) -> bool {
+        lock(&self.inside).app.can_go_back()
+    }
+}
+
+impl Forum {
+    fn change(&self, change: impl FnOnce(&mut App, &Window) -> Vec<Step>) {
+        let mut inside = lock(&self.inside);
+        let window = inside.window();
+        let steps = change(&mut inside.app, &window);
+        run(
+            &mut inside,
+            steps,
+            &self.inside,
+            &self.phone,
+            self.runtime.handle(),
+        );
+    }
+}
+
+impl Inside {
+    fn window(&self) -> Window {
+        Window {
+            now: Timestamp::now(),
+            dark: self.dark,
+            room: Room::of(self.width),
+        }
+    }
+
+    fn view(&self) -> String {
+        self.app.view(&self.window()).to_string()
+    }
+
+    fn saved(&self) -> String {
+        let saved = Saved {
+            app: self.app.kept().clone(),
+            sessions: self.sessions.clone(),
+        };
+        serde_json::to_string(&saved).expect("plain texts")
+    }
+}
+
+/// Does the steps and draws the result. The lock stays closed the whole time,
+/// so screens arrive in the order they were made.
+fn run(
+    inside: &mut Inside,
+    steps: Vec<Step>,
+    shared: &Arc<Mutex<Inside>>,
+    phone: &Arc<dyn MemberPhone>,
+    runtime: &Handle,
+) {
+    for step in steps {
+        match step {
+            Step::Ask(ask) => {
+                let client = inside.client.clone();
+                let (shared, phone, again) = (shared.clone(), phone.clone(), runtime.clone());
+                runtime.spawn(async move {
+                    let answer = client.ask(&ask).await;
+                    let mut inside = lock(&shared);
+                    // It comes from the forum that was open before.
+                    if !Arc::ptr_eq(&client, &inside.client) {
+                        return;
+                    }
+                    let steps = inside.app.receive(&ask, answer);
+                    run(&mut inside, steps, &shared, &phone, &again);
+                });
+            }
+            Step::Connect(origin) => {
+                // An address the app checked can't fail.
+                let Ok(client) = ForumClient::new(origin.as_str()) else {
+                    continue;
+                };
+                if let Some(session) = inside.sessions.get(origin.as_str()) {
+                    client.keep_session(session);
+                }
+                inside.client = Arc::new(client);
+                phone.moved();
+            }
+            Step::Forget => {
+                let origin = inside.client.origin().to_string();
+                if let Ok(client) = ForumClient::new(&origin) {
+                    inside.client = Arc::new(client);
+                }
+            }
+            Step::Remove(origin) => {
+                inside.sessions.remove(origin.as_str());
+            }
+            Step::Browse(url) => phone.browse(url.into()),
+            Step::Copy(text) => phone.copy(text),
+            Step::Top(place) => phone.top(place),
+            Step::Show { id, spot } => {
+                let spot = match spot {
+                    app::Spot::Top => Spot::Top,
+                    app::Spot::Middle => Spot::Middle,
+                    app::Spot::Near => Spot::Near,
+                };
+                phone.show(id, spot);
+            }
+            // Only keys do that.
+            Step::Scroll { .. } => {}
+            Step::Focus(name) => phone.focus(name),
+            Step::Session(member) => {
+                let origin = inside.client.origin().to_string();
+                match member.and(inside.client.kept_session()) {
+                    Some(session) => inside.sessions.insert(origin, session),
+                    None => inside.sessions.remove(&origin),
+                };
+                phone.keep(inside.saved());
+            }
+            Step::Keep => phone.keep(inside.saved()),
+        }
+    }
+    phone.draw(inside.view());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// Nobody answers there: these tests never leave the computer.
+    const NOWHERE: &str = "http://localhost:1/";
+
+    /// Writes down what it's told.
+    #[derive(Default)]
+    struct Paper(Mutex<Vec<(&'static str, String)>>);
+
+    impl Paper {
+        fn note(&self, what: &'static str, said: String) {
+            self.0.lock().unwrap().push((what, said));
+        }
+
+        fn last(&self, what: &str) -> Option<String> {
+            let notes = self.0.lock().unwrap();
+            let last = notes.iter().rev().find(|(name, _)| *name == what);
+            last.map(|(_, said)| said.clone())
+        }
+
+        fn screen(&self) -> Value {
+            serde_json::from_str(&self.last("draw").expect("a screen")).unwrap()
+        }
+    }
+
+    impl MemberPhone for Paper {
+        fn draw(&self, screen: String) {
+            self.note("draw", screen);
+        }
+        fn browse(&self, address: String) {
+            self.note("browse", address);
+        }
+        fn copy(&self, text: String) {
+            self.note("copy", text);
+        }
+        fn keep(&self, kept: String) {
+            self.note("keep", kept);
+        }
+        fn top(&self, place: String) {
+            self.note("top", place);
+        }
+        fn show(&self, id: String, _: Spot) {
+            self.note("show", id);
+        }
+        fn focus(&self, name: String) {
+            self.note("focus", name);
+        }
+        fn picture(&self, address: String, _: Vec<u8>) {
+            self.note("picture", address);
+        }
+        fn moved(&self) {
+            self.note("moved", String::new());
+        }
+    }
+
+    fn open(kept: &Value) -> (Arc<Forum>, Arc<Paper>) {
+        let paper = Arc::new(Paper::default());
+        let languages = vec!["en-US".to_owned()];
+        let forum = Forum::new(
+            Some(kept.to_string()),
+            languages,
+            false,
+            411.,
+            paper.clone(),
+        );
+        (forum, paper)
+    }
+
+    #[test]
+    fn a_tap_draws_a_new_screen() {
+        let (forum, paper) = open(&json!({ "app": { "forum": NOWHERE } }));
+        assert!(!forum.can_go_back());
+        forum.act("startPost".into(), "[]".into());
+        assert_eq!(paper.last("focus").as_deref(), Some("username"));
+        assert!(paper.screen()["door"].is_object());
+        assert!(forum.can_go_back());
+        forum.act("close".into(), "[]".into());
+        assert!(paper.screen()["door"].is_null());
+        assert!(!forum.can_go_back());
+    }
+
+    #[test]
+    fn a_tablet_gets_more_next_to_each_other() {
+        let (forum, paper) = open(&json!({ "app": { "forum": NOWHERE } }));
+        forum.look(true, 411.);
+        assert_eq!(paper.screen()["room"], "phone");
+        assert_eq!(paper.screen()["dark"], true);
+        forum.look(false, 1280.);
+        assert_eq!(paper.screen()["room"], "three");
+    }
+
+    #[test]
+    fn every_forum_keeps_its_own_session() {
+        let other = "http://localhost:2";
+        let kept = json!({
+            "app": { "forum": NOWHERE, "places": [{ "origin": "http://localhost:1" }, { "origin": other }] },
+            "sessions": { NOWHERE: "wempo_session=one", "http://localhost:2/": "wempo_session=two" },
+        });
+        let (forum, paper) = open(&kept);
+        assert!(client(&forum).kept_session().unwrap().contains("one"));
+        forum.act("openForum".into(), json!([other]).to_string());
+        assert!(paper.last("moved").is_some());
+        assert!(client(&forum).kept_session().unwrap().contains("two"));
+        let saved: Value = serde_json::from_str(&paper.last("keep").unwrap()).unwrap();
+        assert_eq!(saved["sessions"], kept["sessions"]);
+    }
+
+    fn client(forum: &Forum) -> Arc<ForumClient> {
+        lock(&forum.inside).client.clone()
+    }
+
+    #[test]
+    fn a_damaged_file_starts_at_home() {
+        let paper = Arc::new(Paper::default());
+        let forum = Forum::new(Some("{\"app\":7".into()), vec![], false, 411., paper);
+        assert_eq!(
+            client(&forum).origin().as_str(),
+            "https://wempos-forum.com/"
+        );
+    }
+}

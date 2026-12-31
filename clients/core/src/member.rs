@@ -25,6 +25,7 @@
 use std::fmt;
 
 use reqwest::Method;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 /// The longest a post or reply may be, as in `public/js/write/limits.js`.
@@ -42,7 +43,7 @@ impl fmt::Debug for Secret {
 }
 
 /// Where a text goes.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum To {
     /// A new post. Forums before 2.4.1 have no boards.
     Board(Option<String>),

@@ -38,7 +38,7 @@ use std::time::Duration;
 use gpui::{
     div, point, prelude::*, px, size, App, Bounds, ClipboardItem, Context, FocusHandle, FontWeight,
     Image, ImageFormat, ImageSource, KeyDownEvent, MouseButton, NavigationDirection, ScrollHandle,
-    Window, WindowAppearance, WindowBounds, WindowOptions,
+    Task, Window, WindowAppearance, WindowBounds, WindowOptions,
 };
 use tokio::runtime::Runtime;
 use wempiler::Value;
@@ -89,8 +89,10 @@ struct Forum {
     app: wempos_forum_core::App,
     client: Arc<ForumClient>,
     /// The session of this forum that's in the computer's own password store,
-    /// and whose it is.
-    put_away: Option<(String, String)>,
+    /// and whose it is. None while nobody could look.
+    put_away: Option<Option<(String, String)>>,
+    /// The last thing that was asked of that store. The next one waits for it.
+    keyring: Task<()>,
     /// The core talks to the forum on tokio; GPUI only draws.
     network: Arc<Runtime>,
     theme: Option<String>,
@@ -179,6 +181,7 @@ impl Forum {
             app,
             client: Arc::new(client),
             put_away: None,
+            keyring: Task::ready(()),
             network: Arc::new(network),
             theme: std::env::var("WEMPO_THEME").ok(),
             drawn: None,
@@ -265,6 +268,20 @@ impl Forum {
                     }
                     Err(error) => eprintln!("couldn't open {origin}: {error}"),
                 },
+                Step::Forget => match ForumClient::new(self.client.origin().as_str()) {
+                    Ok(client) => self.client = Arc::new(client),
+                    Err(error) => eprintln!("couldn't start over: {error}"),
+                },
+                Step::Remove(origin) => {
+                    let earlier = std::mem::replace(&mut self.keyring, Task::ready(()));
+                    self.keyring = cx.spawn(async move |_, cx| {
+                        earlier.await;
+                        let gone = cx.update(|cx| cx.delete_credentials(origin.as_str()));
+                        if let Err(error) = gone.await {
+                            eprintln!("couldn't take out your sign-in for {origin}: {error}");
+                        }
+                    });
+                }
                 Step::Browse(url) => cx.open_url(url.as_str()),
                 Step::Copy(text) => cx.write_to_clipboard(ClipboardItem::new_string(text)),
                 Step::Top(place) => {
@@ -296,51 +313,60 @@ impl Forum {
 
     /// Gets this forum's session back out of the computer's password store, and
     /// goes on with `steps` then: they're for whoever was signed in.
-    fn sign_in_again(&self, steps: Vec<Step>, window: &Window, cx: &mut Context<Self>) {
+    fn sign_in_again(&mut self, steps: Vec<Step>, window: &Window, cx: &mut Context<Self>) {
         let client = self.client.clone();
-        let stored = cx.read_credentials(client.origin().as_str());
-        cx.spawn_in(window, async move |this, cx| {
-            let stored = stored.await;
+        let earlier = std::mem::replace(&mut self.keyring, Task::ready(()));
+        self.keyring = cx.spawn_in(window, async move |this, cx| {
+            earlier.await;
+            let origin = client.origin().as_str();
+            let stored = match cx.update(|_, cx| cx.read_credentials(origin)) {
+                Ok(stored) => stored.await,
+                // The window is gone.
+                Err(_) => return,
+            };
             // An error here only means the window is gone.
             let _ = this.update_in(cx, |this, window, cx| {
                 // Another forum was opened in between.
-                if !Arc::ptr_eq(&client, &this.client) {
+                if client.origin() != this.client.origin() {
                     return;
                 }
                 match stored {
-                    Ok(Some((member, session))) => {
-                        if let Ok(session) = String::from_utf8(session) {
-                            client.keep_session(&session);
-                            this.put_away = Some((member, session));
+                    // The store can ask for its own password first, and that takes
+                    // a while: whoever signed in by hand in between stays.
+                    Ok(_) if this.app.is_taken() => {}
+                    Ok(Some((member, session))) => match String::from_utf8(session) {
+                        Ok(session) => {
+                            this.client.keep_session(&session);
+                            this.put_away = Some(Some((member, session)));
                         }
-                    }
-                    Ok(None) => {}
+                        Err(_) => eprintln!("your sign-in can't be read"),
+                    },
+                    Ok(None) => this.put_away = Some(None),
                     Err(error) => eprintln!("couldn't look for your sign-in: {error}"),
                 }
                 this.run(steps, window, cx);
                 this.changed(cx);
             });
-        })
-        .detach();
+        });
     }
 
     /// Puts the session where this computer keeps passwords, or takes it out.
     /// It never goes in a file: whoever has it is signed in.
     fn keep_session(&mut self, member: Option<String>, cx: &mut Context<Self>) {
         let now = member.and_then(|member| Some((member, self.client.kept_session()?)));
-        if now == self.put_away {
+        if self.put_away.as_ref() == Some(&now) {
             return;
         }
         let client = self.client.clone();
-        let old = self.put_away.is_some();
-        self.put_away.clone_from(&now);
-        cx.spawn(async move |this, cx| {
+        // Nobody could look, and nobody is signed in: there may be nothing to take out.
+        let unsure = self.put_away.is_none() && now.is_none();
+        self.put_away = Some(now.clone());
+        let earlier = std::mem::replace(&mut self.keyring, Task::ready(()));
+        self.keyring = cx.spawn(async move |this, cx| {
+            earlier.await;
             let origin = client.origin().as_str();
-            let mut done = Ok(());
-            if old {
-                // Linux keeps one for every name.
-                done = cx.update(|cx| cx.delete_credentials(origin)).await;
-            }
+            // Linux keeps one for every name, so the old one always goes first.
+            let mut done = cx.update(|cx| cx.delete_credentials(origin)).await;
             if let Some((member, session)) = now {
                 let write =
                     cx.update(|cx| cx.write_credentials(origin, &member, session.as_bytes()));
@@ -348,16 +374,18 @@ impl Forum {
             }
             if let Err(error) = done {
                 eprintln!("couldn't keep your sign-in: {error}");
+                if unsure {
+                    return;
+                }
                 // An error here only means the window is gone.
                 let _ = this.update(cx, |this, cx| {
-                    if Arc::ptr_eq(&client, &this.client) {
+                    if client.origin() == this.client.origin() {
                         this.app.not_kept();
                         this.changed(cx);
                     }
                 });
             }
-        })
-        .detach();
+        });
     }
 
     fn write_down(&self) {

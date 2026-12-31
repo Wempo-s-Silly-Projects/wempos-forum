@@ -18,9 +18,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-//! What an Android or iOS app gets of our Rust: one `Desk` that takes taps and
-//! hands back whole screens as JSON. All the waiting on the forum happens in
-//! here, never on the phone's own thread.
+//! What an Android or iOS app gets of our Rust: one `Desk` for the moderation
+//! app and one `Forum` for the member app. They take taps and hand back whole
+//! screens as JSON. All the waiting on the forum happens in here, never on the
+//! phone's own thread.
+
+mod forum;
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -31,6 +34,8 @@ use wempos_forum_admin::{answer, App, Kept, Step, Window};
 use wempos_forum_core::error::ForumError;
 use wempos_forum_core::session::ForumClient;
 use wempos_forum_core::Timestamp;
+
+pub use forum::{Forum, MemberPhone, Spot};
 
 uniffi::setup_scaffolding!();
 
